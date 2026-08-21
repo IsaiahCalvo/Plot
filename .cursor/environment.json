@@ -1,0 +1,6 @@
+{
+  "install": "bash .cursor/install-cloud-skills.sh",
+  "repositoryDependencies": [
+    "github.com/Kal-Voe/agent-skills"
+  ]
+}
