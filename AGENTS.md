@@ -8,7 +8,9 @@ We are on `/wayfinder`, working the map [Plot wayfinder map](https://linear.app/
 
 Do not run `/to-spec`, `/to-tickets`, or `/implement` until that map has no open tickets. Then `/to-spec` collapses the map. Then `/to-tickets`. Then `/implement`.
 
-One ticket per session (research tickets were the exception). Claim the ticket in Linear before any work. If none is named, take the first unblocked unclaimed child of the map. Right now that is [What is the version 1 title block and paper?](https://linear.app/kal-voe/issue/KAL-452/what-is-the-version-1-title-block-and-paper). Grilling tickets need `grilling` plus `domain-modeling`.
+One ticket per session (research tickets were the exception). Claim the ticket in Linear before any work. If none is named, take the first unblocked unclaimed child of the map. Right now that is [Does one Sheet with underlay and a numbered Block feel like Plot?](https://linear.app/kal-voe/issue/KAL-456/does-one-sheet-with-underlay-and-a-numbered-block-feel-like-plot). Grilling tickets need `grilling` plus `domain-modeling`. Keep that Matt Pocock order: numbered questions, a recommended answer, then wait. Do not skip to `/to-spec` or app code.
+
+Write to Isaiah like a person in the room. Full sentences. No option codes (1A, 2B). No TSV, no ticket IDs in the question. Grilling rounds use the Matt Pocock markers: numbered questions with ❓ and a recommended answer with ➡️. Keep the wording plain English. The Survey analog for Excel is [Kal-Voe/Survey](https://github.com/Kal-Voe/Survey): steal the disagreement rules, not the live OneDrive machine.
 
 ## Cloud skills
 

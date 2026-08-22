@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>THROW AWAY · Plot · Woodland Park Library B01</title>
+  <style>
+    :root {
+      --desk: #4a5060;
+      --paper: #fbfaf6;
+      --ink: #1a1a1a;
+      --mute: #5a6270;
+      --line: #1c2a44;
+      --edc: #1e4a7a;
+      --edc-deep: #16365c;
+      --hot-vp: #2b7bb9;
+      --hot-tb: #c45c26;
+      --note: #9a1f1f;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; }
+    body {
+      background: var(--desk);
+      font: 12px/1.35 "Segoe UI", system-ui, sans-serif;
+      color: var(--ink);
+      user-select: none;
+    }
+
+    .hud {
+      position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+      z-index: 40; display: flex; gap: 8px; align-items: center;
+      background: #111d; color: #fff; padding: 7px 12px; border-radius: 8px;
+      font-size: 12px; max-width: min(820px, 94vw);
+    }
+    .hud .mode {
+      background: #fff2; padding: 2px 8px; border-radius: 999px; font-weight: 700;
+      letter-spacing: .04em; text-transform: uppercase; font-size: 10px;
+    }
+    .hud .mode.viewport { background: var(--hot-vp); }
+    .hud .mode.title { background: var(--hot-tb); }
+
+    .desk { position: absolute; inset: 0; overflow: hidden; cursor: grab; }
+    .desk.dragging { cursor: grabbing; }
+
+    /* Arch D landscape: 36 in x 24 in */
+    .sheet {
+      position: absolute;
+      width: 36in;
+      height: 24in;
+      background: var(--paper);
+      box-shadow: 0 18px 50px #0007;
+      transform-origin: 0 0;
+    }
+    .sheet-inner {
+      position: absolute; inset: 0.22in;
+      border: 1.6px solid var(--line);
+    }
+
+    .viewport {
+      position: absolute;
+      left: 0.12in; top: 0.12in; bottom: 0.12in; right: 4.55in;
+      overflow: hidden;
+      background: #fff;
+      border: 1.4px solid var(--line);
+    }
+    .viewport.hot { outline: 0.06in solid var(--hot-vp); outline-offset: -0.06in; }
+    .plan { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+    .plan img { display: block; width: 22in; height: auto; mix-blend-mode: multiply; }
+
+    .device {
+      position: absolute; transform: translate(-50%, -50%);
+      cursor: grab; filter: drop-shadow(0 1px 1px #0004);
+    }
+    .device .sym {
+      width: 0.32in; height: 0.32in; border: 2px solid var(--edc-deep);
+      background: #fff; display: grid; place-items: center;
+      font: 700 9px/1 "Segoe UI", sans-serif; color: var(--edc-deep);
+    }
+    .device.cam .sym { border-radius: 50%; }
+    .device.door .sym { border-radius: 2px; }
+    .device.cr .sym { border-radius: 2px; background: #e8f0fa; }
+    .device.dc .sym { border-radius: 50%; border-color: #333; }
+    .device.acp .sym { width: 0.42in; height: 0.28in; background: var(--edc); color: #fff; border-color: var(--edc-deep); }
+    .device .tag {
+      position: absolute; left: 0.36in; top: 50%; transform: translateY(-50%);
+      font: 700 11px/1 "Segoe UI", sans-serif; color: var(--edc-deep);
+      white-space: nowrap; background: #fffc; padding: 1px 3px;
+    }
+
+    .marker {
+      position: absolute; transform: translate(-50%, -80%);
+      width: 0; height: 0;
+      border-left: 0.11in solid transparent;
+      border-right: 0.11in solid transparent;
+      border-bottom: 0.2in solid var(--note);
+      cursor: grab;
+    }
+    .marker span {
+      position: absolute; left: 50%; top: 0.12in; transform: translateX(-50%);
+      color: #fff; font: 700 9px/1 "Segoe UI", sans-serif; text-shadow: 0 0 2px #000;
+    }
+
+    .notes {
+      position: absolute; top: 0.28in; right: 4.75in; width: 3.35in;
+      background: #fff; border: 1.4px solid var(--line); z-index: 5;
+      font-size: 10px;
+    }
+    .notes h2 {
+      margin: 0; padding: 4px 8px; background: var(--edc); color: #fff;
+      font-size: 11px; letter-spacing: .08em;
+    }
+    .notes ol { margin: 6px 8px 8px 0; padding-left: 1.4em; }
+    .notes li { margin: 0 0 5px; color: #222; }
+
+    .titleblock {
+      position: absolute; top: 0.12in; right: 0.12in; bottom: 0.12in; width: 4.28in;
+      border: 1.4px solid var(--line); display: flex; flex-direction: column;
+      background: var(--paper); font-size: 10px;
+    }
+    .titleblock.hot { outline: 0.06in solid var(--hot-tb); outline-offset: 0.03in; }
+    .tb { border-bottom: 1px solid var(--line); padding: 7px 9px; }
+    .tb:last-child { border-bottom: 0; }
+    .co { padding: 10px 8px 8px; text-align: center; }
+    .co .mark {
+      display: inline-block; width: 12px; height: 12px; background: #6b4ea8;
+      margin-right: 6px; vertical-align: -1px;
+    }
+    .co .name { font-weight: 800; letter-spacing: .04em; font-size: 13px; color: var(--edc-deep); }
+    .co .addr { font-size: 8.5px; color: var(--mute); margin-top: 4px; line-height: 1.35; }
+    .lbl { font-size: 8px; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+    .val { font-weight: 700; margin-top: 2px; color: var(--ink); }
+    .proj .val { font-size: 11px; }
+    .sheetno { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; padding: 8px 10px 10px; }
+    .sheetno .big { font-size: 48px; font-weight: 800; letter-spacing: -.04em; line-height: .85; color: var(--edc-deep); }
+    .sheetno .of { font-size: 11px; color: var(--mute); margin-top: 4px; }
+    .revtbl { width: 100%; border-collapse: collapse; font-size: 8.5px; margin-top: 4px; }
+    .revtbl th, .revtbl td { border: 1px solid var(--line); padding: 2px 4px; text-align: left; }
+    .revtbl th { background: var(--edc); color: #fff; font-weight: 600; }
+    [contenteditable="true"] { outline: 1px dashed #0003; min-height: 1em; }
+    .titleblock.hot [contenteditable="true"] { outline: 1px solid var(--hot-tb); }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <span class="mode" id="modeChip">Sheet</span>
+    <span id="hint">Scroll zooms the paper. Double-click the plan or the title block. Esc backs out.</span>
+  </div>
+  <div class="desk" id="desk"></div>
+
+  <script>
+    const UNDERLAY = "assets/woodland-library.png";
+    const PX_PER_IN = 96;
+    const SHEET_W = 36 * PX_PER_IN;
+    const SHEET_H = 24 * PX_PER_IN;
+
+    const devices = [
+      { id: "D-1-01", kind: "door", x: 4.2, y: 9.8 },
+      { id: "D-1-02", kind: "door", x: 8.6, y: 4.4 },
+      { id: "D-1-03", kind: "door", x: 14.8, y: 5.1 },
+      { id: "D-1-04", kind: "door", x: 18.4, y: 10.2 },
+      { id: "CR-1-01", kind: "cr", x: 4.5, y: 10.4 },
+      { id: "DC-1-01", kind: "dc", x: 3.9, y: 9.4 },
+      { id: "C-1-01", kind: "cam", x: 11.2, y: 7.6 },
+      { id: "C-1-02", kind: "cam", x: 16.6, y: 6.2 },
+      { id: "ACP-1-01", kind: "acp", x: 7.1, y: 3.6 },
+      { id: "ACP-1-02", kind: "acp", x: 7.6, y: 3.9 },
+    ];
+    const markers = [
+      { n: 1, x: 7.3, y: 3.3 },
+      { n: 2, x: 4.2, y: 10.7 },
+      { n: 3, x: 18.4, y: 10.6 },
+    ];
+
+    const state = {
+      z: 0.28, x: 40, y: 48,
+      plan: { z: 1, x: 0.4 * PX_PER_IN, y: 0.3 * PX_PER_IN },
+      mode: "sheet",
+      devices: devices.map((d) => ({ ...d })),
+      markers: markers.map((m) => ({ ...m })),
+    };
+
+    const desk = document.getElementById("desk");
+    const chip = document.getElementById("modeChip");
+    const hint = document.getElementById("hint");
+
+    desk.innerHTML = `
+      <div class="sheet" id="sheet">
+        <div class="sheet-inner">
+          <div class="viewport" id="viewport">
+            <div class="plan" id="plan">
+              <img src="${UNDERLAY}" alt="Woodland Park Library floor plan" draggable="false" />
+              ${state.devices.map(deviceHTML).join("")}
+              ${state.markers.map(markerHTML).join("")}
+            </div>
+          </div>
+          <aside class="notes" id="notes">
+            <h2>NOTES</h2>
+            <ol>
+              <li>Verify device locations with the owner before rough-in. Tags match the Schedule.</li>
+              <li>Install ACPs above ceiling tile. Coordinate Cat6 / PoE with IT.</li>
+              <li>Existing push button at the main entry is by others.</li>
+              <li>EDC removes existing locks after cutover. Door hardware as specified.</li>
+              <li>Building floor is 1. This sheet is B01 in the set, after cover and key.</li>
+            </ol>
+          </aside>
+          <aside class="titleblock" id="titleblock">
+            <div class="co tb">
+              <div class="name"><span class="mark"></span>EASTERN DATACOMM</div>
+              <div class="addr">EASTERN DATACOMM, LLC<br>44 Commerce Way, Hackensack, NJ 07601<br>888-902-4091 · easterndatacomm.com</div>
+            </div>
+            <div class="tb proj">
+              <div class="lbl">Project</div>
+              <div class="val" data-field>Woodland Park Library<br>Access Control</div>
+            </div>
+            <div class="tb">
+              <div class="lbl">Site name</div>
+              <div class="val" data-field>Alfred H. Baumann Free Public Library</div>
+            </div>
+            <div class="tb">
+              <div class="lbl">Site address</div>
+              <div class="val" data-field>5 Brophy Ln, Woodland Park, NJ 07424</div>
+            </div>
+            <div class="tb">
+              <div class="lbl">Drawing</div>
+              <div class="val" data-field>Security Floor Plan · Level 1</div>
+            </div>
+            <div class="tb">
+              <div class="lbl">Scale</div>
+              <div class="val" data-field>1/8" = 1'-0"</div>
+            </div>
+            <div class="tb">
+              <div class="lbl">Drawn / date</div>
+              <div class="val" data-field>IC · 21 Aug 2026</div>
+            </div>
+            <div class="tb">
+              <div class="lbl">Revisions</div>
+              <table class="revtbl">
+                <tr><th>Rev</th><th>Date</th><th>Description</th></tr>
+                <tr><td>A</td><td>21 Aug 26</td><td>Shop set</td></tr>
+              </table>
+            </div>
+            <div class="sheetno tb">
+              <div class="lbl">Sheet</div>
+              <div class="big">B01</div>
+              <div class="of">1 OF 1 · Arch D 36 × 24</div>
+            </div>
+          </aside>
+        </div>
+      </div>`;
+
+    const sheet = document.getElementById("sheet");
+    const viewport = document.getElementById("viewport");
+    const plan = document.getElementById("plan");
+    const title = document.getElementById("titleblock");
+
+    function deviceHTML(d) {
+      return `<div class="device ${d.kind}" data-id="${d.id}" style="left:${d.x}in;top:${d.y}in">
+        <div class="sym">${d.kind === "cam" ? "C" : d.kind === "cr" ? "CR" : d.kind === "dc" ? "DC" : d.kind === "acp" ? "ACP" : "D"}</div>
+        <div class="tag">${d.id}</div>
+      </div>`;
+    }
+    function markerHTML(m) {
+      return `<div class="marker" data-n="${m.n}" style="left:${m.x}in;top:${m.y}in"><span>${m.n}</span></div>`;
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      viewport.classList.toggle("hot", mode === "viewport");
+      title.classList.toggle("hot", mode === "title");
+      chip.className = "mode " + (mode === "sheet" ? "" : mode);
+      chip.textContent = mode === "viewport" ? "Viewport" : mode === "title" ? "Title block" : "Sheet";
+      hint.textContent =
+        mode === "viewport" ? "Pan the plan. Drag a device. Scroll zooms the underlay. Esc = sheet."
+        : mode === "title" ? "Title block is active. Fields can be edited. Esc = sheet."
+        : "Scroll zooms the paper. Double-click the plan or the title block.";
+      title.querySelectorAll("[data-field]").forEach((el) => {
+        el.contentEditable = mode === "title" ? "true" : "false";
+      });
+    }
+
+    function apply() {
+      sheet.style.transform = `translate(${state.x}px, ${state.y}px) scale(${state.z})`;
+      plan.style.transform = `translate(${state.plan.x}px, ${state.plan.y}px) scale(${state.plan.z})`;
+    }
+
+    function fit() {
+      const pad = 72;
+      state.z = Math.min((innerWidth - pad) / SHEET_W, (innerHeight - pad) / SHEET_H);
+      state.x = (innerWidth - SHEET_W * state.z) / 2;
+      state.y = (innerHeight - SHEET_H * state.z) / 2 + 12;
+      apply();
+    }
+
+    let ptr = null;
+    let lastTap = { t: 0, x: 0, y: 0 };
+
+    function targetMode(e) {
+      if (title.contains(e.target)) return "title";
+      if (viewport.contains(e.target)) return "viewport";
+      return "sheet";
+    }
+
+    function maybeDouble(e) {
+      const now = performance.now();
+      const dist = Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y);
+      if (now - lastTap.t < 420 && dist < 10) {
+        setMode(targetMode(e));
+        lastTap.t = 0;
+        return true;
+      }
+      lastTap = { t: now, x: e.clientX, y: e.clientY };
+      return false;
+    }
+
+    desk.addEventListener("dblclick", (e) => {
+      e.preventDefault();
+      setMode(targetMode(e));
+    });
+
+    desk.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      const t = e.target.closest(".device, .marker");
+      ptr = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        moved: false,
+        kind: "none",
+        t,
+        sx: state.x, sy: state.y,
+        px: state.plan.x, py: state.plan.y,
+        dx: t && t.classList.contains("device") ? parseFloat(t.style.left) : 0,
+        dy: t && t.classList.contains("device") ? parseFloat(t.style.top) : 0,
+        mx: t && t.classList.contains("marker") ? parseFloat(t.style.left) : 0,
+        my: t && t.classList.contains("marker") ? parseFloat(t.style.top) : 0,
+      };
+    });
+
+    desk.addEventListener("pointermove", (e) => {
+      if (!ptr || e.pointerId !== ptr.id) return;
+      const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
+      if (!ptr.moved && Math.hypot(dx, dy) < 5) return;
+      if (!ptr.moved) {
+        ptr.moved = true;
+        desk.classList.add("dragging");
+        desk.setPointerCapture(e.pointerId);
+        if (state.mode === "viewport" && ptr.t && ptr.t.classList.contains("device")) ptr.kind = "device";
+        else if (state.mode === "viewport" && ptr.t && ptr.t.classList.contains("marker")) ptr.kind = "marker";
+        else if (state.mode === "viewport" && viewport.contains(document.elementFromPoint(ptr.x, ptr.y))) ptr.kind = "plan";
+        else ptr.kind = "sheet";
+      }
+      if (ptr.kind === "sheet") {
+        state.x = ptr.sx + dx; state.y = ptr.sy + dy;
+      } else if (ptr.kind === "plan") {
+        state.plan.x = ptr.px + dx / state.z;
+        state.plan.y = ptr.py + dy / state.z;
+      } else if (ptr.kind === "device") {
+        const inches = PX_PER_IN * state.z * state.plan.z;
+        ptr.t.style.left = (ptr.dx + dx / inches) + "in";
+        ptr.t.style.top = (ptr.dy + dy / inches) + "in";
+      } else if (ptr.kind === "marker") {
+        const inches = PX_PER_IN * state.z * state.plan.z;
+        ptr.t.style.left = (ptr.mx + dx / inches) + "in";
+        ptr.t.style.top = (ptr.my + dy / inches) + "in";
+      }
+      apply();
+    });
+
+    desk.addEventListener("pointerup", (e) => {
+      if (!ptr || e.pointerId !== ptr.id) return;
+      const dragged = ptr.moved;
+      ptr = null;
+      desk.classList.remove("dragging");
+      if (!dragged) maybeDouble(e);
+    });
+
+    desk.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.09 : 1 / 1.09;
+      if (state.mode === "viewport") {
+        const r = viewport.getBoundingClientRect();
+        const mx = (e.clientX - r.left) / state.z;
+        const my = (e.clientY - r.top) / state.z;
+        const next = Math.min(3.2, Math.max(0.35, state.plan.z * factor));
+        const wx = (mx - state.plan.x) / state.plan.z;
+        const wy = (my - state.plan.y) / state.plan.z;
+        state.plan.z = next;
+        state.plan.x = mx - wx * next;
+        state.plan.y = my - wy * next;
+      } else {
+        const next = Math.min(1.6, Math.max(0.12, state.z * factor));
+        const r = desk.getBoundingClientRect();
+        const mx = e.clientX - r.left, my = e.clientY - r.top;
+        const wx = (mx - state.x) / state.z, wy = (my - state.y) / state.z;
+        state.z = next;
+        state.x = mx - wx * next; state.y = my - wy * next;
+      }
+      apply();
+    }, { passive: false });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") setMode("sheet");
+    });
+    window.addEventListener("resize", fit);
+
+    setMode("sheet");
+    fit();
+  </script>
+</body>
+</html>
