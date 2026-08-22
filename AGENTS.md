@@ -31,3 +31,13 @@ Canonical roles map to existing Linear labels. See `docs/agents/triage-labels.md
 ### Domain docs
 
 Single-context repo. Glossary is `CONTEXT.md`. ADRs will live in `docs/adr/` when we have one. See `docs/agents/domain.md`.
+
+## Cursor Cloud specific instructions
+
+This is a decisions/wayfinder repo, not app code yet. There is no package manager, no tests, no linter, and no build system. Do not look for `package.json`, `requirements.txt`, or a lockfile — there are none.
+
+The only runnable artifact is the throwaway UI sketch `prototype/sheet-sketch.html`. It is a single self-contained static HTML file with zero dependencies and no build step. It loads one relative asset, `prototype/assets/woodland-library.png`, so serve it over HTTP rather than trusting `file://`: run `python3 -m http.server` from inside `prototype/` and open `http://localhost:<port>/sheet-sketch.html` in Chrome. Core interactions to sanity-check: double-click the left floor plan to enter Viewport mode (HUD pill turns blue), drag a numbered device, Esc back to Sheet, double-click the title block for Title block mode (HUD pill turns orange). `python3` and `google-chrome` are preinstalled.
+
+`prototype/_render_refs.py` and `prototype/_crop_refs.py` are one-off Windows-only helpers (hardcoded `C:\Users\icalvo\...` PDF paths, need PyMuPDF + Pillow). They cannot and are not meant to run on the cloud VM; ignore them for environment setup.
+
+The `install` in `.cursor/environment.json` only runs `.cursor/install-cloud-skills.sh`, which clones the private `Kal-Voe/agent-skills` repo into `~/.cursor/skills`. That clone needs the `repositoryDependencies` GitHub token scope from a real environment build, so it 404s ("Repository not found") in a just-in-time run with no linked environment. That failure blocks agent skills, not the prototype — the prototype needs nothing installed.
