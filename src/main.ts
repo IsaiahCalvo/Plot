@@ -1,14 +1,5 @@
-import {
-  applyAction,
-  createProject,
-  findSheet,
-  type PlotDocument,
-  type Section,
-  type SectionLetter,
-  type TitleBlockEdit,
-  type TitleBlockTextField,
-} from "./document/index.ts";
-import { TITLE_BLOCK_TEXT_FIELDS } from "./document/sheet.ts";
+import { applyAction, createProject, type PlotDocument, type Section, type SectionLetter, type TitleBlockEdit } from "./document/model.ts";
+import { findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./document/sheet.ts";
 import { validatePlotName } from "./document/names.ts";
 import { bindDesk, renderDeskHtml } from "./sheet/desk.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
@@ -352,7 +343,7 @@ async function editField(field: string, value: string): Promise<void> {
   if (!state.selectedSheetId || !isTextField(field)) {
     return;
   }
-  const edit: TitleBlockEdit = { field, value };
+  const edit: TitleBlockEdit = { field, value } as Extract<TitleBlockEdit, { field: TitleBlockTextField }>;
   window.clearTimeout(fieldSaveTimer);
   if (state.document) {
     state.document = applyAction({

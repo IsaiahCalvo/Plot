@@ -37,6 +37,35 @@ body {
   flex-direction: column;
 }
 
+.app.has-sheet {
+  height: 100vh;
+  overflow: hidden;
+}
+
+.app.has-sheet .layout {
+  flex: 1;
+  min-height: 0;
+}
+
+.app.has-sheet .stage {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app.has-sheet .project-head {
+  margin-bottom: 0.45rem;
+}
+
+.app.has-sheet .section-index {
+  max-height: 9.25rem;
+  overflow: auto;
+}
+
+.app.has-sheet .desk {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .topbar {
   background: var(--header);
   color: #f4f1ea;
@@ -351,9 +380,15 @@ button.secondary {
 }
 
 .desk-space {
-  padding: 42vh 46vw;
+  padding: 40vmin;
   width: max-content;
   height: max-content;
+  pointer-events: none;
+}
+
+.paper-slot,
+.paper {
+  pointer-events: auto;
 }
 
 .desk-empty {
@@ -386,6 +421,10 @@ button.secondary {
 .viewport-hit {
   position: absolute;
   z-index: 2;
+}
+
+.desk[data-focus="titleBlock"] .viewport-hit {
+  pointer-events: none;
 }
 
 .title-strip {
@@ -515,8 +554,25 @@ button.secondary {
     height: 1.55rem;
   }
 
+  .app.has-sheet {
+    height: auto;
+    overflow: visible;
+  }
+
+  .app.has-sheet .stage {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .app.has-sheet .desk {
+    order: -1;
+    min-height: 22rem;
+    height: 58vh;
+  }
+
   .desk {
     min-height: 18rem;
+    height: 42vh;
   }
 
   .named-sections .section-row {

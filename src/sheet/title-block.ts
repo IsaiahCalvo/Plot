@@ -104,7 +104,11 @@ export function titleStripSvg(input: { sheet: Sheet; document: PlotDocument }): 
   const rowH = 0.36;
   const revHeader = `
     ${labelText(rev.x + 0.1, rev.y + 0.22, "REVISION")}
-    <text x="${rev.x + rev.w - 0.12}" y="${rev.y + 0.24}" text-anchor="end" font-size="0.16" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="${tb.forRecord ? "#b11b1b" : "#c8c8c8"}" data-field="forRecord">${tb.forRecord ? "FOR RECORD" : "FOR RECORD"}</text>
+    ${
+      tb.forRecord
+        ? `<text x="${rev.x + rev.w - 0.12}" y="${rev.y + 0.24}" text-anchor="end" font-size="0.16" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="#b11b1b" data-field="forRecord">FOR RECORD</text>`
+        : ""
+    }
     ${REVISION_COLUMNS.map((col, i) => labelText((xs[i] ?? 0) + 0.02, headerY, col.label)).join("")}
     <line x1="${rev.x + 0.08}" y1="${headerY + 0.06}" x2="${rev.x + rev.w - 0.08}" y2="${headerY + 0.06}" stroke="#111" stroke-width="0.012"/>`;
   const revRows = tb.revisions
@@ -157,7 +161,7 @@ export function paperSvg(input: { sheet: Sheet; document: PlotDocument; focus: D
   return `
     <svg class="paper-svg" viewBox="0 0 ${paper.widthIn} ${paper.heightIn}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" aria-label="Sheet ${esc(input.sheet.id)}">
       <rect x="0" y="0" width="${paper.widthIn}" height="${paper.heightIn}" fill="#fbfaf7"/>
-      <rect class="viewport-frame" data-viewport="true" x="${viewport.x}" y="${viewport.y}" width="${viewport.w}" height="${viewport.h}" fill="#fff" stroke="${focusStroke}" stroke-width="${focusWidth}"/>
+      <rect class="viewport-frame" x="${viewport.x}" y="${viewport.y}" width="${viewport.w}" height="${viewport.h}" fill="#fff" stroke="${focusStroke}" stroke-width="${focusWidth}"/>
       <text x="${viewport.x + 0.35}" y="${viewport.y + 0.55}" font-size="0.32" font-family="Arial, Helvetica, sans-serif" fill="#8a8f96">Viewport</text>
     </svg>`;
 }

@@ -110,13 +110,18 @@ export function bindDesk(input: {
     y: paperSlot.offsetTop,
   });
 
-  const fit = (mode: DeskFocus): void => {
+  const fitBox = (box: { x: number; y: number; w: number; h: number } | null): void => {
     const viewW = desk.clientWidth;
     const viewH = desk.clientHeight;
-    const box = mode === "viewport" ? viewportBoxInches(sheet) : null;
     const contentW = (box ? box.w : sheet.template.paper.widthIn) * PX_PER_IN;
     const contentH = (box ? box.h : sheet.template.paper.heightIn) * PX_PER_IN;
-    const zoom = fitZoom({ contentWidth: contentW, contentHeight: contentH, viewWidth: viewW, viewHeight: viewH });
+    const zoom = fitZoom({
+      contentWidth: contentW,
+      contentHeight: contentH,
+      viewWidth: viewW,
+      viewHeight: viewH,
+      padding: box ? 32 : 48,
+    });
     const slotW = sheet.template.paper.widthIn * PX_PER_IN * zoom;
     const slotH = sheet.template.paper.heightIn * PX_PER_IN * zoom;
     paper.style.transform = `scale(${zoom})`;
@@ -139,11 +144,38 @@ export function bindDesk(input: {
     applyCamera();
   };
 
-  if (!camera.fitted && camera.zoom === 1 && camera.scrollLeft === 0 && camera.scrollTop === 0) {
-    fit(input.focus === "viewport" ? "viewport" : "sheet");
-  } else {
-    applyCamera();
-  }
+  const fit = (mode: DeskFocus): void => {
+    if (mode === "titleBlock") {
+      fitBox({
+        x: sheet.template.paper.widthIn - STRIP_HEIGHT_IN,
+        y: 18.4,
+        w: STRIP_HEIGHT_IN,
+        h: 4.4,
+      });
+      return;
+    }
+    if (mode === "viewport") {
+      fitBox(viewportBoxInches(sheet));
+      return;
+    }
+    fitBox(null);
+  };
+
+  const startCamera = (): void => {
+    const ready = desk.clientWidth > 40 && desk.clientHeight > 40 && paperSlot.offsetLeft + paperSlot.offsetTop > 0;
+    if (!ready) {
+      requestAnimationFrame(startCamera);
+      return;
+    }
+    if (input.focus === "titleBlock" || input.focus === "viewport") {
+      fit(input.focus);
+    } else if (!camera.fitted && camera.zoom === 1 && camera.scrollLeft === 0 && camera.scrollTop === 0) {
+      fit("sheet");
+    } else {
+      applyCamera();
+    }
+  };
+  requestAnimationFrame(startCamera);
 
   desk.addEventListener("scroll", () => {
     camera = { ...camera, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop };
