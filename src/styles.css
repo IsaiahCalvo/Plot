@@ -1,0 +1,161 @@
+:root {
+  color-scheme: light;
+  --ink: #1b1f24;
+  --muted: #5c6570;
+  --line: #d5dbe3;
+  --paper: #f6f3ee;
+  --card: #fff;
+  --accent: #1f4e79;
+  --empty: #8a93a0;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+main {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin: 0 0 0.25rem;
+}
+
+h2 {
+  font-size: 1.05rem;
+  margin: 0 0 0.75rem;
+}
+
+.lede,
+.jobs-root,
+.status,
+.empty-slot {
+  color: var(--muted);
+}
+
+.jobs-root {
+  font-size: 0.85rem;
+  word-break: break-all;
+  margin: 0 0 1.25rem;
+}
+
+.row {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 720px) {
+  .row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+section {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+label {
+  display: block;
+  font-size: 0.8rem;
+  margin-bottom: 0.65rem;
+}
+
+input {
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.45rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: inherit;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+button {
+  font: inherit;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  border-radius: 4px;
+  padding: 0.4rem 0.75rem;
+  cursor: pointer;
+}
+
+button.secondary {
+  background: #fff;
+  color: var(--accent);
+}
+
+.status {
+  min-height: 1.25rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.9rem;
+}
+
+.status[data-kind="error"] {
+  color: #8b1e1e;
+}
+
+.project-name {
+  font-size: 1.15rem;
+  margin: 0 0 0.75rem;
+}
+
+.sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: 0.5rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.sections li {
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  padding: 0.5rem 0.6rem;
+  min-height: 4.25rem;
+}
+
+.letter {
+  font-weight: 700;
+}
+
+.title {
+  display: block;
+  font-size: 0.85rem;
+}
+
+.empty-slot {
+  display: block;
+  font-size: 0.75rem;
+  margin-top: 0.2rem;
+}
+
+.plots {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0;
+}
+
+.plots button {
+  width: 100%;
+  text-align: left;
+}

@@ -1,0 +1,147 @@
+import { mkdirSync, readdirSync, statSync } from "node:fs";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import path from "node:path";
+import type { Plugin } from "vite";
+import {
+  listPlotsInJobFolder,
+  openPlot,
+  parsePlot,
+  plotFileName,
+  resolveJobsRoot,
+  resolveUnderRoot,
+  savePlot,
+  assertSafeRelativeName,
+} from "../document/index.ts";
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json");
+  res.end(JSON.stringify(body));
+}
+
+function readJson(req: IncomingMessage): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => {
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      const text = Buffer.concat(chunks).toString("utf8");
+      if (text.trim().length === 0) {
+        resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(text));
+      } catch (error) {
+        reject(error);
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function jobsRoot(): string {
+  const root = resolveJobsRoot();
+  mkdirSync(root, { recursive: true });
+  return root;
+}
+
+function listJobFolders(root: string): string[] {
+  return readdirSync(root)
+    .filter((name) => {
+      try {
+        return statSync(path.join(root, name)).isDirectory();
+      } catch {
+        return false;
+      }
+    })
+    .sort();
+}
+
+export function plotLocalApi(): Plugin {
+  return {
+    name: "plot-local-api",
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const url = req.url ?? "";
+        if (!url.startsWith("/api/")) {
+          next();
+          return;
+        }
+
+        try {
+          const root = jobsRoot();
+
+          if (req.method === "GET" && url === "/api/jobs-root") {
+            sendJson(res, 200, { jobsRoot: root });
+            return;
+          }
+
+          if (req.method === "GET" && url === "/api/jobs") {
+            sendJson(res, 200, { jobFolders: listJobFolders(root) });
+            return;
+          }
+
+          const jobPlots = /^\/api\/jobs\/([^/]+)\/plots$/.exec(url);
+          if (req.method === "GET" && jobPlots) {
+            const jobFolder = decodeURIComponent(jobPlots[1] ?? "");
+            const folder = resolveUnderRoot(root, assertSafeRelativeName(jobFolder, "Job folder"));
+            mkdirSync(folder, { recursive: true });
+            sendJson(res, 200, {
+              plots: listPlotsInJobFolder({ folder }).map((filePath) => ({
+                name: path.basename(filePath),
+                path: path.relative(root, filePath),
+              })),
+            });
+            return;
+          }
+
+          if (req.method === "POST" && url === "/api/plots/save") {
+            const body = await readJson(req);
+            if (!isRecord(body) || typeof body.jobFolder !== "string" || !("document" in body)) {
+              sendJson(res, 400, { error: "jobFolder and document are required" });
+              return;
+            }
+            const document = parsePlot(JSON.stringify(body.document));
+            const jobFolder = assertSafeRelativeName(body.jobFolder, "Job folder");
+            const fileName =
+              typeof body.fileName === "string" && body.fileName.trim().length > 0
+                ? assertSafeRelativeName(body.fileName, "File name")
+                : plotFileName(document.project.name);
+            const filePath = resolveUnderRoot(root, path.join(jobFolder, fileName));
+            savePlot({ document, path: filePath });
+            sendJson(res, 200, {
+              document,
+              path: path.relative(root, filePath),
+            });
+            return;
+          }
+
+          if (req.method === "POST" && url === "/api/plots/open") {
+            const body = await readJson(req);
+            if (!isRecord(body) || typeof body.path !== "string") {
+              sendJson(res, 400, { error: "path is required" });
+              return;
+            }
+            const filePath = resolveUnderRoot(root, body.path);
+            sendJson(res, 200, {
+              document: openPlot({ path: filePath }),
+              path: path.relative(root, filePath),
+            });
+            return;
+          }
+
+          sendJson(res, 404, { error: "Not found" });
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Request failed";
+          sendJson(res, 400, { error: message });
+        }
+      });
+    },
+  };
+}
