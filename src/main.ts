@@ -876,15 +876,20 @@ async function persistOpen(okPrefix: string): Promise<PlotResponse | null> {
   if (!state.document || !state.openPath) {
     return null;
   }
+  const documentAtSave = state.document;
+  const pathAtSave = state.openPath;
   const saved = await api<PlotResponse>("/api/plots/save", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       jobFolder: state.jobFolder,
-      fileName: fileNameFromRelativePath(state.openPath),
-      document: state.document,
+      fileName: fileNameFromRelativePath(pathAtSave),
+      document: documentAtSave,
     }),
   });
+  if (state.document !== documentAtSave || state.openPath !== pathAtSave) {
+    return saved;
+  }
   state.document = saved.document;
   state.openPath = saved.path;
   writeSession();
@@ -963,6 +968,15 @@ async function confirmPrint(): Promise<void> {
   }
 }
 
+async function flushPendingFieldSave(): Promise<void> {
+  if (fieldSaveTimer === undefined) {
+    return;
+  }
+  window.clearTimeout(fieldSaveTimer);
+  fieldSaveTimer = undefined;
+  await persistOpen("Saved title block");
+}
+
 function isTextField(field: string): field is TitleBlockTextField {
   return (TITLE_BLOCK_TEXT_FIELDS as readonly string[]).includes(field);
 }
@@ -980,6 +994,7 @@ async function editField(field: string, value: string): Promise<void> {
     });
   }
   fieldSaveTimer = window.setTimeout(() => {
+    fieldSaveTimer = undefined;
     void persistOpen("Saved title block");
   }, 280);
 }
@@ -1001,6 +1016,7 @@ async function editRevision(row: number, column: string, value: string): Promise
   });
   window.clearTimeout(fieldSaveTimer);
   fieldSaveTimer = window.setTimeout(() => {
+    fieldSaveTimer = undefined;
     void persistOpen("Saved title block");
   }, 280);
 }
@@ -2725,6 +2741,7 @@ async function createAndSave(): Promise<void> {
   state.busy = true;
   render();
   try {
+    await flushPendingFieldSave();
     const document = createProject({ name: state.projectName });
     const saved = await api<PlotResponse>("/api/plots/save", {
       method: "POST",
@@ -2810,6 +2827,7 @@ async function openExisting(relativePath: string): Promise<void> {
   state.busy = true;
   render();
   try {
+    await flushPendingFieldSave();
     const opened = await api<PlotResponse>("/api/plots/open", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
