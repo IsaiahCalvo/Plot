@@ -6,7 +6,13 @@ Shop drawing app for Eastern DataComm. You author contractor sheets. You import 
 
 **Plot**: this application.
 
+**Project**: one job. Holds many Sheets grouped into Sections.
+
+**Section**: a lettered group of Sheets, copied from Schneider (A cover, B floor plans, C risers, and so on). v1 authors Section B and Schedules. Other letters exist as empty slots.
+
 **Sheet**: one page with a company title block.
+
+**PLT**: the self-contained Plot file (`.plt`). One job folder can hold more than one. It sits in the Visio slot in the job folder.
 
 **Underlay**: the architect or GC PDF or image sitting behind our work on a sheet.
 
