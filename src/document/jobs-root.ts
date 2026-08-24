@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
+import { validatePlotName } from "./names.ts";
 
 export const INTENDED_JOBS_ROOT =
   "C:\\Users\\icalvo\\OneDrive - Eastern DataComm, LLC\\Documents\\Projects";
@@ -23,26 +24,11 @@ export function resolveJobsRoot(input?: {
 }
 
 export function sanitizeFileName(name: string): string {
-  const sanitized = name
-    .trim()
-    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ")
-    .replace(/\s+/g, " ")
-    .replace(/[. ]+$/g, "");
-  if (sanitized.length === 0) {
-    throw new Error("File name is empty after sanitizing");
-  }
-  return sanitized;
+  return validatePlotName(name, "File name");
 }
 
 export function assertSafeRelativeName(name: string, label: string): string {
-  const trimmed = name.trim();
-  if (trimmed.length === 0) {
-    throw new Error(`${label} is required`);
-  }
-  if (trimmed === "." || trimmed === ".." || trimmed.includes("/") || trimmed.includes("\\")) {
-    throw new Error(`${label} must be a single folder or file name`);
-  }
-  return trimmed;
+  return validatePlotName(name, label);
 }
 
 export function resolveUnderRoot(root: string, relativePath: string): string {

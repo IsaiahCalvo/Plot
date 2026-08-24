@@ -11,9 +11,11 @@ import {
   PLOT_KIND,
   PLOT_VERSION,
   resolveJobsRoot,
+  saveNewPlot,
   savePlot,
   SECTION_LETTERS,
   sectionLettersOf,
+  validatePlotName,
 } from "../src/document/index.ts";
 
 const temps: string[] = [];
@@ -143,5 +145,31 @@ describe("jobs root", () => {
         exists: () => true,
       }),
     ).toBe(override);
+  });
+});
+
+describe("plot names and collisions", () => {
+  it("rejects empty, whitespace, illegal, path, and overlong names", () => {
+    expect(() => validatePlotName("", "Project name")).toThrow(/required/);
+    expect(() => validatePlotName("   ", "Project name")).toThrow(/required/);
+    expect(() => validatePlotName("Adelphi<>Site", "Project name")).toThrow(/cannot use these characters/);
+    expect(() => validatePlotName("Adelphi/Site", "Job folder")).toThrow(/cannot contain a path/);
+    expect(() => validatePlotName("..", "Job folder")).toThrow(/single folder/);
+    expect(() => validatePlotName("A".repeat(81), "Project name")).toThrow(/too long/);
+  });
+
+  it("rejects a second new PLT with the same file name", () => {
+    const folder = tempDir();
+    const filePath = path.join(folder, "Adelphi Site.plt");
+    saveNewPlot({
+      document: createProject({ name: "Adelphi Site" }),
+      path: filePath,
+    });
+    expect(() =>
+      saveNewPlot({
+        document: createProject({ name: "Adelphi Site" }),
+        path: filePath,
+      }),
+    ).toThrow(/already exists/);
   });
 });

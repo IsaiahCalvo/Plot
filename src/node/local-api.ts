@@ -9,6 +9,7 @@ import {
   plotFileName,
   resolveJobsRoot,
   resolveUnderRoot,
+  saveNewPlot,
   savePlot,
   assertSafeRelativeName,
 } from "../document/index.ts";
@@ -114,7 +115,12 @@ export function plotLocalApi(): Plugin {
                 ? assertSafeRelativeName(body.fileName, "File name")
                 : plotFileName(document.project.name);
             const filePath = resolveUnderRoot(root, path.join(jobFolder, fileName));
-            savePlot({ document, path: filePath });
+            const creating = typeof body.fileName !== "string" || body.fileName.trim().length === 0;
+            if (creating) {
+              saveNewPlot({ document, path: filePath });
+            } else {
+              savePlot({ document, path: filePath });
+            }
             sendJson(res, 200, {
               document,
               path: path.relative(root, filePath),
@@ -139,7 +145,10 @@ export function plotLocalApi(): Plugin {
           sendJson(res, 404, { error: "Not found" });
         } catch (error) {
           const message = error instanceof Error ? error.message : "Request failed";
-          sendJson(res, 400, { error: message });
+          const missing = message.includes("ENOENT");
+          sendJson(res, missing ? 404 : 400, {
+            error: missing ? "That PLT is not on disk" : message,
+          });
         }
       });
     },

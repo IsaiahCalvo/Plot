@@ -19,7 +19,9 @@ export {
   PlotDocumentError,
 } from "./model.ts";
 
-export { listPlotsInJobFolder, openPlot, savePlot } from "./files.ts";
+export { listPlotsInJobFolder, openPlot, plotExists, saveNewPlot, savePlot } from "./files.ts";
+
+export { PLOT_NAME_MAX, validatePlotName } from "./names.ts";
 
 export {
   assertSafeRelativeName,

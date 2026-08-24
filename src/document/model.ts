@@ -1,3 +1,5 @@
+import { validatePlotName } from "./names.ts";
+
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
 export const PLOT_EXTENSION = ".plt" as const;
@@ -97,11 +99,11 @@ export class PlotDocumentError extends Error {
 }
 
 function requireProjectName(name: string): string {
-  const trimmed = name.trim();
-  if (trimmed.length === 0) {
-    throw new PlotDocumentError("Project name is required");
+  try {
+    return validatePlotName(name, "Project name");
+  } catch (error) {
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Project name is invalid");
   }
-  return trimmed;
 }
 
 function nowIso(now: Date | undefined): string {
