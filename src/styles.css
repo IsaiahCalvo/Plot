@@ -19,7 +19,8 @@
 }
 
 html,
-body {
+body,
+#app {
   margin: 0;
   min-height: 100%;
   background: var(--paper);
@@ -225,11 +226,9 @@ button.secondary {
   gap: 0.4rem;
 }
 
-.named-sections li {
+.named-sections > li {
   display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr) auto;
-  gap: 0.65rem;
-  align-items: center;
+  gap: 0.45rem;
   padding: 0.55rem 0.65rem;
   background: var(--named);
   border-radius: 5px;
@@ -280,9 +279,209 @@ button.secondary {
   margin: 0;
 }
 
+.named-sections .section-row {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.named-sections .section-row + .slot,
+.sheet-list {
+  grid-column: 1 / -1;
+}
+
+.sheet-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.sheet-link {
+  width: 100%;
+  text-align: left;
+  background: #fff;
+  color: var(--ink);
+  border-color: var(--line);
+  overflow-wrap: anywhere;
+}
+
+.sheet-link[aria-current="true"] {
+  border-color: var(--accent);
+  background: #fff;
+}
+
+.add-sheet {
+  flex: 0 0 auto;
+  padding: 0.3rem 0.55rem;
+  font-size: 0.78rem;
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.desk {
+  flex: 1 1 auto;
+  min-height: 22rem;
+  margin: 0.85rem 0 0;
+  background:
+    radial-gradient(circle at 20% 10%, rgba(255, 255, 255, 0.06), transparent 28%),
+    #3a322b;
+  border: 1px solid #2a241f;
+  border-radius: 8px;
+  overflow: auto;
+  position: relative;
+  touch-action: none;
+  outline: none;
+}
+
+.desk[data-desk="empty"] {
+  display: grid;
+}
+
+.desk-pad,
+.desk-space {
+  min-width: 100%;
+  min-height: 100%;
+}
+
+.desk-space {
+  padding: 42vh 46vw;
+  width: max-content;
+  height: max-content;
+}
+
+.desk-empty {
+  margin: auto;
+  color: #d9d0c5;
+  text-align: center;
+  max-width: 18rem;
+  padding: 2rem 1rem;
+}
+
+.paper-slot {
+  position: relative;
+}
+
+.paper {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background: #fbfaf7;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+  transform-origin: 0 0;
+  overflow: hidden;
+}
+
+.paper-svg,
+.title-strip-svg {
+  display: block;
+}
+
+.viewport-hit {
+  position: absolute;
+  z-index: 2;
+}
+
+.title-strip {
+  position: absolute;
+  left: calc(100% - 3in);
+  top: 100%;
+  transform: rotate(-90deg);
+  transform-origin: 0 0;
+  z-index: 3;
+  cursor: default;
+}
+
+.title-strip.is-editing {
+  outline: 2px solid #8aa8c4;
+  outline-offset: 2px;
+}
+
+.title-strip.is-editing .title-strip-svg text {
+  fill: transparent;
+}
+
+.title-strip.is-editing .edc-wordmark text {
+  fill: #16324f;
+}
+
+.title-edit {
+  position: absolute;
+  inset: 0;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.tb-field {
+  position: absolute;
+  margin: 0;
+  font-size: 0.09in;
+  color: #444;
+}
+
+.tb-field input,
+.tb-rev {
+  width: 100%;
+  margin: 0.02in 0 0;
+  padding: 0.02in 0.04in;
+  border: 1px solid #8aa8c4;
+  border-radius: 2px;
+  font: 0.14in Arial, Helvetica, sans-serif;
+  background: #fffbe8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tb-rev {
+  position: absolute;
+  margin: 0;
+  height: 0.3in;
+}
+
+.tb-for-record {
+  position: absolute;
+  width: 1.55in;
+  padding: 0.04in 0.06in;
+  font: 700 0.12in Arial, Helvetica, sans-serif;
+  border: 1px solid #b11b1b;
+  background: #fff;
+  color: #c8c8c8;
+}
+
+.tb-for-record.is-on {
+  background: #b11b1b;
+  color: #fff;
+}
+
+.tb-rev-label {
+  position: absolute;
+  font: 0.11in Arial, Helvetica, sans-serif;
+  color: #444;
+}
+
+.desk-hint {
+  margin: 0.45rem 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.desk.space-pan,
+.desk.is-panning {
+  cursor: grabbing;
+}
+
 @media (max-width: 720px) {
   .layout {
     grid-template-columns: 1fr;
+  }
+
+  .app.has-project .layout {
+    grid-template-rows: auto 1fr;
   }
 
   .drawer,
@@ -307,8 +506,24 @@ button.secondary {
     flex: 1 1 10rem;
   }
 
+  .add-sheet {
+    flex: 0 0 auto;
+  }
+
   .letter-index li {
     min-width: 1.55rem;
     height: 1.55rem;
+  }
+
+  .desk {
+    min-height: 18rem;
+  }
+
+  .named-sections .section-row {
+    grid-template-columns: 1.6rem minmax(0, 1fr);
+  }
+
+  .named-sections .add-sheet {
+    grid-column: 1 / -1;
   }
 }

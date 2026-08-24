@@ -2,7 +2,7 @@
 
 Local shop-drawing app for Eastern DataComm. Isaiah is the day-one user. A **Project** is one job. It is stored as a self-contained **PLT** (`.plt`) in the job folder, in the same slot a Visio drawing would occupy. One job folder can hold more than one PLT.
 
-This slice opens Plot on localhost and saves a PLT. It does not draw Sheets, title blocks, Underlays, Devices, or Notes.
+This slice opens Plot on localhost, saves a PLT, and puts an Arch D Sheet with the Eastern DataComm title block on an infinite desk. It does not place Underlays, Devices, or Notes.
 
 ## Requirements
 
@@ -21,7 +21,7 @@ npm run dev
 
 Then open [http://127.0.0.1:5173](http://127.0.0.1:5173).
 
-`npm test` is the contract. It writes real `.plt` files in a temp directory, opens them again, and applies a typed action (`renameProject`). It never uses OneDrive. The browser UI is not the test seam.
+`npm test` is the contract. It writes real `.plt` files in a temp directory, opens them again, and applies typed actions (`renameProject`, `createSheet`, `editTitleBlockField`). It never uses OneDrive. The browser UI is not the test seam.
 
 ## Jobs folder
 
@@ -40,4 +40,4 @@ UI clicks and tests call the same document functions:
 - `openPlot`
 - `applyAction`
 
-A PLT is versioned JSON (`kind: "plot.plt"`, `version: 1`) with a Project and lettered Sections A–Z. Unused letters are empty slots so later tickets can add Sheets without renaming the model.
+A PLT is versioned JSON (`kind: "plot.plt"`, `version: 1`) with a Project and lettered Sections A–Z. Unused letters are empty slots. A Sheet stores its Template (Arch D paper) and title-block fields. `Sheet in Set` counts Eastern DataComm-authored Sheets only. Drawing Scale is `None` until a later calibrate ticket.

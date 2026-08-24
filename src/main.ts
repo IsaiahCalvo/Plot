@@ -1,5 +1,17 @@
-import { applyAction, createProject, type PlotDocument, type Section } from "./document/model.ts";
+import {
+  applyAction,
+  createProject,
+  findSheet,
+  type PlotDocument,
+  type Section,
+  type SectionLetter,
+  type TitleBlockEdit,
+  type TitleBlockTextField,
+} from "./document/index.ts";
+import { TITLE_BLOCK_TEXT_FIELDS } from "./document/sheet.ts";
 import { validatePlotName } from "./document/names.ts";
+import { bindDesk, renderDeskHtml } from "./sheet/desk.ts";
+import type { DeskFocus } from "./sheet/title-block.ts";
 
 type JobsRootResponse = { jobsRoot: string };
 type JobsResponse = { jobFolders: string[] };
@@ -14,6 +26,8 @@ type AppState = {
   renameName: string;
   openPath: string | null;
   document: PlotDocument | null;
+  selectedSheetId: string | null;
+  focus: DeskFocus;
   jobFolders: string[];
   plots: { name: string; path: string }[];
   status: string;
@@ -33,6 +47,8 @@ const state: AppState = {
   renameName: "",
   openPath: null,
   document: null,
+  selectedSheetId: null,
+  focus: "sheet",
   jobFolders: [],
   plots: [],
   status: "",
@@ -43,10 +59,12 @@ const state: AppState = {
   busy: false,
 };
 
-function readSession(): { jobFolder?: string; openPath?: string } {
+let fieldSaveTimer: number | undefined;
+
+function readSession(): { jobFolder?: string; openPath?: string; selectedSheetId?: string } {
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as { jobFolder?: string; openPath?: string }) : {};
+    return raw ? (JSON.parse(raw) as { jobFolder?: string; openPath?: string; selectedSheetId?: string }) : {};
   } catch {
     return {};
   }
@@ -55,7 +73,11 @@ function readSession(): { jobFolder?: string; openPath?: string } {
 function writeSession(): void {
   sessionStorage.setItem(
     SESSION_KEY,
-    JSON.stringify({ jobFolder: state.jobFolder, openPath: state.openPath }),
+    JSON.stringify({
+      jobFolder: state.jobFolder,
+      openPath: state.openPath,
+      selectedSheetId: state.selectedSheetId,
+    }),
   );
 }
 
@@ -82,6 +104,10 @@ function unusedSections(document: PlotDocument): Section[] {
   return document.sections.filter((section) => section.title.length === 0);
 }
 
+function selectedSheet() {
+  return state.document && state.selectedSheetId ? findSheet(state.document, state.selectedSheetId) : undefined;
+}
+
 function render(): void {
   const app = document.querySelector("#app");
   if (!(app instanceof HTMLElement)) {
@@ -97,14 +123,26 @@ function render(): void {
 
   const named = state.document
     ? namedSections(state.document)
-        .map(
-          (section) => `
+        .map((section) => {
+          const sheets =
+            section.sheets.length === 0
+              ? `<span class="slot">Empty</span>`
+              : `<ul class="sheet-list">${section.sheets
+                  .map((sheet) => {
+                    const current = sheet.id === state.selectedSheetId ? "true" : "false";
+                    return `<li><button type="button" class="sheet-link" data-open-sheet="${escapeAttr(sheet.id)}" aria-current="${current}">${escapeHtml(sheet.id)} · ${escapeHtml(sheet.titleBlock.drawingTitle || sheet.name)}</button></li>`;
+                  })
+                  .join("")}</ul>`;
+          return `
             <li>
-              <span class="letter">${section.letter}</span>
-              <span class="title">${escapeHtml(section.title)}</span>
-              <span class="slot">${section.sheets.length === 0 ? "Empty" : `${section.sheets.length} Sheets`}</span>
-            </li>`,
-        )
+              <div class="section-row">
+                <span class="letter">${section.letter}</span>
+                <span class="title">${escapeHtml(section.title)}</span>
+                <button type="button" class="secondary add-sheet" data-add-sheet="${section.letter}" ${state.busy ? "disabled" : ""}>Add Sheet</button>
+              </div>
+              ${sheets}
+            </li>`;
+        })
         .join("")
     : "";
 
@@ -118,8 +156,13 @@ function render(): void {
     .map((name) => `<option value="${escapeAttr(name)}"></option>`)
     .join("");
 
+  const sheet = selectedSheet();
+  const desk = state.document
+    ? renderDeskHtml({ document: state.document, sheet: sheet ?? null, focus: state.focus })
+    : "";
+
   app.innerHTML = `
-    <div class="app">
+    <div class="app ${state.document ? "has-project" : ""} ${sheet ? "has-sheet" : ""}">
       <header class="topbar">
         <h1 class="brand">Plot</h1>
         <p class="jobs-root">${escapeHtml(state.jobsRoot || "…")}</p>
@@ -162,6 +205,7 @@ function render(): void {
                      </label>
                      <div class="actions">
                        <button type="submit" id="rename-save" ${state.busy ? "disabled" : ""}>Save name</button>
+                       <button type="button" class="secondary" id="save-plot" ${state.busy ? "disabled" : ""}>Save</button>
                      </div>
                    </form>
                  </div>
@@ -172,7 +216,8 @@ function render(): void {
                      <span class="unused-label">Empty slots</span>
                      <ul class="letter-index">${unused}</ul>
                    </div>
-                 </section>`
+                 </section>
+                 ${desk}`
               : `<p class="lede">A job folder can hold more than one Project. Each Project is a PLT on this PC. No login.</p>
                  <p class="empty-note">Create a Project or open a PLT from the job list. Lettered Sections show after a Project is open.</p>`
           }
@@ -218,6 +263,9 @@ function bind(): void {
     event.preventDefault();
     void renameAndSave();
   });
+  document.querySelector("#save-plot")?.addEventListener("click", () => {
+    void persistOpen("Saved");
+  });
   document.querySelectorAll<HTMLButtonElement>("[data-open-path]").forEach((button) => {
     button.addEventListener("click", () => {
       const filePath = button.dataset.openPath;
@@ -226,11 +274,151 @@ function bind(): void {
       }
     });
   });
+  document.querySelectorAll<HTMLButtonElement>("[data-add-sheet]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const letter = button.dataset.addSheet;
+      if (letter) {
+        void addSheet(letter as SectionLetter);
+      }
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-open-sheet]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const id = button.dataset.openSheet;
+      if (id) {
+        state.selectedSheetId = id;
+        state.focus = "sheet";
+        writeSession();
+        setStatus(`Sheet ${id}`);
+        render();
+      }
+    });
+  });
+
+  const stage = document.querySelector<HTMLElement>(".stage");
+  const sheet = selectedSheet();
+  if (stage && state.document) {
+    bindDesk({
+      root: stage,
+      sheet: sheet ?? null,
+      focus: state.focus,
+      onFocus: (focus) => {
+        state.focus = focus;
+        render();
+      },
+      onField: (field, value) => {
+        void editField(field, value);
+      },
+      onRevision: (row, column, value) => {
+        void editRevision(row, column, value);
+      },
+      onForRecord: (value) => {
+        void editForRecord(value);
+      },
+    });
+  }
 }
 
 function readField(id: string): string {
   const field = document.querySelector(`#${id}`);
   return field instanceof HTMLInputElement ? field.value : "";
+}
+
+async function persistOpen(okPrefix: string): Promise<PlotResponse | null> {
+  if (!state.document || !state.openPath) {
+    return null;
+  }
+  const saved = await api<PlotResponse>("/api/plots/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      jobFolder: state.jobFolder,
+      fileName: fileNameFromRelativePath(state.openPath),
+      document: state.document,
+    }),
+  });
+  state.document = saved.document;
+  state.openPath = saved.path;
+  writeSession();
+  setStatus(`${okPrefix} ${saved.path}`);
+  return saved;
+}
+
+function isTextField(field: string): field is TitleBlockTextField {
+  return (TITLE_BLOCK_TEXT_FIELDS as readonly string[]).includes(field);
+}
+
+async function editField(field: string, value: string): Promise<void> {
+  if (!state.selectedSheetId || !isTextField(field)) {
+    return;
+  }
+  const edit: TitleBlockEdit = { field, value };
+  window.clearTimeout(fieldSaveTimer);
+  if (state.document) {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "editTitleBlockField", sheetId: state.selectedSheetId, edit },
+    });
+  }
+  fieldSaveTimer = window.setTimeout(() => {
+    void persistOpen("Saved title block");
+  }, 280);
+}
+
+async function editRevision(row: number, column: string, value: string): Promise<void> {
+  if (!state.selectedSheetId || !state.document) {
+    return;
+  }
+  if (column !== "number" && column !== "date" && column !== "description" && column !== "by") {
+    return;
+  }
+  state.document = applyAction({
+    document: state.document,
+    action: {
+      type: "editTitleBlockField",
+      sheetId: state.selectedSheetId,
+      edit: { field: "revision", row, column, value },
+    },
+  });
+  window.clearTimeout(fieldSaveTimer);
+  fieldSaveTimer = window.setTimeout(() => {
+    void persistOpen("Saved title block");
+  }, 280);
+}
+
+async function editForRecord(value: boolean): Promise<void> {
+  if (!state.selectedSheetId || !state.document) {
+    return;
+  }
+  state.document = applyAction({
+    document: state.document,
+    action: { type: "editTitleBlockField", sheetId: state.selectedSheetId, edit: { field: "forRecord", value } },
+  });
+  await persistOpen("Saved title block");
+  render();
+}
+
+async function addSheet(section: SectionLetter): Promise<void> {
+  if (state.busy || !state.document || !state.openPath) {
+    return;
+  }
+  state.busy = true;
+  render();
+  try {
+    const next = applyAction({ document: state.document, action: { type: "createSheet", section } });
+    const created = next.sections.find((item) => item.letter === section)?.sheets.at(-1);
+    state.document = next;
+    state.selectedSheetId = created?.id ?? null;
+    state.focus = "sheet";
+    writeSession();
+    await persistOpen("Saved");
+    setStatus(created ? `Sheet ${created.id} on the desk` : "Sheet created");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not add a Sheet", "error");
+  } finally {
+    state.busy = false;
+    render();
+  }
 }
 
 async function createAndSave(): Promise<void> {
@@ -269,6 +457,8 @@ async function createAndSave(): Promise<void> {
     });
     state.document = saved.document;
     state.openPath = saved.path;
+    state.selectedSheetId = null;
+    state.focus = "sheet";
     state.projectName = saved.document.project.name;
     state.renameName = saved.document.project.name;
     writeSession();
@@ -347,6 +537,11 @@ async function openExisting(relativePath: string): Promise<void> {
     state.openPath = opened.path;
     state.projectName = opened.document.project.name;
     state.renameName = opened.document.project.name;
+    const stillThere = state.selectedSheetId ? findSheet(opened.document, state.selectedSheetId) : undefined;
+    if (!stillThere) {
+      state.selectedSheetId = null;
+    }
+    state.focus = "sheet";
     writeSession();
     setStatus(`Opened ${opened.path}`);
   } catch (error) {
@@ -411,6 +606,9 @@ async function boot(): Promise<void> {
   const saved = readSession();
   if (saved.jobFolder) {
     state.jobFolder = saved.jobFolder;
+  }
+  if (saved.selectedSheetId) {
+    state.selectedSheetId = saved.selectedSheetId;
   }
   try {
     const root = await api<JobsRootResponse>("/api/jobs-root");
