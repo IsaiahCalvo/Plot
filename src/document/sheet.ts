@@ -1,0 +1,162 @@
+import { EDC_ARCH_D_TEMPLATE, type PaperSize, type Template } from "./template.ts";
+
+export const AUTHORED_SHEET_KINDS = [
+  "cover",
+  "key",
+  "legend",
+  "plan",
+  "typical",
+  "detail",
+  "schedule",
+] as const;
+
+export const EXCLUDED_SHEET_KINDS = ["transmittal", "cutSheet", "attachment"] as const;
+
+export type AuthoredSheetKind = (typeof AUTHORED_SHEET_KINDS)[number];
+export type ExcludedSheetKind = (typeof EXCLUDED_SHEET_KINDS)[number];
+export type SheetKind = AuthoredSheetKind | ExcludedSheetKind;
+
+export type RevisionRow = {
+  readonly number: string;
+  readonly date: string;
+  readonly description: string;
+  readonly by: string;
+};
+
+export type TitleBlock = {
+  readonly systemsDescription: string;
+  readonly projectName: string;
+  readonly site: string;
+  readonly address: string;
+  readonly drawingTitle: string;
+  readonly companyAddress: string;
+  readonly companyPhone: string;
+  readonly companySite: string;
+  readonly legalLine: string;
+  readonly forRecord: boolean;
+  readonly revisions: readonly RevisionRow[];
+};
+
+export type Viewport = {
+  readonly drawingScale: string | null;
+};
+
+export type SheetTemplate = {
+  readonly id: string;
+  readonly paper: PaperSize;
+};
+
+export type Sheet = {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: SheetKind;
+  readonly template: SheetTemplate;
+  readonly titleBlock: TitleBlock;
+  readonly viewport: Viewport;
+};
+
+export const TITLE_BLOCK_TEXT_FIELDS = [
+  "systemsDescription",
+  "projectName",
+  "site",
+  "address",
+  "drawingTitle",
+  "companyAddress",
+  "companyPhone",
+  "companySite",
+  "legalLine",
+] as const;
+
+export type TitleBlockTextField = (typeof TITLE_BLOCK_TEXT_FIELDS)[number];
+export type RevisionColumn = "number" | "date" | "description" | "by";
+
+export type TitleBlockEdit =
+  | { readonly field: TitleBlockTextField; readonly value: string }
+  | { readonly field: "forRecord"; readonly value: boolean }
+  | { readonly field: "revision"; readonly row: number; readonly column: RevisionColumn; readonly value: string };
+
+export const REVISION_ROW_COUNT = 5;
+
+export function isAuthoredSheetKind(kind: SheetKind): kind is AuthoredSheetKind {
+  return (AUTHORED_SHEET_KINDS as readonly string[]).includes(kind);
+}
+
+export function isSheetKind(value: unknown): value is SheetKind {
+  return (
+    typeof value === "string" &&
+    ((AUTHORED_SHEET_KINDS as readonly string[]).includes(value) ||
+      (EXCLUDED_SHEET_KINDS as readonly string[]).includes(value))
+  );
+}
+
+export function emptyRevisionRow(): RevisionRow {
+  return { number: "", date: "", description: "", by: "" };
+}
+
+export function emptyTitleBlock(input: {
+  projectName: string;
+  drawingTitle: string;
+  template?: Template;
+}): TitleBlock {
+  const company = (input.template ?? EDC_ARCH_D_TEMPLATE).company;
+  return {
+    systemsDescription: "",
+    projectName: input.projectName,
+    site: "",
+    address: "",
+    drawingTitle: input.drawingTitle,
+    companyAddress: company.address,
+    companyPhone: company.phone,
+    companySite: company.site,
+    legalLine: company.legalLine,
+    forRecord: false,
+    revisions: Array.from({ length: REVISION_ROW_COUNT }, emptyRevisionRow),
+  };
+}
+
+export function emptyViewport(): Viewport {
+  return { drawingScale: null };
+}
+
+export function sheetTemplateOf(template: Template = EDC_ARCH_D_TEMPLATE): SheetTemplate {
+  return { id: template.id, paper: template.paper };
+}
+
+export function drawingScaleLabel(sheet: Sheet): string {
+  const scale = sheet.viewport.drawingScale?.trim();
+  return scale && scale.length > 0 ? scale : "None";
+}
+
+export function drawingSizeLabel(sheet: Sheet): string {
+  return sheet.template.paper.name;
+}
+
+export type PlotLike = {
+  readonly sections: readonly { readonly sheets: readonly Sheet[] }[];
+};
+
+export function allSheets(document: PlotLike): Sheet[] {
+  return document.sections.flatMap((section) => [...section.sheets]);
+}
+
+export function authoredSheets(document: PlotLike): Sheet[] {
+  return allSheets(document).filter((sheet) => isAuthoredSheetKind(sheet.kind));
+}
+
+export function sheetInSet(document: PlotLike, sheetId: string): { index: number; total: number } | null {
+  const authored = authoredSheets(document);
+  const index = authored.findIndex((sheet) => sheet.id === sheetId);
+  if (index < 0) {
+    return null;
+  }
+  return { index: index + 1, total: authored.length };
+}
+
+export function formatSheetInSet(document: PlotLike, sheetId: string): string {
+  const info = sheetInSet(document, sheetId);
+  return info ? `${info.index} of ${info.total}` : "";
+}
+
+export function findSheet(document: PlotLike, sheetId: string): Sheet | undefined {
+  return allSheets(document).find((sheet) => sheet.id === sheetId);
+}

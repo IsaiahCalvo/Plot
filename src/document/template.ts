@@ -1,0 +1,49 @@
+export const EDC_ARCH_D_TEMPLATE_ID = "edc-arch-d-v1" as const;
+
+export type PaperSize = {
+  readonly name: "Arch D";
+  readonly widthIn: 36;
+  readonly heightIn: 24;
+};
+
+export type CompanyChrome = {
+  readonly name: string;
+  readonly address: string;
+  readonly phone: string;
+  readonly site: string;
+  readonly legalLine: string;
+};
+
+export type Template = {
+  readonly id: typeof EDC_ARCH_D_TEMPLATE_ID | string;
+  readonly paper: PaperSize;
+  readonly company: CompanyChrome;
+};
+
+export const ARCH_D_PAPER: PaperSize = {
+  name: "Arch D",
+  widthIn: 36,
+  heightIn: 24,
+};
+
+export const EDC_COMPANY: CompanyChrome = {
+  name: "Eastern DataComm",
+  address: "44 Commerce Way, Hackensack, NJ 07601",
+  phone: "201-457-3311",
+  site: "easterndatacomm.com",
+  legalLine:
+    "This drawing is the property of Eastern DataComm. It is loaned subject to return and may not be copied or used except for the project for which it was prepared.",
+};
+
+export const EDC_ARCH_D_TEMPLATE: Template = {
+  id: EDC_ARCH_D_TEMPLATE_ID,
+  paper: ARCH_D_PAPER,
+  company: EDC_COMPANY,
+};
+
+export function templateById(id: string): Template {
+  if (id === EDC_ARCH_D_TEMPLATE_ID) {
+    return EDC_ARCH_D_TEMPLATE;
+  }
+  return EDC_ARCH_D_TEMPLATE;
+}

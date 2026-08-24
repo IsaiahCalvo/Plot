@@ -12,6 +12,15 @@ Shop drawing app for Eastern DataComm. You author contractor sheets. You import 
 
 **Sheet**: one page with a company title block.
 
+**Template**: the paper size and company chrome a Sheet is born from. Version 1 is Arch D landscape, 36 by 24 inches, and the Eastern DataComm title block.
+
+**Viewport**: the drawing window inside the title-block frame. Underlay and Devices will live here later. Double-click enters it.
+
+**Title block**: the company frame drawn as SVG on our paper, not on an architect PDF. Fields include Systems Description, Sheet in Set, Drawing Size, Drawing Number, Drawing Scale, project, site, address, drawing title, revisions, and company chrome.
+_Avoid_: job number, project number, proposal number, quote number, contract number, APP column.
+
+**Sheet in Set**: `n of m` among Eastern DataComm-authored Sheets (covers, keys, legends, plans, typicals, details, schedules). Not transmittals, cut sheets, or outside attachments.
+
 **PLT**: the self-contained Plot file (`.plt`). One job folder can hold more than one. It sits in the Visio slot in the job folder.
 
 **Underlay**: the architect or GC PDF or image sitting behind our work on a sheet.
