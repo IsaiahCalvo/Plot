@@ -251,6 +251,10 @@ function render(): void {
   `;
 
   bind();
+  document.querySelector(".sheet-link[aria-current='true']")?.scrollIntoView({ block: "nearest" });
+  if (window.innerWidth <= 720 && sheet) {
+    document.querySelector("[data-desk]")?.scrollIntoView({ block: "nearest" });
+  }
 }
 
 function bind(): void {

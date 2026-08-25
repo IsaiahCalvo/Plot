@@ -346,6 +346,7 @@ export function bindDesk(input: {
     paper.style.transform = `scale(${camera.zoom})`;
     paperSlot.style.width = `${sheet.template.paper.widthIn * PX_PER_IN * camera.zoom}px`;
     paperSlot.style.height = `${sheet.template.paper.heightIn * PX_PER_IN * camera.zoom}px`;
+    desk.style.setProperty("--desk-zoom", String(camera.zoom));
     desk.scrollLeft = camera.scrollLeft;
     desk.scrollTop = camera.scrollTop;
     rememberCamera(sheet.id, camera);
@@ -775,9 +776,6 @@ function bindUnderlay(input: {
   });
 
   viewport.addEventListener("pointerdown", (event) => {
-    if (input.focus !== "viewport") {
-      return;
-    }
     const deviceHit = event.target instanceof Element ? event.target.closest("[data-device-id]") : null;
     if (deviceHit instanceof HTMLElement && deviceHit.dataset.deviceId) {
       event.preventDefault();
@@ -790,6 +788,9 @@ function bindUnderlay(input: {
       event.preventDefault();
       event.stopPropagation();
       input.onDropDevice(input.pendingBlockId, point.xIn, point.yIn);
+      return;
+    }
+    if (input.focus !== "viewport") {
       return;
     }
     if (event.target instanceof Element && event.target.closest(".viewport-tools, .calibrate-form, .sheet-tools")) {

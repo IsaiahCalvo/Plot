@@ -57,7 +57,7 @@ body {
 }
 
 .app.has-sheet .section-index {
-  max-height: 9.25rem;
+  max-height: 14rem;
   overflow: auto;
 }
 
@@ -140,6 +140,8 @@ body {
 .stencil {
   min-width: 0;
   overflow: auto;
+  display: flex;
+  flex-direction: column;
 }
 
 .stencil-note {
@@ -151,6 +153,7 @@ body {
 .stencil-cats {
   display: grid;
   gap: 0.7rem;
+  padding-bottom: 0.4rem;
 }
 
 .stencil-cat h3,
@@ -234,9 +237,12 @@ body {
 }
 
 .unplaced {
-  margin-top: 0.9rem;
+  margin-top: auto;
   padding-top: 0.7rem;
   border-top: 1px solid var(--line);
+  background: #e4ddd3;
+  position: sticky;
+  bottom: 0;
 }
 
 .unplaced.is-drop {
@@ -343,9 +349,10 @@ body {
   position: absolute;
   left: 50%;
   top: 100%;
-  transform: translate(-50%, 0.08rem);
+  transform: translate(-50%, 0.08rem) scale(calc(1 / var(--desk-zoom, 1)));
+  transform-origin: top center;
   white-space: nowrap;
-  font: 700 11px "Segoe UI", system-ui, sans-serif;
+  font: 700 12px "Segoe UI", system-ui, sans-serif;
   color: #16324f;
   background: rgba(251, 250, 247, 0.92);
   padding: 0 0.18rem;
@@ -1046,22 +1053,41 @@ button.secondary {
   }
 
   .stencil-cats {
-    display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
     gap: 0.65rem;
     padding-bottom: 0.25rem;
   }
 
   .stencil-cat {
-    flex: 0 0 10.5rem;
+    min-width: 0;
   }
 
   .stencil-item {
     grid-template-columns: 1fr;
   }
 
+  .unplaced {
+    position: static;
+  }
+
+  .app.has-sheet .layout.has-stencil {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .app.has-sheet .stage {
+    order: -2;
+  }
+
   .app.has-sheet .stencil {
+    order: -1;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .app.has-sheet .drawer {
     order: 0;
   }
 

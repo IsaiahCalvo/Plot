@@ -83,7 +83,7 @@ export type DeviceCatalog = {
   readonly deviceDeleteMode: DeviceDeleteMode;
 };
 
-export const UNSCALED_DROP_IN = 0.38;
+export const UNSCALED_DROP_IN = 1.1;
 
 const WORLD_DEFAULT_IN = 12;
 
