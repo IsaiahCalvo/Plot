@@ -8,6 +8,7 @@ import {
   createProject,
   encodeUnderlayBytes,
   fitUnderlayInViewport,
+  INTENDED_JOBS_ROOT,
   openPlot,
   savePlot,
   UNDERLAY_PDF_ANNOTATION_MODE,
@@ -224,6 +225,6 @@ describe("pdf.js stays off images and off PDF annotations", () => {
     expect(new TextDecoder().decode(annotated)).toContain("SECRET MARK");
     expect(new TextDecoder().decode(annotated)).toContain("PAGE TWO");
     const folder = tempDir();
-    expect(folder.startsWith(path.join("C:\\Users"))).toBe(false);
+    expect(folder.startsWith(INTENDED_JOBS_ROOT)).toBe(false);
   });
 });
