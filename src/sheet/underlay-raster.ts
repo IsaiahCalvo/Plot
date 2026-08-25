@@ -20,7 +20,7 @@ export async function rasterPdfUnderlay(input: {
   if (input.underlay.source.kind !== "pdf") {
     throw new Error("Image Underlays skip pdf.js");
   }
-  const bytes = decodeUnderlayBytes(input.underlay.source.bytesBase64);
+  const bytes = decodeUnderlayBytes(input.underlay.source.bytesBase64).slice();
   const task = pdfjs.getDocument({ data: bytes, disableAutoFetch: true, disableStream: true });
   const pdf = await task.promise;
   try {

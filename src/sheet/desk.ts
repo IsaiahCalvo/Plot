@@ -59,7 +59,6 @@ export function renderDeskHtml(input: {
             ${paperSvg({ sheet: input.sheet, document: input.document, focus: input.focus })}
             <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""}" data-viewport="true" style="left:${view.x * PX_PER_IN}px;top:${view.y * PX_PER_IN}px;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px">
               <div class="underlay-host" data-underlay-host="true"></div>
-              ${input.focus === "viewport" ? viewportToolsHtml(underlay) : ""}
             </div>
             <div class="title-strip ${input.focus === "titleBlock" ? "is-editing" : ""}" data-title-block="true" style="width:${STRIP_WIDTH_IN * PX_PER_IN}px;height:${STRIP_HEIGHT_IN * PX_PER_IN}px">
               ${titleStripSvg({ sheet: input.sheet, document: input.document })}
@@ -69,6 +68,7 @@ export function renderDeskHtml(input: {
         </div>
       </div>
     </div>
+    ${input.focus === "viewport" ? viewportToolsHtml(underlay) : ""}
     <p class="desk-hint">${escapeAttr(focusHint)}</p>`;
 }
 
@@ -77,7 +77,7 @@ function viewportToolsHtml(underlay: Underlay | null): string {
     ? underlay.source.kind === "pdf"
       ? `${underlay.source.fileName} · page ${underlay.source.page}`
       : underlay.source.fileName
-    : "Drop a PDF or image, or choose a file";
+    : "Drop a PDF or image into the Viewport, or choose a file";
   return `
     <div class="viewport-tools">
       <label class="underlay-file">
@@ -352,6 +352,7 @@ export function bindDesk(input: {
   });
 
   bindUnderlay({
+    root: input.root,
     desk,
     sheet,
     focus: input.focus,
@@ -364,6 +365,7 @@ export function bindDesk(input: {
 }
 
 function bindUnderlay(input: {
+  root: HTMLElement;
   desk: HTMLElement;
   sheet: Sheet;
   focus: DeskFocus;
@@ -385,12 +387,16 @@ function bindUnderlay(input: {
     }
   };
 
-  input.desk.querySelector<HTMLInputElement>("[data-underlay-file]")?.addEventListener("change", (event) => {
+  input.root.querySelector<HTMLInputElement>("[data-underlay-file]")?.addEventListener("change", (event) => {
     const field = event.currentTarget;
-    if (field instanceof HTMLInputElement) {
-      takeFile(field.files?.[0]);
-      field.value = "";
+    if (!(field instanceof HTMLInputElement) || !field.files?.[0]) {
+      return;
     }
+    const picked = field.files[0];
+    void picked.arrayBuffer().then((buffer) => {
+      const copy = new File([buffer], picked.name, { type: picked.type, lastModified: picked.lastModified });
+      takeFile(copy);
+    });
   });
 
   viewport.addEventListener("dragover", (event) => {
@@ -502,12 +508,19 @@ async function paintUnderlay(host: HTMLElement, underlay: Underlay | null): Prom
   canvas.style.width = `${width}px`;
   canvas.style.height = `${height}px`;
   host.append(canvas);
-  await rasterPdfUnderlay({
-    underlay,
-    canvas,
-    widthPx: Math.max(1, Math.round(width)),
-    heightPx: Math.max(1, Math.round(height)),
-  });
+  try {
+    await rasterPdfUnderlay({
+      underlay,
+      canvas,
+      widthPx: Math.max(1, Math.round(width)),
+      heightPx: Math.max(1, Math.round(height)),
+    });
+  } catch (error) {
+    canvas.replaceWith(Object.assign(document.createElement("p"), {
+      className: "underlay-error",
+      textContent: error instanceof Error ? error.message : "That PDF could not be drawn",
+    }));
+  }
 }
 
 export function paperPixelSize(sheet: Sheet): { width: number; height: number } {

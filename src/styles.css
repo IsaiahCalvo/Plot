@@ -453,25 +453,20 @@ button.secondary {
 }
 
 .viewport-tools {
-  position: absolute;
-  left: 0.12in;
-  top: 0.12in;
-  z-index: 4;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.08in 0.12in;
+  gap: 0.45rem 0.7rem;
   align-items: center;
-  max-width: calc(100% - 0.24in);
-  padding: 0.06in 0.08in;
-  background: rgba(251, 250, 247, 0.92);
-  border: 1px solid #c5cdd6;
-  border-radius: 4px;
-  pointer-events: auto;
+  margin: 0.45rem 0 0;
+  padding: 0.4rem 0.55rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
 }
 
 .underlay-file {
   margin: 0;
-  font-size: 0.12in;
+  font-size: 0.85rem;
   color: var(--accent);
   cursor: pointer;
 }
@@ -486,22 +481,28 @@ button.secondary {
 
 .underlay-file span {
   display: inline-block;
-  padding: 0.04in 0.08in;
+  padding: 0.35rem 0.65rem;
   border: 1px solid var(--accent);
-  border-radius: 3px;
+  border-radius: 4px;
   background: #fff;
-  font: 600 0.11in "Segoe UI", system-ui, sans-serif;
+  font: 600 0.85rem "Segoe UI", system-ui, sans-serif;
   color: var(--accent);
+}
+
+.underlay-error {
+  margin: 0.4rem;
+  color: var(--danger);
+  font-size: 0.85rem;
 }
 
 .underlay-file-label {
   margin: 0;
-  font-size: 0.11in;
+  font-size: 0.82rem;
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 4.8in;
+  max-width: min(28rem, 100%);
 }
 
 .desk[data-focus="titleBlock"] .viewport-hit {

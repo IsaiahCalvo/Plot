@@ -400,6 +400,11 @@ async function placeUnderlay(file: File): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
   }
+  if (file.size === 0) {
+    setStatus("That file is empty", "error");
+    render();
+    return;
+  }
   try {
     const source = await inspectUnderlayFile(file);
     const before = findSheet(state.document, state.selectedSheetId);
@@ -420,7 +425,8 @@ async function placeUnderlay(file: File): Promise<void> {
     await persistOpen("Placed Underlay");
     setStatus(`Placed ${source.fileName} on ${state.selectedSheetId}`);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not place that Underlay", "error");
+    const message = error instanceof Error ? error.message : "Could not place that Underlay";
+    setStatus(message, "error");
   }
   render();
 }

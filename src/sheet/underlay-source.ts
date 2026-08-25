@@ -22,22 +22,28 @@ export async function inspectPdfBytes(input: {
   bytes: Uint8Array;
   page: number;
 }): Promise<PlaceUnderlayInput> {
-  const task = pdfjs.getDocument({ data: input.bytes, disableAutoFetch: true, disableStream: true });
-  const pdf = await task.promise;
   try {
-    const pageNumber = Math.min(input.page, Math.max(1, pdf.numPages));
-    const page = await pdf.getPage(pageNumber);
-    const viewport = page.getViewport({ scale: 1 });
-    return {
-      fileName: input.fileName,
-      mimeType: input.mimeType,
-      bytesBase64: encodeUnderlayBytes(input.bytes),
-      page: pageNumber,
-      sourceWidth: viewport.width,
-      sourceHeight: viewport.height,
-    };
-  } finally {
-    await pdf.destroy();
+    const data = input.bytes.slice();
+    const bytesBase64 = encodeUnderlayBytes(input.bytes.slice());
+    const task = pdfjs.getDocument({ data, disableAutoFetch: true, disableStream: true });
+    const pdf = await task.promise;
+    try {
+      const pageNumber = Math.min(input.page, Math.max(1, pdf.numPages));
+      const page = await pdf.getPage(pageNumber);
+      const viewport = page.getViewport({ scale: 1 });
+      return {
+        fileName: input.fileName,
+        mimeType: input.mimeType,
+        bytesBase64,
+        page: pageNumber,
+        sourceWidth: viewport.width,
+        sourceHeight: viewport.height,
+      };
+    } finally {
+      await pdf.destroy();
+    }
+  } catch (error) {
+    throw new Error(error instanceof Error && error.message.startsWith("That ") ? error.message : "That PDF could not be read");
   }
 }
 
