@@ -289,8 +289,10 @@ export function hitAt(input: {
   xIn: number;
   yIn: number;
   kinds?: readonly PickKind[];
+  apertureIn?: number;
 }): { item: PickItem; layerId: string } | null {
   const allowed = input.kinds ? new Set(input.kinds) : null;
+  const apertureIn = input.apertureIn ?? 0.1;
   const hits = pickablesOnSheet(input).filter((entry) => {
     if (allowed && !allowed.has(entry.item.kind)) {
       return false;
@@ -298,7 +300,7 @@ export function hitAt(input: {
     if (entry.item.kind === "shape") {
       const shape = input.sheet.shapes.find((item) => item.id === entry.item.id);
       if (shape) {
-        return shapeHitsPoint(shape, { xIn: input.xIn, yIn: input.yIn }, 0.1);
+        return shapeHitsPoint(shape, { xIn: input.xIn, yIn: input.yIn }, apertureIn);
       }
     }
     return boxContains(entry.box, input.xIn, input.yIn);

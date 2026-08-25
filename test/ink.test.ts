@@ -307,6 +307,20 @@ describe("Trim", () => {
       expect(Math.min(leftover.geom.a.xIn, leftover.geom.b.xIn)).toBeGreaterThan(6);
     }
 
+    let offset = applyAction({
+      document: withSheet(),
+      action: { type: "drawLine", sheetId: "B1", a: { xIn: 2, yIn: 5 }, b: { xIn: 12, yIn: 5 } },
+    });
+    offset = applyAction({
+      document: offset,
+      action: { type: "drawLine", sheetId: "B1", a: { xIn: 7, yIn: 2 }, b: { xIn: 7, yIn: 8 } },
+    });
+    offset = applyAction({
+      document: offset,
+      action: { type: "trimAt", sheetId: "B1", xIn: 4, yIn: 5.35, zoom: 0.16 },
+    });
+    expect(findSheet(offset, "B1")!.shapes.some((shape) => shape.geom.kind === "line")).toBe(true);
+
     document = applyAction({
       document: withSheet(),
       action: {

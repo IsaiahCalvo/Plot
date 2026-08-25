@@ -470,7 +470,7 @@ export function bindDesk(input: {
   onSelectLasso?: (points: readonly ScalePoint[]) => void;
   onEraseAt?: (xIn: number, yIn: number) => void;
   onPartialErase?: (path: readonly { xIn: number; yIn: number }[]) => void;
-  onTrimAt?: (xIn: number, yIn: number) => void;
+  onTrimAt?: (xIn: number, yIn: number, zoom: number) => void;
   onEditShapeText?: (shapeId: string, text: string) => void;
   onDropShape?: (xIn: number, yIn: number) => void;
   onGroup?: () => void;
@@ -957,7 +957,7 @@ function bindUnderlay(input: {
   onSelectLasso?: (points: readonly ScalePoint[]) => void;
   onEraseAt?: (xIn: number, yIn: number) => void;
   onPartialErase?: (path: readonly ScalePoint[]) => void;
-  onTrimAt?: (xIn: number, yIn: number) => void;
+  onTrimAt?: (xIn: number, yIn: number, zoom: number) => void;
   onEditShapeText?: (shapeId: string, text: string) => void;
   onDropShape?: (xIn: number, yIn: number) => void;
   onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number) => void;
@@ -1501,7 +1501,7 @@ function bindUnderlay(input: {
       const point = pointFromEvent(event);
       event.preventDefault();
       event.stopPropagation();
-      input.onTrimAt?.(point.xIn, point.yIn);
+      input.onTrimAt?.(point.xIn, point.yIn, input.zoom());
       return;
     }
     const textHit = event.target instanceof Element ? event.target.closest("[data-text-shape]") : null;

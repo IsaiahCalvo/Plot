@@ -465,8 +465,8 @@ function bind(): void {
       onPartialErase: (path) => {
         void partialErase(path);
       },
-      onTrimAt: (xIn, yIn) => {
-        void trimAt(xIn, yIn);
+      onTrimAt: (xIn, yIn, zoom) => {
+        void trimAt(xIn, yIn, zoom);
       },
       onEditShapeText: (shapeId, text) => {
         void editShapeText(shapeId, text);
@@ -1305,14 +1305,14 @@ async function partialErase(path: readonly { xIn: number; yIn: number }[]): Prom
   render();
 }
 
-async function trimAt(xIn: number, yIn: number): Promise<void> {
+async function trimAt(xIn: number, yIn: number, zoom = 1): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
   }
   try {
     state.document = applyAction({
       document: state.document,
-      action: { type: "trimAt", sheetId: state.selectedSheetId, xIn, yIn },
+      action: { type: "trimAt", sheetId: state.selectedSheetId, xIn, yIn, zoom },
     });
     await persistOpen("Saved");
     setStatus("Trimmed");

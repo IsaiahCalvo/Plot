@@ -123,6 +123,7 @@ import {
 import type { ArcConstruction, Arrowheads, CircleConstruction, StrokeStyle } from "./shapes.ts";
 import type { Point as DrawPoint } from "./geom.ts";
 import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./resize.ts";
+import { apertureInches } from "./snap.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -298,7 +299,7 @@ export type PlotAction =
   | { readonly type: "drawCallout"; readonly sheetId: string; readonly tip: DrawPoint; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "editShapeText"; readonly sheetId: string; readonly shapeId: string; readonly text: string }
   | { readonly type: "partialErase"; readonly sheetId: string; readonly path: readonly DrawPoint[] }
-  | { readonly type: "trimAt"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
+  | { readonly type: "trimAt"; readonly sheetId: string; readonly xIn: number; readonly yIn: number; readonly zoom?: number }
   | { readonly type: "trimShape"; readonly sheetId: string; readonly shapeId: string; readonly point: DrawPoint };
 
 export class PlotDocumentError extends Error {
@@ -998,7 +999,12 @@ function deleteDeviceActionOn(input: {
   return withDevices(input.document, result.devices, input.now, { deviceDeleteMode: result.mode });
 }
 
-function trimAtOn(input: { document: PlotDocument; sheet: Sheet; xIn: number; yIn: number }): Sheet {
+function trimApertureIn(zoom?: number): number {
+  return typeof zoom === "number" && Number.isFinite(zoom) ? Math.max(0.12, apertureInches(zoom, 14)) : 0.12;
+}
+
+function trimAtOn(input: { document: PlotDocument; sheet: Sheet; xIn: number; yIn: number; zoom?: number }): Sheet {
+  const apertureIn = trimApertureIn(input.zoom);
   const deviceHit = wrapSelectError(() =>
     hitAt({
       sheet: input.sheet,
@@ -1015,6 +1021,7 @@ function trimAtOn(input: { document: PlotDocument; sheet: Sheet; xIn: number; yI
       xIn: input.xIn,
       yIn: input.yIn,
       kinds: ["shape"],
+      apertureIn,
     }),
   );
   const onDevice = input.document.devices.some((device) => {
@@ -1029,7 +1036,11 @@ function trimAtOn(input: { document: PlotDocument; sheet: Sheet; xIn: number; yI
   if (!shapeHit) {
     throw new PlotDocumentError("Click the part of a Shape to throw away");
   }
-  return trimShapeOn(input.sheet, { shapeId: shapeHit.item.id, point: { xIn: input.xIn, yIn: input.yIn } });
+  return trimShapeOn(input.sheet, {
+    shapeId: shapeHit.item.id,
+    point: { xIn: input.xIn, yIn: input.yIn },
+    apertureIn,
+  });
 }
 
 function applyTitleBlockEdit(titleBlock: TitleBlock, edit: TitleBlockEdit): TitleBlock {
@@ -1368,7 +1379,7 @@ export function applyAction(input: {
       }));
     case "trimAt":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => trimAtOn({ document, sheet, xIn: action.xIn, yIn: action.yIn })),
+        sheet: wrapDrawError(() => trimAtOn({ document, sheet, xIn: action.xIn, yIn: action.yIn, zoom: action.zoom })),
       }));
     case "trimShape":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({

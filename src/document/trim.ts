@@ -157,7 +157,7 @@ function splitClosedPoints(points: readonly Point[], others: readonly Shape[]): 
   return split;
 }
 
-function nearestPiece(point: Point, pieces: readonly Point[][]): number {
+function nearestPiece(point: Point, pieces: readonly Point[][], maxDist = 0.22): number {
   let best = -1;
   let bestDist = Number.POSITIVE_INFINITY;
   pieces.forEach((piece, index) => {
@@ -169,7 +169,7 @@ function nearestPiece(point: Point, pieces: readonly Point[][]): number {
       }
     }
   });
-  if (best < 0 || bestDist > 0.22) {
+  if (best < 0 || bestDist > maxDist) {
     throw new Error("Click the part of a Shape to throw away");
   }
   return best;
@@ -388,7 +388,7 @@ function geomsFromPieces(source: Shape, pieces: readonly Point[][], closed: bool
   });
 }
 
-export function trimShapeOn(sheet: Sheet, input: { shapeId: string; point: Point }): Sheet {
+export function trimShapeOn(sheet: Sheet, input: { shapeId: string; point: Point; apertureIn?: number }): Sheet {
   refuseLocked(sheet);
   const current = sheet.shapes.find((shape) => shape.id === input.shapeId);
   if (!current) {
@@ -419,7 +419,7 @@ export function trimShapeOn(sheet: Sheet, input: { shapeId: string; point: Point
     if (pieces.length < 2) {
       throw new Error("Nothing to trim against");
     }
-    const discard = nearestPiece(input.point, pieces);
+    const discard = nearestPiece(input.point, pieces, input.apertureIn ?? 0.22);
     nextGeoms = geomsFromPieces(
       current,
       pieces.filter((_, index) => index !== discard),

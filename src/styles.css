@@ -651,18 +651,21 @@ body {
 .shape-text {
   position: absolute;
   box-sizing: border-box;
-  padding: 0.12in 0.1in;
+  padding: 4px 5px;
   overflow: hidden;
   pointer-events: auto;
   background: rgba(251, 250, 247, 0.94);
   color: #16324f;
-  font: 700 14px/1.25 "Segoe UI", system-ui, sans-serif;
+  font: 700 13px/1.25 "Segoe UI", system-ui, sans-serif;
 }
 
 .shape-text-body {
   overflow-wrap: anywhere;
   word-break: break-word;
   white-space: pre-wrap;
+  transform: scale(calc(1 / var(--desk-zoom, 1)));
+  transform-origin: top left;
+  width: calc(100% * var(--desk-zoom, 1));
 }
 
 .shape-text.is-selected {
@@ -1735,7 +1738,9 @@ button.secondary {
   }
 
   .app.has-sheet .notes-tools .retarget-field,
-  .app.has-sheet .notes-tools .selected-note {
+  .app.has-sheet .notes-tools .selected-note,
+  .app.has-sheet .floor-note,
+  .app.has-sheet .layers-panel .stencil-note {
     display: none;
   }
 
@@ -1786,7 +1791,6 @@ button.secondary {
   }
 
   .shape-text {
-    font-size: 12px;
-    padding: 0.08in 0.08in;
+    padding: 3px 4px;
   }
 }
