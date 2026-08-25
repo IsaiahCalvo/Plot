@@ -59,7 +59,18 @@ body {
 
 .app.has-sheet .project-head h2,
 .app.has-sheet .project-head .file-path,
-.app.has-sheet .project-head .rename {
+.app.has-sheet:not(.has-schedule) .project-head .rename {
+  display: none;
+}
+
+.app.has-sheet.has-schedule .project-head .rename {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.4rem;
+}
+
+.app.has-sheet.has-schedule .project-head .rename label {
   display: none;
 }
 
@@ -2005,7 +2016,25 @@ button.secondary {
   }
 
   .schedule-table {
-    min-width: 28rem;
+    min-width: 22rem;
+  }
+
+  .schedule-table th:first-child,
+  .schedule-table td:first-child {
+    position: sticky;
+    left: 0;
+    background: #fff;
+    z-index: 2;
+  }
+
+  .schedule-table thead th:first-child {
+    background: #eef2f6;
+    z-index: 3;
+  }
+
+  .schedule-table tbody tr[aria-current="true"] td:first-child,
+  .schedule-table tbody tr[aria-current="true"] th:first-child {
+    background: var(--named);
   }
 
   .clash-dialog {

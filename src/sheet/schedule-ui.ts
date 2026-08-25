@@ -103,7 +103,7 @@ export function renderScheduleClashDialogHtml(prompt: ScheduleClashPrompt): stri
           <p>Plot: <strong>${escapeAttr(clash.mine || "(blank)")}</strong></p>
           <p>Excel: <strong>${escapeAttr(clash.excel || "(blank)")}</strong></p>
           <div class="dialog-actions">
-            <button type="button" data-clash-choice="keep-mine" data-clash-tag="${escapeAttr(clash.tag)}" data-clash-field="${clash.field}" aria-pressed="${choice === "keep-mine" ? "true" : "false"}">Keep mine</button>
+            <button type="button" class="${choice === "keep-mine" ? "" : "secondary"}" data-clash-choice="keep-mine" data-clash-tag="${escapeAttr(clash.tag)}" data-clash-field="${clash.field}" aria-pressed="${choice === "keep-mine" ? "true" : "false"}">Keep mine</button>
             <button type="button" class="${choice === "take-excel" ? "" : "secondary"}" data-clash-choice="take-excel" data-clash-tag="${escapeAttr(clash.tag)}" data-clash-field="${clash.field}" aria-pressed="${choice === "take-excel" ? "true" : "false"}">Take Excel</button>
           </div>
         </article>`;

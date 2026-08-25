@@ -1517,6 +1517,20 @@ function bindUnderlay(input: {
         return;
       }
     }
+    if (input.pendingBlockId && input.onDropDevice && !calibrateSession) {
+      const point = pointFromEvent(event);
+      event.preventDefault();
+      event.stopPropagation();
+      input.onDropDevice(input.pendingBlockId, point.xIn, point.yIn);
+      return;
+    }
+    if (input.pendingMarkerNoteId && input.onDropMarker && !calibrateSession) {
+      const point = pointFromEvent(event);
+      event.preventDefault();
+      event.stopPropagation();
+      input.onDropMarker(input.pendingMarkerNoteId, point.xIn, point.yIn, input.pendingMarkerPuff === true);
+      return;
+    }
     const markerHit = event.target instanceof Element ? event.target.closest("[data-marker-id]") : null;
     if (markerHit instanceof HTMLElement && markerHit.dataset.markerId) {
       event.preventDefault();
@@ -1544,20 +1558,6 @@ function bindUnderlay(input: {
       event.preventDefault();
       event.stopPropagation();
       input.onSelectItems?.([{ kind: "device", id: deviceHit.dataset.deviceId }]);
-      return;
-    }
-    if (input.pendingMarkerNoteId && input.onDropMarker && !calibrateSession) {
-      const point = pointFromEvent(event);
-      event.preventDefault();
-      event.stopPropagation();
-      input.onDropMarker(input.pendingMarkerNoteId, point.xIn, point.yIn, input.pendingMarkerPuff === true);
-      return;
-    }
-    if (input.pendingBlockId && input.onDropDevice && !calibrateSession) {
-      const point = pointFromEvent(event);
-      event.preventDefault();
-      event.stopPropagation();
-      input.onDropDevice(input.pendingBlockId, point.xIn, point.yIn);
       return;
     }
     if (input.desk.classList.contains("space-pan") || input.desk.classList.contains("is-panning")) {
