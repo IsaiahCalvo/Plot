@@ -1,0 +1,352 @@
+import { viewportBoxInches, type Sheet } from "./sheet.ts";
+
+export const NOTES_HEADING = "Note:" as const;
+
+export const MIN_NOTES_WIDTH_IN = 1.6;
+export const MIN_NOTES_HEIGHT_IN = 1.2;
+export const NOTE_TEXT_MAX = 8000;
+
+export const DEFAULT_NOTES_FRAME = {
+  xIn: 26.8,
+  yIn: 16.2,
+  widthIn: 5.6,
+  heightIn: 7.0,
+} as const;
+
+export type Note = {
+  readonly id: string;
+  readonly number: number;
+  readonly text: string;
+};
+
+export type NotesFrame = {
+  readonly xIn: number;
+  readonly yIn: number;
+  readonly widthIn: number;
+  readonly heightIn: number;
+  readonly notes: readonly Note[];
+};
+
+export type Marker = {
+  readonly id: string;
+  readonly noteId: string;
+  readonly xIn: number;
+  readonly yIn: number;
+  readonly puff: boolean;
+};
+
+export type PlotSelection =
+  | { readonly kind: "none" }
+  | { readonly kind: "note"; readonly sheetId: string; readonly noteId: string }
+  | { readonly kind: "marker"; readonly sheetId: string; readonly markerId: string };
+
+export class NotesError extends Error {
+  readonly name = "NotesError";
+}
+
+function newId(): string {
+  return crypto.randomUUID();
+}
+
+function requireFinite(value: number, label: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new NotesError(`${label} is invalid`);
+  }
+  return value;
+}
+
+export function requireNoteNumber(value: number): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
+    throw new NotesError("Note number must be a whole number of 1 or more");
+  }
+  return value;
+}
+
+export function requireNoteText(value: string): string {
+  if (typeof value !== "string") {
+    throw new NotesError("Note text is invalid");
+  }
+  if (value.length > NOTE_TEXT_MAX) {
+    throw new NotesError(`Note text is too long (${NOTE_TEXT_MAX} characters)`);
+  }
+  return value;
+}
+
+export function emptySelection(): PlotSelection {
+  return { kind: "none" };
+}
+
+export function emptyNotesFrame(paper: { widthIn: number; heightIn: number }): NotesFrame {
+  const widthIn = Math.min(DEFAULT_NOTES_FRAME.widthIn, paper.widthIn);
+  const heightIn = Math.min(DEFAULT_NOTES_FRAME.heightIn, paper.heightIn);
+  const xIn = Math.max(0, Math.min(DEFAULT_NOTES_FRAME.xIn, paper.widthIn - widthIn));
+  const yIn = Math.max(0, Math.min(DEFAULT_NOTES_FRAME.yIn, paper.heightIn - heightIn));
+  return {
+    xIn,
+    yIn,
+    widthIn,
+    heightIn,
+    notes: [{ id: newId(), number: 1, text: "" }],
+  };
+}
+
+export function nextNoteNumber(notes: readonly Note[]): number {
+  return notes.length === 0 ? 1 : Math.max(...notes.map((note) => note.number)) + 1;
+}
+
+export function findNote(frame: NotesFrame | null | undefined, noteId: string): Note | undefined {
+  return frame?.notes.find((note) => note.id === noteId);
+}
+
+export function requireNote(frame: NotesFrame | null | undefined, noteId: string): Note {
+  const note = findNote(frame, noteId);
+  if (!note) {
+    throw new NotesError("That Note is not on this Sheet");
+  }
+  return note;
+}
+
+export function findMarker(markers: readonly Marker[], markerId: string): Marker | undefined {
+  return markers.find((marker) => marker.id === markerId);
+}
+
+export function requireMarker(markers: readonly Marker[], markerId: string): Marker {
+  const marker = findMarker(markers, markerId);
+  if (!marker) {
+    throw new NotesError("That Marker is not on this Sheet");
+  }
+  return marker;
+}
+
+export function markersOfNote(markers: readonly Marker[], noteId: string): Marker[] {
+  return markers.filter((marker) => marker.noteId === noteId);
+}
+
+export function markerNumber(frame: NotesFrame | null | undefined, marker: Marker): number | null {
+  return findNote(frame, marker.noteId)?.number ?? null;
+}
+
+export function highlightedNoteId(selection: PlotSelection, markers: readonly Marker[]): string | null {
+  if (selection.kind === "note") {
+    return selection.noteId;
+  }
+  if (selection.kind === "marker") {
+    return findMarker(markers, selection.markerId)?.noteId ?? null;
+  }
+  return null;
+}
+
+export function highlightedMarkerIds(selection: PlotSelection, markers: readonly Marker[]): string[] {
+  const noteId = highlightedNoteId(selection, markers);
+  if (!noteId) {
+    return [];
+  }
+  return markersOfNote(markers, noteId).map((marker) => marker.id);
+}
+
+function clampNotesBox(
+  paper: { widthIn: number; heightIn: number },
+  box: { xIn: number; yIn: number; widthIn: number; heightIn: number },
+): { xIn: number; yIn: number; widthIn: number; heightIn: number } {
+  const widthIn = Math.min(Math.max(box.widthIn, MIN_NOTES_WIDTH_IN), paper.widthIn);
+  const heightIn = Math.min(Math.max(box.heightIn, MIN_NOTES_HEIGHT_IN), paper.heightIn);
+  const xIn = Math.min(Math.max(box.xIn, 0), paper.widthIn - widthIn);
+  const yIn = Math.min(Math.max(box.yIn, 0), paper.heightIn - heightIn);
+  return { xIn, yIn, widthIn, heightIn };
+}
+
+export function requireNotesOnPaper(
+  sheet: Sheet,
+  box: { xIn: number; yIn: number; widthIn: number; heightIn: number },
+): { xIn: number; yIn: number; widthIn: number; heightIn: number } {
+  requireFinite(box.xIn, "Notes X");
+  requireFinite(box.yIn, "Notes Y");
+  requireFinite(box.widthIn, "Notes width");
+  requireFinite(box.heightIn, "Notes height");
+  if (box.widthIn <= 0 || box.heightIn <= 0) {
+    throw new NotesError("Notes must have a size");
+  }
+  return clampNotesBox(sheet.template.paper, box);
+}
+
+export function requireViewportMarkerPoint(sheet: Sheet, xIn: number, yIn: number): { xIn: number; yIn: number } {
+  if (typeof xIn !== "number" || !Number.isFinite(xIn) || typeof yIn !== "number" || !Number.isFinite(yIn)) {
+    throw new NotesError("Drop the Marker in the Viewport");
+  }
+  const box = viewportBoxInches(sheet);
+  if (xIn < 0 || yIn < 0 || xIn > box.w || yIn > box.h) {
+    throw new NotesError("Drop the Marker in the Viewport");
+  }
+  return { xIn, yIn };
+}
+
+export function addNotesOn(sheet: Sheet): Sheet {
+  if (sheet.notes) {
+    throw new NotesError("This Sheet already has Notes");
+  }
+  return { ...sheet, notes: emptyNotesFrame(sheet.template.paper) };
+}
+
+export function addNoteItemOn(sheet: Sheet, text = ""): Sheet {
+  if (!sheet.notes) {
+    throw new NotesError("Add Notes to this Sheet first");
+  }
+  const note: Note = {
+    id: newId(),
+    number: nextNoteNumber(sheet.notes.notes),
+    text: requireNoteText(text),
+  };
+  return { ...sheet, notes: { ...sheet.notes, notes: [...sheet.notes.notes, note] } };
+}
+
+export function editNoteOn(sheet: Sheet, input: { noteId: string; number?: number; text?: string }): Sheet {
+  if (!sheet.notes) {
+    throw new NotesError("This Sheet has no Notes");
+  }
+  requireNote(sheet.notes, input.noteId);
+  return {
+    ...sheet,
+    notes: {
+      ...sheet.notes,
+      notes: sheet.notes.notes.map((note) => {
+        if (note.id !== input.noteId) {
+          return note;
+        }
+        return {
+          ...note,
+          number: input.number === undefined ? note.number : requireNoteNumber(input.number),
+          text: input.text === undefined ? note.text : requireNoteText(input.text),
+        };
+      }),
+    },
+  };
+}
+
+export function deleteNoteOn(sheet: Sheet, noteId: string): Sheet {
+  if (!sheet.notes) {
+    throw new NotesError("This Sheet has no Notes");
+  }
+  requireNote(sheet.notes, noteId);
+  return {
+    ...sheet,
+    notes: { ...sheet.notes, notes: sheet.notes.notes.filter((note) => note.id !== noteId) },
+    markers: sheet.markers.filter((marker) => marker.noteId !== noteId),
+  };
+}
+
+export function moveNotesOn(sheet: Sheet, xIn: number, yIn: number): Sheet {
+  if (!sheet.notes) {
+    throw new NotesError("This Sheet has no Notes to move");
+  }
+  const box = requireNotesOnPaper(sheet, {
+    xIn,
+    yIn,
+    widthIn: sheet.notes.widthIn,
+    heightIn: sheet.notes.heightIn,
+  });
+  return { ...sheet, notes: { ...sheet.notes, xIn: box.xIn, yIn: box.yIn } };
+}
+
+export function resizeNotesOn(sheet: Sheet, widthIn: number, heightIn: number): Sheet {
+  if (!sheet.notes) {
+    throw new NotesError("This Sheet has no Notes to resize");
+  }
+  const box = requireNotesOnPaper(sheet, {
+    xIn: sheet.notes.xIn,
+    yIn: sheet.notes.yIn,
+    widthIn,
+    heightIn,
+  });
+  return {
+    ...sheet,
+    notes: { ...sheet.notes, xIn: box.xIn, yIn: box.yIn, widthIn: box.widthIn, heightIn: box.heightIn },
+  };
+}
+
+export function addMarkerOn(sheet: Sheet, input: { noteId: string; xIn: number; yIn: number; puff?: boolean }): Sheet {
+  if (!sheet.notes) {
+    throw new NotesError("Add Notes before you drop a Marker");
+  }
+  requireNote(sheet.notes, input.noteId);
+  const point = requireViewportMarkerPoint(sheet, input.xIn, input.yIn);
+  const marker: Marker = {
+    id: newId(),
+    noteId: input.noteId,
+    xIn: point.xIn,
+    yIn: point.yIn,
+    puff: input.puff === true,
+  };
+  return { ...sheet, markers: [...sheet.markers, marker] };
+}
+
+export function retargetMarkerOn(sheet: Sheet, markerId: string, noteId: string): Sheet {
+  if (!sheet.notes) {
+    throw new NotesError("This Sheet has no Notes");
+  }
+  requireMarker(sheet.markers, markerId);
+  requireNote(sheet.notes, noteId);
+  return {
+    ...sheet,
+    markers: sheet.markers.map((marker) => (marker.id === markerId ? { ...marker, noteId } : marker)),
+  };
+}
+
+export function setMarkerPuffOn(sheet: Sheet, markerId: string, puff: boolean): Sheet {
+  requireMarker(sheet.markers, markerId);
+  return {
+    ...sheet,
+    markers: sheet.markers.map((marker) => (marker.id === markerId ? { ...marker, puff } : marker)),
+  };
+}
+
+export function deleteMarkerOn(sheet: Sheet, markerId: string): Sheet {
+  requireMarker(sheet.markers, markerId);
+  return { ...sheet, markers: sheet.markers.filter((marker) => marker.id !== markerId) };
+}
+
+function selectionOnSheet(selection: PlotSelection, sheetId: string): boolean {
+  return selection.kind !== "none" && selection.sheetId === sheetId;
+}
+
+export function selectNoteOn(
+  sheet: Sheet,
+  selection: PlotSelection,
+  noteId: string | null,
+): { sheet: Sheet; selection: PlotSelection } {
+  if (noteId === null) {
+    return {
+      sheet,
+      selection: selectionOnSheet(selection, sheet.id) ? emptySelection() : selection,
+    };
+  }
+  if (!sheet.notes) {
+    throw new NotesError("This Sheet has no Notes");
+  }
+  requireNote(sheet.notes, noteId);
+  return { sheet, selection: { kind: "note", sheetId: sheet.id, noteId } };
+}
+
+export function selectMarkerOn(
+  sheet: Sheet,
+  selection: PlotSelection,
+  markerId: string | null,
+): { sheet: Sheet; selection: PlotSelection } {
+  if (markerId === null) {
+    return {
+      sheet,
+      selection: selectionOnSheet(selection, sheet.id) ? emptySelection() : selection,
+    };
+  }
+  requireMarker(sheet.markers, markerId);
+  return { sheet, selection: { kind: "marker", sheetId: sheet.id, markerId } };
+}
+
+export function pruneSelection(selection: PlotSelection, sheet: Sheet | undefined): PlotSelection {
+  if (selection.kind === "none" || !sheet || sheet.id !== selection.sheetId) {
+    return selection.kind !== "none" && sheet === undefined ? emptySelection() : selection;
+  }
+  if (selection.kind === "note") {
+    return findNote(sheet.notes, selection.noteId) ? selection : emptySelection();
+  }
+  return findMarker(sheet.markers, selection.markerId) ? selection : emptySelection();
+}

@@ -365,6 +365,201 @@ body {
   outline-offset: 2px;
 }
 
+.notes-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.notes-tools button[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px #8aa8c4;
+}
+
+.selected-note {
+  margin: 0;
+  font-weight: 700;
+}
+
+.puff-field,
+.retarget-field {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+}
+
+.puff-field input {
+  width: auto;
+  margin: 0;
+}
+
+.retarget-field select {
+  font: inherit;
+  max-width: 12rem;
+  padding: 0.28rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+}
+
+.notes-frame {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #fbfaf7;
+  border: 0.03in solid #17202a;
+  box-shadow: 0 0 0 0.01in #fbfaf7;
+  color: #17202a;
+  overflow: hidden;
+}
+
+.notes-heading {
+  margin: 0;
+  padding: 0.08in 0.1in 0.02in;
+  font: 700 0.18in "Times New Roman", Times, serif;
+  cursor: grab;
+  user-select: none;
+}
+
+.notes-frame.is-moving .notes-heading {
+  cursor: grabbing;
+}
+
+.notes-list {
+  margin: 0;
+  padding: 0 0.1in 0.12in 0.1in;
+  list-style: none;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 0.06in;
+}
+
+.notes-item {
+  display: grid;
+  grid-template-columns: 0.42in minmax(0, 1fr);
+  gap: 0.06in;
+  align-items: start;
+}
+
+.notes-index {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  font: 700 0.16in "Times New Roman", Times, serif;
+}
+
+.notes-item.is-selected .notes-text,
+.notes-item.is-selected .notes-number {
+  outline: 0.02in solid #1f4e79;
+}
+
+.notes-number,
+.notes-text {
+  margin: 0;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0.02in 0.03in;
+  box-shadow: none;
+}
+
+.notes-number {
+  font: 700 0.16in "Times New Roman", Times, serif;
+  text-align: right;
+  width: 0.32in;
+  padding-right: 0;
+}
+
+.notes-text {
+  font: 0.14in/1.25 "Times New Roman", Times, serif;
+  resize: none;
+  min-height: 0.36in;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.notes-number:focus,
+.notes-text:focus {
+  outline: 0.02in solid #8aa8c4;
+}
+
+.notes-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 0.18in;
+  height: 0.18in;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background:
+    linear-gradient(135deg, transparent 50%, #17202a 50%) no-repeat;
+  cursor: nwse-resize;
+}
+
+.marker-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.marker-mark {
+  position: absolute;
+  pointer-events: auto;
+  width: 0.55in;
+  height: 0.42in;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: translate(-0.22in, -0.32in);
+  color: #16324f;
+}
+
+.marker-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.marker-triangle {
+  fill: #16324f;
+}
+
+.marker-puff {
+  fill: none;
+  stroke: #c23b22;
+  stroke-width: 1.4;
+  stroke-dasharray: 2.4 1.6;
+}
+
+.marker-number {
+  fill: #16324f;
+  font: 700 11px "Segoe UI", system-ui, sans-serif;
+  transform-origin: 30px 22px;
+  transform: scale(calc(1 / var(--desk-zoom, 1)));
+}
+
+.marker-mark.is-selected {
+  outline: 2px solid #c23b22;
+  outline-offset: 2px;
+}
+
+.marker-mark.is-selected .marker-triangle {
+  fill: #c23b22;
+}
+
 .device-ghost {
   position: fixed;
   z-index: 50;
@@ -1165,8 +1360,23 @@ button.secondary {
 
   .sheet-tools,
   .device-tools,
+  .notes-tools,
   .dialog-actions {
     align-items: stretch;
+  }
+
+  .notes-tools {
+    width: 100%;
+  }
+
+  .retarget-field,
+  .puff-field {
+    width: 100%;
+  }
+
+  .retarget-field select {
+    max-width: 100%;
+    flex: 1 1 8rem;
   }
 
   .device-tools {

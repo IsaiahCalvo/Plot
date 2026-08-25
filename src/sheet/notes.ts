@@ -1,0 +1,301 @@
+import {
+  highlightedMarkerIds,
+  highlightedNoteId,
+  markerNumber,
+  NOTES_HEADING,
+  type Marker,
+  type Note,
+  type NotesFrame,
+  type PlotDocument,
+  type PlotSelection,
+  type Sheet,
+} from "../document/model.ts";
+import { MIN_NOTES_HEIGHT_IN, MIN_NOTES_WIDTH_IN } from "../document/notes.ts";
+import { PX_PER_IN } from "./camera.ts";
+
+function escapeAttr(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+function firstLine(text: string): string {
+  const line = text.split(/\r?\n/, 1)[0]?.trim() ?? "";
+  return line.length > 0 ? line : "empty";
+}
+
+export function renderNotesToolsHtml(input: {
+  sheet: Sheet;
+  selection: PlotSelection;
+  pendingMarkerNoteId: string | null;
+  pendingMarkerPuff: boolean;
+}): string {
+  if (!input.sheet.notes) {
+    return `<button type="button" data-add-notes>Add Notes</button>`;
+  }
+  const selection = input.selection;
+  const noteId = highlightedNoteId(selection, input.sheet.markers);
+  const selectedNote = noteId ? input.sheet.notes.notes.find((note) => note.id === noteId) : undefined;
+  const selectedMarker =
+    selection.kind === "marker" && selection.sheetId === input.sheet.id
+      ? input.sheet.markers.find((marker) => marker.id === selection.markerId)
+      : undefined;
+  const pending = input.pendingMarkerNoteId !== null;
+  const options = input.sheet.notes.notes
+    .map((note) => {
+      const current = selectedMarker?.noteId === note.id ? "selected" : "";
+      return `<option value="${escapeAttr(note.id)}" ${current}>${note.number} · ${escapeAttr(firstLine(note.text))}</option>`;
+    })
+    .join("");
+  return `
+    <div class="notes-tools">
+      <button type="button" class="secondary" data-add-note-item>Add Note</button>
+      <button type="button" data-place-marker aria-pressed="${pending ? "true" : "false"}">${pending ? "Click the Viewport" : "Place Marker"}</button>
+      <label class="puff-field">
+        <input type="checkbox" data-pending-puff ${input.pendingMarkerPuff || selectedMarker?.puff ? "checked" : ""} />
+        Puff
+      </label>
+      ${
+        selectedNote
+          ? `<p class="selected-note">Note ${selectedNote.number}</p>
+             <button type="button" class="secondary" data-delete-note>Delete Note</button>`
+          : ""
+      }
+      ${
+        selectedMarker
+          ? `<label class="retarget-field">Retarget
+               <select data-retarget-marker>${options}</select>
+             </label>
+             <button type="button" class="secondary" data-delete-marker>Delete Marker</button>`
+          : ""
+      }
+    </div>`;
+}
+
+export function renderNotesFrameHtml(input: {
+  frame: NotesFrame;
+  markers: readonly Marker[];
+  selection: PlotSelection;
+  pxPerIn: number;
+}): string {
+  const selectedId = highlightedNoteId(input.selection, input.markers);
+  const items = input.frame.notes
+    .map((note) => {
+      const selected = note.id === selectedId;
+      return `
+        <li class="notes-item ${selected ? "is-selected" : ""}" data-note-id="${escapeAttr(note.id)}">
+          <span class="notes-index">
+            <input class="notes-number" data-note-number inputmode="numeric" value="${note.number}" aria-label="Note number" />
+            <span aria-hidden="true">.</span>
+          </span>
+          <textarea class="notes-text" data-note-text rows="2" aria-label="Note ${note.number}">${escapeAttr(note.text)}</textarea>
+        </li>`;
+    })
+    .join("");
+  return `
+    <div class="notes-frame" data-notes-frame style="left:${input.frame.xIn * input.pxPerIn}px;top:${input.frame.yIn * input.pxPerIn}px;width:${input.frame.widthIn * input.pxPerIn}px;height:${input.frame.heightIn * input.pxPerIn}px">
+      <p class="notes-heading" data-notes-move>${NOTES_HEADING}</p>
+      <ol class="notes-list">${items}</ol>
+      <button type="button" class="notes-resize" data-notes-resize aria-label="Resize Notes"></button>
+    </div>`;
+}
+
+function markerSvg(marker: Marker, number: number | null, selected: boolean): string {
+  const puff = marker.puff
+    ? `<ellipse class="marker-puff" cx="16" cy="16" rx="15" ry="12" />`
+    : "";
+  const label = number === null ? "?" : String(number);
+  return `
+    <svg class="marker-svg ${selected ? "is-selected" : ""} ${marker.puff ? "has-puff" : ""}" viewBox="0 0 40 32" aria-hidden="true">
+      ${puff}
+      <polygon class="marker-triangle" points="6,26 16,4 26,26" />
+      <text class="marker-number" data-marker-number x="30" y="22">${escapeAttr(label)}</text>
+    </svg>`;
+}
+
+export function renderMarkerLayerHtml(input: {
+  sheet: Sheet;
+  selection: PlotSelection;
+  pxPerIn: number;
+}): string {
+  const highlighted = new Set(highlightedMarkerIds(input.selection, input.sheet.markers));
+  const marks = input.sheet.markers
+    .map((marker) => {
+      const selected = highlighted.has(marker.id);
+      const left = marker.xIn * input.pxPerIn;
+      const top = marker.yIn * input.pxPerIn;
+      return `
+        <button type="button" class="marker-mark ${selected ? "is-selected" : ""}" data-marker-id="${escapeAttr(marker.id)}" style="left:${left}px;top:${top}px">
+          ${markerSvg(marker, markerNumber(input.sheet.notes, marker), selected)}
+        </button>`;
+    })
+    .join("");
+  return `<div class="marker-layer" data-marker-layer>${marks}</div>`;
+}
+
+export function paperInchesFromClient(paper: HTMLElement, sheet: Sheet, clientX: number, clientY: number): {
+  xIn: number;
+  yIn: number;
+} {
+  const rect = paper.getBoundingClientRect();
+  const width = rect.width || 1;
+  const height = rect.height || 1;
+  return {
+    xIn: ((clientX - rect.left) / width) * sheet.template.paper.widthIn,
+    yIn: ((clientY - rect.top) / height) * sheet.template.paper.heightIn,
+  };
+}
+
+export function syncMarkerNumbers(root: HTMLElement, sheet: Sheet): void {
+  root.querySelectorAll<HTMLElement>("[data-marker-id]").forEach((node) => {
+    const id = node.dataset.markerId;
+    const marker = sheet.markers.find((item) => item.id === id);
+    const label = node.querySelector("[data-marker-number]");
+    if (!marker || !label) {
+      return;
+    }
+    const number = markerNumber(sheet.notes, marker);
+    label.textContent = number === null ? "?" : String(number);
+  });
+}
+
+export function bindNotesFrame(input: {
+  root: HTMLElement;
+  paper: HTMLElement;
+  sheet: Sheet;
+  onSelectNote: (noteId: string | null) => void;
+  onEditNote: (noteId: string, patch: { number?: number; text?: string }) => void;
+  onMoveNotes: (xIn: number, yIn: number) => void;
+  onResizeNotes: (widthIn: number, heightIn: number) => void;
+}): void {
+  const frame = input.root.querySelector<HTMLElement>("[data-notes-frame]");
+  if (!frame || !input.sheet.notes) {
+    return;
+  }
+
+  frame.querySelectorAll<HTMLElement>("[data-note-id]").forEach((row) => {
+    const noteId = row.dataset.noteId;
+    if (!noteId) {
+      return;
+    }
+    row.addEventListener("pointerdown", (event) => {
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+        input.onSelectNote(noteId);
+        return;
+      }
+      input.onSelectNote(noteId);
+    });
+    const numberField = row.querySelector<HTMLInputElement>("[data-note-number]");
+    numberField?.addEventListener("change", () => {
+      const number = Number(numberField.value);
+      input.onEditNote(noteId, { number });
+    });
+    const textField = row.querySelector<HTMLTextAreaElement>("[data-note-text]");
+    textField?.addEventListener("input", () => {
+      input.onEditNote(noteId, { text: textField.value });
+    });
+    textField?.addEventListener("focus", () => {
+      input.onSelectNote(noteId);
+    });
+    numberField?.addEventListener("focus", () => {
+      input.onSelectNote(noteId);
+    });
+  });
+
+  let moving = false;
+  let resizing = false;
+  let grabX = 0;
+  let grabY = 0;
+  let live = {
+    xIn: input.sheet.notes.xIn,
+    yIn: input.sheet.notes.yIn,
+    widthIn: input.sheet.notes.widthIn,
+    heightIn: input.sheet.notes.heightIn,
+  };
+
+  const applyBox = (xIn: number, yIn: number, widthIn: number, heightIn: number): void => {
+    const paper = input.sheet.template.paper;
+    const nextWidth = Math.min(Math.max(widthIn, MIN_NOTES_WIDTH_IN), paper.widthIn);
+    const nextHeight = Math.min(Math.max(heightIn, MIN_NOTES_HEIGHT_IN), paper.heightIn);
+    const nextX = Math.min(Math.max(xIn, 0), paper.widthIn - nextWidth);
+    const nextY = Math.min(Math.max(yIn, 0), paper.heightIn - nextHeight);
+    live = { xIn: nextX, yIn: nextY, widthIn: nextWidth, heightIn: nextHeight };
+    frame.style.left = `${nextX * PX_PER_IN}px`;
+    frame.style.top = `${nextY * PX_PER_IN}px`;
+    frame.style.width = `${nextWidth * PX_PER_IN}px`;
+    frame.style.height = `${nextHeight * PX_PER_IN}px`;
+  };
+
+  frame.querySelector("[data-notes-move]")?.addEventListener("pointerdown", (event) => {
+    if (!(event instanceof PointerEvent) || event.button !== 0) {
+      return;
+    }
+    const origin = paperInchesFromClient(input.paper, input.sheet, event.clientX, event.clientY);
+    moving = true;
+    grabX = origin.xIn - live.xIn;
+    grabY = origin.yIn - live.yIn;
+    frame.classList.add("is-moving");
+    frame.setPointerCapture(event.pointerId);
+    event.preventDefault();
+    event.stopPropagation();
+  });
+
+  frame.querySelector("[data-notes-resize]")?.addEventListener("pointerdown", (event) => {
+    if (!(event instanceof PointerEvent) || event.button !== 0) {
+      return;
+    }
+    resizing = true;
+    frame.classList.add("is-resizing");
+    frame.setPointerCapture(event.pointerId);
+    event.preventDefault();
+    event.stopPropagation();
+  });
+
+  frame.addEventListener("pointermove", (event) => {
+    if (!moving && !resizing) {
+      return;
+    }
+    const point = paperInchesFromClient(input.paper, input.sheet, event.clientX, event.clientY);
+    if (moving) {
+      const xIn = point.xIn - grabX;
+      const yIn = point.yIn - grabY;
+      applyBox(xIn, yIn, live.widthIn, live.heightIn);
+      input.onMoveNotes(xIn, yIn);
+      return;
+    }
+    const widthIn = point.xIn - live.xIn;
+    const heightIn = point.yIn - live.yIn;
+    applyBox(live.xIn, live.yIn, widthIn, heightIn);
+    input.onResizeNotes(widthIn, heightIn);
+  });
+
+  const endDrag = (): void => {
+    if (moving) {
+      moving = false;
+      frame.classList.remove("is-moving");
+    }
+    if (resizing) {
+      resizing = false;
+      frame.classList.remove("is-resizing");
+    }
+  };
+  frame.addEventListener("pointerup", endDrag);
+  frame.addEventListener("pointercancel", endDrag);
+}
+
+export function notesHint(input: {
+  hasNotes: boolean;
+  pendingMarker: boolean;
+  focus: string;
+}): string {
+  if (input.pendingMarker) {
+    return "Notes · Click the Viewport to drop a Marker · Esc cancels";
+  }
+  if (input.hasNotes && input.focus === "sheet") {
+    return "Sheet · Drag Note: to move the frame · Corner resizes · Place Marker in the Viewport";
+  }
+  return "";
+}
+
+export function selectedNoteOf(sheet: Sheet, selection: PlotSelection): Note | undefined {
+  const noteId = highlightedNoteId(selection, sheet.markers);
+  return noteId ? sheet.notes?.notes.find((note) => note.id === noteId) : undefined;
+}

@@ -2,6 +2,7 @@ import { applyAction, createProject, type CalibrateDrawingScaleInput, type Devic
 import { findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./document/sheet.ts";
 import { validatePlotName } from "./document/names.ts";
 import { cameraFor, bindDesk, renderDeskHtml } from "./sheet/desk.ts";
+import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml } from "./sheet/stencil.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
@@ -31,6 +32,8 @@ type AppState = {
   busy: boolean;
   selectedDeviceId: string | null;
   pendingBlockId: string | null;
+  pendingMarkerNoteId: string | null;
+  pendingMarkerPuff: boolean;
   deletePromptId: string | null;
   newSheetFloor: number;
 };
@@ -56,6 +59,8 @@ const state: AppState = {
   busy: false,
   selectedDeviceId: null,
   pendingBlockId: null,
+  pendingMarkerNoteId: null,
+  pendingMarkerPuff: false,
   deletePromptId: null,
   newSheetFloor: 1,
 };
@@ -164,6 +169,8 @@ function render(): void {
         sheet: sheet ?? null,
         focus: state.focus,
         selectedDeviceId: state.selectedDeviceId,
+        pendingMarkerNoteId: state.pendingMarkerNoteId,
+        pendingMarkerPuff: state.pendingMarkerPuff,
       })
     : "";
   const stencil =
@@ -378,6 +385,47 @@ function bind(): void {
       },
       onDropDevice: (blockId, xIn, yIn) => {
         void dropDevice(blockId, xIn, yIn);
+      },
+      pendingMarkerNoteId: state.pendingMarkerNoteId,
+      pendingMarkerPuff: state.pendingMarkerPuff,
+      onSelectNote: (noteId) => {
+        void selectNote(noteId);
+      },
+      onEditNote: (noteId, patch) => {
+        void editNote(noteId, patch);
+      },
+      onMoveNotes: (xIn, yIn) => {
+        void moveNotes(xIn, yIn);
+      },
+      onResizeNotes: (widthIn, heightIn) => {
+        void resizeNotes(widthIn, heightIn);
+      },
+      onAddNotes: () => {
+        void addNotes();
+      },
+      onAddNoteItem: () => {
+        void addNoteItem();
+      },
+      onDeleteNote: () => {
+        void deleteSelectedNote();
+      },
+      onPlaceMarker: () => {
+        togglePlaceMarker();
+      },
+      onPendingPuff: (puff) => {
+        void setPuff(puff);
+      },
+      onRetargetMarker: (noteId) => {
+        void retargetSelectedMarker(noteId);
+      },
+      onDeleteMarker: () => {
+        void deleteSelectedMarker();
+      },
+      onDropMarker: (noteId, xIn, yIn, puff) => {
+        void dropMarker(noteId, xIn, yIn, puff);
+      },
+      onSelectMarker: (markerId) => {
+        void selectMarker(markerId);
       },
     });
     bindStencil({
@@ -621,6 +669,7 @@ async function addSheet(section: SectionLetter): Promise<void> {
     state.document = next;
     state.selectedSheetId = created?.id ?? null;
     state.selectedDeviceId = null;
+    state.pendingMarkerNoteId = null;
     state.focus = "sheet";
     writeSession();
     await persistOpen("Saved");
@@ -695,6 +744,318 @@ async function setBuildingFloor(buildingFloor: number): Promise<void> {
   render();
 }
 
+async function addNotes(): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    setStatus("Add a Sheet before you add Notes", "error");
+    render();
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "addNotes", sheetId: state.selectedSheetId },
+    });
+    const first = findSheet(state.document, state.selectedSheetId)?.notes?.notes[0];
+    if (first) {
+      state.document = applyAction({
+        document: state.document,
+        action: { type: "selectNote", sheetId: state.selectedSheetId, noteId: first.id },
+      });
+    }
+    state.selectedDeviceId = null;
+    await persistOpen("Saved Notes");
+    setStatus("Notes on the Sheet");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not add Notes", "error");
+  }
+  render();
+}
+
+async function addNoteItem(): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "addNoteItem", sheetId: state.selectedSheetId },
+    });
+    const last = findSheet(state.document, state.selectedSheetId)?.notes?.notes.at(-1);
+    if (last) {
+      state.document = applyAction({
+        document: state.document,
+        action: { type: "selectNote", sheetId: state.selectedSheetId, noteId: last.id },
+      });
+    }
+    await persistOpen("Saved Note");
+    setStatus(last ? `Note ${last.number}` : "Note added");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not add a Note", "error");
+  }
+  render();
+}
+
+async function editNote(noteId: string, patch: { number?: number; text?: string }): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "editNote", sheetId: state.selectedSheetId, noteId, ...patch },
+    });
+    const sheet = findSheet(state.document, state.selectedSheetId);
+    if (sheet) {
+      syncMarkerNumbers(document.querySelector(".stage") ?? document.body, sheet);
+    }
+    window.clearTimeout(fieldSaveTimer);
+    fieldSaveTimer = window.setTimeout(() => {
+      void persistOpen("Saved Notes");
+    }, 280);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not edit that Note", "error");
+    render();
+  }
+}
+
+async function moveNotes(xIn: number, yIn: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "moveNotes", sheetId: state.selectedSheetId, xIn, yIn },
+    });
+    window.clearTimeout(fieldSaveTimer);
+    fieldSaveTimer = window.setTimeout(() => {
+      void persistOpen("Saved Notes");
+    }, 280);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not move Notes", "error");
+    render();
+  }
+}
+
+async function resizeNotes(widthIn: number, heightIn: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "resizeNotes", sheetId: state.selectedSheetId, widthIn, heightIn },
+    });
+    window.clearTimeout(fieldSaveTimer);
+    fieldSaveTimer = window.setTimeout(() => {
+      void persistOpen("Saved Notes");
+    }, 280);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not resize Notes", "error");
+    render();
+  }
+}
+
+async function selectNote(noteId: string | null): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  if (state.document.selection.kind === "note" && state.document.selection.noteId === noteId) {
+    return;
+  }
+  const active = document.activeElement;
+  const restore =
+    noteId &&
+    active instanceof HTMLElement &&
+    (active.closest(`[data-note-id="${noteId}"]`) instanceof HTMLElement)
+      ? active.dataset.noteText !== undefined
+        ? "text"
+        : active.dataset.noteNumber !== undefined
+          ? "number"
+          : null
+      : null;
+  state.selectedDeviceId = null;
+  state.document = applyAction({
+    document: state.document,
+    action: { type: "selectNote", sheetId: state.selectedSheetId, noteId },
+  });
+  render();
+  if (restore && noteId) {
+    const row = document.querySelector(`[data-note-id="${CSS.escape(noteId)}"]`);
+    row?.querySelector<HTMLElement>(restore === "text" ? "[data-note-text]" : "[data-note-number]")?.focus();
+  }
+}
+
+async function selectMarker(markerId: string | null): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  if (state.document.selection.kind === "marker" && state.document.selection.markerId === markerId) {
+    return;
+  }
+  state.selectedDeviceId = null;
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "selectMarker", sheetId: state.selectedSheetId, markerId },
+    });
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not select that Marker", "error");
+  }
+  render();
+}
+
+function togglePlaceMarker(): void {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  if (state.pendingMarkerNoteId) {
+    state.pendingMarkerNoteId = null;
+    setStatus("Marker place cancelled");
+    render();
+    return;
+  }
+  const sheet = findSheet(state.document, state.selectedSheetId);
+  const note = sheet ? selectedNoteOf(sheet, state.document.selection) ?? sheet.notes?.notes[0] : undefined;
+  if (!note) {
+    setStatus("Add Notes before you drop a Marker", "error");
+    render();
+    return;
+  }
+  state.pendingMarkerNoteId = note.id;
+  state.pendingBlockId = null;
+  setStatus(`Click the Viewport to mark Note ${note.number}`);
+  render();
+}
+
+async function setPuff(puff: boolean): Promise<void> {
+  state.pendingMarkerPuff = puff;
+  if (!state.document || !state.selectedSheetId || state.document.selection.kind !== "marker") {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: {
+        type: "setMarkerPuff",
+        sheetId: state.selectedSheetId,
+        markerId: state.document.selection.markerId,
+        puff,
+      },
+    });
+    await persistOpen("Saved Marker");
+    setStatus(puff ? "Puff on that Marker" : "Puff off that Marker");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not set puff", "error");
+  }
+  render();
+}
+
+async function dropMarker(noteId: string, xIn: number, yIn: number, puff: boolean): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    setStatus("Add a Sheet before you drop a Marker", "error");
+    render();
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "addMarker", sheetId: state.selectedSheetId, noteId, xIn, yIn, puff },
+    });
+    const created = findSheet(state.document, state.selectedSheetId)?.markers.at(-1);
+    if (created) {
+      state.document = applyAction({
+        document: state.document,
+        action: { type: "selectMarker", sheetId: state.selectedSheetId, markerId: created.id },
+      });
+    }
+    state.pendingMarkerNoteId = null;
+    state.selectedDeviceId = null;
+    await persistOpen("Saved Marker");
+    setStatus("Dropped Marker");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not drop that Marker", "error");
+  }
+  render();
+}
+
+async function retargetSelectedMarker(noteId: string): Promise<void> {
+  if (!state.document || !state.selectedSheetId || state.document.selection.kind !== "marker") {
+    return;
+  }
+  const sheet = findSheet(state.document, state.selectedSheetId);
+  const before = sheet?.notes?.notes.map((note) => ({ id: note.id, number: note.number, text: note.text }));
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: {
+        type: "retargetMarker",
+        sheetId: state.selectedSheetId,
+        markerId: state.document.selection.markerId,
+        noteId,
+      },
+    });
+    const after = findSheet(state.document, state.selectedSheetId)?.notes?.notes.map((note) => ({
+      id: note.id,
+      number: note.number,
+      text: note.text,
+    }));
+    if (JSON.stringify(before) !== JSON.stringify(after)) {
+      throw new Error("Retargeting a Marker must not rename the list");
+    }
+    await persistOpen("Saved Marker");
+    setStatus("Marker points at a different Note");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not retarget that Marker", "error");
+  }
+  render();
+}
+
+async function deleteSelectedNote(): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  const sheet = findSheet(state.document, state.selectedSheetId);
+  const note = sheet ? selectedNoteOf(sheet, state.document.selection) : undefined;
+  if (!note) {
+    return;
+  }
+  const markerCount = sheet?.markers.filter((marker) => marker.noteId === note.id).length ?? 0;
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "deleteNote", sheetId: state.selectedSheetId, noteId: note.id },
+    });
+    state.pendingMarkerNoteId = null;
+    await persistOpen("Saved Notes");
+    setStatus(
+      markerCount > 0
+        ? `Deleted Note ${note.number} and ${markerCount} Marker${markerCount === 1 ? "" : "s"}`
+        : `Deleted Note ${note.number}`,
+    );
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not delete that Note", "error");
+  }
+  render();
+}
+
+async function deleteSelectedMarker(): Promise<void> {
+  if (!state.document || !state.selectedSheetId || state.document.selection.kind !== "marker") {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "deleteMarker", sheetId: state.selectedSheetId, markerId: state.document.selection.markerId },
+    });
+    await persistOpen("Saved Marker");
+    setStatus("Deleted Marker");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not delete that Marker", "error");
+  }
+  render();
+}
+
 async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
   if (!state.document || !state.deletePromptId) {
     return;
@@ -724,13 +1085,25 @@ function bindGlobalKeys(): void {
       render();
       return;
     }
-    if ((event.key === "Delete" || event.key === "Backspace") && state.selectedDeviceId && !state.deletePromptId) {
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+    if ((event.key === "Delete" || event.key === "Backspace") && !state.deletePromptId) {
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) {
         return;
       }
-      event.preventDefault();
-      state.deletePromptId = state.selectedDeviceId;
-      render();
+      if (state.document?.selection.kind === "marker") {
+        event.preventDefault();
+        void deleteSelectedMarker();
+        return;
+      }
+      if (state.document?.selection.kind === "note") {
+        event.preventDefault();
+        void deleteSelectedNote();
+        return;
+      }
+      if (state.selectedDeviceId) {
+        event.preventDefault();
+        state.deletePromptId = state.selectedDeviceId;
+        render();
+      }
     }
   });
 }
@@ -774,6 +1147,7 @@ async function createAndSave(): Promise<void> {
     state.selectedSheetId = null;
     state.selectedDeviceId = null;
     state.pendingBlockId = null;
+    state.pendingMarkerNoteId = null;
     state.deletePromptId = null;
     state.focus = "sheet";
     state.projectName = saved.document.project.name;
@@ -862,6 +1236,7 @@ async function openExisting(relativePath: string): Promise<void> {
       state.selectedDeviceId = null;
     }
     state.pendingBlockId = null;
+    state.pendingMarkerNoteId = null;
     state.deletePromptId = null;
     state.focus = "sheet";
     writeSession();

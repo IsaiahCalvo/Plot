@@ -1,3 +1,4 @@
+import type { Marker, NotesFrame } from "./notes.ts";
 import { EDC_ARCH_D_TEMPLATE, type PaperSize, type Template } from "./template.ts";
 import type { Underlay } from "./underlay.ts";
 
@@ -56,6 +57,8 @@ export type Sheet = {
   readonly titleBlock: TitleBlock;
   readonly viewport: Viewport;
   readonly buildingFloor: number;
+  readonly notes: NotesFrame | null;
+  readonly markers: readonly Marker[];
 };
 
 export const TITLE_BLOCK_TEXT_FIELDS = [

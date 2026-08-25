@@ -30,6 +30,10 @@ export {
   type Device,
   type DeviceDeleteMode,
   type Stencil,
+  type Marker,
+  type Note,
+  type NotesFrame,
+  type PlotSelection,
   PlotDocumentError,
 } from "./model.ts";
 
@@ -45,6 +49,17 @@ export {
   unplacedDevices,
   UNSCALED_DROP_IN,
 } from "./device.ts";
+
+export {
+  DEFAULT_NOTES_FRAME,
+  NOTES_HEADING,
+  emptySelection,
+  highlightedMarkerIds,
+  highlightedNoteId,
+  markerNumber,
+  markersOfNote,
+  nextNoteNumber,
+} from "./notes.ts";
 
 export {
   allSheets,

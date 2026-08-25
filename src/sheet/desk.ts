@@ -1,6 +1,7 @@
 import type { CalibrateDrawingScaleInput, PlotDocument, ScaleApplyScope, ScalePoint, Sheet, Underlay } from "../document/model.ts";
 import { formatDrawingScale, pageScaleOf, paperDistanceInches, parseWorldInches, underlayToViewport } from "../document/scale.ts";
 import { PX_PER_IN, centerScroll, contentPointUnderPointer, fitZoom, nextWheelZoom, scrollToKeepContentPoint } from "./camera.ts";
+import { bindNotesFrame, notesHint, renderMarkerLayerHtml, renderNotesFrameHtml, renderNotesToolsHtml } from "./notes.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { paperSvg, titleBlockEditFields, titleStripSvg, viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { STRIP_HEIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
@@ -42,6 +43,8 @@ export function renderDeskHtml(input: {
   sheet: Sheet | null;
   focus: DeskFocus;
   selectedDeviceId?: string | null;
+  pendingMarkerNoteId?: string | null;
+  pendingMarkerPuff?: boolean;
   statusHint?: string;
 }): string {
   if (!input.sheet) {
@@ -59,16 +62,29 @@ export function renderDeskHtml(input: {
   const editing = input.focus === "titleBlock";
   const view = viewportBoxInches(input.sheet);
   const selected = input.document.devices.find((device) => device.id === input.selectedDeviceId);
+  const pendingMarker = Boolean(input.pendingMarkerNoteId);
+  const notesLine = notesHint({
+    hasNotes: Boolean(input.sheet.notes),
+    pendingMarker,
+    focus: input.focus,
+  });
   const focusHint =
-    input.focus === "viewport"
+    notesLine ||
+    (input.focus === "viewport"
       ? calibrateHint(input.sheet)
       : input.focus === "titleBlock"
         ? "Title block · Esc returns to the Sheet"
-        : "Sheet · Drop a Block from the Stencil · Ctrl+wheel zoom · Wheel scroll · Space pan · Ctrl+0 fit";
+        : "Sheet · Drop a Block from the Stencil · Add Notes · Ctrl+wheel zoom · Wheel scroll · Space pan · Ctrl+0 fit");
 
   return `
     <div class="desk-stack">
-    ${sheetToolsHtml(input.sheet, selected?.name ?? null)}
+    ${sheetToolsHtml({
+      sheet: input.sheet,
+      selectedName: selected?.name ?? null,
+      selection: input.document.selection,
+      pendingMarkerNoteId: input.pendingMarkerNoteId ?? null,
+      pendingMarkerPuff: input.pendingMarkerPuff ?? false,
+    })}
     <div class="desk" data-desk="sheet" data-sheet-id="${escapeAttr(input.sheet.id)}" data-focus="${input.focus}" tabindex="0">
       <div class="desk-space">
         <div class="paper-slot" style="width:${paperW}px;height:${paperH}px">
@@ -82,8 +98,23 @@ export function renderDeskHtml(input: {
                 selectedDeviceId: input.selectedDeviceId ?? null,
                 pxPerIn: PX_PER_IN,
               })}
+              ${renderMarkerLayerHtml({
+                sheet: input.sheet,
+                selection: input.document.selection,
+                pxPerIn: PX_PER_IN,
+              })}
               ${scaleOverlayHtml(input.sheet)}
             </div>
+            ${
+              input.sheet.notes
+                ? renderNotesFrameHtml({
+                    frame: input.sheet.notes,
+                    markers: input.sheet.markers,
+                    selection: input.document.selection,
+                    pxPerIn: PX_PER_IN,
+                  })
+                : ""
+            }
             <div class="title-strip ${input.focus === "titleBlock" ? "is-editing" : ""}" data-title-block="true" style="width:${STRIP_WIDTH_IN * PX_PER_IN}px;height:${STRIP_HEIGHT_IN * PX_PER_IN}px">
               ${titleStripSvg({ sheet: input.sheet, document: input.document })}
               ${editing ? `<div class="title-edit">${titleBlockEditFields({ sheet: input.sheet, document: input.document })}</div>` : ""}
@@ -97,17 +128,29 @@ export function renderDeskHtml(input: {
     </div>`;
 }
 
-function sheetToolsHtml(sheet: Sheet, selectedName: string | null): string {
+function sheetToolsHtml(input: {
+  sheet: Sheet;
+  selectedName: string | null;
+  selection: PlotDocument["selection"];
+  pendingMarkerNoteId: string | null;
+  pendingMarkerPuff: boolean;
+}): string {
   return `
     <div class="sheet-tools">
       <label class="floor-field">Building floor
-        <input data-building-floor type="number" min="1" step="1" inputmode="numeric" value="${sheet.buildingFloor}" />
+        <input data-building-floor type="number" min="1" step="1" inputmode="numeric" value="${input.sheet.buildingFloor}" />
       </label>
       <p class="floor-note">Tags use this building floor, not the page number.</p>
+      ${renderNotesToolsHtml({
+        sheet: input.sheet,
+        selection: input.selection,
+        pendingMarkerNoteId: input.pendingMarkerNoteId,
+        pendingMarkerPuff: input.pendingMarkerPuff,
+      })}
       ${
-        selectedName
+        input.selectedName
           ? `<div class="device-tools">
-              <p class="selected-device">${escapeAttr(selectedName)}</p>
+              <p class="selected-device">${escapeAttr(input.selectedName)}</p>
               <button type="button" data-delete-selected>Delete</button>
             </div>`
           : ""
@@ -322,6 +365,21 @@ export function bindDesk(input: {
   onDeleteSelected?: () => void;
   pendingBlockId?: string | null;
   onDropDevice?: (blockId: string, xIn: number, yIn: number) => void;
+  pendingMarkerNoteId?: string | null;
+  pendingMarkerPuff?: boolean;
+  onSelectNote?: (noteId: string | null) => void;
+  onEditNote?: (noteId: string, patch: { number?: number; text?: string }) => void;
+  onMoveNotes?: (xIn: number, yIn: number) => void;
+  onResizeNotes?: (widthIn: number, heightIn: number) => void;
+  onAddNotes?: () => void;
+  onAddNoteItem?: () => void;
+  onDeleteNote?: () => void;
+  onPlaceMarker?: () => void;
+  onPendingPuff?: (puff: boolean) => void;
+  onRetargetMarker?: (noteId: string) => void;
+  onDeleteMarker?: () => void;
+  onDropMarker?: (noteId: string, xIn: number, yIn: number, puff: boolean) => void;
+  onSelectMarker?: (markerId: string | null) => void;
 }): void {
   const desk = input.root.querySelector<HTMLElement>("[data-desk]");
   if (!desk || !input.sheet) {
@@ -473,7 +531,7 @@ export function bindDesk(input: {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) {
       return;
     }
-    if (event.target instanceof Element && event.target.closest("[data-underlay], [data-device], .viewport-tools, .calibrate-form, .sheet-tools")) {
+    if (event.target instanceof Element && event.target.closest("[data-underlay], [data-device], [data-notes-frame], [data-marker-id], .viewport-tools, .calibrate-form, .sheet-tools")) {
       return;
     }
     const allow = spaceHeld || event.pointerType === "touch" || event.pointerType === "pen";
@@ -523,6 +581,11 @@ export function bindDesk(input: {
 
   desk.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
+      if (input.pendingMarkerNoteId) {
+        event.preventDefault();
+        input.onPlaceMarker?.();
+        return;
+      }
       if (calibrateSession?.sheetId === sheet.id) {
         event.preventDefault();
         clearCalibrate(sheet.id);
@@ -591,6 +654,48 @@ export function bindDesk(input: {
     onSelectDevice: input.onSelectDevice,
     pendingBlockId: input.pendingBlockId ?? null,
     onDropDevice: input.onDropDevice,
+    pendingMarkerNoteId: input.pendingMarkerNoteId ?? null,
+    pendingMarkerPuff: input.pendingMarkerPuff ?? false,
+    onDropMarker: input.onDropMarker,
+    onSelectMarker: input.onSelectMarker,
+  });
+
+  bindNotesFrame({
+    root: input.root,
+    paper,
+    sheet,
+    onSelectNote: (noteId) => input.onSelectNote?.(noteId),
+    onEditNote: (noteId, patch) => input.onEditNote?.(noteId, patch),
+    onMoveNotes: (xIn, yIn) => input.onMoveNotes?.(xIn, yIn),
+    onResizeNotes: (widthIn, heightIn) => input.onResizeNotes?.(widthIn, heightIn),
+  });
+
+  input.root.querySelector<HTMLButtonElement>("[data-add-notes]")?.addEventListener("click", () => {
+    input.onAddNotes?.();
+  });
+  input.root.querySelector<HTMLButtonElement>("[data-add-note-item]")?.addEventListener("click", () => {
+    input.onAddNoteItem?.();
+  });
+  input.root.querySelector<HTMLButtonElement>("[data-delete-note]")?.addEventListener("click", () => {
+    input.onDeleteNote?.();
+  });
+  input.root.querySelector<HTMLButtonElement>("[data-place-marker]")?.addEventListener("click", () => {
+    input.onPlaceMarker?.();
+  });
+  input.root.querySelector<HTMLInputElement>("[data-pending-puff]")?.addEventListener("change", (event) => {
+    const field = event.currentTarget;
+    if (field instanceof HTMLInputElement) {
+      input.onPendingPuff?.(field.checked);
+    }
+  });
+  input.root.querySelector<HTMLSelectElement>("[data-retarget-marker]")?.addEventListener("change", (event) => {
+    const field = event.currentTarget;
+    if (field instanceof HTMLSelectElement && field.value) {
+      input.onRetargetMarker?.(field.value);
+    }
+  });
+  input.root.querySelector<HTMLButtonElement>("[data-delete-marker]")?.addEventListener("click", () => {
+    input.onDeleteMarker?.();
   });
 
   input.root.querySelector<HTMLInputElement>("[data-building-floor]")?.addEventListener("change", (event) => {
@@ -620,6 +725,10 @@ function bindUnderlay(input: {
   onSelectDevice?: (deviceId: string | null) => void;
   pendingBlockId?: string | null;
   onDropDevice?: (blockId: string, xIn: number, yIn: number) => void;
+  pendingMarkerNoteId?: string | null;
+  pendingMarkerPuff?: boolean;
+  onDropMarker?: (noteId: string, xIn: number, yIn: number, puff: boolean) => void;
+  onSelectMarker?: (markerId: string | null) => void;
 }): void {
   const viewport = input.desk.querySelector<HTMLElement>("[data-viewport]");
   const host = input.desk.querySelector<HTMLElement>("[data-underlay-host]");
@@ -776,11 +885,25 @@ function bindUnderlay(input: {
   });
 
   viewport.addEventListener("pointerdown", (event) => {
+    const markerHit = event.target instanceof Element ? event.target.closest("[data-marker-id]") : null;
+    if (markerHit instanceof HTMLElement && markerHit.dataset.markerId) {
+      event.preventDefault();
+      event.stopPropagation();
+      input.onSelectMarker?.(markerHit.dataset.markerId);
+      return;
+    }
     const deviceHit = event.target instanceof Element ? event.target.closest("[data-device-id]") : null;
     if (deviceHit instanceof HTMLElement && deviceHit.dataset.deviceId) {
       event.preventDefault();
       event.stopPropagation();
       input.onSelectDevice?.(deviceHit.dataset.deviceId);
+      return;
+    }
+    if (input.pendingMarkerNoteId && input.onDropMarker && !calibrateSession) {
+      const point = pointFromEvent(event);
+      event.preventDefault();
+      event.stopPropagation();
+      input.onDropMarker(input.pendingMarkerNoteId, point.xIn, point.yIn, input.pendingMarkerPuff === true);
       return;
     }
     if (input.pendingBlockId && input.onDropDevice && !calibrateSession) {
@@ -799,8 +922,9 @@ function bindUnderlay(input: {
     if (input.desk.classList.contains("space-pan") || input.desk.classList.contains("is-panning")) {
       return;
     }
-    if (!(event.target instanceof Element) || !event.target.closest("[data-device-id], [data-underlay]")) {
+    if (!(event.target instanceof Element) || !event.target.closest("[data-device-id], [data-marker-id], [data-underlay]")) {
       input.onSelectDevice?.(null);
+      input.onSelectMarker?.(null);
     }
     const session = calibrateSession?.sheetId === input.sheet.id ? calibrateSession : null;
     if (session && (session.step === "a" || session.step === "b")) {

@@ -43,6 +43,28 @@ import {
   type DeviceDeleteMode,
   type Stencil,
 } from "./device.ts";
+import {
+  addMarkerOn,
+  addNoteItemOn,
+  addNotesOn,
+  deleteMarkerOn,
+  deleteNoteOn,
+  editNoteOn,
+  emptySelection,
+  moveNotesOn,
+  pruneSelection,
+  requireNoteNumber,
+  requireNoteText,
+  resizeNotesOn,
+  retargetMarkerOn,
+  selectMarkerOn,
+  selectNoteOn,
+  setMarkerPuffOn,
+  type Marker,
+  type Note,
+  type NotesFrame,
+  type PlotSelection,
+} from "./notes.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -62,6 +84,16 @@ export type {
   SeriesPiece,
   Stencil,
 } from "./device.ts";
+export {
+  highlightedMarkerIds,
+  highlightedNoteId,
+  markerNumber,
+  NOTES_HEADING,
+  type Marker,
+  type Note,
+  type NotesFrame,
+  type PlotSelection,
+} from "./notes.ts";
 
 export const SECTION_LETTERS = [
   "A",
@@ -144,6 +176,7 @@ export type PlotDocument = {
   readonly stencil: Stencil;
   readonly devices: readonly Device[];
   readonly deviceDeleteMode: DeviceDeleteMode;
+  readonly selection: PlotSelection;
 };
 
 export type PlotAction =
@@ -156,7 +189,19 @@ export type PlotAction =
   | ({ readonly type: "calibrateDrawingScale"; readonly sheetId: string } & CalibrateDrawingScaleInput)
   | { readonly type: "dropDevice"; readonly sheetId: string; readonly blockId: string; readonly xIn: number; readonly yIn: number }
   | { readonly type: "createUnplacedDevice"; readonly blockId: string; readonly buildingFloor?: number }
-  | { readonly type: "deleteDevice"; readonly deviceId: string; readonly mode?: DeviceDeleteMode };
+  | { readonly type: "deleteDevice"; readonly deviceId: string; readonly mode?: DeviceDeleteMode }
+  | { readonly type: "addNotes"; readonly sheetId: string }
+  | { readonly type: "addNoteItem"; readonly sheetId: string; readonly text?: string }
+  | { readonly type: "editNote"; readonly sheetId: string; readonly noteId: string; readonly number?: number; readonly text?: string }
+  | { readonly type: "deleteNote"; readonly sheetId: string; readonly noteId: string }
+  | { readonly type: "moveNotes"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
+  | { readonly type: "resizeNotes"; readonly sheetId: string; readonly widthIn: number; readonly heightIn: number }
+  | { readonly type: "addMarker"; readonly sheetId: string; readonly noteId: string; readonly xIn: number; readonly yIn: number; readonly puff?: boolean }
+  | { readonly type: "retargetMarker"; readonly sheetId: string; readonly markerId: string; readonly noteId: string }
+  | { readonly type: "setMarkerPuff"; readonly sheetId: string; readonly markerId: string; readonly puff: boolean }
+  | { readonly type: "deleteMarker"; readonly sheetId: string; readonly markerId: string }
+  | { readonly type: "selectNote"; readonly sheetId: string; readonly noteId: string | null }
+  | { readonly type: "selectMarker"; readonly sheetId: string; readonly markerId: string | null };
 
 export class PlotDocumentError extends Error {
   readonly name = "PlotDocumentError";
@@ -199,6 +244,7 @@ export function createProject(input: { name: string; now?: Date }): PlotDocument
     stencil: catalog.stencil,
     devices: catalog.devices,
     deviceDeleteMode: catalog.deviceDeleteMode,
+    selection: emptySelection(),
   };
 }
 
@@ -252,6 +298,8 @@ function createSheetOn(input: {
     }),
     viewport: emptyViewport(),
     buildingFloor,
+    notes: null,
+    markers: [],
   };
   return {
     ...document,
@@ -451,6 +499,32 @@ function wrapDeviceError<T>(work: () => T): T {
   }
 }
 
+function wrapNotesError<T>(work: () => T): T {
+  try {
+    return work();
+  } catch (error) {
+    if (error instanceof PlotDocumentError) {
+      throw error;
+    }
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Notes action failed");
+  }
+}
+
+function withSheetSelection(
+  document: PlotDocument,
+  sheetId: string,
+  now: Date | undefined,
+  work: (sheet: Sheet) => { sheet: Sheet; selection?: PlotSelection },
+): PlotDocument {
+  const current = requireSheet(document, sheetId);
+  const result = wrapNotesError(() => work(current));
+  const selection = pruneSelection(result.selection ?? document.selection, result.sheet);
+  return {
+    ...updateSheet(document, sheetId, result.sheet, now),
+    selection,
+  };
+}
+
 function setSheetBuildingFloorOn(input: {
   document: PlotDocument;
   sheetId: string;
@@ -641,6 +715,57 @@ export function applyAction(input: {
         now: input.now,
       });
     }
+    case "addNotes":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: addNotesOn(sheet) }));
+    case "addNoteItem":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: addNoteItemOn(sheet, action.text ?? ""),
+      }));
+    case "editNote":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: editNoteOn(sheet, { noteId: action.noteId, number: action.number, text: action.text }),
+      }));
+    case "deleteNote":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: deleteNoteOn(sheet, action.noteId),
+      }));
+    case "moveNotes":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: moveNotesOn(sheet, action.xIn, action.yIn),
+      }));
+    case "resizeNotes":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: resizeNotesOn(sheet, action.widthIn, action.heightIn),
+      }));
+    case "addMarker":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: addMarkerOn(sheet, {
+          noteId: action.noteId,
+          xIn: action.xIn,
+          yIn: action.yIn,
+          puff: action.puff,
+        }),
+      }));
+    case "retargetMarker":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: retargetMarkerOn(sheet, action.markerId, action.noteId),
+      }));
+    case "setMarkerPuff":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: setMarkerPuffOn(sheet, action.markerId, action.puff),
+      }));
+    case "deleteMarker":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: deleteMarkerOn(sheet, action.markerId),
+      }));
+    case "selectNote":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) =>
+        selectNoteOn(sheet, document.selection, action.noteId),
+      );
+    case "selectMarker":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) =>
+        selectMarkerOn(sheet, document.selection, action.markerId),
+      );
     default: {
       const _exhaustive: never = action;
       throw new PlotDocumentError(`Unknown action: ${String(_exhaustive)}`);
@@ -825,6 +950,83 @@ function parseViewport(value: unknown): Viewport {
   return { drawingScale, underlay: parseUnderlay(value.underlay) };
 }
 
+function parseNote(value: unknown): Note {
+  if (!isRecord(value) || typeof value.id !== "string") {
+    throw new PlotDocumentError("PLT Note is invalid");
+  }
+  try {
+    return {
+      id: value.id,
+      number: requireNoteNumber(value.number as number),
+      text: requireNoteText(typeof value.text === "string" ? value.text : ""),
+    };
+  } catch (error) {
+    throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Note is invalid");
+  }
+}
+
+function parseNotesFrame(value: unknown): NotesFrame | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (!isRecord(value)) {
+    throw new PlotDocumentError("PLT Notes are invalid");
+  }
+  const xIn = value.xIn;
+  const yIn = value.yIn;
+  const widthIn = value.widthIn;
+  const heightIn = value.heightIn;
+  if (
+    typeof xIn !== "number" ||
+    !Number.isFinite(xIn) ||
+    typeof yIn !== "number" ||
+    !Number.isFinite(yIn) ||
+    typeof widthIn !== "number" ||
+    !Number.isFinite(widthIn) ||
+    widthIn <= 0 ||
+    typeof heightIn !== "number" ||
+    !Number.isFinite(heightIn) ||
+    heightIn <= 0
+  ) {
+    throw new PlotDocumentError("PLT Notes frame is invalid");
+  }
+  if (!Array.isArray(value.notes)) {
+    throw new PlotDocumentError("PLT Notes list is invalid");
+  }
+  return { xIn, yIn, widthIn, heightIn, notes: value.notes.map(parseNote) };
+}
+
+function parseMarker(value: unknown): Marker {
+  if (!isRecord(value) || typeof value.id !== "string" || typeof value.noteId !== "string") {
+    throw new PlotDocumentError("PLT Marker is invalid");
+  }
+  const xIn = value.xIn;
+  const yIn = value.yIn;
+  if (typeof xIn !== "number" || !Number.isFinite(xIn) || typeof yIn !== "number" || !Number.isFinite(yIn)) {
+    throw new PlotDocumentError("PLT Marker point is invalid");
+  }
+  return { id: value.id, noteId: value.noteId, xIn, yIn, puff: value.puff === true };
+}
+
+function parseSelection(value: unknown): PlotSelection {
+  if (value === null || value === undefined) {
+    return emptySelection();
+  }
+  if (!isRecord(value) || typeof value.kind !== "string") {
+    throw new PlotDocumentError("PLT selection is invalid");
+  }
+  if (value.kind === "none") {
+    return emptySelection();
+  }
+  if (value.kind === "note" && typeof value.sheetId === "string" && typeof value.noteId === "string") {
+    return { kind: "note", sheetId: value.sheetId, noteId: value.noteId };
+  }
+  if (value.kind === "marker" && typeof value.sheetId === "string" && typeof value.markerId === "string") {
+    return { kind: "marker", sheetId: value.sheetId, markerId: value.markerId };
+  }
+  throw new PlotDocumentError("PLT selection is invalid");
+}
+
 function parseSheet(value: unknown, projectName: string): Sheet {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value.name !== "string") {
     throw new PlotDocumentError("PLT Sheet is invalid");
@@ -855,6 +1057,8 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     titleBlock: parseTitleBlock(value.titleBlock, { projectName, drawingTitle: value.name }),
     viewport: parseViewport(value.viewport),
     buildingFloor,
+    notes: parseNotesFrame(value.notes),
+    markers: Array.isArray(value.markers) ? value.markers.map(parseMarker) : [],
   };
 }
 
@@ -917,7 +1121,7 @@ export function parsePlot(text: string): PlotDocument {
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Devices are invalid");
   }
-  return {
+  const parsed: PlotDocument = {
     kind: PLOT_KIND,
     version: PLOT_VERSION,
     project: { id, name, createdAt, updatedAt },
@@ -925,7 +1129,11 @@ export function parsePlot(text: string): PlotDocument {
     stencil: catalog.stencil,
     devices: catalog.devices,
     deviceDeleteMode: catalog.deviceDeleteMode,
+    selection: emptySelection(),
   };
+  const incoming = parseSelection(raw.selection);
+  const selectedSheet = incoming.kind === "none" ? undefined : findSheet(parsed, incoming.sheetId);
+  return { ...parsed, selection: pruneSelection(incoming, selectedSheet) };
 }
 
 export function serializePlot(document: PlotDocument): string {

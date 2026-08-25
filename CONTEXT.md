@@ -14,11 +14,11 @@ Shop drawing app for Eastern DataComm. You author contractor sheets. You import 
 
 **Template**: the paper size and company chrome a Sheet is born from. Version 1 is Arch D landscape, 36 by 24 inches, and the Eastern DataComm title block.
 
-**Viewport**: the drawing window inside the title-block frame. The Underlay and placed Devices sit here. Double-click enters it.
+**Viewport**: the drawing window inside the title-block frame. The Underlay, placed Devices, Shapes, and Markers sit here. Double-click enters it.
 
 **Drawing Scale**: how many inches on our paper represent how many feet in the building. It is a transform on Viewport contents only — never on paper inches or the title-block strip. The title-block field shows the real scale, or `None` until two points on the Underlay are calibrated to a typed length.
 
-**Page space**: inches on our paper. Title block and paper live here.
+**Page space**: inches on our paper. Title block, Notes, and paper live here.
 
 **Placed-Underlay space**: the source file's own units, plus the placement that sits that file in the Viewport.
 
@@ -55,4 +55,10 @@ _Avoid_: job number, project number, proposal number, quote number, contract num
 
 **Schedule**: the table that stays in lockstep with Devices, including Excel paste.
 
-_Avoid_: drawing (too vague), annotation (that is Survey), pin (that is Walkthrough), takeoff (that is measuring).
+**Notes**: one movable, resizable frame per Sheet. `Note:` plus a numbered list. No banner. Wrapping text. Sits in page space (paper), not Viewport space. The list owns the number.
+
+**Marker**: triangle plus number, optional puff, in the Viewport. Points at a Note. One Note can own many Markers. Change the Note number and every Marker that points at it updates. Retarget one Marker and do not rename the list.
+
+**Puff**: a Marker halo. Not the Cloud / revision-cloud draw tool.
+
+_Avoid_: drawing (too vague), annotation (that is Survey), pin (that is Walkthrough), takeoff (that is measuring), callout, key (not on a plan Sheet), revision cloud (that is the later Cloud tool).
