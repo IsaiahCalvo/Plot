@@ -313,7 +313,8 @@ describe("calibrate Drawing Scale", () => {
         apply: { kind: "thisPage" },
       },
     });
-    expect(drawingScaleLabel(tiny.sections[1]!.sheets[0]!)).toBe(`1" = 0'-1"`);
+    expect(drawingScaleLabel(tiny.sections[1]!.sheets[0]!)).toBe(`1" = 1"`);
+    expect(drawingScaleLabel(tiny.sections[1]!.sheets[0]!)).not.toMatch(/0'-0"/);
     expect(tiny.sections[1]?.sheets[0]?.template.paper).toEqual({ name: "Arch D", widthIn: 36, heightIn: 24 });
   });
 

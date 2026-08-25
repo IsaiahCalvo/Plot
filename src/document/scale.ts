@@ -173,7 +173,27 @@ export function formatDrawingScale(paperInPerWorldIn: number): string {
   }
 
   const worldInPerPaperIn = 1 / ratio;
+  if (ratio >= 1) {
+    return `${formatInchCount(ratio)}" = 1"`;
+  }
+  if (worldInPerPaperIn < 1) {
+    return `1" = ${formatInchCount(worldInPerPaperIn)}"`;
+  }
   return `1" = ${formatFeetInches(worldInPerPaperIn)}`;
+}
+
+function formatInchCount(inches: number): string {
+  const safe = Math.max(inches, 1 / 16);
+  const sixteenths = Math.max(1, Math.round(safe * 16));
+  const whole = Math.floor(sixteenths / 16);
+  const frac = sixteenths % 16;
+  if (frac === 0) {
+    return String(whole || 1);
+  }
+  const gcd = (left: number, right: number): number => (right === 0 ? left : gcd(right, left % right));
+  const divisor = gcd(frac, 16);
+  const fraction = `${frac / divisor}/${16 / divisor}`;
+  return whole === 0 ? fraction : `${whole} ${fraction}`;
 }
 
 function relativeClose(actual: number, expected: number): boolean {

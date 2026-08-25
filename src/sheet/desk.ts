@@ -64,6 +64,7 @@ export function renderDeskHtml(input: {
         : "Sheet · Ctrl+wheel zoom · Wheel scroll · Space pan · Ctrl+0 fit";
 
   return `
+    <div class="desk-stack">
     <div class="desk" data-desk="sheet" data-sheet-id="${escapeAttr(input.sheet.id)}" data-focus="${input.focus}" tabindex="0">
       <div class="desk-space">
         <div class="paper-slot" style="width:${paperW}px;height:${paperH}px">
@@ -82,7 +83,8 @@ export function renderDeskHtml(input: {
       </div>
     </div>
     ${input.focus === "viewport" ? viewportToolsHtml(input.sheet) : ""}
-    <p class="desk-hint">${escapeAttr(focusHint)}</p>`;
+    <p class="desk-hint">${escapeAttr(focusHint)}</p>
+    </div>`;
 }
 
 function viewportToolsHtml(sheet: Sheet): string {
@@ -673,6 +675,9 @@ function bindUnderlay(input: {
       }
       try {
         parseWorldInches(session.length);
+        if (paperDistanceInches(session.a, session.b) < 1e-4) {
+          throw new Error("Those two points are the same place");
+        }
         const apply = readApplyScope(session);
         const payload = { a: session.a, b: session.b, length: session.length, apply };
         clearCalibrate(input.sheet.id);
