@@ -163,9 +163,6 @@ export function requireNotesOnPaper(
   requireFinite(box.yIn, "Notes Y");
   requireFinite(box.widthIn, "Notes width");
   requireFinite(box.heightIn, "Notes height");
-  if (box.widthIn <= 0 || box.heightIn <= 0) {
-    throw new NotesError("Notes must have a size");
-  }
   return clampNotesBox(sheet.template.paper, box);
 }
 

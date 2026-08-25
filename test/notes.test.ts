@@ -144,6 +144,12 @@ describe("Notes frame", () => {
     });
     expect(sheetOf(document).notes?.widthIn).toBeGreaterThanOrEqual(1.6);
     expect(sheetOf(document).notes?.heightIn).toBeGreaterThanOrEqual(1.2);
+    document = applyAction({
+      document,
+      action: { type: "resizeNotes", sheetId: "B1", widthIn: 0, heightIn: -2 },
+    });
+    expect(sheetOf(document).notes?.widthIn).toBeGreaterThanOrEqual(1.6);
+    expect(sheetOf(document).notes?.heightIn).toBeGreaterThanOrEqual(1.2);
   });
 });
 
