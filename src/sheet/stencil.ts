@@ -117,13 +117,14 @@ export function renderDeviceLayerHtml(input: {
     .filter((device) => !sheet || !isLayerHidden(sheet.layerStates, device.layerId))
     .map((device) => {
       const block = input.document.stencil.blocks.find((item) => item.id === device.blockId);
-      const width = device.placement.widthIn * input.pxPerIn;
-      const height = device.placement.heightIn * input.pxPerIn;
+      const width = Math.max(device.placement.widthIn * input.pxPerIn, 28);
+      const height = Math.max(device.placement.heightIn * input.pxPerIn, 28);
       const left = device.placement.xIn * input.pxPerIn - width / 2;
       const top = device.placement.yIn * input.pxPerIn - height / 2;
       const chosen = selected.has(device.id);
       return `
-        <button type="button" class="device-mark ${chosen ? "is-selected" : ""}" data-device-id="${escapeAttr(device.id)}" data-block-id="${escapeAttr(device.blockId)}" data-width-in="${device.placement.widthIn}" data-height-in="${device.placement.heightIn}" style="left:${left}px;top:${top}px;width:${Math.max(width, 28)}px;height:${Math.max(height, 28)}px">
+        <button type="button" class="device-mark ${chosen ? "is-selected" : ""}" data-device-id="${escapeAttr(device.id)}" data-block-id="${escapeAttr(device.blockId)}" data-width-in="${device.placement.widthIn}" data-height-in="${device.placement.heightIn}" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px">
+
           ${block ? figureSvg(block.figure) : ""}
           <span class="device-label">${escapeAttr(device.name)}</span>
         </button>`;

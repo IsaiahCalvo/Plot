@@ -161,6 +161,7 @@ const state: AppState = {
 
 let fieldSaveTimer: number | undefined;
 let statusClearTimer: number | undefined;
+let persistChain: Promise<unknown> = Promise.resolve();
 
 function readSession(): { jobFolder?: string; openPath?: string; selectedSheetId?: string } {
   try {
@@ -873,6 +874,15 @@ function readField(id: string): string {
 }
 
 async function persistOpen(okPrefix: string): Promise<PlotResponse | null> {
+  const run = persistChain.then(() => writeOpen(okPrefix));
+  persistChain = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
   if (!state.document || !state.openPath) {
     return null;
   }
