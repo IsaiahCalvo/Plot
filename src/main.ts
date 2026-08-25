@@ -212,7 +212,7 @@ function render(): void {
           mode: state.document.deviceDeleteMode,
         })
       : "";
-  const duplicateDialog = state.duplicatePrompt ? renderDuplicateDialogHtml(state.duplicatePrompt) : "";
+  const duplicateDialog = state.duplicatePrompt ? renderDuplicateDialogHtml(state.duplicatePrompt, state.busy) : "";
 
   app.innerHTML = `
     <div class="app ${state.document ? "has-project" : ""} ${sheet ? "has-sheet" : ""}">

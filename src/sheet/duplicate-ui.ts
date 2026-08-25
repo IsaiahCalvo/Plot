@@ -10,7 +10,7 @@ export type DuplicatePrompt = {
   readonly error: string;
 };
 
-export function renderDuplicateDialogHtml(prompt: DuplicatePrompt): string {
+export function renderDuplicateDialogHtml(prompt: DuplicatePrompt, busy = false): string {
   const checked = prompt.bringDevices ? "checked" : "";
   const error = prompt.error
     ? `<p class="field-error" data-duplicate-error>${escapeAttr(prompt.error)}</p>`
@@ -30,8 +30,8 @@ export function renderDuplicateDialogHtml(prompt: DuplicatePrompt): string {
           </label>
           ${error}
           <div class="dialog-actions">
-            <button type="submit" data-duplicate-confirm>Duplicate</button>
-            <button type="button" class="secondary" data-duplicate-cancel>Cancel</button>
+            <button type="submit" data-duplicate-confirm ${busy ? "disabled" : ""}>Duplicate</button>
+            <button type="button" class="secondary" data-duplicate-cancel ${busy ? "disabled" : ""}>Cancel</button>
           </div>
         </form>
       </div>
