@@ -1720,7 +1720,23 @@ button.secondary {
   .desk-tools button,
   .draw-tools button,
   .draw-construct button {
-    flex: 1 1 5.2rem;
+    flex: 1 1 4rem;
+    padding: 0.12rem 0.32rem;
+    font-size: 0.7rem;
+  }
+
+  .desk-tools kbd,
+  .draw-tools kbd {
+    display: none;
+  }
+
+  .app.has-sheet .layers-panel {
+    max-height: 3.2rem;
+  }
+
+  .app.has-sheet .notes-tools .retarget-field,
+  .app.has-sheet .notes-tools .selected-note {
+    display: none;
   }
 
   .layers-list {
