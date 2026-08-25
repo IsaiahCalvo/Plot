@@ -1,5 +1,5 @@
 import { isLayerHidden } from "./document/layers.ts";
-import { applyAction, createProject, selectedDeviceIds, selectionItems, type CalibrateDrawingScaleInput, type DeviceDeleteMode, type PickItem, type PlotAction, type PlotDocument, type Section, type SectionLetter, type TitleBlockEdit } from "./document/index.ts";
+import { applyAction, createProject, selectedDeviceIds, selectionItems, type CalibrateDrawingScaleInput, type DeviceDeleteMode, type PickItem, type PlotAction, type PlotDocument, type Section, type SectionLetter, type TitleBlockEdit } from "./document/model.ts";
 import { findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./document/sheet.ts";
 import { validatePlotName } from "./document/names.ts";
 import { cameraFor, bindDesk, renderDeskHtml } from "./sheet/desk.ts";
@@ -1424,6 +1424,11 @@ function bindGlobalKeys(): void {
       state.tool = "select";
       setStatus("Select");
       render();
+      return;
+    }
+    if (event.key === "Escape" && state.document && state.document.selection.kind !== "none") {
+      event.preventDefault();
+      void selectItems([]);
       return;
     }
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) {

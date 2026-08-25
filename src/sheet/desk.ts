@@ -89,13 +89,17 @@ export function renderDeskHtml(input: {
     focus: input.focus,
   });
   const focusHint =
-    notesLine ||
-    pickHint(tool, false) ||
-    (input.focus === "viewport"
-      ? calibrateHint(input.sheet)
-      : input.focus === "titleBlock"
-        ? "Title block · Esc returns to the Sheet"
-        : "Sheet · Drop a Block from the Stencil · Add Notes · Ctrl+wheel zoom · Wheel scroll · Space pan · Ctrl+0 fit");
+    tool === "erase" || tool === "shape"
+      ? pickHint(tool, false)
+      : pendingMarker
+        ? notesLine
+        : pickHint(tool, false) ||
+          notesLine ||
+          (input.focus === "viewport"
+            ? calibrateHint(input.sheet)
+            : input.focus === "titleBlock"
+              ? "Title block · Esc returns to the Sheet"
+              : "Sheet · Drop a Block from the Stencil · Add Notes · Ctrl+wheel zoom · Wheel scroll · Space pan · Ctrl+0 fit");
 
   return `
     <div class="desk-stack">
@@ -1135,7 +1139,13 @@ function bindUnderlay(input: {
     if (event.button !== 0) {
       return;
     }
-    if (input.tool === "erase" && !calibrateSession && !input.pendingBlockId && !input.pendingMarkerNoteId) {
+    if (
+      input.tool === "erase" &&
+      !calibrateSession &&
+      !input.pendingBlockId &&
+      !input.pendingMarkerNoteId &&
+      !(event.target instanceof Element && event.target.closest("[data-resize-handle]"))
+    ) {
       const point = pointFromEvent(event);
       event.preventDefault();
       event.stopPropagation();

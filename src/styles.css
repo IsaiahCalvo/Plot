@@ -57,7 +57,7 @@ body {
 }
 
 .app.has-sheet .section-index {
-  max-height: 14rem;
+  max-height: 7.5rem;
   overflow: auto;
 }
 
@@ -70,7 +70,7 @@ body {
 
 .app.has-sheet .desk {
   flex: 1 1 auto;
-  min-height: 0;
+  min-height: 16rem;
 }
 
 .topbar {
@@ -378,10 +378,12 @@ body {
 
 .layers-panel {
   margin: 0.4rem 0 0;
-  padding: 0.45rem 0.55rem;
+  padding: 0.35rem 0.5rem;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 6px;
+  max-height: 14rem;
+  overflow: auto;
 }
 
 .layers-panel h3 {
@@ -397,13 +399,14 @@ body {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.3rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem 0.7rem;
 }
 
 .layer-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 0.35rem;
+  gap: 0.25rem;
   align-items: center;
 }
 
@@ -454,9 +457,9 @@ body {
 
 .resize-handle {
   position: absolute;
-  width: 10px;
-  height: 10px;
-  margin: -5px 0 0 -5px;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
   padding: 0;
   border: 1px solid #16324f;
   background: #fbfaf7;
@@ -1542,8 +1545,12 @@ button.secondary {
     width: 100%;
   }
 
+  .layers-list {
+    grid-template-columns: 1fr;
+  }
+
   .layer-row {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto auto;
   }
 
   .layer-hide,
