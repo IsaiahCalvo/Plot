@@ -1,6 +1,7 @@
 import type { CalibrateDrawingScaleInput, PlotDocument, ScaleApplyScope, ScalePoint, Sheet, Underlay } from "../document/model.ts";
 import { formatDrawingScale, pageScaleOf, paperDistanceInches, parseWorldInches, underlayToViewport } from "../document/scale.ts";
 import { PX_PER_IN, centerScroll, contentPointUnderPointer, fitZoom, nextWheelZoom, scrollToKeepContentPoint } from "./camera.ts";
+import { renderDeviceLayerHtml } from "./stencil.ts";
 import { paperSvg, titleBlockEditFields, titleStripSvg, viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { STRIP_HEIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
 import { imageUnderlaySrc, rasterPdfUnderlay } from "./underlay-raster.ts";
@@ -40,6 +41,7 @@ export function renderDeskHtml(input: {
   document: PlotDocument;
   sheet: Sheet | null;
   focus: DeskFocus;
+  selectedDeviceId?: string | null;
   statusHint?: string;
 }): string {
   if (!input.sheet) {
@@ -56,15 +58,17 @@ export function renderDeskHtml(input: {
   const paperH = paper.heightIn * PX_PER_IN;
   const editing = input.focus === "titleBlock";
   const view = viewportBoxInches(input.sheet);
+  const selected = input.document.devices.find((device) => device.id === input.selectedDeviceId);
   const focusHint =
     input.focus === "viewport"
       ? calibrateHint(input.sheet)
       : input.focus === "titleBlock"
         ? "Title block · Esc returns to the Sheet"
-        : "Sheet · Ctrl+wheel zoom · Wheel scroll · Space pan · Ctrl+0 fit";
+        : "Sheet · Drop a Block from the Stencil · Ctrl+wheel zoom · Wheel scroll · Space pan · Ctrl+0 fit";
 
   return `
     <div class="desk-stack">
+    ${sheetToolsHtml(input.sheet, selected?.name ?? null)}
     <div class="desk" data-desk="sheet" data-sheet-id="${escapeAttr(input.sheet.id)}" data-focus="${input.focus}" tabindex="0">
       <div class="desk-space">
         <div class="paper-slot" style="width:${paperW}px;height:${paperH}px">
@@ -72,6 +76,12 @@ export function renderDeskHtml(input: {
             ${paperSvg({ sheet: input.sheet, document: input.document, focus: input.focus })}
             <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${calibrateSession?.sheetId === input.sheet.id ? "is-calibrating" : ""}" data-viewport="true" style="left:${view.x * PX_PER_IN}px;top:${view.y * PX_PER_IN}px;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px">
               <div class="underlay-host" data-underlay-host="true"></div>
+              ${renderDeviceLayerHtml({
+                document: input.document,
+                sheetId: input.sheet.id,
+                selectedDeviceId: input.selectedDeviceId ?? null,
+                pxPerIn: PX_PER_IN,
+              })}
               ${scaleOverlayHtml(input.sheet)}
             </div>
             <div class="title-strip ${input.focus === "titleBlock" ? "is-editing" : ""}" data-title-block="true" style="width:${STRIP_WIDTH_IN * PX_PER_IN}px;height:${STRIP_HEIGHT_IN * PX_PER_IN}px">
@@ -84,6 +94,24 @@ export function renderDeskHtml(input: {
     </div>
     ${input.focus === "viewport" ? viewportToolsHtml(input.sheet) : ""}
     <p class="desk-hint">${escapeAttr(focusHint)}</p>
+    </div>`;
+}
+
+function sheetToolsHtml(sheet: Sheet, selectedName: string | null): string {
+  return `
+    <div class="sheet-tools">
+      <label class="floor-field">Building floor
+        <input data-building-floor type="number" min="1" step="1" inputmode="numeric" value="${sheet.buildingFloor}" />
+      </label>
+      <p class="floor-note">Tags use this building floor, not the page number.</p>
+      ${
+        selectedName
+          ? `<div class="device-tools">
+              <p class="selected-device">${escapeAttr(selectedName)}</p>
+              <button type="button" data-delete-selected>Delete</button>
+            </div>`
+          : ""
+      }
     </div>`;
 }
 
@@ -265,6 +293,19 @@ function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
+export function viewportInchesFromClient(
+  viewport: HTMLElement,
+  zoom: number,
+  clientX: number,
+  clientY: number,
+): ScalePoint {
+  const rect = viewport.getBoundingClientRect();
+  return {
+    xIn: (clientX - rect.left) / (PX_PER_IN * zoom),
+    yIn: (clientY - rect.top) / (PX_PER_IN * zoom),
+  };
+}
+
 export function bindDesk(input: {
   root: HTMLElement;
   sheet: Sheet | null;
@@ -276,6 +317,11 @@ export function bindDesk(input: {
   onPlaceUnderlay?: (file: File) => void;
   onNudgeUnderlay?: (xIn: number, yIn: number) => void;
   onCalibrate?: (input: CalibrateDrawingScaleInput) => void;
+  onBuildingFloor?: (buildingFloor: number) => void;
+  onSelectDevice?: (deviceId: string | null) => void;
+  onDeleteSelected?: () => void;
+  pendingBlockId?: string | null;
+  onDropDevice?: (blockId: string, xIn: number, yIn: number) => void;
 }): void {
   const desk = input.root.querySelector<HTMLElement>("[data-desk]");
   if (!desk || !input.sheet) {
@@ -426,7 +472,7 @@ export function bindDesk(input: {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) {
       return;
     }
-    if (event.target instanceof Element && event.target.closest("[data-underlay], .viewport-tools, .calibrate-form")) {
+    if (event.target instanceof Element && event.target.closest("[data-underlay], [data-device], .viewport-tools, .calibrate-form, .sheet-tools")) {
       return;
     }
     const allow = spaceHeld || event.pointerType === "touch" || event.pointerType === "pen";
@@ -541,6 +587,20 @@ export function bindDesk(input: {
     onNudgeUnderlay: input.onNudgeUnderlay,
     onCalibrate: input.onCalibrate,
     onCalibrateChange: () => input.onFocus(input.focus),
+    onSelectDevice: input.onSelectDevice,
+    pendingBlockId: input.pendingBlockId ?? null,
+    onDropDevice: input.onDropDevice,
+  });
+
+  input.root.querySelector<HTMLInputElement>("[data-building-floor]")?.addEventListener("change", (event) => {
+    const field = event.currentTarget;
+    if (!(field instanceof HTMLInputElement)) {
+      return;
+    }
+    input.onBuildingFloor?.(Number(field.value));
+  });
+  input.root.querySelector<HTMLButtonElement>("[data-delete-selected]")?.addEventListener("click", () => {
+    input.onDeleteSelected?.();
   });
 
   desk.focus({ preventScroll: true });
@@ -556,6 +616,9 @@ function bindUnderlay(input: {
   onNudgeUnderlay?: (xIn: number, yIn: number) => void;
   onCalibrate?: (input: CalibrateDrawingScaleInput) => void;
   onCalibrateChange?: () => void;
+  onSelectDevice?: (deviceId: string | null) => void;
+  pendingBlockId?: string | null;
+  onDropDevice?: (blockId: string, xIn: number, yIn: number) => void;
 }): void {
   const viewport = input.desk.querySelector<HTMLElement>("[data-viewport]");
   const host = input.desk.querySelector<HTMLElement>("[data-underlay-host]");
@@ -715,11 +778,28 @@ function bindUnderlay(input: {
     if (input.focus !== "viewport") {
       return;
     }
-    if (event.target instanceof Element && event.target.closest(".viewport-tools, .calibrate-form")) {
+    const deviceHit = event.target instanceof Element ? event.target.closest("[data-device-id]") : null;
+    if (deviceHit instanceof HTMLElement && deviceHit.dataset.deviceId) {
+      event.preventDefault();
+      event.stopPropagation();
+      input.onSelectDevice?.(deviceHit.dataset.deviceId);
+      return;
+    }
+    if (input.pendingBlockId && input.onDropDevice && !calibrateSession) {
+      const point = pointFromEvent(event);
+      event.preventDefault();
+      event.stopPropagation();
+      input.onDropDevice(input.pendingBlockId, point.xIn, point.yIn);
+      return;
+    }
+    if (event.target instanceof Element && event.target.closest(".viewport-tools, .calibrate-form, .sheet-tools")) {
       return;
     }
     if (input.desk.classList.contains("space-pan") || input.desk.classList.contains("is-panning")) {
       return;
+    }
+    if (!(event.target instanceof Element) || !event.target.closest("[data-device-id], [data-underlay]")) {
+      input.onSelectDevice?.(null);
     }
     const session = calibrateSession?.sheetId === input.sheet.id ? calibrateSession : null;
     if (session && (session.step === "a" || session.step === "b")) {

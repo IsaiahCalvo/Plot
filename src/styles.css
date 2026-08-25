@@ -121,14 +121,297 @@ body {
   min-height: 0;
 }
 
+.layout.has-stencil {
+  grid-template-columns: minmax(15rem, 18rem) minmax(11rem, 13.5rem) minmax(0, 1fr);
+}
+
 .drawer,
+.stencil,
 .stage {
   padding: 1rem 1.1rem 1.5rem;
 }
 
-.drawer {
+.drawer,
+.stencil {
   background: #e4ddd3;
   border-right: 1px solid var(--line);
+}
+
+.stencil {
+  min-width: 0;
+  overflow: auto;
+}
+
+.stencil-note {
+  margin: 0 0 0.7rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.stencil-cats {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.stencil-cat h3,
+.unplaced h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.stencil-blocks {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.stencil-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.3rem;
+  align-items: stretch;
+}
+
+.stencil-block {
+  display: grid;
+  grid-template-columns: 1.7rem minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 0.4rem;
+  align-items: center;
+  text-align: left;
+  background: #fff;
+  color: var(--ink);
+  border-color: var(--line);
+  padding: 0.35rem 0.45rem;
+}
+
+.stencil-block .figure-svg {
+  grid-row: 1 / span 2;
+  width: 1.55rem;
+  height: 1.55rem;
+}
+
+.stencil-name {
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+
+.stencil-series {
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+
+.stencil-block[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--named);
+}
+
+.stencil-unplaced {
+  padding: 0.28rem 0.4rem;
+  font-size: 0.68rem;
+}
+
+.ip-chip {
+  display: inline-block;
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  background: #dbe6f0;
+  color: var(--header);
+  font-size: 0.62rem;
+  font-weight: 700;
+}
+
+.ip-chip.is-off {
+  background: #ece7df;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.unplaced {
+  margin-top: 0.9rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--line);
+}
+
+.unplaced.is-drop {
+  outline: 2px dashed var(--accent);
+  outline-offset: 3px;
+}
+
+.unplaced-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.unplaced-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.unplaced-link {
+  text-align: left;
+  background: #fff;
+  color: var(--ink);
+  border-color: var(--line);
+  overflow-wrap: anywhere;
+}
+
+.unplaced-link[aria-current="true"] {
+  border-color: var(--accent);
+}
+
+.sheet-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.8rem;
+  align-items: center;
+  margin: 0.35rem 0 0;
+  padding: 0.4rem 0.55rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.floor-field {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.floor-field input {
+  width: 4.2rem;
+  margin: 0;
+}
+
+.floor-note {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.device-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  margin-left: auto;
+}
+
+.selected-device {
+  margin: 0;
+  font-weight: 700;
+}
+
+.device-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.device-mark {
+  position: absolute;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--header);
+}
+
+.device-mark .figure-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.device-label {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translate(-50%, 0.08rem);
+  white-space: nowrap;
+  font: 700 11px "Segoe UI", system-ui, sans-serif;
+  color: #16324f;
+  background: rgba(251, 250, 247, 0.92);
+  padding: 0 0.18rem;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.device-mark.is-selected {
+  outline: 2px solid #1f4e79;
+  outline-offset: 2px;
+}
+
+.device-ghost {
+  position: fixed;
+  z-index: 50;
+  width: 2.1rem;
+  height: 2.1rem;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.device-ghost .figure-svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+}
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(23, 32, 42, 0.38);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.dialog {
+  width: min(26rem, 100%);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 1rem 1.1rem;
+}
+
+.dialog h2 {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+.dialog p {
+  margin: 0 0 0.85rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.dialog-actions button[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px #8aa8c4;
 }
 
 .stage {
@@ -736,7 +1019,8 @@ button.secondary {
 }
 
 @media (max-width: 720px) {
-  .layout {
+  .layout,
+  .layout.has-stencil {
     grid-template-columns: 1fr;
   }
 
@@ -745,13 +1029,40 @@ button.secondary {
   }
 
   .drawer,
+  .stencil,
   .stage {
     padding: 0.85rem 0.9rem 1.1rem;
   }
 
-  .drawer {
+  .drawer,
+  .stencil {
     border-right: 0;
     border-bottom: 1px solid var(--line);
+  }
+
+  .stencil {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .stencil-cats {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0.65rem;
+    padding-bottom: 0.25rem;
+  }
+
+  .stencil-cat {
+    flex: 0 0 10.5rem;
+  }
+
+  .stencil-item {
+    grid-template-columns: 1fr;
+  }
+
+  .app.has-sheet .stencil {
+    order: 0;
   }
 
   .brand {
@@ -823,6 +1134,21 @@ button.secondary {
   }
 
   .calibrate-actions button {
+    flex: 1 1 8rem;
+  }
+
+  .sheet-tools,
+  .device-tools,
+  .dialog-actions {
+    align-items: stretch;
+  }
+
+  .device-tools {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .dialog-actions button {
     flex: 1 1 8rem;
   }
 }

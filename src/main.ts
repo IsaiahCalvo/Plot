@@ -1,7 +1,8 @@
-import { applyAction, createProject, type CalibrateDrawingScaleInput, type PlotDocument, type Section, type SectionLetter, type TitleBlockEdit } from "./document/model.ts";
+import { applyAction, createProject, type CalibrateDrawingScaleInput, type DeviceDeleteMode, type PlotDocument, type Section, type SectionLetter, type TitleBlockEdit } from "./document/model.ts";
 import { findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./document/sheet.ts";
 import { validatePlotName } from "./document/names.ts";
-import { bindDesk, renderDeskHtml } from "./sheet/desk.ts";
+import { cameraFor, bindDesk, renderDeskHtml } from "./sheet/desk.ts";
+import { bindStencil, renderDeleteDialogHtml, renderStencilHtml } from "./sheet/stencil.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
 
@@ -28,6 +29,10 @@ type AppState = {
   nameError: string;
   renameError: string;
   busy: boolean;
+  selectedDeviceId: string | null;
+  pendingBlockId: string | null;
+  deletePromptId: string | null;
+  newSheetFloor: number;
 };
 
 const SESSION_KEY = "plot.session.v1";
@@ -49,6 +54,10 @@ const state: AppState = {
   nameError: "",
   renameError: "",
   busy: false,
+  selectedDeviceId: null,
+  pendingBlockId: null,
+  deletePromptId: null,
+  newSheetFloor: 1,
 };
 
 let fieldSaveTimer: number | undefined;
@@ -150,8 +159,26 @@ function render(): void {
 
   const sheet = selectedSheet();
   const desk = state.document
-    ? renderDeskHtml({ document: state.document, sheet: sheet ?? null, focus: state.focus })
+    ? renderDeskHtml({
+        document: state.document,
+        sheet: sheet ?? null,
+        focus: state.focus,
+        selectedDeviceId: state.selectedDeviceId,
+      })
     : "";
+  const stencil =
+    state.document
+      ? renderStencilHtml({
+          document: state.document,
+          pendingBlockId: state.pendingBlockId,
+          selectedDeviceId: state.selectedDeviceId,
+        })
+      : "";
+  const deleteTarget = state.document?.devices.find((device) => device.id === state.deletePromptId);
+  const deleteDialog =
+    deleteTarget && state.document
+      ? renderDeleteDialogHtml({ name: deleteTarget.name, mode: state.document.deviceDeleteMode })
+      : "";
 
   app.innerHTML = `
     <div class="app ${state.document ? "has-project" : ""} ${sheet ? "has-sheet" : ""}">
@@ -160,7 +187,7 @@ function render(): void {
         <p class="jobs-root">${escapeHtml(state.jobsRoot || "…")}</p>
       </header>
       <p class="banner" data-kind="${state.statusKind}" role="status">${escapeHtml(state.status)}</p>
-      <div class="layout">
+      <div class="layout ${state.document ? "has-stencil" : ""}">
         <aside class="drawer">
           <h2>Job folder</h2>
           <form id="create-form">
@@ -181,6 +208,7 @@ function render(): void {
           <h2>PLTs in this job</h2>
           <ul class="plots">${plotItems || `<li class="empty-note">No PLTs listed yet</li>`}</ul>
         </aside>
+        ${stencil}
         <main class="stage">
           ${
             state.document
@@ -203,6 +231,9 @@ function render(): void {
                  </div>
                  <section class="section-index">
                    <h2>Sections</h2>
+                   <label class="floor-field">New Sheet building floor
+                     <input id="new-sheet-floor" type="number" min="1" step="1" inputmode="numeric" value="${state.newSheetFloor}" />
+                   </label>
                    <ul class="named-sections">${named}</ul>
                    <div class="unused">
                      <span class="unused-label">Empty slots</span>
@@ -215,6 +246,7 @@ function render(): void {
           }
         </main>
       </div>
+      ${deleteDialog}
     </div>
   `;
 
@@ -287,6 +319,16 @@ function bind(): void {
     });
   });
 
+  const newFloor = document.querySelector("#new-sheet-floor");
+  if (newFloor instanceof HTMLInputElement) {
+    newFloor.addEventListener("input", () => {
+      const value = Number(newFloor.value);
+      if (Number.isInteger(value) && value >= 1) {
+        state.newSheetFloor = value;
+      }
+    });
+  }
+
   const stage = document.querySelector<HTMLElement>(".stage");
   const sheet = selectedSheet();
   if (stage && state.document) {
@@ -294,6 +336,7 @@ function bind(): void {
       root: stage,
       sheet: sheet ?? null,
       focus: state.focus,
+      pendingBlockId: state.pendingBlockId,
       onFocus: (focus) => {
         state.focus = focus;
         render();
@@ -316,8 +359,73 @@ function bind(): void {
       onCalibrate: (input) => {
         void calibrateDrawingScale(input);
       },
+      onBuildingFloor: (buildingFloor) => {
+        void setBuildingFloor(buildingFloor);
+      },
+      onSelectDevice: (deviceId) => {
+        state.selectedDeviceId = deviceId;
+        render();
+      },
+      onDeleteSelected: () => {
+        if (state.selectedDeviceId) {
+          state.deletePromptId = state.selectedDeviceId;
+          render();
+        }
+      },
+      onDropDevice: (blockId, xIn, yIn) => {
+        void dropDevice(blockId, xIn, yIn);
+      },
+    });
+    bindStencil({
+      root: document.querySelector(".app") ?? stage,
+      document: state.document,
+      pendingBlockId: state.pendingBlockId,
+      getZoom: () => (state.selectedSheetId ? cameraFor(state.selectedSheetId).zoom : 1),
+      onPickBlock: (blockId) => {
+        state.pendingBlockId = blockId;
+        setStatus(blockId ? "Tap the Viewport to drop that Block" : "");
+        render();
+      },
+      onDropDevice: (blockId, xIn, yIn) => {
+        void dropDevice(blockId, xIn, yIn);
+      },
+      onDropRejected: (message) => {
+        setStatus(message, "error");
+        render();
+      },
+      onCreateUnplaced: (blockId) => {
+        void createUnplaced(blockId);
+      },
+      onSelectDevice: (deviceId) => {
+        state.selectedDeviceId = deviceId;
+        render();
+      },
+      onDeleteDevice: (deviceId) => {
+        state.selectedDeviceId = deviceId;
+        state.deletePromptId = deviceId;
+        render();
+      },
     });
   }
+
+  document.querySelectorAll<HTMLButtonElement>("[data-delete-mode]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const mode = button.dataset.deleteMode;
+      if (mode === "resequence" || mode === "gap") {
+        void confirmDelete(mode);
+      }
+    });
+  });
+  document.querySelector("[data-delete-cancel]")?.addEventListener("click", () => {
+    state.deletePromptId = null;
+    render();
+  });
+  document.querySelector("[data-delete-dialog]")?.addEventListener("click", (event) => {
+    if (event.target instanceof HTMLElement && event.target.dataset.deleteDialog !== undefined) {
+      state.deletePromptId = null;
+      render();
+    }
+  });
 }
 
 function readField(id: string): string {
@@ -501,10 +609,14 @@ async function addSheet(section: SectionLetter): Promise<void> {
   state.busy = true;
   render();
   try {
-    const next = applyAction({ document: state.document, action: { type: "createSheet", section } });
+    const next = applyAction({
+      document: state.document,
+      action: { type: "createSheet", section, buildingFloor: state.newSheetFloor },
+    });
     const created = next.sections.find((item) => item.letter === section)?.sheets.at(-1);
     state.document = next;
     state.selectedSheetId = created?.id ?? null;
+    state.selectedDeviceId = null;
     state.focus = "sheet";
     writeSession();
     await persistOpen("Saved");
@@ -515,6 +627,108 @@ async function addSheet(section: SectionLetter): Promise<void> {
     state.busy = false;
     render();
   }
+}
+
+async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    setStatus("Add a Sheet before you drop a Device", "error");
+    render();
+    return;
+  }
+  try {
+    const before = state.document.devices.length;
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "dropDevice", sheetId: state.selectedSheetId, blockId, xIn, yIn },
+    });
+    const created = state.document.devices[state.document.devices.length - 1];
+    state.pendingBlockId = null;
+    state.selectedDeviceId = created?.id ?? null;
+    await persistOpen("Saved Device");
+    setStatus(created ? `Dropped ${created.name}` : `Dropped Device (${before + 1})`);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not drop that Device", "error");
+  }
+  render();
+}
+
+async function createUnplaced(blockId: string): Promise<void> {
+  if (!state.document) {
+    return;
+  }
+  const floor = selectedSheet()?.buildingFloor ?? state.newSheetFloor;
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "createUnplacedDevice", blockId, buildingFloor: floor },
+    });
+    const created = state.document.devices[state.document.devices.length - 1];
+    state.pendingBlockId = null;
+    state.selectedDeviceId = created?.id ?? null;
+    await persistOpen("Saved Device");
+    setStatus(created ? `Unplaced ${created.name}` : "Created Unplaced Device");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not create that Unplaced Device", "error");
+  }
+  render();
+}
+
+async function setBuildingFloor(buildingFloor: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "setSheetBuildingFloor", sheetId: state.selectedSheetId, buildingFloor },
+    });
+    state.newSheetFloor = buildingFloor;
+    await persistOpen("Saved building floor");
+    setStatus(`Building floor ${buildingFloor} on ${state.selectedSheetId}`);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not set building floor", "error");
+  }
+  render();
+}
+
+async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
+  if (!state.document || !state.deletePromptId) {
+    return;
+  }
+  const id = state.deletePromptId;
+  const name = state.document.devices.find((device) => device.id === id)?.name ?? "Device";
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "deleteDevice", deviceId: id, mode },
+    });
+    state.deletePromptId = null;
+    state.selectedDeviceId = null;
+    await persistOpen("Saved");
+    setStatus(`Deleted ${name}`);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not delete that Device", "error");
+  }
+  render();
+}
+
+function bindGlobalKeys(): void {
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && state.deletePromptId) {
+      event.preventDefault();
+      state.deletePromptId = null;
+      render();
+      return;
+    }
+    if ((event.key === "Delete" || event.key === "Backspace") && state.selectedDeviceId && !state.deletePromptId) {
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+      event.preventDefault();
+      state.deletePromptId = state.selectedDeviceId;
+      render();
+    }
+  });
 }
 
 async function createAndSave(): Promise<void> {
@@ -554,6 +768,9 @@ async function createAndSave(): Promise<void> {
     state.document = saved.document;
     state.openPath = saved.path;
     state.selectedSheetId = null;
+    state.selectedDeviceId = null;
+    state.pendingBlockId = null;
+    state.deletePromptId = null;
     state.focus = "sheet";
     state.projectName = saved.document.project.name;
     state.renameName = saved.document.project.name;
@@ -637,6 +854,11 @@ async function openExisting(relativePath: string): Promise<void> {
     if (!stillThere) {
       state.selectedSheetId = null;
     }
+    if (state.selectedDeviceId && !opened.document.devices.some((device) => device.id === state.selectedDeviceId)) {
+      state.selectedDeviceId = null;
+    }
+    state.pendingBlockId = null;
+    state.deletePromptId = null;
     state.focus = "sheet";
     writeSession();
     setStatus(`Opened ${opened.path}`);
@@ -724,4 +946,5 @@ async function boot(): Promise<void> {
   render();
 }
 
+bindGlobalKeys();
 void boot();

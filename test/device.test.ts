@@ -145,15 +145,16 @@ describe("drop Device", () => {
 
   it("lets many Blocks share one Series", () => {
     const created = createProject({ name: "Shared Series" });
-    const stencil = {
-      ...created.stencil,
-      blocks: created.stencil.blocks.map((block) =>
-        block.id === "block-dc" ? { ...block, seriesId: "series-d" } : block,
-      ),
-    };
-    let document = { ...created, stencil };
-    document = applyAction({
-      document,
+    let document = applyAction({
+      document: {
+        ...created,
+        stencil: {
+          ...created.stencil,
+          blocks: created.stencil.blocks.map((block) =>
+            block.id === "block-dc" ? { ...block, seriesId: "series-d" } : block,
+          ),
+        },
+      },
       action: { type: "createSheet", section: "B", buildingFloor: 1 },
     });
     document = drop(document, "block-d", 2, 2);

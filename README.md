@@ -2,7 +2,7 @@
 
 Local shop-drawing app for Eastern DataComm. Isaiah is the day-one user. A **Project** is one job. It is stored as a self-contained **PLT** (`.plt`) in the job folder, in the same slot a Visio drawing would occupy. One job folder can hold more than one PLT.
 
-This slice opens Plot on localhost, saves a PLT, puts an Arch D Sheet with the Eastern DataComm title block on an infinite desk, places a PDF or still-image Underlay in the Viewport, and calibrates Drawing Scale from two points plus a typed length. It does not place Devices or add Notes.
+This slice opens Plot on localhost, saves a PLT, puts an Arch D Sheet with the Eastern DataComm title block on an infinite desk, places a PDF or still-image Underlay in the Viewport, calibrates Drawing Scale, and drops Devices from the Stencil. Placeholder Figures are fine. It does not add Notes, draw tools, or Schedules.
 
 ## Requirements
 
@@ -21,7 +21,7 @@ npm run dev
 
 Then open [http://127.0.0.1:5173](http://127.0.0.1:5173).
 
-`npm test` is the contract. It writes real `.plt` files in a temp directory, opens them again, and applies typed actions (`renameProject`, `createSheet`, `editTitleBlockField`, `placeUnderlay`, `nudgeUnderlay`, `calibrateDrawingScale`). It never uses OneDrive. Underlay fixtures are generated in temp (a small PNG and a small PDF). The browser UI is not the test seam.
+`npm test` is the contract. It writes real `.plt` files in a temp directory, opens them again, and applies typed actions (`renameProject`, `createSheet`, `editTitleBlockField`, `placeUnderlay`, `nudgeUnderlay`, `calibrateDrawingScale`, `dropDevice`, `createUnplacedDevice`, `deleteDevice`). It never uses OneDrive. Underlay fixtures are generated in temp (a small PNG and a small PDF). The browser UI is not the test seam.
 
 A PDF Underlay uses the first page. pdf.js rasters it with annotations off. A still image skips pdf.js. Nudging the Underlay does not move the title block or the paper. Two-point calibration sets Drawing Scale on Viewport contents only. Paper size and the title-block strip do not change. The same calibration can be stored for this page, all pages of that PDF, or a typed range. Page space (paper inches) and placed-Underlay space stay separate.
 
@@ -42,4 +42,4 @@ UI clicks and tests call the same document functions:
 - `openPlot`
 - `applyAction`
 
-A PLT is versioned JSON (`kind: "plot.plt"`, `version: 1`) with a Project and lettered Sections A–Z. Unused letters are empty slots. A Sheet stores its Template (Arch D paper) and title-block fields. `Sheet in Set` counts Eastern DataComm-authored Sheets only. Drawing Scale is `None` until two points on the Underlay are calibrated to a typed length. The title-block field then shows a human-readable scale such as `1/8" = 1'-0"` or `1" = 10'-0"`.
+A PLT is versioned JSON (`kind: "plot.plt"`, `version: 1`) with a Project and lettered Sections A–Z. Unused letters are empty slots. A Sheet stores its Template (Arch D paper), title-block fields, and building floor. `Sheet in Set` counts Eastern DataComm-authored Sheets only. Drawing Scale is `None` until two points on the Underlay are calibrated to a typed length. The title-block field then shows a human-readable scale such as `1/8" = 1'-0"` or `1" = 10'-0"`. A Device is a numbered drop of a Block. The plan label is only that name. Cable and Typical stay reserved and are not drawn.
