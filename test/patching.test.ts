@@ -4,7 +4,9 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   applyAction,
+  buildPatchingScheduleOn,
   createProject,
+  findSheet,
   ipDevicesOf,
   isPatchingSheet,
   openPlot,
@@ -15,6 +17,7 @@ import {
   patchingXlsxPathFor,
   placedDevicesOnSheet,
   PatchingClashError,
+  preparePlotForSave,
   savePlot,
   serializePatchingXlsx,
 } from "../src/document/index.ts";
@@ -250,6 +253,36 @@ describe("Patching Survey disagreement", () => {
     expect(taken.devices[0]?.patch.ip).toBe("10.0.0.10");
   });
 
+  it("does not refresh the Survey copy on save, so a later Excel edit still clashes", () => {
+    let document = drop(withSheet(), "block-c");
+    const id = document.devices[0]!.id;
+    document = applyAction({
+      document,
+      action: { type: "editPatchingField", deviceId: id, field: "ip", value: "10.0.0.8" },
+    });
+    document = applyAction({ document, action: { type: "exportSchedule", kind: "patching" } });
+    document = applyAction({
+      document,
+      action: { type: "editPatchingField", deviceId: id, field: "ip", value: "10.0.0.9" },
+    });
+    const copies = document.scheduleCopies.patching;
+    expect(preparePlotForSave(document).scheduleCopies.patching).toEqual(copies);
+
+    const folder = tempDir();
+    const filePath = savePlot({
+      document,
+      path: path.join(folder, "Adelphi Site.plt"),
+    });
+    const opened = openPlot({ path: filePath });
+    expect(opened.scheduleCopies.patching).toEqual(copies);
+    expect(() =>
+      applyAction({
+        document: opened,
+        action: { type: "applyPatchingExcel", rows: [patchRow("C-2-01", { ip: "10.0.0.10" })] },
+      }),
+    ).toThrow(PatchingClashError);
+  });
+
   it("honors keep-mine even if a later save refreshed the copy baseline", () => {
     let document = drop(withSheet(), "block-c");
     const id = document.devices[0]!.id;
@@ -294,6 +327,57 @@ describe("Patching Sheets and leftover pages", () => {
     expect(sheets).toHaveLength(1);
     expect(sheets[0]?.kind).toBe("schedule");
     expect(sheets[0]?.template.paper).toEqual({ name: "Arch D", widthIn: 36, heightIn: 24 });
+  });
+
+  it("keeps title block, notes, shapes, and floor on a Patching Sheet after a field edit", () => {
+    let document = drop(withSheet(), "block-c");
+    document = applyAction({ document, action: { type: "openSchedule", kind: "patching" } });
+    document = applyAction({
+      document,
+      action: { type: "editTitleBlockField", sheetId: "PS1", edit: { field: "drawingTitle", value: "Job Patching" } },
+    });
+    document = applyAction({ document, action: { type: "addNotes", sheetId: "PS1" } });
+    document = applyAction({
+      document,
+      action: { type: "drawRectangle", sheetId: "PS1", a: { xIn: 2, yIn: 2 }, b: { xIn: 4, yIn: 3 } },
+    });
+    document = applyAction({
+      document,
+      action: { type: "setSheetBuildingFloor", sheetId: "PS1", buildingFloor: 3 },
+    });
+    const before = findSheet(document, "PS1");
+    document = applyAction({
+      document,
+      action: { type: "editPatchingField", deviceId: document.devices[0]!.id, field: "ip", value: "10.0.0.1" },
+    });
+    const after = findSheet(document, "PS1");
+    expect(after?.titleBlock.drawingTitle).toBe("Job Patching");
+    expect(after?.notes).toEqual(before?.notes);
+    expect(after?.shapes).toEqual(before?.shapes);
+    expect(after?.buildingFloor).toBe(3);
+  });
+
+  it("does not treat an authored schedule Sheet as a Patching Sheet", () => {
+    const document = withSheet();
+    const plan = findSheet(document, "B1");
+    if (!plan) {
+      throw new Error("Need Sheet B1");
+    }
+    const authored = { ...plan, id: "D1", kind: "schedule" as const, name: "Door Schedule" };
+    expect(isPatchingSheet(authored)).toBe(false);
+    expect(isPatchingSheet({ ...authored, id: "PS1" })).toBe(true);
+
+    const sections = document.sections.map((section) =>
+      section.letter === "D" ? { ...section, sheets: [authored] } : section,
+    );
+    const next = buildPatchingScheduleOn({
+      sections,
+      devices: document.devices,
+      stencil: document.stencil,
+      projectName: document.project.name,
+    });
+    expect(next.find((section) => section.letter === "D")?.sheets.some((sheet) => sheet.id === "D1")).toBe(true);
+    expect(next.find((section) => section.letter === "B")?.sheets).toEqual(document.sections.find((section) => section.letter === "B")?.sheets);
   });
 
   it("keeps Patching Sheets and Excel after save and open", () => {

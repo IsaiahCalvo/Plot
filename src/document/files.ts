@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parsePlot, PLOT_EXTENSION, serializePlot, type PlotDocument } from "./model.ts";
-import { patchingXlsxPathFor, serializePatchingXlsx, snapshotPatching } from "./patching.ts";
+import { patchingXlsxPathFor, serializePatchingXlsx } from "./patching.ts";
 import { issueFileName, renderIssuePdf, type PrintScope } from "./print.ts";
 
 export function ensurePlotPath(filePath: string): string {
@@ -13,13 +13,7 @@ export function plotExists(filePath: string): boolean {
 }
 
 export function preparePlotForSave(document: PlotDocument): PlotDocument {
-  return {
-    ...document,
-    scheduleCopies: {
-      ...document.scheduleCopies,
-      patching: snapshotPatching(document),
-    },
-  };
+  return document;
 }
 
 export function savePlot(input: { document: PlotDocument; path: string }): string {

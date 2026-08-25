@@ -216,7 +216,7 @@ export function isPatchingField(value: unknown): value is PatchingField {
 }
 
 export function isPatchingSheet(sheet: Sheet): boolean {
-  return sheet.kind === "schedule";
+  return sheet.kind === "schedule" && patchingSheetIndex(sheet.id) !== null;
 }
 
 export function patchingSheetId(index: number): string {
@@ -356,8 +356,8 @@ export function rowsOnPatchingSheet(
   return rows.slice(start, start + take);
 }
 
-function makePatchingSheet(input: { id: string; name: string; projectName: string }): Sheet {
-  return {
+function makePatchingSheet(input: { id: string; name: string; projectName: string; existing?: Sheet }): Sheet {
+  const generated: Sheet = {
     id: input.id,
     name: input.name,
     kind: "schedule",
@@ -374,6 +374,31 @@ function makePatchingSheet(input: { id: string; name: string; projectName: strin
     shapes: [],
     layerStates: [],
   };
+  if (!input.existing) {
+    return generated;
+  }
+  return {
+    ...generated,
+    titleBlock: input.existing.titleBlock,
+    viewport: input.existing.viewport,
+    buildingFloor: input.existing.buildingFloor,
+    notes: input.existing.notes,
+    markers: input.existing.markers,
+    shapes: input.existing.shapes,
+    layerStates: input.existing.layerStates,
+  };
+}
+
+function existingPatchingSheets(sections: readonly PatchingSection[]): Map<string, Sheet> {
+  const found = new Map<string, Sheet>();
+  for (const section of sections) {
+    for (const sheet of section.sheets) {
+      if (isPatchingSheet(sheet)) {
+        found.set(sheet.id, sheet);
+      }
+    }
+  }
+  return found;
 }
 
 export function buildPatchingScheduleOn(input: {
@@ -383,11 +408,17 @@ export function buildPatchingScheduleOn(input: {
   projectName: string;
 }): PatchingSection[] {
   const sizes = patchingSheetSizes(ipDevicesOf(input).length);
-  const generated = sizes.map((size, index) => {
+  const existing = existingPatchingSheets(input.sections);
+  const generated = sizes.map((_size, index) => {
     const id = patchingSheetId(index);
     const name =
       sizes.length === 1 ? PATCHING_TITLE : `${PATCHING_TITLE} ${index + 1} of ${sizes.length}`;
-    return makePatchingSheet({ id, name, projectName: input.projectName });
+    return makePatchingSheet({
+      id,
+      name,
+      projectName: input.projectName,
+      existing: existing.get(id),
+    });
   });
   return input.sections.map((section) => {
     if (section.letter !== PATCHING_SECTION) {
