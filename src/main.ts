@@ -1,10 +1,11 @@
 import { isLayerHidden } from "./document/layers.ts";
 import { applyAction, createProject, selectedDeviceIds, selectionItems, type CalibrateDrawingScaleInput, type DeviceDeleteMode, type PickItem, type PlotAction, type PlotDocument, type Section, type SectionLetter, type TitleBlockEdit } from "./document/model.ts";
+import { defaultStroke, type ArcConstruction, type CircleConstruction, type StrokeStyle } from "./document/shapes.ts";
 import { findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./document/sheet.ts";
 import { validatePlotName } from "./document/names.ts";
 import { cameraFor, bindDesk, renderDeskHtml } from "./sheet/desk.ts";
+import { finishDraw, isDrawTool, resetDrawSession, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
-import { type DeskTool } from "./sheet/select-ui.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml } from "./sheet/stencil.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
@@ -40,6 +41,9 @@ type AppState = {
   deletePromptIds: string[];
   newSheetFloor: number;
   tool: DeskTool;
+  circleConstruction: CircleConstruction;
+  arcConstruction: ArcConstruction;
+  stroke: StrokeStyle;
 };
 
 const SESSION_KEY = "plot.session.v1";
@@ -69,6 +73,9 @@ const state: AppState = {
   deletePromptIds: [],
   newSheetFloor: 1,
   tool: "select",
+  circleConstruction: "radius",
+  arcConstruction: "3point",
+  stroke: defaultStroke(),
 };
 
 let fieldSaveTimer: number | undefined;
@@ -179,6 +186,9 @@ function render(): void {
         pendingMarkerPuff: state.pendingMarkerPuff,
         fitNotes: state.document.selection.kind === "note",
         tool: state.tool,
+        circleConstruction: state.circleConstruction,
+        arcConstruction: state.arcConstruction,
+        stroke: state.stroke,
       })
     : "";
   const stencil =
@@ -396,12 +406,37 @@ function bind(): void {
       onDeleteSelected: () => {
         promptDeleteSelection();
       },
+      document: state.document,
       tool: state.tool,
+      circleConstruction: state.circleConstruction,
+      arcConstruction: state.arcConstruction,
+      stroke: state.stroke,
+      onCircleConstruction: (value) => {
+        state.circleConstruction = value;
+        render();
+      },
+      onArcConstruction: (value) => {
+        state.arcConstruction = value;
+        render();
+      },
+      onStroke: (stroke) => {
+        state.stroke = stroke;
+        render();
+      },
+      onDraw: (commit) => {
+        void drawCommit(commit);
+      },
+      onBendShape: (shapeId, mid) => {
+        void bendShape(shapeId, mid);
+      },
       onTool: (tool) => {
         state.tool = tool;
         state.pendingBlockId = tool === "select" ? state.pendingBlockId : null;
         state.pendingMarkerNoteId = tool === "select" ? state.pendingMarkerNoteId : null;
-        setStatus(tool === "erase" ? "Erase · click a Shape or Device" : tool === "shape" ? "Click the Viewport to drop a test Shape" : "");
+        if (!isDrawTool(tool)) {
+          resetDrawSession();
+        }
+        setStatus(tool === "erase" ? "Erase · click a Shape or Device" : isDrawTool(tool) ? toolLabel(tool) : "Select");
         render();
       },
       onSelectItems: (items) => {
@@ -418,9 +453,6 @@ function bind(): void {
       },
       onEraseAt: (xIn, yIn) => {
         void eraseAt(xIn, yIn);
-      },
-      onDropShape: (xIn, yIn) => {
-        void dropShape(xIn, yIn);
       },
       onGroup: () => {
         void groupPick();
@@ -1237,22 +1269,113 @@ async function eraseAt(xIn: number, yIn: number): Promise<void> {
   render();
 }
 
-async function dropShape(xIn: number, yIn: number): Promise<void> {
+function toolLabel(tool: DeskTool): string {
+  if (tool === "line") {
+    return "Line · click two points · Shift 15°";
+  }
+  if (tool === "arrow") {
+    return "Arrow · click two points · Shift 15°";
+  }
+  if (tool === "polyline") {
+    return "Polyline · click vertices · Enter finishes";
+  }
+  if (tool === "polygon") {
+    return "Polygon · closed polyline · Enter closes";
+  }
+  if (tool === "rectangle") {
+    return "Rectangle · click two corners";
+  }
+  if (tool === "circle") {
+    return `Circle · ${state.circleConstruction}`;
+  }
+  if (tool === "arc") {
+    return `Arc · ${state.arcConstruction === "cse" ? "center / start / end" : "3-point"}`;
+  }
+  return "Select";
+}
+
+async function drawCommit(commit: DrawCommit): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    const action = drawAction(commit, state.selectedSheetId);
+    state.document = applyAction({ document: state.document, action });
+    await persistOpen("Saved Shape");
+    setStatus(savedShapeStatus(commit));
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not draw that Shape", "error");
+  }
+  render();
+}
+
+function drawAction(commit: DrawCommit, sheetId: string): PlotAction {
+  if (commit.type === "drawLine") {
+    return { type: "drawLine", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
+  }
+  if (commit.type === "drawArrow") {
+    return { type: "drawArrow", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
+  }
+  if (commit.type === "drawPolyline") {
+    return { type: "drawPolyline", sheetId, points: commit.points, stroke: commit.stroke };
+  }
+  if (commit.type === "drawPolygon") {
+    return { type: "drawPolygon", sheetId, points: commit.points, stroke: commit.stroke };
+  }
+  if (commit.type === "drawRectangle") {
+    return { type: "drawRectangle", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
+  }
+  if (commit.type === "drawCircle") {
+    return { type: "drawCircle", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke };
+  }
+  return { type: "drawArc", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke };
+}
+
+function savedShapeStatus(commit: DrawCommit): string {
+  if (commit.type === "drawLine") {
+    return "Drew a Line";
+  }
+  if (commit.type === "drawArrow") {
+    return "Drew an Arrow";
+  }
+  if (commit.type === "drawPolyline") {
+    return "Drew a Polyline";
+  }
+  if (commit.type === "drawPolygon") {
+    return "Drew a Polygon";
+  }
+  if (commit.type === "drawRectangle") {
+    return "Drew a Rectangle";
+  }
+  if (commit.type === "drawCircle") {
+    return `Drew a ${commit.construction} Circle`;
+  }
+  return commit.construction === "cse" ? "Drew a center/start/end Arc" : "Drew a 3-point Arc";
+}
+
+async function bendShape(shapeId: string, mid: { xIn: number; yIn: number } | null): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
   }
   try {
     state.document = applyAction({
       document: state.document,
-      action: { type: "dropTestShape", sheetId: state.selectedSheetId, xIn, yIn },
+      action: {
+        type: "bendShape",
+        sheetId: state.selectedSheetId,
+        shapeId,
+        mid,
+        zoom: state.selectedSheetId ? cameraFor(state.selectedSheetId).zoom : 1,
+      },
     });
-    state.tool = "select";
-    await persistOpen("Saved Shape");
-    setStatus("Dropped a test Shape");
+    window.clearTimeout(fieldSaveTimer);
+    fieldSaveTimer = window.setTimeout(() => {
+      void persistOpen("Saved Shape");
+    }, 280);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not drop that Shape", "error");
+    setStatus(error instanceof Error ? error.message : "Could not bend that Shape", "error");
+    render();
   }
-  render();
 }
 
 async function groupPick(): Promise<void> {
@@ -1421,6 +1544,7 @@ function bindGlobalKeys(): void {
     }
     if (event.key === "Escape" && state.tool !== "select") {
       event.preventDefault();
+      resetDrawSession();
       state.tool = "select";
       setStatus("Select");
       render();
@@ -1445,8 +1569,41 @@ function bindGlobalKeys(): void {
     }
     if (event.key.toLowerCase() === "e" && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault();
+      resetDrawSession();
       state.tool = state.tool === "erase" ? "select" : "erase";
       setStatus(state.tool === "erase" ? "Erase · click a Shape or Device" : "Select");
+      render();
+      return;
+    }
+    if (event.key === "Enter" && isDrawTool(state.tool)) {
+      event.preventDefault();
+      const commit = finishDraw();
+      if (commit) {
+        void drawCommit(commit);
+      }
+      return;
+    }
+    if (event.key.toLowerCase() === "v" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      resetDrawSession();
+      state.tool = "select";
+      setStatus("Select");
+      render();
+      return;
+    }
+    if (event.key.toLowerCase() === "l" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      resetDrawSession();
+      state.tool = "line";
+      setStatus(toolLabel("line"));
+      render();
+      return;
+    }
+    if (event.key.toLowerCase() === "a" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      resetDrawSession();
+      state.tool = "arrow";
+      setStatus(toolLabel("arrow"));
       render();
       return;
     }

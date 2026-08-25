@@ -7,6 +7,7 @@ import {
   markerBox,
   normalizeBox,
   shapeBox,
+  shapeHitsPoint,
   type Box,
   type Shape,
 } from "./shapes.ts";
@@ -293,6 +294,12 @@ export function hitAt(input: {
   const hits = pickablesOnSheet(input).filter((entry) => {
     if (allowed && !allowed.has(entry.item.kind)) {
       return false;
+    }
+    if (entry.item.kind === "shape") {
+      const shape = input.sheet.shapes.find((item) => item.id === entry.item.id);
+      if (shape) {
+        return shapeHitsPoint(shape, { xIn: input.xIn, yIn: input.yIn }, 0.1);
+      }
     }
     return boxContains(entry.box, input.xIn, input.yIn);
   });

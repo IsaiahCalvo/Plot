@@ -1,6 +1,6 @@
 import type { Device } from "./device.ts";
 import { isLayerLocked } from "./layers.ts";
-import { requireSize, type Shape } from "./shapes.ts";
+import { requireSize, scaleShape, type Shape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 
 export const MIN_RESIZE_RATIO = 1e-4;
@@ -95,8 +95,7 @@ export function resizeSheetByRatioOn(input: {
     if (isLayerLocked(input.sheet.layerStates, shape.layerId)) {
       throw new Error("That Layer is locked on this Sheet");
     }
-    const size = requireSize(shape.widthIn * ratio, shape.heightIn * ratio, "Shape");
-    return { ...shape, widthIn: size.widthIn, heightIn: size.heightIn };
+    return scaleShape(shape, ratio);
   });
   return { devices, sheet: { ...input.sheet, shapes } };
 }

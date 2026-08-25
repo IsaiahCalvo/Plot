@@ -194,7 +194,10 @@ describe("Erase and Delete", () => {
     });
     const sheet = findSheet(document, "B1");
     expect(sheet?.shapes).toHaveLength(1);
-    expect(sheet?.shapes[0]?.widthIn).toBe(TEST_SHAPE_IN);
+    expect(sheet?.shapes[0]?.geom.kind).toBe("rectangle");
+    if (sheet?.shapes[0]?.geom.kind === "rectangle") {
+      expect(Math.abs(sheet.shapes[0].geom.b.xIn - sheet.shapes[0].geom.a.xIn)).toBeCloseTo(TEST_SHAPE_IN, 8);
+    }
     document = applyAction({
       document,
       action: { type: "eraseAt", sheetId: "B1", xIn: 10, yIn: 10 },

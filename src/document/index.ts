@@ -39,6 +39,11 @@ export {
   type Group,
   type PickItem,
   type Shape,
+  type StrokeStyle,
+  type Arrowheads,
+  type CircleConstruction,
+  type ArcConstruction,
+  type DrawPoint,
   PlotDocumentError,
 } from "./model.ts";
 
@@ -85,7 +90,24 @@ export {
   selectionSheetId,
 } from "./select.ts";
 
-export { TEST_SHAPE_IN, deviceBox, shapeBox } from "./shapes.ts";
+export {
+  TEST_SHAPE_IN,
+  DEFAULT_WEIGHT_IN,
+  DEFAULT_ARROW_IN,
+  deviceBox,
+  shapeBox,
+  defaultStroke,
+} from "./shapes.ts";
+
+export {
+  constrainSegmentTo15,
+  snapStraight,
+  SHIFT_STEP_DEG,
+  STRAIGHT_SNAP_PX,
+  SNAP_APERTURE_PX,
+} from "./geom.ts";
+
+export { snapPoint, apertureInches, SNAP_KINDS, type SnapHit, type SnapKind } from "./snap.ts";
 
 export {
   allSheets,

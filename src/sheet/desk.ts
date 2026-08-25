@@ -1,8 +1,25 @@
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScaleApplyScope, ScalePoint, Sheet, Underlay } from "../document/model.ts";
+import type { ArcConstruction, CircleConstruction, StrokeStyle } from "../document/shapes.ts";
+import { defaultStroke } from "../document/shapes.ts";
 import { formatDrawingScale, pageScaleOf, paperDistanceInches, parseWorldInches, underlayToViewport } from "../document/scale.ts";
 import { PX_PER_IN, centerScroll, contentPointUnderPointer, fitZoom, nextWheelZoom, scrollToKeepContentPoint } from "./camera.ts";
 import { bindLayersPanel, renderLayersPanelHtml } from "./layers-panel.ts";
+import {
+  addDrawPoint,
+  cancelDraw,
+  currentDrawSession,
+  drawHint,
+  ensureDrawSession,
+  finishDraw,
+  isDrawTool,
+  paintDrawOverlay,
+  renderDrawOverlayHtml,
+  resetDrawSession,
+  resolveDrawPoint,
+  type DrawCommit,
+  type DeskTool,
+} from "./draw-ui.ts";
 import { bindNotesFrame, notesHint, renderMarkerLayerHtml, renderNotesFrameHtml, renderNotesToolsHtml } from "./notes.ts";
 import {
   paintPickOverlay,
@@ -13,7 +30,6 @@ import {
   renderShapeLayerHtml,
   selectionIsGrouped,
   selectionLabel,
-  type DeskTool,
 } from "./select-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { paperSvg, titleBlockEditFields, titleStripSvg, viewportBoxInches, type DeskFocus } from "./title-block.ts";
@@ -66,6 +82,9 @@ export function renderDeskHtml(input: {
   fitNotes?: boolean;
   statusHint?: string;
   tool?: DeskTool;
+  circleConstruction?: CircleConstruction;
+  arcConstruction?: ArcConstruction;
+  stroke?: StrokeStyle;
 }): string {
   if (!input.sheet) {
     return `
@@ -83,23 +102,27 @@ export function renderDeskHtml(input: {
   const view = viewportBoxInches(input.sheet);
   const pendingMarker = Boolean(input.pendingMarkerNoteId);
   const tool = input.tool ?? "select";
+  const stroke = input.stroke ?? defaultStroke();
   const notesLine = notesHint({
     hasNotes: Boolean(input.sheet.notes),
     pendingMarker,
     focus: input.focus,
   });
+  const drawLine = isDrawTool(tool) ? drawHint(tool, currentDrawSession()?.points.length ?? 0) : "";
   const focusHint =
-    tool === "erase" || tool === "shape"
+    tool === "erase"
       ? pickHint(tool, false)
-      : pendingMarker
-        ? notesLine
-        : pickHint(tool, false) ||
-          notesLine ||
-          (input.focus === "viewport"
-            ? calibrateHint(input.sheet)
-            : input.focus === "titleBlock"
-              ? "Title block · Esc returns to the Sheet"
-              : "Sheet · Drop a Block from the Stencil · Add Notes · Ctrl+wheel zoom · Wheel scroll · Space pan · Ctrl+0 fit");
+      : drawLine
+        ? drawLine
+        : pendingMarker
+          ? notesLine
+          : pickHint(tool, false) ||
+            notesLine ||
+            (input.focus === "viewport"
+              ? calibrateHint(input.sheet)
+              : input.focus === "titleBlock"
+                ? "Title block · Esc returns to the Sheet"
+                : "Sheet · Drop a Block from the Stencil · Add Notes · Ctrl+wheel zoom · Wheel scroll · Space pan · Ctrl+0 fit");
 
   return `
     <div class="desk-stack">
@@ -110,6 +133,9 @@ export function renderDeskHtml(input: {
       selection: input.document.selection,
       pendingMarkerNoteId: input.pendingMarkerNoteId ?? null,
       pendingMarkerPuff: input.pendingMarkerPuff ?? false,
+      circleConstruction: input.circleConstruction ?? "radius",
+      arcConstruction: input.arcConstruction ?? "3point",
+      stroke,
     })}
     <div class="desk" data-desk="sheet" data-sheet-id="${escapeAttr(input.sheet.id)}" data-focus="${input.focus}" data-tool="${tool}" tabindex="0">
       <div class="desk-space">
@@ -140,6 +166,7 @@ export function renderDeskHtml(input: {
                 pxPerIn: PX_PER_IN,
               })}
               ${renderPickOverlayHtml()}
+              ${renderDrawOverlayHtml()}
               ${scaleOverlayHtml(input.sheet)}
             </div>
             ${
@@ -174,6 +201,9 @@ function sheetToolsHtml(input: {
   selection: PlotDocument["selection"];
   pendingMarkerNoteId: string | null;
   pendingMarkerPuff: boolean;
+  circleConstruction: CircleConstruction;
+  arcConstruction: ArcConstruction;
+  stroke: StrokeStyle;
 }): string {
   return `
     <div class="sheet-tools">
@@ -185,6 +215,9 @@ function sheetToolsHtml(input: {
         tool: input.tool,
         selectedLabel: selectionLabel(input.document),
         grouped: selectionIsGrouped(input.document),
+        circle: input.circleConstruction,
+        arc: input.arcConstruction,
+        stroke: input.stroke,
       })}
       ${renderNotesToolsHtml({
         sheet: input.sheet,
@@ -412,6 +445,15 @@ export function bindDesk(input: {
   onDropDevice?: (blockId: string, xIn: number, yIn: number) => void;
   tool?: DeskTool;
   onTool?: (tool: DeskTool) => void;
+  document?: PlotDocument;
+  circleConstruction?: CircleConstruction;
+  arcConstruction?: ArcConstruction;
+  stroke?: StrokeStyle;
+  onCircleConstruction?: (value: CircleConstruction) => void;
+  onArcConstruction?: (value: ArcConstruction) => void;
+  onStroke?: (stroke: StrokeStyle) => void;
+  onDraw?: (commit: DrawCommit) => void;
+  onBendShape?: (shapeId: string, mid: { xIn: number; yIn: number } | null) => void;
   onSelectItems?: (items: readonly PickItem[]) => void;
   onSelectWindow?: (x0: number, y0: number, x1: number, y1: number) => void;
   onSelectCrossing?: (x0: number, y0: number, x1: number, y1: number) => void;
@@ -646,6 +688,20 @@ export function bindDesk(input: {
 
   desk.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
+      if (cancelDraw()) {
+        event.preventDefault();
+        const hint = input.root.querySelector(".desk-hint");
+        if (hint) {
+          hint.textContent = isDrawTool(input.tool ?? "select")
+            ? drawHint(input.tool as DeskTool, 0)
+            : pickHint(input.tool ?? "select", false);
+        }
+        const overlay = input.root.querySelector<SVGSVGElement>("[data-draw-overlay]");
+        if (overlay && input.sheet) {
+          paintDrawOverlay(overlay, input.sheet, null);
+        }
+        return;
+      }
       if (input.pendingMarkerNoteId) {
         event.preventDefault();
         input.onPlaceMarker?.();
@@ -660,6 +716,14 @@ export function bindDesk(input: {
       if (input.focus !== "sheet") {
         event.preventDefault();
         input.onFocus("sheet");
+      }
+      return;
+    }
+    if (event.key === "Enter" && isDrawTool(input.tool ?? "select") && currentDrawSession()) {
+      event.preventDefault();
+      const commit = finishDraw();
+      if (commit) {
+        input.onDraw?.(commit);
       }
       return;
     }
@@ -720,6 +784,12 @@ export function bindDesk(input: {
     pendingBlockId: input.pendingBlockId ?? null,
     onDropDevice: input.onDropDevice,
     tool: input.tool ?? "select",
+    document: input.document,
+    circleConstruction: input.circleConstruction ?? "radius",
+    arcConstruction: input.arcConstruction ?? "3point",
+    stroke: input.stroke ?? defaultStroke(),
+    onDraw: input.onDraw,
+    onBendShape: input.onBendShape,
     onSelectItems: input.onSelectItems,
     onSelectWindow: input.onSelectWindow,
     onSelectCrossing: input.onSelectCrossing,
@@ -787,10 +857,48 @@ export function bindDesk(input: {
   input.root.querySelectorAll<HTMLButtonElement>("[data-desk-tool]").forEach((button) => {
     button.addEventListener("click", () => {
       const tool = button.dataset.deskTool;
-      if (tool === "select" || tool === "erase" || tool === "shape") {
-        input.onTool?.(tool);
+      if (tool === "select" || tool === "erase" || isDrawTool(tool ?? "")) {
+        if (tool !== input.tool) {
+          resetDrawSession();
+        }
+        input.onTool?.(tool as DeskTool);
       }
     });
+  });
+  input.root.querySelectorAll<HTMLButtonElement>("[data-circle-construction]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const value = button.dataset.circleConstruction;
+      if (value === "radius" || value === "diameter" || value === "2point" || value === "3point") {
+        resetDrawSession();
+        input.onCircleConstruction?.(value);
+      }
+    });
+  });
+  input.root.querySelectorAll<HTMLButtonElement>("[data-arc-construction]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const value = button.dataset.arcConstruction;
+      if (value === "3point" || value === "cse") {
+        resetDrawSession();
+        input.onArcConstruction?.(value);
+      }
+    });
+  });
+  input.root.querySelector<HTMLSelectElement>("[data-stroke-weight]")?.addEventListener("change", (event) => {
+    const field = event.currentTarget;
+    if (field instanceof HTMLSelectElement) {
+      input.onStroke?.(defaultStroke({ ...(input.stroke ?? defaultStroke()), weightIn: Number(field.value) }));
+    }
+  });
+  input.root.querySelector<HTMLSelectElement>("[data-stroke-dash]")?.addEventListener("change", (event) => {
+    const field = event.currentTarget;
+    if (field instanceof HTMLSelectElement) {
+      input.onStroke?.(
+        defaultStroke({
+          ...(input.stroke ?? defaultStroke()),
+          dash: field.value === "dash" ? [0.08, 0.05] : [],
+        }),
+      );
+    }
   });
   input.root.querySelector<HTMLButtonElement>("[data-group-pick]")?.addEventListener("click", () => {
     input.onGroup?.();
@@ -821,6 +929,12 @@ function bindUnderlay(input: {
   pendingBlockId?: string | null;
   onDropDevice?: (blockId: string, xIn: number, yIn: number) => void;
   tool?: DeskTool;
+  document?: PlotDocument;
+  circleConstruction?: CircleConstruction;
+  arcConstruction?: ArcConstruction;
+  stroke?: StrokeStyle;
+  onDraw?: (commit: DrawCommit) => void;
+  onBendShape?: (shapeId: string, mid: { xIn: number; yIn: number } | null) => void;
   onSelectItems?: (items: readonly PickItem[]) => void;
   onSelectWindow?: (x0: number, y0: number, x1: number, y1: number) => void;
   onSelectCrossing?: (x0: number, y0: number, x1: number, y1: number) => void;
@@ -995,12 +1109,74 @@ function bindUnderlay(input: {
   });
 
   const overlay = input.desk.querySelector<SVGSVGElement>("[data-pick-overlay]");
+  const drawOverlay = input.desk.querySelector<SVGSVGElement>("[data-draw-overlay]");
   let pickCorner: ScalePoint | null = null;
   let lassoing = false;
   let lassoPoints: ScalePoint[] = [];
   let pickOrigin: ScalePoint | null = null;
   let resizing: { deviceId: string; startW: number; startH: number; startX: number; startY: number; handle: string } | null =
     null;
+  let bending: { shapeId: string } | null = null;
+  let shiftHeld = false;
+
+  const devices = input.document?.devices ?? [];
+  const tool = input.tool ?? "select";
+  if (isDrawTool(tool)) {
+    ensureDrawSession({
+      sheetId: input.sheet.id,
+      tool,
+      circle: input.circleConstruction ?? "radius",
+      arc: input.arcConstruction ?? "3point",
+      stroke: input.stroke ?? defaultStroke(),
+    });
+  }
+
+  const refreshDraw = (): void => {
+    if (drawOverlay) {
+      paintDrawOverlay(drawOverlay, input.sheet, isDrawTool(tool) ? currentDrawSession() : null);
+    }
+    const hint = input.root.querySelector(".desk-hint");
+    if (hint && isDrawTool(tool) && !calibrateSession) {
+      hint.textContent = drawHint(tool, currentDrawSession()?.points.length ?? 0);
+    }
+  };
+
+  const commitDraw = (commit: DrawCommit | "pending" | "close-polygon" | null): void => {
+    if (commit && commit !== "pending" && commit !== "close-polygon") {
+      input.onDraw?.(commit);
+      if (isDrawTool(tool)) {
+        ensureDrawSession({
+          sheetId: input.sheet.id,
+          tool,
+          circle: input.circleConstruction ?? "radius",
+          arc: input.arcConstruction ?? "3point",
+          stroke: input.stroke ?? defaultStroke(),
+        });
+      }
+    }
+    refreshDraw();
+  };
+
+  input.desk.addEventListener("keydown", (event) => {
+    if (event.key === "Shift") {
+      shiftHeld = true;
+    }
+  });
+  input.desk.addEventListener("keyup", (event) => {
+    if (event.key === "Shift") {
+      shiftHeld = false;
+      if (isDrawTool(tool) && currentDrawSession()?.cursor) {
+        resolveDrawPoint({
+          cursor: currentDrawSession()!.cursor!,
+          sheet: input.sheet,
+          devices,
+          zoom: input.zoom(),
+          shift: false,
+        });
+        refreshDraw();
+      }
+    }
+  });
 
   const refreshPick = (
     draft:
@@ -1139,6 +1315,44 @@ function bindUnderlay(input: {
     if (event.button !== 0) {
       return;
     }
+    const bendHit = event.target instanceof Element ? event.target.closest("[data-bend-handle]") : null;
+    if (bendHit instanceof SVGCircleElement && bendHit.dataset.bendHandle && !calibrateSession) {
+      bending = { shapeId: bendHit.dataset.bendHandle };
+      viewport.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (isDrawTool(tool) && !calibrateSession && !input.pendingBlockId && !input.pendingMarkerNoteId) {
+      if (event.detail >= 2 && (tool === "polyline" || tool === "polygon")) {
+        commitDraw(finishDraw());
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      const raw = pointFromEvent(event);
+      const view = viewportBoxInches(input.sheet);
+      if (raw.xIn < 0 || raw.yIn < 0 || raw.xIn > view.w || raw.yIn > view.h) {
+        event.preventDefault();
+        event.stopPropagation();
+        const hint = input.root.querySelector(".desk-hint");
+        if (hint) {
+          hint.textContent = "Draw in the Viewport";
+        }
+        return;
+      }
+      const resolved = resolveDrawPoint({
+        cursor: raw,
+        sheet: input.sheet,
+        devices,
+        zoom: input.zoom(),
+        shift: shiftHeld || event.shiftKey,
+      });
+      commitDraw(addDrawPoint(resolved.point));
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (
       input.tool === "erase" &&
       !calibrateSession &&
@@ -1150,13 +1364,6 @@ function bindUnderlay(input: {
       event.preventDefault();
       event.stopPropagation();
       input.onEraseAt?.(point.xIn, point.yIn);
-      return;
-    }
-    if (input.tool === "shape" && !calibrateSession && !input.pendingBlockId && !input.pendingMarkerNoteId) {
-      const point = pointFromEvent(event);
-      event.preventDefault();
-      event.stopPropagation();
-      input.onDropShape?.(point.xIn, point.yIn);
       return;
     }
     const markerHit = event.target instanceof Element ? event.target.closest("[data-marker-id]") : null;
@@ -1278,6 +1485,26 @@ function bindUnderlay(input: {
   });
 
   viewport.addEventListener("pointermove", (event) => {
+    if (bending) {
+      const point = pointFromEvent(event);
+      const handle = input.desk.querySelector<SVGCircleElement>(`[data-bend-handle="${CSS.escape(bending.shapeId)}"]`);
+      if (handle) {
+        handle.setAttribute("cx", String(point.xIn * PX_PER_IN));
+        handle.setAttribute("cy", String(point.yIn * PX_PER_IN));
+      }
+      return;
+    }
+    if (isDrawTool(tool) && !calibrateSession) {
+      resolveDrawPoint({
+        cursor: pointFromEvent(event),
+        sheet: input.sheet,
+        devices,
+        zoom: input.zoom(),
+        shift: shiftHeld || event.shiftKey,
+      });
+      refreshDraw();
+      return;
+    }
     if (resizing) {
       const zoom = input.zoom();
       const dx = (event.clientX - resizing.startX) / (PX_PER_IN * zoom);
@@ -1334,6 +1561,12 @@ function bindUnderlay(input: {
   });
 
   const endNudge = (event?: PointerEvent): void => {
+    if (bending && event) {
+      const point = pointFromEvent(event);
+      input.onBendShape?.(bending.shapeId, point);
+      bending = null;
+      return;
+    }
     if (resizing) {
       resizing = null;
       return;

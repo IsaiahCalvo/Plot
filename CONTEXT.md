@@ -35,7 +35,10 @@ _Avoid_: job number, project number, proposal number, quote number, contract num
 
 **Stencil**: the library of Blocks in the left rail. Includes a Visio stencil file when we import one.
 
-**Shape**: the geometry inside a Block. Not a synonym for Block.
+**Shape**: a drawn thing on the Sheet that is not a Device. No tag. Not on the Schedule. Lives in the Viewport with Underlay, Devices, and Markers.
+_Avoid_: annotation, revision cloud, Block geometry.
+
+**Polygon**: a closed polyline. Not an AutoCAD POLYGON n-gon.
 
 **Figure**: the drawing on a Block. Version 1 ships placeholder Figures. Isaiah draws the real symbols later.
 

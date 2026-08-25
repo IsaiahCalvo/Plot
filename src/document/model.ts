@@ -101,6 +101,19 @@ import {
   type Point,
 } from "./select.ts";
 import { deleteShapeOn, dropTestShapeOn, parseShapes, type Shape } from "./shapes.ts";
+import {
+  bendShapeOn,
+  drawArcOn,
+  drawArrowOn,
+  drawCircleOn,
+  drawLineOn,
+  drawPolygonOn,
+  drawPolylineOn,
+  drawRectangleOn,
+  setShapeStrokeOn,
+} from "./draw.ts";
+import type { ArcConstruction, Arrowheads, CircleConstruction, StrokeStyle } from "./shapes.ts";
+import type { Point as DrawPoint } from "./geom.ts";
 import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./resize.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
@@ -134,7 +147,8 @@ export {
 export type { Layer, SheetLayerState } from "./layers.ts";
 export type { Group, PickItem, Point } from "./select.ts";
 export { selectedDeviceIds, selectionItems, selectionOfItems, selectionSheetId } from "./select.ts";
-export type { Shape } from "./shapes.ts";
+export type { Shape, StrokeStyle, Arrowheads, CircleConstruction, ArcConstruction } from "./shapes.ts";
+export type { Point as DrawPoint } from "./geom.ts";
 
 export const SECTION_LETTERS = [
   "A",
@@ -259,7 +273,16 @@ export type PlotAction =
   | { readonly type: "resizeSheetByRatio"; readonly sheetId: string; readonly ratio: number }
   | { readonly type: "setSheetLayerHidden"; readonly sheetId: string; readonly layerId: string; readonly hidden: boolean }
   | { readonly type: "setSheetLayerLocked"; readonly sheetId: string; readonly layerId: string; readonly locked: boolean }
-  | { readonly type: "dropTestShape"; readonly sheetId: string; readonly xIn: number; readonly yIn: number };
+  | { readonly type: "dropTestShape"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
+  | { readonly type: "drawLine"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly mid?: DrawPoint | null }
+  | { readonly type: "drawArrow"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads>; readonly mid?: DrawPoint | null }
+  | { readonly type: "drawPolyline"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
+  | { readonly type: "drawPolygon"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
+  | { readonly type: "drawRectangle"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle> }
+  | { readonly type: "drawCircle"; readonly sheetId: string; readonly construction: CircleConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
+  | { readonly type: "drawArc"; readonly sheetId: string; readonly construction: ArcConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
+  | { readonly type: "bendShape"; readonly sheetId: string; readonly shapeId: string; readonly mid: DrawPoint | null; readonly zoom?: number }
+  | { readonly type: "setShapeStroke"; readonly sheetId: string; readonly shapeId: string; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads> };
 
 export class PlotDocumentError extends Error {
   readonly name = "PlotDocumentError";
@@ -603,6 +626,17 @@ function wrapSelectError<T>(work: () => T): T {
       throw error;
     }
     throw new PlotDocumentError(error instanceof Error ? error.message : "Select action failed");
+  }
+}
+
+function wrapDrawError<T>(work: () => T): T {
+  try {
+    return work();
+  } catch (error) {
+    if (error instanceof PlotDocumentError) {
+      throw error;
+    }
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Draw action failed");
   }
 }
 
@@ -1216,6 +1250,42 @@ export function applyAction(input: {
     case "dropTestShape":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapSelectError(() => dropTestShapeOn(sheet, action.xIn, action.yIn)),
+      }));
+    case "drawLine":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawLineOn(sheet, action)),
+      }));
+    case "drawArrow":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawArrowOn(sheet, action)),
+      }));
+    case "drawPolyline":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawPolylineOn(sheet, action)),
+      }));
+    case "drawPolygon":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawPolygonOn(sheet, action)),
+      }));
+    case "drawRectangle":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawRectangleOn(sheet, action)),
+      }));
+    case "drawCircle":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawCircleOn(sheet, action)),
+      }));
+    case "drawArc":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawArcOn(sheet, action)),
+      }));
+    case "bendShape":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => bendShapeOn(sheet, action)),
+      }));
+    case "setShapeStroke":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => setShapeStrokeOn(sheet, action)),
       }));
     default: {
       const _exhaustive: never = action;

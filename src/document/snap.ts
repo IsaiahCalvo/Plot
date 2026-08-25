@@ -1,0 +1,224 @@
+import type { Device } from "./device.ts";
+import {
+  circleLineIntersections,
+  distance,
+  midpoint,
+  nearestOnArc,
+  nearestOnCircle,
+  perpendicularFoot,
+  projectOnSegment,
+  segmentsIntersect,
+  SNAP_APERTURE_PX,
+  uniquePoints,
+  type Point,
+} from "./geom.ts";
+import { deviceBox, geomSegments, rectCorners, type Shape } from "./shapes.ts";
+import type { Sheet } from "./sheet.ts";
+
+export const SNAP_KINDS = ["endpoint", "midpoint", "center", "intersection", "perpendicular", "nearest"] as const;
+export type SnapKind = (typeof SNAP_KINDS)[number];
+
+export type SnapHit = {
+  readonly kind: SnapKind;
+  readonly point: Point;
+  readonly distance: number;
+};
+
+export type SnapSegment = {
+  readonly a: Point;
+  readonly b: Point;
+};
+
+export type SnapCircle = {
+  readonly cx: number;
+  readonly cy: number;
+  readonly r: number;
+  readonly startRad?: number;
+  readonly endRad?: number;
+};
+
+const PRIORITY: { readonly [Kind in SnapKind]: number } = {
+  endpoint: 0,
+  midpoint: 1,
+  center: 2,
+  intersection: 3,
+  perpendicular: 4,
+  nearest: 5,
+};
+
+export function apertureInches(zoom: number, pixels = SNAP_APERTURE_PX): number {
+  return pixels / (96 * Math.max(zoom, 0.04));
+}
+
+export function boxSegments(box: { xIn: number; yIn: number; widthIn: number; heightIn: number }): SnapSegment[] {
+  const corners = rectCorners(
+    { xIn: box.xIn, yIn: box.yIn },
+    { xIn: box.xIn + box.widthIn, yIn: box.yIn + box.heightIn },
+  );
+  return [
+    { a: corners[0], b: corners[1] },
+    { a: corners[1], b: corners[2] },
+    { a: corners[2], b: corners[3] },
+    { a: corners[3], b: corners[0] },
+  ];
+}
+
+export function geometryForSnap(input: { sheet: Sheet; devices: readonly Device[] }): {
+  endpoints: Point[];
+  midpoints: Point[];
+  centers: Point[];
+  segments: SnapSegment[];
+  circles: SnapCircle[];
+} {
+  const endpoints: Point[] = [];
+  const midpoints: Point[] = [];
+  const centers: Point[] = [];
+  const segments: SnapSegment[] = [];
+  const circles: SnapCircle[] = [];
+
+  for (const shape of input.sheet.shapes) {
+    collectShape(shape, endpoints, midpoints, centers, segments, circles);
+  }
+  for (const device of input.devices) {
+    if (device.placement.kind !== "placed" || device.placement.sheetId !== input.sheet.id) {
+      continue;
+    }
+    const box = deviceBox(device.placement);
+    const segs = boxSegments(box);
+    segments.push(...segs);
+    endpoints.push(...segs.flatMap((seg) => [seg.a]));
+    midpoints.push(...segs.map((seg) => midpoint(seg.a, seg.b)));
+    centers.push({ xIn: device.placement.xIn, yIn: device.placement.yIn });
+  }
+
+  return {
+    endpoints: uniquePoints(endpoints),
+    midpoints: uniquePoints(midpoints),
+    centers: uniquePoints(centers),
+    segments,
+    circles,
+  };
+}
+
+function collectShape(
+  shape: Shape,
+  endpoints: Point[],
+  midpoints: Point[],
+  centers: Point[],
+  segments: SnapSegment[],
+  circles: SnapCircle[],
+): void {
+  const geom = shape.geom;
+  if (geom.kind === "circle") {
+    centers.push({ xIn: geom.cx, yIn: geom.cy });
+    circles.push({ cx: geom.cx, cy: geom.cy, r: geom.r });
+    return;
+  }
+  if (geom.kind === "arc") {
+    centers.push({ xIn: geom.cx, yIn: geom.cy });
+    const start = {
+      xIn: geom.cx + Math.cos(geom.startRad) * geom.r,
+      yIn: geom.cy + Math.sin(geom.startRad) * geom.r,
+    };
+    const end = {
+      xIn: geom.cx + Math.cos(geom.endRad) * geom.r,
+      yIn: geom.cy + Math.sin(geom.endRad) * geom.r,
+    };
+    endpoints.push(start, end);
+    circles.push({ cx: geom.cx, cy: geom.cy, r: geom.r, startRad: geom.startRad, endRad: geom.endRad });
+    return;
+  }
+  const segs = geomSegments(geom);
+  for (const [a, b] of segs) {
+    segments.push({ a, b });
+    endpoints.push(a, b);
+    midpoints.push(midpoint(a, b));
+  }
+  if (geom.kind === "rectangle") {
+    centers.push({
+      xIn: (geom.a.xIn + geom.b.xIn) / 2,
+      yIn: (geom.a.yIn + geom.b.yIn) / 2,
+    });
+  }
+}
+
+export function snapPoint(input: {
+  cursor: Point;
+  sheet: Sheet;
+  devices: readonly Device[];
+  from?: Point | null;
+  zoom?: number;
+  includeUnderlay?: boolean;
+}): SnapHit | null {
+  if (input.includeUnderlay) {
+    throw new Error("Snap does not land on Underlay pixels");
+  }
+  const aperture = apertureInches(input.zoom ?? 1);
+  const geom = geometryForSnap(input);
+  const hits: SnapHit[] = [];
+
+  const consider = (kind: SnapKind, point: Point): void => {
+    const dist = distance(input.cursor, point);
+    if (dist <= aperture) {
+      hits.push({ kind, point, distance: dist });
+    }
+  };
+
+  for (const point of geom.endpoints) {
+    consider("endpoint", point);
+  }
+  for (const point of geom.midpoints) {
+    consider("midpoint", point);
+  }
+  for (const point of geom.centers) {
+    consider("center", point);
+  }
+
+  for (let i = 0; i < geom.segments.length; i += 1) {
+    const left = geom.segments[i];
+    if (!left) {
+      continue;
+    }
+    for (let j = i + 1; j < geom.segments.length; j += 1) {
+      const right = geom.segments[j];
+      if (!right) {
+        continue;
+      }
+      const hit = segmentsIntersect(left.a, left.b, right.a, right.b);
+      if (hit) {
+        consider("intersection", hit);
+      }
+    }
+    for (const circle of geom.circles) {
+      for (const hit of circleLineIntersections(circle.cx, circle.cy, circle.r, left.a, left.b)) {
+        consider("intersection", hit);
+      }
+    }
+  }
+
+  if (input.from) {
+    for (const seg of geom.segments) {
+      const foot = perpendicularFoot(input.from, seg.a, seg.b);
+      if (foot) {
+        consider("perpendicular", foot);
+      }
+    }
+  }
+
+  for (const seg of geom.segments) {
+    consider("nearest", projectOnSegment(input.cursor, seg.a, seg.b).point);
+  }
+  for (const circle of geom.circles) {
+    const on =
+      circle.startRad !== undefined && circle.endRad !== undefined
+        ? nearestOnArc(input.cursor, circle.cx, circle.cy, circle.r, circle.startRad, circle.endRad)
+        : nearestOnCircle(input.cursor, circle.cx, circle.cy, circle.r);
+    consider("nearest", on);
+  }
+
+  if (hits.length === 0) {
+    return null;
+  }
+  hits.sort((left, right) => PRIORITY[left.kind] - PRIORITY[right.kind] || left.distance - right.distance);
+  return hits[0] ?? null;
+}

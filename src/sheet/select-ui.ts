@@ -1,11 +1,12 @@
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { Group, PickItem, PlotDocument, PlotSelection, Sheet } from "../document/model.ts";
-import { deviceBox, TEST_SHAPE_IN } from "../document/shapes.ts";
+import { deviceBox } from "../document/shapes.ts";
 import { selectedDeviceIds, selectionItems } from "../document/select.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { PX_PER_IN } from "./camera.ts";
+import { drawHint, isDrawTool, renderDrawToolsHtml, type DeskTool } from "./draw-ui.ts";
 
-export type DeskTool = "select" | "erase" | "shape";
+export type { DeskTool } from "./draw-ui.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -20,20 +21,7 @@ export function selectedIdsOf(selection: PlotSelection): { devices: string[]; sh
   };
 }
 
-export function renderShapeLayerHtml(input: {
-  sheet: Sheet;
-  selection: PlotSelection;
-  pxPerIn: number;
-}): string {
-  const selected = new Set(selectedIdsOf(input.selection).shapes);
-  const marks = input.sheet.shapes
-    .filter((shape) => !isLayerHidden(input.sheet.layerStates, shape.layerId))
-    .map((shape) => {
-      return `<button type="button" class="shape-mark ${selected.has(shape.id) ? "is-selected" : ""}" data-shape-id="${escapeAttr(shape.id)}" style="left:${shape.xIn * input.pxPerIn}px;top:${shape.yIn * input.pxPerIn}px;width:${shape.widthIn * input.pxPerIn}px;height:${shape.heightIn * input.pxPerIn}px"></button>`;
-    })
-    .join("");
-  return `<div class="shape-layer" data-shape-layer>${marks}</div>`;
-}
+export { renderShapeLayerHtml } from "./draw-ui.ts";
 
 export function renderPickOverlayHtml(): string {
   return `<svg class="pick-overlay" data-pick-overlay viewBox="0 0 1 1" aria-hidden="true"></svg>`;
@@ -75,12 +63,20 @@ export function renderDeskToolsHtml(input: {
   tool: DeskTool;
   selectedLabel: string | null;
   grouped: boolean;
+  circle?: import("../document/shapes.ts").CircleConstruction;
+  arc?: import("../document/shapes.ts").ArcConstruction;
+  stroke?: import("../document/shapes.ts").StrokeStyle;
 }): string {
   return `
     <div class="desk-tools" data-desk-tools>
-      <button type="button" class="${input.tool === "select" ? "" : "secondary"}" data-desk-tool="select" aria-pressed="${input.tool === "select" ? "true" : "false"}">Select</button>
-      <button type="button" class="${input.tool === "erase" ? "" : "secondary"}" data-desk-tool="erase" aria-pressed="${input.tool === "erase" ? "true" : "false"}">Erase</button>
-      <button type="button" class="${input.tool === "shape" ? "" : "secondary"}" data-desk-tool="shape" aria-pressed="${input.tool === "shape" ? "true" : "false"}">Test Shape</button>
+      <button type="button" class="${input.tool === "select" ? "" : "secondary"}" data-desk-tool="select" aria-pressed="${input.tool === "select" ? "true" : "false"}">Select <kbd>V</kbd></button>
+      <button type="button" class="${input.tool === "erase" ? "" : "secondary"}" data-desk-tool="erase" aria-pressed="${input.tool === "erase" ? "true" : "false"}">Erase <kbd>E</kbd></button>
+      ${renderDrawToolsHtml({
+        tool: input.tool,
+        circle: input.circle ?? "radius",
+        arc: input.arc ?? "3point",
+        stroke: input.stroke ?? { weightIn: 0.015, dash: [], color: "#16324f" },
+      })}
       <button type="button" class="secondary" data-group-pick ${input.selectedLabel ? "" : "disabled"}>Group</button>
       <button type="button" class="secondary" data-ungroup-pick ${input.grouped ? "" : "disabled"}>Ungroup</button>
       ${input.selectedLabel ? `<p class="selected-device">${escapeAttr(input.selectedLabel)}</p>` : ""}
@@ -199,13 +195,13 @@ export function pickHint(tool: DeskTool, pendingCorner: boolean): string {
   if (tool === "erase") {
     return "Erase · Click a Shape or Device · Esc returns to Select";
   }
-  if (tool === "shape") {
-    return `Test Shape · Click the Viewport for a ${TEST_SHAPE_IN}" square · Esc cancels`;
+  if (isDrawTool(tool)) {
+    return drawHint(tool, 0);
   }
   if (pendingCorner) {
     return "Select · Click the other corner · Left-to-right is Window · Right-to-left is Crossing · Drag is Lasso";
   }
-  return "Select · Click-click Window or Crossing · Click-drag Lasso · Ctrl+G Group · E Erase";
+  return "Select · Click-click Window or Crossing · Click-drag Lasso · Ctrl+G Group · V Select · L Line · A Arrow · E Erase";
 }
 
 export type { Group, PickItem };

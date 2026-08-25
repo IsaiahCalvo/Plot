@@ -1,17 +1,98 @@
 import { LAYER_SHAPES } from "./layers.ts";
+import {
+  arcBbox,
+  circleFrom2Points,
+  circleFrom3Points,
+  distance,
+  MIN_SEGMENT_IN,
+  nearestOnArc,
+  normalizeAngle,
+  requireFinite,
+  requirePoint,
+  samePoint,
+  sweepCcw,
+  type Point,
+} from "./geom.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
+
+export type { Point } from "./geom.ts";
 
 export const TEST_SHAPE_IN = 0.4;
 export const MIN_SHAPE_IN = 0.08;
 export const MAX_SHAPE_IN = 48;
+export const DEFAULT_WEIGHT_IN = 0.015;
+export const MIN_WEIGHT_IN = 0.004;
+export const MAX_WEIGHT_IN = 0.25;
+export const DEFAULT_ARROW_IN = 0.18;
+export const DEFAULT_DASH = [0.08, 0.05] as const;
+
+export type StrokeStyle = {
+  readonly weightIn: number;
+  readonly dash: readonly number[];
+  readonly color: string;
+};
+
+export type Arrowheads = {
+  readonly start: boolean;
+  readonly end: boolean;
+  readonly sizeIn: number;
+};
+
+export type CircleConstruction = "radius" | "diameter" | "2point" | "3point";
+export type ArcConstruction = "3point" | "cse";
+
+export type LineGeom = {
+  readonly kind: "line";
+  readonly a: Point;
+  readonly b: Point;
+  readonly mid: Point | null;
+};
+
+export type ArrowGeom = {
+  readonly kind: "arrow";
+  readonly a: Point;
+  readonly b: Point;
+  readonly mid: Point | null;
+  readonly heads: Arrowheads;
+};
+
+export type PolylineGeom = {
+  readonly kind: "polyline";
+  readonly points: readonly Point[];
+  readonly closed: boolean;
+};
+
+export type RectGeom = {
+  readonly kind: "rectangle";
+  readonly a: Point;
+  readonly b: Point;
+};
+
+export type CircleGeom = {
+  readonly kind: "circle";
+  readonly cx: number;
+  readonly cy: number;
+  readonly r: number;
+  readonly construction: CircleConstruction;
+};
+
+export type ArcGeom = {
+  readonly kind: "arc";
+  readonly cx: number;
+  readonly cy: number;
+  readonly r: number;
+  readonly startRad: number;
+  readonly endRad: number;
+  readonly construction: ArcConstruction;
+};
+
+export type ShapeGeom = LineGeom | ArrowGeom | PolylineGeom | RectGeom | CircleGeom | ArcGeom;
 
 export type Shape = {
   readonly id: string;
   readonly layerId: string;
-  readonly xIn: number;
-  readonly yIn: number;
-  readonly widthIn: number;
-  readonly heightIn: number;
+  readonly stroke: StrokeStyle;
+  readonly geom: ShapeGeom;
 };
 
 export type Box = {
@@ -21,8 +102,136 @@ export type Box = {
   readonly heightIn: number;
 };
 
+export function defaultStroke(partial?: Partial<StrokeStyle>): StrokeStyle {
+  const weightIn = partial?.weightIn ?? DEFAULT_WEIGHT_IN;
+  if (typeof weightIn !== "number" || !Number.isFinite(weightIn) || weightIn <= 0) {
+    throw new Error("Line weight is invalid");
+  }
+  if (weightIn < MIN_WEIGHT_IN) {
+    throw new Error("Line weight is too thin");
+  }
+  if (weightIn > MAX_WEIGHT_IN) {
+    throw new Error("Line weight is too heavy");
+  }
+  const dash = (partial?.dash ?? []).map((item, index) => {
+    if (typeof item !== "number" || !Number.isFinite(item) || item < 0) {
+      throw new Error("Dash is invalid");
+    }
+    return item;
+  });
+  const color = typeof partial?.color === "string" && partial.color.trim() ? partial.color.trim() : "#16324f";
+  return { weightIn, dash, color };
+}
+
+export function defaultHeads(partial?: Partial<Arrowheads>): Arrowheads {
+  const sizeIn = partial?.sizeIn ?? DEFAULT_ARROW_IN;
+  if (typeof sizeIn !== "number" || !Number.isFinite(sizeIn) || sizeIn <= 0) {
+    throw new Error("Arrowhead size is invalid");
+  }
+  return {
+    start: partial?.start === true,
+    end: partial?.end !== false,
+    sizeIn,
+  };
+}
+
 export function shapeBox(shape: Shape): Box {
-  return { xIn: shape.xIn, yIn: shape.yIn, widthIn: shape.widthIn, heightIn: shape.heightIn };
+  return padBox(geomBox(shape.geom), Math.max(shape.stroke.weightIn / 2, 0.02));
+}
+
+export function geomBox(geom: ShapeGeom): Box {
+  if (geom.kind === "circle") {
+    return {
+      xIn: geom.cx - geom.r,
+      yIn: geom.cy - geom.r,
+      widthIn: geom.r * 2,
+      heightIn: geom.r * 2,
+    };
+  }
+  if (geom.kind === "arc") {
+    return arcBbox(geom.cx, geom.cy, geom.r, geom.startRad, geom.endRad);
+  }
+  const pts = geomPoints(geom);
+  const xs = pts.map((point) => point.xIn);
+  const ys = pts.map((point) => point.yIn);
+  const xIn = Math.min(...xs);
+  const yIn = Math.min(...ys);
+  return {
+    xIn,
+    yIn,
+    widthIn: Math.max(MIN_SEGMENT_IN, Math.max(...xs) - xIn),
+    heightIn: Math.max(MIN_SEGMENT_IN, Math.max(...ys) - yIn),
+  };
+}
+
+export function geomPoints(geom: ShapeGeom): Point[] {
+  switch (geom.kind) {
+    case "line":
+    case "arrow":
+      return geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b];
+    case "polyline":
+      return [...geom.points];
+    case "rectangle":
+      return rectCorners(geom.a, geom.b);
+    case "circle":
+      return [
+        { xIn: geom.cx, yIn: geom.cy },
+        { xIn: geom.cx + geom.r, yIn: geom.cy },
+      ];
+    case "arc":
+      return [
+        { xIn: geom.cx, yIn: geom.cy },
+        { xIn: geom.cx + Math.cos(geom.startRad) * geom.r, yIn: geom.cy + Math.sin(geom.startRad) * geom.r },
+        { xIn: geom.cx + Math.cos(geom.endRad) * geom.r, yIn: geom.cy + Math.sin(geom.endRad) * geom.r },
+      ];
+  }
+}
+
+export function geomSegments(geom: ShapeGeom): [Point, Point][] {
+  if (geom.kind === "line" || geom.kind === "arrow") {
+    return geom.mid ? [[geom.a, geom.mid], [geom.mid, geom.b]] : [[geom.a, geom.b]];
+  }
+  if (geom.kind === "polyline") {
+    const segs: [Point, Point][] = [];
+    for (let i = 0; i < geom.points.length - 1; i += 1) {
+      const a = geom.points[i];
+      const b = geom.points[i + 1];
+      if (a && b) {
+        segs.push([a, b]);
+      }
+    }
+    if (geom.closed && geom.points.length >= 2) {
+      const first = geom.points[0];
+      const last = geom.points[geom.points.length - 1];
+      if (first && last) {
+        segs.push([last, first]);
+      }
+    }
+    return segs;
+  }
+  if (geom.kind === "rectangle") {
+    const corners = rectCorners(geom.a, geom.b);
+    return [
+      [corners[0]!, corners[1]!],
+      [corners[1]!, corners[2]!],
+      [corners[2]!, corners[3]!],
+      [corners[3]!, corners[0]!],
+    ];
+  }
+  return [];
+}
+
+export function rectCorners(a: Point, b: Point): [Point, Point, Point, Point] {
+  const x0 = Math.min(a.xIn, b.xIn);
+  const y0 = Math.min(a.yIn, b.yIn);
+  const x1 = Math.max(a.xIn, b.xIn);
+  const y1 = Math.max(a.yIn, b.yIn);
+  return [
+    { xIn: x0, yIn: y0 },
+    { xIn: x1, yIn: y0 },
+    { xIn: x1, yIn: y1 },
+    { xIn: x0, yIn: y1 },
+  ];
 }
 
 export function deviceBox(placement: {
@@ -99,15 +308,209 @@ export function requireViewportDrop(sheet: Sheet, xIn: number, yIn: number, labe
   return { xIn, yIn };
 }
 
+export function requireViewportPoint(sheet: Sheet, point: Point, label: string): Point {
+  return requireViewportDrop(sheet, point.xIn, point.yIn, label);
+}
+
+export function distanceToShape(point: Point, shape: Shape): number {
+  const geom = shape.geom;
+  if (geom.kind === "circle") {
+    return Math.abs(distance(point, { xIn: geom.cx, yIn: geom.cy }) - geom.r);
+  }
+  if (geom.kind === "arc") {
+    const on = nearestOnArc(point, geom.cx, geom.cy, geom.r, geom.startRad, geom.endRad);
+    return distance(point, on);
+  }
+  if (geom.kind === "rectangle" || (geom.kind === "polyline" && geom.closed)) {
+    const segs = geomSegments(geom);
+    const toStroke = Math.min(...segs.map(([a, b]) => projectDistance(point, a, b)));
+    if (pointInRectOrPoly(point, geom)) {
+      return Math.min(toStroke, 0);
+    }
+    return toStroke;
+  }
+  const segs = geomSegments(geom);
+  return Math.min(...segs.map(([a, b]) => projectDistance(point, a, b)));
+}
+
+function projectDistance(point: Point, a: Point, b: Point): number {
+  const dx = b.xIn - a.xIn;
+  const dy = b.yIn - a.yIn;
+  const len2 = dx * dx + dy * dy;
+  if (len2 < MIN_SEGMENT_IN * MIN_SEGMENT_IN) {
+    return distance(point, a);
+  }
+  const t = Math.min(1, Math.max(0, ((point.xIn - a.xIn) * dx + (point.yIn - a.yIn) * dy) / len2));
+  return distance(point, { xIn: a.xIn + dx * t, yIn: a.yIn + dy * t });
+}
+
+function pointInRectOrPoly(point: Point, geom: RectGeom | PolylineGeom): boolean {
+  const pts = geom.kind === "rectangle" ? rectCorners(geom.a, geom.b) : geom.points;
+  if (pts.length < 3) {
+    return false;
+  }
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i, i += 1) {
+    const a = pts[i];
+    const b = pts[j];
+    if (!a || !b) {
+      continue;
+    }
+    const crosses = a.yIn > point.yIn !== b.yIn > point.yIn;
+    if (crosses) {
+      const x = ((b.xIn - a.xIn) * (point.yIn - a.yIn)) / (b.yIn - a.yIn) + a.xIn;
+      if (point.xIn < x) {
+        inside = !inside;
+      }
+    }
+  }
+  return inside;
+}
+
+export function shapeHitsPoint(shape: Shape, point: Point, apertureIn: number): boolean {
+  return distanceToShape(point, shape) <= Math.max(apertureIn, shape.stroke.weightIn / 2 + 0.06);
+}
+
+export function scaleShape(shape: Shape, ratio: number): Shape {
+  const scalePoint = (point: Point, origin: Point): Point => ({
+    xIn: origin.xIn + (point.xIn - origin.xIn) * ratio,
+    yIn: origin.yIn + (point.yIn - origin.yIn) * ratio,
+  });
+  const box = geomBox(shape.geom);
+  const origin = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 };
+  const geom = shape.geom;
+  if (geom.kind === "line" || geom.kind === "arrow") {
+    const next = {
+      ...geom,
+      a: scalePoint(geom.a, origin),
+      b: scalePoint(geom.b, origin),
+      mid: geom.mid ? scalePoint(geom.mid, origin) : null,
+    };
+    return { ...shape, geom: next };
+  }
+  if (geom.kind === "polyline") {
+    return { ...shape, geom: { ...geom, points: geom.points.map((point) => scalePoint(point, origin)) } };
+  }
+  if (geom.kind === "rectangle") {
+    return { ...shape, geom: { ...geom, a: scalePoint(geom.a, origin), b: scalePoint(geom.b, origin) } };
+  }
+  if (geom.kind === "circle") {
+    return { ...shape, geom: { ...geom, cx: origin.xIn + (geom.cx - origin.xIn) * ratio, cy: origin.yIn + (geom.cy - origin.yIn) * ratio, r: geom.r * ratio } };
+  }
+  return {
+    ...shape,
+    geom: {
+      ...geom,
+      cx: origin.xIn + (geom.cx - origin.xIn) * ratio,
+      cy: origin.yIn + (geom.cy - origin.yIn) * ratio,
+      r: geom.r * ratio,
+    },
+  };
+}
+
+export function bendLineGeom(geom: LineGeom | ArrowGeom, mid: Point | null): LineGeom | ArrowGeom {
+  if (geom.kind === "line") {
+    return { ...geom, mid };
+  }
+  return { ...geom, mid };
+}
+
+export function circleFromConstruction(construction: CircleConstruction, points: readonly Point[]): CircleGeom {
+  if (construction === "radius") {
+    const center = points[0];
+    const rim = points[1];
+    if (!center || !rim) {
+      throw new Error("Circle radius needs a center and a point");
+    }
+    const r = distance(center, rim);
+    if (r < MIN_SEGMENT_IN) {
+      throw new Error("Circle is too small");
+    }
+    return { kind: "circle", cx: center.xIn, cy: center.yIn, r, construction };
+  }
+  if (construction === "diameter") {
+    const center = points[0];
+    const far = points[1];
+    if (!center || !far) {
+      throw new Error("Circle diameter needs a center and a point");
+    }
+    const r = distance(center, far) / 2;
+    if (r < MIN_SEGMENT_IN) {
+      throw new Error("Circle is too small");
+    }
+    return { kind: "circle", cx: center.xIn, cy: center.yIn, r, construction };
+  }
+  if (construction === "2point") {
+    const a = points[0];
+    const b = points[1];
+    if (!a || !b) {
+      throw new Error("2-point Circle needs two points");
+    }
+    const built = circleFrom2Points(a, b);
+    return { kind: "circle", ...built, construction };
+  }
+  const a = points[0];
+  const b = points[1];
+  const c = points[2];
+  if (!a || !b || !c) {
+    throw new Error("3-point Circle needs three points");
+  }
+  const built = circleFrom3Points(a, b, c);
+  return { kind: "circle", ...built, construction };
+}
+
+export function arcFromConstruction(construction: ArcConstruction, points: readonly Point[]): ArcGeom {
+  if (construction === "cse") {
+    const center = points[0];
+    const start = points[1];
+    const end = points[2];
+    if (!center || !start || !end) {
+      throw new Error("Arc needs a center, start, and end");
+    }
+    const r = distance(center, start);
+    if (r < MIN_SEGMENT_IN) {
+      throw new Error("Arc is too small");
+    }
+    if (samePoint(start, end)) {
+      throw new Error("Arc start and end are the same place");
+    }
+    const startRad = Math.atan2(start.yIn - center.yIn, start.xIn - center.xIn);
+    const endRad = Math.atan2(end.yIn - center.yIn, end.xIn - center.xIn);
+    if (sweepCcw(startRad, endRad) < 1e-6) {
+      throw new Error("Arc is too small");
+    }
+    return { kind: "arc", cx: center.xIn, cy: center.yIn, r, startRad, endRad, construction };
+  }
+  const a = points[0];
+  const b = points[1];
+  const c = points[2];
+  if (!a || !b || !c) {
+    throw new Error("3-point Arc needs three points");
+  }
+  const built = circleFrom3Points(a, b, c);
+  const startRad = Math.atan2(a.yIn - built.cy, a.xIn - built.cx);
+  const throughRad = Math.atan2(b.yIn - built.cy, b.xIn - built.cx);
+  const endRad = Math.atan2(c.yIn - built.cy, c.xIn - built.cx);
+  const ccw = sweepCcw(startRad, endRad);
+  const through = normalizeAngle(throughRad - normalizeAngle(startRad));
+  if (through <= ccw + 1e-9) {
+    return { kind: "arc", ...built, startRad, endRad, construction };
+  }
+  return { kind: "arc", ...built, startRad: endRad, endRad: startRad, construction };
+}
+
 export function dropTestShapeOn(sheet: Sheet, xIn: number, yIn: number): Sheet {
   const point = requireViewportDrop(sheet, xIn, yIn, "Shape");
+  const half = TEST_SHAPE_IN / 2;
   const shape: Shape = {
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
-    xIn: point.xIn - TEST_SHAPE_IN / 2,
-    yIn: point.yIn - TEST_SHAPE_IN / 2,
-    widthIn: TEST_SHAPE_IN,
-    heightIn: TEST_SHAPE_IN,
+    stroke: defaultStroke(),
+    geom: {
+      kind: "rectangle",
+      a: { xIn: point.xIn - half, yIn: point.yIn - half },
+      b: { xIn: point.xIn + half, yIn: point.yIn + half },
+    },
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }
@@ -119,13 +522,124 @@ export function deleteShapeOn(sheet: Sheet, shapeId: string): Sheet {
   return { ...sheet, shapes: sheet.shapes.filter((shape) => shape.id !== shapeId) };
 }
 
+function padBox(box: Box, pad: number): Box {
+  return {
+    xIn: box.xIn - pad,
+    yIn: box.yIn - pad,
+    widthIn: box.widthIn + pad * 2,
+    heightIn: box.heightIn + pad * 2,
+  };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseDash(value: unknown): readonly number[] {
+  if (value === undefined || value === null) {
+    return [];
+  }
+  if (!Array.isArray(value)) {
+    throw new Error("PLT Shape dash is invalid");
+  }
+  return value.map((item) => {
+    if (typeof item !== "number" || !Number.isFinite(item) || item < 0) {
+      throw new Error("PLT Shape dash is invalid");
+    }
+    return item;
+  });
+}
+
+function parseStroke(value: unknown): StrokeStyle {
+  if (!isRecord(value)) {
+    return defaultStroke();
+  }
+  return defaultStroke({
+    weightIn: typeof value.weightIn === "number" ? value.weightIn : DEFAULT_WEIGHT_IN,
+    dash: parseDash(value.dash),
+    color: typeof value.color === "string" ? value.color : "#16324f",
+  });
+}
+
+function parseHeads(value: unknown): Arrowheads {
+  if (!isRecord(value)) {
+    return defaultHeads();
+  }
+  return defaultHeads({
+    start: value.start === true,
+    end: value.end !== false,
+    sizeIn: typeof value.sizeIn === "number" ? value.sizeIn : DEFAULT_ARROW_IN,
+  });
+}
+
+function parseGeom(value: unknown): ShapeGeom {
+  if (!isRecord(value) || typeof value.kind !== "string") {
+    throw new Error("PLT Shape geometry is invalid");
+  }
+  if (value.kind === "line" || value.kind === "arrow") {
+    const a = requirePoint(value.a, "Shape start");
+    const b = requirePoint(value.b, "Shape end");
+    const mid = value.mid == null ? null : requirePoint(value.mid, "Shape bend");
+    if (value.kind === "arrow") {
+      return { kind: "arrow", a, b, mid, heads: parseHeads(value.heads) };
+    }
+    return { kind: "line", a, b, mid };
+  }
+  if (value.kind === "polyline") {
+    if (!Array.isArray(value.points) || value.points.length < 2) {
+      throw new Error("PLT polyline is invalid");
+    }
+    return {
+      kind: "polyline",
+      points: value.points.map((point, index) => requirePoint(point, `Polyline point ${index + 1}`)),
+      closed: value.closed === true,
+    };
+  }
+  if (value.kind === "rectangle") {
+    return { kind: "rectangle", a: requirePoint(value.a, "Rectangle corner"), b: requirePoint(value.b, "Rectangle corner") };
+  }
+  if (value.kind === "circle") {
+    const construction = value.construction;
+    if (construction !== "radius" && construction !== "diameter" && construction !== "2point" && construction !== "3point") {
+      throw new Error("PLT Circle construction is invalid");
+    }
+    return {
+      kind: "circle",
+      cx: requireFinite(value.cx as number, "Circle center X"),
+      cy: requireFinite(value.cy as number, "Circle center Y"),
+      r: requireFinite(value.r as number, "Circle radius"),
+      construction,
+    };
+  }
+  if (value.kind === "arc") {
+    const construction = value.construction;
+    if (construction !== "3point" && construction !== "cse") {
+      throw new Error("PLT Arc construction is invalid");
+    }
+    return {
+      kind: "arc",
+      cx: requireFinite(value.cx as number, "Arc center X"),
+      cy: requireFinite(value.cy as number, "Arc center Y"),
+      r: requireFinite(value.r as number, "Arc radius"),
+      startRad: requireFinite(value.startRad as number, "Arc start"),
+      endRad: requireFinite(value.endRad as number, "Arc end"),
+      construction,
+    };
+  }
+  throw new Error("PLT Shape geometry is invalid");
 }
 
 export function parseShape(value: unknown): Shape {
   if (!isRecord(value) || typeof value.id !== "string") {
     throw new Error("PLT Shape is invalid");
+  }
+  if (value.geom !== undefined) {
+    return {
+      id: value.id,
+      layerId: typeof value.layerId === "string" ? value.layerId : LAYER_SHAPES,
+      stroke: parseStroke(value.stroke),
+      geom: parseGeom(value.geom),
+    };
   }
   const xIn = value.xIn;
   const yIn = value.yIn;
@@ -148,10 +662,12 @@ export function parseShape(value: unknown): Shape {
   return {
     id: value.id,
     layerId: typeof value.layerId === "string" ? value.layerId : LAYER_SHAPES,
-    xIn,
-    yIn,
-    widthIn,
-    heightIn,
+    stroke: parseStroke(value.stroke),
+    geom: {
+      kind: "rectangle",
+      a: { xIn, yIn },
+      b: { xIn: xIn + widthIn, yIn: yIn + heightIn },
+    },
   };
 }
 
