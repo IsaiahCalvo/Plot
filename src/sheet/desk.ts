@@ -1317,8 +1317,13 @@ function bindUnderlay(input: {
       return;
     }
     const bendHit = event.target instanceof Element ? event.target.closest("[data-bend-handle]") : null;
-    if (bendHit instanceof SVGCircleElement && bendHit.dataset.bendHandle && !calibrateSession) {
-      bending = { shapeId: bendHit.dataset.bendHandle };
+    if (
+      bendHit instanceof Element &&
+      bendHit.getAttribute("data-bend-handle") &&
+      !calibrateSession &&
+      !isDrawTool(tool)
+    ) {
+      bending = { shapeId: bendHit.getAttribute("data-bend-handle")! };
       viewport.setPointerCapture(event.pointerId);
       event.preventDefault();
       event.stopPropagation();
@@ -1375,10 +1380,11 @@ function bindUnderlay(input: {
       return;
     }
     const shapeHit = event.target instanceof Element ? event.target.closest("[data-shape-id]") : null;
-    if (shapeHit instanceof HTMLElement && shapeHit.dataset.shapeId) {
+    const shapeId = shapeHit instanceof Element ? shapeHit.getAttribute("data-shape-id") : null;
+    if (shapeId && (input.tool ?? "select") === "select") {
       event.preventDefault();
       event.stopPropagation();
-      input.onSelectItems?.([{ kind: "shape", id: shapeHit.dataset.shapeId }]);
+      input.onSelectItems?.([{ kind: "shape", id: shapeId }]);
       return;
     }
     const deviceHit = event.target instanceof Element ? event.target.closest("[data-device-id]") : null;
