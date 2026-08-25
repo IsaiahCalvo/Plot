@@ -436,7 +436,15 @@ function bind(): void {
         if (!isDrawTool(tool)) {
           resetDrawSession();
         }
-        setStatus(tool === "erase" ? "Erase · click a Shape or Device" : isDrawTool(tool) ? toolLabel(tool) : "Select");
+        setStatus(
+          tool === "erase"
+            ? "Erase · click deletes · swipe carves Pen"
+            : tool === "trim"
+              ? "Trim · click the part to throw away"
+              : isDrawTool(tool)
+                ? toolLabel(tool)
+                : "Select",
+        );
         render();
       },
       onSelectItems: (items) => {
@@ -453,6 +461,15 @@ function bind(): void {
       },
       onEraseAt: (xIn, yIn) => {
         void eraseAt(xIn, yIn);
+      },
+      onPartialErase: (path) => {
+        void partialErase(path);
+      },
+      onTrimAt: (xIn, yIn) => {
+        void trimAt(xIn, yIn);
+      },
+      onEditShapeText: (shapeId, text) => {
+        void editShapeText(shapeId, text);
       },
       onGroup: () => {
         void groupPick();
@@ -1269,6 +1286,57 @@ async function eraseAt(xIn: number, yIn: number): Promise<void> {
   render();
 }
 
+async function partialErase(path: readonly { xIn: number; yIn: number }[]): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "partialErase", sheetId: state.selectedSheetId, path },
+    });
+    await persistOpen("Saved");
+    setStatus("Carved Pen");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not carve Pen", "error");
+  }
+  render();
+}
+
+async function trimAt(xIn: number, yIn: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "trimAt", sheetId: state.selectedSheetId, xIn, yIn },
+    });
+    await persistOpen("Saved");
+    setStatus("Trimmed");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not trim", "error");
+  }
+  render();
+}
+
+async function editShapeText(shapeId: string, text: string): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "editShapeText", sheetId: state.selectedSheetId, shapeId, text },
+    });
+    await persistOpen("Saved");
+    setStatus("Updated text");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not edit that text", "error");
+  }
+  render();
+}
+
 function toolLabel(tool: DeskTool): string {
   if (tool === "line") {
     return "Line · click two points · Shift 15°";
@@ -1290,6 +1358,24 @@ function toolLabel(tool: DeskTool): string {
   }
   if (tool === "arc") {
     return `Arc · ${state.arcConstruction === "cse" ? "center / start / end" : "3-point"}`;
+  }
+  if (tool === "pen") {
+    return "Pen · press and drag to ink";
+  }
+  if (tool === "freehand") {
+    return "Freehand · press and drag · release fits cubics";
+  }
+  if (tool === "cloud") {
+    return "Cloud · click two corners · scalloped revision cloud";
+  }
+  if (tool === "text") {
+    return "Text · click two corners, then type · not a Note";
+  }
+  if (tool === "callout") {
+    return "Callout · tip, then box · not a Note";
+  }
+  if (tool === "trim") {
+    return "Trim · click the part to throw away";
   }
   return "Select";
 }
@@ -1335,6 +1421,42 @@ function drawAction(commit: DrawCommit, sheetId: string): PlotAction {
   if (commit.type === "drawCircle") {
     return { type: "drawCircle", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke };
   }
+  if (commit.type === "drawPen") {
+    return { type: "drawPen", sheetId, points: commit.points, stroke: commit.stroke };
+  }
+  if (commit.type === "drawFreehand") {
+    return { type: "drawFreehand", sheetId, points: commit.points, stroke: commit.stroke };
+  }
+  if (commit.type === "drawCloud") {
+    return { type: "drawCloud", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
+  }
+  if (commit.type === "drawText") {
+    const xIn = Math.min(commit.a.xIn, commit.b.xIn);
+    const yIn = Math.min(commit.a.yIn, commit.b.yIn);
+    return {
+      type: "drawText",
+      sheetId,
+      origin: { xIn, yIn },
+      widthIn: Math.abs(commit.b.xIn - commit.a.xIn),
+      heightIn: Math.abs(commit.b.yIn - commit.a.yIn),
+      text: commit.text ?? "",
+      stroke: commit.stroke,
+    };
+  }
+  if (commit.type === "drawCallout") {
+    const xIn = Math.min(commit.a.xIn, commit.b.xIn);
+    const yIn = Math.min(commit.a.yIn, commit.b.yIn);
+    return {
+      type: "drawCallout",
+      sheetId,
+      tip: commit.tip,
+      origin: { xIn, yIn },
+      widthIn: Math.abs(commit.b.xIn - commit.a.xIn),
+      heightIn: Math.abs(commit.b.yIn - commit.a.yIn),
+      text: commit.text ?? "",
+      stroke: commit.stroke,
+    };
+  }
   return { type: "drawArc", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke };
 }
 
@@ -1356,6 +1478,21 @@ function savedShapeStatus(commit: DrawCommit): string {
   }
   if (commit.type === "drawCircle") {
     return `Drew a ${commit.construction} Circle`;
+  }
+  if (commit.type === "drawPen") {
+    return "Drew Pen ink";
+  }
+  if (commit.type === "drawFreehand") {
+    return "Drew a freehand curve";
+  }
+  if (commit.type === "drawCloud") {
+    return "Drew a Cloud";
+  }
+  if (commit.type === "drawText") {
+    return "Placed a text box";
+  }
+  if (commit.type === "drawCallout") {
+    return "Placed a Callout";
   }
   return commit.construction === "cse" ? "Drew a center/start/end Arc" : "Drew a 3-point Arc";
 }
@@ -1578,7 +1715,31 @@ function bindGlobalKeys(): void {
       event.preventDefault();
       resetDrawSession();
       state.tool = state.tool === "erase" ? "select" : "erase";
-      setStatus(state.tool === "erase" ? "Erase · click a Shape or Device" : "Select");
+      setStatus(state.tool === "erase" ? "Erase · click deletes · swipe carves Pen" : "Select");
+      render();
+      return;
+    }
+    if (event.key.toLowerCase() === "p" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      resetDrawSession();
+      state.tool = "pen";
+      setStatus(toolLabel("pen"));
+      render();
+      return;
+    }
+    if (event.key.toLowerCase() === "q" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      resetDrawSession();
+      state.tool = "cloud";
+      setStatus(toolLabel("cloud"));
+      render();
+      return;
+    }
+    if (event.key.toLowerCase() === "t" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      resetDrawSession();
+      state.tool = state.tool === "trim" ? "select" : "trim";
+      setStatus(state.tool === "trim" ? toolLabel("trim") : "Select");
       render();
       return;
     }

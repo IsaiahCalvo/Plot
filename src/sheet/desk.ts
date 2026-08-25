@@ -7,14 +7,18 @@ import { PX_PER_IN, centerScroll, contentPointUnderPointer, fitZoom, nextWheelZo
 import { bindLayersPanel, renderLayersPanelHtml } from "./layers-panel.ts";
 import {
   addDrawPoint,
+  appendStreamPoint,
   cancelDraw,
   currentDrawSession,
   drawHint,
   ensureDrawSession,
   finishDraw,
+  isClickDrawTool,
   isDrawTool,
+  isStreamTool,
   paintDrawOverlay,
   renderDrawOverlayHtml,
+  renderTextLayerHtml,
   resetDrawSession,
   resolveDrawPoint,
   type DrawCommit,
@@ -110,7 +114,7 @@ export function renderDeskHtml(input: {
   });
   const drawLine = isDrawTool(tool) ? drawHint(tool, currentDrawSession()?.points.length ?? 0) : "";
   const focusHint =
-    tool === "erase"
+    tool === "erase" || tool === "trim"
       ? pickHint(tool, false)
       : drawLine
         ? drawLine
@@ -155,6 +159,11 @@ export function renderDeskHtml(input: {
                 selection: input.document.selection,
                 pxPerIn: PX_PER_IN,
                 zoom: cameraFor(input.sheet.id).zoom,
+              })}
+              ${renderTextLayerHtml({
+                sheet: input.sheet,
+                selection: input.document.selection,
+                pxPerIn: PX_PER_IN,
               })}
               ${renderMarkerLayerHtml({
                 sheet: input.sheet,
@@ -460,6 +469,9 @@ export function bindDesk(input: {
   onSelectCrossing?: (x0: number, y0: number, x1: number, y1: number) => void;
   onSelectLasso?: (points: readonly ScalePoint[]) => void;
   onEraseAt?: (xIn: number, yIn: number) => void;
+  onPartialErase?: (path: readonly { xIn: number; yIn: number }[]) => void;
+  onTrimAt?: (xIn: number, yIn: number) => void;
+  onEditShapeText?: (shapeId: string, text: string) => void;
   onDropShape?: (xIn: number, yIn: number) => void;
   onGroup?: () => void;
   onUngroup?: () => void;
@@ -796,6 +808,9 @@ export function bindDesk(input: {
     onSelectCrossing: input.onSelectCrossing,
     onSelectLasso: input.onSelectLasso,
     onEraseAt: input.onEraseAt,
+    onPartialErase: input.onPartialErase,
+    onTrimAt: input.onTrimAt,
+    onEditShapeText: input.onEditShapeText,
     onDropShape: input.onDropShape,
     onResizeDevice: input.onResizeDevice,
     onResizeBlock: input.onResizeBlock,
@@ -858,7 +873,7 @@ export function bindDesk(input: {
   input.root.querySelectorAll<HTMLButtonElement>("[data-desk-tool]").forEach((button) => {
     button.addEventListener("click", () => {
       const tool = button.dataset.deskTool;
-      if (tool === "select" || tool === "erase" || isDrawTool(tool ?? "")) {
+      if (tool === "select" || tool === "erase" || tool === "trim" || isDrawTool(tool ?? "")) {
         if (tool !== input.tool) {
           resetDrawSession();
         }
@@ -941,6 +956,9 @@ function bindUnderlay(input: {
   onSelectCrossing?: (x0: number, y0: number, x1: number, y1: number) => void;
   onSelectLasso?: (points: readonly ScalePoint[]) => void;
   onEraseAt?: (xIn: number, yIn: number) => void;
+  onPartialErase?: (path: readonly ScalePoint[]) => void;
+  onTrimAt?: (xIn: number, yIn: number) => void;
+  onEditShapeText?: (shapeId: string, text: string) => void;
   onDropShape?: (xIn: number, yIn: number) => void;
   onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number) => void;
   onResizeBlock?: (blockId: string, widthIn: number, heightIn: number) => void;
@@ -1119,6 +1137,8 @@ function bindUnderlay(input: {
     null;
   let bending: { shapeId: string } | null = null;
   let shiftHeld = false;
+  let streaming = false;
+  let eraseSwipe: ScalePoint[] | null = null;
 
   const devices = input.document?.devices ?? [];
   const tool = input.tool ?? "select";
@@ -1144,6 +1164,14 @@ function bindUnderlay(input: {
 
   const commitDraw = (commit: DrawCommit | "pending" | "close-polygon" | null): void => {
     if (commit && commit !== "pending" && commit !== "close-polygon") {
+      if (commit.type === "drawText" && !commit.text) {
+        askShapeText("Text box", "", (text) => input.onDraw?.({ ...commit, text }));
+        return;
+      }
+      if (commit.type === "drawCallout" && !commit.text) {
+        askShapeText("Callout", "", (text) => input.onDraw?.({ ...commit, text }));
+        return;
+      }
       input.onDraw?.(commit);
       if (isDrawTool(tool)) {
         ensureDrawSession({
@@ -1156,6 +1184,50 @@ function bindUnderlay(input: {
       }
     }
     refreshDraw();
+  };
+
+  const askShapeText = (title: string, seed: string, onDone: (text: string) => void): void => {
+    input.root.querySelector("[data-shape-text-dialog]")?.remove();
+    const dialog = document.createElement("div");
+    dialog.innerHTML = `
+      <div class="dialog-backdrop" data-shape-text-dialog>
+        <div class="dialog" role="dialog" aria-modal="true">
+          <h2>${title}</h2>
+          <p>Free text in the Viewport. This is not a numbered Note.</p>
+          <label>Text
+            <textarea data-shape-text-field rows="4">${seed.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</textarea>
+          </label>
+          <div class="dialog-actions">
+            <button type="button" data-shape-text-apply>Place</button>
+            <button type="button" class="secondary" data-shape-text-cancel>Cancel</button>
+          </div>
+        </div>
+      </div>`;
+    const node = dialog.firstElementChild;
+    if (!(node instanceof HTMLElement)) {
+      return;
+    }
+    input.root.append(node);
+    const field = node.querySelector<HTMLTextAreaElement>("[data-shape-text-field]");
+    field?.focus();
+    const close = (): void => node.remove();
+    node.querySelector("[data-shape-text-apply]")?.addEventListener("click", () => {
+      const text = field?.value ?? "";
+      close();
+      onDone(text);
+    });
+    node.querySelector("[data-shape-text-cancel]")?.addEventListener("click", () => close());
+    node.addEventListener("click", (event) => {
+      if (event.target === node) {
+        close();
+      }
+    });
+    field?.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+      }
+    });
   };
 
   input.desk.addEventListener("keydown", (event) => {
@@ -1353,7 +1425,30 @@ function bindUnderlay(input: {
       event.stopPropagation();
       return;
     }
-    if (isDrawTool(tool) && !calibrateSession && !input.pendingBlockId && !input.pendingMarkerNoteId) {
+    if (isStreamTool(tool) && !calibrateSession && !input.pendingBlockId && !input.pendingMarkerNoteId) {
+      const raw = pointFromEvent(event);
+      const view = viewportBoxInches(input.sheet);
+      if (raw.xIn < 0 || raw.yIn < 0 || raw.xIn > view.w || raw.yIn > view.h) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      ensureDrawSession({
+        sheetId: input.sheet.id,
+        tool,
+        circle: input.circleConstruction ?? "radius",
+        arc: input.arcConstruction ?? "3point",
+        stroke: input.stroke ?? defaultStroke(),
+      });
+      streaming = true;
+      addDrawPoint(raw);
+      viewport.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      event.stopPropagation();
+      refreshDraw();
+      return;
+    }
+    if (isClickDrawTool(tool) && !calibrateSession && !input.pendingBlockId && !input.pendingMarkerNoteId) {
       if (event.detail >= 2 && (tool === "polyline" || tool === "polygon")) {
         commitDraw(finishDraw());
         event.preventDefault();
@@ -1391,16 +1486,48 @@ function bindUnderlay(input: {
       !(event.target instanceof Element && event.target.closest("[data-resize-handle]"))
     ) {
       const point = pointFromEvent(event);
+      eraseSwipe = [point];
+      viewport.setPointerCapture(event.pointerId);
       event.preventDefault();
       event.stopPropagation();
-      input.onEraseAt?.(point.xIn, point.yIn);
       return;
+    }
+    if (
+      input.tool === "trim" &&
+      !calibrateSession &&
+      !input.pendingBlockId &&
+      !input.pendingMarkerNoteId
+    ) {
+      const point = pointFromEvent(event);
+      event.preventDefault();
+      event.stopPropagation();
+      input.onTrimAt?.(point.xIn, point.yIn);
+      return;
+    }
+    const textHit = event.target instanceof Element ? event.target.closest("[data-text-shape]") : null;
+    if (textHit instanceof HTMLElement && textHit.dataset.textShape && event.detail >= 2 && (input.tool ?? "select") === "select") {
+      const shape = input.sheet.shapes.find((item) => item.id === textHit.dataset.textShape);
+      if (shape && (shape.geom.kind === "text" || shape.geom.kind === "callout")) {
+        event.preventDefault();
+        event.stopPropagation();
+        askShapeText(shape.geom.kind === "callout" ? "Edit Callout" : "Edit text box", shape.geom.text, (text) => {
+          input.onEditShapeText?.(shape.id, text);
+        });
+        return;
+      }
     }
     const markerHit = event.target instanceof Element ? event.target.closest("[data-marker-id]") : null;
     if (markerHit instanceof HTMLElement && markerHit.dataset.markerId) {
       event.preventDefault();
       event.stopPropagation();
       input.onSelectMarker?.(markerHit.dataset.markerId);
+      return;
+    }
+    const textSelect = event.target instanceof Element ? event.target.closest("[data-text-shape]") : null;
+    if (textSelect instanceof HTMLElement && textSelect.dataset.textShape && (input.tool ?? "select") === "select") {
+      event.preventDefault();
+      event.stopPropagation();
+      input.onSelectItems?.([{ kind: "shape", id: textSelect.dataset.textShape }]);
       return;
     }
     const shapeHit = event.target instanceof Element ? event.target.closest("[data-shape-id]") : null;
@@ -1532,7 +1659,16 @@ function bindUnderlay(input: {
       }
       return;
     }
-    if (isDrawTool(tool) && !calibrateSession) {
+    if (streaming && isStreamTool(tool) && !calibrateSession) {
+      appendStreamPoint(pointFromEvent(event));
+      refreshDraw();
+      return;
+    }
+    if (eraseSwipe) {
+      eraseSwipe = [...eraseSwipe, pointFromEvent(event)];
+      return;
+    }
+    if (isClickDrawTool(tool) && !calibrateSession) {
       resolveDrawPoint({
         cursor: pointFromEvent(event),
         sheet: input.sheet,
@@ -1599,6 +1735,27 @@ function bindUnderlay(input: {
   });
 
   const endNudge = (event?: PointerEvent): void => {
+    if (streaming) {
+      streaming = false;
+      commitDraw(finishDraw());
+      return;
+    }
+    if (eraseSwipe) {
+      const path = eraseSwipe;
+      eraseSwipe = null;
+      if (path.length >= 2) {
+        const travel = Math.hypot(path[path.length - 1]!.xIn - path[0]!.xIn, path[path.length - 1]!.yIn - path[0]!.yIn);
+        if (travel > 0.08 || path.length > 4) {
+          input.onPartialErase?.(path);
+          return;
+        }
+      }
+      const start = path[0];
+      if (start) {
+        input.onEraseAt?.(start.xIn, start.yIn);
+      }
+      return;
+    }
     if (bending && event) {
       const point = pointFromEvent(event);
       input.onBendShape?.(bending.shapeId, point);

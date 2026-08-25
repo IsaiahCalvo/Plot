@@ -5,22 +5,25 @@ import type { PlotSelection, Sheet } from "../document/model.ts";
 import { selectionItems } from "../document/select.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { snapPoint, type SnapHit } from "../document/snap.ts";
-import {
-  arcFromConstruction,
-  circleFromConstruction,
-  DEFAULT_ARROW_IN,
-  DEFAULT_WEIGHT_IN,
-  defaultStroke,
-  geomSegments,
-  type ArcConstruction,
-  type CircleConstruction,
-  type Shape,
-  type StrokeStyle,
-} from "../document/shapes.ts";
+import { calloutAnchor, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments } from "../document/shapes.ts";
+import { arcFromConstruction, circleFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type StrokeStyle } from "../document/shapes.ts";
+import { cloudOutline } from "../document/cloud.ts";
 import { PX_PER_IN } from "./camera.ts";
 
-export type DrawTool = "line" | "arrow" | "polyline" | "polygon" | "rectangle" | "circle" | "arc";
-export type DeskTool = "select" | "erase" | DrawTool;
+export type DrawTool =
+  | "line"
+  | "arrow"
+  | "polyline"
+  | "polygon"
+  | "rectangle"
+  | "circle"
+  | "arc"
+  | "pen"
+  | "freehand"
+  | "cloud"
+  | "text"
+  | "callout";
+export type DeskTool = "select" | "erase" | "trim" | DrawTool;
 
 export const DRAW_TOOLS: readonly DrawTool[] = [
   "line",
@@ -30,6 +33,25 @@ export const DRAW_TOOLS: readonly DrawTool[] = [
   "rectangle",
   "circle",
   "arc",
+  "pen",
+  "freehand",
+  "cloud",
+  "text",
+  "callout",
+];
+
+export const STREAM_TOOLS: readonly DrawTool[] = ["pen", "freehand"];
+export const CLICK_DRAW_TOOLS: readonly DrawTool[] = [
+  "line",
+  "arrow",
+  "polyline",
+  "polygon",
+  "rectangle",
+  "circle",
+  "arc",
+  "cloud",
+  "text",
+  "callout",
 ];
 
 export type DrawCommit =
@@ -39,7 +61,12 @@ export type DrawCommit =
   | { readonly type: "drawPolygon"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
   | { readonly type: "drawRectangle"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
   | { readonly type: "drawCircle"; readonly construction: CircleConstruction; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
-  | { readonly type: "drawArc"; readonly construction: ArcConstruction; readonly points: readonly Point[]; readonly stroke: StrokeStyle };
+  | { readonly type: "drawArc"; readonly construction: ArcConstruction; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
+  | { readonly type: "drawPen"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
+  | { readonly type: "drawFreehand"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
+  | { readonly type: "drawCloud"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
+  | { readonly type: "drawText"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly text?: string }
+  | { readonly type: "drawCallout"; readonly tip: Point; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly text?: string };
 
 type DrawSession = {
   sheetId: string;
@@ -65,6 +92,14 @@ export function resetDrawSession(): void {
 
 export function isDrawTool(tool: string): tool is DrawTool {
   return (DRAW_TOOLS as readonly string[]).includes(tool);
+}
+
+export function isStreamTool(tool: string): tool is "pen" | "freehand" {
+  return (STREAM_TOOLS as readonly string[]).includes(tool);
+}
+
+export function isClickDrawTool(tool: string): boolean {
+  return (CLICK_DRAW_TOOLS as readonly string[]).includes(tool);
 }
 
 function escapeAttr(value: string): string {
@@ -109,6 +144,11 @@ export function renderDrawToolsHtml(input: {
       ${btn("rectangle", "Rectangle")}
       ${btn("circle", "Circle")}
       ${btn("arc", "Arc")}
+      ${btn("pen", "Pen", "P")}
+      ${btn("freehand", "Freehand")}
+      ${btn("cloud", "Cloud", "Q")}
+      ${btn("text", "Text")}
+      ${btn("callout", "Callout")}
     </div>
     ${
       drawActive
@@ -168,6 +208,21 @@ export function drawHint(tool: DeskTool, pending: number): string {
   }
   if (tool === "arc") {
     return pending ? "Arc · Click the next construction point · Esc cancels" : "Arc · 3-point or center/start/end";
+  }
+  if (tool === "pen") {
+    return pending ? "Pen · Drag to ink · Release finishes · Esc cancels" : "Pen · Press and drag to ink · Esc cancels";
+  }
+  if (tool === "freehand") {
+    return pending ? "Freehand · Drag · Release fits cubics · Esc cancels" : "Freehand · Press and drag · Release fits a curve";
+  }
+  if (tool === "cloud") {
+    return pending ? "Cloud · Click the opposite corner · Esc cancels" : "Cloud · Click two corners for a revision cloud";
+  }
+  if (tool === "text") {
+    return pending ? "Text · Click the opposite corner · Esc cancels" : "Text · Click two corners, then type · Not a Note";
+  }
+  if (tool === "callout") {
+    return pending ? "Callout · Next click · Esc cancels" : "Callout · Tip, then the text box · Not a Note";
   }
   return "";
 }
@@ -241,7 +296,7 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
   } else if (geom.kind === "circle") {
     visible = `<circle ${attrs} cx="${geom.cx * px}" cy="${geom.cy * px}" r="${geom.r * px}" />`;
     extras = `<circle ${hit} cx="${geom.cx * px}" cy="${geom.cy * px}" r="${geom.r * px}" />`;
-  } else {
+  } else if (geom.kind === "arc") {
     const start = { xIn: geom.cx + Math.cos(geom.startRad) * geom.r, yIn: geom.cy + Math.sin(geom.startRad) * geom.r };
     const end = { xIn: geom.cx + Math.cos(geom.endRad) * geom.r, yIn: geom.cy + Math.sin(geom.endRad) * geom.r };
     let sweep = geom.endRad - geom.startRad;
@@ -252,8 +307,48 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     const d = `M${start.xIn * px} ${start.yIn * px} A${geom.r * px} ${geom.r * px} 0 ${large} 1 ${end.xIn * px} ${end.yIn * px}`;
     visible = `<path ${attrs} d="${d}" />`;
     extras = `<path ${hit} d="${d}" />`;
+  } else if (geom.kind === "pen") {
+    const d = pathFromPoints(geom.points, px, false);
+    visible = `<path ${attrs} d="${d}" />`;
+    extras = `<path ${hit} d="${d}" />`;
+  } else if (geom.kind === "curve") {
+    const d = cubicPath(geom.cubics, px);
+    visible = `<path ${attrs} d="${d}" />`;
+    extras = `<path ${hit} d="${d}" />`;
+  } else if (geom.kind === "cloud") {
+    const d = pathFromPoints(cloudOutline(geom.a, geom.b), px, true);
+    visible = `<path ${attrs} d="${d}" />`;
+    extras = `<path ${hit} d="${d}" />`;
+  } else if (geom.kind === "text" || geom.kind === "callout") {
+    const x = geom.origin.xIn * px;
+    const y = geom.origin.yIn * px;
+    const w = geom.widthIn * px;
+    const h = geom.heightIn * px;
+    visible = `<rect ${attrs} x="${x}" y="${y}" width="${w}" height="${h}" />`;
+    extras = `<rect ${hit} x="${x}" y="${y}" width="${w}" height="${h}" />`;
+    if (geom.kind === "callout") {
+      const anchor = calloutAnchor(geom);
+      const leader = `M${geom.tip.xIn * px} ${geom.tip.yIn * px} L${anchor.xIn * px} ${anchor.yIn * px}`;
+      extras += `<path ${hit} d="${leader}" />`;
+      extras += `<path ${attrs} d="${leader}" />`;
+      extras += arrowHead(anchor, geom.tip, DEFAULT_ARROW_IN, px, shape.stroke.color, zoom);
+    }
   }
   return `<g class="shape-mark ${selected ? "is-selected" : ""}" data-shape-id="${escapeAttr(shape.id)}">${extras}${visible}</g>`;
+}
+
+function cubicPath(cubics: readonly { p0: Point; c1: Point; c2: Point; p1: Point }[], px: number): string {
+  if (cubics.length === 0) {
+    return "";
+  }
+  const first = cubics[0]!;
+  const parts = [`M${first.p0.xIn * px} ${first.p0.yIn * px}`];
+  for (const cubic of cubics) {
+    parts.push(
+      `C${cubic.c1.xIn * px} ${cubic.c1.yIn * px} ${cubic.c2.xIn * px} ${cubic.c2.yIn * px} ${cubic.p1.xIn * px} ${cubic.p1.yIn * px}`,
+    );
+  }
+  return parts.join(" ");
 }
 
 export function renderShapeLayerHtml(input: {
@@ -276,18 +371,45 @@ export function renderShapeLayerHtml(input: {
   return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${marks}</svg>`;
 }
 
+export function renderTextLayerHtml(input: {
+  sheet: Sheet;
+  selection: PlotSelection;
+  pxPerIn: number;
+}): string {
+  const selected = new Set(
+    selectionItems(input.selection)
+      .filter((item) => item.kind === "shape")
+      .map((item) => item.id),
+  );
+  const boxes = input.sheet.shapes
+    .filter((shape) => (shape.geom.kind === "text" || shape.geom.kind === "callout") && !isLayerHidden(input.sheet.layerStates, shape.layerId))
+    .map((shape) => {
+      if (shape.geom.kind !== "text" && shape.geom.kind !== "callout") {
+        return "";
+      }
+      const geom = shape.geom;
+      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}" data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px"><div class="shape-text-body">${escapeHtml(geom.text)}</div></div>`;
+    })
+    .join("");
+  return `<div class="text-layer" data-text-layer>${boxes}</div>`;
+}
+
+function escapeHtml(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
 export function renderDrawOverlayHtml(): string {
   return `<svg class="draw-overlay" data-draw-overlay viewBox="0 0 1 1" aria-hidden="true"></svg>`;
 }
 
 function neededPoints(session: DrawSession): number {
-  if (session.tool === "polyline" || session.tool === "polygon") {
+  if (session.tool === "polyline" || session.tool === "polygon" || session.tool === "pen" || session.tool === "freehand") {
     return Number.POSITIVE_INFINITY;
   }
   if (session.tool === "circle") {
     return session.circle === "3point" ? 3 : 2;
   }
-  if (session.tool === "arc") {
+  if (session.tool === "arc" || session.tool === "callout") {
     return 3;
   }
   return 2;
@@ -320,8 +442,28 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
       layerId: "layer-shapes",
       stroke,
       geom:
-        live.tool === "rectangle"
-          ? { kind: "rectangle", a: pts[0]!, b: pts[1]! }
+        live.tool === "rectangle" || live.tool === "cloud" || live.tool === "text"
+          ? live.tool === "cloud"
+            ? { kind: "cloud", a: pts[0]!, b: pts[1]! }
+            : live.tool === "text"
+              ? { kind: "text", origin: { xIn: Math.min(pts[0]!.xIn, pts[1]!.xIn), yIn: Math.min(pts[0]!.yIn, pts[1]!.yIn) }, widthIn: Math.abs(pts[1]!.xIn - pts[0]!.xIn) || 0.4, heightIn: Math.abs(pts[1]!.yIn - pts[0]!.yIn) || 0.3, text: "" }
+              : { kind: "rectangle", a: pts[0]!, b: pts[1]! }
+          : live.tool === "callout" && pts.length >= 2
+            ? {
+                kind: "callout",
+                tip: pts[0]!,
+                origin: {
+                  xIn: Math.min(pts[1]!.xIn, (pts[2] ?? pts[1]!).xIn),
+                  yIn: Math.min(pts[1]!.yIn, (pts[2] ?? pts[1]!).yIn),
+                },
+                widthIn: Math.abs((pts[2] ?? { xIn: pts[1]!.xIn + 2.4, yIn: pts[1]!.yIn }).xIn - pts[1]!.xIn) || 2.4,
+                heightIn: Math.abs((pts[2] ?? { xIn: pts[1]!.xIn, yIn: pts[1]!.yIn + 0.85 }).yIn - pts[1]!.yIn) || 0.85,
+                text: "",
+              }
+          : live.tool === "pen"
+            ? { kind: "pen", points: pts }
+            : live.tool === "freehand"
+              ? { kind: "polyline", points: pts, closed: false }
           : live.tool === "circle" && pts.length >= neededPoints(live)
             ? circlePreview(live, pts)
             : live.tool === "arc" && pts.length >= 3
@@ -503,6 +645,31 @@ export function finishDraw(): DrawCommit | null {
     resetDrawSession();
     return commit;
   }
+  if (tool === "pen" && pts.length >= 2) {
+    const commit = { type: "drawPen" as const, points: pts, stroke };
+    resetDrawSession();
+    return commit;
+  }
+  if (tool === "freehand" && pts.length >= 2) {
+    const commit = { type: "drawFreehand" as const, points: pts, stroke };
+    resetDrawSession();
+    return commit;
+  }
+  if (tool === "cloud" && pts[0] && pts[1]) {
+    const commit = { type: "drawCloud" as const, a: pts[0], b: pts[1], stroke };
+    resetDrawSession();
+    return commit;
+  }
+  if (tool === "text" && pts[0] && pts[1]) {
+    const commit = { type: "drawText" as const, a: pts[0], b: pts[1], stroke };
+    resetDrawSession();
+    return commit;
+  }
+  if (tool === "callout" && pts[0] && pts[1] && pts[2]) {
+    const commit = { type: "drawCallout" as const, tip: pts[0], a: pts[1], b: pts[2], stroke };
+    resetDrawSession();
+    return commit;
+  }
   return null;
 }
 
@@ -531,6 +698,19 @@ export function lineEndpoints(shape: Shape): { a: Point; b: Point } | null {
     return null;
   }
   return { a: shape.geom.a, b: shape.geom.b };
+}
+
+export function appendStreamPoint(point: Point): void {
+  if (!session || (session.tool !== "pen" && session.tool !== "freehand")) {
+    return;
+  }
+  const last = session.points[session.points.length - 1];
+  if (last && samePoint(last, point, 0.02)) {
+    session.cursor = point;
+    return;
+  }
+  session.points = [...session.points, point];
+  session.cursor = point;
 }
 
 export { geomSegments, DEFAULT_WEIGHT_IN };

@@ -71,6 +71,7 @@ export function renderDeskToolsHtml(input: {
     <div class="desk-tools" data-desk-tools>
       <button type="button" class="${input.tool === "select" ? "" : "secondary"}" data-desk-tool="select" aria-pressed="${input.tool === "select" ? "true" : "false"}">Select <kbd>V</kbd></button>
       <button type="button" class="${input.tool === "erase" ? "" : "secondary"}" data-desk-tool="erase" aria-pressed="${input.tool === "erase" ? "true" : "false"}">Erase <kbd>E</kbd></button>
+      <button type="button" class="${input.tool === "trim" ? "" : "secondary"}" data-desk-tool="trim" aria-pressed="${input.tool === "trim" ? "true" : "false"}">Trim <kbd>T</kbd></button>
       ${renderDrawToolsHtml({
         tool: input.tool,
         circle: input.circle ?? "radius",
@@ -193,7 +194,10 @@ export function paintPickOverlay(
 
 export function pickHint(tool: DeskTool, pendingCorner: boolean): string {
   if (tool === "erase") {
-    return "Erase · Click a Shape or Device · Esc returns to Select";
+    return "Erase · Click deletes a Shape or Device · Swipe carves Pen only · Esc returns to Select";
+  }
+  if (tool === "trim") {
+    return "Trim · Click the part of a Shape to throw away · Esc returns to Select";
   }
   if (isDrawTool(tool)) {
     return drawHint(tool, 0);
@@ -201,7 +205,7 @@ export function pickHint(tool: DeskTool, pendingCorner: boolean): string {
   if (pendingCorner) {
     return "Select · Click the other corner · Left-to-right is Window · Right-to-left is Crossing · Drag is Lasso";
   }
-  return "Select · Click-click Window or Crossing · Click-drag Lasso · Ctrl+G Group · V Select · L Line · A Arrow · E Erase";
+  return "Select · Click-click Window or Crossing · Click-drag Lasso · Ctrl+G Group · V Select · L Line · A Arrow · P Pen · Q Cloud · T Trim · E Erase";
 }
 
 export type { Group, PickItem };

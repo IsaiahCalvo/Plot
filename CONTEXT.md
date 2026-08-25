@@ -35,8 +35,22 @@ _Avoid_: job number, project number, proposal number, quote number, contract num
 
 **Stencil**: the library of Blocks in the left rail. Includes a Visio stencil file when we import one.
 
-**Shape**: a drawn thing on the Sheet that is not a Device. No tag. Not on the Schedule. Lives in the Viewport with Underlay, Devices, and Markers.
-_Avoid_: annotation, revision cloud, Block geometry.
+**Shape**: a drawn thing on the Sheet that is not a Device. No tag. Not on the Schedule. Lives in the Viewport with Underlay, Devices, and Markers. Pen stroke, freehand curve, Cloud, Callout, and text box are Shapes.
+_Avoid_: annotation, Block geometry.
+
+**Pen**: ink in the Viewport. A Shape. Partial erase carves it. Entire-object erase and Delete still remove it.
+
+**Partial erase**: a swipe that carves Pen only. A swipe across a Line or a Device must not destroy it.
+
+**Freehand**: Takeoff-style curve. Stream points, fit cubics. A vector Shape you can Trim. No hotkey.
+
+**Cloud**: scalloped revision-cloud outline around an area. A Shape, not a Marker. Not a Puff.
+
+**Text box**: free text in the Viewport. Not a numbered Note.
+
+**Callout**: leader plus text in the Viewport. Not a numbered Note and not a Marker.
+
+**Trim**: cut a vector Shape at intersections with other Shapes. Pick the part to throw away. Does not cut Devices, title block, Notes, or Underlay.
 
 **Polygon**: a closed polyline. Not an AutoCAD POLYGON n-gon.
 
@@ -70,4 +84,4 @@ _Avoid_: annotation, revision cloud, Block geometry.
 
 **Resize**: drag is this Device. Right-click can resize that Block on this sheet, or everything on this sheet by ratio. Title block, notes, and Underlay do not follow.
 
-_Avoid_: drawing (too vague), annotation (that is Survey), pin (that is Walkthrough), takeoff (that is measuring), callout, key (not on a plan Sheet), revision cloud (that is the later Cloud tool).
+_Avoid_: drawing (too vague), annotation (that is Survey), pin (that is Walkthrough), takeoff (that is measuring), key (not on a plan Sheet).

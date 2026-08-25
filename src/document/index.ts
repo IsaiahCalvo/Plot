@@ -97,7 +97,12 @@ export {
   deviceBox,
   shapeBox,
   defaultStroke,
+  calloutAnchor,
 } from "./shapes.ts";
+
+export { fitCubics, flattenCubics, ERASE_RADIUS_IN, MIN_INK_IN } from "./ink.ts";
+export { cloudOutline, MIN_CLOUD_IN } from "./cloud.ts";
+export { DEFAULT_TEXT_WIDTH_IN, DEFAULT_TEXT_HEIGHT_IN } from "./draw.ts";
 
 export {
   constrainSegmentTo15,

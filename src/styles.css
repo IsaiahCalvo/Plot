@@ -539,7 +539,13 @@ body {
 .desk[data-tool="polygon"],
 .desk[data-tool="rectangle"],
 .desk[data-tool="circle"],
-.desk[data-tool="arc"] {
+.desk[data-tool="arc"],
+.desk[data-tool="pen"],
+.desk[data-tool="freehand"],
+.desk[data-tool="cloud"],
+.desk[data-tool="text"],
+.desk[data-tool="callout"],
+.desk[data-tool="trim"] {
   cursor: crosshair;
 }
 
@@ -600,6 +606,35 @@ body {
 
 .shape-mark.is-selected .shape-stroke {
   filter: drop-shadow(0 0 2px #1f4e79);
+}
+
+.text-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.shape-text {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 0.12in 0.1in;
+  overflow: hidden;
+  pointer-events: auto;
+  background: rgba(251, 250, 247, 0.94);
+  color: #16324f;
+  font: 700 14px/1.25 "Segoe UI", system-ui, sans-serif;
+}
+
+.shape-text-body {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.shape-text.is-selected {
+  outline: 2px solid #1f4e79;
+  outline-offset: 1px;
 }
 
 .bend-handle {
@@ -872,6 +907,13 @@ body {
   margin: 0 0 0.85rem;
   color: var(--muted);
   font-size: 0.88rem;
+}
+
+.dialog textarea {
+  width: 100%;
+  min-height: 5.5rem;
+  resize: vertical;
+  font: 1rem/1.35 "Segoe UI", system-ui, sans-serif;
 }
 
 .dialog-actions {
@@ -1692,5 +1734,10 @@ button.secondary {
 
   .dialog-actions button {
     flex: 1 1 8rem;
+  }
+
+  .shape-text {
+    font-size: 12px;
+    padding: 0.08in 0.08in;
   }
 }
