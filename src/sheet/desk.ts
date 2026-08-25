@@ -583,6 +583,10 @@ export function bindDesk(input: {
       });
       return;
     }
+    if (isPatchingSheet(sheet) && (mode === "sheet" || mode === "viewport")) {
+      fitBox({ x: 0.28, y: 0.22, w: 11.2, h: 7.1 });
+      return;
+    }
     if (mode === "viewport") {
       fitBox(viewportBoxInches(sheet));
       return;

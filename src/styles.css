@@ -418,9 +418,15 @@ body {
 }
 
 .schedule-table.patching-table {
-  min-width: 72rem;
+  min-width: 58rem;
   font-family: "Arial Narrow", Arial, sans-serif;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
+}
+
+.schedule-table.patching-table input {
+  min-width: 0;
+  width: 100%;
+  font: inherit;
 }
 
 .schedule-table th,
@@ -2037,7 +2043,7 @@ button.secondary {
   }
 
   .schedule-table.patching-table {
-    min-width: 58rem;
+    min-width: 48rem;
   }
 
   .schedule-table th:first-child,

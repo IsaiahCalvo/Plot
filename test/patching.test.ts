@@ -249,6 +249,30 @@ describe("Patching Survey disagreement", () => {
     });
     expect(taken.devices[0]?.patch.ip).toBe("10.0.0.10");
   });
+
+  it("honors keep-mine even if a later save refreshed the copy baseline", () => {
+    let document = drop(withSheet(), "block-c");
+    const id = document.devices[0]!.id;
+    document = applyAction({
+      document,
+      action: { type: "editPatchingField", deviceId: id, field: "ip", value: "10.0.0.8" },
+    });
+    document = applyAction({ document, action: { type: "exportSchedule", kind: "patching" } });
+    document = applyAction({
+      document,
+      action: { type: "editPatchingField", deviceId: id, field: "ip", value: "10.0.0.9" },
+    });
+    document = applyAction({ document, action: { type: "exportSchedule", kind: "patching" } });
+    const kept = applyAction({
+      document,
+      action: {
+        type: "applyPatchingExcel",
+        rows: [patchRow("C-2-01", { ip: "10.0.0.10" })],
+        resolutions: [{ tag: "C-2-01", field: "ip", choice: "keep-mine" }],
+      },
+    });
+    expect(kept.devices[0]?.patch.ip).toBe("10.0.0.9");
+  });
 });
 
 describe("Patching Sheets and leftover pages", () => {

@@ -594,6 +594,14 @@ export function applyPatchingExcelOn(input: {
     for (const field of PATCHING_FIELDS) {
       const mineValue = fieldValue(mine, field);
       const excelValue = fieldValue(row, field);
+      const choice = resolutionFor(resolutions, row.tag, field);
+      if (choice === "keep-mine") {
+        continue;
+      }
+      if (choice === "take-excel") {
+        next = withField(next, field, excelValue);
+        continue;
+      }
       const decision = decideField(fieldValue(base, field), mineValue, excelValue);
       if (decision === "same" || decision === "mine") {
         continue;
@@ -602,14 +610,7 @@ export function applyPatchingExcelOn(input: {
         next = withField(next, field, excelValue);
         continue;
       }
-      const choice = resolutionFor(resolutions, row.tag, field);
-      if (!choice) {
-        clashes.push({ tag: row.tag, field, mine: mineValue, excel: excelValue });
-        continue;
-      }
-      if (choice === "take-excel") {
-        next = withField(next, field, excelValue);
-      }
+      clashes.push({ tag: row.tag, field, mine: mineValue, excel: excelValue });
     }
 
     if (next.description !== existing.description || JSON.stringify(patchFrom(next)) !== JSON.stringify(existing.patch)) {
