@@ -1,5 +1,6 @@
-import type { PlotDocument, Sheet, Underlay } from "../document/model.ts";
-import { PX_PER_IN, centerScroll, clampZoom, contentPointUnderPointer, fitZoom, nextWheelZoom, scrollToKeepContentPoint } from "./camera.ts";
+import type { CalibrateDrawingScaleInput, PlotDocument, ScaleApplyScope, ScalePoint, Sheet, Underlay } from "../document/model.ts";
+import { formatDrawingScale, pageScaleOf, paperDistanceInches, parseWorldInches, underlayToViewport } from "../document/scale.ts";
+import { PX_PER_IN, centerScroll, contentPointUnderPointer, fitZoom, nextWheelZoom, scrollToKeepContentPoint } from "./camera.ts";
 import { paperSvg, titleBlockEditFields, titleStripSvg, viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { STRIP_HEIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
 import { imageUnderlaySrc, rasterPdfUnderlay } from "./underlay-raster.ts";
@@ -11,7 +12,21 @@ export type DeskCamera = {
   fitted?: boolean;
 };
 
+type CalibrateSession = {
+  sheetId: string;
+  step: "a" | "b" | "length";
+  a: ScalePoint | null;
+  b: ScalePoint | null;
+  length: string;
+  applyKind: "thisPage" | "allPages" | "range";
+  rangeFrom: string;
+  rangeTo: string;
+  error: string;
+};
+
 const cameras = new Map<string, DeskCamera>();
+let calibrateSession: CalibrateSession | null = null;
+let lastBoundFocus: { sheetId: string; focus: DeskFocus } | null = null;
 
 export function cameraFor(sheetId: string): DeskCamera {
   return cameras.get(sheetId) ?? { zoom: 1, scrollLeft: 0, scrollTop: 0 };
@@ -40,13 +55,10 @@ export function renderDeskHtml(input: {
   const paperW = paper.widthIn * PX_PER_IN;
   const paperH = paper.heightIn * PX_PER_IN;
   const editing = input.focus === "titleBlock";
-  const underlay = input.sheet.viewport.underlay;
   const view = viewportBoxInches(input.sheet);
   const focusHint =
     input.focus === "viewport"
-      ? underlay
-        ? "Viewport · Drag the Underlay to nudge · Esc returns to the Sheet"
-        : "Viewport · Drop a PDF or image · Esc returns to the Sheet"
+      ? calibrateHint(input.sheet)
       : input.focus === "titleBlock"
         ? "Title block · Esc returns to the Sheet"
         : "Sheet · Ctrl+wheel zoom · Wheel scroll · Space pan · Ctrl+0 fit";
@@ -57,8 +69,9 @@ export function renderDeskHtml(input: {
         <div class="paper-slot" style="width:${paperW}px;height:${paperH}px">
           <div class="paper" data-paper="true" style="width:${paperW}px;height:${paperH}px">
             ${paperSvg({ sheet: input.sheet, document: input.document, focus: input.focus })}
-            <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""}" data-viewport="true" style="left:${view.x * PX_PER_IN}px;top:${view.y * PX_PER_IN}px;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px">
+            <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${calibrateSession?.sheetId === input.sheet.id ? "is-calibrating" : ""}" data-viewport="true" style="left:${view.x * PX_PER_IN}px;top:${view.y * PX_PER_IN}px;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px">
               <div class="underlay-host" data-underlay-host="true"></div>
+              ${scaleOverlayHtml(input.sheet)}
             </div>
             <div class="title-strip ${input.focus === "titleBlock" ? "is-editing" : ""}" data-title-block="true" style="width:${STRIP_WIDTH_IN * PX_PER_IN}px;height:${STRIP_HEIGHT_IN * PX_PER_IN}px">
               ${titleStripSvg({ sheet: input.sheet, document: input.document })}
@@ -68,24 +81,182 @@ export function renderDeskHtml(input: {
         </div>
       </div>
     </div>
-    ${input.focus === "viewport" ? viewportToolsHtml(underlay) : ""}
+    ${input.focus === "viewport" ? viewportToolsHtml(input.sheet) : ""}
     <p class="desk-hint">${escapeAttr(focusHint)}</p>`;
 }
 
-function viewportToolsHtml(underlay: Underlay | null): string {
+function viewportToolsHtml(sheet: Sheet): string {
+  const underlay = sheet.viewport.underlay;
   const label = underlay
     ? underlay.source.kind === "pdf"
-      ? `${underlay.source.fileName} · page ${underlay.source.page}`
+      ? `${underlay.source.fileName} · page ${underlay.source.page} of ${underlay.source.pageCount}`
       : underlay.source.fileName
     : "Drop a PDF or image into the Viewport, or choose a file";
+  const session = calibrateSession?.sheetId === sheet.id ? calibrateSession : null;
+  const scale = underlay ? pageScaleOf(underlay) : null;
+  const scaleChip =
+    underlay && (scale?.label || sheet.viewport.drawingScale)
+      ? `<p class="scale-chip" data-scale-chip>${escapeAttr(scale?.label ?? sheet.viewport.drawingScale ?? "None")}</p>`
+      : `<p class="scale-chip is-none" data-scale-chip>Drawing Scale · None</p>`;
   return `
     <div class="viewport-tools">
       <label class="underlay-file">
         <input type="file" accept=".pdf,image/png,image/jpeg,image/jpg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp" data-underlay-file />
         <span>${underlay ? "Replace Underlay" : "Place Underlay"}</span>
       </label>
+      <button type="button" class="secondary" data-calibrate-start ${underlay ? "" : "disabled"} title="${underlay ? "Pick two points on the Underlay" : "Place an Underlay before you set Drawing Scale"}">Calibrate Drawing Scale</button>
       <p class="underlay-file-label" data-underlay-label>${escapeAttr(label)}</p>
+      ${scaleChip}
+      ${session ? calibrateFormHtml(sheet, session) : ""}
     </div>`;
+}
+
+function calibrateHint(sheet: Sheet): string {
+  const session = calibrateSession?.sheetId === sheet.id ? calibrateSession : null;
+  if (!session) {
+    return sheet.viewport.underlay
+      ? "Viewport · Drag the Underlay to nudge · Calibrate Drawing Scale · Esc returns to the Sheet"
+      : "Viewport · Drop a PDF or image · Esc returns to the Sheet";
+  }
+  if (session.step === "a") {
+    return "Calibrate · Click the first point on the Underlay · Esc cancels";
+  }
+  if (session.step === "b") {
+    return "Calibrate · Click the second point · Esc cancels";
+  }
+  return "Calibrate · Type a length and choose which pages get this scale · Esc cancels";
+}
+
+function calibrateFormHtml(sheet: Sheet, session: CalibrateSession): string {
+  const underlay = sheet.viewport.underlay;
+  const pdf = underlay?.source.kind === "pdf";
+  const pageCount = underlay?.source.pageCount ?? 1;
+  const preview = scalePreview(session);
+  return `
+    <form class="calibrate-form" data-calibrate-form>
+      <p class="calibrate-step">${
+        session.step === "a"
+          ? "Click the first point on the Underlay"
+          : session.step === "b"
+            ? "Click the second point"
+            : "Type the real-world length between those points"
+      }</p>
+      ${
+        session.step === "length"
+          ? `<label class="calibrate-length">Length
+              <input data-calibrate-length value="${escapeAttr(session.length)}" placeholder="20' or 10'-6&quot;" inputmode="text" autocomplete="off" />
+            </label>
+            <p class="calibrate-preview" data-calibrate-preview>${escapeAttr(preview)}</p>
+            <fieldset class="calibrate-apply">
+              <legend>Apply this scale to</legend>
+              <label><input type="radio" name="calibrate-apply" data-calibrate-apply value="thisPage" ${session.applyKind === "thisPage" ? "checked" : ""} /> This page</label>
+              <label><input type="radio" name="calibrate-apply" data-calibrate-apply value="allPages" ${session.applyKind === "allPages" ? "checked" : ""} ${pdf ? "" : ""} /> All pages of this PDF</label>
+              <label class="calibrate-range">
+                <input type="radio" name="calibrate-apply" data-calibrate-apply value="range" ${session.applyKind === "range" ? "checked" : ""} />
+                Range
+                <input data-calibrate-from inputmode="numeric" value="${escapeAttr(session.rangeFrom)}" aria-label="Range start" />
+                <span>to</span>
+                <input data-calibrate-to inputmode="numeric" value="${escapeAttr(session.rangeTo || String(pageCount))}" aria-label="Range end" />
+              </label>
+            </fieldset>
+            <p class="calibrate-note">${
+              pdf
+                ? pageCount > 1
+                  ? `This PDF has ${pageCount} pages. Plot still draws page ${underlay?.source.page ?? 1} in the Viewport; the other pages store the same calibration.`
+                  : "This PDF is one page. A later page is stored on the document when the range or all-pages scope names it."
+                : "Images have one page. All pages and a 1–1 range apply to this picture."
+            }</p>`
+          : ""
+      }
+      ${session.error ? `<p class="calibrate-error" data-calibrate-error>${escapeAttr(session.error)}</p>` : ""}
+      <div class="calibrate-actions">
+        ${session.step === "length" ? `<button type="submit" data-calibrate-apply-btn>Apply Drawing Scale</button>` : ""}
+        <button type="button" class="secondary" data-calibrate-cancel>Cancel</button>
+      </div>
+    </form>`;
+}
+
+function scalePreview(session: CalibrateSession): string {
+  if (!session.a || !session.b || session.length.trim().length === 0) {
+    return "Drawing Scale preview appears after a length";
+  }
+  try {
+    const world = parseWorldInches(session.length);
+    const paper = paperDistanceInches(session.a, session.b);
+    if (paper < 1e-4) {
+      return "Those two points are the same place";
+    }
+    return `Will set Drawing Scale to ${formatDrawingScale(paper / world)}`;
+  } catch (error) {
+    return error instanceof Error ? error.message : "Type a length such as 20' or 10'-6\"";
+  }
+}
+
+function scaleOverlayHtml(sheet: Sheet): string {
+  const session = calibrateSession?.sheetId === sheet.id ? calibrateSession : null;
+  const underlay = sheet.viewport.underlay;
+  let a = session?.a ?? null;
+  let b = session?.b ?? null;
+  let label = session?.step === "length" ? session.length : "";
+  if (!a && !b && underlay) {
+    const stored = pageScaleOf(underlay);
+    if (stored) {
+      a = underlayToViewport(stored.a, underlay.placement);
+      b = underlayToViewport(stored.b, underlay.placement);
+      label = stored.label;
+    }
+  }
+  if (!a && !b) {
+    return `<svg class="calibrate-overlay" data-calibrate-overlay viewBox="0 0 1 1" aria-hidden="true"></svg>`;
+  }
+  const marks = [a, b]
+    .filter((point): point is ScalePoint => point !== null)
+    .map((point, index) => {
+      const x = point.xIn * PX_PER_IN;
+      const y = point.yIn * PX_PER_IN;
+      return `<circle class="calibrate-point" data-point="${index === 0 ? "a" : "b"}" cx="${x}" cy="${y}" r="7" />`;
+    })
+    .join("");
+  const line =
+    a && b
+      ? `<line class="calibrate-line" x1="${a.xIn * PX_PER_IN}" y1="${a.yIn * PX_PER_IN}" x2="${b.xIn * PX_PER_IN}" y2="${b.yIn * PX_PER_IN}" />`
+      : "";
+  const text =
+    a && b && label
+      ? `<text class="calibrate-label" x="${((a.xIn + b.xIn) / 2) * PX_PER_IN}" y="${((a.yIn + b.yIn) / 2) * PX_PER_IN - 10}">${escapeAttr(label)}</text>`
+      : "";
+  const view = viewportBoxInches(sheet);
+  return `<svg class="calibrate-overlay" data-calibrate-overlay viewBox="0 0 ${view.w * PX_PER_IN} ${view.h * PX_PER_IN}" width="100%" height="100%" aria-hidden="true">${line}${marks}${text}</svg>`;
+}
+
+function readApplyScope(session: CalibrateSession): ScaleApplyScope {
+  if (session.applyKind === "allPages") {
+    return { kind: "allPages" };
+  }
+  if (session.applyKind === "range") {
+    return { kind: "range", from: Number(session.rangeFrom), to: Number(session.rangeTo) };
+  }
+  return { kind: "thisPage" };
+}
+
+function startCalibrate(sheetId: string): void {
+  calibrateSession = {
+    sheetId,
+    step: "a",
+    a: null,
+    b: null,
+    length: "",
+    applyKind: "thisPage",
+    rangeFrom: "1",
+    rangeTo: "1",
+    error: "",
+  };
+}
+
+function clearCalibrate(sheetId?: string): void {
+  if (!sheetId || calibrateSession?.sheetId === sheetId) {
+    calibrateSession = null;
+  }
 }
 
 function escapeAttr(value: string): string {
@@ -102,6 +273,7 @@ export function bindDesk(input: {
   onForRecord: (value: boolean) => void;
   onPlaceUnderlay?: (file: File) => void;
   onNudgeUnderlay?: (xIn: number, yIn: number) => void;
+  onCalibrate?: (input: CalibrateDrawingScaleInput) => void;
 }): void {
   const desk = input.root.querySelector<HTMLElement>("[data-desk]");
   if (!desk || !input.sheet) {
@@ -193,10 +365,10 @@ export function bindDesk(input: {
       requestAnimationFrame(startCamera);
       return;
     }
-    if (input.focus === "titleBlock" || input.focus === "viewport") {
+    const focusChanged = lastBoundFocus?.sheetId !== sheet.id || lastBoundFocus?.focus !== input.focus;
+    lastBoundFocus = { sheetId: sheet.id, focus: input.focus };
+    if (focusChanged && (input.focus === "titleBlock" || input.focus === "viewport" || input.focus === "sheet")) {
       fit(input.focus);
-    } else if (!camera.fitted && camera.zoom === 1 && camera.scrollLeft === 0 && camera.scrollTop === 0) {
-      fit("sheet");
     } else {
       applyCamera();
     }
@@ -252,7 +424,7 @@ export function bindDesk(input: {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) {
       return;
     }
-    if (event.target instanceof Element && event.target.closest("[data-underlay], .viewport-tools")) {
+    if (event.target instanceof Element && event.target.closest("[data-underlay], .viewport-tools, .calibrate-form")) {
       return;
     }
     const allow = spaceHeld || event.pointerType === "touch" || event.pointerType === "pen";
@@ -302,6 +474,12 @@ export function bindDesk(input: {
 
   desk.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
+      if (calibrateSession?.sheetId === sheet.id) {
+        event.preventDefault();
+        clearCalibrate(sheet.id);
+        input.onFocus("viewport");
+        return;
+      }
       if (input.focus !== "sheet") {
         event.preventDefault();
         input.onFocus("sheet");
@@ -359,6 +537,8 @@ export function bindDesk(input: {
     zoom: () => camera.zoom,
     onPlaceUnderlay: input.onPlaceUnderlay,
     onNudgeUnderlay: input.onNudgeUnderlay,
+    onCalibrate: input.onCalibrate,
+    onCalibrateChange: () => input.onFocus(input.focus),
   });
 
   desk.focus({ preventScroll: true });
@@ -372,6 +552,8 @@ function bindUnderlay(input: {
   zoom: () => number;
   onPlaceUnderlay?: (file: File) => void;
   onNudgeUnderlay?: (xIn: number, yIn: number) => void;
+  onCalibrate?: (input: CalibrateDrawingScaleInput) => void;
+  onCalibrateChange?: () => void;
 }): void {
   const viewport = input.desk.querySelector<HTMLElement>("[data-viewport]");
   const host = input.desk.querySelector<HTMLElement>("[data-underlay-host]");
@@ -422,14 +604,126 @@ function bindUnderlay(input: {
 
   const placed = (): HTMLElement | null => host.querySelector("[data-underlay]");
 
+  const pointFromEvent = (event: PointerEvent): ScalePoint => {
+    const rect = viewport.getBoundingClientRect();
+    const zoom = input.zoom();
+    return {
+      xIn: (event.clientX - rect.left) / (PX_PER_IN * zoom),
+      yIn: (event.clientY - rect.top) / (PX_PER_IN * zoom),
+    };
+  };
+
+  const refreshCalibrate = (): void => {
+    input.onCalibrateChange?.();
+  };
+
+  input.root.querySelector<HTMLButtonElement>("[data-calibrate-start]")?.addEventListener("click", () => {
+    if (!input.sheet.viewport.underlay) {
+      return;
+    }
+    startCalibrate(input.sheet.id);
+    const count = input.sheet.viewport.underlay.source.pageCount;
+    if (calibrateSession) {
+      calibrateSession.rangeTo = String(count);
+    }
+    refreshCalibrate();
+  });
+
+  input.root.querySelector<HTMLButtonElement>("[data-calibrate-cancel]")?.addEventListener("click", () => {
+    clearCalibrate(input.sheet.id);
+    refreshCalibrate();
+  });
+
+  input.root.querySelector<HTMLInputElement>("[data-calibrate-length]")?.addEventListener("input", (event) => {
+    const field = event.currentTarget;
+    if (!(field instanceof HTMLInputElement) || !calibrateSession || calibrateSession.sheetId !== input.sheet.id) {
+      return;
+    }
+    calibrateSession.length = field.value;
+    calibrateSession.error = "";
+    const preview = input.root.querySelector("[data-calibrate-preview]");
+    if (preview) {
+      preview.textContent = scalePreview(calibrateSession);
+    }
+    const error = input.root.querySelector("[data-calibrate-error]");
+    error?.remove();
+  });
+
+  input.root.querySelectorAll<HTMLInputElement>("[data-calibrate-apply]").forEach((radio) => {
+    radio.addEventListener("change", () => {
+      if (!calibrateSession || calibrateSession.sheetId !== input.sheet.id) {
+        return;
+      }
+      if (radio.value === "thisPage" || radio.value === "allPages" || radio.value === "range") {
+        calibrateSession.applyKind = radio.value;
+      }
+    });
+  });
+  input.root.querySelector<HTMLInputElement>("[data-calibrate-from]")?.addEventListener("input", (event) => {
+    if (calibrateSession && event.currentTarget instanceof HTMLInputElement) {
+      calibrateSession.rangeFrom = event.currentTarget.value;
+    }
+  });
+  input.root.querySelector<HTMLInputElement>("[data-calibrate-to]")?.addEventListener("input", (event) => {
+    if (calibrateSession && event.currentTarget instanceof HTMLInputElement) {
+      calibrateSession.rangeTo = event.currentTarget.value;
+    }
+  });
+
+  input.root.querySelector<HTMLFormElement>("[data-calibrate-form]")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const session = calibrateSession;
+    if (!session || session.sheetId !== input.sheet.id || !session.a || !session.b) {
+      return;
+    }
+    try {
+      parseWorldInches(session.length);
+      const apply = readApplyScope(session);
+      const payload = { a: session.a, b: session.b, length: session.length, apply };
+      clearCalibrate(input.sheet.id);
+      input.onCalibrate?.(payload);
+    } catch (error) {
+      session.error = error instanceof Error ? error.message : "Drawing Scale could not be set";
+      refreshCalibrate();
+    }
+  });
+
   viewport.addEventListener("pointerdown", (event) => {
-    if (input.focus !== "viewport" || !input.sheet.viewport.underlay) {
+    if (input.focus !== "viewport") {
+      return;
+    }
+    if (event.target instanceof Element && event.target.closest(".viewport-tools, .calibrate-form")) {
+      return;
+    }
+    if (input.desk.classList.contains("space-pan") || input.desk.classList.contains("is-panning")) {
+      return;
+    }
+    const session = calibrateSession?.sheetId === input.sheet.id ? calibrateSession : null;
+    if (session && (session.step === "a" || session.step === "b")) {
+      if (!input.sheet.viewport.underlay) {
+        session.error = "Place an Underlay before you set Drawing Scale";
+        refreshCalibrate();
+        return;
+      }
+      const point = pointFromEvent(event);
+      if (session.step === "a") {
+        session.a = point;
+        session.step = "b";
+        session.error = "";
+      } else {
+        session.b = point;
+        session.step = "length";
+        session.error = "";
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      refreshCalibrate();
+      return;
+    }
+    if (!input.sheet.viewport.underlay) {
       return;
     }
     if (!(event.target instanceof Element) || !event.target.closest("[data-underlay]")) {
-      return;
-    }
-    if (event.target.closest(".viewport-tools")) {
       return;
     }
     const graphic = placed();
@@ -497,6 +791,9 @@ async function paintUnderlay(host: HTMLElement, underlay: Underlay | null): Prom
     image.style.top = `${top}px`;
     image.style.width = `${width}px`;
     image.style.height = `${height}px`;
+    if (pageScaleOf(underlay)) {
+      image.classList.add("is-calibrated");
+    }
     host.append(image);
     return;
   }
@@ -507,6 +804,9 @@ async function paintUnderlay(host: HTMLElement, underlay: Underlay | null): Prom
   canvas.style.top = `${top}px`;
   canvas.style.width = `${width}px`;
   canvas.style.height = `${height}px`;
+  if (pageScaleOf(underlay)) {
+    canvas.classList.add("is-calibrated");
+  }
   host.append(canvas);
   try {
     await rasterPdfUnderlay({

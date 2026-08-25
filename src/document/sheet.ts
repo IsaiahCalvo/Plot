@@ -138,6 +138,14 @@ export function sheetTemplateOf(template: Template = EDC_ARCH_D_TEMPLATE): Sheet
 }
 
 export function drawingScaleLabel(sheet: Sheet): string {
+  if (!sheet.viewport.underlay) {
+    return "None";
+  }
+  const page = sheet.viewport.underlay.source.page;
+  const stored = sheet.viewport.underlay.pageScales.find((scale) => scale.page === page)?.label.trim();
+  if (stored) {
+    return stored;
+  }
   const scale = sheet.viewport.drawingScale?.trim();
   return scale && scale.length > 0 ? scale : "None";
 }

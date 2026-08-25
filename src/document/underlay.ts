@@ -25,6 +25,7 @@ export type UnderlaySource = {
   readonly mimeType: string;
   readonly bytesBase64: string;
   readonly page: number;
+  readonly pageCount: number;
   readonly width: number;
   readonly height: number;
   readonly unit: UnderlaySourceUnit;
@@ -37,9 +38,24 @@ export type UnderlayPlacement = {
   readonly heightIn: number;
 };
 
+export type ScaleUv = {
+  readonly u: number;
+  readonly v: number;
+};
+
+export type UnderlayPageScale = {
+  readonly page: number;
+  readonly label: string;
+  readonly paperInPerWorldIn: number;
+  readonly worldInches: number;
+  readonly a: ScaleUv;
+  readonly b: ScaleUv;
+};
+
 export type Underlay = {
   readonly source: UnderlaySource;
   readonly placement: UnderlayPlacement;
+  readonly pageScales: readonly UnderlayPageScale[];
 };
 
 export type PlaceUnderlayInput = {
@@ -47,6 +63,7 @@ export type PlaceUnderlayInput = {
   readonly mimeType: string;
   readonly bytesBase64: string;
   readonly page?: number;
+  readonly pageCount?: number;
   readonly sourceWidth: number;
   readonly sourceHeight: number;
 };
@@ -148,6 +165,13 @@ export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: numbe
   if (kind === "image" && page !== 1) {
     throw new Error("Image Underlays do not have pages");
   }
+  const pageCount = kind === "image" ? 1 : (input.pageCount ?? 1);
+  if (!Number.isInteger(pageCount) || pageCount < 1) {
+    throw new Error("Underlay page count is invalid");
+  }
+  if (page > pageCount) {
+    throw new Error("Underlay page is past the end of that PDF");
+  }
   return {
     source: {
       kind,
@@ -155,6 +179,7 @@ export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: numbe
       mimeType: input.mimeType.trim() || (kind === "pdf" ? "application/pdf" : "application/octet-stream"),
       bytesBase64: encodeUnderlayBytes(bytes),
       page,
+      pageCount,
       width: requireFiniteInches(input.sourceWidth, "Underlay source width"),
       height: requireFiniteInches(input.sourceHeight, "Underlay source height"),
       unit: sourceUnitFor(kind),
@@ -164,6 +189,7 @@ export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: numbe
       sourceWidth: input.sourceWidth,
       sourceHeight: input.sourceHeight,
     }),
+    pageScales: [],
   };
 }
 

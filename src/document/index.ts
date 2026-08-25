@@ -23,6 +23,7 @@ export {
   type TitleBlockEdit,
   type Underlay,
   type UnderlayKind,
+  type UnderlayPageScale,
   type Viewport,
   PlotDocumentError,
 } from "./model.ts";
@@ -50,9 +51,20 @@ export {
   fitUnderlayInViewport,
   UNDERLAY_PDF_ANNOTATION_MODE,
   type PlaceUnderlayInput,
+  type ScaleUv,
   type UnderlayPlacement,
   type UnderlaySource,
 } from "./underlay.ts";
+
+export {
+  applyCalibrationToUnderlay,
+  formatDrawingScale,
+  parseWorldInches,
+  resolveScalePages,
+  type CalibrateDrawingScaleInput,
+  type ScaleApplyScope,
+  type ScalePoint,
+} from "./scale.ts";
 
 export {
   ARCH_D_PAPER,

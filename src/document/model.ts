@@ -7,6 +7,7 @@ import {
   isSheetKind,
   sheetTemplateOf,
   viewportBoxInches,
+  allSheets,
   type Sheet,
   type SheetKind,
   type TitleBlock,
@@ -16,14 +17,18 @@ import {
 } from "./sheet.ts";
 import { ARCH_D_PAPER, EDC_ARCH_D_TEMPLATE, EDC_ARCH_D_TEMPLATE_ID } from "./template.ts";
 import {
+  applyCalibrationToUnderlay,
+  sameUnderlaySource,
+  type CalibrateDrawingScaleInput,
+} from "./scale.ts";
+import {
   buildUnderlay,
   nudgeUnderlayPlacement,
   type PlaceUnderlayInput,
   type Underlay,
-  type UnderlayKind,
+  type UnderlayPageScale,
   type UnderlayPlacement,
   type UnderlaySource,
-  type UnderlaySourceUnit,
 } from "./underlay.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
@@ -31,7 +36,8 @@ export const PLOT_VERSION = 1 as const;
 export const PLOT_EXTENSION = ".plt" as const;
 
 export type { Sheet, SheetKind, TitleBlock, TitleBlockEdit, Viewport, RevisionRow } from "./sheet.ts";
-export type { Underlay, UnderlayKind, UnderlayPlacement, UnderlaySource, UnderlaySourceUnit } from "./underlay.ts";
+export type { Underlay, UnderlayKind, UnderlayPageScale, UnderlayPlacement, UnderlaySource, UnderlaySourceUnit } from "./underlay.ts";
+export type { CalibrateDrawingScaleInput, ScaleApplyScope, ScalePoint } from "./scale.ts";
 
 export const SECTION_LETTERS = [
   "A",
@@ -118,7 +124,8 @@ export type PlotAction =
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string }
   | { readonly type: "editTitleBlockField"; readonly sheetId: string; readonly edit: TitleBlockEdit }
   | ({ readonly type: "placeUnderlay"; readonly sheetId: string } & PlaceUnderlayInput)
-  | { readonly type: "nudgeUnderlay"; readonly sheetId: string; readonly xIn: number; readonly yIn: number };
+  | { readonly type: "nudgeUnderlay"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
+  | ({ readonly type: "calibrateDrawingScale"; readonly sheetId: string } & CalibrateDrawingScaleInput);
 
 export class PlotDocumentError extends Error {
   readonly name = "PlotDocumentError";
@@ -274,7 +281,7 @@ function placeUnderlayOn(input: {
   return updateSheet(
     input.document,
     input.sheetId,
-    { ...current, viewport: { ...current.viewport, underlay } },
+    { ...current, viewport: { drawingScale: null, underlay } },
     input.now,
   );
 }
@@ -302,6 +309,81 @@ function nudgeUnderlayOn(input: {
     { ...current, viewport: { ...current.viewport, underlay } },
     input.now,
   );
+}
+
+function calibrateDrawingScaleOn(input: {
+  document: PlotDocument;
+  sheetId: string;
+  calibration: CalibrateDrawingScaleInput;
+  now?: Date;
+}): PlotDocument {
+  const current = requireSheet(input.document, input.sheetId);
+  if (!current.viewport.underlay) {
+    throw new PlotDocumentError("Place an Underlay before you set Drawing Scale");
+  }
+  const paper = current.template.paper;
+  const titleBlock = current.titleBlock;
+  let calibrated: { underlay: Underlay; label: string; pages: readonly number[] };
+  try {
+    calibrated = applyCalibrationToUnderlay(current.viewport.underlay, input.calibration);
+  } catch (error) {
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Drawing Scale could not be set");
+  }
+  if (current.template.paper.widthIn !== paper.widthIn || current.template.paper.heightIn !== paper.heightIn) {
+    throw new PlotDocumentError("Drawing Scale must not change the paper");
+  }
+  if (current.titleBlock !== titleBlock) {
+    throw new PlotDocumentError("Drawing Scale must not change the title block");
+  }
+
+  const appliesHere = calibrated.pages.includes(current.viewport.underlay.source.page);
+  let next = updateSheet(
+    input.document,
+    input.sheetId,
+    {
+      ...current,
+      viewport: {
+        drawingScale: appliesHere ? calibrated.label : current.viewport.drawingScale,
+        underlay: calibrated.underlay,
+      },
+    },
+    input.now,
+  );
+
+  for (const sheet of allSheets(next)) {
+    if (sheet.id === input.sheetId) {
+      continue;
+    }
+    const underlay = sheet.viewport.underlay;
+    if (!underlay || !sameUnderlaySource(underlay.source, calibrated.underlay.source)) {
+      continue;
+    }
+    if (!calibrated.pages.includes(underlay.source.page)) {
+      continue;
+    }
+    const copied = {
+      ...underlay,
+      pageScales: calibrated.underlay.pageScales,
+    };
+    next = updateSheet(
+      next,
+      sheet.id,
+      {
+        ...sheet,
+        viewport: { drawingScale: calibrated.label, underlay: copied },
+      },
+      input.now,
+    );
+  }
+
+  const after = requireSheet(next, input.sheetId);
+  if (after.template.paper.widthIn !== 36 || after.template.paper.heightIn !== 24) {
+    throw new PlotDocumentError("Drawing Scale must not change Arch D paper");
+  }
+  if (JSON.stringify(after.titleBlock) !== JSON.stringify(current.titleBlock)) {
+    throw new PlotDocumentError("Drawing Scale must not change the title block");
+  }
+  return next;
 }
 
 function applyTitleBlockEdit(titleBlock: TitleBlock, edit: TitleBlockEdit): TitleBlock {
@@ -372,6 +454,15 @@ export function applyAction(input: {
         yIn: action.yIn,
         now: input.now,
       });
+    case "calibrateDrawingScale": {
+      const { type: _type, sheetId, ...calibration } = action;
+      return calibrateDrawingScaleOn({
+        document,
+        sheetId,
+        calibration,
+        now: input.now,
+      });
+    }
     default: {
       const _exhaustive: never = action;
       throw new PlotDocumentError(`Unknown action: ${String(_exhaustive)}`);
@@ -441,6 +532,10 @@ function parseUnderlaySource(value: unknown): UnderlaySource {
   if (typeof page !== "number" || !Number.isInteger(page) || page < 1) {
     throw new PlotDocumentError("PLT Underlay page is invalid");
   }
+  const pageCount = value.pageCount === undefined ? 1 : value.pageCount;
+  if (typeof pageCount !== "number" || !Number.isInteger(pageCount) || pageCount < 1) {
+    throw new PlotDocumentError("PLT Underlay page count is invalid");
+  }
   const width = value.width;
   const height = value.height;
   if (typeof width !== "number" || !Number.isFinite(width) || width <= 0) {
@@ -455,6 +550,7 @@ function parseUnderlaySource(value: unknown): UnderlaySource {
     mimeType: requireString(value.mimeType, "Underlay MIME type"),
     bytesBase64: requireString(value.bytesBase64, "Underlay bytes"),
     page,
+    pageCount,
     width,
     height,
     unit,
@@ -484,6 +580,44 @@ function parseUnderlayPlacement(value: unknown): UnderlayPlacement {
   return { xIn, yIn, widthIn, heightIn };
 }
 
+function parseScaleUv(value: unknown, label: string): { u: number; v: number } {
+  if (!isRecord(value)) {
+    throw new PlotDocumentError(`${label} is invalid`);
+  }
+  const u = value.u;
+  const v = value.v;
+  if (typeof u !== "number" || !Number.isFinite(u) || typeof v !== "number" || !Number.isFinite(v)) {
+    throw new PlotDocumentError(`${label} is invalid`);
+  }
+  return { u, v };
+}
+
+function parsePageScale(value: unknown): UnderlayPageScale {
+  if (!isRecord(value)) {
+    throw new PlotDocumentError("PLT Drawing Scale page is invalid");
+  }
+  const page = value.page;
+  const paperInPerWorldIn = value.paperInPerWorldIn;
+  const worldInches = value.worldInches;
+  if (typeof page !== "number" || !Number.isInteger(page) || page < 1) {
+    throw new PlotDocumentError("PLT Drawing Scale page is invalid");
+  }
+  if (typeof paperInPerWorldIn !== "number" || !Number.isFinite(paperInPerWorldIn) || paperInPerWorldIn <= 0) {
+    throw new PlotDocumentError("PLT Drawing Scale ratio is invalid");
+  }
+  if (typeof worldInches !== "number" || !Number.isFinite(worldInches) || worldInches <= 0) {
+    throw new PlotDocumentError("PLT Drawing Scale length is invalid");
+  }
+  return {
+    page,
+    label: requireString(value.label, "Drawing Scale"),
+    paperInPerWorldIn,
+    worldInches,
+    a: parseScaleUv(value.a, "Drawing Scale first point"),
+    b: parseScaleUv(value.b, "Drawing Scale second point"),
+  };
+}
+
 function parseUnderlay(value: unknown): Underlay | null {
   if (value === null || value === undefined) {
     return null;
@@ -491,9 +625,11 @@ function parseUnderlay(value: unknown): Underlay | null {
   if (!isRecord(value)) {
     throw new PlotDocumentError("PLT Underlay is invalid");
   }
+  const pageScales = Array.isArray(value.pageScales) ? value.pageScales.map(parsePageScale) : [];
   return {
     source: parseUnderlaySource(value.source),
     placement: parseUnderlayPlacement(value.placement),
+    pageScales,
   };
 }
 

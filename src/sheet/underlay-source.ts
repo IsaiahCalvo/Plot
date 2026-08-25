@@ -36,6 +36,7 @@ export async function inspectPdfBytes(input: {
         mimeType: input.mimeType,
         bytesBase64,
         page: pageNumber,
+        pageCount: pdf.numPages,
         sourceWidth: viewport.width,
         sourceHeight: viewport.height,
       };

@@ -1,4 +1,4 @@
-import { applyAction, createProject, type PlotDocument, type Section, type SectionLetter, type TitleBlockEdit } from "./document/model.ts";
+import { applyAction, createProject, type CalibrateDrawingScaleInput, type PlotDocument, type Section, type SectionLetter, type TitleBlockEdit } from "./document/model.ts";
 import { findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./document/sheet.ts";
 import { validatePlotName } from "./document/names.ts";
 import { bindDesk, renderDeskHtml } from "./sheet/desk.ts";
@@ -313,6 +313,9 @@ function bind(): void {
       onNudgeUnderlay: (xIn, yIn) => {
         void nudgeUnderlay(xIn, yIn);
       },
+      onCalibrate: (input) => {
+        void calibrateDrawingScale(input);
+      },
     });
   }
 }
@@ -458,6 +461,37 @@ async function nudgeUnderlay(xIn: number, yIn: number): Promise<void> {
     setStatus(error instanceof Error ? error.message : "Could not nudge the Underlay", "error");
     render();
   }
+}
+
+async function calibrateDrawingScale(input: CalibrateDrawingScaleInput): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  const before = findSheet(state.document, state.selectedSheetId);
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "calibrateDrawingScale", sheetId: state.selectedSheetId, ...input },
+    });
+    const after = findSheet(state.document, state.selectedSheetId);
+    if (before && after) {
+      if (JSON.stringify(before.titleBlock) !== JSON.stringify(after.titleBlock)) {
+        throw new Error("Drawing Scale must not change the title block");
+      }
+      if (JSON.stringify(before.template) !== JSON.stringify(after.template)) {
+        throw new Error("Drawing Scale must not change the paper");
+      }
+      if (after.template.paper.widthIn !== 36 || after.template.paper.heightIn !== 24) {
+        throw new Error("Drawing Scale must not change Arch D paper");
+      }
+    }
+    await persistOpen("Saved Drawing Scale");
+    const label = after ? after.viewport.drawingScale : null;
+    setStatus(label ? `Drawing Scale ${label} on ${state.selectedSheetId}` : "Drawing Scale set");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not set Drawing Scale", "error");
+  }
+  render();
 }
 
 async function addSheet(section: SectionLetter): Promise<void> {

@@ -16,6 +16,8 @@ Shop drawing app for Eastern DataComm. You author contractor sheets. You import 
 
 **Viewport**: the drawing window inside the title-block frame. The Underlay sits here. Devices will live here later. Double-click enters it.
 
+**Drawing Scale**: how many inches on our paper represent how many feet in the building. It is a transform on Viewport contents only — never on paper inches or the title-block strip. The title-block field shows the real scale, or `None` until two points on the Underlay are calibrated to a typed length.
+
 **Page space**: inches on our paper. Title block and paper live here.
 
 **Placed-Underlay space**: the source file's own units, plus the placement that sits that file in the Viewport.

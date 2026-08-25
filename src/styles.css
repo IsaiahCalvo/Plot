@@ -442,6 +442,10 @@ button.secondary {
   cursor: grabbing;
 }
 
+.underlay-graphic.is-calibrated {
+  outline: 0.03in solid rgba(31, 78, 121, 0.35);
+}
+
 .desk[data-focus="sheet"] .underlay-graphic,
 .desk[data-focus="titleBlock"] .underlay-graphic {
   pointer-events: none;
@@ -503,6 +507,134 @@ button.secondary {
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: min(28rem, 100%);
+}
+
+.scale-chip {
+  margin: 0;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  background: #dbe6f0;
+  color: var(--header);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.scale-chip.is-none {
+  background: #ece7df;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.viewport-hit.is-calibrating {
+  cursor: crosshair;
+}
+
+.viewport-hit.is-calibrating .underlay-graphic {
+  cursor: crosshair;
+}
+
+.calibrate-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.calibrate-line {
+  stroke: #c23b22;
+  stroke-width: 2;
+}
+
+.calibrate-point {
+  fill: #fff;
+  stroke: #c23b22;
+  stroke-width: 2;
+}
+
+.calibrate-label {
+  fill: #c23b22;
+  font: 600 14px "Segoe UI", system-ui, sans-serif;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 3px;
+}
+
+.calibrate-form {
+  flex: 1 1 100%;
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.15rem 0 0;
+  padding: 0.55rem 0.6rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.calibrate-step {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.calibrate-length {
+  margin: 0;
+}
+
+.calibrate-preview,
+.calibrate-note {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.calibrate-apply {
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.calibrate-apply legend {
+  padding: 0 0.25rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.calibrate-apply label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.calibrate-apply input[type="radio"] {
+  width: auto;
+  margin: 0;
+}
+
+.calibrate-range input[data-calibrate-from],
+.calibrate-range input[data-calibrate-to] {
+  width: 3.2rem;
+  margin: 0;
+  padding: 0.25rem 0.35rem;
+}
+
+.calibrate-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.8rem;
+}
+
+.calibrate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
 }
 
 .desk[data-focus="titleBlock"] .viewport-hit {
@@ -663,5 +795,24 @@ button.secondary {
 
   .named-sections .add-sheet {
     grid-column: 1 / -1;
+  }
+
+  .viewport-tools {
+    align-items: stretch;
+  }
+
+  .underlay-file-label,
+  .scale-chip {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .calibrate-range input[data-calibrate-from],
+  .calibrate-range input[data-calibrate-to] {
+    width: 4rem;
+  }
+
+  .calibrate-actions button {
+    flex: 1 1 8rem;
   }
 }
