@@ -280,10 +280,10 @@ body {
 .sheet-tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem 0.8rem;
+  gap: 0.3rem 0.55rem;
   align-items: center;
-  margin: 0.35rem 0 0;
-  padding: 0.4rem 0.55rem;
+  margin: 0.25rem 0 0;
+  padding: 0.3rem 0.45rem;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -368,8 +368,15 @@ body {
 .desk-tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: 0.25rem;
   align-items: center;
+}
+
+.desk-tools button,
+.draw-tools button,
+.draw-construct button {
+  padding: 0.22rem 0.5rem;
+  font-size: 0.8rem;
 }
 
 .desk-tools button[aria-pressed="true"] {
@@ -377,21 +384,29 @@ body {
 }
 
 .layers-panel {
-  margin: 0.4rem 0 0;
-  padding: 0.35rem 0.5rem;
+  margin: 0.3rem 0 0;
+  padding: 0.3rem 0.45rem;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 6px;
-  max-height: 14rem;
+  max-height: 8.5rem;
   overflow: auto;
 }
 
+.app.has-sheet .layers-panel {
+  max-height: 9.2rem;
+}
+
 .layers-panel h3 {
-  margin: 0 0 0.25rem;
+  margin: 0 0 0.15rem;
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--muted);
+}
+
+.layers-panel .stencil-note {
+  margin: 0 0 0.25rem;
 }
 
 .layers-list {

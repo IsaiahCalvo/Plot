@@ -1301,6 +1301,13 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
   try {
     const action = drawAction(commit, state.selectedSheetId);
     state.document = applyAction({ document: state.document, action });
+    const created = findSheet(state.document, state.selectedSheetId)?.shapes.at(-1);
+    if (created && (created.geom.kind === "line" || created.geom.kind === "arrow")) {
+      state.document = applyAction({
+        document: state.document,
+        action: { type: "selectItems", sheetId: state.selectedSheetId, items: [{ kind: "shape", id: created.id }] },
+      });
+    }
     await persistOpen("Saved Shape");
     setStatus(savedShapeStatus(commit));
   } catch (error) {

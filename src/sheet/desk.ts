@@ -154,6 +154,7 @@ export function renderDeskHtml(input: {
                 sheet: input.sheet,
                 selection: input.document.selection,
                 pxPerIn: PX_PER_IN,
+                zoom: cameraFor(input.sheet.id).zoom,
               })}
               ${renderMarkerLayerHtml({
                 sheet: input.sheet,
@@ -698,7 +699,7 @@ export function bindDesk(input: {
         }
         const overlay = input.root.querySelector<SVGSVGElement>("[data-draw-overlay]");
         if (overlay && input.sheet) {
-          paintDrawOverlay(overlay, input.sheet, null);
+          paintDrawOverlay(overlay, input.sheet, null, camera.zoom);
         }
         return;
       }
@@ -1133,7 +1134,7 @@ function bindUnderlay(input: {
 
   const refreshDraw = (): void => {
     if (drawOverlay) {
-      paintDrawOverlay(drawOverlay, input.sheet, isDrawTool(tool) ? currentDrawSession() : null);
+      paintDrawOverlay(drawOverlay, input.sheet, isDrawTool(tool) ? currentDrawSession() : null, input.zoom());
     }
     const hint = input.root.querySelector(".desk-hint");
     if (hint && isDrawTool(tool) && !calibrateSession) {

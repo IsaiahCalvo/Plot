@@ -172,14 +172,19 @@ export function drawHint(tool: DeskTool, pending: number): string {
   return "";
 }
 
-function strokeAttrs(stroke: StrokeStyle, px: number): string {
-  const dash = stroke.dash.map((item) => item * px).join(" ");
-  return `fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${stroke.weightIn * px}" stroke-linecap="round" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ""}`;
+function screenFloor(zoom: number, screenPx: number): number {
+  return screenPx / Math.max(zoom, 0.04);
 }
 
-function arrowHead(from: Point, to: Point, sizeIn: number, px: number, color: string): string {
+function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number): string {
+  const dash = stroke.dash.map((item) => item * px).join(" ");
+  const width = Math.max(stroke.weightIn * px, screenFloor(zoom, 1.35));
+  return `fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ""}`;
+}
+
+function arrowHead(from: Point, to: Point, sizeIn: number, px: number, color: string, zoom: number): string {
   const angle = Math.atan2(to.yIn - from.yIn, to.xIn - from.xIn);
-  const size = sizeIn * px;
+  const size = Math.max(sizeIn * px, screenFloor(zoom, 10));
   const x = to.xIn * px;
   const y = to.yIn * px;
   const left = { x: x - Math.cos(angle - 0.4) * size, y: y - Math.sin(angle - 0.4) * size };
@@ -197,10 +202,10 @@ function pathFromPoints(points: readonly Point[], px: number, closed: boolean): 
   return closed ? `${d} Z` : d;
 }
 
-export function svgForShape(shape: Shape, px: number, selected: boolean): string {
+export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 1): string {
   const geom = shape.geom;
-  const attrs = `${strokeAttrs(shape.stroke, px)} class="shape-stroke"`;
-  const hit = `fill="none" stroke="transparent" stroke-width="${Math.max(16, shape.stroke.weightIn * px + 12)}" stroke-linecap="round" stroke-linejoin="round"`;
+  const attrs = `${strokeAttrs(shape.stroke, px, zoom)} class="shape-stroke" data-paper-weight="${shape.stroke.weightIn}"`;
+  const hit = `fill="none" stroke="transparent" stroke-width="${Math.max(screenFloor(zoom, 14), shape.stroke.weightIn * px + 12)}" stroke-linecap="round" stroke-linejoin="round"`;
   let visible = "";
   let extras = "";
   if (geom.kind === "line" || geom.kind === "arrow") {
@@ -211,16 +216,16 @@ export function svgForShape(shape: Shape, px: number, selected: boolean): string
     if (geom.kind === "arrow") {
       const last = pts[pts.length - 2];
       if (last && geom.heads.end) {
-        extras += arrowHead(last, geom.b, geom.heads.sizeIn, px, shape.stroke.color);
+        extras += arrowHead(last, geom.b, geom.heads.sizeIn, px, shape.stroke.color, zoom);
       }
       if (geom.heads.start) {
         const next = pts[1] ?? geom.b;
-        extras += arrowHead(next, geom.a, geom.heads.sizeIn, px, shape.stroke.color);
+        extras += arrowHead(next, geom.a, geom.heads.sizeIn, px, shape.stroke.color, zoom);
       }
     }
     if (selected) {
       const mid = geom.mid ?? { xIn: (geom.a.xIn + geom.b.xIn) / 2, yIn: (geom.a.yIn + geom.b.yIn) / 2 };
-      extras += `<circle class="bend-handle" data-bend-handle="${escapeAttr(shape.id)}" cx="${mid.xIn * px}" cy="${mid.yIn * px}" r="7" />`;
+      extras += `<circle class="bend-handle" data-bend-handle="${escapeAttr(shape.id)}" cx="${mid.xIn * px}" cy="${mid.yIn * px}" r="${Math.max(7, screenFloor(zoom, 7))}" />`;
     }
   } else if (geom.kind === "polyline") {
     const d = pathFromPoints(geom.points, px, geom.closed);
@@ -255,6 +260,7 @@ export function renderShapeLayerHtml(input: {
   sheet: Sheet;
   selection: PlotSelection;
   pxPerIn: number;
+  zoom?: number;
 }): string {
   const selected = new Set(
     selectionItems(input.selection)
@@ -262,9 +268,10 @@ export function renderShapeLayerHtml(input: {
       .map((item) => item.id),
   );
   const view = viewportBoxInches(input.sheet);
+  const zoom = input.zoom ?? 1;
   const marks = input.sheet.shapes
     .filter((shape) => !isLayerHidden(input.sheet.layerStates, shape.layerId))
-    .map((shape) => svgForShape(shape, input.pxPerIn, selected.has(shape.id)))
+    .map((shape) => svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom))
     .join("");
   return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${marks}</svg>`;
 }
@@ -298,7 +305,7 @@ function previewPoints(session: DrawSession): Point[] {
   return [...session.points, next];
 }
 
-export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: DrawSession | null): void {
+export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: DrawSession | null, zoom = 1): void {
   const view = viewportBoxInches(sheet);
   overlay.setAttribute("viewBox", `0 0 ${view.w * PX_PER_IN} ${view.h * PX_PER_IN}`);
   overlay.replaceChildren();
@@ -325,21 +332,22 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
                   ? { kind: "arrow", a: pts[0]!, b: pts[pts.length - 1]!, mid: null, heads: { start: false, end: true, sizeIn: DEFAULT_ARROW_IN } }
                   : { kind: "polyline", points: pts, closed: false },
     };
-    overlay.insertAdjacentHTML("beforeend", svgForShape(draft, PX_PER_IN, false));
+    overlay.insertAdjacentHTML("beforeend", svgForShape(draft, PX_PER_IN, false, zoom));
   } else if (pts.length === 1) {
     overlay.insertAdjacentHTML(
       "beforeend",
-      `<circle class="draw-start" cx="${pts[0]!.xIn * PX_PER_IN}" cy="${pts[0]!.yIn * PX_PER_IN}" r="4" />`,
+      `<circle class="draw-start" cx="${pts[0]!.xIn * PX_PER_IN}" cy="${pts[0]!.yIn * PX_PER_IN}" r="${Math.max(4, 6 / Math.max(zoom, 0.04))}" />`,
     );
   }
   if (live.snap) {
     const x = live.snap.point.xIn * PX_PER_IN;
     const y = live.snap.point.yIn * PX_PER_IN;
+    const size = Math.max(12, 14 / Math.max(zoom, 0.04));
     overlay.insertAdjacentHTML(
       "beforeend",
       `<g class="snap-mark" data-snap-kind="${live.snap.kind}">
-        <rect x="${x - 6}" y="${y - 6}" width="12" height="12" transform="rotate(45 ${x} ${y})" />
-        <text x="${x + 10}" y="${y - 8}">${snapLabel(live.snap.kind)}</text>
+        <rect x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}" transform="rotate(45 ${x} ${y})" />
+        <text x="${x + size}" y="${y - size / 2}" font-size="${Math.max(11, 12 / Math.max(zoom, 0.04))}">${snapLabel(live.snap.kind)}</text>
       </g>`,
     );
   }
@@ -435,6 +443,10 @@ export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-poly
   }
   const last = session.points[session.points.length - 1];
   if (last && samePoint(last, point)) {
+    if (session.tool === "line" || session.tool === "arrow" || session.tool === "rectangle") {
+      session.points = [...session.points, point];
+      return finishDraw();
+    }
     return "pending";
   }
   if (session.tool === "polygon" && session.points.length >= 3 && samePoint(session.points[0]!, point, 0.12)) {
