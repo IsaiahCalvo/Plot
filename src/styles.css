@@ -66,6 +66,7 @@ body {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .app.has-sheet .desk {
@@ -394,7 +395,8 @@ body {
 }
 
 .app.has-sheet .layers-panel {
-  max-height: 9.2rem;
+  max-height: 6.6rem;
+  flex: 0 0 auto;
 }
 
 .layers-panel h3 {
