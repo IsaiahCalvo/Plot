@@ -35,7 +35,7 @@ import {
   PdfPageBuilder,
   writeArchDPdf,
 } from "./pdf-write.ts";
-import { sanitizeFileName } from "./jobs-root.ts";
+import { validatePlotName } from "./names.ts";
 
 export type PrintScope =
   | { readonly kind: "all" }
@@ -96,7 +96,7 @@ export function sheetsForIssue(document: PrintDocument, scope?: PrintScope): She
 }
 
 export function issueFileName(projectName: string): string {
-  return `${sanitizeFileName(projectName)}.pdf`;
+  return `${validatePlotName(projectName, "File name")}.pdf`;
 }
 
 function clip(value: string, max: number): string {

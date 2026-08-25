@@ -41,6 +41,11 @@ export function pdfEscape(text: string): string {
     .replaceAll("\\", "\\\\")
     .replaceAll("(", "\\(")
     .replaceAll(")", "\\)")
+    .replaceAll("…", "...")
+    .replaceAll("’", "'")
+    .replaceAll("‘", "'")
+    .replaceAll("–", "-")
+    .replaceAll("—", "-")
     .replace(/[^\x20-\x7E]/g, "?");
 }
 

@@ -1,5 +1,5 @@
-import { issuedSheets, type PatchingTableStyle, type PrintScope } from "../document/index.ts";
-import type { PlotDocument } from "../document/model.ts";
+import type { PlotDocument, PatchingTableStyle, PrintScope } from "../document/model.ts";
+import { issuedSheets } from "../document/print.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -121,11 +121,12 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
               <input data-print-footer type="number" min="0.14" max="1" step="0.01" inputmode="decimal" value="${escapeAttr(prompt.footerIn)}" ${disabled} />
             </label>
           </fieldset>
-          <p class="print-preview" data-print-preview>${escapeAttr(preview)}</p>
-          ${error}
-          <div class="dialog-actions">
-            <button type="submit" data-print-confirm ${disabled}>Issue PDF</button>
-            <button type="button" class="secondary" data-print-cancel ${disabled}>Cancel</button>
+          <div class="print-footer">
+            ${error || `<p class="print-preview" data-print-preview>${escapeAttr(preview)}</p>`}
+            <div class="dialog-actions">
+              <button type="submit" data-print-confirm ${disabled}>Issue PDF</button>
+              <button type="button" class="secondary" data-print-cancel ${disabled}>Cancel</button>
+            </div>
           </div>
         </form>
       </div>

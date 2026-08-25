@@ -278,7 +278,7 @@ function render(): void {
   const printDialog = state.printPrompt ? renderPrintDialogHtml(state.printPrompt, state.busy) : "";
 
   app.innerHTML = `
-    <div class="app ${state.document ? "has-project" : ""} ${sheet ? "has-sheet" : ""} ${state.document?.scheduleView ? "has-schedule" : ""}">
+    <div class="app ${state.document ? "has-project" : ""} ${sheet || state.document?.scheduleView ? "has-sheet" : ""} ${state.document?.scheduleView ? "has-schedule" : ""}">
       <header class="topbar">
         <h1 class="brand">Plot</h1>
         <div class="topbar-actions">
@@ -2804,6 +2804,7 @@ async function refreshPlots(input?: { quiet?: boolean }): Promise<void> {
         : `${listed.plots.length} PLT${listed.plots.length === 1 ? "" : "s"} in ${state.jobFolder}`,
     );
   }
+  render();
 }
 
 function fileNameFromRelativePath(relativePath: string): string {

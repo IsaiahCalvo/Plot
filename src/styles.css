@@ -1204,6 +1204,27 @@ body {
   width: min(36rem, 100%);
   max-height: min(90vh, 52rem);
   overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.print-dialog form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.print-footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--card);
+  padding-top: 0.4rem;
+  margin-top: 0.15rem;
+}
+
+.print-footer .print-preview,
+.print-footer .field-error {
+  margin-bottom: 0.45rem;
 }
 
 .print-dialog fieldset {
@@ -2157,6 +2178,16 @@ button.secondary {
   .print-dialog {
     width: 100%;
     max-height: 88vh;
+  }
+
+  .print-dialog fieldset {
+    margin-bottom: 0.5rem;
+    padding: 0.4rem 0.55rem 0.5rem;
+  }
+
+  .print-range,
+  .print-style {
+    gap: 0.35rem 0.55rem;
   }
 
   .print-range,
