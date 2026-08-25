@@ -60,6 +60,9 @@ export {
   type PatchingExcelRow,
   type PatchingField,
   type PatchingRowView,
+  type PatchingTableStyle,
+  type PrintScope,
+  IssueError,
 } from "./model.ts";
 
 export {
@@ -175,7 +178,7 @@ export {
   type Template,
 } from "./template.ts";
 
-export { listPlotsInJobFolder, openPlot, plotExists, preparePlotForSave, saveNewPlot, savePlot } from "./files.ts";
+export { issuePlot, listPlotsInJobFolder, openPlot, plotExists, preparePlotForSave, saveNewPlot, savePlot } from "./files.ts";
 
 export {
   devicesOnSchedule,
@@ -199,14 +202,30 @@ export {
   parsePatchingXlsx,
   patchingRowsOf,
   patchingSheetSizes,
+  patchingLayoutFor,
   patchingXlsxPathFor,
   rowsOnPatchingSheet,
   serializePatchingTsv,
   serializePatchingXlsx,
+  tightenPatchingTableStyle,
+  DEFAULT_PATCHING_TABLE_STYLE,
   PATCHING_HEADERS,
   PATCHING_DEFAULT_ROWS,
+  PATCHING_TABLE_STYLE_FLOOR,
   PATCHING_TITLE,
 } from "./patching.ts";
+
+export {
+  inspectIssuePdf,
+  issuedSheets,
+  issueFileName,
+  parsePrintScope,
+  renderIssuePdf,
+  sheetsForIssue,
+  validateIssueSet,
+} from "./print.ts";
+
+export { ARCH_D_HEIGHT_IN, ARCH_D_WIDTH_IN, ARCH_D_WIDTH_PT, ARCH_D_HEIGHT_PT } from "./pdf-write.ts";
 
 export { PLOT_NAME_MAX, validatePlotName } from "./names.ts";
 

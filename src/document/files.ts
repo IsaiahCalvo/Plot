@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from "node:path";
 import { parsePlot, PLOT_EXTENSION, serializePlot, type PlotDocument } from "./model.ts";
 import { patchingXlsxPathFor, serializePatchingXlsx, snapshotPatching } from "./patching.ts";
+import { issueFileName, renderIssuePdf, type PrintScope } from "./print.ts";
 
 export function ensurePlotPath(filePath: string): string {
   return filePath.endsWith(PLOT_EXTENSION) ? filePath : `${filePath}${PLOT_EXTENSION}`;
@@ -41,6 +42,15 @@ export function saveNewPlot(input: { document: PlotDocument; path: string }): st
 export function openPlot(input: { path: string }): PlotDocument {
   const filePath = ensurePlotPath(input.path);
   return parsePlot(readFileSync(filePath, "utf8"));
+}
+
+export function issuePlot(input: { document: PlotDocument; path: string; scope?: PrintScope }): string {
+  const outPath = input.path.toLowerCase().endsWith(".pdf")
+    ? input.path
+    : path.join(path.dirname(input.path), issueFileName(input.document.project.name));
+  mkdirSync(path.dirname(outPath), { recursive: true });
+  writeFileSync(outPath, renderIssuePdf(input.document, input.scope));
+  return outPath;
 }
 
 export function listPlotsInJobFolder(input: { folder: string }): string[] {

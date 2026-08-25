@@ -145,14 +145,19 @@ import {
 import {
   applyPatchingExcelOn,
   buildPatchingScheduleOn,
+  clampPatchingTableStyle,
+  DEFAULT_PATCHING_TABLE_STYLE,
   editPatchingFieldOn,
   isPatchingSheet,
+  parsePatchingTableStyle,
   PatchingClashError,
   snapshotPatching,
   type PatchingClashResolution,
   type PatchingExcelRow,
   type PatchingField,
+  type PatchingTableStyle,
 } from "./patching.ts";
+import { IssueError, validateIssueSet, type PrintScope } from "./print.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -208,8 +213,11 @@ export type {
   PatchingExcelRow,
   PatchingField,
   PatchingRowView,
+  PatchingTableStyle,
 } from "./patching.ts";
 export { PatchingClashError } from "./patching.ts";
+export type { PrintScope } from "./print.ts";
+export { IssueError } from "./print.ts";
 
 export const SECTION_LETTERS = [
   "A",
@@ -298,6 +306,7 @@ export type PlotDocument = {
   readonly duplicateBringDevices: boolean;
   readonly scheduleView: OpenScheduleKind | null;
   readonly scheduleCopies: ScheduleCopies;
+  readonly patchingTableStyle: PatchingTableStyle;
 };
 
 export type PlotAction =
@@ -373,7 +382,9 @@ export type PlotAction =
       readonly rows: readonly PatchingExcelRow[];
       readonly resolutions?: readonly PatchingClashResolution[];
     }
-  | { readonly type: "editPatchingField"; readonly deviceId: string; readonly field: PatchingField; readonly value: string };
+  | { readonly type: "editPatchingField"; readonly deviceId: string; readonly field: PatchingField; readonly value: string }
+  | { readonly type: "setPatchingTableStyle"; readonly style: Partial<PatchingTableStyle> }
+  | { readonly type: "issueSet"; readonly scope?: PrintScope };
 
 export class PlotDocumentError extends Error {
   readonly name = "PlotDocumentError";
@@ -422,6 +433,7 @@ export function createProject(input: { name: string; now?: Date }): PlotDocument
     duplicateBringDevices: true,
     scheduleView: null,
     scheduleCopies: emptyScheduleCopies(),
+    patchingTableStyle: DEFAULT_PATCHING_TABLE_STYLE,
   };
 }
 
@@ -1629,6 +1641,26 @@ export function applyAction(input: {
         throw new PlotDocumentError(error instanceof Error ? error.message : "Excel could not update that Patching Schedule");
       }
     }
+    case "setPatchingTableStyle":
+      return {
+        ...document,
+        project: { ...document.project, updatedAt: nowIso(input.now) },
+        patchingTableStyle: clampPatchingTableStyle({ ...document.patchingTableStyle, ...action.style }),
+      };
+    case "issueSet": {
+      try {
+        validateIssueSet(document, action.scope);
+      } catch (error) {
+        if (error instanceof IssueError) {
+          throw new PlotDocumentError(error.message);
+        }
+        throw error;
+      }
+      return {
+        ...document,
+        project: { ...document.project, updatedAt: nowIso(input.now) },
+      };
+    }
     case "editPatchingField": {
       const devices = wrapDeviceError(() =>
         editPatchingFieldOn({
@@ -2097,6 +2129,13 @@ export function parsePlot(text: string): PlotDocument {
         return parseScheduleCopies(raw.scheduleCopies);
       } catch (error) {
         throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Schedule copies are invalid");
+      }
+    })(),
+    patchingTableStyle: (() => {
+      try {
+        return parsePatchingTableStyle(raw.patchingTableStyle);
+      } catch (error) {
+        throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Patching table style is invalid");
       }
     })(),
   };

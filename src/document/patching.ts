@@ -13,6 +13,79 @@ export const PATCHING_TYPE_PT = 10;
 export const PATCHING_TYPE_FLOOR_PT = 8;
 export const PATCHING_TITLE = "Patching Schedule";
 
+export type PatchingTableStyle = {
+  readonly typePt: number;
+  readonly rowHeightIn: number;
+  readonly cellPaddingIn: number;
+  readonly marginIn: number;
+  readonly headerIn: number;
+  readonly footerIn: number;
+};
+
+export const DEFAULT_PATCHING_TABLE_STYLE: PatchingTableStyle = {
+  typePt: PATCHING_TYPE_PT,
+  rowHeightIn: 0.95,
+  cellPaddingIn: 0.06,
+  marginIn: 0.35,
+  headerIn: 0.48,
+  footerIn: 0.28,
+};
+
+export const PATCHING_TABLE_STYLE_FLOOR: PatchingTableStyle = {
+  typePt: PATCHING_TYPE_FLOOR_PT,
+  rowHeightIn: 0.28,
+  cellPaddingIn: 0.03,
+  marginIn: 0.18,
+  headerIn: 0.32,
+  footerIn: 0.14,
+};
+
+function lerp(from: number, to: number, t: number): number {
+  return from + (to - from) * t;
+}
+
+function finitePositive(value: unknown, fallback: number, floor: number, ceil: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return fallback;
+  }
+  return Math.min(ceil, Math.max(floor, value));
+}
+
+export function clampPatchingTableStyle(style: Partial<PatchingTableStyle> | null | undefined): PatchingTableStyle {
+  const base = DEFAULT_PATCHING_TABLE_STYLE;
+  const floor = PATCHING_TABLE_STYLE_FLOOR;
+  return {
+    typePt: finitePositive(style?.typePt, base.typePt, floor.typePt, 18),
+    rowHeightIn: finitePositive(style?.rowHeightIn, base.rowHeightIn, floor.rowHeightIn, 1.6),
+    cellPaddingIn: finitePositive(style?.cellPaddingIn, base.cellPaddingIn, floor.cellPaddingIn, 0.2),
+    marginIn: finitePositive(style?.marginIn, base.marginIn, floor.marginIn, 1.2),
+    headerIn: finitePositive(style?.headerIn, base.headerIn, floor.headerIn, 1.2),
+    footerIn: finitePositive(style?.footerIn, base.footerIn, floor.footerIn, 1),
+  };
+}
+
+export function mixPatchingTableStyle(from: PatchingTableStyle, to: PatchingTableStyle, t: number): PatchingTableStyle {
+  const u = Math.min(1, Math.max(0, t));
+  return {
+    typePt: lerp(from.typePt, to.typePt, u),
+    rowHeightIn: lerp(from.rowHeightIn, to.rowHeightIn, u),
+    cellPaddingIn: lerp(from.cellPaddingIn, to.cellPaddingIn, u),
+    marginIn: lerp(from.marginIn, to.marginIn, u),
+    headerIn: lerp(from.headerIn, to.headerIn, u),
+    footerIn: lerp(from.footerIn, to.footerIn, u),
+  };
+}
+
+export function tightenPatchingTableStyle(style: PatchingTableStyle, rowCount: number): PatchingTableStyle {
+  const clamped = clampPatchingTableStyle(style);
+  if (rowCount <= PATCHING_DEFAULT_ROWS) {
+    return clamped;
+  }
+  const span = PATCHING_MAX_ROWS - PATCHING_DEFAULT_ROWS;
+  const t = Math.min(1, (rowCount - PATCHING_DEFAULT_ROWS) / span);
+  return mixPatchingTableStyle(clamped, PATCHING_TABLE_STYLE_FLOOR, t);
+}
+
 export const PATCHING_HEADERS = [
   "Tag",
   "Description",
@@ -105,6 +178,10 @@ export type PatchingSheetLayout = {
   readonly rowCount: number;
   readonly typePt: number;
   readonly rowHeightIn: number;
+  readonly cellPaddingIn: number;
+  readonly marginIn: number;
+  readonly headerIn: number;
+  readonly footerIn: number;
 };
 
 export type PatchingSection = {
@@ -237,25 +314,31 @@ export function patchingSheetSizes(count: number): number[] {
   return [...Array.from({ length: full }, () => PATCHING_DEFAULT_ROWS), rem];
 }
 
-export function patchingTypePt(rowCount: number): number {
-  if (rowCount <= PATCHING_DEFAULT_ROWS) {
-    return PATCHING_TYPE_PT;
-  }
-  const span = PATCHING_MAX_ROWS - PATCHING_DEFAULT_ROWS;
-  const t = Math.min(1, (rowCount - PATCHING_DEFAULT_ROWS) / span);
-  return PATCHING_TYPE_PT - t * (PATCHING_TYPE_PT - PATCHING_TYPE_FLOOR_PT);
+export function patchingTypePt(rowCount: number, style: PatchingTableStyle = DEFAULT_PATCHING_TABLE_STYLE): number {
+  return tightenPatchingTableStyle(style, rowCount).typePt;
 }
 
-export function patchingLayoutFor(sheet: Sheet, rowCount: number): PatchingSheetLayout {
+export function patchingLayoutFor(
+  sheet: Sheet,
+  rowCount: number,
+  style: PatchingTableStyle = DEFAULT_PATCHING_TABLE_STYLE,
+): PatchingSheetLayout {
   const box = viewportBoxInches(sheet);
-  const padding = 0.35;
-  const title = 0.48;
-  const tableH = Math.max(1, box.h - padding * 2 - title);
+  const tightened = tightenPatchingTableStyle(style, rowCount);
   const lines = Math.max(1, rowCount + 1);
+  const available = Math.max(1, box.h - tightened.marginIn * 2 - tightened.headerIn - tightened.footerIn);
+  const needed = tightened.rowHeightIn * lines;
+  const fitted = needed > available ? mixPatchingTableStyle(tightened, PATCHING_TABLE_STYLE_FLOOR, 1) : tightened;
+  const fitAvailable = Math.max(1, box.h - fitted.marginIn * 2 - fitted.headerIn - fitted.footerIn);
+  const rowHeightIn = Math.min(fitted.rowHeightIn, fitAvailable / lines);
   return {
     rowCount,
-    typePt: patchingTypePt(rowCount),
-    rowHeightIn: tableH / lines,
+    typePt: fitted.typePt,
+    rowHeightIn,
+    cellPaddingIn: fitted.cellPaddingIn,
+    marginIn: fitted.marginIn,
+    headerIn: fitted.headerIn,
+    footerIn: fitted.footerIn,
   };
 }
 
@@ -679,6 +762,24 @@ function parseCopyRow(value: unknown): PatchingCopyRow {
     gateway: typeof patch.gateway === "string" ? patch.gateway : "",
     mac: typeof patch.mac === "string" ? patch.mac : "",
   };
+}
+
+export function parsePatchingTableStyle(value: unknown): PatchingTableStyle {
+  if (value === undefined || value === null) {
+    return DEFAULT_PATCHING_TABLE_STYLE;
+  }
+  if (!isRecord(value)) {
+    throw new Error("PLT Patching table style is invalid");
+  }
+  return clampPatchingTableStyle({
+    typePt: typeof value.typePt === "number" ? value.typePt : DEFAULT_PATCHING_TABLE_STYLE.typePt,
+    rowHeightIn: typeof value.rowHeightIn === "number" ? value.rowHeightIn : DEFAULT_PATCHING_TABLE_STYLE.rowHeightIn,
+    cellPaddingIn:
+      typeof value.cellPaddingIn === "number" ? value.cellPaddingIn : DEFAULT_PATCHING_TABLE_STYLE.cellPaddingIn,
+    marginIn: typeof value.marginIn === "number" ? value.marginIn : DEFAULT_PATCHING_TABLE_STYLE.marginIn,
+    headerIn: typeof value.headerIn === "number" ? value.headerIn : DEFAULT_PATCHING_TABLE_STYLE.headerIn,
+    footerIn: typeof value.footerIn === "number" ? value.footerIn : DEFAULT_PATCHING_TABLE_STYLE.footerIn,
+  });
 }
 
 export function parsePatchingCopies(value: unknown): PatchingCopyRow[] {

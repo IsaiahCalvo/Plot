@@ -1,0 +1,256 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  applyAction,
+  ARCH_D_HEIGHT_IN,
+  ARCH_D_WIDTH_IN,
+  createProject,
+  DEFAULT_PATCHING_TABLE_STYLE,
+  encodeUnderlayBytes,
+  formatSheetInSet,
+  inspectIssuePdf,
+  issuedSheets,
+  issuePlot,
+  openPlot,
+  PATCHING_TABLE_STYLE_FLOOR,
+  PlotDocumentError,
+  renderIssuePdf,
+  savePlot,
+  sheetsForIssue,
+} from "../src/document/index.ts";
+import { makePng } from "./underlay-fixtures.ts";
+
+const temps: string[] = [];
+
+function tempDir(): string {
+  const dir = mkdtempSync(path.join(tmpdir(), "plot-print-"));
+  temps.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  for (const dir of temps.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function withFloorSheet() {
+  let document = applyAction({
+    document: createProject({ name: "Adelphi Site" }),
+    action: { type: "createSheet", section: "B", name: "Level 1 Security Plan", buildingFloor: 1 },
+  });
+  document = applyAction({
+    document,
+    action: {
+      type: "editTitleBlockField",
+      sheetId: "B1",
+      edit: { field: "drawingTitle", value: "Level 1 Security Plan" },
+    },
+  });
+  const png = makePng({ width: 48, height: 32, r: 20, g: 90, b: 180 });
+  document = applyAction({
+    document,
+    action: {
+      type: "placeUnderlay",
+      sheetId: "B1",
+      fileName: "earth.png",
+      mimeType: "image/png",
+      bytesBase64: encodeUnderlayBytes(png),
+      sourceWidth: 48,
+      sourceHeight: 32,
+    },
+  });
+  document = applyAction({
+    document,
+    action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 6, yIn: 5 },
+  });
+  document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+  document = applyAction({
+    document,
+    action: { type: "addNoteItem", sheetId: "B1", text: "Mount the camera on the lobby soffit" },
+  });
+  return document;
+}
+
+function withIssuedSet(ipCount = 21) {
+  let document = withFloorSheet();
+  for (let i = 1; i < ipCount; i += 1) {
+    document = applyAction({
+      document,
+      action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 6 + (i % 8), yIn: 5 + Math.floor(i / 8) },
+    });
+  }
+  document = applyAction({ document, action: { type: "buildPatchingSchedule" } });
+  return document;
+}
+
+describe("Issue one Arch D PDF", () => {
+  it("writes one PDF of Arch D pages and keeps Patching Sheets in Sheet in Set", () => {
+    const folder = tempDir();
+    const document = withIssuedSet(21);
+    expect(issuedSheets(document).map((sheet) => sheet.id)).toEqual(["B1", "PS1"]);
+    expect(formatSheetInSet(document, "B1")).toBe("1 of 2");
+    expect(formatSheetInSet(document, "PS1")).toBe("2 of 2");
+
+    applyAction({ document, action: { type: "issueSet", scope: { kind: "all" } } });
+    const filePath = issuePlot({
+      document,
+      path: path.join(folder, "Adelphi Site.plt"),
+      scope: { kind: "all" },
+    });
+    expect(filePath.endsWith(".pdf")).toBe(true);
+    expect(existsSync(filePath)).toBe(true);
+    expect(filePath.startsWith(folder)).toBe(true);
+
+    const inspection = inspectIssuePdf(readFileSync(filePath));
+    expect(inspection.pageCount).toBe(2);
+    expect(inspection.mediaBoxes).toEqual([
+      { widthIn: ARCH_D_WIDTH_IN, heightIn: ARCH_D_HEIGHT_IN },
+      { widthIn: ARCH_D_WIDTH_IN, heightIn: ARCH_D_HEIGHT_IN },
+    ]);
+    expect(inspection.mediaBoxes.every((box) => box.widthIn === 36 && box.heightIn === 24)).toBe(true);
+    expect(inspection.text[0]).toContain("Level 1 Security Plan");
+    expect(inspection.text[0]).toContain("1 of 2");
+    expect(inspection.text[0]).toContain("Arch D");
+    expect(inspection.text[0]).toContain("C-1-01");
+    expect(inspection.hasImage[0]).toBe(true);
+    expect(inspection.text[0]).toMatch(/Viewport|earth\.png|Underlay|C-1-01/);
+    expect(inspection.text[1]).toContain("Patching Schedule");
+    expect(inspection.text[1]).toContain("2 of 2");
+    expect(inspection.text[1]).toContain("Tag");
+    expect(inspection.text[1]).toContain("C-1-01");
+    expect(inspection.text[1]).toMatch(/10(\.0)? pt Arial Narrow|10 pt Arial Narrow/);
+  });
+
+  it("prints a page range in issued-set order and leaves other Sheets out", () => {
+    const document = withIssuedSet(21);
+    const range = applyAction({
+      document,
+      action: { type: "issueSet", scope: { kind: "range", from: 2, to: 2 } },
+    });
+    const bytes = renderIssuePdf(range, { kind: "range", from: 2, to: 2 });
+    const inspection = inspectIssuePdf(bytes);
+    expect(sheetsForIssue(document, { kind: "range", from: 2, to: 2 }).map((sheet) => sheet.id)).toEqual(["PS1"]);
+    expect(inspection.pageCount).toBe(1);
+    expect(inspection.mediaBoxes[0]).toEqual({ widthIn: 36, heightIn: 24 });
+    expect(inspection.text[0]).toContain("Patching Schedule");
+    expect(inspection.text[0]).toContain("2 of 2");
+    expect(inspection.text[0]).not.toContain("Level 1 Security Plan");
+  });
+
+  it("keeps twenty-one items on one Patching Sheet at the default 10 pt table", () => {
+    const document = withIssuedSet(21);
+    expect(document.patchingTableStyle.typePt).toBe(DEFAULT_PATCHING_TABLE_STYLE.typePt);
+    expect(document.patchingTableStyle.typePt).toBe(10);
+    const patching = issuedSheets(document).filter((sheet) => sheet.id.startsWith("PS"));
+    expect(patching).toHaveLength(1);
+    const inspection = inspectIssuePdf(renderIssuePdf(document, { kind: "all" }));
+    expect(inspection.pageCount).toBe(2);
+    expect(inspection.text[1]).toContain("21 IP Devices");
+    expect(inspection.text[1]).toMatch(/10(\.0)? pt Arial Narrow/);
+  });
+
+  it("tightens leftover rows onto the previous Arch D Sheet instead of a lonely last page", () => {
+    const twentyFive = withIssuedSet(25);
+    expect(issuedSheets(twentyFive).filter((sheet) => sheet.id.startsWith("PS"))).toHaveLength(1);
+    const packed = inspectIssuePdf(renderIssuePdf(twentyFive, { kind: "all" }));
+    expect(packed.pageCount).toBe(2);
+    expect(packed.text[1]).toContain("25 IP Devices");
+    expect(Number.parseFloat(/([0-9.]+) pt Arial Narrow/.exec(packed.text[1] ?? "")?.[1] ?? "10")).toBeLessThan(10);
+    expect(Number.parseFloat(/([0-9.]+) pt Arial Narrow/.exec(packed.text[1] ?? "")?.[1] ?? "10")).toBeGreaterThanOrEqual(
+      PATCHING_TABLE_STYLE_FLOOR.typePt,
+    );
+
+    const twentySix = withIssuedSet(26);
+    expect(issuedSheets(twentySix).filter((sheet) => sheet.id.startsWith("PS")).map((sheet) => sheet.id)).toEqual([
+      "PS1",
+      "PS2",
+    ]);
+    const split = inspectIssuePdf(renderIssuePdf(twentySix, { kind: "all" }));
+    expect(split.pageCount).toBe(3);
+    expect(split.mediaBoxes.every((box) => box.widthIn === 36 && box.heightIn === 24)).toBe(true);
+  });
+
+  it("adjusts type, row height, padding, margins, header, and footer and persists them", () => {
+    const folder = tempDir();
+    let document = withIssuedSet(21);
+    document = applyAction({
+      document,
+      action: {
+        type: "setPatchingTableStyle",
+        style: {
+          typePt: 12,
+          rowHeightIn: 0.8,
+          cellPaddingIn: 0.08,
+          marginIn: 0.4,
+          headerIn: 0.6,
+          footerIn: 0.35,
+        },
+      },
+    });
+    expect(document.patchingTableStyle).toMatchObject({
+      typePt: 12,
+      rowHeightIn: 0.8,
+      cellPaddingIn: 0.08,
+      marginIn: 0.4,
+      headerIn: 0.6,
+      footerIn: 0.35,
+    });
+    const filePath = savePlot({ document, path: path.join(folder, "Adelphi Site.plt") });
+    const opened = openPlot({ path: filePath });
+    expect(opened.patchingTableStyle.typePt).toBe(12);
+    const inspection = inspectIssuePdf(renderIssuePdf(opened, { kind: "all" }));
+    expect(inspection.text[1]).toMatch(/12(\.0)? pt Arial Narrow/);
+  });
+
+  it("Issues an unsaved Project from memory into a temp PDF", () => {
+    const document = withIssuedSet(3);
+    const bytes = renderIssuePdf(document, { kind: "all" });
+    const inspection = inspectIssuePdf(bytes);
+    expect(inspection.pageCount).toBe(issuedSheets(document).length);
+    expect(inspection.pageCount).toBe(2);
+  });
+
+  it("Issues a one-Sheet Project as one Arch D page", () => {
+    const document = withFloorSheet();
+    const inspection = inspectIssuePdf(renderIssuePdf(document, { kind: "all" }));
+    expect(inspection.pageCount).toBe(1);
+    expect(inspection.mediaBoxes[0]).toEqual({ widthIn: 36, heightIn: 24 });
+    expect(inspection.text[0]).toContain("1 of 1");
+    expect(inspection.hasImage[0]).toBe(true);
+  });
+});
+
+describe("Issue edge cases", () => {
+  it("rejects an empty Project", () => {
+    const empty = createProject({ name: "Empty Job" });
+    expect(() =>
+      applyAction({ document: empty, action: { type: "issueSet", scope: { kind: "all" } } }),
+    ).toThrow(PlotDocumentError);
+    expect(() => renderIssuePdf(empty, { kind: "all" })).toThrow("This Project has no Sheets to Issue");
+  });
+
+  it("rejects a page range past the last Sheet and a reversed range", () => {
+    const document = withIssuedSet(21);
+    expect(() =>
+      applyAction({ document, action: { type: "issueSet", scope: { kind: "range", from: 3, to: 4 } } }),
+    ).toThrow("That page range is past the last Sheet");
+    expect(() =>
+      applyAction({ document, action: { type: "issueSet", scope: { kind: "range", from: 2, to: 1 } } }),
+    ).toThrow("Page range must run in issued-set order");
+  });
+
+  it("clamps Patching table style to the readable floor", () => {
+    const document = applyAction({
+      document: withIssuedSet(21),
+      action: {
+        type: "setPatchingTableStyle",
+        style: { typePt: 4, rowHeightIn: 0.01, cellPaddingIn: 0, marginIn: 0, headerIn: 0, footerIn: 0 },
+      },
+    });
+    expect(document.patchingTableStyle.typePt).toBe(PATCHING_TABLE_STYLE_FLOOR.typePt);
+    expect(document.patchingTableStyle.rowHeightIn).toBe(PATCHING_TABLE_STYLE_FLOOR.rowHeightIn);
+  });
+});
