@@ -143,14 +143,19 @@ export function pickablesOnSheet(input: {
   const notesLayer = noteLayerId(input.sheet);
   if (notes && notesLayer && visibleOnSheet(input.sheet, notesLayer)) {
     const view = viewportBoxInches(input.sheet);
-    const pageBox: Box = {
-      xIn: notes.xIn - view.x,
-      yIn: notes.yIn - view.y,
-      widthIn: notes.widthIn,
-      heightIn: notes.heightIn,
-    };
-    for (const note of notes.notes) {
-      found.push({ item: { kind: "note", id: note.id }, box: pageBox, layerId: notesLayer });
+    const count = notes.notes.length;
+    const rowHeightIn = count > 0 ? notes.heightIn / count : notes.heightIn;
+    for (const [index, note] of notes.notes.entries()) {
+      found.push({
+        item: { kind: "note", id: note.id },
+        box: {
+          xIn: notes.xIn - view.x,
+          yIn: notes.yIn - view.y + rowHeightIn * index,
+          widthIn: notes.widthIn,
+          heightIn: rowHeightIn,
+        },
+        layerId: notesLayer,
+      });
     }
   }
   return found;

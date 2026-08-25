@@ -1158,6 +1158,20 @@ function deleteDeviceActionOn(input: {
   if (!isDeviceDeleteMode(mode)) {
     throw new PlotDocumentError("Delete must choose resequence or leave a gap");
   }
+  const current = input.document.devices.find((device) => device.id === input.deviceId);
+  if (current?.placement.kind === "placed") {
+    const sheet = findSheet(input.document, current.placement.sheetId);
+    if (sheet) {
+      wrapSelectError(() =>
+        assertUnlocked({
+          sheet,
+          layers: input.document.layers,
+          layerId: current.layerId,
+          verb: "delete",
+        }),
+      );
+    }
+  }
   const result = wrapDeviceError(() =>
     deleteDeviceOn({
       stencil: input.document.stencil,

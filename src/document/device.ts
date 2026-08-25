@@ -730,9 +730,9 @@ export function parseDeviceCatalog(raw: Record<string, unknown>): DeviceCatalog 
     throw new Error("PLT Devices are invalid");
   }
   const assigned = devices.map((device) => {
-    if (device.layerId !== LAYER_SHAPES || raw.devices === undefined) {
+    if (device.layerId === LAYER_SHAPES) {
       const block = findBlock(stencil, device.blockId);
-      if (block && device.layerId === LAYER_SHAPES) {
+      if (block) {
         const fromCategory = layerIdForCategory(block.categoryId);
         if (fromCategory !== LAYER_SHAPES) {
           return { ...device, layerId: fromCategory };
