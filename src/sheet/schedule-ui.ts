@@ -1,35 +1,59 @@
 import {
+  type OpenScheduleKind,
   type PlotDocument,
-  type ScheduleClash,
   type ScheduleClashChoice,
   type ScheduleField,
   type ScheduleKind,
 } from "../document/model.ts";
-import { scheduleRowsOf, scheduleTitle } from "../document/schedule.ts";
+import { isOpenScheduleKind, scheduleRowsOf, scheduleTitle } from "../document/schedule.ts";
+import { isPatchingField, PATCHING_HEADERS, patchingRowsOf, type PatchingField } from "../document/patching.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
 export type ScheduleClashPrompt = {
-  readonly kind: ScheduleKind;
-  readonly clashes: readonly ScheduleClash[];
+  readonly kind: OpenScheduleKind;
+  readonly clashes: readonly { readonly tag: string; readonly field: string; readonly mine: string; readonly excel: string }[];
   readonly choices: Readonly<Record<string, ScheduleClashChoice>>;
 };
 
-export function clashKey(tag: string, field: ScheduleField): string {
+export function clashKey(tag: string, field: string): string {
   return `${tag}::${field}`;
 }
 
-export function renderScheduleNavHtml(input: { scheduleView: ScheduleKind | null }): string {
+const PATCH_FIELD_LABEL: { readonly [Field in PatchingField]: string } = {
+  description: "Description",
+  switch: "Switch",
+  switchPort: "Switch port",
+  patchPanelPort: "Patch-panel port",
+  vlan: "VLAN",
+  ip: "IP",
+  subnetMask: "Subnet mask",
+  gateway: "Gateway",
+  mac: "MAC",
+};
+
+function clashLabel(field: string): string {
+  if (field === "type") {
+    return "Type";
+  }
+  if (isPatchingField(field)) {
+    return PATCH_FIELD_LABEL[field];
+  }
+  return field === "description" ? "Description" : field;
+}
+
+export function renderScheduleNavHtml(input: { scheduleView: OpenScheduleKind | null }): string {
   return `
     <div class="schedule-nav" data-schedule-nav>
       <button type="button" class="${input.scheduleView === "camera" ? "" : "secondary"}" data-open-schedule="camera" aria-pressed="${input.scheduleView === "camera" ? "true" : "false"}">Camera Schedule</button>
       <button type="button" class="${input.scheduleView === "door" ? "" : "secondary"}" data-open-schedule="door" aria-pressed="${input.scheduleView === "door" ? "true" : "false"}">Door Schedule</button>
+      <button type="button" class="${input.scheduleView === "patching" ? "" : "secondary"}" data-open-schedule="patching" aria-pressed="${input.scheduleView === "patching" ? "true" : "false"}">Patching Schedule</button>
     </div>`;
 }
 
-export function renderScheduleHtml(input: {
+function renderCameraDoorScheduleHtml(input: {
   document: PlotDocument;
   kind: ScheduleKind;
   selectedDeviceId: string | null;
@@ -91,12 +115,96 @@ export function renderScheduleHtml(input: {
     </section>`;
 }
 
+function patchInput(row: { deviceId: string; tag: string }, field: PatchingField, value: string): string {
+  return `<td><input data-patching-field="${field}" data-device-id="${escapeAttr(row.deviceId)}" value="${escapeAttr(value)}" aria-label="${PATCH_FIELD_LABEL[field]} for ${escapeAttr(row.tag)}" /></td>`;
+}
+
+function renderPatchingScheduleHtml(input: {
+  document: PlotDocument;
+  selectedDeviceId: string | null;
+}): string {
+  const rows = patchingRowsOf(input.document);
+  const empty =
+    rows.length === 0
+      ? `<p class="empty-note" data-schedule-empty>No IP Devices yet. Cameras, intercoms, switches, WAPs, and ACP appear here. Doors, contacts, motions, and push buttons do not.</p>`
+      : "";
+  const body = rows
+    .map((row) => {
+      const current = row.deviceId === input.selectedDeviceId ? "true" : "false";
+      const location = row.unplaced
+        ? `<span class="schedule-unplaced">Unplaced</span>`
+        : escapeAttr(row.location);
+      return `
+        <tr data-schedule-row="${escapeAttr(row.deviceId)}" aria-current="${current}">
+          <th scope="row">
+            <button type="button" class="schedule-tag" data-select-schedule-device="${escapeAttr(row.deviceId)}">${escapeAttr(row.tag)}</button>
+          </th>
+          ${patchInput(row, "description", row.description)}
+          <td class="schedule-sheet">${location}</td>
+          ${patchInput(row, "switch", row.switch)}
+          ${patchInput(row, "switchPort", row.switchPort)}
+          ${patchInput(row, "patchPanelPort", row.patchPanelPort)}
+          ${patchInput(row, "vlan", row.vlan)}
+          ${patchInput(row, "ip", row.ip)}
+          ${patchInput(row, "subnetMask", row.subnetMask)}
+          ${patchInput(row, "gateway", row.gateway)}
+          ${patchInput(row, "mac", row.mac)}
+        </tr>`;
+    })
+    .join("");
+  const heads = PATCHING_HEADERS.map((header) => `<th scope="col">${escapeAttr(header)}</th>`).join("");
+  return `
+    <section class="schedule is-patching" data-schedule="patching">
+      <div class="schedule-head">
+        <div>
+          <h2>Patching Schedule</h2>
+          <p class="stencil-note">IP Devices only. The ACP has a row. A door that homes to it does not. Excel updates by tag and never places on the plan.</p>
+        </div>
+        <div class="schedule-actions">
+          <button type="button" class="secondary" data-close-schedule>Back to Sheets</button>
+          <button type="button" class="secondary" data-show-patching-sheet>Show on Sheets</button>
+          <button type="button" class="secondary" data-export-schedule-xlsx>Export .xlsx</button>
+          <button type="button" class="secondary" data-apply-job-patching>Apply job Excel</button>
+          <button type="button" class="secondary" data-copy-schedule>Copy</button>
+          <button type="button" class="secondary" data-paste-schedule>Paste</button>
+          <label class="schedule-file">
+            <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-import-schedule-xlsx />
+            <span>Import .xlsx</span>
+          </label>
+        </div>
+      </div>
+      <div class="schedule-table-wrap">
+        <table class="schedule-table patching-table">
+          <thead>
+            <tr>${heads}</tr>
+          </thead>
+          <tbody>${body || `<tr><td colspan="${PATCHING_HEADERS.length}">${empty}</td></tr>`}</tbody>
+        </table>
+      </div>
+    </section>`;
+}
+
+export function renderScheduleHtml(input: {
+  document: PlotDocument;
+  kind: OpenScheduleKind;
+  selectedDeviceId: string | null;
+}): string {
+  if (input.kind === "patching") {
+    return renderPatchingScheduleHtml(input);
+  }
+  return renderCameraDoorScheduleHtml({
+    document: input.document,
+    kind: input.kind,
+    selectedDeviceId: input.selectedDeviceId,
+  });
+}
+
 export function renderScheduleClashDialogHtml(prompt: ScheduleClashPrompt): string {
   const cards = prompt.clashes
     .map((clash) => {
       const key = clashKey(clash.tag, clash.field);
       const choice = prompt.choices[key];
-      const label = clash.field === "type" ? "Type" : "Description";
+      const label = clashLabel(clash.field);
       return `
         <article class="clash-card" data-clash-key="${escapeAttr(key)}">
           <h3>${escapeAttr(clash.tag)} · ${label}</h3>
@@ -129,8 +237,8 @@ export function renderSchedulePasteDialogHtml(error = ""): string {
     <div class="dialog-backdrop" data-schedule-paste-dialog>
       <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="schedule-paste-title">
         <h2 id="schedule-paste-title">Paste Excel</h2>
-        <p>Paste a table with Tag, Type, Sheet, and Description. A short sheet leaves existing Devices alone.</p>
-        <textarea data-schedule-paste-text placeholder="Tag	Type	Sheet	Description"></textarea>
+        <p>Paste a table with a Tag column. A short sheet leaves existing Devices alone. Excel cannot place on the plan.</p>
+        <textarea data-schedule-paste-text placeholder="Tag	Description	Location	Switch"></textarea>
         ${error ? `<p class="field-error">${escapeAttr(error)}</p>` : ""}
         <div class="dialog-actions">
           <button type="button" data-schedule-paste-apply>Apply paste</button>
@@ -142,22 +250,31 @@ export function renderSchedulePasteDialogHtml(error = ""): string {
 
 export function bindScheduleView(input: {
   root: ParentNode;
-  onOpen: (kind: ScheduleKind) => void;
+  onOpen: (kind: OpenScheduleKind) => void;
   onClose: () => void;
+  onShowPatchingSheet?: () => void;
+  onApplyJobExcel?: () => void;
   onExportXlsx: () => void;
   onCopy: () => void;
   onPaste: () => void;
   onImportXlsx: (file: File) => void;
   onSelectDevice: (deviceId: string) => void;
   onEditField: (deviceId: string, field: ScheduleField, value: string) => void;
+  onEditPatchingField?: (deviceId: string, field: PatchingField, value: string) => void;
 }): void {
   input.root.querySelectorAll<HTMLButtonElement>("[data-open-schedule]").forEach((button) => {
     button.addEventListener("click", () => {
       const kind = button.dataset.openSchedule;
-      if (kind === "camera" || kind === "door") {
+      if (isOpenScheduleKind(kind)) {
         input.onOpen(kind);
       }
     });
+  });
+  input.root.querySelector("[data-show-patching-sheet]")?.addEventListener("click", () => {
+    input.onShowPatchingSheet?.();
+  });
+  input.root.querySelector("[data-apply-job-patching]")?.addEventListener("click", () => {
+    input.onApplyJobExcel?.();
   });
   input.root.querySelector("[data-close-schedule]")?.addEventListener("click", () => {
     input.onClose();
@@ -205,11 +322,27 @@ export function bindScheduleView(input: {
       }
     });
   });
+  input.root.querySelectorAll<HTMLInputElement>("[data-patching-field]").forEach((field) => {
+    const commit = () => {
+      const deviceId = field.dataset.deviceId;
+      const name = field.dataset.patchingField;
+      if (deviceId && isPatchingField(name)) {
+        input.onEditPatchingField?.(deviceId, name, field.value);
+      }
+    };
+    field.addEventListener("change", commit);
+    field.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        field.blur();
+      }
+    });
+  });
 }
 
 export function bindScheduleClashDialog(input: {
   root: ParentNode;
-  onChoice: (tag: string, field: ScheduleField, choice: ScheduleClashChoice) => void;
+  onChoice: (tag: string, field: string, choice: ScheduleClashChoice) => void;
   onApply: () => void;
   onCancel: () => void;
 }): void {
@@ -218,7 +351,7 @@ export function bindScheduleClashDialog(input: {
       const tag = button.dataset.clashTag;
       const field = button.dataset.clashField;
       const choice = button.dataset.clashChoice;
-      if (tag && (field === "type" || field === "description") && (choice === "keep-mine" || choice === "take-excel")) {
+      if (tag && field && (choice === "keep-mine" || choice === "take-excel")) {
         input.onChoice(tag, field, choice);
       }
     });

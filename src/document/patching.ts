@@ -1,0 +1,693 @@
+import { emptyTitleBlock, emptyViewport, sheetTemplateOf, viewportBoxInches, type Sheet } from "./sheet.ts";
+import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
+import { emptyDevicePatch, findBlock, findCategory, isIpDevice, type Device, type DevicePatch, type Stencil } from "./device.ts";
+import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
+
+export const PATCHING_SECTION = "D";
+export const PATCHING_SECTION_TITLE = "Schedules";
+export const PATCHING_SHEET_PREFIX = "PS";
+export const PATCHING_DEFAULT_ROWS = 21;
+export const PATCHING_LEFTOVER_MAX = 4;
+export const PATCHING_MAX_ROWS = 26;
+export const PATCHING_TYPE_PT = 10;
+export const PATCHING_TYPE_FLOOR_PT = 8;
+export const PATCHING_TITLE = "Patching Schedule";
+
+export const PATCHING_HEADERS = [
+  "Tag",
+  "Description",
+  "Location",
+  "Switch",
+  "Switch port",
+  "Patch-panel port",
+  "VLAN",
+  "IP",
+  "Subnet mask",
+  "Gateway",
+  "MAC",
+] as const;
+
+export const FORBIDDEN_PATCHING_HEADERS = ["password", "license", "bacnet", "server"] as const;
+
+export const PATCHING_FIELDS = [
+  "description",
+  "switch",
+  "switchPort",
+  "patchPanelPort",
+  "vlan",
+  "ip",
+  "subnetMask",
+  "gateway",
+  "mac",
+] as const;
+
+export type PatchingField = (typeof PATCHING_FIELDS)[number];
+
+export type PatchingCopyRow = {
+  readonly tag: string;
+  readonly description: string;
+  readonly switch: string;
+  readonly switchPort: string;
+  readonly patchPanelPort: string;
+  readonly vlan: string;
+  readonly ip: string;
+  readonly subnetMask: string;
+  readonly gateway: string;
+  readonly mac: string;
+};
+
+export type PatchingExcelRow = {
+  readonly tag: string;
+  readonly description: string;
+  readonly location: string;
+  readonly switch: string;
+  readonly switchPort: string;
+  readonly patchPanelPort: string;
+  readonly vlan: string;
+  readonly ip: string;
+  readonly subnetMask: string;
+  readonly gateway: string;
+  readonly mac: string;
+};
+
+export type PatchingRowView = {
+  readonly deviceId: string;
+  readonly tag: string;
+  readonly description: string;
+  readonly location: string;
+  readonly switch: string;
+  readonly switchPort: string;
+  readonly patchPanelPort: string;
+  readonly vlan: string;
+  readonly ip: string;
+  readonly subnetMask: string;
+  readonly gateway: string;
+  readonly mac: string;
+  readonly unplaced: boolean;
+};
+
+export type PatchingClash = {
+  readonly tag: string;
+  readonly field: PatchingField;
+  readonly mine: string;
+  readonly excel: string;
+};
+
+export type PatchingClashChoice = "keep-mine" | "take-excel";
+
+export type PatchingClashResolution = {
+  readonly tag: string;
+  readonly field: PatchingField;
+  readonly choice: PatchingClashChoice;
+};
+
+export type PatchingSheetLayout = {
+  readonly rowCount: number;
+  readonly typePt: number;
+  readonly rowHeightIn: number;
+};
+
+export type PatchingSection = {
+  readonly letter: string;
+  readonly title: string;
+  readonly sheets: readonly Sheet[];
+};
+
+export type PatchingHost = {
+  readonly stencil: Stencil;
+  readonly devices: readonly Device[];
+  readonly sections: readonly PatchingSection[];
+  readonly scheduleCopies: { readonly patching: readonly PatchingCopyRow[] };
+};
+
+export class PatchingClashError extends Error {
+  readonly name = "PatchingClashError";
+  readonly clashes: readonly PatchingClash[];
+
+  constructor(clashes: readonly PatchingClash[]) {
+    super("Same-field clash. Keep mine or take Excel.");
+    this.clashes = clashes;
+  }
+}
+
+export function emptyPatchingCopies(): readonly PatchingCopyRow[] {
+  return [];
+}
+
+export function isPatchingField(value: unknown): value is PatchingField {
+  return typeof value === "string" && (PATCHING_FIELDS as readonly string[]).includes(value);
+}
+
+export function isPatchingSheet(sheet: Sheet): boolean {
+  return sheet.kind === "schedule";
+}
+
+export function patchingSheetId(index: number): string {
+  return `${PATCHING_SHEET_PREFIX}${index + 1}`;
+}
+
+export function patchingSheetIndex(sheetId: string): number | null {
+  if (!sheetId.startsWith(PATCHING_SHEET_PREFIX)) {
+    return null;
+  }
+  const n = Number(sheetId.slice(PATCHING_SHEET_PREFIX.length));
+  if (!Number.isInteger(n) || n < 1) {
+    return null;
+  }
+  return n - 1;
+}
+
+export function locationOfDevice(device: Device): string {
+  return device.placement.kind === "unplaced" ? "Unplaced" : device.placement.sheetId;
+}
+
+export function ipDevicesOf(document: Pick<PatchingHost, "stencil" | "devices">): Device[] {
+  return document.devices
+    .filter((device) => isIpDevice(document.stencil, device))
+    .slice()
+    .sort((left, right) => {
+      if (left.buildingFloor !== right.buildingFloor) {
+        return left.buildingFloor - right.buildingFloor;
+      }
+      if (left.seriesId !== right.seriesId) {
+        return left.seriesId.localeCompare(right.seriesId);
+      }
+      return left.sequence - right.sequence;
+    });
+}
+
+export function patchingRowsOf(document: Pick<PatchingHost, "stencil" | "devices">): PatchingRowView[] {
+  return ipDevicesOf(document).map((device) => ({
+    deviceId: device.id,
+    tag: device.name,
+    description: device.description,
+    location: locationOfDevice(device),
+    switch: device.patch.switch,
+    switchPort: device.patch.switchPort,
+    patchPanelPort: device.patch.patchPanelPort,
+    vlan: device.patch.vlan,
+    ip: device.patch.ip,
+    subnetMask: device.patch.subnetMask,
+    gateway: device.patch.gateway,
+    mac: device.patch.mac,
+    unplaced: device.placement.kind === "unplaced",
+  }));
+}
+
+export function snapshotPatching(document: Pick<PatchingHost, "stencil" | "devices">): PatchingCopyRow[] {
+  return patchingRowsOf(document).map((row) => ({
+    tag: row.tag,
+    description: row.description,
+    switch: row.switch,
+    switchPort: row.switchPort,
+    patchPanelPort: row.patchPanelPort,
+    vlan: row.vlan,
+    ip: row.ip,
+    subnetMask: row.subnetMask,
+    gateway: row.gateway,
+    mac: row.mac,
+  }));
+}
+
+export function patchingSheetSizes(count: number): number[] {
+  if (count <= 0) {
+    return [0];
+  }
+  if (count <= PATCHING_DEFAULT_ROWS) {
+    return [count];
+  }
+  const full = Math.floor(count / PATCHING_DEFAULT_ROWS);
+  const rem = count % PATCHING_DEFAULT_ROWS;
+  if (rem === 0) {
+    return Array.from({ length: full }, () => PATCHING_DEFAULT_ROWS);
+  }
+  if (rem <= PATCHING_LEFTOVER_MAX) {
+    const sheets = Array.from({ length: full }, () => PATCHING_DEFAULT_ROWS);
+    let left = rem;
+    for (let i = sheets.length - 1; i >= 0 && left > 0; i -= 1) {
+      const room = PATCHING_MAX_ROWS - (sheets[i] ?? 0);
+      const take = Math.min(room, left);
+      sheets[i] = (sheets[i] ?? 0) + take;
+      left -= take;
+    }
+    if (left === 0) {
+      return sheets;
+    }
+  }
+  return [...Array.from({ length: full }, () => PATCHING_DEFAULT_ROWS), rem];
+}
+
+export function patchingTypePt(rowCount: number): number {
+  if (rowCount <= PATCHING_DEFAULT_ROWS) {
+    return PATCHING_TYPE_PT;
+  }
+  const span = PATCHING_MAX_ROWS - PATCHING_DEFAULT_ROWS;
+  const t = Math.min(1, (rowCount - PATCHING_DEFAULT_ROWS) / span);
+  return PATCHING_TYPE_PT - t * (PATCHING_TYPE_PT - PATCHING_TYPE_FLOOR_PT);
+}
+
+export function patchingLayoutFor(sheet: Sheet, rowCount: number): PatchingSheetLayout {
+  const box = viewportBoxInches(sheet);
+  const padding = 0.35;
+  const title = 0.48;
+  const tableH = Math.max(1, box.h - padding * 2 - title);
+  const lines = Math.max(1, rowCount + 1);
+  return {
+    rowCount,
+    typePt: patchingTypePt(rowCount),
+    rowHeightIn: tableH / lines,
+  };
+}
+
+export function rowsOnPatchingSheet(
+  document: Pick<PatchingHost, "stencil" | "devices">,
+  sheetIndex: number,
+): PatchingRowView[] {
+  const rows = patchingRowsOf(document);
+  const sizes = patchingSheetSizes(rows.length);
+  let start = 0;
+  for (let i = 0; i < sheetIndex; i += 1) {
+    start += sizes[i] ?? 0;
+  }
+  const take = sizes[sheetIndex] ?? 0;
+  return rows.slice(start, start + take);
+}
+
+function makePatchingSheet(input: { id: string; name: string; projectName: string }): Sheet {
+  return {
+    id: input.id,
+    name: input.name,
+    kind: "schedule",
+    template: sheetTemplateOf(EDC_ARCH_D_TEMPLATE),
+    titleBlock: emptyTitleBlock({
+      projectName: input.projectName,
+      drawingTitle: input.name,
+      template: EDC_ARCH_D_TEMPLATE,
+    }),
+    viewport: emptyViewport(),
+    buildingFloor: 1,
+    notes: null,
+    markers: [],
+    shapes: [],
+    layerStates: [],
+  };
+}
+
+export function buildPatchingScheduleOn(input: {
+  sections: readonly PatchingSection[];
+  devices: readonly Device[];
+  stencil: Stencil;
+  projectName: string;
+}): PatchingSection[] {
+  const sizes = patchingSheetSizes(ipDevicesOf(input).length);
+  const generated = sizes.map((size, index) => {
+    const id = patchingSheetId(index);
+    const name =
+      sizes.length === 1 ? PATCHING_TITLE : `${PATCHING_TITLE} ${index + 1} of ${sizes.length}`;
+    return makePatchingSheet({ id, name, projectName: input.projectName });
+  });
+  return input.sections.map((section) => {
+    if (section.letter !== PATCHING_SECTION) {
+      return {
+        ...section,
+        sheets: section.sheets.filter((sheet) => !isPatchingSheet(sheet)),
+      };
+    }
+    const kept = section.sheets.filter((sheet) => !isPatchingSheet(sheet));
+    return {
+      ...section,
+      title: PATCHING_SECTION_TITLE,
+      sheets: [...kept, ...generated],
+    };
+  });
+}
+
+function normalizeTag(value: string): string {
+  return value.trim();
+}
+
+function headerIndex(headers: readonly string[], name: string): number {
+  return headers.findIndex((header) => header.trim().toLowerCase() === name.toLowerCase());
+}
+
+function cellOf(cells: readonly string[], index: number): string {
+  return index >= 0 ? (cells[index] ?? "") : "";
+}
+
+export function parsePatchingRows(rows: readonly PatchingExcelRow[]): PatchingExcelRow[] {
+  const seen = new Map<string, number>();
+  const parsed: PatchingExcelRow[] = [];
+  for (const row of rows) {
+    const tag = normalizeTag(row.tag);
+    if (tag.length === 0) {
+      continue;
+    }
+    if (seen.has(tag)) {
+      throw new Error(`Tag ${tag} appears twice in Excel`);
+    }
+    seen.set(tag, 1);
+    parsed.push({
+      tag,
+      description: row.description,
+      location: row.location.trim(),
+      switch: row.switch.trim(),
+      switchPort: row.switchPort.trim(),
+      patchPanelPort: row.patchPanelPort.trim(),
+      vlan: row.vlan.trim(),
+      ip: row.ip.trim(),
+      subnetMask: row.subnetMask.trim(),
+      gateway: row.gateway.trim(),
+      mac: row.mac.trim(),
+    });
+  }
+  return parsed;
+}
+
+export function parsePatchingTable(rows: readonly (readonly string[])[]): PatchingExcelRow[] {
+  if (rows.length === 0) {
+    return [];
+  }
+  const headers = rows[0] ?? [];
+  const joined = headers.map((header) => header.trim().toLowerCase()).join(" ");
+  for (const forbidden of FORBIDDEN_PATCHING_HEADERS) {
+    if (headerIndex(headers, forbidden) >= 0 || joined.includes(forbidden)) {
+      throw new Error("Patching Schedule does not take passwords, licenses, BACnet, or servers");
+    }
+  }
+  const tagAt = headerIndex(headers, "Tag");
+  if (tagAt < 0) {
+    throw new Error("Excel needs a Tag column");
+  }
+  const parsed: PatchingExcelRow[] = [];
+  for (const cells of rows.slice(1)) {
+    parsed.push({
+      tag: cellOf(cells, tagAt),
+      description: cellOf(cells, headerIndex(headers, "Description")),
+      location: cellOf(cells, headerIndex(headers, "Location")),
+      switch: cellOf(cells, headerIndex(headers, "Switch")),
+      switchPort: cellOf(cells, headerIndex(headers, "Switch port")),
+      patchPanelPort: cellOf(cells, headerIndex(headers, "Patch-panel port")),
+      vlan: cellOf(cells, headerIndex(headers, "VLAN")),
+      ip: cellOf(cells, headerIndex(headers, "IP")),
+      subnetMask: cellOf(cells, headerIndex(headers, "Subnet mask")),
+      gateway: cellOf(cells, headerIndex(headers, "Gateway")),
+      mac: cellOf(cells, headerIndex(headers, "MAC")),
+    });
+  }
+  return parsePatchingRows(parsed);
+}
+
+export function parsePatchingTsv(text: string): PatchingExcelRow[] {
+  const trimmed = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  if (trimmed.trim().length === 0) {
+    return [];
+  }
+  const lines = trimmed.split("\n").filter((line, index, all) => !(index === all.length - 1 && line.length === 0));
+  const delimiter = lines.some((line) => line.includes("\t")) ? "\t" : ",";
+  return parsePatchingTable(lines.map((line) => splitDelimited(line, delimiter)));
+}
+
+function splitDelimited(line: string, delimiter: string): string[] {
+  const cells: string[] = [];
+  let current = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const char = line[i] ?? "";
+    if (quoted) {
+      if (char === '"') {
+        if (line[i + 1] === '"') {
+          current += '"';
+          i += 1;
+        } else {
+          quoted = false;
+        }
+      } else {
+        current += char;
+      }
+      continue;
+    }
+    if (char === '"') {
+      quoted = true;
+      continue;
+    }
+    if (char === delimiter) {
+      cells.push(current);
+      current = "";
+      continue;
+    }
+    current += char;
+  }
+  cells.push(current);
+  return cells;
+}
+
+function escapeTsv(value: string): string {
+  if (/[\t\n\r"]/.test(value)) {
+    return `"${value.replaceAll('"', '""')}"`;
+  }
+  return value;
+}
+
+function tableOf(document: Pick<PatchingHost, "stencil" | "devices">): string[][] {
+  return [
+    [...PATCHING_HEADERS],
+    ...patchingRowsOf(document).map((row) => [
+      row.tag,
+      row.description,
+      row.location,
+      row.switch,
+      row.switchPort,
+      row.patchPanelPort,
+      row.vlan,
+      row.ip,
+      row.subnetMask,
+      row.gateway,
+      row.mac,
+    ]),
+  ];
+}
+
+export function serializePatchingTsv(document: Pick<PatchingHost, "stencil" | "devices">): string {
+  const rows = tableOf(document).map((row) => row.map(escapeTsv).join("\t"));
+  return `${rows.join("\n")}\n`;
+}
+
+export function serializePatchingXlsx(document: Pick<PatchingHost, "stencil" | "devices">): Uint8Array {
+  return writeXlsxSheet({ sheetName: PATCHING_TITLE, rows: tableOf(document) });
+}
+
+export function parsePatchingXlsx(bytes: Uint8Array): PatchingExcelRow[] {
+  return parsePatchingTable(readXlsxSheet(bytes));
+}
+
+export function patchingXlsxPathFor(pltPath: string): string {
+  const trimmed = pltPath.endsWith(".plt") ? pltPath.slice(0, -4) : pltPath;
+  return `${trimmed} Patching Schedule.xlsx`;
+}
+
+function baselineOf(copies: readonly PatchingCopyRow[], tag: string): PatchingCopyRow {
+  return (
+    copies.find((row) => row.tag === tag) ?? {
+      tag,
+      description: "",
+      switch: "",
+      switchPort: "",
+      patchPanelPort: "",
+      vlan: "",
+      ip: "",
+      subnetMask: "",
+      gateway: "",
+      mac: "",
+    }
+  );
+}
+
+function decideField(base: string, mine: string, excel: string): "same" | "mine" | "excel" | "clash" {
+  if (mine === excel) {
+    return "same";
+  }
+  if (mine === base && excel !== base) {
+    return "excel";
+  }
+  if (excel === base && mine !== base) {
+    return "mine";
+  }
+  return "clash";
+}
+
+function fieldValue(source: {
+  description: string;
+  switch: string;
+  switchPort: string;
+  patchPanelPort: string;
+  vlan: string;
+  ip: string;
+  subnetMask: string;
+  gateway: string;
+  mac: string;
+}, field: PatchingField): string {
+  return source[field];
+}
+
+function withField<T extends { description: string } & DevicePatch>(row: T, field: PatchingField, value: string): T {
+  if (field === "description") {
+    return { ...row, description: value };
+  }
+  return { ...row, [field]: value };
+}
+
+function patchFrom(next: { description: string } & DevicePatch): DevicePatch {
+  return {
+    switch: next.switch,
+    switchPort: next.switchPort,
+    patchPanelPort: next.patchPanelPort,
+    vlan: next.vlan,
+    ip: next.ip,
+    subnetMask: next.subnetMask,
+    gateway: next.gateway,
+    mac: next.mac,
+  };
+}
+
+function resolutionFor(
+  resolutions: readonly PatchingClashResolution[],
+  tag: string,
+  field: PatchingField,
+): PatchingClashChoice | undefined {
+  return resolutions.find((item) => item.tag === tag && item.field === field)?.choice;
+}
+
+function categoryLabel(stencil: Stencil, device: Device): string {
+  const block = findBlock(stencil, device.blockId);
+  const category = block?.categoryId ? findCategory(stencil, block.categoryId) : undefined;
+  return category?.name.replace(/s$/, "") ?? block?.name ?? "other";
+}
+
+export function applyPatchingExcelOn(input: {
+  document: PatchingHost;
+  rows: readonly PatchingExcelRow[];
+  resolutions?: readonly PatchingClashResolution[];
+}): { devices: Device[]; copies: readonly PatchingCopyRow[] } {
+  const rows = parsePatchingRows(input.rows);
+  const copies = input.document.scheduleCopies.patching;
+  const byTag = new Map(input.document.devices.map((device) => [device.name, device]));
+  const clashes: PatchingClash[] = [];
+  const resolutions = input.resolutions ?? [];
+  const updates = new Map<string, Device>();
+
+  for (const row of rows) {
+    const existing = byTag.get(row.tag);
+    if (!existing) {
+      throw new Error(`${row.tag} is not a Device in this Project`);
+    }
+    if (!isIpDevice(input.document.stencil, existing)) {
+      throw new Error(`${row.tag} is a ${categoryLabel(input.document.stencil, existing)} Device, not an IP Device`);
+    }
+
+    const base = baselineOf(copies, row.tag);
+    const mine: { description: string } & DevicePatch = {
+      description: existing.description,
+      ...existing.patch,
+    };
+    let next = { ...mine };
+
+    for (const field of PATCHING_FIELDS) {
+      const mineValue = fieldValue(mine, field);
+      const excelValue = fieldValue(row, field);
+      const decision = decideField(fieldValue(base, field), mineValue, excelValue);
+      if (decision === "same" || decision === "mine") {
+        continue;
+      }
+      if (decision === "excel") {
+        next = withField(next, field, excelValue);
+        continue;
+      }
+      const choice = resolutionFor(resolutions, row.tag, field);
+      if (!choice) {
+        clashes.push({ tag: row.tag, field, mine: mineValue, excel: excelValue });
+        continue;
+      }
+      if (choice === "take-excel") {
+        next = withField(next, field, excelValue);
+      }
+    }
+
+    if (next.description !== existing.description || JSON.stringify(patchFrom(next)) !== JSON.stringify(existing.patch)) {
+      updates.set(existing.id, {
+        ...existing,
+        description: next.description,
+        patch: patchFrom(next),
+      });
+    }
+  }
+
+  if (clashes.length > 0) {
+    throw new PatchingClashError(clashes);
+  }
+
+  const devices = input.document.devices.map((device) => updates.get(device.id) ?? device);
+  return {
+    devices,
+    copies: snapshotPatching({ ...input.document, devices }),
+  };
+}
+
+export function editPatchingFieldOn(input: {
+  document: Pick<PatchingHost, "stencil" | "devices">;
+  deviceId: string;
+  field: PatchingField;
+  value: string;
+}): Device[] {
+  const device = input.document.devices.find((item) => item.id === input.deviceId);
+  if (!device) {
+    throw new Error("That Device is not in this Project");
+  }
+  if (!isIpDevice(input.document.stencil, device)) {
+    throw new Error(`${device.name} is not an IP Device`);
+  }
+  if (input.field === "description") {
+    return input.document.devices.map((item) =>
+      item.id === device.id ? { ...item, description: input.value } : item,
+    );
+  }
+  return input.document.devices.map((item) =>
+    item.id === device.id
+      ? { ...item, patch: { ...item.patch, [input.field]: input.value } }
+      : item,
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseCopyRow(value: unknown): PatchingCopyRow {
+  if (!isRecord(value)) {
+    throw new Error("PLT Patching Schedule copy is invalid");
+  }
+  const patch = value.patch && isRecord(value.patch) ? value.patch : value;
+  return {
+    tag: typeof value.tag === "string" ? value.tag : "",
+    description: typeof value.description === "string" ? value.description : "",
+    switch: typeof patch.switch === "string" ? patch.switch : "",
+    switchPort: typeof patch.switchPort === "string" ? patch.switchPort : "",
+    patchPanelPort: typeof patch.patchPanelPort === "string" ? patch.patchPanelPort : "",
+    vlan: typeof patch.vlan === "string" ? patch.vlan : "",
+    ip: typeof patch.ip === "string" ? patch.ip : "",
+    subnetMask: typeof patch.subnetMask === "string" ? patch.subnetMask : "",
+    gateway: typeof patch.gateway === "string" ? patch.gateway : "",
+    mac: typeof patch.mac === "string" ? patch.mac : "",
+  };
+}
+
+export function parsePatchingCopies(value: unknown): PatchingCopyRow[] {
+  if (value === undefined || value === null) {
+    return [];
+  }
+  if (!Array.isArray(value)) {
+    throw new Error("PLT Patching Schedule copies are invalid");
+  }
+  return value.map(parseCopyRow);
+}
+
+export { emptyDevicePatch };

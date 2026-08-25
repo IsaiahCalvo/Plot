@@ -60,6 +60,17 @@ export type DevicePlacement =
     }
   | { readonly kind: "unplaced" };
 
+export type DevicePatch = {
+  readonly switch: string;
+  readonly switchPort: string;
+  readonly patchPanelPort: string;
+  readonly vlan: string;
+  readonly ip: string;
+  readonly subnetMask: string;
+  readonly gateway: string;
+  readonly mac: string;
+};
+
 export type Device = {
   readonly id: string;
   readonly blockId: string;
@@ -70,9 +81,23 @@ export type Device = {
   readonly layerId: string;
   readonly placement: DevicePlacement;
   readonly description: string;
+  readonly patch: DevicePatch;
   readonly cable: null;
   readonly typical: null;
 };
+
+export function emptyDevicePatch(): DevicePatch {
+  return {
+    switch: "",
+    switchPort: "",
+    patchPanelPort: "",
+    vlan: "",
+    ip: "",
+    subnetMask: "",
+    gateway: "",
+    mac: "",
+  };
+}
 
 export type Stencil = {
   readonly categories: readonly Category[];
@@ -349,6 +374,7 @@ function namedDevice(input: {
     layerId: layerIdForCategory(input.block.categoryId),
     placement: input.placement,
     description: "",
+    patch: emptyDevicePatch(),
     cable: null,
     typical: null,
   };
@@ -631,6 +657,25 @@ function parsePlacement(value: unknown): DevicePlacement {
   };
 }
 
+function parseDevicePatch(value: unknown): DevicePatch {
+  if (value === undefined || value === null) {
+    return emptyDevicePatch();
+  }
+  if (!isRecord(value)) {
+    throw new Error("PLT Device patch is invalid");
+  }
+  return {
+    switch: typeof value.switch === "string" ? value.switch : "",
+    switchPort: typeof value.switchPort === "string" ? value.switchPort : "",
+    patchPanelPort: typeof value.patchPanelPort === "string" ? value.patchPanelPort : "",
+    vlan: typeof value.vlan === "string" ? value.vlan : "",
+    ip: typeof value.ip === "string" ? value.ip : "",
+    subnetMask: typeof value.subnetMask === "string" ? value.subnetMask : "",
+    gateway: typeof value.gateway === "string" ? value.gateway : "",
+    mac: typeof value.mac === "string" ? value.mac : "",
+  };
+}
+
 function parseDevice(value: unknown): Device {
   if (!isRecord(value)) {
     throw new Error("PLT Device is invalid");
@@ -655,6 +700,7 @@ function parseDevice(value: unknown): Device {
     layerId: typeof value.layerId === "string" ? value.layerId : LAYER_SHAPES,
     placement: parsePlacement(value.placement),
     description: typeof value.description === "string" ? value.description : "",
+    patch: parseDevicePatch(value.patch),
     cable: null,
     typical: null,
   };

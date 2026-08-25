@@ -1,5 +1,6 @@
 import { layerIdForCategory } from "./layers.ts";
 import {
+  emptyDevicePatch,
   findBlock,
   findCategory,
   nextSequence,
@@ -11,6 +12,7 @@ import {
   type Stencil,
 } from "./device.ts";
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
+import { emptyPatchingCopies, parsePatchingCopies, type PatchingCopyRow } from "./patching.ts";
 
 export type ScheduleHost = {
   readonly stencil: Stencil;
@@ -20,6 +22,9 @@ export type ScheduleHost = {
 
 export const SCHEDULE_KINDS = ["camera", "door"] as const;
 export type ScheduleKind = (typeof SCHEDULE_KINDS)[number];
+
+export const OPEN_SCHEDULE_KINDS = ["camera", "door", "patching"] as const;
+export type OpenScheduleKind = (typeof OPEN_SCHEDULE_KINDS)[number];
 
 export const SCHEDULE_FIELDS = ["type", "description"] as const;
 export type ScheduleField = (typeof SCHEDULE_FIELDS)[number];
@@ -40,6 +45,7 @@ export type ScheduleCopyRow = {
 export type ScheduleCopies = {
   readonly camera: readonly ScheduleCopyRow[];
   readonly door: readonly ScheduleCopyRow[];
+  readonly patching: readonly PatchingCopyRow[];
 };
 
 export type ScheduleExcelRow = {
@@ -84,11 +90,15 @@ export class ScheduleClashError extends Error {
 }
 
 export function emptyScheduleCopies(): ScheduleCopies {
-  return { camera: [], door: [] };
+  return { camera: [], door: [], patching: emptyPatchingCopies() };
 }
 
 export function isScheduleKind(value: unknown): value is ScheduleKind {
   return value === "camera" || value === "door";
+}
+
+export function isOpenScheduleKind(value: unknown): value is OpenScheduleKind {
+  return isScheduleKind(value) || value === "patching";
 }
 
 export function scheduleTitle(kind: ScheduleKind): string {
@@ -299,6 +309,7 @@ function createUnplacedFromExcel(input: {
     layerId: layerIdForCategory(input.block.categoryId),
     placement: { kind: "unplaced" },
     description: input.row.description,
+    patch: emptyDevicePatch(),
     cable: null,
     typical: null,
   };
@@ -601,14 +612,15 @@ export function parseScheduleCopies(value: unknown): ScheduleCopies {
   return {
     camera: Array.isArray(value.camera) ? value.camera.map(parseCopyRow) : [],
     door: Array.isArray(value.door) ? value.door.map(parseCopyRow) : [],
+    patching: parsePatchingCopies(value.patching),
   };
 }
 
-export function parseScheduleView(value: unknown): ScheduleKind | null {
+export function parseScheduleView(value: unknown): OpenScheduleKind | null {
   if (value === undefined || value === null) {
     return null;
   }
-  if (!isScheduleKind(value)) {
+  if (!isOpenScheduleKind(value)) {
     throw new Error("PLT Schedule view is invalid");
   }
   return value;

@@ -2,24 +2,35 @@ import { isLayerHidden } from "./document/layers.ts";
 import {
   applyAction,
   createProject,
+  PatchingClashError,
   ScheduleClashError,
   selectedDeviceIds,
   selectionItems,
   type CalibrateDrawingScaleInput,
   type DeviceDeleteMode,
+  type OpenScheduleKind,
   type PickItem,
   type PlotAction,
   type PlotDocument,
+  type PatchingClashResolution,
+  type PatchingExcelRow,
+  type PatchingField,
   type ScheduleClashChoice,
   type ScheduleClashResolution,
   type ScheduleExcelRow,
   type ScheduleField,
-  type ScheduleKind,
   type Section,
   type SectionLetter,
   type TitleBlockEdit,
 } from "./document/model.ts";
-import { parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
+import { isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
+import {
+  isPatchingSheet,
+  parsePatchingTsv,
+  parsePatchingXlsx,
+  serializePatchingTsv,
+  serializePatchingXlsx,
+} from "./document/patching.ts";
 import { defaultStroke, type ArcConstruction, type CircleConstruction, type StrokeStyle } from "./document/shapes.ts";
 import { findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./document/sheet.ts";
 import { validatePlotName } from "./document/names.ts";
@@ -75,6 +86,7 @@ type AppState = {
   clashPrompt: ScheduleClashPrompt | null;
   pastePrompt: { error: string } | null;
   pendingScheduleRows: readonly ScheduleExcelRow[] | null;
+  pendingPatchingRows: readonly PatchingExcelRow[] | null;
   newSheetFloor: number;
   tool: DeskTool;
   circleConstruction: CircleConstruction;
@@ -111,6 +123,7 @@ const state: AppState = {
   clashPrompt: null,
   pastePrompt: null,
   pendingScheduleRows: null,
+  pendingPatchingRows: null,
   newSheetFloor: 1,
   tool: "select",
   circleConstruction: "radius",
@@ -638,6 +651,12 @@ function bind(): void {
       onClose: () => {
         void closeSchedule();
       },
+      onShowPatchingSheet: () => {
+        void showPatchingSheet();
+      },
+      onApplyJobExcel: () => {
+        void applyJobPatchingExcel();
+      },
       onExportXlsx: () => {
         void exportScheduleXlsx();
       },
@@ -656,6 +675,9 @@ function bind(): void {
       },
       onEditField: (deviceId, field, value) => {
         void editScheduleField(deviceId, field, value);
+      },
+      onEditPatchingField: (deviceId, field, value) => {
+        void editPatchingField(deviceId, field, value);
       },
     });
   }
@@ -1112,11 +1134,21 @@ async function createUnplaced(blockId: string): Promise<void> {
   render();
 }
 
-function currentScheduleKind(): ScheduleKind | null {
+function currentScheduleKind(): OpenScheduleKind | null {
   return state.document?.scheduleView ?? null;
 }
 
-async function openSchedule(kind: ScheduleKind): Promise<void> {
+function scheduleStatusName(kind: OpenScheduleKind): string {
+  if (kind === "camera") {
+    return "Camera Schedule";
+  }
+  if (kind === "door") {
+    return "Door Schedule";
+  }
+  return "Patching Schedule";
+}
+
+async function openSchedule(kind: OpenScheduleKind): Promise<void> {
   if (!state.document) {
     return;
   }
@@ -1125,9 +1157,41 @@ async function openSchedule(kind: ScheduleKind): Promise<void> {
       document: state.document,
       action: { type: "openSchedule", kind },
     });
-    setStatus(kind === "camera" ? "Camera Schedule" : "Door Schedule");
+    if (kind === "patching") {
+      const first = state.document.sections.flatMap((section) => section.sheets).find((sheet) => isPatchingSheet(sheet));
+      if (first) {
+        state.selectedSheetId = first.id;
+      }
+    }
+    setStatus(scheduleStatusName(kind));
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not open that Schedule", "error");
+  }
+  render();
+}
+
+async function showPatchingSheet(): Promise<void> {
+  if (!state.document) {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "buildPatchingSchedule" },
+    });
+    const first = state.document.sections.flatMap((section) => section.sheets).find((sheet) => isPatchingSheet(sheet));
+    if (first) {
+      state.selectedSheetId = first.id;
+    }
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "closeSchedule" },
+    });
+    state.focus = "sheet";
+    writeSession();
+    setStatus(first ? `${first.id} · ${first.titleBlock.drawingTitle}` : "Patching Schedule");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not open that Patching Schedule Sheet", "error");
   }
   render();
 }
@@ -1169,7 +1233,7 @@ async function exportScheduleXlsx(): Promise<void> {
     return;
   }
   try {
-    const bytes = serializeScheduleXlsx(state.document, kind);
+    const bytes = kind === "patching" ? serializePatchingXlsx(state.document) : serializeScheduleXlsx(state.document, kind);
     state.document = applyAction({
       document: state.document,
       action: { type: "exportSchedule", kind },
@@ -1177,11 +1241,11 @@ async function exportScheduleXlsx(): Promise<void> {
     const safe = state.document.project.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
     downloadBytes(
       bytes,
-      `${safe} ${kind === "camera" ? "Camera" : "Door"} Schedule.xlsx`,
+      `${safe} ${kind === "camera" ? "Camera" : kind === "door" ? "Door" : "Patching"} Schedule.xlsx`,
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     );
     await persistOpen("Saved Schedule copy");
-    setStatus(`Exported ${kind === "camera" ? "Camera" : "Door"} Schedule`);
+    setStatus(`Exported ${scheduleStatusName(kind)}`);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not export that Schedule", "error");
   }
@@ -1194,7 +1258,7 @@ async function copySchedule(): Promise<void> {
     return;
   }
   try {
-    const tsv = serializeScheduleTsv(state.document, kind);
+    const tsv = kind === "patching" ? serializePatchingTsv(state.document) : serializeScheduleTsv(state.document, kind);
     state.document = applyAction({
       document: state.document,
       action: { type: "exportSchedule", kind },
@@ -1218,7 +1282,11 @@ async function startPasteSchedule(): Promise<void> {
     try {
       const text = await navigator.clipboard.readText();
       if (text.trim().length > 0) {
-        await applyScheduleRows(parseScheduleTsv(text));
+        if (state.document.scheduleView === "patching") {
+          await applyPatchingRows(parsePatchingTsv(text));
+        } else {
+          await applyScheduleRows(parseScheduleTsv(text));
+        }
         return;
       }
     } catch {
@@ -1232,10 +1300,14 @@ async function startPasteSchedule(): Promise<void> {
 
 async function applyPastedSchedule(text: string): Promise<void> {
   try {
-    await applyScheduleRows(parseScheduleTsv(text));
+    if (state.document?.scheduleView === "patching") {
+      await applyPatchingRows(parsePatchingTsv(text));
+    } else {
+      await applyScheduleRows(parseScheduleTsv(text));
+    }
     state.pastePrompt = null;
   } catch (error) {
-    if (error instanceof ScheduleClashError) {
+    if (error instanceof ScheduleClashError || error instanceof PatchingClashError) {
       state.pastePrompt = null;
       render();
       return;
@@ -1251,10 +1323,35 @@ async function applyPastedSchedule(text: string): Promise<void> {
 async function importScheduleXlsx(file: File): Promise<void> {
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    await applyScheduleRows(parseScheduleXlsx(bytes));
+    if (state.document?.scheduleView === "patching") {
+      await applyPatchingRows(parsePatchingXlsx(bytes));
+    } else {
+      await applyScheduleRows(parseScheduleXlsx(bytes));
+    }
   } catch (error) {
-    if (!(error instanceof ScheduleClashError)) {
+    if (!(error instanceof ScheduleClashError) && !(error instanceof PatchingClashError)) {
       setStatus(error instanceof Error ? error.message : "Could not import that Excel file", "error");
+    }
+  }
+  render();
+}
+
+async function applyJobPatchingExcel(): Promise<void> {
+  if (!state.document || !state.openPath) {
+    setStatus("Save the Project before you apply the job Excel", "error");
+    render();
+    return;
+  }
+  try {
+    const payload = await api<{ path: string; bytesBase64: string }>(
+      `/api/plots/patching-xlsx?path=${encodeURIComponent(state.openPath)}`,
+    );
+    const binary = atob(payload.bytesBase64);
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    await applyPatchingRows(parsePatchingXlsx(bytes));
+  } catch (error) {
+    if (!(error instanceof PatchingClashError)) {
+      setStatus(error instanceof Error ? error.message : "Could not apply that job Excel", "error");
     }
   }
   render();
@@ -1265,7 +1362,7 @@ async function applyScheduleRows(
   resolutions?: readonly ScheduleClashResolution[],
 ): Promise<void> {
   const kind = currentScheduleKind();
-  if (!state.document || !kind) {
+  if (!state.document || !kind || !isScheduleKind(kind)) {
     return;
   }
   const before = state.document.devices.map((device) => ({
@@ -1279,6 +1376,7 @@ async function applyScheduleRows(
     });
     state.clashPrompt = null;
     state.pendingScheduleRows = null;
+    state.pendingPatchingRows = null;
     const moved = before.some((item) => {
       const next = state.document?.devices.find((device) => device.id === item.id);
       return next ? JSON.stringify(next.placement) !== JSON.stringify(item.placement) : false;
@@ -1305,7 +1403,47 @@ async function applyScheduleRows(
   }
 }
 
-function chooseClash(tag: string, field: ScheduleField, choice: ScheduleClashChoice): void {
+async function applyPatchingRows(
+  rows: readonly PatchingExcelRow[],
+  resolutions?: readonly PatchingClashResolution[],
+): Promise<void> {
+  if (!state.document) {
+    return;
+  }
+  const before = state.document.devices.map((device) => ({
+    id: device.id,
+    placement: device.placement,
+  }));
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "applyPatchingExcel", rows, resolutions },
+    });
+    state.clashPrompt = null;
+    state.pendingScheduleRows = null;
+    state.pendingPatchingRows = null;
+    const moved = before.some((item) => {
+      const next = state.document?.devices.find((device) => device.id === item.id);
+      return next ? JSON.stringify(next.placement) !== JSON.stringify(item.placement) : false;
+    });
+    if (moved) {
+      throw new Error("Excel must not place or move a Device on the plan");
+    }
+    await persistOpen("Saved Patching Schedule");
+    setStatus("Applied Patching Excel");
+  } catch (error) {
+    if (error instanceof PatchingClashError) {
+      state.pendingPatchingRows = rows;
+      state.clashPrompt = { kind: "patching", clashes: error.clashes, choices: {} };
+      setStatus("Same-field clash. Keep mine or take Excel.", "error");
+      throw error;
+    }
+    setStatus(error instanceof Error ? error.message : "Could not apply Excel", "error");
+    throw error;
+  }
+}
+
+function chooseClash(tag: string, field: string, choice: ScheduleClashChoice): void {
   if (!state.clashPrompt) {
     return;
   }
@@ -1319,11 +1457,12 @@ function chooseClash(tag: string, field: ScheduleField, choice: ScheduleClashCho
 function closeClashPrompt(): void {
   state.clashPrompt = null;
   state.pendingScheduleRows = null;
+  state.pendingPatchingRows = null;
   render();
 }
 
 async function applyClashChoices(): Promise<void> {
-  if (!state.clashPrompt || !state.pendingScheduleRows) {
+  if (!state.clashPrompt) {
     return;
   }
   const resolutions = state.clashPrompt.clashes.flatMap((clash) => {
@@ -1336,12 +1475,45 @@ async function applyClashChoices(): Promise<void> {
     return;
   }
   try {
-    await applyScheduleRows(state.pendingScheduleRows, resolutions);
+    if (state.clashPrompt.kind === "patching" && state.pendingPatchingRows) {
+      await applyPatchingRows(
+        state.pendingPatchingRows,
+        resolutions.map((item) => ({
+          tag: item.tag,
+          field: item.field as PatchingField,
+          choice: item.choice,
+        })),
+      );
+    } else if (state.pendingScheduleRows) {
+      await applyScheduleRows(
+        state.pendingScheduleRows,
+        resolutions as ScheduleClashResolution[],
+      );
+    }
   } catch {
     render();
     return;
   }
   render();
+}
+
+async function editPatchingField(deviceId: string, field: PatchingField, value: string): Promise<void> {
+  if (!state.document) {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "editPatchingField", deviceId, field, value },
+    });
+    window.clearTimeout(fieldSaveTimer);
+    fieldSaveTimer = window.setTimeout(() => {
+      void persistOpen("Saved Patching Schedule");
+    }, 280);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not edit that Patching field", "error");
+    render();
+  }
 }
 
 async function editScheduleField(deviceId: string, field: ScheduleField, value: string): Promise<void> {

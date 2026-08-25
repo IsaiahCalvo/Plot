@@ -1,0 +1,345 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  applyAction,
+  createProject,
+  ipDevicesOf,
+  isPatchingSheet,
+  openPlot,
+  parsePatchingTsv,
+  parsePatchingXlsx,
+  patchingRowsOf,
+  patchingSheetSizes,
+  patchingXlsxPathFor,
+  placedDevicesOnSheet,
+  PatchingClashError,
+  savePlot,
+  serializePatchingXlsx,
+} from "../src/document/index.ts";
+import { writeXlsxSheet } from "../src/document/xlsx.ts";
+
+const temps: string[] = [];
+
+function tempDir(): string {
+  const dir = mkdtempSync(path.join(tmpdir(), "plot-patching-"));
+  temps.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  for (const dir of temps.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function withSheet(floor = 2) {
+  return applyAction({
+    document: createProject({ name: "Adelphi Site" }),
+    action: { type: "createSheet", section: "B", buildingFloor: floor },
+  });
+}
+
+function drop(
+  document: ReturnType<typeof createProject>,
+  blockId: string,
+  xIn = 4,
+  yIn = 3,
+  sheetId = "B1",
+) {
+  return applyAction({
+    document,
+    action: { type: "dropDevice", sheetId, blockId, xIn, yIn },
+  });
+}
+
+function patchRow(tag: string, extra: Partial<{
+  description: string;
+  location: string;
+  switch: string;
+  switchPort: string;
+  patchPanelPort: string;
+  vlan: string;
+  ip: string;
+  subnetMask: string;
+  gateway: string;
+  mac: string;
+}> = {}) {
+  return {
+    tag,
+    description: extra.description ?? "",
+    location: extra.location ?? "",
+    switch: extra.switch ?? "",
+    switchPort: extra.switchPort ?? "",
+    patchPanelPort: extra.patchPanelPort ?? "",
+    vlan: extra.vlan ?? "",
+    ip: extra.ip ?? "",
+    subnetMask: extra.subnetMask ?? "",
+    gateway: extra.gateway ?? "",
+    mac: extra.mac ?? "",
+  };
+}
+
+describe("Patching Schedule membership", () => {
+  it("shows cameras, ACP, and an Unplaced switch, and hides door, contact, motion, and push button", () => {
+    let document = withSheet();
+    document = drop(document, "block-c", 4, 3);
+    document = drop(document, "block-acp", 6, 3);
+    document = drop(document, "block-d", 8, 3);
+    document = drop(document, "block-dc", 10, 3);
+    document = drop(document, "block-md", 12, 3);
+    document = drop(document, "block-pb", 14, 3);
+    document = applyAction({
+      document,
+      action: { type: "createUnplacedDevice", blockId: "block-sw", buildingFloor: 2 },
+    });
+
+    document = applyAction({ document, action: { type: "openSchedule", kind: "patching" } });
+    expect(document.scheduleView).toBe("patching");
+    expect(patchingRowsOf(document).map((row) => row.tag)).toEqual(["ACP-2-01", "C-2-01", "SW-2-01"]);
+    expect(patchingRowsOf(document).find((row) => row.tag === "SW-2-01")?.unplaced).toBe(true);
+    expect(patchingRowsOf(document).some((row) => row.tag.startsWith("D-") || row.tag.startsWith("DC-") || row.tag.startsWith("MD-") || row.tag.startsWith("PB-"))).toBe(false);
+    expect(ipDevicesOf(document)).toHaveLength(3);
+    expect(document.sections.find((section) => section.letter === "D")?.title).toBe("Schedules");
+    expect(document.sections.find((section) => section.letter === "D")?.sheets.some((sheet) => isPatchingSheet(sheet))).toBe(true);
+  });
+
+  it("keeps Camera and Door Schedules honest: a door stays off Camera Schedule and off Patching", () => {
+    let document = drop(withSheet(), "block-d");
+    document = drop(document, "block-c", 6, 3);
+    expect(patchingRowsOf(document).map((row) => row.tag)).toEqual(["C-2-01"]);
+    document = applyAction({ document, action: { type: "openSchedule", kind: "camera" } });
+    expect(document.devices.filter((device) => device.name.startsWith("D-"))).toHaveLength(1);
+  });
+});
+
+describe("Patching columns and Excel", () => {
+  it("writes the locked RCH slice and no forbidden columns", () => {
+    let document = drop(withSheet(), "block-c");
+    const camera = document.devices[0]!;
+    document = applyAction({
+      document,
+      action: { type: "editPatchingField", deviceId: camera.id, field: "ip", value: "10.10.8.21" },
+    });
+    document = applyAction({
+      document,
+      action: { type: "editPatchingField", deviceId: camera.id, field: "gateway", value: "10.10.8.1" },
+    });
+    const tsv = parsePatchingTsv(
+      [
+        "Tag\tDescription\tLocation\tSwitch\tSwitch port\tPatch-panel port\tVLAN\tIP\tSubnet mask\tGateway\tMAC",
+        "C-2-01\tLobby\tB1\tSW-2-01\t12\tA4\t40\t10.10.8.21\t255.255.255.0\t10.10.8.1\tAA:BB",
+      ].join("\n"),
+    );
+    expect(tsv[0]).toMatchObject({
+      tag: "C-2-01",
+      description: "Lobby",
+      switch: "SW-2-01",
+      switchPort: "12",
+      patchPanelPort: "A4",
+      vlan: "40",
+      ip: "10.10.8.21",
+      subnetMask: "255.255.255.0",
+      gateway: "10.10.8.1",
+      mac: "AA:BB",
+    });
+    expect(() =>
+      parsePatchingTsv("Tag\tPassword\nC-2-01\tsecret"),
+    ).toThrow(/passwords, licenses, BACnet, or servers/);
+  });
+
+  it("saves a patching workbook next to the .plt in a temp job folder", () => {
+    const folder = tempDir();
+    let document = drop(withSheet(), "block-c", 5, 4);
+    document = applyAction({
+      document,
+      action: { type: "editPatchingField", deviceId: document.devices[0]!.id, field: "vlan", value: "40" },
+    });
+    const filePath = savePlot({
+      document,
+      path: path.join(folder, "Adelphi Site.plt"),
+    });
+    const xlsxPath = patchingXlsxPathFor(filePath);
+    expect(existsSync(xlsxPath)).toBe(true);
+    const rows = parsePatchingXlsx(readFileSync(xlsxPath));
+    expect(rows[0]).toMatchObject({ tag: "C-2-01", location: "B1", vlan: "40" });
+  });
+
+  it("applies Excel by tag without moving a Device on the plan", () => {
+    let document = drop(withSheet(), "block-c", 7, 5);
+    const placed = document.devices[0];
+    if (!placed || placed.placement.kind !== "placed") {
+      throw new Error("Need a placed camera");
+    }
+    document = applyAction({ document, action: { type: "exportSchedule", kind: "patching" } });
+    const applied = applyAction({
+      document,
+      action: {
+        type: "applyPatchingExcel",
+        rows: [patchRow("C-2-01", { description: "Vestibule", location: "B9", ip: "10.1.1.8", gateway: "10.1.1.1" })],
+      },
+    });
+    const device = applied.devices[0];
+    expect(device?.description).toBe("Vestibule");
+    expect(device?.patch.ip).toBe("10.1.1.8");
+    expect(device?.patch.gateway).toBe("10.1.1.1");
+    expect(device?.placement).toEqual(placed.placement);
+    expect(placedDevicesOnSheet(applied.devices, "B1")).toHaveLength(1);
+    expect(placedDevicesOnSheet(applied.devices, "B9")).toHaveLength(0);
+  });
+
+  it("leaves existing Devices alone when the workbook is short", () => {
+    let document = drop(withSheet(), "block-c", 3, 3);
+    document = drop(document, "block-acp", 6, 3);
+    document = applyAction({
+      document,
+      action: { type: "editPatchingField", deviceId: document.devices[1]!.id, field: "ip", value: "10.0.0.2" },
+    });
+    const applied = applyAction({
+      document,
+      action: {
+        type: "applyPatchingExcel",
+        rows: [patchRow("C-2-01", { description: "Only this row" })],
+      },
+    });
+    expect(applied.devices.map((device) => device.name)).toEqual(["C-2-01", "ACP-2-01"]);
+    expect(applied.devices[0]?.description).toBe("Only this row");
+    expect(applied.devices[1]?.patch.ip).toBe("10.0.0.2");
+  });
+});
+
+describe("Patching Survey disagreement", () => {
+  it("asks keep-mine or take-Excel when the same patch field changed on both sides", () => {
+    let document = drop(withSheet(), "block-c");
+    const id = document.devices[0]!.id;
+    document = applyAction({
+      document,
+      action: { type: "editPatchingField", deviceId: id, field: "ip", value: "10.0.0.8" },
+    });
+    document = applyAction({ document, action: { type: "exportSchedule", kind: "patching" } });
+    document = applyAction({
+      document,
+      action: { type: "editPatchingField", deviceId: id, field: "ip", value: "10.0.0.9" },
+    });
+    expect(() =>
+      applyAction({
+        document,
+        action: { type: "applyPatchingExcel", rows: [patchRow("C-2-01", { ip: "10.0.0.10" })] },
+      }),
+    ).toThrow(PatchingClashError);
+
+    const kept = applyAction({
+      document,
+      action: {
+        type: "applyPatchingExcel",
+        rows: [patchRow("C-2-01", { ip: "10.0.0.10" })],
+        resolutions: [{ tag: "C-2-01", field: "ip", choice: "keep-mine" }],
+      },
+    });
+    expect(kept.devices[0]?.patch.ip).toBe("10.0.0.9");
+
+    const taken = applyAction({
+      document,
+      action: {
+        type: "applyPatchingExcel",
+        rows: [patchRow("C-2-01", { ip: "10.0.0.10" })],
+        resolutions: [{ tag: "C-2-01", field: "ip", choice: "take-excel" }],
+      },
+    });
+    expect(taken.devices[0]?.patch.ip).toBe("10.0.0.10");
+  });
+});
+
+describe("Patching Sheets and leftover pages", () => {
+  it("keeps twenty-one IP Devices on one Arch D sheet and tightens a few leftovers", () => {
+    expect(patchingSheetSizes(0)).toEqual([0]);
+    expect(patchingSheetSizes(21)).toEqual([21]);
+    expect(patchingSheetSizes(22)).toEqual([22]);
+    expect(patchingSheetSizes(25)).toEqual([25]);
+    expect(patchingSheetSizes(26)).toEqual([21, 5]);
+    expect(patchingSheetSizes(42)).toEqual([21, 21]);
+    expect(patchingSheetSizes(43)).toEqual([21, 22]);
+
+    let document = withSheet();
+    for (let i = 0; i < 22; i += 1) {
+      document = drop(document, "block-c", 3 + (i % 8), 3 + Math.floor(i / 8));
+    }
+    document = applyAction({ document, action: { type: "buildPatchingSchedule" } });
+    const sheets = document.sections.find((section) => section.letter === "D")?.sheets.filter(isPatchingSheet) ?? [];
+    expect(sheets).toHaveLength(1);
+    expect(sheets[0]?.kind).toBe("schedule");
+    expect(sheets[0]?.template.paper).toEqual({ name: "Arch D", widthIn: 36, heightIn: 24 });
+  });
+
+  it("keeps Patching Sheets and Excel after save and open", () => {
+    const folder = tempDir();
+    let document = drop(withSheet(), "block-acp");
+    document = applyAction({
+      document,
+      action: { type: "createUnplacedDevice", blockId: "block-wap", buildingFloor: 2 },
+    });
+    document = applyAction({ document, action: { type: "openSchedule", kind: "patching" } });
+    const filePath = savePlot({
+      document,
+      path: path.join(folder, "Adelphi Site.plt"),
+    });
+    const opened = openPlot({ path: filePath });
+    expect(opened.scheduleView).toBe("patching");
+    expect(patchingRowsOf(opened).map((row) => row.tag)).toEqual(["ACP-2-01", "WAP-2-01"]);
+    expect(opened.devices.find((device) => device.name === "WAP-2-01")?.placement).toEqual({ kind: "unplaced" });
+    expect(parsePatchingXlsx(readFileSync(patchingXlsxPathFor(filePath))).map((row) => row.tag)).toEqual([
+      "ACP-2-01",
+      "WAP-2-01",
+    ]);
+  });
+});
+
+describe("Patching edge cases", () => {
+  it("shows an empty Patching Schedule for zero IP Devices and for a door-only Project", () => {
+    const empty = applyAction({
+      document: withSheet(),
+      action: { type: "openSchedule", kind: "patching" },
+    });
+    expect(patchingRowsOf(empty)).toEqual([]);
+    expect(empty.sections.find((section) => section.letter === "D")?.sheets.filter(isPatchingSheet)).toHaveLength(1);
+
+    const doorsOnly = applyAction({
+      document: drop(withSheet(), "block-d"),
+      action: { type: "openSchedule", kind: "patching" },
+    });
+    expect(patchingRowsOf(doorsOnly)).toEqual([]);
+  });
+
+  it("rejects an unknown tag, a door tag, and a drop on a Patching Sheet", () => {
+    let document = drop(withSheet(), "block-c");
+    expect(() =>
+      applyAction({
+        document,
+        action: { type: "applyPatchingExcel", rows: [patchRow("SW-9-01", { ip: "10.0.0.3" })] },
+      }),
+    ).toThrow(/not a Device/);
+    document = drop(document, "block-d", 8, 3);
+    expect(() =>
+      applyAction({
+        document,
+        action: { type: "applyPatchingExcel", rows: [patchRow("D-2-01", { ip: "10.0.0.3" })] },
+      }),
+    ).toThrow(/not an IP Device/);
+    document = applyAction({ document, action: { type: "buildPatchingSchedule" } });
+    expect(() =>
+      applyAction({
+        document,
+        action: { type: "dropDevice", sheetId: "PS1", blockId: "block-c", xIn: 4, yIn: 3 },
+      }),
+    ).toThrow(/not a Patching Schedule/);
+  });
+
+  it("reads an empty worksheet as no rows", () => {
+    const bytes = writeXlsxSheet({
+      sheetName: "Patching Schedule",
+      rows: [["Tag", "Description", "Location", "Switch", "Switch port", "Patch-panel port", "VLAN", "IP", "Subnet mask", "Gateway", "MAC"]],
+    });
+    expect(parsePatchingXlsx(bytes)).toEqual([]);
+  });
+});

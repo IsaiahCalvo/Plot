@@ -2,11 +2,14 @@ import { mkdirSync, readdirSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import type { Plugin } from "vite";
+import { existsSync, readFileSync } from "node:fs";
 import {
   listPlotsInJobFolder,
   openPlot,
   parsePlot,
+  patchingXlsxPathFor,
   plotFileName,
+  preparePlotForSave,
   resolveJobsRoot,
   resolveUnderRoot,
   saveNewPlot,
@@ -108,7 +111,7 @@ export function plotLocalApi(): Plugin {
               sendJson(res, 400, { error: "jobFolder and document are required" });
               return;
             }
-            const document = parsePlot(JSON.stringify(body.document));
+            const document = preparePlotForSave(parsePlot(JSON.stringify(body.document)));
             const jobFolder = assertSafeRelativeName(body.jobFolder, "Job folder");
             const fileName =
               typeof body.fileName === "string" && body.fileName.trim().length > 0
@@ -124,6 +127,23 @@ export function plotLocalApi(): Plugin {
             sendJson(res, 200, {
               document,
               path: path.relative(root, filePath),
+            });
+            return;
+          }
+
+          const sidecar = /^\/api\/plots\/patching-xlsx\?path=(.+)$/.exec(url);
+          if (req.method === "GET" && sidecar) {
+            const relative = decodeURIComponent(sidecar[1] ?? "");
+            const filePath = resolveUnderRoot(root, relative);
+            const xlsxPath = patchingXlsxPathFor(filePath.endsWith(".xlsx") ? filePath.replace(/ Patching Schedule\.xlsx$/i, ".plt") : filePath);
+            if (!existsSync(xlsxPath)) {
+              sendJson(res, 404, { error: "That Patching Schedule workbook is not on disk" });
+              return;
+            }
+            const bytes = readFileSync(xlsxPath);
+            sendJson(res, 200, {
+              path: path.relative(root, xlsxPath),
+              bytesBase64: bytes.toString("base64"),
             });
             return;
           }

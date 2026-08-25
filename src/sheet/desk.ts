@@ -36,6 +36,8 @@ import {
   selectionLabel,
 } from "./select-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
+import { renderPatchingTableSvg } from "./patching-table.ts";
+import { isPatchingSheet } from "../document/patching.ts";
 import { paperSvg, titleBlockEditFields, titleStripSvg, viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { STRIP_HEIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
 import { imageUnderlaySrc, rasterPdfUnderlay } from "./underlay-raster.ts";
@@ -123,10 +125,14 @@ export function renderDeskHtml(input: {
           : pickHint(tool, false) ||
             notesLine ||
             (input.focus === "viewport"
-              ? calibrateHint(input.sheet)
+              ? isPatchingSheet(input.sheet)
+                ? "Patching Schedule · IP Devices only · 10 pt Arial Narrow · Esc returns to the Sheet"
+                : calibrateHint(input.sheet)
               : input.focus === "titleBlock"
                 ? "Title block · Esc returns to the Sheet"
-                : "Sheet · Drop a Block from the Stencil · Add Notes · Ctrl+wheel zoom · Wheel scroll · Space pan · Ctrl+0 fit");
+                : isPatchingSheet(input.sheet)
+                  ? "Patching Schedule Sheet · Ctrl+wheel zoom · Wheel scroll · Space pan · Ctrl+0 fit"
+                  : "Sheet · Drop a Block from the Stencil · Add Notes · Ctrl+wheel zoom · Wheel scroll · Space pan · Ctrl+0 fit");
 
   return `
     <div class="desk-stack">
@@ -146,7 +152,8 @@ export function renderDeskHtml(input: {
         <div class="paper-slot" style="width:${paperW}px;height:${paperH}px">
           <div class="paper" data-paper="true" style="width:${paperW}px;height:${paperH}px">
             ${paperSvg({ sheet: input.sheet, document: input.document, focus: input.focus })}
-            <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${calibrateSession?.sheetId === input.sheet.id ? "is-calibrating" : ""}" data-viewport="true" style="left:${view.x * PX_PER_IN}px;top:${view.y * PX_PER_IN}px;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px">
+            <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${calibrateSession?.sheetId === input.sheet.id ? "is-calibrating" : ""} ${isPatchingSheet(input.sheet) ? "is-patching" : ""}" data-viewport="true" style="left:${view.x * PX_PER_IN}px;top:${view.y * PX_PER_IN}px;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px">
+              ${isPatchingSheet(input.sheet) ? renderPatchingTableSvg({ document: input.document, sheet: input.sheet }) : ""}
               <div class="underlay-host" data-underlay-host="true"></div>
               ${renderDeviceLayerHtml({
                 document: input.document,
@@ -199,7 +206,7 @@ export function renderDeskHtml(input: {
         </div>
       </div>
     </div>
-    ${input.focus === "viewport" ? viewportToolsHtml(input.sheet) : ""}
+    ${input.focus === "viewport" && !isPatchingSheet(input.sheet) ? viewportToolsHtml(input.sheet) : ""}
     <p class="desk-hint">${escapeAttr(focusHint)}</p>
     </div>`;
 }
@@ -220,7 +227,7 @@ function sheetToolsHtml(input: {
       <label class="floor-field">Building floor
         <input data-building-floor type="number" min="1" step="1" inputmode="numeric" value="${input.sheet.buildingFloor}" />
       </label>
-      <button type="button" class="secondary" data-duplicate-sheet>Duplicate Sheet</button>
+      <button type="button" class="secondary" data-duplicate-sheet ${isPatchingSheet(input.sheet) ? "disabled" : ""}>Duplicate Sheet</button>
       <p class="floor-note">Tags use this building floor, not the page number.</p>
       ${renderDeskToolsHtml({
         tool: input.tool,

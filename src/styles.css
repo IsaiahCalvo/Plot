@@ -417,6 +417,12 @@ body {
   font-size: 0.88rem;
 }
 
+.schedule-table.patching-table {
+  min-width: 72rem;
+  font-family: "Arial Narrow", Arial, sans-serif;
+  font-size: 0.82rem;
+}
+
 .schedule-table th,
 .schedule-table td {
   padding: 0.4rem 0.5rem;
@@ -1473,6 +1479,17 @@ button.secondary {
   overflow: hidden;
 }
 
+.viewport-hit.is-patching {
+  background: #fff;
+}
+
+.patching-sheet-table {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+
 .underlay-host {
   position: absolute;
   inset: 0;
@@ -2017,6 +2034,10 @@ button.secondary {
 
   .schedule-table {
     min-width: 22rem;
+  }
+
+  .schedule-table.patching-table {
+    min-width: 58rem;
   }
 
   .schedule-table th:first-child,

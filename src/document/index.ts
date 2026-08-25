@@ -46,6 +46,8 @@ export {
   type DrawPoint,
   PlotDocumentError,
   ScheduleClashError,
+  PatchingClashError,
+  type OpenScheduleKind,
   type ScheduleClash,
   type ScheduleClashResolution,
   type ScheduleCopies,
@@ -53,6 +55,11 @@ export {
   type ScheduleField,
   type ScheduleKind,
   type ScheduleRowView,
+  type PatchingClash,
+  type PatchingClashResolution,
+  type PatchingExcelRow,
+  type PatchingField,
+  type PatchingRowView,
 } from "./model.ts";
 
 export {
@@ -168,7 +175,7 @@ export {
   type Template,
 } from "./template.ts";
 
-export { listPlotsInJobFolder, openPlot, plotExists, saveNewPlot, savePlot } from "./files.ts";
+export { listPlotsInJobFolder, openPlot, plotExists, preparePlotForSave, saveNewPlot, savePlot } from "./files.ts";
 
 export {
   devicesOnSchedule,
@@ -180,7 +187,26 @@ export {
   serializeScheduleXlsx,
   SCHEDULE_HEADERS,
   SCHEDULE_KINDS,
+  OPEN_SCHEDULE_KINDS,
 } from "./schedule.ts";
+
+export {
+  applyPatchingExcelOn,
+  buildPatchingScheduleOn,
+  ipDevicesOf,
+  isPatchingSheet,
+  parsePatchingTsv,
+  parsePatchingXlsx,
+  patchingRowsOf,
+  patchingSheetSizes,
+  patchingXlsxPathFor,
+  rowsOnPatchingSheet,
+  serializePatchingTsv,
+  serializePatchingXlsx,
+  PATCHING_HEADERS,
+  PATCHING_DEFAULT_ROWS,
+  PATCHING_TITLE,
+} from "./patching.ts";
 
 export { PLOT_NAME_MAX, validatePlotName } from "./names.ts";
 

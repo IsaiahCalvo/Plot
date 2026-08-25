@@ -129,17 +129,30 @@ import {
   applyScheduleExcelOn,
   editScheduleFieldOn,
   emptyScheduleCopies,
+  isOpenScheduleKind,
   isScheduleKind,
   markScheduleCopiedOn,
   parseScheduleCopies,
   parseScheduleView,
   ScheduleClashError,
+  type OpenScheduleKind,
   type ScheduleClashResolution,
   type ScheduleCopies,
   type ScheduleExcelRow,
   type ScheduleField,
   type ScheduleKind,
 } from "./schedule.ts";
+import {
+  applyPatchingExcelOn,
+  buildPatchingScheduleOn,
+  editPatchingFieldOn,
+  isPatchingSheet,
+  PatchingClashError,
+  snapshotPatching,
+  type PatchingClashResolution,
+  type PatchingExcelRow,
+  type PatchingField,
+} from "./patching.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -175,6 +188,7 @@ export { selectedDeviceIds, selectionItems, selectionOfItems, selectionSheetId }
 export type { Shape, StrokeStyle, Arrowheads, CircleConstruction, ArcConstruction } from "./shapes.ts";
 export type { Point as DrawPoint } from "./geom.ts";
 export type {
+  OpenScheduleKind,
   ScheduleClash,
   ScheduleClashChoice,
   ScheduleClashResolution,
@@ -186,6 +200,16 @@ export type {
   ScheduleRowView,
 } from "./schedule.ts";
 export { ScheduleClashError } from "./schedule.ts";
+export type {
+  PatchingClash,
+  PatchingClashChoice,
+  PatchingClashResolution,
+  PatchingCopyRow,
+  PatchingExcelRow,
+  PatchingField,
+  PatchingRowView,
+} from "./patching.ts";
+export { PatchingClashError } from "./patching.ts";
 
 export const SECTION_LETTERS = [
   "A",
@@ -222,7 +246,7 @@ export const SECTION_TITLES: { readonly [Letter in SectionLetter]: string } = {
   A: "Cover",
   B: "Floor plans",
   C: "Risers",
-  D: "",
+  D: "Schedules",
   E: "",
   F: "",
   G: "",
@@ -272,7 +296,7 @@ export type PlotDocument = {
   readonly groups: readonly Group[];
   readonly selection: PlotSelection;
   readonly duplicateBringDevices: boolean;
-  readonly scheduleView: ScheduleKind | null;
+  readonly scheduleView: OpenScheduleKind | null;
   readonly scheduleCopies: ScheduleCopies;
 };
 
@@ -333,16 +357,23 @@ export type PlotAction =
   | { readonly type: "partialErase"; readonly sheetId: string; readonly path: readonly DrawPoint[] }
   | { readonly type: "trimAt"; readonly sheetId: string; readonly xIn: number; readonly yIn: number; readonly zoom?: number }
   | { readonly type: "trimShape"; readonly sheetId: string; readonly shapeId: string; readonly point: DrawPoint }
-  | { readonly type: "openSchedule"; readonly kind: ScheduleKind }
+  | { readonly type: "openSchedule"; readonly kind: OpenScheduleKind }
   | { readonly type: "closeSchedule" }
-  | { readonly type: "exportSchedule"; readonly kind: ScheduleKind }
+  | { readonly type: "exportSchedule"; readonly kind: OpenScheduleKind }
   | {
       readonly type: "applyScheduleExcel";
       readonly kind: ScheduleKind;
       readonly rows: readonly ScheduleExcelRow[];
       readonly resolutions?: readonly ScheduleClashResolution[];
     }
-  | { readonly type: "editScheduleField"; readonly deviceId: string; readonly field: ScheduleField; readonly value: string };
+  | { readonly type: "editScheduleField"; readonly deviceId: string; readonly field: ScheduleField; readonly value: string }
+  | { readonly type: "buildPatchingSchedule" }
+  | {
+      readonly type: "applyPatchingExcel";
+      readonly rows: readonly PatchingExcelRow[];
+      readonly resolutions?: readonly PatchingClashResolution[];
+    }
+  | { readonly type: "editPatchingField"; readonly deviceId: string; readonly field: PatchingField; readonly value: string };
 
 export class PlotDocumentError extends Error {
   readonly name = "PlotDocumentError";
@@ -648,18 +679,52 @@ function pruneDocument(document: PlotDocument): PlotDocument {
   return { ...document, groups, selection };
 }
 
+function hasPatchingSheets(document: PlotDocument): boolean {
+  return document.sections.some((section) => section.sheets.some((sheet) => isPatchingSheet(sheet)));
+}
+
+function withPatchingSheets(document: PlotDocument): PlotDocument {
+  if (!hasPatchingSheets(document) && document.scheduleView !== "patching") {
+    return document;
+  }
+  return {
+    ...document,
+    sections: buildPatchingScheduleOn({
+      sections: document.sections,
+      devices: document.devices,
+      stencil: document.stencil,
+      projectName: document.project.name,
+    }) as PlotDocument["sections"],
+  };
+}
+
+function buildPatchingOn(document: PlotDocument, now?: Date): PlotDocument {
+  return pruneDocument({
+    ...document,
+    project: { ...document.project, updatedAt: nowIso(now) },
+    sections: buildPatchingScheduleOn({
+      sections: document.sections,
+      devices: document.devices,
+      stencil: document.stencil,
+      projectName: document.project.name,
+    }) as PlotDocument["sections"],
+  });
+}
+
 function withDevices(
   document: PlotDocument,
   devices: readonly Device[],
   now?: Date,
   extra?: { deviceDeleteMode?: DeviceDeleteMode },
 ): PlotDocument {
-  return pruneDocument({
-    ...document,
-    project: { ...document.project, updatedAt: nowIso(now) },
-    devices,
-    deviceDeleteMode: extra?.deviceDeleteMode ?? document.deviceDeleteMode,
-  });
+  return withPatchingSheets(
+    pruneDocument({
+      ...document,
+      project: { ...document.project, updatedAt: nowIso(now) },
+      devices,
+      deviceDeleteMode: extra?.deviceDeleteMode ?? document.deviceDeleteMode,
+    }),
+  );
 }
 
 function wrapDeviceError<T>(work: () => T): T {
@@ -978,6 +1043,9 @@ function duplicateSheetOn(input: {
   now?: Date;
 }): PlotDocument {
   const source = requireSheet(input.document, input.sheetId);
+  if (isPatchingSheet(source)) {
+    throw new PlotDocumentError("Duplicate a plan Sheet, not a Patching Schedule");
+  }
   const buildingFloor = wrapDeviceError(() => requireBuildingFloor(input.buildingFloor));
   const letter = sectionLetterOf(input.document, input.sheetId);
   const id = nextSheetId(input.document, letter);
@@ -1035,6 +1103,9 @@ function dropDeviceActionOn(input: {
   now?: Date;
 }): PlotDocument {
   const sheet = requireSheet(input.document, input.sheetId);
+  if (isPatchingSheet(sheet)) {
+    throw new PlotDocumentError("Drop a Device on a plan Sheet, not a Patching Schedule");
+  }
   const devices = wrapDeviceError(() =>
     dropDeviceOn({
       stencil: input.document.stencil,
@@ -1481,8 +1552,14 @@ export function applyAction(input: {
         sheet: wrapDrawError(() => trimShapeOn(sheet, { shapeId: action.shapeId, point: action.point })),
       }));
     case "openSchedule":
-      if (!isScheduleKind(action.kind)) {
-        throw new PlotDocumentError("Open Camera Schedule or Door Schedule");
+      if (!isOpenScheduleKind(action.kind)) {
+        throw new PlotDocumentError("Open Camera Schedule, Door Schedule, or Patching Schedule");
+      }
+      if (action.kind === "patching") {
+        return {
+          ...buildPatchingOn(document, input.now),
+          scheduleView: "patching",
+        };
       }
       return {
         ...document,
@@ -1496,14 +1573,73 @@ export function applyAction(input: {
         scheduleView: null,
       };
     case "exportSchedule":
-      if (!isScheduleKind(action.kind)) {
-        throw new PlotDocumentError("Export a Camera Schedule or Door Schedule");
+      if (!isOpenScheduleKind(action.kind)) {
+        throw new PlotDocumentError("Export a Camera Schedule, Door Schedule, or Patching Schedule");
+      }
+      if (action.kind === "patching") {
+        return {
+          ...document,
+          project: { ...document.project, updatedAt: nowIso(input.now) },
+          scheduleCopies: {
+            ...document.scheduleCopies,
+            patching: snapshotPatching(document),
+          },
+        };
       }
       return {
         ...document,
         project: { ...document.project, updatedAt: nowIso(input.now) },
         scheduleCopies: markScheduleCopiedOn(document, action.kind),
       };
+    case "buildPatchingSchedule":
+      return {
+        ...buildPatchingOn(document, input.now),
+        scheduleView: "patching",
+      };
+    case "applyPatchingExcel": {
+      try {
+        const result = applyPatchingExcelOn({
+          document,
+          rows: action.rows,
+          resolutions: action.resolutions,
+        });
+        const next = pruneDocument({
+          ...document,
+          project: { ...document.project, updatedAt: nowIso(input.now) },
+          devices: result.devices,
+          scheduleCopies: {
+            ...document.scheduleCopies,
+            patching: result.copies,
+          },
+          scheduleView: "patching",
+        });
+        return withPatchingSheets({
+          ...next,
+          sections: buildPatchingScheduleOn({
+            sections: next.sections,
+            devices: next.devices,
+            stencil: next.stencil,
+            projectName: next.project.name,
+          }) as PlotDocument["sections"],
+        });
+      } catch (error) {
+        if (error instanceof PatchingClashError) {
+          throw error;
+        }
+        throw new PlotDocumentError(error instanceof Error ? error.message : "Excel could not update that Patching Schedule");
+      }
+    }
+    case "editPatchingField": {
+      const devices = wrapDeviceError(() =>
+        editPatchingFieldOn({
+          document,
+          deviceId: action.deviceId,
+          field: action.field,
+          value: action.value,
+        }),
+      );
+      return withDevices(document, devices, input.now);
+    }
     case "applyScheduleExcel": {
       if (!isScheduleKind(action.kind)) {
         throw new PlotDocumentError("Apply a Camera Schedule or Door Schedule");

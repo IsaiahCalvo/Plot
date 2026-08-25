@@ -78,6 +78,13 @@ _Avoid_: annotation, Block geometry.
 
 **Door Schedule**: the Schedule filtered to door Devices. One row is one Device.
 
+**IP Device**: a Device whose Category (or solo Block) is flagged IP. Cameras, intercoms, switches, WAPs, and ACP are IP. Doors, contacts, motions, and push buttons are not.
+
+**Patching Schedule**: the Project-wide Schedule of IP Devices. Columns are tag, description, location, switch, switch port, patch-panel port, VLAN, IP, subnet mask, gateway, and MAC. The table sits in the Viewport of generated Arch D Patching Sheets. Excel next to the `.plt` updates Devices by tag and never places on the plan.
+_Avoid_: passwords, licenses, BACnet, servers, Github as a column name (that is gateway).
+
+**Patching Sheet**: a generated Arch D Sheet that holds one slice of the Patching Schedule. Twenty-one IP Devices fill one Sheet. A few leftover rows tighten onto the previous Sheet instead of a lonely last page.
+
 **Notes**: one movable, resizable frame per Sheet. `Note:` plus a numbered list. No banner. Wrapping text. Sits in page space (paper), not Viewport space. The list owns the number.
 
 **Marker**: triangle plus number, optional puff, in the Viewport. Points at a Note. One Note can own many Markers. Change the Note number and every Marker that points at it updates. Retarget one Marker and do not rename the list.

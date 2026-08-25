@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parsePlot, PLOT_EXTENSION, serializePlot, type PlotDocument } from "./model.ts";
+import { patchingXlsxPathFor, serializePatchingXlsx, snapshotPatching } from "./patching.ts";
 
 export function ensurePlotPath(filePath: string): string {
   return filePath.endsWith(PLOT_EXTENSION) ? filePath : `${filePath}${PLOT_EXTENSION}`;
@@ -10,10 +11,22 @@ export function plotExists(filePath: string): boolean {
   return existsSync(ensurePlotPath(filePath));
 }
 
+export function preparePlotForSave(document: PlotDocument): PlotDocument {
+  return {
+    ...document,
+    scheduleCopies: {
+      ...document.scheduleCopies,
+      patching: snapshotPatching(document),
+    },
+  };
+}
+
 export function savePlot(input: { document: PlotDocument; path: string }): string {
   const filePath = ensurePlotPath(input.path);
   mkdirSync(path.dirname(filePath), { recursive: true });
-  writeFileSync(filePath, serializePlot(input.document), "utf8");
+  const prepared = preparePlotForSave(input.document);
+  writeFileSync(filePath, serializePlot(prepared), "utf8");
+  writeFileSync(patchingXlsxPathFor(filePath), serializePatchingXlsx(prepared));
   return filePath;
 }
 
