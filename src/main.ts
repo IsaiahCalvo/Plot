@@ -976,6 +976,7 @@ async function dropMarker(noteId: string, xIn: number, yIn: number, puff: boolea
     await persistOpen("Saved Marker");
     setStatus("Dropped Marker");
   } catch (error) {
+    state.pendingMarkerNoteId = null;
     setStatus(error instanceof Error ? error.message : "Could not drop that Marker", "error");
   }
   render();

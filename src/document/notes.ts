@@ -7,10 +7,10 @@ export const MIN_NOTES_HEIGHT_IN = 1.2;
 export const NOTE_TEXT_MAX = 8000;
 
 export const DEFAULT_NOTES_FRAME = {
-  xIn: 26.8,
-  yIn: 16.2,
-  widthIn: 5.6,
-  heightIn: 7.0,
+  xIn: 26.2,
+  yIn: 15.4,
+  widthIn: 6.4,
+  heightIn: 7.6,
 } as const;
 
 export type Note = {
