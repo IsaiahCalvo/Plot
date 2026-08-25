@@ -1316,6 +1316,30 @@ function bindUnderlay(input: {
     if (event.button !== 0) {
       return;
     }
+    const liveCalibrate = calibrateSession?.sheetId === input.sheet.id ? calibrateSession : null;
+    if (liveCalibrate && (liveCalibrate.step === "a" || liveCalibrate.step === "b")) {
+      if (!input.sheet.viewport.underlay) {
+        liveCalibrate.error = "Place an Underlay before you set Drawing Scale";
+        refreshCalibrate();
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      const point = pointFromEvent(event);
+      if (liveCalibrate.step === "a") {
+        liveCalibrate.a = point;
+        liveCalibrate.step = "b";
+        liveCalibrate.error = "";
+      } else {
+        liveCalibrate.b = point;
+        liveCalibrate.step = "length";
+        liveCalibrate.error = "";
+      }
+      refreshCalibrate();
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     const bendHit = event.target instanceof Element ? event.target.closest("[data-bend-handle]") : null;
     if (
       bendHit instanceof Element &&
@@ -1498,6 +1522,12 @@ function bindUnderlay(input: {
       if (handle) {
         handle.setAttribute("cx", String(point.xIn * PX_PER_IN));
         handle.setAttribute("cy", String(point.yIn * PX_PER_IN));
+      }
+      const shape = input.sheet.shapes.find((item) => item.id === bending.shapeId);
+      const group = input.desk.querySelector(`[data-shape-id="${CSS.escape(bending.shapeId)}"]`);
+      if (shape && group && (shape.geom.kind === "line" || shape.geom.kind === "arrow")) {
+        const d = `M${shape.geom.a.xIn * PX_PER_IN} ${shape.geom.a.yIn * PX_PER_IN} L${point.xIn * PX_PER_IN} ${point.yIn * PX_PER_IN} L${shape.geom.b.xIn * PX_PER_IN} ${shape.geom.b.yIn * PX_PER_IN}`;
+        group.querySelectorAll("path").forEach((path) => path.setAttribute("d", d));
       }
       return;
     }
