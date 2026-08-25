@@ -430,6 +430,11 @@ body {
   cursor: grabbing;
 }
 
+.notes-frame.is-passive {
+  pointer-events: none;
+  opacity: 0.92;
+}
+
 .notes-list {
   margin: 0;
   padding: 0 0.1in 0.12in 0.1in;

@@ -48,7 +48,7 @@ export function renderNotesToolsHtml(input: {
   return `
     <div class="notes-tools">
       <button type="button" class="secondary" data-add-note-item>Add Note</button>
-      <button type="button" data-place-marker aria-pressed="${pending ? "true" : "false"}">${pending ? "Click the Viewport" : "Place Marker"}</button>
+      <button type="button" class="${pending ? "" : "secondary"}" data-place-marker aria-pressed="${pending ? "true" : "false"}">${pending ? "Click the Viewport" : "Place Marker"}</button>
       <label class="puff-field">
         <input type="checkbox" data-pending-puff ${input.pendingMarkerPuff || selectedMarker?.puff ? "checked" : ""} />
         Puff
@@ -75,6 +75,7 @@ export function renderNotesFrameHtml(input: {
   markers: readonly Marker[];
   selection: PlotSelection;
   pxPerIn: number;
+  pendingMarker?: boolean;
 }): string {
   const selectedId = highlightedNoteId(input.selection, input.markers);
   const items = input.frame.notes
@@ -91,7 +92,7 @@ export function renderNotesFrameHtml(input: {
     })
     .join("");
   return `
-    <div class="notes-frame" data-notes-frame style="left:${input.frame.xIn * input.pxPerIn}px;top:${input.frame.yIn * input.pxPerIn}px;width:${input.frame.widthIn * input.pxPerIn}px;height:${input.frame.heightIn * input.pxPerIn}px">
+    <div class="notes-frame ${input.pendingMarker ? "is-passive" : ""}" data-notes-frame style="left:${input.frame.xIn * input.pxPerIn}px;top:${input.frame.yIn * input.pxPerIn}px;width:${input.frame.widthIn * input.pxPerIn}px;height:${input.frame.heightIn * input.pxPerIn}px">
       <p class="notes-heading" data-notes-move>${NOTES_HEADING}</p>
       <ol class="notes-list">${items}</ol>
       <button type="button" class="notes-resize" data-notes-resize aria-label="Resize Notes"></button>

@@ -171,6 +171,7 @@ function render(): void {
         selectedDeviceId: state.selectedDeviceId,
         pendingMarkerNoteId: state.pendingMarkerNoteId,
         pendingMarkerPuff: state.pendingMarkerPuff,
+        fitNotes: state.document.selection.kind === "note",
       })
     : "";
   const stencil =
@@ -388,6 +389,7 @@ function bind(): void {
       },
       pendingMarkerNoteId: state.pendingMarkerNoteId,
       pendingMarkerPuff: state.pendingMarkerPuff,
+      fitNotes: state.document.selection.kind === "note",
       onSelectNote: (noteId) => {
         void selectNote(noteId);
       },

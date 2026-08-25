@@ -28,7 +28,12 @@ type CalibrateSession = {
 
 const cameras = new Map<string, DeskCamera>();
 let calibrateSession: CalibrateSession | null = null;
-let lastBoundFocus: { sheetId: string; focus: DeskFocus } | null = null;
+let lastBoundFocus: {
+  sheetId: string;
+  focus: DeskFocus;
+  notesFit?: boolean;
+  pendingMarker?: boolean;
+} | null = null;
 
 export function cameraFor(sheetId: string): DeskCamera {
   return cameras.get(sheetId) ?? { zoom: 1, scrollLeft: 0, scrollTop: 0 };
@@ -45,6 +50,7 @@ export function renderDeskHtml(input: {
   selectedDeviceId?: string | null;
   pendingMarkerNoteId?: string | null;
   pendingMarkerPuff?: boolean;
+  fitNotes?: boolean;
   statusHint?: string;
 }): string {
   if (!input.sheet) {
@@ -112,6 +118,7 @@ export function renderDeskHtml(input: {
                     markers: input.sheet.markers,
                     selection: input.document.selection,
                     pxPerIn: PX_PER_IN,
+                    pendingMarker,
                   })
                 : ""
             }
@@ -380,6 +387,7 @@ export function bindDesk(input: {
   onDeleteMarker?: () => void;
   onDropMarker?: (noteId: string, xIn: number, yIn: number, puff: boolean) => void;
   onSelectMarker?: (markerId: string | null) => void;
+  fitNotes?: boolean;
 }): void {
   const desk = input.root.querySelector<HTMLElement>("[data-desk]");
   if (!desk || !input.sheet) {
@@ -473,8 +481,21 @@ export function bindDesk(input: {
       return;
     }
     const focusChanged = lastBoundFocus?.sheetId !== sheet.id || lastBoundFocus?.focus !== input.focus;
-    lastBoundFocus = { sheetId: sheet.id, focus: input.focus };
-    if (focusChanged && (input.focus === "titleBlock" || input.focus === "viewport" || input.focus === "sheet")) {
+    const wantNotes = Boolean(input.fitNotes && sheet.notes && input.focus === "sheet" && !input.pendingMarkerNoteId);
+    const wantMarkerPlace = Boolean(input.pendingMarkerNoteId);
+    const notesChanged = lastBoundFocus?.notesFit !== wantNotes;
+    const pendingChanged = lastBoundFocus?.pendingMarker !== wantMarkerPlace;
+    lastBoundFocus = { sheetId: sheet.id, focus: input.focus, notesFit: wantNotes, pendingMarker: wantMarkerPlace };
+    if (wantMarkerPlace && (focusChanged || pendingChanged || !camera.fitted)) {
+      fit("viewport");
+    } else if (wantNotes && sheet.notes && (focusChanged || notesChanged || !camera.fitted)) {
+      fitBox({
+        x: sheet.notes.xIn,
+        y: sheet.notes.yIn,
+        w: sheet.notes.widthIn,
+        h: sheet.notes.heightIn,
+      });
+    } else if (focusChanged && (input.focus === "titleBlock" || input.focus === "viewport" || input.focus === "sheet")) {
       fit(input.focus);
     } else {
       applyCamera();
