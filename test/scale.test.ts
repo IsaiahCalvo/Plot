@@ -91,6 +91,7 @@ describe("typed length and Drawing Scale labels", () => {
     expect(formatDrawingScale(1 / 120)).toBe(`1" = 10'-0"`);
     expect(formatDrawingScale(1 / 96)).toBe(`1/8" = 1'-0"`);
     expect(formatDrawingScale(1 / (47 * 12))).toBe(`1" = 47'-0"`);
+    expect(formatDrawingScale(1 / 14.75)).toBe(`1" = 1'-2 3/4"`);
   });
 });
 

@@ -150,7 +150,7 @@ function calibrateFormHtml(sheet: Sheet, session: CalibrateSession): string {
             <fieldset class="calibrate-apply">
               <legend>Apply this scale to</legend>
               <label><input type="radio" name="calibrate-apply" data-calibrate-apply value="thisPage" ${session.applyKind === "thisPage" ? "checked" : ""} /> This page</label>
-              <label><input type="radio" name="calibrate-apply" data-calibrate-apply value="allPages" ${session.applyKind === "allPages" ? "checked" : ""} ${pdf ? "" : ""} /> All pages of this PDF</label>
+              <label><input type="radio" name="calibrate-apply" data-calibrate-apply value="allPages" ${session.applyKind === "allPages" ? "checked" : ""} /> All pages of this Underlay</label>
               <label class="calibrate-range">
                 <input type="radio" name="calibrate-apply" data-calibrate-apply value="range" ${session.applyKind === "range" ? "checked" : ""} />
                 Range
@@ -617,6 +617,83 @@ function bindUnderlay(input: {
     input.onCalibrateChange?.();
   };
 
+  const paintOverlay = (): void => {
+    const current = input.desk.querySelector("[data-calibrate-overlay]");
+    if (current) {
+      current.outerHTML = scaleOverlayHtml(input.sheet);
+    }
+  };
+
+  const paintHint = (): void => {
+    const hint = input.root.querySelector(".desk-hint");
+    if (hint) {
+      hint.textContent = calibrateHint(input.sheet);
+    }
+  };
+
+  const bindCalibrateForm = (): void => {
+    input.root.querySelector<HTMLInputElement>("[data-calibrate-length]")?.addEventListener("input", (event) => {
+      const field = event.currentTarget;
+      if (!(field instanceof HTMLInputElement) || !calibrateSession || calibrateSession.sheetId !== input.sheet.id) {
+        return;
+      }
+      calibrateSession.length = field.value;
+      calibrateSession.error = "";
+      const preview = input.root.querySelector("[data-calibrate-preview]");
+      if (preview) {
+        preview.textContent = scalePreview(calibrateSession);
+      }
+      input.root.querySelector("[data-calibrate-error]")?.remove();
+    });
+    input.root.querySelectorAll<HTMLInputElement>("[data-calibrate-apply]").forEach((radio) => {
+      radio.addEventListener("change", () => {
+        if (!calibrateSession || calibrateSession.sheetId !== input.sheet.id) {
+          return;
+        }
+        if (radio.value === "thisPage" || radio.value === "allPages" || radio.value === "range") {
+          calibrateSession.applyKind = radio.value;
+        }
+      });
+    });
+    input.root.querySelector<HTMLInputElement>("[data-calibrate-from]")?.addEventListener("input", (event) => {
+      if (calibrateSession && event.currentTarget instanceof HTMLInputElement) {
+        calibrateSession.rangeFrom = event.currentTarget.value;
+      }
+    });
+    input.root.querySelector<HTMLInputElement>("[data-calibrate-to]")?.addEventListener("input", (event) => {
+      if (calibrateSession && event.currentTarget instanceof HTMLInputElement) {
+        calibrateSession.rangeTo = event.currentTarget.value;
+      }
+    });
+    input.root.querySelector<HTMLFormElement>("[data-calibrate-form]")?.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const session = calibrateSession;
+      if (!session || session.sheetId !== input.sheet.id || !session.a || !session.b) {
+        return;
+      }
+      try {
+        parseWorldInches(session.length);
+        const apply = readApplyScope(session);
+        const payload = { a: session.a, b: session.b, length: session.length, apply };
+        clearCalibrate(input.sheet.id);
+        input.onCalibrate?.(payload);
+      } catch (error) {
+        session.error = error instanceof Error ? error.message : "Drawing Scale could not be set";
+        const form = input.root.querySelector("[data-calibrate-form]");
+        if (form) {
+          form.outerHTML = calibrateFormHtml(input.sheet, session);
+          bindCalibrateForm();
+        }
+      }
+    });
+    input.root.querySelector<HTMLButtonElement>("[data-calibrate-cancel]")?.addEventListener("click", () => {
+      clearCalibrate(input.sheet.id);
+      refreshCalibrate();
+    });
+  };
+
+  bindCalibrateForm();
+
   input.root.querySelector<HTMLButtonElement>("[data-calibrate-start]")?.addEventListener("click", () => {
     if (!input.sheet.viewport.underlay) {
       return;
@@ -627,65 +704,6 @@ function bindUnderlay(input: {
       calibrateSession.rangeTo = String(count);
     }
     refreshCalibrate();
-  });
-
-  input.root.querySelector<HTMLButtonElement>("[data-calibrate-cancel]")?.addEventListener("click", () => {
-    clearCalibrate(input.sheet.id);
-    refreshCalibrate();
-  });
-
-  input.root.querySelector<HTMLInputElement>("[data-calibrate-length]")?.addEventListener("input", (event) => {
-    const field = event.currentTarget;
-    if (!(field instanceof HTMLInputElement) || !calibrateSession || calibrateSession.sheetId !== input.sheet.id) {
-      return;
-    }
-    calibrateSession.length = field.value;
-    calibrateSession.error = "";
-    const preview = input.root.querySelector("[data-calibrate-preview]");
-    if (preview) {
-      preview.textContent = scalePreview(calibrateSession);
-    }
-    const error = input.root.querySelector("[data-calibrate-error]");
-    error?.remove();
-  });
-
-  input.root.querySelectorAll<HTMLInputElement>("[data-calibrate-apply]").forEach((radio) => {
-    radio.addEventListener("change", () => {
-      if (!calibrateSession || calibrateSession.sheetId !== input.sheet.id) {
-        return;
-      }
-      if (radio.value === "thisPage" || radio.value === "allPages" || radio.value === "range") {
-        calibrateSession.applyKind = radio.value;
-      }
-    });
-  });
-  input.root.querySelector<HTMLInputElement>("[data-calibrate-from]")?.addEventListener("input", (event) => {
-    if (calibrateSession && event.currentTarget instanceof HTMLInputElement) {
-      calibrateSession.rangeFrom = event.currentTarget.value;
-    }
-  });
-  input.root.querySelector<HTMLInputElement>("[data-calibrate-to]")?.addEventListener("input", (event) => {
-    if (calibrateSession && event.currentTarget instanceof HTMLInputElement) {
-      calibrateSession.rangeTo = event.currentTarget.value;
-    }
-  });
-
-  input.root.querySelector<HTMLFormElement>("[data-calibrate-form]")?.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const session = calibrateSession;
-    if (!session || session.sheetId !== input.sheet.id || !session.a || !session.b) {
-      return;
-    }
-    try {
-      parseWorldInches(session.length);
-      const apply = readApplyScope(session);
-      const payload = { a: session.a, b: session.b, length: session.length, apply };
-      clearCalibrate(input.sheet.id);
-      input.onCalibrate?.(payload);
-    } catch (error) {
-      session.error = error instanceof Error ? error.message : "Drawing Scale could not be set";
-      refreshCalibrate();
-    }
   });
 
   viewport.addEventListener("pointerdown", (event) => {
@@ -717,7 +735,13 @@ function bindUnderlay(input: {
       }
       event.preventDefault();
       event.stopPropagation();
-      refreshCalibrate();
+      paintOverlay();
+      paintHint();
+      const form = input.root.querySelector("[data-calibrate-form]");
+      if (form && calibrateSession) {
+        form.outerHTML = calibrateFormHtml(input.sheet, calibrateSession);
+        bindCalibrateForm();
+      }
       return;
     }
     if (!input.sheet.viewport.underlay) {

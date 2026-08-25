@@ -144,9 +144,14 @@ function formatFeetInches(totalInches: number): string {
   const eighths = Math.round(shownInches * 8);
   const whole = Math.floor(eighths / 8);
   const frac = eighths % 8;
-  const fraction =
-    frac === 0 ? `${whole}` : whole === 0 ? `${frac}/8` : `${whole} ${frac}/8`;
-  return `${shownFeet}'-${fraction}"`;
+  if (frac === 0) {
+    return `${shownFeet}'-${whole}"`;
+  }
+  const gcd = (left: number, right: number): number => (right === 0 ? left : gcd(right, left % right));
+  const divisor = gcd(frac, 8);
+  const fraction = `${frac / divisor}/${8 / divisor}`;
+  const mixed = whole === 0 ? fraction : `${whole} ${fraction}`;
+  return `${shownFeet}'-${mixed}"`;
 }
 
 export function formatDrawingScale(paperInPerWorldIn: number): string {
