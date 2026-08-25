@@ -414,8 +414,8 @@ body {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.25rem 0.7rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.18rem 0.45rem;
 }
 
 .layer-row {
@@ -426,7 +426,7 @@ body {
 }
 
 .layer-name {
-  font-size: 0.85rem;
+  font-size: 0.78rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
