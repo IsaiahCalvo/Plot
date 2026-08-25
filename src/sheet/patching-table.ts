@@ -4,6 +4,7 @@ import {
   PATCHING_TITLE,
   isPatchingSheet,
   patchingLayoutFor,
+  patchingRowHeights,
   patchingSheetIndex,
   rowsOnPatchingSheet,
 } from "../document/patching.ts";
@@ -35,12 +36,7 @@ export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: S
   const weightSum = COL_WEIGHTS.reduce((sum, weight) => sum + weight, 0);
   const widths = COL_WEIGHTS.map((weight) => (weight / weightSum) * width);
   const fontIn = layout.typePt / 72;
-  const headerH = Math.min(layout.rowHeightIn, 0.42);
-  const footerReserve = layout.footerIn;
-  const dataH =
-    rows.length === 0
-      ? layout.rowHeightIn
-      : (box.h - pad * 2 - titleH - headerH - footerReserve) / Math.max(1, rows.length);
+  const { headerH, dataH } = patchingRowHeights(layout, rows.length, box.h);
 
   const headerCells = PATCHING_HEADERS.map((header, col) => {
     const left = x + widths.slice(0, col).reduce((sum, item) => sum + item, 0);

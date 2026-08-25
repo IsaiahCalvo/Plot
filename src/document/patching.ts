@@ -318,6 +318,19 @@ export function patchingTypePt(rowCount: number, style: PatchingTableStyle = DEF
   return tightenPatchingTableStyle(style, rowCount).typePt;
 }
 
+export function patchingRowHeights(
+  layout: PatchingSheetLayout,
+  rowCount: number,
+  boxH: number,
+): { readonly headerH: number; readonly dataH: number } {
+  const headerH = Math.min(layout.rowHeightIn, 0.42);
+  const dataH =
+    rowCount === 0
+      ? layout.rowHeightIn
+      : (boxH - layout.marginIn * 2 - layout.headerIn - headerH - layout.footerIn) / Math.max(1, rowCount);
+  return { headerH, dataH };
+}
+
 export function patchingLayoutFor(
   sheet: Sheet,
   rowCount: number,

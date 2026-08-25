@@ -240,6 +240,20 @@ export class PdfPageBuilder {
   }
 }
 
+function paethPredictor(a: number, b: number, c: number): number {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  if (pa <= pb && pa <= pc) {
+    return a;
+  }
+  if (pb <= pc) {
+    return b;
+  }
+  return c;
+}
+
 function pngSignature(bytes: Uint8Array): boolean {
   return (
     bytes.length >= 8 &&
@@ -298,31 +312,43 @@ export function decodePngRgb(bytes: Uint8Array): { width: number; height: number
   }
   const bpp = colorType === 6 ? 4 : 3;
   const stride = width * bpp;
-  const rgb = new Uint8Array(width * height * 3);
+  if (inflated.length < (stride + 1) * height) {
+    return null;
+  }
+  const recon = new Uint8Array(stride * height);
   let src = 0;
-  let dst = 0;
   for (let y = 0; y < height; y += 1) {
     const filter = inflated[src] ?? 0;
     src += 1;
-    for (let x = 0; x < width; x += 1) {
-      let r = inflated[src] ?? 0;
-      let g = inflated[src + 1] ?? 0;
-      let b = inflated[src + 2] ?? 0;
-      if (filter === 1 && x > 0) {
-        r = (r + rgb[dst - 3]!) & 255;
-        g = (g + rgb[dst - 2]!) & 255;
-        b = (b + rgb[dst - 1]!) & 255;
-      } else if (filter === 2 && y > 0) {
-        r = (r + rgb[dst - width * 3]!) & 255;
-        g = (g + rgb[dst - width * 3 + 1]!) & 255;
-        b = (b + rgb[dst - width * 3 + 2]!) & 255;
-      }
-      rgb[dst] = r;
-      rgb[dst + 1] = g;
-      rgb[dst + 2] = b;
-      src += bpp;
-      dst += 3;
+    if (filter > 4) {
+      return null;
     }
+    const row = y * stride;
+    const prev = row - stride;
+    for (let i = 0; i < stride; i += 1) {
+      const filt = inflated[src + i] ?? 0;
+      const a = i >= bpp ? recon[row + i - bpp]! : 0;
+      const b = y > 0 ? recon[prev + i]! : 0;
+      const c = y > 0 && i >= bpp ? recon[prev + i - bpp]! : 0;
+      let value = filt;
+      if (filter === 1) {
+        value = (filt + a) & 255;
+      } else if (filter === 2) {
+        value = (filt + b) & 255;
+      } else if (filter === 3) {
+        value = (filt + Math.floor((a + b) / 2)) & 255;
+      } else if (filter === 4) {
+        value = (filt + paethPredictor(a, b, c)) & 255;
+      }
+      recon[row + i] = value;
+    }
+    src += stride;
+  }
+  const rgb = new Uint8Array(width * height * 3);
+  for (let i = 0; i < width * height; i += 1) {
+    rgb[i * 3] = recon[i * bpp]!;
+    rgb[i * 3 + 1] = recon[i * bpp + 1]!;
+    rgb[i * 3 + 2] = recon[i * bpp + 2]!;
   }
   return { width, height, rgb };
 }

@@ -958,7 +958,7 @@ async function confirmPrint(): Promise<void> {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             jobFolder: state.jobFolder,
-            fileName: state.openPath.replace(/\.plt$/i, ".pdf").split("/").pop(),
+            fileName: fileNameFromRelativePath(state.openPath).replace(/\.plt$/i, ".pdf"),
             document: state.document,
             scope,
           }),

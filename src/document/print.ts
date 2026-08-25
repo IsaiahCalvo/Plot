@@ -16,6 +16,7 @@ import {
   PATCHING_TITLE,
   isPatchingSheet,
   patchingLayoutFor,
+  patchingRowHeights,
   patchingSheetIndex,
   rowsOnPatchingSheet,
   type PatchingTableStyle,
@@ -405,12 +406,7 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
   const width = box.w - pad * 2;
   const weightSum = COL_WEIGHTS.reduce((sum, weight) => sum + weight, 0);
   const widths = COL_WEIGHTS.map((weight) => (weight / weightSum) * width);
-  const headerH = Math.min(layout.rowHeightIn, 0.42);
-  const footerTop = box.y + box.h - pad - layout.footerIn;
-  const dataH =
-    rows.length === 0
-      ? layout.rowHeightIn
-      : Math.min(layout.rowHeightIn, Math.max(0.2, (footerTop - (y + headerH)) / rows.length));
+  const { headerH, dataH } = patchingRowHeights(layout, rows.length, box.h);
 
   page.fillRgb("#fff").rectIn(box.x, box.y, box.w, box.h, "f");
   page.textIn({
