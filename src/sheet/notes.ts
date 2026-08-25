@@ -84,7 +84,7 @@ export function renderNotesFrameHtml(input: {
       return `
         <li class="notes-item ${selected ? "is-selected" : ""}" data-note-id="${escapeAttr(note.id)}">
           <span class="notes-index">
-            <input class="notes-number" data-note-number inputmode="numeric" value="${note.number}" aria-label="Note number" />
+            <input class="notes-number" data-note-number type="text" inputmode="numeric" value="${note.number}" aria-label="Note number" />
             <span aria-hidden="true">.</span>
           </span>
           <textarea class="notes-text" data-note-text rows="2" aria-label="Note ${note.number}">${escapeAttr(note.text)}</textarea>
@@ -198,6 +198,7 @@ export function bindNotesFrame(input: {
     });
     numberField?.addEventListener("focus", () => {
       input.onSelectNote(noteId);
+      numberField.select();
     });
   });
 

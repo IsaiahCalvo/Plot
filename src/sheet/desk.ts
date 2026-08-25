@@ -481,20 +481,11 @@ export function bindDesk(input: {
       return;
     }
     const focusChanged = lastBoundFocus?.sheetId !== sheet.id || lastBoundFocus?.focus !== input.focus;
-    const wantNotes = Boolean(input.fitNotes && sheet.notes && input.focus === "sheet" && !input.pendingMarkerNoteId);
     const wantMarkerPlace = Boolean(input.pendingMarkerNoteId);
-    const notesChanged = lastBoundFocus?.notesFit !== wantNotes;
     const pendingChanged = lastBoundFocus?.pendingMarker !== wantMarkerPlace;
-    lastBoundFocus = { sheetId: sheet.id, focus: input.focus, notesFit: wantNotes, pendingMarker: wantMarkerPlace };
-    if (wantMarkerPlace && (focusChanged || pendingChanged || !camera.fitted)) {
+    lastBoundFocus = { sheetId: sheet.id, focus: input.focus, pendingMarker: wantMarkerPlace };
+    if (wantMarkerPlace && (focusChanged || pendingChanged)) {
       fit("viewport");
-    } else if (wantNotes && sheet.notes && (focusChanged || notesChanged || !camera.fitted)) {
-      fitBox({
-        x: sheet.notes.xIn,
-        y: sheet.notes.yIn,
-        w: sheet.notes.widthIn,
-        h: sheet.notes.heightIn,
-      });
     } else if (focusChanged && (input.focus === "titleBlock" || input.focus === "viewport" || input.focus === "sheet")) {
       fit(input.focus);
     } else {

@@ -421,7 +421,7 @@ body {
 .notes-heading {
   margin: 0;
   padding: 0.08in 0.1in 0.02in;
-  font: 700 0.18in "Times New Roman", Times, serif;
+  font: 700 max(0.18in, calc(13px / var(--desk-zoom, 1))) "Times New Roman", Times, serif;
   cursor: grab;
   user-select: none;
 }
@@ -449,7 +449,7 @@ body {
 
 .notes-item {
   display: grid;
-  grid-template-columns: 0.42in minmax(0, 1fr);
+  grid-template-columns: max(0.48in, calc(28px / var(--desk-zoom, 1))) minmax(0, 1fr);
   gap: 0.06in;
   align-items: start;
 }
@@ -458,7 +458,8 @@ body {
   display: flex;
   align-items: baseline;
   justify-content: flex-end;
-  font: 700 0.16in "Times New Roman", Times, serif;
+  gap: 0.02in;
+  font: 700 max(0.16in, calc(12px / var(--desk-zoom, 1))) "Times New Roman", Times, serif;
 }
 
 .notes-item.is-selected .notes-text,
@@ -479,16 +480,16 @@ body {
 }
 
 .notes-number {
-  font: 700 0.16in "Times New Roman", Times, serif;
+  font: 700 max(0.16in, calc(12px / var(--desk-zoom, 1))) "Times New Roman", Times, serif;
   text-align: right;
-  width: 0.32in;
+  width: max(0.36in, calc(22px / var(--desk-zoom, 1)));
   padding-right: 0;
 }
 
 .notes-text {
-  font: 0.14in/1.25 "Times New Roman", Times, serif;
+  font: max(0.14in, calc(12px / var(--desk-zoom, 1))) / 1.25 "Times New Roman", Times, serif;
   resize: none;
-  min-height: 0.36in;
+  min-height: max(0.36in, calc(28px / var(--desk-zoom, 1)));
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
