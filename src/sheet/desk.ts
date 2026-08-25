@@ -1517,14 +1517,15 @@ function bindUnderlay(input: {
 
   viewport.addEventListener("pointermove", (event) => {
     if (bending) {
+      const liveBend = bending;
       const point = pointFromEvent(event);
-      const handle = input.desk.querySelector<SVGCircleElement>(`[data-bend-handle="${CSS.escape(bending.shapeId)}"]`);
+      const handle = input.desk.querySelector<SVGCircleElement>(`[data-bend-handle="${CSS.escape(liveBend.shapeId)}"]`);
       if (handle) {
         handle.setAttribute("cx", String(point.xIn * PX_PER_IN));
         handle.setAttribute("cy", String(point.yIn * PX_PER_IN));
       }
-      const shape = input.sheet.shapes.find((item) => item.id === bending.shapeId);
-      const group = input.desk.querySelector(`[data-shape-id="${CSS.escape(bending.shapeId)}"]`);
+      const shape = input.sheet.shapes.find((item) => item.id === liveBend.shapeId);
+      const group = input.desk.querySelector(`[data-shape-id="${CSS.escape(liveBend.shapeId)}"]`);
       if (shape && group && (shape.geom.kind === "line" || shape.geom.kind === "arrow")) {
         const d = `M${shape.geom.a.xIn * PX_PER_IN} ${shape.geom.a.yIn * PX_PER_IN} L${point.xIn * PX_PER_IN} ${point.yIn * PX_PER_IN} L${shape.geom.b.xIn * PX_PER_IN} ${shape.geom.b.yIn * PX_PER_IN}`;
         group.querySelectorAll("path").forEach((path) => path.setAttribute("d", d));
