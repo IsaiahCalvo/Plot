@@ -1,3 +1,5 @@
+import { requireCloudSize } from "./cloud.ts";
+import { carvePolyline, ERASE_RADIUS_IN, fitCubics, requireInkPoints } from "./ink.ts";
 import { isLayerLocked, LAYER_SHAPES } from "./layers.ts";
 import {
   constrainSegmentTo15,
@@ -16,6 +18,8 @@ import {
   defaultHeads,
   defaultStroke,
   deleteShapeOn,
+  requireSize,
+  requireViewportDrop,
   requireViewportPoint,
   type ArcConstruction,
   type Arrowheads,
@@ -23,7 +27,12 @@ import {
   type Shape,
   type StrokeStyle,
 } from "./shapes.ts";
-import type { Sheet } from "./sheet.ts";
+import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { trimShapeOn } from "./trim.ts";
+
+export const DEFAULT_TEXT_WIDTH_IN = 2.4;
+export const DEFAULT_TEXT_HEIGHT_IN = 0.85;
+export const MIN_TEXT_IN = 0.35;
 
 export type DrawStrokeInput = Partial<StrokeStyle>;
 
@@ -204,4 +213,158 @@ export function constrainDrawPoint(from: Point, to: Point, shiftHeld: boolean): 
   return constrainSegmentTo15(from, requirePoint(to, "Draw point"), shiftHeld);
 }
 
-export { deleteShapeOn, snapStraight, constrainSegmentTo15 };
+function requireShapeText(text: string): string {
+  if (typeof text !== "string") {
+    throw new Error("Type some text");
+  }
+  const next = text.replace(/\r\n/g, "\n").trim();
+  if (next.length === 0) {
+    throw new Error("Type some text");
+  }
+  if (next.length > 2000) {
+    throw new Error("That text is too long");
+  }
+  return next;
+}
+
+function clampTextBox(
+  sheet: Sheet,
+  origin: Point,
+  widthIn: number,
+  heightIn: number,
+): { origin: Point; widthIn: number; heightIn: number } {
+  const view = viewportBoxInches(sheet);
+  const size = requireSize(Math.max(widthIn, MIN_TEXT_IN), Math.max(heightIn, MIN_TEXT_IN), "Text box");
+  const width = Math.min(size.widthIn, Math.max(MIN_TEXT_IN, view.w - 0.08));
+  const height = Math.min(size.heightIn, Math.max(MIN_TEXT_IN, view.h - 0.08));
+  const xIn = Math.min(Math.max(0.02, origin.xIn), Math.max(0.02, view.w - width - 0.02));
+  const yIn = Math.min(Math.max(0.02, origin.yIn), Math.max(0.02, view.h - height - 0.02));
+  return { origin: { xIn, yIn }, widthIn: width, heightIn: height };
+}
+
+export function drawPenOn(sheet: Sheet, input: { points: readonly Point[]; stroke?: DrawStrokeInput }): Sheet {
+  refuseLocked(sheet, "draw");
+  const points = requirePointsInViewport(sheet, requireInkPoints(input.points, "Pen"), "Pen");
+  const shape: Shape = {
+    id: crypto.randomUUID(),
+    layerId: LAYER_SHAPES,
+    stroke: strokeOf(input.stroke),
+    geom: { kind: "pen", points },
+  };
+  return { ...sheet, shapes: [...sheet.shapes, shape] };
+}
+
+export function drawFreehandOn(sheet: Sheet, input: { points: readonly Point[]; stroke?: DrawStrokeInput }): Sheet {
+  refuseLocked(sheet, "draw");
+  const points = requirePointsInViewport(sheet, requireInkPoints(input.points, "Freehand"), "Freehand");
+  const shape: Shape = {
+    id: crypto.randomUUID(),
+    layerId: LAYER_SHAPES,
+    stroke: strokeOf(input.stroke),
+    geom: { kind: "curve", cubics: fitCubics(points) },
+  };
+  return { ...sheet, shapes: [...sheet.shapes, shape] };
+}
+
+export function drawCloudOn(sheet: Sheet, input: { a: Point; b: Point; stroke?: DrawStrokeInput }): Sheet {
+  refuseLocked(sheet, "draw");
+  const a = requireViewportPoint(sheet, input.a, "Cloud");
+  const b = requireViewportPoint(sheet, input.b, "Cloud");
+  requireCloudSize(a, b);
+  const shape: Shape = {
+    id: crypto.randomUUID(),
+    layerId: LAYER_SHAPES,
+    stroke: strokeOf(input.stroke),
+    geom: { kind: "cloud", a, b },
+  };
+  return { ...sheet, shapes: [...sheet.shapes, shape] };
+}
+
+export function drawTextOn(
+  sheet: Sheet,
+  input: { origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput },
+): Sheet {
+  refuseLocked(sheet, "draw");
+  const origin = requireViewportDrop(sheet, input.origin.xIn, input.origin.yIn, "Text box");
+  const box = clampTextBox(sheet, origin, input.widthIn ?? DEFAULT_TEXT_WIDTH_IN, input.heightIn ?? DEFAULT_TEXT_HEIGHT_IN);
+  const shape: Shape = {
+    id: crypto.randomUUID(),
+    layerId: LAYER_SHAPES,
+    stroke: strokeOf(input.stroke),
+    geom: { kind: "text", ...box, text: requireShapeText(input.text) },
+  };
+  return { ...sheet, shapes: [...sheet.shapes, shape] };
+}
+
+export function drawCalloutOn(
+  sheet: Sheet,
+  input: { tip: Point; origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput },
+): Sheet {
+  refuseLocked(sheet, "draw");
+  const tip = requireViewportPoint(sheet, input.tip, "Callout");
+  const origin = requireViewportDrop(sheet, input.origin.xIn, input.origin.yIn, "Callout");
+  const box = clampTextBox(sheet, origin, input.widthIn ?? DEFAULT_TEXT_WIDTH_IN, input.heightIn ?? DEFAULT_TEXT_HEIGHT_IN);
+  const shape: Shape = {
+    id: crypto.randomUUID(),
+    layerId: LAYER_SHAPES,
+    stroke: strokeOf(input.stroke),
+    geom: { kind: "callout", tip, ...box, text: requireShapeText(input.text) },
+  };
+  return { ...sheet, shapes: [...sheet.shapes, shape] };
+}
+
+export function editShapeTextOn(sheet: Sheet, input: { shapeId: string; text: string }): Sheet {
+  refuseLocked(sheet, "edit");
+  const current = sheet.shapes.find((shape) => shape.id === input.shapeId);
+  if (!current) {
+    throw new Error("That Shape is not on this Sheet");
+  }
+  if (current.geom.kind !== "text" && current.geom.kind !== "callout") {
+    throw new Error("Edit a text box or Callout");
+  }
+  const geom = { ...current.geom, text: requireShapeText(input.text) };
+  return { ...sheet, shapes: sheet.shapes.map((shape) => (shape.id === current.id ? { ...shape, geom } : shape)) };
+}
+
+export function partialEraseOn(sheet: Sheet, input: { path: readonly Point[] }): Sheet {
+  refuseLocked(sheet, "erase");
+  if (!Array.isArray(input.path) || input.path.length < 2) {
+    throw new Error("Swipe to carve Pen");
+  }
+  const path = input.path.map((point, index) => requirePoint(point, `Erase point ${index + 1}`));
+  if (distance(path[0]!, path[path.length - 1]!) < MIN_SEGMENT_IN && path.length < 3) {
+    throw new Error("Swipe to carve Pen");
+  }
+  const next: Shape[] = [];
+  let carved = false;
+  for (const shape of sheet.shapes) {
+    if (shape.geom.kind !== "pen") {
+      next.push(shape);
+      continue;
+    }
+    const ink = shape.geom.points;
+    const pieces = carvePolyline(ink, path, ERASE_RADIUS_IN);
+    const same =
+      pieces.length === 1 &&
+      pieces[0]!.length === ink.length &&
+      pieces[0]!.every((point, index) => samePoint(point, ink[index]!));
+    if (same) {
+      next.push(shape);
+      continue;
+    }
+    carved = true;
+    for (const points of pieces) {
+      next.push({
+        ...shape,
+        id: crypto.randomUUID(),
+        geom: { kind: "pen", points },
+      });
+    }
+  }
+  if (!carved) {
+    return sheet;
+  }
+  return { ...sheet, shapes: next };
+}
+
+export { deleteShapeOn, snapStraight, constrainSegmentTo15, trimShapeOn };

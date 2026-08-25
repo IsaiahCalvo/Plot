@@ -100,17 +100,25 @@ import {
   type PickItem,
   type Point,
 } from "./select.ts";
-import { deleteShapeOn, dropTestShapeOn, parseShapes, type Shape } from "./shapes.ts";
+import { boxContains, deleteShapeOn, deviceBox, dropTestShapeOn, parseShapes, type Shape } from "./shapes.ts";
 import {
   bendShapeOn,
   drawArcOn,
   drawArrowOn,
+  drawCalloutOn,
   drawCircleOn,
+  drawCloudOn,
+  drawFreehandOn,
   drawLineOn,
+  drawPenOn,
   drawPolygonOn,
   drawPolylineOn,
   drawRectangleOn,
+  drawTextOn,
+  editShapeTextOn,
+  partialEraseOn,
   setShapeStrokeOn,
+  trimShapeOn,
 } from "./draw.ts";
 import type { ArcConstruction, Arrowheads, CircleConstruction, StrokeStyle } from "./shapes.ts";
 import type { Point as DrawPoint } from "./geom.ts";
@@ -282,7 +290,16 @@ export type PlotAction =
   | { readonly type: "drawCircle"; readonly sheetId: string; readonly construction: CircleConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawArc"; readonly sheetId: string; readonly construction: ArcConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "bendShape"; readonly sheetId: string; readonly shapeId: string; readonly mid: DrawPoint | null; readonly zoom?: number }
-  | { readonly type: "setShapeStroke"; readonly sheetId: string; readonly shapeId: string; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads> };
+  | { readonly type: "setShapeStroke"; readonly sheetId: string; readonly shapeId: string; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads> }
+  | { readonly type: "drawPen"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
+  | { readonly type: "drawFreehand"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
+  | { readonly type: "drawCloud"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle> }
+  | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle> }
+  | { readonly type: "drawCallout"; readonly sheetId: string; readonly tip: DrawPoint; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle> }
+  | { readonly type: "editShapeText"; readonly sheetId: string; readonly shapeId: string; readonly text: string }
+  | { readonly type: "partialErase"; readonly sheetId: string; readonly path: readonly DrawPoint[] }
+  | { readonly type: "trimAt"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
+  | { readonly type: "trimShape"; readonly sheetId: string; readonly shapeId: string; readonly point: DrawPoint };
 
 export class PlotDocumentError extends Error {
   readonly name = "PlotDocumentError";
@@ -981,6 +998,40 @@ function deleteDeviceActionOn(input: {
   return withDevices(input.document, result.devices, input.now, { deviceDeleteMode: result.mode });
 }
 
+function trimAtOn(input: { document: PlotDocument; sheet: Sheet; xIn: number; yIn: number }): Sheet {
+  const deviceHit = wrapSelectError(() =>
+    hitAt({
+      sheet: input.sheet,
+      devices: input.document.devices,
+      xIn: input.xIn,
+      yIn: input.yIn,
+      kinds: ["device"],
+    }),
+  );
+  const shapeHit = wrapSelectError(() =>
+    hitAt({
+      sheet: input.sheet,
+      devices: input.document.devices,
+      xIn: input.xIn,
+      yIn: input.yIn,
+      kinds: ["shape"],
+    }),
+  );
+  const onDevice = input.document.devices.some((device) => {
+    if (device.placement.kind !== "placed" || device.placement.sheetId !== input.sheet.id) {
+      return false;
+    }
+    return boxContains(deviceBox(device.placement), input.xIn, input.yIn);
+  });
+  if (onDevice || (deviceHit && !shapeHit)) {
+    throw new PlotDocumentError("Trim a vector Shape, not a Device");
+  }
+  if (!shapeHit) {
+    throw new PlotDocumentError("Click the part of a Shape to throw away");
+  }
+  return trimShapeOn(input.sheet, { shapeId: shapeHit.item.id, point: { xIn: input.xIn, yIn: input.yIn } });
+}
+
 function applyTitleBlockEdit(titleBlock: TitleBlock, edit: TitleBlockEdit): TitleBlock {
   switch (edit.field) {
     case "forRecord":
@@ -1286,6 +1337,42 @@ export function applyAction(input: {
     case "setShapeStroke":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => setShapeStrokeOn(sheet, action)),
+      }));
+    case "drawPen":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawPenOn(sheet, action)),
+      }));
+    case "drawFreehand":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawFreehandOn(sheet, action)),
+      }));
+    case "drawCloud":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawCloudOn(sheet, action)),
+      }));
+    case "drawText":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawTextOn(sheet, action)),
+      }));
+    case "drawCallout":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawCalloutOn(sheet, action)),
+      }));
+    case "editShapeText":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => editShapeTextOn(sheet, action)),
+      }));
+    case "partialErase":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => partialEraseOn(sheet, action)),
+      }));
+    case "trimAt":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => trimAtOn({ document, sheet, xIn: action.xIn, yIn: action.yIn })),
+      }));
+    case "trimShape":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => trimShapeOn(sheet, { shapeId: action.shapeId, point: action.point })),
       }));
     default: {
       const _exhaustive: never = action;

@@ -1,3 +1,5 @@
+import { cloudOutline } from "./cloud.ts";
+import { distanceToPolyline, flattenCubics, parseCubics, type Cubic } from "./ink.ts";
 import { LAYER_SHAPES } from "./layers.ts";
 import {
   arcBbox,
@@ -14,6 +16,8 @@ import {
   type Point,
 } from "./geom.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
+
+export type { Cubic } from "./ink.ts";
 
 export type { Point } from "./geom.ts";
 
@@ -86,7 +90,51 @@ export type ArcGeom = {
   readonly construction: ArcConstruction;
 };
 
-export type ShapeGeom = LineGeom | ArrowGeom | PolylineGeom | RectGeom | CircleGeom | ArcGeom;
+export type PenGeom = {
+  readonly kind: "pen";
+  readonly points: readonly Point[];
+};
+
+export type CurveGeom = {
+  readonly kind: "curve";
+  readonly cubics: readonly Cubic[];
+};
+
+export type CloudGeom = {
+  readonly kind: "cloud";
+  readonly a: Point;
+  readonly b: Point;
+};
+
+export type TextGeom = {
+  readonly kind: "text";
+  readonly origin: Point;
+  readonly widthIn: number;
+  readonly heightIn: number;
+  readonly text: string;
+};
+
+export type CalloutGeom = {
+  readonly kind: "callout";
+  readonly tip: Point;
+  readonly origin: Point;
+  readonly widthIn: number;
+  readonly heightIn: number;
+  readonly text: string;
+};
+
+export type ShapeGeom =
+  | LineGeom
+  | ArrowGeom
+  | PolylineGeom
+  | RectGeom
+  | CircleGeom
+  | ArcGeom
+  | PenGeom
+  | CurveGeom
+  | CloudGeom
+  | TextGeom
+  | CalloutGeom;
 
 export type Shape = {
   readonly id: string;
@@ -184,6 +232,20 @@ export function geomPoints(geom: ShapeGeom): Point[] {
         { xIn: geom.cx + Math.cos(geom.startRad) * geom.r, yIn: geom.cy + Math.sin(geom.startRad) * geom.r },
         { xIn: geom.cx + Math.cos(geom.endRad) * geom.r, yIn: geom.cy + Math.sin(geom.endRad) * geom.r },
       ];
+    case "pen":
+      return [...geom.points];
+    case "curve":
+      return flattenCubics(geom.cubics);
+    case "cloud":
+      return cloudOutline(geom.a, geom.b);
+    case "text":
+      return rectCorners(geom.origin, { xIn: geom.origin.xIn + geom.widthIn, yIn: geom.origin.yIn + geom.heightIn });
+    case "callout":
+      return [
+        geom.tip,
+        geom.origin,
+        { xIn: geom.origin.xIn + geom.widthIn, yIn: geom.origin.yIn + geom.heightIn },
+      ];
   }
 }
 
@@ -218,7 +280,41 @@ export function geomSegments(geom: ShapeGeom): [Point, Point][] {
       [corners[3]!, corners[0]!],
     ];
   }
+  if (geom.kind === "pen" || geom.kind === "curve" || geom.kind === "cloud") {
+    const pts = geom.kind === "pen" ? geom.points : geom.kind === "curve" ? flattenCubics(geom.cubics) : cloudOutline(geom.a, geom.b);
+    const segs: [Point, Point][] = [];
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      if (a && b) {
+        segs.push([a, b]);
+      }
+    }
+    if (geom.kind === "cloud" && pts.length >= 2) {
+      segs.push([pts[pts.length - 1]!, pts[0]!]);
+    }
+    return segs;
+  }
+  if (geom.kind === "text" || geom.kind === "callout") {
+    const corners = rectCorners(geom.origin, { xIn: geom.origin.xIn + geom.widthIn, yIn: geom.origin.yIn + geom.heightIn });
+    const segs: [Point, Point][] = [
+      [corners[0]!, corners[1]!],
+      [corners[1]!, corners[2]!],
+      [corners[2]!, corners[3]!],
+      [corners[3]!, corners[0]!],
+    ];
+    if (geom.kind === "callout") {
+      segs.push([geom.tip, calloutAnchor(geom)]);
+    }
+    return segs;
+  }
   return [];
+}
+
+export function calloutAnchor(geom: CalloutGeom): Point {
+  const x = Math.min(Math.max(geom.tip.xIn, geom.origin.xIn), geom.origin.xIn + geom.widthIn);
+  const y = Math.min(Math.max(geom.tip.yIn, geom.origin.yIn), geom.origin.yIn + geom.heightIn);
+  return { xIn: x, yIn: y };
 }
 
 export function rectCorners(a: Point, b: Point): [Point, Point, Point, Point] {
@@ -329,7 +425,27 @@ export function distanceToShape(point: Point, shape: Shape): number {
     }
     return toStroke;
   }
+  if (geom.kind === "pen") {
+    return distanceToPolyline(point, geom.points);
+  }
+  if (geom.kind === "curve") {
+    return distanceToPolyline(point, flattenCubics(geom.cubics));
+  }
+  if (geom.kind === "text" || geom.kind === "callout") {
+    const box = {
+      xIn: geom.origin.xIn,
+      yIn: geom.origin.yIn,
+      widthIn: geom.widthIn,
+      heightIn: geom.heightIn,
+    };
+    if (boxContains(box, point.xIn, point.yIn)) {
+      return 0;
+    }
+  }
   const segs = geomSegments(geom);
+  if (segs.length === 0) {
+    return Number.POSITIVE_INFINITY;
+  }
   return Math.min(...segs.map(([a, b]) => projectDistance(point, a, b)));
 }
 
@@ -396,6 +512,49 @@ export function scaleShape(shape: Shape, ratio: number): Shape {
   }
   if (geom.kind === "circle") {
     return { ...shape, geom: { ...geom, cx: origin.xIn + (geom.cx - origin.xIn) * ratio, cy: origin.yIn + (geom.cy - origin.yIn) * ratio, r: geom.r * ratio } };
+  }
+  if (geom.kind === "pen") {
+    return { ...shape, geom: { ...geom, points: geom.points.map((point) => scalePoint(point, origin)) } };
+  }
+  if (geom.kind === "curve") {
+    return {
+      ...shape,
+      geom: {
+        ...geom,
+        cubics: geom.cubics.map((cubic) => ({
+          p0: scalePoint(cubic.p0, origin),
+          c1: scalePoint(cubic.c1, origin),
+          c2: scalePoint(cubic.c2, origin),
+          p1: scalePoint(cubic.p1, origin),
+        })),
+      },
+    };
+  }
+  if (geom.kind === "cloud") {
+    return { ...shape, geom: { ...geom, a: scalePoint(geom.a, origin), b: scalePoint(geom.b, origin) } };
+  }
+  if (geom.kind === "text") {
+    return {
+      ...shape,
+      geom: {
+        ...geom,
+        origin: scalePoint(geom.origin, origin),
+        widthIn: geom.widthIn * ratio,
+        heightIn: geom.heightIn * ratio,
+      },
+    };
+  }
+  if (geom.kind === "callout") {
+    return {
+      ...shape,
+      geom: {
+        ...geom,
+        tip: scalePoint(geom.tip, origin),
+        origin: scalePoint(geom.origin, origin),
+        widthIn: geom.widthIn * ratio,
+        heightIn: geom.heightIn * ratio,
+      },
+    };
   }
   return {
     ...shape,
@@ -625,6 +784,35 @@ function parseGeom(value: unknown): ShapeGeom {
       endRad: requireFinite(value.endRad as number, "Arc end"),
       construction,
     };
+  }
+  if (value.kind === "pen") {
+    if (!Array.isArray(value.points) || value.points.length < 2) {
+      throw new Error("PLT Pen is invalid");
+    }
+    return { kind: "pen", points: value.points.map((point, index) => requirePoint(point, `Pen point ${index + 1}`)) };
+  }
+  if (value.kind === "curve") {
+    return { kind: "curve", cubics: parseCubics(value.cubics) };
+  }
+  if (value.kind === "cloud") {
+    return { kind: "cloud", a: requirePoint(value.a, "Cloud corner"), b: requirePoint(value.b, "Cloud corner") };
+  }
+  if (value.kind === "text" || value.kind === "callout") {
+    const origin = requirePoint(value.origin, value.kind === "text" ? "Text box" : "Callout box");
+    const widthIn = requireFinite(value.widthIn as number, "Text width");
+    const heightIn = requireFinite(value.heightIn as number, "Text height");
+    const text = typeof value.text === "string" ? value.text : "";
+    if (value.kind === "callout") {
+      return {
+        kind: "callout",
+        tip: requirePoint(value.tip, "Callout tip"),
+        origin,
+        widthIn,
+        heightIn,
+        text,
+      };
+    }
+    return { kind: "text", origin, widthIn, heightIn, text };
   }
   throw new Error("PLT Shape geometry is invalid");
 }
