@@ -1,7 +1,20 @@
-import type { CalibrateDrawingScaleInput, PlotDocument, ScaleApplyScope, ScalePoint, Sheet, Underlay } from "../document/model.ts";
+import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
+import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScaleApplyScope, ScalePoint, Sheet, Underlay } from "../document/model.ts";
 import { formatDrawingScale, pageScaleOf, paperDistanceInches, parseWorldInches, underlayToViewport } from "../document/scale.ts";
 import { PX_PER_IN, centerScroll, contentPointUnderPointer, fitZoom, nextWheelZoom, scrollToKeepContentPoint } from "./camera.ts";
+import { bindLayersPanel, renderLayersPanelHtml } from "./layers-panel.ts";
 import { bindNotesFrame, notesHint, renderMarkerLayerHtml, renderNotesFrameHtml, renderNotesToolsHtml } from "./notes.ts";
+import {
+  paintPickOverlay,
+  pickHint,
+  renderDeskToolsHtml,
+  renderPickOverlayHtml,
+  renderResizeHandlesHtml,
+  renderShapeLayerHtml,
+  selectionIsGrouped,
+  selectionLabel,
+  type DeskTool,
+} from "./select-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { paperSvg, titleBlockEditFields, titleStripSvg, viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { STRIP_HEIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
@@ -52,6 +65,7 @@ export function renderDeskHtml(input: {
   pendingMarkerPuff?: boolean;
   fitNotes?: boolean;
   statusHint?: string;
+  tool?: DeskTool;
 }): string {
   if (!input.sheet) {
     return `
@@ -67,8 +81,8 @@ export function renderDeskHtml(input: {
   const paperH = paper.heightIn * PX_PER_IN;
   const editing = input.focus === "titleBlock";
   const view = viewportBoxInches(input.sheet);
-  const selected = input.document.devices.find((device) => device.id === input.selectedDeviceId);
   const pendingMarker = Boolean(input.pendingMarkerNoteId);
+  const tool = input.tool ?? "select";
   const notesLine = notesHint({
     hasNotes: Boolean(input.sheet.notes),
     pendingMarker,
@@ -76,6 +90,7 @@ export function renderDeskHtml(input: {
   });
   const focusHint =
     notesLine ||
+    pickHint(tool, false) ||
     (input.focus === "viewport"
       ? calibrateHint(input.sheet)
       : input.focus === "titleBlock"
@@ -85,13 +100,14 @@ export function renderDeskHtml(input: {
   return `
     <div class="desk-stack">
     ${sheetToolsHtml({
+      document: input.document,
       sheet: input.sheet,
-      selectedName: selected?.name ?? null,
+      tool,
       selection: input.document.selection,
       pendingMarkerNoteId: input.pendingMarkerNoteId ?? null,
       pendingMarkerPuff: input.pendingMarkerPuff ?? false,
     })}
-    <div class="desk" data-desk="sheet" data-sheet-id="${escapeAttr(input.sheet.id)}" data-focus="${input.focus}" tabindex="0">
+    <div class="desk" data-desk="sheet" data-sheet-id="${escapeAttr(input.sheet.id)}" data-focus="${input.focus}" data-tool="${tool}" tabindex="0">
       <div class="desk-space">
         <div class="paper-slot" style="width:${paperW}px;height:${paperH}px">
           <div class="paper" data-paper="true" style="width:${paperW}px;height:${paperH}px">
@@ -104,11 +120,22 @@ export function renderDeskHtml(input: {
                 selectedDeviceId: input.selectedDeviceId ?? null,
                 pxPerIn: PX_PER_IN,
               })}
+              ${renderShapeLayerHtml({
+                sheet: input.sheet,
+                selection: input.document.selection,
+                pxPerIn: PX_PER_IN,
+              })}
               ${renderMarkerLayerHtml({
                 sheet: input.sheet,
                 selection: input.document.selection,
                 pxPerIn: PX_PER_IN,
               })}
+              ${renderResizeHandlesHtml({
+                document: input.document,
+                sheet: input.sheet,
+                pxPerIn: PX_PER_IN,
+              })}
+              ${renderPickOverlayHtml()}
               ${scaleOverlayHtml(input.sheet)}
             </div>
             ${
@@ -119,6 +146,7 @@ export function renderDeskHtml(input: {
                     selection: input.document.selection,
                     pxPerIn: PX_PER_IN,
                     pendingMarker,
+                    hidden: isLayerHidden(input.sheet.layerStates, input.sheet.notes.layerId),
                   })
                 : ""
             }
@@ -136,8 +164,9 @@ export function renderDeskHtml(input: {
 }
 
 function sheetToolsHtml(input: {
+  document: PlotDocument;
   sheet: Sheet;
-  selectedName: string | null;
+  tool: DeskTool;
   selection: PlotDocument["selection"];
   pendingMarkerNoteId: string | null;
   pendingMarkerPuff: boolean;
@@ -148,6 +177,11 @@ function sheetToolsHtml(input: {
         <input data-building-floor type="number" min="1" step="1" inputmode="numeric" value="${input.sheet.buildingFloor}" />
       </label>
       <p class="floor-note">Tags use this building floor, not the page number.</p>
+      ${renderDeskToolsHtml({
+        tool: input.tool,
+        selectedLabel: selectionLabel(input.document),
+        grouped: selectionIsGrouped(input.document),
+      })}
       ${renderNotesToolsHtml({
         sheet: input.sheet,
         selection: input.selection,
@@ -155,14 +189,14 @@ function sheetToolsHtml(input: {
         pendingMarkerPuff: input.pendingMarkerPuff,
       })}
       ${
-        input.selectedName
+        selectionLabel(input.document)
           ? `<div class="device-tools">
-              <p class="selected-device">${escapeAttr(input.selectedName)}</p>
               <button type="button" data-delete-selected>Delete</button>
             </div>`
           : ""
       }
-    </div>`;
+    </div>
+    ${renderLayersPanelHtml({ document: input.document, sheet: input.sheet })}`;
 }
 
 function viewportToolsHtml(sheet: Sheet): string {
@@ -372,6 +406,21 @@ export function bindDesk(input: {
   onDeleteSelected?: () => void;
   pendingBlockId?: string | null;
   onDropDevice?: (blockId: string, xIn: number, yIn: number) => void;
+  tool?: DeskTool;
+  onTool?: (tool: DeskTool) => void;
+  onSelectItems?: (items: readonly PickItem[]) => void;
+  onSelectWindow?: (x0: number, y0: number, x1: number, y1: number) => void;
+  onSelectCrossing?: (x0: number, y0: number, x1: number, y1: number) => void;
+  onSelectLasso?: (points: readonly ScalePoint[]) => void;
+  onEraseAt?: (xIn: number, yIn: number) => void;
+  onDropShape?: (xIn: number, yIn: number) => void;
+  onGroup?: () => void;
+  onUngroup?: () => void;
+  onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number) => void;
+  onResizeBlock?: (blockId: string, widthIn: number, heightIn: number) => void;
+  onResizeRatio?: (ratio: number) => void;
+  onLayerHide?: (layerId: string, hidden: boolean) => void;
+  onLayerLock?: (layerId: string, locked: boolean) => void;
   pendingMarkerNoteId?: string | null;
   pendingMarkerPuff?: boolean;
   onSelectNote?: (noteId: string | null) => void;
@@ -543,7 +592,7 @@ export function bindDesk(input: {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) {
       return;
     }
-    if (event.target instanceof Element && event.target.closest("[data-underlay], [data-device], [data-notes-frame], [data-marker-id], .viewport-tools, .calibrate-form, .sheet-tools")) {
+    if (event.target instanceof Element && event.target.closest("[data-underlay], [data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-marker-id], .viewport-tools, .calibrate-form, .sheet-tools, .layers-panel, .context-menu")) {
       return;
     }
     const allow = spaceHeld || event.pointerType === "touch" || event.pointerType === "pen";
@@ -666,6 +715,16 @@ export function bindDesk(input: {
     onSelectDevice: input.onSelectDevice,
     pendingBlockId: input.pendingBlockId ?? null,
     onDropDevice: input.onDropDevice,
+    tool: input.tool ?? "select",
+    onSelectItems: input.onSelectItems,
+    onSelectWindow: input.onSelectWindow,
+    onSelectCrossing: input.onSelectCrossing,
+    onSelectLasso: input.onSelectLasso,
+    onEraseAt: input.onEraseAt,
+    onDropShape: input.onDropShape,
+    onResizeDevice: input.onResizeDevice,
+    onResizeBlock: input.onResizeBlock,
+    onResizeRatio: input.onResizeRatio,
     pendingMarkerNoteId: input.pendingMarkerNoteId ?? null,
     pendingMarkerPuff: input.pendingMarkerPuff ?? false,
     onDropMarker: input.onDropMarker,
@@ -676,6 +735,7 @@ export function bindDesk(input: {
     root: input.root,
     paper,
     sheet,
+    locked: Boolean(sheet.notes && isLayerLocked(sheet.layerStates, sheet.notes.layerId)),
     onSelectNote: (noteId) => input.onSelectNote?.(noteId),
     onEditNote: (noteId, patch) => input.onEditNote?.(noteId, patch),
     onMoveNotes: (xIn, yIn) => input.onMoveNotes?.(xIn, yIn),
@@ -720,6 +780,25 @@ export function bindDesk(input: {
   input.root.querySelector<HTMLButtonElement>("[data-delete-selected]")?.addEventListener("click", () => {
     input.onDeleteSelected?.();
   });
+  input.root.querySelectorAll<HTMLButtonElement>("[data-desk-tool]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const tool = button.dataset.deskTool;
+      if (tool === "select" || tool === "erase" || tool === "shape") {
+        input.onTool?.(tool);
+      }
+    });
+  });
+  input.root.querySelector<HTMLButtonElement>("[data-group-pick]")?.addEventListener("click", () => {
+    input.onGroup?.();
+  });
+  input.root.querySelector<HTMLButtonElement>("[data-ungroup-pick]")?.addEventListener("click", () => {
+    input.onUngroup?.();
+  });
+  bindLayersPanel({
+    root: input.root,
+    onHide: (layerId, hidden) => input.onLayerHide?.(layerId, hidden),
+    onLock: (layerId, locked) => input.onLayerLock?.(layerId, locked),
+  });
 
   desk.focus({ preventScroll: true });
 }
@@ -737,6 +816,16 @@ function bindUnderlay(input: {
   onSelectDevice?: (deviceId: string | null) => void;
   pendingBlockId?: string | null;
   onDropDevice?: (blockId: string, xIn: number, yIn: number) => void;
+  tool?: DeskTool;
+  onSelectItems?: (items: readonly PickItem[]) => void;
+  onSelectWindow?: (x0: number, y0: number, x1: number, y1: number) => void;
+  onSelectCrossing?: (x0: number, y0: number, x1: number, y1: number) => void;
+  onSelectLasso?: (points: readonly ScalePoint[]) => void;
+  onEraseAt?: (xIn: number, yIn: number) => void;
+  onDropShape?: (xIn: number, yIn: number) => void;
+  onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number) => void;
+  onResizeBlock?: (blockId: string, widthIn: number, heightIn: number) => void;
+  onResizeRatio?: (ratio: number) => void;
   pendingMarkerNoteId?: string | null;
   pendingMarkerPuff?: boolean;
   onDropMarker?: (noteId: string, xIn: number, yIn: number, puff: boolean) => void;
@@ -748,7 +837,12 @@ function bindUnderlay(input: {
     return;
   }
 
-  void paintUnderlay(host, input.sheet.viewport.underlay);
+  const underlay = input.sheet.viewport.underlay;
+  if (!underlay || isLayerHidden(input.sheet.layerStates, underlay.layerId)) {
+    host.replaceChildren();
+  } else {
+    void paintUnderlay(host, underlay);
+  }
 
   const takeFile = (file: File | undefined): void => {
     if (file && input.onPlaceUnderlay) {
@@ -896,7 +990,165 @@ function bindUnderlay(input: {
     refreshCalibrate();
   });
 
+  const overlay = input.desk.querySelector<SVGSVGElement>("[data-pick-overlay]");
+  let pickCorner: ScalePoint | null = null;
+  let lassoing = false;
+  let lassoPoints: ScalePoint[] = [];
+  let pickOrigin: ScalePoint | null = null;
+  let resizing: { deviceId: string; startW: number; startH: number; startX: number; startY: number; handle: string } | null =
+    null;
+
+  const refreshPick = (
+    draft:
+      | { kind: "rect"; x0: number; y0: number; x1: number; y1: number }
+      | { kind: "lasso"; points: ScalePoint[] }
+      | null,
+  ): void => {
+    if (overlay) {
+      paintPickOverlay(overlay, input.sheet, draft);
+    }
+  };
+
+  const hint = input.root.querySelector(".desk-hint");
+  const setPickHint = (): void => {
+    if (hint && !calibrateSession) {
+      hint.textContent = pickHint(input.tool ?? "select", Boolean(pickCorner));
+    }
+  };
+
+  viewport.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    input.root.querySelector("[data-context-menu]")?.remove();
+    const deviceHit = event.target instanceof Element ? event.target.closest("[data-device-id]") : null;
+    const menu = document.createElement("div");
+    menu.innerHTML = `<div class="context-menu" data-context-menu style="left:${event.clientX}px;top:${event.clientY}px">
+      ${deviceHit instanceof HTMLElement && deviceHit.dataset.deviceId ? `<button type="button" data-context-action="block" data-device-id="${deviceHit.dataset.deviceId}">Resize this Block on this Sheet</button>` : ""}
+      <button type="button" data-context-action="ratio">Resize everything on this Sheet by ratio</button>
+    </div>`;
+    const node = menu.firstElementChild;
+    if (!(node instanceof HTMLElement)) {
+      return;
+    }
+    document.body.append(node);
+    node.querySelector<HTMLButtonElement>("[data-context-action='block']")?.addEventListener("click", () => {
+      const deviceId = node.querySelector<HTMLElement>("[data-device-id]")?.dataset.deviceId;
+      const device = input.sheet && deviceId ? null : null;
+      void device;
+      const found = deviceId;
+      node.remove();
+      if (found) {
+        showResizeDialog("block", found);
+      }
+    });
+    node.querySelector<HTMLButtonElement>("[data-context-action='ratio']")?.addEventListener("click", () => {
+      node.remove();
+      showResizeDialog("ratio");
+    });
+    const close = (next: Event): void => {
+      if (next.target instanceof Node && node.contains(next.target)) {
+        return;
+      }
+      node.remove();
+      window.removeEventListener("pointerdown", close);
+    };
+    window.addEventListener("pointerdown", close);
+  });
+
+  const showResizeDialog = (kind: "block" | "ratio", deviceId?: string): void => {
+    input.root.querySelector("[data-resize-dialog]")?.remove();
+    const device = deviceId ? undefined : undefined;
+    void device;
+    const host = document.createElement("div");
+    if (kind === "ratio") {
+      host.innerHTML = `
+        <div class="dialog-backdrop" data-resize-dialog>
+          <div class="dialog" role="dialog" aria-modal="true">
+            <h2>Resize this Sheet by ratio</h2>
+            <p>Devices and Shapes scale. Title block, Notes, and Underlay stay put.</p>
+            <label>Ratio <input data-resize-ratio value="2" inputmode="decimal" /></label>
+            <div class="dialog-actions">
+              <button type="button" data-resize-apply="ratio">Apply</button>
+              <button type="button" class="secondary" data-resize-cancel>Cancel</button>
+            </div>
+          </div>
+        </div>`;
+    } else {
+      host.innerHTML = `
+        <div class="dialog-backdrop" data-resize-dialog>
+          <div class="dialog" role="dialog" aria-modal="true">
+            <h2>Resize this Block on this Sheet</h2>
+            <p>Every drop of that Block on this Sheet changes size. New drops still use the Block default.</p>
+            <div class="resize-fields">
+              <label>Width (in) <input data-resize-width value="2" inputmode="decimal" /></label>
+              <label>Height (in) <input data-resize-height value="2" inputmode="decimal" /></label>
+            </div>
+            <div class="dialog-actions">
+              <button type="button" data-resize-apply="block">Apply</button>
+              <button type="button" class="secondary" data-resize-cancel>Cancel</button>
+            </div>
+          </div>
+        </div>`;
+    }
+    const dialog = host.firstElementChild;
+    if (!(dialog instanceof HTMLElement)) {
+      return;
+    }
+    document.body.append(dialog);
+    dialog.querySelector("[data-resize-cancel]")?.addEventListener("click", () => dialog.remove());
+    dialog.addEventListener("click", (click) => {
+      if (click.target === dialog) {
+        dialog.remove();
+      }
+    });
+    dialog.querySelector("[data-resize-apply]")?.addEventListener("click", () => {
+      if (kind === "ratio") {
+        const field = dialog.querySelector<HTMLInputElement>("[data-resize-ratio]");
+        input.onResizeRatio?.(Number(field?.value));
+      } else if (deviceId) {
+        const width = Number(dialog.querySelector<HTMLInputElement>("[data-resize-width]")?.value);
+        const height = Number(dialog.querySelector<HTMLInputElement>("[data-resize-height]")?.value);
+        input.onResizeBlock?.(deviceId, width, height);
+      }
+      dialog.remove();
+    });
+  };
+
   viewport.addEventListener("pointerdown", (event) => {
+    const handle = event.target instanceof Element ? event.target.closest("[data-resize-handle]") : null;
+    if (handle instanceof HTMLElement && handle.dataset.deviceId && handle.dataset.resizeHandle && event.button === 0) {
+      const mark = input.desk.querySelector<HTMLElement>(`[data-device-id="${CSS.escape(handle.dataset.deviceId)}"]`);
+      const width = Number(mark?.dataset.widthIn ?? "1");
+      const height = Number(mark?.dataset.heightIn ?? "1");
+      resizing = {
+        deviceId: handle.dataset.deviceId,
+        startW: width,
+        startH: height,
+        startX: event.clientX,
+        startY: event.clientY,
+        handle: handle.dataset.resizeHandle,
+      };
+      viewport.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (event.button !== 0) {
+      return;
+    }
+    if (input.tool === "erase" && !calibrateSession && !input.pendingBlockId && !input.pendingMarkerNoteId) {
+      const point = pointFromEvent(event);
+      event.preventDefault();
+      event.stopPropagation();
+      input.onEraseAt?.(point.xIn, point.yIn);
+      return;
+    }
+    if (input.tool === "shape" && !calibrateSession && !input.pendingBlockId && !input.pendingMarkerNoteId) {
+      const point = pointFromEvent(event);
+      event.preventDefault();
+      event.stopPropagation();
+      input.onDropShape?.(point.xIn, point.yIn);
+      return;
+    }
     const markerHit = event.target instanceof Element ? event.target.closest("[data-marker-id]") : null;
     if (markerHit instanceof HTMLElement && markerHit.dataset.markerId) {
       event.preventDefault();
@@ -904,11 +1156,18 @@ function bindUnderlay(input: {
       input.onSelectMarker?.(markerHit.dataset.markerId);
       return;
     }
+    const shapeHit = event.target instanceof Element ? event.target.closest("[data-shape-id]") : null;
+    if (shapeHit instanceof HTMLElement && shapeHit.dataset.shapeId) {
+      event.preventDefault();
+      event.stopPropagation();
+      input.onSelectItems?.([{ kind: "shape", id: shapeHit.dataset.shapeId }]);
+      return;
+    }
     const deviceHit = event.target instanceof Element ? event.target.closest("[data-device-id]") : null;
     if (deviceHit instanceof HTMLElement && deviceHit.dataset.deviceId) {
       event.preventDefault();
       event.stopPropagation();
-      input.onSelectDevice?.(deviceHit.dataset.deviceId);
+      input.onSelectItems?.([{ kind: "device", id: deviceHit.dataset.deviceId }]);
       return;
     }
     if (input.pendingMarkerNoteId && input.onDropMarker && !calibrateSession) {
@@ -924,6 +1183,22 @@ function bindUnderlay(input: {
       event.stopPropagation();
       input.onDropDevice(input.pendingBlockId, point.xIn, point.yIn);
       return;
+    }
+    if (input.desk.classList.contains("space-pan") || input.desk.classList.contains("is-panning")) {
+      return;
+    }
+    if (!calibrateSession && (input.tool ?? "select") === "select") {
+      const onUnderlay = event.target instanceof Element && event.target.closest("[data-underlay]");
+      if (!(onUnderlay && input.focus === "viewport")) {
+        const point = pointFromEvent(event);
+        pickOrigin = point;
+        lassoing = false;
+        lassoPoints = [point];
+        viewport.setPointerCapture(event.pointerId);
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
     }
     if (input.focus !== "viewport") {
       return;
@@ -969,6 +1244,9 @@ function bindUnderlay(input: {
     if (!input.sheet.viewport.underlay) {
       return;
     }
+    if (isLayerLocked(input.sheet.layerStates, input.sheet.viewport.underlay.layerId)) {
+      return;
+    }
     if (!(event.target instanceof Element) || !event.target.closest("[data-underlay]")) {
       return;
     }
@@ -990,6 +1268,46 @@ function bindUnderlay(input: {
   });
 
   viewport.addEventListener("pointermove", (event) => {
+    if (resizing) {
+      const zoom = input.zoom();
+      const dx = (event.clientX - resizing.startX) / (PX_PER_IN * zoom);
+      const dy = (event.clientY - resizing.startY) / (PX_PER_IN * zoom);
+      const signX = resizing.handle.includes("e") ? 1 : resizing.handle.includes("w") ? -1 : 0;
+      const signY = resizing.handle.includes("s") ? 1 : resizing.handle.includes("n") ? -1 : 0;
+      const widthIn = Math.max(0.12, resizing.startW + dx * signX * 2);
+      const heightIn = Math.max(0.12, resizing.startH + dy * signY * 2);
+      const mark = input.desk.querySelector<HTMLElement>(`[data-device-id="${CSS.escape(resizing.deviceId)}"]`);
+      if (mark) {
+        const cx = mark.offsetLeft + mark.offsetWidth / 2;
+        const cy = mark.offsetTop + mark.offsetHeight / 2;
+        mark.style.width = `${widthIn * PX_PER_IN}px`;
+        mark.style.height = `${heightIn * PX_PER_IN}px`;
+        mark.style.left = `${cx - (widthIn * PX_PER_IN) / 2}px`;
+        mark.style.top = `${cy - (heightIn * PX_PER_IN) / 2}px`;
+        mark.dataset.widthIn = String(widthIn);
+        mark.dataset.heightIn = String(heightIn);
+      }
+      input.onResizeDevice?.(resizing.deviceId, widthIn, heightIn);
+      return;
+    }
+    if (pickCorner && !pickOrigin) {
+      const point = pointFromEvent(event);
+      refreshPick({ kind: "rect", x0: pickCorner.xIn, y0: pickCorner.yIn, x1: point.xIn, y1: point.yIn });
+      return;
+    }
+    if (pickOrigin) {
+      const point = pointFromEvent(event);
+      const travel = Math.hypot(point.xIn - pickOrigin.xIn, point.yIn - pickOrigin.yIn);
+      if (travel > 0.08) {
+        lassoing = true;
+        pickCorner = null;
+        lassoPoints = [...lassoPoints, point];
+        refreshPick({ kind: "lasso", points: lassoPoints });
+      } else if (pickCorner) {
+        refreshPick({ kind: "rect", x0: pickCorner.xIn, y0: pickCorner.yIn, x1: point.xIn, y1: point.yIn });
+      }
+      return;
+    }
     if (!nudging) {
       return;
     }
@@ -1005,7 +1323,32 @@ function bindUnderlay(input: {
     input.onNudgeUnderlay?.(liveX, liveY);
   });
 
-  const endNudge = (): void => {
+  const endNudge = (event?: PointerEvent): void => {
+    if (resizing) {
+      resizing = null;
+      return;
+    }
+    if (pickOrigin && event) {
+      const point = pointFromEvent(event);
+      if (lassoing && lassoPoints.length >= 3) {
+        input.onSelectLasso?.(lassoPoints);
+      } else if (pickCorner) {
+        if (point.xIn >= pickCorner.xIn) {
+          input.onSelectWindow?.(pickCorner.xIn, pickCorner.yIn, point.xIn, point.yIn);
+        } else {
+          input.onSelectCrossing?.(pickCorner.xIn, pickCorner.yIn, point.xIn, point.yIn);
+        }
+        pickCorner = null;
+      } else if (!lassoing) {
+        pickCorner = pickOrigin;
+        setPickHint();
+      }
+      pickOrigin = null;
+      lassoing = false;
+      lassoPoints = [];
+      refreshPick(pickCorner ? { kind: "rect", x0: pickCorner.xIn, y0: pickCorner.yIn, x1: pickCorner.xIn, y1: pickCorner.yIn } : null);
+      return;
+    }
     if (!nudging) {
       return;
     }
@@ -1013,8 +1356,8 @@ function bindUnderlay(input: {
     placed()?.classList.remove("is-nudging");
     input.onNudgeUnderlay?.(liveX, liveY);
   };
-  viewport.addEventListener("pointerup", endNudge);
-  viewport.addEventListener("pointercancel", endNudge);
+  viewport.addEventListener("pointerup", (event) => endNudge(event));
+  viewport.addEventListener("pointercancel", (event) => endNudge(event));
 }
 
 async function paintUnderlay(host: HTMLElement, underlay: Underlay | null): Promise<void> {

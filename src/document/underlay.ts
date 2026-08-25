@@ -1,3 +1,4 @@
+import { LAYER_UNDERLAY } from "./layers.ts";
 import type { Sheet } from "./sheet.ts";
 
 /** pdf.js `AnnotationMode.DISABLE`. Kept here so Node tests never load pdf.js. */
@@ -56,6 +57,7 @@ export type Underlay = {
   readonly source: UnderlaySource;
   readonly placement: UnderlayPlacement;
   readonly pageScales: readonly UnderlayPageScale[];
+  readonly layerId: string;
 };
 
 export type PlaceUnderlayInput = {
@@ -190,6 +192,7 @@ export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: numbe
       sourceHeight: input.sourceHeight,
     }),
     pageScales: [],
+    layerId: LAYER_UNDERLAY,
   };
 }
 

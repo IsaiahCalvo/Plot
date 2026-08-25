@@ -1,0 +1,423 @@
+import { isLayerHidden, isLayerLocked, type Layer } from "./layers.ts";
+import {
+  boxContains,
+  boxFullyInside,
+  boxesOverlap,
+  deviceBox,
+  markerBox,
+  normalizeBox,
+  shapeBox,
+  type Box,
+  type Shape,
+} from "./shapes.ts";
+import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import type { Device } from "./device.ts";
+import { emptySelection, findMarker, findNote, type Marker, type PlotSelection } from "./notes.ts";
+
+export type PickKind = "device" | "shape" | "note" | "marker";
+
+export type PickItem = {
+  readonly kind: PickKind;
+  readonly id: string;
+};
+
+export type Group = {
+  readonly id: string;
+  readonly sheetId: string;
+  readonly members: readonly PickItem[];
+};
+
+export type Point = {
+  readonly xIn: number;
+  readonly yIn: number;
+};
+
+export function samePick(left: PickItem, right: PickItem): boolean {
+  return left.kind === right.kind && left.id === right.id;
+}
+
+export function uniquePicks(items: readonly PickItem[]): PickItem[] {
+  const seen = new Set<string>();
+  const next: PickItem[] = [];
+  for (const item of items) {
+    const key = `${item.kind}:${item.id}`;
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    next.push(item);
+  }
+  return next;
+}
+
+export function selectionItems(selection: PlotSelection): PickItem[] {
+  if (selection.kind === "none") {
+    return [];
+  }
+  if (selection.kind === "note") {
+    return [{ kind: "note", id: selection.noteId }];
+  }
+  if (selection.kind === "marker") {
+    return [{ kind: "marker", id: selection.markerId }];
+  }
+  return [...selection.items];
+}
+
+export function selectionSheetId(selection: PlotSelection): string | null {
+  return selection.kind === "none" ? null : selection.sheetId;
+}
+
+export function selectionOfItems(sheetId: string, items: readonly PickItem[]): PlotSelection {
+  if (items.length === 0) {
+    return emptySelection();
+  }
+  if (items.length === 1 && items[0]?.kind === "note") {
+    return { kind: "note", sheetId, noteId: items[0].id };
+  }
+  if (items.length === 1 && items[0]?.kind === "marker") {
+    return { kind: "marker", sheetId, markerId: items[0].id };
+  }
+  return { kind: "pick", sheetId, items: uniquePicks(items) };
+}
+
+export function selectedDeviceIds(selection: PlotSelection): string[] {
+  return selectionItems(selection)
+    .filter((item) => item.kind === "device")
+    .map((item) => item.id);
+}
+
+export function groupsOfSheet(groups: readonly Group[], sheetId: string): Group[] {
+  return groups.filter((group) => group.sheetId === sheetId);
+}
+
+export function groupOfItem(groups: readonly Group[], item: PickItem): Group | undefined {
+  return groups.find((group) => group.members.some((member) => samePick(member, item)));
+}
+
+export function expandGroups(groups: readonly Group[], items: readonly PickItem[]): PickItem[] {
+  const extra: PickItem[] = [];
+  for (const group of groups) {
+    if (group.members.some((member) => items.some((item) => samePick(item, member)))) {
+      extra.push(...group.members);
+    }
+  }
+  return uniquePicks([...items, ...extra]);
+}
+
+function visibleOnSheet(sheet: Sheet, layerId: string): boolean {
+  return !isLayerHidden(sheet.layerStates, layerId);
+}
+
+function noteLayerId(sheet: Sheet): string | null {
+  return sheet.notes?.layerId ?? null;
+}
+
+export function pickablesOnSheet(input: {
+  sheet: Sheet;
+  devices: readonly Device[];
+}): { item: PickItem; box: Box; layerId: string }[] {
+  const found: { item: PickItem; box: Box; layerId: string }[] = [];
+  for (const device of input.devices) {
+    if (device.placement.kind !== "placed" || device.placement.sheetId !== input.sheet.id) {
+      continue;
+    }
+    if (!visibleOnSheet(input.sheet, device.layerId)) {
+      continue;
+    }
+    found.push({ item: { kind: "device", id: device.id }, box: deviceBox(device.placement), layerId: device.layerId });
+  }
+  for (const shape of input.sheet.shapes) {
+    if (!visibleOnSheet(input.sheet, shape.layerId)) {
+      continue;
+    }
+    found.push({ item: { kind: "shape", id: shape.id }, box: shapeBox(shape), layerId: shape.layerId });
+  }
+  for (const marker of input.sheet.markers) {
+    if (!visibleOnSheet(input.sheet, marker.layerId)) {
+      continue;
+    }
+    found.push({ item: { kind: "marker", id: marker.id }, box: markerBox(marker), layerId: marker.layerId });
+  }
+  const notes = input.sheet.notes;
+  const notesLayer = noteLayerId(input.sheet);
+  if (notes && notesLayer && visibleOnSheet(input.sheet, notesLayer)) {
+    const view = viewportBoxInches(input.sheet);
+    const pageBox: Box = {
+      xIn: notes.xIn - view.x,
+      yIn: notes.yIn - view.y,
+      widthIn: notes.widthIn,
+      heightIn: notes.heightIn,
+    };
+    for (const note of notes.notes) {
+      found.push({ item: { kind: "note", id: note.id }, box: pageBox, layerId: notesLayer });
+    }
+  }
+  return found;
+}
+
+export function pickByWindow(input: {
+  sheet: Sheet;
+  devices: readonly Device[];
+  groups: readonly Group[];
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}): PickItem[] {
+  const outer = normalizeBox(input.x0, input.y0, input.x1, input.y1);
+  const hits = pickablesOnSheet(input)
+    .filter((entry) => boxFullyInside(entry.box, outer))
+    .map((entry) => entry.item);
+  return expandGroups(groupsOfSheet(input.groups, input.sheet.id), uniquePicks(hits));
+}
+
+export function pickByCrossing(input: {
+  sheet: Sheet;
+  devices: readonly Device[];
+  groups: readonly Group[];
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}): PickItem[] {
+  const outer = normalizeBox(input.x0, input.y0, input.x1, input.y1);
+  const hits = pickablesOnSheet(input)
+    .filter((entry) => boxesOverlap(entry.box, outer))
+    .map((entry) => entry.item);
+  return expandGroups(groupsOfSheet(input.groups, input.sheet.id), uniquePicks(hits));
+}
+
+function pointInPolygon(point: Point, polygon: readonly Point[]): boolean {
+  if (polygon.length < 3) {
+    return false;
+  }
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
+    const a = polygon[i];
+    const b = polygon[j];
+    if (!a || !b) {
+      continue;
+    }
+    const crosses = a.yIn > point.yIn !== b.yIn > point.yIn;
+    if (crosses) {
+      const x = ((b.xIn - a.xIn) * (point.yIn - a.yIn)) / (b.yIn - a.yIn) + a.xIn;
+      if (point.xIn < x) {
+        inside = !inside;
+      }
+    }
+  }
+  return inside;
+}
+
+function segmentHitsBox(a: Point, b: Point, box: Box): boolean {
+  if (boxContains(box, a.xIn, a.yIn) || boxContains(box, b.xIn, b.yIn)) {
+    return true;
+  }
+  const edges: [Point, Point][] = [
+    [
+      { xIn: box.xIn, yIn: box.yIn },
+      { xIn: box.xIn + box.widthIn, yIn: box.yIn },
+    ],
+    [
+      { xIn: box.xIn + box.widthIn, yIn: box.yIn },
+      { xIn: box.xIn + box.widthIn, yIn: box.yIn + box.heightIn },
+    ],
+    [
+      { xIn: box.xIn + box.widthIn, yIn: box.yIn + box.heightIn },
+      { xIn: box.xIn, yIn: box.yIn + box.heightIn },
+    ],
+    [
+      { xIn: box.xIn, yIn: box.yIn + box.heightIn },
+      { xIn: box.xIn, yIn: box.yIn },
+    ],
+  ];
+  return edges.some(([c, d]) => segmentsIntersect(a, b, c, d));
+}
+
+function segmentsIntersect(a: Point, b: Point, c: Point, d: Point): boolean {
+  const den = (b.xIn - a.xIn) * (d.yIn - c.yIn) - (b.yIn - a.yIn) * (d.xIn - c.xIn);
+  if (Math.abs(den) < 1e-12) {
+    return false;
+  }
+  const u = ((c.xIn - a.xIn) * (d.yIn - c.yIn) - (c.yIn - a.yIn) * (d.xIn - c.xIn)) / den;
+  const v = ((c.xIn - a.xIn) * (b.yIn - a.yIn) - (c.yIn - a.yIn) * (b.xIn - a.xIn)) / den;
+  return u >= 0 && u <= 1 && v >= 0 && v <= 1;
+}
+
+function lassoTouches(box: Box, polygon: readonly Point[]): boolean {
+  const corners: Point[] = [
+    { xIn: box.xIn, yIn: box.yIn },
+    { xIn: box.xIn + box.widthIn, yIn: box.yIn },
+    { xIn: box.xIn + box.widthIn, yIn: box.yIn + box.heightIn },
+    { xIn: box.xIn, yIn: box.yIn + box.heightIn },
+  ];
+  if (corners.some((corner) => pointInPolygon(corner, polygon))) {
+    return true;
+  }
+  if (polygon.some((point) => boxContains(box, point.xIn, point.yIn))) {
+    return true;
+  }
+  for (let i = 0; i < polygon.length; i += 1) {
+    const a = polygon[i];
+    const b = polygon[(i + 1) % polygon.length];
+    if (a && b && segmentHitsBox(a, b, box)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function pickByLasso(input: {
+  sheet: Sheet;
+  devices: readonly Device[];
+  groups: readonly Group[];
+  points: readonly Point[];
+}): PickItem[] {
+  if (input.points.length < 3) {
+    return [];
+  }
+  const hits = pickablesOnSheet(input)
+    .filter((entry) => lassoTouches(entry.box, input.points))
+    .map((entry) => entry.item);
+  return expandGroups(groupsOfSheet(input.groups, input.sheet.id), uniquePicks(hits));
+}
+
+export function hitAt(input: {
+  sheet: Sheet;
+  devices: readonly Device[];
+  xIn: number;
+  yIn: number;
+  kinds?: readonly PickKind[];
+}): { item: PickItem; layerId: string } | null {
+  const allowed = input.kinds ? new Set(input.kinds) : null;
+  const hits = pickablesOnSheet(input).filter((entry) => {
+    if (allowed && !allowed.has(entry.item.kind)) {
+      return false;
+    }
+    return boxContains(entry.box, input.xIn, input.yIn);
+  });
+  return hits.at(-1) ? { item: hits[hits.length - 1]!.item, layerId: hits[hits.length - 1]!.layerId } : null;
+}
+
+export function assertUnlocked(input: { sheet: Sheet; layers: readonly Layer[]; layerId: string; verb: string }): void {
+  if (!isLayerLocked(input.sheet.layerStates, input.layerId)) {
+    return;
+  }
+  const name = input.layers.find((layer) => layer.id === input.layerId)?.name ?? "That Layer";
+  throw new Error(`${name} is locked on this Sheet`);
+}
+
+export function groupSelectionOn(input: { selection: PlotSelection; groups: readonly Group[] }): Group[] {
+  const sheetId = selectionSheetId(input.selection);
+  const items = uniquePicks(selectionItems(input.selection));
+  if (!sheetId || items.length === 0) {
+    throw new Error("Pick something before you Group");
+  }
+  const remaining = input.groups
+    .map((group) => ({
+      ...group,
+      members: group.members.filter((member) => !items.some((item) => samePick(item, member))),
+    }))
+    .filter((group) => group.members.length > 0);
+  return [
+    ...remaining,
+    {
+      id: crypto.randomUUID(),
+      sheetId,
+      members: items,
+    },
+  ];
+}
+
+export function ungroupSelectionOn(input: { selection: PlotSelection; groups: readonly Group[] }): Group[] {
+  const items = selectionItems(input.selection);
+  if (items.length === 0) {
+    throw new Error("Pick a Group to ungroup");
+  }
+  const dissolving = new Set(
+    input.groups.filter((group) => group.members.some((member) => items.some((item) => samePick(item, member)))).map((group) => group.id),
+  );
+  if (dissolving.size === 0) {
+    throw new Error("That pick is not a Group");
+  }
+  return input.groups.filter((group) => !dissolving.has(group.id));
+}
+
+export function pruneGroups(input: {
+  groups: readonly Group[];
+  devices: readonly Device[];
+  sheets: readonly Sheet[];
+}): Group[] {
+  const deviceIds = new Set(input.devices.map((device) => device.id));
+  const sheets = new Map(input.sheets.map((sheet) => [sheet.id, sheet]));
+  return input.groups
+    .map((group) => {
+      const sheet = sheets.get(group.sheetId);
+      if (!sheet) {
+        return { ...group, members: [] };
+      }
+      const shapeIds = new Set(sheet.shapes.map((shape) => shape.id));
+      const noteIds = new Set(sheet.notes?.notes.map((note) => note.id) ?? []);
+      const markerIds = new Set(sheet.markers.map((marker) => marker.id));
+      return {
+        ...group,
+        members: group.members.filter((member) => {
+          if (member.kind === "device") {
+            return deviceIds.has(member.id);
+          }
+          if (member.kind === "shape") {
+            return shapeIds.has(member.id);
+          }
+          if (member.kind === "note") {
+            return noteIds.has(member.id);
+          }
+          return markerIds.has(member.id);
+        }),
+      };
+    })
+    .filter((group) => group.members.length > 0);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function parsePickItem(value: unknown): PickItem {
+  if (!isRecord(value) || typeof value.id !== "string") {
+    throw new Error("PLT pick is invalid");
+  }
+  if (value.kind !== "device" && value.kind !== "shape" && value.kind !== "note" && value.kind !== "marker") {
+    throw new Error("PLT pick is invalid");
+  }
+  return { kind: value.kind, id: value.id };
+}
+
+export function parseGroup(value: unknown): Group {
+  if (!isRecord(value) || typeof value.id !== "string" || typeof value.sheetId !== "string" || !Array.isArray(value.members)) {
+    throw new Error("PLT Group is invalid");
+  }
+  const members = value.members.map(parsePickItem);
+  if (members.length === 0) {
+    throw new Error("PLT Group is empty");
+  }
+  return { id: value.id, sheetId: value.sheetId, members };
+}
+
+export function parseGroups(value: unknown): Group[] {
+  if (value === undefined || value === null) {
+    return [];
+  }
+  if (!Array.isArray(value)) {
+    throw new Error("PLT Groups are invalid");
+  }
+  return value.map(parseGroup);
+}
+
+export function parsePickItems(value: unknown): PickItem[] {
+  if (!Array.isArray(value)) {
+    throw new Error("PLT pick list is invalid");
+  }
+  return value.map(parsePickItem);
+}
+
+export type { Shape };

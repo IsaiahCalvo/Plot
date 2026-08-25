@@ -1,3 +1,4 @@
+import { isLayerHidden } from "../document/layers.ts";
 import {
   highlightedMarkerIds,
   highlightedNoteId,
@@ -37,7 +38,11 @@ export function renderNotesToolsHtml(input: {
   const selectedMarker =
     selection.kind === "marker" && selection.sheetId === input.sheet.id
       ? input.sheet.markers.find((marker) => marker.id === selection.markerId)
-      : undefined;
+      : selection.kind === "pick"
+        ? input.sheet.markers.find((marker) =>
+            selection.items.some((item) => item.kind === "marker" && item.id === marker.id),
+          )
+        : undefined;
   const pending = input.pendingMarkerNoteId !== null;
   const options = input.sheet.notes.notes
     .map((note) => {
@@ -76,7 +81,11 @@ export function renderNotesFrameHtml(input: {
   selection: PlotSelection;
   pxPerIn: number;
   pendingMarker?: boolean;
+  hidden?: boolean;
 }): string {
+  if (input.hidden) {
+    return "";
+  }
   const selectedId = highlightedNoteId(input.selection, input.markers);
   const items = input.frame.notes
     .map((note) => {
@@ -119,6 +128,7 @@ export function renderMarkerLayerHtml(input: {
 }): string {
   const highlighted = new Set(highlightedMarkerIds(input.selection, input.sheet.markers));
   const marks = input.sheet.markers
+    .filter((marker) => !isLayerHidden(input.sheet.layerStates, marker.layerId))
     .map((marker) => {
       const selected = highlighted.has(marker.id);
       const left = marker.xIn * input.pxPerIn;
@@ -162,6 +172,7 @@ export function bindNotesFrame(input: {
   root: HTMLElement;
   paper: HTMLElement;
   sheet: Sheet;
+  locked?: boolean;
   onSelectNote: (noteId: string | null) => void;
   onEditNote: (noteId: string, patch: { number?: number; text?: string }) => void;
   onMoveNotes: (xIn: number, yIn: number) => void;
@@ -227,7 +238,7 @@ export function bindNotesFrame(input: {
   };
 
   frame.querySelector("[data-notes-move]")?.addEventListener("pointerdown", (event) => {
-    if (!(event instanceof PointerEvent) || event.button !== 0) {
+    if (!(event instanceof PointerEvent) || event.button !== 0 || input.locked) {
       return;
     }
     const origin = paperInchesFromClient(input.paper, input.sheet, event.clientX, event.clientY);
@@ -241,7 +252,7 @@ export function bindNotesFrame(input: {
   });
 
   frame.querySelector("[data-notes-resize]")?.addEventListener("pointerdown", (event) => {
-    if (!(event instanceof PointerEvent) || event.button !== 0) {
+    if (!(event instanceof PointerEvent) || event.button !== 0 || input.locked) {
       return;
     }
     resizing = true;

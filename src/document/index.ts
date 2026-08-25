@@ -34,6 +34,11 @@ export {
   type Note,
   type NotesFrame,
   type PlotSelection,
+  type Layer,
+  type SheetLayerState,
+  type Group,
+  type PickItem,
+  type Shape,
   PlotDocumentError,
 } from "./model.ts";
 
@@ -60,6 +65,27 @@ export {
   markersOfNote,
   nextNoteNumber,
 } from "./notes.ts";
+
+export {
+  defaultLayers,
+  isLayerHidden,
+  isLayerLocked,
+  layerIdForCategory,
+  LAYER_CAMERAS,
+  LAYER_MARKERS,
+  LAYER_NOTES,
+  LAYER_SHAPES,
+  LAYER_UNDERLAY,
+} from "./layers.ts";
+
+export {
+  selectedDeviceIds,
+  selectionItems,
+  selectionOfItems,
+  selectionSheetId,
+} from "./select.ts";
+
+export { TEST_SHAPE_IN, deviceBox, shapeBox } from "./shapes.ts";
 
 export {
   allSheets,

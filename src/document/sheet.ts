@@ -1,4 +1,6 @@
+import type { SheetLayerState } from "./layers.ts";
 import type { Marker, NotesFrame } from "./notes.ts";
+import type { Shape } from "./shapes.ts";
 import { EDC_ARCH_D_TEMPLATE, type PaperSize, type Template } from "./template.ts";
 import type { Underlay } from "./underlay.ts";
 
@@ -59,6 +61,8 @@ export type Sheet = {
   readonly buildingFloor: number;
   readonly notes: NotesFrame | null;
   readonly markers: readonly Marker[];
+  readonly shapes: readonly Shape[];
+  readonly layerStates: readonly SheetLayerState[];
 };
 
 export const TITLE_BLOCK_TEXT_FIELDS = [

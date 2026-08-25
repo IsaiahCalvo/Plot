@@ -1,8 +1,10 @@
-import { applyAction, createProject, type CalibrateDrawingScaleInput, type DeviceDeleteMode, type PlotDocument, type Section, type SectionLetter, type TitleBlockEdit } from "./document/model.ts";
+import { isLayerHidden } from "./document/layers.ts";
+import { applyAction, createProject, selectedDeviceIds, selectionItems, type CalibrateDrawingScaleInput, type DeviceDeleteMode, type PickItem, type PlotAction, type PlotDocument, type Section, type SectionLetter, type TitleBlockEdit } from "./document/index.ts";
 import { findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./document/sheet.ts";
 import { validatePlotName } from "./document/names.ts";
 import { cameraFor, bindDesk, renderDeskHtml } from "./sheet/desk.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
+import { type DeskTool } from "./sheet/select-ui.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml } from "./sheet/stencil.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
@@ -35,7 +37,9 @@ type AppState = {
   pendingMarkerNoteId: string | null;
   pendingMarkerPuff: boolean;
   deletePromptId: string | null;
+  deletePromptIds: string[];
   newSheetFloor: number;
+  tool: DeskTool;
 };
 
 const SESSION_KEY = "plot.session.v1";
@@ -62,7 +66,9 @@ const state: AppState = {
   pendingMarkerNoteId: null,
   pendingMarkerPuff: false,
   deletePromptId: null,
+  deletePromptIds: [],
   newSheetFloor: 1,
+  tool: "select",
 };
 
 let fieldSaveTimer: number | undefined;
@@ -172,6 +178,7 @@ function render(): void {
         pendingMarkerNoteId: state.pendingMarkerNoteId,
         pendingMarkerPuff: state.pendingMarkerPuff,
         fitNotes: state.document.selection.kind === "note",
+        tool: state.tool,
       })
     : "";
   const stencil =
@@ -182,10 +189,15 @@ function render(): void {
           selectedDeviceId: state.selectedDeviceId,
         })
       : "";
-  const deleteTarget = state.document?.devices.find((device) => device.id === state.deletePromptId);
+  const deleteTargets = state.document
+    ? state.document.devices.filter((device) => state.deletePromptIds.includes(device.id) || device.id === state.deletePromptId)
+    : [];
   const deleteDialog =
-    deleteTarget && state.document
-      ? renderDeleteDialogHtml({ name: deleteTarget.name, mode: state.document.deviceDeleteMode })
+    deleteTargets.length > 0 && state.document
+      ? renderDeleteDialogHtml({
+          name: deleteTargets.length === 1 ? deleteTargets[0]!.name : `${deleteTargets.length} Devices`,
+          mode: state.document.deviceDeleteMode,
+        })
       : "";
 
   app.innerHTML = `
@@ -375,14 +387,61 @@ function bind(): void {
         void setBuildingFloor(buildingFloor);
       },
       onSelectDevice: (deviceId) => {
-        state.selectedDeviceId = deviceId;
-        render();
+        if (deviceId) {
+          void selectItems([{ kind: "device", id: deviceId }]);
+        } else {
+          void selectItems([]);
+        }
       },
       onDeleteSelected: () => {
-        if (state.selectedDeviceId) {
-          state.deletePromptId = state.selectedDeviceId;
-          render();
-        }
+        promptDeleteSelection();
+      },
+      tool: state.tool,
+      onTool: (tool) => {
+        state.tool = tool;
+        state.pendingBlockId = tool === "select" ? state.pendingBlockId : null;
+        state.pendingMarkerNoteId = tool === "select" ? state.pendingMarkerNoteId : null;
+        setStatus(tool === "erase" ? "Erase · click a Shape or Device" : tool === "shape" ? "Click the Viewport to drop a test Shape" : "");
+        render();
+      },
+      onSelectItems: (items) => {
+        void selectItems(items);
+      },
+      onSelectWindow: (x0, y0, x1, y1) => {
+        void runSelect({ type: "selectWindow", sheetId: state.selectedSheetId!, x0, y0, x1, y1 });
+      },
+      onSelectCrossing: (x0, y0, x1, y1) => {
+        void runSelect({ type: "selectCrossing", sheetId: state.selectedSheetId!, x0, y0, x1, y1 });
+      },
+      onSelectLasso: (points) => {
+        void runSelect({ type: "selectLasso", sheetId: state.selectedSheetId!, points });
+      },
+      onEraseAt: (xIn, yIn) => {
+        void eraseAt(xIn, yIn);
+      },
+      onDropShape: (xIn, yIn) => {
+        void dropShape(xIn, yIn);
+      },
+      onGroup: () => {
+        void groupPick();
+      },
+      onUngroup: () => {
+        void ungroupPick();
+      },
+      onResizeDevice: (deviceId, widthIn, heightIn) => {
+        void resizeDevice(deviceId, widthIn, heightIn);
+      },
+      onResizeBlock: (deviceId, widthIn, heightIn) => {
+        void resizeBlock(deviceId, widthIn, heightIn);
+      },
+      onResizeRatio: (ratio) => {
+        void resizeRatio(ratio);
+      },
+      onLayerHide: (layerId, hidden) => {
+        void setLayer({ layerId, hidden });
+      },
+      onLayerLock: (layerId, locked) => {
+        void setLayer({ layerId, locked });
       },
       onDropDevice: (blockId, xIn, yIn) => {
         void dropDevice(blockId, xIn, yIn);
@@ -451,8 +510,9 @@ function bind(): void {
         void createUnplaced(blockId);
       },
       onSelectDevice: (deviceId) => {
-        state.selectedDeviceId = deviceId;
-        render();
+        if (deviceId) {
+          void selectItems([{ kind: "device", id: deviceId }]);
+        }
       },
       onDeleteDevice: (deviceId) => {
         state.selectedDeviceId = deviceId;
@@ -472,11 +532,13 @@ function bind(): void {
   });
   document.querySelector("[data-delete-cancel]")?.addEventListener("click", () => {
     state.deletePromptId = null;
+    state.deletePromptIds = [];
     render();
   });
   document.querySelector("[data-delete-dialog]")?.addEventListener("click", (event) => {
     if (event.target instanceof HTMLElement && event.target.dataset.deleteDialog !== undefined) {
       state.deletePromptId = null;
+      state.deletePromptIds = [];
       render();
     }
   });
@@ -698,9 +760,23 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
     });
     const created = state.document.devices[state.document.devices.length - 1];
     state.pendingBlockId = null;
-    state.selectedDeviceId = created?.id ?? null;
+    if (created) {
+      state.document = applyAction({
+        document: state.document,
+        action: { type: "selectItems", sheetId: state.selectedSheetId, items: [{ kind: "device", id: created.id }] },
+      });
+      state.selectedDeviceId = created.id;
+    }
     await persistOpen("Saved Device");
-    setStatus(created ? `Dropped ${created.name}` : `Dropped Device (${before + 1})`);
+    const sheet = selectedSheet();
+    const hidden = created && sheet ? isLayerHidden(sheet.layerStates, created.layerId) : false;
+    setStatus(
+      created
+        ? hidden
+          ? `Dropped ${created.name} · that Layer is hidden on this Sheet`
+          : `Dropped ${created.name}`
+        : `Dropped Device (${before + 1})`,
+    );
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not drop that Device", "error");
   }
@@ -1059,11 +1135,264 @@ async function deleteSelectedMarker(): Promise<void> {
   render();
 }
 
+function syncSelectedDevice(): void {
+  if (!state.document) {
+    state.selectedDeviceId = null;
+    return;
+  }
+  const ids = selectedDeviceIds(state.document.selection);
+  state.selectedDeviceId = ids[0] ?? null;
+}
+
+function promptDeleteSelection(): void {
+  if (!state.document) {
+    return;
+  }
+  const items = selectionItems(state.document.selection);
+  const deviceIds = selectedDeviceIds(state.document.selection);
+  if (items.length === 0 && state.selectedDeviceId) {
+    state.deletePromptId = state.selectedDeviceId;
+    state.deletePromptIds = [state.selectedDeviceId];
+    render();
+    return;
+  }
+  if (deviceIds.length > 0) {
+    state.deletePromptId = deviceIds[0] ?? null;
+    state.deletePromptIds = deviceIds;
+    render();
+    return;
+  }
+  if (items.length > 0) {
+    void deleteCurrentSelection();
+  }
+}
+
+async function deleteCurrentSelection(mode?: DeviceDeleteMode): Promise<void> {
+  if (!state.document) {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "deleteSelection", mode },
+    });
+    state.deletePromptId = null;
+    state.deletePromptIds = [];
+    state.selectedDeviceId = null;
+    await persistOpen("Saved");
+    setStatus("Deleted the pick");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not delete that pick", "error");
+  }
+  render();
+}
+
+async function selectItems(items: readonly PickItem[]): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: items.length === 0 ? { type: "clearSelection" } : { type: "selectItems", sheetId: state.selectedSheetId, items },
+    });
+    syncSelectedDevice();
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not select", "error");
+  }
+  render();
+}
+
+async function runSelect(
+  action: Extract<PlotAction, { type: "selectWindow" | "selectCrossing" | "selectLasso" }>,
+): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyAction({ document: state.document, action });
+    syncSelectedDevice();
+    const count = selectionItems(state.document.selection).length;
+    setStatus(count === 0 ? "Nothing in that pick" : `Picked ${count}`);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not pick", "error");
+  }
+  render();
+}
+
+async function eraseAt(xIn: number, yIn: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "eraseAt", sheetId: state.selectedSheetId, xIn, yIn },
+    });
+    await persistOpen("Saved");
+    setStatus("Erased");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not erase", "error");
+  }
+  render();
+}
+
+async function dropShape(xIn: number, yIn: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "dropTestShape", sheetId: state.selectedSheetId, xIn, yIn },
+    });
+    state.tool = "select";
+    await persistOpen("Saved Shape");
+    setStatus("Dropped a test Shape");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not drop that Shape", "error");
+  }
+  render();
+}
+
+async function groupPick(): Promise<void> {
+  if (!state.document) {
+    return;
+  }
+  const names = state.document.devices.map((device) => device.name);
+  try {
+    state.document = applyAction({ document: state.document, action: { type: "groupSelection" } });
+    await persistOpen("Saved Group");
+    const after = state.document.devices.map((device) => device.name);
+    setStatus(JSON.stringify(names) === JSON.stringify(after) ? "Grouped · tags unchanged" : "Grouped");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not Group", "error");
+  }
+  render();
+}
+
+async function ungroupPick(): Promise<void> {
+  if (!state.document) {
+    return;
+  }
+  try {
+    state.document = applyAction({ document: state.document, action: { type: "ungroupSelection" } });
+    await persistOpen("Saved");
+    setStatus("Ungrouped");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not ungroup", "error");
+  }
+  render();
+}
+
+async function resizeDevice(deviceId: string, widthIn: number, heightIn: number): Promise<void> {
+  if (!state.document) {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "resizeDevice", deviceId, widthIn, heightIn },
+    });
+    window.clearTimeout(fieldSaveTimer);
+    fieldSaveTimer = window.setTimeout(() => {
+      void persistOpen("Saved size");
+    }, 280);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not resize that Device", "error");
+    render();
+  }
+}
+
+async function resizeBlock(deviceId: string, widthIn: number, heightIn: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  const device = state.document.devices.find((item) => item.id === deviceId);
+  if (!device) {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: {
+        type: "resizeBlockOnSheet",
+        sheetId: state.selectedSheetId,
+        blockId: device.blockId,
+        widthIn,
+        heightIn,
+      },
+    });
+    await persistOpen("Saved size");
+    setStatus(`Resized ${device.name.replace(/-\d+-\d+$/, "") || "Block"} on this Sheet`);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not resize that Block", "error");
+  }
+  render();
+}
+
+async function resizeRatio(ratio: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "resizeSheetByRatio", sheetId: state.selectedSheetId, ratio },
+    });
+    await persistOpen("Saved size");
+    setStatus(`Resized this Sheet by ${ratio}`);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not resize this Sheet", "error");
+  }
+  render();
+}
+
+async function setLayer(patch: { layerId: string; hidden?: boolean; locked?: boolean }): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    if (patch.hidden !== undefined) {
+      state.document = applyAction({
+        document: state.document,
+        action: { type: "setSheetLayerHidden", sheetId: state.selectedSheetId, layerId: patch.layerId, hidden: patch.hidden },
+      });
+    }
+    if (patch.locked !== undefined) {
+      state.document = applyAction({
+        document: state.document,
+        action: { type: "setSheetLayerLocked", sheetId: state.selectedSheetId, layerId: patch.layerId, locked: patch.locked },
+      });
+    }
+    const name = state.document.layers.find((layer) => layer.id === patch.layerId)?.name ?? "Layer";
+    const device = state.document.devices.find((item) => item.layerId === patch.layerId);
+    await persistOpen("Saved Layers");
+    setStatus(
+      patch.hidden
+        ? `Hid ${name}${device ? ` · ${device.name} unchanged` : ""}`
+        : patch.locked
+          ? `Locked ${name}`
+          : `Updated ${name}`,
+    );
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not change that Layer", "error");
+  }
+  render();
+}
+
 async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
-  if (!state.document || !state.deletePromptId) {
+  if (!state.document || (state.deletePromptIds.length === 0 && !state.deletePromptId)) {
+    return;
+  }
+  if (selectionItems(state.document.selection).length > 0) {
+    await deleteCurrentSelection(mode);
     return;
   }
   const id = state.deletePromptId;
+  if (!id) {
+    return;
+  }
   const name = state.document.devices.find((device) => device.id === id)?.name ?? "Device";
   try {
     state.document = applyAction({
@@ -1071,6 +1400,7 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
       action: { type: "deleteDevice", deviceId: id, mode },
     });
     state.deletePromptId = null;
+    state.deletePromptIds = [];
     state.selectedDeviceId = null;
     await persistOpen("Saved");
     setStatus(`Deleted ${name}`);
@@ -1082,16 +1412,40 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
 
 function bindGlobalKeys(): void {
   window.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && state.deletePromptId) {
+    if (event.key === "Escape" && (state.deletePromptId || state.deletePromptIds.length > 0)) {
       event.preventDefault();
       state.deletePromptId = null;
+      state.deletePromptIds = [];
+      render();
+      return;
+    }
+    if (event.key === "Escape" && state.tool !== "select") {
+      event.preventDefault();
+      state.tool = "select";
+      setStatus("Select");
+      render();
+      return;
+    }
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) {
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "g") {
+      event.preventDefault();
+      if (event.shiftKey) {
+        void ungroupPick();
+      } else {
+        void groupPick();
+      }
+      return;
+    }
+    if (event.key.toLowerCase() === "e" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      state.tool = state.tool === "erase" ? "select" : "erase";
+      setStatus(state.tool === "erase" ? "Erase · click a Shape or Device" : "Select");
       render();
       return;
     }
     if ((event.key === "Delete" || event.key === "Backspace") && !state.deletePromptId) {
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) {
-        return;
-      }
       if (state.document?.selection.kind === "marker") {
         event.preventDefault();
         void deleteSelectedMarker();
@@ -1102,9 +1456,15 @@ function bindGlobalKeys(): void {
         void deleteSelectedNote();
         return;
       }
+      if (state.document && selectionItems(state.document.selection).length > 0) {
+        event.preventDefault();
+        promptDeleteSelection();
+        return;
+      }
       if (state.selectedDeviceId) {
         event.preventDefault();
         state.deletePromptId = state.selectedDeviceId;
+        state.deletePromptIds = [state.selectedDeviceId];
         render();
       }
     }

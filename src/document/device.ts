@@ -1,3 +1,4 @@
+import { layerIdForCategory, LAYER_SHAPES } from "./layers.ts";
 import { pageScaleOf } from "./scale.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 
@@ -66,6 +67,7 @@ export type Device = {
   readonly name: string;
   readonly sequence: number;
   readonly buildingFloor: number;
+  readonly layerId: string;
   readonly placement: DevicePlacement;
   readonly cable: null;
   readonly typical: null;
@@ -343,6 +345,7 @@ function namedDevice(input: {
     name: formatDeviceName(series, input.buildingFloor, sequence),
     sequence,
     buildingFloor: input.buildingFloor,
+    layerId: layerIdForCategory(input.block.categoryId),
     placement: input.placement,
     cable: null,
     typical: null,
@@ -606,6 +609,7 @@ function parseDevice(value: unknown): Device {
     name: requireString(value.name, "Device name"),
     sequence,
     buildingFloor: requireBuildingFloor(requireNumber(value.buildingFloor, "Device building floor")),
+    layerId: typeof value.layerId === "string" ? value.layerId : LAYER_SHAPES,
     placement: parsePlacement(value.placement),
     cable: null,
     typical: null,
@@ -635,13 +639,25 @@ export function parseDeviceCatalog(raw: Record<string, unknown>): DeviceCatalog 
   if (!devices) {
     throw new Error("PLT Devices are invalid");
   }
+  const assigned = devices.map((device) => {
+    if (device.layerId !== LAYER_SHAPES || raw.devices === undefined) {
+      const block = findBlock(stencil, device.blockId);
+      if (block && device.layerId === LAYER_SHAPES) {
+        const fromCategory = layerIdForCategory(block.categoryId);
+        if (fromCategory !== LAYER_SHAPES) {
+          return { ...device, layerId: fromCategory };
+        }
+      }
+    }
+    return device;
+  });
   const mode = raw.deviceDeleteMode;
   if (mode !== undefined && mode !== "resequence" && mode !== "gap") {
     throw new Error("Device delete choice is invalid");
   }
   return {
     stencil,
-    devices,
+    devices: assigned,
     deviceDeleteMode: mode === "gap" ? "gap" : "resequence",
   };
 }

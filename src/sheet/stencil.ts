@@ -1,5 +1,8 @@
 import { categoryOfBlock, isIpBlock, unplacedDevices } from "../document/device.ts";
+import { isLayerHidden } from "../document/layers.ts";
 import type { Block, Category, Device, DeviceDeleteMode, PlotDocument } from "../document/model.ts";
+import { allSheets } from "../document/sheet.ts";
+import { selectedDeviceIds } from "../document/select.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { figureSvg } from "./figures.ts";
 
@@ -99,19 +102,25 @@ export function renderDeviceLayerHtml(input: {
   selectedDeviceId: string | null;
   pxPerIn: number;
 }): string {
+  const sheet = allSheets(input.document).find((item) => item.id === input.sheetId);
+  const selected = new Set([
+    ...selectedDeviceIds(input.document.selection),
+    ...(input.selectedDeviceId ? [input.selectedDeviceId] : []),
+  ]);
   const marks = input.document.devices
     .filter((device): device is Device & { placement: Extract<Device["placement"], { kind: "placed" }> } => {
       return device.placement.kind === "placed" && device.placement.sheetId === input.sheetId;
     })
+    .filter((device) => !sheet || !isLayerHidden(sheet.layerStates, device.layerId))
     .map((device) => {
       const block = input.document.stencil.blocks.find((item) => item.id === device.blockId);
       const width = device.placement.widthIn * input.pxPerIn;
       const height = device.placement.heightIn * input.pxPerIn;
       const left = device.placement.xIn * input.pxPerIn - width / 2;
       const top = device.placement.yIn * input.pxPerIn - height / 2;
-      const selected = device.id === input.selectedDeviceId;
+      const chosen = selected.has(device.id);
       return `
-        <button type="button" class="device-mark ${selected ? "is-selected" : ""}" data-device-id="${escapeAttr(device.id)}" style="left:${left}px;top:${top}px;width:${Math.max(width, 28)}px;height:${Math.max(height, 28)}px">
+        <button type="button" class="device-mark ${chosen ? "is-selected" : ""}" data-device-id="${escapeAttr(device.id)}" data-block-id="${escapeAttr(device.blockId)}" data-width-in="${device.placement.widthIn}" data-height-in="${device.placement.heightIn}" style="left:${left}px;top:${top}px;width:${Math.max(width, 28)}px;height:${Math.max(height, 28)}px">
           ${block ? figureSvg(block.figure) : ""}
           <span class="device-label">${escapeAttr(device.name)}</span>
         </button>`;

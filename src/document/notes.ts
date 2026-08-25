@@ -1,3 +1,5 @@
+import { LAYER_MARKERS, LAYER_NOTES } from "./layers.ts";
+import type { PickItem } from "./select.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 
 export const NOTES_HEADING = "Note:" as const;
@@ -24,12 +26,14 @@ export type NotesFrame = {
   readonly yIn: number;
   readonly widthIn: number;
   readonly heightIn: number;
+  readonly layerId: string;
   readonly notes: readonly Note[];
 };
 
 export type Marker = {
   readonly id: string;
   readonly noteId: string;
+  readonly layerId: string;
   readonly xIn: number;
   readonly yIn: number;
   readonly puff: boolean;
@@ -38,7 +42,8 @@ export type Marker = {
 export type PlotSelection =
   | { readonly kind: "none" }
   | { readonly kind: "note"; readonly sheetId: string; readonly noteId: string }
-  | { readonly kind: "marker"; readonly sheetId: string; readonly markerId: string };
+  | { readonly kind: "marker"; readonly sheetId: string; readonly markerId: string }
+  | { readonly kind: "pick"; readonly sheetId: string; readonly items: readonly PickItem[] };
 
 export class NotesError extends Error {
   readonly name = "NotesError";
@@ -86,6 +91,7 @@ export function emptyNotesFrame(paper: { widthIn: number; heightIn: number }): N
     yIn,
     widthIn,
     heightIn,
+    layerId: LAYER_NOTES,
     notes: [{ id: newId(), number: 1, text: "" }],
   };
 }
@@ -132,6 +138,14 @@ export function highlightedNoteId(selection: PlotSelection, markers: readonly Ma
   }
   if (selection.kind === "marker") {
     return findMarker(markers, selection.markerId)?.noteId ?? null;
+  }
+  if (selection.kind === "pick") {
+    const note = selection.items.find((item) => item.kind === "note");
+    if (note) {
+      return note.id;
+    }
+    const marker = selection.items.find((item) => item.kind === "marker");
+    return marker ? findMarker(markers, marker.id)?.noteId ?? null : null;
   }
   return null;
 }
@@ -269,6 +283,7 @@ export function addMarkerOn(sheet: Sheet, input: { noteId: string; xIn: number; 
   const marker: Marker = {
     id: newId(),
     noteId: input.noteId,
+    layerId: LAYER_MARKERS,
     xIn: point.xIn,
     yIn: point.yIn,
     puff: input.puff === true,
@@ -345,5 +360,29 @@ export function pruneSelection(selection: PlotSelection, sheet: Sheet | undefine
   if (selection.kind === "note") {
     return findNote(sheet.notes, selection.noteId) ? selection : emptySelection();
   }
-  return findMarker(sheet.markers, selection.markerId) ? selection : emptySelection();
+  if (selection.kind === "marker") {
+    return findMarker(sheet.markers, selection.markerId) ? selection : emptySelection();
+  }
+  const items = selection.items.filter((item) => {
+    if (item.kind === "note") {
+      return Boolean(findNote(sheet.notes, item.id));
+    }
+    if (item.kind === "marker") {
+      return Boolean(findMarker(sheet.markers, item.id));
+    }
+    if (item.kind === "shape") {
+      return sheet.shapes.some((shape) => shape.id === item.id);
+    }
+    return true;
+  });
+  if (items.length === 0) {
+    return emptySelection();
+  }
+  if (items.length === 1 && items[0]?.kind === "note") {
+    return { kind: "note", sheetId: sheet.id, noteId: items[0].id };
+  }
+  if (items.length === 1 && items[0]?.kind === "marker") {
+    return { kind: "marker", sheetId: sheet.id, markerId: items[0].id };
+  }
+  return { kind: "pick", sheetId: sheet.id, items };
 }

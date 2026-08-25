@@ -61,4 +61,10 @@ _Avoid_: job number, project number, proposal number, quote number, contract num
 
 **Puff**: a Marker halo. Not the Cloud / revision-cloud draw tool.
 
+**Layer**: named set on the Project for show, hide, and lock. Each Device, Shape, Note, Marker, or Underlay sits on exactly one Layer. A Sheet can hide or lock a Layer without renaming it. Not a Category. Category numbers Devices. Layer hides or locks them.
+
+**Group**: a saved bundle after a pick. Not numbering. Groups are flat: a pick cannot sit inside another Group. Grouping items that already belong to a Group moves them into the new bundle.
+
+**Resize**: drag is this Device. Right-click can resize that Block on this sheet, or everything on this sheet by ratio. Title block, notes, and Underlay do not follow.
+
 _Avoid_: drawing (too vague), annotation (that is Survey), pin (that is Walkthrough), takeoff (that is measuring), callout, key (not on a plan Sheet), revision cloud (that is the later Cloud tool).

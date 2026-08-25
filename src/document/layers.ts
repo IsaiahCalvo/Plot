@@ -1,0 +1,157 @@
+export type Layer = {
+  readonly id: string;
+  readonly name: string;
+};
+
+export type SheetLayerState = {
+  readonly layerId: string;
+  readonly hidden: boolean;
+  readonly locked: boolean;
+};
+
+export const LAYER_CAMERAS = "layer-cameras";
+export const LAYER_DOORS = "layer-doors";
+export const LAYER_MOTIONS = "layer-motions";
+export const LAYER_BUTTONS = "layer-buttons";
+export const LAYER_ACP = "layer-acp";
+export const LAYER_INTERCOMS = "layer-intercoms";
+export const LAYER_SWITCHES = "layer-switches";
+export const LAYER_WAPS = "layer-waps";
+export const LAYER_NOTES = "layer-notes";
+export const LAYER_MARKERS = "layer-markers";
+export const LAYER_UNDERLAY = "layer-underlay";
+export const LAYER_SHAPES = "layer-shapes";
+
+const CATEGORY_LAYER: { readonly [categoryId: string]: string } = {
+  cameras: LAYER_CAMERAS,
+  doors: LAYER_DOORS,
+  motions: LAYER_MOTIONS,
+  buttons: LAYER_BUTTONS,
+  acp: LAYER_ACP,
+  intercoms: LAYER_INTERCOMS,
+  switches: LAYER_SWITCHES,
+  waps: LAYER_WAPS,
+};
+
+export function defaultLayers(): Layer[] {
+  return [
+    { id: LAYER_CAMERAS, name: "Cameras" },
+    { id: LAYER_DOORS, name: "Doors" },
+    { id: LAYER_MOTIONS, name: "Motions" },
+    { id: LAYER_BUTTONS, name: "Buttons" },
+    { id: LAYER_ACP, name: "ACP" },
+    { id: LAYER_INTERCOMS, name: "Intercoms" },
+    { id: LAYER_SWITCHES, name: "Switches" },
+    { id: LAYER_WAPS, name: "WAPs" },
+    { id: LAYER_NOTES, name: "Notes" },
+    { id: LAYER_MARKERS, name: "Markers" },
+    { id: LAYER_UNDERLAY, name: "Underlay" },
+    { id: LAYER_SHAPES, name: "Shapes" },
+  ];
+}
+
+export function layerIdForCategory(categoryId: string | null | undefined): string {
+  if (!categoryId) {
+    return LAYER_SHAPES;
+  }
+  return CATEGORY_LAYER[categoryId] ?? LAYER_SHAPES;
+}
+
+export function findLayer(layers: readonly Layer[], layerId: string): Layer | undefined {
+  return layers.find((layer) => layer.id === layerId);
+}
+
+export function requireLayer(layers: readonly Layer[], layerId: string): Layer {
+  const layer = findLayer(layers, layerId);
+  if (!layer) {
+    throw new Error("That Layer is not on this Project");
+  }
+  return layer;
+}
+
+export function emptyLayerStates(): SheetLayerState[] {
+  return [];
+}
+
+export function layerStateOf(
+  states: readonly SheetLayerState[] | undefined,
+  layerId: string,
+): SheetLayerState {
+  return states?.find((state) => state.layerId === layerId) ?? {
+    layerId,
+    hidden: false,
+    locked: false,
+  };
+}
+
+export function isLayerHidden(states: readonly SheetLayerState[] | undefined, layerId: string): boolean {
+  return layerStateOf(states, layerId).hidden;
+}
+
+export function isLayerLocked(states: readonly SheetLayerState[] | undefined, layerId: string): boolean {
+  return layerStateOf(states, layerId).locked;
+}
+
+export function setLayerStateOn(
+  states: readonly SheetLayerState[] | undefined,
+  layerId: string,
+  patch: { hidden?: boolean; locked?: boolean },
+): SheetLayerState[] {
+  const current = layerStateOf(states, layerId);
+  const next: SheetLayerState = {
+    layerId,
+    hidden: patch.hidden ?? current.hidden,
+    locked: patch.locked ?? current.locked,
+  };
+  const others = (states ?? []).filter((state) => state.layerId !== layerId);
+  if (!next.hidden && !next.locked) {
+    return others;
+  }
+  return [...others, next];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function parseLayers(value: unknown): Layer[] {
+  if (value === undefined) {
+    return defaultLayers();
+  }
+  if (!Array.isArray(value)) {
+    throw new Error("PLT Layers are invalid");
+  }
+  const layers = value.map((item) => {
+    if (!isRecord(item) || typeof item.id !== "string" || typeof item.name !== "string" || item.name.trim().length === 0) {
+      throw new Error("PLT Layer is invalid");
+    }
+    return { id: item.id, name: item.name.trim() };
+  });
+  if (layers.length === 0) {
+    return defaultLayers();
+  }
+  const ids = new Set(layers.map((layer) => layer.id));
+  if (ids.size !== layers.length) {
+    throw new Error("PLT has duplicate Layer ids");
+  }
+  return layers;
+}
+
+export function parseSheetLayerStates(value: unknown): SheetLayerState[] {
+  if (value === undefined || value === null) {
+    return [];
+  }
+  if (!Array.isArray(value)) {
+    throw new Error("PLT Sheet Layer states are invalid");
+  }
+  return value.map((item) => {
+    if (!isRecord(item) || typeof item.layerId !== "string") {
+      throw new Error("PLT Sheet Layer state is invalid");
+    }
+    return {
+      layerId: item.layerId,
+      hidden: item.hidden === true,
+      locked: item.locked === true,
+    };
+  });
+}

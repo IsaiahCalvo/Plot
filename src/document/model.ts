@@ -65,6 +65,43 @@ import {
   type NotesFrame,
   type PlotSelection,
 } from "./notes.ts";
+import {
+  defaultLayers,
+  isLayerLocked,
+  parseLayers,
+  parseSheetLayerStates,
+  requireLayer,
+  setLayerStateOn,
+  type Layer,
+  type SheetLayerState,
+} from "./layers.ts";
+import {
+  LAYER_MARKERS,
+  LAYER_NOTES,
+  LAYER_UNDERLAY,
+} from "./layers.ts";
+import {
+  assertUnlocked,
+  expandGroups,
+  groupSelectionOn,
+  hitAt,
+  parseGroups,
+  parsePickItems,
+  pickByCrossing,
+  pickByLasso,
+  pickByWindow,
+  pruneGroups,
+  selectedDeviceIds,
+  selectionItems,
+  selectionOfItems,
+  selectionSheetId,
+  ungroupSelectionOn,
+  type Group,
+  type PickItem,
+  type Point,
+} from "./select.ts";
+import { deleteShapeOn, dropTestShapeOn, parseShapes, type Shape } from "./shapes.ts";
+import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./resize.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -94,6 +131,10 @@ export {
   type NotesFrame,
   type PlotSelection,
 } from "./notes.ts";
+export type { Layer, SheetLayerState } from "./layers.ts";
+export type { Group, PickItem, Point } from "./select.ts";
+export { selectedDeviceIds, selectionItems, selectionOfItems, selectionSheetId } from "./select.ts";
+export type { Shape } from "./shapes.ts";
 
 export const SECTION_LETTERS = [
   "A",
@@ -176,6 +217,8 @@ export type PlotDocument = {
   readonly stencil: Stencil;
   readonly devices: readonly Device[];
   readonly deviceDeleteMode: DeviceDeleteMode;
+  readonly layers: readonly Layer[];
+  readonly groups: readonly Group[];
   readonly selection: PlotSelection;
 };
 
@@ -201,7 +244,22 @@ export type PlotAction =
   | { readonly type: "setMarkerPuff"; readonly sheetId: string; readonly markerId: string; readonly puff: boolean }
   | { readonly type: "deleteMarker"; readonly sheetId: string; readonly markerId: string }
   | { readonly type: "selectNote"; readonly sheetId: string; readonly noteId: string | null }
-  | { readonly type: "selectMarker"; readonly sheetId: string; readonly markerId: string | null };
+  | { readonly type: "selectMarker"; readonly sheetId: string; readonly markerId: string | null }
+  | { readonly type: "selectItems"; readonly sheetId: string; readonly items: readonly PickItem[] }
+  | { readonly type: "selectWindow"; readonly sheetId: string; readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }
+  | { readonly type: "selectCrossing"; readonly sheetId: string; readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }
+  | { readonly type: "selectLasso"; readonly sheetId: string; readonly points: readonly Point[] }
+  | { readonly type: "clearSelection" }
+  | { readonly type: "groupSelection" }
+  | { readonly type: "ungroupSelection" }
+  | { readonly type: "eraseAt"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
+  | { readonly type: "deleteSelection"; readonly mode?: DeviceDeleteMode }
+  | { readonly type: "resizeDevice"; readonly deviceId: string; readonly widthIn: number; readonly heightIn: number }
+  | { readonly type: "resizeBlockOnSheet"; readonly sheetId: string; readonly blockId: string; readonly widthIn: number; readonly heightIn: number }
+  | { readonly type: "resizeSheetByRatio"; readonly sheetId: string; readonly ratio: number }
+  | { readonly type: "setSheetLayerHidden"; readonly sheetId: string; readonly layerId: string; readonly hidden: boolean }
+  | { readonly type: "setSheetLayerLocked"; readonly sheetId: string; readonly layerId: string; readonly locked: boolean }
+  | { readonly type: "dropTestShape"; readonly sheetId: string; readonly xIn: number; readonly yIn: number };
 
 export class PlotDocumentError extends Error {
   readonly name = "PlotDocumentError";
@@ -244,6 +302,8 @@ export function createProject(input: { name: string; now?: Date }): PlotDocument
     stencil: catalog.stencil,
     devices: catalog.devices,
     deviceDeleteMode: catalog.deviceDeleteMode,
+    layers: defaultLayers(),
+    groups: [],
     selection: emptySelection(),
   };
 }
@@ -300,6 +360,8 @@ function createSheetOn(input: {
     buildingFloor,
     notes: null,
     markers: [],
+    shapes: [],
+    layerStates: [],
   };
   return {
     ...document,
@@ -387,6 +449,9 @@ function nudgeUnderlayOn(input: {
   const current = requireSheet(input.document, input.sheetId);
   if (!current.viewport.underlay) {
     throw new PlotDocumentError(`Sheet ${input.sheetId} has no Underlay to nudge`);
+  }
+  if (isLayerLocked(current.layerStates, current.viewport.underlay.layerId)) {
+    throw new PlotDocumentError("Underlay is locked on this Sheet");
   }
   let underlay: Underlay;
   try {
@@ -477,18 +542,38 @@ function calibrateDrawingScaleOn(input: {
   return next;
 }
 
+function pruneDocument(document: PlotDocument): PlotDocument {
+  const groups = pruneGroups({
+    groups: document.groups,
+    devices: document.devices,
+    sheets: allSheets(document),
+  });
+  const sheetId = selectionSheetId(document.selection);
+  const sheet = sheetId ? findSheet(document, sheetId) : undefined;
+  let selection = pruneSelection(document.selection, sheet);
+  if (selection.kind === "pick") {
+    const deviceIds = new Set(document.devices.map((device) => device.id));
+    selection = selectionOfItems(
+      selection.sheetId,
+      selection.items.filter((item) => item.kind !== "device" || deviceIds.has(item.id)),
+    );
+    selection = pruneSelection(selection, sheet);
+  }
+  return { ...document, groups, selection };
+}
+
 function withDevices(
   document: PlotDocument,
   devices: readonly Device[],
   now?: Date,
   extra?: { deviceDeleteMode?: DeviceDeleteMode },
 ): PlotDocument {
-  return {
+  return pruneDocument({
     ...document,
     project: { ...document.project, updatedAt: nowIso(now) },
     devices,
     deviceDeleteMode: extra?.deviceDeleteMode ?? document.deviceDeleteMode,
-  };
+  });
 }
 
 function wrapDeviceError<T>(work: () => T): T {
@@ -508,6 +593,261 @@ function wrapNotesError<T>(work: () => T): T {
     }
     throw new PlotDocumentError(error instanceof Error ? error.message : "Notes action failed");
   }
+}
+
+function wrapSelectError<T>(work: () => T): T {
+  try {
+    return work();
+  } catch (error) {
+    if (error instanceof PlotDocumentError) {
+      throw error;
+    }
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Select action failed");
+  }
+}
+
+function withSelection(document: PlotDocument, selection: PlotSelection, now?: Date): PlotDocument {
+  const sheetId = selectionSheetId(selection);
+  const sheet = sheetId ? findSheet(document, sheetId) : undefined;
+  return pruneDocument({
+    ...document,
+    project: { ...document.project, updatedAt: nowIso(now) },
+    selection: pruneSelection(selection, sheet),
+  });
+}
+
+function selectItemsOn(input: {
+  document: PlotDocument;
+  sheetId: string;
+  items: readonly PickItem[];
+  now?: Date;
+}): PlotDocument {
+  requireSheet(input.document, input.sheetId);
+  const items = expandGroups(input.document.groups, input.items);
+  return withSelection(input.document, selectionOfItems(input.sheetId, items), input.now);
+}
+
+function selectGeometryOn(input: {
+  document: PlotDocument;
+  sheetId: string;
+  items: readonly PickItem[];
+  now?: Date;
+}): PlotDocument {
+  requireSheet(input.document, input.sheetId);
+  return withSelection(input.document, selectionOfItems(input.sheetId, input.items), input.now);
+}
+
+function layerIdOfItem(document: PlotDocument, sheet: Sheet, item: PickItem): string | null {
+  if (item.kind === "device") {
+    return document.devices.find((device) => device.id === item.id)?.layerId ?? null;
+  }
+  if (item.kind === "shape") {
+    return sheet.shapes.find((shape) => shape.id === item.id)?.layerId ?? null;
+  }
+  if (item.kind === "note") {
+    return sheet.notes?.layerId ?? null;
+  }
+  return sheet.markers.find((marker) => marker.id === item.id)?.layerId ?? null;
+}
+
+function eraseAtOn(input: {
+  document: PlotDocument;
+  sheetId: string;
+  xIn: number;
+  yIn: number;
+  now?: Date;
+}): PlotDocument {
+  const sheet = requireSheet(input.document, input.sheetId);
+  const hit = wrapSelectError(() =>
+    hitAt({
+      sheet,
+      devices: input.document.devices,
+      xIn: input.xIn,
+      yIn: input.yIn,
+      kinds: ["shape", "device"],
+    }),
+  );
+  if (!hit) {
+    throw new PlotDocumentError("Erase a Shape or Device");
+  }
+  wrapSelectError(() =>
+    assertUnlocked({ sheet, layers: input.document.layers, layerId: hit.layerId, verb: "erase" }),
+  );
+  if (hit.item.kind === "shape") {
+    return pruneDocument(
+      updateSheet(input.document, input.sheetId, wrapSelectError(() => deleteShapeOn(sheet, hit.item.id)), input.now),
+    );
+  }
+  return deleteDeviceActionOn({ document: input.document, deviceId: hit.item.id, now: input.now });
+}
+
+function deleteSelectionOn(input: {
+  document: PlotDocument;
+  mode?: DeviceDeleteMode;
+  now?: Date;
+}): PlotDocument {
+  const items = selectionItems(input.document.selection);
+  const sheetId = selectionSheetId(input.document.selection);
+  if (items.length === 0 || !sheetId) {
+    throw new PlotDocumentError("Pick something to delete");
+  }
+  const sheet = requireSheet(input.document, sheetId);
+  for (const item of items) {
+    const layerId = layerIdOfItem(input.document, sheet, item);
+    if (layerId) {
+      wrapSelectError(() =>
+        assertUnlocked({ sheet, layers: input.document.layers, layerId, verb: "delete" }),
+      );
+    }
+  }
+  let next = input.document;
+  let currentSheet = requireSheet(next, sheetId);
+  const noteIds = new Set(items.filter((item) => item.kind === "note").map((item) => item.id));
+  for (const item of items) {
+    if (item.kind === "shape" && currentSheet.shapes.some((shape) => shape.id === item.id)) {
+      currentSheet = wrapSelectError(() => deleteShapeOn(currentSheet, item.id));
+      next = updateSheet(next, sheetId, currentSheet, input.now);
+    }
+  }
+  for (const item of items) {
+    if (item.kind === "note" && currentSheet.notes && currentSheet.notes.notes.some((note) => note.id === item.id)) {
+      currentSheet = wrapNotesError(() => deleteNoteOn(currentSheet, item.id));
+      next = updateSheet(next, sheetId, currentSheet, input.now);
+    }
+  }
+  for (const item of items) {
+    if (item.kind !== "marker") {
+      continue;
+    }
+    if (noteIds.has(currentSheet.markers.find((marker) => marker.id === item.id)?.noteId ?? "")) {
+      continue;
+    }
+    if (currentSheet.markers.some((marker) => marker.id === item.id)) {
+      currentSheet = wrapNotesError(() => deleteMarkerOn(currentSheet, item.id));
+      next = updateSheet(next, sheetId, currentSheet, input.now);
+    }
+  }
+  const deviceIds = items.filter((item) => item.kind === "device").map((item) => item.id);
+  const devices = next.devices
+    .filter((device) => deviceIds.includes(device.id))
+    .sort((left, right) => right.sequence - left.sequence);
+  for (const device of devices) {
+    next = deleteDeviceActionOn({
+      document: next,
+      deviceId: device.id,
+      mode: input.mode ?? next.deviceDeleteMode,
+      now: input.now,
+    });
+  }
+  return pruneDocument({
+    ...next,
+    project: { ...next.project, updatedAt: nowIso(input.now) },
+    selection: emptySelection(),
+  });
+}
+
+function resizeDeviceActionOn(input: {
+  document: PlotDocument;
+  deviceId: string;
+  widthIn: number;
+  heightIn: number;
+  now?: Date;
+}): PlotDocument {
+  const device = input.document.devices.find((item) => item.id === input.deviceId);
+  if (!device || device.placement.kind !== "placed") {
+    throw new PlotDocumentError("Resize a Device that is on this Sheet");
+  }
+  const sheet = requireSheet(input.document, device.placement.sheetId);
+  const devices = wrapSelectError(() =>
+    resizeDeviceOn({
+      devices: input.document.devices,
+      sheet,
+      deviceId: input.deviceId,
+      widthIn: input.widthIn,
+      heightIn: input.heightIn,
+    }),
+  );
+  return withDevices(input.document, devices, input.now);
+}
+
+function resizeBlockActionOn(input: {
+  document: PlotDocument;
+  sheetId: string;
+  blockId: string;
+  widthIn: number;
+  heightIn: number;
+  now?: Date;
+}): PlotDocument {
+  const sheet = requireSheet(input.document, input.sheetId);
+  const beforeTitle = JSON.stringify(sheet.titleBlock);
+  const beforeNotes = JSON.stringify(sheet.notes);
+  const beforeUnderlay = JSON.stringify(sheet.viewport.underlay?.placement ?? null);
+  const devices = wrapSelectError(() =>
+    resizeBlockOnSheetOn({
+      devices: input.document.devices,
+      sheet,
+      blockId: input.blockId,
+      widthIn: input.widthIn,
+      heightIn: input.heightIn,
+    }),
+  );
+  const after = requireSheet({ ...input.document, devices }, input.sheetId);
+  if (JSON.stringify(after.titleBlock) !== beforeTitle) {
+    throw new PlotDocumentError("Resize must not move the title block");
+  }
+  if (JSON.stringify(after.notes) !== beforeNotes) {
+    throw new PlotDocumentError("Resize must not move Notes");
+  }
+  if (JSON.stringify(after.viewport.underlay?.placement ?? null) !== beforeUnderlay) {
+    throw new PlotDocumentError("Resize must not move the Underlay");
+  }
+  return withDevices(input.document, devices, input.now);
+}
+
+function resizeRatioActionOn(input: {
+  document: PlotDocument;
+  sheetId: string;
+  ratio: number;
+  now?: Date;
+}): PlotDocument {
+  const sheet = requireSheet(input.document, input.sheetId);
+  const beforeTitle = JSON.stringify(sheet.titleBlock);
+  const beforeNotes = JSON.stringify(sheet.notes);
+  const beforeUnderlay = JSON.stringify(sheet.viewport.underlay?.placement ?? null);
+  const result = wrapSelectError(() =>
+    resizeSheetByRatioOn({ devices: input.document.devices, sheet, ratio: input.ratio }),
+  );
+  if (JSON.stringify(result.sheet.titleBlock) !== beforeTitle) {
+    throw new PlotDocumentError("Resize must not move the title block");
+  }
+  if (JSON.stringify(result.sheet.notes) !== beforeNotes) {
+    throw new PlotDocumentError("Resize must not move Notes");
+  }
+  if (JSON.stringify(result.sheet.viewport.underlay?.placement ?? null) !== beforeUnderlay) {
+    throw new PlotDocumentError("Resize must not move the Underlay");
+  }
+  return pruneDocument({
+    ...updateSheet(input.document, input.sheetId, result.sheet, input.now),
+    devices: result.devices,
+  });
+}
+
+function setSheetLayerOn(input: {
+  document: PlotDocument;
+  sheetId: string;
+  layerId: string;
+  hidden?: boolean;
+  locked?: boolean;
+  now?: Date;
+}): PlotDocument {
+  const sheet = requireSheet(input.document, input.sheetId);
+  wrapSelectError(() => requireLayer(input.document.layers, input.layerId));
+  return updateSheet(
+    input.document,
+    input.sheetId,
+    { ...sheet, layerStates: setLayerStateOn(sheet.layerStates, input.layerId, input) },
+    input.now,
+  );
 }
 
 function withSheetSelection(
@@ -730,13 +1070,19 @@ export function applyAction(input: {
         sheet: deleteNoteOn(sheet, action.noteId),
       }));
     case "moveNotes":
-      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: moveNotesOn(sheet, action.xIn, action.yIn),
-      }));
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => {
+        if (sheet.notes && isLayerLocked(sheet.layerStates, sheet.notes.layerId)) {
+          throw new PlotDocumentError("Notes is locked on this Sheet");
+        }
+        return { sheet: moveNotesOn(sheet, action.xIn, action.yIn) };
+      });
     case "resizeNotes":
-      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: resizeNotesOn(sheet, action.widthIn, action.heightIn),
-      }));
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => {
+        if (sheet.notes && isLayerLocked(sheet.layerStates, sheet.notes.layerId)) {
+          throw new PlotDocumentError("Notes is locked on this Sheet");
+        }
+        return { sheet: resizeNotesOn(sheet, action.widthIn, action.heightIn) };
+      });
     case "addMarker":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: addMarkerOn(sheet, {
@@ -766,6 +1112,111 @@ export function applyAction(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) =>
         selectMarkerOn(sheet, document.selection, action.markerId),
       );
+    case "selectItems":
+      return selectItemsOn({ document, sheetId: action.sheetId, items: action.items, now: input.now });
+    case "selectWindow":
+      return selectGeometryOn({
+        document,
+        sheetId: action.sheetId,
+        now: input.now,
+        items: pickByWindow({
+          sheet: requireSheet(document, action.sheetId),
+          devices: document.devices,
+          groups: document.groups,
+          x0: action.x0,
+          y0: action.y0,
+          x1: action.x1,
+          y1: action.y1,
+        }),
+      });
+    case "selectCrossing":
+      return selectGeometryOn({
+        document,
+        sheetId: action.sheetId,
+        now: input.now,
+        items: pickByCrossing({
+          sheet: requireSheet(document, action.sheetId),
+          devices: document.devices,
+          groups: document.groups,
+          x0: action.x0,
+          y0: action.y0,
+          x1: action.x1,
+          y1: action.y1,
+        }),
+      });
+    case "selectLasso":
+      return selectGeometryOn({
+        document,
+        sheetId: action.sheetId,
+        now: input.now,
+        items: pickByLasso({
+          sheet: requireSheet(document, action.sheetId),
+          devices: document.devices,
+          groups: document.groups,
+          points: action.points,
+        }),
+      });
+    case "clearSelection":
+      return pruneDocument({
+        ...document,
+        project: { ...document.project, updatedAt: nowIso(input.now) },
+        selection: emptySelection(),
+      });
+    case "groupSelection":
+      return {
+        ...document,
+        project: { ...document.project, updatedAt: nowIso(input.now) },
+        groups: wrapSelectError(() => groupSelectionOn({ selection: document.selection, groups: document.groups })),
+      };
+    case "ungroupSelection":
+      return {
+        ...document,
+        project: { ...document.project, updatedAt: nowIso(input.now) },
+        groups: wrapSelectError(() => ungroupSelectionOn({ selection: document.selection, groups: document.groups })),
+      };
+    case "eraseAt":
+      return eraseAtOn({ document, sheetId: action.sheetId, xIn: action.xIn, yIn: action.yIn, now: input.now });
+    case "deleteSelection":
+      return deleteSelectionOn({ document, mode: action.mode, now: input.now });
+    case "resizeDevice":
+      return resizeDeviceActionOn({
+        document,
+        deviceId: action.deviceId,
+        widthIn: action.widthIn,
+        heightIn: action.heightIn,
+        now: input.now,
+      });
+    case "resizeBlockOnSheet":
+      return resizeBlockActionOn({
+        document,
+        sheetId: action.sheetId,
+        blockId: action.blockId,
+        widthIn: action.widthIn,
+        heightIn: action.heightIn,
+        now: input.now,
+      });
+    case "resizeSheetByRatio":
+      return resizeRatioActionOn({ document, sheetId: action.sheetId, ratio: action.ratio, now: input.now });
+    case "setSheetLayerHidden":
+      return setSheetLayerOn({
+        document,
+        sheetId: action.sheetId,
+        layerId: action.layerId,
+        hidden: action.hidden,
+        now: input.now,
+      });
+    case "setSheetLayerLocked":
+      return setSheetLayerOn({
+        document,
+        sheetId: action.sheetId,
+        layerId: action.layerId,
+        locked: action.locked,
+        now: input.now,
+      });
+    case "dropTestShape":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapSelectError(() => dropTestShapeOn(sheet, action.xIn, action.yIn)),
+      }));
     default: {
       const _exhaustive: never = action;
       throw new PlotDocumentError(`Unknown action: ${String(_exhaustive)}`);
@@ -933,6 +1384,7 @@ function parseUnderlay(value: unknown): Underlay | null {
     source: parseUnderlaySource(value.source),
     placement: parseUnderlayPlacement(value.placement),
     pageScales,
+    layerId: typeof value.layerId === "string" ? value.layerId : LAYER_UNDERLAY,
   };
 }
 
@@ -993,7 +1445,14 @@ function parseNotesFrame(value: unknown): NotesFrame | null {
   if (!Array.isArray(value.notes)) {
     throw new PlotDocumentError("PLT Notes list is invalid");
   }
-  return { xIn, yIn, widthIn, heightIn, notes: value.notes.map(parseNote) };
+  return {
+    xIn,
+    yIn,
+    widthIn,
+    heightIn,
+    layerId: typeof value.layerId === "string" ? value.layerId : LAYER_NOTES,
+    notes: value.notes.map(parseNote),
+  };
 }
 
 function parseMarker(value: unknown): Marker {
@@ -1005,7 +1464,14 @@ function parseMarker(value: unknown): Marker {
   if (typeof xIn !== "number" || !Number.isFinite(xIn) || typeof yIn !== "number" || !Number.isFinite(yIn)) {
     throw new PlotDocumentError("PLT Marker point is invalid");
   }
-  return { id: value.id, noteId: value.noteId, xIn, yIn, puff: value.puff === true };
+  return {
+    id: value.id,
+    noteId: value.noteId,
+    layerId: typeof value.layerId === "string" ? value.layerId : LAYER_MARKERS,
+    xIn,
+    yIn,
+    puff: value.puff === true,
+  };
 }
 
 function parseSelection(value: unknown): PlotSelection {
@@ -1023,6 +1489,13 @@ function parseSelection(value: unknown): PlotSelection {
   }
   if (value.kind === "marker" && typeof value.sheetId === "string" && typeof value.markerId === "string") {
     return { kind: "marker", sheetId: value.sheetId, markerId: value.markerId };
+  }
+  if (value.kind === "pick" && typeof value.sheetId === "string") {
+    try {
+      return { kind: "pick", sheetId: value.sheetId, items: parsePickItems(value.items) };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof Error ? error.message : "PLT selection is invalid");
+    }
   }
   throw new PlotDocumentError("PLT selection is invalid");
 }
@@ -1059,6 +1532,8 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     buildingFloor,
     notes: parseNotesFrame(value.notes),
     markers: Array.isArray(value.markers) ? value.markers.map(parseMarker) : [],
+    shapes: parseShapes(value.shapes),
+    layerStates: parseSheetLayerStates(value.layerStates),
   };
 }
 
@@ -1121,6 +1596,14 @@ export function parsePlot(text: string): PlotDocument {
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Devices are invalid");
   }
+  let layers: Layer[];
+  let groups: Group[];
+  try {
+    layers = parseLayers(raw.layers);
+    groups = parseGroups(raw.groups);
+  } catch (error) {
+    throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Layers are invalid");
+  }
   const parsed: PlotDocument = {
     kind: PLOT_KIND,
     version: PLOT_VERSION,
@@ -1129,11 +1612,13 @@ export function parsePlot(text: string): PlotDocument {
     stencil: catalog.stencil,
     devices: catalog.devices,
     deviceDeleteMode: catalog.deviceDeleteMode,
+    layers,
+    groups,
     selection: emptySelection(),
   };
   const incoming = parseSelection(raw.selection);
   const selectedSheet = incoming.kind === "none" ? undefined : findSheet(parsed, incoming.sheetId);
-  return { ...parsed, selection: pruneSelection(incoming, selectedSheet) };
+  return pruneDocument({ ...parsed, selection: pruneSelection(incoming, selectedSheet) });
 }
 
 export function serializePlot(document: PlotDocument): string {
