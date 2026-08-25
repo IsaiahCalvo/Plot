@@ -1,5 +1,6 @@
 import type { Device } from "./device.ts";
 import {
+  angleContains,
   circleLineIntersections,
   distance,
   midpoint,
@@ -12,6 +13,7 @@ import {
   uniquePoints,
   type Point,
 } from "./geom.ts";
+import { isLayerHidden } from "./layers.ts";
 import { deviceBox, geomSegments, rectCorners, type Shape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 
@@ -77,10 +79,16 @@ export function geometryForSnap(input: { sheet: Sheet; devices: readonly Device[
   const circles: SnapCircle[] = [];
 
   for (const shape of input.sheet.shapes) {
+    if (isLayerHidden(input.sheet.layerStates, shape.layerId)) {
+      continue;
+    }
     collectShape(shape, endpoints, midpoints, centers, segments, circles);
   }
   for (const device of input.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== input.sheet.id) {
+      continue;
+    }
+    if (isLayerHidden(input.sheet.layerStates, device.layerId)) {
       continue;
     }
     const box = deviceBox(device.placement);
@@ -191,6 +199,12 @@ export function snapPoint(input: {
     }
     for (const circle of geom.circles) {
       for (const hit of circleLineIntersections(circle.cx, circle.cy, circle.r, left.a, left.b)) {
+        if (circle.startRad !== undefined && circle.endRad !== undefined) {
+          const rad = Math.atan2(hit.yIn - circle.cy, hit.xIn - circle.cx);
+          if (!angleContains(circle.startRad, circle.endRad, rad)) {
+            continue;
+          }
+        }
         consider("intersection", hit);
       }
     }

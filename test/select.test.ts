@@ -200,7 +200,7 @@ describe("Erase and Delete", () => {
     }
     document = applyAction({
       document,
-      action: { type: "eraseAt", sheetId: "B1", xIn: 10, yIn: 10 },
+      action: { type: "eraseAt", sheetId: "B1", xIn: 10, yIn: 10 - TEST_SHAPE_IN / 2 },
     });
     expect(findSheet(document, "B1")?.shapes).toHaveLength(0);
     document = applyAction({

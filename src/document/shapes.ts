@@ -417,14 +417,6 @@ export function distanceToShape(point: Point, shape: Shape): number {
     const on = nearestOnArc(point, geom.cx, geom.cy, geom.r, geom.startRad, geom.endRad);
     return distance(point, on);
   }
-  if (geom.kind === "rectangle" || (geom.kind === "polyline" && geom.closed)) {
-    const segs = geomSegments(geom);
-    const toStroke = Math.min(...segs.map(([a, b]) => projectDistance(point, a, b)));
-    if (pointInRectOrPoly(point, geom)) {
-      return Math.min(toStroke, 0);
-    }
-    return toStroke;
-  }
   if (geom.kind === "pen") {
     return distanceToPolyline(point, geom.points);
   }
@@ -458,29 +450,6 @@ function projectDistance(point: Point, a: Point, b: Point): number {
   }
   const t = Math.min(1, Math.max(0, ((point.xIn - a.xIn) * dx + (point.yIn - a.yIn) * dy) / len2));
   return distance(point, { xIn: a.xIn + dx * t, yIn: a.yIn + dy * t });
-}
-
-function pointInRectOrPoly(point: Point, geom: RectGeom | PolylineGeom): boolean {
-  const pts = geom.kind === "rectangle" ? rectCorners(geom.a, geom.b) : geom.points;
-  if (pts.length < 3) {
-    return false;
-  }
-  let inside = false;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i, i += 1) {
-    const a = pts[i];
-    const b = pts[j];
-    if (!a || !b) {
-      continue;
-    }
-    const crosses = a.yIn > point.yIn !== b.yIn > point.yIn;
-    if (crosses) {
-      const x = ((b.xIn - a.xIn) * (point.yIn - a.yIn)) / (b.yIn - a.yIn) + a.xIn;
-      if (point.xIn < x) {
-        inside = !inside;
-      }
-    }
-  }
-  return inside;
 }
 
 export function shapeHitsPoint(shape: Shape, point: Point, apertureIn: number): boolean {

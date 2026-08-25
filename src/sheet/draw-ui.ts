@@ -441,7 +441,9 @@ function previewPoints(session: DrawSession): Point[] {
   }
   const last = session.points[session.points.length - 1];
   const next =
-    last && (session.tool === "line" || session.tool === "arrow" || session.tool === "polyline" || session.tool === "polygon")
+    last &&
+    !session.snap &&
+    (session.tool === "line" || session.tool === "arrow" || session.tool === "polyline" || session.tool === "polygon")
       ? constrainSegmentTo15(last, session.cursor, session.shift)
       : session.cursor;
   return [...session.points, next];
@@ -588,7 +590,11 @@ export function resolveDrawPoint(input: {
   const from = live?.points[live.points.length - 1] ?? null;
   const snap = snapPoint({ cursor: input.cursor, sheet: input.sheet, devices: input.devices, from, zoom: input.zoom });
   let point = snap?.point ?? input.cursor;
-  if (from && (live?.tool === "line" || live?.tool === "arrow" || live?.tool === "polyline" || live?.tool === "polygon")) {
+  if (
+    !snap &&
+    from &&
+    (live?.tool === "line" || live?.tool === "arrow" || live?.tool === "polyline" || live?.tool === "polygon")
+  ) {
     point = constrainSegmentTo15(from, point, input.shift);
   }
   if (live) {
@@ -605,10 +611,6 @@ export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-poly
   }
   const last = session.points[session.points.length - 1];
   if (last && samePoint(last, point)) {
-    if (session.tool === "line" || session.tool === "arrow" || session.tool === "rectangle") {
-      session.points = [...session.points, point];
-      return finishDraw();
-    }
     return "pending";
   }
   if (session.tool === "polygon" && session.points.length >= 3 && samePoint(session.points[0]!, point, 0.12)) {
