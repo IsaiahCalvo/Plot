@@ -2,6 +2,7 @@ import { applyAction, createProject, type PlotDocument, type Section, type Secti
 import { findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./document/sheet.ts";
 import { validatePlotName } from "./document/names.ts";
 import { bindDesk, renderDeskHtml } from "./sheet/desk.ts";
+import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
 
 type JobsRootResponse = { jobsRoot: string };
@@ -306,6 +307,12 @@ function bind(): void {
       onForRecord: (value) => {
         void editForRecord(value);
       },
+      onPlaceUnderlay: (file) => {
+        void placeUnderlay(file);
+      },
+      onNudgeUnderlay: (xIn, yIn) => {
+        void nudgeUnderlay(xIn, yIn);
+      },
     });
   }
 }
@@ -387,6 +394,64 @@ async function editForRecord(value: boolean): Promise<void> {
   });
   await persistOpen("Saved title block");
   render();
+}
+
+async function placeUnderlay(file: File): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    const source = await inspectUnderlayFile(file);
+    const before = findSheet(state.document, state.selectedSheetId);
+    const paper = before ? { ...before.template.paper } : null;
+    const titleBlock = before?.titleBlock;
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "placeUnderlay", sheetId: state.selectedSheetId, ...source },
+    });
+    const after = findSheet(state.document, state.selectedSheetId);
+    if (paper && after && (after.template.paper.widthIn !== paper.widthIn || after.template.paper.heightIn !== paper.heightIn)) {
+      throw new Error("Placing an Underlay must not move the paper");
+    }
+    if (titleBlock && after && after.titleBlock !== titleBlock && JSON.stringify(after.titleBlock) !== JSON.stringify(titleBlock)) {
+      throw new Error("Placing an Underlay must not move the title block");
+    }
+    state.focus = "viewport";
+    await persistOpen("Placed Underlay");
+    setStatus(`Placed ${source.fileName} on ${state.selectedSheetId}`);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not place that Underlay", "error");
+  }
+  render();
+}
+
+async function nudgeUnderlay(xIn: number, yIn: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  const before = findSheet(state.document, state.selectedSheetId);
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "nudgeUnderlay", sheetId: state.selectedSheetId, xIn, yIn },
+    });
+    const after = findSheet(state.document, state.selectedSheetId);
+    if (before && after) {
+      if (JSON.stringify(before.titleBlock) !== JSON.stringify(after.titleBlock)) {
+        throw new Error("Nudging the Underlay must not move the title block");
+      }
+      if (JSON.stringify(before.template) !== JSON.stringify(after.template)) {
+        throw new Error("Nudging the Underlay must not move the paper");
+      }
+    }
+    window.clearTimeout(fieldSaveTimer);
+    fieldSaveTimer = window.setTimeout(() => {
+      void persistOpen("Saved Underlay");
+    }, 280);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not nudge the Underlay", "error");
+    render();
+  }
 }
 
 async function addSheet(section: SectionLetter): Promise<void> {

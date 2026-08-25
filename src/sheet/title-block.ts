@@ -3,6 +3,7 @@ import {
   drawingScaleLabel,
   drawingSizeLabel,
   formatSheetInSet,
+  viewportBoxInches,
   type TitleBlockTextField,
 } from "../document/sheet.ts";
 import {
@@ -149,20 +150,17 @@ export type DeskFocus = "sheet" | "viewport" | "titleBlock";
 
 export function paperSvg(input: { sheet: Sheet; document: PlotDocument; focus: DeskFocus }): string {
   const paper = input.sheet.template.paper;
-  const stripW = STRIP_HEIGHT_IN;
-  const viewport = {
-    x: 0.28,
-    y: 0.28,
-    w: paper.widthIn - stripW - 0.4,
-    h: paper.heightIn - 0.56,
-  };
+  const viewport = viewportBoxInches(input.sheet);
   const focusStroke = input.focus === "viewport" ? "#1f4e79" : "#111";
   const focusWidth = input.focus === "viewport" ? "0.05" : "0.02";
+  const emptyLabel = input.sheet.viewport.underlay
+    ? ""
+    : `<text x="${viewport.x + 0.35}" y="${viewport.y + 0.55}" font-size="0.32" font-family="Arial, Helvetica, sans-serif" fill="#8a8f96">Viewport</text>`;
   return `
     <svg class="paper-svg" viewBox="0 0 ${paper.widthIn} ${paper.heightIn}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" aria-label="Sheet ${esc(input.sheet.id)}">
       <rect x="0" y="0" width="${paper.widthIn}" height="${paper.heightIn}" fill="#fbfaf7"/>
       <rect class="viewport-frame" x="${viewport.x}" y="${viewport.y}" width="${viewport.w}" height="${viewport.h}" fill="#fff" stroke="${focusStroke}" stroke-width="${focusWidth}"/>
-      <text x="${viewport.x + 0.35}" y="${viewport.y + 0.55}" font-size="0.32" font-family="Arial, Helvetica, sans-serif" fill="#8a8f96">Viewport</text>
+      ${emptyLabel}
     </svg>`;
 }
 
@@ -234,12 +232,4 @@ export function titleBlockEditFields(input: { sheet: Sheet; document: PlotDocume
   return `${metaInputs}${titleInputs}${revToggle}${revInputs}${companyInputs}`;
 }
 
-export function viewportBoxInches(sheet: Sheet): { x: number; y: number; w: number; h: number } {
-  const paper = sheet.template.paper;
-  return {
-    x: 0.28,
-    y: 0.28,
-    w: paper.widthIn - STRIP_HEIGHT_IN - 0.4,
-    h: paper.heightIn - 0.56,
-  };
-}
+export { viewportBoxInches } from "../document/sheet.ts";

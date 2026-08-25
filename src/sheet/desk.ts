@@ -1,7 +1,8 @@
-import type { PlotDocument, Sheet } from "../document/model.ts";
+import type { PlotDocument, Sheet, Underlay } from "../document/model.ts";
 import { PX_PER_IN, centerScroll, clampZoom, contentPointUnderPointer, fitZoom, nextWheelZoom, scrollToKeepContentPoint } from "./camera.ts";
 import { paperSvg, titleBlockEditFields, titleStripSvg, viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { STRIP_HEIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
+import { imageUnderlaySrc, rasterPdfUnderlay } from "./underlay-raster.ts";
 
 export type DeskCamera = {
   zoom: number;
@@ -39,9 +40,13 @@ export function renderDeskHtml(input: {
   const paperW = paper.widthIn * PX_PER_IN;
   const paperH = paper.heightIn * PX_PER_IN;
   const editing = input.focus === "titleBlock";
+  const underlay = input.sheet.viewport.underlay;
+  const view = viewportBoxInches(input.sheet);
   const focusHint =
     input.focus === "viewport"
-      ? "Viewport · Esc returns to the Sheet"
+      ? underlay
+        ? "Viewport · Drag the Underlay to nudge · Esc returns to the Sheet"
+        : "Viewport · Drop a PDF or image · Esc returns to the Sheet"
       : input.focus === "titleBlock"
         ? "Title block · Esc returns to the Sheet"
         : "Sheet · Ctrl+wheel zoom · Wheel scroll · Space pan · Ctrl+0 fit";
@@ -52,7 +57,10 @@ export function renderDeskHtml(input: {
         <div class="paper-slot" style="width:${paperW}px;height:${paperH}px">
           <div class="paper" data-paper="true" style="width:${paperW}px;height:${paperH}px">
             ${paperSvg({ sheet: input.sheet, document: input.document, focus: input.focus })}
-            <div class="viewport-hit" data-viewport="true" style="left:${viewportBoxInches(input.sheet).x * PX_PER_IN}px;top:${viewportBoxInches(input.sheet).y * PX_PER_IN}px;width:${viewportBoxInches(input.sheet).w * PX_PER_IN}px;height:${viewportBoxInches(input.sheet).h * PX_PER_IN}px"></div>
+            <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""}" data-viewport="true" style="left:${view.x * PX_PER_IN}px;top:${view.y * PX_PER_IN}px;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px">
+              <div class="underlay-host" data-underlay-host="true"></div>
+              ${input.focus === "viewport" ? viewportToolsHtml(underlay) : ""}
+            </div>
             <div class="title-strip ${input.focus === "titleBlock" ? "is-editing" : ""}" data-title-block="true" style="width:${STRIP_WIDTH_IN * PX_PER_IN}px;height:${STRIP_HEIGHT_IN * PX_PER_IN}px">
               ${titleStripSvg({ sheet: input.sheet, document: input.document })}
               ${editing ? `<div class="title-edit">${titleBlockEditFields({ sheet: input.sheet, document: input.document })}</div>` : ""}
@@ -62,6 +70,22 @@ export function renderDeskHtml(input: {
       </div>
     </div>
     <p class="desk-hint">${escapeAttr(focusHint)}</p>`;
+}
+
+function viewportToolsHtml(underlay: Underlay | null): string {
+  const label = underlay
+    ? underlay.source.kind === "pdf"
+      ? `${underlay.source.fileName} · page ${underlay.source.page}`
+      : underlay.source.fileName
+    : "Drop a PDF or image, or choose a file";
+  return `
+    <div class="viewport-tools">
+      <label class="underlay-file">
+        <input type="file" accept=".pdf,image/png,image/jpeg,image/jpg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp" data-underlay-file />
+        <span>${underlay ? "Replace Underlay" : "Place Underlay"}</span>
+      </label>
+      <p class="underlay-file-label" data-underlay-label>${escapeAttr(label)}</p>
+    </div>`;
 }
 
 function escapeAttr(value: string): string {
@@ -76,6 +100,8 @@ export function bindDesk(input: {
   onField: (field: string, value: string) => void;
   onRevision: (row: number, column: string, value: string) => void;
   onForRecord: (value: boolean) => void;
+  onPlaceUnderlay?: (file: File) => void;
+  onNudgeUnderlay?: (xIn: number, yIn: number) => void;
 }): void {
   const desk = input.root.querySelector<HTMLElement>("[data-desk]");
   if (!desk || !input.sheet) {
@@ -226,6 +252,9 @@ export function bindDesk(input: {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) {
       return;
     }
+    if (event.target instanceof Element && event.target.closest("[data-underlay], .viewport-tools")) {
+      return;
+    }
     const allow = spaceHeld || event.pointerType === "touch" || event.pointerType === "pen";
     if (!allow) {
       return;
@@ -322,7 +351,163 @@ export function bindDesk(input: {
     input.onForRecord(!sheet.titleBlock.forRecord);
   });
 
+  bindUnderlay({
+    desk,
+    sheet,
+    focus: input.focus,
+    zoom: () => camera.zoom,
+    onPlaceUnderlay: input.onPlaceUnderlay,
+    onNudgeUnderlay: input.onNudgeUnderlay,
+  });
+
   desk.focus({ preventScroll: true });
+}
+
+function bindUnderlay(input: {
+  desk: HTMLElement;
+  sheet: Sheet;
+  focus: DeskFocus;
+  zoom: () => number;
+  onPlaceUnderlay?: (file: File) => void;
+  onNudgeUnderlay?: (xIn: number, yIn: number) => void;
+}): void {
+  const viewport = input.desk.querySelector<HTMLElement>("[data-viewport]");
+  const host = input.desk.querySelector<HTMLElement>("[data-underlay-host]");
+  if (!viewport || !host) {
+    return;
+  }
+
+  void paintUnderlay(host, input.sheet.viewport.underlay);
+
+  const takeFile = (file: File | undefined): void => {
+    if (file && input.onPlaceUnderlay) {
+      input.onPlaceUnderlay(file);
+    }
+  };
+
+  input.desk.querySelector<HTMLInputElement>("[data-underlay-file]")?.addEventListener("change", (event) => {
+    const field = event.currentTarget;
+    if (field instanceof HTMLInputElement) {
+      takeFile(field.files?.[0]);
+      field.value = "";
+    }
+  });
+
+  viewport.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    viewport.classList.add("is-drop");
+  });
+  viewport.addEventListener("dragleave", () => {
+    viewport.classList.remove("is-drop");
+  });
+  viewport.addEventListener("drop", (event) => {
+    event.preventDefault();
+    viewport.classList.remove("is-drop");
+    takeFile(event.dataTransfer?.files[0]);
+  });
+
+  let nudging = false;
+  let startX = 0;
+  let startY = 0;
+  let originX = 0;
+  let originY = 0;
+  let liveX = 0;
+  let liveY = 0;
+
+  const placed = (): HTMLElement | null => host.querySelector("[data-underlay]");
+
+  viewport.addEventListener("pointerdown", (event) => {
+    if (input.focus !== "viewport" || !input.sheet.viewport.underlay) {
+      return;
+    }
+    if (!(event.target instanceof Element) || !event.target.closest("[data-underlay]")) {
+      return;
+    }
+    if (event.target.closest(".viewport-tools")) {
+      return;
+    }
+    const graphic = placed();
+    if (!graphic) {
+      return;
+    }
+    nudging = true;
+    startX = event.clientX;
+    startY = event.clientY;
+    originX = input.sheet.viewport.underlay.placement.xIn;
+    originY = input.sheet.viewport.underlay.placement.yIn;
+    liveX = originX;
+    liveY = originY;
+    graphic.classList.add("is-nudging");
+    viewport.setPointerCapture(event.pointerId);
+    event.preventDefault();
+    event.stopPropagation();
+  });
+
+  viewport.addEventListener("pointermove", (event) => {
+    if (!nudging) {
+      return;
+    }
+    const graphic = placed();
+    if (!graphic) {
+      return;
+    }
+    const zoom = input.zoom();
+    liveX = originX + (event.clientX - startX) / (PX_PER_IN * zoom);
+    liveY = originY + (event.clientY - startY) / (PX_PER_IN * zoom);
+    graphic.style.left = `${liveX * PX_PER_IN}px`;
+    graphic.style.top = `${liveY * PX_PER_IN}px`;
+    input.onNudgeUnderlay?.(liveX, liveY);
+  });
+
+  const endNudge = (): void => {
+    if (!nudging) {
+      return;
+    }
+    nudging = false;
+    placed()?.classList.remove("is-nudging");
+    input.onNudgeUnderlay?.(liveX, liveY);
+  };
+  viewport.addEventListener("pointerup", endNudge);
+  viewport.addEventListener("pointercancel", endNudge);
+}
+
+async function paintUnderlay(host: HTMLElement, underlay: Underlay | null): Promise<void> {
+  host.replaceChildren();
+  if (!underlay) {
+    return;
+  }
+  const left = underlay.placement.xIn * PX_PER_IN;
+  const top = underlay.placement.yIn * PX_PER_IN;
+  const width = underlay.placement.widthIn * PX_PER_IN;
+  const height = underlay.placement.heightIn * PX_PER_IN;
+  if (underlay.source.kind === "image") {
+    const image = document.createElement("img");
+    image.className = "underlay-graphic";
+    image.dataset.underlay = "image";
+    image.alt = underlay.source.fileName;
+    image.draggable = false;
+    image.src = imageUnderlaySrc(underlay);
+    image.style.left = `${left}px`;
+    image.style.top = `${top}px`;
+    image.style.width = `${width}px`;
+    image.style.height = `${height}px`;
+    host.append(image);
+    return;
+  }
+  const canvas = document.createElement("canvas");
+  canvas.className = "underlay-graphic";
+  canvas.dataset.underlay = "pdf";
+  canvas.style.left = `${left}px`;
+  canvas.style.top = `${top}px`;
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+  host.append(canvas);
+  await rasterPdfUnderlay({
+    underlay,
+    canvas,
+    widthPx: Math.max(1, Math.round(width)),
+    heightPx: Math.max(1, Math.round(height)),
+  });
 }
 
 export function paperPixelSize(sheet: Sheet): { width: number; height: number } {

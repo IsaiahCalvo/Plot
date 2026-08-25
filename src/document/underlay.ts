@@ -1,0 +1,183 @@
+import type { Sheet } from "./sheet.ts";
+
+/** pdf.js `AnnotationMode.DISABLE`. Kept here so Node tests never load pdf.js. */
+export const UNDERLAY_PDF_ANNOTATION_MODE = 0;
+
+export const UNDERLAY_IMAGE_MIME_TYPES = [
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/gif",
+  "image/webp",
+  "image/bmp",
+  "image/x-ms-bmp",
+] as const;
+
+export const UNDERLAY_IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"] as const;
+
+export type UnderlayKind = "pdf" | "image";
+
+export type UnderlaySourceUnit = "px" | "pdfUser";
+
+export type UnderlaySource = {
+  readonly kind: UnderlayKind;
+  readonly fileName: string;
+  readonly mimeType: string;
+  readonly bytesBase64: string;
+  readonly page: number;
+  readonly width: number;
+  readonly height: number;
+  readonly unit: UnderlaySourceUnit;
+};
+
+export type UnderlayPlacement = {
+  readonly xIn: number;
+  readonly yIn: number;
+  readonly widthIn: number;
+  readonly heightIn: number;
+};
+
+export type Underlay = {
+  readonly source: UnderlaySource;
+  readonly placement: UnderlayPlacement;
+};
+
+export type PlaceUnderlayInput = {
+  readonly fileName: string;
+  readonly mimeType: string;
+  readonly bytesBase64: string;
+  readonly page?: number;
+  readonly sourceWidth: number;
+  readonly sourceHeight: number;
+};
+
+export function emptyUnderlay(): null {
+  return null;
+}
+
+export function classifyUnderlay(input: { fileName: string; mimeType: string }): UnderlayKind {
+  const mime = input.mimeType.trim().toLowerCase();
+  const name = input.fileName.trim().toLowerCase();
+  if (mime === "application/pdf" || name.endsWith(".pdf")) {
+    return "pdf";
+  }
+  if (
+    (UNDERLAY_IMAGE_MIME_TYPES as readonly string[]).includes(mime) ||
+    UNDERLAY_IMAGE_EXTENSIONS.some((ext) => name.endsWith(ext))
+  ) {
+    return "image";
+  }
+  throw new Error("Plot can place a PDF or a still image (JPEG, PNG, and other pictures the browser can show)");
+}
+
+export function decodeUnderlayBytes(bytesBase64: string): Uint8Array {
+  if (typeof bytesBase64 !== "string" || bytesBase64.trim().length === 0) {
+    throw new Error("That file is empty");
+  }
+  try {
+    const binary = atob(bytesBase64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    if (bytes.length === 0) {
+      throw new Error("That file is empty");
+    }
+    return bytes;
+  } catch (error) {
+    if (error instanceof Error && error.message === "That file is empty") {
+      throw error;
+    }
+    throw new Error("That file could not be read");
+  }
+}
+
+export function encodeUnderlayBytes(bytes: Uint8Array): string {
+  if (bytes.length === 0) {
+    throw new Error("That file is empty");
+  }
+  const chunk = 0x8000;
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+export function requireFiniteInches(value: number, label: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new Error(`${label} is invalid`);
+  }
+  return value;
+}
+
+export function fitUnderlayInViewport(input: {
+  viewport: { w: number; h: number };
+  sourceWidth: number;
+  sourceHeight: number;
+}): UnderlayPlacement {
+  const sourceWidth = requireFiniteInches(input.sourceWidth, "Underlay source width");
+  const sourceHeight = requireFiniteInches(input.sourceHeight, "Underlay source height");
+  if (sourceWidth <= 0 || sourceHeight <= 0) {
+    throw new Error("Underlay source size is invalid");
+  }
+  const viewW = Math.max(input.viewport.w, 0.5);
+  const viewH = Math.max(input.viewport.h, 0.5);
+  const scale = Math.min(viewW / sourceWidth, viewH / sourceHeight);
+  const widthIn = sourceWidth * scale;
+  const heightIn = sourceHeight * scale;
+  return {
+    xIn: (viewW - widthIn) / 2,
+    yIn: (viewH - heightIn) / 2,
+    widthIn,
+    heightIn,
+  };
+}
+
+export function sourceUnitFor(kind: UnderlayKind): UnderlaySourceUnit {
+  return kind === "pdf" ? "pdfUser" : "px";
+}
+
+export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: number; h: number } }): Underlay {
+  const kind = classifyUnderlay(input);
+  const bytes = decodeUnderlayBytes(input.bytesBase64);
+  const page = input.page ?? 1;
+  if (!Number.isInteger(page) || page < 1) {
+    throw new Error("Underlay page must be 1 or later");
+  }
+  if (kind === "image" && page !== 1) {
+    throw new Error("Image Underlays do not have pages");
+  }
+  return {
+    source: {
+      kind,
+      fileName: input.fileName.trim(),
+      mimeType: input.mimeType.trim() || (kind === "pdf" ? "application/pdf" : "application/octet-stream"),
+      bytesBase64: encodeUnderlayBytes(bytes),
+      page,
+      width: requireFiniteInches(input.sourceWidth, "Underlay source width"),
+      height: requireFiniteInches(input.sourceHeight, "Underlay source height"),
+      unit: sourceUnitFor(kind),
+    },
+    placement: fitUnderlayInViewport({
+      viewport: input.viewport,
+      sourceWidth: input.sourceWidth,
+      sourceHeight: input.sourceHeight,
+    }),
+  };
+}
+
+export function nudgeUnderlayPlacement(underlay: Underlay, xIn: number, yIn: number): Underlay {
+  return {
+    ...underlay,
+    placement: {
+      ...underlay.placement,
+      xIn: requireFiniteInches(xIn, "Underlay X"),
+      yIn: requireFiniteInches(yIn, "Underlay Y"),
+    },
+  };
+}
+
+export function underlayOf(sheet: Sheet): Underlay | null {
+  return sheet.viewport.underlay;
+}

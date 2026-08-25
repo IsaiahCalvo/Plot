@@ -6,6 +6,7 @@ import {
   findSheet,
   isSheetKind,
   sheetTemplateOf,
+  viewportBoxInches,
   type Sheet,
   type SheetKind,
   type TitleBlock,
@@ -14,12 +15,23 @@ import {
   type RevisionRow,
 } from "./sheet.ts";
 import { ARCH_D_PAPER, EDC_ARCH_D_TEMPLATE, EDC_ARCH_D_TEMPLATE_ID } from "./template.ts";
+import {
+  buildUnderlay,
+  nudgeUnderlayPlacement,
+  type PlaceUnderlayInput,
+  type Underlay,
+  type UnderlayKind,
+  type UnderlayPlacement,
+  type UnderlaySource,
+  type UnderlaySourceUnit,
+} from "./underlay.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
 export const PLOT_EXTENSION = ".plt" as const;
 
 export type { Sheet, SheetKind, TitleBlock, TitleBlockEdit, Viewport, RevisionRow } from "./sheet.ts";
+export type { Underlay, UnderlayKind, UnderlayPlacement, UnderlaySource, UnderlaySourceUnit } from "./underlay.ts";
 
 export const SECTION_LETTERS = [
   "A",
@@ -104,7 +116,9 @@ export type PlotDocument = {
 export type PlotAction =
   | { readonly type: "renameProject"; readonly name: string }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string }
-  | { readonly type: "editTitleBlockField"; readonly sheetId: string; readonly edit: TitleBlockEdit };
+  | { readonly type: "editTitleBlockField"; readonly sheetId: string; readonly edit: TitleBlockEdit }
+  | ({ readonly type: "placeUnderlay"; readonly sheetId: string } & PlaceUnderlayInput)
+  | { readonly type: "nudgeUnderlay"; readonly sheetId: string; readonly xIn: number; readonly yIn: number };
 
 export class PlotDocumentError extends Error {
   readonly name = "PlotDocumentError";
@@ -222,6 +236,74 @@ function editTitleBlockOn(input: {
   };
 }
 
+function updateSheet(document: PlotDocument, sheetId: string, next: Sheet, now?: Date): PlotDocument {
+  return {
+    ...document,
+    project: { ...document.project, updatedAt: nowIso(now) },
+    sections: document.sections.map((section) => ({
+      ...section,
+      sheets: section.sheets.map((sheet) => (sheet.id === sheetId ? next : sheet)),
+    })),
+  };
+}
+
+function requireSheet(document: PlotDocument, sheetId: string): Sheet {
+  const current = findSheet(document, sheetId);
+  if (!current) {
+    throw new PlotDocumentError(`Sheet ${sheetId} is not in this Project`);
+  }
+  return current;
+}
+
+function placeUnderlayOn(input: {
+  document: PlotDocument;
+  sheetId: string;
+  source: PlaceUnderlayInput;
+  now?: Date;
+}): PlotDocument {
+  const current = requireSheet(input.document, input.sheetId);
+  let underlay: Underlay;
+  try {
+    underlay = buildUnderlay({
+      ...input.source,
+      viewport: viewportBoxInches(current),
+    });
+  } catch (error) {
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Underlay could not be placed");
+  }
+  return updateSheet(
+    input.document,
+    input.sheetId,
+    { ...current, viewport: { ...current.viewport, underlay } },
+    input.now,
+  );
+}
+
+function nudgeUnderlayOn(input: {
+  document: PlotDocument;
+  sheetId: string;
+  xIn: number;
+  yIn: number;
+  now?: Date;
+}): PlotDocument {
+  const current = requireSheet(input.document, input.sheetId);
+  if (!current.viewport.underlay) {
+    throw new PlotDocumentError(`Sheet ${input.sheetId} has no Underlay to nudge`);
+  }
+  let underlay: Underlay;
+  try {
+    underlay = nudgeUnderlayPlacement(current.viewport.underlay, input.xIn, input.yIn);
+  } catch (error) {
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Underlay could not be nudged");
+  }
+  return updateSheet(
+    input.document,
+    input.sheetId,
+    { ...current, viewport: { ...current.viewport, underlay } },
+    input.now,
+  );
+}
+
 function applyTitleBlockEdit(titleBlock: TitleBlock, edit: TitleBlockEdit): TitleBlock {
   switch (edit.field) {
     case "forRecord":
@@ -271,6 +353,23 @@ export function applyAction(input: {
         document,
         sheetId: action.sheetId,
         edit: action.edit,
+        now: input.now,
+      });
+    case "placeUnderlay": {
+      const { type: _type, sheetId, ...source } = action;
+      return placeUnderlayOn({
+        document,
+        sheetId,
+        source,
+        now: input.now,
+      });
+    }
+    case "nudgeUnderlay":
+      return nudgeUnderlayOn({
+        document,
+        sheetId: action.sheetId,
+        xIn: action.xIn,
+        yIn: action.yIn,
         now: input.now,
       });
     default: {
@@ -326,17 +425,90 @@ function parseTitleBlock(value: unknown, fallback: { projectName: string; drawin
   };
 }
 
+function parseUnderlaySource(value: unknown): UnderlaySource {
+  if (!isRecord(value)) {
+    throw new PlotDocumentError("PLT Underlay source is invalid");
+  }
+  const kind = value.kind;
+  if (kind !== "pdf" && kind !== "image") {
+    throw new PlotDocumentError("PLT Underlay kind is invalid");
+  }
+  const unit = value.unit;
+  if (unit !== "px" && unit !== "pdfUser") {
+    throw new PlotDocumentError("PLT Underlay source unit is invalid");
+  }
+  const page = value.page;
+  if (typeof page !== "number" || !Number.isInteger(page) || page < 1) {
+    throw new PlotDocumentError("PLT Underlay page is invalid");
+  }
+  const width = value.width;
+  const height = value.height;
+  if (typeof width !== "number" || !Number.isFinite(width) || width <= 0) {
+    throw new PlotDocumentError("PLT Underlay source width is invalid");
+  }
+  if (typeof height !== "number" || !Number.isFinite(height) || height <= 0) {
+    throw new PlotDocumentError("PLT Underlay source height is invalid");
+  }
+  return {
+    kind,
+    fileName: requireString(value.fileName, "Underlay file name"),
+    mimeType: requireString(value.mimeType, "Underlay MIME type"),
+    bytesBase64: requireString(value.bytesBase64, "Underlay bytes"),
+    page,
+    width,
+    height,
+    unit,
+  };
+}
+
+function parseUnderlayPlacement(value: unknown): UnderlayPlacement {
+  if (!isRecord(value)) {
+    throw new PlotDocumentError("PLT Underlay placement is invalid");
+  }
+  const xIn = value.xIn;
+  const yIn = value.yIn;
+  const widthIn = value.widthIn;
+  const heightIn = value.heightIn;
+  if (typeof xIn !== "number" || !Number.isFinite(xIn)) {
+    throw new PlotDocumentError("PLT Underlay X is invalid");
+  }
+  if (typeof yIn !== "number" || !Number.isFinite(yIn)) {
+    throw new PlotDocumentError("PLT Underlay Y is invalid");
+  }
+  if (typeof widthIn !== "number" || !Number.isFinite(widthIn) || widthIn <= 0) {
+    throw new PlotDocumentError("PLT Underlay width is invalid");
+  }
+  if (typeof heightIn !== "number" || !Number.isFinite(heightIn) || heightIn <= 0) {
+    throw new PlotDocumentError("PLT Underlay height is invalid");
+  }
+  return { xIn, yIn, widthIn, heightIn };
+}
+
+function parseUnderlay(value: unknown): Underlay | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (!isRecord(value)) {
+    throw new PlotDocumentError("PLT Underlay is invalid");
+  }
+  return {
+    source: parseUnderlaySource(value.source),
+    placement: parseUnderlayPlacement(value.placement),
+  };
+}
+
 function parseViewport(value: unknown): Viewport {
   if (!isRecord(value)) {
     return emptyViewport();
   }
-  if (value.drawingScale === null || value.drawingScale === undefined) {
-    return { drawingScale: null };
+  let drawingScale: string | null = null;
+  if (value.drawingScale !== null && value.drawingScale !== undefined) {
+    if (typeof value.drawingScale !== "string") {
+      throw new PlotDocumentError("Drawing Scale is invalid");
+    }
+    drawingScale = value.drawingScale;
   }
-  if (typeof value.drawingScale !== "string") {
-    throw new PlotDocumentError("Drawing Scale is invalid");
-  }
-  return { drawingScale: value.drawingScale };
+  return { drawingScale, underlay: parseUnderlay(value.underlay) };
 }
 
 function parseSheet(value: unknown, projectName: string): Sheet {

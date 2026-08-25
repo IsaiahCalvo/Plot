@@ -2,7 +2,7 @@
 
 Local shop-drawing app for Eastern DataComm. Isaiah is the day-one user. A **Project** is one job. It is stored as a self-contained **PLT** (`.plt`) in the job folder, in the same slot a Visio drawing would occupy. One job folder can hold more than one PLT.
 
-This slice opens Plot on localhost, saves a PLT, and puts an Arch D Sheet with the Eastern DataComm title block on an infinite desk. It does not place Underlays, Devices, or Notes.
+This slice opens Plot on localhost, saves a PLT, puts an Arch D Sheet with the Eastern DataComm title block on an infinite desk, and places a PDF or still-image Underlay in the Viewport. It does not calibrate Drawing Scale, place Devices, or add Notes.
 
 ## Requirements
 
@@ -21,7 +21,9 @@ npm run dev
 
 Then open [http://127.0.0.1:5173](http://127.0.0.1:5173).
 
-`npm test` is the contract. It writes real `.plt` files in a temp directory, opens them again, and applies typed actions (`renameProject`, `createSheet`, `editTitleBlockField`). It never uses OneDrive. The browser UI is not the test seam.
+`npm test` is the contract. It writes real `.plt` files in a temp directory, opens them again, and applies typed actions (`renameProject`, `createSheet`, `editTitleBlockField`, `placeUnderlay`, `nudgeUnderlay`). It never uses OneDrive. Underlay fixtures are generated in temp (a small PNG and a small PDF). The browser UI is not the test seam.
+
+A PDF Underlay uses the first page. pdf.js rasters it with annotations off. A still image skips pdf.js. Nudging the Underlay does not move the title block or the paper. Page space (paper inches) and placed-Underlay space stay separate.
 
 ## Jobs folder
 

@@ -1,4 +1,5 @@
 import { EDC_ARCH_D_TEMPLATE, type PaperSize, type Template } from "./template.ts";
+import type { Underlay } from "./underlay.ts";
 
 export const AUTHORED_SHEET_KINDS = [
   "cover",
@@ -39,6 +40,7 @@ export type TitleBlock = {
 
 export type Viewport = {
   readonly drawingScale: string | null;
+  readonly underlay: Underlay | null;
 };
 
 export type SheetTemplate = {
@@ -115,7 +117,20 @@ export function emptyTitleBlock(input: {
 }
 
 export function emptyViewport(): Viewport {
-  return { drawingScale: null };
+  return { drawingScale: null, underlay: null };
+}
+
+export const VIEWPORT_MARGIN_IN = 0.28;
+export const TITLE_STRIP_DEPTH_IN = 3;
+
+export function viewportBoxInches(sheet: Sheet): { x: number; y: number; w: number; h: number } {
+  const paper = sheet.template.paper;
+  return {
+    x: VIEWPORT_MARGIN_IN,
+    y: VIEWPORT_MARGIN_IN,
+    w: paper.widthIn - TITLE_STRIP_DEPTH_IN - 0.4,
+    h: paper.heightIn - VIEWPORT_MARGIN_IN * 2,
+  };
 }
 
 export function sheetTemplateOf(template: Template = EDC_ARCH_D_TEMPLATE): SheetTemplate {

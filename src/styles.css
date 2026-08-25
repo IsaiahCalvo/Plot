@@ -421,6 +421,87 @@ button.secondary {
 .viewport-hit {
   position: absolute;
   z-index: 2;
+  overflow: hidden;
+}
+
+.underlay-host {
+  position: absolute;
+  inset: 0;
+}
+
+.underlay-graphic {
+  position: absolute;
+  display: block;
+  max-width: none;
+  pointer-events: auto;
+  user-select: none;
+  cursor: grab;
+}
+
+.underlay-graphic.is-nudging {
+  cursor: grabbing;
+}
+
+.desk[data-focus="sheet"] .underlay-graphic,
+.desk[data-focus="titleBlock"] .underlay-graphic {
+  pointer-events: none;
+}
+
+.viewport-hit.is-drop {
+  outline: 0.08in dashed #1f4e79;
+  outline-offset: -0.06in;
+}
+
+.viewport-tools {
+  position: absolute;
+  left: 0.12in;
+  top: 0.12in;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.08in 0.12in;
+  align-items: center;
+  max-width: calc(100% - 0.24in);
+  padding: 0.06in 0.08in;
+  background: rgba(251, 250, 247, 0.92);
+  border: 1px solid #c5cdd6;
+  border-radius: 4px;
+  pointer-events: auto;
+}
+
+.underlay-file {
+  margin: 0;
+  font-size: 0.12in;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.underlay-file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+
+.underlay-file span {
+  display: inline-block;
+  padding: 0.04in 0.08in;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: #fff;
+  font: 600 0.11in "Segoe UI", system-ui, sans-serif;
+  color: var(--accent);
+}
+
+.underlay-file-label {
+  margin: 0;
+  font-size: 0.11in;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 4.8in;
 }
 
 .desk[data-focus="titleBlock"] .viewport-hit {

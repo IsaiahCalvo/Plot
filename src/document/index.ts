@@ -21,6 +21,8 @@ export {
   type SheetKind,
   type TitleBlock,
   type TitleBlockEdit,
+  type Underlay,
+  type UnderlayKind,
   type Viewport,
   PlotDocumentError,
 } from "./model.ts";
@@ -36,8 +38,21 @@ export {
   formatSheetInSet,
   sheetInSet,
   TITLE_BLOCK_TEXT_FIELDS,
+  TITLE_STRIP_DEPTH_IN,
+  viewportBoxInches,
   type TitleBlockTextField,
 } from "./sheet.ts";
+
+export {
+  classifyUnderlay,
+  decodeUnderlayBytes,
+  encodeUnderlayBytes,
+  fitUnderlayInViewport,
+  UNDERLAY_PDF_ANNOTATION_MODE,
+  type PlaceUnderlayInput,
+  type UnderlayPlacement,
+  type UnderlaySource,
+} from "./underlay.ts";
 
 export {
   ARCH_D_PAPER,
