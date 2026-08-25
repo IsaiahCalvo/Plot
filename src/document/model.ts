@@ -125,6 +125,21 @@ import type { Point as DrawPoint } from "./geom.ts";
 import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./resize.ts";
 import { apertureInches } from "./snap.ts";
 import { cloneSheetForDuplicate, devicesAfterDuplicate } from "./duplicate.ts";
+import {
+  applyScheduleExcelOn,
+  editScheduleFieldOn,
+  emptyScheduleCopies,
+  isScheduleKind,
+  markScheduleCopiedOn,
+  parseScheduleCopies,
+  parseScheduleView,
+  ScheduleClashError,
+  type ScheduleClashResolution,
+  type ScheduleCopies,
+  type ScheduleExcelRow,
+  type ScheduleField,
+  type ScheduleKind,
+} from "./schedule.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -159,6 +174,18 @@ export type { Group, PickItem, Point } from "./select.ts";
 export { selectedDeviceIds, selectionItems, selectionOfItems, selectionSheetId } from "./select.ts";
 export type { Shape, StrokeStyle, Arrowheads, CircleConstruction, ArcConstruction } from "./shapes.ts";
 export type { Point as DrawPoint } from "./geom.ts";
+export type {
+  ScheduleClash,
+  ScheduleClashChoice,
+  ScheduleClashResolution,
+  ScheduleCopies,
+  ScheduleCopyRow,
+  ScheduleExcelRow,
+  ScheduleField,
+  ScheduleKind,
+  ScheduleRowView,
+} from "./schedule.ts";
+export { ScheduleClashError } from "./schedule.ts";
 
 export const SECTION_LETTERS = [
   "A",
@@ -245,6 +272,8 @@ export type PlotDocument = {
   readonly groups: readonly Group[];
   readonly selection: PlotSelection;
   readonly duplicateBringDevices: boolean;
+  readonly scheduleView: ScheduleKind | null;
+  readonly scheduleCopies: ScheduleCopies;
 };
 
 export type PlotAction =
@@ -303,7 +332,17 @@ export type PlotAction =
   | { readonly type: "editShapeText"; readonly sheetId: string; readonly shapeId: string; readonly text: string }
   | { readonly type: "partialErase"; readonly sheetId: string; readonly path: readonly DrawPoint[] }
   | { readonly type: "trimAt"; readonly sheetId: string; readonly xIn: number; readonly yIn: number; readonly zoom?: number }
-  | { readonly type: "trimShape"; readonly sheetId: string; readonly shapeId: string; readonly point: DrawPoint };
+  | { readonly type: "trimShape"; readonly sheetId: string; readonly shapeId: string; readonly point: DrawPoint }
+  | { readonly type: "openSchedule"; readonly kind: ScheduleKind }
+  | { readonly type: "closeSchedule" }
+  | { readonly type: "exportSchedule"; readonly kind: ScheduleKind }
+  | {
+      readonly type: "applyScheduleExcel";
+      readonly kind: ScheduleKind;
+      readonly rows: readonly ScheduleExcelRow[];
+      readonly resolutions?: readonly ScheduleClashResolution[];
+    }
+  | { readonly type: "editScheduleField"; readonly deviceId: string; readonly field: ScheduleField; readonly value: string };
 
 export class PlotDocumentError extends Error {
   readonly name = "PlotDocumentError";
@@ -350,6 +389,8 @@ export function createProject(input: { name: string; now?: Date }): PlotDocument
     groups: [],
     selection: emptySelection(),
     duplicateBringDevices: true,
+    scheduleView: null,
+    scheduleCopies: emptyScheduleCopies(),
   };
 }
 
@@ -1439,6 +1480,66 @@ export function applyAction(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => trimShapeOn(sheet, { shapeId: action.shapeId, point: action.point })),
       }));
+    case "openSchedule":
+      if (!isScheduleKind(action.kind)) {
+        throw new PlotDocumentError("Open Camera Schedule or Door Schedule");
+      }
+      return {
+        ...document,
+        project: { ...document.project, updatedAt: nowIso(input.now) },
+        scheduleView: action.kind,
+      };
+    case "closeSchedule":
+      return {
+        ...document,
+        project: { ...document.project, updatedAt: nowIso(input.now) },
+        scheduleView: null,
+      };
+    case "exportSchedule":
+      if (!isScheduleKind(action.kind)) {
+        throw new PlotDocumentError("Export a Camera Schedule or Door Schedule");
+      }
+      return {
+        ...document,
+        project: { ...document.project, updatedAt: nowIso(input.now) },
+        scheduleCopies: markScheduleCopiedOn(document, action.kind),
+      };
+    case "applyScheduleExcel": {
+      if (!isScheduleKind(action.kind)) {
+        throw new PlotDocumentError("Apply a Camera Schedule or Door Schedule");
+      }
+      try {
+        const result = applyScheduleExcelOn({
+          document,
+          kind: action.kind,
+          rows: action.rows,
+          resolutions: action.resolutions,
+        });
+        return pruneDocument({
+          ...document,
+          project: { ...document.project, updatedAt: nowIso(input.now) },
+          devices: result.devices,
+          scheduleCopies: result.copies,
+          scheduleView: action.kind,
+        });
+      } catch (error) {
+        if (error instanceof ScheduleClashError) {
+          throw error;
+        }
+        throw new PlotDocumentError(error instanceof Error ? error.message : "Excel could not update that Schedule");
+      }
+    }
+    case "editScheduleField": {
+      const devices = wrapDeviceError(() =>
+        editScheduleFieldOn({
+          document,
+          deviceId: action.deviceId,
+          field: action.field,
+          value: action.value,
+        }),
+      );
+      return withDevices(document, devices, input.now);
+    }
     default: {
       const _exhaustive: never = action;
       throw new PlotDocumentError(`Unknown action: ${String(_exhaustive)}`);
@@ -1848,6 +1949,20 @@ export function parsePlot(text: string): PlotDocument {
     groups,
     selection: emptySelection(),
     duplicateBringDevices: parseDuplicateBringDevices(raw.duplicateBringDevices),
+    scheduleView: (() => {
+      try {
+        return parseScheduleView(raw.scheduleView);
+      } catch (error) {
+        throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Schedule view is invalid");
+      }
+    })(),
+    scheduleCopies: (() => {
+      try {
+        return parseScheduleCopies(raw.scheduleCopies);
+      } catch (error) {
+        throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Schedule copies are invalid");
+      }
+    })(),
   };
   const incoming = parseSelection(raw.selection);
   const selectedSheet = incoming.kind === "none" ? undefined : findSheet(parsed, incoming.sheetId);

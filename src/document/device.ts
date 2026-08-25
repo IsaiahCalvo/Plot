@@ -69,6 +69,7 @@ export type Device = {
   readonly buildingFloor: number;
   readonly layerId: string;
   readonly placement: DevicePlacement;
+  readonly description: string;
   readonly cable: null;
   readonly typical: null;
 };
@@ -347,6 +348,7 @@ function namedDevice(input: {
     buildingFloor: input.buildingFloor,
     layerId: layerIdForCategory(input.block.categoryId),
     placement: input.placement,
+    description: "",
     cable: null,
     typical: null,
   };
@@ -652,6 +654,7 @@ function parseDevice(value: unknown): Device {
     buildingFloor: requireBuildingFloor(requireNumber(value.buildingFloor, "Device building floor")),
     layerId: typeof value.layerId === "string" ? value.layerId : LAYER_SHAPES,
     placement: parsePlacement(value.placement),
+    description: typeof value.description === "string" ? value.description : "",
     cable: null,
     typical: null,
   };

@@ -74,6 +74,10 @@ _Avoid_: annotation, Block geometry.
 
 **Schedule**: the table that stays in lockstep with Devices, including Excel paste.
 
+**Camera Schedule**: the Schedule filtered to camera Devices. One row is one Device.
+
+**Door Schedule**: the Schedule filtered to door Devices. One row is one Device.
+
 **Notes**: one movable, resizable frame per Sheet. `Note:` plus a numbered list. No banner. Wrapping text. Sits in page space (paper), not Viewport space. The list owns the number.
 
 **Marker**: triangle plus number, optional puff, in the Viewport. Points at a Note. One Note can own many Markers. Change the Note number and every Marker that points at it updates. Retarget one Marker and do not rename the list.

@@ -2,7 +2,7 @@
 
 Local shop-drawing app for Eastern DataComm. Isaiah is the day-one user. A **Project** is one job. It is stored as a self-contained **PLT** (`.plt`) in the job folder, in the same slot a Visio drawing would occupy. One job folder can hold more than one PLT.
 
-This slice opens Plot on localhost, saves a PLT, puts an Arch D Sheet with the Eastern DataComm title block on an infinite desk, places a PDF or still-image Underlay in the Viewport, calibrates Drawing Scale, drops Devices from the Stencil, and keeps a movable Notes frame with Viewport Markers. Placeholder Figures are fine. It does not add draw tools or Schedules.
+This slice opens Plot on localhost, saves a PLT, puts an Arch D Sheet with the Eastern DataComm title block on an infinite desk, places a PDF or still-image Underlay in the Viewport, calibrates Drawing Scale, drops Devices from the Stencil, keeps a movable Notes frame with Viewport Markers, and keeps Camera and Door Schedules in lockstep with those Devices, including Excel paste and `.xlsx`. Placeholder Figures are fine.
 
 ## Requirements
 
@@ -21,7 +21,7 @@ npm run dev
 
 Then open [http://127.0.0.1:5173](http://127.0.0.1:5173).
 
-`npm test` is the contract. It writes real `.plt` files in a temp directory, opens them again, and applies typed actions (`renameProject`, `createSheet`, `editTitleBlockField`, `placeUnderlay`, `nudgeUnderlay`, `calibrateDrawingScale`, `dropDevice`, `createUnplacedDevice`, `deleteDevice`, `addNotes`, `editNote`, `moveNotes`, `resizeNotes`, `addMarker`, `retargetMarker`, `selectNote`, `selectMarker`). It never uses OneDrive. Underlay fixtures are generated in temp (a small PNG and a small PDF). The browser UI is not the test seam.
+`npm test` is the contract. It writes real `.plt` files in a temp directory, opens them again, and applies typed actions (`renameProject`, `createSheet`, `editTitleBlockField`, `placeUnderlay`, `nudgeUnderlay`, `calibrateDrawingScale`, `dropDevice`, `createUnplacedDevice`, `deleteDevice`, `addNotes`, `editNote`, `moveNotes`, `resizeNotes`, `addMarker`, `retargetMarker`, `selectNote`, `selectMarker`, `openSchedule`, `exportSchedule`, `applyScheduleExcel`). It never uses OneDrive. Underlay fixtures are generated in temp (a small PNG and a small PDF). Schedule Excel tests use temp dirs, not Isaiah's job folder. The browser UI is not the test seam.
 
 A PDF Underlay uses the first page. pdf.js rasters it with annotations off. A still image skips pdf.js. Nudging the Underlay does not move the title block or the paper. Two-point calibration sets Drawing Scale on Viewport contents only. Paper size and the title-block strip do not change. The same calibration can be stored for this page, all pages of that PDF, or a typed range. Page space (paper inches) and placed-Underlay space stay separate.
 

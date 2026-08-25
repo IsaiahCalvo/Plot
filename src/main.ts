@@ -1,5 +1,25 @@
 import { isLayerHidden } from "./document/layers.ts";
-import { applyAction, createProject, selectedDeviceIds, selectionItems, type CalibrateDrawingScaleInput, type DeviceDeleteMode, type PickItem, type PlotAction, type PlotDocument, type Section, type SectionLetter, type TitleBlockEdit } from "./document/model.ts";
+import {
+  applyAction,
+  createProject,
+  ScheduleClashError,
+  selectedDeviceIds,
+  selectionItems,
+  type CalibrateDrawingScaleInput,
+  type DeviceDeleteMode,
+  type PickItem,
+  type PlotAction,
+  type PlotDocument,
+  type ScheduleClashChoice,
+  type ScheduleClashResolution,
+  type ScheduleExcelRow,
+  type ScheduleField,
+  type ScheduleKind,
+  type Section,
+  type SectionLetter,
+  type TitleBlockEdit,
+} from "./document/model.ts";
+import { parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
 import { defaultStroke, type ArcConstruction, type CircleConstruction, type StrokeStyle } from "./document/shapes.ts";
 import { findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./document/sheet.ts";
 import { validatePlotName } from "./document/names.ts";
@@ -8,6 +28,17 @@ import { finishDraw, isDrawTool, resetDrawSession, type DrawCommit, type DeskToo
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml } from "./sheet/stencil.ts";
 import { nextDuplicateFloor, renderDuplicateDialogHtml, type DuplicatePrompt } from "./sheet/duplicate-ui.ts";
+import {
+  bindScheduleClashDialog,
+  bindSchedulePasteDialog,
+  bindScheduleView,
+  clashKey,
+  renderScheduleClashDialogHtml,
+  renderScheduleHtml,
+  renderScheduleNavHtml,
+  renderSchedulePasteDialogHtml,
+  type ScheduleClashPrompt,
+} from "./sheet/schedule-ui.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
 
@@ -41,6 +72,9 @@ type AppState = {
   deletePromptId: string | null;
   deletePromptIds: string[];
   duplicatePrompt: DuplicatePrompt | null;
+  clashPrompt: ScheduleClashPrompt | null;
+  pastePrompt: { error: string } | null;
+  pendingScheduleRows: readonly ScheduleExcelRow[] | null;
   newSheetFloor: number;
   tool: DeskTool;
   circleConstruction: CircleConstruction;
@@ -74,6 +108,9 @@ const state: AppState = {
   deletePromptId: null,
   deletePromptIds: [],
   duplicatePrompt: null,
+  clashPrompt: null,
+  pastePrompt: null,
+  pendingScheduleRows: null,
   newSheetFloor: 1,
   tool: "select",
   circleConstruction: "radius",
@@ -215,7 +252,7 @@ function render(): void {
   const duplicateDialog = state.duplicatePrompt ? renderDuplicateDialogHtml(state.duplicatePrompt, state.busy) : "";
 
   app.innerHTML = `
-    <div class="app ${state.document ? "has-project" : ""} ${sheet ? "has-sheet" : ""}">
+    <div class="app ${state.document ? "has-project" : ""} ${sheet ? "has-sheet" : ""} ${state.document?.scheduleView ? "has-schedule" : ""}">
       <header class="topbar">
         <h1 class="brand">Plot</h1>
         <p class="jobs-root">${escapeHtml(state.jobsRoot || "…")}</p>
@@ -263,6 +300,7 @@ function render(): void {
                      </div>
                    </form>
                  </div>
+                 ${renderScheduleNavHtml({ scheduleView: state.document.scheduleView })}
                  <section class="section-index">
                    <h2>Sections</h2>
                    <label class="floor-field">New Sheet building floor
@@ -274,7 +312,15 @@ function render(): void {
                      <ul class="letter-index">${unused}</ul>
                    </div>
                  </section>
-                 ${desk}`
+                 ${
+                   state.document.scheduleView
+                     ? renderScheduleHtml({
+                         document: state.document,
+                         kind: state.document.scheduleView,
+                         selectedDeviceId: state.selectedDeviceId,
+                       })
+                     : desk
+                 }`
               : `<p class="lede">A job folder can hold more than one Project. Each Project is a PLT on this PC. No login.</p>
                  <p class="empty-note">Create a Project or open a PLT from the job list. Lettered Sections show after a Project is open.</p>`
           }
@@ -282,6 +328,8 @@ function render(): void {
       </div>
       ${deleteDialog}
       ${duplicateDialog}
+      ${state.clashPrompt ? renderScheduleClashDialogHtml(state.clashPrompt) : ""}
+      ${state.pastePrompt ? renderSchedulePasteDialogHtml(state.pastePrompt.error) : ""}
     </div>
   `;
 
@@ -351,6 +399,12 @@ function bind(): void {
       if (id) {
         state.selectedSheetId = id;
         state.focus = "sheet";
+        if (state.document?.scheduleView) {
+          state.document = applyAction({
+            document: state.document,
+            action: { type: "closeSchedule" },
+          });
+        }
         writeSession();
         setStatus(`Sheet ${id}`);
         render();
@@ -573,6 +627,61 @@ function bind(): void {
       onDeleteDevice: (deviceId) => {
         state.selectedDeviceId = deviceId;
         state.deletePromptId = deviceId;
+        render();
+      },
+    });
+    bindScheduleView({
+      root: document.querySelector(".app") ?? stage,
+      onOpen: (kind) => {
+        void openSchedule(kind);
+      },
+      onClose: () => {
+        void closeSchedule();
+      },
+      onExportXlsx: () => {
+        void exportScheduleXlsx();
+      },
+      onCopy: () => {
+        void copySchedule();
+      },
+      onPaste: () => {
+        void startPasteSchedule();
+      },
+      onImportXlsx: (file) => {
+        void importScheduleXlsx(file);
+      },
+      onSelectDevice: (deviceId) => {
+        state.selectedDeviceId = deviceId;
+        render();
+      },
+      onEditField: (deviceId, field, value) => {
+        void editScheduleField(deviceId, field, value);
+      },
+    });
+  }
+
+  if (state.clashPrompt) {
+    bindScheduleClashDialog({
+      root: document,
+      onChoice: (tag, field, choice) => {
+        chooseClash(tag, field, choice);
+      },
+      onApply: () => {
+        void applyClashChoices();
+      },
+      onCancel: () => {
+        closeClashPrompt();
+      },
+    });
+  }
+  if (state.pastePrompt) {
+    bindSchedulePasteDialog({
+      root: document,
+      onApply: (text) => {
+        void applyPastedSchedule(text);
+      },
+      onCancel: () => {
+        state.pastePrompt = null;
         render();
       },
     });
@@ -1001,6 +1110,254 @@ async function createUnplaced(blockId: string): Promise<void> {
     setStatus(error instanceof Error ? error.message : "Could not create that Unplaced Device", "error");
   }
   render();
+}
+
+function currentScheduleKind(): ScheduleKind | null {
+  return state.document?.scheduleView ?? null;
+}
+
+async function openSchedule(kind: ScheduleKind): Promise<void> {
+  if (!state.document) {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "openSchedule", kind },
+    });
+    setStatus(kind === "camera" ? "Camera Schedule" : "Door Schedule");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not open that Schedule", "error");
+  }
+  render();
+}
+
+async function closeSchedule(): Promise<void> {
+  if (!state.document) {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "closeSchedule" },
+    });
+    setStatus("Back to Sheets");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not close that Schedule", "error");
+  }
+  render();
+}
+
+function downloadBytes(bytes: Uint8Array, fileName: string, type: string): void {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  const blob = new Blob([copy], { type });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function exportScheduleXlsx(): Promise<void> {
+  const kind = currentScheduleKind();
+  if (!state.document || !kind) {
+    return;
+  }
+  try {
+    const bytes = serializeScheduleXlsx(state.document, kind);
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "exportSchedule", kind },
+    });
+    const safe = state.document.project.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
+    downloadBytes(
+      bytes,
+      `${safe} ${kind === "camera" ? "Camera" : "Door"} Schedule.xlsx`,
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    await persistOpen("Saved Schedule copy");
+    setStatus(`Exported ${kind === "camera" ? "Camera" : "Door"} Schedule`);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not export that Schedule", "error");
+  }
+  render();
+}
+
+async function copySchedule(): Promise<void> {
+  const kind = currentScheduleKind();
+  if (!state.document || !kind) {
+    return;
+  }
+  try {
+    const tsv = serializeScheduleTsv(state.document, kind);
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "exportSchedule", kind },
+    });
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(tsv);
+    }
+    await persistOpen("Saved Schedule copy");
+    setStatus("Copied Schedule");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not copy that Schedule", "error");
+  }
+  render();
+}
+
+async function startPasteSchedule(): Promise<void> {
+  if (!state.document?.scheduleView) {
+    return;
+  }
+  if (navigator.clipboard?.readText) {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text.trim().length > 0) {
+        await applyScheduleRows(parseScheduleTsv(text));
+        return;
+      }
+    } catch {
+      // Fall through to the paste box when the clipboard is locked.
+    }
+  }
+  state.pastePrompt = { error: "" };
+  render();
+  document.querySelector<HTMLTextAreaElement>("[data-schedule-paste-text]")?.focus();
+}
+
+async function applyPastedSchedule(text: string): Promise<void> {
+  try {
+    await applyScheduleRows(parseScheduleTsv(text));
+    state.pastePrompt = null;
+  } catch (error) {
+    if (error instanceof ScheduleClashError) {
+      state.pastePrompt = null;
+      render();
+      return;
+    }
+    state.pastePrompt = {
+      error: error instanceof Error ? error.message : "Could not paste that Schedule",
+    };
+    setStatus(state.pastePrompt.error, "error");
+  }
+  render();
+}
+
+async function importScheduleXlsx(file: File): Promise<void> {
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    await applyScheduleRows(parseScheduleXlsx(bytes));
+  } catch (error) {
+    if (!(error instanceof ScheduleClashError)) {
+      setStatus(error instanceof Error ? error.message : "Could not import that Excel file", "error");
+    }
+  }
+  render();
+}
+
+async function applyScheduleRows(
+  rows: readonly ScheduleExcelRow[],
+  resolutions?: readonly ScheduleClashResolution[],
+): Promise<void> {
+  const kind = currentScheduleKind();
+  if (!state.document || !kind) {
+    return;
+  }
+  const before = state.document.devices.map((device) => ({
+    id: device.id,
+    placement: device.placement,
+  }));
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "applyScheduleExcel", kind, rows, resolutions },
+    });
+    state.clashPrompt = null;
+    state.pendingScheduleRows = null;
+    const moved = before.some((item) => {
+      const next = state.document?.devices.find((device) => device.id === item.id);
+      return next ? JSON.stringify(next.placement) !== JSON.stringify(item.placement) : false;
+    });
+    if (moved) {
+      throw new Error("Excel must not place or move a Device on the plan");
+    }
+    await persistOpen("Saved Schedule");
+    const created = state.document.devices.length - before.length;
+    setStatus(
+      created > 0
+        ? `Applied Excel · ${created} Unplaced Device${created === 1 ? "" : "s"}`
+        : "Applied Excel",
+    );
+  } catch (error) {
+    if (error instanceof ScheduleClashError) {
+      state.pendingScheduleRows = rows;
+      state.clashPrompt = { kind, clashes: error.clashes, choices: {} };
+      setStatus("Same-field clash. Keep mine or take Excel.", "error");
+      throw error;
+    }
+    setStatus(error instanceof Error ? error.message : "Could not apply Excel", "error");
+    throw error;
+  }
+}
+
+function chooseClash(tag: string, field: ScheduleField, choice: ScheduleClashChoice): void {
+  if (!state.clashPrompt) {
+    return;
+  }
+  state.clashPrompt = {
+    ...state.clashPrompt,
+    choices: { ...state.clashPrompt.choices, [clashKey(tag, field)]: choice },
+  };
+  render();
+}
+
+function closeClashPrompt(): void {
+  state.clashPrompt = null;
+  state.pendingScheduleRows = null;
+  render();
+}
+
+async function applyClashChoices(): Promise<void> {
+  if (!state.clashPrompt || !state.pendingScheduleRows) {
+    return;
+  }
+  const resolutions = state.clashPrompt.clashes.flatMap((clash) => {
+    const choice = state.clashPrompt?.choices[clashKey(clash.tag, clash.field)];
+    return choice ? [{ tag: clash.tag, field: clash.field, choice }] : [];
+  });
+  if (resolutions.length !== state.clashPrompt.clashes.length) {
+    setStatus("Choose keep mine or take Excel for each clash", "error");
+    render();
+    return;
+  }
+  try {
+    await applyScheduleRows(state.pendingScheduleRows, resolutions);
+  } catch {
+    render();
+    return;
+  }
+  render();
+}
+
+async function editScheduleField(deviceId: string, field: ScheduleField, value: string): Promise<void> {
+  if (!state.document) {
+    return;
+  }
+  try {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "editScheduleField", deviceId, field, value },
+    });
+    window.clearTimeout(fieldSaveTimer);
+    fieldSaveTimer = window.setTimeout(() => {
+      void persistOpen("Saved Schedule");
+    }, 280);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not edit that Schedule field", "error");
+    render();
+  }
 }
 
 async function setBuildingFloor(buildingFloor: number): Promise<void> {
@@ -1839,6 +2196,17 @@ function bindGlobalKeys(): void {
     if (event.key === "Escape" && state.duplicatePrompt) {
       event.preventDefault();
       closeDuplicatePrompt();
+      return;
+    }
+    if (event.key === "Escape" && state.clashPrompt) {
+      event.preventDefault();
+      closeClashPrompt();
+      return;
+    }
+    if (event.key === "Escape" && state.pastePrompt) {
+      event.preventDefault();
+      state.pastePrompt = null;
+      render();
       return;
     }
     if (event.key === "Escape" && state.tool !== "select") {

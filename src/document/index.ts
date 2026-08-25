@@ -45,6 +45,14 @@ export {
   type ArcConstruction,
   type DrawPoint,
   PlotDocumentError,
+  ScheduleClashError,
+  type ScheduleClash,
+  type ScheduleClashResolution,
+  type ScheduleCopies,
+  type ScheduleExcelRow,
+  type ScheduleField,
+  type ScheduleKind,
+  type ScheduleRowView,
 } from "./model.ts";
 
 export {
@@ -161,6 +169,18 @@ export {
 } from "./template.ts";
 
 export { listPlotsInJobFolder, openPlot, plotExists, saveNewPlot, savePlot } from "./files.ts";
+
+export {
+  devicesOnSchedule,
+  parseScheduleTsv,
+  parseScheduleXlsx,
+  scheduleRowsOf,
+  scheduleTitle,
+  serializeScheduleTsv,
+  serializeScheduleXlsx,
+  SCHEDULE_HEADERS,
+  SCHEDULE_KINDS,
+} from "./schedule.ts";
 
 export { PLOT_NAME_MAX, validatePlotName } from "./names.ts";
 
