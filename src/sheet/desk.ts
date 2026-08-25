@@ -2,7 +2,7 @@ import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScaleApplyScope, ScalePoint, Sheet, Underlay } from "../document/model.ts";
 import type { ArcConstruction, CircleConstruction, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
-import { formatDrawingScale, pageScaleOf, paperDistanceInches, parseWorldInches, underlayToViewport } from "../document/scale.ts";
+import { formatDrawingScale, pageScaleOf, paperDistanceInches, parseWorldInches, resolveScalePages, underlayToViewport } from "../document/scale.ts";
 import { PX_PER_IN, centerScroll, contentPointUnderPointer, fillZoom, fitZoom, nextWheelZoom, scrollToKeepContentPoint } from "./camera.ts";
 import { clampViewportInches, clientToViewportInches } from "./drop-hit.ts";
 import {
@@ -681,8 +681,12 @@ export function bindDesk(input: {
     lastBoundFocus = { sheetId: sheet.id, focus: input.focus, pendingMarker: wantMarkerPlace };
     if (wantMarkerPlace && (focusChanged || pendingChanged)) {
       fit("viewport");
-    } else if (focusChanged && (input.focus === "titleBlock" || input.focus === "viewport" || input.focus === "sheet")) {
+    } else if (!focusChanged) {
+      applyCamera();
+    } else if (input.focus === "titleBlock" || input.focus === "viewport") {
       fit(input.focus);
+    } else if (!camera.fitted && camera.zoom === 1 && camera.scrollLeft === 0 && camera.scrollTop === 0) {
+      fit("sheet");
     } else {
       applyCamera();
     }
@@ -1216,6 +1220,16 @@ function bindUnderlay(input: {
           throw new Error("Those two points are the same place");
         }
         const apply = readApplyScope(session);
+        const underlay = input.sheet.viewport.underlay;
+        if (!underlay) {
+          throw new Error("Place an Underlay before you set Drawing Scale");
+        }
+        resolveScalePages({
+          apply,
+          page: underlay.source.page,
+          pageCount: underlay.source.pageCount,
+          kind: underlay.source.kind,
+        });
         const payload = { a: session.a, b: session.b, length: session.length, apply };
         clearCalibrate(input.sheet.id);
         input.onCalibrate?.(payload);
