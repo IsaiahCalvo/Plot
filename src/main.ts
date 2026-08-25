@@ -1836,6 +1836,11 @@ function bindGlobalKeys(): void {
       render();
       return;
     }
+    if (event.key === "Escape" && state.duplicatePrompt) {
+      event.preventDefault();
+      closeDuplicatePrompt();
+      return;
+    }
     if (event.key === "Escape" && state.tool !== "select") {
       event.preventDefault();
       resetDrawSession();
