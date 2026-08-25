@@ -467,6 +467,47 @@ export function retagDevicesOnSheetFloor(input: {
   return input.devices.map((device) => byId.get(device.id) ?? device);
 }
 
+export function copyPlacedDevicesToSheet(input: {
+  stencil: Stencil;
+  devices: readonly Device[];
+  sourceSheetId: string;
+  targetSheetId: string;
+  buildingFloor: number;
+}): Device[] {
+  const floor = requireBuildingFloor(input.buildingFloor);
+  const moving = placedDevicesOnSheet(input.devices, input.sourceSheetId)
+    .slice()
+    .sort((left, right) => {
+      if (left.seriesId !== right.seriesId) {
+        return left.seriesId.localeCompare(right.seriesId);
+      }
+      return left.sequence - right.sequence;
+    });
+  let next = [...input.devices];
+  for (const device of moving) {
+    if (device.placement.kind !== "placed") {
+      continue;
+    }
+    const series = requireSeries(input.stencil, device.seriesId);
+    const sequence = nextSequence(next, device.seriesId, floor);
+    next = [
+      ...next,
+      {
+        ...device,
+        id: newDeviceId(),
+        name: formatDeviceName(series, floor, sequence),
+        sequence,
+        buildingFloor: floor,
+        placement: {
+          ...device.placement,
+          sheetId: input.targetSheetId,
+        },
+      },
+    ];
+  }
+  return next;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

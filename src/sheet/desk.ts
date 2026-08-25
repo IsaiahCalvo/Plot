@@ -220,6 +220,7 @@ function sheetToolsHtml(input: {
       <label class="floor-field">Building floor
         <input data-building-floor type="number" min="1" step="1" inputmode="numeric" value="${input.sheet.buildingFloor}" />
       </label>
+      <button type="button" class="secondary" data-duplicate-sheet>Duplicate Sheet</button>
       <p class="floor-note">Tags use this building floor, not the page number.</p>
       ${renderDeskToolsHtml({
         tool: input.tool,

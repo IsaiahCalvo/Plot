@@ -12,6 +12,8 @@ Shop drawing app for Eastern DataComm. You author contractor sheets. You import 
 
 **Sheet**: one page with a company title block. Devices inherit this Sheet’s building floor, not the printed page number.
 
+**Duplicate Sheet**: ask building floor and bring-devices (default yes, remember). Copies are new Devices at the same spots, renamed from the new floor. Title block, Underlay, Notes, Markers, and Shapes on the copy become independent after the copy.
+
 **Template**: the paper size and company chrome a Sheet is born from. Version 1 is Arch D landscape, 36 by 24 inches, and the Eastern DataComm title block.
 
 **Viewport**: the drawing window inside the title-block frame. The Underlay, placed Devices, Shapes, and Markers sit here. Double-click enters it.

@@ -124,6 +124,7 @@ import type { ArcConstruction, Arrowheads, CircleConstruction, StrokeStyle } fro
 import type { Point as DrawPoint } from "./geom.ts";
 import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./resize.ts";
 import { apertureInches } from "./snap.ts";
+import { cloneSheetForDuplicate, devicesAfterDuplicate } from "./duplicate.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -243,11 +244,13 @@ export type PlotDocument = {
   readonly layers: readonly Layer[];
   readonly groups: readonly Group[];
   readonly selection: PlotSelection;
+  readonly duplicateBringDevices: boolean;
 };
 
 export type PlotAction =
   | { readonly type: "renameProject"; readonly name: string }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
+  | { readonly type: "duplicateSheet"; readonly sheetId: string; readonly buildingFloor: number; readonly bringDevices: boolean }
   | { readonly type: "setSheetBuildingFloor"; readonly sheetId: string; readonly buildingFloor: number }
   | { readonly type: "editTitleBlockField"; readonly sheetId: string; readonly edit: TitleBlockEdit }
   | ({ readonly type: "placeUnderlay"; readonly sheetId: string } & PlaceUnderlayInput)
@@ -346,6 +349,7 @@ export function createProject(input: { name: string; now?: Date }): PlotDocument
     layers: defaultLayers(),
     groups: [],
     selection: emptySelection(),
+    duplicateBringDevices: true,
   };
 }
 
@@ -917,6 +921,48 @@ function withSheetSelection(
   };
 }
 
+function sectionLetterOf(document: PlotDocument, sheetId: string): SectionLetter {
+  const section = document.sections.find((item) => item.sheets.some((sheet) => sheet.id === sheetId));
+  if (!section) {
+    throw new PlotDocumentError(`Sheet ${sheetId} is not in this Project`);
+  }
+  return section.letter;
+}
+
+function duplicateSheetOn(input: {
+  document: PlotDocument;
+  sheetId: string;
+  buildingFloor: number;
+  bringDevices: boolean;
+  now?: Date;
+}): PlotDocument {
+  const source = requireSheet(input.document, input.sheetId);
+  const buildingFloor = wrapDeviceError(() => requireBuildingFloor(input.buildingFloor));
+  const letter = sectionLetterOf(input.document, input.sheetId);
+  const id = nextSheetId(input.document, letter);
+  const sheet = cloneSheetForDuplicate({ source, id, buildingFloor });
+  const devices = wrapDeviceError(() =>
+    devicesAfterDuplicate({
+      stencil: input.document.stencil,
+      devices: input.document.devices,
+      sourceSheetId: source.id,
+      targetSheetId: id,
+      buildingFloor,
+      bringDevices: input.bringDevices,
+    }),
+  );
+  return pruneDocument({
+    ...input.document,
+    project: { ...input.document.project, updatedAt: nowIso(input.now) },
+    sections: input.document.sections.map((section) =>
+      section.letter === letter ? { ...section, sheets: [...section.sheets, sheet] } : section,
+    ),
+    devices,
+    duplicateBringDevices: input.bringDevices === true,
+    selection: emptySelection(),
+  });
+}
+
 function setSheetBuildingFloorOn(input: {
   document: PlotDocument;
   sheetId: string;
@@ -1086,6 +1132,14 @@ export function applyAction(input: {
         section: action.section,
         name: action.name,
         buildingFloor: action.buildingFloor,
+        now: input.now,
+      });
+    case "duplicateSheet":
+      return duplicateSheetOn({
+        document,
+        sheetId: action.sheetId,
+        buildingFloor: action.buildingFloor,
+        bringDevices: action.bringDevices,
         now: input.now,
       });
     case "setSheetBuildingFloor":
@@ -1394,6 +1448,16 @@ export function applyAction(input: {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseDuplicateBringDevices(value: unknown): boolean {
+  if (value === undefined) {
+    return true;
+  }
+  if (value !== true && value !== false) {
+    throw new PlotDocumentError("PLT Duplicate bring-devices choice is invalid");
+  }
+  return value;
 }
 
 function isSectionLetter(value: unknown): value is SectionLetter {
@@ -1783,6 +1847,7 @@ export function parsePlot(text: string): PlotDocument {
     layers,
     groups,
     selection: emptySelection(),
+    duplicateBringDevices: parseDuplicateBringDevices(raw.duplicateBringDevices),
   };
   const incoming = parseSelection(raw.selection);
   const selectedSheet = incoming.kind === "none" ? undefined : findSheet(parsed, incoming.sheetId);

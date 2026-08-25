@@ -962,6 +962,33 @@ body {
   box-shadow: 0 0 0 2px #8aa8c4;
 }
 
+.dialog .floor-field {
+  margin: 0 0 0.75rem;
+}
+
+.dialog .bring-devices {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.85rem;
+  font-size: 0.9rem;
+}
+
+.dialog .bring-devices input {
+  width: auto;
+  margin: 0;
+}
+
+.dialog .field-error {
+  margin: 0 0 0.75rem;
+}
+
+.sheet-tools [data-duplicate-sheet] {
+  flex: 0 0 auto;
+  padding: 0.3rem 0.55rem;
+  font-size: 0.78rem;
+}
+
 .stage {
   background: var(--paper);
 }
@@ -1788,6 +1815,19 @@ button.secondary {
 
   .dialog-actions button {
     flex: 1 1 8rem;
+  }
+
+  .sheet-tools [data-duplicate-sheet] {
+    flex: 1 1 8rem;
+  }
+
+  .dialog .floor-field {
+    width: 100%;
+  }
+
+  .dialog .floor-field input {
+    width: 100%;
+    max-width: 8rem;
   }
 
   .shape-text {

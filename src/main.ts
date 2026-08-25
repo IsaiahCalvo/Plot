@@ -7,6 +7,7 @@ import { cameraFor, bindDesk, renderDeskHtml } from "./sheet/desk.ts";
 import { finishDraw, isDrawTool, resetDrawSession, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml } from "./sheet/stencil.ts";
+import { nextDuplicateFloor, renderDuplicateDialogHtml, type DuplicatePrompt } from "./sheet/duplicate-ui.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
 
@@ -39,6 +40,7 @@ type AppState = {
   pendingMarkerPuff: boolean;
   deletePromptId: string | null;
   deletePromptIds: string[];
+  duplicatePrompt: DuplicatePrompt | null;
   newSheetFloor: number;
   tool: DeskTool;
   circleConstruction: CircleConstruction;
@@ -71,6 +73,7 @@ const state: AppState = {
   pendingMarkerPuff: false,
   deletePromptId: null,
   deletePromptIds: [],
+  duplicatePrompt: null,
   newSheetFloor: 1,
   tool: "select",
   circleConstruction: "radius",
@@ -209,6 +212,7 @@ function render(): void {
           mode: state.document.deviceDeleteMode,
         })
       : "";
+  const duplicateDialog = state.duplicatePrompt ? renderDuplicateDialogHtml(state.duplicatePrompt) : "";
 
   app.innerHTML = `
     <div class="app ${state.document ? "has-project" : ""} ${sheet ? "has-sheet" : ""}">
@@ -277,6 +281,7 @@ function render(): void {
         </main>
       </div>
       ${deleteDialog}
+      ${duplicateDialog}
     </div>
   `;
 
@@ -593,6 +598,44 @@ function bind(): void {
       render();
     }
   });
+
+  document.querySelector("[data-duplicate-sheet]")?.addEventListener("click", () => {
+    openDuplicatePrompt();
+  });
+  const duplicateFloor = document.querySelector("[data-duplicate-floor]");
+  if (duplicateFloor instanceof HTMLInputElement) {
+    duplicateFloor.addEventListener("input", () => {
+      if (state.duplicatePrompt) {
+        state.duplicatePrompt = { ...state.duplicatePrompt, buildingFloor: duplicateFloor.value, error: "" };
+      }
+    });
+  }
+  const duplicateBring = document.querySelector("[data-duplicate-bring]");
+  if (duplicateBring instanceof HTMLInputElement) {
+    duplicateBring.addEventListener("change", () => {
+      if (state.duplicatePrompt) {
+        state.duplicatePrompt = { ...state.duplicatePrompt, bringDevices: duplicateBring.checked, error: "" };
+      }
+    });
+  }
+  document.querySelector("#duplicate-sheet-form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void confirmDuplicate();
+  });
+  document.querySelector("#duplicate-sheet-form")?.addEventListener("keydown", (event) => {
+    if (event instanceof KeyboardEvent && event.key === "Escape") {
+      event.preventDefault();
+      closeDuplicatePrompt();
+    }
+  });
+  document.querySelector("[data-duplicate-cancel]")?.addEventListener("click", () => {
+    closeDuplicatePrompt();
+  });
+  document.querySelector("[data-duplicate-dialog]")?.addEventListener("click", (event) => {
+    if (event.target instanceof HTMLElement && event.target.dataset.duplicateDialog !== undefined) {
+      closeDuplicatePrompt();
+    }
+  });
 }
 
 function readField(id: string): string {
@@ -767,6 +810,111 @@ async function calibrateDrawingScale(input: CalibrateDrawingScaleInput): Promise
     setStatus(error instanceof Error ? error.message : "Could not set Drawing Scale", "error");
   }
   render();
+}
+
+function openDuplicatePrompt(): void {
+  const sheet = selectedSheet();
+  if (!state.document || !sheet) {
+    setStatus("Open a Sheet before you duplicate it", "error");
+    render();
+    return;
+  }
+  state.duplicatePrompt = {
+    sheetId: sheet.id,
+    sourceFloor: sheet.buildingFloor,
+    buildingFloor: String(nextDuplicateFloor(sheet.buildingFloor)),
+    bringDevices: state.document.duplicateBringDevices,
+    error: "",
+  };
+  render();
+  const floor = document.querySelector("[data-duplicate-floor]");
+  if (floor instanceof HTMLInputElement) {
+    floor.focus();
+    floor.select();
+  }
+}
+
+function closeDuplicatePrompt(): void {
+  state.duplicatePrompt = null;
+  render();
+}
+
+function readDuplicateFloor(value: string): number | null {
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    return null;
+  }
+  const floor = Number(trimmed);
+  if (!Number.isInteger(floor) || floor < 1) {
+    return null;
+  }
+  return floor;
+}
+
+async function confirmDuplicate(): Promise<void> {
+  if (state.busy || !state.document || !state.duplicatePrompt) {
+    return;
+  }
+  const prompt = state.duplicatePrompt;
+  const buildingFloor = readDuplicateFloor(prompt.buildingFloor);
+  if (buildingFloor === null) {
+    state.duplicatePrompt = {
+      ...prompt,
+      error: "Building floor must be a whole number of 1 or more",
+    };
+    render();
+    document.querySelector<HTMLInputElement>("[data-duplicate-floor]")?.focus();
+    return;
+  }
+  state.busy = true;
+  render();
+  try {
+    const next = applyAction({
+      document: state.document,
+      action: {
+        type: "duplicateSheet",
+        sheetId: prompt.sheetId,
+        buildingFloor,
+        bringDevices: prompt.bringDevices,
+      },
+    });
+    const sourceSection = state.document.sections.find((section) =>
+      section.sheets.some((sheet) => sheet.id === prompt.sheetId),
+    );
+    const created = sourceSection
+      ? next.sections.find((section) => section.letter === sourceSection.letter)?.sheets.at(-1)
+      : undefined;
+    state.document = next;
+    state.selectedSheetId = created?.id ?? state.selectedSheetId;
+    state.selectedDeviceId = null;
+    state.pendingMarkerNoteId = null;
+    state.duplicatePrompt = null;
+    state.focus = "sheet";
+    writeSession();
+    await persistOpen("Saved");
+    const copied = created
+      ? next.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === created.id)
+      : [];
+    setStatus(
+      created
+        ? prompt.bringDevices
+          ? `Duplicated ${prompt.sheetId} to ${created.id} · ${copied.map((device) => device.name).join(", ") || "no Devices"}`
+          : `Duplicated ${prompt.sheetId} to ${created.id} without Devices`
+        : "Sheet duplicated",
+    );
+  } catch (error) {
+    if (state.duplicatePrompt) {
+      state.duplicatePrompt = {
+        ...state.duplicatePrompt,
+        error: error instanceof Error ? error.message : "Could not duplicate that Sheet",
+      };
+    } else {
+      setStatus(error instanceof Error ? error.message : "Could not duplicate that Sheet", "error");
+    }
+  } finally {
+    state.busy = false;
+    render();
+  }
 }
 
 async function addSheet(section: SectionLetter): Promise<void> {
