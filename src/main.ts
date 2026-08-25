@@ -1481,18 +1481,24 @@ async function startPasteSchedule(): Promise<void> {
     return;
   }
   if (navigator.clipboard?.readText) {
+    let text = "";
     try {
-      const text = await navigator.clipboard.readText();
-      if (text.trim().length > 0) {
+      text = await navigator.clipboard.readText();
+    } catch {
+      // Fall through to the paste box when the clipboard is locked.
+    }
+    if (text.trim().length > 0) {
+      try {
         if (state.document.scheduleView === "patching") {
           await applyPatchingRows(parsePatchingTsv(text));
         } else {
           await applyScheduleRows(parseScheduleTsv(text));
         }
-        return;
+      } catch {
+        // applyScheduleRows already set clashPrompt or status.
       }
-    } catch {
-      // Fall through to the paste box when the clipboard is locked.
+      render();
+      return;
     }
   }
   state.pastePrompt = { error: "" };
