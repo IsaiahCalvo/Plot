@@ -227,6 +227,10 @@ function selectedSheet() {
 }
 
 function openSheet(id: string): void {
+  if (id !== state.selectedSheetId) {
+    clearNoteOrMarkerSelection();
+    state.pendingMarkerNoteId = null;
+  }
   state.selectedSheetId = id;
   state.focus = "sheet";
   closeChromeMenus();
@@ -707,6 +711,7 @@ function bind(): void {
       onPickBlock: (blockId) => {
         state.pendingBlockId = blockId;
         state.tool = "select";
+        state.pendingMarkerNoteId = null;
         resetDrawSession();
         if (blockId) {
           state.chrome = { ...state.chrome, stencil: false };
@@ -1861,6 +1866,16 @@ async function resizeNotes(widthIn: number, heightIn: number): Promise<void> {
     setStatus(error instanceof Error ? error.message : "Could not resize Notes", "error");
     render();
   }
+}
+
+function clearNoteOrMarkerSelection(): void {
+  if (!state.document || state.document.selection.kind === "none") {
+    return;
+  }
+  state.document = applyAction({
+    document: state.document,
+    action: { type: "selectNote", sheetId: state.document.selection.sheetId, noteId: null },
+  });
 }
 
 async function selectNote(noteId: string | null): Promise<void> {
