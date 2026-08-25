@@ -353,10 +353,10 @@ export function partialEraseOn(sheet: Sheet, input: { path: readonly Point[] }):
       continue;
     }
     carved = true;
-    for (const points of pieces) {
+    for (const [index, points] of pieces.entries()) {
       next.push({
         ...shape,
-        id: crypto.randomUUID(),
+        id: index === 0 ? shape.id : crypto.randomUUID(),
         geom: { kind: "pen", points },
       });
     }

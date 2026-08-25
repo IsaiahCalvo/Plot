@@ -100,7 +100,7 @@ import {
   type PickItem,
   type Point,
 } from "./select.ts";
-import { boxContains, deleteShapeOn, deviceBox, dropTestShapeOn, parseShapes, type Shape } from "./shapes.ts";
+import { deleteShapeOn, dropTestShapeOn, parseShapes, type Shape } from "./shapes.ts";
 import {
   bendShapeOn,
   drawArcOn,
@@ -1208,13 +1208,7 @@ function trimAtOn(input: { document: PlotDocument; sheet: Sheet; xIn: number; yI
       apertureIn,
     }),
   );
-  const onDevice = input.document.devices.some((device) => {
-    if (device.placement.kind !== "placed" || device.placement.sheetId !== input.sheet.id) {
-      return false;
-    }
-    return boxContains(deviceBox(device.placement), input.xIn, input.yIn);
-  });
-  if (onDevice || (deviceHit && !shapeHit)) {
+  if (deviceHit && !shapeHit) {
     throw new PlotDocumentError("Trim a vector Shape, not a Device");
   }
   if (!shapeHit) {
@@ -1566,9 +1560,11 @@ export function applyAction(input: {
         sheet: wrapDrawError(() => editShapeTextOn(sheet, action)),
       }));
     case "partialErase":
-      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => partialEraseOn(sheet, action)),
-      }));
+      return pruneDocument(
+        withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+          sheet: wrapDrawError(() => partialEraseOn(sheet, action)),
+        })),
+      );
     case "trimAt":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => trimAtOn({ document, sheet, xIn: action.xIn, yIn: action.yIn, zoom: action.zoom })),

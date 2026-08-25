@@ -1895,7 +1895,7 @@ function bindUnderlay(input: {
       eraseSwipe = null;
       if (path.length >= 2) {
         const travel = Math.hypot(path[path.length - 1]!.xIn - path[0]!.xIn, path[path.length - 1]!.yIn - path[0]!.yIn);
-        if (travel > 0.08 || path.length > 4) {
+        if (travel > 0.08) {
           input.onPartialErase?.(path);
           return;
         }

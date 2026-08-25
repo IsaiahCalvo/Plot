@@ -332,10 +332,9 @@ function splitCircleOrArc(geom: CircleGeom | ArcGeom, others: readonly Shape[], 
   let best = 0;
   let bestDist = Number.POSITIVE_INFINITY;
   pieces.forEach((piece, index) => {
-    const on = pointOnCircle(piece.cx, piece.cy, piece.r, (piece.startRad + piece.startRad + sweepCcw(piece.startRad, piece.endRad) / 2));
     const midRad = normalizeAngle(piece.startRad) + sweepCcw(piece.startRad, piece.endRad) / 2;
     const mid = pointOnCircle(piece.cx, piece.cy, piece.r, midRad);
-    const dist = Math.min(distance(point, mid), distance(point, on));
+    const dist = distance(point, mid);
     const radial = Math.abs(distance(point, { xIn: piece.cx, yIn: piece.cy }) - piece.r);
     const around = angleContains(piece.startRad, piece.endRad, Math.atan2(point.yIn - piece.cy, point.xIn - piece.cx));
     const score = around ? radial : dist + 0.5;
