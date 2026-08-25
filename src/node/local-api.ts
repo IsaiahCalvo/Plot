@@ -14,7 +14,10 @@ import {
   resolveUnderRoot,
   saveNewPlot,
   savePlot,
+  issuePlot,
+  inspectIssuePdf,
   assertSafeRelativeName,
+  type PrintScope,
 } from "../document/index.ts";
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
@@ -144,6 +147,30 @@ export function plotLocalApi(): Plugin {
             sendJson(res, 200, {
               path: path.relative(root, xlsxPath),
               bytesBase64: bytes.toString("base64"),
+            });
+            return;
+          }
+
+          if (req.method === "POST" && url === "/api/plots/issue") {
+            const body = await readJson(req);
+            if (!isRecord(body) || typeof body.jobFolder !== "string" || !("document" in body)) {
+              sendJson(res, 400, { error: "jobFolder and document are required" });
+              return;
+            }
+            const document = preparePlotForSave(parsePlot(JSON.stringify(body.document)));
+            const jobFolder = assertSafeRelativeName(body.jobFolder, "Job folder");
+            const fileName =
+              typeof body.fileName === "string" && body.fileName.trim().length > 0
+                ? assertSafeRelativeName(body.fileName, "File name")
+                : plotFileName(document.project.name).replace(/\.plt$/i, ".pdf");
+            const filePath = resolveUnderRoot(root, path.join(jobFolder, fileName.endsWith(".pdf") ? fileName : `${fileName}.pdf`));
+            const scope = isRecord(body.scope) ? (body.scope as PrintScope) : { kind: "all" as const };
+            const issuedPath = issuePlot({ document, path: filePath, scope });
+            const inspection = inspectIssuePdf(readFileSync(issuedPath));
+            sendJson(res, 200, {
+              path: path.relative(root, issuedPath),
+              pageCount: inspection.pageCount,
+              mediaBoxes: inspection.mediaBoxes,
             });
             return;
           }

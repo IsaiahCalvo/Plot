@@ -22,7 +22,9 @@ import {
   type Section,
   type SectionLetter,
   type TitleBlockEdit,
+  type PrintScope,
 } from "./document/model.ts";
+import { inspectIssuePdf, issueFileName, renderIssuePdf } from "./document/print.ts";
 import { isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
 import {
   isPatchingSheet,
@@ -52,6 +54,14 @@ import {
 } from "./sheet/schedule-ui.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
+import {
+  bindPrintDialog,
+  printPromptFrom,
+  renderPrintDialogHtml,
+  scopeFromPrompt,
+  styleFromPrompt,
+  type PrintPrompt,
+} from "./sheet/print-ui.ts";
 
 type JobsRootResponse = { jobsRoot: string };
 type JobsResponse = { jobFolders: string[] };
@@ -83,6 +93,7 @@ type AppState = {
   deletePromptId: string | null;
   deletePromptIds: string[];
   duplicatePrompt: DuplicatePrompt | null;
+  printPrompt: PrintPrompt | null;
   clashPrompt: ScheduleClashPrompt | null;
   pastePrompt: { error: string } | null;
   pendingScheduleRows: readonly ScheduleExcelRow[] | null;
@@ -120,6 +131,7 @@ const state: AppState = {
   deletePromptId: null,
   deletePromptIds: [],
   duplicatePrompt: null,
+  printPrompt: null,
   clashPrompt: null,
   pastePrompt: null,
   pendingScheduleRows: null,
@@ -263,12 +275,16 @@ function render(): void {
         })
       : "";
   const duplicateDialog = state.duplicatePrompt ? renderDuplicateDialogHtml(state.duplicatePrompt, state.busy) : "";
+  const printDialog = state.printPrompt ? renderPrintDialogHtml(state.printPrompt, state.busy) : "";
 
   app.innerHTML = `
     <div class="app ${state.document ? "has-project" : ""} ${sheet ? "has-sheet" : ""} ${state.document?.scheduleView ? "has-schedule" : ""}">
       <header class="topbar">
         <h1 class="brand">Plot</h1>
-        <p class="jobs-root">${escapeHtml(state.jobsRoot || "…")}</p>
+        <div class="topbar-actions">
+          <button type="button" class="topbar-print" id="print-set" ${!state.document || state.busy ? "disabled" : ""}>Print</button>
+          <p class="jobs-root">${escapeHtml(state.jobsRoot || "…")}</p>
+        </div>
       </header>
       <p class="banner" data-kind="${state.statusKind}" role="status">${escapeHtml(state.status)}</p>
       <div class="layout ${state.document ? "has-stencil" : ""}">
@@ -341,6 +357,7 @@ function render(): void {
       </div>
       ${deleteDialog}
       ${duplicateDialog}
+      ${printDialog}
       ${state.clashPrompt ? renderScheduleClashDialogHtml(state.clashPrompt) : ""}
       ${state.pastePrompt ? renderSchedulePasteDialogHtml(state.pastePrompt.error) : ""}
     </div>
@@ -390,6 +407,41 @@ function bind(): void {
   document.querySelector("#save-plot")?.addEventListener("click", () => {
     void persistOpen("Saved");
   });
+  document.querySelector("#print-set")?.addEventListener("click", () => {
+    openPrintPrompt();
+  });
+  if (state.printPrompt) {
+    bindPrintDialog({
+      root: document,
+      onChange: (patch) => {
+        if (!state.printPrompt) {
+          return;
+        }
+        state.printPrompt = { ...state.printPrompt, ...patch, error: "" };
+        const styleKeys = ["typePt", "rowHeightIn", "cellPaddingIn", "marginIn", "headerIn", "footerIn"] as const;
+        if (state.document && styleKeys.some((key) => key in patch)) {
+          try {
+            state.document = applyAction({
+              document: state.document,
+              action: { type: "setPatchingTableStyle", style: styleFromPrompt(state.printPrompt) },
+            });
+          } catch (error) {
+            state.printPrompt = {
+              ...state.printPrompt,
+              error: error instanceof Error ? error.message : "That Patching table style is invalid",
+            };
+          }
+        }
+        render();
+      },
+      onConfirm: () => {
+        void confirmPrint();
+      },
+      onCancel: () => {
+        closePrintPrompt();
+      },
+    });
+  }
   document.querySelectorAll<HTMLButtonElement>("[data-open-path]").forEach((button) => {
     button.addEventListener("click", () => {
       const filePath = button.dataset.openPath;
@@ -767,6 +819,11 @@ function bind(): void {
       closeDuplicatePrompt();
     }
   });
+  document.querySelector("[data-print-dialog]")?.addEventListener("click", (event) => {
+    if (event.target instanceof HTMLElement && event.target.dataset.printDialog !== undefined) {
+      closePrintPrompt();
+    }
+  });
 }
 
 function readField(id: string): string {
@@ -792,6 +849,77 @@ async function persistOpen(okPrefix: string): Promise<PlotResponse | null> {
   writeSession();
   setStatus(`${okPrefix} ${saved.path}`);
   return saved;
+}
+
+function openPrintPrompt(): void {
+  if (!state.document) {
+    setStatus("Create a Project or open a PLT before you Print", "error");
+    render();
+    return;
+  }
+  state.printPrompt = printPromptFrom(state.document);
+  render();
+}
+
+function closePrintPrompt(): void {
+  state.printPrompt = null;
+  render();
+}
+
+async function confirmPrint(): Promise<void> {
+  if (!state.document || !state.printPrompt) {
+    return;
+  }
+  const prompt = state.printPrompt;
+  try {
+    state.busy = true;
+    render();
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "setPatchingTableStyle", style: styleFromPrompt(prompt) },
+    });
+    const scope: PrintScope = scopeFromPrompt({
+      ...prompt,
+      pageCount: state.document ? printPromptFrom(state.document).pageCount : prompt.pageCount,
+    });
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "issueSet", scope },
+    });
+    const bytes = renderIssuePdf(state.document, scope);
+    const inspection = inspectIssuePdf(bytes);
+    const fileName = issueFileName(state.document.project.name);
+    downloadBytes(bytes, fileName, "application/pdf");
+    if (state.openPath) {
+      try {
+        const issued = await api<{ path: string; pageCount: number }>("/api/plots/issue", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            jobFolder: state.jobFolder,
+            fileName: state.openPath.replace(/\.plt$/i, ".pdf").split("/").pop(),
+            document: state.document,
+            scope,
+          }),
+        });
+        setStatus(`Issued ${issued.pageCount} Arch D Sheet${issued.pageCount === 1 ? "" : "s"} · ${issued.path}`);
+      } catch {
+        setStatus(`Issued ${inspection.pageCount} Arch D Sheet${inspection.pageCount === 1 ? "" : "s"} (download)`);
+      }
+    } else {
+      setStatus(`Issued ${inspection.pageCount} Arch D Sheet${inspection.pageCount === 1 ? "" : "s"} from the unsaved Project`);
+    }
+    state.printPrompt = null;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not Issue that PDF";
+    if (state.printPrompt) {
+      state.printPrompt = { ...state.printPrompt, error: message };
+    }
+    setStatus(message, "error");
+  } finally {
+    state.busy = false;
+    render();
+  }
 }
 
 function isTextField(field: string): field is TitleBlockTextField {
@@ -2371,6 +2499,11 @@ function bindGlobalKeys(): void {
     if (event.key === "Escape" && state.duplicatePrompt) {
       event.preventDefault();
       closeDuplicatePrompt();
+      return;
+    }
+    if (event.key === "Escape" && state.printPrompt) {
+      event.preventDefault();
+      closePrintPrompt();
       return;
     }
     if (event.key === "Escape" && state.clashPrompt) {

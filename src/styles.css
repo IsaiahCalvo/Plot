@@ -113,9 +113,30 @@ body {
   padding: 0.85rem 1.1rem;
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 0.35rem 1.25rem;
+}
+
+.topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.55rem 0.9rem;
+  min-width: 0;
+}
+
+.topbar-print {
+  background: #f4f1ea;
+  color: var(--header);
+  border-color: #f4f1ea;
+  padding: 0.32rem 0.75rem;
+  font-size: 0.86rem;
+}
+
+.topbar-print:disabled {
+  opacity: 0.45;
 }
 
 .brand {
@@ -1179,6 +1200,49 @@ body {
   margin: 0 0 0.75rem;
 }
 
+.print-dialog {
+  width: min(36rem, 100%);
+  max-height: min(90vh, 52rem);
+  overflow: auto;
+}
+
+.print-dialog fieldset {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin: 0 0 0.75rem;
+  padding: 0.55rem 0.7rem 0.7rem;
+  min-width: 0;
+}
+
+.print-dialog legend {
+  padding: 0 0.25rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.print-range,
+.print-style {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem 0.7rem;
+}
+
+.print-dialog label {
+  min-width: 0;
+}
+
+.print-dialog input[type="number"] {
+  width: 100%;
+}
+
+.print-preview {
+  margin: 0 0 0.7rem;
+  font-size: 0.88rem;
+  color: var(--ink);
+}
+
 .sheet-tools [data-duplicate-sheet] {
   flex: 0 0 auto;
   padding: 0.3rem 0.55rem;
@@ -2079,5 +2143,28 @@ button.secondary {
 
   .shape-text {
     padding: 3px 4px;
+  }
+
+  .topbar-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .topbar-print {
+    flex: 0 0 auto;
+  }
+
+  .print-dialog {
+    width: 100%;
+    max-height: 88vh;
+  }
+
+  .print-range,
+  .print-style {
+    grid-template-columns: 1fr;
+  }
+
+  .print-dialog .dialog-actions button {
+    flex: 1 1 8rem;
   }
 }

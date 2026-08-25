@@ -29,6 +29,9 @@ _Avoid_: job number, project number, proposal number, quote number, contract num
 
 **Sheet in Set**: `n of m` among Eastern DataComm-authored Sheets (covers, keys, legends, plans, typicals, details, schedules). Not transmittals, cut sheets, or outside attachments.
 
+**Issue**: printing the Project to one PDF of our Sheets, whole set or a page range. Every page is Arch D. Floor plans and Patching Schedule Sheets share that size. No mixed page sizes.
+_Avoid_: export (that is not a second format), mixed page sizes, letter paper.
+
 **PLT**: the self-contained Plot file (`.plt`). One job folder can hold more than one. It sits in the Visio slot in the job folder.
 
 **Underlay**: the architect or GC PDF or image sitting behind our work on a sheet. It is background, not the page.
