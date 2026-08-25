@@ -545,6 +545,8 @@ function bind(): void {
       getZoom: () => (state.selectedSheetId ? cameraFor(state.selectedSheetId).zoom : 1),
       onPickBlock: (blockId) => {
         state.pendingBlockId = blockId;
+        state.tool = "select";
+        resetDrawSession();
         setStatus(blockId ? "Tap the Viewport to drop that Block" : "");
         render();
       },
