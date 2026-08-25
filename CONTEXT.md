@@ -10,11 +10,11 @@ Shop drawing app for Eastern DataComm. You author contractor sheets. You import 
 
 **Section**: a lettered group of Sheets, copied from Schneider (A cover, B floor plans, C risers, and so on). v1 authors Section B and Schedules. Other letters exist as empty slots.
 
-**Sheet**: one page with a company title block.
+**Sheet**: one page with a company title block. Devices inherit this Sheet’s building floor, not the printed page number.
 
 **Template**: the paper size and company chrome a Sheet is born from. Version 1 is Arch D landscape, 36 by 24 inches, and the Eastern DataComm title block.
 
-**Viewport**: the drawing window inside the title-block frame. The Underlay sits here. Devices will live here later. Double-click enters it.
+**Viewport**: the drawing window inside the title-block frame. The Underlay and placed Devices sit here. Double-click enters it.
 
 **Drawing Scale**: how many inches on our paper represent how many feet in the building. It is a transform on Viewport contents only — never on paper inches or the title-block strip. The title-block field shows the real scale, or `None` until two points on the Underlay are calibrated to a typed length.
 
@@ -31,14 +31,28 @@ _Avoid_: job number, project number, proposal number, quote number, contract num
 
 **Underlay**: the architect or GC PDF or image sitting behind our work on a sheet. It is background, not the page.
 
-**Block**: a reusable master you place on a sheet (camera, device symbol, title graphic).
+**Block**: a reusable named drawing you drop (camera, door, switch). It has a drop point, a default size, and a Figure.
 
-**Stencil**: a library of blocks. Includes a Visio stencil file when we import one.
+**Stencil**: the library of Blocks in the left rail. Includes a Visio stencil file when we import one.
 
-**Shape**: the geometry inside a block. Not a synonym for block.
+**Shape**: the geometry inside a Block. Not a synonym for Block.
 
-**Device**: a placed block that belongs to a numbering series (for example cameras).
+**Figure**: the drawing on a Block. Version 1 ships placeholder Figures. Isaiah draws the real symbols later.
 
-**Schedule**: the table that stays in lockstep with devices, including Excel paste.
+**Device**: a numbered drop of a Block. It can sit on a Sheet, or only on the Schedule until placed (Unplaced). Plan and Schedule are the same object.
+
+**Unplaced**: a Device that exists on the Schedule with no Viewport location.
+
+**Category**: a named bucket (Cameras, Doors). It holds Blocks and Series. It can be marked IP. IP is a yes-or-no on the Category or a solo Block, not a product catalog.
+
+**Series**: a name recipe. Pieces that stay put, pieces that follow building floor, and a 01/02/03 index. Many Blocks can share one Series.
+
+**Tag**: the Device identity. The plan label in version 1 shows only the Device name.
+
+**Cable**: reserved on the Device. Not drawn in version 1.
+
+**Typical**: reserved on the Device. Not drawn in version 1.
+
+**Schedule**: the table that stays in lockstep with Devices, including Excel paste.
 
 _Avoid_: drawing (too vague), annotation (that is Survey), pin (that is Walkthrough), takeoff (that is measuring).

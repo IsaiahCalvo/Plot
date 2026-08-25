@@ -30,6 +30,19 @@ import {
   type UnderlayPlacement,
   type UnderlaySource,
 } from "./underlay.ts";
+import {
+  createUnplacedDeviceOn,
+  deleteDeviceOn,
+  dropDeviceOn,
+  emptyDeviceCatalog,
+  isDeviceDeleteMode,
+  parseDeviceCatalog,
+  requireBuildingFloor,
+  retagDevicesOnSheetFloor,
+  type Device,
+  type DeviceDeleteMode,
+  type Stencil,
+} from "./device.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -38,6 +51,17 @@ export const PLOT_EXTENSION = ".plt" as const;
 export type { Sheet, SheetKind, TitleBlock, TitleBlockEdit, Viewport, RevisionRow } from "./sheet.ts";
 export type { Underlay, UnderlayKind, UnderlayPageScale, UnderlayPlacement, UnderlaySource, UnderlaySourceUnit } from "./underlay.ts";
 export type { CalibrateDrawingScaleInput, ScaleApplyScope, ScalePoint } from "./scale.ts";
+export type {
+  Block,
+  Category,
+  Device,
+  DeviceDeleteMode,
+  DevicePlacement,
+  FigureId,
+  Series,
+  SeriesPiece,
+  Stencil,
+} from "./device.ts";
 
 export const SECTION_LETTERS = [
   "A",
@@ -117,15 +141,22 @@ export type PlotDocument = {
   readonly version: typeof PLOT_VERSION;
   readonly project: Project;
   readonly sections: readonly Section[];
+  readonly stencil: Stencil;
+  readonly devices: readonly Device[];
+  readonly deviceDeleteMode: DeviceDeleteMode;
 };
 
 export type PlotAction =
   | { readonly type: "renameProject"; readonly name: string }
-  | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string }
+  | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
+  | { readonly type: "setSheetBuildingFloor"; readonly sheetId: string; readonly buildingFloor: number }
   | { readonly type: "editTitleBlockField"; readonly sheetId: string; readonly edit: TitleBlockEdit }
   | ({ readonly type: "placeUnderlay"; readonly sheetId: string } & PlaceUnderlayInput)
   | { readonly type: "nudgeUnderlay"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
-  | ({ readonly type: "calibrateDrawingScale"; readonly sheetId: string } & CalibrateDrawingScaleInput);
+  | ({ readonly type: "calibrateDrawingScale"; readonly sheetId: string } & CalibrateDrawingScaleInput)
+  | { readonly type: "dropDevice"; readonly sheetId: string; readonly blockId: string; readonly xIn: number; readonly yIn: number }
+  | { readonly type: "createUnplacedDevice"; readonly blockId: string; readonly buildingFloor?: number }
+  | { readonly type: "deleteDevice"; readonly deviceId: string; readonly mode?: DeviceDeleteMode };
 
 export class PlotDocumentError extends Error {
   readonly name = "PlotDocumentError";
@@ -154,6 +185,7 @@ export function emptySections(): Section[] {
 export function createProject(input: { name: string; now?: Date }): PlotDocument {
   const name = requireProjectName(input.name);
   const timestamp = nowIso(input.now);
+  const catalog = emptyDeviceCatalog();
   return {
     kind: PLOT_KIND,
     version: PLOT_VERSION,
@@ -164,6 +196,9 @@ export function createProject(input: { name: string; now?: Date }): PlotDocument
       updatedAt: timestamp,
     },
     sections: emptySections(),
+    stencil: catalog.stencil,
+    devices: catalog.devices,
+    deviceDeleteMode: catalog.deviceDeleteMode,
   };
 }
 
@@ -190,11 +225,18 @@ function createSheetOn(input: {
   document: PlotDocument;
   section: SectionLetter;
   name?: string;
+  buildingFloor?: number;
   now?: Date;
 }): PlotDocument {
   const { document, section: letter } = input;
   if (!isSectionLetter(letter)) {
     throw new PlotDocumentError(`Unknown Section: ${letter}`);
+  }
+  let buildingFloor = 1;
+  try {
+    buildingFloor = requireBuildingFloor(input.buildingFloor ?? 1);
+  } catch (error) {
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Building floor is invalid");
   }
   const id = nextSheetId(document, letter);
   const drawingTitle = input.name?.trim() ? input.name.trim() : `Sheet ${id}`;
@@ -209,6 +251,7 @@ function createSheetOn(input: {
       template: EDC_ARCH_D_TEMPLATE,
     }),
     viewport: emptyViewport(),
+    buildingFloor,
   };
   return {
     ...document,
@@ -386,6 +429,110 @@ function calibrateDrawingScaleOn(input: {
   return next;
 }
 
+function withDevices(
+  document: PlotDocument,
+  devices: readonly Device[],
+  now?: Date,
+  extra?: { deviceDeleteMode?: DeviceDeleteMode },
+): PlotDocument {
+  return {
+    ...document,
+    project: { ...document.project, updatedAt: nowIso(now) },
+    devices,
+    deviceDeleteMode: extra?.deviceDeleteMode ?? document.deviceDeleteMode,
+  };
+}
+
+function wrapDeviceError<T>(work: () => T): T {
+  try {
+    return work();
+  } catch (error) {
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Device action failed");
+  }
+}
+
+function setSheetBuildingFloorOn(input: {
+  document: PlotDocument;
+  sheetId: string;
+  buildingFloor: number;
+  now?: Date;
+}): PlotDocument {
+  const current = requireSheet(input.document, input.sheetId);
+  const buildingFloor = wrapDeviceError(() => requireBuildingFloor(input.buildingFloor));
+  const devices = wrapDeviceError(() =>
+    retagDevicesOnSheetFloor({
+      stencil: input.document.stencil,
+      devices: input.document.devices,
+      sheetId: input.sheetId,
+      buildingFloor,
+    }),
+  );
+  return {
+    ...updateSheet(input.document, input.sheetId, { ...current, buildingFloor }, input.now),
+    devices,
+  };
+}
+
+function dropDeviceActionOn(input: {
+  document: PlotDocument;
+  sheetId: string;
+  blockId: string;
+  xIn: number;
+  yIn: number;
+  now?: Date;
+}): PlotDocument {
+  const sheet = requireSheet(input.document, input.sheetId);
+  const devices = wrapDeviceError(() =>
+    dropDeviceOn({
+      stencil: input.document.stencil,
+      devices: input.document.devices,
+      sheet,
+      blockId: input.blockId,
+      xIn: input.xIn,
+      yIn: input.yIn,
+    }),
+  );
+  return withDevices(input.document, devices, input.now);
+}
+
+function createUnplacedDeviceActionOn(input: {
+  document: PlotDocument;
+  blockId: string;
+  buildingFloor?: number;
+  now?: Date;
+}): PlotDocument {
+  const devices = wrapDeviceError(() =>
+    createUnplacedDeviceOn({
+      stencil: input.document.stencil,
+      devices: input.document.devices,
+      blockId: input.blockId,
+      buildingFloor: input.buildingFloor ?? 1,
+    }),
+  );
+  return withDevices(input.document, devices, input.now);
+}
+
+function deleteDeviceActionOn(input: {
+  document: PlotDocument;
+  deviceId: string;
+  mode?: DeviceDeleteMode;
+  now?: Date;
+}): PlotDocument {
+  const mode = input.mode ?? input.document.deviceDeleteMode;
+  if (!isDeviceDeleteMode(mode)) {
+    throw new PlotDocumentError("Delete must choose resequence or leave a gap");
+  }
+  const result = wrapDeviceError(() =>
+    deleteDeviceOn({
+      stencil: input.document.stencil,
+      devices: input.document.devices,
+      deviceId: input.deviceId,
+      mode,
+    }),
+  );
+  return withDevices(input.document, result.devices, input.now, { deviceDeleteMode: result.mode });
+}
+
 function applyTitleBlockEdit(titleBlock: TitleBlock, edit: TitleBlockEdit): TitleBlock {
   switch (edit.field) {
     case "forRecord":
@@ -428,6 +575,37 @@ export function applyAction(input: {
         document,
         section: action.section,
         name: action.name,
+        buildingFloor: action.buildingFloor,
+        now: input.now,
+      });
+    case "setSheetBuildingFloor":
+      return setSheetBuildingFloorOn({
+        document,
+        sheetId: action.sheetId,
+        buildingFloor: action.buildingFloor,
+        now: input.now,
+      });
+    case "dropDevice":
+      return dropDeviceActionOn({
+        document,
+        sheetId: action.sheetId,
+        blockId: action.blockId,
+        xIn: action.xIn,
+        yIn: action.yIn,
+        now: input.now,
+      });
+    case "createUnplacedDevice":
+      return createUnplacedDeviceActionOn({
+        document,
+        blockId: action.blockId,
+        buildingFloor: action.buildingFloor,
+        now: input.now,
+      });
+    case "deleteDevice":
+      return deleteDeviceActionOn({
+        document,
+        deviceId: action.deviceId,
+        mode: action.mode,
         now: input.now,
       });
     case "editTitleBlockField":
@@ -662,6 +840,13 @@ function parseSheet(value: unknown, projectName: string): Sheet {
       heightIn: paperRecord?.heightIn === 24 ? (24 as const) : ARCH_D_PAPER.heightIn,
     },
   };
+  let buildingFloor = 1;
+  if (value.buildingFloor !== undefined) {
+    if (typeof value.buildingFloor !== "number" || !Number.isInteger(value.buildingFloor) || value.buildingFloor < 1) {
+      throw new PlotDocumentError("PLT building floor is invalid");
+    }
+    buildingFloor = value.buildingFloor;
+  }
   return {
     id: value.id,
     name: value.name,
@@ -669,6 +854,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     template,
     titleBlock: parseTitleBlock(value.titleBlock, { projectName, drawingTitle: value.name }),
     viewport: parseViewport(value.viewport),
+    buildingFloor,
   };
 }
 
@@ -725,11 +911,20 @@ export function parsePlot(text: string): PlotDocument {
   if (!Array.isArray(raw.sections)) {
     throw new PlotDocumentError("PLT is missing Sections");
   }
+  let catalog;
+  try {
+    catalog = parseDeviceCatalog(raw);
+  } catch (error) {
+    throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Devices are invalid");
+  }
   return {
     kind: PLOT_KIND,
     version: PLOT_VERSION,
     project: { id, name, createdAt, updatedAt },
     sections: withEmptySlots(raw.sections.map((section) => parseSection(section, name))),
+    stencil: catalog.stencil,
+    devices: catalog.devices,
+    deviceDeleteMode: catalog.deviceDeleteMode,
   };
 }
 

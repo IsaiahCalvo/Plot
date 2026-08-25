@@ -1,0 +1,651 @@
+import { pageScaleOf } from "./scale.ts";
+import { viewportBoxInches, type Sheet } from "./sheet.ts";
+
+export const DEVICE_DELETE_MODES = ["resequence", "gap"] as const;
+export type DeviceDeleteMode = (typeof DEVICE_DELETE_MODES)[number];
+
+export const FIGURE_IDS = [
+  "camera",
+  "cardReader",
+  "door",
+  "contact",
+  "motion",
+  "button",
+  "acp",
+  "intercom",
+  "switch",
+  "wap",
+] as const;
+export type FigureId = (typeof FIGURE_IDS)[number];
+
+export type SeriesPiece =
+  | { readonly kind: "text"; readonly value: string }
+  | { readonly kind: "floor" }
+  | { readonly kind: "sequence"; readonly width: number };
+
+export type Series = {
+  readonly id: string;
+  readonly name: string;
+  readonly pieces: readonly SeriesPiece[];
+};
+
+export type Category = {
+  readonly id: string;
+  readonly name: string;
+  readonly ip: boolean;
+  readonly defaultSeriesId: string;
+  readonly seriesIds: readonly string[];
+};
+
+export type Block = {
+  readonly id: string;
+  readonly name: string;
+  readonly categoryId: string | null;
+  readonly seriesId: string;
+  readonly ip: boolean | null;
+  readonly defaultWidthIn: number;
+  readonly defaultHeightIn: number;
+  readonly figure: FigureId;
+};
+
+export type DevicePlacement =
+  | {
+      readonly kind: "placed";
+      readonly sheetId: string;
+      readonly xIn: number;
+      readonly yIn: number;
+      readonly widthIn: number;
+      readonly heightIn: number;
+    }
+  | { readonly kind: "unplaced" };
+
+export type Device = {
+  readonly id: string;
+  readonly blockId: string;
+  readonly seriesId: string;
+  readonly name: string;
+  readonly sequence: number;
+  readonly buildingFloor: number;
+  readonly placement: DevicePlacement;
+  readonly cable: null;
+  readonly typical: null;
+};
+
+export type Stencil = {
+  readonly categories: readonly Category[];
+  readonly series: readonly Series[];
+  readonly blocks: readonly Block[];
+};
+
+export type DeviceCatalog = {
+  readonly stencil: Stencil;
+  readonly devices: readonly Device[];
+  readonly deviceDeleteMode: DeviceDeleteMode;
+};
+
+export const UNSCALED_DROP_IN = 0.38;
+
+const WORLD_DEFAULT_IN = 12;
+
+function textPiece(value: string): SeriesPiece {
+  return { kind: "text", value };
+}
+
+function floorPiece(): SeriesPiece {
+  return { kind: "floor" };
+}
+
+function sequencePiece(width = 2): SeriesPiece {
+  return { kind: "sequence", width };
+}
+
+function defaultSeries(id: string, prefix: string): Series {
+  return {
+    id,
+    name: prefix,
+    pieces: [textPiece(prefix), floorPiece(), sequencePiece(2)],
+  };
+}
+
+function defaultCategory(input: {
+  id: string;
+  name: string;
+  ip: boolean;
+  seriesIds: readonly string[];
+}): Category {
+  return {
+    id: input.id,
+    name: input.name,
+    ip: input.ip,
+    defaultSeriesId: input.seriesIds[0] ?? input.id,
+    seriesIds: input.seriesIds,
+  };
+}
+
+function defaultBlock(input: {
+  id: string;
+  name: string;
+  categoryId: string;
+  seriesId: string;
+  figure: FigureId;
+}): Block {
+  return {
+    id: input.id,
+    name: input.name,
+    categoryId: input.categoryId,
+    seriesId: input.seriesId,
+    ip: null,
+    defaultWidthIn: WORLD_DEFAULT_IN,
+    defaultHeightIn: WORLD_DEFAULT_IN,
+    figure: input.figure,
+  };
+}
+
+export function defaultStencil(): Stencil {
+  return {
+    categories: [
+      defaultCategory({ id: "cameras", name: "Cameras", ip: true, seriesIds: ["series-c"] }),
+      defaultCategory({
+        id: "doors",
+        name: "Doors",
+        ip: false,
+        seriesIds: ["series-d", "series-dc", "series-cr"],
+      }),
+      defaultCategory({ id: "motions", name: "Motions", ip: false, seriesIds: ["series-md"] }),
+      defaultCategory({ id: "buttons", name: "Buttons", ip: false, seriesIds: ["series-pb"] }),
+      defaultCategory({ id: "acp", name: "ACP", ip: true, seriesIds: ["series-acp"] }),
+      defaultCategory({ id: "intercoms", name: "Intercoms", ip: true, seriesIds: ["series-ic"] }),
+      defaultCategory({ id: "switches", name: "Switches", ip: true, seriesIds: ["series-sw"] }),
+      defaultCategory({ id: "waps", name: "WAPs", ip: true, seriesIds: ["series-wap"] }),
+    ],
+    series: [
+      defaultSeries("series-c", "C"),
+      defaultSeries("series-cr", "CR"),
+      defaultSeries("series-d", "D"),
+      defaultSeries("series-dc", "DC"),
+      defaultSeries("series-md", "MD"),
+      defaultSeries("series-pb", "PB"),
+      defaultSeries("series-acp", "ACP"),
+      defaultSeries("series-ic", "IC"),
+      defaultSeries("series-sw", "SW"),
+      defaultSeries("series-wap", "WAP"),
+    ],
+    blocks: [
+      defaultBlock({ id: "block-c", name: "C", categoryId: "cameras", seriesId: "series-c", figure: "camera" }),
+      defaultBlock({ id: "block-cr", name: "CR", categoryId: "doors", seriesId: "series-cr", figure: "cardReader" }),
+      defaultBlock({ id: "block-d", name: "D", categoryId: "doors", seriesId: "series-d", figure: "door" }),
+      defaultBlock({ id: "block-dc", name: "DC", categoryId: "doors", seriesId: "series-dc", figure: "contact" }),
+      defaultBlock({ id: "block-md", name: "MD", categoryId: "motions", seriesId: "series-md", figure: "motion" }),
+      defaultBlock({ id: "block-pb", name: "PB", categoryId: "buttons", seriesId: "series-pb", figure: "button" }),
+      defaultBlock({ id: "block-acp", name: "ACP", categoryId: "acp", seriesId: "series-acp", figure: "acp" }),
+      defaultBlock({ id: "block-ic", name: "IC", categoryId: "intercoms", seriesId: "series-ic", figure: "intercom" }),
+      defaultBlock({
+        id: "block-sw",
+        name: "Switch",
+        categoryId: "switches",
+        seriesId: "series-sw",
+        figure: "switch",
+      }),
+      defaultBlock({ id: "block-wap", name: "WAP", categoryId: "waps", seriesId: "series-wap", figure: "wap" }),
+    ],
+  };
+}
+
+export function emptyDeviceCatalog(): DeviceCatalog {
+  return {
+    stencil: defaultStencil(),
+    devices: [],
+    deviceDeleteMode: "resequence",
+  };
+}
+
+export function findCategory(stencil: Stencil, categoryId: string): Category | undefined {
+  return stencil.categories.find((category) => category.id === categoryId);
+}
+
+export function findSeries(stencil: Stencil, seriesId: string): Series | undefined {
+  return stencil.series.find((series) => series.id === seriesId);
+}
+
+export function findBlock(stencil: Stencil, blockId: string): Block | undefined {
+  return stencil.blocks.find((block) => block.id === blockId);
+}
+
+export function requireCategory(stencil: Stencil, categoryId: string): Category {
+  const category = findCategory(stencil, categoryId);
+  if (!category) {
+    throw new Error(`Category ${categoryId} is not in this Stencil`);
+  }
+  return category;
+}
+
+export function requireSeries(stencil: Stencil, seriesId: string): Series {
+  const series = findSeries(stencil, seriesId);
+  if (!series) {
+    throw new Error(`Series ${seriesId} is not in this Stencil`);
+  }
+  return series;
+}
+
+export function requireBlock(stencil: Stencil, blockId: string): Block {
+  const block = findBlock(stencil, blockId);
+  if (!block) {
+    throw new Error(`Block ${blockId} is not in this Stencil`);
+  }
+  return block;
+}
+
+export function categoryOfBlock(stencil: Stencil, block: Block): Category | null {
+  return block.categoryId ? findCategory(stencil, block.categoryId) ?? null : null;
+}
+
+export function isIpBlock(stencil: Stencil, block: Block): boolean {
+  const category = categoryOfBlock(stencil, block);
+  if (category) {
+    return category.ip;
+  }
+  return block.ip === true;
+}
+
+export function isIpDevice(stencil: Stencil, device: Device): boolean {
+  const block = findBlock(stencil, device.blockId);
+  return block ? isIpBlock(stencil, block) : false;
+}
+
+export function formatDeviceName(series: Series, buildingFloor: number, sequence: number): string {
+  return series.pieces
+    .map((piece) => {
+      if (piece.kind === "text") {
+        return piece.value;
+      }
+      if (piece.kind === "floor") {
+        return String(buildingFloor);
+      }
+      return String(sequence).padStart(piece.width, "0");
+    })
+    .join("-");
+}
+
+export function devicesOfSeriesOnFloor(
+  devices: readonly Device[],
+  seriesId: string,
+  buildingFloor: number,
+): Device[] {
+  return devices.filter((device) => device.seriesId === seriesId && device.buildingFloor === buildingFloor);
+}
+
+export function nextSequence(devices: readonly Device[], seriesId: string, buildingFloor: number): number {
+  const used = devicesOfSeriesOnFloor(devices, seriesId, buildingFloor).map((device) => device.sequence);
+  return used.length === 0 ? 1 : Math.max(...used) + 1;
+}
+
+export function planLabelOf(device: Device): string {
+  return device.name;
+}
+
+export function placedDevicesOnSheet(devices: readonly Device[], sheetId: string): Device[] {
+  return devices.filter(
+    (device) => device.placement.kind === "placed" && device.placement.sheetId === sheetId,
+  );
+}
+
+export function unplacedDevices(devices: readonly Device[]): Device[] {
+  return devices.filter((device) => device.placement.kind === "unplaced");
+}
+
+export function dropSizeInches(block: Block, sheet: Sheet): { widthIn: number; heightIn: number } {
+  const underlay = sheet.viewport.underlay;
+  const scale = underlay ? pageScaleOf(underlay) : null;
+  if (scale) {
+    return {
+      widthIn: block.defaultWidthIn * scale.paperInPerWorldIn,
+      heightIn: block.defaultHeightIn * scale.paperInPerWorldIn,
+    };
+  }
+  return { widthIn: UNSCALED_DROP_IN, heightIn: UNSCALED_DROP_IN };
+}
+
+export function requireBuildingFloor(value: number): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
+    throw new Error("Building floor must be a whole number of 1 or more");
+  }
+  return value;
+}
+
+export function requireViewportPoint(sheet: Sheet, xIn: number, yIn: number): { xIn: number; yIn: number } {
+  if (typeof xIn !== "number" || !Number.isFinite(xIn) || typeof yIn !== "number" || !Number.isFinite(yIn)) {
+    throw new Error("Drop the Device in the Viewport");
+  }
+  const box = viewportBoxInches(sheet);
+  if (xIn < 0 || yIn < 0 || xIn > box.w || yIn > box.h) {
+    throw new Error("Drop the Device in the Viewport");
+  }
+  return { xIn, yIn };
+}
+
+function newDeviceId(): string {
+  return crypto.randomUUID();
+}
+
+function namedDevice(input: {
+  stencil: Stencil;
+  devices: readonly Device[];
+  block: Block;
+  buildingFloor: number;
+  placement: DevicePlacement;
+}): Device {
+  const series = requireSeries(input.stencil, input.block.seriesId);
+  const sequence = nextSequence(input.devices, series.id, input.buildingFloor);
+  return {
+    id: newDeviceId(),
+    blockId: input.block.id,
+    seriesId: series.id,
+    name: formatDeviceName(series, input.buildingFloor, sequence),
+    sequence,
+    buildingFloor: input.buildingFloor,
+    placement: input.placement,
+    cable: null,
+    typical: null,
+  };
+}
+
+export function dropDeviceOn(input: {
+  stencil: Stencil;
+  devices: readonly Device[];
+  sheet: Sheet;
+  blockId: string;
+  xIn: number;
+  yIn: number;
+}): Device[] {
+  const block = requireBlock(input.stencil, input.blockId);
+  const point = requireViewportPoint(input.sheet, input.xIn, input.yIn);
+  const size = dropSizeInches(block, input.sheet);
+  const device = namedDevice({
+    stencil: input.stencil,
+    devices: input.devices,
+    block,
+    buildingFloor: input.sheet.buildingFloor,
+    placement: {
+      kind: "placed",
+      sheetId: input.sheet.id,
+      xIn: point.xIn,
+      yIn: point.yIn,
+      widthIn: size.widthIn,
+      heightIn: size.heightIn,
+    },
+  });
+  return [...input.devices, device];
+}
+
+export function createUnplacedDeviceOn(input: {
+  stencil: Stencil;
+  devices: readonly Device[];
+  blockId: string;
+  buildingFloor: number;
+}): Device[] {
+  const block = requireBlock(input.stencil, input.blockId);
+  const device = namedDevice({
+    stencil: input.stencil,
+    devices: input.devices,
+    block,
+    buildingFloor: requireBuildingFloor(input.buildingFloor),
+    placement: { kind: "unplaced" },
+  });
+  return [...input.devices, device];
+}
+
+function retag(device: Device, series: Series): Device {
+  return {
+    ...device,
+    name: formatDeviceName(series, device.buildingFloor, device.sequence),
+  };
+}
+
+export function deleteDeviceOn(input: {
+  stencil: Stencil;
+  devices: readonly Device[];
+  deviceId: string;
+  mode: DeviceDeleteMode;
+}): { devices: Device[]; mode: DeviceDeleteMode } {
+  const current = input.devices.find((device) => device.id === input.deviceId);
+  if (!current) {
+    throw new Error("That Device is not in this Project");
+  }
+  const remaining = input.devices.filter((device) => device.id !== input.deviceId);
+  if (input.mode === "gap") {
+    return { devices: remaining, mode: "gap" };
+  }
+  const series = requireSeries(input.stencil, current.seriesId);
+  const siblings = devicesOfSeriesOnFloor(remaining, current.seriesId, current.buildingFloor)
+    .filter((device) => device.sequence > current.sequence)
+    .sort((left, right) => left.sequence - right.sequence);
+  const shifted = new Map<string, Device>();
+  for (const sibling of siblings) {
+    const next = retag({ ...sibling, sequence: sibling.sequence - 1 }, series);
+    shifted.set(sibling.id, next);
+  }
+  return {
+    devices: remaining.map((device) => shifted.get(device.id) ?? device),
+    mode: "resequence",
+  };
+}
+
+export function retagDevicesOnSheetFloor(input: {
+  stencil: Stencil;
+  devices: readonly Device[];
+  sheetId: string;
+  buildingFloor: number;
+}): Device[] {
+  const floor = requireBuildingFloor(input.buildingFloor);
+  const moving = placedDevicesOnSheet(input.devices, input.sheetId);
+  if (moving.length === 0) {
+    return [...input.devices];
+  }
+  const staying = input.devices.filter(
+    (device) => !(device.placement.kind === "placed" && device.placement.sheetId === input.sheetId),
+  );
+  const bySeries = new Map<string, Device[]>();
+  for (const device of moving) {
+    const list = bySeries.get(device.seriesId) ?? [];
+    list.push(device);
+    bySeries.set(device.seriesId, list);
+  }
+  const renamed: Device[] = [];
+  for (const [seriesId, group] of bySeries) {
+    const series = requireSeries(input.stencil, seriesId);
+    const ordered = [...group].sort((left, right) => left.sequence - right.sequence);
+    let next = nextSequence(staying.concat(renamed), seriesId, floor);
+    for (const device of ordered) {
+      renamed.push(retag({ ...device, buildingFloor: floor, sequence: next }, series));
+      next += 1;
+    }
+  }
+  const byId = new Map(renamed.map((device) => [device.id, device]));
+  return input.devices.map((device) => byId.get(device.id) ?? device);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function requireString(value: unknown, label: string): string {
+  if (typeof value !== "string" || value.length === 0) {
+    throw new Error(`${label} is invalid`);
+  }
+  return value;
+}
+
+function requireNumber(value: unknown, label: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new Error(`${label} is invalid`);
+  }
+  return value;
+}
+
+function parsePiece(value: unknown): SeriesPiece {
+  if (!isRecord(value) || typeof value.kind !== "string") {
+    throw new Error("PLT Series piece is invalid");
+  }
+  if (value.kind === "text") {
+    return { kind: "text", value: requireString(value.value, "Series text") };
+  }
+  if (value.kind === "floor") {
+    return { kind: "floor" };
+  }
+  if (value.kind === "sequence") {
+    const width = requireNumber(value.width, "Series sequence width");
+    if (!Number.isInteger(width) || width < 1 || width > 6) {
+      throw new Error("Series sequence width is invalid");
+    }
+    return { kind: "sequence", width };
+  }
+  throw new Error("PLT Series piece is invalid");
+}
+
+function parseSeries(value: unknown): Series {
+  if (!isRecord(value)) {
+    throw new Error("PLT Series is invalid");
+  }
+  if (!Array.isArray(value.pieces)) {
+    throw new Error("PLT Series is missing pieces");
+  }
+  return {
+    id: requireString(value.id, "Series id"),
+    name: requireString(value.name, "Series name"),
+    pieces: value.pieces.map(parsePiece),
+  };
+}
+
+function parseCategory(value: unknown): Category {
+  if (!isRecord(value)) {
+    throw new Error("PLT Category is invalid");
+  }
+  if (!Array.isArray(value.seriesIds) || value.seriesIds.some((id) => typeof id !== "string")) {
+    throw new Error("PLT Category Series list is invalid");
+  }
+  return {
+    id: requireString(value.id, "Category id"),
+    name: requireString(value.name, "Category name"),
+    ip: value.ip === true,
+    defaultSeriesId: requireString(value.defaultSeriesId, "Category default Series"),
+    seriesIds: value.seriesIds,
+  };
+}
+
+function parseFigure(value: unknown): FigureId {
+  if (typeof value === "string" && (FIGURE_IDS as readonly string[]).includes(value)) {
+    return value as FigureId;
+  }
+  throw new Error("PLT Block Figure is invalid");
+}
+
+function parseBlock(value: unknown): Block {
+  if (!isRecord(value)) {
+    throw new Error("PLT Block is invalid");
+  }
+  const width = requireNumber(value.defaultWidthIn, "Block default width");
+  const height = requireNumber(value.defaultHeightIn, "Block default height");
+  if (width <= 0 || height <= 0) {
+    throw new Error("Block default size must be greater than zero");
+  }
+  return {
+    id: requireString(value.id, "Block id"),
+    name: requireString(value.name, "Block name"),
+    categoryId: value.categoryId === null || value.categoryId === undefined ? null : requireString(value.categoryId, "Block Category"),
+    seriesId: requireString(value.seriesId, "Block Series"),
+    ip: value.ip === true ? true : value.ip === false ? false : null,
+    defaultWidthIn: width,
+    defaultHeightIn: height,
+    figure: parseFigure(value.figure),
+  };
+}
+
+function parsePlacement(value: unknown): DevicePlacement {
+  if (!isRecord(value) || typeof value.kind !== "string") {
+    throw new Error("PLT Device placement is invalid");
+  }
+  if (value.kind === "unplaced") {
+    return { kind: "unplaced" };
+  }
+  if (value.kind !== "placed") {
+    throw new Error("PLT Device placement is invalid");
+  }
+  const widthIn = requireNumber(value.widthIn, "Device width");
+  const heightIn = requireNumber(value.heightIn, "Device height");
+  if (widthIn <= 0 || heightIn <= 0) {
+    throw new Error("Device size must be greater than zero");
+  }
+  return {
+    kind: "placed",
+    sheetId: requireString(value.sheetId, "Device Sheet"),
+    xIn: requireNumber(value.xIn, "Device X"),
+    yIn: requireNumber(value.yIn, "Device Y"),
+    widthIn,
+    heightIn,
+  };
+}
+
+function parseDevice(value: unknown): Device {
+  if (!isRecord(value)) {
+    throw new Error("PLT Device is invalid");
+  }
+  const sequence = requireNumber(value.sequence, "Device sequence");
+  if (!Number.isInteger(sequence) || sequence < 1) {
+    throw new Error("Device sequence is invalid");
+  }
+  if (value.cable !== null && value.cable !== undefined) {
+    throw new Error("Cable is reserved on the Device and is not drawn");
+  }
+  if (value.typical !== null && value.typical !== undefined) {
+    throw new Error("Typical is reserved on the Device and is not drawn");
+  }
+  return {
+    id: requireString(value.id, "Device id"),
+    blockId: requireString(value.blockId, "Device Block"),
+    seriesId: requireString(value.seriesId, "Device Series"),
+    name: requireString(value.name, "Device name"),
+    sequence,
+    buildingFloor: requireBuildingFloor(requireNumber(value.buildingFloor, "Device building floor")),
+    placement: parsePlacement(value.placement),
+    cable: null,
+    typical: null,
+  };
+}
+
+function parseStencil(value: unknown): Stencil {
+  if (value === undefined) {
+    return defaultStencil();
+  }
+  if (!isRecord(value)) {
+    throw new Error("PLT Stencil is invalid");
+  }
+  if (!Array.isArray(value.categories) || !Array.isArray(value.series) || !Array.isArray(value.blocks)) {
+    throw new Error("PLT Stencil is invalid");
+  }
+  return {
+    categories: value.categories.map(parseCategory),
+    series: value.series.map(parseSeries),
+    blocks: value.blocks.map(parseBlock),
+  };
+}
+
+export function parseDeviceCatalog(raw: Record<string, unknown>): DeviceCatalog {
+  const stencil = parseStencil(raw.stencil);
+  const devices = raw.devices === undefined ? [] : Array.isArray(raw.devices) ? raw.devices.map(parseDevice) : null;
+  if (!devices) {
+    throw new Error("PLT Devices are invalid");
+  }
+  const mode = raw.deviceDeleteMode;
+  if (mode !== undefined && mode !== "resequence" && mode !== "gap") {
+    throw new Error("Device delete choice is invalid");
+  }
+  return {
+    stencil,
+    devices,
+    deviceDeleteMode: mode === "gap" ? "gap" : "resequence",
+  };
+}
+
+export function isDeviceDeleteMode(value: unknown): value is DeviceDeleteMode {
+  return value === "resequence" || value === "gap";
+}

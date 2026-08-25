@@ -55,6 +55,7 @@ export type Sheet = {
   readonly template: SheetTemplate;
   readonly titleBlock: TitleBlock;
   readonly viewport: Viewport;
+  readonly buildingFloor: number;
 };
 
 export const TITLE_BLOCK_TEXT_FIELDS = [

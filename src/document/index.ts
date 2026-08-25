@@ -25,8 +25,26 @@ export {
   type UnderlayKind,
   type UnderlayPageScale,
   type Viewport,
+  type Block,
+  type Category,
+  type Device,
+  type DeviceDeleteMode,
+  type Stencil,
   PlotDocumentError,
 } from "./model.ts";
+
+export {
+  defaultStencil,
+  dropSizeInches,
+  findBlock,
+  formatDeviceName,
+  isIpBlock,
+  isIpDevice,
+  planLabelOf,
+  placedDevicesOnSheet,
+  unplacedDevices,
+  UNSCALED_DROP_IN,
+} from "./device.ts";
 
 export {
   allSheets,
