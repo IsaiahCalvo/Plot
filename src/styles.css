@@ -53,12 +53,34 @@ body {
 }
 
 .app.has-sheet .project-head {
-  margin-bottom: 0.45rem;
+  margin-bottom: 0.2rem;
+  gap: 0.4rem 0.8rem;
+}
+
+.app.has-sheet .project-head h2,
+.app.has-sheet .project-head .file-path,
+.app.has-sheet .project-head .rename {
+  display: none;
+}
+
+.app.has-sheet .project-name {
+  font-size: 1rem;
+  margin: 0;
 }
 
 .app.has-sheet .section-index {
-  max-height: 7.5rem;
+  max-height: 3.4rem;
   overflow: auto;
+  padding: 0.4rem 0.55rem;
+}
+
+.app.has-sheet .section-index h2,
+.app.has-sheet .unused {
+  display: none;
+}
+
+.app.has-sheet .named-sections {
+  margin: 0;
 }
 
 .app.has-sheet .desk-stack {
@@ -71,7 +93,7 @@ body {
 
 .app.has-sheet .desk {
   flex: 1 1 auto;
-  min-height: 16rem;
+  min-height: 20rem;
 }
 
 .topbar {
@@ -281,10 +303,10 @@ body {
 .sheet-tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem 0.55rem;
+  gap: 0.2rem 0.4rem;
   align-items: center;
-  margin: 0.25rem 0 0;
-  padding: 0.3rem 0.45rem;
+  margin: 0.15rem 0 0;
+  padding: 0.22rem 0.4rem;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -305,8 +327,12 @@ body {
 
 .floor-note {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: var(--muted);
+}
+
+.app.has-sheet .floor-note {
+  display: none;
 }
 
 .device-tools {
@@ -376,8 +402,8 @@ body {
 .desk-tools button,
 .draw-tools button,
 .draw-construct button {
-  padding: 0.22rem 0.5rem;
-  font-size: 0.8rem;
+  padding: 0.16rem 0.42rem;
+  font-size: 0.75rem;
 }
 
 .desk-tools button[aria-pressed="true"] {
@@ -395,7 +421,7 @@ body {
 }
 
 .app.has-sheet .layers-panel {
-  max-height: 6.6rem;
+  max-height: 4.4rem;
   flex: 0 0 auto;
 }
 
@@ -1520,9 +1546,9 @@ button.secondary {
 }
 
 .desk-hint {
-  margin: 0.45rem 0 0;
+  margin: 0.25rem 0 0;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .desk.space-pan,

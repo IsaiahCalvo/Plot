@@ -645,12 +645,12 @@ export function finishDraw(): DrawCommit | null {
     resetDrawSession();
     return commit;
   }
-  if (tool === "pen" && pts.length >= 2) {
+  if (tool === "pen") {
     const commit = { type: "drawPen" as const, points: pts, stroke };
     resetDrawSession();
     return commit;
   }
-  if (tool === "freehand" && pts.length >= 2) {
+  if (tool === "freehand") {
     const commit = { type: "drawFreehand" as const, points: pts, stroke };
     resetDrawSession();
     return commit;
