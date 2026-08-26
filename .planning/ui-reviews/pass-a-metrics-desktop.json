@@ -1,0 +1,20 @@
+{
+  "deskBg": "rgb(43, 38, 32)",
+  "deskBgImage": "radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.05), rgba(0, 0, 0, 0) 30%), none",
+  "deskColor": "#2b2620",
+  "paperColor": "#ece7df",
+  "hudColor": "rgba(18, 16, 14, 0.9)",
+  "toolsRadius": "999px",
+  "toolsWidth": 92,
+  "toolsHeight": 35,
+  "toolsX": 674,
+  "toolsY": 7,
+  "hudAlign": "center",
+  "paperPresent": false,
+  "paperBox": null,
+  "emptyText": "Create Project\nOpen",
+  "bodyText": "PLOT\n\nFile\nCreate Project\nOpen",
+  "scrollWidth": 1440,
+  "innerWidth": 1440,
+  "overflow": "hidden"
+}
