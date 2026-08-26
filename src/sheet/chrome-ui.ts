@@ -473,7 +473,10 @@ export function portalOpenPopovers(root: ParentNode = document): void {
   }
   root.querySelectorAll<HTMLElement>(".popover:not([hidden])").forEach((popover, index) => {
     const menu = popover.closest(".tool-menu");
-    const toggle = menu?.querySelector<HTMLElement>(":scope > [data-toggle-chrome], :scope > [data-add-notes]");
+    if (!menu) {
+      return;
+    }
+    const toggle = menu.querySelector<HTMLElement>(":scope > [data-toggle-chrome], :scope > [data-add-notes]");
     const id = `${toggle?.dataset.toggleChrome ?? popover.className.split(" ").find((name) => name.endsWith("-popover")) ?? "popover"}-${index}`;
     popover.dataset.popoverAnchor = id;
     if (toggle) {
