@@ -141,7 +141,7 @@ describe("desk chrome", () => {
     expect(html).toContain("notes-popover");
   });
 
-  it("labels Close on the Stencil and keeps Unplaced off the Block rows", () => {
+  it("labels Close on the Stencil and puts Unplaced on each Block", () => {
     const document = createProject({ name: "Stencil Job" });
     const html = renderStencilHtml({ document, pendingBlockId: null, selectedDeviceId: null });
     expect(html).toContain(">Close<");
@@ -149,7 +149,8 @@ describe("desk chrome", () => {
     expect(html).toContain("stencil-close");
     expect(html).toContain("stencil-rail");
     expect(html).toContain("data-unplaced-well");
-    expect(html).not.toContain("stencil-unplaced");
+    expect(html).toContain("data-unplaced-block=\"block-c\"");
+    expect(html).toContain("stencil-unplaced");
   });
 
   it("puts Patching table style behind Advanced and names the dialog Issue", () => {

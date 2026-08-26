@@ -43,11 +43,11 @@ export function stencilDropTarget(input: {
   unplaced: ClientRect | null;
   pickSlopPx?: number;
 }): StencilDropTarget {
-  if (input.unplaced && pointInClientRect(input.unplaced, input.clientX, input.clientY)) {
-    return "unplaced";
-  }
   if (input.viewport && pointInClientRect(input.viewport, input.clientX, input.clientY)) {
     return "viewport";
+  }
+  if (input.unplaced && pointInClientRect(input.unplaced, input.clientX, input.clientY)) {
+    return "unplaced";
   }
   if (input.titleBlock && pointInClientRect(input.titleBlock, input.clientX, input.clientY)) {
     return "title-block";
