@@ -70,9 +70,7 @@ export function renderSheetPickerHtml(input: {
   const sheets = allSheets(input.document);
   const current = sheets.find((sheet) => sheet.id === input.selectedSheetId);
   const label = current?.id ?? "Sheets";
-  const { prev, next } = sheetNeighbors(input.document, input.selectedSheetId);
   const named = namedSectionsOf(input.document);
-  const addDefault = named.find((section) => section.letter === "B") ?? named[0];
   const rows = sheets
     .map((sheet) => {
       const currentSheet = sheet.id === input.selectedSheetId ? "true" : "false";
@@ -87,14 +85,7 @@ export function renderSheetPickerHtml(input: {
     .join("");
   return `
     <div class="tool-menu" data-sheets-menu>
-      <button type="button" class="secondary" data-sheet-prev ${prev ? "" : "disabled"} aria-label="Previous Sheet">‹</button>
       <button type="button" class="secondary" data-toggle-chrome="sheets" aria-expanded="${input.open ? "true" : "false"}">${escapeAttr(label)}</button>
-      <button type="button" class="secondary" data-sheet-next ${next ? "" : "disabled"} aria-label="Next Sheet">›</button>
-      ${
-        addDefault
-          ? `<button type="button" class="secondary add-sheet" data-add-sheet="${addDefault.letter}" ${input.busy ? "disabled" : ""}>Add Sheet</button>`
-          : ""
-      }
       <div class="popover sheet-popover" ${input.open ? "" : "hidden"}>
         <label class="floor-field">New Sheet building floor
           <input id="new-sheet-floor" type="number" min="1" step="1" inputmode="numeric" value="${input.newSheetFloor}" />
@@ -124,6 +115,151 @@ export function renderScheduleMenuHtml(input: {
         <button type="button" class="${input.scheduleView === "camera" ? "" : "secondary"}" data-open-schedule="camera" aria-pressed="${input.scheduleView === "camera" ? "true" : "false"}">Camera Schedule</button>
         <button type="button" class="${input.scheduleView === "door" ? "" : "secondary"}" data-open-schedule="door" aria-pressed="${input.scheduleView === "door" ? "true" : "false"}">Door Schedule</button>
         <button type="button" class="${input.scheduleView === "patching" ? "" : "secondary"}" data-open-schedule="patching" aria-pressed="${input.scheduleView === "patching" ? "true" : "false"}">Patching Schedule</button>
+      </div>
+    </div>`;
+}
+
+export function renderSheetTabsHtml(input: {
+  document: PlotDocument;
+  selectedSheetId: string | null;
+  busy: boolean;
+}): string {
+  const sheets = allSheets(input.document);
+  const named = namedSectionsOf(input.document);
+  const addDefault = named.find((section) => section.letter === "B") ?? named[0];
+  const tabs = sheets
+    .map((sheet) => {
+      const current = sheet.id === input.selectedSheetId ? "true" : "false";
+      return `<button type="button" class="sheet-tab" data-open-sheet="${escapeAttr(sheet.id)}" aria-current="${current}">${escapeAttr(sheet.id)}</button>`;
+    })
+    .join("");
+  return `
+    <nav class="sheet-tabs" data-sheet-tabs>
+      ${tabs || `<span class="sheet-tabs-empty">No Sheets</span>`}
+      ${
+        addDefault
+          ? `<button type="button" class="sheet-tab sheet-tab-add" data-add-sheet="${escapeAttr(addDefault.letter)}" ${input.busy ? "disabled" : ""} aria-label="Add Sheet">+</button>`
+          : ""
+      }
+    </nav>`;
+}
+
+export function renderFileMenuHtml(input: {
+  open: boolean;
+  hasProject: boolean;
+  projectName: string;
+  jobFolder: string;
+  jobFolders: readonly string[];
+  renameName: string;
+  jobError: string;
+  nameError: string;
+  renameError: string;
+  plots: readonly { name: string; path: string }[];
+  openPath: string | null;
+  busy: boolean;
+}): string {
+  const jobOptions = input.jobFolders.map((name) => `<option value="${escapeAttr(name)}"></option>`).join("");
+  const plotItems = input.plots
+    .map((plot) => {
+      const current = plot.path === input.openPath ? "true" : "false";
+      return `<li><button type="button" class="secondary" data-open-path="${escapeAttr(plot.path)}" aria-current="${current}">${escapeAttr(plot.name)}</button></li>`;
+    })
+    .join("");
+  return `
+    <div class="tool-menu" data-file-menu>
+      <button type="button" class="secondary" data-toggle-chrome="file" aria-expanded="${input.open ? "true" : "false"}">File</button>
+      <div class="popover file-popover" ${input.open ? "" : "hidden"}>
+        ${input.hasProject ? `<p class="project-name">${escapeAttr(input.projectName)}</p>` : ""}
+        <form id="create-form">
+          <label>Job folder
+            <input id="job-folder" list="job-folders" value="${escapeAttr(input.jobFolder)}" autocomplete="off" />
+            ${input.jobError ? `<span class="field-error">${escapeAttr(input.jobError)}</span>` : ""}
+          </label>
+          <datalist id="job-folders">${jobOptions}</datalist>
+          <label>Project name
+            <input id="project-name" value="${escapeAttr(input.projectName)}" autocomplete="off" />
+            ${input.nameError ? `<span class="field-error">${escapeAttr(input.nameError)}</span>` : ""}
+          </label>
+          <div class="actions">
+            <button type="submit" id="create" ${input.busy ? "disabled" : ""}>Create</button>
+          </div>
+        </form>
+        ${
+          input.hasProject
+            ? `<form class="rename" id="rename-form">
+                 <label>Rename
+                   <input id="rename" value="${escapeAttr(input.renameName)}" />
+                   ${input.renameError ? `<span class="field-error">${escapeAttr(input.renameError)}</span>` : ""}
+                 </label>
+                 <button type="submit" class="secondary" id="rename-save" ${input.busy ? "disabled" : ""}>Rename</button>
+               </form>
+               <div class="actions">
+                 <button type="button" id="save-plot" ${input.busy ? "disabled" : ""}>Save</button>
+                 <button type="button" class="secondary" id="print-set" ${input.busy ? "disabled" : ""}>Issue</button>
+               </div>`
+            : ""
+        }
+        <div class="actions">
+          <button type="button" class="secondary" id="list-plots" ${input.busy ? "disabled" : ""}>Open</button>
+        </div>
+        <ul class="plots">${plotItems || `<li class="empty-note">No PLTs listed yet</li>`}</ul>
+      </div>
+    </div>`;
+}
+
+export function renderDeskHudHtml(input: {
+  hasProject: boolean;
+  stencilOpen: boolean;
+  selectHtml?: string;
+  drawHtml?: string;
+  notesHtml?: string;
+  layersHtml?: string;
+  sheetsHtml?: string;
+  fileHtml: string;
+  overflowHtml?: string;
+  moreOpen: boolean;
+  morePressed?: boolean;
+  toast?: string;
+}): string {
+  const projectTools = input.hasProject
+    ? `${input.selectHtml ?? ""}${input.drawHtml ?? ""}${input.notesHtml ?? ""}${input.layersHtml ?? ""}
+      <button type="button" class="secondary stencil-toggle" data-toggle-chrome="stencil" aria-expanded="${input.stencilOpen ? "true" : "false"}">Stencil</button>
+      ${input.sheetsHtml ?? ""}`
+    : "";
+  const more = input.hasProject
+    ? `<div class="tool-overflow" data-tool-overflow>${input.overflowHtml ?? ""}</div>
+      ${renderMoreMenuHtml({
+        open: input.moreOpen,
+        pressed: input.morePressed,
+        extraHtml: "",
+      })}`
+    : "";
+  return `
+    <div class="desk-hud" data-desk-hud>
+      <div class="sheet-tools">
+        <p class="hud-brand">Plot</p>
+        ${projectTools}
+        ${input.fileHtml}
+        ${more}
+      </div>
+      ${input.toast ?? ""}
+    </div>`;
+}
+
+export function renderLandingDeskHtml(input: { fileHtml: string; toast?: string }): string {
+  return `
+    <div class="desk-stack">
+      ${renderDeskHudHtml({
+        hasProject: false,
+        stencilOpen: false,
+        fileHtml: input.fileHtml,
+        moreOpen: false,
+        toast: input.toast,
+      })}
+      <div class="desk" data-desk="empty" tabindex="0">
+        <div class="desk-pad">
+          <p class="desk-empty">Empty desk. File creates or opens a Project.</p>
+        </div>
       </div>
     </div>`;
 }
@@ -199,9 +335,24 @@ export function fitSheetTools(
     more.hidden = true;
   };
 
+  const parkHudIfNeeded = (): void => {
+    const candidates = [
+      row.querySelector<HTMLElement>(":scope > [data-sheets-menu]"),
+      row.querySelector<HTMLElement>(":scope > [data-layers]"),
+      row.querySelector<HTMLElement>(":scope > [data-notes-menu]"),
+    ];
+    for (const item of candidates) {
+      if (item && overflows(row)) {
+        popover.append(item);
+        more.hidden = false;
+      }
+    }
+  };
+
   const phone = viewportWidth <= TOOL_OVERFLOW_MAX_WIDTH;
   if (phone) {
     parkInMore();
+    parkHudIfNeeded();
     if (addSheet) {
       addSheet.hidden = true;
     }
@@ -218,6 +369,7 @@ export function fitSheetTools(
   if (overflows(row)) {
     parkInMore();
   }
+  parkHudIfNeeded();
   if (addSheet && overflows(row)) {
     addSheet.hidden = true;
   }
@@ -237,9 +389,9 @@ export function pinSheetToolsEdge(root: ParentNode = document): void {
     return;
   }
   const tools = root.querySelector(".sheet-tools");
-  const stage = root.querySelector(".stage");
-  const bottom = tools instanceof HTMLElement ? Math.round(tools.getBoundingClientRect().bottom) : 108;
-  const stageTop = stage instanceof HTMLElement ? Math.round(stage.getBoundingClientRect().top) : 52;
+  const stack = root.querySelector(".desk-stack");
+  const bottom = tools instanceof HTMLElement ? Math.round(tools.getBoundingClientRect().bottom) : 52;
+  const stageTop = stack instanceof HTMLElement ? Math.round(stack.getBoundingClientRect().top) : 0;
   document.documentElement.style.setProperty("--sheet-tools-bottom", `${bottom}px`);
   document.documentElement.style.setProperty("--stage-top", `${stageTop}px`);
 }

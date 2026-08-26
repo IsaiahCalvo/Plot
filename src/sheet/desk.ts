@@ -5,7 +5,15 @@ import { defaultStroke } from "../document/shapes.ts";
 import { formatDrawingScale, pageScaleOf, paperDistanceInches, parseWorldInches, underlayToViewport } from "../document/scale.ts";
 import { PX_PER_IN, centerScroll, contentPointUnderPointer, fillZoom, fitZoom, nextWheelZoom, scrollToKeepContentPoint } from "./camera.ts";
 import { clampViewportInches, clientToViewportInches } from "./drop-hit.ts";
-import { CHROME_CLOSED, TOOL_OVERFLOW_MAX_WIDTH, renderMoreMenuHtml, renderScheduleMenuHtml, renderSheetPickerHtml, type ChromeOpen } from "./chrome-ui.ts";
+import {
+  CHROME_CLOSED,
+  TOOL_OVERFLOW_MAX_WIDTH,
+  renderDeskHudHtml,
+  renderScheduleMenuHtml,
+  renderSheetPickerHtml,
+  renderSheetTabsHtml,
+  type ChromeOpen,
+} from "./chrome-ui.ts";
 import { bindLayersPanel, renderLayersPanelHtml } from "./layers-panel.ts";
 import {
   addDrawPoint,
@@ -20,6 +28,7 @@ import {
   isStreamTool,
   paintDrawOverlay,
   renderDrawOverlayHtml,
+  renderDrawToolsHtml,
   renderTextLayerHtml,
   resetDrawSession,
   resolveDrawPoint,
@@ -97,27 +106,38 @@ export function renderDeskHtml(input: {
   chrome?: ChromeOpen;
   newSheetFloor?: number;
   busy?: boolean;
+  fileHtml?: string;
+  toast?: string;
 }): string {
   if (!input.sheet) {
     const chrome = input.chrome ?? CHROME_CLOSED;
     return `
       <div class="desk-stack">
-        <div class="sheet-tools">
-          <button type="button" class="secondary stencil-toggle" data-toggle-chrome="stencil" aria-expanded="${chrome.stencil ? "true" : "false"}">Stencil</button>
-          ${renderSheetPickerHtml({
+        ${renderDeskHudHtml({
+          hasProject: true,
+          stencilOpen: chrome.stencil,
+          sheetsHtml: renderSheetPickerHtml({
             document: input.document,
             selectedSheetId: null,
             open: chrome.sheets,
             newSheetFloor: input.newSheetFloor ?? 1,
             busy: input.busy ?? false,
-          })}
-          ${renderScheduleMenuHtml({ scheduleView: input.document.scheduleView, open: chrome.schedules })}
-        </div>
+          }),
+          fileHtml: input.fileHtml ?? "",
+          overflowHtml: renderScheduleMenuHtml({ scheduleView: input.document.scheduleView, open: chrome.schedules }),
+          moreOpen: chrome.more,
+          toast: input.toast,
+        })}
         <div class="desk" data-desk="empty" tabindex="0">
           <div class="desk-pad">
             <p class="desk-empty">The desk is empty. Add a Sheet to drop Arch D paper here.</p>
           </div>
         </div>
+        ${renderSheetTabsHtml({
+          document: input.document,
+          selectedSheetId: null,
+          busy: input.busy ?? false,
+        })}
       </div>`;
   }
 
@@ -152,6 +172,8 @@ export function renderDeskHtml(input: {
       chrome: input.chrome ?? CHROME_CLOSED,
       newSheetFloor: input.newSheetFloor ?? 1,
       busy: input.busy ?? false,
+      fileHtml: input.fileHtml ?? "",
+      toast: input.toast,
     })}
     <div class="desk" data-desk="sheet" data-sheet-id="${escapeAttr(input.sheet.id)}" data-focus="${input.focus}" data-tool="${tool}" tabindex="0">
       <div class="desk-space">
@@ -214,6 +236,11 @@ export function renderDeskHtml(input: {
     </div>
     ${input.focus === "viewport" && !isPatchingSheet(input.sheet) ? viewportToolsHtml(input.sheet) : ""}
     <p class="desk-hint">${escapeAttr(focusHint)}</p>
+    ${renderSheetTabsHtml({
+      document: input.document,
+      selectedSheetId: input.sheet.id,
+      busy: input.busy ?? false,
+    })}
     </div>`;
 }
 
@@ -230,59 +257,65 @@ function sheetToolsHtml(input: {
   chrome: ChromeOpen;
   newSheetFloor: number;
   busy: boolean;
+  fileHtml: string;
+  toast?: string;
 }): string {
-  return `
-    <div class="sheet-tools">
-      <button type="button" class="secondary stencil-toggle" data-toggle-chrome="stencil" aria-expanded="${input.chrome.stencil ? "true" : "false"}">Stencil</button>
-      ${renderSheetPickerHtml({
-        document: input.document,
-        selectedSheetId: input.sheet.id,
-        open: input.chrome.sheets,
-        newSheetFloor: input.newSheetFloor,
-        busy: input.busy,
-      })}
-      ${renderDeskToolsHtml({
+  return renderDeskHudHtml({
+    hasProject: true,
+    stencilOpen: input.chrome.stencil,
+    selectHtml: renderDeskToolsHtml({
+      tool: input.tool,
+      selectedLabel: selectionLabel(input.document),
+      grouped: selectionIsGrouped(input.document),
+      circle: input.circleConstruction,
+      arc: input.arcConstruction,
+      stroke: input.stroke,
+      drawMenuOpen: input.chrome.draw,
+    }),
+    drawHtml: renderDrawToolsHtml({
+      tool: input.tool,
+      circle: input.circleConstruction,
+      arc: input.arcConstruction,
+      stroke: input.stroke,
+      menuOpen: input.chrome.draw,
+    }),
+    notesHtml: renderNotesToolsHtml({
+      sheet: input.sheet,
+      selection: input.selection,
+      pendingMarkerNoteId: input.pendingMarkerNoteId,
+      pendingMarkerPuff: input.pendingMarkerPuff,
+      menuOpen: input.chrome.notes,
+    }),
+    layersHtml: renderLayersPanelHtml({ document: input.document, sheet: input.sheet, open: input.chrome.layers }),
+    sheetsHtml: renderSheetPickerHtml({
+      document: input.document,
+      selectedSheetId: input.sheet.id,
+      open: input.chrome.sheets,
+      newSheetFloor: input.newSheetFloor,
+      busy: input.busy,
+    }),
+    fileHtml: input.fileHtml,
+    overflowHtml: `${renderScheduleMenuHtml({ scheduleView: input.document.scheduleView, open: input.chrome.schedules })}
+      ${renderOverflowDeskToolsHtml({
         tool: input.tool,
         selectedLabel: selectionLabel(input.document),
         grouped: selectionIsGrouped(input.document),
-        circle: input.circleConstruction,
-        arc: input.arcConstruction,
-        stroke: input.stroke,
-        drawMenuOpen: input.chrome.draw,
       })}
-      ${renderNotesToolsHtml({
-        sheet: input.sheet,
-        selection: input.selection,
-        pendingMarkerNoteId: input.pendingMarkerNoteId,
-        pendingMarkerPuff: input.pendingMarkerPuff,
-        menuOpen: input.chrome.notes,
-      })}
-      ${renderLayersPanelHtml({ document: input.document, sheet: input.sheet, open: input.chrome.layers })}
-      ${renderScheduleMenuHtml({ scheduleView: input.document.scheduleView, open: input.chrome.schedules })}
-      <div class="tool-overflow" data-tool-overflow>
-        ${renderOverflowDeskToolsHtml({
-          tool: input.tool,
-          selectedLabel: selectionLabel(input.document),
-          grouped: selectionIsGrouped(input.document),
-        })}
-        <label class="floor-field">Floor
-          <input data-building-floor type="number" min="1" step="1" inputmode="numeric" value="${input.sheet.buildingFloor}" />
-        </label>
-        <button type="button" class="secondary" data-duplicate-sheet ${isPatchingSheet(input.sheet) ? "disabled" : ""}>Duplicate</button>
-        ${
-          selectionLabel(input.document)
-            ? `<div class="device-tools">
-                <button type="button" data-delete-selected>Delete</button>
-              </div>`
-            : ""
-        }
-      </div>
-      ${renderMoreMenuHtml({
-        open: input.chrome.more,
-        pressed: input.tool === "erase" || input.tool === "trim",
-        extraHtml: "",
-      })}
-    </div>`;
+      <label class="floor-field">Floor
+        <input data-building-floor type="number" min="1" step="1" inputmode="numeric" value="${input.sheet.buildingFloor}" />
+      </label>
+      <button type="button" class="secondary" data-duplicate-sheet ${isPatchingSheet(input.sheet) ? "disabled" : ""}>Duplicate</button>
+      ${
+        selectionLabel(input.document)
+          ? `<div class="device-tools">
+              <button type="button" data-delete-selected>Delete</button>
+            </div>`
+          : ""
+      }`,
+    moreOpen: input.chrome.more,
+    morePressed: input.tool === "erase" || input.tool === "trim",
+    toast: input.toast,
+  });
 }
 
 function viewportToolsHtml(sheet: Sheet): string {

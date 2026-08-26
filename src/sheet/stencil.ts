@@ -40,7 +40,7 @@ export function renderStencilHtml(input: {
           })
           .join("");
   return `
-    <aside class="stencil" data-stencil>
+    <aside class="stencil stencil-rail" data-stencil>
       <div class="stencil-head">
         <h2>Stencil</h2>
         <button type="button" class="secondary stencil-close" data-toggle-chrome="stencil">Close</button>

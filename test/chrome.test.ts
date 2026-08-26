@@ -1,10 +1,40 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject } from "../src/document/index.ts";
-import { CHROME_CLOSED, isChromeMenu, renderMoreMenuHtml, renderScheduleMenuHtml, renderSheetPickerHtml, sheetNeighbors, toggleChrome } from "../src/sheet/chrome-ui.ts";
+import {
+  CHROME_CLOSED,
+  isChromeMenu,
+  renderDeskHudHtml,
+  renderFileMenuHtml,
+  renderLandingDeskHtml,
+  renderMoreMenuHtml,
+  renderScheduleMenuHtml,
+  renderSheetPickerHtml,
+  renderSheetTabsHtml,
+  sheetNeighbors,
+  toggleChrome,
+} from "../src/sheet/chrome-ui.ts";
+import { renderLayersPanelHtml } from "../src/sheet/layers-panel.ts";
 import { renderNotesToolsHtml } from "../src/sheet/notes.ts";
 import { printPromptFrom, renderPrintDialogHtml } from "../src/sheet/print-ui.ts";
 import { renderOverflowDeskToolsHtml } from "../src/sheet/select-ui.ts";
 import { renderStencilHtml } from "../src/sheet/stencil.ts";
+
+function fileHtml(open = true): string {
+  return renderFileMenuHtml({
+    open,
+    hasProject: false,
+    projectName: "",
+    jobFolder: "",
+    jobFolders: [],
+    renameName: "",
+    jobError: "",
+    nameError: "",
+    renameError: "",
+    plots: [],
+    openPath: null,
+    busy: false,
+  });
+}
 
 describe("desk chrome", () => {
   it("toggles one menu at a time and leaves Stencil independent", () => {
@@ -36,12 +66,23 @@ describe("desk chrome", () => {
       busy: false,
     });
     expect(html).toContain("B1");
-    expect(html).toContain("Add Sheet");
+    expect(html).toContain("Add B");
     expect(html).not.toContain("Empty slots");
     expect(html).not.toContain(">E<");
     const { prev, next } = sheetNeighbors(document, "B1");
     expect(prev).toBeNull();
     expect(next).toBeNull();
+  });
+
+  it("puts Sheets on desk tabs", () => {
+    const document = applyAction({
+      document: createProject({ name: "Tab Job" }),
+      action: { type: "createSheet", section: "B", name: "Sheet B1", buildingFloor: 1 },
+    });
+    const html = renderSheetTabsHtml({ document, selectedSheetId: "B1", busy: false });
+    expect(html).toContain("data-sheet-tabs");
+    expect(html).toContain("data-open-sheet=\"B1\"");
+    expect(html).toContain("aria-label=\"Add Sheet\"");
   });
 
   it("keeps schedule buttons in a popover", () => {
@@ -99,6 +140,7 @@ describe("desk chrome", () => {
     expect(html).toContain(">Close<");
     expect(html).toContain("data-toggle-chrome=\"stencil\"");
     expect(html).toContain("stencil-close");
+    expect(html).toContain("stencil-rail");
     expect(html).toContain("data-unplaced-well");
     expect(html).not.toContain("stencil-unplaced");
   });
@@ -113,5 +155,85 @@ describe("desk chrome", () => {
     expect(html).toContain("data-print-cancel");
     expect(html.indexOf("print-body")).toBeLessThan(html.indexOf("print-advanced"));
     expect(html.indexOf("print-advanced")).toBeLessThan(html.indexOf("print-footer"));
+  });
+
+  it("lands on an empty desk plus File, not a Job-folder page", () => {
+    const html = renderLandingDeskHtml({ fileHtml: fileHtml() });
+    expect(html).toContain("data-desk=\"empty\"");
+    expect(html).toContain("data-desk-hud");
+    expect(html).toContain(">File<");
+    expect(html).toContain(">Create<");
+    expect(html).toContain(">Open<");
+    expect(html).not.toContain("class=\"drawer\"");
+    expect(html).not.toContain("class=\"layout");
+    expect(html).not.toContain("class=\"lede\"");
+  });
+
+  it("keeps one HUD row of drawing tools", () => {
+    const html = renderDeskHudHtml({
+      hasProject: true,
+      stencilOpen: false,
+      selectHtml: `<button type="button" data-desk-tool="select">Select</button>`,
+      drawHtml: `<button type="button" data-toggle-chrome="draw">Draw</button>`,
+      notesHtml: `<button type="button" data-toggle-chrome="notes">Notes</button>`,
+      layersHtml: `<button type="button" data-toggle-chrome="layers">Layers</button>`,
+      sheetsHtml: `<button type="button" data-toggle-chrome="sheets">Sheets</button>`,
+      fileHtml: fileHtml(false),
+      overflowHtml: `<button type="button" data-desk-tool="erase">Erase</button>`,
+      moreOpen: false,
+    });
+    const order = ["Select", "Draw", "Notes", "Layers", "Stencil", "Sheets", "File", "More"];
+    let cursor = 0;
+    for (const label of order) {
+      const next = html.indexOf(`>${label}<`, cursor);
+      expect(next, label).toBeGreaterThanOrEqual(0);
+      cursor = next;
+    }
+    expect(html).toContain("data-tool-overflow");
+    expect(html).toContain("data-desk-tool=\"erase\"");
+  });
+
+  it("File names Create, Open, Rename, and Save", () => {
+    const html = renderFileMenuHtml({
+      open: true,
+      hasProject: true,
+      projectName: "Desk Job",
+      jobFolder: "Desk",
+      jobFolders: ["Desk"],
+      renameName: "Desk Job",
+      jobError: "",
+      nameError: "",
+      renameError: "",
+      plots: [],
+      openPath: "Desk/Desk Job.plt",
+      busy: false,
+    });
+    expect(html).toContain(">Create<");
+    expect(html).toContain(">Open<");
+    expect(html).toContain(">Rename<");
+    expect(html).toContain(">Save<");
+    expect(html).toContain("id=\"print-set\"");
+  });
+
+  it("Layers is a compact name / eye / lock palette", () => {
+    const document = applyAction({
+      document: createProject({ name: "Layer Job" }),
+      action: { type: "createSheet", section: "B", name: "Sheet B1", buildingFloor: 1 },
+    });
+    const sheet = document.sections[1]?.sheets[0];
+    if (!sheet) {
+      throw new Error("Need B1");
+    }
+    const html = renderLayersPanelHtml({ document, sheet, open: true });
+    expect(html).toContain("layers-palette");
+    expect(html).toContain("layer-eye");
+    expect(html).toContain("layer-lock");
+    expect(html).toContain("aria-label=\"Hide Cameras\"");
+    expect(html).toContain("aria-label=\"Lock Cameras\"");
+    expect(html).not.toContain(">Show<");
+    expect(html).not.toContain(">Hide<");
+    expect(html).not.toContain(">Unlock<");
+    expect(html).not.toContain(">Lock<");
+    expect(html).not.toContain("Hide or lock on this Sheet");
   });
 });

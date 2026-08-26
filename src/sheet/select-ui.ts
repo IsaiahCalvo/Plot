@@ -4,7 +4,7 @@ import { deviceBox } from "../document/shapes.ts";
 import { selectedDeviceIds, selectionItems } from "../document/select.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { PX_PER_IN } from "./camera.ts";
-import { drawHint, isDrawTool, renderDrawToolsHtml, type DeskTool } from "./draw-ui.ts";
+import { drawHint, isDrawTool, type DeskTool } from "./draw-ui.ts";
 
 export type { DeskTool } from "./draw-ui.ts";
 
@@ -69,16 +69,7 @@ export function renderDeskToolsHtml(input: {
   drawMenuOpen?: boolean;
 }): string {
   return `
-    <div class="desk-tools" data-desk-tools>
-      <button type="button" class="${input.tool === "select" ? "" : "secondary"}" data-desk-tool="select" aria-pressed="${input.tool === "select" ? "true" : "false"}" title="Select (V)">Select</button>
-      ${renderDrawToolsHtml({
-        tool: input.tool,
-        circle: input.circle ?? "radius",
-        arc: input.arc ?? "3point",
-        stroke: input.stroke ?? { weightIn: 0.015, dash: [], color: "#16324f" },
-        menuOpen: input.drawMenuOpen,
-      })}
-    </div>`;
+    <button type="button" class="${input.tool === "select" ? "" : "secondary"}" data-desk-tool="select" aria-pressed="${input.tool === "select" ? "true" : "false"}" title="Select (V)">Select</button>`;
 }
 
 export function renderOverflowDeskToolsHtml(input: {

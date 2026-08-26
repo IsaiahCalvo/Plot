@@ -64,6 +64,8 @@ import {
   CHROME_CLOSED,
   isChromeMenu,
   layoutSheetChrome,
+  renderFileMenuHtml,
+  renderLandingDeskHtml,
   sheetNeighbors,
   toggleChrome,
   type ChromeOpen,
@@ -238,18 +240,24 @@ function render(): void {
     return;
   }
 
-  const plotItems = state.plots
-    .map((plot) => {
-      const current = plot.path === state.openPath ? "true" : "false";
-      return `<li><button type="button" class="secondary" data-open-path="${escapeAttr(plot.path)}" aria-current="${current}">${escapeHtml(plot.name)}</button></li>`;
-    })
-    .join("");
-
-  const jobOptions = state.jobFolders
-    .map((name) => `<option value="${escapeAttr(name)}"></option>`)
-    .join("");
-
   const sheet = selectedSheet();
+  const toast = state.status
+    ? `<p class="toast" data-kind="${state.statusKind}" role="status">${escapeHtml(state.status)}</p>`
+    : "";
+  const fileHtml = renderFileMenuHtml({
+    open: state.chrome.file,
+    hasProject: Boolean(state.document),
+    projectName: state.document?.project.name ?? state.projectName,
+    jobFolder: state.jobFolder,
+    jobFolders: state.jobFolders,
+    renameName: state.renameName,
+    jobError: state.jobError,
+    nameError: state.nameError,
+    renameError: state.renameError,
+    plots: state.plots,
+    openPath: state.openPath,
+    busy: state.busy,
+  });
   const desk = state.document
     ? renderDeskHtml({
         document: state.document,
@@ -266,8 +274,10 @@ function render(): void {
         chrome: state.chrome,
         newSheetFloor: state.newSheetFloor,
         busy: state.busy,
+        fileHtml,
+        toast,
       })
-    : "";
+    : renderLandingDeskHtml({ fileHtml, toast });
   const stencil =
     state.document
       ? renderStencilHtml({
@@ -288,45 +298,6 @@ function render(): void {
       : "";
   const duplicateDialog = state.duplicatePrompt ? renderDuplicateDialogHtml(state.duplicatePrompt, state.busy) : "";
   const printDialog = state.printPrompt ? renderPrintDialogHtml(state.printPrompt, state.busy) : "";
-
-  const jobForm = `
-    <form id="create-form">
-      <label>Job folder
-        <input id="job-folder" list="job-folders" value="${escapeAttr(state.jobFolder)}" autocomplete="off" />
-        ${state.jobError ? `<span class="field-error">${escapeHtml(state.jobError)}</span>` : ""}
-      </label>
-      <datalist id="job-folders">${jobOptions}</datalist>
-      <label>Project name
-        <input id="project-name" value="${escapeAttr(state.projectName)}" autocomplete="off" />
-        ${state.nameError ? `<span class="field-error">${escapeHtml(state.nameError)}</span>` : ""}
-      </label>
-      <div class="actions">
-        <button type="submit" id="create" ${state.busy ? "disabled" : ""}>Create Project</button>
-        <button type="button" class="secondary" id="list-plots" ${state.busy ? "disabled" : ""}>List PLTs</button>
-      </div>
-    </form>
-    <h2>PLTs in this job</h2>
-    <ul class="plots">${plotItems || `<li class="empty-note">No PLTs listed yet</li>`}</ul>`;
-  const filePopover = state.document
-    ? `<div class="tool-menu topbar-file">
-         <button type="button" class="secondary topbar-file-btn" data-toggle-chrome="file" aria-expanded="${state.chrome.file ? "true" : "false"}">File</button>
-         <div class="popover file-popover" ${state.chrome.file ? "" : "hidden"}>
-           <p class="project-name">${escapeHtml(state.document.project.name)}</p>
-           <form class="rename" id="rename-form">
-             <label>Rename Project
-               <input id="rename" value="${escapeAttr(state.renameName)}" />
-               ${state.renameError ? `<span class="field-error">${escapeHtml(state.renameError)}</span>` : ""}
-             </label>
-             <button type="submit" class="secondary" id="rename-save" ${state.busy ? "disabled" : ""}>Rename</button>
-           </form>
-           <div class="actions">
-             <button type="button" id="save-plot" ${state.busy ? "disabled" : ""}>Save</button>
-           </div>
-           <h2>Open</h2>
-           <ul class="plots">${plotItems || `<li class="empty-note">No PLTs listed yet</li>`}</ul>
-         </div>
-       </div>`
-    : "";
   const scheduleDock =
     state.document?.scheduleView
       ? `<aside class="schedule-dock">${renderScheduleHtml({
@@ -337,39 +308,11 @@ function render(): void {
       : "";
 
   app.innerHTML = `
-    <div class="app ${state.document ? "has-project" : ""} ${state.document ? "has-sheet" : ""} ${state.document?.scheduleView ? "has-schedule" : ""} ${state.chrome.stencil ? "stencil-open" : ""}">
-      <header class="topbar">
-        <h1 class="brand">Plot</h1>
-        ${sheet ? `<p class="topbar-sheet">${escapeHtml(sheet.id)}</p>` : ""}
-        ${state.status ? `<p class="toast" data-kind="${state.statusKind}" role="status">${escapeHtml(state.status)}</p>` : ""}
-        <div class="topbar-actions">
-          ${filePopover}
-          ${
-            state.document
-              ? `<button type="button" class="topbar-print" id="print-set" ${state.busy ? "disabled" : ""}>Issue</button>`
-              : ""
-          }
-        </div>
-      </header>
-      <div class="layout ${state.document ? "has-stencil" : ""}">
-        ${
-          state.document
-            ? ""
-            : `<aside class="drawer">
-          ${jobForm}
-        </aside>`
-        }
-        ${stencil}
-        ${state.chrome.stencil ? `<button type="button" class="stencil-backdrop" data-toggle-chrome="stencil" aria-label="Close Stencil"></button>` : ""}
-        <main class="stage ${state.document?.scheduleView ? "has-schedule" : ""}">
-          ${
-            state.document
-              ? `${desk}${scheduleDock}`
-              : `<p class="lede">A job folder can hold more than one Project. Each Project is a PLT on this PC. No login.</p>
-                 <p class="empty-note">Create a Project or open a PLT from the job list. Lettered Sections show after a Project is open.</p>`
-          }
-        </main>
-      </div>
+    <div class="app is-desk ${state.document ? "has-project" : ""} ${sheet ? "has-sheet" : ""} ${state.document?.scheduleView ? "has-schedule" : ""} ${state.chrome.stencil ? "stencil-open" : ""} ${state.chrome.layers ? "layers-open" : ""}">
+      ${desk}
+      ${stencil}
+      ${state.chrome.stencil ? `<button type="button" class="stencil-backdrop" data-toggle-chrome="stencil" aria-label="Close Stencil"></button>` : ""}
+      ${scheduleDock}
       ${deleteDialog}
       ${duplicateDialog}
       ${printDialog}
@@ -531,11 +474,11 @@ function bind(): void {
     });
   }
 
-  const stage = document.querySelector<HTMLElement>(".stage");
+  const stack = document.querySelector<HTMLElement>(".desk-stack");
   const sheet = selectedSheet();
-  if (stage && state.document) {
+  if (stack && state.document) {
     bindDesk({
-      root: stage,
+      root: stack,
       sheet: sheet ?? null,
       focus: state.focus,
       pendingBlockId: state.pendingBlockId,
@@ -707,7 +650,7 @@ function bind(): void {
       },
     });
     bindStencil({
-      root: document.querySelector(".app") ?? stage,
+      root: document.querySelector(".app") ?? document.body,
       document: state.document,
       pendingBlockId: state.pendingBlockId,
       getZoom: () => (state.selectedSheetId ? cameraFor(state.selectedSheetId).zoom : 1),
@@ -744,7 +687,7 @@ function bind(): void {
       },
     });
     bindScheduleView({
-      root: document.querySelector(".app") ?? stage,
+      root: document.querySelector(".app") ?? document.body,
       onOpen: (kind) => {
         void openSchedule(kind);
       },
@@ -1795,7 +1738,7 @@ async function editNote(noteId: string, patch: { number?: number; text?: string 
     });
     const sheet = findSheet(state.document, state.selectedSheetId);
     if (sheet) {
-      syncMarkerNumbers(document.querySelector(".stage") ?? document.body, sheet);
+      syncMarkerNumbers(document.querySelector(".desk-stack") ?? document.body, sheet);
     }
     window.clearTimeout(fieldSaveTimer);
     fieldSaveTimer = window.setTimeout(() => {
