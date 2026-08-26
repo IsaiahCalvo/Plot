@@ -1325,6 +1325,7 @@ async function openSchedule(kind: OpenScheduleKind): Promise<void> {
         state.selectedSheetId = first.id;
       }
     }
+    state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
     setStatus(scheduleStatusName(kind));
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not open that Schedule", "error");

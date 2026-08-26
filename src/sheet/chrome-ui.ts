@@ -239,8 +239,11 @@ export function pinSheetToolsEdge(root: ParentNode = document): void {
     return;
   }
   const tools = root.querySelector(".sheet-tools");
+  const stage = root.querySelector(".stage");
   const bottom = tools instanceof HTMLElement ? Math.round(tools.getBoundingClientRect().bottom) : 108;
+  const stageTop = stage instanceof HTMLElement ? Math.round(stage.getBoundingClientRect().top) : 52;
   document.documentElement.style.setProperty("--sheet-tools-bottom", `${bottom}px`);
+  document.documentElement.style.setProperty("--stage-top", `${stageTop}px`);
 }
 
 export function clampPopovers(root: ParentNode = document): void {
