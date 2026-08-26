@@ -20,34 +20,34 @@
 
 html,
 body,
-#app {
+#app,
+.app {
   margin: 0;
-  min-height: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
   background: var(--paper);
   color: var(--ink);
 }
 
-body {
-  overflow-x: hidden;
-}
-
 .app {
-  min-height: 100vh;
   display: flex;
   flex-direction: column;
 }
 
-.app.has-sheet {
-  height: 100vh;
-  overflow: hidden;
-}
-
-.app.has-sheet .layout {
+.app .layout {
   flex: 1;
   min-height: 0;
 }
 
-.app.has-sheet .stage {
+.app:not(.has-project) .drawer,
+.app:not(.has-project) .stage {
+  min-height: 0;
+  overflow: auto;
+}
+
+.app .stage {
   min-height: 0;
   overflow: hidden;
 }
@@ -100,31 +100,48 @@ body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  position: relative;
 }
 
-.app.has-sheet .desk {
+.app.has-sheet .desk,
+.app .desk {
   flex: 1 1 auto;
-  min-height: 20rem;
+  min-height: 0;
 }
 
 .topbar {
   background: var(--header);
   color: #f4f1ea;
-  padding: 0.85rem 1.1rem;
+  padding: 0.45rem 0.85rem;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.35rem 1.25rem;
+  gap: 0.45rem 1rem;
+  min-height: 2.75rem;
+  flex: 0 0 auto;
+}
+
+.topbar-sheet {
+  margin: 0 auto 0 0.4rem;
+  font-size: 0.86rem;
+  letter-spacing: 0.04em;
+  opacity: 0.88;
 }
 
 .topbar-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.55rem 0.9rem;
+  gap: 0.4rem 0.7rem;
   min-width: 0;
+}
+
+.topbar-file-btn {
+  background: transparent;
+  color: #f4f1ea;
+  border-color: rgba(244, 241, 234, 0.45);
 }
 
 .topbar-print {
@@ -141,30 +158,36 @@ body {
 
 .brand {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.1rem;
   letter-spacing: 0.04em;
 }
 
 .jobs-root {
-  margin: 0;
-  font-size: 0.78rem;
-  opacity: 0.82;
-  word-break: break-all;
+  display: none;
 }
 
-.banner {
+.toast {
+  position: fixed;
+  top: 3.1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 80;
   margin: 0;
-  padding: 0.55rem 1.1rem;
-  font-size: 0.92rem;
-  border-bottom: 1px solid var(--line);
+  max-width: min(36rem, calc(100vw - 1.4rem));
+  padding: 0.4rem 0.75rem;
+  font-size: 0.82rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(23, 32, 42, 0.18);
+  pointer-events: none;
 }
 
-.banner[data-kind="ok"] {
+.toast[data-kind="ok"] {
   background: var(--ok-bg);
   color: #24402a;
 }
 
-.banner[data-kind="error"] {
+.toast[data-kind="error"] {
   background: var(--danger-bg);
   color: var(--danger);
 }
@@ -177,7 +200,7 @@ body {
 }
 
 .layout.has-stencil {
-  grid-template-columns: minmax(15rem, 18rem) minmax(11rem, 13.5rem) minmax(0, 1fr);
+  grid-template-columns: minmax(11rem, 12.5rem) minmax(0, 1fr);
 }
 
 .drawer,
@@ -194,9 +217,14 @@ body {
 
 .stencil {
   min-width: 0;
+  min-height: 0;
   overflow: auto;
   display: flex;
   flex-direction: column;
+}
+
+.stencil-backdrop {
+  display: none;
 }
 
 .stencil-note {
@@ -334,21 +362,86 @@ body {
 
 .sheet-tools {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.2rem 0.4rem;
+  flex-wrap: nowrap;
+  gap: 0.2rem 0.35rem;
   align-items: center;
-  margin: 0.15rem 0 0;
-  padding: 0.22rem 0.4rem;
+  margin: 0;
+  padding: 0.18rem 0.35rem;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  flex: 0 0 auto;
+  min-height: 2.35rem;
+}
+
+.sheet-tools > *,
+.desk-tools,
+.notes-tools,
+.device-tools,
+.tool-menu {
+  flex: 0 0 auto;
+}
+
+.stencil-toggle {
+  display: none;
+}
+
+.tool-menu {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  z-index: 40;
+  min-width: 14rem;
+  max-width: min(22rem, calc(100vw - 1.2rem));
+  max-height: min(22rem, calc(100dvh - 6rem));
+  overflow: auto;
+  padding: 0.55rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 10px 28px rgba(23, 32, 42, 0.18);
+}
+
+.draw-popover,
+.schedules-popover {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.file-popover {
+  right: 0;
+  left: auto;
+  min-width: 16rem;
+  max-height: min(28rem, calc(100dvh - 4rem));
+}
+
+.sheet-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.45rem;
 }
 
 .schedule-nav {
+  display: none;
+}
+
+.schedule-dock {
+  min-width: 0;
+  min-height: 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin: 0 0 0.45rem;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .schedule-nav button {
@@ -611,7 +704,7 @@ body {
 
 .desk-tools {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.25rem;
   align-items: center;
 }
@@ -628,17 +721,18 @@ body {
 }
 
 .layers-panel {
-  margin: 0.3rem 0 0;
-  padding: 0.3rem 0.45rem;
+  margin: 0;
+  padding: 0.45rem;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 6px;
-  max-height: 8.5rem;
+  max-height: min(22rem, calc(100dvh - 6rem));
   overflow: auto;
+  min-width: 18rem;
 }
 
 .app.has-sheet .layers-panel {
-  max-height: 4.4rem;
+  max-height: min(22rem, calc(100dvh - 6rem));
   flex: 0 0 auto;
 }
 
@@ -807,9 +901,15 @@ body {
 .draw-construct,
 .draw-style {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.3rem;
   align-items: center;
+}
+
+.draw-construct {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.75rem;
 }
 
 .draw-style label {
@@ -915,7 +1015,7 @@ body {
 
 .notes-tools {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.4rem;
   align-items: center;
 }
@@ -1202,8 +1302,8 @@ body {
 
 .print-dialog {
   width: min(36rem, 100%);
-  max-height: min(90vh, 52rem);
-  overflow: auto;
+  max-height: min(90dvh, 52rem);
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
@@ -1212,14 +1312,35 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  flex: 1;
+}
+
+.print-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 0.4rem;
+}
+
+.print-advanced {
+  margin: 0 0 0.6rem;
+}
+
+.print-advanced summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-bottom: 0.45rem;
 }
 
 .print-footer {
+  flex: 0 0 auto;
   position: sticky;
   bottom: 0;
   background: var(--card);
-  padding-top: 0.4rem;
+  padding: 0.55rem 0 0;
   margin-top: 0.15rem;
+  border-top: 1px solid var(--line);
 }
 
 .print-footer .print-preview,
@@ -1500,10 +1621,22 @@ button.secondary {
   min-height: 0;
 }
 
+.stage.has-schedule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 42%);
+  gap: 0.45rem;
+}
+
+.stage.has-schedule > .desk-stack,
+.stage > .desk-stack {
+  min-height: 0;
+  overflow: hidden;
+}
+
 .desk {
   flex: 1 1 auto;
-  min-height: 22rem;
-  margin: 0.85rem 0 0;
+  min-height: 0;
+  margin: 0.35rem 0 0;
   background:
     radial-gradient(circle at 20% 10%, rgba(255, 255, 255, 0.06), transparent 28%),
     #3a322b;
@@ -1618,15 +1751,21 @@ button.secondary {
 }
 
 .viewport-tools {
+  position: absolute;
+  left: 0.45rem;
+  right: 0.45rem;
+  bottom: 0.45rem;
+  z-index: 8;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem 0.7rem;
+  flex-wrap: nowrap;
+  gap: 0.35rem 0.55rem;
   align-items: center;
-  margin: 0.45rem 0 0;
-  padding: 0.4rem 0.55rem;
-  background: var(--card);
+  margin: 0;
+  padding: 0.28rem 0.45rem;
+  background: rgba(251, 250, 247, 0.94);
   border: 1px solid var(--line);
   border-radius: 6px;
+  overflow-x: auto;
 }
 
 .underlay-file {
@@ -1879,9 +2018,17 @@ button.secondary {
 }
 
 .desk-hint {
-  margin: 0.25rem 0 0;
+  position: absolute;
+  left: 0.45rem;
+  bottom: 0.2rem;
+  margin: 0;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
+  pointer-events: none;
+  max-width: calc(100% - 1rem);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .desk.space-pan,
@@ -1896,13 +2043,13 @@ button.secondary {
   }
 
   .app.has-project .layout {
-    grid-template-rows: auto 1fr;
+    grid-template-rows: 1fr;
   }
 
   .drawer,
   .stencil,
   .stage {
-    padding: 0.85rem 0.9rem 1.1rem;
+    padding: 0.55rem 0.65rem 0.7rem;
   }
 
   .drawer,
@@ -1911,9 +2058,36 @@ button.secondary {
     border-bottom: 1px solid var(--line);
   }
 
-  .stencil {
-    max-height: none;
-    overflow: visible;
+  .stencil-toggle {
+    display: inline-flex;
+  }
+
+  .app.has-project .stencil {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    max-height: min(70dvh, 34rem);
+    overflow: auto;
+    transform: translateY(110%);
+    transition: transform 0.18s ease;
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -12px 32px rgba(23, 32, 42, 0.2);
+  }
+
+  .app.stencil-open .stencil {
+    transform: translateY(0);
+  }
+
+  .stencil-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    border: 0;
+    padding: 0;
+    background: rgba(23, 32, 42, 0.35);
   }
 
   .stencil-cats {
@@ -1937,34 +2111,20 @@ button.secondary {
   }
 
   .app.has-sheet .layout.has-stencil {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 1fr;
   }
 
   .app.has-sheet .stage {
-    order: -2;
-  }
-
-  .app.has-sheet .stencil {
-    order: -1;
-    max-height: none;
-    overflow: visible;
-  }
-
-  .app.has-sheet .drawer {
-    order: 0;
+    min-height: 0;
   }
 
   .brand {
-    font-size: 1.15rem;
+    font-size: 1.05rem;
   }
 
   .project-name {
-    font-size: 1.2rem;
-  }
-
-  button {
-    flex: 1 1 10rem;
+    font-size: 1.05rem;
   }
 
   .add-sheet {
@@ -1976,28 +2136,19 @@ button.secondary {
     height: 1.55rem;
   }
 
-  .app.has-sheet {
-    height: auto;
-    overflow: visible;
-  }
-
-  .app.has-sheet .stage {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .app.has-sheet .desk-stack {
-    order: -1;
-  }
-
-  .app.has-sheet .desk {
-    min-height: 22rem;
-    height: 58vh;
-  }
-
+  .app.has-sheet .desk,
   .desk {
-    min-height: 18rem;
-    height: 42vh;
+    min-height: 0;
+    height: auto;
+  }
+
+  .stage.has-schedule {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(10rem, 42%) minmax(0, 1fr);
+  }
+
+  .desk-hint {
+    display: none;
   }
 
   .named-sections .section-row {
@@ -2009,13 +2160,13 @@ button.secondary {
   }
 
   .viewport-tools {
-    align-items: stretch;
+    align-items: center;
   }
 
   .underlay-file-label,
   .scale-chip {
-    max-width: 100%;
-    white-space: normal;
+    max-width: 12rem;
+    white-space: nowrap;
   }
 
   .calibrate-range input[data-calibrate-from],
@@ -2023,30 +2174,11 @@ button.secondary {
     width: 4rem;
   }
 
-  .calibrate-actions button {
-    flex: 1 1 8rem;
-  }
-
-  .sheet-tools,
-  .device-tools,
-  .notes-tools,
-  .desk-tools,
-  .dialog-actions {
-    align-items: stretch;
-  }
-
-  .desk-tools,
-  .draw-tools,
-  .draw-construct,
-  .draw-style,
-  .layers-panel {
-    width: 100%;
-  }
-
   .desk-tools button,
   .draw-tools button,
-  .draw-construct button {
-    flex: 1 1 4rem;
+  .draw-construct button,
+  .sheet-tools button {
+    flex: 0 0 auto;
     padding: 0.12rem 0.32rem;
     font-size: 0.7rem;
   }
@@ -2054,10 +2186,6 @@ button.secondary {
   .desk-tools kbd,
   .draw-tools kbd {
     display: none;
-  }
-
-  .app.has-sheet .layers-panel {
-    max-height: 3.2rem;
   }
 
   .app.has-sheet .notes-tools .retarget-field,
@@ -2075,11 +2203,6 @@ button.secondary {
     grid-template-columns: minmax(0, 1fr) auto auto;
   }
 
-  .layer-hide,
-  .layer-lock {
-    width: 100%;
-  }
-
   .resize-fields {
     grid-template-columns: 1fr;
   }
@@ -2090,41 +2213,16 @@ button.secondary {
     max-width: none;
   }
 
-  .notes-tools {
-    width: 100%;
-  }
-
-  .retarget-field,
-  .puff-field {
-    width: 100%;
-  }
-
-  .retarget-field select {
-    max-width: 100%;
-    flex: 1 1 8rem;
-  }
-
   .device-tools {
     margin-left: 0;
-    width: 100%;
   }
 
   .dialog-actions button {
     flex: 1 1 8rem;
   }
 
-  .sheet-tools [data-duplicate-sheet] {
-    flex: 1 1 8rem;
-  }
-
-  .schedule-nav button,
-  .schedule-actions button,
-  .schedule-file span {
-    flex: 1 1 8rem;
-  }
-
   .schedule {
-    min-height: 22rem;
+    min-height: 0;
   }
 
   .schedule-table {
@@ -2171,8 +2269,8 @@ button.secondary {
   }
 
   .topbar-actions {
-    width: 100%;
-    justify-content: space-between;
+    width: auto;
+    justify-content: flex-end;
   }
 
   .topbar-print {
@@ -2181,7 +2279,7 @@ button.secondary {
 
   .print-dialog {
     width: 100%;
-    max-height: 88vh;
+    max-height: 88dvh;
   }
 
   .print-dialog fieldset {

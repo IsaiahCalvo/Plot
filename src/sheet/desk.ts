@@ -5,6 +5,7 @@ import { defaultStroke } from "../document/shapes.ts";
 import { formatDrawingScale, pageScaleOf, paperDistanceInches, parseWorldInches, underlayToViewport } from "../document/scale.ts";
 import { PX_PER_IN, centerScroll, contentPointUnderPointer, fitZoom, nextWheelZoom, scrollToKeepContentPoint } from "./camera.ts";
 import { clampViewportInches, clientToViewportInches } from "./drop-hit.ts";
+import { CHROME_CLOSED, renderScheduleMenuHtml, renderSheetPickerHtml, type ChromeOpen } from "./chrome-ui.ts";
 import { bindLayersPanel, renderLayersPanelHtml } from "./layers-panel.ts";
 import {
   addDrawPoint,
@@ -92,12 +93,29 @@ export function renderDeskHtml(input: {
   circleConstruction?: CircleConstruction;
   arcConstruction?: ArcConstruction;
   stroke?: StrokeStyle;
+  chrome?: ChromeOpen;
+  newSheetFloor?: number;
+  busy?: boolean;
 }): string {
   if (!input.sheet) {
+    const chrome = input.chrome ?? CHROME_CLOSED;
     return `
-      <div class="desk" data-desk="empty" tabindex="0">
-        <div class="desk-pad">
-          <p class="desk-empty">The desk is empty. Add a Sheet to drop Arch D paper here.</p>
+      <div class="desk-stack">
+        <div class="sheet-tools">
+          <button type="button" class="secondary stencil-toggle" data-toggle-chrome="stencil" aria-expanded="${chrome.stencil ? "true" : "false"}">Stencil</button>
+          ${renderSheetPickerHtml({
+            document: input.document,
+            selectedSheetId: null,
+            open: chrome.sheets,
+            newSheetFloor: input.newSheetFloor ?? 1,
+            busy: input.busy ?? false,
+          })}
+          ${renderScheduleMenuHtml({ scheduleView: input.document.scheduleView, open: chrome.schedules })}
+        </div>
+        <div class="desk" data-desk="empty" tabindex="0">
+          <div class="desk-pad">
+            <p class="desk-empty">The desk is empty. Add a Sheet to drop Arch D paper here.</p>
+          </div>
         </div>
       </div>`;
   }
@@ -147,6 +165,9 @@ export function renderDeskHtml(input: {
       circleConstruction: input.circleConstruction ?? "radius",
       arcConstruction: input.arcConstruction ?? "3point",
       stroke,
+      chrome: input.chrome ?? CHROME_CLOSED,
+      newSheetFloor: input.newSheetFloor ?? 1,
+      busy: input.busy ?? false,
     })}
     <div class="desk" data-desk="sheet" data-sheet-id="${escapeAttr(input.sheet.id)}" data-focus="${input.focus}" data-tool="${tool}" tabindex="0">
       <div class="desk-space">
@@ -222,14 +243,20 @@ function sheetToolsHtml(input: {
   circleConstruction: CircleConstruction;
   arcConstruction: ArcConstruction;
   stroke: StrokeStyle;
+  chrome: ChromeOpen;
+  newSheetFloor: number;
+  busy: boolean;
 }): string {
   return `
     <div class="sheet-tools">
-      <label class="floor-field">Building floor
-        <input data-building-floor type="number" min="1" step="1" inputmode="numeric" value="${input.sheet.buildingFloor}" />
-      </label>
-      <button type="button" class="secondary" data-duplicate-sheet ${isPatchingSheet(input.sheet) ? "disabled" : ""}>Duplicate Sheet</button>
-      <p class="floor-note">Tags use this building floor, not the page number.</p>
+      <button type="button" class="secondary stencil-toggle" data-toggle-chrome="stencil" aria-expanded="${input.chrome.stencil ? "true" : "false"}">Stencil</button>
+      ${renderSheetPickerHtml({
+        document: input.document,
+        selectedSheetId: input.sheet.id,
+        open: input.chrome.sheets,
+        newSheetFloor: input.newSheetFloor,
+        busy: input.busy,
+      })}
       ${renderDeskToolsHtml({
         tool: input.tool,
         selectedLabel: selectionLabel(input.document),
@@ -237,6 +264,7 @@ function sheetToolsHtml(input: {
         circle: input.circleConstruction,
         arc: input.arcConstruction,
         stroke: input.stroke,
+        drawMenuOpen: input.chrome.draw,
       })}
       ${renderNotesToolsHtml({
         sheet: input.sheet,
@@ -244,6 +272,12 @@ function sheetToolsHtml(input: {
         pendingMarkerNoteId: input.pendingMarkerNoteId,
         pendingMarkerPuff: input.pendingMarkerPuff,
       })}
+      ${renderLayersPanelHtml({ document: input.document, sheet: input.sheet, open: input.chrome.layers })}
+      <label class="floor-field">Floor
+        <input data-building-floor type="number" min="1" step="1" inputmode="numeric" value="${input.sheet.buildingFloor}" />
+      </label>
+      <button type="button" class="secondary" data-duplicate-sheet ${isPatchingSheet(input.sheet) ? "disabled" : ""}>Duplicate</button>
+      ${renderScheduleMenuHtml({ scheduleView: input.document.scheduleView, open: input.chrome.schedules })}
       ${
         selectionLabel(input.document)
           ? `<div class="device-tools">
@@ -251,8 +285,7 @@ function sheetToolsHtml(input: {
             </div>`
           : ""
       }
-    </div>
-    ${renderLayersPanelHtml({ document: input.document, sheet: input.sheet })}`;
+    </div>`;
 }
 
 function viewportToolsHtml(sheet: Sheet): string {
@@ -662,7 +695,7 @@ export function bindDesk(input: {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) {
       return;
     }
-    if (event.target instanceof Element && event.target.closest("[data-underlay], [data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-marker-id], .viewport-tools, .calibrate-form, .sheet-tools, .layers-panel, .context-menu")) {
+    if (event.target instanceof Element && event.target.closest("[data-underlay], [data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-marker-id], .viewport-tools, .calibrate-form, .sheet-tools, .layers-panel, .popover, .tool-menu, .schedule-dock, .context-menu")) {
       return;
     }
     const allow = spaceHeld || event.pointerType === "touch" || event.pointerType === "pen";
@@ -892,7 +925,7 @@ export function bindDesk(input: {
       }
     });
   });
-  input.root.querySelectorAll<HTMLButtonElement>("[data-circle-construction]").forEach((button) => {
+  input.root.querySelectorAll<HTMLButtonElement>("button[data-circle-construction]").forEach((button) => {
     button.addEventListener("click", () => {
       const value = button.dataset.circleConstruction;
       if (value === "radius" || value === "diameter" || value === "2point" || value === "3point") {
@@ -901,9 +934,27 @@ export function bindDesk(input: {
       }
     });
   });
-  input.root.querySelectorAll<HTMLButtonElement>("[data-arc-construction]").forEach((button) => {
+  input.root.querySelectorAll<HTMLSelectElement>("select[data-circle-construction]").forEach((field) => {
+    field.addEventListener("change", () => {
+      const value = field.value;
+      if (value === "radius" || value === "diameter" || value === "2point" || value === "3point") {
+        resetDrawSession();
+        input.onCircleConstruction?.(value);
+      }
+    });
+  });
+  input.root.querySelectorAll<HTMLButtonElement>("button[data-arc-construction]").forEach((button) => {
     button.addEventListener("click", () => {
       const value = button.dataset.arcConstruction;
+      if (value === "3point" || value === "cse") {
+        resetDrawSession();
+        input.onArcConstruction?.(value);
+      }
+    });
+  });
+  input.root.querySelectorAll<HTMLSelectElement>("select[data-arc-construction]").forEach((field) => {
+    field.addEventListener("change", () => {
+      const value = field.value;
       if (value === "3point" || value === "cse") {
         resetDrawSession();
         input.onArcConstruction?.(value);

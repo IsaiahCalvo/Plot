@@ -78,9 +78,10 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
   return `
     <div class="dialog-backdrop" data-print-dialog>
       <div class="dialog print-dialog" role="dialog" aria-modal="true" aria-labelledby="print-set-title">
-        <h2 id="print-set-title">Print</h2>
+        <h2 id="print-set-title">Issue</h2>
         <p>Issue one PDF of this Project’s Sheets. Every page is Arch D. Floor plans and Patching Sheets share that size.</p>
         <form id="print-set-form">
+          <div class="print-body">
           <fieldset class="print-scope">
             <legend>Pages</legend>
             <label class="bring-devices">
@@ -100,27 +101,31 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
               </label>
             </div>
           </fieldset>
-          <fieldset class="print-style">
-            <legend>Patching table</legend>
-            <label>Type size (pt)
-              <input data-print-type type="number" min="8" max="18" step="0.5" inputmode="decimal" value="${escapeAttr(prompt.typePt)}" ${disabled} />
-            </label>
-            <label>Row height (in)
-              <input data-print-row type="number" min="0.28" max="1.6" step="0.01" inputmode="decimal" value="${escapeAttr(prompt.rowHeightIn)}" ${disabled} />
-            </label>
-            <label>Cell padding (in)
-              <input data-print-pad type="number" min="0.03" max="0.2" step="0.01" inputmode="decimal" value="${escapeAttr(prompt.cellPaddingIn)}" ${disabled} />
-            </label>
-            <label>Margins (in)
-              <input data-print-margin type="number" min="0.18" max="1.2" step="0.01" inputmode="decimal" value="${escapeAttr(prompt.marginIn)}" ${disabled} />
-            </label>
-            <label>Header (in)
-              <input data-print-header type="number" min="0.32" max="1.2" step="0.01" inputmode="decimal" value="${escapeAttr(prompt.headerIn)}" ${disabled} />
-            </label>
-            <label>Footer (in)
-              <input data-print-footer type="number" min="0.14" max="1" step="0.01" inputmode="decimal" value="${escapeAttr(prompt.footerIn)}" ${disabled} />
-            </label>
-          </fieldset>
+          <details class="print-advanced">
+            <summary>Advanced</summary>
+            <fieldset class="print-style">
+              <legend>Patching table</legend>
+              <label>Type size (pt)
+                <input data-print-type type="number" min="8" max="18" step="0.5" inputmode="decimal" value="${escapeAttr(prompt.typePt)}" ${disabled} />
+              </label>
+              <label>Row height (in)
+                <input data-print-row type="number" min="0.28" max="1.6" step="0.01" inputmode="decimal" value="${escapeAttr(prompt.rowHeightIn)}" ${disabled} />
+              </label>
+              <label>Cell padding (in)
+                <input data-print-pad type="number" min="0.03" max="0.2" step="0.01" inputmode="decimal" value="${escapeAttr(prompt.cellPaddingIn)}" ${disabled} />
+              </label>
+              <label>Margins (in)
+                <input data-print-margin type="number" min="0.18" max="1.2" step="0.01" inputmode="decimal" value="${escapeAttr(prompt.marginIn)}" ${disabled} />
+              </label>
+              <label>Header (in)
+                <input data-print-header type="number" min="0.32" max="1.2" step="0.01" inputmode="decimal" value="${escapeAttr(prompt.headerIn)}" ${disabled} />
+              </label>
+              <label>Footer (in)
+                <input data-print-footer type="number" min="0.14" max="1" step="0.01" inputmode="decimal" value="${escapeAttr(prompt.footerIn)}" ${disabled} />
+              </label>
+            </fieldset>
+          </details>
+          </div>
           <div class="print-footer">
             ${error || `<p class="print-preview" data-print-preview>${escapeAttr(preview)}</p>`}
             <div class="dialog-actions">

@@ -106,68 +106,88 @@ function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
+const DRAW_LABEL: { readonly [Tool in DrawTool]: string } = {
+  line: "Line",
+  arrow: "Arrow",
+  polyline: "Polyline",
+  polygon: "Polygon",
+  rectangle: "Rectangle",
+  circle: "Circle",
+  arc: "Arc",
+  pen: "Pen",
+  freehand: "Freehand",
+  cloud: "Cloud",
+  text: "Text",
+  callout: "Callout",
+};
+
+export function drawToolLabel(tool: DeskTool): string {
+  return isDrawTool(tool) ? DRAW_LABEL[tool] : "Draw";
+}
+
 export function renderDrawToolsHtml(input: {
   tool: DeskTool;
   circle: CircleConstruction;
   arc: ArcConstruction;
   stroke: StrokeStyle;
+  menuOpen?: boolean;
 }): string {
   const btn = (tool: DeskTool, label: string, key?: string) =>
     `<button type="button" class="${input.tool === tool ? "" : "secondary"}" data-desk-tool="${tool}" aria-pressed="${input.tool === tool ? "true" : "false"}">${label}${key ? ` <kbd>${key}</kbd>` : ""}</button>`;
+  const drawActive = isDrawTool(input.tool);
   const constructions =
     input.tool === "circle"
-      ? `<div class="draw-construct" data-draw-construct="circle">
-          ${(["radius", "diameter", "2point", "3point"] as const)
-            .map(
-              (item) =>
-                `<button type="button" class="${input.circle === item ? "" : "secondary"}" data-circle-construction="${item}" aria-pressed="${input.circle === item ? "true" : "false"}">${circleLabel(item)}</button>`,
-            )
-            .join("")}
-        </div>`
-      : input.tool === "arc"
-        ? `<div class="draw-construct" data-draw-construct="arc">
-            ${(["3point", "cse"] as const)
-              .map(
-                (item) =>
-                  `<button type="button" class="${input.arc === item ? "" : "secondary"}" data-arc-construction="${item}" aria-pressed="${input.arc === item ? "true" : "false"}">${item === "cse" ? "Center / start / end" : "3-point"}</button>`,
-              )
+      ? `<label class="draw-construct" data-draw-construct="circle">Circle
+          <select data-circle-construction>
+            ${(["radius", "diameter", "2point", "3point"] as const)
+              .map((item) => `<option value="${item}" ${input.circle === item ? "selected" : ""}>${circleLabel(item)}</option>`)
               .join("")}
-          </div>`
+          </select>
+        </label>`
+      : input.tool === "arc"
+        ? `<label class="draw-construct" data-draw-construct="arc">Arc
+            <select data-arc-construction>
+              <option value="3point" ${input.arc === "3point" ? "selected" : ""}>3-point</option>
+              <option value="cse" ${input.arc === "cse" ? "selected" : ""}>Center / start / end</option>
+            </select>
+          </label>`
         : "";
-  const drawActive = isDrawTool(input.tool);
   return `
-    <div class="draw-tools" data-draw-tools>
-      ${btn("line", "Line", "L")}
-      ${btn("arrow", "Arrow", "A")}
-      ${btn("polyline", "Polyline")}
-      ${btn("polygon", "Polygon")}
-      ${btn("rectangle", "Rectangle")}
-      ${btn("circle", "Circle")}
-      ${btn("arc", "Arc")}
-      ${btn("pen", "Pen", "P")}
-      ${btn("freehand", "Freehand")}
-      ${btn("cloud", "Cloud", "Q")}
-      ${btn("text", "Text")}
-      ${btn("callout", "Callout")}
-    </div>
-    ${
-      drawActive
-        ? `<div class="draw-style" data-draw-style>
-            <label>Weight
-              <select data-stroke-weight>
-                ${[0.01, 0.015, 0.02, 0.03, 0.05].map((w) => `<option value="${w}" ${input.stroke.weightIn === w ? "selected" : ""}>${w}"</option>`).join("")}
-              </select>
-            </label>
-            <label>Dash
-              <select data-stroke-dash>
-                <option value="solid" ${input.stroke.dash.length === 0 ? "selected" : ""}>Solid</option>
-                <option value="dash" ${input.stroke.dash.length > 0 ? "selected" : ""}>Dashed</option>
-              </select>
-            </label>
-          </div>`
-        : ""
-    }
-    ${constructions}`;
+    <div class="tool-menu draw-tools" data-draw-tools>
+      <button type="button" class="${drawActive ? "" : "secondary"}" data-toggle-chrome="draw" aria-expanded="${input.menuOpen ? "true" : "false"}" aria-pressed="${drawActive ? "true" : "false"}">${drawToolLabel(input.tool)}</button>
+      <div class="popover draw-popover" ${input.menuOpen ? "" : "hidden"}>
+        ${btn("line", "Line", "L")}
+        ${btn("arrow", "Arrow", "A")}
+        ${btn("polyline", "Polyline")}
+        ${btn("polygon", "Polygon")}
+        ${btn("rectangle", "Rectangle")}
+        ${btn("circle", "Circle")}
+        ${btn("arc", "Arc")}
+        ${btn("pen", "Pen", "P")}
+        ${btn("freehand", "Freehand")}
+        ${btn("cloud", "Cloud", "Q")}
+        ${btn("text", "Text")}
+        ${btn("callout", "Callout")}
+        ${
+          drawActive
+            ? `<div class="draw-style" data-draw-style>
+                <label>Weight
+                  <select data-stroke-weight>
+                    ${[0.01, 0.015, 0.02, 0.03, 0.05].map((w) => `<option value="${w}" ${input.stroke.weightIn === w ? "selected" : ""}>${w}"</option>`).join("")}
+                  </select>
+                </label>
+                <label>Dash
+                  <select data-stroke-dash>
+                    <option value="solid" ${input.stroke.dash.length === 0 ? "selected" : ""}>Solid</option>
+                    <option value="dash" ${input.stroke.dash.length > 0 ? "selected" : ""}>Dashed</option>
+                  </select>
+                </label>
+              </div>`
+            : ""
+        }
+        ${constructions}
+      </div>
+    </div>`;
 }
 
 function circleLabel(kind: CircleConstruction): string {

@@ -5,16 +5,19 @@ function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-export function renderLayersPanelHtml(input: { document: PlotDocument; sheet: Sheet }): string {
+export function renderLayersPanelHtml(input: { document: PlotDocument; sheet: Sheet; open?: boolean }): string {
   const rows = input.document.layers
     .map((layer) => layerRowHtml(layer, input.sheet))
     .join("");
   return `
-    <section class="layers-panel" data-layers>
-      <h3>Layers</h3>
-      <p class="stencil-note">Hide or lock on this Sheet. Names stay on the Project.</p>
-      <ul class="layers-list">${rows}</ul>
-    </section>`;
+    <div class="tool-menu layers-menu" data-layers>
+      <button type="button" class="secondary" data-toggle-chrome="layers" aria-expanded="${input.open ? "true" : "false"}">Layers</button>
+      <section class="popover layers-panel" ${input.open ? "" : "hidden"}>
+        <h3>Layers</h3>
+        <p class="stencil-note">Hide or lock on this Sheet. Names stay on the Project.</p>
+        <ul class="layers-list">${rows}</ul>
+      </section>
+    </div>`;
 }
 
 function layerRowHtml(layer: Layer, sheet: Sheet): string {

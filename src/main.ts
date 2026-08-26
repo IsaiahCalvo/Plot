@@ -19,7 +19,6 @@ import {
   type ScheduleClashResolution,
   type ScheduleExcelRow,
   type ScheduleField,
-  type Section,
   type SectionLetter,
   type TitleBlockEdit,
   type PrintScope,
@@ -48,7 +47,6 @@ import {
   clashKey,
   renderScheduleClashDialogHtml,
   renderScheduleHtml,
-  renderScheduleNavHtml,
   renderSchedulePasteDialogHtml,
   type ScheduleClashPrompt,
 } from "./sheet/schedule-ui.ts";
@@ -62,6 +60,12 @@ import {
   styleFromPrompt,
   type PrintPrompt,
 } from "./sheet/print-ui.ts";
+import {
+  CHROME_CLOSED,
+  sheetNeighbors,
+  toggleChrome,
+  type ChromeOpen,
+} from "./sheet/chrome-ui.ts";
 
 type JobsRootResponse = { jobsRoot: string };
 type JobsResponse = { jobFolders: string[] };
@@ -103,6 +107,7 @@ type AppState = {
   circleConstruction: CircleConstruction;
   arcConstruction: ArcConstruction;
   stroke: StrokeStyle;
+  chrome: ChromeOpen;
 };
 
 const SESSION_KEY = "plot.session.v1";
@@ -141,9 +146,11 @@ const state: AppState = {
   circleConstruction: "radius",
   arcConstruction: "3point",
   stroke: defaultStroke(),
+  chrome: { ...CHROME_CLOSED },
 };
 
 let fieldSaveTimer: number | undefined;
+let statusClearTimer: number | undefined;
 
 function readSession(): { jobFolder?: string; openPath?: string; selectedSheetId?: string } {
   try {
@@ -178,18 +185,35 @@ async function api<T extends object>(url: string, init?: RequestInit): Promise<T
 function setStatus(message: string, kind: "ok" | "error" = "ok"): void {
   state.status = message;
   state.statusKind = kind;
-}
-
-function namedSections(document: PlotDocument): Section[] {
-  return document.sections.filter((section) => section.title.length > 0);
-}
-
-function unusedSections(document: PlotDocument): Section[] {
-  return document.sections.filter((section) => section.title.length === 0);
+  if (statusClearTimer !== undefined) {
+    window.clearTimeout(statusClearTimer);
+    statusClearTimer = undefined;
+  }
+  if (message && kind === "ok") {
+    statusClearTimer = window.setTimeout(() => {
+      state.status = "";
+      document.querySelector(".toast")?.remove();
+    }, 2800);
+  }
 }
 
 function selectedSheet() {
   return state.document && state.selectedSheetId ? findSheet(state.document, state.selectedSheetId) : undefined;
+}
+
+function openSheet(id: string): void {
+  state.selectedSheetId = id;
+  state.focus = "sheet";
+  state.chrome = { ...state.chrome, sheets: false };
+  if (state.document?.scheduleView) {
+    state.document = applyAction({
+      document: state.document,
+      action: { type: "closeSchedule" },
+    });
+  }
+  writeSession();
+  setStatus(`Sheet ${id}`);
+  render();
 }
 
 function render(): void {
@@ -204,37 +228,6 @@ function render(): void {
       return `<li><button type="button" class="secondary" data-open-path="${escapeAttr(plot.path)}" aria-current="${current}">${escapeHtml(plot.name)}</button></li>`;
     })
     .join("");
-
-  const named = state.document
-    ? namedSections(state.document)
-        .map((section) => {
-          const sheets =
-            section.sheets.length === 0
-              ? `<span class="slot">Empty</span>`
-              : `<ul class="sheet-list">${section.sheets
-                  .map((sheet) => {
-                    const current = sheet.id === state.selectedSheetId ? "true" : "false";
-                    return `<li><button type="button" class="sheet-link" data-open-sheet="${escapeAttr(sheet.id)}" aria-current="${current}">${escapeHtml(sheet.id)} · ${escapeHtml(sheet.titleBlock.drawingTitle || sheet.name)}</button></li>`;
-                  })
-                  .join("")}</ul>`;
-          return `
-            <li>
-              <div class="section-row">
-                <span class="letter">${section.letter}</span>
-                <span class="title">${escapeHtml(section.title)}</span>
-                <button type="button" class="secondary add-sheet" data-add-sheet="${section.letter}" ${state.busy ? "disabled" : ""}>Add Sheet</button>
-              </div>
-              ${sheets}
-            </li>`;
-        })
-        .join("")
-    : "";
-
-  const unused = state.document
-    ? unusedSections(state.document)
-        .map((section) => `<li title="Empty slot">${section.letter}</li>`)
-        .join("")
-    : "";
 
   const jobOptions = state.jobFolders
     .map((name) => `<option value="${escapeAttr(name)}"></option>`)
@@ -254,6 +247,9 @@ function render(): void {
         circleConstruction: state.circleConstruction,
         arcConstruction: state.arcConstruction,
         stroke: state.stroke,
+        chrome: state.chrome,
+        newSheetFloor: state.newSheetFloor,
+        busy: state.busy,
       })
     : "";
   const stencil =
@@ -277,79 +273,83 @@ function render(): void {
   const duplicateDialog = state.duplicatePrompt ? renderDuplicateDialogHtml(state.duplicatePrompt, state.busy) : "";
   const printDialog = state.printPrompt ? renderPrintDialogHtml(state.printPrompt, state.busy) : "";
 
+  const jobForm = `
+    <form id="create-form">
+      <label>Job folder
+        <input id="job-folder" list="job-folders" value="${escapeAttr(state.jobFolder)}" autocomplete="off" />
+        ${state.jobError ? `<span class="field-error">${escapeHtml(state.jobError)}</span>` : ""}
+      </label>
+      <datalist id="job-folders">${jobOptions}</datalist>
+      <label>Project name
+        <input id="project-name" value="${escapeAttr(state.projectName)}" autocomplete="off" />
+        ${state.nameError ? `<span class="field-error">${escapeHtml(state.nameError)}</span>` : ""}
+      </label>
+      <div class="actions">
+        <button type="submit" id="create" ${state.busy ? "disabled" : ""}>Create Project</button>
+        <button type="button" class="secondary" id="list-plots" ${state.busy ? "disabled" : ""}>List PLTs</button>
+      </div>
+    </form>
+    <h2>PLTs in this job</h2>
+    <ul class="plots">${plotItems || `<li class="empty-note">No PLTs listed yet</li>`}</ul>`;
+  const filePopover = state.document
+    ? `<div class="tool-menu topbar-file">
+         <button type="button" class="secondary topbar-file-btn" data-toggle-chrome="file" aria-expanded="${state.chrome.file ? "true" : "false"}">File</button>
+         <div class="popover file-popover" ${state.chrome.file ? "" : "hidden"}>
+           <p class="project-name">${escapeHtml(state.document.project.name)}</p>
+           <form class="rename" id="rename-form">
+             <label>Rename Project
+               <input id="rename" value="${escapeAttr(state.renameName)}" />
+               ${state.renameError ? `<span class="field-error">${escapeHtml(state.renameError)}</span>` : ""}
+             </label>
+             <div class="actions">
+               <button type="submit" id="rename-save" ${state.busy ? "disabled" : ""}>Save name</button>
+               <button type="button" class="secondary" id="save-plot" ${state.busy ? "disabled" : ""}>Save</button>
+             </div>
+           </form>
+           <h2>Job folder</h2>
+           ${jobForm}
+         </div>
+       </div>`
+    : "";
+  const scheduleDock =
+    state.document?.scheduleView
+      ? `<aside class="schedule-dock">${renderScheduleHtml({
+          document: state.document,
+          kind: state.document.scheduleView,
+          selectedDeviceId: state.selectedDeviceId,
+        })}</aside>`
+      : "";
+
   app.innerHTML = `
-    <div class="app ${state.document ? "has-project" : ""} ${sheet || state.document?.scheduleView ? "has-sheet" : ""} ${state.document?.scheduleView ? "has-schedule" : ""}">
+    <div class="app ${state.document ? "has-project" : ""} ${state.document ? "has-sheet" : ""} ${state.document?.scheduleView ? "has-schedule" : ""} ${state.chrome.stencil ? "stencil-open" : ""}">
       <header class="topbar">
         <h1 class="brand">Plot</h1>
+        ${sheet ? `<p class="topbar-sheet">${escapeHtml(sheet.id)}</p>` : ""}
         <div class="topbar-actions">
-          <button type="button" class="topbar-print" id="print-set" ${!state.document || state.busy ? "disabled" : ""}>Print</button>
-          <p class="jobs-root">${escapeHtml(state.jobsRoot || "…")}</p>
-        </div>
-      </header>
-      <p class="banner" data-kind="${state.statusKind}" role="status">${escapeHtml(state.status)}</p>
-      <div class="layout ${state.document ? "has-stencil" : ""}">
-        <aside class="drawer">
-          <h2>Job folder</h2>
-          <form id="create-form">
-            <label>Job folder
-              <input id="job-folder" list="job-folders" value="${escapeAttr(state.jobFolder)}" autocomplete="off" />
-              ${state.jobError ? `<span class="field-error">${escapeHtml(state.jobError)}</span>` : ""}
-            </label>
-            <datalist id="job-folders">${jobOptions}</datalist>
-            <label>Project name
-              <input id="project-name" value="${escapeAttr(state.projectName)}" autocomplete="off" />
-              ${state.nameError ? `<span class="field-error">${escapeHtml(state.nameError)}</span>` : ""}
-            </label>
-            <div class="actions">
-              <button type="submit" id="create" ${state.busy ? "disabled" : ""}>Create Project</button>
-              <button type="button" class="secondary" id="list-plots" ${state.busy ? "disabled" : ""}>List PLTs</button>
-            </div>
-          </form>
-          <h2>PLTs in this job</h2>
-          <ul class="plots">${plotItems || `<li class="empty-note">No PLTs listed yet</li>`}</ul>
-        </aside>
-        ${stencil}
-        <main class="stage">
+          ${filePopover}
           ${
             state.document
-              ? `<div class="project-head">
-                   <div>
-                     <h2>Project</h2>
-                     <p class="project-name">${escapeHtml(state.document.project.name)}</p>
-                     <p class="file-path">${escapeHtml(state.openPath ?? "")}</p>
-                   </div>
-                   <form class="rename" id="rename-form">
-                     <label>Rename Project
-                       <input id="rename" value="${escapeAttr(state.renameName)}" />
-                       ${state.renameError ? `<span class="field-error">${escapeHtml(state.renameError)}</span>` : ""}
-                     </label>
-                     <div class="actions">
-                       <button type="submit" id="rename-save" ${state.busy ? "disabled" : ""}>Save name</button>
-                       <button type="button" class="secondary" id="save-plot" ${state.busy ? "disabled" : ""}>Save</button>
-                     </div>
-                   </form>
-                 </div>
-                 ${renderScheduleNavHtml({ scheduleView: state.document.scheduleView })}
-                 <section class="section-index">
-                   <h2>Sections</h2>
-                   <label class="floor-field">New Sheet building floor
-                     <input id="new-sheet-floor" type="number" min="1" step="1" inputmode="numeric" value="${state.newSheetFloor}" />
-                   </label>
-                   <ul class="named-sections">${named}</ul>
-                   <div class="unused">
-                     <span class="unused-label">Empty slots</span>
-                     <ul class="letter-index">${unused}</ul>
-                   </div>
-                 </section>
-                 ${
-                   state.document.scheduleView
-                     ? renderScheduleHtml({
-                         document: state.document,
-                         kind: state.document.scheduleView,
-                         selectedDeviceId: state.selectedDeviceId,
-                       })
-                     : desk
-                 }`
+              ? `<button type="button" class="topbar-print" id="print-set" ${state.busy ? "disabled" : ""}>Issue</button>`
+              : ""
+          }
+        </div>
+      </header>
+      ${state.status ? `<p class="toast" data-kind="${state.statusKind}" role="status">${escapeHtml(state.status)}</p>` : ""}
+      <div class="layout ${state.document ? "has-stencil" : ""}">
+        ${
+          state.document
+            ? ""
+            : `<aside class="drawer">
+          <h2>Job folder</h2>
+          ${jobForm}
+        </aside>`
+        }
+        ${stencil}
+        ${state.chrome.stencil ? `<button type="button" class="stencil-backdrop" data-toggle-chrome="stencil" aria-label="Close Stencil"></button>` : ""}
+        <main class="stage ${state.document?.scheduleView ? "has-schedule" : ""}">
+          ${
+            state.document
+              ? `${desk}${scheduleDock}`
               : `<p class="lede">A job folder can hold more than one Project. Each Project is a PLT on this PC. No login.</p>
                  <p class="empty-note">Create a Project or open a PLT from the job list. Lettered Sections show after a Project is open.</p>`
           }
@@ -364,10 +364,6 @@ function render(): void {
   `;
 
   bind();
-  document.querySelector(".sheet-link[aria-current='true']")?.scrollIntoView({ block: "nearest" });
-  if (window.innerWidth <= 720 && sheet) {
-    document.querySelector("[data-desk]")?.scrollIntoView({ block: "nearest" });
-  }
 }
 
 function bind(): void {
@@ -462,19 +458,50 @@ function bind(): void {
     button.addEventListener("click", () => {
       const id = button.dataset.openSheet;
       if (id) {
-        state.selectedSheetId = id;
-        state.focus = "sheet";
-        if (state.document?.scheduleView) {
-          state.document = applyAction({
-            document: state.document,
-            action: { type: "closeSchedule" },
-          });
-        }
-        writeSession();
-        setStatus(`Sheet ${id}`);
+        openSheet(id);
+      }
+    });
+  });
+  document.querySelector("[data-sheet-prev]")?.addEventListener("click", () => {
+    if (!state.document) {
+      return;
+    }
+    const { prev } = sheetNeighbors(state.document, state.selectedSheetId);
+    if (prev) {
+      openSheet(prev);
+    }
+  });
+  document.querySelector("[data-sheet-next]")?.addEventListener("click", () => {
+    if (!state.document) {
+      return;
+    }
+    const { next } = sheetNeighbors(state.document, state.selectedSheetId);
+    if (next) {
+      openSheet(next);
+    }
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-toggle-chrome]").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const menu = button.dataset.toggleChrome;
+      if (menu === "file" || menu === "sheets" || menu === "layers" || menu === "draw" || menu === "notes" || menu === "schedules" || menu === "stencil") {
+        state.chrome = toggleChrome(state.chrome, menu);
         render();
       }
     });
+  });
+  document.querySelector(".app")?.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) {
+      return;
+    }
+    if (event.target.closest(".tool-menu, .popover, .file-popover, [data-toggle-chrome], .stencil, .stencil-backdrop")) {
+      return;
+    }
+    const open = state.chrome;
+    if (open.file || open.sheets || open.layers || open.draw || open.notes || open.schedules) {
+      state.chrome = { ...CHROME_CLOSED, stencil: open.stencil };
+      render();
+    }
   });
 
   const newFloor = document.querySelector("#new-sheet-floor");
@@ -671,10 +698,14 @@ function bind(): void {
         state.pendingBlockId = blockId;
         state.tool = "select";
         resetDrawSession();
+        if (blockId) {
+          state.chrome = { ...state.chrome, stencil: false };
+        }
         setStatus(blockId ? "Tap the Viewport to drop that Block" : "");
         render();
       },
       onDropDevice: (blockId, xIn, yIn) => {
+        state.chrome = { ...state.chrome, stencil: false };
         void dropDevice(blockId, xIn, yIn);
       },
       onDropRejected: (message) => {

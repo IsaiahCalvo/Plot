@@ -30,7 +30,7 @@ export function renderNotesToolsHtml(input: {
   pendingMarkerPuff: boolean;
 }): string {
   if (!input.sheet.notes) {
-    return `<button type="button" data-add-notes>Add Notes</button>`;
+    return `<button type="button" class="secondary" data-add-notes>Notes</button>`;
   }
   const selection = input.selection;
   const noteId = highlightedNoteId(selection, input.sheet.markers);

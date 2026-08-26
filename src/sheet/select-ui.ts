@@ -66,6 +66,7 @@ export function renderDeskToolsHtml(input: {
   circle?: import("../document/shapes.ts").CircleConstruction;
   arc?: import("../document/shapes.ts").ArcConstruction;
   stroke?: import("../document/shapes.ts").StrokeStyle;
+  drawMenuOpen?: boolean;
 }): string {
   return `
     <div class="desk-tools" data-desk-tools>
@@ -77,6 +78,7 @@ export function renderDeskToolsHtml(input: {
         circle: input.circle ?? "radius",
         arc: input.arc ?? "3point",
         stroke: input.stroke ?? { weightIn: 0.015, dash: [], color: "#16324f" },
+        menuOpen: input.drawMenuOpen,
       })}
       <button type="button" class="secondary" data-group-pick ${input.selectedLabel ? "" : "disabled"}>Group</button>
       <button type="button" class="secondary" data-ungroup-pick ${input.grouped ? "" : "disabled"}>Ungroup</button>

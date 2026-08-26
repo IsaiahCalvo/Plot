@@ -82,7 +82,7 @@ function renderCameraDoorScheduleHtml(input: {
     })
     .join("");
   return `
-    <section class="schedule" data-schedule="${input.kind}">
+    <section class="schedule schedule-dock-panel" data-schedule="${input.kind}">
       <div class="schedule-head">
         <div>
           <h2>${escapeAttr(title)}</h2>
@@ -154,7 +154,7 @@ function renderPatchingScheduleHtml(input: {
     .join("");
   const heads = PATCHING_HEADERS.map((header) => `<th scope="col">${escapeAttr(header)}</th>`).join("");
   return `
-    <section class="schedule is-patching" data-schedule="patching">
+    <section class="schedule schedule-dock-panel is-patching" data-schedule="patching">
       <div class="schedule-head">
         <div>
           <h2>Patching Schedule</h2>
