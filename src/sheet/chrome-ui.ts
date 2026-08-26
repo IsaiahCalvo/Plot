@@ -220,7 +220,7 @@ export function renderOpenPlotsDialogHtml(input: {
     <div class="dialog-backdrop" data-open-dialog>
       <div class="dialog open-dialog" role="dialog" aria-modal="true" aria-labelledby="open-plots-title">
         <h2 id="open-plots-title">Open</h2>
-        <ul class="plots">${plotItems || `<li class="empty-note">No PLTs yet</li>`}</ul>
+        <ul class="plots">${plotItems || `<li class="empty-note">No PLTs yet. Create a Project to start one.</li>`}</ul>
         <div class="dialog-actions">
           <button type="button" class="secondary" data-open-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
         </div>

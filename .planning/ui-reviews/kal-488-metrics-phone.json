@@ -1,0 +1,160 @@
+{
+  "empty": {
+    "hud": {
+      "x": 5.59375,
+      "y": 6.390625,
+      "width": 378.8125,
+      "height": 31,
+      "text": "Plot"
+    },
+    "file": null,
+    "create": {
+      "x": 71.40625,
+      "y": 406.921875,
+      "width": 120,
+      "height": 31.15625,
+      "text": "Create Project"
+    },
+    "open": {
+      "x": 198.59375,
+      "y": 406.921875,
+      "width": 120,
+      "height": 31.15625,
+      "text": "Open"
+    },
+    "createDialog": null,
+    "openDialog": null,
+    "filePopover": null,
+    "paper": {
+      "x": 13.59375,
+      "y": 301.5625,
+      "width": 362.8125,
+      "height": 241.875,
+      "text": ""
+    },
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "copy": "Plot\n\nCreate Project\nOpen"
+  },
+  "afterOpen": {
+    "hud": {
+      "x": 5.59375,
+      "y": 6.390625,
+      "width": 378.8125,
+      "height": 31,
+      "text": "Plot"
+    },
+    "file": null,
+    "create": {
+      "x": 71.40625,
+      "y": 406.921875,
+      "width": 120,
+      "height": 31.15625,
+      "text": "Create Project"
+    },
+    "open": {
+      "x": 198.59375,
+      "y": 406.921875,
+      "width": 120,
+      "height": 31.15625,
+      "text": "Open"
+    },
+    "createDialog": null,
+    "openDialog": {
+      "x": 16,
+      "y": 264.96875,
+      "width": 358,
+      "height": 314.0625,
+      "text": "Open\nKal488desktop175360 · EmptyDeskdesktop175360.plt\nKal488desktop269591 · Empt"
+    },
+    "filePopover": null,
+    "paper": {
+      "x": 13.59375,
+      "y": 301.5625,
+      "width": 362.8125,
+      "height": 241.875,
+      "text": ""
+    },
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "copy": "Plot\n\nCreate Project\nOpen\nOpen\nKal488desktop175360 · EmptyDeskdesktop175360.plt\nKal488desktop269591 · EmptyDeskdesktop269591.plt\nKal488phone181211 · EmptyDeskphone181211.plt\nCancel"
+  },
+  "afterCreate": {
+    "hud": {
+      "x": 5.59375,
+      "y": 6.390625,
+      "width": 378.8125,
+      "height": 31,
+      "text": "Plot"
+    },
+    "file": null,
+    "create": {
+      "x": 71.40625,
+      "y": 406.921875,
+      "width": 120,
+      "height": 31.15625,
+      "text": "Create Project"
+    },
+    "open": {
+      "x": 198.59375,
+      "y": 406.921875,
+      "width": 120,
+      "height": 31.15625,
+      "text": "Open"
+    },
+    "createDialog": {
+      "x": 16,
+      "y": 299.859375,
+      "width": 358,
+      "height": 244.28125,
+      "text": "Create Project\nJob folder \nProject name \nCreate\nCancel"
+    },
+    "openDialog": null,
+    "filePopover": null,
+    "paper": {
+      "x": 13.59375,
+      "y": 301.5625,
+      "width": 362.8125,
+      "height": 241.875,
+      "text": ""
+    },
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "copy": "Plot\n\nCreate Project\nOpen\nCreate Project\nJob folder \nProject name \nCreate\nCancel"
+  },
+  "afterProject": {
+    "hud": {
+      "x": 5.59375,
+      "y": 6.390625,
+      "width": 378.8125,
+      "height": 34.8125,
+      "text": "Stencil\nSheets\nFile\nMore"
+    },
+    "file": {
+      "x": 113.203125,
+      "y": 13.390625,
+      "width": 28.828125,
+      "height": 20.8125,
+      "text": "File"
+    },
+    "create": null,
+    "open": null,
+    "createDialog": null,
+    "openDialog": null,
+    "filePopover": null,
+    "paper": {
+      "x": 13.59375,
+      "y": 303.5625,
+      "width": 362.8125,
+      "height": 241.875,
+      "text": ""
+    },
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "copy": "Stencil\nSheets\nFile\nMore\n\nSaved\n\nAdd Sheet\nNo Sheets\n+"
+  },
+  "clicks": [
+    "empty:Create Project",
+    "empty:Open"
+  ]
+}

@@ -51,3 +51,24 @@ Click log: `.planning/ui-reviews/pass-a-click-log.md`.
 | Spacing | 2 | 4 |
 | Experience | 3 | 4 |
 | **Total** | **16** | **22** |
+
+## Pass D · 2026-08-26 · KAL-488 empty desk is Create and Open
+
+**Overall:** 23/24. Clicked every empty-desk control at 1440×900 and 390×844 (Playwright + Chrome). Create Project opened its own paper dialog. Open opened a PLT list. File was gone on the empty desk and came back after a Project with Save / Rename / Issue / Open another.
+
+| Pillar | Score | Evidence |
+| --- | --- | --- |
+| Copywriting | 4/4 | Empty desk is labeled `Create Project` / `Open` (`kal-488-metrics-desktop.json` `empty.copy`). Create dialog is Job folder, Project name, Create, Cancel. Open empty state says `No PLTs yet. Create a Project to start one.` File after a Project says Save, Rename, Issue, Open another — no Job folder. |
+| Visuals | 3/4 | Paper ghost is the focal point (736×491 desktop, 363×242 phone). Desktop HUD is Plot only, 72×33 @7,6. Phone now shows Plot on the empty desk (379×31). Residual: the phone empty HUD is a full-width strip for one word; Create / Open still read as a website pair on the pad. |
+| Color | 4/4 | Accent is Create Project and Create only. Desk `#4a5060`, paper `#fbfaf6`, dialog card matches paper. File popover stays on HUD ink after a Project exists. |
+| Typography | 4/4 | HUD 12px Segoe. Dialog title 1.05rem. Labels 0.8rem. No shouting wordmark. |
+| Spacing | 4/4 | Create 120×31 @596,436 and Open clear of the HUD. No page scroll (`scrollWidth` equals viewport). Dialogs sit on the paper (Create 416×244 desktop / 358×244 phone). |
+| Experience | 4/4 | Clicked File-absence, Create Project, Open, Create (empty fields), Create (real job), File, Open another at both viewports. Create Project did not open File. Open did not open Create. File after a Project is not a second Create. Cancel and required-field errors work. |
+
+Click log: `.planning/ui-reviews/kal-488-click-log.md`.
+
+### Top 3 leftover (not blocking KAL-488)
+
+1. **Phone empty HUD is a full-width strip for Plot.** `src/styles.css` stretches `.desk-hud` on `max-width: 720px`. Keep Plot as the name; do not bring File back.
+2. **Create / Open still look like website CTAs on the pad.** Same leftover from pass C. They are now the only first-page actions, which is the point of this ticket.
+3. **File after a Project is still a dark HUD popover.** That is correct: it is Save / Rename / Issue / Open another, not a file picker.

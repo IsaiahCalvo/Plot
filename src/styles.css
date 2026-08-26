@@ -2356,6 +2356,10 @@ button.secondary {
     display: none;
   }
 
+  .app:not(.has-project) .hud-brand {
+    display: block;
+  }
+
   .desk-paper-ghost-frame {
     grid-template-columns: 1fr;
   }

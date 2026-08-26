@@ -1,0 +1,28 @@
+# KAL-488 empty-desk click log
+
+- OK · desktop · File on empty desk · Plot only
+- OK · desktop · Create Project visible · 120x31@596,436
+- OK · desktop · Open visible · 120x31
+- OK · desktop · Create vs HUD overlap · clear
+- OK · desktop · Open vs HUD overlap · clear
+- OK · desktop · page scroll · scrollWidth=1440
+- OK · desktop · Open opens PLT list · dialog 416x247
+- OK · desktop · Create Project opens its dialog · dialog 416x244
+- OK · desktop · Create dialog fields · Create Project · Job folder  · Project name  · Create · Cancel
+- OK · desktop · Create empty fields · Job folder is required
+- OK · desktop · File after Project · File is back
+- OK · desktop · File is not a second Create · EmptyDeskdesktop269591 ·  · Rename  · Rename · Save · Issue · Open another
+- OK · desktop · Open another lists PLTs · Open dialog
+- OK · phone · File on empty desk · Plot only
+- OK · phone · Create Project visible · 120x31@71,407
+- OK · phone · Open visible · 120x31
+- OK · phone · Create vs HUD overlap · clear
+- OK · phone · Open vs HUD overlap · clear
+- OK · phone · page scroll · scrollWidth=390
+- OK · phone · Open opens PLT list · dialog 358x314
+- OK · phone · Create Project opens its dialog · dialog 358x244
+- OK · phone · Create dialog fields · Create Project · Job folder  · Project name  · Create · Cancel
+- OK · phone · Create empty fields · Job folder is required
+- OK · phone · File after Project · File is back
+- OK · phone · File is not a second Create · EmptyDeskphone274872 ·  · Rename  · Rename · Save · Issue · Open another
+- OK · phone · Open another lists PLTs · Open dialog

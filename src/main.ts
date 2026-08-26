@@ -2847,7 +2847,7 @@ function openCreateDialog(): void {
 async function openPlotsDialog(): Promise<void> {
   closeChromeMenus();
   state.fileDialog = "open";
-  await refreshAllPlots();
+  await refreshAllPlots({ quiet: true });
 }
 
 function closeFileDialog(): void {
