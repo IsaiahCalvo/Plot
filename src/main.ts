@@ -317,11 +317,11 @@ function render(): void {
                <input id="rename" value="${escapeAttr(state.renameName)}" />
                ${state.renameError ? `<span class="field-error">${escapeHtml(state.renameError)}</span>` : ""}
              </label>
-             <div class="actions">
-               <button type="submit" id="rename-save" ${state.busy ? "disabled" : ""}>Save name</button>
-               <button type="button" class="secondary" id="save-plot" ${state.busy ? "disabled" : ""}>Save</button>
-             </div>
+             <button type="submit" class="secondary" id="rename-save" ${state.busy ? "disabled" : ""}>Rename</button>
            </form>
+           <div class="actions">
+             <button type="button" id="save-plot" ${state.busy ? "disabled" : ""}>Save</button>
+           </div>
            <h2>Open</h2>
            <ul class="plots">${plotItems || `<li class="empty-note">No PLTs listed yet</li>`}</ul>
          </div>
@@ -356,7 +356,6 @@ function render(): void {
           state.document
             ? ""
             : `<aside class="drawer">
-          <h2>Job folder</h2>
           ${jobForm}
         </aside>`
         }
@@ -2899,7 +2898,7 @@ async function boot(): Promise<void> {
       await openExisting(saved.openPath);
       return;
     }
-    setStatus("Create a Project or open a PLT. Files stay on this machine.");
+    setStatus("Create or open a PLT.");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not reach the local Plot server", "error");
   }

@@ -485,6 +485,20 @@ body,
   color: var(--ink);
 }
 
+.file-popover .rename {
+  display: grid;
+  gap: 0.4rem;
+  margin-bottom: 0.55rem;
+}
+
+.file-popover .rename .secondary {
+  justify-self: start;
+}
+
+.file-popover .actions {
+  margin: 0 0 0.7rem;
+}
+
 .sheet-add-row {
   display: flex;
   flex-wrap: wrap;
@@ -2173,7 +2187,12 @@ button.secondary {
     display: none;
   }
 
-  [data-sheets-menu] > .add-sheet {
+  [data-sheet-prev],
+  [data-sheet-next] {
+    display: none;
+  }
+
+  .desk-stack:has([data-desk="sheet"]) [data-sheets-menu] > .add-sheet {
     display: none;
   }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject } from "../src/document/index.ts";
 import { CHROME_CLOSED, isChromeMenu, renderMoreMenuHtml, renderScheduleMenuHtml, renderSheetPickerHtml, sheetNeighbors, toggleChrome } from "../src/sheet/chrome-ui.ts";
+import { renderDeskHtml } from "../src/sheet/desk.ts";
 import { renderNotesToolsHtml } from "../src/sheet/notes.ts";
 import { printPromptFrom, renderPrintDialogHtml } from "../src/sheet/print-ui.ts";
 import { renderOverflowDeskToolsHtml } from "../src/sheet/select-ui.ts";
@@ -91,6 +92,17 @@ describe("desk chrome", () => {
     expect(html).toContain("data-toggle-chrome=\"notes\"");
     expect(html).toContain("data-add-note-item");
     expect(html).toContain("notes-popover");
+  });
+
+  it("keeps Add Sheet on an empty desk", () => {
+    const html = renderDeskHtml({
+      document: createProject({ name: "Empty Job" }),
+      sheet: null,
+      focus: "viewport",
+    });
+    expect(html).toContain("data-desk=\"empty\"");
+    expect(html).toContain("Add Sheet");
+    expect(html).toContain("The desk is empty");
   });
 
   it("labels Close on the Stencil and keeps Unplaced off the Block rows", () => {
