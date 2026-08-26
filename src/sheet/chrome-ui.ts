@@ -263,8 +263,10 @@ export function clampPopovers(root: ParentNode = document): void {
     const width = box.width;
     const height = Math.min(box.height, vh - POPOVER_MARGIN * 2);
     const preferRight = popover.classList.contains("file-popover");
+    const tools = document.querySelector(".sheet-tools");
+    const toolsBottom = tools instanceof HTMLElement ? tools.getBoundingClientRect().bottom : 0;
     let left = preferRight && anchor ? anchor.right - width : anchor?.left ?? POPOVER_MARGIN;
-    let top = anchor ? anchor.bottom + 4 : POPOVER_MARGIN;
+    let top = anchor ? Math.max(anchor.bottom + 4, toolsBottom + 4) : POPOVER_MARGIN;
     if (left + width > vw - POPOVER_MARGIN) {
       left = vw - POPOVER_MARGIN - width;
     }

@@ -478,6 +478,11 @@ body,
 .file-popover .project-name {
   font-size: 1rem;
   margin: 0 0 0.45rem;
+  color: var(--ink);
+}
+
+.file-popover label {
+  color: var(--ink);
 }
 
 .sheet-add-row {
