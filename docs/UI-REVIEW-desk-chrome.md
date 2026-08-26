@@ -2,7 +2,176 @@
 
 The paper is the work. Page scroll to reach tools or the Sheet is a failure. The desk must stay visible.
 
-This file has two passes. Pass 1 scored the pre-lock build at 10/24. Pass 2 scores `cursor/desk-chrome-lock-6c65` (KAL-479, PR 18) after that lock. Audit only. Not a rewrite of KAL-458.
+This file has three passes. Pass 1 scored the pre-lock build at 10/24. Pass 2 scored the chrome lock at 17/24. Pass 3 scores `cursor/phone-tools-on-glass-4588` (KAL-481, PR 20). Audit only. Not a rewrite of KAL-458.
+
+---
+
+## Pass 3. After phone tools on the glass
+
+Adversarial re-audit of Kal-Voe/Plot at `cursor/phone-tools-on-glass-4588` (PR 20 head, `93e2bb9`). I did not trust the KAL-481 writeup. I used the app.
+
+I ran `npm run dev` with `PLOT_JOBS_ROOT=/tmp/plot-jobs`, opened http://127.0.0.1:5173 in Chrome, and walked empty start, empty fields, bad names, Create, Sheet B, fit, Stencil, drop, Layers, Notes, Draw, More, Duplicate, Camera / Door / Patching, Issue, File, refresh, and a forced page scroll. Viewports were 1440├ù900 and 390├ù844. Browser-use was down. Playwright drove `/usr/bin/google-chrome-stable`. Screenshots live in `docs/ui-review/screenshots/`. Boxes live in `docs/ui-review/measures.json`.
+
+### Scores
+
+| Pillar | P1 | P2 | P3 | Why |
+| --- | ---: | ---: | ---: | --- |
+| Copywriting | 2 | 3 | 3 | Trade words stayed right. The toast is in the top bar and no longer sits on the tools. File still dumps the landing form after Create. The toast is still a save path. Add Sheet leaves the picker open. Back to Sheets toasts its own name. |
+| Visuals | 2 | 3 | 3 | Desktop is a desk. Sheet B paper is 1059├ù706 in a 1205├ù756 desk. Phone tools finally read as a row. Phone paper is still 319├ù213 in a 728 desk. File is a 447px chapter. Unplaced still sits on every Block. |
+| Color | 2 | 3 | 3 | Issue is still the one primary on the navy bar. File is a ghost. Every tool is the same accent chip. Pressed Select is the only other signal. |
+| Typography | 2 | 2 | 3 | Phone hid the kbd glyphs, so the row is words. Desktop still prints Select V. STENCIL and LAYERS still shout 0.78rem uppercase. Times on Notes and Arial Narrow on Patching are the right paper faces. |
+| Spacing | 1 | 3 | 3 | The swipe row is gone. Phone Sheet B fits Stencil, B1, Select, Draw, Notes, Layers, Schedules, More in 367px. After PS1 the same row is 375 in 367 and More clips. Desktop Layers is on screen and still scrolls 385 in 350, so Lock reads Lo. |
+| Experience Design | 1 | 3 | 3 | Page scroll is still dead. Phone Schedule is an overlay. Desk stays 728. Close is labeled and the Viewport stays 289├ù208 under Stencil. Then File recreates the landing, Add Sheet leaves the picker up, and Duplicate sits under More. |
+
+**Overall: 18 / 24** (was 17, +1)
+
+KAL-481 fixed the hunt it was asked to fix. A 4 is a desk you sit at. This is a desk on 1440├ù900 and a working phone chrome stack that still makes Isaiah fight File, a postage-stamp Fit, and a Layers grid that eats Lock.
+
+If this were 24/24 there would be nothing to build. It is not.
+
+### What I measured
+
+Numbers are CSS pixels from Chrome. `scroll` is `document.documentElement`. I tried `window.scrollTo(0, 9999)` on Issue. The page did not move.
+
+Locks on both viewports, every state after load:
+
+`html`, `body`, `#app`, `.app` = `height: 100dvh; overflow: hidden`. `scrollWidth` equals the window.
+
+#### Desktop 1440├ù900
+
+| Screen | scroll | overflow | desk h | paper in desk | notes |
+| --- | --- | --- | ---: | --- | --- |
+| Landing | 1440├ù900 | none | none | none | Empty fields print "Job folder is required" in the toast and under the field. `bad/name` is rejected. |
+| Project, no Sheet | 1440├ù900 | none | **756** | none | Desk on screen. Toast is the save path, in the top bar. |
+| Sheet B | 1440├ù900 | none | 756 | **1059├ù706** | Chrome above the desk is 120px. Viewport in view 959├ù690. |
+| Layers | 1440├ù900 | none | 756 | 1059├ù706 | Popover 625├ù115, 352├ù185, `onScreen` true. `scrollWidth` 385 in 350. Lock clips. |
+| Draw | 1440├ù900 | none | 756 | 1059├ù706 | Popover 499├ù108, 224├ù361, on screen. |
+| Camera Schedule | 1440├ù900 | none | 756 | 619├ù706 | Desk stays. Stage splits. Tools 692, content 690. More holds the overflow. |
+| Patching Schedule | 1440├ù900 | none | 756 | 691├ù599 | Internal table scroll only. |
+| Issue | 1440├ù900 | none | 756 | 1204├ù599 | Issue PDF / Cancel on screen. |
+| File | 1440├ù900 | none | 756 | 1059├ù706 | Popover 1033├ù50, 322├ù447, on screen. Contains Create Project. |
+| After scroll attempt | 1440├ù900 | none | 756 | 1204├ù599 | `window.scrollTo(0, 9999)` does nothing. |
+
+Toast never intersected `.sheet-tools`. `fullyOnScreen` is true for Sheet picker, Select, Draw, Notes, Layers, Schedules, File, and Issue on every Sheet screen.
+
+#### Phone 390├ù844
+
+| Screen | scroll | overflow | desk h | paper in desk | notes |
+| --- | --- | --- | ---: | ---: | --- |
+| Landing | 390├ù844 | none | none | none | Same empty-field and bad-name errors. |
+| Project, no Sheet | 390├ù844 | none | **728** | none | Stencil, Sheets, Schedules on the glass. |
+| Sheet B | 390├ù844 | none | 728 | **319├ù213** | Tools 369 in 367. Stencil, B1, Select, Draw, Notes, Layers, Schedules, More all `fullyOnScreen` without a swipe. |
+| Stencil open | 390├ù844 | none | 728 | 319├ù213 | Sheet from the bottom. Close at 313├ù533, 67├ù38, on screen. Viewport leftover 289├ù208. Backdrop starts under the tool row. |
+| Layers | 390├ù844 | none | 728 | 319├ù213 | Popover 153├ù95, 225├ù315, on screen. One row per layer. No sideways scroll. |
+| Camera Schedule | 390├ù844 | none | **728** | 319├ù213 | Dock is a 390├ù745 overlay at y=99. Back to Sheets on screen. Paper under the overlay stays 728 tall. |
+| Patching Schedule | 390├ù844 | none | 728 | 360├ù571 | Overlay. Table scrolls inside. |
+| Back to Sheets | 390├ù844 | none | 728 | 360├ù571 | Overlay gone. Desk height holds. |
+| Issue | 390├ù844 | none | 728 | 360├ù571 | Dialog on screen. More clips the right edge of the tool row (375 in 367). |
+| File | 390├ù844 | none | 728 | 360├ù571 | Popover 12├ù50, 322├ù447, on screen. Create Project is still in it. |
+| After scroll attempt | 390├ù844 | none | 728 | 360├ù571 | Page does not move. |
+
+A Device drop from the Stencil onto the leftover Viewport registered `C-1-01`. Close-on-drop closed the sheet.
+
+### Pass 2 P1, what happened
+
+| ID | Pass 2 finding | Pass 3 |
+| --- | --- | --- |
+| P1-1 | Phone tool row is 1001px. Select through Schedules off the glass. | **Fixed on Sheet B.** The seven named controls plus More are on the glass. After PS1 the row is 375 in 367 and More clips. That is a leftover, not the old swipe. |
+| P1-2 | Phone Layers opens at x=546, off the glass. | **Fixed.** 153├ù95, 225├ù315, `onScreen` true. One layer per row. Desktop still clips Lock. |
+| P1-3 | Phone Stencil covers the Viewport and the close hit. | **Fixed.** Close is a labeled control. Viewport leftover is 289├ù208. Tools stay above the backdrop. |
+| P1-4 | Phone Schedule crushes the paper to 118px. | **Fixed.** Overlay. Desk stays 728. Back to Sheets returns it. |
+| P1-5 | Toast sits on the tool row. | **Fixed as a cover.** The toast lives in the top bar. It is still a save log, and on a phone it eats the bar. |
+
+### Remaining P1
+
+None of the old hunt. These are the leftovers a contractor hits on this head.
+
+#### P1-1. File is still the landing form
+
+**Screen.** File, after Create, both viewports.
+
+**What happens.** The popover is 322├ù447 and holds Rename, Save, Job folder, Create Project, List PLTs, and the PLT list. `filePopoverHasCreate` is true on every Project screen. Isaiah already has a Project. Create does not belong here.
+
+**Screenshot.** `desktop-20-file-popover.png`, `phone-20-file-popover.png`.
+
+**Fix.** File is Open / Rename / Save. The landing form stays on the landing screen.
+
+#### P1-2. Chrome stays open after the click that used it
+
+**Screen.** Phone Add Sheet. Phone Duplicate.
+
+**What happens.** Add B leaves the Sheets picker over the new paper. Duplicate opens under More, so the dialog and the menu stack. A later click hits the leftover backdrop.
+
+**Fix.** Close chrome after Add Sheet, after open Sheet, and when a dialog opens. Keep Stencil independent.
+
+#### P1-3. Phone Fit is still a postage stamp
+
+**Screen.** Phone Sheet B.
+
+**What happens.** Desk 728. Paper 319├ù213. That is width-limited landscape Arch D, `(369 ΓêÆ 48) / 3456 Γëê 0.093`. The Viewport is a stamp in a tall brown well. A contractor cannot draw on it.
+
+**Screenshot.** `phone-03-sheet-b.png`.
+
+**Fix.** Phone default is Fill. Zoom to desk height and pin the left of the paper so the Viewport is the work. Pan right for the title block. Desktop Fit stays Fit.
+
+#### P1-4. Desktop Layers still clips Lock
+
+**Screen.** Desktop Layers.
+
+**What happens.** The popover is on the glass and the 3-column grid is 385px in a 350px box. Lock reads Lo.
+
+**Screenshot.** `desktop-04-layers.png`.
+
+**Fix.** One Layer per row at every width. No sideways scroll.
+
+### Remaining P2
+
+#### P2-1. Unplaced on every stencil row
+
+Ten Unplaced buttons. Content still doubles the rail. The well already exists. A Block can drop there.
+
+#### P2-2. Desk-hint novel
+
+Desktop still prints Select, click-click Window, L Line, and friends on the brown. Phone CSS hides it. Cut it to the current tool, or drop it.
+
+#### P2-3. kbd glyphs on desktop buttons
+
+Select V, Erase E, Trim T. Phone hides those glyphs. Put the key in `title`, not in the label.
+
+#### P2-4. Toast is a save path
+
+`Saved Audit desktop ΓÇª/desktop Job.plt` and `Back to Sheets` are status, not speech. One short word. Never the path.
+
+### Next concrete fix list
+
+Only what is still wrong. Do not rewrite KAL-458.
+
+1. **File is Open / Rename / Save.** Landing form stays on landing.
+2. **Close chrome after Add Sheet, open Sheet, and when a dialog opens.**
+3. **Layers is one row per layer at every width.** Lock is a full word. No sideways scroll.
+4. **Phone Fill.** Desk-height zoom. Viewport is the work. Desktop Fit unchanged.
+5. **Unplaced lives in the well,** not on every Block row.
+6. **Desk hint is the current tool,** or gone.
+7. **Button labels drop the kbd glyph.** Key stays in `title`.
+8. **Toast is a short status.** No path. No "Back to Sheets" echo.
+9. **Tool row never clips More.** Park arrows before the row overflows.
+
+Acceptance, same two viewports, same flow:
+
+- File popover has no Create Project while a Project is open.
+- After Add Sheet the picker is closed and the paper is visible.
+- Phone Sheet B paper height in the desk is ΓëÑ 500, or a Fill control is on and used.
+- Desktop Layers `scrollWidth` Γëñ `clientWidth` + 1. Lock is not clipped.
+- No `.stencil-unplaced` on a Block row.
+- Phone Sheet B and phone Issue: More `fullyOnScreen` true.
+- Toast box does not contain a `/` path. Toast does not intersect `.sheet-tools`.
+- `scrollWidth` still equals the window.
+
+### Method
+
+- App: Vite on `127.0.0.1:5173`, branch `cursor/phone-tools-on-glass-4588`.
+- Agent: Chrome via `playwright-core`, viewports 1440├ù900 and 390├ù844, `deviceScaleFactor` 1.
+- I did not implement the remaining fixes in this pass.
 
 ---
 
