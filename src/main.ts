@@ -474,7 +474,7 @@ function bind(): void {
     if (!(event.target instanceof Element)) {
       return;
     }
-    if (event.target.closest(".tool-menu, .popover, .file-popover, [data-toggle-chrome], .stencil, .stencil-backdrop, [data-empty-desk]")) {
+    if (event.target.closest(".tool-menu, .popover, .file-popover, [data-toggle-chrome], .stencil, .stencil-backdrop, [data-empty-desk], .dialog-backdrop, .dialog")) {
       return;
     }
     const open = state.chrome;
@@ -564,6 +564,7 @@ function bind(): void {
         state.tool = tool;
         state.pendingBlockId = tool === "select" ? state.pendingBlockId : null;
         state.pendingMarkerNoteId = tool === "select" ? state.pendingMarkerNoteId : null;
+        state.chrome = { ...state.chrome, draw: false };
         if (!isDrawTool(tool)) {
           resetDrawSession();
         }
@@ -2022,6 +2023,7 @@ function promptDeleteSelection(): void {
   if (!state.document) {
     return;
   }
+  closeChromeMenus();
   const items = selectionItems(state.document.selection);
   const deviceIds = selectedDeviceIds(state.document.selection);
   if (items.length === 0 && state.selectedDeviceId) {
@@ -2065,6 +2067,7 @@ async function selectItems(items: readonly PickItem[]): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
   }
+  state.pendingBlockId = null;
   try {
     state.document = applyAction({
       document: state.document,

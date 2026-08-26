@@ -801,7 +801,7 @@ body,
 .device-layer {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 5;
   pointer-events: none;
 }
 
@@ -1940,6 +1940,7 @@ button.secondary {
 .underlay-host {
   position: absolute;
   inset: 0;
+  z-index: 1;
 }
 
 .underlay-graphic {

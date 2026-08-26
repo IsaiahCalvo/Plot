@@ -157,6 +157,45 @@ describe("stencil drop hit at sheet-fit zoom", () => {
     expect(pick).toBe("pick");
   });
 
+  it("keeps a drop on the fitted paper, even when the Unplaced well overlaps that paper", () => {
+    const scene = fitViewportRect({ viewWidth: 390, viewHeight: 844, paperLeft: 16, paperTop: 72 });
+    const centerX = (scene.viewport.left + scene.viewport.right) / 2;
+    const centerY = (scene.viewport.top + scene.viewport.bottom) / 2;
+    const overlappingWell = {
+      left: scene.viewport.left - 8,
+      top: centerY - 20,
+      right: scene.viewport.left + 80,
+      bottom: centerY + 80,
+    };
+    expect(
+      stencilDropTarget({
+        clientX: centerX,
+        clientY: centerY,
+        startX: 24,
+        startY: 140,
+        viewport: scene.viewport,
+        titleBlock: scene.titleBlock,
+        unplaced: overlappingWell,
+      }),
+    ).toBe("viewport");
+    expect(
+      stencilDropTarget({
+        clientX: overlappingWell.left + 10,
+        clientY: overlappingWell.bottom - 10,
+        startX: 24,
+        startY: 140,
+        viewport: {
+          left: scene.viewport.right + 40,
+          top: scene.viewport.top,
+          right: scene.viewport.right + 120,
+          bottom: scene.viewport.bottom,
+        },
+        titleBlock: scene.titleBlock,
+        unplaced: overlappingWell,
+      }),
+    ).toBe("unplaced");
+  });
+
   it("keeps a Schedule Unplaced Device off the plan after open and save", () => {
     const dir = tempDir();
     let document = projectWithSheet();

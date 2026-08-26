@@ -877,6 +877,7 @@ export function bindDesk(input: {
     onNudgeUnderlay: input.onNudgeUnderlay,
     onCalibrate: input.onCalibrate,
     onCalibrateChange: () => input.onFocus(input.focus),
+    onFocus: input.onFocus,
     onSelectDevice: input.onSelectDevice,
     pendingBlockId: input.pendingBlockId ?? null,
     onDropDevice: input.onDropDevice,
@@ -1043,6 +1044,7 @@ function bindUnderlay(input: {
   onNudgeUnderlay?: (xIn: number, yIn: number) => void;
   onCalibrate?: (input: CalibrateDrawingScaleInput) => void;
   onCalibrateChange?: () => void;
+  onFocus: (focus: DeskFocus) => void;
   onSelectDevice?: (deviceId: string | null) => void;
   pendingBlockId?: string | null;
   onDropDevice?: (blockId: string, xIn: number, yIn: number) => void;
@@ -1619,6 +1621,14 @@ function bindUnderlay(input: {
       }
     }
     if (input.pendingBlockId && input.onDropDevice && !calibrateSession) {
+      const pendingHit = event.target instanceof Element ? event.target.closest("[data-device-id]") : null;
+      const existing = pendingHit ?? deviceMarkAt(event.clientX, event.clientY);
+      if (existing instanceof HTMLElement && existing.dataset.deviceId) {
+        event.preventDefault();
+        event.stopPropagation();
+        input.onSelectItems?.([{ kind: "device", id: existing.dataset.deviceId }]);
+        return;
+      }
       const point = viewportInchesFromClient(
         viewport,
         input.zoom(),
@@ -1660,7 +1670,8 @@ function bindUnderlay(input: {
       input.onSelectItems?.([{ kind: "shape", id: shapeId }]);
       return;
     }
-    const deviceHit = event.target instanceof Element ? event.target.closest("[data-device-id]") : null;
+    const fromTarget = event.target instanceof Element ? event.target.closest("[data-device-id]") : null;
+    const deviceHit = fromTarget ?? deviceMarkAt(event.clientX, event.clientY);
     if (deviceHit instanceof HTMLElement && deviceHit.dataset.deviceId) {
       event.preventDefault();
       event.stopPropagation();
@@ -1904,6 +1915,22 @@ function bindUnderlay(input: {
   };
   viewport.addEventListener("pointerup", (event) => endNudge(event));
   viewport.addEventListener("pointercancel", (event) => endNudge(event));
+}
+
+function deviceMarkAt(clientX: number, clientY: number): HTMLElement | null {
+  if (typeof document === "undefined" || typeof document.elementsFromPoint !== "function") {
+    return null;
+  }
+  for (const node of document.elementsFromPoint(clientX, clientY)) {
+    if (!(node instanceof Element)) {
+      continue;
+    }
+    const hit = node.closest("[data-device-id]");
+    if (hit instanceof HTMLElement && hit.dataset.deviceId) {
+      return hit;
+    }
+  }
+  return null;
 }
 
 async function paintUnderlay(host: HTMLElement, underlay: Underlay | null): Promise<void> {
