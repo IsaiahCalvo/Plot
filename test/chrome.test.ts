@@ -174,6 +174,7 @@ describe("desk chrome", () => {
     expect(html).toContain(">Open<");
     expect(html).toContain("data-empty-create");
     expect(html).toContain("data-empty-open");
+    expect(html).toContain("desk-paper-ghost");
     expect(html).not.toContain("Empty desk. File creates or opens a Project.");
     expect(html).not.toContain("File creates or opens");
     expect(html).not.toContain("class=\"drawer\"");
@@ -185,6 +186,7 @@ describe("desk chrome", () => {
     const html = renderEmptyDeskActionsHtml("project");
     expect(html).toContain(">Add Sheet<");
     expect(html).toContain("data-add-sheet=\"B\"");
+    expect(html).toContain("desk-paper-ghost");
     expect(html).not.toContain("The desk is empty");
     expect(html).not.toContain("File creates or opens");
   });
@@ -192,6 +194,8 @@ describe("desk chrome", () => {
   it("does not trap popovers in a transformed HUD", () => {
     const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
     expect(css).not.toMatch(/\.desk-hud\s*\{[^}]*transform\s*:/);
+    expect(css).not.toMatch(/\.sheet-tools\s*\{[^}]*border-radius:\s*999px/);
+    expect(css).toMatch(/--desk:\s*#4a5060/);
   });
 
   it("keeps one HUD row of drawing tools", () => {

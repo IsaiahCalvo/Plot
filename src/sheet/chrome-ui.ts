@@ -253,6 +253,12 @@ export function renderEmptyDeskActionsHtml(kind: "landing" | "project"): string 
               <button type="button" class="secondary" data-empty-open>Open</button>`
       : `<button type="button" data-add-sheet="B">Add Sheet</button>`;
   return `
+          <div class="desk-paper-ghost" aria-hidden="true">
+            <div class="desk-paper-ghost-frame">
+              <div class="desk-paper-ghost-view"></div>
+              <div class="desk-paper-ghost-strip"></div>
+            </div>
+          </div>
           <div class="desk-empty" data-empty-desk>
             <div class="desk-empty-actions">
               ${buttons}
