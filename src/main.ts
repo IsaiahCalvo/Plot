@@ -490,7 +490,7 @@ function bind(): void {
       }
     });
   });
-  document.querySelector(".app")?.addEventListener("click", (event) => {
+  document.querySelector(".app")?.addEventListener("pointerdown", (event) => {
     if (!(event.target instanceof Element)) {
       return;
     }
