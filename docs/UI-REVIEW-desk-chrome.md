@@ -2,7 +2,137 @@
 
 The paper is the work. Page scroll to reach tools or the Sheet is a failure. The desk must stay visible.
 
-This file has three passes. Pass 1 scored the pre-lock build at 10/24. Pass 2 scored the chrome lock at 17/24. Pass 3 scores `cursor/phone-tools-on-glass-4588` (KAL-481, PR 20). Audit only. Not a rewrite of KAL-458.
+This file has four passes. Pass 1 scored the pre-lock build at 10/24. Pass 2 scored the chrome lock at 17/24. Pass 3 scored phone glass at 18/24. Pass 4 scores `cursor/desk-chrome-24-b5fa` (KAL-482, PR 22). Audit only. Not a rewrite of KAL-458.
+
+---
+
+## Pass 4. After the leftovers that blocked 24
+
+Adversarial re-audit of Kal-Voe/Plot at `cursor/desk-chrome-24-b5fa` (PR 22 head, `be80d0e`). I did not trust the KAL-482 writeup. I used the app.
+
+I ran `npm run dev` with `PLOT_JOBS_ROOT=/tmp/plot-jobs`, opened http://127.0.0.1:5173 in Chrome, and walked empty start, empty fields, bad names, Create, Sheet B, Fill, File, Stencil, drop, Layers, Draw / Circle, Notes, More, Duplicate, Camera / Door / Patching, Issue, refresh, and a forced page scroll. Viewports were 1440├ù900 and 390├ù844. Browser-use was down. Playwright drove `/usr/bin/google-chrome-stable`. Screenshots live in `docs/ui-review/screenshots/`.
+
+KAL-482 accepted File as Open / Rename / Save, chrome closing after Add Sheet, phone Fill ΓëÑ 500, Layers one row, Unplaced in the well, no kbd glyphs, and a short toast. Those hold. A 4 is a desk a contractor sits at. Two leftovers still fail that bar.
+
+### Scores
+
+| Pillar | P1 | P2 | P3 | P4 | Why |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Copywriting | 2 | 3 | 3 | 3 | Toast is `Saved` / `Sheet B1` / `Opened`. No path. File is Open / Rename / Save, then the actions are **Save name** and **Save** on one row. Landing still says Job folder twice. |
+| Visuals | 2 | 3 | 3 | 4 | Desktop paper is 1059├ù706 in a 756 desk. Phone Fill is 360├ù710 in a 728 desk. File and Layers sit under the tool row. Stencil leaves a Viewport and a labeled Close. |
+| Color | 2 | 3 | 3 | 4 | Issue is the one primary on the navy bar. Select is the pressed tool. File is a ghost. Navy / tan / brown reads as a desk. |
+| Typography | 2 | 2 | 3 | 4 | kbd glyphs are gone. h2 / h3 are sentence case. Times and Arial Narrow stay on the paper. |
+| Spacing | 1 | 3 | 3 | 4 | Tools on the glass. Layers 315=315 desktop, 254=254 phone. Popovers do not intersect `.sheet-tools`. Phone tools 369 in 367 is not a swipe. |
+| Experience Design | 1 | 3 | 3 | 3 | Page scroll is still dead. Add Sheet closes the picker. Phone Schedule is an overlay. Then the empty phone desk hides Add Sheet and leaves dead ΓÇ╣ ΓÇ║, and File's primary is Save name. |
+
+**Overall: 22 / 24** (was 18, +4)
+
+If this were 24/24 there would be nothing to build. It is not.
+
+### What I measured
+
+Numbers are CSS pixels from Chrome. `scroll` is `document.documentElement`. I tried `window.scrollTo(0, 9999)` on Issue. The page did not move.
+
+Locks on both viewports, every state after load:
+
+`html`, `body`, `#app`, `.app` = `height: 100dvh; overflow: hidden`. `scrollWidth` equals the window.
+
+#### Desktop 1440├ù900
+
+| Screen | scroll | overflow | desk h | paper in desk | notes |
+| --- | --- | --- | ---: | ---: | --- |
+| Landing | 1440├ù900 | none | none | none | Empty fields print "Job folder is required". `bad/name` is rejected. Toast ellipsizes the landing sentence. |
+| Project, no Sheet | 1440├ù900 | none | **756** | none | Add Sheet is on the row. Toast is `Saved`. |
+| Sheet B | 1440├ù900 | none | 756 | **1059├ù706** | Viewport 959├ù690. Tools 1203=1203. |
+| File | 1440├ù900 | none | 756 | 844├ù395 | Popover 1033├ù119, 322├ù232, `onScreen` true, `hitsTools` false. Buttons: Save name, Save. No Create. |
+| Layers | 1440├ù900 | none | 756 | 1059├ù706 | 605├ù119, 317├ù454. `scrollWidth` 315 in 315. Lock is a full word. |
+| Draw | 1440├ù900 | none | 756 | 844├ù395 | 479├ù119, 224├ù361, under the tool row. No kbd. |
+| Camera Schedule | 1440├ù900 | none | 756 | 619├ù706 | Desk stays. More holds overflow. Back on screen. |
+| Issue | 1440├ù900 | none | 756 | 1204├ù599 | Issue PDF / Cancel on screen. |
+| After refresh | 1440├ù900 | none | 756 | 1059├ù706 | Toast `Opened`. Paper and tools hold. |
+| After scroll attempt | 1440├ù900 | none | 756 | 1204├ù599 | `window.scrollTo(0, 9999)` does nothing. |
+
+`fullyOnScreen` is true for Sheet picker, Select, Draw, Notes, Layers, Schedules, File, and Issue on every Sheet screen.
+
+#### Phone 390├ù844
+
+| Screen | scroll | overflow | desk h | paper in desk | notes |
+| --- | --- | --- | ---: | ---: | --- |
+| Landing | 390├ù844 | none | none | none | Same empty-field and bad-name errors. Toast looks like a File chip. |
+| Project, no Sheet | 390├ù844 | none | **728** | none | Stencil, ΓÇ╣, Sheets, ΓÇ║, Schedules. Inline Add Sheet is `display: none`. Arrows do nothing. |
+| Sheet B | 390├ù844 | none | 728 | **360├ù710** | Fill. Stencil, B1, Select, Draw, Notes, Layers, Schedules, More all `fullyOnScreen`. Tools 369 in 367. |
+| File | 390├ù844 | none | 728 | 212├ù571 | Popover 12├ù103, 322├ù232, under the tools, `hitsTools` false. Save name + Save. |
+| Stencil open | 390├ù844 | none | 728 | 360├ù710 | Close labeled and on screen. Viewport leftover stays above the sheet. Tools stay above the backdrop. |
+| Layers | 390├ù844 | none | 728 | 369├ù703 | 122├ù103, 256├ù318, `onScreen` true. 254=254. |
+| Camera Schedule | 390├ù844 | none | **728** | 360├ù710 | Overlay. Back on screen. Not a 42% split. |
+| Issue | 390├ù844 | none | 728 | 360├ù710 | Dialog on screen. More `fullyOnScreen`. |
+| After scroll attempt | 390├ù844 | none | 728 | 360├ù710 | Page does not move. |
+
+Toast never intersected `.sheet-tools`.
+
+### Pass 3 P1, what happened
+
+| ID | Pass 3 finding | Pass 4 |
+| --- | --- | --- |
+| P1-1 | File is still the landing form. | **Fixed.** Open / Rename / Save. No Create. Popover 322├ù232. |
+| P1-2 | Chrome stays open after Add Sheet / Duplicate. | **Fixed.** `sheetsOpen` is false after Add B. Duplicate closes More. |
+| P1-3 | Phone Fit is a postage stamp (319├ù213). | **Fixed.** Fill. Paper 360├ù710. Viewport is the work. Desktop Fit stays 1059├ù706. |
+| P1-4 | Desktop Layers clips Lock (385 in 350). | **Fixed.** One row. 315=315. Lock is Lock. |
+
+### Remaining P1
+
+#### P1-1. File's primary is Save name
+
+**Screen.** File, both viewports.
+
+**What happens.** The popover is the right menu. Then Rename Project, a field, and two buttons on one row: a filled **Save name** and a ghost **Save**. A contractor opening File to keep the PLT hits the primary and renames. Save is the secondary.
+
+**Screenshot.** `desktop-20-file-popover.png`, `phone-20-file-popover.png`.
+
+**Fix.** Rename is Rename. Save is Save. Do not put two Save verbs on one row.
+
+#### P1-2. Empty phone desk hides Add Sheet and leaves dead arrows
+
+**Screen.** Phone, Project, no Sheet.
+
+**What happens.** The brown says "Add a Sheet to drop Arch D paper here." The row is Stencil, ΓÇ╣, Sheets, ΓÇ║, Schedules. `[data-sheets-menu] > .add-sheet` is `display: none` at 720px. `fitSheetTools` never runs on the empty desk (no More), so ΓÇ╣ ΓÇ║ stay. They do nothing. Isaiah has to discover the Sheets picker.
+
+**Screenshot.** `phone-02-project-empty.png`.
+
+**Fix.** Hide ΓÇ╣ ΓÇ║ on phone at every desk. On an empty phone desk, show Add Sheet.
+
+### Remaining P2
+
+#### P2-1. Landing says Job folder twice
+
+Drawer `h2` and the field label are the same words.
+
+#### P2-2. Landing toast is a sentence that looks like a File chip
+
+`Create a Project or open a PLT. Files stay on this machine.` ellipsizes on both viewports. After Create the toast is a short status. Keep it that way on landing.
+
+### Next concrete fix list
+
+Only what is still wrong. Do not rewrite KAL-458.
+
+1. **File actions are Rename and Save.** One verb each. Save is the plot save.
+2. **Empty phone desk shows Add Sheet.** Hide ΓÇ╣ ΓÇ║ at `max-width: 720px` on every desk.
+3. **Landing drawer drops the duplicate Job folder heading.**
+4. **Landing toast is a short status.** Not a sentence that ellipsizes into a chip.
+
+Acceptance, same two viewports, same flow:
+
+- File popover buttons are Rename and Save. No "Save name".
+- Phone empty desk: Add Sheet `fullyOnScreen`. `[data-sheet-prev]` and `[data-sheet-next]` are hidden.
+- Landing has one "Job folder" label.
+- Landing toast does not ellipsize (`scrollWidth` Γëñ `clientWidth` + 1).
+- `scrollWidth` still equals the window.
+
+### Method
+
+- App: Vite on `127.0.0.1:5173`, branch `cursor/desk-chrome-24-b5fa`.
+- Agent: Chrome via `playwright-core`, viewports 1440├ù900 and 390├ù844, `deviceScaleFactor` 1.
+- I did not implement the remaining fixes in this pass.
 
 ---
 
