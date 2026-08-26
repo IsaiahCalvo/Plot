@@ -62,6 +62,7 @@ import {
 } from "./sheet/print-ui.ts";
 import {
   CHROME_CLOSED,
+  clearPortaledPopovers,
   isChromeMenu,
   layoutSheetChrome,
   renderFileMenuHtml,
@@ -239,6 +240,7 @@ function render(): void {
   if (!(app instanceof HTMLElement)) {
     return;
   }
+  clearPortaledPopovers();
 
   const sheet = selectedSheet();
   const toast = state.status
@@ -355,12 +357,30 @@ function bind(): void {
   document.querySelector("#list-plots")?.addEventListener("click", () => {
     void refreshPlots();
   });
+  document.querySelector("[data-empty-create]")?.addEventListener("click", () => {
+    if (!state.chrome.file) {
+      state.chrome = toggleChrome(CHROME_CLOSED, "file");
+      render();
+      document.querySelector<HTMLInputElement>("#job-folder")?.focus();
+      return;
+    }
+    void createAndSave();
+  });
+  document.querySelector("[data-empty-open]")?.addEventListener("click", () => {
+    if (!state.chrome.file) {
+      state.chrome = toggleChrome(CHROME_CLOSED, "file");
+      render();
+    }
+    void refreshPlots();
+  });
   document.querySelector("#rename-form")?.addEventListener("submit", (event) => {
     event.preventDefault();
     void renameAndSave();
   });
   document.querySelector("#save-plot")?.addEventListener("click", () => {
-    void persistOpen("Saved");
+    void persistOpen("Saved").finally(() => {
+      render();
+    });
   });
   document.querySelector("#print-set")?.addEventListener("click", () => {
     closeChromeMenus();
@@ -454,7 +474,7 @@ function bind(): void {
     if (!(event.target instanceof Element)) {
       return;
     }
-    if (event.target.closest(".tool-menu, .popover, .file-popover, [data-toggle-chrome], .stencil, .stencil-backdrop")) {
+    if (event.target.closest(".tool-menu, .popover, .file-popover, [data-toggle-chrome], .stencil, .stencil-backdrop, [data-empty-desk]")) {
       return;
     }
     const open = state.chrome;

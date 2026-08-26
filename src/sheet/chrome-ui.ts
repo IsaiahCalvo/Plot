@@ -51,12 +51,17 @@ export function sheetNeighbors(document: PlotDocument, selectedSheetId: string |
   };
 }
 
+const PARKED_CHROME: readonly ChromeMenu[] = ["sheets", "layers", "notes", "schedules"];
+
 export function toggleChrome(open: ChromeOpen, menu: ChromeMenu): ChromeOpen {
   const next = { ...CHROME_CLOSED, stencil: menu === "stencil" ? !open.stencil : open.stencil };
   if (menu === "stencil") {
     return next;
   }
   next[menu] = !open[menu];
+  if (next[menu] && PARKED_CHROME.includes(menu)) {
+    next.more = true;
+  }
   return next;
 }
 
@@ -246,6 +251,20 @@ export function renderDeskHudHtml(input: {
     </div>`;
 }
 
+export function renderEmptyDeskActionsHtml(kind: "landing" | "project"): string {
+  const buttons =
+    kind === "landing"
+      ? `<button type="button" data-empty-create>Create Project</button>
+              <button type="button" class="secondary" data-empty-open>Open</button>`
+      : `<button type="button" data-add-sheet="B">Add Sheet</button>`;
+  return `
+          <div class="desk-empty" data-empty-desk>
+            <div class="desk-empty-actions">
+              ${buttons}
+            </div>
+          </div>`;
+}
+
 export function renderLandingDeskHtml(input: { fileHtml: string; toast?: string }): string {
   return `
     <div class="desk-stack">
@@ -258,7 +277,7 @@ export function renderLandingDeskHtml(input: { fileHtml: string; toast?: string 
       })}
       <div class="desk" data-desk="empty" tabindex="0">
         <div class="desk-pad">
-          <p class="desk-empty">Empty desk. File creates or opens a Project.</p>
+          ${renderEmptyDeskActionsHtml("landing")}
         </div>
       </div>
     </div>`;
@@ -393,16 +412,59 @@ export function pinSheetToolsEdge(root: ParentNode = document): void {
   document.documentElement.style.setProperty("--stage-top", `${stageTop}px`);
 }
 
+export function clearPortaledPopovers(): void {
+  if (typeof document === "undefined") {
+    return;
+  }
+  document.querySelectorAll("body > .popover").forEach((node) => node.remove());
+}
+
+export function portalOpenPopovers(root: ParentNode = document): void {
+  if (typeof document === "undefined") {
+    return;
+  }
+  root.querySelectorAll<HTMLElement>(".popover:not([hidden])").forEach((popover, index) => {
+    const menu = popover.closest(".tool-menu");
+    const toggle = menu?.querySelector<HTMLElement>(":scope > [data-toggle-chrome], :scope > [data-add-notes]");
+    const id = `${toggle?.dataset.toggleChrome ?? popover.className.split(" ").find((name) => name.endsWith("-popover")) ?? "popover"}-${index}`;
+    popover.dataset.popoverAnchor = id;
+    if (toggle) {
+      toggle.dataset.popoverAnchor = id;
+    }
+    document.body.append(popover);
+  });
+}
+
+function popoverToggle(popover: HTMLElement): HTMLElement | null {
+  const id = popover.dataset.popoverAnchor;
+  if (id) {
+    const tagged = document.querySelector<HTMLElement>(`[data-popover-anchor="${CSS.escape(id)}"]:not(.popover)`);
+    if (tagged) {
+      return tagged;
+    }
+  }
+  const menu = popover.closest(".tool-menu");
+  return menu?.querySelector<HTMLElement>("[data-toggle-chrome], [data-add-notes]") ?? null;
+}
+
 export function clampPopovers(root: ParentNode = document): void {
   if (typeof window === "undefined") {
     return;
   }
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  root.querySelectorAll<HTMLElement>(".popover:not([hidden])").forEach((popover) => {
-    const menu = popover.closest(".tool-menu");
-    const toggle = menu?.querySelector<HTMLElement>("[data-toggle-chrome], [data-add-notes]");
-    const anchor = toggle?.getBoundingClientRect();
+  const seen = new Set<HTMLElement>();
+  const collect = (scope: ParentNode): void => {
+    scope.querySelectorAll<HTMLElement>(".popover:not([hidden])").forEach((popover) => seen.add(popover));
+  };
+  collect(root);
+  if (typeof document !== "undefined") {
+    collect(document.body);
+  }
+  seen.forEach((popover) => {
+    const toggle = popoverToggle(popover);
+    const visible = toggle && toggle.getClientRects().length > 0 ? toggle : document.querySelector<HTMLElement>("[data-toggle-chrome='more']");
+    const anchor = visible?.getBoundingClientRect();
     popover.style.position = "fixed";
     popover.style.right = "auto";
     popover.style.maxHeight = `${Math.max(8 * 16, vh - POPOVER_MARGIN * 2)}px`;
@@ -436,6 +498,7 @@ export function clampPopovers(root: ParentNode = document): void {
 
 export function layoutSheetChrome(root: ParentNode = document, viewportWidth?: number): void {
   fitSheetTools(root, viewportWidth);
+  portalOpenPopovers(root);
   pinSheetToolsEdge(root);
   clampPopovers(root);
 }

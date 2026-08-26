@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject } from "../src/document/index.ts";
 import {
   CHROME_CLOSED,
   isChromeMenu,
   renderDeskHudHtml,
+  renderEmptyDeskActionsHtml,
   renderFileMenuHtml,
   renderLandingDeskHtml,
   renderMoreMenuHtml,
@@ -41,9 +43,11 @@ describe("desk chrome", () => {
     const sheets = toggleChrome(CHROME_CLOSED, "sheets");
     expect(sheets.sheets).toBe(true);
     expect(sheets.layers).toBe(false);
+    expect(sheets.more).toBe(true);
     const layers = toggleChrome(sheets, "layers");
     expect(layers.layers).toBe(true);
     expect(layers.sheets).toBe(false);
+    expect(layers.more).toBe(true);
     const stencil = toggleChrome(layers, "stencil");
     expect(stencil.stencil).toBe(true);
     expect(stencil.layers).toBe(false);
@@ -51,6 +55,9 @@ describe("desk chrome", () => {
     expect(more.more).toBe(true);
     expect(more.stencil).toBe(true);
     expect(more.layers).toBe(false);
+    const file = toggleChrome(CHROME_CLOSED, "file");
+    expect(file.file).toBe(true);
+    expect(file.more).toBe(false);
   });
 
   it("lists named Sheets and hides unused letters", () => {
@@ -162,11 +169,29 @@ describe("desk chrome", () => {
     expect(html).toContain("data-desk=\"empty\"");
     expect(html).toContain("data-desk-hud");
     expect(html).toContain(">File<");
+    expect(html).toContain(">Create Project<");
     expect(html).toContain(">Create<");
     expect(html).toContain(">Open<");
+    expect(html).toContain("data-empty-create");
+    expect(html).toContain("data-empty-open");
+    expect(html).not.toContain("Empty desk. File creates or opens a Project.");
+    expect(html).not.toContain("File creates or opens");
     expect(html).not.toContain("class=\"drawer\"");
     expect(html).not.toContain("class=\"layout");
     expect(html).not.toContain("class=\"lede\"");
+  });
+
+  it("puts Add Sheet on a Project with no Sheets", () => {
+    const html = renderEmptyDeskActionsHtml("project");
+    expect(html).toContain(">Add Sheet<");
+    expect(html).toContain("data-add-sheet=\"B\"");
+    expect(html).not.toContain("The desk is empty");
+    expect(html).not.toContain("File creates or opens");
+  });
+
+  it("does not trap popovers in a transformed HUD", () => {
+    const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+    expect(css).not.toMatch(/\.desk-hud\s*\{[^}]*transform\s*:/);
   });
 
   it("keeps one HUD row of drawing tools", () => {

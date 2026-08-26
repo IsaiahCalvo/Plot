@@ -9,6 +9,7 @@ import {
   CHROME_CLOSED,
   TOOL_OVERFLOW_MAX_WIDTH,
   renderDeskHudHtml,
+  renderEmptyDeskActionsHtml,
   renderScheduleMenuHtml,
   renderSheetPickerHtml,
   renderSheetTabsHtml,
@@ -130,7 +131,7 @@ export function renderDeskHtml(input: {
         })}
         <div class="desk" data-desk="empty" tabindex="0">
           <div class="desk-pad">
-            <p class="desk-empty">The desk is empty. Add a Sheet to drop Arch D paper here.</p>
+            ${renderEmptyDeskActionsHtml("project")}
           </div>
         </div>
         ${renderSheetTabsHtml({
