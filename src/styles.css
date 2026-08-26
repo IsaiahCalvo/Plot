@@ -179,13 +179,13 @@ body,
 }
 
 .toast[data-kind="ok"] {
-  background: var(--ok-bg);
-  color: #24402a;
+  background: rgba(36, 64, 42, 0.92);
+  color: #d7ead9;
 }
 
 .toast[data-kind="error"] {
-  background: var(--danger-bg);
-  color: var(--danger);
+  background: rgba(88, 28, 28, 0.92);
+  color: #f3c7c7;
 }
 
 .layout {
@@ -863,14 +863,15 @@ body,
 .layers-panel,
 .layers-palette {
   margin: 0;
-  padding: 0.4rem 0.45rem 0.45rem;
-  background: #1c1916;
-  border: 1px solid var(--hud-line);
+  padding: 0.45rem 0.5rem 0.5rem;
+  background: #26211c;
+  border: 1px solid rgba(243, 238, 230, 0.28);
   border-radius: 8px;
   max-height: min(22rem, calc(100dvh - 4.5rem));
   overflow-x: hidden;
   overflow-y: auto;
   min-width: 13.5rem;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
 }
 
 .layers-palette-head {

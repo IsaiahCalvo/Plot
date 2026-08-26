@@ -2675,6 +2675,7 @@ async function createAndSave(): Promise<void> {
     state.projectName = saved.document.project.name;
     state.renameName = saved.document.project.name;
     writeSession();
+    closeChromeMenus();
     setStatus("Saved");
     await refreshJobs();
     await refreshPlots({ quiet: true });
@@ -2762,6 +2763,7 @@ async function openExisting(relativePath: string): Promise<void> {
     state.deletePromptId = null;
     state.focus = "sheet";
     writeSession();
+    closeChromeMenus();
     setStatus("Opened");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Open failed", "error");
@@ -2841,7 +2843,6 @@ async function boot(): Promise<void> {
       await openExisting(saved.openPath);
       return;
     }
-    setStatus("Create or open a PLT.");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not reach the local Plot server", "error");
   }

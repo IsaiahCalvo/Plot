@@ -365,10 +365,7 @@ export function fitSheetTools(
     return true;
   }
 
-  parkInline();
-  if (overflows(row)) {
-    parkInMore();
-  }
+  parkInMore();
   parkHudIfNeeded();
   if (addSheet && overflows(row)) {
     addSheet.hidden = true;
