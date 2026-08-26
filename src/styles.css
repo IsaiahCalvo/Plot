@@ -1564,6 +1564,10 @@ button.secondary {
   display: block;
 }
 
+.paper-svg {
+  pointer-events: none;
+}
+
 .viewport-hit {
   position: absolute;
   z-index: 2;

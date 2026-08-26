@@ -4,6 +4,7 @@ import type { ArcConstruction, CircleConstruction, StrokeStyle } from "../docume
 import { defaultStroke } from "../document/shapes.ts";
 import { formatDrawingScale, pageScaleOf, paperDistanceInches, parseWorldInches, underlayToViewport } from "../document/scale.ts";
 import { PX_PER_IN, centerScroll, contentPointUnderPointer, fitZoom, nextWheelZoom, scrollToKeepContentPoint } from "./camera.ts";
+import { clampViewportInches, clientToViewportInches } from "./drop-hit.ts";
 import { bindLayersPanel, renderLayersPanelHtml } from "./layers-panel.ts";
 import {
   addDrawPoint,
@@ -437,12 +438,10 @@ export function viewportInchesFromClient(
   zoom: number,
   clientX: number,
   clientY: number,
+  box?: { w: number; h: number },
 ): ScalePoint {
-  const rect = viewport.getBoundingClientRect();
-  return {
-    xIn: (clientX - rect.left) / (PX_PER_IN * zoom),
-    yIn: (clientY - rect.top) / (PX_PER_IN * zoom),
-  };
+  const point = clientToViewportInches(viewport.getBoundingClientRect(), zoom, clientX, clientY);
+  return box ? clampViewportInches(point, box) : point;
 }
 
 export function bindDesk(input: {
@@ -1529,7 +1528,13 @@ function bindUnderlay(input: {
       }
     }
     if (input.pendingBlockId && input.onDropDevice && !calibrateSession) {
-      const point = pointFromEvent(event);
+      const point = viewportInchesFromClient(
+        viewport,
+        input.zoom(),
+        event.clientX,
+        event.clientY,
+        viewportBoxInches(input.sheet),
+      );
       event.preventDefault();
       event.stopPropagation();
       input.onDropDevice(input.pendingBlockId, point.xIn, point.yIn);

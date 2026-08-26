@@ -1,0 +1,93 @@
+import { PX_PER_IN } from "./camera.ts";
+
+export type ClientRect = {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+};
+
+export type ViewportInches = {
+  readonly xIn: number;
+  readonly yIn: number;
+};
+
+export type ViewportBox = {
+  readonly w: number;
+  readonly h: number;
+};
+
+export type StencilDropTarget = "unplaced" | "viewport" | "title-block" | "pick" | "miss";
+
+export const STENCIL_PICK_SLOP_PX = 8;
+
+export function pointInClientRect(rect: ClientRect, clientX: number, clientY: number): boolean {
+  return clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom;
+}
+
+export function clientRectOf(element: Element | null | undefined): ClientRect | null {
+  if (!element) {
+    return null;
+  }
+  const box = element.getBoundingClientRect();
+  return { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+}
+
+export function stencilDropTarget(input: {
+  clientX: number;
+  clientY: number;
+  startX: number;
+  startY: number;
+  viewport: ClientRect | null;
+  titleBlock: ClientRect | null;
+  unplaced: ClientRect | null;
+  pickSlopPx?: number;
+}): StencilDropTarget {
+  if (input.unplaced && pointInClientRect(input.unplaced, input.clientX, input.clientY)) {
+    return "unplaced";
+  }
+  if (input.viewport && pointInClientRect(input.viewport, input.clientX, input.clientY)) {
+    return "viewport";
+  }
+  if (input.titleBlock && pointInClientRect(input.titleBlock, input.clientX, input.clientY)) {
+    return "title-block";
+  }
+  const slop = input.pickSlopPx ?? STENCIL_PICK_SLOP_PX;
+  if (Math.hypot(input.clientX - input.startX, input.clientY - input.startY) < slop) {
+    return "pick";
+  }
+  return "miss";
+}
+
+export function clientToViewportInches(
+  rect: ClientRect,
+  zoom: number,
+  clientX: number,
+  clientY: number,
+): ViewportInches {
+  const scale = PX_PER_IN * zoom;
+  return {
+    xIn: (clientX - rect.left) / scale,
+    yIn: (clientY - rect.top) / scale,
+  };
+}
+
+export function clampViewportInches(point: ViewportInches, box: ViewportBox): ViewportInches {
+  return {
+    xIn: Math.min(box.w, Math.max(0, point.xIn)),
+    yIn: Math.min(box.h, Math.max(0, point.yIn)),
+  };
+}
+
+export function placeInchesFromClient(input: {
+  viewport: ClientRect;
+  zoom: number;
+  clientX: number;
+  clientY: number;
+  box: ViewportBox;
+}): ViewportInches {
+  return clampViewportInches(
+    clientToViewportInches(input.viewport, input.zoom, input.clientX, input.clientY),
+    input.box,
+  );
+}

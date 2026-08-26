@@ -1,0 +1,176 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { applyAction, createProject, openPlot, savePlot, unplacedDevices } from "../src/document/index.ts";
+import { viewportBoxInches } from "../src/document/sheet.ts";
+import { fitZoom, PX_PER_IN } from "../src/sheet/camera.ts";
+import {
+  clientToViewportInches,
+  placeInchesFromClient,
+  pointInClientRect,
+  stencilDropTarget,
+} from "../src/sheet/drop-hit.ts";
+
+const temps: string[] = [];
+
+function tempDir(): string {
+  const dir = mkdtempSync(path.join(tmpdir(), "plot-drop-hit-"));
+  temps.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  for (const dir of temps.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function projectWithSheet() {
+  return applyAction({
+    document: createProject({ name: "Fit Zoom Drop" }),
+    action: { type: "createSheet", section: "B", buildingFloor: 1 },
+  });
+}
+
+function fitViewportRect(input: { viewWidth: number; viewHeight: number; paperLeft: number; paperTop: number }) {
+  const document = projectWithSheet();
+  const sheet = document.sections.flatMap((section) => section.sheets).find((item) => item.id === "B1");
+  if (!sheet) {
+    throw new Error("Expected Sheet B1");
+  }
+  const paper = sheet.template.paper;
+  const box = viewportBoxInches(sheet);
+  const zoom = fitZoom({
+    contentWidth: paper.widthIn * PX_PER_IN,
+    contentHeight: paper.heightIn * PX_PER_IN,
+    viewWidth: input.viewWidth,
+    viewHeight: input.viewHeight,
+  });
+  const viewport = {
+    left: input.paperLeft + box.x * PX_PER_IN * zoom,
+    top: input.paperTop + box.y * PX_PER_IN * zoom,
+    right: input.paperLeft + (box.x + box.w) * PX_PER_IN * zoom,
+    bottom: input.paperTop + (box.y + box.h) * PX_PER_IN * zoom,
+  };
+  const titleBlock = {
+    left: input.paperLeft + (paper.widthIn - 3) * PX_PER_IN * zoom,
+    top: input.paperTop,
+    right: input.paperLeft + paper.widthIn * PX_PER_IN * zoom,
+    bottom: input.paperTop + paper.heightIn * PX_PER_IN * zoom,
+  };
+  return { document, sheet, box, zoom, viewport, titleBlock };
+}
+
+describe("stencil drop hit at sheet-fit zoom", () => {
+  it("places a Device when the pointer is on the fitted Viewport, including a subpixel edge", () => {
+    const scene = fitViewportRect({ viewWidth: 1100, viewHeight: 720, paperLeft: 280, paperTop: 90 });
+    expect(scene.zoom).toBeLessThan(1);
+
+    const centerX = (scene.viewport.left + scene.viewport.right) / 2;
+    const centerY = (scene.viewport.top + scene.viewport.bottom) / 2;
+    expect(
+      stencilDropTarget({
+        clientX: centerX,
+        clientY: centerY,
+        startX: 40,
+        startY: 120,
+        viewport: scene.viewport,
+        titleBlock: scene.titleBlock,
+        unplaced: null,
+      }),
+    ).toBe("viewport");
+
+    const center = placeInchesFromClient({
+      viewport: scene.viewport,
+      zoom: scene.zoom,
+      clientX: centerX,
+      clientY: centerY,
+      box: scene.box,
+    });
+    expect(center.xIn).toBeGreaterThan(0);
+    expect(center.xIn).toBeLessThan(scene.box.w);
+    expect(center.yIn).toBeGreaterThan(0);
+    expect(center.yIn).toBeLessThan(scene.box.h);
+
+    const rounded = {
+      left: scene.viewport.left - 0.25,
+      top: scene.viewport.top,
+      right: scene.viewport.right + 0.25,
+      bottom: scene.viewport.bottom,
+    };
+    const rawEdge = clientToViewportInches(rounded, scene.zoom, scene.viewport.right, centerY);
+    expect(rawEdge.xIn).toBeGreaterThan(scene.box.w);
+    const edge = placeInchesFromClient({
+      viewport: rounded,
+      zoom: scene.zoom,
+      clientX: scene.viewport.right,
+      clientY: centerY,
+      box: scene.box,
+    });
+    expect(edge.xIn).toBe(scene.box.w);
+    expect(edge.yIn).toBeGreaterThan(0);
+
+    const dropped = applyAction({
+      document: scene.document,
+      action: { type: "dropDevice", sheetId: scene.sheet.id, blockId: "block-c", xIn: edge.xIn, yIn: edge.yIn },
+    });
+    const device = dropped.devices[0];
+    expect(device?.name).toBe("C-1-01");
+    expect(device?.placement).toMatchObject({ kind: "placed", sheetId: "B1", xIn: scene.box.w, yIn: edge.yIn });
+  });
+
+  it("does not create a Device for a miss off the Viewport or a click that stays on the stencil", () => {
+    const scene = fitViewportRect({ viewWidth: 1100, viewHeight: 720, paperLeft: 280, paperTop: 90 });
+    const miss = stencilDropTarget({
+      clientX: scene.viewport.left - 40,
+      clientY: scene.viewport.top + 20,
+      startX: 40,
+      startY: 120,
+      viewport: scene.viewport,
+      titleBlock: scene.titleBlock,
+      unplaced: null,
+    });
+    expect(miss).toBe("miss");
+    expect(pointInClientRect(scene.viewport, scene.viewport.left - 40, scene.viewport.top + 20)).toBe(false);
+
+    const title = stencilDropTarget({
+      clientX: (scene.titleBlock.left + scene.titleBlock.right) / 2,
+      clientY: (scene.titleBlock.top + scene.titleBlock.bottom) / 2,
+      startX: 40,
+      startY: 120,
+      viewport: scene.viewport,
+      titleBlock: scene.titleBlock,
+      unplaced: null,
+    });
+    expect(title).toBe("title-block");
+
+    const pick = stencilDropTarget({
+      clientX: 42,
+      clientY: 122,
+      startX: 40,
+      startY: 120,
+      viewport: scene.viewport,
+      titleBlock: scene.titleBlock,
+      unplaced: null,
+    });
+    expect(pick).toBe("pick");
+  });
+
+  it("keeps a Schedule Unplaced Device off the plan after open and save", () => {
+    const dir = tempDir();
+    let document = projectWithSheet();
+    document = applyAction({
+      document,
+      action: { type: "createUnplacedDevice", blockId: "block-c", buildingFloor: 1 },
+    });
+    expect(unplacedDevices(document.devices)).toHaveLength(1);
+    expect(document.devices[0]?.placement).toEqual({ kind: "unplaced" });
+
+    const file = path.join(dir, "fit-zoom.plt");
+    savePlot({ document, path: file });
+    const opened = openPlot({ path: file });
+    expect(unplacedDevices(opened.devices)[0]?.placement).toEqual({ kind: "unplaced" });
+    expect(opened.devices[0]?.placement.kind).not.toBe("placed");
+  });
+});

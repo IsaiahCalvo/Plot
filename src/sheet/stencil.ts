@@ -1,9 +1,9 @@
 import { categoryOfBlock, isIpBlock, unplacedDevices } from "../document/device.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import type { Block, Category, Device, DeviceDeleteMode, PlotDocument } from "../document/model.ts";
-import { allSheets } from "../document/sheet.ts";
+import { allSheets, viewportBoxInches } from "../document/sheet.ts";
 import { selectedDeviceIds } from "../document/select.ts";
-import { PX_PER_IN } from "./camera.ts";
+import { clientRectOf, placeInchesFromClient, stencilDropTarget } from "./drop-hit.ts";
 import { figureSvg } from "./figures.ts";
 
 function escapeAttr(value: string): string {
@@ -234,9 +234,9 @@ function startBlockDrag(input: {
   const move = (event: PointerEvent): void => {
     node.style.left = `${event.clientX}px`;
     node.style.top = `${event.clientY}px`;
-    const over = document.elementFromPoint(event.clientX, event.clientY);
-    document.querySelector("[data-viewport]")?.classList.toggle("is-drop", Boolean(over?.closest("[data-viewport]")));
-    document.querySelector("[data-unplaced-well]")?.classList.toggle("is-drop", Boolean(over?.closest("[data-unplaced-well]")));
+    const target = dropTargetAt(event.clientX, event.clientY, input.clientX, input.clientY);
+    document.querySelector("[data-viewport]")?.classList.toggle("is-drop", target === "viewport");
+    document.querySelector("[data-unplaced-well]")?.classList.toggle("is-drop", target === "unplaced");
   };
 
   const finish = (event: PointerEvent): void => {
@@ -246,32 +246,58 @@ function startBlockDrag(input: {
     node.remove();
     document.querySelector("[data-viewport]")?.classList.remove("is-drop");
     document.querySelector("[data-unplaced-well]")?.classList.remove("is-drop");
-    const over = document.elementFromPoint(event.clientX, event.clientY);
-    if (over?.closest("[data-unplaced-well]")) {
+    const viewport = document.querySelector<HTMLElement>("[data-viewport]");
+    const target = dropTargetAt(event.clientX, event.clientY, input.clientX, input.clientY);
+    if (target === "unplaced") {
       input.onCreateUnplaced(input.blockId);
       return;
     }
-    if (over?.closest("[data-title-block]")) {
+    if (target === "title-block") {
       input.onDropRejected("Drop the Device in the Viewport, not on the title block");
       return;
     }
-    const viewport = over?.closest("[data-viewport]");
-    if (!(viewport instanceof HTMLElement)) {
-      if (Math.hypot(event.clientX - input.clientX, event.clientY - input.clientY) < 8) {
+    if (target !== "viewport" || !viewport) {
+      if (target === "pick") {
         input.onPickBlock(input.pendingBlockId === input.blockId ? null : input.blockId);
         return;
       }
       input.onDropRejected("Drop the Device in the Viewport");
       return;
     }
-    const rect = viewport.getBoundingClientRect();
-    const zoom = input.getZoom();
-    const xIn = (event.clientX - rect.left) / (PX_PER_IN * zoom);
-    const yIn = (event.clientY - rect.top) / (PX_PER_IN * zoom);
-    input.onDropDevice(input.blockId, xIn, yIn);
+    const sheet = sheetOnDesk(input.document);
+    if (!sheet) {
+      input.onDropRejected("Drop the Device in the Viewport");
+      return;
+    }
+    const point = placeInchesFromClient({
+      viewport: clientRectOf(viewport) ?? viewport.getBoundingClientRect(),
+      zoom: input.getZoom(),
+      clientX: event.clientX,
+      clientY: event.clientY,
+      box: viewportBoxInches(sheet),
+    });
+    input.onDropDevice(input.blockId, point.xIn, point.yIn);
   };
 
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", finish);
   window.addEventListener("pointercancel", finish);
+}
+
+function dropTargetAt(clientX: number, clientY: number, startX: number, startY: number) {
+  return stencilDropTarget({
+    clientX,
+    clientY,
+    startX,
+    startY,
+    viewport: clientRectOf(document.querySelector("[data-viewport]")),
+    titleBlock: clientRectOf(document.querySelector("[data-title-block]")),
+    unplaced: clientRectOf(document.querySelector("[data-unplaced-well]")),
+  });
+}
+
+function sheetOnDesk(document: PlotDocument) {
+  const desk = globalThis.document.querySelector("[data-desk]");
+  const id = desk instanceof HTMLElement ? desk.dataset.sheetId : undefined;
+  return id ? allSheets(document).find((item) => item.id === id) : undefined;
 }
