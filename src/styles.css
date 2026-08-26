@@ -472,6 +472,12 @@ body,
   left: auto;
   min-width: 16rem;
   max-height: min(28rem, calc(100dvh - 4rem));
+  padding-top: 0.7rem;
+}
+
+.file-popover .project-name {
+  font-size: 1rem;
+  margin: 0 0 0.45rem;
 }
 
 .sheet-add-row {
