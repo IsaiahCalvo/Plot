@@ -27,6 +27,27 @@ Click log: `.planning/ui-reviews/pass-a-click-log.md`.
 
 3. **Match sketch color and dock Stencil.** Set `--desk: #4a5060`, paper `#fbfaf6`, HUD `rgba(17,17,17,0.87)`. Dock `.stencil-rail` to the left edge. Give `.unplaced` an opaque HUD fill (and scroll padding) so Unplaced cannot sit on Blocks.
 
-## Pass B · pending
+## Pass C · 2026-08-26 · after KAL-487 restyle
 
-Re-score after the restyle. Stop only when Experience is 4 and nothing is dead or overlapping.
+**Overall:** 22/24. Clicked again at both viewports. `.planning/ui-reviews/pass-c-click-log.md` is a clean pass. Nothing dead. File does not cover Create/Open. No page scroll.
+
+| Pillar | Score | Evidence |
+| --- | --- | --- |
+| Copywriting | 4/4 | Same labeled controls. Empty desk still says Create Project / Open / Add Sheet. |
+| Visuals | 3/4 | Empty desk now has an Arch D ghost (736×491 desktop, 363×242 phone). HUD radius is 8px, not 999px, left-aligned at (7, 6). Stencil is a 208px left rail. Layers is name / eye / lock. Remaining gap: with only Plot + File the strip is still a small chip; Create / Open still look like web buttons sitting on the pad. |
+| Color | 3/4 | Live `--desk` is `#4a5060`. Paper / ghost is `#fbfaf6`. HUD is `rgba(17,17,17,0.87)`. Accent is reserved for Create / Add Sheet / primary File Create. Sketch match. Residual: those two CTAs still read as a website landing pair. |
+| Typography | 4/4 | HUD 12px Segoe. Plot is no longer uppercase shouting. |
+| Spacing | 4/4 | Create/Open clear of HUD. File 307×281 @12,50 does not cover the button cluster. Phone title-strip ghost is hidden so Open does not sit on the frame line. Unplaced well is opaque. |
+| Experience | 4/4 | Every visible control did something at 1440×900 and 390×844: File, Open, Create Project, Create, Save, Rename, Issue, Stencil, Close, Add Sheet, Select, Draw + 13 tools, Notes, Layers eye/lock, Stencil block, Sheets, More · Erase/Trim/Group/Ungroup/Duplicate, Schedules · camera/door/patching, Issue, + tab. |
+
+### Pass A → Pass C
+
+| Pillar | A | C |
+| --- | --- | --- |
+| Copywriting | 4 | 4 |
+| Visuals | 2 | 3 |
+| Color | 2 | 3 |
+| Typography | 3 | 4 |
+| Spacing | 2 | 4 |
+| Experience | 3 | 4 |
+| **Total** | **16** | **22** |

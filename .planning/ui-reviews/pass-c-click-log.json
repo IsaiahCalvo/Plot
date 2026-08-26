@@ -1,0 +1,803 @@
+{
+  "failed": false,
+  "log": [
+    {
+      "viewport": "desktop",
+      "phase": "empty desk",
+      "control": "page overflow hidden",
+      "ok": true,
+      "note": "overflow=hidden scrollWidth=1440"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "empty desk",
+      "control": "paper or pad on desk",
+      "ok": true,
+      "note": "{\"w\":736,\"h\":491,\"y\":210}"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "empty desk",
+      "control": "HUD is not a capsule",
+      "ok": true,
+      "note": "radius=8px size=109x40@7,6"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "empty desk",
+      "control": "labeled empty actions",
+      "ok": true,
+      "note": "\"Create Project\\nOpen\""
+    },
+    {
+      "viewport": "desktop",
+      "phase": "empty desk",
+      "control": "Create Project vs HUD overlap",
+      "ok": true,
+      "note": "clear"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "empty desk",
+      "control": "Open vs HUD overlap",
+      "ok": true,
+      "note": "clear"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "empty desk",
+      "control": "File",
+      "ok": true,
+      "note": "parent=BODY box=307x281@12,50"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "empty desk",
+      "control": "File menu vs desk actions",
+      "ok": true,
+      "note": "clear"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "empty desk",
+      "control": "Open (File menu)",
+      "ok": true,
+      "note": "File form still up"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "empty desk",
+      "control": "Create Project",
+      "ok": true,
+      "note": "parent=BODY box=307x301@12,50"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "empty desk",
+      "control": "Create (File menu)",
+      "ok": true,
+      "note": "Project on desk"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "after create",
+      "control": "paper or pad on empty project desk",
+      "ok": true,
+      "note": "{\"w\":736,\"h\":491,\"y\":210}"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "project, no sheet",
+      "control": "File",
+      "ok": true,
+      "note": "parent=BODY box=307x498@12,50"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "project, no sheet",
+      "control": "Save",
+      "ok": true,
+      "note": "clicked"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "project, no sheet",
+      "control": "Rename",
+      "ok": true,
+      "note": "clicked"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "project, no sheet",
+      "control": "Open",
+      "ok": true,
+      "note": "clicked"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "project, no sheet",
+      "control": "Issue",
+      "ok": true,
+      "note": "Issue dialog"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "project, no sheet",
+      "control": "Stencil",
+      "ok": true,
+      "note": "Stencil rail"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "project, no sheet",
+      "control": "Stencil · Close",
+      "ok": true,
+      "note": "closed"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "project, no sheet",
+      "control": "Add Sheet",
+      "ok": true,
+      "note": "Sheet on desk"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Arch D paper larger than HUD",
+      "ok": true,
+      "note": "paper={\"w\":1278,\"h\":852,\"y\":24} hud=453x40"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Select",
+      "ok": true,
+      "note": "pressed"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Draw",
+      "ok": true,
+      "note": "parent=BODY box=224x533@121,50"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Draw · line",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Draw · arrow",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Draw · polyline",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Draw · polygon",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Draw · rectangle",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Draw · circle",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Draw · arc",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Draw · pen",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Draw · freehand",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Draw · cloud",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Draw · text",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Draw · callout",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Notes",
+      "ok": true,
+      "note": "parent=BODY box=352x80@178,50"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Layers",
+      "ok": true,
+      "note": "parent=BODY box=204x333@230,50"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Layers · eye",
+      "ok": true,
+      "note": "eye"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Layers · lock",
+      "ok": true,
+      "note": "lock"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Stencil",
+      "ok": true,
+      "note": "rail"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Stencil vs paper (allowed overlay rail)",
+      "ok": true,
+      "note": "rail 208px"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Stencil · block",
+      "ok": true,
+      "note": "closed after pick"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Sheets",
+      "ok": true,
+      "note": "parent=BODY box=252x130@340,50"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "More",
+      "ok": true,
+      "note": "parent=BODY box=224x385@412,50"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "More · Erase",
+      "ok": true,
+      "note": "clicked"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "More · Trim",
+      "ok": true,
+      "note": "clicked"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "More · Group",
+      "ok": true,
+      "note": "clicked"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "More · Ungroup",
+      "ok": true,
+      "note": "clicked"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "More · Duplicate",
+      "ok": true,
+      "note": "Duplicate dialog"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Schedules",
+      "ok": true,
+      "note": "parent=BODY box=224x144@403,50"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Schedules · camera",
+      "ok": true,
+      "note": "dock"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Schedules · door",
+      "ok": true,
+      "note": "dock"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Schedules · patching",
+      "ok": true,
+      "note": "dock"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "File",
+      "ok": true,
+      "note": "parent=BODY box=307x498@97,50"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Issue",
+      "ok": true,
+      "note": "Issue dialog"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "Add Sheet",
+      "ok": true,
+      "note": "clicked"
+    },
+    {
+      "viewport": "desktop",
+      "phase": "sheet",
+      "control": "page scrollWidth",
+      "ok": true,
+      "note": "scrollWidth=1440"
+    },
+    {
+      "viewport": "phone",
+      "phase": "empty desk",
+      "control": "page overflow hidden",
+      "ok": true,
+      "note": "overflow=hidden scrollWidth=390"
+    },
+    {
+      "viewport": "phone",
+      "phase": "empty desk",
+      "control": "paper or pad on desk",
+      "ok": true,
+      "note": "{\"w\":363,\"h\":242,\"y\":304}"
+    },
+    {
+      "viewport": "phone",
+      "phase": "empty desk",
+      "control": "HUD is not a capsule",
+      "ok": true,
+      "note": "radius=8px size=379x35@6,6"
+    },
+    {
+      "viewport": "phone",
+      "phase": "empty desk",
+      "control": "labeled empty actions",
+      "ok": true,
+      "note": "\"Create Project\\nOpen\""
+    },
+    {
+      "viewport": "phone",
+      "phase": "empty desk",
+      "control": "Create Project vs HUD overlap",
+      "ok": true,
+      "note": "clear"
+    },
+    {
+      "viewport": "phone",
+      "phase": "empty desk",
+      "control": "Open vs HUD overlap",
+      "ok": true,
+      "note": "clear"
+    },
+    {
+      "viewport": "phone",
+      "phase": "empty desk",
+      "control": "File",
+      "ok": true,
+      "note": "parent=BODY box=307x281@12,45"
+    },
+    {
+      "viewport": "phone",
+      "phase": "empty desk",
+      "control": "File menu vs desk actions",
+      "ok": true,
+      "note": "clear"
+    },
+    {
+      "viewport": "phone",
+      "phase": "empty desk",
+      "control": "Open (File menu)",
+      "ok": true,
+      "note": "File form still up"
+    },
+    {
+      "viewport": "phone",
+      "phase": "empty desk",
+      "control": "Create Project",
+      "ok": true,
+      "note": "parent=BODY box=307x301@12,45"
+    },
+    {
+      "viewport": "phone",
+      "phase": "empty desk",
+      "control": "Create (File menu)",
+      "ok": true,
+      "note": "Project on desk"
+    },
+    {
+      "viewport": "phone",
+      "phase": "after create",
+      "control": "paper or pad on empty project desk",
+      "ok": true,
+      "note": "{\"w\":363,\"h\":242,\"y\":304}"
+    },
+    {
+      "viewport": "phone",
+      "phase": "project, no sheet",
+      "control": "File",
+      "ok": true,
+      "note": "parent=BODY box=307x498@12,45"
+    },
+    {
+      "viewport": "phone",
+      "phase": "project, no sheet",
+      "control": "Save",
+      "ok": true,
+      "note": "clicked"
+    },
+    {
+      "viewport": "phone",
+      "phase": "project, no sheet",
+      "control": "Rename",
+      "ok": true,
+      "note": "clicked"
+    },
+    {
+      "viewport": "phone",
+      "phase": "project, no sheet",
+      "control": "Open",
+      "ok": true,
+      "note": "clicked"
+    },
+    {
+      "viewport": "phone",
+      "phase": "project, no sheet",
+      "control": "Issue",
+      "ok": true,
+      "note": "Issue dialog"
+    },
+    {
+      "viewport": "phone",
+      "phase": "project, no sheet",
+      "control": "Stencil",
+      "ok": true,
+      "note": "Stencil rail"
+    },
+    {
+      "viewport": "phone",
+      "phase": "project, no sheet",
+      "control": "Stencil · Close",
+      "ok": true,
+      "note": "closed"
+    },
+    {
+      "viewport": "phone",
+      "phase": "project, no sheet",
+      "control": "Add Sheet",
+      "ok": true,
+      "note": "Sheet on desk"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Arch D paper larger than HUD",
+      "ok": true,
+      "note": "paper={\"w\":1242,\"h\":828,\"y\":8} hud=379x35"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Select",
+      "ok": true,
+      "note": "pressed"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Draw",
+      "ok": true,
+      "note": "parent=BODY box=224x533@61,45"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Draw · line",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Draw · arrow",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Draw · polyline",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Draw · polygon",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Draw · rectangle",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Draw · circle",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Draw · arc",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Draw · pen",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Draw · freehand",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Draw · cloud",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Draw · text",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Draw · callout",
+      "ok": true,
+      "note": "aria-pressed=true"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Notes",
+      "ok": true,
+      "note": "parent=BODY box=224x193@111,45"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Layers",
+      "ok": true,
+      "note": "parent=BODY box=204x333@156,45"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Layers · eye",
+      "ok": true,
+      "note": "eye"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Layers · lock",
+      "ok": true,
+      "note": "lock"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Stencil",
+      "ok": true,
+      "note": "rail"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Stencil vs paper (allowed overlay rail)",
+      "ok": true,
+      "note": "rail 216px"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Stencil · block",
+      "ok": true,
+      "note": "closed after pick"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Sheets",
+      "ok": true,
+      "note": "parent=BODY box=252x130@126,45"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "More",
+      "ok": true,
+      "note": "parent=BODY box=224x385@154,45"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "More · Erase",
+      "ok": true,
+      "note": "clicked"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "More · Trim",
+      "ok": true,
+      "note": "clicked"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "More · Group",
+      "ok": true,
+      "note": "clicked"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "More · Ungroup",
+      "ok": true,
+      "note": "clicked"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "More · Duplicate",
+      "ok": true,
+      "note": "Duplicate dialog"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Schedules",
+      "ok": true,
+      "note": "parent=BODY box=224x144@154,45"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Schedules · camera",
+      "ok": true,
+      "note": "dock"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Schedules · door",
+      "ok": true,
+      "note": "dock"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Schedules · patching",
+      "ok": true,
+      "note": "dock"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "File",
+      "ok": true,
+      "note": "parent=BODY box=307x498@12,45"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Issue",
+      "ok": true,
+      "note": "Issue dialog"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "Add Sheet",
+      "ok": true,
+      "note": "clicked"
+    },
+    {
+      "viewport": "phone",
+      "phase": "sheet",
+      "control": "page scrollWidth",
+      "ok": true,
+      "note": "scrollWidth=390"
+    }
+  ]
+}

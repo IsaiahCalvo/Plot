@@ -1878,12 +1878,13 @@ button.secondary {
   color: var(--ink);
   text-align: center;
   max-width: none;
-  width: 100%;
-  height: 100%;
+  width: auto;
+  height: auto;
   padding: 0;
   display: grid;
   place-items: center;
   background: transparent;
+  pointer-events: none;
 }
 
 .desk-empty-actions {
@@ -1891,6 +1892,7 @@ button.secondary {
   flex-wrap: wrap;
   gap: 0.45rem;
   justify-content: center;
+  pointer-events: auto;
 }
 
 .desk-empty-actions button {
@@ -2330,6 +2332,18 @@ button.secondary {
   }
 
   .hud-brand {
+    display: none;
+  }
+
+  .desk-paper-ghost-frame {
+    grid-template-columns: 1fr;
+  }
+
+  .desk-paper-ghost-view {
+    border-right: 0;
+  }
+
+  .desk-paper-ghost-strip {
     display: none;
   }
 
