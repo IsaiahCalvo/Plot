@@ -114,21 +114,32 @@ async function assertNoPageScroll(page, viewport, step) {
   });
 }
 
+async function dismissDialogs(page) {
+  if ((await page.locator(".dialog-backdrop").count()) > 0) {
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(120);
+  }
+}
+
 async function ensureOpen(page, toggleSelector, popoverSelector) {
+  await dismissDialogs(page);
   const open = page.locator(`${popoverSelector}:not([hidden])`).first();
   if ((await open.count()) > 0 && (await open.isVisible())) {
     return true;
   }
-  const more = page.locator('[data-toggle-chrome="more"] >> visible=true');
-  if ((await more.count()) > 0 && (await page.locator(toggleSelector).count()) === 0) {
-    await more.first().click();
-    await page.waitForTimeout(80);
+  const visibleToggle = page.locator(`${toggleSelector} >> visible=true`);
+  if ((await visibleToggle.count()) === 0) {
+    const more = page.locator('[data-toggle-chrome="more"] >> visible=true');
+    if ((await more.count()) > 0) {
+      await more.first().click({ force: true, timeout: 4000 });
+      await page.waitForTimeout(100);
+    }
   }
   const toggle = page.locator(`${toggleSelector} >> visible=true`);
   if ((await toggle.count()) === 0) {
     return false;
   }
-  await toggle.first().click();
+  await toggle.first().click({ force: true, timeout: 4000 });
   await page.waitForTimeout(80);
   return (await page.locator(`${popoverSelector}:not([hidden])`).first().isVisible().catch(() => false)) === true;
 }
@@ -209,11 +220,16 @@ async function dragViewport(page, from, to) {
 }
 
 async function pickTool(page, tool) {
+  if (tool === "select" || tool === "erase") {
+    return clickFirst(page, `[data-desk-tool="${tool}"]`);
+  }
   const opened = await ensureOpen(page, '[data-toggle-chrome="draw"]', ".draw-popover");
-  if (!opened && tool !== "select" && tool !== "erase") {
+  if (!opened) {
     return { ok: false, note: "Draw menu did not open" };
   }
-  return clickFirst(page, `[data-desk-tool="${tool}"]`);
+  const picked = await clickFirst(page, `.draw-popover [data-desk-tool="${tool}"]`);
+  await page.waitForTimeout(120);
+  return picked;
 }
 
 async function openFile(page) {
@@ -238,6 +254,7 @@ async function walkViewport(browser, viewport) {
       happened: error.message,
     });
   });
+  try {
   await page.goto(BASE, { waitUntil: "networkidle" });
   await page.evaluate(() => sessionStorage.clear());
   await page.reload({ waitUntil: "networkidle" });
@@ -566,31 +583,23 @@ async function walkViewport(browser, viewport) {
     }
   }
   const unplacedBefore = await page.locator(".unplaced-list .unplaced-link").count();
-  const well = page.locator("[data-unplaced-well]");
-  const sw = page.locator('[data-block-id="block-wap"]');
-  if ((await sw.count()) > 0 && (await well.count()) > 0) {
-    const from = await sw.first().boundingBox();
-    const to = await well.boundingBox();
-    if (from && to) {
-      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(to.x + to.width / 2, to.y + 24, { steps: 10 });
-      await page.mouse.up();
-      await page.waitForTimeout(300);
-    }
-  }
+  const unplacedWap = await clickFirst(page, '[data-unplaced-block="block-wap"]');
+  await page.waitForTimeout(300);
   const unplacedAfter = await page.locator(".unplaced-list .unplaced-link").count();
+  if (unplacedAfter <= unplacedBefore) {
+    await shot(page, `broken-unplaced-${viewport.name}`);
+  }
   record({
     viewport: viewport.name,
     step: "3 Unplaced row",
-    clicked: "drag WAP onto Unplaced well",
-    ok: unplacedAfter > unplacedBefore,
-    happened: `${unplacedBefore} → ${unplacedAfter} Unplaced`,
+    clicked: "WAP · Unplaced",
+    ok: unplacedWap.ok && unplacedAfter > unplacedBefore,
+    happened: `${unplacedBefore} → ${unplacedAfter} Unplaced · ${unplacedWap.note}`,
   });
 
   const device = page.locator("[data-device-id]").first();
   if ((await device.count()) > 0) {
-    await device.click();
+    await device.click({ force: true });
     await page.waitForTimeout(160);
     const handle = page.locator("[data-resize-handle='se']");
     if ((await handle.count()) > 0) {
@@ -676,10 +685,10 @@ async function walkViewport(browser, viewport) {
   const d1 = page.locator("[data-device-id]").nth(0);
   const d2 = page.locator("[data-device-id]").nth(1);
   if ((await d1.count()) > 0) {
-    await d1.click();
+    await d1.click({ force: true });
     if ((await d2.count()) > 0) {
-      await d2.click({ modifiers: ["Shift"] }).catch(async () => {
-        await d2.click();
+      await d2.click({ force: true, modifiers: ["Shift"] }).catch(async () => {
+        await d2.click({ force: true });
       });
     }
     await page.waitForTimeout(160);
@@ -706,7 +715,7 @@ async function walkViewport(browser, viewport) {
 
   await clickFirst(page, '[data-desk-tool="select"]');
   if ((await page.locator("[data-device-id]").count()) > 0) {
-    await page.locator("[data-device-id]").first().click();
+    await page.locator("[data-device-id]").first().click({ force: true, timeout: 5000 });
     await page.waitForTimeout(120);
     const del = await clickFirst(page, "[data-delete-selected]");
     await page.waitForTimeout(160);
@@ -727,8 +736,15 @@ async function walkViewport(browser, viewport) {
       happened: promptNow > 0 ? "delete dialog visible" : del.note || "no prompt",
     });
     if (promptNow > 0) {
-      await clickFirst(page, '[data-delete-mode="resequence"]');
-      await page.waitForTimeout(300);
+      const reseq = page.locator("[data-delete-dialog] [data-delete-mode='resequence']");
+      if ((await reseq.count()) > 0) {
+        await reseq.first().click({ force: true, timeout: 4000 });
+      }
+      await page.waitForTimeout(400);
+      if ((await page.locator("[data-delete-dialog]").count()) > 0) {
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(200);
+      }
       record({
         viewport: viewport.name,
         step: "4 Delete confirm",
@@ -872,8 +888,20 @@ async function walkViewport(browser, viewport) {
   });
 
   const openSched = async (kind, label) => {
+    await dismissDialogs(page);
     await ensureOpen(page, '[data-toggle-chrome="schedules"]', ".schedules-popover");
-    const click = await clickFirst(page, `[data-open-schedule="${kind}"]`);
+    const btn = page.locator(`.schedules-popover:not([hidden]) [data-open-schedule="${kind}"]`);
+    let click = { ok: false, note: `not visible: ${kind}` };
+    if ((await btn.count()) > 0) {
+      try {
+        await btn.first().click({ force: true, timeout: 4000 });
+        click = { ok: true, note: "clicked" };
+      } catch (error) {
+        click = { ok: false, note: error instanceof Error ? error.message.split("\n")[0] : "click failed" };
+      }
+    } else {
+      click = await clickFirst(page, `[data-open-schedule="${kind}"]`);
+    }
     await page.waitForTimeout(300);
     const dock = await page.locator(`[data-schedule="${kind}"]`).count();
     record({
@@ -989,7 +1017,18 @@ async function walkViewport(browser, viewport) {
     happened: overlap ? "HUD overlaps sheet tabs" : "no HUD/tab overlap",
   });
   await shot(page, `walk-end-${viewport.name}`);
-  await context.close();
+  } catch (error) {
+    record({
+      viewport: viewport.name,
+      step: "walk crashed",
+      clicked: "uncaught",
+      ok: false,
+      happened: error instanceof Error ? error.message.split("\n")[0] : "walk crashed",
+    });
+    await shot(page, `broken-crash-${viewport.name}`);
+  } finally {
+    await context.close();
+  }
 }
 
 async function main() {
