@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject } from "../src/document/index.ts";
-import { CHROME_CLOSED, renderScheduleMenuHtml, renderSheetPickerHtml, sheetNeighbors, toggleChrome } from "../src/sheet/chrome-ui.ts";
+import { CHROME_CLOSED, isChromeMenu, renderMoreMenuHtml, renderScheduleMenuHtml, renderSheetPickerHtml, sheetNeighbors, toggleChrome } from "../src/sheet/chrome-ui.ts";
+import { renderNotesToolsHtml } from "../src/sheet/notes.ts";
 import { printPromptFrom, renderPrintDialogHtml } from "../src/sheet/print-ui.ts";
+import { renderOverflowDeskToolsHtml } from "../src/sheet/select-ui.ts";
+import { renderStencilHtml } from "../src/sheet/stencil.ts";
 
 describe("desk chrome", () => {
   it("toggles one menu at a time and leaves Stencil independent", () => {
@@ -14,6 +17,10 @@ describe("desk chrome", () => {
     const stencil = toggleChrome(layers, "stencil");
     expect(stencil.stencil).toBe(true);
     expect(stencil.layers).toBe(false);
+    const more = toggleChrome(stencil, "more");
+    expect(more.more).toBe(true);
+    expect(more.stencil).toBe(true);
+    expect(more.layers).toBe(false);
   });
 
   it("lists named Sheets and hides unused letters", () => {
@@ -42,6 +49,54 @@ describe("desk chrome", () => {
     expect(html).toContain("data-open-schedule=\"camera\"");
     expect(html).toContain("Cameras");
     expect(html).not.toContain("class=\"schedule-nav\"");
+  });
+
+  it("parks Erase, Trim, Floor, and Duplicate in More", () => {
+    const overflow = renderOverflowDeskToolsHtml({
+      tool: "select",
+      selectedLabel: null,
+      grouped: false,
+    });
+    const more = renderMoreMenuHtml({ open: true, extraHtml: overflow });
+    expect(overflow).toContain("data-desk-tool=\"erase\"");
+    expect(overflow).toContain("data-desk-tool=\"trim\"");
+    expect(overflow).toContain("data-group-pick");
+    expect(overflow).not.toContain("data-desk-tool=\"select\"");
+    expect(more).toContain("data-toggle-chrome=\"more\"");
+    expect(more).toContain("data-desk-tool=\"erase\"");
+    expect(isChromeMenu("more")).toBe(true);
+  });
+
+  it("keeps Notes on the row and extras in a popover", () => {
+    const document = applyAction({
+      document: applyAction({
+        document: createProject({ name: "Notes Job" }),
+        action: { type: "createSheet", section: "B", name: "Sheet B1", buildingFloor: 1 },
+      }),
+      action: { type: "addNotes", sheetId: "B1" },
+    });
+    const sheet = document.sections[1]?.sheets[0];
+    if (!sheet?.notes) {
+      throw new Error("Need Notes on B1");
+    }
+    const html = renderNotesToolsHtml({
+      sheet,
+      selection: document.selection,
+      pendingMarkerNoteId: null,
+      pendingMarkerPuff: false,
+      menuOpen: true,
+    });
+    expect(html).toContain("data-toggle-chrome=\"notes\"");
+    expect(html).toContain("data-add-note-item");
+    expect(html).toContain("notes-popover");
+  });
+
+  it("labels Close on the Stencil", () => {
+    const document = createProject({ name: "Stencil Job" });
+    const html = renderStencilHtml({ document, pendingBlockId: null, selectedDeviceId: null });
+    expect(html).toContain(">Close<");
+    expect(html).toContain("data-toggle-chrome=\"stencil\"");
+    expect(html).toContain("stencil-close");
   });
 
   it("puts Patching table style behind Advanced and names the dialog Issue", () => {

@@ -71,8 +71,6 @@ export function renderDeskToolsHtml(input: {
   return `
     <div class="desk-tools" data-desk-tools>
       <button type="button" class="${input.tool === "select" ? "" : "secondary"}" data-desk-tool="select" aria-pressed="${input.tool === "select" ? "true" : "false"}">Select <kbd>V</kbd></button>
-      <button type="button" class="${input.tool === "erase" ? "" : "secondary"}" data-desk-tool="erase" aria-pressed="${input.tool === "erase" ? "true" : "false"}">Erase <kbd>E</kbd></button>
-      <button type="button" class="${input.tool === "trim" ? "" : "secondary"}" data-desk-tool="trim" aria-pressed="${input.tool === "trim" ? "true" : "false"}">Trim <kbd>T</kbd></button>
       ${renderDrawToolsHtml({
         tool: input.tool,
         circle: input.circle ?? "radius",
@@ -80,10 +78,20 @@ export function renderDeskToolsHtml(input: {
         stroke: input.stroke ?? { weightIn: 0.015, dash: [], color: "#16324f" },
         menuOpen: input.drawMenuOpen,
       })}
+    </div>`;
+}
+
+export function renderOverflowDeskToolsHtml(input: {
+  tool: DeskTool;
+  selectedLabel: string | null;
+  grouped: boolean;
+}): string {
+  return `
+      <button type="button" class="${input.tool === "erase" ? "" : "secondary"}" data-desk-tool="erase" aria-pressed="${input.tool === "erase" ? "true" : "false"}">Erase <kbd>E</kbd></button>
+      <button type="button" class="${input.tool === "trim" ? "" : "secondary"}" data-desk-tool="trim" aria-pressed="${input.tool === "trim" ? "true" : "false"}">Trim <kbd>T</kbd></button>
       <button type="button" class="secondary" data-group-pick ${input.selectedLabel ? "" : "disabled"}>Group</button>
       <button type="button" class="secondary" data-ungroup-pick ${input.grouped ? "" : "disabled"}>Ungroup</button>
-      ${input.selectedLabel ? `<p class="selected-device">${escapeAttr(input.selectedLabel)}</p>` : ""}
-    </div>`;
+      ${input.selectedLabel ? `<p class="selected-device">${escapeAttr(input.selectedLabel)}</p>` : ""}`;
 }
 
 export function renderResizeDialogHtml(input: {

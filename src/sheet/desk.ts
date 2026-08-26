@@ -5,7 +5,7 @@ import { defaultStroke } from "../document/shapes.ts";
 import { formatDrawingScale, pageScaleOf, paperDistanceInches, parseWorldInches, underlayToViewport } from "../document/scale.ts";
 import { PX_PER_IN, centerScroll, contentPointUnderPointer, fitZoom, nextWheelZoom, scrollToKeepContentPoint } from "./camera.ts";
 import { clampViewportInches, clientToViewportInches } from "./drop-hit.ts";
-import { CHROME_CLOSED, renderScheduleMenuHtml, renderSheetPickerHtml, type ChromeOpen } from "./chrome-ui.ts";
+import { CHROME_CLOSED, renderMoreMenuHtml, renderScheduleMenuHtml, renderSheetPickerHtml, type ChromeOpen } from "./chrome-ui.ts";
 import { bindLayersPanel, renderLayersPanelHtml } from "./layers-panel.ts";
 import {
   addDrawPoint,
@@ -31,6 +31,7 @@ import {
   paintPickOverlay,
   pickHint,
   renderDeskToolsHtml,
+  renderOverflowDeskToolsHtml,
   renderPickOverlayHtml,
   renderResizeHandlesHtml,
   renderShapeLayerHtml,
@@ -271,20 +272,33 @@ function sheetToolsHtml(input: {
         selection: input.selection,
         pendingMarkerNoteId: input.pendingMarkerNoteId,
         pendingMarkerPuff: input.pendingMarkerPuff,
+        menuOpen: input.chrome.notes,
       })}
       ${renderLayersPanelHtml({ document: input.document, sheet: input.sheet, open: input.chrome.layers })}
-      <label class="floor-field">Floor
-        <input data-building-floor type="number" min="1" step="1" inputmode="numeric" value="${input.sheet.buildingFloor}" />
-      </label>
-      <button type="button" class="secondary" data-duplicate-sheet ${isPatchingSheet(input.sheet) ? "disabled" : ""}>Duplicate</button>
       ${renderScheduleMenuHtml({ scheduleView: input.document.scheduleView, open: input.chrome.schedules })}
-      ${
-        selectionLabel(input.document)
-          ? `<div class="device-tools">
-              <button type="button" data-delete-selected>Delete</button>
-            </div>`
-          : ""
-      }
+      <div class="tool-overflow" data-tool-overflow>
+        ${renderOverflowDeskToolsHtml({
+          tool: input.tool,
+          selectedLabel: selectionLabel(input.document),
+          grouped: selectionIsGrouped(input.document),
+        })}
+        <label class="floor-field">Floor
+          <input data-building-floor type="number" min="1" step="1" inputmode="numeric" value="${input.sheet.buildingFloor}" />
+        </label>
+        <button type="button" class="secondary" data-duplicate-sheet ${isPatchingSheet(input.sheet) ? "disabled" : ""}>Duplicate</button>
+        ${
+          selectionLabel(input.document)
+            ? `<div class="device-tools">
+                <button type="button" data-delete-selected>Delete</button>
+              </div>`
+            : ""
+        }
+      </div>
+      ${renderMoreMenuHtml({
+        open: input.chrome.more,
+        pressed: input.tool === "erase" || input.tool === "trim",
+        extraHtml: "",
+      })}
     </div>`;
 }
 

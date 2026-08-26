@@ -167,18 +167,17 @@ body,
 }
 
 .toast {
-  position: fixed;
-  top: 3.1rem;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 80;
+  flex: 1 1 8rem;
+  min-width: 0;
   margin: 0;
-  max-width: min(36rem, calc(100vw - 1.4rem));
-  padding: 0.4rem 0.75rem;
-  font-size: 0.82rem;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  box-shadow: 0 8px 24px rgba(23, 32, 42, 0.18);
+  max-width: none;
+  padding: 0.22rem 0.6rem;
+  font-size: 0.78rem;
+  border: 1px solid rgba(244, 241, 234, 0.28);
+  border-radius: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   pointer-events: none;
 }
 
@@ -370,7 +369,7 @@ body,
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 6px;
-  overflow-x: auto;
+  overflow-x: hidden;
   overflow-y: hidden;
   flex: 0 0 auto;
   min-height: 2.35rem;
@@ -397,14 +396,15 @@ body,
 }
 
 .popover {
-  position: absolute;
-  top: calc(100% + 0.25rem);
+  position: fixed;
+  top: 0;
   left: 0;
   z-index: 40;
   min-width: 14rem;
-  max-width: min(22rem, calc(100vw - 1.2rem));
-  max-height: min(22rem, calc(100dvh - 6rem));
-  overflow: auto;
+  max-width: min(22rem, calc(100vw - 1.5rem));
+  max-height: min(22rem, calc(100dvh - 1.5rem));
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: 0.55rem;
   background: var(--card);
   border: 1px solid var(--line);
@@ -413,9 +413,50 @@ body,
 }
 
 .draw-popover,
-.schedules-popover {
+.schedules-popover,
+.notes-popover,
+.more-popover {
   display: grid;
   gap: 0.3rem;
+}
+
+.tool-overflow {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.2rem 0.35rem;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.tool-overflow:empty {
+  display: none;
+  margin: 0;
+}
+
+.more-menu {
+  margin-left: auto;
+}
+
+.more-popover .device-tools,
+.more-popover .floor-field,
+.more-popover .notes-tools {
+  margin-left: 0;
+}
+
+.stencil-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+
+.stencil-head h2 {
+  margin: 0;
+}
+
+.stencil-close {
+  display: none;
 }
 
 .file-popover {
@@ -727,8 +768,9 @@ body,
   border: 1px solid var(--line);
   border-radius: 6px;
   max-height: min(22rem, calc(100dvh - 6rem));
-  overflow: auto;
-  min-width: 18rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  min-width: 14rem;
 }
 
 .app.has-sheet .layers-panel {
@@ -755,6 +797,7 @@ body,
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.18rem 0.45rem;
+  min-width: 0;
 }
 
 .layer-row {
@@ -1619,6 +1662,7 @@ button.secondary {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  position: relative;
 }
 
 .stage.has-schedule {
@@ -2068,7 +2112,7 @@ button.secondary {
     right: 0;
     bottom: 0;
     z-index: 50;
-    max-height: min(70dvh, 34rem);
+    max-height: min(38dvh, calc(100dvh - var(--sheet-tools-bottom, 6.75rem) - 13.5rem));
     overflow: auto;
     transform: translateY(110%);
     transition: transform 0.18s ease;
@@ -2083,11 +2127,34 @@ button.secondary {
   .stencil-backdrop {
     display: block;
     position: fixed;
-    inset: 0;
+    left: 0;
+    right: 0;
+    top: var(--sheet-tools-bottom, 6.75rem);
+    bottom: 0;
     z-index: 45;
     border: 0;
     padding: 0;
     background: rgba(23, 32, 42, 0.35);
+  }
+
+  .stencil-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #e4ddd3;
+    padding-bottom: 0.35rem;
+  }
+
+  .stencil-close {
+    display: inline-flex;
+  }
+
+  [data-tool-overflow] {
+    display: none;
+  }
+
+  [data-sheets-menu] > .add-sheet {
+    display: none;
   }
 
   .stencil-cats {
@@ -2143,8 +2210,24 @@ button.secondary {
   }
 
   .stage.has-schedule {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(10rem, 42%) minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    grid-template-columns: none;
+    grid-template-rows: none;
+  }
+
+  .stage.has-schedule > .desk-stack {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .stage.has-schedule > .schedule-dock {
+    position: absolute;
+    inset: 0;
+    z-index: 36;
+    background: var(--paper);
+    padding: 0;
+    overflow: hidden;
   }
 
   .desk-hint {
@@ -2174,12 +2257,22 @@ button.secondary {
     width: 4rem;
   }
 
+  .sheet-tools {
+    gap: 0.12rem 0.2rem;
+    padding: 0.12rem 0.22rem;
+  }
+
+  .notes-popover .notes-tools {
+    display: grid;
+    gap: 0.3rem;
+  }
+
   .desk-tools button,
   .draw-tools button,
   .draw-construct button,
   .sheet-tools button {
     flex: 0 0 auto;
-    padding: 0.12rem 0.32rem;
+    padding: 0.12rem 0.28rem;
     font-size: 0.7rem;
   }
 
@@ -2195,7 +2288,8 @@ button.secondary {
     display: none;
   }
 
-  .layers-list {
+  .layers-list,
+  .app.has-sheet .layers-list {
     grid-template-columns: 1fr;
   }
 

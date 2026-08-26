@@ -62,6 +62,8 @@ import {
 } from "./sheet/print-ui.ts";
 import {
   CHROME_CLOSED,
+  isChromeMenu,
+  layoutSheetChrome,
   sheetNeighbors,
   toggleChrome,
   type ChromeOpen,
@@ -325,6 +327,7 @@ function render(): void {
       <header class="topbar">
         <h1 class="brand">Plot</h1>
         ${sheet ? `<p class="topbar-sheet">${escapeHtml(sheet.id)}</p>` : ""}
+        ${state.status ? `<p class="toast" data-kind="${state.statusKind}" role="status">${escapeHtml(state.status)}</p>` : ""}
         <div class="topbar-actions">
           ${filePopover}
           ${
@@ -334,7 +337,6 @@ function render(): void {
           }
         </div>
       </header>
-      ${state.status ? `<p class="toast" data-kind="${state.statusKind}" role="status">${escapeHtml(state.status)}</p>` : ""}
       <div class="layout ${state.document ? "has-stencil" : ""}">
         ${
           state.document
@@ -364,6 +366,7 @@ function render(): void {
   `;
 
   bind();
+  layoutSheetChrome();
 }
 
 function bind(): void {
@@ -484,7 +487,7 @@ function bind(): void {
     button.addEventListener("click", (event) => {
       event.stopPropagation();
       const menu = button.dataset.toggleChrome;
-      if (menu === "file" || menu === "sheets" || menu === "layers" || menu === "draw" || menu === "notes" || menu === "schedules" || menu === "stencil") {
+      if (isChromeMenu(menu)) {
         state.chrome = toggleChrome(state.chrome, menu);
         render();
       }
@@ -498,7 +501,7 @@ function bind(): void {
       return;
     }
     const open = state.chrome;
-    if (open.file || open.sheets || open.layers || open.draw || open.notes || open.schedules) {
+    if (open.file || open.sheets || open.layers || open.draw || open.notes || open.schedules || open.more) {
       state.chrome = { ...CHROME_CLOSED, stencil: open.stencil };
       render();
     }
@@ -1731,6 +1734,7 @@ async function addNotes(): Promise<void> {
       });
     }
     state.selectedDeviceId = null;
+    state.chrome = { ...CHROME_CLOSED, notes: true, stencil: state.chrome.stencil };
     await persistOpen("Saved Notes");
     setStatus("Notes on the Sheet");
   } catch (error) {
@@ -2519,6 +2523,9 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
 }
 
 function bindGlobalKeys(): void {
+  window.addEventListener("resize", () => {
+    layoutSheetChrome();
+  });
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && (state.deletePromptId || state.deletePromptIds.length > 0)) {
       event.preventDefault();

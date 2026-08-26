@@ -41,7 +41,10 @@ export function renderStencilHtml(input: {
           .join("");
   return `
     <aside class="stencil" data-stencil>
-      <h2>Stencil</h2>
+      <div class="stencil-head">
+        <h2>Stencil</h2>
+        <button type="button" class="secondary stencil-close" data-toggle-chrome="stencil">Close</button>
+      </div>
       <p class="stencil-note">Drag a Block onto the Viewport. Plan label is only the Device name.</p>
       <div class="stencil-cats">${cats}${soloHtml}</div>
       <section class="unplaced" data-unplaced-well>

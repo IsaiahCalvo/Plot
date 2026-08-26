@@ -28,6 +28,7 @@ export function renderNotesToolsHtml(input: {
   selection: PlotSelection;
   pendingMarkerNoteId: string | null;
   pendingMarkerPuff: boolean;
+  menuOpen?: boolean;
 }): string {
   if (!input.sheet.notes) {
     return `<button type="button" class="secondary" data-add-notes>Notes</button>`;
@@ -51,27 +52,32 @@ export function renderNotesToolsHtml(input: {
     })
     .join("");
   return `
-    <div class="notes-tools">
-      <button type="button" class="secondary" data-add-note-item>Add Note</button>
-      <button type="button" class="${pending ? "" : "secondary"}" data-place-marker aria-pressed="${pending ? "true" : "false"}">${pending ? "Click the Viewport" : "Place Marker"}</button>
-      <label class="puff-field">
-        <input type="checkbox" data-pending-puff ${input.pendingMarkerPuff || selectedMarker?.puff ? "checked" : ""} />
-        Puff
-      </label>
-      ${
-        selectedNote
-          ? `<p class="selected-note">Note ${selectedNote.number}</p>
-             <button type="button" class="secondary" data-delete-note>Delete Note</button>`
-          : ""
-      }
-      ${
-        selectedMarker
-          ? `<label class="retarget-field">Retarget
-               <select data-retarget-marker>${options}</select>
-             </label>
-             <button type="button" class="secondary" data-delete-marker>Delete Marker</button>`
-          : ""
-      }
+    <div class="tool-menu notes-menu" data-notes-menu>
+      <button type="button" class="secondary" data-toggle-chrome="notes" aria-expanded="${input.menuOpen ? "true" : "false"}">Notes</button>
+      <div class="popover notes-popover" ${input.menuOpen ? "" : "hidden"}>
+        <div class="notes-tools">
+          <button type="button" class="secondary" data-add-note-item>Add Note</button>
+          <button type="button" class="${pending ? "" : "secondary"}" data-place-marker aria-pressed="${pending ? "true" : "false"}">${pending ? "Click the Viewport" : "Place Marker"}</button>
+          <label class="puff-field">
+            <input type="checkbox" data-pending-puff ${input.pendingMarkerPuff || selectedMarker?.puff ? "checked" : ""} />
+            Puff
+          </label>
+          ${
+            selectedNote
+              ? `<p class="selected-note">Note ${selectedNote.number}</p>
+                 <button type="button" class="secondary" data-delete-note>Delete Note</button>`
+              : ""
+          }
+          ${
+            selectedMarker
+              ? `<label class="retarget-field">Retarget
+                   <select data-retarget-marker>${options}</select>
+                 </label>
+                 <button type="button" class="secondary" data-delete-marker>Delete Marker</button>`
+              : ""
+          }
+        </div>
+      </div>
     </div>`;
 }
 
