@@ -377,6 +377,21 @@ export function fitSheetTools(
     more.hidden = false;
   };
   const parkInline = (): void => {
+    const file = row.querySelector(":scope > [data-file-menu]");
+    const stencil = row.querySelector(":scope > .stencil-toggle");
+    const notes = popover.querySelector("[data-notes-menu]");
+    const layers = popover.querySelector("[data-layers]");
+    const sheets = popover.querySelector("[data-sheets-menu]");
+    const beforeLayers = stencil ?? file ?? more;
+    if (notes instanceof HTMLElement) {
+      (row.querySelector(":scope > [data-layers]") ?? beforeLayers).before(notes);
+    }
+    if (layers instanceof HTMLElement) {
+      beforeLayers.before(layers);
+    }
+    if (sheets instanceof HTMLElement) {
+      (file ?? more).before(sheets);
+    }
     moveChildren(popover, extras);
     more.hidden = true;
   };
@@ -388,7 +403,11 @@ export function fitSheetTools(
       row.querySelector<HTMLElement>(":scope > [data-notes-menu]"),
     ];
     for (const item of candidates) {
-      if (item && overflows(row) && !item.querySelector("[aria-expanded='true']")) {
+      if (
+        item &&
+        overflows(row) &&
+        !item.querySelector("[aria-expanded='true'], .popover:not([hidden])")
+      ) {
         popover.append(item);
         more.hidden = false;
       }
@@ -397,6 +416,7 @@ export function fitSheetTools(
 
   const phone = viewportWidth <= TOOL_OVERFLOW_MAX_WIDTH;
   if (phone) {
+    parkInline();
     parkInMore();
     parkHudIfNeeded();
     if (addSheet) {
@@ -411,6 +431,7 @@ export function fitSheetTools(
     return true;
   }
 
+  parkInline();
   parkInMore();
   parkHudIfNeeded();
   if (addSheet && overflows(row)) {
