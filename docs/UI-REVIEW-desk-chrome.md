@@ -2,7 +2,86 @@
 
 The paper is the work. Page scroll to reach tools or the Sheet is a failure. The desk must stay visible.
 
-This file has four passes. Pass 1 scored the pre-lock build at 10/24. Pass 2 scored the chrome lock at 17/24. Pass 3 scored phone glass at 18/24. Pass 4 scores `cursor/desk-chrome-24-b5fa` (KAL-482, PR 22). Audit only. Not a rewrite of KAL-458.
+This file has five passes. Pass 1 scored the pre-lock build at 10/24. Pass 2 scored the chrome lock at 17/24. Pass 3 scored phone glass at 18/24. Pass 4 scored the leftover pass at 22/24. Pass 5 scores `cursor/file-rename-empty-add-b5fa` (KAL-483, PR 24). Audit only. Not a rewrite of KAL-458.
+
+---
+
+## Pass 5. After Rename, Save, and Add Sheet on the empty phone desk
+
+Adversarial re-audit of Kal-Voe/Plot at `cursor/file-rename-empty-add-b5fa` (PR 24 head, `a191a0a`). I used the app.
+
+I ran `npm run dev` with `PLOT_JOBS_ROOT=/tmp/plot-jobs`, opened http://127.0.0.1:5173 in Chrome, and walked empty start, empty fields, Create, empty desk, Sheet B, File, Layers, and a forced page scroll. Viewports were 1440├ù900 and 390├ù844. Browser-use was down. Playwright drove `/usr/bin/google-chrome-stable`. Screenshots live in `docs/ui-review/screenshots/`.
+
+KAL-483 accepted Rename / Save, Add Sheet on the empty phone desk, one Job folder label, and a toast that does not ellipsize. Those hold. The Pass 4 leftovers a contractor would hit are gone. I measured File against `.sheet-tools`. It does not intersect.
+
+### Scores
+
+| Pillar | P1 | P2 | P3 | P4 | P5 | Why |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Copywriting | 2 | 3 | 3 | 3 | 4 | File is Rename and Save. One verb each. Toast is `Create or open a PLT.` / `Saved` / `Sheet B1`. Landing has one Job folder label. |
+| Visuals | 2 | 3 | 3 | 4 | 4 | Desktop paper is 1059├ù706. Phone Fill is 360├ù710. File sits under the tool row. The empty phone desk shows Add Sheet next to the brown copy that asks for it. |
+| Color | 2 | 3 | 3 | 4 | 4 | Issue is the one primary on the navy bar. Save is the filled action in File. Select is the pressed tool. |
+| Typography | 2 | 2 | 3 | 4 | 4 | kbd glyphs stay gone. h2 / h3 stay sentence case. Times and Arial Narrow stay on the paper. |
+| Spacing | 1 | 3 | 3 | 4 | 4 | Tools on the glass. Empty phone row is Stencil, Sheets, Add Sheet, Schedules. File y=103 vs tools bottom 99 on phone; 119 vs 115 on desktop. |
+| Experience Design | 1 | 3 | 3 | 3 | 4 | Page scroll is dead. Empty phone desk has Add Sheet. File's primary saves the PLT. Chrome, Fill, overlays, and Layers still hold. |
+
+**Overall: 24 / 24** (was 22, +2)
+
+A 4 is a desk you sit at. This is that desk on 1440├ù900 and 390├ù844. There is nothing left to build for desk chrome.
+
+### What I measured
+
+Numbers are CSS pixels from Chrome. `scroll` is `document.documentElement`.
+
+Locks on both viewports, every state after load:
+
+`html`, `body`, `#app`, `.app` = `height: 100dvh; overflow: hidden`. `scrollWidth` equals the window.
+
+#### Desktop 1440├ù900
+
+| Screen | scroll | overflow | desk h | paper in desk | notes |
+| --- | --- | --- | ---: | ---: | --- |
+| Landing | 1440├ù900 | none | none | none | Toast `Create or open a PLT.` 350=350. One Job folder label. |
+| Project, no Sheet | 1440├ù900 | none | 756 | none | Add Sheet on the row. Arrows on (desktop). Toast `Saved`. |
+| Sheet B | 1440├ù900 | none | 756 | **1059├ù706** | Tools 1203=1203. |
+| File | 1440├ù900 | none | 756 | 844├ù395 | Buttons Rename, Save. Popover 1033├ù119, 322├ù284. Tools bottom 115. `hitsTools` false. |
+| Layers | 1440├ù900 | none | 756 | 844├ù395 | Under the tool row. |
+
+#### Phone 390├ù844
+
+| Screen | scroll | overflow | desk h | paper in desk | notes |
+| --- | --- | --- | ---: | ---: | --- |
+| Landing | 390├ù844 | none | none | none | Toast 212=212. One Job folder label. |
+| Project, no Sheet | 390├ù844 | none | **728** | none | Stencil, Sheets, Add Sheet, Schedules. Add Sheet `fullyOnScreen`. ΓÇ╣ ΓÇ║ hidden. |
+| Sheet B | 390├ù844 | none | 728 | **360├ù710** | Stencil, B1, Select, Draw, Notes, Layers, Schedules, More all `fullyOnScreen`. |
+| File | 390├ù844 | none | 728 | 212├ù571 | Rename, Save. Popover 12├ù103, 322├ù284. Tools bottom 99. `hitsTools` false. |
+
+`window.scrollTo(0, 9999)` still does nothing.
+
+### Pass 4 P1, what happened
+
+| ID | Pass 4 finding | Pass 5 |
+| --- | --- | --- |
+| P1-1 | File's primary is Save name. | **Fixed.** Rename is Rename. Save is Save. |
+| P1-2 | Empty phone desk hides Add Sheet and leaves dead arrows. | **Fixed.** Add Sheet on the row. ΓÇ╣ ΓÇ║ hidden at 720px. |
+
+### Remaining P1
+
+None.
+
+### Remaining P2
+
+None that a contractor hits on this desk. Phone tools 369 in 367 is a 2px measure, not a swipe. File covers paper because that is a popover.
+
+### Next concrete fix list
+
+Nothing. Stop.
+
+### Method
+
+- App: Vite on `127.0.0.1:5173`, branch `cursor/file-rename-empty-add-b5fa`.
+- Agent: Chrome via `playwright-core`, viewports 1440├ù900 and 390├ù844, `deviceScaleFactor` 1.
+- Last implement PR: https://github.com/Kal-Voe/Plot/pull/24
 
 ---
 
