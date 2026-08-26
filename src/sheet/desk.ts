@@ -235,7 +235,7 @@ export function renderDeskHtml(input: {
         </div>
       </div>
     </div>
-    ${input.focus === "viewport" && !isPatchingSheet(input.sheet) ? viewportToolsHtml(input.sheet) : ""}
+    ${!isPatchingSheet(input.sheet) ? viewportToolsHtml(input.sheet) : ""}
     <p class="desk-hint">${escapeAttr(focusHint)}</p>
     ${renderSheetTabsHtml({
       document: input.document,
@@ -1226,7 +1226,7 @@ function bindUnderlay(input: {
     if (calibrateSession) {
       calibrateSession.rangeTo = String(count);
     }
-    refreshCalibrate();
+    input.onFocus("viewport");
   });
 
   const overlay = input.desk.querySelector<SVGSVGElement>("[data-pick-overlay]");

@@ -1974,9 +1974,9 @@ button.secondary {
   left: 0.45rem;
   right: 0.45rem;
   bottom: 2.45rem;
-  z-index: 8;
+  z-index: 22;
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 0.35rem 0.55rem;
   align-items: center;
   margin: 0;
@@ -1984,7 +1984,7 @@ button.secondary {
   background: rgba(251, 250, 247, 0.94);
   border: 1px solid var(--line);
   border-radius: 6px;
-  overflow-x: auto;
+  overflow-x: hidden;
 }
 
 .underlay-file {
@@ -2396,6 +2396,9 @@ button.secondary {
 
   .viewport-tools {
     align-items: center;
+    flex-wrap: wrap;
+    max-height: 7.5rem;
+    overflow-y: auto;
   }
 
   .underlay-file-label,
