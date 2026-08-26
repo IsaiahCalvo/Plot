@@ -51,17 +51,12 @@ export function sheetNeighbors(document: PlotDocument, selectedSheetId: string |
   };
 }
 
-const PARKED_CHROME: readonly ChromeMenu[] = ["sheets", "layers", "notes", "schedules"];
-
 export function toggleChrome(open: ChromeOpen, menu: ChromeMenu): ChromeOpen {
   const next = { ...CHROME_CLOSED, stencil: menu === "stencil" ? !open.stencil : open.stencil };
   if (menu === "stencil") {
     return next;
   }
   next[menu] = !open[menu];
-  if (next[menu] && PARKED_CHROME.includes(menu)) {
-    next.more = true;
-  }
   return next;
 }
 
@@ -361,7 +356,7 @@ export function fitSheetTools(
       row.querySelector<HTMLElement>(":scope > [data-notes-menu]"),
     ];
     for (const item of candidates) {
-      if (item && overflows(row)) {
+      if (item && overflows(row) && !item.querySelector("[aria-expanded='true']")) {
         popover.append(item);
         more.hidden = false;
       }

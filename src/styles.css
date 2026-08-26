@@ -1794,9 +1794,13 @@ button.secondary {
 
 .desk[data-desk="empty"] {
   display: grid;
-  align-content: start;
-  justify-items: center;
-  padding-top: calc(var(--sheet-tools-bottom, 3.2rem) + 1.25rem);
+  padding-top: calc(var(--sheet-tools-bottom, 3.2rem) + 0.75rem);
+}
+
+.desk[data-desk="empty"] .desk-pad {
+  display: grid;
+  place-items: center;
+  width: 100%;
 }
 
 .desk-pad,
@@ -1818,7 +1822,7 @@ button.secondary {
 }
 
 .desk-empty {
-  margin: 0;
+  margin: 0 auto;
   color: #d9d0c5;
   text-align: center;
   max-width: 22rem;

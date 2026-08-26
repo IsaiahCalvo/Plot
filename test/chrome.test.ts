@@ -43,11 +43,11 @@ describe("desk chrome", () => {
     const sheets = toggleChrome(CHROME_CLOSED, "sheets");
     expect(sheets.sheets).toBe(true);
     expect(sheets.layers).toBe(false);
-    expect(sheets.more).toBe(true);
+    expect(sheets.more).toBe(false);
     const layers = toggleChrome(sheets, "layers");
     expect(layers.layers).toBe(true);
     expect(layers.sheets).toBe(false);
-    expect(layers.more).toBe(true);
+    expect(layers.more).toBe(false);
     const stencil = toggleChrome(layers, "stencil");
     expect(stencil.stencil).toBe(true);
     expect(stencil.layers).toBe(false);
