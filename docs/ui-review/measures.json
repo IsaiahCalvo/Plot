@@ -1,0 +1,5316 @@
+{
+  "branch": "cursor/phone-tools-on-glass-4588",
+  "head": "93e2bb9",
+  "desktop": [
+    {
+      "name": "01-landing",
+      "scroll": {
+        "w": 1440,
+        "h": 900,
+        "x": 0,
+        "y": 0
+      },
+      "paperInDesk": null,
+      "toolsScroll": null,
+      "toastHitsTools": false,
+      "toastText": "Create a Project or open a PLT. Files stay on this machine.",
+      "viewportInView": null,
+      "popovers": [],
+      "lock": true,
+      "filePopoverHasCreate": false,
+      "req": {
+        "stencil": {
+          "on": false
+        },
+        "sheetPicker": {
+          "on": false
+        },
+        "sheetPrev": {
+          "on": false
+        },
+        "sheetNext": {
+          "on": false
+        },
+        "addSheet": {
+          "on": false
+        },
+        "select": {
+          "on": false
+        },
+        "draw": {
+          "on": false
+        },
+        "notes": {
+          "on": false
+        },
+        "layers": {
+          "on": false
+        },
+        "schedules": {
+          "on": false
+        },
+        "more": {
+          "on": false
+        },
+        "erase": {
+          "on": false
+        },
+        "trim": {
+          "on": false
+        },
+        "duplicate": {
+          "on": false
+        },
+        "floor": {
+          "on": false
+        },
+        "closeStencil": {
+          "on": false
+        },
+        "backToSheets": {
+          "on": false
+        },
+        "issue": {
+          "on": false
+        },
+        "file": {
+          "on": false
+        }
+      }
+    },
+    {
+      "name": "02-project-empty",
+      "scroll": {
+        "w": 1440,
+        "h": 900,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "x": 218,
+        "y": 120,
+        "w": 1205,
+        "h": 756,
+        "right": 1422,
+        "bottom": 876
+      },
+      "paperInDesk": null,
+      "toolsScroll": {
+        "scrollW": 1203,
+        "clientW": 1203,
+        "overflowX": "hidden"
+      },
+      "toastHitsTools": false,
+      "toastText": "Saved Audit desktop 1787764030975/desktop Job.plt",
+      "viewportInView": null,
+      "popovers": [],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "on": false,
+          "hid": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "sheetPicker": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 258,
+            "y": 73,
+            "w": 76,
+            "h": 38,
+            "right": 335,
+            "bottom": 111
+          }
+        },
+        "sheetPrev": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 224,
+            "y": 73,
+            "w": 31,
+            "h": 38,
+            "right": 255,
+            "bottom": 111
+          }
+        },
+        "sheetNext": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 338,
+            "y": 73,
+            "w": 31,
+            "h": 38,
+            "right": 369,
+            "bottom": 111
+          }
+        },
+        "addSheet": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 372,
+            "y": 78,
+            "w": 79,
+            "h": 29,
+            "right": 451,
+            "bottom": 106
+          }
+        },
+        "select": {
+          "on": false
+        },
+        "draw": {
+          "on": false
+        },
+        "notes": {
+          "on": false
+        },
+        "layers": {
+          "on": false
+        },
+        "schedules": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 457,
+            "y": 73,
+            "w": 102,
+            "h": 38,
+            "right": 559,
+            "bottom": 111
+          }
+        },
+        "more": {
+          "on": false
+        },
+        "erase": {
+          "on": false
+        },
+        "trim": {
+          "on": false
+        },
+        "duplicate": {
+          "on": false
+        },
+        "floor": {
+          "on": false
+        },
+        "closeStencil": {
+          "on": false,
+          "hid": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "backToSheets": {
+          "on": false
+        },
+        "issue": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1366,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 1426,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1304,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 1355,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "03-sheet-b",
+      "scroll": {
+        "w": 1440,
+        "h": 900,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "x": 218,
+        "y": 120,
+        "w": 1205,
+        "h": 756,
+        "right": 1422,
+        "bottom": 876
+      },
+      "paperInDesk": {
+        "w": 1059,
+        "h": 706
+      },
+      "toolsScroll": {
+        "scrollW": 1203,
+        "clientW": 1203,
+        "overflowX": "hidden"
+      },
+      "toastHitsTools": false,
+      "toastText": "Sheet B1 on the desk",
+      "viewportInView": {
+        "w": 959,
+        "h": 690
+      },
+      "popovers": [],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "on": false,
+          "hid": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "sheetPicker": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 258,
+            "y": 73,
+            "w": 46,
+            "h": 38,
+            "right": 304,
+            "bottom": 111
+          }
+        },
+        "sheetPrev": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 224,
+            "y": 73,
+            "w": 31,
+            "h": 38,
+            "right": 255,
+            "bottom": 111
+          }
+        },
+        "sheetNext": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 307,
+            "y": 73,
+            "w": 31,
+            "h": 38,
+            "right": 338,
+            "bottom": 111
+          }
+        },
+        "addSheet": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 341,
+            "y": 78,
+            "w": 79,
+            "h": 29,
+            "right": 421,
+            "bottom": 106
+          }
+        },
+        "select": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 426,
+            "y": 80,
+            "w": 68,
+            "h": 24,
+            "right": 495,
+            "bottom": 104
+          }
+        },
+        "draw": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 499,
+            "y": 80,
+            "w": 45,
+            "h": 24,
+            "right": 544,
+            "bottom": 104
+          }
+        },
+        "notes": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 549,
+            "y": 73,
+            "w": 70,
+            "h": 38,
+            "right": 620,
+            "bottom": 111
+          }
+        },
+        "layers": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 625,
+            "y": 73,
+            "w": 75,
+            "h": 38,
+            "right": 700,
+            "bottom": 111
+          }
+        },
+        "schedules": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 706,
+            "y": 73,
+            "w": 102,
+            "h": 38,
+            "right": 807,
+            "bottom": 111
+          }
+        },
+        "more": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "erase": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 891,
+            "y": 73,
+            "w": 79,
+            "h": 38,
+            "right": 970,
+            "bottom": 111
+          }
+        },
+        "trim": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 976,
+            "y": 73,
+            "w": 72,
+            "h": 38,
+            "right": 1048,
+            "bottom": 111
+          }
+        },
+        "duplicate": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1341,
+            "y": 78,
+            "w": 75,
+            "h": 29,
+            "right": 1416,
+            "bottom": 106
+          }
+        },
+        "floor": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1268,
+            "y": 74,
+            "w": 67,
+            "h": 36,
+            "right": 1335,
+            "bottom": 110
+          }
+        },
+        "closeStencil": {
+          "on": false,
+          "hid": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "backToSheets": {
+          "on": false
+        },
+        "issue": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1366,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 1426,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1304,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 1355,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "20-file-popover",
+      "scroll": {
+        "w": 1440,
+        "h": 900,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "x": 218,
+        "y": 120,
+        "w": 1205,
+        "h": 756,
+        "right": 1422,
+        "bottom": 876
+      },
+      "paperInDesk": {
+        "w": 1059,
+        "h": 706
+      },
+      "toolsScroll": {
+        "scrollW": 1203,
+        "clientW": 1203,
+        "overflowX": "hidden"
+      },
+      "toastHitsTools": false,
+      "toastText": "Sheet B1 on the desk",
+      "viewportInView": {
+        "w": 959,
+        "h": 690
+      },
+      "popovers": [
+        {
+          "className": "popover file-popover",
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 1033,
+            "y": 50,
+            "w": 322,
+            "h": 447,
+            "right": 1355,
+            "bottom": 497
+          },
+          "overflowX": "hidden",
+          "scrollW": 320,
+          "clientW": 320
+        }
+      ],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "on": false,
+          "hid": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "sheetPicker": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 258,
+            "y": 73,
+            "w": 46,
+            "h": 38,
+            "right": 304,
+            "bottom": 111
+          }
+        },
+        "sheetPrev": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 224,
+            "y": 73,
+            "w": 31,
+            "h": 38,
+            "right": 255,
+            "bottom": 111
+          }
+        },
+        "sheetNext": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 307,
+            "y": 73,
+            "w": 31,
+            "h": 38,
+            "right": 338,
+            "bottom": 111
+          }
+        },
+        "addSheet": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 341,
+            "y": 78,
+            "w": 79,
+            "h": 29,
+            "right": 421,
+            "bottom": 106
+          }
+        },
+        "select": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 426,
+            "y": 80,
+            "w": 68,
+            "h": 24,
+            "right": 495,
+            "bottom": 104
+          }
+        },
+        "draw": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 499,
+            "y": 80,
+            "w": 45,
+            "h": 24,
+            "right": 544,
+            "bottom": 104
+          }
+        },
+        "notes": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 549,
+            "y": 73,
+            "w": 70,
+            "h": 38,
+            "right": 620,
+            "bottom": 111
+          }
+        },
+        "layers": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 625,
+            "y": 73,
+            "w": 75,
+            "h": 38,
+            "right": 700,
+            "bottom": 111
+          }
+        },
+        "schedules": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 706,
+            "y": 73,
+            "w": 102,
+            "h": 38,
+            "right": 807,
+            "bottom": 111
+          }
+        },
+        "more": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "erase": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 891,
+            "y": 73,
+            "w": 79,
+            "h": 38,
+            "right": 970,
+            "bottom": 111
+          }
+        },
+        "trim": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 976,
+            "y": 73,
+            "w": 72,
+            "h": 38,
+            "right": 1048,
+            "bottom": 111
+          }
+        },
+        "duplicate": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1341,
+            "y": 78,
+            "w": 75,
+            "h": 29,
+            "right": 1416,
+            "bottom": 106
+          }
+        },
+        "floor": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1268,
+            "y": 74,
+            "w": 67,
+            "h": 36,
+            "right": 1335,
+            "bottom": 110
+          }
+        },
+        "closeStencil": {
+          "on": false,
+          "hid": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "backToSheets": {
+          "on": false
+        },
+        "issue": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1366,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 1426,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1304,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 1355,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "09-device-dropped",
+      "scroll": {
+        "w": 1440,
+        "h": 900,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "x": 218,
+        "y": 120,
+        "w": 1205,
+        "h": 756,
+        "right": 1422,
+        "bottom": 876
+      },
+      "paperInDesk": {
+        "w": 1059,
+        "h": 706
+      },
+      "toolsScroll": {
+        "scrollW": 1203,
+        "clientW": 1203,
+        "overflowX": "hidden"
+      },
+      "toastHitsTools": false,
+      "toastText": "Dropped C-1-01",
+      "viewportInView": {
+        "w": 959,
+        "h": 690
+      },
+      "popovers": [],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "on": false,
+          "hid": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "sheetPicker": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 258,
+            "y": 73,
+            "w": 46,
+            "h": 38,
+            "right": 304,
+            "bottom": 111
+          }
+        },
+        "sheetPrev": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 224,
+            "y": 73,
+            "w": 31,
+            "h": 38,
+            "right": 255,
+            "bottom": 111
+          }
+        },
+        "sheetNext": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 307,
+            "y": 73,
+            "w": 31,
+            "h": 38,
+            "right": 338,
+            "bottom": 111
+          }
+        },
+        "addSheet": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 341,
+            "y": 78,
+            "w": 79,
+            "h": 29,
+            "right": 421,
+            "bottom": 106
+          }
+        },
+        "select": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 426,
+            "y": 80,
+            "w": 68,
+            "h": 24,
+            "right": 495,
+            "bottom": 104
+          }
+        },
+        "draw": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 499,
+            "y": 80,
+            "w": 45,
+            "h": 24,
+            "right": 544,
+            "bottom": 104
+          }
+        },
+        "notes": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 549,
+            "y": 73,
+            "w": 70,
+            "h": 38,
+            "right": 620,
+            "bottom": 111
+          }
+        },
+        "layers": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 625,
+            "y": 73,
+            "w": 75,
+            "h": 38,
+            "right": 700,
+            "bottom": 111
+          }
+        },
+        "schedules": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 706,
+            "y": 73,
+            "w": 102,
+            "h": 38,
+            "right": 807,
+            "bottom": 111
+          }
+        },
+        "more": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1350,
+            "y": 73,
+            "w": 66,
+            "h": 38,
+            "right": 1416,
+            "bottom": 111
+          }
+        },
+        "erase": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "trim": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "duplicate": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "floor": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "closeStencil": {
+          "on": false,
+          "hid": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "backToSheets": {
+          "on": false
+        },
+        "issue": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1366,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 1426,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1304,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 1355,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "05-draw-menu",
+      "scroll": {
+        "w": 1440,
+        "h": 900,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "x": 218,
+        "y": 120,
+        "w": 1205,
+        "h": 756,
+        "right": 1422,
+        "bottom": 876
+      },
+      "paperInDesk": {
+        "w": 1059,
+        "h": 706
+      },
+      "toolsScroll": {
+        "scrollW": 1203,
+        "clientW": 1203,
+        "overflowX": "hidden"
+      },
+      "toastHitsTools": false,
+      "toastText": "Dropped C-1-01",
+      "viewportInView": {
+        "w": 959,
+        "h": 690
+      },
+      "popovers": [
+        {
+          "className": "popover draw-popover",
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 499,
+            "y": 108,
+            "w": 224,
+            "h": 361,
+            "right": 723,
+            "bottom": 469
+          },
+          "overflowX": "hidden",
+          "scrollW": 222,
+          "clientW": 222
+        }
+      ],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "on": false,
+          "hid": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "sheetPicker": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 258,
+            "y": 73,
+            "w": 46,
+            "h": 38,
+            "right": 304,
+            "bottom": 111
+          }
+        },
+        "sheetPrev": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 224,
+            "y": 73,
+            "w": 31,
+            "h": 38,
+            "right": 255,
+            "bottom": 111
+          }
+        },
+        "sheetNext": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 307,
+            "y": 73,
+            "w": 31,
+            "h": 38,
+            "right": 338,
+            "bottom": 111
+          }
+        },
+        "addSheet": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 341,
+            "y": 78,
+            "w": 79,
+            "h": 29,
+            "right": 421,
+            "bottom": 106
+          }
+        },
+        "select": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 426,
+            "y": 80,
+            "w": 68,
+            "h": 24,
+            "right": 495,
+            "bottom": 104
+          }
+        },
+        "draw": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 499,
+            "y": 80,
+            "w": 45,
+            "h": 24,
+            "right": 544,
+            "bottom": 104
+          }
+        },
+        "notes": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 549,
+            "y": 73,
+            "w": 70,
+            "h": 38,
+            "right": 620,
+            "bottom": 111
+          }
+        },
+        "layers": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 625,
+            "y": 73,
+            "w": 75,
+            "h": 38,
+            "right": 700,
+            "bottom": 111
+          }
+        },
+        "schedules": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 706,
+            "y": 73,
+            "w": 102,
+            "h": 38,
+            "right": 807,
+            "bottom": 111
+          }
+        },
+        "more": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1350,
+            "y": 73,
+            "w": 66,
+            "h": 38,
+            "right": 1416,
+            "bottom": 111
+          }
+        },
+        "erase": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "trim": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "duplicate": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "floor": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "closeStencil": {
+          "on": false,
+          "hid": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "backToSheets": {
+          "on": false
+        },
+        "issue": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1366,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 1426,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1304,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 1355,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "04-layers",
+      "scroll": {
+        "w": 1440,
+        "h": 900,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "x": 218,
+        "y": 120,
+        "w": 1205,
+        "h": 756,
+        "right": 1422,
+        "bottom": 876
+      },
+      "paperInDesk": {
+        "w": 1059,
+        "h": 706
+      },
+      "toolsScroll": {
+        "scrollW": 1203,
+        "clientW": 1203,
+        "overflowX": "hidden"
+      },
+      "toastHitsTools": false,
+      "toastText": "Select",
+      "viewportInView": {
+        "w": 959,
+        "h": 690
+      },
+      "popovers": [
+        {
+          "className": "popover layers-panel",
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 625,
+            "y": 115,
+            "w": 352,
+            "h": 185,
+            "right": 977,
+            "bottom": 300
+          },
+          "overflowX": "hidden",
+          "scrollW": 385,
+          "clientW": 350
+        }
+      ],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "on": false,
+          "hid": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "sheetPicker": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 258,
+            "y": 73,
+            "w": 46,
+            "h": 38,
+            "right": 304,
+            "bottom": 111
+          }
+        },
+        "sheetPrev": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 224,
+            "y": 73,
+            "w": 31,
+            "h": 38,
+            "right": 255,
+            "bottom": 111
+          }
+        },
+        "sheetNext": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 307,
+            "y": 73,
+            "w": 31,
+            "h": 38,
+            "right": 338,
+            "bottom": 111
+          }
+        },
+        "addSheet": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 341,
+            "y": 78,
+            "w": 79,
+            "h": 29,
+            "right": 421,
+            "bottom": 106
+          }
+        },
+        "select": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 426,
+            "y": 80,
+            "w": 68,
+            "h": 24,
+            "right": 495,
+            "bottom": 104
+          }
+        },
+        "draw": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 499,
+            "y": 80,
+            "w": 45,
+            "h": 24,
+            "right": 544,
+            "bottom": 104
+          }
+        },
+        "notes": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 549,
+            "y": 73,
+            "w": 70,
+            "h": 38,
+            "right": 620,
+            "bottom": 111
+          }
+        },
+        "layers": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 625,
+            "y": 73,
+            "w": 75,
+            "h": 38,
+            "right": 700,
+            "bottom": 111
+          }
+        },
+        "schedules": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 706,
+            "y": 73,
+            "w": 102,
+            "h": 38,
+            "right": 807,
+            "bottom": 111
+          }
+        },
+        "more": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1350,
+            "y": 73,
+            "w": 66,
+            "h": 38,
+            "right": 1416,
+            "bottom": 111
+          }
+        },
+        "erase": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "trim": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "duplicate": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "floor": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "closeStencil": {
+          "on": false,
+          "hid": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "backToSheets": {
+          "on": false
+        },
+        "issue": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1366,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 1426,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1304,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 1355,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "12b-camera-schedule",
+      "scroll": {
+        "w": 1440,
+        "h": 900,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "x": 218,
+        "y": 120,
+        "w": 692,
+        "h": 756,
+        "right": 909,
+        "bottom": 876
+      },
+      "paperInDesk": {
+        "w": 619,
+        "h": 706
+      },
+      "toolsScroll": {
+        "scrollW": 690,
+        "clientW": 690,
+        "overflowX": "hidden"
+      },
+      "toastHitsTools": false,
+      "toastText": "Camera Schedule",
+      "viewportInView": {
+        "w": 610,
+        "h": 690
+      },
+      "popovers": [],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "on": false,
+          "hid": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "sheetPicker": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 258,
+            "y": 73,
+            "w": 46,
+            "h": 38,
+            "right": 304,
+            "bottom": 111
+          }
+        },
+        "sheetPrev": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 224,
+            "y": 73,
+            "w": 31,
+            "h": 38,
+            "right": 255,
+            "bottom": 111
+          }
+        },
+        "sheetNext": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 307,
+            "y": 73,
+            "w": 31,
+            "h": 38,
+            "right": 338,
+            "bottom": 111
+          }
+        },
+        "addSheet": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 341,
+            "y": 78,
+            "w": 79,
+            "h": 29,
+            "right": 421,
+            "bottom": 106
+          }
+        },
+        "select": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 426,
+            "y": 80,
+            "w": 68,
+            "h": 24,
+            "right": 495,
+            "bottom": 104
+          }
+        },
+        "draw": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 499,
+            "y": 80,
+            "w": 45,
+            "h": 24,
+            "right": 544,
+            "bottom": 104
+          }
+        },
+        "notes": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 549,
+            "y": 73,
+            "w": 70,
+            "h": 38,
+            "right": 620,
+            "bottom": 111
+          }
+        },
+        "layers": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 625,
+            "y": 73,
+            "w": 75,
+            "h": 38,
+            "right": 700,
+            "bottom": 111
+          }
+        },
+        "schedules": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 706,
+            "y": 73,
+            "w": 92,
+            "h": 38,
+            "right": 798,
+            "bottom": 111
+          }
+        },
+        "more": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 837,
+            "y": 73,
+            "w": 66,
+            "h": 38,
+            "right": 903,
+            "bottom": 111
+          }
+        },
+        "erase": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "trim": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "duplicate": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "floor": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "closeStencil": {
+          "on": false,
+          "hid": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "backToSheets": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 929,
+            "y": 151,
+            "w": 136,
+            "h": 38,
+            "right": 1065,
+            "bottom": 189
+          }
+        },
+        "issue": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1366,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 1426,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1304,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 1355,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "14-patching-schedule",
+      "scroll": {
+        "w": 1440,
+        "h": 900,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "x": 218,
+        "y": 120,
+        "w": 692,
+        "h": 756,
+        "right": 909,
+        "bottom": 876
+      },
+      "paperInDesk": {
+        "w": 691,
+        "h": 599
+      },
+      "toolsScroll": {
+        "scrollW": 690,
+        "clientW": 690,
+        "overflowX": "hidden"
+      },
+      "toastHitsTools": false,
+      "toastText": "Patching Schedule",
+      "viewportInView": {
+        "w": 674,
+        "h": 582
+      },
+      "popovers": [],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "on": false,
+          "hid": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "sheetPicker": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 258,
+            "y": 73,
+            "w": 54,
+            "h": 38,
+            "right": 312,
+            "bottom": 111
+          }
+        },
+        "sheetPrev": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 224,
+            "y": 73,
+            "w": 31,
+            "h": 38,
+            "right": 255,
+            "bottom": 111
+          }
+        },
+        "sheetNext": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 315,
+            "y": 73,
+            "w": 31,
+            "h": 38,
+            "right": 346,
+            "bottom": 111
+          }
+        },
+        "addSheet": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 349,
+            "y": 78,
+            "w": 79,
+            "h": 29,
+            "right": 429,
+            "bottom": 106
+          }
+        },
+        "select": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 434,
+            "y": 80,
+            "w": 68,
+            "h": 24,
+            "right": 503,
+            "bottom": 104
+          }
+        },
+        "draw": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 507,
+            "y": 80,
+            "w": 45,
+            "h": 24,
+            "right": 552,
+            "bottom": 104
+          }
+        },
+        "notes": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 557,
+            "y": 73,
+            "w": 70,
+            "h": 38,
+            "right": 628,
+            "bottom": 111
+          }
+        },
+        "layers": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 633,
+            "y": 73,
+            "w": 75,
+            "h": 38,
+            "right": 708,
+            "bottom": 111
+          }
+        },
+        "schedules": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 714,
+            "y": 73,
+            "w": 92,
+            "h": 38,
+            "right": 805,
+            "bottom": 111
+          }
+        },
+        "more": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 837,
+            "y": 73,
+            "w": 66,
+            "h": 38,
+            "right": 903,
+            "bottom": 111
+          }
+        },
+        "erase": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "trim": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "duplicate": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "floor": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "closeStencil": {
+          "on": false,
+          "hid": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "backToSheets": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 929,
+            "y": 151,
+            "w": 136,
+            "h": 38,
+            "right": 1065,
+            "bottom": 189
+          }
+        },
+        "issue": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1366,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 1426,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1304,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 1355,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "16-print-dialog",
+      "scroll": {
+        "w": 1440,
+        "h": 900,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "x": 218,
+        "y": 120,
+        "w": 1205,
+        "h": 756,
+        "right": 1422,
+        "bottom": 876
+      },
+      "paperInDesk": {
+        "w": 1204,
+        "h": 599
+      },
+      "toolsScroll": {
+        "scrollW": 1203,
+        "clientW": 1203,
+        "overflowX": "hidden"
+      },
+      "toastHitsTools": false,
+      "toastText": "PS1 · Patching Schedule",
+      "viewportInView": {
+        "w": 1187,
+        "h": 582
+      },
+      "popovers": [],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "on": false,
+          "hid": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "sheetPicker": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 258,
+            "y": 73,
+            "w": 54,
+            "h": 38,
+            "right": 312,
+            "bottom": 111
+          }
+        },
+        "sheetPrev": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 224,
+            "y": 73,
+            "w": 31,
+            "h": 38,
+            "right": 255,
+            "bottom": 111
+          }
+        },
+        "sheetNext": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 315,
+            "y": 73,
+            "w": 31,
+            "h": 38,
+            "right": 346,
+            "bottom": 111
+          }
+        },
+        "addSheet": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 349,
+            "y": 78,
+            "w": 79,
+            "h": 29,
+            "right": 429,
+            "bottom": 106
+          }
+        },
+        "select": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 434,
+            "y": 80,
+            "w": 68,
+            "h": 24,
+            "right": 503,
+            "bottom": 104
+          }
+        },
+        "draw": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 507,
+            "y": 80,
+            "w": 45,
+            "h": 24,
+            "right": 552,
+            "bottom": 104
+          }
+        },
+        "notes": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 557,
+            "y": 73,
+            "w": 70,
+            "h": 38,
+            "right": 628,
+            "bottom": 111
+          }
+        },
+        "layers": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 633,
+            "y": 73,
+            "w": 75,
+            "h": 38,
+            "right": 708,
+            "bottom": 111
+          }
+        },
+        "schedules": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 714,
+            "y": 73,
+            "w": 102,
+            "h": 38,
+            "right": 816,
+            "bottom": 111
+          }
+        },
+        "more": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "erase": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 891,
+            "y": 73,
+            "w": 79,
+            "h": 38,
+            "right": 970,
+            "bottom": 111
+          }
+        },
+        "trim": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 976,
+            "y": 73,
+            "w": 72,
+            "h": 38,
+            "right": 1048,
+            "bottom": 111
+          }
+        },
+        "duplicate": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1341,
+            "y": 78,
+            "w": 75,
+            "h": 29,
+            "right": 1416,
+            "bottom": 106
+          }
+        },
+        "floor": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1268,
+            "y": 74,
+            "w": 67,
+            "h": 36,
+            "right": 1335,
+            "bottom": 110
+          }
+        },
+        "closeStencil": {
+          "on": false,
+          "hid": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "backToSheets": {
+          "on": false
+        },
+        "issue": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1366,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 1426,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1304,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 1355,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "18-after-page-scroll-attempt",
+      "scroll": {
+        "w": 1440,
+        "h": 900,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "x": 218,
+        "y": 120,
+        "w": 1205,
+        "h": 756,
+        "right": 1422,
+        "bottom": 876
+      },
+      "paperInDesk": {
+        "w": 1204,
+        "h": 599
+      },
+      "toolsScroll": {
+        "scrollW": 1203,
+        "clientW": 1203,
+        "overflowX": "hidden"
+      },
+      "toastHitsTools": false,
+      "toastText": "PS1 · Patching Schedule",
+      "viewportInView": {
+        "w": 1187,
+        "h": 582
+      },
+      "popovers": [],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "on": false,
+          "hid": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "sheetPicker": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 258,
+            "y": 73,
+            "w": 54,
+            "h": 38,
+            "right": 312,
+            "bottom": 111
+          }
+        },
+        "sheetPrev": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 224,
+            "y": 73,
+            "w": 31,
+            "h": 38,
+            "right": 255,
+            "bottom": 111
+          }
+        },
+        "sheetNext": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 315,
+            "y": 73,
+            "w": 31,
+            "h": 38,
+            "right": 346,
+            "bottom": 111
+          }
+        },
+        "addSheet": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 349,
+            "y": 78,
+            "w": 79,
+            "h": 29,
+            "right": 429,
+            "bottom": 106
+          }
+        },
+        "select": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 434,
+            "y": 80,
+            "w": 68,
+            "h": 24,
+            "right": 503,
+            "bottom": 104
+          }
+        },
+        "draw": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 507,
+            "y": 80,
+            "w": 45,
+            "h": 24,
+            "right": 552,
+            "bottom": 104
+          }
+        },
+        "notes": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 557,
+            "y": 73,
+            "w": 70,
+            "h": 38,
+            "right": 628,
+            "bottom": 111
+          }
+        },
+        "layers": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 633,
+            "y": 73,
+            "w": 75,
+            "h": 38,
+            "right": 708,
+            "bottom": 111
+          }
+        },
+        "schedules": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 714,
+            "y": 73,
+            "w": 102,
+            "h": 38,
+            "right": 816,
+            "bottom": 111
+          }
+        },
+        "more": {
+          "on": false,
+          "hid": false,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "erase": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 891,
+            "y": 73,
+            "w": 79,
+            "h": 38,
+            "right": 970,
+            "bottom": 111
+          }
+        },
+        "trim": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 976,
+            "y": 73,
+            "w": 72,
+            "h": 38,
+            "right": 1048,
+            "bottom": 111
+          }
+        },
+        "duplicate": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1341,
+            "y": 78,
+            "w": 75,
+            "h": 29,
+            "right": 1416,
+            "bottom": 106
+          }
+        },
+        "floor": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1268,
+            "y": 74,
+            "w": 67,
+            "h": 36,
+            "right": 1335,
+            "bottom": 110
+          }
+        },
+        "closeStencil": {
+          "on": false,
+          "hid": true,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        },
+        "backToSheets": {
+          "on": false
+        },
+        "issue": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1366,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 1426,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "on": true,
+          "hid": false,
+          "box": {
+            "x": 1304,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 1355,
+            "bottom": 46
+          }
+        }
+      }
+    }
+  ],
+  "phone": [
+    {
+      "name": "01-landing",
+      "scroll": {
+        "w": 390,
+        "h": 844,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "present": false,
+        "onScreen": false
+      },
+      "paperInDesk": null,
+      "toolsScroll": null,
+      "toastHitsTools": false,
+      "toastText": "Create a Project or open a PLT. Files stay on this machine.",
+      "viewportInView": null,
+      "popovers": [],
+      "lock": true,
+      "filePopoverHasCreate": false,
+      "req": {
+        "stencil": {
+          "present": false,
+          "onScreen": false
+        },
+        "sheet": {
+          "present": false,
+          "onScreen": false
+        },
+        "select": {
+          "present": false,
+          "onScreen": false
+        },
+        "draw": {
+          "present": false,
+          "onScreen": false
+        },
+        "notes": {
+          "present": false,
+          "onScreen": false
+        },
+        "layers": {
+          "present": false,
+          "onScreen": false
+        },
+        "schedules": {
+          "present": false,
+          "onScreen": false
+        },
+        "more": {
+          "present": false,
+          "onScreen": false
+        },
+        "close": {
+          "present": false,
+          "onScreen": false
+        },
+        "back": {
+          "present": false,
+          "onScreen": false
+        },
+        "issue": {
+          "present": false,
+          "onScreen": false
+        },
+        "file": {
+          "present": false,
+          "onScreen": false
+        }
+      }
+    },
+    {
+      "name": "02-project-empty",
+      "scroll": {
+        "w": 390,
+        "h": 844,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "present": true,
+        "hidden": false,
+        "onScreen": true,
+        "box": {
+          "x": 10,
+          "y": 105,
+          "w": 369,
+          "h": 728,
+          "right": 380,
+          "bottom": 833
+        }
+      },
+      "paperInDesk": null,
+      "toolsScroll": {
+        "scrollW": 367,
+        "clientW": 367
+      },
+      "toastHitsTools": false,
+      "toastText": "Saved Phone 1787764187908/Phone Job.plt",
+      "viewportInView": null,
+      "popovers": [],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 15,
+            "y": 70,
+            "w": 46,
+            "h": 21,
+            "right": 60,
+            "bottom": 91
+          }
+        },
+        "sheet": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 80,
+            "y": 70,
+            "w": 46,
+            "h": 21,
+            "right": 126,
+            "bottom": 91
+          }
+        },
+        "select": {
+          "present": false,
+          "onScreen": false
+        },
+        "draw": {
+          "present": false,
+          "onScreen": false
+        },
+        "notes": {
+          "present": false,
+          "onScreen": false
+        },
+        "layers": {
+          "present": false,
+          "onScreen": false
+        },
+        "schedules": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 146,
+            "y": 70,
+            "w": 64,
+            "h": 21,
+            "right": 210,
+            "bottom": 91
+          }
+        },
+        "more": {
+          "present": false,
+          "onScreen": false
+        },
+        "close": {
+          "present": true,
+          "hidden": false,
+          "onScreen": false,
+          "box": {
+            "x": 313,
+            "y": 886,
+            "w": 67,
+            "h": 38,
+            "right": 380,
+            "bottom": 924
+          }
+        },
+        "back": {
+          "present": false,
+          "onScreen": false
+        },
+        "issue": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 316,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 376,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 254,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 305,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "02b-sheets-open",
+      "scroll": {
+        "w": 390,
+        "h": 844,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "present": true,
+        "hidden": false,
+        "onScreen": true,
+        "box": {
+          "x": 10,
+          "y": 105,
+          "w": 369,
+          "h": 728,
+          "right": 380,
+          "bottom": 833
+        }
+      },
+      "paperInDesk": null,
+      "toolsScroll": {
+        "scrollW": 367,
+        "clientW": 367
+      },
+      "toastHitsTools": false,
+      "toastText": "Saved Phone 1787764187908/Phone Job.plt",
+      "viewportInView": null,
+      "popovers": [
+        {
+          "className": "popover sheet-popover",
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 80,
+            "y": 95,
+            "w": 242,
+            "h": 106,
+            "right": 322,
+            "bottom": 201
+          },
+          "scrollW": 240,
+          "clientW": 240
+        }
+      ],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 15,
+            "y": 70,
+            "w": 46,
+            "h": 21,
+            "right": 60,
+            "bottom": 91
+          }
+        },
+        "sheet": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 80,
+            "y": 70,
+            "w": 46,
+            "h": 21,
+            "right": 126,
+            "bottom": 91
+          }
+        },
+        "select": {
+          "present": false,
+          "onScreen": false
+        },
+        "draw": {
+          "present": false,
+          "onScreen": false
+        },
+        "notes": {
+          "present": false,
+          "onScreen": false
+        },
+        "layers": {
+          "present": false,
+          "onScreen": false
+        },
+        "schedules": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 146,
+            "y": 70,
+            "w": 64,
+            "h": 21,
+            "right": 210,
+            "bottom": 91
+          }
+        },
+        "more": {
+          "present": false,
+          "onScreen": false
+        },
+        "close": {
+          "present": true,
+          "hidden": false,
+          "onScreen": false,
+          "box": {
+            "x": 313,
+            "y": 886,
+            "w": 67,
+            "h": 38,
+            "right": 380,
+            "bottom": 924
+          }
+        },
+        "back": {
+          "present": false,
+          "onScreen": false
+        },
+        "issue": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 316,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 376,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 254,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 305,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "03-sheet-b",
+      "scroll": {
+        "w": 390,
+        "h": 844,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "present": true,
+        "hidden": false,
+        "onScreen": true,
+        "box": {
+          "x": 10,
+          "y": 105,
+          "w": 369,
+          "h": 728,
+          "right": 380,
+          "bottom": 833
+        }
+      },
+      "paperInDesk": {
+        "w": 319,
+        "h": 213
+      },
+      "toolsScroll": {
+        "scrollW": 369,
+        "clientW": 367
+      },
+      "toastHitsTools": false,
+      "toastText": "Sheet B1 on the desk",
+      "viewportInView": {
+        "w": 289,
+        "h": 208
+      },
+      "popovers": [],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 15,
+            "y": 70,
+            "w": 46,
+            "h": 21,
+            "right": 60,
+            "bottom": 91
+          }
+        },
+        "sheet": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 63,
+            "y": 70,
+            "w": 25,
+            "h": 21,
+            "right": 87,
+            "bottom": 91
+          }
+        },
+        "select": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 90,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 132,
+            "bottom": 91
+          }
+        },
+        "draw": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 136,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 174,
+            "bottom": 91
+          }
+        },
+        "notes": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 177,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 219,
+            "bottom": 91
+          }
+        },
+        "layers": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 221,
+            "y": 70,
+            "w": 45,
+            "h": 21,
+            "right": 266,
+            "bottom": 91
+          }
+        },
+        "schedules": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 269,
+            "y": 70,
+            "w": 64,
+            "h": 21,
+            "right": 333,
+            "bottom": 91
+          }
+        },
+        "more": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 339,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 377,
+            "bottom": 91
+          }
+        },
+        "close": {
+          "present": true,
+          "hidden": false,
+          "onScreen": false,
+          "box": {
+            "x": 313,
+            "y": 886,
+            "w": 67,
+            "h": 38,
+            "right": 380,
+            "bottom": 924
+          }
+        },
+        "back": {
+          "present": false,
+          "onScreen": false
+        },
+        "issue": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 316,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 376,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 254,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 305,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "03b-stencil-open",
+      "scroll": {
+        "w": 390,
+        "h": 844,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "present": true,
+        "hidden": false,
+        "onScreen": true,
+        "box": {
+          "x": 10,
+          "y": 105,
+          "w": 369,
+          "h": 728,
+          "right": 380,
+          "bottom": 833
+        }
+      },
+      "paperInDesk": {
+        "w": 319,
+        "h": 213
+      },
+      "toolsScroll": {
+        "scrollW": 369,
+        "clientW": 367
+      },
+      "toastHitsTools": false,
+      "toastText": "Sheet B1 on the desk",
+      "viewportInView": {
+        "w": 289,
+        "h": 208
+      },
+      "popovers": [],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 15,
+            "y": 70,
+            "w": 46,
+            "h": 21,
+            "right": 60,
+            "bottom": 91
+          }
+        },
+        "sheet": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 63,
+            "y": 70,
+            "w": 25,
+            "h": 21,
+            "right": 87,
+            "bottom": 91
+          }
+        },
+        "select": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 90,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 132,
+            "bottom": 91
+          }
+        },
+        "draw": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 136,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 174,
+            "bottom": 91
+          }
+        },
+        "notes": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 177,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 219,
+            "bottom": 91
+          }
+        },
+        "layers": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 221,
+            "y": 70,
+            "w": 45,
+            "h": 21,
+            "right": 266,
+            "bottom": 91
+          }
+        },
+        "schedules": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 269,
+            "y": 70,
+            "w": 64,
+            "h": 21,
+            "right": 333,
+            "bottom": 91
+          }
+        },
+        "more": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 339,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 377,
+            "bottom": 91
+          }
+        },
+        "close": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 313,
+            "y": 533,
+            "w": 67,
+            "h": 38,
+            "right": 380,
+            "bottom": 571
+          }
+        },
+        "back": {
+          "present": false,
+          "onScreen": false
+        },
+        "issue": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 316,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 376,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 254,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 305,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "03c-stencil-closed",
+      "scroll": {
+        "w": 390,
+        "h": 844,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "present": true,
+        "hidden": false,
+        "onScreen": true,
+        "box": {
+          "x": 10,
+          "y": 105,
+          "w": 369,
+          "h": 728,
+          "right": 380,
+          "bottom": 833
+        }
+      },
+      "paperInDesk": {
+        "w": 319,
+        "h": 213
+      },
+      "toolsScroll": {
+        "scrollW": 369,
+        "clientW": 367
+      },
+      "toastHitsTools": false,
+      "toastText": "Sheet B1 on the desk",
+      "viewportInView": {
+        "w": 289,
+        "h": 208
+      },
+      "popovers": [],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 15,
+            "y": 70,
+            "w": 46,
+            "h": 21,
+            "right": 60,
+            "bottom": 91
+          }
+        },
+        "sheet": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 63,
+            "y": 70,
+            "w": 25,
+            "h": 21,
+            "right": 87,
+            "bottom": 91
+          }
+        },
+        "select": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 90,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 132,
+            "bottom": 91
+          }
+        },
+        "draw": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 136,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 174,
+            "bottom": 91
+          }
+        },
+        "notes": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 177,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 219,
+            "bottom": 91
+          }
+        },
+        "layers": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 221,
+            "y": 70,
+            "w": 45,
+            "h": 21,
+            "right": 266,
+            "bottom": 91
+          }
+        },
+        "schedules": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 269,
+            "y": 70,
+            "w": 64,
+            "h": 21,
+            "right": 333,
+            "bottom": 91
+          }
+        },
+        "more": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 339,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 377,
+            "bottom": 91
+          }
+        },
+        "close": {
+          "present": true,
+          "hidden": false,
+          "onScreen": false,
+          "box": {
+            "x": 313,
+            "y": 886,
+            "w": 67,
+            "h": 38,
+            "right": 380,
+            "bottom": 924
+          }
+        },
+        "back": {
+          "present": false,
+          "onScreen": false
+        },
+        "issue": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 316,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 376,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 254,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 305,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "04-layers",
+      "scroll": {
+        "w": 390,
+        "h": 844,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "present": true,
+        "hidden": false,
+        "onScreen": true,
+        "box": {
+          "x": 10,
+          "y": 105,
+          "w": 369,
+          "h": 728,
+          "right": 380,
+          "bottom": 833
+        }
+      },
+      "paperInDesk": {
+        "w": 319,
+        "h": 213
+      },
+      "toolsScroll": {
+        "scrollW": 369,
+        "clientW": 367
+      },
+      "toastHitsTools": false,
+      "toastText": "Sheet B1 on the desk",
+      "viewportInView": {
+        "w": 289,
+        "h": 208
+      },
+      "popovers": [
+        {
+          "className": "popover layers-panel",
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 153,
+            "y": 95,
+            "w": 225,
+            "h": 315,
+            "right": 378,
+            "bottom": 410
+          },
+          "scrollW": 223,
+          "clientW": 223
+        }
+      ],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 15,
+            "y": 70,
+            "w": 46,
+            "h": 21,
+            "right": 60,
+            "bottom": 91
+          }
+        },
+        "sheet": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 63,
+            "y": 70,
+            "w": 25,
+            "h": 21,
+            "right": 87,
+            "bottom": 91
+          }
+        },
+        "select": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 90,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 132,
+            "bottom": 91
+          }
+        },
+        "draw": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 136,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 174,
+            "bottom": 91
+          }
+        },
+        "notes": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 177,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 219,
+            "bottom": 91
+          }
+        },
+        "layers": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 221,
+            "y": 70,
+            "w": 45,
+            "h": 21,
+            "right": 266,
+            "bottom": 91
+          }
+        },
+        "schedules": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 269,
+            "y": 70,
+            "w": 64,
+            "h": 21,
+            "right": 333,
+            "bottom": 91
+          }
+        },
+        "more": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 339,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 377,
+            "bottom": 91
+          }
+        },
+        "close": {
+          "present": true,
+          "hidden": false,
+          "onScreen": false,
+          "box": {
+            "x": 313,
+            "y": 886,
+            "w": 67,
+            "h": 38,
+            "right": 380,
+            "bottom": 924
+          }
+        },
+        "back": {
+          "present": false,
+          "onScreen": false
+        },
+        "issue": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 316,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 376,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 254,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 305,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "12-schedules-menu",
+      "scroll": {
+        "w": 390,
+        "h": 844,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "present": true,
+        "hidden": false,
+        "onScreen": true,
+        "box": {
+          "x": 10,
+          "y": 105,
+          "w": 369,
+          "h": 728,
+          "right": 380,
+          "bottom": 833
+        }
+      },
+      "paperInDesk": {
+        "w": 319,
+        "h": 213
+      },
+      "toolsScroll": {
+        "scrollW": 369,
+        "clientW": 367
+      },
+      "toastHitsTools": false,
+      "toastText": "Sheet B1 on the desk",
+      "viewportInView": {
+        "w": 289,
+        "h": 208
+      },
+      "popovers": [
+        {
+          "className": "popover schedules-popover",
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 154,
+            "y": 95,
+            "w": 224,
+            "h": 92,
+            "right": 378,
+            "bottom": 187
+          },
+          "scrollW": 222,
+          "clientW": 222
+        }
+      ],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 15,
+            "y": 70,
+            "w": 46,
+            "h": 21,
+            "right": 60,
+            "bottom": 91
+          }
+        },
+        "sheet": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 63,
+            "y": 70,
+            "w": 25,
+            "h": 21,
+            "right": 87,
+            "bottom": 91
+          }
+        },
+        "select": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 90,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 132,
+            "bottom": 91
+          }
+        },
+        "draw": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 136,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 174,
+            "bottom": 91
+          }
+        },
+        "notes": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 177,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 219,
+            "bottom": 91
+          }
+        },
+        "layers": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 221,
+            "y": 70,
+            "w": 45,
+            "h": 21,
+            "right": 266,
+            "bottom": 91
+          }
+        },
+        "schedules": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 269,
+            "y": 70,
+            "w": 64,
+            "h": 21,
+            "right": 333,
+            "bottom": 91
+          }
+        },
+        "more": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 339,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 377,
+            "bottom": 91
+          }
+        },
+        "close": {
+          "present": true,
+          "hidden": false,
+          "onScreen": false,
+          "box": {
+            "x": 313,
+            "y": 886,
+            "w": 67,
+            "h": 38,
+            "right": 380,
+            "bottom": 924
+          }
+        },
+        "back": {
+          "present": false,
+          "onScreen": false
+        },
+        "issue": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 316,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 376,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 254,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 305,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "12b-camera-schedule",
+      "scroll": {
+        "w": 390,
+        "h": 844,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "present": true,
+        "hidden": false,
+        "onScreen": true,
+        "box": {
+          "x": 10,
+          "y": 105,
+          "w": 369,
+          "h": 728,
+          "right": 380,
+          "bottom": 833
+        }
+      },
+      "paperInDesk": {
+        "w": 319,
+        "h": 213
+      },
+      "toolsScroll": {
+        "scrollW": 367,
+        "clientW": 367
+      },
+      "toastHitsTools": false,
+      "toastText": "Camera Schedule",
+      "viewportInView": {
+        "w": 289,
+        "h": 208
+      },
+      "popovers": [],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 15,
+            "y": 70,
+            "w": 46,
+            "h": 21,
+            "right": 60,
+            "bottom": 91
+          }
+        },
+        "sheet": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 63,
+            "y": 70,
+            "w": 25,
+            "h": 21,
+            "right": 87,
+            "bottom": 91
+          }
+        },
+        "select": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 90,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 132,
+            "bottom": 91
+          }
+        },
+        "draw": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 136,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 174,
+            "bottom": 91
+          }
+        },
+        "notes": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 177,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 219,
+            "bottom": 91
+          }
+        },
+        "layers": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 221,
+            "y": 70,
+            "w": 45,
+            "h": 21,
+            "right": 266,
+            "bottom": 91
+          }
+        },
+        "schedules": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 269,
+            "y": 70,
+            "w": 57,
+            "h": 21,
+            "right": 326,
+            "bottom": 91
+          }
+        },
+        "more": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 332,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 370,
+            "bottom": 91
+          }
+        },
+        "close": {
+          "present": true,
+          "hidden": false,
+          "onScreen": false,
+          "box": {
+            "x": 313,
+            "y": 886,
+            "w": 67,
+            "h": 38,
+            "right": 380,
+            "bottom": 924
+          }
+        },
+        "back": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 13,
+            "y": 181,
+            "w": 136,
+            "h": 38,
+            "right": 149,
+            "bottom": 219
+          }
+        },
+        "issue": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 316,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 376,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 254,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 305,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "14-patching-schedule",
+      "scroll": {
+        "w": 390,
+        "h": 844,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "present": true,
+        "hidden": false,
+        "onScreen": true,
+        "box": {
+          "x": 10,
+          "y": 105,
+          "w": 369,
+          "h": 728,
+          "right": 380,
+          "bottom": 833
+        }
+      },
+      "paperInDesk": {
+        "w": 360,
+        "h": 571
+      },
+      "toolsScroll": {
+        "scrollW": 368,
+        "clientW": 367
+      },
+      "toastHitsTools": false,
+      "toastText": "Patching Schedule",
+      "viewportInView": {
+        "w": 352,
+        "h": 563
+      },
+      "popovers": [],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 15,
+            "y": 70,
+            "w": 46,
+            "h": 21,
+            "right": 60,
+            "bottom": 91
+          }
+        },
+        "sheet": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 63,
+            "y": 70,
+            "w": 30,
+            "h": 21,
+            "right": 93,
+            "bottom": 91
+          }
+        },
+        "select": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 95,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 137,
+            "bottom": 91
+          }
+        },
+        "draw": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 141,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 180,
+            "bottom": 91
+          }
+        },
+        "notes": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 183,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 224,
+            "bottom": 91
+          }
+        },
+        "layers": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 227,
+            "y": 70,
+            "w": 45,
+            "h": 21,
+            "right": 272,
+            "bottom": 91
+          }
+        },
+        "schedules": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 275,
+            "y": 70,
+            "w": 57,
+            "h": 21,
+            "right": 332,
+            "bottom": 91
+          }
+        },
+        "more": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 337,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 376,
+            "bottom": 91
+          }
+        },
+        "close": {
+          "present": true,
+          "hidden": false,
+          "onScreen": false,
+          "box": {
+            "x": 313,
+            "y": 886,
+            "w": 67,
+            "h": 38,
+            "right": 380,
+            "bottom": 924
+          }
+        },
+        "back": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 13,
+            "y": 181,
+            "w": 136,
+            "h": 38,
+            "right": 149,
+            "bottom": 219
+          }
+        },
+        "issue": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 316,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 376,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 254,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 305,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "15b-back-to-sheets",
+      "scroll": {
+        "w": 390,
+        "h": 844,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "present": true,
+        "hidden": false,
+        "onScreen": true,
+        "box": {
+          "x": 10,
+          "y": 105,
+          "w": 369,
+          "h": 728,
+          "right": 380,
+          "bottom": 833
+        }
+      },
+      "paperInDesk": {
+        "w": 360,
+        "h": 571
+      },
+      "toolsScroll": {
+        "scrollW": 375,
+        "clientW": 367
+      },
+      "toastHitsTools": false,
+      "toastText": "Back to Sheets",
+      "viewportInView": {
+        "w": 352,
+        "h": 563
+      },
+      "popovers": [],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 15,
+            "y": 70,
+            "w": 46,
+            "h": 21,
+            "right": 60,
+            "bottom": 91
+          }
+        },
+        "sheet": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 63,
+            "y": 70,
+            "w": 30,
+            "h": 21,
+            "right": 93,
+            "bottom": 91
+          }
+        },
+        "select": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 95,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 137,
+            "bottom": 91
+          }
+        },
+        "draw": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 141,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 180,
+            "bottom": 91
+          }
+        },
+        "notes": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 183,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 224,
+            "bottom": 91
+          }
+        },
+        "layers": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 227,
+            "y": 70,
+            "w": 45,
+            "h": 21,
+            "right": 272,
+            "bottom": 91
+          }
+        },
+        "schedules": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 275,
+            "y": 70,
+            "w": 64,
+            "h": 21,
+            "right": 339,
+            "bottom": 91
+          }
+        },
+        "more": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 344,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 383,
+            "bottom": 91
+          }
+        },
+        "close": {
+          "present": true,
+          "hidden": false,
+          "onScreen": false,
+          "box": {
+            "x": 313,
+            "y": 886,
+            "w": 67,
+            "h": 38,
+            "right": 380,
+            "bottom": 924
+          }
+        },
+        "back": {
+          "present": false,
+          "onScreen": false
+        },
+        "issue": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 316,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 376,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 254,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 305,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "16-print-dialog",
+      "scroll": {
+        "w": 390,
+        "h": 844,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "present": true,
+        "hidden": false,
+        "onScreen": true,
+        "box": {
+          "x": 10,
+          "y": 105,
+          "w": 369,
+          "h": 728,
+          "right": 380,
+          "bottom": 833
+        }
+      },
+      "paperInDesk": {
+        "w": 360,
+        "h": 571
+      },
+      "toolsScroll": {
+        "scrollW": 375,
+        "clientW": 367
+      },
+      "toastHitsTools": false,
+      "toastText": "Back to Sheets",
+      "viewportInView": {
+        "w": 352,
+        "h": 563
+      },
+      "popovers": [],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 15,
+            "y": 70,
+            "w": 46,
+            "h": 21,
+            "right": 60,
+            "bottom": 91
+          }
+        },
+        "sheet": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 63,
+            "y": 70,
+            "w": 30,
+            "h": 21,
+            "right": 93,
+            "bottom": 91
+          }
+        },
+        "select": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 95,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 137,
+            "bottom": 91
+          }
+        },
+        "draw": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 141,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 180,
+            "bottom": 91
+          }
+        },
+        "notes": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 183,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 224,
+            "bottom": 91
+          }
+        },
+        "layers": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 227,
+            "y": 70,
+            "w": 45,
+            "h": 21,
+            "right": 272,
+            "bottom": 91
+          }
+        },
+        "schedules": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 275,
+            "y": 70,
+            "w": 64,
+            "h": 21,
+            "right": 339,
+            "bottom": 91
+          }
+        },
+        "more": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 344,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 383,
+            "bottom": 91
+          }
+        },
+        "close": {
+          "present": true,
+          "hidden": false,
+          "onScreen": false,
+          "box": {
+            "x": 313,
+            "y": 886,
+            "w": 67,
+            "h": 38,
+            "right": 380,
+            "bottom": 924
+          }
+        },
+        "back": {
+          "present": false,
+          "onScreen": false
+        },
+        "issue": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 316,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 376,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 254,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 305,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "18-after-page-scroll-attempt",
+      "scroll": {
+        "w": 390,
+        "h": 844,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "present": true,
+        "hidden": false,
+        "onScreen": true,
+        "box": {
+          "x": 10,
+          "y": 105,
+          "w": 369,
+          "h": 728,
+          "right": 380,
+          "bottom": 833
+        }
+      },
+      "paperInDesk": {
+        "w": 360,
+        "h": 571
+      },
+      "toolsScroll": {
+        "scrollW": 375,
+        "clientW": 367
+      },
+      "toastHitsTools": false,
+      "toastText": "Back to Sheets",
+      "viewportInView": {
+        "w": 352,
+        "h": 563
+      },
+      "popovers": [],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 15,
+            "y": 70,
+            "w": 46,
+            "h": 21,
+            "right": 60,
+            "bottom": 91
+          }
+        },
+        "sheet": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 63,
+            "y": 70,
+            "w": 30,
+            "h": 21,
+            "right": 93,
+            "bottom": 91
+          }
+        },
+        "select": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 95,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 137,
+            "bottom": 91
+          }
+        },
+        "draw": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 141,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 180,
+            "bottom": 91
+          }
+        },
+        "notes": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 183,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 224,
+            "bottom": 91
+          }
+        },
+        "layers": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 227,
+            "y": 70,
+            "w": 45,
+            "h": 21,
+            "right": 272,
+            "bottom": 91
+          }
+        },
+        "schedules": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 275,
+            "y": 70,
+            "w": 64,
+            "h": 21,
+            "right": 339,
+            "bottom": 91
+          }
+        },
+        "more": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 344,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 383,
+            "bottom": 91
+          }
+        },
+        "close": {
+          "present": true,
+          "hidden": false,
+          "onScreen": false,
+          "box": {
+            "x": 313,
+            "y": 886,
+            "w": 67,
+            "h": 38,
+            "right": 380,
+            "bottom": 924
+          }
+        },
+        "back": {
+          "present": false,
+          "onScreen": false
+        },
+        "issue": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 316,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 376,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 254,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 305,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "19-after-print-close",
+      "scroll": {
+        "w": 390,
+        "h": 844,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "present": true,
+        "hidden": false,
+        "onScreen": true,
+        "box": {
+          "x": 10,
+          "y": 105,
+          "w": 369,
+          "h": 728,
+          "right": 380,
+          "bottom": 833
+        }
+      },
+      "paperInDesk": {
+        "w": 212,
+        "h": 571
+      },
+      "toolsScroll": {
+        "scrollW": 375,
+        "clientW": 367
+      },
+      "toastHitsTools": false,
+      "toastText": "Back to Sheets",
+      "viewportInView": {
+        "w": 185,
+        "h": 544
+      },
+      "popovers": [],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 15,
+            "y": 70,
+            "w": 46,
+            "h": 21,
+            "right": 60,
+            "bottom": 91
+          }
+        },
+        "sheet": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 63,
+            "y": 70,
+            "w": 30,
+            "h": 21,
+            "right": 93,
+            "bottom": 91
+          }
+        },
+        "select": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 95,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 137,
+            "bottom": 91
+          }
+        },
+        "draw": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 141,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 180,
+            "bottom": 91
+          }
+        },
+        "notes": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 183,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 224,
+            "bottom": 91
+          }
+        },
+        "layers": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 227,
+            "y": 70,
+            "w": 45,
+            "h": 21,
+            "right": 272,
+            "bottom": 91
+          }
+        },
+        "schedules": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 275,
+            "y": 70,
+            "w": 64,
+            "h": 21,
+            "right": 339,
+            "bottom": 91
+          }
+        },
+        "more": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 344,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 383,
+            "bottom": 91
+          }
+        },
+        "close": {
+          "present": true,
+          "hidden": false,
+          "onScreen": false,
+          "box": {
+            "x": 313,
+            "y": 886,
+            "w": 67,
+            "h": 38,
+            "right": 380,
+            "bottom": 924
+          }
+        },
+        "back": {
+          "present": false,
+          "onScreen": false
+        },
+        "issue": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 316,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 376,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 254,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 305,
+            "bottom": 46
+          }
+        }
+      }
+    },
+    {
+      "name": "20-file-popover",
+      "scroll": {
+        "w": 390,
+        "h": 844,
+        "x": 0,
+        "y": 0
+      },
+      "desk": {
+        "present": true,
+        "hidden": false,
+        "onScreen": true,
+        "box": {
+          "x": 10,
+          "y": 105,
+          "w": 369,
+          "h": 728,
+          "right": 380,
+          "bottom": 833
+        }
+      },
+      "paperInDesk": {
+        "w": 360,
+        "h": 571
+      },
+      "toolsScroll": {
+        "scrollW": 375,
+        "clientW": 367
+      },
+      "toastHitsTools": false,
+      "toastText": "Back to Sheets",
+      "viewportInView": {
+        "w": 352,
+        "h": 563
+      },
+      "popovers": [
+        {
+          "className": "popover file-popover",
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 12,
+            "y": 50,
+            "w": 322,
+            "h": 447,
+            "right": 334,
+            "bottom": 497
+          },
+          "scrollW": 320,
+          "clientW": 320
+        }
+      ],
+      "lock": true,
+      "filePopoverHasCreate": true,
+      "req": {
+        "stencil": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 15,
+            "y": 70,
+            "w": 46,
+            "h": 21,
+            "right": 60,
+            "bottom": 91
+          }
+        },
+        "sheet": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 63,
+            "y": 70,
+            "w": 30,
+            "h": 21,
+            "right": 93,
+            "bottom": 91
+          }
+        },
+        "select": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 95,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 137,
+            "bottom": 91
+          }
+        },
+        "draw": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 141,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 180,
+            "bottom": 91
+          }
+        },
+        "notes": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 183,
+            "y": 70,
+            "w": 42,
+            "h": 21,
+            "right": 224,
+            "bottom": 91
+          }
+        },
+        "layers": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 227,
+            "y": 70,
+            "w": 45,
+            "h": 21,
+            "right": 272,
+            "bottom": 91
+          }
+        },
+        "schedules": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 275,
+            "y": 70,
+            "w": 64,
+            "h": 21,
+            "right": 339,
+            "bottom": 91
+          }
+        },
+        "more": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 344,
+            "y": 70,
+            "w": 39,
+            "h": 21,
+            "right": 383,
+            "bottom": 91
+          }
+        },
+        "close": {
+          "present": true,
+          "hidden": false,
+          "onScreen": false,
+          "box": {
+            "x": 313,
+            "y": 886,
+            "w": 67,
+            "h": 38,
+            "right": 380,
+            "bottom": 924
+          }
+        },
+        "back": {
+          "present": false,
+          "onScreen": false
+        },
+        "issue": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 316,
+            "y": 11,
+            "w": 60,
+            "h": 31,
+            "right": 376,
+            "bottom": 42
+          }
+        },
+        "file": {
+          "present": true,
+          "hidden": false,
+          "onScreen": true,
+          "box": {
+            "x": 254,
+            "y": 7,
+            "w": 52,
+            "h": 38,
+            "right": 305,
+            "bottom": 46
+          }
+        }
+      }
+    }
+  ]
+}
