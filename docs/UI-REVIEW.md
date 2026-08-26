@@ -1,0 +1,264 @@
+# Plot UI review
+
+The paper is the work. Page scroll to reach tools or the Sheet is a failure. The desk must stay visible.
+
+This file has two passes. Pass 1 scored the pre-lock build at 10/24. Pass 2 scores `cursor/desk-chrome-lock-6c65` (KAL-479, PR 18) after that lock. Audit only. Not a rewrite of KAL-458.
+
+---
+
+## Pass 2. After the desk chrome lock
+
+Adversarial re-audit of Kal-Voe/Plot at `cursor/desk-chrome-lock-6c65` (PR 18 head, `59392d9`). Same six pillars. Same desk contract. Same flow. Isaiah is still the only day-one user.
+
+I ran `npm run dev`, opened http://127.0.0.1:5173 in Chrome, created a Project, added Sheet B, dropped a Device, opened Notes, Layers, Camera / Door / Patching, duplicated a Sheet, and opened Issue. I measured `document.documentElement` scroll against the window, desk height, paper visible in the desk, zoom, tool-row overflow, and every nested scroller. Viewports were 1440×900 and 390×844.
+
+Browser-use MCP was down. Playwright drove Google Chrome. Screenshots live in `docs/ui-review/screenshots/`. Raw boxes are in `docs/ui-review/measures.json`.
+
+### Scores
+
+| Pillar | Pass 1 | Pass 2 | Why |
+| --- | ---: | ---: | --- |
+| Copywriting | 2 | 3 | Trade words stayed right. The jobs-root path is gone. The banner is a toast. The phone no longer prints a desktop shortcut novel. The toast is still a save log, and it sits on the tool row. File still dumps the landing form. Stencil still says drag onto the Viewport while the overlay covers the Viewport. |
+| Visuals | 2 | 3 | Desktop finally looks like a desk. Sheet B paper is 1059×706 in a 1205×756 desk at zoom 0.306. Phone Fit is honest landscape-in-portrait (319×213 at 0.092) and leaves a tall brown well. Open a Schedule on the phone and the paper shrinks to 118px. |
+| Color | 2 | 3 | Issue is a real primary on the navy bar. File is quieter. The toast uses the ok green as a toast, not a strip. Tool buttons are still one accent. Pressed Select / Circle is the only other signal. |
+| Typography | 2 | 2 | Same stew. 0.78rem uppercase on STENCIL and JOB FOLDER. Segoe in chrome, Times in Notes, Arial Narrow in Patching. Desktop tool buttons still carry `kbd` glyphs. Phone hides those glyphs and does not replace them with anything better. |
+| Spacing | 1 | 3 | The old break is gone. One 46px tool row. Desk height 756 desktop, 722 phone. Chrome above the desk is 121px, not 471. The new break is a 1001px tool row in a 367px phone, plus a Layers popover that opens at x=546, off the glass. |
+| Experience Design | 1 | 3 | Page scroll is dead. Empty Project, Sheet B, Notes, Layers, Schedules, Duplicate, and Issue all stay at `scrollWidth` = window and `scrollHeight` = window. The desk stays mounted. Isaiah still has to swipe a secret tool row to reach Notes, Layers, Duplicate, and Schedules on a phone. |
+
+**Overall: 17 / 24** (was 10, +7)
+
+A 4 is a desk you sit at. Pass 1 was a form with a tiny Sheet. Pass 2 is a desk on 1440×900 and a cramped overlay stack on 390×844. The lock held. The phone still makes Isaiah hunt.
+
+If this were 24/24 there would be nothing to build. It is not.
+
+### What I measured
+
+Numbers are CSS pixels from Chrome. `scroll` is `document.documentElement`. Desk usable means the desk box is on screen and at least 160px tall. I tried `window.scrollTo(0, 9999)` on every Issue screen. The page did not move.
+
+Locks on both viewports, every state after load:
+
+`html`, `body`, `#app`, `.app` = `height: 100dvh; overflow: hidden`. The phone `height: auto` override is gone. `scrollIntoView` on the desk is gone.
+
+#### Desktop 1440×900
+
+| Screen | scroll | overflow | desk h | paper in desk | zoom | notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| Landing | 1440×900 | none | none | none | — | Fits. Print is hidden until a Project exists. |
+| Project, no Sheet | 1440×900 | none | **756** | none | — | Desk on screen. Was 1143 tall with the desk at y=767. |
+| Sheet B | 1440×900 | none | 756 | **1059×706** | **0.306** | Was 384 / 501×334 / 0.145. Chrome above the desk is 121px. |
+| Circle | 1440×900 | none | 756 | 1059×706 | 0.306 | Construction lives in the Draw menu. Desk height does not drop. |
+| Notes | 1440×900 | none | 756 | 1059×706 | 0.306 | Notes tools join the row. Height stays 46px. |
+| Camera Schedule | 1440×900 | none | 756 | 619×706 | 0.306 | Desk stays. Stage splits. Tool row becomes 692px with 1162px of buttons. |
+| Patching Schedule | 1440×900 | none | 756 | 691×599 | 0.612 | Desk stays. Table is 928px in a 478px wrap. Internal X scroll only. |
+| Issue | 1440×900 | none | 756 | 691×599 | 0.612 | Issue PDF / Cancel stay on screen. Patching style sits behind Advanced. |
+
+Job folder drawer is gone after Create. One stencil rail, 200×847, content 1028 (internal scroll). Layers is a 288×202 popover, not a 70px strip. Section index is a picker in the tool row. Jobs-root is `display: none`. Banner is a fixed toast at y=50.
+
+#### Phone 390×844
+
+| Screen | scroll | overflow | desk h | paper in desk | zoom | notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| Landing | 390×844 | none | none | none | — | Top bar no longer wraps Print under the title. |
+| Project, no Sheet | 390×844 | none | **728** | none | — | Was 2608 tall with the desk at y=2236. |
+| Sheet B | 390×844 | none | **722** | 319×213 | 0.092 | Page lock holds. Paper is width-limited landscape Arch D. Tool row is 367px with **1001px** of buttons. |
+| Stencil open | 390×844 | none | 722 | 319×213 | 0.092 | Overlay. Internal scroll 775 in 542. Covers most of the paper. Close is a tap on the dimmed sliver. |
+| Notes | 390×844 | none | 722 | 319×213 | 0.092 | Notes / Layers / Floor / Duplicate / Schedules sit at x=499–790. Off the glass. |
+| Layers | 390×844 | none | 722 | 319×213 | 0.092 | Popover opens at x=546, 288×315. `onScreen` is false. |
+| Camera Schedule | 390×844 | none | **275** | **319×118** | 0.092 | Desk stays. Paper is a stamp again because the dock takes the bottom 440px. |
+| Patching Schedule | 390×844 | none | 275 | 360×250 | 0.312 | Table is 768px in a 341px wrap. Internal X scroll. |
+| Issue | 390×844 | none | 275 | 360×250 | 0.312 | Dialog 358×743. Footer at y=702. Issue PDF / Cancel on screen. Advanced body scrolls, footer does not. |
+| After scroll attempt | 390×844 | none | 275 | 360×250 | 0.312 | `window.scrollTo(0, 9999)` does nothing. |
+
+### Pass 1 P0, what happened
+
+| ID | Pass 1 finding | Pass 2 |
+| --- | --- | --- |
+| P0-1 | Phone unlocks the page. Desk at y=2236 or tools at y=−281. | **Fixed.** 390×844 on every screen. Desk y=111. |
+| P0-2 | Empty Project desktop is 1143 tall. | **Fixed.** 1440×900. Desk 756px on screen. |
+| P0-3 | Fit zoom is a postage stamp because chrome ate the height. | **Fixed on desktop** (0.145 → 0.306, paper 501×334 → 1059×706). **Phone Fit is still 0.092**, but that is 36in landscape in a 369px window, not chrome eating height. `(369 − 48) / 3456 ≈ 0.093`. |
+| P0-4 | Schedules unmount the desk. | **Fixed.** `.desk` stays. Table scrolls in the dock. |
+| P0-5 | Phone chrome stack hides tools when the desk is in view. | **Fixed as page scroll.** Tools stay pinned. They now hide to the right of a 1001px row instead. |
+
+### Pass 1 P1, what happened
+
+| ID | Pass 1 finding | Pass 2 |
+| --- | --- | --- |
+| P1-1 | Toolbars wrap to 3–4 rows. | **Fixed as wrap.** One 46px / 44px nowrap row. Overflow-x is the new problem. |
+| P1-2 | Two left rails while drawing. | **Fixed.** Drawer hides after Create. One 200px stencil rail. |
+| P1-3 | Layers is a 70px strip. | **Fixed as a strip.** Popover on desktop. Off-screen on phone. |
+| P1-4 | Section index is a nested scroller on the stage. | **Fixed.** Sheet picker in the tool row. Unused letters E–Z are gone from the stage. |
+| P1-5 | Jobs-root path and pinned banner. | **Fixed.** Path hidden. Banner is a toast. The toast still covers the tools. |
+| P1-6 | Phone Print fields under the sticky footer. | **Fixed.** Footer at y=702. Patching style behind Advanced. |
+| P1-7 | Phone Stencil is a 787px page chapter. | **Fixed as a chapter.** Overlay, 70dvh, internal scroll. It now covers the drop target and the close hit. |
+
+### Remaining P0
+
+None.
+
+Page scroll is gone. The desk stays visible. Arch D is not a postage stamp on 1440×900 because chrome ate the height. The remaining failures are hunt, overlay, and phone Fit geometry. Those are P1.
+
+### Remaining P1
+
+#### P1-1. Phone tool row is 1001px in a 367px window
+
+**Screen.** Phone Sheet B and every screen after Add Sheet.
+
+**What happens.** `.sheet-tools` is `flex-wrap: nowrap; overflow-x: auto`. On Sheet B the row is 367×44 with content 1001×357. Visible without a swipe: Stencil, ‹ B1 ›, Add Sheet. Off the glass at x=208–790: Select, Erase, Trim, Draw, Notes, Layers, Floor, Duplicate, Schedules. There is no scroll cue. Isaiah's "forced to move around" report moves from page scroll to a secret swipe.
+
+When a Schedule opens on desktop the same row is 692px with 1162px of buttons. Floor, Duplicate, and Schedules slide off the narrowed desk.
+
+**Screenshot.** `phone-03-sheet-b.png`, `phone-06-notes.png`.
+
+**Fix.** The row that stays on the glass is Stencil, Sheet picker, Select, Draw, Notes, Layers, Schedules. Erase, Trim, Group, Floor, and Duplicate go in an overflow menu. Horizontal scroll is allowed by the old contract only if a person can see that more exists. A 1001px row with no fade and no chevron does not count.
+
+#### P1-2. Phone Layers popover opens off the glass
+
+**Screen.** Phone, Layers.
+
+**What happens.** I scrolled the tool row in the harness and clicked Layers. The popover is `position: absolute; left: 0` on a menu whose layout x is 546. Measured box: 546×98, 288×315. `onScreen` is false. Isaiah can find Layers and still see nothing.
+
+Desktop Layers is on screen at 884×115, 288×202, but the 3-column Hide/Lock grid is 342px in a 286px popover, so the popover itself scrolls sideways.
+
+**Screenshot.** `phone-04-layers.png` (the popover is not in the frame). Desktop `desktop-04-layers.png`.
+
+**Fix.** Popovers `position: fixed` and clamp to `100vw − 12px`. One Layer per row on a phone. No horizontal scroll inside Layers.
+
+#### P1-3. Phone Stencil overlay covers the drop target and the close control
+
+**Screen.** Phone, Stencil open.
+
+**What happens.** The sheet is `max-height: 70dvh` from the bottom. Backdrop is `inset: 0` at z-index 45. The tool row sits under that backdrop. A Playwright click on the backdrop center hits the stencil, not the dim. Close is a tap on the leftover sliver above the sheet, or a completed drop. The copy still says "Drag a Block onto the Viewport" while the Viewport is under the sheet.
+
+**Screenshot.** `phone-03b-stencil-open.png`.
+
+**Fix.** Overlay from the left or a half-height sheet that leaves the Viewport visible. Put Close on the sheet. Do not cover `.sheet-tools`. Keep close-on-drop.
+
+#### P1-4. Phone Schedule crushes the paper to 118px
+
+**Screen.** Phone Camera / Door / Patching.
+
+**What happens.** `.stage.has-schedule` becomes `42%` desk / rest dock. Desk drops from 722 to 275. Camera paper is 319×118. The dock is 369×440. Patching table is 768px in a 341px wrap. The page does not scroll. The desk is "usable" by the 160px rule and useless as paper.
+
+Desktop keeps 756px of desk height and 619px of paper width. That split is tight and the tool row overflows, but the Sheet stays a Sheet.
+
+**Screenshot.** `phone-12b-camera-schedule.png`, `phone-14-patching-schedule.png`, `desktop-12b-camera-schedule.png`.
+
+**Fix.** On `max-width: 720px`, Schedules are a full-stage overlay with Back to Sheets. The desk stays at full leftover height underneath or waits until Back. Do not split 42/58 on a 390px phone. "Show on Sheets" is still the right default for Patching.
+
+#### P1-5. Toast sits on the tool row
+
+**Screen.** Every save, drop, and schedule open.
+
+**What happens.** `.toast` is `position: fixed; top: 3.1rem`. Measured y=50, height 33. The tool row starts at y=62 desktop / y=62 phone. "Sheet B1 on the desk", "Dropped C-1-01", "Camera Schedule", and the wrapped save path all cover Select / Add Sheet. On an empty phone Project the save toast wraps to three lines.
+
+**Screenshot.** `phone-02-project-empty.png`, `phone-03-sheet-b.png`, `desktop-03-sheet-b.png`.
+
+**Fix.** One status slot in the top bar, or a toast below the tool row that clears. Never cover a button Isaiah needs next.
+
+### Remaining P2
+
+#### P2-1. File is the landing form in a 447px popover
+
+Rename, Save, Job folder, Create Project, List PLTs, and the PLT list all come back after Create. The popover is 256×447 and scrolls. Open / Rename / Save is enough. Create Project does not belong on an open Project.
+
+#### P2-2. Desktop shortcut novel is still under the desk
+
+Phone CSS hides `.desk-hint`. Desktop still prints Select, click-click Window, L Line, and friends on the brown. Cut it or make it one line that follows the current tool.
+
+#### P2-3. Unplaced on every stencil row
+
+Still a 2-column Block + Unplaced. Still doubles stencil height. Content 1028 in an 847 rail. Unplaced belongs on a modifier or the well.
+
+#### P2-4. Phone Fit leaves a tall brown well
+
+Desk 722, paper 213. That is Fit doing its job on landscape Arch D. A Fill zoom (crop to desk height, pan for the title block) would make the Viewport workable on a phone. Optional. Not a chrome-lock regression.
+
+#### P2-5. kbd glyphs and three type families
+
+Desktop Select still reads `Select V`. Patching is Arial Narrow. Notes are Times. Chrome headings are 0.78rem uppercase. A type pass, not a desk pass.
+
+#### P2-6. Duplicate dialog is still fine
+
+Building floor, Bring Devices, Duplicate, Cancel fit on both viewports. Keep it a small modal.
+
+### Next concrete fix list
+
+Only what is still wrong, in the order a Cloud implement session should take them. Do not rewrite KAL-458.
+
+1. **Phone tool row on the glass.** Keep Stencil, Sheet, Select, Draw, Notes, Layers, Schedules visible. Overflow the rest. Clamp every popover to the viewport. Same overflow treatment when the desktop Schedule dock narrows the row.
+2. **Phone Stencil leaves a drop target.** Close on the sheet. Do not cover the tool row.
+3. **Phone Schedule is an overlay, not a 42% split.** Desk height stays ~722 until Back to Sheets. Table may scroll inside the overlay.
+4. **Toast off the tools.** Top-bar slot or below the row. Auto-clear.
+5. **File popover is Open / Rename / Save.** Landing form stays on the landing screen.
+6. **Unplaced off the stencil rows.**
+7. **Fill zoom on the phone, or a Fit/Fill control.** Only after 1–3. The brown well is geometry, not chrome.
+
+### Next Cloud implement ticket
+
+**Keep phone tools, Stencil, and Schedules on the glass.**
+
+That is items 1–4. One session. Acceptance is the same two viewports, the same flow, and these numbers:
+
+- Phone Sheet B: every of Stencil, Sheet picker, Select, Draw, Notes, Layers, Schedules has `fullyOnScreen` true without a swipe.
+- Phone Layers popover `onScreen` true.
+- Phone Stencil open: Viewport still has a visible rectangle, and Close is a labeled control.
+- Phone Camera Schedule: desk height ≥ 500, or the dock is a full overlay and Back returns the 722px desk.
+- No toast whose box intersects `.sheet-tools`.
+- `scrollWidth` still equals the window. Do not reintroduce page scroll.
+
+Then a new audit. Do not start item 5–7 in that session.
+
+### Method
+
+- App: Vite on `127.0.0.1:5173`, branch `cursor/desk-chrome-lock-6c65`.
+- Agent: Chrome via `playwright-core`, viewports 1440×900 and 390×844, `deviceScaleFactor` 1.
+- Flow: Create Project, Add Sheet B, Notes, Draw / Circle, drop a Device, Layers, Duplicate Sheet, Camera / Door / Patching, Show on Sheets, Issue, File, Sheets, and a forced page scroll.
+- I did not implement the remaining fixes.
+
+---
+
+## Pass 1. Before the desk chrome lock
+
+Adversarial layout audit of Kal-Voe/Plot at `cursor/stencil-fit-zoom-drop-c6c1` (PR 16 head, `f507892`). Kept here as the score Pass 2 is measured against.
+
+### Scores
+
+| Pillar | Score | Why |
+| --- | ---: | --- |
+| Copywriting | 2 | Trade words are right (Sheet, Underlay, Issue, PLT). Then they get used as chrome. The banner is a save log. The header shows a jobs-root path. The hint under the desk is a novel of desktop shortcuts, including on a phone. |
+| Visuals | 2 | The paper is a postage stamp in a sea of beige rails and button rows. Nothing in the layout says "this rectangle is the work." |
+| Color | 2 | Navy header and tan rails are coherent. Every button is the same accent, so nothing is primary. The green banner is a status strip, not a success. |
+| Typography | 2 | Almost every label is 0.78rem uppercase. Segoe in chrome, Times in Notes, Arial Narrow in Patching. Keyboard glyphs sit inside the tool buttons. |
+| Spacing | 1 | This is the break. Tools wrap to three rows. Layers show 3 of 12. Sections are a 54px window on a 371px list. The desk gets what is left, which is not enough. |
+| Experience Design | 1 | Isaiah's complaint is the product. Empty Project and every phone screen force document scroll. Schedules unmount the desk. To reach a Block on a phone you scroll the Sheet off the screen. |
+
+**Overall: 10 / 24**
+
+### Desktop 1440×900 (Pass 1)
+
+| Screen | scroll | overflow | desk h | paper in desk | zoom | notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| Landing | 1440×900 | none | none | none | — | Fits. No desk yet. |
+| Project, no Sheet | 1440×1143 | Y | 352 | none | — | Desk starts at y=767. 219px of it is below the fold. |
+| Sheet B | 1440×900 | none | 384 | 501×334 | 0.145 | Page lock works. Paper is a stamp. Tools wrap 3 rows. |
+| Circle tool | 1440×900 | none | 354 | 501×329 | 0.145 | Extra construction row steals 30px more. |
+| Notes | 1440×900 | none | 358 | 501×333 | 0.145 | Notes tools join the wrap. |
+| Camera Schedule | 1440×900 | none | **none** | none | — | Desk unmounted. |
+| Patching Schedule | 1440×900 | none | **none** | none | — | Table wrap is 873px, table is 928px. Horizontal scroll. |
+| Print | 1440×900 | none | 384 | 740×378 | 0.513 | Issue / Cancel stay on screen. Dialog is 648px tall. |
+
+Chrome above the desk on Sheet B: **471px**. Two left rails take **504px**.
+
+### Phone 390×844 (Pass 1)
+
+| Screen | scroll | overflow | desk h | paper in desk | zoom | notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| Landing | 390×844 | none | none | none | — | Top bar is 89px. Banner is 59px. Print wraps under the title. |
+| Project, no Sheet | 390×**2608** | Y | 354 | none | — | Desk at y=2236. Not on screen. |
+| Sheet B | 390×**2260** | Y | 490 | 311×207 | **0.090** | Page scroll. Paper is 207px tall. Tools wrap 3 rows. |
+| Notes | 390×2371 | Y | 490 | 311×207 | 0.090 | Tools wrap **4 rows** (322px). |
+| Camera Schedule | 390×1999 | Y | **none** | none | — | Desk gone. |
+| Patching Schedule | 390×2007 | Y | **none** | none | — | Table is **768×187** inside a **333×187** wrap. |
+| Print | 390×2276 | Y | 490 | 352×355 | 0.304 | Dialog 356×741, content 925. Footer covers Margins. |
+
+The eight fixes from that pass are what KAL-479 implemented. Pass 2 scores the result.
