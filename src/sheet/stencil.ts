@@ -260,6 +260,10 @@ function startBlockDrag(input: {
       input.onDropRejected("Drop the Device in the Viewport, not on the title block");
       return;
     }
+    if (target === "notes") {
+      input.onDropRejected("Drop the Device in the Viewport, not on Notes");
+      return;
+    }
     if (target !== "viewport" || !viewport) {
       if (target === "pick") {
         input.onPickBlock(input.pendingBlockId === input.blockId ? null : input.blockId);
@@ -297,6 +301,7 @@ function dropTargetAt(clientX: number, clientY: number, startX: number, startY: 
     viewport: clientRectOf(document.querySelector("[data-viewport]")),
     titleBlock: clientRectOf(document.querySelector("[data-title-block]")),
     unplaced: clientRectOf(document.querySelector("[data-unplaced-well]")),
+    notes: clientRectOf(document.querySelector("[data-notes-frame]")),
   });
 }
 

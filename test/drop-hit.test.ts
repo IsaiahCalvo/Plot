@@ -2,7 +2,14 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { applyAction, createProject, openPlot, savePlot, unplacedDevices } from "../src/document/index.ts";
+import {
+  applyAction,
+  createProject,
+  DEFAULT_NOTES_FRAME,
+  openPlot,
+  savePlot,
+  unplacedDevices,
+} from "../src/document/index.ts";
 import { viewportBoxInches } from "../src/document/sheet.ts";
 import { fitZoom, PX_PER_IN } from "../src/sheet/camera.ts";
 import {
@@ -78,6 +85,7 @@ describe("stencil drop hit at sheet-fit zoom", () => {
         viewport: scene.viewport,
         titleBlock: scene.titleBlock,
         unplaced: null,
+        notes: null,
       }),
     ).toBe("viewport");
 
@@ -130,6 +138,7 @@ describe("stencil drop hit at sheet-fit zoom", () => {
       viewport: scene.viewport,
       titleBlock: scene.titleBlock,
       unplaced: null,
+      notes: null,
     });
     expect(miss).toBe("miss");
     expect(pointInClientRect(scene.viewport, scene.viewport.left - 40, scene.viewport.top + 20)).toBe(false);
@@ -142,6 +151,7 @@ describe("stencil drop hit at sheet-fit zoom", () => {
       viewport: scene.viewport,
       titleBlock: scene.titleBlock,
       unplaced: null,
+      notes: null,
     });
     expect(title).toBe("title-block");
 
@@ -153,6 +163,7 @@ describe("stencil drop hit at sheet-fit zoom", () => {
       viewport: scene.viewport,
       titleBlock: scene.titleBlock,
       unplaced: null,
+      notes: null,
     });
     expect(pick).toBe("pick");
   });
@@ -176,6 +187,7 @@ describe("stencil drop hit at sheet-fit zoom", () => {
         viewport: scene.viewport,
         titleBlock: scene.titleBlock,
         unplaced: overlappingWell,
+        notes: null,
       }),
     ).toBe("viewport");
     expect(
@@ -192,8 +204,50 @@ describe("stencil drop hit at sheet-fit zoom", () => {
         },
         titleBlock: scene.titleBlock,
         unplaced: overlappingWell,
+        notes: null,
       }),
     ).toBe("unplaced");
+  });
+
+  it("does not treat a drop on the Notes frame as the Viewport", () => {
+    const scene = fitViewportRect({ viewWidth: 1100, viewHeight: 720, paperLeft: 280, paperTop: 90 });
+    const notes = {
+      left: 280 + DEFAULT_NOTES_FRAME.xIn * PX_PER_IN * scene.zoom,
+      top: 90 + DEFAULT_NOTES_FRAME.yIn * PX_PER_IN * scene.zoom,
+      right: 280 + (DEFAULT_NOTES_FRAME.xIn + DEFAULT_NOTES_FRAME.widthIn) * PX_PER_IN * scene.zoom,
+      bottom: 90 + (DEFAULT_NOTES_FRAME.yIn + DEFAULT_NOTES_FRAME.heightIn) * PX_PER_IN * scene.zoom,
+    };
+    const notesX = (notes.left + notes.right) / 2;
+    const notesY = (notes.top + notes.bottom) / 2;
+    expect(pointInClientRect(scene.viewport, notesX, notesY)).toBe(true);
+    expect(
+      stencilDropTarget({
+        clientX: notesX,
+        clientY: notesY,
+        startX: 40,
+        startY: 120,
+        viewport: scene.viewport,
+        titleBlock: scene.titleBlock,
+        unplaced: null,
+        notes,
+      }),
+    ).toBe("notes");
+
+    const centerX = (scene.viewport.left + scene.viewport.right) / 2;
+    const centerY = (scene.viewport.top + scene.viewport.bottom) / 2;
+    expect(pointInClientRect(notes, centerX, centerY)).toBe(false);
+    expect(
+      stencilDropTarget({
+        clientX: centerX,
+        clientY: centerY,
+        startX: 40,
+        startY: 120,
+        viewport: scene.viewport,
+        titleBlock: scene.titleBlock,
+        unplaced: null,
+        notes,
+      }),
+    ).toBe("viewport");
   });
 
   it("keeps a Schedule Unplaced Device off the plan after open and save", () => {

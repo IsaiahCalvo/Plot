@@ -17,7 +17,7 @@ export type ViewportBox = {
   readonly h: number;
 };
 
-export type StencilDropTarget = "unplaced" | "viewport" | "title-block" | "pick" | "miss";
+export type StencilDropTarget = "unplaced" | "viewport" | "title-block" | "notes" | "pick" | "miss";
 
 export const STENCIL_PICK_SLOP_PX = 8;
 
@@ -41,8 +41,12 @@ export function stencilDropTarget(input: {
   viewport: ClientRect | null;
   titleBlock: ClientRect | null;
   unplaced: ClientRect | null;
+  notes: ClientRect | null;
   pickSlopPx?: number;
 }): StencilDropTarget {
+  if (input.notes && pointInClientRect(input.notes, input.clientX, input.clientY)) {
+    return "notes";
+  }
   if (input.viewport && pointInClientRect(input.viewport, input.clientX, input.clientY)) {
     return "viewport";
   }
