@@ -2866,6 +2866,7 @@ async function openExisting(relativePath: string): Promise<void> {
     });
     state.document = opened.document;
     state.openPath = opened.path;
+    state.jobFolder = jobFolderFromRelativePath(opened.path);
     state.projectName = opened.document.project.name;
     state.renameName = opened.document.project.name;
     const stillThere = state.selectedSheetId ? findSheet(opened.document, state.selectedSheetId) : undefined;
@@ -2942,6 +2943,11 @@ async function refreshAllPlots(input?: { quiet?: boolean }): Promise<void> {
 function fileNameFromRelativePath(relativePath: string): string {
   const parts = relativePath.split(/[/\\]/);
   return parts[parts.length - 1] ?? relativePath;
+}
+
+function jobFolderFromRelativePath(relativePath: string): string {
+  const parts = relativePath.split(/[/\\]/);
+  return parts.length > 1 ? (parts[0] ?? "") : "";
 }
 
 function escapeHtml(value: string): string {
