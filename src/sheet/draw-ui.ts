@@ -133,7 +133,7 @@ export function renderDrawToolsHtml(input: {
   menuOpen?: boolean;
 }): string {
   const btn = (tool: DeskTool, label: string, key?: string) =>
-    `<button type="button" class="${input.tool === tool ? "" : "secondary"}" data-desk-tool="${tool}" aria-pressed="${input.tool === tool ? "true" : "false"}">${label}${key ? ` <kbd>${key}</kbd>` : ""}</button>`;
+    `<button type="button" class="${input.tool === tool ? "" : "secondary"}" data-desk-tool="${tool}" aria-pressed="${input.tool === tool ? "true" : "false"}"${key ? ` title="${label} (${key})"` : ""}>${label}</button>`;
   const drawActive = isDrawTool(input.tool);
   const constructions =
     input.tool === "circle"

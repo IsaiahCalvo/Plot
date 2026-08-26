@@ -184,8 +184,22 @@ async function api<T extends object>(url: string, init?: RequestInit): Promise<T
   return body as T;
 }
 
+function closeChromeMenus(): void {
+  state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
+}
+
+function statusCopy(message: string, kind: "ok" | "error"): string {
+  if (kind === "ok" && message === "Back to Sheets") {
+    return "";
+  }
+  if (kind === "ok" && /[/\\]/.test(message)) {
+    return message.replace(/\s+\S*[/\\]\S*/g, "").replace(/\s+·\s*$/g, "").trim() || "Saved";
+  }
+  return message;
+}
+
 function setStatus(message: string, kind: "ok" | "error" = "ok"): void {
-  state.status = message;
+  state.status = statusCopy(message, kind);
   state.statusKind = kind;
   if (statusClearTimer !== undefined) {
     window.clearTimeout(statusClearTimer);
@@ -206,7 +220,7 @@ function selectedSheet() {
 function openSheet(id: string): void {
   state.selectedSheetId = id;
   state.focus = "sheet";
-  state.chrome = { ...state.chrome, sheets: false };
+  closeChromeMenus();
   if (state.document?.scheduleView) {
     state.document = applyAction({
       document: state.document,
@@ -308,8 +322,8 @@ function render(): void {
                <button type="button" class="secondary" id="save-plot" ${state.busy ? "disabled" : ""}>Save</button>
              </div>
            </form>
-           <h2>Job folder</h2>
-           ${jobForm}
+           <h2>Open</h2>
+           <ul class="plots">${plotItems || `<li class="empty-note">No PLTs listed yet</li>`}</ul>
          </div>
        </div>`
     : "";
@@ -407,6 +421,7 @@ function bind(): void {
     void persistOpen("Saved");
   });
   document.querySelector("#print-set")?.addEventListener("click", () => {
+    closeChromeMenus();
     openPrintPrompt();
   });
   if (state.printPrompt) {
@@ -817,6 +832,7 @@ function bind(): void {
   });
 
   document.querySelector("[data-duplicate-sheet]")?.addEventListener("click", () => {
+    closeChromeMenus();
     openDuplicatePrompt();
   });
   const duplicateFloor = document.querySelector("[data-duplicate-floor]");
@@ -881,7 +897,7 @@ async function persistOpen(okPrefix: string): Promise<PlotResponse | null> {
   state.document = saved.document;
   state.openPath = saved.path;
   writeSession();
-  setStatus(`${okPrefix} ${saved.path}`);
+  setStatus(okPrefix);
   return saved;
 }
 
@@ -1227,9 +1243,10 @@ async function addSheet(section: SectionLetter): Promise<void> {
     state.selectedDeviceId = null;
     state.pendingMarkerNoteId = null;
     state.focus = "sheet";
+    closeChromeMenus();
     writeSession();
     await persistOpen("Saved");
-    setStatus(created ? `Sheet ${created.id} on the desk` : "Sheet created");
+    setStatus(created ? `Sheet ${created.id}` : "Sheet created");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not add a Sheet", "error");
   } finally {
@@ -1368,7 +1385,7 @@ async function closeSchedule(): Promise<void> {
       document: state.document,
       action: { type: "closeSchedule" },
     });
-    setStatus("Back to Sheets");
+    setStatus("");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not close that Schedule", "error");
   }
@@ -2716,7 +2733,7 @@ async function createAndSave(): Promise<void> {
     state.projectName = saved.document.project.name;
     state.renameName = saved.document.project.name;
     writeSession();
-    setStatus(`Saved ${saved.path}`);
+    setStatus("Saved");
     await refreshJobs();
     await refreshPlots({ quiet: true });
   } catch (error) {
@@ -2803,7 +2820,7 @@ async function openExisting(relativePath: string): Promise<void> {
     state.deletePromptId = null;
     state.focus = "sheet";
     writeSession();
-    setStatus(`Opened ${opened.path}`);
+    setStatus("Opened");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Open failed", "error");
   } finally {

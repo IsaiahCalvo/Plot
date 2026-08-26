@@ -3,9 +3,9 @@ import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScaleApplyScop
 import type { ArcConstruction, CircleConstruction, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
 import { formatDrawingScale, pageScaleOf, paperDistanceInches, parseWorldInches, underlayToViewport } from "../document/scale.ts";
-import { PX_PER_IN, centerScroll, contentPointUnderPointer, fitZoom, nextWheelZoom, scrollToKeepContentPoint } from "./camera.ts";
+import { PX_PER_IN, centerScroll, contentPointUnderPointer, fillZoom, fitZoom, nextWheelZoom, scrollToKeepContentPoint } from "./camera.ts";
 import { clampViewportInches, clientToViewportInches } from "./drop-hit.ts";
-import { CHROME_CLOSED, renderMoreMenuHtml, renderScheduleMenuHtml, renderSheetPickerHtml, type ChromeOpen } from "./chrome-ui.ts";
+import { CHROME_CLOSED, TOOL_OVERFLOW_MAX_WIDTH, renderMoreMenuHtml, renderScheduleMenuHtml, renderSheetPickerHtml, type ChromeOpen } from "./chrome-ui.ts";
 import { bindLayersPanel, renderLayersPanelHtml } from "./layers-panel.ts";
 import {
   addDrawPoint,
@@ -135,24 +135,7 @@ export function renderDeskHtml(input: {
     focus: input.focus,
   });
   const drawLine = isDrawTool(tool) ? drawHint(tool, currentDrawSession()?.points.length ?? 0) : "";
-  const focusHint =
-    tool === "erase" || tool === "trim"
-      ? pickHint(tool, false)
-      : drawLine
-        ? drawLine
-        : pendingMarker
-          ? notesLine
-          : pickHint(tool, false) ||
-            notesLine ||
-            (input.focus === "viewport"
-              ? isPatchingSheet(input.sheet)
-                ? "Patching Schedule · IP Devices only · 10 pt Arial Narrow · Esc returns to the Sheet"
-                : calibrateHint(input.sheet)
-              : input.focus === "titleBlock"
-                ? "Title block · Esc returns to the Sheet"
-                : isPatchingSheet(input.sheet)
-                  ? "Patching Schedule Sheet · Ctrl+wheel zoom · Wheel scroll · Space pan · Ctrl+0 fit"
-                  : "Sheet · Drop a Block from the Stencil · Add Notes · Ctrl+wheel zoom · Wheel scroll · Space pan · Ctrl+0 fit");
+  const focusHint = drawLine || (pendingMarker ? notesLine : "") || (tool === "select" ? "" : pickHint(tool, false));
 
   return `
     <div class="desk-stack">
@@ -590,13 +573,17 @@ export function bindDesk(input: {
     const viewH = desk.clientHeight;
     const contentW = (box ? box.w : sheet.template.paper.widthIn) * PX_PER_IN;
     const contentH = (box ? box.h : sheet.template.paper.heightIn) * PX_PER_IN;
-    const zoom = fitZoom({
-      contentWidth: contentW,
-      contentHeight: contentH,
-      viewWidth: viewW,
-      viewHeight: viewH,
-      padding: box ? 32 : 48,
-    });
+    const phone = typeof window !== "undefined" && window.innerWidth <= TOOL_OVERFLOW_MAX_WIDTH;
+    const fillPaper = phone && !box;
+    const zoom = fillPaper
+      ? fillZoom({ contentHeight: contentH, viewHeight: viewH, padding: 16 })
+      : fitZoom({
+          contentWidth: contentW,
+          contentHeight: contentH,
+          viewWidth: viewW,
+          viewHeight: viewH,
+          padding: box ? 32 : 48,
+        });
     const slotW = sheet.template.paper.widthIn * PX_PER_IN * zoom;
     const slotH = sheet.template.paper.heightIn * PX_PER_IN * zoom;
     paper.style.transform = `scale(${zoom})`;
@@ -615,7 +602,12 @@ export function bindDesk(input: {
       originX: targetX,
       originY: targetY,
     });
-    camera = { zoom, scrollLeft: centered.scrollLeft, scrollTop: centered.scrollTop, fitted: true };
+    camera = {
+      zoom,
+      scrollLeft: fillPaper ? placed.x - 8 : centered.scrollLeft,
+      scrollTop: centered.scrollTop,
+      fitted: true,
+    };
     applyCamera();
   };
 

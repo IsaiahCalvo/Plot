@@ -62,6 +62,8 @@ describe("desk chrome", () => {
     expect(overflow).toContain("data-desk-tool=\"trim\"");
     expect(overflow).toContain("data-group-pick");
     expect(overflow).not.toContain("data-desk-tool=\"select\"");
+    expect(overflow).not.toContain("<kbd>");
+    expect(overflow).toContain("title=\"Erase (E)\"");
     expect(more).toContain("data-toggle-chrome=\"more\"");
     expect(more).toContain("data-desk-tool=\"erase\"");
     expect(isChromeMenu("more")).toBe(true);
@@ -91,12 +93,14 @@ describe("desk chrome", () => {
     expect(html).toContain("notes-popover");
   });
 
-  it("labels Close on the Stencil", () => {
+  it("labels Close on the Stencil and keeps Unplaced off the Block rows", () => {
     const document = createProject({ name: "Stencil Job" });
     const html = renderStencilHtml({ document, pendingBlockId: null, selectedDeviceId: null });
     expect(html).toContain(">Close<");
     expect(html).toContain("data-toggle-chrome=\"stencil\"");
     expect(html).toContain("stencil-close");
+    expect(html).toContain("data-unplaced-well");
+    expect(html).not.toContain("stencil-unplaced");
   });
 
   it("puts Patching table style behind Advanced and names the dialog Issue", () => {

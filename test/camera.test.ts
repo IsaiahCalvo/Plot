@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   clampZoom,
   contentPointUnderPointer,
+  fillZoom,
   fitZoom,
   MAX_ZOOM,
   MIN_ZOOM,
@@ -56,5 +57,15 @@ describe("cursor-centric Sheet zoom", () => {
         viewHeight: 500,
       }),
     ).toBeLessThan(1);
+    const filled = fillZoom({ contentHeight: 24 * 96, viewHeight: 728, padding: 16 });
+    const fitted = fitZoom({
+      contentWidth: 36 * 96,
+      contentHeight: 24 * 96,
+      viewWidth: 369,
+      viewHeight: 728,
+      padding: 48,
+    });
+    expect(filled).toBeGreaterThan(fitted);
+    expect(24 * 96 * filled).toBeGreaterThan(500);
   });
 });

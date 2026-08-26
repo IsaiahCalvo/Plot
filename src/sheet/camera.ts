@@ -71,6 +71,19 @@ export function fitZoom(input: {
   return clampZoom(Math.min(availW / input.contentWidth, availH / input.contentHeight));
 }
 
+export function fillZoom(input: {
+  contentHeight: number;
+  viewHeight: number;
+  padding?: number;
+}): number {
+  const padding = input.padding ?? 16;
+  const availH = Math.max(80, input.viewHeight - padding);
+  if (input.contentHeight <= 0) {
+    return 1;
+  }
+  return clampZoom(availH / input.contentHeight);
+}
+
 export function centerScroll(input: {
   contentWidth: number;
   contentHeight: number;

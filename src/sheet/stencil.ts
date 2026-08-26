@@ -77,7 +77,6 @@ function blockHtml(document: PlotDocument, block: Block, pendingBlockId: string 
         <span class="stencil-name">${escapeAttr(block.name)}</span>
         <span class="stencil-series">${escapeAttr(series?.name ?? "")}${category && series && category.seriesIds.length > 1 ? ` · ${escapeAttr(category.name)}` : ""}</span>
       </button>
-      <button type="button" class="secondary stencil-unplaced" data-unplaced-block="${escapeAttr(block.id)}">Unplaced</button>
     </div>`;
 }
 

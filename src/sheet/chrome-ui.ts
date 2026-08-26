@@ -205,13 +205,11 @@ export function fitSheetTools(
     if (addSheet) {
       addSheet.hidden = true;
     }
-    if (overflows(row)) {
-      if (prev) {
-        prev.hidden = true;
-      }
-      if (next) {
-        next.hidden = true;
-      }
+    if (prev) {
+      prev.hidden = true;
+    }
+    if (next) {
+      next.hidden = true;
     }
     return true;
   }

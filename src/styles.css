@@ -245,9 +245,9 @@ body,
 .stencil-cat h3,
 .unplaced h3 {
   margin: 0 0 0.4rem;
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 0.78rem;
+  text-transform: none;
+  letter-spacing: 0.02em;
   color: var(--muted);
   display: flex;
   flex-wrap: wrap;
@@ -262,7 +262,7 @@ body,
 
 .stencil-item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.3rem;
   align-items: stretch;
 }
@@ -784,13 +784,14 @@ body,
 .app.has-sheet .layers-panel {
   max-height: min(22rem, calc(100dvh - 6rem));
   flex: 0 0 auto;
+  min-width: 16rem;
 }
 
 .layers-panel h3 {
   margin: 0 0 0.15rem;
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 0.82rem;
+  text-transform: none;
+  letter-spacing: 0.02em;
   color: var(--muted);
 }
 
@@ -803,8 +804,8 @@ body,
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.18rem 0.45rem;
+  grid-template-columns: 1fr;
+  gap: 0.18rem;
   min-width: 0;
 }
 
@@ -829,7 +830,7 @@ body,
 
 .layer-hide,
 .layer-lock {
-  min-width: 4.4rem;
+  min-width: 3.6rem;
   padding: 0.2rem 0.4rem;
 }
 
@@ -1447,9 +1448,9 @@ body,
 }
 
 h2 {
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-size: 0.82rem;
+  text-transform: none;
+  letter-spacing: 0.02em;
   margin: 0 0 0.7rem;
   color: var(--muted);
 }
