@@ -65,8 +65,10 @@ import {
   clearPortaledPopovers,
   isChromeMenu,
   layoutSheetChrome,
+  renderCreateProjectDialogHtml,
   renderFileMenuHtml,
   renderLandingDeskHtml,
+  renderOpenPlotsDialogHtml,
   sheetNeighbors,
   toggleChrome,
   type ChromeOpen,
@@ -74,7 +76,8 @@ import {
 
 type JobsRootResponse = { jobsRoot: string };
 type JobsResponse = { jobFolders: string[] };
-type PlotsResponse = { plots: { name: string; path: string }[] };
+type PlotsResponse = { plots: { name: string; path: string; jobFolder?: string }[] };
+type FileDialog = "create" | "open" | null;
 type PlotResponse = { document: PlotDocument; path: string };
 type ErrorResponse = { error: string };
 
@@ -88,7 +91,8 @@ type AppState = {
   selectedSheetId: string | null;
   focus: DeskFocus;
   jobFolders: string[];
-  plots: { name: string; path: string }[];
+  plots: { name: string; path: string; jobFolder?: string }[];
+  fileDialog: FileDialog;
   status: string;
   statusKind: "ok" | "error";
   jobError: string;
@@ -128,6 +132,7 @@ const state: AppState = {
   focus: "sheet",
   jobFolders: [],
   plots: [],
+  fileDialog: null,
   status: "",
   statusKind: "ok",
   jobError: "",
@@ -246,20 +251,15 @@ function render(): void {
   const toast = state.status
     ? `<p class="toast" data-kind="${state.statusKind}" role="status">${escapeHtml(state.status)}</p>`
     : "";
-  const fileHtml = renderFileMenuHtml({
-    open: state.chrome.file,
-    hasProject: Boolean(state.document),
-    projectName: state.document?.project.name ?? state.projectName,
-    jobFolder: state.jobFolder,
-    jobFolders: state.jobFolders,
-    renameName: state.renameName,
-    jobError: state.jobError,
-    nameError: state.nameError,
-    renameError: state.renameError,
-    plots: state.plots,
-    openPath: state.openPath,
-    busy: state.busy,
-  });
+  const fileHtml = state.document
+    ? renderFileMenuHtml({
+        open: state.chrome.file,
+        projectName: state.document.project.name,
+        renameName: state.renameName,
+        renameError: state.renameError,
+        busy: state.busy,
+      })
+    : "";
   const desk = state.document
     ? renderDeskHtml({
         document: state.document,
@@ -279,7 +279,26 @@ function render(): void {
         fileHtml,
         toast,
       })
-    : renderLandingDeskHtml({ fileHtml, toast });
+    : renderLandingDeskHtml({ toast });
+  const createDialog =
+    state.fileDialog === "create"
+      ? renderCreateProjectDialogHtml({
+          jobFolder: state.jobFolder,
+          projectName: state.projectName,
+          jobFolders: state.jobFolders,
+          jobError: state.jobError,
+          nameError: state.nameError,
+          busy: state.busy,
+        })
+      : "";
+  const openDialog =
+    state.fileDialog === "open"
+      ? renderOpenPlotsDialogHtml({
+          plots: state.plots,
+          openPath: state.openPath,
+          busy: state.busy,
+        })
+      : "";
   const stencil =
     state.document
       ? renderStencilHtml({
@@ -315,6 +334,8 @@ function render(): void {
       ${stencil}
       ${state.chrome.stencil ? `<button type="button" class="stencil-backdrop" data-toggle-chrome="stencil" aria-label="Close Stencil"></button>` : ""}
       ${scheduleDock}
+      ${createDialog}
+      ${openDialog}
       ${deleteDialog}
       ${duplicateDialog}
       ${printDialog}
@@ -354,24 +375,30 @@ function bind(): void {
     event.preventDefault();
     void createAndSave();
   });
-  document.querySelector("#list-plots")?.addEventListener("click", () => {
-    void refreshPlots();
-  });
   document.querySelector("[data-empty-create]")?.addEventListener("click", () => {
-    if (!state.chrome.file) {
-      state.chrome = toggleChrome(CHROME_CLOSED, "file");
-      render();
-      document.querySelector<HTMLInputElement>("#job-folder")?.focus();
-      return;
-    }
-    void createAndSave();
+    openCreateDialog();
   });
   document.querySelector("[data-empty-open]")?.addEventListener("click", () => {
-    if (!state.chrome.file) {
-      state.chrome = toggleChrome(CHROME_CLOSED, "file");
-      render();
+    void openPlotsDialog();
+  });
+  document.querySelector("[data-open-another]")?.addEventListener("click", () => {
+    void openPlotsDialog();
+  });
+  document.querySelector("[data-create-cancel]")?.addEventListener("click", () => {
+    closeFileDialog();
+  });
+  document.querySelector("[data-open-cancel]")?.addEventListener("click", () => {
+    closeFileDialog();
+  });
+  document.querySelector("[data-create-dialog]")?.addEventListener("click", (event) => {
+    if (event.target instanceof HTMLElement && event.target.dataset.createDialog !== undefined) {
+      closeFileDialog();
     }
-    void refreshPlots();
+  });
+  document.querySelector("[data-open-dialog]")?.addEventListener("click", (event) => {
+    if (event.target instanceof HTMLElement && event.target.dataset.openDialog !== undefined) {
+      closeFileDialog();
+    }
   });
   document.querySelector("#rename-form")?.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -2522,6 +2549,11 @@ function bindGlobalKeys(): void {
       closeDuplicatePrompt();
       return;
     }
+    if (event.key === "Escape" && state.fileDialog) {
+      event.preventDefault();
+      closeFileDialog();
+      return;
+    }
     if (event.key === "Escape" && state.printPrompt) {
       event.preventDefault();
       closePrintPrompt();
@@ -2699,9 +2731,10 @@ async function createAndSave(): Promise<void> {
     state.renameName = saved.document.project.name;
     writeSession();
     closeChromeMenus();
+    state.fileDialog = null;
     setStatus("Saved");
     await refreshJobs();
-    await refreshPlots({ quiet: true });
+    await refreshAllPlots({ quiet: true });
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Create failed", "error");
   } finally {
@@ -2787,6 +2820,7 @@ async function openExisting(relativePath: string): Promise<void> {
     state.focus = "sheet";
     writeSession();
     closeChromeMenus();
+    state.fileDialog = null;
     setStatus("Opened");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Open failed", "error");
@@ -2801,31 +2835,45 @@ async function refreshJobs(): Promise<void> {
   state.jobFolders = jobs.jobFolders;
 }
 
-async function refreshPlots(input?: { quiet?: boolean }): Promise<void> {
-  if (state.jobFolder.trim().length === 0) {
-    state.plots = [];
-    state.jobError = "Job folder is required";
-    setStatus("Enter a job folder to list PLTs", "error");
-    render();
+function openCreateDialog(): void {
+  closeChromeMenus();
+  state.fileDialog = "create";
+  state.jobError = "";
+  state.nameError = "";
+  render();
+  document.querySelector<HTMLInputElement>("#job-folder")?.focus();
+}
+
+async function openPlotsDialog(): Promise<void> {
+  closeChromeMenus();
+  state.fileDialog = "open";
+  await refreshAllPlots();
+}
+
+function closeFileDialog(): void {
+  if (!state.fileDialog) {
     return;
   }
+  state.fileDialog = null;
+  render();
+}
+
+async function refreshAllPlots(input?: { quiet?: boolean }): Promise<void> {
   try {
-    validatePlotName(state.jobFolder, "Job folder");
+    const listed = await api<PlotsResponse>("/api/plots");
+    state.plots = listed.plots;
+    if (!input?.quiet) {
+      setStatus(
+        listed.plots.length === 0
+          ? "No PLTs yet"
+          : `${listed.plots.length} PLT${listed.plots.length === 1 ? "" : "s"}`,
+      );
+    }
   } catch (error) {
     state.plots = [];
-    state.jobError = error instanceof Error ? error.message : "Job folder is invalid";
-    setStatus(state.jobError, "error");
-    render();
-    return;
-  }
-  const listed = await api<PlotsResponse>(`/api/jobs/${encodeURIComponent(state.jobFolder)}/plots`);
-  state.plots = listed.plots;
-  if (!input?.quiet) {
-    setStatus(
-      listed.plots.length === 0
-        ? `No PLTs in ${state.jobFolder}`
-        : `${listed.plots.length} PLT${listed.plots.length === 1 ? "" : "s"} in ${state.jobFolder}`,
-    );
+    if (!input?.quiet) {
+      setStatus(error instanceof Error ? error.message : "Could not list PLTs", "error");
+    }
   }
   render();
 }
@@ -2859,9 +2907,7 @@ async function boot(): Promise<void> {
     const root = await api<JobsRootResponse>("/api/jobs-root");
     state.jobsRoot = root.jobsRoot;
     await refreshJobs();
-    if (state.jobFolder) {
-      await refreshPlots({ quiet: true });
-    }
+    await refreshAllPlots({ quiet: true });
     if (saved.openPath) {
       await openExisting(saved.openPath);
       return;

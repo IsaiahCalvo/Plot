@@ -4,11 +4,13 @@ import { applyAction, createProject } from "../src/document/index.ts";
 import {
   CHROME_CLOSED,
   isChromeMenu,
+  renderCreateProjectDialogHtml,
   renderDeskHudHtml,
   renderEmptyDeskActionsHtml,
   renderFileMenuHtml,
   renderLandingDeskHtml,
   renderMoreMenuHtml,
+  renderOpenPlotsDialogHtml,
   renderScheduleMenuHtml,
   renderSheetPickerHtml,
   renderSheetTabsHtml,
@@ -24,16 +26,9 @@ import { renderStencilHtml } from "../src/sheet/stencil.ts";
 function fileHtml(open = true): string {
   return renderFileMenuHtml({
     open,
-    hasProject: false,
-    projectName: "",
-    jobFolder: "",
-    jobFolders: [],
-    renameName: "",
-    jobError: "",
-    nameError: "",
+    projectName: "Desk Job",
+    renameName: "Desk Job",
     renameError: "",
-    plots: [],
-    openPath: null,
     busy: false,
   });
 }
@@ -165,22 +160,59 @@ describe("desk chrome", () => {
     expect(html.indexOf("print-advanced")).toBeLessThan(html.indexOf("print-footer"));
   });
 
-  it("lands on an empty desk plus File, not a Job-folder page", () => {
-    const html = renderLandingDeskHtml({ fileHtml: fileHtml() });
+  it("lands on Create Project and Open, with no File on the empty desk", () => {
+    const html = renderLandingDeskHtml();
     expect(html).toContain("data-desk=\"empty\"");
     expect(html).toContain("data-desk-hud");
-    expect(html).toContain(">File<");
+    expect(html).toContain(">Plot<");
     expect(html).toContain(">Create Project<");
-    expect(html).toContain(">Create<");
     expect(html).toContain(">Open<");
     expect(html).toContain("data-empty-create");
     expect(html).toContain("data-empty-open");
     expect(html).toContain("desk-paper-ghost");
+    expect(html).not.toContain(">File<");
+    expect(html).not.toContain("data-toggle-chrome=\"file\"");
+    expect(html).not.toContain("id=\"create-form\"");
     expect(html).not.toContain("Empty desk. File creates or opens a Project.");
     expect(html).not.toContain("File creates or opens");
     expect(html).not.toContain("class=\"drawer\"");
     expect(html).not.toContain("class=\"layout");
     expect(html).not.toContain("class=\"lede\"");
+  });
+
+  it("opens Create Project as its own dialog, not the File popover", () => {
+    const html = renderCreateProjectDialogHtml({
+      jobFolder: "Adelphi",
+      projectName: "Security",
+      jobFolders: ["Adelphi"],
+      jobError: "",
+      nameError: "",
+      busy: false,
+    });
+    expect(html).toContain("data-create-dialog");
+    expect(html).toContain("id=\"create-project-title\">Create Project<");
+    expect(html).toContain("Job folder");
+    expect(html).toContain("Project name");
+    expect(html).toContain("id=\"create\"");
+    expect(html).toContain(">Create<");
+    expect(html).not.toContain("file-popover");
+    expect(html).not.toContain("data-toggle-chrome=\"file\"");
+    expect(html).not.toContain(">Open another<");
+  });
+
+  it("opens Open as its own PLT list, not the Create dialog", () => {
+    const html = renderOpenPlotsDialogHtml({
+      plots: [{ name: "Security.plt", path: "Adelphi/Security.plt", jobFolder: "Adelphi" }],
+      openPath: null,
+      busy: false,
+    });
+    expect(html).toContain("data-open-dialog");
+    expect(html).toContain("id=\"open-plots-title\">Open<");
+    expect(html).toContain("Adelphi · Security.plt");
+    expect(html).toContain("data-open-path=\"Adelphi/Security.plt\"");
+    expect(html).not.toContain("id=\"create-form\"");
+    expect(html).not.toContain("Job folder");
+    expect(html).not.toContain("file-popover");
   });
 
   it("puts Add Sheet on a Project with no Sheets", () => {
@@ -223,26 +255,35 @@ describe("desk chrome", () => {
     expect(html).toContain("data-desk-tool=\"erase\"");
   });
 
-  it("File names Create, Open, Rename, and Save", () => {
+  it("keeps File off the empty-desk HUD even if a File menu is passed", () => {
+    const html = renderDeskHudHtml({
+      hasProject: false,
+      stencilOpen: false,
+      fileHtml: fileHtml(false),
+      moreOpen: false,
+    });
+    expect(html).toContain(">Plot<");
+    expect(html).not.toContain(">File<");
+    expect(html).not.toContain("data-file-menu");
+  });
+
+  it("File after a Project is Save, Rename, Issue, and Open another", () => {
     const html = renderFileMenuHtml({
       open: true,
-      hasProject: true,
       projectName: "Desk Job",
-      jobFolder: "Desk",
-      jobFolders: ["Desk"],
       renameName: "Desk Job",
-      jobError: "",
-      nameError: "",
       renameError: "",
-      plots: [],
-      openPath: "Desk/Desk Job.plt",
       busy: false,
     });
-    expect(html).toContain(">Create<");
-    expect(html).toContain(">Open<");
     expect(html).toContain(">Rename<");
     expect(html).toContain(">Save<");
+    expect(html).toContain(">Open another<");
     expect(html).toContain("id=\"print-set\"");
+    expect(html).not.toContain("id=\"create-form\"");
+    expect(html).not.toContain(">Create Project<");
+    expect(html).not.toContain("Job folder");
+    expect(html).not.toContain("id=\"list-plots\"");
+    expect(html).not.toContain("class=\"plots\"");
   });
 
   it("Layers is a compact name / eye / lock palette", () => {

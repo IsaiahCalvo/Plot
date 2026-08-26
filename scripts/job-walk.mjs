@@ -262,16 +262,24 @@ async function walkViewport(browser, viewport) {
   await assertNoPageScroll(page, viewport.name, "1 empty desk");
 
   // --- 1. Empty desk / Create / Open / bad names / two PLTs / rename / save / refresh ---
+  const fileOnEmpty = await page.locator('[data-toggle-chrome="file"]').count();
+  record({
+    viewport: viewport.name,
+    step: "1 empty desk",
+    clicked: "File on empty desk",
+    ok: fileOnEmpty === 0,
+    happened: fileOnEmpty === 0 ? "no File button" : "File is still on the empty desk",
+  });
   const createDesk = await clickFirst(page, "[data-empty-create]");
+  const createDialog = await page.locator("[data-create-dialog]").isVisible().catch(() => false);
   record({
     viewport: viewport.name,
     step: "1 empty desk",
     clicked: "Create Project (desk)",
-    ok: createDesk.ok,
-    happened: createDesk.ok ? "File menu opened or create attempted" : createDesk.note,
+    ok: createDesk.ok && createDialog,
+    happened: createDialog ? "Create Project dialog on the paper" : createDesk.note,
   });
-  await openFile(page);
-  await shot(page, `01-file-empty-${viewport.name}`);
+  await shot(page, `01-create-dialog-${viewport.name}`);
 
   await page.locator("#create").click();
   await page.waitForTimeout(200);
@@ -323,16 +331,26 @@ async function walkViewport(browser, viewport) {
     return;
   }
 
-  await openFile(page);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForSelector("[data-desk='empty']");
+  await clickFirst(page, "[data-empty-create]");
   await page.locator("#job-folder").fill(job);
   await page.locator("#project-name").fill(nameB);
   await page.locator("#create").click();
   await page.waitForTimeout(600);
   await openFile(page);
-  await page.locator("#job-folder").fill(job);
-  await page.locator("#list-plots").click();
+  const fileCreate = await page.locator("#create-form, #create").count();
+  record({
+    viewport: viewport.name,
+    step: "1 file after project",
+    clicked: "File after Create",
+    ok: fileCreate === 0,
+    happened: fileCreate === 0 ? "File is Save / Rename / Issue / Open another" : "File still has Create",
+  });
+  await clickFirst(page, "[data-open-another]");
   await page.waitForTimeout(300);
-  const plots = await page.locator(".plots [data-open-path]").count();
+  const plots = await page.locator("[data-open-dialog] [data-open-path]").count();
   const twoOk = plots >= 2;
   if (!twoOk) {
     await shot(page, `broken-two-plts-${viewport.name}`);
@@ -340,12 +358,12 @@ async function walkViewport(browser, viewport) {
   record({
     viewport: viewport.name,
     step: "1 two PLTs",
-    clicked: `Create second PLT ${nameB} then Open`,
+    clicked: `Create second PLT ${nameB} then Open another`,
     ok: twoOk,
     happened: `${plots} PLT button(s) listed`,
   });
 
-  const firstPlot = page.locator(".plots [data-open-path]").first();
+  const firstPlot = page.locator("[data-open-dialog] [data-open-path]").first();
   if ((await firstPlot.count()) > 0) {
     await firstPlot.click();
     await page.waitForTimeout(400);

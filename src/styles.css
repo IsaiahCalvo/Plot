@@ -1471,6 +1471,26 @@ body,
   margin: 0 0 0.75rem;
 }
 
+.dialog label {
+  color: var(--ink);
+}
+
+.create-dialog .dialog-actions,
+.open-dialog .dialog-actions {
+  margin-top: 0.35rem;
+}
+
+.open-dialog .plots {
+  max-height: min(40vh, 18rem);
+  overflow: auto;
+  margin: 0 0 0.85rem;
+}
+
+.open-dialog .empty-note {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
 .print-dialog {
   width: min(36rem, 100%);
   max-height: min(90dvh, 52rem);

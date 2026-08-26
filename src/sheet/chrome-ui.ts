@@ -146,30 +146,45 @@ export function renderSheetTabsHtml(input: {
 
 export function renderFileMenuHtml(input: {
   open: boolean;
-  hasProject: boolean;
   projectName: string;
-  jobFolder: string;
-  jobFolders: readonly string[];
   renameName: string;
-  jobError: string;
-  nameError: string;
   renameError: string;
-  plots: readonly { name: string; path: string }[];
-  openPath: string | null;
   busy: boolean;
 }): string {
-  const jobOptions = input.jobFolders.map((name) => `<option value="${escapeAttr(name)}"></option>`).join("");
-  const plotItems = input.plots
-    .map((plot) => {
-      const current = plot.path === input.openPath ? "true" : "false";
-      return `<li><button type="button" class="secondary" data-open-path="${escapeAttr(plot.path)}" aria-current="${current}">${escapeAttr(plot.name)}</button></li>`;
-    })
-    .join("");
   return `
     <div class="tool-menu" data-file-menu>
       <button type="button" class="secondary" data-toggle-chrome="file" aria-expanded="${input.open ? "true" : "false"}">File</button>
       <div class="popover file-popover" ${input.open ? "" : "hidden"}>
-        ${input.hasProject ? `<p class="project-name">${escapeAttr(input.projectName)}</p>` : ""}
+        <p class="project-name">${escapeAttr(input.projectName)}</p>
+        <form class="rename" id="rename-form">
+          <label>Rename
+            <input id="rename" value="${escapeAttr(input.renameName)}" />
+            ${input.renameError ? `<span class="field-error">${escapeAttr(input.renameError)}</span>` : ""}
+          </label>
+          <button type="submit" class="secondary" id="rename-save" ${input.busy ? "disabled" : ""}>Rename</button>
+        </form>
+        <div class="actions">
+          <button type="button" id="save-plot" ${input.busy ? "disabled" : ""}>Save</button>
+          <button type="button" class="secondary" id="print-set" ${input.busy ? "disabled" : ""}>Issue</button>
+          <button type="button" class="secondary" data-open-another ${input.busy ? "disabled" : ""}>Open another</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+export function renderCreateProjectDialogHtml(input: {
+  jobFolder: string;
+  projectName: string;
+  jobFolders: readonly string[];
+  jobError: string;
+  nameError: string;
+  busy: boolean;
+}): string {
+  const jobOptions = input.jobFolders.map((name) => `<option value="${escapeAttr(name)}"></option>`).join("");
+  return `
+    <div class="dialog-backdrop" data-create-dialog>
+      <div class="dialog create-dialog" role="dialog" aria-modal="true" aria-labelledby="create-project-title">
+        <h2 id="create-project-title">Create Project</h2>
         <form id="create-form">
           <label>Job folder
             <input id="job-folder" list="job-folders" value="${escapeAttr(input.jobFolder)}" autocomplete="off" />
@@ -180,29 +195,35 @@ export function renderFileMenuHtml(input: {
             <input id="project-name" value="${escapeAttr(input.projectName)}" autocomplete="off" />
             ${input.nameError ? `<span class="field-error">${escapeAttr(input.nameError)}</span>` : ""}
           </label>
-          <div class="actions">
+          <div class="dialog-actions">
             <button type="submit" id="create" ${input.busy ? "disabled" : ""}>Create</button>
+            <button type="button" class="secondary" data-create-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
           </div>
         </form>
-        ${
-          input.hasProject
-            ? `<form class="rename" id="rename-form">
-                 <label>Rename
-                   <input id="rename" value="${escapeAttr(input.renameName)}" />
-                   ${input.renameError ? `<span class="field-error">${escapeAttr(input.renameError)}</span>` : ""}
-                 </label>
-                 <button type="submit" class="secondary" id="rename-save" ${input.busy ? "disabled" : ""}>Rename</button>
-               </form>
-               <div class="actions">
-                 <button type="button" id="save-plot" ${input.busy ? "disabled" : ""}>Save</button>
-                 <button type="button" class="secondary" id="print-set" ${input.busy ? "disabled" : ""}>Issue</button>
-               </div>`
-            : ""
-        }
-        <div class="actions">
-          <button type="button" class="secondary" id="list-plots" ${input.busy ? "disabled" : ""}>Open</button>
+      </div>
+    </div>`;
+}
+
+export function renderOpenPlotsDialogHtml(input: {
+  plots: readonly { name: string; path: string; jobFolder?: string }[];
+  openPath: string | null;
+  busy: boolean;
+}): string {
+  const plotItems = input.plots
+    .map((plot) => {
+      const current = plot.path === input.openPath ? "true" : "false";
+      const label = plot.jobFolder ? `${plot.jobFolder} · ${plot.name}` : plot.name;
+      return `<li><button type="button" class="secondary" data-open-path="${escapeAttr(plot.path)}" aria-current="${current}">${escapeAttr(label)}</button></li>`;
+    })
+    .join("");
+  return `
+    <div class="dialog-backdrop" data-open-dialog>
+      <div class="dialog open-dialog" role="dialog" aria-modal="true" aria-labelledby="open-plots-title">
+        <h2 id="open-plots-title">Open</h2>
+        <ul class="plots">${plotItems || `<li class="empty-note">No PLTs yet</li>`}</ul>
+        <div class="dialog-actions">
+          <button type="button" class="secondary" data-open-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
         </div>
-        <ul class="plots">${plotItems || `<li class="empty-note">No PLTs listed yet</li>`}</ul>
       </div>
     </div>`;
 }
@@ -239,7 +260,7 @@ export function renderDeskHudHtml(input: {
       <div class="sheet-tools">
         <p class="hud-brand">Plot</p>
         ${projectTools}
-        ${input.fileHtml}
+        ${input.hasProject ? input.fileHtml : ""}
         ${more}
       </div>
       ${input.toast ?? ""}
@@ -266,13 +287,13 @@ export function renderEmptyDeskActionsHtml(kind: "landing" | "project"): string 
           </div>`;
 }
 
-export function renderLandingDeskHtml(input: { fileHtml: string; toast?: string }): string {
+export function renderLandingDeskHtml(input: { toast?: string } = {}): string {
   return `
     <div class="desk-stack">
       ${renderDeskHudHtml({
         hasProject: false,
         stencilOpen: false,
-        fileHtml: input.fileHtml,
+        fileHtml: "",
         moreOpen: false,
         toast: input.toast,
       })}

@@ -94,6 +94,23 @@ export function plotLocalApi(): Plugin {
             return;
           }
 
+          if (req.method === "GET" && url === "/api/plots") {
+            const plots = listJobFolders(root).flatMap((jobFolder) => {
+              try {
+                const folder = resolveUnderRoot(root, assertSafeRelativeName(jobFolder, "Job folder"));
+                return listPlotsInJobFolder({ folder }).map((filePath) => ({
+                  name: path.basename(filePath),
+                  path: path.relative(root, filePath),
+                  jobFolder,
+                }));
+              } catch {
+                return [];
+              }
+            });
+            sendJson(res, 200, { plots });
+            return;
+          }
+
           const jobPlots = /^\/api\/jobs\/([^/]+)\/plots$/.exec(url);
           if (req.method === "GET" && jobPlots) {
             const jobFolder = decodeURIComponent(jobPlots[1] ?? "");

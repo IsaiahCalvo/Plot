@@ -210,54 +210,44 @@ async function auditViewport(browser, viewport) {
   });
   await shot(page, `empty-desk-${viewport.name}`);
 
-  await clickControl(page, {
-    viewport: viewport.name,
-    phase: phaseEmpty,
-    control: "File",
-    locator: page.locator('[data-toggle-chrome="file"]'),
-    expect: () => popoverOnScreen(page, ".file-popover"),
-  });
-  await shot(page, `empty-file-${viewport.name}`);
-  const fileBox = await visibleBox(page.locator(".file-popover:not([hidden])"));
-  const deskActions = await visibleBox(page.locator("[data-empty-desk]"));
+  const fileOnEmpty = await page.locator('[data-toggle-chrome="file"]').count();
   record({
     viewport: viewport.name,
     phase: phaseEmpty,
-    control: "File menu vs desk actions",
-    ok: !boxesOverlap(fileBox, deskActions, 1),
-    note: boxesOverlap(fileBox, deskActions, 1) ? "File menu covers Create/Open" : "desk actions clear of File menu",
+    control: "File on empty desk",
+    ok: fileOnEmpty === 0,
+    note: fileOnEmpty === 0 ? "no File button" : "File is still next to Plot",
   });
 
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseEmpty,
-    control: "Open (File menu)",
-    locator: visible(page, "#list-plots"),
+    control: "Open",
+    locator: openBtn,
     expect: async () => {
-      const toast = await page.locator(".toast").textContent().catch(() => "");
-      const job = page.locator("#job-folder");
-      const shown = await job.isVisible();
-      return { ok: shown, note: toast || "File form still up" };
+      const dialog = page.locator("[data-open-dialog]");
+      const shown = (await dialog.count()) > 0 && (await dialog.first().isVisible());
+      const create = await page.locator("[data-create-dialog]").isVisible().catch(() => false);
+      return { ok: shown && !create, note: shown ? "Open dialog lists PLTs" : "Open did not open its own dialog" };
     },
   });
-
-  await page.locator('[data-toggle-chrome="file"]').click();
+  await shot(page, `empty-open-${viewport.name}`);
+  await visible(page, "[data-open-cancel]").click().catch(() => {});
   await page.waitForTimeout(80);
-  record({
-    viewport: viewport.name,
-    phase: phaseEmpty,
-    control: "File close",
-    ok: !(await page.locator(".file-popover:not([hidden])").isVisible().catch(() => false)),
-    note: "File closed so desk buttons are free",
-  });
 
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseEmpty,
     control: "Create Project",
     locator: createBtn,
-    expect: () => popoverOnScreen(page, ".file-popover"),
+    expect: async () => {
+      const dialog = page.locator("[data-create-dialog]");
+      const shown = (await dialog.count()) > 0 && (await dialog.first().isVisible());
+      const file = await page.locator(".file-popover:not([hidden])").isVisible().catch(() => false);
+      return { ok: shown && !file, note: shown ? "Create Project dialog on the paper" : "Create Project opened File" };
+    },
   });
+  await shot(page, `empty-create-${viewport.name}`);
 
   const stamp = `${Date.now()}`.slice(-6);
   const job = `Audit${viewport.name}${stamp}`;
@@ -267,7 +257,7 @@ async function auditViewport(browser, viewport) {
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseEmpty,
-    control: "Create (File menu)",
+    control: "Create",
     locator: page.locator("#create"),
     expect: async () => {
       await page.waitForSelector("[data-empty-desk] [data-add-sheet], [data-desk='sheet']", { timeout: 8000 });
@@ -298,7 +288,7 @@ async function auditViewport(browser, viewport) {
   for (const [control, selector] of [
     ["Save", "#save-plot"],
     ["Rename", "#rename-save"],
-    ["Open", "#list-plots"],
+    ["Open another", "[data-open-another]"],
     ["Issue", "#print-set"],
   ]) {
     await ensureOpen(page, '[data-toggle-chrome="file"]', ".file-popover");
@@ -315,6 +305,15 @@ async function auditViewport(browser, viewport) {
             await visible(page, "[data-print-cancel]").click().catch(() => {});
           }
           return { ok: shown, note: shown ? "Issue dialog" : "no Issue dialog" };
+        }
+        if (control === "Open another") {
+          const dialog = page.locator("[data-open-dialog]");
+          const shown = (await dialog.count()) > 0 && (await dialog.first().isVisible());
+          const create = await page.locator("[data-create-dialog]").isVisible().catch(() => false);
+          if (shown) {
+            await visible(page, "[data-open-cancel]").click().catch(() => {});
+          }
+          return { ok: shown && !create, note: shown ? "Open dialog lists PLTs" : "no Open dialog" };
         }
         const toast = await page.locator(".toast").textContent().catch(() => "");
         return { ok: true, note: toast || "clicked" };
