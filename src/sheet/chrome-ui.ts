@@ -219,7 +219,7 @@ export function renderOpenPlotsDialogHtml(input: {
   return `
     <div class="dialog-backdrop" data-open-dialog>
       <div class="dialog open-dialog" role="dialog" aria-modal="true" aria-labelledby="open-plots-title">
-        <h2 id="open-plots-title">Open</h2>
+        <h2 id="open-plots-title">Open PLT</h2>
         <ul class="plots">${plotItems || `<li class="empty-note">No PLTs yet. Create a Project to start one.</li>`}</ul>
         <div class="dialog-actions">
           <button type="button" class="secondary" data-open-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
@@ -257,12 +257,16 @@ export function renderDeskHudHtml(input: {
     : "";
   return `
     <div class="desk-hud" data-desk-hud>
-      <div class="sheet-tools">
+      ${
+        input.hasProject
+          ? `<div class="sheet-tools">
         <p class="hud-brand">Plot</p>
         ${projectTools}
-        ${input.hasProject ? input.fileHtml : ""}
+        ${input.fileHtml}
         ${more}
-      </div>
+      </div>`
+          : ""
+      }
       ${input.toast ?? ""}
     </div>`;
 }
@@ -271,16 +275,17 @@ export function renderEmptyDeskActionsHtml(kind: "landing" | "project"): string 
   const buttons =
     kind === "landing"
       ? `<button type="button" data-empty-create>Create Project</button>
-              <button type="button" class="secondary" data-empty-open>Open</button>`
+              <button type="button" class="secondary" data-empty-open>Open PLT</button>`
       : `<button type="button" data-add-sheet="B">Add Sheet</button>`;
+  const mark =
+    kind === "landing"
+      ? `<p class="desk-empty-mark">Plot</p>
+            <p class="desk-empty-note">Shop drawings. One .plt in the job folder.</p>`
+      : `<p class="desk-empty-mark">No Sheets</p>
+            <p class="desk-empty-note">Add a Sheet to put paper on the desk.</p>`;
   return `
-          <div class="desk-paper-ghost" aria-hidden="true">
-            <div class="desk-paper-ghost-frame">
-              <div class="desk-paper-ghost-view"></div>
-              <div class="desk-paper-ghost-strip"></div>
-            </div>
-          </div>
           <div class="desk-empty" data-empty-desk>
+            ${mark}
             <div class="desk-empty-actions">
               ${buttons}
             </div>

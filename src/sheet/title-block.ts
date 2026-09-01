@@ -9,12 +9,16 @@ import {
 import {
   COMPANY_FIELDS,
   METADATA_FIELDS,
+  PROJECT_TITLE_HEIGHT_IN,
   REVISION_COLUMNS,
+  REVISION_HEAD_HEIGHT_IN,
   STRIP_HEIGHT_IN,
   STRIP_WIDTH_IN,
-  TITLE_FIELDS,
+  SYSTEMS_HEIGHT_IN,
   TITLE_STRIP_BOXES,
 } from "./title-block-layout.ts";
+
+const EDC_LOGO_SRC = new URL("../assets/edc-logo.svg", import.meta.url).href;
 
 function esc(value: string): string {
   return value
@@ -22,25 +26,6 @@ function esc(value: string): string {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-}
-
-function clip(value: string, max: number): string {
-  if (value.length <= max) {
-    return value;
-  }
-  return `${value.slice(0, Math.max(0, max - 1))}…`;
-}
-
-function rounded(box: { x: number; y: number; w: number; h: number }, extra = ""): string {
-  return `<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="0.08" ry="0.08" fill="#fff" stroke="#111" stroke-width="0.015" ${extra}/>`;
-}
-
-function labelText(x: number, y: number, text: string, extra = ""): string {
-  return `<text x="${x}" y="${y}" font-size="0.11" font-family="Arial, Helvetica, sans-serif" fill="#444" ${extra}>${esc(text)}</text>`;
-}
-
-function valueText(x: number, y: number, text: string, extra = ""): string {
-  return `<text x="${x}" y="${y}" font-size="0.2" font-family="Arial, Helvetica, sans-serif" fill="#111" ${extra}>${esc(text)}</text>`;
 }
 
 function metadataValue(sheet: Sheet, document: PlotDocument, key: (typeof METADATA_FIELDS)[number]["key"]): string {
@@ -58,108 +43,100 @@ function metadataValue(sheet: Sheet, document: PlotDocument, key: (typeof METADA
   }
 }
 
-function wordmark(): string {
-  const box = TITLE_STRIP_BOXES.company;
-  return `
-    <g class="edc-wordmark">
-      <text x="${box.x + 0.14}" y="${box.y + 0.42}" font-size="0.36" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="#16324f">EDC</text>
-      <text x="${box.x + 1.05}" y="${box.y + 0.4}" font-size="0.16" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="#16324f">Eastern DataComm</text>
-    </g>`;
+function revisionRows(sheet: Sheet): string {
+  const rows = sheet.titleBlock.revisions.slice(0, 5);
+  while (rows.length < 5) {
+    rows.push({ number: "", date: "", description: "", by: "" });
+  }
+  return rows
+    .map(
+      (row) =>
+        `<tr><td>${esc(row.number)}</td><td>${esc(row.date)}</td><td>${esc(row.description)}</td><td>${esc(row.by)}</td></tr>`,
+    )
+    .join("");
 }
 
-export function titleStripSvg(input: { sheet: Sheet; document: PlotDocument }): string {
+export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }): string {
   const { sheet, document } = input;
   const tb = sheet.titleBlock;
-  const meta = TITLE_STRIP_BOXES.metadata;
-  const titles = TITLE_STRIP_BOXES.titles;
-  const blank = TITLE_STRIP_BOXES.blank;
-  const rev = TITLE_STRIP_BOXES.revision;
-  const company = TITLE_STRIP_BOXES.company;
-
-  const metaRows = METADATA_FIELDS.map((field, index) => {
-    const y = meta.y + 0.16 + index * 0.52;
-    const value = metadataValue(sheet, document, field.key);
-    return `${labelText(meta.x + 0.1, y, field.label)}
-      ${valueText(meta.x + 0.1, y + 0.26, clip(value, 42), `data-field="${field.key}"`)}`;
-  }).join("");
-
-  const titleRows = TITLE_FIELDS.map((field, index) => {
-    const y = titles.y + 0.18 + index * 0.64;
-    const value = tb[field.key];
-    const size = field.key === "drawingTitle" || field.key === "projectName" ? "0.24" : "0.18";
-    return `${labelText(titles.x + 0.1, y, field.label)}
-      <text x="${titles.x + 0.1}" y="${y + 0.3}" font-size="${size}" font-family="Arial, Helvetica, sans-serif" fill="#111" data-field="${field.key}">${esc(clip(value, 48))}</text>`;
-  }).join("");
-
-  const colX = (start: number): number[] => {
-    const xs: number[] = [];
-    let x = start;
-    for (const col of REVISION_COLUMNS) {
-      xs.push(x);
-      x += col.width;
-    }
-    return xs;
-  };
-  const xs = colX(rev.x + 0.12);
-  const headerY = rev.y + 0.55;
-  const rowH = 0.36;
-  const revHeader = `
-    ${labelText(rev.x + 0.1, rev.y + 0.22, "REVISION")}
-    ${
-      tb.forRecord
-        ? `<text x="${rev.x + rev.w - 0.12}" y="${rev.y + 0.24}" text-anchor="end" font-size="0.16" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="#b11b1b" data-field="forRecord">FOR RECORD</text>`
-        : ""
-    }
-    ${REVISION_COLUMNS.map((col, i) => labelText((xs[i] ?? 0) + 0.02, headerY, col.label)).join("")}
-    <line x1="${rev.x + 0.08}" y1="${headerY + 0.06}" x2="${rev.x + rev.w - 0.08}" y2="${headerY + 0.06}" stroke="#111" stroke-width="0.012"/>`;
-  const revRows = tb.revisions
-    .slice(0, 5)
-    .map((row, rowIndex) => {
-      const y = headerY + 0.28 + rowIndex * rowH;
-      const values = [row.number, row.date, row.description, row.by];
-      return REVISION_COLUMNS.map((col, colIndex) => {
-        return `<text x="${(xs[colIndex] ?? 0) + 0.02}" y="${y}" font-size="0.14" font-family="Arial, Helvetica, sans-serif" fill="#111">${esc(clip(values[colIndex] ?? "", col.key === "description" ? 36 : 10))}</text>`;
-      }).join("");
-    })
-    .join("");
-
-  const companyRows = COMPANY_FIELDS.map((field, index) => {
-    const y = company.y + 0.72 + index * 0.42;
-    const size = field.key === "legalLine" ? "0.1" : "0.13";
-    return `${labelText(company.x + 0.12, y, field.label)}
-      <text x="${company.x + 0.12}" y="${y + 0.2}" font-size="${size}" font-family="Arial, Helvetica, sans-serif" fill="#111">${esc(clip(tb[field.key], field.key === "legalLine" ? 90 : 42))}</text>`;
-  }).join("");
-
   return `
-    <svg class="title-strip-svg" viewBox="0 0 ${STRIP_WIDTH_IN} ${STRIP_HEIGHT_IN}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" aria-label="Title block">
-      ${rounded(meta)}
-      ${rounded(titles)}
-      ${rounded(blank)}
-      ${rounded(rev)}
-      ${rounded(company)}
-      ${metaRows}
-      ${titleRows}
-      ${revHeader}
-      ${revRows}
-      ${wordmark()}
-      ${companyRows}
-    </svg>`;
+    <div class="tb-inner">
+      <div class="tb-main">
+        <div class="tb-meta">
+          <div class="systems">
+            <div class="lab">Systems Description</div>
+            <div class="val">${esc(tb.systemsDescription)}</div>
+          </div>
+          <div class="meta-lower">
+            <div class="meta-col">
+              <div class="meta-cell">
+                <div class="lab">Sheet in Set</div>
+                <div class="val">${esc(formatSheetInSet(document, sheet.id))}</div>
+              </div>
+              <div class="meta-cell">
+                <div class="lab">Drawing Number</div>
+                <div class="val">${esc(sheet.id)}</div>
+              </div>
+            </div>
+            <div class="meta-col">
+              <div class="meta-cell">
+                <div class="lab">Drawing Size</div>
+                <div class="val">${esc(drawingSizeLabel(sheet))}</div>
+              </div>
+              <div class="meta-cell">
+                <div class="lab">Drawing Scale</div>
+                <div class="val">${esc(drawingScaleLabel(sheet))}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="tb-project">
+          <div class="proj-info">
+            <div class="proj-name">${esc(tb.projectName)}</div>
+            <div class="proj-site">${esc(tb.site)}</div>
+            <div class="proj-addr">${esc(tb.address)}</div>
+          </div>
+          <div class="proj-title">${esc(tb.drawingTitle || sheet.name)}</div>
+        </div>
+        <div class="tb-blank"></div>
+        <div class="tb-rev">
+          <div class="rev-head">
+            <span class="revision">REVISION</span>
+            ${tb.forRecord ? `<span class="record">For Record</span>` : ""}
+          </div>
+          <table>
+            <thead>
+              <tr><th>#</th><th>DATE</th><th>DESCRIPTION</th><th>BY</th></tr>
+            </thead>
+            <tbody>${revisionRows(sheet)}</tbody>
+          </table>
+        </div>
+      </div>
+      <div class="tb-brand">
+        <img src="${esc(EDC_LOGO_SRC)}" alt="Eastern DataComm" />
+        <div class="contact">EASTERN DATACOMM, LLC<br>${esc(tb.companyAddress)}<br>${esc(tb.companyPhone)} · ${esc(tb.companySite)}</div>
+        <div class="legal">${esc(tb.legalLine)}</div>
+      </div>
+    </div>`;
 }
+
+/** @deprecated Use titleStripHtml. Kept for print-era call sites. */
+export const titleStripSvg = titleStripHtml;
 
 export type DeskFocus = "sheet" | "viewport" | "titleBlock";
 
 export function paperSvg(input: { sheet: Sheet; document: PlotDocument; focus: DeskFocus }): string {
   const paper = input.sheet.template.paper;
   const viewport = viewportBoxInches(input.sheet);
-  const focusStroke = input.focus === "viewport" ? "#1f4e79" : "#111";
-  const focusWidth = input.focus === "viewport" ? "0.05" : "0.02";
+  const focusStroke = input.focus === "viewport" ? "#2b7bb9" : "#111";
+  const focusWidth = input.focus === "viewport" ? "0.045" : "0.012";
   const emptyLabel = input.sheet.viewport.underlay
     ? ""
     : `<text x="${viewport.x + 0.35}" y="${viewport.y + 0.55}" font-size="0.32" font-family="Arial, Helvetica, sans-serif" fill="#8a8f96">Viewport</text>`;
   return `
     <svg class="paper-svg" viewBox="0 0 ${paper.widthIn} ${paper.heightIn}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" aria-label="Sheet ${esc(input.sheet.id)}">
-      <rect x="0" y="0" width="${paper.widthIn}" height="${paper.heightIn}" fill="#fbfaf7"/>
-      <rect class="viewport-frame" x="${viewport.x}" y="${viewport.y}" width="${viewport.w}" height="${viewport.h}" fill="#fff" stroke="${focusStroke}" stroke-width="${focusWidth}"/>
+      <rect x="0" y="0" width="${paper.widthIn}" height="${paper.heightIn}" fill="#fff"/>
+      <rect class="viewport-frame" x="${viewport.x}" y="${viewport.y}" width="${viewport.w}" height="${viewport.h}" rx="0.42" ry="0.42" fill="#fff" stroke="${focusStroke}" stroke-width="${focusWidth}"/>
       ${emptyLabel}
     </svg>`;
 }
@@ -169,6 +146,10 @@ export type FieldHit =
   | { kind: "forRecord" }
   | { kind: "revision"; row: number; column: "number" | "date" | "description" | "by" };
 
+function fieldBox(style: string, label: string, body: string): string {
+  return `<label class="tb-field" style="${style}"><span>${esc(label)}</span>${body}</label>`;
+}
+
 export function titleBlockEditFields(input: { sheet: Sheet; document: PlotDocument }): string {
   const { sheet, document } = input;
   const tb = sheet.titleBlock;
@@ -176,60 +157,88 @@ export function titleBlockEditFields(input: { sheet: Sheet; document: PlotDocume
   const titles = TITLE_STRIP_BOXES.titles;
   const rev = TITLE_STRIP_BOXES.revision;
   const company = TITLE_STRIP_BOXES.company;
+  const cellW = meta.w / 2 - 0.1;
+  const cellH = (STRIP_HEIGHT_IN - SYSTEMS_HEIGHT_IN) / 2 - 0.08;
 
-  const metaInputs = METADATA_FIELDS.map((field, index) => {
-    const y = meta.y + 0.2 + index * 0.52;
-    const value =
-      field.key === "systemsDescription"
-        ? tb.systemsDescription
-        : metadataValue(sheet, document, field.key);
-    const disabled = field.editable ? "" : "disabled";
-    const data = field.editable ? `data-tb-field="${field.key}"` : "";
-    return `<label class="tb-field" style="left:${meta.x + 0.08}in;top:${y}in;width:${meta.w - 0.16}in;height:0.42in">
-      <span>${esc(field.label)}</span>
-      <input ${data} value="${esc(value)}" ${disabled} autocomplete="off" />
-    </label>`;
-  }).join("");
+  const systems = fieldBox(
+    `left:${meta.x + 0.08}in;top:0.08in;width:${meta.w - 0.16}in;height:0.56in`,
+    "Systems Description",
+    `<input data-tb-field="systemsDescription" value="${esc(tb.systemsDescription)}" autocomplete="off" />`,
+  );
+  const sheetInSet = fieldBox(
+    `left:${meta.x + 0.06}in;top:${SYSTEMS_HEIGHT_IN + 0.06}in;width:${cellW}in;height:${cellH}in`,
+    "Sheet in Set",
+    `<input value="${esc(metadataValue(sheet, document, "sheetInSet"))}" disabled />`,
+  );
+  const drawingNumber = fieldBox(
+    `left:${meta.x + 0.06}in;top:${SYSTEMS_HEIGHT_IN + cellH + 0.14}in;width:${cellW}in;height:${cellH}in`,
+    "Drawing Number",
+    `<input value="${esc(sheet.id)}" disabled />`,
+  );
+  const drawingSize = fieldBox(
+    `left:${meta.x + meta.w / 2 + 0.04}in;top:${SYSTEMS_HEIGHT_IN + 0.06}in;width:${cellW}in;height:${cellH}in`,
+    "Drawing Size",
+    `<input value="${esc(drawingSizeLabel(sheet))}" disabled />`,
+  );
+  const drawingScale = fieldBox(
+    `left:${meta.x + meta.w / 2 + 0.04}in;top:${SYSTEMS_HEIGHT_IN + cellH + 0.14}in;width:${cellW}in;height:${cellH}in`,
+    "Drawing Scale",
+    `<input value="${esc(drawingScaleLabel(sheet))}" disabled />`,
+  );
 
-  const titleInputs = TITLE_FIELDS.map((field, index) => {
-    const y = titles.y + 0.16 + index * 0.64;
-    return `<label class="tb-field" style="left:${titles.x + 0.08}in;top:${y}in;width:${titles.w - 0.16}in;height:0.52in">
-      <span>${esc(field.label)}</span>
-      <input data-tb-field="${field.key}" value="${esc(tb[field.key])}" autocomplete="off" />
-    </label>`;
-  }).join("");
+  const titleY = STRIP_HEIGHT_IN - PROJECT_TITLE_HEIGHT_IN;
+  const projectName = fieldBox(
+    `left:${titles.x + 0.16}in;top:0.12in;width:${titles.w - 0.32}in;height:0.42in`,
+    "Project",
+    `<input data-tb-field="projectName" value="${esc(tb.projectName)}" autocomplete="off" />`,
+  );
+  const site = fieldBox(
+    `left:${titles.x + 0.16}in;top:0.56in;width:${titles.w - 0.32}in;height:0.38in`,
+    "Site",
+    `<input data-tb-field="site" value="${esc(tb.site)}" autocomplete="off" />`,
+  );
+  const address = fieldBox(
+    `left:${titles.x + 0.16}in;top:0.96in;width:${titles.w - 0.32}in;height:0.42in`,
+    "Address",
+    `<input data-tb-field="address" value="${esc(tb.address)}" autocomplete="off" />`,
+  );
+  const drawingTitle = fieldBox(
+    `left:${titles.x + 0.12}in;top:${titleY + 0.08}in;width:${titles.w - 0.24}in;height:0.54in`,
+    "Drawing Title",
+    `<input data-tb-field="drawingTitle" value="${esc(tb.drawingTitle)}" autocomplete="off" />`,
+  );
 
-  const colX = (() => {
-    const xs: number[] = [];
-    let x = rev.x + 0.1;
-    for (const col of REVISION_COLUMNS) {
-      xs.push(x);
-      x += col.width;
-    }
-    return xs;
-  })();
-  const revToggle = `<button type="button" class="tb-for-record ${tb.forRecord ? "is-on" : ""}" data-tb-for-record="true" style="left:${rev.x + rev.w - 1.7}in;top:${rev.y + 0.06}in">FOR RECORD</button>
-    <span class="tb-rev-label" style="left:${rev.x + 0.1}in;top:${rev.y + 0.08}in">REVISION</span>`;
+  let colX = rev.x;
+  const xs = REVISION_COLUMNS.map((col) => {
+    const x = colX;
+    colX += col.width;
+    return x;
+  });
+  const revToggle = `<button type="button" class="tb-for-record ${tb.forRecord ? "is-on" : ""}" data-tb-for-record="true" style="left:${rev.x + 1.55}in;top:0.08in">For Record</button>
+    <span class="tb-rev-label" style="left:${rev.x + 0.1}in;top:0.12in">REVISION</span>`;
   const revInputs = tb.revisions
     .slice(0, 5)
     .flatMap((row, rowIndex) => {
-      const y = rev.y + 0.72 + rowIndex * 0.36;
+      const y = REVISION_HEAD_HEIGHT_IN + 0.28 + rowIndex * 0.3;
       const values = [row.number, row.date, row.description, row.by] as const;
       return REVISION_COLUMNS.map((col, colIndex) => {
-        return `<input class="tb-rev" data-tb-rev-row="${rowIndex}" data-tb-rev-col="${col.key}" value="${esc(values[colIndex] ?? "")}" autocomplete="off" aria-label="Revision ${rowIndex + 1} ${col.label}" style="left:${colX[colIndex] ?? 0}in;top:${y}in;width:${col.width - 0.04}in" />`;
+        return `<input class="tb-rev-input" data-tb-rev-row="${rowIndex}" data-tb-rev-col="${col.key}" value="${esc(values[colIndex] ?? "")}" autocomplete="off" aria-label="Revision ${rowIndex + 1} ${col.label}" style="left:${xs[colIndex] ?? 0}in;top:${y}in;width:${col.width - 0.04}in" />`;
       });
     })
     .join("");
 
   const companyInputs = COMPANY_FIELDS.map((field, index) => {
-    const y = company.y + 0.68 + index * 0.42;
-    return `<label class="tb-field tb-field-company" style="left:${company.x + 0.1}in;top:${y}in;width:${company.w - 0.2}in;height:${field.key === "legalLine" ? "0.5in" : "0.38in"}">
-      <span>${esc(field.label)}</span>
-      <input data-tb-field="${field.key}" value="${esc(tb[field.key])}" autocomplete="off" />
-    </label>`;
+    const y = field.key === "legalLine" ? 1.62 : 0.78 + index * 0.28;
+    const height = field.key === "legalLine" ? 0.58 : 0.26;
+    return fieldBox(
+      `left:${company.x + 0.12}in;top:${y}in;width:${company.w - 0.24}in;height:${height}in`,
+      field.label,
+      `<input data-tb-field="${field.key}" value="${esc(tb[field.key])}" autocomplete="off" />`,
+    );
   }).join("");
 
-  return `${metaInputs}${titleInputs}${revToggle}${revInputs}${companyInputs}`;
+  return `${systems}${sheetInSet}${drawingNumber}${drawingSize}${drawingScale}${projectName}${site}${address}${drawingTitle}${revToggle}${revInputs}${companyInputs}`;
 }
 
 export { viewportBoxInches } from "../document/sheet.ts";
+export { STRIP_HEIGHT_IN, STRIP_WIDTH_IN };

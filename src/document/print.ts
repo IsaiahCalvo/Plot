@@ -21,10 +21,16 @@ import {
   type PatchingTableStyle,
 } from "./patching.ts";
 import {
-  COMPANY_FIELDS,
-  METADATA_FIELDS,
+  BRAND_WIDTH_IN,
+  MAIN_WIDTH_IN,
+  META_WIDTH_IN,
+  PROJECT_TITLE_HEIGHT_IN,
+  PROJECT_WIDTH_IN,
   REVISION_COLUMNS,
-  TITLE_FIELDS,
+  REVISION_HEAD_HEIGHT_IN,
+  REVISION_WIDTH_IN,
+  STRIP_HEIGHT_IN,
+  SYSTEMS_HEIGHT_IN,
   TITLE_STRIP_BOXES,
 } from "../sheet/title-block-layout.ts";
 import {
@@ -106,121 +112,147 @@ function clip(value: string, max: number): string {
   return `${value.slice(0, Math.max(0, max - 1))}…`;
 }
 
-function metadataValue(sheet: Sheet, document: PrintDocument, key: (typeof METADATA_FIELDS)[number]["key"]): string {
-  switch (key) {
-    case "systemsDescription":
-      return sheet.titleBlock.systemsDescription;
-    case "sheetInSet":
-      return formatSheetInSet(document, sheet.id);
-    case "drawingSize":
-      return drawingSizeLabel(sheet);
-    case "drawingNumber":
-      return sheet.id;
-    case "drawingScale":
-      return drawingScaleLabel(sheet);
-  }
-}
-
 function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sheet): void {
   const tb = sheet.titleBlock;
-  page.fillRgb("#fbfaf7").rectIn(0, 0, ARCH_D_WIDTH_IN, ARCH_D_HEIGHT_IN, "f");
-  page.strokeRgb("#111").lineWidthIn(0.02);
+  const meta = TITLE_STRIP_BOXES.metadata;
+  const titles = TITLE_STRIP_BOXES.titles;
+  const rev = TITLE_STRIP_BOXES.revision;
+  const brand = TITLE_STRIP_BOXES.company;
+  page.fillRgb("#ffffff").rectIn(0, 0, ARCH_D_WIDTH_IN, ARCH_D_HEIGHT_IN, "f");
+  page.strokeRgb("#111111").lineWidthIn(0.012);
   const view = viewportBoxInches(sheet);
-  page.fillRgb("#fff").rectIn(view.x, view.y, view.w, view.h, "b");
+  page.fillRgb("#ffffff").rectIn(view.x, view.y, view.w, view.h, "b");
 
-  for (const box of Object.values(TITLE_STRIP_BOXES)) {
-    page.fillRgb("#fff").strokeRgb("#111").stripRect(box.x, box.y, box.w, box.h, "b");
+  page.fillRgb("#ffffff").stripRect(0, 0, MAIN_WIDTH_IN, STRIP_HEIGHT_IN, "b");
+  page.stripRect(brand.x, 0, BRAND_WIDTH_IN, STRIP_HEIGHT_IN, "b");
+  page.stripRect(META_WIDTH_IN, 0, 0.01, STRIP_HEIGHT_IN, "f");
+  page.stripRect(META_WIDTH_IN + PROJECT_WIDTH_IN, 0, 0.01, STRIP_HEIGHT_IN, "f");
+  page.stripRect(rev.x, 0, 0.01, STRIP_HEIGHT_IN, "f");
+  page.stripRect(0, SYSTEMS_HEIGHT_IN, META_WIDTH_IN, 0.01, "f");
+  page.stripRect(META_WIDTH_IN / 2, SYSTEMS_HEIGHT_IN, 0.01, STRIP_HEIGHT_IN - SYSTEMS_HEIGHT_IN, "f");
+  page.stripRect(0, SYSTEMS_HEIGHT_IN + (STRIP_HEIGHT_IN - SYSTEMS_HEIGHT_IN) / 2, META_WIDTH_IN, 0.01, "f");
+  page.stripRect(titles.x, STRIP_HEIGHT_IN - PROJECT_TITLE_HEIGHT_IN, PROJECT_WIDTH_IN, 0.01, "f");
+  page.stripRect(rev.x, REVISION_HEAD_HEIGHT_IN, REVISION_WIDTH_IN, 0.01, "f");
+
+  page.stripText({
+    sxIn: meta.x + 0.12,
+    syIn: 0.22,
+    text: "Systems Description",
+    sizePt: 13,
+    color: "#111111",
+  });
+  page.stripText({
+    sxIn: meta.x + 0.12,
+    syIn: 0.5,
+    text: clip(tb.systemsDescription, 28),
+    sizePt: 20,
+    font: "F2",
+    color: "#111111",
+  });
+  const cells: Array<{ x: number; y: number; label: string; value: string }> = [
+    { x: 0.1, y: SYSTEMS_HEIGHT_IN + 0.16, label: "Sheet in Set", value: formatSheetInSet(document, sheet.id) },
+    { x: META_WIDTH_IN / 2 + 0.08, y: SYSTEMS_HEIGHT_IN + 0.16, label: "Drawing Size", value: drawingSizeLabel(sheet) },
+    { x: 0.1, y: SYSTEMS_HEIGHT_IN + 0.92, label: "Drawing Number", value: sheet.id },
+    { x: META_WIDTH_IN / 2 + 0.08, y: SYSTEMS_HEIGHT_IN + 0.92, label: "Drawing Scale", value: drawingScaleLabel(sheet) },
+  ];
+  for (const cell of cells) {
+    page.stripText({ sxIn: cell.x, syIn: cell.y, text: cell.label, sizePt: 13, color: "#111111" });
+    page.stripText({
+      sxIn: cell.x,
+      syIn: cell.y + 0.28,
+      text: clip(cell.value, 18),
+      sizePt: 17,
+      font: "F2",
+      color: "#111111",
+    });
   }
 
-  const meta = TITLE_STRIP_BOXES.metadata;
-  METADATA_FIELDS.forEach((field, index) => {
-    const y = meta.y + 0.16 + index * 0.52;
-    page.stripText({ sxIn: meta.x + 0.1, syIn: y, text: field.label, sizePt: 8, color: "#444444" });
-    page.stripText({
-      sxIn: meta.x + 0.1,
-      syIn: y + 0.26,
-      text: clip(metadataValue(sheet, document, field.key), 42),
-      sizePt: 14,
-      font: "F2",
-      color: "#111111",
-    });
+  page.stripText({
+    sxIn: titles.x + 0.2,
+    syIn: 0.55,
+    text: clip(tb.projectName, 36),
+    sizePt: 20,
+    font: "F2",
+    color: "#111111",
+  });
+  page.stripText({ sxIn: titles.x + 0.2, syIn: 0.88, text: clip(tb.site, 42), sizePt: 13, color: "#111111" });
+  page.stripText({
+    sxIn: titles.x + 0.2,
+    syIn: 1.16,
+    text: clip(tb.address, 36),
+    sizePt: 17,
+    font: "F2",
+    color: "#111111",
+  });
+  page.stripText({
+    sxIn: titles.x + 0.16,
+    syIn: STRIP_HEIGHT_IN - 0.32,
+    text: clip(tb.drawingTitle || sheet.name, 32),
+    sizePt: 22,
+    font: "F2",
+    color: "#111111",
   });
 
-  const titles = TITLE_STRIP_BOXES.titles;
-  TITLE_FIELDS.forEach((field, index) => {
-    const y = titles.y + 0.18 + index * 0.64;
-    page.stripText({ sxIn: titles.x + 0.1, syIn: y, text: field.label, sizePt: 8, color: "#444444" });
-    page.stripText({
-      sxIn: titles.x + 0.1,
-      syIn: y + 0.3,
-      text: clip(tb[field.key], 48),
-      sizePt: field.key === "drawingTitle" || field.key === "projectName" ? 17 : 13,
-      font: "F2",
-      color: "#111111",
-    });
-  });
-
-  const rev = TITLE_STRIP_BOXES.revision;
-  page.stripText({ sxIn: rev.x + 0.1, syIn: rev.y + 0.22, text: "REVISION", sizePt: 8, color: "#444444" });
+  page.stripText({ sxIn: rev.x + 0.12, syIn: 0.28, text: "REVISION", sizePt: 17, font: "F2", color: "#111111" });
   if (tb.forRecord) {
     page.stripText({
-      sxIn: rev.x + rev.w - 1.55,
-      syIn: rev.y + 0.22,
-      text: "FOR RECORD",
-      sizePt: 11,
+      sxIn: rev.x + 1.7,
+      syIn: 0.28,
+      text: "For Record",
+      sizePt: 20,
       font: "F2",
-      color: "#b11b1b",
+      color: "#c41212",
     });
   }
-  let colX = rev.x + 0.12;
-  const headerY = rev.y + 0.55;
+  let colX = rev.x;
   for (const col of REVISION_COLUMNS) {
-    page.stripText({ sxIn: colX + 0.02, syIn: headerY, text: col.label, sizePt: 8, color: "#444444" });
+    page.stripText({ sxIn: colX + 0.04, syIn: REVISION_HEAD_HEIGHT_IN + 0.18, text: col.label, sizePt: 13, color: "#111111" });
     colX += col.width;
   }
   tb.revisions.slice(0, 5).forEach((row, rowIndex) => {
-    const y = headerY + 0.28 + rowIndex * 0.36;
-    let x = rev.x + 0.12;
+    const y = REVISION_HEAD_HEIGHT_IN + 0.48 + rowIndex * 0.3;
+    let x = rev.x;
     const values = [row.number, row.date, row.description, row.by];
     REVISION_COLUMNS.forEach((col, colIndex) => {
       page.stripText({
-        sxIn: x + 0.02,
+        sxIn: x + 0.04,
         syIn: y,
         text: clip(values[colIndex] ?? "", col.key === "description" ? 36 : 10),
-        sizePt: 10,
+        sizePt: 13,
         color: "#111111",
       });
       x += col.width;
     });
   });
 
-  const company = TITLE_STRIP_BOXES.company;
   page.stripText({
-    sxIn: company.x + 0.14,
-    syIn: company.y + 0.42,
-    text: "EDC",
-    sizePt: 26,
+    sxIn: brand.x + 0.22,
+    syIn: 0.72,
+    text: "EASTERN DATACOMM, LLC",
+    sizePt: 10,
     font: "F2",
-    color: "#16324f",
+    color: "#111111",
   });
   page.stripText({
-    sxIn: company.x + 1.05,
-    syIn: company.y + 0.4,
-    text: "Eastern DataComm",
-    sizePt: 11,
-    font: "F2",
-    color: "#16324f",
+    sxIn: brand.x + 0.22,
+    syIn: 0.96,
+    text: clip(tb.companyAddress, 42),
+    sizePt: 9,
+    color: "#111111",
   });
-  COMPANY_FIELDS.forEach((field, index) => {
-    const y = company.y + 0.72 + index * 0.42;
-    page.stripText({ sxIn: company.x + 0.12, syIn: y, text: field.label, sizePt: 8, color: "#444444" });
-    page.stripText({
-      sxIn: company.x + 0.12,
-      syIn: y + 0.2,
-      text: clip(tb[field.key], field.key === "legalLine" ? 90 : 42),
-      sizePt: field.key === "legalLine" ? 7 : 9,
-      color: "#111111",
-    });
+  page.stripText({
+    sxIn: brand.x + 0.22,
+    syIn: 1.16,
+    text: `${clip(tb.companyPhone, 18)} · ${clip(tb.companySite, 28)}`,
+    sizePt: 9,
+    color: "#111111",
+  });
+  page.stripText({
+    sxIn: brand.x + 0.18,
+    syIn: 1.55,
+    text: clip(tb.legalLine, 88),
+    sizePt: 8,
+    color: "#111111",
   });
 }
 

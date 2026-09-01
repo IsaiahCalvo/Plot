@@ -1,5 +1,17 @@
-export const STRIP_WIDTH_IN = 24;
-export const STRIP_HEIGHT_IN = 3;
+export const STRIP_WIDTH_IN = 22.9;
+export const STRIP_HEIGHT_IN = 2.32;
+export const STRIP_RIGHT_IN = 0.48;
+export const STRIP_INSET_Y_IN = 0.55;
+export const STRIP_GAP_IN = 0.14;
+export const BRAND_WIDTH_IN = 4.05;
+export const META_WIDTH_IN = 3.2;
+export const PROJECT_WIDTH_IN = 4.35;
+export const REVISION_WIDTH_IN = 5.7;
+export const MAIN_WIDTH_IN = STRIP_WIDTH_IN - STRIP_GAP_IN - BRAND_WIDTH_IN;
+export const BLANK_WIDTH_IN = MAIN_WIDTH_IN - META_WIDTH_IN - PROJECT_WIDTH_IN - REVISION_WIDTH_IN;
+export const SYSTEMS_HEIGHT_IN = 0.72;
+export const PROJECT_TITLE_HEIGHT_IN = 0.7;
+export const REVISION_HEAD_HEIGHT_IN = 0.52;
 
 export type Box = {
   readonly x: number;
@@ -8,12 +20,18 @@ export type Box = {
   readonly h: number;
 };
 
+const brandX = MAIN_WIDTH_IN + STRIP_GAP_IN;
+const projectX = META_WIDTH_IN;
+const blankX = projectX + PROJECT_WIDTH_IN;
+const revisionX = blankX + BLANK_WIDTH_IN;
+
 export const TITLE_STRIP_BOXES = {
-  metadata: { x: 0.1, y: 0.1, w: 4.1, h: 2.8 },
-  titles: { x: 4.28, y: 0.1, w: 5.4, h: 2.8 },
-  blank: { x: 9.76, y: 0.1, w: 4.2, h: 2.8 },
-  revision: { x: 14.04, y: 0.1, w: 6.0, h: 2.8 },
-  company: { x: 20.12, y: 0.1, w: 3.78, h: 2.8 },
+  metadata: { x: 0, y: 0, w: META_WIDTH_IN, h: STRIP_HEIGHT_IN },
+  titles: { x: projectX, y: 0, w: PROJECT_WIDTH_IN, h: STRIP_HEIGHT_IN },
+  blank: { x: blankX, y: 0, w: BLANK_WIDTH_IN, h: STRIP_HEIGHT_IN },
+  revision: { x: revisionX, y: 0, w: REVISION_WIDTH_IN, h: STRIP_HEIGHT_IN },
+  company: { x: brandX, y: 0, w: BRAND_WIDTH_IN, h: STRIP_HEIGHT_IN },
+  main: { x: 0, y: 0, w: MAIN_WIDTH_IN, h: STRIP_HEIGHT_IN },
 } as const;
 
 export const METADATA_FIELDS = [
@@ -39,8 +57,8 @@ export const COMPANY_FIELDS = [
 ] as const;
 
 export const REVISION_COLUMNS = [
-  { key: "number", label: "#", width: 0.45 },
-  { key: "date", label: "DATE", width: 1.05 },
-  { key: "description", label: "DESCRIPTION", width: 3.25 },
-  { key: "by", label: "BY", width: 0.65 },
+  { key: "number", label: "#", width: 0.46 },
+  { key: "date", label: "DATE", width: 1.14 },
+  { key: "description", label: "DESCRIPTION", width: 3.42 },
+  { key: "by", label: "BY", width: 0.68 },
 ] as const;

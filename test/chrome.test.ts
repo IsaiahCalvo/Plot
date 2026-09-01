@@ -164,12 +164,14 @@ describe("desk chrome", () => {
     const html = renderLandingDeskHtml();
     expect(html).toContain("data-desk=\"empty\"");
     expect(html).toContain("data-desk-hud");
+    expect(html).toContain("desk-empty-mark");
     expect(html).toContain(">Plot<");
+    expect(html).not.toContain("class=\"sheet-tools\"");
     expect(html).toContain(">Create Project<");
-    expect(html).toContain(">Open<");
+    expect(html).toContain(">Open PLT<");
     expect(html).toContain("data-empty-create");
     expect(html).toContain("data-empty-open");
-    expect(html).toContain("desk-paper-ghost");
+    expect(html).not.toContain("desk-paper-ghost");
     expect(html).not.toContain(">File<");
     expect(html).not.toContain("data-toggle-chrome=\"file\"");
     expect(html).not.toContain("id=\"create-form\"");
@@ -207,7 +209,7 @@ describe("desk chrome", () => {
       busy: false,
     });
     expect(html).toContain("data-open-dialog");
-    expect(html).toContain("id=\"open-plots-title\">Open<");
+    expect(html).toContain("id=\"open-plots-title\">Open PLT<");
     expect(html).toContain("Adelphi · Security.plt");
     expect(html).toContain("data-open-path=\"Adelphi/Security.plt\"");
     expect(html).not.toContain("id=\"create-form\"");
@@ -219,7 +221,7 @@ describe("desk chrome", () => {
     const html = renderEmptyDeskActionsHtml("project");
     expect(html).toContain(">Add Sheet<");
     expect(html).toContain("data-add-sheet=\"B\"");
-    expect(html).toContain("desk-paper-ghost");
+    expect(html).not.toContain("desk-paper-ghost");
     expect(html).not.toContain("The desk is empty");
     expect(html).not.toContain("File creates or opens");
   });
@@ -228,7 +230,8 @@ describe("desk chrome", () => {
     const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
     expect(css).not.toMatch(/\.desk-hud\s*\{[^}]*transform\s*:/);
     expect(css).not.toMatch(/\.sheet-tools\s*\{[^}]*border-radius:\s*999px/);
-    expect(css).toMatch(/--desk:\s*#4a5060/);
+    expect(css).toMatch(/--desk:\s*#f4f7fb/);
+    expect(css).toMatch(/--accent:\s*#0f61b5/);
   });
 
   it("keeps one HUD row of drawing tools", () => {
@@ -262,7 +265,7 @@ describe("desk chrome", () => {
       fileHtml: fileHtml(false),
       moreOpen: false,
     });
-    expect(html).toContain(">Plot<");
+    expect(html).not.toContain("class=\"sheet-tools\"");
     expect(html).not.toContain(">File<");
     expect(html).not.toContain("data-file-menu");
   });

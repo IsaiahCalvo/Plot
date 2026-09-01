@@ -51,9 +51,12 @@ import {
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { renderPatchingTableSvg } from "./patching-table.ts";
 import { isPatchingSheet } from "../document/patching.ts";
-import { paperSvg, titleBlockEditFields, titleStripSvg, viewportBoxInches, type DeskFocus } from "./title-block.ts";
-import { STRIP_HEIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
+import { paperSvg, titleBlockEditFields, titleStripHtml, viewportBoxInches, type DeskFocus } from "./title-block.ts";
+import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
 import { imageUnderlaySrc, rasterPdfUnderlay } from "./underlay-raster.ts";
+import { underlayPaintKey } from "./underlay-paint-key.ts";
+
+export { underlayPaintKey } from "./underlay-paint-key.ts";
 
 export type DeskCamera = {
   zoom: number;
@@ -227,8 +230,8 @@ export function renderDeskHtml(input: {
                   })
                 : ""
             }
-            <div class="title-strip ${input.focus === "titleBlock" ? "is-editing" : ""}" data-title-block="true" style="width:${STRIP_WIDTH_IN * PX_PER_IN}px;height:${STRIP_HEIGHT_IN * PX_PER_IN}px">
-              ${titleStripSvg({ sheet: input.sheet, document: input.document })}
+            <div class="title-strip ${input.focus === "titleBlock" ? "is-editing" : ""}" data-title-block="true">
+              ${titleStripHtml({ sheet: input.sheet, document: input.document })}
               ${editing ? `<div class="title-edit">${titleBlockEditFields({ sheet: input.sheet, document: input.document })}</div>` : ""}
             </div>
           </div>
@@ -648,10 +651,10 @@ export function bindDesk(input: {
   const fit = (mode: DeskFocus): void => {
     if (mode === "titleBlock") {
       fitBox({
-        x: sheet.template.paper.widthIn - STRIP_HEIGHT_IN,
-        y: 18.4,
+        x: sheet.template.paper.widthIn - STRIP_RIGHT_IN - STRIP_HEIGHT_IN,
+        y: STRIP_INSET_Y_IN,
         w: STRIP_HEIGHT_IN,
-        h: 4.4,
+        h: STRIP_WIDTH_IN,
       });
       return;
     }
@@ -767,21 +770,35 @@ export function bindDesk(input: {
   desk.addEventListener("pointerup", endPan);
   desk.addEventListener("pointercancel", endPan);
 
-  desk.addEventListener("dblclick", (event) => {
-    const target = event.target;
-    if (!(target instanceof Element)) {
-      return;
-    }
-    if (target.closest("[data-title-block]")) {
-      if (input.focus !== "titleBlock") {
-        input.onFocus("titleBlock");
+  // Capture phase so draw/select tools cannot eat the double-click that enters a mode.
+  desk.addEventListener(
+    "dblclick",
+    (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) {
+        return;
       }
-      return;
-    }
-    if (target.closest("[data-viewport]")) {
-      input.onFocus("viewport");
-    }
-  });
+      if (target.closest(".sheet-tools, .viewport-tools, .layers-panel, .popover, .tool-menu, .dialog, .calibrate-form")) {
+        return;
+      }
+      if (target.closest("[data-title-block]")) {
+        if (input.focus !== "titleBlock") {
+          event.preventDefault();
+          event.stopPropagation();
+          input.onFocus("titleBlock");
+        }
+        return;
+      }
+      if (target.closest("[data-viewport]")) {
+        if (input.focus !== "viewport") {
+          event.preventDefault();
+          event.stopPropagation();
+          input.onFocus("viewport");
+        }
+      }
+    },
+    true,
+  );
 
   desk.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
@@ -1933,42 +1950,73 @@ function deviceMarkAt(clientX: number, clientY: number): HTMLElement | null {
   return null;
 }
 
-async function paintUnderlay(host: HTMLElement, underlay: Underlay | null): Promise<void> {
-  host.replaceChildren();
-  if (!underlay) {
+let stashedUnderlay: { key: string; el: HTMLElement } | null = null;
+
+/** Call before wiping the desk HTML so the Underlay graphic survives the next paint. */
+export function stashUnderlayGraphic(root: ParentNode = document): void {
+  const graphic = root.querySelector<HTMLElement>("[data-underlay]");
+  const key = graphic?.dataset.underlayKey;
+  if (!graphic || !key) {
+    stashedUnderlay = null;
     return;
   }
+  graphic.remove();
+  stashedUnderlay = { key, el: graphic };
+}
+
+function applyUnderlayPlacement(el: HTMLElement, underlay: Underlay): void {
   const left = underlay.placement.xIn * PX_PER_IN;
   const top = underlay.placement.yIn * PX_PER_IN;
+  const width = underlay.placement.widthIn * PX_PER_IN;
+  const height = underlay.placement.heightIn * PX_PER_IN;
+  el.style.left = `${left}px`;
+  el.style.top = `${top}px`;
+  el.style.width = `${width}px`;
+  el.style.height = `${height}px`;
+  el.classList.toggle("is-calibrated", Boolean(pageScaleOf(underlay)));
+}
+
+async function paintUnderlay(host: HTMLElement, underlay: Underlay | null): Promise<void> {
+  if (!underlay) {
+    host.replaceChildren();
+    stashedUnderlay = null;
+    return;
+  }
+  const key = underlayPaintKey(underlay);
+  const existing = host.querySelector<HTMLElement>("[data-underlay]");
+  if (existing?.dataset.underlayKey === key) {
+    applyUnderlayPlacement(existing, underlay);
+    stashedUnderlay = null;
+    return;
+  }
+  if (stashedUnderlay?.key === key) {
+    const kept = stashedUnderlay.el;
+    stashedUnderlay = null;
+    applyUnderlayPlacement(kept, underlay);
+    host.replaceChildren(kept);
+    return;
+  }
+  stashedUnderlay = null;
+  host.replaceChildren();
   const width = underlay.placement.widthIn * PX_PER_IN;
   const height = underlay.placement.heightIn * PX_PER_IN;
   if (underlay.source.kind === "image") {
     const image = document.createElement("img");
     image.className = "underlay-graphic";
     image.dataset.underlay = "image";
+    image.dataset.underlayKey = key;
     image.alt = underlay.source.fileName;
     image.draggable = false;
     image.src = imageUnderlaySrc(underlay);
-    image.style.left = `${left}px`;
-    image.style.top = `${top}px`;
-    image.style.width = `${width}px`;
-    image.style.height = `${height}px`;
-    if (pageScaleOf(underlay)) {
-      image.classList.add("is-calibrated");
-    }
+    applyUnderlayPlacement(image, underlay);
     host.append(image);
     return;
   }
   const canvas = document.createElement("canvas");
   canvas.className = "underlay-graphic";
   canvas.dataset.underlay = "pdf";
-  canvas.style.left = `${left}px`;
-  canvas.style.top = `${top}px`;
-  canvas.style.width = `${width}px`;
-  canvas.style.height = `${height}px`;
-  if (pageScaleOf(underlay)) {
-    canvas.classList.add("is-calibrated");
-  }
+  canvas.dataset.underlayKey = key;
+  applyUnderlayPlacement(canvas, underlay);
   host.append(canvas);
   try {
     await rasterPdfUnderlay({

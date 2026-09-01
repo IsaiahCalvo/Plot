@@ -1,4 +1,5 @@
 import { unzlibSync, zlibSync } from "fflate";
+import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts";
 
 export const PT_PER_IN = 72;
 export const ARCH_D_WIDTH_IN = 36;
@@ -174,8 +175,8 @@ export class PdfPageBuilder {
       this.fillRgb(input.color);
     }
     const scale = input.widthScale ?? (font === "ArialNarrow" ? 82 : 100);
-    const e = (ARCH_D_WIDTH_IN - 3 + input.syIn) * PT_PER_IN;
-    const f = input.sxIn * PT_PER_IN;
+    const e = (ARCH_D_WIDTH_IN - STRIP_RIGHT_IN - STRIP_HEIGHT_IN + input.syIn) * PT_PER_IN;
+    const f = (STRIP_INSET_Y_IN + input.sxIn) * PT_PER_IN;
     this.chunks.push(
       "q",
       `0 1 1 0 ${n(e)} ${n(f)} cm`,
@@ -191,10 +192,11 @@ export class PdfPageBuilder {
   }
 
   stripRect(sxIn: number, syIn: number, wIn: number, hIn: number, mode: "s" | "f" | "b"): this {
-    const e = (ARCH_D_WIDTH_IN - 3) * PT_PER_IN;
+    const e = (ARCH_D_WIDTH_IN - STRIP_RIGHT_IN - STRIP_HEIGHT_IN) * PT_PER_IN;
+    const f = STRIP_INSET_Y_IN * PT_PER_IN;
     this.chunks.push(
       "q",
-      `0 1 1 0 ${n(e)} 0 cm`,
+      `0 1 1 0 ${n(e)} ${n(f)} cm`,
       `${n(sxIn * PT_PER_IN)} ${n(syIn * PT_PER_IN)} ${n(wIn * PT_PER_IN)} ${n(hIn * PT_PER_IN)} re ${mode}`,
       "Q",
     );
