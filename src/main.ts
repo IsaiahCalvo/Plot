@@ -2571,6 +2571,17 @@ function bindGlobalKeys(): void {
       render();
       return;
     }
+    // Leave viewport / title block even when the HUD stole keyboard focus from the desk
+    // (phone-width clicks on Draw / More / sheet tools). Desk-local Escape alone is not enough.
+    if (event.key === "Escape" && (state.focus === "viewport" || state.focus === "titleBlock")) {
+      event.preventDefault();
+      resetDrawSession();
+      state.focus = "sheet";
+      state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
+      setStatus("Sheet");
+      render();
+      return;
+    }
     if (event.key === "Escape" && state.tool !== "select") {
       event.preventDefault();
       resetDrawSession();

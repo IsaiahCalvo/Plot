@@ -72,3 +72,24 @@ Click log: `.planning/ui-reviews/kal-488-click-log.md`.
 1. **Phone empty HUD is a full-width strip for Plot.** `src/styles.css` stretches `.desk-hud` on `max-width: 720px`. Keep Plot as the name; do not bring File back.
 2. **Create / Open still look like website CTAs on the pad.** Same leftover from pass C. They are now the only first-page actions, which is the point of this ticket.
 3. **File after a Project is still a dark HUD popover.** That is correct: it is Save / Rename / Issue / Open another, not a file picker.
+
+## Pass E · 2026-09-01 · KAL-489 title strip + viewport + underlay flash
+
+**Overall:** 22/24. Clicked at 1440×900 and 390×844 (Playwright + headed Chrome). Proved title strip structure, Line-tool dblclick into viewport, Esc after HUD stole focus, and underlay DOM stability across click/drag/scroll/draw. Artifacts: `/opt/cursor/artifacts/kal489-*`, walkthrough `kal489-title-viewport-underlay-walk.mp4`.
+
+| Pillar | Score | Evidence |
+| --- | --- | --- |
+| Copywriting | 4/4 | Empty Create still rejects blank name. Title strip shows Systems Description, Sheet in Set, Drawing Size/Number/Scale, REVISION, EASTERN DATACOMM contact — not old SVG labels Project/Address/Legal. |
+| Visuals | 4/4 | Live strip is HTML `tb-inner` / `tb-main` / `tb-brand` (rotated), logo + meta/project/blank/rev. Close-up `kal489-title-closeup-desktop.png`. No stacked SVG labeled boxes. |
+| Color | 4/4 | Strip ink `#111` on white panels, brand panel matches main border radius 0.25in. Desk slate unchanged. |
+| Typography | 4/4 | Arial/Helvetica sizes from the designed strip (lab ~12.9pt, vals larger). Readable when zoomed on the strip. |
+| Spacing | 3/4 | Strip panels and brand gap 0.14in. Phone residual: bottom underlay HUD still covers a lot of the paper (`kal489-title-strip-phone.png`). |
+| Experience | 4/4 | Dblclick with Line selected enters `data-focus="viewport"` + `.viewport-hit.is-live`. Esc after opening More returns to sheet (fixed in `bindGlobalKeys`). Same `[data-underlay]` node keeps `data-underlay-key` and `data-prove-id` across paints. |
+
+Click log: `/opt/cursor/artifacts/kal489-prove-log.json`.
+
+### Top 3 leftover (not blocking KAL-489)
+
+1. **Phone bottom underlay HUD still eats paper.** Same long-standing chrome density issue; not a flash or title-structure bug.
+2. **Old `prototype/sheet-sketch.html` on historical commits is a different vertical title block.** Live contract is the `tb-*` CSS/HTML now in `src/styles.css` + `src/sheet/title-block.ts`.
+3. **CONTEXT.md still says the title block is drawn as SVG.** Glossary lag only; do not rewrite KAL-458 in this ticket.
