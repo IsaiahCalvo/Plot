@@ -6,7 +6,7 @@ Question: how will Plot import Visio stencils, blocks, and drawings (`.vssx`, `.
 
 **Verdict: treat `.vsdx` / `.vssx` as the import surface. A stencil is a package of masters. A drawing is pages of shape instances that inherit from those masters, plus a document stencil of every master used on the pages.** Version 1 must store a Block as a master (stable IDs, geometry, connection points, shape data, optional formulas), not as a flattened picture. Older `.vsd` / `.vss` files have no public Microsoft spec; convert them first.
 
-Plot language (from `CONTEXT.md`): **Block** is the reusable master you place; **Stencil** is a library of blocks, including a Visio stencil file; **Shape** is the geometry inside a block. Those three words map onto Visio `Master`, stencil package, and `Shape` / `Geometry`.
+Plot language (from `CONTEXT.md`): **Block** is the reusable master you place; **Stencil** is a library of blocks, including a Visio stencil file; **Figure** is the geometry inside a block (older notes in this file may still say Shape for that). Those three words map onto Visio `Master`, stencil package, and `Shape` / `Geometry`. A Plot **Shape** is now a drawn line, rectangle, circle, or callout on the Sheet, not Block internals.
 
 Primary sources: Microsoft Visio 2013 file format docs, [MS-VSDX], ShapeSheet reference, and library READMEs / licenses in their repos. Checked 2026-08-20.
 

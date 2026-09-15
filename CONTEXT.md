@@ -4,43 +4,56 @@ Shop drawing app for Eastern DataComm. You author contractor sheets. You import 
 
 ## Language
 
-**Plot**: this application.
+**Plot**: this application. A job file is a PLT.
+
+**PLT**: the self-contained Plot file (`.plt`). It sits in the job folder in the Visio slot. One job folder can hold more than one.
 
 **Project**: one job. Holds many Sheets grouped into Sections.
 
 **Section**: a lettered group of Sheets, copied from Schneider (A cover, B floor plans, C risers, and so on). v1 authors Section B and Schedules. Other letters exist as empty slots.
 
-**Sheet**: one page with a company title block. Devices inherit this Sheet’s building floor, not the printed page number.
+**Sheet**: one page with a company title block. It has a number in the printed set (the cover can be page 1, the first floor plan can be page 4) and a separate building floor. Devices inherit this Sheet's building floor, not the printed page number.
 
 **Duplicate Sheet**: ask building floor and bring-devices (default yes, remember). Copies are new Devices at the same spots, renamed from the new floor. Title block, Underlay, Notes, Markers, and Shapes on the copy become independent after the copy.
 
-**Template**: the paper size and company chrome a Sheet is born from. Version 1 is Arch D landscape, 36 by 24 inches, and the Eastern DataComm title block.
+**Sheet in Set**: the Sheet's current place in the issued set, written like `3 of 12`. It counts every Eastern DataComm-authored Sheet in that set: covers, keys, legends, plans, typicals, details, and schedules. It does not count transmittals, manufacturer cut sheets, or other outside attachments. It is not a job number. `Drawing Number` (B01) stays the permanent sheet id.
 
-**Viewport**: the drawing window inside the title-block frame. The Underlay, placed Devices, Shapes, and Markers sit here. Double-click enters it.
-
-**Drawing Scale**: how many inches on our paper represent how many feet in the building. It is a transform on Viewport contents only — never on paper inches or the title-block strip. The title-block field shows the real scale, or `None` until two points on the Underlay are calibrated to a typed length.
-
-**Page space**: inches on our paper. Title block, Notes, and paper live here.
-
-**Placed-Underlay space**: the source file's own units, plus the placement that sits that file in the Viewport.
+**Template**: the recipe for a kind of Sheet: paper size, one title block, a Viewport, Categories, Blocks, and Series. It is the paper size and company chrome a Sheet is born from. Version 1 is Arch D landscape, 36 by 24 inches, and the Eastern DataComm title block. A Device is what you drop on a job, not what the Template stores.
 
 **Title block**: the company frame drawn as SVG on our paper, not on an architect PDF. Fields include Systems Description, Sheet in Set, Drawing Size, Drawing Number, Drawing Scale, project, site, address, drawing title, revisions, and company chrome.
 _Avoid_: job number, project number, proposal number, quote number, contract number, APP column.
 
-**Sheet in Set**: `n of m` among Eastern DataComm-authored Sheets (covers, keys, legends, plans, typicals, details, schedules). Not transmittals, cut sheets, or outside attachments.
+**Page space**: inches on our paper. Title block, Notes, and paper live here.
 
-**Issue**: printing the Project to one PDF of our Sheets, whole set or a page range. Every page is Arch D. Floor plans and Patching Schedule Sheets share that size. No mixed page sizes.
-_Avoid_: export (that is not a second format), mixed page sizes, letter paper.
+**Viewport**: the drawing window inside the title-block frame. The Underlay, placed Devices, Shapes, Markers, and text boxes sit here. Double-click in to work them. Double-click outside to work the title block on the Sheet.
 
-**PLT**: the self-contained Plot file (`.plt`). One job folder can hold more than one. It sits in the Visio slot in the job folder.
+**Placed-Underlay space**: the source file's own units, plus the placement that sits that file in the Viewport.
 
-**Underlay**: the architect or GC PDF or image sitting behind our work on a sheet. It is background, not the page.
+**Drawing Scale**: how many inches on our paper inside the Viewport stand for how many feet in the building. It is a transform on Viewport contents only (Underlay, Devices, Shapes, Markers) — never on paper inches, paper size, the title-block strip, or Sheet zoom. The title-block field shows the real scale, or `None` until two points on the Underlay are calibrated to a typed length.
 
-**Block**: a reusable named drawing you drop (camera, door, switch). It has a drop point, a default size, and a Figure.
+**Underlay**: the architect or GC PDF, or a raster image (JPEG, PNG, and other common still formats), sitting behind our work on a Sheet. A Google Earth screenshot is an Underlay. It is background, not the page.
 
-**Stencil**: the library of Blocks in the left rail. Includes a Visio stencil file when we import one.
+**Block**: a reusable named drawing you drop (single dome, PTZ, door contact, switch). It has a drop point, a default size, and a Figure. It belongs to one Series. It may sit in a Category.
 
-**Shape**: a drawn thing on the Sheet that is not a Device. No tag. Not on the Schedule. Lives in the Viewport with Underlay, Devices, and Markers. Pen stroke, freehand curve, Cloud, Callout, and text box are Shapes.
+**Figure**: the drawing on a Block — the geometry inside it. Not a synonym for Block. Not a Shape. Version 1 ships placeholder Figures. Isaiah draws the real symbols later.
+
+**Stencil**: the library of Blocks on the Template, shown in the left rail. Includes a Visio stencil file when we import one.
+
+**Category**: a named bucket on the Template (Cameras, Doors). It holds Blocks and as many Series as you make; each Block in the Category is assigned one of those Series. It can be marked IP. IP is a yes-or-no on the Category or a solo Block, not a product catalog.
+
+**Series**: a name recipe for Devices in a Category (or on a solo Block). Pieces that stay put, pieces that follow building floor, and a 01/02/03 index. Many Blocks can share one Series, so a dome and a PTZ can both be `C-1-01`, `C-1-02`.
+
+**Tag**: the Device identity. The plan label in version 1 shows only the Device name.
+
+**Tag grammar**: how a Series names a Device. Ordered pieces: typed text that never changes, and fields bound to the Project, the Sheet, the Device, or the series counter. Not a fixed list of company schemes. v1 default for EDC cameras is `C`, floor, sequence. Cable and Typical sit under the Device name later, the way Schneider does.
+
+**Device**: a numbered drop of a Block. It can sit on a Sheet, or only on the Schedule until placed. Plan and Schedule are the same object.
+
+**Unplaced Device**: a Device that exists on the Schedule with no location in a Viewport. Excel can create these. Excel cannot place or move a Device on the plan.
+
+**Resize**: drag is this Device. Right-click can resize that Block on this Sheet, or everything on this Sheet by ratio. Title block, Notes, and Underlay do not follow.
+
+**Shape**: a drawn thing on the Sheet that is not a Device: line, polyline, polygon, rectangle, circle, arc, arrow, Callout, pen stroke, freehand curve, Cloud, text box. No tag. Not on the Schedule. Lives in the Viewport with Underlay, Devices, and Markers.
 _Avoid_: annotation, Block geometry.
 
 **Pen**: ink in the Viewport. A Shape. Partial erase carves it. Entire-object erase and Delete still remove it.
@@ -49,55 +62,56 @@ _Avoid_: annotation, Block geometry.
 
 **Freehand**: Takeoff-style curve. Stream points, fit cubics. A vector Shape you can Trim. No hotkey.
 
-**Cloud**: scalloped revision-cloud outline around an area. A Shape, not a Marker. Not a Puff.
-
-**Text box**: free text in the Viewport. Not a numbered Note.
-
-**Callout**: leader plus text in the Viewport. Not a numbered Note and not a Marker.
+**Polygon**: a closed polyline. Not an AutoCAD POLYGON n-gon.
 
 **Trim**: cut a vector Shape at intersections with other Shapes. Pick the part to throw away. Does not cut Devices, title block, Notes, or Underlay.
 
-**Polygon**: a closed polyline. Not an AutoCAD POLYGON n-gon.
+**Cloud**: scalloped revision-cloud outline around an area. A Shape, not a Marker. Not a Puff.
 
-**Figure**: the drawing on a Block. Version 1 ships placeholder Figures. Isaiah draws the real symbols later.
+**Callout**: a Shape. Leader plus text, in the Viewport. Not a numbered Note and not a Marker.
 
-**Device**: a numbered drop of a Block. It can sit on a Sheet, or only on the Schedule until placed (Unplaced). Plan and Schedule are the same object.
+**Text box**: free text in the Viewport. Not a numbered Note.
 
-**Unplaced**: a Device that exists on the Schedule with no Viewport location.
+**Notes**: one movable, resizable frame per Sheet. `Note:` plus a numbered list. No banner. Wrapping text. Sits in page space (paper), not Viewport space, so it can sit in empty paper on an L-shaped plan. It does not pan with the Underlay. The list owns the number.
 
-**Category**: a named bucket (Cameras, Doors). It holds Blocks and Series. It can be marked IP. IP is a yes-or-no on the Category or a solo Block, not a product catalog.
+**Note**: one numbered instruction in that list. The list owns its number and its text.
 
-**Series**: a name recipe. Pieces that stay put, pieces that follow building floor, and a 01/02/03 index. Many Blocks can share one Series.
+**Marker**: triangle plus number, optional puff, in the Viewport. Points at a Note. One Note can own many Markers. Change the Note number in the list and every Marker that points at it updates. Retarget one Marker — change that Marker's number — and do not rename the list.
 
-**Tag**: the Device identity. The plan label in version 1 shows only the Device name.
+**Puff**: a Marker halo. Not the Cloud / revision-cloud draw tool.
 
-**Cable**: reserved on the Device. Not drawn in version 1.
+**Window**: a rectangular pick drawn left to right. Only things fully inside are selected.
 
-**Typical**: reserved on the Device. Not drawn in version 1.
+**Crossing**: a rectangular pick drawn right to left. Anything inside or touched is selected.
 
-**Schedule**: the table that stays in lockstep with Devices, including Excel paste.
+**Lasso**: a freeform pick. Same inside-versus-touching rule as Window and Crossing. Temporary. Not a Group.
+
+**Group**: a saved bundle after a pick. It is not the selection itself. Not numbering. Groups are flat: a pick cannot sit inside another Group. Grouping items that already belong to a Group moves them into the new bundle.
+
+**Layer**: named set on the Project for show, hide, and lock. Each Device, Shape, Note, Marker, or Underlay sits on exactly one Layer. A Sheet can hide or lock a Layer without renaming it. Not a Category. Category numbers Devices. Layer hides or locks them.
+
+**IP Device**: a Device whose Category (or solo Block) is flagged IP. Cameras, intercoms, switches, WAPs, and access control panels are IP. Doors, contacts, motions, and push buttons are not. Only IP Devices get a row on the Patching Schedule.
+
+**Patch**: where a Device lands on the closet side: switch, switch port, patch-panel port, VLAN, IP, subnet mask, gateway, and MAC. These are fields on the Device. They are not a drawn Cable and not a second object.
+
+**Schedule**: a table view of Devices that stays in lockstep with them. One row is one Device. Camera and door Schedules are filtered views. Excel is how you edit the rows after they exist; paste and `.xlsx` update a Schedule by tag.
 
 **Camera Schedule**: the Schedule filtered to camera Devices. One row is one Device.
 
 **Door Schedule**: the Schedule filtered to door Devices. One row is one Device.
 
-**IP Device**: a Device whose Category (or solo Block) is flagged IP. Cameras, intercoms, switches, WAPs, and ACP are IP. Doors, contacts, motions, and push buttons are not.
-
-**Patching Schedule**: the Project-wide Schedule of IP Devices. Columns are tag, description, location, switch, switch port, patch-panel port, VLAN, IP, subnet mask, gateway, and MAC. The table sits in the Viewport of generated Arch D Patching Sheets. Excel next to the `.plt` updates Devices by tag and never places on the plan.
+**Patching Schedule**: the Project-wide Schedule of IP Devices, one unified table. Columns are tag, description, location, switch, switch port, patch-panel port, VLAN, IP, subnet mask, gateway, and MAC. The table sits in the Viewport of generated Arch D Patching Sheets and prints in the same issued PDF as the floor plans. Excel next to the `.plt` updates Devices by tag and never places on the plan.
 _Avoid_: passwords, licenses, BACnet, servers, Github as a column name (that is gateway).
 
 **Patching Sheet**: a generated Arch D Sheet that holds one slice of the Patching Schedule. Twenty-one IP Devices fill one Sheet. A few leftover rows tighten onto the previous Sheet instead of a lonely last page.
 
-**Notes**: one movable, resizable frame per Sheet. `Note:` plus a numbered list. No banner. Wrapping text. Sits in page space (paper), not Viewport space. The list owns the number.
+**Cable**: the run pulled to a Device. Reserved on the Device. Not drawn in version 1.
 
-**Marker**: triangle plus number, optional puff, in the Viewport. Points at a Note. One Note can own many Markers. Change the Note number and every Marker that points at it updates. Retarget one Marker and do not rename the list.
+**Typical**: a standard install detail for a Device. Reserved on the Device. Not authored in version 1.
 
-**Puff**: a Marker halo. Not the Cloud / revision-cloud draw tool.
+**Key**: the device legend that says what each Block looks like. It is not on the floor-plan Sheet in version 1. Cover and Key become their own Sheets later.
 
-**Layer**: named set on the Project for show, hide, and lock. Each Device, Shape, Note, Marker, or Underlay sits on exactly one Layer. A Sheet can hide or lock a Layer without renaming it. Not a Category. Category numbers Devices. Layer hides or locks them.
+**Issue**: printing the Project to one PDF of our Sheets, whole set or a page range. Every page is Arch D. Floor plans and Patching Schedule Sheets share that size. No mixed page sizes. The Patching Schedule also writes Excel.
+_Avoid_: export (that is not a second format), mixed page sizes, letter paper.
 
-**Group**: a saved bundle after a pick. Not numbering. Groups are flat: a pick cannot sit inside another Group. Grouping items that already belong to a Group moves them into the new bundle.
-
-**Resize**: drag is this Device. Right-click can resize that Block on this sheet, or everything on this sheet by ratio. Title block, notes, and Underlay do not follow.
-
-_Avoid_: drawing (too vague), annotation (that is Survey), pin (that is Walkthrough), takeoff (that is measuring), key (not on a plan Sheet).
+_Avoid_: drawing (too vague), annotation (that is Survey), pin (that is Walkthrough), takeoff (that is measuring), element (say Device), type (say Category), folder (say Category), figure for a line or circle (that is a Shape), legend (say Key).
