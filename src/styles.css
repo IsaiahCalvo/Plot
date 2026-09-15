@@ -1904,7 +1904,12 @@ button.secondary {
 }
 
 .desk-empty {
-  z-index: 1;
+  /*
+   * Above the Schedule dock (27 here, 36 at phone width) and the Stencil so the
+   * Add Sheet call to action on an empty desk is always clickable. Still under
+   * popovers (40) and dialogs (60). Only .desk-empty-actions takes the pointer.
+   */
+  z-index: 37;
   margin: 0;
   color: var(--ink);
   text-align: center;
