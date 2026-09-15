@@ -8,7 +8,17 @@ Tickets for Plot live in Linear, not in GitHub Issues.
 
 Source lives on GitHub at [Kal-Voe/Plot](https://github.com/Kal-Voe/Plot) (private). GitHub Issues are off. Linear holds the work: bugs, specs, Wayfinder tickets. Cursor Cloud Agents clone that GitHub remote; they do not upload this folder from disk.
 
-Use the Linear MCP tools in this workspace. Do not use `gh issue` for Plot work.
+Use the Linear MCP tools. Do not use `gh issue` for Plot work.
+
+## Cloud Agents
+
+Desktop Linear MCP does not travel to a Cloud VM. Cursor documents this: Cloud Agents only get MCP servers added at [cursor.com/agents](https://cursor.com/agents) (HTTP `https://mcp.linear.app/mcp`) or under Dashboard → Integrations & MCP.
+
+A Cloud session that cannot talk to Linear must not dump a "paste this comment on the ticket" note and stop. In order:
+
+1. Use Linear MCP if the tools are there. On Cloud that is the Linear server from cursor.com/agents, not the desktop plugin name. Call `save_comment` / `save_issue` on whatever Linear namespace is listed. Do not look for `plugin-linear-linear` and quit.
+2. If they are missing, use `LINEAR_API_KEY` (Cloud Runtime Secret) against `https://api.linear.app/graphql`. Comment, attach the PR, set In Review. Never print the key.
+3. If the secret is also missing, call Cursor Cloud MCP `request-environment-setup-actions` and ask for Linear MCP at cursor.com/agents plus a `LINEAR_API_KEY` Runtime Secret. Then retry. Do not finish without a Linear comment.
 
 ## Conventions
 

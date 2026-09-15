@@ -6,21 +6,19 @@
   <style>
     :root {
       --desk: #4a5060;
-      --paper: #fbfaf6;
-      --ink: #1a1a1a;
-      --mute: #5a6270;
-      --line: #1c2a44;
-      --edc: #1e4a7a;
-      --edc-deep: #16365c;
+      --paper: #ffffff;
+      --ink: #111;
+      --mute: #333;
+      --line: #111;
+      --record: #c41212;
       --hot-vp: #2b7bb9;
       --hot-tb: #c45c26;
-      --note: #9a1f1f;
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; height: 100%; overflow: hidden; }
     body {
       background: var(--desk);
-      font: 12px/1.35 "Segoe UI", system-ui, sans-serif;
+      font: 12px/1.25 Arial, Helvetica, sans-serif;
       color: var(--ink);
       user-select: none;
     }
@@ -41,7 +39,6 @@
     .desk { position: absolute; inset: 0; overflow: hidden; cursor: grab; }
     .desk.dragging { cursor: grabbing; }
 
-    /* Arch D landscape: 36 in x 24 in */
     .sheet {
       position: absolute;
       width: 36in;
@@ -51,92 +48,256 @@
       transform-origin: 0 0;
     }
     .sheet-inner {
-      position: absolute; inset: 0.22in;
-      border: 1.6px solid var(--line);
+      position: absolute; inset: 0;
     }
 
     .viewport {
       position: absolute;
-      left: 0.12in; top: 0.12in; bottom: 0.12in; right: 4.55in;
+      left: 1.55in; top: 0.55in; bottom: 0.55in; right: 3.10in;
       overflow: hidden;
       background: #fff;
-      border: 1.4px solid var(--line);
+      border: 1.15px solid var(--line);
+      border-radius: 0.42in;
     }
-    .viewport.hot { outline: 0.06in solid var(--hot-vp); outline-offset: -0.06in; }
+    .viewport.hot { outline: 0.045in solid var(--hot-vp); outline-offset: -0.045in; }
     .plan { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
     .plan img { display: block; width: 22in; height: auto; mix-blend-mode: multiply; }
 
     .device {
       position: absolute; transform: translate(-50%, -50%);
-      cursor: grab; filter: drop-shadow(0 1px 1px #0004);
+      cursor: grab; display: flex; align-items: center; gap: 0.035in;
     }
-    .device .sym {
-      width: 0.32in; height: 0.32in; border: 2px solid var(--edc-deep);
-      background: #fff; display: grid; place-items: center;
-      font: 700 9px/1 "Segoe UI", sans-serif; color: var(--edc-deep);
+    .device .dot {
+      width: 0.07in; height: 0.07in; background: #111; border-radius: 50%;
+      flex: 0 0 auto;
     }
-    .device.cam .sym { border-radius: 50%; }
-    .device.door .sym { border-radius: 2px; }
-    .device.cr .sym { border-radius: 2px; background: #e8f0fa; }
-    .device.dc .sym { border-radius: 50%; border-color: #333; }
-    .device.acp .sym { width: 0.42in; height: 0.28in; background: var(--edc); color: #fff; border-color: var(--edc-deep); }
     .device .tag {
-      position: absolute; left: 0.36in; top: 50%; transform: translateY(-50%);
-      font: 700 11px/1 "Segoe UI", sans-serif; color: var(--edc-deep);
-      white-space: nowrap; background: #fffc; padding: 1px 3px;
+      font: 700 10px/1 Arial, Helvetica, sans-serif;
+      color: #111;
+      background: #fffe;
+      padding: 0 2px;
+      white-space: nowrap;
     }
 
     .marker {
       position: absolute; transform: translate(-50%, -80%);
       width: 0; height: 0;
-      border-left: 0.11in solid transparent;
-      border-right: 0.11in solid transparent;
-      border-bottom: 0.2in solid var(--note);
+      border-left: 0.09in solid transparent;
+      border-right: 0.09in solid transparent;
+      border-bottom: 0.16in solid #111;
       cursor: grab;
     }
     .marker span {
-      position: absolute; left: 50%; top: 0.12in; transform: translateX(-50%);
-      color: #fff; font: 700 9px/1 "Segoe UI", sans-serif; text-shadow: 0 0 2px #000;
+      position: absolute; left: 50%; top: 0.10in; transform: translateX(-50%);
+      color: #fff; font: 700 8px/1 Arial, Helvetica, sans-serif;
     }
 
+    /* Schneider source: Arial Narrow at 6.3 pt on ANSI B, scaled to Arch D. */
     .notes {
-      position: absolute; top: 0.28in; right: 4.75in; width: 3.35in;
-      background: #fff; border: 1.4px solid var(--line); z-index: 5;
-      font-size: 10px;
+      position: absolute; top: 1.52in; right: 3.62in; width: 9.70in;
+      z-index: 5; background: #fff;
+      font: 13.3pt/1.28 "Arial Narrow", Arial, Helvetica, sans-serif;
+      color: #111;
     }
-    .notes h2 {
-      margin: 0; padding: 4px 8px; background: var(--edc); color: #fff;
-      font-size: 11px; letter-spacing: .08em;
-    }
-    .notes ol { margin: 6px 8px 8px 0; padding-left: 1.4em; }
-    .notes li { margin: 0 0 5px; color: #222; }
+    .notes .notes-title { font-weight: 400; margin-bottom: 0.12in; }
+    .notes ol { margin: 0; padding-left: 1.45em; }
+    .notes li { margin: 0; padding-left: 0.18in; }
 
+    /*
+      Title block is authored as a bottom strip, then stood up on the
+      right edge. Same trick Schneider uses: read it from the right.
+    */
     .titleblock {
-      position: absolute; top: 0.12in; right: 0.12in; bottom: 0.12in; width: 4.28in;
-      border: 1.4px solid var(--line); display: flex; flex-direction: column;
-      background: var(--paper); font-size: 10px;
+      position: absolute;
+      top: 0.55in; right: 0.48in; bottom: 0.55in;
+      width: 2.32in;
+      background: transparent;
+      overflow: visible;
     }
-    .titleblock.hot { outline: 0.06in solid var(--hot-tb); outline-offset: 0.03in; }
-    .tb { border-bottom: 1px solid var(--line); padding: 7px 9px; }
-    .tb:last-child { border-bottom: 0; }
-    .co { padding: 10px 8px 8px; text-align: center; }
-    .co .mark {
-      display: inline-block; width: 12px; height: 12px; background: #6b4ea8;
-      margin-right: 6px; vertical-align: -1px;
+    .titleblock.hot { outline: 0.045in solid var(--hot-tb); outline-offset: 0.02in; }
+
+    .tb-inner {
+      position: absolute;
+      width: 22.90in;
+      height: 2.32in;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%) rotate(-90deg);
+      display: flex;
+      flex-direction: row;
+      align-items: stretch;
+      gap: 0.14in;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #111;
     }
-    .co .name { font-weight: 800; letter-spacing: .04em; font-size: 13px; color: var(--edc-deep); }
-    .co .addr { font-size: 8.5px; color: var(--mute); margin-top: 4px; line-height: 1.35; }
-    .lbl { font-size: 8px; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
-    .val { font-weight: 700; margin-top: 2px; color: var(--ink); }
-    .proj .val { font-size: 11px; }
-    .sheetno { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; padding: 8px 10px 10px; }
-    .sheetno .big { font-size: 48px; font-weight: 800; letter-spacing: -.04em; line-height: .85; color: var(--edc-deep); }
-    .sheetno .of { font-size: 11px; color: var(--mute); margin-top: 4px; }
-    .revtbl { width: 100%; border-collapse: collapse; font-size: 8.5px; margin-top: 4px; }
-    .revtbl th, .revtbl td { border: 1px solid var(--line); padding: 2px 4px; text-align: left; }
-    .revtbl th { background: var(--edc); color: #fff; font-weight: 600; }
-    [contenteditable="true"] { outline: 1px dashed #0003; min-height: 1em; }
+    .tb-main {
+      flex: 1 1 auto;
+      display: flex;
+      min-width: 0;
+      border: 1.15px solid var(--line);
+      border-radius: 0.25in;
+      overflow: hidden;
+      background: #fff;
+    }
+    .tb-meta {
+      flex: 0 0 3.20in;
+      display: grid;
+      grid-template-rows: 0.72in 1fr;
+      border-right: 1px solid var(--line);
+    }
+    .systems {
+      padding: 0.09in 0.10in 0.06in;
+      border-bottom: 1px solid var(--line);
+      text-align: center;
+    }
+    .meta-lower { display: grid; grid-template-columns: 1fr 1fr; }
+    .meta-col:first-child { border-right: 1px solid var(--line); }
+    .meta-cell {
+      height: 50%;
+      padding: 0.07in 0.08in;
+      text-align: center;
+    }
+    .meta-cell + .meta-cell { border-top: 1px solid var(--line); }
+    /*
+      Schneider source: 6.1 pt labels/rows and 8.1-10.2 pt values on
+      ANSI B. These sizes use the same 36/17 scale as the Arch D frame.
+    */
+    .lab { font: 12.9pt/1.08 Arial, Helvetica, sans-serif; color: #111; }
+    .val { font: 400 17.2pt/1.08 Arial, Helvetica, sans-serif; margin-top: 0.05in; }
+    .systems .val { font-size: 19.5pt; margin-top: 0.03in; }
+    .tb-project {
+      flex: 0 0 4.35in;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--line);
+      background: #fff;
+    }
+    .proj-info {
+      flex: 1 1 auto;
+      padding: 0.10in 0.22in 0.07in;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .proj-name { font: 400 19.5pt/1.08 Arial, Helvetica, sans-serif; }
+    .proj-site { font: 12.9pt/1.12 Arial, Helvetica, sans-serif; margin-top: 0.04in; }
+    .proj-addr { font: 17.2pt/1.08 Arial, Helvetica, sans-serif; margin-top: 0.04in; }
+    .proj-title {
+      flex: 0 0 0.70in;
+      border-top: 1px solid var(--line);
+      padding: 0.13in 0.18in;
+      font: 400 21.6pt/1.05 Arial, Helvetica, sans-serif;
+    }
+    .tb-blank { flex: 1 1 auto; min-width: 2.2in; }
+    .tb-rev {
+      flex: 0 0 5.70in;
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid var(--line);
+    }
+    .rev-head {
+      display: flex;
+      align-items: baseline;
+      gap: 0.28in;
+      padding: 0.10in 0.12in 0.07in;
+      min-height: 0.52in;
+      border-bottom: 1px solid var(--line);
+    }
+    .rev-head .revision {
+      font: 400 17.2pt/1 Arial, Helvetica, sans-serif;
+    }
+    .rev-head .record {
+      font: 400 19.5pt/1 Arial, Helvetica, sans-serif;
+      color: var(--record);
+    }
+    .tb-rev table {
+      width: 100%;
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 8% 20% 60% 12%;
+      grid-template-rows: auto repeat(5, 1fr);
+      font: 12.9pt/1.08 Arial, Helvetica, sans-serif;
+    }
+    .tb-rev thead,
+    .tb-rev tbody,
+    .tb-rev tr { display: contents; }
+    .tb-rev th, .tb-rev td {
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      padding: 0.03in 0.05in;
+      text-align: center;
+      vertical-align: middle;
+    }
+    .tb-rev th:nth-child(3), .tb-rev td:nth-child(3) { text-align: left; }
+    .tb-rev th:last-child, .tb-rev td:last-child { border-right: 0; }
+    .tb-rev tbody tr:last-child td { border-bottom: 0; }
+    .tb-rev th { font-weight: 400; }
+    .tb-brand {
+      flex: 0 0 4.05in;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 0.07in;
+      padding: 0.10in 0.18in;
+      border: 1.15px solid var(--line);
+      border-radius: 0.25in;
+      background: #fff;
+    }
+    .tb-brand img {
+      height: 0.68in;
+      width: auto;
+      flex: 0 0 auto;
+    }
+    .tb-brand .contact {
+      font: 700 9.5pt/1.14 Arial, Helvetica, sans-serif;
+      text-align: center;
+    }
+    .tb-brand .legal {
+      font: 8.6pt/1.12 Arial, Helvetica, sans-serif;
+      width: 3.45in;
+      text-align: center;
+    }
+
+    [contenteditable="true"] { outline: 1px dashed #0004; }
     .titleblock.hot [contenteditable="true"] { outline: 1px solid var(--hot-tb); }
+
+    /* Inspect modes for render-and-verify. Not part of the sheet. */
+    body.inspect-title {
+      overflow: auto;
+      background: #ddd;
+    }
+    body.inspect-title .hud,
+    body.inspect-title .viewport,
+    body.inspect-title .notes { display: none; }
+    body.inspect-title .desk { overflow: visible; cursor: default; }
+    body.inspect-title .sheet {
+      position: static;
+      box-shadow: none;
+      width: 23.20in;
+      height: 2.56in;
+      margin: 24px;
+    }
+    body.inspect-title .titleblock {
+      position: static;
+      width: 22.90in;
+      height: 2.32in;
+      top: auto; right: auto; bottom: auto;
+    }
+    body.inspect-title .tb-inner {
+      position: static;
+      transform: none;
+      left: auto;
+      top: auto;
+    }
+    #measure {
+      display: none;
+      position: fixed; left: 8px; bottom: 8px; z-index: 50;
+      background: #111e; color: #fff; font: 11px/1.35 Consolas, monospace;
+      padding: 8px 10px; max-width: 42vw; white-space: pre;
+    }
+    body.inspect-measure #measure { display: block; }
   </style>
 </head>
 <body>
@@ -144,6 +305,7 @@
     <span class="mode" id="modeChip">Sheet</span>
     <span id="hint">Scroll zooms the paper. Double-click the plan or the title block. Esc backs out.</span>
   </div>
+  <pre id="measure"></pre>
   <div class="desk" id="desk"></div>
 
   <script>
@@ -153,16 +315,16 @@
     const SHEET_H = 24 * PX_PER_IN;
 
     const devices = [
-      { id: "D-1-01", kind: "door", x: 4.2, y: 9.8 },
-      { id: "D-1-02", kind: "door", x: 8.6, y: 4.4 },
-      { id: "D-1-03", kind: "door", x: 14.8, y: 5.1 },
-      { id: "D-1-04", kind: "door", x: 18.4, y: 10.2 },
-      { id: "CR-1-01", kind: "cr", x: 4.5, y: 10.4 },
-      { id: "DC-1-01", kind: "dc", x: 3.9, y: 9.4 },
-      { id: "C-1-01", kind: "cam", x: 11.2, y: 7.6 },
-      { id: "C-1-02", kind: "cam", x: 16.6, y: 6.2 },
-      { id: "ACP-1-01", kind: "acp", x: 7.1, y: 3.6 },
-      { id: "ACP-1-02", kind: "acp", x: 7.6, y: 3.9 },
+      { id: "D-1-01", x: 4.2, y: 9.8 },
+      { id: "D-1-02", x: 8.6, y: 4.4 },
+      { id: "D-1-03", x: 14.8, y: 5.1 },
+      { id: "D-1-04", x: 18.4, y: 10.2 },
+      { id: "CR-1-01", x: 4.5, y: 10.4 },
+      { id: "DC-1-01", x: 3.9, y: 9.4 },
+      { id: "C-1-01", x: 11.2, y: 7.6 },
+      { id: "C-1-02", x: 16.6, y: 6.2 },
+      { id: "ACP-1-01", x: 7.1, y: 3.6 },
+      { id: "ACP-1-02", x: 7.6, y: 3.9 },
     ];
     const markers = [
       { n: 1, x: 7.3, y: 3.3 },
@@ -193,55 +355,79 @@
             </div>
           </div>
           <aside class="notes" id="notes">
-            <h2>NOTES</h2>
+            <div class="notes-title">Note:</div>
             <ol>
-              <li>Verify device locations with the owner before rough-in. Tags match the Schedule.</li>
-              <li>Install ACPs above ceiling tile. Coordinate Cat6 / PoE with IT.</li>
+              <li>Hold Open devices, Non-ACS door operator and ADA push buttons are furnished and installed by others.</li>
+              <li>Coordinate with EDC, GC, and FA contractor for FA Relay tie-in.</li>
+              <li>Coordinate with EDC and GC for equipment layout.</li>
+              <li>Coordinate with EDC, GC, and Electrical contractor for line voltage power.</li>
               <li>Existing push button at the main entry is by others.</li>
-              <li>EDC removes existing locks after cutover. Door hardware as specified.</li>
-              <li>Building floor is 1. This sheet is B01 in the set, after cover and key.</li>
             </ol>
           </aside>
           <aside class="titleblock" id="titleblock">
-            <div class="co tb">
-              <div class="name"><span class="mark"></span>EASTERN DATACOMM</div>
-              <div class="addr">EASTERN DATACOMM, LLC<br>44 Commerce Way, Hackensack, NJ 07601<br>888-902-4091 · easterndatacomm.com</div>
-            </div>
-            <div class="tb proj">
-              <div class="lbl">Project</div>
-              <div class="val" data-field>Woodland Park Library<br>Access Control</div>
-            </div>
-            <div class="tb">
-              <div class="lbl">Site name</div>
-              <div class="val" data-field>Alfred H. Baumann Free Public Library</div>
-            </div>
-            <div class="tb">
-              <div class="lbl">Site address</div>
-              <div class="val" data-field>5 Brophy Ln, Woodland Park, NJ 07424</div>
-            </div>
-            <div class="tb">
-              <div class="lbl">Drawing</div>
-              <div class="val" data-field>Security Floor Plan · Level 1</div>
-            </div>
-            <div class="tb">
-              <div class="lbl">Scale</div>
-              <div class="val" data-field>1/8" = 1'-0"</div>
-            </div>
-            <div class="tb">
-              <div class="lbl">Drawn / date</div>
-              <div class="val" data-field>IC · 21 Aug 2026</div>
-            </div>
-            <div class="tb">
-              <div class="lbl">Revisions</div>
-              <table class="revtbl">
-                <tr><th>Rev</th><th>Date</th><th>Description</th></tr>
-                <tr><td>A</td><td>21 Aug 26</td><td>Shop set</td></tr>
-              </table>
-            </div>
-            <div class="sheetno tb">
-              <div class="lbl">Sheet</div>
-              <div class="big">B01</div>
-              <div class="of">1 OF 1 · Arch D 36 × 24</div>
+            <div class="tb-inner">
+              <div class="tb-main">
+                <div class="tb-meta">
+                  <div class="systems">
+                    <div class="lab">Systems Description</div>
+                    <div class="val" data-field>Access Control</div>
+                  </div>
+                  <div class="meta-lower">
+                    <div class="meta-col">
+                      <div class="meta-cell">
+                        <div class="lab">Sheet in Set</div>
+                        <div class="val" data-field>3 of 12</div>
+                      </div>
+                      <div class="meta-cell">
+                        <div class="lab">Drawing Number</div>
+                        <div class="val" data-field>B01</div>
+                      </div>
+                    </div>
+                    <div class="meta-col">
+                      <div class="meta-cell">
+                        <div class="lab">Drawing Size</div>
+                        <div class="val">Arch D</div>
+                      </div>
+                      <div class="meta-cell">
+                        <div class="lab">Drawing Scale</div>
+                        <div class="val" data-field aria-label="No drawing scale stated">None</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="tb-project">
+                  <div class="proj-info">
+                    <div class="proj-name" data-field>Woodland Park Public Library</div>
+                    <div class="proj-site" data-field>Alfred H. Baumann Free Public Library</div>
+                    <div class="proj-addr" data-field>5 Brophy Lane, Woodland Park, NJ 07424</div>
+                  </div>
+                  <div class="proj-title" data-field>Floor Plan - Level 1</div>
+                </div>
+                <div class="tb-blank"></div>
+                <div class="tb-rev">
+                  <div class="rev-head">
+                    <span class="revision">REVISION</span>
+                    <span class="record">For Record</span>
+                  </div>
+                  <table>
+                    <thead>
+                      <tr><th>#</th><th>DATE</th><th>DESCRIPTION</th><th>BY</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td>0</td><td>8/18/2026</td><td>Proposal</td><td>IC</td></tr>
+                      <tr><td>1</td><td>8/21/2026</td><td>Shop set</td><td>IC</td></tr>
+                      <tr><td></td><td></td><td></td><td></td></tr>
+                      <tr><td></td><td></td><td></td><td></td></tr>
+                      <tr><td></td><td></td><td></td><td></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="tb-brand">
+                <img src="assets/edc-logo.svg" alt="Eastern DataComm" />
+                <div class="contact">EASTERN DATACOMM, LLC<br>44 Commerce Way, Hackensack, NJ 07601<br>888-902-4091 · inquiry@easterndatacomm.com<br>easterndatacomm.com</div>
+                <div class="legal">These drawings and designs are the confidential and proprietary property of Eastern DataComm, LLC. Their use, disclosure, or reproduction without prior written consent of the company is strictly forbidden.</div>
+              </div>
             </div>
           </aside>
         </div>
@@ -253,9 +439,8 @@
     const title = document.getElementById("titleblock");
 
     function deviceHTML(d) {
-      return `<div class="device ${d.kind}" data-id="${d.id}" style="left:${d.x}in;top:${d.y}in">
-        <div class="sym">${d.kind === "cam" ? "C" : d.kind === "cr" ? "CR" : d.kind === "dc" ? "DC" : d.kind === "acp" ? "ACP" : "D"}</div>
-        <div class="tag">${d.id}</div>
+      return `<div class="device" data-id="${d.id}" style="left:${d.x}in;top:${d.y}in">
+        <span class="dot"></span><span class="tag">${d.id}</span>
       </div>`;
     }
     function markerHTML(m) {
@@ -400,10 +585,53 @@
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape") setMode("sheet");
     });
-    window.addEventListener("resize", fit);
+    window.addEventListener("resize", () => {
+      if (!document.body.classList.contains("inspect-title")) fit();
+    });
+
+    const inspect = new URLSearchParams(location.search);
+    if (inspect.has("title")) document.body.classList.add("inspect-title");
+    if (inspect.has("measure")) document.body.classList.add("inspect-measure");
 
     setMode("sheet");
-    fit();
+    if (document.body.classList.contains("inspect-title")) {
+      sheet.style.transform = "none";
+    } else {
+      fit();
+    }
+
+    function reportLayout() {
+      try {
+      const rows = [...title.querySelectorAll(".tb-rev tr")].map((tr, i) => {
+        const cells = [...tr.children].map((c) => {
+          const r = c.getBoundingClientRect();
+          return {
+            overflow: c.scrollWidth > c.clientWidth + 1 || c.scrollHeight > c.clientHeight + 1,
+            w: +r.width.toFixed(1),
+            h: +r.height.toFixed(2),
+          };
+        });
+        return { i, h: cells[0] ? cells[0].h : 0, cells };
+      });
+      const boxes = ["tb-main", "tb-meta", "tb-project", "tb-blank", "tb-rev", "tb-brand"].map((cls) => {
+        const el = title.querySelector("." + cls);
+        const r = el.getBoundingClientRect();
+        return { cls, w: +r.width.toFixed(1), h: +r.height.toFixed(1), overflow: el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1 };
+      });
+      const text = JSON.stringify({
+        inner: (() => { const r = title.querySelector(".tb-inner").getBoundingClientRect(); return { w: +r.width.toFixed(1), h: +r.height.toFixed(1) }; })(),
+        boxes,
+        rows,
+      }, null, 2);
+      const box = document.getElementById("measure");
+      if (box) box.textContent = text;
+      document.title = "measure " + rows.map((r) => r.h).join(",");
+      } catch (err) {
+        window.__plotErr = String(err && err.stack || err);
+        document.title = "measure-error";
+      }
+    }
+    requestAnimationFrame(() => requestAnimationFrame(reportLayout));
   </script>
 </body>
 </html>

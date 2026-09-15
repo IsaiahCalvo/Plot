@@ -4,11 +4,13 @@ Contractor shop drawing app for Eastern DataComm.
 
 ## Current flow
 
-We are on `/wayfinder`, working the map [Plot wayfinder map](https://linear.app/kal-voe/issue/KAL-448/plot-wayfinder-map). Produce decisions, not app code.
+The spec includes the first map, the authoring-tools cluster, the daily-job cluster, and a unified Patching Schedule (Excel plus installer PDF). Shift-snap is 15°. Job files use `.plt`. Repo copy: `docs/spec/plot-v1.md`. Linear: [Plot version 1 spec](https://linear.app/kal-voe/issue/KAL-458/plot-version-1-spec). Visual contract: `prototype/sheet-sketch.html`.
 
-Do not run `/to-spec`, `/to-tickets`, or `/implement` until that map has no open tickets. Then `/to-spec` collapses the map. Then `/to-tickets`. Then `/implement`.
+v1 tickets are published under [KAL-458](https://linear.app/kal-voe/issue/KAL-458/plot-version-1-spec). Drafts remain in `.scratch/plot-v1/issues/`.
 
-One ticket per session (research tickets were the exception). Claim the ticket in Linear before any work. If none is named, take the first unblocked unclaimed child of the map. Right now that is [Does one Sheet with underlay and a numbered Block feel like Plot?](https://linear.app/kal-voe/issue/KAL-456/does-one-sheet-with-underlay-and-a-numbered-block-feel-like-plot). Grilling tickets need `grilling` plus `domain-modeling`. Keep that Matt Pocock order: numbered questions, a recommended answer, then wait. Do not skip to `/to-spec` or app code.
+Build path is a Cloud chain, not `/implement`. One ticket per Cloud session. That session builds the slice, then uses the app the way Isaiah would, tries to break it, and looks at it on desktop and a phone-width viewport. When that ticket is proven, this chat starts the next unblocked ticket the same way. Isaiah tests the whole set at the end. Do not pause between tickets for him to click through localhost.
+
+One ticket per session once tickets exist. Claim the ticket in Linear before any work. Grilling tickets need `grilling` plus `domain-modeling`. Keep that Matt Pocock order: numbered questions, a recommended answer, then wait.
 
 Write to Isaiah like a person in the room. Full sentences. No option codes (1A, 2B). No TSV, no ticket IDs in the question. Grilling rounds use the Matt Pocock markers: numbered questions with ❓ and a recommended answer with ➡️. Keep the wording plain English. The Survey analog for Excel is [Kal-Voe/Survey](https://github.com/Kal-Voe/Survey): steal the disagreement rules, not the live OneDrive machine.
 
@@ -17,6 +19,10 @@ Write to Isaiah like a person in the room. Full sentences. No option codes (1A, 
 Cloud VMs do not see this PC. They clone [Kal-Voe/agent-skills](https://github.com/Kal-Voe/agent-skills) into `~/.cursor/skills` during the environment install (see `.cursor/environment.json`). That GitHub repo is the same tree as `C:\Users\icalvo\.cursor\skills`.
 
 After you change a skill locally, commit and push `agent-skills`. Then start a new Cloud environment Build so the snapshot picks it up. For other Kal-Voe repos, use the same `install` script and `repositoryDependencies` entry, or set that install as the default Cloud environment.
+
+Cloud Linear is not the desktop Linear plugin. Add Linear MCP at [cursor.com/agents](https://cursor.com/agents) (`https://mcp.linear.app/mcp`). Keep `LINEAR_API_KEY` as a Cloud Runtime Secret for GraphQL fallback. A Cloud session must comment on the ticket itself. See `docs/agents/issue-tracker.md`.
+
+Cloud builds the ticket and also proves it. `npm test` is not enough. The Cloud VM must open the app the way Isaiah would, try to break it, and look at it. Desktop and a phone-width viewport. Empty fields, bad names, refresh, two PLTs in one job folder, rename then reopen. A screenshot of the happy path is not the pass. If browser-use is down, use the VM desktop browser. Do not hand visual QA back to the planning chat.
 
 ## Agent skills
 
