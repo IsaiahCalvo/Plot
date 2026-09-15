@@ -1,9 +1,10 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
+import { resolveArtifactDir, startWalkServer } from "./lib/walk-env.mjs";
 
-const BASE = process.env.PLOT_AUDIT_URL ?? "http://127.0.0.1:5173";
-const ARTIFACT_DIR = process.env.PLOT_AUDIT_DIR ?? "/opt/cursor/artifacts";
+const ARTIFACT_DIR = resolveArtifactDir();
+let BASE = "http://127.0.0.1:5173";
 const VIEWPORTS = [
   { name: "desktop", width: 1440, height: 900 },
   { name: "phone", width: 390, height: 844 },
@@ -131,7 +132,7 @@ async function popoverOnScreen(page, selector) {
   }
   const parent = await popover.evaluate((node) => node.parentElement?.tagName ?? "");
   const box = await popover.boundingBox();
-  const hud = await page.locator(".sheet-tools").boundingBox();
+  const hud = await visibleBox(page.locator(".sheet-tools"));
   if (!box) {
     return { ok: false, note: "no bounding box" };
   }
@@ -175,7 +176,9 @@ async function auditViewport(browser, viewport) {
     note: copy.includes("Empty desk. File creates") ? "old hint still present" : "no dead hint",
   });
 
-  const hud = await page.locator(".sheet-tools").boundingBox();
+  // The HUD row only exists once a Project is on the desk, so measure it the
+  // forgiving way instead of waiting 30 seconds for a row that is not there.
+  const hud = await visibleBox(page.locator(".sheet-tools"));
   const createBtn = page.locator("[data-empty-create]");
   const openBtn = page.locator("[data-empty-open]");
   const createBox = await visibleBox(createBtn);
@@ -267,7 +270,7 @@ async function auditViewport(browser, viewport) {
   });
   await shot(page, `after-create-${viewport.name}`);
   const addBox = await visibleBox(page.locator("[data-empty-desk]"));
-  const hudAfter = await page.locator(".sheet-tools").boundingBox();
+  const hudAfter = await visibleBox(page.locator(".sheet-tools"));
   record({
     viewport: viewport.name,
     phase: "after create",
@@ -628,6 +631,8 @@ async function auditViewport(browser, viewport) {
 }
 
 async function main() {
+  const server = await startWalkServer();
+  BASE = server.baseUrl;
   const browser = await chromium.launch({ channel: "chrome", headless: true }).catch(() =>
     chromium.launch({ headless: true }),
   );
@@ -648,6 +653,7 @@ async function main() {
     }
   } finally {
     await browser.close();
+    await server.stop();
   }
   mkdirSync(ARTIFACT_DIR, { recursive: true });
   const logPath = path.join(ARTIFACT_DIR, "kal-485-click-log.json");

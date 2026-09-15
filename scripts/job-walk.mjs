@@ -2,9 +2,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { deflateSync } from "node:zlib";
 import { chromium } from "playwright";
+import { resolveArtifactDir, startWalkServer } from "./lib/walk-env.mjs";
 
-const BASE = process.env.PLOT_AUDIT_URL ?? "http://127.0.0.1:5173";
-const ARTIFACT_DIR = process.env.PLOT_AUDIT_DIR ?? "/opt/cursor/artifacts";
+const ARTIFACT_DIR = resolveArtifactDir();
+let BASE = "http://127.0.0.1:5173";
 const VIEWPORTS = [
   { name: "desktop", width: 1440, height: 900 },
   { name: "phone", width: 390, height: 844 },
@@ -363,17 +364,21 @@ async function walkViewport(browser, viewport) {
     happened: `${plots} PLT button(s) listed`,
   });
 
-  const firstPlot = page.locator("[data-open-dialog] [data-open-path]").first();
-  if ((await firstPlot.count()) > 0) {
-    await firstPlot.click();
+  // Reopen the PLT this walk made, by name. Picking whatever is listed first
+  // grabs another job's document and the rest of the walk drifts.
+  const ownPlot = page.locator(`[data-open-dialog] [data-open-path*="${job}"]`).first();
+  const ownPlotCount = await ownPlot.count();
+  if (ownPlotCount > 0) {
+    await ownPlot.click();
     await page.waitForTimeout(400);
   }
+  const openedName = await page.locator(".file-popover .project-name, [data-project-name]").innerText().catch(() => "");
   record({
     viewport: viewport.name,
-    step: "1 reopen first PLT",
-    clicked: "Open listed PLT",
-    ok: (await page.locator(".app.has-project").count()) > 0,
-    happened: (await toastText(page)) || "opened",
+    step: "1 reopen this walk's PLT",
+    clicked: `Open a PLT from ${job}`,
+    ok: ownPlotCount > 0 && (await page.locator(".app.has-project").count()) > 0,
+    happened: ownPlotCount > 0 ? (await toastText(page)) || openedName || "opened" : `no PLT listed for ${job}`,
   });
 
   await openFile(page);
@@ -1023,6 +1028,31 @@ async function walkViewport(browser, viewport) {
     });
   }
 
+  // --- 7. A fresh session must reopen on a Sheet, not the NO SHEETS desk ---
+  await dismissDialogs(page);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForTimeout(300);
+  await clickFirst(page, "[data-empty-open]");
+  await page.waitForTimeout(300);
+  const reopenOwn = page.locator(`[data-open-dialog] [data-open-path*="${job}"]`).first();
+  if ((await reopenOwn.count()) > 0) {
+    await reopenOwn.click();
+    await page.waitForTimeout(600);
+  }
+  const backOnSheet = await page.locator("[data-desk='sheet']").count();
+  const noSheetsMark = await page.locator("[data-empty-desk]").count();
+  if (backOnSheet === 0) {
+    await shot(page, `broken-fresh-reopen-${viewport.name}`);
+  }
+  record({
+    viewport: viewport.name,
+    step: "7 fresh session reopen",
+    clicked: `clear session, reload, Open a PLT from ${job}`,
+    ok: backOnSheet > 0 && noSheetsMark === 0,
+    happened: backOnSheet > 0 ? `Sheet on the desk · ${(await toastText(page)) || "opened"}` : "NO SHEETS empty desk",
+  });
+
   await assertNoPageScroll(page, viewport.name, "7 after walk");
   const hud = await page.locator(".sheet-tools").boundingBox();
   const tabs = await page.locator(".sheet-tabs").boundingBox();
@@ -1051,6 +1081,8 @@ async function walkViewport(browser, viewport) {
 
 async function main() {
   mkdirSync(ARTIFACT_DIR, { recursive: true });
+  const server = await startWalkServer();
+  BASE = server.baseUrl;
   const browser = await chromium.launch({ headless: true });
   try {
     for (const viewport of VIEWPORTS) {
@@ -1058,6 +1090,7 @@ async function main() {
     }
   } finally {
     await browser.close();
+    await server.stop();
   }
   writeFileSync(path.join(ARTIFACT_DIR, "job-walk-log.json"), JSON.stringify(log, null, 2));
   const md = log
