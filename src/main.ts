@@ -6,6 +6,7 @@ import {
   ScheduleClashError,
   selectedDeviceIds,
   selectionItems,
+  sheetToOpen,
   type CalibrateDrawingScaleInput,
   type DeviceDeleteMode,
   type OpenScheduleKind,
@@ -887,10 +888,19 @@ async function persistOpen(okPrefix: string): Promise<PlotResponse | null> {
   return run;
 }
 
+/**
+ * Stamps the Sheet on the desk into the document so a fresh session that opens
+ * this PLT lands back on it instead of the empty desk.
+ */
+function withLastOpenSheet(document: PlotDocument): PlotDocument {
+  return applyAction({ document, action: { type: "setLastOpenSheet", sheetId: state.selectedSheetId } });
+}
+
 async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
   if (!state.document || !state.openPath) {
     return null;
   }
+  state.document = withLastOpenSheet(state.document);
   const documentAtSave = state.document;
   const pathAtSave = state.openPath;
   const saved = await api<PlotResponse>("/api/plots/save", {
@@ -2821,10 +2831,12 @@ async function renameAndSave(): Promise<void> {
   state.busy = true;
   render();
   try {
-    const next = applyAction({
-      document: state.document,
-      action: { type: "renameProject", name: state.renameName },
-    });
+    const next = withLastOpenSheet(
+      applyAction({
+        document: state.document,
+        action: { type: "renameProject", name: state.renameName },
+      }),
+    );
     const saved = await api<PlotResponse>("/api/plots/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -2869,10 +2881,8 @@ async function openExisting(relativePath: string): Promise<void> {
     state.jobFolder = jobFolderFromRelativePath(opened.path);
     state.projectName = opened.document.project.name;
     state.renameName = opened.document.project.name;
-    const stillThere = state.selectedSheetId ? findSheet(opened.document, state.selectedSheetId) : undefined;
-    if (!stillThere) {
-      state.selectedSheetId = null;
-    }
+    const restored = state.selectedSheetId ? findSheet(opened.document, state.selectedSheetId) : undefined;
+    state.selectedSheetId = restored?.id ?? sheetToOpen(opened.document);
     if (state.selectedDeviceId && !opened.document.devices.some((device) => device.id === state.selectedDeviceId)) {
       state.selectedDeviceId = null;
     }
