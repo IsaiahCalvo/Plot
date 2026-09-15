@@ -10,7 +10,6 @@ export function underlayPaintKey(underlay: Underlay): string {
       ? `image:${underlay.source.mimeType}:${underlay.source.bytesBase64.length}:${underlay.source.fileName}`
       : `pdf:${underlay.source.page}:${underlay.source.pageCount}:${underlay.source.bytesBase64.length}:${underlay.source.fileName}`;
   return [
-    underlay.id,
     underlay.layerId,
     source,
     place.xIn,
@@ -18,6 +17,6 @@ export function underlayPaintKey(underlay: Underlay): string {
     place.widthIn,
     place.heightIn,
     scale?.worldInches ?? "",
-    scale?.paperInches ?? "",
+    scale?.paperInPerWorldIn ?? "",
   ].join("|");
 }

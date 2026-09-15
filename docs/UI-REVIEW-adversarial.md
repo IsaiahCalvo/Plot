@@ -1,4 +1,4 @@
-﻿# Plot UI review
+# Plot UI review
 
 Adversarial layout audit of Kal-Voe/Plot at `cursor/stencil-fit-zoom-drop-c6c1` (PR 16 head, `f507892`). Isaiah is the only day-one user. He already said the thing is scrollable and he is forced to move around. The goal is a desk. The paper is the work. Chrome must not force page scroll or hide the Sheet.
 

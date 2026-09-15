@@ -1,4 +1,4 @@
-﻿# Plot UI review
+# Plot UI review
 
 The paper is the work. Page scroll to reach tools or the Sheet is a failure. The desk must stay visible.
 
