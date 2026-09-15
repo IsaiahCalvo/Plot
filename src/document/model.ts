@@ -307,6 +307,7 @@ export type PlotDocument = {
   readonly scheduleView: OpenScheduleKind | null;
   readonly scheduleCopies: ScheduleCopies;
   readonly patchingTableStyle: PatchingTableStyle;
+  readonly lastOpenSheetId: string | null;
 };
 
 export type PlotAction =
@@ -314,6 +315,7 @@ export type PlotAction =
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
   | { readonly type: "duplicateSheet"; readonly sheetId: string; readonly buildingFloor: number; readonly bringDevices: boolean }
   | { readonly type: "setSheetBuildingFloor"; readonly sheetId: string; readonly buildingFloor: number }
+  | { readonly type: "setLastOpenSheet"; readonly sheetId: string | null }
   | { readonly type: "editTitleBlockField"; readonly sheetId: string; readonly edit: TitleBlockEdit }
   | ({ readonly type: "placeUnderlay"; readonly sheetId: string } & PlaceUnderlayInput)
   | { readonly type: "nudgeUnderlay"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
@@ -434,7 +436,20 @@ export function createProject(input: { name: string; now?: Date }): PlotDocument
     scheduleView: null,
     scheduleCopies: emptyScheduleCopies(),
     patchingTableStyle: DEFAULT_PATCHING_TABLE_STYLE,
+    lastOpenSheetId: null,
   };
+}
+
+/**
+ * The Sheet to put on the desk when this PLT is opened in a fresh session: the
+ * one it was last left on, else the first Sheet in the set. Null only when the
+ * Project has no Sheets at all.
+ */
+export function sheetToOpen(document: PlotDocument): string | null {
+  if (document.lastOpenSheetId && findSheet(document, document.lastOpenSheetId)) {
+    return document.lastOpenSheetId;
+  }
+  return allSheets(document)[0]?.id ?? null;
 }
 
 function kindForSection(letter: SectionLetter): SheetKind {
@@ -1084,6 +1099,24 @@ function duplicateSheetOn(input: {
   });
 }
 
+function setLastOpenSheetOn(input: {
+  document: PlotDocument;
+  sheetId: string | null;
+  now?: Date;
+}): PlotDocument {
+  if (input.sheetId !== null) {
+    requireSheet(input.document, input.sheetId);
+  }
+  if (input.document.lastOpenSheetId === input.sheetId) {
+    return input.document;
+  }
+  return {
+    ...input.document,
+    project: { ...input.document.project, updatedAt: nowIso(input.now) },
+    lastOpenSheetId: input.sheetId,
+  };
+}
+
 function setSheetBuildingFloorOn(input: {
   document: PlotDocument;
   sheetId: string;
@@ -1274,6 +1307,8 @@ export function applyAction(input: {
         bringDevices: action.bringDevices,
         now: input.now,
       });
+    case "setLastOpenSheet":
+      return setLastOpenSheetOn({ document, sheetId: action.sheetId, now: input.now });
     case "setSheetBuildingFloor":
       return setSheetBuildingFloorOn({
         document,
@@ -1739,6 +1774,16 @@ function parseDuplicateBringDevices(value: unknown): boolean {
   return value;
 }
 
+function parseLastOpenSheetId(value: unknown): string | null {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  if (typeof value !== "string") {
+    throw new PlotDocumentError("PLT last-open Sheet is invalid");
+  }
+  return value;
+}
+
 function isSectionLetter(value: unknown): value is SectionLetter {
   return typeof value === "string" && (SECTION_LETTERS as readonly string[]).includes(value);
 }
@@ -2148,10 +2193,13 @@ export function parsePlot(text: string): PlotDocument {
         throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Patching table style is invalid");
       }
     })(),
+    lastOpenSheetId: parseLastOpenSheetId(raw.lastOpenSheetId),
   };
   const incoming = parseSelection(raw.selection);
   const selectedSheet = incoming.kind === "none" ? undefined : findSheet(parsed, incoming.sheetId);
-  return pruneDocument({ ...parsed, selection: pruneSelection(incoming, selectedSheet) });
+  const lastOpenSheetId =
+    parsed.lastOpenSheetId && findSheet(parsed, parsed.lastOpenSheetId) ? parsed.lastOpenSheetId : null;
+  return pruneDocument({ ...parsed, lastOpenSheetId, selection: pruneSelection(incoming, selectedSheet) });
 }
 
 export function serializePlot(document: PlotDocument): string {

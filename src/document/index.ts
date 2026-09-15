@@ -12,6 +12,7 @@ export {
   SECTION_TITLES,
   sectionLettersOf,
   serializePlot,
+  sheetToOpen,
   type PlotAction,
   type PlotDocument,
   type Project,

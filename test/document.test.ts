@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -18,6 +18,7 @@ import {
   savePlot,
   SECTION_LETTERS,
   sectionLettersOf,
+  sheetToOpen,
   validatePlotName,
 } from "../src/document/index.ts";
 import type { Sheet } from "../src/document/index.ts";
@@ -226,6 +227,60 @@ describe("jobs root", () => {
         exists: () => true,
       }),
     ).toBe(override);
+  });
+});
+
+describe("the Sheet a reopened PLT lands on", () => {
+  function twoSheetProject(): ReturnType<typeof createProject> {
+    let document = createProject({ name: "Adelphi HS" });
+    document = applyAction({ document, action: { type: "createSheet", section: "B" } });
+    return applyAction({ document, action: { type: "createSheet", section: "B" } });
+  }
+
+  it("reopens on the Sheet the Project was left on", () => {
+    const filePath = path.join(tempDir(), "Adelphi HS.plt");
+    savePlot({
+      document: applyAction({
+        document: twoSheetProject(),
+        action: { type: "setLastOpenSheet", sheetId: "B2" },
+      }),
+      path: filePath,
+    });
+
+    const reopened = openPlot({ path: filePath });
+    expect(reopened.lastOpenSheetId).toBe("B2");
+    expect(sheetToOpen(reopened)).toBe("B2");
+  });
+
+  it("reopens a PLT written before this field on the first Sheet", () => {
+    const filePath = path.join(tempDir(), "Legacy.plt");
+    savePlot({ document: twoSheetProject(), path: filePath });
+    const legacy = JSON.parse(readFileSync(filePath, "utf8")) as Record<string, unknown>;
+    delete legacy.lastOpenSheetId;
+    expect("lastOpenSheetId" in legacy).toBe(false);
+    writeFileSync(filePath, `${JSON.stringify(legacy, null, 2)}\n`, "utf8");
+
+    const reopened = openPlot({ path: filePath });
+    expect(reopened.lastOpenSheetId).toBeNull();
+    expect(sheetToOpen(reopened)).toBe("B1");
+  });
+
+  it("falls back to the first Sheet when the last-open Sheet is gone", () => {
+    const filePath = path.join(tempDir(), "Gone.plt");
+    savePlot({ document: twoSheetProject(), path: filePath });
+    const stale = JSON.parse(readFileSync(filePath, "utf8")) as Record<string, unknown>;
+    stale.lastOpenSheetId = "B9";
+    writeFileSync(filePath, `${JSON.stringify(stale, null, 2)}\n`, "utf8");
+
+    expect(sheetToOpen(openPlot({ path: filePath }))).toBe("B1");
+  });
+
+  it("keeps the empty desk for a Project with no Sheets", () => {
+    const filePath = savePlot({
+      document: createProject({ name: "No Sheets Yet" }),
+      path: path.join(tempDir(), "No Sheets Yet.plt"),
+    });
+    expect(sheetToOpen(openPlot({ path: filePath }))).toBeNull();
   });
 });
 
