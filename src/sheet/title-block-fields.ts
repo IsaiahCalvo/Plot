@@ -1,0 +1,420 @@
+import { cameraApi, deskFocus, statusFacts } from "../shell/contracts.ts";
+import { PX_PER_IN } from "./camera.ts";
+import { STRIP_FIELD_ORDER, fieldSpec, parseRevisionFieldName } from "./title-block-layout.ts";
+
+/**
+ * Title block editing, §6 of `docs/ui/design-spec-v2.md`, with zero visual
+ * shift. Entering the mode adds `contenteditable` to the text that is already
+ * painted and adds nothing else. No element is created, hidden, re-parented or
+ * re-styled, so every field keeps its own font, box, alignment and rotation
+ * because it is the same element it was a moment ago.
+ *
+ * One delegated controller on `document` handles every field in the strip. It
+ * lives here rather than in `bindDesk` because `src/sheet/desk.ts` is W2's file
+ * and `src/main.ts` is the integrator's; see `docs/ui/integration-requests/w4.md`
+ * for the two callbacks that would let this shrink.
+ */
+
+const STRIP_SELECTOR = ".title-strip.is-editing";
+
+let installed = false;
+let syncing = false;
+/** The field and character the double-click that entered the mode landed on. */
+let entryField: { name: string; caret: number | null } | null = null;
+
+/** `over` is how far the ink falls past the box; §6.5 counts it in whole lines. */
+export function overflowLineCount(input: { over: number; lineHeight: number }): number {
+  if (!(input.over > 0.5) || !(input.lineHeight > 0)) {
+    return 0;
+  }
+  return Math.ceil(input.over / input.lineHeight);
+}
+
+/** §6.5's exact sentence for W1's status strip. It states a fact and warns. */
+export function overflowSentence(label: string, lines: number): string {
+  return `${label} is ${lines} line${lines === 1 ? "" : "s"} over its box and will clip when issued.`;
+}
+
+/** §6.4 — paste is plain text, and a single-line field takes it as one line. */
+export function collapseToSingleLine(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * The listeners go on at import, not at first render: the double-click that
+ * enters the mode happens one render *before* the strip is editable, and its
+ * landing field is the only record of where he wanted the caret. Every handler
+ * checks for the strip first, so an early install costs nothing.
+ */
+function install(): void {
+  if (typeof document === "undefined" || installed) {
+    return;
+  }
+  installed = true;
+  document.addEventListener("dblclick", onDblclick, true);
+  document.addEventListener("pointerdown", onPointerDown, true);
+  document.addEventListener("keydown", onKeyDown, true);
+  document.addEventListener("click", onClick, true);
+  document.addEventListener("input", onFieldInput, true);
+  document.addEventListener("change", onCommitChange, true);
+  document.addEventListener("paste", onPaste, true);
+}
+
+install();
+
+/**
+ * Called by `titleBlockEditFields`, which the desk renders only while the mode
+ * is on. The activation runs in a microtask so the strip is in the document by
+ * the time it looks for it.
+ */
+export function ensureTitleBlockEditing(): void {
+  install();
+  if (typeof document !== "undefined") {
+    queueMicrotask(activate);
+  }
+}
+
+function stripElement(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(STRIP_SELECTOR);
+}
+
+/** DOM order is the printed reading order §6.3 asks for. The test asserts it. */
+function fieldsOf(root: HTMLElement): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>("[data-field]")];
+}
+
+function specOf(el: HTMLElement) {
+  return fieldSpec(el.dataset.field ?? "");
+}
+
+/** The `[data-field]` the event happened in, but only while the mode is on. */
+function editingField(target: EventTarget | null): HTMLElement | null {
+  if (!(target instanceof Element)) {
+    return null;
+  }
+  const field = target.closest<HTMLElement>("[data-field]");
+  return field?.closest(STRIP_SELECTOR) ? field : null;
+}
+
+/**
+ * §6.2, the whole mechanism: two attributes on the element that already holds
+ * the text. Read-only computed values become focusable but stay uneditable so
+ * he can Tab through them without breaking one (§6.3).
+ */
+function activate(): void {
+  const root = stripElement();
+  if (!root) {
+    return;
+  }
+  for (const el of fieldsOf(root)) {
+    el.setAttribute("tabindex", "0");
+    el.setAttribute("spellcheck", "false");
+    if (specOf(el)?.kind === "text") {
+      el.setAttribute("contenteditable", "plaintext-only");
+    }
+  }
+  if (!root.contains(document.activeElement)) {
+    focusEntryField(root);
+  }
+  reportOverflow(root);
+}
+
+/**
+ * TB-11: version 1 entered the mode with a DIV focused and no caret anywhere.
+ * The field nearest the double-click takes a collapsed caret at the point he
+ * clicked. Collapsed, not selected: a selection highlight would paint over a
+ * text run, and §6.6 counts any changed pixel inside a text run as a failure.
+ */
+function focusEntryField(root: HTMLElement): void {
+  const fields = fieldsOf(root);
+  const entry = entryField;
+  entryField = null;
+  const wanted = entry ? fields.find((el) => el.dataset.field === entry.name) : undefined;
+  const target = wanted ?? fields.find((el) => specOf(el)?.kind === "text");
+  if (!target) {
+    return;
+  }
+  target.focus({ preventScroll: true });
+  placeCaret(target, wanted ? (entry?.caret ?? null) : null);
+}
+
+type CaretHost = {
+  caretRangeFromPoint?: (x: number, y: number) => Range | null;
+  caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+};
+
+/**
+ * The character the double-click landed on, counted from the start of the
+ * field's text. Read here, against the laid-out strip he actually clicked,
+ * rather than after the re-render: the desk applies its zoom and scroll in a
+ * later animation frame, so viewport coordinates do not survive the round trip.
+ */
+function caretIndexAt(el: HTMLElement, x: number, y: number): number | null {
+  const host = document as unknown as CaretHost;
+  const hit = host.caretRangeFromPoint?.(x, y) ?? null;
+  const node = hit?.startContainer ?? host.caretPositionFromPoint?.(x, y)?.offsetNode ?? null;
+  const offset = hit ? hit.startOffset : (host.caretPositionFromPoint?.(x, y)?.offset ?? 0);
+  if (!node || !el.contains(node)) {
+    return null;
+  }
+  const span = document.createRange();
+  span.selectNodeContents(el);
+  span.setEnd(node, offset);
+  return span.toString().length;
+}
+
+/** A collapsed caret, never a selection: a highlight would repaint a text run. */
+function placeCaret(el: HTMLElement, caret: number | null): void {
+  const selection = window.getSelection();
+  if (!selection || !el.isContentEditable) {
+    return;
+  }
+  const range = document.createRange();
+  const text = el.firstChild;
+  if (caret !== null && text instanceof Text) {
+    range.setStart(text, Math.min(caret, text.length));
+    range.collapse(true);
+  } else {
+    range.selectNodeContents(el);
+    range.collapse(false);
+  }
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+/**
+ * §6.3's exits. `state.focus` lives in `src/main.ts`, which W4 does not edit, and
+ * its only public door is the `Escape` handler on `window`. So every other exit
+ * route knocks on that same door. `docs/ui/integration-requests/w4.md` asks the
+ * integrator for a `deskFocusApi` slot so this becomes a plain call.
+ */
+function leaveTitleBlockMode(): void {
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
+  }
+  statusFacts.set({ ...statusFacts.get(), warning: null });
+  deskFocus.set("sheet");
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+}
+
+function onKeyDown(event: KeyboardEvent): void {
+  const el = editingField(event.target);
+  if (!el) {
+    return;
+  }
+  // Escape is the one key that must travel: `main.ts` listens for it on window.
+  if (event.key === "Escape") {
+    return;
+  }
+  const spec = specOf(el);
+  if (event.key === "Tab") {
+    event.preventDefault();
+    event.stopPropagation();
+    stepField(el, event.shiftKey ? -1 : 1);
+    return;
+  }
+  if (spec?.kind === "flag" && (event.key === " " || event.key === "Enter")) {
+    event.preventDefault();
+    event.stopPropagation();
+    toggleForRecord();
+    return;
+  }
+  if (event.key === "Enter" && !spec?.wraps) {
+    event.preventDefault();
+    event.stopPropagation();
+    leaveTitleBlockMode();
+    return;
+  }
+  // Tool letters, Space-pan and the desk's own Ctrl+Z are not for a field.
+  event.stopPropagation();
+}
+
+function stepField(from: HTMLElement, direction: 1 | -1): void {
+  const root = stripElement();
+  if (!root) {
+    return;
+  }
+  const all = fieldsOf(root);
+  const index = all.indexOf(from);
+  const next = all[(index + direction + all.length) % all.length];
+  if (!next) {
+    return;
+  }
+  next.focus({ preventScroll: true });
+  placeCaret(next, null);
+  reveal(next);
+}
+
+function onPointerDown(event: PointerEvent): void {
+  const root = stripElement();
+  if (!root || !(event.target instanceof Element)) {
+    return;
+  }
+  if (root.contains(event.target)) {
+    // A click inside the strip moves the caret. It must not start the desk's
+    // touch pan, which would swallow the tap on a phone.
+    event.stopPropagation();
+    return;
+  }
+  // §6.3 — paper or desk leaves. The chrome and the dialogs do not.
+  if (!event.target.closest(".desk")) {
+    return;
+  }
+  event.stopPropagation();
+  leaveTitleBlockMode();
+}
+
+function onDblclick(event: MouseEvent): void {
+  if (!(event.target instanceof Element)) {
+    return;
+  }
+  if (event.target.closest("[data-title-block]")) {
+    const field = event.target.closest("[data-field]");
+    entryField =
+      field instanceof HTMLElement && field.dataset.field
+        ? { name: field.dataset.field, caret: caretIndexAt(field, event.clientX, event.clientY) }
+        : null;
+    return;
+  }
+  // TB-1: version 1 reported `stillEditing: true` both before and after this.
+  if (stripElement() && event.target.closest(".desk")) {
+    event.stopPropagation();
+    leaveTitleBlockMode();
+  }
+}
+
+function onClick(event: MouseEvent): void {
+  const el = editingField(event.target);
+  if (el && specOf(el)?.kind === "flag") {
+    event.stopPropagation();
+    toggleForRecord();
+  }
+}
+
+function toggleForRecord(): void {
+  document.querySelector<HTMLButtonElement>(".title-edit [data-tb-for-record]")?.click();
+}
+
+/** What the field says now. `innerText` so a line break in a wrapping field survives. */
+function fieldText(el: HTMLElement): string {
+  return el.innerText.replaceAll("\u00a0", " ").replace(/\n$/, "");
+}
+
+function commitInput(name: string): HTMLInputElement | null {
+  const revision = parseRevisionFieldName(name);
+  const selector = revision
+    ? `input[data-tb-rev-row="${revision.row}"][data-tb-rev-col="${revision.column}"]`
+    : `input[data-tb-field="${name}"]`;
+  return document.querySelector<HTMLInputElement>(`.title-edit ${selector}`);
+}
+
+function paintedField(input: HTMLInputElement): HTMLElement | null {
+  const name =
+    input.dataset.tbField ??
+    (input.dataset.tbRevRow === undefined
+      ? null
+      : `revision-${input.dataset.tbRevRow}-${input.dataset.tbRevCol ?? ""}`);
+  return name ? document.querySelector<HTMLElement>(`${STRIP_SELECTOR} [data-field="${name}"]`) : null;
+}
+
+/** Typing on the paper. The commit input carries it to `bindDesk`, and on to the model. */
+function onFieldInput(event: Event): void {
+  const el = editingField(event.target);
+  if (!el || syncing) {
+    return;
+  }
+  const input = commitInput(el.dataset.field ?? "");
+  if (input) {
+    syncing = true;
+    input.value = fieldText(el);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    syncing = false;
+  }
+  reportOverflow(stripElement());
+}
+
+/** The other direction: anything that writes a commit input paints the strip. */
+function onCommitChange(event: Event): void {
+  const input = event.target;
+  if (syncing || !(input instanceof HTMLInputElement) || !input.classList.contains("tb-commit")) {
+    return;
+  }
+  const painted = paintedField(input);
+  if (!painted || fieldText(painted) === input.value) {
+    return;
+  }
+  syncing = true;
+  painted.textContent = input.value;
+  syncing = false;
+  reportOverflow(stripElement());
+}
+
+function onPaste(event: ClipboardEvent): void {
+  const el = editingField(event.target);
+  const spec = el ? specOf(el) : null;
+  if (!el || spec?.kind !== "text") {
+    return;
+  }
+  const text = event.clipboardData?.getData("text/plain") ?? "";
+  event.preventDefault();
+  event.stopPropagation();
+  document.execCommand("insertText", false, spec.wraps ? text.replaceAll("\r\n", "\n") : collapseToSingleLine(text));
+}
+
+/**
+ * §6.5 — the box does not grow and the type does not shrink, so overflowing text
+ * stays visible and the status strip says how much of it will not print.
+ */
+function reportOverflow(root: HTMLElement | null): void {
+  if (!root) {
+    return;
+  }
+  const warnings: string[] = [];
+  for (const el of fieldsOf(root)) {
+    const spec = specOf(el);
+    const lines = overflowLineCount(measureOverflow(el));
+    if (spec && lines > 0) {
+      warnings.push(overflowSentence(spec.label, lines));
+    }
+  }
+  statusFacts.set({ ...statusFacts.get(), warning: warnings[0] ?? null });
+}
+
+function measureOverflow(el: HTMLElement): { over: number; lineHeight: number } {
+  const style = getComputedStyle(el);
+  const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2 || 0;
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const ink = range.getBoundingClientRect();
+  range.detach();
+  const own = el.getBoundingClientRect();
+  const parent = el.parentElement?.getBoundingClientRect();
+  const limit = Math.min(own.bottom, parent ? parent.bottom : own.bottom);
+  return { over: ink.height > 0 ? ink.bottom - limit : 0, lineHeight };
+}
+
+/**
+ * §6.2 — the desk scrolls only when he Tabs to a field that is off screen, and
+ * then by the minimum amount. W2 owns the scrolling; this only asks.
+ */
+function reveal(el: HTMLElement): void {
+  const api = cameraApi.peek();
+  const paper = el.closest<HTMLElement>(".paper");
+  const desk = el.closest<HTMLElement>(".desk");
+  if (!api || !paper || !desk) {
+    return;
+  }
+  const zoom = Number.parseFloat(getComputedStyle(desk).getPropertyValue("--desk-zoom")) || 1;
+  const scale = PX_PER_IN * zoom;
+  const box = el.getBoundingClientRect();
+  const origin = paper.getBoundingClientRect();
+  api.reveal({
+    xIn: (box.left - origin.left) / scale,
+    yIn: (box.top - origin.top) / scale,
+    wIn: box.width / scale,
+    hIn: box.height / scale,
+  });
+}
+
+/** Exported for `test/title-block.test.ts`; the tab order is this list. */
+export const TAB_ORDER = STRIP_FIELD_ORDER;

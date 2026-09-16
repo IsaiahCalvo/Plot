@@ -62,3 +62,75 @@ export const REVISION_COLUMNS = [
   { key: "description", label: "DESCRIPTION", width: 3.42 },
   { key: "by", label: "BY", width: 0.68 },
 ] as const;
+
+/**
+ * A field of the printed strip. `name` is its `data-field` value, which is the
+ * only handle the edit controller, the tab order and the pixel test use.
+ *
+ * `kind` decides what entering Title block mode does to the element:
+ * `text` becomes `contenteditable`, `readonly` becomes focusable but not
+ * editable (§6.3 — computed values can be read but not broken), and `flag`
+ * is the For Record toggle, which Space or Enter flips.
+ *
+ * `wraps` marks the two fields §6.3 lets `Enter` break a line in. Everything
+ * else commits and leaves on `Enter`.
+ */
+export type TitleBlockFieldKind = "text" | "readonly" | "flag";
+
+export type TitleBlockFieldSpec = {
+  readonly name: string;
+  readonly label: string;
+  readonly kind: TitleBlockFieldKind;
+  readonly wraps: boolean;
+};
+
+export function revisionFieldName(row: number, column: string): string {
+  return `revision-${row}-${column}`;
+}
+
+export function parseRevisionFieldName(name: string): { row: number; column: string } | null {
+  const match = /^revision-(\d+)-(number|date|description|by)$/.exec(name);
+  return match ? { row: Number(match[1]), column: match[2] as string } : null;
+}
+
+function revisionFieldSpecs(): readonly TitleBlockFieldSpec[] {
+  const rows: TitleBlockFieldSpec[] = [];
+  for (let row = 0; row < 5; row += 1) {
+    for (const column of REVISION_COLUMNS) {
+      rows.push({
+        name: revisionFieldName(row, column.key),
+        label: `Revision ${row + 1} ${column.label}`,
+        kind: "text",
+        wraps: column.key === "description",
+      });
+    }
+  }
+  return rows;
+}
+
+/**
+ * §6.3's tab order: the strip's printed reading order, skipping nothing. It is
+ * also the DOM order `titleStripHtml` paints, so `Tab` can walk the DOM and
+ * still match this list. `test/title-block.test.ts` asserts they agree.
+ */
+export const STRIP_FIELD_ORDER: readonly TitleBlockFieldSpec[] = [
+  { name: "systemsDescription", label: "Systems Description", kind: "text", wraps: true },
+  { name: "sheetInSet", label: "Sheet in Set", kind: "readonly", wraps: false },
+  { name: "drawingNumber", label: "Drawing Number", kind: "readonly", wraps: false },
+  { name: "drawingSize", label: "Drawing Size", kind: "readonly", wraps: false },
+  { name: "drawingScale", label: "Drawing Scale", kind: "readonly", wraps: false },
+  { name: "projectName", label: "Project", kind: "text", wraps: false },
+  { name: "site", label: "Site", kind: "text", wraps: false },
+  { name: "address", label: "Address", kind: "text", wraps: false },
+  { name: "drawingTitle", label: "Drawing Title", kind: "text", wraps: false },
+  { name: "forRecord", label: "For Record", kind: "flag", wraps: false },
+  ...revisionFieldSpecs(),
+  { name: "companyAddress", label: "Our Address", kind: "text", wraps: false },
+  { name: "companyPhone", label: "Phone", kind: "text", wraps: false },
+  { name: "companySite", label: "Website", kind: "text", wraps: false },
+  { name: "legalLine", label: "Legal", kind: "text", wraps: false },
+];
+
+export function fieldSpec(name: string): TitleBlockFieldSpec | null {
+  return STRIP_FIELD_ORDER.find((spec) => spec.name === name) ?? null;
+}

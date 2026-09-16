@@ -9,9 +9,12 @@
  *
  * The desk (W2) reads this before it fits. W4 flips the return to `hold` and the
  * refit is gone, without editing `src/sheet/desk.ts`.
+ *
+ * It is flipped. Entering and leaving Title block mode now holds zoom,
+ * `scrollLeft` and `scrollTop` exactly where the reader left them.
  */
 export type TitleBlockCameraPolicy = "fit-strip" | "hold";
 
 export function titleBlockCameraPolicy(): TitleBlockCameraPolicy {
-  return "fit-strip";
+  return "hold";
 }

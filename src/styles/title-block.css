@@ -16,27 +16,39 @@
   overflow: visible;
 }
 
-.title-strip.is-editing {
-  outline: 0.045in solid #c45c26;
-  outline-offset: 0.02in;
+/* Blink forces `white-space: pre-wrap` on anything editable and cannot be talked
+   out of it — it is a style adjustment, not a UA rule an author can override. So
+   the painted state takes `pre-wrap` too, and the two states wrap identically
+   instead of the text reflowing the moment he double-clicks. `overflow-wrap` is
+   a plain UA rule and is pinned the ordinary way. It also means the spaces he
+   types are the spaces that print, which is what a drawing wants. */
+.title-strip [data-field] {
+  white-space: pre-wrap;
+  overflow-wrap: normal;
 }
 
-.title-strip.is-editing .tb-inner .lab,
-.title-strip.is-editing .tb-inner .revision,
-.title-strip.is-editing .tb-inner .val,
-.title-strip.is-editing .tb-inner .proj-name,
-.title-strip.is-editing .tb-inner .proj-site,
-.title-strip.is-editing .tb-inner .proj-addr,
-.title-strip.is-editing .tb-inner .proj-title,
-.title-strip.is-editing .tb-inner .contact,
-.title-strip.is-editing .tb-inner .legal,
-.title-strip.is-editing .tb-inner .record,
-.title-strip.is-editing .tb-rev td {
-  visibility: hidden;
+/* §6.2 — the affordance is an outline and a caret on the active field, nothing
+   else. `outline` takes no part in layout, so the field's box, its text and its
+   baseline are the same in both states. Only the focused field is ringed: a ring
+   on all thirty-four at once is both noisy on a printed sheet and more changed
+   pixels than §6.6's 0.5% budget allows. The width is divided by the desk's zoom,
+   which W2 writes to `--desk-zoom`, so it is two screen pixels at any zoom rather
+   than a hairline that disappears at Fit sheet. */
+.title-strip.is-editing [data-field] {
+  caret-color: var(--accent);
+  cursor: text;
 }
 
-.tb-inner,
-.title-edit {
+.title-strip.is-editing [data-field][data-tb-readonly] {
+  cursor: default;
+}
+
+.title-strip.is-editing [data-field]:focus {
+  outline: calc(2px / var(--desk-zoom, 1)) solid var(--accent);
+  outline-offset: calc(-2px / var(--desk-zoom, 1));
+}
+
+.tb-inner {
   position: absolute;
   width: 22.9in;
   height: 2.32in;
@@ -51,9 +63,28 @@
   color: #111;
 }
 
+/* The commit bridge. It paints nothing and it catches nothing; see
+   `titleBlockEditFields` in `src/sheet/title-block.ts`. */
 .title-edit {
-  display: block;
-  z-index: 2;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.tb-commit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  opacity: 0;
 }
 
 .tb-main {
@@ -253,49 +284,3 @@
   text-align: center;
 }
 
-.tb-field {
-  position: absolute;
-  margin: 0;
-  font-size: 0.09in;
-  color: #444;
-}
-
-.tb-field input,
-.tb-rev-input {
-  width: 100%;
-  margin: 0.02in 0 0;
-  padding: 0.02in 0.04in;
-  border: 1px solid #8aa8c4;
-  border-radius: 2px;
-  font: 0.14in Arial, Helvetica, sans-serif;
-  background: #fffbe8;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tb-rev-input {
-  position: absolute;
-  margin: 0;
-  height: 0.28in;
-}
-
-.tb-for-record {
-  position: absolute;
-  width: 1.55in;
-  padding: 0.04in 0.06in;
-  font: 700 0.12in Arial, Helvetica, sans-serif;
-  border: 1px solid #c41212;
-  background: #fff;
-  color: #c8c8c8;
-}
-
-.tb-for-record.is-on {
-  background: #c41212;
-  color: #fff;
-}
-
-.tb-rev-label {
-  position: absolute;
-  font: 0.14in Arial, Helvetica, sans-serif;
-  color: #111;
-}
