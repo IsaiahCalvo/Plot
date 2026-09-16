@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import { BREAKPOINTS, REGIONS, breakpointFor, renderFrameHtml } from "../src/shell/layout.ts";
+import { createSlot, createStore } from "../src/shell/store.ts";
+import { ZOOM_CHOICES, ZOOM_MAX, ZOOM_MIN } from "../src/shell/contracts.ts";
+
+describe("the frame", () => {
+  it("names all six regions", () => {
+    expect(REGIONS).toEqual(["title-bar", "tool-bar", "left-rail", "desk", "right-rail", "status-strip"]);
+  });
+
+  it("keeps version 1's child order: chrome, then desk, then tabs", () => {
+    const html = renderFrameHtml({ "title-bar": "<b>bar</b>", desk: "<i>desk</i>", "status-strip": "<u>tabs</u>" });
+    expect(html.indexOf("<b>bar</b>")).toBeLessThan(html.indexOf("<i>desk</i>"));
+    expect(html.indexOf("<i>desk</i>")).toBeLessThan(html.indexOf("<u>tabs</u>"));
+  });
+
+  it("still emits an empty region nobody filled", () => {
+    const html = renderFrameHtml({});
+    for (const name of REGIONS) {
+      expect(html).toContain(`data-region="${name}"`);
+    }
+  });
+});
+
+describe("breakpoints", () => {
+  it("reads the four widths of the spec", () => {
+    expect(BREAKPOINTS.map((stop) => stop.min)).toEqual([1280, 1024, 768, 0]);
+  });
+
+  it("picks the band a width falls in", () => {
+    expect(breakpointFor(1440)).toBe("wide");
+    expect(breakpointFor(1280)).toBe("wide");
+    expect(breakpointFor(1279)).toBe("medium");
+    expect(breakpointFor(1024)).toBe("medium");
+    expect(breakpointFor(900)).toBe("narrow");
+    expect(breakpointFor(767)).toBe("phone");
+    expect(breakpointFor(390)).toBe("phone");
+  });
+});
+
+describe("a store", () => {
+  it("tells its watchers when the value changes", () => {
+    const store = createStore(1);
+    const seen: number[] = [];
+    store.onChange((value) => seen.push(value));
+    store.set(2);
+    store.set(2);
+    store.set(3);
+    expect(seen).toEqual([2, 3]);
+    expect(store.get()).toBe(3);
+  });
+
+  it("stops telling a watcher who let go", () => {
+    const store = createStore("a");
+    const seen: string[] = [];
+    const stop = store.onChange((value) => seen.push(value));
+    store.set("b");
+    stop();
+    store.set("c");
+    expect(seen).toEqual(["b"]);
+  });
+});
+
+describe("a slot", () => {
+  it("says so when nobody has filled it", () => {
+    const slot = createSlot<() => void>("testSlot");
+    expect(slot.peek()).toBeNull();
+    expect(() => slot.require()).toThrow(/testSlot/);
+  });
+
+  it("hands back what was provided, and lets it go", () => {
+    const slot = createSlot<number>("n");
+    const release = slot.provide(7);
+    expect(slot.require()).toBe(7);
+    release();
+    expect(slot.peek()).toBeNull();
+  });
+});
+
+describe("the zoom contract", () => {
+  it("offers Fit sheet, Fit width and 100% before the fixed steps", () => {
+    expect(ZOOM_CHOICES.slice(0, 3)).toEqual(["fit-sheet", "fit-width", "actual"]);
+  });
+
+  it("holds the spec's range", () => {
+    expect(ZOOM_MIN).toBeCloseTo(0.04);
+    expect(ZOOM_MAX).toBe(8);
+  });
+});

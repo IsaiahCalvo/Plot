@@ -7,6 +7,7 @@ import {
   isUndoKeyEvent,
   type CheckpointPolicy,
 } from "./document/history.ts";
+import { activeTool, deskFocus, saveState, selection } from "./shell/contracts.ts";
 import {
   applyAction,
   createProject,
@@ -292,6 +293,12 @@ function render(): void {
   }
   clearPortaledPopovers();
   stashUnderlayGraphic(app);
+
+  // The shared contracts, published once per paint. Nothing subscribes yet;
+  // W1's tool bar, status strip and right rail will.
+  activeTool.set(state.tool);
+  deskFocus.set(state.focus);
+  selection.set(state.document?.selection ?? null);
 
   const sheet = selectedSheet();
   const toast = state.status
@@ -942,6 +949,7 @@ async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
   state.document = withLastOpenSheet(state.document);
   const documentAtSave = state.document;
   const pathAtSave = state.openPath;
+  saveState.set("saving");
   const saved = await api<PlotResponse>("/api/plots/save", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -951,6 +959,7 @@ async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
       document: documentAtSave,
     }),
   });
+  saveState.set("saved");
   if (state.document !== documentAtSave || state.openPath !== pathAtSave) {
     return saved;
   }
