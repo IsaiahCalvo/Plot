@@ -71,12 +71,23 @@ to him; deleting the one line trades it back. Entering the mode went 4,015 → 3
 | 33 — pixel diff under 0.5%, zero outside the active field, 0 on the round trip | pass, 0.43% / 0.44% |
 | 34 — nothing clips, ellipsises or fills a field | pass |
 | 35 — double-click outside, click outside, `Esc`, `Enter` all leave | pass, all four |
+| 35 — a Viewport double-click leaves and enters Viewport mode in one gesture | pass at 1440; at 390 it leaves only |
 | 36 — Tab and Shift+Tab walk the printed reading order and wrap | pass |
 | 37 — a 65-character Systems Description keeps every character | pass, both states |
 
 `titleBlockCameraPolicy()` returns `"hold"`. The affordance is §6.2's underline
 rather than a ring: a full ring around the longest field is 1,037 pixels on its
 own, over the 0.5% budget by itself.
+
+## Not done
+
+At 390 a double-click inside the Viewport leaves the title block but does not go
+on to enter Viewport mode, so §6.3's one-gesture row is half kept at phone width.
+This side no longer swallows that event and the rule holds at 1440; leaving
+re-lays the desk out under the pointer, so by the time the `dblclick` arrives the
+point is no longer over the Viewport and `desk.ts` — W2's file — has nothing to act
+on. The test asserts the phone half explicitly rather than passing quietly, and it
+is request 3 in `docs/ui/integration-requests/w4.md`.
 
 ## Worth his eye
 

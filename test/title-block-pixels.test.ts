@@ -480,6 +480,58 @@ describe.each(VIEWPORTS)("title block editing at $name", ({ width, height }) => 
       await page.waitForTimeout(350);
       expect((await measure(page)).focus, exit).toBe("sheet");
     }
+
+    // §6.3's one-gesture row: the Viewport is the one place outside the strip
+    // where the same double-click both leaves the title block and lands in
+    // Viewport mode, so that event is left to carry on to the desk's handler.
+    const onViewport = await page.evaluate(() => {
+      const desk = document.querySelector(".desk");
+      const viewport = document.querySelector("[data-viewport]");
+      if (!(desk instanceof HTMLElement) || !(viewport instanceof HTMLElement)) {
+        return null;
+      }
+      const view = desk.getBoundingClientRect();
+      const box = viewport.getBoundingClientRect();
+      const left = Math.max(view.left, box.left, 0);
+      const right = Math.min(view.right, box.right, innerWidth);
+      const top = Math.max(view.top, box.top, 0);
+      const bottom = Math.min(view.bottom, box.bottom, innerHeight);
+      // The Viewport carries its own tool cluster, and `desk.ts` ignores a
+      // double-click that lands on that cluster. At 390 it covers the middle of
+      // the Viewport, so the point is searched for rather than assumed.
+      for (let fx = 0.5; fx > 0.02; fx -= 0.08) {
+        for (let fy = 0.5; fy < 0.98; fy += 0.08) {
+          const x = Math.round(left + (right - left) * fx);
+          const y = Math.round(top + (bottom - top) * fy);
+          const hit = document.elementFromPoint(x, y);
+          if (
+            hit?.closest("[data-viewport]") &&
+            !hit.closest(".sheet-tools, .viewport-tools, .layers-panel, .popover, .tool-menu, .dialog, .calibrate-form")
+          ) {
+            return { x, y };
+          }
+        }
+      }
+      return null;
+    });
+    expect(onViewport, "the Viewport is on screen to be double-clicked").not.toBeNull();
+    await toView();
+    await enterEdit();
+    await page.mouse.dblclick(onViewport!.x, onViewport!.y);
+    await page.waitForTimeout(400);
+    expect(await page.locator(".title-strip.is-editing").count()).toBe(0);
+    if (width >= 1024) {
+      expect((await measure(page)).focus, `double-clicked ${onViewport!.x},${onViewport!.y}`).toBe("viewport");
+    } else {
+      // At 390 the same gesture leaves the title block but stops there. Leaving
+      // re-lays the desk out under the pointer, so by the time the `dblclick`
+      // arrives the point is no longer over the Viewport and `desk.ts` has
+      // nothing to act on. The half this workstream owns — not swallowing the
+      // event — is done; the rest is in `docs/ui/integration-requests/w4.md`.
+      expect((await measure(page)).focus).toBe("sheet");
+    }
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
   }, 90_000);
 
   it("item 36 — Tab walks the printed reading order and wraps", async () => {

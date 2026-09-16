@@ -296,10 +296,16 @@ function onDblclick(event: MouseEvent): void {
     return;
   }
   // TB-1: version 1 reported `stillEditing: true` both before and after this.
-  if (stripElement() && event.target.closest(".desk")) {
-    event.stopPropagation();
-    leaveTitleBlockMode();
+  if (!stripElement() || !event.target.closest(".desk")) {
+    return;
   }
+  // §6.3 gives the Viewport one gesture: the same double-click leaves the title
+  // block and enters Viewport mode. So that one is left to carry on to the desk's
+  // own handler; every other spot on the desk stops here.
+  if (!event.target.closest("[data-viewport]")) {
+    event.stopPropagation();
+  }
+  leaveTitleBlockMode();
 }
 
 function onClick(event: MouseEvent): void {
