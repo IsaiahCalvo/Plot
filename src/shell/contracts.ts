@@ -1,0 +1,127 @@
+import type { PlotSelection } from "../document/notes.ts";
+import type { PickItem } from "../document/select.ts";
+import type { DeskTool } from "../sheet/draw-ui.ts";
+import type { DeskFocus } from "../sheet/title-block.ts";
+import { createSlot, createStore, type Slot, type Store } from "./store.ts";
+
+/**
+ * The contracts that cross a workstream boundary. Everything here is defined
+ * once, in the foundation, so four builders call the same names instead of
+ * inventing four of them.
+ *
+ * A `Store` is state one side owns and the others watch. A `Slot` is behaviour
+ * one side implements and the others call.
+ */
+
+// --- armed tool ---------------------------------------------------------------
+// W3 owns what a tool does. W1 owns the button that arms it and the word in the
+// status strip. Both read this. §4.2 — the armed tool is shown in three places.
+
+export const activeTool: Store<DeskTool> = createStore<DeskTool>("select");
+
+/** W3 provides this; W1's tool bar and the phone Tools drawer call it. */
+export const armTool: Slot<(tool: DeskTool) => void> = createSlot("armTool");
+
+// --- mode --------------------------------------------------------------------
+// §2.7 — the status strip's first item is the mode word: Sheet, Viewport, or
+// Title block. It replaces version 1's floating HUD pill.
+
+export const deskFocus: Store<DeskFocus> = createStore<DeskFocus>("sheet");
+
+export const MODE_WORD: Record<DeskFocus, string> = {
+  sheet: "Sheet",
+  viewport: "Viewport",
+  titleBlock: "Title block",
+};
+
+// --- selection ---------------------------------------------------------------
+// W3 owns the selection and its handles. W1's right rail reads it to draw the
+// Selection section. §2.5.
+
+export const selection: Store<PlotSelection | null> = createStore<PlotSelection | null>(null);
+
+/** W1's right rail calls this when he edits a property or clicks a row. */
+export const selectItems: Slot<(items: readonly PickItem[]) => void> = createSlot("selectItems");
+
+// --- camera and zoom ---------------------------------------------------------
+// W2 owns the camera. W1's zoom stepper, W3's screen-pixel thresholds and W4's
+// zero-shift acceptance all read it, and none of them touch `desk.ts`. §7.5.
+
+export type ZoomChoice = "fit-sheet" | "fit-width" | "actual" | number;
+
+/** §7.5 — the readout menu, in the order it lists them. */
+export const ZOOM_CHOICES: readonly ZoomChoice[] = ["fit-sheet", "fit-width", "actual", 0.5, 0.75, 1.5, 2, 4];
+
+/** §7.5 — range and step. */
+export const ZOOM_MIN = 0.04;
+export const ZOOM_MAX = 8;
+export const ZOOM_STEP = 1.12;
+
+export type CameraReading = {
+  zoom: number;
+  scrollLeft: number;
+  scrollTop: number;
+  /** True while the camera is at Fit sheet, so a drawer can re-fit. §2.8. */
+  fitted: boolean;
+};
+
+export const camera: Store<CameraReading> = createStore<CameraReading>(
+  { zoom: 1, scrollLeft: 0, scrollTop: 0, fitted: false },
+  (a, b) => a.zoom === b.zoom && a.scrollLeft === b.scrollLeft && a.scrollTop === b.scrollTop && a.fitted === b.fitted,
+);
+
+export type CameraApi = {
+  /** Zoom about a client point when one exists, else about the desk centre. */
+  setZoom(zoom: number, about?: { clientX: number; clientY: number }): void;
+  step(direction: 1 | -1): void;
+  apply(choice: ZoomChoice): void;
+  /** Re-fit because the visible desk changed — a drawer, a dock, a resize. */
+  refit(): void;
+  /** Bring a sheet-space box into view by the minimum scroll. §6.2, §2.9. */
+  reveal(box: { xIn: number; yIn: number; wIn: number; hIn: number }): void;
+};
+
+export const cameraApi: Slot<CameraApi> = createSlot("cameraApi");
+
+// --- save state --------------------------------------------------------------
+// §2.2 — Saved / Saving… / Unsaved lives in the title bar, never in a toast.
+
+export type SaveState = "saved" | "saving" | "unsaved";
+
+export const saveState: Store<SaveState> = createStore<SaveState>("saved");
+
+export const SAVE_WORD: Record<SaveState, string> = {
+  saved: "Saved",
+  saving: "Saving…",
+  unsaved: "Unsaved",
+};
+
+// --- status strip facts ------------------------------------------------------
+// §2.7. Every one of these is a fact, not a message. The strip never toasts.
+
+export type StatusFacts = {
+  /** Feet and inches, or `—` when the pointer is off the sheet. */
+  cursor: string | null;
+  scaleLabel: string;
+  snapOn: boolean;
+  paperSize: string | null;
+  sheetInSet: string | null;
+  /** §6.5 — the one place the strip says something other than a fact. */
+  warning: string | null;
+};
+
+export const statusFacts: Store<StatusFacts> = createStore<StatusFacts>(
+  { cursor: null, scaleLabel: "None", snapOn: true, paperSize: null, sheetInSet: null, warning: null },
+  (a, b) =>
+    a.cursor === b.cursor &&
+    a.scaleLabel === b.scaleLabel &&
+    a.snapOn === b.snapOn &&
+    a.paperSize === b.paperSize &&
+    a.sheetInSet === b.sheetInSet &&
+    a.warning === b.warning,
+);
+
+// --- overlay scrollbars ------------------------------------------------------
+// §7.2 — W2 owns the bars. Anything that moves the desk calls this so they flash.
+
+export const showScrollbars: Slot<() => void> = createSlot("showScrollbars");
