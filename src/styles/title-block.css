@@ -1,0 +1,301 @@
+/* W4 Title block — the printed strip and its edit layer. */
+
+.paper-svg,
+.title-strip-svg {
+  display: block;
+}
+
+.title-strip {
+  position: absolute;
+  top: 0.55in;
+  right: 0.48in;
+  bottom: 0.55in;
+  width: 2.32in;
+  z-index: 3;
+  cursor: default;
+  overflow: visible;
+}
+
+.title-strip.is-editing {
+  outline: 0.045in solid #c45c26;
+  outline-offset: 0.02in;
+}
+
+.title-strip.is-editing .tb-inner .lab,
+.title-strip.is-editing .tb-inner .revision,
+.title-strip.is-editing .tb-inner .val,
+.title-strip.is-editing .tb-inner .proj-name,
+.title-strip.is-editing .tb-inner .proj-site,
+.title-strip.is-editing .tb-inner .proj-addr,
+.title-strip.is-editing .tb-inner .proj-title,
+.title-strip.is-editing .tb-inner .contact,
+.title-strip.is-editing .tb-inner .legal,
+.title-strip.is-editing .tb-inner .record,
+.title-strip.is-editing .tb-rev td {
+  visibility: hidden;
+}
+
+.tb-inner,
+.title-edit {
+  position: absolute;
+  width: 22.9in;
+  height: 2.32in;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0.14in;
+  font-family: Arial, Helvetica, sans-serif;
+  color: #111;
+}
+
+.title-edit {
+  display: block;
+  z-index: 2;
+}
+
+.tb-main {
+  flex: 1 1 auto;
+  display: flex;
+  min-width: 0;
+  border: 1.15px solid #111;
+  border-radius: 0.25in;
+  overflow: hidden;
+  background: #fff;
+}
+
+.tb-meta {
+  flex: 0 0 3.2in;
+  display: grid;
+  grid-template-rows: 0.72in 1fr;
+  border-right: 1px solid #111;
+}
+
+.systems {
+  padding: 0.09in 0.1in 0.06in;
+  border-bottom: 1px solid #111;
+  text-align: center;
+}
+
+.meta-lower {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.meta-col:first-child {
+  border-right: 1px solid #111;
+}
+
+.meta-cell {
+  height: 50%;
+  padding: 0.07in 0.08in;
+  text-align: center;
+}
+
+.meta-cell + .meta-cell {
+  border-top: 1px solid #111;
+}
+
+.lab {
+  font: 12.9pt/1.08 Arial, Helvetica, sans-serif;
+  color: #111;
+}
+
+.val {
+  font: 400 17.2pt/1.08 Arial, Helvetica, sans-serif;
+  margin-top: 0.05in;
+}
+
+.systems .val {
+  font-size: 19.5pt;
+  margin-top: 0.03in;
+}
+
+.tb-project {
+  flex: 0 0 4.35in;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #111;
+  background: #fff;
+}
+
+.proj-info {
+  flex: 1 1 auto;
+  padding: 0.1in 0.22in 0.07in;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.proj-name {
+  font: 400 19.5pt/1.08 Arial, Helvetica, sans-serif;
+}
+
+.proj-site {
+  font: 12.9pt/1.12 Arial, Helvetica, sans-serif;
+  margin-top: 0.04in;
+}
+
+.proj-addr {
+  font: 17.2pt/1.08 Arial, Helvetica, sans-serif;
+  margin-top: 0.04in;
+}
+
+.proj-title {
+  flex: 0 0 0.7in;
+  border-top: 1px solid #111;
+  padding: 0.13in 0.18in;
+  font: 400 21.6pt/1.05 Arial, Helvetica, sans-serif;
+}
+
+.tb-blank {
+  flex: 1 1 auto;
+  min-width: 2.2in;
+}
+
+.tb-rev {
+  flex: 0 0 5.7in;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid #111;
+}
+
+.rev-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.28in;
+  padding: 0.1in 0.12in 0.07in;
+  min-height: 0.52in;
+  border-bottom: 1px solid #111;
+}
+
+.rev-head .revision {
+  font: 400 17.2pt/1 Arial, Helvetica, sans-serif;
+}
+
+.rev-head .record {
+  font: 400 19.5pt/1 Arial, Helvetica, sans-serif;
+  color: #c41212;
+}
+
+.tb-rev table {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 8% 20% 60% 12%;
+  grid-template-rows: auto repeat(5, 1fr);
+  font: 12.9pt/1.08 Arial, Helvetica, sans-serif;
+}
+
+.tb-rev thead,
+.tb-rev tbody,
+.tb-rev tr {
+  display: contents;
+}
+
+.tb-rev th,
+.tb-rev td {
+  border-right: 1px solid #111;
+  border-bottom: 1px solid #111;
+  padding: 0.03in 0.05in;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.tb-rev th:nth-child(3),
+.tb-rev td:nth-child(3) {
+  text-align: left;
+}
+
+.tb-rev th:last-child,
+.tb-rev td:last-child {
+  border-right: 0;
+}
+
+.tb-rev tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.tb-rev th {
+  font-weight: 400;
+}
+
+.tb-brand {
+  flex: 0 0 4.05in;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0.07in;
+  padding: 0.1in 0.18in;
+  border: 1.15px solid #111;
+  border-radius: 0.25in;
+  background: #fff;
+}
+
+.tb-brand img {
+  height: 0.68in;
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.tb-brand .contact {
+  font: 700 9.5pt/1.14 Arial, Helvetica, sans-serif;
+  text-align: center;
+}
+
+.tb-brand .legal {
+  font: 8.6pt/1.12 Arial, Helvetica, sans-serif;
+  width: 3.45in;
+  text-align: center;
+}
+
+.tb-field {
+  position: absolute;
+  margin: 0;
+  font-size: 0.09in;
+  color: #444;
+}
+
+.tb-field input,
+.tb-rev-input {
+  width: 100%;
+  margin: 0.02in 0 0;
+  padding: 0.02in 0.04in;
+  border: 1px solid #8aa8c4;
+  border-radius: 2px;
+  font: 0.14in Arial, Helvetica, sans-serif;
+  background: #fffbe8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tb-rev-input {
+  position: absolute;
+  margin: 0;
+  height: 0.28in;
+}
+
+.tb-for-record {
+  position: absolute;
+  width: 1.55in;
+  padding: 0.04in 0.06in;
+  font: 700 0.12in Arial, Helvetica, sans-serif;
+  border: 1px solid #c41212;
+  background: #fff;
+  color: #c8c8c8;
+}
+
+.tb-for-record.is-on {
+  background: #c41212;
+  color: #fff;
+}
+
+.tb-rev-label {
+  position: absolute;
+  font: 0.14in Arial, Helvetica, sans-serif;
+  color: #111;
+}

@@ -1,0 +1,149 @@
+/* Shared shell, resets, and the legacy palette. Integrator-owned. */
+
+:root {
+  color-scheme: light;
+  --legacy-ink: #1d2531;
+  --muted: #6b7785;
+  --line: #d6dde6;
+  --sheet-line: #1c2a44;
+  --paper: #ffffff;
+  --sheet: #ffffff;
+  --card: #ffffff;
+  --header: #0f61b5;
+  --legacy-accent: #0f61b5;
+  --legacy-accent-hover: #1376d4;
+  --danger: #d4564f;
+  --danger-bg: #f8e8e8;
+  --ok-bg: #e7efe8;
+  --named: #dce6f2;
+  --legacy-desk: #f4f7fb;
+  --desk-deep: #eef3f9;
+  --hud: rgba(17, 17, 17, 0.87);
+  --hud-solid: #1a1d24;
+  --hud-ink: #ffffff;
+  --hud-muted: #c5cad3;
+  --hud-line: rgba(255, 255, 255, 0.16);
+  --hud-press: rgba(255, 255, 255, 0.14);
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app,
+.app {
+  margin: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--legacy-desk);
+  color: var(--legacy-ink);
+}
+
+.app,
+.app.is-desk {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.layout {
+  display: none;
+}
+
+.drawer,
+.stage {
+  display: none;
+}
+
+.sheet-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.45rem;
+}
+
+.stage {
+  background: var(--paper);
+}
+
+h2 {
+  font-size: 0.82rem;
+  text-transform: none;
+  letter-spacing: 0.02em;
+  margin: 0 0 0.7rem;
+  color: var(--muted);
+}
+
+label {
+  display: block;
+  font-size: 0.8rem;
+  margin: 0 0 0.65rem;
+}
+
+input {
+  width: 100%;
+  margin-top: 0.28rem;
+  padding: 0.5rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+  font: inherit;
+}
+
+input:focus {
+  outline: 2px solid #8aa8c4;
+  border-color: var(--legacy-accent);
+}
+
+.field-error {
+  display: block;
+  color: var(--danger);
+  font-size: 0.75rem;
+  margin-top: 0.2rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.15rem 0 0.85rem;
+}
+
+button {
+  font: inherit;
+  border: 1px solid var(--legacy-accent);
+  background: var(--legacy-accent);
+  color: #fff;
+  border-radius: 4px;
+  padding: 0.45rem 0.75rem;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+button.secondary {
+  background: #fff;
+  color: var(--legacy-accent);
+}
+
+.lede {
+  margin: 0 0 1rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.stage {
+  display: none;
+}

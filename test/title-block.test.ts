@@ -1,8 +1,7 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject } from "../src/document/index.ts";
 import { titleStripHtml } from "../src/sheet/title-block.ts";
+import { readStyle } from "./styles.ts";
 
 describe("title strip", () => {
   it("renders the designed two-panel HTML, not stacked labeled boxes", () => {
@@ -26,7 +25,7 @@ describe("title strip", () => {
   });
 
   it("keeps the prototype title-block CSS contract on the desk", () => {
-    const css = readFileSync(path.join(process.cwd(), "src/styles.css"), "utf8");
+    const css = readStyle("title-block");
     expect(css).toContain(".tb-inner");
     expect(css).toContain("border-radius: 0.25in");
     expect(css).toContain("flex: 0 0 4.05in");

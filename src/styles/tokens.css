@@ -1,0 +1,109 @@
+/* Version 2 design tokens. Generated from DESIGN.md front matter and
+   docs/ui/design-spec-v2.md §9. This file is the single source of truth for
+   colour, type, spacing, radius, border, shadow and motion in the chrome.
+   No workstream adds a token here without amending DESIGN.md first. */
+
+:root {
+  /* Surfaces */
+  --paper: #ffffff;
+  --desk: #35393f;
+  --chrome: #ffffff;
+  --panel: #f7f8fa;
+  --hairline: #dcdfe4;
+  --hairline-strong: #c3c8d0;
+
+  /* Ink */
+  --ink: #1b1e22;
+  --ink-muted: #5c636e;
+  --ink-inverse: #ffffff;
+
+  /* Accent — one, and only one */
+  --accent: #1f6ca8;
+  --accent-hover: #185a8d;
+  --accent-wash: #e8f1f8;
+
+  /* Semantic — one set */
+  --ok: #1f7a4d;
+  --warn: #9a5b00;
+  --error: #b4231c;
+
+  /* Drawing content. These print; they are not interface tokens. */
+  --record: #c41212;
+  --paper-ink: #111111;
+  --underlay-grey: #7b8290;
+
+  --scroll-thumb: #878e97;
+
+  /* Type — one family, four sizes */
+  --font-ui: system-ui, "Segoe UI Variable Text", "Segoe UI", Roboto, -apple-system, sans-serif;
+  --font-paper: Arial, Helvetica, sans-serif;
+  --text-xs: 11px;
+  --lh-xs: 14px;
+  --text-sm: 12px;
+  --lh-sm: 16px;
+  --text-md: 13px;
+  --lh-md: 18px;
+  --text-lg: 15px;
+  --lh-lg: 20px;
+
+  /* Spacing — 4px base */
+  --sp-05: 2px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  /* Radii */
+  --r-handle: 1px;
+  --r-control: 4px;
+  --r-panel: 6px;
+  --r-thumb: 999px;
+
+  /* Borders */
+  --bd-hairline: 1px solid var(--hairline);
+  --bd-frame: 1px solid var(--hairline-strong);
+  --bd-active: 2px solid var(--accent);
+
+  /* Elevation — popovers and paper only */
+  --shadow-popover: 0 1px 2px rgba(27, 30, 34, 0.1), 0 8px 24px rgba(27, 30, 34, 0.16);
+  --shadow-paper: 0 2px 4px rgba(0, 0, 0, 0.28), 0 18px 48px rgba(0, 0, 0, 0.42);
+
+  /* Frame geometry — §2.1 */
+  --h-title-bar: 44px;
+  --h-tool-bar: 48px;
+  --h-status-strip: 28px;
+  --w-left-rail: 248px;
+  --w-right-rail: 288px;
+  --w-rail-strip: 44px;
+  --h-phone-top-bar: 44px;
+  --h-phone-bottom-bar: 56px;
+
+  /* Stacking — §7.2 */
+  --z-sheet: 10;
+  --z-scrollbar: 40;
+  --z-rail: 60;
+  --z-drawer: 70;
+  --z-popover: 80;
+
+  /* Overlay scrollbar — §7.2 */
+  --scroll-rail: 12px;
+  --scroll-thumb-rest: 3px;
+  --scroll-thumb-hover: 6px;
+  --scroll-thumb-min: 36px;
+  --scroll-inset: 6px;
+  --scroll-hold: 700ms;
+
+  /* Motion — functional only */
+  --dur-fast: 120ms;
+  --dur-fade: 200ms;
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-fade: 0ms;
+  }
+}

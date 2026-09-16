@@ -1,0 +1,465 @@
+/* W3 Drawing — draw preview, selection, handles, authored paper layers. */
+
+.draw-popover:not([hidden]),
+.schedules-popover:not([hidden]),
+.notes-popover:not([hidden]),
+.more-popover:not([hidden]) {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.file-popover label,
+.file-popover .project-name,
+.sheet-popover,
+.notes-popover,
+.draw-popover,
+.more-popover,
+.schedules-popover {
+  color: var(--hud-ink);
+}
+
+.device-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.device-mark {
+  position: absolute;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--header);
+}
+
+.device-mark .figure-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.device-label {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translate(-50%, 0.08rem) scale(calc(1 / var(--desk-zoom, 1)));
+  transform-origin: top center;
+  white-space: nowrap;
+  font: 700 12px "Segoe UI", system-ui, sans-serif;
+  color: #16324f;
+  background: rgba(251, 250, 247, 0.92);
+  padding: 0 0.18rem;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.device-mark.is-selected {
+  outline: 2px solid #1f4e79;
+  outline-offset: 2px;
+}
+
+.desk-tools button,
+.draw-tools button,
+.draw-construct button {
+  padding: 0.16rem 0.42rem;
+  font-size: 0.75rem;
+}
+
+.shape-layer,
+.resize-layer,
+.pick-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.shape-mark {
+  pointer-events: auto;
+}
+
+.resize-handle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  padding: 0;
+  border: 1px solid #16324f;
+  background: #fbfaf7;
+  pointer-events: auto;
+  z-index: 5;
+}
+
+.pick-overlay {
+  z-index: 6;
+  width: 100%;
+  height: 100%;
+}
+
+.pick-rect {
+  fill: rgba(31, 78, 121, 0.12);
+  stroke: #1f4e79;
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.pick-rect.is-crossing {
+  fill: rgba(46, 112, 64, 0.14);
+  stroke: #2e7040;
+}
+
+.pick-lasso {
+  fill: none;
+  stroke: #8b1e1e;
+  stroke-width: 2;
+}
+
+.context-menu {
+  position: fixed;
+  z-index: 40;
+  display: grid;
+  min-width: 14rem;
+  max-width: min(22rem, calc(100vw - 1rem));
+  padding: 0.25rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(23, 32, 42, 0.16);
+}
+
+.context-menu button {
+  text-align: left;
+  background: transparent;
+  color: var(--legacy-ink);
+  border: 0;
+  border-radius: 4px;
+  padding: 0.45rem 0.55rem;
+}
+
+.context-menu button:hover {
+  background: var(--named);
+}
+
+.resize-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.desk[data-tool="line"],
+.desk[data-tool="arrow"],
+.desk[data-tool="polyline"],
+.desk[data-tool="polygon"],
+.desk[data-tool="rectangle"],
+.desk[data-tool="circle"],
+.desk[data-tool="arc"],
+.desk[data-tool="pen"],
+.desk[data-tool="freehand"],
+.desk[data-tool="cloud"],
+.desk[data-tool="text"],
+.desk[data-tool="callout"],
+.desk[data-tool="trim"] {
+  cursor: crosshair;
+}
+
+.desk[data-tool="erase"] {
+  cursor: cell;
+}
+
+.desk:not([data-tool="select"]) .notes-frame,
+.desk:not([data-tool="select"]) .shape-text,
+.desk:not([data-tool="select"]) .device-mark,
+.desk:not([data-tool="select"]) .marker-mark {
+  pointer-events: none;
+}
+
+.draw-tools,
+.draw-construct,
+.draw-style {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.draw-construct {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.75rem;
+}
+
+.draw-style label {
+  margin: 0;
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
+  font-size: 0.78rem;
+}
+
+.draw-style select {
+  width: auto;
+  min-width: 4.5rem;
+  margin: 0;
+  padding: 0.2rem 0.35rem;
+}
+
+.draw-overlay,
+.shape-layer {
+  overflow: visible;
+}
+
+.draw-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.shape-mark {
+  pointer-events: auto;
+}
+
+.shape-mark.is-selected .shape-stroke {
+  filter: drop-shadow(0 0 2px #1f4e79);
+}
+
+.text-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.shape-text {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 4px 5px;
+  overflow: hidden;
+  pointer-events: auto;
+  background: rgba(251, 250, 247, 0.94);
+  color: #16324f;
+  font: 700 13px/1.25 "Segoe UI", system-ui, sans-serif;
+}
+
+.shape-text-body {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: pre-wrap;
+  transform: scale(calc(1 / var(--desk-zoom, 1)));
+  transform-origin: top left;
+  width: calc(100% * var(--desk-zoom, 1));
+}
+
+.shape-text.is-selected {
+  outline: 2px solid #1f4e79;
+  outline-offset: 1px;
+}
+
+.bend-handle {
+  fill: #fbfaf7;
+  stroke: #1f4e79;
+  stroke-width: 2;
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.draw-start {
+  fill: #1f4e79;
+}
+
+.snap-mark rect {
+  fill: #fff8d6;
+  stroke: #8a5a00;
+  stroke-width: 1.5;
+}
+
+.snap-mark text {
+  font: 700 11px "Segoe UI", system-ui, sans-serif;
+  fill: #8a5a00;
+}
+
+.notes-frame {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #fbfaf7;
+  border: 0.03in solid #17202a;
+  box-shadow: 0 0 0 0.01in #fbfaf7;
+  color: #17202a;
+  overflow: hidden;
+}
+
+.notes-heading {
+  margin: 0;
+  padding: 0.08in 0.1in 0.02in;
+  font: 700 clamp(0.16in, calc(12px / var(--desk-zoom, 1)), 0.22in) "Times New Roman", Times, serif;
+  cursor: grab;
+  user-select: none;
+}
+
+.notes-frame.is-moving .notes-heading {
+  cursor: grabbing;
+}
+
+.notes-frame.is-passive {
+  pointer-events: none;
+  opacity: 0.92;
+}
+
+.notes-list {
+  margin: 0;
+  padding: 0 0.1in 0.12in 0.1in;
+  list-style: none;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 0.06in;
+}
+
+.notes-item {
+  display: grid;
+  grid-template-columns: 0.46in minmax(0, 1fr);
+  gap: 0.05in;
+  align-items: start;
+}
+
+.notes-index {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.02in;
+  min-width: 0;
+  font: 700 clamp(0.14in, calc(11px / var(--desk-zoom, 1)), 0.2in) "Times New Roman", Times, serif;
+}
+
+.notes-item.is-selected .notes-text,
+.notes-item.is-selected .notes-number {
+  outline: 0.02in solid #1f4e79;
+}
+
+.notes-number,
+.notes-text {
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0.01in 0.02in;
+  box-shadow: none;
+}
+
+.notes-number {
+  font: 700 clamp(0.14in, calc(11px / var(--desk-zoom, 1)), 0.2in) "Times New Roman", Times, serif;
+  text-align: right;
+  padding: 0;
+}
+
+.notes-text {
+  font: clamp(0.13in, calc(11px / var(--desk-zoom, 1)), 0.18in) / 1.25 "Times New Roman", Times, serif;
+  resize: none;
+  min-height: 0.34in;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.notes-number:focus,
+.notes-text:focus {
+  outline: 0.02in solid #8aa8c4;
+}
+
+.notes-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 0.18in;
+  height: 0.18in;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background:
+    linear-gradient(135deg, transparent 50%, #17202a 50%) no-repeat;
+  cursor: nwse-resize;
+}
+
+.marker-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.marker-mark {
+  position: absolute;
+  pointer-events: auto;
+  width: 0.55in;
+  height: 0.42in;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: translate(-0.22in, -0.32in);
+  color: #16324f;
+}
+
+.marker-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.marker-triangle {
+  fill: #16324f;
+}
+
+.marker-puff {
+  fill: none;
+  stroke: #c23b22;
+  stroke-width: 1.4;
+  stroke-dasharray: 2.4 1.6;
+}
+
+.marker-number {
+  fill: #16324f;
+  font: 700 11px "Segoe UI", system-ui, sans-serif;
+  transform-origin: 30px 22px;
+  transform: scale(calc(1 / var(--desk-zoom, 1)));
+}
+
+.marker-mark.is-selected {
+  outline: 2px solid #c23b22;
+  outline-offset: 2px;
+}
+
+.marker-mark.is-selected .marker-triangle {
+  fill: #c23b22;
+}
+
+.device-ghost {
+  position: fixed;
+  z-index: 50;
+  width: 2.1rem;
+  height: 2.1rem;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.device-ghost .figure-svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+}

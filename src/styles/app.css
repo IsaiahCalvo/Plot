@@ -1,0 +1,20 @@
+/* The one stylesheet index.html loads. Import order is the cascade order and
+   it is load-bearing:
+
+   1. tokens.css       version 2 design tokens (DESIGN.md). Always first.
+   2. base.css         resets, the legacy palette, generic form controls.
+   3. chrome.css       W1 — title bar, tool bar, rails, dock, tabs, dialogs.
+   4. desk.css         W2 — desk, paper, camera, scroll, underlay, calibrate.
+   5. draw.css         W3 — draw preview, selection, handles, paper layers.
+   6. title-block.css  W4 — the printed strip and its edit layer.
+   7. responsive.css   the legacy phone overrides. Last, so they still win.
+
+   One workstream owns one file. Nobody edits a file they do not own. */
+
+@import "./tokens.css";
+@import "./base.css";
+@import "./chrome.css";
+@import "./desk.css";
+@import "./draw.css";
+@import "./title-block.css";
+@import "./responsive.css";

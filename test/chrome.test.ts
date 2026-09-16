@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { readAllStyles } from "./styles.ts";
 import { applyAction, createProject } from "../src/document/index.ts";
 import {
   CHROME_CLOSED,
@@ -227,11 +227,11 @@ describe("desk chrome", () => {
   });
 
   it("does not trap popovers in a transformed HUD", () => {
-    const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+    const css = readAllStyles();
     expect(css).not.toMatch(/\.desk-hud\s*\{[^}]*transform\s*:/);
     expect(css).not.toMatch(/\.sheet-tools\s*\{[^}]*border-radius:\s*999px/);
-    expect(css).toMatch(/--desk:\s*#f4f7fb/);
-    expect(css).toMatch(/--accent:\s*#0f61b5/);
+    expect(css).toMatch(/--legacy-desk:\s*#f4f7fb/);
+    expect(css).toMatch(/--legacy-accent:\s*#0f61b5/);
   });
 
   it("keeps one HUD row of drawing tools", () => {
