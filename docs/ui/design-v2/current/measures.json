@@ -1,0 +1,612 @@
+[
+  {
+    "viewport": null,
+    "phase": "landing",
+    "page": {
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    "tools": null,
+    "stencil": null,
+    "paper": null,
+    "tabs": null,
+    "viewportTools": null,
+    "deskScroll": {
+      "clientW": 1440,
+      "clientH": 900,
+      "scrollW": 1440,
+      "scrollH": 900,
+      "overflow": "auto"
+    }
+  },
+  {
+    "viewport": null,
+    "phase": "project, no sheet",
+    "page": {
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    "tools": {
+      "x": 7,
+      "y": 6,
+      "w": 261,
+      "h": 39
+    },
+    "stencil": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "paper": null,
+    "tabs": {
+      "x": 8,
+      "y": 867,
+      "w": 1424,
+      "h": 27
+    },
+    "viewportTools": null,
+    "deskScroll": {
+      "clientW": 1440,
+      "clientH": 900,
+      "scrollW": 1440,
+      "scrollH": 900,
+      "overflow": "auto"
+    }
+  },
+  {
+    "viewport": {
+      "x": 91,
+      "y": 34,
+      "w": 1157,
+      "h": 832
+    },
+    "phase": "sheet",
+    "page": {
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    "tools": {
+      "x": 7,
+      "y": 6,
+      "w": 436,
+      "h": 39
+    },
+    "stencil": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "paper": {
+      "x": 81,
+      "y": 24,
+      "w": 1278,
+      "h": 852
+    },
+    "tabs": {
+      "x": 8,
+      "y": 867,
+      "w": 1424,
+      "h": 27
+    },
+    "viewportTools": {
+      "x": 7,
+      "y": 813,
+      "w": 1426,
+      "h": 48
+    },
+    "deskScroll": {
+      "clientW": 1440,
+      "clientH": 900,
+      "scrollW": 1998,
+      "scrollH": 1572,
+      "overflow": "auto"
+    }
+  },
+  {
+    "viewport": {
+      "x": 91,
+      "y": 34,
+      "w": 1157,
+      "h": 832
+    },
+    "phase": "stencil open",
+    "page": {
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    "tools": {
+      "x": 7,
+      "y": 6,
+      "w": 436,
+      "h": 39
+    },
+    "stencil": {
+      "x": 0,
+      "y": 45,
+      "w": 208,
+      "h": 817
+    },
+    "paper": {
+      "x": 81,
+      "y": 24,
+      "w": 1278,
+      "h": 852
+    },
+    "tabs": {
+      "x": 8,
+      "y": 867,
+      "w": 1424,
+      "h": 27
+    },
+    "viewportTools": {
+      "x": 7,
+      "y": 813,
+      "w": 1426,
+      "h": 48
+    },
+    "deskScroll": {
+      "clientW": 1440,
+      "clientH": 900,
+      "scrollW": 1998,
+      "scrollH": 1572,
+      "overflow": "auto"
+    }
+  },
+  {
+    "viewport": {
+      "x": 91,
+      "y": 34,
+      "w": 1157,
+      "h": 832
+    },
+    "phase": "title block edit",
+    "page": {
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    "tools": {
+      "x": 7,
+      "y": 6,
+      "w": 436,
+      "h": 39
+    },
+    "stencil": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "paper": {
+      "x": 81,
+      "y": 24,
+      "w": 1278,
+      "h": 852
+    },
+    "tabs": {
+      "x": 8,
+      "y": 867,
+      "w": 1424,
+      "h": 27
+    },
+    "viewportTools": {
+      "x": 7,
+      "y": 813,
+      "w": 1426,
+      "h": 48
+    },
+    "deskScroll": {
+      "clientW": 1440,
+      "clientH": 900,
+      "scrollW": 1998,
+      "scrollH": 1572,
+      "overflow": "auto"
+    }
+  },
+  {
+    "viewport": {
+      "x": 91,
+      "y": 34,
+      "w": 1157,
+      "h": 832
+    },
+    "phase": "viewport focus",
+    "page": {
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    "tools": {
+      "x": 7,
+      "y": 6,
+      "w": 436,
+      "h": 39
+    },
+    "stencil": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "paper": {
+      "x": 81,
+      "y": 24,
+      "w": 1278,
+      "h": 852
+    },
+    "tabs": {
+      "x": 8,
+      "y": 867,
+      "w": 1424,
+      "h": 27
+    },
+    "viewportTools": {
+      "x": 7,
+      "y": 813,
+      "w": 1426,
+      "h": 48
+    },
+    "deskScroll": {
+      "clientW": 1440,
+      "clientH": 900,
+      "scrollW": 1998,
+      "scrollH": 1572,
+      "overflow": "auto"
+    }
+  },
+  {
+    "viewport": {
+      "x": 91,
+      "y": 34,
+      "w": 1157,
+      "h": 832
+    },
+    "phase": "camera schedule",
+    "page": {
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    "tools": {
+      "x": 7,
+      "y": 6,
+      "w": 436,
+      "h": 39
+    },
+    "stencil": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "paper": {
+      "x": 81,
+      "y": 24,
+      "w": 1278,
+      "h": 852
+    },
+    "tabs": {
+      "x": 8,
+      "y": 867,
+      "w": 1424,
+      "h": 27
+    },
+    "viewportTools": {
+      "x": 7,
+      "y": 813,
+      "w": 1426,
+      "h": 48
+    },
+    "deskScroll": {
+      "clientW": 1440,
+      "clientH": 900,
+      "scrollW": 1998,
+      "scrollH": 1572,
+      "overflow": "auto"
+    }
+  },
+  {
+    "viewport": null,
+    "phase": "landing",
+    "page": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "tools": null,
+    "stencil": null,
+    "paper": null,
+    "tabs": null,
+    "viewportTools": null,
+    "deskScroll": {
+      "clientW": 390,
+      "clientH": 844,
+      "scrollW": 390,
+      "scrollH": 844,
+      "overflow": "auto"
+    }
+  },
+  {
+    "viewport": null,
+    "phase": "project, no sheet",
+    "page": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "tools": {
+      "x": 6,
+      "y": 6,
+      "w": 379,
+      "h": 35
+    },
+    "stencil": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "paper": null,
+    "tabs": {
+      "x": 8,
+      "y": 811,
+      "w": 374,
+      "h": 27
+    },
+    "viewportTools": null,
+    "deskScroll": {
+      "clientW": 390,
+      "clientH": 844,
+      "scrollW": 390,
+      "scrollH": 844,
+      "overflow": "auto"
+    }
+  },
+  {
+    "viewport": {
+      "x": 18,
+      "y": 18,
+      "w": 1125,
+      "h": 809
+    },
+    "phase": "sheet",
+    "page": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "tools": {
+      "x": 6,
+      "y": 6,
+      "w": 379,
+      "h": 35
+    },
+    "stencil": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "paper": {
+      "x": 8,
+      "y": 8,
+      "w": 1242,
+      "h": 828
+    },
+    "tabs": {
+      "x": 8,
+      "y": 811,
+      "w": 374,
+      "h": 27
+    },
+    "viewportTools": {
+      "x": 7,
+      "y": 729,
+      "w": 376,
+      "h": 76
+    },
+    "deskScroll": {
+      "clientW": 390,
+      "clientH": 844,
+      "scrollW": 1554,
+      "scrollH": 1140,
+      "overflow": "auto"
+    }
+  },
+  {
+    "viewport": {
+      "x": 18,
+      "y": 18,
+      "w": 1125,
+      "h": 809
+    },
+    "phase": "stencil open",
+    "page": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "tools": {
+      "x": 6,
+      "y": 6,
+      "w": 379,
+      "h": 35
+    },
+    "stencil": {
+      "x": 0,
+      "y": 41,
+      "w": 216,
+      "h": 765
+    },
+    "paper": {
+      "x": 8,
+      "y": 8,
+      "w": 1242,
+      "h": 828
+    },
+    "tabs": {
+      "x": 8,
+      "y": 811,
+      "w": 374,
+      "h": 27
+    },
+    "viewportTools": {
+      "x": 7,
+      "y": 729,
+      "w": 376,
+      "h": 76
+    },
+    "deskScroll": {
+      "clientW": 390,
+      "clientH": 844,
+      "scrollW": 1554,
+      "scrollH": 1140,
+      "overflow": "auto"
+    }
+  },
+  {
+    "viewport": {
+      "x": -961,
+      "y": 18,
+      "w": 1125,
+      "h": 809
+    },
+    "phase": "title block edit",
+    "page": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "tools": {
+      "x": 6,
+      "y": 6,
+      "w": 379,
+      "h": 35
+    },
+    "stencil": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "paper": {
+      "x": -971,
+      "y": 8,
+      "w": 1242,
+      "h": 828
+    },
+    "tabs": {
+      "x": 8,
+      "y": 811,
+      "w": 374,
+      "h": 27
+    },
+    "viewportTools": {
+      "x": 7,
+      "y": 729,
+      "w": 376,
+      "h": 76
+    },
+    "deskScroll": {
+      "clientW": 390,
+      "clientH": 844,
+      "scrollW": 1554,
+      "scrollH": 1140,
+      "overflow": "auto"
+    }
+  },
+  {
+    "viewport": {
+      "x": 75,
+      "y": 18,
+      "w": 1125,
+      "h": 809
+    },
+    "phase": "viewport focus",
+    "page": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "tools": {
+      "x": 6,
+      "y": 6,
+      "w": 379,
+      "h": 35
+    },
+    "stencil": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "paper": {
+      "x": 65,
+      "y": 8,
+      "w": 1242,
+      "h": 828
+    },
+    "tabs": {
+      "x": 8,
+      "y": 811,
+      "w": 374,
+      "h": 27
+    },
+    "viewportTools": {
+      "x": 7,
+      "y": 729,
+      "w": 376,
+      "h": 76
+    },
+    "deskScroll": {
+      "clientW": 390,
+      "clientH": 844,
+      "scrollW": 1554,
+      "scrollH": 1140,
+      "overflow": "auto"
+    }
+  },
+  {
+    "viewport": {
+      "x": 75,
+      "y": 18,
+      "w": 1125,
+      "h": 809
+    },
+    "phase": "camera schedule",
+    "page": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    "tools": {
+      "x": 6,
+      "y": 6,
+      "w": 379,
+      "h": 35
+    },
+    "stencil": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0
+    },
+    "paper": {
+      "x": 65,
+      "y": 8,
+      "w": 1242,
+      "h": 828
+    },
+    "tabs": {
+      "x": 8,
+      "y": 811,
+      "w": 374,
+      "h": 27
+    },
+    "viewportTools": {
+      "x": 7,
+      "y": 729,
+      "w": 376,
+      "h": 76
+    },
+    "deskScroll": {
+      "clientW": 390,
+      "clientH": 844,
+      "scrollW": 1554,
+      "scrollH": 1140,
+      "overflow": "auto"
+    }
+  }
+]
