@@ -306,3 +306,78 @@ That is 23 + 8 + 5 + 7 + 1 = 44.
 P2 and P3 findings follow the same prefix rule: `CH` to W1, `SC` to W2, `SH` to W3, `TB` to W4, `ST`
 to W1 except ST-1 and ST-2. They are not gates; a builder closes the ones his slice touches.
 
+---
+
+## Integration
+
+**Order.** W4, then W2, then W3, then W1.
+
+1. **W4 first.** It is the smallest diff and it touches four files nobody else owns. Merging it first
+   proves the branch mechanics on a cheap case, and its pixel-diff test becomes a tripwire the other
+   three run against.
+2. **W2 second.** The camera and `cameraApi` are what W1's zoom control and W3's screen-pixel maths
+   both bind to. Landing the provider before the consumers means the consumers never merge against a
+   missing slot.
+3. **W3 third.** It consumes `camera` and provides `activeTool`, `armTool` and `selection`.
+4. **W1 last.** It is the largest diff and the only consumer of everything else. It also deletes
+   `legacy-chrome.ts`, and that deletion should happen once, at the end, when the real regions exist.
+
+**Each merge.** `git merge --no-ff v2/<name>` into `main`. Expected conflicts: none in source, because
+ownership is exclusive. Real conflicts to expect are `package-lock.json` if a builder added a dev
+dependency, and `docs/ui/integration-notes.md` where all four append. Resolve notes by keeping every
+line.
+
+**After each merge the integrator runs, in this order:**
+
+```
+npx tsc --noEmit
+npm test
+npm run build
+npm run test:walk      # 108 steps, 0 failures
+npm run test:audit
+```
+
+Then he opens the app himself on a temp jobs root and a spare port — not 5173 — and repeats the
+merged workstream's own definition of done at 1440 × 900 and 390 × 844. A screenshot of the happy path
+is not the pass.
+
+**The audit loop.** After all four are in, re-run the audit that produced
+`docs/ui/audit-2026-09-16/AUDIT.md` against the rebuilt app and write it to
+`docs/ui/audit-<date>/AUDIT.md`. Every P0 and P1 in the table above must be either absent or
+explicitly re-triaged with evidence. Then score all 44 acceptance items at both widths and record the
+result in §14 of `docs/ui/design-spec-v2.md`. An item is a pass only if it is measured, not judged by
+eye.
+
+**Wiring the integrator still owes.** The foundation defines the contracts and publishes four of them
+(`activeTool`, `deskFocus`, `selection`, `saveState`). It does not yet publish `camera`,
+`statusFacts` or `showScrollbars`, because their providers are W2's and W3's first commits. During
+merge the integrator connects `main.ts` to whatever `docs/ui/integration-notes.md` collected, and
+`main.ts` stays his file throughout.
+
+---
+
+## Open questions for Isaiah
+
+Three places where the spec asks for something the current model cannot express. Each needs a decision
+before the workstream that owns it can finish; none blocks starting.
+
+1. **The status strip wants a cursor readout in feet and inches, and the model has no
+   pointer-in-sheet-space concept outside the Viewport.** §2.7 and item 5 imply the strip always shows
+   a position. Today a Shape's coordinates are paper inches, and only a calibrated Underlay knows what
+   a real-world foot is. On an uncalibrated Sheet the strip has nothing true to say. Recommendation:
+   show paper inches when there is no Drawing Scale and real-world feet and inches when there is, and
+   label which one it is. W2 needs the answer.
+2. **Save state has only two values in the code and three in the spec.** §2.2 wants
+   `Saved` / `Saving…` / `Unsaved`. Plot writes the PLT on every action through a promise chain, so
+   there is no dirty period a person could see, and `Unsaved` would only ever mean "the last write
+   failed". Recommendation: keep the three words but define `Unsaved` as a failed or pending write and
+   let it stay on screen until a write succeeds, which also gives ST-2 somewhere to surface. The
+   integrator needs the answer.
+3. **The Patching Schedule generates Sheets, and the acceptance checklist counts regions on a
+   Sheet.** Items 2, 3 and 14 measure the desk against the paper. A generated Patching Sheet uses a
+   different box (`fitBox({ x: 0.28, y: 0.22, w: 11.2, h: 7.1 })` in `desk.ts`) and its own table
+   renderer, and §12 does not say whether those Sheets are in scope for the measurements.
+   Recommendation: score items 2, 3 and 14 on an ordinary Sheet and add one extra item, "a generated
+   Patching Sheet opens at Fit sheet with the table fully inside the desk rect", rather than bending
+   the existing items. W2 and the integrator need the answer.
+
