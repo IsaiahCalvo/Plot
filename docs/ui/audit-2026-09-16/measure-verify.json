@@ -1,0 +1,276 @@
+[
+  {
+    "k": "A.beforeSave",
+    "v": {
+      "focus": "viewport",
+      "selectedTab": null,
+      "sheetPickerLabel": "B1",
+      "tabs": [
+        {
+          "label": "B1",
+          "cls": "sheet-tab"
+        },
+        {
+          "label": "+",
+          "cls": "sheet-tab sheet-tab-add"
+        }
+      ],
+      "devicesInDom": 3,
+      "shapesInDom": 2,
+      "underlay": 1,
+      "zoom": 0.3857,
+      "drawingTitleOnPaper": "Sheet B1"
+    }
+  },
+  {
+    "k": "B.moreOpened",
+    "v": true
+  },
+  {
+    "k": "B.morePopoverText",
+    "v": [
+      {
+        "cls": "popover more-popover",
+        "text": "Schedules | Erase | Trim | Group | Ungroup | Floor | Duplicate"
+      }
+    ]
+  },
+  {
+    "k": "B.duplicateClick",
+    "v": {
+      "ok": true,
+      "note": "clicked"
+    }
+  },
+  {
+    "k": "B.duplicateDialogPresent",
+    "v": 1
+  },
+  {
+    "k": "B.duplicateDialogText",
+    "v": "Duplicate Sheet | Copy B1 onto a new Sheet. Tags on the copy use the new building floor. Plot remembers Bring Devices. | Building floor | Bring Devices | Duplicate | Cancel"
+  },
+  {
+    "k": "B.toastAfterDuplicate",
+    "v": "Select"
+  },
+  {
+    "k": "B.stateAfterDuplicate",
+    "v": {
+      "focus": "sheet",
+      "selectedTab": null,
+      "sheetPickerLabel": "B1",
+      "tabs": [
+        {
+          "label": "B1",
+          "cls": "sheet-tab"
+        },
+        {
+          "label": "+",
+          "cls": "sheet-tab sheet-tab-add"
+        }
+      ],
+      "devicesInDom": 3,
+      "shapesInDom": 2,
+      "underlay": 1,
+      "zoom": 0.3857,
+      "drawingTitleOnPaper": "Sheet B1"
+    }
+  },
+  {
+    "k": "B.afterDuplicateSubmit",
+    "v": {
+      "focus": "sheet",
+      "selectedTab": null,
+      "sheetPickerLabel": "B2",
+      "tabs": [
+        {
+          "label": "B1",
+          "cls": "sheet-tab"
+        },
+        {
+          "label": "B2",
+          "cls": "sheet-tab"
+        },
+        {
+          "label": "+",
+          "cls": "sheet-tab sheet-tab-add"
+        }
+      ],
+      "devicesInDom": 3,
+      "shapesInDom": 2,
+      "underlay": 1,
+      "zoom": 0.3698,
+      "drawingTitleOnPaper": "Sheet B1"
+    }
+  },
+  {
+    "k": "C.saveToast",
+    "v": "Saved"
+  },
+  {
+    "k": "C.stateAfterSave",
+    "v": {
+      "focus": "sheet",
+      "selectedTab": null,
+      "sheetPickerLabel": "B2",
+      "tabs": [
+        {
+          "label": "B1",
+          "cls": "sheet-tab"
+        },
+        {
+          "label": "B2",
+          "cls": "sheet-tab"
+        },
+        {
+          "label": "+",
+          "cls": "sheet-tab sheet-tab-add"
+        }
+      ],
+      "devicesInDom": 3,
+      "shapesInDom": 2,
+      "underlay": 1,
+      "zoom": 0.3698,
+      "drawingTitleOnPaper": "Sheet B1"
+    }
+  },
+  {
+    "k": "D.afterReload",
+    "v": {
+      "focus": "sheet",
+      "selectedTab": null,
+      "sheetPickerLabel": "B2",
+      "tabs": [
+        {
+          "label": "B1",
+          "cls": "sheet-tab"
+        },
+        {
+          "label": "B2",
+          "cls": "sheet-tab"
+        },
+        {
+          "label": "+",
+          "cls": "sheet-tab sheet-tab-add"
+        }
+      ],
+      "devicesInDom": 3,
+      "shapesInDom": 2,
+      "underlay": 1,
+      "zoom": 0.3698,
+      "drawingTitleOnPaper": "Sheet B1"
+    }
+  },
+  {
+    "k": "D.allTabs",
+    "v": [
+      "B1 · Sheet B1",
+      "B2 · Sheet B1",
+      "B1",
+      "B2",
+      "+"
+    ]
+  },
+  {
+    "k": "D.perSheetAfterReload",
+    "v": [
+      {
+        "label": "B1",
+        "focus": "sheet",
+        "selectedTab": null,
+        "sheetPickerLabel": "B1",
+        "tabs": [
+          {
+            "label": "B1",
+            "cls": "sheet-tab"
+          },
+          {
+            "label": "B2",
+            "cls": "sheet-tab"
+          },
+          {
+            "label": "+",
+            "cls": "sheet-tab sheet-tab-add"
+          }
+        ],
+        "devicesInDom": 3,
+        "shapesInDom": 2,
+        "underlay": 1,
+        "zoom": 0.3698,
+        "drawingTitleOnPaper": "Sheet B1"
+      },
+      {
+        "label": "B2",
+        "focus": "sheet",
+        "selectedTab": null,
+        "sheetPickerLabel": "B2",
+        "tabs": [
+          {
+            "label": "B1",
+            "cls": "sheet-tab"
+          },
+          {
+            "label": "B2",
+            "cls": "sheet-tab"
+          },
+          {
+            "label": "+",
+            "cls": "sheet-tab sheet-tab-add"
+          }
+        ],
+        "devicesInDom": 3,
+        "shapesInDom": 2,
+        "underlay": 1,
+        "zoom": 0.3698,
+        "drawingTitleOnPaper": "Sheet B1"
+      }
+    ]
+  },
+  {
+    "k": "E.pltOnDisk",
+    "v": {
+      "Reload Proof Patching Schedule.xlsx": {
+        "bytes": 1879,
+        "deviceCount": 0,
+        "shapeMentions": 0,
+        "hasShapesKey": false,
+        "sheetIds": []
+      },
+      "Reload Proof.plt": {
+        "bytes": 54824,
+        "deviceCount": 6,
+        "shapeMentions": 2,
+        "hasShapesKey": true,
+        "sheetIds": []
+      }
+    }
+  },
+  {
+    "k": "F.headlessScrollbarGutter",
+    "v": {
+      "offW": 1440,
+      "clientW": 1440,
+      "offH": 900,
+      "clientH": 900
+    }
+  },
+  {
+    "k": "G.pageErrors",
+    "v": []
+  },
+  {
+    "k": "realChrome.deskScrollbarGutter",
+    "v": {
+      "offW": 1440,
+      "clientW": 1425,
+      "gutterX": 15,
+      "offH": 900,
+      "clientH": 885,
+      "gutterY": 15,
+      "sw": 1976,
+      "sh": 1557,
+      "overflow": "auto"
+    }
+  }
+]

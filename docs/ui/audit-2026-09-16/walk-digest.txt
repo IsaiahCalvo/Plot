@@ -1,0 +1,144 @@
+﻿=== empty.scroll = {"docSW":1440,"docSH":900,"winW":1440,"winH":900}
+=== empty.copy = "PLOT | Shop drawings. One .plt in the job folder. | Create Project | Open PLT"
+=== empty.clickables = ["BUTTON:Create Project","BUTTON:Open PLT"]
+=== empty.chromeMap = {"topbar":[],"sheetTools":[],"viewportTools":[],"sheetTabs":[],"popoversOpen":[],"fontSizesUsed":[],"accentColorsUsed":["rgb(15, 97, 181)","rgb(255, 255, 255)"]}
+=== create.dialogBox = {"[data-create-dialog]":{"x":0,"y":0,"w":1440,"h":900,"sw":1440,"sh":900,"cw":1440,"ch":900},".dialog-backdrop":{"x":0,"y":0,"w":1440,"h":900,"sw":1440,"sh":900,"cw":1440,"ch":900},"#job-folder":{"x":563,"y":403,"w":315,"h":33,"sw":313,"sh":31,"cw":313,"ch":31},"#project-name":{"x":563,"y":466,"w":315,"h":33,"sw":313,"sh":31,"cw":313,"ch":31},"#create":{"x":563,"y":509,"w":74,"h":34,"sw":72,"sh":32,"cw":72,"ch":32}}
+=== create.autofocus = "job-folder"
+=== create.emptyError = {"field":"Job folder is required","toast":"Job folder is required"}
+=== create.badNameError = {"field":"Job folder cannot contain a path","toast":"Job folder cannot contain a path"}
+=== project.scroll = {"docSW":1440,"docSH":900,"winW":1440,"winH":900}
+=== project.toast = "Saved"
+=== project.emptyDeskCopy = "NO SHEETS | Add a Sheet to put paper on the desk. | Add Sheet"
+=== project.chromeMap = {"topbar":[],"sheetTools":[{"label":"Plot","tag":"p","box":{"x":22,"y":18,"w":35,"h":16},"onScreen":true,"fontPx":12,"transform":"none","weight":"700","bg":"rgba(0, 0, 0, 0)","color":"rgb(197, 202, 211)","border":"0px rgb(197, 202, 211)","radius":"0px","disabled":false,"pressed":null},{"label":"Stencil","tag":"button","box":{"x":68,"y":14,"w":50,"h":23},"onScreen":true,"fontPx":12,"transform":"none","weight":"400","bg":"rgba(0, 0, 0, 0)","color":"rgb(197, 202, 211)","border":"1px rgba(0, 0, 0, 0)","radius":"3px","disabled":false,"pressed":null},{"label":"Sheets New Sheet building floor No Sheet","tag":"div","box":{"x":121,"y":14,"w":50,"h":23},"onScreen":true,"fontPx":16,"transform":"none","weight":"400","bg":"rgba(0, 0, 0, 0)","color":"rgb(255, 255, 255)","border":"0px rgb(255, 255, 255)","radius":"0px","disabled":false,"pressed":null},{"label":"File Woodland Library Security Rename Re" ...TRUNC
+=== sheet.scroll = {"docSW":1440,"docSH":900,"winW":1440,"winH":900}
+=== sheet.boxes = {".app":{"x":0,"y":0,"w":1440,"h":900,"sw":1440,"sh":900,"cw":1440,"ch":900},".desk":{"x":0,"y":0,"w":1440,"h":900,"sw":1998,"sh":1572,"cw":1440,"ch":900},".paper":{"x":81,"y":24,"w":1278,"h":852,"sw":3456,"sh":2304,"cw":3456,"ch":2304},"[data-viewport]":{"x":91,"y":34,"w":1157,"h":832,"sw":3130,"sh":3130,"cw":3130,"ch":2250},".sheet-tools":{"x":7,"y":6,"w":436,"h":39,"sw":434,"sh":37,"cw":434,"ch":37},".topbar":null,".viewport-tools":{"x":7,"y":813,"w":1426,"h":48,"sw":1424,"sh":46,"cw":1424,"ch":46},".sheet-tabs":{"x":8,"y":867,"w":1424,"h":27,"sw":1424,"sh":27,"cw":1424,"ch":27},".title-strip":{"x":1260,"y":44,"w":82,"h":813,"sw":223,"sh":2198,"cw":223,"ch":2198}}
+=== sheet.chromeMap = {"topbar":[],"sheetTools":[{"label":"Plot","tag":"p","box":{"x":22,"y":18,"w":35,"h":16},"onScreen":true,"fontPx":12,"transform":"none","weight":"700","bg":"rgba(0, 0, 0, 0)","color":"rgb(197, 202, 211)","border":"0px rgb(197, 202, 211)","radius":"0px","disabled":false,"pressed":null},{"label":"Select","tag":"button","box":{"x":68,"y":14,"w":47,"h":23},"onScreen":true,"fontPx":12,"transform":"none","weight":"400","bg":"rgba(255, 255, 255, 0.14)","color":"rgb(255, 255, 255)","border":"1px rgba(0, 0, 0, 0)","radius":"3px","disabled":false,"pressed":"true"},{"label":"Draw Line Arrow Polyline Polygon Rectang","tag":"div","box":{"x":118,"y":14,"w":43,"h":23},"onScreen":true,"fontPx":16,"transform":"none","weight":"400","bg":"rgba(0, 0, 0, 0)","color":"rgb(255, 255, 255)","border":"0px rgb(255, 255, 255)","radius":"0px","disabled":false,"pressed":null},{"label":"Notes","tag":"button","box":{"x ...TRUNC
+=== sheet.zoom = 0.3698
+=== sheet.pickerDuplication = 2
+=== viewportGate.focusBefore = "sheet"
+=== viewportGate.focusAfterDblclick = "sheet"
+=== viewportGate.dblclickTargetIsViewport = {"tag":"DIV","cls":"underlay-host","closestViewport":true}
+=== viewportGate.drawWorksInFocus = {"focus":"sheet","toast":"Drew a Line"}
+=== titleBlock.editZoom = 0.3948
+=== titleBlock.inputScreenFontPx = {"cssFontPx":13.44,"onScreenFontPx":5.3,"onScreenBox":{"w":8,"h":156}}
+=== titleBlock.visibleInEditMode = {"logoStillVisible":"visible","revTableHeadersStillVisible":"visible","revTableCellsHidden":"hidden","valuesHidden":"hidden"}
+=== titleBlock.escOnly = "double-click out is a no-op; see a1 measurements"
+=== titleBlock.zoomAfterEsc = 0.3948
+=== underlay.inputHidden = {"display":"block","opacity":"0","box":19.59375}
+=== underlay.placed = {"nodes":1,"toast":"Placed woodland-l1.png on B1"}
+=== underlay.fitInViewport = {"underlay":{"w":1207,"h":805},"viewport":{"w":1207,"h":868},"fillsPct":93}
+=== calibrate.armedUi = {"formPresent":true,"formText":"Click the first point on the Underlay | Cancel","hint":"","cursor":"crosshair"}
+=== calibrate.lengthFieldPlaceholder = "20' or 10'-6\""
+=== calibrate.result = {"chip":"1\" = 6'-2\"","toast":"Drawing Scale 1\" = 6'-2\" on B1"}
+=== stencil.layout = {"box":{"x":0,"y":45,"w":208,"h":817},"internalScroll":{"sh":1221,"ch":817},"coversViewportPct":7,"blocks":["C C","CR CR ┬╖ Doors","D D ┬╖ Doors","DC DC ┬╖ Doors","MD MD","PB PB","ACP ACP","IC IC","Switch SW","WAP WAP"],"unplacedButtons":10,"figuresArePlaceholders":10}
+=== stencil.armedFeedback = {"armedMarkPresent":false,"cursorOverViewport":"auto"}
+=== drop.camera = {"ok":true,"toast":"Dropped C-1-01","devices":5}
+=== drop.door = {"ok":true,"toast":"Dropped D-1-01","devices":6}
+=== drop.switch = {"ok":true,"toast":"Dropped SW-1-01","devices":7}
+=== devices.labelLegibility = {"deviceBoxPx":{"w":11,"h":11},"tagFontPx":12,"tagText":"C-1-01"}
+=== notes.frame = {"box":{"x":1076,"y":576,"w":237,"h":281},"font":"\"Segoe UI\", system-ui, sans-serif","text":"Note: | ."}
+=== notes.popoverText = "Add Note | Place Marker | Puff | Note 1 | Delete Note"
+=== layers.palette = {"box":{"x":213,"y":49,"w":204,"h":333},"onScreen":true,"rows":12,"internalScroll":{"sh":331,"ch":331,"sw":202,"cw":202},"text":"LAYERS | Cameras | Doors | Motions | Buttons | ACP | Intercoms | Switches | WAPs | Notes | Markers | Underlay | Shapes"}
+=== layers.hideCameras = {"pressed":"true","devicesVisible":2,"toast":"Hid Cameras ┬╖ C-1-01 unchanged"}
+=== more.contents = [{"cls":"popover layers-palette","text":"LAYERS | Cameras | Doors | Motions | Buttons | ACP | Intercoms | Switches | WAPs | Notes | Markers | Underlay | Shapes"}]
+=== trim.picked = {"ok":true,"note":"clicked"}
+=== trim.hint = "Trim ┬╖ Click the part of a Shape to throw away ┬╖ Esc returns to Select"
+=== trim.pressedState = "true"
+=== trim.clickResult = {"before":1,"after":1,"toast":"Trim needs another Shape as a cutting edge"}
+=== callout.textPrompt = {"present":true,"dialogText":"Callout | Free text in the Viewport. This is not a numbered Note. | Text  | Place | Cancel"}
+=== callout.committed = {"before":1,"after":2,"toast":"Placed a Callout"}
+=== schedule.camera = 1
+=== schedule.cameraLayout = {"dock":{"x":8,"y":51,"w":1424,"h":808},"deskH":900,"paper":{"w":1333,"h":889},"tableOverflowX":{"sw":1396,"cw":1396},"tableFont":"\"Segoe UI\", system-ui, sans-serif 14.08px","editable":2,"rows":1}
+=== schedule.xlsxOut = "Woodland Library Security Camera Schedule.xlsx"
+=== schedule.patching = 1
+=== schedule.patchingLayout = {"sw":1396,"cw":1396,"sh":683,"ch":683,"font":"\"Arial Narrow\", Arial, sans-serif"}
+=== duplicate.dialog = "missing"
+=== duplicate.result = {"toast":"","tabs":4}
+=== file.popover = {"box":{"x":109,"y":49,"w":280,"h":218},"onScreen":true,"text":"Woodland Library Security | Rename  | Rename | Save | Issue | Open another"}
+=== issue.dialog = {"box":{"x":0,"y":0,"w":1440,"h":900},"scroll":{"sh":900,"ch":900},"footer":{"y":559,"h":34,"onScreen":true},"text":"Issue | Issue one PDF of this ProjectΓÇÖs Sheets. Every page is Arch D. Floor plans and Patching Sheets share that size. | PAGES | Whole issued set | Page range | Advanced | This Issue is 2 Arch D Sheets. | Issue PDF | Cancel"}
+=== issue.pdf = "Woodland Library Security.pdf"
+=== issue.pdfPath = "C:\\Users\\icalvo\\Projects\\Plot\\docs\\ui\\audit-2026-09-16\\desktop-issued.pdf"
+=== save.toast = "Saved"
+=== reload.restored = {"hasProject":1,"hasSheet":1,"toast":"Opened","zoom":1.2735}
+=== reload.shapesSurvived = 0
+=== reload.devicesSurvived = 0
+=== open.dialog = {"text":"Open PLT | Shapes-Audit-1789569133224 ┬╖ Shape Test.plt | TB-Audit-1789568821139 ┬╖ Woodland Library Security.plt | Walk-desktop-1789569448213 ┬╖ Woodland Library Security.plt | Cancel","count":3}
+=== reopen.result = {"hasSheet":1,"toast":"Opened","shapes":0,"devices":0}
+=== resize.narrow = {"scroll":{"docSW":893,"docSH":900,"winW":893,"winH":900},"boxes":{".desk":{"x":0,"y":0,"w":893,"h":900,"sw":5116,"sh":3648,"cw":893,"ch":900},".paper":{"x":-2,"y":-14,"w":4401,"h":2934,"sw":3456,"sh":2304,"cw":3456,"ch":2304},".sheet-tools":{"x":7,"y":6,"w":443,"h":39,"sw":441,"sh":37,"cw":441,"ch":37},".viewport-tools":null}}
+=== resize.back = {"scroll":{"docSW":1440,"docSH":900,"winW":1440,"winH":900},"zoom":1.2735}
+=== keyboard = {"ArrowRight":{"before":{"shapes":0,"focus":"sheet","scrollL":359},"after":{"shapes":0,"focus":"sheet","scrollL":399},"changed":true,"toast":""},"ArrowDown":{"before":{"shapes":0,"focus":"sheet","scrollL":399},"after":{"shapes":0,"focus":"sheet","scrollL":399},"changed":false,"toast":""},"Delete":{"before":{"shapes":0,"focus":"sheet","scrollL":399},"after":{"shapes":0,"focus":"sheet","scrollL":399},"changed":false,"toast":""},"Control+z":{"before":{"shapes":0,"focus":"sheet","scrollL":399},"after":{"shapes":0,"focus":"sheet","scrollL":399},"changed":false,"toast":""},"Control+y":{"before":{"shapes":0,"focus":"sheet","scrollL":399},"after":{"shapes":0,"focus":"sheet","scrollL":399},"changed":false,"toast":""},"Escape":{"before":{"shapes":0,"focus":"sheet","scrollL":399},"after":{"shapes":0,"focus":"sheet","scrollL":399},"changed":false,"toast":""}}
+=== a11y.focusRing = {"outline":"auto 1px rgb(16, 16, 16)","boxShadow":"none"}
+=== a11y.contrast = {"tool":{"color":"rgb(255, 255, 255)","bg":"rgba(255, 255, 255, 0.14)","fontPx":"12px"},"hint":{"color":"rgb(184, 174, 162)","bg":"rgba(0, 0, 0, 0)","fontPx":"11.52px"},"toast":null,"tab":{"color":"rgb(197, 202, 211)","bg":"rgba(18, 16, 14, 0.78)","fontPx":"11.84px"}}
+=== pageErrors = []
+=== empty.scroll = {"docSW":390,"docSH":844,"winW":390,"winH":844}
+=== empty.copy = "PLOT | Shop drawings. One .plt in the job folder. | Create Project | Open PLT"
+=== empty.clickables = ["BUTTON:Create Project","BUTTON:Open PLT"]
+=== empty.chromeMap = {"topbar":[],"sheetTools":[],"viewportTools":[],"sheetTabs":[],"popoversOpen":[],"fontSizesUsed":[],"accentColorsUsed":["rgb(15, 97, 181)","rgb(255, 255, 255)"]}
+=== create.dialogBox = {"[data-create-dialog]":{"x":0,"y":0,"w":390,"h":844,"sw":390,"sh":844,"cw":390,"ch":844},".dialog-backdrop":{"x":0,"y":0,"w":390,"h":844,"sw":390,"sh":844,"cw":390,"ch":844},"#job-folder":{"x":38,"y":375,"w":315,"h":33,"sw":313,"sh":31,"cw":313,"ch":31},"#project-name":{"x":38,"y":438,"w":315,"h":33,"sw":313,"sh":31,"cw":313,"ch":31},"#create":{"x":38,"y":481,"w":154,"h":34,"sw":152,"sh":32,"cw":152,"ch":32}}
+=== create.autofocus = "job-folder"
+=== create.emptyError = {"field":"Job folder is required","toast":"Job folder is required"}
+=== create.badNameError = {"field":"Job folder cannot contain a path","toast":"Job folder cannot contain a path"}
+=== project.scroll = {"docSW":390,"docSH":844,"winW":390,"winH":844}
+=== project.toast = "Saved"
+=== project.emptyDeskCopy = "NO SHEETS | Add a Sheet to put paper on the desk. | Add Sheet"
+=== project.chromeMap = {"topbar":[],"sheetTools":[{"label":"Stencil","tag":"button","box":{"x":17,"y":13,"w":43,"h":21},"onScreen":true,"fontPx":11.2,"transform":"none","weight":"400","bg":"rgba(0, 0, 0, 0)","color":"rgb(197, 202, 211)","border":"1px rgba(0, 0, 0, 0)","radius":"3px","disabled":false,"pressed":null},{"label":"Sheets New Sheet building floor No Sheet","tag":"div","box":{"x":62,"y":13,"w":44,"h":21},"onScreen":true,"fontPx":16,"transform":"none","weight":"400","bg":"rgba(0, 0, 0, 0)","color":"rgb(255, 255, 255)","border":"0px rgb(255, 255, 255)","radius":"0px","disabled":false,"pressed":null},{"label":"File Woodland Library Security Rename Re","tag":"div","box":{"x":108,"y":13,"w":28,"h":21},"onScreen":true,"fontPx":16,"transform":"none","weight":"400","bg":"rgba(0, 0, 0, 0)","color":"rgb(255, 255, 255)","border":"0px rgb(255, 255, 255)","radius":"0px","disabled":false,"pressed":null},{"label":"M ...TRUNC
+=== sheet.scroll = {"docSW":390,"docSH":844,"winW":390,"winH":844}
+=== sheet.boxes = {".app":{"x":0,"y":0,"w":390,"h":844,"sw":390,"sh":844,"cw":390,"ch":844},".desk":{"x":0,"y":0,"w":390,"h":844,"sw":1554,"sh":1140,"cw":390,"ch":844},".paper":{"x":8,"y":8,"w":1242,"h":828,"sw":3456,"sh":2304,"cw":3456,"ch":2304},"[data-viewport]":{"x":18,"y":18,"w":1125,"h":809,"sw":3130,"sh":3130,"cw":3130,"ch":2250},".sheet-tools":{"x":6,"y":6,"w":379,"h":35,"sw":377,"sh":33,"cw":377,"ch":33},".topbar":null,".viewport-tools":{"x":7,"y":729,"w":376,"h":76,"sw":374,"sh":74,"cw":374,"ch":74},".sheet-tabs":{"x":8,"y":811,"w":374,"h":27,"sw":374,"sh":27,"cw":374,"ch":27},".title-strip":{"x":1153,"y":27,"w":80,"h":790,"sw":223,"sh":2198,"cw":223,"ch":2198}}
+=== sheet.chromeMap = {"topbar":[],"sheetTools":[{"label":"Select","tag":"button","box":{"x":17,"y":13,"w":40,"h":21},"onScreen":true,"fontPx":11.2,"transform":"none","weight":"400","bg":"rgba(255, 255, 255, 0.14)","color":"rgb(255, 255, 255)","border":"1px rgba(0, 0, 0, 0)","radius":"3px","disabled":false,"pressed":"true"},{"label":"Draw Line Arrow Polyline Polygon Rectang","tag":"div","box":{"x":59,"y":13,"w":36,"h":21},"onScreen":true,"fontPx":16,"transform":"none","weight":"400","bg":"rgba(0, 0, 0, 0)","color":"rgb(255, 255, 255)","border":"0px rgb(255, 255, 255)","radius":"0px","disabled":false,"pressed":null},{"label":"Notes","tag":"button","box":{"x":98,"y":13,"w":40,"h":21},"onScreen":true,"fontPx":11.2,"transform":"none","weight":"400","bg":"rgba(0, 0, 0, 0)","color":"rgb(197, 202, 211)","border":"1px rgba(0, 0, 0, 0)","radius":"3px","disabled":false,"pressed":null},{"label":"Layers Layers Cameras Do ...TRUNC
+=== sheet.zoom = 0.3594
+=== sheet.pickerDuplication = 2
+=== viewportGate.focusBefore = "sheet"
+=== viewportGate.focusAfterDblclick = "sheet"
+=== viewportGate.dblclickTargetIsViewport = {"closestViewport":false}
+=== viewportGate.drawWorksInFocus = {"focus":"sheet","toast":"Line ┬╖ click two points ┬╖ Shift 15┬░"}
+=== titleBlock.editZoom = 0.3694
+=== titleBlock.inputScreenFontPx = {"cssFontPx":13.44,"onScreenFontPx":5,"onScreenBox":{"w":8,"h":146}}
+=== titleBlock.visibleInEditMode = {"logoStillVisible":"visible","revTableHeadersStillVisible":"visible","revTableCellsHidden":"hidden","valuesHidden":"hidden"}
+=== titleBlock.escOnly = "double-click out is a no-op; see a1 measurements"
+=== titleBlock.zoomAfterEsc = 0.3694
+=== underlay.inputHidden = {"display":"block","opacity":"0","box":19.59375}
+=== underlay.placed = {"nodes":1,"toast":"Placed woodland-l1.png on B1"}
+=== underlay.fitInViewport = {"underlay":{"w":358,"h":239},"viewport":{"w":358,"h":257},"fillsPct":93}
+=== calibrate.armedUi = {"formPresent":true,"formText":"Click the first point on the Underlay | Cancel","hint":"","cursor":"crosshair"}
+=== calibrate.lengthFieldPlaceholder = "20' or 10'-6\""
+=== calibrate.result = {"chip":"1\" = 1'-10\"","toast":"Drawing Scale 1\" = 1'-10\" on B1"}
+=== stencil.layout = {"box":{"x":0,"y":41,"w":216,"h":765},"internalScroll":{"sh":842,"ch":765},"coversViewportPct":56,"blocks":["C C","CR CR ┬╖ Doors","D D ┬╖ Doors","DC DC ┬╖ Doors","MD MD","PB PB","ACP ACP","IC IC","Switch SW","WAP WAP"],"unplacedButtons":10,"figuresArePlaceholders":10}
+=== stencil.armedFeedback = {"armedMarkPresent":false,"cursorOverViewport":"auto"}
+=== drop.camera = {"ok":true,"toast":"Dropped C-1-01","devices":5}
+=== drop.door = {"ok":true,"toast":"Dropped D-1-01","devices":6}
+=== drop.switch = {"ok":true,"toast":"Dropped SW-1-01","devices":7}
+=== devices.labelLegibility = {"deviceBoxPx":{"w":6,"h":6},"tagFontPx":12,"tagText":"C-1-01"}
+=== notes.frame = {"box":{"x":301,"y":325,"w":70,"h":83},"font":"\"Segoe UI\", system-ui, sans-serif","text":"Note: | ."}
+=== notes.popoverText = "Add Note | Place Marker | Puff | Note 1 | Delete Note"
+=== layers.palette = {"box":{"x":141,"y":45,"w":204,"h":333},"onScreen":true,"rows":12,"internalScroll":{"sh":331,"ch":331,"sw":202,"cw":202},"text":"LAYERS | Cameras | Doors | Motions | Buttons | ACP | Intercoms | Switches | WAPs | Notes | Markers | Underlay | Shapes"}
+=== layers.hideCameras = {"pressed":"true","devicesVisible":2,"toast":"Hid Cameras ┬╖ C-1-01 unchanged"}
+=== more.contents = [{"cls":"popover layers-palette","text":"LAYERS | Cameras | Doors | Motions | Buttons | ACP | Intercoms | Switches | WAPs | Notes | Markers | Underlay | Shapes"}]
+=== trim.picked = {"ok":true,"note":"clicked"}
+=== trim.hint = "Trim ┬╖ Click the part of a Shape to throw away ┬╖ Esc returns to Select"
+=== trim.pressedState = "true"
+=== trim.clickResult = {"before":0,"after":0,"toast":"Trim ┬╖ click the part to throw away"}
+=== callout.textPrompt = {"present":true,"dialogText":"Callout | Free text in the Viewport. This is not a numbered Note. | Text  | Place | Cancel"}
+=== callout.committed = {"before":0,"after":1,"toast":"Placed a Callout"}
+=== schedule.camera = 1
+=== schedule.cameraLayout = {"dock":{"x":6,"y":46,"w":379,"h":758},"deskH":844,"paper":{"w":395,"h":264},"tableOverflowX":{"sw":352,"cw":351},"tableFont":"\"Segoe UI\", system-ui, sans-serif 14.08px","editable":2,"rows":1}
+=== schedule.xlsxOut = "Woodland Library Security Camera Schedule.xlsx"
+=== schedule.patching = 1
+=== schedule.patchingLayout = {"sw":768,"cw":351,"sh":530,"ch":530,"font":"\"Arial Narrow\", Arial, sans-serif"}
+=== duplicate.dialog = "missing"
+=== duplicate.result = {"toast":"","tabs":4}
+=== file.popover = {"box":{"x":12,"y":45,"w":280,"h":218},"onScreen":true,"text":"Woodland Library Security | Rename  | Rename | Save | Issue | Open another"}
+=== issue.dialog = {"box":{"x":0,"y":0,"w":390,"h":844},"scroll":{"sh":844,"ch":844},"footer":{"y":534,"h":34,"onScreen":true},"text":"Issue | Issue one PDF of this ProjectΓÇÖs Sheets. Every page is Arch D. Floor plans and Patching Sheets share that size. | PAGES | Whole issued set | Page range | Advanced | This Issue is 2 Arch D Sheets. | Issue PDF | Cancel"}
+=== issue.pdf = "Woodland Library Security.pdf"
+=== issue.pdfPath = "C:\\Users\\icalvo\\Projects\\Plot\\docs\\ui\\audit-2026-09-16\\phone-issued.pdf"
+=== save.toast = "Saved"
+=== reload.restored = {"hasProject":1,"hasSheet":1,"toast":"Opened","zoom":0.333}
+=== reload.shapesSurvived = 0
+=== reload.devicesSurvived = 0
+=== open.dialog = {"text":"Open PLT | Shapes-Audit-1789569133224 ┬╖ Shape Test.plt | TB-Audit-1789568821139 ┬╖ Woodland Library Security.plt | Walk-desktop-1789569448213 ┬╖ Woodland Library Security.plt | Walk-phone-1789569519523 ┬╖ Woodland Library Security.plt | Cancel","count":4}
+=== reopen.result = {"hasSheet":1,"toast":"Opened","shapes":0,"devices":0}
+=== resize.narrow = {"scroll":{"docSW":242,"docSH":844,"winW":242,"winH":844},"boxes":{".desk":{"x":0,"y":0,"w":242,"h":844,"sw":1344,"sh":961,"cw":242,"ch":844},".paper":{"x":-52,"y":97,"w":1151,"h":767,"sw":3456,"sh":2304,"cw":3456,"ch":2304},".sheet-tools":{"x":6,"y":6,"w":231,"h":35,"sw":261,"sh":33,"cw":229,"ch":33},".viewport-tools":null}}
+=== resize.back = {"scroll":{"docSW":390,"docSH":844,"winW":390,"winH":844},"zoom":0.333}
+=== keyboard = {"ArrowRight":{"before":{"shapes":0,"focus":"sheet","scrollL":149},"after":{"shapes":0,"focus":"sheet","scrollL":189},"changed":true,"toast":""},"ArrowDown":{"before":{"shapes":0,"focus":"sheet","scrollL":189},"after":{"shapes":0,"focus":"sheet","scrollL":189},"changed":false,"toast":""},"Delete":{"before":{"shapes":0,"focus":"sheet","scrollL":189},"after":{"shapes":0,"focus":"sheet","scrollL":189},"changed":false,"toast":""},"Control+z":{"before":{"shapes":0,"focus":"sheet","scrollL":189},"after":{"shapes":0,"focus":"sheet","scrollL":189},"changed":false,"toast":""},"Control+y":{"before":{"shapes":0,"focus":"sheet","scrollL":189},"after":{"shapes":0,"focus":"sheet","scrollL":189},"changed":false,"toast":""},"Escape":{"before":{"shapes":0,"focus":"sheet","scrollL":189},"after":{"shapes":0,"focus":"sheet","scrollL":189},"changed":false,"toast":""}}
+=== a11y.focusRing = {"outline":"auto 1px rgb(16, 16, 16)","boxShadow":"none"}
+=== a11y.contrast = {"tool":{"color":"rgb(255, 255, 255)","bg":"rgba(255, 255, 255, 0.14)","fontPx":"11.2px"},"hint":{"color":"rgb(184, 174, 162)","bg":"rgba(0, 0, 0, 0)","fontPx":"11.52px"},"toast":null,"tab":{"color":"rgb(197, 202, 211)","bg":"rgba(18, 16, 14, 0.78)","fontPx":"11.84px"}}
+=== pageErrors = []

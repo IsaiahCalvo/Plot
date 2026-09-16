@@ -1,0 +1,496 @@
+[
+  {
+    "k": "scroll.deskChrome",
+    "v": {
+      "overflow": "auto",
+      "overflowX": "auto",
+      "overflowY": "auto",
+      "scrollbarWidth": "auto",
+      "scrollbarColor": "auto",
+      "gutterX": 0,
+      "gutterY": 0,
+      "scrollWidth": 1998,
+      "clientWidth": 1440,
+      "scrollHeight": 1572,
+      "clientHeight": 900,
+      "scrollLeft": 279,
+      "scrollTop": 336,
+      "hiddenLeft": 279,
+      "hiddenRight": 279,
+      "hiddenTop": 336,
+      "hiddenBottom": 336,
+      "cursor": "auto"
+    }
+  },
+  {
+    "k": "scroll.webkitScrollbarRuleInCss",
+    "v": "see grep of styles.css"
+  },
+  {
+    "k": "scroll.paperVsDesk",
+    "v": {
+      "desk": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 900
+      },
+      "paper": {
+        "x": 81,
+        "y": 24,
+        "w": 1278,
+        "h": 852
+      },
+      "clippedLeft": 0,
+      "clippedRight": 0,
+      "clippedTop": 0,
+      "clippedBottom": 0
+    }
+  },
+  {
+    "k": "scroll.plainWheel",
+    "v": {
+      "before": {
+        "l": 279,
+        "t": 336
+      },
+      "afterWheel": {
+        "l": 279,
+        "t": 672
+      },
+      "zoom": 0.3698
+    }
+  },
+  {
+    "k": "scroll.ctrlWheelZoom",
+    "v": {
+      "z0": 0.3698,
+      "z1": 0.4142
+    }
+  },
+  {
+    "k": "scroll.zoomControls",
+    "v": {
+      "hasPercent": false,
+      "hasFitWord": false,
+      "buttons": [
+        "Select",
+        "Draw",
+        "Line",
+        "Arrow",
+        "Polyline",
+        "Polygon",
+        "Rectangle",
+        "Circle",
+        "Arc",
+        "Pen",
+        "Freehand",
+        "Cloud",
+        "Text",
+        "Callout",
+        "Notes",
+        "Layers",
+        "Stencil",
+        "B1",
+        "B1 · Sheet B1",
+        "Add A",
+        "Add B",
+        "Add C",
+        "Add D",
+        "File",
+        "Rename",
+        "Save",
+        "Issue",
+        "Open another",
+        "More",
+        "Schedules",
+        "Camera Schedule",
+        "Door Schedule",
+        "Patching Schedule",
+        "Erase",
+        "Trim",
+        "Group",
+        "Ungroup",
+        "Duplicate",
+        "Calibrate Drawing Scale",
+        "B1",
+        "+",
+        "Close",
+        "C\n        C",
+        "Unplaced",
+        "CR\n        CR · Doors",
+        "Unplaced",
+        "D\n        D · Doors",
+        "Unplaced",
+        "DC\n        DC · Doors",
+        "Unplaced",
+        "MD\n        MD",
+        "Unplaced",
+        "PB\n        PB",
+        "Unplaced",
+        "ACP\n        ACP",
+        "Unplaced",
+        "IC\n        IC",
+        "Unplaced",
+        "Switch\n        SW",
+        "Unplaced",
+        "WAP\n        WAP",
+        "Unplaced"
+      ]
+    }
+  },
+  {
+    "k": "scroll.panRequiresSpace",
+    "v": {
+      "cursorDefault": "auto",
+      "hintText": ""
+    }
+  },
+  {
+    "k": "scroll.middleDragPan",
+    "v": {
+      "before": 350,
+      "after": 298
+    }
+  },
+  {
+    "k": "scroll.leftDragNoSpace",
+    "v": {
+      "before": 298,
+      "after": 298
+    }
+  },
+  {
+    "k": "scroll.ctrl0Refit",
+    "v": 0.3698
+  },
+  {
+    "k": "shapes.focusAfterDblclick",
+    "v": "sheet"
+  },
+  {
+    "k": "shapes.viewportModeChrome",
+    "v": {
+      "text": "Place Underlay | Calibrate Drawing Scale | Drop a PDF or image into the Viewport, or choose a file | Drawing Scale · None"
+    }
+  },
+  {
+    "k": "line.hintOnPick",
+    "v": "Line · Click two points · Shift locks 15° · Esc cancels"
+  },
+  {
+    "k": "line.activeToolLabel",
+    "v": "Line"
+  },
+  {
+    "k": "line.dragToDraw",
+    "v": {
+      "shapesBefore": 0,
+      "shapesAfter": 1,
+      "overlayDuringDrag": {
+        "kids": 1,
+        "html": "<g class=\"shape-mark \" data-shape-id=\"draft\"><path fill=\"none\" stroke=\"transparent\" stroke-width=\"37.859154929577464\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M1023.9518389634683 800.6101246148767 L1402.5433057328346 800.6101246148767\"></path><path fill=\"none\" stroke=\"#16324f\" stroke-width=\"3.6507042253521127\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"shape-stroke\" data-paper-"
+      },
+      "hint": "Line · Click the other end · Shift 15° · Esc cancels"
+    }
+  },
+  {
+    "k": "line.afterSecondClick",
+    "v": {
+      "shapes": 1,
+      "geometry": "M1023.9518389634683 800.6101246148767 L1835.2193620708626 800.6101246148767"
+    }
+  },
+  {
+    "k": "line.previewAfterFirstClickNoMove",
+    "v": {
+      "kids": 1,
+      "html": "<g class=\"shape-mark \" data-shape-id=\"draft\"><path fill=\"none\" stroke=\"transparent\" stroke-width=\"37.859154929577464\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M1023.9518389634683 962.8636457416372 L1023.9518389634683 962.8636457416372\"></path><path fill=\"none\" stroke=\"#16324f\" stroke-width=\"3.6507042253521127\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"shape-stroke\" data-paper-"
+    }
+  },
+  {
+    "k": "line.previewAfterMove",
+    "v": {
+      "kids": 1,
+      "html": "<g class=\"shape-mark \" data-shape-id=\"draft\"><path fill=\"none\" stroke=\"transparent\" stroke-width=\"37.859154929577464\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M1023.9518389634683 962.8636457416372 L1564.796826859595 962.8636457416372\"></path><path fill=\"none\" stroke=\"#16324f\" stroke-width=\"3.6507042253521127\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"shape-stroke\" data-paper-w"
+    }
+  },
+  {
+    "k": "line.toolAfterCommit",
+    "v": {
+      "hint": "Line · Click two points · Shift locks 15° · Esc cancels",
+      "drawLabel": "Line",
+      "shapes": 2
+    }
+  },
+  {
+    "k": "line.samePointTwice",
+    "v": {
+      "before": 2,
+      "after": 3,
+      "hint": "Line · Click the other end · Shift 15° · Esc cancels",
+      "toast": "Drew a Line"
+    }
+  },
+  {
+    "k": "arrow.headAtFitZoom",
+    "v": {
+      "label": "fit",
+      "zoom": 0.3698,
+      "pointsAttr": "1456.6278127750882,1233.286180952905 1431.7202478668412,1243.8169304913924 1431.7202478668412,1222.7554314144174",
+      "lenPaperPx": 24.9,
+      "widthPaperPx": 21.1,
+      "lenIn": 0.259,
+      "widthIn": 0.219
+    }
+  },
+  {
+    "k": "arrow.headZoomedIn",
+    "v": {
+      "label": "zoomed",
+      "zoom": 0.9156,
+      "pointsAttr": "1456.6278127750882,1233.286180952905 1431.7202478668412,1243.8169304913924 1431.7202478668412,1222.7554314144174",
+      "lenPaperPx": 24.9,
+      "widthPaperPx": 21.1,
+      "lenIn": 0.259,
+      "widthIn": 0.219
+    }
+  },
+  {
+    "k": "arrow.strokeWidthAtZooms",
+    "v": {
+      "strokeWidth": "3.6507042253521127",
+      "paperWeight": "0.015"
+    }
+  },
+  {
+    "k": "arrow.afterCtrl0",
+    "v": 0.3698
+  },
+  {
+    "k": "shift.awayFromGeometry",
+    "v": {
+      "deg": 0,
+      "remainderOf15": 0
+    }
+  },
+  {
+    "k": "shift.nearExistingGeometry",
+    "v": {
+      "deg": 15,
+      "remainderOf15": 0
+    }
+  },
+  {
+    "k": "shift.snapAperturePaperInches",
+    "v": {
+      "zoom": 0.3698,
+      "apertureIn": 0.451
+    }
+  },
+  {
+    "k": "draw.rectangle",
+    "v": {
+      "tool": "rectangle",
+      "picked": true,
+      "hint": "Rectangle · Click two corners",
+      "shapes": "5 -> 6",
+      "drew": true,
+      "toast": "Drew a Rectangle",
+      "hintAfter": "Rectangle · Click two corners"
+    }
+  },
+  {
+    "k": "draw.circle",
+    "v": {
+      "tool": "circle",
+      "picked": true,
+      "hint": "Circle · Pick a construction, then click in the Viewport",
+      "shapes": "6 -> 7",
+      "drew": true,
+      "toast": "Drew a radius Circle",
+      "hintAfter": "Circle · Pick a construction, then click in the Viewport"
+    }
+  },
+  {
+    "k": "draw.arc",
+    "v": {
+      "tool": "arc",
+      "picked": true,
+      "hint": "Arc · 3-point or center/start/end",
+      "shapes": "7 -> 8",
+      "drew": true,
+      "toast": "Drew a 3-point Arc",
+      "hintAfter": "Arc · 3-point or center/start/end"
+    }
+  },
+  {
+    "k": "draw.cloud",
+    "v": {
+      "tool": "cloud",
+      "picked": true,
+      "hint": "Cloud · Click two corners for a revision cloud",
+      "shapes": "8 -> 9",
+      "drew": true,
+      "toast": "Drew a Cloud",
+      "hintAfter": "Cloud · Click two corners for a revision cloud"
+    }
+  },
+  {
+    "k": "draw.polyline",
+    "v": {
+      "tool": "polyline",
+      "picked": true,
+      "hint": "Polyline · Click vertices · Enter finishes · Esc cancels",
+      "shapes": "9 -> 10",
+      "drew": true,
+      "toast": "Drew a Polyline",
+      "hintAfter": "Polyline · Click vertices · Enter finishes · Esc cancels"
+    }
+  },
+  {
+    "k": "draw.polygon",
+    "v": {
+      "tool": "polygon",
+      "picked": true,
+      "hint": "Polygon · Closed polyline · Click vertices · Esc cancels",
+      "shapes": "10 -> 11",
+      "drew": true,
+      "toast": "Drew a Polygon",
+      "hintAfter": "Polygon · Closed polyline · Click vertices · Esc cancels"
+    }
+  },
+  {
+    "k": "draw.text",
+    "v": {
+      "tool": "text",
+      "picked": true,
+      "hint": "Text · Click two corners, then type · Not a Note",
+      "shapes": "11 -> 12",
+      "drew": true,
+      "toast": "Placed a text box",
+      "hintAfter": "Text · Click two corners, then type · Not a Note"
+    }
+  },
+  {
+    "k": "draw.callout",
+    "v": {
+      "tool": "callout",
+      "picked": true,
+      "hint": "Callout · Tip, then the text box · Not a Note",
+      "shapes": "12 -> 12",
+      "drew": false,
+      "toast": "Callout · tip, then box · not a Note",
+      "hintAfter": "Callout · Tip, then the text box · Not a Note"
+    }
+  },
+  {
+    "k": "draw.pen",
+    "v": {
+      "shapes": "12 -> 13",
+      "hint": "Pen · Press and drag to ink · Esc cancels"
+    }
+  },
+  {
+    "k": "draw.freehand",
+    "v": {
+      "shapes": "13 -> 14",
+      "previewDuringDragWasPolyline": true
+    }
+  },
+  {
+    "k": "select.clickOnShape",
+    "v": {
+      "selectedCount": 1,
+      "handles": {
+        "bend": 1,
+        "resize": 0
+      }
+    }
+  },
+  {
+    "k": "select.hitStroke",
+    "v": {
+      "hitStrokeWidthPaperPx": "37.859154929577464"
+    }
+  },
+  {
+    "k": "select.deleteKey",
+    "v": {
+      "before": 14,
+      "after": 13,
+      "dialog": 0,
+      "toast": "Deleted the pick"
+    }
+  },
+  {
+    "k": "select.ctrlZ",
+    "v": {
+      "before": 13,
+      "after": 13,
+      "toast": "Deleted the pick"
+    }
+  },
+  {
+    "k": "erase.hint",
+    "v": "Erase · Click deletes a Shape or Device · Swipe carves Pen only · Esc returns to Select"
+  },
+  {
+    "k": "erase.swipeAcrossVector",
+    "v": {
+      "before": 13,
+      "after": 13,
+      "toast": "Carved Pen"
+    }
+  },
+  {
+    "k": "trim.hint",
+    "v": "Erase · Click deletes a Shape or Device · Swipe carves Pen only · Esc returns to Select"
+  },
+  {
+    "k": "trim.clickOnShape",
+    "v": {
+      "before": 13,
+      "after": 12,
+      "toast": "Erased",
+      "hint": "Erase · Click deletes a Shape or Device · Swipe carves Pen only · Esc returns to Select"
+    }
+  },
+  {
+    "k": "drawMenu.layout",
+    "v": {
+      "box": {
+        "x": 118,
+        "y": 49,
+        "w": 224,
+        "h": 521
+      },
+      "display": "grid",
+      "gridCols": "204.406px",
+      "onScreen": true,
+      "buttons": [
+        "Line",
+        "Arrow",
+        "Polyline",
+        "Polygon",
+        "Rectangle",
+        "Circle",
+        "Arc",
+        "Pen",
+        "Freehand",
+        "Cloud",
+        "Text",
+        "Callout"
+      ],
+      "selects": [],
+      "overflow": {
+        "sh": 519,
+        "ch": 519
+      }
+    }
+  },
+  {
+    "k": "pageErrors",
+    "v": []
+  }
+]

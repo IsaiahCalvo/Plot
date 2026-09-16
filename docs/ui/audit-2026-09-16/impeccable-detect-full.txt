@@ -1,0 +1,39 @@
+﻿.\.cursor\skills\impeccable\scripts\bin\windows-x64\impeccable.exe : 
+At C:\Users\icalvo\AppData\Local\Temp\ps-script-84849cff-eceb-4aa7-8ae3-e3e09c3179a6.ps1:112 char:155
++ ... index ---"; .\.cursor\skills\impeccable\scripts\bin\windows-x64\impec ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+C:\Users\icalvo\Projects\Plot\src\styles.css
+  line 698: [overused-font] font-family: "Arial
+    ΓåÆ Inter, Roboto, Fraunces, Geist, Plus Jakarta Sans, and Space Grotesk are used on so many sites they no longer 
+feel distinctive. Each new wave of AI-generated UIs converges on the same handful of faces. Choose a face that gives 
+your interface personality.
+  line 1429: [overused-font] font-family: Arial
+    ΓåÆ Inter, Roboto, Fraunces, Geist, Plus Jakarta Sans, and Space Grotesk are used on so many sites they no longer 
+feel distinctive. Each new wave of AI-generated UIs converges on the same handful of faces. Choose a face that gives 
+your interface personality.
+  line 2333: [overused-font] font-family: Arial
+    ΓåÆ Inter, Roboto, Fraunces, Geist, Plus Jakarta Sans, and Space Grotesk are used on so many sites they no longer 
+feel distinctive. Each new wave of AI-generated UIs converges on the same handful of faces. Choose a face that gives 
+your interface personality.
+
+C:\Users\icalvo\Projects\Plot\prototype\sheet-sketch.html
+  [undersized-ui-text] 10px functional text "Sheet" (below 11px floor)
+    ΓåÆ Interactive and content-bearing UI text (links, buttons, nav items, labels, table cells, meta rows, timecodes) 
+below 11px is a legibility failure, not a style choice. WCAG sets no absolute pixel floor, but functional text under 
+11px is a defensible quality bar: it fails on high-DPI and small viewports and it degrades tap and read targets. The 
+11px floor holds even inside a footer; only non-interactive legal smallprint gets the softer 10px floor. Being ON the 
+DESIGN.md size ramp does not exempt a value here: adding 8px to the ramp launders the token but not the legibility 
+problem, and that is exactly the escape hatch this rule closes. Exempts sup/sub, visually-hidden (sr-only) text, and 
+code/terminal contexts. Decorative letterspaced micro-labels are still functional and stay in scope.
+  [tight-leading] line-height 1.25x (need >=1.3)
+    ΓåÆ Line height below 1.3x the font size makes multi-line text hard to read. Use 1.5 to 1.7 for body text so lines 
+have room to breathe.
+  [overused-font] Primary font: arial
+    ΓåÆ Inter, Roboto, Fraunces, Geist, Plus Jakarta Sans, and Space Grotesk are used on so many sites they no longer 
+feel distinctive. Each new wave of AI-generated UIs converges on the same handful of faces. Choose a face that gives 
+your interface personality.
+
+6 anti-patterns found.

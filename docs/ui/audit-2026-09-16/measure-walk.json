@@ -1,0 +1,2710 @@
+[
+  {
+    "vp": "desktop",
+    "k": "empty.scroll",
+    "v": {
+      "docSW": 1440,
+      "docSH": 900,
+      "winW": 1440,
+      "winH": 900
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "empty.copy",
+    "v": "PLOT | Shop drawings. One .plt in the job folder. | Create Project | Open PLT"
+  },
+  {
+    "vp": "desktop",
+    "k": "empty.clickables",
+    "v": [
+      "BUTTON:Create Project",
+      "BUTTON:Open PLT"
+    ]
+  },
+  {
+    "vp": "desktop",
+    "k": "empty.chromeMap",
+    "v": {
+      "topbar": [],
+      "sheetTools": [],
+      "viewportTools": [],
+      "sheetTabs": [],
+      "popoversOpen": [],
+      "fontSizesUsed": [],
+      "accentColorsUsed": [
+        "rgb(15, 97, 181)",
+        "rgb(255, 255, 255)"
+      ]
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "create.dialogBox",
+    "v": {
+      "[data-create-dialog]": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 900,
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      ".dialog-backdrop": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 900,
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "#job-folder": {
+        "x": 563,
+        "y": 403,
+        "w": 315,
+        "h": 33,
+        "sw": 313,
+        "sh": 31,
+        "cw": 313,
+        "ch": 31
+      },
+      "#project-name": {
+        "x": 563,
+        "y": 466,
+        "w": 315,
+        "h": 33,
+        "sw": 313,
+        "sh": 31,
+        "cw": 313,
+        "ch": 31
+      },
+      "#create": {
+        "x": 563,
+        "y": 509,
+        "w": 74,
+        "h": 34,
+        "sw": 72,
+        "sh": 32,
+        "cw": 72,
+        "ch": 32
+      }
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "create.autofocus",
+    "v": "job-folder"
+  },
+  {
+    "vp": "desktop",
+    "k": "create.emptyError",
+    "v": {
+      "field": "Job folder is required",
+      "toast": "Job folder is required"
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "create.badNameError",
+    "v": {
+      "field": "Job folder cannot contain a path",
+      "toast": "Job folder cannot contain a path"
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "project.scroll",
+    "v": {
+      "docSW": 1440,
+      "docSH": 900,
+      "winW": 1440,
+      "winH": 900
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "project.toast",
+    "v": "Saved"
+  },
+  {
+    "vp": "desktop",
+    "k": "project.emptyDeskCopy",
+    "v": "NO SHEETS | Add a Sheet to put paper on the desk. | Add Sheet"
+  },
+  {
+    "vp": "desktop",
+    "k": "project.chromeMap",
+    "v": {
+      "topbar": [],
+      "sheetTools": [
+        {
+          "label": "Plot",
+          "tag": "p",
+          "box": {
+            "x": 22,
+            "y": 18,
+            "w": 35,
+            "h": 16
+          },
+          "onScreen": true,
+          "fontPx": 12,
+          "transform": "none",
+          "weight": "700",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(197, 202, 211)",
+          "border": "0px rgb(197, 202, 211)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "Stencil",
+          "tag": "button",
+          "box": {
+            "x": 68,
+            "y": 14,
+            "w": 50,
+            "h": 23
+          },
+          "onScreen": true,
+          "fontPx": 12,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(197, 202, 211)",
+          "border": "1px rgba(0, 0, 0, 0)",
+          "radius": "3px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "Sheets New Sheet building floor No Sheet",
+          "tag": "div",
+          "box": {
+            "x": 121,
+            "y": 14,
+            "w": 50,
+            "h": 23
+          },
+          "onScreen": true,
+          "fontPx": 16,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(255, 255, 255)",
+          "border": "0px rgb(255, 255, 255)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "File Woodland Library Security Rename Re",
+          "tag": "div",
+          "box": {
+            "x": 174,
+            "y": 14,
+            "w": 33,
+            "h": 23
+          },
+          "onScreen": true,
+          "fontPx": 16,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(255, 255, 255)",
+          "border": "0px rgb(255, 255, 255)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "More Schedules Camera Schedule Door Sche",
+          "tag": "div",
+          "box": {
+            "x": 212,
+            "y": 14,
+            "w": 44,
+            "h": 23
+          },
+          "onScreen": true,
+          "fontPx": 16,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(255, 255, 255)",
+          "border": "0px rgb(255, 255, 255)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        }
+      ],
+      "viewportTools": [],
+      "sheetTabs": [
+        {
+          "label": "No Sheets",
+          "tag": "span",
+          "box": {
+            "x": 8,
+            "y": 868,
+            "w": 71,
+            "h": 24
+          },
+          "onScreen": true,
+          "fontPx": 11.84,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(18, 16, 14, 0.78)",
+          "color": "rgb(197, 202, 211)",
+          "border": "1px rgba(255, 255, 255, 0.16)",
+          "radius": "4px 4px 0px 0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "Add Sheet",
+          "tag": "button",
+          "box": {
+            "x": 83,
+            "y": 868,
+            "w": 27,
+            "h": 24
+          },
+          "onScreen": true,
+          "fontPx": 11.84,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(18, 16, 14, 0.78)",
+          "color": "rgb(197, 202, 211)",
+          "border": "1px rgba(255, 255, 255, 0.16)",
+          "radius": "4px 4px 0px 0px",
+          "disabled": false,
+          "pressed": null
+        }
+      ],
+      "popoversOpen": [],
+      "fontSizesUsed": [
+        "11.84px",
+        "12.8px",
+        "12px",
+        "16px"
+      ],
+      "accentColorsUsed": [
+        "rgba(0, 0, 0, 0)",
+        "rgb(15, 97, 181)",
+        "rgba(18, 16, 14, 0.78)"
+      ]
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "sheet.scroll",
+    "v": {
+      "docSW": 1440,
+      "docSH": 900,
+      "winW": 1440,
+      "winH": 900
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "sheet.boxes",
+    "v": {
+      ".app": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 900,
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      ".desk": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 900,
+        "sw": 1998,
+        "sh": 1572,
+        "cw": 1440,
+        "ch": 900
+      },
+      ".paper": {
+        "x": 81,
+        "y": 24,
+        "w": 1278,
+        "h": 852,
+        "sw": 3456,
+        "sh": 2304,
+        "cw": 3456,
+        "ch": 2304
+      },
+      "[data-viewport]": {
+        "x": 91,
+        "y": 34,
+        "w": 1157,
+        "h": 832,
+        "sw": 3130,
+        "sh": 3130,
+        "cw": 3130,
+        "ch": 2250
+      },
+      ".sheet-tools": {
+        "x": 7,
+        "y": 6,
+        "w": 436,
+        "h": 39,
+        "sw": 434,
+        "sh": 37,
+        "cw": 434,
+        "ch": 37
+      },
+      ".topbar": null,
+      ".viewport-tools": {
+        "x": 7,
+        "y": 813,
+        "w": 1426,
+        "h": 48,
+        "sw": 1424,
+        "sh": 46,
+        "cw": 1424,
+        "ch": 46
+      },
+      ".sheet-tabs": {
+        "x": 8,
+        "y": 867,
+        "w": 1424,
+        "h": 27,
+        "sw": 1424,
+        "sh": 27,
+        "cw": 1424,
+        "ch": 27
+      },
+      ".title-strip": {
+        "x": 1260,
+        "y": 44,
+        "w": 82,
+        "h": 813,
+        "sw": 223,
+        "sh": 2198,
+        "cw": 223,
+        "ch": 2198
+      }
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "sheet.chromeMap",
+    "v": {
+      "topbar": [],
+      "sheetTools": [
+        {
+          "label": "Plot",
+          "tag": "p",
+          "box": {
+            "x": 22,
+            "y": 18,
+            "w": 35,
+            "h": 16
+          },
+          "onScreen": true,
+          "fontPx": 12,
+          "transform": "none",
+          "weight": "700",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(197, 202, 211)",
+          "border": "0px rgb(197, 202, 211)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "Select",
+          "tag": "button",
+          "box": {
+            "x": 68,
+            "y": 14,
+            "w": 47,
+            "h": 23
+          },
+          "onScreen": true,
+          "fontPx": 12,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(255, 255, 255, 0.14)",
+          "color": "rgb(255, 255, 255)",
+          "border": "1px rgba(0, 0, 0, 0)",
+          "radius": "3px",
+          "disabled": false,
+          "pressed": "true"
+        },
+        {
+          "label": "Draw Line Arrow Polyline Polygon Rectang",
+          "tag": "div",
+          "box": {
+            "x": 118,
+            "y": 14,
+            "w": 43,
+            "h": 23
+          },
+          "onScreen": true,
+          "fontPx": 16,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(255, 255, 255)",
+          "border": "0px rgb(255, 255, 255)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "Notes",
+          "tag": "button",
+          "box": {
+            "x": 163,
+            "y": 14,
+            "w": 47,
+            "h": 23
+          },
+          "onScreen": true,
+          "fontPx": 12,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(197, 202, 211)",
+          "border": "1px rgba(0, 0, 0, 0)",
+          "radius": "3px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "Layers Layers Cameras Doors Motions Butt",
+          "tag": "div",
+          "box": {
+            "x": 213,
+            "y": 14,
+            "w": 49,
+            "h": 23
+          },
+          "onScreen": true,
+          "fontPx": 16,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(255, 255, 255)",
+          "border": "0px rgb(255, 255, 255)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "Stencil",
+          "tag": "button",
+          "box": {
+            "x": 265,
+            "y": 14,
+            "w": 50,
+            "h": 23
+          },
+          "onScreen": true,
+          "fontPx": 12,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(197, 202, 211)",
+          "border": "1px rgba(0, 0, 0, 0)",
+          "radius": "3px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "B1 New Sheet building floor B1 · Sheet B",
+          "tag": "div",
+          "box": {
+            "x": 317,
+            "y": 14,
+            "w": 29,
+            "h": 23
+          },
+          "onScreen": true,
+          "fontPx": 16,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(255, 255, 255)",
+          "border": "0px rgb(255, 255, 255)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "File Woodland Library Security Rename Re",
+          "tag": "div",
+          "box": {
+            "x": 349,
+            "y": 14,
+            "w": 33,
+            "h": 23
+          },
+          "onScreen": true,
+          "fontPx": 16,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(255, 255, 255)",
+          "border": "0px rgb(255, 255, 255)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "More Schedules Camera Schedule Door Sche",
+          "tag": "div",
+          "box": {
+            "x": 387,
+            "y": 14,
+            "w": 44,
+            "h": 23
+          },
+          "onScreen": true,
+          "fontPx": 16,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(255, 255, 255)",
+          "border": "0px rgb(255, 255, 255)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        }
+      ],
+      "viewportTools": [
+        {
+          "label": "Place Underlay",
+          "tag": "label",
+          "box": {
+            "x": 15,
+            "y": 821,
+            "w": 114,
+            "h": 31
+          },
+          "onScreen": true,
+          "fontPx": 13.6,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(15, 97, 181)",
+          "border": "0px rgb(15, 97, 181)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "Calibrate Drawing Scale",
+          "tag": "button",
+          "box": {
+            "x": 138,
+            "y": 818,
+            "w": 193,
+            "h": 37
+          },
+          "onScreen": true,
+          "fontPx": 16,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgb(255, 255, 255)",
+          "color": "rgb(15, 97, 181)",
+          "border": "1px rgb(15, 97, 181)",
+          "radius": "4px",
+          "disabled": true,
+          "pressed": null
+        },
+        {
+          "label": "Drop a PDF or image into the Viewport, o",
+          "tag": "p",
+          "box": {
+            "x": 340,
+            "y": 828,
+            "w": 320,
+            "h": 17
+          },
+          "onScreen": true,
+          "fontPx": 13.12,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(107, 119, 133)",
+          "border": "0px rgb(107, 119, 133)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "Drawing Scale · None",
+          "tag": "p",
+          "box": {
+            "x": 669,
+            "y": 825,
+            "w": 137,
+            "h": 22
+          },
+          "onScreen": true,
+          "fontPx": 12.48,
+          "transform": "none",
+          "weight": "500",
+          "bg": "rgb(236, 231, 223)",
+          "color": "rgb(107, 119, 133)",
+          "border": "0px rgb(107, 119, 133)",
+          "radius": "999px",
+          "disabled": false,
+          "pressed": null
+        }
+      ],
+      "sheetTabs": [
+        {
+          "label": "B1",
+          "tag": "button",
+          "box": {
+            "x": 8,
+            "y": 868,
+            "w": 35,
+            "h": 24
+          },
+          "onScreen": true,
+          "fontPx": 11.84,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgb(251, 250, 247)",
+          "color": "rgb(23, 32, 42)",
+          "border": "1px rgb(251, 250, 247)",
+          "radius": "4px 4px 0px 0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "Add Sheet",
+          "tag": "button",
+          "box": {
+            "x": 46,
+            "y": 868,
+            "w": 27,
+            "h": 24
+          },
+          "onScreen": true,
+          "fontPx": 11.84,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(18, 16, 14, 0.78)",
+          "color": "rgb(197, 202, 211)",
+          "border": "1px rgba(255, 255, 255, 0.16)",
+          "radius": "4px 4px 0px 0px",
+          "disabled": false,
+          "pressed": null
+        }
+      ],
+      "popoversOpen": [],
+      "fontSizesUsed": [
+        "11.84px",
+        "11px",
+        "12.16px",
+        "12.48px",
+        "12.8px",
+        "12px",
+        "13.12px",
+        "13.6px",
+        "16px"
+      ],
+      "accentColorsUsed": [
+        "rgba(255, 255, 255, 0.14)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(251, 250, 247)",
+        "rgba(18, 16, 14, 0.78)"
+      ]
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "sheet.zoom",
+    "v": 0.3698
+  },
+  {
+    "vp": "desktop",
+    "k": "sheet.pickerDuplication",
+    "v": 2
+  },
+  {
+    "vp": "desktop",
+    "k": "viewportGate.focusBefore",
+    "v": "sheet"
+  },
+  {
+    "vp": "desktop",
+    "k": "viewportGate.focusAfterDblclick",
+    "v": "sheet"
+  },
+  {
+    "vp": "desktop",
+    "k": "viewportGate.dblclickTargetIsViewport",
+    "v": {
+      "tag": "DIV",
+      "cls": "underlay-host",
+      "closestViewport": true
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "viewportGate.drawWorksInFocus",
+    "v": {
+      "focus": "sheet",
+      "toast": "Drew a Line"
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "titleBlock.editZoom",
+    "v": 0.3948
+  },
+  {
+    "vp": "desktop",
+    "k": "titleBlock.inputScreenFontPx",
+    "v": {
+      "cssFontPx": 13.44,
+      "onScreenFontPx": 5.3,
+      "onScreenBox": {
+        "w": 8,
+        "h": 156
+      }
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "titleBlock.visibleInEditMode",
+    "v": {
+      "logoStillVisible": "visible",
+      "revTableHeadersStillVisible": "visible",
+      "revTableCellsHidden": "hidden",
+      "valuesHidden": "hidden"
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "titleBlock.escOnly",
+    "v": "double-click out is a no-op; see a1 measurements"
+  },
+  {
+    "vp": "desktop",
+    "k": "titleBlock.zoomAfterEsc",
+    "v": 0.3948
+  },
+  {
+    "vp": "desktop",
+    "k": "underlay.inputHidden",
+    "v": {
+      "display": "block",
+      "opacity": "0",
+      "box": 19.59375
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "underlay.placed",
+    "v": {
+      "nodes": 1,
+      "toast": "Placed woodland-l1.png on B1"
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "underlay.fitInViewport",
+    "v": {
+      "underlay": {
+        "w": 1207,
+        "h": 805
+      },
+      "viewport": {
+        "w": 1207,
+        "h": 868
+      },
+      "fillsPct": 93
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "calibrate.armedUi",
+    "v": {
+      "formPresent": true,
+      "formText": "Click the first point on the Underlay | Cancel",
+      "hint": "",
+      "cursor": "crosshair"
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "calibrate.lengthFieldPlaceholder",
+    "v": "20' or 10'-6\""
+  },
+  {
+    "vp": "desktop",
+    "k": "calibrate.result",
+    "v": {
+      "chip": "1\" = 6'-2\"",
+      "toast": "Drawing Scale 1\" = 6'-2\" on B1"
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "stencil.layout",
+    "v": {
+      "box": {
+        "x": 0,
+        "y": 45,
+        "w": 208,
+        "h": 817
+      },
+      "internalScroll": {
+        "sh": 1221,
+        "ch": 817
+      },
+      "coversViewportPct": 7,
+      "blocks": [
+        "C C",
+        "CR CR · Doors",
+        "D D · Doors",
+        "DC DC · Doors",
+        "MD MD",
+        "PB PB",
+        "ACP ACP",
+        "IC IC",
+        "Switch SW",
+        "WAP WAP"
+      ],
+      "unplacedButtons": 10,
+      "figuresArePlaceholders": 10
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "stencil.armedFeedback",
+    "v": {
+      "armedMarkPresent": false,
+      "cursorOverViewport": "auto"
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "drop.camera",
+    "v": {
+      "ok": true,
+      "toast": "Dropped C-1-01",
+      "devices": 5
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "drop.door",
+    "v": {
+      "ok": true,
+      "toast": "Dropped D-1-01",
+      "devices": 6
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "drop.switch",
+    "v": {
+      "ok": true,
+      "toast": "Dropped SW-1-01",
+      "devices": 7
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "devices.labelLegibility",
+    "v": {
+      "deviceBoxPx": {
+        "w": 11,
+        "h": 11
+      },
+      "tagFontPx": 12,
+      "tagText": "C-1-01"
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "notes.frame",
+    "v": {
+      "box": {
+        "x": 1076,
+        "y": 576,
+        "w": 237,
+        "h": 281
+      },
+      "font": "\"Segoe UI\", system-ui, sans-serif",
+      "text": "Note: | ."
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "notes.popoverText",
+    "v": "Add Note | Place Marker | Puff | Note 1 | Delete Note"
+  },
+  {
+    "vp": "desktop",
+    "k": "layers.palette",
+    "v": {
+      "box": {
+        "x": 213,
+        "y": 49,
+        "w": 204,
+        "h": 333
+      },
+      "onScreen": true,
+      "rows": 12,
+      "internalScroll": {
+        "sh": 331,
+        "ch": 331,
+        "sw": 202,
+        "cw": 202
+      },
+      "text": "LAYERS | Cameras | Doors | Motions | Buttons | ACP | Intercoms | Switches | WAPs | Notes | Markers | Underlay | Shapes"
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "layers.hideCameras",
+    "v": {
+      "pressed": "true",
+      "devicesVisible": 2,
+      "toast": "Hid Cameras · C-1-01 unchanged"
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "more.contents",
+    "v": [
+      {
+        "cls": "popover layers-palette",
+        "text": "LAYERS | Cameras | Doors | Motions | Buttons | ACP | Intercoms | Switches | WAPs | Notes | Markers | Underlay | Shapes"
+      }
+    ]
+  },
+  {
+    "vp": "desktop",
+    "k": "trim.picked",
+    "v": {
+      "ok": true,
+      "note": "clicked"
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "trim.hint",
+    "v": "Trim · Click the part of a Shape to throw away · Esc returns to Select"
+  },
+  {
+    "vp": "desktop",
+    "k": "trim.pressedState",
+    "v": "true"
+  },
+  {
+    "vp": "desktop",
+    "k": "trim.clickResult",
+    "v": {
+      "before": 1,
+      "after": 1,
+      "toast": "Trim needs another Shape as a cutting edge"
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "callout.textPrompt",
+    "v": {
+      "present": true,
+      "dialogText": "Callout | Free text in the Viewport. This is not a numbered Note. | Text  | Place | Cancel"
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "callout.committed",
+    "v": {
+      "before": 1,
+      "after": 2,
+      "toast": "Placed a Callout"
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "schedule.camera",
+    "v": 1
+  },
+  {
+    "vp": "desktop",
+    "k": "schedule.cameraLayout",
+    "v": {
+      "dock": {
+        "x": 8,
+        "y": 51,
+        "w": 1424,
+        "h": 808
+      },
+      "deskH": 900,
+      "paper": {
+        "w": 1333,
+        "h": 889
+      },
+      "tableOverflowX": {
+        "sw": 1396,
+        "cw": 1396
+      },
+      "tableFont": "\"Segoe UI\", system-ui, sans-serif 14.08px",
+      "editable": 2,
+      "rows": 1
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "schedule.xlsxOut",
+    "v": "Woodland Library Security Camera Schedule.xlsx"
+  },
+  {
+    "vp": "desktop",
+    "k": "schedule.patching",
+    "v": 1
+  },
+  {
+    "vp": "desktop",
+    "k": "schedule.patchingLayout",
+    "v": {
+      "sw": 1396,
+      "cw": 1396,
+      "sh": 683,
+      "ch": 683,
+      "font": "\"Arial Narrow\", Arial, sans-serif"
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "duplicate.dialog",
+    "v": "missing"
+  },
+  {
+    "vp": "desktop",
+    "k": "duplicate.result",
+    "v": {
+      "toast": "",
+      "tabs": 4
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "file.popover",
+    "v": {
+      "box": {
+        "x": 109,
+        "y": 49,
+        "w": 280,
+        "h": 218
+      },
+      "onScreen": true,
+      "text": "Woodland Library Security | Rename  | Rename | Save | Issue | Open another"
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "issue.dialog",
+    "v": {
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 900
+      },
+      "scroll": {
+        "sh": 900,
+        "ch": 900
+      },
+      "footer": {
+        "y": 559,
+        "h": 34,
+        "onScreen": true
+      },
+      "text": "Issue | Issue one PDF of this Project’s Sheets. Every page is Arch D. Floor plans and Patching Sheets share that size. | PAGES | Whole issued set | Page range | Advanced | This Issue is 2 Arch D Sheets. | Issue PDF | Cancel"
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "issue.pdf",
+    "v": "Woodland Library Security.pdf"
+  },
+  {
+    "vp": "desktop",
+    "k": "issue.pdfPath",
+    "v": "C:\\Users\\icalvo\\Projects\\Plot\\docs\\ui\\audit-2026-09-16\\desktop-issued.pdf"
+  },
+  {
+    "vp": "desktop",
+    "k": "save.toast",
+    "v": "Saved"
+  },
+  {
+    "vp": "desktop",
+    "k": "reload.restored",
+    "v": {
+      "hasProject": 1,
+      "hasSheet": 1,
+      "toast": "Opened",
+      "zoom": 1.2735
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "reload.shapesSurvived",
+    "v": 0
+  },
+  {
+    "vp": "desktop",
+    "k": "reload.devicesSurvived",
+    "v": 0
+  },
+  {
+    "vp": "desktop",
+    "k": "open.dialog",
+    "v": {
+      "text": "Open PLT | Shapes-Audit-1789569133224 · Shape Test.plt | TB-Audit-1789568821139 · Woodland Library Security.plt | Walk-desktop-1789569448213 · Woodland Library Security.plt | Cancel",
+      "count": 3
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "reopen.result",
+    "v": {
+      "hasSheet": 1,
+      "toast": "Opened",
+      "shapes": 0,
+      "devices": 0
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "resize.narrow",
+    "v": {
+      "scroll": {
+        "docSW": 893,
+        "docSH": 900,
+        "winW": 893,
+        "winH": 900
+      },
+      "boxes": {
+        ".desk": {
+          "x": 0,
+          "y": 0,
+          "w": 893,
+          "h": 900,
+          "sw": 5116,
+          "sh": 3648,
+          "cw": 893,
+          "ch": 900
+        },
+        ".paper": {
+          "x": -2,
+          "y": -14,
+          "w": 4401,
+          "h": 2934,
+          "sw": 3456,
+          "sh": 2304,
+          "cw": 3456,
+          "ch": 2304
+        },
+        ".sheet-tools": {
+          "x": 7,
+          "y": 6,
+          "w": 443,
+          "h": 39,
+          "sw": 441,
+          "sh": 37,
+          "cw": 441,
+          "ch": 37
+        },
+        ".viewport-tools": null
+      }
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "resize.back",
+    "v": {
+      "scroll": {
+        "docSW": 1440,
+        "docSH": 900,
+        "winW": 1440,
+        "winH": 900
+      },
+      "zoom": 1.2735
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "keyboard",
+    "v": {
+      "ArrowRight": {
+        "before": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 359
+        },
+        "after": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 399
+        },
+        "changed": true,
+        "toast": ""
+      },
+      "ArrowDown": {
+        "before": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 399
+        },
+        "after": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 399
+        },
+        "changed": false,
+        "toast": ""
+      },
+      "Delete": {
+        "before": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 399
+        },
+        "after": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 399
+        },
+        "changed": false,
+        "toast": ""
+      },
+      "Control+z": {
+        "before": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 399
+        },
+        "after": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 399
+        },
+        "changed": false,
+        "toast": ""
+      },
+      "Control+y": {
+        "before": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 399
+        },
+        "after": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 399
+        },
+        "changed": false,
+        "toast": ""
+      },
+      "Escape": {
+        "before": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 399
+        },
+        "after": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 399
+        },
+        "changed": false,
+        "toast": ""
+      }
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "a11y.focusRing",
+    "v": {
+      "outline": "auto 1px rgb(16, 16, 16)",
+      "boxShadow": "none"
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "a11y.contrast",
+    "v": {
+      "tool": {
+        "color": "rgb(255, 255, 255)",
+        "bg": "rgba(255, 255, 255, 0.14)",
+        "fontPx": "12px"
+      },
+      "hint": {
+        "color": "rgb(184, 174, 162)",
+        "bg": "rgba(0, 0, 0, 0)",
+        "fontPx": "11.52px"
+      },
+      "toast": null,
+      "tab": {
+        "color": "rgb(197, 202, 211)",
+        "bg": "rgba(18, 16, 14, 0.78)",
+        "fontPx": "11.84px"
+      }
+    }
+  },
+  {
+    "vp": "desktop",
+    "k": "pageErrors",
+    "v": []
+  },
+  {
+    "vp": "phone",
+    "k": "empty.scroll",
+    "v": {
+      "docSW": 390,
+      "docSH": 844,
+      "winW": 390,
+      "winH": 844
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "empty.copy",
+    "v": "PLOT | Shop drawings. One .plt in the job folder. | Create Project | Open PLT"
+  },
+  {
+    "vp": "phone",
+    "k": "empty.clickables",
+    "v": [
+      "BUTTON:Create Project",
+      "BUTTON:Open PLT"
+    ]
+  },
+  {
+    "vp": "phone",
+    "k": "empty.chromeMap",
+    "v": {
+      "topbar": [],
+      "sheetTools": [],
+      "viewportTools": [],
+      "sheetTabs": [],
+      "popoversOpen": [],
+      "fontSizesUsed": [],
+      "accentColorsUsed": [
+        "rgb(15, 97, 181)",
+        "rgb(255, 255, 255)"
+      ]
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "create.dialogBox",
+    "v": {
+      "[data-create-dialog]": {
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 844,
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      ".dialog-backdrop": {
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 844,
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      "#job-folder": {
+        "x": 38,
+        "y": 375,
+        "w": 315,
+        "h": 33,
+        "sw": 313,
+        "sh": 31,
+        "cw": 313,
+        "ch": 31
+      },
+      "#project-name": {
+        "x": 38,
+        "y": 438,
+        "w": 315,
+        "h": 33,
+        "sw": 313,
+        "sh": 31,
+        "cw": 313,
+        "ch": 31
+      },
+      "#create": {
+        "x": 38,
+        "y": 481,
+        "w": 154,
+        "h": 34,
+        "sw": 152,
+        "sh": 32,
+        "cw": 152,
+        "ch": 32
+      }
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "create.autofocus",
+    "v": "job-folder"
+  },
+  {
+    "vp": "phone",
+    "k": "create.emptyError",
+    "v": {
+      "field": "Job folder is required",
+      "toast": "Job folder is required"
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "create.badNameError",
+    "v": {
+      "field": "Job folder cannot contain a path",
+      "toast": "Job folder cannot contain a path"
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "project.scroll",
+    "v": {
+      "docSW": 390,
+      "docSH": 844,
+      "winW": 390,
+      "winH": 844
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "project.toast",
+    "v": "Saved"
+  },
+  {
+    "vp": "phone",
+    "k": "project.emptyDeskCopy",
+    "v": "NO SHEETS | Add a Sheet to put paper on the desk. | Add Sheet"
+  },
+  {
+    "vp": "phone",
+    "k": "project.chromeMap",
+    "v": {
+      "topbar": [],
+      "sheetTools": [
+        {
+          "label": "Stencil",
+          "tag": "button",
+          "box": {
+            "x": 17,
+            "y": 13,
+            "w": 43,
+            "h": 21
+          },
+          "onScreen": true,
+          "fontPx": 11.2,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(197, 202, 211)",
+          "border": "1px rgba(0, 0, 0, 0)",
+          "radius": "3px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "Sheets New Sheet building floor No Sheet",
+          "tag": "div",
+          "box": {
+            "x": 62,
+            "y": 13,
+            "w": 44,
+            "h": 21
+          },
+          "onScreen": true,
+          "fontPx": 16,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(255, 255, 255)",
+          "border": "0px rgb(255, 255, 255)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "File Woodland Library Security Rename Re",
+          "tag": "div",
+          "box": {
+            "x": 108,
+            "y": 13,
+            "w": 28,
+            "h": 21
+          },
+          "onScreen": true,
+          "fontPx": 16,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(255, 255, 255)",
+          "border": "0px rgb(255, 255, 255)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "More Schedules Camera Schedule Door Sche",
+          "tag": "div",
+          "box": {
+            "x": 142,
+            "y": 13,
+            "w": 37,
+            "h": 21
+          },
+          "onScreen": true,
+          "fontPx": 16,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(255, 255, 255)",
+          "border": "0px rgb(255, 255, 255)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        }
+      ],
+      "viewportTools": [],
+      "sheetTabs": [
+        {
+          "label": "No Sheets",
+          "tag": "span",
+          "box": {
+            "x": 8,
+            "y": 812,
+            "w": 71,
+            "h": 24
+          },
+          "onScreen": true,
+          "fontPx": 11.84,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(18, 16, 14, 0.78)",
+          "color": "rgb(197, 202, 211)",
+          "border": "1px rgba(255, 255, 255, 0.16)",
+          "radius": "4px 4px 0px 0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "Add Sheet",
+          "tag": "button",
+          "box": {
+            "x": 83,
+            "y": 812,
+            "w": 27,
+            "h": 24
+          },
+          "onScreen": true,
+          "fontPx": 11.84,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(18, 16, 14, 0.78)",
+          "color": "rgb(197, 202, 211)",
+          "border": "1px rgba(255, 255, 255, 0.16)",
+          "radius": "4px 4px 0px 0px",
+          "disabled": false,
+          "pressed": null
+        }
+      ],
+      "popoversOpen": [],
+      "fontSizesUsed": [
+        "11.2px",
+        "11.84px",
+        "12.8px",
+        "12px",
+        "16px"
+      ],
+      "accentColorsUsed": [
+        "rgba(0, 0, 0, 0)",
+        "rgb(15, 97, 181)",
+        "rgba(18, 16, 14, 0.78)"
+      ]
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "sheet.scroll",
+    "v": {
+      "docSW": 390,
+      "docSH": 844,
+      "winW": 390,
+      "winH": 844
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "sheet.boxes",
+    "v": {
+      ".app": {
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 844,
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      ".desk": {
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 844,
+        "sw": 1554,
+        "sh": 1140,
+        "cw": 390,
+        "ch": 844
+      },
+      ".paper": {
+        "x": 8,
+        "y": 8,
+        "w": 1242,
+        "h": 828,
+        "sw": 3456,
+        "sh": 2304,
+        "cw": 3456,
+        "ch": 2304
+      },
+      "[data-viewport]": {
+        "x": 18,
+        "y": 18,
+        "w": 1125,
+        "h": 809,
+        "sw": 3130,
+        "sh": 3130,
+        "cw": 3130,
+        "ch": 2250
+      },
+      ".sheet-tools": {
+        "x": 6,
+        "y": 6,
+        "w": 379,
+        "h": 35,
+        "sw": 377,
+        "sh": 33,
+        "cw": 377,
+        "ch": 33
+      },
+      ".topbar": null,
+      ".viewport-tools": {
+        "x": 7,
+        "y": 729,
+        "w": 376,
+        "h": 76,
+        "sw": 374,
+        "sh": 74,
+        "cw": 374,
+        "ch": 74
+      },
+      ".sheet-tabs": {
+        "x": 8,
+        "y": 811,
+        "w": 374,
+        "h": 27,
+        "sw": 374,
+        "sh": 27,
+        "cw": 374,
+        "ch": 27
+      },
+      ".title-strip": {
+        "x": 1153,
+        "y": 27,
+        "w": 80,
+        "h": 790,
+        "sw": 223,
+        "sh": 2198,
+        "cw": 223,
+        "ch": 2198
+      }
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "sheet.chromeMap",
+    "v": {
+      "topbar": [],
+      "sheetTools": [
+        {
+          "label": "Select",
+          "tag": "button",
+          "box": {
+            "x": 17,
+            "y": 13,
+            "w": 40,
+            "h": 21
+          },
+          "onScreen": true,
+          "fontPx": 11.2,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(255, 255, 255, 0.14)",
+          "color": "rgb(255, 255, 255)",
+          "border": "1px rgba(0, 0, 0, 0)",
+          "radius": "3px",
+          "disabled": false,
+          "pressed": "true"
+        },
+        {
+          "label": "Draw Line Arrow Polyline Polygon Rectang",
+          "tag": "div",
+          "box": {
+            "x": 59,
+            "y": 13,
+            "w": 36,
+            "h": 21
+          },
+          "onScreen": true,
+          "fontPx": 16,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(255, 255, 255)",
+          "border": "0px rgb(255, 255, 255)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "Notes",
+          "tag": "button",
+          "box": {
+            "x": 98,
+            "y": 13,
+            "w": 40,
+            "h": 21
+          },
+          "onScreen": true,
+          "fontPx": 11.2,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(197, 202, 211)",
+          "border": "1px rgba(0, 0, 0, 0)",
+          "radius": "3px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "Layers Layers Cameras Doors Motions Butt",
+          "tag": "div",
+          "box": {
+            "x": 141,
+            "y": 13,
+            "w": 42,
+            "h": 21
+          },
+          "onScreen": true,
+          "fontPx": 16,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(255, 255, 255)",
+          "border": "0px rgb(255, 255, 255)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "Stencil",
+          "tag": "button",
+          "box": {
+            "x": 186,
+            "y": 13,
+            "w": 43,
+            "h": 21
+          },
+          "onScreen": true,
+          "fontPx": 11.2,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(197, 202, 211)",
+          "border": "1px rgba(0, 0, 0, 0)",
+          "radius": "3px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "B1 New Sheet building floor B1 · Sheet B",
+          "tag": "div",
+          "box": {
+            "x": 231,
+            "y": 13,
+            "w": 23,
+            "h": 21
+          },
+          "onScreen": true,
+          "fontPx": 16,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(255, 255, 255)",
+          "border": "0px rgb(255, 255, 255)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "File Woodland Library Security Rename Re",
+          "tag": "div",
+          "box": {
+            "x": 257,
+            "y": 13,
+            "w": 28,
+            "h": 21
+          },
+          "onScreen": true,
+          "fontPx": 16,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(255, 255, 255)",
+          "border": "0px rgb(255, 255, 255)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "More Schedules Camera Schedule Door Sche",
+          "tag": "div",
+          "box": {
+            "x": 291,
+            "y": 13,
+            "w": 37,
+            "h": 21
+          },
+          "onScreen": true,
+          "fontPx": 16,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(255, 255, 255)",
+          "border": "0px rgb(255, 255, 255)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        }
+      ],
+      "viewportTools": [
+        {
+          "label": "Place Underlay",
+          "tag": "label",
+          "box": {
+            "x": 15,
+            "y": 737,
+            "w": 114,
+            "h": 31
+          },
+          "onScreen": true,
+          "fontPx": 13.6,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(15, 97, 181)",
+          "border": "0px rgb(15, 97, 181)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "Calibrate Drawing Scale",
+          "tag": "button",
+          "box": {
+            "x": 138,
+            "y": 734,
+            "w": 193,
+            "h": 37
+          },
+          "onScreen": true,
+          "fontPx": 16,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgb(255, 255, 255)",
+          "color": "rgb(15, 97, 181)",
+          "border": "1px rgb(15, 97, 181)",
+          "radius": "4px",
+          "disabled": true,
+          "pressed": null
+        },
+        {
+          "label": "Drop a PDF or image into the Viewport, o",
+          "tag": "p",
+          "box": {
+            "x": 15,
+            "y": 780,
+            "w": 192,
+            "h": 17
+          },
+          "onScreen": true,
+          "fontPx": 13.12,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(107, 119, 133)",
+          "border": "0px rgb(107, 119, 133)",
+          "radius": "0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "Drawing Scale · None",
+          "tag": "p",
+          "box": {
+            "x": 216,
+            "y": 777,
+            "w": 137,
+            "h": 22
+          },
+          "onScreen": true,
+          "fontPx": 12.48,
+          "transform": "none",
+          "weight": "500",
+          "bg": "rgb(236, 231, 223)",
+          "color": "rgb(107, 119, 133)",
+          "border": "0px rgb(107, 119, 133)",
+          "radius": "999px",
+          "disabled": false,
+          "pressed": null
+        }
+      ],
+      "sheetTabs": [
+        {
+          "label": "B1",
+          "tag": "button",
+          "box": {
+            "x": 8,
+            "y": 812,
+            "w": 35,
+            "h": 24
+          },
+          "onScreen": true,
+          "fontPx": 11.84,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgb(251, 250, 247)",
+          "color": "rgb(23, 32, 42)",
+          "border": "1px rgb(251, 250, 247)",
+          "radius": "4px 4px 0px 0px",
+          "disabled": false,
+          "pressed": null
+        },
+        {
+          "label": "Add Sheet",
+          "tag": "button",
+          "box": {
+            "x": 46,
+            "y": 812,
+            "w": 27,
+            "h": 24
+          },
+          "onScreen": true,
+          "fontPx": 11.84,
+          "transform": "none",
+          "weight": "400",
+          "bg": "rgba(18, 16, 14, 0.78)",
+          "color": "rgb(197, 202, 211)",
+          "border": "1px rgba(255, 255, 255, 0.16)",
+          "radius": "4px 4px 0px 0px",
+          "disabled": false,
+          "pressed": null
+        }
+      ],
+      "popoversOpen": [],
+      "fontSizesUsed": [
+        "11.2px",
+        "11.84px",
+        "11px",
+        "12.16px",
+        "12.48px",
+        "12.8px",
+        "12px",
+        "13.12px",
+        "13.6px",
+        "16px"
+      ],
+      "accentColorsUsed": [
+        "rgba(255, 255, 255, 0.14)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(251, 250, 247)",
+        "rgba(18, 16, 14, 0.78)"
+      ]
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "sheet.zoom",
+    "v": 0.3594
+  },
+  {
+    "vp": "phone",
+    "k": "sheet.pickerDuplication",
+    "v": 2
+  },
+  {
+    "vp": "phone",
+    "k": "viewportGate.focusBefore",
+    "v": "sheet"
+  },
+  {
+    "vp": "phone",
+    "k": "viewportGate.focusAfterDblclick",
+    "v": "sheet"
+  },
+  {
+    "vp": "phone",
+    "k": "viewportGate.dblclickTargetIsViewport",
+    "v": {
+      "closestViewport": false
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "viewportGate.drawWorksInFocus",
+    "v": {
+      "focus": "sheet",
+      "toast": "Line · click two points · Shift 15°"
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "titleBlock.editZoom",
+    "v": 0.3694
+  },
+  {
+    "vp": "phone",
+    "k": "titleBlock.inputScreenFontPx",
+    "v": {
+      "cssFontPx": 13.44,
+      "onScreenFontPx": 5,
+      "onScreenBox": {
+        "w": 8,
+        "h": 146
+      }
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "titleBlock.visibleInEditMode",
+    "v": {
+      "logoStillVisible": "visible",
+      "revTableHeadersStillVisible": "visible",
+      "revTableCellsHidden": "hidden",
+      "valuesHidden": "hidden"
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "titleBlock.escOnly",
+    "v": "double-click out is a no-op; see a1 measurements"
+  },
+  {
+    "vp": "phone",
+    "k": "titleBlock.zoomAfterEsc",
+    "v": 0.3694
+  },
+  {
+    "vp": "phone",
+    "k": "underlay.inputHidden",
+    "v": {
+      "display": "block",
+      "opacity": "0",
+      "box": 19.59375
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "underlay.placed",
+    "v": {
+      "nodes": 1,
+      "toast": "Placed woodland-l1.png on B1"
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "underlay.fitInViewport",
+    "v": {
+      "underlay": {
+        "w": 358,
+        "h": 239
+      },
+      "viewport": {
+        "w": 358,
+        "h": 257
+      },
+      "fillsPct": 93
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "calibrate.armedUi",
+    "v": {
+      "formPresent": true,
+      "formText": "Click the first point on the Underlay | Cancel",
+      "hint": "",
+      "cursor": "crosshair"
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "calibrate.lengthFieldPlaceholder",
+    "v": "20' or 10'-6\""
+  },
+  {
+    "vp": "phone",
+    "k": "calibrate.result",
+    "v": {
+      "chip": "1\" = 1'-10\"",
+      "toast": "Drawing Scale 1\" = 1'-10\" on B1"
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "stencil.layout",
+    "v": {
+      "box": {
+        "x": 0,
+        "y": 41,
+        "w": 216,
+        "h": 765
+      },
+      "internalScroll": {
+        "sh": 842,
+        "ch": 765
+      },
+      "coversViewportPct": 56,
+      "blocks": [
+        "C C",
+        "CR CR · Doors",
+        "D D · Doors",
+        "DC DC · Doors",
+        "MD MD",
+        "PB PB",
+        "ACP ACP",
+        "IC IC",
+        "Switch SW",
+        "WAP WAP"
+      ],
+      "unplacedButtons": 10,
+      "figuresArePlaceholders": 10
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "stencil.armedFeedback",
+    "v": {
+      "armedMarkPresent": false,
+      "cursorOverViewport": "auto"
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "drop.camera",
+    "v": {
+      "ok": true,
+      "toast": "Dropped C-1-01",
+      "devices": 5
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "drop.door",
+    "v": {
+      "ok": true,
+      "toast": "Dropped D-1-01",
+      "devices": 6
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "drop.switch",
+    "v": {
+      "ok": true,
+      "toast": "Dropped SW-1-01",
+      "devices": 7
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "devices.labelLegibility",
+    "v": {
+      "deviceBoxPx": {
+        "w": 6,
+        "h": 6
+      },
+      "tagFontPx": 12,
+      "tagText": "C-1-01"
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "notes.frame",
+    "v": {
+      "box": {
+        "x": 301,
+        "y": 325,
+        "w": 70,
+        "h": 83
+      },
+      "font": "\"Segoe UI\", system-ui, sans-serif",
+      "text": "Note: | ."
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "notes.popoverText",
+    "v": "Add Note | Place Marker | Puff | Note 1 | Delete Note"
+  },
+  {
+    "vp": "phone",
+    "k": "layers.palette",
+    "v": {
+      "box": {
+        "x": 141,
+        "y": 45,
+        "w": 204,
+        "h": 333
+      },
+      "onScreen": true,
+      "rows": 12,
+      "internalScroll": {
+        "sh": 331,
+        "ch": 331,
+        "sw": 202,
+        "cw": 202
+      },
+      "text": "LAYERS | Cameras | Doors | Motions | Buttons | ACP | Intercoms | Switches | WAPs | Notes | Markers | Underlay | Shapes"
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "layers.hideCameras",
+    "v": {
+      "pressed": "true",
+      "devicesVisible": 2,
+      "toast": "Hid Cameras · C-1-01 unchanged"
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "more.contents",
+    "v": [
+      {
+        "cls": "popover layers-palette",
+        "text": "LAYERS | Cameras | Doors | Motions | Buttons | ACP | Intercoms | Switches | WAPs | Notes | Markers | Underlay | Shapes"
+      }
+    ]
+  },
+  {
+    "vp": "phone",
+    "k": "trim.picked",
+    "v": {
+      "ok": true,
+      "note": "clicked"
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "trim.hint",
+    "v": "Trim · Click the part of a Shape to throw away · Esc returns to Select"
+  },
+  {
+    "vp": "phone",
+    "k": "trim.pressedState",
+    "v": "true"
+  },
+  {
+    "vp": "phone",
+    "k": "trim.clickResult",
+    "v": {
+      "before": 0,
+      "after": 0,
+      "toast": "Trim · click the part to throw away"
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "callout.textPrompt",
+    "v": {
+      "present": true,
+      "dialogText": "Callout | Free text in the Viewport. This is not a numbered Note. | Text  | Place | Cancel"
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "callout.committed",
+    "v": {
+      "before": 0,
+      "after": 1,
+      "toast": "Placed a Callout"
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "schedule.camera",
+    "v": 1
+  },
+  {
+    "vp": "phone",
+    "k": "schedule.cameraLayout",
+    "v": {
+      "dock": {
+        "x": 6,
+        "y": 46,
+        "w": 379,
+        "h": 758
+      },
+      "deskH": 844,
+      "paper": {
+        "w": 395,
+        "h": 264
+      },
+      "tableOverflowX": {
+        "sw": 352,
+        "cw": 351
+      },
+      "tableFont": "\"Segoe UI\", system-ui, sans-serif 14.08px",
+      "editable": 2,
+      "rows": 1
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "schedule.xlsxOut",
+    "v": "Woodland Library Security Camera Schedule.xlsx"
+  },
+  {
+    "vp": "phone",
+    "k": "schedule.patching",
+    "v": 1
+  },
+  {
+    "vp": "phone",
+    "k": "schedule.patchingLayout",
+    "v": {
+      "sw": 768,
+      "cw": 351,
+      "sh": 530,
+      "ch": 530,
+      "font": "\"Arial Narrow\", Arial, sans-serif"
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "duplicate.dialog",
+    "v": "missing"
+  },
+  {
+    "vp": "phone",
+    "k": "duplicate.result",
+    "v": {
+      "toast": "",
+      "tabs": 4
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "file.popover",
+    "v": {
+      "box": {
+        "x": 12,
+        "y": 45,
+        "w": 280,
+        "h": 218
+      },
+      "onScreen": true,
+      "text": "Woodland Library Security | Rename  | Rename | Save | Issue | Open another"
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "issue.dialog",
+    "v": {
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 844
+      },
+      "scroll": {
+        "sh": 844,
+        "ch": 844
+      },
+      "footer": {
+        "y": 534,
+        "h": 34,
+        "onScreen": true
+      },
+      "text": "Issue | Issue one PDF of this Project’s Sheets. Every page is Arch D. Floor plans and Patching Sheets share that size. | PAGES | Whole issued set | Page range | Advanced | This Issue is 2 Arch D Sheets. | Issue PDF | Cancel"
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "issue.pdf",
+    "v": "Woodland Library Security.pdf"
+  },
+  {
+    "vp": "phone",
+    "k": "issue.pdfPath",
+    "v": "C:\\Users\\icalvo\\Projects\\Plot\\docs\\ui\\audit-2026-09-16\\phone-issued.pdf"
+  },
+  {
+    "vp": "phone",
+    "k": "save.toast",
+    "v": "Saved"
+  },
+  {
+    "vp": "phone",
+    "k": "reload.restored",
+    "v": {
+      "hasProject": 1,
+      "hasSheet": 1,
+      "toast": "Opened",
+      "zoom": 0.333
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "reload.shapesSurvived",
+    "v": 0
+  },
+  {
+    "vp": "phone",
+    "k": "reload.devicesSurvived",
+    "v": 0
+  },
+  {
+    "vp": "phone",
+    "k": "open.dialog",
+    "v": {
+      "text": "Open PLT | Shapes-Audit-1789569133224 · Shape Test.plt | TB-Audit-1789568821139 · Woodland Library Security.plt | Walk-desktop-1789569448213 · Woodland Library Security.plt | Walk-phone-1789569519523 · Woodland Library Security.plt | Cancel",
+      "count": 4
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "reopen.result",
+    "v": {
+      "hasSheet": 1,
+      "toast": "Opened",
+      "shapes": 0,
+      "devices": 0
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "resize.narrow",
+    "v": {
+      "scroll": {
+        "docSW": 242,
+        "docSH": 844,
+        "winW": 242,
+        "winH": 844
+      },
+      "boxes": {
+        ".desk": {
+          "x": 0,
+          "y": 0,
+          "w": 242,
+          "h": 844,
+          "sw": 1344,
+          "sh": 961,
+          "cw": 242,
+          "ch": 844
+        },
+        ".paper": {
+          "x": -52,
+          "y": 97,
+          "w": 1151,
+          "h": 767,
+          "sw": 3456,
+          "sh": 2304,
+          "cw": 3456,
+          "ch": 2304
+        },
+        ".sheet-tools": {
+          "x": 6,
+          "y": 6,
+          "w": 231,
+          "h": 35,
+          "sw": 261,
+          "sh": 33,
+          "cw": 229,
+          "ch": 33
+        },
+        ".viewport-tools": null
+      }
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "resize.back",
+    "v": {
+      "scroll": {
+        "docSW": 390,
+        "docSH": 844,
+        "winW": 390,
+        "winH": 844
+      },
+      "zoom": 0.333
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "keyboard",
+    "v": {
+      "ArrowRight": {
+        "before": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 149
+        },
+        "after": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 189
+        },
+        "changed": true,
+        "toast": ""
+      },
+      "ArrowDown": {
+        "before": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 189
+        },
+        "after": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 189
+        },
+        "changed": false,
+        "toast": ""
+      },
+      "Delete": {
+        "before": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 189
+        },
+        "after": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 189
+        },
+        "changed": false,
+        "toast": ""
+      },
+      "Control+z": {
+        "before": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 189
+        },
+        "after": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 189
+        },
+        "changed": false,
+        "toast": ""
+      },
+      "Control+y": {
+        "before": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 189
+        },
+        "after": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 189
+        },
+        "changed": false,
+        "toast": ""
+      },
+      "Escape": {
+        "before": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 189
+        },
+        "after": {
+          "shapes": 0,
+          "focus": "sheet",
+          "scrollL": 189
+        },
+        "changed": false,
+        "toast": ""
+      }
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "a11y.focusRing",
+    "v": {
+      "outline": "auto 1px rgb(16, 16, 16)",
+      "boxShadow": "none"
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "a11y.contrast",
+    "v": {
+      "tool": {
+        "color": "rgb(255, 255, 255)",
+        "bg": "rgba(255, 255, 255, 0.14)",
+        "fontPx": "11.2px"
+      },
+      "hint": {
+        "color": "rgb(184, 174, 162)",
+        "bg": "rgba(0, 0, 0, 0)",
+        "fontPx": "11.52px"
+      },
+      "toast": null,
+      "tab": {
+        "color": "rgb(197, 202, 211)",
+        "bg": "rgba(18, 16, 14, 0.78)",
+        "fontPx": "11.84px"
+      }
+    }
+  },
+  {
+    "vp": "phone",
+    "k": "pageErrors",
+    "v": []
+  }
+]

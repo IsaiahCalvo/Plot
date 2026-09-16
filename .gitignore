@@ -10,3 +10,8 @@ data/
 Thumbs.db
 .claudehelper/
 prototype/ref/
+
+# Impeccable engine binary is downloaded by npx impeccable install
+.cursor/skills/impeccable/scripts/bin/
+.cursor/hooks/state/
+.impeccable/

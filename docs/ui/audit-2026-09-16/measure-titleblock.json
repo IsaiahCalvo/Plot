@@ -1,0 +1,1356 @@
+[
+  {
+    "k": "view.scroll",
+    "v": {
+      "docSW": 1440,
+      "docSH": 900,
+      "winW": 1440,
+      "winH": 900
+    }
+  },
+  {
+    "k": "view.measure",
+    "v": {
+      "pxPerIn": 35.5,
+      "zoom": 0.3698,
+      "deskScroll": {
+        "left": 279,
+        "top": 336,
+        "sw": 1998,
+        "sh": 1572,
+        "cw": 1440,
+        "ch": 900
+      },
+      "stripIn": {
+        "x": 33.2,
+        "y": 0.55,
+        "w": 2.32,
+        "h": 22.9
+      },
+      "fields": [
+        {
+          "label": "Systems Description value",
+          "sel": ".systems .val",
+          "textIn": {
+            "x": 33.524,
+            "y": 20.35,
+            "w": 0,
+            "h": 2.99
+          },
+          "fontPt": 52.7,
+          "family": "Arial",
+          "weight": "400",
+          "align": "center",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "28.08px",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": ""
+        },
+        {
+          "label": "Systems Description label",
+          "sel": ".systems .lab",
+          "textIn": {
+            "x": 33.3,
+            "y": 20.35,
+            "w": 0.194,
+            "h": 2.99
+          },
+          "fontPt": 34.9,
+          "family": "Arial",
+          "weight": "400",
+          "align": "center",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "18.576px",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "Systems Description"
+        },
+        {
+          "label": "Project name value",
+          "sel": ".proj-name",
+          "textIn": {
+            "x": 33.839,
+            "y": 16.12,
+            "w": 0.292,
+            "h": 3.9
+          },
+          "fontPt": 52.7,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "28.08px",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "Woodland Library Security"
+        },
+        {
+          "label": "Site value",
+          "sel": ".proj-site",
+          "textIn": {
+            "x": 34.171,
+            "y": 16.12,
+            "w": 0,
+            "h": 3.9
+          },
+          "fontPt": 34.9,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "19.264px",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": ""
+        },
+        {
+          "label": "Address value",
+          "sel": ".proj-addr",
+          "textIn": {
+            "x": 34.211,
+            "y": 16.12,
+            "w": 0,
+            "h": 3.9
+          },
+          "fontPt": 46.5,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "24.768px",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": ""
+        },
+        {
+          "label": "Drawing Title value",
+          "sel": ".proj-title",
+          "textIn": {
+            "x": 34.81,
+            "y": 15.9,
+            "w": 0.7,
+            "h": 4.34
+          },
+          "fontPt": 58.4,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "1px solid rgb(17, 17, 17)",
+          "padding": "12.48px 17.28px 12.48px 17.28px",
+          "lineHeight": "30.24px",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "Sheet B1"
+        },
+        {
+          "label": "Company contact",
+          "sel": ".tb-brand .contact",
+          "textIn": {
+            "x": 34.274,
+            "y": 1.255,
+            "w": 0.451,
+            "h": 2.639
+          },
+          "fontPt": 25.7,
+          "family": "Arial",
+          "weight": "700",
+          "align": "center",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "14.44px",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "EASTERN DATACOMM, LLC44 Commerce Way, Hackensack, NJ 0760120"
+        },
+        {
+          "label": "Legal line",
+          "sel": ".tb-brand .legal",
+          "textIn": {
+            "x": 34.795,
+            "y": 0.85,
+            "w": 0.401,
+            "h": 3.45
+          },
+          "fontPt": 23.3,
+          "family": "Arial",
+          "weight": "400",
+          "align": "center",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "12.8427px",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "This drawing is the property of Eastern DataComm. It is loan"
+        },
+        {
+          "label": "REVISION heading",
+          "sel": ".tb-rev .revision",
+          "textIn": {
+            "x": 33.31,
+            "y": 9.178,
+            "w": 0.239,
+            "h": 1.141
+          },
+          "fontPt": 46.5,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "22.9333px",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "REVISION"
+        },
+        {
+          "label": "first meta value (Sheet in Set)",
+          "sel": ".meta-cell .val",
+          "textIn": {
+            "x": 34.244,
+            "y": 21.935,
+            "w": 0.258,
+            "h": 1.424
+          },
+          "fontPt": 46.5,
+          "family": "Arial",
+          "weight": "400",
+          "align": "center",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "24.768px",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "1 of 1"
+        },
+        {
+          "label": "EDIT Systems Description input",
+          "sel": "[data-tb-field=\"systemsDescription\"]",
+          "missing": true
+        },
+        {
+          "label": "EDIT Project name input",
+          "sel": "[data-tb-field=\"projectName\"]",
+          "missing": true
+        },
+        {
+          "label": "EDIT Site input",
+          "sel": "[data-tb-field=\"site\"]",
+          "missing": true
+        },
+        {
+          "label": "EDIT Address input",
+          "sel": "[data-tb-field=\"address\"]",
+          "missing": true
+        },
+        {
+          "label": "EDIT Drawing Title input",
+          "sel": "[data-tb-field=\"drawingTitle\"]",
+          "missing": true
+        },
+        {
+          "label": "EDIT Company address input",
+          "sel": "[data-tb-field=\"companyAddress\"]",
+          "missing": true
+        },
+        {
+          "label": "EDIT Legal input",
+          "sel": "[data-tb-field=\"legalLine\"]",
+          "missing": true
+        },
+        {
+          "label": "EDIT REVISION label",
+          "sel": ".tb-rev-label",
+          "missing": true
+        },
+        {
+          "label": "EDIT revision row1 description",
+          "sel": "[data-tb-rev-row=\"0\"][data-tb-rev-col=\"description\"]",
+          "missing": true
+        },
+        {
+          "label": "EDIT For Record toggle",
+          "sel": ".tb-for-record",
+          "missing": true
+        },
+        {
+          "label": "EDIT first micro-label",
+          "sel": ".tb-field span",
+          "missing": true
+        }
+      ]
+    }
+  },
+  {
+    "k": "edit.measure",
+    "v": {
+      "pxPerIn": 37.9,
+      "zoom": 0.3948,
+      "deskScroll": {
+        "left": 645,
+        "top": 365,
+        "sw": 2085,
+        "sh": 1630,
+        "cw": 1440,
+        "ch": 900
+      },
+      "stripIn": {
+        "x": 33.2,
+        "y": 0.55,
+        "w": 2.32,
+        "h": 22.9
+      },
+      "fields": [
+        {
+          "label": "Systems Description value",
+          "sel": ".systems .val",
+          "textIn": {
+            "x": 33.524,
+            "y": 20.35,
+            "w": 0,
+            "h": 2.99
+          },
+          "fontPt": 49.4,
+          "family": "Arial",
+          "weight": "400",
+          "align": "center",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "28.08px",
+          "visibility": "hidden",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": ""
+        },
+        {
+          "label": "Systems Description label",
+          "sel": ".systems .lab",
+          "textIn": {
+            "x": 33.3,
+            "y": 20.35,
+            "w": 0.194,
+            "h": 2.99
+          },
+          "fontPt": 32.7,
+          "family": "Arial",
+          "weight": "400",
+          "align": "center",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "18.576px",
+          "visibility": "hidden",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "Systems Description"
+        },
+        {
+          "label": "Project name value",
+          "sel": ".proj-name",
+          "textIn": {
+            "x": 33.839,
+            "y": 16.12,
+            "w": 0.292,
+            "h": 3.9
+          },
+          "fontPt": 49.4,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "28.08px",
+          "visibility": "hidden",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "Woodland Library Security"
+        },
+        {
+          "label": "Site value",
+          "sel": ".proj-site",
+          "textIn": {
+            "x": 34.171,
+            "y": 16.12,
+            "w": 0,
+            "h": 3.9
+          },
+          "fontPt": 32.7,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "19.264px",
+          "visibility": "hidden",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": ""
+        },
+        {
+          "label": "Address value",
+          "sel": ".proj-addr",
+          "textIn": {
+            "x": 34.211,
+            "y": 16.12,
+            "w": 0,
+            "h": 3.9
+          },
+          "fontPt": 43.6,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "24.768px",
+          "visibility": "hidden",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": ""
+        },
+        {
+          "label": "Drawing Title value",
+          "sel": ".proj-title",
+          "textIn": {
+            "x": 34.81,
+            "y": 15.9,
+            "w": 0.7,
+            "h": 4.34
+          },
+          "fontPt": 54.7,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "1px solid rgb(17, 17, 17)",
+          "padding": "12.48px 17.28px 12.48px 17.28px",
+          "lineHeight": "30.24px",
+          "visibility": "hidden",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "Sheet B1"
+        },
+        {
+          "label": "Company contact",
+          "sel": ".tb-brand .contact",
+          "textIn": {
+            "x": 34.274,
+            "y": 1.255,
+            "w": 0.451,
+            "h": 2.639
+          },
+          "fontPt": 24.1,
+          "family": "Arial",
+          "weight": "700",
+          "align": "center",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "14.44px",
+          "visibility": "hidden",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "EASTERN DATACOMM, LLC44 Commerce Way, Hackensack, NJ 0760120"
+        },
+        {
+          "label": "Legal line",
+          "sel": ".tb-brand .legal",
+          "textIn": {
+            "x": 34.795,
+            "y": 0.85,
+            "w": 0.401,
+            "h": 3.45
+          },
+          "fontPt": 21.8,
+          "family": "Arial",
+          "weight": "400",
+          "align": "center",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "12.8427px",
+          "visibility": "hidden",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "This drawing is the property of Eastern DataComm. It is loan"
+        },
+        {
+          "label": "REVISION heading",
+          "sel": ".tb-rev .revision",
+          "textIn": {
+            "x": 33.31,
+            "y": 9.178,
+            "w": 0.239,
+            "h": 1.141
+          },
+          "fontPt": 43.6,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "22.9333px",
+          "visibility": "hidden",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "REVISION"
+        },
+        {
+          "label": "first meta value (Sheet in Set)",
+          "sel": ".meta-cell .val",
+          "textIn": {
+            "x": 34.244,
+            "y": 21.935,
+            "w": 0.258,
+            "h": 1.424
+          },
+          "fontPt": 43.6,
+          "family": "Arial",
+          "weight": "400",
+          "align": "center",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "24.768px",
+          "visibility": "hidden",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "1 of 1"
+        },
+        {
+          "label": "EDIT Systems Description input",
+          "sel": "[data-tb-field=\"systemsDescription\"]",
+          "textIn": {
+            "x": 33.404,
+            "y": 20.33,
+            "w": 0.217,
+            "h": 3.04
+          },
+          "fontPt": 25.5,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(0, 0, 0)",
+          "bg": "rgb(255, 251, 232)",
+          "border": "1px solid rgb(138, 168, 196)",
+          "padding": "1.92px 3.84px 1.92px 3.84px",
+          "lineHeight": "normal",
+          "visibility": "visible",
+          "overflow": "clip",
+          "textOverflow": "ellipsis",
+          "text": ""
+        },
+        {
+          "label": "EDIT Project name input",
+          "sel": "[data-tb-field=\"projectName\"]",
+          "textIn": {
+            "x": 33.444,
+            "y": 16.06,
+            "w": 0.217,
+            "h": 4.03
+          },
+          "fontPt": 25.5,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(0, 0, 0)",
+          "bg": "rgb(255, 251, 232)",
+          "border": "1px solid rgb(138, 168, 196)",
+          "padding": "1.92px 3.84px 1.92px 3.84px",
+          "lineHeight": "normal",
+          "visibility": "visible",
+          "overflow": "clip",
+          "textOverflow": "ellipsis",
+          "text": "Woodland Library Security"
+        },
+        {
+          "label": "EDIT Site input",
+          "sel": "[data-tb-field=\"site\"]",
+          "textIn": {
+            "x": 33.884,
+            "y": 16.06,
+            "w": 0.217,
+            "h": 4.03
+          },
+          "fontPt": 25.5,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(0, 0, 0)",
+          "bg": "rgb(255, 251, 232)",
+          "border": "1px solid rgb(138, 168, 196)",
+          "padding": "1.92px 3.84px 1.92px 3.84px",
+          "lineHeight": "normal",
+          "visibility": "visible",
+          "overflow": "clip",
+          "textOverflow": "ellipsis",
+          "text": ""
+        },
+        {
+          "label": "EDIT Address input",
+          "sel": "[data-tb-field=\"address\"]",
+          "textIn": {
+            "x": 34.284,
+            "y": 16.06,
+            "w": 0.217,
+            "h": 4.03
+          },
+          "fontPt": 25.5,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(0, 0, 0)",
+          "bg": "rgb(255, 251, 232)",
+          "border": "1px solid rgb(138, 168, 196)",
+          "padding": "1.92px 3.84px 1.92px 3.84px",
+          "lineHeight": "normal",
+          "visibility": "visible",
+          "overflow": "clip",
+          "textOverflow": "ellipsis",
+          "text": ""
+        },
+        {
+          "label": "EDIT Drawing Title input",
+          "sel": "[data-tb-field=\"drawingTitle\"]",
+          "textIn": {
+            "x": 35.024,
+            "y": 16.02,
+            "w": 0.217,
+            "h": 4.11
+          },
+          "fontPt": 25.5,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(0, 0, 0)",
+          "bg": "rgb(255, 251, 232)",
+          "border": "1px solid rgb(138, 168, 196)",
+          "padding": "1.92px 3.84px 1.92px 3.84px",
+          "lineHeight": "normal",
+          "visibility": "visible",
+          "overflow": "clip",
+          "textOverflow": "ellipsis",
+          "text": "Sheet B1"
+        },
+        {
+          "label": "EDIT Company address input",
+          "sel": "[data-tb-field=\"companyAddress\"]",
+          "textIn": {
+            "x": 34.104,
+            "y": 0.67,
+            "w": 0.217,
+            "h": 3.81
+          },
+          "fontPt": 25.5,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(0, 0, 0)",
+          "bg": "rgb(255, 251, 232)",
+          "border": "1px solid rgb(138, 168, 196)",
+          "padding": "1.92px 3.84px 1.92px 3.84px",
+          "lineHeight": "normal",
+          "visibility": "visible",
+          "overflow": "clip",
+          "textOverflow": "ellipsis",
+          "text": "44 Commerce Way, Hackensack, NJ 07601"
+        },
+        {
+          "label": "EDIT Legal input",
+          "sel": "[data-tb-field=\"legalLine\"]",
+          "textIn": {
+            "x": 34.944,
+            "y": 0.67,
+            "w": 0.217,
+            "h": 3.81
+          },
+          "fontPt": 25.5,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(0, 0, 0)",
+          "bg": "rgb(255, 251, 232)",
+          "border": "1px solid rgb(138, 168, 196)",
+          "padding": "1.92px 3.84px 1.92px 3.84px",
+          "lineHeight": "normal",
+          "visibility": "visible",
+          "overflow": "clip",
+          "textOverflow": "ellipsis",
+          "text": "This drawing is the property of Eastern DataComm. It is loan"
+        },
+        {
+          "label": "EDIT REVISION label",
+          "sel": ".tb-rev-label",
+          "textIn": {
+            "x": 33.32,
+            "y": 9.671,
+            "w": 0.156,
+            "h": 0.669
+          },
+          "fontPt": 25.5,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "normal",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "REVISION"
+        },
+        {
+          "label": "EDIT revision row1 description",
+          "sel": "[data-tb-rev-row=\"0\"][data-tb-rev-col=\"description\"]",
+          "textIn": {
+            "x": 34,
+            "y": 5.46,
+            "w": 0.28,
+            "h": 3.38
+          },
+          "fontPt": 25.5,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(0, 0, 0)",
+          "bg": "rgb(255, 251, 232)",
+          "border": "1px solid rgb(138, 168, 196)",
+          "padding": "1.92px 3.84px 1.92px 3.84px",
+          "lineHeight": "normal",
+          "visibility": "visible",
+          "overflow": "clip",
+          "textOverflow": "ellipsis",
+          "text": ""
+        },
+        {
+          "label": "EDIT For Record toggle",
+          "sel": ".tb-for-record",
+          "textIn": {
+            "x": 33.28,
+            "y": 7.34,
+            "w": 0.226,
+            "h": 1.55
+          },
+          "fontPt": 21.9,
+          "family": "Arial",
+          "weight": "700",
+          "align": "center",
+          "color": "rgb(200, 200, 200)",
+          "bg": "rgb(255, 255, 255)",
+          "border": "1px solid rgb(196, 18, 18)",
+          "padding": "3.84px 5.76px 3.84px 5.76px",
+          "lineHeight": "normal",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": ""
+        },
+        {
+          "label": "EDIT first micro-label",
+          "sel": ".tb-field span",
+          "textIn": {
+            "x": 33.28,
+            "y": 22.55,
+            "w": 0.104,
+            "h": 0.82
+          },
+          "fontPt": 16.4,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(68, 68, 68)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(68, 68, 68)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "normal",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "Systems Description"
+        }
+      ]
+    }
+  },
+  {
+    "k": "edit.toast",
+    "v": "Sheet B1"
+  },
+  {
+    "k": "edit.focusedElement",
+    "v": "DIV"
+  },
+  {
+    "k": "dblclickOut.stillEditing",
+    "v": {
+      "before": true,
+      "after": true
+    }
+  },
+  {
+    "k": "dblclickOnPaperOutsideStrip.stillEditing",
+    "v": true
+  },
+  {
+    "k": "focusAfterOutsideDblclick",
+    "v": "titleBlock"
+  },
+  {
+    "k": "typing.viewTextWhileTyping",
+    "v": "Sheet B1"
+  },
+  {
+    "k": "typing.toast",
+    "v": ""
+  },
+  {
+    "k": "typing.toastAfterPause",
+    "v": ""
+  },
+  {
+    "k": "typed.measure",
+    "v": {
+      "drawingTitleInput": {
+        "label": "EDIT Drawing Title input",
+        "sel": "[data-tb-field=\"drawingTitle\"]",
+        "textIn": {
+          "x": 35.024,
+          "y": 16.02,
+          "w": 0.217,
+          "h": 4.11
+        },
+        "fontPt": 25.5,
+        "family": "Arial",
+        "weight": "400",
+        "align": "start",
+        "color": "rgb(0, 0, 0)",
+        "bg": "rgb(255, 251, 232)",
+        "border": "1px solid rgb(138, 168, 196)",
+        "padding": "1.92px 3.84px 1.92px 3.84px",
+        "lineHeight": "normal",
+        "visibility": "visible",
+        "overflow": "clip",
+        "textOverflow": "ellipsis",
+        "text": "FIRST FLOOR SECURITY PLAN"
+      }
+    }
+  },
+  {
+    "k": "escape.focus",
+    "v": "sheet"
+  },
+  {
+    "k": "escape.cameraZoomBackToSheet",
+    "v": 0.3948
+  },
+  {
+    "k": "afterEscape.measure",
+    "v": {
+      "pxPerIn": 37.9,
+      "zoom": 0.3948,
+      "deskScroll": {
+        "left": 645,
+        "top": 365,
+        "sw": 2085,
+        "sh": 1630,
+        "cw": 1440,
+        "ch": 900
+      },
+      "stripIn": {
+        "x": 33.2,
+        "y": 0.55,
+        "w": 2.32,
+        "h": 22.9
+      },
+      "fields": [
+        {
+          "label": "Systems Description value",
+          "sel": ".systems .val",
+          "textIn": {
+            "x": 33.524,
+            "y": 20.35,
+            "w": 0,
+            "h": 2.99
+          },
+          "fontPt": 49.4,
+          "family": "Arial",
+          "weight": "400",
+          "align": "center",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "28.08px",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": ""
+        },
+        {
+          "label": "Systems Description label",
+          "sel": ".systems .lab",
+          "textIn": {
+            "x": 33.3,
+            "y": 20.35,
+            "w": 0.194,
+            "h": 2.99
+          },
+          "fontPt": 32.7,
+          "family": "Arial",
+          "weight": "400",
+          "align": "center",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "18.576px",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "Systems Description"
+        },
+        {
+          "label": "Project name value",
+          "sel": ".proj-name",
+          "textIn": {
+            "x": 33.739,
+            "y": 16.12,
+            "w": 0.292,
+            "h": 3.9
+          },
+          "fontPt": 49.4,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "28.08px",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "Woodland Library Security"
+        },
+        {
+          "label": "Site value",
+          "sel": ".proj-site",
+          "textIn": {
+            "x": 34.071,
+            "y": 16.12,
+            "w": 0,
+            "h": 3.9
+          },
+          "fontPt": 32.7,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "19.264px",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": ""
+        },
+        {
+          "label": "Address value",
+          "sel": ".proj-addr",
+          "textIn": {
+            "x": 34.111,
+            "y": 16.12,
+            "w": 0,
+            "h": 3.9
+          },
+          "fontPt": 43.6,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "24.768px",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": ""
+        },
+        {
+          "label": "Drawing Title value",
+          "sel": ".proj-title",
+          "textIn": {
+            "x": 34.61,
+            "y": 15.9,
+            "w": 0.9,
+            "h": 4.34
+          },
+          "fontPt": 54.7,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "1px solid rgb(17, 17, 17)",
+          "padding": "12.48px 17.28px 12.48px 17.28px",
+          "lineHeight": "30.24px",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "FIRST FLOOR SECURITY PLAN"
+        },
+        {
+          "label": "Company contact",
+          "sel": ".tb-brand .contact",
+          "textIn": {
+            "x": 34.274,
+            "y": 1.255,
+            "w": 0.451,
+            "h": 2.639
+          },
+          "fontPt": 24.1,
+          "family": "Arial",
+          "weight": "700",
+          "align": "center",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "14.44px",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "EASTERN DATACOMM, LLC44 Commerce Way, Hackensack, NJ 0760120"
+        },
+        {
+          "label": "Legal line",
+          "sel": ".tb-brand .legal",
+          "textIn": {
+            "x": 34.795,
+            "y": 0.85,
+            "w": 0.401,
+            "h": 3.45
+          },
+          "fontPt": 21.8,
+          "family": "Arial",
+          "weight": "400",
+          "align": "center",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "12.8427px",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "This drawing is the property of Eastern DataComm. It is loan"
+        },
+        {
+          "label": "REVISION heading",
+          "sel": ".tb-rev .revision",
+          "textIn": {
+            "x": 33.31,
+            "y": 9.178,
+            "w": 0.239,
+            "h": 1.141
+          },
+          "fontPt": 43.6,
+          "family": "Arial",
+          "weight": "400",
+          "align": "start",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "22.9333px",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "REVISION"
+        },
+        {
+          "label": "first meta value (Sheet in Set)",
+          "sel": ".meta-cell .val",
+          "textIn": {
+            "x": 34.244,
+            "y": 21.935,
+            "w": 0.258,
+            "h": 1.424
+          },
+          "fontPt": 43.6,
+          "family": "Arial",
+          "weight": "400",
+          "align": "center",
+          "color": "rgb(17, 17, 17)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "border": "0px none rgb(17, 17, 17)",
+          "padding": "0px 0px 0px 0px",
+          "lineHeight": "24.768px",
+          "visibility": "visible",
+          "overflow": "visible",
+          "textOverflow": "clip",
+          "text": "1 of 1"
+        },
+        {
+          "label": "EDIT Systems Description input",
+          "sel": "[data-tb-field=\"systemsDescription\"]",
+          "missing": true
+        },
+        {
+          "label": "EDIT Project name input",
+          "sel": "[data-tb-field=\"projectName\"]",
+          "missing": true
+        },
+        {
+          "label": "EDIT Site input",
+          "sel": "[data-tb-field=\"site\"]",
+          "missing": true
+        },
+        {
+          "label": "EDIT Address input",
+          "sel": "[data-tb-field=\"address\"]",
+          "missing": true
+        },
+        {
+          "label": "EDIT Drawing Title input",
+          "sel": "[data-tb-field=\"drawingTitle\"]",
+          "missing": true
+        },
+        {
+          "label": "EDIT Company address input",
+          "sel": "[data-tb-field=\"companyAddress\"]",
+          "missing": true
+        },
+        {
+          "label": "EDIT Legal input",
+          "sel": "[data-tb-field=\"legalLine\"]",
+          "missing": true
+        },
+        {
+          "label": "EDIT REVISION label",
+          "sel": ".tb-rev-label",
+          "missing": true
+        },
+        {
+          "label": "EDIT revision row1 description",
+          "sel": "[data-tb-rev-row=\"0\"][data-tb-rev-col=\"description\"]",
+          "missing": true
+        },
+        {
+          "label": "EDIT For Record toggle",
+          "sel": ".tb-for-record",
+          "missing": true
+        },
+        {
+          "label": "EDIT first micro-label",
+          "sel": ".tb-field span",
+          "missing": true
+        }
+      ]
+    }
+  },
+  {
+    "k": "longValue.inputScrollVsClient",
+    "v": {
+      "scrollWidth": 537,
+      "clientWidth": 290
+    }
+  },
+  {
+    "k": "longValue.viewOverflow",
+    "v": {
+      "scrollWidth": 287,
+      "clientWidth": 287,
+      "parentSW": 306,
+      "parentCW": 306,
+      "text": "ACCESS CONTROL, VIDEO SURVEILLANCE AND INTRUSION DETECTION SYSTEM"
+    }
+  },
+  {
+    "k": "tabOrder",
+    "v": [
+      "projectName",
+      "site",
+      "address",
+      "drawingTitle",
+      "tb-for-record ",
+      "number",
+      "date",
+      "description",
+      "by",
+      "number"
+    ]
+  },
+  {
+    "k": "disabledFields",
+    "v": [
+      {
+        "v": "ACCESS CONTROL, VIDEO SU",
+        "disabled": false,
+        "label": "Systems Description",
+        "bg": "rgb(255, 251, 232)",
+        "color": "rgb(0, 0, 0)",
+        "cursor": "text"
+      },
+      {
+        "v": "1 of 1",
+        "disabled": true,
+        "label": "Sheet in Set",
+        "bg": "rgb(255, 251, 232)",
+        "color": "rgb(84, 84, 84)",
+        "cursor": "default"
+      },
+      {
+        "v": "B1",
+        "disabled": true,
+        "label": "Drawing Number",
+        "bg": "rgb(255, 251, 232)",
+        "color": "rgb(84, 84, 84)",
+        "cursor": "default"
+      },
+      {
+        "v": "Arch D",
+        "disabled": true,
+        "label": "Drawing Size",
+        "bg": "rgb(255, 251, 232)",
+        "color": "rgb(84, 84, 84)",
+        "cursor": "default"
+      },
+      {
+        "v": "None",
+        "disabled": true,
+        "label": "Drawing Scale",
+        "bg": "rgb(255, 251, 232)",
+        "color": "rgb(84, 84, 84)",
+        "cursor": "default"
+      },
+      {
+        "v": "Woodland Library Securit",
+        "disabled": false,
+        "label": "Project",
+        "bg": "rgb(255, 251, 232)",
+        "color": "rgb(0, 0, 0)",
+        "cursor": "text"
+      },
+      {
+        "v": "",
+        "disabled": false,
+        "label": "Site",
+        "bg": "rgb(255, 251, 232)",
+        "color": "rgb(0, 0, 0)",
+        "cursor": "text"
+      },
+      {
+        "v": "",
+        "disabled": false,
+        "label": "Address",
+        "bg": "rgb(255, 251, 232)",
+        "color": "rgb(0, 0, 0)",
+        "cursor": "text"
+      },
+      {
+        "v": "FIRST FLOOR SECURITY PLA",
+        "disabled": false,
+        "label": "Drawing Title",
+        "bg": "rgb(255, 251, 232)",
+        "color": "rgb(0, 0, 0)",
+        "cursor": "text"
+      },
+      {
+        "v": "44 Commerce Way, Hackens",
+        "disabled": false,
+        "label": "Address",
+        "bg": "rgb(255, 251, 232)",
+        "color": "rgb(0, 0, 0)",
+        "cursor": "text"
+      },
+      {
+        "v": "201-457-3311",
+        "disabled": false,
+        "label": "Phone",
+        "bg": "rgb(255, 251, 232)",
+        "color": "rgb(0, 0, 0)",
+        "cursor": "text"
+      },
+      {
+        "v": "easterndatacomm.com",
+        "disabled": false,
+        "label": "Site",
+        "bg": "rgb(255, 251, 232)",
+        "color": "rgb(0, 0, 0)",
+        "cursor": "text"
+      },
+      {
+        "v": "This drawing is the prop",
+        "disabled": false,
+        "label": "Legal",
+        "bg": "rgb(255, 251, 232)",
+        "color": "rgb(0, 0, 0)",
+        "cursor": "text"
+      }
+    ]
+  },
+  {
+    "k": "rotation",
+    "v": {
+      "innerTransform": "matrix(0, -1, 1, 0, -1099.2, -111.359)",
+      "editTransform": "matrix(0, -1, 1, 0, -1099.2, -111.359)"
+    }
+  },
+  {
+    "k": "pageErrors",
+    "v": []
+  }
+]
