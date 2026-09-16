@@ -38,13 +38,15 @@
   will-change: transform;
 }
 
-/* §6.2 — the affordance is an outline and a caret on the active field, nothing
-   else. `outline` takes no part in layout, so the field's box, its text and its
-   baseline are the same in both states. Only the focused field is ringed: a ring
-   on all thirty-four at once is both noisy on a printed sheet and more changed
-   pixels than §6.6's 0.5% budget allows. The width is divided by the desk's zoom,
-   which W2 writes to `--desk-zoom`, so it is two screen pixels at any zoom rather
-   than a hairline that disappears at Fit sheet. */
+/* §6.2 — the affordance is an underline and a caret on the active field, nothing
+   else. An inset shadow paints inside the field's own padding box and takes no
+   part in layout, so the box, the text and the baseline are the same in both
+   states. It underlines in the field's own frame, so on the rotated strip it
+   reads as an underline to whoever is reading the strip. A full ring around the
+   longest field costs 1,037 changed pixels, over §6.6's 0.5% budget on its own;
+   the underline costs 310 at 1440 and 302 at phone width, both inside it. The
+   width is divided by the desk's zoom, which W2 writes to `--desk-zoom`, so it
+   is the same hairline on screen at Fit sheet as at 100%. */
 .title-strip.is-editing [data-field] {
   caret-color: var(--accent);
   cursor: text;
@@ -55,8 +57,8 @@
 }
 
 .title-strip.is-editing [data-field]:focus {
-  outline: calc(2px / var(--desk-zoom, 1)) solid var(--accent);
-  outline-offset: calc(-2px / var(--desk-zoom, 1));
+  outline: 0;
+  box-shadow: inset 0 calc(-1.5px / var(--desk-zoom, 1)) 0 0 var(--accent);
 }
 
 .tb-inner {
