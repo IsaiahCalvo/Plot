@@ -1,0 +1,327 @@
+import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
+
+/**
+ * Undo/redo over `PlotDocument` snapshots.
+ *
+ * The model is Survey's, described in `docs/research/survey-draw-and-scroll.md`
+ * §9: one field on the write call decides whether that write is a checkpoint.
+ *
+ * - `"skip"`   — write the document, create no checkpoint. Live drag frames use
+ *                this, so a 400-frame resize does not fill the stack.
+ * - `"normal"` — write the document and push one checkpoint. The pointerup
+ *                commit uses this.
+ *
+ * The past stack holds documents *at checkpoint boundaries*, which is what
+ * makes `"skip"` correct rather than merely cheap: undoing after a drag returns
+ * the last checkpoint, and that is the pre-gesture document even though the
+ * skipped frames wrote over the live one in between. One gesture, one Ctrl+Z.
+ */
+export type CheckpointPolicy = "normal" | "skip";
+
+/** docs/ui/design-spec-v2.md §8. Documents are small; 50 is plenty. */
+export const HISTORY_LIMIT = 50;
+
+/** The label the toolbar reads out: *Undo Move Device C-1-04*. */
+export type Checkpoint = {
+  label: string;
+  document: PlotDocument;
+};
+
+export type HistoryDepth = { past: number; future: number };
+
+export type PlotHistory = {
+  /** Start a fresh timeline. Called on open, create, and close. */
+  reset(document: PlotDocument | null): void;
+  /** Record a checkpoint for a document that has already been written. */
+  checkpoint(input: { document: PlotDocument; label: string; policy?: CheckpointPolicy }): void;
+  undo(): Checkpoint | null;
+  redo(): Checkpoint | null;
+  canUndo(): boolean;
+  canRedo(): boolean;
+  /** The label of the step `undo()` would take back, for the tooltip. */
+  undoLabel(): string | null;
+  /** The label of the step `redo()` would put back, for the tooltip. */
+  redoLabel(): string | null;
+  depth(): HistoryDepth;
+  /** Fires whenever `canUndo`, `canRedo` or either label changes. */
+  onChange(listener: () => void): () => void;
+};
+
+export function createHistory(options: { limit?: number } = {}): PlotHistory {
+  const limit = Math.max(1, options.limit ?? HISTORY_LIMIT);
+  let past: Checkpoint[] = [];
+  let future: Checkpoint[] = [];
+  const listeners = new Set<() => void>();
+
+  const announce = (): void => {
+    for (const listener of listeners) {
+      listener();
+    }
+  };
+
+  return {
+    reset(document) {
+      past = document ? [{ label: "Open", document }] : [];
+      future = [];
+      announce();
+    },
+
+    checkpoint({ document, label, policy = "normal" }) {
+      if (policy === "skip") {
+        return;
+      }
+      future = [];
+      past.push({ label, document });
+      // The stack holds `limit` undoable steps plus the state they rewind to,
+      // so the floor walks forward once he is past the cap.
+      while (past.length > limit + 1) {
+        past.shift();
+      }
+      announce();
+    },
+
+    undo() {
+      if (past.length < 2) {
+        return null;
+      }
+      const undone = past.pop()!;
+      future.unshift(undone);
+      announce();
+      return { label: undone.label, document: past[past.length - 1]!.document };
+    },
+
+    redo() {
+      const redone = future.shift();
+      if (!redone) {
+        return null;
+      }
+      past.push(redone);
+      announce();
+      return redone;
+    },
+
+    canUndo() {
+      return past.length >= 2;
+    },
+
+    canRedo() {
+      return future.length > 0;
+    },
+
+    undoLabel() {
+      return past.length >= 2 ? past[past.length - 1]!.label : null;
+    },
+
+    redoLabel() {
+      return future[0]?.label ?? null;
+    },
+
+    depth() {
+      return { past: Math.max(0, past.length - 1), future: future.length };
+    },
+
+    onChange(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+/**
+ * Apply an action and record it in one call, so no call site can write the
+ * document and forget the checkpoint.
+ */
+export function applyWithHistory(input: {
+  history: PlotHistory;
+  document: PlotDocument;
+  action: PlotAction;
+  label: string;
+  policy?: CheckpointPolicy;
+  now?: Date;
+}): PlotDocument {
+  const next = applyAction({ document: input.document, action: input.action, now: input.now });
+  input.history.checkpoint({ document: next, label: input.label, policy: input.policy });
+  return next;
+}
+
+/**
+ * Run several actions as one checkpoint, so a mixed-kind delete is one Ctrl+Z
+ * rather than one per kind. §8.
+ */
+export function applyBatchWithHistory(input: {
+  history: PlotHistory;
+  document: PlotDocument;
+  actions: readonly PlotAction[];
+  label: string;
+  policy?: CheckpointPolicy;
+  now?: Date;
+}): PlotDocument {
+  let next = input.document;
+  for (const action of input.actions) {
+    next = applyAction({ document: next, action, now: input.now });
+  }
+  input.history.checkpoint({ document: next, label: input.label, policy: input.policy });
+  return next;
+}
+
+/**
+ * What each action is called when the toolbar reads the step back to him:
+ * *Undo Move Notes frame*. §8 — he should never have to guess what Ctrl+Z will
+ * take back.
+ *
+ * An action mapped to `null` is not a step in the timeline: it changes what is
+ * selected, what is on screen, or what has been written to disk, and none of
+ * those are things a contractor means when he presses Ctrl+Z.
+ */
+const LABELS: Record<string, string | null> = {
+  // Not steps: selection, view state, and IO.
+  clearSelection: null,
+  selectItems: null,
+  selectWindow: null,
+  selectCrossing: null,
+  selectLasso: null,
+  selectMarker: null,
+  selectNote: null,
+  openSchedule: null,
+  closeSchedule: null,
+  setLastOpenSheet: null,
+  exportSchedule: null,
+  issueSet: null,
+  setPatchingTableStyle: null,
+
+  // Sheets and the Project.
+  renameProject: "Rename Project",
+  createSheet: "Add Sheet",
+  duplicateSheet: "Duplicate Sheet",
+  setSheetBuildingFloor: "Change building floor",
+  resizeSheetByRatio: "Resize everything by ratio",
+  buildPatchingSchedule: "Build the Patching Schedule",
+
+  // Devices and the Stencil.
+  dropDevice: "Place Device",
+  createUnplacedDevice: "Add Unplaced Device",
+  deleteDevice: "Delete Device",
+  resizeDevice: "Resize Device",
+  resizeBlockOnSheet: "Resize Block on this Sheet",
+
+  // Shapes.
+  drawLine: "Draw Line",
+  drawArrow: "Draw Arrow",
+  drawPolyline: "Draw Polyline",
+  drawArc: "Draw Arc",
+  drawRectangle: "Draw Rectangle",
+  drawCircle: "Draw Circle",
+  drawPolygon: "Draw Polygon",
+  drawCloud: "Draw Cloud",
+  drawPen: "Draw Pen",
+  drawFreehand: "Draw Freehand",
+  drawText: "Add Text box",
+  drawCallout: "Add Callout",
+  dropTestShape: "Add Shape",
+  editShapeText: "Edit text",
+  setShapeStroke: "Change Stroke",
+  bendShape: "Bend Shape",
+  eraseAt: "Erase",
+  partialErase: "Carve Pen",
+  trimAt: "Trim",
+  trimShape: "Trim",
+  groupSelection: "Group",
+  ungroupSelection: "Ungroup",
+  deleteSelection: "Delete the selection",
+
+  // Notes and Markers.
+  addNotes: "Place Notes frame",
+  addNoteItem: "Add note",
+  editNote: "Edit note",
+  deleteNote: "Delete note",
+  moveNotes: "Move Notes frame",
+  resizeNotes: "Resize Notes frame",
+  addMarker: "Place Marker",
+  deleteMarker: "Delete Marker",
+  retargetMarker: "Retarget Marker",
+  setMarkerPuff: "Puff Marker",
+
+  // Layers.
+  setSheetLayerHidden: "Show or hide a Layer",
+  setSheetLayerLocked: "Lock or unlock a Layer",
+
+  // Underlay and scale.
+  placeUnderlay: "Place Underlay",
+  nudgeUnderlay: "Nudge Underlay",
+  calibrateDrawingScale: "Set Drawing Scale",
+
+  // Title block.
+  editTitleBlockField: "Edit the title block",
+  revision: "Edit a revision row",
+  forRecord: "Toggle For Record",
+
+  // Schedules.
+  applyScheduleExcel: "Import schedule rows",
+  applyPatchingExcel: "Import Patching rows",
+  editScheduleField: "Edit a schedule cell",
+  editPatchingField: "Edit a Patching cell",
+};
+
+/** A plain-English name for the step, or `null` when it is not a step at all. */
+export function historyLabel(action: PlotAction): string | null {
+  const known = LABELS[action.type];
+  if (known !== undefined) {
+    return known;
+  }
+  // A new action is undoable by default, named from its own type, so adding one
+  // cannot silently fall out of the timeline.
+  return action.type.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (first) => first.toUpperCase());
+}
+
+const UNDO_KEY = "z";
+const REDO_KEY = "y";
+
+/**
+ * The parts of a keyboard event these predicates read. A real `KeyboardEvent`
+ * satisfies it, and the tests can build one without a DOM.
+ */
+export type ModifierKeyEvent = {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+};
+
+/** Ctrl/Cmd+Z. */
+export function isUndoKeyEvent(event: ModifierKeyEvent): boolean {
+  return (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === UNDO_KEY;
+}
+
+/** Ctrl/Cmd+Shift+Z, and Ctrl+Y because that is Visio's. */
+export function isRedoKeyEvent(event: ModifierKeyEvent): boolean {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+    return false;
+  }
+  const key = event.key.toLowerCase();
+  return (event.shiftKey && key === UNDO_KEY) || (!event.shiftKey && key === REDO_KEY);
+}
+
+const CONTENTEDITABLE = "[contenteditable]:not([contenteditable='false'])";
+
+/**
+ * Inside a field, Ctrl+Z is the browser's text undo until he leaves it. §8.
+ * A title-block field is `contenteditable`, not an `<input>`, so the tag check
+ * alone is not enough. Duck-typed so it runs under the `node` test environment.
+ */
+export function isTextEntryTarget(target: unknown): boolean {
+  if (!target || typeof target !== "object") {
+    return false;
+  }
+  const element = target as { tagName?: unknown; closest?: unknown };
+  const tag = typeof element.tagName === "string" ? element.tagName.toUpperCase() : "";
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+    return true;
+  }
+  if (typeof element.closest !== "function") {
+    return false;
+  }
+  return (element.closest as (selector: string) => unknown).call(target, CONTENTEDITABLE) !== null;
+}

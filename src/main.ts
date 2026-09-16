@@ -1,5 +1,13 @@
 import { isLayerHidden } from "./document/layers.ts";
 import {
+  createHistory,
+  historyLabel,
+  isRedoKeyEvent,
+  isTextEntryTarget,
+  isUndoKeyEvent,
+  type CheckpointPolicy,
+} from "./document/history.ts";
+import {
   applyAction,
   createProject,
   PatchingClashError,
@@ -164,6 +172,37 @@ let fieldSaveTimer: number | undefined;
 let statusClearTimer: number | undefined;
 let persistChain: Promise<unknown> = Promise.resolve();
 
+const history = createHistory();
+
+/**
+ * The one door every document write goes through. It applies the action and
+ * records the checkpoint together, so no call site can write the document and
+ * forget the undo step.
+ *
+ * `policy: "skip"` is for live drag frames — the document is written, no
+ * checkpoint is pushed, and the pointerup commit is the single step. §8.
+ */
+function applyTracked(input: {
+  document: PlotDocument;
+  action: PlotAction;
+  now?: Date;
+  policy?: CheckpointPolicy;
+  label?: string;
+}): PlotDocument {
+  const next = applyAction({ document: input.document, action: input.action, now: input.now });
+  const label = input.label ?? historyLabel(input.action);
+  history.checkpoint({
+    document: next,
+    label: label ?? input.action.type,
+    // An action with no label is not a step: selection, view state, or IO.
+    policy: label === null ? "skip" : (input.policy ?? "normal"),
+  });
+  return next;
+}
+
+/** Exposed so W1's toolbar can bind Undo and Redo without importing main.ts. */
+export const documentHistory = history;
+
 function readSession(): { jobFolder?: string; openPath?: string; selectedSheetId?: string } {
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
@@ -236,7 +275,7 @@ function openSheet(id: string): void {
   state.focus = "sheet";
   closeChromeMenus();
   if (state.document?.scheduleView) {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "closeSchedule" },
     });
@@ -431,7 +470,7 @@ function bind(): void {
         const styleKeys = ["typePt", "rowHeightIn", "cellPaddingIn", "marginIn", "headerIn", "footerIn"] as const;
         if (state.document && styleKeys.some((key) => key in patch)) {
           try {
-            state.document = applyAction({
+            state.document = applyTracked({
               document: state.document,
               action: { type: "setPatchingTableStyle", style: styleFromPrompt(state.printPrompt) },
             });
@@ -945,7 +984,7 @@ async function confirmPrint(): Promise<void> {
   try {
     state.busy = true;
     render();
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "setPatchingTableStyle", style: styleFromPrompt(prompt) },
     });
@@ -953,7 +992,7 @@ async function confirmPrint(): Promise<void> {
       ...prompt,
       pageCount: state.document ? printPromptFrom(state.document).pageCount : prompt.pageCount,
     });
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "issueSet", scope },
     });
@@ -1013,7 +1052,7 @@ async function editField(field: string, value: string): Promise<void> {
   const edit: TitleBlockEdit = { field, value } as Extract<TitleBlockEdit, { field: TitleBlockTextField }>;
   window.clearTimeout(fieldSaveTimer);
   if (state.document) {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "editTitleBlockField", sheetId: state.selectedSheetId, edit },
     });
@@ -1031,7 +1070,7 @@ async function editRevision(row: number, column: string, value: string): Promise
   if (column !== "number" && column !== "date" && column !== "description" && column !== "by") {
     return;
   }
-  state.document = applyAction({
+  state.document = applyTracked({
     document: state.document,
     action: {
       type: "editTitleBlockField",
@@ -1050,7 +1089,7 @@ async function editForRecord(value: boolean): Promise<void> {
   if (!state.selectedSheetId || !state.document) {
     return;
   }
-  state.document = applyAction({
+  state.document = applyTracked({
     document: state.document,
     action: { type: "editTitleBlockField", sheetId: state.selectedSheetId, edit: { field: "forRecord", value } },
   });
@@ -1072,7 +1111,7 @@ async function placeUnderlay(file: File): Promise<void> {
     const before = findSheet(state.document, state.selectedSheetId);
     const paper = before ? { ...before.template.paper } : null;
     const titleBlock = before?.titleBlock;
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "placeUnderlay", sheetId: state.selectedSheetId, ...source },
     });
@@ -1099,7 +1138,7 @@ async function nudgeUnderlay(xIn: number, yIn: number): Promise<void> {
   }
   const before = findSheet(state.document, state.selectedSheetId);
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "nudgeUnderlay", sheetId: state.selectedSheetId, xIn, yIn },
     });
@@ -1128,7 +1167,7 @@ async function calibrateDrawingScale(input: CalibrateDrawingScaleInput): Promise
   }
   const before = findSheet(state.document, state.selectedSheetId);
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "calibrateDrawingScale", sheetId: state.selectedSheetId, ...input },
     });
@@ -1210,7 +1249,7 @@ async function confirmDuplicate(): Promise<void> {
   state.busy = true;
   render();
   try {
-    const next = applyAction({
+    const next = applyTracked({
       document: state.document,
       action: {
         type: "duplicateSheet",
@@ -1265,7 +1304,7 @@ async function addSheet(section: SectionLetter): Promise<void> {
   state.busy = true;
   render();
   try {
-    const next = applyAction({
+    const next = applyTracked({
       document: state.document,
       action: { type: "createSheet", section, buildingFloor: state.newSheetFloor },
     });
@@ -1295,14 +1334,14 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
   }
   try {
     const before = state.document.devices.length;
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "dropDevice", sheetId: state.selectedSheetId, blockId, xIn, yIn },
     });
     const created = state.document.devices[state.document.devices.length - 1];
     state.pendingBlockId = null;
     if (created) {
-      state.document = applyAction({
+      state.document = applyTracked({
         document: state.document,
         action: { type: "selectItems", sheetId: state.selectedSheetId, items: [{ kind: "device", id: created.id }] },
       });
@@ -1330,7 +1369,7 @@ async function createUnplaced(blockId: string): Promise<void> {
   }
   const floor = selectedSheet()?.buildingFloor ?? state.newSheetFloor;
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "createUnplacedDevice", blockId, buildingFloor: floor },
     });
@@ -1364,7 +1403,7 @@ async function openSchedule(kind: OpenScheduleKind): Promise<void> {
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "openSchedule", kind },
     });
@@ -1387,7 +1426,7 @@ async function showPatchingSheet(): Promise<void> {
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "buildPatchingSchedule" },
     });
@@ -1395,7 +1434,7 @@ async function showPatchingSheet(): Promise<void> {
     if (first) {
       state.selectedSheetId = first.id;
     }
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "closeSchedule" },
     });
@@ -1413,7 +1452,7 @@ async function closeSchedule(): Promise<void> {
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "closeSchedule" },
     });
@@ -1446,7 +1485,7 @@ async function exportScheduleXlsx(): Promise<void> {
   }
   try {
     const bytes = kind === "patching" ? serializePatchingXlsx(state.document) : serializeScheduleXlsx(state.document, kind);
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "exportSchedule", kind },
     });
@@ -1471,7 +1510,7 @@ async function copySchedule(): Promise<void> {
   }
   try {
     const tsv = kind === "patching" ? serializePatchingTsv(state.document) : serializeScheduleTsv(state.document, kind);
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "exportSchedule", kind },
     });
@@ -1588,7 +1627,7 @@ async function applyScheduleRows(
     placement: device.placement,
   }));
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "applyScheduleExcel", kind, rows, resolutions },
     });
@@ -1633,7 +1672,7 @@ async function applyPatchingRows(
     placement: device.placement,
   }));
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "applyPatchingExcel", rows, resolutions },
     });
@@ -1720,7 +1759,7 @@ async function editPatchingField(deviceId: string, field: PatchingField, value: 
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "editPatchingField", deviceId, field, value },
     });
@@ -1739,7 +1778,7 @@ async function editScheduleField(deviceId: string, field: ScheduleField, value: 
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "editScheduleField", deviceId, field, value },
     });
@@ -1758,7 +1797,7 @@ async function setBuildingFloor(buildingFloor: number): Promise<void> {
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "setSheetBuildingFloor", sheetId: state.selectedSheetId, buildingFloor },
     });
@@ -1778,13 +1817,13 @@ async function addNotes(): Promise<void> {
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "addNotes", sheetId: state.selectedSheetId },
     });
     const first = findSheet(state.document, state.selectedSheetId)?.notes?.notes[0];
     if (first) {
-      state.document = applyAction({
+      state.document = applyTracked({
         document: state.document,
         action: { type: "selectNote", sheetId: state.selectedSheetId, noteId: first.id },
       });
@@ -1804,13 +1843,13 @@ async function addNoteItem(): Promise<void> {
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "addNoteItem", sheetId: state.selectedSheetId },
     });
     const last = findSheet(state.document, state.selectedSheetId)?.notes?.notes.at(-1);
     if (last) {
-      state.document = applyAction({
+      state.document = applyTracked({
         document: state.document,
         action: { type: "selectNote", sheetId: state.selectedSheetId, noteId: last.id },
       });
@@ -1828,7 +1867,7 @@ async function editNote(noteId: string, patch: { number?: number; text?: string 
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "editNote", sheetId: state.selectedSheetId, noteId, ...patch },
     });
@@ -1851,7 +1890,7 @@ async function moveNotes(xIn: number, yIn: number): Promise<void> {
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "moveNotes", sheetId: state.selectedSheetId, xIn, yIn },
     });
@@ -1870,7 +1909,7 @@ async function resizeNotes(widthIn: number, heightIn: number): Promise<void> {
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "resizeNotes", sheetId: state.selectedSheetId, widthIn, heightIn },
     });
@@ -1888,7 +1927,7 @@ function clearNoteOrMarkerSelection(): void {
   if (!state.document || state.document.selection.kind === "none") {
     return;
   }
-  state.document = applyAction({
+  state.document = applyTracked({
     document: state.document,
     action: { type: "selectNote", sheetId: state.document.selection.sheetId, noteId: null },
   });
@@ -1913,7 +1952,7 @@ async function selectNote(noteId: string | null): Promise<void> {
           : null
       : null;
   state.selectedDeviceId = null;
-  state.document = applyAction({
+  state.document = applyTracked({
     document: state.document,
     action: { type: "selectNote", sheetId: state.selectedSheetId, noteId },
   });
@@ -1933,7 +1972,7 @@ async function selectMarker(markerId: string | null): Promise<void> {
   }
   state.selectedDeviceId = null;
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "selectMarker", sheetId: state.selectedSheetId, markerId },
     });
@@ -1972,7 +2011,7 @@ async function setPuff(puff: boolean): Promise<void> {
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: {
         type: "setMarkerPuff",
@@ -1996,13 +2035,13 @@ async function dropMarker(noteId: string, xIn: number, yIn: number, puff: boolea
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "addMarker", sheetId: state.selectedSheetId, noteId, xIn, yIn, puff },
     });
     const created = findSheet(state.document, state.selectedSheetId)?.markers.at(-1);
     if (created) {
-      state.document = applyAction({
+      state.document = applyTracked({
         document: state.document,
         action: { type: "selectMarker", sheetId: state.selectedSheetId, markerId: created.id },
       });
@@ -2025,7 +2064,7 @@ async function retargetSelectedMarker(noteId: string): Promise<void> {
   const sheet = findSheet(state.document, state.selectedSheetId);
   const before = sheet?.notes?.notes.map((note) => ({ id: note.id, number: note.number, text: note.text }));
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: {
         type: "retargetMarker",
@@ -2061,7 +2100,7 @@ async function deleteSelectedNote(): Promise<void> {
   }
   const markerCount = sheet?.markers.filter((marker) => marker.noteId === note.id).length ?? 0;
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "deleteNote", sheetId: state.selectedSheetId, noteId: note.id },
     });
@@ -2083,7 +2122,7 @@ async function deleteSelectedMarker(): Promise<void> {
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "deleteMarker", sheetId: state.selectedSheetId, markerId: state.document.selection.markerId },
     });
@@ -2133,7 +2172,7 @@ async function deleteCurrentSelection(mode?: DeviceDeleteMode): Promise<void> {
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "deleteSelection", mode },
     });
@@ -2154,7 +2193,7 @@ async function selectItems(items: readonly PickItem[]): Promise<void> {
   }
   state.pendingBlockId = null;
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: items.length === 0 ? { type: "clearSelection" } : { type: "selectItems", sheetId: state.selectedSheetId, items },
     });
@@ -2172,7 +2211,7 @@ async function runSelect(
     return;
   }
   try {
-    state.document = applyAction({ document: state.document, action });
+    state.document = applyTracked({ document: state.document, action });
     syncSelectedDevice();
     const count = selectionItems(state.document.selection).length;
     setStatus(count === 0 ? "Nothing in that pick" : `Picked ${count}`);
@@ -2187,7 +2226,7 @@ async function eraseAt(xIn: number, yIn: number): Promise<void> {
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "eraseAt", sheetId: state.selectedSheetId, xIn, yIn },
     });
@@ -2204,7 +2243,7 @@ async function partialErase(path: readonly { xIn: number; yIn: number }[]): Prom
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "partialErase", sheetId: state.selectedSheetId, path },
     });
@@ -2221,7 +2260,7 @@ async function trimAt(xIn: number, yIn: number, zoom = 1): Promise<void> {
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "trimAt", sheetId: state.selectedSheetId, xIn, yIn, zoom },
     });
@@ -2238,7 +2277,7 @@ async function editShapeText(shapeId: string, text: string): Promise<void> {
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "editShapeText", sheetId: state.selectedSheetId, shapeId, text },
     });
@@ -2299,10 +2338,10 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
   }
   try {
     const action = drawAction(commit, state.selectedSheetId);
-    state.document = applyAction({ document: state.document, action });
+    state.document = applyTracked({ document: state.document, action });
     const created = findSheet(state.document, state.selectedSheetId)?.shapes.at(-1);
     if (created && (created.geom.kind === "line" || created.geom.kind === "arrow")) {
-      state.document = applyAction({
+      state.document = applyTracked({
         document: state.document,
         action: { type: "selectItems", sheetId: state.selectedSheetId, items: [{ kind: "shape", id: created.id }] },
       });
@@ -2415,7 +2454,7 @@ async function bendShape(shapeId: string, mid: { xIn: number; yIn: number } | nu
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: {
         type: "bendShape",
@@ -2441,7 +2480,7 @@ async function groupPick(): Promise<void> {
   }
   const names = state.document.devices.map((device) => device.name);
   try {
-    state.document = applyAction({ document: state.document, action: { type: "groupSelection" } });
+    state.document = applyTracked({ document: state.document, action: { type: "groupSelection" } });
     await persistOpen("Saved Group");
     const after = state.document.devices.map((device) => device.name);
     setStatus(JSON.stringify(names) === JSON.stringify(after) ? "Grouped · tags unchanged" : "Grouped");
@@ -2456,7 +2495,7 @@ async function ungroupPick(): Promise<void> {
     return;
   }
   try {
-    state.document = applyAction({ document: state.document, action: { type: "ungroupSelection" } });
+    state.document = applyTracked({ document: state.document, action: { type: "ungroupSelection" } });
     await persistOpen("Saved");
     setStatus("Ungrouped");
   } catch (error) {
@@ -2470,7 +2509,7 @@ async function resizeDevice(deviceId: string, widthIn: number, heightIn: number)
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "resizeDevice", deviceId, widthIn, heightIn },
     });
@@ -2493,7 +2532,7 @@ async function resizeBlock(deviceId: string, widthIn: number, heightIn: number):
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: {
         type: "resizeBlockOnSheet",
@@ -2516,7 +2555,7 @@ async function resizeRatio(ratio: number): Promise<void> {
     return;
   }
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "resizeSheetByRatio", sheetId: state.selectedSheetId, ratio },
     });
@@ -2534,13 +2573,13 @@ async function setLayer(patch: { layerId: string; hidden?: boolean; locked?: boo
   }
   try {
     if (patch.hidden !== undefined) {
-      state.document = applyAction({
+      state.document = applyTracked({
         document: state.document,
         action: { type: "setSheetLayerHidden", sheetId: state.selectedSheetId, layerId: patch.layerId, hidden: patch.hidden },
       });
     }
     if (patch.locked !== undefined) {
-      state.document = applyAction({
+      state.document = applyTracked({
         document: state.document,
         action: { type: "setSheetLayerLocked", sheetId: state.selectedSheetId, layerId: patch.layerId, locked: patch.locked },
       });
@@ -2575,7 +2614,7 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
   }
   const name = state.document.devices.find((device) => device.id === id)?.name ?? "Device";
   try {
-    state.document = applyAction({
+    state.document = applyTracked({
       document: state.document,
       action: { type: "deleteDevice", deviceId: id, mode },
     });
@@ -2587,6 +2626,32 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not delete that Device", "error");
   }
+  render();
+}
+
+async function undoStep(): Promise<void> {
+  const step = history.undo();
+  if (!step) {
+    return;
+  }
+  state.document = step.document;
+  resetDrawSession();
+  syncSelectedDevice();
+  render();
+  await persistOpen(`Undo ${step.label}`);
+  render();
+}
+
+async function redoStep(): Promise<void> {
+  const step = history.redo();
+  if (!step) {
+    return;
+  }
+  state.document = step.document;
+  resetDrawSession();
+  syncSelectedDevice();
+  render();
+  await persistOpen(`Redo ${step.label}`);
   render();
 }
 
@@ -2651,6 +2716,19 @@ function bindGlobalKeys(): void {
       event.preventDefault();
       void selectItems([]);
       return;
+    }
+    // Inside a field, Ctrl+Z is the browser's text undo until he leaves it. §8.
+    if (!isTextEntryTarget(event.target)) {
+      if (isUndoKeyEvent(event)) {
+        event.preventDefault();
+        void undoStep();
+        return;
+      }
+      if (isRedoKeyEvent(event)) {
+        event.preventDefault();
+        void redoStep();
+        return;
+      }
     }
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) {
       return;
@@ -2790,6 +2868,7 @@ async function createAndSave(): Promise<void> {
       body: JSON.stringify({ jobFolder: state.jobFolder, document }),
     });
     state.document = saved.document;
+    history.reset(saved.document);
     state.openPath = saved.path;
     state.selectedSheetId = null;
     state.selectedDeviceId = null;
@@ -2832,7 +2911,7 @@ async function renameAndSave(): Promise<void> {
   render();
   try {
     const next = withLastOpenSheet(
-      applyAction({
+      applyTracked({
         document: state.document,
         action: { type: "renameProject", name: state.renameName },
       }),
@@ -2877,6 +2956,7 @@ async function openExisting(relativePath: string): Promise<void> {
       body: JSON.stringify({ path: relativePath }),
     });
     state.document = opened.document;
+    history.reset(opened.document);
     state.openPath = opened.path;
     state.jobFolder = jobFolderFromRelativePath(opened.path);
     state.projectName = opened.document.project.name;
