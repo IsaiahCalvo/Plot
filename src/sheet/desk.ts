@@ -5,19 +5,8 @@ import { defaultStroke } from "../document/shapes.ts";
 import { PX_PER_IN, centerScroll, contentPointUnderPointer, fillZoom, fitZoom, nextWheelZoom, scrollToKeepContentPoint } from "./camera.ts";
 import { clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
 import { bindUnderlay } from "./desk-tools.ts";
-import { renderFrameHtml } from "../shell/layout.ts";
-import { renderLegacyDeskHintHtml, renderLegacyToolPillHtml, renderLegacyViewportToolsHtml } from "../shell/legacy-chrome.ts";
 import { clampViewportInches, clientToViewportInches } from "./drop-hit.ts";
-import {
-  CHROME_CLOSED,
-  TOOL_OVERFLOW_MAX_WIDTH,
-  renderDeskHudHtml,
-  renderEmptyDeskActionsHtml,
-  renderScheduleMenuHtml,
-  renderSheetPickerHtml,
-  renderSheetTabsHtml,
-  type ChromeOpen,
-} from "./chrome-ui.ts";
+import { TOOL_OVERFLOW_MAX_WIDTH, renderEmptyDeskActionsHtml, type ChromeOpen } from "./chrome-ui.ts";
 import { bindLayersPanel } from "./layers-panel.ts";
 import {
   cancelDraw,
@@ -79,7 +68,7 @@ export function rememberCamera(sheetId: string, camera: DeskCamera): void {
   cameras.set(sheetId, camera);
 }
 
-export function renderDeskHtml(input: {
+export type DeskRenderInput = {
   document: PlotDocument;
   sheet: Sheet | null;
   focus: DeskFocus;
@@ -97,37 +86,21 @@ export function renderDeskHtml(input: {
   busy?: boolean;
   fileHtml?: string;
   toast?: string;
-}): string {
+};
+
+/**
+ * The desk region and nothing else: graphite, the paper on it, and the layers
+ * painted on the paper. The frame around it belongs to W1 and is assembled in
+ * `src/shell/frame.ts`, so restyling the chrome never touches this file.
+ */
+export function renderDeskRegionHtml(input: DeskRenderInput): string {
   if (!input.sheet) {
-    const chrome = input.chrome ?? CHROME_CLOSED;
-    return renderFrameHtml({
-      "title-bar": renderDeskHudHtml({
-          hasProject: true,
-          stencilOpen: chrome.stencil,
-          sheetsHtml: renderSheetPickerHtml({
-            document: input.document,
-            selectedSheetId: null,
-            open: chrome.sheets,
-            newSheetFloor: input.newSheetFloor ?? 1,
-            busy: input.busy ?? false,
-          }),
-          fileHtml: input.fileHtml ?? "",
-          overflowHtml: renderScheduleMenuHtml({ scheduleView: input.document.scheduleView, open: chrome.schedules }),
-        moreOpen: chrome.more,
-        toast: input.toast,
-      }),
-      desk: `
+    return `
         <div class="desk" data-desk="empty" tabindex="0">
           <div class="desk-pad">
             ${renderEmptyDeskActionsHtml("project")}
           </div>
-        </div>`,
-      "status-strip": renderSheetTabsHtml({
-        document: input.document,
-        selectedSheetId: null,
-        busy: input.busy ?? false,
-      }),
-    });
+        </div>`;
   }
 
   const paper = input.sheet.template.paper;
@@ -137,33 +110,7 @@ export function renderDeskHtml(input: {
   const view = viewportBoxInches(input.sheet);
   const pendingMarker = Boolean(input.pendingMarkerNoteId);
   const tool = input.tool ?? "select";
-  const stroke = input.stroke ?? defaultStroke();
-  const notesLine = notesHint({
-    hasNotes: Boolean(input.sheet.notes),
-    pendingMarker,
-    focus: input.focus,
-  });
-  const drawLine = isDrawTool(tool) ? drawHint(tool, currentDrawSession()?.points.length ?? 0) : "";
-  const focusHint = drawLine || (pendingMarker ? notesLine : "") || (tool === "select" ? "" : pickHint(tool, false));
-
-  const titleBar = renderLegacyToolPillHtml({
-    document: input.document,
-    sheet: input.sheet,
-    tool,
-    selection: input.document.selection,
-    pendingMarkerNoteId: input.pendingMarkerNoteId ?? null,
-    pendingMarkerPuff: input.pendingMarkerPuff ?? false,
-    circleConstruction: input.circleConstruction ?? "radius",
-    arcConstruction: input.arcConstruction ?? "3point",
-    stroke,
-    chrome: input.chrome ?? CHROME_CLOSED,
-    newSheetFloor: input.newSheetFloor ?? 1,
-    busy: input.busy ?? false,
-    fileHtml: input.fileHtml ?? "",
-    toast: input.toast,
-  });
-
-  const deskRegion = `
+  return `
     <div class="desk" data-desk="sheet" data-sheet-id="${escapeAttr(input.sheet.id)}" data-focus="${input.focus}" data-tool="${tool}" tabindex="0">
       <div class="desk-space">
         <div class="paper-slot" style="width:${paperW}px;height:${paperH}px">
@@ -222,19 +169,22 @@ export function renderDeskHtml(input: {
           </div>
         </div>
       </div>
-    </div>
-    ${!isPatchingSheet(input.sheet) ? renderLegacyViewportToolsHtml(input.sheet) : ""}
-    ${renderLegacyDeskHintHtml(focusHint)}`;
+    </div>`;
+}
 
-  return renderFrameHtml({
-    "title-bar": titleBar,
-    desk: deskRegion,
-    "status-strip": renderSheetTabsHtml({
-      document: input.document,
-      selectedSheetId: input.sheet.id,
-      busy: input.busy ?? false,
-    }),
-  });
+/**
+ * The sentence W1's status strip replaces (§2.7). It reads the live draw and
+ * pick sessions, so it stays next to them until the strip exists.
+ */
+export function deskHintFor(input: DeskRenderInput): string {
+  if (!input.sheet) {
+    return "";
+  }
+  const tool = input.tool ?? "select";
+  const pendingMarker = Boolean(input.pendingMarkerNoteId);
+  const notesLine = notesHint({ hasNotes: Boolean(input.sheet.notes), pendingMarker, focus: input.focus });
+  const drawLine = isDrawTool(tool) ? drawHint(tool, currentDrawSession()?.points.length ?? 0) : "";
+  return drawLine || (pendingMarker ? notesLine : "") || (tool === "select" ? "" : pickHint(tool, false));
 }
 
 function escapeAttr(value: string): string {

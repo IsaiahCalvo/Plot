@@ -45,7 +45,8 @@ import {
 import { defaultStroke, type ArcConstruction, type CircleConstruction, type StrokeStyle } from "./document/shapes.ts";
 import { findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./document/sheet.ts";
 import { validatePlotName } from "./document/names.ts";
-import { cameraFor, bindDesk, renderDeskHtml, stashUnderlayGraphic } from "./sheet/desk.ts";
+import { cameraFor, bindDesk, stashUnderlayGraphic } from "./sheet/desk.ts";
+import { renderAppFrameHtml } from "./shell/frame.ts";
 import { finishDraw, isDrawTool, resetDrawSession, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml } from "./sheet/stencil.ts";
@@ -314,7 +315,7 @@ function render(): void {
       })
     : "";
   const desk = state.document
-    ? renderDeskHtml({
+    ? renderAppFrameHtml({
         document: state.document,
         sheet: sheet ?? null,
         focus: state.focus,
