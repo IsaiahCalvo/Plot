@@ -8,6 +8,8 @@ The spec includes the first map, the authoring-tools cluster, the daily-job clus
 
 v1 tickets are published under [KAL-458](https://linear.app/kal-voe/issue/KAL-458/plot-version-1-spec). Drafts remain in `.scratch/plot-v1/issues/`.
 
+`main` is the only branch that matters. On 2026-09-15 every Cloud branch was consolidated into it. The ~50 stale `origin/cursor/*` branches (plus `empty-desk-create-open`, `docs/spec-and-prototype`, `integrate/main-2026-09-15`) are due for deletion on or after 2026-10-07; the GitHub issue "Delete the stale cursor/* remote branches" has the list and commands. If you are working here after that date and they still exist, delete them after re-checking `git merge-base --is-ancestor`. Bugs Isaiah reports get fixed directly, not deferred to a ticket.
+
 Build path is a Cloud chain, not `/implement`. One ticket per Cloud session. That session builds the slice, then uses the app the way Isaiah would, tries to break it, and looks at it on desktop and a phone-width viewport. When that ticket is proven, this chat starts the next unblocked ticket the same way. Isaiah tests the whole set at the end. Do not pause between tickets for him to click through localhost.
 
 One ticket per session once tickets exist. Claim the ticket in Linear before any work. Grilling tickets need `grilling` plus `domain-modeling`. Keep that Matt Pocock order: numbered questions, a recommended answer, then wait.
