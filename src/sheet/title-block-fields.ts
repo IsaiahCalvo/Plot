@@ -74,6 +74,24 @@ export function ensureTitleBlockEditing(): void {
   }
 }
 
+/**
+ * `desk.ts` renders the commit bridge inside the strip, and its own file is not
+ * W4's to change. An extra painted box inside the strip is enough to make Chrome
+ * re-rasterize everything in it: measured at Fit sheet, one 1px transparent input
+ * in there moved 3,515 pixels, while the same input on the paper moved none. So
+ * the bridge is lifted one level out on the way in. The listeners `bindDesk`
+ * attached are on the input nodes themselves and survive the move, and the
+ * selectors on this side look the bridge up by class, not by where it sits.
+ * `docs/ui/integration-requests/w4.md` asks for it to be rendered there instead.
+ */
+function liftCommitBridge(root: HTMLElement): void {
+  const bridge = root.querySelector<HTMLElement>(":scope > .title-edit");
+  const outside = root.parentElement;
+  if (bridge && outside) {
+    outside.append(bridge);
+  }
+}
+
 function stripElement(): HTMLElement | null {
   return document.querySelector<HTMLElement>(STRIP_SELECTOR);
 }
@@ -106,6 +124,7 @@ function activate(): void {
   if (!root) {
     return;
   }
+  liftCommitBridge(root);
   for (const el of fieldsOf(root)) {
     el.setAttribute("tabindex", "0");
     el.setAttribute("spellcheck", "false");
