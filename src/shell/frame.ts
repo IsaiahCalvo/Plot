@@ -1,5 +1,6 @@
 import { renderDeskRegionHtml, type DeskRenderInput } from "../sheet/desk.ts";
 import { renderFrameHtml } from "./layout.ts";
+import { renderIconSpriteHtml } from "./icons.ts";
 import { renderTitleBarHtml } from "./title-bar.ts";
 import { renderToolBarHtml } from "./tool-bar.ts";
 import { renderContextRailHtml } from "./context-rail.ts";
@@ -21,7 +22,7 @@ export function renderAppFrameHtml(input: DeskRenderInput): string {
   const busy = input.busy ?? false;
   const tool = input.tool ?? "select";
   return renderFrameHtml({
-    "title-bar": `${renderTitleBarHtml({
+    "title-bar": `${renderIconSpriteHtml()}${renderTitleBarHtml({
       document: input.document,
       selectedSheetId: sheet?.id ?? null,
       busy,

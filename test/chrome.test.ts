@@ -15,6 +15,8 @@ import {
 import { renderLayersPanelHtml } from "../src/sheet/layers-panel.ts";
 import { printPromptFrom, renderPrintDialogHtml } from "../src/sheet/print-ui.ts";
 import { renderStencilHtml } from "../src/sheet/stencil.ts";
+import { readFileSync } from "node:fs";
+import { renderIconSpriteHtml } from "../src/shell/icons.ts";
 import { renderTitleBarHtml } from "../src/shell/title-bar.ts";
 import { renderToolBarHtml } from "../src/shell/tool-bar.ts";
 import { renderStatusStripHtml, cursorReadout } from "../src/shell/status-strip.ts";
@@ -43,6 +45,40 @@ function sheetB1(document: ReturnType<typeof createProject>) {
 function fileHtml(open = true): string {
   return renderFileMenuHtml({ open, projectName: "Desk Job", renameName: "Desk Job", renameError: "", busy: false });
 }
+
+describe("the icon set", () => {
+  it("paints the sprite in the frame, so every glyph has something to point at", () => {
+    resetChromeState();
+    const document = jobWithSheet();
+    const sprite = renderIconSpriteHtml();
+    const chrome = [
+      renderTitleBarHtml({ document, selectedSheetId: "B1", busy: false, fileHtml: fileHtml() }),
+      renderToolBarHtml({ tool: "select", hasUnderlay: false }),
+      renderContextRailHtml({
+        document,
+        sheet: sheetB1(document),
+        tool: "select",
+        pendingMarkerNoteId: null,
+        pendingMarkerPuff: false,
+      }),
+      renderPhoneBottomBarHtml(),
+    ].join("");
+    const used = new Set([...chrome.matchAll(/href="#ic-([a-z]+)"/g)].map((match) => match[1]));
+    expect(used.size).toBeGreaterThan(20);
+    for (const name of used) {
+      expect(sprite).toContain(`<symbol id="ic-${name}"`);
+    }
+    // The frame is the one place that paints it, once per repaint.
+    expect(readFileSync("src/shell/frame.ts", "utf8")).toContain("renderIconSpriteHtml()");
+  });
+
+  it("sizes and strokes a glyph in CSS, never per icon", () => {
+    const css = readStyle("chrome");
+    expect(css).toMatch(/\.ic \{[^}]*width: 16px/);
+    expect(css).toMatch(/\.ic \{[^}]*stroke: currentColor/);
+    expect(css).toMatch(/\.ic \{[^}]*fill: none/);
+  });
+});
 
 describe("title bar", () => {
   it("carries File, the Project name, the Sheet tabs and one Issue button", () => {

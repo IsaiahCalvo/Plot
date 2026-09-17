@@ -12,7 +12,11 @@
   overflow: hidden;
 }
 
-.desk-stack {
+/* `desk.css` loads after this file and sets `.app.has-sheet .desk-stack` to
+   `display: block` for version 1's stack. Every frame rule below is written from
+   `#app` purely to outrank that; see request 6 in
+   docs/ui/integration-requests/w1.md. */
+#app .desk-stack[data-app-frame] {
   position: relative;
   display: grid;
   height: 100vh;
@@ -28,15 +32,15 @@
   font: var(--text-md) / var(--lh-md) var(--font-ui);
 }
 
-.desk-stack.is-left-closed {
+#app .desk-stack.is-left-closed {
   grid-template-columns: var(--w-rail-strip) minmax(320px, 1fr) var(--w-right-rail);
 }
 
-.desk-stack.is-right-closed {
+#app .desk-stack.is-right-closed {
   grid-template-columns: var(--w-left-rail) minmax(320px, 1fr) var(--w-rail-strip);
 }
 
-.desk-stack.is-left-closed.is-right-closed {
+#app .desk-stack.is-left-closed.is-right-closed {
   grid-template-columns: var(--w-rail-strip) minmax(320px, 1fr) var(--w-rail-strip);
 }
 
@@ -73,11 +77,7 @@
   border-top: var(--bd-hairline);
 }
 
-.desk-stack.is-landing {
-  grid-template-columns: minmax(320px, 1fr);
-  grid-template-areas: "desk";
-  grid-template-rows: minmax(0, 1fr);
-}
+/* Before a Project is open there is no frame; `desk.css` lays the desk out. */
 
 /* --- shared control grammar --------------------------------------------- */
 
@@ -190,6 +190,25 @@ button:disabled,
 .f-val,
 .status-strip .num {
   font-variant-numeric: tabular-nums;
+}
+
+/* One icon set: Lucide at 16px on a 2px stroke, drawn from the sprite. §9. */
+.ic {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
 }
 
 .sr-only {
@@ -982,13 +1001,13 @@ button:disabled,
   position: relative;
 }
 
-.is-medium.desk-stack,
-.is-medium.desk-stack.is-right-closed {
+#app .is-medium.desk-stack,
+#app .is-medium.desk-stack.is-right-closed {
   grid-template-columns: var(--w-left-rail) minmax(320px, 1fr) var(--w-rail-strip);
 }
 
-.is-medium.desk-stack.is-left-closed,
-.is-medium.desk-stack.is-left-closed.is-right-closed {
+#app .is-medium.desk-stack.is-left-closed,
+#app .is-medium.desk-stack.is-left-closed.is-right-closed {
   grid-template-columns: var(--w-rail-strip) minmax(320px, 1fr) var(--w-rail-strip);
 }
 
@@ -1028,10 +1047,10 @@ button:disabled,
 
 /* --- 768–1023: both rails are strips, Modify is one split button -------- */
 
-.is-narrow.desk-stack,
-.is-narrow.desk-stack.is-right-closed,
-.is-narrow.desk-stack.is-left-closed,
-.is-narrow.desk-stack.is-left-closed.is-right-closed {
+#app .is-narrow.desk-stack,
+#app .is-narrow.desk-stack.is-right-closed,
+#app .is-narrow.desk-stack.is-left-closed,
+#app .is-narrow.desk-stack.is-left-closed.is-right-closed {
   grid-template-columns: var(--w-rail-strip) minmax(320px, 1fr) var(--w-rail-strip);
 }
 
@@ -1063,8 +1082,11 @@ button:disabled,
   display: none;
 }
 
-.is-phone.desk-stack {
-  grid-template-columns: minmax(320px, 1fr);
+#app .is-phone.desk-stack,
+#app .is-phone.desk-stack.is-left-closed,
+#app .is-phone.desk-stack.is-right-closed,
+#app .is-phone.desk-stack.is-left-closed.is-right-closed {
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: var(--h-phone-top-bar) minmax(0, 1fr) var(--h-phone-bottom-bar);
   grid-template-areas:
     "title"

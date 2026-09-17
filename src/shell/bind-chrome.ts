@@ -313,8 +313,33 @@ export function applyChromeState(root: ParentNode = document): void {
   });
 
   mirrorForwardedDisabled(frame);
+  publishDeskInset(frame, breakpoint, state.leftRailOpen, state.rightRailOpen);
   refreshZoomReadout(frame);
   refreshStatusStrip(frame);
+}
+
+/**
+ * §2.8 — a drawer covers graphite, never paper, and the camera re-fits to the
+ * desk it can still see. W1 cannot fit the camera, so it publishes how much of
+ * the desk a drawer is standing on: a CSS variable for anything that wants to
+ * pad, and one event for W2's camera. Request 7 in the integration list.
+ */
+function publishDeskInset(
+  frame: HTMLElement,
+  breakpoint: BreakpointName,
+  leftOpen: boolean,
+  rightOpen: boolean,
+): void {
+  const drawer = 288;
+  const right = (breakpoint === "medium" || breakpoint === "narrow") && rightOpen ? drawer : 0;
+  const left = breakpoint === "narrow" && leftOpen ? drawer : 0;
+  const same = frame.dataset.deskInset === `${left},${right}`;
+  frame.dataset.deskInset = `${left},${right}`;
+  frame.style.setProperty("--desk-inset-left", `${left}px`);
+  frame.style.setProperty("--desk-inset-right", `${right}px`);
+  if (!same) {
+    frame.dispatchEvent(new CustomEvent("plot:desk-inset", { detail: { left, right }, bubbles: true }));
+  }
 }
 
 let lastBreakpoint: BreakpointName | null = null;
