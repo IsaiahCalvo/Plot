@@ -363,7 +363,10 @@ async function coversPaper(page) {
   });
 }
 
-/** Put every phone drawer away, so the next press lands on the paper. */
+/**
+ * Put the open phone drawer away by tapping its own stop again, the way he would.
+ * Esc would do it too, but Esc also lets go of the tool he just picked.
+ */
 async function closePhoneDrawers(page) {
   const open = await page.evaluate(() => {
     const frame = document.querySelector("[data-app-frame]");
@@ -372,7 +375,7 @@ async function closePhoneDrawers(page) {
   if (open === "") {
     return;
   }
-  await page.keyboard.press("Escape");
+  await page.locator(`.phone-bottom [data-phone-stop="${open}"]`).click({ force: true, timeout: 4000 }).catch(() => {});
   await page.waitForTimeout(140);
 }
 
@@ -985,8 +988,11 @@ async function walkViewport(browser, viewport) {
     if (tool.text) {
       const field = page.locator("[data-shape-text-field]");
       if ((await field.count()) > 0) {
+        // Straight to Place: `clickFirst` presses Escape to clear stale dialogs
+        // first, and this dialog is the one we are answering.
         await field.fill(tool.id === "callout" ? "Verify camera FOV" : "Lobby note");
-        await clickFirst(page, "[data-shape-text-apply]");
+        await page.locator("[data-shape-text-apply]").first().click();
+        await page.waitForTimeout(160);
       }
     }
     await page.waitForTimeout(220);
@@ -1000,7 +1006,7 @@ async function walkViewport(browser, viewport) {
       step: `5 draw ${tool.id}`,
       clicked: `${tool.id} on Viewport`,
       ok,
-      happened: (await toastText(page)) || `${before} → ${after} shapes`,
+      happened: (await toastText(page)) || `${before} → ${after} shapes; tool ${picked.note}`,
     });
     drawIndex += 1;
   }
@@ -1104,6 +1110,16 @@ async function walkViewport(browser, viewport) {
   };
 
   if (await openSched("camera", "Camera Schedule")) {
+    console.log(
+      `   dbg xlsx: ${JSON.stringify(
+        await page.locator("[data-export-schedule-xlsx]").evaluateAll((nodes) =>
+          nodes.map((n) => {
+            const b = n.getBoundingClientRect();
+            return `${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.width)}x${Math.round(b.height)} vis=${getComputedStyle(n).visibility}`;
+          }),
+        ),
+      )}`,
+    );
     const [download] = await Promise.all([
       page.waitForEvent("download", { timeout: 4000 }).catch(() => null),
       clickFirst(page, "[data-export-schedule-xlsx]"),

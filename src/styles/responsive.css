@@ -1,247 +1,18 @@
-/* Legacy phone overrides, moved verbatim. W1 replaces this with real breakpoints. */
+/*
+ * What the phone still needs after the version 2 chrome took over. The chrome,
+ * the rails, the drawers and the desk are all laid out in `chrome.css` at the
+ * same 767px breakpoint now; what is left here is the small stuff inside dialogs,
+ * schedules and menus that has no other home.
+ *
+ * Version 1's phone overrides lived in this file at 720px and named classes the
+ * rebuild deleted -- `.desk-hud`, `.sheet-tools`, `.stencil-rail`, `.topbar-*`,
+ * `.desk-paper-ghost-*`, `.notes-popover`, `.layers-list`. Those are gone, and so
+ * is the 47px band between 720 and 767 where the phone chrome was on and its
+ * overrides were off.
+ */
 
-@media (max-width: 720px) {
-  .desk-hud {
-    left: 0.35rem;
-    right: 0.35rem;
-    width: auto;
-    max-width: none;
-    align-items: stretch;
-  }
-
-  .sheet-tools {
-    width: 100%;
-    border-radius: 8px;
-  }
-
-  .hud-brand {
-    display: none;
-  }
-
-  .app:not(.has-project) .hud-brand {
-    display: block;
-  }
-
-  .desk-paper-ghost-frame {
-    grid-template-columns: 1fr;
-  }
-
-  .desk-paper-ghost-view {
-    border-right: 0;
-  }
-
-  .desk-paper-ghost-strip {
-    display: none;
-  }
-
-  .stencil,
-  .stencil-rail,
-  .app.has-project .stencil {
-    position: absolute;
-    left: 0;
-    right: auto;
-    top: var(--sheet-tools-bottom, 3.2rem);
-    bottom: 2.4rem;
-    width: min(13.5rem, calc(100vw - 2.6rem));
-    max-height: none;
-    transform: none;
-    z-index: 28;
-    border: 0;
-    border-right: 1px solid var(--hud-line);
-    border-radius: 0;
-    box-shadow: 8px 0 24px rgba(0, 0, 0, 0.28);
-  }
-
-  .app.stencil-open .stencil {
-    display: flex;
-    transform: none;
-  }
-
-  .stencil-backdrop {
-    display: block;
-    position: absolute;
-    inset: 0;
-    z-index: 27;
-    border: 0;
-    padding: 0;
-    background: rgba(10, 8, 6, 0.28);
-  }
-
-  .stencil-head {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background: var(--hud-solid);
-    padding-bottom: 0.35rem;
-  }
-
-  .stencil-close {
-    display: inline-flex;
-  }
-
-  [data-tool-overflow] {
-    display: none;
-  }
-
-  [data-sheet-prev],
-  [data-sheet-next] {
-    display: none;
-  }
-
-  .desk-stack:has([data-desk="sheet"]) [data-sheets-menu] > .add-sheet {
-    display: none;
-  }
-
-  .stencil-cats {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    overflow: visible;
-    gap: 0.65rem;
-    padding-bottom: 0.25rem;
-  }
-
-  .stencil-cat {
-    min-width: 0;
-  }
-
-  .stencil-item {
-    grid-template-columns: 1fr;
-  }
-
-  .unplaced {
-    position: static;
-  }
-
-  .brand {
-    font-size: 1.05rem;
-  }
-
-  .project-name {
-    font-size: 1.05rem;
-  }
-
-  .add-sheet {
-    flex: 0 0 auto;
-  }
-
-  .letter-index li {
-    min-width: 1.55rem;
-    height: 1.55rem;
-  }
-
-  .app.has-sheet .desk,
-  .desk {
-    min-height: 0;
-  }
-
-  .app.has-schedule .schedule-dock {
-    position: absolute;
-    left: 0.35rem;
-    right: 0.35rem;
-    top: calc(var(--sheet-tools-bottom, 3.2rem) + 0.3rem);
-    bottom: 2.5rem;
-    z-index: 36;
-    background: transparent;
-    padding: 0;
-    overflow: hidden;
-  }
-
-  .desk-hint {
-    display: none;
-  }
-
-  .named-sections .section-row {
-    grid-template-columns: 1.6rem minmax(0, 1fr);
-  }
-
-  .named-sections .add-sheet {
-    grid-column: 1 / -1;
-  }
-
-  .viewport-tools {
-    align-items: center;
-    flex-wrap: wrap;
-    max-height: 7.5rem;
-    overflow-y: auto;
-  }
-
-  .underlay-file-label,
-  .scale-chip {
-    max-width: 12rem;
-    white-space: nowrap;
-  }
-
-  .calibrate-range input[data-calibrate-from],
-  .calibrate-range input[data-calibrate-to] {
-    width: 4rem;
-  }
-
-  .sheet-tools {
-    gap: 0.1rem 0.16rem;
-    padding: 6px 10px;
-  }
-
-  .more-menu {
-    margin-left: 0.2rem;
-  }
-
-  .notes-popover .notes-tools {
-    display: grid;
-    gap: 0.3rem;
-  }
-
-  .desk-tools button,
-  .draw-tools button,
-  .draw-construct button,
-  .sheet-tools button {
-    flex: 0 0 auto;
-    padding: 0.12rem 0.28rem;
-    font-size: 0.7rem;
-  }
-
-  .desk-tools kbd,
-  .draw-tools kbd {
-    display: none;
-  }
-
-  .app.has-sheet .notes-tools .retarget-field,
-  .app.has-sheet .notes-tools .selected-note,
-  .app.has-sheet .floor-note,
-  .app.has-sheet .layers-panel .stencil-note {
-    display: none;
-  }
-
-  .layers-list,
-  .app.has-sheet .layers-list {
-    grid-template-columns: 1fr;
-  }
-
-  .layer-row {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-
-  .resize-fields {
-    grid-template-columns: 1fr;
-  }
-
-  .context-menu {
-    left: 0.5rem !important;
-    right: 0.5rem;
-    max-width: none;
-  }
-
-  .device-tools {
-    margin-left: 0;
-  }
-
-  .dialog-actions button {
-    flex: 1 1 8rem;
-  }
-
-  .schedule {
-    min-height: 0;
-  }
-
+@media (max-width: 767px) {
+  /* A tag column that stays put while the rest of a wide Schedule scrolls. */
   .schedule-table {
     min-width: 22rem;
   }
@@ -254,13 +25,13 @@
   .schedule-table td:first-child {
     position: sticky;
     left: 0;
-    background: #fff;
     z-index: 2;
+    background: var(--paper);
   }
 
   .schedule-table thead th:first-child {
-    background: #eef2f6;
     z-index: 3;
+    background: var(--panel);
   }
 
   .schedule-table tbody tr[aria-current="true"] td:first-child,
@@ -268,53 +39,46 @@
     background: var(--named);
   }
 
+  /* Dialog buttons are thumb targets, so they take the width they need. */
+  .dialog-actions button,
+  .print-dialog .dialog-actions button {
+    flex: 1 1 8rem;
+  }
+
+  .print-dialog,
   .clash-dialog {
-    width: 100%;
-  }
-
-  .dialog .floor-field {
-    width: 100%;
-  }
-
-  .dialog .floor-field input {
-    width: 100%;
-    max-width: 8rem;
-  }
-
-  .shape-text {
-    padding: 3px 4px;
-  }
-
-  .topbar-actions {
-    width: auto;
-    justify-content: flex-end;
-  }
-
-  .topbar-print {
-    flex: 0 0 auto;
-  }
-
-  .print-dialog {
     width: 100%;
     max-height: 88dvh;
   }
 
-  .print-dialog fieldset {
-    margin-bottom: 0.5rem;
-    padding: 0.4rem 0.55rem 0.5rem;
-  }
-
   .print-range,
-  .print-style {
-    gap: 0.35rem 0.55rem;
-  }
-
-  .print-range,
-  .print-style {
+  .print-style,
+  .resize-fields {
     grid-template-columns: 1fr;
   }
 
-  .print-dialog .dialog-actions button {
-    flex: 1 1 8rem;
+  .dialog .floor-field,
+  .dialog .floor-field input {
+    width: 100%;
+  }
+
+  /* A context menu spans the phone rather than hanging off the side of it. */
+  .context-menu {
+    left: var(--sp-2) !important;
+    right: var(--sp-2);
+    max-width: none;
+  }
+
+  .calibrate-range input[data-calibrate-from],
+  .calibrate-range input[data-calibrate-to] {
+    width: 4rem;
+  }
+
+  /* The Drawing Scale card is a phone-wide card, clear of the bottom bar. */
+  .calibrate-card {
+    left: var(--sp-2);
+    right: var(--sp-2);
+    bottom: var(--sp-2);
+    width: auto;
   }
 }

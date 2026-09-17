@@ -1033,12 +1033,16 @@ export function bindDesk(input: {
     input.onDeleteMarker?.();
   });
 
-  input.root.querySelector<HTMLInputElement>("[data-building-floor]")?.addEventListener("change", (event) => {
-    const field = event.currentTarget;
-    if (!(field instanceof HTMLInputElement)) {
-      return;
-    }
-    input.onBuildingFloor?.(Number(field.value));
+  // Two addresses now: the sheet tab's menu on a laptop, the Sheets drawer on a
+  // phone. Both write the same floor.
+  input.root.querySelectorAll<HTMLInputElement>("[data-building-floor]").forEach((floor) => {
+    floor.addEventListener("change", (event) => {
+      const field = event.currentTarget;
+      if (!(field instanceof HTMLInputElement)) {
+        return;
+      }
+      input.onBuildingFloor?.(Number(field.value));
+    });
   });
   input.root.querySelector<HTMLButtonElement>("[data-delete-selected]")?.addEventListener("click", () => {
     input.onDeleteSelected?.();

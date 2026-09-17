@@ -1355,8 +1355,26 @@ button:disabled,
   color: var(--accent);
 }
 
+/* A Schedule is the work while it is open, so it takes the room: everything but
+   the title bar, with its own Back to Sheets. §6.4. The phone keeps its bottom
+   bar so he can still reach the Sheets. */
+.schedule-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--h-title-bar);
+  bottom: 0;
+  z-index: var(--z-drawer);
+  overflow: auto;
+  padding: var(--sp-3);
+  background: var(--panel);
+  border-top: var(--bd-hairline);
+}
+
 @media (max-width: 767px) {
   .schedule-dock {
-    display: none;
+    top: var(--h-phone-top-bar);
+    bottom: var(--h-phone-bottom-bar);
+    padding: var(--sp-2);
   }
 }

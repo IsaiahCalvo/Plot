@@ -33,7 +33,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--header);
+  color: var(--accent);
 }
 
 .device-mark .figure-svg {
@@ -133,7 +133,7 @@
   max-width: min(22rem, calc(100vw - 1rem));
   padding: 0.25rem;
   background: #fff;
-  border: 1px solid var(--line);
+  border: 1px solid var(--hairline);
   border-radius: 6px;
   box-shadow: 0 8px 24px rgba(23, 32, 42, 0.16);
 }

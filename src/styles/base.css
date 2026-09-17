@@ -1,30 +1,21 @@
-/* Shared shell, resets, and the legacy palette. Integrator-owned. */
+/*
+ * Shared shell and resets. Integrator-owned.
+ *
+ * Version 1's palette lived here. `--line`, `--muted` and `--danger` are gone
+ * (W2's request 4) along with `--card`, `--sheet`, `--desk-deep`, `--hud*`,
+ * `--danger-bg`, `--ok-bg` and `--sheet-line`, which nothing read any more.
+ * What is left is what the paper and the dialogs still stand on, and it reads
+ * `tokens.css` for colour.
+ */
 
 :root {
   color-scheme: light;
   --legacy-ink: #1d2531;
-  --muted: #6b7785;
-  --line: #d6dde6;
-  --sheet-line: #1c2a44;
-  --paper: #ffffff;
-  --sheet: #ffffff;
-  --card: #ffffff;
-  --header: #0f61b5;
   --legacy-accent: #0f61b5;
   --legacy-accent-hover: #1376d4;
-  --danger: #d4564f;
-  --danger-bg: #f8e8e8;
-  --ok-bg: #e7efe8;
   --named: #dce6f2;
   --legacy-desk: #f4f7fb;
-  --desk-deep: #eef3f9;
-  --hud: rgba(17, 17, 17, 0.87);
-  --hud-solid: #1a1d24;
-  --hud-ink: #ffffff;
-  --hud-muted: #c5cad3;
-  --hud-line: rgba(255, 255, 255, 0.16);
-  --hud-press: rgba(255, 255, 255, 0.14);
-  font-family: "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font-ui);
 }
 
 * {
@@ -80,7 +71,7 @@ h2 {
   text-transform: none;
   letter-spacing: 0.02em;
   margin: 0 0 0.7rem;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 label {
@@ -93,7 +84,7 @@ input {
   width: 100%;
   margin-top: 0.28rem;
   padding: 0.5rem 0.55rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--hairline);
   border-radius: 4px;
   background: #fff;
   font: inherit;
@@ -106,7 +97,7 @@ input:focus {
 
 .field-error {
   display: block;
-  color: var(--danger);
+  color: var(--error);
   font-size: 0.75rem;
   margin-top: 0.2rem;
 }
@@ -140,7 +131,7 @@ button.secondary {
 
 .lede {
   margin: 0 0 1rem;
-  color: var(--muted);
+  color: var(--ink-muted);
   font-size: 0.92rem;
 }
 

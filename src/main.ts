@@ -60,7 +60,7 @@ import { findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./
 import { validatePlotName } from "./document/names.ts";
 import { cameraFor, bindDesk, repaintShapeLayers, stashUnderlayGraphic } from "./sheet/desk.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
-import { applyChromeState, bindAppFrame } from "./shell/bind-chrome.ts";
+import { applyChromeState, bindAppFrame, closePhoneDrawer } from "./shell/bind-chrome.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
 import { finishDraw, isDrawTool, resetDrawSession, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
@@ -788,6 +788,8 @@ function bind(): void {
         resetDrawSession();
         if (blockId) {
           state.chrome = { ...state.chrome, stencil: false };
+          // The paper takes the next press, so the phone drawer gets out of the way.
+          closePhoneDrawer();
         }
         setStatus(blockId ? "Tap the Viewport to drop that Block" : "");
         render();
@@ -2036,6 +2038,7 @@ function togglePlaceMarker(): void {
   }
   state.pendingMarkerNoteId = note.id;
   state.pendingBlockId = null;
+  closePhoneDrawer();
   setStatus(`Click the Viewport to mark Note ${note.number}`);
   render();
 }

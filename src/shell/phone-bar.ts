@@ -83,8 +83,25 @@ export function renderPhoneSheetsDrawerHtml(input: { document: PlotDocument; she
         <h2>Sheets</h2>
         <button type="button" class="rail-collapse" data-phone-stop="sheets" aria-label="Close Sheets" title="Close — Esc">${icon("chev", 14)}</button>
       </div>
-      <div class="phone-drawer-body">${sections.length > 0 ? body : empty}</div>
+      <div class="phone-drawer-body">${sections.length > 0 ? body : empty}${openSheetRowsHtml(input.sheet)}</div>
     </aside>`;
+}
+
+/**
+ * A phone has no sheet tabs, so it has no tab context menu either. Duplicate and
+ * the building floor would be unreachable below 768 without these two rows.
+ * Feature map 9 and 10.
+ */
+function openSheetRowsHtml(sheet: Sheet | null): string {
+  if (!sheet) {
+    return "";
+  }
+  return `
+    <h3 class="cat-head">Sheet ${escapeAttr(sheet.id)}</h3>
+    <button type="button" class="btn-text" data-forward="[data-duplicate-sheet]" title="Copy this Sheet, its Devices and its Notes">${icon("sheet", 14)}Duplicate…</button>
+    <label class="menu-field">Floor in the building
+      <input data-building-floor type="number" min="1" step="1" inputmode="numeric" value="${sheet.buildingFloor}" />
+    </label>`;
 }
 
 /**

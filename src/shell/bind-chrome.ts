@@ -181,9 +181,23 @@ function onChromeClick(event: MouseEvent): void {
   // in his hand the desk is where he needs to be, so the drawer gets out of the
   // way. `main.ts` arms the tool from its own listener on the button.
   if (hit("[data-desk-tool]") && chromeState().phoneStop !== null) {
-    setChromeState({ phoneStop: null, flyout: null });
-    applyChromeState();
+    closePhoneDrawer();
   }
+}
+
+/**
+ * Hand the desk back. A Block off the Stencil or a Marker is placed by pressing
+ * the paper, so the drawer he took it from has to stand down first -- on a phone
+ * it covers the paper. The Stencil tile calls `preventDefault` on its own
+ * `pointerdown` to start its drag, which eats the `click` this file listens for,
+ * so `main.ts` says so out loud when something goes on the end of the pointer.
+ */
+export function closePhoneDrawer(): void {
+  if (chromeState().phoneStop === null && chromeState().flyout === null) {
+    return;
+  }
+  setChromeState({ phoneStop: null, flyout: null });
+  applyChromeState();
 }
 
 function openPhoneStop(stop: PhoneStop | undefined): void {
