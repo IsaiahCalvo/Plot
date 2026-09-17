@@ -25,6 +25,39 @@ export function nextWheelZoom(zoom: number, deltaY: number): number {
   return clampZoom(zoom * direction);
 }
 
+/** One rung of the ladder: §7.5's `Ctrl +` / `Ctrl -` and the stepper buttons. */
+export function stepZoom(zoom: number, direction: 1 | -1): number {
+  return clampZoom(direction === 1 ? zoom * ZOOM_STEP : zoom / ZOOM_STEP);
+}
+
+/** The whole-number percentage W1's readout paints. 0.3948 reads as `39%`. */
+export function zoomPercent(zoom: number): number {
+  return Math.round(clampZoom(zoom) * 100);
+}
+
+/**
+ * §7.3 — the graphite margin on all four sides of the paper. It is part of the
+ * scrollable content, so the bars cover it and any corner of the sheet can be
+ * brought to the centre of the desk.
+ */
+export function overscrollMargin(viewWidth: number, viewHeight: number): number {
+  const half = 0.5 * Math.min(Math.max(0, viewWidth), Math.max(0, viewHeight));
+  return Math.max(48, Math.round(half));
+}
+
+/** The scrollable extent of the desk at this zoom, margin included. */
+export function contentExtent(input: {
+  paperWidthIn: number;
+  paperHeightIn: number;
+  zoom: number;
+  margin: number;
+}): { width: number; height: number } {
+  return {
+    width: input.paperWidthIn * PX_PER_IN * input.zoom + input.margin * 2,
+    height: input.paperHeightIn * PX_PER_IN * input.zoom + input.margin * 2,
+  };
+}
+
 export function contentPointUnderPointer(input: {
   pointerX: number;
   pointerY: number;
