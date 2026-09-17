@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
+import { clickFirst, dismissDialogs, onScreen } from "./lib/chrome-doors.mjs";
 import { resolveArtifactDir, startWalkServer } from "./lib/walk-env.mjs";
 
 const ARTIFACT_DIR = resolveArtifactDir();
@@ -57,62 +58,33 @@ async function assertNoPageScroll(page, viewport, phase) {
   });
 }
 
-function visible(page, selector) {
-  return page.locator(`${selector} >> visible=true`);
-}
-
-async function ensureOpen(page, toggleSelector, popoverSelector) {
-  const open = page.locator(`${popoverSelector}:not([hidden])`).first();
-  if ((await open.count()) > 0 && (await open.isVisible())) {
-    return true;
-  }
-  const toggle = visible(page, toggleSelector);
-  if ((await toggle.count()) === 0 && toggleSelector !== '[data-toggle-chrome="more"]') {
-    await ensureOpen(page, '[data-toggle-chrome="more"]', ".more-popover");
-  }
-  const again = visible(page, toggleSelector);
-  if ((await again.count()) === 0) {
-    return false;
-  }
-  await again.first().click();
-  await page.waitForTimeout(80);
-  return (await page.locator(`${popoverSelector}:not([hidden])`).first().isVisible().catch(() => false)) === true;
-}
-
-async function visibleOrInMore(page, selector) {
-  const direct = visible(page, selector);
-  if ((await direct.count()) > 0) {
-    return direct;
-  }
-  await ensureOpen(page, '[data-toggle-chrome="more"]', ".more-popover");
-  return visible(page, selector);
-}
-
+/**
+ * Press one control off the inventory and say what happened. The address is a
+ * selector; whether it is sitting in the open, behind a split button's flyout, in
+ * a collapsed rail or down a phone drawer is `clickFirst`'s problem, the same way
+ * it is the job walk's. A control that is deliberately unwired is expected to be
+ * disabled and to say why in its `title`, which is `allowDisabled`.
+ */
 async function clickControl(page, input) {
-  const { viewport, phase, control, locator, expect: expectFn, allowDisabled = false } = input;
-  if ((await locator.count()) === 0) {
+  const { viewport, phase, control, selector, expect: expectFn, allowDisabled = false } = input;
+  if ((await page.locator(selector).count()) === 0) {
     record({ viewport, phase, control, ok: false, note: "not in the DOM" });
     return false;
   }
-  const target = locator.first();
-  if (!(await target.isVisible())) {
-    record({ viewport, phase, control, ok: false, note: "not visible" });
-    return false;
+  // A control inside a live dialog is part of the inventory too, so the dialog is
+  // only cleared out of the way when it is standing between us and the control.
+  if (!(await onScreen(page, selector))) {
+    await dismissDialogs(page);
   }
-  if (await target.isDisabled()) {
-    record({ viewport, phase, control, ok: allowDisabled, note: allowDisabled ? "disabled (allowed)" : "disabled" });
-    return allowDisabled;
-  }
-  try {
-    await target.click({ timeout: 5000 });
-  } catch (error) {
-    record({
-      viewport,
-      phase,
-      control,
-      ok: false,
-      note: error instanceof Error ? error.message.split("\n")[0] : "click failed",
-    });
+  const pressed = await clickFirst(page, selector, { keepDialogs: true });
+  if (!pressed.ok) {
+    const disabled = pressed.note.startsWith("disabled");
+    if (disabled && allowDisabled) {
+      const why = await page.locator(selector).first().getAttribute("title");
+      record({ viewport, phase, control, ok: Boolean(why), note: why ? `disabled: ${why}` : "disabled with no reason" });
+      return Boolean(why);
+    }
+    record({ viewport, phase, control, ok: false, note: pressed.note });
     return false;
   }
   await page.waitForTimeout(80);
@@ -125,23 +97,33 @@ async function clickControl(page, input) {
   return true;
 }
 
-async function popoverOnScreen(page, selector) {
-  const popover = page.locator(`${selector}:not([hidden])`).first();
-  if ((await popover.count()) === 0 || !(await popover.isVisible())) {
-    return { ok: false, note: "popover not visible" };
+/**
+ * A surface a control opens — a flyout, a rail pane, a phone drawer, a dock — is
+ * on screen when it is showing, big enough to read, and inside the window rather
+ * than half off the edge. Version 1's question, whether the popover escaped the
+ * HUD pill, has no version 2 answer: there is no pill for it to escape.
+ */
+async function surfaceOnScreen(page, selector) {
+  const surface = page.locator(`${selector}:not([hidden])`).first();
+  if ((await surface.count()) === 0 || !(await surface.isVisible())) {
+    return { ok: false, note: "did not open" };
   }
-  const parent = await popover.evaluate((node) => node.parentElement?.tagName ?? "");
-  const box = await popover.boundingBox();
-  const hud = await visibleBox(page.locator(".sheet-tools"));
+  const box = await surface.boundingBox();
   if (!box) {
     return { ok: false, note: "no bounding box" };
   }
-  const inViewport = box.y >= 0 && box.x >= 0 && box.y + Math.min(box.height, 24) < 2000 && box.width > 40;
-  const escapedHud = parent === "BODY" || !hud || box.height > (hud.height ?? 0) + 8;
-  const ok = inViewport && escapedHud && box.height > 40;
+  const size = await page.viewportSize();
+  // A scrolling pane is allowed to be taller than the room it is in, so what has
+  // to be on screen is the top of it: where it starts, and enough of it to read.
+  const inside =
+    box.x >= -1 &&
+    box.y >= -1 &&
+    box.x + box.width <= size.width + 1 &&
+    box.y + Math.min(box.height, 48) <= size.height + 1;
+  const ok = inside && box.width > 40 && box.height > 24;
   return {
     ok,
-    note: `parent=${parent} box=${Math.round(box.width)}x${Math.round(box.height)}@${Math.round(box.x)},${Math.round(box.y)}`,
+    note: `${Math.round(box.width)}x${Math.round(box.height)}@${Math.round(box.x)},${Math.round(box.y)}${inside ? "" : " off screen"}`,
   };
 }
 
@@ -226,7 +208,7 @@ async function auditViewport(browser, viewport) {
     viewport: viewport.name,
     phase: phaseEmpty,
     control: "Open",
-    locator: openBtn,
+    selector: "[data-empty-open]",
     expect: async () => {
       const dialog = page.locator("[data-open-dialog]");
       const shown = (await dialog.count()) > 0 && (await dialog.first().isVisible());
@@ -235,14 +217,13 @@ async function auditViewport(browser, viewport) {
     },
   });
   await shot(page, `empty-open-${viewport.name}`);
-  await visible(page, "[data-open-cancel]").click().catch(() => {});
-  await page.waitForTimeout(80);
+  await clickFirst(page, "[data-open-cancel]");
 
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseEmpty,
     control: "Create Project",
-    locator: createBtn,
+    selector: "[data-empty-create]",
     expect: async () => {
       const dialog = page.locator("[data-create-dialog]");
       const shown = (await dialog.count()) > 0 && (await dialog.first().isVisible());
@@ -261,7 +242,7 @@ async function auditViewport(browser, viewport) {
     viewport: viewport.name,
     phase: phaseEmpty,
     control: "Create",
-    locator: page.locator("#create"),
+    selector: "#create",
     expect: async () => {
       await page.waitForSelector("[data-empty-desk] [data-add-sheet], [data-desk='sheet']", { timeout: 8000 });
       const hasProject = await page.locator(".app.has-project").count();
@@ -281,12 +262,14 @@ async function auditViewport(browser, viewport) {
   await assertNoPageScroll(page, viewport.name, "after create");
 
   const phaseProject = "project, no sheet";
+  const phone = viewport.width < 768;
+  const fileSurface = phone ? '.phone-drawer[data-phone-drawer="file"]' : ".file-popover";
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseProject,
     control: "File",
-    locator: visible(page, '[data-toggle-chrome="file"]'),
-    expect: () => popoverOnScreen(page, ".file-popover"),
+    selector: phone ? '[data-phone-stop="file"]' : '[data-toggle-chrome="file"]',
+    expect: () => surfaceOnScreen(page, fileSurface),
   });
   for (const [control, selector] of [
     ["Save", "#save-plot"],
@@ -294,18 +277,17 @@ async function auditViewport(browser, viewport) {
     ["Open another", "[data-open-another]"],
     ["Issue", "#print-set"],
   ]) {
-    await ensureOpen(page, '[data-toggle-chrome="file"]', ".file-popover");
     await clickControl(page, {
       viewport: viewport.name,
       phase: phaseProject,
       control,
-      locator: visible(page, selector),
+      selector,
       expect: async () => {
         if (control === "Issue") {
           const dialog = page.locator("[data-print-dialog], #print-set-title");
           const shown = (await dialog.count()) > 0 && (await dialog.first().isVisible());
           if (shown) {
-            await visible(page, "[data-print-cancel]").click().catch(() => {});
+            await clickFirst(page, "[data-print-cancel]");
           }
           return { ok: shown, note: shown ? "Issue dialog" : "no Issue dialog" };
         }
@@ -314,7 +296,7 @@ async function auditViewport(browser, viewport) {
           const shown = (await dialog.count()) > 0 && (await dialog.first().isVisible());
           const create = await page.locator("[data-create-dialog]").isVisible().catch(() => false);
           if (shown) {
-            await visible(page, "[data-open-cancel]").click().catch(() => {});
+            await clickFirst(page, "[data-open-cancel]");
           }
           return { ok: shown && !create, note: shown ? "Open dialog lists PLTs" : "no Open dialog" };
         }
@@ -324,38 +306,11 @@ async function auditViewport(browser, viewport) {
     });
   }
 
-  const stencilToggle = visible(page, '[data-toggle-chrome="stencil"]');
-  if ((await stencilToggle.count()) > 0) {
-    await clickControl(page, {
-      viewport: viewport.name,
-      phase: phaseProject,
-      control: "Stencil",
-      locator: stencilToggle,
-      expect: async () => {
-        const rail = page.locator("[data-stencil]");
-        const shown = await rail.isVisible();
-        return { ok: shown, note: shown ? "Stencil rail" : "no Stencil" };
-      },
-    });
-    if (await page.locator("[data-stencil]").isVisible()) {
-      await clickControl(page, {
-        viewport: viewport.name,
-        phase: phaseProject,
-        control: "Stencil · Close",
-        locator: visible(page, ".stencil-close, .stencil-backdrop"),
-        expect: async () => {
-          const open = await page.locator(".app.stencil-open").count();
-          return { ok: open === 0, note: open === 0 ? "Stencil closed" : "still open" };
-        },
-      });
-    }
-  }
-
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseProject,
     control: "Add Sheet",
-    locator: visible(page, "[data-empty-desk] [data-add-sheet], .sheet-tab-add"),
+    selector: "[data-empty-desk] [data-add-sheet], .sheet-tab-add",
     expect: async () => {
       await page.waitForSelector("[data-desk='sheet']", { timeout: 8000 });
       return { ok: true, note: "Sheet on desk" };
@@ -375,19 +330,22 @@ async function auditViewport(browser, viewport) {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Select",
-    locator: visible(page, '[data-desk-tool="select"]'),
+    selector: '[data-desk-tool="select"]',
     expect: async () => {
-      const pressed = await page.locator('[data-desk-tool="select"]').getAttribute("aria-pressed");
+      const pressed = await page.locator('[data-desk-tool="select"]').first().getAttribute("aria-pressed");
       return { ok: pressed === "true", note: `aria-pressed=${pressed}` };
     },
   });
 
+  // Version 2 has no one Draw popover. The twelve tools live on four split
+  // buttons, so "Draw" is the first family's flyout and the tools are pressed at
+  // their own addresses, each behind whichever flyout holds it.
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Draw",
-    locator: visible(page, '[data-toggle-chrome="draw"]'),
-    expect: () => popoverOnScreen(page, ".draw-popover"),
+    selector: '[data-flyout="line"]',
+    expect: () => surfaceOnScreen(page, '[data-split="line"] .popover.flyout'),
   });
   const drawTools = [
     "line",
@@ -404,73 +362,56 @@ async function auditViewport(browser, viewport) {
     "callout",
   ];
   for (const tool of drawTools) {
-    await ensureOpen(page, '[data-toggle-chrome="draw"]', ".draw-popover");
     await clickControl(page, {
       viewport: viewport.name,
       phase: phaseSheet,
       control: `Draw · ${tool}`,
-      locator: visible(page, `.draw-popover [data-desk-tool="${tool}"]`),
+      selector: `[data-desk-tool="${tool}"]`,
       expect: async () => {
-        const toast = await page.locator(".toast").textContent().catch(() => "");
+        const armed = await page.locator(`[data-desk-tool="${tool}"][aria-current="true"]`).count();
         const pressed = await page.locator(`[data-desk-tool="${tool}"]`).first().getAttribute("aria-pressed");
-        return { ok: pressed === "true" || Boolean(toast), note: toast || `aria-pressed=${pressed}` };
+        const status = await page.locator("[data-status-tool]").first().innerText().catch(() => "");
+        return { ok: armed > 0 || pressed === "true", note: `armed=${armed > 0} status=${status.trim()}` };
       },
     });
   }
-  if ((await visible(page, '[data-desk-tool="select"]').count()) > 0) {
-    await visible(page, '[data-desk-tool="select"]').click();
-    await page.waitForTimeout(60);
-  }
+  await clickFirst(page, '[data-desk-tool="select"]');
 
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Notes",
-    locator: await visibleOrInMore(page, "[data-add-notes], [data-toggle-chrome='notes']"),
-    expect: async () => {
-      await page.waitForTimeout(200);
-      const opened = await popoverOnScreen(page, ".notes-popover");
-      if (opened.ok) {
-        return opened;
-      }
-      const openedNow = await ensureOpen(page, '[data-toggle-chrome="notes"]', ".notes-popover");
-      return openedNow
-        ? await popoverOnScreen(page, ".notes-popover")
-        : { ok: false, note: "Notes did not open" };
-    },
+    selector: "[data-rail-tab='notes']",
+    expect: () => surfaceOnScreen(page, "[data-rail-pane='notes']"),
   });
 
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Layers",
-    locator: await visibleOrInMore(page, "[data-toggle-chrome='layers']"),
-    expect: () => popoverOnScreen(page, ".layers-palette"),
+    selector: "[data-rail-tab='layers']",
+    expect: () => surfaceOnScreen(page, "[data-rail-pane='layers']"),
   });
-  await ensureOpen(page, '[data-toggle-chrome="layers"]', ".layers-palette");
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Layers · eye",
-    locator: visible(page, ".layer-eye"),
+    selector: "[data-layer-hide]",
     expect: async () => {
       await page.waitForTimeout(200);
-      await ensureOpen(page, '[data-toggle-chrome="layers"]', ".layers-palette");
-      const pressed = await visible(page, ".layer-eye").first().getAttribute("aria-pressed");
-      return { ok: pressed === "true", note: `aria-pressed=${pressed}` };
+      const pressed = await page.locator("[data-layer-hide]").first().getAttribute("aria-pressed");
+      return { ok: pressed === "true", note: `hidden=${pressed}` };
     },
   });
-  await ensureOpen(page, '[data-toggle-chrome="layers"]', ".layers-palette");
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Layers · lock",
-    locator: visible(page, ".layer-lock"),
+    selector: "[data-layer-lock]",
     expect: async () => {
       await page.waitForTimeout(200);
-      await ensureOpen(page, '[data-toggle-chrome="layers"]', ".layers-palette");
-      const pressed = await visible(page, ".layer-lock").first().getAttribute("aria-pressed");
-      return { ok: pressed === "true", note: `aria-pressed=${pressed}` };
+      const pressed = await page.locator("[data-layer-lock]").first().getAttribute("aria-pressed");
+      return { ok: pressed === "true", note: `locked=${pressed}` };
     },
   });
 
@@ -478,18 +419,14 @@ async function auditViewport(browser, viewport) {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Stencil",
-    locator: visible(page, "[data-toggle-chrome='stencil']"),
-    expect: async () => {
-      const rail = page.locator("[data-stencil]");
-      const visible = await rail.isVisible();
-      return { ok: visible, note: visible ? "Stencil rail" : "no Stencil" };
-    },
+    selector: phone ? '[data-phone-stop="stencil"]' : "[data-stencil-search]",
+    expect: () => surfaceOnScreen(page, "[data-stencil]"),
   });
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Stencil · block",
-    locator: visible(page, "[data-block-id]"),
+    selector: "[data-block-id]",
     expect: async () => {
       await page.waitForTimeout(200);
       const toast = await page.locator(".toast").textContent().catch(() => "");
@@ -501,42 +438,60 @@ async function auditViewport(browser, viewport) {
       };
     },
   });
-  if ((await page.locator(".app.stencil-open").count()) > 0) {
-    await clickControl(page, {
-      viewport: viewport.name,
-      phase: phaseSheet,
-      control: "Stencil · Close",
-      locator: visible(page, ".stencil-close, .stencil-backdrop"),
-      expect: async () => {
-        const open = await page.locator(".app.stencil-open").count();
-        return { ok: open === 0, note: open === 0 ? "Stencil closed" : "still open" };
-      },
-    });
-  } else {
-    record({
-      viewport: viewport.name,
-      phase: phaseSheet,
-      control: "Stencil · Close",
-      ok: true,
-      note: "already closed after pick",
-    });
-  }
+  await clickControl(page, {
+    viewport: viewport.name,
+    phase: phaseSheet,
+    control: "Stencil · Close",
+    selector: phone ? '[data-phone-stop="stencil"]' : '.rail-left [data-toggle-rail="left"]',
+    expect: async () => {
+      const shut = await page.evaluate(() => {
+        const frame = document.querySelector("[data-app-frame]");
+        if (!frame) {
+          return false;
+        }
+        return frame.classList.contains("is-phone")
+          ? (frame.getAttribute("data-phone-open") ?? "") !== "stencil"
+          : frame.classList.contains("is-left-closed");
+      });
+      return { ok: shut, note: shut ? "Stencil closed" : "still open" };
+    },
+  });
 
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Sheets",
-    locator: await visibleOrInMore(page, "[data-toggle-chrome='sheets']"),
-    expect: () => popoverOnScreen(page, ".sheet-popover"),
+    selector: phone ? '[data-phone-stop="sheets"]' : "[data-sheet-tabs] [data-sheet-tab]",
+    expect: () =>
+      surfaceOnScreen(page, phone ? '.phone-drawer[data-phone-drawer="sheets"]' : "[data-sheet-tabs]"),
   });
 
-  const moreOpened = await ensureOpen(page, '[data-toggle-chrome="more"]', ".more-popover");
-  record({
-    viewport: viewport.name,
-    phase: phaseSheet,
-    control: "More",
-    ...(moreOpened ? await popoverOnScreen(page, ".more-popover") : { ok: false, note: "More did not open" }),
-  });
+  // "More" is version 1's overflow drawer, and version 2 spends the room instead:
+  // where there is width the four Modify verbs stand on the bar, and where there
+  // is not they fold into the Modify split button's flyout. The question is the
+  // same either way — is the place those verbs live one press away.
+  const modifyChevron = '[data-split="modify"] [data-flyout="modify"]';
+  if (phone) {
+    await clickFirst(page, '[data-phone-stop="tools"]');
+  }
+  if (await onScreen(page, modifyChevron)) {
+    await clickControl(page, {
+      viewport: viewport.name,
+      phase: phaseSheet,
+      control: "More",
+      selector: modifyChevron,
+      expect: () => surfaceOnScreen(page, '[data-split="modify"] .popover.flyout'),
+    });
+  } else {
+    const flat = await surfaceOnScreen(page, "[data-modify-group]");
+    record({
+      viewport: viewport.name,
+      phase: phaseSheet,
+      control: "More",
+      ok: flat.ok,
+      note: `Modify verbs on the bar · ${flat.note}`,
+    });
+  }
   const moreItems = [
     ["Erase", '[data-desk-tool="erase"]'],
     ["Trim", '[data-desk-tool="trim"]'],
@@ -545,12 +500,11 @@ async function auditViewport(browser, viewport) {
     ["Duplicate", "[data-duplicate-sheet]"],
   ];
   for (const [control, selector] of moreItems) {
-    await ensureOpen(page, '[data-toggle-chrome="more"]', ".more-popover");
     await clickControl(page, {
       viewport: viewport.name,
       phase: phaseSheet,
       control: `More · ${control}`,
-      locator: visible(page, `.more-popover ${selector}, ${selector}`),
+      selector,
       allowDisabled: control === "Group" || control === "Ungroup",
       expect:
         control === "Duplicate"
@@ -558,7 +512,7 @@ async function auditViewport(browser, viewport) {
               const dialog = page.locator("[data-duplicate-dialog]");
               const shown = (await dialog.count()) > 0 && (await dialog.first().isVisible());
               if (shown) {
-                await visible(page, "[data-duplicate-cancel]").click().catch(() => {});
+                await clickFirst(page, "[data-duplicate-cancel]");
               }
               return { ok: shown, note: shown ? "Duplicate dialog" : "no dialog" };
             }
@@ -569,25 +523,23 @@ async function auditViewport(browser, viewport) {
     });
   }
 
-  await ensureOpen(page, '[data-toggle-chrome="more"]', ".more-popover");
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Schedules",
-    locator: visible(page, "[data-toggle-chrome='schedules']"),
-    expect: () => popoverOnScreen(page, ".schedules-popover"),
+    selector: "[data-rail-tab='schedules']",
+    expect: () => surfaceOnScreen(page, "[data-rail-pane='schedules']"),
   });
   for (const kind of ["camera", "door", "patching"]) {
-    await ensureOpen(page, '[data-toggle-chrome="schedules"]', ".schedules-popover");
     await clickControl(page, {
       viewport: viewport.name,
       phase: phaseSheet,
       control: `Schedules · ${kind}`,
-      locator: visible(page, `[data-open-schedule="${kind}"]`),
+      selector: `[data-open-schedule="${kind}"]`,
       expect: async () => {
-        const dock = page.locator(".schedule-dock");
-        const shown = (await dock.count()) > 0 && (await dock.first().isVisible());
-        return { ok: shown, note: shown ? "schedule dock" : "no dock" };
+        const shown = await surfaceOnScreen(page, ".schedule-dock");
+        await clickFirst(page, "[data-close-schedule]");
+        return shown;
       },
     });
   }
@@ -596,32 +548,30 @@ async function auditViewport(browser, viewport) {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "File",
-    locator: visible(page, '[data-toggle-chrome="file"]'),
-    expect: () => popoverOnScreen(page, ".file-popover"),
+    selector: phone ? '[data-phone-stop="file"]' : '[data-toggle-chrome="file"]',
+    expect: () => surfaceOnScreen(page, fileSurface),
   });
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Issue",
-    locator: visible(page, "#print-set"),
+    selector: "#print-set",
     expect: async () => {
       const dialog = page.locator("[data-print-dialog], #print-set-title");
       const shown = (await dialog.count()) > 0 && (await dialog.first().isVisible());
       if (shown) {
-        await visible(page, "[data-print-cancel]").click().catch(() => {});
+        await clickFirst(page, "[data-print-cancel]");
       }
       return { ok: shown, note: shown ? "Issue dialog" : "no Issue dialog" };
     },
   });
 
-  const addSheet = visible(page, ".sheet-tab-add");
-  if ((await addSheet.count()) > 0) {
+  if (await onScreen(page, ".sheet-tab-add, [data-add-sheet]")) {
     await clickControl(page, {
       viewport: viewport.name,
       phase: phaseSheet,
       control: "Add Sheet",
-      locator: addSheet,
-      expect: async () => ({ ok: true, note: "clicked" }),
+      selector: ".sheet-tab-add, [data-add-sheet]",
     });
   }
 
