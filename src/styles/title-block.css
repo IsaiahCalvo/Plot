@@ -16,27 +16,52 @@
   overflow: visible;
 }
 
-.title-strip.is-editing {
-  outline: 0.045in solid #c45c26;
-  outline-offset: 0.02in;
+/* Blink forces `white-space: pre-wrap` on anything editable and cannot be talked
+   out of it — it is a style adjustment, not a UA rule an author can override. So
+   the painted state takes `pre-wrap` too, and the two states wrap identically
+   instead of the text reflowing the moment he double-clicks. `overflow-wrap` is
+   a plain UA rule and is pinned the ordinary way. It also means the spaces he
+   types are the spaces that print, which is what a drawing wants. */
+.title-strip [data-field] {
+  white-space: pre-wrap;
+  overflow-wrap: normal;
+  /* Each field paints on its own layer in BOTH states. Chrome gives the focused
+     editing host a layer of its own and then re-rasterizes the rest of the strip
+     without subpixel antialiasing: measured at Fit sheet, taking the caret moved
+     4,015 pixels, greying the revision rules and the neighbouring values the
+     instant he double-clicked. That is the "reformatted" he reported, even though
+     every box stayed put. Promoting all of them up front makes the double-click
+     cost 358 pixels, all of them the ring on the field he is in. The price is
+     that field text is grey-antialiased at all times rather than subpixel-
+     antialiased — a fixed appearance, not something a double-click does to him.
+     Removing this line trades the two back. */
+  will-change: transform;
 }
 
-.title-strip.is-editing .tb-inner .lab,
-.title-strip.is-editing .tb-inner .revision,
-.title-strip.is-editing .tb-inner .val,
-.title-strip.is-editing .tb-inner .proj-name,
-.title-strip.is-editing .tb-inner .proj-site,
-.title-strip.is-editing .tb-inner .proj-addr,
-.title-strip.is-editing .tb-inner .proj-title,
-.title-strip.is-editing .tb-inner .contact,
-.title-strip.is-editing .tb-inner .legal,
-.title-strip.is-editing .tb-inner .record,
-.title-strip.is-editing .tb-rev td {
-  visibility: hidden;
+/* §6.2 — the affordance is an underline and a caret on the active field, nothing
+   else. An inset shadow paints inside the field's own padding box and takes no
+   part in layout, so the box, the text and the baseline are the same in both
+   states. It underlines in the field's own frame, so on the rotated strip it
+   reads as an underline to whoever is reading the strip. A full ring around the
+   longest field costs 1,037 changed pixels, over §6.6's 0.5% budget on its own;
+   the underline costs 310 at 1440 and 302 at phone width, both inside it. The
+   width is divided by the desk's zoom, which W2 writes to `--desk-zoom`, so it
+   is the same hairline on screen at Fit sheet as at 100%. */
+.title-strip.is-editing [data-field] {
+  caret-color: var(--accent);
+  cursor: text;
 }
 
-.tb-inner,
-.title-edit {
+.title-strip.is-editing [data-field][data-tb-readonly] {
+  cursor: default;
+}
+
+.title-strip.is-editing [data-field]:focus {
+  outline: 0;
+  box-shadow: inset 0 calc(-1.5px / var(--desk-zoom, 1)) 0 0 var(--accent);
+}
+
+.tb-inner {
   position: absolute;
   width: 22.9in;
   height: 2.32in;
@@ -51,9 +76,36 @@
   color: #111;
 }
 
+/* The commit bridge. It paints nothing and it catches nothing; see
+   `titleBlockEditFields` in `src/sheet/title-block.ts`. */
 .title-edit {
-  display: block;
-  z-index: 2;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Transparent rather than `opacity: 0`. Opacity would make these a composited
+   layer, and Chrome then re-rasterizes the printed text they sit over without
+   subpixel antialiasing: the revision table went visibly grey and fuzzy the
+   moment the mode opened, which is the "reformatted and ugly" he reported. */
+.tb-commit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  appearance: none;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 1px;
 }
 
 .tb-main {
@@ -253,49 +305,3 @@
   text-align: center;
 }
 
-.tb-field {
-  position: absolute;
-  margin: 0;
-  font-size: 0.09in;
-  color: #444;
-}
-
-.tb-field input,
-.tb-rev-input {
-  width: 100%;
-  margin: 0.02in 0 0;
-  padding: 0.02in 0.04in;
-  border: 1px solid #8aa8c4;
-  border-radius: 2px;
-  font: 0.14in Arial, Helvetica, sans-serif;
-  background: #fffbe8;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tb-rev-input {
-  position: absolute;
-  margin: 0;
-  height: 0.28in;
-}
-
-.tb-for-record {
-  position: absolute;
-  width: 1.55in;
-  padding: 0.04in 0.06in;
-  font: 700 0.12in Arial, Helvetica, sans-serif;
-  border: 1px solid #c41212;
-  background: #fff;
-  color: #c8c8c8;
-}
-
-.tb-for-record.is-on {
-  background: #c41212;
-  color: #fff;
-}
-
-.tb-rev-label {
-  position: absolute;
-  font: 0.14in Arial, Helvetica, sans-serif;
-  color: #111;
-}
