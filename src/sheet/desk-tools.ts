@@ -32,6 +32,7 @@ import {
   currentDragOut,
   currentDrawSession,
   drawHint,
+  drawsByDragOut,
   ensureDrawSession,
   finishDraw,
   isClickDrawTool,
@@ -158,10 +159,6 @@ export function bindUnderlay(input: {
 
   const overlay = input.desk.querySelector<SVGSVGElement>("[data-pick-overlay]");
   const drawOverlay = input.desk.querySelector<SVGSVGElement>("[data-draw-overlay]");
-  let pickCorner: ScalePoint | null = null;
-  let lassoing = false;
-  let lassoPoints: ScalePoint[] = [];
-  let pickOrigin: ScalePoint | null = null;
   let resizing: { deviceId: string; startW: number; startH: number; startX: number; startY: number; handle: string } | null =
     null;
   let bending: { shapeId: string } | null = null;
@@ -280,21 +277,10 @@ export function bindUnderlay(input: {
     }
   });
 
-  const refreshPick = (
-    draft:
-      | { kind: "rect"; x0: number; y0: number; x1: number; y1: number }
-      | { kind: "lasso"; points: ScalePoint[] }
-      | null,
-  ): void => {
-    if (overlay) {
-      paintPickOverlay(overlay, input.sheet, draft);
-    }
-  };
-
   const hint = input.root.querySelector(".desk-hint");
   const setPickHint = (): void => {
     if (hint && !calibrate.session) {
-      hint.textContent = pickHint(input.tool ?? "select", Boolean(pickCorner));
+      hint.textContent = pickHint(input.tool ?? "select", false);
     }
   };
 
@@ -477,7 +463,16 @@ export function bindUnderlay(input: {
       refreshDraw();
       return;
     }
-    if (isClickDrawTool(tool) && !calibrate.session && !input.pendingBlockId && !input.pendingMarkerNoteId) {
+    // Drag-out tools belong to `bindDrawGestures` now. Version 1's click-per-point
+    // path stays only for the tools that genuinely need more than one press:
+    // Polyline, Polygon, Arc, Callout and the three-point Circle.
+    if (
+      isClickDrawTool(tool) &&
+      !drawsByDragOut(tool, input.circleConstruction ?? "radius") &&
+      !calibrate.session &&
+      !input.pendingBlockId &&
+      !input.pendingMarkerNoteId
+    ) {
       if (event.detail >= 2 && (tool === "polyline" || tool === "polygon")) {
         commitDraw(finishDraw());
         event.preventDefault();
@@ -606,19 +601,8 @@ export function bindUnderlay(input: {
     if (input.desk.classList.contains("space-pan") || input.desk.classList.contains("is-panning")) {
       return;
     }
-    if (!calibrate.session && (input.tool ?? "select") === "select") {
-      const onUnderlay = event.target instanceof Element && event.target.closest("[data-underlay]");
-      if (!(onUnderlay && input.focus === "viewport")) {
-        const point = pointFromEvent(event);
-        pickOrigin = point;
-        lassoing = false;
-        lassoPoints = [point];
-        viewport.setPointerCapture(event.pointerId);
-        event.preventDefault();
-        event.stopPropagation();
-        return;
-      }
-    }
+    // Picking by drag belongs to `bindShapeEditing`: one drag is one marquee,
+    // with Shift and Alt, instead of version 1's corner-click-corner-click.
     if (input.focus !== "viewport") {
       return;
     }
@@ -741,24 +725,6 @@ export function bindUnderlay(input: {
       input.onResizeDevice?.(resizing.deviceId, widthIn, heightIn);
       return;
     }
-    if (pickCorner && !pickOrigin) {
-      const point = pointFromEvent(event);
-      refreshPick({ kind: "rect", x0: pickCorner.xIn, y0: pickCorner.yIn, x1: point.xIn, y1: point.yIn });
-      return;
-    }
-    if (pickOrigin) {
-      const point = pointFromEvent(event);
-      const travel = Math.hypot(point.xIn - pickOrigin.xIn, point.yIn - pickOrigin.yIn);
-      if (travel > 0.08) {
-        lassoing = true;
-        pickCorner = null;
-        lassoPoints = [...lassoPoints, point];
-        refreshPick({ kind: "lasso", points: lassoPoints });
-      } else if (pickCorner) {
-        refreshPick({ kind: "rect", x0: pickCorner.xIn, y0: pickCorner.yIn, x1: point.xIn, y1: point.yIn });
-      }
-      return;
-    }
     if (!nudging) {
       return;
     }
@@ -804,27 +770,6 @@ export function bindUnderlay(input: {
     }
     if (resizing) {
       resizing = null;
-      return;
-    }
-    if (pickOrigin && event) {
-      const point = pointFromEvent(event);
-      if (lassoing && lassoPoints.length >= 3) {
-        input.onSelectLasso?.(lassoPoints);
-      } else if (pickCorner) {
-        if (point.xIn >= pickCorner.xIn) {
-          input.onSelectWindow?.(pickCorner.xIn, pickCorner.yIn, point.xIn, point.yIn);
-        } else {
-          input.onSelectCrossing?.(pickCorner.xIn, pickCorner.yIn, point.xIn, point.yIn);
-        }
-        pickCorner = null;
-      } else if (!lassoing) {
-        pickCorner = pickOrigin;
-        setPickHint();
-      }
-      pickOrigin = null;
-      lassoing = false;
-      lassoPoints = [];
-      refreshPick(pickCorner ? { kind: "rect", x0: pickCorner.xIn, y0: pickCorner.yIn, x1: pickCorner.xIn, y1: pickCorner.yIn } : null);
       return;
     }
     if (!nudging) {

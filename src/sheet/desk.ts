@@ -1,6 +1,6 @@
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
-import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScalePoint, Sheet } from "../document/model.ts";
-import type { ArcConstruction, CircleConstruction, StrokeStyle } from "../document/shapes.ts";
+import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, PlotSelection, ScalePoint, Sheet } from "../document/model.ts";
+import type { ArcConstruction, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
 import {
   PX_PER_IN,
@@ -17,6 +17,7 @@ import {
   stepZoom,
 } from "./camera.ts";
 import { bindScrollbars, type ScrollbarHandle } from "./scrollbars.ts";
+import { CHROME_SURFACES } from "../shell/layout.ts";
 import {
   camera as cameraStore,
   cameraApi,
@@ -27,7 +28,7 @@ import {
 } from "../shell/contracts.ts";
 import { drawingScaleForSheet, pageScaleOf } from "../document/scale.ts";
 import { clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
-import { bindUnderlay } from "./desk-tools.ts";
+import { bindDrawGestures, bindShapeEditing, bindUnderlay, type EditPolicy } from "./desk-tools.ts";
 import { clampViewportInches, clientToViewportInches } from "./drop-hit.ts";
 import { TOOL_OVERFLOW_MAX_WIDTH, renderEmptyDeskActionsHtml, type ChromeOpen } from "./chrome-ui.ts";
 import { bindLayersPanel } from "./layers-panel.ts";
@@ -76,6 +77,16 @@ type CalibrateSession = {
 
 const cameras = new Map<string, DeskCamera>();
 let calibrateSession: CalibrateSession | null = null;
+
+/** W3's gesture routers put their move and release handlers on `window`. */
+let gestureTeardowns: (() => void)[] = [];
+
+function releaseGestures(): void {
+  for (const off of gestureTeardowns) {
+    off();
+  }
+  gestureTeardowns = [];
+}
 let lastBoundFocus: {
   sheetId: string;
   focus: DeskFocus;
@@ -232,6 +243,25 @@ export function viewportInchesFromClient(
   return box ? clampViewportInches(point, box) : point;
 }
 
+/**
+ * Repaint only the Shape layers of the open Sheet, in place.
+ *
+ * A live drag writes the document on every frame, and a full repaint of `#app`
+ * would throw away the DOM the gesture is standing on. Swapping these two nodes
+ * shows the drag without touching anything a pointer is holding. §8.
+ */
+export function repaintShapeLayers(sheet: Sheet, selection: PlotSelection, root: ParentNode = document): void {
+  const zoom = cameraFor(sheet.id).zoom;
+  const shapes = root.querySelector("[data-shape-layer]");
+  if (shapes) {
+    shapes.outerHTML = renderShapeLayerHtml({ sheet, selection, pxPerIn: PX_PER_IN, zoom });
+  }
+  const text = root.querySelector("[data-text-layer]");
+  if (text) {
+    text.outerHTML = renderTextLayerHtml({ sheet, selection, pxPerIn: PX_PER_IN });
+  }
+}
+
 export function bindDesk(input: {
   root: HTMLElement;
   sheet: Sheet | null;
@@ -258,8 +288,14 @@ export function bindDesk(input: {
   onArcConstruction?: (value: ArcConstruction) => void;
   onStroke?: (stroke: StrokeStyle) => void;
   onDraw?: (commit: DrawCommit) => void;
-  onBendShape?: (shapeId: string, mid: { xIn: number; yIn: number } | null) => void;
+  onBendShape?: (shapeId: string, mid: { xIn: number; yIn: number } | null, policy?: EditPolicy) => void;
   onSelectItems?: (items: readonly PickItem[]) => void;
+  onMoveShapes?: (ids: readonly string[], dxIn: number, dyIn: number, policy: EditPolicy) => void;
+  onResizeShape?: (id: string, box: Box, policy: EditPolicy) => void;
+  onRotateShape?: (id: string, deg: number, policy: EditPolicy) => void;
+  onSetShapeEnd?: (id: string, end: ShapeEnd, point: ScalePoint, policy: EditPolicy) => void;
+  onDeleteShapes?: (ids: readonly string[]) => void;
+  onReleaseTool?: () => void;
   onSelectWindow?: (x0: number, y0: number, x1: number, y1: number) => void;
   onSelectCrossing?: (x0: number, y0: number, x1: number, y1: number) => void;
   onSelectLasso?: (points: readonly ScalePoint[]) => void;
@@ -645,7 +681,12 @@ export function bindDesk(input: {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) {
       return;
     }
-    if (event.target instanceof Element && event.target.closest("[data-underlay], [data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-marker-id], [data-scroll-rails], .scroll-thumb, .viewport-tools, .calibrate-form, .sheet-tools, .layers-panel, .popover, .tool-menu, .schedule-dock, .context-menu")) {
+    if (
+      event.target instanceof Element &&
+      event.target.closest(
+        `[data-underlay], [data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-marker-id], [data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .context-menu, ${CHROME_SURFACES}`,
+      )
+    ) {
       return;
     }
     // §7.4 — space+drag, middle mouse, or a finger. Right-drag is the context
@@ -695,7 +736,7 @@ export function bindDesk(input: {
       if (!(target instanceof Element)) {
         return;
       }
-      if (target.closest(".sheet-tools, .viewport-tools, .layers-panel, .popover, .tool-menu, .dialog, .calibrate-form")) {
+      if (target.closest(`.tool-menu, .calibrate-form, ${CHROME_SURFACES}`)) {
         return;
       }
       if (target.closest("[data-title-block]")) {
@@ -857,6 +898,47 @@ export function bindDesk(input: {
     onDropMarker: input.onDropMarker,
     onSelectMarker: input.onSelectMarker,
   });
+
+  // W3's two gesture routers. They bind `pointerdown` in the capture phase on the
+  // Viewport and their moves and releases on `window`, so a drag survives leaving
+  // the paper. `main.ts` repaints between renders, which throws the Viewport's own
+  // listeners away with the DOM; the `window` ones have to be taken off by hand.
+  releaseGestures();
+  const drawOverlay = desk.querySelector<SVGSVGElement>("[data-draw-overlay]");
+  const pickOverlay = desk.querySelector<SVGSVGElement>("[data-pick-overlay]");
+  const viewport = desk.querySelector<HTMLElement>("[data-viewport]");
+  if (viewport) {
+    gestureTeardowns = [
+      bindDrawGestures({
+        viewport,
+        sheet,
+        zoom: () => camera.zoom,
+        tool: input.tool ?? "select",
+        document: input.document,
+        circleConstruction: input.circleConstruction ?? "radius",
+        arcConstruction: input.arcConstruction ?? "3point",
+        stroke: input.stroke ?? defaultStroke(),
+        overlay: drawOverlay,
+        onDraw: input.onDraw,
+        onReleaseTool: input.onReleaseTool,
+      }),
+      bindShapeEditing({
+        viewport,
+        overlay: pickOverlay,
+        sheet,
+        zoom: () => camera.zoom,
+        tool: input.tool ?? "select",
+        document: input.document,
+        onSelectItems: input.onSelectItems,
+        onMoveShapes: input.onMoveShapes,
+        onResizeShape: input.onResizeShape,
+        onRotateShape: input.onRotateShape,
+        onSetShapeEnd: input.onSetShapeEnd,
+        onBendShape: (id, mid, policy) => input.onBendShape?.(id, mid, policy),
+        onDeleteShapes: input.onDeleteShapes,
+      }),
+    ];
+  }
 
   bindNotesFrame({
     root: input.root,

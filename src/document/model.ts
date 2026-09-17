@@ -100,7 +100,16 @@ import {
   type PickItem,
   type Point,
 } from "./select.ts";
-import { deleteShapeOn, dropTestShapeOn, parseShapes, type Shape } from "./shapes.ts";
+import {
+  deleteShapeOn,
+  dropTestShapeOn,
+  moveShapesOn,
+  parseShapes,
+  resizeShapeOn,
+  rotateShapeOn,
+  setShapeEndOn,
+  type Shape,
+} from "./shapes.ts";
 import {
   bendShapeOn,
   drawArcOn,
@@ -120,7 +129,7 @@ import {
   setShapeStrokeOn,
   trimShapeOn,
 } from "./draw.ts";
-import type { ArcConstruction, Arrowheads, CircleConstruction, StrokeStyle } from "./shapes.ts";
+import type { ArcConstruction, Arrowheads, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "./shapes.ts";
 import type { Point as DrawPoint } from "./geom.ts";
 import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./resize.ts";
 import { apertureInches } from "./snap.ts";
@@ -190,7 +199,7 @@ export {
 export type { Layer, SheetLayerState } from "./layers.ts";
 export type { Group, PickItem, Point } from "./select.ts";
 export { selectedDeviceIds, selectionItems, selectionOfItems, selectionSheetId } from "./select.ts";
-export type { Shape, StrokeStyle, Arrowheads, CircleConstruction, ArcConstruction } from "./shapes.ts";
+export type { Shape, StrokeStyle, Arrowheads, Box, ShapeEnd, CircleConstruction, ArcConstruction } from "./shapes.ts";
 export type { Point as DrawPoint } from "./geom.ts";
 export type {
   OpenScheduleKind,
@@ -358,6 +367,10 @@ export type PlotAction =
   | { readonly type: "drawCircle"; readonly sheetId: string; readonly construction: CircleConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawArc"; readonly sheetId: string; readonly construction: ArcConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "bendShape"; readonly sheetId: string; readonly shapeId: string; readonly mid: DrawPoint | null; readonly zoom?: number }
+  | { readonly type: "moveShapes"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly dxIn: number; readonly dyIn: number }
+  | { readonly type: "resizeShape"; readonly sheetId: string; readonly shapeId: string; readonly box: Box }
+  | { readonly type: "rotateShape"; readonly sheetId: string; readonly shapeId: string; readonly deg: number }
+  | { readonly type: "setShapeEnd"; readonly sheetId: string; readonly shapeId: string; readonly end: ShapeEnd; readonly point: DrawPoint }
   | { readonly type: "setShapeStroke"; readonly sheetId: string; readonly shapeId: string; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads> }
   | { readonly type: "drawPen"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawFreehand"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
@@ -1565,6 +1578,22 @@ export function applyAction(input: {
     case "bendShape":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => bendShapeOn(sheet, action)),
+      }));
+    case "moveShapes":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => moveShapesOn(sheet, action.shapeIds, action.dxIn, action.dyIn)),
+      }));
+    case "resizeShape":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => resizeShapeOn(sheet, action.shapeId, action.box)),
+      }));
+    case "rotateShape":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => rotateShapeOn(sheet, action.shapeId, action.deg)),
+      }));
+    case "setShapeEnd":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => setShapeEndOn(sheet, action.shapeId, action.end, action.point)),
       }));
     case "setShapeStroke":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({

@@ -1,6 +1,5 @@
 import type { PlotDocument, Section } from "../document/model.ts";
 import { allSheets } from "../document/sheet.ts";
-import { bindAppFrame } from "../shell/bind-chrome.ts";
 import { icon } from "../shell/icons.ts";
 import { noteFromToastHtml } from "../shell/status-strip.ts";
 
@@ -241,11 +240,3 @@ export function clampFlyouts(root: ParentNode = document): void {
   });
 }
 
-/**
- * `main.ts` calls this after every paint and on resize. It binds W1's chrome and
- * puts W1's own state back on the fresh DOM.
- */
-export function layoutSheetChrome(root: ParentNode = document, _viewportWidth?: number): void {
-  bindAppFrame(root);
-  clampFlyouts(root);
-}

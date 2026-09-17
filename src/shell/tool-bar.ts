@@ -1,7 +1,7 @@
 import type { DeskTool } from "../sheet/draw-ui.ts";
 import { chromeState } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
-import { historyFacts } from "./history-slot.ts";
+import { historyFacts } from "./contracts.ts";
 import { renderZoomControlHtml } from "./zoom-control.ts";
 import { FAMILY_LABEL, SPLIT_FAMILIES, TOOL_FACTS, toolTitle, type SplitFamily } from "./tool-labels.ts";
 import { statusFacts } from "./contracts.ts";

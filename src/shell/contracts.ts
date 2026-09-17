@@ -43,6 +43,16 @@ export const selection: Store<PlotSelection | null> = createStore<PlotSelection 
 /** W1's right rail calls this when he edits a property or clicks a row. */
 export const selectItems: Slot<(items: readonly PickItem[]) => void> = createSlot("selectItems");
 
+/** W1's Snap toggle in the tool bar and the status strip calls this. */
+export const setSnap: Slot<(on: boolean) => void> = createSlot("setSnap");
+
+/** W1's right rail calls this when he edits a Device tag. */
+export const renameDevice: Slot<(deviceId: string, name: string) => void> = createSlot("renameDevice");
+
+/** W1's Shape properties call this for an arrowhead per end. */
+export const setArrowheads: Slot<(shapeId: string, start: boolean, end: boolean) => void> =
+  createSlot("setArrowheads");
+
 // --- camera and zoom ---------------------------------------------------------
 // W2 owns the camera. W1's zoom stepper, W3's screen-pixel thresholds and W4's
 // zero-shift acceptance all read it, and none of them touch `desk.ts`. §7.5.
@@ -120,6 +130,20 @@ export const statusFacts: Store<StatusFacts> = createStore<StatusFacts>(
     a.sheetInSet === b.sheetInSet &&
     a.warning === b.warning,
 );
+
+// --- undo and redo -----------------------------------------------------------
+// §8 — the tool bar's two buttons read the one history `main.ts` builds with
+// `createHistory`. W1 does not invent a second stack.
+
+export type HistoryFacts = {
+  canUndo(): boolean;
+  canRedo(): boolean;
+  undoLabel(): string | null;
+  redoLabel(): string | null;
+  onChange(listener: () => void): () => void;
+};
+
+export const historyFacts: Slot<HistoryFacts> = createSlot<HistoryFacts>("historyFacts");
 
 // --- overlay scrollbars ------------------------------------------------------
 // §7.2 — W2 owns the bars. Anything that moves the desk calls this so they flash.

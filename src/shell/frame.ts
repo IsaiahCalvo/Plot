@@ -17,12 +17,10 @@ import {
  * of the frame, so restyling the chrome never edits the desk, the drawing tools
  * or the title block.
  *
- * The left rail is left empty here on purpose. `main.ts` still emits the Stencil
- * as a sibling of the frame, so `bind-chrome.ts` moves that one element into the
- * `left-rail` region after every paint. The integration request in
- * `docs/ui/integration-requests/w1.md` asks for the render call to move instead.
+ * `main.ts` hands the Stencil in as `stencilHtml` and it is painted straight
+ * into the `left-rail` region, so nothing moves an element after the paint.
  */
-export function renderAppFrameHtml(input: DeskRenderInput): string {
+export function renderAppFrameHtml(input: DeskRenderInput & { stencilHtml?: string }): string {
   const sheet = input.sheet;
   const busy = input.busy ?? false;
   const tool = input.tool ?? "select";
@@ -37,6 +35,7 @@ export function renderAppFrameHtml(input: DeskRenderInput): string {
       tool,
       hasUnderlay: Boolean(sheet?.viewport.underlay),
     })}${renderDeskOnlyListHtml()}`,
+    "left-rail": input.stencilHtml ?? "",
     desk: renderDeskRegionHtml(input),
     "right-rail": renderContextRailHtml({
       document: input.document,

@@ -15,6 +15,15 @@ export type RegionName = (typeof REGIONS)[number];
 
 export type RegionHtml = Partial<Record<RegionName, string>>;
 
+/**
+ * Every surface that is chrome, not paper. A press on one of these is not a
+ * press on the desk: the desk treats a stray press as a click on the paper,
+ * clears the selection and repaints, and a press that straddles a repaint fires
+ * no `click` at all. `main.ts` and `desk.ts` both bail on this list.
+ */
+export const CHROME_SURFACES =
+  ".title-bar, .tool-bar, .rail, .status-strip, .phone-bottom, .phone-drawer, .popover, .flyout, .dialog, .toast";
+
 /** §2.8. `phone` is below 768; the desk never goes under 320px wide. */
 export const BREAKPOINTS = [
   { name: "wide", min: 1280 },

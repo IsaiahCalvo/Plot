@@ -7,7 +7,20 @@ import {
   isUndoKeyEvent,
   type CheckpointPolicy,
 } from "./document/history.ts";
-import { activeTool, deskFocus, saveState, selection } from "./shell/contracts.ts";
+import {
+  activeTool,
+  armTool,
+  cameraApi,
+  deskFocus,
+  historyFacts,
+  renameDevice,
+  saveState,
+  selection,
+  selectItems as selectItemsSlot,
+  setArrowheads,
+  setSnap,
+  statusFacts,
+} from "./shell/contracts.ts";
 import {
   applyAction,
   createProject,
@@ -45,9 +58,11 @@ import {
 import { defaultStroke, type ArcConstruction, type CircleConstruction, type StrokeStyle } from "./document/shapes.ts";
 import { findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./document/sheet.ts";
 import { validatePlotName } from "./document/names.ts";
-import { cameraFor, bindDesk, stashUnderlayGraphic } from "./sheet/desk.ts";
+import { cameraFor, bindDesk, repaintShapeLayers, stashUnderlayGraphic } from "./sheet/desk.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
-import { finishDraw, isDrawTool, resetDrawSession, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { applyChromeState, bindAppFrame } from "./shell/bind-chrome.ts";
+import { CHROME_SURFACES } from "./shell/layout.ts";
+import { finishDraw, isDrawTool, resetDrawSession, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml } from "./sheet/stencil.ts";
 import { nextDuplicateFloor, renderDuplicateDialogHtml, type DuplicatePrompt } from "./sheet/duplicate-ui.ts";
@@ -75,7 +90,7 @@ import {
   CHROME_CLOSED,
   clearPortaledPopovers,
   isChromeMenu,
-  layoutSheetChrome,
+  clampFlyouts,
   renderCreateProjectDialogHtml,
   renderFileMenuHtml,
   renderLandingDeskHtml,
@@ -204,6 +219,7 @@ function applyTracked(input: {
 
 /** Exposed so W1's toolbar can bind Undo and Redo without importing main.ts. */
 export const documentHistory = history;
+historyFacts.provide(documentHistory);
 
 function readSession(): { jobFolder?: string; openPath?: string; selectedSheetId?: string } {
   try {
@@ -302,6 +318,13 @@ function render(): void {
   selection.set(state.document?.selection ?? null);
 
   const sheet = selectedSheet();
+  const stencil = state.document
+    ? renderStencilHtml({
+        document: state.document,
+        pendingBlockId: state.pendingBlockId,
+        selectedDeviceId: state.selectedDeviceId,
+      })
+    : "";
   const toast = state.status
     ? `<p class="toast" data-kind="${state.statusKind}" role="status">${escapeHtml(state.status)}</p>`
     : "";
@@ -317,6 +340,7 @@ function render(): void {
   const desk = state.document
     ? renderAppFrameHtml({
         document: state.document,
+        stencilHtml: stencil,
         sheet: sheet ?? null,
         focus: state.focus,
         selectedDeviceId: state.selectedDeviceId,
@@ -353,14 +377,6 @@ function render(): void {
           busy: state.busy,
         })
       : "";
-  const stencil =
-    state.document
-      ? renderStencilHtml({
-          document: state.document,
-          pendingBlockId: state.pendingBlockId,
-          selectedDeviceId: state.selectedDeviceId,
-        })
-      : "";
   const deleteTargets = state.document
     ? state.document.devices.filter((device) => state.deletePromptIds.includes(device.id) || device.id === state.deletePromptId)
     : [];
@@ -385,8 +401,6 @@ function render(): void {
   app.innerHTML = `
     <div class="app is-desk ${state.document ? "has-project" : ""} ${sheet ? "has-sheet" : ""} ${state.document?.scheduleView ? "has-schedule" : ""} ${state.chrome.stencil ? "stencil-open" : ""} ${state.chrome.layers ? "layers-open" : ""}">
       ${desk}
-      ${stencil}
-      ${state.chrome.stencil ? `<button type="button" class="stencil-backdrop" data-toggle-chrome="stencil" aria-label="Close Stencil"></button>` : ""}
       ${scheduleDock}
       ${createDialog}
       ${openDialog}
@@ -399,7 +413,8 @@ function render(): void {
   `;
 
   bind();
-  layoutSheetChrome();
+  bindAppFrame();
+  clampFlyouts();
 }
 
 function bind(): void {
@@ -555,7 +570,10 @@ function bind(): void {
     if (!(event.target instanceof Element)) {
       return;
     }
-    if (event.target.closest(".tool-menu, .popover, .file-popover, [data-toggle-chrome], .stencil, .stencil-backdrop, [data-empty-desk], .dialog-backdrop, .dialog")) {
+    // A press on the chrome is not a press on the paper. Closing a menu here
+    // repaints `#app`, and a press that straddles a repaint fires no `click` at
+    // all, so the first tap on any control did nothing. W1's request 8.
+    if (event.target.closest(`.tool-menu, .popover, .file-popover, [data-toggle-chrome], .stencil, .stencil-backdrop, [data-empty-desk], .dialog-backdrop, ${CHROME_SURFACES}`)) {
       return;
     }
     const open = state.chrome;
@@ -638,27 +656,34 @@ function bind(): void {
       onDraw: (commit) => {
         void drawCommit(commit);
       },
-      onBendShape: (shapeId, mid) => {
-        void bendShape(shapeId, mid);
+      onBendShape: (shapeId, mid, policy) => {
+        void bendShape(shapeId, mid, policy);
+      },
+      onMoveShapes: (ids, dxIn, dyIn, policy) => {
+        editShapes({ type: "moveShapes", sheetId: state.selectedSheetId!, shapeIds: [...ids], dxIn, dyIn }, policy);
+      },
+      onResizeShape: (id, box, policy) => {
+        editShapes({ type: "resizeShape", sheetId: state.selectedSheetId!, shapeId: id, box }, policy);
+      },
+      onRotateShape: (id, deg, policy) => {
+        editShapes({ type: "rotateShape", sheetId: state.selectedSheetId!, shapeId: id, deg }, policy);
+      },
+      onSetShapeEnd: (id, end, point, policy) => {
+        editShapes({ type: "setShapeEnd", sheetId: state.selectedSheetId!, shapeId: id, end, point }, policy);
+      },
+      onDeleteShapes: () => {
+        void deleteCurrentSelection();
+      },
+      onReleaseTool: () => {
+        if (state.tool !== "select") {
+          state.tool = "select";
+          resetDrawSession();
+          setStatus("Select");
+          render();
+        }
       },
       onTool: (tool) => {
-        state.tool = tool;
-        state.pendingBlockId = tool === "select" ? state.pendingBlockId : null;
-        state.pendingMarkerNoteId = tool === "select" ? state.pendingMarkerNoteId : null;
-        state.chrome = { ...state.chrome, draw: false };
-        if (!isDrawTool(tool)) {
-          resetDrawSession();
-        }
-        setStatus(
-          tool === "erase"
-            ? "Erase · click deletes · swipe carves Pen"
-            : tool === "trim"
-              ? "Trim · click the part to throw away"
-              : isDrawTool(tool)
-                ? toolLabel(tool)
-                : "Select",
-        );
-        render();
+        armDeskTool(tool);
       },
       onSelectItems: (items) => {
         void selectItems(items);
@@ -2299,6 +2324,27 @@ async function editShapeText(shapeId: string, text: string): Promise<void> {
   render();
 }
 
+/** §4.2 — one place arms a tool, so the tool bar and the desk cannot disagree. */
+function armDeskTool(tool: DeskTool): void {
+  state.tool = tool;
+  state.pendingBlockId = tool === "select" ? state.pendingBlockId : null;
+  state.pendingMarkerNoteId = tool === "select" ? state.pendingMarkerNoteId : null;
+  state.chrome = { ...state.chrome, draw: false };
+  if (!isDrawTool(tool)) {
+    resetDrawSession();
+  }
+  setStatus(
+    tool === "erase"
+      ? "Erase · click deletes · swipe carves Pen"
+      : tool === "trim"
+        ? "Trim · click the part to throw away"
+        : isDrawTool(tool)
+          ? toolLabel(tool)
+          : "Select",
+  );
+  render();
+}
+
 function toolLabel(tool: DeskTool): string {
   if (tool === "line") {
     return "Line · click two points · Shift 15°";
@@ -2459,27 +2505,51 @@ function savedShapeStatus(commit: DrawCommit): string {
   return commit.construction === "cse" ? "Drew a center/start/end Arc" : "Drew a 3-point Arc";
 }
 
-async function bendShape(shapeId: string, mid: { xIn: number; yIn: number } | null): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
+async function bendShape(
+  shapeId: string,
+  mid: { xIn: number; yIn: number } | null,
+  policy: CheckpointPolicy = "normal",
+): Promise<void> {
+  if (!state.selectedSheetId) {
     return;
   }
+  editShapes(
+    {
+      type: "bendShape",
+      sheetId: state.selectedSheetId,
+      shapeId,
+      mid,
+      zoom: cameraFor(state.selectedSheetId).zoom,
+    },
+    policy,
+  );
+}
+
+/**
+ * One handle drag is one Ctrl+Z. Every live frame writes the document with
+ * `skip` and repaints only the Shape layers, so the gesture keeps the DOM it is
+ * holding; the release writes with `normal`, which is the one checkpoint, and
+ * repaints the app. §8, item 30.
+ */
+function editShapes(action: PlotAction, policy: CheckpointPolicy = "normal"): void {
+  if (!state.document) {
+    return;
+  }
+  const sheetId = state.selectedSheetId;
   try {
-    state.document = applyTracked({
-      document: state.document,
-      action: {
-        type: "bendShape",
-        sheetId: state.selectedSheetId,
-        shapeId,
-        mid,
-        zoom: state.selectedSheetId ? cameraFor(state.selectedSheetId).zoom : 1,
-      },
-    });
+    state.document = applyTracked({ document: state.document, action, policy });
+    const sheet = sheetId ? findSheet(state.document, sheetId) : null;
+    if (policy === "skip" && sheet) {
+      repaintShapeLayers(sheet, state.document.selection);
+    } else {
+      render();
+    }
     window.clearTimeout(fieldSaveTimer);
     fieldSaveTimer = window.setTimeout(() => {
       void persistOpen("Saved Shape");
     }, 280);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not bend that Shape", "error");
+    setStatus(error instanceof Error ? error.message : "Could not change that Shape", "error");
     render();
   }
 }
@@ -2667,7 +2737,8 @@ async function redoStep(): Promise<void> {
 
 function bindGlobalKeys(): void {
   window.addEventListener("resize", () => {
-    layoutSheetChrome();
+    applyChromeState();
+    clampFlyouts();
   });
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && (state.deletePromptId || state.deletePromptIds.length > 0)) {
@@ -3085,5 +3156,29 @@ async function boot(): Promise<void> {
   render();
 }
 
+/**
+ * The slots the chrome calls and nobody else could fill: `main.ts` is where the
+ * tool, the selection and the snap flag actually live. W1's controls go live the
+ * moment these are provided, and stay disabled with a reason when they are not.
+ */
+function provideSlots(): void {
+  armTool.provide((tool) => {
+    armDeskTool(tool);
+  });
+  selectItemsSlot.provide((items) => {
+    void selectItems(items);
+  });
+  setSnap.provide((on) => {
+    setSnapping(on);
+    statusFacts.set({ ...statusFacts.get(), snapOn: on });
+  });
+  setArrowheads.provide((shapeId, start, end) => {
+    if (state.selectedSheetId) {
+      editShapes({ type: "setShapeStroke", sheetId: state.selectedSheetId, shapeId, heads: { start, end } });
+    }
+  });
+}
+
+provideSlots();
 bindGlobalKeys();
 void boot();

@@ -669,6 +669,20 @@ export function ensureDrawSession(input: {
   return session;
 }
 
+let snapping = true;
+
+/**
+ * §11 — the Snap toggle in the tool bar and the status strip. Shift's 15°
+ * constraint is a separate thing and stays available with snapping off.
+ */
+export function setSnapping(on: boolean): void {
+  snapping = on;
+}
+
+export function isSnapping(): boolean {
+  return snapping;
+}
+
 export function resolveDrawPoint(input: {
   cursor: Point;
   sheet: Sheet;
@@ -678,7 +692,9 @@ export function resolveDrawPoint(input: {
 }): { point: Point; snap: SnapHit | null } {
   const live = session;
   const from = live?.points[live.points.length - 1] ?? null;
-  const snap = snapPoint({ cursor: input.cursor, sheet: input.sheet, devices: input.devices, from, zoom: input.zoom });
+  const snap = snapping
+    ? snapPoint({ cursor: input.cursor, sheet: input.sheet, devices: input.devices, from, zoom: input.zoom })
+    : null;
   let point = snap?.point ?? input.cursor;
   if (
     !snap &&
@@ -796,6 +812,15 @@ export function finishDraw(): DrawCommit | null {
  */
 export function isDragOutTool(tool: DeskTool): tool is DragOutTool {
   return tool === "line" || tool === "arrow" || tool === "rectangle" || tool === "cloud" || tool === "text" || tool === "circle";
+}
+
+/**
+ * True when the armed tool is drawn by one drag, so `bindDrawGestures` owns the
+ * gesture and version 1's click-per-point path must stand down. A three-point
+ * Circle still needs three clicks, and so do Polyline, Polygon, Arc and Callout.
+ */
+export function drawsByDragOut(tool: DeskTool, circle: CircleConstruction = "radius"): boolean {
+  return isDragOutTool(tool) && !(tool === "circle" && circle === "3point");
 }
 
 export function currentDragOut(): { pointerId: number; start: Point; current: Point } | null {

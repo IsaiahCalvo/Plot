@@ -1,7 +1,6 @@
-import { activeTool, armTool, cameraApi, statusFacts } from "./contracts.ts";
-import { applyBreakpointClasses, regionElement, type BreakpointName } from "./layout.ts";
+import { activeTool, armTool, cameraApi, historyFacts, setArrowheads, setSnap, statusFacts } from "./contracts.ts";
+import { applyBreakpointClasses, type BreakpointName } from "./layout.ts";
 import { chromeState, closeTopChromeLayer, rememberToolFace, setChromeState, type FlyoutName, type PhoneStop, type RailTab } from "./chrome-state.ts";
-import { adoptHistoryFromEntry, historyFacts } from "./history-slot.ts";
 import { applyZoomChoice, refreshZoomReadout } from "./zoom-control.ts";
 import { refreshStatusStrip } from "./status-strip.ts";
 
@@ -9,8 +8,8 @@ import { refreshStatusStrip } from "./status-strip.ts";
  * Everything the chrome listens to, plus the one function that puts W1's own
  * state back on the DOM after `main.ts` repaints `#app`.
  *
- * `main.ts` binds its own `data-*` verbs and then calls `layoutSheetChrome`,
- * which calls `bindAppFrame`. Nothing here duplicates a listener `main.ts`,
+ * `main.ts` binds its own `data-*` verbs and then calls `bindAppFrame` by name
+ * after every paint. Nothing here duplicates a listener `main.ts`,
  * `desk.ts` or `stencil.ts` already owns: where a verb needs a second address,
  * the visible control carries `data-forward` and clicks the one bound element.
  */
@@ -31,28 +30,27 @@ function bindChromeVerbs(): void {
     return;
   }
   marks[flag] = true;
-  document.addEventListener("pointerdown", keepPressesOffTheDesk, true);
-  document.addEventListener("mousedown", keepPressesOffTheDesk, true);
   document.addEventListener("click", onChromeClick);
+  document.addEventListener("change", onChromeChange);
   document.addEventListener("contextmenu", onChromeContextMenu);
 }
 
-/** Every surface that is chrome, not paper. A press on one of these is not a desk press. */
-const CHROME_SURFACES =
-  ".title-bar, .tool-bar, .rail, .status-strip, .phone-bottom, .phone-drawer, .popover, .flyout, .dialog, .toast";
-
-/**
- * A press on the chrome must not reach the desk. `desk.ts` treats a stray press
- * as a click on the paper and clears the selection, which repaints `#app`
- * between his mousedown and his mouseup — and a press that straddles a repaint
- * fires no `click` at all, so the button he pressed does nothing. Request 8 asks
- * W2 for the bail list; stopping the press here holds until then.
- */
-function keepPressesOffTheDesk(event: Event): void {
-  const from = event.target instanceof Element ? event.target : null;
-  if (from?.closest(CHROME_SURFACES)) {
-    event.stopPropagation();
+/** §5.4 — the two arrowhead choosers in the right rail. */
+function onChromeChange(event: Event): void {
+  const field = event.target;
+  if (!(field instanceof HTMLSelectElement)) {
+    return;
   }
+  const end = field.dataset.arrowhead;
+  const shapeId = field.dataset.arrowheadShape;
+  if ((end !== "start" && end !== "end") || !shapeId) {
+    return;
+  }
+  const rail = field.closest(".rail, .phone-drawer") ?? document;
+  const other = rail.querySelector<HTMLSelectElement>(`[data-arrowhead="${end === "start" ? "end" : "start"}"]`);
+  const on = field.value === "solid";
+  const otherOn = other ? other.value === "solid" : false;
+  setArrowheads.peek()?.(shapeId, end === "start" ? on : otherOn, end === "end" ? on : otherOn);
 }
 
 function onChromeClick(event: MouseEvent): void {
@@ -132,7 +130,12 @@ function onChromeClick(event: MouseEvent): void {
 
   if (hit("[data-snap-toggle]")) {
     const next = !statusFacts.get().snapOn;
-    statusFacts.set({ ...statusFacts.get(), snapOn: next });
+    const snap = setSnap.peek();
+    if (snap) {
+      snap(next);
+    } else {
+      statusFacts.set({ ...statusFacts.get(), snapOn: next });
+    }
     refreshStatusStrip();
     document.querySelectorAll<HTMLElement>("[data-snap-toggle]").forEach((node) => {
       node.setAttribute("title", `Snap ${next ? "on" : "off"} · hold Shift to constrain to 15°`);
@@ -273,7 +276,6 @@ function closeRailDrawer(): boolean {
 }
 
 export function bindAppFrame(root: ParentNode = document): void {
-  adoptHistoryFromEntry();
   bindChromeVerbs();
   bindKeys();
   applyChromeState(root);
@@ -297,7 +299,6 @@ export function applyChromeState(root: ParentNode = document): void {
   applyBreakpointDefaults(breakpoint);
   const state = chromeState();
 
-  adoptStencilRail(frame);
   adoptRenameForm(frame, breakpoint);
   frame.classList.toggle("is-left-closed", !state.leftRailOpen);
   frame.classList.toggle("is-right-closed", !state.rightRailOpen);
@@ -377,20 +378,6 @@ function applyBreakpointDefaults(breakpoint: BreakpointName): void {
     return;
   }
   setChromeState({ leftRailOpen: false, rightRailOpen: false });
-}
-
-/**
- * `main.ts` still emits the Stencil as a sibling of the frame. Moving the one
- * element keeps every listener `stencil.ts` bound a moment ago, where a second
- * render would have dropped them. See `docs/ui/integration-requests/w1.md`.
- */
-function adoptStencilRail(frame: HTMLElement): void {
-  const slot = regionElement("left-rail", frame);
-  const rail = frame.ownerDocument.querySelector<HTMLElement>("[data-stencil]");
-  if (!slot || !rail || rail.parentElement === slot) {
-    return;
-  }
-  slot.append(rail);
 }
 
 /**

@@ -62,6 +62,19 @@ export function renderStrokeFieldsHtml(stroke: StrokeStyle): string {
     <div class="f"><label class="f-label" for="sel-dash">Dash</label><select id="sel-dash" data-stroke-dash>${dashes}</select></div>`;
 }
 
+/** §5.4 — an arrowhead per end, on the Shape he has picked. */
+function headField(shapeId: string, end: "start" | "end", on: boolean): string {
+  const id = `sel-head-${end}`;
+  return `
+    <div class="f">
+      <label class="f-label" for="${id}">Head, ${end}</label>
+      <select id="${id}" data-arrowhead="${end}" data-arrowhead-shape="${escapeAttr(shapeId)}">
+        <option value="none" ${on ? "" : "selected"}>None</option>
+        <option value="solid" ${on ? "selected" : ""}>Solid</option>
+      </select>
+    </div>`;
+}
+
 function head(label: string, glyph: IconName): string {
   return `<div class="sel-head">${icon(glyph)}<span>${escapeAttr(label)}</span></div>`;
 }
@@ -98,13 +111,14 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
     return `<p class="empty-line">That Shape is gone.</p>`;
   }
   const kind = shape.geom.kind;
-  const heads = "Arrowheads per end land with the Shape actions.";
+  const arrow = shape.geom.kind === "arrow" ? shape.geom : null;
+  const noHeads = "Only an Arrow carries arrowheads.";
   return `
     ${head(kind.charAt(0).toUpperCase() + kind.slice(1), "line")}
     <div class="fields">
       ${renderStrokeFieldsHtml(shape.stroke)}
-      ${field("Head, start", kind === "arrow" ? "None" : "—", heads)}
-      ${field("Head, end", kind === "arrow" ? "Solid" : "—", heads)}
+      ${arrow ? headField(shape.id, "start", arrow.heads.start) : field("Head, start", "—", noHeads)}
+      ${arrow ? headField(shape.id, "end", arrow.heads.end) : field("Head, end", "—", noHeads)}
       ${field("Layer", document.layers.find((layer) => layer.id === shape.layerId)?.name ?? "—", "Layers are set per Shape kind", true)}
     </div>`;
 }
