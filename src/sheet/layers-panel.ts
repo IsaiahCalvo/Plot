@@ -1,34 +1,24 @@
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { Layer, PlotDocument, Sheet } from "../document/model.ts";
+import { icon } from "../shell/icons.ts";
+
+/**
+ * §2.5's Layers tab, and nothing else. Version 1 put this behind a dark `Layers`
+ * popover over the plan (CH-3); it is now a permanent address in the right rail.
+ *
+ * Each row is 40px so a 24px toggle keeps 8px of clear space above the row's
+ * hairline. Visibility and lock each carry two signals: the icon swaps, a
+ * hidden Layer's name also goes italic, and a locked Layer's name also gains a
+ * leading lock glyph. Colour is never the only carrier. Item 42.
+ */
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-function eyeIcon(hidden: boolean): string {
-  if (hidden) {
-    return `<svg class="layer-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8s2.4-4 6-4 6 4 6 4-2.4 4-6 4-6-4-6-4z" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/><path d="M3 13 L13 3" stroke="currentColor" stroke-width="1.5"/></svg>`;
-  }
-  return `<svg class="layer-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8s2.4-4 6-4 6 4 6 4-2.4 4-6 4-6-4-6-4z" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/></svg>`;
-}
-
-function lockIcon(locked: boolean): string {
-  if (locked) {
-    return `<svg class="layer-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="7" width="8" height="6.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5.5 7 V5.4 a2.5 2.5 0 0 1 5 0 V7" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>`;
-  }
-  return `<svg class="layer-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="7" width="8" height="6.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5.5 7 V5.2 a2.5 2.5 0 0 1 5 0" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>`;
-}
-
-export function renderLayersPanelHtml(input: { document: PlotDocument; sheet: Sheet; open?: boolean }): string {
+export function renderLayersPanelHtml(input: { document: PlotDocument; sheet: Sheet }): string {
   const rows = input.document.layers.map((layer) => layerRowHtml(layer, input.sheet)).join("");
-  return `
-    <div class="tool-menu layers-menu" data-layers>
-      <button type="button" class="secondary" data-toggle-chrome="layers" aria-expanded="${input.open ? "true" : "false"}">Layers</button>
-      <section class="popover layers-palette" data-layers-palette ${input.open ? "" : "hidden"}>
-        <header class="layers-palette-head">Layers</header>
-        <ul class="layers-list">${rows}</ul>
-      </section>
-    </div>`;
+  return `<div class="layer-list" data-layers>${rows}</div>`;
 }
 
 function layerRowHtml(layer: Layer, sheet: Sheet): string {
@@ -37,11 +27,11 @@ function layerRowHtml(layer: Layer, sheet: Sheet): string {
   const hideLabel = hidden ? `Show ${layer.name}` : `Hide ${layer.name}`;
   const lockLabel = locked ? `Unlock ${layer.name}` : `Lock ${layer.name}`;
   return `
-    <li class="layer-row ${hidden ? "is-hidden" : ""} ${locked ? "is-locked" : ""}" data-layer-id="${escapeAttr(layer.id)}">
-      <span class="layer-name">${escapeAttr(layer.name)}</span>
-      <button type="button" class="layer-eye" data-layer-hide="${escapeAttr(layer.id)}" aria-pressed="${hidden ? "true" : "false"}" aria-label="${escapeAttr(hideLabel)}" title="${escapeAttr(hideLabel)}">${eyeIcon(hidden)}</button>
-      <button type="button" class="layer-lock" data-layer-lock="${escapeAttr(layer.id)}" aria-pressed="${locked ? "true" : "false"}" aria-label="${escapeAttr(lockLabel)}" title="${escapeAttr(lockLabel)}">${lockIcon(locked)}</button>
-    </li>`;
+        <div class="rail-row ${hidden ? "is-hidden" : ""} ${locked ? "is-locked" : ""}" data-layer-id="${escapeAttr(layer.id)}">
+      <span class="layer-name">${locked ? icon("lock", 12) : ""}${escapeAttr(layer.name)}</span>
+      <button type="button" class="row-toggle" data-layer-hide="${escapeAttr(layer.id)}" aria-pressed="${hidden ? "false" : "true"}" aria-label="${escapeAttr(hideLabel)}" title="${escapeAttr(`${layer.name} is ${hidden ? "hidden" : "visible"}`)}">${icon(hidden ? "eyeoff" : "eye", 14)}</button>
+      <button type="button" class="row-toggle" data-layer-lock="${escapeAttr(layer.id)}" aria-pressed="${locked ? "true" : "false"}" aria-label="${escapeAttr(lockLabel)}" title="${escapeAttr(`${layer.name} is ${locked ? "locked" : "unlocked"}`)}">${icon(locked ? "lock" : "unlock", 14)}</button>
+    </div>`;
 }
 
 export function bindLayersPanel(input: {
@@ -53,7 +43,7 @@ export function bindLayersPanel(input: {
     button.addEventListener("click", () => {
       const layerId = button.dataset.layerHide;
       if (layerId) {
-        input.onHide(layerId, button.getAttribute("aria-pressed") !== "true");
+        input.onHide(layerId, button.getAttribute("aria-pressed") === "true");
       }
     });
   });

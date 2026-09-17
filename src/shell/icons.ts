@@ -1,0 +1,83 @@
+/**
+ * One icon set for the whole product: Lucide, 16px, 2px stroke, inlined as an
+ * SVG sprite. §9 picks it and says why — square-cut terminals at a drafting
+ * line's weight, MIT, no runtime. No icon font, no `<img>`, no second family.
+ *
+ * The symbol list is the one `prototype/desk-v2.html` was measured with, so the
+ * built chrome and the accepted visual contract draw the same glyphs.
+ */
+
+export type IconName =
+  | "plot" | "undo" | "redo" | "select" | "lasso" | "line" | "arrow" | "polyline" | "arc"
+  | "square" | "circle" | "polygon" | "cloud" | "pen" | "freehand" | "text" | "callout"
+  | "image" | "block" | "notes" | "marker" | "eraser" | "trim" | "group" | "ungroup"
+  | "layers" | "table" | "magnet" | "eye" | "eyeoff" | "lock" | "unlock" | "print"
+  | "search" | "chev" | "chevs" | "plus" | "minus" | "more" | "ruler" | "file" | "sheet"
+  | "save" | "warn" | "trash" | "folder";
+
+const SYMBOLS: Readonly<Record<IconName, string>> = {
+  plot: `<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 15h9V3"/>`,
+  undo: `<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>`,
+  redo: `<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>`,
+  select: `<path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/>`,
+  lasso: `<path d="M7 22a5 5 0 0 1-2-4"/><path d="M7 16.9c.96.4 1.96.7 3 .9"/><path d="M3.34 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8a7.2 7.2 0 0 1-.33 2"/><circle cx="5" cy="16" r="2"/>`,
+  line: `<path d="M4 20 20 4"/>`,
+  arrow: `<path d="M13 4h7v7"/><path d="M20 4 4 20"/>`,
+  polyline: `<path d="M3 19 9 9l5 6 7-11"/>`,
+  arc: `<path d="M3 19a13 13 0 0 1 18-13"/>`,
+  square: `<rect x="4" y="4" width="16" height="16" rx="1"/>`,
+  circle: `<circle cx="12" cy="12" r="8"/>`,
+  polygon: `<path d="M12 3l8 6-3 10H7L4 9z"/>`,
+  cloud: `<path d="M6 16a3 3 0 0 1 .5-6 4 4 0 0 1 7.3-2A3.5 3.5 0 0 1 19 11a3 3 0 0 1-1 5.8"/><path d="M6 16h12"/>`,
+  pen: `<path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.6 7.6"/>`,
+  freehand: `<path d="M3 17c3-8 6 4 9-2s4 3 9-4"/>`,
+  text: `<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>`,
+  callout: `<path d="M4 4h16v11H11l-5 5v-5H4z"/>`,
+  image: `<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.6-4.6L5 21"/>`,
+  block: `<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>`,
+  notes: `<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5h5"/><path d="M16 13H8"/><path d="M16 17H8"/>`,
+  marker: `<path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>`,
+  eraser: `<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>`,
+  trim: `<path d="M20 4 8.1 15.9"/><path d="M14.5 14.5 20 20"/><path d="M8.1 8.1 12 12"/><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>`,
+  group: `<rect x="3" y="3" width="12" height="12" rx="1"/><path d="M9 21h12V9"/>`,
+  ungroup: `<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>`,
+  layers: `<path d="M12.8 2.2a2 2 0 0 0-1.6 0L2.6 6.1a1 1 0 0 0 0 1.8l8.6 3.9a2 2 0 0 0 1.6 0l8.6-3.9a1 1 0 0 0 0-1.8z"/><path d="m22 17.6-9.2 4.2a2 2 0 0 1-1.6 0L2 17.6"/><path d="m22 12.6-9.2 4.2a2 2 0 0 1-1.6 0L2 12.6"/>`,
+  table: `<path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/>`,
+  magnet: `<path d="m6 15-4-4 6.8-6.8a7.8 7.8 0 0 1 11 11L13 22l-4-4 6.4-6.4a2.1 2.1 0 0 0-3-3L6 15"/><path d="m5 8 4 4"/><path d="m12 15 4 4"/>`,
+  eye: `<path d="M2 12a10.7 10.7 0 0 1 20 0 10.7 10.7 0 0 1-20 0"/><circle cx="12" cy="12" r="3"/>`,
+  eyeoff: `<path d="M2 8a10.6 10.6 0 0 0 20 0"/><path d="m15 18-.7-3.3"/><path d="m20 15-1.7-2"/><path d="m4 15 1.7-2"/><path d="m9 18 .7-3.3"/>`,
+  lock: `<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>`,
+  unlock: `<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.9-.8"/>`,
+  print: `<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>`,
+  search: `<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>`,
+  chev: `<path d="m6 9 6 6 6-6"/>`,
+  chevs: `<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/>`,
+  plus: `<path d="M5 12h14"/><path d="M12 5v14"/>`,
+  minus: `<path d="M5 12h14"/>`,
+  more: `<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>`,
+  ruler: `<path d="M3 15 15 3l6 6L9 21z"/><path d="m7 11 2 2"/><path d="m11 7 2 2"/>`,
+  file: `<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5h5"/>`,
+  sheet: `<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18"/>`,
+  folder: `<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.5L10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z"/>`,
+  save: `<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/>`,
+  warn: `<path d="M12 3 2 20h20z"/><path d="M12 9v5"/><path d="M12 17h.01"/>`,
+  trash: `<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 15h10l1-15"/>`,
+};
+
+/** One `<use>` reference. `size` is only for the handful of off-16px glyphs. */
+export function icon(name: IconName, size?: number): string {
+  const style = size === undefined ? "" : ` style="width:${size}px;height:${size}px"`;
+  return `<svg class="ic"${style} aria-hidden="true"><use href="#ic-${name}"/></svg>`;
+}
+
+/** Painted once per frame, so every `<use>` above has something to point at. */
+export function renderIconSpriteHtml(): string {
+  const symbols = (Object.keys(SYMBOLS) as IconName[])
+    .map((name) => `<symbol id="ic-${name}" viewBox="0 0 24 24">${SYMBOLS[name]}</symbol>`)
+    .join("");
+  return `<svg class="icon-sprite" width="0" height="0" aria-hidden="true" focusable="false"><defs>${symbols}</defs></svg>`;
+}
+
+export function iconNames(): readonly IconName[] {
+  return Object.keys(SYMBOLS) as IconName[];
+}
