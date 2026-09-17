@@ -84,10 +84,17 @@ the phone Tools drawer. Zoom: the tool bar control and the phone Tools drawer.
 
 ## Checks
 
-`npx tsc --noEmit` clean. `npm test`: 19 files, 209 tests, all passing.
-`npm run build` clean. Impeccable detector on `src/styles/chrome.css` and `src/shell/*`:
-no flags. Screenshots in this folder: `desktop-1440.png`, `w-1024.png`, `w-768.png`,
-`phone-390.png`, the four phone drawers, and the three crops.
+`npx tsc --noEmit` clean. `npm test`: 19 files, 210 tests, all passing.
+`npm run build` clean. Impeccable detector on `src/styles/chrome.css`, `src/shell/*` and
+the owned `src/sheet` files: 0 anti-patterns, 2 advisories, both in `DESIGN.md`'s own
+shadow values. Screenshots in this folder: `desk-1440.png`, `desk-1024.png`,
+`desk-768.png`, `desk-phone.png`, `rail-drawer-1024.png`, `rail-drawer-768.png`, the five
+phone drawers, and three crops of the title bar, right rail and status strip.
+
+To re-prove any of it: `.scratch/w1-qa.mjs` (screenshots plus the paper-overlap assertion),
+`.scratch/w1-audit.mjs` (the numbered items), `.scratch/w1-interact.mjs` (the verbs),
+`.scratch/w1-shot-phone.mjs` (phone drawers and target sizes). Each starts its own Vite on
+port 5401 against `$env:TEMP\plot-w1-jobs`.
 
 ## Log
 
