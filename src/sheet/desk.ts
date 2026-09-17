@@ -627,7 +627,10 @@ export function bindDesk(input: {
       });
     }
   };
-  requestAnimationFrame(startCamera);
+  // Synchronously, before the browser paints. A fresh `.desk` starts at 0,0, so
+  // waiting a frame here shows the paper in the corner for that frame and, worse,
+  // hands the second half of a double-click a desk that has moved under it.
+  startCamera();
 
   // §2.8 — a rail or a drawer opening or closing changes how much desk he can
   // see. Fit sheet fits the smaller box; an explicit zoom is left alone, because
