@@ -13,13 +13,15 @@ import {
   toggleChrome,
 } from "../src/sheet/chrome-ui.ts";
 import { renderLayersPanelHtml } from "../src/sheet/layers-panel.ts";
+import { renderScheduleHtml } from "../src/sheet/schedule-ui.ts";
+import { renderSelectionSectionHtml } from "../src/shell/selection-panel.ts";
 import { printPromptFrom, renderPrintDialogHtml } from "../src/sheet/print-ui.ts";
 import { renderStencilHtml } from "../src/sheet/stencil.ts";
 import { readFileSync } from "node:fs";
 import { renderIconSpriteHtml } from "../src/shell/icons.ts";
 import { renderTitleBarHtml } from "../src/shell/title-bar.ts";
 import { renderToolBarHtml } from "../src/shell/tool-bar.ts";
-import { renderStatusStripHtml, cursorReadout } from "../src/shell/status-strip.ts";
+import { renderStatusStripHtml, cursorReadout, noteFromToastHtml } from "../src/shell/status-strip.ts";
 import { renderContextRailHtml } from "../src/shell/context-rail.ts";
 import { renderPhoneBottomBarHtml, renderDeskOnlyListHtml, renderPhoneFileDrawerHtml } from "../src/shell/phone-bar.ts";
 import { renderZoomControlHtml } from "../src/shell/zoom-control.ts";
@@ -242,6 +244,35 @@ describe("the rails", () => {
   });
 });
 
+describe("no toast anywhere", () => {
+  it("says the last action in the status strip instead of floating it", () => {
+    const document = jobWithSheet();
+    const toast = `<p class="toast" data-kind="ok" role="status">Saved Sheet B1</p>`;
+    const html = renderStatusStripHtml({
+      tool: "select",
+      document,
+      sheet: sheetB1(document),
+      note: noteFromToastHtml(toast),
+    });
+    expect(html).toContain("data-status-note");
+    expect(html).toContain("Saved Sheet B1");
+    expect(html).not.toContain('class="toast"');
+  });
+
+  it("puts an error in the same place, in the error colour", () => {
+    const note = noteFromToastHtml(`<p class="toast" data-kind="error">Could not open that PLT</p>`);
+    expect(note).toEqual({ text: "Could not open that PLT", kind: "error" });
+    expect(readStyle("chrome")).toMatch(/\.status-note\[data-kind="error"\] \{\s*color: var\(--error\)/);
+  });
+
+  it("says it on the empty desk too, as a line and not a float", () => {
+    const html = renderLandingDeskHtml({ toast: `<p class="toast" data-kind="ok">Opened</p>` });
+    expect(html).toContain("landing-note");
+    expect(html).toContain("Opened");
+    expect(html).not.toContain('class="toast"');
+  });
+});
+
 describe("the phone", () => {
   it("has five permanent stops and none of them is More", () => {
     resetChromeState();
@@ -261,6 +292,7 @@ describe("the phone", () => {
     expect(html).toContain('data-forward="[data-add-sheet=&quot;B&quot;]"');
     expect(html).toContain('data-forward="[data-empty-create]"');
     expect(html).toContain('data-forward="[data-open-another]"');
+    expect(html).toContain("data-rename-slot");
     expect(html).toContain('data-zoom-choice="fit-sheet"');
     expect(html).toContain('data-zoom-choice="actual"');
     expect(html).toContain("Desk only");
@@ -338,6 +370,17 @@ describe("File and the dialogs", () => {
     const html = renderEmptyDeskActionsHtml("project");
     expect(html).toContain(">Add Sheet<");
     expect(html).toContain('data-add-sheet="B"');
+  });
+
+  it("says each empty state in the spec's own words", () => {
+    const job = jobWithSheet();
+    expect(renderEmptyDeskActionsHtml("project")).toContain("This Project has no Sheets yet.");
+    expect(renderSelectionSectionHtml({ document: job, sheet: sheetB1(job), tool: "select" })).toContain(
+      "Nothing selected. Click something on the Sheet, or drag a Block from the Stencil.",
+    );
+    expect(renderScheduleHtml({ document: job, kind: "camera", selectedDeviceId: null })).toContain(
+      "No camera Devices yet. Drag a Block onto the Sheet, or paste rows from Excel.",
+    );
   });
 
   it("names the Issue dialog Issue and keeps table style behind Advanced", () => {

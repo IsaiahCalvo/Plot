@@ -49,7 +49,32 @@ function factsFor(document: PlotDocument, sheet: Sheet | null): StatusFacts {
   };
 }
 
-export function renderStatusStripHtml(input: { tool: DeskTool; document: PlotDocument; sheet: Sheet | null }): string {
+/**
+ * Item 44 bans toasts. `main.ts` still builds one for every "Saved", "Opened" or
+ * error, so the frame hands the words here instead and the strip says them, in
+ * the one place he already looks for facts about this Sheet.
+ */
+export function noteFromToastHtml(toastHtml: string | undefined): { text: string; kind: string } | null {
+  if (!toastHtml) {
+    return null;
+  }
+  const kind = /data-kind="([a-z]+)"/.exec(toastHtml)?.[1] ?? "ok";
+  const text = toastHtml
+    .replace(/<[^>]*>/g, "")
+    .replaceAll("&amp;", "&")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .trim();
+  return text.length > 0 ? { text, kind } : null;
+}
+
+export function renderStatusStripHtml(input: {
+  tool: DeskTool;
+  document: PlotDocument;
+  sheet: Sheet | null;
+  note?: { text: string; kind: string } | null;
+}): string {
   const facts = factsFor(input.document, input.sheet);
   const mode = MODE_WORD[deskFocus.get()];
   const toolWord = TOOL_FACTS[input.tool].label;
@@ -66,6 +91,7 @@ export function renderStatusStripHtml(input: { tool: DeskTool; document: PlotDoc
       <button type="button" class="status-btn" data-status-scale data-scale="${escapeAttr(facts.scaleLabel)}" data-forward="[data-calibrate-start]" title="${escapeAttr(scaleWhy)}">${escapeAttr(scaleWord)}</button>
       <button type="button" class="status-btn" data-snap-toggle aria-pressed="${facts.snapOn}" title="Snap ${facts.snapOn ? "on" : "off"} · hold Shift to constrain to 15°">Snap ${facts.snapOn ? "on" : "off"}</button>
       <span class="spacer"></span>
+      ${input.note ? `<span class="status-note" data-status-note data-kind="${escapeAttr(input.note.kind)}" role="status">${escapeAttr(input.note.text)}</span>` : ""}
       ${facts.warning ? `<span class="status-warn" data-status-warning>${icon("warn", 12)}${escapeAttr(facts.warning)}</span>` : ""}
       <span class="status-paper" data-status-paper>${escapeAttr(facts.paperSize ?? "")}</span>
       <span class="num status-set" data-status-set>${escapeAttr(facts.sheetInSet ?? "")}</span>

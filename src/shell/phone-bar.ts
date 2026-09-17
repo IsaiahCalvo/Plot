@@ -75,7 +75,7 @@ export function renderPhoneSheetsDrawerHtml(input: { document: PlotDocument; she
       return `<h3 class="cat-head">Section ${escapeAttr(section.letter)} — ${escapeAttr(section.title)}</h3>${rows}<button type="button" class="btn-text" data-add-sheet="${escapeAttr(section.letter)}" title="${escapeAttr(addTitle)}">${icon("plus", 14)}Add Sheet</button>`;
     })
     .join("");
-  const empty = `<p class="empty-line">This Project has no Sheets yet. Add one from the File menu.</p>`;
+  const empty = `<p class="empty-line">This Project has no Sheets yet.</p>`;
   return `
     <aside class="phone-drawer" data-phone-drawer="sheets" aria-label="Sheets">
       <span class="phone-grab" aria-hidden="true"></span>
@@ -108,7 +108,7 @@ export function renderPhoneFileDrawerHtml(input: { document: PlotDocument }): st
         ${row("Issue a PDF", "print", "#print-set", "The whole set, ready to hand to an installer")}
         ${row("Save now", "save", "#save-plot", "Every action is written to the .plt as you work")}
         ${row("Add a Sheet", "plus", `[data-add-sheet="${escapeAttr(section)}"]`, `A new Sheet in Section ${section}`)}
-        ${row("Rename this Project", "text", "#rename-save", "Type the name in the File menu on a desk")}
+        <div class="phone-rename" data-rename-slot></div>
         ${row("New Project", "file", "[data-empty-create]", "Start a new job folder")}
         ${row("Open another PLT", "folder", "[data-open-another]", "Any .plt in the jobs folder")}
         <h3 class="cat-head">Zoom</h3>

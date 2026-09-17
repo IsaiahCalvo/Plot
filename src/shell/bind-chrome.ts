@@ -146,6 +146,20 @@ function onChromeClick(event: MouseEvent): void {
     return;
   }
 
+  const category = hit("[data-strip-category]");
+  if (category) {
+    // §2.8 — at 768 the Stencil is a strip of initials. Pressing one opens the
+    // rail on that category, which is the flyout the spec asks for made of the
+    // rail itself rather than a second list to keep in step.
+    setChromeState({ leftRailOpen: true });
+    applyChromeState();
+    const id = category.dataset.stripCategory ?? "";
+    document
+      .querySelector(`[data-category="${CSS.escape(id)}"]`)
+      ?.scrollIntoView({ block: "start", behavior: "auto" });
+    return;
+  }
+
   if (hit("[data-focus-stencil]")) {
     setChromeState({ leftRailOpen: true });
     applyChromeState();
@@ -216,7 +230,7 @@ function bindKeys(): void {
         document.querySelector<HTMLInputElement>("[data-stencil-search]")?.focus();
         return;
       }
-      if (event.key === "Escape" && closeTopChromeLayer()) {
+      if (event.key === "Escape" && (closeTopChromeLayer() || closeRailDrawer())) {
         event.stopPropagation();
         applyChromeState();
       }
@@ -234,6 +248,28 @@ function bindKeys(): void {
     setChromeState({ flyout: null, tabMenuSheetId: null });
     applyChromeState();
   });
+}
+
+/**
+ * §2.8 — at 1024 and 768 a rail that is open is a drawer standing over the desk,
+ * and `Esc` closes it. At 1280 and up a rail is part of the frame, so `Esc` there
+ * leaves it alone: nothing is covering his paper.
+ */
+function closeRailDrawer(): boolean {
+  const width = typeof window === "undefined" ? 1440 : window.innerWidth;
+  if (width >= 1280) {
+    return false;
+  }
+  const state = chromeState();
+  if (state.rightRailOpen) {
+    setChromeState({ rightRailOpen: false });
+    return true;
+  }
+  if (width < 1024 && state.leftRailOpen) {
+    setChromeState({ leftRailOpen: false });
+    return true;
+  }
+  return false;
 }
 
 export function bindAppFrame(root: ParentNode = document): void {
@@ -262,6 +298,7 @@ export function applyChromeState(root: ParentNode = document): void {
   const state = chromeState();
 
   adoptStencilRail(frame);
+  adoptRenameForm(frame, breakpoint);
   frame.classList.toggle("is-left-closed", !state.leftRailOpen);
   frame.classList.toggle("is-right-closed", !state.rightRailOpen);
   frame.dataset.phoneOpen = state.phoneStop ?? "";
@@ -354,6 +391,23 @@ function adoptStencilRail(frame: HTMLElement): void {
     return;
   }
   slot.append(rail);
+}
+
+/**
+ * Renaming needs a text field, and the phone has no File popover to hold one.
+ * The form moves into the File drawer rather than being rendered twice, so there
+ * is still one `#rename` input and `main.ts` still binds it.
+ */
+function adoptRenameForm(frame: HTMLElement, breakpoint: BreakpointName): void {
+  if (breakpoint !== "phone") {
+    return;
+  }
+  const slot = frame.querySelector<HTMLElement>("[data-rename-slot]");
+  const form = frame.ownerDocument.querySelector<HTMLElement>("#rename-form");
+  if (!slot || !form || form.parentElement === slot) {
+    return;
+  }
+  slot.append(form);
 }
 
 /**

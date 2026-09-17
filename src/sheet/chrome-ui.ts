@@ -2,6 +2,7 @@ import type { PlotDocument, Section } from "../document/model.ts";
 import { allSheets } from "../document/sheet.ts";
 import { bindAppFrame } from "../shell/bind-chrome.ts";
 import { icon } from "../shell/icons.ts";
+import { noteFromToastHtml } from "../shell/status-strip.ts";
 
 /**
  * What is left of version 1's chrome: the File menu, the two file dialogs, the
@@ -186,8 +187,7 @@ export function renderEmptyDeskActionsHtml(kind: "landing" | "project"): string 
     kind === "landing"
       ? `<p class="desk-empty-mark">Plot</p>
             <p class="desk-empty-note">Shop drawings. One .plt in the job folder.</p>`
-      : `<p class="desk-empty-mark">No Sheets</p>
-            <p class="desk-empty-note">Add a Sheet to put paper on the desk.</p>`;
+      : `<p class="desk-empty-note">This Project has no Sheets yet.</p>`;
   return `
           <div class="desk-empty" data-empty-desk>
             ${mark}
@@ -199,14 +199,15 @@ export function renderEmptyDeskActionsHtml(kind: "landing" | "project"): string 
 
 /** Before a Project is open there is nothing to put chrome around. §2.1. */
 export function renderLandingDeskHtml(input: { toast?: string } = {}): string {
+  const note = noteFromToastHtml(input.toast);
   return `
     <div class="desk-stack is-landing">
       <div class="desk" data-desk="empty" tabindex="0">
         <div class="desk-pad">
           ${renderEmptyDeskActionsHtml("landing")}
+          ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}
         </div>
       </div>
-      ${input.toast ?? ""}
     </div>`;
 }
 

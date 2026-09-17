@@ -4,7 +4,7 @@ import { renderIconSpriteHtml } from "./icons.ts";
 import { renderTitleBarHtml } from "./title-bar.ts";
 import { renderToolBarHtml } from "./tool-bar.ts";
 import { renderContextRailHtml } from "./context-rail.ts";
-import { renderStatusStripHtml } from "./status-strip.ts";
+import { noteFromToastHtml, renderStatusStripHtml } from "./status-strip.ts";
 import {
   renderDeskOnlyListHtml,
   renderPhoneBottomBarHtml,
@@ -32,7 +32,7 @@ export function renderAppFrameHtml(input: DeskRenderInput): string {
       selectedSheetId: sheet?.id ?? null,
       busy,
       fileHtml: input.fileHtml ?? "",
-    })}${input.toast ?? ""}`,
+    })}`,
     "tool-bar": `${renderToolBarHtml({
       tool,
       hasUnderlay: Boolean(sheet?.viewport.underlay),
@@ -45,7 +45,12 @@ export function renderAppFrameHtml(input: DeskRenderInput): string {
       pendingMarkerNoteId: input.pendingMarkerNoteId ?? null,
       pendingMarkerPuff: input.pendingMarkerPuff ?? false,
     }),
-    "status-strip": `${renderStatusStripHtml({ tool, document: input.document, sheet: sheet ?? null })}
+    "status-strip": `${renderStatusStripHtml({
+      tool,
+      document: input.document,
+      sheet: sheet ?? null,
+      note: noteFromToastHtml(input.toast),
+    })}
       ${renderPhoneBottomBarHtml()}
       ${renderPhoneSheetsDrawerHtml({ document: input.document, sheet: sheet ?? null })}
       ${renderPhoneFileDrawerHtml({ document: input.document })}`,
