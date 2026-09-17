@@ -176,6 +176,14 @@ function onChromeClick(event: MouseEvent): void {
     setChromeState({ flyout: null });
     applyChromeState();
   }
+
+  // On a phone the tools are a drawer standing on the desk. Once he has a tool
+  // in his hand the desk is where he needs to be, so the drawer gets out of the
+  // way. `main.ts` arms the tool from its own listener on the button.
+  if (hit("[data-desk-tool]") && chromeState().phoneStop !== null) {
+    setChromeState({ phoneStop: null, flyout: null });
+    applyChromeState();
+  }
 }
 
 function openPhoneStop(stop: PhoneStop | undefined): void {
@@ -368,13 +376,35 @@ function publishDeskInset(
   const drawer = 288;
   const right = (breakpoint === "medium" || breakpoint === "narrow") && rightOpen ? drawer : 0;
   const left = breakpoint === "narrow" && leftOpen ? drawer : 0;
-  const same = frame.dataset.deskInset === `${left},${right}`;
-  frame.dataset.deskInset = `${left},${right}`;
+  const bottom = breakpoint === "phone" ? phoneDrawerHeight(frame) : 0;
+  const reading = `${left},${right},${bottom}`;
+  const same = frame.dataset.deskInset === reading;
+  frame.dataset.deskInset = reading;
   frame.style.setProperty("--desk-inset-left", `${left}px`);
   frame.style.setProperty("--desk-inset-right", `${right}px`);
+  frame.style.setProperty("--desk-inset-bottom", `${bottom}px`);
   if (!same) {
-    frame.dispatchEvent(new CustomEvent("plot:desk-inset", { detail: { left, right }, bubbles: true }));
+    frame.dispatchEvent(new CustomEvent("plot:desk-inset", { detail: { left, right, bottom }, bubbles: true }));
   }
+}
+
+/**
+ * A phone drawer rises over the bottom of the desk. How far up it reaches is the
+ * inset, so Fit sheet puts the whole Sheet above it and every spot on the paper
+ * stays reachable with the drawer standing open. §2.9.
+ */
+function phoneDrawerHeight(frame: HTMLElement): number {
+  const stop = chromeState().phoneStop;
+  if (stop === null) {
+    return 0;
+  }
+  const surface =
+    stop === "sheets" || stop === "file"
+      ? frame.querySelector<HTMLElement>(`.phone-drawer[data-phone-drawer="${stop}"]`)
+      : frame.querySelector<HTMLElement>(
+          stop === "stencil" ? ".region-left-rail" : stop === "layers" ? ".region-right-rail" : ".region-tool-bar",
+        );
+  return surface ? Math.round(surface.getBoundingClientRect().height) : 0;
 }
 
 let lastBreakpoint: BreakpointName | null = null;

@@ -27,7 +27,8 @@ import {
   type ZoomChoice,
 } from "../shell/contracts.ts";
 import { drawingScaleForSheet, pageScaleOf } from "../document/scale.ts";
-import { clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
+import { calibrate, clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
+import { calibrateFormHtml } from "./calibrate-form.ts";
 import { bindDrawGestures, bindShapeEditing, bindUnderlay, type EditPolicy } from "./desk-tools.ts";
 import { clampViewportInches, clientToViewportInches } from "./drop-hit.ts";
 import { TOOL_OVERFLOW_MAX_WIDTH, renderEmptyDeskActionsHtml, type ChromeOpen } from "./chrome-ui.ts";
@@ -216,7 +217,18 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
     <!-- §7.2 — the rails live outside the scroller so they hold still while the
          content moves under them. bindScrollbars fills this. -->
     <div class="scroll-rails" data-scroll-rails="true" aria-hidden="true"></div>
+    ${calibrateCardHtml(input.sheet)}
     </div>`;
+}
+
+/**
+ * The Drawing Scale form, floating over the desk while a calibrate session is
+ * open. Version 1 rendered it from the bottom strip that W1 deleted, so it lives
+ * with the desk now and `bindCalibrateForm` finds it here.
+ */
+function calibrateCardHtml(sheet: Sheet): string {
+  const session = calibrate.session?.sheetId === sheet.id ? calibrate.session : null;
+  return session ? `<div class="calibrate-card">${calibrateFormHtml(sheet, session)}</div>` : "";
 }
 
 /**
@@ -962,6 +974,7 @@ export function bindDesk(input: {
         zoom: () => camera.zoom,
         tool: input.tool ?? "select",
         document: input.document,
+        pendingPlacement: Boolean(input.pendingBlockId || input.pendingMarkerNoteId),
         onSelectItems: input.onSelectItems,
         onMoveShapes: input.onMoveShapes,
         onResizeShape: input.onResizeShape,

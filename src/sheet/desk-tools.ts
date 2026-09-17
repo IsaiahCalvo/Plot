@@ -961,6 +961,8 @@ export function bindShapeEditing(input: {
   zoom: () => number;
   tool: DeskTool;
   document?: PlotDocument;
+  /** True when the next press on the paper places a Block or a Marker he picked. */
+  pendingPlacement?: boolean;
   onSelectItems?: (items: readonly PickItem[]) => void;
   onMoveShapes?: (ids: readonly string[], dxIn: number, dyIn: number, policy: EditPolicy) => void;
   onResizeShape?: (id: string, box: Box, policy: EditPolicy) => void;
@@ -1067,7 +1069,12 @@ export function bindShapeEditing(input: {
     if (state.kind === "marquee") {
       paintMarquee(state.start, null);
       if (!state.live) {
-        input.onSelectItems?.([]);
+        // A press on bare paper clears the selection, but only if there was one.
+        // Reporting an empty selection as a change repaints the desk on every
+        // stray press, and a press that straddles a repaint fires no `click`.
+        if (selected().length > 0) {
+          input.onSelectItems?.([]);
+        }
         return;
       }
       const picked = pickByMarquee({
@@ -1135,6 +1142,12 @@ export function bindShapeEditing(input: {
 
   const onDown = (event: PointerEvent): void => {
     if (event.button !== 0 || calibrate.session) {
+      return;
+    }
+    if (input.pendingPlacement === true) {
+      // He has a Block or a Marker on the end of the pointer, and this press is
+      // where it goes -- even if it lands on a Shape. Selecting or dragging that
+      // Shape instead swallows the press the placement needs.
       return;
     }
     const target = event.target instanceof Element ? event.target : null;

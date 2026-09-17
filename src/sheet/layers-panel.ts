@@ -29,7 +29,7 @@ function layerRowHtml(layer: Layer, sheet: Sheet): string {
   return `
         <div class="rail-row ${hidden ? "is-hidden" : ""} ${locked ? "is-locked" : ""}" data-layer-id="${escapeAttr(layer.id)}">
       <span class="layer-name">${locked ? icon("lock", 12) : ""}${escapeAttr(layer.name)}</span>
-      <button type="button" class="row-toggle" data-layer-hide="${escapeAttr(layer.id)}" aria-pressed="${hidden ? "false" : "true"}" aria-label="${escapeAttr(hideLabel)}" title="${escapeAttr(`${layer.name} is ${hidden ? "hidden" : "visible"}`)}">${icon(hidden ? "eyeoff" : "eye", 14)}</button>
+      <button type="button" class="row-toggle" data-layer-hide="${escapeAttr(layer.id)}" aria-pressed="${hidden ? "true" : "false"}" aria-label="${escapeAttr(hideLabel)}" title="${escapeAttr(`${layer.name} is ${hidden ? "hidden" : "visible"}`)}">${icon(hidden ? "eyeoff" : "eye", 14)}</button>
       <button type="button" class="row-toggle" data-layer-lock="${escapeAttr(layer.id)}" aria-pressed="${locked ? "true" : "false"}" aria-label="${escapeAttr(lockLabel)}" title="${escapeAttr(`${layer.name} is ${locked ? "locked" : "unlocked"}`)}">${icon(locked ? "lock" : "unlock", 14)}</button>
     </div>`;
 }
@@ -43,7 +43,9 @@ export function bindLayersPanel(input: {
     button.addEventListener("click", () => {
       const layerId = button.dataset.layerHide;
       if (layerId) {
-        input.onHide(layerId, button.getAttribute("aria-pressed") === "true");
+        // `aria-pressed` reads the state the row is in, like the lock beside it,
+        // so the press asks for the opposite of it.
+        input.onHide(layerId, button.getAttribute("aria-pressed") !== "true");
       }
     });
   });
