@@ -23,23 +23,51 @@
   position: relative;
 }
 
+/* §7.2 — the rails' host. It does not scroll, so the bars hold still while the
+   content moves under them. */
+.desk-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
 .desk {
   position: absolute;
   inset: 0;
   margin: 0;
-  background: var(--desk-deep);
+  background: var(--desk);
   border: 0;
   border-radius: 0;
   overflow: auto;
-  touch-action: none;
+  overscroll-behavior: contain;
+  /* §7.4 — two fingers pan natively on graphite. The paper keeps `none` below,
+     so W3's drawing gestures and the pinch handler still see every pointer. */
+  touch-action: pan-x pan-y;
   outline: none;
+}
+
+/* §7.1 — suppress the native paint, keep the native scroll. Scoped to the desk:
+   a list is still right to give a native bar. */
+.desk {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.desk::-webkit-scrollbar,
+.desk::-webkit-scrollbar-track,
+.desk::-webkit-scrollbar-thumb,
+.desk::-webkit-scrollbar-corner {
+  display: none;
+  width: 0;
+  height: 0;
+  background: transparent;
 }
 
 .desk[data-desk="empty"] {
   display: grid;
   place-items: center;
   padding: 2.4rem 1.2rem;
-  background: var(--legacy-desk);
+  background: var(--desk);
 }
 
 .desk[data-desk="empty"] .desk-pad {
@@ -57,8 +85,12 @@
   min-height: 100%;
 }
 
+/* §7.3 — the overscroll margin. `--desk-overscroll` is
+   max(48px, 0.5 × min(deskWidth, deskHeight)), set by the camera, so any corner
+   of the sheet can be brought to the centre of the desk. AUDIT SC-3 replaced
+   40vmin, which was dead space rather than a working margin. */
 .desk-space {
-  padding: 40vmin;
+  padding: var(--desk-overscroll, 48px);
   width: max-content;
   height: max-content;
   pointer-events: none;
@@ -73,14 +105,17 @@
   position: relative;
 }
 
+/* §2.6, §9.1 — white paper with a real cast shadow. No border, no radius:
+   paper does not have rounded corners. */
 .paper {
   position: absolute;
   left: 0;
   top: 0;
-  background: var(--sheet);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.44);
+  background: var(--paper);
+  box-shadow: var(--shadow-paper);
   transform-origin: 0 0;
   overflow: hidden;
+  touch-action: none;
 }
 
 .paper-svg {
@@ -253,7 +288,90 @@
   pointer-events: none;
 }
 
-.desk.space-pan,
+.desk.space-pan {
+  cursor: grab;
+}
+
 .desk.is-panning {
+  cursor: grabbing;
+}
+
+/* --- Overlay scrollbars, §7.1–§7.2 ---------------------------------------- */
+
+/* A 12px rail you cannot see holding a 3px thumb you can barely see. The rail
+   never takes a pointer event; the thumb takes one only while it is painted, so
+   a faded thumb cannot eat a click meant for the paper. */
+.scroll-rails {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-scrollbar);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-fade) var(--ease);
+}
+
+.scroll-rails.is-visible {
+  opacity: 1;
+}
+
+.scroll-rail {
+  position: absolute;
+  pointer-events: none;
+}
+
+.scroll-rail.is-off {
+  display: none;
+}
+
+.scroll-rail[data-scroll-rail="horizontal"] {
+  left: 0;
+  bottom: 0;
+  height: var(--scroll-rail);
+}
+
+.scroll-rail[data-scroll-rail="vertical"] {
+  right: 0;
+  top: 0;
+  width: var(--scroll-rail);
+}
+
+.scroll-thumb {
+  position: absolute;
+  background: var(--scroll-thumb);
+  border-radius: var(--r-thumb);
+  cursor: grab;
+  touch-action: none;
+  pointer-events: none;
+  transition:
+    width var(--dur-fast) var(--ease),
+    height var(--dur-fast) var(--ease);
+}
+
+.scroll-rails.is-painted .scroll-thumb {
+  pointer-events: auto;
+}
+
+/* Hover thickens the thumb, not the rail. That is the whole feel. */
+.scroll-thumb[data-scroll-thumb="horizontal"] {
+  height: var(--scroll-thumb-rest);
+  bottom: calc((var(--scroll-rail) - var(--scroll-thumb-rest)) / 2);
+}
+
+.scroll-thumb[data-scroll-thumb="horizontal"].is-hover {
+  height: var(--scroll-thumb-hover);
+  bottom: calc((var(--scroll-rail) - var(--scroll-thumb-hover)) / 2);
+}
+
+.scroll-thumb[data-scroll-thumb="vertical"] {
+  width: var(--scroll-thumb-rest);
+  right: calc((var(--scroll-rail) - var(--scroll-thumb-rest)) / 2);
+}
+
+.scroll-thumb[data-scroll-thumb="vertical"].is-hover {
+  width: var(--scroll-thumb-hover);
+  right: calc((var(--scroll-rail) - var(--scroll-thumb-hover)) / 2);
+}
+
+.scroll-thumb.is-dragging {
   cursor: grabbing;
 }

@@ -2,7 +2,30 @@ import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScalePoint, Sheet } from "../document/model.ts";
 import type { ArcConstruction, CircleConstruction, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
-import { PX_PER_IN, centerScroll, contentPointUnderPointer, fillZoom, fitZoom, nextWheelZoom, scrollToKeepContentPoint } from "./camera.ts";
+import {
+  PX_PER_IN,
+  centerScroll,
+  clampZoom,
+  contentPointUnderPointer,
+  cursorReadout,
+  fitWidthZoom,
+  fitZoom,
+  nextWheelZoom,
+  overscrollMargin,
+  revealScroll,
+  scrollToKeepContentPoint,
+  stepZoom,
+} from "./camera.ts";
+import { bindScrollbars, type ScrollbarHandle } from "./scrollbars.ts";
+import {
+  camera as cameraStore,
+  cameraApi,
+  showScrollbars,
+  statusFacts,
+  type CameraApi,
+  type ZoomChoice,
+} from "../shell/contracts.ts";
+import { drawingScaleForSheet, pageScaleOf } from "../document/scale.ts";
 import { clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
 import { bindUnderlay } from "./desk-tools.ts";
 import { clampViewportInches, clientToViewportInches } from "./drop-hit.ts";
@@ -96,11 +119,13 @@ export type DeskRenderInput = {
 export function renderDeskRegionHtml(input: DeskRenderInput): string {
   if (!input.sheet) {
     return `
+      <div class="desk-frame">
         <div class="desk" data-desk="empty" tabindex="0">
           <div class="desk-pad">
             ${renderEmptyDeskActionsHtml("project")}
           </div>
-        </div>`;
+        </div>
+      </div>`;
   }
 
   const paper = input.sheet.template.paper;
@@ -111,6 +136,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
   const pendingMarker = Boolean(input.pendingMarkerNoteId);
   const tool = input.tool ?? "select";
   return `
+    <div class="desk-frame">
     <div class="desk" data-desk="sheet" data-sheet-id="${escapeAttr(input.sheet.id)}" data-focus="${input.focus}" data-tool="${tool}" tabindex="0">
       <div class="desk-space">
         <div class="paper-slot" style="width:${paperW}px;height:${paperH}px">
@@ -169,6 +195,10 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
           </div>
         </div>
       </div>
+    </div>
+    <!-- §7.2 — the rails live outside the scroller so they hold still while the
+         content moves under them. bindScrollbars fills this. -->
+    <div class="scroll-rails" data-scroll-rails="true" aria-hidden="true"></div>
     </div>`;
 }
 
@@ -274,6 +304,9 @@ export function bindDesk(input: {
   }
 
   let camera = cameraFor(sheet.id);
+  const railMount = input.root.querySelector<HTMLElement>("[data-scroll-rails]");
+  const deskSpace = desk.querySelector<HTMLElement>(".desk-space");
+  let bars: ScrollbarHandle | null = null;
   let spaceHeld = false;
   let panning = false;
   let panX = 0;
@@ -281,14 +314,35 @@ export function bindDesk(input: {
   let panScrollX = 0;
   let panScrollY = 0;
 
+  const flash = (): void => {
+    bars?.show();
+  };
+
+  const publish = (): void => {
+    cameraStore.set({
+      zoom: camera.zoom,
+      scrollLeft: desk.scrollLeft,
+      scrollTop: desk.scrollTop,
+      fitted: camera.fitted === true,
+    });
+  };
+
+  /** §7.3 — the graphite margin is part of the scrollable content. */
+  const sizePaper = (zoom: number): void => {
+    desk.style.setProperty("--desk-overscroll", `${overscrollMargin(desk.clientWidth, desk.clientHeight)}px`);
+    paper.style.transform = `scale(${zoom})`;
+    paperSlot.style.width = `${sheet.template.paper.widthIn * PX_PER_IN * zoom}px`;
+    paperSlot.style.height = `${sheet.template.paper.heightIn * PX_PER_IN * zoom}px`;
+    desk.style.setProperty("--desk-zoom", String(zoom));
+  };
+
   const applyCamera = (): void => {
-    paper.style.transform = `scale(${camera.zoom})`;
-    paperSlot.style.width = `${sheet.template.paper.widthIn * PX_PER_IN * camera.zoom}px`;
-    paperSlot.style.height = `${sheet.template.paper.heightIn * PX_PER_IN * camera.zoom}px`;
-    desk.style.setProperty("--desk-zoom", String(camera.zoom));
+    sizePaper(camera.zoom);
     desk.scrollLeft = camera.scrollLeft;
     desk.scrollTop = camera.scrollTop;
     rememberCamera(sheet.id, camera);
+    publish();
+    bars?.refresh();
   };
 
   const origin = (): { x: number; y: number } => ({
@@ -296,74 +350,153 @@ export function bindDesk(input: {
     y: paperSlot.offsetTop,
   });
 
+  /**
+   * Zoom about a client point, so the thing under the cursor stays under the
+   * cursor (§7.5). No `about` means the centre of the desk.
+   */
+  const zoomAbout = (nextZoom: number, about?: { clientX: number; clientY: number }): void => {
+    const rect = desk.getBoundingClientRect();
+    const pointerX = about ? about.clientX - rect.left : desk.clientWidth / 2;
+    const pointerY = about ? about.clientY - rect.top : desk.clientHeight / 2;
+    const before = origin();
+    const content = contentPointUnderPointer({
+      pointerX,
+      pointerY,
+      scrollLeft: desk.scrollLeft,
+      scrollTop: desk.scrollTop,
+      originX: before.x,
+      originY: before.y,
+      zoom: camera.zoom,
+    });
+    const zoom = clampZoom(nextZoom);
+    sizePaper(zoom);
+    const after = origin();
+    const next = scrollToKeepContentPoint({
+      contentX: content.x,
+      contentY: content.y,
+      pointerX,
+      pointerY,
+      originX: after.x,
+      originY: after.y,
+      zoom,
+    });
+    // An explicit zoom is a choice. `fitted` stays false so a drawer or a resize
+    // never drags him back to Fit sheet. AUDIT SC-8, spec §2.8.
+    camera = { zoom, scrollLeft: next.scrollLeft, scrollTop: next.scrollTop, fitted: false };
+    applyCamera();
+    flash();
+  };
+
   const fitBox = (box: { x: number; y: number; w: number; h: number } | null): void => {
     const viewW = desk.clientWidth;
     const viewH = desk.clientHeight;
     const contentW = (box ? box.w : sheet.template.paper.widthIn) * PX_PER_IN;
     const contentH = (box ? box.h : sheet.template.paper.heightIn) * PX_PER_IN;
     const phone = typeof window !== "undefined" && window.innerWidth <= TOOL_OVERFLOW_MAX_WIDTH;
-    const fillPaper = phone && !box;
-    const zoom = fillPaper
-      ? fillZoom({ contentHeight: contentH, viewHeight: viewH, padding: 16 })
-      : fitZoom({
-          contentWidth: contentW,
-          contentHeight: contentH,
-          viewWidth: viewW,
-          viewHeight: viewH,
-          padding: box ? 32 : 48,
-        });
-    const slotW = sheet.template.paper.widthIn * PX_PER_IN * zoom;
-    const slotH = sheet.template.paper.heightIn * PX_PER_IN * zoom;
-    paper.style.transform = `scale(${zoom})`;
-    paperSlot.style.width = `${slotW}px`;
-    paperSlot.style.height = `${slotH}px`;
-    const placed = origin();
-    const targetW = box ? box.w * PX_PER_IN * zoom : slotW;
-    const targetH = box ? box.h * PX_PER_IN * zoom : slotH;
-    const targetX = placed.x + (box ? box.x * PX_PER_IN * zoom : 0);
-    const targetY = placed.y + (box ? box.y * PX_PER_IN * zoom : 0);
-    const centered = centerScroll({
-      contentWidth: targetW,
-      contentHeight: targetH,
+    const zoom = fitZoom({
+      contentWidth: contentW,
+      contentHeight: contentH,
       viewWidth: viewW,
       viewHeight: viewH,
-      originX: targetX,
-      originY: targetY,
+      // The phone gets the same Fit sheet as the desktop, just a tighter margin.
+      padding: box ? 32 : phone ? 24 : 48,
     });
-    camera = {
-      zoom,
-      scrollLeft: fillPaper ? placed.x - 8 : centered.scrollLeft,
-      scrollTop: centered.scrollTop,
-      fitted: true,
-    };
+    sizePaper(zoom);
+    const slotW = sheet.template.paper.widthIn * PX_PER_IN * zoom;
+    const slotH = sheet.template.paper.heightIn * PX_PER_IN * zoom;
+    const placed = origin();
+    const centered = centerScroll({
+      contentWidth: box ? box.w * PX_PER_IN * zoom : slotW,
+      contentHeight: box ? box.h * PX_PER_IN * zoom : slotH,
+      viewWidth: viewW,
+      viewHeight: viewH,
+      originX: placed.x + (box ? box.x * PX_PER_IN * zoom : 0),
+      originY: placed.y + (box ? box.y * PX_PER_IN * zoom : 0),
+    });
+    camera = { zoom, scrollLeft: centered.scrollLeft, scrollTop: centered.scrollTop, fitted: box === null };
     applyCamera();
+    flash();
   };
 
-  const fit = (mode: DeskFocus): void => {
-    if (mode === "titleBlock") {
-      // W4's switch. `hold` leaves the camera exactly where the reader left it.
-      if (titleBlockCameraPolicy() === "hold") {
-        applyCamera();
-        return;
-      }
-      fitBox({
-        x: sheet.template.paper.widthIn - STRIP_RIGHT_IN - STRIP_HEIGHT_IN,
-        y: STRIP_INSET_Y_IN,
-        w: STRIP_HEIGHT_IN,
-        h: STRIP_WIDTH_IN,
-      });
-      return;
-    }
-    if (isPatchingSheet(sheet) && (mode === "sheet" || mode === "viewport")) {
+  const fitWidth = (): void => {
+    const zoom = fitWidthZoom({
+      contentWidth: sheet.template.paper.widthIn * PX_PER_IN,
+      viewWidth: desk.clientWidth,
+    });
+    sizePaper(zoom);
+    const placed = origin();
+    const centered = centerScroll({
+      contentWidth: sheet.template.paper.widthIn * PX_PER_IN * zoom,
+      contentHeight: desk.clientHeight,
+      viewWidth: desk.clientWidth,
+      viewHeight: desk.clientHeight,
+      originX: placed.x,
+      originY: placed.y,
+    });
+    camera = { zoom, scrollLeft: centered.scrollLeft, scrollTop: centered.scrollTop, fitted: false };
+    applyCamera();
+    flash();
+  };
+
+  /** Fit sheet, except a generated Patching Sheet, which fits its table. */
+  const fitSheet = (): void => {
+    if (isPatchingSheet(sheet)) {
       fitBox({ x: 0.28, y: 0.22, w: 11.2, h: 7.1 });
-      return;
-    }
-    if (mode === "viewport") {
-      fitBox(viewportBoxInches(sheet));
       return;
     }
     fitBox(null);
   };
+
+  /** §2.9, §6.2 — minimum scroll, never a zoom change. */
+  const reveal = (box: { xIn: number; yIn: number; wIn: number; hIn: number }): void => {
+    const placed = origin();
+    const next = revealScroll({
+      boxLeft: placed.x + box.xIn * PX_PER_IN * camera.zoom,
+      boxTop: placed.y + box.yIn * PX_PER_IN * camera.zoom,
+      boxWidth: box.wIn * PX_PER_IN * camera.zoom,
+      boxHeight: box.hIn * PX_PER_IN * camera.zoom,
+      scrollLeft: desk.scrollLeft,
+      scrollTop: desk.scrollTop,
+      viewWidth: desk.clientWidth,
+      viewHeight: desk.clientHeight,
+      padding: 24,
+    });
+    camera = { ...camera, scrollLeft: next.scrollLeft, scrollTop: next.scrollTop };
+    applyCamera();
+    flash();
+  };
+
+  const api: CameraApi = {
+    setZoom(zoom, about) {
+      zoomAbout(zoom, about);
+    },
+    step(direction) {
+      zoomAbout(stepZoom(camera.zoom, direction));
+    },
+    apply(choice: ZoomChoice) {
+      if (choice === "fit-sheet") {
+        fitSheet();
+        return;
+      }
+      if (choice === "fit-width") {
+        fitWidth();
+        return;
+      }
+      zoomAbout(choice === "actual" ? 1 : choice);
+    },
+    refit() {
+      // §2.8 — a drawer or a resize re-fits only if he was at Fit sheet. At an
+      // explicit zoom the sheet does not move, because he chose that zoom.
+      if (camera.fitted) {
+        fitSheet();
+      } else {
+        applyCamera();
+      }
+    },
+    reveal,
+  };
+  cameraApi.provide(api);
+  showScrollbars.provide(flash);
 
   const startCamera = (): void => {
     const ready = desk.clientWidth > 40 && desk.clientHeight > 40 && paperSlot.offsetLeft + paperSlot.offsetTop > 0;
@@ -371,20 +504,36 @@ export function bindDesk(input: {
       requestAnimationFrame(startCamera);
       return;
     }
-    const focusChanged = lastBoundFocus?.sheetId !== sheet.id || lastBoundFocus?.focus !== input.focus;
-    const wantMarkerPlace = Boolean(input.pendingMarkerNoteId);
-    const pendingChanged = lastBoundFocus?.pendingMarker !== wantMarkerPlace;
-    lastBoundFocus = { sheetId: sheet.id, focus: input.focus, pendingMarker: wantMarkerPlace };
-    if (wantMarkerPlace && (focusChanged || pendingChanged)) {
-      fit("viewport");
-    } else if (!focusChanged) {
-      applyCamera();
-    } else if (input.focus === "titleBlock" || input.focus === "viewport") {
-      fit(input.focus);
-    } else if (!camera.fitted && camera.zoom === 1 && camera.scrollLeft === 0 && camera.scrollTop === 0) {
-      fit("sheet");
+    if (railMount) {
+      bars = bindScrollbars({ desk, mount: railMount, content: deskSpace });
+    }
+    // A Sheet opens at Fit sheet exactly once. After that the camera is his, and
+    // nothing — no focus change, no re-render — refits it. AUDIT TB-2, TB-3, SC-8.
+    if (!cameras.has(sheet.id)) {
+      fitSheet();
     } else {
       applyCamera();
+    }
+    const wantMarkerPlace = Boolean(input.pendingMarkerNoteId);
+    const changed = lastBoundFocus?.sheetId !== sheet.id || lastBoundFocus?.focus !== input.focus;
+    const pendingChanged = lastBoundFocus?.pendingMarker !== wantMarkerPlace;
+    lastBoundFocus = { sheetId: sheet.id, focus: input.focus, pendingMarker: wantMarkerPlace };
+    if (wantMarkerPlace && (changed || pendingChanged)) {
+      // Placing a Marker needs the Viewport on screen, so scroll to it. It is a
+      // reveal, not a re-fit: the zoom he chose is untouched.
+      const view = viewportBoxInches(sheet);
+      reveal({ xIn: view.x, yIn: view.y, wIn: view.w, hIn: view.h });
+      return;
+    }
+    if (changed && input.focus === "titleBlock" && titleBlockCameraPolicy() !== "hold") {
+      // W4's switch. Even the pre-`hold` path only scrolls the strip into view by
+      // the minimum, so entering Title block mode never re-fits.
+      reveal({
+        xIn: sheet.template.paper.widthIn - STRIP_RIGHT_IN - STRIP_HEIGHT_IN,
+        yIn: STRIP_INSET_Y_IN,
+        wIn: STRIP_HEIGHT_IN,
+        hIn: STRIP_WIDTH_IN,
+      });
     }
   };
   requestAnimationFrame(startCamera);
@@ -392,56 +541,101 @@ export function bindDesk(input: {
   desk.addEventListener("scroll", () => {
     camera = { ...camera, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop };
     rememberCamera(sheet.id, camera);
+    publish();
   });
+
+  if (typeof ResizeObserver === "function") {
+    // AUDIT SC-8 — the window used to leave the sheet at a 5x fragment.
+    const observer = new ResizeObserver(() => {
+      if (!desk.isConnected) {
+        observer.disconnect();
+        return;
+      }
+      api.refit();
+    });
+    observer.observe(desk);
+  }
 
   desk.addEventListener(
     "wheel",
     (event) => {
       if (!event.ctrlKey && !event.metaKey) {
+        // Plain wheel scrolls, as in Visio and Revu. Native, so Shift+wheel and
+        // trackpad horizontal come free. §7.5, AUDIT SC-6.
+        flash();
         return;
       }
       event.preventDefault();
-      const rect = desk.getBoundingClientRect();
-      const pointerX = event.clientX - rect.left;
-      const pointerY = event.clientY - rect.top;
-      const placed = origin();
-      const content = contentPointUnderPointer({
-        pointerX,
-        pointerY,
-        scrollLeft: desk.scrollLeft,
-        scrollTop: desk.scrollTop,
-        originX: placed.x,
-        originY: placed.y,
-        zoom: camera.zoom,
-      });
-      const zoom = nextWheelZoom(camera.zoom, event.deltaY);
-      paper.style.transform = `scale(${zoom})`;
-      paperSlot.style.width = `${sheet.template.paper.widthIn * PX_PER_IN * zoom}px`;
-      paperSlot.style.height = `${sheet.template.paper.heightIn * PX_PER_IN * zoom}px`;
-      const nextOrigin = origin();
-      const nextScroll = scrollToKeepContentPoint({
-        contentX: content.x,
-        contentY: content.y,
-        pointerX,
-        pointerY,
-        originX: nextOrigin.x,
-        originY: nextOrigin.y,
-        zoom,
-      });
-      camera = { zoom, scrollLeft: nextScroll.scrollLeft, scrollTop: nextScroll.scrollTop, fitted: true };
-      applyCamera();
+      zoomAbout(nextWheelZoom(camera.zoom, event.deltaY), event);
     },
     { passive: false },
   );
+
+  // §7.5 — pinch zooms about the pinch centre.
+  const pinch = new Map<number, { x: number; y: number }>();
+  let pinchStart: { gap: number; zoom: number } | null = null;
+  desk.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "touch") {
+      return;
+    }
+    pinch.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinch.size === 2) {
+      pinchStart = { gap: pinchGap(pinch), zoom: camera.zoom };
+    }
+  });
+  desk.addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "touch" || !pinch.has(event.pointerId)) {
+      return;
+    }
+    pinch.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinch.size !== 2 || !pinchStart || pinchStart.gap <= 0) {
+      return;
+    }
+    event.preventDefault();
+    const centre = pinchCentre(pinch);
+    zoomAbout((pinchGap(pinch) / pinchStart.gap) * pinchStart.zoom, { clientX: centre.x, clientY: centre.y });
+  });
+  const endPinch = (event: PointerEvent): void => {
+    pinch.delete(event.pointerId);
+    if (pinch.size < 2) {
+      pinchStart = null;
+    }
+  };
+  desk.addEventListener("pointerup", endPinch);
+  desk.addEventListener("pointercancel", endPinch);
+
+  // §2.7 — the status strip states facts, so the desk fills in the two it owns.
+  const scale = sheet.viewport.underlay ? pageScaleOf(sheet.viewport.underlay) : null;
+  statusFacts.set({ ...statusFacts.get(), scaleLabel: drawingScaleForSheet(sheet) ?? "None" });
+  desk.addEventListener("pointermove", (event) => {
+    if (pinch.size > 0) {
+      return;
+    }
+    const rect = paper.getBoundingClientRect();
+    const xIn = (event.clientX - rect.left) / (PX_PER_IN * camera.zoom);
+    const yIn = (event.clientY - rect.top) / (PX_PER_IN * camera.zoom);
+    const onPaper =
+      xIn >= 0 && yIn >= 0 && xIn <= sheet.template.paper.widthIn && yIn <= sheet.template.paper.heightIn;
+    statusFacts.set({
+      ...statusFacts.get(),
+      cursor: onPaper ? cursorReadout({ xIn, yIn, paperInPerWorldIn: scale?.paperInPerWorldIn ?? null }) : null,
+    });
+  });
+  desk.addEventListener("pointerleave", () => {
+    statusFacts.set({ ...statusFacts.get(), cursor: null });
+  });
 
   const startPan = (event: PointerEvent): void => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) {
       return;
     }
-    if (event.target instanceof Element && event.target.closest("[data-underlay], [data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-marker-id], .viewport-tools, .calibrate-form, .sheet-tools, .layers-panel, .popover, .tool-menu, .schedule-dock, .context-menu")) {
+    if (event.target instanceof Element && event.target.closest("[data-underlay], [data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-marker-id], [data-scroll-rails], .scroll-thumb, .viewport-tools, .calibrate-form, .sheet-tools, .layers-panel, .popover, .tool-menu, .schedule-dock, .context-menu")) {
       return;
     }
-    const allow = spaceHeld || event.pointerType === "touch" || event.pointerType === "pen";
+    // §7.4 — space+drag, middle mouse, or a finger. Right-drag is the context
+    // menu, as in Visio, so button 2 is never a pan. AUDIT SC-5.
+    const middle = event.button === 1;
+    const allow = spaceHeld || middle || event.pointerType === "touch" || event.pointerType === "pen";
     if (!allow) {
       return;
     }
@@ -456,12 +650,19 @@ export function bindDesk(input: {
   };
 
   desk.addEventListener("pointerdown", startPan);
+  // Middle-click on Windows otherwise starts the browser's own autoscroll.
+  desk.addEventListener("auxclick", (event) => {
+    if (event.button === 1) {
+      event.preventDefault();
+    }
+  });
   desk.addEventListener("pointermove", (event) => {
     if (!panning) {
       return;
     }
     desk.scrollLeft = panScrollX - (event.clientX - panX);
     desk.scrollTop = panScrollY - (event.clientY - panY);
+    flash();
   });
   const endPan = (): void => {
     panning = false;
@@ -541,10 +742,28 @@ export function bindDesk(input: {
       }
       return;
     }
-    if ((event.ctrlKey || event.metaKey) && event.key === "0") {
-      event.preventDefault();
-      fit(input.focus === "viewport" ? "viewport" : "sheet");
-      return;
+    // §7.5 and §11 — the whole keyboard zoom map.
+    if (event.ctrlKey || event.metaKey) {
+      if (event.key === "0") {
+        event.preventDefault();
+        api.apply("fit-sheet");
+        return;
+      }
+      if (event.key === "1") {
+        event.preventDefault();
+        api.apply("actual");
+        return;
+      }
+      if (event.key === "=" || event.key === "+") {
+        event.preventDefault();
+        api.step(1);
+        return;
+      }
+      if (event.key === "-" || event.key === "_") {
+        event.preventDefault();
+        api.step(-1);
+        return;
+      }
     }
     if (event.code === "Space" && !(event.target instanceof HTMLInputElement)) {
       spaceHeld = true;
@@ -749,6 +968,24 @@ export function bindDesk(input: {
   });
 
   desk.focus({ preventScroll: true });
+}
+
+type PinchPoints = ReadonlyMap<number, { x: number; y: number }>;
+
+function pinchGap(points: PinchPoints): number {
+  const [a, b] = [...points.values()];
+  if (!a || !b) {
+    return 0;
+  }
+  return Math.hypot(b.x - a.x, b.y - a.y);
+}
+
+function pinchCentre(points: PinchPoints): { x: number; y: number } {
+  const [a, b] = [...points.values()];
+  if (!a || !b) {
+    return { x: 0, y: 0 };
+  }
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
 export function paperPixelSize(sheet: Sheet): { width: number; height: number } {
