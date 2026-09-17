@@ -1,0 +1,204 @@
+import { degToRad, distance, radToDeg, SHIFT_STEP_DEG, type Point } from "./geom.ts";
+import { apertureInches } from "./snap.ts";
+
+/**
+ * The screen-pixel side of drawing, as pure arithmetic.
+ *
+ * The rule this file exists to enforce is in docs/research/survey-draw-and-scroll.md
+ * section 0: geometry is stored in inches, and everything a hand has to hit or
+ * feel -- a drag gate, a click-versus-drag threshold, an arrowhead floor -- is
+ * decided in screen pixels and converted down. Nothing here touches the DOM, so
+ * all of it is testable at 4%, 100% and 800% zoom.
+ */
+
+/** Zoom floor, so a converted threshold can never divide by zero. Spec 7.5. */
+export const MIN_ZOOM = 0.04;
+
+/** Inches per screen pixel at this zoom. */
+export function inchesPerScreenPx(zoom: number): number {
+  return apertureInches(zoom, 1);
+}
+
+/** A screen-pixel length as inches at this zoom. Spec 4.3. */
+export function screenPxToInches(zoom: number, screenPx: number): number {
+  return apertureInches(zoom, screenPx);
+}
+
+/** A screen-pixel length in the paper's own user units (inch * 96). */
+export function screenPxToUserUnits(zoom: number, screenPx: number): number {
+  return screenPx / Math.max(zoom, MIN_ZOOM);
+}
+
+// --- click versus drag, spec 4.3 ---------------------------------------------
+
+/** A marquee or lasso does not start until the pointer has travelled this far. */
+export const MARQUEE_DRAG_PX = 5;
+
+/** Below this, a pointerup on a Shape was a click, not a drag. */
+export const CLICK_VS_DRAG_PX = 3;
+
+/** A click inside this window after a drag is not read as a double-click. */
+export const DOUBLE_CLICK_COOLDOWN_MS = 400;
+
+/** Gate for line and arrow: the gesture must travel more than 3 screen px. */
+export const LINE_GATE_PX = 3;
+
+/** Gate for rectangle and ellipse: more than 2 screen px on either axis. */
+export const BOX_GATE_PX = 2;
+
+export function travelledPx(zoom: number, from: Point, to: Point): number {
+  return distance(from, to) / inchesPerScreenPx(zoom);
+}
+
+/** True once the pointer has moved far enough to be a drag rather than a click. */
+export function movedFarEnough(zoom: number, from: Point, to: Point, screenPx = CLICK_VS_DRAG_PX): boolean {
+  return travelledPx(zoom, from, to) > screenPx;
+}
+
+export type DragOutTool = "line" | "arrow" | "rectangle" | "circle" | "cloud" | "text";
+
+/**
+ * Spec 4.4.6 -- below the gate nothing happens: no Shape, no selection change,
+ * no message, and the tool stays armed. Silence, not a complaint.
+ */
+export function dragOutPassesGate(input: { tool: DragOutTool; zoom: number; start: Point; current: Point }): boolean {
+  const dx = Math.abs(input.current.xIn - input.start.xIn);
+  const dy = Math.abs(input.current.yIn - input.start.yIn);
+  if (input.tool === "line" || input.tool === "arrow") {
+    return Math.hypot(dx, dy) > screenPxToInches(input.zoom, LINE_GATE_PX);
+  }
+  const gate = screenPxToInches(input.zoom, BOX_GATE_PX);
+  return dx > gate || dy > gate;
+}
+
+// --- angle constraints, spec 5.5 ---------------------------------------------
+
+/** Soft-snap window. Plot's Shift lock stays hard; this is for rotation. */
+export const SOFT_SNAP_DEG = 3;
+
+export function softSnapAngleDeg(deg: number, stepDeg = SHIFT_STEP_DEG, thresholdDeg = SOFT_SNAP_DEG): number {
+  const nearest = Math.round(deg / stepDeg) * stepDeg;
+  if (Math.abs(deg - nearest) <= thresholdDeg) {
+    return ((nearest % 360) + 360) % 360;
+  }
+  return deg;
+}
+
+/** The angle of a rotate drag, in degrees, measured from the box centre. */
+export function rotationDeg(centre: Point, pointer: Point): number {
+  return radToDeg(Math.atan2(pointer.yIn - centre.yIn, pointer.xIn - centre.xIn));
+}
+
+export function rotatePoint(point: Point, centre: Point, deg: number): Point {
+  const rad = degToRad(deg);
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const dx = point.xIn - centre.xIn;
+  const dy = point.yIn - centre.yIn;
+  return { xIn: centre.xIn + dx * cos - dy * sin, yIn: centre.yIn + dx * sin + dy * cos };
+}
+
+// --- arrowheads, spec 4.6 ----------------------------------------------------
+
+/** The floor that keeps a head readable on a hairline at a zoomed-out sheet. */
+export const HEAD_FLOOR_PX = 8;
+
+/** Survey's ratio: the head is three times the stroke it sits on. */
+export const HEAD_WEIGHT_RATIO = 3;
+
+export type ArrowheadStyle = "none" | "solid" | "openTriangle" | "openCircle";
+
+/** max(3 * weight, 8 screen px), capped at the line's own length. Spec 4.6. */
+export function headSizeIn(input: { weightIn: number; zoom: number; lengthIn: number }): number {
+  const wanted = Math.max(input.weightIn * HEAD_WEIGHT_RATIO, screenPxToInches(input.zoom, HEAD_FLOOR_PX));
+  return Math.min(wanted, Math.max(input.lengthIn, 0));
+}
+
+/**
+ * The head is centred on the endpoint -- tip 2/3 beyond it, base 1/3 behind --
+ * rather than tipped at it, so its visual mass lands on the point. Spec 4.6.
+ */
+export function solidHeadPoints(input: { at: Point; angleRad: number; sizeIn: number }): [Point, Point, Point] {
+  const size = input.sizeIn;
+  const local: [number, number][] = [
+    [-size / 3, -size / 2],
+    [(size * 2) / 3, 0],
+    [-size / 3, size / 2],
+  ];
+  const cos = Math.cos(input.angleRad);
+  const sin = Math.sin(input.angleRad);
+  const mapped = local.map(([x, y]) => ({
+    xIn: input.at.xIn + x * cos - y * sin,
+    yIn: input.at.yIn + x * sin + y * cos,
+  }));
+  return [mapped[0]!, mapped[1]!, mapped[2]!];
+}
+
+/**
+ * How far the shaft stops short, so a hollow head reads as a clean ring on the
+ * end of a line rather than a ring with a line stabbed through it. The half
+ * weight terms account for the round cap. Spec 4.6.
+ */
+export function bodyInsetIn(style: ArrowheadStyle, weightIn: number, sizeIn: number): number {
+  if (style === "solid") {
+    return sizeIn / 3;
+  }
+  if (style === "openTriangle") {
+    return sizeIn / 3 + weightIn / 2;
+  }
+  if (style === "openCircle") {
+    return sizeIn / 2 + weightIn / 2;
+  }
+  return 0;
+}
+
+/** Pull `to` back along the segment by `insetIn`, never past `from`. */
+export function insetEnd(from: Point, to: Point, insetIn: number): Point {
+  const length = distance(from, to);
+  if (length <= 0 || insetIn <= 0) {
+    return to;
+  }
+  const t = Math.max(0, 1 - insetIn / length);
+  return { xIn: from.xIn + (to.xIn - from.xIn) * t, yIn: from.yIn + (to.yIn - from.yIn) * t };
+}
+
+// --- marquee and nudge, spec 5.4 and 5.5 -------------------------------------
+
+export type MarqueeMode = "window" | "crossing";
+
+/** AutoCAD's rule: left to right is Window, right to left is Crossing. */
+export function marqueeMode(x0: number, x1: number): MarqueeMode {
+  return x1 >= x0 ? "window" : "crossing";
+}
+
+export const NUDGE_IN = 1 / 16;
+export const NUDGE_SHIFT_IN = 1 / 4;
+export const NUDGE_FINE_IN = 1 / 64;
+
+export function nudgeStepIn(modifiers: { shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }): number {
+  if (modifiers.ctrlKey === true || modifiers.metaKey === true) {
+    return NUDGE_FINE_IN;
+  }
+  return modifiers.shiftKey === true ? NUDGE_SHIFT_IN : NUDGE_IN;
+}
+
+/** Arrow key to a delta in inches, or `null` when the key is not an arrow. */
+export function nudgeDelta(
+  key: string,
+  modifiers: { shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean },
+): { dxIn: number; dyIn: number } | null {
+  const step = nudgeStepIn(modifiers);
+  if (key === "ArrowLeft") {
+    return { dxIn: -step, dyIn: 0 };
+  }
+  if (key === "ArrowRight") {
+    return { dxIn: step, dyIn: 0 };
+  }
+  if (key === "ArrowUp") {
+    return { dxIn: 0, dyIn: -step };
+  }
+  if (key === "ArrowDown") {
+    return { dxIn: 0, dyIn: step };
+  }
+  return null;
+}

@@ -536,6 +536,165 @@ export function scaleShape(shape: Shape, ratio: number): Shape {
   };
 }
 
+/**
+ * Move, resize, rotate and endpoint edits. Spec 5.5. Version 1 had none of
+ * these: a Shape was one-shot, get it right or delete it (AUDIT SH-2). Each one
+ * here is pure, so the gesture layer can preview with it and commit with it.
+ */
+
+export type ShapeEnd = "a" | "b";
+
+function mapGeom(geom: ShapeGeom, map: (point: Point) => Point, scaleLength: (length: number) => number): ShapeGeom {
+  if (geom.kind === "line") {
+    return { ...geom, a: map(geom.a), b: map(geom.b), mid: geom.mid ? map(geom.mid) : null };
+  }
+  if (geom.kind === "arrow") {
+    return {
+      ...geom,
+      a: map(geom.a),
+      b: map(geom.b),
+      mid: geom.mid ? map(geom.mid) : null,
+      heads: { ...geom.heads, sizeIn: Math.max(1e-4, scaleLength(geom.heads.sizeIn)) },
+    };
+  }
+  if (geom.kind === "polyline" || geom.kind === "pen") {
+    return { ...geom, points: geom.points.map(map) };
+  }
+  if (geom.kind === "rectangle" || geom.kind === "cloud") {
+    return { ...geom, a: map(geom.a), b: map(geom.b) };
+  }
+  if (geom.kind === "circle" || geom.kind === "arc") {
+    const centre = map({ xIn: geom.cx, yIn: geom.cy });
+    return { ...geom, cx: centre.xIn, cy: centre.yIn, r: Math.max(MIN_SEGMENT_IN, scaleLength(geom.r)) };
+  }
+  if (geom.kind === "curve") {
+    return {
+      ...geom,
+      cubics: geom.cubics.map((cubic) => ({ p0: map(cubic.p0), c1: map(cubic.c1), c2: map(cubic.c2), p1: map(cubic.p1) })),
+    };
+  }
+  const origin = map(geom.origin);
+  const far = map({ xIn: geom.origin.xIn + geom.widthIn, yIn: geom.origin.yIn + geom.heightIn });
+  const box = {
+    origin: { xIn: Math.min(origin.xIn, far.xIn), yIn: Math.min(origin.yIn, far.yIn) },
+    widthIn: Math.max(MIN_SHAPE_IN, Math.abs(far.xIn - origin.xIn)),
+    heightIn: Math.max(MIN_SHAPE_IN, Math.abs(far.yIn - origin.yIn)),
+  };
+  if (geom.kind === "callout") {
+    return { ...geom, tip: map(geom.tip), ...box };
+  }
+  return { ...geom, ...box };
+}
+
+export function translateShape(shape: Shape, dxIn: number, dyIn: number): Shape {
+  requireFinite(dxIn, "Move distance");
+  requireFinite(dyIn, "Move distance");
+  const geom = mapGeom(shape.geom, (point) => ({ xIn: point.xIn + dxIn, yIn: point.yIn + dyIn }), (length) => length);
+  return { ...shape, geom };
+}
+
+/** Stretch this Shape from its own box onto `box`. Spec 5.5. */
+export function fitShapeToBox(shape: Shape, box: Box): Shape {
+  const from = geomBox(shape.geom);
+  const scaleX = from.widthIn > MIN_SEGMENT_IN ? box.widthIn / from.widthIn : 1;
+  const scaleY = from.heightIn > MIN_SEGMENT_IN ? box.heightIn / from.heightIn : 1;
+  const geom = mapGeom(
+    shape.geom,
+    (point) => ({
+      xIn: box.xIn + (point.xIn - from.xIn) * scaleX,
+      yIn: box.yIn + (point.yIn - from.yIn) * scaleY,
+    }),
+    (length) => length * (Math.abs(scaleX) + Math.abs(scaleY)) / 2,
+  );
+  return { ...shape, geom };
+}
+
+/**
+ * The true middle of a Shape, without `geomBox`'s minimum-size floor. A
+ * horizontal Line's box is padded to a hundredth of a thou tall, and turning it
+ * about that padded middle walks it off its own axis a little each time.
+ */
+function geomCentre(geom: ShapeGeom): Point {
+  if (geom.kind === "circle" || geom.kind === "arc") {
+    return { xIn: geom.cx, yIn: geom.cy };
+  }
+  const points = geomPoints(geom);
+  const xs = points.map((point) => point.xIn);
+  const ys = points.map((point) => point.yIn);
+  return {
+    xIn: (Math.min(...xs) + Math.max(...xs)) / 2,
+    yIn: (Math.min(...ys) + Math.max(...ys)) / 2,
+  };
+}
+
+/**
+ * Rotate about the Shape's own centre. The model has no angle field, so a
+ * Rectangle becomes the closed Polyline of its rotated corners rather than
+ * pretending an axis-aligned box turned. A Text box and a Callout box stay
+ * axis-aligned in printed space and are left alone.
+ */
+export function rotateShapeAbout(shape: Shape, deg: number, centre?: Point): Shape {
+  requireFinite(deg, "Rotation");
+  const about = centre ?? geomCentre(shape.geom);
+  const rad = (deg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const turn = (point: Point): Point => ({
+    xIn: about.xIn + (point.xIn - about.xIn) * cos - (point.yIn - about.yIn) * sin,
+    yIn: about.yIn + (point.xIn - about.xIn) * sin + (point.yIn - about.yIn) * cos,
+  });
+  if (shape.geom.kind === "text" || shape.geom.kind === "callout") {
+    return shape;
+  }
+  if (shape.geom.kind === "rectangle") {
+    return { ...shape, geom: { kind: "polyline", points: rectCorners(shape.geom.a, shape.geom.b).map(turn), closed: true } };
+  }
+  return { ...shape, geom: mapGeom(shape.geom, turn, (length) => length) };
+}
+
+/** Drag one end of a Line or an Arrow. Spec 5.5. */
+export function setShapeEnd(shape: Shape, end: ShapeEnd, point: Point): Shape {
+  if (shape.geom.kind !== "line" && shape.geom.kind !== "arrow") {
+    throw new Error("Only a Line or an Arrow has ends to drag");
+  }
+  requirePoint(point, "Shape end");
+  return { ...shape, geom: { ...shape.geom, [end]: point } };
+}
+
+function replaceShape(sheet: Sheet, shapeId: string, change: (shape: Shape) => Shape): Sheet {
+  const found = sheet.shapes.find((shape) => shape.id === shapeId);
+  if (!found) {
+    throw new Error("That Shape is not on this Sheet");
+  }
+  return { ...sheet, shapes: sheet.shapes.map((shape) => (shape.id === shapeId ? change(shape) : shape)) };
+}
+
+export function moveShapesOn(sheet: Sheet, shapeIds: readonly string[], dxIn: number, dyIn: number): Sheet {
+  const wanted = new Set(shapeIds);
+  if (wanted.size === 0) {
+    throw new Error("Pick a Shape before you move it");
+  }
+  for (const id of wanted) {
+    if (!sheet.shapes.some((shape) => shape.id === id)) {
+      throw new Error("That Shape is not on this Sheet");
+    }
+  }
+  return { ...sheet, shapes: sheet.shapes.map((shape) => (wanted.has(shape.id) ? translateShape(shape, dxIn, dyIn) : shape)) };
+}
+
+export function resizeShapeOn(sheet: Sheet, shapeId: string, box: Box): Sheet {
+  requireSize(Math.max(box.widthIn, MIN_SHAPE_IN), Math.max(box.heightIn, MIN_SHAPE_IN), "Shape");
+  return replaceShape(sheet, shapeId, (shape) => fitShapeToBox(shape, box));
+}
+
+export function rotateShapeOn(sheet: Sheet, shapeId: string, deg: number): Sheet {
+  return replaceShape(sheet, shapeId, (shape) => rotateShapeAbout(shape, deg));
+}
+
+export function setShapeEndOn(sheet: Sheet, shapeId: string, end: ShapeEnd, point: Point): Sheet {
+  return replaceShape(sheet, shapeId, (shape) => setShapeEnd(shape, end, point));
+}
+
 export function bendLineGeom(geom: LineGeom | ArrowGeom, mid: Point | null): LineGeom | ArrowGeom {
   if (geom.kind === "line") {
     return { ...geom, mid };

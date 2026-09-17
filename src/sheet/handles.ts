@@ -1,0 +1,148 @@
+import { MIN_ZOOM } from "../document/drawing-geometry.ts";
+import type { Box, Shape } from "../document/shapes.ts";
+
+/**
+ * Every draggable handle in one place, as pure geometry.
+ *
+ * Spec 5.2 fixes the sizes in screen pixels and 5.3 fixes the set per kind.
+ * Survey's lesson, from docs/research/survey-draw-and-scroll.md section 2.2, is
+ * the square root in `handleSize`: pure 1/zoom makes handles enormous when he
+ * zooms far out, and the square root keeps them close to constant on screen
+ * while staying proportionate. The cap stops zoomed-out chrome growing forever.
+ */
+
+/** Screen-pixel sizes, spec 5.2. Squares, except the one circle that rotates. */
+export const HANDLE_PX = 7;
+export const ENDPOINT_PX = 11;
+export const SECONDARY_PX = 8;
+export const EDGE_BAR_PX = { length: 24, thickness: 6 };
+export const ROTATE_R_PX = 5.5;
+export const RING_PX = 1.5;
+export const HANDLE_GAP_PX = 4;
+export const ROTATE_ARM_PX = 36;
+
+/** Survey's clampInverseScale(inv, 3). Spec 5.2. */
+export const MAX_INVERSE_SCALE = 3;
+
+export function clampInverseScale(zoom: number): number {
+  return Math.min(MAX_INVERSE_SCALE, 1 / Math.max(zoom, MIN_ZOOM));
+}
+
+/**
+ * A screen-pixel handle size in the paper's user units (inch * 96), scaled by
+ * sqrt(1 / zoom) and capped at sqrt(3).
+ */
+export function handleSize(screenPx: number, zoom: number): number {
+  return screenPx * Math.sqrt(clampInverseScale(zoom));
+}
+
+export type HandleId = "tl" | "mt" | "tr" | "mr" | "br" | "mb" | "bl" | "ml" | "mtr" | "p1" | "p2" | "bend" | `v${number}`;
+
+export type HandleShape = "square" | "endpoint" | "diamond" | "bar-h" | "bar-v" | "rotate";
+
+export type Handle = {
+  readonly id: HandleId;
+  readonly shape: HandleShape;
+  /** Centre, in inches. */
+  readonly xIn: number;
+  readonly yIn: number;
+};
+
+export const CORNER_IDS: readonly HandleId[] = ["tl", "tr", "br", "bl"];
+export const EDGE_IDS: readonly HandleId[] = ["mt", "mr", "mb", "ml"];
+
+/** Which axes a handle drives: corners both, edge bars one. Spec 5.5. */
+export function handleAxesOf(id: HandleId): { x: boolean; y: boolean } {
+  if (id === "mt" || id === "mb") {
+    return { x: false, y: true };
+  }
+  if (id === "ml" || id === "mr") {
+    return { x: true, y: false };
+  }
+  return { x: true, y: true };
+}
+
+/** Spec 5.3 -- how a Shape kind is edited: as a box, or as two ends. */
+export type HandleMode = "box" | "ends";
+
+export function handleModeFor(shape: Shape): HandleMode {
+  return shape.geom.kind === "line" || shape.geom.kind === "arrow" ? "ends" : "box";
+}
+
+/** Spec 5.3 -- the set degrades rather than letting grabbers overlap. */
+export type HandleSpec = "all" | "corners" | "single";
+
+export function adaptiveHandleSpec(input: { box: Box; zoom: number; alwaysAll?: boolean }): HandleSpec {
+  if (input.alwaysAll === true) {
+    return "all";
+  }
+  const px = (inches: number): number => inches * 96 * Math.max(input.zoom, MIN_ZOOM);
+  const boxW = px(input.box.widthIn);
+  const boxH = px(input.box.heightIn);
+  const r = HANDLE_PX / 2;
+  const gap = HANDLE_GAP_PX;
+  if (!(boxW >= r * 2 + gap && boxH >= r * 2 + gap)) {
+    return "single";
+  }
+  const allFit = boxW >= r * 2 + EDGE_BAR_PX.length + gap * 2 && boxH >= r * 2 + EDGE_BAR_PX.length + gap * 2;
+  return allFit ? "all" : "corners";
+}
+
+/** The box handles for a selection box, already culled for its size. Spec 5.3. */
+export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; alwaysAll?: boolean }): Handle[] {
+  const spec = adaptiveHandleSpec({ box: input.box, zoom: input.zoom, alwaysAll: input.alwaysAll });
+  const x0 = input.box.xIn;
+  const y0 = input.box.yIn;
+  const x1 = input.box.xIn + input.box.widthIn;
+  const y1 = input.box.yIn + input.box.heightIn;
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  if (spec === "single") {
+    return [{ id: "br", shape: "square", xIn: x1, yIn: y1 }];
+  }
+  const corners: Handle[] = [
+    { id: "tl", shape: "square", xIn: x0, yIn: y0 },
+    { id: "tr", shape: "square", xIn: x1, yIn: y0 },
+    { id: "br", shape: "square", xIn: x1, yIn: y1 },
+    { id: "bl", shape: "square", xIn: x0, yIn: y1 },
+  ];
+  if (spec === "corners") {
+    return corners;
+  }
+  const edges: Handle[] = [
+    { id: "mt", shape: "bar-h", xIn: cx, yIn: y0 },
+    { id: "mb", shape: "bar-h", xIn: cx, yIn: y1 },
+    { id: "ml", shape: "bar-v", xIn: x0, yIn: cy },
+    { id: "mr", shape: "bar-v", xIn: x1, yIn: cy },
+  ];
+  const all = [...corners, ...edges];
+  if (input.rotation === false) {
+    return all;
+  }
+  const armPx = Math.max(ROTATE_ARM_PX, ROTATE_R_PX + HANDLE_PX / 2 + HANDLE_GAP_PX);
+  const armIn = armPx / (96 * Math.max(input.zoom, MIN_ZOOM));
+  return [...all, { id: "mtr", shape: "rotate", xIn: cx, yIn: y0 - armIn }];
+}
+
+/** Spec 5.3 -- the whole set for one Shape, in inches, ready to draw. */
+export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; vertexMode?: boolean }): Handle[] {
+  const geom = input.shape.geom;
+  if (geom.kind === "line" || geom.kind === "arrow") {
+    const mid = geom.mid ?? { xIn: (geom.a.xIn + geom.b.xIn) / 2, yIn: (geom.a.yIn + geom.b.yIn) / 2 };
+    return [
+      { id: "p1", shape: "endpoint", xIn: geom.a.xIn, yIn: geom.a.yIn },
+      { id: "p2", shape: "endpoint", xIn: geom.b.xIn, yIn: geom.b.yIn },
+      { id: "bend", shape: "diamond", xIn: mid.xIn, yIn: mid.yIn },
+    ];
+  }
+  if (input.vertexMode === true && geom.kind === "polyline") {
+    return geom.points.map((point, index) => ({
+      id: `v${index}` as HandleId,
+      shape: "diamond" as HandleShape,
+      xIn: point.xIn,
+      yIn: point.yIn,
+    }));
+  }
+  // A Cloud keeps every handle: losing an axis on a revision cloud is a bug.
+  return boxHandles({ box: input.box, zoom: input.zoom, alwaysAll: geom.kind === "cloud" });
+}

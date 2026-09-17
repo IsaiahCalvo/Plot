@@ -1,0 +1,27 @@
+{
+  "shapeLayerClasses": [],
+  "handleCount": 3,
+  "firstHandle": {
+    "tag": "rect",
+    "class": "handle handle-endpoint",
+    "w": 6.69,
+    "h": 6.69
+  },
+  "endpointHandles": [
+    {
+      "tag": "rect",
+      "class": "handle handle-endpoint",
+      "w": 6.69,
+      "h": 6.69
+    },
+    {
+      "tag": "rect",
+      "class": "handle handle-endpoint",
+      "w": 6.69,
+      "h": 6.69
+    }
+  ],
+  "handleMarkup": "<rect class=\"handle handle-endpoint\" data-handle=\"p1\" data-handle-shape=\"48e944ef-9ff7-4756-adf6-de6fc3a57b5b\" x=\"616.8742273951533\" y=\"666.0258008986744\" width=\"18.088981939446835\" height=\"18.088981939446835\" rx=\"1.644452903586076\"></rect>",
+  "arrowMarkup": "<path fill=\"none\" stroke=\"transparent\" stroke-width=\"37.859154929577464\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M625.9187183648767 675.0702918683978 L1721.2766353983275 675.0702918683978\"></path>",
+  "shapeMarkup": "<g class=\"shape-mark is-selected\" data-shape-id=\"48e944ef-9ff7-4756-adf6-de6fc3a57b5b\"><path fill=\"none\" stroke=\"transparent\" stroke-width=\"37.859154929577464\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M625.9187183648767 675.0702918683978 L1721.2766353983275 675.0702918683978\"></path><polygon class=\"shape-head\" points=\"1714.0653677926937,664.2533904599471 1735.699170609595,675.0702918683978 1714.0653677926937,685.8871932768485\" fill=\"#16324f\"></polygon><path fill=\"none\" stroke=\"#16324f\" stroke-width=\"3.6507042253521127\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"shape-stroke\" data-paper-weight=\"0.015\" d=\"M625.9187183648767 675.0702918683978 L1714.0653677926937 675.07029186"
+}

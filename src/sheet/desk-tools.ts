@@ -1,4 +1,17 @@
-import { isLayerLocked } from "../document/layers.ts";
+import {
+  MARQUEE_DRAG_PX,
+  movedFarEnough,
+  nudgeDelta,
+  rotationDeg,
+  softSnapAngleDeg,
+} from "../document/drawing-geometry.ts";
+import { snapStraight } from "../document/geom.ts";
+import { isTextEntryTarget } from "../document/history.ts";
+import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
+import { expandGroups, pickByMarquee, selectionItems, togglePick } from "../document/select.ts";
+import { shapeBox, type Box, type ShapeEnd } from "../document/shapes.ts";
+import { resizedBox } from "./handle-drag.ts";
+import type { HandleId } from "./handles.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScalePoint, Sheet } from "../document/model.ts";
 import type { ArcConstruction, CircleConstruction, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
@@ -13,15 +26,21 @@ import {
 import {
   addDrawPoint,
   appendStreamPoint,
+  beginDragOut,
+  cancelDragOut,
+  commitDragOut,
+  currentDragOut,
   currentDrawSession,
   drawHint,
   ensureDrawSession,
   finishDraw,
   isClickDrawTool,
+  isDragOutTool,
   isDrawTool,
   isStreamTool,
   paintDrawOverlay,
   resolveDrawPoint,
+  updateDragOut,
   type DrawCommit,
   type DeskTool,
 } from "./draw-ui.ts";
@@ -817,6 +836,452 @@ export function bindUnderlay(input: {
   };
   viewport.addEventListener("pointerup", (event) => endNudge(event));
   viewport.addEventListener("pointercancel", (event) => endNudge(event));
+}
+
+/**
+ * Drag-out drawing, bound the way spec 4.4 asks for it.
+ *
+ * `pointerdown` runs in the capture phase so this router decides the gesture
+ * before version 1's click-click branch sees it, and `pointermove`,
+ * `pointerup` and `pointercancel` live on `window`, filtered by `pointerId`.
+ * That is the structural detail that matters: the drag survives leaving the
+ * paper, leaving the rails and leaving the browser viewport, and a release over
+ * browser chrome commits rather than stranding a preview (item 27).
+ *
+ * Every decision is delegated to the pure state machine in `draw-ui.ts`, so the
+ * gates and the cancel paths are tested without a DOM.
+ */
+export function bindDrawGestures(input: {
+  viewport: HTMLElement;
+  sheet: Sheet;
+  zoom: () => number;
+  tool: DeskTool;
+  document?: PlotDocument;
+  circleConstruction?: CircleConstruction;
+  arcConstruction?: ArcConstruction;
+  stroke?: StrokeStyle;
+  overlay?: SVGSVGElement | null;
+  onDraw?: (commit: DrawCommit) => void;
+  onReleaseTool?: () => void;
+}): () => void {
+  const tool = input.tool;
+  if (!isDrawTool(tool) || !isDragOutTool(tool)) {
+    return () => {};
+  }
+  const devices = input.document?.devices ?? [];
+  const view = viewportBoxInches(input.sheet);
+  let active: number | null = null;
+
+  const arm = (): void => {
+    ensureDrawSession({
+      sheetId: input.sheet.id,
+      tool,
+      circle: input.circleConstruction ?? "radius",
+      arc: input.arcConstruction ?? "3point",
+      stroke: input.stroke ?? defaultStroke(),
+    });
+  };
+
+  const repaint = (): void => {
+    if (input.overlay) {
+      paintDrawOverlay(input.overlay, input.sheet, currentDrawSession(), input.zoom());
+    }
+  };
+
+  const pointFrom = (event: PointerEvent): ScalePoint => {
+    const rect = input.viewport.getBoundingClientRect();
+    const scale = PX_PER_IN * input.zoom();
+    return { xIn: (event.clientX - rect.left) / scale, yIn: (event.clientY - rect.top) / scale };
+  };
+
+  /** Snap first, then the locked 15 degree Shift constraint. Both are Plot's. */
+  const resolve = (event: PointerEvent): ScalePoint => {
+    const raw = pointFrom(event);
+    return resolveDrawPoint({ cursor: raw, sheet: input.sheet, devices, zoom: input.zoom(), shift: event.shiftKey }).point;
+  };
+
+  const onMove = (event: PointerEvent): void => {
+    if (active === null || event.pointerId !== active) {
+      return;
+    }
+    if (event.buttons === 0) {
+      finish(event);
+      return;
+    }
+    updateDragOut({ pointerId: active, point: resolve(event) });
+    repaint();
+  };
+
+  const finish = (event: PointerEvent): void => {
+    if (active === null || event.pointerId !== active) {
+      return;
+    }
+    const pointerId = active;
+    active = null;
+    detach();
+    const commit = commitDragOut({ pointerId, point: resolve(event), zoom: input.zoom() });
+    if (commit) {
+      input.onDraw?.(commit);
+    }
+    // Sticky either way: a too-short gesture leaves the tool armed. Spec 4.4.6.
+    arm();
+    repaint();
+  };
+
+  const abandon = (): void => {
+    active = null;
+    detach();
+    cancelDragOut();
+    arm();
+    repaint();
+  };
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape") {
+      return;
+    }
+    // Spec 4.1 -- Esc cancels what is in flight first, and releases the tool on
+    // the next press.
+    if (active !== null || currentDragOut()) {
+      event.preventDefault();
+      event.stopPropagation();
+      abandon();
+      return;
+    }
+    input.onReleaseTool?.();
+  };
+
+  const attach = (): void => {
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", abandon);
+  };
+
+  const detach = (): void => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", finish);
+    window.removeEventListener("pointercancel", abandon);
+  };
+
+  const onDown = (event: PointerEvent): void => {
+    if (event.button !== 0 || calibrate.session) {
+      return;
+    }
+    const raw = pointFrom(event);
+    if (raw.xIn < 0 || raw.yIn < 0 || raw.xIn > view.w || raw.yIn > view.h) {
+      return;
+    }
+    arm();
+    if (!beginDragOut({ pointerId: event.pointerId, point: resolve(event) })) {
+      return;
+    }
+    active = event.pointerId;
+    attach();
+    event.preventDefault();
+    event.stopPropagation();
+    repaint();
+  };
+
+  input.viewport.addEventListener("pointerdown", onDown, true);
+  window.addEventListener("keydown", onKeyDown, true);
+  return () => {
+    detach();
+    input.viewport.removeEventListener("pointerdown", onDown, true);
+    window.removeEventListener("keydown", onKeyDown, true);
+  };
+}
+
+/** A live drag frame writes with `skip`; the release writes with `normal`. Spec 8. */
+export type EditPolicy = "skip" | "normal";
+
+type EditDrag =
+  | { kind: "move"; ids: string[]; start: ScalePoint; moved: boolean }
+  | { kind: "resize"; id: string; handle: HandleId; box: Box }
+  | { kind: "rotate"; id: string; centre: ScalePoint; from: number }
+  | { kind: "endpoint"; id: string; end: ShapeEnd }
+  | { kind: "bend"; id: string }
+  | { kind: "marquee"; start: ScalePoint; live: boolean; shiftKey: boolean; altKey: boolean };
+
+/**
+ * Selection and editing: move, resize, rotate, endpoint drag, bend, marquee and
+ * keyboard nudge. Version 1 had none of these (AUDIT SH-2, SH-3, SH-14).
+ *
+ * One gesture is one undo step: every live frame reports `skip` and only the
+ * release reports `normal`, which is spec 8's granularity rule and item 30.
+ */
+export function bindShapeEditing(input: {
+  viewport: HTMLElement;
+  overlay?: SVGSVGElement | null;
+  sheet: Sheet;
+  zoom: () => number;
+  tool: DeskTool;
+  document?: PlotDocument;
+  onSelectItems?: (items: readonly PickItem[]) => void;
+  onMoveShapes?: (ids: readonly string[], dxIn: number, dyIn: number, policy: EditPolicy) => void;
+  onResizeShape?: (id: string, box: Box, policy: EditPolicy) => void;
+  onRotateShape?: (id: string, deg: number, policy: EditPolicy) => void;
+  onSetShapeEnd?: (id: string, end: ShapeEnd, point: ScalePoint, policy: EditPolicy) => void;
+  onBendShape?: (id: string, mid: ScalePoint | null, policy: EditPolicy) => void;
+  onDeleteShapes?: (ids: readonly string[]) => void;
+}): () => void {
+  if ((input.tool ?? "select") !== "select") {
+    return () => {};
+  }
+  const devices = input.document?.devices ?? [];
+  const groups = input.document?.groups ?? [];
+  let drag: EditDrag | null = null;
+  let pointerId: number | null = null;
+
+  const selected = (): PickItem[] =>
+    input.document ? selectionItems(input.document.selection) : [];
+
+  const shapeIdsSelected = (): string[] =>
+    selected()
+      .filter((item) => item.kind === "shape")
+      .map((item) => item.id)
+      .filter((id) => {
+        const shape = input.sheet.shapes.find((entry) => entry.id === id);
+        return shape ? !isLayerLocked(input.sheet.layerStates, shape.layerId) : false;
+      });
+
+  const pointFrom = (event: PointerEvent): ScalePoint => {
+    const rect = input.viewport.getBoundingClientRect();
+    const scale = PX_PER_IN * input.zoom();
+    return { xIn: (event.clientX - rect.left) / scale, yIn: (event.clientY - rect.top) / scale };
+  };
+
+  const snapped = (event: PointerEvent): ScalePoint =>
+    resolveDrawPoint({ cursor: pointFrom(event), sheet: input.sheet, devices, zoom: input.zoom(), shift: event.shiftKey }).point;
+
+  const shapeOf = (id: string) => input.sheet.shapes.find((shape) => shape.id === id) ?? null;
+
+  const paintMarquee = (start: ScalePoint, current: ScalePoint | null): void => {
+    if (input.overlay) {
+      paintPickOverlay(
+        input.overlay,
+        input.sheet,
+        current ? { kind: "rect", x0: start.xIn, y0: start.yIn, x1: current.xIn, y1: current.yIn } : null,
+      );
+    }
+  };
+
+  const onMove = (event: PointerEvent): void => {
+    if (!drag || pointerId === null || event.pointerId !== pointerId) {
+      return;
+    }
+    const point = drag.kind === "marquee" ? pointFrom(event) : snapped(event);
+    if (drag.kind === "marquee") {
+      if (!drag.live && !movedFarEnough(input.zoom(), drag.start, point, MARQUEE_DRAG_PX)) {
+        return;
+      }
+      drag.live = true;
+      paintMarquee(drag.start, point);
+      return;
+    }
+    if (drag.kind === "move") {
+      if (!drag.moved && !movedFarEnough(input.zoom(), drag.start, point)) {
+        return;
+      }
+      drag.moved = true;
+      input.onMoveShapes?.(drag.ids, point.xIn - drag.start.xIn, point.yIn - drag.start.yIn, "skip");
+      drag.start = point;
+      return;
+    }
+    if (drag.kind === "resize") {
+      input.onResizeShape?.(drag.id, resizedBox({ handle: drag.handle, box: drag.box, pointer: point, shiftKey: event.shiftKey }), "skip");
+      return;
+    }
+    if (drag.kind === "rotate") {
+      input.onRotateShape?.(drag.id, turnOf(drag, point, event.shiftKey), "skip");
+      drag.from = rotationDeg(drag.centre, point);
+      return;
+    }
+    if (drag.kind === "endpoint") {
+      input.onSetShapeEnd?.(drag.id, drag.end, point, "skip");
+      return;
+    }
+    input.onBendShape?.(drag.id, point, "skip");
+  };
+
+  const turnOf = (state: { centre: ScalePoint; from: number }, point: ScalePoint, shiftKey: boolean): number => {
+    const raw = rotationDeg(state.centre, point) - state.from;
+    // Spec 5.5 -- Shift soft-snaps to 15 degrees within 3, and passes the raw
+    // angle through outside that window.
+    return shiftKey ? softSnapAngleDeg(raw) : raw;
+  };
+
+  const finish = (event: PointerEvent): void => {
+    if (!drag || pointerId === null || event.pointerId !== pointerId) {
+      return;
+    }
+    const state = drag;
+    drag = null;
+    pointerId = null;
+    detach();
+    const point = state.kind === "marquee" ? pointFrom(event) : snapped(event);
+    if (state.kind === "marquee") {
+      paintMarquee(state.start, null);
+      if (!state.live) {
+        input.onSelectItems?.([]);
+        return;
+      }
+      const picked = pickByMarquee({
+        sheet: input.sheet,
+        devices,
+        groups,
+        existing: selected(),
+        modifiers: { shiftKey: state.shiftKey, altKey: state.altKey },
+        x0: state.start.xIn,
+        y0: state.start.yIn,
+        x1: point.xIn,
+        y1: point.yIn,
+      });
+      input.onSelectItems?.(picked.items);
+      return;
+    }
+    if (state.kind === "move") {
+      if (state.moved) {
+        input.onMoveShapes?.(state.ids, 0, 0, "normal");
+      }
+      return;
+    }
+    if (state.kind === "resize") {
+      input.onResizeShape?.(state.id, resizedBox({ handle: state.handle, box: state.box, pointer: point, shiftKey: event.shiftKey }), "normal");
+      return;
+    }
+    if (state.kind === "rotate") {
+      input.onRotateShape?.(state.id, 0, "normal");
+      return;
+    }
+    if (state.kind === "endpoint") {
+      input.onSetShapeEnd?.(state.id, state.end, point, "normal");
+      return;
+    }
+    const shape = shapeOf(state.id);
+    // Spec 5.5 -- a release within 10 screen px of the straight baseline clears
+    // the bend, silently.
+    const straight =
+      shape && (shape.geom.kind === "line" || shape.geom.kind === "arrow")
+        ? snapStraight(shape.geom.a, shape.geom.b, point, input.zoom())
+        : null;
+    input.onBendShape?.(state.id, straight === null ? point : null, "normal");
+  };
+
+  const abandon = (): void => {
+    if (drag?.kind === "marquee") {
+      paintMarquee(drag.start, null);
+    }
+    drag = null;
+    pointerId = null;
+    detach();
+  };
+
+  const attach = (): void => {
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", abandon);
+  };
+
+  const detach = (): void => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", finish);
+    window.removeEventListener("pointercancel", abandon);
+  };
+
+  const onDown = (event: PointerEvent): void => {
+    if (event.button !== 0 || calibrate.session) {
+      return;
+    }
+    const target = event.target instanceof Element ? event.target : null;
+    const handle = target?.closest("[data-handle]");
+    const point = pointFrom(event);
+    if (handle instanceof Element) {
+      const id = handle.getAttribute("data-handle-shape");
+      const which = handle.getAttribute("data-handle") as HandleId | null;
+      const shape = id ? shapeOf(id) : null;
+      if (id && which && shape && !isLayerLocked(input.sheet.layerStates, shape.layerId)) {
+        drag = dragForHandle(which, id, shapeBox(shape));
+        pointerId = event.pointerId;
+        attach();
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+    }
+    const body = target?.closest("[data-shape-id]");
+    const bodyId = body instanceof Element ? body.getAttribute("data-shape-id") : null;
+    if (bodyId) {
+      const shape = shapeOf(bodyId);
+      const already = selected().some((item) => item.kind === "shape" && item.id === bodyId);
+      const next = event.shiftKey ? togglePick(selected(), { kind: "shape", id: bodyId }) : already ? selected() : [{ kind: "shape" as const, id: bodyId }];
+      input.onSelectItems?.(expandGroups(groups.filter((group) => group.sheetId === input.sheet.id), next));
+      if (shape && !isLayerLocked(input.sheet.layerStates, shape.layerId)) {
+        drag = { kind: "move", ids: next.filter((item) => item.kind === "shape").map((item) => item.id), start: point, moved: false };
+        pointerId = event.pointerId;
+        attach();
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (target?.closest("[data-device-id], [data-marker-id], [data-underlay], .viewport-tools, .sheet-tools, .notes-frame")) {
+      return;
+    }
+    drag = { kind: "marquee", start: point, live: false, shiftKey: event.shiftKey, altKey: event.altKey };
+    pointerId = event.pointerId;
+    attach();
+  };
+
+  const dragForHandle = (which: HandleId, id: string, box: Box): EditDrag => {
+    if (which === "mtr") {
+      const centre = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 };
+      return { kind: "rotate", id, centre, from: rotationDeg(centre, { xIn: centre.xIn, yIn: box.yIn }) };
+    }
+    if (which === "p1" || which === "p2") {
+      return { kind: "endpoint", id, end: which === "p1" ? "a" : "b" };
+    }
+    if (which === "bend") {
+      return { kind: "bend", id };
+    }
+    return { kind: "resize", id, handle: which, box };
+  };
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (isTextEntryTarget(event.target)) {
+      return;
+    }
+    if (event.key === "Escape" && drag) {
+      event.preventDefault();
+      abandon();
+      return;
+    }
+    const ids = shapeIdsSelected();
+    if (ids.length === 0) {
+      return;
+    }
+    const delta = nudgeDelta(event.key, event);
+    if (delta) {
+      event.preventDefault();
+      input.onMoveShapes?.(ids, delta.dxIn, delta.dyIn, "normal");
+      return;
+    }
+    if (event.key === "Delete" || event.key === "Backspace") {
+      const onlyShapes = selected().every((item) => item.kind === "shape");
+      if (onlyShapes && input.onDeleteShapes) {
+        // Spec 5.7 -- a Shapes-only delete needs no resequence dialog.
+        event.preventDefault();
+        input.onDeleteShapes(ids);
+      }
+    }
+  };
+
+  input.viewport.addEventListener("pointerdown", onDown, true);
+  window.addEventListener("keydown", onKeyDown, true);
+  return () => {
+    detach();
+    input.viewport.removeEventListener("pointerdown", onDown, true);
+    window.removeEventListener("keydown", onKeyDown, true);
+  };
 }
 
 function deviceMarkAt(clientX: number, clientY: number): HTMLElement | null {

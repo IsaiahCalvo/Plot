@@ -1,3 +1,4 @@
+import { marqueeMode, type MarqueeMode } from "./drawing-geometry.ts";
 import { isLayerHidden, isLayerLocked, type Layer } from "./layers.ts";
 import {
   boxContains,
@@ -191,6 +192,56 @@ export function pickByCrossing(input: {
     .filter((entry) => boxesOverlap(entry.box, outer))
     .map((entry) => entry.item);
   return expandGroups(groupsOfSheet(input.groups, input.sheet.id), uniquePicks(hits));
+}
+
+export type MarqueeModifiers = { shiftKey?: boolean; altKey?: boolean };
+
+/**
+ * Spec 5.4 -- Shift unions with the existing selection, Alt subtracts from it,
+ * and if both are held Alt wins. Version 1 always replaced.
+ */
+export function combinePicks(input: {
+  existing: readonly PickItem[];
+  hits: readonly PickItem[];
+  modifiers: MarqueeModifiers;
+}): PickItem[] {
+  if (input.modifiers.altKey === true) {
+    return input.existing.filter((item) => !input.hits.some((hit) => samePick(hit, item)));
+  }
+  if (input.modifiers.shiftKey === true) {
+    return uniquePicks([...input.existing, ...input.hits]);
+  }
+  return uniquePicks(input.hits);
+}
+
+/** Shift-click on a Shape toggles it into the selection. Survey 2.4. */
+export function togglePick(existing: readonly PickItem[], item: PickItem): PickItem[] {
+  return existing.some((entry) => samePick(entry, item))
+    ? existing.filter((entry) => !samePick(entry, item))
+    : uniquePicks([...existing, item]);
+}
+
+/**
+ * One entry point for a marquee release: the drag direction decides Window from
+ * Crossing, and the modifiers decide replace from union from subtract. Spec 5.4.
+ */
+export function pickByMarquee(input: {
+  sheet: Sheet;
+  devices: readonly Device[];
+  groups: readonly Group[];
+  existing?: readonly PickItem[];
+  modifiers?: MarqueeModifiers;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}): { mode: MarqueeMode; items: PickItem[] } {
+  const mode = marqueeMode(input.x0, input.x1);
+  const hits = mode === "window" ? pickByWindow(input) : pickByCrossing(input);
+  return {
+    mode,
+    items: combinePicks({ existing: input.existing ?? [], hits, modifiers: input.modifiers ?? {} }),
+  };
 }
 
 function pointInPolygon(point: Point, polygon: readonly Point[]): boolean {
