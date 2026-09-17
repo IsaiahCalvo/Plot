@@ -1110,16 +1110,6 @@ async function walkViewport(browser, viewport) {
   };
 
   if (await openSched("camera", "Camera Schedule")) {
-    console.log(
-      `   dbg xlsx: ${JSON.stringify(
-        await page.locator("[data-export-schedule-xlsx]").evaluateAll((nodes) =>
-          nodes.map((n) => {
-            const b = n.getBoundingClientRect();
-            return `${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.width)}x${Math.round(b.height)} vis=${getComputedStyle(n).visibility}`;
-          }),
-        ),
-      )}`,
-    );
     const [download] = await Promise.all([
       page.waitForEvent("download", { timeout: 4000 }).catch(() => null),
       clickFirst(page, "[data-export-schedule-xlsx]"),
