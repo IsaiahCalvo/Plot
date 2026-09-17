@@ -23,23 +23,51 @@
   position: relative;
 }
 
+/* §7.2 — the rails' host. It does not scroll, so the bars hold still while the
+   content moves under them. */
+.desk-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
 .desk {
   position: absolute;
   inset: 0;
   margin: 0;
-  background: var(--desk-deep);
+  background: var(--desk);
   border: 0;
   border-radius: 0;
   overflow: auto;
-  touch-action: none;
+  overscroll-behavior: contain;
+  /* §7.4 — two fingers pan natively on graphite. The paper keeps `none` below,
+     so W3's drawing gestures and the pinch handler still see every pointer. */
+  touch-action: pan-x pan-y;
   outline: none;
+}
+
+/* §7.1 — suppress the native paint, keep the native scroll. Scoped to the desk:
+   a list is still right to give a native bar. */
+.desk {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.desk::-webkit-scrollbar,
+.desk::-webkit-scrollbar-track,
+.desk::-webkit-scrollbar-thumb,
+.desk::-webkit-scrollbar-corner {
+  display: none;
+  width: 0;
+  height: 0;
+  background: transparent;
 }
 
 .desk[data-desk="empty"] {
   display: grid;
   place-items: center;
-  padding: 2.4rem 1.2rem;
-  background: var(--legacy-desk);
+  padding: var(--sp-8) var(--sp-4);
+  background: var(--desk);
 }
 
 .desk[data-desk="empty"] .desk-pad {
@@ -57,11 +85,20 @@
   min-height: 100%;
 }
 
+/* §7.3 — the overscroll margin. `--desk-overscroll` is
+   max(48px, 0.5 × min(deskWidth, deskHeight)), set by the camera, so any corner
+   of the sheet can be brought to the centre of the desk. AUDIT SC-3 replaced
+   40vmin, which was dead space rather than a working margin. */
 .desk-space {
-  padding: 40vmin;
+  padding: var(--desk-overscroll, 48px);
   width: max-content;
   height: max-content;
   pointer-events: none;
+  /* When an axis does not overflow — a phone at Fit sheet, a small sheet on a
+     wide desk — the leftover graphite splits evenly instead of piling up on one
+     side, so the paper sits in the middle of the desk. */
+  display: grid;
+  place-content: center;
 }
 
 .paper-slot,
@@ -73,14 +110,17 @@
   position: relative;
 }
 
+/* §2.6, §9.1 — white paper with a real cast shadow. No border, no radius:
+   paper does not have rounded corners. */
 .paper {
   position: absolute;
   left: 0;
   top: 0;
-  background: var(--sheet);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.44);
+  background: var(--paper);
+  box-shadow: var(--shadow-paper);
   transform-origin: 0 0;
   overflow: hidden;
+  touch-action: none;
 }
 
 .paper-svg {
@@ -95,7 +135,7 @@
 }
 
 .viewport-hit.is-patching {
-  background: #fff;
+  background: var(--paper);
 }
 
 .patching-sheet-table {
@@ -125,7 +165,7 @@
 }
 
 .underlay-graphic.is-calibrated {
-  outline: 0.03in solid rgba(31, 78, 121, 0.35);
+  outline: 0.03in solid var(--accent);
 }
 
 .desk[data-focus="sheet"] .underlay-graphic,
@@ -134,7 +174,7 @@
 }
 
 .viewport-hit.is-drop {
-  outline: 0.08in dashed #1f4e79;
+  outline: 0.08in dashed var(--accent);
   outline-offset: -0.06in;
 }
 
@@ -154,39 +194,41 @@
   overflow: visible;
 }
 
+/* The calibrate marks are interface, not drawing content, so they take the one
+   accent rather than the record red they used in version 1. */
 .calibrate-line {
-  stroke: #c23b22;
+  stroke: var(--accent);
   stroke-width: 2;
 }
 
 .calibrate-point {
-  fill: #fff;
-  stroke: #c23b22;
+  fill: var(--paper);
+  stroke: var(--accent);
   stroke-width: 2;
 }
 
 .calibrate-label {
-  fill: #c23b22;
-  font: 600 14px "Segoe UI", system-ui, sans-serif;
+  fill: var(--accent);
+  font: 600 var(--text-md) / var(--lh-md) var(--font-ui);
   paint-order: stroke;
-  stroke: #fff;
+  stroke: var(--paper);
   stroke-width: 3px;
 }
 
 .calibrate-form {
   flex: 1 1 100%;
   display: grid;
-  gap: 0.45rem;
-  margin: 0.15rem 0 0;
-  padding: 0.55rem 0.6rem;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  gap: var(--sp-2);
+  margin: var(--sp-05) 0 0;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--chrome);
+  border: var(--bd-hairline);
+  border-radius: var(--r-panel);
 }
 
 .calibrate-step {
   margin: 0;
-  font-size: 0.88rem;
+  font-size: var(--text-md);
   font-weight: 600;
 }
 
@@ -197,32 +239,32 @@
 .calibrate-preview,
 .calibrate-note {
   margin: 0;
-  font-size: 0.78rem;
-  color: var(--muted);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
 }
 
 .calibrate-apply {
   margin: 0;
-  padding: 0.35rem 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 5px;
+  padding: var(--sp-1) var(--sp-2);
+  border: var(--bd-hairline);
+  border-radius: var(--r-control);
   display: grid;
-  gap: 0.3rem;
+  gap: var(--sp-1);
 }
 
 .calibrate-apply legend {
-  padding: 0 0.25rem;
-  font-size: 0.75rem;
-  color: var(--muted);
+  padding: 0 var(--sp-1);
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
 }
 
 .calibrate-apply label {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--sp-1);
   margin: 0;
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
 }
 
 .calibrate-apply input[type="radio"] {
@@ -234,26 +276,109 @@
 .calibrate-range input[data-calibrate-to] {
   width: 3.2rem;
   margin: 0;
-  padding: 0.25rem 0.35rem;
+  padding: var(--sp-1);
 }
 
 .calibrate-error {
   margin: 0;
-  color: var(--danger);
-  font-size: 0.8rem;
+  color: var(--error);
+  font-size: var(--text-sm);
 }
 
 .calibrate-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: var(--sp-2);
 }
 
 .desk[data-focus="titleBlock"] .viewport-hit {
   pointer-events: none;
 }
 
-.desk.space-pan,
+.desk.space-pan {
+  cursor: grab;
+}
+
 .desk.is-panning {
+  cursor: grabbing;
+}
+
+/* --- Overlay scrollbars, §7.1–§7.2 ---------------------------------------- */
+
+/* A 12px rail you cannot see holding a 3px thumb you can barely see. The rail
+   never takes a pointer event; the thumb takes one only while it is painted, so
+   a faded thumb cannot eat a click meant for the paper. */
+.scroll-rails {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-scrollbar);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-fade) var(--ease);
+}
+
+.scroll-rails.is-visible {
+  opacity: 1;
+}
+
+.scroll-rail {
+  position: absolute;
+  pointer-events: none;
+}
+
+.scroll-rail.is-off {
+  display: none;
+}
+
+.scroll-rail[data-scroll-rail="horizontal"] {
+  left: 0;
+  bottom: 0;
+  height: var(--scroll-rail);
+}
+
+.scroll-rail[data-scroll-rail="vertical"] {
+  right: 0;
+  top: 0;
+  width: var(--scroll-rail);
+}
+
+.scroll-thumb {
+  position: absolute;
+  background: var(--scroll-thumb);
+  border-radius: var(--r-thumb);
+  cursor: grab;
+  touch-action: none;
+  pointer-events: none;
+  transition:
+    width var(--dur-fast) var(--ease),
+    height var(--dur-fast) var(--ease);
+}
+
+.scroll-rails.is-painted .scroll-thumb {
+  pointer-events: auto;
+}
+
+/* Hover thickens the thumb, not the rail. That is the whole feel. */
+.scroll-thumb[data-scroll-thumb="horizontal"] {
+  height: var(--scroll-thumb-rest);
+  bottom: calc((var(--scroll-rail) - var(--scroll-thumb-rest)) / 2);
+}
+
+.scroll-thumb[data-scroll-thumb="horizontal"].is-hover {
+  height: var(--scroll-thumb-hover);
+  bottom: calc((var(--scroll-rail) - var(--scroll-thumb-hover)) / 2);
+}
+
+.scroll-thumb[data-scroll-thumb="vertical"] {
+  width: var(--scroll-thumb-rest);
+  right: calc((var(--scroll-rail) - var(--scroll-thumb-rest)) / 2);
+}
+
+.scroll-thumb[data-scroll-thumb="vertical"].is-hover {
+  width: var(--scroll-thumb-hover);
+  right: calc((var(--scroll-rail) - var(--scroll-thumb-hover)) / 2);
+}
+
+.scroll-thumb.is-dragging {
   cursor: grabbing;
 }

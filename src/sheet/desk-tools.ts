@@ -1,19 +1,15 @@
-import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
-import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScalePoint, Sheet, Underlay } from "../document/model.ts";
+import { isLayerLocked } from "../document/layers.ts";
+import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScalePoint, Sheet } from "../document/model.ts";
 import type { ArcConstruction, CircleConstruction, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
-import { pageScaleOf, paperDistanceInches, parseWorldInches, resolveScalePages } from "../document/scale.ts";
 import { PX_PER_IN } from "./camera.ts";
+import { calibrate, calibrateHint, clearCalibrate, scaleOverlayHtml } from "./calibrate-ui.ts";
 import {
-  calibrate,
-  calibrateHint,
-  clearCalibrate,
-  readApplyScope,
-  scaleOverlayHtml,
-  scalePreview,
-  startCalibrate,
-} from "./calibrate-ui.ts";
-import { calibrateFormHtml } from "./calibrate-form.ts";
+  bindCalibrateForm,
+  bindCalibrateStart,
+  bindUnderlayPlacement,
+  repaintCalibrateForm,
+} from "./desk-underlay.ts";
 import {
   addDrawPoint,
   appendStreamPoint,
@@ -32,8 +28,6 @@ import {
 import { paintPickOverlay, pickHint } from "./select-ui.ts";
 import { viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { viewportInchesFromClient } from "./desk.ts";
-import { imageUnderlaySrc, rasterPdfUnderlay } from "./underlay-raster.ts";
-import { underlayPaintKey } from "./underlay-paint-key.ts";
 
 /**
  * Everything the pointer does on paper: place and nudge the Underlay, walk the
@@ -89,42 +83,12 @@ export function bindUnderlay(input: {
     return;
   }
 
-  const underlay = input.sheet.viewport.underlay;
-  if (!underlay || isLayerHidden(input.sheet.layerStates, underlay.layerId)) {
-    host.replaceChildren();
-  } else {
-    void paintUnderlay(host, underlay);
-  }
-
-  const takeFile = (file: File | undefined): void => {
-    if (file && input.onPlaceUnderlay) {
-      input.onPlaceUnderlay(file);
-    }
-  };
-
-  input.root.querySelector<HTMLInputElement>("[data-underlay-file]")?.addEventListener("change", (event) => {
-    const field = event.currentTarget;
-    if (!(field instanceof HTMLInputElement) || !field.files?.[0]) {
-      return;
-    }
-    const picked = field.files[0];
-    void picked.arrayBuffer().then((buffer) => {
-      const copy = new File([buffer], picked.name, { type: picked.type, lastModified: picked.lastModified });
-      takeFile(copy);
-    });
-  });
-
-  viewport.addEventListener("dragover", (event) => {
-    event.preventDefault();
-    viewport.classList.add("is-drop");
-  });
-  viewport.addEventListener("dragleave", () => {
-    viewport.classList.remove("is-drop");
-  });
-  viewport.addEventListener("drop", (event) => {
-    event.preventDefault();
-    viewport.classList.remove("is-drop");
-    takeFile(event.dataTransfer?.files[0]);
+  bindUnderlayPlacement({
+    root: input.root,
+    viewport,
+    host,
+    sheet: input.sheet,
+    onPlaceUnderlay: input.onPlaceUnderlay,
   });
 
   let nudging = false;
@@ -164,93 +128,14 @@ export function bindUnderlay(input: {
     }
   };
 
-  const bindCalibrateForm = (): void => {
-    input.root.querySelector<HTMLInputElement>("[data-calibrate-length]")?.addEventListener("input", (event) => {
-      const field = event.currentTarget;
-      if (!(field instanceof HTMLInputElement) || !calibrate.session || calibrate.session.sheetId !== input.sheet.id) {
-        return;
-      }
-      calibrate.session.length = field.value;
-      calibrate.session.error = "";
-      const preview = input.root.querySelector("[data-calibrate-preview]");
-      if (preview) {
-        preview.textContent = scalePreview(calibrate.session);
-      }
-      input.root.querySelector("[data-calibrate-error]")?.remove();
-    });
-    input.root.querySelectorAll<HTMLInputElement>("[data-calibrate-apply]").forEach((radio) => {
-      radio.addEventListener("change", () => {
-        if (!calibrate.session || calibrate.session.sheetId !== input.sheet.id) {
-          return;
-        }
-        if (radio.value === "thisPage" || radio.value === "allPages" || radio.value === "range") {
-          calibrate.session.applyKind = radio.value;
-        }
-      });
-    });
-    input.root.querySelector<HTMLInputElement>("[data-calibrate-from]")?.addEventListener("input", (event) => {
-      if (calibrate.session && event.currentTarget instanceof HTMLInputElement) {
-        calibrate.session.rangeFrom = event.currentTarget.value;
-      }
-    });
-    input.root.querySelector<HTMLInputElement>("[data-calibrate-to]")?.addEventListener("input", (event) => {
-      if (calibrate.session && event.currentTarget instanceof HTMLInputElement) {
-        calibrate.session.rangeTo = event.currentTarget.value;
-      }
-    });
-    input.root.querySelector<HTMLFormElement>("[data-calibrate-form]")?.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const session = calibrate.session;
-      if (!session || session.sheetId !== input.sheet.id || !session.a || !session.b) {
-        return;
-      }
-      try {
-        parseWorldInches(session.length);
-        if (paperDistanceInches(session.a, session.b) < 1e-4) {
-          throw new Error("Those two points are the same place");
-        }
-        const apply = readApplyScope(session);
-        const underlay = input.sheet.viewport.underlay;
-        if (!underlay) {
-          throw new Error("Place an Underlay before you set Drawing Scale");
-        }
-        resolveScalePages({
-          apply,
-          page: underlay.source.page,
-          pageCount: underlay.source.pageCount,
-          kind: underlay.source.kind,
-        });
-        const payload = { a: session.a, b: session.b, length: session.length, apply };
-        clearCalibrate(input.sheet.id);
-        input.onCalibrate?.(payload);
-      } catch (error) {
-        session.error = error instanceof Error ? error.message : "Drawing Scale could not be set";
-        const form = input.root.querySelector("[data-calibrate-form]");
-        if (form) {
-          form.outerHTML = calibrateFormHtml(input.sheet, session);
-          bindCalibrateForm();
-        }
-      }
-    });
-    input.root.querySelector<HTMLButtonElement>("[data-calibrate-cancel]")?.addEventListener("click", () => {
-      clearCalibrate(input.sheet.id);
-      refreshCalibrate();
-    });
+  const calibrateForm = {
+    root: input.root,
+    sheet: input.sheet,
+    onCalibrate: input.onCalibrate,
+    onCalibrateChange: input.onCalibrateChange,
   };
-
-  bindCalibrateForm();
-
-  input.root.querySelector<HTMLButtonElement>("[data-calibrate-start]")?.addEventListener("click", () => {
-    if (!input.sheet.viewport.underlay) {
-      return;
-    }
-    startCalibrate(input.sheet.id);
-    const count = input.sheet.viewport.underlay.source.pageCount;
-    if (calibrate.session) {
-      calibrate.session.rangeTo = String(count);
-    }
-    input.onFocus("viewport");
-  });
+  bindCalibrateForm(calibrateForm);
+  bindCalibrateStart({ root: input.root, sheet: input.sheet, onFocus: input.onFocus });
 
   const overlay = input.desk.querySelector<SVGSVGElement>("[data-pick-overlay]");
   const drawOverlay = input.desk.querySelector<SVGSVGElement>("[data-draw-overlay]");
@@ -749,11 +634,7 @@ export function bindUnderlay(input: {
       event.stopPropagation();
       paintOverlay();
       paintHint();
-      const form = input.root.querySelector("[data-calibrate-form]");
-      if (form && calibrate.session) {
-        form.outerHTML = calibrateFormHtml(input.sheet, calibrate.session);
-        bindCalibrateForm();
-      }
+      repaintCalibrateForm(calibrateForm);
       return;
     }
     if (!input.sheet.viewport.underlay) {
@@ -952,88 +833,4 @@ function deviceMarkAt(clientX: number, clientY: number): HTMLElement | null {
     }
   }
   return null;
-}
-
-let stashedUnderlay: { key: string; el: HTMLElement } | null = null;
-
-/** Call before wiping the desk HTML so the Underlay graphic survives the next paint. */
-
-export function stashUnderlayGraphic(root: ParentNode = document): void {
-  const graphic = root.querySelector<HTMLElement>("[data-underlay]");
-  const key = graphic?.dataset.underlayKey;
-  if (!graphic || !key) {
-    stashedUnderlay = null;
-    return;
-  }
-  graphic.remove();
-  stashedUnderlay = { key, el: graphic };
-}
-
-function applyUnderlayPlacement(el: HTMLElement, underlay: Underlay): void {
-  const left = underlay.placement.xIn * PX_PER_IN;
-  const top = underlay.placement.yIn * PX_PER_IN;
-  const width = underlay.placement.widthIn * PX_PER_IN;
-  const height = underlay.placement.heightIn * PX_PER_IN;
-  el.style.left = `${left}px`;
-  el.style.top = `${top}px`;
-  el.style.width = `${width}px`;
-  el.style.height = `${height}px`;
-  el.classList.toggle("is-calibrated", Boolean(pageScaleOf(underlay)));
-}
-
-async function paintUnderlay(host: HTMLElement, underlay: Underlay | null): Promise<void> {
-  if (!underlay) {
-    host.replaceChildren();
-    stashedUnderlay = null;
-    return;
-  }
-  const key = underlayPaintKey(underlay);
-  const existing = host.querySelector<HTMLElement>("[data-underlay]");
-  if (existing?.dataset.underlayKey === key) {
-    applyUnderlayPlacement(existing, underlay);
-    stashedUnderlay = null;
-    return;
-  }
-  if (stashedUnderlay?.key === key) {
-    const kept = stashedUnderlay.el;
-    stashedUnderlay = null;
-    applyUnderlayPlacement(kept, underlay);
-    host.replaceChildren(kept);
-    return;
-  }
-  stashedUnderlay = null;
-  host.replaceChildren();
-  const width = underlay.placement.widthIn * PX_PER_IN;
-  const height = underlay.placement.heightIn * PX_PER_IN;
-  if (underlay.source.kind === "image") {
-    const image = document.createElement("img");
-    image.className = "underlay-graphic";
-    image.dataset.underlay = "image";
-    image.dataset.underlayKey = key;
-    image.alt = underlay.source.fileName;
-    image.draggable = false;
-    image.src = imageUnderlaySrc(underlay);
-    applyUnderlayPlacement(image, underlay);
-    host.append(image);
-    return;
-  }
-  const canvas = document.createElement("canvas");
-  canvas.className = "underlay-graphic";
-  canvas.dataset.underlay = "pdf";
-  canvas.dataset.underlayKey = key;
-  applyUnderlayPlacement(canvas, underlay);
-  host.append(canvas);
-  try {
-    await rasterPdfUnderlay({
-      underlay,
-      canvas,
-      widthPx: Math.max(1, Math.round(width)),
-      heightPx: Math.max(1, Math.round(height)),
-    });
-  } catch (error) {
-    canvas.replaceWith(Object.assign(document.createElement("p"), {
-      className: "underlay-error",
-      textContent: error instanceof Error ? error.message : "That PDF could not be drawn",
-    }));
-  }
 }
