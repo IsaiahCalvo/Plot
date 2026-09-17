@@ -188,6 +188,15 @@ const state: AppState = {
 let fieldSaveTimer: number | undefined;
 let statusClearTimer: number | undefined;
 let persistChain: Promise<unknown> = Promise.resolve();
+/** The document as it was when a handle drag started, for `Esc` to put back. */
+let gestureStart: PlotDocument | null = null;
+/**
+ * True while a pointer is holding a Shape. A full repaint would take the desk
+ * the gesture is standing on off the page, so a selection reported by the press
+ * paints the Shape layers only and the rest of the desk catches up on release.
+ */
+let gestureLive = false;
+let gestureOwesRender = false;
 
 const history = createHistory();
 
@@ -673,6 +682,25 @@ function bind(): void {
       },
       onDeleteShapes: () => {
         void deleteCurrentSelection();
+      },
+      onEditStart: () => {
+        gestureStart = state.document;
+        gestureLive = true;
+        gestureOwesRender = false;
+      },
+      onEditCancel: () => {
+        if (gestureStart) {
+          state.document = gestureStart;
+          gestureStart = null;
+          gestureOwesRender = true;
+        }
+      },
+      onEditEnd: () => {
+        gestureLive = false;
+        if (gestureOwesRender) {
+          gestureOwesRender = false;
+          render();
+        }
       },
       onReleaseTool: () => {
         if (state.tool !== "select") {
@@ -2172,6 +2200,32 @@ async function deleteSelectedMarker(): Promise<void> {
   render();
 }
 
+/**
+ * Undo can take back the Sheet he was looking at — Add Sheet is an action like any
+ * other. The open Sheet then names something the Project no longer has, and every
+ * paint after it throws. So the open Sheet follows the document back: the first
+ * one still there, or the empty desk if he undid them all.
+ */
+function syncSelectedSheet(): void {
+  if (!state.document) {
+    return;
+  }
+  if (state.selectedSheetId && findSheet(state.document, state.selectedSheetId)) {
+    return;
+  }
+  const sheets = state.document.sections.flatMap((section) => section.sheets);
+  if (!state.selectedSheetId && sheets.length === 0) {
+    return;
+  }
+  // Redo puts a Sheet back, and he should be looking at it rather than at the
+  // empty desk his last undo left him on.
+  state.selectedSheetId = sheets[sheets.length - 1]?.id ?? null;
+  state.focus = "sheet";
+  clearNoteOrMarkerSelection();
+  state.pendingMarkerNoteId = null;
+  writeSession();
+}
+
 function syncSelectedDevice(): void {
   if (!state.document) {
     state.selectedDeviceId = null;
@@ -2238,6 +2292,12 @@ async function selectItems(items: readonly PickItem[]): Promise<void> {
     syncSelectedDevice();
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not select", "error");
+  }
+  const held = gestureLive ? findSheet(state.document, state.selectedSheetId) : null;
+  if (held) {
+    repaintShapeLayers(held, state.document.selection);
+    gestureOwesRender = true;
+    return;
   }
   render();
 }
@@ -2538,6 +2598,9 @@ function editShapes(action: PlotAction, policy: CheckpointPolicy = "normal"): vo
   if (!state.document) {
     return;
   }
+  if (policy !== "skip") {
+    gestureStart = null;
+  }
   const sheetId = state.selectedSheetId;
   try {
     state.document = applyTracked({ document: state.document, action, policy });
@@ -2719,6 +2782,7 @@ async function undoStep(): Promise<void> {
   }
   state.document = step.document;
   resetDrawSession();
+  syncSelectedSheet();
   syncSelectedDevice();
   render();
   await persistOpen(`Undo ${step.label}`);
@@ -2732,6 +2796,7 @@ async function redoStep(): Promise<void> {
   }
   state.document = step.document;
   resetDrawSession();
+  syncSelectedSheet();
   syncSelectedDevice();
   render();
   await persistOpen(`Redo ${step.label}`);

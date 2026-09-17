@@ -313,6 +313,9 @@ export function bindDesk(input: {
   onRotateShape?: (id: string, deg: number, policy: EditPolicy) => void;
   onSetShapeEnd?: (id: string, end: ShapeEnd, point: ScalePoint, policy: EditPolicy) => void;
   onDeleteShapes?: (ids: readonly string[]) => void;
+  onEditStart?: () => void;
+  onEditCancel?: () => void;
+  onEditEnd?: () => void;
   onReleaseTool?: () => void;
   onSelectWindow?: (x0: number, y0: number, x1: number, y1: number) => void;
   onSelectCrossing?: (x0: number, y0: number, x1: number, y1: number) => void;
@@ -993,6 +996,9 @@ export function bindDesk(input: {
         onSetShapeEnd: input.onSetShapeEnd,
         onBendShape: (id, mid, policy) => input.onBendShape?.(id, mid, policy),
         onDeleteShapes: input.onDeleteShapes,
+        onEditStart: input.onEditStart,
+        onEditCancel: input.onEditCancel,
+        onEditEnd: input.onEditEnd,
       }),
     ];
   }

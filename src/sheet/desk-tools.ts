@@ -984,6 +984,17 @@ export function bindShapeEditing(input: {
   onSetShapeEnd?: (id: string, end: ShapeEnd, point: ScalePoint, policy: EditPolicy) => void;
   onBendShape?: (id: string, mid: ScalePoint | null, policy: EditPolicy) => void;
   onDeleteShapes?: (ids: readonly string[]) => void;
+  /**
+   * Spec 5.4 gives `Esc` an in-flight marquee to cancel, and a drag deserves the
+   * same. Live frames are written to the document rather than transformed on
+   * screen, so putting a cancelled drag back means putting the document back:
+   * `onEditStart` is where whoever owns it takes a copy, `onEditCancel` is where
+   * that copy goes back, and `onEditEnd` says the pointer has let go, whichever
+   * way the gesture ended.
+   */
+  onEditStart?: () => void;
+  onEditCancel?: () => void;
+  onEditEnd?: () => void;
 }): () => void {
   if ((input.tool ?? "select") !== "select") {
     return () => {};
@@ -1014,6 +1025,15 @@ export function bindShapeEditing(input: {
   const snapped = (event: PointerEvent): ScalePoint =>
     resolveDrawPoint({ cursor: pointFrom(event), sheet: input.sheet, devices, zoom: input.zoom(), shift: event.shiftKey }).point;
 
+  /**
+   * Spec 87 puts snap on new points -- an endpoint, a bend, a resized corner --
+   * so that they land on our work. A body move and a turn are not new points:
+   * they read the travel of the pointer, and letting the cursor jump to a nearby
+   * endpoint there sent the whole shape with it.
+   */
+  const pointFor = (kind: string, event: PointerEvent): ScalePoint =>
+    kind === "marquee" || kind === "move" || kind === "rotate" ? pointFrom(event) : snapped(event);
+
   const shapeOf = (id: string) => input.sheet.shapes.find((shape) => shape.id === id) ?? null;
 
   const paintMarquee = (start: ScalePoint, current: ScalePoint | null): void => {
@@ -1030,7 +1050,14 @@ export function bindShapeEditing(input: {
     if (!drag || pointerId === null || event.pointerId !== pointerId) {
       return;
     }
-    const point = drag.kind === "marquee" ? pointFrom(event) : snapped(event);
+    if (!input.viewport.isConnected) {
+      // Something repainted the whole desk under this drag. This Viewport is off
+      // the page now, so every screen-to-paper sum it can do is wrong. Drop the
+      // gesture instead of writing nonsense into the document.
+      abandon();
+      return;
+    }
+    const point = pointFor(drag.kind, event);
     if (drag.kind === "marquee") {
       if (!drag.live && !movedFarEnough(input.zoom(), drag.start, point, MARQUEE_DRAG_PX)) {
         return;
@@ -1079,7 +1106,8 @@ export function bindShapeEditing(input: {
     drag = null;
     pointerId = null;
     detach();
-    const point = state.kind === "marquee" ? pointFrom(event) : snapped(event);
+    input.onEditEnd?.();
+    const point = pointFor(state.kind, event);
     if (state.kind === "marquee") {
       paintMarquee(state.start, null);
       if (!state.live) {
@@ -1136,10 +1164,16 @@ export function bindShapeEditing(input: {
   const abandon = (): void => {
     if (drag?.kind === "marquee") {
       paintMarquee(drag.start, null);
+    } else if (drag) {
+      input.onEditCancel?.();
     }
+    const had = drag !== null;
     drag = null;
     pointerId = null;
     detach();
+    if (had) {
+      input.onEditEnd?.();
+    }
   };
 
   const attach = (): void => {
@@ -1174,6 +1208,7 @@ export function bindShapeEditing(input: {
       if (id && which && shape && !isLayerLocked(input.sheet.layerStates, shape.layerId)) {
         drag = dragForHandle(which, id, shapeBox(shape));
         pointerId = event.pointerId;
+        input.onEditStart?.();
         attach();
         event.preventDefault();
         event.stopPropagation();
@@ -1186,12 +1221,18 @@ export function bindShapeEditing(input: {
       const shape = shapeOf(bodyId);
       const already = selected().some((item) => item.kind === "shape" && item.id === bodyId);
       const next = event.shiftKey ? togglePick(selected(), { kind: "shape", id: bodyId }) : already ? selected() : [{ kind: "shape" as const, id: bodyId }];
-      input.onSelectItems?.(expandGroups(groups.filter((group) => group.sheetId === input.sheet.id), next));
+      // The drag is armed before the selection is reported, because reporting it
+      // repaints the desk, and whoever repaints has to know a pointer is already
+      // holding this one. A full repaint under a live drag hands the rest of the
+      // gesture a desk that is no longer on the page, and its arithmetic then
+      // reads a viewport at 0,0 and a zoom from before the repaint.
       if (shape && !isLayerLocked(input.sheet.layerStates, shape.layerId)) {
         drag = { kind: "move", ids: next.filter((item) => item.kind === "shape").map((item) => item.id), start: point, moved: false };
         pointerId = event.pointerId;
+        input.onEditStart?.();
         attach();
       }
+      input.onSelectItems?.(expandGroups(groups.filter((group) => group.sheetId === input.sheet.id), next));
       event.preventDefault();
       event.stopPropagation();
       return;
