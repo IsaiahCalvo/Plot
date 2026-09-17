@@ -94,8 +94,11 @@ export function refreshStatusStrip(root: ParentNode = document): void {
   if (facts.sheetInSet) {
     set("[data-status-set]", facts.sheetInSet);
   }
-  const snap = root.querySelector<HTMLElement>("[data-snap-toggle]");
-  if (snap) {
-    snap.setAttribute("aria-pressed", String(facts.snapOn));
-  }
+  // Snap has two faces — the tool bar toggle and this button. They agree always.
+  root.querySelectorAll<HTMLElement>("[data-snap-toggle]").forEach((node) => {
+    node.setAttribute("aria-pressed", String(facts.snapOn));
+    if (node.classList.contains("status-btn")) {
+      node.textContent = `Snap ${facts.snapOn ? "on" : "off"}`;
+    }
+  });
 }

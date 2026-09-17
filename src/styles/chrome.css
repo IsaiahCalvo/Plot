@@ -81,6 +81,18 @@
 
 /* --- shared control grammar --------------------------------------------- */
 
+/* `base.css` paints every `button` in the legacy accent. Inside the frame a
+   button starts flat and opts into a variant below, so the one filled accent
+   control on a surface is the one the spec asks for. `:where()` keeps this at
+   zero specificity, so every class rule under it still wins. */
+:where(#app .desk-stack[data-app-frame]) button {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  border-radius: var(--r-control);
+  padding: 0 var(--sp-2);
+}
+
 .tool,
 .btn-chrome,
 .btn-primary,
@@ -341,12 +353,14 @@ button:disabled,
   }
 }
 
+/* A toast floats over the desk, never over a control he might be reaching for. */
 .toast {
   position: absolute;
-  top: calc(var(--h-title-bar) + var(--sp-2));
+  top: calc(var(--h-title-bar) + var(--h-tool-bar) + var(--sp-3));
   left: 50%;
   transform: translateX(-50%);
   margin: 0;
+  pointer-events: none;
   padding: var(--sp-1) var(--sp-3);
   background: var(--ink);
   color: var(--ink-inverse);
@@ -627,9 +641,11 @@ button:disabled,
   padding-bottom: var(--sp-2);
 }
 
+/* A percentage cap inside an `auto` grid row is circular — it collapses the row.
+   Both caps are viewport-relative for that reason. */
 .rail-foot {
   border-top: var(--bd-hairline);
-  max-height: 34%;
+  max-height: 30vh;
   overflow-y: auto;
 }
 
@@ -790,10 +806,13 @@ button:disabled,
   font-weight: 600;
 }
 
+/* Selection is as tall as what is selected, and it never squeezes its own text
+   away — it gives up half the rail at most and scrolls after that. */
 .rail-sect {
+  flex: 0 0 auto;
   border-bottom: var(--bd-hairline);
   padding-bottom: var(--sp-1);
-  max-height: 46%;
+  max-height: 40vh;
   overflow-y: auto;
 }
 
@@ -1165,6 +1184,7 @@ button:disabled,
 
 /* A drawer rises from the bottom bar and never covers the top 40%. §2.9. */
 .is-phone[data-phone-open="sheets"] .phone-drawer[data-phone-drawer="sheets"],
+.is-phone[data-phone-open="file"] .phone-drawer[data-phone-drawer="file"],
 .is-phone[data-phone-open="stencil"] .region-left-rail,
 .is-phone[data-phone-open="tools"] .region-tool-bar,
 .is-phone[data-phone-open="layers"] .region-right-rail {
@@ -1240,7 +1260,21 @@ button:disabled,
   background: var(--hairline-strong);
 }
 
+.phone-zoom {
+  display: flex;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3) var(--sp-2);
+}
+
+.phone-zoom button {
+  flex: 1 1 auto;
+  height: 44px;
+}
+
 .phone-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
   width: 100%;
   min-height: 44px;
   padding: var(--sp-1) var(--sp-3);

@@ -21,7 +21,7 @@ import { renderTitleBarHtml } from "../src/shell/title-bar.ts";
 import { renderToolBarHtml } from "../src/shell/tool-bar.ts";
 import { renderStatusStripHtml, cursorReadout } from "../src/shell/status-strip.ts";
 import { renderContextRailHtml } from "../src/shell/context-rail.ts";
-import { renderPhoneBottomBarHtml, renderDeskOnlyListHtml } from "../src/shell/phone-bar.ts";
+import { renderPhoneBottomBarHtml, renderDeskOnlyListHtml, renderPhoneFileDrawerHtml } from "../src/shell/phone-bar.ts";
 import { renderZoomControlHtml } from "../src/shell/zoom-control.ts";
 import { resetChromeState, setChromeState } from "../src/shell/chrome-state.ts";
 import { saveState, statusFacts, ZOOM_CHOICES } from "../src/shell/contracts.ts";
@@ -251,6 +251,19 @@ describe("the phone", () => {
     }
     expect(html).not.toContain(">More<");
     expect(html).not.toContain("More</span>");
+  });
+
+  it("gives the File stop a drawer of rows, not the desk's menu", () => {
+    const html = renderPhoneFileDrawerHtml({ document: jobWithSheet() });
+    expect(html).toContain('data-phone-drawer="file"');
+    expect(html).toContain('data-forward="#print-set"');
+    expect(html).toContain('data-forward="#save-plot"');
+    expect(html).toContain('data-forward="[data-add-sheet=&quot;B&quot;]"');
+    expect(html).toContain('data-forward="[data-empty-create]"');
+    expect(html).toContain('data-forward="[data-open-another]"');
+    expect(html).toContain('data-zoom-choice="fit-sheet"');
+    expect(html).toContain('data-zoom-choice="actual"');
+    expect(html).toContain("Desk only");
   });
 
   it("lists the desk-only work as disabled rows that say where to do it", () => {

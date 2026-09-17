@@ -5,7 +5,12 @@ import { renderTitleBarHtml } from "./title-bar.ts";
 import { renderToolBarHtml } from "./tool-bar.ts";
 import { renderContextRailHtml } from "./context-rail.ts";
 import { renderStatusStripHtml } from "./status-strip.ts";
-import { renderDeskOnlyListHtml, renderPhoneBottomBarHtml, renderPhoneSheetsDrawerHtml } from "./phone-bar.ts";
+import {
+  renderDeskOnlyListHtml,
+  renderPhoneBottomBarHtml,
+  renderPhoneFileDrawerHtml,
+  renderPhoneSheetsDrawerHtml,
+} from "./phone-bar.ts";
 
 /**
  * W1 owns this file. It is the only place that decides what goes in which region
@@ -42,6 +47,7 @@ export function renderAppFrameHtml(input: DeskRenderInput): string {
     }),
     "status-strip": `${renderStatusStripHtml({ tool, document: input.document, sheet: sheet ?? null })}
       ${renderPhoneBottomBarHtml()}
-      ${renderPhoneSheetsDrawerHtml({ document: input.document, sheet: sheet ?? null })}`,
+      ${renderPhoneSheetsDrawerHtml({ document: input.document, sheet: sheet ?? null })}
+      ${renderPhoneFileDrawerHtml({ document: input.document })}`,
   });
 }

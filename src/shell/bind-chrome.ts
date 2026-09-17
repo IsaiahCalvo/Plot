@@ -15,187 +15,175 @@ import { refreshStatusStrip } from "./status-strip.ts";
  * the visible control carries `data-forward` and clicks the one bound element.
  */
 
-let bound: WeakSet<Element> = new WeakSet();
-
-function once(node: Element): boolean {
-  if (bound.has(node)) {
-    return false;
+/**
+ * One click listener for the whole chrome, installed once on the document.
+ *
+ * It used to be a listener per control, re-attached after every repaint, and
+ * that lost a click: `main.ts` can repaint between the moment he presses and the
+ * moment the browser dispatches, and the fresh button had no listener yet. A
+ * delegated listener cannot miss, because it is bound to the document, not to a
+ * button that gets thrown away.
+ */
+function bindChromeVerbs(): void {
+  const flag = "__plotChromeVerbs";
+  const marks = window as unknown as Record<string, boolean>;
+  if (marks[flag]) {
+    return;
   }
-  bound.add(node);
-  return true;
+  marks[flag] = true;
+  document.addEventListener("pointerdown", keepPressesOffTheDesk, true);
+  document.addEventListener("mousedown", keepPressesOffTheDesk, true);
+  document.addEventListener("click", onChromeClick);
+  document.addEventListener("contextmenu", onChromeContextMenu);
 }
 
-function forwardClicks(root: ParentNode): void {
-  root.querySelectorAll<HTMLElement>("[data-forward]").forEach((node) => {
-    if (!once(node)) {
-      return;
-    }
-    node.addEventListener("click", (event) => {
-      const selector = node.dataset.forward;
-      const target = selector ? document.querySelector<HTMLElement>(selector) : null;
-      if (!target || (target as HTMLButtonElement).disabled) {
-        return;
-      }
+/** Every surface that is chrome, not paper. A press on one of these is not a desk press. */
+const CHROME_SURFACES =
+  ".title-bar, .tool-bar, .rail, .status-strip, .phone-bottom, .phone-drawer, .popover, .flyout, .dialog, .toast";
+
+/**
+ * A press on the chrome must not reach the desk. `desk.ts` treats a stray press
+ * as a click on the paper and clears the selection, which repaints `#app`
+ * between his mousedown and his mouseup — and a press that straddles a repaint
+ * fires no `click` at all, so the button he pressed does nothing. Request 8 asks
+ * W2 for the bail list; stopping the press here holds until then.
+ */
+function keepPressesOffTheDesk(event: Event): void {
+  const from = event.target instanceof Element ? event.target : null;
+  if (from?.closest(CHROME_SURFACES)) {
+    event.stopPropagation();
+  }
+}
+
+function onChromeClick(event: MouseEvent): void {
+  const from = event.target instanceof Element ? event.target : null;
+  if (!from) {
+    return;
+  }
+  const hit = <T extends HTMLElement>(selector: string): T | null => from.closest<T>(selector);
+
+  const forward = hit("[data-forward]");
+  if (forward) {
+    const target = forward.dataset.forward ? document.querySelector<HTMLElement>(forward.dataset.forward) : null;
+    if (target && !(target as HTMLButtonElement).disabled) {
       event.preventDefault();
       target.click();
-    });
-  });
-}
+    }
+    return;
+  }
 
-function bindRails(root: ParentNode): void {
-  root.querySelectorAll<HTMLButtonElement>("[data-toggle-rail]").forEach((button) => {
-    if (!once(button)) {
-      return;
-    }
-    button.addEventListener("click", () => {
-      const side = button.dataset.toggleRail;
-      setChromeState(side === "left" ? { leftRailOpen: !chromeState().leftRailOpen } : { rightRailOpen: !chromeState().rightRailOpen });
-      applyChromeState();
-    });
-  });
-  root.querySelectorAll<HTMLButtonElement>("[data-rail-tab], [data-rail-strip]").forEach((button) => {
-    if (!once(button)) {
-      return;
-    }
-    button.addEventListener("click", () => {
-      const tab = (button.dataset.railTab ?? button.dataset.railStrip) as RailTab | undefined;
-      if (!tab) {
-        return;
-      }
+  const rail = hit("[data-toggle-rail]");
+  if (rail) {
+    const side = rail.dataset.toggleRail;
+    setChromeState(side === "left" ? { leftRailOpen: !chromeState().leftRailOpen } : { rightRailOpen: !chromeState().rightRailOpen });
+    applyChromeState();
+    return;
+  }
+
+  const tabButton = hit("[data-rail-tab], [data-rail-strip]");
+  if (tabButton) {
+    const tab = (tabButton.dataset.railTab ?? tabButton.dataset.railStrip) as RailTab | undefined;
+    if (tab) {
       setChromeState({ railTab: tab, rightRailOpen: true });
       applyChromeState();
+    }
+    return;
+  }
+
+  const flyout = hit("[data-flyout]");
+  if (flyout) {
+    event.stopPropagation();
+    const name = flyout.dataset.flyout as FlyoutName | undefined;
+    setChromeState({ flyout: chromeState().flyout === name ? null : (name ?? null) });
+    applyChromeState();
+    return;
+  }
+
+  const stop = hit("[data-phone-stop]");
+  if (stop) {
+    openPhoneStop(stop.dataset.phoneStop as PhoneStop | undefined);
+    return;
+  }
+
+  const zoomStep = hit("[data-zoom-step]");
+  if (zoomStep) {
+    cameraApi.peek()?.step(zoomStep.dataset.zoomStep === "1" ? 1 : -1);
+    refreshZoomReadout();
+    return;
+  }
+
+  const zoomChoice = hit("[data-zoom-choice]");
+  if (zoomChoice) {
+    applyZoomChoice(zoomChoice.dataset.zoomChoice ?? "");
+    setChromeState({ flyout: null });
+    applyChromeState();
+    refreshZoomReadout();
+    return;
+  }
+
+  const history = hit("[data-history]");
+  if (history) {
+    if (historyFacts.peek()) {
+      const redo = history.dataset.history === "redo";
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, shiftKey: redo, bubbles: true }));
+    }
+    return;
+  }
+
+  if (hit("[data-snap-toggle]")) {
+    const next = !statusFacts.get().snapOn;
+    statusFacts.set({ ...statusFacts.get(), snapOn: next });
+    refreshStatusStrip();
+    document.querySelectorAll<HTMLElement>("[data-snap-toggle]").forEach((node) => {
+      node.setAttribute("title", `Snap ${next ? "on" : "off"} · hold Shift to constrain to 15°`);
     });
-  });
+    return;
+  }
+
+  if (hit("[data-lasso]")) {
+    armTool.peek()?.("select");
+    activeTool.set("select");
+    return;
+  }
+
+  if (hit("[data-focus-stencil]")) {
+    setChromeState({ leftRailOpen: true });
+    applyChromeState();
+    document.querySelector<HTMLInputElement>("[data-stencil-search]")?.focus();
+    return;
+  }
+
+  const face = hit("[data-face]");
+  if (face) {
+    rememberToolFace(face.dataset.deskTool ?? "");
+    setChromeState({ flyout: null });
+    applyChromeState();
+  }
 }
 
-function bindFlyouts(root: ParentNode): void {
-  root.querySelectorAll<HTMLButtonElement>("[data-flyout]").forEach((button) => {
-    if (!once(button)) {
-      return;
-    }
-    button.addEventListener("click", (event) => {
-      event.stopPropagation();
-      const name = button.dataset.flyout as FlyoutName | undefined;
-      setChromeState({ flyout: chromeState().flyout === name ? null : (name ?? null) });
-      applyChromeState();
-    });
-  });
-  root.querySelectorAll<HTMLButtonElement>("[data-face]").forEach((button) => {
-    if (!once(button)) {
-      return;
-    }
-    button.addEventListener("click", () => {
-      rememberToolFace(button.dataset.deskTool ?? "");
-      setChromeState({ flyout: null });
-      applyChromeState();
-    });
-  });
-  root.querySelectorAll<HTMLButtonElement>("[data-sheet-tab]").forEach((button) => {
-    if (!once(button)) {
-      return;
-    }
-    button.addEventListener("contextmenu", (event) => {
-      event.preventDefault();
-      setChromeState({ tabMenuSheetId: button.dataset.sheetTab ?? null });
-      applyChromeState();
-    });
-  });
+function openPhoneStop(stop: PhoneStop | undefined): void {
+  if (!stop) {
+    return;
+  }
+  setChromeState({ phoneStop: chromeState().phoneStop === stop ? null : stop });
+  applyChromeState();
 }
 
-function bindHistoryAndZoom(root: ParentNode): void {
-  root.querySelectorAll<HTMLButtonElement>("[data-history]").forEach((button) => {
-    if (!once(button)) {
-      return;
-    }
-    button.addEventListener("click", () => {
-      const facts = historyFacts.peek();
-      const key = button.dataset.history === "redo" ? "redo" : "undo";
-      const chord = new KeyboardEvent("keydown", { key: "z", ctrlKey: true, shiftKey: key === "redo", bubbles: true });
-      if (facts) {
-        window.dispatchEvent(chord);
-      }
-    });
-  });
-  root.querySelectorAll<HTMLButtonElement>("[data-zoom-step]").forEach((button) => {
-    if (!once(button)) {
-      return;
-    }
-    button.addEventListener("click", () => {
-      cameraApi.peek()?.step(button.dataset.zoomStep === "1" ? 1 : -1);
-      refreshZoomReadout();
-    });
-  });
-  root.querySelectorAll<HTMLButtonElement>("[data-zoom-choice]").forEach((button) => {
-    if (!once(button)) {
-      return;
-    }
-    button.addEventListener("click", () => {
-      applyZoomChoice(button.dataset.zoomChoice ?? "");
-      setChromeState({ flyout: null });
-      applyChromeState();
-      refreshZoomReadout();
-    });
-  });
-}
-
-function bindSnapAndTools(root: ParentNode): void {
-  root.querySelectorAll<HTMLButtonElement>("[data-snap-toggle]").forEach((button) => {
-    if (!once(button)) {
-      return;
-    }
-    button.addEventListener("click", () => {
-      const next = !statusFacts.get().snapOn;
-      statusFacts.set({ ...statusFacts.get(), snapOn: next });
-      document.querySelectorAll<HTMLElement>("[data-snap-toggle]").forEach((node) => {
-        node.setAttribute("aria-pressed", String(next));
-        node.setAttribute("title", `Snap ${next ? "on" : "off"} · hold Shift to constrain to 15°`);
-        if (node.classList.contains("status-btn")) {
-          node.textContent = `Snap ${next ? "on" : "off"}`;
-        }
-      });
-    });
-  });
-  root.querySelectorAll<HTMLButtonElement>("[data-lasso]").forEach((button) => {
-    if (!once(button)) {
-      return;
-    }
-    button.addEventListener("click", () => {
-      armTool.peek()?.("select");
-      activeTool.set("select");
-    });
-  });
-  root.querySelectorAll<HTMLButtonElement>("[data-focus-stencil]").forEach((button) => {
-    if (!once(button)) {
-      return;
-    }
-    button.addEventListener("click", () => {
-      setChromeState({ leftRailOpen: true });
-      applyChromeState();
-      document.querySelector<HTMLInputElement>("[data-stencil-search]")?.focus();
-    });
-  });
-}
-
-function bindPhone(root: ParentNode): void {
-  root.querySelectorAll<HTMLButtonElement>("[data-phone-stop]").forEach((button) => {
-    if (!once(button)) {
-      return;
-    }
-    button.addEventListener("click", () => {
-      const stop = button.dataset.phoneStop as PhoneStop | undefined;
-      if (!stop) {
-        return;
-      }
-      if (stop === "file") {
-        setChromeState({ phoneStop: null });
-        applyChromeState();
-        document.querySelector<HTMLButtonElement>("[data-toggle-chrome='file']")?.click();
-        return;
-      }
-      setChromeState({ phoneStop: chromeState().phoneStop === stop ? null : stop });
-      applyChromeState();
-    });
-  });
+function onChromeContextMenu(event: MouseEvent): void {
+  const from = event.target instanceof Element ? event.target : null;
+  const tab = from?.closest<HTMLElement>("[data-sheet-tab]");
+  if (!tab) {
+    return;
+  }
+  event.preventDefault();
+  const id = tab.dataset.sheetTab ?? null;
+  setChromeState({ tabMenuSheetId: id });
+  // The menu is rendered for the open Sheet, and Duplicate and Floor act on it.
+  // So right-clicking another tab opens that Sheet first, then its menu.
+  if (id !== null && tab.getAttribute("aria-current") !== "true") {
+    tab.click();
+  }
+  applyChromeState();
 }
 
 /** F7, F8 and Esc. §5's chrome rows, and nothing that `main.ts` already owns. */
@@ -250,19 +238,9 @@ function bindKeys(): void {
 
 export function bindAppFrame(root: ParentNode = document): void {
   adoptHistoryFromEntry();
-  forwardClicks(root);
-  bindRails(root);
-  bindFlyouts(root);
-  bindHistoryAndZoom(root);
-  bindSnapAndTools(root);
-  bindPhone(root);
+  bindChromeVerbs();
   bindKeys();
   applyChromeState(root);
-}
-
-/** Forgets which nodes are bound. `main.ts` throws the old DOM away each paint. */
-export function resetChromeBindings(): void {
-  bound = new WeakSet();
 }
 
 /**

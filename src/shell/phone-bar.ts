@@ -86,3 +86,37 @@ export function renderPhoneSheetsDrawerHtml(input: { document: PlotDocument; she
       <div class="phone-drawer-body">${sections.length > 0 ? body : empty}</div>
     </aside>`;
 }
+
+/**
+ * The File stop. The desktop File popover is a 240px menu with a text field in
+ * it, which is the wrong shape for a thumb, so the phone gets rows at 44px and
+ * they forward to the same bound controls. Issue and the zoom choices live here
+ * too, because §2.9 says they must be on the phone and the phone has no tool bar.
+ */
+export function renderPhoneFileDrawerHtml(input: { document: PlotDocument }): string {
+  const row = (label: string, glyph: IconName, forward: string, why: string): string =>
+    `<button type="button" class="phone-row" data-forward="${escapeAttr(forward)}" title="${escapeAttr(why)}">${icon(glyph, 20)}<span class="phone-row-text"><b>${escapeAttr(label)}</b><span>${escapeAttr(why)}</span></span></button>`;
+  const section = input.document.sections.find((item) => item.sheets.length > 0)?.letter ?? "B";
+  return `
+    <aside class="phone-drawer" data-phone-drawer="file" aria-label="File">
+      <span class="phone-grab" aria-hidden="true"></span>
+      <div class="phone-drawer-head">
+        <h2>File</h2>
+        <button type="button" class="rail-collapse" data-phone-stop="file" aria-label="Close File" title="Close — Esc">${icon("chev", 14)}</button>
+      </div>
+      <div class="phone-drawer-body">
+        ${row("Issue a PDF", "print", "#print-set", "The whole set, ready to hand to an installer")}
+        ${row("Save now", "save", "#save-plot", "Every action is written to the .plt as you work")}
+        ${row("Add a Sheet", "plus", `[data-add-sheet="${escapeAttr(section)}"]`, `A new Sheet in Section ${section}`)}
+        ${row("Rename this Project", "text", "#rename-save", "Type the name in the File menu on a desk")}
+        ${row("New Project", "file", "[data-empty-create]", "Start a new job folder")}
+        ${row("Open another PLT", "folder", "[data-open-another]", "Any .plt in the jobs folder")}
+        <h3 class="cat-head">Zoom</h3>
+        <div class="phone-zoom">
+          <button type="button" class="btn-chrome" data-zoom-choice="fit-sheet">Fit Sheet</button>
+          <button type="button" class="btn-chrome" data-zoom-choice="actual">100%</button>
+        </div>
+        ${renderDeskOnlyListHtml()}
+      </div>
+    </aside>`;
+}
