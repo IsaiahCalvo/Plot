@@ -66,7 +66,7 @@
 .desk[data-desk="empty"] {
   display: grid;
   place-items: center;
-  padding: 2.4rem 1.2rem;
+  padding: var(--sp-8) var(--sp-4);
   background: var(--desk);
 }
 
@@ -94,6 +94,11 @@
   width: max-content;
   height: max-content;
   pointer-events: none;
+  /* When an axis does not overflow — a phone at Fit sheet, a small sheet on a
+     wide desk — the leftover graphite splits evenly instead of piling up on one
+     side, so the paper sits in the middle of the desk. */
+  display: grid;
+  place-content: center;
 }
 
 .paper-slot,
@@ -130,7 +135,7 @@
 }
 
 .viewport-hit.is-patching {
-  background: #fff;
+  background: var(--paper);
 }
 
 .patching-sheet-table {
@@ -160,7 +165,7 @@
 }
 
 .underlay-graphic.is-calibrated {
-  outline: 0.03in solid rgba(31, 78, 121, 0.35);
+  outline: 0.03in solid var(--accent);
 }
 
 .desk[data-focus="sheet"] .underlay-graphic,
@@ -169,7 +174,7 @@
 }
 
 .viewport-hit.is-drop {
-  outline: 0.08in dashed #1f4e79;
+  outline: 0.08in dashed var(--accent);
   outline-offset: -0.06in;
 }
 
@@ -189,39 +194,41 @@
   overflow: visible;
 }
 
+/* The calibrate marks are interface, not drawing content, so they take the one
+   accent rather than the record red they used in version 1. */
 .calibrate-line {
-  stroke: #c23b22;
+  stroke: var(--accent);
   stroke-width: 2;
 }
 
 .calibrate-point {
-  fill: #fff;
-  stroke: #c23b22;
+  fill: var(--paper);
+  stroke: var(--accent);
   stroke-width: 2;
 }
 
 .calibrate-label {
-  fill: #c23b22;
-  font: 600 14px "Segoe UI", system-ui, sans-serif;
+  fill: var(--accent);
+  font: 600 var(--text-md) / var(--lh-md) var(--font-ui);
   paint-order: stroke;
-  stroke: #fff;
+  stroke: var(--paper);
   stroke-width: 3px;
 }
 
 .calibrate-form {
   flex: 1 1 100%;
   display: grid;
-  gap: 0.45rem;
-  margin: 0.15rem 0 0;
-  padding: 0.55rem 0.6rem;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  gap: var(--sp-2);
+  margin: var(--sp-05) 0 0;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--chrome);
+  border: var(--bd-hairline);
+  border-radius: var(--r-panel);
 }
 
 .calibrate-step {
   margin: 0;
-  font-size: 0.88rem;
+  font-size: var(--text-md);
   font-weight: 600;
 }
 
@@ -232,32 +239,32 @@
 .calibrate-preview,
 .calibrate-note {
   margin: 0;
-  font-size: 0.78rem;
-  color: var(--muted);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
 }
 
 .calibrate-apply {
   margin: 0;
-  padding: 0.35rem 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 5px;
+  padding: var(--sp-1) var(--sp-2);
+  border: var(--bd-hairline);
+  border-radius: var(--r-control);
   display: grid;
-  gap: 0.3rem;
+  gap: var(--sp-1);
 }
 
 .calibrate-apply legend {
-  padding: 0 0.25rem;
-  font-size: 0.75rem;
-  color: var(--muted);
+  padding: 0 var(--sp-1);
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
 }
 
 .calibrate-apply label {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--sp-1);
   margin: 0;
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
 }
 
 .calibrate-apply input[type="radio"] {
@@ -269,19 +276,19 @@
 .calibrate-range input[data-calibrate-to] {
   width: 3.2rem;
   margin: 0;
-  padding: 0.25rem 0.35rem;
+  padding: var(--sp-1);
 }
 
 .calibrate-error {
   margin: 0;
-  color: var(--danger);
-  font-size: 0.8rem;
+  color: var(--error);
+  font-size: var(--text-sm);
 }
 
 .calibrate-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: var(--sp-2);
 }
 
 .desk[data-focus="titleBlock"] .viewport-hit {
