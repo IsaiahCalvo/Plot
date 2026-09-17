@@ -565,6 +565,13 @@ export function bindDesk(input: {
 
   const trackScroll = (): void => {
     desk.addEventListener("scroll", () => {
+      // A repaint takes this desk out of the page, and the browser fires one last
+      // `scroll` at 0,0 on the way out. Reading that as a scroll he asked for
+      // stores a 0,0 camera and throws the paper into the corner of the next
+      // desk, which is where AUDIT SC-8's drift came from.
+      if (!desk.isConnected) {
+        return;
+      }
       camera = { ...camera, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop };
       rememberCamera(sheet.id, camera);
       publish();
@@ -956,6 +963,7 @@ export function bindDesk(input: {
     gestureTeardowns = [
       bindDrawGestures({
         viewport,
+        root: input.root,
         sheet,
         zoom: () => camera.zoom,
         tool: input.tool ?? "select",

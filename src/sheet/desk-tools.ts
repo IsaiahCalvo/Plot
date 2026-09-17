@@ -213,47 +213,7 @@ export function bindUnderlay(input: {
   };
 
   const askShapeText = (title: string, seed: string, onDone: (text: string) => void): void => {
-    input.root.querySelector("[data-shape-text-dialog]")?.remove();
-    const dialog = document.createElement("div");
-    dialog.innerHTML = `
-      <div class="dialog-backdrop" data-shape-text-dialog>
-        <div class="dialog" role="dialog" aria-modal="true">
-          <h2>${title}</h2>
-          <p>Free text in the Viewport. This is not a numbered Note.</p>
-          <label>Text
-            <textarea data-shape-text-field rows="4">${seed.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</textarea>
-          </label>
-          <div class="dialog-actions">
-            <button type="button" data-shape-text-apply>Place</button>
-            <button type="button" class="secondary" data-shape-text-cancel>Cancel</button>
-          </div>
-        </div>
-      </div>`;
-    const node = dialog.firstElementChild;
-    if (!(node instanceof HTMLElement)) {
-      return;
-    }
-    input.root.append(node);
-    const field = node.querySelector<HTMLTextAreaElement>("[data-shape-text-field]");
-    field?.focus();
-    const close = (): void => node.remove();
-    node.querySelector("[data-shape-text-apply]")?.addEventListener("click", () => {
-      const text = field?.value ?? "";
-      close();
-      onDone(text);
-    });
-    node.querySelector("[data-shape-text-cancel]")?.addEventListener("click", () => close());
-    node.addEventListener("click", (event) => {
-      if (event.target === node) {
-        close();
-      }
-    });
-    field?.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        close();
-      }
-    });
+    askShapeTextIn(input.root, title, seed, onDone);
   };
 
   input.desk.addEventListener("keydown", (event) => {
@@ -798,6 +758,8 @@ export function bindUnderlay(input: {
  */
 export function bindDrawGestures(input: {
   viewport: HTMLElement;
+  /** Where the Text prompt is mounted. */
+  root: HTMLElement;
   sheet: Sheet;
   zoom: () => number;
   tool: DeskTool;
@@ -865,7 +827,10 @@ export function bindDrawGestures(input: {
     active = null;
     detach();
     const commit = commitDragOut({ pointerId, point: resolve(event), zoom: input.zoom() });
-    if (commit) {
+    if (commit && commit.type === "drawText" && !commit.text) {
+      // A Text box drawn by drag still has to be told what it says.
+      askShapeTextIn(input.root, "Text box", "", (text) => input.onDraw?.({ ...commit, text }));
+    } else if (commit) {
       input.onDraw?.(commit);
     }
     // Sticky either way: a too-short gesture leaves the tool armed. Spec 4.4.6.
@@ -934,6 +899,55 @@ export function bindDrawGestures(input: {
     input.viewport.removeEventListener("pointerdown", onDown, true);
     window.removeEventListener("keydown", onKeyDown, true);
   };
+}
+
+/**
+ * The Text and Callout prompt. Both draw paths need it -- the click-per-point one
+ * in `bindUnderlay` and the drag-out one in `bindDrawGestures` -- so it lives out
+ * here rather than inside either.
+ */
+function askShapeTextIn(root: HTMLElement, title: string, seed: string, onDone: (text: string) => void): void {
+  root.querySelector("[data-shape-text-dialog]")?.remove();
+  const dialog = document.createElement("div");
+  dialog.innerHTML = `
+    <div class="dialog-backdrop" data-shape-text-dialog>
+      <div class="dialog" role="dialog" aria-modal="true">
+        <h2>${title}</h2>
+        <p>Free text in the Viewport. This is not a numbered Note.</p>
+        <label>Text
+          <textarea data-shape-text-field rows="4">${seed.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</textarea>
+        </label>
+        <div class="dialog-actions">
+          <button type="button" data-shape-text-apply>Place</button>
+          <button type="button" class="secondary" data-shape-text-cancel>Cancel</button>
+        </div>
+      </div>
+    </div>`;
+  const node = dialog.firstElementChild;
+  if (!(node instanceof HTMLElement)) {
+    return;
+  }
+  root.append(node);
+  const field = node.querySelector<HTMLTextAreaElement>("[data-shape-text-field]");
+  field?.focus();
+  const close = (): void => node.remove();
+  node.querySelector("[data-shape-text-apply]")?.addEventListener("click", () => {
+    const text = field?.value ?? "";
+    close();
+    onDone(text);
+  });
+  node.querySelector("[data-shape-text-cancel]")?.addEventListener("click", () => close());
+  node.addEventListener("click", (event) => {
+    if (event.target === node) {
+      close();
+    }
+  });
+  field?.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close();
+    }
+  });
 }
 
 /** A live drag frame writes with `skip`; the release writes with `normal`. Spec 8. */

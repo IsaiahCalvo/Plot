@@ -211,6 +211,20 @@ export function bindStencil(input: {
   });
 
   input.root.querySelectorAll<HTMLButtonElement>("[data-block-id]").forEach((button) => {
+    button.addEventListener("contextmenu", (event) => {
+      const blockId = button.dataset.blockId;
+      if (!blockId) {
+        return;
+      }
+      event.preventDefault();
+      openTileMenu({
+        blockId,
+        blockName: button.dataset.blockName ?? blockId,
+        x: event.clientX,
+        y: event.clientY,
+        onCreateUnplaced: input.onCreateUnplaced,
+      });
+    });
     button.addEventListener("pointerdown", (event) => {
       const blockId = button.dataset.blockId;
       if (!blockId || event.button !== 0) {
@@ -232,6 +246,40 @@ export function bindStencil(input: {
       event.preventDefault();
     });
   });
+}
+
+/**
+ * §2.4 — right-click a tile ▸ Add Unplaced. The menu is mounted on `body` so it
+ * escapes the rail's scroller, and the next press anywhere takes it away.
+ */
+function openTileMenu(input: {
+  blockId: string;
+  blockName: string;
+  x: number;
+  y: number;
+  onCreateUnplaced: (blockId: string) => void;
+}): void {
+  document.querySelector("[data-tile-menu]")?.remove();
+  const host = document.createElement("div");
+  host.innerHTML = renderTileMenuHtml(input);
+  const menu = host.firstElementChild;
+  if (!(menu instanceof HTMLElement)) {
+    return;
+  }
+  document.body.append(menu);
+  const away = (event: Event): void => {
+    if (event.target instanceof Node && menu.contains(event.target)) {
+      return;
+    }
+    menu.remove();
+    window.removeEventListener("pointerdown", away, true);
+  };
+  menu.querySelector("[data-unplaced-block]")?.addEventListener("click", () => {
+    menu.remove();
+    window.removeEventListener("pointerdown", away, true);
+    input.onCreateUnplaced(input.blockId);
+  });
+  window.addEventListener("pointerdown", away, true);
 }
 
 function startBlockDrag(input: {
