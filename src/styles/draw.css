@@ -173,8 +173,19 @@
   cursor: crosshair;
 }
 
+/*
+ * Erase shows the size of its own bite. `ERASE_RADIUS_IN` is 0.16 in, which is a
+ * 31 px circle at 100% zoom, so the ring is drawn at that size and centred on
+ * the hot spot. A cursor image cannot follow zoom; the `.erase-ring` overlay
+ * below is the zoom-true version, and it lights up once the editing binder is
+ * wired. Until then a fixed ring beats the `cell` crosshair, which said nothing
+ * about how much a swipe would take.
+ */
 .desk[data-tool="erase"] {
-  cursor: cell;
+  cursor:
+      url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="15" fill="none" stroke="%23ffffff" stroke-width="3"/><circle cx="16" cy="16" r="15" fill="none" stroke="%23b4231c" stroke-width="1.5"/><circle cx="16" cy="16" r="1" fill="%23b4231c"/></svg>')
+      16 16,
+    cell;
 }
 
 .desk:not([data-tool="select"]) .notes-frame,

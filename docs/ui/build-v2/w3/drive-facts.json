@@ -1,0 +1,224 @@
+[
+  {
+    "name": "desktop-click-only",
+    "value": {
+      "shapes": 0,
+      "handles": 0,
+      "previews": 1,
+      "marquee": 0,
+      "arrowHeads": 0,
+      "stillArmed": "true"
+    }
+  },
+  {
+    "name": "desktop-drag-out-of-viewport",
+    "value": {
+      "shapes": 1,
+      "handles": 3,
+      "previews": 0,
+      "marquee": 0,
+      "arrowHeads": 0
+    }
+  },
+  {
+    "name": "desktop-drew-arrow",
+    "value": {
+      "shapes": 1,
+      "handles": 3,
+      "previews": 1,
+      "marquee": 0,
+      "arrowHeads": 0
+    }
+  },
+  {
+    "name": "desktop-drew-rectangle",
+    "value": {
+      "shapes": 2,
+      "handles": 3,
+      "previews": 0,
+      "marquee": 0,
+      "arrowHeads": 0
+    }
+  },
+  {
+    "name": "desktop-drew-circle",
+    "value": {
+      "shapes": 2,
+      "handles": 3,
+      "previews": 0,
+      "marquee": 0,
+      "arrowHeads": 0
+    }
+  },
+  {
+    "name": "desktop-after-select",
+    "value": {
+      "shapes": 1,
+      "handles": 3,
+      "previews": 0,
+      "marquee": 0,
+      "arrowHeads": 0
+    }
+  },
+  {
+    "name": "desktop-after-marquee",
+    "value": {
+      "shapes": 1,
+      "handles": 3,
+      "previews": 0,
+      "marquee": 0,
+      "arrowHeads": 0
+    }
+  },
+  {
+    "name": "desktop-after-zoom",
+    "value": {
+      "shapes": 1,
+      "handles": 3,
+      "previews": 0,
+      "marquee": 0,
+      "arrowHeads": 0
+    }
+  },
+  {
+    "name": "desktop-delete-undo-redo",
+    "value": {
+      "afterDelete": {
+        "shapes": 0,
+        "handles": 0,
+        "previews": 0,
+        "marquee": 0,
+        "arrowHeads": 0
+      },
+      "afterUndo": {
+        "shapes": 1,
+        "handles": 3,
+        "previews": 0,
+        "marquee": 0,
+        "arrowHeads": 0
+      },
+      "afterRedo": {
+        "shapes": 0,
+        "handles": 0,
+        "previews": 0,
+        "marquee": 0,
+        "arrowHeads": 0
+      }
+    }
+  },
+  {
+    "name": "desktop-console-errors",
+    "value": 0
+  },
+  {
+    "name": "phone-click-only",
+    "value": {
+      "shapes": 0,
+      "handles": 0,
+      "previews": 1,
+      "marquee": 0,
+      "arrowHeads": 0,
+      "stillArmed": "true"
+    }
+  },
+  {
+    "name": "phone-drag-out-of-viewport",
+    "value": {
+      "shapes": 1,
+      "handles": 3,
+      "previews": 0,
+      "marquee": 0,
+      "arrowHeads": 0
+    }
+  },
+  {
+    "name": "phone-drew-arrow",
+    "value": {
+      "shapes": 1,
+      "handles": 3,
+      "previews": 1,
+      "marquee": 0,
+      "arrowHeads": 0
+    }
+  },
+  {
+    "name": "phone-drew-rectangle",
+    "value": {
+      "shapes": 2,
+      "handles": 3,
+      "previews": 0,
+      "marquee": 0,
+      "arrowHeads": 0
+    }
+  },
+  {
+    "name": "phone-drew-circle",
+    "value": {
+      "shapes": 1,
+      "handles": 3,
+      "previews": 0,
+      "marquee": 0,
+      "arrowHeads": 0
+    }
+  },
+  {
+    "name": "phone-after-select",
+    "value": {
+      "shapes": 1,
+      "handles": 3,
+      "previews": 0,
+      "marquee": 0,
+      "arrowHeads": 0
+    }
+  },
+  {
+    "name": "phone-after-marquee",
+    "value": {
+      "shapes": 1,
+      "handles": 3,
+      "previews": 0,
+      "marquee": 0,
+      "arrowHeads": 0
+    }
+  },
+  {
+    "name": "phone-after-zoom",
+    "value": {
+      "shapes": 1,
+      "handles": 3,
+      "previews": 0,
+      "marquee": 0,
+      "arrowHeads": 0
+    }
+  },
+  {
+    "name": "phone-delete-undo-redo",
+    "value": {
+      "afterDelete": {
+        "shapes": 0,
+        "handles": 0,
+        "previews": 0,
+        "marquee": 0,
+        "arrowHeads": 0
+      },
+      "afterUndo": {
+        "shapes": 1,
+        "handles": 3,
+        "previews": 0,
+        "marquee": 0,
+        "arrowHeads": 0
+      },
+      "afterRedo": {
+        "shapes": 0,
+        "handles": 0,
+        "previews": 0,
+        "marquee": 0,
+        "arrowHeads": 0
+      }
+    }
+  },
+  {
+    "name": "phone-console-errors",
+    "value": 0
+  }
+]
