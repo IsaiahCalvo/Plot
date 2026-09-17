@@ -428,13 +428,13 @@ button:disabled,
   display: none;
 }
 
+/* The one bound copy of each verb. Nobody presses these: the visible control
+   forwards to them with `element.click()`, which works on a hidden element and
+   on a hidden file input. Clipping them to a 1px sliver instead left a control
+   that every tool, and every automated walk, read as on the screen and pressable
+   when it was neither. */
 .chrome-proxies {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  pointer-events: none;
+  display: none;
 }
 
 .zoom {

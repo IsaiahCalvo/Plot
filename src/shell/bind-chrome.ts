@@ -1,4 +1,4 @@
-import { activeTool, armTool, cameraApi, historyFacts, setArrowheads, setSnap, statusFacts } from "./contracts.ts";
+import { activeTool, armTool, camera, cameraApi, historyFacts, setArrowheads, setSnap, statusFacts } from "./contracts.ts";
 import { applyBreakpointClasses, type BreakpointName } from "./layout.ts";
 import { chromeState, closeTopChromeLayer, rememberToolFace, setChromeState, type FlyoutName, type PhoneStop, type RailTab } from "./chrome-state.ts";
 import { applyZoomChoice, refreshZoomReadout } from "./zoom-control.ts";
@@ -275,9 +275,28 @@ function closeRailDrawer(): boolean {
   return false;
 }
 
+/**
+ * The desk owns the camera and publishes every move on `camera`. The readout and
+ * the status strip follow it from here, so a fit, a wheel zoom or a scroll shows
+ * the truth without the desk knowing this chrome exists. W2's request 1.
+ */
+function followCamera(): void {
+  const flag = "__plotChromeCamera";
+  const marks = window as unknown as Record<string, boolean>;
+  if (marks[flag]) {
+    return;
+  }
+  marks[flag] = true;
+  camera.onChange(() => {
+    refreshZoomReadout();
+    refreshStatusStrip();
+  });
+}
+
 export function bindAppFrame(root: ParentNode = document): void {
   bindChromeVerbs();
   bindKeys();
+  followCamera();
   applyChromeState(root);
 }
 

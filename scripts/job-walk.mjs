@@ -94,6 +94,11 @@ async function visible(page, selector) {
   return page.locator(`${selector} >> visible=true`);
 }
 
+/** Is anything matching this on the screen right now? */
+async function onScreen(page, selector) {
+  return (await page.locator(`${selector} >> visible=true`).count()) > 0;
+}
+
 async function pageScrollOk(page) {
   return page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -122,53 +127,149 @@ async function dismissDialogs(page) {
   }
 }
 
+/**
+ * Version 2's chrome keeps every verb at one address, but that address can be
+ * inside a collapsed rail, a split button's flyout, a hidden rail tab, a phone
+ * drawer or the sheet tab's context menu. This finds the control a person would
+ * press to bring the wanted hook into view, and presses it, the way he would.
+ *
+ * It marks the opener with `data-walk-open` rather than trying to build a CSS
+ * address for a `data-forward` value full of brackets and quotes.
+ */
+async function openerFor(page, selector) {
+  return page.evaluate((sel) => {
+    document.querySelectorAll("[data-walk-open]").forEach((node) => node.removeAttribute("data-walk-open"));
+    const seen = (node) => {
+      if (!(node instanceof HTMLElement)) {
+        return false;
+      }
+      const box = node.getBoundingClientRect();
+      return box.width > 0 && box.height > 0 && getComputedStyle(node).visibility !== "hidden";
+    };
+    const frame = document.querySelector("[data-app-frame]");
+    const phone = frame?.classList.contains("is-phone") === true;
+    const stopFor = (node) => {
+      const drawer = node.closest("[data-phone-drawer]")?.getAttribute("data-phone-drawer");
+      if (drawer) {
+        return drawer;
+      }
+      const region = node.closest("[data-region]")?.getAttribute("data-region");
+      return region === "left-rail" ? "stencil" : region === "right-rail" ? "layers" : region === "tool-bar" ? "tools" : null;
+    };
+    /** Every door that could stand between us and this control, nearest first. */
+    const doors = (node) => {
+      const out = [];
+      const flyout = node.closest(".popover.flyout");
+      if (flyout?.hasAttribute("hidden")) {
+        out.push({ node: flyout.parentElement?.querySelector(":scope > [data-flyout]"), action: "click" });
+      }
+      const tabMenu = node.closest(".popover.tab-menu");
+      if (tabMenu?.hasAttribute("hidden")) {
+        out.push({
+          node: document.querySelector(`[data-sheet-tab="${tabMenu.getAttribute("data-tab-menu")}"]`),
+          action: "contextmenu",
+        });
+      }
+      const pane = node.closest("[data-rail-pane]");
+      if (pane?.hasAttribute("hidden")) {
+        const name = pane.getAttribute("data-rail-pane");
+        out.push({ node: document.querySelector(`[data-rail-tab="${name}"]`), action: "click" });
+        out.push({ node: document.querySelector(`[data-rail-strip="${name}"]`), action: "click" });
+      }
+      const rail = node.closest(".rail-right, .rail-left");
+      if (rail) {
+        const side = rail.classList.contains("rail-right") ? "right" : "left";
+        if (frame?.classList.contains(side === "right" ? "is-right-closed" : "is-left-closed")) {
+          out.push({ node: rail.querySelector(`.rail-strip [data-toggle-rail="${side}"]`), action: "click" });
+        }
+      }
+      if (phone) {
+        const stop = stopFor(node);
+        if (stop !== null && frame.getAttribute("data-phone-open") !== stop) {
+          out.push({ node: document.querySelector(`.phone-bottom [data-phone-stop="${stop}"]`), action: "click" });
+        }
+      }
+      return out;
+    };
+    // A visible proxy is the verb itself, not a door to it: pressing it is the press.
+    const proxies = [...document.querySelectorAll("[data-forward]")].filter(
+      (node) => node.getAttribute("data-forward") === sel,
+    );
+    for (const proxy of proxies) {
+      if (seen(proxy)) {
+        proxy.setAttribute("data-walk-open", "1");
+        return { action: "click", isVerb: true };
+      }
+    }
+    for (const node of [...document.querySelectorAll(sel), ...proxies]) {
+      for (const door of doors(node)) {
+        if (door.node && seen(door.node)) {
+          door.node.setAttribute("data-walk-open", "1");
+          return { action: door.action, isVerb: false };
+        }
+      }
+    }
+    return null;
+  }, selector);
+}
+
+/**
+ * Press a control the way he would: if it is behind a door, open the door
+ * first. A verb reached through its visible `data-forward` proxy counts as
+ * pressed, because that proxy click is what a person's click does.
+ */
+async function clickFirst(page, selector, options = {}) {
+  await dismissDialogs(page);
+  for (let pass = 0; pass < 5; pass += 1) {
+    const here = page.locator(`${selector} >> visible=true`);
+    if ((await here.count()) > 0) {
+      const target = here.first();
+      if (await target.isDisabled()) {
+        return { ok: false, note: `disabled: ${selector}` };
+      }
+      try {
+        await target.click({ timeout: 5000, ...options });
+        await page.waitForTimeout(120);
+        return { ok: true, note: "clicked" };
+      } catch (error) {
+        return { ok: false, note: error instanceof Error ? error.message.split("\n")[0] : "click failed" };
+      }
+    }
+    const opener = await openerFor(page, selector);
+    if (!opener) {
+      return { ok: false, note: `not visible: ${selector}` };
+    }
+    const door = page.locator("[data-walk-open]").first();
+    if (await door.isDisabled().catch(() => false)) {
+      return { ok: false, note: `disabled: ${selector}` };
+    }
+    const press = opener.action === "contextmenu" ? { button: "right" } : {};
+    try {
+      await door.click({ timeout: 4000, force: true, ...press, ...(opener.isVerb ? options : {}) });
+    } catch (error) {
+      return { ok: false, note: error instanceof Error ? error.message.split("\n")[0] : "opener click failed" };
+    }
+    await page.waitForTimeout(140);
+    if (opener.isVerb) {
+      return { ok: true, note: "clicked its visible control" };
+    }
+  }
+  return { ok: false, note: `never came into view: ${selector}` };
+}
+
+/** Open a flyout, a rail pane or a phone drawer and say whether it is showing. */
 async function ensureOpen(page, toggleSelector, popoverSelector) {
   await dismissDialogs(page);
   const open = page.locator(`${popoverSelector}:not([hidden])`).first();
   if ((await open.count()) > 0 && (await open.isVisible())) {
     return true;
   }
-  const visibleToggle = page.locator(`${toggleSelector} >> visible=true`);
-  if ((await visibleToggle.count()) === 0) {
-    const more = page.locator('[data-toggle-chrome="more"] >> visible=true');
-    if ((await more.count()) > 0) {
-      await more.first().click({ force: true, timeout: 4000 });
-      await page.waitForTimeout(100);
-    }
-  }
-  const toggle = page.locator(`${toggleSelector} >> visible=true`);
-  if ((await toggle.count()) === 0) {
+  const clicked = await clickFirst(page, toggleSelector);
+  if (!clicked.ok) {
     return false;
   }
-  await toggle.first().click({ force: true, timeout: 4000 });
   await page.waitForTimeout(80);
   return (await page.locator(`${popoverSelector}:not([hidden])`).first().isVisible().catch(() => false)) === true;
-}
-
-async function clickFirst(page, selector, options = {}) {
-  const loc = page.locator(`${selector} >> visible=true`);
-  if ((await loc.count()) === 0) {
-    const more = page.locator('[data-toggle-chrome="more"] >> visible=true');
-    if ((await more.count()) > 0) {
-      await more.first().click();
-      await page.waitForTimeout(80);
-    }
-  }
-  const again = page.locator(`${selector} >> visible=true`);
-  if ((await again.count()) === 0) {
-    return { ok: false, note: `not visible: ${selector}` };
-  }
-  const target = again.first();
-  if (await target.isDisabled()) {
-    return { ok: false, note: `disabled: ${selector}` };
-  }
-  try {
-    await target.click({ timeout: 5000, ...options });
-    await page.waitForTimeout(120);
-    return { ok: true, note: "clicked" };
-  } catch (error) {
-    return { ok: false, note: error instanceof Error ? error.message.split("\n")[0] : "click failed" };
-  }
 }
 
 async function toastText(page) {
@@ -220,20 +321,87 @@ async function dragViewport(page, from, to) {
   return { ok: true, note: `drag ${Math.round(a.x)},${Math.round(a.y)} → ${Math.round(b.x)},${Math.round(b.y)}` };
 }
 
+/**
+ * Every tool is at one address in the tool bar now: either the face of its split
+ * button or a row in that button's flyout. `clickFirst` opens the flyout, or the
+ * phone's Tools drawer, on its own.
+ */
 async function pickTool(page, tool) {
-  if (tool === "select" || tool === "erase") {
-    return clickFirst(page, `[data-desk-tool="${tool}"]`);
-  }
-  const opened = await ensureOpen(page, '[data-toggle-chrome="draw"]', ".draw-popover");
-  if (!opened) {
-    return { ok: false, note: "Draw menu did not open" };
-  }
-  const picked = await clickFirst(page, `.draw-popover [data-desk-tool="${tool}"]`);
+  const picked = await clickFirst(page, `[data-desk-tool="${tool}"]`);
   await page.waitForTimeout(120);
   return picked;
 }
 
+/**
+ * §2.8 — chrome may stand on graphite, never on paper. Names whatever is
+ * currently covering the Sheet, with a 2px allowance for a shared border.
+ */
+async function coversPaper(page) {
+  return page.evaluate(() => {
+    const paper = document.querySelector(".paper");
+    if (!paper) {
+      return [];
+    }
+    const sheet = paper.getBoundingClientRect();
+    const names = [];
+    const surfaces = ".title-bar, .tool-bar, .rail, .status-strip, .phone-bottom, .phone-drawer";
+    for (const node of document.querySelectorAll(surfaces)) {
+      const box = node.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0 || getComputedStyle(node).visibility === "hidden") {
+        continue;
+      }
+      const over =
+        box.x + box.width - 2 > sheet.x &&
+        box.x + 2 < sheet.x + sheet.width &&
+        box.y + box.height - 2 > sheet.y &&
+        box.y + 2 < sheet.y + sheet.height;
+      if (over) {
+        names.push(node.className.split(" ")[0] || node.tagName.toLowerCase());
+      }
+    }
+    return names;
+  });
+}
+
+/** Put every phone drawer away, so the next press lands on the paper. */
+async function closePhoneDrawers(page) {
+  const open = await page.evaluate(() => {
+    const frame = document.querySelector("[data-app-frame]");
+    return frame?.classList.contains("is-phone") === true ? frame.getAttribute("data-phone-open") || "" : "";
+  });
+  if (open === "") {
+    return;
+  }
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(140);
+}
+
+/**
+ * The Stencil is the left rail now: collapsed to a 44px strip on a laptop, a
+ * drawer behind the Stencil stop on a phone. Both open from the same press.
+ */
+async function openStencil(page) {
+  const shown = () => onScreen(page, "[data-stencil] [data-stencil-search]");
+  if (await shown()) {
+    return true;
+  }
+  await clickFirst(page, '.rail-left .rail-strip [data-toggle-rail="left"]');
+  if (await shown()) {
+    return true;
+  }
+  await clickFirst(page, '.phone-bottom [data-phone-stop="stencil"]');
+  return shown();
+}
+
 async function openFile(page) {
+  const drawer = '.phone-drawer[data-phone-drawer="file"]';
+  if (await onScreen(page, drawer)) {
+    return true;
+  }
+  if (await onScreen(page, '.phone-bottom [data-phone-stop="file"]')) {
+    await clickFirst(page, '.phone-bottom [data-phone-stop="file"]');
+    return onScreen(page, drawer);
+  }
   return ensureOpen(page, '[data-toggle-chrome="file"]', ".file-popover");
 }
 
@@ -349,7 +517,7 @@ async function walkViewport(browser, viewport) {
     ok: fileCreate === 0,
     happened: fileCreate === 0 ? "File is Save / Rename / Issue / Open another" : "File still has Create",
   });
-  await clickFirst(page, "[data-open-another]");
+  const openAnother = await clickFirst(page, "[data-open-another]");
   await page.waitForTimeout(300);
   const plots = await page.locator("[data-open-dialog] [data-open-path]").count();
   const twoOk = plots >= 2;
@@ -361,7 +529,7 @@ async function walkViewport(browser, viewport) {
     step: "1 two PLTs",
     clicked: `Create second PLT ${nameB} then Open another`,
     ok: twoOk,
-    happened: `${plots} PLT button(s) listed`,
+    happened: `${plots} PLT button(s) listed · Open another: ${openAnother.note}`,
   });
 
   // Reopen the PLT this walk made, by name. Picking whatever is listed first
@@ -387,7 +555,12 @@ async function walkViewport(browser, viewport) {
     await page.locator("#rename").fill(renameTo);
     await page.locator("#rename-save").click();
     await page.waitForTimeout(400);
-    const renamed = (await page.locator(".file-popover .project-name").innerText().catch(() => "")) || (await toastText(page));
+    // The name is on the title bar on a laptop and in the File drawer's own
+    // field on a phone, so read whichever of the two is on the screen.
+    const shown =
+      (await page.locator(".title-project").innerText().catch(() => "")) ||
+      (await page.locator("#rename").inputValue().catch(() => ""));
+    const renamed = shown || (await toastText(page));
     record({
       viewport: viewport.name,
       step: "1 rename",
@@ -496,7 +669,12 @@ async function walkViewport(browser, viewport) {
     happened: (await toastText(page)) || (underlayPlaced ? "underlay node present" : "no underlay"),
   });
 
-  const calStart = await clickFirst(page, "[data-calibrate-start]");
+  // §2.9 — setting the Drawing Scale is desk only, and the phone says so on a
+  // disabled row rather than dropping the feature. Both answers count as pass.
+  const deskOnlyCalibrate =
+    viewport.name === "phone" &&
+    (await page.locator('.desk-only-list button:has-text("Calibrate")').count()) > 0;
+  const calStart = deskOnlyCalibrate ? { ok: false, note: "desk only on a phone" } : await clickFirst(page, "[data-calibrate-start]");
   await page.waitForTimeout(200);
   const vp = await viewportCenter(page);
   if (vp && calStart.ok) {
@@ -510,40 +688,33 @@ async function walkViewport(browser, viewport) {
       await page.waitForTimeout(400);
     }
   }
-  const scaleText = ((await page.locator("[data-scale-chip]").innerText().catch(() => "")) || "").trim();
-  const scaleOk = Boolean(scaleText) && !/None/i.test(scaleText);
+  const scaleText = ((await page.locator("[data-status-scale]").getAttribute("data-scale").catch(() => "")) || "").trim();
+  const scaleOk = deskOnlyCalibrate || (Boolean(scaleText) && !/None/i.test(scaleText));
   if (!scaleOk) {
     await shot(page, `broken-calibrate-${viewport.name}`);
   }
   record({
     viewport: viewport.name,
     step: "2 calibrate",
-    clicked: "Calibrate Drawing Scale · two points · 20'",
+    clicked: deskOnlyCalibrate ? "Calibrate is listed under Desk only" : "Calibrate Drawing Scale · two points · 20'",
     ok: scaleOk,
-    happened: scaleText || (await toastText(page)) || calStart.note,
+    happened: deskOnlyCalibrate ? "desk only, and the row says why" : scaleText || (await toastText(page)) || calStart.note,
   });
 
   // --- 3. Stencil drops at fit zoom ---
-  const stencilOpen = await clickFirst(page, '[data-toggle-chrome="stencil"]');
+  const stencilOpen = await openStencil(page);
   await page.waitForTimeout(200);
   record({
     viewport: viewport.name,
     step: "3 stencil",
     clicked: "Stencil",
-    ok: stencilOpen.ok && (await page.locator("[data-stencil]").count()) > 0,
-    happened: stencilOpen.ok ? "rail open" : stencilOpen.note,
+    ok: stencilOpen && (await onScreen(page, "[data-stencil] [data-stencil-body]")),
+    happened: stencilOpen ? "rail open" : "the Stencil rail never opened",
   });
 
   async function dropBlock(blockId, label, offset) {
-    const block = page.locator(`[data-block-id="${blockId}"]`);
-    const stencilToggle = page.locator("button.stencil-toggle[data-toggle-chrome='stencil']");
-    if ((await stencilToggle.count()) > 0) {
-      const expanded = await stencilToggle.first().getAttribute("aria-expanded");
-      if (expanded !== "true") {
-        await clickFirst(page, "button.stencil-toggle[data-toggle-chrome='stencil']");
-        await page.waitForTimeout(120);
-      }
-    }
+    await openStencil(page);
+    const block = page.locator(`[data-block-id="${blockId}"] >> visible=true`);
     if ((await block.count()) === 0) {
       return { ok: false, note: `${label} missing` };
     }
@@ -552,7 +723,7 @@ async function walkViewport(browser, viewport) {
     const placed = await clickViewport(page, offset.x, offset.y);
     await page.waitForTimeout(280);
     const toast = await toastText(page);
-    const unplaced = await page.locator(".unplaced-list .unplaced-link").allInnerTexts();
+    const unplaced = await page.locator(".unplaced-link").allInnerTexts();
     const accidental = unplaced.some((name) => name.startsWith(label) || name.startsWith(`${label}-`));
     const onPlan = (await page.locator(`[data-device-id][data-block-id="${blockId}"]`).count()) > 0;
     return {
@@ -598,17 +769,18 @@ async function walkViewport(browser, viewport) {
     happened: extra.note,
   });
 
-  const stencilToggle = page.locator("button.stencil-toggle[data-toggle-chrome='stencil']");
-  if ((await stencilToggle.count()) > 0) {
-    const expanded = await stencilToggle.first().getAttribute("aria-expanded");
-    if (expanded !== "true") {
-      await clickFirst(page, "button.stencil-toggle[data-toggle-chrome='stencil']");
-    }
+  await openStencil(page);
+  const unplacedBefore = await page.locator(".unplaced-link").count();
+  // §2.4 — an Unplaced Device comes from right-clicking the tile, not a menu bar.
+  const wapTile = page.locator('[data-block-id="block-wap"] >> visible=true');
+  let unplacedWap = { ok: false, note: "WAP tile missing" };
+  if ((await wapTile.count()) > 0) {
+    await wapTile.first().click({ button: "right" });
+    await page.waitForTimeout(160);
+    unplacedWap = await clickFirst(page, '[data-unplaced-block="block-wap"]');
   }
-  const unplacedBefore = await page.locator(".unplaced-list .unplaced-link").count();
-  const unplacedWap = await clickFirst(page, '[data-unplaced-block="block-wap"]');
   await page.waitForTimeout(300);
-  const unplacedAfter = await page.locator(".unplaced-list .unplaced-link").count();
+  const unplacedAfter = await page.locator(".unplaced-link").count();
   if (unplacedAfter <= unplacedBefore) {
     await shot(page, `broken-unplaced-${viewport.name}`);
   }
@@ -655,10 +827,6 @@ async function walkViewport(browser, viewport) {
 
   // --- 4. Notes, Markers, Layers, Select, Group, erase, Delete ---
   const notesBtn = await clickFirst(page, "[data-add-notes]");
-  if (!notesBtn.ok) {
-    await ensureOpen(page, '[data-toggle-chrome="notes"]', ".notes-popover");
-    await clickFirst(page, "[data-add-notes]");
-  }
   await page.waitForTimeout(300);
   const notesOn = (await page.locator("[data-notes-frame]").count()) > 0 || /Notes/i.test(await toastText(page));
   record({
@@ -669,9 +837,11 @@ async function walkViewport(browser, viewport) {
     happened: (await toastText(page)) || notesBtn.note,
   });
 
-  await ensureOpen(page, '[data-toggle-chrome="notes"]', ".notes-popover");
   await clickFirst(page, "[data-place-marker]");
   await page.waitForTimeout(120);
+  // §2.8 — a drawer may cover graphite but never the paper, so the Marker's own
+  // spot on the Sheet has to be reachable with that drawer standing open.
+  await closePhoneDrawers(page);
   const markerDrop = await clickViewport(page, -50, 20);
   await page.waitForTimeout(300);
   const markerOk = (await page.locator("[data-marker-id]").count()) > 0;
@@ -686,7 +856,6 @@ async function walkViewport(browser, viewport) {
     happened: (await toastText(page)) || markerDrop.note,
   });
 
-  await ensureOpen(page, '[data-toggle-chrome="layers"]', ".layers-palette");
   const hideCam = await clickFirst(page, '[data-layer-hide="layer-cameras"]');
   await page.waitForTimeout(200);
   const hidden = await page.locator('[data-layer-hide="layer-cameras"]').getAttribute("aria-pressed");
@@ -779,16 +948,18 @@ async function walkViewport(browser, viewport) {
   }
 
   // --- 5. Draw every tool + Shift 15° ---
+  // A Line, an Arrow, a Rectangle, a Cloud, a Circle and a Text box are one drag
+  // now, the way Survey draws them. Polyline, Arc and Callout are still clicks.
   const tools = [
-    { id: "line", clicks: 2 },
+    { id: "line", drag: true },
     { id: "polyline", clicks: 3, enter: true },
-    { id: "rectangle", clicks: 2 },
-    { id: "circle", clicks: 2 },
+    { id: "rectangle", drag: true },
+    { id: "circle", drag: true },
     { id: "arc", clicks: 3 },
-    { id: "arrow", clicks: 2 },
-    { id: "cloud", clicks: 2 },
+    { id: "arrow", drag: true },
+    { id: "cloud", drag: true },
     { id: "callout", clicks: 3, text: true },
-    { id: "text", clicks: 2, text: true },
+    { id: "text", drag: true, text: true },
   ];
   let drawIndex = 0;
   for (const tool of tools) {
@@ -799,8 +970,13 @@ async function walkViewport(browser, viewport) {
       { x: 20 + drawIndex * 6, y: 18 + drawIndex * 4 },
       { x: 50 + drawIndex * 4, y: -8 },
     ];
-    for (let i = 0; i < tool.clicks; i += 1) {
-      await clickViewport(page, offsets[i].x, offsets[i].y);
+    await closePhoneDrawers(page);
+    if (tool.drag) {
+      await dragViewport(page, offsets[0], offsets[1]);
+    } else {
+      for (let i = 0; i < tool.clicks; i += 1) {
+        await clickViewport(page, offsets[i].x, offsets[i].y);
+      }
     }
     if (tool.enter) {
       await page.keyboard.press("Enter");
@@ -853,10 +1029,12 @@ async function walkViewport(browser, viewport) {
   let snapOk = false;
   let snapNote = "could not measure";
   if (snapCenter && linePick.ok) {
-    await page.mouse.click(snapCenter.x - 40, snapCenter.y + 30);
-    await page.waitForTimeout(80);
+    await closePhoneDrawers(page);
     await page.keyboard.down("Shift");
-    await page.mouse.click(snapCenter.x + 50, snapCenter.y + 42);
+    await page.mouse.move(snapCenter.x - 40, snapCenter.y + 30);
+    await page.mouse.down();
+    await page.mouse.move(snapCenter.x + 50, snapCenter.y + 42, { steps: 8 });
+    await page.mouse.up();
     await page.keyboard.up("Shift");
     await page.waitForTimeout(280);
     snapNote = (await toastText(page)) || "line committed with Shift";
@@ -912,19 +1090,7 @@ async function walkViewport(browser, viewport) {
 
   const openSched = async (kind, label) => {
     await dismissDialogs(page);
-    await ensureOpen(page, '[data-toggle-chrome="schedules"]', ".schedules-popover");
-    const btn = page.locator(`.schedules-popover:not([hidden]) [data-open-schedule="${kind}"]`);
-    let click = { ok: false, note: `not visible: ${kind}` };
-    if ((await btn.count()) > 0) {
-      try {
-        await btn.first().click({ force: true, timeout: 4000 });
-        click = { ok: true, note: "clicked" };
-      } catch (error) {
-        click = { ok: false, note: error instanceof Error ? error.message.split("\n")[0] : "click failed" };
-      }
-    } else {
-      click = await clickFirst(page, `[data-open-schedule="${kind}"]`);
-    }
+    const click = await clickFirst(page, `[data-open-schedule="${kind}"]`);
     await page.waitForTimeout(300);
     const dock = await page.locator(`[data-schedule="${kind}"]`).count();
     record({
@@ -1054,15 +1220,13 @@ async function walkViewport(browser, viewport) {
   });
 
   await assertNoPageScroll(page, viewport.name, "7 after walk");
-  const hud = await page.locator(".sheet-tools").boundingBox();
-  const tabs = await page.locator(".sheet-tabs").boundingBox();
-  const overlap = hud && tabs && !(hud.y + hud.height <= tabs.y || tabs.y + tabs.height <= hud.y || hud.x + hud.width <= tabs.x || tabs.x + tabs.width <= hud.x);
+  const covering = await coversPaper(page);
   record({
     viewport: viewport.name,
     step: "7 overlap",
-    clicked: "HUD vs sheet tabs",
-    ok: !overlap,
-    happened: overlap ? "HUD overlaps sheet tabs" : "no HUD/tab overlap",
+    clicked: "chrome vs paper",
+    ok: covering.length === 0,
+    happened: covering.length === 0 ? "no chrome stands on the paper" : `covers the paper: ${covering.join(", ")}`,
   });
   await shot(page, `walk-end-${viewport.name}`);
   } catch (error) {
@@ -1085,7 +1249,9 @@ async function main() {
   BASE = server.baseUrl;
   const browser = await chromium.launch({ headless: true });
   try {
-    for (const viewport of VIEWPORTS) {
+    // PLOT_WALK_ONLY=desktop walks one width while a step is being fixed.
+    const only = process.env.PLOT_WALK_ONLY?.trim();
+    for (const viewport of VIEWPORTS.filter((item) => !only || item.name === only)) {
       await walkViewport(browser, viewport);
     }
   } finally {

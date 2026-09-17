@@ -78,6 +78,12 @@ type CalibrateSession = {
 const cameras = new Map<string, DeskCamera>();
 let calibrateSession: CalibrateSession | null = null;
 
+/**
+ * How much of the desk an open rail or drawer is standing on. W1's chrome
+ * measures it and fires `plot:desk-inset`; the camera fits to what is left. §2.8.
+ */
+let deskInset = { left: 0, right: 0, bottom: 0 };
+
 /** W3's gesture routers put their move and release handlers on `window`. */
 let gestureTeardowns: (() => void)[] = [];
 
@@ -343,6 +349,8 @@ export function bindDesk(input: {
   const railMount = input.root.querySelector<HTMLElement>("[data-scroll-rails]");
   const deskSpace = desk.querySelector<HTMLElement>(".desk-space");
   let bars: ScrollbarHandle | null = null;
+  /** True once this desk has been measured and the camera put on it. */
+  let started = false;
   let spaceHeld = false;
   let panning = false;
   let panX = 0;
@@ -424,8 +432,10 @@ export function bindDesk(input: {
   };
 
   const fitBox = (box: { x: number; y: number; w: number; h: number } | null): void => {
-    const viewW = desk.clientWidth;
-    const viewH = desk.clientHeight;
+    // §2.8 — an open drawer stands on the desk without shrinking it, so the fit
+    // works against the part of the desk he can still see. W1 publishes how much.
+    const viewW = desk.clientWidth - deskInset.left - deskInset.right;
+    const viewH = desk.clientHeight - deskInset.bottom;
     const contentW = (box ? box.w : sheet.template.paper.widthIn) * PX_PER_IN;
     const contentH = (box ? box.h : sheet.template.paper.heightIn) * PX_PER_IN;
     const phone = typeof window !== "undefined" && window.innerWidth <= TOOL_OVERFLOW_MAX_WIDTH;
@@ -446,7 +456,7 @@ export function bindDesk(input: {
       contentHeight: box ? box.h * PX_PER_IN * zoom : slotH,
       viewWidth: viewW,
       viewHeight: viewH,
-      originX: placed.x + (box ? box.x * PX_PER_IN * zoom : 0),
+      originX: placed.x + (box ? box.x * PX_PER_IN * zoom : 0) - deskInset.left,
       originY: placed.y + (box ? box.y * PX_PER_IN * zoom : 0),
     });
     camera = { zoom, scrollLeft: centered.scrollLeft, scrollTop: centered.scrollTop, fitted: box === null };
@@ -521,6 +531,13 @@ export function bindDesk(input: {
       zoomAbout(choice === "actual" ? 1 : choice);
     },
     refit() {
+      // The desk is measured and fitted on the first frame it has a size. A
+      // drawer or an observer that fires before then must not write a camera:
+      // that would store 100% for a Sheet nobody has looked at yet, and the
+      // first fit would then be skipped as though he had chosen that zoom.
+      if (!started) {
+        return;
+      }
       // §2.8 — a drawer or a resize re-fits only if he was at Fit sheet. At an
       // explicit zoom the sheet does not move, because he chose that zoom.
       if (camera.fitted) {
@@ -548,6 +565,7 @@ export function bindDesk(input: {
       requestAnimationFrame(startCamera);
       return;
     }
+    started = true;
     if (railMount) {
       bars = bindScrollbars({ desk, mount: railMount, content: deskSpace });
     }
@@ -556,6 +574,11 @@ export function bindDesk(input: {
     if (!cameras.has(sheet.id)) {
       fitSheet();
     } else {
+      // A repaint can bind a second desk before this one is ready, and both wait
+      // on the same frame. Read the stored camera now rather than trusting the
+      // snapshot taken at bind time, or the older snapshot — still at 100% — lands
+      // last and throws away the Fit sheet the first one just worked out.
+      camera = cameraFor(sheet.id);
       applyCamera();
     }
     // Every re-render hands us a fresh, unscrolled `.desk`. His camera is back on
@@ -586,6 +609,16 @@ export function bindDesk(input: {
     }
   };
   requestAnimationFrame(startCamera);
+
+  // §2.8 — a rail or a drawer opening or closing changes how much desk he can
+  // see. Fit sheet fits the smaller box; an explicit zoom is left alone, because
+  // he chose it, and `refit` is the one that knows the difference.
+  const frame = input.root.closest<HTMLElement>("[data-app-frame]") ?? input.root;
+  frame.addEventListener("plot:desk-inset", (event) => {
+    const detail = (event as CustomEvent<{ left?: number; right?: number; bottom?: number }>).detail ?? {};
+    deskInset = { left: detail.left ?? 0, right: detail.right ?? 0, bottom: detail.bottom ?? 0 };
+    api.refit();
+  });
 
   if (typeof ResizeObserver === "function") {
     // AUDIT SC-8 — the window used to leave the sheet at a 5x fragment.
