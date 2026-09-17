@@ -30,7 +30,7 @@ import { paperSvg, titleBlockEditFields, titleStripHtml, viewportBoxInches, type
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
 import { titleBlockCameraPolicy } from "./title-block-camera.ts";
 export { underlayPaintKey } from "./underlay-paint-key.ts";
-export { stashUnderlayGraphic } from "./desk-tools.ts";
+export { stashUnderlayGraphic } from "./desk-underlay.ts";
 
 export type DeskCamera = {
   zoom: number;
