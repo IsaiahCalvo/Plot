@@ -498,6 +498,14 @@ export function bindDesk(input: {
   cameraApi.provide(api);
   showScrollbars.provide(flash);
 
+  const trackScroll = (): void => {
+    desk.addEventListener("scroll", () => {
+      camera = { ...camera, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop };
+      rememberCamera(sheet.id, camera);
+      publish();
+    });
+  };
+
   const startCamera = (): void => {
     const ready = desk.clientWidth > 40 && desk.clientHeight > 40 && paperSlot.offsetLeft + paperSlot.offsetTop > 0;
     if (!ready) {
@@ -514,6 +522,10 @@ export function bindDesk(input: {
     } else {
       applyCamera();
     }
+    // Every re-render hands us a fresh, unscrolled `.desk`. His camera is back on
+    // it before we start listening, so the browser pulling a freshly painted
+    // input into view is never mistaken for a scroll he asked for.
+    trackScroll();
     const wantMarkerPlace = Boolean(input.pendingMarkerNoteId);
     const changed = lastBoundFocus?.sheetId !== sheet.id || lastBoundFocus?.focus !== input.focus;
     const pendingChanged = lastBoundFocus?.pendingMarker !== wantMarkerPlace;
@@ -523,11 +535,12 @@ export function bindDesk(input: {
       // reveal, not a re-fit: the zoom he chose is untouched.
       const view = viewportBoxInches(sheet);
       reveal({ xIn: view.x, yIn: view.y, wIn: view.w, hIn: view.h });
-      return;
     }
     if (changed && input.focus === "titleBlock" && titleBlockCameraPolicy() !== "hold") {
-      // W4's switch. Even the pre-`hold` path only scrolls the strip into view by
-      // the minimum, so entering Title block mode never re-fits.
+      // W4's switch. `hold` means the camera does not move at all, which is what
+      // §6.2 asks for. Even the other value only scrolls the strip into view by
+      // the minimum: entering Title block mode never refits, so the zoom he
+      // chose survives either way. AUDIT TB-2, TB-3.
       reveal({
         xIn: sheet.template.paper.widthIn - STRIP_RIGHT_IN - STRIP_HEIGHT_IN,
         yIn: STRIP_INSET_Y_IN,
@@ -538,20 +551,23 @@ export function bindDesk(input: {
   };
   requestAnimationFrame(startCamera);
 
-  desk.addEventListener("scroll", () => {
-    camera = { ...camera, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop };
-    rememberCamera(sheet.id, camera);
-    publish();
-  });
-
   if (typeof ResizeObserver === "function") {
     // AUDIT SC-8 — the window used to leave the sheet at a 5x fragment.
+    // A ResizeObserver always fires once when it starts observing, and every
+    // re-render starts a new one. Refitting on that first call would throw away
+    // the scroll position on every keystroke, so only a real size change counts.
+    let seen: { width: number; height: number } | null = { width: desk.clientWidth, height: desk.clientHeight };
     const observer = new ResizeObserver(() => {
       if (!desk.isConnected) {
         observer.disconnect();
         return;
       }
-      api.refit();
+      const size = { width: desk.clientWidth, height: desk.clientHeight };
+      const changed = !seen || seen.width !== size.width || seen.height !== size.height;
+      seen = size;
+      if (changed) {
+        api.refit();
+      }
     });
     observer.observe(desk);
   }
