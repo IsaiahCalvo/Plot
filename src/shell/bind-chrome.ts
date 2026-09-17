@@ -1,0 +1,428 @@
+import { activeTool, armTool, cameraApi, statusFacts } from "./contracts.ts";
+import { applyBreakpointClasses, regionElement, type BreakpointName } from "./layout.ts";
+import { chromeState, closeTopChromeLayer, rememberToolFace, setChromeState, type FlyoutName, type PhoneStop, type RailTab } from "./chrome-state.ts";
+import { adoptHistoryFromEntry, historyFacts } from "./history-slot.ts";
+import { applyZoomChoice, refreshZoomReadout } from "./zoom-control.ts";
+import { refreshStatusStrip } from "./status-strip.ts";
+
+/**
+ * Everything the chrome listens to, plus the one function that puts W1's own
+ * state back on the DOM after `main.ts` repaints `#app`.
+ *
+ * `main.ts` binds its own `data-*` verbs and then calls `layoutSheetChrome`,
+ * which calls `bindAppFrame`. Nothing here duplicates a listener `main.ts`,
+ * `desk.ts` or `stencil.ts` already owns: where a verb needs a second address,
+ * the visible control carries `data-forward` and clicks the one bound element.
+ */
+
+/**
+ * One click listener for the whole chrome, installed once on the document.
+ *
+ * It used to be a listener per control, re-attached after every repaint, and
+ * that lost a click: `main.ts` can repaint between the moment he presses and the
+ * moment the browser dispatches, and the fresh button had no listener yet. A
+ * delegated listener cannot miss, because it is bound to the document, not to a
+ * button that gets thrown away.
+ */
+function bindChromeVerbs(): void {
+  const flag = "__plotChromeVerbs";
+  const marks = window as unknown as Record<string, boolean>;
+  if (marks[flag]) {
+    return;
+  }
+  marks[flag] = true;
+  document.addEventListener("pointerdown", keepPressesOffTheDesk, true);
+  document.addEventListener("mousedown", keepPressesOffTheDesk, true);
+  document.addEventListener("click", onChromeClick);
+  document.addEventListener("contextmenu", onChromeContextMenu);
+}
+
+/** Every surface that is chrome, not paper. A press on one of these is not a desk press. */
+const CHROME_SURFACES =
+  ".title-bar, .tool-bar, .rail, .status-strip, .phone-bottom, .phone-drawer, .popover, .flyout, .dialog, .toast";
+
+/**
+ * A press on the chrome must not reach the desk. `desk.ts` treats a stray press
+ * as a click on the paper and clears the selection, which repaints `#app`
+ * between his mousedown and his mouseup — and a press that straddles a repaint
+ * fires no `click` at all, so the button he pressed does nothing. Request 8 asks
+ * W2 for the bail list; stopping the press here holds until then.
+ */
+function keepPressesOffTheDesk(event: Event): void {
+  const from = event.target instanceof Element ? event.target : null;
+  if (from?.closest(CHROME_SURFACES)) {
+    event.stopPropagation();
+  }
+}
+
+function onChromeClick(event: MouseEvent): void {
+  const from = event.target instanceof Element ? event.target : null;
+  if (!from) {
+    return;
+  }
+  const hit = <T extends HTMLElement>(selector: string): T | null => from.closest<T>(selector);
+
+  const forward = hit("[data-forward]");
+  if (forward) {
+    const target = forward.dataset.forward ? document.querySelector<HTMLElement>(forward.dataset.forward) : null;
+    if (target && !(target as HTMLButtonElement).disabled) {
+      event.preventDefault();
+      target.click();
+    }
+    return;
+  }
+
+  const rail = hit("[data-toggle-rail]");
+  if (rail) {
+    const side = rail.dataset.toggleRail;
+    setChromeState(side === "left" ? { leftRailOpen: !chromeState().leftRailOpen } : { rightRailOpen: !chromeState().rightRailOpen });
+    applyChromeState();
+    return;
+  }
+
+  const tabButton = hit("[data-rail-tab], [data-rail-strip]");
+  if (tabButton) {
+    const tab = (tabButton.dataset.railTab ?? tabButton.dataset.railStrip) as RailTab | undefined;
+    if (tab) {
+      setChromeState({ railTab: tab, rightRailOpen: true });
+      applyChromeState();
+    }
+    return;
+  }
+
+  const flyout = hit("[data-flyout]");
+  if (flyout) {
+    event.stopPropagation();
+    const name = flyout.dataset.flyout as FlyoutName | undefined;
+    setChromeState({ flyout: chromeState().flyout === name ? null : (name ?? null) });
+    applyChromeState();
+    return;
+  }
+
+  const stop = hit("[data-phone-stop]");
+  if (stop) {
+    openPhoneStop(stop.dataset.phoneStop as PhoneStop | undefined);
+    return;
+  }
+
+  const zoomStep = hit("[data-zoom-step]");
+  if (zoomStep) {
+    cameraApi.peek()?.step(zoomStep.dataset.zoomStep === "1" ? 1 : -1);
+    refreshZoomReadout();
+    return;
+  }
+
+  const zoomChoice = hit("[data-zoom-choice]");
+  if (zoomChoice) {
+    applyZoomChoice(zoomChoice.dataset.zoomChoice ?? "");
+    setChromeState({ flyout: null });
+    applyChromeState();
+    refreshZoomReadout();
+    return;
+  }
+
+  const history = hit("[data-history]");
+  if (history) {
+    if (historyFacts.peek()) {
+      const redo = history.dataset.history === "redo";
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, shiftKey: redo, bubbles: true }));
+    }
+    return;
+  }
+
+  if (hit("[data-snap-toggle]")) {
+    const next = !statusFacts.get().snapOn;
+    statusFacts.set({ ...statusFacts.get(), snapOn: next });
+    refreshStatusStrip();
+    document.querySelectorAll<HTMLElement>("[data-snap-toggle]").forEach((node) => {
+      node.setAttribute("title", `Snap ${next ? "on" : "off"} · hold Shift to constrain to 15°`);
+    });
+    return;
+  }
+
+  if (hit("[data-lasso]")) {
+    armTool.peek()?.("select");
+    activeTool.set("select");
+    return;
+  }
+
+  const category = hit("[data-strip-category]");
+  if (category) {
+    // §2.8 — at 768 the Stencil is a strip of initials. Pressing one opens the
+    // rail on that category, which is the flyout the spec asks for made of the
+    // rail itself rather than a second list to keep in step.
+    setChromeState({ leftRailOpen: true });
+    applyChromeState();
+    const id = category.dataset.stripCategory ?? "";
+    document
+      .querySelector(`[data-category="${CSS.escape(id)}"]`)
+      ?.scrollIntoView({ block: "start", behavior: "auto" });
+    return;
+  }
+
+  if (hit("[data-focus-stencil]")) {
+    setChromeState({ leftRailOpen: true });
+    applyChromeState();
+    document.querySelector<HTMLInputElement>("[data-stencil-search]")?.focus();
+    return;
+  }
+
+  const face = hit("[data-face]");
+  if (face) {
+    rememberToolFace(face.dataset.deskTool ?? "");
+    setChromeState({ flyout: null });
+    applyChromeState();
+  }
+}
+
+function openPhoneStop(stop: PhoneStop | undefined): void {
+  if (!stop) {
+    return;
+  }
+  setChromeState({ phoneStop: chromeState().phoneStop === stop ? null : stop });
+  applyChromeState();
+}
+
+function onChromeContextMenu(event: MouseEvent): void {
+  const from = event.target instanceof Element ? event.target : null;
+  const tab = from?.closest<HTMLElement>("[data-sheet-tab]");
+  if (!tab) {
+    return;
+  }
+  event.preventDefault();
+  const id = tab.dataset.sheetTab ?? null;
+  setChromeState({ tabMenuSheetId: id });
+  // The menu is rendered for the open Sheet, and Duplicate and Floor act on it.
+  // So right-clicking another tab opens that Sheet first, then its menu.
+  if (id !== null && tab.getAttribute("aria-current") !== "true") {
+    tab.click();
+  }
+  applyChromeState();
+}
+
+/** F7, F8 and Esc. §5's chrome rows, and nothing that `main.ts` already owns. */
+function bindKeys(): void {
+  const flag = "__plotChromeKeys";
+  if ((window as unknown as Record<string, boolean>)[flag]) {
+    return;
+  }
+  (window as unknown as Record<string, boolean>)[flag] = true;
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      const inField = event.target instanceof HTMLElement && event.target.closest("input, textarea, select") !== null;
+      if (event.key === "F7") {
+        event.preventDefault();
+        setChromeState({ leftRailOpen: !chromeState().leftRailOpen });
+        applyChromeState();
+        return;
+      }
+      if (event.key === "F8") {
+        event.preventDefault();
+        setChromeState({ rightRailOpen: !chromeState().rightRailOpen });
+        applyChromeState();
+        return;
+      }
+      if (event.key === "/" && !inField) {
+        event.preventDefault();
+        setChromeState({ leftRailOpen: true });
+        applyChromeState();
+        document.querySelector<HTMLInputElement>("[data-stencil-search]")?.focus();
+        return;
+      }
+      if (event.key === "Escape" && (closeTopChromeLayer() || closeRailDrawer())) {
+        event.stopPropagation();
+        applyChromeState();
+      }
+    },
+    true,
+  );
+  window.addEventListener("click", (event) => {
+    const node = event.target instanceof Element ? event.target : null;
+    if (chromeState().flyout === null && chromeState().tabMenuSheetId === null) {
+      return;
+    }
+    if (node?.closest("[data-flyout], .flyout, .tab-menu, [data-sheet-tab]")) {
+      return;
+    }
+    setChromeState({ flyout: null, tabMenuSheetId: null });
+    applyChromeState();
+  });
+}
+
+/**
+ * §2.8 — at 1024 and 768 a rail that is open is a drawer standing over the desk,
+ * and `Esc` closes it. At 1280 and up a rail is part of the frame, so `Esc` there
+ * leaves it alone: nothing is covering his paper.
+ */
+function closeRailDrawer(): boolean {
+  const width = typeof window === "undefined" ? 1440 : window.innerWidth;
+  if (width >= 1280) {
+    return false;
+  }
+  const state = chromeState();
+  if (state.rightRailOpen) {
+    setChromeState({ rightRailOpen: false });
+    return true;
+  }
+  if (width < 1024 && state.leftRailOpen) {
+    setChromeState({ leftRailOpen: false });
+    return true;
+  }
+  return false;
+}
+
+export function bindAppFrame(root: ParentNode = document): void {
+  adoptHistoryFromEntry();
+  bindChromeVerbs();
+  bindKeys();
+  applyChromeState(root);
+}
+
+/**
+ * `main.ts` repaints all of `#app`, so the fresh DOM knows nothing about which
+ * rail he collapsed or which tab he had open. This puts it back, and it is the
+ * only place that writes those classes.
+ */
+export function applyChromeState(root: ParentNode = document): void {
+  const frame = root.querySelector<HTMLElement>("[data-app-frame]");
+  if (!frame) {
+    return;
+  }
+  const width = typeof window === "undefined" ? 1440 : window.innerWidth;
+  const breakpoint = applyBreakpointClasses(frame, width);
+  if (breakpoint !== "phone" && chromeState().phoneStop !== null) {
+    setChromeState({ phoneStop: null });
+  }
+  applyBreakpointDefaults(breakpoint);
+  const state = chromeState();
+
+  adoptStencilRail(frame);
+  adoptRenameForm(frame, breakpoint);
+  frame.classList.toggle("is-left-closed", !state.leftRailOpen);
+  frame.classList.toggle("is-right-closed", !state.rightRailOpen);
+  frame.dataset.phoneOpen = state.phoneStop ?? "";
+
+  frame.querySelectorAll<HTMLElement>("[data-flyout]").forEach((button) => {
+    const name = button.dataset.flyout;
+    const open = name !== undefined && name === state.flyout;
+    button.setAttribute("aria-expanded", String(open));
+    const popover = button.parentElement?.querySelector<HTMLElement>(":scope > .flyout");
+    if (popover) {
+      popover.hidden = !open;
+    }
+  });
+  const tabMenu = frame.querySelector<HTMLElement>("[data-tab-menu]");
+  if (tabMenu) {
+    tabMenu.hidden = tabMenu.dataset.tabMenu !== state.tabMenuSheetId;
+  }
+
+  frame.querySelectorAll<HTMLElement>("[data-rail-pane]").forEach((pane) => {
+    pane.hidden = pane.dataset.railPane !== state.railTab;
+  });
+  frame.querySelectorAll<HTMLElement>("[data-rail-tab]").forEach((tab) => {
+    tab.setAttribute("aria-selected", String(tab.dataset.railTab === state.railTab));
+  });
+  frame.querySelectorAll<HTMLElement>("[data-rail-strip]").forEach((tab) => {
+    tab.setAttribute("aria-pressed", String(tab.dataset.railStrip === state.railTab));
+  });
+
+  mirrorForwardedDisabled(frame);
+  publishDeskInset(frame, breakpoint, state.leftRailOpen, state.rightRailOpen);
+  refreshZoomReadout(frame);
+  refreshStatusStrip(frame);
+}
+
+/**
+ * §2.8 — a drawer covers graphite, never paper, and the camera re-fits to the
+ * desk it can still see. W1 cannot fit the camera, so it publishes how much of
+ * the desk a drawer is standing on: a CSS variable for anything that wants to
+ * pad, and one event for W2's camera. Request 7 in the integration list.
+ */
+function publishDeskInset(
+  frame: HTMLElement,
+  breakpoint: BreakpointName,
+  leftOpen: boolean,
+  rightOpen: boolean,
+): void {
+  const drawer = 288;
+  const right = (breakpoint === "medium" || breakpoint === "narrow") && rightOpen ? drawer : 0;
+  const left = breakpoint === "narrow" && leftOpen ? drawer : 0;
+  const same = frame.dataset.deskInset === `${left},${right}`;
+  frame.dataset.deskInset = `${left},${right}`;
+  frame.style.setProperty("--desk-inset-left", `${left}px`);
+  frame.style.setProperty("--desk-inset-right", `${right}px`);
+  if (!same) {
+    frame.dispatchEvent(new CustomEvent("plot:desk-inset", { detail: { left, right }, bubbles: true }));
+  }
+}
+
+let lastBreakpoint: BreakpointName | null = null;
+
+/**
+ * §2.8 — the rails collapse before the desk does. Crossing a breakpoint sets
+ * each rail to that width's default; inside a width, his own F7 and F8 stand.
+ */
+function applyBreakpointDefaults(breakpoint: BreakpointName): void {
+  if (breakpoint === lastBreakpoint) {
+    return;
+  }
+  lastBreakpoint = breakpoint;
+  if (breakpoint === "wide") {
+    setChromeState({ leftRailOpen: true, rightRailOpen: true });
+    return;
+  }
+  if (breakpoint === "medium") {
+    setChromeState({ leftRailOpen: true, rightRailOpen: false });
+    return;
+  }
+  setChromeState({ leftRailOpen: false, rightRailOpen: false });
+}
+
+/**
+ * `main.ts` still emits the Stencil as a sibling of the frame. Moving the one
+ * element keeps every listener `stencil.ts` bound a moment ago, where a second
+ * render would have dropped them. See `docs/ui/integration-requests/w1.md`.
+ */
+function adoptStencilRail(frame: HTMLElement): void {
+  const slot = regionElement("left-rail", frame);
+  const rail = frame.ownerDocument.querySelector<HTMLElement>("[data-stencil]");
+  if (!slot || !rail || rail.parentElement === slot) {
+    return;
+  }
+  slot.append(rail);
+}
+
+/**
+ * Renaming needs a text field, and the phone has no File popover to hold one.
+ * The form moves into the File drawer rather than being rendered twice, so there
+ * is still one `#rename` input and `main.ts` still binds it.
+ */
+function adoptRenameForm(frame: HTMLElement, breakpoint: BreakpointName): void {
+  if (breakpoint !== "phone") {
+    return;
+  }
+  const slot = frame.querySelector<HTMLElement>("[data-rename-slot]");
+  const form = frame.ownerDocument.querySelector<HTMLElement>("#rename-form");
+  if (!slot || !form || form.parentElement === slot) {
+    return;
+  }
+  slot.append(form);
+}
+
+/**
+ * A control that forwards to a disabled verb has to look disabled too, or the
+ * tooltip is the only thing telling the truth. §4.4.
+ */
+function mirrorForwardedDisabled(frame: HTMLElement): void {
+  frame.querySelectorAll<HTMLElement>("[data-forward]").forEach((node) => {
+    const selector = node.dataset.forward;
+    const target = selector ? frame.ownerDocument.querySelector<HTMLElement>(selector) : null;
+    const off = target === null || (target as HTMLButtonElement).disabled === true;
+    if (node instanceof HTMLButtonElement) {
+      node.disabled = off;
+    } else {
+      node.setAttribute("aria-disabled", String(off));
+    }
+  });
+}

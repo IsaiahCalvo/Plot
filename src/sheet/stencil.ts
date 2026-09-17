@@ -5,11 +5,23 @@ import { allSheets, viewportBoxInches } from "../document/sheet.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { clientRectOf, placeInchesFromClient, stencilDropTarget } from "./drop-hit.ts";
 import { figureSvg } from "./figures.ts";
+import { icon } from "../shell/icons.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
+/**
+ * §2.4 — the 248px left rail. It is the Stencil and nothing else: a header, a
+ * search field, category groups of two-up Block tiles, and an `Unplaced (n)`
+ * section pinned to the foot.
+ *
+ * Three version 1 failures are closed here. It was a dark overlay covering the
+ * plan it is meant to be dropped onto (CH-7). Every tile carried its own
+ * `Unplaced` button, nine identical outline buttons in a 208px column (CH-13,
+ * item 44) — creating one is now right-click a tile. And every non-IP category
+ * printed a grey `Not IP` chip, a fact only interesting when true (CH-14).
+ */
 export function renderStencilHtml(input: {
   document: PlotDocument;
   pendingBlockId: string | null;
@@ -22,47 +34,54 @@ export function renderStencilHtml(input: {
   const soloHtml =
     solo.length === 0
       ? ""
-      : `<section class="stencil-cat">
-          <h3>Solo Blocks</h3>
-          <div class="stencil-blocks">${solo.map((block) => blockHtml(input.document, block, input.pendingBlockId)).join("")}</div>
-        </section>`;
+      : `<h3 class="cat-head">Solo Blocks</h3>
+        <div class="tiles">${solo.map((block) => blockHtml(input.document, block, input.pendingBlockId)).join("")}</div>`;
   const unplaced = unplacedDevices(input.document.devices);
-  const unplacedItems =
-    unplaced.length === 0
-      ? `<li class="empty-note">None yet</li>`
-      : unplaced
-          .map((device) => {
-            const current = device.id === input.selectedDeviceId ? "true" : "false";
-            return `<li>
-              <button type="button" class="unplaced-link" data-select-device="${escapeAttr(device.id)}" aria-current="${current}">${escapeAttr(device.name)}</button>
-              <button type="button" class="secondary" data-delete-device="${escapeAttr(device.id)}">Delete</button>
-            </li>`;
-          })
-          .join("");
+  const unplacedItems = unplaced
+    .map((device) => {
+      const current = device.id === input.selectedDeviceId ? "true" : "false";
+      const block = input.document.stencil.blocks.find((item) => item.id === device.blockId);
+      return `<div class="unplaced-row">
+          <button type="button" class="unplaced-link num" data-select-device="${escapeAttr(device.id)}" aria-current="${current}">${escapeAttr(device.name)}</button>
+          <span class="unplaced-kind">${escapeAttr(block?.name ?? "")}</span>
+          <button type="button" class="row-toggle" data-delete-device="${escapeAttr(device.id)}" aria-label="Delete ${escapeAttr(device.name)}" title="Delete ${escapeAttr(device.name)}">${icon("trash", 14)}</button>
+        </div>`;
+    })
+    .join("");
   return `
-    <aside class="stencil stencil-rail" data-stencil>
-      <div class="stencil-head">
+    <aside class="rail rail-left" data-stencil aria-label="Stencil">
+      <div class="rail-head">
         <h2>Stencil</h2>
-        <button type="button" class="secondary stencil-close" data-toggle-chrome="stencil">Close</button>
+        <button type="button" class="rail-collapse" data-toggle-rail="left" title="Collapse the Stencil — F7" aria-label="Collapse the Stencil">${icon("chevs", 14)}</button>
       </div>
-      <p class="stencil-note">Drag a Block onto the Viewport. Plan label is only the Device name.</p>
-      <div class="stencil-cats">${cats}${soloHtml}</div>
-      <section class="unplaced" data-unplaced-well>
-        <h3>Unplaced</h3>
-        <p class="stencil-note">A switch or WAP can live here with no Viewport location.</p>
-        <ul class="unplaced-list">${unplacedItems}</ul>
+      <div class="rail-strip">
+        <button type="button" class="tool" data-toggle-rail="left" aria-label="Expand the Stencil" title="Expand the Stencil — F7">${icon("block")}</button>
+        ${input.document.stencil.categories
+          .map(
+            (category) =>
+              `<button type="button" class="strip-initial" data-strip-category="${escapeAttr(category.id)}" title="${escapeAttr(category.name)}">${escapeAttr(category.name.slice(0, 2).toUpperCase())}</button>`,
+          )
+          .join("")}
+      </div>
+      <div class="search-row">
+        <label class="search">${icon("search", 14)}<span class="sr-only">Search Blocks</span>
+          <input type="search" data-stencil-search placeholder="Search Blocks" />
+        </label>
+      </div>
+      <div class="rail-scroll" data-stencil-body>${cats}${soloHtml}</div>
+      <section class="rail-foot" data-unplaced-well>
+        <h3 class="cat-head">Unplaced (${unplaced.length})</h3>
+        ${unplacedItems}
       </section>
     </aside>`;
 }
 
 function categoryHtml(document: PlotDocument, category: Category, pendingBlockId: string | null): string {
   const blocks = document.stencil.blocks.filter((block) => block.categoryId === category.id);
-  const ip = category.ip ? `<span class="ip-chip">IP</span>` : `<span class="ip-chip is-off">Not IP</span>`;
+  const ip = category.ip ? `<span class="ip-badge">IP</span>` : "";
   return `
-    <section class="stencil-cat" data-category="${escapeAttr(category.id)}">
-      <h3><span>${escapeAttr(category.name)}</span>${ip}</h3>
-      <div class="stencil-blocks">${blocks.map((block) => blockHtml(document, block, pendingBlockId)).join("")}</div>
-    </section>`;
+    <h3 class="cat-head" data-category="${escapeAttr(category.id)}"><span>${escapeAttr(category.name)}</span>${ip}</h3>
+    <div class="tiles" data-category-tiles="${escapeAttr(category.id)}">${blocks.map((block) => blockHtml(document, block, pendingBlockId)).join("")}</div>`;
 }
 
 function blockHtml(document: PlotDocument, block: Block, pendingBlockId: string | null): string {
@@ -70,14 +89,21 @@ function blockHtml(document: PlotDocument, block: Block, pendingBlockId: string 
   const ip = isIpBlock(document.stencil, block);
   const category = categoryOfBlock(document.stencil, block);
   const series = document.stencil.series.find((item) => item.id === block.seriesId);
+  const name = `${block.name}${ip ? " · IP" : ""}`;
   return `
-    <div class="stencil-item">
-      <button type="button" class="stencil-block" data-block-id="${escapeAttr(block.id)}" aria-pressed="${pending}" title="${escapeAttr(block.name)}${ip ? " · IP" : ""}">
-        ${figureSvg(block.figure)}
-        <span class="stencil-name">${escapeAttr(block.name)}</span>
-        <span class="stencil-series">${escapeAttr(series?.name ?? "")}${category && series && category.seriesIds.length > 1 ? ` · ${escapeAttr(category.name)}` : ""}</span>
-      </button>
-      <button type="button" class="secondary stencil-unplaced" data-unplaced-block="${escapeAttr(block.id)}">Unplaced</button>
+    <button type="button" class="tile" draggable="true" data-block-id="${escapeAttr(block.id)}" data-block-name="${escapeAttr(block.name)}" aria-pressed="${pending}" title="${escapeAttr(name)} — drag onto the Viewport, or right-click to add an Unplaced Device">
+      <span class="tile-fig">${figureSvg(block.figure)}</span>
+      <b>${escapeAttr(block.name)}</b>
+      <span>${escapeAttr(series?.name ?? "")}${category && series && category.seriesIds.length > 1 ? ` · ${escapeAttr(category.name)}` : ""}</span>
+    </button>`;
+}
+
+/** Right-click a tile ▸ Add Unplaced. §2.4, feature map row 19. */
+export function renderTileMenuHtml(input: { blockId: string; blockName: string; x: number; y: number }): string {
+  return `
+    <div class="popover tile-menu" data-tile-menu role="menu" style="left:${Math.round(input.x)}px;top:${Math.round(input.y)}px">
+      <p class="popover-head">${escapeAttr(input.blockName)}</p>
+      <button type="button" class="menu-item" role="menuitem" data-unplaced-block="${escapeAttr(input.blockId)}">${icon("plus", 14)}<span>Add Unplaced</span></button>
     </div>`;
 }
 

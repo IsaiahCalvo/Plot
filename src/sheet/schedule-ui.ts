@@ -62,7 +62,7 @@ function renderCameraDoorScheduleHtml(input: {
   const title = scheduleTitle(input.kind);
   const empty =
     rows.length === 0
-      ? `<p class="empty-note" data-schedule-empty>No ${input.kind === "camera" ? "camera" : "door"} Devices yet. Drop a Block or paste an Excel row.</p>`
+      ? `<p class="empty-note" data-schedule-empty>No ${input.kind === "camera" ? "camera" : "door"} Devices yet. Drag a Block onto the Sheet, or paste rows from Excel.</p>`
       : "";
   const body = rows
     .map((row) => {
