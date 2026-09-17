@@ -8,7 +8,19 @@ import { snapPoint, type SnapHit } from "../document/snap.ts";
 import { calloutAnchor, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments } from "../document/shapes.ts";
 import { arcFromConstruction, circleFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { cloudOutline } from "../document/cloud.ts";
+import {
+  bodyInsetIn,
+  dragOutPassesGate,
+  headSizeIn,
+  insetEnd,
+  screenPxToUserUnits,
+  solidHeadPoints,
+  type DragOutTool,
+} from "../document/drawing-geometry.ts";
+import { shapeBox } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
+import { EDGE_BAR_PX, ENDPOINT_PX, HANDLE_PX, handleSize, handlesForShape, ROTATE_R_PX, SECONDARY_PX, type Handle } from "./handles.ts";
+import { hitStrokeUnits } from "./hit.ts";
 
 export type DrawTool =
   | "line"
@@ -78,6 +90,8 @@ type DrawSession = {
   circle: CircleConstruction;
   arc: ArcConstruction;
   stroke: StrokeStyle;
+  /** The in-flight drag-out gesture, spec 4.4, or null on the click-click path. */
+  drag: { pointerId: number; start: Point; current: Point } | null;
 };
 
 let session: DrawSession | null = null;
@@ -248,7 +262,7 @@ export function drawHint(tool: DeskTool, pending: number): string {
 }
 
 function screenFloor(zoom: number, screenPx: number): number {
-  return screenPx / Math.max(zoom, 0.04);
+  return screenPxToUserUnits(zoom, screenPx);
 }
 
 function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number): string {
@@ -257,14 +271,31 @@ function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number): string {
   return `fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ""}`;
 }
 
-function arrowHead(from: Point, to: Point, sizeIn: number, px: number, color: string, zoom: number): string {
+/**
+ * Spec 4.6. The head is `max(3 x weight, 8 screen px)`, never longer than the
+ * line itself, and it is centred on the endpoint rather than tipped at it.
+ */
+function headSizeFor(from: Point, to: Point, weightIn: number, zoom: number): number {
+  const lengthIn = Math.hypot(to.xIn - from.xIn, to.yIn - from.yIn);
+  return headSizeIn({ weightIn, zoom, lengthIn });
+}
+
+function arrowHead(from: Point, to: Point, weightIn: number, px: number, color: string, zoom: number): string {
   const angle = Math.atan2(to.yIn - from.yIn, to.xIn - from.xIn);
-  const size = Math.max(sizeIn * px, screenFloor(zoom, 10));
-  const x = to.xIn * px;
-  const y = to.yIn * px;
-  const left = { x: x - Math.cos(angle - 0.4) * size, y: y - Math.sin(angle - 0.4) * size };
-  const right = { x: x - Math.cos(angle + 0.4) * size, y: y - Math.sin(angle + 0.4) * size };
-  return `<polygon class="shape-head" points="${x},${y} ${left.x},${left.y} ${right.x},${right.y}" fill="${escapeAttr(color)}" />`;
+  const size = headSizeFor(from, to, weightIn, zoom);
+  const points = solidHeadPoints({ at: to, angleRad: angle, sizeIn: size })
+    .map((point) => `${point.xIn * px},${point.yIn * px}`)
+    .join(" ");
+  return `<polygon class="shape-head" points="${points}" fill="${escapeAttr(color)}" />`;
+}
+
+/** Where the shaft stops so it does not stab through the head. Spec 4.6. */
+function shaftEnd(from: Point, to: Point, weightIn: number, zoom: number, headed: boolean): Point {
+  if (!headed) {
+    return to;
+  }
+  const size = headSizeFor(from, to, weightIn, zoom);
+  return insetEnd(from, to, bodyInsetIn("solid", weightIn, size));
 }
 
 function pathFromPoints(points: readonly Point[], px: number, closed: boolean): string {
@@ -280,27 +311,29 @@ function pathFromPoints(points: readonly Point[], px: number, closed: boolean): 
 export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 1): string {
   const geom = shape.geom;
   const attrs = `${strokeAttrs(shape.stroke, px, zoom)} class="shape-stroke" data-paper-weight="${shape.stroke.weightIn}"`;
-  const hit = `fill="none" stroke="transparent" stroke-width="${Math.max(screenFloor(zoom, 14), shape.stroke.weightIn * px + 12)}" stroke-linecap="round" stroke-linejoin="round"`;
+  const hit = `fill="none" stroke="transparent" stroke-width="${hitStrokeUnits(zoom, shape.stroke.weightIn)}" stroke-linecap="round" stroke-linejoin="round"`;
   let visible = "";
   let extras = "";
   if (geom.kind === "line" || geom.kind === "arrow") {
     const pts = geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b];
-    const d = pathFromPoints(pts, px, false);
-    visible = `<path ${attrs} d="${d}" />`;
-    extras = `<path ${hit} d="${d}" />`;
+    const headed = geom.kind === "arrow" ? geom.heads : { start: false, end: false };
+    // The shaft stops short of a head, so the head reads as an end and not as a
+    // triangle with a line through it. Spec 4.6.
+    const drawn = [...pts];
+    const beforeEnd = drawn[drawn.length - 2]!;
+    drawn[drawn.length - 1] = shaftEnd(beforeEnd, drawn[drawn.length - 1]!, shape.stroke.weightIn, zoom, headed.end);
+    drawn[0] = shaftEnd(drawn[1]!, drawn[0]!, shape.stroke.weightIn, zoom, headed.start);
+    visible = `<path ${attrs} d="${pathFromPoints(drawn, px, false)}" />`;
+    extras = `<path ${hit} d="${pathFromPoints(pts, px, false)}" />`;
     if (geom.kind === "arrow") {
       const last = pts[pts.length - 2];
       if (last && geom.heads.end) {
-        extras += arrowHead(last, geom.b, geom.heads.sizeIn, px, shape.stroke.color, zoom);
+        extras += arrowHead(last, geom.b, shape.stroke.weightIn, px, shape.stroke.color, zoom);
       }
       if (geom.heads.start) {
         const next = pts[1] ?? geom.b;
-        extras += arrowHead(next, geom.a, geom.heads.sizeIn, px, shape.stroke.color, zoom);
+        extras += arrowHead(next, geom.a, shape.stroke.weightIn, px, shape.stroke.color, zoom);
       }
-    }
-    if (selected) {
-      const mid = geom.mid ?? { xIn: (geom.a.xIn + geom.b.xIn) / 2, yIn: (geom.a.yIn + geom.b.yIn) / 2 };
-      extras += `<circle class="bend-handle" data-bend-handle="${escapeAttr(shape.id)}" cx="${mid.xIn * px}" cy="${mid.yIn * px}" r="${Math.max(7, screenFloor(zoom, 7))}" />`;
     }
   } else if (geom.kind === "polyline") {
     const d = pathFromPoints(geom.points, px, geom.closed);
@@ -354,7 +387,52 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
       extras += arrowHead(anchor, geom.tip, DEFAULT_ARROW_IN, px, shape.stroke.color, zoom);
     }
   }
-  return `<g class="shape-mark ${selected ? "is-selected" : ""}" data-shape-id="${escapeAttr(shape.id)}">${extras}${visible}</g>`;
+  const handles = selected ? svgForHandles(shape, px, zoom) : "";
+  return `<g class="shape-mark ${selected ? "is-selected" : ""}" data-shape-id="${escapeAttr(shape.id)}">${extras}${visible}${handles}</g>`;
+}
+
+/**
+ * Spec 5.2 and 5.3. Squares everywhere except the one circle, which means
+ * rotate, so shape carries the meaning as well as position. Every size is a
+ * screen-pixel size scaled by sqrt(1 / zoom) and capped, and every ring is drawn
+ * with non-scaling-stroke so it stays 1.5px at any zoom.
+ */
+export function svgForHandles(shape: Shape, px: number, zoom: number): string {
+  const box = shapeBox(shape);
+  const handles = handlesForShape({ shape, box, zoom });
+  const marks = handles.map((handle) => svgForHandle(shape.id, handle, px, zoom)).join("");
+  const frame =
+    handles.some((handle) => handle.id === "tl")
+      ? `<rect class="select-frame" x="${box.xIn * px}" y="${box.yIn * px}" width="${box.widthIn * px}" height="${box.heightIn * px}" />`
+      : "";
+  return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}">${frame}${marks}</g>`;
+}
+
+function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number): string {
+  const cx = handle.xIn * px;
+  const cy = handle.yIn * px;
+  const own = `data-handle="${handle.id}" data-handle-shape="${escapeAttr(shapeId)}"`;
+  if (handle.shape === "rotate") {
+    const r = handleSize(ROTATE_R_PX, zoom);
+    return `<circle class="handle handle-rotate" ${own} cx="${cx}" cy="${cy}" r="${r}" />`;
+  }
+  if (handle.shape === "bar-h" || handle.shape === "bar-v") {
+    const long = handleSize(EDGE_BAR_PX.length, zoom);
+    const short = handleSize(EDGE_BAR_PX.thickness, zoom);
+    const w = handle.shape === "bar-h" ? long : short;
+    const h = handle.shape === "bar-h" ? short : long;
+    return `<rect class="handle handle-bar" ${own} x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" rx="${handleSize(2, zoom)}" />`;
+  }
+  if (handle.shape === "diamond") {
+    const size = handleSize(SECONDARY_PX, zoom);
+    // The bend diamond keeps version 1's hook so the existing bend drag still
+    // finds it while the gesture layer is being rewired.
+    const legacy = handle.id === "bend" ? ` data-bend-handle="${escapeAttr(shapeId)}"` : "";
+    return `<rect class="handle handle-diamond" ${own}${legacy} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" transform="rotate(45 ${cx} ${cy})" />`;
+  }
+  const size = handleSize(handle.shape === "endpoint" ? ENDPOINT_PX : HANDLE_PX, zoom);
+  const cls = handle.shape === "endpoint" ? "handle handle-endpoint" : "handle handle-square";
+  return `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" rx="${handleSize(1, zoom)}" />`;
 }
 
 function cubicPath(cubics: readonly { p0: Point; c1: Point; c2: Point; p1: Point }[], px: number): string {
@@ -458,7 +536,11 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
   }
   const pts = previewPoints(live);
   const stroke = defaultStroke(live.stroke);
-  if (pts.length >= 2) {
+  if ((live.tool === "line" || live.tool === "arrow") && pts.length >= 2) {
+    // Spec 4.5 -- a line preview is deliberately provisional: dashed, half
+    // opaque, and with no arrowhead. The head appears only at commit.
+    overlay.insertAdjacentHTML("beforeend", previewSegmentSvg(pts, stroke, PX_PER_IN, zoom));
+  } else if (pts.length >= 2) {
     const draft: Shape = {
       id: "draft",
       layerId: "layer-shapes",
@@ -517,6 +599,13 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
   }
 }
 
+/** Spec 4.5 -- the provisional line and arrow preview. Dashed 5,5 at 0.6. */
+function previewSegmentSvg(points: readonly Point[], stroke: StrokeStyle, px: number, zoom: number): string {
+  const width = Math.max(stroke.weightIn * px, screenFloor(zoom, 1.35));
+  const dash = `${screenFloor(zoom, 5)} ${screenFloor(zoom, 5)}`;
+  return `<path class="shape-creation-preview" d="${pathFromPoints(points, px, false)}" fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${dash}" opacity="0.6" />`;
+}
+
 function circlePreview(live: DrawSession, pts: Point[]): Shape["geom"] {
   try {
     return circleFromConstruction(live.circle, pts);
@@ -570,6 +659,7 @@ export function ensureDrawSession(input: {
       circle: input.circle,
       arc: input.arc,
       stroke: input.stroke,
+      drag: null,
     };
   } else {
     session.circle = input.circle;
@@ -693,6 +783,84 @@ export function finishDraw(): DrawCommit | null {
     return commit;
   }
   return null;
+}
+
+/**
+ * Drag-out drawing, spec 4.4. Version 1 made Line and Arrow click-click, so a
+ * natural drag left a stray segment (AUDIT SH-4) and a double click drew a
+ * zero-length line (SH-5). This is the same session, driven by one gesture.
+ *
+ * The caller binds pointermove, pointerup and pointercancel to `window` and
+ * filters on `pointerId`, so the drag survives leaving the paper and the
+ * viewport. Click-click still works: it is the path that never opens a drag.
+ */
+export function isDragOutTool(tool: DeskTool): tool is DragOutTool {
+  return tool === "line" || tool === "arrow" || tool === "rectangle" || tool === "cloud" || tool === "text" || tool === "circle";
+}
+
+export function currentDragOut(): { pointerId: number; start: Point; current: Point } | null {
+  const drag = session?.drag;
+  return drag ? { pointerId: drag.pointerId, start: drag.start, current: drag.current } : null;
+}
+
+export function beginDragOut(input: { pointerId: number; point: Point }): boolean {
+  if (!session || !isDragOutTool(session.tool) || neededPoints(session) !== 2) {
+    return false;
+  }
+  session.drag = { pointerId: input.pointerId, start: input.point, current: input.point };
+  session.points = [input.point];
+  session.cursor = input.point;
+  return true;
+}
+
+export function updateDragOut(input: { pointerId: number; point: Point }): boolean {
+  const drag = session?.drag;
+  if (!session || !drag || drag.pointerId !== input.pointerId) {
+    return false;
+  }
+  drag.current = input.point;
+  session.cursor = input.point;
+  return true;
+}
+
+/** Spec 4.4.4 -- a cancelled gesture never commits. */
+export function cancelDragOut(): boolean {
+  if (!session?.drag) {
+    return false;
+  }
+  session.drag = null;
+  session.points = [];
+  session.cursor = null;
+  session.snap = null;
+  return true;
+}
+
+/**
+ * Spec 4.4.3 and 4.4.6. The session's drag is nulled synchronously and first,
+ * or a queued pointer event re-enters past the guard and commits twice. Below
+ * the gate this returns null and leaves the tool armed: silence, not a
+ * complaint.
+ */
+export function commitDragOut(input: { pointerId: number; point: Point; zoom: number }): DrawCommit | null {
+  const live = session;
+  const drag = live?.drag ?? null;
+  if (!live || !drag || drag.pointerId !== input.pointerId) {
+    return null;
+  }
+  live.drag = null;
+  if (!isDragOutTool(live.tool)) {
+    return null;
+  }
+  const passes = dragOutPassesGate({ tool: live.tool, zoom: input.zoom, start: drag.start, current: input.point });
+  if (!passes) {
+    live.points = [];
+    live.cursor = null;
+    live.snap = null;
+    return null;
+  }
+  live.points = [drag.start, input.point];
+  live.cursor = input.point;
+  return finishDraw();
 }
 
 export function cancelDraw(): boolean {

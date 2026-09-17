@@ -102,22 +102,27 @@
   height: 100%;
 }
 
+/* Marquee, spec 5.4. Left to right is Window: blue and solid. Right to left is
+   Crossing: green and dashed. The band stays 1px at any zoom. */
 .pick-rect {
-  fill: rgba(31, 78, 121, 0.12);
-  stroke: #1f4e79;
-  stroke-width: 2;
-  stroke-dasharray: 6 4;
+  fill: rgba(31, 108, 168, 0.15);
+  stroke: rgba(31, 108, 168, 0.8);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
 }
 
 .pick-rect.is-crossing {
-  fill: rgba(46, 112, 64, 0.14);
-  stroke: #2e7040;
+  fill: rgba(31, 122, 77, 0.15);
+  stroke: rgba(31, 122, 77, 0.8);
+  stroke-dasharray: 5 5;
 }
 
 .pick-lasso {
   fill: none;
-  stroke: #8b1e1e;
-  stroke-width: 2;
+  stroke: rgba(31, 122, 77, 0.8);
+  stroke-width: 1;
+  stroke-dasharray: 5 5;
+  vector-effect: non-scaling-stroke;
 }
 
 .context-menu {
@@ -228,7 +233,7 @@
 }
 
 .shape-mark.is-selected .shape-stroke {
-  filter: drop-shadow(0 0 2px #1f4e79);
+  stroke: var(--accent);
 }
 
 .text-layer {
@@ -259,16 +264,62 @@
 }
 
 .shape-text.is-selected {
-  outline: 2px solid #1f4e79;
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
-.bend-handle {
-  fill: #fbfaf7;
-  stroke: #1f4e79;
-  stroke-width: 2;
+/* Handles, spec 5.2. One palette: white centre, accent ring, 1.5px at any zoom.
+   Squares everywhere except the one circle, which means rotate. */
+.handle-layer {
+  pointer-events: none;
+}
+
+.handle {
+  fill: var(--paper);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
   pointer-events: auto;
-  cursor: grab;
+}
+
+.handle.is-invalid {
+  stroke: var(--error);
+}
+
+.handle-square,
+.handle-endpoint,
+.handle-bar {
+  cursor: pointer;
+}
+
+.handle-diamond {
+  cursor: move;
+}
+
+.handle-rotate {
+  cursor: crosshair;
+}
+
+.select-frame {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.shape-creation-preview {
+  pointer-events: none;
+}
+
+.erase-ring {
+  fill: none;
+  stroke: var(--error);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
 }
 
 .draw-start {
