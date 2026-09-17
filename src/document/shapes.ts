@@ -610,6 +610,24 @@ export function fitShapeToBox(shape: Shape, box: Box): Shape {
 }
 
 /**
+ * The true middle of a Shape, without `geomBox`'s minimum-size floor. A
+ * horizontal Line's box is padded to a hundredth of a thou tall, and turning it
+ * about that padded middle walks it off its own axis a little each time.
+ */
+function geomCentre(geom: ShapeGeom): Point {
+  if (geom.kind === "circle" || geom.kind === "arc") {
+    return { xIn: geom.cx, yIn: geom.cy };
+  }
+  const points = geomPoints(geom);
+  const xs = points.map((point) => point.xIn);
+  const ys = points.map((point) => point.yIn);
+  return {
+    xIn: (Math.min(...xs) + Math.max(...xs)) / 2,
+    yIn: (Math.min(...ys) + Math.max(...ys)) / 2,
+  };
+}
+
+/**
  * Rotate about the Shape's own centre. The model has no angle field, so a
  * Rectangle becomes the closed Polyline of its rotated corners rather than
  * pretending an axis-aligned box turned. A Text box and a Callout box stay
@@ -617,8 +635,7 @@ export function fitShapeToBox(shape: Shape, box: Box): Shape {
  */
 export function rotateShapeAbout(shape: Shape, deg: number, centre?: Point): Shape {
   requireFinite(deg, "Rotation");
-  const box = geomBox(shape.geom);
-  const about = centre ?? { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 };
+  const about = centre ?? geomCentre(shape.geom);
   const rad = (deg * Math.PI) / 180;
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);

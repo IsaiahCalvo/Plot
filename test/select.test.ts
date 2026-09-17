@@ -16,6 +16,13 @@ import {
   savePlot,
   TEST_SHAPE_IN,
 } from "../src/document/index.ts";
+import { marqueeMode } from "../src/document/drawing-geometry.ts";
+import {
+  pickByMarquee,
+  togglePick,
+  type MarqueeModifiers,
+  type PickItem,
+} from "../src/document/select.ts";
 import { makePng } from "./underlay-fixtures.ts";
 
 const temps: string[] = [];
@@ -400,3 +407,93 @@ describe("save and open", () => {
     ]);
   });
 });
+
+describe("the marquee, with modifiers", () => {
+  function sheetWithThree() {
+    let document = drop(withSheet(), "block-c", 4, 4);
+    document = drop(document, "block-c", 8, 4);
+    document = drop(document, "block-c", 12, 4);
+    const sheet = findSheet(document, "B1")!;
+    return { document, sheet, ids: document.devices.map((device) => device.id) };
+  }
+
+  function band(input: { x0: number; x1: number }) {
+    const { document, sheet, ids } = sheetWithThree();
+    return {
+      ids,
+      run: (extra: { existing?: readonly PickItem[]; modifiers?: MarqueeModifiers } = {}) =>
+        pickByMarquee({
+          sheet,
+          devices: document.devices,
+          groups: document.groups,
+          x0: input.x0,
+          y0: 3.2,
+          x1: input.x1,
+          y1: 4.8,
+          ...extra,
+        }),
+    };
+  }
+
+  it("reads a left-to-right drag as a Window and a right-to-left one as a Crossing", () => {
+    expect(marqueeMode(2, 9)).toBe("window");
+    expect(marqueeMode(9, 2)).toBe("crossing");
+    expect(band({ x0: 3.2, x1: 8.8 }).run().mode).toBe("window");
+    expect(band({ x0: 8.8, x1: 3.2 }).run().mode).toBe("crossing");
+  });
+
+  it("takes only what is wholly inside a Window", () => {
+    const window = band({ x0: 3.2, x1: 6 }).run();
+    expect(window.items).toHaveLength(1);
+  });
+
+  it("takes anything a Crossing touches, even a corner", () => {
+    const crossing = band({ x0: 6, x1: 3.2 }).run();
+    expect(crossing.items.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("replaces the selection when he holds nothing", () => {
+    const { ids, run } = band({ x0: 3.2, x1: 4.8 });
+    const result = run({ existing: [{ kind: "device", id: ids[2]! }] });
+    expect(result.items).toEqual([{ kind: "device", id: ids[0]! }]);
+  });
+
+  it("adds to the selection when he holds Shift", () => {
+    const { ids, run } = band({ x0: 3.2, x1: 4.8 });
+    const result = run({ existing: [{ kind: "device", id: ids[2]! }], modifiers: { shiftKey: true } });
+    expect(result.items).toHaveLength(2);
+    expect(result.items).toContainEqual({ kind: "device", id: ids[2]! });
+  });
+
+  it("takes away from the selection when he holds Alt", () => {
+    const { ids, run } = band({ x0: 3.2, x1: 4.8 });
+    const existing: PickItem[] = [
+      { kind: "device", id: ids[0]! },
+      { kind: "device", id: ids[2]! },
+    ];
+    const result = run({ existing, modifiers: { altKey: true } });
+    expect(result.items).toEqual([{ kind: "device", id: ids[2]! }]);
+  });
+
+  it("lets Alt win when he holds both", () => {
+    const { ids, run } = band({ x0: 3.2, x1: 4.8 });
+    const result = run({
+      existing: [{ kind: "device", id: ids[0]! }],
+      modifiers: { shiftKey: true, altKey: true },
+    });
+    expect(result.items).toEqual([]);
+  });
+
+  it("never lists the same thing twice after a Shift union", () => {
+    const { ids, run } = band({ x0: 3.2, x1: 4.8 });
+    const result = run({ existing: [{ kind: "device", id: ids[0]! }], modifiers: { shiftKey: true } });
+    expect(result.items).toEqual([{ kind: "device", id: ids[0]! }]);
+  });
+
+  it("toggles one thing in and back out on a Shift-click", () => {
+    const item: PickItem = { kind: "shape", id: "s1" };
+    expect(togglePick([], item)).toEqual([item]);
+    expect(togglePick([item], item)).toEqual([]);
+  });
+});
+
