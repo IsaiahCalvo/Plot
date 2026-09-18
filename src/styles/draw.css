@@ -297,6 +297,24 @@
   stroke: var(--error);
 }
 
+/* The rotate handle's stem, and the grab circle under its dot. The stem is drawn
+   so the dot reads as an arm off the top edge; the grab is a screen-px target so
+   the dot is reachable at Fit sheet. */
+.handle-stem {
+  stroke: var(--accent);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.handle-grab {
+  fill: transparent;
+  stroke: none;
+  pointer-events: auto;
+  cursor: crosshair;
+}
+
 .handle-square,
 .handle-endpoint,
 .handle-bar {

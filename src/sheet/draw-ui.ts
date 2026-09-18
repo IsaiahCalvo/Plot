@@ -17,9 +17,19 @@ import {
   solidHeadPoints,
   type DragOutTool,
 } from "../document/drawing-geometry.ts";
-import { shapeBox } from "../document/shapes.ts";
+import { shapeBox, type Box } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
-import { EDGE_BAR_PX, ENDPOINT_PX, HANDLE_PX, handleSize, handlesForShape, ROTATE_R_PX, SECONDARY_PX, type Handle } from "./handles.ts";
+import {
+  EDGE_BAR_PX,
+  ENDPOINT_PX,
+  HANDLE_PX,
+  handleSize,
+  handlesForShape,
+  rotateGrabUnits,
+  ROTATE_R_PX,
+  SECONDARY_PX,
+  type Handle,
+} from "./handles.ts";
 import { hitStrokeUnits } from "./hit.ts";
 
 export type DrawTool =
@@ -405,7 +415,20 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
     handles.some((handle) => handle.id === "tl")
       ? `<rect class="select-frame" x="${box.xIn * px}" y="${box.yIn * px}" width="${box.widthIn * px}" height="${box.heightIn * px}" />`
       : "";
-  return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}">${frame}${marks}</g>`;
+  return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}">${frame}${rotateStem(handles, box, px)}${marks}</g>`;
+}
+
+/**
+ * The line from the top-centre handle out to the rotate dot. Without it the dot
+ * is a mark floating off the paper with nothing saying which Shape it turns.
+ */
+function rotateStem(handles: readonly Handle[], box: Box, px: number): string {
+  const rotate = handles.find((handle) => handle.id === "mtr");
+  if (!rotate) {
+    return "";
+  }
+  const cx = rotate.xIn * px;
+  return `<line class="handle-stem" x1="${cx}" y1="${box.yIn * px}" x2="${cx}" y2="${rotate.yIn * px}" />`;
 }
 
 function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number): string {
@@ -414,7 +437,9 @@ function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number)
   const own = `data-handle="${handle.id}" data-handle-shape="${escapeAttr(shapeId)}"`;
   if (handle.shape === "rotate") {
     const r = handleSize(ROTATE_R_PX, zoom);
-    return `<circle class="handle handle-rotate" ${own} cx="${cx}" cy="${cy}" r="${r}" />`;
+    // The dot he sees, and under it the circle he can actually hit. The grab has a
+    // screen-pixel floor; the dot keeps Survey's sqrt scaling.
+    return `<circle class="handle-grab" ${own} cx="${cx}" cy="${cy}" r="${rotateGrabUnits(zoom)}" /><circle class="handle handle-rotate" ${own} cx="${cx}" cy="${cy}" r="${r}" />`;
   }
   if (handle.shape === "bar-h" || handle.shape === "bar-v") {
     const long = handleSize(EDGE_BAR_PX.length, zoom);

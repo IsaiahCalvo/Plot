@@ -19,7 +19,17 @@ export const EDGE_BAR_PX = { length: 24, thickness: 6 };
 export const ROTATE_R_PX = 5.5;
 export const RING_PX = 1.5;
 export const HANDLE_GAP_PX = 4;
+
+/**
+ * The rotate handle's stem, in screen pixels, measured from the top-centre box
+ * handle. Survey's `Math.max(36, rotationR + topHandleHalfHeight + minGap)`.
+ * Because it is a screen-pixel length divided by the zoom, the dot stays the
+ * same distance off the paper at 4% and at 800%.
+ */
 export const ROTATE_ARM_PX = 36;
+
+/** The grab radius under the rotate dot, in screen pixels. */
+export const ROTATE_GRAB_R_PX = 11;
 
 /** Survey's clampInverseScale(inv, 3). Spec 5.2. */
 export const MAX_INVERSE_SCALE = 3;
@@ -34,6 +44,30 @@ export function clampInverseScale(zoom: number): number {
  */
 export function handleSize(screenPx: number, zoom: number): number {
   return screenPx * Math.sqrt(clampInverseScale(zoom));
+}
+
+/** A screen-pixel length in user units at this zoom, with the zoom floored. */
+function unitsFor(screenPx: number, zoom: number): number {
+  return screenPx / Math.max(zoom, MIN_ZOOM);
+}
+
+/** How far above the top-centre handle the rotate dot sits, in user units. */
+export function rotateArmUnits(zoom: number): number {
+  return unitsFor(Math.max(ROTATE_ARM_PX, ROTATE_R_PX + HANDLE_PX / 2 + HANDLE_GAP_PX), zoom);
+}
+
+/**
+ * The rotate handle's grab radius, in user units.
+ *
+ * The dot is drawn at `sqrt(1 / zoom)`, which is 2.4 screen px across at Fit
+ * sheet -- a target nobody can hit. The grab circle under it has a screen-pixel
+ * floor instead, capped one gap short of the stem so it can never reach back
+ * down into the body it turns.
+ */
+export function rotateGrabUnits(zoom: number): number {
+  const drawnPx = handleSize(ROTATE_R_PX, zoom) * Math.max(zoom, MIN_ZOOM);
+  const px = Math.min(Math.max(drawnPx, ROTATE_GRAB_R_PX), ROTATE_ARM_PX - HANDLE_GAP_PX);
+  return unitsFor(px, zoom);
 }
 
 export type HandleId = "tl" | "mt" | "tr" | "mr" | "br" | "mb" | "bl" | "ml" | "mtr" | "p1" | "p2" | "bend" | `v${number}`;
@@ -119,8 +153,7 @@ export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; 
   if (input.rotation === false) {
     return all;
   }
-  const armPx = Math.max(ROTATE_ARM_PX, ROTATE_R_PX + HANDLE_PX / 2 + HANDLE_GAP_PX);
-  const armIn = armPx / (96 * Math.max(input.zoom, MIN_ZOOM));
+  const armIn = rotateArmUnits(input.zoom) / 96;
   return [...all, { id: "mtr", shape: "rotate", xIn: cx, yIn: y0 - armIn }];
 }
 
