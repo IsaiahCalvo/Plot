@@ -1300,11 +1300,10 @@ button:disabled,
   display: none;
 }
 
-/* §2.9 — a family's other members must be reachable with a thumb, so the Tools
-   drawer keeps the chevron that the rest of the phone chrome drops. Tapping the
-   face arms it; tapping the chevron opens the family. */
+/* The Tools drawer already shows every draw tile, so the family chevron stays
+   hidden. §2.9's thumb reach is the 2-row grid, not a second flyout. */
 .is-phone[data-phone-open="tools"] .tool-bar .chev {
-  display: inline-flex;
+  display: none;
 }
 
 .is-phone[data-phone-open="tools"] .tool-bar [data-flyout] {
