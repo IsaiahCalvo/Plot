@@ -342,25 +342,66 @@ export function bindUnderlay(input: {
     });
   };
 
-  viewport.addEventListener("pointerdown", (event) => {
-    const handle = event.target instanceof Element ? event.target.closest("[data-resize-handle]") : null;
-    if (handle instanceof HTMLElement && handle.dataset.deviceId && handle.dataset.resizeHandle && event.button === 0) {
-      const mark = input.desk.querySelector<HTMLElement>(`[data-device-id="${CSS.escape(handle.dataset.deviceId)}"]`);
-      const width = Number(mark?.dataset.widthIn ?? "1");
-      const height = Number(mark?.dataset.heightIn ?? "1");
-      resizing = {
-        deviceId: handle.dataset.deviceId,
-        startW: width,
-        startH: height,
-        startX: event.clientX,
-        startY: event.clientY,
-        handle: handle.dataset.resizeHandle,
-      };
-      viewport.setPointerCapture(event.pointerId);
-      event.preventDefault();
-      event.stopPropagation();
+  const applyDeviceResize = (event: PointerEvent): void => {
+    if (!resizing) {
       return;
     }
+    const zoom = input.zoom();
+    const dx = (event.clientX - resizing.startX) / (PX_PER_IN * zoom);
+    const dy = (event.clientY - resizing.startY) / (PX_PER_IN * zoom);
+    const signX = resizing.handle.includes("e") ? 1 : resizing.handle.includes("w") ? -1 : 0;
+    const signY = resizing.handle.includes("s") ? 1 : resizing.handle.includes("n") ? -1 : 0;
+    const widthIn = Math.max(0.12, resizing.startW + dx * signX * 2);
+    const heightIn = Math.max(0.12, resizing.startH + dy * signY * 2);
+    const mark = input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(resizing.deviceId)}"]`);
+    if (mark) {
+      const cx = mark.offsetLeft + mark.offsetWidth / 2;
+      const cy = mark.offsetTop + mark.offsetHeight / 2;
+      mark.style.width = `${widthIn * PX_PER_IN}px`;
+      mark.style.height = `${heightIn * PX_PER_IN}px`;
+      mark.style.left = `${cx - (widthIn * PX_PER_IN) / 2}px`;
+      mark.style.top = `${cy - (heightIn * PX_PER_IN) / 2}px`;
+      mark.dataset.widthIn = String(widthIn);
+      mark.dataset.heightIn = String(heightIn);
+    }
+    input.onResizeDevice?.(resizing.deviceId, widthIn, heightIn);
+  };
+
+  const endDeviceResize = (): void => {
+    if (!resizing) {
+      return;
+    }
+    resizing = null;
+    window.removeEventListener("pointermove", applyDeviceResize);
+    window.removeEventListener("pointerup", endDeviceResize);
+    window.removeEventListener("pointercancel", endDeviceResize);
+  };
+
+  const beginDeviceResize = (event: PointerEvent): boolean => {
+    const handle = event.target instanceof Element ? event.target.closest("[data-resize-handle]") : null;
+    const deviceId = handle?.getAttribute("data-device-id");
+    const corner = handle?.getAttribute("data-resize-handle");
+    if (!handle || !deviceId || !corner || event.button !== 0) {
+      return false;
+    }
+    const mark = input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(deviceId)}"]`);
+    resizing = {
+      deviceId,
+      startW: Number(mark?.dataset.widthIn ?? "1"),
+      startH: Number(mark?.dataset.heightIn ?? "1"),
+      startX: event.clientX,
+      startY: event.clientY,
+      handle: corner,
+    };
+    window.addEventListener("pointermove", applyDeviceResize);
+    window.addEventListener("pointerup", endDeviceResize);
+    window.addEventListener("pointercancel", endDeviceResize);
+    event.preventDefault();
+    event.stopPropagation();
+    return true;
+  };
+  viewport.addEventListener("pointerdown", beginDeviceResize, true);
+  viewport.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) {
       return;
     }
@@ -672,7 +713,7 @@ export function bindUnderlay(input: {
       const signY = resizing.handle.includes("s") ? 1 : resizing.handle.includes("n") ? -1 : 0;
       const widthIn = Math.max(0.12, resizing.startW + dx * signX * 2);
       const heightIn = Math.max(0.12, resizing.startH + dy * signY * 2);
-      const mark = input.desk.querySelector<HTMLElement>(`[data-device-id="${CSS.escape(resizing.deviceId)}"]`);
+      const mark = input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(resizing.deviceId)}"]`);
       if (mark) {
         const cx = mark.offsetLeft + mark.offsetWidth / 2;
         const cy = mark.offsetTop + mark.offsetHeight / 2;
@@ -1212,6 +1253,9 @@ export function bindShapeEditing(input: {
       return;
     }
     const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest("[data-resize-handle]")) {
+      return;
+    }
     const handle = target?.closest("[data-handle]");
     const point = pointFrom(event);
     if (handle instanceof Element) {

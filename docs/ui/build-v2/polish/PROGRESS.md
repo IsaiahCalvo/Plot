@@ -8,7 +8,7 @@ and the P1s that block shipping.
 | ID | What I did |
 | --- | --- |
 | A-1 | `handleSize` is now `screenPx / zoom`. The paper SVG is already scaled by the camera, so the old `sqrt(1/zoom)` ran the zoom twice and painted 3×3 corners at Fit sheet. Corners, edge bars and the rotate circle hold 7 / 24×6 / 11 screen px at 25%, 100% and 400%. |
-| A-11 | A selected Device gets the same four corner squares, plus `data-resize-handle` so the existing drag still moves it. Its Figure has an 11 screen-px floor. |
+| A-11 | A selected Device gets the same four corner squares. A corner press reads the SVG handle (not an HTML button), then window-level move/up grow the mark even after the pointer leaves the square. Its Figure has an 11 screen-px floor. |
 | A-2 | The previous commit's interior pick is still in. Closed Shapes also paint a transparent fill hit, so a click in the middle of a hollow rect selects it. Body press still beats the rotate handle. |
 | D-2 | Every phone drawer is `60vh` minus the 56px bottom bar, so the top 40% of a 390×844 viewport stays clear. The Draw family flattens to a 2-row grid of 44px tiles. A tap on the sheet above a drawer closes it. |
 | A-3 | Zoom `−` / `+` call `cameraApi.step` about the desk centre. The "Zoom lands with the desk rebuild" tooltip is gone. |
