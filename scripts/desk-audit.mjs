@@ -344,7 +344,7 @@ async function auditViewport(browser, viewport) {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Draw",
-    selector: phone ? '[data-desk-tool="line"]' : '[data-flyout="line"]',
+    selector: phone ? '[data-phone-stop="tools"]' : '[data-flyout="line"]',
     expect: () =>
       surfaceOnScreen(page, phone ? ".region-tool-bar" : '[data-split="line"] .popover.flyout'),
   });

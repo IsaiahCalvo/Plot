@@ -368,8 +368,12 @@ export function applyChromeState(root: ParentNode = document): void {
     const open = name !== undefined && name === state.flyout;
     button.setAttribute("aria-expanded", String(open));
     const popover = button.parentElement?.querySelector<HTMLElement>(":scope > .flyout");
+    const drawGrid =
+      breakpoint === "phone" &&
+      state.phoneStop === "tools" &&
+      (name === "line" || name === "shape" || name === "ink" || name === "text");
     if (popover) {
-      popover.hidden = !open;
+      popover.hidden = drawGrid ? false : !open;
     }
   });
   const tabMenu = frame.querySelector<HTMLElement>("[data-tab-menu]");

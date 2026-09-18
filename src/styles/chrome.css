@@ -1269,7 +1269,7 @@ button:disabled,
 
 .is-phone[data-phone-open="tools"] [data-split] .flyout,
 .is-phone[data-phone-open="tools"] [data-split] .flyout[hidden] {
-  display: contents;
+  display: contents !important;
 }
 
 .is-phone[data-phone-open="tools"] [data-split] .menu-item {
