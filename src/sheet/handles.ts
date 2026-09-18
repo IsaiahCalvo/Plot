@@ -5,10 +5,10 @@ import type { Box, Shape } from "../document/shapes.ts";
  * Every draggable handle in one place, as pure geometry.
  *
  * Spec 5.2 fixes the sizes in screen pixels and 5.3 fixes the set per kind.
- * Survey's lesson, from docs/research/survey-draw-and-scroll.md section 2.2, is
- * the square root in `handleSize`: pure 1/zoom makes handles enormous when he
- * zooms far out, and the square root keeps them close to constant on screen
- * while staying proportionate. The cap stops zoomed-out chrome growing forever.
+ * Handles live inside the paper SVG, which the camera then scales by zoom, so
+ * a screen-pixel size has to be converted to user units with `px / zoom`.
+ * Survey's `sqrt(1 / zoom)` is for handles that already live in screen space;
+ * applying it here as well shrank Fit-sheet corners to 3 px (audit A-1).
  */
 
 /** Screen-pixel sizes, spec 5.2. Squares, except the one circle that rotates. */
@@ -39,11 +39,17 @@ export function clampInverseScale(zoom: number): number {
 }
 
 /**
- * A screen-pixel handle size in the paper's user units (inch * 96), scaled by
- * sqrt(1 / zoom) and capped at sqrt(3).
+ * A screen-pixel handle size in the paper's user units (inch * 96).
+ * After the camera multiplies by zoom, the painted size is `screenPx` at 25%,
+ * 100% and 400%.
  */
 export function handleSize(screenPx: number, zoom: number): number {
-  return screenPx * Math.sqrt(clampInverseScale(zoom));
+  return screenPx / Math.max(zoom, MIN_ZOOM);
+}
+
+/** What `handleSize` paints on screen after the camera applies zoom. */
+export function handleScreenSize(screenPx: number, zoom: number): number {
+  return handleSize(screenPx, zoom) * Math.max(zoom, MIN_ZOOM);
 }
 
 /** A screen-pixel length in user units at this zoom, with the zoom floored. */
@@ -59,10 +65,9 @@ export function rotateArmUnits(zoom: number): number {
 /**
  * The rotate handle's grab radius, in user units.
  *
- * The dot is drawn at `sqrt(1 / zoom)`, which is 2.4 screen px across at Fit
- * sheet -- a target nobody can hit. The grab circle under it has a screen-pixel
- * floor instead, capped one gap short of the stem so it can never reach back
- * down into the body it turns.
+ * The painted dot is r 5.5 screen px (11 across). The grab circle under it
+ * keeps a screen-pixel floor so a thumb can still land on it, capped one gap
+ * short of the stem so it can never reach back down into the body it turns.
  */
 export function rotateGrabUnits(zoom: number): number {
   const drawnPx = handleSize(ROTATE_R_PX, zoom) * Math.max(zoom, MIN_ZOOM);

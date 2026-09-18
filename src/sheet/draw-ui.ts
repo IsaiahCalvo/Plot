@@ -5,7 +5,7 @@ import type { PlotSelection, Sheet } from "../document/model.ts";
 import { selectionItems } from "../document/select.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { snapPoint, type SnapHit } from "../document/snap.ts";
-import { calloutAnchor, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments } from "../document/shapes.ts";
+import { calloutAnchor, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom } from "../document/shapes.ts";
 import { arcFromConstruction, circleFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { cloudOutline } from "../document/cloud.ts";
 import {
@@ -321,7 +321,8 @@ function pathFromPoints(points: readonly Point[], px: number, closed: boolean): 
 export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 1): string {
   const geom = shape.geom;
   const attrs = `${strokeAttrs(shape.stroke, px, zoom)} class="shape-stroke" data-paper-weight="${shape.stroke.weightIn}"`;
-  const hit = `fill="none" stroke="transparent" stroke-width="${hitStrokeUnits(zoom, shape.stroke.weightIn)}" stroke-linecap="round" stroke-linejoin="round"`;
+  const fillHit = isClosedGeom(geom) ? `fill="transparent"` : `fill="none"`;
+  const hit = `${fillHit} stroke="transparent" stroke-width="${hitStrokeUnits(zoom, shape.stroke.weightIn)}" stroke-linecap="round" stroke-linejoin="round"`;
   let visible = "";
   let extras = "";
   if (geom.kind === "line" || geom.kind === "arrow") {
@@ -404,8 +405,8 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
 /**
  * Spec 5.2 and 5.3. Squares everywhere except the one circle, which means
  * rotate, so shape carries the meaning as well as position. Every size is a
- * screen-pixel size scaled by sqrt(1 / zoom) and capped, and every ring is drawn
- * with non-scaling-stroke so it stays 1.5px at any zoom.
+ * screen-pixel size converted to user units so the camera leaves it the same
+ * on screen, and every ring is drawn with non-scaling-stroke so it stays 1.5px.
  */
 export function svgForHandles(shape: Shape, px: number, zoom: number): string {
   const box = shapeBox(shape);

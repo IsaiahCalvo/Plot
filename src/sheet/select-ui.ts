@@ -5,6 +5,7 @@ import { selectedDeviceIds, selectionItems } from "../document/select.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { drawHint, isDrawTool, type DeskTool } from "./draw-ui.ts";
+import { boxHandles, CORNER_IDS, HANDLE_PX, handleSize } from "./handles.ts";
 
 export type { DeskTool } from "./draw-ui.ts";
 
@@ -27,10 +28,13 @@ export function renderPickOverlayHtml(): string {
   return `<svg class="pick-overlay" data-pick-overlay viewBox="0 0 1 1" aria-hidden="true"></svg>`;
 }
 
+const DEVICE_RESIZE: Readonly<Record<string, string>> = { tl: "nw", tr: "ne", br: "se", bl: "sw" };
+
 export function renderResizeHandlesHtml(input: {
   document: PlotDocument;
   sheet: Sheet;
   pxPerIn: number;
+  zoom?: number;
 }): string {
   const ids = selectedDeviceIds(input.document.selection);
   if (ids.length !== 1) {
@@ -43,20 +47,21 @@ export function renderResizeHandlesHtml(input: {
   if (isLayerLocked(input.sheet.layerStates, device.layerId) || isLayerHidden(input.sheet.layerStates, device.layerId)) {
     return "";
   }
+  const zoom = input.zoom ?? 1;
   const box = deviceBox(device.placement);
-  const corners = [
-    { key: "nw", x: box.xIn, y: box.yIn },
-    { key: "ne", x: box.xIn + box.widthIn, y: box.yIn },
-    { key: "se", x: box.xIn + box.widthIn, y: box.yIn + box.heightIn },
-    { key: "sw", x: box.xIn, y: box.yIn + box.heightIn },
-  ];
-  const handles = corners
-    .map(
-      (corner) =>
-        `<button type="button" class="resize-handle" data-resize-handle="${corner.key}" data-device-id="${escapeAttr(device.id)}" style="left:${corner.x * input.pxPerIn}px;top:${corner.y * input.pxPerIn}px" aria-label="Resize ${escapeAttr(device.name)}"></button>`,
-    )
+  const size = handleSize(HANDLE_PX, zoom);
+  const rx = handleSize(1, zoom);
+  const view = viewportBoxInches(input.sheet);
+  const marks = boxHandles({ box, zoom, rotation: false, alwaysAll: true })
+    .filter((handle) => (CORNER_IDS as readonly string[]).includes(handle.id))
+    .map((handle) => {
+      const cx = handle.xIn * input.pxPerIn;
+      const cy = handle.yIn * input.pxPerIn;
+      const key = DEVICE_RESIZE[handle.id] ?? "se";
+      return `<rect class="handle handle-square" data-handle="${handle.id}" data-resize-handle="${key}" data-device-id="${escapeAttr(device.id)}" x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" rx="${rx}" />`;
+    })
     .join("");
-  return `<div class="resize-layer" data-resize-layer>${handles}</div>`;
+  return `<svg class="resize-layer" data-resize-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${marks}</svg>`;
 }
 
 export function renderDeskToolsHtml(input: {

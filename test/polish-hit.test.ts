@@ -33,7 +33,7 @@ function rect(xIn: number, yIn: number, widthIn: number, heightIn: number, id = 
 }
 
 function ellipse(cx: number, cy: number, r: number, id = "c1"): Shape {
-  return { id, layerId: "shapes", geom: { kind: "circle", cx, cy, r }, stroke: defaultStroke() };
+  return { id, layerId: "shapes", geom: { kind: "circle", cx, cy, r, construction: "radius" }, stroke: defaultStroke() };
 }
 
 function line(ax: number, ay: number, bx: number, by: number, id = "l1"): Shape {

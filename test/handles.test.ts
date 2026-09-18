@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { applyAction, createProject, findSheet } from "../src/document/index.ts";
 import { MIN_ZOOM } from "../src/document/drawing-geometry.ts";
 import { defaultStroke, shapeBox, type Shape } from "../src/document/shapes.ts";
+import { svgForShape } from "../src/sheet/draw-ui.ts";
+import { renderResizeHandlesHtml } from "../src/sheet/select-ui.ts";
 import { PX_PER_IN } from "../src/sheet/camera.ts";
 import {
   adaptiveHandleSpec,
@@ -8,10 +11,12 @@ import {
   clampInverseScale,
   handleAxesOf,
   handleModeFor,
+  handleScreenSize,
   handleSize,
   handlesForShape,
+  EDGE_BAR_PX,
   HANDLE_PX,
-  MAX_INVERSE_SCALE,
+  ROTATE_R_PX,
 } from "../src/sheet/handles.ts";
 import { cursorForHandle, resizeAnchor, resizeScale, resizedBox } from "../src/sheet/handle-drag.ts";
 import { handleToleranceIn, hitStrokeUnits, pickToleranceIn, topShapeUnderPointer } from "../src/sheet/hit.ts";
@@ -32,24 +37,24 @@ function rect(xIn: number, yIn: number, widthIn: number, heightIn: number, id = 
 }
 
 describe("handle sizing", () => {
-  it("uses the square root of the inverse scale, not the inverse scale itself", () => {
-    expect(handleSize(HANDLE_PX, 1)).toBeCloseTo(HANDLE_PX, 6);
-    expect(handleSize(HANDLE_PX, 0.5)).toBeCloseTo(HANDLE_PX * Math.SQRT2, 6);
-    expect(handleSize(HANDLE_PX, 4)).toBeCloseTo(HANDLE_PX / 2, 6);
-  });
-
-  it("caps the growth at the square root of three, however far out he zooms", () => {
-    expect(clampInverseScale(MIN_ZOOM)).toBe(MAX_INVERSE_SCALE);
-    expect(clampInverseScale(0.001)).toBe(MAX_INVERSE_SCALE);
-    const capped = HANDLE_PX * Math.sqrt(MAX_INVERSE_SCALE);
-    expect(handleSize(HANDLE_PX, 0.04)).toBeCloseTo(capped, 6);
-    expect(handleSize(HANDLE_PX, 0.2)).toBeCloseTo(capped, 6);
-  });
-
-  it("never lets a handle grow past three times its size on paper", () => {
-    for (const zoom of ZOOMS) {
-      expect(handleSize(HANDLE_PX, zoom)).toBeLessThanOrEqual(HANDLE_PX * MAX_INVERSE_SCALE);
+  it("holds spec screen size at Fit sheet, 100% and 400%", () => {
+    for (const zoom of [0.25, 1, 4]) {
+      expect(handleScreenSize(HANDLE_PX, zoom)).toBeCloseTo(7, 6);
+      expect(handleScreenSize(EDGE_BAR_PX.length, zoom)).toBeCloseTo(24, 6);
+      expect(handleScreenSize(EDGE_BAR_PX.thickness, zoom)).toBeCloseTo(6, 6);
+      expect(handleScreenSize(ROTATE_R_PX, zoom) * 2).toBeCloseTo(11, 6);
     }
+  });
+
+  it("converts a screen-pixel size into user units that the camera will shrink back", () => {
+    expect(handleSize(HANDLE_PX, 1)).toBeCloseTo(HANDLE_PX, 6);
+    expect(handleSize(HANDLE_PX, 0.25)).toBeCloseTo(HANDLE_PX / 0.25, 6);
+    expect(handleSize(HANDLE_PX, 4)).toBeCloseTo(HANDLE_PX / 4, 6);
+  });
+
+  it("still caps inverse scale at three, for anything that reads the clamp", () => {
+    expect(clampInverseScale(MIN_ZOOM)).toBe(3);
+    expect(clampInverseScale(0.001)).toBe(3);
   });
 });
 
@@ -184,6 +189,48 @@ describe("hit tolerance in screen pixels", () => {
   it("gives a small handle a grab radius no tighter than ten screen pixels", () => {
     for (const zoom of ZOOMS) {
       expect(handleToleranceIn(zoom, 6) * PX_PER_IN * zoom).toBeGreaterThanOrEqual(6.9);
+    }
+  });
+});
+
+describe("a hollow closed Shape has a fill you can click", () => {
+  it("paints a transparent fill on a rectangle and none on a line", () => {
+    const box = rect(1, 1, 4, 3);
+    const stroke = line({ xIn: 0, yIn: 0 }, { xIn: 2, yIn: 2 });
+    expect(svgForShape(box, PX_PER_IN, false, 0.25)).toContain('fill="transparent"');
+    expect(svgForShape(stroke, PX_PER_IN, false, 0.25)).toContain('fill="none"');
+  });
+});
+
+describe("a selected Device gets four corner handles", () => {
+  it("emits 7 screen-px corners at Fit sheet, 100% and 400%", () => {
+    let document = applyAction({
+      document: createProject({ name: "Handle Job" }),
+      action: { type: "createSheet", section: "B", name: "Sheet B1", buildingFloor: 1 },
+    });
+    document = applyAction({
+      document,
+      action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 8, yIn: 6 },
+    });
+    const device = document.devices[0];
+    if (!device) {
+      throw new Error("Need a dropped Device");
+    }
+    document = applyAction({
+      document,
+      action: { type: "selectItems", sheetId: "B1", items: [{ kind: "device", id: device.id }] },
+    });
+    const sheet = findSheet(document, "B1");
+    if (!sheet) {
+      throw new Error("Need Sheet B1");
+    }
+    for (const zoom of [0.25, 1, 4]) {
+      const html = renderResizeHandlesHtml({ document, sheet, pxPerIn: PX_PER_IN, zoom });
+      expect(html.match(/data-handle="/g) ?? []).toHaveLength(4);
+      expect(html).toContain('data-handle="tl"');
+      expect(html).toContain('data-resize-handle="nw"');
+      const width = html.match(/width="([^"]+)"/);
+      expect(Number(width?.[1]) * zoom).toBeCloseTo(HANDLE_PX, 5);
     }
   });
 });
