@@ -163,3 +163,11 @@ Three things are awkward to use rather than broken:
    choosing a tool, and the File drawer covers 505 of 844 px. Both close when he
    picks something, so nothing is trapped, but he cannot see the part of the
    paper he is about to draw on while he chooses.
+
+## Polish (2026-09-18)
+
+Those three, plus the audit P0s, are done on `v2/polish`. See
+`docs/ui/build-v2/polish/PROGRESS.md`. Handles hold 7 / 24×6 / 11 screen px at
+Fit sheet. A Device has four corner squares. A hollow rect's middle selects it.
+Zoom `−` / `+`, `Ctrl+1` and `Ctrl+A` work. The split face matches the status
+strip. Phone drawers stay out of the top 40% of a 390×844 viewport.
