@@ -142,5 +142,24 @@ Screenshots: `qa-desktop-shapes.png`, `qa-desktop-view.png`,
 
 ## Final SHA
 
-Filled in by the merge commit below; `main` is a fast-forward of
-`v2/integrate`.
+`main` was fast-forwarded to `v2/integrate` at `6ab998b`, which is the tip of
+everything above. Recording that SHA here is itself one more commit on top of it.
+The four worktrees and their branches are left where they were.
+
+## What I would fix next
+
+Three things are awkward to use rather than broken:
+
+1. The rotate handle sits directly above a shape's top edge. At Fit sheet, which
+   is 25% on a 1440 desk, they are a few pixels apart, so a press aimed at the
+   top edge of a rectangle turns it instead of moving it. Nudging the handle
+   further out, or growing its hit target away from the shape, would settle it.
+2. A hollow shape is only selectable on its stroke, and at 25% that stroke is
+   about two pixels wide. Clicking the middle of a rectangle selects nothing.
+   The behaviour matches AutoCAD, but the fat transparent hit stroke needs a
+   floor in screen pixels rather than paper units so it stays grabbable when the
+   sheet is small.
+3. On the phone the Draw drawer covers the middle of the sheet while he is
+   choosing a tool, and the File drawer covers 505 of 844 px. Both close when he
+   picks something, so nothing is trapped, but he cannot see the part of the
+   paper he is about to draw on while he chooses.
