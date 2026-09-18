@@ -31,8 +31,26 @@ function bindChromeVerbs(): void {
   }
   marks[flag] = true;
   document.addEventListener("click", onChromeClick);
+  document.addEventListener("pointerdown", onDeskDismissDrawer, true);
   document.addEventListener("change", onChromeChange);
   document.addEventListener("contextmenu", onChromeContextMenu);
+}
+
+/** Tap the sheet above a phone drawer to put the drawer down. */
+function onDeskDismissDrawer(event: PointerEvent): void {
+  if (chromeState().phoneStop === null) {
+    return;
+  }
+  const from = event.target instanceof Element ? event.target : null;
+  if (!from?.closest("[data-desk]")) {
+    return;
+  }
+  if (from.closest(".phone-drawer, .region-tool-bar, .region-left-rail, .region-right-rail, .phone-bottom")) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  closePhoneDrawer();
 }
 
 /** §5.4 — the two arrowhead choosers in the right rail. */
