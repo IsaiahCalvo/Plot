@@ -2278,6 +2278,32 @@ async function deleteCurrentSelection(mode?: DeviceDeleteMode): Promise<void> {
   render();
 }
 
+function selectAllOnSheet(): void {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  const sheet = findSheet(state.document, state.selectedSheetId);
+  if (!sheet) {
+    return;
+  }
+  const items: PickItem[] = [];
+  for (const device of state.document.devices) {
+    if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) {
+      continue;
+    }
+    if (isLayerHidden(sheet.layerStates, device.layerId)) {
+      continue;
+    }
+    items.push({ kind: "device", id: device.id });
+  }
+  for (const shape of sheet.shapes) {
+    if (!isLayerHidden(sheet.layerStates, shape.layerId)) {
+      items.push({ kind: "shape", id: shape.id });
+    }
+  }
+  void selectItems(items);
+}
+
 async function selectItems(items: readonly PickItem[]): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
@@ -2879,6 +2905,19 @@ function bindGlobalKeys(): void {
       }
     }
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) {
+      return;
+    }
+    if (isTextEntryTarget(event.target)) {
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key === "1") {
+      event.preventDefault();
+      cameraApi.peek()?.apply("actual");
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
+      event.preventDefault();
+      void selectAllOnSheet();
       return;
     }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "g") {

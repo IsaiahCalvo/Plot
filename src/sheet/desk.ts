@@ -168,6 +168,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
                 sheetId: input.sheet.id,
                 selectedDeviceId: input.selectedDeviceId ?? null,
                 pxPerIn: PX_PER_IN,
+                zoom: cameraFor(input.sheet.id).zoom,
               })}
               ${renderShapeLayerHtml({
                 sheet: input.sheet,
@@ -189,6 +190,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
                 document: input.document,
                 sheet: input.sheet,
                 pxPerIn: PX_PER_IN,
+                zoom: cameraFor(input.sheet.id).zoom,
               })}
               ${renderPickOverlayHtml()}
               ${renderDrawOverlayHtml()}

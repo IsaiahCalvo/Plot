@@ -1,5 +1,5 @@
 import type { DeskTool } from "../sheet/draw-ui.ts";
-import { chromeState } from "./chrome-state.ts";
+import { chromeState, rememberToolFace } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
 import { historyFacts } from "./contracts.ts";
 import { renderZoomControlHtml } from "./zoom-control.ts";
@@ -113,6 +113,7 @@ function proxyActionsHtml(hasUnderlay: boolean): string {
 }
 
 export function renderToolBarHtml(input: { tool: DeskTool; hasUnderlay: boolean }): string {
+  rememberToolFace(input.tool);
   const armed = input.tool;
   const local = chromeState();
   const snapOn = statusFacts.get().snapOn;

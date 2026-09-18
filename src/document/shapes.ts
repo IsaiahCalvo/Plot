@@ -353,6 +353,53 @@ export function boxContains(box: Box, xIn: number, yIn: number): boolean {
   return xIn >= box.xIn && yIn >= box.yIn && xIn <= box.xIn + box.widthIn && yIn <= box.yIn + box.heightIn;
 }
 
+/** A Shape whose outline comes back to where it started, so it has an inside. */
+export function isClosedGeom(geom: ShapeGeom): boolean {
+  if (geom.kind === "polyline") {
+    return geom.closed;
+  }
+  return geom.kind === "rectangle" || geom.kind === "circle" || geom.kind === "cloud" || geom.kind === "text" || geom.kind === "callout";
+}
+
+/**
+ * Whether a point is inside a closed Shape's outline. Open kinds -- a line, an
+ * arc, a pen stroke -- have no inside and answer `false`.
+ */
+export function geomContainsPoint(geom: ShapeGeom, point: Point): boolean {
+  if (geom.kind === "circle") {
+    return distance(point, { xIn: geom.cx, yIn: geom.cy }) <= geom.r;
+  }
+  if (geom.kind === "polyline") {
+    return geom.closed && pointInsidePolygon(point, geom.points);
+  }
+  if (!isClosedGeom(geom)) {
+    return false;
+  }
+  // A rectangle, a Cloud and a text box are all their own bounding box: a Cloud's
+  // scallops bulge outward from it, so its box is a floor on its inside.
+  return boxContains(geomBox(geom), point.xIn, point.yIn);
+}
+
+/** Ray casting, the same rule the lasso pick uses. */
+function pointInsidePolygon(point: Point, polygon: readonly Point[]): boolean {
+  if (polygon.length < 3) {
+    return false;
+  }
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
+    const a = polygon[i];
+    const b = polygon[j];
+    if (!a || !b || a.yIn > point.yIn === b.yIn > point.yIn) {
+      continue;
+    }
+    const x = ((b.xIn - a.xIn) * (point.yIn - a.yIn)) / (b.yIn - a.yIn) + a.xIn;
+    if (point.xIn < x) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
 export function boxFullyInside(inner: Box, outer: Box): boolean {
   return (
     inner.xIn >= outer.xIn &&

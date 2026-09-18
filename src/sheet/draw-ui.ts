@@ -5,7 +5,7 @@ import type { PlotSelection, Sheet } from "../document/model.ts";
 import { selectionItems } from "../document/select.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { snapPoint, type SnapHit } from "../document/snap.ts";
-import { calloutAnchor, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments } from "../document/shapes.ts";
+import { calloutAnchor, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom } from "../document/shapes.ts";
 import { arcFromConstruction, circleFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { cloudOutline } from "../document/cloud.ts";
 import {
@@ -17,9 +17,19 @@ import {
   solidHeadPoints,
   type DragOutTool,
 } from "../document/drawing-geometry.ts";
-import { shapeBox } from "../document/shapes.ts";
+import { shapeBox, type Box } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
-import { EDGE_BAR_PX, ENDPOINT_PX, HANDLE_PX, handleSize, handlesForShape, ROTATE_R_PX, SECONDARY_PX, type Handle } from "./handles.ts";
+import {
+  EDGE_BAR_PX,
+  ENDPOINT_PX,
+  HANDLE_PX,
+  handleSize,
+  handlesForShape,
+  rotateGrabUnits,
+  ROTATE_R_PX,
+  SECONDARY_PX,
+  type Handle,
+} from "./handles.ts";
 import { hitStrokeUnits } from "./hit.ts";
 
 export type DrawTool =
@@ -311,7 +321,8 @@ function pathFromPoints(points: readonly Point[], px: number, closed: boolean): 
 export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 1): string {
   const geom = shape.geom;
   const attrs = `${strokeAttrs(shape.stroke, px, zoom)} class="shape-stroke" data-paper-weight="${shape.stroke.weightIn}"`;
-  const hit = `fill="none" stroke="transparent" stroke-width="${hitStrokeUnits(zoom, shape.stroke.weightIn)}" stroke-linecap="round" stroke-linejoin="round"`;
+  const fillHit = isClosedGeom(geom) ? `fill="transparent"` : `fill="none"`;
+  const hit = `${fillHit} stroke="transparent" stroke-width="${hitStrokeUnits(zoom, shape.stroke.weightIn)}" stroke-linecap="round" stroke-linejoin="round"`;
   let visible = "";
   let extras = "";
   if (geom.kind === "line" || geom.kind === "arrow") {
@@ -394,8 +405,8 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
 /**
  * Spec 5.2 and 5.3. Squares everywhere except the one circle, which means
  * rotate, so shape carries the meaning as well as position. Every size is a
- * screen-pixel size scaled by sqrt(1 / zoom) and capped, and every ring is drawn
- * with non-scaling-stroke so it stays 1.5px at any zoom.
+ * screen-pixel size converted to user units so the camera leaves it the same
+ * on screen, and every ring is drawn with non-scaling-stroke so it stays 1.5px.
  */
 export function svgForHandles(shape: Shape, px: number, zoom: number): string {
   const box = shapeBox(shape);
@@ -405,7 +416,20 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
     handles.some((handle) => handle.id === "tl")
       ? `<rect class="select-frame" x="${box.xIn * px}" y="${box.yIn * px}" width="${box.widthIn * px}" height="${box.heightIn * px}" />`
       : "";
-  return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}">${frame}${marks}</g>`;
+  return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}">${frame}${rotateStem(handles, box, px)}${marks}</g>`;
+}
+
+/**
+ * The line from the top-centre handle out to the rotate dot. Without it the dot
+ * is a mark floating off the paper with nothing saying which Shape it turns.
+ */
+function rotateStem(handles: readonly Handle[], box: Box, px: number): string {
+  const rotate = handles.find((handle) => handle.id === "mtr");
+  if (!rotate) {
+    return "";
+  }
+  const cx = rotate.xIn * px;
+  return `<line class="handle-stem" x1="${cx}" y1="${box.yIn * px}" x2="${cx}" y2="${rotate.yIn * px}" />`;
 }
 
 function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number): string {
@@ -414,7 +438,9 @@ function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number)
   const own = `data-handle="${handle.id}" data-handle-shape="${escapeAttr(shapeId)}"`;
   if (handle.shape === "rotate") {
     const r = handleSize(ROTATE_R_PX, zoom);
-    return `<circle class="handle handle-rotate" ${own} cx="${cx}" cy="${cy}" r="${r}" />`;
+    // The dot he sees, and under it the circle he can actually hit. The grab has a
+    // screen-pixel floor; the dot keeps Survey's sqrt scaling.
+    return `<circle class="handle-grab" ${own} cx="${cx}" cy="${cy}" r="${rotateGrabUnits(zoom)}" /><circle class="handle handle-rotate" ${own} cx="${cx}" cy="${cy}" r="${r}" />`;
   }
   if (handle.shape === "bar-h" || handle.shape === "bar-v") {
     const long = handleSize(EDGE_BAR_PX.length, zoom);

@@ -130,6 +130,7 @@ export function renderDeviceLayerHtml(input: {
   sheetId: string;
   selectedDeviceId: string | null;
   pxPerIn: number;
+  zoom?: number;
 }): string {
   const sheet = allSheets(input.document).find((item) => item.id === input.sheetId);
   const selected = new Set([
@@ -143,8 +144,9 @@ export function renderDeviceLayerHtml(input: {
     .filter((device) => !sheet || !isLayerHidden(sheet.layerStates, device.layerId))
     .map((device) => {
       const block = input.document.stencil.blocks.find((item) => item.id === device.blockId);
-      const width = Math.max(device.placement.widthIn * input.pxPerIn, 28);
-      const height = Math.max(device.placement.heightIn * input.pxPerIn, 28);
+      const floor = 11 / Math.max(input.zoom ?? 1, 0.04);
+      const width = Math.max(device.placement.widthIn * input.pxPerIn, floor);
+      const height = Math.max(device.placement.heightIn * input.pxPerIn, floor);
       const left = device.placement.xIn * input.pxPerIn - width / 2;
       const top = device.placement.yIn * input.pxPerIn - height / 2;
       const chosen = selected.has(device.id);

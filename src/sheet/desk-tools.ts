@@ -11,6 +11,7 @@ import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import { expandGroups, pickByMarquee, selectionItems, togglePick } from "../document/select.ts";
 import { shapeBox, type Box, type ShapeEnd } from "../document/shapes.ts";
 import { resizedBox } from "./handle-drag.ts";
+import { grabForPress, interiorShapeUnderPointer } from "./hit.ts";
 import type { HandleId } from "./handles.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScalePoint, Sheet } from "../document/model.ts";
 import type { ArcConstruction, CircleConstruction, StrokeStyle } from "../document/shapes.ts";
@@ -341,25 +342,66 @@ export function bindUnderlay(input: {
     });
   };
 
-  viewport.addEventListener("pointerdown", (event) => {
-    const handle = event.target instanceof Element ? event.target.closest("[data-resize-handle]") : null;
-    if (handle instanceof HTMLElement && handle.dataset.deviceId && handle.dataset.resizeHandle && event.button === 0) {
-      const mark = input.desk.querySelector<HTMLElement>(`[data-device-id="${CSS.escape(handle.dataset.deviceId)}"]`);
-      const width = Number(mark?.dataset.widthIn ?? "1");
-      const height = Number(mark?.dataset.heightIn ?? "1");
-      resizing = {
-        deviceId: handle.dataset.deviceId,
-        startW: width,
-        startH: height,
-        startX: event.clientX,
-        startY: event.clientY,
-        handle: handle.dataset.resizeHandle,
-      };
-      viewport.setPointerCapture(event.pointerId);
-      event.preventDefault();
-      event.stopPropagation();
+  const applyDeviceResize = (event: PointerEvent): void => {
+    if (!resizing) {
       return;
     }
+    const zoom = input.zoom();
+    const dx = (event.clientX - resizing.startX) / (PX_PER_IN * zoom);
+    const dy = (event.clientY - resizing.startY) / (PX_PER_IN * zoom);
+    const signX = resizing.handle.includes("e") ? 1 : resizing.handle.includes("w") ? -1 : 0;
+    const signY = resizing.handle.includes("s") ? 1 : resizing.handle.includes("n") ? -1 : 0;
+    const widthIn = Math.max(0.12, resizing.startW + dx * signX * 2);
+    const heightIn = Math.max(0.12, resizing.startH + dy * signY * 2);
+    const mark = input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(resizing.deviceId)}"]`);
+    if (mark) {
+      const cx = mark.offsetLeft + mark.offsetWidth / 2;
+      const cy = mark.offsetTop + mark.offsetHeight / 2;
+      mark.style.width = `${widthIn * PX_PER_IN}px`;
+      mark.style.height = `${heightIn * PX_PER_IN}px`;
+      mark.style.left = `${cx - (widthIn * PX_PER_IN) / 2}px`;
+      mark.style.top = `${cy - (heightIn * PX_PER_IN) / 2}px`;
+      mark.dataset.widthIn = String(widthIn);
+      mark.dataset.heightIn = String(heightIn);
+    }
+    input.onResizeDevice?.(resizing.deviceId, widthIn, heightIn);
+  };
+
+  const endDeviceResize = (): void => {
+    if (!resizing) {
+      return;
+    }
+    resizing = null;
+    window.removeEventListener("pointermove", applyDeviceResize);
+    window.removeEventListener("pointerup", endDeviceResize);
+    window.removeEventListener("pointercancel", endDeviceResize);
+  };
+
+  const beginDeviceResize = (event: PointerEvent): boolean => {
+    const handle = event.target instanceof Element ? event.target.closest("[data-resize-handle]") : null;
+    const deviceId = handle?.getAttribute("data-device-id");
+    const corner = handle?.getAttribute("data-resize-handle");
+    if (!handle || !deviceId || !corner || event.button !== 0) {
+      return false;
+    }
+    const mark = input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(deviceId)}"]`);
+    resizing = {
+      deviceId,
+      startW: Number(mark?.dataset.widthIn ?? "1"),
+      startH: Number(mark?.dataset.heightIn ?? "1"),
+      startX: event.clientX,
+      startY: event.clientY,
+      handle: corner,
+    };
+    window.addEventListener("pointermove", applyDeviceResize);
+    window.addEventListener("pointerup", endDeviceResize);
+    window.addEventListener("pointercancel", endDeviceResize);
+    event.preventDefault();
+    event.stopPropagation();
+    return true;
+  };
+  viewport.addEventListener("pointerdown", beginDeviceResize, true);
+  viewport.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) {
       return;
     }
@@ -671,7 +713,7 @@ export function bindUnderlay(input: {
       const signY = resizing.handle.includes("s") ? 1 : resizing.handle.includes("n") ? -1 : 0;
       const widthIn = Math.max(0.12, resizing.startW + dx * signX * 2);
       const heightIn = Math.max(0.12, resizing.startH + dy * signY * 2);
-      const mark = input.desk.querySelector<HTMLElement>(`[data-device-id="${CSS.escape(resizing.deviceId)}"]`);
+      const mark = input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(resizing.deviceId)}"]`);
       if (mark) {
         const cx = mark.offsetLeft + mark.offsetWidth / 2;
         const cy = mark.offsetTop + mark.offsetHeight / 2;
@@ -1026,6 +1068,18 @@ export function bindShapeEditing(input: {
     resolveDrawPoint({ cursor: pointFrom(event), sheet: input.sheet, devices, zoom: input.zoom(), shift: event.shiftKey }).point;
 
   /**
+   * The middle of a hollow Shape, picked in geometry rather than by the DOM: the
+   * fat hit target is a stroke, so nothing is painted across a rectangle's inside
+   * for a press to land on. `interiorShapeUnderPointer` holds the rule.
+   */
+  const interiorPick = (point: ScalePoint): string | null => {
+    const visible = input.sheet.shapes.filter(
+      (shape) => !isLayerHidden(input.sheet.layerStates, shape.layerId) && !isLayerLocked(input.sheet.layerStates, shape.layerId),
+    );
+    return interiorShapeUnderPointer({ shapes: visible, point, zoom: input.zoom() })?.id ?? null;
+  };
+
+  /**
    * Spec 87 puts snap on new points -- an endpoint, a bend, a resized corner --
    * so that they land on our work. A body move and a turn are not new points:
    * they read the travel of the pointer, and letting the cursor jump to a nearby
@@ -1199,13 +1253,19 @@ export function bindShapeEditing(input: {
       return;
     }
     const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest("[data-resize-handle]")) {
+      return;
+    }
     const handle = target?.closest("[data-handle]");
     const point = pointFrom(event);
     if (handle instanceof Element) {
       const id = handle.getAttribute("data-handle-shape");
       const which = handle.getAttribute("data-handle") as HandleId | null;
       const shape = id ? shapeOf(id) : null;
-      if (id && which && shape && !isLayerLocked(input.sheet.layerStates, shape.layerId)) {
+      // A press inside the body is a move even when the rotate handle is over it.
+      // `grabForPress` owns that rule and says why.
+      const grab = shape ? grabForPress({ handle: which, box: shapeBox(shape), point }) : "handle";
+      if (id && which && shape && grab === "handle" && !isLayerLocked(input.sheet.layerStates, shape.layerId)) {
         drag = dragForHandle(which, id, shapeBox(shape));
         pointerId = event.pointerId;
         input.onEditStart?.();
@@ -1216,7 +1276,12 @@ export function bindShapeEditing(input: {
       }
     }
     const body = target?.closest("[data-shape-id]");
-    const bodyId = body instanceof Element ? body.getAttribute("data-shape-id") : null;
+    // A Device, a Marker and the chrome keep their own presses. An Underlay does
+    // not: it is the paper under the work, and picking the Shape he drew on top of
+    // it beats nudging it.
+    const owned = target?.closest("[data-device-id], [data-marker-id], .viewport-tools, .sheet-tools, .notes-frame") ?? null;
+    const bodyId =
+      (body instanceof Element ? body.getAttribute("data-shape-id") : null) ?? (owned ? null : interiorPick(point));
     if (bodyId) {
       const shape = shapeOf(bodyId);
       const already = selected().some((item) => item.kind === "shape" && item.id === bodyId);

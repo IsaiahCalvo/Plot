@@ -5,10 +5,10 @@ import type { Box, Shape } from "../document/shapes.ts";
  * Every draggable handle in one place, as pure geometry.
  *
  * Spec 5.2 fixes the sizes in screen pixels and 5.3 fixes the set per kind.
- * Survey's lesson, from docs/research/survey-draw-and-scroll.md section 2.2, is
- * the square root in `handleSize`: pure 1/zoom makes handles enormous when he
- * zooms far out, and the square root keeps them close to constant on screen
- * while staying proportionate. The cap stops zoomed-out chrome growing forever.
+ * Handles live inside the paper SVG, which the camera then scales by zoom, so
+ * a screen-pixel size has to be converted to user units with `px / zoom`.
+ * Survey's `sqrt(1 / zoom)` is for handles that already live in screen space;
+ * applying it here as well shrank Fit-sheet corners to 3 px (audit A-1).
  */
 
 /** Screen-pixel sizes, spec 5.2. Squares, except the one circle that rotates. */
@@ -19,7 +19,17 @@ export const EDGE_BAR_PX = { length: 24, thickness: 6 };
 export const ROTATE_R_PX = 5.5;
 export const RING_PX = 1.5;
 export const HANDLE_GAP_PX = 4;
+
+/**
+ * The rotate handle's stem, in screen pixels, measured from the top-centre box
+ * handle. Survey's `Math.max(36, rotationR + topHandleHalfHeight + minGap)`.
+ * Because it is a screen-pixel length divided by the zoom, the dot stays the
+ * same distance off the paper at 4% and at 800%.
+ */
 export const ROTATE_ARM_PX = 36;
+
+/** The grab radius under the rotate dot, in screen pixels. */
+export const ROTATE_GRAB_R_PX = 11;
 
 /** Survey's clampInverseScale(inv, 3). Spec 5.2. */
 export const MAX_INVERSE_SCALE = 3;
@@ -29,11 +39,40 @@ export function clampInverseScale(zoom: number): number {
 }
 
 /**
- * A screen-pixel handle size in the paper's user units (inch * 96), scaled by
- * sqrt(1 / zoom) and capped at sqrt(3).
+ * A screen-pixel handle size in the paper's user units (inch * 96).
+ * After the camera multiplies by zoom, the painted size is `screenPx` at 25%,
+ * 100% and 400%.
  */
 export function handleSize(screenPx: number, zoom: number): number {
-  return screenPx * Math.sqrt(clampInverseScale(zoom));
+  return screenPx / Math.max(zoom, MIN_ZOOM);
+}
+
+/** What `handleSize` paints on screen after the camera applies zoom. */
+export function handleScreenSize(screenPx: number, zoom: number): number {
+  return handleSize(screenPx, zoom) * Math.max(zoom, MIN_ZOOM);
+}
+
+/** A screen-pixel length in user units at this zoom, with the zoom floored. */
+function unitsFor(screenPx: number, zoom: number): number {
+  return screenPx / Math.max(zoom, MIN_ZOOM);
+}
+
+/** How far above the top-centre handle the rotate dot sits, in user units. */
+export function rotateArmUnits(zoom: number): number {
+  return unitsFor(Math.max(ROTATE_ARM_PX, ROTATE_R_PX + HANDLE_PX / 2 + HANDLE_GAP_PX), zoom);
+}
+
+/**
+ * The rotate handle's grab radius, in user units.
+ *
+ * The painted dot is r 5.5 screen px (11 across). The grab circle under it
+ * keeps a screen-pixel floor so a thumb can still land on it, capped one gap
+ * short of the stem so it can never reach back down into the body it turns.
+ */
+export function rotateGrabUnits(zoom: number): number {
+  const drawnPx = handleSize(ROTATE_R_PX, zoom) * Math.max(zoom, MIN_ZOOM);
+  const px = Math.min(Math.max(drawnPx, ROTATE_GRAB_R_PX), ROTATE_ARM_PX - HANDLE_GAP_PX);
+  return unitsFor(px, zoom);
 }
 
 export type HandleId = "tl" | "mt" | "tr" | "mr" | "br" | "mb" | "bl" | "ml" | "mtr" | "p1" | "p2" | "bend" | `v${number}`;
@@ -119,8 +158,7 @@ export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; 
   if (input.rotation === false) {
     return all;
   }
-  const armPx = Math.max(ROTATE_ARM_PX, ROTATE_R_PX + HANDLE_PX / 2 + HANDLE_GAP_PX);
-  const armIn = armPx / (96 * Math.max(input.zoom, MIN_ZOOM));
+  const armIn = rotateArmUnits(input.zoom) / 96;
   return [...all, { id: "mtr", shape: "rotate", xIn: cx, yIn: y0 - armIn }];
 }
 

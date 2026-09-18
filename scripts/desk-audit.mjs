@@ -337,15 +337,16 @@ async function auditViewport(browser, viewport) {
     },
   });
 
-  // Version 2 has no one Draw popover. The twelve tools live on four split
-  // buttons, so "Draw" is the first family's flyout and the tools are pressed at
-  // their own addresses, each behind whichever flyout holds it.
+  // On the desk, Draw is the first family's flyout. On the phone the twelve
+  // tools sit in the Tools drawer as one 2-row grid, so that drawer is the
+  // surface — the flyouts are display:contents and have no box of their own.
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Draw",
-    selector: '[data-flyout="line"]',
-    expect: () => surfaceOnScreen(page, '[data-split="line"] .popover.flyout'),
+    selector: phone ? '[data-phone-stop="tools"]' : '[data-flyout="line"]',
+    expect: () =>
+      surfaceOnScreen(page, phone ? ".region-tool-bar" : '[data-split="line"] .popover.flyout'),
   });
   const drawTools = [
     "line",

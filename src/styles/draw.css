@@ -78,22 +78,15 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
+  overflow: visible;
 }
 
 .shape-mark {
   pointer-events: auto;
 }
 
-.resize-handle {
-  position: absolute;
-  width: 14px;
-  height: 14px;
-  margin: -7px 0 0 -7px;
-  padding: 0;
-  border: 1px solid #16324f;
-  background: #fbfaf7;
+.resize-layer .handle {
   pointer-events: auto;
-  z-index: 5;
 }
 
 .pick-overlay {
@@ -295,6 +288,24 @@
 
 .handle.is-invalid {
   stroke: var(--error);
+}
+
+/* The rotate handle's stem, and the grab circle under its dot. The stem is drawn
+   so the dot reads as an arm off the top edge; the grab is a screen-px target so
+   the dot is reachable at Fit sheet. */
+.handle-stem {
+  stroke: var(--accent);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.handle-grab {
+  fill: transparent;
+  stroke: none;
+  pointer-events: auto;
+  cursor: crosshair;
 }
 
 .handle-square,

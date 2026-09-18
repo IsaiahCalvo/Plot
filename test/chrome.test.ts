@@ -156,6 +156,15 @@ describe("tool bar", () => {
     expect(html).toMatch(/data-calibrate-start[^>]*disabled/);
   });
 
+  it("shows the armed tool on the split face, matching the status strip", () => {
+    resetChromeState();
+    const rectangle = renderToolBarHtml({ tool: "rectangle", hasUnderlay: false });
+    expect(rectangle).toMatch(/class="tool split-face"[^>]*data-desk-tool="rectangle"[^>]*aria-pressed="true"/);
+    const cloud = renderToolBarHtml({ tool: "cloud", hasUnderlay: false });
+    expect(cloud).toMatch(/class="tool split-face"[^>]*data-desk-tool="cloud"[^>]*aria-pressed="true"/);
+    expect(cloud).not.toMatch(/class="tool split-face"[^>]*data-desk-tool="rectangle"/);
+  });
+
   it("puts Snap and the zoom readout hard right", () => {
     statusFacts.set({ ...statusFacts.get(), snapOn: true });
     const html = renderToolBarHtml({ tool: "select", hasUnderlay: true });
@@ -165,14 +174,16 @@ describe("tool bar", () => {
     expect(html.indexOf("data-snap-toggle")).toBeLessThan(html.indexOf("data-zoom-readout"));
   });
 
-  it("offers every zoom choice the contract names, disabled until W2's camera lands", () => {
+  it("offers every zoom choice the contract names, and the stepper is live", () => {
     const html = renderZoomControlHtml();
     for (const choice of ZOOM_CHOICES) {
       expect(html, String(choice)).toContain(`data-zoom-choice="${choice}"`);
     }
     expect(html).toContain("Fit sheet");
     expect(html).toContain("Fit width");
-    expect(html).toMatch(/data-zoom-step="1"[^>]*disabled/);
+    expect(html).not.toContain("Zoom lands with the desk rebuild");
+    expect(html).toMatch(/data-zoom-step="1"[^>]*aria-label="Zoom in"/);
+    expect(html).not.toMatch(/data-zoom-step="1"[^>]*disabled/);
   });
 });
 
@@ -407,6 +418,11 @@ describe("chrome styles", () => {
     ]) {
       expect(css, token).toContain(token);
     }
+  });
+
+  it("caps a phone drawer so the top 40% of the viewport stays clear", () => {
+    const css = readStyle("chrome");
+    expect(css).toContain("max-height: calc(60vh - var(--h-phone-bottom-bar) - env(safe-area-inset-bottom, 0px))");
   });
 
   it("never floats chrome over the paper", () => {
