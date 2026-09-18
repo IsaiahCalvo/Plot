@@ -13,7 +13,6 @@ import {
   cameraApi,
   deskFocus,
   historyFacts,
-  renameDevice,
   saveState,
   selection,
   selectItems as selectItemsSlot,
