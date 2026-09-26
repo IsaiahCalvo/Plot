@@ -21,11 +21,11 @@
   display: grid;
   height: 100vh;
   grid-template-columns: var(--w-left-rail) minmax(320px, 1fr) var(--w-right-rail);
-  grid-template-rows: var(--h-title-bar) var(--h-tool-bar) minmax(0, 1fr) var(--h-status-strip);
+  grid-template-rows: var(--h-title-bar) minmax(0, 1fr) auto var(--h-status-strip);
   grid-template-areas:
     "title title title"
-    "tools tools tools"
     "left desk right"
+    "tools tools tools"
     "status status status";
   background: var(--chrome);
   color: var(--ink);
@@ -56,6 +56,112 @@
 .region-tool-bar {
   grid-area: tools;
   border-bottom: var(--bd-hairline);
+}
+
+/* The Rayon dock: a white pill in the tools row, under the paper, so the title
+   block stays clear. Phone drawers keep their own full-width bar. */
+#app .desk-stack:not(.is-phone) .region-tool-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-2) 0;
+  overflow: visible;
+  background: var(--desk);
+  border-bottom: 0;
+}
+
+#app .desk-stack:not(.is-phone) .dock {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-2);
+  width: max-content;
+  max-width: calc(100% - var(--sp-6));
+}
+
+#app .desk-stack.is-phone .dock {
+  display: contents;
+}
+
+#app .desk-stack.is-phone .command-bar {
+  display: none;
+}
+
+#app .desk-stack:not(.is-phone) .tool-bar {
+  width: max-content;
+  max-width: 100%;
+  height: auto;
+  border: var(--bd-hairline);
+  border-radius: var(--r-dock);
+  box-shadow: var(--shadow-popover);
+  padding: var(--sp-1) var(--sp-2);
+}
+
+.command-bar {
+  display: flex;
+  align-self: center;
+  align-items: center;
+  width: max-content;
+  gap: var(--sp-2);
+  min-height: var(--h-status-strip);
+  padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-2);
+  background: var(--chrome);
+  border: var(--bd-hairline);
+  border-radius: var(--r-dock);
+  box-shadow: var(--shadow-popover);
+  font: 400 var(--text-sm) / var(--lh-sm) var(--font-ui);
+  color: var(--ink);
+}
+
+.command-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--h-status-strip);
+  height: var(--h-status-strip);
+  border-radius: var(--r-panel);
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.command-prompt strong {
+  font-weight: 650;
+}
+
+.command-fields {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.command-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--ink-muted);
+}
+
+.command-field input {
+  width: 4.5rem;
+  height: var(--sp-6);
+  padding: 0 var(--sp-1);
+  border: var(--bd-hairline);
+  border-radius: var(--r-panel);
+  background: var(--chrome);
+  color: var(--ink);
+  font: inherit;
+}
+
+.command-done {
+  margin-left: var(--sp-3);
+  height: var(--h-status-strip);
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-panel);
+  background: var(--accent);
+  color: var(--ink-inverse);
+  font: inherit;
+  cursor: pointer;
 }
 .region-left-rail {
   grid-area: left;
@@ -437,6 +543,34 @@ button:disabled,
   display: none;
 }
 
+/* Full-size overlay. A 1px clipped file input never opens a chooser when he
+   clicks the visible Floor plan / Place floor plan control. */
+.sr-file {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+  z-index: 1;
+}
+
+.tool-text {
+  width: auto;
+  padding: 0 var(--sp-2);
+  gap: var(--sp-1);
+}
+
+.tool.tool-text,
+.viewport-file-btn,
+.menu-item {
+  position: relative;
+}
+
 .zoom {
   position: relative;
   display: inline-flex;
@@ -472,6 +606,11 @@ button:disabled,
 .tool-menu {
   position: relative;
   display: inline-flex;
+}
+
+.tool-bar .popover {
+  top: auto;
+  bottom: calc(100% + var(--sp-1));
 }
 
 .popover {
@@ -1060,8 +1199,8 @@ button:disabled,
 .is-medium:not(.is-right-closed) .rail-right,
 .is-narrow:not(.is-right-closed) .rail-right {
   position: absolute;
-  top: calc(var(--h-title-bar) + var(--h-tool-bar));
-  bottom: var(--h-status-strip);
+  top: var(--h-title-bar);
+  bottom: calc(var(--h-status-strip) + var(--h-tool-bar));
   right: var(--w-rail-strip);
   width: var(--w-right-rail);
   border-left: var(--bd-frame);
@@ -1096,8 +1235,8 @@ button:disabled,
 
 .is-narrow:not(.is-left-closed) .rail-left {
   position: absolute;
-  top: calc(var(--h-title-bar) + var(--h-tool-bar));
-  bottom: var(--h-status-strip);
+  top: var(--h-title-bar);
+  bottom: calc(var(--h-status-strip) + var(--h-tool-bar));
   left: var(--w-rail-strip);
   width: var(--w-right-rail);
   border-right: var(--bd-frame);
@@ -1405,15 +1544,24 @@ button:disabled,
    bar so he can still reach the Sheets. */
 .schedule-dock {
   position: fixed;
-  left: 0;
-  right: 0;
-  top: var(--h-title-bar);
-  bottom: 0;
+  left: var(--w-rail-strip);
+  right: var(--w-rail-strip);
+  top: auto;
+  bottom: calc(var(--h-status-strip) + var(--h-tool-bar));
+  height: min(280px, 42vh);
   z-index: var(--z-drawer);
   overflow: auto;
   padding: var(--sp-3);
   background: var(--panel);
   border-top: var(--bd-hairline);
+}
+
+.app.stencil-open .schedule-dock {
+  left: var(--w-left-rail);
+}
+
+.app.layers-open .schedule-dock {
+  right: var(--w-right-rail);
 }
 
 @media (max-width: 767px) {

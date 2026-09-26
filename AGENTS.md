@@ -49,3 +49,26 @@ Canonical roles map to existing Linear labels. See `docs/agents/triage-labels.md
 ### Domain docs
 
 Single-context repo. Glossary is `CONTEXT.md`. ADRs will live in `docs/adr/` when we have one. See `docs/agents/domain.md`.
+
+## Learned User Preferences
+
+- When a step does not need Isaiah, keep going. Put a short status in the same message as the next action. Stop only when you cannot continue without him, or before anything destructive: deleting data, force-pushing, or changing anything outside this repository.
+- Write to Isaiah in plain everyday English: short words, active voice, no jargon, and no metaphors. Cut extra words. Status replies are one or two sentences and lead with whether the work is done and whether anything is still running. He stops reading long reports.
+- When he must decide something, give one sentence per decision with the recommendation built in, then proceed unless he objects.
+- Heavy work runs in parallel background subagents or Cloud sessions, not in the planning chat itself. He wants to close his laptop. He gets angry when work runs one thing at a time or keeps asking him to approve permissions.
+- CAD cameras, Visio-style draw, and Excel grids come from an existing engine or a first-party app we already own. Name the job, find the open-source tool, embed it or steal its model, then restyle. Do not invent viewport zoom, draw kernels, or spreadsheet grids. Map: `docs/research/oss-building-blocks.md`.
+- Rayon is the visual contract for chrome (bottom dock, command bar, 12px type, page tabs). Lucide stays the icon set. Product features stay Plot. Audit: `docs/ui/rayon-parity-audit.md`.
+- Match Rayon’s feature set, including walls, doors, windows, and furniture. Fill those from free libraries we can ship, not from hand-drawn art or Rayon’s paid kits. Map: `docs/research/free-symbol-libraries.md`.
+- Do not call a slice done until you have used it and compared that feature to Rayon and to the open-source tool standing in for it. Keep iterating until the UI is as fluid as Rayon.
+
+## Learned Workspace Facts
+
+- The Shell tool on this PC needs `required_permissions: ["all"]` on every call; put that in every subagent prompt.
+- The v2 desk rebuild ran as four parallel Opus builders in worktrees `Plot-w1-chrome`, `Plot-w2-desk`, `Plot-w3-drawing`, `Plot-w4-title-block` (branches `v2/*`) with disjoint file ownership from `docs/ui/build-plan-v2.md`. It merged into `main` at `d0ba1f5` and was pushed 2026-09-18. Design contract: `docs/ui/design-spec-v2.md`. Audit: `docs/ui/audit-2026-09-16/AUDIT.md`. Survey drawing and scrollbar research: `docs/research/survey-draw-and-scroll.md`.
+- Background subagents can stall at launch with no failure report. Within five minutes, confirm each one has made a commit or file edit; relaunch any that have not.
+- Opus subagents die with `resource_exhausted` on one large Write or StrReplace. Tell them to keep every write under about 150 lines (roughly 8 KB) and build big files in chunks.
+- Playwright walks (`npm run test:walk`, `npm run test:audit`) use a throwaway temp jobs root from `scripts/lib/walk-env.mjs` unless `PLOT_JOBS_ROOT` is set. Never point them at the OneDrive `Documents\Projects` folder; that is the real jobs root the app scans for `.plt` files. On this PC launch Playwright with `channel: "chrome"` and fall back to bundled Chromium; the bundled browser is often missing.
+- `git push origin main` from an agent is blocked as a protected destination. It needs Isaiah's approval card, or he pushes from the diff tab.
+- Viewport mode freezes the sheet camera. Wheel, zoom, and scroll move only the plan inside the frame (two cameras).
+- Place Floor Plan and Floor plan file pickers must be real clickable hits. Do not clip them to a 1px `.sr-file` that never opens the chooser.
+- Rayon is installed on this PC. Click through the open app when copying its UI.

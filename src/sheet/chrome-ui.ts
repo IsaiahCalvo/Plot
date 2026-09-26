@@ -176,34 +176,74 @@ export function renderOpenPlotsDialogHtml(input: {
     </div>`;
 }
 
-export function renderEmptyDeskActionsHtml(kind: "landing" | "project"): string {
+export function renderEmptyDeskActionsHtml(
+  kind: "landing" | "project",
+  input: { plots?: readonly { name: string; path: string; jobFolder?: string }[] } = {},
+): string {
   const buttons =
     kind === "landing"
-      ? `<button type="button" class="btn-primary" data-empty-create>Create Project</button>
-              <button type="button" class="btn-chrome" data-empty-open>Open PLT</button>`
+      ? `<button type="button" class="btn-primary" data-empty-create>New Project</button>
+              <button type="button" class="btn-text" data-empty-open>Open…</button>`
       : `<button type="button" class="btn-primary" data-add-sheet="B">Add Sheet</button>`;
   const mark =
     kind === "landing"
       ? `<p class="desk-empty-mark">Plot</p>
-            <p class="desk-empty-note">Shop drawings. One .plt in the job folder.</p>`
+            <p class="desk-empty-note">Shop drawings for a job. One .plt in the job folder.</p>`
       : `<p class="desk-empty-note">This Project has no Sheets yet.</p>`;
+  const recent =
+    kind === "landing"
+      ? renderLandingRecentHtml(input.plots ?? [])
+      : "";
   return `
           <div class="desk-empty" data-empty-desk>
             ${mark}
             <div class="desk-empty-actions">
               ${buttons}
             </div>
+            ${recent}
           </div>`;
 }
 
+function renderLandingRecentHtml(plots: readonly { name: string; path: string; jobFolder?: string }[]): string {
+  if (plots.length === 0) {
+    return `<p class="landing-recent-empty">No recent jobs yet.</p>`;
+  }
+  const rows = plots
+    .slice(0, 8)
+    .map((plot) => {
+      const where = plot.jobFolder ? `${plot.jobFolder} · ${plot.name}` : plot.name;
+      return `<li><button type="button" class="landing-recent-item" data-open-path="${escapeAttr(plot.path)}">${escapeAttr(where)}</button></li>`;
+    })
+    .join("");
+  return `<h3 class="landing-recent-head">Recent</h3><ul class="landing-recent">${rows}</ul>`;
+}
+
+/** §10 — the line inside an empty Viewport. */
+export const EMPTY_VIEWPORT_COPY =
+  "Drop a floor-plan PDF or image here, or use Place ▸ Underlay.";
+
+export function renderViewportEmptyHtml(): string {
+  return `
+    <div class="viewport-empty" data-viewport-empty>
+      <div class="viewport-empty-card">
+        <p>${EMPTY_VIEWPORT_COPY}</p>
+        <label class="btn-primary viewport-file-btn">Place floor plan
+          <input type="file" class="sr-file" data-underlay-file accept=".pdf,image/png,image/jpeg,image/jpg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp" />
+        </label>
+      </div>
+    </div>`;
+}
+
 /** Before a Project is open there is nothing to put chrome around. §2.1. */
-export function renderLandingDeskHtml(input: { toast?: string } = {}): string {
+export function renderLandingDeskHtml(
+  input: { toast?: string; plots?: readonly { name: string; path: string; jobFolder?: string }[] } = {},
+): string {
   const note = noteFromToastHtml(input.toast);
   return `
     <div class="desk-stack is-landing">
       <div class="desk" data-desk="empty" tabindex="0">
         <div class="desk-pad">
-          ${renderEmptyDeskActionsHtml("landing")}
+          ${renderEmptyDeskActionsHtml("landing", { plots: input.plots })}
           ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}
         </div>
       </div>

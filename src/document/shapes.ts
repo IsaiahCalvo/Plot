@@ -9,6 +9,7 @@ import {
   MIN_SEGMENT_IN,
   nearestOnArc,
   normalizeAngle,
+  pointOnCircle,
   requireFinite,
   requirePoint,
   samePoint,
@@ -640,6 +641,91 @@ export function translateShape(shape: Shape, dxIn: number, dyIn: number): Shape 
   return { ...shape, geom };
 }
 
+export function copyShapeOn(sheet: Sheet, shapeId: string, dxIn: number, dyIn: number): Sheet {
+  const found = sheet.shapes.find((shape) => shape.id === shapeId);
+  if (!found) {
+    throw new Error("That Shape is not on this Sheet");
+  }
+  const copy = translateShape({ ...found, id: crypto.randomUUID() }, dxIn, dyIn);
+  return { ...sheet, shapes: [...sheet.shapes, copy] };
+}
+
+/** Copies of one shape spaced along a step. Count includes the original. */
+export function arrayShapeOn(sheet: Sheet, shapeId: string, dxIn: number, dyIn: number, count: number): Sheet {
+  requireFinite(count, "Array count");
+  const copies = Math.round(count);
+  if (copies < 2) {
+    throw new Error("Array needs at least two");
+  }
+  if (copies > 50) {
+    throw new Error("Array stops at 50");
+  }
+  let next = sheet;
+  for (let step = 1; step < copies; step += 1) {
+    next = copyShapeOn(next, shapeId, dxIn * step, dyIn * step);
+  }
+  return next;
+}
+
+/** Grow or shrink about a picked point. Ratio 2 doubles every distance from that point. */
+export function scaleShapeAbout(shape: Shape, ratio: number, origin: Point): Shape {
+  requireFinite(ratio, "Scale");
+  requirePoint(origin, "Scale");
+  if (ratio < MIN_SEGMENT_IN) {
+    throw new Error("Scale needs a size");
+  }
+  const geom = mapGeom(
+    shape.geom,
+    (point) => ({
+      xIn: origin.xIn + (point.xIn - origin.xIn) * ratio,
+      yIn: origin.yIn + (point.yIn - origin.yIn) * ratio,
+    }),
+    (length) => length * ratio,
+  );
+  return { ...shape, geom };
+}
+
+function reflectPoint(point: Point, a: Point, b: Point): Point {
+  const dx = b.xIn - a.xIn;
+  const dy = b.yIn - a.yIn;
+  const len2 = dx * dx + dy * dy;
+  if (len2 < MIN_SEGMENT_IN * MIN_SEGMENT_IN) {
+    throw new Error("That mirror line is too short");
+  }
+  const t = ((point.xIn - a.xIn) * dx + (point.yIn - a.yIn) * dy) / len2;
+  const onX = a.xIn + t * dx;
+  const onY = a.yIn + t * dy;
+  return { xIn: onX * 2 - point.xIn, yIn: onY * 2 - point.yIn };
+}
+
+export function mirrorShapeAbout(shape: Shape, a: Point, b: Point): Shape {
+  requirePoint(a, "Mirror");
+  requirePoint(b, "Mirror");
+  if (shape.geom.kind === "rectangle") {
+    return {
+      ...shape,
+      geom: { kind: "polyline", points: rectCorners(shape.geom.a, shape.geom.b).map((point) => reflectPoint(point, a, b)), closed: true },
+    };
+  }
+  if (shape.geom.kind === "arc") {
+    const centre = reflectPoint({ xIn: shape.geom.cx, yIn: shape.geom.cy }, a, b);
+    const start = reflectPoint(pointOnCircle(shape.geom.cx, shape.geom.cy, shape.geom.r, shape.geom.startRad), a, b);
+    const end = reflectPoint(pointOnCircle(shape.geom.cx, shape.geom.cy, shape.geom.r, shape.geom.endRad), a, b);
+    let startRad = Math.atan2(start.yIn - centre.yIn, start.xIn - centre.xIn);
+    let endRad = Math.atan2(end.yIn - centre.yIn, end.xIn - centre.xIn);
+    if (sweepCcw(startRad, endRad) > Math.PI) {
+      const swap = startRad;
+      startRad = endRad;
+      endRad = swap;
+    }
+    return {
+      ...shape,
+      geom: { ...shape.geom, cx: centre.xIn, cy: centre.yIn, startRad: normalizeAngle(startRad), endRad: normalizeAngle(endRad) },
+    };
+  }
+  return { ...shape, geom: mapGeom(shape.geom, (point) => reflectPoint(point, a, b), (length) => length) };
+}
+
 /** Stretch this Shape from its own box onto `box`. Spec 5.5. */
 export function fitShapeToBox(shape: Shape, box: Box): Shape {
   const from = geomBox(shape.geom);
@@ -734,8 +820,16 @@ export function resizeShapeOn(sheet: Sheet, shapeId: string, box: Box): Sheet {
   return replaceShape(sheet, shapeId, (shape) => fitShapeToBox(shape, box));
 }
 
-export function rotateShapeOn(sheet: Sheet, shapeId: string, deg: number): Sheet {
-  return replaceShape(sheet, shapeId, (shape) => rotateShapeAbout(shape, deg));
+export function rotateShapeOn(sheet: Sheet, shapeId: string, deg: number, centre?: Point): Sheet {
+  return replaceShape(sheet, shapeId, (shape) => rotateShapeAbout(shape, deg, centre));
+}
+
+export function scaleShapeOn(sheet: Sheet, shapeId: string, ratio: number, origin: Point): Sheet {
+  return replaceShape(sheet, shapeId, (shape) => scaleShapeAbout(shape, ratio, origin));
+}
+
+export function mirrorShapeOn(sheet: Sheet, shapeId: string, a: Point, b: Point): Sheet {
+  return replaceShape(sheet, shapeId, (shape) => mirrorShapeAbout(shape, a, b));
 }
 
 export function setShapeEndOn(sheet: Sheet, shapeId: string, end: ShapeEnd, point: Point): Sheet {

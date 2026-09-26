@@ -87,6 +87,7 @@ export function renderStatusStripHtml(input: {
     <footer class="status-strip" data-status-strip>
       <span class="status-mode" data-status-mode>${escapeAttr(mode)}</span>
       <span data-status-tool>${escapeAttr(toolWord)}</span>
+      <span class="num" data-command-readout></span>
       <span class="num" data-status-cursor>${escapeAttr(cursorReadout(facts.cursor, facts.scaleLabel))}</span>
       <button type="button" class="status-btn" data-status-scale data-scale="${escapeAttr(facts.scaleLabel)}" data-forward="[data-calibrate-start]" title="${escapeAttr(scaleWhy)}">${escapeAttr(scaleWord)}</button>
       <button type="button" class="status-btn" data-snap-toggle aria-pressed="${facts.snapOn}" title="Snap ${facts.snapOn ? "on" : "off"} · hold Shift to constrain to 15°">Snap ${facts.snapOn ? "on" : "off"}</button>

@@ -29,12 +29,22 @@ import {
 import { drawingScaleForSheet, pageScaleOf } from "../document/scale.ts";
 import { calibrate, clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
-import { bindDrawGestures, bindShapeEditing, bindUnderlay, type EditPolicy } from "./desk-tools.ts";
-import { clampViewportInches, clientToViewportInches } from "./drop-hit.ts";
-import { TOOL_OVERFLOW_MAX_WIDTH, renderEmptyDeskActionsHtml, type ChromeOpen } from "./chrome-ui.ts";
+import { bindDrawGestures, bindShapeEditing, bindUnderlay, commitModifyNumber, resetModifyPick, resetOffsetPick, type EditPolicy } from "./desk-tools.ts";
+import { clampViewportInches } from "./drop-hit.ts";
+import {
+  IDENTITY_VIEWPORT_CAM,
+  clientToViewportWorldInches,
+  nextViewportWheelZoom,
+  panViewport,
+  viewportWorldTransform,
+  zoomViewportAbout,
+  type ViewportCam,
+} from "./viewport-camera.ts";
+import { TOOL_OVERFLOW_MAX_WIDTH, renderEmptyDeskActionsHtml, renderViewportEmptyHtml, type ChromeOpen } from "./chrome-ui.ts";
 import { bindLayersPanel } from "./layers-panel.ts";
 import {
   cancelDraw,
+  commitTypedSpan,
   currentDrawSession,
   drawHint,
   finishDraw,
@@ -47,6 +57,8 @@ import {
   type DeskTool,
 } from "./draw-ui.ts";
 import { bindNotesFrame, notesHint, renderMarkerLayerHtml, renderNotesFrameHtml } from "./notes.ts";
+import { bindSheetTable, renderSheetTableHtml } from "./sheet-table-view.ts";
+import { bindSheetViews, paintSheetViewCrops, renderSheetViewsHtml } from "./sheet-view-ui.ts";
 import { pickHint, renderPickOverlayHtml, renderResizeHandlesHtml, renderShapeLayerHtml } from "./select-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { renderPatchingTableSvg } from "./patching-table.ts";
@@ -77,6 +89,7 @@ type CalibrateSession = {
 };
 
 const cameras = new Map<string, DeskCamera>();
+const viewportCams = new Map<string, ViewportCam>();
 let calibrateSession: CalibrateSession | null = null;
 
 /**
@@ -109,10 +122,19 @@ export function rememberCamera(sheetId: string, camera: DeskCamera): void {
   cameras.set(sheetId, camera);
 }
 
+export function viewportCamFor(sheetId: string): ViewportCam {
+  return viewportCams.get(sheetId) ?? IDENTITY_VIEWPORT_CAM;
+}
+
+export function rememberViewportCam(sheetId: string, cam: ViewportCam): void {
+  viewportCams.set(sheetId, cam);
+}
+
 export type DeskRenderInput = {
   document: PlotDocument;
   sheet: Sheet | null;
   focus: DeskFocus;
+  liveViewId?: string | null;
   selectedDeviceId?: string | null;
   pendingMarkerNoteId?: string | null;
   pendingMarkerPuff?: boolean;
@@ -128,6 +150,13 @@ export type DeskRenderInput = {
   fileHtml?: string;
   toast?: string;
 };
+
+function viewportEmptyHtml(input: DeskRenderInput): string {
+  if (!input.sheet || input.sheet.viewport.underlay || isPatchingSheet(input.sheet)) {
+    return "";
+  }
+  return renderViewportEmptyHtml();
+}
 
 /**
  * The desk region and nothing else: graphite, the paper on it, and the layers
@@ -161,6 +190,9 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
           <div class="paper" data-paper="true" style="width:${paperW}px;height:${paperH}px">
             ${paperSvg({ sheet: input.sheet, document: input.document, focus: input.focus })}
             <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(input.sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(input.sheet) ? "is-patching" : ""}" data-viewport="true" style="left:${view.x * PX_PER_IN}px;top:${view.y * PX_PER_IN}px;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px">
+              ${viewportEmptyHtml(input)}
+              ${input.focus === "viewport" ? `<p class="viewport-mode-hud">Viewport · Esc leaves</p>` : ""}
+              <div class="viewport-world" data-viewport-world style="transform:${viewportWorldTransform(viewportCamFor(input.sheet.id))}">
               ${isPatchingSheet(input.sheet) ? renderPatchingTableSvg({ document: input.document, sheet: input.sheet }) : ""}
               <div class="underlay-host" data-underlay-host="true"></div>
               ${renderDeviceLayerHtml({
@@ -195,6 +227,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
               ${renderPickOverlayHtml()}
               ${renderDrawOverlayHtml()}
               ${scaleOverlayHtml(input.sheet)}
+              </div>
             </div>
             ${
               input.sheet.notes
@@ -208,6 +241,16 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
                   })
                 : ""
             }
+            ${
+              input.sheet.sheetTable
+                ? renderSheetTableHtml({
+                    document: input.document,
+                    table: input.sheet.sheetTable,
+                    pxPerIn: PX_PER_IN,
+                  })
+                : ""
+            }
+            ${renderSheetViewsHtml({ sheet: input.sheet, pxPerIn: PX_PER_IN, liveViewId: input.liveViewId })}
             <div class="title-strip ${input.focus === "titleBlock" ? "is-editing" : ""}" data-title-block="true">
               ${titleStripHtml({ sheet: input.sheet, document: input.document })}
               ${editing ? `<div class="title-edit">${titleBlockEditFields({ sheet: input.sheet, document: input.document })}</div>` : ""}
@@ -252,6 +295,15 @@ function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
+function clickHitsViewport(desk: HTMLElement, clientX: number, clientY: number): boolean {
+  const viewport = desk.querySelector<HTMLElement>("[data-viewport]");
+  if (!viewport) {
+    return false;
+  }
+  const box = viewport.getBoundingClientRect();
+  return clientX >= box.left && clientX <= box.right && clientY >= box.top && clientY <= box.bottom;
+}
+
 export function viewportInchesFromClient(
   viewport: HTMLElement,
   zoom: number,
@@ -259,7 +311,15 @@ export function viewportInchesFromClient(
   clientY: number,
   box?: { w: number; h: number },
 ): ScalePoint {
-  const point = clientToViewportInches(viewport.getBoundingClientRect(), zoom, clientX, clientY);
+  const desk = viewport.closest<HTMLElement>("[data-desk]");
+  const sheetId = desk?.dataset.sheetId;
+  const point = clientToViewportWorldInches({
+    frame: viewport.getBoundingClientRect(),
+    sheetZoom: zoom,
+    cam: sheetId ? viewportCamFor(sheetId) : IDENTITY_VIEWPORT_CAM,
+    clientX,
+    clientY,
+  });
   return box ? clampViewportInches(point, box) : point;
 }
 
@@ -325,6 +385,15 @@ export function bindDesk(input: {
   onEraseAt?: (xIn: number, yIn: number) => void;
   onPartialErase?: (path: readonly { xIn: number; yIn: number }[]) => void;
   onTrimAt?: (xIn: number, yIn: number, zoom: number) => void;
+  onOffset?: (shapeId: string, xIn: number, yIn: number) => void;
+  onFillet?: (firstId: string, secondId: string, radiusIn: number) => void;
+  onChamfer?: (firstId: string, secondId: string, distanceIn: number) => void;
+  onRotateAbout?: (shapeId: string, deg: number, centre: { xIn: number; yIn: number }) => void;
+  onMoveShape?: (shapeId: string, dxIn: number, dyIn: number) => void;
+  onCopyShape?: (shapeId: string, dxIn: number, dyIn: number) => void;
+  onScaleShape?: (shapeId: string, ratio: number, origin: { xIn: number; yIn: number }) => void;
+  onMirrorShape?: (shapeId: string, a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }) => void;
+  onArrayShape?: (shapeId: string, dxIn: number, dyIn: number, count: number) => void;
   onEditShapeText?: (shapeId: string, text: string) => void;
   onDropShape?: (xIn: number, yIn: number) => void;
   onGroup?: () => void;
@@ -341,6 +410,11 @@ export function bindDesk(input: {
   onMoveNotes?: (xIn: number, yIn: number) => void;
   onResizeNotes?: (widthIn: number, heightIn: number) => void;
   onAddNotes?: () => void;
+  onMoveSheetTable?: (xIn: number, yIn: number) => void;
+  onMoveSheetView?: (viewId: string, xIn: number, yIn: number) => void;
+  liveViewId?: string | null;
+  onEnterSheetView?: (viewId: string) => void;
+  onZoomSheetView?: (viewId: string, zoom: number) => void;
   onAddNoteItem?: () => void;
   onDeleteNote?: () => void;
   onPlaceMarker?: () => void;
@@ -363,25 +437,37 @@ export function bindDesk(input: {
   }
 
   let camera = cameraFor(sheet.id);
+  let vpCam = viewportCamFor(sheet.id);
   const railMount = input.root.querySelector<HTMLElement>("[data-scroll-rails]");
   const deskSpace = desk.querySelector<HTMLElement>(".desk-space");
+  const viewportEl = desk.querySelector<HTMLElement>("[data-viewport]");
+  const worldEl = desk.querySelector<HTMLElement>("[data-viewport-world]");
   let bars: ScrollbarHandle | null = null;
   /** True once this desk has been measured and the camera put on it. */
   let started = false;
   let spaceHeld = false;
   let panning = false;
+  let panningPlan = false;
   let panX = 0;
   let panY = 0;
   let panScrollX = 0;
   let panScrollY = 0;
+  let panPlan = IDENTITY_VIEWPORT_CAM;
 
   const flash = (): void => {
     bars?.show();
   };
 
+  const applyViewportWorld = (): void => {
+    rememberViewportCam(sheet.id, vpCam);
+    if (worldEl) {
+      worldEl.style.transform = viewportWorldTransform(vpCam);
+    }
+  };
+
   const publish = (): void => {
     cameraStore.set({
-      zoom: camera.zoom,
+      zoom: input.focus === "viewport" ? vpCam.zoom : camera.zoom,
       scrollLeft: desk.scrollLeft,
       scrollTop: desk.scrollTop,
       fitted: camera.fitted === true,
@@ -411,11 +497,34 @@ export function bindDesk(input: {
     y: paperSlot.offsetTop,
   });
 
+  const zoomPlanAbout = (nextZoom: number, about?: { clientX: number; clientY: number }): void => {
+    const frame = viewportEl?.getBoundingClientRect();
+    if (!frame) {
+      return;
+    }
+    const clientX = about?.clientX ?? frame.left + frame.width / 2;
+    const clientY = about?.clientY ?? frame.top + frame.height / 2;
+    const world = clientToViewportWorldInches({
+      frame,
+      sheetZoom: camera.zoom,
+      cam: vpCam,
+      clientX,
+      clientY,
+    });
+    vpCam = zoomViewportAbout({ cam: vpCam, nextZoom, aboutXIn: world.xIn, aboutYIn: world.yIn });
+    applyViewportWorld();
+    publish();
+  };
+
   /**
    * Zoom about a client point, so the thing under the cursor stays under the
    * cursor (§7.5). No `about` means the centre of the desk.
    */
   const zoomAbout = (nextZoom: number, about?: { clientX: number; clientY: number }): void => {
+    if (input.focus === "viewport") {
+      zoomPlanAbout(nextZoom, about);
+      return;
+    }
     const rect = desk.getBoundingClientRect();
     const pointerX = about ? about.clientX - rect.left : desk.clientWidth / 2;
     const pointerY = about ? about.clientY - rect.top : desk.clientHeight / 2;
@@ -534,10 +643,20 @@ export function bindDesk(input: {
       zoomAbout(zoom, about);
     },
     step(direction) {
+      if (input.focus === "viewport") {
+        zoomPlanAbout(stepZoom(vpCam.zoom, direction));
+        return;
+      }
       zoomAbout(stepZoom(camera.zoom, direction));
     },
     apply(choice: ZoomChoice) {
       if (choice === "fit-sheet") {
+        if (input.focus === "viewport") {
+          vpCam = IDENTITY_VIEWPORT_CAM;
+          applyViewportWorld();
+          publish();
+          return;
+        }
         fitSheet();
         return;
       }
@@ -613,7 +732,8 @@ export function bindDesk(input: {
     const changed = lastBoundFocus?.sheetId !== sheet.id || lastBoundFocus?.focus !== input.focus;
     const pendingChanged = lastBoundFocus?.pendingMarker !== wantMarkerPlace;
     lastBoundFocus = { sheetId: sheet.id, focus: input.focus, pendingMarker: wantMarkerPlace };
-    if (wantMarkerPlace && (changed || pendingChanged)) {
+    applyViewportWorld();
+    if (wantMarkerPlace && (changed || pendingChanged) && input.focus !== "viewport") {
       // Placing a Marker needs the Viewport on screen, so scroll to it. It is a
       // reveal, not a re-fit: the zoom he chose is untouched.
       const view = viewportBoxInches(sheet);
@@ -671,6 +791,11 @@ export function bindDesk(input: {
   desk.addEventListener(
     "wheel",
     (event) => {
+      if (input.focus === "viewport") {
+        event.preventDefault();
+        zoomPlanAbout(nextViewportWheelZoom(vpCam.zoom, event.deltaY), event);
+        return;
+      }
       if (!event.ctrlKey && !event.metaKey) {
         // Plain wheel scrolls, as in Visio and Revu. Native, so Shift+wheel and
         // trackpad horizontal come free. §7.5, AUDIT SC-6.
@@ -692,7 +817,7 @@ export function bindDesk(input: {
     }
     pinch.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pinch.size === 2) {
-      pinchStart = { gap: pinchGap(pinch), zoom: camera.zoom };
+      pinchStart = { gap: pinchGap(pinch), zoom: input.focus === "viewport" ? vpCam.zoom : camera.zoom };
     }
   });
   desk.addEventListener("pointermove", (event) => {
@@ -744,7 +869,7 @@ export function bindDesk(input: {
     if (
       event.target instanceof Element &&
       event.target.closest(
-        `[data-underlay], [data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-marker-id], [data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .context-menu, ${CHROME_SURFACES}`,
+        `[data-underlay], [data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-sheet-table], [data-marker-id], [data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .context-menu, [data-viewport-empty], .viewport-file-btn, ${CHROME_SURFACES}`,
       )
     ) {
       return;
@@ -756,9 +881,20 @@ export function bindDesk(input: {
     if (!allow) {
       return;
     }
-    panning = true;
+    const overViewport =
+      event.target instanceof Element &&
+      (Boolean(event.target.closest("[data-viewport]")) || clickHitsViewport(desk, event.clientX, event.clientY));
     panX = event.clientX;
     panY = event.clientY;
+    if (input.focus === "viewport" && overViewport) {
+      panningPlan = true;
+      panPlan = vpCam;
+      desk.classList.add("is-panning");
+      desk.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      return;
+    }
+    panning = true;
     panScrollX = desk.scrollLeft;
     panScrollY = desk.scrollTop;
     desk.classList.add("is-panning");
@@ -774,6 +910,14 @@ export function bindDesk(input: {
     }
   });
   desk.addEventListener("pointermove", (event) => {
+    if (panningPlan) {
+      const dxIn = (event.clientX - panX) / camera.zoom / PX_PER_IN;
+      const dyIn = (event.clientY - panY) / camera.zoom / PX_PER_IN;
+      vpCam = panViewport(panPlan, dxIn, dyIn);
+      applyViewportWorld();
+      publish();
+      return;
+    }
     if (!panning) {
       return;
     }
@@ -783,6 +927,7 @@ export function bindDesk(input: {
   });
   const endPan = (): void => {
     panning = false;
+    panningPlan = false;
     desk.classList.remove("is-panning");
   };
   desk.addEventListener("pointerup", endPan);
@@ -799,6 +944,9 @@ export function bindDesk(input: {
       if (target.closest(`.tool-menu, .calibrate-form, ${CHROME_SURFACES}`)) {
         return;
       }
+      if (target.closest("[data-sheet-view]")) {
+        return;
+      }
       if (target.closest("[data-title-block]")) {
         if (input.focus !== "titleBlock") {
           event.preventDefault();
@@ -807,7 +955,9 @@ export function bindDesk(input: {
         }
         return;
       }
-      if (target.closest("[data-viewport]")) {
+      const inViewport =
+        Boolean(target.closest("[data-viewport]")) || clickHitsViewport(desk, event.clientX, event.clientY);
+      if (inViewport) {
         if (input.focus !== "viewport") {
           event.preventDefault();
           event.stopPropagation();
@@ -948,6 +1098,15 @@ export function bindDesk(input: {
     onEraseAt: input.onEraseAt,
     onPartialErase: input.onPartialErase,
     onTrimAt: input.onTrimAt,
+    onOffset: input.onOffset,
+    onFillet: input.onFillet,
+    onChamfer: input.onChamfer,
+    onRotateAbout: input.onRotateAbout,
+    onMoveShape: input.onMoveShape,
+    onCopyShape: input.onCopyShape,
+    onScaleShape: input.onScaleShape,
+    onMirrorShape: input.onMirrorShape,
+    onArrayShape: input.onArrayShape,
     onEditShapeText: input.onEditShapeText,
     onDropShape: input.onDropShape,
     onResizeDevice: input.onResizeDevice,
@@ -1005,6 +1164,23 @@ export function bindDesk(input: {
     ];
   }
 
+  bindSheetTable({
+    root: input.root,
+    paper,
+    sheet,
+    onMove: (xIn, yIn) => input.onMoveSheetTable?.(xIn, yIn),
+  });
+  bindSheetViews({
+    root: input.root,
+    paper,
+    sheet,
+    liveViewId: input.liveViewId,
+    onMove: (viewId, xIn, yIn) => input.onMoveSheetView?.(viewId, xIn, yIn),
+    onEnter: (viewId) => input.onEnterSheetView?.(viewId),
+    onZoom: (viewId, zoom) => input.onZoomSheetView?.(viewId, zoom),
+  });
+  void paintSheetViewCrops(input.root, sheet);
+
   bindNotesFrame({
     root: input.root,
     paper,
@@ -1058,12 +1234,51 @@ export function bindDesk(input: {
   input.root.querySelector<HTMLButtonElement>("[data-delete-selected]")?.addEventListener("click", () => {
     input.onDeleteSelected?.();
   });
+  input.root.querySelector<HTMLButtonElement>("[data-command-done]")?.addEventListener("click", () => {
+    const number = input.root.querySelector<HTMLInputElement>("[data-command-number]");
+    if (number && !number.closest("[hidden]") && commitModifyNumber(number.value)) {
+      return;
+    }
+    const commit = finishDraw();
+    if (commit) {
+      input.onDraw?.(commit);
+      return;
+    }
+    resetDrawSession();
+    resetModifyPick();
+    input.onTool?.("select");
+  });
+  const numberField = input.root.querySelector<HTMLInputElement>("[data-command-number]");
+  numberField?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    commitModifyNumber(numberField.value);
+  });
+  const distance = input.root.querySelector<HTMLInputElement>("[data-command-distance]");
+  distance?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") {
+      return;
+    }
+    event.preventDefault();
+    const span = Number(distance.value);
+    const angleField = input.root.querySelector<HTMLInputElement>("[data-command-angle]");
+    const typed = angleField && angleField.value.trim() !== "" ? Number(angleField.value) : null;
+    const commit = commitTypedSpan(span, typed);
+    if (commit) {
+      input.onDraw?.(commit);
+    }
+  });
   input.root.querySelectorAll<HTMLButtonElement>("[data-desk-tool]").forEach((button) => {
     button.addEventListener("click", () => {
       const tool = button.dataset.deskTool;
-      if (tool === "select" || tool === "erase" || tool === "trim" || isDrawTool(tool ?? "")) {
+      if (tool === "select" || tool === "erase" || tool === "trim" || tool === "offset" || tool === "fillet" || tool === "chamfer" || tool === "rotate" || tool === "move" || tool === "copy" || tool === "scale" || tool === "mirror" || tool === "array" || isDrawTool(tool ?? "")) {
         if (tool !== input.tool) {
           resetDrawSession();
+          resetOffsetPick();
+          resetModifyPick();
         }
         input.onTool?.(tool as DeskTool);
       }

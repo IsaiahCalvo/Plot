@@ -1,6 +1,7 @@
 import type { PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { renderLayersPanelHtml } from "../sheet/layers-panel.ts";
+import { patchingRowsOf } from "../document/patching.ts";
 import { devicesOnSchedule } from "../document/schedule.ts";
 import { chromeState, type RailTab } from "./chrome-state.ts";
 import { deskFocus, MODE_WORD } from "./contracts.ts";
@@ -66,7 +67,7 @@ function schedulesTab(document: PlotDocument): string {
   const rows: readonly { kind: string; label: string; count: number }[] = [
     { kind: "camera", label: "Camera Schedule", count: cameras },
     { kind: "door", label: "Door Schedule", count: doors },
-    { kind: "patching", label: "Patching Schedule", count: document.devices.length },
+    { kind: "patching", label: "Patching Schedule", count: patchingRowsOf(document).length },
   ];
   return `
     <div class="schedule-rows">

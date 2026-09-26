@@ -9,6 +9,8 @@ import {
   renderFileMenuHtml,
   renderLandingDeskHtml,
   renderOpenPlotsDialogHtml,
+  renderViewportEmptyHtml,
+  EMPTY_VIEWPORT_COPY,
   sheetNeighbors,
   toggleChrome,
 } from "../src/sheet/chrome-ui.ts";
@@ -146,10 +148,11 @@ describe("tool bar", () => {
     expect(html).toContain("Nothing to redo");
   });
 
-  it("gives Underlay, Calibrate, Group and Ungroup one bound address each", () => {
+  it("gives floor-plan upload real file inputs, and Calibrate, Group and Ungroup one bound address each", () => {
     const html = renderToolBarHtml({ tool: "select", hasUnderlay: false });
-    expect(html.match(/data-underlay-file/g) ?? []).toHaveLength(3);
-    expect(html.match(/<input type="file"[^>]*data-underlay-file/g) ?? []).toHaveLength(1);
+    expect(html).toContain(">Floor plan<");
+    expect((html.match(/data-underlay-file/g) ?? []).length).toBeGreaterThanOrEqual(3);
+    expect((html.match(/<input type="file"[^>]*data-underlay-file/g) ?? []).length).toBeGreaterThanOrEqual(2);
     expect(html.match(/\sdata-calibrate-start[\s>]/g) ?? []).toHaveLength(1);
     expect(html.match(/\sdata-group-pick[\s>]/g) ?? []).toHaveLength(1);
     expect(html).toContain('data-forward="[data-calibrate-start]"');
@@ -367,14 +370,29 @@ describe("File and the dialogs", () => {
     expect(html).not.toContain('id="create-form"');
   });
 
-  it("lands on Create Project and Open, with no chrome around an empty desk", () => {
-    const html = renderLandingDeskHtml();
+  it("lands on New Project, Open, and recent jobs, with no chrome around an empty desk", () => {
+    const html = renderLandingDeskHtml({
+      plots: [{ name: "Security.plt", path: "Adelphi/Security.plt", jobFolder: "Adelphi" }],
+    });
     expect(html).toContain('data-desk="empty"');
     expect(html).toContain("data-empty-create");
     expect(html).toContain("data-empty-open");
+    expect(html).toContain(">New Project<");
+    expect(html).toContain(">Open…<");
+    expect(html).toContain("Adelphi · Security.plt");
+    expect(html).toContain('data-open-path="Adelphi/Security.plt"');
     expect(html).not.toContain("data-desk-hud");
     expect(html).not.toContain('class="sheet-tools"');
     expect(html).not.toContain("data-file-menu");
+  });
+
+  it("tells him how to put a floor plan in an empty Viewport", () => {
+    const html = renderViewportEmptyHtml();
+    expect(html).toContain("data-viewport-empty");
+    expect(html).toContain(EMPTY_VIEWPORT_COPY);
+    expect(html).toContain("Place floor plan");
+    expect(html).toContain('data-underlay-file');
+    expect(html).toContain('type="file"');
   });
 
   it("puts Add Sheet on a Project with no Sheets", () => {

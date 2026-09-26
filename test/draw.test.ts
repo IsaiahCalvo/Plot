@@ -437,3 +437,34 @@ describe("Pick and erase Shapes", () => {
     expect(sheet.shapes.every((shape) => shape.layerId === "layer-shapes")).toBe(true);
   });
 });
+
+describe("Wall and Offset", () => {
+  it("draws a wall as two parallel lines one eighth of an inch apart", () => {
+    let document = withSheet();
+    document = applyAction({
+      document,
+      action: { type: "drawWall", sheetId: "B1", a: { xIn: 2, yIn: 2 }, b: { xIn: 6, yIn: 2 } },
+    });
+    const lines = findSheet(document, "B1")?.shapes ?? [];
+    expect(lines).toHaveLength(2);
+    expect(lines.every((shape) => shape.geom.kind === "line")).toBe(true);
+    const ys = lines.map((shape) => (shape.geom.kind === "line" ? shape.geom.a.yIn : 0)).sort((a, b) => a - b);
+    expect(ys[0]).toBeCloseTo(2 - 0.0625, 5);
+    expect(ys[1]).toBeCloseTo(2 + 0.0625, 5);
+  });
+
+  it("copies a line to the side of the click", () => {
+    let document = withSheet();
+    document = applyAction({
+      document,
+      action: { type: "drawLine", sheetId: "B1", a: { xIn: 2, yIn: 2 }, b: { xIn: 6, yIn: 2 } },
+    });
+    const id = findSheet(document, "B1")!.shapes[0]!.id;
+    document = applyAction({
+      document,
+      action: { type: "offsetLine", sheetId: "B1", shapeId: id, through: { xIn: 4, yIn: 3 } },
+    });
+    const copy = findSheet(document, "B1")!.shapes[1]!;
+    expect(copy.geom).toMatchObject({ kind: "line", a: { xIn: 2, yIn: 3 }, b: { xIn: 6, yIn: 3 } });
+  });
+});

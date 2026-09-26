@@ -16,7 +16,7 @@ export type ChromeState = {
   rightRailOpen: boolean;
   railTab: RailTab;
   /** The last-used member of each split-button family; the face shows it. §2.3. */
-  lineFace: "line" | "arrow" | "polyline" | "arc";
+  lineFace: "line" | "wall" | "arrow" | "polyline" | "arc";
   shapeFace: "rectangle" | "circle" | "polygon" | "cloud";
   inkFace: "pen" | "freehand";
   textFace: "text" | "callout";
@@ -68,7 +68,7 @@ export function resetChromeState(): void {
  * from the flyout leaves Arrow on the button. §2.3.
  */
 export function rememberToolFace(tool: string): void {
-  if (tool === "line" || tool === "arrow" || tool === "polyline" || tool === "arc") {
+  if (tool === "line" || tool === "wall" || tool === "arrow" || tool === "polyline" || tool === "arc") {
     setChromeState({ lineFace: tool });
   } else if (tool === "rectangle" || tool === "circle" || tool === "polygon" || tool === "cloud") {
     setChromeState({ shapeFace: tool });

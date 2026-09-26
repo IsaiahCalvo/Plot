@@ -55,7 +55,7 @@ export function movedFarEnough(zoom: number, from: Point, to: Point, screenPx = 
   return travelledPx(zoom, from, to) > screenPx;
 }
 
-export type DragOutTool = "line" | "arrow" | "rectangle" | "circle" | "cloud" | "text";
+export type DragOutTool = "line" | "arrow" | "wall" | "rectangle" | "view" | "circle" | "cloud" | "text";
 
 /**
  * Spec 4.4.6 -- below the gate nothing happens: no Shape, no selection change,
@@ -64,7 +64,7 @@ export type DragOutTool = "line" | "arrow" | "rectangle" | "circle" | "cloud" | 
 export function dragOutPassesGate(input: { tool: DragOutTool; zoom: number; start: Point; current: Point }): boolean {
   const dx = Math.abs(input.current.xIn - input.start.xIn);
   const dy = Math.abs(input.current.yIn - input.start.yIn);
-  if (input.tool === "line" || input.tool === "arrow") {
+  if (input.tool === "line" || input.tool === "arrow" || input.tool === "wall") {
     return Math.hypot(dx, dy) > screenPxToInches(input.zoom, LINE_GATE_PX);
   }
   const gate = screenPxToInches(input.zoom, BOX_GATE_PX);

@@ -61,6 +61,8 @@ export function cloneSheetForDuplicate(input: {
     viewport: cloneValue(input.source.viewport),
     buildingFloor: input.buildingFloor,
     notes: clonedNotes.notes,
+    sheetTable: input.source.sheetTable ? { ...input.source.sheetTable } : null,
+    views: input.source.views.map((view) => ({ ...view, id: newId() })),
     markers: cloneMarkers(input.source.markers, clonedNotes.noteIds),
     shapes: cloneShapes(input.source.shapes),
     layerStates: cloneValue(input.source.layerStates),

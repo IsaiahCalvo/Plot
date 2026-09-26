@@ -145,15 +145,16 @@ export function bindUnderlayPlacement(input: {
     }
   };
 
-  input.root.querySelector<HTMLInputElement>("[data-underlay-file]")?.addEventListener("change", (event) => {
-    const field = event.currentTarget;
-    if (!(field instanceof HTMLInputElement) || !field.files?.[0]) {
-      return;
-    }
-    const picked = field.files[0];
-    void picked.arrayBuffer().then((buffer) => {
-      const copy = new File([buffer], picked.name, { type: picked.type, lastModified: picked.lastModified });
-      takeFile(copy);
+  input.root.querySelectorAll<HTMLInputElement>("[data-underlay-file]").forEach((field) => {
+    field.addEventListener("change", () => {
+      const picked = field.files?.[0];
+      if (!picked) {
+        return;
+      }
+      void picked.arrayBuffer().then((buffer) => {
+        const copy = new File([buffer], picked.name, { type: picked.type, lastModified: picked.lastModified });
+        takeFile(copy);
+      });
     });
   });
 

@@ -11,6 +11,7 @@ export type ToolFacts = { label: string; icon: IconName; key: string | null };
 export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   select: { label: "Select", icon: "select", key: "V" },
   line: { label: "Line", icon: "line", key: "L" },
+  wall: { label: "Wall", icon: "wall", key: "W" },
   arrow: { label: "Arrow", icon: "arrow", key: "A" },
   polyline: { label: "Polyline", icon: "polyline", key: null },
   arc: { label: "Arc", icon: "arc", key: null },
@@ -24,10 +25,20 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   callout: { label: "Callout", icon: "callout", key: "K" },
   erase: { label: "Erase", icon: "eraser", key: "E" },
   trim: { label: "Trim", icon: "trim", key: "T" },
+  offset: { label: "Offset", icon: "offset", key: "O" },
+  fillet: { label: "Fillet", icon: "fillet", key: "F" },
+  chamfer: { label: "Chamfer", icon: "chamfer", key: null },
+  rotate: { label: "Rotate", icon: "rotate", key: null },
+  move: { label: "Move", icon: "move", key: null },
+  copy: { label: "Copy", icon: "copy", key: null },
+  scale: { label: "Scale", icon: "scale", key: null },
+  mirror: { label: "Mirror", icon: "mirror", key: null },
+  array: { label: "Array", icon: "array", key: null },
+  view: { label: "View", icon: "view", key: null },
 };
 
 export const SPLIT_FAMILIES = {
-  line: ["line", "arrow", "polyline", "arc"],
+  line: ["line", "wall", "arrow", "polyline", "arc"],
   shape: ["rectangle", "circle", "polygon", "cloud"],
   ink: ["pen", "freehand"],
   text: ["text", "callout"],

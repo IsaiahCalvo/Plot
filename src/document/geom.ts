@@ -253,6 +253,47 @@ export function circleLineIntersections(
   return hits;
 }
 
+/** Paper inches between the two faces of a Wall. 1/8 in reads as a wall on the sheet. */
+export const DEFAULT_WALL_THICKNESS_IN = 0.125;
+
+/**
+ * A copy of the segment, shifted along its left normal by `distanceIn`.
+ * A negative distance shifts the other way. The copy keeps the same length.
+ */
+export function offsetSegment(a: Point, b: Point, distanceIn: number): { a: Point; b: Point } {
+  const len = distance(a, b);
+  if (len < MIN_SEGMENT_IN) {
+    throw new Error("Offset needs a real length");
+  }
+  const nx = -(b.yIn - a.yIn) / len;
+  const ny = (b.xIn - a.xIn) / len;
+  return {
+    a: { xIn: a.xIn + nx * distanceIn, yIn: a.yIn + ny * distanceIn },
+    b: { xIn: b.xIn + nx * distanceIn, yIn: b.yIn + ny * distanceIn },
+  };
+}
+
+/** The two faces of a wall, centered on the segment. */
+export function wallEdges(
+  a: Point,
+  b: Point,
+  thicknessIn = DEFAULT_WALL_THICKNESS_IN,
+): { left: { a: Point; b: Point }; right: { a: Point; b: Point } } {
+  const half = thicknessIn / 2;
+  return { left: offsetSegment(a, b, half), right: offsetSegment(a, b, -half) };
+}
+
+/** Signed distance from the segment to a point. Positive is the left normal. */
+export function signedOffset(a: Point, b: Point, point: Point): number {
+  const len = distance(a, b);
+  if (len < MIN_SEGMENT_IN) {
+    throw new Error("Offset needs a real length");
+  }
+  const nx = -(b.yIn - a.yIn) / len;
+  const ny = (b.xIn - a.xIn) / len;
+  return (point.xIn - a.xIn) * nx + (point.yIn - a.yIn) * ny;
+}
+
 export function uniquePoints(points: readonly Point[], tol = 1e-7): Point[] {
   const next: Point[] = [];
   for (const point of points) {

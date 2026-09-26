@@ -67,6 +67,9 @@ describe("default Stencil", () => {
       "IC",
       "Switch",
       "WAP",
+      "Chair",
+      "Table",
+      "Sofa",
     ]);
   });
 
@@ -75,7 +78,7 @@ describe("default Stencil", () => {
     const ip = created.stencil.categories.filter((category) => category.ip).map((category) => category.name);
     const dry = created.stencil.categories.filter((category) => !category.ip).map((category) => category.name);
     expect(ip).toEqual(["Cameras", "ACP", "Intercoms", "Switches", "WAPs"]);
-    expect(dry).toEqual(["Doors", "Motions", "Buttons"]);
+    expect(dry).toEqual(["Doors", "Motions", "Buttons", "Furniture"]);
     for (const name of ["C", "IC", "Switch", "WAP", "ACP"]) {
       expect(isIpBlock(created.stencil, findBlock(created.stencil, blockId(created, name))!)).toBe(true);
     }

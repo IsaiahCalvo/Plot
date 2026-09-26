@@ -8,9 +8,9 @@
  */
 
 export type IconName =
-  | "plot" | "undo" | "redo" | "select" | "lasso" | "line" | "arrow" | "polyline" | "arc"
+  | "plot" | "undo" | "redo" | "select" | "lasso" | "line" | "wall" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | "arrow" | "polyline" | "arc"
   | "square" | "circle" | "polygon" | "cloud" | "pen" | "freehand" | "text" | "callout"
-  | "image" | "block" | "notes" | "marker" | "eraser" | "trim" | "group" | "ungroup"
+  | "image" | "block" | "notes" | "marker" | "view" | "eraser" | "trim" | "group" | "ungroup"
   | "layers" | "table" | "magnet" | "eye" | "eyeoff" | "lock" | "unlock" | "print"
   | "search" | "chev" | "chevs" | "plus" | "minus" | "more" | "ruler" | "file" | "sheet"
   | "save" | "warn" | "trash" | "folder";
@@ -22,6 +22,16 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   select: `<path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/>`,
   lasso: `<path d="M7 22a5 5 0 0 1-2-4"/><path d="M7 16.9c.96.4 1.96.7 3 .9"/><path d="M3.34 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8a7.2 7.2 0 0 1-.33 2"/><circle cx="5" cy="16" r="2"/>`,
   line: `<path d="M4 20 20 4"/>`,
+  wall: `<path d="M4 18 16 6"/><path d="M8 20 20 8"/>`,
+  offset: `<path d="M4 16 14 6"/><path d="M10 18 20 8"/>`,
+  fillet: `<path d="M4 20V10"/><path d="M4 10a6 6 0 0 1 6-6H20"/>`,
+  chamfer: `<path d="M4 20V8"/><path d="M4 8 12 4"/><path d="M12 4H20"/>`,
+  rotate: `<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>`,
+  move: `<path d="M12 2v20"/><path d="M2 12h20"/><path d="m15 5 4 7-4 7"/><path d="m9 5-4 7 4 7"/>`,
+  copy: `<rect x="8" y="8" width="12" height="12" rx="1"/><path d="M4 16V4h12"/>`,
+  scale: `<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="M9 21H3v-6"/><path d="m3 21 7-7"/>`,
+  mirror: `<path d="M12 3v18"/><path d="M12 7 5 17h7"/><path d="M12 7l7 10h-7"/>`,
+  array: `<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>`,
   arrow: `<path d="M13 4h7v7"/><path d="M20 4 4 20"/>`,
   polyline: `<path d="M3 19 9 9l5 6 7-11"/>`,
   arc: `<path d="M3 19a13 13 0 0 1 18-13"/>`,
@@ -37,6 +47,7 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   block: `<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>`,
   notes: `<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5h5"/><path d="M16 13H8"/><path d="M16 17H8"/>`,
   marker: `<path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>`,
+  view: `<rect x="3" y="4" width="18" height="16" rx="1"/><rect x="6" y="7" width="9" height="7"/>`,
   eraser: `<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>`,
   trim: `<path d="M20 4 8.1 15.9"/><path d="M14.5 14.5 20 20"/><path d="M8.1 8.1 12 12"/><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>`,
   group: `<rect x="3" y="3" width="12" height="12" rx="1"/><path d="M9 21h12V9"/>`,

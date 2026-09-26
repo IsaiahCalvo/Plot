@@ -15,21 +15,29 @@ Every one of those is named and forbidden below.
 **Binding inputs.** `PRODUCT.md` (product truth), `CONTEXT.md` (vocabulary — its words are the
 interface's words), `docs/research/survey-draw-and-scroll.md` (interaction findings, binding),
 `docs/spec/plot-v1.md` (the feature inventory nothing may drop),
-`.impeccable/surfaces/prototype-desk-v2-html.md` (the direction contract).
+`.impeccable/surfaces/prototype-desk-v2-html.md` (the direction contract),
+`docs/ui/rayon-parity-audit.md` (Isaiah, 2026-09-25: Rayon chrome and CAD verbs; Lucide icons;
+Plot product stays).
+
+**Amendment 2026-09-25.** Rayon is the chrome contract. A thin bottom tool dock and a live command
+bar may sit over the desk, never over the title block. v1 HUD pills, More menus, and toasts on the
+paper stay forbidden. Icons stay Lucide. Colors stay Plot blue and white paper. Page tabs are
+Visio/AutoCAD, not Rayon’s page panel alone.
 
 ---
 
 ## 1. Principles
 
-1. **The paper is never covered.** Chrome lives in fixed frames around the sheet. Nothing floats on
-   the drawing — not a toolbar, not a panel, not a status pill. If a surface needs room, the frame
-   takes it and the sheet re-fits.
+1. **The paper is never covered — except the Rayon tool dock.** Chrome lives in fixed frames around
+   the sheet. Status pills and panels still do not float on the drawing. The one allowed overlay is
+   a thin bottom tool dock plus its command bar, copied from Rayon, kept clear of the title block.
+   If a rail needs room, the frame takes it and the sheet re-fits.
 2. **Every control has one permanent address.** A control's position is a fact Isaiah learns once.
    No overflow menu, no `More`, nothing that relocates when the window resizes, nothing that appears
    only in a mode you have to already be in.
 3. **You can name every region before you click anything.** Paper in the middle, Blocks on the left,
-   the thing you selected on the right, tools across the top, where you are along the bottom. Five
-   regions, five jobs, each labelled in words from `CONTEXT.md`.
+   the thing you selected on the right, tools in the bottom dock, sheet tabs and status along the
+   bottom. Regions stay labelled in words from `CONTEXT.md`.
 4. **State is shown where the state lives.** The armed tool is lit in the toolbar and echoed by the
    cursor. The selection's properties are in the right rail. Whether the file is saved is in the
    title bar. Never make him infer a mode from a colour he has to remember.

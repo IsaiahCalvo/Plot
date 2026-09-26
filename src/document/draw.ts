@@ -6,9 +6,13 @@ import {
   distance,
   MAX_POLY_POINTS,
   MIN_SEGMENT_IN,
+  offsetSegment,
   requirePoint,
   samePoint,
+  signedOffset,
   snapStraight,
+  wallEdges,
+  DEFAULT_WALL_THICKNESS_IN,
   type Point,
 } from "./geom.ts";
 import {
@@ -72,6 +76,39 @@ export function drawLineOn(
     geom: { kind: "line", a, b, mid },
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
+}
+
+export function drawWallOn(
+  sheet: Sheet,
+  input: { a: Point; b: Point; stroke?: DrawStrokeInput; thicknessIn?: number },
+): Sheet {
+  refuseLocked(sheet, "draw");
+  const a = requireViewportPoint(sheet, input.a, "Wall");
+  const b = requireViewportPoint(sheet, input.b, "Wall");
+  requireDistinct(a, b, "Wall");
+  const edges = wallEdges(a, b, input.thicknessIn ?? DEFAULT_WALL_THICKNESS_IN);
+  let next = sheet;
+  for (const edge of [edges.left, edges.right]) {
+    next = drawLineOn(next, { a: edge.a, b: edge.b, stroke: input.stroke });
+  }
+  return next;
+}
+
+/** A parallel copy of a Line. The click sets which side and how far. */
+export function offsetLineOn(sheet: Sheet, input: { shapeId: string; through: Point }): Sheet {
+  refuseLocked(sheet, "offset");
+  const shape = sheet.shapes.find((item) => item.id === input.shapeId);
+  if (!shape || shape.geom.kind !== "line") {
+    throw new Error("Offset needs a Line");
+  }
+  const through = requireViewportPoint(sheet, input.through, "Offset");
+  const { a, b } = shape.geom;
+  const signed = signedOffset(a, b, through);
+  if (Math.abs(signed) < MIN_SEGMENT_IN) {
+    throw new Error("Click off the Line to set the offset");
+  }
+  const edge = offsetSegment(a, b, signed);
+  return drawLineOn(sheet, { a: edge.a, b: edge.b, stroke: shape.stroke });
 }
 
 export function drawArrowOn(

@@ -1,5 +1,7 @@
 import type { SheetLayerState } from "./layers.ts";
 import type { Marker, NotesFrame } from "./notes.ts";
+import type { SheetTable } from "./sheet-table.ts";
+import type { SheetView } from "./sheet-view.ts";
 import type { Shape } from "./shapes.ts";
 import { EDC_ARCH_D_TEMPLATE, type PaperSize, type Template } from "./template.ts";
 import type { Underlay } from "./underlay.ts";
@@ -60,6 +62,8 @@ export type Sheet = {
   readonly viewport: Viewport;
   readonly buildingFloor: number;
   readonly notes: NotesFrame | null;
+  readonly sheetTable: SheetTable | null;
+  readonly views: readonly SheetView[];
   readonly markers: readonly Marker[];
   readonly shapes: readonly Shape[];
   readonly layerStates: readonly SheetLayerState[];

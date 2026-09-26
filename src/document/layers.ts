@@ -17,6 +17,7 @@ export const LAYER_ACP = "layer-acp";
 export const LAYER_INTERCOMS = "layer-intercoms";
 export const LAYER_SWITCHES = "layer-switches";
 export const LAYER_WAPS = "layer-waps";
+export const LAYER_FURNITURE = "layer-furniture";
 export const LAYER_NOTES = "layer-notes";
 export const LAYER_MARKERS = "layer-markers";
 export const LAYER_UNDERLAY = "layer-underlay";
@@ -31,6 +32,7 @@ const CATEGORY_LAYER: { readonly [categoryId: string]: string } = {
   intercoms: LAYER_INTERCOMS,
   switches: LAYER_SWITCHES,
   waps: LAYER_WAPS,
+  furniture: LAYER_FURNITURE,
 };
 
 export function defaultLayers(): Layer[] {
@@ -43,6 +45,7 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_INTERCOMS, name: "Intercoms" },
     { id: LAYER_SWITCHES, name: "Switches" },
     { id: LAYER_WAPS, name: "WAPs" },
+    { id: LAYER_FURNITURE, name: "Furniture" },
     { id: LAYER_NOTES, name: "Notes" },
     { id: LAYER_MARKERS, name: "Markers" },
     { id: LAYER_UNDERLAY, name: "Underlay" },
@@ -133,6 +136,11 @@ export function parseLayers(value: unknown): Layer[] {
   const ids = new Set(layers.map((layer) => layer.id));
   if (ids.size !== layers.length) {
     throw new Error("PLT has duplicate Layer ids");
+  }
+  for (const layer of defaultLayers()) {
+    if (!ids.has(layer.id)) {
+      layers.push(layer);
+    }
   }
   return layers;
 }

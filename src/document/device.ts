@@ -16,6 +16,9 @@ export const FIGURE_IDS = [
   "intercom",
   "switch",
   "wap",
+  "chair",
+  "table",
+  "sofa",
 ] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
 
@@ -185,6 +188,7 @@ export function defaultStencil(): Stencil {
       defaultCategory({ id: "intercoms", name: "Intercoms", ip: true, seriesIds: ["series-ic"] }),
       defaultCategory({ id: "switches", name: "Switches", ip: true, seriesIds: ["series-sw"] }),
       defaultCategory({ id: "waps", name: "WAPs", ip: true, seriesIds: ["series-wap"] }),
+      defaultCategory({ id: "furniture", name: "Furniture", ip: false, seriesIds: ["series-fn"] }),
     ],
     series: [
       defaultSeries("series-c", "C"),
@@ -197,6 +201,7 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-ic", "IC"),
       defaultSeries("series-sw", "SW"),
       defaultSeries("series-wap", "WAP"),
+      defaultSeries("series-fn", "FN"),
     ],
     blocks: [
       defaultBlock({ id: "block-c", name: "C", categoryId: "cameras", seriesId: "series-c", figure: "camera" }),
@@ -215,6 +220,9 @@ export function defaultStencil(): Stencil {
         figure: "switch",
       }),
       defaultBlock({ id: "block-wap", name: "WAP", categoryId: "waps", seriesId: "series-wap", figure: "wap" }),
+      defaultBlock({ id: "block-chair", name: "Chair", categoryId: "furniture", seriesId: "series-fn", figure: "chair" }),
+      defaultBlock({ id: "block-table", name: "Table", categoryId: "furniture", seriesId: "series-fn", figure: "table" }),
+      defaultBlock({ id: "block-sofa", name: "Sofa", categoryId: "furniture", seriesId: "series-fn", figure: "sofa" }),
     ],
   };
 }
@@ -706,6 +714,29 @@ function parseDevice(value: unknown): Device {
   };
 }
 
+function withBuiltinBlocks(stencil: Stencil): Stencil {
+  const builtin = defaultStencil();
+  const categories = [...stencil.categories];
+  const series = [...stencil.series];
+  const blocks = [...stencil.blocks];
+  for (const category of builtin.categories) {
+    if (!categories.some((item) => item.id === category.id)) {
+      categories.push(category);
+    }
+  }
+  for (const item of builtin.series) {
+    if (!series.some((existing) => existing.id === item.id)) {
+      series.push(item);
+    }
+  }
+  for (const block of builtin.blocks) {
+    if (!blocks.some((existing) => existing.id === block.id)) {
+      blocks.push(block);
+    }
+  }
+  return { categories, series, blocks };
+}
+
 function parseStencil(value: unknown): Stencil {
   if (value === undefined) {
     return defaultStencil();
@@ -724,7 +755,7 @@ function parseStencil(value: unknown): Stencil {
 }
 
 export function parseDeviceCatalog(raw: Record<string, unknown>): DeviceCatalog {
-  const stencil = parseStencil(raw.stencil);
+  const stencil = withBuiltinBlocks(parseStencil(raw.stencil));
   const devices = raw.devices === undefined ? [] : Array.isArray(raw.devices) ? raw.devices.map(parseDevice) : null;
   if (!devices) {
     throw new Error("PLT Devices are invalid");

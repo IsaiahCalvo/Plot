@@ -65,6 +65,8 @@ import {
   type NotesFrame,
   type PlotSelection,
 } from "./notes.ts";
+import { moveSheetTable, parseSheetTable, placeSheetTable } from "./sheet-table.ts";
+import { addSheetView, moveSheetView, parseSheetViews, setSheetViewZoom } from "./sheet-view.ts";
 import {
   defaultLayers,
   isLayerLocked,
@@ -101,15 +103,20 @@ import {
   type Point,
 } from "./select.ts";
 import {
+  arrayShapeOn,
+  copyShapeOn,
   deleteShapeOn,
   dropTestShapeOn,
+  mirrorShapeOn,
   moveShapesOn,
   parseShapes,
   resizeShapeOn,
   rotateShapeOn,
+  scaleShapeOn,
   setShapeEndOn,
   type Shape,
 } from "./shapes.ts";
+import { chamferLinesOn, filletLinesOn } from "./fillet.ts";
 import {
   bendShapeOn,
   drawArcOn,
@@ -119,6 +126,8 @@ import {
   drawCloudOn,
   drawFreehandOn,
   drawLineOn,
+  drawWallOn,
+  offsetLineOn,
   drawPenOn,
   drawPolygonOn,
   drawPolylineOn,
@@ -333,6 +342,11 @@ export type PlotAction =
   | { readonly type: "createUnplacedDevice"; readonly blockId: string; readonly buildingFloor?: number }
   | { readonly type: "deleteDevice"; readonly deviceId: string; readonly mode?: DeviceDeleteMode }
   | { readonly type: "addNotes"; readonly sheetId: string }
+  | { readonly type: "placeSheetTable"; readonly sheetId: string; readonly kind: OpenScheduleKind }
+  | { readonly type: "moveSheetTable"; readonly sheetId: string; readonly xIn: number; readonly yIn: number; readonly widthIn?: number; readonly heightIn?: number }
+  | { readonly type: "drawView"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint }
+  | { readonly type: "moveSheetView"; readonly sheetId: string; readonly viewId: string; readonly xIn: number; readonly yIn: number }
+  | { readonly type: "setSheetViewZoom"; readonly sheetId: string; readonly viewId: string; readonly zoom: number }
   | { readonly type: "addNoteItem"; readonly sheetId: string; readonly text?: string }
   | { readonly type: "editNote"; readonly sheetId: string; readonly noteId: string; readonly number?: number; readonly text?: string }
   | { readonly type: "deleteNote"; readonly sheetId: string; readonly noteId: string }
@@ -360,6 +374,8 @@ export type PlotAction =
   | { readonly type: "setSheetLayerLocked"; readonly sheetId: string; readonly layerId: string; readonly locked: boolean }
   | { readonly type: "dropTestShape"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
   | { readonly type: "drawLine"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly mid?: DrawPoint | null }
+  | { readonly type: "drawWall"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly thicknessIn?: number }
+  | { readonly type: "offsetLine"; readonly sheetId: string; readonly shapeId: string; readonly through: DrawPoint }
   | { readonly type: "drawArrow"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads>; readonly mid?: DrawPoint | null }
   | { readonly type: "drawPolyline"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawPolygon"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
@@ -368,8 +384,14 @@ export type PlotAction =
   | { readonly type: "drawArc"; readonly sheetId: string; readonly construction: ArcConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "bendShape"; readonly sheetId: string; readonly shapeId: string; readonly mid: DrawPoint | null; readonly zoom?: number }
   | { readonly type: "moveShapes"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly dxIn: number; readonly dyIn: number }
+  | { readonly type: "copyShape"; readonly sheetId: string; readonly shapeId: string; readonly dxIn: number; readonly dyIn: number }
+  | { readonly type: "arrayShape"; readonly sheetId: string; readonly shapeId: string; readonly dxIn: number; readonly dyIn: number; readonly count: number }
+  | { readonly type: "scaleShape"; readonly sheetId: string; readonly shapeId: string; readonly ratio: number; readonly origin: DrawPoint }
+  | { readonly type: "mirrorShape"; readonly sheetId: string; readonly shapeId: string; readonly a: DrawPoint; readonly b: DrawPoint }
   | { readonly type: "resizeShape"; readonly sheetId: string; readonly shapeId: string; readonly box: Box }
-  | { readonly type: "rotateShape"; readonly sheetId: string; readonly shapeId: string; readonly deg: number }
+  | { readonly type: "rotateShape"; readonly sheetId: string; readonly shapeId: string; readonly deg: number; readonly centre?: DrawPoint }
+  | { readonly type: "filletLines"; readonly sheetId: string; readonly firstId: string; readonly secondId: string; readonly radiusIn: number }
+  | { readonly type: "chamferLines"; readonly sheetId: string; readonly firstId: string; readonly secondId: string; readonly distanceIn: number }
   | { readonly type: "setShapeEnd"; readonly sheetId: string; readonly shapeId: string; readonly end: ShapeEnd; readonly point: DrawPoint }
   | { readonly type: "setShapeStroke"; readonly sheetId: string; readonly shapeId: string; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads> }
   | { readonly type: "drawPen"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
@@ -516,6 +538,8 @@ function createSheetOn(input: {
     viewport: emptyViewport(),
     buildingFloor,
     notes: null,
+    sheetTable: null,
+    views: [],
     markers: [],
     shapes: [],
     layerStates: [],
@@ -1387,6 +1411,31 @@ export function applyAction(input: {
     }
     case "addNotes":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: addNotesOn(sheet) }));
+    case "placeSheetTable":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: placeSheetTable(sheet, action.kind),
+      }));
+    case "moveSheetTable":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: moveSheetTable(sheet, {
+          xIn: action.xIn,
+          yIn: action.yIn,
+          widthIn: action.widthIn,
+          heightIn: action.heightIn,
+        }),
+      }));
+    case "drawView":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: addSheetView(sheet, action.a, action.b),
+      }));
+    case "moveSheetView":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: moveSheetView(sheet, action.viewId, action.xIn, action.yIn),
+      }));
+    case "setSheetViewZoom":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: setSheetViewZoom(sheet, action.viewId, action.zoom),
+      }));
     case "addNoteItem":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: addNoteItemOn(sheet, action.text ?? ""),
@@ -1551,6 +1600,22 @@ export function applyAction(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => drawLineOn(sheet, action)),
       }));
+    case "drawWall":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawWallOn(sheet, action)),
+      }));
+    case "offsetLine":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => offsetLineOn(sheet, action)),
+      }));
+    case "filletLines":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => filletLinesOn(sheet, action)),
+      }));
+    case "chamferLines":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => chamferLinesOn(sheet, action)),
+      }));
     case "drawArrow":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => drawArrowOn(sheet, action)),
@@ -1583,13 +1648,29 @@ export function applyAction(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => moveShapesOn(sheet, action.shapeIds, action.dxIn, action.dyIn)),
       }));
+    case "copyShape":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => copyShapeOn(sheet, action.shapeId, action.dxIn, action.dyIn)),
+      }));
+    case "arrayShape":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => arrayShapeOn(sheet, action.shapeId, action.dxIn, action.dyIn, action.count)),
+      }));
+    case "scaleShape":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => scaleShapeOn(sheet, action.shapeId, action.ratio, action.origin)),
+      }));
+    case "mirrorShape":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => mirrorShapeOn(sheet, action.shapeId, action.a, action.b)),
+      }));
     case "resizeShape":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => resizeShapeOn(sheet, action.shapeId, action.box)),
       }));
     case "rotateShape":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => rotateShapeOn(sheet, action.shapeId, action.deg)),
+        sheet: wrapDrawError(() => rotateShapeOn(sheet, action.shapeId, action.deg, action.centre)),
       }));
     case "setShapeEnd":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
@@ -2116,6 +2197,8 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     viewport: parseViewport(value.viewport),
     buildingFloor,
     notes: parseNotesFrame(value.notes),
+    sheetTable: parseSheetTable(value.sheetTable),
+    views: parseSheetViews(value.views),
     markers: Array.isArray(value.markers) ? value.markers.map(parseMarker) : [],
     shapes: parseShapes(value.shapes),
     layerStates: parseSheetLayerStates(value.layerStates),

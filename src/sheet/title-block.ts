@@ -119,9 +119,7 @@ export function paperSvg(input: { sheet: Sheet; document: PlotDocument; focus: D
   const viewport = viewportBoxInches(input.sheet);
   const focusStroke = input.focus === "viewport" ? "#2b7bb9" : "#111";
   const focusWidth = input.focus === "viewport" ? "0.045" : "0.012";
-  const emptyLabel = input.sheet.viewport.underlay
-    ? ""
-    : `<text x="${viewport.x + 0.35}" y="${viewport.y + 0.55}" font-size="0.32" font-family="Arial, Helvetica, sans-serif" fill="#8a8f96">Viewport</text>`;
+  const emptyLabel = "";
   return `
     <svg class="paper-svg" viewBox="0 0 ${paper.widthIn} ${paper.heightIn}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" aria-label="Sheet ${esc(input.sheet.id)}">
       <rect x="0" y="0" width="${paper.widthIn}" height="${paper.heightIn}" fill="#fff"/>

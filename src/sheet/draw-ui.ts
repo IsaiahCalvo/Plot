@@ -1,5 +1,5 @@
 import type { Device } from "../document/device.ts";
-import { constrainSegmentTo15, samePoint, type Point } from "../document/geom.ts";
+import { constrainSegmentTo15, distance, samePoint, wallEdges, MIN_SEGMENT_IN, type Point } from "../document/geom.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import type { PlotSelection, Sheet } from "../document/model.ts";
 import { selectionItems } from "../document/select.ts";
@@ -34,6 +34,7 @@ import { hitStrokeUnits } from "./hit.ts";
 
 export type DrawTool =
   | "line"
+  | "wall"
   | "arrow"
   | "polyline"
   | "polygon"
@@ -44,11 +45,13 @@ export type DrawTool =
   | "freehand"
   | "cloud"
   | "text"
-  | "callout";
-export type DeskTool = "select" | "erase" | "trim" | DrawTool;
+  | "callout"
+  | "view";
+export type DeskTool = "select" | "erase" | "trim" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | DrawTool;
 
 export const DRAW_TOOLS: readonly DrawTool[] = [
   "line",
+  "wall",
   "arrow",
   "polyline",
   "polygon",
@@ -60,11 +63,13 @@ export const DRAW_TOOLS: readonly DrawTool[] = [
   "cloud",
   "text",
   "callout",
+  "view",
 ];
 
 export const STREAM_TOOLS: readonly DrawTool[] = ["pen", "freehand"];
 export const CLICK_DRAW_TOOLS: readonly DrawTool[] = [
   "line",
+  "wall",
   "arrow",
   "polyline",
   "polygon",
@@ -74,10 +79,12 @@ export const CLICK_DRAW_TOOLS: readonly DrawTool[] = [
   "cloud",
   "text",
   "callout",
+  "view",
 ];
 
 export type DrawCommit =
   | { readonly type: "drawLine"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
+  | { readonly type: "drawWall"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
   | { readonly type: "drawArrow"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
   | { readonly type: "drawPolyline"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
   | { readonly type: "drawPolygon"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
@@ -88,7 +95,8 @@ export type DrawCommit =
   | { readonly type: "drawFreehand"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
   | { readonly type: "drawCloud"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
   | { readonly type: "drawText"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly text?: string }
-  | { readonly type: "drawCallout"; readonly tip: Point; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly text?: string };
+  | { readonly type: "drawCallout"; readonly tip: Point; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly text?: string }
+  | { readonly type: "drawView"; readonly a: Point; readonly b: Point };
 
 type DrawSession = {
   sheetId: string;
@@ -132,6 +140,7 @@ function escapeAttr(value: string): string {
 
 const DRAW_LABEL: { readonly [Tool in DrawTool]: string } = {
   line: "Line",
+  wall: "Wall",
   arrow: "Arrow",
   polyline: "Polyline",
   polygon: "Polygon",
@@ -143,6 +152,7 @@ const DRAW_LABEL: { readonly [Tool in DrawTool]: string } = {
   cloud: "Cloud",
   text: "Text",
   callout: "Callout",
+  view: "View",
 };
 
 export function drawToolLabel(tool: DeskTool): string {
@@ -227,9 +237,100 @@ function circleLabel(kind: CircleConstruction): string {
   return "3-point";
 }
 
+/** The short line Rayon puts in the bar above the dock. */
+export function commandPrompt(tool: DeskTool, pending: number): string {
+  if (tool === "select") {
+    return "";
+  }
+  if (tool === "erase") {
+    return "Click what to erase";
+  }
+  if (tool === "trim") {
+    return "Click the piece to trim";
+  }
+  if (tool === "offset") {
+    return pending ? "Click the side for the copy" : "Click a line";
+  }
+  if (tool === "fillet") {
+    if (pending >= 2) return "Type the radius";
+    return pending ? "Pick the second line" : "Pick the first line";
+  }
+  if (tool === "chamfer") {
+    if (pending >= 2) return "Type the distance";
+    return pending ? "Pick the second line" : "Pick the first line";
+  }
+  if (tool === "rotate") {
+    if (pending >= 2) return "Type the angle";
+    return pending ? "Pick the center" : "Pick what to rotate";
+  }
+  if (tool === "move" || tool === "copy") {
+    if (pending >= 2) return "Pick the end";
+    return pending ? "Pick the start" : "Pick a shape";
+  }
+  if (tool === "scale") {
+    if (pending >= 2) return "Type the factor";
+    return pending ? "Pick the base" : "Pick a shape";
+  }
+  if (tool === "mirror") {
+    if (pending >= 2) return "Pick the second point";
+    return pending ? "Pick the first point" : "Pick a shape";
+  }
+  if (tool === "array") {
+    if (pending >= 2) return "Pick the spacing";
+    return pending ? "Pick the start" : "Pick a shape";
+  }
+  if (tool === "circle") {
+    return pending ? "Set the radius" : "Set the center";
+  }
+  if (tool === "rectangle" || tool === "view" || tool === "cloud" || tool === "text") {
+    return pending ? "Set the other corner" : "Set the first point";
+  }
+  if (pending > 0 && (tool === "line" || tool === "wall" || tool === "arrow" || tool === "polyline")) {
+    return "Set another point or type a distance";
+  }
+  if (tool === "line" || tool === "wall" || tool === "arrow" || tool === "polyline" || tool === "arc" || tool === "polygon" || tool === "pen" || tool === "freehand" || tool === "callout") {
+    return "Set the first point";
+  }
+  return "";
+}
+
+/**
+ * Place the next point from a typed distance. Angle matches the status readout:
+ * 0 is to the right, and positive degrees go up the page.
+ */
+export function commitTypedSpan(distanceIn: number, angleDeg: number | null): DrawCommit | null {
+  if (!session || session.points.length < 1 || !(distanceIn > 0)) {
+    return null;
+  }
+  const origin = session.points[0];
+  if (!origin) {
+    return null;
+  }
+  const cursor = session.cursor;
+  const rad =
+    angleDeg == null || Number.isNaN(angleDeg)
+      ? cursor
+        ? Math.atan2(-(cursor.yIn - origin.yIn), cursor.xIn - origin.xIn)
+        : 0
+      : (angleDeg * Math.PI) / 180;
+  const next = {
+    xIn: origin.xIn + Math.cos(rad) * distanceIn,
+    yIn: origin.yIn - Math.sin(rad) * distanceIn,
+  };
+  session.points = [origin, next];
+  session.cursor = next;
+  return finishDraw();
+}
+
 export function drawHint(tool: DeskTool, pending: number): string {
   if (tool === "line") {
     return pending ? "Line · Click the other end · Shift 15° · Esc cancels" : "Line · Click two points · Shift locks 15° · Esc cancels";
+  }
+  if (tool === "wall") {
+    return pending ? "Wall · Click the other end · Shift 15° · Esc cancels" : "Wall · Click two points · two parallel lines · Shift 15°";
+  }
+  if (tool === "offset") {
+    return "Offset · click a Line, then click the side the copy sits on";
   }
   if (tool === "arrow") {
     return pending ? "Arrow · Click the tip · Shift 15° · Esc cancels" : "Arrow · Click two points · Shift locks 15°";
@@ -267,6 +368,9 @@ export function drawHint(tool: DeskTool, pending: number): string {
   }
   if (tool === "callout") {
     return pending ? "Callout · Next click · Esc cancels" : "Callout · Tip, then the text box · Not a Note";
+  }
+  if (tool === "view") {
+    return pending ? "View · drag the other corner · Esc cancels" : "View · drag a window on the Sheet";
   }
   return "";
 }
@@ -547,7 +651,7 @@ function previewPoints(session: DrawSession): Point[] {
   const next =
     last &&
     !session.snap &&
-    (session.tool === "line" || session.tool === "arrow" || session.tool === "polyline" || session.tool === "polygon")
+    (session.tool === "line" || session.tool === "wall" || session.tool === "arrow" || session.tool === "polyline" || session.tool === "polygon")
       ? constrainSegmentTo15(last, session.cursor, session.shift)
       : session.cursor;
   return [...session.points, next];
@@ -562,7 +666,11 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
   }
   const pts = previewPoints(live);
   const stroke = defaultStroke(live.stroke);
-  if ((live.tool === "line" || live.tool === "arrow") && pts.length >= 2) {
+  if (live.tool === "wall" && pts.length >= 2 && distance(pts[0]!, pts[pts.length - 1]!) >= MIN_SEGMENT_IN) {
+    const edges = wallEdges(pts[0]!, pts[pts.length - 1]!);
+    overlay.insertAdjacentHTML("beforeend", previewSegmentSvg([edges.left.a, edges.left.b], stroke, PX_PER_IN, zoom));
+    overlay.insertAdjacentHTML("beforeend", previewSegmentSvg([edges.right.a, edges.right.b], stroke, PX_PER_IN, zoom));
+  } else if ((live.tool === "line" || live.tool === "arrow") && pts.length >= 2) {
     // Spec 4.5 -- a line preview is deliberately provisional: dashed, half
     // opaque, and with no arrowhead. The head appears only at commit.
     overlay.insertAdjacentHTML("beforeend", previewSegmentSvg(pts, stroke, PX_PER_IN, zoom));
@@ -572,7 +680,7 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
       layerId: "layer-shapes",
       stroke,
       geom:
-        live.tool === "rectangle" || live.tool === "cloud" || live.tool === "text"
+        live.tool === "rectangle" || live.tool === "view" || live.tool === "cloud" || live.tool === "text"
           ? live.tool === "cloud"
             ? { kind: "cloud", a: pts[0]!, b: pts[1]! }
             : live.tool === "text"
@@ -725,7 +833,7 @@ export function resolveDrawPoint(input: {
   if (
     !snap &&
     from &&
-    (live?.tool === "line" || live?.tool === "arrow" || live?.tool === "polyline" || live?.tool === "polygon")
+    (live?.tool === "line" || live?.tool === "wall" || live?.tool === "arrow" || live?.tool === "polyline" || live?.tool === "polygon")
   ) {
     point = constrainSegmentTo15(from, point, input.shift);
   }
@@ -766,6 +874,11 @@ export function finishDraw(): DrawCommit | null {
   const tool = session.tool;
   if (tool === "line" && pts[0] && pts[1]) {
     const commit = { type: "drawLine" as const, a: pts[0], b: pts[1], stroke };
+    resetDrawSession();
+    return commit;
+  }
+  if (tool === "wall" && pts[0] && pts[1]) {
+    const commit = { type: "drawWall" as const, a: pts[0], b: pts[1], stroke };
     resetDrawSession();
     return commit;
   }
@@ -819,6 +932,11 @@ export function finishDraw(): DrawCommit | null {
     resetDrawSession();
     return commit;
   }
+  if (tool === "view" && pts[0] && pts[1]) {
+    const commit = { type: "drawView" as const, a: pts[0], b: pts[1] };
+    resetDrawSession();
+    return commit;
+  }
   if (tool === "callout" && pts[0] && pts[1] && pts[2]) {
     const commit = { type: "drawCallout" as const, tip: pts[0], a: pts[1], b: pts[2], stroke };
     resetDrawSession();
@@ -837,7 +955,7 @@ export function finishDraw(): DrawCommit | null {
  * viewport. Click-click still works: it is the path that never opens a drag.
  */
 export function isDragOutTool(tool: DeskTool): tool is DragOutTool {
-  return tool === "line" || tool === "arrow" || tool === "rectangle" || tool === "cloud" || tool === "text" || tool === "circle";
+  return tool === "line" || tool === "wall" || tool === "arrow" || tool === "rectangle" || tool === "view" || tool === "cloud" || tool === "text" || tool === "circle";
 }
 
 /**

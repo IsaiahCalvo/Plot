@@ -41,6 +41,14 @@ const FIGURE_PATHS: { readonly [Id in FigureId]: string } = {
     <rect x="8.6" y="9.2" width="2.2" height="5.4" rx="0.3" fill="#1f4e79"/>
     <rect x="11.8" y="9.2" width="2.2" height="5.4" rx="0.3" fill="#1f4e79"/>
     <rect x="15" y="9.2" width="2.2" height="5.4" rx="0.3" fill="#1f4e79"/>`,
+  chair: `
+    <circle cx="12" cy="7" r="2.2" fill="none" stroke="#1f4e79" stroke-width="1.4"/>
+    <rect x="7" y="11" width="10" height="8" fill="#f4f7fb" stroke="#1f4e79" stroke-width="1.4"/>`,
+  table: `
+    <rect x="4" y="6" width="16" height="12" fill="#f4f7fb" stroke="#1f4e79" stroke-width="1.4"/>`,
+  sofa: `
+    <rect x="3" y="7" width="18" height="10" rx="1.5" fill="#f4f7fb" stroke="#1f4e79" stroke-width="1.4"/>
+    <path d="M7 7 v10 M17 7 v10" stroke="#1f4e79" stroke-width="1.2"/>`,
   wap: `
     <circle cx="12" cy="16.6" r="1.6" fill="#1f4e79"/>
     <path d="M8.2 13.4 a5.2 5.2 0 0 1 7.6 0 M6.2 10.6 a8.2 8.2 0 0 1 11.6 0 M4.4 7.8 a10.8 10.8 0 0 1 15.2 0" fill="none" stroke="#1f4e79" stroke-width="1.5" stroke-linecap="round"/>`,

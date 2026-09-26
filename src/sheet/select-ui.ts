@@ -4,7 +4,7 @@ import { deviceBox } from "../document/shapes.ts";
 import { selectedDeviceIds, selectionItems } from "../document/select.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { PX_PER_IN } from "./camera.ts";
-import { drawHint, isDrawTool, type DeskTool } from "./draw-ui.ts";
+import { commandPrompt, drawHint, isDrawTool, type DeskTool } from "./draw-ui.ts";
 import { boxHandles, CORNER_IDS, HANDLE_PX, handleSize } from "./handles.ts";
 
 export type { DeskTool } from "./draw-ui.ts";
@@ -204,6 +204,12 @@ export function pickHint(tool: DeskTool, pendingCorner: boolean): string {
   }
   if (tool === "trim") {
     return "Trim · Click the part of a Shape to throw away · Esc returns to Select";
+  }
+  if (tool === "offset") {
+    return "Offset · click a Line, then click the side the copy sits on";
+  }
+  if (tool === "fillet" || tool === "chamfer" || tool === "rotate" || tool === "move" || tool === "copy" || tool === "scale" || tool === "mirror" || tool === "array") {
+    return commandPrompt(tool, 0);
   }
   if (isDrawTool(tool)) {
     return drawHint(tool, 0);

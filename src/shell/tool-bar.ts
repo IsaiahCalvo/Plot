@@ -1,4 +1,4 @@
-import type { DeskTool } from "../sheet/draw-ui.ts";
+import { commandPrompt, currentDrawSession, type DeskTool } from "../sheet/draw-ui.ts";
 import { chromeState, rememberToolFace } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
 import { historyFacts } from "./contracts.ts";
@@ -64,21 +64,35 @@ function placeGroup(armed: DeskTool, hasUnderlay: boolean): string {
   return `
     <div class="grp">
       <span class="split" data-split="underlay">
-        <button type="button" class="tool" data-forward="[data-underlay-file]" aria-label="Place Underlay" title="Place a floor-plan PDF or image in the Viewport">${icon("image")}</button>
-        <button type="button" class="chev" data-flyout="underlay" aria-expanded="${chromeState().flyout === "underlay"}" aria-label="Underlay actions" title="Place Underlay, Calibrate Drawing Scale">${icon("chev", 10)}</button>
+        <label class="tool tool-text" aria-label="Place floor plan" title="Place a floor-plan PDF or image in the Viewport">${icon("image")}<span>Floor plan</span>
+          <input type="file" class="sr-file" data-underlay-file accept=".pdf,image/png,image/jpeg,image/jpg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp" />
+        </label>
+        <button type="button" class="chev" data-flyout="underlay" aria-expanded="${chromeState().flyout === "underlay"}" aria-label="Underlay actions" title="Place floor plan, Calibrate Drawing Scale">${icon("chev", 10)}</button>
         <div class="popover flyout" role="menu" aria-label="Underlay actions" ${chromeState().flyout === "underlay" ? "" : "hidden"}>
-          <button type="button" class="menu-item" role="menuitem" data-forward="[data-underlay-file]">${icon("image")}<span>${hasUnderlay ? "Replace Underlay…" : "Place Underlay…"}</span></button>
+          <label class="menu-item">${icon("image")}<span>${hasUnderlay ? "Replace floor plan…" : "Place floor plan…"}</span>
+            <input type="file" class="sr-file" data-underlay-file accept=".pdf,image/png,image/jpeg,image/jpg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp" />
+          </label>
           <button type="button" class="menu-item" role="menuitem" data-forward="[data-calibrate-start]" ${hasUnderlay ? "" : "disabled"} title="${hasUnderlay ? "Pick two points on the Underlay" : "Place an Underlay before you set the Drawing Scale"}">${icon("ruler")}<span>Calibrate Drawing Scale</span></button>
         </div>
       </span>
       <button type="button" class="tool" data-focus-stencil aria-label="Place Block" title="Place a Block — focuses the Stencil search (/)">${icon("block")}</button>
       <button type="button" class="tool" data-forward="[data-add-notes]" aria-label="Notes frame" title="Notes frame — N">${icon("notes")}</button>
       <button type="button" class="tool" data-forward="[data-place-marker]" aria-label="Marker" title="Marker — M">${icon("marker")}</button>
+      ${toolButton("view", armed)}
     </div>
     <div class="rule"></div>
     <div class="grp" data-modify-group>
       ${toolButton("erase", armed)}
       ${toolButton("trim", armed)}
+      ${toolButton("offset", armed)}
+      ${toolButton("fillet", armed)}
+      ${toolButton("chamfer", armed)}
+      ${toolButton("rotate", armed)}
+      ${toolButton("move", armed)}
+      ${toolButton("copy", armed)}
+      ${toolButton("scale", armed)}
+      ${toolButton("mirror", armed)}
+      ${toolButton("array", armed)}
       <button type="button" class="tool" data-forward="[data-group-pick]" aria-label="Group" title="Group — Ctrl+G">${icon("group")}</button>
       <button type="button" class="tool" data-forward="[data-ungroup-pick]" aria-label="Ungroup" title="Ungroup — Ctrl+Shift+G">${icon("ungroup")}</button>
     </div>
@@ -88,6 +102,15 @@ function placeGroup(armed: DeskTool, hasUnderlay: boolean): string {
       <div class="popover flyout" role="menu" aria-label="Modify tools" ${open ? "" : "hidden"}>
         <button type="button" class="menu-item" role="menuitem" data-desk-tool="erase">${icon("eraser")}<span>Erase</span><kbd>E</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-desk-tool="trim">${icon("trim")}<span>Trim</span><kbd>X</kbd></button>
+        <button type="button" class="menu-item" role="menuitem" data-desk-tool="offset">${icon("offset")}<span>Offset</span><kbd>O</kbd></button>
+        <button type="button" class="menu-item" role="menuitem" data-desk-tool="fillet">${icon("fillet")}<span>Fillet</span><kbd>F</kbd></button>
+        <button type="button" class="menu-item" role="menuitem" data-desk-tool="chamfer">${icon("chamfer")}<span>Chamfer</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-desk-tool="rotate">${icon("rotate")}<span>Rotate</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-desk-tool="move">${icon("move")}<span>Move</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-desk-tool="copy">${icon("copy")}<span>Copy</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-desk-tool="scale">${icon("scale")}<span>Scale</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-desk-tool="mirror">${icon("mirror")}<span>Mirror</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-desk-tool="array">${icon("array")}<span>Array</span></button>
         <button type="button" class="menu-item" role="menuitem" data-forward="[data-group-pick]">${icon("group")}<span>Group</span><kbd>Ctrl+G</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-forward="[data-ungroup-pick]">${icon("ungroup")}<span>Ungroup</span></button>
       </div>
@@ -112,12 +135,61 @@ function proxyActionsHtml(hasUnderlay: boolean): string {
     </div>`;
 }
 
+function commandBarHtml(tool: DeskTool): string {
+  const pending = currentDrawSession()?.points.length ?? 0;
+  const prompt = commandPrompt(tool, pending);
+  if (!prompt) {
+    return "";
+  }
+  const words = prompt.split(" ");
+  const last = words.pop() ?? "";
+  const head = words.join(" ");
+  const facts = TOOL_FACTS[tool];
+  const span = tool === "line" || tool === "wall" || tool === "arrow";
+  const numberLabel = tool === "fillet" ? "Radius" : tool === "rotate" ? "Angle" : tool === "scale" ? "Factor" : tool === "array" ? "Count" : "Distance";
+  const numberHolder = tool === "rotate" ? "90" : tool === "scale" ? "2" : tool === "array" ? "3" : "0.25";
+  const numberField =
+    tool === "fillet" || tool === "chamfer" || tool === "rotate" || tool === "scale" || tool === "array"
+      ? `<span class="command-fields" data-command-fields hidden><label class="command-field"><span data-command-number-label>${numberLabel}</span> <input data-command-number inputmode="decimal" placeholder="${numberHolder}" /></label></span>`
+      : "";
+  const fields = span
+    ? `<span class="command-fields" data-command-fields ${pending > 0 ? "" : "hidden"}><label class="command-field">Distance <input data-command-distance inputmode="decimal" /></label><label class="command-field">Angle <input data-command-angle inputmode="decimal" /></label></span>`
+    : numberField;
+  return `<div class="command-bar" data-command-bar><span class="command-mark">${icon(facts.icon)}</span><span class="command-prompt" data-command-prompt>${escapeAttr(head)} <strong>${escapeAttr(last)}</strong></span>${fields}<button type="button" class="command-done" data-command-done>Done</button></div>`;
+}
+
+export function paintCommandPrompt(root: ParentNode, tool: DeskTool, pending: number): void {
+  const prompt = root.querySelector<HTMLElement>("[data-command-prompt]");
+  if (!prompt) {
+    return;
+  }
+  const text = commandPrompt(tool, pending);
+  const words = text.split(" ");
+  const last = words.pop() ?? "";
+  prompt.textContent = "";
+  prompt.append(document.createTextNode(`${words.join(" ")} `));
+  const strong = document.createElement("strong");
+  strong.textContent = last;
+  prompt.append(strong);
+  const fields = root.querySelector<HTMLElement>("[data-command-fields]");
+  if (fields) {
+    const number = root.querySelector("[data-command-number]");
+    fields.hidden = number ? pending < 2 : pending < 1;
+  }
+  const label = root.querySelector("[data-command-number-label]");
+  if (label) {
+    label.textContent = tool === "fillet" ? "Radius" : tool === "rotate" ? "Angle" : tool === "scale" ? "Factor" : tool === "array" ? "Count" : "Distance";
+  }
+}
+
 export function renderToolBarHtml(input: { tool: DeskTool; hasUnderlay: boolean }): string {
   rememberToolFace(input.tool);
   const armed = input.tool;
   const local = chromeState();
   const snapOn = statusFacts.get().snapOn;
   return `
+    <div class="dock">
+    ${commandBarHtml(armed)}
     <div class="tool-bar" role="toolbar" aria-label="Tools">
       ${historyGroup()}
       <div class="rule"></div>
@@ -138,5 +210,6 @@ export function renderToolBarHtml(input: { tool: DeskTool; hasUnderlay: boolean 
       <button type="button" class="tool" data-snap-toggle aria-pressed="${snapOn}" aria-label="Snap" title="Snap ${snapOn ? "on" : "off"} · hold Shift to constrain to 15°">${icon("magnet")}</button>
       ${renderZoomControlHtml()}
       ${proxyActionsHtml(input.hasUnderlay)}
+    </div>
     </div>`;
 }

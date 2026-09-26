@@ -9,14 +9,153 @@ import { snapStraight } from "../document/geom.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import { expandGroups, pickByMarquee, selectionItems, togglePick } from "../document/select.ts";
-import { shapeBox, type Box, type ShapeEnd } from "../document/shapes.ts";
+import { geomPoints, shapeBox, type Box, type Shape, type ShapeEnd } from "../document/shapes.ts";
 import { resizedBox } from "./handle-drag.ts";
-import { grabForPress, interiorShapeUnderPointer } from "./hit.ts";
+import { grabForPress, interiorShapeUnderPointer, topShapeUnderPointer } from "./hit.ts";
 import type { HandleId } from "./handles.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScalePoint, Sheet } from "../document/model.ts";
 import type { ArcConstruction, CircleConstruction, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
+
+let offsetTargetId: string | null = null;
+
+/** Clears the Line waiting for an Offset side-click. */
+export function resetOffsetPick(): void {
+  offsetTargetId = null;
+}
+
+type ModifyHooks = {
+  onFillet?: (firstId: string, secondId: string, radiusIn: number) => void;
+  onChamfer?: (firstId: string, secondId: string, distanceIn: number) => void;
+  onRotateAbout?: (shapeId: string, deg: number, centre: { xIn: number; yIn: number }) => void;
+  onMoveShape?: (shapeId: string, dxIn: number, dyIn: number) => void;
+  onCopyShape?: (shapeId: string, dxIn: number, dyIn: number) => void;
+  onScaleShape?: (shapeId: string, ratio: number, origin: { xIn: number; yIn: number }) => void;
+  onMirrorShape?: (shapeId: string, a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }) => void;
+  onArrayShape?: (shapeId: string, dxIn: number, dyIn: number, count: number) => void;
+};
+
+let modifyHooks: ModifyHooks = {};
+let modifyTool: DeskTool = "select";
+let modifyFirst: string | null = null;
+let modifySecond: string | null = null;
+let modifyCenter: { xIn: number; yIn: number } | null = null;
+let modifyShapeCenter: { xIn: number; yIn: number } | null = null;
+
+/** Clears a Fillet, Chamfer, or Rotate that is waiting for the next click. */
+export function resetModifyPick(): void {
+  modifyFirst = null;
+  modifySecond = null;
+  modifyCenter = null;
+  modifyShapeCenter = null;
+}
+
+export function modifyPending(): number {
+  if (modifyTool === "fillet" || modifyTool === "chamfer") {
+    return modifySecond ? 2 : modifyFirst ? 1 : 0;
+  }
+  return modifyCenter ? 2 : modifyFirst ? 1 : 0;
+}
+
+function shapeCentre(shape: Shape): { xIn: number; yIn: number } {
+  if (shape.geom.kind === "circle" || shape.geom.kind === "arc") {
+    return { xIn: shape.geom.cx, yIn: shape.geom.cy };
+  }
+  const points = geomPoints(shape.geom);
+  const xs = points.map((point) => point.xIn);
+  const ys = points.map((point) => point.yIn);
+  return { xIn: (Math.min(...xs) + Math.max(...xs)) / 2, yIn: (Math.min(...ys) + Math.max(...ys)) / 2 };
+}
+
+function wrapDeg(deg: number): number {
+  let turned = deg % 360;
+  if (turned > 180) {
+    turned -= 360;
+  }
+  if (turned < -180) {
+    turned += 360;
+  }
+  return turned;
+}
+
+/** Page angle, positive up the page. The model turns the other way, so callers negate this. */
+function swingDeg(
+  center: { xIn: number; yIn: number },
+  shapeCenter: { xIn: number; yIn: number },
+  click: { xIn: number; yIn: number },
+): number {
+  const sx = shapeCenter.xIn - center.xIn;
+  const sy = shapeCenter.yIn - center.yIn;
+  const cx = click.xIn - center.xIn;
+  const cy = click.yIn - center.yIn;
+  if (Math.hypot(sx, sy) < 1e-6 || Math.hypot(cx, cy) < 1e-6) {
+    return (Math.atan2(-cy, cx) * 180) / Math.PI;
+  }
+  const start = Math.atan2(-sy, sx);
+  const end = Math.atan2(-cy, cx);
+  return wrapDeg(((end - start) * 180) / Math.PI);
+}
+
+function showModifyStep(root: ParentNode, tool: DeskTool): void {
+  const step = modifyPending();
+  paintCommandPrompt(root, tool, step);
+  const hint = root.querySelector(".desk-hint");
+  if (hint) {
+    hint.textContent = commandPrompt(tool, step);
+  }
+  if (step >= 2) {
+    const field = root.querySelector<HTMLInputElement>("[data-command-number]");
+    field?.focus();
+  }
+}
+
+/** Enter or Done on the radius, distance, or angle field. A typed angle is up the page. */
+export function commitModifyNumber(raw: string): boolean {
+  if (modifyPending() < 2 || !modifyFirst) {
+    return false;
+  }
+  const trimmed = raw.trim();
+  const fallback = modifyTool === "rotate" ? 90 : modifyTool === "scale" ? 2 : 0.25;
+  const value = trimmed === "" ? fallback : Number(trimmed);
+  if (!Number.isFinite(value)) {
+    return false;
+  }
+  const first = modifyFirst;
+  const second = modifySecond;
+  const center = modifyCenter;
+  const tool = modifyTool;
+  resetModifyPick();
+  if (tool === "fillet" && second) {
+    modifyHooks.onFillet?.(first, second, value);
+    return true;
+  }
+  if (tool === "chamfer" && second) {
+    modifyHooks.onChamfer?.(first, second, value);
+    return true;
+  }
+  if (tool === "rotate" && center) {
+    modifyHooks.onRotateAbout?.(first, -value, center);
+    return true;
+  }
+  if (tool === "scale" && center) {
+    modifyHooks.onScaleShape?.(first, value, center);
+    return true;
+  }
+  return false;
+}
+
+function commandReadout(start: { xIn: number; yIn: number }, end: { xIn: number; yIn: number }): string {
+  const dx = end.xIn - start.xIn;
+  const dy = end.yIn - start.yIn;
+  const length = Math.hypot(dx, dy);
+  if (length < 0.01) {
+    return "";
+  }
+  const degrees = Math.round((Math.atan2(-dy, dx) * 180) / Math.PI);
+  return `${length.toFixed(2)} in  ${degrees}°`;
+}
+import { paintCommandPrompt } from "../shell/tool-bar.ts";
 import { calibrate, calibrateHint, clearCalibrate, scaleOverlayHtml } from "./calibrate-ui.ts";
 import {
   bindCalibrateForm,
@@ -31,6 +170,7 @@ import {
   cancelDragOut,
   commitDragOut,
   currentDragOut,
+  commandPrompt,
   currentDrawSession,
   drawHint,
   drawsByDragOut,
@@ -88,6 +228,15 @@ export function bindUnderlay(input: {
   onEraseAt?: (xIn: number, yIn: number) => void;
   onPartialErase?: (path: readonly ScalePoint[]) => void;
   onTrimAt?: (xIn: number, yIn: number, zoom: number) => void;
+  onOffset?: (shapeId: string, xIn: number, yIn: number) => void;
+  onFillet?: (firstId: string, secondId: string, radiusIn: number) => void;
+  onChamfer?: (firstId: string, secondId: string, distanceIn: number) => void;
+  onRotateAbout?: (shapeId: string, deg: number, centre: { xIn: number; yIn: number }) => void;
+  onMoveShape?: (shapeId: string, dxIn: number, dyIn: number) => void;
+  onCopyShape?: (shapeId: string, dxIn: number, dyIn: number) => void;
+  onScaleShape?: (shapeId: string, ratio: number, origin: { xIn: number; yIn: number }) => void;
+  onMirrorShape?: (shapeId: string, a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }) => void;
+  onArrayShape?: (shapeId: string, dxIn: number, dyIn: number, count: number) => void;
   onEditShapeText?: (shapeId: string, text: string) => void;
   onDropShape?: (xIn: number, yIn: number) => void;
   onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number) => void;
@@ -122,14 +271,8 @@ export function bindUnderlay(input: {
 
   const placed = (): HTMLElement | null => host.querySelector("[data-underlay]");
 
-  const pointFromEvent = (event: PointerEvent): ScalePoint => {
-    const rect = viewport.getBoundingClientRect();
-    const zoom = input.zoom();
-    return {
-      xIn: (event.clientX - rect.left) / (PX_PER_IN * zoom),
-      yIn: (event.clientY - rect.top) / (PX_PER_IN * zoom),
-    };
-  };
+  const pointFromEvent = (event: PointerEvent): ScalePoint =>
+    viewportInchesFromClient(viewport, input.zoom(), event.clientX, event.clientY);
 
   const refreshCalibrate = (): void => {
     input.onCalibrateChange?.();
@@ -169,6 +312,17 @@ export function bindUnderlay(input: {
 
   const devices = input.document?.devices ?? [];
   const tool = input.tool ?? "select";
+  modifyHooks = {
+    onFillet: input.onFillet,
+    onChamfer: input.onChamfer,
+    onRotateAbout: input.onRotateAbout,
+    onMoveShape: input.onMoveShape,
+    onCopyShape: input.onCopyShape,
+    onScaleShape: input.onScaleShape,
+    onMirrorShape: input.onMirrorShape,
+    onArrayShape: input.onArrayShape,
+  };
+  modifyTool = tool;
   if (isDrawTool(tool)) {
     ensureDrawSession({
       sheetId: input.sheet.id,
@@ -183,9 +337,18 @@ export function bindUnderlay(input: {
     if (drawOverlay) {
       paintDrawOverlay(drawOverlay, input.sheet, isDrawTool(tool) ? currentDrawSession() : null, input.zoom());
     }
+    const readout = input.root.querySelector<HTMLElement>("[data-command-readout]");
+    if (readout) {
+      const drag = currentDragOut();
+      readout.textContent = drag ? commandReadout(drag.start, drag.current) : "";
+    }
     const hint = input.root.querySelector(".desk-hint");
+    const pending = currentDrawSession()?.points.length ?? 0;
     if (hint && isDrawTool(tool) && !calibrate.session) {
-      hint.textContent = drawHint(tool, currentDrawSession()?.points.length ?? 0);
+      hint.textContent = drawHint(tool, pending);
+    }
+    if (isDrawTool(tool)) {
+      paintCommandPrompt(input.root, tool, pending);
     }
   };
 
@@ -434,7 +597,7 @@ export function bindUnderlay(input: {
       bendHit instanceof Element &&
       bendHit.getAttribute("data-bend-handle") &&
       !calibrate.session &&
-      !isDrawTool(tool)
+      (tool ?? "select") === "select"
     ) {
       bending = { shapeId: bendHit.getAttribute("data-bend-handle")! };
       viewport.setPointerCapture(event.pointerId);
@@ -528,6 +691,126 @@ export function bindUnderlay(input: {
       event.preventDefault();
       event.stopPropagation();
       input.onTrimAt?.(point.xIn, point.yIn, input.zoom());
+      return;
+    }
+    if (
+      input.tool === "offset" &&
+      !calibrate.session &&
+      !input.pendingBlockId &&
+      !input.pendingMarkerNoteId
+    ) {
+      const point = pointFromEvent(event);
+      event.preventDefault();
+      event.stopPropagation();
+      const hint = input.root.querySelector(".desk-hint");
+      if (!offsetTargetId) {
+        const hit = topShapeUnderPointer({ shapes: input.sheet.shapes, point, zoom: input.zoom() });
+        if (!hit || hit.geom.kind !== "line") {
+          if (hint) {
+            hint.textContent = "Offset · click a Line first";
+          }
+          return;
+        }
+        offsetTargetId = hit.id;
+        if (hint) {
+          hint.textContent = "Offset · click the side the copy sits on";
+        }
+        return;
+      }
+      const shapeId = offsetTargetId;
+      offsetTargetId = null;
+      input.onOffset?.(shapeId, point.xIn, point.yIn);
+      return;
+    }
+    if (
+      (input.tool === "fillet" ||
+        input.tool === "chamfer" ||
+        input.tool === "rotate" ||
+        input.tool === "move" ||
+        input.tool === "copy" ||
+        input.tool === "scale" ||
+        input.tool === "mirror" ||
+        input.tool === "array") &&
+      !calibrate.session &&
+      !input.pendingBlockId &&
+      !input.pendingMarkerNoteId
+    ) {
+      const point = pointFromEvent(event);
+      event.preventDefault();
+      event.stopPropagation();
+      const hint = input.root.querySelector(".desk-hint");
+      const hit = topShapeUnderPointer({ shapes: input.sheet.shapes, point, zoom: input.zoom() });
+      if (input.tool === "move" || input.tool === "copy" || input.tool === "scale" || input.tool === "mirror" || input.tool === "rotate" || input.tool === "array") {
+        if (!modifyFirst) {
+          if (!hit || hit.geom.kind === "text" || hit.geom.kind === "callout") {
+            if (hint) {
+              hint.textContent = "Pick a shape";
+            }
+            return;
+          }
+          modifyFirst = hit.id;
+          modifyShapeCenter = shapeCentre(hit);
+          showModifyStep(input.root, input.tool);
+          return;
+        }
+        if (!modifyCenter) {
+          modifyCenter = point;
+          showModifyStep(input.root, input.tool);
+          return;
+        }
+        const shapeId = modifyFirst;
+        const start = modifyCenter;
+        const shapeCenter = modifyShapeCenter ?? start;
+        resetModifyPick();
+        if (input.tool === "rotate") {
+          input.onRotateAbout?.(shapeId, -swingDeg(start, shapeCenter, point), start);
+          return;
+        }
+        if (input.tool === "move") {
+          input.onMoveShape?.(shapeId, point.xIn - start.xIn, point.yIn - start.yIn);
+          return;
+        }
+        if (input.tool === "copy") {
+          input.onCopyShape?.(shapeId, point.xIn - start.xIn, point.yIn - start.yIn);
+          return;
+        }
+        if (input.tool === "mirror") {
+          input.onMirrorShape?.(shapeId, start, point);
+          return;
+        }
+        if (input.tool === "array") {
+          const raw = input.root.querySelector<HTMLInputElement>("[data-command-number]")?.value ?? "";
+          const count = raw.trim() === "" ? 3 : Math.round(Number(raw));
+          input.onArrayShape?.(shapeId, point.xIn - start.xIn, point.yIn - start.yIn, count);
+          return;
+        }
+        const base = Math.hypot(shapeCenter.xIn - start.xIn, shapeCenter.yIn - start.yIn);
+        const next = Math.hypot(point.xIn - start.xIn, point.yIn - start.yIn);
+        if (base < 1e-4) {
+          return;
+        }
+        input.onScaleShape?.(shapeId, next / base, start);
+        return;
+      }
+      if (!hit || hit.geom.kind !== "line") {
+        if (hint) {
+          hint.textContent = input.tool === "fillet" ? "Fillet · pick a line" : "Chamfer · pick a line";
+        }
+        return;
+      }
+      if (!modifyFirst) {
+        modifyFirst = hit.id;
+        showModifyStep(input.root, input.tool);
+        return;
+      }
+      if (hit.id === modifyFirst) {
+        if (hint) {
+          hint.textContent = "Pick the other line";
+        }
+        return;
+      }
+      modifySecond = hit.id;
+      showModifyStep(input.root, input.tool);
       return;
     }
     const textHit = event.target instanceof Element ? event.target.closest("[data-text-shape]") : null;
@@ -837,11 +1120,8 @@ export function bindDrawGestures(input: {
     }
   };
 
-  const pointFrom = (event: PointerEvent): ScalePoint => {
-    const rect = input.viewport.getBoundingClientRect();
-    const scale = PX_PER_IN * input.zoom();
-    return { xIn: (event.clientX - rect.left) / scale, yIn: (event.clientY - rect.top) / scale };
-  };
+  const pointFrom = (event: PointerEvent): ScalePoint =>
+    viewportInchesFromClient(input.viewport, input.zoom(), event.clientX, event.clientY);
 
   /** Snap first, then the locked 15 degree Shift constraint. Both are Plot's. */
   const resolve = (event: PointerEvent): ScalePoint => {
@@ -1058,11 +1338,8 @@ export function bindShapeEditing(input: {
         return shape ? !isLayerLocked(input.sheet.layerStates, shape.layerId) : false;
       });
 
-  const pointFrom = (event: PointerEvent): ScalePoint => {
-    const rect = input.viewport.getBoundingClientRect();
-    const scale = PX_PER_IN * input.zoom();
-    return { xIn: (event.clientX - rect.left) / scale, yIn: (event.clientY - rect.top) / scale };
-  };
+  const pointFrom = (event: PointerEvent): ScalePoint =>
+    viewportInchesFromClient(input.viewport, input.zoom(), event.clientX, event.clientY);
 
   const snapped = (event: PointerEvent): ScalePoint =>
     resolveDrawPoint({ cursor: pointFrom(event), sheet: input.sheet, devices, zoom: input.zoom(), shift: event.shiftKey }).point;
@@ -1246,6 +1523,11 @@ export function bindShapeEditing(input: {
     if (event.button !== 0 || calibrate.session) {
       return;
     }
+    // Select owns moving and the marquee. Erase, Trim, Offset, and the draw
+    // tools own the same press, and this capture listener must not swallow it.
+    if ((input.tool ?? "select") !== "select") {
+      return;
+    }
     if (input.pendingPlacement === true) {
       // He has a Block or a Marker on the end of the pointer, and this press is
       // where it goes -- even if it lands on a Shape. Selecting or dragging that
@@ -1302,7 +1584,12 @@ export function bindShapeEditing(input: {
       event.stopPropagation();
       return;
     }
-    if (target?.closest("[data-device-id], [data-marker-id], [data-underlay], .viewport-tools, .sheet-tools, .notes-frame")) {
+    if (target?.closest("[data-device-id], [data-marker-id], [data-underlay], [data-viewport-empty], .viewport-tools, .sheet-tools, .notes-frame")) {
+      return;
+    }
+    // The second click of a double-click is how he enters Viewport mode. A
+    // marquee here would eat that gesture.
+    if (event.detail >= 2) {
       return;
     }
     drag = { kind: "marquee", start: point, live: false, shiftKey: event.shiftKey, altKey: event.altKey };

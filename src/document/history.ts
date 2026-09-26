@@ -207,7 +207,18 @@ const LABELS: Record<string, string | null> = {
   resizeBlockOnSheet: "Resize Block on this Sheet",
 
   // Shapes.
+  drawView: "Draw View",
+  moveSheetView: "Move View",
+  setSheetViewZoom: "Zoom View",
   drawLine: "Draw Line",
+  drawWall: "Draw Wall",
+  offsetLine: "Offset Line",
+  filletLines: "Fillet",
+  chamferLines: "Chamfer",
+  copyShape: "Copy",
+  arrayShape: "Array",
+  scaleShape: "Scale",
+  mirrorShape: "Mirror",
   drawArrow: "Draw Arrow",
   drawPolyline: "Draw Polyline",
   drawArc: "Draw Arc",

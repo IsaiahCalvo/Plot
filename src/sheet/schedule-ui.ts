@@ -89,6 +89,7 @@ function renderCameraDoorScheduleHtml(input: {
           <p class="stencil-note">One row is one Device. Identity is the tag. Excel cannot place or move a Device on the plan.</p>
         </div>
         <div class="schedule-actions">
+          <button type="button" data-place-sheet-table>Put on sheet</button>
           <button type="button" class="secondary" data-close-schedule>Back to Sheets</button>
           <button type="button" class="secondary" data-export-schedule-xlsx>Export .xlsx</button>
           <button type="button" class="secondary" data-copy-schedule>Copy</button>
@@ -161,6 +162,7 @@ function renderPatchingScheduleHtml(input: {
           <p class="stencil-note">IP Devices only. The ACP has a row. A door that homes to it does not. Excel updates by tag and never places on the plan.</p>
         </div>
         <div class="schedule-actions">
+          <button type="button" data-place-sheet-table>Put on sheet</button>
           <button type="button" class="secondary" data-close-schedule>Back to Sheets</button>
           <button type="button" class="secondary" data-show-patching-sheet>Show on Sheets</button>
           <button type="button" class="secondary" data-export-schedule-xlsx>Export .xlsx</button>
@@ -252,6 +254,7 @@ export function bindScheduleView(input: {
   root: ParentNode;
   onOpen: (kind: OpenScheduleKind) => void;
   onClose: () => void;
+  onPlaceOnSheet?: () => void;
   onShowPatchingSheet?: () => void;
   onApplyJobExcel?: () => void;
   onExportXlsx: () => void;
@@ -278,6 +281,9 @@ export function bindScheduleView(input: {
   });
   input.root.querySelector("[data-close-schedule]")?.addEventListener("click", () => {
     input.onClose();
+  });
+  input.root.querySelector("[data-place-sheet-table]")?.addEventListener("click", () => {
+    input.onPlaceOnSheet?.();
   });
   input.root.querySelector("[data-export-schedule-xlsx]")?.addEventListener("click", () => {
     input.onExportXlsx();

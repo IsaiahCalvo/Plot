@@ -491,8 +491,8 @@ async function walkViewport(browser, viewport) {
     happened: titleEdited ? "Drawing Title set to Level 1 Security Plan" : "title fields not usable",
   });
 
-  const underlayInput = page.locator("[data-underlay-file]");
-  if ((await underlayInput.count()) > 0) {
+  const underlayInput = page.locator("[data-underlay-file]").first();
+  if ((await page.locator("[data-underlay-file]").count()) > 0) {
     await underlayInput.setInputFiles({
       name: "adelphi-l1.png",
       mimeType: "image/png",

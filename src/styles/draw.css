@@ -162,7 +162,16 @@
 .desk[data-tool="cloud"],
 .desk[data-tool="text"],
 .desk[data-tool="callout"],
-.desk[data-tool="trim"] {
+.desk[data-tool="trim"],
+.desk[data-tool="offset"],
+.desk[data-tool="fillet"],
+.desk[data-tool="chamfer"],
+.desk[data-tool="rotate"],
+.desk[data-tool="move"],
+.desk[data-tool="copy"],
+.desk[data-tool="scale"],
+.desk[data-tool="mirror"],
+.desk[data-tool="array"] {
   cursor: crosshair;
 }
 
@@ -357,6 +366,91 @@
 .snap-mark text {
   font: 700 11px "Segoe UI", system-ui, sans-serif;
   fill: #8a5a00;
+}
+
+.sheet-view {
+  position: absolute;
+  z-index: 4;
+  box-sizing: border-box;
+  border: 1px dashed #17202a;
+  pointer-events: none;
+  background: transparent;
+}
+
+.sheet-view.is-filled {
+  overflow: hidden;
+  background: #fff;
+}
+
+.sheet-view.is-live {
+  border-style: solid;
+}
+
+.sheet-view-crop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sheet-view-crop .underlay-graphic {
+  position: absolute;
+  max-width: none;
+}
+
+.sheet-view-label {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  width: max-content;
+  max-width: 100%;
+  padding: 1px 4px;
+  pointer-events: auto;
+  cursor: grab;
+  user-select: none;
+  font: 10px Arial, Helvetica, sans-serif;
+  color: #17202a;
+  background: #fff;
+}
+
+.sheet-table {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 0.02in solid #17202a;
+  color: #17202a;
+  overflow: hidden;
+  font: 10px Arial, Helvetica, sans-serif;
+}
+
+.sheet-table-heading {
+  margin: 0;
+  padding: 0.04in 0.08in;
+  font-weight: 700;
+  cursor: grab;
+  user-select: none;
+  background: #f4f6f8;
+  border-bottom: 0.01in solid #17202a;
+}
+
+.sheet-table-scroll {
+  overflow: auto;
+  flex: 1;
+}
+
+.sheet-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.sheet-table th,
+.sheet-table td {
+  border-bottom: 1px solid #dcdfe4;
+  padding: 1px 4px;
+  text-align: left;
+  white-space: nowrap;
 }
 
 .notes-frame {

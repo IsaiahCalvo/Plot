@@ -57,11 +57,13 @@ import {
 import { defaultStroke, type ArcConstruction, type CircleConstruction, type StrokeStyle } from "./document/shapes.ts";
 import { findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./document/sheet.ts";
 import { validatePlotName } from "./document/names.ts";
+import { plotPathForBoot } from "./document/boot-plot.ts";
 import { cameraFor, bindDesk, repaintShapeLayers, stashUnderlayGraphic } from "./sheet/desk.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
 import { applyChromeState, bindAppFrame, closePhoneDrawer } from "./shell/bind-chrome.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
-import { finishDraw, isDrawTool, resetDrawSession, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { resetModifyPick, resetOffsetPick } from "./sheet/desk-tools.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml } from "./sheet/stencil.ts";
 import { nextDuplicateFloor, renderDuplicateDialogHtml, type DuplicatePrompt } from "./sheet/duplicate-ui.ts";
@@ -115,6 +117,7 @@ type AppState = {
   document: PlotDocument | null;
   selectedSheetId: string | null;
   focus: DeskFocus;
+  liveViewId: string | null;
   jobFolders: string[];
   plots: { name: string; path: string; jobFolder?: string }[];
   fileDialog: FileDialog;
@@ -155,6 +158,7 @@ const state: AppState = {
   document: null,
   selectedSheetId: null,
   focus: "sheet",
+  liveViewId: null,
   jobFolders: [],
   plots: [],
   fileDialog: null,
@@ -351,6 +355,7 @@ function render(): void {
         stencilHtml: stencil,
         sheet: sheet ?? null,
         focus: state.focus,
+        liveViewId: state.liveViewId,
         selectedDeviceId: state.selectedDeviceId,
         pendingMarkerNoteId: state.pendingMarkerNoteId,
         pendingMarkerPuff: state.pendingMarkerPuff,
@@ -365,7 +370,7 @@ function render(): void {
         fileHtml,
         toast,
       })
-    : renderLandingDeskHtml({ toast });
+    : renderLandingDeskHtml({ toast, plots: state.plots });
   const createDialog =
     state.fileDialog === "create"
       ? renderCreateProjectDialogHtml({
@@ -733,6 +738,33 @@ function bind(): void {
       onTrimAt: (xIn, yIn, zoom) => {
         void trimAt(xIn, yIn, zoom);
       },
+      onOffset: (shapeId, xIn, yIn) => {
+        void offsetLine(shapeId, xIn, yIn);
+      },
+      onFillet: (firstId, secondId, radiusIn) => {
+        void filletLines(firstId, secondId, radiusIn);
+      },
+      onChamfer: (firstId, secondId, distanceIn) => {
+        void chamferLines(firstId, secondId, distanceIn);
+      },
+      onRotateAbout: (shapeId, deg, centre) => {
+        void rotateAbout(shapeId, deg, centre);
+      },
+      onMoveShape: (shapeId, dxIn, dyIn) => {
+        void moveShapeBy(shapeId, dxIn, dyIn);
+      },
+      onCopyShape: (shapeId, dxIn, dyIn) => {
+        void copyShapeBy(shapeId, dxIn, dyIn);
+      },
+      onScaleShape: (shapeId, ratio, origin) => {
+        void scaleShapeBy(shapeId, ratio, origin);
+      },
+      onMirrorShape: (shapeId, a, b) => {
+        void mirrorShapeAcross(shapeId, a, b);
+      },
+      onArrayShape: (shapeId, dxIn, dyIn, count) => {
+        void arrayShapeBy(shapeId, dxIn, dyIn, count);
+      },
       onEditShapeText: (shapeId, text) => {
         void editShapeText(shapeId, text);
       },
@@ -771,6 +803,21 @@ function bind(): void {
       },
       onMoveNotes: (xIn, yIn) => {
         void moveNotes(xIn, yIn);
+      },
+      onMoveSheetTable: (xIn, yIn) => {
+        void moveSheetTable(xIn, yIn);
+      },
+      onMoveSheetView: (viewId, xIn, yIn) => {
+        void moveSheetView(viewId, xIn, yIn);
+      },
+      liveViewId: state.liveViewId,
+      onEnterSheetView: (viewId) => {
+        state.liveViewId = viewId;
+        setStatus("View · wheel zooms the plan in the window · Esc leaves");
+        render();
+      },
+      onZoomSheetView: (viewId, zoom) => {
+        void zoomSheetView(viewId, zoom);
       },
       onResizeNotes: (widthIn, heightIn) => {
         void resizeNotes(widthIn, heightIn);
@@ -850,6 +897,9 @@ function bind(): void {
       },
       onClose: () => {
         void closeSchedule();
+      },
+      onPlaceOnSheet: () => {
+        void placeOpenScheduleOnSheet();
       },
       onShowPatchingSheet: () => {
         void showPatchingSheet();
@@ -1874,6 +1924,75 @@ async function setBuildingFloor(buildingFloor: number): Promise<void> {
   render();
 }
 
+async function placeOpenScheduleOnSheet(): Promise<void> {
+  const kind = state.document?.scheduleView;
+  if (!state.document || !state.selectedSheetId || !kind) {
+    setStatus("Open a schedule, then put it on the sheet", "error");
+    render();
+    return;
+  }
+  try {
+    state.document = applyTracked({
+      document: state.document,
+      action: { type: "placeSheetTable", sheetId: state.selectedSheetId, kind },
+    });
+    await persistOpen("Saved schedule on the sheet");
+    setStatus("Schedule is on the sheet. Drag its title to move it.");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not put the schedule on the sheet", "error");
+  }
+  render();
+}
+
+async function moveSheetTable(xIn: number, yIn: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyTracked({
+      document: state.document,
+      action: { type: "moveSheetTable", sheetId: state.selectedSheetId, xIn, yIn },
+    });
+    await persistOpen("Moved schedule");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not move the schedule", "error");
+    render();
+  }
+}
+
+async function zoomSheetView(viewId: string, zoom: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyTracked({
+      document: state.document,
+      action: { type: "setSheetViewZoom", sheetId: state.selectedSheetId, viewId, zoom },
+    });
+    await persistOpen("Zoomed View");
+    render();
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not zoom that View", "error");
+    render();
+  }
+}
+
+async function moveSheetView(viewId: string, xIn: number, yIn: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyTracked({
+      document: state.document,
+      action: { type: "moveSheetView", sheetId: state.selectedSheetId, viewId, xIn, yIn },
+    });
+    await persistOpen("Moved View");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not move that View", "error");
+    render();
+  }
+}
+
 async function addNotes(): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     setStatus("Add a Sheet before you add Notes", "error");
@@ -2395,6 +2514,159 @@ async function trimAt(xIn: number, yIn: number, zoom = 1): Promise<void> {
   render();
 }
 
+async function offsetLine(shapeId: string, xIn: number, yIn: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyTracked({
+      document: state.document,
+      action: { type: "offsetLine", sheetId: state.selectedSheetId, shapeId, through: { xIn, yIn } },
+    });
+    await persistOpen("Saved");
+    setStatus("Offset the Line");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not offset", "error");
+  }
+  render();
+}
+
+async function filletLines(firstId: string, secondId: string, radiusIn: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyTracked({
+      document: state.document,
+      action: { type: "filletLines", sheetId: state.selectedSheetId, firstId, secondId, radiusIn },
+    });
+    await persistOpen("Saved");
+    setStatus("Fillet");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not fillet", "error");
+  }
+  render();
+}
+
+async function chamferLines(firstId: string, secondId: string, distanceIn: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyTracked({
+      document: state.document,
+      action: { type: "chamferLines", sheetId: state.selectedSheetId, firstId, secondId, distanceIn },
+    });
+    await persistOpen("Saved");
+    setStatus("Chamfer");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not chamfer", "error");
+  }
+  render();
+}
+
+async function rotateAbout(shapeId: string, deg: number, centre: { xIn: number; yIn: number }): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyTracked({
+      document: state.document,
+      action: { type: "rotateShape", sheetId: state.selectedSheetId, shapeId, deg, centre },
+    });
+    await persistOpen("Saved");
+    setStatus("Rotated");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not rotate", "error");
+  }
+  render();
+}
+
+async function moveShapeBy(shapeId: string, dxIn: number, dyIn: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyTracked({
+      document: state.document,
+      action: { type: "moveShapes", sheetId: state.selectedSheetId, shapeIds: [shapeId], dxIn, dyIn },
+    });
+    await persistOpen("Saved");
+    setStatus("Moved");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not move", "error");
+  }
+  render();
+}
+
+async function copyShapeBy(shapeId: string, dxIn: number, dyIn: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyTracked({
+      document: state.document,
+      action: { type: "copyShape", sheetId: state.selectedSheetId, shapeId, dxIn, dyIn },
+    });
+    await persistOpen("Saved");
+    setStatus("Copied");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not copy", "error");
+  }
+  render();
+}
+
+async function scaleShapeBy(shapeId: string, ratio: number, origin: { xIn: number; yIn: number }): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyTracked({
+      document: state.document,
+      action: { type: "scaleShape", sheetId: state.selectedSheetId, shapeId, ratio, origin },
+    });
+    await persistOpen("Saved");
+    setStatus("Scaled");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not scale", "error");
+  }
+  render();
+}
+
+async function mirrorShapeAcross(shapeId: string, a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyTracked({
+      document: state.document,
+      action: { type: "mirrorShape", sheetId: state.selectedSheetId, shapeId, a, b },
+    });
+    await persistOpen("Saved");
+    setStatus("Mirrored");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not mirror", "error");
+  }
+  render();
+}
+
+async function arrayShapeBy(shapeId: string, dxIn: number, dyIn: number, count: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  try {
+    state.document = applyTracked({
+      document: state.document,
+      action: { type: "arrayShape", sheetId: state.selectedSheetId, shapeId, dxIn, dyIn, count },
+    });
+    await persistOpen("Saved");
+    setStatus("Array");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not array", "error");
+  }
+  render();
+}
+
 async function editShapeText(shapeId: string, text: string): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
@@ -2415,27 +2687,27 @@ async function editShapeText(shapeId: string, text: string): Promise<void> {
 /** §4.2 — one place arms a tool, so the tool bar and the desk cannot disagree. */
 function armDeskTool(tool: DeskTool): void {
   state.tool = tool;
+  resetOffsetPick();
+  resetModifyPick();
   state.pendingBlockId = tool === "select" ? state.pendingBlockId : null;
   state.pendingMarkerNoteId = tool === "select" ? state.pendingMarkerNoteId : null;
   state.chrome = { ...state.chrome, draw: false };
   if (!isDrawTool(tool)) {
     resetDrawSession();
   }
-  setStatus(
-    tool === "erase"
-      ? "Erase · click deletes · swipe carves Pen"
-      : tool === "trim"
-        ? "Trim · click the part to throw away"
-        : isDrawTool(tool)
-          ? toolLabel(tool)
-          : "Select",
-  );
+  setStatus(commandPrompt(tool, 0) || "Select");
   render();
 }
 
 function toolLabel(tool: DeskTool): string {
   if (tool === "line") {
     return "Line · click two points · Shift 15°";
+  }
+  if (tool === "wall") {
+    return "Wall · click two points · two parallel lines";
+  }
+  if (tool === "offset") {
+    return "Offset · click a Line, then click the side";
   }
   if (tool === "arrow") {
     return "Arrow · click two points · Shift 15°";
@@ -2470,6 +2742,9 @@ function toolLabel(tool: DeskTool): string {
   if (tool === "callout") {
     return "Callout · tip, then box · not a Note";
   }
+  if (tool === "view") {
+    return "View · drag a window on the Sheet";
+  }
   if (tool === "trim") {
     return "Trim · click the part to throw away";
   }
@@ -2501,6 +2776,9 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
 function drawAction(commit: DrawCommit, sheetId: string): PlotAction {
   if (commit.type === "drawLine") {
     return { type: "drawLine", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
+  }
+  if (commit.type === "drawWall") {
+    return { type: "drawWall", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
   }
   if (commit.type === "drawArrow") {
     return { type: "drawArrow", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
@@ -2553,12 +2831,18 @@ function drawAction(commit: DrawCommit, sheetId: string): PlotAction {
       stroke: commit.stroke,
     };
   }
+  if (commit.type === "drawView") {
+    return { type: "drawView", sheetId, a: commit.a, b: commit.b };
+  }
   return { type: "drawArc", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke };
 }
 
 function savedShapeStatus(commit: DrawCommit): string {
   if (commit.type === "drawLine") {
     return "Drew a Line";
+  }
+  if (commit.type === "drawWall") {
+    return "Drew a Wall";
   }
   if (commit.type === "drawArrow") {
     return "Drew an Arrow";
@@ -2589,6 +2873,9 @@ function savedShapeStatus(commit: DrawCommit): string {
   }
   if (commit.type === "drawCallout") {
     return "Placed a Callout";
+  }
+  if (commit.type === "drawView") {
+    return "Drew a View";
   }
   return commit.construction === "cse" ? "Drew a center/start/end Arc" : "Drew a 3-point Arc";
 }
@@ -2869,6 +3156,13 @@ function bindGlobalKeys(): void {
     }
     // Leave viewport / title block even when the HUD stole keyboard focus from the desk
     // (phone-width clicks on Draw / More / sheet tools). Desk-local Escape alone is not enough.
+    if (event.key === "Escape" && state.liveViewId) {
+      event.preventDefault();
+      state.liveViewId = null;
+      setStatus("Sheet");
+      render();
+      return;
+    }
     if (event.key === "Escape" && (state.focus === "viewport" || state.focus === "titleBlock")) {
       event.preventDefault();
       resetDrawSession();
@@ -2881,6 +3175,8 @@ function bindGlobalKeys(): void {
     if (event.key === "Escape" && state.tool !== "select") {
       event.preventDefault();
       resetDrawSession();
+      resetOffsetPick();
+      resetModifyPick();
       state.tool = "select";
       setStatus("Select");
       render();
@@ -2975,6 +3271,21 @@ function bindGlobalKeys(): void {
       state.tool = "select";
       setStatus("Select");
       render();
+      return;
+    }
+    if (event.key.toLowerCase() === "w" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      armDeskTool(state.tool === "wall" ? "select" : "wall");
+      return;
+    }
+    if (event.key.toLowerCase() === "o" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      armDeskTool(state.tool === "offset" ? "select" : "offset");
+      return;
+    }
+    if (event.key.toLowerCase() === "f" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      armDeskTool(state.tool === "fillet" ? "select" : "fillet");
       return;
     }
     if (event.key.toLowerCase() === "l" && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -3252,8 +3563,20 @@ async function boot(): Promise<void> {
     state.jobsRoot = root.jobsRoot;
     await refreshJobs();
     await refreshAllPlots({ quiet: true });
-    if (saved.openPath) {
-      await openExisting(saved.openPath);
+    const requested = new URLSearchParams(window.location.search).get("plot");
+    if (requested) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("plot");
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    }
+    const target = plotPathForBoot({
+      dev: import.meta.env.DEV,
+      requested,
+      savedPath: saved.openPath,
+      plots: state.plots.map((plot) => plot.path),
+    });
+    if (target) {
+      await openExisting(target);
       return;
     }
   } catch (error) {
