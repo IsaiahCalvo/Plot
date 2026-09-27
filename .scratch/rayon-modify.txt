@@ -1,0 +1,10 @@
+LINE BAR {"text":"","font":"12px Geist, sans-serif 400 rgb(19, 19, 19)","pad":"0px lh 16px"}
+Rotate {"text":"","font":"","pad":""}
+Copy {"text":"","font":"","pad":""}
+Move {"text":"","font":"","pad":""}
+Offset {"text":"","font":"","pad":""}
+Mirror {"text":"","font":"","pad":""}
+Scale {"text":"","font":"","pad":""}
+Fillet {"text":"","font":"","pad":""}
+Trim {"text":"","font":"","pad":""}
+Array {"text":"","font":"","pad":""}

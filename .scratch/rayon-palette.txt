@@ -1,0 +1,8 @@
+closed credits dialog
+PALETTE 
+ITEMS 0
+MORE command-elements | WallW / OpeningOP / ZoneZ / Zone dividerDV
+MORE command-draw | PolylinePLINE / LineL / ArcA / CurveSPL / CircleC / RectangleREC / PolygonPG / GuidelineXL
+MORE command-modify | CopyCO / MoveM / RotateRO / OffsetO / TrimTR / GroupG / UngroupCtrl G / BlockB / UnblockCtrl B / ScaleSC / JoinJ / MirrorMI / FilletF / ChamferCHA / ExplodeX / ExtendEX / AlignAL / BooleanBO / ArrayAR / Polar arrayAP / BucketH / BreakBR / DivideDIV
+MORE command-annotation | DimensionQDIM / Angular dim.DAN / LeaderMLE / ArrowAW / TextDT / TagTG / Revision cloudRC / Page numberPN
+MORE command-layout | PagePP / ViewV / TableTA

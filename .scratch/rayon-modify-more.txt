@@ -1,0 +1,19 @@
+chamfer 0 | Pick first segment to chamfer Done
+chamfer 1 | Pick second segment to chamfer Done
+chamfer 2 | Pick or set chamfer distance Done
+chamfer typed | 
+trim 0 | Pick paths to trim Done
+trim 1 | Pick paths to trim Done
+trim typed | 
+extend 0 | Pick paths to extend Done
+extend 1 | Pick paths to extend Done
+extend typed | 
+rotate 0 | Pick point as rotation center Done
+rotate pick | Pick start point or type angle Done
+rotate enter | 
+rotate center | 
+rotate angle | Pick point as rotation center Done
+offset 0 | Set offset distance Done
+offset enter | Set offset distance Done
+offset dist | 
+offset side | 

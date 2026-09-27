@@ -1,0 +1,17 @@
+BOX layer= selected=false
+SKIP rotate
+BOX layer= selected=false
+SKIP copy
+BOX layer= selected=false
+SKIP move
+BOX layer= selected=false
+SKIP offset
+BOX layer= selected=false
+SKIP scale
+BOX layer= selected=false
+SKIP mirror
+BOX layer= selected=false
+SKIP array
+fillet arm | Pick first segment to fillet Done
+fillet seg1 | Pick second segment to fillet Done
+fillet seg2 | Pick or set fillet radius Done

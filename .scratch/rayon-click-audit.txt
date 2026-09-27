@@ -1,0 +1,132 @@
+PAGE https://www.rayon.design/app/model/e7c29973-a1c7-4df1-8ab2-3b9fc55e1405?canvas=QjYJYFTkZC1&scale=166.12&x=127155&y=-45759 1458x830
+PAGE https://www.rayon.design/app/files/workspace/personal/folder/root 1458x830
+PAGE file:///C:/Users/icalvo/AppData/Local/Programs/rayon-electron/resources/app.asar/out/renderer/index.html 1458x875
+TITLE Copy of Onboarding model | Rayon
+--- BUTTONS ---
+0,0 1458x830 rayon-model-editor | I Share[data-radix-scroll-area-viewport]{scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;}[data-radix-scroll-area-viewport]::-webkit-scrollbar{display
+0,0 44x830 model-editor-left | 
+0,5 43x34 editor-menu-button | menu-2-tone
+0,51 43x34 layer-panel-button | layers-2-tone
+0,85 43x34 page-panel-button | pages-2-tone
+0,131 43x34 block-panel-button | block-2-tone
+0,165 43x34 style-panel-button | paint-bucket-2-tone
+0,211 43x34 table-panel-button | table-2-tone
+0,245 43x34 metadata-panel-button | property-2-tone
+0,291 43x34 comment-panel-button | comment-2-tone
+0,325 43x34 ai-chat-panel-button | ai-2-tone
+0,643 43x34 - | Notifications
+0,677 43x34 - | darkmode-2-tone
+0,723 43x34 - | documentation-2-tone
+0,757 43x34 - | keyboard-2-tone
+0,791 43x34 - | user-circle-2-tone
+44,0 1151x830 model-editor-canvas | 
+44,0 1151x830 model-editor-canvas-comments | 
+430,751 28x28 command-select | 
+430,781 28x28 command-displaycommandline | 
+474,751 28x28 command-toolbar-item-wall | 
+474,781 28x28 command-toolbar-item-zone | 
+504,751 28x28 command-toolbar-item-opening | 
+504,781 28x28 command-toolbar-item-separator | 
+532,751 16x58 command-elements | 
+564,751 28x28 command-toolbar-item-polyline | 
+564,781 28x28 command-toolbar-item-arc | 
+594,751 28x28 command-toolbar-item-line | 
+594,781 28x28 command-toolbar-item-circle | 
+622,751 16x58 command-draw | 
+654,751 28x28 command-toolbar-item-dimension | 
+654,781 28x28 command-toolbar-item-text | 
+684,751 28x28 command-toolbar-item-leader | 
+684,781 28x28 command-toolbar-item-arrow | 
+712,751 16x58 command-annotation | 
+744,751 28x28 command-toolbar-item-clone | 
+744,781 28x28 command-toolbar-item-offset | 
+774,751 28x28 command-toolbar-item-block | 
+774,781 28x28 command-toolbar-item-move | 
+802,751 16x58 command-modify | 
+834,751 28x28 command-toolbar-item-GenerateImageFromText | 
+834,781 28x28 command-toolbar-item-FloorplanVectorisation | 
+864,751 28x28 command-toolbar-item-GenerateBlock | 
+864,781 28x28 command-toolbar-item-Tracing | 
+892,751 16x58 command-ai_actions | 
+924,751 28x28 command-toolbar-item-page | 
+924,781 28x28 command-toolbar-item-view | 
+952,751 16x58 command-layout | 
+984,751 28x28 command-toolbar-item-comment | 
+984,781 28x28 command-toolbar-item-distance | 
+1012,751 16x58 command-utilities | 
+1194,0 264x830 model-editor-right | I Share[data-radix-scroll-area-viewport]{scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;}[data-radix-scroll-area-viewport]::-webkit-scrollbar{display
+1203,12 24x24 model-editor-top-right-actions-user-avatar | I
+1318,10 28x28 editor-sync-status | 
+1318,10 28x28 - | version_history_online
+1360,10 28x28 presentation-button-preview | 
+1394,10 57x28 editor-share-button | Share
+1195,48 263x742 right-sider | [data-radix-scroll-area-viewport]{scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;}[data-radix-scroll-area-viewport]::-webkit-scrollbar{display:none} 
+1195,48 257x40 model-section-trigger | Model
+1195,88 263x70 model-section | NameOwner
+1195,159 257x40 canvas-section-trigger | Model canvas
+1195,199 263x308 canvas-section | NameDisplayWireframeOffGridShowHideAxisShowHideView bordersShowHideStroke scale1: Background#Active layerRayon UnitMeters
+1304,205 145x16 canvas-section-name | 
+1298,233 153x28 canvas-section-wireframe-toggle | WireframeOff
+1299,234 74x26 canvas-section-wireframe-toggle-value-wire | Wireframe
+1375,234 74x26 canvas-section-wireframe-toggle-value-paper | Off
+1298,267 153x28 canvas-section-grid-toggle | ShowHide
+1299,268 74x26 canvas-section-grid-toggle-value-true | Show
+1375,268 74x26 canvas-section-grid-toggle-value-false | Hide
+1298,301 153x28 canvas-section-axis-toggle | ShowHide
+1299,302 74x26 canvas-section-axis-toggle-value-true | Show
+1375,302 74x26 canvas-section-axis-toggle-value-false | Hide
+1298,335 153x28 canvas-section-views-toggle | ShowHide
+1299,336 74x26 canvas-section-views-toggle-value-true | Show
+1375,336 74x26 canvas-section-views-toggle-value-false | Hide
+1315,375 105x16 page-scale-selector-input | 
+1422,369 28x28 - | 
+1298,403 44x28 - | 
+1302,407 36x20 color-selector | 
+1358,409 91x16 color-selector-hex-input | 
+1298,437 153x28 - | Rayon
+1306,443 124x16 layer-selector-trigger | Rayon
+1298,471 119x28 canvas-unit-select-trigger | Meters
+1422,471 28x28 canvas-unit-options-trigger | 
+1195,508 257x40 properties-section-trigger | Custom properties
+1195,548 263x122 properties-section | Model properties Add custom properties to your model. Learn more
+1422,548 28x28 properties-section-add-property | 
+1215,582 235x80 properties-section-empty | Add custom properties to your model. Learn more
+1336,622 62x16 - | Learn more
+1203,796 28x28 view-toolbar-snap-button | 
+1233,800 20x20 - | 
+1261,796 189x28 scale-menu-trigger-button | 19.10 m
+--- CLICK 34 DOCK COMMANDS ---
+TOOL command-select |  | bar:  | fields: Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF
+TOOL command-displaycommandline |  | bar:  | fields: Search actions | Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF
+TOOL command-toolbar-item-wall |  | bar:  | fields: 0.10 m | 0.05 mm
+TOOL command-toolbar-item-zone |  | bar:  | fields: 0.10 m | 0.05 mm
+TOOL command-toolbar-item-opening |  | bar:  | fields: 0
+TOOL command-toolbar-item-separator |  | bar:  | fields: 0.05 mm
+TOOL command-elements |  | bar:  | fields: Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF
+TOOL command-toolbar-item-polyline |  | bar:  | fields: 0.05 mm
+TOOL command-toolbar-item-arc |  | bar:  | fields: 0.05 mm
+TOOL command-toolbar-item-line |  | bar:  | fields: 0.05 mm
+TOOL command-toolbar-item-circle |  | bar:  | fields: 0.05 mm
+TOOL command-draw |  | bar:  | fields: Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF
+TOOL command-toolbar-item-dimension |  | bar:  | fields: 0.09 m | 0.05 mm | 0.05 mm | 0 | 0 | 1
+TOOL command-toolbar-item-text |  | bar:  | fields: 5.00 m
+TOOL command-toolbar-item-leader |  | bar:  | fields: 0.09 m | 0.05 mm | 0.05 mm | 0 | 0
+TOOL command-toolbar-item-arrow |  | bar:  | fields: 0.09 m | 0.05 mm | 0.05 mm | 0 | 0
+TOOL command-annotation |  | bar:  | fields: Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF
+TOOL command-toolbar-item-clone |  | bar:  | fields: Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF
+TOOL command-toolbar-item-offset |  | bar:  | fields: Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF
+TOOL command-toolbar-item-block |  | bar:  | fields: 
+TOOL command-toolbar-item-move |  | bar:  | fields: Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF
+TOOL command-modify |  | bar:  | fields: Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF
+TOOL command-toolbar-item-GenerateImageFromText |  | bar:  | fields: Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF
+TOOL command-toolbar-item-FloorplanVectorisation |  | bar:  | fields: Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF
+TOOL command-toolbar-item-GenerateBlock |  | bar:  | fields: Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF
+TOOL command-toolbar-item-Tracing |  | bar:  | fields: Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF
+TOOL command-ai_actions |  | bar:  | fields: Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF
+TOOL command-toolbar-item-page |  | bar:  | fields: Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF
+TOOL command-toolbar-item-view |  | bar:  | fields: Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF
+TOOL command-layout |  | bar:  | fields: Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF
+TOOL command-toolbar-item-comment |  | bar:  | fields: Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF
+TOOL command-toolbar-item-distance |  | bar:  | fields: Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF
+TOOL command-utilities |  | bar:  | fields: Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF
+TOOL view-toolbar-snap-button |  | bar:  | fields: Copy of Onboarding model | Isaiah | Model canvas | 1 | FFFFFF

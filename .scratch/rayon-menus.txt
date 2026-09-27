@@ -1,0 +1,66 @@
+MENU command-elements
+  Model Name Owner
+  Model
+  Name Owner
+  Model canvas Name Display Wireframe Off Grid Show Hide Axis Show Hide View borders Show Hide Stroke scale 1: Background # Active layer Rayon Unit Meters
+  Model canvas
+  Name Display Wireframe Off Grid Show Hide Axis Show Hide View borders Show Hide Stroke scale 1: Background # Active layer Rayon Unit Meters
+  tests: rayon-model-editor, model-editor-left, editor-menu-button, model-editor-canvas, model-editor-canvas-comments, command-select, command-displaycommandline, command-toolbar-item-wall, command-toolbar-item-zone, command-toolbar-item-opening, command-toolbar-item-separator, command-elements, command-toolbar-item-polyline, command-toolbar-item-arc, command-toolbar-item-line, command-toolbar-item-circle, command-draw, command-toolbar-item-dimension, command-toolbar-item-text, command-toolbar-item-leader, command-toolbar-item-arrow, command-annotation, command-toolbar-item-clone, command-toolbar-item-offset, command-toolbar-item-block, command-toolbar-item-move, command-modify, command-toolbar-item-GenerateImageFromText, command-toolbar-item-FloorplanVectorisation, command-toolbar-item-GenerateBlock, command-toolbar-item-Tracing, command-ai_actions, command-toolbar-item-page, command-toolbar-item-view, command-layout, command-toolbar-item-comment, command-toolbar-item-distance, command-utilities, model-editor-right, model-editor-top-right-actions-user-avatar, model-section-trigger, model-section, canvas-unit-options-trigger, scale-menu-trigger-button
+MENU command-draw
+  Model Name Owner
+  Model
+  Name Owner
+  Model canvas Name Display Wireframe Off Grid Show Hide Axis Show Hide View borders Show Hide Stroke scale 1: Background # Active layer Rayon Unit Meters
+  Model canvas
+  Name Display Wireframe Off Grid Show Hide Axis Show Hide View borders Show Hide Stroke scale 1: Background # Active layer Rayon Unit Meters
+  tests: rayon-model-editor, model-editor-left, editor-menu-button, model-editor-canvas, model-editor-canvas-comments, command-select, command-displaycommandline, command-toolbar-item-wall, command-toolbar-item-zone, command-toolbar-item-opening, command-toolbar-item-separator, command-elements, command-toolbar-item-polyline, command-toolbar-item-arc, command-toolbar-item-line, command-toolbar-item-circle, command-draw, command-toolbar-item-dimension, command-toolbar-item-text, command-toolbar-item-leader, command-toolbar-item-arrow, command-annotation, command-toolbar-item-clone, command-toolbar-item-offset, command-toolbar-item-block, command-toolbar-item-move, command-modify, command-toolbar-item-GenerateImageFromText, command-toolbar-item-FloorplanVectorisation, command-toolbar-item-GenerateBlock, command-toolbar-item-Tracing, command-ai_actions, command-toolbar-item-page, command-toolbar-item-view, command-layout, command-toolbar-item-comment, command-toolbar-item-distance, command-utilities, model-editor-right, model-editor-top-right-actions-user-avatar, model-section-trigger, model-section, canvas-unit-options-trigger, scale-menu-trigger-button
+MENU command-annotation
+  Model Name Owner
+  Model
+  Name Owner
+  Model canvas Name Display Wireframe Off Grid Show Hide Axis Show Hide View borders Show Hide Stroke scale 1: Background # Active layer Rayon Unit Meters
+  Model canvas
+  Name Display Wireframe Off Grid Show Hide Axis Show Hide View borders Show Hide Stroke scale 1: Background # Active layer Rayon Unit Meters
+  tests: rayon-model-editor, model-editor-left, editor-menu-button, model-editor-canvas, model-editor-canvas-comments, command-select, command-displaycommandline, command-toolbar-item-wall, command-toolbar-item-zone, command-toolbar-item-opening, command-toolbar-item-separator, command-elements, command-toolbar-item-polyline, command-toolbar-item-arc, command-toolbar-item-line, command-toolbar-item-circle, command-draw, command-toolbar-item-dimension, command-toolbar-item-text, command-toolbar-item-leader, command-toolbar-item-arrow, command-annotation, command-toolbar-item-clone, command-toolbar-item-offset, command-toolbar-item-block, command-toolbar-item-move, command-modify, command-toolbar-item-GenerateImageFromText, command-toolbar-item-FloorplanVectorisation, command-toolbar-item-GenerateBlock, command-toolbar-item-Tracing, command-ai_actions, command-toolbar-item-page, command-toolbar-item-view, command-layout, command-toolbar-item-comment, command-toolbar-item-distance, command-utilities, model-editor-right, model-editor-top-right-actions-user-avatar, model-section-trigger, model-section, canvas-unit-options-trigger, scale-menu-trigger-button
+MENU command-modify
+  Model Name Owner
+  Model
+  Name Owner
+  Model canvas Name Display Wireframe Off Grid Show Hide Axis Show Hide View borders Show Hide Stroke scale 1: Background # Active layer Rayon Unit Meters
+  Model canvas
+  Name Display Wireframe Off Grid Show Hide Axis Show Hide View borders Show Hide Stroke scale 1: Background # Active layer Rayon Unit Meters
+  tests: rayon-model-editor, model-editor-left, editor-menu-button, model-editor-canvas, model-editor-canvas-comments, command-select, command-displaycommandline, command-toolbar-item-wall, command-toolbar-item-zone, command-toolbar-item-opening, command-toolbar-item-separator, command-elements, command-toolbar-item-polyline, command-toolbar-item-arc, command-toolbar-item-line, command-toolbar-item-circle, command-draw, command-toolbar-item-dimension, command-toolbar-item-text, command-toolbar-item-leader, command-toolbar-item-arrow, command-annotation, command-toolbar-item-clone, command-toolbar-item-offset, command-toolbar-item-block, command-toolbar-item-move, command-modify, command-toolbar-item-GenerateImageFromText, command-toolbar-item-FloorplanVectorisation, command-toolbar-item-GenerateBlock, command-toolbar-item-Tracing, command-ai_actions, command-toolbar-item-page, command-toolbar-item-view, command-layout, command-toolbar-item-comment, command-toolbar-item-distance, command-utilities, model-editor-right, model-editor-top-right-actions-user-avatar, model-section-trigger, model-section, canvas-unit-options-trigger, scale-menu-trigger-button
+MENU command-ai_actions
+  Model Name Owner
+  Model
+  Name Owner
+  Model canvas Name Display Wireframe Off Grid Show Hide Axis Show Hide View borders Show Hide Stroke scale 1: Background # Active layer Rayon Unit Meters
+  Model canvas
+  Name Display Wireframe Off Grid Show Hide Axis Show Hide View borders Show Hide Stroke scale 1: Background # Active layer Rayon Unit Meters
+  tests: rayon-model-editor, model-editor-left, editor-menu-button, model-editor-canvas, model-editor-canvas-comments, command-select, command-displaycommandline, command-toolbar-item-wall, command-toolbar-item-zone, command-toolbar-item-opening, command-toolbar-item-separator, command-elements, command-toolbar-item-polyline, command-toolbar-item-arc, command-toolbar-item-line, command-toolbar-item-circle, command-draw, command-toolbar-item-dimension, command-toolbar-item-text, command-toolbar-item-leader, command-toolbar-item-arrow, command-annotation, command-toolbar-item-clone, command-toolbar-item-offset, command-toolbar-item-block, command-toolbar-item-move, command-modify, command-toolbar-item-GenerateImageFromText, command-toolbar-item-FloorplanVectorisation, command-toolbar-item-GenerateBlock, command-toolbar-item-Tracing, command-ai_actions, command-toolbar-item-page, command-toolbar-item-view, command-layout, command-toolbar-item-comment, command-toolbar-item-distance, command-utilities, model-editor-right, model-editor-top-right-actions-user-avatar, model-section-trigger, model-section, canvas-unit-options-trigger, scale-menu-trigger-button
+MENU command-layout
+  Model Name Owner
+  Model
+  Name Owner
+  Model canvas Name Display Wireframe Off Grid Show Hide Axis Show Hide View borders Show Hide Stroke scale 1: Background # Active layer Rayon Unit Meters
+  Model canvas
+  Name Display Wireframe Off Grid Show Hide Axis Show Hide View borders Show Hide Stroke scale 1: Background # Active layer Rayon Unit Meters
+  tests: rayon-model-editor, model-editor-left, editor-menu-button, model-editor-canvas, model-editor-canvas-comments, command-select, command-displaycommandline, command-toolbar-item-wall, command-toolbar-item-zone, command-toolbar-item-opening, command-toolbar-item-separator, command-elements, command-toolbar-item-polyline, command-toolbar-item-arc, command-toolbar-item-line, command-toolbar-item-circle, command-draw, command-toolbar-item-dimension, command-toolbar-item-text, command-toolbar-item-leader, command-toolbar-item-arrow, command-annotation, command-toolbar-item-clone, command-toolbar-item-offset, command-toolbar-item-block, command-toolbar-item-move, command-modify, command-toolbar-item-GenerateImageFromText, command-toolbar-item-FloorplanVectorisation, command-toolbar-item-GenerateBlock, command-toolbar-item-Tracing, command-ai_actions, command-toolbar-item-page, command-toolbar-item-view, command-layout, command-toolbar-item-comment, command-toolbar-item-distance, command-utilities, model-editor-right, model-editor-top-right-actions-user-avatar, model-section-trigger, model-section, canvas-unit-options-trigger, scale-menu-trigger-button
+MENU command-utilities
+  Model Name Owner
+  Model
+  Name Owner
+  Model canvas Name Display Wireframe Off Grid Show Hide Axis Show Hide View borders Show Hide Stroke scale 1: Background # Active layer Rayon Unit Meters
+  Model canvas
+  Name Display Wireframe Off Grid Show Hide Axis Show Hide View borders Show Hide Stroke scale 1: Background # Active layer Rayon Unit Meters
+  tests: rayon-model-editor, model-editor-left, editor-menu-button, model-editor-canvas, model-editor-canvas-comments, command-select, command-displaycommandline, command-toolbar-item-wall, command-toolbar-item-zone, command-toolbar-item-opening, command-toolbar-item-separator, command-elements, command-toolbar-item-polyline, command-toolbar-item-arc, command-toolbar-item-line, command-toolbar-item-circle, command-draw, command-toolbar-item-dimension, command-toolbar-item-text, command-toolbar-item-leader, command-toolbar-item-arrow, command-annotation, command-toolbar-item-clone, command-toolbar-item-offset, command-toolbar-item-block, command-toolbar-item-move, command-modify, command-toolbar-item-GenerateImageFromText, command-toolbar-item-FloorplanVectorisation, command-toolbar-item-GenerateBlock, command-toolbar-item-Tracing, command-ai_actions, command-toolbar-item-page, command-toolbar-item-view, command-layout, command-toolbar-item-comment, command-toolbar-item-distance, command-utilities, model-editor-right, model-editor-top-right-actions-user-avatar, model-section-trigger, model-section, canvas-unit-options-trigger, scale-menu-trigger-button
+RAIL layer-panel-button | 
+RAIL page-panel-button | 
+RAIL block-panel-button | 
+RAIL style-panel-button | 
+RAIL table-panel-button | 
+RAIL metadata-panel-button | 
+BAR command-toolbar-item-wall | Model || Model || Name Owner || Name || Owner || Model canvas || Model canvas || You do not have enough credits
+BAR command-toolbar-item-view | Model || Model || Name Owner || Name || Owner || Model canvas || Model canvas || You do not have enough credits
+BAR command-toolbar-item-dimension | Model || Model || Name Owner || Name || Owner || Model canvas || Model canvas || You do not have enough credits
+BAR command-toolbar-item-offset | Model || Model || Name Owner || Name || Owner || Model canvas || Model canvas || You do not have enough credits

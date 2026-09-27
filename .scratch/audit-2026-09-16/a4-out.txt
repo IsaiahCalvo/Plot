@@ -1,0 +1,18 @@
+﻿A.beforeSave: {"focus":"viewport","selectedTab":null,"sheetPickerLabel":"B1","tabs":[{"label":"B1","cls":"sheet-tab"},{"label":"+","cls":"sheet-tab sheet-tab-add"}],"devicesInDom":3,"shapesInDom":2,"underlay":1,"zoom":0.3857,"drawingTitleOnPaper":"Sheet B1"}
+B.moreOpened: true
+B.morePopoverText: [{"cls":"popover more-popover","text":"Schedules | Erase | Trim | Group | Ungroup | Floor | Duplicate"}]
+B.duplicateClick: {"ok":true,"note":"clicked"}
+B.duplicateDialogPresent: 1
+B.duplicateDialogText: Duplicate Sheet | Copy B1 onto a new Sheet. Tags on the copy use the new building floor. Plot remembers Bring Devices. | Building floor | Bring Devices | Duplicate | Cancel
+B.toastAfterDuplicate: Select
+B.stateAfterDuplicate: {"focus":"sheet","selectedTab":null,"sheetPickerLabel":"B1","tabs":[{"label":"B1","cls":"sheet-tab"},{"label":"+","cls":"sheet-tab sheet-tab-add"}],"devicesInDom":3,"shapesInDom":2,"underlay":1,"zoom":0.3857,"drawingTitleOnPaper":"Sheet B1"}
+B.afterDuplicateSubmit: {"focus":"sheet","selectedTab":null,"sheetPickerLabel":"B2","tabs":[{"label":"B1","cls":"sheet-tab"},{"label":"B2","cls":"sheet-tab"},{"label":"+","cls":"sheet-tab sheet-tab-add"}],"devicesInDom":3,"shapesInDom":2,"underlay":1,"zoom":0.3698,"drawingTitleOnPaper":"Sheet B1"}
+C.saveToast: Saved
+C.stateAfterSave: {"focus":"sheet","selectedTab":null,"sheetPickerLabel":"B2","tabs":[{"label":"B1","cls":"sheet-tab"},{"label":"B2","cls":"sheet-tab"},{"label":"+","cls":"sheet-tab sheet-tab-add"}],"devicesInDom":3,"shapesInDom":2,"underlay":1,"zoom":0.3698,"drawingTitleOnPaper":"Sheet B1"}
+D.afterReload: {"focus":"sheet","selectedTab":null,"sheetPickerLabel":"B2","tabs":[{"label":"B1","cls":"sheet-tab"},{"label":"B2","cls":"sheet-tab"},{"label":"+","cls":"sheet-tab sheet-tab-add"}],"devicesInDom":3,"shapesInDom":2,"underlay":1,"zoom":0.3698,"drawingTitleOnPaper":"Sheet B1"}
+D.allTabs: ["B1 ┬╖ Sheet B1","B2 ┬╖ Sheet B1","B1","B2","+"]
+D.perSheetAfterReload: [{"label":"B1","focus":"sheet","selectedTab":null,"sheetPickerLabel":"B1","tabs":[{"label":"B1","cls":"sheet-tab"},{"label":"B2","cls":"sheet-tab"},{"label":"+","cls":"sheet-tab sheet-tab-add"}],"devicesInDom":3,"shapesInDom":2,"underlay":1,"zoom":0.3698,"drawingTitleOnPaper":"Sheet B1"},{"label":"B2","focus":"sheet","selectedTab":null,"sheetPickerLabel":"B2","tabs":[{"label":"B1","cls":"sheet-tab"},{"label":"B2","cls":"sheet-tab"},{"label":"+","cls":"sheet-tab sheet-tab-add"}],"devicesInDom":3,"shapesInDom":2,"underlay":1,"zoom":0.3698,"drawingTitleOnPaper":"Sheet B1"}]
+E.pltOnDisk: {"Reload Proof Patching Schedule.xlsx":{"bytes":1879,"deviceCount":0,"shapeMentions":0,"hasShapesKey":false,"sheetIds":[]},"Reload Proof.plt":{"bytes":54824,"deviceCount":6,"shapeMentions":2,"hasShapesKey":true,"sheetIds":[]}}
+F.headlessScrollbarGutter: {"offW":1440,"clientW":1440,"offH":900,"clientH":900}
+G.pageErrors: []
+realChrome.deskScrollbarGutter: {"offW":1440,"clientW":1425,"gutterX":15,"offH":900,"clientH":885,"gutterY":15,"sw":1976,"sh":1557,"overflow":"auto"}

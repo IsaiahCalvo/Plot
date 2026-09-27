@@ -1,0 +1,35 @@
+OWN LINE  count=0 
+rotate 0 | Select element(s) to rotate Done | 
+rotate 1 | Select element(s) to rotate Done | Layer Rayon
+rotate 2 | Select element(s) to rotate Done | Layer Rayon
+rotate 3 | Select element(s) to rotate Done | Layer Rayon
+rotate typed | Pick point as rotation center Done | Layer Rayon
+OWN LINE  count=0 
+copy 0 | Select entities to copy Done | 
+copy 1 | Select entities to copy Done | Layer Rayon
+copy 2 | Select entities to copy Done | Layer Rayon
+OWN LINE  count=0 
+move 0 | Select entities to move Done | 
+move 1 | Select entities to move Done | Layer Rayon
+move 2 | Select entities to move Done | Layer Rayon
+OWN LINE  count=0 
+offset 0 | Select entities to offset Done | 
+offset 1 | Select entities to offset Done | 
+offset typed |  | 
+OWN LINE  count=0 
+scale 0 | Select entities to scale Done | 
+scale 1 | Select entities to scale Done | Layer Rayon
+scale 2 | Select entities to scale Done | Layer Rayon
+OWN LINE  count=0 
+mirror 0 | Select entities to mirror Done | 
+mirror 1 | Select entities to mirror Done | 
+mirror 2 | Select entities to mirror Done | 
+OWN LINE  count=0 
+array 0 | Select entities to array Done | 
+array 1 | Select entities to array Done | Layer Rayon
+array 2 | Select entities to array Done | Layer Rayon
+OWN LINE  count=0 
+polar 0 | Select entities to array Done | 
+polar 1 | Select entities to array Done | Layer Rayon
+polar 2 | Select entities to array Done | Layer Rayon
+FAIL fillet locator.boundingBox: Timeout 30000ms exceeded.
