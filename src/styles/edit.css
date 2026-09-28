@@ -61,6 +61,9 @@
   border-radius: 11px;
   background: var(--chrome);
   box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font: 400 12px/16px var(--font-ui);
+  letter-spacing: 0.1px;
   animation: canvas-menu-in 75ms ease-in-out;
 }
 
@@ -107,10 +110,24 @@
 
 .canvas-menu .menu-item span {
   flex: 1 1 auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.canvas-menu .menu-item .ic {
+  flex: 0 0 auto;
+  color: var(--ink-body);
+}
+
+.canvas-menu [data-canvas-sub] .ic {
+  color: var(--ink-muted);
+  transform: rotate(-90deg);
 }
 
 .canvas-menu kbd {
-  color: var(--ink-muted);
+  flex: 0 0 auto;
+  color: #999999;
   font-family: var(--font-mono, "Geist Mono", monospace);
   font-size: 12px;
   font-weight: 500;
@@ -166,4 +183,24 @@
 
 .is-phone .minimap {
   display: none;
+}
+
+/* The pointer readout steps down under the minimap instead of sitting on it. */
+.has-minimap > .canvas-readout {
+  top: 136px;
+}
+
+/* The Align row in the right panel: six 24px icon toggles fit the 152px value column. */
+.pp-align {
+  gap: 0;
+}
+
+#app .pp-align .seg-item {
+  width: 25px;
+  padding: 0;
+  justify-content: center;
+}
+
+#app .pp-align .seg-item:hover {
+  background: var(--chrome);
 }

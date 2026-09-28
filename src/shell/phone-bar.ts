@@ -58,7 +58,7 @@ export function renderPhoneChipHtml(sheet: Sheet | null): string {
 }
 
 /** The site kit: look, pick, mark up, and zoom. */
-const PHONE_TOOLS: readonly DeskTool[] = ["select", "cloud", "text", "callout", "pen", "line", "erase"];
+const PHONE_TOOLS: readonly DeskTool[] = ["select", "move", "cloud", "text", "callout", "pen", "line", "erase"];
 
 export function renderPhoneToolsHtml(armed: DeskTool): string {
   const tiles = PHONE_TOOLS.map((tool) => {

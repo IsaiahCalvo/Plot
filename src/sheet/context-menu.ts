@@ -1,0 +1,149 @@
+import type { ArrangeTo } from "../document/edit-arrange.ts";
+import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
+import { icon, type IconName } from "../shell/icons.ts";
+import { armTool } from "../shell/contracts.ts";
+import type { DeskTool } from "./draw-ui.ts";
+import { currentItems, editDesk, send, sendVerb } from "./edit-command.ts";
+import { copySelection, cutSelection, hasClip, pasteClip, zoomToSelection } from "./edit-clipboard.ts";
+import type { Point } from "../document/geom.ts";
+
+/**
+ * Rayon's right-click menu on the canvas (live study section 7), in Plot's
+ * words. Empty desk: Copy and Cut (off), Paste, Paste in place, Delete (off),
+ * Show all Layers, Unlock all Layers. With a pick it adds Select similar,
+ * Transform, Group, Arrange, Hide and Lock of the pick's Layer, and Plot's
+ * own Resize of a Block. 180 wide, radius 11, 28 px rows, opens at the
+ * cursor + 2 px and flips to fit.
+ */
+
+type Row =
+  | { kind: "item"; id: string; label: string; key?: string; icon?: IconName; off?: boolean; run: () => void }
+  | { kind: "sub"; id: string; label: string; rows: Row[] }
+  | { kind: "rule" };
+
+const item = (id: string, label: string, run: () => void, extra: { key?: string; icon?: IconName; off?: boolean } = {}): Row => ({ kind: "item", id, label, run, ...extra });
+const rule: Row = { kind: "rule" };
+
+function escapeHtml(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+function click(selector: string): void {
+  document.querySelector<HTMLElement>(selector)?.click();
+}
+
+function layerIdsOfPick(): string[] {
+  const d = editDesk();
+  if (!d) return [];
+  const ids = currentItems().map((pick) =>
+    pick.kind === "shape" ? d.sheet.shapes.find((s) => s.id === pick.id)?.layerId : d.document.devices.find((x) => x.id === pick.id)?.layerId,
+  );
+  return [...new Set(ids.filter((id): id is string => Boolean(id)))];
+}
+
+function setLayers(ids: readonly string[], field: "hidden" | "locked", value: boolean, word: string): void {
+  const d = editDesk();
+  if (!d || ids.length === 0) return;
+  ids.forEach((layerId, index) => {
+    const action = field === "hidden"
+      ? { type: "setSheetLayerHidden" as const, sheetId: d.sheet.id, layerId, hidden: value }
+      : { type: "setSheetLayerLocked" as const, sheetId: d.sheet.id, layerId, locked: value };
+    send(action, index === ids.length - 1 ? word : "", false);
+  });
+}
+
+function similar(by: "kind" | "layer"): void {
+  const d = editDesk();
+  const picks = currentItems();
+  if (!d || picks.length === 0) return;
+  const kinds = new Set(picks.map((p) => (p.kind === "shape" ? `shape:${d.sheet.shapes.find((s) => s.id === p.id)?.geom.kind}` : `device:${d.document.devices.find((x) => x.id === p.id)?.blockId}`)));
+  const layers = new Set(layerIdsOfPick());
+  const out = [
+    ...d.sheet.shapes.filter((s) => !isLayerHidden(d.sheet.layerStates, s.layerId) && (by === "kind" ? kinds.has(`shape:${s.geom.kind}`) : layers.has(s.layerId))).map((s) => ({ kind: "shape" as const, id: s.id })),
+    ...d.document.devices
+      .filter((x) => x.placement.kind === "placed" && x.placement.sheetId === d.sheet.id && !isLayerHidden(d.sheet.layerStates, x.layerId))
+      .filter((x) => (by === "kind" ? kinds.has(`device:${x.blockId}`) : layers.has(x.layerId)))
+      .map((x) => ({ kind: "device" as const, id: x.id })),
+  ];
+  send({ type: "selectItems", sheetId: d.sheet.id, items: out }, `Picked ${out.length}`, false);
+}
+
+function rowsFor(at: Point | null, deviceId: string | null): Row[] {
+  const d = editDesk();
+  const picked = currentItems().length > 0;
+  const arm = (tool: DeskTool) => () => armTool.peek()?.(tool);
+  const arrange = (to: ArrangeTo, word: string) => () => sendVerb({ verb: "arrange", items: currentItems(), to }, word, false);
+  const states = d?.sheet.layerStates ?? [];
+  const anyHidden = states.some((s) => s.hidden);
+  const anyLocked = states.some((s) => s.locked);
+  const rows: Row[] = [
+    item("copy", "Copy", copySelection, { key: "Ctrl C", off: !picked }),
+    item("cut", "Cut", cutSelection, { key: "Ctrl X", off: !picked }),
+    item("paste", "Paste", () => pasteClip(false, at), { key: "Ctrl V", off: !hasClip() }),
+    item("paste-in-place", "Paste in place", () => pasteClip(true), { key: "Ctrl ⇧ V", off: !hasClip() }),
+    item("delete", "Delete", () => click("[data-delete-selected]"), { key: "Del", off: !picked }),
+    rule,
+  ];
+  if (!picked) {
+    rows.push(
+      item("select-all", "Select all", () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true })), { key: "Ctrl A" }),
+      item("show-all", "Show all Layers", () => setLayers(states.filter((s) => s.hidden).map((s) => s.layerId), "hidden", false, "Every Layer shows"), { off: !anyHidden }),
+      item("unlock-all", "Unlock all Layers", () => setLayers(states.filter((s) => s.locked).map((s) => s.layerId), "locked", false, "Every Layer unlocked"), { off: !anyLocked }),
+      rule,
+      item("resize-ratio", "Resize everything by ratio…", () => legacyResize(null)),
+    );
+    return rows;
+  }
+  const layers = layerIdsOfPick();
+  const locked = d ? layers.some((id) => isLayerLocked(d.sheet.layerStates, id)) : false;
+  rows.push(
+    { kind: "sub", id: "similar", label: "Select similar", rows: [item("same-kind", "Same kind", () => similar("kind")), item("same-layer", "Same Layer", () => similar("layer"))] },
+    { kind: "sub", id: "transform", label: "Transform", rows: [
+      item("move", "Move", arm("move"), { icon: "move" }), item("copy-tool", "Copy", arm("copy"), { icon: "copy" }), item("rotate", "Rotate", arm("rotate"), { icon: "rotate" }),
+      item("scale", "Scale", arm("scale"), { icon: "scale" }), item("mirror", "Mirror", arm("mirror"), { icon: "mirror" }), item("array", "Array", arm("array"), { icon: "array" }),
+      item("polar", "Polar array", arm("polar"), { icon: "polar" }), item("align", "Align", arm("align"), { icon: "alignLeft" }),
+    ] },
+    item("group", "Group", () => click("[data-group-pick]"), { key: "Ctrl G" }),
+    item("ungroup", "Ungroup", () => click("[data-ungroup-pick]"), { key: "Ctrl ⇧ G" }),
+    rule,
+    { kind: "sub", id: "arrange", label: "Arrange", rows: [
+      item("front", "Bring to front", arrange("front", "Brought to front")), item("forward", "Bring forward", arrange("forward", "Brought forward")),
+      item("backward", "Send backward", arrange("backward", "Sent backward")), item("back", "Send to back", arrange("back", "Sent to back")),
+    ] },
+    item("hide", layers.length > 1 ? "Hide their Layers" : "Hide its Layer", () => setLayers(layers, "hidden", true, "Layer hidden on this Sheet")),
+    item("lock", locked ? (layers.length > 1 ? "Unlock their Layers" : "Unlock its Layer") : layers.length > 1 ? "Lock their Layers" : "Lock its Layer", () => setLayers(layers, "locked", !locked, locked ? "Layer unlocked" : "Layer locked on this Sheet")),
+    rule,
+    item("zoom-selection", "Zoom to selection", zoomToSelection, { key: "⇧ Z", icon: "zoomSelection" }),
+  );
+  if (deviceId) rows.push(item("resize-block", "Resize this Block on this Sheet…", () => legacyResize(deviceId)));
+  return rows;
+}
+
+/** The desk's own Resize dialogs live behind its old menu; open that and pick the entry. */
+function legacyResize(deviceId: string | null): void {
+  const d = editDesk();
+  if (!d) return;
+  const target = (deviceId && d.desk.querySelector(`.device-mark[data-device-id="${CSS.escape(deviceId)}"]`)) || d.viewport;
+  passThrough = true;
+  target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: -999, clientY: -999 }));
+  passThrough = false;
+  document.querySelector<HTMLButtonElement>(`[data-context-menu] [data-context-action="${deviceId ? "block" : "ratio"}"]`)?.click();
+}
+
+let passThrough = false;
+
+function rowsHtml(rows: readonly Row[]): string {
+  return rows
+    .map((row) => {
+      if (row.kind === "rule") return `<div class="menu-rule" role="separator"></div>`;
+      if (row.kind === "sub") return `<button type="button" class="menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-canvas-sub="${row.id}"><span>${escapeHtml(row.label)}</span>${icon("chev", 12)}</button>`;
+      return `<button type="button" class="menu-item" role="menuitem" data-canvas-item="${row.id}" ${row.off ? "disabled" : ""}>${row.icon ? icon(row.icon) : ""}<span>${escapeHtml(row.label)}</span>${row.key ? `<kbd>${escapeHtml(row.key)}</kbd>` : ""}</button>`;
+    })
+    .join("");
+}
+
+export { rowsFor, rowsHtml, type Row };
+
+export function isPassingThrough(): boolean {
+  return passThrough;
+}

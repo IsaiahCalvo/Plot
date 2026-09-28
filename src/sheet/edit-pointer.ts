@@ -9,6 +9,7 @@ import { planFor } from "./edit-commit.ts";
 import { clickPick, dragPick, itemAt, shapeAt } from "./edit-pick.ts";
 import { editOverlay, paintEditOverlay } from "./edit-preview.ts";
 import { isEditTool, type EditTool } from "./edit-spec.ts";
+import { paintMinimap } from "./minimap.ts";
 import { editSession, modeOf, numberArg, rawArg } from "./edit-state.ts";
 
 /**
@@ -117,6 +118,8 @@ function pointTool(d: EditDesk, point: Point): void {
 
 export function bindEditCommand(input: EditDesk & { tool: string }): void {
   syncEditCommand(input, input.tool);
+  paintMinimap();
+  input.desk.addEventListener("scroll", paintMinimap, { passive: true });
   if (!isEditTool(input.tool)) return;
   const vp = input.viewport;
   let press: { x: number; y: number; at: Point } | null = null;

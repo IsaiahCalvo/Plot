@@ -280,8 +280,17 @@ const LABELS: Record<string, string | null> = {
   editPatchingField: "Edit a Patching cell",
 };
 
+/** The undo names of the edit verbs (`src/document/edit-verbs.ts`). */
+const EDIT_VERB_LABEL: Record<Extract<PlotAction, { type: "editVerb" }>["edit"]["verb"], string> = {
+  move: "Move", copy: "Copy", rotate: "Rotate", scale: "Scale", mirror: "Mirror", array: "Array", polar: "Polar array",
+  align: "Align", arrange: "Arrange", extend: "Extend", join: "Join", explode: "Explode", break: "Break", divide: "Divide", paste: "Paste",
+};
+
 /** A plain-English name for the step, or `null` when it is not a step at all. */
 export function historyLabel(action: PlotAction): string | null {
+  if (action.type === "editVerb") {
+    return EDIT_VERB_LABEL[action.edit.verb];
+  }
   const known = LABELS[action.type];
   if (known !== undefined) {
     return known;

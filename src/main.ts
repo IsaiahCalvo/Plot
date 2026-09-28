@@ -86,6 +86,8 @@ import {
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
 import { editHost } from "./sheet/edit-spec.ts";
 import { bindEditKeys } from "./sheet/edit-keys.ts";
+import { bindCanvasMenu } from "./sheet/context-menu-bind.ts";
+import { bindMinimap } from "./sheet/minimap.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
 import {
   bindPrintDialog,
@@ -3811,9 +3813,14 @@ function provideSlots(): void {
         return false;
       }
     },
-    say: (text, tone) => setStatus(text, tone === "error" ? "error" : "ok"),
+    say: (text, tone) => {
+      setStatus(text, tone === "error" ? "error" : "ok");
+      render();
+    },
   });
   bindEditKeys();
+  bindCanvasMenu();
+  bindMinimap();
   selectItemsSlot.provide((items) => {
     void selectItems(items);
   });
