@@ -1,9 +1,10 @@
 /**
  * Line breaking for printed Text boxes and Callouts. The screen sets them in
- * bold 13 px type with pre-wrap and overflow-wrap:anywhere (src/styles/draw.css
- * `.shape-text`), so explicit line breaks stay, lines wrap at spaces, and a
- * word longer than the box breaks mid-word. The PDF uses Helvetica-Bold; these
- * are its standard advance widths per 1000 em for ASCII 32 to 126.
+ * bold 13 paper px (9.75 pt) Arial, which has Helvetica's widths, with
+ * pre-wrap and overflow-wrap:anywhere (src/styles/draw.css `.shape-text`), so
+ * explicit line breaks stay, lines wrap at spaces, and a word longer than the
+ * box breaks mid-word. The PDF uses Helvetica-Bold; these are its standard
+ * advance widths per 1000 em for ASCII 32 to 126.
  */
 const HELVETICA_BOLD_WIDTHS = [
   278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278,
@@ -116,4 +117,22 @@ export function wrapRegularText(text: string, maxIn: number, sizePt: number): st
     lines.push(line);
   }
   return lines;
+}
+
+/**
+ * The height a Text box or Callout needs for its words at its width: the
+ * padding plus one line pitch per wrapped line. Type is paper-sized (9.75 pt,
+ * the same on the desk and in the PDF), so the box grows to fit its words
+ * instead of cutting them. A box drawn taller than its words keeps its height.
+ */
+export function shapeTextHeightIn(text: string, widthIn: number): number {
+  const lines = wrapShapeText(text, Math.max(0, widthIn - SHAPE_TEXT_PAD_X_IN * 2));
+  const count = Math.max(1, lines.length);
+  return Math.round((SHAPE_TEXT_PAD_Y_IN * 2 + count * SHAPE_TEXT_LINE_IN) * 10000) / 10000;
+}
+
+/** A text geometry grown, never shrunk, to hold its words. */
+export function fitTextGeom<G extends { readonly text: string; readonly widthIn: number; readonly heightIn: number }>(geom: G): G {
+  const need = shapeTextHeightIn(geom.text, geom.widthIn);
+  return need > geom.heightIn + 1e-6 ? { ...geom, heightIn: need } : geom;
 }

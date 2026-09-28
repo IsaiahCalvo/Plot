@@ -6,7 +6,7 @@ import {
   viewportBoxInches,
   type TitleBlockTextField,
 } from "../document/sheet.ts";
-import { TITLE_BLOCK_TEXT_FIELDS } from "../document/sheet.ts";
+import { drawingNumber, TITLE_BLOCK_TEXT_FIELDS } from "../document/sheet.ts";
 import { REVISION_COLUMNS, STRIP_HEIGHT_IN, STRIP_WIDTH_IN, revisionFieldName } from "./title-block-layout.ts";
 import { ensureTitleBlockEditing } from "./title-block-fields.ts";
 
@@ -64,7 +64,7 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
               </div>
               <div class="meta-cell">
                 <div class="lab">Drawing Number</div>
-                <div class="val"${field("drawingNumber", { readOnly: true })}>${esc(sheet.id)}</div>
+                <div class="val"${field("drawingNumber", { readOnly: true })}>${esc(drawingNumber(sheet.id))}</div>
               </div>
             </div>
             <div class="meta-col">

@@ -1,4 +1,4 @@
-import { emptyTitleBlock, emptyViewport, sheetTemplateOf, viewportBoxInches, type Sheet } from "./sheet.ts";
+import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, viewportBoxInches, type Sheet } from "./sheet.ts";
 import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
 import { deviceField, emptyDevicePatch, findBlock, findCategory, isIpBlock, isIpDevice, withDeviceField, type Block, type Device, type DevicePatch, type Stencil } from "./device.ts";
 import { createUnplacedFromExcel } from "./schedule.ts";
@@ -256,7 +256,7 @@ export function patchingSheetIndex(sheetId: string): number | null {
 }
 
 export function locationOfDevice(device: Device): string {
-  return device.placement.kind === "unplaced" ? "Unplaced" : device.placement.sheetId;
+  return device.placement.kind === "unplaced" ? "Unplaced" : drawingNumber(device.placement.sheetId);
 }
 
 export function ipDevicesOf(document: Pick<PatchingHost, "stencil" | "devices">): Device[] {
@@ -809,7 +809,7 @@ export function applyPatchingExcelOn(input: {
       if (taken !== null) next = withField(next, field, taken);
     }
     // An old export wrote the Sheet id under Location; that is not a room.
-    const excelRoom = row.location === undefined || row.location === locationOfDevice(existing) ? null : row.location;
+    const excelRoom = row.location === undefined || row.location === locationOfDevice(existing) || (existing.placement.kind === "placed" && row.location === existing.placement.sheetId) ? null : row.location;
     if (excelRoom !== null) {
       const taken = pick("location", base.location ?? "", room, excelRoom);
       if (taken !== null) room = taken;

@@ -41,8 +41,8 @@ import { pageScaleOf } from "../document/scale.ts";
 import { boxPillsSvg, crossSvg, segmentPillsSvg, snapGlyphSvg } from "./canvas-feedback.ts";
 import { svgForDimension } from "./dimension-svg.ts";
 import { annotatePrompt, isAnnotateTool } from "./annotate-state.ts";
-import { symbolShapeParts } from "./symbol-svg.ts";
-import { wallDraftSvg, wallScene, wallSceneAboveSvg, wallSceneBelowSvg, wallShapeParts } from "./wall-svg.ts";
+import { symbolCasingSvg, symbolShapeParts } from "./symbol-svg.ts";
+import { wallDraftSvg, wallScene, wallSceneAboveSvg, wallSceneBelowSvg, wallSceneCasingSvg, wallShapeParts } from "./wall-svg.ts";
 import { draftThicknessIn, syncOpeningFocus, wallDraft } from "./wall-focus.ts";
 
 export type DrawTool =
@@ -684,15 +684,23 @@ function cubicPath(cubics: readonly { p0: Point; c1: Point; c2: Point; p1: Point
  * Over a Colour Underlay every drawn line wears a white casing, all casings
  * under all ink, so a dark line reads on a roof or on asphalt the way a road
  * reads on a map. Paper-true like the PDF (print-shapes.ts), with a floor of
- * 1.5 screen px each side so it still shows when zoomed out. Walls, Zones,
- * library symbols and Dimensions keep their own treatment.
+ * 1.5 screen px each side so it still shows when zoomed out. Library symbols
+ * are cased here too; Walls, openings and Zone edges are cased by the wall
+ * scene (wall-svg.ts); Dimensions keep their haloed text.
  */
+function casingWidth(weightIn: number, px: number, zoom: number): number {
+  const ink = Math.max(weightIn * px, screenFloor(zoom, 1.35));
+  return Math.max((weightIn + 2 * PLAN_CASING_IN) * px, ink + screenFloor(zoom, 3));
+}
+
 function shapeCasingsSvg(sheet: Sheet, px: number, zoom: number): string {
   return sheet.shapes
     .filter((shape) => !isLayerHidden(sheet.layerStates, shape.layerId) && casedShape(shape))
     .map((shape) => {
-      const ink = Math.max(shape.stroke.weightIn * px, screenFloor(zoom, 1.35));
-      const width = Math.max((shape.stroke.weightIn + 2 * PLAN_CASING_IN) * px, ink + screenFloor(zoom, 3));
+      const width = casingWidth(shape.stroke.weightIn, px, zoom);
+      if (shape.geom.kind === "symbol") {
+        return symbolCasingSvg(shape, px, width);
+      }
       const mark = svgForShape(shape, px, false, zoom, false).replace(/^<g class="shape-mark\s*" data-shape-id="[^"]*">/, "<g>");
       return `<g class="plan-casing" style="--cw:${width}px">${mark}</g>`;
     })
@@ -701,7 +709,7 @@ function shapeCasingsSvg(sheet: Sheet, px: number, zoom: number): string {
 
 function casedShape(shape: Shape): boolean {
   const kind = shape.geom.kind;
-  return kind !== "wall" && kind !== "zone" && kind !== "symbol" && kind !== "dimension";
+  return kind !== "wall" && kind !== "zone" && kind !== "dimension";
 }
 
 export function renderShapeLayerHtml(input: {
@@ -723,7 +731,9 @@ export function renderShapeLayerHtml(input: {
   syncOpeningFocus([...selected]);
   syncGripState(single ? [...selected] : []);
   const scene = wallScene(input.sheet);
-  const casing = planNeedsCasing(input.sheet) ? shapeCasingsSvg(input.sheet, input.pxPerIn, zoom) : "";
+  const cased = planNeedsCasing(input.sheet);
+  const casing = cased ? shapeCasingsSvg(input.sheet, input.pxPerIn, zoom) : "";
+  const sceneCasing = cased ? wallSceneCasingSvg(scene, input.sheet, input.pxPerIn, (weightIn) => casingWidth(weightIn, input.pxPerIn, zoom)) : "";
   const marks = input.sheet.shapes
     .filter((shape) => !isLayerHidden(input.sheet.layerStates, shape.layerId))
     .map((shape) =>
@@ -733,7 +743,7 @@ export function renderShapeLayerHtml(input: {
         : svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, single),
     )
     .join("");
-  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${wallSceneBelowSvg(scene, input.pxPerIn)}${casing}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn)}</svg>`;
+  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${wallSceneBelowSvg(scene, input.pxPerIn, sceneCasing)}${casing}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn)}</svg>`;
 }
 
 export function renderTextLayerHtml(input: {

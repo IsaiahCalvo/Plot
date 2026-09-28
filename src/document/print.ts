@@ -1,5 +1,6 @@
 import { decodeUnderlayBytes } from "./underlay.ts";
 import {
+  drawingNumber,
   drawingScaleLabel,
   drawingSizeLabel,
   formatSheetInSet,
@@ -123,7 +124,7 @@ function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sh
     systemsDescription: tb.systemsDescription,
     sheetInSet: formatSheetInSet(document, sheet.id),
     drawingSize: drawingSizeLabel(sheet),
-    drawingNumber: sheet.id,
+    drawingNumber: drawingNumber(sheet.id),
     drawingScale: drawingScaleLabel(sheet),
     projectName: tb.projectName,
     site: tb.site,

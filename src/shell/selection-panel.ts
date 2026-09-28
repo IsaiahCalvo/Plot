@@ -597,6 +597,13 @@ function actionFor(field: HTMLInputElement): Edit | string | null {
       const name = field.value.trim();
       return name ? { action: { type: "renameProject", name }, done: "Project renamed" } : "A Project needs a name";
     }
+    case "sheet-name": {
+      const name = field.value.trim();
+      const id = field.dataset.sheetId ?? "";
+      return name
+        ? { action: { type: "editTitleBlockField", sheetId: id, edit: { field: "drawingTitle", value: name } }, done: "Sheet renamed" }
+        : "A Sheet needs a name";
+    }
     case "sheet-floor": {
       const floor = Number(field.value.trim());
       const id = field.dataset.sheetId ?? "";
@@ -676,7 +683,7 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
   const scale = `<div class="pp-joined">${stat(drawingScaleLabel(sheet), underlay ? "Calibrate sets this off two points on the Underlay" : "Place an Underlay first")}${calibrate}</div>`;
   const floor = { edit: "sheet-floor", value: String(sheet.buildingFloor), label: "Building floor", numeric: true, data: `data-sheet-id="${esc(sheet.id)}"` };
   const sheetRows = `
-    ${row("Name", stat(sheet.name))}
+    ${row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Sheet name", data: `data-sheet-id="${esc(sheet.id)}"` }))}
     ${row("Floor", input(floor))}
     ${row("Paper", stat(drawingSizeLabel(sheet)))}
     ${row("Scale", scale)}

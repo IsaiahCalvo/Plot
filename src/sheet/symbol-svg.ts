@@ -59,6 +59,14 @@ export function symbolShapeParts(shape: Shape, px: number, zoom: number, selecte
   };
 }
 
+/** A library symbol's white casing over a Colour Underlay: every part outlined `width` wide in white. */
+export function symbolCasingSvg(shape: Shape, px: number, width: number): string {
+  const geom = shape.geom as SymbolGeom;
+  const map = symbolMapper(geom);
+  const paths = geom.parts.map((part) => `<path d="${mappedPath(part.d, map, px)}" />`).join("");
+  return `<g class="plan-casing-plain" fill="none" stroke="#fff" stroke-width="${n(width)}" stroke-linejoin="round" stroke-linecap="round">${paths}</g>`;
+}
+
 /**
  * A card or drag-ghost preview: the drawing fitted into a `box` x `box`
  * viewBox with a margin, lines held at one CSS pixel.

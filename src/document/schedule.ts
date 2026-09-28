@@ -1,3 +1,4 @@
+import { drawingNumber } from "./sheet.ts";
 import { layerIdForCategory } from "./layers.ts";
 import {
   DEVICE_FIELD_KEYS,
@@ -19,6 +20,7 @@ import {
   type Stencil,
 } from "./device.ts";
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
+import { doorHardware, doorOfHardware, doorRoleOf, isDoorScheduleRow, type DoorHardware } from "./door-schedule.ts";
 import { decideField, firstRowPerTag, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { emptyPatchingCopies, parsePatchingCopies, type PatchingCopyRow } from "./patching.ts";
 
@@ -118,6 +120,10 @@ export type ScheduleRowView = {
   readonly sheet: string;
   readonly description: string;
   readonly unplaced: boolean;
+  /** A door row's reader, contact and REX Tags; blank on every other row. */
+  readonly reader: string;
+  readonly contact: string;
+  readonly rex: string;
 } & { readonly [Key in DeviceFieldKey]: string };
 
 export class ScheduleClashError extends Error {
@@ -174,15 +180,15 @@ export function devicesOnSchedule(document: ScheduleHost, kind: ScheduleKind): D
 }
 
 export function sheetLabelOfDevice(device: Device): string {
-  return device.placement.kind === "unplaced" ? "Unplaced" : device.placement.sheetId;
+  return device.placement.kind === "unplaced" ? "Unplaced" : drawingNumber(device.placement.sheetId);
 }
 
 export function typeLabelOfDevice(stencil: Stencil, device: Device): string {
   return blockOf(stencil, device)?.name ?? "";
 }
 
-export function scheduleRowsOf(document: ScheduleHost, kind: ScheduleKind): ScheduleRowView[] {
-  return devicesOnSchedule(document, kind).map((device) => ({
+function rowOf(document: ScheduleHost, device: Device, hardware?: DoorHardware): ScheduleRowView {
+  return {
     deviceId: device.id,
     tag: device.name,
     type: typeLabelOfDevice(document.stencil, device),
@@ -194,11 +200,35 @@ export function scheduleRowsOf(document: ScheduleHost, kind: ScheduleKind): Sche
     mountHeight: deviceField(device, "mountHeight"),
     door: deviceField(device, "door"),
     hardware: deviceField(device, "hardware"),
-  }));
+    reader: hardware?.reader.join(", ") ?? "",
+    contact: hardware?.contact.join(", ") ?? "",
+    rex: hardware?.rex.join(", ") ?? "",
+  };
 }
 
+/**
+ * The rows a Schedule shows and exports. A Camera Schedule is every camera.
+ * A Door Schedule is one row per door, naming its reader, contact and REX,
+ * plus any reader or contact that belongs to no door (door-schedule.ts).
+ */
+export function scheduleRowsOf(document: ScheduleHost, kind: ScheduleKind): ScheduleRowView[] {
+  const devices = devicesOnSchedule(document, kind);
+  if (kind !== "door") {
+    return devices.map((device) => rowOf(document, device));
+  }
+  const attached = doorOfHardware(document.stencil, document.devices);
+  const hardware = doorHardware(document.stencil, document.devices);
+  // Doors first on each floor, then the loose hardware; the Series order holds within each.
+  const loose = (device: Device): number => (doorRoleOf(document.stencil, device) === "door" ? 0 : 1);
+  return devices
+    .filter((device) => isDoorScheduleRow(document.stencil, device, attached))
+    .sort((a, b) => a.buildingFloor - b.buildingFloor || loose(a) - loose(b))
+    .map((device) => rowOf(document, device, hardware.get(device.id)));
+}
+
+/** Every Device in the Schedule's Category, for the three-way Excel rule: hardware on a door included. */
 export function snapshotSchedule(document: ScheduleHost, kind: ScheduleKind): ScheduleCopyRow[] {
-  return scheduleRowsOf(document, kind).map((row) => {
+  return devicesOnSchedule(document, kind).map((device) => rowOf(document, device)).map((row) => {
     const copy: Record<string, string> = { tag: row.tag, type: row.type, description: row.description };
     for (const key of DEVICE_FIELD_KEYS) {
       if (row[key]) {

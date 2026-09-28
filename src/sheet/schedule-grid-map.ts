@@ -16,7 +16,7 @@ import { isDeviceFieldKey, type DeviceFieldKey } from "../document/device.ts";
  * The grid engine itself (Jspreadsheet CE) lives in `schedule-grid.ts`.
  */
 
-export type GridColumnKey = "tag" | "type" | "sheet" | PatchingField | DeviceFieldKey;
+export type GridColumnKey = "tag" | "type" | "sheet" | "reader" | "contact" | "rex" | PatchingField | DeviceFieldKey;
 
 export type GridColumn = {
   readonly key: GridColumnKey;
@@ -54,14 +54,20 @@ const CAMERA_COLUMNS: readonly GridColumn[] = [
   { key: "description", title: "Description", readOnly: false, width: 132 },
 ];
 
+/**
+ * One row per door. Reader, Contact and REX name the hardware on that door;
+ * they are read off the plan, not typed (a reader's own Door field ties it).
+ */
 const DOOR_COLUMNS: readonly GridColumn[] = [
-  TAG,
-  TYPE,
-  SHEET,
-  { key: "door", title: "Door", readOnly: false, width: 72 },
-  { key: "hardware", title: "Hardware", readOnly: false, width: 110 },
-  LOCATION,
-  { key: "description", title: "Description", readOnly: false, width: 152 },
+  { ...TAG, width: 76 },
+  { ...TYPE, width: 92 },
+  { ...SHEET, width: 52 },
+  { key: "door", title: "Door", readOnly: false, width: 60 },
+  { key: "reader", title: "Reader", readOnly: true, width: 80 },
+  { key: "contact", title: "Contact", readOnly: true, width: 80 },
+  { key: "rex", title: "REX", readOnly: true, width: 68 },
+  { ...LOCATION, width: 100 },
+  { key: "description", title: "Description", readOnly: false, width: 114 },
 ];
 
 /** 1258px in all: the full-width card shows every column at 1440 (workflow audit 13). */

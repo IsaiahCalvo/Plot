@@ -400,7 +400,13 @@
   pointer-events: auto;
   background: #fff;
   color: #16324f;
-  font: 700 13px/1.25 "Segoe UI", system-ui, sans-serif;
+  /* Paper type, like every other mark on the Sheet: 13 paper px is 9.75 pt,
+     and it scales with the zoom. Arial has Helvetica's widths, so the words
+     wrap here where the PDF's Helvetica-Bold wraps them (print-text.ts). */
+  font: 700 13px/1.25 Arial, Helvetica, "Liberation Sans", "Arimo", sans-serif;
+  /* The PDF sets plain advance widths: no chrome tracking, no kerning. */
+  letter-spacing: 0;
+  font-kerning: none;
 }
 
 .shape-text[data-bg="none"] {
@@ -416,9 +422,6 @@
   overflow-wrap: anywhere;
   word-break: break-word;
   white-space: pre-wrap;
-  transform: scale(calc(1 / var(--desk-zoom, 1)));
-  transform-origin: top left;
-  width: calc(100% * var(--desk-zoom, 1));
 }
 
 /* In-place typing (text-edit.ts): the same box and type as the placed text, so
@@ -449,9 +452,7 @@
   font: inherit;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  transform: scale(calc(1 / var(--desk-zoom, 1)));
-  transform-origin: top left;
-  width: calc(100% * var(--desk-zoom, 1));
+  width: 100%;
   appearance: none;
 }
 

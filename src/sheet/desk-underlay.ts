@@ -1,6 +1,6 @@
 import type { CalibrateDrawingScaleInput, Sheet, Underlay } from "../document/model.ts";
 import type { CalibrateSession } from "./calibrate-ui.ts";
-import { pageScaleOf, paperDistanceInches, parseWorldInches, resolveScalePages } from "../document/scale.ts";
+import { paperDistanceInches, parseWorldInches, resolveScalePages } from "../document/scale.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { calibrate, clearCalibrate, readApplyScope, scalePreview, snapButtonHtml, snapSuggestion, startCalibrate } from "./calibrate-ui.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
@@ -239,7 +239,8 @@ function applyUnderlayPlacement(el: HTMLElement, underlay: Underlay): void {
   el.style.top = `${top}px`;
   el.style.width = `${width}px`;
   el.style.height = `${height}px`;
-  el.classList.toggle("is-calibrated", Boolean(pageScaleOf(underlay)));
+  // No frame marks a calibrated Underlay: it read as drawn ink that never
+  // printed. The Scale field in the right panel and the status strip say it.
   applyUnderlayDisplay(el, underlay);
 }
 

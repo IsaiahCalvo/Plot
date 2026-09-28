@@ -2538,3 +2538,19 @@ label.dock-btn {
 svg {
   letter-spacing: 0;
 }
+
+/* A Sheet tab being renamed (sheet-rename.ts): a Rayon text field in the
+   tab's place, 24px tall like the tabs, blue edge while it has focus. */
+#app .sheet-tab-rename {
+  height: 24px;
+  min-width: 0;
+  max-width: 60vw;
+  padding: 0 var(--sp-1);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-thumb-seg);
+  outline: none;
+  background: var(--chrome);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+}

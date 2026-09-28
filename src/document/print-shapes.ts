@@ -17,7 +17,7 @@ import {
 } from "./print-text.ts";
 import type { Shape } from "./shapes.ts";
 import { drawWallScene } from "./print-walls.ts";
-import { drawSymbol } from "./print-symbols.ts";
+import { casingSymbol, drawSymbol } from "./print-symbols.ts";
 import { VIEWPORT_EDGE_IN, VIEWPORT_RADIUS_IN, viewportContentClip } from "./viewport-frame.ts";
 
 /** `.viewport-hit` rounds its corners at 0.42 in (src/styles/desk.css). */
@@ -98,16 +98,21 @@ function inkPaths(shape: Shape): PrintPath[] {
 /**
  * Over a Colour Underlay: every drawn line first in white, solid and wider by
  * PLAN_CASING_IN each side, all of them under all the ink, as the desk draws
- * `.plan-casing` (draw-ui.ts). Walls, Zones, symbols and Dimensions are left out.
+ * `.plan-casing` (draw-ui.ts). Library symbols are outlined too. Walls and
+ * Zones are cased with their scene (print-walls.ts); Dimensions are left out.
  */
 function paintCasings(page: PdfPageBuilder, shapes: readonly Shape[], o: Offset): void {
   page.save().dashIn([]).strokeRgb("#ffffff").fillRgb("#ffffff");
   for (const shape of shapes) {
     const kind = shape.geom.kind;
-    if (kind === "wall" || kind === "zone" || kind === "symbol" || kind === "dimension") {
+    if (kind === "wall" || kind === "zone" || kind === "dimension") {
       continue;
     }
     page.lineWidthIn(shape.stroke.weightIn + 2 * PLAN_CASING_IN);
+    if (shape.geom.kind === "symbol") {
+      casingSymbol(page, shape, o);
+      continue;
+    }
     for (const path of inkPaths(shape)) {
       const segments = path.segments.map((seg) => shiftSegment(seg, o));
       page.pathIn(shift(path.start, o), segments, path.paint === "fill" ? "b" : path.closed ? "s" : "S");

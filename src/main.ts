@@ -59,7 +59,8 @@ import {
   serializePatchingXlsx,
 } from "./document/patching.ts";
 import { defaultStroke, type ArcConstruction, type CircleConstruction, type StrokeStyle } from "./document/shapes.ts";
-import { allSheets, findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./document/sheet.ts";
+import { startSheetRename } from "./shell/sheet-rename.ts";
+import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./document/sheet.ts";
 import { validatePlotName } from "./document/names.ts";
 import { plotPathForBoot } from "./document/boot-plot.ts";
 import { cameraFor, bindDesk, repaintShapeLayers, stashUnderlayGraphic, updateDeskLive } from "./sheet/desk.ts";
@@ -103,7 +104,7 @@ import { importSummary, type ImportReport } from "./document/excel-import.ts";
 import { applyScheduleExcelOn } from "./document/schedule.ts";
 import { applyPatchingExcelOn } from "./document/patching.ts";
 import { actionsForEdits, gridViewOf, type GridPastePlan } from "./sheet/schedule-grid-map.ts";
-import { commitGridEdits, commitPasteRenames, keepScheduleOpen } from "./sheet/schedule-grid-commit.ts";
+import { commitGridEdits, keepScheduleOpen, pasteGridActions } from "./sheet/schedule-grid-commit.ts";
 import { prepareUnderlay } from "./sheet/page-picker.ts";
 import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
@@ -525,7 +526,7 @@ function openSheet(id: string): void {
   // An open Schedule stays up while he moves between Sheets; only its X or
   // Esc closes it.
   writeSession();
-  setStatus(`Sheet ${id}`);
+  setStatus(`Sheet ${drawingNumber(id)}`);
   render();
 }
 
@@ -858,6 +859,10 @@ function bind(): void {
         openSheet(id);
       }
     });
+  });
+  document.querySelector("[data-rename-sheet]")?.addEventListener("click", () => {
+    closeChromeMenus();
+    renameSheetTab(state.selectedSheetId);
   });
   document.querySelector("[data-sheet-prev]")?.addEventListener("click", () => {
     if (!state.document) {
@@ -1757,7 +1762,7 @@ async function addSheet(section: SectionLetter): Promise<void> {
     closeChromeMenus();
     writeSession();
     await persistOpen("Saved");
-    setStatus(created ? `Sheet ${created.id}` : "Sheet created");
+    setStatus(created ? `Sheet ${drawingNumber(created.id)}` : "Sheet created");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not add a Sheet", "error");
   } finally {
@@ -2358,11 +2363,9 @@ async function applyGridPaste(kind: OpenScheduleKind, plan: GridPastePlan): Prom
     return;
   }
   try {
-    if (plan.renames.length > 0) {
-      state.document = commitPasteRenames({ document: state.document, plan, history });
-    }
-    if (plan.edits.length > 0) {
-      const actions = actionsForEdits(gridViewOf(state.document, kind), plan.edits);
+    // Renamed Tags and the cells beside them land together: one paste, one Ctrl+Z.
+    const actions = pasteGridActions(gridViewOf(state.document, kind), plan);
+    if (actions.length > 0) {
       state.document = commitGridEdits({ document: state.document, actions, history });
       void persistOpen(kind === "patching" ? "Saved Patching Schedule" : "Saved Schedule");
     }
@@ -4341,6 +4344,25 @@ function provideSlots(): void {
     return undefined;
   });
 }
+
+/** Double-click a Sheet tab, or Rename in its menu: type the new name over the tab. */
+function renameSheetTab(sheetId: string | null): void {
+  const sheet = sheetId && state.document ? findSheet(state.document, sheetId) : undefined;
+  const tab = sheetId ? document.querySelector<HTMLElement>(`[data-sheet-tab="${CSS.escape(sheetId)}"]`) : null;
+  if (!sheet || !tab) return;
+  startSheetRename(tab, sheet.titleBlock.drawingTitle || sheet.name, (name) => {
+    panelAction.peek()?.({ type: "editTitleBlockField", sheetId: sheet.id, edit: { field: "drawingTitle", value: name } }, "Sheet renamed");
+  });
+}
+
+// Delegated, so a repaint between the two clicks of a double-click cannot lose it.
+document.addEventListener("dblclick", (event) => {
+  const tab = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-sheet-tab]") : null;
+  if (tab) {
+    event.preventDefault();
+    renameSheetTab(tab.dataset.sheetTab ?? null);
+  }
+});
 
 provideSlots();
 bindGlobalKeys();

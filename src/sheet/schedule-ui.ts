@@ -1,3 +1,4 @@
+import { doorRoleOf } from "../document/door-schedule.ts";
 import {
   type OpenScheduleKind,
   type PlotDocument,
@@ -108,7 +109,7 @@ export function renderSchedulesListHtml(input: { document: PlotDocument; open: O
   const count = (kind: ScheduleKind): number => scheduleRowsOf(input.document, kind).length;
   const cards: readonly { kind: OpenScheduleKind; title: string; sub: string }[] = [
     { kind: "camera", title: "Camera Schedule", sub: plural(count("camera"), "camera") },
-    { kind: "door", title: "Door Schedule", sub: plural(count("door"), "door") },
+    { kind: "door", title: "Door Schedule", sub: doorCount(input.document) },
     { kind: "patching", title: "Patching Schedule", sub: plural(patchingRowsOf(input.document).length, "IP Device") },
   ];
   return `
@@ -123,6 +124,15 @@ export function renderSchedulesListHtml(input: { document: PlotDocument; open: O
         )
         .join("")}
     </div>`;
+}
+
+/** "2 doors", and the reader or contact on no door after it, so the card never counts hardware as doors. */
+function doorCount(document: PlotDocument): string {
+  const rows = scheduleRowsOf(document, "door");
+  const doors = rows.filter((row) => doorRoleOf(document.stencil, document.devices.find((device) => device.id === row.deviceId)!) === "door").length;
+  const loose = rows.length - doors;
+  if (loose === 0) return plural(doors, "door");
+  return doors === 0 ? `${loose} not on a door` : `${plural(doors, "door")} · ${loose} not on a door`;
 }
 
 function plural(count: number, word: string): string {

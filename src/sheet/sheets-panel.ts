@@ -1,3 +1,4 @@
+import { drawingNumber } from "../document/sheet.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { icon } from "../shell/icons.ts";
 
@@ -22,8 +23,8 @@ export function renderSheetsListHtml(input: { document: PlotDocument; selectedSh
           const current = sheet.id === input.selectedSheetId;
           const title = sheet.titleBlock.drawingTitle || sheet.name;
           return `
-          <button type="button" class="sl-row" data-open-sheet="${esc(sheet.id)}" aria-current="${current}" title="${esc(`${sheet.id}, ${title}`)}">
-            <span class="sl-id num">${esc(sheet.id)}</span>
+          <button type="button" class="sl-row" data-open-sheet="${esc(sheet.id)}" aria-current="${current}" title="${esc(`${drawingNumber(sheet.id)}, ${title}`)}">
+            <span class="sl-id num">${esc(drawingNumber(sheet.id))}</span>
             <span class="sl-title">${esc(title)}</span>
           </button>`;
         })
