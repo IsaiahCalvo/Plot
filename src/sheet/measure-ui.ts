@@ -1,4 +1,5 @@
 import { polygonCentroid } from "../document/dimension-format.ts";
+import { boldWidthIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PT } from "../document/print-text.ts";
 import type { Point } from "../document/geom.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import type { PlotAction } from "../document/model.ts";
@@ -105,8 +106,9 @@ export function keepMeasureAction(sheet: Sheet): PlotAction | null {
     return null;
   }
   const text = read.area ? `Area ${read.text}` : read.text.replace(/^Total /, "");
-  const widthIn = Math.max(0.6, text.length * 0.075 + 0.16);
-  const heightIn = 0.26;
+  // Wide enough for one line of the Text box's own bold face, with room for the screen font's wider cut.
+  const widthIn = Math.max(0.6, boldWidthIn(text, SHAPE_TEXT_PT) * 1.15 + SHAPE_TEXT_PAD_X_IN * 2 + 0.12);
+  const heightIn = 0.35;
   const anchor = read.area ? polygonCentroid(read.points) : read.points[read.points.length - 1]!;
   const origin = read.area
     ? { xIn: anchor.xIn - widthIn / 2, yIn: anchor.yIn - heightIn / 2 }

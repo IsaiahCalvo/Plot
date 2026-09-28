@@ -96,7 +96,7 @@ export function annotatePrompt(tool: AnnotateTool): string {
     return "Set start point";
   }
   if (annotate.done) {
-    return annotate.done.kind === "area" ? "Area measured. Keep it as text, or start again" : "Distance measured. Keep it as text, or start again";
+    return annotate.done.kind === "area" ? "Area measured. Keep as text or click to start again" : "Distance measured. Keep as text or click to start again";
   }
   if (annotateModes.measure === "area") {
     return annotate.points.length === 0

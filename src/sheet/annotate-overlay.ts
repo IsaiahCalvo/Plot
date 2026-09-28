@@ -70,7 +70,7 @@ function measureSvg(sheet: Sheet, zoom: number): string {
   if (live.length >= 2) {
     parts.push(`<path class="${area ? "annot-area" : "annot-run"}" stroke-width="${n(px(1.5, zoom))}" d="${path(live, area && live.length >= 3)}" />`);
   }
-  for (const point of annotate.done ? annotate.done.points : annotate.points) {
+  for (const point of annotate.done ? (annotate.done.kind === "area" ? [] : annotate.done.points) : annotate.points) {
     parts.push(crossSvg(point, zoom));
   }
   if (read) {

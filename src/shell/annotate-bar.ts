@@ -65,8 +65,8 @@ function modesHtml(tool: AnnotateTool): string {
     ["linear", "Linear", annotateModes.orient === "linear"],
     ["aligned", "Aligned", annotateModes.orient === "aligned"],
   ])}${RULE}${seg("data-draw-repeat", "After one Dimension", [
-    ["once", "Once", repeat === "once", "L"],
-    ["loop", "Loop", repeat === "loop", "L"],
+    ["once", "Once", repeat === "once"],
+    ["loop", "Loop", repeat === "loop"],
   ])}</div>`;
 }
 
