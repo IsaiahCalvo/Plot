@@ -287,10 +287,6 @@
   cursor: grabbing;
 }
 
-.underlay-graphic.is-calibrated {
-  outline: 0.03in solid var(--accent);
-}
-
 .desk[data-focus="sheet"] .underlay-graphic,
 .desk[data-focus="titleBlock"] .underlay-graphic {
   pointer-events: none;
