@@ -33,6 +33,7 @@ import {
 import { hitStrokeUnits } from "./hit.ts";
 import { pageScaleOf } from "../document/scale.ts";
 import { boxPillsSvg, crossSvg, segmentPillsSvg, snapGlyphSvg } from "./canvas-feedback.ts";
+import { svgForDimension } from "./dimension-svg.ts";
 
 export type DrawTool =
   | "line"
@@ -600,7 +601,11 @@ export function renderShapeLayerHtml(input: {
   const single = selectionItems(input.selection).length === 1;
   const marks = input.sheet.shapes
     .filter((shape) => !isLayerHidden(input.sheet.layerStates, shape.layerId))
-    .map((shape) => svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, single))
+    .map((shape) =>
+      shape.geom.kind === "dimension"
+        ? svgForDimension({ shape, sheet: input.sheet, selected: selected.has(shape.id), zoom })
+        : svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, single),
+    )
     .join("");
   return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${marks}</svg>`;
 }
