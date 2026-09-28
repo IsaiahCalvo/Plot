@@ -49,8 +49,30 @@ function markSvg(mark: SymbolMark, px: number, weightIn: number): string {
   return `<path d="M${n(x0)} ${n(y0)} A${n(mark.r * px)} ${n(mark.r * px)} 0 ${large} 1 ${n(x1)} ${n(y1)}" stroke-width="${n(weightIn * 0.5 * px)}" />`;
 }
 
-/** Zones and wall bodies: painted under every other Shape. */
-export function wallSceneBelowSvg(scene: WallScene, px: number): string {
+/**
+ * Over a Colour Underlay the Walls, their doors and windows, and the Zones'
+ * edges wear the same white casing drawn lines do: one white stroke `width`
+ * wide under each outline, painted after the Zone fills and before the wall
+ * bodies, so a wall reads on a dark roof the way a road reads on a map.
+ */
+export function wallSceneCasingSvg(scene: WallScene, sheet: Sheet, px: number, width: (weightIn: number) => number): string {
+  const wall = width(scene.stroke.weightIn);
+  const bodies = scene.bodies.map((body) => `<path d="${ringsPath(body.rings, px)}" stroke-width="${n(wall)}" />`).join("");
+  const openings = scene.openings
+    .flatMap((item) => item.marks.map((mark) => markSvg(mark, px, scene.stroke.weightIn)))
+    .map((mark) => mark.replace(/stroke-width="[^"]*"/, `stroke-width="${n(wall)}"`))
+    .join("");
+  const zones = scene.zones
+    .map((zone) => {
+      const shape = sheet.shapes.find((item) => item.id === zone.shapeId);
+      return `<path d="${ringsPath([zone.points], px)}" stroke-width="${n(width(shape?.stroke.weightIn ?? scene.stroke.weightIn))}" />`;
+    })
+    .join("");
+  return `<g class="plan-casing-plain" fill="none" stroke="#fff" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${zones}${bodies}${openings}</g>`;
+}
+
+/** Zones and wall bodies: painted under every other Shape. `casing` goes between them. */
+export function wallSceneBelowSvg(scene: WallScene, px: number, casing = ""): string {
   const zones = scene.zones
     .map((zone) => `<path class="zone-fill" d="${ringsPath([zone.points], px)}" fill="${esc(zone.tint)}" />`)
     .join("");
@@ -58,7 +80,7 @@ export function wallSceneBelowSvg(scene: WallScene, px: number): string {
   const bodies = scene.bodies
     .map((body) => `<path class="wall-body" d="${ringsPath(body.rings, px)}" fill="${body.filled ? WALL_FILL : "none"}" fill-rule="evenodd" stroke="${esc(scene.stroke.color)}" stroke-width="${n(w)}" />`)
     .join("");
-  return `<g class="wall-scene" aria-hidden="true">${zones}${bodies}</g>`;
+  return `<g class="wall-scene" aria-hidden="true">${zones}${casing}${bodies}</g>`;
 }
 
 /**

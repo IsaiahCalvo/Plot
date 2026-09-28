@@ -55,3 +55,17 @@ export function drawSymbol(page: PdfPageBuilder, shape: Shape, o: Offset): void 
     }
   }
 }
+
+/** A symbol's white casing over a Colour Underlay: every part stroked, unfilled, at the width already set. */
+export function casingSymbol(page: PdfPageBuilder, shape: Shape, o: Offset): void {
+  const geom = shape.geom;
+  if (geom.kind !== "symbol") {
+    return;
+  }
+  const map = symbolMapper(geom);
+  for (const part of geom.parts) {
+    for (const sub of symbolSubpaths(part.d, map, o)) {
+      page.pathIn(sub.start, sub.segments, sub.closed ? "s" : "S");
+    }
+  }
+}
