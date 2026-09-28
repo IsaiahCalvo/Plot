@@ -37,11 +37,20 @@ export type StrokeStyle = {
   readonly color: string;
 };
 
+/** How a head that is on is drawn. Missing means solid, as version 2 drew them. */
+export type HeadStyle = "solid" | "openTriangle" | "openCircle";
+
 export type Arrowheads = {
   readonly start: boolean;
   readonly end: boolean;
   readonly sizeIn: number;
+  readonly startStyle?: HeadStyle;
+  readonly endStyle?: HeadStyle;
 };
+
+export function isHeadStyle(value: unknown): value is HeadStyle {
+  return value === "solid" || value === "openTriangle" || value === "openCircle";
+}
 
 export type CircleConstruction = "radius" | "diameter" | "2point" | "3point";
 export type ArcConstruction = "3point" | "cse";
@@ -181,6 +190,8 @@ export function defaultHeads(partial?: Partial<Arrowheads>): Arrowheads {
     start: partial?.start === true,
     end: partial?.end !== false,
     sizeIn,
+    ...(isHeadStyle(partial?.startStyle) && partial.startStyle !== "solid" ? { startStyle: partial.startStyle } : {}),
+    ...(isHeadStyle(partial?.endStyle) && partial.endStyle !== "solid" ? { endStyle: partial.endStyle } : {}),
   };
 }
 
@@ -997,6 +1008,8 @@ function parseHeads(value: unknown): Arrowheads {
     start: value.start === true,
     end: value.end !== false,
     sizeIn: typeof value.sizeIn === "number" ? value.sizeIn : DEFAULT_ARROW_IN,
+    ...(isHeadStyle(value.startStyle) ? { startStyle: value.startStyle } : {}),
+    ...(isHeadStyle(value.endStyle) ? { endStyle: value.endStyle } : {}),
   });
 }
 

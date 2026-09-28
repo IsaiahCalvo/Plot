@@ -1,8 +1,9 @@
+import { layerColor } from "../document/layers.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { allSheets, drawingScaleLabel, drawingSizeLabel } from "../document/sheet.ts";
 import { selectionItems } from "../document/select.ts";
-import { defaultStroke, geomBox, type Shape, type StrokeStyle } from "../document/shapes.ts";
+import { defaultStroke, geomBox, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { selection } from "./contracts.ts";
 import { icon } from "./icons.ts";
 import { tileWords } from "../sheet/stencil.ts";
@@ -91,7 +92,7 @@ function selectBox(attrs: string, options: readonly { value: string; label: stri
 
 function layerValue(document: PlotDocument, layerId: string): string {
   const name = document.layers.find((layer) => layer.id === layerId)?.name ?? "No layer";
-  return `<span class="pp-static pp-layer" title="Layers follow the Block or Shape kind"><i class="pp-pill" aria-hidden="true"></i>${esc(name)}</span>`;
+  return `<span class="pp-static pp-layer" title="Layers follow the Block or Shape kind"><i class="pp-pill" style="background:${layerColor(layerId)}" aria-hidden="true"></i>${esc(name)}</span>`;
 }
 
 const WEIGHT_CHOICES: readonly number[] = [0.008, 0.01, 0.012, 0.015, 0.02, 0.03, 0.05];
@@ -141,20 +142,24 @@ function shapeStrokeRows(shapeIds: readonly string[], stroke: StrokeStyle): stri
 }
 
 /**
- * Arrowheads. The model stores a head per end as on or off, so the choice is
- * None or Solid. Open and Circle need a head style in `src/document/shapes.ts`.
+ * Arrowheads: None, Solid, Open or Circle at each end, as Rayon's Ends row.
+ * The choice goes to `setArrowheads`, which `bind-chrome.ts` calls on change.
  */
-function headRows(shapeId: string, start: boolean, end: boolean): string {
-  const pick = (which: "start" | "end", on: boolean): string =>
-    selectBox(
+function headRows(shapeId: string, heads: Arrowheads): string {
+  const pick = (which: "start" | "end"): string => {
+    const current = !heads[which] ? "none" : ((which === "start" ? heads.startStyle : heads.endStyle) ?? "solid");
+    return selectBox(
       `data-arrowhead="${which}" data-arrowhead-shape="${esc(shapeId)}"`,
       [
-        { value: "none", label: "None", on: !on },
-        { value: "solid", label: "Solid", on },
+        { value: "none", label: "None", on: current === "none" },
+        { value: "solid", label: "Solid", on: current === "solid" },
+        { value: "openTriangle", label: "Open", on: current === "openTriangle" },
+        { value: "openCircle", label: "Circle", on: current === "openCircle" },
       ],
       `Arrowhead at the ${which}`,
     );
-  return `${row("Start", pick("start", start))}${row("End", pick("end", end))}`;
+  };
+  return `${row("Start", pick("start"))}${row("End", pick("end"))}`;
 }
 
 export function dashPattern(key: string): readonly number[] | null {
@@ -269,7 +274,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
       { edit: "shape-h", value: num(box.heightIn), label: "Height", unit: "in", numeric: true, data: who },
     ))}`;
   const arrow = shape.geom.kind === "arrow" ? shape.geom : null;
-  const styleRows = `${shapeStrokeRows([shape.id], shape.stroke)}${arrow ? headRows(shape.id, arrow.heads.start, arrow.heads.end) : ""}`;
+  const styleRows = `${shapeStrokeRows([shape.id], shape.stroke)}${arrow ? headRows(shape.id, arrow.heads) : ""}`;
   const length = lengthOf(shape);
   const props = length === null ? "" : section("properties", "Properties", row("Length", stat(`${num(length)} in`)));
   return `

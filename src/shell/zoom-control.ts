@@ -1,3 +1,5 @@
+import { snapGlyphSvg } from "../sheet/canvas-feedback.ts";
+import type { SnapKind } from "../document/snap.ts";
 import { camera, cameraApi, historyFacts, statusFacts, ZOOM_CHOICES, type ZoomChoice } from "./contracts.ts";
 import { chromeState } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
@@ -58,6 +60,21 @@ function historyHtml(): string {
     <button type="button" class="strip-btn" data-history="redo" ${canRedo ? "" : "disabled"} ${tipAttrs(redoWhy, "Ctrl ⇧ Z")}>${icon("redo")}</button>`;
 }
 
+/** The canvas's own snap glyphs, drawn at 16 px, so the menu explains them. */
+const SNAP_LEGEND: readonly (readonly [SnapKind, string])[] = [
+  ["endpoint", "Endpoint"],
+  ["midpoint", "Midpoint"],
+  ["center", "Center"],
+  ["intersection", "Intersection"],
+  ["perpendicular", "Perpendicular"],
+  ["nearest", "Nearest"],
+];
+
+function legendGlyph(kind: SnapKind): string {
+  const hit = { kind, point: { xIn: 8 / 96, yIn: 8 / 96 }, distance: 0 };
+  return `<svg class="snap-legend-glyph" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">${snapGlyphSvg(hit, 1)}</svg>`;
+}
+
 function snapHtml(): string {
   const on = statusFacts.get().snapOn;
   const open = chromeState().flyout === "snap";
@@ -67,7 +84,10 @@ function snapHtml(): string {
       <button type="button" class="strip-caret" data-flyout="snap" aria-expanded="${open}" aria-haspopup="menu" ${tipAttrs("Snap settings")}>${icon("caret", 12)}</button>
       <div class="popover flyout strip-menu snap-menu" role="menu" aria-label="Snap" ${open ? "" : "hidden"}>
         <p class="menu-group">Snap to</p>
-        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-snap-toggle aria-checked="${on}">${on ? icon("check", 14) : ""}<span>Endpoints, midpoints and Devices</span></button>
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-snap-toggle aria-checked="${on}">${on ? icon("check", 14) : ""}<span>Snapping</span><kbd>F3</kbd></button>
+        <div class="menu-rule"></div>
+        <p class="menu-group">What the marks mean</p>
+        ${SNAP_LEGEND.map(([kind, label]) => `<div class="menu-item snap-legend" role="presentation">${legendGlyph(kind)}<span>${label}</span></div>`).join("")}
         <div class="menu-rule"></div>
         <p class="menu-note">Hold Shift while drawing to lock the angle to 15° steps.</p>
       </div>

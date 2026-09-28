@@ -53,6 +53,30 @@ export function defaultLayers(): Layer[] {
   ];
 }
 
+/**
+ * Each Layer's colour pill, as Rayon's layer rows carry one. Plot's Layers are
+ * a fixed set, so the colour follows the id and needs nothing in the job file.
+ */
+const LAYER_COLORS: { readonly [layerId: string]: string } = {
+  [LAYER_CAMERAS]: "#2f6fde",
+  [LAYER_DOORS]: "#b7791f",
+  [LAYER_MOTIONS]: "#c2410c",
+  [LAYER_BUTTONS]: "#be185d",
+  [LAYER_ACP]: "#6d28d9",
+  [LAYER_INTERCOMS]: "#0e7490",
+  [LAYER_SWITCHES]: "#15803d",
+  [LAYER_WAPS]: "#0891b2",
+  [LAYER_FURNITURE]: "#8b6f47",
+  [LAYER_NOTES]: "#4b5563",
+  [LAYER_MARKERS]: "#dc2626",
+  [LAYER_UNDERLAY]: "#7b8290",
+  [LAYER_SHAPES]: "#131313",
+};
+
+export function layerColor(layerId: string): string {
+  return LAYER_COLORS[layerId] ?? "#999999";
+}
+
 export function layerIdForCategory(categoryId: string | null | undefined): string {
   if (!categoryId) {
     return LAYER_SHAPES;

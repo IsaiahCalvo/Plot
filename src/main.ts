@@ -3744,7 +3744,17 @@ function provideSlots(): void {
   });
   setArrowheads.provide((shapeId, start, end) => {
     if (state.selectedSheetId) {
-      editShapes({ type: "setShapeStroke", sheetId: state.selectedSheetId, shapeId, heads: { start, end } });
+      editShapes({
+        type: "setShapeStroke",
+        sheetId: state.selectedSheetId,
+        shapeId,
+        heads: {
+          start: start !== "none",
+          end: end !== "none",
+          startStyle: start === "none" ? undefined : start,
+          endStyle: end === "none" ? undefined : end,
+        },
+      });
     }
   });
   // The right panel's fields write through here: one action, one undo step.

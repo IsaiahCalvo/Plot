@@ -17,7 +17,7 @@ import {
   solidHeadPoints,
   type DragOutTool,
 } from "../document/drawing-geometry.ts";
-import { shapeBox, type Box } from "../document/shapes.ts";
+import { shapeBox, type Box, type HeadStyle } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
 import {
   EDGE_BAR_PX,
@@ -398,22 +398,30 @@ function headSizeFor(from: Point, to: Point, weightIn: number, zoom: number): nu
   return headSizeIn({ weightIn, zoom, lengthIn });
 }
 
-function arrowHead(from: Point, to: Point, weightIn: number, px: number, color: string, zoom: number): string {
+function arrowHead(from: Point, to: Point, weightIn: number, px: number, color: string, zoom: number, style: HeadStyle = "solid"): string {
   const angle = Math.atan2(to.yIn - from.yIn, to.xIn - from.xIn);
   const size = headSizeFor(from, to, weightIn, zoom);
+  if (style === "openCircle") {
+    const width = Math.max(weightIn * px, screenFloor(zoom, 1));
+    return `<circle class="shape-head" cx="${to.xIn * px}" cy="${to.yIn * px}" r="${(size / 2) * px}" fill="none" stroke="${escapeAttr(color)}" stroke-width="${width}" />`;
+  }
   const points = solidHeadPoints({ at: to, angleRad: angle, sizeIn: size })
     .map((point) => `${point.xIn * px},${point.yIn * px}`)
     .join(" ");
+  if (style === "openTriangle") {
+    const width = Math.max(weightIn * px, screenFloor(zoom, 1));
+    return `<polygon class="shape-head" points="${points}" fill="none" stroke="${escapeAttr(color)}" stroke-width="${width}" stroke-linejoin="round" />`;
+  }
   return `<polygon class="shape-head" points="${points}" fill="${escapeAttr(color)}" />`;
 }
 
 /** Where the shaft stops so it does not stab through the head. Spec 4.6. */
-function shaftEnd(from: Point, to: Point, weightIn: number, zoom: number, headed: boolean): Point {
+function shaftEnd(from: Point, to: Point, weightIn: number, zoom: number, headed: boolean, style: HeadStyle = "solid"): Point {
   if (!headed) {
     return to;
   }
   const size = headSizeFor(from, to, weightIn, zoom);
-  return insetEnd(from, to, bodyInsetIn("solid", weightIn, size));
+  return insetEnd(from, to, bodyInsetIn(style, weightIn, size));
 }
 
 function pathFromPoints(points: readonly Point[], px: number, closed: boolean): string {
@@ -435,23 +443,24 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
   let extras = "";
   if (geom.kind === "line" || geom.kind === "arrow") {
     const pts = geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b];
-    const headed = geom.kind === "arrow" ? geom.heads : { start: false, end: false };
+    const headed: { start: boolean; end: boolean; startStyle?: HeadStyle; endStyle?: HeadStyle } =
+      geom.kind === "arrow" ? geom.heads : { start: false, end: false };
     // The shaft stops short of a head, so the head reads as an end and not as a
     // triangle with a line through it. Spec 4.6.
     const drawn = [...pts];
     const beforeEnd = drawn[drawn.length - 2]!;
-    drawn[drawn.length - 1] = shaftEnd(beforeEnd, drawn[drawn.length - 1]!, shape.stroke.weightIn, zoom, headed.end);
-    drawn[0] = shaftEnd(drawn[1]!, drawn[0]!, shape.stroke.weightIn, zoom, headed.start);
+    drawn[drawn.length - 1] = shaftEnd(beforeEnd, drawn[drawn.length - 1]!, shape.stroke.weightIn, zoom, headed.end, headed.endStyle);
+    drawn[0] = shaftEnd(drawn[1]!, drawn[0]!, shape.stroke.weightIn, zoom, headed.start, headed.startStyle);
     visible = `<path ${attrs} d="${pathFromPoints(drawn, px, false)}" />`;
     extras = `<path ${hit} d="${pathFromPoints(pts, px, false)}" />`;
     if (geom.kind === "arrow") {
       const last = pts[pts.length - 2];
       if (last && geom.heads.end) {
-        extras += arrowHead(last, geom.b, shape.stroke.weightIn, px, shape.stroke.color, zoom);
+        extras += arrowHead(last, geom.b, shape.stroke.weightIn, px, shape.stroke.color, zoom, geom.heads.endStyle);
       }
       if (geom.heads.start) {
         const next = pts[1] ?? geom.b;
-        extras += arrowHead(next, geom.a, shape.stroke.weightIn, px, shape.stroke.color, zoom);
+        extras += arrowHead(next, geom.a, shape.stroke.weightIn, px, shape.stroke.color, zoom, geom.heads.startStyle);
       }
     }
   } else if (geom.kind === "polyline") {

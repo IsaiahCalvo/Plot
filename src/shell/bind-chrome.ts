@@ -1,4 +1,4 @@
-import { camera, cameraApi, historyFacts, repaintApp, selection, setArrowheads, setSnap, statusFacts } from "./contracts.ts";
+import { camera, cameraApi, historyFacts, repaintApp, selection, setArrowheads, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
 import { applyBreakpointClasses, type BreakpointName } from "./layout.ts";
 import {
   chromeState,
@@ -63,9 +63,11 @@ function onChromeChange(event: Event): void {
   }
   const scope = field.closest(".props-panel, .phone-drawer") ?? document;
   const other = scope.querySelector<HTMLSelectElement>(`[data-arrowhead="${end === "start" ? "end" : "start"}"]`);
-  const on = field.value === "solid";
-  const otherOn = other ? other.value === "solid" : false;
-  setArrowheads.peek()?.(shapeId, end === "start" ? on : otherOn, end === "end" ? on : otherOn);
+  const pick = (value: string | undefined): HeadChoice =>
+    value === "solid" || value === "openTriangle" || value === "openCircle" ? value : "none";
+  const mine = pick(field.value);
+  const theirs = pick(other?.value);
+  setArrowheads.peek()?.(shapeId, end === "start" ? mine : theirs, end === "end" ? mine : theirs);
 }
 
 function toggleSnap(): void {
@@ -261,6 +263,12 @@ function bindKeys(): void {
         const state = chromeState();
         setChromeState({ leftPanel: state.leftPanel ? null : state.lastLeftPanel, leftPanelChosen: true });
         applyChromeState();
+        return;
+      }
+      // AutoCAD's F3: object snap on and off.
+      if (event.key === "F3") {
+        event.preventDefault();
+        toggleSnap();
         return;
       }
       const pane = PANEL_KEYS[event.key];

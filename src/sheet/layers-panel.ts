@@ -1,4 +1,4 @@
-import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
+import { isLayerHidden, isLayerLocked, layerColor } from "../document/layers.ts";
 import type { Layer, PlotDocument, Sheet } from "../document/model.ts";
 import { icon } from "../shell/icons.ts";
 
@@ -10,7 +10,7 @@ import { icon } from "../shell/icons.ts";
  * as 20 px icon buttons that show on hover and stay shown while they are on.
  * Visibility and lock each carry two signals: the icon swaps and the name
  * fades (hidden) or the lock stays visible (locked). Colour is never the only
- * carrier. Plot's Layers have no colour of their own yet, so the pill is grey.
+ * carrier. The pill's colour follows the Layer (`layerColor`).
  */
 
 function escapeAttr(value: string): string {
@@ -29,7 +29,7 @@ function layerRowHtml(layer: Layer, sheet: Sheet): string {
   const lockLabel = locked ? `Unlock ${layer.name}` : `Lock ${layer.name}`;
   return `
     <div class="rail-row layer-row ${hidden ? "is-hidden" : ""} ${locked ? "is-locked" : ""}" data-layer-id="${escapeAttr(layer.id)}">
-      <i class="pp-pill" aria-hidden="true"></i>
+      <i class="pp-pill" style="background:${layerColor(layer.id)}" aria-hidden="true"></i>
       <span class="layer-name">${escapeAttr(layer.name)}</span>
       <button type="button" class="row-toggle layer-toggle" data-layer-hide="${escapeAttr(layer.id)}" aria-pressed="${hidden ? "true" : "false"}" aria-label="${escapeAttr(hideLabel)}" title="${escapeAttr(hideLabel)}">${icon(hidden ? "eyeoff" : "eye", 14)}</button>
       <button type="button" class="row-toggle layer-toggle" data-layer-lock="${escapeAttr(layer.id)}" aria-pressed="${locked ? "true" : "false"}" aria-label="${escapeAttr(lockLabel)}" title="${escapeAttr(lockLabel)}">${icon(locked ? "lock" : "unlock", 14)}</button>

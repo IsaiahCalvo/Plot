@@ -1,5 +1,6 @@
 import type { PlotSelection } from "../document/notes.ts";
 import type { PickItem } from "../document/select.ts";
+import type { HeadStyle } from "../document/shapes.ts";
 import type { DeskTool } from "../sheet/draw-ui.ts";
 import type { DeskFocus } from "../sheet/title-block.ts";
 import { createSlot, createStore, type Slot, type Store } from "./store.ts";
@@ -50,7 +51,9 @@ export const setSnap: Slot<(on: boolean) => void> = createSlot("setSnap");
 export const renameDevice: Slot<(deviceId: string, name: string) => void> = createSlot("renameDevice");
 
 /** W1's Shape properties call this for an arrowhead per end. */
-export const setArrowheads: Slot<(shapeId: string, start: boolean, end: boolean) => void> =
+/** Each end: "none", or the head style drawn there. */
+export type HeadChoice = "none" | HeadStyle;
+export const setArrowheads: Slot<(shapeId: string, start: HeadChoice, end: HeadChoice) => void> =
   createSlot("setArrowheads");
 
 // --- camera and zoom ---------------------------------------------------------

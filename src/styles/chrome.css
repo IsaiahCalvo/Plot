@@ -2171,3 +2171,23 @@ button:disabled,
   max-height: none;
   translate: none;
 }
+
+/* The Snap menu's legend: the canvas's own glyphs, in the snap violet. */
+#app .snap-legend {
+  cursor: default;
+  color: var(--ink-body);
+}
+
+#app .snap-legend:hover {
+  background: transparent;
+}
+
+.snap-legend-glyph {
+  flex: none;
+  overflow: visible;
+}
+
+/* An SVG drawn in inches would read the page's 0.1px tracking as 0.1 inch. */
+svg {
+  letter-spacing: 0;
+}
