@@ -66,26 +66,18 @@
   pointer-events: none;
 }
 
-.device-mark[data-tag-side="right"] .device-label {
-  left: 100%;
+/* Once the desk has laid the tags out, each one sits at its own screen-px
+   offset from the glyph's centre (device-tags.ts), held there at every zoom. */
+.device-mark[data-tag-side] .device-label {
+  left: 50%;
   top: 50%;
-  transform: translate(2px, -50%) scale(var(--tag-scale));
-  transform-origin: left center;
-}
-
-.device-mark[data-tag-side="above"] .device-label {
-  top: auto;
-  bottom: 100%;
-  transform: translate(-50%, -1px) scale(var(--tag-scale));
-  transform-origin: bottom center;
-}
-
-.device-mark[data-tag-side="left"] .device-label {
-  left: auto;
-  right: 100%;
-  top: 50%;
-  transform: translate(-2px, -50%) scale(var(--tag-scale));
-  transform-origin: right center;
+  transform:
+    translate(
+      calc(var(--tag-dx, 0) * 1px / var(--desk-zoom, 1) / var(--plan-zoom, 1)),
+      calc(var(--tag-dy, 0) * 1px / var(--desk-zoom, 1) / var(--plan-zoom, 1))
+    )
+    scale(var(--tag-scale));
+  transform-origin: 0 0;
 }
 
 /* Hover and selection turn the glyph Rayon blue. The frame and the four

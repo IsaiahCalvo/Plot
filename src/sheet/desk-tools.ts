@@ -1400,8 +1400,10 @@ export function bindShapeEditing(input: {
 
   /** Screen px per overlay user unit: the sheet camera times the plan camera. */
   const screenScale = (): number => {
-    const ctm = input.overlay?.getScreenCTM?.();
-    return ctm && ctm.a > 0 ? ctm.a : input.zoom();
+    // The plan's box on screen over its box in layout: both cameras at once.
+    const world = input.viewport.querySelector<HTMLElement>("[data-viewport-world]");
+    const painted = world?.getBoundingClientRect().width ?? 0;
+    return world && world.offsetWidth > 0 && painted > 0 ? painted / world.offsetWidth : input.zoom();
   };
 
   const paintMarquee = (start: ScalePoint, current: ScalePoint | null): void => {
@@ -1687,6 +1689,12 @@ export function bindShapeEditing(input: {
         pointerId = event.pointerId;
         input.onEditStart?.();
         attach();
+      }
+      if (!event.shiftKey && drag) {
+        // Under a live drag only the Shape layers repaint, so the Device frame
+        // from the last pick would ride along until release. Drop it now.
+        input.viewport.querySelectorAll(".device-mark.is-selected").forEach((mark) => mark.classList.remove("is-selected"));
+        input.viewport.querySelector("[data-resize-layer]")?.replaceChildren();
       }
       input.onSelectItems?.(expandGroups(groups.filter((group) => group.sheetId === input.sheet.id), next));
       event.preventDefault();

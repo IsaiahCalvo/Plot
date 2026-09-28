@@ -26,7 +26,7 @@ function n(value: number): string {
 }
 
 /** The small blue `+` Rayon puts on the start point and under the cursor. */
-export function crossSvg(point: Point, zoom: number, armPx = 6): string {
+export function crossSvg(point: Point, zoom: number, armPx = 7): string {
   const { x, y } = at(point);
   const arm = px(armPx, zoom);
   const w = px(1, zoom);

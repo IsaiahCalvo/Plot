@@ -154,6 +154,10 @@
   inset: 0;
   z-index: 1;
   transform-origin: 0 0;
+  /* A marquee is a drag across the plan; it must not paint the browser's text
+     selection over the Device tags it passes. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .viewport-empty {
