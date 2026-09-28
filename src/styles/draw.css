@@ -396,6 +396,14 @@
   transform: scale(calc(1 / var(--desk-zoom, 1)));
   transform-origin: top left;
   width: calc(100% * var(--desk-zoom, 1));
+  appearance: none;
+}
+
+/* The box's own blue outline is the focus mark; no second ring inside it. */
+.shape-text .shape-text-edit:focus,
+.shape-text .shape-text-edit:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 .shape-text.is-selected,

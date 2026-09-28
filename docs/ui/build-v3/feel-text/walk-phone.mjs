@@ -1,0 +1,38 @@
+// Phone walk, 390x844 with touch: place a text box, double-tap it to edit, tap away to keep, undo.
+import { openJob, shot, log, wait, state, rect } from "./lib.mjs";
+const { browser, page, errors, ctx } = await openJob({ w: 390, h: 844, touch: true });
+const ids = () => page.evaluate(() => [...new Set([...document.querySelectorAll("[data-text-shape]")].map((e) => e.dataset.textShape))]);
+const editor = () => page.evaluate(() => { const t = document.querySelector("[data-text-editor] textarea"); return t ? { value: t.value, focused: document.activeElement === t } : null; });
+await shot(page, "phone-0-open");
+const tools = await page.evaluate(() => [...document.querySelectorAll("[data-desk-tool]")].filter((e) => e.getClientRects().length).map((e) => e.dataset.deskTool));
+log("phone tools", tools);
+const before = await ids();
+await page.getByText("Tools", { exact: true }).tap(); await wait(page, 400);
+log("drawer tools", await page.evaluate(() => [...document.querySelectorAll("[data-desk-tool]")].filter((e) => e.getClientRects().length).map((e) => e.dataset.deskTool)));
+const textBtn = page.locator('[data-desk-tool="text"]:visible').first();
+await textBtn.tap(); await wait(page, 300);
+log("armed", (await state(page)).tool);
+await page.touchscreen.tap(150, 330); await wait(page, 200);
+await page.touchscreen.tap(260, 370); await wait(page, 400);
+log("after two taps", { editor: await editor(), tool: (await state(page)).tool });
+await page.keyboard.type("IDF 2"); await wait(page, 200);
+await shot(page, "phone-1-typing");
+await page.touchscreen.tap(200, 600); await wait(page, 500);
+const nid = (await ids()).filter((x) => !before.includes(x))[0];
+log("tap away keeps", { nid, text: nid && (await page.evaluate((i) => document.querySelector(`[data-text-shape="${i}"]`)?.innerText, nid)), undo: (await state(page)).undo });
+await page.evaluate(() => document.querySelector("[data-command-done]")?.click()); await wait(page, 200);
+const back = page.locator('[data-desk-tool="select"]:visible').first();
+if (await back.count()) { await back.tap(); await wait(page, 300); }
+log("tool now", (await state(page)).tool);
+const r = await rect(page, `[data-text-shape="${nid}"]`);
+log("text rect", r);
+await page.touchscreen.tap(r.cx, r.cy); await wait(page, 90); await page.touchscreen.tap(r.cx + 3, r.cy + 2); await wait(page, 500);
+log("double-tap", { editor: await editor() });
+await shot(page, "phone-2-double-tap-editor");
+await page.keyboard.press("End"); await page.keyboard.type("A"); await wait(page, 100);
+await page.touchscreen.tap(200, 650); await wait(page, 500);
+log("edit kept", { text: await page.evaluate((i) => document.querySelector(`[data-text-shape="${i}"]`)?.innerText, nid), undo: (await state(page)).undo });
+await shot(page, "phone-3-edited");
+log("h-scroll", await page.evaluate(() => document.documentElement.scrollWidth - innerWidth));
+log("errors", errors);
+await browser.close();
