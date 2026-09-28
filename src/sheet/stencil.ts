@@ -212,7 +212,7 @@ export function bindStencil(input: {
     });
   });
 
-  input.root.querySelectorAll<HTMLButtonElement>("[data-block-id]").forEach((button) => {
+  input.root.querySelectorAll<HTMLButtonElement>(".tile[data-block-id]").forEach((button) => {
     button.addEventListener("contextmenu", (event) => {
       const blockId = button.dataset.blockId;
       if (!blockId) {
