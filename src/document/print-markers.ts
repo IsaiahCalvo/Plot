@@ -1,4 +1,5 @@
 import { isLayerHidden } from "./layers.ts";
+import { HALO_COLOR } from "./halo.ts";
 import { markerNumber } from "./model.ts";
 import type { PathPointIn, PathSegmentIn, PdfPageBuilder } from "./pdf-write.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
@@ -19,6 +20,8 @@ const PUFF = { cx: 16, cy: 16, rx: 15, ry: 12, width: 1.4, dash: [2.4, 1.6] };
 /** `.marker-number`: 11 px in the SVG's own units, unscaled at 100%. */
 const NUMBER = { x: 30, y: 22, size: 11 };
 const MARK = "#16324f";
+/** `.marker-triangle` stroke-width, in the SVG's units. */
+const EDGE = 2.4;
 const PUFF_RED = "#c23b22";
 const K = 0.5522847498;
 
@@ -66,16 +69,21 @@ export function drawMarkers(page: PdfPageBuilder, sheet: Sheet): void {
       page.pathIn(path.start, path.segments, "S").restore();
     }
     const [first, ...rest] = TRIANGLE.map(([u, v]) => at(u, v));
-    page.fillRgb(MARK).pathIn(first!, rest.map((to) => ({ kind: "L" as const, to })), "f");
+    const sides = rest.map((to) => ({ kind: "L" as const, to }));
+    // `.marker-triangle`: a white edge painted under the fill, then the fill.
+    page.save().strokeRgb(HALO_COLOR).lineWidthIn(EDGE * UNIT).dashIn([]).raw("1 j");
+    page.pathIn(first!, sides, "s").restore();
+    page.fillRgb(MARK).pathIn(first!, sides, "f");
     const number = markerNumber(sheet.notes, marker);
     const label = at(NUMBER.x, NUMBER.y);
-    page.textIn({
+    page.haloTextIn({
       xIn: label.xIn,
       yIn: label.yIn,
       text: number === null ? "?" : String(number),
       sizePt: markerNumberSizePt(),
       font: "F2",
       color: MARK,
+      halo: HALO_COLOR,
     });
   }
 }

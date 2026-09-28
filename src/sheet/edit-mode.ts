@@ -1,22 +1,24 @@
 import type { DeskFocus } from "./title-block.ts";
 import { PX_PER_IN } from "./camera.ts";
+import { VIEWPORT_RADIUS_IN } from "../document/viewport-frame.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN } from "./title-block-layout.ts";
 import { leaveTitleBlockMode } from "./title-block-fields.ts";
 
 /**
  * Rayon's edit mode, measured in docs/research/rayon-live-study.md: while he
  * edits inside a view, a blue bar reading "Editing View" with a white Done sits
- * above the dock, the canvas gets a 3 px blue frame, and the rest of the page
- * dims behind a dashed border round what he is editing.
+ * above the dock. Rayon also frames the whole canvas in 3 px blue; Isaiah turned
+ * that down ("only the viewport border turned blue"), so Plot marks the thing
+ * being edited and nothing else.
  *
- * Plot has two such modes, Title block and Viewport. Both get the bar and the
- * frame. Title block also dims the paper round the strip, because the strip is
- * a thin band at the edge of the Sheet and is otherwise easy to lose.
+ * Plot has two such modes, Title block and Viewport. Both get the bar. Viewport
+ * turns its own border blue. Title block dims the paper round the strip and
+ * draws a blue border round it, because the strip is a thin band at the edge of
+ * the Sheet and is otherwise easy to lose.
  *
  * Nothing here is inside the title strip. The strip's text is the same element
  * in both states and must not move or re-rasterize (test/title-block-pixels),
- * so the dim and its dashed border are a sibling on the paper, and the frame
- * and bar are chrome.
+ * so the dim and its border are a sibling on the paper, and the bar is chrome.
  */
 
 const WORD: Readonly<Record<Exclude<DeskFocus, "sheet">, string>> = {
@@ -37,17 +39,30 @@ export function editBarHtml(focus: DeskFocus | undefined): string {
     </div>`;
 }
 
-/** The 3 px canvas frame, over the desk, or "" on the Sheet. */
-export function editFrameHtml(focus: DeskFocus | undefined): string {
-  return focus && focus !== "sheet" ? `<div class="edit-frame" data-edit-frame="${focus}" aria-hidden="true"></div>` : "";
+/**
+ * The Viewport's own border, painted over everything inside it so the
+ * Underlay, Shapes and Devices can never cover it. In Viewport mode it is the
+ * one thing that turns blue: Isaiah asked for the Viewport's border to light
+ * up, not a frame round the whole desk. Its width and the content clip under
+ * it come from one CSS variable, `--vp-edge` (desk.css), so the clip always
+ * stops at the stroke's inner edge (src/document/viewport-frame.ts).
+ */
+export function viewportEdgeHtml(view: { x: number; y: number; w: number; h: number }, focus: DeskFocus | undefined): string {
+  const k = PX_PER_IN;
+  const live = focus === "viewport" ? " is-live" : "";
+  const w = view.w * k;
+  const h = view.h * k;
+  // An SVG stroke, not a CSS border: a border's width snaps to whole pixels
+  // before the zoom scales it, which opened a hairline gap at 800%.
+  return `<svg class="viewport-edge${live}" data-viewport-edge aria-hidden="true" style="left:${view.x * k}px;top:${view.y * k}px" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect x="0" y="0" width="${w}" height="${h}" rx="${VIEWPORT_RADIUS_IN * k}" /></svg>`;
 }
 
-/** How far the dashed border and the clear hole stand off the strip, paper inches. */
+/** How far the border and the clear hole stand off the strip, paper inches. */
 const HOLE_PAD_IN = 0.12;
 
 /**
  * Title block only: a white wash over the whole paper with a hole where the
- * strip is, and a dashed blue border round the hole. Paper px, like the rest
+ * strip is, and a blue border round the hole. Paper px, like the rest
  * of the paper. It takes no presses, so a click on the paper still leaves.
  */
 export function titleBlockDimHtml(paperWIn: number, paperHIn: number): string {

@@ -14,6 +14,7 @@ import { createSlot, type Slot } from "./store.ts";
 import { dimensionBodyHtml, installDimensionPanel, nextDimensionHtml, rememberDimensionSheet } from "./dimension-panel.ts";
 import { wallPanelBody, wallToolBody } from "../sheet/wall-panel.ts";
 import { symbolPanelBody } from "../sheet/symbol-panel.ts";
+import { textBackgroundRowHtml, underlaySectionHtml } from "./underlay-panel.ts";
 
 /**
  * The right panel's property grid, on Rayon's measured layout: 28 px rows on a
@@ -293,7 +294,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
       { edit: "shape-h", value: num(box.heightIn), label: "Height", unit: "in", numeric: true, data: who },
     ))}`;
   const arrow = shape.geom.kind === "arrow" ? shape.geom : null;
-  const styleRows = `${shapeStrokeRows([shape.id], shape.stroke)}${arrow ? headRows(shape.id, arrow.heads) : ""}`;
+  const styleRows = `${shapeStrokeRows([shape.id], shape.stroke)}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}`;
   const length = lengthOf(shape);
   const props = length === null ? "" : section("properties", "Properties", row("Length", stat(`${num(length)} in`)));
   return `
@@ -323,7 +324,7 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
     other ? row("Other", stat(String(other))) : "",
   ].join("");
   const count = `<span class="pp-kind num">${items.length}</span>`;
-  const style = shapes.length > 0 ? section("style", "Style", shapeStrokeRows(shapeIds, shapes[0]!.stroke)) : "";
+  const style = shapes.length > 0 ? section("style", "Style", shapeStrokeRows(shapeIds, shapes[0]!.stroke) + textBackgroundRowHtml(shapes)) : "";
   void document;
   // Rayon's multi-select Align row: the pick's own box is the reference.
   const movable = devices + shapeIds.length;
@@ -362,7 +363,7 @@ function onFoldClick(event: MouseEvent): void {
   document.querySelectorAll<HTMLElement>(`[data-pp-fold="${key}"]`).forEach((node) => node.setAttribute("aria-expanded", String(open)));
 }
 
-const FOCUSABLE = "input[data-pp-edit]:not([readonly]), select:not([disabled]), textarea[data-pp-text]:not([readonly])";
+const FOCUSABLE = "input[data-pp-edit]:not([readonly]), input[data-underlay-opacity]:not([disabled]), select:not([disabled]), textarea[data-pp-text]:not([readonly])";
 
 function panelFields(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>(`[data-selection-section] :is(${FOCUSABLE})`)];
@@ -389,7 +390,8 @@ export function keepPanelFocus(): () => void {
     const field = panelFields()[index];
     if (!field || field === document.activeElement) return;
     field.focus({ preventScroll: true });
-    if (caret && (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) field.setSelectionRange(caret[0] ?? null, caret[1] ?? null);
+    // A slider has no caret (selectionStart is null) and throws on setSelectionRange.
+    if (caret && caret[0] !== null && (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) field.setSelectionRange(caret[0] ?? null, caret[1] ?? null);
   };
 }
 
@@ -639,8 +641,6 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
     return `${project}<p class="pp-empty">Open a Sheet to see its settings.</p>`;
   }
   const underlay = sheet.viewport.underlay;
-  const source = underlay?.source;
-  const file = source ? (source.kind === "pdf" ? `${source.fileName}, page ${source.page}` : source.fileName) : "None";
   const calibrate = underlay
     ? `<button type="button" class="pp-join" data-forward="[data-calibrate-start]" title="Calibrate the Drawing Scale off two points" aria-label="Calibrate Drawing Scale">${icon("ruler", 14)}</button>`
     : "";
@@ -651,9 +651,9 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
     ${row("Floor", input(floor))}
     ${row("Paper", stat(drawingSizeLabel(sheet)))}
     ${row("Scale", scale)}
-    ${row("Underlay", `<span class="pp-static pp-ellipsis" title="${esc(file)}">${esc(file)}</span>`)}`;
+    ${underlay ? "" : row("Underlay", stat("None", "Place floor plan puts a PDF or a picture here"))}`;
   const duplicate = `<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-duplicate-sheet]" title="Copy this Sheet onto a new floor">${icon("copy", 14)}Duplicate sheet</button></div>`;
-  return `${project}${section("sheet", "Sheet", sheetRows)}${duplicate}`;
+  return `${project}${section("sheet", "Sheet", sheetRows)}${underlaySectionHtml(sheet)}${duplicate}`;
 }
 
 function noteBody(sheet: Sheet): string {

@@ -117,13 +117,11 @@ export type DeskFocus = "sheet" | "viewport" | "titleBlock";
 export function paperSvg(input: { sheet: Sheet; document: PlotDocument; focus: DeskFocus }): string {
   const paper = input.sheet.template.paper;
   const viewport = viewportBoxInches(input.sheet);
-  const focusStroke = input.focus === "viewport" ? "#2b7bb9" : "#111";
-  const focusWidth = input.focus === "viewport" ? "0.045" : "0.012";
   const emptyLabel = "";
   return `
     <svg class="paper-svg" viewBox="0 0 ${paper.widthIn} ${paper.heightIn}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" aria-label="Sheet ${esc(input.sheet.id)}">
       <rect x="0" y="0" width="${paper.widthIn}" height="${paper.heightIn}" fill="#fff"/>
-      <rect class="viewport-frame" x="${viewport.x}" y="${viewport.y}" width="${viewport.w}" height="${viewport.h}" rx="0.42" ry="0.42" fill="#fff" stroke="${focusStroke}" stroke-width="${focusWidth}"/>
+      <rect class="viewport-frame" x="${viewport.x}" y="${viewport.y}" width="${viewport.w}" height="${viewport.h}" rx="0.42" ry="0.42" fill="#fff" stroke="none"/>
       ${emptyLabel}
     </svg>`;
 }

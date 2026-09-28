@@ -33,7 +33,8 @@ import {
   writeArchDPdf,
 } from "./pdf-write.ts";
 import { validatePlotName } from "./names.ts";
-import { drawShapes } from "./print-shapes.ts";
+import { clipToViewport, drawShapes, drawViewportEdge } from "./print-shapes.ts";
+import { underlayDisplayOf, underlayWashAlpha, type UnderlayDisplay } from "./underlay-display.ts";
 import { drawDevices } from "./print-devices.ts";
 import {
   attachPdfUnderlays,
@@ -116,8 +117,8 @@ function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sh
   const tb = sheet.titleBlock;
   page.fillRgb("#ffffff").rectIn(0, 0, ARCH_D_WIDTH_IN, ARCH_D_HEIGHT_IN, "f");
   page.strokeRgb("#111111").lineWidthIn(0.012);
-  const view = viewportBoxInches(sheet);
-  page.fillRgb("#ffffff").rectIn(view.x, view.y, view.w, view.h, "b");
+  // The Viewport's border prints after its content (drawViewportEdge), so
+  // nothing inside the Viewport can print over it.
   drawTitleBlockStrip(page, {
     systemsDescription: tb.systemsDescription,
     sheetInSet: formatSheetInSet(document, sheet.id),
@@ -146,6 +147,18 @@ function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sh
 const UNDERLAY_GREY = [0x7b, 0x82, 0x90].map((value) => value / 255);
 export const UNDERLAY_GREY_DECODE: readonly number[] = UNDERLAY_GREY.flatMap((grey) => [1 - 0.55 * (1 - grey), 1]);
 
+/**
+ * Opacity below 100%: a white wash over the Underlay at 1 - opacity, which is
+ * exactly what CSS opacity over the white paper paints on the desk.
+ */
+function washUnderlay(page: PdfPageBuilder, box: { x: number; y: number; w: number; h: number }, display: UnderlayDisplay): void {
+  const alpha = underlayWashAlpha(display);
+  if (alpha <= 0) {
+    return;
+  }
+  page.save().fillAlpha(alpha).fillRgb("#ffffff").rectIn(box.x, box.y, box.w, box.h, "f").restore();
+}
+
 function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlaySource | null): PdfUnderlayUse | null {
   const underlay = sheet.viewport.underlay;
   if (!underlay || isLayerHidden(sheet.layerStates, underlay.layerId)) {
@@ -162,8 +175,12 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
   const view = viewportBoxInches(sheet);
   const xIn = view.x + place.xIn;
   const yIn = view.y + place.yIn;
+  const display = underlayDisplayOf(underlay);
+  const box = { x: xIn, y: yIn, w: place.widthIn, h: place.heightIn };
   if (underlay.source.kind === "pdf" && pdfSource) {
-    return drawPdfUnderlay(page, pdfSource, view, { x: xIn, y: yIn, w: place.widthIn, h: place.heightIn });
+    const use = drawPdfUnderlay(page, pdfSource, view, box, display);
+    washUnderlay(page, box, display);
+    return use;
   }
   if (underlay.source.kind === "image") {
     try {
@@ -179,8 +196,9 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
           heightPx: image.height,
           bytes: image.bytes,
           filter: image.filter,
-          decode: UNDERLAY_GREY_DECODE,
+          ...(display.tone === "faded" ? { decode: UNDERLAY_GREY_DECODE } : {}),
         });
+        washUnderlay(page, box, display);
         return null;
       }
     } catch {
@@ -298,12 +316,19 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
   if (isPatchingSheet(sheet)) {
     drawPatchingTable(page, document, sheet, document.patchingTableStyle);
     drawShapes(page, sheet);
+    drawViewportEdge(page, sheet);
   } else {
+    // Everything in the Viewport is cut at the border's inner edge, as the
+    // desk cuts it, and the border prints on top.
+    page.save();
+    clipToViewport(page, sheet);
     use = drawUnderlay(page, sheet, pdfSource);
     drawShapes(page, sheet, "strokes");
     drawDevices(page, document, sheet);
     drawShapes(page, sheet, "text");
     drawMarkers(page, sheet);
+    page.restore();
+    drawViewportEdge(page, sheet);
     drawNotesFrame(page, sheet);
   }
   return { page: page.build(), use };

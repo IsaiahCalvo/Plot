@@ -271,6 +271,8 @@ const LABELS: Record<string, string | null> = {
   // Underlay and scale.
   placeUnderlay: "Place Underlay",
   nudgeUnderlay: "Nudge Underlay",
+  setUnderlayDisplay: "Change Underlay display",
+  setTextBackground: "Change text background",
   calibrateDrawingScale: "Set Drawing Scale",
 
   // Title block.
@@ -347,6 +349,11 @@ export function isTextEntryTarget(target: unknown): boolean {
   }
   const element = target as { tagName?: unknown; closest?: unknown };
   const tag = typeof element.tagName === "string" ? element.tagName.toUpperCase() : "";
+  // A slider holds no text, so Ctrl+Z on it is the Project's undo.
+  const type = typeof (element as { type?: unknown }).type === "string" ? String((element as { type?: unknown }).type).toLowerCase() : "";
+  if (tag === "INPUT" && type === "range") {
+    return false;
+  }
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
     return true;
   }

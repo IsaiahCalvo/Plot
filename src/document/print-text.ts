@@ -23,7 +23,8 @@ export const SHAPE_TEXT_LINE_IN = (13 * 1.25) / 96;
 export const SHAPE_TEXT_PAD_X_IN = 5 / 96;
 export const SHAPE_TEXT_PAD_Y_IN = 4 / 96;
 export const SHAPE_TEXT_COLOR = "#16324f";
-export const SHAPE_TEXT_FILL = "#fbfaf7";
+/** The knockout behind a Text box's words: white, on screen and on paper. */
+export const SHAPE_TEXT_FILL = "#ffffff";
 
 export function boldWidthIn(text: string, sizePt: number): number {
   let units = 0;

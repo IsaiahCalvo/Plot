@@ -1720,8 +1720,13 @@ export function bindShapeEditing(input: {
     // not: it is the paper under the work, and picking the Shape he drew on top of
     // it beats nudging it.
     const owned = target?.closest("[data-device-id], [data-marker-id], .viewport-tools, .sheet-tools, .notes-frame") ?? (devicesAt(event.clientX, event.clientY).length > 0 ? input.viewport : null);
+    // A Text box's words sit in the HTML text layer above the Shape layer, so a
+    // press on them names the Shape by `data-text-shape`. Without this the press
+    // fell through to a marquee whose release cleared the pick it had just made.
+    const textBody = devicesAt(event.clientX, event.clientY).length > 0 ? null : target?.closest("[data-text-shape]");
+    const textId = textBody ? textBody.getAttribute("data-text-shape") : null;
     const bodyId =
-      (body instanceof Element ? body.getAttribute("data-shape-id") : null) ?? (owned ? null : interiorPick(point));
+      (body instanceof Element ? body.getAttribute("data-shape-id") : null) ?? textId ?? (owned ? null : interiorPick(point));
     if (bodyId) {
       const shape = shapeOf(bodyId);
       const already = selected().some((item) => item.kind === "shape" && item.id === bodyId);

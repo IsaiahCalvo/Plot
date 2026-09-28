@@ -1,0 +1,145 @@
+import type { PlotAction } from "../document/model.ts";
+import type { Sheet } from "../document/sheet.ts";
+import type { Shape } from "../document/shapes.ts";
+import { TEXT_BACKGROUNDS, textBackgroundOf, parseTextBackground } from "../document/text-background.ts";
+import { MIN_UNDERLAY_OPACITY, clampUnderlayOpacity, underlayDisplayOf, type UnderlayTone } from "../document/underlay-display.ts";
+import { panelAction, ppKit } from "./selection-panel.ts";
+
+/**
+ * The right panel's Underlay section (nothing picked) and the Background row on
+ * a Text box or Callout. Display is two words, Faded and Colour, on Rayon's
+ * segmented toggle; Opacity is a slider with its percent beside it. The slider
+ * previews on the desk while it moves and writes one undo step when let go.
+ */
+
+const TONES: readonly { value: UnderlayTone; label: string; tip: string }[] = [
+  { value: "faded", label: "Faded", tip: "Grey, for line drawings, so your work reads in front" },
+  { value: "colour", label: "Colour", tip: "True colour, for an aerial or a coloured plan" },
+];
+
+function percent(opacity: number): string {
+  return `${Math.round(opacity * 100)}%`;
+}
+
+export function underlaySectionHtml(sheet: Sheet): string {
+  const underlay = sheet.viewport.underlay;
+  if (!underlay) {
+    return "";
+  }
+  const source = underlay.source;
+  const file = source.kind === "pdf" ? `${source.fileName}, page ${source.page}` : source.fileName;
+  const display = underlayDisplayOf(underlay);
+  const off = ppKit.canEdit() ? "" : "disabled";
+  const tones = TONES.map(
+    (tone) =>
+      `<button type="button" class="seg-item" data-underlay-tone="${tone.value}" aria-pressed="${display.tone === tone.value}" title="${ppKit.esc(tone.tip)}" ${off}>${tone.label}</button>`,
+  ).join("");
+  const value = Math.round(display.opacity * 100);
+  const slider = `<div class="pp-slider">
+      <input type="range" min="${Math.round(MIN_UNDERLAY_OPACITY * 100)}" max="100" step="5" value="${value}" data-underlay-opacity aria-label="Underlay opacity" aria-valuetext="${percent(display.opacity)}" style="--fill-pct:${value}%" ${off} />
+      <output class="pp-slider-value num" data-underlay-opacity-value>${percent(display.opacity)}</output>
+    </div>`;
+  const rows = `
+    ${ppKit.row("File", `<span class="pp-static pp-ellipsis" title="${ppKit.esc(file)}">${ppKit.esc(file)}</span>`)}
+    ${ppKit.row("Display", `<div class="seg pp-seg" role="group" aria-label="Underlay display">${tones}</div>`)}
+    ${ppKit.row("Opacity", slider)}`;
+  installUnderlayPanelListeners();
+  return ppKit.section("underlay", "Underlay", rows);
+}
+
+/** Background on picked Text boxes and Callouts, or "" when none is picked. */
+export function textBackgroundRowHtml(shapes: readonly Shape[]): string {
+  const texts = shapes.filter((shape) => shape.geom.kind === "text" || shape.geom.kind === "callout");
+  if (texts.length === 0) {
+    return "";
+  }
+  const values = new Set(texts.map((shape) => (shape.geom.kind === "text" || shape.geom.kind === "callout" ? textBackgroundOf(shape.geom) : "border")));
+  const mixed = values.size > 1;
+  const now = [...values][0];
+  const blank = mixed ? [{ value: "", label: "Mixed", on: true }] : [];
+  const options = [...blank, ...TEXT_BACKGROUNDS.map((item) => ({ value: item.value, label: item.label, on: !mixed && item.value === now }))];
+  const ids = ppKit.esc(texts.map((shape) => shape.id).join(","));
+  const off = ppKit.canEdit() ? "" : "disabled";
+  installUnderlayPanelListeners();
+  return ppKit.row("Background", ppKit.selectBox(`data-text-bg="${ids}" ${off}`, options, "Text background"));
+}
+
+function sheetId(): string {
+  return (document.querySelector("[data-desk]") as HTMLElement | null)?.dataset.sheetId ?? "";
+}
+
+function send(action: PlotAction, done: string): void {
+  panelAction.peek()?.(action, done);
+}
+
+function onClick(event: MouseEvent): void {
+  const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-underlay-tone]") : null;
+  const tone = button?.dataset.underlayTone;
+  if (!button || button.disabled || (tone !== "faded" && tone !== "colour") || button.getAttribute("aria-pressed") === "true") {
+    return;
+  }
+  send({ type: "setUnderlayDisplay", sheetId: sheetId(), display: { tone } }, tone === "colour" ? "Underlay in colour" : "Underlay faded");
+}
+
+/** While the slider moves, the desk shows the new opacity without a repaint. */
+function onInput(event: Event): void {
+  const field = event.target;
+  if (!(field instanceof HTMLInputElement) || field.dataset.underlayOpacity === undefined) {
+    return;
+  }
+  const opacity = clampUnderlayOpacity(Number(field.value) / 100);
+  field.style.setProperty("--fill-pct", `${field.value}%`);
+  field.setAttribute("aria-valuetext", percent(opacity));
+  const out = field.parentElement?.querySelector("[data-underlay-opacity-value]");
+  if (out) {
+    out.textContent = percent(opacity);
+  }
+  const graphic = document.querySelector<HTMLElement>("[data-underlay]");
+  if (graphic) {
+    graphic.style.opacity = opacity >= 1 ? "" : String(opacity);
+  }
+}
+
+let opacityTimer = 0;
+
+function commitOpacity(field: HTMLInputElement): void {
+  const opacity = clampUnderlayOpacity(Number(field.value) / 100);
+  const was = clampUnderlayOpacity(Number(field.getAttribute("value")) / 100);
+  if (opacity === was) {
+    return;
+  }
+  const refocus = document.activeElement === field;
+  send({ type: "setUnderlayDisplay", sheetId: sheetId(), display: { opacity } }, `Underlay at ${percent(opacity)}`);
+  if (refocus) {
+    document.querySelector<HTMLInputElement>("[data-underlay-opacity]")?.focus({ preventScroll: true });
+  }
+}
+
+function onChange(event: Event): void {
+  const field = event.target;
+  if (field instanceof HTMLInputElement && field.dataset.underlayOpacity !== undefined) {
+    // Arrow keys fire `change` on every step. Wait for him to stop, so ten
+    // presses are one undo step and the panel does not repaint under him.
+    window.clearTimeout(opacityTimer);
+    opacityTimer = window.setTimeout(() => commitOpacity(field), 350);
+    return;
+  }
+  if (field instanceof HTMLSelectElement && field.dataset.textBg !== undefined) {
+    const background = parseTextBackground(field.value);
+    const shapeIds = field.dataset.textBg.split(",").filter(Boolean);
+    if (background && shapeIds.length > 0) {
+      send({ type: "setTextBackground", sheetId: sheetId(), shapeIds, background }, "Background changed");
+    }
+  }
+}
+
+function installUnderlayPanelListeners(): void {
+  const marks = globalThis as unknown as Record<string, boolean>;
+  if (typeof document === "undefined" || marks.__plotUnderlayPanel) {
+    return;
+  }
+  marks.__plotUnderlayPanel = true;
+  document.addEventListener("click", onClick);
+  document.addEventListener("input", onInput);
+  document.addEventListener("change", onChange);
+}

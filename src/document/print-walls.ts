@@ -1,4 +1,5 @@
 import type { PathSegmentIn, PdfPageBuilder } from "./pdf-write.ts";
+import { HALO_COLOR } from "./halo.ts";
 import type { Point } from "./geom.ts";
 import { arcSegments } from "./print-shape-geometry.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
@@ -69,9 +70,9 @@ export function drawWallScene(page: PdfPageBuilder, sheet: Sheet, scene: WallSce
     const nameW = boldWidthIn(zone.name, ZONE_NAME_PT);
     const areaW = regularWidthIn(zone.area, ZONE_AREA_PT);
     if (zone.name) {
-      page.textIn({ xIn: at.xIn - nameW / 2, yIn: at.yIn - ZONE_LINE_IN / 2 + 0.03, text: zone.name, sizePt: ZONE_NAME_PT, font: "F2", color: zone.color });
+      page.haloTextIn({ xIn: at.xIn - nameW / 2, yIn: at.yIn - ZONE_LINE_IN / 2 + 0.03, text: zone.name, sizePt: ZONE_NAME_PT, font: "F2", color: zone.color, halo: HALO_COLOR });
     }
-    page.textIn({ xIn: at.xIn - areaW / 2, yIn: at.yIn + (zone.name ? ZONE_LINE_IN / 2 + 0.03 : 0.04), text: zone.area, sizePt: ZONE_AREA_PT, font: "F1", color: zone.color });
+    page.haloTextIn({ xIn: at.xIn - areaW / 2, yIn: at.yIn + (zone.name ? ZONE_LINE_IN / 2 + 0.03 : 0.04), text: zone.area, sizePt: ZONE_AREA_PT, font: "F1", color: zone.color, halo: HALO_COLOR });
   }
   page.restore();
 }

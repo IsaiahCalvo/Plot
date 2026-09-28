@@ -38,6 +38,45 @@
   color: var(--accent);
 }
 
+/* Over a Colour Underlay each Device sits on a white plate a little larger
+   than its glyph (DEVICE_PLATE_PAD_IN), so a camera reads on a dark roof. The
+   PDF prints the same plate (print-devices.ts). */
+.device-layer.is-cased .device-mark {
+  isolation: isolate;
+}
+
+.device-layer.is-cased .device-mark::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--plate-pad, 3px) * -1);
+  z-index: -1;
+  border-radius: 22%;
+  background: #fff;
+}
+
+/* The white casing under every drawn line over a Colour Underlay
+   (draw-ui.ts shapeCasingsSvg): solid, round, wider than the ink. */
+.plan-casing {
+  pointer-events: none;
+}
+
+.plan-casing [stroke="transparent"] {
+  display: none;
+}
+
+.plan-casing .shape-stroke,
+.plan-casing .shape-head {
+  stroke: #fff;
+  stroke-width: var(--cw);
+  stroke-dasharray: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.plan-casing .shape-head:not([fill="none"]) {
+  fill: #fff;
+}
+
 .device-mark .figure-svg {
   width: 100%;
   height: 100%;
@@ -349,15 +388,28 @@
   pointer-events: none;
 }
 
+/* A Text box or Callout's words on their Background (text-background.ts):
+   White and White with border are a solid white knockout, so the words read
+   on a dark aerial exactly as the PDF prints them; None drops the box and
+   gives the letters a white halo instead, the way a Device tag wears one. */
 .shape-text {
   position: absolute;
   box-sizing: border-box;
   padding: 4px 5px;
   overflow: hidden;
   pointer-events: auto;
-  background: rgba(251, 250, 247, 0.94);
+  background: #fff;
   color: #16324f;
   font: 700 13px/1.25 "Segoe UI", system-ui, sans-serif;
+}
+
+.shape-text[data-bg="none"] {
+  background: transparent;
+}
+
+.shape-text[data-bg="none"] .shape-text-body {
+  -webkit-text-stroke: 0.4em #fff;
+  paint-order: stroke fill;
 }
 
 .shape-text-body {
@@ -802,8 +854,14 @@
   overflow: visible;
 }
 
+/* A white edge round the triangle and a halo under the number, so a Marker
+   reads over plan lines and on a dark aerial; print-markers.ts matches. */
 .marker-triangle {
   fill: #16324f;
+  stroke: #fff;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 
 .marker-puff {
@@ -815,6 +873,10 @@
 
 .marker-number {
   fill: #16324f;
+  stroke: #fff;
+  stroke-width: 4.4px;
+  stroke-linejoin: round;
+  paint-order: stroke;
   font: 700 11px "Segoe UI", system-ui, sans-serif;
   transform-origin: 30px 22px;
   transform: scale(calc(1 / var(--desk-zoom, 1)));

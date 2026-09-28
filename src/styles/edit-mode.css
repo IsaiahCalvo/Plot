@@ -1,7 +1,8 @@
 /* Rayon's edit mode (docs/research/rayon-live-study.md, "Edit bar"): a blue
    518 x 36 bar reading "Editing Title block" with a white Done, 10px above the
-   dock; a 3px blue frame round the canvas; the rest of the page dimmed behind a
-   dashed border. src/sheet/edit-mode.ts paints all three. */
+   dock. No frame round the whole desk: only the thing being edited turns blue,
+   the Viewport's own border (desk.css .viewport-edge) or a border round the
+   title strip with the rest of the page dimmed. src/sheet/edit-mode.ts. */
 
 .edit-crumbs {
   display: flex;
@@ -58,14 +59,6 @@
   opacity: 1;
 }
 
-.edit-frame {
-  position: absolute;
-  inset: 0;
-  z-index: 45;
-  box-shadow: inset 0 0 0 3px var(--accent);
-  pointer-events: none;
-}
-
 .tb-dim {
   position: absolute;
   left: 0;
@@ -81,11 +74,11 @@
   fill-opacity: 0.62;
 }
 
+/* The same 2 screen px blue as the Viewport's border in Viewport mode. */
 .tb-dim-edge {
   fill: none;
   stroke: var(--accent);
-  stroke-width: calc(1.5px / var(--desk-zoom, 1));
-  stroke-dasharray: calc(6px / var(--desk-zoom, 1)) calc(4px / var(--desk-zoom, 1));
+  stroke-width: calc(2px / var(--desk-zoom, 1));
 }
 
 .is-phone .edit-crumbs {

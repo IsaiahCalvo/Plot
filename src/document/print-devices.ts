@@ -1,4 +1,6 @@
 import { placeTags, tagPxFor, type PaperTag } from "../sheet/device-tags.ts";
+import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "./underlay-display.ts";
+import { roundedBoxPath } from "./print-shapes.ts";
 import { findBlock, placedDevicesOnSheet, type Device, type Stencil } from "./device.ts";
 import { isLayerHidden } from "./layers.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
@@ -131,6 +133,16 @@ export function drawDevices(page: PdfPageBuilder, document: { stencil: Stencil; 
   const devices = placedDevicesOnSheet(document.devices, sheet.id).filter(
     (device): device is Placed => device.placement.kind === "placed" && !isLayerHidden(sheet.layerStates, device.layerId),
   );
+  if (planNeedsCasing(sheet)) {
+    // `.device-layer.is-cased`: a white plate under each glyph over a Colour Underlay.
+    page.fillRgb("#ffffff");
+    for (const device of devices) {
+      const p = device.placement;
+      const pad = DEVICE_PLATE_PAD_IN;
+      const box = { x: view.x + p.xIn - p.widthIn / 2 - pad, y: view.y + p.yIn - p.heightIn / 2 - pad, w: p.widthIn + pad * 2, h: p.heightIn + pad * 2 };
+      roundedBoxPath(page, box, Math.min(box.w, box.h) * 0.22, "f");
+    }
+  }
   for (const device of devices) {
     const block = findBlock(document.stencil, device.blockId);
     const p = device.placement;

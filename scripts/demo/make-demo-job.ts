@@ -1,11 +1,13 @@
 // Builds the job the hosted demo opens with: sheet B1 with the dummy floor plan
 // as its Underlay, calibrated from the plan's 120'-0" top wall, and a handful of
-// Devices so there is something to select straight away.
+// Devices so there is something to select straight away. Sheet B2 is a site
+// plan on a made-up aerial photo (make-aerial.mjs) shown in Colour, with
+// cameras, a conduit run, a text box and a callout on the dark roof and asphalt.
 import { readFileSync, writeFileSync } from "node:fs";
 import { applyAction, createProject, preparePlotForSave } from "../../src/document/index.ts";
 
-const [pdfPath, outPath] = process.argv.slice(2);
-if (!pdfPath || !outPath) throw new Error("usage: make-demo-job.ts <floor-plan.pdf> <out.json>");
+const [pdfPath, outPath, aerialPath = "scripts/demo/demo-aerial.png"] = process.argv.slice(2);
+if (!pdfPath || !outPath) throw new Error("usage: make-demo-job.ts <floor-plan.pdf> <out.json> [aerial.png]");
 const bytes = readFileSync(pdfPath);
 
 let document = applyAction({ document: createProject({ name: "Demo Office" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
@@ -40,6 +42,44 @@ const devices: Array<[string, number, number]> = [
 for (const [blockId, x, y] of devices) {
   document = applyAction({ document, action: { type: "dropDevice", sheetId: "B1", blockId, ...at(x, y) } });
 }
+
+// B2: the site. The aerial is 1200 x 800 px at a quarter foot a pixel.
+const aerial = readFileSync(aerialPath);
+document = applyAction({ document, action: { type: "createSheet", section: "B", name: "Site Plan", buildingFloor: 1 } });
+document = applyAction({
+  document,
+  action: {
+    type: "placeUnderlay", sheetId: "B2", fileName: "Site aerial.png", mimeType: "image/png",
+    bytesBase64: aerial.toString("base64"), page: 1, pageCount: 1, sourceWidth: 1200, sourceHeight: 800, tone: "colour",
+  },
+});
+const site = document.sections.find((s) => s.letter === "B")!.sheets.find((s) => s.id === "B2")!;
+const sp = site.viewport.underlay!.placement;
+const q = sp.widthIn / 1200;
+const px = (x: number, y: number) => ({ xIn: sp.xIn + x * q, yIn: sp.yIn + y * q });
+document = applyAction({
+  document,
+  action: { type: "calibrateDrawingScale", sheetId: "B2", a: px(140, 140), b: px(540, 140), length: "100'", apply: { kind: "thisPage" } },
+});
+const siteDevices: Array<[string, number, number]> = [
+  ["block-c", 150, 150], ["block-c", 530, 150], ["block-c", 150, 590], ["block-c", 350, 590],
+  ["block-c", 640, 330], ["block-c", 1140, 330], ["block-c", 795, 660],
+  ["block-cr", 548, 386], ["block-dc", 548, 368], ["block-wap", 330, 300],
+];
+for (const [blockId, x, y] of siteDevices) {
+  document = applyAction({ document, action: { type: "dropDevice", sheetId: "B2", blockId, ...px(x, y) } });
+}
+const conduit = { weightIn: 0.02, dash: [0.08, 0.05], color: "#16324f" };
+document = applyAction({ document, action: { type: "drawPolyline", sheetId: "B2", points: [px(540, 386), px(640, 386), px(640, 330)], stroke: conduit } });
+document = applyAction({ document, action: { type: "drawLine", sheetId: "B2", a: px(640, 386), b: px(1140, 386), stroke: conduit } });
+document = applyAction({
+  document,
+  action: { type: "drawText", sheetId: "B2", origin: px(215, 350), widthIn: 3.1, heightIn: 0.42, text: "Roof cameras mount on the parapet.\nConduit runs under the lot." },
+});
+document = applyAction({
+  document,
+  action: { type: "drawCallout", sheetId: "B2", tip: px(560, 386), origin: px(600, 510), widthIn: 3.3, heightIn: 0.26, text: "Main entrance: card reader and door contact" },
+});
 document = applyAction({ document, action: { type: "clearSelection" } });
 
 writeFileSync(outPath, JSON.stringify(preparePlotForSave(document)));

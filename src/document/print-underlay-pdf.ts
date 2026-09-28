@@ -1,12 +1,14 @@
 import { PDFDict, PDFDocument, PDFName, PDFRef } from "pdf-lib";
 import { decodeUnderlayBytes, type Underlay } from "./underlay.ts";
 import { ARCH_D_HEIGHT_PT, n, PT_PER_IN, type PdfPageBuilder } from "./pdf-write.ts";
+import { FADED_DISPLAY, type UnderlayDisplay } from "./underlay-display.ts";
 
 /**
  * A PDF Underlay printed as vector artwork. pdf-lib (MIT) copies the placed
  * page into a Form XObject; the Issue page draws it with `Do` under the
- * Shapes, Devices and Notes, clipped to the Viewport, then tones it to
- * Underlay Grey with two blend fills (see `drawPdfUnderlay`).
+ * Shapes, Devices and Notes, clipped to the Viewport, then, when the Underlay
+ * is Faded, tones it to Underlay Grey with two blend fills (see
+ * `drawPdfUnderlay`). Colour prints the page as drawn.
  */
 
 export type PdfUnderlaySource = {
@@ -135,7 +137,13 @@ export function underlayFormMatrix(source: PdfUnderlaySource, place: RectIn): nu
  * and a Screen blend lifts black to Underlay Grey. Both only touch the page
  * box inside the Viewport, where the paper under the plan is white.
  */
-export function drawPdfUnderlay(page: PdfPageBuilder, source: PdfUnderlaySource, view: RectIn, place: RectIn): PdfUnderlayUse {
+export function drawPdfUnderlay(
+  page: PdfPageBuilder,
+  source: PdfUnderlaySource,
+  view: RectIn,
+  place: RectIn,
+  display: UnderlayDisplay = FADED_DISPLAY,
+): PdfUnderlayUse {
   // Six decimals: a plan 3,000 pt wide scaled by 0.776 would drift half a
   // point across the sheet at the three decimals the rest of the page uses.
   const matrix = underlayFormMatrix(source, place).map((value) => fine(value)).join(" ");
@@ -151,14 +159,19 @@ export function drawPdfUnderlay(page: PdfPageBuilder, source: PdfUnderlaySource,
       "0 Tc 0 Tw 100 Tz 0 TL 0 Tr 0 Ts",
       `/${UNDERLAY_FORM_NAME} Do`,
       "Q",
-      "q",
-      `${rePt(view)} W n`,
-      `${rePt(place)} W n`,
-      `/${SAT_GS} gs 0.5 0.5 0.5 rg`,
-      `${rePt(place)} f`,
-      `/${SCREEN_GS} gs ${r} ${g} ${b} rg`,
-      `${rePt(place)} f`,
-      "Q",
+      // Colour shows the page as drawn; Faded tones it to Underlay Grey.
+      ...(display.tone === "colour"
+        ? []
+        : [
+            "q",
+            `${rePt(view)} W n`,
+            `${rePt(place)} W n`,
+            `/${SAT_GS} gs 0.5 0.5 0.5 rg`,
+            `${rePt(place)} f`,
+            `/${SCREEN_GS} gs ${r} ${g} ${b} rg`,
+            `${rePt(place)} f`,
+            "Q",
+          ]),
     ].join("\n"),
   );
   return { name: UNDERLAY_FORM_NAME, source };

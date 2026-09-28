@@ -1,5 +1,6 @@
 import { classifyUnderlay, encodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
 import { pdfjs } from "./pdfjs.ts";
+import { suggestUnderlayTone } from "../document/underlay-display.ts";
 
 export async function inspectUnderlayFile(file: File): Promise<PlaceUnderlayInput> {
   if (file.size === 0) {
@@ -62,6 +63,7 @@ export async function inspectImageBytes(input: {
       const bitmap = await createImageBitmap(blob);
       const width = bitmap.width;
       const height = bitmap.height;
+      const tone = suggestUnderlayTone("image", samplePixels(bitmap));
       bitmap.close();
       if (width <= 0 || height <= 0) {
         throw new Error("That image could not be read");
@@ -73,6 +75,7 @@ export async function inspectImageBytes(input: {
         page: 1,
         sourceWidth: width,
         sourceHeight: height,
+        tone,
       };
     } catch (error) {
       if (error instanceof Error && error.message === "That image could not be read") {
@@ -89,6 +92,25 @@ export async function inspectImageBytes(input: {
     sourceWidth: size.width,
     sourceHeight: size.height,
   };
+}
+
+/**
+ * A 48 px thumbnail's pixels, so a scanned plan starts Faded and a photo starts
+ * in Colour. Undefined where no canvas is available; the tone then goes by kind.
+ */
+function samplePixels(bitmap: ImageBitmap): Uint8ClampedArray | undefined {
+  try {
+    const side = 48;
+    const canvas = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(side, side) : null;
+    const context = canvas?.getContext("2d");
+    if (!context) {
+      return undefined;
+    }
+    context.drawImage(bitmap, 0, 0, side, side);
+    return context.getImageData(0, 0, side, side).data;
+  } catch {
+    return undefined;
+  }
 }
 
 function imageSizeFromElement(blob: Blob): Promise<{ width: number; height: number }> {
