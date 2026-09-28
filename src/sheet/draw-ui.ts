@@ -339,8 +339,9 @@ export function commitTypedSpan(distanceIn: number, angleDeg: number | null): Dr
 /**
  * A Wall run keeps going: a typed length adds the next corner from the last
  * one, the way Rayon's Wall does, and the run stays open for the next length.
- * With no typed angle the direction is the pointer's, squared to the nearest
- * 15 degrees, because walls meet square far more often than not. Typing the
+ * With no typed angle the direction is the pointer's: square when it is within
+ * 15 degrees of square, else the nearest 15 degrees, because walls meet square
+ * far more often than not. Typing the
  * run back onto its first corner closes the room.
  */
 function typedWallCorner(live: DrawSession, distanceIn: number, angleDeg: number | null): DrawCommit | null {
@@ -350,8 +351,10 @@ function typedWallCorner(live: DrawSession, distanceIn: number, angleDeg: number
   if (angleDeg != null && !Number.isNaN(angleDeg)) {
     rad = (angleDeg * Math.PI) / 180;
   } else if (cursor && !samePoint(cursor, origin)) {
+    const raw = Math.atan2(-(cursor.yIn - origin.yIn), cursor.xIn - origin.xIn);
+    const square = Math.round(raw / (Math.PI / 2)) * (Math.PI / 2);
     const step = (15 * Math.PI) / 180;
-    rad = Math.round(Math.atan2(-(cursor.yIn - origin.yIn), cursor.xIn - origin.xIn) / step) * step;
+    rad = Math.abs(raw - square) <= step ? square : Math.round(raw / step) * step;
   } else {
     rad = 0;
   }

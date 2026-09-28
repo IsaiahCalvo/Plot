@@ -109,6 +109,19 @@ describe("Openings", () => {
     expect(() => apply(doc, { type: "editWalls", sheetId: S, edit: { op: "deleteOpening", shapeId: walls(doc)[0]!.id, openingId: "d1" } })).toThrow(/locked/);
   });
 
+  it("keeps its doors when the wall is turned, mirrored or copied", () => {
+    const doc = withDoor();
+    const north = walls(doc)[0]!;
+    const turned = apply(doc, { type: "rotateShape", sheetId: S, shapeId: north.id, deg: 90 });
+    expect(walls(turned)[0]!.geom.openings[0]).toMatchObject({ id: "d1", offsetIn: 4, widthIn: 1 });
+    const mirrored = apply(doc, { type: "mirrorShape", sheetId: S, shapeId: north.id, a: P(0, 5), b: P(20, 5) });
+    expect(walls(mirrored)[0]!.geom.a.yIn).toBeCloseTo(8, 6);
+    expect(walls(mirrored)[0]!.geom.openings).toHaveLength(1);
+    const copied = apply(doc, { type: "copyShape", sheetId: S, shapeId: north.id, dxIn: 0, dyIn: 3 });
+    expect(walls(copied)).toHaveLength(5);
+    expect(walls(copied)[4]!.geom.openings[0]!.offsetIn).toBe(4);
+  });
+
   it("round-trips walls, openings and zones through the .plt", () => {
     const doc = apply(withDoor(), { type: "drawZone", sheetId: S, at: P(5, 5), name: "Lobby" });
     const back = parsePlot(serializePlot(doc));
