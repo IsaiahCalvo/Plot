@@ -1,0 +1,22 @@
+/* Library symbols on the sheet (src/sheet/symbol-svg.ts). The ink is paper
+   drawing; hover and selection turn it the interface blue, as a Shape does. */
+
+.symbol-ink {
+  pointer-events: none;
+}
+
+.desk[data-tool="select"] .shape-mark:hover .symbol-line[stroke]:not([stroke="none"]),
+.shape-mark.is-prehover .symbol-line[stroke]:not([stroke="none"]),
+.shape-mark.is-selected .symbol-line[stroke]:not([stroke="none"]) {
+  stroke: var(--select);
+}
+
+.desk[data-tool="select"] .shape-mark:hover .symbol-line.is-ink,
+.shape-mark.is-prehover .symbol-line.is-ink,
+.shape-mark.is-selected .symbol-line.is-ink {
+  fill: var(--select);
+}
+
+.symbol-hit {
+  pointer-events: all;
+}

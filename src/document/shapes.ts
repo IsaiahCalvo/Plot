@@ -20,6 +20,7 @@ import {
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import { mapWallGeom, parseWallGeom, setWallEnd, type WallGeom } from "./walls.ts";
 import { parseZoneGeom, type ZoneGeom } from "./zones.ts";
+import { distanceToSymbol, mapSymbolGeom, parseSymbolGeom, symbolContainsPoint, symbolCorners, type SymbolGeom } from "./symbols.ts";
 
 export type { Cubic } from "./ink.ts";
 
@@ -150,7 +151,8 @@ export type ShapeGeom =
   | CalloutGeom
   | DimensionGeom
   | WallGeom
-  | ZoneGeom;
+  | ZoneGeom
+  | SymbolGeom;
 
 export type Shape = {
   readonly id: string;
@@ -264,6 +266,8 @@ export function geomPoints(geom: ShapeGeom): Point[] {
       return [geom.a, geom.b];
     case "zone":
       return [...geom.points];
+    case "symbol":
+      return symbolCorners(geom);
     case "callout":
       return [
         geom.tip,
@@ -280,8 +284,9 @@ export function geomSegments(geom: ShapeGeom): [Point, Point][] {
   if (geom.kind === "wall") {
     return [[geom.a, geom.b]];
   }
-  if (geom.kind === "zone") {
-    return geom.points.map((point, index): [Point, Point] => [point, geom.points[(index + 1) % geom.points.length]!]);
+  if (geom.kind === "zone" || geom.kind === "symbol") {
+    const ring = geom.kind === "zone" ? geom.points : symbolCorners(geom);
+    return ring.map((point, index): [Point, Point] => [point, ring[(index + 1) % ring.length]!]);
   }
   if (geom.kind === "line" || geom.kind === "arrow") {
     return geom.mid ? [[geom.a, geom.mid], [geom.mid, geom.b]] : [[geom.a, geom.b]];
@@ -391,7 +396,7 @@ export function isClosedGeom(geom: ShapeGeom): boolean {
   if (geom.kind === "polyline") {
     return geom.closed;
   }
-  return geom.kind === "rectangle" || geom.kind === "circle" || geom.kind === "cloud" || geom.kind === "text" || geom.kind === "callout" || geom.kind === "zone";
+  return geom.kind === "rectangle" || geom.kind === "circle" || geom.kind === "cloud" || geom.kind === "text" || geom.kind === "callout" || geom.kind === "zone" || geom.kind === "symbol";
 }
 
 /**
@@ -407,6 +412,9 @@ export function geomContainsPoint(geom: ShapeGeom, point: Point): boolean {
   }
   if (geom.kind === "zone") {
     return pointInsidePolygon(point, geom.points);
+  }
+  if (geom.kind === "symbol") {
+    return symbolContainsPoint(geom, point);
   }
   if (!isClosedGeom(geom)) {
     return false;
@@ -507,6 +515,9 @@ export function distanceToShape(point: Point, shape: Shape): number {
     // A Zone is its floor. Its edge is the Walls' inside face, which belongs to the Walls.
     return pointInsidePolygon(point, geom.points) ? 0 : Number.POSITIVE_INFINITY;
   }
+  if (geom.kind === "symbol") {
+    return distanceToSymbol(point, geom);
+  }
   if (geom.kind === "wall") {
     // The whole thickness is the wall, not only its centre line.
     return Math.max(0, projectDistance(point, geom.a, geom.b) - geom.thicknessIn / 2);
@@ -555,7 +566,7 @@ export function scaleShape(shape: Shape, ratio: number): Shape {
   const box = geomBox(shape.geom);
   const origin = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 };
   const geom = shape.geom;
-  if (geom.kind === "wall" || geom.kind === "zone") {
+  if (geom.kind === "wall" || geom.kind === "zone" || geom.kind === "symbol") {
     return scaleShapeAbout(shape, ratio, origin);
   }
   if (geom.kind === "line" || geom.kind === "arrow") {
@@ -650,6 +661,9 @@ function mapGeom(geom: ShapeGeom, map: (point: Point) => Point, scaleLength: (le
   }
   if (geom.kind === "zone") {
     return { ...geom, points: geom.points.map(map) };
+  }
+  if (geom.kind === "symbol") {
+    return mapSymbolGeom(geom, map);
   }
   if (geom.kind === "line") {
     return { ...geom, a: map(geom.a), b: map(geom.b), mid: geom.mid ? map(geom.mid) : null };
@@ -1134,6 +1148,9 @@ function parseGeom(value: unknown): ShapeGeom {
   }
   if (value.kind === "zone") {
     return parseZoneGeom(value);
+  }
+  if (value.kind === "symbol") {
+    return parseSymbolGeom(value);
   }
   if (value.kind === "text" || value.kind === "callout") {
     const origin = requirePoint(value.origin, value.kind === "text" ? "Text box" : "Callout box");

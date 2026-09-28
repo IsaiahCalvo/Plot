@@ -14,6 +14,7 @@ import {
 } from "./print-text.ts";
 import type { Shape } from "./shapes.ts";
 import { drawWallScene } from "./print-walls.ts";
+import { drawSymbol } from "./print-symbols.ts";
 
 /** `.viewport-hit` clips with `border-radius: 0.42in` (src/styles/desk.css). */
 export const VIEWPORT_CLIP_RADIUS_IN = 0.42;
@@ -116,6 +117,10 @@ export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "st
     drawWallScene(page, sheet);
     page.roundStroke();
     for (const shape of shapes) {
+      if (shape.geom.kind === "symbol") {
+        drawSymbol(page, shape, o);
+        continue;
+      }
       page.strokeRgb(shape.stroke.color).lineWidthIn(shape.stroke.weightIn);
       for (const path of shapePrintPaths(shape)) {
         paintPath(page, path, shape, o);
