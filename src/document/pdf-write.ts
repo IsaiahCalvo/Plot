@@ -15,6 +15,8 @@ export type PdfImage = {
   readonly height: number;
   readonly bytes: Uint8Array;
   readonly filter: "DCTDecode" | "FlateDecode";
+  /** A PDF `/Decode` array: per channel, the output at sample 0 and at sample 1. */
+  readonly decode?: readonly number[];
 };
 
 export type PdfPageContent = {
@@ -212,6 +214,7 @@ export class PdfPageBuilder {
     heightPx: number;
     bytes: Uint8Array;
     filter: "DCTDecode" | "FlateDecode";
+    decode?: readonly number[];
   }): this {
     this.imageIndex += 1;
     const name = `Im${this.imageIndex}`;
@@ -221,6 +224,7 @@ export class PdfPageBuilder {
       height: input.heightPx,
       bytes: input.bytes,
       filter: input.filter,
+      ...(input.decode ? { decode: input.decode } : {}),
     });
     const origin = pageToPdf(input.xIn, input.yIn + input.hIn);
     this.chunks.push(
@@ -421,7 +425,7 @@ export function writeArchDPdf(pages: readonly PdfPageContent[]): Uint8Array {
       const stream = `\nstream\n`;
       const end = `\nendstream`;
       const dict = ascii(
-        `<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /${image.filter} /Length ${image.bytes.length} >>${stream}`,
+        `<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceRGB /BitsPerComponent 8${image.decode ? ` /Decode [${image.decode.map((value) => n(value)).join(" ")}]` : ""} /Filter /${image.filter} /Length ${image.bytes.length} >>${stream}`,
       );
       return add(concat([dict, image.bytes, ascii(end)]));
     });

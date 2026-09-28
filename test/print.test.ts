@@ -116,6 +116,8 @@ describe("Issue one Arch D PDF", () => {
     expect(inspection.text[0]).toContain("Arch D");
     expect(inspection.text[0]).toContain("C-1-01");
     expect(inspection.hasImage[0]).toBe(true);
+    // The Underlay prints in Underlay Grey: black lands on #7B8290 at 55%.
+    expect(Buffer.from(readFileSync(filePath)).toString("latin1")).toMatch(/\/Decode \[0\.7\d* 1 0\.7\d* 1 0\.7\d* 1\]/);
     expect(inspection.text[0]).toMatch(/Viewport|earth\.png|Underlay|C-1-01/);
     expect(inspection.text[1]).toContain("Patching Schedule");
     expect(inspection.text[1]).toContain("2 of 2");
