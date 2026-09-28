@@ -1,11 +1,11 @@
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { Group, PickItem, PlotDocument, PlotSelection, Sheet } from "../document/model.ts";
-import { deviceBox } from "../document/shapes.ts";
+import { deviceBox, shapeBox, type Box } from "../document/shapes.ts";
 import { selectedDeviceIds, selectionItems } from "../document/select.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { PX_PER_IN } from "./camera.ts";
-import { commandPrompt, drawHint, isDrawTool, type DeskTool } from "./draw-ui.ts";
-import { boxHandles, CORNER_IDS, HANDLE_PX, handleSize } from "./handles.ts";
+import { commandPrompt, drawHint, isDrawTool, selectFrameSvg, type DeskTool } from "./draw-ui.ts";
+import { boxHandles, CORNER_IDS, HANDLE_PX, handleSize, RING_PX } from "./handles.ts";
 
 export type { DeskTool } from "./draw-ui.ts";
 
@@ -30,12 +30,20 @@ export function renderPickOverlayHtml(): string {
 
 const DEVICE_RESIZE: Readonly<Record<string, string>> = { tl: "nw", tr: "ne", br: "se", bl: "sw" };
 
+/**
+ * The resize layer: a lone Device's frame and four corner handles, or, when
+ * more than one thing is picked, Rayon's single box around all of it.
+ */
 export function renderResizeHandlesHtml(input: {
   document: PlotDocument;
   sheet: Sheet;
   pxPerIn: number;
   zoom?: number;
 }): string {
+  const items = selectionItems(input.document.selection);
+  if (items.length > 1) {
+    return renderSelectionBoxHtml({ ...input, items });
+  }
   const ids = selectedDeviceIds(input.document.selection);
   if (ids.length !== 1) {
     return "";
@@ -48,9 +56,9 @@ export function renderResizeHandlesHtml(input: {
     return "";
   }
   const zoom = input.zoom ?? 1;
-  const box = deviceBox(device.placement);
+  const box = paintedDeviceBox(device.placement, zoom);
   const size = handleSize(HANDLE_PX, zoom);
-  const rx = handleSize(1, zoom);
+  const ring = handleSize(RING_PX, zoom);
   const view = viewportBoxInches(input.sheet);
   const marks = boxHandles({ box, zoom, rotation: false, alwaysAll: true })
     .filter((handle) => (CORNER_IDS as readonly string[]).includes(handle.id))
@@ -58,10 +66,75 @@ export function renderResizeHandlesHtml(input: {
       const cx = handle.xIn * input.pxPerIn;
       const cy = handle.yIn * input.pxPerIn;
       const key = DEVICE_RESIZE[handle.id] ?? "se";
-      return `<rect class="handle handle-square" data-handle="${handle.id}" data-resize-handle="${key}" data-device-id="${escapeAttr(device.id)}" x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" rx="${rx}" />`;
+      return `<rect class="handle handle-square" data-handle="${handle.id}" data-resize-handle="${key}" data-device-id="${escapeAttr(device.id)}" x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${ring}" />`;
     })
     .join("");
-  return `<svg class="resize-layer" data-resize-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${marks}</svg>`;
+  return `<svg class="resize-layer" data-resize-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${selectFrameSvg(box, input.pxPerIn, zoom)}${marks}</svg>`;
+}
+
+/**
+ * The box a Device paints, in inches. The Device layer floors a mark at 11
+ * screen px so it never vanishes at Fit sheet, and the frame has to hug what
+ * he sees, not the placement's true size.
+ */
+export function paintedDeviceBox(placement: { xIn: number; yIn: number; widthIn: number; heightIn: number }, zoom: number): Box {
+  const floorIn = 11 / Math.max(zoom, 0.04) / PX_PER_IN;
+  const w = Math.max(placement.widthIn, floorIn);
+  const h = Math.max(placement.heightIn, floorIn);
+  return deviceBox({ xIn: placement.xIn, yIn: placement.yIn, widthIn: w, heightIn: h });
+}
+
+function renderSelectionBoxHtml(input: {
+  document: PlotDocument;
+  sheet: Sheet;
+  pxPerIn: number;
+  zoom?: number;
+  items: readonly PickItem[];
+}): string {
+  const zoom = input.zoom ?? 1;
+  const boxes: Box[] = [];
+  for (const item of input.items) {
+    if (item.kind === "shape") {
+      const shape = input.sheet.shapes.find((entry) => entry.id === item.id);
+      if (shape && !isLayerHidden(input.sheet.layerStates, shape.layerId)) {
+        boxes.push(shapeBox(shape));
+      }
+    } else if (item.kind === "device") {
+      const device = input.document.devices.find((entry) => entry.id === item.id);
+      if (device?.placement.kind === "placed" && device.placement.sheetId === input.sheet.id) {
+        boxes.push(paintedDeviceBox(device.placement, zoom));
+      }
+    }
+  }
+  if (boxes.length === 0) {
+    return "";
+  }
+  const x0 = Math.min(...boxes.map((box) => box.xIn));
+  const y0 = Math.min(...boxes.map((box) => box.yIn));
+  const x1 = Math.max(...boxes.map((box) => box.xIn + box.widthIn));
+  const y1 = Math.max(...boxes.map((box) => box.yIn + box.heightIn));
+  const view = viewportBoxInches(input.sheet);
+  const frame = selectFrameSvg({ xIn: x0, yIn: y0, widthIn: x1 - x0, heightIn: y1 - y0 }, input.pxPerIn, zoom);
+  return `<svg class="resize-layer" data-resize-layer data-selection-box viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${frame}</svg>`;
+}
+
+/**
+ * Rayon's live pre-highlight: while a window or crossing is being dragged,
+ * everything it would pick turns blue before he lets go.
+ */
+export function markPrehighlight(root: ParentNode, items: readonly PickItem[] | null): void {
+  root.querySelectorAll(".is-prehover").forEach((node) => node.classList.remove("is-prehover"));
+  for (const item of items ?? []) {
+    const selector =
+      item.kind === "shape"
+        ? `[data-shape-layer] [data-shape-id="${CSS.escape(item.id)}"], [data-text-shape="${CSS.escape(item.id)}"]`
+        : item.kind === "device"
+          ? `.device-mark[data-device-id="${CSS.escape(item.id)}"]`
+          : "";
+    if (selector) {
+      root.querySelectorAll(selector).forEach((node) => node.classList.add("is-prehover"));
+    }
+  }
 }
 
 export function renderDeskToolsHtml(input: {
@@ -164,6 +237,7 @@ export function paintPickOverlay(
     | { kind: "rect"; x0: number; y0: number; x1: number; y1: number }
     | { kind: "lasso"; points: { xIn: number; yIn: number }[] }
     | null,
+  zoom = 1,
 ): void {
   const view = viewportBoxInches(sheet);
   overlay.setAttribute("viewBox", `0 0 ${view.w * PX_PER_IN} ${view.h * PX_PER_IN}`);
@@ -172,16 +246,24 @@ export function paintPickOverlay(
     return;
   }
   if (draft.kind === "rect") {
+    // Rayon: left to right is a window with a solid 1 px border, right to left
+    // is a crossing with a dotted one. Same pale blue fill for both. The line
+    // and its dots are screen pixels, whatever the zoom.
     const x = Math.min(draft.x0, draft.x1) * PX_PER_IN;
     const y = Math.min(draft.y0, draft.y1) * PX_PER_IN;
     const w = Math.abs(draft.x1 - draft.x0) * PX_PER_IN;
     const h = Math.abs(draft.y1 - draft.y0) * PX_PER_IN;
     const crossing = draft.x1 < draft.x0;
+    const one = handleSize(1, zoom);
     const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
     rect.setAttribute("x", String(x));
     rect.setAttribute("y", String(y));
-    rect.setAttribute("width", String(Math.max(w, 1)));
-    rect.setAttribute("height", String(Math.max(h, 1)));
+    rect.setAttribute("width", String(Math.max(w, one)));
+    rect.setAttribute("height", String(Math.max(h, one)));
+    rect.setAttribute("stroke-width", String(one));
+    if (crossing) {
+      rect.setAttribute("stroke-dasharray", `${one * 2} ${one * 2}`);
+    }
     rect.setAttribute("class", crossing ? "pick-rect is-crossing" : "pick-rect is-window");
     overlay.append(rect);
     return;

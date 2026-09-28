@@ -11,14 +11,23 @@ import type { Box, Shape } from "../document/shapes.ts";
  * applying it here as well shrank Fit-sheet corners to 3 px (audit A-1).
  */
 
-/** Screen-pixel sizes, spec 5.2. Squares, except the one circle that rotates. */
-export const HANDLE_PX = 7;
-export const ENDPOINT_PX = 11;
-export const SECONDARY_PX = 8;
+/**
+ * Screen-pixel sizes. Version 3 takes Rayon's measured handle: an 8 x 8 white
+ * square with a 1 px blue border at every corner of the box, and a line gets
+ * the same square on its two ends only (rayon-live-study.md section 6). Rayon
+ * has no edge bars and no rotate arm; turning is a zone just outside a corner.
+ */
+export const HANDLE_PX = 8;
+export const ENDPOINT_PX = 8;
+export const SECONDARY_PX = 7;
 export const EDGE_BAR_PX = { length: 24, thickness: 6 };
 export const ROTATE_R_PX = 5.5;
-export const RING_PX = 1.5;
+export const RING_PX = 1;
 export const HANDLE_GAP_PX = 4;
+
+/** The invisible turn zone off each corner: its radius and how far out it sits. */
+export const ROTATE_ZONE_R_PX = 9;
+export const ROTATE_ZONE_OFFSET_PX = 12;
 
 /**
  * The rotate handle's stem, in screen pixels, measured from the top-centre box
@@ -145,21 +154,19 @@ export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; 
     { id: "br", shape: "square", xIn: x1, yIn: y1 },
     { id: "bl", shape: "square", xIn: x0, yIn: y1 },
   ];
-  if (spec === "corners") {
+  if (spec === "corners" || input.rotation === false) {
     return corners;
   }
-  const edges: Handle[] = [
-    { id: "mt", shape: "bar-h", xIn: cx, yIn: y0 },
-    { id: "mb", shape: "bar-h", xIn: cx, yIn: y1 },
-    { id: "ml", shape: "bar-v", xIn: x0, yIn: cy },
-    { id: "mr", shape: "bar-v", xIn: x1, yIn: cy },
-  ];
-  const all = [...corners, ...edges];
-  if (input.rotation === false) {
-    return all;
-  }
-  const armIn = rotateArmUnits(input.zoom) / 96;
-  return [...all, { id: "mtr", shape: "rotate", xIn: cx, yIn: y0 - armIn }];
+  // Rayon draws no rotate arm. A turn starts from a zone just outside any
+  // corner, as in Figma; the zones paint nothing and only change the cursor.
+  const out = unitsFor(ROTATE_ZONE_OFFSET_PX, input.zoom) / 96 / Math.SQRT2;
+  const zones: Handle[] = corners.map((corner) => ({
+    id: "mtr",
+    shape: "rotate",
+    xIn: corner.xIn + (corner.xIn < cx ? -out : out),
+    yIn: corner.yIn + (corner.yIn < cy ? -out : out),
+  }));
+  return [...zones, ...corners];
 }
 
 /** Spec 5.3 -- the whole set for one Shape, in inches, ready to draw. */

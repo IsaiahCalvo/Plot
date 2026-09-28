@@ -154,6 +154,10 @@
   inset: 0;
   z-index: 1;
   transform-origin: 0 0;
+  /* A marquee is a drag across the plan; it must not paint the browser's text
+     selection over the Device tags it passes. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .viewport-empty {
@@ -280,6 +284,8 @@
   z-index: 1;
 }
 
+/* DESIGN.md: the Underlay draws in Underlay Grey at 55% so the Devices and
+   Shapes read in front of it. The filter lives in desk.ts. */
 .underlay-graphic {
   position: absolute;
   display: block;
@@ -287,6 +293,15 @@
   pointer-events: auto;
   user-select: none;
   cursor: grab;
+  filter: url(#underlay-tone);
+}
+
+.underlay-tone-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .underlay-graphic.is-nudging {

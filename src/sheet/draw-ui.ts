@@ -25,12 +25,14 @@ import {
   HANDLE_PX,
   handleSize,
   handlesForShape,
-  rotateGrabUnits,
-  ROTATE_R_PX,
+  RING_PX,
+  ROTATE_ZONE_R_PX,
   SECONDARY_PX,
   type Handle,
 } from "./handles.ts";
 import { hitStrokeUnits } from "./hit.ts";
+import { pageScaleOf } from "../document/scale.ts";
+import { boxPillsSvg, crossSvg, segmentPillsSvg, snapGlyphSvg } from "./canvas-feedback.ts";
 
 export type DrawTool =
   | "line"
@@ -379,9 +381,11 @@ function screenFloor(zoom: number, screenPx: number): number {
   return screenPxToUserUnits(zoom, screenPx);
 }
 
-function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number): string {
+function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number, selected = false): string {
   const dash = stroke.dash.map((item) => item * px).join(" ");
-  const width = Math.max(stroke.weightIn * px, screenFloor(zoom, 1.35));
+  // Rayon's selected stroke is about 2 px on screen, so a hairline thickens
+  // while it is picked; a heavy line keeps its own weight.
+  const width = Math.max(stroke.weightIn * px, screenFloor(zoom, selected ? 2 : 1.35));
   return `fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ""}`;
 }
 
@@ -422,9 +426,9 @@ function pathFromPoints(points: readonly Point[], px: number, closed: boolean): 
   return closed ? `${d} Z` : d;
 }
 
-export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 1): string {
+export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 1, withHandles = selected): string {
   const geom = shape.geom;
-  const attrs = `${strokeAttrs(shape.stroke, px, zoom)} class="shape-stroke" data-paper-weight="${shape.stroke.weightIn}"`;
+  const attrs = `${strokeAttrs(shape.stroke, px, zoom, selected)} class="shape-stroke" data-paper-weight="${shape.stroke.weightIn}"`;
   const fillHit = isClosedGeom(geom) ? `fill="transparent"` : `fill="none"`;
   const hit = `${fillHit} stroke="transparent" stroke-width="${hitStrokeUnits(zoom, shape.stroke.weightIn)}" stroke-linecap="round" stroke-linejoin="round"`;
   let visible = "";
@@ -502,7 +506,7 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
       extras += arrowHead(anchor, geom.tip, DEFAULT_ARROW_IN, px, shape.stroke.color, zoom);
     }
   }
-  const handles = selected ? svgForHandles(shape, px, zoom) : "";
+  const handles = selected && withHandles ? svgForHandles(shape, px, zoom) : "";
   return `<g class="shape-mark ${selected ? "is-selected" : ""}" data-shape-id="${escapeAttr(shape.id)}">${extras}${visible}${handles}</g>`;
 }
 
@@ -517,23 +521,15 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
   const handles = handlesForShape({ shape, box, zoom });
   const marks = handles.map((handle) => svgForHandle(shape.id, handle, px, zoom)).join("");
   const frame =
-    handles.some((handle) => handle.id === "tl")
-      ? `<rect class="select-frame" x="${box.xIn * px}" y="${box.yIn * px}" width="${box.widthIn * px}" height="${box.heightIn * px}" />`
+    handles.some((handle) => handle.id === "tl") && shape.geom.kind !== "rectangle"
+      ? selectFrameSvg(box, px, zoom)
       : "";
-  return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}">${frame}${rotateStem(handles, box, px)}${marks}</g>`;
+  return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}">${frame}${marks}</g>`;
 }
 
-/**
- * The line from the top-centre handle out to the rotate dot. Without it the dot
- * is a mark floating off the paper with nothing saying which Shape it turns.
- */
-function rotateStem(handles: readonly Handle[], box: Box, px: number): string {
-  const rotate = handles.find((handle) => handle.id === "mtr");
-  if (!rotate) {
-    return "";
-  }
-  const cx = rotate.xIn * px;
-  return `<line class="handle-stem" x1="${cx}" y1="${box.yIn * px}" x2="${cx}" y2="${rotate.yIn * px}" />`;
+/** Rayon's 1 px blue bounding box, held at one screen pixel. */
+export function selectFrameSvg(box: Box, px: number, zoom: number): string {
+  return `<rect class="select-frame" x="${box.xIn * px}" y="${box.yIn * px}" width="${box.widthIn * px}" height="${box.heightIn * px}" stroke-width="${handleSize(1, zoom)}" />`;
 }
 
 function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number): string {
@@ -541,10 +537,8 @@ function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number)
   const cy = handle.yIn * px;
   const own = `data-handle="${handle.id}" data-handle-shape="${escapeAttr(shapeId)}"`;
   if (handle.shape === "rotate") {
-    const r = handleSize(ROTATE_R_PX, zoom);
-    // The dot he sees, and under it the circle he can actually hit. The grab has a
-    // screen-pixel floor; the dot keeps Survey's sqrt scaling.
-    return `<circle class="handle-grab" ${own} cx="${cx}" cy="${cy}" r="${rotateGrabUnits(zoom)}" /><circle class="handle handle-rotate" ${own} cx="${cx}" cy="${cy}" r="${r}" />`;
+    // A turn zone off the corner: nothing painted, only a target and a cursor.
+    return `<circle class="handle-grab handle-rotate-zone" ${own} cx="${cx}" cy="${cy}" r="${handleSize(ROTATE_ZONE_R_PX, zoom)}" />`;
   }
   if (handle.shape === "bar-h" || handle.shape === "bar-v") {
     const long = handleSize(EDGE_BAR_PX.length, zoom);
@@ -562,7 +556,7 @@ function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number)
   }
   const size = handleSize(handle.shape === "endpoint" ? ENDPOINT_PX : HANDLE_PX, zoom);
   const cls = handle.shape === "endpoint" ? "handle handle-endpoint" : "handle handle-square";
-  return `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" rx="${handleSize(1, zoom)}" />`;
+  return `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${handleSize(RING_PX, zoom)}" />`;
 }
 
 function cubicPath(cubics: readonly { p0: Point; c1: Point; c2: Point; p1: Point }[], px: number): string {
@@ -592,9 +586,12 @@ export function renderShapeLayerHtml(input: {
   );
   const view = viewportBoxInches(input.sheet);
   const zoom = input.zoom ?? 1;
+  // Rayon: one Shape shows its own handles; a multi-selection shows one box
+  // around everything (drawn by the resize layer) and blue strokes, no handles.
+  const single = selectionItems(input.selection).length === 1;
   const marks = input.sheet.shapes
     .filter((shape) => !isLayerHidden(input.sheet.layerStates, shape.layerId))
-    .map((shape) => svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom))
+    .map((shape) => svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, single))
     .join("");
   return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${marks}</svg>`;
 }
@@ -713,31 +710,46 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
                   : { kind: "polyline", points: pts, closed: false },
     };
     overlay.insertAdjacentHTML("beforeend", svgForShape(draft, PX_PER_IN, false, zoom));
-  } else if (pts.length === 1) {
-    overlay.insertAdjacentHTML(
-      "beforeend",
-      `<circle class="draw-start" cx="${pts[0]!.xIn * PX_PER_IN}" cy="${pts[0]!.yIn * PX_PER_IN}" r="${Math.max(4, 6 / Math.max(zoom, 0.04))}" />`,
-    );
   }
-  if (live.snap) {
-    const x = live.snap.point.xIn * PX_PER_IN;
-    const y = live.snap.point.yIn * PX_PER_IN;
-    const size = Math.max(12, 14 / Math.max(zoom, 0.04));
-    overlay.insertAdjacentHTML(
-      "beforeend",
-      `<g class="snap-mark" data-snap-kind="${live.snap.kind}">
-        <rect x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}" transform="rotate(45 ${x} ${y})" />
-        <text x="${x + size}" y="${y - size / 2}" font-size="${Math.max(11, 12 / Math.max(zoom, 0.04))}">${snapLabel(live.snap.kind)}</text>
-      </g>`,
-    );
-  }
+  overlay.insertAdjacentHTML("beforeend", draftFeedbackSvg(sheet, live, pts, zoom));
 }
 
-/** Spec 4.5 -- the provisional line and arrow preview. Dashed 5,5 at 0.6. */
+/**
+ * Rayon's draft feedback on top of the preview: a blue `+` on every placed
+ * point and under the cursor, the live length and angle pills, and the violet
+ * snap glyph. Section 6 of docs/research/rayon-live-study.md.
+ */
+function draftFeedbackSvg(sheet: Sheet, live: DrawSession, pts: readonly Point[], zoom: number): string {
+  const underlay = sheet.viewport.underlay;
+  const scale = underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
+  const parts: string[] = live.points.map((point) => crossSvg(point, zoom));
+  const last = pts[pts.length - 1];
+  const before = pts[pts.length - 2];
+  if (last && before && pts.length >= 2 && live.tool !== "pen" && live.tool !== "freehand") {
+    if (live.tool === "rectangle" || live.tool === "view" || live.tool === "cloud" || live.tool === "text") {
+      parts.push(boxPillsSvg(pts[0]!, last, zoom, scale));
+    } else if (live.tool === "circle" && live.circle === "radius") {
+      parts.push(segmentPillsSvg(pts[0]!, last, zoom, scale));
+    } else if (live.tool !== "circle" && live.tool !== "arc") {
+      parts.push(segmentPillsSvg(before, last, zoom, scale));
+    }
+  }
+  // The pointer is already the blue crosshair (draw.css). When a snap pulls the
+  // point off the pointer, a second crosshair shows where the point really is.
+  if (live.snap) {
+    parts.push(crossSvg(live.snap.point, zoom, 15));
+    parts.push(snapGlyphSvg(live.snap, zoom));
+  }
+  return parts.join("");
+}
+
+/**
+ * The line and arrow preview. Rayon draws the draft as a plain solid line; the
+ * head of an arrow still appears only at commit, spec 4.5.
+ */
 function previewSegmentSvg(points: readonly Point[], stroke: StrokeStyle, px: number, zoom: number): string {
-  const width = Math.max(stroke.weightIn * px, screenFloor(zoom, 1.35));
-  const dash = `${screenFloor(zoom, 5)} ${screenFloor(zoom, 5)}`;
-  return `<path class="shape-creation-preview" d="${pathFromPoints(points, px, false)}" fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${dash}" opacity="0.6" />`;
+  const width = Math.max(stroke.weightIn * px, screenFloor(zoom, 1));
+  return `<path class="shape-creation-preview" d="${pathFromPoints(points, px, false)}" fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" />`;
 }
 
 function circlePreview(live: DrawSession, pts: Point[]): Shape["geom"] {
@@ -754,25 +766,6 @@ function arcPreview(live: DrawSession, pts: Point[]): Shape["geom"] {
   } catch {
     return { kind: "polyline", points: pts, closed: false };
   }
-}
-
-function snapLabel(kind: SnapHit["kind"]): string {
-  if (kind === "endpoint") {
-    return "END";
-  }
-  if (kind === "midpoint") {
-    return "MID";
-  }
-  if (kind === "center") {
-    return "CEN";
-  }
-  if (kind === "intersection") {
-    return "INT";
-  }
-  if (kind === "perpendicular") {
-    return "PER";
-  }
-  return "NEA";
 }
 
 export function ensureDrawSession(input: {

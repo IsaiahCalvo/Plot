@@ -67,69 +67,77 @@ export function previewIssueCount(prompt: PrintPrompt): number {
   return Math.max(0, Math.min(to, prompt.pageCount) - from + 1);
 }
 
-export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string {
-  const error = prompt.error ? `<p class="field-error" data-print-error>${escapeAttr(prompt.error)}</p>` : "";
+/** Advanced stays open across a repaint once he has opened it. */
+let advancedOpen = false;
+
+const STYLE_FIELDS: readonly { attr: string; key: keyof PrintPrompt; label: string; unit: string; min: number; max: number; step: number }[] = [
+  { attr: "data-print-type", key: "typePt", label: "Type size", unit: "pt", min: 8, max: 18, step: 0.5 },
+  { attr: "data-print-row", key: "rowHeightIn", label: "Row height", unit: "in", min: 0.28, max: 1.6, step: 0.01 },
+  { attr: "data-print-pad", key: "cellPaddingIn", label: "Cell padding", unit: "in", min: 0.03, max: 0.2, step: 0.01 },
+  { attr: "data-print-margin", key: "marginIn", label: "Margins", unit: "in", min: 0.18, max: 1.2, step: 0.01 },
+  { attr: "data-print-header", key: "headerIn", label: "Header", unit: "in", min: 0.32, max: 1.2, step: 0.01 },
+  { attr: "data-print-footer", key: "footerIn", label: "Footer", unit: "in", min: 0.14, max: 1, step: 0.01 },
+];
+
+function previewLine(prompt: PrintPrompt): string {
   const count = previewIssueCount(prompt);
-  const preview =
-    prompt.pageCount === 0
-      ? "This Project has no Sheets to Issue."
-      : `This Issue is ${count} Arch D Sheet${count === 1 ? "" : "s"}.`;
+  if (prompt.pageCount === 0) {
+    return "This Project has no Sheets to Issue.";
+  }
+  if (count === 0) {
+    return "That range has no Sheets in it.";
+  }
+  return `${count} Arch D Sheet${count === 1 ? "" : "s"} in one PDF.`;
+}
+
+/**
+ * Issue, on the one dialog pattern: 12/600 title with a close button, a muted
+ * line under it, then a segmented Pages toggle (Whole set / Page range), the
+ * Patching table style behind an Advanced disclosure, and a footer with the
+ * page count on the left and Cancel then Issue PDF on the right.
+ */
+export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string {
   const disabled = busy ? "disabled" : "";
+  const range = prompt.kind === "range";
+  const seg = (kind: "all" | "range", label: string): string =>
+    `<label class="p-seg-item"><input data-print-kind="${kind}" type="radio" name="print-scope" ${prompt.kind === kind ? "checked" : ""} ${disabled} /><span>${label}</span></label>`;
+  const styleRows = STYLE_FIELDS.map(
+    (field) => `
+              <label class="p-row"><span class="p-label">${field.label}</span>
+                <span class="p-field has-unit"><input class="p-input" ${field.attr} type="number" min="${field.min}" max="${field.max}" step="${field.step}" inputmode="decimal" value="${escapeAttr(String(prompt[field.key]))}" ${disabled} /><span class="pp-unit">${field.unit}</span></span>
+              </label>`,
+  ).join("");
+  const footer = prompt.error
+    ? `<p class="field-error p-foot-note" data-print-error>${escapeAttr(prompt.error)}</p>`
+    : `<p class="print-preview p-foot-note" data-print-preview>${escapeAttr(previewLine(prompt))}</p>`;
   return `
-    <div class="dialog-backdrop" data-print-dialog>
-      <div class="dialog print-dialog" role="dialog" aria-modal="true" aria-labelledby="print-set-title">
-        <h2 id="print-set-title">Issue</h2>
-        <p>Issue one PDF of this Project’s Sheets. Every page is Arch D. Floor plans and Patching Sheets share that size.</p>
-        <form id="print-set-form">
+    <div class="dialog-backdrop" data-print-dialog data-page-count="${prompt.pageCount}">
+      <div class="dialog print-dialog" role="dialog" aria-modal="true" aria-labelledby="print-set-title" tabindex="-1">
+        <div class="dialog-head">
+          <h2 id="print-set-title">Issue</h2>
+          <button type="button" class="p-btn is-icon dialog-x" data-print-cancel aria-label="Close" ${disabled}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        </div>
+        <p class="dialog-sub">One PDF of this Project's Sheets. Every page is Arch D.</p>
+        <form id="print-set-form" novalidate>
           <div class="print-body">
-          <fieldset class="print-scope">
-            <legend>Pages</legend>
-            <label class="bring-devices">
-              <input data-print-kind="all" type="radio" name="print-scope" ${prompt.kind === "all" ? "checked" : ""} />
-              Whole issued set
-            </label>
-            <label class="bring-devices">
-              <input data-print-kind="range" type="radio" name="print-scope" ${prompt.kind === "range" ? "checked" : ""} />
-              Page range
-            </label>
-            <div class="print-range" ${prompt.kind === "range" ? "" : "hidden"}>
-              <label>From
-                <input data-print-from type="number" min="1" step="1" inputmode="numeric" value="${escapeAttr(prompt.from)}" ${disabled} />
-              </label>
-              <label>To
-                <input data-print-to type="number" min="1" step="1" inputmode="numeric" value="${escapeAttr(prompt.to)}" ${disabled} />
-              </label>
+            <div class="p-row"><span class="p-label" id="print-pages-label">Pages</span>
+              <div class="p-seg" role="radiogroup" aria-labelledby="print-pages-label">${seg("all", "Whole set")}${seg("range", "Page range")}</div>
             </div>
-          </fieldset>
-          <details class="print-advanced">
-            <summary>Advanced</summary>
-            <fieldset class="print-style">
-              <legend>Patching table</legend>
-              <label>Type size (pt)
-                <input data-print-type type="number" min="8" max="18" step="0.5" inputmode="decimal" value="${escapeAttr(prompt.typePt)}" ${disabled} />
-              </label>
-              <label>Row height (in)
-                <input data-print-row type="number" min="0.28" max="1.6" step="0.01" inputmode="decimal" value="${escapeAttr(prompt.rowHeightIn)}" ${disabled} />
-              </label>
-              <label>Cell padding (in)
-                <input data-print-pad type="number" min="0.03" max="0.2" step="0.01" inputmode="decimal" value="${escapeAttr(prompt.cellPaddingIn)}" ${disabled} />
-              </label>
-              <label>Margins (in)
-                <input data-print-margin type="number" min="0.18" max="1.2" step="0.01" inputmode="decimal" value="${escapeAttr(prompt.marginIn)}" ${disabled} />
-              </label>
-              <label>Header (in)
-                <input data-print-header type="number" min="0.32" max="1.2" step="0.01" inputmode="decimal" value="${escapeAttr(prompt.headerIn)}" ${disabled} />
-              </label>
-              <label>Footer (in)
-                <input data-print-footer type="number" min="0.14" max="1" step="0.01" inputmode="decimal" value="${escapeAttr(prompt.footerIn)}" ${disabled} />
-              </label>
-            </fieldset>
-          </details>
+            <div class="p-row print-range" ${range ? "" : "hidden"}><span class="p-label">From, to</span>
+              <span class="pp-pair">
+                <input class="p-input" data-print-from type="number" min="1" step="1" inputmode="numeric" aria-label="From page" value="${escapeAttr(prompt.from)}" ${disabled} />
+                <input class="p-input" data-print-to type="number" min="1" step="1" inputmode="numeric" aria-label="To page" value="${escapeAttr(prompt.to)}" ${disabled} />
+              </span>
+            </div>
           </div>
-          <div class="print-footer">
-            ${error || `<p class="print-preview" data-print-preview>${escapeAttr(preview)}</p>`}
+          <details class="print-advanced p-disclosure" ${advancedOpen ? "open" : ""}>
+            <summary>Advanced</summary>
+            <div class="print-style"><p class="p-group">Patching table</p>${styleRows}</div>
+          </details>
+          <div class="print-footer dialog-foot">
+            ${footer}
             <div class="dialog-actions">
-              <button type="submit" data-print-confirm ${disabled}>Issue PDF</button>
+              <button type="submit" data-print-confirm ${disabled}>${busy ? "Issuing…" : "Issue PDF"}</button>
               <button type="button" class="secondary" data-print-cancel ${disabled}>Cancel</button>
             </div>
           </div>
@@ -138,37 +146,76 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
     </div>`;
 }
 
+function readFields(root: ParentNode): Partial<PrintPrompt> {
+  const read = (selector: string): string | undefined => {
+    const field = root.querySelector(selector);
+    return field instanceof HTMLInputElement ? field.value : undefined;
+  };
+  const patch: Record<string, string> = {};
+  const from = read("[data-print-from]");
+  const to = read("[data-print-to]");
+  if (from !== undefined) patch.from = from;
+  if (to !== undefined) patch.to = to;
+  for (const field of STYLE_FIELDS) {
+    const value = read(`[${field.attr}]`);
+    if (value !== undefined) patch[field.key] = value;
+  }
+  return patch as Partial<PrintPrompt>;
+}
+
+/**
+ * Typing never repaints: a repaint would drop focus and could eat the click on
+ * Issue PDF. The fields are read once, on Issue. The page count updates in
+ * place while he types.
+ */
 export function bindPrintDialog(input: {
   root: ParentNode;
   onChange: (patch: Partial<PrintPrompt>) => void;
   onConfirm: () => void;
   onCancel: () => void;
 }): void {
+  const dialog = input.root.querySelector("[data-print-dialog]");
   const form = input.root.querySelector("#print-set-form");
-  form?.addEventListener("submit", (event) => {
+  if (!dialog || !form) {
+    return;
+  }
+  const kind = (): "all" | "range" =>
+    dialog.querySelector<HTMLInputElement>('[data-print-kind="range"]')?.checked ? "range" : "all";
+  form.addEventListener("submit", (event) => {
     event.preventDefault();
+    input.onChange({ ...readFields(dialog), kind: kind() });
     input.onConfirm();
   });
-  input.root.querySelector("[data-print-cancel]")?.addEventListener("click", () => input.onCancel());
-  input.root.querySelectorAll<HTMLInputElement>("[data-print-kind]").forEach((radio) => {
+  dialog.querySelectorAll("[data-print-cancel]").forEach((button) => button.addEventListener("click", () => input.onCancel()));
+  const box = dialog.querySelector<HTMLElement>(".dialog");
+  if (box && !box.contains(document.activeElement)) {
+    box.focus({ preventScroll: true });
+  }
+  dialog.addEventListener("keydown", (event) => {
+    if ((event as KeyboardEvent).key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      input.onCancel();
+    }
+  });
+  dialog.querySelector<HTMLDetailsElement>(".print-advanced")?.addEventListener("toggle", (event) => {
+    advancedOpen = (event.currentTarget as HTMLDetailsElement).open;
+  });
+  dialog.querySelectorAll<HTMLInputElement>("[data-print-kind]").forEach((radio) => {
     radio.addEventListener("change", () => {
       if (radio.checked) {
-        input.onChange({ kind: radio.dataset.printKind === "range" ? "range" : "all" });
+        input.onChange({ ...readFields(dialog), kind: kind() });
       }
     });
   });
-  const bindNumber = (selector: string, key: keyof PrintPrompt): void => {
-    const field = input.root.querySelector(selector);
-    if (field instanceof HTMLInputElement) {
-      field.addEventListener("input", () => input.onChange({ [key]: field.value }));
-    }
-  };
-  bindNumber("[data-print-from]", "from");
-  bindNumber("[data-print-to]", "to");
-  bindNumber("[data-print-type]", "typePt");
-  bindNumber("[data-print-row]", "rowHeightIn");
-  bindNumber("[data-print-pad]", "cellPaddingIn");
-  bindNumber("[data-print-margin]", "marginIn");
-  bindNumber("[data-print-header]", "headerIn");
-  bindNumber("[data-print-footer]", "footerIn");
+  const preview = dialog.querySelector<HTMLElement>("[data-print-preview]");
+  const base = { pageCount: Number(dialog.getAttribute("data-page-count") ?? "0") };
+  dialog.querySelectorAll<HTMLInputElement>("[data-print-from], [data-print-to]").forEach((field) => {
+    field.addEventListener("input", () => {
+      if (preview) {
+        const patch = readFields(dialog);
+        preview.textContent = previewLine({ ...(patch as PrintPrompt), kind: kind(), pageCount: base.pageCount, error: "" });
+      }
+    });
+  });
 }

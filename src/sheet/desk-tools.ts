@@ -9,7 +9,8 @@ import { snapStraight } from "../document/geom.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import { expandGroups, pickByMarquee, selectionItems, togglePick } from "../document/select.ts";
-import { geomPoints, shapeBox, type Box, type Shape, type ShapeEnd } from "../document/shapes.ts";
+import { deviceBox, geomPoints, shapeBox, type Box, type Shape, type ShapeEnd } from "../document/shapes.ts";
+import { alignGuides, guidesSvg, type GuideLine } from "./smart-guides.ts";
 import { resizedBox } from "./handle-drag.ts";
 import { grabForPress, interiorShapeUnderPointer, topShapeUnderPointer } from "./hit.ts";
 import type { HandleId } from "./handles.ts";
@@ -17,6 +18,9 @@ import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScalePoint, Sh
 import type { ArcConstruction, CircleConstruction, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
+
+/** How close, in screen px, an edge or centre has to come before a guide pulls it. */
+const GUIDE_PULL_PX = 6;
 
 let offsetTargetId: string | null = null;
 
@@ -186,7 +190,7 @@ import {
   type DrawCommit,
   type DeskTool,
 } from "./draw-ui.ts";
-import { paintPickOverlay, pickHint } from "./select-ui.ts";
+import { markPrehighlight, paintPickOverlay, pickHint } from "./select-ui.ts";
 import { viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { viewportInchesFromClient } from "./desk.ts";
 
@@ -1214,11 +1218,27 @@ export function bindDrawGestures(input: {
     repaint();
   };
 
+  /**
+   * Before the first press Rayon already shows where a point would land: the
+   * snap glyph under the crosshair. Hovering arms an empty draft so the overlay
+   * can paint it; nothing is drawn until he presses.
+   */
+  const onHover = (event: PointerEvent): void => {
+    if (active !== null || event.buttons !== 0 || calibrate.session || event.pointerType === "touch") {
+      return;
+    }
+    arm();
+    resolve(event);
+    repaint();
+  };
+
   input.viewport.addEventListener("pointerdown", onDown, true);
+  input.viewport.addEventListener("pointermove", onHover);
   window.addEventListener("keydown", onKeyDown, true);
   return () => {
     detach();
     input.viewport.removeEventListener("pointerdown", onDown, true);
+    input.viewport.removeEventListener("pointermove", onHover);
     window.removeEventListener("keydown", onKeyDown, true);
   };
 }
@@ -1276,7 +1296,18 @@ function askShapeTextIn(root: HTMLElement, title: string, seed: string, onDone: 
 export type EditPolicy = "skip" | "normal";
 
 type EditDrag =
-  | { kind: "move"; ids: string[]; start: ScalePoint; moved: boolean }
+  | {
+      kind: "move";
+      ids: string[];
+      start: ScalePoint;
+      moved: boolean;
+      /** Where the press landed, and how much travel has been written so far. */
+      origin: ScalePoint;
+      applied: { dx: number; dy: number };
+      /** The pick's box at the press, and everything else it can line up with. */
+      box: Box | null;
+      targets: Box[];
+    }
   | { kind: "resize"; id: string; handle: HandleId; box: Box }
   | { kind: "rotate"; id: string; centre: ScalePoint; from: number }
   | { kind: "endpoint"; id: string; end: ShapeEnd }
@@ -1367,14 +1398,68 @@ export function bindShapeEditing(input: {
 
   const shapeOf = (id: string) => input.sheet.shapes.find((shape) => shape.id === id) ?? null;
 
+  /** Screen px per overlay user unit: the sheet camera times the plan camera. */
+  const screenScale = (): number => {
+    // The plan's box on screen over its box in layout: both cameras at once.
+    const world = input.viewport.querySelector<HTMLElement>("[data-viewport-world]");
+    const painted = world?.getBoundingClientRect().width ?? 0;
+    return world && world.offsetWidth > 0 && painted > 0 ? painted / world.offsetWidth : input.zoom();
+  };
+
   const paintMarquee = (start: ScalePoint, current: ScalePoint | null): void => {
     if (input.overlay) {
       paintPickOverlay(
         input.overlay,
         input.sheet,
         current ? { kind: "rect", x0: start.xIn, y0: start.yIn, x1: current.xIn, y1: current.yIn } : null,
+        screenScale(),
       );
     }
+    // Rayon pre-highlights what the window or crossing would pick, live.
+    if (!current) {
+      markPrehighlight(input.viewport, null);
+      return;
+    }
+    const would = pickByMarquee({ sheet: input.sheet, devices, groups, x0: start.xIn, y0: start.yIn, x1: current.xIn, y1: current.yIn });
+    markPrehighlight(input.viewport, would.items);
+  };
+
+  const paintGuides = (lines: readonly GuideLine[]): void => {
+    if (!input.overlay) {
+      return;
+    }
+    if (lines.length === 0) {
+      input.overlay.replaceChildren();
+      return;
+    }
+    const view = viewportBoxInches(input.sheet);
+    input.overlay.setAttribute("viewBox", `0 0 ${view.w * PX_PER_IN} ${view.h * PX_PER_IN}`);
+    input.overlay.innerHTML = guidesSvg(lines, screenScale());
+  };
+
+  /** Everything on this Sheet a moving pick can line up with, as boxes. */
+  const guideTargets = (ids: readonly string[]): Box[] => {
+    const moving = new Set(ids);
+    const shapes = input.sheet.shapes
+      .filter((shape) => !moving.has(shape.id) && !isLayerHidden(input.sheet.layerStates, shape.layerId))
+      .map((shape) => shapeBox(shape));
+    const placed = devices
+      .map((device) => device.placement)
+      .filter((placement) => placement.kind === "placed" && placement.sheetId === input.sheet.id)
+      .map((placement) => deviceBox(placement as { xIn: number; yIn: number; widthIn: number; heightIn: number }));
+    return [...shapes, ...placed];
+  };
+
+  const unionBox = (ids: readonly string[]): Box | null => {
+    const boxes = ids.map((id) => shapeOf(id)).filter((shape): shape is Shape => shape !== null).map((shape) => shapeBox(shape));
+    if (boxes.length === 0) {
+      return null;
+    }
+    const x0 = Math.min(...boxes.map((box) => box.xIn));
+    const y0 = Math.min(...boxes.map((box) => box.yIn));
+    const x1 = Math.max(...boxes.map((box) => box.xIn + box.widthIn));
+    const y1 = Math.max(...boxes.map((box) => box.yIn + box.heightIn));
+    return { xIn: x0, yIn: y0, widthIn: x1 - x0, heightIn: y1 - y0 };
   };
 
   const onMove = (event: PointerEvent): void => {
@@ -1402,7 +1487,21 @@ export function bindShapeEditing(input: {
         return;
       }
       drag.moved = true;
-      input.onMoveShapes?.(drag.ids, point.xIn - drag.start.xIn, point.yIn - drag.start.yIn, "skip");
+      // Rayon's smart guides: the travel is pulled onto the nearest alignment
+      // with the rest of the Sheet, and the magenta guides say which. Alt skips.
+      let dx = point.xIn - drag.origin.xIn;
+      let dy = point.yIn - drag.origin.yIn;
+      let lines: readonly GuideLine[] = [];
+      if (drag.box && !event.altKey) {
+        const moving = { ...drag.box, xIn: drag.box.xIn + dx, yIn: drag.box.yIn + dy };
+        const guide = alignGuides(moving, drag.targets, GUIDE_PULL_PX / (PX_PER_IN * screenScale()));
+        dx += guide.dx;
+        dy += guide.dy;
+        lines = guide.lines;
+      }
+      paintGuides(lines);
+      input.onMoveShapes?.(drag.ids, dx - drag.applied.dx, dy - drag.applied.dy, "skip");
+      drag.applied = { dx, dy };
       drag.start = point;
       return;
     }
@@ -1465,6 +1564,7 @@ export function bindShapeEditing(input: {
       return;
     }
     if (state.kind === "move") {
+      paintGuides([]);
       if (state.moved) {
         input.onMoveShapes?.(state.ids, 0, 0, "normal");
       }
@@ -1496,6 +1596,7 @@ export function bindShapeEditing(input: {
     if (drag?.kind === "marquee") {
       paintMarquee(drag.start, null);
     } else if (drag) {
+      paintGuides([]);
       input.onEditCancel?.();
     }
     const had = drag !== null;
@@ -1548,7 +1649,7 @@ export function bindShapeEditing(input: {
       // `grabForPress` owns that rule and says why.
       const grab = shape ? grabForPress({ handle: which, box: shapeBox(shape), point }) : "handle";
       if (id && which && shape && grab === "handle" && !isLayerLocked(input.sheet.layerStates, shape.layerId)) {
-        drag = dragForHandle(which, id, shapeBox(shape));
+        drag = dragForHandle(which, id, shapeBox(shape), point);
         pointerId = event.pointerId;
         input.onEditStart?.();
         attach();
@@ -1574,10 +1675,26 @@ export function bindShapeEditing(input: {
       // gesture a desk that is no longer on the page, and its arithmetic then
       // reads a viewport at 0,0 and a zoom from before the repaint.
       if (shape && !isLayerLocked(input.sheet.layerStates, shape.layerId)) {
-        drag = { kind: "move", ids: next.filter((item) => item.kind === "shape").map((item) => item.id), start: point, moved: false };
+        const ids = next.filter((item) => item.kind === "shape").map((item) => item.id);
+        drag = {
+          kind: "move",
+          ids,
+          start: point,
+          moved: false,
+          origin: point,
+          applied: { dx: 0, dy: 0 },
+          box: unionBox(ids),
+          targets: guideTargets(ids),
+        };
         pointerId = event.pointerId;
         input.onEditStart?.();
         attach();
+      }
+      if (!event.shiftKey && drag) {
+        // Under a live drag only the Shape layers repaint, so the Device frame
+        // from the last pick would ride along until release. Drop it now.
+        input.viewport.querySelectorAll(".device-mark.is-selected").forEach((mark) => mark.classList.remove("is-selected"));
+        input.viewport.querySelector("[data-resize-layer]")?.replaceChildren();
       }
       input.onSelectItems?.(expandGroups(groups.filter((group) => group.sheetId === input.sheet.id), next));
       event.preventDefault();
@@ -1597,10 +1714,12 @@ export function bindShapeEditing(input: {
     attach();
   };
 
-  const dragForHandle = (which: HandleId, id: string, box: Box): EditDrag => {
+  const dragForHandle = (which: HandleId, id: string, box: Box, press: ScalePoint): EditDrag => {
     if (which === "mtr") {
+      // The turn zones sit off every corner, so the turn is measured from where
+      // the press landed, not from a fixed arm above the top edge.
       const centre = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 };
-      return { kind: "rotate", id, centre, from: rotationDeg(centre, { xIn: centre.xIn, yIn: box.yIn }) };
+      return { kind: "rotate", id, centre, from: rotationDeg(centre, press) };
     }
     if (which === "p1" || which === "p2") {
       return { kind: "endpoint", id, end: which === "p1" ? "a" : "b" };

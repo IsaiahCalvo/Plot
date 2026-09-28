@@ -445,9 +445,11 @@ describe("File and the dialogs", () => {
   it("says each empty state in the spec's own words", () => {
     const job = jobWithSheet();
     expect(renderEmptyDeskActionsHtml("project")).toContain("This Project has no Sheets yet.");
-    expect(renderSelectionSectionHtml({ document: job, sheet: sheetB1(job), tool: "select" })).toContain(
-      "Nothing selected. Click something on the Sheet, or drag a Block from the Stencil.",
-    );
+    // Nothing selected shows the Project and the Sheet, as Rayon shows Model and Canvas.
+    const empty = renderSelectionSectionHtml({ document: job, sheet: sheetB1(job), tool: "select" });
+    expect(empty).toContain('data-pp-sect="project"');
+    expect(empty).toContain('data-pp-sect="sheet"');
+    expect(empty).not.toContain("data-group-pick");
     expect(renderScheduleHtml({ document: job, kind: "camera", selectedDeviceId: null })).toContain(
       "No camera Devices yet. Drag a Block onto the Sheet, or paste rows from Excel.",
     );

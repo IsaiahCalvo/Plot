@@ -42,24 +42,67 @@
   overflow: visible;
 }
 
+/* The Device tag. Regular weight, smaller than the glyph, with a white halo so
+   it reads over Underlay walls. Its screen size comes from --tag-px, which the
+   desk's tag layout sets from the glyph's own size on screen, and its side
+   (below, right, above, left) from data-tag-side, chosen so neighbouring tags
+   do not print over each other. */
 .device-label {
+  --tag-scale: calc(var(--tag-px, 10) / 10 / var(--desk-zoom, 1) / var(--plan-zoom, 1));
   position: absolute;
   left: 50%;
   top: 100%;
-  transform: translate(-50%, 0.08rem) scale(calc(1 / var(--desk-zoom, 1)));
+  transform: translate(-50%, 1px) scale(var(--tag-scale));
   transform-origin: top center;
   white-space: nowrap;
-  font: 700 12px "Segoe UI", system-ui, sans-serif;
-  color: #16324f;
-  background: rgba(251, 250, 247, 0.92);
-  padding: 0 0.18rem;
-  border-radius: 2px;
+  font: 500 10px / 12px var(--font-ui);
+  letter-spacing: 0.1px;
+  font-variant-numeric: tabular-nums;
+  color: var(--paper-ink);
+  text-shadow:
+    0 0 2px var(--paper),
+    0 0 2px var(--paper),
+    0 0 1px var(--paper);
   pointer-events: none;
 }
 
-.device-mark.is-selected {
-  outline: 2px solid #1f4e79;
-  outline-offset: 2px;
+/* Once the desk has laid the tags out, each one sits at its own screen-px
+   offset from the glyph's centre (device-tags.ts), held there at every zoom. */
+.device-mark[data-tag-side] .device-label {
+  left: 50%;
+  top: 50%;
+  transform:
+    translate(
+      calc(var(--tag-dx, 0) * 1px / var(--desk-zoom, 1) / var(--plan-zoom, 1)),
+      calc(var(--tag-dy, 0) * 1px / var(--desk-zoom, 1) / var(--plan-zoom, 1))
+    )
+    scale(var(--tag-scale));
+  transform-origin: 0 0;
+}
+
+/* Hover and selection turn the glyph Rayon blue. The frame and the four
+   corner handles of a picked Device are drawn by the resize layer. */
+.desk[data-tool="select"] .device-mark:hover .figure-svg [stroke="#1f4e79"],
+.device-mark.is-selected .figure-svg [stroke="#1f4e79"],
+.device-mark.is-prehover .figure-svg [stroke="#1f4e79"] {
+  stroke: var(--select);
+}
+
+.desk[data-tool="select"] .device-mark:hover .figure-svg [fill="#1f4e79"],
+.device-mark.is-selected .figure-svg [fill="#1f4e79"],
+.device-mark.is-prehover .figure-svg [fill="#1f4e79"] {
+  fill: var(--select);
+}
+
+.desk[data-tool="select"] .device-mark:hover .device-label,
+.device-mark.is-selected .device-label,
+.device-mark.is-prehover .device-label {
+  color: var(--select);
+}
+
+.device-mark:focus-visible {
+  outline: 1px solid var(--select);
+  outline-offset: 1px;
 }
 
 .desk-tools button,
@@ -95,27 +138,33 @@
   height: 100%;
 }
 
-/* Marquee, spec 5.4. Left to right is Window: blue and solid. Right to left is
-   Crossing: green and dashed. The band stays 1px at any zoom. */
+/* Marquee, Rayon's measured look. Left to right is a Window: pale blue fill,
+   solid 1 px border. Right to left is a Crossing: the same fill, dotted
+   border. select-ui.ts writes the screen-true width and dots. */
 .pick-rect {
-  fill: rgba(31, 108, 168, 0.15);
-  stroke: rgba(31, 108, 168, 0.8);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-.pick-rect.is-crossing {
-  fill: rgba(31, 122, 77, 0.15);
-  stroke: rgba(31, 122, 77, 0.8);
-  stroke-dasharray: 5 5;
+  fill: var(--marquee-fill);
+  stroke: var(--marquee-line);
 }
 
 .pick-lasso {
-  fill: none;
-  stroke: rgba(31, 122, 77, 0.8);
+  fill: var(--marquee-fill);
+  stroke: var(--marquee-line);
   stroke-width: 1;
-  stroke-dasharray: 5 5;
+  stroke-dasharray: 2 2;
   vector-effect: non-scaling-stroke;
+}
+
+/* Rayon's magenta smart guides while a pick is dragged. */
+.guide-line {
+  stroke: var(--guide);
+  fill: none;
+  pointer-events: none;
+}
+
+.guide-tick {
+  stroke: var(--guide);
+  fill: none;
+  pointer-events: none;
 }
 
 .context-menu {
@@ -171,8 +220,15 @@
 .desk[data-tool="copy"],
 .desk[data-tool="scale"],
 .desk[data-tool="mirror"],
-.desk[data-tool="array"] {
-  cursor: crosshair;
+.desk[data-tool="array"],
+.desk[data-tool="wall"],
+.desk[data-tool="view"] {
+  /* Rayon's drawing cursor: a thin blue crosshair with 15 px arms and a small
+     open centre, haloed so it reads on the Underlay. */
+  cursor:
+    url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="31" height="31" viewBox="0 0 31 31"><path d="M0 15.5h12.5M18.5 15.5H31M15.5 0v12.5M15.5 18.5V31" stroke="%23ffffff" stroke-width="3"/><path d="M0 15.5h12.5M18.5 15.5H31M15.5 0v12.5M15.5 18.5V31" stroke="%233b82f6" stroke-width="1"/></svg>')
+      15 15,
+    crosshair;
 }
 
 /*
@@ -245,8 +301,26 @@
   pointer-events: auto;
 }
 
+/* Rayon: hover pre-highlights a Shape blue with no handles; a picked Shape
+   keeps the blue and gets its handles. The marquee pre-highlight is the same. */
+.desk[data-tool="select"] .shape-mark:hover .shape-stroke,
+.shape-mark.is-prehover .shape-stroke,
 .shape-mark.is-selected .shape-stroke {
-  stroke: var(--accent);
+  stroke: var(--select);
+}
+
+.desk[data-tool="select"] .shape-mark:hover .shape-head,
+.shape-mark.is-prehover .shape-head,
+.shape-mark.is-selected .shape-head {
+  fill: var(--select);
+}
+
+.desk[data-tool="select"] .shape-mark {
+  cursor: default;
+}
+
+.desk[data-tool="select"] .shape-mark.is-selected {
+  cursor: move;
 }
 
 .text-layer {
@@ -276,23 +350,47 @@
   width: calc(100% * var(--desk-zoom, 1));
 }
 
-.shape-text.is-selected {
-  outline: 2px solid var(--accent);
+.shape-text.is-selected,
+.shape-text.is-prehover {
+  outline: 1px solid var(--select);
   outline-offset: 1px;
 }
 
-/* Handles, spec 5.2. One palette: white centre, accent ring, 1.5px at any zoom.
-   Squares everywhere except the one circle, which means rotate. */
+/* Handles, Rayon's measured look: 8 x 8 white squares, 1 px blue border, square
+   corners, the same size on screen at every zoom. draw-ui.ts writes the size
+   and the border width in the paper's units. */
 .handle-layer {
   pointer-events: none;
 }
 
 .handle {
   fill: var(--paper);
-  stroke: var(--accent);
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
+  stroke: var(--select);
   pointer-events: auto;
+}
+
+.handle-square:hover,
+.handle-endpoint:hover {
+  fill: var(--accent-wash);
+}
+
+/* The bend diamond is Plot's, not Rayon's, so it waits until he points at the
+   line: at rest a picked line shows its two end squares and nothing else. */
+.handle-diamond {
+  opacity: 0;
+}
+
+.shape-mark:hover .handle-diamond,
+.handle-diamond:hover {
+  opacity: 1;
+}
+
+/* The turn zones off each corner paint nothing; the cursor says what they do. */
+.handle-grab.handle-rotate-zone {
+  cursor:
+    url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 1 3 5.7" fill="none" stroke="%23ffffff" stroke-width="4" stroke-linecap="round"/><path d="M5 12a7 7 0 1 1 3 5.7" fill="none" stroke="%23131313" stroke-width="1.5" stroke-linecap="round"/><path d="M2.5 9.5 5 13l3-3" fill="none" stroke="%23131313" stroke-width="1.5" stroke-linejoin="round"/></svg>')
+      12 12,
+    alias;
 }
 
 .handle.is-invalid {
@@ -317,27 +415,28 @@
   cursor: crosshair;
 }
 
-.handle-square,
+.handle-square[data-handle="tl"],
+.handle-square[data-handle="br"] {
+  cursor: nwse-resize;
+}
+
+.handle-square[data-handle="tr"],
+.handle-square[data-handle="bl"] {
+  cursor: nesw-resize;
+}
+
 .handle-endpoint,
 .handle-bar {
-  cursor: pointer;
+  cursor: move;
 }
 
 .handle-diamond {
   cursor: move;
 }
 
-.handle-rotate {
-  cursor: crosshair;
-}
-
 .select-frame {
   fill: none;
-  stroke: var(--accent);
-  stroke-width: 1;
-  stroke-dasharray: 4 3;
-  vector-effect: non-scaling-stroke;
-  opacity: 0.75;
+  stroke: var(--select);
   pointer-events: none;
 }
 
@@ -353,19 +452,33 @@
   pointer-events: none;
 }
 
-.draw-start {
-  fill: #1f4e79;
+/* Draft feedback, Rayon section 6: blue `+` crosshairs on the points and the
+   cursor, blue length and angle pills, violet snap glyphs. */
+.draft-cross {
+  fill: none;
+  stroke: var(--select);
+  pointer-events: none;
 }
 
-.snap-mark rect {
-  fill: #fff8d6;
-  stroke: #8a5a00;
-  stroke-width: 1.5;
+.draft-pill rect {
+  fill: var(--select);
 }
 
-.snap-mark text {
-  font: 700 11px "Segoe UI", system-ui, sans-serif;
-  fill: #8a5a00;
+.draft-pill text {
+  fill: var(--ink-inverse);
+  font-family: var(--font-ui);
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  font-variant-numeric: tabular-nums;
+}
+
+.snap-glyph,
+.snap-glyph circle,
+.snap-glyph path {
+  fill: none;
+  stroke: var(--snap-mark);
+  stroke-linejoin: round;
+  pointer-events: none;
 }
 
 .sheet-view {

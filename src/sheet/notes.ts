@@ -18,6 +18,53 @@ function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
+/**
+ * The Notes panel list for W1's left panel: 28 px rows (number, first line,
+ * marker count), then the verbs as 28 px secondary buttons. It reuses the
+ * `data-*` names `desk.ts` binds (`data-add-notes` is forwarded to the one
+ * bound control, since the dock carries it too).
+ */
+export function renderNotesListHtml(input: { sheet: Sheet; pendingMarkerNoteId: string | null; pendingMarkerPuff: boolean }): string {
+  const frame = input.sheet.notes;
+  if (!frame) {
+    return `
+      <div class="nl" data-notes-list>
+        <p class="nl-empty">This Sheet has no Notes frame yet.</p>
+        <div class="nl-actions"><button type="button" class="p-btn" data-forward="[data-add-notes]">Place Notes frame</button></div>
+      </div>`;
+  }
+  const rows = frame.notes
+    .map((note) => {
+      const markers = input.sheet.markers.filter((marker) => marker.noteId === note.id).length;
+      const text = note.text.trim() ? firstLine(note.text) : "Empty note";
+      return `
+        <div class="nl-row" data-note-row="${escapeAttr(note.id)}">
+          <span class="nl-num num">${note.number}</span>
+          <span class="nl-text ${note.text.trim() ? "" : "is-empty"}">${escapeAttr(text)}</span>
+          <span class="nl-count num" title="${markers} marker${markers === 1 ? "" : "s"} point here">${markers}</span>
+        </div>`;
+    })
+    .join("");
+  const pending = input.pendingMarkerNoteId !== null;
+  const options = frame.notes
+    .map((note) => `<option value="${escapeAttr(note.id)}">${note.number}. ${escapeAttr(note.text.slice(0, 40))}</option>`)
+    .join("");
+  const retarget =
+    input.sheet.markers.length > 0 && options
+      ? `<label class="p-row nl-retarget"><span class="p-label">Retarget</span><span class="pp-select"><select data-retarget-marker aria-label="Point the selected Marker at">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>`
+      : "";
+  return `
+    <div class="nl" data-notes-list>
+      <div class="nl-rows">${rows || `<p class="nl-empty">No notes yet.</p>`}</div>
+      <div class="nl-actions">
+        <button type="button" class="p-btn" data-add-note-item>Add note</button>
+        <button type="button" class="p-btn ${pending ? "is-on" : ""}" data-forward="[data-place-marker]" aria-pressed="${pending}">${pending ? "Click the Viewport" : "Place marker"}</button>
+        <label class="p-check nl-puff"><input type="checkbox" data-pending-puff ${input.pendingMarkerPuff ? "checked" : ""} /><span>Puff</span></label>
+      </div>
+      ${retarget}
+    </div>`;
+}
+
 function firstLine(text: string): string {
   const line = text.split(/\r?\n/, 1)[0]?.trim() ?? "";
   return line.length > 0 ? line : "empty";

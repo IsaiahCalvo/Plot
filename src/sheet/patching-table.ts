@@ -79,7 +79,7 @@ export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: S
           .join("");
 
   return `
-    <svg class="patching-sheet-table" viewBox="0 0 ${box.w} ${box.h}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${PATCHING_TITLE}">
+    <svg class="patching-sheet-table" letter-spacing="0" viewBox="0 0 ${box.w} ${box.h}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${PATCHING_TITLE}">
       <rect x="0" y="0" width="${box.w}" height="${box.h}" fill="#fff"/>
       <text x="${pad}" y="${pad + 0.32}" font-size="0.28" font-family="Arial Narrow, Arial, sans-serif" font-weight="700" fill="#16324f">${esc(input.sheet.titleBlock.drawingTitle || PATCHING_TITLE)}</text>
       ${headerCells}

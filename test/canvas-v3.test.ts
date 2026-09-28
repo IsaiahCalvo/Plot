@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { placeTags, tagPxFor } from "../src/sheet/device-tags.ts";
+import { alignGuides } from "../src/sheet/smart-guides.ts";
+import { bearingDeg, formatAngle, formatLength, segmentPillsSvg, snapGlyphSvg } from "../src/sheet/canvas-feedback.ts";
+
+const glyph = (x: number, y: number, s = 26) => ({ left: x - s / 2, top: y - s / 2, right: x + s / 2, bottom: y + s / 2 });
+
+function rectsOverlap(a: { left: number; top: number; right: number; bottom: number }, b: typeof a): boolean {
+  return Math.min(a.right, b.right) > Math.max(a.left, b.left) && Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top);
+}
+
+describe("Device tags", () => {
+  it("are smaller than the glyph and held between 8 and 11 px", () => {
+    expect(tagPxFor(26)).toBeLessThan(26);
+    expect(tagPxFor(4)).toBe(8);
+    expect(tagPxFor(200)).toBe(11);
+  });
+
+  it("go below a lone Device", () => {
+    const [place] = placeTags([{ glyph: glyph(100, 100), w: 40, h: 12 }]);
+    expect(place?.side).toBe("below");
+  });
+
+  it("never print over each other when Devices sit close together", () => {
+    const items = [
+      { glyph: glyph(100, 100), w: 40, h: 12 },
+      { glyph: glyph(128, 104), w: 40, h: 12 },
+      { glyph: glyph(100, 100), w: 40, h: 12 },
+      { glyph: glyph(100, 100), w: 40, h: 12 },
+    ];
+    const places = placeTags(items);
+    const rects = places.map((place, index) => {
+      const g = items[index]!.glyph;
+      const cx = (g.left + g.right) / 2;
+      const cy = (g.top + g.bottom) / 2;
+      return { left: cx + place.dx, top: cy + place.dy, right: cx + place.dx + 40, bottom: cy + place.dy + 12 };
+    });
+    for (let i = 0; i < rects.length; i += 1) {
+      for (let j = i + 1; j < rects.length; j += 1) {
+        expect(rectsOverlap(rects[i]!, rects[j]!)).toBe(false);
+      }
+    }
+  });
+});
+
+describe("smart guides", () => {
+  it("pull a moving box onto another box's left edge and draw the guide", () => {
+    const moving = { xIn: 2.03, yIn: 5, widthIn: 1, heightIn: 1 };
+    const other = { xIn: 2, yIn: 1, widthIn: 2, heightIn: 1 };
+    const result = alignGuides(moving, [other], 0.05);
+    expect(result.dx).toBeCloseTo(-0.03, 6);
+    expect(result.lines.some((line) => line.axis === "x" && Math.abs(line.at - 2) < 1e-6)).toBe(true);
+  });
+
+  it("leave a box alone when nothing is close", () => {
+    const result = alignGuides({ xIn: 9, yIn: 9, widthIn: 1, heightIn: 1 }, [{ xIn: 0, yIn: 0, widthIn: 1, heightIn: 1 }], 0.05);
+    expect(result).toEqual({ dx: 0, dy: 0, lines: [] });
+  });
+});
+
+describe("draft feedback", () => {
+  it("reads angles counter-clockwise from east", () => {
+    expect(bearingDeg({ xIn: 0, yIn: 0 }, { xIn: 1, yIn: 0 })).toBeCloseTo(0, 6);
+    expect(bearingDeg({ xIn: 0, yIn: 0 }, { xIn: 0, yIn: -1 })).toBeCloseTo(90, 6);
+    expect(formatAngle(177)).toBe("177°");
+    expect(formatAngle(12.54)).toBe("12.5°");
+  });
+
+  it("says feet and inches once there is a Drawing Scale, paper inches before", () => {
+    expect(formatLength(1, 1 / 96)).toBe(`8'-0"`);
+    expect(formatLength(2.5, null)).toBe(`2.50"`);
+  });
+
+  it("puts a length pill and an angle pill on a drafted segment", () => {
+    const svg = segmentPillsSvg({ xIn: 1, yIn: 1 }, { xIn: 4, yIn: 1 }, 0.25, null);
+    expect(svg.match(/class="draft-pill"/g)).toHaveLength(2);
+    expect(svg).toContain("3.00&quot;".replace("&quot;", '"'));
+  });
+
+  it("draws Rayon's snap glyphs, not text labels", () => {
+    const end = snapGlyphSvg({ kind: "endpoint", point: { xIn: 1, yIn: 1 }, distance: 0 }, 1);
+    const mid = snapGlyphSvg({ kind: "midpoint", point: { xIn: 1, yIn: 1 }, distance: 0 }, 1);
+    expect(end).toContain("<rect");
+    expect(mid).toContain("<path");
+    expect(end).not.toContain("END");
+  });
+});
