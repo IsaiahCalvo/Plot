@@ -43,6 +43,7 @@ import {
   writeArchDPdf,
 } from "./pdf-write.ts";
 import { validatePlotName } from "./names.ts";
+import { drawShapes } from "./print-shapes.ts";
 
 export type PrintScope =
   | { readonly kind: "all" }
@@ -498,9 +499,11 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet): ReturnType<PdfP
   drawTitleBlock(page, document, sheet);
   if (isPatchingSheet(sheet)) {
     drawPatchingTable(page, document, sheet, document.patchingTableStyle);
+    drawShapes(page, sheet);
   } else {
     drawUnderlay(page, sheet);
     drawDevices(page, document, sheet);
+    drawShapes(page, sheet);
     drawMarkers(page, sheet);
     drawNotes(page, sheet);
   }

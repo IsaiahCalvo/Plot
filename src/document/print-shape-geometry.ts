@@ -1,0 +1,142 @@
+import { calloutAnchor, type HeadStyle, type Shape, DEFAULT_ARROW_IN } from "./shapes.ts";
+import { cloudOutline } from "./cloud.ts";
+import { bodyInsetIn, headSizeIn, insetEnd, solidHeadPoints } from "./drawing-geometry.ts";
+import type { PathPointIn, PathSegmentIn } from "./pdf-write.ts";
+import type { Point } from "./geom.ts";
+
+/**
+ * The printed outline of each Shape, in viewport inches, built from the same
+ * rules `svgForShape` in src/sheet/draw-ui.ts paints with. Screen-pixel floors
+ * (head size) are read at 100%, the zoom where one paper inch is 96 px.
+ */
+export const PRINT_ZOOM = 1;
+
+export type PrintPath = {
+  readonly start: PathPointIn;
+  readonly segments: readonly PathSegmentIn[];
+  readonly closed: boolean;
+  /** stroke: the Shape's stroke; fill: a solid head in the stroke colour. */
+  readonly paint: "stroke" | "fill";
+  /** Heads are their own marks on screen and never take the dash. */
+  readonly undashed?: true;
+};
+
+function polyPath(points: readonly Point[], closed: boolean, paint: "stroke" | "fill" = "stroke"): PrintPath | null {
+  const first = points[0];
+  if (!first) {
+    return null;
+  }
+  return {
+    start: first,
+    segments: points.slice(1).map((to) => ({ kind: "L" as const, to })),
+    closed,
+    paint,
+  };
+}
+
+/** A clockwise-on-screen arc (y down) from `startRad` through `sweep` radians, as cubics. */
+export function arcSegments(cx: number, cy: number, r: number, startRad: number, sweep: number): { start: Point; segments: PathSegmentIn[] } {
+  const pieces = Math.max(1, Math.ceil(Math.abs(sweep) / (Math.PI / 2)));
+  const step = sweep / pieces;
+  const k = (4 / 3) * Math.tan(step / 4);
+  const at = (a: number): Point => ({ xIn: cx + Math.cos(a) * r, yIn: cy + Math.sin(a) * r });
+  const segments: PathSegmentIn[] = [];
+  for (let i = 0; i < pieces; i += 1) {
+    const a0 = startRad + step * i;
+    const a1 = a0 + step;
+    const p0 = at(a0);
+    const p1 = at(a1);
+    segments.push({
+      kind: "C",
+      c1: { xIn: p0.xIn - k * r * Math.sin(a0), yIn: p0.yIn + k * r * Math.cos(a0) },
+      c2: { xIn: p1.xIn + k * r * Math.sin(a1), yIn: p1.yIn - k * r * Math.cos(a1) },
+      to: p1,
+    });
+  }
+  return { start: at(startRad), segments };
+}
+
+function headSize(from: Point, to: Point, weightIn: number): number {
+  const lengthIn = Math.hypot(to.xIn - from.xIn, to.yIn - from.yIn);
+  return headSizeIn({ weightIn, zoom: PRINT_ZOOM, lengthIn });
+}
+
+function shaftEnd(from: Point, to: Point, weightIn: number, headed: boolean, style: HeadStyle = "solid"): Point {
+  return headed ? insetEnd(from, to, bodyInsetIn(style, weightIn, headSize(from, to, weightIn))) : to;
+}
+
+/** One arrowhead, sized and styled as the screen draws it. */
+export function headPath(from: Point, to: Point, weightIn: number, style: HeadStyle = "solid"): PrintPath {
+  const size = headSize(from, to, weightIn);
+  if (style === "openCircle") {
+    const arc = arcSegments(to.xIn, to.yIn, size / 2, 0, Math.PI * 2);
+    return { start: arc.start, segments: arc.segments, closed: true, paint: "stroke", undashed: true };
+  }
+  const angle = Math.atan2(to.yIn - from.yIn, to.xIn - from.xIn);
+  const pts = solidHeadPoints({ at: to, angleRad: angle, sizeIn: size });
+  return { ...polyPath(pts, true, style === "openTriangle" ? "stroke" : "fill")!, undashed: true };
+}
+
+/** Every stroked or filled path the screen paints for this Shape, in viewport inches. */
+export function shapePrintPaths(shape: Shape): PrintPath[] {
+  const geom = shape.geom;
+  const weight = shape.stroke.weightIn;
+  const out: (PrintPath | null)[] = [];
+  if (geom.kind === "line" || geom.kind === "arrow") {
+    const pts = geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b];
+    const heads = geom.kind === "arrow" ? geom.heads : null;
+    const drawn = [...pts];
+    const last = drawn.length - 1;
+    drawn[last] = shaftEnd(drawn[last - 1]!, drawn[last]!, weight, heads?.end === true, heads?.endStyle);
+    drawn[0] = shaftEnd(drawn[1]!, drawn[0]!, weight, heads?.start === true, heads?.startStyle);
+    out.push(polyPath(drawn, false));
+    if (heads?.end) {
+      out.push(headPath(pts[pts.length - 2]!, geom.b, weight, heads.endStyle));
+    }
+    if (heads?.start) {
+      out.push(headPath(pts[1] ?? geom.b, geom.a, weight, heads.startStyle));
+    }
+  } else if (geom.kind === "polyline") {
+    out.push(polyPath(geom.points, geom.closed));
+  } else if (geom.kind === "pen") {
+    out.push(polyPath(geom.points, false));
+  } else if (geom.kind === "rectangle") {
+    const x0 = Math.min(geom.a.xIn, geom.b.xIn);
+    const y0 = Math.min(geom.a.yIn, geom.b.yIn);
+    const x1 = Math.max(geom.a.xIn, geom.b.xIn);
+    const y1 = Math.max(geom.a.yIn, geom.b.yIn);
+    out.push(polyPath([{ xIn: x0, yIn: y0 }, { xIn: x1, yIn: y0 }, { xIn: x1, yIn: y1 }, { xIn: x0, yIn: y1 }], true));
+  } else if (geom.kind === "circle") {
+    const arc = arcSegments(geom.cx, geom.cy, geom.r, 0, Math.PI * 2);
+    out.push({ start: arc.start, segments: arc.segments, closed: true, paint: "stroke" });
+  } else if (geom.kind === "arc") {
+    let sweep = geom.endRad - geom.startRad;
+    if (sweep <= 0) {
+      sweep += Math.PI * 2;
+    }
+    const arc = arcSegments(geom.cx, geom.cy, geom.r, geom.startRad, sweep);
+    out.push({ start: arc.start, segments: arc.segments, closed: false, paint: "stroke" });
+  } else if (geom.kind === "curve") {
+    const first = geom.cubics[0];
+    if (first) {
+      out.push({
+        start: first.p0,
+        segments: geom.cubics.map((c) => ({ kind: "C" as const, c1: c.c1, c2: c.c2, to: c.p1 })),
+        closed: false,
+        paint: "stroke",
+      });
+    }
+  } else if (geom.kind === "cloud") {
+    out.push(polyPath(cloudOutline(geom.a, geom.b), true));
+  } else if (geom.kind === "text" || geom.kind === "callout") {
+    const { origin: o, widthIn: w, heightIn: h } = geom;
+    if (geom.kind === "callout") {
+      const anchor = calloutAnchor(geom);
+      out.push(polyPath([geom.tip, anchor], false));
+      // The screen sizes the callout head off the default arrow size, not the stroke.
+      out.push(headPath(anchor, geom.tip, DEFAULT_ARROW_IN));
+    }
+    out.push(polyPath([o, { xIn: o.xIn + w, yIn: o.yIn }, { xIn: o.xIn + w, yIn: o.yIn + h }, { xIn: o.xIn, yIn: o.yIn + h }], true));
+  }
+  return out.filter((path): path is PrintPath => path !== null);
+}

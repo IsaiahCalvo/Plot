@@ -9,6 +9,12 @@ export const ARCH_D_HEIGHT_PT = ARCH_D_HEIGHT_IN * PT_PER_IN;
 
 export type PdfPoint = { readonly x: number; readonly y: number };
 
+export type PathPointIn = { readonly xIn: number; readonly yIn: number };
+
+export type PathSegmentIn =
+  | { readonly kind: "L"; readonly to: PathPointIn }
+  | { readonly kind: "C"; readonly c1: PathPointIn; readonly c2: PathPointIn; readonly to: PathPointIn };
+
 export type PdfImage = {
   readonly name: string;
   readonly width: number;
@@ -118,6 +124,51 @@ export class PdfPageBuilder {
     const a = pageToPdf(x0, y0);
     const b = pageToPdf(x1, y1);
     this.chunks.push(`${n(a.x)} ${n(a.y)} m ${n(b.x)} ${n(b.y)} l S`);
+    return this;
+  }
+
+  /** Push the graphics state, so a clip or dash ends at the matching `restore`. */
+  save(): this {
+    this.chunks.push("q");
+    return this;
+  }
+
+  restore(): this {
+    this.chunks.push("Q");
+    return this;
+  }
+
+  /** A dash pattern in inches; an empty list is a solid line. */
+  dashIn(dash: readonly number[]): this {
+    this.chunks.push(`[${dash.map((item) => n(item * PT_PER_IN)).join(" ")}] 0 d`);
+    return this;
+  }
+
+  /** Round caps and round joins, as the screen strokes every Shape. */
+  roundStroke(): this {
+    this.chunks.push("1 J", "1 j");
+    return this;
+  }
+
+  /**
+   * One path in page inches. Each segment is a straight run to a point or a
+   * cubic Bezier through two controls; `mode` paints it (S stroke, s close and
+   * stroke, f fill, b close fill and stroke, W n clip).
+   */
+  pathIn(
+    start: PathPointIn,
+    segments: readonly PathSegmentIn[],
+    mode: "S" | "s" | "f" | "b" | "B" | "W n",
+  ): this {
+    const p = (pt: PathPointIn): string => {
+      const out = pageToPdf(pt.xIn, pt.yIn);
+      return `${n(out.x)} ${n(out.y)}`;
+    };
+    const parts = [`${p(start)} m`];
+    for (const seg of segments) {
+      parts.push(seg.kind === "L" ? `${p(seg.to)} l` : `${p(seg.c1)} ${p(seg.c2)} ${p(seg.to)} c`);
+    }
+    this.chunks.push(`${parts.join(" ")} ${mode}`);
     return this;
   }
 
