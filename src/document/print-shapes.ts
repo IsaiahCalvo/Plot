@@ -95,8 +95,12 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
  * Every Shape on a visible layer, in drawing order, at its true paper weight
  * and dash, clipped to the Viewport. Text sits above all strokes, as the text
  * layer sits above the shape layer on screen. Selection marks never print.
+ *
+ * `part` splits the two so print.ts can put the Device layer between them, as
+ * the screen stacks it: shape layer, Devices (z-index 3), text layer (z-index
+ * 5) in src/styles/draw.css.
  */
-export function drawShapes(page: PdfPageBuilder, sheet: Sheet): void {
+export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "strokes" | "text" = "all"): void {
   const shapes = sheet.shapes.filter((shape) => !isLayerHidden(sheet.layerStates, shape.layerId));
   if (shapes.length === 0) {
     return;
@@ -105,16 +109,20 @@ export function drawShapes(page: PdfPageBuilder, sheet: Sheet): void {
   const o = { dx: view.x, dy: view.y };
   page.save();
   clipToViewport(page, sheet);
-  page.roundStroke();
-  for (const shape of shapes) {
-    page.strokeRgb(shape.stroke.color).lineWidthIn(shape.stroke.weightIn);
-    for (const path of shapePrintPaths(shape)) {
-      paintPath(page, path, shape, o);
+  if (part !== "text") {
+    page.roundStroke();
+    for (const shape of shapes) {
+      page.strokeRgb(shape.stroke.color).lineWidthIn(shape.stroke.weightIn);
+      for (const path of shapePrintPaths(shape)) {
+        paintPath(page, path, shape, o);
+      }
     }
+    page.dashIn([]);
   }
-  page.dashIn([]);
-  for (const shape of shapes) {
-    paintTextBox(page, shape, o);
+  if (part !== "strokes") {
+    for (const shape of shapes) {
+      paintTextBox(page, shape, o);
+    }
   }
   page.restore();
 }

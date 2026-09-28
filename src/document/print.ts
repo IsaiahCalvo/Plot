@@ -8,7 +8,7 @@ import {
   type Sheet,
 } from "./sheet.ts";
 import { isLayerHidden } from "./layers.ts";
-import { findBlock, placedDevicesOnSheet, type Device, type Stencil } from "./device.ts";
+import type { Device, Stencil } from "./device.ts";
 import { NOTES_HEADING } from "./notes.ts";
 import {
   DEFAULT_PATCHING_TABLE_STYLE,
@@ -44,6 +44,8 @@ import {
 } from "./pdf-write.ts";
 import { validatePlotName } from "./names.ts";
 import { drawShapes } from "./print-shapes.ts";
+import { drawDevices } from "./print-devices.ts";
+import { wrapRegularText } from "./print-text.ts";
 
 export type PrintScope =
   | { readonly kind: "all" }
@@ -249,13 +251,13 @@ function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sh
     sizePt: 9,
     color: "#111111",
   });
-  page.stripText({
-    sxIn: brand.x + 0.18,
-    syIn: 1.55,
-    text: clip(tb.legalLine, 88),
-    sizePt: 8,
-    color: "#111111",
-  });
+  // The legal line wraps inside the company box, as the screen wraps it,
+  // instead of running off the paper.
+  wrapRegularText(tb.legalLine, BRAND_WIDTH_IN - 0.36, 8)
+    .slice(0, 5)
+    .forEach((line, index) => {
+      page.stripText({ sxIn: brand.x + 0.18, syIn: 1.55 + index * 0.14, text: line, sizePt: 8, color: "#111111" });
+    });
 }
 
 /**
@@ -321,39 +323,6 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet): void {
     sizePt: 11,
     color: "#16324f",
   });
-}
-
-function drawDevices(page: PdfPageBuilder, document: PrintDocument, sheet: Sheet): void {
-  const view = viewportBoxInches(sheet);
-  for (const device of placedDevicesOnSheet(document.devices, sheet.id)) {
-    if (isLayerHidden(sheet.layerStates, device.layerId)) {
-      continue;
-    }
-    const placement = device.placement as Extract<Device["placement"], { kind: "placed" }>;
-    const x = view.x + placement.xIn;
-    const y = view.y + placement.yIn;
-    const w = placement.widthIn;
-    const h = placement.heightIn;
-    page.fillRgb("#f4f7fb").strokeRgb("#1f4e79").lineWidthIn(0.02).circleIn(x, y, Math.min(w, h) / 2, "b");
-    const block = findBlock(document.stencil, device.blockId);
-    page.textIn({
-      xIn: x + w / 2 + 0.05,
-      yIn: y + 0.06,
-      text: device.name,
-      sizePt: 11,
-      font: "F2",
-      color: "#16324f",
-    });
-    if (block) {
-      page.textIn({
-        xIn: x - w / 2,
-        yIn: y + h / 2 + 0.16,
-        text: block.figure,
-        sizePt: 7,
-        color: "#1f4e79",
-      });
-    }
-  }
 }
 
 function drawNotes(page: PdfPageBuilder, sheet: Sheet): void {
@@ -502,8 +471,9 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet): ReturnType<PdfP
     drawShapes(page, sheet);
   } else {
     drawUnderlay(page, sheet);
+    drawShapes(page, sheet, "strokes");
     drawDevices(page, document, sheet);
-    drawShapes(page, sheet);
+    drawShapes(page, sheet, "text");
     drawMarkers(page, sheet);
     drawNotes(page, sheet);
   }

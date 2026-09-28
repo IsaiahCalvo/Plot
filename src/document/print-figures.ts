@@ -1,0 +1,147 @@
+import { figureSvg } from "../sheet/figures.ts";
+import type { FigureId } from "./device.ts";
+import { n, PT_PER_IN, ARCH_D_HEIGHT_IN, rgb } from "./pdf-write.ts";
+import { parseSvgPath, type FigPoint, type FigSegment } from "./print-svg-path.ts";
+
+/**
+ * A Block figure on the issued PDF, read from the same SVG the screen paints
+ * (src/sheet/figures.ts), so a camera prints as the camera the Stencil shows
+ * and a new figure prints with no second drawing to keep in step.
+ *
+ * The figure lives in a 24 x 24 box. The screen fits that box into the
+ * Device's width x height with `meet` (uniform scale, centred), and so does
+ * the print.
+ */
+export const FIGURE_BOX = 24;
+
+type Paint = {
+  readonly fill: string | null;
+  readonly stroke: string | null;
+  readonly width: number;
+  readonly cap: 0 | 1;
+  readonly join: 0 | 1;
+};
+
+export type FigureElement = { readonly segments: readonly FigSegment[]; readonly paint: Paint };
+
+function attrs(tag: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const match of tag.matchAll(/([a-zA-Z-]+)="([^"]*)"/g)) {
+    out.set(match[1] ?? "", match[2] ?? "");
+  }
+  return out;
+}
+
+const K = 0.5522847498;
+
+function ellipse(cx: number, cy: number, rx: number, ry: number): FigSegment[] {
+  const p = (x: number, y: number): FigPoint => ({ x, y });
+  return [
+    { kind: "M", to: p(cx + rx, cy) },
+    { kind: "C", c1: p(cx + rx, cy + K * ry), c2: p(cx + K * rx, cy + ry), to: p(cx, cy + ry) },
+    { kind: "C", c1: p(cx - K * rx, cy + ry), c2: p(cx - rx, cy + K * ry), to: p(cx - rx, cy) },
+    { kind: "C", c1: p(cx - rx, cy - K * ry), c2: p(cx - K * rx, cy - ry), to: p(cx, cy - ry) },
+    { kind: "C", c1: p(cx + K * rx, cy - ry), c2: p(cx + rx, cy - K * ry), to: p(cx + rx, cy) },
+    { kind: "Z" },
+  ];
+}
+
+function roundRect(x: number, y: number, w: number, h: number, rIn: number): FigSegment[] {
+  const r = Math.min(rIn, w / 2, h / 2);
+  if (r <= 0) {
+    const p = (px: number, py: number): FigPoint => ({ x: px, y: py });
+    return [{ kind: "M", to: p(x, y) }, { kind: "L", to: p(x + w, y) }, { kind: "L", to: p(x + w, y + h) }, { kind: "L", to: p(x, y + h) }, { kind: "Z" }];
+  }
+  const c = K * r;
+  const p = (px: number, py: number): FigPoint => ({ x: px, y: py });
+  return [
+    { kind: "M", to: p(x + r, y) },
+    { kind: "L", to: p(x + w - r, y) },
+    { kind: "C", c1: p(x + w - r + c, y), c2: p(x + w, y + r - c), to: p(x + w, y + r) },
+    { kind: "L", to: p(x + w, y + h - r) },
+    { kind: "C", c1: p(x + w, y + h - r + c), c2: p(x + w - r + c, y + h), to: p(x + w - r, y + h) },
+    { kind: "L", to: p(x + r, y + h) },
+    { kind: "C", c1: p(x + r - c, y + h), c2: p(x, y + h - r + c), to: p(x, y + h - r) },
+    { kind: "L", to: p(x, y + r) },
+    { kind: "C", c1: p(x, y + r - c), c2: p(x + r - c, y), to: p(x + r, y) },
+    { kind: "Z" },
+  ];
+}
+
+/** The figure's elements, in paint order, in its own 24-unit box (y down). */
+export function figureElements(figure: FigureId): FigureElement[] {
+  const svg = figureSvg(figure);
+  const out: FigureElement[] = [];
+  for (const match of svg.matchAll(/<(circle|rect|path)\b([^>]*)\/?>/g)) {
+    const kind = match[1];
+    const a = attrs(match[2] ?? "");
+    const num = (key: string): number => Number(a.get(key) ?? 0);
+    const fill = a.get("fill") ?? "#000000";
+    const stroke = a.get("stroke") ?? "none";
+    const paint: Paint = {
+      fill: fill === "none" ? null : fill,
+      stroke: stroke === "none" ? null : stroke,
+      width: a.has("stroke-width") ? num("stroke-width") : 1,
+      cap: a.get("stroke-linecap") === "round" ? 1 : 0,
+      join: a.get("stroke-linejoin") === "round" ? 1 : 0,
+    };
+    let segments: FigSegment[];
+    if (kind === "circle") {
+      segments = ellipse(num("cx"), num("cy"), num("r"), num("r"));
+    } else if (kind === "rect") {
+      segments = roundRect(num("x"), num("y"), num("width"), num("height"), a.has("rx") ? num("rx") : num("ry"));
+    } else {
+      segments = parseSvgPath(a.get("d") ?? "");
+    }
+    out.push({ segments, paint });
+  }
+  return out;
+}
+
+function pathOps(segments: readonly FigSegment[]): string {
+  const p = (pt: FigPoint): string => `${n(pt.x)} ${n(pt.y)}`;
+  return segments
+    .map((seg) => {
+      if (seg.kind === "Z") {
+        return "h";
+      }
+      if (seg.kind === "C") {
+        return `${p(seg.c1)} ${p(seg.c2)} ${p(seg.to)} c`;
+      }
+      return `${p(seg.to)} ${seg.kind === "M" ? "m" : "l"}`;
+    })
+    .join(" ");
+}
+
+function color(hex: string, op: "rg" | "RG"): string {
+  const { r, g, b } = rgb(hex);
+  return `${n(r)} ${n(g)} ${n(b)} ${op}`;
+}
+
+/**
+ * PDF operators that paint `figure` into a Device box centred at (cx, cy) page
+ * inches, `wIn` x `hIn`. One `cm` maps the 24-unit box (y down) onto the page
+ * (y up), so every stroke width scales with the figure, as on screen.
+ */
+export function figureOperators(figure: FigureId, cxIn: number, cyIn: number, wIn: number, hIn: number): string {
+  const scaleIn = Math.min(wIn, hIn) / FIGURE_BOX;
+  const s = scaleIn * PT_PER_IN;
+  const left = (cxIn - (FIGURE_BOX / 2) * scaleIn) * PT_PER_IN;
+  const top = (ARCH_D_HEIGHT_IN - (cyIn - (FIGURE_BOX / 2) * scaleIn)) * PT_PER_IN;
+  const ops = ["q", `${n(s)} 0 0 ${n(-s)} ${n(left)} ${n(top)} cm`];
+  for (const element of figureElements(figure)) {
+    const { fill, stroke, width, cap, join } = element.paint;
+    if (!fill && !stroke) {
+      continue;
+    }
+    if (fill) {
+      ops.push(color(fill, "rg"));
+    }
+    if (stroke) {
+      ops.push(color(stroke, "RG"), `${n(width)} w`, `${cap} J`, `${join} j`);
+    }
+    ops.push(`${pathOps(element.segments)} ${fill && stroke ? "B" : fill ? "f" : "S"}`);
+  }
+  ops.push("Q");
+  return ops.join("\n");
+}

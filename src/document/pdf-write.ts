@@ -55,6 +55,9 @@ export function pdfEscape(text: string): string {
     .replaceAll("‘", "'")
     .replaceAll("–", "-")
     .replaceAll("—", "-")
+    // The fonts are WinAnsi, which matches Latin-1 from 0xA0 up, so the middle
+    // dot between phone and site (and any accented letter) prints as itself.
+    .replace(/[\u00A0-\u00FF]/g, (ch) => `\\${ch.charCodeAt(0).toString(8)}`)
     .replace(/[^\x20-\x7E]/g, "?");
 }
 
@@ -214,6 +217,31 @@ export class PdfPageBuilder {
     return this;
   }
 
+  /**
+   * Text with a paper halo, as `.device-label` wears a white text-shadow so a
+   * tag reads over Underlay walls: a white outline first (render mode 1),
+   * then the ink on top.
+   */
+  haloTextIn(input: { xIn: number; yIn: number; text: string; sizePt: number; color: string; halo: string }): this {
+    const pt = pageToPdf(input.xIn, input.yIn);
+    const { r, g, b } = rgb(input.halo);
+    const body = [`/F1 ${n(input.sizePt)} Tf`, "100 Tz", `${n(pt.x)} ${n(pt.y)} Td`, `(${pdfEscape(input.text)}) Tj`];
+    this.chunks.push(
+      "q",
+      `${n(r)} ${n(g)} ${n(b)} RG`,
+      `${n(input.sizePt * 0.28)} w`,
+      "1 j",
+      "BT",
+      "1 Tr",
+      ...body,
+      "ET",
+      "Q",
+    );
+    this.fillRgb(input.color);
+    this.chunks.push("BT", "0 Tr", ...body, "ET");
+    return this;
+  }
+
   stripText(input: {
     sxIn: number;
     syIn: number;
@@ -230,9 +258,14 @@ export class PdfPageBuilder {
     const scale = input.widthScale ?? (font === "ArialNarrow" ? 82 : 100);
     const e = (ARCH_D_WIDTH_IN - STRIP_RIGHT_IN - STRIP_HEIGHT_IN + input.syIn) * PT_PER_IN;
     const f = (STRIP_INSET_Y_IN + input.sxIn) * PT_PER_IN;
+    // The strip is stood up along the right edge, turned a quarter turn
+    // counterclockwise (`rotate(-90deg)` in title-block.css): its run goes up
+    // the page and its top faces the page's left. That is a rotation, never a
+    // flip, so the text matrix is [0 1 -1 0]: glyph x runs up the page and
+    // glyph up points left, and the words read bottom to top as on screen.
     this.chunks.push(
       "q",
-      `0 1 1 0 ${n(e)} ${n(f)} cm`,
+      `0 1 -1 0 ${n(e)} ${n(f)} cm`,
       "BT",
       `/${font} ${n(input.sizePt)} Tf`,
       `${n(scale)} Tz`,
@@ -244,11 +277,19 @@ export class PdfPageBuilder {
     return this;
   }
 
+  /** Operators written by a caller that builds its own path, such as a Block figure. */
+  raw(operators: string): this {
+    this.chunks.push(operators);
+    return this;
+  }
+
   stripRect(sxIn: number, syIn: number, wIn: number, hIn: number, mode: "s" | "f" | "b"): this {
     const e = (ARCH_D_WIDTH_IN - STRIP_RIGHT_IN - STRIP_HEIGHT_IN) * PT_PER_IN;
     const f = STRIP_INSET_Y_IN * PT_PER_IN;
     this.chunks.push(
       "q",
+      // A swap of axes (strip x up the page, strip y to the right) places a
+      // plain rectangle exactly; only text needs the true rotation above.
       `0 1 1 0 ${n(e)} ${n(f)} cm`,
       `${n(sxIn * PT_PER_IN)} ${n(syIn * PT_PER_IN)} ${n(wIn * PT_PER_IN)} ${n(hIn * PT_PER_IN)} re ${mode}`,
       "Q",
