@@ -232,6 +232,7 @@ export type PaperTag = {
  * at its point nearest the Device and grows away from it.
  */
 export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, PaperTag>): void {
+  const shown: ScreenTag[] = [];
   for (const mark of root.querySelectorAll<HTMLElement>(".device-layer .device-mark")) {
     const label = mark.querySelector<HTMLElement>(".device-label");
     const tag = tags.get(mark.dataset.deviceId ?? "");
@@ -251,12 +252,52 @@ export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, Pap
     const ay = Math.min(Math.max(0, b.top), b.bottom);
     const fx = b.right > b.left ? (ax - b.left) / (b.right - b.left) : 0.5;
     const fy = b.bottom > b.top ? (ay - b.top) / (b.bottom - b.top) : 0.5;
+    const dx = Math.round((ax * k - fx * w) * 10) / 10;
+    const dy = Math.round((ay * k - fy * h) * 10) / 10;
     mark.style.setProperty("--tag-px", String(px));
-    mark.style.setProperty("--tag-dx", String(Math.round((ax * k - fx * w) * 10) / 10));
-    mark.style.setProperty("--tag-dy", String(Math.round((ay * k - fy * h) * 10) / 10));
+    mark.style.setProperty("--tag-dx", String(dx));
+    mark.style.setProperty("--tag-dy", String(dy));
     mark.dataset.tagSide = tag.leader ? "out" : "paper";
     drawLeader(mark, tag.leader ? { x1: tag.leader.x1 * k, y1: tag.leader.y1 * k, x2: ax * k, y2: ay * k } : undefined);
+    const left = box.left + box.width / 2 + dx;
+    const top = box.top + box.height / 2 + dy;
+    shown.push({ mark, rect: { left, top, right: left + w, bottom: top + h }, first: mark.classList.contains("is-selected") });
   }
+  for (const [index, hidden] of hideCrowdedTags(shown.map((item) => ({ rect: item.rect, first: item.first }))).entries()) {
+    const mark = shown[index]!.mark;
+    if (hidden) {
+      mark.dataset.tagHidden = "";
+    } else {
+      delete mark.dataset.tagHidden;
+    }
+  }
+}
+
+type ScreenTag = { mark: HTMLElement; rect: Rect; first: boolean };
+
+/**
+ * On screen only. The paper lays tags out at print size, but the screen holds
+ * them at 8 to 11 px, so zoomed far out a stack of Cameras prints its tags over
+ * each other. Here a tag that would land on a tag already shown is hidden until
+ * the zoom gives it room; the selected Device's tag is placed first, so it always
+ * shows. Hover and selection bring a hidden tag back (draw.css). The PDF does
+ * not run this.
+ */
+export function hideCrowdedTags(tags: readonly { rect: Rect; first: boolean }[]): boolean[] {
+  const order = tags.map((_, index) => index).sort((a, b) => Number(tags[b]!.first) - Number(tags[a]!.first));
+  const kept: Rect[] = [];
+  const hidden = tags.map(() => false);
+  for (const index of order) {
+    const rect = tags[index]!.rect;
+    // One pixel of air: two tags that touch read as one word.
+    const padded = { left: rect.left - 1, top: rect.top - 1, right: rect.right + 1, bottom: rect.bottom + 1 };
+    if (kept.some((other) => overlap(padded, other) > 0)) {
+      hidden[index] = true;
+    } else {
+      kept.push(rect);
+    }
+  }
+  return hidden;
 }
 
 const round = (value: number): string => String(Math.round(value * 10) / 10);

@@ -10,6 +10,8 @@ import { PX_PER_IN } from "./camera.ts";
 import { clientRectOf, placeInchesFromClient, stencilDropTarget } from "./drop-hit.ts";
 import { applyLibraryFilter, libraryView } from "./library-panel.ts";
 import { symbolPreviewSvg } from "./symbol-svg.ts";
+import { isWallSymbol, openingFactFor, wallDropFor } from "./library-opening.ts";
+import { setFocusedOpening } from "./wall-focus.ts";
 
 /**
  * Placing a library symbol, as Rayon places a block: drag a card onto the
@@ -45,6 +47,7 @@ function makeGhost(symbol: LibrarySymbol, x: number, y: number): HTMLElement {
   const node = document.createElement("div");
   node.className = "lib-ghost";
   node.dataset.deviceGhost = "";
+  node.dataset.symbolId = symbol.id;
   node.innerHTML = symbolPreviewSvg(symbol, "lib-ghost-svg", 0);
   const sheet = ctx ? sheetOnDesk(ctx.document) : undefined;
   const size = sheet ? paperSizeOf(symbol, sheet) : { widthIn: symbol.worldW / 72, heightIn: symbol.worldH / 72 };
@@ -63,7 +66,22 @@ function moveGhost(x: number, y: number): void {
   if (ghost) {
     ghost.style.left = `${x}px`;
     ghost.style.top = `${y}px`;
+    ghost.toggleAttribute("data-on-wall", ghostOnWall(x, y));
   }
+}
+
+/** True while a door or window with an Opening kind is over a Wall: it will drop in. */
+function ghostOnWall(clientX: number, clientY: number): boolean {
+  const c = ctx;
+  const armed = ghost?.dataset.symbolId;
+  const symbol = armed ? librarySymbol(armed) : undefined;
+  const viewport = document.querySelector<HTMLElement>("[data-viewport]");
+  const sheet = c ? sheetOnDesk(c.document) : undefined;
+  if (!c || !symbol || !viewport || !sheet || !isWallSymbol(symbol) || !openingFactFor(symbol)) {
+    return false;
+  }
+  const at = placeInchesFromClient({ viewport: clientRectOf(viewport) ?? viewport.getBoundingClientRect(), zoom: c.getZoom(), clientX, clientY, box: viewportBoxInches(sheet) });
+  return wallDropFor({ symbol, sheet, at, zoom: c.getZoom() })?.type === "opening";
 }
 
 function dropGhost(): void {
@@ -108,11 +126,22 @@ function place(symbolId: string, clientX: number, clientY: number): boolean {
     clientY,
     box: viewportBoxInches(sheet),
   });
+  // A door or window on a Wall becomes that Wall's Opening (library-opening.ts).
+  const wall = wallDropFor({ symbol, sheet, at, zoom: c.getZoom() });
+  if (wall?.type === "opening") {
+    panelAction.peek()?.(wall.action, wall.done);
+    setFocusedOpening({ wallId: wall.wallId, openingId: wall.id });
+    selectItems.peek()?.([{ kind: "shape", id: wall.wallId }]);
+    return true;
+  }
   const id = crypto.randomUUID();
   panelAction.peek()?.({ type: "placeSymbol", sheetId: sheet.id, symbolId, at, id, rotationDeg: turn }, `Placed ${symbol.name}`);
   // main.ts repaints inside panelAction, which hands this file the new document.
   if (ctx && sheetOnDesk(ctx.document)?.shapes.some((shape) => shape.id === id)) {
     selectItems.peek()?.([{ kind: "shape", id }]);
+  }
+  if (wall?.type === "no-kind") {
+    c.onArmed(wall.note);
   }
   return true;
 }

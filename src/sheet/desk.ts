@@ -71,6 +71,7 @@ import { isPatchingSheet } from "../document/patching.ts";
 import { paperSvg, titleBlockEditFields, titleStripHtml, viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
 import { titleBlockCameraPolicy } from "./title-block-camera.ts";
+import { editFrameHtml, titleBlockDimHtml } from "./edit-mode.ts";
 import { layoutDeviceTags } from "./device-tags.ts";
 import { paperTagsFor } from "../document/print-devices.ts";
 export { underlayPaintKey } from "./underlay-paint-key.ts";
@@ -282,6 +283,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
                 : ""
             }
             ${renderSheetViewsHtml({ sheet: input.sheet, pxPerIn: PX_PER_IN, liveViewId: input.liveViewId })}
+            ${editing ? titleBlockDimHtml(paper.widthIn, paper.heightIn) : ""}
             <div class="title-strip ${input.focus === "titleBlock" ? "is-editing" : ""}" data-title-block="true">
               ${titleStripHtml({ sheet: input.sheet, document: input.document })}
               ${editing ? `<div class="title-edit">${titleBlockEditFields({ sheet: input.sheet, document: input.document })}</div>` : ""}
@@ -293,6 +295,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
     <!-- §7.2 — the rails live outside the scroller so they hold still while the
          content moves under them. bindScrollbars fills this. -->
     <div class="scroll-rails" data-scroll-rails="true" aria-hidden="true"></div>
+    ${editFrameHtml(input.focus)}
     ${underlayToneDefsHtml()}
     ${calibrateCardHtml(input.sheet)}
     </div>`;

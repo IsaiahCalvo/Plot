@@ -100,6 +100,20 @@
   pointer-events: none;
 }
 
+/* A tag with no room at this zoom (device-tags.ts `hideCrowdedTags`) waits
+   until he zooms in, or until he points at or picks its Device. Screen only. */
+.device-mark[data-tag-hidden] .device-label,
+.device-mark[data-tag-hidden] .device-leader {
+  visibility: hidden;
+}
+
+.desk[data-tool="select"] .device-mark[data-tag-hidden]:hover .device-label,
+.desk[data-tool="select"] .device-mark[data-tag-hidden]:hover .device-leader,
+.device-mark.is-selected[data-tag-hidden] .device-label,
+.device-mark.is-selected[data-tag-hidden] .device-leader {
+  visibility: visible;
+}
+
 .desk[data-tool="select"] .device-mark:hover .device-leader,
 .device-mark.is-selected .device-leader,
 .device-mark.is-prehover .device-leader {

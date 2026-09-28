@@ -114,6 +114,8 @@ export function renderFileMenuHtml(input: {
         <div class="menu-rule"></div>
         <button type="button" class="menu-item" role="menuitem" data-empty-create ${input.busy ? "disabled" : ""}>${icon("file")}<span>New Project…</span></button>
         <button type="button" class="menu-item" role="menuitem" data-open-another ${input.busy ? "disabled" : ""}>${icon("folder")}<span>Open another PLT…</span></button>
+        <div class="menu-rule"></div>
+        <button type="button" class="menu-item" role="menuitem" data-open-about>${icon("info")}<span>About Plot…</span></button>
       </div>
     </div>`;
 }

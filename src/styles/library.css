@@ -143,13 +143,6 @@
   color: var(--ink);
 }
 
-.lib-source {
-  margin: auto 0 0;
-  padding-top: var(--sp-4);
-  color: var(--ink-faint);
-  font: var(--weight-regular) 11px / 14px var(--font-ui);
-}
-
 .lib-cards-host {
   display: flex;
   flex: 1 1 auto;
@@ -271,6 +264,14 @@
   transform: translate(-50%, -50%) rotate(var(--turn, 0deg));
 }
 
+/* A door or window over a Wall will drop in as an Opening: say so on the ghost. */
+.lib-ghost[data-on-wall] {
+  opacity: 1;
+  outline: 1.5px dashed var(--accent);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
 .lib-ghost-svg {
   display: block;
   width: 100%;
@@ -324,7 +325,6 @@
 }
 
 .is-phone .lib-filter-head,
-.is-phone .lib-source,
 .is-phone .lib-check-count {
   display: none;
 }

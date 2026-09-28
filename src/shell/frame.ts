@@ -7,6 +7,7 @@ import { renderContextRailHtml } from "./context-rail.ts";
 import { renderLeftSideHtml } from "./left-panel.ts";
 import { noteFromToastHtml, renderCanvasReadoutHtml, renderToastHtml } from "./status-strip.ts";
 import { chromeState, setChromeState } from "./chrome-state.ts";
+import "./about.ts";
 import {
   renderPhoneBottomBarHtml,
   renderPhoneChipHtml,
@@ -74,6 +75,7 @@ export function renderAppFrameHtml(input: DeskRenderInput & { stencilHtml?: stri
       scaled: Boolean(sheet?.viewport.underlay && pageScaleOf(sheet.viewport.underlay)),
       circle: input.circleConstruction,
       arc: input.arcConstruction,
+      focus: input.focus,
     })}${renderPhoneToolsHtml(tool)}`,
     "right-rail": renderContextRailHtml({
       document: input.document,

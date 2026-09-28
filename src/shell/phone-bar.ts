@@ -102,6 +102,7 @@ export function renderPhoneFileDrawerHtml(input: { document: PlotDocument }): st
         <div class="phone-rename" data-rename-slot></div>
         ${row("New Project", "file", "[data-empty-create]", "Start a new job folder")}
         ${row("Open another job", "folder", "[data-open-another]", "Any job file in the jobs folder")}
+        ${row("About Plot", "info", "[data-open-about]", "Credits and licences")}
       </div>
     </aside>`;
 }

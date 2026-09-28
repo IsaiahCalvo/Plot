@@ -6,6 +6,8 @@ import { MARKER_KEY, TOOL_FACTS, toolKeyHint } from "./tool-labels.ts";
 import { tipAttrs } from "./tooltip.ts";
 import { renderCommandStackHtml } from "./command-bar.ts";
 import { renderCommandLineHtml } from "./command-line.ts";
+import { editBarHtml } from "../sheet/edit-mode.ts";
+import type { DeskFocus } from "../sheet/title-block.ts";
 
 export { paintCommandPrompt } from "./command-bar.ts";
 
@@ -131,12 +133,15 @@ export function renderToolBarHtml(input: {
   scaled?: boolean;
   circle?: CircleConstruction;
   arc?: ArcConstruction;
+  /** Title block or Viewport mode puts Rayon's blue "Editing" bar above the dock. */
+  focus?: DeskFocus;
 }): string {
   const line = chromeState().commandLine;
   const command = line.open ? "" : renderCommandStackHtml({ tool: input.tool, circle: input.circle, arc: input.arc, scaled: input.scaled });
   const body = line.open ? renderCommandLineHtml() : command || renderDockHtml(input);
   return `
-    <div class="dock-slot" data-dock-slot data-slot-shows="${line.open ? "command-line" : command ? "command" : "dock"}">
+    <div class="dock-slot" data-dock-slot data-slot-shows="${line.open ? "command-line" : command ? "command" : "dock"}" data-edit-mode="${input.focus ?? "sheet"}">
+      ${editBarHtml(input.focus)}
       ${body}
     </div>
     ${proxyActionsHtml(input.hasUnderlay)}`;

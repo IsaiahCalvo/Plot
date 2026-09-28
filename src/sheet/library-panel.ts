@@ -2,6 +2,8 @@ import "../styles/library.css";
 import { filterLibrary, LIBRARY_CATEGORIES, LIBRARY_SETS, LIBRARY_SYMBOLS, type LibrarySymbol } from "../library/catalog.ts";
 import { icon } from "../shell/icons.ts";
 import { symbolPreviewSvg } from "./symbol-svg.ts";
+import { isWallSymbol, openingFactFor } from "./library-opening.ts";
+import { OPENING_WORD } from "../document/walls.ts";
 
 /**
  * Rayon's Blocks panel has two tabs, My blocks and Libraries. Plot's Stencil
@@ -55,10 +57,22 @@ export function stencilTabsHtml(): string {
   return `<div class="stencil-tabs" role="tablist" aria-label="Stencil">${tab("blocks", "Blocks")}${tab("libraries", "Libraries")}</div>`;
 }
 
+/** N9: what a door or window card does on a Wall, said on the card. */
+function wallTip(symbol: LibrarySymbol): string {
+  if (!isWallSymbol(symbol)) {
+    return "";
+  }
+  const fact = openingFactFor(symbol);
+  return fact
+    ? ` On a Wall it becomes a ${OPENING_WORD[fact.kind]} that cuts the Wall, like the Opening tool (H). Off a Wall it stays a symbol.`
+    : " It has no Opening kind, so it stays a symbol even on a Wall. To cut a Wall, use the Opening tool (H).";
+}
+
 function cardHtml(symbol: LibrarySymbol): string {
   const size = `${feetInches(symbol.worldW)} × ${feetInches(symbol.worldH)}`;
   const search = esc(`${symbol.name} ${symbol.category} ${symbol.words}`.toLowerCase());
-  return `<button type="button" class="lib-card" data-symbol-id="${esc(symbol.id)}" data-symbol-set="${esc(symbol.set)}" data-symbol-cat="${esc(symbol.category)}" data-search="${search}" aria-pressed="false" title="${esc(symbol.name)}. Drag onto the Viewport, or click then click the Viewport">
+  const tip = `${symbol.name}. Drag onto the Viewport, or click then click the Viewport.${wallTip(symbol)}`;
+  return `<button type="button" class="lib-card" data-symbol-id="${esc(symbol.id)}" data-symbol-set="${esc(symbol.set)}" data-symbol-cat="${esc(symbol.category)}" data-search="${search}" aria-pressed="false" title="${esc(tip)}">
       <span class="lib-prev">${symbolPreviewSvg(symbol)}</span>
       <span class="lib-name">${esc(symbol.name)}</span>
       <span class="lib-size num">${size}</span>
@@ -92,11 +106,10 @@ function filterHtml(): string {
       return `<label class="lib-check"><input type="checkbox" data-library-cat="${esc(cat)}" ${on ? "checked" : ""} /><span class="lib-check-name">${esc(cat)}</span><span class="lib-check-count num">${counts.get(cat)}</span></label>`;
     })
     .join("");
-  const sources = LIBRARY_SETS.map((set) => `${esc(set.name)}: ${esc(set.author)}, ${esc(set.licence)}`).join("<br />");
+  // The licence credits live in About Plot, in the main menu.
   return `<div class="lib-filters" data-library-filters>
       <p class="lib-filter-head">Category</p>
       <div class="lib-checks">${boxes}</div>
-      <p class="lib-source">${sources}</p>
     </div>`;
 }
 

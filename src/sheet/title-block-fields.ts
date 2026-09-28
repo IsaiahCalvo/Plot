@@ -207,7 +207,7 @@ function placeCaret(el: HTMLElement, caret: number | null): void {
  * route knocks on that same door. `docs/ui/integration-requests/w4.md` asks the
  * integrator for a `deskFocusApi` slot so this becomes a plain call.
  */
-function leaveTitleBlockMode(): void {
+export function leaveTitleBlockMode(): void {
   if (document.activeElement instanceof HTMLElement) {
     document.activeElement.blur();
   }
