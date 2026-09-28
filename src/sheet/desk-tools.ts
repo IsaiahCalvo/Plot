@@ -67,6 +67,8 @@ import { markPrehighlight, paintPickOverlay } from "./select-ui.ts";
 import { viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { viewportInchesFromClient } from "./desk.ts";
 import { bindEditCommand } from "./edit-pointer.ts";
+import { editShapeTextInPlace, isEditingText, openTextEditor } from "./text-edit.ts";
+import { createDoubleTapTracker, type DoubleTapTracker } from "./double-tap.ts";
 
 /**
  * Everything the pointer does on paper: place and nudge the Underlay, walk the
@@ -229,12 +231,8 @@ export function bindUnderlay(input: {
 
   const commitDraw = (commit: DrawCommit | "pending" | "close-polygon" | null): void => {
     if (commit && commit !== "pending" && commit !== "close-polygon") {
-      if (commit.type === "drawText" && !commit.text) {
-        askShapeText("Text box", "", (text) => input.onDraw?.({ ...commit, text }));
-        return;
-      }
-      if (commit.type === "drawCallout" && !commit.text) {
-        askShapeText("Callout", "", (text) => input.onDraw?.({ ...commit, text }));
+      if ((commit.type === "drawText" || commit.type === "drawCallout") && !commit.text) {
+        askShapeTextIn(commit, (text) => input.onDraw?.({ ...commit, text }));
         return;
       }
       input.onDraw?.(commit);
@@ -249,10 +247,6 @@ export function bindUnderlay(input: {
       }
     }
     refreshDraw();
-  };
-
-  const askShapeText = (title: string, seed: string, onDone: (text: string) => void): void => {
-    askShapeTextIn(input.root, title, seed, onDone);
   };
 
   input.desk.addEventListener("keydown", (event) => {
@@ -523,18 +517,6 @@ export function bindUnderlay(input: {
       input.onTrimAt?.(point.xIn, point.yIn, input.zoom());
       return;
     }
-    const textHit = event.target instanceof Element ? event.target.closest("[data-text-shape]") : null;
-    if (textHit instanceof HTMLElement && textHit.dataset.textShape && event.detail >= 2 && (input.tool ?? "select") === "select") {
-      const shape = input.sheet.shapes.find((item) => item.id === textHit.dataset.textShape);
-      if (shape && (shape.geom.kind === "text" || shape.geom.kind === "callout")) {
-        event.preventDefault();
-        event.stopPropagation();
-        askShapeText(shape.geom.kind === "callout" ? "Edit Callout" : "Edit text box", shape.geom.text, (text) => {
-          input.onEditShapeText?.(shape.id, text);
-        });
-        return;
-      }
-    }
     if (input.pendingBlockId && input.onDropDevice && !calibrate.session) {
       const pendingHit = event.target instanceof Element ? event.target.closest("[data-device-id]") : null;
       const existing = pendingHit ?? deviceMarkAt(event.clientX, event.clientY);
@@ -791,6 +773,9 @@ export function bindUnderlay(input: {
     input.onNudgeUnderlay?.(liveX, liveY);
   };
   viewport.addEventListener("pointerup", (event) => endNudge(event));
+  textTaps.sheet = input.sheet;
+  textTaps.tool = tool;
+  installTextTaps();
   viewport.addEventListener("pointercancel", (event) => endNudge(event));
 }
 
@@ -879,7 +864,7 @@ export function bindDrawGestures(input: {
     const commit = commitDragOut({ pointerId, point: resolve(event), zoom: input.zoom() });
     if (commit && commit.type === "drawText" && !commit.text) {
       // A Text box drawn by drag still has to be told what it says.
-      askShapeTextIn(input.root, "Text box", "", (text) => input.onDraw?.({ ...commit, text }));
+      askShapeTextIn(commit, (text) => input.onDraw?.({ ...commit, text }));
     } else if (commit) {
       input.onDraw?.(commit);
     }
@@ -897,7 +882,8 @@ export function bindDrawGestures(input: {
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== "Escape") {
+    // Esc in the command line or a text editor belongs to that field, not the draw.
+    if (event.key !== "Escape" || isTextEntryTarget(event.target)) {
       return;
     }
     // Spec 4.1 -- Esc cancels what is in flight first, and releases the tool on
@@ -968,52 +954,22 @@ export function bindDrawGestures(input: {
 }
 
 /**
- * The Text and Callout prompt. Both draw paths need it -- the click-per-point one
- * in `bindUnderlay` and the drag-out one in `bindDrawGestures` -- so it lives out
- * here rather than inside either.
+ * A new Text box or Callout is typed in place, over the box he just drew
+ * (Survey's TextEditOverlay, draw.io, Rayon). Both draw paths use it -- the
+ * click-per-point one in `bindUnderlay` and the drag-out one in
+ * `bindDrawGestures`. Nothing is placed until he leaves the editor with text.
  */
-function askShapeTextIn(root: HTMLElement, title: string, seed: string, onDone: (text: string) => void): void {
-  root.querySelector("[data-shape-text-dialog]")?.remove();
-  const dialog = document.createElement("div");
-  dialog.innerHTML = `
-    <div class="dialog-backdrop" data-shape-text-dialog>
-      <div class="dialog" role="dialog" aria-modal="true">
-        <h2>${title}</h2>
-        <p>Free text in the Viewport. This is not a numbered Note.</p>
-        <label>Text
-          <textarea data-shape-text-field rows="4">${seed.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</textarea>
-        </label>
-        <div class="dialog-actions">
-          <button type="button" data-shape-text-apply>Place</button>
-          <button type="button" class="secondary" data-shape-text-cancel>Cancel</button>
-        </div>
-      </div>
-    </div>`;
-  const node = dialog.firstElementChild;
-  if (!(node instanceof HTMLElement)) {
+function askShapeTextIn(commit: DrawCommit, onDone: (text: string) => void): void {
+  if (commit.type !== "drawText" && commit.type !== "drawCallout") {
     return;
   }
-  root.append(node);
-  const field = node.querySelector<HTMLTextAreaElement>("[data-shape-text-field]");
-  field?.focus();
-  const close = (): void => node.remove();
-  node.querySelector("[data-shape-text-apply]")?.addEventListener("click", () => {
-    const text = field?.value ?? "";
-    close();
-    onDone(text);
-  });
-  node.querySelector("[data-shape-text-cancel]")?.addEventListener("click", () => close());
-  node.addEventListener("click", (event) => {
-    if (event.target === node) {
-      close();
-    }
-  });
-  field?.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      close();
-    }
-  });
+  const box = {
+    xIn: Math.min(commit.a.xIn, commit.b.xIn),
+    yIn: Math.min(commit.a.yIn, commit.b.yIn),
+    widthIn: Math.abs(commit.b.xIn - commit.a.xIn),
+    heightIn: Math.abs(commit.b.yIn - commit.a.yIn),
+  };
+  openTextEditor({ box, seed: "", label: commit.type === "drawCallout" ? "Callout text" : "Text box text", onCommit: onDone });
 }
 
 /** A live drag frame writes with `skip`; the release writes with `normal`. Spec 8. */
@@ -1490,6 +1446,59 @@ export function bindShapeEditing(input: {
     input.viewport.removeEventListener("pointerdown", onDown, true);
     window.removeEventListener("keydown", onKeyDown, true);
   };
+}
+
+/**
+ * Double-click or double-tap on a Text box or Callout opens it for typing.
+ * Two pointerups on the same spot, as Survey's doubleTapEditEntry pairs them,
+ * because the desk's pointerdown `preventDefault()` means no `dblclick` ever
+ * fires. The listeners sit on `window` once, so a repaint between the two taps
+ * (the first one selects) cannot drop the pair.
+ */
+const textTaps: { sheet: Sheet | null; tool: DeskTool; tracker: DoubleTapTracker; down: { x: number; y: number; id: number } | null; installed: boolean } = {
+  sheet: null,
+  tool: "select",
+  tracker: createDoubleTapTracker(),
+  down: null,
+  installed: false,
+};
+
+function textShapeAt(clientX: number, clientY: number): string | null {
+  const sheet = textTaps.sheet;
+  if (!sheet || typeof document.elementsFromPoint !== "function") return null;
+  for (const node of document.elementsFromPoint(clientX, clientY)) {
+    if (node.closest("[data-text-editor]")) return null;
+    const hit = node.closest<HTMLElement>("[data-text-shape], [data-shape-id]");
+    if (!hit || !node.closest("[data-viewport]")) continue;
+    const id = hit.dataset.textShape ?? hit.getAttribute("data-shape-id");
+    const shape = sheet.shapes.find((item) => item.id === id);
+    if (shape && (shape.geom.kind === "text" || shape.geom.kind === "callout")) return shape.id;
+    return null;
+  }
+  return null;
+}
+
+function installTextTaps(): void {
+  if (textTaps.installed || typeof window === "undefined") return;
+  textTaps.installed = true;
+  window.addEventListener("pointerdown", (event) => {
+    textTaps.down = event.isPrimary ? { x: event.clientX, y: event.clientY, id: event.pointerId } : null;
+    if (!event.isPrimary) textTaps.tracker.reset();
+  }, true);
+  window.addEventListener("pointerup", (event) => {
+    const down = textTaps.down;
+    textTaps.down = null;
+    if (!down || down.id !== event.pointerId || event.button !== 0) return;
+    const slop = event.pointerType === "touch" ? 12 : 4;
+    const still = Math.hypot(event.clientX - down.x, event.clientY - down.y) <= slop;
+    const key = still && textTaps.tool === "select" && !isEditingText() ? textShapeAt(event.clientX, event.clientY) : null;
+    const pair = textTaps.tracker.register({ key, x: event.clientX, y: event.clientY, t: event.timeStamp, pointerType: event.pointerType });
+    if (pair.isDoubleTap && pair.key) {
+      const id = pair.key;
+      // After the first tap's selection has painted.
+      window.setTimeout(() => editShapeTextInPlace(id), 0);
+    }
+  }, true);
 }
 
 function isTouchPress(event: MouseEvent): boolean {

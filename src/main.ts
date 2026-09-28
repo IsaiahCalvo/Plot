@@ -67,7 +67,6 @@ import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawe
 import { chromeState, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
 import { commandById, registerCommand, runCommand } from "./shell/command-registry.ts";
-import { MARKER_KEY, TOOL_KEYS } from "./shell/tool-labels.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
 import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
@@ -91,6 +90,7 @@ import { bindCanvasMenu } from "./sheet/context-menu-bind.ts";
 import { bindMinimap } from "./sheet/minimap.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
 import { installDockFit } from "./shell/dock-fit.ts";
+import { editShapeTextInPlace, provideShapeTextEditing, reattachTextEditor } from "./sheet/text-edit.ts";
 import {
   bindPrintDialog,
   printPromptFrom,
@@ -463,6 +463,7 @@ function render(): void {
   bind();
   bindAppFrame();
   clampFlyouts();
+  reattachTextEditor();
 }
 
 function bind(): void {
@@ -3060,22 +3061,19 @@ function typeAnywhere(event: KeyboardEvent): boolean {
     flipDrawRepeat();
     return true;
   }
-  const tool = TOOL_KEYS[key];
-  if (tool) {
-    resetDrawSession();
-    armDeskTool(state.tool === tool && tool !== "select" ? "select" : tool);
-    return true;
-  }
-  if (key === "n") {
-    document.querySelector<HTMLButtonElement>("[data-add-notes]")?.click();
-    return true;
-  }
-  if (key === MARKER_KEY.toLowerCase()) {
-    document.querySelector<HTMLButtonElement>("[data-place-marker]")?.click();
-    return true;
-  }
+  // Rayon's Command line mode and AutoCAD: a letter never arms a tool by itself.
+  // It opens the command line with that letter in it, more letters build the
+  // name (RO, CO, DIM), and Space or Enter runs the top match. A draw in
+  // progress stays as it is until he runs something else or presses Esc.
   openCommandLine(event.key);
   return true;
+}
+
+/** Enter or F2 on one selected Text box or Callout types into it, as in draw.io. */
+function editSelectedText(): boolean {
+  const items = state.document ? selectionItems(state.document.selection) : [];
+  const only = items.length === 1 && items[0]!.kind === "shape" ? items[0]! : null;
+  return only ? editShapeTextInPlace(only.id) : false;
 }
 
 /** True while a running command shows the Once / Loop toggle on screen. */
@@ -3308,6 +3306,21 @@ function bindGlobalKeys(): void {
         void groupPick();
       }
       return;
+    }
+    const onControl = event.target instanceof Element && event.target.closest("button, a, [role=button], [role=menuitem], [role=option], summary") !== null;
+    if ((event.key === "Enter" || event.key === "F2") && !onControl && state.tool === "select" && !event.shiftKey && editSelectedText()) {
+      event.preventDefault();
+      return;
+    }
+    // AutoCAD and LibreCAD: Enter with nothing typed repeats the last command, as Space does.
+    if (event.key === "Enter" && !onControl && state.tool === "select" && !event.ctrlKey && !event.metaKey && !event.altKey && state.document && !state.liveViewId) {
+      const last = chromeState().lastCommand;
+      const command = last ? commandById(last) : undefined;
+      if (command) {
+        event.preventDefault();
+        runCommand(command);
+        return;
+      }
     }
     if (event.key === "Enter" && isDrawTool(state.tool)) {
       event.preventDefault();
@@ -3625,6 +3638,19 @@ async function boot(): Promise<void> {
  * moment these are provided, and stay disabled with a reason when they are not.
  */
 function provideSlots(): void {
+  provideShapeTextEditing({
+    find: (shapeId) => {
+      const shape = selectedSheet()?.shapes.find((item) => item.id === shapeId);
+      if (!shape || (shape.geom.kind !== "text" && shape.geom.kind !== "callout")) {
+        return null;
+      }
+      const g = shape.geom;
+      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn }, text: g.text };
+    },
+    commit: (shapeId, text) => {
+      void editShapeText(shapeId, text);
+    },
+  });
   repaintApp.provide(() => {
     render();
   });

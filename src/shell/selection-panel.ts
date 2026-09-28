@@ -272,8 +272,14 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
   }
   const box = geomBox(shape.geom);
   const who = `data-shape-id-edit="${esc(shape.id)}"`;
+  const textGeom = shape.geom.kind === "text" || shape.geom.kind === "callout" ? shape.geom : null;
+  // Rayon and draw.io show a text object's words in the panel too. It writes on
+  // leaving the field, one undo step, the same as typing on the canvas.
+  const textRow = textGeom
+    ? row("Text", `<label class="pp-input pp-text"><textarea rows="3" spellcheck="true" data-pp-text data-shape-id-edit="${esc(shape.id)}" aria-label="Text" ${canEdit() ? "" : "readonly"}>${esc(textGeom.text)}</textarea></label>`)
+    : "";
   const selectionRows = `
-    ${row("Layer", layerValue(document, shape.layerId))}`;
+    ${row("Layer", layerValue(document, shape.layerId))}${textRow}`;
   const modifyRows = `
     ${row("X,Y", pair(
       { edit: "shape-x", value: num(box.xIn), label: "X", unit: "in", numeric: true, data: who },
@@ -421,6 +427,16 @@ function onFieldChange(event: Event): void {
   }
   if (target instanceof HTMLSelectElement) {
     onSelectChange(target, send);
+    return;
+  }
+  if (target instanceof HTMLTextAreaElement && target.dataset.ppText !== undefined) {
+    const sheetId = (document.querySelector("[data-desk]") as HTMLElement | null)?.dataset.sheetId ?? "";
+    const text = target.value.replace(/\s+$/, "");
+    if (text.trim() === "") {
+      target.value = target.defaultValue;
+      return;
+    }
+    send({ type: "editShapeText", sheetId, shapeId: target.dataset.shapeIdEdit ?? "", text }, "Updated text");
     return;
   }
   if (target instanceof HTMLInputElement && target.dataset.ppEdit) {
