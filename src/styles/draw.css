@@ -80,6 +80,33 @@
   transform-origin: 0 0;
 }
 
+/* A tag the layout had to push past its Device's own sides keeps a thin
+   leader back to the glyph, so C-1-04 never reads as C-1-05's. */
+.device-leader {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--lead-len, 0) * 1px / var(--desk-zoom, 1) / var(--plan-zoom, 1));
+  height: calc(0.75px / var(--desk-zoom, 1) / var(--plan-zoom, 1));
+  background: var(--paper-ink);
+  opacity: 0.55;
+  transform-origin: 0 50%;
+  transform:
+    translate(
+      calc(var(--lead-x, 0) * 1px / var(--desk-zoom, 1) / var(--plan-zoom, 1)),
+      calc(var(--lead-y, 0) * 1px / var(--desk-zoom, 1) / var(--plan-zoom, 1))
+    )
+    rotate(var(--lead-deg, 0deg));
+  pointer-events: none;
+}
+
+.desk[data-tool="select"] .device-mark:hover .device-leader,
+.device-mark.is-selected .device-leader,
+.device-mark.is-prehover .device-leader {
+  background: var(--select);
+  opacity: 1;
+}
+
 /* Hover and selection turn the glyph Rayon blue. The frame and the four
    corner handles of a picked Device are drawn by the resize layer. */
 .desk[data-tool="select"] .device-mark:hover .figure-svg [stroke="#1f4e79"],

@@ -835,6 +835,15 @@ button:disabled,
   display: none;
 }
 
+/* Rayon splits the mode groups in one card with a thin upright line. */
+.seg-rule {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 18px;
+  margin: 0 var(--sp-05);
+  background: var(--hairline);
+}
+
 .command-bar {
   gap: var(--sp-2);
 }
@@ -1823,13 +1832,43 @@ button:disabled,
   grid-template-columns: var(--w-rail-strip) 0 minmax(0, 1fr) var(--w-right-rail);
 }
 
+/* Here the panel is Rayon's side popover: a floating 15px card beside the rail
+   that stops above the dock, so the two never cover each other. Its grid area
+   is the 0-wide panel column, which already starts at the rail's edge. */
 .is-medium .left-panel,
 .is-narrow .left-panel {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: var(--w-rail-strip);
+  top: var(--sp-2);
+  bottom: calc(var(--dock-gap) + var(--h-dock) + var(--sp-2));
+  left: var(--sp-2);
+  border-right: 0;
+  border-radius: var(--r-side);
   box-shadow: var(--shadow-float);
+  overflow: hidden;
+}
+
+/* A running command's cards stand 48px taller than the dock; so does the gap. */
+.is-medium:has([data-slot-shows="command"]) .left-panel,
+.is-narrow:has([data-slot-shows="command"]) .left-panel {
+  bottom: calc(var(--dock-gap) + var(--h-bar) * 2 + 10px + var(--sp-2));
+}
+
+/* The Sheet tabs step out from under the open panel, and the toast centres
+   on the canvas that is left, so it never lands on the tabs. */
+.is-medium.is-left-open .sheet-tabs,
+.is-narrow.is-left-open .sheet-tabs {
+  left: calc(var(--sp-2) + var(--w-left-rail) + var(--sp-2));
+}
+
+.is-medium.is-left-open .toast-stack,
+.is-narrow.is-left-open .toast-stack {
+  left: calc(50% + (var(--w-left-rail) + var(--sp-4)) / 2);
+}
+
+/* The command line grows upward out of the dock slot; it opens over the panel. */
+.is-medium .region-tool-bar,
+.is-narrow .region-tool-bar {
+  z-index: calc(var(--z-drawer) + 2);
 }
 
 .is-narrow .dock {
@@ -2140,7 +2179,7 @@ button:disabled,
 }
 
 .app:has(.desk-stack.is-phone) .schedule-dock {
-  top: var(--sp-2);
+  top: calc(var(--sp-2) + 40px + var(--sp-2));
   left: var(--sp-2);
   right: var(--sp-2);
   bottom: calc(var(--h-phone-bottom-bar) + var(--sp-2));

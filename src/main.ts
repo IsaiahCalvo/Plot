@@ -62,8 +62,8 @@ import { plotPathForBoot } from "./document/boot-plot.ts";
 import { cameraFor, bindDesk, repaintShapeLayers, stashUnderlayGraphic } from "./sheet/desk.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
 import { panelAction } from "./shell/selection-panel.ts";
-import { applyChromeState, bindAppFrame, closePhoneDrawer } from "./shell/bind-chrome.ts";
-import { chromeState } from "./shell/chrome-state.ts";
+import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawer } from "./shell/bind-chrome.ts";
+import { chromeState, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
 import { commandById, registerCommand, runCommand } from "./shell/command-registry.ts";
 import { TOOL_KEYS } from "./shell/tool-labels.ts";
@@ -1545,6 +1545,7 @@ async function openSchedule(kind: OpenScheduleKind): Promise<void> {
   }
   // On a phone the card takes the screen; the drawer it was opened from steps down.
   closePhoneDrawer();
+  closeOverlaidLeftPanel();
   try {
     state.document = applyTracked({
       document: state.document,
@@ -2820,7 +2821,17 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
       });
     }
     state.selectedDeviceId = null;
+    // Rayon's Once: one Shape, then back to Select with it picked. Loop keeps
+    // the command armed for the next one.
+    const once = chromeState().drawRepeat === "once";
+    if (once) {
+      state.tool = "select";
+      resetDrawSession();
+    }
     await persistOpen("Saved Shape");
+    if (once && state.tool === "select") {
+      resetDrawSession();
+    }
     setStatus(savedShapeStatus(commit));
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not draw that Shape", "error");
@@ -3195,6 +3206,11 @@ function typeAnywhere(event: KeyboardEvent): boolean {
     return false;
   }
   event.preventDefault();
+  // Inside a Shape command, L is Rayon's Once / Loop, not the Line tool.
+  if (key === "l" && isDrawTool(state.tool)) {
+    flipDrawRepeat();
+    return true;
+  }
   const tool = TOOL_KEYS[key];
   if (tool) {
     resetDrawSession();
@@ -3211,6 +3227,26 @@ function typeAnywhere(event: KeyboardEvent): boolean {
   }
   openCommandLine(event.key);
   return true;
+}
+
+function flipDrawRepeat(to?: DrawRepeat): void {
+  if (to && to === chromeState().drawRepeat) {
+    return;
+  }
+  const next = to ? (setChromeState({ drawRepeat: to }), to) : toggleDrawRepeat();
+  document.querySelectorAll<HTMLButtonElement>("[data-draw-repeat]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.drawRepeat === next));
+  });
+}
+
+function bindDrawRepeat(): void {
+  document.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-draw-repeat]") : null;
+    const value = button?.dataset.drawRepeat;
+    if (value === "once" || value === "loop") {
+      flipDrawRepeat(value);
+    }
+  });
 }
 
 let spaceDownAt = 0;
@@ -3264,6 +3300,7 @@ function bindSpaceTap(): void {
 
 function bindGlobalKeys(): void {
   bindSpaceTap();
+  bindDrawRepeat();
   window.addEventListener("resize", () => {
     applyChromeState();
     clampFlyouts();
