@@ -1,0 +1,148 @@
+import "../styles/walls.css";
+import type { Point } from "../document/geom.ts";
+import type { SymbolMark } from "../document/openings.ts";
+import { openingPickRing } from "../document/openings.ts";
+import type { Shape } from "../document/shapes.ts";
+import type { Sheet } from "../document/sheet.ts";
+import { wallOutline } from "../document/wall-geometry.ts";
+import { sheetScale, WALL_FILL, wallScene, ZONE_AREA_PT, ZONE_LINE_IN, ZONE_NAME_PT, type WallScene } from "../document/wall-scene.ts";
+import type { WallGeom } from "../document/walls.ts";
+import { focusedOpening, noteSheet } from "./wall-focus.ts";
+
+/**
+ * Walls, Openings and Zones on screen. The drawing is the same scene the issued
+ * PDF prints (src/document/wall-scene.ts), at the same paper weights, so what he
+ * sees is what goes to the GC. Selection marks here are interface: blue, and
+ * held at a screen width.
+ */
+
+function n(value: number): string {
+  return Number.isFinite(value) ? String(Math.round(value * 1000) / 1000) : "0";
+}
+
+function esc(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+export function ringsPath(rings: readonly (readonly Point[])[], px: number): string {
+  return rings
+    .filter((ring) => ring.length >= 2)
+    .map((ring) => `M${ring.map((p) => `${n(p.xIn * px)} ${n(p.yIn * px)}`).join(" L")} Z`)
+    .join(" ");
+}
+
+function markSvg(mark: SymbolMark, px: number, weightIn: number): string {
+  if (mark.kind === "line") {
+    const w = (mark.heavy ? weightIn : weightIn * 0.5) * px;
+    return `<path d="M${n(mark.a.xIn * px)} ${n(mark.a.yIn * px)} L${n(mark.b.xIn * px)} ${n(mark.b.yIn * px)}" stroke-width="${n(w)}" />`;
+  }
+  if (mark.kind === "panel") {
+    return `<path class="opening-panel" d="${ringsPath([mark.points], px)}" stroke-width="${n(weightIn * 0.5 * px)}" />`;
+  }
+  const end = mark.startRad + mark.sweepRad;
+  const x0 = (mark.cx + Math.cos(mark.startRad) * mark.r) * px;
+  const y0 = (mark.cy + Math.sin(mark.startRad) * mark.r) * px;
+  const x1 = (mark.cx + Math.cos(end) * mark.r) * px;
+  const y1 = (mark.cy + Math.sin(end) * mark.r) * px;
+  const large = mark.sweepRad > Math.PI ? 1 : 0;
+  return `<path d="M${n(x0)} ${n(y0)} A${n(mark.r * px)} ${n(mark.r * px)} 0 ${large} 1 ${n(x1)} ${n(y1)}" stroke-width="${n(weightIn * 0.5 * px)}" />`;
+}
+
+/** Zones and wall bodies: painted under every other Shape. */
+export function wallSceneBelowSvg(scene: WallScene, px: number): string {
+  const zones = scene.zones
+    .map((zone) => `<path class="zone-fill" d="${ringsPath([zone.points], px)}" fill="${esc(zone.tint)}" />`)
+    .join("");
+  const w = scene.stroke.weightIn * px;
+  const bodies = scene.bodies
+    .map((body) => `<path class="wall-body" d="${ringsPath(body.rings, px)}" fill="${body.filled ? WALL_FILL : "none"}" fill-rule="evenodd" stroke="${esc(scene.stroke.color)}" stroke-width="${n(w)}" />`)
+    .join("");
+  return `<g class="wall-scene" aria-hidden="true">${zones}${bodies}</g>`;
+}
+
+/**
+ * Door and window symbols with their pick areas, and the zone tags: painted
+ * over the Shapes so a door swing inside a Zone still takes the click.
+ */
+export function wallSceneAboveSvg(scene: WallScene, sheet: Sheet, px: number): string {
+  noteSheet(sheet, sheetScale(sheet));
+  const focus = focusedOpening();
+  const openings = scene.openings
+    .map((item) => {
+      const wall = sheet.shapes.find((shape) => shape.id === item.wallId);
+      const opening = wall?.geom.kind === "wall" ? wall.geom.openings.find((o) => o.id === item.openingId) : undefined;
+      if (!wall || wall.geom.kind !== "wall" || !opening) {
+        return "";
+      }
+      const picked = focus?.wallId === item.wallId && focus.openingId === item.openingId;
+      const ring = ringsPath([openingPickRing(wall.geom, opening)], px);
+      const marks = item.marks.map((mark) => markSvg(mark, px, scene.stroke.weightIn)).join("");
+      return `<g class="opening-mark ${picked ? "is-selected" : ""}" data-opening-id="${esc(item.openingId)}" data-opening-wall="${esc(item.wallId)}"><path class="opening-hit" d="${ring}" />${picked ? `<path class="opening-frame" d="${ring}" />` : ""}<g class="opening-ink" stroke="${esc(scene.stroke.color)}" fill="${WALL_FILL}">${marks}</g></g>`;
+    })
+    .join("");
+  const tags = scene.zones
+    .map((zone) => {
+      const x = zone.at.xIn * px;
+      const y = zone.at.yIn * px;
+      const name = zone.name
+        ? `<text class="zone-name" x="${n(x)}" y="${n(y - (ZONE_LINE_IN / 2 - 0.03) * px)}" font-size="${n((ZONE_NAME_PT / 72) * px)}" fill="${esc(zone.color)}">${esc(zone.name)}</text>`
+        : "";
+      const area = `<text class="zone-area" x="${n(x)}" y="${n(y + (zone.name ? ZONE_LINE_IN / 2 + 0.03 : 0.04) * px)}" font-size="${n((ZONE_AREA_PT / 72) * px)}" fill="${esc(zone.color)}">${esc(zone.area)}</text>`;
+      return `<g class="zone-tag" aria-hidden="true">${name}${area}</g>`;
+    })
+    .join("");
+  return `<g class="wall-scene-above">${openings}${tags}</g>`;
+}
+
+/** The piece of one wall, square-ended, for its selection outline. */
+function wallRect(geom: WallGeom): Point[] {
+  const len = Math.max(Math.hypot(geom.b.xIn - geom.a.xIn, geom.b.yIn - geom.a.yIn), 1e-6);
+  const nx = (-(geom.b.yIn - geom.a.yIn) / len) * (geom.thicknessIn / 2);
+  const ny = ((geom.b.xIn - geom.a.xIn) / len) * (geom.thicknessIn / 2);
+  return [
+    { xIn: geom.a.xIn + nx, yIn: geom.a.yIn + ny },
+    { xIn: geom.b.xIn + nx, yIn: geom.b.yIn + ny },
+    { xIn: geom.b.xIn - nx, yIn: geom.b.yIn - ny },
+    { xIn: geom.a.xIn - nx, yIn: geom.a.yIn - ny },
+  ];
+}
+
+/**
+ * The per-Shape parts `svgForShape` wraps for a Wall or a Zone: a fat
+ * transparent hit target and, when picked or hovered, a blue outline.
+ */
+export function wallShapeParts(shape: Shape, px: number, hitUnits: number): { visible: string; extras: string } {
+  const geom = shape.geom;
+  if (geom.kind === "wall") {
+    const d = `M${n(geom.a.xIn * px)} ${n(geom.a.yIn * px)} L${n(geom.b.xIn * px)} ${n(geom.b.yIn * px)}`;
+    const width = Math.max(geom.thicknessIn * px, hitUnits);
+    return {
+      extras: `<path class="wall-hit" d="${d}" fill="none" stroke="transparent" stroke-width="${n(width)}" stroke-linecap="butt" />`,
+      visible: `<path class="shape-stroke wall-outline" d="${ringsPath([wallRect(geom)], px)}" fill="none" />`,
+    };
+  }
+  if (geom.kind === "zone") {
+    const d = ringsPath([geom.points], px);
+    return {
+      extras: `<path class="zone-hit" d="${d}" fill="transparent" stroke="transparent" stroke-width="${n(hitUnits)}" />`,
+      visible: `<path class="shape-stroke zone-outline" d="${d}" fill="none" stroke="${esc(shape.stroke.color)}" />`,
+    };
+  }
+  return { visible: "", extras: "" };
+}
+
+/** The Wall tool's draft: the run so far, joined, in selection blue. */
+export function wallDraftSvg(points: readonly Point[], thicknessIn: number, px: number, closed = false): string {
+  if (points.length < 2) {
+    return "";
+  }
+  const corners = closed ? [...points, points[0]!] : points;
+  const walls = corners.slice(1).map((b, index) => ({
+    id: `draft-${index}`,
+    geom: { kind: "wall" as const, a: corners[index]!, b, thicknessIn, fill: "solid" as const, openings: [] },
+  }));
+  const bodies = wallOutline(walls.filter((wall) => Math.hypot(wall.geom.b.xIn - wall.geom.a.xIn, wall.geom.b.yIn - wall.geom.a.yIn) > 1e-4)).bodies;
+  return bodies.map((body) => `<path class="wall-draft" d="${ringsPath(body.rings, px)}" fill-rule="evenodd" />`).join("");
+}
+
+export { wallScene };

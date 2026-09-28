@@ -114,7 +114,7 @@ export function handleAxesOf(id: HandleId): { x: boolean; y: boolean } {
 export type HandleMode = "box" | "ends";
 
 export function handleModeFor(shape: Shape): HandleMode {
-  return shape.geom.kind === "line" || shape.geom.kind === "arrow" ? "ends" : "box";
+  return shape.geom.kind === "line" || shape.geom.kind === "arrow" || shape.geom.kind === "wall" ? "ends" : "box";
 }
 
 /** Spec 5.3 -- the set degrades rather than letting grabbers overlap. */
@@ -178,6 +178,13 @@ export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; v
       { id: "p1", shape: "endpoint", xIn: geom.a.xIn, yIn: geom.a.yIn },
       { id: "p2", shape: "endpoint", xIn: geom.b.xIn, yIn: geom.b.yIn },
       { id: "bend", shape: "diamond", xIn: mid.xIn, yIn: mid.yIn },
+    ];
+  }
+  if (geom.kind === "wall") {
+    // A Wall is edited by its two ends; its neighbours follow (wall-actions.ts).
+    return [
+      { id: "p1", shape: "endpoint", xIn: geom.a.xIn, yIn: geom.a.yIn },
+      { id: "p2", shape: "endpoint", xIn: geom.b.xIn, yIn: geom.b.yIn },
     ];
   }
   if (input.vertexMode === true && geom.kind === "polyline") {

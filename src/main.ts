@@ -62,6 +62,7 @@ import { plotPathForBoot } from "./document/boot-plot.ts";
 import { cameraFor, bindDesk, repaintShapeLayers, stashUnderlayGraphic } from "./sheet/desk.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
 import { panelAction } from "./shell/selection-panel.ts";
+import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
 import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawer } from "./shell/bind-chrome.ts";
 import { chromeState, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
@@ -2757,7 +2758,7 @@ function toolLabel(tool: DeskTool): string {
     return "Line · click two points · Shift 15°";
   }
   if (tool === "wall") {
-    return "Wall · click two points · two parallel lines";
+    return "Wall · click each corner · Done or Enter finishes";
   }
   if (tool === "offset") {
     return "Offset · click a Line, then click the side";
@@ -2840,6 +2841,9 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
 }
 
 function drawAction(commit: DrawCommit, sheetId: string): PlotAction {
+  if (commit.type === "drawWalls") {
+    return wallDrawAction(commit, sheetId, selectedSheet());
+  }
   if (commit.type === "drawLine") {
     return { type: "drawLine", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
   }
@@ -2904,6 +2908,9 @@ function drawAction(commit: DrawCommit, sheetId: string): PlotAction {
 }
 
 function savedShapeStatus(commit: DrawCommit): string {
+  if (commit.type === "drawWalls") {
+    return wallDrawStatus(commit);
+  }
   if (commit.type === "drawLine") {
     return "Drew a Line";
   }

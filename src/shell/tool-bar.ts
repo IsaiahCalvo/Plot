@@ -40,7 +40,8 @@ const group: Entry = { kind: "verb", label: "Group", icon: "group", key: "Ctrl G
 const ungroup: Entry = { kind: "verb", label: "Ungroup", icon: "ungroup", key: "Ctrl ⇧ G", attrs: `data-forward="[data-ungroup-pick]"` };
 
 export const DOCK_GROUPS: readonly Group[] = [
-  { id: "g-lines", title: "Lines", faces: [t("line"), t("polyline"), t("arc"), t("wall")], menu: [t("line"), t("polyline"), t("arc"), t("wall")] },
+  { id: "g-elements", title: "Elements", faces: [t("wall"), t("opening"), t("zone")], menu: [t("wall"), t("opening"), t("zone")] },
+  { id: "g-lines", title: "Lines", faces: [t("line"), t("polyline"), t("arc"), t("arrow")], menu: [t("line"), t("polyline"), t("arc"), t("wall")] },
   { id: "g-shapes", title: "Shapes", faces: [t("rectangle"), t("circle"), t("polygon"), t("cloud")], menu: [t("rectangle"), t("circle"), t("polygon"), t("cloud")] },
   { id: "g-annotate", title: "Annotate", faces: [t("text"), t("callout"), t("arrow"), t("pen")], menu: [t("text"), t("callout"), t("arrow"), t("pen"), t("freehand")] },
   { id: "g-place", title: "Place", faces: [floorPlan, block, notesFrame, marker], menu: [floorPlan, calibrate, block, notesFrame, marker, t("view")] },

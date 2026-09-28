@@ -32,6 +32,8 @@ import { bindDeviceDrag } from "./device-drag.ts";
 import { calibrate, clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
 import { bindDrawGestures, bindShapeEditing, bindUnderlay, commitModifyNumber, resetModifyPick, resetOffsetPick, type EditPolicy } from "./desk-tools.ts";
+import { bindWallGestures } from "./wall-gestures.ts";
+import { paintCommandPrompt } from "../shell/command-bar.ts";
 import { clampViewportInches } from "./drop-hit.ts";
 import {
   IDENTITY_VIEWPORT_CAM,
@@ -1242,6 +1244,14 @@ export function bindDesk(input: {
         onEditCancel: input.onEditCancel,
         onEditEnd: input.onEditEnd,
       }),
+      bindWallGestures({
+        viewport,
+        overlay: drawOverlay,
+        sheet,
+        tool: input.tool ?? "select",
+        pointFrom: (event) => viewportInchesFromClient(viewport, camera.zoom, event.clientX, event.clientY),
+        zoom: () => layerZoomFor(sheet.id),
+      }),
     ];
   }
 
@@ -1355,12 +1365,20 @@ export function bindDesk(input: {
     const commit = commitTypedSpan(span, typed);
     if (commit) {
       input.onDraw?.(commit);
+    } else if (input.tool === "wall" && input.sheet) {
+      // A Wall run keeps going after a typed length: show the new corner, clear the field for the next.
+      const overlay = input.root.querySelector<SVGSVGElement>("[data-draw-overlay]");
+      if (overlay) {
+        paintDrawOverlay(overlay, input.sheet, currentDrawSession(), layerZoomFor(input.sheet.id));
+      }
+      paintCommandPrompt(input.root, "wall", currentDrawSession()?.points.length ?? 0);
+      distance.value = "";
     }
   });
   input.root.querySelectorAll<HTMLButtonElement>("[data-desk-tool]").forEach((button) => {
     button.addEventListener("click", () => {
       const tool = button.dataset.deskTool;
-      if (tool === "select" || tool === "erase" || tool === "trim" || tool === "offset" || tool === "fillet" || tool === "chamfer" || tool === "rotate" || tool === "move" || tool === "copy" || tool === "scale" || tool === "mirror" || tool === "array" || isDrawTool(tool ?? "")) {
+      if (tool === "select" || tool === "erase" || tool === "trim" || tool === "offset" || tool === "fillet" || tool === "chamfer" || tool === "rotate" || tool === "move" || tool === "copy" || tool === "scale" || tool === "mirror" || tool === "array" || tool === "opening" || tool === "zone" || isDrawTool(tool ?? "")) {
         if (tool !== input.tool) {
           resetDrawSession();
           resetOffsetPick();

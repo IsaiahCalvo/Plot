@@ -8,6 +8,7 @@ import { selection } from "./contracts.ts";
 import { icon } from "./icons.ts";
 import { tileWords } from "../sheet/stencil.ts";
 import { createSlot, type Slot } from "./store.ts";
+import { wallPanelBody, wallToolBody } from "../sheet/wall-panel.ts";
 
 /**
  * The right panel's property grid, on Rayon's measured layout: 28 px rows on a
@@ -546,13 +547,16 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
   } else if (items.length === 1 && items[0]!.kind === "device") {
     body = deviceBody(input.document, items[0]!.id);
   } else if (items.length === 1 && items[0]!.kind === "shape") {
-    body = shapeBody(input.document, sheet, items[0]!.id);
+    body = wallPanelBody(input.document, sheet, items) ?? shapeBody(input.document, sheet, items[0]!.id);
   } else if (items.length > 1) {
-    body = multiBody(input.document, sheet, items);
+    body = wallPanelBody(input.document, sheet, items) ?? multiBody(input.document, sheet, items);
   } else if (input.tool !== "select" && input.tool !== "erase" && input.tool !== "trim" && input.tool !== "lasso") {
-    body = section("next", "Next shape", renderStrokeFieldsHtml(defaultStroke()));
+    body = wallToolBody(input.tool) ?? section("next", "Next shape", renderStrokeFieldsHtml(defaultStroke()));
   } else {
     body = sheetSettingsBody(input.document, sheet);
   }
   return `<section class="rail-sect pp" data-selection-section aria-label="Properties">${body}</section>`;
 }
+
+/** The grid's building blocks, for the Wall, Opening and Zone rows in src/sheet/wall-panel.ts. */
+export const ppKit = { esc, num, section, row, stat, input, selectBox, layerValue, deleteRow, weightOptions, canEdit };

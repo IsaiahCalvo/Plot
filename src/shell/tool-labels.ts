@@ -35,6 +35,9 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   mirror: { label: "Mirror", icon: "mirror", key: null },
   array: { label: "Array", icon: "array", key: null },
   view: { label: "View", icon: "view", key: null },
+  // Rayon's Elements: Opening is OP and Zone is Z there; typed on the command line here.
+  opening: { label: "Opening", icon: "opening", key: null },
+  zone: { label: "Zone", icon: "zone", key: null },
 };
 
 /**

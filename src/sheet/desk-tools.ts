@@ -643,7 +643,7 @@ export function bindUnderlay(input: {
       !input.pendingBlockId &&
       !input.pendingMarkerNoteId
     ) {
-      if (event.detail >= 2 && (tool === "polyline" || tool === "polygon")) {
+      if (event.detail >= 2 && (tool === "polyline" || tool === "polygon" || tool === "wall")) {
         commitDraw(finishDraw());
         event.preventDefault();
         event.stopPropagation();
