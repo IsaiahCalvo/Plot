@@ -6,7 +6,7 @@ import type { Sheet } from "./sheet.ts";
 import type { Point } from "./geom.ts";
 import { wallOutline, type WallBody } from "./wall-geometry.ts";
 import { isWall, WALL_STROKE_IN } from "./wall-actions.ts";
-import { ringCentroid, zoneAreaLabel, type ZoneGeom } from "./zones.ts";
+import { zoneAreaLabel, zoneLabelPoint, type ZoneGeom } from "./zones.ts";
 
 /**
  * Everything the Walls, Openings and Zones layers paint on one Sheet, in paper
@@ -56,7 +56,7 @@ function zoneOf(shape: Shape & { readonly geom: ZoneGeom }, scale: number | null
     tint: tintOf(shape.stroke.color),
     name: shape.geom.name,
     area: zoneAreaLabel(shape.geom.points, scale),
-    at: ringCentroid(shape.geom.points),
+    at: zoneLabelPoint(shape.geom.points),
   };
 }
 

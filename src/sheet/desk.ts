@@ -1357,6 +1357,14 @@ export function bindDesk(input: {
     const underlay = input.sheet?.viewport.underlay ?? null;
     const span = parseTypedLength(distance.value, underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null);
     if (span === null) {
+      if (distance.value.trim() === "" && (input.tool === "wall" || input.tool === "polyline")) {
+        // Rayon: Enter with nothing typed validates the run so far.
+        const done = finishDraw();
+        if (done) {
+          input.onDraw?.(done);
+        }
+        return;
+      }
       distance.select();
       return;
     }

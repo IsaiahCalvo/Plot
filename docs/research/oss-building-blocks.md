@@ -51,6 +51,15 @@ Own SVG draw tools (Visio modes in `docs/research/visio-draw-tools.md`) stay our
 | **Collabora Online / CODE** | LibreOffice-in-the-browser | CODE is a [Docker/package server](https://www.collaboraonline.com/code/); production is a subscription. Embed is [WOPI + iframe](https://www.collaboraonline.com/integrate-collabora-online/) | **Sidecar server** | No. Needs `coolwsd` and a WOPI host. |
 | **SheetJS CE** | Read/write workbook bytes | [Apache-2.0](https://docs.sheetjs.com/docs/miscellany/license/). Pro is commercial. Install from [cdn.sheetjs.com](https://docs.sheetjs.com/docs/getting-started/installation/frameworks), not stale npm `0.18.5`. | **Yes** — parser, not a grid | **Yes.** Paste and `.xlsx` for the Patching Schedule. Own the grid (or pay Handsontable). Steal Survey’s disagreement rules. |
 
+## 4. Walls, openings, rooms (added 2026-09-28)
+
+| Tool | Job | License | Embed? | Use for Plot |
+|---|---|---|---|---|
+| **react-planner** (cvdlab) | Wall/hole/area floor-plan model | MIT | **Steal model only** (React) | A wall is a run between two points with a thickness; a door or window is a hole stored on its wall at a distance along it, so it follows the wall. `src/document/walls.ts`. |
+| **polygon-clipping** (mfogel) | Polygon union and difference (Martinez-Rueda, the one turf uses) | MIT | **Yes**, npm | Mitred wall pieces are unioned into one outline, then each hole is subtracted. Clean L, T and cross joins with no overlapping strokes. `src/document/wall-geometry.ts`. |
+| **polylabel** (Mapbox) | Pole of inaccessibility | ISC | **Yes**, npm | Where a Zone's name and area sit, clear of partitions. `src/document/zones.ts`. |
+| **draw.io floorplan stencils** | Door and window plan symbols | Apache 2.0 | Steal the drawing convention | Leaf plus quarter arc, pair, slider panels, sill and glass lines. `src/document/openings.ts`. |
+
 ## Recommended steal-first map
 
 No new engines until the job is named.

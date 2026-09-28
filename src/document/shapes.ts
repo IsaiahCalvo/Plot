@@ -496,6 +496,10 @@ export function distanceToShape(point: Point, shape: Shape): number {
   if (geom.kind === "pen") {
     return distanceToPolyline(point, geom.points);
   }
+  if (geom.kind === "zone") {
+    // A Zone is its floor. Its edge is the Walls' inside face, which belongs to the Walls.
+    return pointInsidePolygon(point, geom.points) ? 0 : Number.POSITIVE_INFINITY;
+  }
   if (geom.kind === "wall") {
     // The whole thickness is the wall, not only its centre line.
     return Math.max(0, projectDistance(point, geom.a, geom.b) - geom.thicknessIn / 2);

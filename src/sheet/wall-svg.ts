@@ -124,7 +124,8 @@ export function wallShapeParts(shape: Shape, px: number, hitUnits: number): { vi
   if (geom.kind === "zone") {
     const d = ringsPath([geom.points], px);
     return {
-      extras: `<path class="zone-hit" d="${d}" fill="transparent" stroke="transparent" stroke-width="${n(hitUnits)}" />`,
+      // Fill only: the room's edge is the Walls' inside face, and a fat edge here would steal their press.
+      extras: `<path class="zone-hit" d="${d}" fill="transparent" stroke="none" />`,
       visible: `<path class="shape-stroke zone-outline" d="${d}" fill="none" stroke="${esc(shape.stroke.color)}" />`,
     };
   }

@@ -1,5 +1,5 @@
 import type { Device } from "../document/device.ts";
-import { constrainSegmentTo15, distance, samePoint, wallEdges, MIN_SEGMENT_IN, type Point } from "../document/geom.ts";
+import { constrainSegmentTo15, distance, samePoint, MIN_SEGMENT_IN, type Point } from "../document/geom.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import type { PlotSelection, Sheet } from "../document/model.ts";
 import { selectionItems } from "../document/select.ts";

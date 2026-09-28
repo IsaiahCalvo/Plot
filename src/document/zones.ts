@@ -1,5 +1,6 @@
 import { MAX_POLY_POINTS, requirePoint, type Point } from "./geom.ts";
 import { LAYER_ZONES } from "./layers.ts";
+import polylabel from "polylabel";
 
 export { LAYER_ZONES };
 
@@ -28,7 +29,22 @@ export function ringArea(points: readonly Point[]): number {
   return Math.abs(sum / 2);
 }
 
-/** The area centroid, where the name and area sit. */
+/**
+ * Where the name and area sit: the point inside the room farthest from every
+ * wall (Mapbox's polylabel, ISC), so the tag never lands on a partition or
+ * outside an L-shaped room the way a centroid can.
+ */
+export function zoneLabelPoint(points: readonly Point[]): Point {
+  if (points.length < 3) {
+    return ringCentroid(points);
+  }
+  const span = Math.max(...points.map((p) => p.xIn)) - Math.min(...points.map((p) => p.xIn));
+  const best = polylabel([points.map((p) => [p.xIn, p.yIn])], Math.max(span / 200, 1e-4));
+  const [xIn, yIn] = best;
+  return Number.isFinite(xIn) && Number.isFinite(yIn) ? { xIn: xIn!, yIn: yIn! } : ringCentroid(points);
+}
+
+/** The area centroid. */
 export function ringCentroid(points: readonly Point[]): Point {
   let a = 0;
   let cx = 0;

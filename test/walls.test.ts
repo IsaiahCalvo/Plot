@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { applyAction, createProject, findSheet, parsePlot, renderIssuePdf, serializePlot } from "../src/document/index.ts";
 import { createHistory } from "../src/document/history.ts";
 import type { WallGeom } from "../src/document/walls.ts";
-import type { ZoneGeom } from "../src/document/zones.ts";
+import { zoneLabelPoint, type ZoneGeom } from "../src/document/zones.ts";
+import { distanceToShape } from "../src/document/shapes.ts";
 
 type Doc = ReturnType<typeof createProject>;
 type Action = Parameters<typeof applyAction>[0]["action"];
@@ -148,6 +149,15 @@ describe("Zones", () => {
     const xs = geom.points.map((p) => p.xIn);
     expect(Math.min(...xs)).toBeCloseTo(2.1, 6);
     expect(Math.max(...xs)).toBeCloseTo(9.9, 6);
+  });
+
+  it("sets the tag clear of a partition, and a Zone is picked by its floor only", () => {
+    const doc = apply(room(), { type: "drawWalls", sheetId: S, points: [P(6, 2), P(6, 6)], thicknessIn: 0.2 }, { type: "drawZone", sheetId: S, at: P(3, 5) });
+    const zone = findSheet(doc, S)!.shapes.at(-1)!;
+    const at = zoneLabelPoint((zone.geom as ZoneGeom).points);
+    expect(Math.abs(at.xIn - 6)).toBeGreaterThan(0.5);
+    expect(distanceToShape(P(5, 5), zone)).toBe(0);
+    expect(distanceToShape(P(2, 5), zone)).toBe(Number.POSITIVE_INFINITY);
   });
 
   it("refuses a click outside any closed room", () => {
