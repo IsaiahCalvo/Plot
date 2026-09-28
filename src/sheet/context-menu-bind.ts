@@ -3,7 +3,7 @@ import { selectItems } from "../shell/contracts.ts";
 import { applyChromeState } from "../shell/bind-chrome.ts";
 import { setChromeState } from "../shell/chrome-state.ts";
 import { currentItems, editDesk } from "./edit-command.ts";
-import { copySelection, cutSelection, notePointer, pasteClip, pointerAt, zoomToSelection } from "./edit-clipboard.ts";
+import { copySelection, cutSelection, duplicateSelection, notePointer, pasteClip, pointerAt, zoomToSelection } from "./edit-clipboard.ts";
 import { itemAt } from "./edit-pick.ts";
 import { rowsFor, rowsHtml, type Row } from "./context-menu.ts";
 import { toggleMinimap } from "./minimap.ts";
@@ -215,6 +215,7 @@ function onKey(event: KeyboardEvent): void {
   if (mod && key === "c" && !event.shiftKey && currentItems().length > 0) act(copySelection);
   else if (mod && key === "x" && !event.shiftKey && currentItems().length > 0) act(cutSelection);
   else if (mod && key === "v") act(() => pasteClip(event.shiftKey, pointerAt()));
+  else if (mod && key === "d" && !event.shiftKey && currentItems().length > 0) act(duplicateSelection);
   else if (!mod && event.shiftKey && key === "z") act(zoomToSelection);
   else if (!mod && event.shiftKey && key === "m") act(toggleMinimap);
 }

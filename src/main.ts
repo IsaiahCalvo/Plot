@@ -317,23 +317,29 @@ function saveSoon(okPrefix: string): void {
  * comes back with it.
  */
 function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument {
-  const sheetId = selectionSheetId(before.selection);
+  const sheetId = selectionSheetId(before.selection) ?? state.selectedSheetId;
   const sheet = sheetId ? findSheet(after, sheetId) : undefined;
+  const was = sheetId ? findSheet(before, sheetId) : undefined;
   if (!sheetId || !sheet) {
     return after;
   }
+  const onSheet = (doc: PlotDocument, id: string): boolean =>
+    doc.devices.some((device) => device.id === id && device.placement.kind === "placed" && device.placement.sheetId === sheetId);
   const keep = selectionItems(before.selection).filter((item) =>
-    item.kind === "shape"
-      ? sheet.shapes.some((shape) => shape.id === item.id)
-      : item.kind === "device"
-        ? after.devices.some((device) => device.id === item.id && device.placement.kind === "placed" && device.placement.sheetId === sheetId)
-        : false,
+    item.kind === "shape" ? sheet.shapes.some((shape) => shape.id === item.id) : item.kind === "device" ? onSheet(after, item.id) : false,
   );
-  if (keep.length === 0) {
-    return after;
+  // Nothing he had picked is left (he undid its drawing, or redid a delete):
+  // pick what the step brought back instead, as draw.io does.
+  const revived: PickItem[] = keep.length > 0 ? [] : [
+    ...sheet.shapes.filter((shape) => !was?.shapes.some((old) => old.id === shape.id)).map((shape) => ({ kind: "shape" as const, id: shape.id })),
+    ...after.devices.filter((device) => onSheet(after, device.id) && !onSheet(before, device.id)).map((device) => ({ kind: "device" as const, id: device.id })),
+  ];
+  const items = keep.length > 0 ? keep : revived;
+  if (items.length === 0) {
+    return keep.length === 0 && selectionItems(before.selection).length > 0 ? applyAction({ document: after, action: { type: "clearSelection" } }) : after;
   }
   try {
-    return applyAction({ document: after, action: { type: "selectItems", sheetId, items: keep } });
+    return applyAction({ document: after, action: { type: "selectItems", sheetId, items } });
   } catch {
     return after;
   }
@@ -441,10 +447,14 @@ function statusCopy(message: string, kind: "ok" | "error"): string {
   return message;
 }
 
-function setStatus(message: string, kind: "ok" | "error" = "ok", goSheet: string | null = null): void {
+/** A toast's one button other than "Go to", and what it does. */
+let toastAction: { label: string; run: () => void } | null = null;
+
+function setStatus(message: string, kind: "ok" | "error" = "ok", goSheet: string | null = null, action: { label: string; run: () => void } | null = null): void {
   state.status = statusCopy(message, kind);
   state.statusKind = kind;
   state.statusGoSheet = goSheet;
+  toastAction = action;
   if (statusClearTimer !== undefined) {
     window.clearTimeout(statusClearTimer);
     statusClearTimer = undefined;
@@ -455,7 +465,7 @@ function setStatus(message: string, kind: "ok" | "error" = "ok", goSheet: string
       state.status = "";
       state.statusGoSheet = null;
       document.querySelector(".toast")?.remove();
-    }, goSheet ? 8000 : 2800);
+    }, goSheet || action ? 8000 : 2800);
   }
 }
 
@@ -476,7 +486,10 @@ function toastWorthy(message: string, kind: "ok" | "error"): boolean {
   }
   // Routine edits show on the canvas, and the Saved dot says they were written.
   // Rayon shows no toast for them (feel audit 19).
-  if (/^(Drew|Placed|Moved|Pasted|Updated|Saved|Erased|Carved|Trimmed|Resized|Rotated|Scaled|Mirrored|Picked|Nothing in that pick|Grouped|Ungrouped|Nudged|Duplicated|Deleted \d+ Shapes?|Deleted the (pick|Shape)|Changed|Edited)\b/.test(message)) {
+  if (/^(Opening|Symbol|Stroke|Block|Floor|Device|Shape|Dimension|Wall|Walls|Text) (moved|changed|turned|resized|updated)$/.test(message)) {
+    return false;
+  }
+  if (/^(Drew|Placed|Moved|Pasted|Updated|Saved|Erased|Carved|Trimmed|Resized|Rotated|Scaled|Mirrored|Picked|Nothing in that pick|Grouped|Ungrouped|Nudged|Duplicated|Dropped|Aligned|Deleted \d+ Shapes?|Deleted the (pick|Shape)|Changed|Edited)\b/.test(message)) {
     return false;
   }
   return !/^[A-Z][a-z]+( [a-z]+)? · /.test(message);
@@ -612,7 +625,7 @@ function appHtml(): string {
       })
     : "";
   const toast = state.status && toastWorthy(state.status, state.statusKind)
-    ? `<p class="toast" data-kind="${state.statusKind}"${state.statusGoSheet ? ` data-go-sheet="${escapeHtml(state.statusGoSheet)}"` : ""} role="status">${escapeHtml(state.status)}</p>`
+    ? `<p class="toast" data-kind="${state.statusKind}"${state.statusGoSheet ? ` data-go-sheet="${escapeHtml(state.statusGoSheet)}"` : ""}${toastAction ? ` data-action="${escapeHtml(toastAction.label)}"` : ""} role="status">${escapeHtml(state.status)}</p>`
     : "";
   const fileHtml = state.document
     ? renderFileMenuHtml({
@@ -1043,6 +1056,16 @@ function bind(): void {
       },
       onLayerLock: (layerId, locked) => {
         void setLayer({ layerId, locked });
+      },
+      onLayerRename: (layerId, name) => {
+        if (!state.document) return;
+        try {
+          state.document = applyTracked({ document: state.document, action: { type: "renameLayer", layerId, name } });
+          saveSoon("Saved");
+        } catch (error) {
+          setStatus(error instanceof Error ? error.message : "Could not rename that Layer", "error");
+        }
+        render();
       },
       onDropDevice: (blockId, xIn, yIn) => {
         void dropDevice(blockId, xIn, yIn);
@@ -2656,6 +2679,10 @@ function promptDeleteSelection(): void {
     return;
   }
   if (deviceIds.length > 0) {
+    if (deleteModeChosen()) {
+      void deleteWithRememberedMode(items);
+      return;
+    }
     state.deletePromptId = deviceIds[0] ?? null;
     state.deletePromptIds = deviceIds;
     render();
@@ -2664,6 +2691,53 @@ function promptDeleteSelection(): void {
   if (items.length > 0) {
     void deleteCurrentSelection();
   }
+}
+
+/**
+ * "Plot remembers your choice": once he has chosen Renumber or Leave a gap on
+ * this Project, a delete goes straight through with that choice, as one undo
+ * step, and the toast offers the other one (feel audit 19).
+ */
+function deleteModeKey(): string {
+  return `plot.deleteModeChosen:${state.document?.project.id ?? ""}`;
+}
+
+function deleteModeChosen(): boolean {
+  try {
+    return localStorage.getItem(deleteModeKey()) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function rememberDeleteMode(): void {
+  try {
+    localStorage.setItem(deleteModeKey(), "1");
+  } catch {
+    // A private window keeps asking; nothing is lost.
+  }
+}
+
+async function deleteWithRememberedMode(items: readonly PickItem[]): Promise<void> {
+  if (!state.document) {
+    return;
+  }
+  const mode = state.document.deviceDeleteMode;
+  const other: DeviceDeleteMode = mode === "gap" ? "resequence" : "gap";
+  const count = items.length;
+  await deleteCurrentSelection(mode);
+  setStatus(count === 1 ? "Deleted 1 item" : `Deleted ${count} items`, "ok", null, {
+    label: other === "gap" ? "Leave a gap instead" : "Renumber instead",
+    run: () => {
+      void (async () => {
+        await undoStep();
+        if (!state.document || !state.selectedSheetId) return;
+        state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: state.selectedSheetId, items } });
+        await deleteCurrentSelection(other);
+      })();
+    },
+  });
+  render();
 }
 
 async function deleteCurrentSelection(mode?: DeviceDeleteMode): Promise<void> {
@@ -3241,6 +3315,7 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
   if (!state.document || (state.deletePromptIds.length === 0 && !state.deletePromptId)) {
     return;
   }
+  rememberDeleteMode();
   if (selectionItems(state.document.selection).length > 0) {
     await deleteCurrentSelection(mode);
     return;
@@ -3364,6 +3439,13 @@ function flipDrawRepeat(to?: DrawRepeat): void {
 
 /** A toast's one step, "Go to PS1": open that Sheet only because he asked. */
 function bindToastGoSheet(): void {
+  document.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("[data-toast-action]") && toastAction) {
+      const run = toastAction.run;
+      toastAction = null;
+      run();
+    }
+  });
   document.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-toast-go-sheet]") : null;
     const id = button?.dataset.toastGoSheet;

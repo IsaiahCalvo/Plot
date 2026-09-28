@@ -377,6 +377,7 @@ export type PlotAction =
   | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number }
   | { readonly type: "resizeBlockOnSheet"; readonly sheetId: string; readonly blockId: string; readonly widthIn: number; readonly heightIn: number }
   | { readonly type: "resizeSheetByRatio"; readonly sheetId: string; readonly ratio: number }
+  | { readonly type: "renameLayer"; readonly layerId: string; readonly name: string }
   | { readonly type: "setSheetLayerHidden"; readonly sheetId: string; readonly layerId: string; readonly hidden: boolean }
   | { readonly type: "setSheetLayerLocked"; readonly sheetId: string; readonly layerId: string; readonly locked: boolean }
   | { readonly type: "dropTestShape"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
@@ -1631,6 +1632,28 @@ function applyActionCore(input: {
       });
     case "resizeSheetByRatio":
       return resizeRatioActionOn({ document, sheetId: action.sheetId, ratio: action.ratio, now: input.now });
+    case "renameLayer": {
+      // Rayon renames a layer in place (feel audit 19). A Layer is the whole
+      // Project's, so every Sheet shows the new name.
+      const name = action.name.trim().replace(/\s+/g, " ");
+      if (!name) {
+        throw new Error("A Layer needs a name");
+      }
+      if (name.length > 60) {
+        throw new Error("Keep a Layer name under 60 letters");
+      }
+      if (!document.layers.some((layer) => layer.id === action.layerId)) {
+        throw new Error("That Layer is not in this Project");
+      }
+      if (document.layers.some((layer) => layer.id !== action.layerId && layer.name.toLowerCase() === name.toLowerCase())) {
+        throw new Error(`There is already a Layer named ${name}`);
+      }
+      return {
+        ...document,
+        project: { ...document.project, updatedAt: nowIso(input.now) },
+        layers: document.layers.map((layer) => (layer.id === action.layerId ? { ...layer, name } : layer)),
+      };
+    }
     case "setSheetLayerHidden":
       return setSheetLayerOn({
         document,

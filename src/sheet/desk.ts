@@ -461,6 +461,7 @@ export function bindDesk(input: {
   onResizeRatio?: (ratio: number) => void;
   onLayerHide?: (layerId: string, hidden: boolean) => void;
   onLayerLock?: (layerId: string, locked: boolean) => void;
+  onLayerRename?: (layerId: string, name: string) => void;
   pendingMarkerNoteId?: string | null;
   pendingMarkerPuff?: boolean;
   onSelectNote?: (noteId: string | null) => void;
@@ -857,7 +858,15 @@ export function bindDesk(input: {
     const contentX = (cx - rect.left + desk.scrollLeft - before.x) / camera.zoom;
     const contentY = (cy - rect.top + desk.scrollTop - before.y) / camera.zoom;
     const fit = Math.min((desk.clientWidth * 0.6) / w, (desk.clientHeight * 0.6) / h);
-    const zoom = clampZoom(camera.zoom * fit);
+    // One Device filled the desk at 511% (feel audit 19). A small pick stops at
+    // four times Fit sheet, the way draw.io caps Zoom to selection.
+    const sheetFit = fitZoom({
+      contentWidth: sheet.template.paper.widthIn * PX_PER_IN,
+      contentHeight: sheet.template.paper.heightIn * PX_PER_IN,
+      viewWidth: desk.clientWidth - deskInset.left - deskInset.right,
+      viewHeight: desk.clientHeight - deskInset.bottom,
+    });
+    const zoom = clampZoom(Math.min(camera.zoom * fit, sheetFit * 4));
     sizePaper(zoom);
     const placed = origin();
     camera = {
@@ -1778,6 +1787,7 @@ export function bindDesk(input: {
     root: input.root,
     onHide: (layerId, hidden) => input.onLayerHide?.(layerId, hidden),
     onLock: (layerId, locked) => input.onLayerLock?.(layerId, locked),
+    onRename: (layerId, name) => input.onLayerRename?.(layerId, name),
   });
 
   desk.focus({ preventScroll: true });

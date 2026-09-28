@@ -193,6 +193,7 @@ const LABELS: Record<string, string | null> = {
 
   // Sheets and the Project.
   renameProject: "Rename Project",
+  renameLayer: "Rename Layer",
   createSheet: "Add Sheet",
   duplicateSheet: "Duplicate Sheet",
   setSheetBuildingFloor: "Change building floor",

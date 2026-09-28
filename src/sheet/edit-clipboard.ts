@@ -49,6 +49,15 @@ export function cutSelection(): void {
   }
 }
 
+/** draw.io's step for a repeated paste or a duplicate: 10 screen px. */
+const REPEAT_PX = 10;
+/** The last paste: where it went, so a second one on the same spot steps off it. */
+let lastPaste: { clip: Clip; at: Point | null; inPlace: boolean; count: number } | null = null;
+
+function stepIn(d: NonNullable<ReturnType<typeof editDesk>>): number {
+  return REPEAT_PX / (96 * Math.max(d.zoom(), 0.01));
+}
+
 export function pasteClip(inPlace: boolean, at: Point | null = pointer): void {
   const d = editDesk();
   if (!d || !clip || !hasClip()) {
@@ -67,7 +76,33 @@ export function pasteClip(inPlace: boolean, at: Point | null = pointer): void {
       dyIn = 0.25;
     }
   }
+  // A second paste without moving the pointer used to land exactly on the
+  // first. draw.io steps each repeat 10 px down and right (feel audit 19).
+  const same = lastPaste && lastPaste.clip === clip && lastPaste.inPlace === inPlace && samePoint(lastPaste.at, at);
+  const count = same ? lastPaste!.count + 1 : 0;
+  lastPaste = { clip, at, inPlace, count };
+  dxIn += count * stepIn(d);
+  dyIn += count * stepIn(d);
   sendVerb({ verb: "paste", clip, dxIn, dyIn }, "Pasted", false);
+}
+
+function samePoint(a: Point | null, b: Point | null): boolean {
+  return a === b || (a !== null && b !== null && Math.abs(a.xIn - b.xIn) < 1e-9 && Math.abs(a.yIn - b.yIn) < 1e-9);
+}
+
+/**
+ * Ctrl+D, as in draw.io and Visio: a copy of the pick 10 px down and right,
+ * picked, without touching the clipboard. Again copies the copy.
+ */
+export function duplicateSelection(): void {
+  const d = editDesk();
+  const items = currentItems();
+  if (!d || items.length === 0) {
+    say("Pick something to duplicate");
+    return;
+  }
+  const copy = clipOf(picksOn(d.sheet, d.document.devices, items));
+  sendVerb({ verb: "paste", clip: copy, dxIn: stepIn(d), dyIn: stepIn(d) }, "Duplicated", false);
 }
 
 /** Zoom so the pick fills most of the desk, centred. Uses the drawn marks on screen. */
