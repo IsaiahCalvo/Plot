@@ -65,6 +65,22 @@ export function scheduleContextItems(input: {
   return items;
 }
 
+let jumpInstalled = false;
+
+/**
+ * The Selection panel's "Edit in Patching Schedule". Delegated on the page,
+ * because the panel is repainted on its own without a full bind.
+ */
+export function installPatchingJump(open: () => void): void {
+  if (jumpInstalled) return;
+  jumpInstalled = true;
+  document.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("[data-jump-patching]")) {
+      open();
+    }
+  });
+}
+
 /** What of the desk is not under a floating card, the dock or a phone sheet. */
 function freeBox(desk: HTMLElement): { left: number; top: number; right: number; bottom: number } {
   const box = desk.getBoundingClientRect();

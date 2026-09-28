@@ -94,7 +94,7 @@ import { openImportReview, reviewBlockOptions } from "./sheet/import-review.ts";
 import { installFind } from "./sheet/find-ui.ts";
 import type { FindHit } from "./sheet/find-search.ts";
 import { installDeviceCard, showNoteCard, withoutPhoneSchedule } from "./sheet/device-card.ts";
-import { revealDevice } from "./sheet/schedule-link.ts";
+import { installPatchingJump, revealDevice } from "./sheet/schedule-link.ts";
 import { linkScheduleRow } from "./sheet/schedule-grid.ts";
 import { zoomToSelection } from "./sheet/edit-clipboard.ts";
 import { roomsForBlankLocations } from "./sheet/room-labels.ts";
@@ -2314,9 +2314,14 @@ async function applyGridPaste(kind: OpenScheduleKind, plan: GridPastePlan): Prom
     if (plan.renames.length > 0) {
       state.document = commitPasteRenames({ document: state.document, plan, history });
     }
-    if (kind === "patching") {
+    if (plan.edits.length > 0) {
+      const actions = actionsForEdits(gridViewOf(state.document, kind), plan.edits);
+      state.document = commitGridEdits({ document: state.document, actions, history });
+      void persistOpen(kind === "patching" ? "Saved Patching Schedule" : "Saved Schedule");
+    }
+    if (kind === "patching" && plan.patchingRows.length > 0) {
       await applyPatchingRows(plan.patchingRows);
-    } else {
+    } else if (kind !== "patching" && plan.scheduleRows.length > 0) {
       await applyScheduleRows(plan.scheduleRows);
     }
     if (plan.skipped > 0) {
@@ -4232,6 +4237,7 @@ function provideSlots(): void {
 provideSlots();
 bindGlobalKeys();
 installFind({ document: () => state.document, onGo: goToFindHit });
+installPatchingJump(() => void openSchedule("patching"));
 installDeviceCard({ document: () => state.document, send: (action, done) => void panelAction.peek()?.(action, done) });
 installDockFit();
 void boot();

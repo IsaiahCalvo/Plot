@@ -12,7 +12,7 @@ export async function open(width = 1440, height = 900, o = {}) {
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
   const page = await ctx.newPage();
   const errors = [];
-  page.on("pageerror", (e) => errors.push(String(e.message)));
+  page.on("pageerror", (e) => errors.push(String(e.message) + " @ " + String(e.stack).split("\n").slice(1, 4).join(" <- ")));
   page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
   page.on("dialog", (d) => { errors.push("native dialog: " + d.type() + " " + d.message()); d.accept().catch(() => {}); });
   await page.goto(BASE, { waitUntil: "networkidle" });

@@ -4,6 +4,7 @@ import type { PlotAction, PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { allSheets, drawingScaleLabel, drawingSizeLabel } from "../document/sheet.ts";
 import { selectionItems } from "../document/select.ts";
+import { deviceField, isIpDevice, type Device } from "../document/device.ts";
 import { defaultStroke, geomBox, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { selection } from "./contracts.ts";
 import { readFieldLength } from "../document/field-math.ts";
@@ -214,14 +215,37 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
       { edit: "device-h", value: num(placed.heightIn), label: "Height", unit: "in", numeric: true, data: who },
     ))}`
     : row("Placement", stat("Unplaced", "Drag it from the Unplaced list onto the plan"));
+  const room = deviceField(device, "location");
   const propertyRows = `
     ${row("Category", stat(category?.name ?? "None"))}
-    ${row("Series", stat(series?.name ?? "None"))}`;
+    ${row("Series", stat(series?.name ?? "None"))}
+    ${room ? row("Location", stat(room, "The room, from the Schedule")) : ""}`;
   return `
     ${section("selection", "Selection", selectionRows, `<span class="pp-kind">Device</span>`)}
     ${section("modify", "Modify", modifyRows)}
     ${section("properties", "Properties", propertyRows)}
+    ${networkSection(document, device)}
     ${deleteRow()}`;
+}
+
+/**
+ * An IP Device's patching, read here without scanning the grid (workflow
+ * audit 3). The Patching Schedule is where it is typed; the jump opens it on
+ * this Device's row.
+ */
+function networkSection(document: PlotDocument, device: Device): string {
+  if (!isIpDevice(document.stencil, device)) return "";
+  const p = device.patch;
+  const value = (text: string): string => (text ? `<span class="pp-static num">${esc(text)}</span>` : `<span class="pp-static pp-blank">—</span>`);
+  const rows = `
+    ${row("IP", value(p.ip))}
+    ${row("Switch", value(p.switch))}
+    ${row("Port", value(p.switchPort))}
+    ${row("Patch panel", value(p.patchPanelPort))}
+    ${row("VLAN", value(p.vlan))}
+    ${row("MAC", value(p.mac))}
+    <div class="pp-row"><span class="pp-label"></span><div class="pp-val"><button type="button" class="p-btn pp-jump" data-jump-patching>Edit in Patching Schedule</button></div></div>`;
+  return section("network", "Network", rows);
 }
 
 const SHAPE_WORD: Record<string, string> = {

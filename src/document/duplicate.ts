@@ -138,7 +138,8 @@ export function cloneSheetForDuplicate(input: {
   const titleBlock = cloneValue(input.source.titleBlock);
   return {
     id: input.id,
-    name: own(input.source.name),
+    // A Sheet named after its drawing title takes the new title with it.
+    name: input.title !== undefined && input.title.trim() && input.source.name === input.source.titleBlock.drawingTitle ? input.title : own(input.source.name),
     kind: input.source.kind,
     template: cloneValue(input.source.template),
     titleBlock: {

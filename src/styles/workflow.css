@@ -109,6 +109,17 @@
   display: none;
 }
 
+/* --- Selection panel: an IP Device's network facts, read-only ---------- */
+
+.pp-static.pp-blank {
+  color: var(--ink-faint);
+}
+
+.pp-jump {
+  width: 100%;
+  justify-content: center;
+}
+
 /* --- Schedule grid: linked row, repeats, sort arrows, full width -------- */
 
 /* The row of the Device picked on the plan. The wash, not the selection
@@ -157,6 +168,14 @@
 
 .schedule-card.is-wide {
   width: 100%;
+}
+
+/* Full width takes the whole window but the rail strip, over the Schedules
+   list and the Selection panel, so every Patching column shows at once; the
+   same button brings them back. */
+#app .schedule-dock:has(.schedule-card.is-wide) {
+  left: calc(var(--w-rail-strip) + var(--sp-3));
+  right: var(--sp-3);
 }
 
 .sc-wide-btn[aria-pressed="true"] {

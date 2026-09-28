@@ -24,10 +24,10 @@ const markBox = await page.evaluate(() => { const m = document.querySelector(".d
 log("mark vs card", markBox);
 await shot(page, "d2-row-to-plan");
 
-// Plan -> row: click C-1-01 on the plan.
-const mark = await page.evaluate(() => { const m = [...document.querySelectorAll(".device-mark")].find((e) => e.textContent.trim() === "C-1-01"); const r = m.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, visible: r.y > 0 }; });
-log("C-1-01 mark", mark);
-if (mark.y > 540) { await page.mouse.click(mark.x, mark.y); await wait(page, 600); log("after plan click", await picked()); }
+// Plan -> row: click a camera in the clear part of the desk (right of the left panel, below the card).
+const mark = await page.evaluate(() => { const card = document.querySelector(".schedule-card").getBoundingClientRect(); const m = [...document.querySelectorAll(".device-mark")].map((e) => ({ tag: e.textContent.trim(), r: e.getBoundingClientRect() })).find((e) => e.tag.startsWith("C-") && !e.tag.endsWith("05") && e.r.x > 330 && e.r.x < 1100 && e.r.y > card.bottom + 20 && e.r.y < 800); return m ? { tag: m.tag, x: m.r.x + m.r.width / 2, y: m.r.y + m.r.height / 2 } : null; });
+log("plan mark to click", mark);
+if (mark) { await page.mouse.click(mark.x, mark.y); await wait(page, 600); log("after plan click", await picked()); await shot(page, "d2b-plan-to-row"); }
 
 // Find: Ctrl+F, type c108, Enter.
 await page.keyboard.press("Control+f"); await wait(page, 200);
@@ -61,8 +61,16 @@ await page.click("[data-ir-add]"); await wait(page, 1000);
 log("after add", await page.evaluate(() => document.querySelector(".toast")?.textContent ?? ""));
 log("patching tags", await page.evaluate(() => [...document.querySelectorAll(".jss_worksheet tbody td[data-x='0']")].map((e) => e.textContent)));
 
-// Duplicate dialog.
+// Selection panel: an IP Device's network facts and the jump to its row.
 await page.click("[data-close-schedule]"); await wait(page, 300);
+await page.keyboard.press("Control+f"); await page.keyboard.type("C-1-04"); await page.keyboard.press("Enter"); await wait(page, 700);
+log("panel network", await page.evaluate(() => document.querySelector('[data-pp-sect="network"]')?.innerText.replace(/\n+/g, " | ") ?? "none"));
+await shot(page, "d8-panel-network");
+await page.click("[data-jump-patching]"); await wait(page, 900);
+log("jump opened", await page.evaluate(() => ({ schedule: document.querySelector("[data-schedule]")?.getAttribute("data-schedule"), linked: [...document.querySelectorAll("tr.is-linked td[data-x='0']")].map((e) => e.textContent) })));
+await page.click("[data-close-schedule]"); await wait(page, 300);
+
+// Duplicate dialog.
 await page.evaluate(() => document.querySelector("[data-duplicate-sheet]")?.click()); await wait(page, 500);
 log("dup dialog", await page.evaluate(() => document.querySelector("[data-duplicate-dialog]")?.innerText.replace(/\n+/g, " | ") ?? "none"));
 log("dup title", await page.inputValue("[data-duplicate-title]").catch(() => "n/a"));

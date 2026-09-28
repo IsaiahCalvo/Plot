@@ -64,19 +64,20 @@ const DOOR_COLUMNS: readonly GridColumn[] = [
   { key: "description", title: "Description", readOnly: false, width: 152 },
 ];
 
+/** 1250px in all: the full-width card shows every column at 1440 (workflow audit 13). */
 const PATCHING_COLUMNS: readonly GridColumn[] = [
-  TAG,
-  { key: "description", title: "Description", readOnly: false, width: 180 },
-  SHEET,
-  LOCATION,
-  { key: "switch", title: "Switch", readOnly: false, width: 104 },
-  { key: "switchPort", title: "Switch port", readOnly: false, width: 88 },
-  { key: "patchPanelPort", title: "Patch-panel port", readOnly: false, width: 116 },
-  { key: "vlan", title: "VLAN", readOnly: false, width: 64 },
-  { key: "ip", title: "IP", readOnly: false, width: 116 },
-  { key: "subnetMask", title: "Subnet mask", readOnly: false, width: 116 },
-  { key: "gateway", title: "Gateway", readOnly: false, width: 116 },
-  { key: "mac", title: "MAC", readOnly: false, width: 136 },
+  { ...TAG, width: 80 },
+  { key: "description", title: "Description", readOnly: false, width: 128 },
+  { ...SHEET, width: 60 },
+  { ...LOCATION, width: 108 },
+  { key: "switch", title: "Switch", readOnly: false, width: 96 },
+  { key: "switchPort", title: "Switch port", readOnly: false, width: 100 },
+  { key: "patchPanelPort", title: "Patch-panel port", readOnly: false, width: 128 },
+  { key: "vlan", title: "VLAN", readOnly: false, width: 60 },
+  { key: "ip", title: "IP", readOnly: false, width: 100 },
+  { key: "subnetMask", title: "Subnet mask", readOnly: false, width: 108 },
+  { key: "gateway", title: "Gateway", readOnly: false, width: 100 },
+  { key: "mac", title: "MAC", readOnly: false, width: 132 },
 ];
 
 export function gridColumns(kind: OpenScheduleKind): readonly GridColumn[] {
@@ -162,6 +163,12 @@ export type GridPastePlan = {
   /** True when the block carried its own header row with a Tag column. */
   readonly header: boolean;
   readonly renames: readonly { readonly deviceId: string; readonly from: string; readonly to: string }[];
+  /**
+   * A bare block over existing rows is his own typing, not Excel's: it
+   * overwrites those cells as grid edits, one undo step, never a clash.
+   */
+  readonly edits: readonly GridEdit[];
+  /** Header blocks, and bare rows past the last Device, go through the Excel apply. */
   readonly scheduleRows: readonly ScheduleExcelRow[];
   readonly patchingRows: readonly PatchingExcelRow[];
   /** Pasted rows past the last row with no Tag to match them by. */
@@ -227,6 +234,7 @@ export function planGridPaste(input: {
     return {
       header: true,
       renames: [],
+      edits: [],
       scheduleRows: patching ? [] : parseScheduleTable(block),
       patchingRows: patching ? parsePatchingTable(block) : [],
       skipped: 0,
@@ -234,6 +242,7 @@ export function planGridPaste(input: {
   }
   const tagCol = view.columns.findIndex((column) => column.key === "tag");
   const renames: { deviceId: string; from: string; to: string }[] = [];
+  const edits: GridEdit[] = [];
   const rows: (ScheduleExcelRow | PatchingExcelRow)[] = [];
   let skipped = 0;
   block.forEach((pasted, offset) => {
@@ -256,12 +265,22 @@ export function planGridPaste(input: {
     if (deviceId && tag !== from) {
       renames.push({ deviceId, from, to: tag });
     }
+    if (deviceId) {
+      pasted.forEach((value, index) => {
+        const column = view.columns[input.anchor.col + index];
+        if (column && !column.readOnly && column.key !== "tag") {
+          edits.push({ deviceId, key: column.key, value });
+        }
+      });
+      return;
+    }
     cells[tagCol] = tag;
     rows.push(excelRowOf(view.kind, view.columns, cells));
   });
   return {
     header: false,
     renames,
+    edits,
     scheduleRows: patching ? [] : (rows as ScheduleExcelRow[]),
     patchingRows: patching ? (rows as PatchingExcelRow[]) : [],
     skipped,
