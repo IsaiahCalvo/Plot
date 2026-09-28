@@ -79,7 +79,7 @@ import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { focusNoteRow, installNotesList, notesListActions } from "./sheet/notes-list-bind.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml } from "./sheet/stencil.ts";
-import { nextDuplicateFloor, renderDuplicateDialogHtml, type DuplicatePrompt } from "./sheet/duplicate-ui.ts";
+import { bindDuplicateExtras, nextDuplicateFloor, renderDuplicateDialogHtml, suggestedDuplicateTitle, type DuplicatePrompt } from "./sheet/duplicate-ui.ts";
 import {
   bindScheduleClashDialog,
   bindSchedulePasteDialog,
@@ -91,6 +91,17 @@ import {
   type ScheduleClashPrompt,
 } from "./sheet/schedule-ui.ts";
 import { mountScheduleGrid, refreshScheduleGrid, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
+import { openImportReview, reviewBlockOptions } from "./sheet/import-review.ts";
+import { installFind } from "./sheet/find-ui.ts";
+import type { FindHit } from "./sheet/find-search.ts";
+import { installDeviceCard, isPhone, showNoteCard, withoutPhoneSchedule } from "./sheet/device-card.ts";
+import { installPatchingJump, revealDevice } from "./sheet/schedule-link.ts";
+import { linkScheduleRow } from "./sheet/schedule-grid.ts";
+import { zoomToSelection } from "./sheet/edit-clipboard.ts";
+import { roomsForBlankLocations } from "./sheet/room-labels.ts";
+import { importSummary, type ImportReport } from "./document/excel-import.ts";
+import { applyScheduleExcelOn } from "./document/schedule.ts";
+import { applyPatchingExcelOn } from "./document/patching.ts";
 import { actionsForEdits, gridViewOf, type GridPastePlan } from "./sheet/schedule-grid-map.ts";
 import { commitGridEdits, commitPasteRenames, keepScheduleOpen } from "./sheet/schedule-grid-commit.ts";
 import { prepareUnderlay } from "./sheet/page-picker.ts";
@@ -1217,6 +1228,9 @@ function bind(): void {
       onImportXlsx: (file) => {
         void importScheduleXlsx(file);
       },
+      onFillRooms: () => {
+        void fillRoomsFromPlan(false);
+      },
     });
   }
   mountScheduleGrid({
@@ -1294,6 +1308,13 @@ function bind(): void {
       }
     });
   }
+  bindDuplicateExtras({
+    root: document,
+    get: () => state.duplicatePrompt,
+    set: (next) => {
+      state.duplicatePrompt = next;
+    },
+  });
   document.querySelector("#duplicate-sheet-form")?.addEventListener("submit", (event) => {
     event.preventDefault();
     void confirmDuplicate();
@@ -1613,13 +1634,15 @@ function openDuplicatePrompt(): void {
     render();
     return;
   }
-  state.duplicatePrompt = {
+  const base: DuplicatePrompt = {
     sheetId: sheet.id,
     sourceFloor: sheet.buildingFloor,
     buildingFloor: String(nextDuplicateFloor(sheet.buildingFloor)),
     bringDevices: state.document.duplicateBringDevices,
     error: "",
+    sourceTitle: sheet.titleBlock.drawingTitle,
   };
+  state.duplicatePrompt = { ...base, title: suggestedDuplicateTitle(base, base.buildingFloor) };
   render();
   const floor = document.querySelector("[data-duplicate-floor]");
   if (floor instanceof HTMLInputElement) {
@@ -1670,6 +1693,9 @@ async function confirmDuplicate(): Promise<void> {
         sheetId: prompt.sheetId,
         buildingFloor,
         bringDevices: prompt.bringDevices,
+        title: prompt.title,
+        copyPatch: prompt.copyPatch === true,
+        copyRevisions: prompt.copyRevisions === true,
       },
     });
     const sourceSection = state.document.sections.find((section) =>
@@ -1833,6 +1859,43 @@ async function openSchedule(kind: OpenScheduleKind): Promise<void> {
     setStatus(error instanceof Error ? error.message : "Could not open that Schedule", "error");
   }
   render();
+  void fillRoomsFromPlan(true);
+}
+
+/**
+ * Location is the room (workflow audit 13). Blank Locations take the nearest
+ * room label on the Underlay PDF: once by itself the first time a Project's
+ * Schedule opens, and again whenever he asks from the card's menu. One undo
+ * step, and every cell stays his to type over.
+ */
+async function fillRoomsFromPlan(auto: boolean): Promise<void> {
+  const project = state.document?.project.id ?? "";
+  const key = `plot.roomsFilled:${project}`;
+  try {
+    if (auto && localStorage.getItem(key) === "1") return;
+  } catch {
+    // No storage: fill each time it opens; blank cells only, so nothing is lost.
+  }
+  if (!state.document) return;
+  const found = await roomsForBlankLocations(state.document);
+  try {
+    localStorage.setItem(key, "1");
+  } catch {
+    // As above.
+  }
+  if (!state.document || found.length === 0) {
+    if (!auto) setStatus("No blank Location has a room label near it on the plan");
+    if (!auto) render();
+    return;
+  }
+  state.document = commitGridEdits({
+    document: state.document,
+    history,
+    actions: found.map((item) => ({ type: "editScheduleField" as const, deviceId: item.deviceId, field: "location" as const, value: item.room })),
+  });
+  setStatus(`Filled ${found.length} Location${found.length === 1 ? "" : "s"} from room names on the plan. Ctrl+Z takes them back.`);
+  render();
+  void persistOpen("Saved Schedule");
 }
 
 function patchingSheetIds(): string[] {
@@ -2042,6 +2105,7 @@ async function applyJobPatchingExcel(): Promise<void> {
 async function applyScheduleRows(
   rows: readonly ScheduleExcelRow[],
   resolutions?: readonly ScheduleClashResolution[],
+  blocks?: Readonly<Record<string, string>>,
 ): Promise<void> {
   const kind = currentScheduleKind();
   if (!state.document || !kind || !isScheduleKind(kind)) {
@@ -2052,9 +2116,10 @@ async function applyScheduleRows(
     placement: device.placement,
   }));
   try {
+    const report = applyScheduleExcelOn({ document: state.document, kind, rows, resolutions, blocks }).report;
     state.document = applyTracked({
       document: state.document,
-      action: { type: "applyScheduleExcel", kind, rows, resolutions },
+      action: { type: "applyScheduleExcel", kind, rows, resolutions, blocks },
     });
     state.clashPrompt = null;
     state.pendingScheduleRows = null;
@@ -2067,12 +2132,7 @@ async function applyScheduleRows(
       throw new Error("Excel must not place or move a Device on the plan");
     }
     await persistOpen("Saved Schedule");
-    const created = state.document.devices.length - before.length;
-    setStatus(
-      created > 0
-        ? `Applied Excel · ${created} Unplaced Device${created === 1 ? "" : "s"}`
-        : "Applied Excel",
-    );
+    reviewImport(kind, report, (picked) => void applyScheduleRows(rows.filter((row) => picked[row.tag.trim()]), undefined, picked).then(render, render));
   } catch (error) {
     if (error instanceof ScheduleClashError) {
       state.pendingScheduleRows = rows;
@@ -2089,6 +2149,7 @@ async function applyScheduleRows(
 async function applyPatchingRows(
   rows: readonly PatchingExcelRow[],
   resolutions?: readonly PatchingClashResolution[],
+  blocks?: Readonly<Record<string, string>>,
 ): Promise<void> {
   if (!state.document) {
     return;
@@ -2098,9 +2159,10 @@ async function applyPatchingRows(
     placement: device.placement,
   }));
   try {
+    const report = applyPatchingExcelOn({ document: state.document, rows, resolutions, blocks }).report;
     state.document = applyTracked({
       document: state.document,
-      action: { type: "applyPatchingExcel", rows, resolutions },
+      action: { type: "applyPatchingExcel", rows, resolutions, blocks },
     });
     state.clashPrompt = null;
     state.pendingScheduleRows = null;
@@ -2113,7 +2175,7 @@ async function applyPatchingRows(
       throw new Error("Excel must not place or move a Device on the plan");
     }
     await persistOpen("Saved Patching Schedule");
-    setStatus("Applied Patching Excel");
+    reviewImport("patching", report, (picked) => void applyPatchingRows(rows.filter((row) => picked[row.tag.trim()]), undefined, picked).then(render, render));
   } catch (error) {
     if (error instanceof PatchingClashError) {
       state.pendingPatchingRows = rows;
@@ -2142,6 +2204,58 @@ function countOtherChanges(action: PlotAction): number {
   } catch {
     return 0;
   }
+}
+
+/**
+ * One summary line for every import; the review list only when a row was
+ * held back, so a clean import is one toast (workflow audit 4).
+ */
+function reviewImport(kind: OpenScheduleKind, report: ImportReport, onAdd: (blocks: Record<string, string>) => void): void {
+  setStatus(`Imported from Excel. ${importSummary(report)}.`);
+  if (report.skipped.length > 0 && state.document) {
+    openImportReview({ report, options: reviewBlockOptions(state.document, kind), source: "Excel", onAdd });
+  }
+}
+
+/**
+ * A Schedule row, a Find hit and the phone card all land on a Device the same
+ * way (workflow audit 3 and 9): its Sheet opens, it is picked, and the plan
+ * scrolls it clear of the Schedule card. `zoom` is the row menu's Show on plan.
+ */
+function showDevice(deviceId: string, zoom = false): void {
+  const device = state.document?.devices.find((item) => item.id === deviceId);
+  if (!state.document || !device) return;
+  if (device.placement.kind !== "placed") {
+    setStatus(`${device.name} is Unplaced. Drag it from the Unplaced well onto a Sheet.`);
+    render();
+    linkScheduleRow(deviceId);
+    return;
+  }
+  const sheetId = device.placement.sheetId;
+  const moved = sheetId !== state.selectedSheetId;
+  if (moved) openSheet(sheetId);
+  state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: [{ kind: "device", id: deviceId }] } });
+  syncSelectedDevice();
+  render();
+  // On the phone the plan sits at Fit with 10 px tags: a found Device is
+  // zoomed to, then nudged clear of the card that rises for it.
+  const close = zoom || isPhone();
+  window.setTimeout(() => {
+    if (close) zoomToSelection();
+    window.setTimeout(() => revealDevice(deviceId), close ? 60 : 0);
+  }, moved ? 260 : 0);
+}
+
+function goToFindHit(hit: FindHit): void {
+  if (hit.kind === "device") {
+    showDevice(hit.deviceId);
+    return;
+  }
+  if (hit.sheetId !== state.selectedSheetId) openSheet(hit.sheetId);
+  if (!state.document) return;
+  state.document = applyTracked({ document: state.document, action: { type: "selectNote", sheetId: hit.sheetId, noteId: hit.noteId } });
+  render();
+  showNoteCard(hit.sheetId, hit.noteId);
 }
 
 function chooseClash(tag: string, field: string, choice: ScheduleClashChoice): void {
@@ -2235,6 +2349,8 @@ const scheduleGridHandlers: GridHandlers = {
   onRedo: () => {
     void redoStep();
   },
+  onRowPick: (_kind, deviceId) => showDevice(deviceId),
+  onShowOnPlan: (deviceId) => showDevice(deviceId, true),
 };
 
 async function applyGridPaste(kind: OpenScheduleKind, plan: GridPastePlan): Promise<void> {
@@ -2245,9 +2361,14 @@ async function applyGridPaste(kind: OpenScheduleKind, plan: GridPastePlan): Prom
     if (plan.renames.length > 0) {
       state.document = commitPasteRenames({ document: state.document, plan, history });
     }
-    if (kind === "patching") {
+    if (plan.edits.length > 0) {
+      const actions = actionsForEdits(gridViewOf(state.document, kind), plan.edits);
+      state.document = commitGridEdits({ document: state.document, actions, history });
+      void persistOpen(kind === "patching" ? "Saved Patching Schedule" : "Saved Schedule");
+    }
+    if (kind === "patching" && plan.patchingRows.length > 0) {
       await applyPatchingRows(plan.patchingRows);
-    } else {
+    } else if (kind !== "patching" && plan.scheduleRows.length > 0) {
       await applyScheduleRows(plan.scheduleRows);
     }
     if (plan.skipped > 0) {
@@ -3956,7 +4077,7 @@ async function openExisting(relativePath: string): Promise<void> {
       body: JSON.stringify({ path: relativePath }),
     });
     // A job opens with nothing picked, so the right panel starts on the Sheet.
-    state.document = applyAction({ document: opened.document, action: { type: "clearSelection" } });
+    state.document = withoutPhoneSchedule(applyAction({ document: opened.document, action: { type: "clearSelection" } }));
     history.reset(state.document);
     state.openPath = opened.path;
     state.jobFolder = jobFolderFromRelativePath(opened.path);
@@ -4223,5 +4344,8 @@ function provideSlots(): void {
 
 provideSlots();
 bindGlobalKeys();
+installFind({ document: () => state.document, onGo: goToFindHit });
+installPatchingJump(() => void openSchedule("patching"));
+installDeviceCard({ document: () => state.document, send: (action, done) => void panelAction.peek()?.(action, done) });
 installDockFit();
 void boot();

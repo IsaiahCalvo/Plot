@@ -1,0 +1,113 @@
+import type { PlotDocument } from "../document/model.ts";
+import type { Underlay } from "../document/underlay.ts";
+import { deviceField } from "../document/device.ts";
+
+/**
+ * Room names off the architect's plan (workflow audit 13). The Underlay PDF
+ * already carries its room labels as text ("OFFICE 104", "LOBBY"); the room a
+ * Device sits in is, near enough, the closest label to it. What Plot reads is
+ * a first fill, never a lock: the Location cell stays his to type over.
+ */
+
+export type RoomLabel = { readonly text: string; readonly xIn: number; readonly yIn: number };
+
+/** A label that names a room: letters, not a dimension, a scale or a note number. */
+export function looksLikeRoom(raw: string): boolean {
+  const text = raw.replace(/\s+/g, " ").trim();
+  if (text.length < 3 || text.length > 32) return false;
+  if (!/[A-Za-z]{3,}/.test(text)) return false;
+  if (/['"″′]|\d\s*\/\s*\d|=|:|scale|north|sheet|drawing|plan\b|floor plan|demo|note/i.test(text)) return false;
+  // Room labels are set in capitals on architectural plans.
+  const letters = text.replace(/[^A-Za-z]/g, "");
+  return letters === letters.toUpperCase();
+}
+
+/** Title Case for a label printed in capitals: "OPEN OFFICE" reads "Open Office". */
+export function roomWords(text: string): string {
+  const small = new Set(["of", "and", "the", "to"]);
+  return text
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(" ")
+    .map((word, index) => {
+      const lower = word.toLowerCase();
+      if (index > 0 && small.has(lower)) return lower;
+      // IDF, MDF, IT, AV: short all-letter words on a plan are initials.
+      if (/^[A-Za-z]{2,3}$/.test(word) && !/^(rm|hall|kit)$/i.test(word)) return word.toUpperCase();
+      return lower.replace(/^([a-z])/, (letter) => letter.toUpperCase());
+    })
+    .join(" ");
+}
+
+/**
+ * The closest room label to a point, within `reach` inches. Nothing close
+ * enough is an empty answer, not a guess from across the building.
+ */
+export function nearestRoom(labels: readonly RoomLabel[], xIn: number, yIn: number, reach: number): string {
+  let best: RoomLabel | null = null;
+  let bestD = reach;
+  for (const label of labels) {
+    const d = Math.hypot(label.xIn - xIn, label.yIn - yIn);
+    if (d < bestD) {
+      best = label;
+      bestD = d;
+    }
+  }
+  return best ? roomWords(best.text) : "";
+}
+
+const cache = new Map<string, Promise<RoomLabel[]>>();
+
+async function readLabels(underlay: Underlay): Promise<RoomLabel[]> {
+  const { pdfjs } = await import("./pdfjs.ts");
+  const { decodeUnderlayBytes } = await import("../document/underlay.ts");
+  const pdf = await pdfjs.getDocument({ data: decodeUnderlayBytes(underlay.source.bytesBase64), disableAutoFetch: true, disableStream: true }).promise;
+  try {
+    const page = await pdf.getPage(Math.min(underlay.source.page, pdf.numPages));
+    const view = page.getViewport({ scale: 1 });
+    const content = await page.getTextContent();
+    const out: RoomLabel[] = [];
+    for (const item of content.items) {
+      if (!("str" in item) || !looksLikeRoom(item.str)) continue;
+      const [x, y] = view.convertToViewportPoint(item.transform[4] + item.width / 2, item.transform[5] + (item.height || 0) / 2);
+      out.push({
+        text: item.str,
+        xIn: underlay.placement.xIn + (x / view.width) * underlay.placement.widthIn,
+        yIn: underlay.placement.yIn + (y / view.height) * underlay.placement.heightIn,
+      });
+    }
+    return out;
+  } finally {
+    await pdf.destroy();
+  }
+}
+
+function labelsOf(underlay: Underlay): Promise<RoomLabel[]> {
+  const p = underlay.placement;
+  const key = `${underlay.source.fileName}:${underlay.source.page}:${underlay.source.bytesBase64.length}:${p.xIn},${p.yIn},${p.widthIn},${p.heightIn}`;
+  let found = cache.get(key);
+  if (!found) {
+    found = readLabels(underlay).catch(() => []);
+    cache.set(key, found);
+  }
+  return found;
+}
+
+/** Rooms for the placed Devices with a blank Location, on Sheets whose Underlay is a PDF. */
+export async function roomsForBlankLocations(document: PlotDocument): Promise<{ deviceId: string; room: string }[]> {
+  const out: { deviceId: string; room: string }[] = [];
+  for (const sheet of document.sections.flatMap((section) => section.sheets)) {
+    const underlay = sheet.viewport.underlay;
+    if (!underlay || underlay.source.kind !== "pdf") continue;
+    const devices = document.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id && !deviceField(device, "location"));
+    if (devices.length === 0) continue;
+    const labels = await labelsOf(underlay);
+    const reach = Math.max(underlay.placement.widthIn, underlay.placement.heightIn) * 0.12;
+    for (const device of devices) {
+      if (device.placement.kind !== "placed") continue;
+      const room = nearestRoom(labels, device.placement.xIn, device.placement.yIn, reach);
+      if (room) out.push({ deviceId: device.id, room });
+    }
+  }
+  return out;
+}

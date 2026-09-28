@@ -1,6 +1,13 @@
 import { layerIdForCategory } from "./layers.ts";
 import {
+  DEVICE_FIELD_KEYS,
+  deviceField,
   emptyDevicePatch,
+  isDeviceFieldKey,
+  parseDeviceFields,
+  withDeviceField,
+  type DeviceFieldKey,
+  type DeviceFields,
   findBlock,
   findCategory,
   nextSequence,
@@ -12,6 +19,7 @@ import {
   type Stencil,
 } from "./device.ts";
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
+import { decideField, firstRowPerTag, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { emptyPatchingCopies, parsePatchingCopies, type PatchingCopyRow } from "./patching.ts";
 
 export type ScheduleHost = {
@@ -26,10 +34,40 @@ export type ScheduleKind = (typeof SCHEDULE_KINDS)[number];
 export const OPEN_SCHEDULE_KINDS = ["camera", "door", "patching"] as const;
 export type OpenScheduleKind = (typeof OPEN_SCHEDULE_KINDS)[number];
 
-export const SCHEDULE_FIELDS = ["type", "description"] as const;
+export const SCHEDULE_FIELDS = ["type", "description", ...DEVICE_FIELD_KEYS] as const;
 export type ScheduleField = (typeof SCHEDULE_FIELDS)[number];
 
 export const SCHEDULE_HEADERS = ["Tag", "Type", "Sheet", "Description"] as const;
+
+/**
+ * The columns each Schedule writes and reads, in Excel's order. A Camera row
+ * carries its room, model and mounting height; a Door row names the door it
+ * serves and its hardware, so the rows group by door (workflow audit 13).
+ */
+export const SCHEDULE_COLUMNS: { readonly [Kind in ScheduleKind]: readonly { key: "tag" | "sheet" | ScheduleField; header: string }[] } = {
+  camera: [
+    { key: "tag", header: "Tag" },
+    { key: "type", header: "Type" },
+    { key: "sheet", header: "Sheet" },
+    { key: "location", header: "Location" },
+    { key: "model", header: "Model" },
+    { key: "mountHeight", header: "Mount height" },
+    { key: "description", header: "Description" },
+  ],
+  door: [
+    { key: "tag", header: "Tag" },
+    { key: "type", header: "Type" },
+    { key: "sheet", header: "Sheet" },
+    { key: "door", header: "Door" },
+    { key: "hardware", header: "Hardware" },
+    { key: "location", header: "Location" },
+    { key: "description", header: "Description" },
+  ],
+};
+
+export function scheduleHeaders(kind: ScheduleKind): string[] {
+  return SCHEDULE_COLUMNS[kind].map((column) => column.header);
+}
 
 const CATEGORY_ID: { readonly [Kind in ScheduleKind]: string } = {
   camera: "cameras",
@@ -40,7 +78,7 @@ export type ScheduleCopyRow = {
   readonly tag: string;
   readonly type: string;
   readonly description: string;
-};
+} & DeviceFields;
 
 export type ScheduleCopies = {
   readonly camera: readonly ScheduleCopyRow[];
@@ -48,12 +86,15 @@ export type ScheduleCopies = {
   readonly patching: readonly PatchingCopyRow[];
 };
 
+/** A field left out means that column is not in the file: it changes nothing. */
 export type ScheduleExcelRow = {
+  /** Columns the file lacks; they change nothing. */
+  readonly missing?: readonly ScheduleField[];
   readonly tag: string;
   readonly type: string;
   readonly sheet: string;
   readonly description: string;
-};
+} & DeviceFields;
 
 export type ScheduleClash = {
   readonly tag: string;
@@ -77,7 +118,7 @@ export type ScheduleRowView = {
   readonly sheet: string;
   readonly description: string;
   readonly unplaced: boolean;
-};
+} & { readonly [Key in DeviceFieldKey]: string };
 
 export class ScheduleClashError extends Error {
   readonly name = "ScheduleClashError";
@@ -148,15 +189,35 @@ export function scheduleRowsOf(document: ScheduleHost, kind: ScheduleKind): Sche
     sheet: sheetLabelOfDevice(device),
     description: device.description,
     unplaced: device.placement.kind === "unplaced",
+    location: deviceField(device, "location"),
+    model: deviceField(device, "model"),
+    mountHeight: deviceField(device, "mountHeight"),
+    door: deviceField(device, "door"),
+    hardware: deviceField(device, "hardware"),
   }));
 }
 
 export function snapshotSchedule(document: ScheduleHost, kind: ScheduleKind): ScheduleCopyRow[] {
-  return scheduleRowsOf(document, kind).map((row) => ({
-    tag: row.tag,
-    type: row.type,
-    description: row.description,
-  }));
+  return scheduleRowsOf(document, kind).map((row) => {
+    const copy: Record<string, string> = { tag: row.tag, type: row.type, description: row.description };
+    for (const key of DEVICE_FIELD_KEYS) {
+      if (row[key]) {
+        copy[key] = row[key];
+      }
+    }
+    return copy as ScheduleCopyRow;
+  });
+}
+
+/** A cell's value on a Device, for the three-way rule. */
+function scheduleValueOf(stencil: Stencil, device: Device, field: ScheduleField): string {
+  if (field === "type") {
+    return typeLabelOfDevice(stencil, device);
+  }
+  if (field === "description") {
+    return device.description;
+  }
+  return deviceField(device, field);
 }
 
 export function markScheduleCopiedOn(document: ScheduleHost, kind: ScheduleKind): ScheduleCopies {
@@ -268,17 +329,19 @@ function baselineOf(copies: readonly ScheduleCopyRow[], tag: string): ScheduleCo
   return copies.find((row) => row.tag === tag) ?? { tag, type: "", description: "" };
 }
 
-function decideField(base: string, mine: string, excel: string): "same" | "mine" | "excel" | "clash" {
-  if (mine === excel) {
-    return "same";
-  }
-  if (mine === base && excel !== base) {
-    return "excel";
-  }
-  if (excel === base && mine !== base) {
-    return "mine";
-  }
-  return "clash";
+function baseValueOf(base: ScheduleCopyRow, field: ScheduleField): string {
+  if (field === "type") return base.type;
+  if (field === "description") return base.description;
+  return base[field] ?? "";
+}
+
+/** The file's value for a field, or null when the file has no such column. */
+function excelValueOf(row: ScheduleExcelRow, field: ScheduleField): string | null {
+  if (row.missing?.includes(field)) return null;
+  if (field === "type") return row.type;
+  if (field === "description") return row.description;
+  const value = row[field];
+  return value === undefined ? null : value;
 }
 
 function resolutionFor(
@@ -289,11 +352,12 @@ function resolutionFor(
   return resolutions.find((item) => item.tag === tag && item.field === field)?.choice;
 }
 
-function createUnplacedFromExcel(input: {
+/** A new Excel row becomes an Unplaced Device: Excel never places on the plan. */
+export function createUnplacedFromExcel(input: {
   stencil: Stencil;
   devices: readonly Device[];
   block: Block;
-  row: ScheduleExcelRow;
+  row: { readonly tag: string; readonly description: string };
 }): Device {
   const series = requireSeries(input.stencil, input.block.seriesId);
   const parsed = parseFloorSequence(input.row.tag, series);
@@ -325,113 +389,118 @@ function withScheduleType(device: Device, block: Block): Device {
 }
 
 export function parseScheduleRows(rows: readonly ScheduleExcelRow[]): ScheduleExcelRow[] {
-  const seen = new Map<string, number>();
   const parsed: ScheduleExcelRow[] = [];
   for (const row of rows) {
     const tag = normalizeTag(row.tag);
     if (tag.length === 0) {
       continue;
     }
-    if (seen.has(tag)) {
-      throw new Error(`Tag ${tag} appears twice in Excel`);
+    const extra: Record<string, string> = {};
+    for (const key of DEVICE_FIELD_KEYS) {
+      const value = row[key];
+      if (value !== undefined) {
+        extra[key] = value.trim();
+      }
     }
-    seen.set(tag, 1);
-    parsed.push({
-      tag,
-      type: row.type.trim(),
-      sheet: row.sheet.trim(),
-      description: row.description,
-    });
+    const missing = row.missing && row.missing.length > 0 ? { missing: row.missing } : {};
+    parsed.push({ ...missing, ...extra, tag, type: row.type.trim(), sheet: row.sheet.trim(), description: row.description });
   }
   return parsed;
 }
 
+function withScheduleValue(device: Device, stencil: Stencil, kind: ScheduleKind, field: ScheduleField, value: string): Device {
+  if (field === "type") {
+    const block = findBlockByName(stencil, kind, value);
+    return block ? withScheduleType(device, block) : device;
+  }
+  if (field === "description") {
+    return { ...device, description: value };
+  }
+  return withDeviceField(device, field, value);
+}
+
+/**
+ * Apply an Excel Camera or Door Schedule by Tag. Every matching row is
+ * applied by the three-way rule; a new tag becomes an Unplaced Device when
+ * its Type or tag prefix names a Block (or the review step picked one); a row
+ * Plot cannot place is listed in `report.skipped`, never thrown. Only a real
+ * same-cell clash stops the apply, to ask.
+ */
 export function applyScheduleExcelOn(input: {
   document: ScheduleHost;
   kind: ScheduleKind;
   rows: readonly ScheduleExcelRow[];
   resolutions?: readonly ScheduleClashResolution[];
-}): { devices: Device[]; copies: ScheduleCopies } {
-  const rows = parseScheduleRows(input.rows);
+  blocks?: BlockChoices;
+}): { devices: Device[]; copies: ScheduleCopies; report: ImportReport } {
+  const { stencil } = input.document;
+  const unique = firstRowPerTag(parseScheduleRows(input.rows));
+  const skipped: SkippedRow[] = [...unique.skipped];
   const copies = input.document.scheduleCopies[input.kind];
   const byTag = new Map(input.document.devices.map((device) => [device.name, device]));
   const clashes: ScheduleClash[] = [];
   const resolutions = input.resolutions ?? [];
   const updates = new Map<string, Device>();
   const created: Device[] = [];
+  const added: { tag: string; block: string }[] = [];
+  const kindWord = input.kind === "camera" ? "camera" : "door";
 
-  for (const row of rows) {
+  for (const row of unique.rows) {
     const existing = byTag.get(row.tag);
-    if (existing && !deviceMatchesSchedule(input.document.stencil, existing, input.kind)) {
-      const category = blockOf(input.document.stencil, existing);
-      const categoryName = category?.categoryId ? findCategory(input.document.stencil, category.categoryId)?.name : undefined;
-      throw new Error(
-        `${row.tag} is a ${categoryName?.replace(/s$/, "") ?? "other"} Device, not a ${input.kind === "camera" ? "camera" : "door"}`,
-      );
+    if (existing && !deviceMatchesSchedule(stencil, existing, input.kind)) {
+      const block = blockOf(stencil, existing);
+      const categoryName = block?.categoryId ? findCategory(stencil, block.categoryId)?.name : undefined;
+      skipped.push({ tag: row.tag, reason: "wrong-kind", why: `This tag is a ${categoryName?.replace(/s$/, "").toLowerCase() ?? "other"} Device, not a ${kindWord}.` });
+      continue;
     }
-    const block = resolveBlockForRow(input.document.stencil, input.kind, row, existing);
+    const picked = input.blocks?.[row.tag];
+    const chosen = picked ? blocksInSchedule(stencil, input.kind).find((block) => block.id === picked) : undefined;
+    let block: Block;
+    try {
+      block = chosen ?? resolveBlockForRow(stencil, input.kind, row, existing);
+    } catch (error) {
+      const why = error instanceof Error ? error.message.replace(`${row.tag} `, "This row ") : "Plot cannot tell its Block.";
+      skipped.push({ tag: row.tag, reason: "unknown-block", why: `${why}.`.replace(/\.\.$/, ".") });
+      continue;
+    }
     if (!existing) {
-      const device = createUnplacedFromExcel({
-        stencil: input.document.stencil,
-        devices: [...input.document.devices, ...created],
-        block,
-        row,
-      });
+      let device = createUnplacedFromExcel({ stencil, devices: [...input.document.devices, ...created], block, row });
+      for (const key of DEVICE_FIELD_KEYS) {
+        device = withDeviceField(device, key, row[key] ?? "");
+      }
       created.push(device);
+      added.push({ tag: device.name, block: block.name });
       byTag.set(device.name, device);
       continue;
     }
 
     const base = baselineOf(copies, row.tag);
-    const mineType = typeLabelOfDevice(input.document.stencil, existing);
-    const next: { type: string; description: string } = {
-      type: mineType,
-      description: existing.description,
-    };
-
+    let next = chosen ? withScheduleType(existing, chosen) : existing;
     for (const field of SCHEDULE_FIELDS) {
-      const mine = field === "type" ? mineType : existing.description;
-      const excel = field === "type" ? (row.type.length > 0 ? block.name : mineType) : row.description;
-      const baseValue = field === "type" ? base.type : base.description;
-      const decision = decideField(baseValue, mine, excel);
+      const raw = excelValueOf(row, field);
+      if (raw === null || (field === "type" && chosen)) {
+        continue;
+      }
+      const mine = scheduleValueOf(stencil, existing, field);
+      const excel = field === "type" ? (raw.length > 0 ? block.name : mine) : raw;
+      const decision = decideField(baseValueOf(base, field), mine, excel);
       if (decision === "same" || decision === "mine") {
         continue;
       }
-      if (decision === "excel") {
-        if (field === "type") {
-          next.type = excel;
-        } else {
-          next.description = excel;
+      if (decision === "clash") {
+        const choice = resolutionFor(resolutions, row.tag, field);
+        if (!choice) {
+          clashes.push({ tag: row.tag, field, mine, excel });
+          continue;
         }
-        continue;
-      }
-      const choice = resolutionFor(resolutions, row.tag, field);
-      if (!choice) {
-        clashes.push({ tag: row.tag, field, mine, excel });
-        continue;
-      }
-      if (choice === "take-excel") {
-        if (field === "type") {
-          next.type = excel;
-        } else {
-          next.description = excel;
+        if (choice === "keep-mine") {
+          continue;
         }
       }
+      next = withScheduleValue(next, stencil, input.kind, field, excel);
     }
-
-    let updated = existing;
-    if (next.type !== mineType) {
-      const nextBlock = findBlockByName(input.document.stencil, input.kind, next.type);
-      if (!nextBlock) {
-        throw new Error(`${row.tag} has unknown Type ${next.type}`);
-      }
-      updated = withScheduleType(updated, nextBlock);
-    }
-    if (next.description !== existing.description) {
-      updated = { ...updated, description: next.description };
-    }
-    if (updated !== existing) {
-      updates.set(existing.id, updated);
+    if (JSON.stringify(next) !== JSON.stringify(existing)) {
+      updates.set(existing.id, next);
     }
   }
 
@@ -439,16 +508,15 @@ export function applyScheduleExcelOn(input: {
     throw new ScheduleClashError(clashes);
   }
 
-  const devices = [
-    ...input.document.devices.map((device) => updates.get(device.id) ?? device),
-    ...created,
-  ];
+  const devices = [...input.document.devices.map((device) => updates.get(device.id) ?? device), ...created];
   const nextDocument = { ...input.document, devices };
   return {
     devices,
-    copies: {
-      ...input.document.scheduleCopies,
-      [input.kind]: snapshotSchedule(nextDocument, input.kind),
+    copies: { ...input.document.scheduleCopies, [input.kind]: snapshotSchedule(nextDocument, input.kind) },
+    report: {
+      updated: input.document.devices.filter((device) => updates.has(device.id)).map((device) => updates.get(device.id)!.name),
+      added,
+      skipped,
     },
   };
 }
@@ -470,6 +538,10 @@ export function editScheduleFieldOn(input: {
     return input.document.devices.map((item) =>
       item.id === device.id ? { ...item, description: input.value } : item,
     );
+  }
+  if (isDeviceFieldKey(input.field)) {
+    const key = input.field;
+    return input.document.devices.map((item) => (item.id === device.id ? withDeviceField(item, key, input.value.trim()) : item));
   }
   const kind: ScheduleKind | null = deviceMatchesSchedule(input.document.stencil, device, "camera")
     ? "camera"
@@ -521,9 +593,17 @@ export function parseScheduleTable(rows: readonly (readonly string[])[]): Schedu
   const typeAt = headerIndex(headers, "Type");
   const sheetAt = headerIndex(headers, "Sheet");
   const descriptionAt = headerIndex(headers, "Description");
+  // A column the file has is read, blank or not; one it lacks changes nothing.
+  const extraAt = DEVICE_FIELD_KEYS.map((key) => [key, headerIndex(headers, FIELD_HEADER[key])] as const).filter(([, at]) => at >= 0);
   const parsed: ScheduleExcelRow[] = [];
   for (const cells of rows.slice(1)) {
+    const extra: Record<string, string> = {};
+    for (const [key, at] of extraAt) {
+      extra[key] = cells[at] ?? "";
+    }
     parsed.push({
+      ...extra,
+      ...(descriptionAt < 0 ? { missing: ["description" as const] } : {}),
       tag: cells[tagAt] ?? "",
       type: typeAt >= 0 ? (cells[typeAt] ?? "") : "",
       sheet: sheetAt >= 0 ? (cells[sheetAt] ?? "") : "",
@@ -532,6 +612,14 @@ export function parseScheduleTable(rows: readonly (readonly string[])[]): Schedu
   }
   return parseScheduleRows(parsed);
 }
+
+export const FIELD_HEADER: { readonly [Key in DeviceFieldKey]: string } = {
+  location: "Location",
+  model: "Model",
+  mountHeight: "Mount height",
+  door: "Door",
+  hardware: "Hardware",
+};
 
 export function parseScheduleTsv(text: string): ScheduleExcelRow[] {
   const trimmed = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
@@ -578,13 +666,7 @@ function splitDelimited(line: string, delimiter: string): string[] {
 }
 
 export function serializeScheduleTsv(document: ScheduleHost, kind: ScheduleKind): string {
-  const rows = [
-    [...SCHEDULE_HEADERS].join("\t"),
-    ...scheduleRowsOf(document, kind).map((row) =>
-      [row.tag, row.type, row.sheet, row.description].map(escapeTsv).join("\t"),
-    ),
-  ];
-  return `${rows.join("\n")}\n`;
+  return `${tableOf(document, kind).map((row) => row.map(escapeTsv).join("\t")).join("\n")}\n`;
 }
 
 function escapeTsv(value: string): string {
@@ -595,10 +677,8 @@ function escapeTsv(value: string): string {
 }
 
 function tableOf(document: ScheduleHost, kind: ScheduleKind): string[][] {
-  return [
-    [...SCHEDULE_HEADERS],
-    ...scheduleRowsOf(document, kind).map((row) => [row.tag, row.type, row.sheet, row.description]),
-  ];
+  const columns = SCHEDULE_COLUMNS[kind];
+  return [scheduleHeaders(kind), ...scheduleRowsOf(document, kind).map((row) => columns.map((column) => row[column.key]))];
 }
 
 export function serializeScheduleXlsx(document: ScheduleHost, kind: ScheduleKind): Uint8Array {
@@ -618,6 +698,7 @@ function parseCopyRow(value: unknown): ScheduleCopyRow {
     throw new Error("PLT Schedule copy is invalid");
   }
   return {
+    ...(parseDeviceFields(value) ?? {}),
     tag: typeof value.tag === "string" ? value.tag : "",
     type: typeof value.type === "string" ? value.type : "",
     description: typeof value.description === "string" ? value.description : "",

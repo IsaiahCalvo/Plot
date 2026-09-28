@@ -51,6 +51,8 @@ function clashLabel(field: string): string {
 
 const CLOSE_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
 const TABLE_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M9 10v10"/></svg>`;
+const FIND_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
+const WIDE_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></svg>`;
 const MORE_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>`;
 const DOWN_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>`;
 const UP_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/></svg>`;
@@ -72,6 +74,7 @@ function scheduleHeadHtml(input: {
   const more = [
     { attr: "data-copy-schedule", label: "Copy as text" },
     { attr: "data-paste-schedule", label: "Paste from Excel…" },
+    { attr: "data-fill-rooms", label: "Fill Locations from the plan" },
     ...input.extra,
   ]
     .map((item) => `<button type="button" class="sc-menu-item" role="menuitem" ${item.attr}>${escapeAttr(item.label)}</button>`)
@@ -80,7 +83,9 @@ function scheduleHeadHtml(input: {
       <header class="sc-head">
         <h2 class="sc-title" id="schedule-card-title">${TABLE_SVG}<span>${escapeAttr(input.title)}</span><span class="sc-count num">${input.count} row${input.count === 1 ? "" : "s"}</span></h2>
         <div class="sc-actions">
-          <button type="button" class="p-btn" ${place.attr} title="${escapeAttr(place.title)}">${escapeAttr(place.label)}</button>
+          <button type="button" class="p-btn is-icon" data-open-find aria-label="Find a tag, room or IP" title="Find (Ctrl+F)">${FIND_SVG}</button>
+          <button type="button" class="p-btn is-icon sc-wide-btn" data-schedule-wide aria-pressed="false" aria-label="Full width" title="Full width">${WIDE_SVG}</button>
+          <button type="button" class="p-btn sc-place" ${place.attr} title="${escapeAttr(place.title)}">${escapeAttr(place.label)}</button>
           <button type="button" class="p-btn" data-import-pick title="Update rows from an Excel file, matched by Tag">${UP_SVG}Import .xlsx</button>
           <input type="file" hidden tabindex="-1" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-import-schedule-xlsx />
           <button type="button" class="p-btn is-primary" data-export-schedule-xlsx title="Save this schedule as an Excel file">${DOWN_SVG}Export .xlsx</button>
@@ -139,7 +144,7 @@ export function renderScheduleNavHtml(input: { scheduleView: OpenScheduleKind | 
  * still reads right before the grid mounts and in the node tests.
  */
 function gridSlotHtml(input: { kind: OpenScheduleKind; empty: string; rows: number }): string {
-  const hint = `<p class="sc-grid-hint" data-schedule-hint>Arrows, Tab and Enter move. Type to replace, F2 to edit. Paste a block from Excel. Double-click a header to sort.</p>`;
+  const hint = `<p class="sc-grid-hint" data-schedule-hint>Arrows, Tab and Enter move. Type to replace, F2 to edit. Paste a block from Excel. Click a header arrow to sort. Pick a row to find its Device on the plan.</p>`;
   return `
       <div class="schedule-table-wrap sc-wrap" data-schedule-grid-wrap>
         ${input.rows === 0 ? `<div class="sc-empty-row">${input.empty}</div>` : `<div class="sc-grid-slot" data-schedule-grid-slot="${input.kind}"></div>`}
@@ -322,7 +327,11 @@ export function bindScheduleView(input: {
   onCopy: () => void;
   onPaste: () => void;
   onImportXlsx: (file: File) => void;
+  onFillRooms?: () => void;
 }): void {
+  input.root.querySelector("[data-fill-rooms]")?.addEventListener("click", () => {
+    input.onFillRooms?.();
+  });
   input.root.querySelectorAll<HTMLButtonElement>("[data-open-schedule]").forEach((button) => {
     button.addEventListener("click", () => {
       const kind = button.dataset.openSchedule;
@@ -364,6 +373,7 @@ export function bindScheduleView(input: {
   });
   scheduleEscape.close = input.onClose;
   installScheduleKeys();
+  bindWide(input.root);
   if (file instanceof HTMLInputElement) {
     file.addEventListener("change", () => {
       const chosen = file.files?.[0];
@@ -373,6 +383,41 @@ export function bindScheduleView(input: {
       file.value = "";
     });
   }
+}
+
+const WIDE_KEY = "plot.scheduleWide";
+
+function readWide(): boolean {
+  try {
+    return localStorage.getItem(WIDE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Full width: the card takes the whole canvas, so Gateway and MAC show
+ * without scrolling sideways (workflow audit 13). Remembered per browser.
+ */
+function bindWide(root: ParentNode): void {
+  const card = root.querySelector<HTMLElement>(".schedule-card");
+  const button = root.querySelector<HTMLButtonElement>("[data-schedule-wide]");
+  if (!card || !button) return;
+  const apply = (on: boolean): void => {
+    card.classList.toggle("is-wide", on);
+    button.setAttribute("aria-pressed", String(on));
+    button.title = on ? "Back to the narrow card" : "Full width";
+  };
+  apply(readWide());
+  button.addEventListener("click", () => {
+    const on = !card.classList.contains("is-wide");
+    apply(on);
+    try {
+      localStorage.setItem(WIDE_KEY, on ? "1" : "0");
+    } catch {
+      // A private window forgets it; the card still widens now.
+    }
+  });
 }
 
 export function bindScheduleClashDialog(input: {

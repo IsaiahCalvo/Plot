@@ -342,3 +342,207 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack, .edit-crumbs) {
   color: var(--accent);
   font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
 }
+
+/* Workflow audit 2026-09-28, findings 3, 4, 5, 9, 13: the Schedule and plan
+   linked both ways, Find, the Excel import review, the Duplicate choices, and
+   the phone Device card. Tokens only; the chrome is Rayon's. */
+
+/* --- Excel import review ------------------------------------------------- */
+
+.import-review {
+  width: min(520px, 92vw);
+}
+
+.ir-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  max-height: 52vh;
+  overflow-y: auto;
+}
+
+.ir-group h3 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-1);
+  color: var(--ink);
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.ir-group h3 .num {
+  color: var(--ink-muted);
+  font-weight: var(--weight-regular);
+}
+
+.ir-note {
+  margin: 0 0 var(--sp-15);
+  color: var(--ink-muted);
+}
+
+.ir-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--r-card);
+  background: var(--fill-soft);
+}
+
+.ir-rows li {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 36px;
+  padding: var(--sp-1) var(--sp-25);
+}
+
+.ir-rows li + li {
+  border-top: 1px solid var(--hairline);
+}
+
+.ir-rows b {
+  font-weight: var(--weight-medium);
+}
+
+.ir-why {
+  color: var(--ink-body);
+}
+
+.dialog select.ir-pick {
+  min-width: 112px;
+}
+
+/* --- Duplicate Sheet: floor, title, and what comes along --------------- */
+
+.dup-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.duplicate-dialog {
+  width: min(440px, 92vw);
+}
+
+.dup-title input {
+  width: 100%;
+}
+
+.dup-carry {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: var(--sp-1) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.dup-carry legend {
+  float: none;
+  margin: 0 0 var(--sp-05);
+  padding: 0;
+}
+
+.dialog-backdrop .dialog label.p-check.dup-sub {
+  padding-left: calc(16px + var(--sp-2));
+}
+
+.dialog-backdrop .dialog label.p-check[hidden] {
+  display: none;
+}
+
+/* --- Selection panel: an IP Device's network facts, read-only ---------- */
+
+.pp-static.pp-blank {
+  color: var(--ink-faint);
+}
+
+.pp-jump {
+  width: 100%;
+  justify-content: center;
+}
+
+/* --- Schedule grid: linked row, repeats, sort arrows, full width -------- */
+
+/* The row of the Device picked on the plan. The wash, not the selection
+   ring, so the grid's own cursor still reads. */
+.sc-grid .jss_worksheet > tbody > tr.is-linked > td,
+.sc-grid .jss_worksheet > tbody > tr.is-linked > td[data-x="0"] {
+  background-color: var(--accent-wash);
+}
+
+.sc-grid .jss_worksheet > tbody > tr.is-linked > td:first-child {
+  box-shadow: inset 2px 0 0 var(--accent);
+  color: var(--accent);
+}
+
+/* An IP, or a switch port on one switch, that another row also uses. */
+.sc-grid .jss_worksheet > tbody > tr > td.is-dup {
+  color: var(--error);
+  font-weight: var(--weight-medium);
+}
+
+/* Every header carries its sort arrow at rest; one click on it sorts. */
+.sc-grid .jss_worksheet > thead > tr > td[data-x] {
+  padding-right: 24px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23999999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 12px 12px;
+  cursor: default;
+}
+
+.sc-grid .jss_worksheet > thead > tr > td.arrow-up,
+.sc-grid .jss_worksheet > thead > tr > td.arrow-down {
+  color: var(--accent);
+  text-decoration: none;
+  background-size: 12px 12px;
+  background-position: right 8px center;
+}
+
+.sc-grid .jss_worksheet > thead > tr > td.arrow-up {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230066ff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E");
+}
+
+.sc-grid .jss_worksheet > thead > tr > td.arrow-down {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230066ff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+.schedule-card.is-wide {
+  width: 100%;
+}
+
+/* Full width takes the whole window but the rail strip, over the Schedules
+   list and the Selection panel, so every Patching column shows at once; the
+   same button brings them back. */
+#app .schedule-dock:has(.schedule-card.is-wide) {
+  left: calc(var(--w-rail-strip) + var(--sp-3));
+  right: var(--sp-3);
+}
+
+.sc-wide-btn[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+/* A Device found from a row or from Find pulses once so the eye lands. */
+.device-mark.is-found {
+  animation: plot-found 1.3s var(--ease) 1;
+}
+
+@keyframes plot-found {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+  70% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--accent) 0%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .device-mark.is-found {
+    animation: none;
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+}

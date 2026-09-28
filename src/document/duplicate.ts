@@ -1,4 +1,5 @@
-import { copyPlacedDevicesToSheet, type Device, type Stencil } from "./device.ts";
+import { copyPlacedDevicesToSheet, emptyDevicePatch, type Device, type Stencil } from "./device.ts";
+import { emptyRevisionRow } from "./sheet.ts";
 import type { DimensionLink } from "./dimension.ts";
 import type { Marker, NotesFrame } from "./notes.ts";
 import type { Shape } from "./shapes.ts";
@@ -88,10 +89,46 @@ export function relinkDuplicatedDevices(sheet: Sheet, source: readonly Device[],
   };
 }
 
+const ORDINALS = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth"];
+
+function suffixed(n: number): string {
+  const tens = n % 100;
+  const end = tens >= 11 && tens <= 13 ? "th" : n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th";
+  return `${n}${end}`;
+}
+
+/**
+ * The copy's drawing title, with the floor word swapped the way a set is
+ * titled: "First Floor Security Plan" on floor 2 reads "Second Floor Security
+ * Plan", and "Level 1" or "Floor 1" or "1st Floor" take the new number.
+ * A title with no floor in it comes back unchanged (workflow audit 5).
+ */
+export function retitleForFloor(title: string, from: number, to: number): string {
+  const fromWord = ORDINALS[from - 1];
+  const toWord = ORDINALS[to - 1] ?? suffixed(to);
+  let next = title;
+  if (fromWord) {
+    next = next.replace(new RegExp(`\\b${fromWord}(\\s+(Floor|Level))`, "i"), (_all, rest: string) => `${matchCase(fromWord, _all, toWord)}${rest}`);
+  }
+  next = next.replace(new RegExp(`\\b${suffixed(from)}(\\s+(Floor|Level))`, "i"), (_all, rest: string) => `${suffixed(to)}${rest}`);
+  next = next.replace(new RegExp(`\\b(Floor|Level|Flr\\.?|L)(\\s*)${from}\\b`, "i"), (_all, word: string, gap: string) => `${word}${gap}${to}`);
+  return next;
+}
+
+function matchCase(word: string, found: string, next: string): string {
+  if (found.startsWith(word.toUpperCase())) return next.toUpperCase();
+  if (found.startsWith(word.toLowerCase())) return next.toLowerCase();
+  return next;
+}
+
 export function cloneSheetForDuplicate(input: {
   source: Sheet;
   id: string;
   buildingFloor: number;
+  /** The copy's drawing title. Absent keeps the source's. */
+  title?: string;
+  /** Carry the revision table over. The copy starts clean by default. */
+  keepRevisions?: boolean;
 }): Sheet {
   const clonedNotes = cloneNotes(input.source.notes);
   // A name he typed comes along; the default one follows the new id, so B2
@@ -101,10 +138,16 @@ export function cloneSheetForDuplicate(input: {
   const titleBlock = cloneValue(input.source.titleBlock);
   return {
     id: input.id,
-    name: own(input.source.name),
+    // A Sheet named after its drawing title takes the new title with it.
+    name: input.title !== undefined && input.title.trim() && input.source.name === input.source.titleBlock.drawingTitle ? input.title : own(input.source.name),
     kind: input.source.kind,
     template: cloneValue(input.source.template),
-    titleBlock: { ...titleBlock, drawingTitle: own(titleBlock.drawingTitle) },
+    titleBlock: {
+      ...titleBlock,
+      drawingTitle: input.title !== undefined ? input.title : own(titleBlock.drawingTitle),
+      revisions: input.keepRevisions ? titleBlock.revisions : titleBlock.revisions.map(() => emptyRevisionRow()),
+      forRecord: input.keepRevisions ? titleBlock.forRecord : false,
+    },
     viewport: cloneValue(input.source.viewport),
     buildingFloor: input.buildingFloor,
     notes: clonedNotes.notes,
@@ -123,9 +166,16 @@ export function devicesAfterDuplicate(input: {
   targetSheetId: string;
   buildingFloor: number;
   bringDevices: boolean;
+  /** Carry IP, switch port, MAC and the rest onto the copies. Off by default: floor 2 is not wired like floor 1. */
+  keepPatch?: boolean;
 }): Device[] {
   if (input.bringDevices !== true) {
     return [...input.devices];
   }
-  return copyPlacedDevicesToSheet(input);
+  const copied = copyPlacedDevicesToSheet(input);
+  if (input.keepPatch) {
+    return copied;
+  }
+  const before = new Set(input.devices.map((device) => device.id));
+  return copied.map((device) => (before.has(device.id) ? device : { ...device, patch: emptyDevicePatch() }));
 }

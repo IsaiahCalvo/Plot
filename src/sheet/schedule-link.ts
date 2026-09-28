@@ -1,0 +1,125 @@
+import type { GridColumnKey } from "./schedule-grid-map.ts";
+import type { GridKeyTarget } from "./schedule-grid-keys.ts";
+
+/**
+ * A Schedule row and its Device, linked both ways (workflow audit 3), the way
+ * Bluebeam's Markups List and the plan follow each other: a picked row shows
+ * its Device on the plan, a picked Device washes its row. This file holds the
+ * parts that are not the grid engine: which cells repeat, the row menu, and
+ * bringing a Device into the part of the desk nothing covers.
+ */
+
+/** Cells whose IP, or switch and port together, another row already uses. */
+export function duplicateCells(keys: readonly GridColumnKey[], cells: readonly (readonly string[])[]): [number, number][] {
+  const out: [number, number][] = [];
+  const ip = keys.indexOf("ip");
+  const sw = keys.indexOf("switch");
+  const port = keys.indexOf("switchPort");
+  const mark = (value: (row: readonly string[]) => string, x: number): void => {
+    const seen = new Map<string, number[]>();
+    cells.forEach((row, y) => {
+      const key = value(row);
+      if (key) seen.set(key, [...(seen.get(key) ?? []), y]);
+    });
+    for (const rows of seen.values()) {
+      if (rows.length > 1) rows.forEach((y) => out.push([y, x]));
+    }
+  };
+  if (ip >= 0) mark((row) => (row[ip] ?? "").trim(), ip);
+  if (sw >= 0 && port >= 0) mark((row) => ((row[sw] ?? "").trim() && (row[port] ?? "").trim() ? `${row[sw]!.trim()}\u0000${row[port]!.trim()}` : ""), port);
+  return out;
+}
+
+type MenuItem = { title: string; onclick?: () => void; shortcut?: string; type?: "line" | "divisor" | "default"; disabled?: boolean };
+
+/** The row menu: Show on plan first, then the clipboard verbs. Replaces the engine's stock menu. */
+export function scheduleContextItems(input: {
+  deviceId: string | null;
+  target: GridKeyTarget;
+  onShow: (deviceId: string) => void;
+}): MenuItem[] {
+  const { target } = input;
+  const items: MenuItem[] = [];
+  if (input.deviceId) {
+    const id = input.deviceId;
+    items.push({ title: "Show on plan", shortcut: "Shift+Z", onclick: () => input.onShow(id) }, { type: "line", title: "" });
+  }
+  items.push(
+    {
+      title: "Copy",
+      shortcut: "Ctrl+C",
+      onclick: () => {
+        const text = target.copyText();
+        if (text !== null) void navigator.clipboard?.writeText(text).catch(() => undefined);
+      },
+    },
+    {
+      title: "Paste",
+      shortcut: "Ctrl+V",
+      onclick: () => {
+        void navigator.clipboard?.readText().then((text) => target.paste(text)).catch(() => undefined);
+      },
+    },
+    { title: "Clear", shortcut: "Delete", onclick: () => target.clear() },
+  );
+  return items;
+}
+
+let jumpInstalled = false;
+
+/**
+ * The Selection panel's "Edit in Patching Schedule". Delegated on the page,
+ * because the panel is repainted on its own without a full bind.
+ */
+export function installPatchingJump(open: () => void): void {
+  if (jumpInstalled) return;
+  jumpInstalled = true;
+  document.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("[data-jump-patching]")) {
+      open();
+    }
+  });
+}
+
+/** What of the desk is not under a floating card, the dock or a phone sheet. */
+function freeBox(desk: HTMLElement): { left: number; top: number; right: number; bottom: number } {
+  const box = desk.getBoundingClientRect();
+  let top = box.top;
+  let bottom = box.bottom - (document.querySelector(".desk-stack.is-phone") ? 0 : 84);
+  const card = document.querySelector(".schedule-card")?.getBoundingClientRect();
+  if (card && card.height > 0 && card.bottom < box.bottom - 120) {
+    top = Math.max(top, card.bottom + 8);
+  }
+  const sheet = document.querySelector("[data-device-card]")?.getBoundingClientRect();
+  if (sheet && sheet.height > 0) {
+    bottom = Math.min(bottom, sheet.top - 8);
+  }
+  return { left: box.left, top, right: box.right, bottom: Math.max(top + 40, bottom) };
+}
+
+/**
+ * Bring a Device into view by scrolling the desk, never zooming: it lands in
+ * the middle of what he can see, below the Schedule card, and pulses once so
+ * the eye finds it. A Device already in the clear stays put and still pulses.
+ */
+export function revealDevice(deviceId: string): boolean {
+  const desk = document.querySelector<HTMLElement>("[data-desk]");
+  const mark = desk?.querySelector<SVGGraphicsElement | HTMLElement>(`.device-mark[data-device-id="${CSS.escape(deviceId)}"]`);
+  if (!desk || !mark) {
+    return false;
+  }
+  const at = mark.getBoundingClientRect();
+  const free = freeBox(desk);
+  const cx = (at.left + at.right) / 2;
+  const cy = (at.top + at.bottom) / 2;
+  const pad = 32;
+  const inside = cx > free.left + pad && cx < free.right - pad && cy > free.top + pad && cy < free.bottom - pad;
+  if (!inside) {
+    desk.scrollBy({ left: cx - (free.left + free.right) / 2, top: cy - (free.top + free.bottom) / 2, behavior: "auto" });
+  }
+  mark.classList.remove("is-found");
+  void (mark as HTMLElement).getBoundingClientRect();
+  mark.classList.add("is-found");
+  window.setTimeout(() => mark.classList.remove("is-found"), 1400);
+  return true;
+}
