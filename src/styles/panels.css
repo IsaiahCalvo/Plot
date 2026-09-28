@@ -1631,3 +1631,157 @@ span.cat-fold {
   min-height: var(--h-control);
   white-space: normal;
 }
+
+/* --- Sheets list: Rayon's canvas rows ------------------------------------ */
+
+.sl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.sl-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+}
+
+.sl-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  height: var(--h-control);
+  padding: 0 0 0 var(--sp-2);
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+
+.sl-letter {
+  color: var(--ink-faint);
+  font-weight: var(--weight-regular);
+}
+
+.sl-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sl-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-25);
+  width: 100%;
+  height: var(--h-control);
+  min-height: var(--h-control);
+  margin: 0;
+  padding: 0 var(--sp-3) 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-body);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: none;
+}
+
+.sl-row:hover {
+  background: var(--fill);
+}
+
+.sl-row[aria-current="true"] {
+  background: var(--fill);
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.sl-id {
+  flex: none;
+  min-width: 28px;
+}
+
+.sl-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-weight: var(--weight-regular);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+
+.sl-empty,
+.nl-empty {
+  margin: 0;
+  padding: var(--sp-2);
+  color: var(--ink-muted);
+}
+
+/* --- Notes list ---------------------------------------------------------- */
+
+.nl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.nl-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+}
+
+.nl-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: var(--h-control);
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-control);
+  color: var(--ink-body);
+}
+
+.nl-row:hover {
+  background: var(--fill);
+}
+
+.nl-num {
+  flex: none;
+  min-width: 16px;
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.nl-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nl-text.is-empty {
+  color: var(--ink-faint);
+}
+
+.nl-count {
+  flex: none;
+  color: var(--ink-faint);
+}
+
+.nl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-15);
+}
+
+.p-btn.is-on,
+.p-btn[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
