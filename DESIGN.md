@@ -1,487 +1,357 @@
 ---
 name: Plot
-description: A drafting station with fixed stations — light chrome framing a graphite desk holding white paper.
+description: Rayon's measured chrome framing Plot's paper. A white frame, a light desk, one blue, 12px Geist, and floating cards; the paper keeps its Arial drawing contract.
+source: src/styles/tokens.css (single source of truth), docs/research/rayon-live-study.md (measured), docs/ui/build-plan-v3.md (frame)
 colors:
   paper: "#FFFFFF"
-  desk-graphite: "#35393F"
-  chrome-white: "#FFFFFF"
-  panel-cool: "#F7F8FA"
-  hairline: "#DCDFE4"
-  hairline-strong: "#C3C8D0"
-  ink: "#1B1E22"
-  ink-muted: "#5C636E"
+  desk: "#F4F4F6"
+  chrome: "#FFFFFF"
+  fill: "#F5F5F5"
+  fill-soft: "#F9F9F9"
+  hairline: "#F0F0F0"
+  hairline-mid: "#ECECEC"
+  hairline-strong: "#D4D4D4"
+  ink: "#131313"
+  ink-strong: "#363636"
+  ink-body: "#4B4B4B"
+  ink-muted: "#737373"
+  ink-faint: "#999999"
   ink-inverse: "#FFFFFF"
-  accent-plan-blue: "#1F6CA8"
-  accent-plan-blue-hover: "#185A8D"
-  accent-wash: "#E8F1F8"
+  accent: "#0066FF"
+  accent-hover: "#0A50BA"
+  accent-wash: "#F0F5FC"
+  accent-soft: "#C6D9F6"
+  accent-mid: "#69A1F5"
   ok: "#1F7A4D"
   warn: "#9A5B00"
-  error: "#B4231C"
+  error: "#D92D20"
+  select: "#3B82F6"
+  snap-mark: "#8B5CF6"
+  guide: "#E11D74"
   record-red: "#C41212"
   paper-ink: "#111111"
   underlay-grey: "#7B8290"
-  scroll-thumb: "#878E97"
+  scroll-thumb: "#B5B5B5"
 typography:
-  title:
-    fontFamily: "system-ui, 'Segoe UI Variable Text', 'Segoe UI', Roboto, -apple-system, sans-serif"
-    fontSize: "15px"
-    fontWeight: 600
-    lineHeight: "20px"
-    letterSpacing: "normal"
-  section:
-    fontFamily: "system-ui, 'Segoe UI Variable Text', 'Segoe UI', Roboto, -apple-system, sans-serif"
-    fontSize: "13px"
-    fontWeight: 600
-    lineHeight: "18px"
-    letterSpacing: "normal"
   body:
-    fontFamily: "system-ui, 'Segoe UI Variable Text', 'Segoe UI', Roboto, -apple-system, sans-serif"
+    fontFamily: "Geist, system-ui, 'Segoe UI', Roboto, -apple-system, sans-serif"
     fontSize: "12px"
     fontWeight: 400
     lineHeight: "16px"
-    letterSpacing: "normal"
-  label:
-    fontFamily: "system-ui, 'Segoe UI Variable Text', 'Segoe UI', Roboto, -apple-system, sans-serif"
-    fontSize: "11px"
+    letterSpacing: "0.1px"
+  section:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "12px"
     fontWeight: 600
-    lineHeight: "14px"
-    letterSpacing: "0.04em"
-  paper-drawing:
+    lineHeight: "16px"
+    letterSpacing: "0.1px"
+  button:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "12px"
+    fontWeight: 500
+    lineHeight: "16px"
+    letterSpacing: "0.1px"
+  shortcut:
+    fontFamily: "'Geist Mono', ui-monospace, 'SF Mono', Consolas, monospace"
+    fontSize: "12px"
+    fontWeight: 500
+    lineHeight: "16px"
+    letterSpacing: "0.5px"
+  badge:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "9px"
+    fontWeight: 600
+    lineHeight: "12px"
+    letterSpacing: "0.2px"
+  paper:
     fontFamily: "Arial, Helvetica, sans-serif"
-    fontSize: "17.2pt"
+    fontSize: "set by the title block and Notes contract"
     fontWeight: 400
-    lineHeight: "1.08"
-    letterSpacing: "normal"
 rounded:
   handle: "1px"
-  control: "4px"
-  panel: "6px"
-  panel-top: "6px 6px 0 0"
+  small: "4px"
+  thumb-seg: "6px"
+  control: "7px"
+  tooltip: "8px"
+  card: "9px"
+  edit-bar: "10px"
+  menu: "11px"
+  panel: "11px"
+  dock: "12px"
+  side: "15px"
+  chip: "20px"
   thumb: "999px"
-  paper-frame: ".18in"
-  paper-titleblock: ".25in"
-  paper-viewport: ".42in"
 spacing:
-  hair: "2px"
-  xs: "4px"
-  sm: "8px"
-  md: "12px"
-  lg: "16px"
-  xl: "24px"
-  xxl: "32px"
+  sp-05: "2px"
+  sp-1: "4px"
+  sp-15: "6px"
+  sp-2: "8px"
+  sp-25: "10px"
+  sp-3: "12px"
+  sp-4: "16px"
+  sp-5: "20px"
+  sp-6: "24px"
+  sp-8: "32px"
 components:
   button-primary:
-    backgroundColor: "{colors.accent-plan-blue}"
+    backgroundColor: "{colors.accent}"
     textColor: "{colors.ink-inverse}"
-    typography: "{typography.section}"
+    typography: "{typography.button}"
     rounded: "{rounded.control}"
     padding: "0 12px"
     height: "28px"
   button-primary-hover:
-    backgroundColor: "{colors.accent-plan-blue-hover}"
+    backgroundColor: "{colors.accent-hover}"
     textColor: "{colors.ink-inverse}"
-  button-text:
-    backgroundColor: "transparent"
+  button-secondary:
+    backgroundColor: "{colors.fill}"
     textColor: "{colors.ink}"
-    typography: "{typography.body}"
+    typography: "{typography.button}"
     rounded: "{rounded.control}"
-    padding: "0 8px"
+    padding: "0 12px"
     height: "28px"
-  button-text-hover:
-    backgroundColor: "{colors.panel-cool}"
-    textColor: "{colors.ink}"
-  tool-button:
+  dock-button:
     backgroundColor: "transparent"
-    textColor: "{colors.ink}"
+    textColor: "{colors.ink-body}"
     rounded: "{rounded.control}"
-    size: "32px"
-  tool-button-active:
+    size: "28px"
+  dock-button-active:
     backgroundColor: "{colors.accent-wash}"
-    textColor: "{colors.accent-plan-blue}"
+    textColor: "{colors.accent}"
     rounded: "{rounded.control}"
-    size: "32px"
+    size: "28px"
   input-field:
-    backgroundColor: "{colors.chrome-white}"
+    backgroundColor: "{colors.fill}"
     textColor: "{colors.ink}"
     typography: "{typography.body}"
     rounded: "{rounded.control}"
-    padding: "0 8px"
+    padding: "4px 6px"
     height: "28px"
-  input-field-readonly:
-    backgroundColor: "{colors.panel-cool}"
+  tooltip:
+    backgroundColor: "{colors.chrome}"
+    textColor: "{colors.ink-strong}"
+    typography: "{typography.button}"
+    rounded: "{rounded.tooltip}"
+    padding: "5px 9px"
+  menu:
+    backgroundColor: "{colors.chrome}"
     textColor: "{colors.ink}"
     typography: "{typography.body}"
-    rounded: "{rounded.control}"
-    padding: "0 8px"
-    height: "28px"
-  sheet-tab:
-    backgroundColor: "{colors.panel-cool}"
-    textColor: "{colors.ink-muted}"
-    typography: "{typography.body}"
-    rounded: "{rounded.control}"
-    padding: "0 8px"
-    height: "28px"
-  sheet-tab-active:
-    backgroundColor: "{colors.chrome-white}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body}"
-    rounded: "{rounded.control}"
-    padding: "0 8px"
-    height: "28px"
-  block-tile:
-    backgroundColor: "{colors.chrome-white}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body}"
-    rounded: "{rounded.control}"
-    padding: "8px"
-    width: "108px"
-    height: "84px"
-  badge-ip:
-    backgroundColor: "{colors.accent-wash}"
-    textColor: "{colors.accent-plan-blue}"
-    typography: "{typography.label}"
-    rounded: "{rounded.control}"
-    padding: "2px 5px"
-  popover:
-    backgroundColor: "{colors.chrome-white}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body}"
-    rounded: "{rounded.panel}"
+    rounded: "{rounded.menu}"
     padding: "4px"
+  dock:
+    backgroundColor: "{colors.chrome}"
+    rounded: "{rounded.dock}"
+    padding: "5px"
+    width: "608px"
+    height: "68px"
 ---
 
-# Design System: Plot
+# Design System: Plot (version 3)
 
 ## Overview
 
-**Creative North Star: "The Drafting Station"**
+**North Star: "Rayon's frame, Plot's paper."**
 
-Plot looks like a workbench, not a canvas app. Four fixed stations frame one sheet of paper: tools
-across the top, Blocks on the left, whatever is selected on the right, and where-you-are along the
-bottom. Every station has a permanent address. Nothing floats over the drawing, nothing relocates
-when the window changes size, and nothing hides behind an overflow menu. The interface earns its
-elegance by being completely predictable — the sole user is a contractor who opens this a few days a
-month and should never have to rediscover where anything lives.
+Since version 3 the chrome is a measured copy of Rayon (`docs/research/rayon-live-study.md`, Rayon
+4.283.0), because that is the tool Isaiah wants Plot to feel like. The paper is not Rayon's: the Arch
+D sheet, the Eastern DataComm title block, the Notes frame and the Arial drawing type are the accepted
+drawing contract (`prototype/sheet-sketch.html`) and do not change.
 
-The system is three flat planes, and it stays recognisable with every word removed: light chrome
-(white toolbars, cool-grey rails, hairline rules, near-black ink) framing a graphite desk that holds
-white paper with a real cast shadow. Depth comes from that one true relationship — chrome above,
-desk behind, paper on top of the desk — never from shadows sprinkled on panels. One accent, Plan
-Blue, does three jobs and no others: the armed tool, the focus ring, and the single primary action.
-Its rarity is what makes it readable at a glance.
+The frame is white and quiet. A 44px icon rail on the left opens one 264px panel at a time. A 264px
+properties panel on the right is always open and starts on the Project and Sheet. The paper sits on a
+light desk (`#F4F4F6`) between them. Tools live in a floating white dock at the bottom of the canvas.
+Every floating surface (dock, command bar, menus, toast, popovers, dialogs, the schedule
+card) shares one float shadow. One blue (`#0066FF`) marks the armed tool, the focused field and the one
+primary action on a surface.
 
-The confirmed anti-reference is Plot version 1: dark translucent HUD pills floating over a printable
-drawing, a stencil panel that covered the plan it was meant to drop onto, twelve draw tools stacked
-as identical text buttons inside a black card, grey `Not IP` chips on every category, five equally
-weighted outline buttons where one of them was the point, and a `More` menu holding six unrelated
-verbs. That look is evidence, not a starting point.
+`src/styles/tokens.css` is the single source of truth. Every value below is its token; when this file
+and the tokens disagree, the tokens win and this file is fixed.
 
-**Key Characteristics:**
+**Key characteristics**
 
-- Fixed stations, not floating chrome. Zero interface on top of the paper.
-- Three planes: white chrome, graphite desk, white paper. Flat, hairline-separated.
-- One accent (Plan Blue `#1F6CA8`) for the armed tool, focus, and one primary action.
-- Square-ish form language: 4px on controls, 6px on popovers, no pills except a scrollbar thumb.
-- Two typefaces with a hard boundary: the platform UI stack for chrome, Arial for the paper.
-- Lucide at 16px on a 2px stroke — the same weight as a drafting line.
+- No top title bar and no tool band. The canvas runs edge to edge between the rail and the panel.
+- Geist 12/16 for all chrome text, 500 for buttons, 600 for section titles, 9px only in badges.
+  Geist Mono 12/500 with 0.5px tracking for shortcut hints. Arial only on the paper.
+- Radii follow Rayon's measured surfaces: 7 on every 28px control, 11 on menus and toasts, 12 on the
+  dock and command bars, 15 on side cards and dialogs.
+- Lucide icons at 20px in the rail and dock, 16px in menus.
+- Hovers are instant. Menus and toasts fade and slide 3px in 75ms. Panels open with no animation.
+
+## Frame (desktop, 1440 x 900)
+
+| Region | Size and place | Notes |
+|---|---|---|
+| Icon rail | 44px wide, full height, left | Menu, Sheets, Layers, Stencil, Schedules, Notes. Clicking the active icon closes its panel. 28 x 28 hover square, radius 7. |
+| Left panel | 264px, beside the rail | One pane at a time: Sheets, Layers, Stencil (Blocks and Libraries tabs), Schedules, Notes. Closed by default. Libraries widens the panel for its filter column. |
+| Sheet tabs | Top-left of the canvas, 30px | Section letter, then Sheet ids (`B` `B1`, `D` `PS1`), then `+`. |
+| Toast | Top-centre of the canvas, 8px down, max 434 x 38 | Radius 11, float shadow. Two lines at most. May carry one text action ("Go to PS1"). |
+| Canvas readout | Top-right of the canvas | Pointer position in paper or plan units. |
+| Properties panel | 264px, right, always open | 48px header: Project name, Saved state, the blue `Issue` button. Rows on a 28px grid, 34px pitch, label column 76px. |
+| Dock | 608 x 68, centred on the canvas, 16px above the bottom | White, radius 12, padding 5, float shadow. Groups of 2 x 2 28px buttons with a 16px caret column that opens the group's menu above it. |
+| Command bar | 578 x 38 in the dock's slot | Replaces the dock while a command runs: tool icon on accent wash, the prompt with bold nouns, blue `Done`. Argument pills card above-left, mode toggles (Once / Loop) above-right. |
+| Command line | 578 wide in the dock's slot, grows upward | Ctrl K or type-anywhere. Five results at most, shortcut in Geist Mono. |
+| Bottom-right strip | 28px tall | Undo, Redo, Snap toggle with its caret, the scale and zoom button. |
+
+At 1024 the dock folds each group to its lead face plus caret. Nothing clips.
+
+## Phone (390 x 844)
+
+Rayon has no phone layout; this one is Plot's own.
+
+- A top-left chip shows the Sheet id and Saved state. There is no rail and no panel.
+- A 56px bottom bar holds five labelled stops: Sheets, Stencil, Tools, Layers, File. Each opens a
+  bottom drawer; Layers has Properties / Layers / Notes / Schedules tabs.
+- A Sheet opens on the plan, not the postcard of the whole sheet: the Viewport fills the screen
+  height, up to twice the width fit, centred across on the Devices. Fit sheet is still one tap away.
+- Touch targets are 44px. A tap picks the nearest Device within 22px, on release, so a finger that
+  lands near a Device can still pan. The Device's drawn size does not change.
 
 ## Colors
 
-A working palette: two whites, one graphite, one cool grey, one blue, and the smallest possible
-semantic set. Nothing decorative, nothing warm, no tint used to signal importance.
+| Token | Value | Job |
+|---|---|---|
+| `--chrome`, `--panel`, `--paper` | `#FFFFFF` | Rail, panels, floating cards, the sheet |
+| `--desk` | `#F4F4F6` | The canvas behind the paper |
+| `--fill` / `--fill-soft` | `#F5F5F5` / `#F9F9F9` | Inputs, secondary buttons, hover, cards |
+| `--hairline` / `--hairline-mid` / `--hairline-strong` | `#F0F0F0` / `#ECECEC` / `#D4D4D4` | Panel edges and separators / tooltip and tab rings / input hover, checkbox |
+| `--ink` | `#131313` | Values and titles |
+| `--ink-strong` / `--ink-body` | `#363636` / `#4B4B4B` | Tooltip text / tool glyphs, prompts, tree rows |
+| `--ink-muted` / `--ink-faint` | `#737373` / `#999999` | Field labels, idle rail glyphs / shortcut hints, kind tags |
+| `--accent` | `#0066FF` | Armed tool glyph, focused field border, the one primary button |
+| `--accent-hover` | `#0A50BA` | Primary button hover |
+| `--accent-wash` | `#F0F5FC` | Armed tool fill, active rail icon, highlighted command-line row, toast action hover |
+| `--ok` / `--warn` / `--error` | `#1F7A4D` / `#9A5B00` / `#D92D20` | Saved dot / sticky warnings / errors on a field or in a toast |
 
-### Primary
-- **Plan Blue** (`#1F6CA8`): the one accent, and the blue the app already used to mean "the plan is
-  live." It appears on exactly three things — the armed tool's fill and icon, the focus ring, and the
-  single filled primary button per surface. It is also the selection-handle ring and the caret in a
-  title-block field. It appears nowhere else, ever.
-- **Plan Blue Deep** (`#185A8D`): hover and pressed states of the primary button only.
-- **Plan Wash** (`#E8F1F8`): the fill behind the armed tool, the selected row, and the IP badge. The
-  only tinted surface in the product.
+**On-canvas feedback** (interface, never prints):
 
-### Neutral
-- **Paper** (`#FFFFFF`): the sheet. This is drawing content; it prints.
-- **Chrome White** (`#FFFFFF`): title bar, tool bar, schedule dock, popovers, Block tiles, inputs.
-  The same value as paper by intent — chrome and paper are told apart by the graphite between them
-  and by the paper's cast shadow, not by tinting one of them.
-- **Panel Cool** (`#F7F8FA`): the two rails, the status strip, inactive sheet tabs, read-only fields.
-  The one tonal step that separates a container from what sits inside it.
-- **Desk Graphite** (`#35393F`): the surround the paper sits on. Dark enough that white paper reads
-  as lit, light enough that a focus ring survives on it.
-- **Hairline** (`#DCDFE4`): every internal rule — between rows, between toolbar groups, under a
-  header.
-- **Hairline Strong** (`#C3C8D0`): frame edges only, where a station meets the desk.
-- **Ink** (`#1B1E22`): every value he has to read. 15.9:1 on white.
-- **Ink Muted** (`#5C636E`): labels only. Never a value.
-- **Scroll Grey** (`#878E97`): the overlay scrollbar thumb.
+- `--select` `#3B82F6`: hover and selection. 1px box, 8px white corner squares, blue tag.
+- `--snap-mark` `#8B5CF6`: the snap marker. Square for an endpoint, triangle for a midpoint, circled
+  X for a centre, X for an intersection, a foot for a perpendicular, an hourglass for nearest. 12px,
+  2px stroke on a white halo, so it reads over a Device. Nothing snaps without it.
+- `--guide` `#E11D74`: smart guides while dragging.
+- `--marquee-fill` / `--marquee-line`: window and crossing selection.
 
-### Tertiary
-- **Success Green** (`#1F7A4D`): the saved dot, and nothing else.
-- **Caution Amber** (`#9A5B00`): the unsaved state, and a title-block field that will clip when
-  issued.
-- **Fault Red** (`#B4231C`): a field-level error and an invalid drop's handle ring.
-### Paper content — documented, but not interface tokens
-These three print. They are listed so they are not treated as drift, and they are never reachable
-from the chrome.
-- **Record Red** (`#C41212`): the "For Record" stamp on the title block. Never reuse it for
-  interface state.
-- **Paper Ink** (`#111111`): the drawing's own line and text colour — sheet border, title block
-  rules, Viewport frame, Notes frame. Deliberately not `--ink`; it is a printed line, and it belongs
-  to the accepted drawing contract.
-- **Underlay Grey** (`#7B8290`): the floor-plan Underlay, drawn at 55% opacity so authored Devices
-  and Shapes always sit visually in front of it.
+**Paper content** (prints; not interface tokens, never reachable from the chrome):
 
-Inch-scale radii on the paper (the Viewport's `.42in`, the Notes frame's `.18in`, the title block's
-`.25in`) are drawing geometry, not interface shapes, and are exempt from the 6px chrome ceiling.
+- **Paper Ink** `#111111`: sheet border, title block rules, Viewport and Notes frames, Device tags.
+- **Underlay Grey** `#7B8290`: the floor plan, drawn at 55% so Devices and Walls read in front of it.
+- **Record Red** `#C41212`: the "For Record" stamp. Never used for interface state.
 
-### Named Rules
+**Rules**
 
-**The Three-Job Rule.** Plan Blue does exactly three jobs — armed tool, focus ring, one primary
-action per surface. If a fourth use is proposed, the answer is a hairline or a word instead.
-
-**The One Filled Button Rule.** Count the elements on any surface whose background is Plan Blue. The
-answer is one. The chrome's is `Issue`; the schedule dock's is `Export .xlsx`; a dialog's is its
-confirm. Five equal outline buttons is the failure this rule exists to prevent.
-
-**The Chip Silence Rule.** A badge appears only when its fact is interesting. `IP` is a badge because
-only some categories are IP. `Not IP` is not a badge, because the absence already says it.
+- **One blue.** Count the filled `#0066FF` buttons on any surface: one. The frame's is `Issue`, the
+  schedule card's is `Export .xlsx`, a dialog's is its confirm.
+- **Pair every colour with a second signal.** A word, a glyph or a position, so a black-and-white
+  screenshot still reads.
+- **No gradients and no translucent surfaces** except Rayon's 9px badge.
 
 ## Typography
 
-**UI Font:** the platform stack — `system-ui, "Segoe UI Variable Text", "Segoe UI", Roboto,
--apple-system, sans-serif`
-**Paper Font:** Arial (with Helvetica, sans-serif)
+- **Chrome:** Geist (`--font-ui`), self-hosted in `src/assets/fonts/`. 12/16, letter-spacing 0.1px,
+  everywhere: body, labels, values, buttons, menus, tooltips, dialog titles. Weight does the
+  hierarchy: 400 body, 500 buttons and tooltips, 600 section and dialog titles. `--text-lg` 14/20 is
+  the only larger size and is rare.
+- **Shortcuts:** Geist Mono (`--font-mono`) 12/500, tracking 0.5px, `--ink-faint`. In menus, tooltips
+  and the command line. Typed AutoCAD names show as `Ctrl K CO`.
+- **Badges:** 9/600 uppercase, tracking 0.2px. Only for a fact that is interesting when true (`IP`).
+- **Numbers** the user scans get `font-variant-numeric: tabular-nums`.
+- **Paper:** Arial (`--font-paper`) only. Title block, Notes and schedule sizes are the drawing
+  contract. The Patching Schedule prints in Arial Narrow 10pt with a black Arial bold heading.
+- **Screen-held annotation:** Device tags are held at 8 to 11 screen px (40% of the glyph) while the
+  paper zooms, with a solid white halo (`-webkit-text-stroke` under the fill) on screen and about a
+  1pt white halo in the PDF.
 
-**Character:** The chrome is deliberately anonymous — it is a workbench surface and should read as
-the operating system, not as a brand. All the personality in this product belongs to the drawing.
-Four sizes, two weights, one uppercase use. Nothing bigger than 15px exists anywhere in the
-interface, because density is the point: a drafter needs the sheet, not headlines.
+## Spacing and sizing
 
-### Hierarchy
-- **Title** (600, 15px / 20px): dialog titles only. There is no display size in this product.
-- **Section** (600, 13px / 18px): section headers, sheet tabs, buttons, the project name.
-- **Body** (400, 12px / 16px): the workhorse — rail contents, table cells, tool labels, field values,
-  every sentence in an empty state.
-- **Label** (600, 11px / 14px, `letter-spacing: 0.04em`, uppercase): category headers, section
-  labels, the status strip, micro-labels above a field. The only uppercase in the system.
-- **Paper Drawing** (400, Arial, inherited point sizes at the 36/17 scale): the title block's fields
-  and labels, the Notes frame. Set in points, not pixels, because it prints.
+2px steps on a 4px rhythm (`--sp-05` 2 through `--sp-8` 32). Controls are 28px (`--h-control`), bars
+are 38px (`--h-bar`), icon buttons 20px (`--h-icon-button`). Panel rows are 28px on a 34px pitch.
+Panel content is inset 20px left, 8px right.
 
-### Named Rules
+## Shapes and radius
 
-**The Two-Family Boundary.** Arial appears only on the paper. The platform stack appears only in the
-chrome. Neither crosses. This is what keeps "the printed document" and "the tool that made it"
-legible as different kinds of thing on one screen.
+Radius follows the surface, as measured in Rayon:
 
-**The Tabular Numbers Rule.** Every numeric value the user compares or scans — Device tags,
-coordinates in feet and inches, zoom percent, dimensions, switch ports, sheet-in-set — carries
-`font-variant-numeric: tabular-nums`. A monospace family is never introduced for alignment; this
-property is the whole answer.
+| Radius | Token | Where |
+|---|---|---|
+| 1 | `--r-handle` | Selection handles |
+| 2 | | Layer colour pill, rail separators |
+| 4 | `--r-small` | 20px icon buttons (caret, toast close), checkbox |
+| 6 | `--r-thumb-seg` | Segmented-control thumb |
+| 7 | `--r-control` | Every 28px control: buttons, inputs, selects, tabs, menu rows, tree rows |
+| 8 | `--r-tooltip` | Tooltip |
+| 9 | `--r-card` | Schedule cards in the panel, minimap, badges |
+| 10 | `--r-edit-bar` | The blue "Editing" bar |
+| 11 | `--r-menu`, `--r-panel` | Menus, context menu, select popover, toast |
+| 12 | `--r-dock` | Dock, command bar, argument and mode cards |
+| 15 | `--r-side` | Side cards (the schedule card, Libraries), dialogs |
+| 20 | `--r-chip` | Filter chips |
+| 999 | `--r-thumb` | Scrollbar thumb |
 
-**The Muted-Is-Never-A-Value Rule.** Ink Muted is for labels. If the user has to read it to do his
-job, it is Ink. Site checking happens in direct sun on a phone, and a mid-grey value disappears.
+Pills are allowed where Rayon has them: command argument pills, live length and angle pills on the
+canvas, filter chips. The paper has no radius. Inch-scale radii inside the paper (the Viewport's
+`.42in`, the Notes frame's `.18in`, the title block's `.25in`) are drawing geometry, not chrome.
 
-## Layout
+## Elevation
 
-**The fixed-station frame.** Five regions, all `position: fixed`, none overlapping, in this order:
-a 44px title bar, a 48px tool bar, then a row of left rail (248px) / desk / right rail (288px), then
-a 28px status strip. At 1440 × 900 that leaves a desk of exactly 904 × 780, which holds a full
-Arch D sheet at fit zoom with graphite margin on all four sides.
+One shadow for everything that floats: `--shadow-float`
+(`0 0 0 .5px #00000008, 0 1px 3px #0000000d, 0 2px 10px #0000001a`). The paper has its own
+`--shadow-paper`. Docked panels and the rail use a 1px `--hairline` line, never a shadow. A dialog
+dims the page with `--overlay` (black at 10%). Tooltips have a 1px `--hairline-mid` border and no
+shadow.
 
-**The desk is the only canvas scroller.** `html` and `body` are `overflow: hidden` and never scroll.
-The desk scrolls natively with its painted scrollbars suppressed and a 12px overlay rail drawn on
-top; the thumb is 3px at rest, 6px on hover, never shorter than 36px, inset 6px from each end,
-visible 700ms after the last activity then faded over 200ms. Rails, dialogs and the schedule dock
-keep native scrollbars, because in a list a native bar is the right answer.
+## Motion
 
-**Density.** Rail rows are 40px, fields and buttons 28px, icon buttons 32 × 32 with a 16px glyph, icon
-toggles inside rows 24 × 24. The spacing rhythm is a 4px base: 2 / 4 / 8 / 12 / 16 / 24 / 32. Panel
-padding is 12px horizontally; the gap between sibling controls is 4px, between groups 12px.
-
-**Responsive behaviour — the rails collapse before the desk does.** At 1280 and up both rails are
-open. From 1024 the right rail collapses to a 44px icon strip that expands as a 288px overlay drawer.
-From 768 both rails are 44px strips. Below 768 the desk takes the whole width: a 44px top bar, the
-desk, and a 56px bottom bar of five thumb-reachable stops, each at least 44 × 44, with safe-area
-padding. Drawers on the phone rise from the bottom to at most 60vh, so the top 40% of the viewport is
-never covered.
-
-### Named Rules
-
-**The Paper Is Never Covered Rule.** No fixed or absolutely positioned element may intersect the
-sheet's bounding box. If a surface needs room, the frame takes it and the sheet re-fits. An overlay
-drawer may cover graphite; it may never cover paper.
-
-**The Permanent Address Rule.** A control's position is a fact learned once. No overflow menu, no
-`More`, nothing that relocates on resize, nothing reachable only from inside a mode. When a family of
-tools will not fit, it becomes a split button whose face shows the last used one — not a menu of
-unrelated verbs.
-
-## Elevation & Depth
-
-**The chrome is flat.** Toolbars, rails, tabs, tiles, inputs, rows and the status strip are separated
-by 1px hairlines and by one tonal step between Chrome White and Panel Cool. No panel has a shadow, no
-control lifts on hover, and there is no third elevation.
-
-Two shadows exist, and they mean two different physical things.
-
-### Shadow Vocabulary
-- **Popover** (`box-shadow: 0 1px 2px rgba(27,30,34,.10), 0 8px 24px rgba(27,30,34,.16)`): the only
-  chrome shadow. Flyouts, popovers, dialogs, and the collapsed rails' overlay drawers — surfaces that
-  are genuinely temporary and genuinely above.
-- **Paper** (`box-shadow: 0 2px 4px rgba(0,0,0,.28), 0 18px 48px rgba(0,0,0,.42)`): the sheet's cast
-  shadow on the graphite desk. Not chrome. It is there because a sheet of paper on a desk casts a
-  shadow, and it is the single strongest depth cue in the product.
-
-### Named Rules
-
-**The Two-Shadow Rule.** A shadow means "temporarily above" (popover) or "physically on top of the
-desk" (paper). Any third shadow is decoration and is removed.
-
-**The No-Glass Rule.** No `backdrop-filter`, no translucent surface over the drawing, no gradient
-anywhere. Version 1's dark translucent HUD over a printable document is the specific failure this
-forbids.
-
-## Shapes
-
-Square-ish and drafted. Selection handles are `1px` — a drafting square with the corner barely taken
-off, not a rounded chip. Corners are 4px on anything you click — buttons, inputs, sheet tabs, Block
-tiles, badges, toggles — and 6px on anything that floats: popovers, flyouts, dialogs, drawers, the
-schedule dock. Nothing exceeds 6px. There are no pills in the interface, and the one exception is
-literal: a scrollbar thumb is `999px`, because a thumb is a thumb.
-
-The paper has **no** radius, because paper does not have rounded corners. Inside the paper, the
-Viewport and the title block carry their own inherited inch-scale radii from the accepted drawing
-contract; those are drawing content and are not part of this system.
-
-Borders are the primary separator: 1px Hairline inside a station, 1px Hairline Strong where a station
-meets the desk, and 2px Plan Blue for an active edge or a focus ring. Selection handles are 7 × 7
-squares (11 × 11 at a line's endpoints, 8 × 8 rotated 45° for a bend or vertex, 24 × 6 bars for edge
-grabbers), white-filled with a 1.5px Plan Blue ring — and exactly one circle, the rotation handle, so
-its shape carries its meaning.
-
-### Named Rules
-
-**The Square Handle Rule.** Handles are squares. The single circular handle means rotate. Shape
-carries meaning, so the handle set is readable in a black-and-white screenshot.
-
-**The Six-Pixel Ceiling Rule.** No `border-radius` above 6px in the chrome. Anything softer reads as
-a consumer app, and this is a document tool whose output is printed and handed to a general
-contractor.
+- Hovers on buttons, rows and menu items are instant.
+- Menus, the dock group menu and the context menu fade in and rise 3px in 75ms (`plot-pop-up`).
+  Toasts and select popovers drop 3px (`plot-pop-down`).
+- Tooltips wait about 700ms, then swap instantly between neighbours, with no fade.
+- Panels open, close and swap with no animation. The dock swaps to the command bar with no fade.
+- `prefers-reduced-motion` zeroes every duration.
 
 ## Components
 
-Restrained and mechanical. Everything is the same height family (28px for text controls, 32px for
-icon buttons and rows), flat at rest, and changed by fill rather than by movement.
+- **Buttons.** Primary: accent fill, white 12/500, radius 7, 28 tall, `0 12px`. Secondary: `--fill`.
+  Ghost icon: 28 x 28, `--ink-muted` glyph, `--fill` on hover. Disabled: opacity 0.4.
+- **Inputs.** `--fill`, 1px transparent border, radius 7; hover border `--hairline-strong`; focus
+  border `--accent`, no ring. Keyboard focus elsewhere: `--focus-ring` (2px `#9FC1F4`), shown on
+  `:focus-visible` only.
+- **Dock.** Groups: Select and Command line; Elements (Wall `W`, Opening `H`, Zone `Z`); Lines; Shapes;
+  Annotate; Place (floor plan, Block `/`, Notes frame `N`, Marker `B`); Modify (Move `M`, Copy, Rotate,
+  Scale, Mirror by their AutoCAD names in the command line: `CO`, `RO`, `SC`, `MI`; Offset `O`); Edit.
+  Each caret menu names every tool with its key.
+- **Command bar and pills.** Distance and Angle pills are 28 tall on `--fill`; the active pill has a
+  1px accent border. Typing a number goes straight into the active pill.
+- **Schedule card.** A 15-radius floating card between the rails with a 12px table, 32px rows and a
+  sticky header. One blue `Export .xlsx`. Opening a schedule only shows it. The Patching Schedule's
+  `Put on Sheets` is the one step that adds PS Sheets to the issued set; its toast says what it made
+  and where, and offers `Go to PS1`. It never moves him off the Sheet he is on.
+- **Toast.** Rare. Results ("Saved", "Issued 3 Arch D Sheets", "Added Sheet PS1…") and errors. No echo
+  of what the screen already says (no "Opened", no tool names). Two lines at most, one optional action.
+- **Snap.** Wall and other segment tools lock to square within 5 degrees (15 degree steps with Shift)
+  before they snap, and only take snaps on that axis. Walls never snap to Devices; other drafting tools
+  take a Device only when no drawn geometry is in reach. The snap marker always shows the kind.
+- **Device tags.** Laid out once in paper inches from the Devices and the drawn lines (Walls, Shapes,
+  Dimensions), so a tag keeps its side at every zoom and selection and matches the PDF. Tags step off
+  Walls; a tag pushed away keeps a thin leader.
+- **Overlay scrollbar.** 3px thumb in `--scroll-thumb`, 6px on hover, shown on scroll, zoom and pan,
+  held 700ms, then faded.
 
-### Buttons
-- **Shape:** slightly squared corners (4px), 28px tall, 12px horizontal padding.
-- **Primary:** Plan Blue fill, white text at Section weight. Hover goes Plan Blue Deep. One per
-  surface — `Issue` in the chrome, `Export .xlsx` in the schedule dock, the confirm in a dialog.
-- **Text:** transparent at rest with Ink text; hover fills Panel Cool. This is the default for
-  everything that is not the one primary action, including `Open…`, `Import .xlsx`, `Copy`, `Paste`
-  and `Add note`.
-- **Hover / Focus:** hover is a fill change in 120ms with no transform. Focus-visible is a 2px Plan
-  Blue ring at 2px offset **plus a 1px white inner ring**, so it survives on graphite as well as on
-  white.
-- **Disabled:** Panel Cool fill, Ink Muted text, `cursor: not-allowed`, and a tooltip that says why
-  and where to do it instead. Opacity is never used to disable.
+## Do and don't
 
-### Tool buttons
-- **Shape:** 32 × 32, 4px corners, a 16px Lucide glyph at 2px stroke, no fill at rest.
-- **Armed:** Plan Wash fill, Plan Blue glyph, and a 2px Plan Blue inset bottom edge. Exactly one tool
-  button in the product carries this at a time, and the status strip names it in words alongside.
-- **Split button:** 44 × 32 — a 32px face showing the family's last-used tool plus a 12px chevron
-  strip. The chevron, or a 400ms press-and-hold, opens a flyout listing the family with icon, name
-  and shortcut letter. This is how twelve draw tools occupy four addresses.
+**Do**
 
-### Chips
-- **IP badge:** Plan Wash fill, Plan Blue text at Label weight, 4px corners, `2px 5px` padding. It is
-  the only badge in the product, and it renders only when true.
+- Take numbers from `rayon-live-study.md` and tokens from `tokens.css`. Do not invent sizes.
+- Keep one blue filled button per surface.
+- Name every tool and its key in its tooltip and its group menu.
+- Keep Arial on the paper and Geist in the chrome, with no crossover.
+- Write errors next to the field that caused them, in plain words.
 
-### Cards / Containers
-- **There are no cards.** A rail is already a container; its sections are separated by a hairline and
-  a Label-weight header, never by a nested bordered box. The only bordered rectangles inside a rail
-  are Block tiles and input fields.
-- **Block tile:** 108 × 84, Chrome White on the Panel Cool rail, 1px Hairline, 4px corners, `grab`
-  cursor. A 40px Figure preview, then the Block's short name at Body 600, then its Series at Label
-  weight in Ink Muted. Hover deepens the border to Hairline Strong; nothing lifts.
-- **Popover / flyout / dialog / drawer:** Chrome White, 6px corners, 1px Hairline, the Popover shadow,
-  4px internal padding for menus and 16px for dialogs.
+**Don't**
 
-### Inputs / Fields
-- **Style:** Chrome White fill, 1px Hairline, 4px corners, 28px tall, 8px horizontal padding, Body
-  type. The label sits above at Label weight in Ink Muted.
-- **Focus:** border becomes Plan Blue and the 2px focus ring appears outside it. No glow.
-- **Read-only:** Panel Cool fill with Ink text and a `default` cursor — visibly not-for-typing without
-  going grey, because he still has to read it.
-- **Error:** Fault Red 1px border, a Body-size Fault Red message directly beneath, and focus moved to
-  the field. Never a floating toast; version 1's toasts landed on top of the toolbar.
-
-### Navigation
-- **Sheet tabs** live in the title bar: 28px tall, Body type, 4px corners on the top two corners only,
-  44px minimum and 120px maximum width with ellipsis. Active is Chrome White with Ink text, a 2px Plan
-  Blue bottom border, and no bottom hairline so it reads as connected to the desk below. Inactive is
-  Panel Cool with Ink Muted text. Sections are separated by a vertical hairline and the section letter
-  at Label weight. The strip scrolls horizontally with the overlay scrollbar and never collapses into
-  a menu. On the phone it is replaced by a labelled `B01 ▾` chooser button that opens a bottom sheet.
-- **Right rail tabs** (Layers / Notes / Schedules) are a 40px row of equal-width text tabs; the open
-  one carries Plan Wash and a 2px Plan Blue bottom edge. Exactly one is open.
-- **Phone bottom bar:** 56px plus safe-area inset, five stops (Sheets · Stencil · Tools · Layers ·
-  More), each a 20px glyph over a Label-weight word, each at least 44 × 44. The active stop is Plan
-  Blue with a 2px Plan Blue top edge.
-
-### Overlay scrollbar (signature component)
-A 12px rail that paints nothing and is `pointer-events: none`, holding a 3px thumb in Scroll Grey at
-`999px` radius that thickens to 6px on hover or drag and is `pointer-events: auto` only while painted.
-Minimum length 36px, inset 6px from each end, both tracks shortened by 12px when the two bars
-coexist. It appears on scroll, wheel, zoom, pan and pointer entry, holds 700ms, then fades over 200ms
-— instantly under `prefers-reduced-motion`. It is a skin over native scrolling, not a
-reimplementation, so keyboard paging and momentum keep working for free. This is the one component in
-the product a user will notice as craft.
-
-### Selection overlay (signature component)
-White-filled handles with a 1.5px Plan Blue ring drawn with `vector-effect: non-scaling-stroke`,
-sized by `sqrt(1 / zoom)` clamped at `sqrt(3)` so they stay near-constant on screen without ballooning
-when zoomed out. Squares throughout — 7 × 7 for a box corner, 11 × 11 for a line endpoint, 8 × 8
-rotated 45° for a bend or vertex, 24 × 6 bars for edge grabbers — with a single circle for rotation.
-When the selection box is too small to hold eight grabbers, the set degrades to corners, then to the
-bottom-right one alone, rather than overlapping.
-
-## Do's and Don'ts
-
-### Do:
-- **Do** keep every control at one permanent address, and turn a family that will not fit into a split
-  button whose face shows the last-used tool.
-- **Do** count the Plan Blue filled buttons on every surface. The answer is one.
-- **Do** separate stations with 1px Hairline inside and 1px Hairline Strong at the frame edge, and let
-  the single tonal step between Chrome White (`#FFFFFF`) and Panel Cool (`#F7F8FA`) carry containment.
-- **Do** pair every colour signal with a second one: a word in the status strip beside the armed
-  tool's fill, italics beside a hidden Layer's icon, a glyph beside a locked Layer's name.
-- **Do** give focus-visible a 2px Plan Blue ring **and** a 1px white inner ring, so it survives on the
-  graphite desk.
-- **Do** use `font-variant-numeric: tabular-nums` on every number the user scans or compares.
-- **Do** write empty states as one plain sentence plus one filled action, in `CONTEXT.md` vocabulary.
-- **Do** keep Arial on the paper and the platform stack in the chrome, with no crossover.
-- **Do** state a constraint in a disabled control's tooltip — why it is off and where to do it instead.
-
-### Don't:
-- **Don't** put any interface on top of the paper. No floating toolbar, no HUD pill, no bar of buttons
-  across the bottom of the sheet, no panel that covers the plan it drops onto.
-- **Don't** create an overflow or `More` menu. If six unrelated verbs need homes, they need six
-  addresses in the right groups.
-- **Don't** use a gradient, a `backdrop-filter`, or a translucent surface anywhere.
-- **Don't** put a shadow on a rail, a toolbar, a tile, a row or a tab. Shadows are popovers and paper.
-- **Don't** nest a bordered box inside a bordered container — a rail's sections are hairlines and
-  headers, not cards.
-- **Don't** ship a badge for a fact that is only interesting when true. `IP` yes, `Not IP` never.
-- **Don't** exceed a 6px `border-radius` in the chrome, and don't use a pill for anything but a
-  scrollbar thumb.
-- **Don't** set a value in Ink Muted. Labels only.
-- **Don't** use a toast. Errors belong on the field, state belongs in the title bar, facts belong in
-  the status strip.
-- **Don't** change the paper: the sheet's geometry, the title block's Arial point sizes and layout, the
-  Notes frame's typography, and Record Red are settled by the accepted drawing contract in
-  `prototype/sheet-sketch.html`.
-- **Don't** reuse Record Red (`#C41212`) for any interface state. It prints.
-
-
+- Don't change the paper: sheet geometry, the title block's Arial sizes and layout, the Notes frame,
+  Record Red.
+- Don't let a look become a change: opening a schedule, a panel or a menu never edits the job.
+- Don't snap invisibly, and don't let a snap bend a Wall off square.
+- Don't reuse Record Red for interface state.
+- Don't add a second accent colour or a second float shadow.
