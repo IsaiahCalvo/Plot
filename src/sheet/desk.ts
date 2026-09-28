@@ -1104,7 +1104,8 @@ export function bindDesk(input: {
       }
       const inViewport =
         Boolean(target.closest("[data-viewport]")) || clickHitsViewport(desk, event.clientX, event.clientY);
-      if (inViewport) {
+      // A Patching Sheet's Viewport holds a table, not a plan: no Viewport mode.
+      if (inViewport && !isPatchingSheet(sheet)) {
         if (input.focus !== "viewport") {
           event.preventDefault();
           event.stopPropagation();

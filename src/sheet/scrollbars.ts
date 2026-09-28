@@ -280,7 +280,16 @@ export function bindScrollbars(input: {
 
   const onScroll = (): void => show();
   desk.addEventListener("scroll", onScroll, { passive: true });
-  desk.addEventListener("pointerenter", onScroll);
+  // Rayon paints no scrollbar at rest. They show on scroll, wheel, zoom and
+  // pan, and when the pointer comes to the edge where their track is; merely
+  // entering the canvas (which every repaint looks like) does not show them.
+  const nearTrack = (event: PointerEvent): void => {
+    const box = desk.getBoundingClientRect();
+    if (box.right - event.clientX <= 14 || box.bottom - event.clientY <= 14) {
+      show();
+    }
+  };
+  desk.addEventListener("pointermove", nearTrack, { passive: true });
   desk.addEventListener("wheel", onScroll, { passive: true });
 
   for (const axis of ["horizontal", "vertical"] as const) {
@@ -338,7 +347,7 @@ export function bindScrollbars(input: {
     refresh,
     destroy(): void {
       desk.removeEventListener("scroll", onScroll);
-      desk.removeEventListener("pointerenter", onScroll);
+      desk.removeEventListener("pointermove", nearTrack);
       desk.removeEventListener("wheel", onScroll);
       observer?.disconnect();
       clock.cancel();

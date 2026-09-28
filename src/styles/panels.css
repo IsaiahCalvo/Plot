@@ -929,6 +929,32 @@ span.cat-fold {
   box-shadow: none;
 }
 
+/* Type is a pick, dressed like the cell inputs beside it. */
+.sc-table td select.sc-select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 96px;
+  height: 31px;
+  margin: 0;
+  padding: 0 var(--sp-2);
+  border: 1px solid transparent;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+
+.sc-table td select.sc-select:hover {
+  background: var(--fill-soft);
+}
+
+.sc-table td select.sc-select:focus {
+  border-color: var(--accent);
+  border-radius: var(--r-small);
+  background: var(--chrome);
+}
+
 .sc-table td input:hover {
   background: var(--fill-soft);
 }

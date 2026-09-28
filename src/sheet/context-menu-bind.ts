@@ -95,6 +95,11 @@ function show(event: MouseEvent): void {
     open = menu;
     place(menu, event.clientX + 2, event.clientY);
     menu.querySelector<HTMLElement>(".menu-item:not(:disabled)")?.focus({ preventScroll: true });
+    // Opened by the mouse: no highlight on the first row until a key is used.
+    if (event.button === 2) {
+      menu.classList.add("by-pointer");
+      menu.addEventListener("keydown", () => menu.classList.remove("by-pointer"), { once: true });
+    }
   });
 }
 

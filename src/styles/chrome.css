@@ -635,7 +635,7 @@ button:disabled,
 }
 
 .scale-word {
-  flex: 1 1 auto;
+  flex: 1 0 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -643,8 +643,15 @@ button:disabled,
   text-align: left;
 }
 
+/* The zoom has a fixed slot, so "Plan 100%" never squeezes the scale word
+   down to "No sca…". */
 .scale-zoom {
+  flex: 0 0 auto;
+  min-width: 4.5ch;
   color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .scale-btn .ic {
@@ -1173,6 +1180,14 @@ button:disabled,
   font-weight: var(--weight-regular);
   text-transform: none;
   letter-spacing: var(--tracking-ui);
+}
+
+/* A <label> row (Place floor plan, which wraps its file input) drops the
+   base label margin, so the Place menu has no empty row under it. */
+label.menu-item,
+label.dock-btn {
+  margin: 0;
+  font-size: inherit;
 }
 
 .menu-item {

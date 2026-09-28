@@ -6,6 +6,7 @@ import {
   type ScheduleKind,
 } from "../document/model.ts";
 import { isOpenScheduleKind, scheduleRowsOf, scheduleTitle } from "../document/schedule.ts";
+import { tileWords } from "./stencil.ts";
 import { isPatchingField, isPatchingSheet, PATCHING_HEADERS, patchingRowsOf, type PatchingField } from "../document/patching.ts";
 
 function patchingOnSheets(document: PlotDocument): boolean {
@@ -132,6 +133,20 @@ export function renderScheduleNavHtml(input: { scheduleView: OpenScheduleKind | 
     </div>`;
 }
 
+/**
+ * Type is a pick from this schedule's Blocks, named the way the right panel
+ * names them ("Camera (C)"), so a typo cannot reach the model.
+ */
+function typeSelect(document: PlotDocument, kind: ScheduleKind, row: { deviceId: string; tag: string; type: string }): string {
+  const category = kind === "camera" ? "cameras" : "doors";
+  const blocks = document.stencil.blocks.filter((block) => block.categoryId === category);
+  const options = blocks
+    .map((block) => `<option value="${escapeAttr(block.name)}" ${block.name === row.type ? "selected" : ""}>${escapeAttr(tileWords(document, block).name)} (${escapeAttr(block.name)})</option>`)
+    .join("");
+  const stray = blocks.some((block) => block.name === row.type) ? "" : `<option value="${escapeAttr(row.type)}" selected>${escapeAttr(row.type || "None")}</option>`;
+  return `<select class="sc-select" data-schedule-field="type" data-device-id="${escapeAttr(row.deviceId)}" aria-label="Type for ${escapeAttr(row.tag)}">${stray}${options}</select>`;
+}
+
 function renderCameraDoorScheduleHtml(input: {
   document: PlotDocument;
   kind: ScheduleKind;
@@ -154,7 +169,7 @@ function renderCameraDoorScheduleHtml(input: {
           <th scope="row">
             <button type="button" class="schedule-tag" data-select-schedule-device="${escapeAttr(row.deviceId)}">${escapeAttr(row.tag)}</button>
           </th>
-          <td><input data-schedule-field="type" data-device-id="${escapeAttr(row.deviceId)}" value="${escapeAttr(row.type)}" aria-label="Type for ${escapeAttr(row.tag)}" /></td>
+          <td>${typeSelect(input.document, input.kind, row)}</td>
           <td class="schedule-sheet">${placement}</td>
           <td><input data-schedule-field="description" data-device-id="${escapeAttr(row.deviceId)}" value="${escapeAttr(row.description)}" aria-label="Description for ${escapeAttr(row.tag)}" /></td>
         </tr>`;
@@ -422,7 +437,7 @@ export function bindScheduleView(input: {
       }
     });
   });
-  input.root.querySelectorAll<HTMLInputElement>("[data-schedule-field]").forEach((field) => {
+  input.root.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-schedule-field]").forEach((field) => {
     const commit = () => {
       const deviceId = field.dataset.deviceId;
       const name = field.dataset.scheduleField;
@@ -431,11 +446,12 @@ export function bindScheduleView(input: {
       }
     };
     field.addEventListener("change", commit);
-    field.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
+    field.addEventListener("keydown", (raw: Event) => {
+      const event = raw as KeyboardEvent;
+      if (event.key === "Escape" && field instanceof HTMLInputElement) {
         field.value = field.defaultValue;
       }
-      if (event.key === "Enter") {
+      if (event.key === "Enter" && field instanceof HTMLInputElement) {
         event.preventDefault();
         field.blur();
       }

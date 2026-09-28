@@ -70,10 +70,12 @@ export function dimensionBodySvg(input: {
     }
   }
   const text = dimensionText(geom, input.scale);
+  // On screen the label never drops under 9 px, as CAD viewers do; the PDF
+  // keeps the paper-true size (print-dimensions.ts).
   const tx = layout.textAt.xIn * PX_PER_IN;
   const ty = layout.textAt.yIn * PX_PER_IN;
   parts.push(
-    `<text class="dim-text" x="${n(tx)}" y="${n(ty)}" font-family="${DIMENSION_FONT}" font-size="${n(layout.textSizeIn * PX_PER_IN)}" text-anchor="middle" fill="${esc(color)}" transform="rotate(${n(layout.textDeg)} ${n(tx)} ${n(ty)})">${esc(text)}</text>`,
+    `<text class="dim-text" x="${n(tx)}" y="${n(ty)}" font-family="${DIMENSION_FONT}" font-size="${n(Math.max(layout.textSizeIn * PX_PER_IN, screen(9, input.zoom)))}" text-anchor="middle" fill="${esc(color)}" transform="rotate(${n(layout.textDeg)} ${n(tx)} ${n(ty)})">${esc(text)}</text>`,
   );
   return parts.join("");
 }
