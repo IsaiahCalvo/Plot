@@ -2,6 +2,7 @@ import { geomSegments } from "../document/shapes.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { camera } from "../shell/contracts.ts";
 import { editDesk } from "./edit-command.ts";
+import { icon } from "../shell/icons.ts";
 
 /**
  * Rayon's minimap (study section 4): 180 x 120 at the top-right of the
@@ -50,6 +51,12 @@ function n(value: number): string {
 
 /** Paints, moves or removes the minimap. Called after every desk paint and every camera move. */
 export function paintMinimap(): void {
+  document.querySelectorAll<HTMLElement>("[data-minimap-toggle]").forEach((row) => {
+    row.setAttribute("aria-checked", String(on));
+    const glyph = row.querySelector("svg");
+    if (on && !glyph) row.insertAdjacentHTML("afterbegin", icon("check", 14));
+    if (!on) glyph?.remove();
+  });
   const d = editDesk();
   const readout = document.querySelector<HTMLElement>("[data-canvas-readout]");
   const host = readout?.parentElement ?? null;

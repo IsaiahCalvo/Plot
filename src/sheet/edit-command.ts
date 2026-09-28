@@ -8,9 +8,9 @@ import { snapPoint } from "../document/snap.ts";
 import { promptHtml } from "../shell/command-bar.ts";
 import { armTool, selectItems, statusFacts } from "../shell/contracts.ts";
 import { repaintEditBar } from "./edit-bar.ts";
-import { planFor } from "./edit-commit.ts";
+import { planFor, targetPoint } from "./edit-commit.ts";
 import { bandSvg, editOverlay, ghostSvg, guideSvg, paintEditOverlay } from "./edit-preview.ts";
-import { editableItems } from "./edit-pick.ts";
+import { anyLocked, editableItems } from "./edit-pick.ts";
 import { editHost, isEditTool, PICK_TOOLS, type EditTool } from "./edit-spec.ts";
 import { editSession, endEdit, promptNow, startEdit } from "./edit-state.ts";
 
@@ -84,7 +84,10 @@ export function paintPreview(): void {
   const plan = planFor({ tool: s.tool, items, picks, base, cursor: s.cursor, scale: scaleOf(desk.sheet) });
   let marks = "";
   if (s.cursor && s.tool === "mirror") marks = guideSvg(base, s.cursor, zoom);
-  else if (s.cursor && s.tool !== "polar") marks = bandSvg(base, s.cursor, zoom, scaleOf(desk.sheet));
+  else if (s.cursor && s.tool !== "polar") {
+    const typed = s.tool === "move" || s.tool === "copy" || s.tool === "array" ? targetPoint(base, s.cursor, scaleOf(desk.sheet)) : null;
+    marks = bandSvg(base, typed ?? s.cursor, zoom, scaleOf(desk.sheet));
+  }
   paintEditOverlay(overlay, plan ? ghostSvg(picks, plan.placements) : "", marks, zoom);
 }
 
@@ -92,19 +95,27 @@ export function paintPreview(): void {
 export function send(action: PlotAction, word: string, once: boolean): boolean {
   const host = editHost.peek();
   if (!host) return false;
-  const tool = editSession()?.tool;
+  const before = new Set(desk?.sheet.shapes.map((shape) => shape.id) ?? []);
   const ok = host.run(action, word);
+  if (ok && (action.type === "offsetLine" || action.type === "filletLines" || action.type === "chamferLines") && desk) {
+    // The model leaves these picks alone; Rayon leaves the result picked.
+    const kept = action.type === "offsetLine" ? [] : [action.firstId, action.secondId];
+    const made = desk.sheet.shapes.filter((shape) => !before.has(shape.id) || kept.includes(shape.id));
+    if (made.length > 0) setPicks(made.map((shape) => ({ kind: "shape" as const, id: shape.id })));
+  }
   if (ok && once) {
     endEdit();
     armTool.peek()?.("select");
-  } else if (ok && tool) {
-    const s = editSession();
-    if (s) {
-      s.points = [];
-      s.shapes = [];
-    }
-    repaint();
+    return ok;
   }
+  // A click tool stays armed for the next one; a refused step starts over, with the reason still showing.
+  const s = editSession();
+  if (s) {
+    s.points = [];
+    s.shapes = [];
+    s.cursor = null;
+  }
+  repaint();
   return ok;
 }
 
@@ -149,6 +160,9 @@ export function syncEditCommand(next: EditDesk, tool: string): void {
     const needsPick = (PICK_TOOLS as readonly string[]).includes(tool);
     const preselected = currentItems().length > 0;
     startEdit(tool as EditTool, next.sheet.id, needsPick && !preselected);
+    if (preselected && anyLocked(next.document, next.sheet, currentItems())) {
+      queueMicrotask(() => say("Part of the pick is on a locked Layer. Unlock it first.", "error"));
+    }
     if (needsPick && preselected && (tool === "join" || tool === "explode")) {
       const s = editSession()!;
       s.picking = true;
