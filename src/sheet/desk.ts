@@ -679,6 +679,13 @@ export function bindDesk(input: {
    * Zoom about a client point, so the thing under the cursor stays under the
    * cursor (§7.5). No `about` means the centre of the desk.
    */
+  let pointerOnDesk: { clientX: number; clientY: number } | null = null;
+  desk.addEventListener("pointermove", (event) => {
+    pointerOnDesk = event.pointerType === "mouse" ? { clientX: event.clientX, clientY: event.clientY } : null;
+  });
+  desk.addEventListener("pointerleave", () => {
+    pointerOnDesk = null;
+  });
   const zoomAbout = (nextZoom: number, about?: { clientX: number; clientY: number }): void => {
     if (input.focus === "viewport") {
       zoomPlanAbout(nextZoom, about);
@@ -898,7 +905,9 @@ export function bindDesk(input: {
         fitWidth();
         return;
       }
-      zoomAbout(choice === "actual" ? 1 : choice);
+      // Ctrl+1 zooms about the pointer when it is over the plan, as Ctrl+wheel
+      // does, so what he points at stays put (critique 3, finding 11).
+      zoomAbout(choice === "actual" ? 1 : choice, pointerOnDesk ?? undefined);
     },
     refit() {
       // The desk is measured and fitted on the first frame it has a size. A

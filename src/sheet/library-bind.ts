@@ -73,7 +73,15 @@ export function bindLibrary(input: {
   bindCards();
   showTab(stencil, libraryView.tab);
   stencil.querySelectorAll<HTMLButtonElement>("[data-stencil-tab]").forEach((button) => {
-    button.addEventListener("click", () => showTab(stencil, button.dataset.stencilTab === "libraries" ? "libraries" : "blocks"));
+    button.addEventListener("click", () => {
+      const tab = button.dataset.stencilTab === "libraries" ? "libraries" : "blocks";
+      showTab(stencil, tab);
+      // The cursor goes to that tab's search, so typing "door" searches and
+      // never opens the command line (critique 3, finding 11).
+      if (!window.matchMedia?.("(pointer: coarse)").matches) {
+        stencil.querySelector<HTMLInputElement>(tab === "libraries" ? "[data-library-search]" : "[data-stencil-search]")?.focus({ preventScroll: true });
+      }
+    });
   });
   const search = stencil.querySelector<HTMLInputElement>("[data-library-search]");
   search?.addEventListener("input", () => {

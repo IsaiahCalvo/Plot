@@ -375,6 +375,17 @@ function installPanelListeners(): void {
   document.addEventListener("click", onFoldClick);
   document.addEventListener("keydown", onFieldKey, true);
   document.addEventListener("change", onFieldChange);
+  // A long name ("Woodland Park Public Library") shows its end once he is in
+  // the field, with the caret there, ready to type (critique 3, finding 11).
+  document.addEventListener("focusin", (event) => {
+    const field = event.target;
+    if (field instanceof HTMLInputElement && field.dataset.ppEdit && field.scrollWidth > field.clientWidth) {
+      requestAnimationFrame(() => {
+        field.setSelectionRange(field.value.length, field.value.length);
+        field.scrollLeft = field.scrollWidth;
+      });
+    }
+  });
 }
 
 function onFoldClick(event: MouseEvent): void {

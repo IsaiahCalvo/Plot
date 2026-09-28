@@ -92,8 +92,8 @@ function rowsFor(at: Point | null, deviceId: string | null, pick: readonly PickI
     // desk's full menu is a pointer's menu.
     const infoId = deviceId ?? pick.find((p) => p.kind === "device")?.id ?? null;
     return [
-      ...(infoId ? [item("info", "Info", () => showDeviceCard(infoId), { icon: "info" as const })] : []),
-      item("move", "Move", arm("move"), { icon: "move" }),
+      ...(infoId ? [item("info", "Info", () => showDeviceCard(infoId))] : []),
+      item("move", "Move", arm("move")),
       item("duplicate", "Duplicate", duplicateSelection),
       rule,
       item("delete", "Delete", () => click("[data-delete-selected]")),
@@ -122,7 +122,7 @@ function rowsFor(at: Point | null, deviceId: string | null, pick: readonly PickI
   if (one && (one.geom.kind === "text" || one.geom.kind === "callout")) {
     // draw.io and Visio: Edit text sits at the top of a text shape's menu.
     const id = one.id;
-    rows.unshift(item("edit-text", "Edit text", () => editShapeTextInPlace(id), { key: "Enter", icon: "text" }), rule);
+    rows.unshift(item("edit-text", "Edit text", () => editShapeTextInPlace(id), { key: "Enter" }), rule);
   }
   const layers = layerIdsOfPick(pick);
   const locked = d ? layers.some((id) => isLayerLocked(d.sheet.layerStates, id)) : false;
@@ -146,11 +146,12 @@ function rowsFor(at: Point | null, deviceId: string | null, pick: readonly PickI
     { kind: "sub", id: "move-layer", label: "Move to Layer", rows: (d?.document.layers ?? []).map((layer) =>
       item(`to-layer:${layer.id}`, layer.name, () => moveToLayer(pick, layer.id), { icon: layers.length === 1 && layers[0] === layer.id ? "check" : undefined, off: layers.length === 1 && layers[0] === layer.id })) },
     rule,
-    item("zoom-selection", "Zoom to selection", zoomToSelection, { key: "⇧ Z", icon: "zoomSelection" }),
+    // Text rows only, like the rest of the menu (critique 3): no row carries an icon.
+    item("zoom-selection", "Zoom to selection", zoomToSelection, { key: "⇧ Z" }),
   );
   if (deviceId) rows.push(item("resize-block", "Resize this Block…", () => openResizeDialog("block", deviceId)));
   // Visio's Number Shapes: tags in walking order, with a preview.
-  if (pick.some((p) => p.kind === "device")) rows.push(item("renumber", "Renumber…", () => startRenumber(), { icon: "renumber" }));
+  if (pick.some((p) => p.kind === "device")) rows.push(item("renumber", "Renumber…", () => startRenumber()));
   return rows;
 }
 
