@@ -20,7 +20,7 @@ import {
   type Stencil,
 } from "./device.ts";
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
-import { doorHardware, doorOfHardware, isDoorScheduleRow, type DoorHardware } from "./door-schedule.ts";
+import { doorHardware, doorOfHardware, doorRoleOf, isDoorScheduleRow, type DoorHardware } from "./door-schedule.ts";
 import { decideField, firstRowPerTag, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { emptyPatchingCopies, parsePatchingCopies, type PatchingCopyRow } from "./patching.ts";
 
@@ -218,8 +218,11 @@ export function scheduleRowsOf(document: ScheduleHost, kind: ScheduleKind): Sche
   }
   const attached = doorOfHardware(document.stencil, document.devices);
   const hardware = doorHardware(document.stencil, document.devices);
+  // Doors first on each floor, then the loose hardware; the Series order holds within each.
+  const loose = (device: Device): number => (doorRoleOf(document.stencil, device) === "door" ? 0 : 1);
   return devices
     .filter((device) => isDoorScheduleRow(document.stencil, device, attached))
+    .sort((a, b) => a.buildingFloor - b.buildingFloor || loose(a) - loose(b))
     .map((device) => rowOf(document, device, hardware.get(device.id)));
 }
 

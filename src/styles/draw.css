@@ -404,6 +404,9 @@
      and it scales with the zoom. Arial has Helvetica's widths, so the words
      wrap here where the PDF's Helvetica-Bold wraps them (print-text.ts). */
   font: 700 13px/1.25 Arial, Helvetica, "Liberation Sans", "Arimo", sans-serif;
+  /* The PDF sets plain advance widths: no chrome tracking, no kerning. */
+  letter-spacing: 0;
+  font-kerning: none;
 }
 
 .shape-text[data-bg="none"] {

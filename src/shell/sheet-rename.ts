@@ -35,8 +35,12 @@ export function startSheetRename(tab: HTMLElement, name: string, commit: (name: 
   input.spellcheck = false;
   input.setAttribute("aria-label", "Sheet name");
   input.dataset.sheetRename = tab.dataset.sheetTab ?? "";
-  // Wide enough for the name, never past the strip on a phone.
-  input.style.width = `${Math.min(Math.max(name.length + 2, 10), 32)}ch`;
+  // Wide enough for the name as it is typed, never past the strip on a phone.
+  const size = (): void => {
+    input.style.width = `${Math.min(Math.max(input.value.length + 2, 10), 40)}ch`;
+  };
+  size();
+  input.addEventListener("input", size);
   tab.after(input);
   tab.hidden = true;
   open = { input, tab };

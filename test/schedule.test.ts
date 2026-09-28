@@ -79,8 +79,8 @@ describe("Camera and Door Schedules", () => {
     expect(devicesOnSchedule(document, "camera")).toHaveLength(2);
 
     document = applyAction({ document, action: { type: "openSchedule", kind: "door" } });
-    expect(scheduleRowsOf(document, "door").map((row) => row.tag)).toEqual(["CR-2-01", "D-2-01"]);
-    expect(scheduleRowsOf(document, "door").map((row) => row.type)).toEqual(["CR", "D"]);
+    expect(scheduleRowsOf(document, "door").map((row) => row.tag)).toEqual(["D-2-01", "CR-2-01"]);
+    expect(scheduleRowsOf(document, "door").map((row) => row.type)).toEqual(["D", "CR"]);
     expect(scheduleRowsOf(document, "camera").some((row) => row.tag.startsWith("D-"))).toBe(false);
   });
 });

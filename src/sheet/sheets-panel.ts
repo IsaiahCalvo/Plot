@@ -23,7 +23,7 @@ export function renderSheetsListHtml(input: { document: PlotDocument; selectedSh
           const current = sheet.id === input.selectedSheetId;
           const title = sheet.titleBlock.drawingTitle || sheet.name;
           return `
-          <button type="button" class="sl-row" data-open-sheet="${esc(sheet.id)}" aria-current="${current}" title="${esc(`${sheet.id}, ${title}`)}">
+          <button type="button" class="sl-row" data-open-sheet="${esc(sheet.id)}" aria-current="${current}" title="${esc(`${drawingNumber(sheet.id)}, ${title}`)}">
             <span class="sl-id num">${esc(drawingNumber(sheet.id))}</span>
             <span class="sl-title">${esc(title)}</span>
           </button>`;
