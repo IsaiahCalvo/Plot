@@ -31,19 +31,23 @@ export function renderStencilHtml(input: {
     .map((category) => categoryHtml(input.document, category, input.pendingBlockId))
     .join("");
   const solo = input.document.stencil.blocks.filter((block) => !block.categoryId);
+  const soloHits = solo.filter((block) => matches(input.document, block, null)).length;
   const soloHtml =
     solo.length === 0
       ? ""
-      : `<h3 class="cat-head">Solo Blocks</h3>
-        <div class="tiles">${solo.map((block) => blockHtml(input.document, block, input.pendingBlockId)).join("")}</div>`;
+      : `<div class="cat" ${soloHits ? "" : "hidden"}><h3 class="cat-head"><span class="cat-fold">Solo Blocks</span></h3>
+        <div class="tiles">${solo.map((block) => blockHtml(input.document, block, input.pendingBlockId, !matches(input.document, block, null))).join("")}</div></div>`;
+  const anyHit = input.document.stencil.blocks.some((block) => matches(input.document, block, categoryOfBlock(input.document.stencil, block) ?? null));
+  const nothing = `<p class="stencil-none" data-stencil-none ${anyHit ? "hidden" : ""}>No Blocks match “${escapeAttr(stencilQuery.trim())}”.</p>`;
   const unplaced = unplacedDevices(input.document.devices);
   const unplacedItems = unplaced
     .map((device) => {
       const current = device.id === input.selectedDeviceId ? "true" : "false";
       const block = input.document.stencil.blocks.find((item) => item.id === device.blockId);
+      const kind = block ? tileWords(input.document, block).name : "";
       return `<div class="unplaced-row">
           <button type="button" class="unplaced-link num" data-select-device="${escapeAttr(device.id)}" aria-current="${current}">${escapeAttr(device.name)}</button>
-          <span class="unplaced-kind">${escapeAttr(block?.name ?? "")}</span>
+          <span class="unplaced-kind">${escapeAttr(kind)}</span>
           <button type="button" class="row-toggle" data-delete-device="${escapeAttr(device.id)}" aria-label="Delete ${escapeAttr(device.name)}" title="Delete ${escapeAttr(device.name)}">${icon("trash", 14)}</button>
         </div>`;
     })
@@ -52,7 +56,7 @@ export function renderStencilHtml(input: {
     <aside class="rail rail-left" data-stencil aria-label="Stencil">
       <div class="rail-head">
         <h2>Stencil</h2>
-        <button type="button" class="rail-collapse" data-toggle-rail="left" title="Collapse the Stencil — F7" aria-label="Collapse the Stencil">${icon("chevs", 14)}</button>
+        <button type="button" class="rail-collapse" data-toggle-rail="left" title="Collapse the Stencil (F7)" aria-label="Collapse the Stencil">${icon("chevs", 14)}</button>
       </div>
       <div class="rail-strip">
         <button type="button" class="tool" data-toggle-rail="left" aria-label="Expand the Stencil" title="Expand the Stencil — F7">${icon("block")}</button>
@@ -64,37 +68,89 @@ export function renderStencilHtml(input: {
           .join("")}
       </div>
       <div class="search-row">
-        <label class="search">${icon("search", 14)}<span class="sr-only">Search Blocks</span>
-          <input type="search" data-stencil-search placeholder="Search Blocks" />
+        <label class="search p-search">${icon("search", 14)}<span class="sr-only">Search Blocks</span>
+          <input type="search" data-stencil-search placeholder="Search Blocks" value="${escapeAttr(stencilQuery)}" autocomplete="off" spellcheck="false" />
         </label>
       </div>
-      <div class="rail-scroll" data-stencil-body>${cats}${soloHtml}</div>
-      <section class="rail-foot" data-unplaced-well>
-        <h3 class="cat-head">Unplaced (${unplaced.length})</h3>
-        ${unplacedItems}
+      <div class="rail-scroll" data-stencil-body>${cats}${soloHtml}${nothing}</div>
+      <section class="rail-foot ${unplaced.length ? "" : "is-empty"}" data-unplaced-well>
+        <h3 class="cat-head"><span class="cat-fold">Unplaced</span><span class="cat-count num">${unplaced.length}</span></h3>
+        ${unplacedItems || `<p class="unplaced-hint">Drop a Block here to add it without a spot on the plan.</p>`}
       </section>
     </aside>`;
 }
 
-function categoryHtml(document: PlotDocument, category: Category, pendingBlockId: string | null): string {
-  const blocks = document.stencil.blocks.filter((block) => block.categoryId === category.id);
-  const ip = category.ip ? `<span class="ip-badge">IP</span>` : "";
-  return `
-    <h3 class="cat-head" data-category="${escapeAttr(category.id)}"><span>${escapeAttr(category.name)}</span>${ip}</h3>
-    <div class="tiles" data-category-tiles="${escapeAttr(category.id)}">${blocks.map((block) => blockHtml(document, block, pendingBlockId)).join("")}</div>`;
+/** Categories he has folded, and the search he typed, survive a repaint. */
+const foldedCategories = new Set<string>();
+let stencilQuery = "";
+
+const FIGURE_WORD: Readonly<Record<string, string>> = {
+  camera: "Camera",
+  cardReader: "Card reader",
+  door: "Door",
+  contact: "Door contact",
+  motion: "Motion",
+  button: "Push button",
+  acp: "Access panel",
+  intercom: "Intercom",
+  switch: "Switch",
+  wap: "Wireless AP",
+  chair: "Chair",
+  table: "Table",
+  sofa: "Sofa",
+};
+
+/**
+ * One name per tile. A Block named by its tag prefix ("C") reads as its
+ * figure ("Camera"); a Block with a real name ("Chair") keeps it. The series
+ * (the tag prefix) goes on the second line.
+ */
+export function tileWords(document: PlotDocument, block: Block): { name: string; series: string } {
+  const series = document.stencil.series.find((item) => item.id === block.seriesId)?.name ?? "";
+  const byPrefix = block.name === series;
+  const name = byPrefix ? (FIGURE_WORD[block.figure] ?? block.name) : block.name;
+  return { name, series: series || block.name };
 }
 
-function blockHtml(document: PlotDocument, block: Block, pendingBlockId: string | null): string {
+function matches(document: PlotDocument, block: Block, category: Category | null): boolean {
+  const query = stencilQuery.trim().toLowerCase();
+  if (!query) {
+    return true;
+  }
+  const words = tileWords(document, block);
+  return [block.name, words.name, words.series, category?.name ?? ""].some((text) => text.toLowerCase().includes(query));
+}
+
+function categoryHtml(document: PlotDocument, category: Category, pendingBlockId: string | null): string {
+  const blocks = document.stencil.blocks.filter((block) => block.categoryId === category.id);
+  if (blocks.length === 0) {
+    return "";
+  }
+  const hits = blocks.filter((block) => matches(document, block, category)).length;
+  const ip = category.ip ? `<span class="ip-badge" title="IP Devices get a row on the Patching Schedule">IP</span>` : "";
+  const open = stencilQuery.trim() !== "" || !foldedCategories.has(category.id);
+  return `
+    <div class="cat ${open ? "" : "is-folded"}" data-cat="${escapeAttr(category.id)}" ${hits === 0 ? "hidden" : ""}>
+      <h3 class="cat-head" data-category="${escapeAttr(category.id)}">
+        <button type="button" class="cat-fold" data-cat-fold="${escapeAttr(category.id)}" aria-expanded="${open}">
+          <svg class="pp-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg><span>${escapeAttr(category.name)}</span>
+        </button>${ip}<span class="cat-count num">${blocks.length}</span>
+      </h3>
+      <div class="tiles" data-category-tiles="${escapeAttr(category.id)}">${blocks.map((block) => blockHtml(document, block, pendingBlockId, !matches(document, block, category))).join("")}</div>
+    </div>`;
+}
+
+function blockHtml(document: PlotDocument, block: Block, pendingBlockId: string | null, hidden = false): string {
   const pending = block.id === pendingBlockId ? "true" : "false";
   const ip = isIpBlock(document.stencil, block);
   const category = categoryOfBlock(document.stencil, block);
-  const series = document.stencil.series.find((item) => item.id === block.seriesId);
-  const name = `${block.name}${ip ? " · IP" : ""}`;
+  const words = tileWords(document, block);
+  const about = `${words.name} (${words.series}${category ? `, ${category.name}` : ""}${ip ? ", IP" : ""}). Drag onto the Viewport, or right-click to add an Unplaced Device`;
   return `
-    <button type="button" class="tile" draggable="true" data-block-id="${escapeAttr(block.id)}" data-block-name="${escapeAttr(block.name)}" aria-pressed="${pending}" title="${escapeAttr(name)} — drag onto the Viewport, or right-click to add an Unplaced Device">
+    <button type="button" class="tile" draggable="true" data-block-id="${escapeAttr(block.id)}" data-block-name="${escapeAttr(block.name)}" aria-pressed="${pending}" aria-label="${escapeAttr(words.name)}" title="${escapeAttr(about)}" data-search="${escapeAttr([block.name, words.name, words.series, category?.name ?? ""].join(" ").toLowerCase())}" ${hidden ? "hidden" : ""}>
       <span class="tile-fig">${figureSvg(block.figure)}</span>
-      <b>${escapeAttr(block.name)}</b>
-      <span>${escapeAttr(series?.name ?? "")}${category && series && category.seriesIds.length > 1 ? ` · ${escapeAttr(category.name)}` : ""}</span>
+      <span class="tile-name">${escapeAttr(words.name)}</span>
+      <span class="tile-series">${escapeAttr(words.series)}</span>
     </button>`;
 }
 
@@ -186,6 +242,37 @@ export function bindStencil(input: {
     return;
   }
 
+  const search = stencil.querySelector<HTMLInputElement>("[data-stencil-search]");
+  search?.addEventListener("input", () => {
+    stencilQuery = search.value;
+    filterStencil(stencil);
+  });
+  search?.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && search.value) {
+      event.stopPropagation();
+      search.value = "";
+      stencilQuery = "";
+      filterStencil(stencil);
+    }
+  });
+  stencil.querySelectorAll<HTMLButtonElement>("[data-cat-fold]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const id = button.dataset.catFold;
+      const cat = button.closest(".cat");
+      if (!id || !cat || stencilQuery.trim()) {
+        return;
+      }
+      const fold = !foldedCategories.has(id);
+      if (fold) {
+        foldedCategories.add(id);
+      } else {
+        foldedCategories.delete(id);
+      }
+      cat.classList.toggle("is-folded", fold);
+      button.setAttribute("aria-expanded", String(!fold));
+    });
+  });
+
   input.root.querySelectorAll<HTMLButtonElement>("[data-unplaced-block]").forEach((button) => {
     button.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -248,6 +335,33 @@ export function bindStencil(input: {
       event.preventDefault();
     });
   });
+}
+
+/** Live search: hide tiles that do not match, then categories left empty. */
+function filterStencil(stencil: Element): void {
+  const query = stencilQuery.trim().toLowerCase();
+  let shown = 0;
+  stencil.querySelectorAll<HTMLElement>(".cat").forEach((cat) => {
+    let inCat = 0;
+    cat.querySelectorAll<HTMLElement>(".tile[data-search]").forEach((tile) => {
+      const hit = !query || (tile.dataset.search ?? "").includes(query);
+      tile.hidden = !hit;
+      inCat += hit ? 1 : 0;
+    });
+    cat.hidden = inCat === 0;
+    const id = cat.getAttribute("data-cat");
+    cat.classList.toggle("is-folded", !query && id !== null && foldedCategories.has(id));
+    shown += inCat;
+  });
+  let none = stencil.querySelector<HTMLElement>("[data-stencil-none]");
+  if (!none) {
+    none = document.createElement("p");
+    none.className = "stencil-none";
+    none.dataset.stencilNone = "";
+    stencil.querySelector("[data-stencil-body]")?.append(none);
+  }
+  none.hidden = shown > 0;
+  none.textContent = `No Blocks match “${stencilQuery.trim()}”.`;
 }
 
 /**

@@ -1,181 +1,531 @@
-import type { PlotDocument } from "../document/model.ts";
+import type { PlotAction, PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
-import { drawingScaleLabel } from "../document/sheet.ts";
+import { allSheets, drawingScaleLabel, drawingSizeLabel } from "../document/sheet.ts";
 import { selectionItems } from "../document/select.ts";
-import { defaultStroke, type StrokeStyle } from "../document/shapes.ts";
+import { defaultStroke, shapeBox, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { selection } from "./contracts.ts";
-import { icon, type IconName } from "./icons.ts";
+import { icon } from "./icons.ts";
+import { createSlot, type Slot } from "./store.ts";
 
 /**
- * §2.5 — the Selection section at the top of the right rail. Labels above,
- * values in hairline fields, no cards, `tabular-nums` on every number.
+ * The right panel's property grid, on Rayon's measured layout: 28 px rows on a
+ * 34 px pitch, a 76 px label column in muted ink, filled inputs with radius 7,
+ * paired X,Y and W,H fields, and 12/600 section titles with a chevron and a
+ * 1 px hairline under each section.
  *
- * Fields that write are the two `desk.ts` already binds by selector — Stroke
- * weight and Dash. Everything a version 1 action cannot reach yet is rendered
- * read-only with a tooltip that says where it can be changed, rather than
- * pretending to be an input. Those gaps are listed in
- * `docs/ui/integration-requests/w1.md`.
+ * Empty selection shows the Project and the Sheet. A selection shows what it is
+ * (Selection), where it is (Modify), how it is drawn (Style) and what it holds
+ * (Properties). Group and Ungroup live on the dock and the context menu only.
+ *
+ * Fields that write send one `PlotAction` through `panelAction`. `main.ts`
+ * provides it; until it does, every field renders read-only rather than
+ * pretending to take an edit.
  */
 
-function escapeAttr(value: string): string {
+/** One slot for every edit the grid makes. `done` is the status word on success. */
+export const panelAction: Slot<(action: PlotAction, done: string) => void> = createSlot("panelAction");
+
+function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-function inches(value: number): string {
-  return `${value.toFixed(2)} in`;
+function num(value: number): string {
+  return String(Math.round(value * 100) / 100);
 }
 
-function field(label: string, value: string, why: string, wide = false): string {
+function canEdit(): boolean {
+  return panelAction.peek() !== null;
+}
+
+/** Sections he has folded stay folded across repaints. */
+const folded = new Set<string>();
+
+function section(key: string, title: string, rows: string, extra = ""): string {
+  const open = !folded.has(key);
   return `
-    <div class="f ${wide ? "wide" : ""}">
-      <span class="f-label">${escapeAttr(label)}</span>
-      <span class="f-val is-ro" aria-readonly="true" title="${escapeAttr(why)}">${escapeAttr(value)}</span>
+    <div class="pp-sect ${open ? "" : "is-folded"}" data-pp-sect="${esc(key)}">
+      <button type="button" class="pp-title" data-pp-fold="${esc(key)}" aria-expanded="${open}">
+        <svg class="pp-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>
+        <span>${esc(title)}</span>${extra}
+      </button>
+      <div class="pp-body">${rows}</div>
     </div>`;
 }
 
-const DASH_CHOICES: readonly { label: string; value: string }[] = [
-  { label: "Solid", value: "solid" },
-  { label: "Dashed", value: "dashed" },
-  { label: "Dash-dot", value: "dashdot" },
-];
+function row(label: string, value: string, attrs = ""): string {
+  return `<div class="pp-row" ${attrs}><span class="pp-label">${esc(label)}</span><div class="pp-val">${value}</div></div>`;
+}
 
-const WEIGHT_CHOICES: readonly number[] = [0.008, 0.012, 0.015, 0.02, 0.03];
+/** A read-only value: same box as an input, no fill, so it never reads as editable. */
+function stat(value: string, why = ""): string {
+  const title = why ? ` title="${esc(why)}"` : "";
+  return `<span class="pp-static"${title}>${esc(value)}</span>`;
+}
+
+type InputSpec = {
+  readonly edit: string;
+  readonly value: string;
+  readonly label: string;
+  readonly unit?: string;
+  readonly numeric?: boolean;
+  readonly placeholder?: string;
+  readonly data?: string;
+};
+
+function input(spec: InputSpec): string {
+  const ro = canEdit() ? "" : "readonly";
+  const mode = spec.numeric ? `inputmode="decimal"` : "";
+  const unit = spec.unit ? `<span class="pp-unit">${esc(spec.unit)}</span>` : "";
+  return `<label class="pp-input ${spec.unit ? "has-unit" : ""}"><input type="text" ${mode} ${ro} spellcheck="false" autocomplete="off" data-pp-edit="${esc(spec.edit)}" ${spec.data ?? ""} value="${esc(spec.value)}" data-pp-was="${esc(spec.value)}" aria-label="${esc(spec.label)}" placeholder="${esc(spec.placeholder ?? "")}" />${unit}</label>`;
+}
+
+function pair(a: InputSpec, b: InputSpec): string {
+  return `<div class="pp-pair">${input(a)}${input(b)}</div>`;
+}
+
+function selectBox(attrs: string, options: readonly { value: string; label: string; on: boolean }[], label: string): string {
+  const opts = options.map((o) => `<option value="${esc(o.value)}" ${o.on ? "selected" : ""}>${esc(o.label)}</option>`).join("");
+  return `<span class="pp-select"><select ${attrs} aria-label="${esc(label)}">${opts}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>`;
+}
+
+function layerValue(document: PlotDocument, layerId: string): string {
+  const name = document.layers.find((layer) => layer.id === layerId)?.name ?? "No layer";
+  return `<span class="pp-static pp-layer" title="Layers follow the Block or Shape kind"><i class="pp-pill" aria-hidden="true"></i>${esc(name)}</span>`;
+}
+
+const WEIGHT_CHOICES: readonly number[] = [0.008, 0.01, 0.012, 0.015, 0.02, 0.03, 0.05];
+
+/** Dash patterns, in inches on paper. The keys match what `desk.ts` reads for the next Shape. */
+const DASHES: readonly { key: string; label: string; dash: readonly number[] }[] = [
+  { key: "solid", label: "Solid", dash: [] },
+  { key: "dash", label: "Dashed", dash: [0.08, 0.05] },
+  { key: "dashdot", label: "Dash-dot", dash: [0.12, 0.04, 0.02, 0.04] },
+];
 
 function dashKey(dash: readonly number[]): string {
   if (dash.length === 0) {
     return "solid";
   }
-  return dash.length >= 4 ? "dashdot" : "dashed";
+  return dash.length >= 4 ? "dashdot" : "dash";
 }
 
-/** §3 row 28 — Stroke and Dash show while a draw tool is armed too, so the next Shape inherits them. */
+function weightOptions(weightIn: number): { value: string; label: string; on: boolean }[] {
+  const list = WEIGHT_CHOICES.includes(weightIn) ? WEIGHT_CHOICES : [...WEIGHT_CHOICES, weightIn].sort((a, b) => a - b);
+  return list.map((value) => ({ value: String(value), label: `${value.toFixed(3)} in`, on: Math.abs(value - weightIn) < 0.0005 }));
+}
+
+/**
+ * Stroke and Dash for the next Shape while a draw tool is armed. `desk.ts`
+ * binds these two selects by their `data-stroke-*` names.
+ */
 export function renderStrokeFieldsHtml(stroke: StrokeStyle): string {
   const safe = defaultStroke(stroke);
-  const weights = WEIGHT_CHOICES.map(
-    (value) => `<option value="${value}" ${Math.abs(value - safe.weightIn) < 0.0005 ? "selected" : ""}>${value.toFixed(3)} in</option>`,
-  ).join("");
-  const dashes = DASH_CHOICES.map(
-    (choice) => `<option value="${choice.value}" ${dashKey(safe.dash) === choice.value ? "selected" : ""}>${choice.label}</option>`,
-  ).join("");
+  const dashes = DASHES.slice(0, 2).map((d) => ({ value: d.key, label: d.label, on: dashKey(safe.dash) === d.key }));
   return `
-    <div class="f"><label class="f-label" for="sel-weight">Stroke weight</label><select id="sel-weight" data-stroke-weight>${weights}</select></div>
-    <div class="f"><label class="f-label" for="sel-dash">Dash</label><select id="sel-dash" data-stroke-dash>${dashes}</select></div>`;
+    ${row("Stroke", selectBox(`id="sel-weight" data-stroke-weight`, weightOptions(safe.weightIn), "Stroke weight"))}
+    ${row("Dash", selectBox(`id="sel-dash" data-stroke-dash`, dashes, "Dash"))}`;
 }
 
-/** §5.4 — an arrowhead per end, on the Shape he has picked. */
-function headField(shapeId: string, end: "start" | "end", on: boolean): string {
-  const id = `sel-head-${end}`;
+/** Stroke and Dash on Shapes already drawn. These write through `panelAction`. */
+function shapeStrokeRows(shapeIds: readonly string[], stroke: StrokeStyle): string {
+  const ids = esc(shapeIds.join(","));
+  const off = canEdit() ? "" : "disabled";
+  const mixed = shapeIds.length > 1;
+  const dashes = DASHES.map((d) => ({ value: d.key, label: d.label, on: !mixed && dashKey(stroke.dash) === d.key }));
+  const weights = weightOptions(stroke.weightIn).map((w) => ({ ...w, on: !mixed && w.on }));
+  const blank = mixed ? [{ value: "", label: "Mixed", on: true }] : [];
   return `
-    <div class="f">
-      <label class="f-label" for="${id}">Head, ${end}</label>
-      <select id="${id}" data-arrowhead="${end}" data-arrowhead-shape="${escapeAttr(shapeId)}">
-        <option value="none" ${on ? "" : "selected"}>None</option>
-        <option value="solid" ${on ? "selected" : ""}>Solid</option>
-      </select>
-    </div>`;
+    ${row("Stroke", selectBox(`data-pp-stroke="weight" data-pp-shapes="${ids}" ${off}`, [...blank, ...weights], "Stroke weight"))}
+    ${row("Dash", selectBox(`data-pp-stroke="dash" data-pp-shapes="${ids}" ${off}`, [...blank, ...dashes], "Dash"))}`;
 }
 
-function head(label: string, glyph: IconName): string {
-  return `<div class="sel-head">${icon(glyph)}<span>${escapeAttr(label)}</span></div>`;
+/**
+ * Arrowheads. The model stores a head per end as on or off, so the choice is
+ * None or Solid. Open and Circle need a head style in `src/document/shapes.ts`.
+ */
+function headRows(shapeId: string, start: boolean, end: boolean): string {
+  const pick = (which: "start" | "end", on: boolean): string =>
+    selectBox(
+      `data-arrowhead="${which}" data-arrowhead-shape="${esc(shapeId)}"`,
+      [
+        { value: "none", label: "None", on: !on },
+        { value: "solid", label: "Solid", on },
+      ],
+      `Arrowhead at the ${which}`,
+    );
+  return `${row("Start", pick("start", start))}${row("End", pick("end", end))}`;
+}
+
+export function dashPattern(key: string): readonly number[] | null {
+  return DASHES.find((d) => d.key === key)?.dash ?? null;
+}
+
+const TYPED_CATEGORIES = new Set(["cameras", "doors"]);
+
+function deleteRow(): string {
+  return `<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-delete-selected]">${icon("trash", 14)}Delete</button></div>`;
 }
 
 function deviceBody(document: PlotDocument, deviceId: string): string {
   const device = document.devices.find((item) => item.id === deviceId);
   if (!device) {
-    return `<p class="empty-line">That Device is gone.</p>`;
+    return `<p class="pp-empty">That Device is gone.</p>`;
   }
   const block = document.stencil.blocks.find((item) => item.id === device.blockId);
   const series = document.stencil.series.find((item) => item.id === block?.seriesId);
   const category = document.stencil.categories.find((item) => item.id === block?.categoryId);
   const placed = device.placement.kind === "placed" ? device.placement : null;
-  const rename = "Rename a Device on the plan. A rail edit lands with the Device actions.";
+  const typed = block?.categoryId && TYPED_CATEGORIES.has(block.categoryId) && canEdit();
+  const siblings = typed ? document.stencil.blocks.filter((item) => item.categoryId === block?.categoryId) : [];
+  const blockValue = typed
+    ? selectBox(
+        `data-pp-block data-device-id="${esc(device.id)}"`,
+        siblings.map((item) => ({ value: item.name, label: item.name, on: item.id === block?.id })),
+        "Block",
+      )
+    : stat(block?.name ?? "None", "The Block this Device came from");
+  const who = `data-device-id="${esc(device.id)}"`;
+  const selectionRows = `
+    ${row("Tag", `<span class="pp-static pp-strong num" title="The tag is the Device's identity. Plot numbers it.">${esc(device.name)}</span>`)}
+    ${row("Block", blockValue)}
+    ${row("Layer", layerValue(document, device.layerId))}
+    ${row("Description", input({ edit: "device-description", value: device.description ?? "", label: "Description", placeholder: "Add a description", data: who }))}`;
+  const modifyRows = placed
+    ? `
+    ${row("X,Y", `<div class="pp-pair">${stat(`${num(placed.xIn)} in`, "Drag the Device on the plan to move it")}${stat(`${num(placed.yIn)} in`, "Drag the Device on the plan to move it")}</div>`)}
+    ${row("W,H", pair(
+      { edit: "device-w", value: num(placed.widthIn), label: "Width", unit: "in", numeric: true, data: who },
+      { edit: "device-h", value: num(placed.heightIn), label: "Height", unit: "in", numeric: true, data: who },
+    ))}`
+    : row("Placement", stat("Unplaced", "Drag it from the Unplaced list onto the plan"));
+  const propertyRows = `
+    ${row("Category", stat(category?.name ?? "None"))}
+    ${row("Series", stat(series?.name ?? "None"))}`;
   return `
-    ${head(device.name, "block")}
-    <div class="fields">
-      ${field("Tag", device.name, rename, true)}
-      ${field("Block", block?.name ?? "—", "The Block this Device came from")}
-      ${field("Category", category?.name ?? "—", "Set on the Block in the Stencil")}
-      ${field("Series", series?.name ?? "—", "Set on the Block in the Stencil")}
-      ${field("Layer", document.layers.find((layer) => layer.id === device.layerId)?.name ?? "—", "Layers are set per Block")}
-      ${placed ? field("X", inches(placed.xIn), "Drag the Device on the plan to move it") : field("Placement", "Unplaced", "Drag it out of the Unplaced list onto the plan")}
-      ${placed ? field("Y", inches(placed.yIn), "Drag the Device on the plan to move it") : ""}
-      ${placed ? field("Size", `${inches(placed.widthIn)} × ${inches(placed.heightIn)}`, "Right-click the Device to resize it", true) : ""}
-      ${field("Cable", "Reserved · not authored in v1", "A reserved Device field, not authored in version 1", true)}
-      ${field("Typical", "Reserved · not authored in v1", "A reserved Device field, not authored in version 1", true)}
-    </div>`;
+    ${section("selection", "Selection", selectionRows, `<span class="pp-kind">Device</span>`)}
+    ${section("modify", "Modify", modifyRows)}
+    ${section("properties", "Properties", propertyRows)}
+    ${deleteRow()}`;
+}
+
+const SHAPE_WORD: Record<string, string> = {
+  line: "Line",
+  arrow: "Arrow",
+  polyline: "Polyline",
+  polygon: "Polygon",
+  rect: "Rectangle",
+  rectangle: "Rectangle",
+  circle: "Circle",
+  arc: "Arc",
+  text: "Text",
+  callout: "Callout",
+  cloud: "Cloud",
+  wall: "Wall",
+  pen: "Pen",
+  freehand: "Freehand",
+};
+
+function shapeWord(shape: Shape): string {
+  if (shape.geom.kind === "polyline" && shape.geom.closed) {
+    return "Polygon";
+  }
+  const kind = shape.geom.kind as string;
+  return SHAPE_WORD[kind] ?? kind.charAt(0).toUpperCase() + kind.slice(1);
+}
+
+function lengthOf(shape: Shape): number | null {
+  const geom = shape.geom;
+  if (geom.kind === "line" || geom.kind === "arrow") {
+    return Math.hypot(geom.b.xIn - geom.a.xIn, geom.b.yIn - geom.a.yIn);
+  }
+  if (geom.kind === "polyline") {
+    const pts = geom.closed ? [...geom.points, geom.points[0]!] : geom.points;
+    let total = 0;
+    for (let i = 1; i < pts.length; i += 1) {
+      total += Math.hypot(pts[i]!.xIn - pts[i - 1]!.xIn, pts[i]!.yIn - pts[i - 1]!.yIn);
+    }
+    return total;
+  }
+  return null;
 }
 
 function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): string {
   const shape = sheet.shapes.find((item) => item.id === shapeId);
   if (!shape) {
-    return `<p class="empty-line">That Shape is gone.</p>`;
+    return `<p class="pp-empty">That Shape is gone.</p>`;
   }
-  const kind = shape.geom.kind;
+  const box = shapeBox(shape);
+  const who = `data-shape-id-edit="${esc(shape.id)}"`;
+  const selectionRows = `
+    ${row("Kind", stat(shapeWord(shape)))}
+    ${row("Layer", layerValue(document, shape.layerId))}`;
+  const modifyRows = `
+    ${row("X,Y", pair(
+      { edit: "shape-x", value: num(box.xIn), label: "X", unit: "in", numeric: true, data: who },
+      { edit: "shape-y", value: num(box.yIn), label: "Y", unit: "in", numeric: true, data: who },
+    ))}
+    ${row("W,H", pair(
+      { edit: "shape-w", value: num(box.widthIn), label: "Width", unit: "in", numeric: true, data: who },
+      { edit: "shape-h", value: num(box.heightIn), label: "Height", unit: "in", numeric: true, data: who },
+    ))}`;
   const arrow = shape.geom.kind === "arrow" ? shape.geom : null;
-  const noHeads = "Only an Arrow carries arrowheads.";
+  const styleRows = `${shapeStrokeRows([shape.id], shape.stroke)}${arrow ? headRows(shape.id, arrow.heads.start, arrow.heads.end) : ""}`;
+  const length = lengthOf(shape);
+  const props = length === null ? "" : section("properties", "Properties", row("Length", stat(`${num(length)} in`)));
   return `
-    ${head(kind.charAt(0).toUpperCase() + kind.slice(1), "line")}
-    <div class="fields">
-      ${renderStrokeFieldsHtml(shape.stroke)}
-      ${arrow ? headField(shape.id, "start", arrow.heads.start) : field("Head, start", "—", noHeads)}
-      ${arrow ? headField(shape.id, "end", arrow.heads.end) : field("Head, end", "—", noHeads)}
-      ${field("Layer", document.layers.find((layer) => layer.id === shape.layerId)?.name ?? "—", "Layers are set per Shape kind", true)}
-    </div>`;
+    ${section("selection", "Selection", selectionRows, `<span class="pp-kind">${esc(shapeWord(shape))}</span>`)}
+    ${section("modify", "Modify", modifyRows)}
+    ${section("style", "Style", styleRows)}
+    ${props}
+    ${deleteRow()}`;
 }
 
-function underlayBody(sheet: Sheet): string {
+function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind: string; id: string }[]): string {
+  const devices = items.filter((item) => item.kind === "device").length;
+  const shapeIds = items.filter((item) => item.kind === "shape").map((item) => item.id);
+  const shapes = sheet.shapes.filter((shape) => shapeIds.includes(shape.id));
+  const other = items.length - devices - shapeIds.length;
+  const rows = [
+    devices ? row("Devices", stat(String(devices))) : "",
+    shapeIds.length ? row("Shapes", stat(String(shapeIds.length))) : "",
+    other ? row("Other", stat(String(other))) : "",
+  ].join("");
+  const count = `<span class="pp-kind num">${items.length}</span>`;
+  const style = shapes.length > 0 ? section("style", "Style", shapeStrokeRows(shapeIds, shapes[0]!.stroke)) : "";
+  void document;
+  return `${section("selection", "Selection", rows, count)}${style}${deleteRow()}`;
+}
+
+/**
+ * One set of delegated listeners for the grid, installed once on the document,
+ * so a repaint between press and dispatch cannot lose an edit.
+ */
+function installPanelListeners(): void {
+  const marks = globalThis as unknown as Record<string, boolean>;
+  if (typeof document === "undefined" || marks.__plotPanelGrid) {
+    return;
+  }
+  marks.__plotPanelGrid = true;
+  document.addEventListener("click", onFoldClick);
+  document.addEventListener("keydown", onFieldKey, true);
+  document.addEventListener("change", onFieldChange);
+}
+
+function onFoldClick(event: MouseEvent): void {
+  const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-pp-fold]") : null;
+  const key = button?.dataset.ppFold;
+  if (!button || !key) {
+    return;
+  }
+  const open = folded.has(key);
+  if (open) {
+    folded.delete(key);
+  } else {
+    folded.add(key);
+  }
+  document.querySelectorAll<HTMLElement>(`[data-pp-sect="${key}"]`).forEach((node) => node.classList.toggle("is-folded", !open));
+  document.querySelectorAll<HTMLElement>(`[data-pp-fold="${key}"]`).forEach((node) => node.setAttribute("aria-expanded", String(open)));
+}
+
+function onFieldKey(event: KeyboardEvent): void {
+  const field = event.target;
+  if (!(field instanceof HTMLInputElement) || !field.dataset.ppEdit) {
+    return;
+  }
+  if (event.key === "Enter") {
+    event.preventDefault();
+    field.blur();
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    event.stopPropagation();
+    field.value = field.dataset.ppWas ?? "";
+    field.blur();
+  }
+}
+
+function refuse(field: HTMLInputElement, why: string): void {
+  field.value = field.dataset.ppWas ?? "";
+  field.classList.add("is-invalid");
+  field.title = why;
+  window.setTimeout(() => field.classList.remove("is-invalid"), 1400);
+}
+
+function positive(field: HTMLInputElement): number | null {
+  const value = Number(field.value.replace(/in$|"$/i, "").trim());
+  return Number.isFinite(value) && value > 0 && value < 1000 ? value : null;
+}
+
+function finite(field: HTMLInputElement): number | null {
+  const text = field.value.replace(/in$|"$/i, "").trim();
+  const value = Number(text);
+  return text !== "" && Number.isFinite(value) && Math.abs(value) < 1000 ? value : null;
+}
+
+function sibling(field: HTMLInputElement, edit: string): HTMLInputElement | null {
+  const scope = field.closest("[data-selection-section]") ?? document;
+  return scope.querySelector<HTMLInputElement>(`[data-pp-edit="${edit}"]`);
+}
+
+function onFieldChange(event: Event): void {
+  const send = panelAction.peek();
+  const target = event.target;
+  if (!send || !(target instanceof HTMLElement)) {
+    return;
+  }
+  if (target instanceof HTMLSelectElement) {
+    onSelectChange(target, send);
+    return;
+  }
+  if (target instanceof HTMLInputElement && target.dataset.ppEdit) {
+    const action = actionFor(target);
+    if (typeof action === "string") {
+      refuse(target, action);
+    } else if (action) {
+      send(action.action, action.done);
+    }
+  }
+}
+
+function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, done: string) => void): void {
+  const sheetId = (document.querySelector("[data-desk]") as HTMLElement | null)?.dataset.sheetId;
+  if (field.dataset.ppStroke && sheetId && field.value) {
+    const ids = (field.dataset.ppShapes ?? "").split(",").filter(Boolean);
+    const stroke = field.dataset.ppStroke === "weight" ? { weightIn: Number(field.value) } : { dash: [...(dashPattern(field.value) ?? [])] };
+    for (const shapeId of ids) {
+      send({ type: "setShapeStroke", sheetId, shapeId, stroke }, "Stroke changed");
+    }
+  } else if (field.dataset.ppBlock !== undefined && field.dataset.deviceId) {
+    send({ type: "editScheduleField", deviceId: field.dataset.deviceId, field: "type", value: field.value }, "Block changed");
+  }
+}
+
+type Edit = { action: PlotAction; done: string };
+
+/** Reads one field into one action, or returns why it was refused. `null` means nothing changed. */
+function actionFor(field: HTMLInputElement): Edit | string | null {
+  const was = field.dataset.ppWas ?? "";
+  if (field.value.trim() === was.trim()) {
+    field.value = was;
+    return null;
+  }
+  const edit = field.dataset.ppEdit;
+  const deviceId = field.dataset.deviceId ?? "";
+  const shapeId = field.dataset.shapeIdEdit ?? "";
+  const sheetId = (document.querySelector("[data-desk]") as HTMLElement | null)?.dataset.sheetId ?? "";
+  switch (edit) {
+    case "project-name": {
+      const name = field.value.trim();
+      return name ? { action: { type: "renameProject", name }, done: "Project renamed" } : "A Project needs a name";
+    }
+    case "sheet-floor": {
+      const floor = Number(field.value.trim());
+      const id = field.dataset.sheetId ?? "";
+      return Number.isInteger(floor) && floor >= 1 && floor <= 999
+        ? { action: { type: "setSheetBuildingFloor", sheetId: id, buildingFloor: floor }, done: "Floor changed" }
+        : "Type a whole floor number from 1 up";
+    }
+    case "device-description":
+      return { action: { type: "editScheduleField", deviceId, field: "description", value: field.value }, done: "Description saved" };
+    case "device-w":
+    case "device-h": {
+      const w = sibling(field, "device-w");
+      const h = sibling(field, "device-h");
+      const widthIn = w ? positive(w) : null;
+      const heightIn = h ? positive(h) : null;
+      return widthIn && heightIn
+        ? { action: { type: "resizeDevice", deviceId, widthIn, heightIn }, done: "Device resized" }
+        : "Type a size above 0 in";
+    }
+    case "shape-x":
+    case "shape-y": {
+      const value = finite(field);
+      if (value === null) {
+        return "Type a number of inches";
+      }
+      const delta = value - Number(was);
+      const dxIn = edit === "shape-x" ? delta : 0;
+      const dyIn = edit === "shape-y" ? delta : 0;
+      return { action: { type: "moveShapes", sheetId, shapeIds: [shapeId], dxIn, dyIn }, done: "Shape moved" };
+    }
+    case "shape-w":
+    case "shape-h": {
+      const x = sibling(field, "shape-x");
+      const y = sibling(field, "shape-y");
+      const w = sibling(field, "shape-w");
+      const h = sibling(field, "shape-h");
+      const widthIn = w ? finite(w) : null;
+      const heightIn = h ? finite(h) : null;
+      if (widthIn === null || heightIn === null || widthIn < 0 || heightIn < 0 || widthIn + heightIn === 0) {
+        return "Type a size of 0 in or more";
+      }
+      const box = { xIn: Number(x?.dataset.ppWas ?? 0), yIn: Number(y?.dataset.ppWas ?? 0), widthIn, heightIn };
+      return { action: { type: "resizeShape", sheetId, shapeId, box }, done: "Shape resized" };
+    }
+    default:
+      return null;
+  }
+}
+
+/** Nothing selected: the Project and the open Sheet, like Rayon's Model and Canvas. */
+function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string {
+  const sheets = allSheets(document).length;
+  const projectRows = `
+    ${row("Name", input({ edit: "project-name", value: document.project.name, label: "Project name" }))}
+    ${row("Sheets", stat(String(sheets)))}`;
+  const project = section("project", "Project", projectRows);
+  if (!sheet) {
+    return `${project}<p class="pp-empty">Open a Sheet to see its settings.</p>`;
+  }
   const underlay = sheet.viewport.underlay;
-  if (!underlay) {
-    return "";
-  }
-  const source = underlay.source;
-  const where = source.kind === "pdf" ? `${source.fileName} · page ${source.page} of ${source.pageCount}` : source.fileName;
-  return `
-    ${head("Underlay", "image")}
-    <div class="fields">
-      ${field("File", where, "Place a different file from the tool bar", true)}
-      ${field("Drawing Scale", drawingScaleLabel(sheet), "Calibrate sets this off two points on the Underlay", true)}
-      <div class="f wide"><button type="button" class="btn-text" data-forward="[data-calibrate-start]">${icon("ruler")}Calibrate Drawing Scale</button></div>
-    </div>`;
+  const source = underlay?.source;
+  const file = source ? (source.kind === "pdf" ? `${source.fileName}, page ${source.page}` : source.fileName) : "None";
+  const calibrate = underlay
+    ? `<button type="button" class="pp-join" data-forward="[data-calibrate-start]" title="Calibrate the Drawing Scale off two points" aria-label="Calibrate Drawing Scale">${icon("ruler", 14)}</button>`
+    : "";
+  const scale = `<div class="pp-joined">${stat(drawingScaleLabel(sheet), underlay ? "Calibrate sets this off two points on the Underlay" : "Place an Underlay first")}${calibrate}</div>`;
+  const floor = { edit: "sheet-floor", value: String(sheet.buildingFloor), label: "Building floor", numeric: true, data: `data-sheet-id="${esc(sheet.id)}"` };
+  const sheetRows = `
+    ${row("Name", stat(sheet.name))}
+    ${row("Floor", input(floor))}
+    ${row("Paper", stat(drawingSizeLabel(sheet)))}
+    ${row("Scale", scale)}
+    ${row("Underlay", `<span class="pp-static pp-ellipsis" title="${esc(file)}">${esc(file)}</span>`)}`;
+  return `${project}${section("sheet", "Sheet", sheetRows)}`;
 }
 
-/** §2.5 — the verbs that act on what is selected, at the foot of the section. */
-function selectionActionsHtml(count: number): string {
-  if (count === 0) {
-    return "";
-  }
-  return `
-    <div class="rail-actions">
-      <button type="button" class="btn-text" data-forward="[data-delete-selected]">${icon("trash", 14)}Delete</button>
-      <button type="button" class="btn-text" data-forward="[data-group-pick]">${icon("group")}Group</button>
-      <button type="button" class="btn-text" data-forward="[data-ungroup-pick]">${icon("ungroup")}Ungroup</button>
-    </div>`;
+function noteBody(sheet: Sheet): string {
+  return section("selection", "Selection", `${row("Kind", stat("Note"))}${row("Frame", stat(sheet.notes ? "On this Sheet" : "Not placed"))}`, `<span class="pp-kind">Note</span>`);
+}
+
+function markerBody(sheet: Sheet, markerId: string): string {
+  const marker = sheet.markers.find((item) => item.id === markerId);
+  const note = sheet.notes?.notes.find((item) => item.id === marker?.noteId);
+  const rows = `${row("Kind", stat("Marker"))}${row("Note", stat(note ? `${note.number}. ${note.text || "Empty note"}` : "None"))}`;
+  return `${section("selection", "Selection", rows, `<span class="pp-kind">Marker</span>`)}${deleteRow()}`;
 }
 
 export function renderSelectionSectionHtml(input: { document: PlotDocument; sheet: Sheet | null; tool: string }): string {
+  installPanelListeners();
   const current = selection.get() ?? input.document.selection;
   const items = current ? selectionItems(current) : [];
   const sheet = input.sheet;
   let body: string;
   if (!sheet) {
-    body = `<p class="empty-line">No Sheet is open.</p>`;
+    body = sheetSettingsBody(input.document, null);
   } else if (current?.kind === "note") {
-    body = `${head("Note", "notes")}<div class="fields">${field("Notes frame", sheet.notes ? "On this Sheet" : "Not placed", "Place it from the tool bar", true)}</div>`;
+    body = noteBody(sheet);
   } else if (current?.kind === "marker") {
-    body = `${head("Marker", "marker")}<div class="fields">${field("Points at", "A numbered Note", "Edit the Marker number on the paper", true)}</div>`;
+    body = markerBody(sheet, current.markerId);
   } else if (items.length === 1 && items[0]!.kind === "device") {
     body = deviceBody(input.document, items[0]!.id);
   } else if (items.length === 1 && items[0]!.kind === "shape") {
     body = shapeBody(input.document, sheet, items[0]!.id);
   } else if (items.length > 1) {
-    const devices = items.filter((item) => item.kind === "device").length;
-    const shapes = items.filter((item) => item.kind === "shape").length;
-    const parts = [devices ? `${devices} Device${devices === 1 ? "" : "s"}` : "", shapes ? `${shapes} Shape${shapes === 1 ? "" : "s"}` : ""].filter(Boolean);
-    body = `${head(parts.join(" · "), "select")}<div class="fields">${renderStrokeFieldsHtml(defaultStroke())}</div>`;
-  } else if (input.tool !== "select" && input.tool !== "erase" && input.tool !== "trim") {
-    body = `${head("Next Shape", "pen")}<div class="fields">${renderStrokeFieldsHtml(defaultStroke())}</div>`;
+    body = multiBody(input.document, sheet, items);
+  } else if (input.tool !== "select" && input.tool !== "erase" && input.tool !== "trim" && input.tool !== "lasso") {
+    body = section("next", "Next shape", renderStrokeFieldsHtml(defaultStroke()));
   } else {
-    body = `<p class="empty-line">Nothing selected. Click something on the Sheet, or drag a Block from the Stencil.</p>${underlayBody(sheet)}`;
+    body = sheetSettingsBody(input.document, sheet);
   }
-  return `<section class="rail-sect" data-selection-section aria-label="Selection">${body}${selectionActionsHtml(items.length)}</section>`;
+  return `<section class="rail-sect pp" data-selection-section aria-label="Properties">${body}</section>`;
 }
