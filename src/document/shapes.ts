@@ -1,5 +1,6 @@
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { cloudOutline } from "./cloud.ts";
+import { fitTextGeom } from "./print-text.ts";
 import { dimensionOutline, dimensionSegments, mapDimension, parseDimensionGeom, type DimensionGeom } from "./dimension.ts";
 import { distanceToPolyline, flattenCubics, parseCubics, type Cubic } from "./ink.ts";
 import { LAYER_SHAPES } from "./layers.ts";
@@ -618,24 +619,24 @@ export function scaleShape(shape: Shape, ratio: number): Shape {
   if (geom.kind === "text") {
     return {
       ...shape,
-      geom: {
+      geom: fitTextGeom({
         ...geom,
         origin: scalePoint(geom.origin, origin),
         widthIn: geom.widthIn * ratio,
         heightIn: geom.heightIn * ratio,
-      },
+      }),
     };
   }
   if (geom.kind === "callout") {
     return {
       ...shape,
-      geom: {
+      geom: fitTextGeom({
         ...geom,
         tip: scalePoint(geom.tip, origin),
         origin: scalePoint(geom.origin, origin),
         widthIn: geom.widthIn * ratio,
         heightIn: geom.heightIn * ratio,
-      },
+      }),
     };
   }
   if (geom.kind === "dimension") {
@@ -712,9 +713,9 @@ function mapGeom(geom: ShapeGeom, map: (point: Point) => Point, scaleLength: (le
     heightIn: Math.max(MIN_SHAPE_IN, Math.abs(far.yIn - origin.yIn)),
   };
   if (geom.kind === "callout") {
-    return { ...geom, tip: map(geom.tip), ...box };
+    return fitTextGeom({ ...geom, tip: map(geom.tip), ...box });
   }
-  return { ...geom, ...box };
+  return fitTextGeom({ ...geom, ...box });
 }
 
 export function translateShape(shape: Shape, dxIn: number, dyIn: number): Shape {
@@ -1175,8 +1176,9 @@ function parseGeom(value: unknown): ShapeGeom {
     const text = typeof value.text === "string" ? value.text : "";
     const background = parseTextBackground(value.background);
     const keep = background ? { background } : {};
+    // A file saved before type was paper-sized may hold a box too short for its words.
     if (value.kind === "callout") {
-      return {
+      return fitTextGeom<CalloutGeom>({
         kind: "callout",
         tip: requirePoint(value.tip, "Callout tip"),
         origin,
@@ -1184,9 +1186,9 @@ function parseGeom(value: unknown): ShapeGeom {
         heightIn,
         text,
         ...keep,
-      };
+      });
     }
-    return { kind: "text", origin, widthIn, heightIn, text, ...keep };
+    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep });
   }
   if (value.kind === "dimension") {
     return parseDimensionGeom(value);
