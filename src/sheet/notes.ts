@@ -24,7 +24,12 @@ function escapeAttr(value: string): string {
  * `data-*` names `desk.ts` binds (`data-add-notes` is forwarded to the one
  * bound control, since the dock carries it too).
  */
-export function renderNotesListHtml(input: { sheet: Sheet; pendingMarkerNoteId: string | null; pendingMarkerPuff: boolean }): string {
+export function renderNotesListHtml(input: {
+  sheet: Sheet;
+  pendingMarkerNoteId: string | null;
+  pendingMarkerPuff: boolean;
+  selectedNoteId?: string | null;
+}): string {
   const frame = input.sheet.notes;
   if (!frame) {
     return `
@@ -33,19 +38,25 @@ export function renderNotesListHtml(input: { sheet: Sheet; pendingMarkerNoteId: 
         <div class="nl-actions"><button type="button" class="p-btn" data-forward="[data-add-notes]">Place Notes frame</button></div>
       </div>`;
   }
+  const pickedId = input.selectedNoteId ?? null;
+  // Each row is the note itself, typed in place like a list in Word or Survey:
+  // Enter goes to the next note (a new one after the last), Backspace on an
+  // empty note removes it, the arrows walk the list. src/sheet/notes-list-bind.ts.
   const rows = frame.notes
     .map((note) => {
       const markers = input.sheet.markers.filter((marker) => marker.noteId === note.id).length;
-      const text = note.text.trim() ? firstLine(note.text) : "Empty note";
+      const picked = note.id === pickedId;
       return `
-        <div class="nl-row" data-note-row="${escapeAttr(note.id)}">
+        <div class="nl-row ${picked ? "is-picked" : ""}" data-note-row="${escapeAttr(note.id)}">
           <span class="nl-num num">${note.number}</span>
-          <span class="nl-text ${note.text.trim() ? "" : "is-empty"}">${escapeAttr(text)}</span>
+          <textarea class="nl-text" data-nl-text="${escapeAttr(note.id)}" rows="1" spellcheck="true" placeholder="Type note ${note.number}" aria-label="Note ${note.number}">${escapeAttr(note.text)}</textarea>
           <span class="nl-count num" title="${markers} marker${markers === 1 ? "" : "s"} point here">${markers}</span>
         </div>`;
     })
     .join("");
   const pending = input.pendingMarkerNoteId !== null;
+  const pendingNumber = frame.notes.find((note) => note.id === input.pendingMarkerNoteId)?.number ?? "";
+  const pickedNumber = frame.notes.find((note) => note.id === pickedId)?.number ?? null;
   const options = frame.notes
     .map((note) => `<option value="${escapeAttr(note.id)}">${note.number}. ${escapeAttr(note.text.slice(0, 40))}</option>`)
     .join("");
@@ -57,8 +68,8 @@ export function renderNotesListHtml(input: { sheet: Sheet; pendingMarkerNoteId: 
     <div class="nl" data-notes-list>
       <div class="nl-rows">${rows || `<p class="nl-empty">No notes yet.</p>`}</div>
       <div class="nl-actions">
-        <button type="button" class="p-btn" data-add-note-item>Add note</button>
-        <button type="button" class="p-btn ${pending ? "is-on" : ""}" data-forward="[data-place-marker]" aria-pressed="${pending}">${pending ? "Click the Viewport" : "Place marker"}</button>
+        <button type="button" class="p-btn" data-nl-add>Add note</button>
+        <button type="button" class="p-btn ${pending ? "is-on" : ""}" data-forward="[data-place-marker]" aria-pressed="${pending}">${pending ? `Marking note ${pendingNumber} · Esc stops` : pickedNumber ? `Place marker for note ${pickedNumber}` : "Place marker"}</button>
         <label class="p-check nl-puff"><input type="checkbox" data-pending-puff ${input.pendingMarkerPuff ? "checked" : ""} /><span>Puff</span></label>
       </div>
       ${retarget}

@@ -1,5 +1,5 @@
 import type { Sheet } from "../document/model.ts";
-import { scalePreview, type CalibrateSession } from "./calibrate-ui.ts";
+import { scalePreview, snapButtonHtml, type CalibrateSession } from "./calibrate-ui.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -31,6 +31,7 @@ export function calibrateFormHtml(sheet: Sheet, session: CalibrateSession): stri
           <input class="p-input" data-calibrate-length value="${escapeAttr(session.length)}" placeholder="20' or 10'-6&quot;" inputmode="text" autocomplete="off" spellcheck="false" ${session.error ? `aria-invalid="true"` : ""} />
         </label>
         <div class="p-row"><span class="p-label">Scale</span><span class="pp-static calibrate-preview" data-calibrate-preview>${escapeAttr(preview)}</span></div>
+        <div class="p-row calibrate-snap-row"><span class="p-label"></span><span data-calibrate-snap-slot>${snapButtonHtml(session)}</span></div>
         <fieldset class="calibrate-apply p-row" ${multi ? "" : "hidden"}>
           <legend class="p-label">Apply to</legend>
           <div class="p-seg">${seg("thisPage", "This page")}${seg("allPages", "All pages")}${seg("range", "Range")}</div>

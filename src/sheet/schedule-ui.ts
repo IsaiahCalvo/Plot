@@ -19,6 +19,8 @@ export type ScheduleClashPrompt = {
   readonly kind: OpenScheduleKind;
   readonly clashes: readonly { readonly tag: string; readonly field: string; readonly mine: string; readonly excel: string }[];
   readonly choices: Readonly<Record<string, ScheduleClashChoice>>;
+  /** Devices Excel changes with no clash; they go in with the choices. */
+  readonly others?: number;
 };
 
 export function clashKey(tag: string, field: string): string {
@@ -216,6 +218,18 @@ export function renderScheduleClashDialogHtml(prompt: ScheduleClashPrompt): stri
     })
     .join("");
   const ready = prompt.clashes.every((clash) => prompt.choices[clashKey(clash.tag, clash.field)]);
+  const count = prompt.clashes.length;
+  const others = prompt.others ?? 0;
+  // Survey's sync modal: plain words, one choice for the whole list, and what else goes in.
+  const all = (choice: ScheduleClashChoice): boolean => prompt.clashes.every((clash) => prompt.choices[clashKey(clash.tag, clash.field)] === choice);
+  const bulk =
+    count > 1
+      ? `<div class="p-seg clash-all" role="group" aria-label="For every cell">
+          <button type="button" class="p-seg-btn" data-clash-all="keep-mine" aria-pressed="${all("keep-mine")}">Keep all mine</button>
+          <button type="button" class="p-seg-btn" data-clash-all="take-excel" aria-pressed="${all("take-excel")}">Take all Excel</button>
+        </div>`
+      : "";
+  const also = others > 0 ? `<p class="clash-also">Also applying ${others} other change${others === 1 ? "" : "s"} from Excel.</p>` : "";
   return `
     <div class="dialog-backdrop" data-schedule-clash-dialog>
       <div class="dialog clash-dialog" role="dialog" aria-modal="true" aria-labelledby="schedule-clash-title">
@@ -223,8 +237,10 @@ export function renderScheduleClashDialogHtml(prompt: ScheduleClashPrompt): stri
           <h2 id="schedule-clash-title">Plot and Excel disagree</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-forward="[data-clash-cancel]" aria-label="Close">${CLOSE_SVG}</button>
         </div>
-        <p class="dialog-sub">These cells changed in Plot and in Excel since the last copy. Pick which one wins for each.</p>
+        <p class="dialog-sub">${count === 1 ? "This cell was" : `These ${count} cells were`} changed in Plot and in Excel since the last copy. Pick which one to keep.</p>
+        ${bulk}
         <div class="clash-list">${cards}</div>
+        ${also}
         <div class="dialog-actions">
           <button type="button" data-clash-apply ${ready ? "" : "disabled"}>Apply</button>
           <button type="button" class="secondary" data-clash-cancel>Cancel</button>
@@ -372,6 +388,18 @@ export function bindScheduleClashDialog(input: {
       const choice = button.dataset.clashChoice;
       if (tag && field && (choice === "keep-mine" || choice === "take-excel")) {
         input.onChoice(tag, field, choice);
+      }
+    });
+  });
+  input.root.querySelectorAll<HTMLButtonElement>("[data-clash-all]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const choice = button.dataset.clashAll;
+      if (choice !== "keep-mine" && choice !== "take-excel") {
+        return;
+      }
+      const picks = [...input.root.querySelectorAll<HTMLButtonElement>(`[data-clash-choice="${choice}"]`)].map((one) => [one.dataset.clashTag, one.dataset.clashField]);
+      for (const [tag, field] of picks) {
+        if (tag && field) input.onChoice(tag, field, choice);
       }
     });
   });

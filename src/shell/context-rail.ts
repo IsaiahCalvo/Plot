@@ -1,6 +1,6 @@
 import type { PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
-import { drawingScaleLabel } from "../document/sheet.ts";
+import { allSheets, drawingScaleLabel } from "../document/sheet.ts";
 import { renderSelectionSectionHtml } from "./selection-panel.ts";
 import { renderSaveStateHtml } from "./title-bar.ts";
 import { renderBottomStripHtml } from "./zoom-control.ts";
@@ -32,11 +32,13 @@ export type RailInput = {
 
 export function renderPropsHeaderHtml(input: { document: PlotDocument; busy: boolean }): string {
   const name = input.document.project.name;
+  // Nothing to Issue until there is a Sheet.
+  const empty = allSheets(input.document).length === 0;
   return `
     <header class="props-head">
       <button type="button" class="project-name" data-toggle-chrome="file" ${tipAttrs(`${name} · rename in the Menu`, null, "bottom")}><span>${escapeAttr(name)}</span></button>
       ${renderSaveStateHtml()}
-      <button type="button" class="btn-primary" id="print-set" ${input.busy ? "disabled" : ""} data-tip="Issue a PDF of this set" data-tip-key="Ctrl P" data-tip-side="bottom">Issue</button>
+      <button type="button" class="btn-primary" id="print-set" ${input.busy || empty ? "disabled" : ""} data-tip="${empty ? "Add a Sheet to Issue" : "Issue a PDF of this set"}" data-tip-key="Ctrl P" data-tip-side="bottom">Issue</button>
     </header>`;
 }
 

@@ -80,6 +80,49 @@ export function renderCanvasReadoutHtml(): string {
 }
 
 /**
+ * The sticky warning (a title block field that will clip) is set while he types,
+ * between `main.ts` paints, so it is written into the toast slot live. Without
+ * this it showed only once something else repainted (workflow audit 11).
+ */
+function paintWarning(root: ParentNode, warning: string | null): void {
+  if (typeof document === "undefined") {
+    return;
+  }
+  const live = root.querySelector<HTMLElement>("[data-status-warning]");
+  if (!warning) {
+    const stack = live?.parentElement;
+    live?.remove();
+    if (stack && stack.classList.contains("toast-stack") && stack.childElementCount === 0) {
+      stack.remove();
+    }
+    return;
+  }
+  if (live) {
+    const text = live.querySelector("span");
+    if (text && text.textContent !== warning) text.textContent = warning;
+    return;
+  }
+  const holder = document.createElement("div");
+  holder.innerHTML = renderToastHtml(null);
+  const fresh = holder.querySelector("[data-status-warning]");
+  const stack = root.querySelector(".toast-stack");
+  if (!fresh) {
+    return;
+  }
+  if (stack) {
+    stack.prepend(fresh);
+    return;
+  }
+  const walker = document.createTreeWalker(root instanceof Document ? root.body : (root as Node), NodeFilter.SHOW_COMMENT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeValue === "[toast") {
+      node.parentNode?.insertBefore(holder.firstElementChild!, node.nextSibling);
+      return;
+    }
+  }
+}
+
+/**
  * The readout is repainted by `main.ts` on every action, but the pointer moves
  * hundreds of times between those paints, so W2's `statusFacts` changes are
  * written straight into the live nodes instead.
@@ -107,6 +150,7 @@ export function refreshStatusStrip(root: ParentNode = document): void {
       node.textContent = facts.scaleLabel;
     });
   }
+  paintWarning(root, facts.warning);
   // Snap has two faces — the strip toggle and the menu row. They agree always.
   root.querySelectorAll<HTMLElement>("[data-snap-toggle]").forEach((node) => {
     if (node.getAttribute("role") === "menuitemcheckbox") {

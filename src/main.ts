@@ -59,7 +59,7 @@ import {
   serializePatchingXlsx,
 } from "./document/patching.ts";
 import { defaultStroke, type ArcConstruction, type CircleConstruction, type StrokeStyle } from "./document/shapes.ts";
-import { findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./document/sheet.ts";
+import { allSheets, findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./document/sheet.ts";
 import { validatePlotName } from "./document/names.ts";
 import { plotPathForBoot } from "./document/boot-plot.ts";
 import { cameraFor, bindDesk, repaintShapeLayers, stashUnderlayGraphic, updateDeskLive } from "./sheet/desk.ts";
@@ -70,13 +70,14 @@ import { renderAppFrameHtml } from "./shell/frame.ts";
 import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
 import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
 import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawer } from "./shell/bind-chrome.ts";
-import { chromeState, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
+import { chromeState, openLeftPanel, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
 import { commandById, registerCommand, runCommand } from "./shell/command-registry.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
 import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
+import { focusNoteRow, installNotesList, notesListActions } from "./sheet/notes-list-bind.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml } from "./sheet/stencil.ts";
 import { nextDuplicateFloor, renderDuplicateDialogHtml, type DuplicatePrompt } from "./sheet/duplicate-ui.ts";
 import {
@@ -441,8 +442,10 @@ function statusCopy(message: string, kind: "ok" | "error"): string {
   if (kind === "ok" && message === "Back to Sheets") {
     return "";
   }
-  if (kind === "ok" && /[/\\]/.test(message)) {
-    return message.replace(/\s+\S*[/\\]\S*/g, "").replace(/\s+·\s*$/g, "").trim() || "Saved";
+  // A file path is noise in a toast, but 3/16" = 1'-0" and 09/28/26 are the message.
+  const pathToken = /\s+(?:\S*\\\S*|\/\S*|\S*[A-Za-z]\/\S*)/g;
+  if (kind === "ok" && pathToken.test(message)) {
+    return message.replace(pathToken, "").replace(/\s+·\s*$/g, "").trim() || "Saved";
   }
   return message;
 }
@@ -724,12 +727,18 @@ function bind(): void {
     jobFolder.addEventListener("input", () => {
       state.jobFolder = jobFolder.value;
       state.jobError = "";
+      // Asked once: the Project takes the job folder's name until he types his own.
+      if (nameFollowsFolder && projectName instanceof HTMLInputElement) {
+        projectName.value = jobFolder.value;
+        state.projectName = jobFolder.value;
+      }
     });
   }
   if (projectName instanceof HTMLInputElement) {
     projectName.addEventListener("input", () => {
       state.projectName = projectName.value;
       state.nameError = "";
+      nameFollowsFolder = projectName.value === "";
     });
   }
   if (rename instanceof HTMLInputElement) {
@@ -1413,7 +1422,7 @@ async function confirmPrint(): Promise<void> {
             scope,
           }),
         });
-        setStatus(`Issued ${issued.pageCount} Arch D Sheet${issued.pageCount === 1 ? "" : "s"} · ${issued.path}`);
+        setStatus(`Issued ${issued.pageCount} Arch D Sheet${issued.pageCount === 1 ? "" : "s"} · ${issued.path.split(/[\\/]/).pop() ?? issued.path}`);
       } catch {
         setStatus(`Issued ${inspection.pageCount} Arch D Sheet${inspection.pageCount === 1 ? "" : "s"} (download)`);
       }
@@ -2054,8 +2063,9 @@ async function applyScheduleRows(
   } catch (error) {
     if (error instanceof ScheduleClashError) {
       state.pendingScheduleRows = rows;
-      state.clashPrompt = { kind, clashes: error.clashes, choices: {} };
-      setStatus("Same-field clash. Keep mine or take Excel.", "error");
+      const others = countOtherChanges({ type: "applyScheduleExcel", kind, rows, resolutions: error.clashes.map((clash) => ({ tag: clash.tag, field: clash.field, choice: "keep-mine" as const })) });
+      state.clashPrompt = { kind, clashes: error.clashes, choices: {}, others };
+      setStatus(`Plot and Excel disagree on ${error.clashes.length} cell${error.clashes.length === 1 ? "" : "s"}. Pick which to keep.`);
       throw error;
     }
     setStatus(error instanceof Error ? error.message : "Could not apply Excel", "error");
@@ -2094,12 +2104,30 @@ async function applyPatchingRows(
   } catch (error) {
     if (error instanceof PatchingClashError) {
       state.pendingPatchingRows = rows;
-      state.clashPrompt = { kind: "patching", clashes: error.clashes, choices: {} };
-      setStatus("Same-field clash. Keep mine or take Excel.", "error");
+      const others = countOtherChanges({ type: "applyPatchingExcel", rows, resolutions: error.clashes.map((clash) => ({ tag: clash.tag, field: clash.field, choice: "keep-mine" as const })) });
+      state.clashPrompt = { kind: "patching", clashes: error.clashes, choices: {}, others };
+      setStatus(`Plot and Excel disagree on ${error.clashes.length} cell${error.clashes.length === 1 ? "" : "s"}. Pick which to keep.`);
       throw error;
     }
     setStatus(error instanceof Error ? error.message : "Could not apply Excel", "error");
     throw error;
+  }
+}
+
+/**
+ * How many Devices an import changes besides the clashing cells: a dry run with
+ * every clash kept as it is in Plot, compared Device by Device.
+ */
+function countOtherChanges(action: PlotAction): number {
+  if (!state.document) {
+    return 0;
+  }
+  try {
+    const trial = applyAction({ document: state.document, action });
+    const before = new Map(state.document.devices.map((device) => [device.id, JSON.stringify(device)]));
+    return trial.devices.filter((device) => before.get(device.id) !== JSON.stringify(device)).length;
+  } catch {
+    return 0;
   }
 }
 
@@ -2327,19 +2355,28 @@ async function addNotes(): Promise<void> {
       });
     }
     state.selectedDeviceId = null;
-    state.chrome = { ...CHROME_CLOSED, notes: true, stencil: state.chrome.stencil };
+    // The Notes list is where he types (workflow audit 2), so it opens with the
+    // caret in note 1. The dock's Notes menu stays shut: its close-on-press
+    // repainted the desk under his first click and dropped the caret.
+    state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
+    openLeftPanel("notes");
+    setStatus("Notes on the Sheet · type note 1, Enter for the next");
+    render();
+    if (first) {
+      focusNoteRow(first.id);
+    }
     await persistOpen("Saved Notes");
-    setStatus("Notes on the Sheet");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not add Notes", "error");
+    render();
   }
-  render();
 }
 
-async function addNoteItem(): Promise<void> {
+async function addNoteItem(): Promise<string | null> {
   if (!state.document || !state.selectedSheetId) {
-    return;
+    return null;
   }
+  let createdId: string | null = null;
   try {
     state.document = applyTracked({
       document: state.document,
@@ -2352,12 +2389,15 @@ async function addNoteItem(): Promise<void> {
         action: { type: "selectNote", sheetId: state.selectedSheetId, noteId: last.id },
       });
     }
-    await persistOpen("Saved Note");
+    createdId = last?.id ?? null;
     setStatus(last ? `Note ${last.number}` : "Note added");
+    render();
+    await persistOpen("Saved Note");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not add a Note", "error");
+    render();
   }
-  render();
+  return createdId;
 }
 
 async function editNote(noteId: string, patch: { number?: number; text?: string }): Promise<void> {
@@ -2438,6 +2478,10 @@ async function selectNote(noteId: string | null): Promise<void> {
   if (state.document.selection.kind === "note" && state.document.selection.noteId === noteId) {
     return;
   }
+  // Picking another note while Place marker is armed points the next Marker at it.
+  if (state.pendingMarkerNoteId && noteId) {
+    state.pendingMarkerNoteId = noteId;
+  }
   const active = document.activeElement;
   const restore =
     noteId &&
@@ -2486,7 +2530,7 @@ function togglePlaceMarker(): void {
   }
   if (state.pendingMarkerNoteId) {
     state.pendingMarkerNoteId = null;
-    setStatus("Marker place cancelled");
+    setStatus("Done placing markers");
     render();
     return;
   }
@@ -2545,10 +2589,11 @@ async function dropMarker(noteId: string, xIn: number, yIn: number, puff: boolea
         action: { type: "selectMarker", sheetId: state.selectedSheetId, markerId: created.id },
       });
     }
-    state.pendingMarkerNoteId = null;
+    // Place marker stays armed, as Rayon's Loop does: click, click, Esc stops.
     state.selectedDeviceId = null;
     await persistOpen("Saved Marker");
-    setStatus("Dropped Marker");
+    const number = findSheet(state.document, state.selectedSheetId)?.notes?.notes.find((note) => note.id === noteId)?.number;
+    setStatus(`Marker for note ${number ?? "?"} dropped · click for another · Esc stops`);
   } catch (error) {
     state.pendingMarkerNoteId = null;
     setStatus(error instanceof Error ? error.message : "Could not drop that Marker", "error");
@@ -2588,12 +2633,16 @@ async function retargetSelectedMarker(noteId: string): Promise<void> {
   render();
 }
 
-async function deleteSelectedNote(): Promise<void> {
+async function deleteSelectedNote(noteId?: string): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
   }
   const sheet = findSheet(state.document, state.selectedSheetId);
-  const note = sheet ? selectedNoteOf(sheet, state.document.selection) : undefined;
+  const note = sheet
+    ? noteId
+      ? sheet.notes?.notes.find((item) => item.id === noteId)
+      : selectedNoteOf(sheet, state.document.selection)
+    : undefined;
   if (!note) {
     return;
   }
@@ -3519,7 +3568,28 @@ function bindSpaceTap(): void {
   });
 }
 
+/** The Notes panel list, typed in place (src/sheet/notes-list-bind.ts). */
+function bindNotesList(): void {
+  installNotesList();
+  notesListActions.current = {
+    select: (noteId) => selectNote(noteId),
+    edit: (noteId, text) => void editNote(noteId, { text }),
+    add: () => addNoteItem(),
+    remove: async (noteId) => {
+      const sheet = state.selectedSheetId && state.document ? findSheet(state.document, state.selectedSheetId) : undefined;
+      if (sheet?.markers.some((marker) => marker.noteId === noteId)) {
+        setStatus("This note has Markers. Delete them first, or use Delete Note.");
+        render();
+        return false;
+      }
+      await deleteSelectedNote(noteId);
+      return true;
+    },
+  };
+}
+
 function bindGlobalKeys(): void {
+  bindNotesList();
   // Leaving a title block field ends its one undo step.
   document.addEventListener("focusout", (event) => {
     if (fieldSession && event.target instanceof Element && event.target.closest("[data-field], .tb-commit")) {
@@ -3732,6 +3802,9 @@ async function createAndSave(): Promise<void> {
     return;
   }
   if (state.projectName.trim() === "") {
+    state.projectName = state.jobFolder;
+  }
+  if (state.projectName.trim() === "") {
     state.nameError = "Type a name for this Project. It becomes the .plt file's name.";
     render();
     document.querySelector<HTMLInputElement>("#project-name")?.focus();
@@ -3758,7 +3831,12 @@ async function createAndSave(): Promise<void> {
   render();
   try {
     await flushPendingFieldSave();
-    const document = createProject({ name: state.projectName });
+    // A new Project opens on its first Sheet with "Place floor plan" showing,
+    // not on an empty desk that needs one more click (workflow audit 14).
+    const document = applyAction({
+      document: createProject({ name: state.projectName }),
+      action: { type: "createSheet", section: "B", buildingFloor: 1 },
+    });
     const saved = await api<PlotResponse>("/api/plots/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -3767,7 +3845,7 @@ async function createAndSave(): Promise<void> {
     state.document = saved.document;
     history.reset(saved.document);
     state.openPath = saved.path;
-    state.selectedSheetId = null;
+    state.selectedSheetId = allSheets(saved.document)[0]?.id ?? null;
     state.selectedDeviceId = null;
     state.pendingBlockId = null;
     state.pendingMarkerNoteId = null;
@@ -3778,7 +3856,7 @@ async function createAndSave(): Promise<void> {
     writeSession();
     closeChromeMenus();
     state.fileDialog = null;
-    setStatus("Saved");
+    setStatus(state.selectedSheetId ? `Created ${saved.document.project.name} · place the floor plan on ${state.selectedSheetId}` : "Saved");
     await refreshJobs();
     await refreshAllPlots({ quiet: true });
   } catch (error) {
@@ -3889,7 +3967,11 @@ async function refreshJobs(): Promise<void> {
   state.jobFolders = jobs.jobFolders;
 }
 
+/** True until he types a Project name of his own in the Create dialog. */
+let nameFollowsFolder = true;
+
 function openCreateDialog(): void {
+  nameFollowsFolder = state.projectName.trim() === "" || state.projectName === state.jobFolder;
   closeChromeMenus();
   state.fileDialog = "create";
   state.jobError = "";
