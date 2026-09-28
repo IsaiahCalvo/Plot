@@ -98,7 +98,7 @@ export function copyPicks(input: {
       devices = dropDeviceOn({ stencil: input.stencil, devices, sheet: input.sheet, blockId: device.blockId, xIn: at.xIn, yIn: at.yIn });
       const added = devices[before];
       if (added && added.placement.kind === "placed") {
-        devices[before] = { ...added, layerId: device.layerId, description: device.description, placement: { ...added.placement, widthIn: device.placement.widthIn, heightIn: device.placement.heightIn } };
+        devices[before] = { ...added, ...(device.sizeOverride ? { sizeOverride: true as const } : {}), layerId: device.layerId, description: device.description, placement: { ...added.placement, widthIn: device.placement.widthIn, heightIn: device.placement.heightIn } };
         madeDevices.push(added.id);
       }
     }

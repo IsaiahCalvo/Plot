@@ -40,8 +40,9 @@ afterEach(() => {
 });
 
 function withSheet() {
+  // These tests read snap and pick geometry off a 1.1 in symbol.
   return applyAction({
-    document: createProject({ name: "Adelphi Site" }),
+    document: applyAction({ document: createProject({ name: "Adelphi Site" }), action: { type: "setSymbolStyle", symbolSizeIn: 1.1 } }),
     action: { type: "createSheet", section: "B", buildingFloor: 2 },
   });
 }

@@ -18,10 +18,13 @@
   color: var(--hud-ink);
 }
 
+/* Devices and their tags are the top annotation layer (critique 3, finding 8):
+   no arrow, callout or text box paints over a tag. Only handles, the pick
+   overlay and the draw overlay sit above them. */
 .device-layer {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 6;
   pointer-events: none;
 }
 
@@ -212,6 +215,10 @@
 
 .resize-layer .handle {
   pointer-events: auto;
+}
+
+.resize-layer {
+  z-index: 6;
 }
 
 .pick-overlay {
@@ -575,6 +582,13 @@
 
 .handle-pad[data-handle^="m"] {
   cursor: copy;
+}
+
+.select-ticks {
+  fill: none;
+  stroke: var(--select);
+  stroke-linecap: square;
+  pointer-events: none;
 }
 
 .select-frame {

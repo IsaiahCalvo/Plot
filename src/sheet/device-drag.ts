@@ -41,6 +41,16 @@ export function bindDeviceDrag(input: {
       mark.style.transform = dxIn || dyIn ? `translate(${dxIn * PX_PER_IN}px, ${dyIn * PX_PER_IN}px)` : "";
       mark.classList.toggle("is-dragging", Boolean(dxIn || dyIn));
     }
+    // The selection frame and its handles ride with the Devices (critique 3,
+    // finding 3), so they never sit at the old spot while he drags.
+    const chosen = input.selection ? selectedDeviceIds(input.selection) : [];
+    const ids = press?.ids ?? [];
+    if (chosen.length > 0 && chosen.every((id) => ids.includes(id))) {
+      markSlotDirty("resize");
+      input.viewport.querySelectorAll<SVGElement>("[data-resize-layer]").forEach((layer) => {
+        layer.style.transform = dxIn || dyIn ? `translate(${dxIn * PX_PER_IN}px, ${dyIn * PX_PER_IN}px)` : "";
+      });
+    }
   };
 
   const onMove = (event: PointerEvent): void => {

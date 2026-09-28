@@ -44,7 +44,7 @@ export function resizeDeviceOn(input: {
     if (device.id !== current.id || device.placement.kind !== "placed") {
       return device;
     }
-    return { ...device, placement: { ...device.placement, widthIn: size.widthIn, heightIn: size.heightIn } };
+    return { ...device, sizeOverride: true as const, placement: { ...device.placement, widthIn: size.widthIn, heightIn: size.heightIn } };
   });
 }
 
@@ -65,7 +65,7 @@ export function resizeBlockOnSheetOn(input: {
     if (isLayerLocked(input.sheet.layerStates, device.layerId)) {
       throw new Error("That Layer is locked on this Sheet");
     }
-    return { ...device, placement: { ...device.placement, widthIn: size.widthIn, heightIn: size.heightIn } };
+    return { ...device, sizeOverride: true as const, placement: { ...device.placement, widthIn: size.widthIn, heightIn: size.heightIn } };
   });
   if (!found) {
     throw new Error("That Block has no drop on this Sheet");
@@ -89,7 +89,7 @@ export function resizeSheetByRatioOn(input: {
     const widthIn = device.placement.widthIn * ratio;
     const heightIn = device.placement.heightIn * ratio;
     const size = requireSize(widthIn, heightIn, "Device");
-    return { ...device, placement: { ...device.placement, widthIn: size.widthIn, heightIn: size.heightIn } };
+    return { ...device, sizeOverride: true as const, placement: { ...device.placement, widthIn: size.widthIn, heightIn: size.heightIn } };
   });
   const shapes: Shape[] = input.sheet.shapes.map((shape) => {
     if (isLayerLocked(input.sheet.layerStates, shape.layerId)) {

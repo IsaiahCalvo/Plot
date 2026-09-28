@@ -48,6 +48,11 @@ import {
   parseDeviceCatalog,
   requireBuildingFloor,
   retagDevicesOnSheetFloor,
+  DEFAULT_SYMBOL_SIZE_IN,
+  DEFAULT_TAG_PT,
+  requireSymbolSize,
+  requireTagSize,
+  withProjectSymbolSize,
   type Device,
   type DeviceDeleteMode,
   type Stencil,
@@ -337,10 +342,26 @@ export type PlotDocument = {
   readonly scheduleCopies: ScheduleCopies;
   readonly patchingTableStyle: PatchingTableStyle;
   readonly lastOpenSheetId: string | null;
+  /** Paper size of every Device symbol, in inches, on every Sheet (annotative). Missing reads as the default. */
+  readonly symbolSizeIn?: number;
+  /** Device tag type on paper, in points. Missing reads as the default. */
+  readonly tagSizePt?: number;
 };
+
+/** The Project's Device symbol size in paper inches. */
+export function projectSymbolSizeIn(document: Pick<PlotDocument, "symbolSizeIn">): number {
+  return document.symbolSizeIn ?? DEFAULT_SYMBOL_SIZE_IN;
+}
+
+/** The Project's printed tag size in points, never under 3/32 in. */
+export function projectTagPt(document: Pick<PlotDocument, "tagSizePt">): number {
+  return Math.max(6.75, document.tagSizePt ?? DEFAULT_TAG_PT);
+}
 
 export type PlotAction =
   | { readonly type: "renameProject"; readonly name: string }
+  | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number }
+  | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
   | {
       readonly type: "duplicateSheet";
@@ -511,6 +532,8 @@ export function createProject(input: { name: string; now?: Date }): PlotDocument
     scheduleCopies: emptyScheduleCopies(),
     patchingTableStyle: DEFAULT_PATCHING_TABLE_STYLE,
     lastOpenSheetId: null,
+    symbolSizeIn: DEFAULT_SYMBOL_SIZE_IN,
+    tagSizePt: DEFAULT_TAG_PT,
   };
 }
 
@@ -1248,6 +1271,7 @@ function dropDeviceActionOn(input: {
       blockId: input.blockId,
       xIn: input.xIn,
       yIn: input.yIn,
+      symbolSizeIn: projectSymbolSizeIn(input.document),
     }),
   );
   return withDevices(input.document, devices, input.now);
@@ -1396,6 +1420,24 @@ function applyActionCore(input: {
 }): PlotDocument {
   const { document, action } = input;
   switch (action.type) {
+    case "setSymbolStyle": {
+      const symbolSizeIn = action.symbolSizeIn === undefined ? projectSymbolSizeIn(document) : wrapDeviceError(() => requireSymbolSize(action.symbolSizeIn!));
+      const tagSizePt = action.tagSizePt === undefined ? projectTagPt(document) : wrapDeviceError(() => requireTagSize(action.tagSizePt!));
+      return withDevices(
+        { ...document, symbolSizeIn, tagSizePt },
+        withProjectSymbolSize(document.stencil, document.devices, symbolSizeIn),
+        input.now,
+      );
+    }
+    case "useProjectSymbolSize": {
+      const ids = new Set(action.deviceIds);
+      const freed = document.devices.map((device) => {
+        if (!ids.has(device.id) || !device.sizeOverride) return device;
+        const { sizeOverride: _drop, ...rest } = device;
+        return rest as Device;
+      });
+      return withDevices(document, withProjectSymbolSize(document.stencil, freed, projectSymbolSizeIn(document)), input.now);
+    }
     case "renameProject": {
       return {
         ...document,
@@ -2443,7 +2485,6 @@ export function parsePlot(text: string): PlotDocument {
     project: { id, name, createdAt, updatedAt },
     sections: withEmptySlots(raw.sections.map((section) => parseSection(section, name))),
     stencil: catalog.stencil,
-    devices: catalog.devices,
     deviceDeleteMode: catalog.deviceDeleteMode,
     layers,
     groups,
@@ -2471,12 +2512,36 @@ export function parsePlot(text: string): PlotDocument {
       }
     })(),
     lastOpenSheetId: parseLastOpenSheetId(raw.lastOpenSheetId),
+    ...parseSymbolStyle(raw, catalog.stencil, catalog.devices),
   };
   const incoming = parseSelection(raw.selection);
   const selectedSheet = incoming.kind === "none" ? undefined : findSheet(parsed, incoming.sheetId);
   const lastOpenSheetId =
     parsed.lastOpenSheetId && findSheet(parsed, parsed.lastOpenSheetId) ? parsed.lastOpenSheetId : null;
   return pruneDocument({ ...parsed, lastOpenSheetId, selection: pruneSelection(incoming, selectedSheet) });
+}
+
+/**
+ * The Project's symbol and tag size. A PLT from before symbols were annotative
+ * has neither, and its Devices carry sizes off each plan's scale: they all take
+ * the Project size, so every Sheet agrees.
+ */
+function parseSymbolStyle(
+  raw: Record<string, unknown>,
+  stencil: Stencil,
+  devices: readonly Device[],
+): { symbolSizeIn: number; tagSizePt: number; devices: readonly Device[] } {
+  const size = raw.symbolSizeIn;
+  const tag = raw.tagSizePt;
+  let symbolSizeIn = DEFAULT_SYMBOL_SIZE_IN;
+  let tagSizePt = DEFAULT_TAG_PT;
+  try {
+    if (size !== undefined) symbolSizeIn = requireSymbolSize(size as number);
+    if (tag !== undefined) tagSizePt = requireTagSize(tag as number);
+  } catch (error) {
+    throw new PlotDocumentError(error instanceof Error ? error.message : "PLT symbol size is invalid");
+  }
+  return { symbolSizeIn, tagSizePt, devices: withProjectSymbolSize(stencil, devices, symbolSizeIn) };
 }
 
 export function serializePlot(document: PlotDocument): string {

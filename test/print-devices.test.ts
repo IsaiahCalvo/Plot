@@ -86,13 +86,15 @@ describe("a Device prints its Block figure", () => {
 });
 
 describe("paper-defined print sizes", () => {
-  it("sizes a tag from the glyph's paper size at 100%, never the desk zoom", async () => {
-    expect(tagSizePt(1.1)).toBe(8.25);
-    expect(tagSizePt(0.25)).toBeCloseTo(7.2, 9);
-    expect(tagSizePt(0.05)).toBe(6);
+  it("prints tags at the Project tag size, never under 3/32 in, whatever the glyph", async () => {
+    expect(tagSizePt()).toBe(9);
+    expect(tagSizePt(6)).toBe(6.75);
+    expect(tagSizePt(12)).toBe(12);
     const doc = applyAction({ document: sheetDoc(), action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 5, yIn: 4 } });
-    const size = tagSizePt(Math.min((doc.devices[0]!.placement as { widthIn: number }).widthIn, 99));
-    expect(await content(doc)).toContain(`/F2 ${n(size)} Tf`);
+    expect(doc.devices[0]!.placement).toMatchObject({ widthIn: 0.25, heightIn: 0.25 });
+    expect(await content(doc)).toContain(`/F2 ${n(9)} Tf`);
+    const big = applyAction({ document: doc, action: { type: "setSymbolStyle", tagSizePt: 12 } });
+    expect(await content(big)).toContain(`/F2 ${n(12)} Tf`);
   });
 
   it("floors an arrowhead on a hairline at 1/12 in, the 8 px floor read at 100%", () => {

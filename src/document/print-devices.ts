@@ -1,13 +1,14 @@
-import { placeTags, tagPxFor, type PaperTag } from "../sheet/device-tags.ts";
+import { placeTags, type PaperTag } from "../sheet/device-tags.ts";
 import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "./underlay-display.ts";
 import { roundedBoxPath } from "./print-shapes.ts";
-import { findBlock, placedDevicesOnSheet, type Device, type Stencil } from "./device.ts";
+import { DEFAULT_TAG_PT, MIN_TAG_PT, findBlock, placedDevicesOnSheet, type Device, type Stencil } from "./device.ts";
 import { isLayerHidden } from "./layers.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { figureOperators } from "./print-figures.ts";
 import { geometryForSnap, type SnapSegment } from "./snap.ts";
 import { TAG_FONT, tagCharSpacingPt, tagWidthIn } from "./print-tag-font.ts";
+import { shapePrintPaths } from "./print-shape-geometry.ts";
 
 /**
  * Printed sizes that the screen holds in screen pixels are read at 100%, the
@@ -22,13 +23,15 @@ export const TAG_COLOR = "#111111";
 const TAG_HALO = "#ffffff";
 
 /**
- * The tag's printed size: the screen's rule (40% of the glyph, held between 8
- * and 11 px) applied to the glyph's paper size at 100%. A 1.1 in camera tags
- * at 11 px = 8.25 pt; a 0.2 in glyph at 8 px = 6 pt.
+ * The tag's printed size: the Project's tag size, never under 3/32 in (6.75 pt),
+ * the US National CAD Standard floor for plotted text. Tags are annotation, so
+ * the size is the same on every Sheet whatever the plan's scale or the glyph.
  */
-export function tagSizePt(glyphIn: number): number {
-  return tagPxFor(glyphIn * PRINT_PX_PER_IN) * 0.75;
+export function tagSizePt(projectPt: number = DEFAULT_TAG_PT): number {
+  return Math.max(MIN_TAG_PT, Number.isFinite(projectPt) ? projectPt : DEFAULT_TAG_PT);
 }
+
+type TagDocument = { readonly devices: readonly Device[]; readonly tagSizePt?: number };
 
 type Placed = Device & { placement: Extract<Device["placement"], { kind: "placed" }> };
 
@@ -44,7 +47,24 @@ export type PrintedTag = {
 
 /** Drawn lines tags keep off, in the Viewport's inches: every visible Shape's segments. */
 export function tagObstacles(sheet: Sheet): SnapSegment[] {
-  return geometryForSnap({ sheet, devices: [] }).segments;
+  const segments = geometryForSnap({ sheet, devices: [] }).segments;
+  // Arrowheads and callout heads are wider than their shaft: a tag keeps off
+  // the whole head, as it keeps off another tag (critique 3, finding 8).
+  for (const shape of sheet.shapes) {
+    if ((shape.geom.kind !== "arrow" && shape.geom.kind !== "callout") || isLayerHidden(sheet.layerStates, shape.layerId)) {
+      continue;
+    }
+    for (const path of shapePrintPaths(shape)) {
+      if (!path.undashed) continue;
+      const pts = [path.start, ...path.segments.map((seg) => seg.to)];
+      for (let i = 0; i < pts.length; i += 1) {
+        const a = pts[i]!;
+        const b = pts[(i + 1) % pts.length]!;
+        segments.push({ a: { xIn: a.xIn, yIn: a.yIn }, b: { xIn: b.xIn, yIn: b.yIn } });
+      }
+    }
+  }
+  return segments;
 }
 
 /**
@@ -57,12 +77,13 @@ export function printedTags(
   originX: number,
   originY: number,
   obstacles: readonly SnapSegment[] = [],
+  projectPt: number = DEFAULT_TAG_PT,
 ): PrintedTag[] {
+  const sizePt = tagSizePt(projectPt);
   const items = devices.map((device) => {
     const p = device.placement;
     const cx = originX + p.xIn;
     const cy = originY + p.yIn;
-    const sizePt = tagSizePt(Math.min(p.widthIn, p.heightIn));
     const w = tagWidthIn(device.name, sizePt);
     const h = (sizePt / 72) * TAG_LINE_RATIO;
     const glyph = { left: cx - p.widthIn / 2, top: cy - p.heightIn / 2, right: cx + p.widthIn / 2, bottom: cy + p.heightIn / 2 };
@@ -104,31 +125,32 @@ export function printedTags(
   });
 }
 
-const tagCache = new WeakMap<Sheet, { devices: readonly Device[]; tags: Map<string, PaperTag> }>();
+const tagCache = new WeakMap<Sheet, { devices: readonly Device[]; pt: number; tags: Map<string, PaperTag> }>();
 
 /**
  * The desk's tag layout: the same paper-inch answer the PDF prints, keyed by
  * Device id. Worked out once per change to the Sheet or the Devices, never per
  * zoom or selection, so a tag never jumps sides while he works.
  */
-export function paperTagsFor(document: { devices: readonly Device[] }, sheet: Sheet): ReadonlyMap<string, PaperTag> {
+export function paperTagsFor(document: TagDocument, sheet: Sheet): ReadonlyMap<string, PaperTag> {
+  const pt = tagSizePt(document.tagSizePt);
   const cached = tagCache.get(sheet);
-  if (cached && cached.devices === document.devices) {
+  if (cached && cached.devices === document.devices && cached.pt === pt) {
     return cached.tags;
   }
   const devices = placedDevicesOnSheet(document.devices, sheet.id).filter(
     (device): device is Placed => device.placement.kind === "placed" && !isLayerHidden(sheet.layerStates, device.layerId),
   );
   const tags = new Map<string, PaperTag>();
-  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet))) {
-    tags.set(tag.device.id, { box: tag.box, ...(tag.leader ? { leader: tag.leader } : {}) });
+  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt)) {
+    tags.set(tag.device.id, { box: tag.box, sizePt: tag.sizePt, ...(tag.leader ? { leader: tag.leader } : {}) });
   }
-  tagCache.set(sheet, { devices: document.devices, tags });
+  tagCache.set(sheet, { devices: document.devices, pt, tags });
   return tags;
 }
 
 /** Every placed Device on a visible layer: its Block figure, then its tag. */
-export function drawDevices(page: PdfPageBuilder, document: { stencil: Stencil; devices: readonly Device[] }, sheet: Sheet): void {
+export function drawDevices(page: PdfPageBuilder, document: TagDocument & { stencil: Stencil }, sheet: Sheet): void {
   const view = viewportBoxInches(sheet);
   const devices = placedDevicesOnSheet(document.devices, sheet.id).filter(
     (device): device is Placed => device.placement.kind === "placed" && !isLayerHidden(sheet.layerStates, device.layerId),
@@ -150,7 +172,7 @@ export function drawDevices(page: PdfPageBuilder, document: { stencil: Stencil; 
       page.raw(figureOperators(block.figure, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn));
     }
   }
-  for (const tag of printedTags(devices, view.x, view.y, tagObstacles(sheet))) {
+  for (const tag of printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt)) {
     page.haloTextIn({
       xIn: tag.xIn,
       yIn: tag.baselineIn,

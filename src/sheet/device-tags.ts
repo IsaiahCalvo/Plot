@@ -28,6 +28,17 @@ export const TAG_SIDES: readonly TagSide[] = [
   "above-2",
 ];
 
+/** Layout px per paper inch on the desk (PX_PER_IN): the tag layout's unit. */
+export const TAG_LAYOUT_PX_PER_IN = 96;
+
+/**
+ * A tag on screen is its paper size at the current zoom, so the desk shows what
+ * prints; zoomed far out it holds at 8 px so it still reads.
+ */
+export function screenTagPx(sizePt: number, screenPxPerIn: number): number {
+  return Math.round(Math.max(8, (sizePt / 72) * screenPxPerIn) * 10) / 10;
+}
+
 /** The tag's screen size from the glyph's: about 40%, held between 8 and 11 px. */
 export function tagPxFor(glyphPx: number): number {
   return Math.round(Math.min(11, Math.max(8, glyphPx * 0.4)) * 10) / 10;
@@ -221,6 +232,8 @@ export function placeTags(
 /** One Device's tag as the paper lays it out (print-devices.ts), in inches from its centre. */
 export type PaperTag = {
   readonly box: { left: number; top: number; right: number; bottom: number };
+  /** The printed tag size in points; the screen shows it paper-true, never under 8 px. */
+  readonly sizePt?: number;
   readonly leader?: { x1: number; y1: number; x2: number; y2: number };
 };
 
@@ -237,16 +250,22 @@ export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, Pap
   // forced a layout per Device: 10 ms on a 45-Device Sheet (finding 14).
   const measured = [...root.querySelectorAll<HTMLElement>(".device-layer .device-mark")].map((mark) => {
     const label = mark.querySelector<HTMLElement>(".device-label");
-    return { mark, label, box: mark.getBoundingClientRect(), lw: label?.offsetWidth ?? 0, lh: label?.offsetHeight ?? 0 };
+    return { mark, label, box: mark.getBoundingClientRect(), ow: mark.offsetWidth, oh: mark.offsetHeight, lw: label?.offsetWidth ?? 0, lh: label?.offsetHeight ?? 0 };
   });
-  for (const { mark, label, box, lw, lh } of measured) {
+  for (const { mark, label, box, ow, oh, lw, lh } of measured) {
     const tag = tags.get(mark.dataset.deviceId ?? "");
     const widthIn = Number(mark.dataset.widthIn);
-    if (!label || !tag || box.width <= 0 || !(widthIn > 0)) {
+    const heightIn = Number(mark.dataset.heightIn) || widthIn;
+    if (!label || !tag || box.width <= 0 || !(widthIn > 0) || ow <= 0) {
       continue;
     }
-    const k = box.width / widthIn;
-    const px = tagPxFor(Math.min(box.width, box.height));
+    // Screen px per paper inch, from the cameras, not from the glyph: a glyph
+    // held at its 11 px floor must not stretch the tag layout.
+    const k = (box.width / ow) * TAG_LAYOUT_PX_PER_IN;
+    const px = tag.sizePt ? screenTagPx(tag.sizePt, k) : tagPxFor(Math.min(box.width, box.height));
+    // Where the glyph paints bigger than paper (the floor), push the tag out by the difference.
+    const growX = Math.max(0, box.width / 2 - (widthIn / 2) * k);
+    const growY = Math.max(0, (oh > 0 ? box.height : box.width) / 2 - (heightIn / 2) * k);
     // offsetWidth is the 10 px layout size, before the scale that sets the
     // tag's screen size, so this is the size it will paint at.
     const w = (lw * px) / 10;
@@ -256,13 +275,15 @@ export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, Pap
     const ay = Math.min(Math.max(0, b.top), b.bottom);
     const fx = b.right > b.left ? (ax - b.left) / (b.right - b.left) : 0.5;
     const fy = b.bottom > b.top ? (ay - b.top) / (b.bottom - b.top) : 0.5;
-    const dx = Math.round((ax * k - fx * w) * 10) / 10;
-    const dy = Math.round((ay * k - fy * h) * 10) / 10;
+    const sx = ax * k + (Math.abs(ax) >= widthIn / 2 - 1e-6 ? Math.sign(ax) * growX : 0);
+    const sy = ay * k + (Math.abs(ay) >= heightIn / 2 - 1e-6 ? Math.sign(ay) * growY : 0);
+    const dx = Math.round((sx - fx * w) * 10) / 10;
+    const dy = Math.round((sy - fy * h) * 10) / 10;
     mark.style.setProperty("--tag-px", String(px));
     mark.style.setProperty("--tag-dx", String(dx));
     mark.style.setProperty("--tag-dy", String(dy));
     mark.dataset.tagSide = tag.leader ? "out" : "paper";
-    drawLeader(mark, tag.leader ? { x1: tag.leader.x1 * k, y1: tag.leader.y1 * k, x2: ax * k, y2: ay * k } : undefined);
+    drawLeader(mark, tag.leader ? { x1: tag.leader.x1 * k, y1: tag.leader.y1 * k, x2: sx, y2: sy } : undefined);
     const left = box.left + box.width / 2 + dx;
     const top = box.top + box.height / 2 + dy;
     shown.push({ mark, rect: { left, top, right: left + w, bottom: top + h }, first: mark.classList.contains("is-selected") });
