@@ -192,6 +192,17 @@ export function formatSheetInSet(document: PlotLike, sheetId: string): string {
   return info ? `${info.index} of ${info.total}` : "";
 }
 
+/**
+ * The Drawing Number as the firm's sets print it: Section letter and a two
+ * digit number, B01, B02 (spec story 27, Schneider's sets). A Sheet's id is
+ * that number; ids written before it was padded ("B1") read B01 here, so the
+ * id itself never changes and every Device still finds its Sheet.
+ */
+export function drawingNumber(sheetId: string): string {
+  const match = /^([A-Z]+)(\d)$/.exec(sheetId);
+  return match ? `${match[1]}0${match[2]}` : sheetId;
+}
+
 export function findSheet(document: PlotLike, sheetId: string): Sheet | undefined {
   return allSheets(document).find((sheet) => sheet.id === sheetId);
 }

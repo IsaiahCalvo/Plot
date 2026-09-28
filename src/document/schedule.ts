@@ -1,3 +1,4 @@
+import { drawingNumber } from "./sheet.ts";
 import { layerIdForCategory } from "./layers.ts";
 import {
   DEVICE_FIELD_KEYS,
@@ -174,7 +175,7 @@ export function devicesOnSchedule(document: ScheduleHost, kind: ScheduleKind): D
 }
 
 export function sheetLabelOfDevice(device: Device): string {
-  return device.placement.kind === "unplaced" ? "Unplaced" : device.placement.sheetId;
+  return device.placement.kind === "unplaced" ? "Unplaced" : drawingNumber(device.placement.sheetId);
 }
 
 export function typeLabelOfDevice(stencil: Stencil, device: Device): string {

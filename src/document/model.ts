@@ -22,6 +22,7 @@ import {
   type TitleBlockEdit,
   type Viewport,
   type RevisionRow,
+  drawingNumber,
 } from "./sheet.ts";
 import { ARCH_D_PAPER, EDC_ARCH_D_TEMPLATE, EDC_ARCH_D_TEMPLATE_ID } from "./template.ts";
 import {
@@ -563,7 +564,7 @@ function createSheetOn(input: {
     throw new PlotDocumentError(error instanceof Error ? error.message : "Building floor is invalid");
   }
   const id = nextSheetId(document, letter);
-  const drawingTitle = input.name?.trim() ? input.name.trim() : `Sheet ${id}`;
+  const drawingTitle = input.name?.trim() ? input.name.trim() : `Sheet ${drawingNumber(id)}`;
   const sheet: Sheet = {
     id,
     name: drawingTitle,

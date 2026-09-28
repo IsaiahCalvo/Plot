@@ -1,5 +1,5 @@
 import { copyPlacedDevicesToSheet, emptyDevicePatch, type Device, type Stencil } from "./device.ts";
-import { emptyRevisionRow } from "./sheet.ts";
+import { drawingNumber, emptyRevisionRow } from "./sheet.ts";
 import type { DimensionLink } from "./dimension.ts";
 import type { Marker, NotesFrame } from "./notes.ts";
 import type { Shape } from "./shapes.ts";
@@ -133,8 +133,8 @@ export function cloneSheetForDuplicate(input: {
   const clonedNotes = cloneNotes(input.source.notes);
   // A name he typed comes along; the default one follows the new id, so B2
   // is not called "Sheet B1".
-  const stock = `Sheet ${input.source.id}`;
-  const own = (value: string): string => (value === stock ? `Sheet ${input.id}` : value);
+  const stock = [`Sheet ${input.source.id}`, `Sheet ${drawingNumber(input.source.id)}`];
+  const own = (value: string): string => (stock.includes(value) ? `Sheet ${drawingNumber(input.id)}` : value);
   const titleBlock = cloneValue(input.source.titleBlock);
   return {
     id: input.id,

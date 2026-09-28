@@ -1,3 +1,4 @@
+import { drawingNumber } from "../document/sheet.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { slot } from "./paint-slots.ts";
 import { SAVE_WORD, saveState } from "./contracts.ts";
@@ -43,7 +44,7 @@ export function renderSheetTabStripHtml(input: {
         .map((sheet) => {
           const current = sheet.id === input.selectedSheetId;
           const title = sheet.titleBlock.drawingTitle || sheet.name || sheet.id;
-          return `<button type="button" class="sheet-tab" role="tab" data-open-sheet="${escapeAttr(sheet.id)}" data-sheet-tab="${escapeAttr(sheet.id)}" aria-selected="${current}" aria-current="${current}" data-tip="${escapeAttr(title)}" data-tip-key="${escapeAttr(sheet.id)}" data-tip-side="bottom">${escapeAttr(sheet.id)}</button>`;
+          return `<button type="button" class="sheet-tab" role="tab" data-open-sheet="${escapeAttr(sheet.id)}" data-sheet-tab="${escapeAttr(sheet.id)}" aria-selected="${current}" aria-current="${current}" data-tip="${escapeAttr(title)}" data-tip-key="${escapeAttr(drawingNumber(sheet.id))}" data-tip-side="bottom">${escapeAttr(drawingNumber(sheet.id))}</button>`;
         })
         .join("");
       return `<span class="tab-section"><span class="tab-section-letter">${escapeAttr(section.letter)}</span>${tabs}</span>`;
@@ -76,8 +77,9 @@ export function renderSheetTabMenuHtml(input: { document: PlotDocument; sheetId:
   }
   const open = chromeState().tabMenuSheetId === sheet.id;
   return `
-    <div class="popover tab-menu" data-tab-menu="${escapeAttr(sheet.id)}" role="menu" aria-label="Sheet ${escapeAttr(sheet.id)}" ${open ? "" : "hidden"}>
-      <p class="menu-group">Sheet ${escapeAttr(sheet.id)}</p>
+    <div class="popover tab-menu" data-tab-menu="${escapeAttr(sheet.id)}" role="menu" aria-label="Sheet ${escapeAttr(drawingNumber(sheet.id))}" ${open ? "" : "hidden"}>
+      <p class="menu-group">Sheet ${escapeAttr(drawingNumber(sheet.id))}</p>
+      <button type="button" class="menu-item" data-rename-sheet role="menuitem">${icon("text")}<span>Rename</span></button>
       <button type="button" class="menu-item" data-duplicate-sheet role="menuitem">${icon("copy")}<span>Duplicate…</span></button>
       <label class="menu-field"><span>Floor in the building</span>
         <input data-building-floor type="number" min="1" step="1" inputmode="numeric" value="${sheet.buildingFloor}" />

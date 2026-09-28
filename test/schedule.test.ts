@@ -102,13 +102,13 @@ describe("Excel both ways", () => {
     expect(parseScheduleTsv(tsv)[0]).toMatchObject({
       tag: "C-2-01",
       type: "C",
-      sheet: "B1",
+      sheet: "B01",
       description: "Lobby",
     });
     expect(parseScheduleXlsx(xlsx)[0]).toMatchObject({
       tag: "C-2-01",
       type: "C",
-      sheet: "B1",
+      sheet: "B01",
       description: "Lobby",
     });
 
