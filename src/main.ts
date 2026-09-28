@@ -60,13 +60,12 @@ import { validatePlotName } from "./document/names.ts";
 import { plotPathForBoot } from "./document/boot-plot.ts";
 import { cameraFor, bindDesk, repaintShapeLayers, stashUnderlayGraphic } from "./sheet/desk.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
-import { panelAction } from "./shell/selection-panel.ts";
+import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
 import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
 import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawer } from "./shell/bind-chrome.ts";
 import { chromeState, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
 import { commandById, registerCommand, runCommand } from "./shell/command-registry.ts";
-import { MARKER_KEY, TOOL_KEYS } from "./shell/tool-labels.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
 import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
@@ -93,6 +92,7 @@ import { bindCanvasMenu } from "./sheet/context-menu-bind.ts";
 import { bindMinimap } from "./sheet/minimap.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
 import { installDockFit } from "./shell/dock-fit.ts";
+import { editShapeTextInPlace, provideShapeTextEditing, reattachTextEditor } from "./sheet/text-edit.ts";
 import {
   bindPrintDialog,
   printPromptFrom,
@@ -205,6 +205,33 @@ const state: AppState = {
 };
 
 let fieldSaveTimer: number | undefined;
+
+/**
+ * Title block typing is one undo step per field, not one per letter (Calc,
+ * Word, Survey). Each keystroke writes the document with `skip`; the step is
+ * recorded once, when he leaves the field, moves to another, or anything else
+ * is written. The `skip` then `normal` pattern the drags already use.
+ */
+let fieldSession: { key: string } | null = null;
+
+function closeFieldSession(): void {
+  const open = fieldSession;
+  fieldSession = null;
+  if (open && state.document) {
+    history.checkpoint({ document: state.document, label: historyLabel({ type: "editTitleBlockField" } as PlotAction) ?? "Edit the title block" });
+  }
+}
+
+function typeIntoField(key: string, action: PlotAction): void {
+  if (!state.document) {
+    return;
+  }
+  if (fieldSession?.key !== key) {
+    closeFieldSession();
+  }
+  state.document = applyTracked({ document: state.document, action, policy: "skip", fieldSession: key });
+  fieldSession = { key };
+}
 let statusClearTimer: number | undefined;
 let persistChain: Promise<unknown> = Promise.resolve();
 /** The document as it was when a handle drag started, for `Esc` to put back. */
@@ -233,7 +260,11 @@ function applyTracked(input: {
   now?: Date;
   policy?: CheckpointPolicy;
   label?: string;
+  fieldSession?: string;
 }): PlotDocument {
+  if (fieldSession && input.fieldSession !== fieldSession.key) {
+    closeFieldSession();
+  }
   const next = applyAction({ document: input.document, action: input.action, now: input.now });
   const label = input.label ?? historyLabel(input.action);
   history.checkpoint({
@@ -353,6 +384,11 @@ function render(): void {
   if (!(app instanceof HTMLElement)) {
     return;
   }
+  const restorePanelFocus = keepPanelFocus();
+  if (fieldSession && state.focus !== "titleBlock") {
+    // Leaving Title block mode ends the field's one undo step.
+    closeFieldSession();
+  }
   clearPortaledPopovers();
   stashUnderlayGraphic(app);
   stashScheduleGrid();
@@ -462,6 +498,8 @@ function render(): void {
   bind();
   bindAppFrame();
   clampFlyouts();
+  reattachTextEditor();
+  restorePanelFocus();
 }
 
 function bind(): void {
@@ -1177,12 +1215,7 @@ async function editField(field: string, value: string): Promise<void> {
   }
   const edit: TitleBlockEdit = { field, value } as Extract<TitleBlockEdit, { field: TitleBlockTextField }>;
   window.clearTimeout(fieldSaveTimer);
-  if (state.document) {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "editTitleBlockField", sheetId: state.selectedSheetId, edit },
-    });
-  }
+  typeIntoField(`field:${field}`, { type: "editTitleBlockField", sheetId: state.selectedSheetId, edit });
   fieldSaveTimer = window.setTimeout(() => {
     fieldSaveTimer = undefined;
     void persistOpen("Saved title block");
@@ -1196,13 +1229,10 @@ async function editRevision(row: number, column: string, value: string): Promise
   if (column !== "number" && column !== "date" && column !== "description" && column !== "by") {
     return;
   }
-  state.document = applyTracked({
-    document: state.document,
-    action: {
-      type: "editTitleBlockField",
-      sheetId: state.selectedSheetId,
-      edit: { field: "revision", row, column, value },
-    },
+  typeIntoField(`revision:${row}:${column}`, {
+    type: "editTitleBlockField",
+    sheetId: state.selectedSheetId,
+    edit: { field: "revision", row, column, value },
   });
   window.clearTimeout(fieldSaveTimer);
   fieldSaveTimer = window.setTimeout(() => {
@@ -3023,6 +3053,7 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
 }
 
 async function undoStep(): Promise<void> {
+  closeFieldSession();
   const step = history.undo();
   if (!step) {
     return;
@@ -3037,6 +3068,7 @@ async function undoStep(): Promise<void> {
 }
 
 async function redoStep(): Promise<void> {
+  closeFieldSession();
   const step = history.redo();
   if (!step) {
     return;
@@ -3081,22 +3113,19 @@ function typeAnywhere(event: KeyboardEvent): boolean {
     flipDrawRepeat();
     return true;
   }
-  const tool = TOOL_KEYS[key];
-  if (tool) {
-    resetDrawSession();
-    armDeskTool(state.tool === tool && tool !== "select" ? "select" : tool);
-    return true;
-  }
-  if (key === "n") {
-    document.querySelector<HTMLButtonElement>("[data-add-notes]")?.click();
-    return true;
-  }
-  if (key === MARKER_KEY.toLowerCase()) {
-    document.querySelector<HTMLButtonElement>("[data-place-marker]")?.click();
-    return true;
-  }
+  // Rayon's Command line mode and AutoCAD: a letter never arms a tool by itself.
+  // It opens the command line with that letter in it, more letters build the
+  // name (RO, CO, DIM), and Space or Enter runs the top match. A draw in
+  // progress stays as it is until he runs something else or presses Esc.
   openCommandLine(event.key);
   return true;
+}
+
+/** Enter or F2 on one selected Text box or Callout types into it, as in draw.io. */
+function editSelectedText(): boolean {
+  const items = state.document ? selectionItems(state.document.selection) : [];
+  const only = items.length === 1 && items[0]!.kind === "shape" ? items[0]! : null;
+  return only ? editShapeTextInPlace(only.id) : false;
 }
 
 /** True while a running command shows the Once / Loop toggle on screen. */
@@ -3192,6 +3221,12 @@ function bindSpaceTap(): void {
 }
 
 function bindGlobalKeys(): void {
+  // Leaving a title block field ends its one undo step.
+  document.addEventListener("focusout", (event) => {
+    if (fieldSession && event.target instanceof Element && event.target.closest("[data-field], .tb-commit")) {
+      closeFieldSession();
+    }
+  });
   bindSpaceTap();
   bindDrawRepeat();
   window.addEventListener("resize", () => {
@@ -3329,6 +3364,21 @@ function bindGlobalKeys(): void {
         void groupPick();
       }
       return;
+    }
+    const onControl = event.target instanceof Element && event.target.closest("button, a, [role=button], [role=menuitem], [role=option], summary") !== null;
+    if ((event.key === "Enter" || event.key === "F2") && !onControl && state.tool === "select" && !event.shiftKey && editSelectedText()) {
+      event.preventDefault();
+      return;
+    }
+    // AutoCAD and LibreCAD: Enter with nothing typed repeats the last command, as Space does.
+    if (event.key === "Enter" && !onControl && state.tool === "select" && !event.ctrlKey && !event.metaKey && !event.altKey && state.document && !state.liveViewId) {
+      const last = chromeState().lastCommand;
+      const command = last ? commandById(last) : undefined;
+      if (command) {
+        event.preventDefault();
+        runCommand(command);
+        return;
+      }
     }
     if (event.key === "Enter" && isDrawTool(state.tool)) {
       event.preventDefault();
@@ -3646,6 +3696,19 @@ async function boot(): Promise<void> {
  * moment these are provided, and stay disabled with a reason when they are not.
  */
 function provideSlots(): void {
+  provideShapeTextEditing({
+    find: (shapeId) => {
+      const shape = selectedSheet()?.shapes.find((item) => item.id === shapeId);
+      if (!shape || (shape.geom.kind !== "text" && shape.geom.kind !== "callout")) {
+        return null;
+      }
+      const g = shape.geom;
+      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn }, text: g.text };
+    },
+    commit: (shapeId, text) => {
+      void editShapeText(shapeId, text);
+    },
+  });
   repaintApp.provide(() => {
     render();
   });
@@ -3731,7 +3794,7 @@ function provideSlots(): void {
     }
   });
   // The right panel's fields write through here: one action, one undo step.
-  panelAction.provide((action, done) => {
+  panelAction.provide((action, done, inline) => {
     if (!state.document) {
       return;
     }
@@ -3745,9 +3808,15 @@ function provideSlots(): void {
       void persistOpen(done);
       setStatus(done);
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not make that change", "error");
+      const why = error instanceof Error ? error.message : "Could not make that change";
+      // A number field says why in place and keeps what he typed; others toast.
+      if (inline) {
+        return why;
+      }
+      setStatus(why, "error");
     }
     render();
+    return undefined;
   });
 }
 

@@ -254,6 +254,34 @@
   border-color: var(--error);
 }
 
+/* A Text box's words: the same filled field, three lines tall. */
+.pp-input.pp-text {
+  height: auto;
+  padding: var(--sp-1) 0;
+}
+
+.pp-input.pp-text textarea {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: var(--sp-1) var(--sp-15);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  outline: none;
+  resize: vertical;
+  background: var(--fill);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.pp-input.pp-text textarea:hover {
+  border-color: var(--hairline-strong);
+}
+
+.pp-input.pp-text textarea:focus {
+  border-color: var(--accent);
+}
+
 .pp-unit {
   position: absolute;
   right: var(--sp-15);

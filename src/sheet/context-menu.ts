@@ -8,6 +8,7 @@ import { copySelection, cutSelection, hasClip, pasteClip, zoomToSelection } from
 import type { Point } from "../document/geom.ts";
 import type { PickItem } from "../document/model.ts";
 import { openResizeDialog } from "./desk-tools.ts";
+import { editShapeTextInPlace } from "./text-edit.ts";
 
 /**
  * Rayon's right-click menu on the canvas (live study section 7), in Plot's
@@ -100,6 +101,12 @@ function rowsFor(at: Point | null, deviceId: string | null, pick: readonly PickI
       item("resize-ratio", "Resize everything by ratio…", () => openResizeDialog("ratio")),
     );
     return rows;
+  }
+  const one = pick.length === 1 && pick[0]!.kind === "shape" ? d?.sheet.shapes.find((s) => s.id === pick[0]!.id) : undefined;
+  if (one && (one.geom.kind === "text" || one.geom.kind === "callout")) {
+    // draw.io and Visio: Edit text sits at the top of a text shape's menu.
+    const id = one.id;
+    rows.unshift(item("edit-text", "Edit text", () => editShapeTextInPlace(id), { key: "Enter", icon: "text" }), rule);
   }
   const layers = layerIdsOfPick(pick);
   const locked = d ? layers.some((id) => isLayerLocked(d.sheet.layerStates, id)) : false;

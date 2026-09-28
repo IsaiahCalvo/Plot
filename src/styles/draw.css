@@ -365,6 +365,47 @@
   width: calc(100% * var(--desk-zoom, 1));
 }
 
+/* In-place typing (text-edit.ts): the same box and type as the placed text, so
+   nothing jumps when he starts or stops typing. It grows down as lines are added. */
+.shape-text.is-editing,
+.desk:not([data-tool="select"]) .shape-text.is-editing {
+  pointer-events: auto;
+}
+
+.shape-text.is-editing {
+  overflow: visible;
+  outline: 1px solid var(--select);
+  outline-offset: 1px;
+  cursor: text;
+}
+
+.shape-text-edit {
+  display: block;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  transform: scale(calc(1 / var(--desk-zoom, 1)));
+  transform-origin: top left;
+  width: calc(100% * var(--desk-zoom, 1));
+  appearance: none;
+}
+
+/* The box's own blue outline is the focus mark; no second ring inside it. */
+.shape-text .shape-text-edit:focus,
+.shape-text .shape-text-edit:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 .shape-text.is-selected,
 .shape-text.is-prehover {
   outline: 1px solid var(--select);

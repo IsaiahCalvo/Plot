@@ -14,6 +14,8 @@ export type Command = {
   label: string;
   icon: IconName;
   key?: string | null;
+  /** AutoCAD's typed name, an exact match like the key: RO, CO, PL, DIM. */
+  alias?: string | null;
   /** Extra words that should find it: "rec" finds Rectangle anyway; "pdf" finds Issue. */
   words?: string;
   run: () => void;
@@ -49,6 +51,7 @@ function toolCommands(): Command[] {
     label: TOOL_FACTS[tool].label,
     icon: TOOL_FACTS[tool].icon,
     key: TOOL_FACTS[tool].key ?? TOOL_FACTS[tool].alias ?? null,
+    alias: TOOL_FACTS[tool].alias ?? null,
     words: tool === "cloud" ? "revision markup" : tool === "text" ? "note label" : tool === "rectangle" ? "box rec" : tool === "opening" ? "op door window" : tool === "zone" ? "z room area" : tool === "wall" ? "w partition" : "",
     run: () => armTool.peek()?.(tool),
     enabled: () => armTool.peek() !== null,
@@ -137,7 +140,7 @@ export function searchCommands(query: string, limit = 5): Command[] {
       const key = (command.key ?? "").toLowerCase();
       const words = `${label} ${command.words ?? ""}`.split(/\s+/);
       let score = 0;
-      if (key === q) score = 100;
+      if (key === q || (command.alias ?? "").toLowerCase() === q) score = 100;
       else if (label.startsWith(q)) score = 80 - label.length / 100;
       else if (words.some((word) => word.startsWith(q))) score = 60 - label.length / 100;
       else if (label.includes(q)) score = 40;

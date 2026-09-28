@@ -1,0 +1,8 @@
+W=6 Tab: {"focus":"INPUT:shape-h:3.99","w":"6","undo":"Undo Resize Shape"}
+H=5 Tab: {"focus":"SELECT:Stroke weight:0.015","h":"5","undo":"Undo Resize Shape"}
+X=20+2: {"x":"22","undo":"Undo Move Shape"}
+W=10*0.3: {"w":"3","focus":"INPUT:shape-h:5"}
+X=2' on a Sheet with no Drawing Scale: {"x":"2'","focus":"INPUT:shape-x:2'","err":"This Sheet has no Drawing Scale yet, so feet can't be put on paper. Type paper inches."}
+X=abc Tab: {"x":"abc","focus":"INPUT:shape-x:abc","err":"Plot can't read “abc”. Type inches, a length like 12'6\", or math like 20+2."}
+W=50: {"w":"50","focus":"INPUT:shape-w:50","err":"Shape is too large.","toast":"Shape resized"}
+errors: ["console: Failed to load resource: the server responded with a status of 404 (Not Found)"]

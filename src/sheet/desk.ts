@@ -74,6 +74,7 @@ import { titleBlockCameraPolicy } from "./title-block-camera.ts";
 import { editFrameHtml, titleBlockDimHtml } from "./edit-mode.ts";
 import { layoutDeviceTags } from "./device-tags.ts";
 import { paperTagsFor } from "../document/print-devices.ts";
+import { reattachTextEditor } from "./text-edit.ts";
 export { underlayPaintKey } from "./underlay-paint-key.ts";
 export { stashUnderlayGraphic } from "./desk-underlay.ts";
 
@@ -375,6 +376,8 @@ export function repaintShapeLayers(sheet: Sheet, selection: PlotSelection, root:
   if (text) {
     text.outerHTML = renderTextLayerHtml({ sheet, selection, pxPerIn: PX_PER_IN });
   }
+  // Text being typed rides over to the new layer instead of being thrown away.
+  reattachTextEditor();
 }
 
 export function bindDesk(input: {

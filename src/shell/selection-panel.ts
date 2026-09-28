@@ -6,6 +6,8 @@ import { allSheets, drawingScaleLabel, drawingSizeLabel } from "../document/shee
 import { selectionItems } from "../document/select.ts";
 import { defaultStroke, geomBox, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { selection } from "./contracts.ts";
+import { readFieldLength } from "../document/field-math.ts";
+import { sheetScale } from "../document/wall-scene.ts";
 import { icon } from "./icons.ts";
 import { tileWords } from "../sheet/stencil.ts";
 import { createSlot, type Slot } from "./store.ts";
@@ -29,7 +31,8 @@ import { symbolPanelBody } from "../sheet/symbol-panel.ts";
  */
 
 /** One slot for every edit the grid makes. `done` is the status word on success. */
-export const panelAction: Slot<(action: PlotAction, done: string) => void> = createSlot("panelAction");
+/** A string back means the edit was refused, and says why. */
+export const panelAction: Slot<(action: PlotAction, done: string, inline?: boolean) => string | void> = createSlot("panelAction");
 
 function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -272,8 +275,14 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
   }
   const box = geomBox(shape.geom);
   const who = `data-shape-id-edit="${esc(shape.id)}"`;
+  const textGeom = shape.geom.kind === "text" || shape.geom.kind === "callout" ? shape.geom : null;
+  // Rayon and draw.io show a text object's words in the panel too. It writes on
+  // leaving the field, one undo step, the same as typing on the canvas.
+  const textRow = textGeom
+    ? row("Text", `<label class="pp-input pp-text"><textarea rows="3" spellcheck="true" data-pp-text data-shape-id-edit="${esc(shape.id)}" aria-label="Text" ${canEdit() ? "" : "readonly"}>${esc(textGeom.text)}</textarea></label>`)
+    : "";
   const selectionRows = `
-    ${row("Layer", layerValue(document, shape.layerId))}`;
+    ${row("Layer", layerValue(document, shape.layerId))}${textRow}`;
   const modifyRows = `
     ${row("X,Y", pair(
       { edit: "shape-x", value: num(box.xIn), label: "X", unit: "in", numeric: true, data: who },
@@ -353,6 +362,59 @@ function onFoldClick(event: MouseEvent): void {
   document.querySelectorAll<HTMLElement>(`[data-pp-fold="${key}"]`).forEach((node) => node.setAttribute("aria-expanded", String(open)));
 }
 
+const FOCUSABLE = "input[data-pp-edit]:not([readonly]), select:not([disabled]), textarea[data-pp-text]:not([readonly])";
+
+function panelFields(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>(`[data-selection-section] :is(${FOCUSABLE})`)];
+}
+
+function focusField(index: number): void {
+  const next = panelFields()[index];
+  if (!next) return;
+  next.focus({ preventScroll: true });
+  if (next instanceof HTMLInputElement) next.select();
+}
+
+/**
+ * A full repaint rebuilds the panel. Whatever field has focus, and its caret,
+ * come back afterwards, so a save or a toast never throws him out of a field.
+ * `main.ts` calls this around each paint.
+ */
+export function keepPanelFocus(): () => void {
+  const active = typeof document === "undefined" ? null : document.activeElement;
+  const index = active instanceof HTMLElement ? panelFields().indexOf(active) : -1;
+  if (index < 0) return () => {};
+  const caret = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement ? [active.selectionStart, active.selectionEnd] : null;
+  return () => {
+    const field = panelFields()[index];
+    if (!field || field === document.activeElement) return;
+    field.focus({ preventScroll: true });
+    if (caret && (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) field.setSelectionRange(caret[0] ?? null, caret[1] ?? null);
+  };
+}
+
+/**
+ * Enter and Tab commit here, not on the blur that follows. A refusal keeps
+ * what he typed and keeps him in the field with the reason under it (Survey's
+ * RotationInputField). Tab then goes on to the next field: W, H, and on.
+ */
+function commitByKey(field: HTMLInputElement, step: number | null): void {
+  const fields = panelFields();
+  const index = fields.indexOf(field);
+  const outcome = commitField(field, true);
+  if (outcome === "refused") {
+    focusField(index);
+    return;
+  }
+  if (step === null) {
+    if (field.isConnected) field.blur();
+    else document.querySelector<HTMLElement>("[data-desk]")?.focus({ preventScroll: true });
+    return;
+  }
+  const count = fields.length;
+  focusField(count ? (index + step + count) % count : 0);
+}
+
 function onFieldKey(event: KeyboardEvent): void {
   const field = event.target;
   if (!(field instanceof HTMLInputElement) || !field.dataset.ppEdit) {
@@ -360,11 +422,16 @@ function onFieldKey(event: KeyboardEvent): void {
   }
   if (event.key === "Enter") {
     event.preventDefault();
-    field.blur();
+    commitByKey(field, null);
+  } else if (event.key === "Tab") {
+    event.preventDefault();
+    event.stopPropagation();
+    commitByKey(field, event.shiftKey ? -1 : 1);
   } else if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();
     field.value = field.dataset.ppWas ?? "";
+    field.dataset.ppSent = field.value;
     field.blur();
   }
 }
@@ -373,9 +440,9 @@ function onFieldKey(event: KeyboardEvent): void {
  * A refused edit puts the old value back and says why in words under the row,
  * not only in red: "A Project needs a name, so it is still …".
  */
-function refuse(field: HTMLInputElement, why: string): void {
+function refuse(field: HTMLInputElement, why: string, keepTyped = false): void {
   const was = field.dataset.ppWas ?? "";
-  field.value = was;
+  if (!keepTyped) field.value = was;
   field.classList.add("is-invalid");
   field.setAttribute("aria-invalid", "true");
   const row = field.closest(".pp-row");
@@ -384,7 +451,7 @@ function refuse(field: HTMLInputElement, why: string): void {
   note.className = "pp-error";
   note.id = `pp-error-${field.dataset.ppEdit ?? "field"}`;
   note.setAttribute("role", "alert");
-  note.textContent = was ? `${why}, so it is still “${was}”.` : `${why}.`;
+  note.textContent = keepTyped || !was ? `${why}.` : `${why}, so it is still “${was}”.`;
   row?.after(note);
   field.setAttribute("aria-describedby", note.id);
   const clear = (): void => {
@@ -397,15 +464,24 @@ function refuse(field: HTMLInputElement, why: string): void {
   window.setTimeout(clear, 5000);
 }
 
-function positive(field: HTMLInputElement): number | null {
-  const value = Number(field.value.replace(/in$|"$/i, "").trim());
-  return Number.isFinite(value) && value > 0 && value < 1000 ? value : null;
+/** The Sheet's Drawing Scale, for feet-inches typed into a field. */
+let panelScale: number | null = null;
+
+function reads(field: HTMLInputElement): number | string {
+  const read = readFieldLength(field.value.replace(/\s*in$/i, ""), panelScale);
+  return read.ok ? read.value : read.why;
 }
 
-function finite(field: HTMLInputElement): number | null {
-  const text = field.value.replace(/in$|"$/i, "").trim();
-  const value = Number(text);
-  return text !== "" && Number.isFinite(value) && Math.abs(value) < 1000 ? value : null;
+function positive(field: HTMLInputElement): number | string {
+  const value = reads(field);
+  if (typeof value === "string") return value;
+  return value > 0 && value < 1000 ? value : value <= 0 ? "Type a size above 0 in" : "That is bigger than any Sheet";
+}
+
+function finite(field: HTMLInputElement): number | string {
+  const value = reads(field);
+  if (typeof value === "string") return value;
+  return Math.abs(value) < 1000 ? value : "That is off the Sheet";
 }
 
 function sibling(field: HTMLInputElement, edit: string): HTMLInputElement | null {
@@ -423,14 +499,40 @@ function onFieldChange(event: Event): void {
     onSelectChange(target, send);
     return;
   }
-  if (target instanceof HTMLInputElement && target.dataset.ppEdit) {
-    const action = actionFor(target);
-    if (typeof action === "string") {
-      refuse(target, action);
-    } else if (action) {
-      send(action.action, action.done);
+  if (target instanceof HTMLTextAreaElement && target.dataset.ppText !== undefined) {
+    const sheetId = (document.querySelector("[data-desk]") as HTMLElement | null)?.dataset.sheetId ?? "";
+    const text = target.value.replace(/\s+$/, "");
+    if (text.trim() === "") {
+      target.value = target.defaultValue;
+      return;
     }
+    send({ type: "editShapeText", sheetId, shapeId: target.dataset.shapeIdEdit ?? "", text }, "Updated text");
+    return;
   }
+  if (target instanceof HTMLInputElement && target.dataset.ppEdit) {
+    commitField(target, false);
+  }
+}
+
+/** One field into one action. Enter and Tab keep a refused value to fix; a click away reverts it. */
+function commitField(field: HTMLInputElement, byKey: boolean): "sent" | "refused" | "same" {
+  const send = panelAction.peek();
+  if (!send || field.dataset.ppSent === field.value) return "same";
+  field.dataset.ppSent = field.value;
+  const action = actionFor(field);
+  if (typeof action === "string") {
+    refuse(field, action, byKey);
+    if (byKey) delete field.dataset.ppSent;
+    return "refused";
+  }
+  if (!action) return "same";
+  const refused = send(action.action, action.done, true);
+  if (typeof refused === "string") {
+    refuse(field, refused.replace(/\.$/, ""), byKey);
+    if (byKey) delete field.dataset.ppSent;
+    return "refused";
+  }
+  return "sent";
 }
 
 function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, done: string) => void): void {
@@ -477,17 +579,17 @@ function actionFor(field: HTMLInputElement): Edit | string | null {
     case "device-h": {
       const w = sibling(field, "device-w");
       const h = sibling(field, "device-h");
-      const widthIn = w ? positive(w) : null;
-      const heightIn = h ? positive(h) : null;
-      return widthIn && heightIn
-        ? { action: { type: "resizeDevice", deviceId, widthIn, heightIn }, done: "Device resized" }
-        : "Type a size above 0 in";
+      const widthIn = w ? positive(w) : "Type a size above 0 in";
+      const heightIn = h ? positive(h) : "Type a size above 0 in";
+      if (typeof widthIn === "string") return widthIn;
+      if (typeof heightIn === "string") return heightIn;
+      return { action: { type: "resizeDevice", deviceId, widthIn, heightIn }, done: "Device resized" };
     }
     case "device-x":
     case "device-y": {
       const value = finite(field);
-      if (value === null) {
-        return "Type a number of inches";
+      if (typeof value === "string") {
+        return value;
       }
       const delta = value - Number(was);
       const dxIn = edit === "device-x" ? delta : 0;
@@ -497,8 +599,8 @@ function actionFor(field: HTMLInputElement): Edit | string | null {
     case "shape-x":
     case "shape-y": {
       const value = finite(field);
-      if (value === null) {
-        return "Type a number of inches";
+      if (typeof value === "string") {
+        return value;
       }
       const delta = value - Number(was);
       const dxIn = edit === "shape-x" ? delta : 0;
@@ -511,9 +613,11 @@ function actionFor(field: HTMLInputElement): Edit | string | null {
       const y = sibling(field, "shape-y");
       const w = sibling(field, "shape-w");
       const h = sibling(field, "shape-h");
-      const widthIn = w ? finite(w) : null;
-      const heightIn = h ? finite(h) : null;
-      if (widthIn === null || heightIn === null || widthIn < 0 || heightIn < 0 || widthIn + heightIn === 0) {
+      const widthIn = w ? finite(w) : "Type a size";
+      const heightIn = h ? finite(h) : "Type a size";
+      if (typeof widthIn === "string") return widthIn;
+      if (typeof heightIn === "string") return heightIn;
+      if (widthIn < 0 || heightIn < 0 || widthIn + heightIn === 0) {
         return "Type a size of 0 in or more";
       }
       const box = { xIn: Number(x?.dataset.ppWas ?? 0), yIn: Number(y?.dataset.ppWas ?? 0), widthIn, heightIn };
@@ -567,6 +671,7 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
   installPanelListeners();
   installDimensionPanel();
   rememberDimensionSheet(input.sheet);
+  panelScale = input.sheet ? sheetScale(input.sheet) : null;
   const current = selection.get() ?? input.document.selection;
   const items = current ? selectionItems(current) : [];
   const sheet = input.sheet;
