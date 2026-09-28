@@ -94,12 +94,17 @@ export function cloneSheetForDuplicate(input: {
   buildingFloor: number;
 }): Sheet {
   const clonedNotes = cloneNotes(input.source.notes);
+  // A name he typed comes along; the default one follows the new id, so B2
+  // is not called "Sheet B1".
+  const stock = `Sheet ${input.source.id}`;
+  const own = (value: string): string => (value === stock ? `Sheet ${input.id}` : value);
+  const titleBlock = cloneValue(input.source.titleBlock);
   return {
     id: input.id,
-    name: input.source.name,
+    name: own(input.source.name),
     kind: input.source.kind,
     template: cloneValue(input.source.template),
-    titleBlock: cloneValue(input.source.titleBlock),
+    titleBlock: { ...titleBlock, drawingTitle: own(titleBlock.drawingTitle) },
     viewport: cloneValue(input.source.viewport),
     buildingFloor: input.buildingFloor,
     notes: clonedNotes.notes,
