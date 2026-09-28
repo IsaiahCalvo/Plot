@@ -5,6 +5,8 @@ import { icon } from "./icons.ts";
 import { TOOL_FACTS } from "./tool-labels.ts";
 import { editArgsCardHtml, editModesCardHtml } from "../sheet/edit-bar.ts";
 import { isEditTool } from "../sheet/edit-spec.ts";
+import { renderAnnotateStackHtml } from "./annotate-bar.ts";
+import { isAnnotateTool } from "../sheet/annotate-state.ts";
 
 /**
  * Rayon's command flow, measured: while a command waits, the dock is replaced
@@ -107,6 +109,9 @@ function modesCardHtml(tool: DeskTool, circle: CircleConstruction, arc: ArcConst
 
 /** The three cards that stand in the dock slot while a command runs. Empty for Select. */
 export function renderCommandStackHtml(input: { tool: DeskTool; circle?: CircleConstruction; arc?: ArcConstruction; scaled?: boolean }): string {
+  if (isAnnotateTool(input.tool)) {
+    return renderAnnotateStackHtml({ tool: input.tool, scaled: input.scaled ?? false });
+  }
   const pending = currentDrawSession()?.points.length ?? 0;
   const prompt = commandPrompt(input.tool, pending);
   if (!prompt) {

@@ -172,6 +172,10 @@ export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; 
 /** Spec 5.3 -- the whole set for one Shape, in inches, ready to draw. */
 export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; vertexMode?: boolean }): Handle[] {
   const geom = input.shape.geom;
+  // A Dimension is edited by its offset and its ties, not by a box.
+  if (geom.kind === "dimension") {
+    return [];
+  }
   if (geom.kind === "line" || geom.kind === "arrow") {
     const mid = geom.mid ?? { xIn: (geom.a.xIn + geom.b.xIn) / 2, yIn: (geom.a.yIn + geom.b.yIn) / 2 };
     return [

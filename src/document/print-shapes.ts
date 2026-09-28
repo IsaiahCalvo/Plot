@@ -2,6 +2,7 @@ import { isLayerHidden } from "./layers.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { PathPointIn, PathSegmentIn, PdfPageBuilder } from "./pdf-write.ts";
 import { arcSegments, shapePrintPaths, type PrintPath } from "./print-shape-geometry.ts";
+import { drawDimensions } from "./print-dimensions.ts";
 import {
   SHAPE_TEXT_COLOR,
   SHAPE_TEXT_FILL,
@@ -118,6 +119,7 @@ export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "st
       }
     }
     page.dashIn([]);
+    drawDimensions(page, sheet);
   }
   if (part !== "strokes") {
     for (const shape of shapes) {

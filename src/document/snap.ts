@@ -117,6 +117,10 @@ function collectShape(
   circles: SnapCircle[],
 ): void {
   const geom = shape.geom;
+  // A Dimension states a length; it is not something to draw from or link to.
+  if (geom.kind === "dimension") {
+    return;
+  }
   if (geom.kind === "circle") {
     centers.push({ xIn: geom.cx, yIn: geom.cy });
     circles.push({ cx: geom.cx, cy: geom.cy, r: geom.r });

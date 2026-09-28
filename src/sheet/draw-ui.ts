@@ -35,6 +35,8 @@ import {
 import { hitStrokeUnits } from "./hit.ts";
 import { pageScaleOf } from "../document/scale.ts";
 import { boxPillsSvg, crossSvg, segmentPillsSvg, snapGlyphSvg } from "./canvas-feedback.ts";
+import { svgForDimension } from "./dimension-svg.ts";
+import { annotatePrompt, isAnnotateTool } from "./annotate-state.ts";
 
 export type DrawTool =
   | "line"
@@ -51,7 +53,7 @@ export type DrawTool =
   | "text"
   | "callout"
   | "view";
-export type DeskTool = "select" | "erase" | "trim" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | NewEditTool | DrawTool;
+export type DeskTool = "select" | "erase" | "trim" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | "dimension" | "measure" | NewEditTool | DrawTool;
 
 export const DRAW_TOOLS: readonly DrawTool[] = [
   "line",
@@ -243,6 +245,9 @@ function circleLabel(kind: CircleConstruction): string {
 
 /** The short line Rayon puts in the bar above the dock. */
 export function commandPrompt(tool: DeskTool, pending: number): string {
+  if (isAnnotateTool(tool)) {
+    return annotatePrompt(tool);
+  }
   if (tool === "select") {
     return "";
   }
@@ -605,7 +610,11 @@ export function renderShapeLayerHtml(input: {
   const single = selectionItems(input.selection).length === 1;
   const marks = input.sheet.shapes
     .filter((shape) => !isLayerHidden(input.sheet.layerStates, shape.layerId))
-    .map((shape) => svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, single))
+    .map((shape) =>
+      shape.geom.kind === "dimension"
+        ? svgForDimension({ shape, sheet: input.sheet, selected: selected.has(shape.id), zoom })
+        : svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, single),
+    )
     .join("");
   return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${marks}</svg>`;
 }

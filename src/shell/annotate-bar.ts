@@ -1,0 +1,104 @@
+import { annotate, annotateModes, annotatePrompt, type AnnotateTool } from "../sheet/annotate-state.ts";
+import { chromeState } from "./chrome-state.ts";
+import { icon } from "./icons.ts";
+import { TOOL_FACTS } from "./tool-labels.ts";
+
+/**
+ * The command bar for Dimension and Measure, on the same cards as every other
+ * command (Rayon §4): one argument pill above-left, the mode toggles above-right,
+ * the prompt bar with Done below. Dimension adds Rayon's Single / Chained and
+ * Plot's Linear / Aligned; Measure has Distance / Area and a Keep as text.
+ *
+ * `dimension-ui.ts` binds everything here by its `data-annot-*` names and
+ * repaints the prompt, the pill and the readout between full renders.
+ */
+
+function esc(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+const NOUNS = new Set(["point", "distance", "dimension", "offset", "shape", "done", "text", "first"]);
+
+export function annotatePromptHtml(text: string): string {
+  return text
+    .split(" ")
+    .map((word) => (NOUNS.has(word.toLowerCase().replace(/[^a-z]/g, "")) ? `<b>${esc(word)}</b>` : esc(word)))
+    .join(" ");
+}
+
+/** Rayon draws these toggles as glyphs, 26 px square, with the word in the tooltip. */
+const GLYPHS: Readonly<Record<string, string>> = {
+  single: `<path d="M3 7v10M21 7v10M3 12h18"/>`,
+  chained: `<path d="M2 7v10M12 7v10M22 7v10M2 12h20"/>`,
+  linear: `<path d="M4 21 20 11"/><path d="M4 3v6M20 3v6M4 6h16"/>`,
+  aligned: `<path d="M3 17 15 5"/><path d="M9 21 21 9"/><path d="m3 17 6 4M15 5l6 4"/>`,
+};
+
+function glyph(name: string): string {
+  return `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GLYPHS[name] ?? ""}</svg>`;
+}
+
+function seg(attr: string, label: string, items: readonly [string, string, boolean, string?][]): string {
+  const buttons = items
+    .map(([value, text, on, key]) => {
+      const tipKey = key ? ` data-tip-key="${esc(key)}"` : "";
+      const face = GLYPHS[value] ? glyph(value) : esc(text);
+      const cls = GLYPHS[value] ? "seg-item is-glyph" : "seg-item";
+      return `<button type="button" class="${cls}" ${attr}="${value}" aria-pressed="${on}" aria-label="${esc(text)}" data-tip="${esc(text)}"${tipKey}>${face}</button>`;
+    })
+    .join("");
+  return `<div class="seg" role="group" aria-label="${esc(label)}">${buttons}</div>`;
+}
+
+const RULE = `<span class="seg-rule" aria-hidden="true"></span>`;
+
+function modesHtml(tool: AnnotateTool): string {
+  if (tool === "measure") {
+    const m = annotateModes.measure;
+    return `<div class="command-card command-modes">${seg("data-annot-measure", "Measure", [["distance", "Distance", m === "distance"], ["area", "Area", m === "area"]])}</div>`;
+  }
+  const repeat = chromeState().drawRepeat;
+  return `<div class="command-card command-modes">${seg("data-annot-chain", "Dimensions", [
+    ["single", "Single", annotateModes.chain === "single"],
+    ["chained", "Chained", annotateModes.chain === "chained"],
+  ])}${RULE}${seg("data-annot-orient", "Direction", [
+    ["linear", "Linear", annotateModes.orient === "linear"],
+    ["aligned", "Aligned", annotateModes.orient === "aligned"],
+  ])}${RULE}${seg("data-draw-repeat", "After one Dimension", [
+    ["once", "Once", repeat === "once"],
+    ["loop", "Loop", repeat === "loop"],
+  ])}</div>`;
+}
+
+/** The pill's word for the current step, or null when no number is asked for. */
+export function annotatePillLabel(tool: AnnotateTool): string | null {
+  if (tool !== "dimension" || annotate.chainLine) {
+    return null;
+  }
+  return annotate.step === "end" ? "Distance" : annotate.step === "place" ? "Offset" : null;
+}
+
+function argsHtml(tool: AnnotateTool, scaled: boolean): string {
+  const label = annotatePillLabel(tool);
+  const pill = `<div class="command-card command-args" data-command-fields data-annot-fields ${label ? "" : "hidden"}><label class="arg-pill"><span class="arg-label" data-annot-label>${esc(label ?? "Distance")}</span><input data-annot-value inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="${esc(label ?? "Distance")}" /><span class="arg-unit">${scaled ? "ft/in" : "in"}</span></label></div>`;
+  const note = scaled
+    ? ""
+    : `<div class="command-card annot-note" data-annot-note role="note">${icon("info", 14)}<span>No Drawing Scale, so paper inches</span><button type="button" class="btn-secondary" data-annot-calibrate>Calibrate</button></div>`;
+  return `${pill}${note}`;
+}
+
+/** The whole stack for an annotate tool, in the dock's slot. */
+export function renderAnnotateStackHtml(input: { tool: AnnotateTool; scaled: boolean }): string {
+  const facts = TOOL_FACTS[input.tool];
+  return `
+    <div class="command-stack annot-stack" data-command-stack data-annotate-stack="${input.tool}">
+      <div class="command-cards">${argsHtml(input.tool, input.scaled)}<span class="grow"></span>${modesHtml(input.tool)}</div>
+      <div class="command-bar" data-command-bar role="status" aria-live="polite">
+        <span class="command-mark" aria-hidden="true">${icon(facts.icon)}</span>
+        <span class="command-prompt" data-command-prompt>${annotatePromptHtml(annotatePrompt(input.tool))}</span>
+        <span class="command-readout num" data-command-readout></span>
+        <button type="button" class="btn-secondary" data-annot-keep hidden data-tip="Put this measurement on the Sheet as a Text box">Keep as text</button>
+        <button type="button" class="btn-primary command-done" data-command-done data-tip="Finish" data-tip-key="Space">Done</button>
+      </div>
+    </div>`;
+}

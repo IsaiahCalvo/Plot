@@ -1,0 +1,106 @@
+/* Dimension and Measure (src/sheet/annotate-*.ts, dimension-*.ts).
+   Rayon section 6: dotted extension lines while a dimension is placed, purple
+   squares on tied ends, a blue run and a tinted outline for Measure. */
+
+.desk[data-tool="dimension"],
+.desk[data-tool="measure"] {
+  cursor:
+    url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="31" height="31" viewBox="0 0 31 31"><path d="M0 15.5h12.5M18.5 15.5H31M15.5 0v12.5M15.5 18.5V31" stroke="%23ffffff" stroke-width="3"/><path d="M0 15.5h12.5M18.5 15.5H31M15.5 0v12.5M15.5 18.5V31" stroke="%233b82f6" stroke-width="1"/></svg>')
+      15 15,
+    crosshair;
+}
+
+/* A saved Dimension: its text takes the selection blue with its strokes. */
+.dimension-mark .dim-text {
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  user-select: none;
+}
+
+.desk[data-tool="select"] .dimension-mark:hover .dim-text,
+.dimension-mark.is-prehover .dim-text,
+.dimension-mark.is-selected .dim-text {
+  fill: var(--select);
+}
+
+.dim-link {
+  fill: var(--chrome);
+  stroke: var(--snap-mark);
+  pointer-events: none;
+}
+
+/* While placing: the draft is the drawing, not interface, so it stays ink. */
+.draw-overlay .annot-draft {
+  opacity: 0.85;
+}
+
+.annot-rubber {
+  fill: none;
+  stroke: var(--ink);
+  pointer-events: none;
+}
+
+.annot-run {
+  fill: none;
+  stroke: var(--select);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.annot-area {
+  fill: color-mix(in srgb, var(--select) 10%, transparent);
+  stroke: var(--select);
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* The no-scale note sits in the argument slot, said in words, with the fix beside it. */
+.command-card.annot-note {
+  gap: var(--sp-15);
+  padding-left: var(--sp-2);
+  color: var(--ink-body);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.command-card.annot-note .ic {
+  flex: 0 0 auto;
+  color: var(--ink-muted);
+}
+
+.annot-stack [data-annot-keep][hidden] {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .command-card.annot-note span {
+    white-space: normal;
+    line-height: 1.25;
+  }
+
+  .annot-stack .command-cards {
+    flex-wrap: wrap;
+  }
+}
+
+/* Rayon: the pill a typed number goes into wears the blue border while it waits. */
+.annot-stack [data-annot-fields]:not([hidden]) .arg-pill {
+  border-color: var(--accent);
+  color: var(--ink-body);
+}
+
+.pp .pp-note {
+  margin: 0;
+  padding: 0 var(--sp-3) var(--sp-2);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+
+/* Rayon's mode toggles: glyphs, 26 px square. */
+#app .annot-stack .seg-item.is-glyph {
+  justify-content: center;
+  width: 26px;
+  padding: 0;
+}

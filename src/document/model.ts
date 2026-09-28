@@ -1,5 +1,7 @@
 import { applyEditVerb, type EditVerb } from "./edit-verbs.ts";
 import { validatePlotName } from "./names.ts";
+import { applyDimensionAction, type DimensionAction } from "./dimension-actions.ts";
+import { relinkDimensions } from "./dimension-links.ts";
 import {
   drawingScaleLabel,
   emptyTitleBlock,
@@ -425,7 +427,8 @@ export type PlotAction =
     }
   | { readonly type: "editPatchingField"; readonly deviceId: string; readonly field: PatchingField; readonly value: string }
   | { readonly type: "setPatchingTableStyle"; readonly style: Partial<PatchingTableStyle> }
-  | { readonly type: "issueSet"; readonly scope?: PrintScope };
+  | { readonly type: "issueSet"; readonly scope?: PrintScope }
+  | DimensionAction;
 
 export class PlotDocumentError extends Error {
   readonly name = "PlotDocumentError";
@@ -1315,7 +1318,12 @@ function applyTitleBlockEdit(titleBlock: TitleBlock, edit: TitleBlockEdit): Titl
   }
 }
 
-export function applyAction(input: {
+/** Every edit, then associative Dimensions follow whatever they are tied to. */
+export function applyAction(input: { document: PlotDocument; action: PlotAction; now?: Date }): PlotDocument {
+  return relinkDimensions(input.document, applyActionCore(input));
+}
+
+function applyActionCore(input: {
   document: PlotDocument;
   action: PlotAction;
   now?: Date;
@@ -1885,6 +1893,12 @@ export function applyAction(input: {
       );
       return withDevices(document, devices, input.now);
     }
+    case "drawDimension":
+    case "setDimensionStyle":
+    case "unlinkDimension":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => applyDimensionAction(sheet, action)),
+      }));
     default: {
       const _exhaustive: never = action;
       throw new PlotDocumentError(`Unknown action: ${String(_exhaustive)}`);

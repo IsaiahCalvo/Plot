@@ -23,6 +23,8 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   freehand: { label: "Freehand", icon: "freehand", key: null },
   text: { label: "Text box", icon: "text", key: "T" },
   callout: { label: "Callout", icon: "callout", key: "K" },
+  dimension: { label: "Dimension", icon: "dimension", key: "D" },
+  measure: { label: "Measure", icon: "measure", key: null },
   erase: { label: "Erase", icon: "eraser", key: "E" },
   trim: { label: "Trim", icon: "trim", key: "X" },
   offset: { label: "Offset", icon: "offset", key: "O" },
