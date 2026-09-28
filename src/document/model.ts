@@ -34,6 +34,7 @@ import {
   createUnplacedDeviceOn,
   deleteDeviceOn,
   dropDeviceOn,
+  moveDevicesOn,
   emptyDeviceCatalog,
   isDeviceDeleteMode,
   parseDeviceCatalog,
@@ -368,6 +369,7 @@ export type PlotAction =
   | { readonly type: "eraseAt"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
   | { readonly type: "deleteSelection"; readonly mode?: DeviceDeleteMode }
   | { readonly type: "resizeDevice"; readonly deviceId: string; readonly widthIn: number; readonly heightIn: number }
+  | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number }
   | { readonly type: "resizeBlockOnSheet"; readonly sheetId: string; readonly blockId: string; readonly widthIn: number; readonly heightIn: number }
   | { readonly type: "resizeSheetByRatio"; readonly sheetId: string; readonly ratio: number }
   | { readonly type: "setSheetLayerHidden"; readonly sheetId: string; readonly layerId: string; readonly hidden: boolean }
@@ -1557,6 +1559,13 @@ export function applyAction(input: {
       return eraseAtOn({ document, sheetId: action.sheetId, xIn: action.xIn, yIn: action.yIn, now: input.now });
     case "deleteSelection":
       return deleteSelectionOn({ document, mode: action.mode, now: input.now });
+    case "moveDevices": {
+      const sheet = requireSheet(document, action.sheetId);
+      const devices = wrapSelectError(() =>
+        moveDevicesOn({ devices: document.devices, sheet, deviceIds: action.deviceIds, dxIn: action.dxIn, dyIn: action.dyIn }),
+      );
+      return withDevices(document, devices, input.now);
+    }
     case "resizeDevice":
       return resizeDeviceActionOn({
         document,

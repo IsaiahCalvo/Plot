@@ -204,6 +204,7 @@ const LABELS: Record<string, string | null> = {
   createUnplacedDevice: "Add Unplaced Device",
   deleteDevice: "Delete Device",
   resizeDevice: "Resize Device",
+  moveDevices: "Move Devices",
   resizeBlockOnSheet: "Resize Block on this Sheet",
 
   // Shapes.

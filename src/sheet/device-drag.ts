@@ -1,0 +1,125 @@
+import type { PlotSelection } from "../document/model.ts";
+import { selectedDeviceIds } from "../document/select.ts";
+import { PX_PER_IN } from "./camera.ts";
+
+/**
+ * Rayon moves whatever you press on and drag, no Move command needed. A placed
+ * Device does the same here: press, drag past a few pixels, release. A press
+ * on a Device that is part of the selection carries every selected Device with
+ * it. Until the drag starts nothing is stopped, so a plain click still picks.
+ *
+ * During the drag the marks slide by a CSS transform; the document is written
+ * once, on release, as one undo step.
+ */
+
+const START_PX = 4;
+
+export function bindDeviceDrag(input: {
+  viewport: HTMLElement;
+  selection: PlotSelection | null;
+  sheetId: string;
+  zoom: () => number;
+  enabled: () => boolean;
+  onMoveDevices?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => void;
+}): () => void {
+  let press: { pointerId: number; x: number; y: number; ids: string[]; live: boolean } | null = null;
+
+  const marks = (ids: readonly string[]): HTMLElement[] =>
+    ids.flatMap((id) => [...input.viewport.querySelectorAll<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(id)}"]`)]);
+
+  const offsetIn = (event: PointerEvent): { dxIn: number; dyIn: number } => {
+    const scale = PX_PER_IN * Math.max(input.zoom(), 0.01);
+    return { dxIn: (event.clientX - press!.x) / scale, dyIn: (event.clientY - press!.y) / scale };
+  };
+
+  const paint = (dxIn: number, dyIn: number): void => {
+    for (const mark of marks(press?.ids ?? [])) {
+      mark.style.transform = dxIn || dyIn ? `translate(${dxIn * PX_PER_IN}px, ${dyIn * PX_PER_IN}px)` : "";
+      mark.classList.toggle("is-dragging", Boolean(dxIn || dyIn));
+    }
+  };
+
+  const onMove = (event: PointerEvent): void => {
+    if (!press || event.pointerId !== press.pointerId) {
+      return;
+    }
+    if (!press.live && Math.hypot(event.clientX - press.x, event.clientY - press.y) < START_PX) {
+      return;
+    }
+    press.live = true;
+    event.preventDefault();
+    const { dxIn, dyIn } = offsetIn(event);
+    paint(dxIn, dyIn);
+  };
+
+  const onUp = (event: PointerEvent): void => {
+    if (!press || event.pointerId !== press.pointerId) {
+      return;
+    }
+    const done = press;
+    const { dxIn, dyIn } = offsetIn(event);
+    detach();
+    press = null;
+    if (!done.live) {
+      return;
+    }
+    // The click that follows a drag would pick again; the release already did.
+    window.addEventListener("click", swallowClick, { capture: true, once: true });
+    window.setTimeout(() => window.removeEventListener("click", swallowClick, { capture: true }), 60);
+    input.onMoveDevices?.(done.ids, dxIn, dyIn);
+  };
+
+  const onCancel = (): void => {
+    paint(0, 0);
+    detach();
+    press = null;
+  };
+
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key === "Escape" && press?.live) {
+      event.preventDefault();
+      event.stopPropagation();
+      onCancel();
+    }
+  };
+
+  const attach = (): void => {
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    window.addEventListener("keydown", onKey, true);
+  };
+
+  const detach = (): void => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onCancel);
+    window.removeEventListener("keydown", onKey, true);
+  };
+
+  const onDown = (event: PointerEvent): void => {
+    if (event.button !== 0 || event.shiftKey || !input.enabled()) {
+      return;
+    }
+    const hit = event.target instanceof Element ? event.target.closest<HTMLElement>(".device-mark[data-device-id]") : null;
+    const id = hit?.dataset.deviceId;
+    if (!id) {
+      return;
+    }
+    const picked = input.selection ? selectedDeviceIds(input.selection) : [];
+    const ids = picked.includes(id) ? picked : [id];
+    press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, ids, live: false };
+    attach();
+  };
+
+  input.viewport.addEventListener("pointerdown", onDown, true);
+  return () => {
+    input.viewport.removeEventListener("pointerdown", onDown, true);
+    detach();
+  };
+}
+
+function swallowClick(event: MouseEvent): void {
+  event.preventDefault();
+  event.stopPropagation();
+}

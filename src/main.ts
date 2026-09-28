@@ -801,6 +801,9 @@ function bind(): void {
       onResizeDevice: (deviceId, widthIn, heightIn) => {
         void resizeDevice(deviceId, widthIn, heightIn);
       },
+      onMoveDevices: (deviceIds, dxIn, dyIn) => {
+        void moveDevices(deviceIds, dxIn, dyIn);
+      },
       onResizeBlock: (deviceId, widthIn, heightIn) => {
         void resizeBlock(deviceId, widthIn, heightIn);
       },
@@ -2445,6 +2448,29 @@ function selectAllOnSheet(): void {
     }
   }
   void selectItems(items);
+}
+
+/** A drag on placed Devices: one write, one undo step, and they stay picked. */
+async function moveDevices(deviceIds: readonly string[], dxIn: number, dyIn: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId || deviceIds.length === 0) {
+    return;
+  }
+  try {
+    state.document = applyTracked({
+      document: state.document,
+      action: { type: "moveDevices", sheetId: state.selectedSheetId, deviceIds, dxIn, dyIn },
+    });
+    state.document = applyTracked({
+      document: state.document,
+      action: { type: "selectItems", sheetId: state.selectedSheetId, items: deviceIds.map((id) => ({ kind: "device" as const, id })) },
+    });
+    syncSelectedDevice();
+    await persistOpen("Saved");
+    setStatus(deviceIds.length === 1 ? "Moved the Device" : `Moved ${deviceIds.length} Devices`);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not move that", "error");
+  }
+  render();
 }
 
 async function selectItems(items: readonly PickItem[]): Promise<void> {

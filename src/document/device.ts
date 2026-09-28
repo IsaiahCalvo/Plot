@@ -359,6 +359,33 @@ export function requireViewportPoint(sheet: Sheet, xIn: number, yIn: number): { 
   return { xIn, yIn };
 }
 
+/**
+ * Slide placed Devices on one Sheet by the same offset. Each stays inside the
+ * Viewport: a drag past the frame edge stops the Device on the edge.
+ */
+export function moveDevicesOn(input: {
+  devices: readonly Device[];
+  sheet: Sheet;
+  deviceIds: readonly string[];
+  dxIn: number;
+  dyIn: number;
+}): Device[] {
+  if (!Number.isFinite(input.dxIn) || !Number.isFinite(input.dyIn)) {
+    throw new Error("Move the Devices by a real distance");
+  }
+  const box = viewportBoxInches(input.sheet);
+  const moving = new Set(input.deviceIds);
+  return input.devices.map((device) => {
+    const place = device.placement;
+    if (!moving.has(device.id) || place.kind !== "placed" || place.sheetId !== input.sheet.id) {
+      return device;
+    }
+    const xIn = Math.min(box.w, Math.max(0, place.xIn + input.dxIn));
+    const yIn = Math.min(box.h, Math.max(0, place.yIn + input.dyIn));
+    return { ...device, placement: { ...place, xIn, yIn } };
+  });
+}
+
 function newDeviceId(): string {
   return crypto.randomUUID();
 }

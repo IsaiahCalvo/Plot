@@ -28,6 +28,7 @@ import {
 } from "../shell/contracts.ts";
 import { drawingScaleForSheet, pageScaleOf } from "../document/scale.ts";
 import { parseTypedLength } from "./canvas-feedback.ts";
+import { bindDeviceDrag } from "./device-drag.ts";
 import { calibrate, clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
 import { bindDrawGestures, bindShapeEditing, bindUnderlay, commitModifyNumber, resetModifyPick, resetOffsetPick, type EditPolicy } from "./desk-tools.ts";
@@ -425,6 +426,7 @@ export function bindDesk(input: {
   onDropShape?: (xIn: number, yIn: number) => void;
   onGroup?: () => void;
   onUngroup?: () => void;
+  onMoveDevices?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => void;
   onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number) => void;
   onResizeBlock?: (blockId: string, widthIn: number, heightIn: number) => void;
   onResizeRatio?: (ratio: number) => void;
@@ -1212,6 +1214,14 @@ export function bindDesk(input: {
         overlay: drawOverlay,
         onDraw: input.onDraw,
         onReleaseTool: input.onReleaseTool,
+      }),
+      bindDeviceDrag({
+        viewport,
+        selection: input.document?.selection ?? null,
+        sheetId: sheet.id,
+        zoom: () => camera.zoom,
+        enabled: () => (input.tool ?? "select") === "select" && !input.pendingBlockId && !input.pendingMarkerNoteId,
+        onMoveDevices: input.onMoveDevices,
       }),
       bindShapeEditing({
         viewport,
