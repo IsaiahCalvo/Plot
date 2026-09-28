@@ -33,10 +33,12 @@ export type GridView = {
   readonly cells: readonly (readonly string[])[];
 };
 
-const TAG: GridColumn = { key: "tag", title: "Tag", readOnly: false, width: 96 };
-const TYPE: GridColumn = { key: "type", title: "Type", readOnly: false, width: 150 };
-const SHEET: GridColumn = { key: "sheet", title: "Sheet", readOnly: true, width: 72 };
-const LOCATION: GridColumn = { key: "location", title: "Location", readOnly: false, width: 140 };
+// Sized so a Camera or Door Schedule fits the 792px card without scrolling
+// sideways; full width gives Description the rest.
+const TAG: GridColumn = { key: "tag", title: "Tag", readOnly: false, width: 88 };
+const TYPE: GridColumn = { key: "type", title: "Type", readOnly: false, width: 120 };
+const SHEET: GridColumn = { key: "sheet", title: "Sheet", readOnly: true, width: 64 };
+const LOCATION: GridColumn = { key: "location", title: "Location", readOnly: false, width: 116 };
 
 /**
  * Isaiah's Excel columns (workflow audit 13). Location is the room, typed or
@@ -47,19 +49,19 @@ const CAMERA_COLUMNS: readonly GridColumn[] = [
   TYPE,
   SHEET,
   LOCATION,
-  { key: "model", title: "Model", readOnly: false, width: 120 },
-  { key: "mountHeight", title: "Mount height", readOnly: false, width: 104 },
-  { key: "description", title: "Description", readOnly: false, width: 260 },
+  { key: "model", title: "Model", readOnly: false, width: 92 },
+  { key: "mountHeight", title: "Mount height", readOnly: false, width: 110 },
+  { key: "description", title: "Description", readOnly: false, width: 132 },
 ];
 
 const DOOR_COLUMNS: readonly GridColumn[] = [
   TAG,
   TYPE,
   SHEET,
-  { key: "door", title: "Door", readOnly: false, width: 80 },
-  { key: "hardware", title: "Hardware", readOnly: false, width: 150 },
+  { key: "door", title: "Door", readOnly: false, width: 72 },
+  { key: "hardware", title: "Hardware", readOnly: false, width: 110 },
   LOCATION,
-  { key: "description", title: "Description", readOnly: false, width: 240 },
+  { key: "description", title: "Description", readOnly: false, width: 152 },
 ];
 
 const PATCHING_COLUMNS: readonly GridColumn[] = [

@@ -162,9 +162,12 @@ export function readXlsxSheet(bytes: Uint8Array): string[][] {
   const shared = sharedName ? sharedStringsOf(strFromU8(files[sharedName] ?? new Uint8Array())) : [];
   const sheet = strFromU8(files[sheetName] ?? new Uint8Array());
   const rows: string[][] = [];
-  for (const rowMatch of sheet.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+  // Excel and openpyxl write a blank styled cell, or an empty row, as a
+  // self-closing tag (`<c r="B2" s="1"/>`). Reading those as open tags ran
+  // the blank into the next cell and shifted the whole row one column left.
+  for (const rowMatch of sheet.matchAll(/<row\b(?:[^>]*?\/>|[^>]*>([\s\S]*?)<\/row>)/g)) {
     const cells: string[] = [];
-    for (const cellMatch of (rowMatch[1] ?? "").matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>/g)) {
+    for (const cellMatch of (rowMatch[1] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
       const attrs = cellMatch[1] ?? "";
       const ref = /r="([A-Z]+\d+)"/i.exec(attrs)?.[1] ?? "";
       const index = colIndex(ref);

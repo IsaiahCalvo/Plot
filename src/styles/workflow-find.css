@@ -28,17 +28,25 @@
   color: var(--ink-muted);
 }
 
-.find-input {
+.find-pop .find-input,
+.find-pop .find-input:focus {
   flex: 1 1 auto;
+  width: auto;
   min-width: 0;
   height: var(--h-control);
   margin: 0;
   padding: 0;
   border: 0;
+  border-radius: 0;
   background: transparent;
   color: var(--ink);
   font: inherit;
   outline: none;
+  box-shadow: none;
+}
+
+.find-field:focus-within {
+  color: var(--accent);
 }
 
 .find-input::placeholder {
@@ -149,6 +157,7 @@
 
 .dc-head h2 {
   margin: 0;
+  color: var(--ink-strong);
   font: var(--weight-strong) var(--text-lg) / var(--lh-lg) var(--font-ui);
 }
 

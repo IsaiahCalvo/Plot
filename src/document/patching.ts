@@ -139,8 +139,13 @@ export type PatchingCopyRow = {
   readonly location?: string;
 };
 
-/** `location` is absent when the file has no Location column. */
+/**
+ * `location` is absent when the file has no Location column; `missing` names
+ * the other columns the file lacks. A column that is not in the file changes
+ * nothing: a short sheet with only Tag and IP must not blank every switch.
+ */
 export type PatchingExcelRow = {
+  readonly missing?: readonly PatchingField[];
   readonly tag: string;
   readonly description: string;
   readonly location?: string;
@@ -501,6 +506,7 @@ export function parsePatchingRows(rows: readonly PatchingExcelRow[]): PatchingEx
     }
 
     parsed.push({
+      ...(row.missing && row.missing.length > 0 ? { missing: row.missing } : {}),
       tag,
       description: row.description,
       ...(row.location === undefined ? {} : { location: row.location.trim() }),
@@ -534,8 +540,14 @@ export function parsePatchingTable(rows: readonly (readonly string[])[]): Patchi
   }
   const parsed: PatchingExcelRow[] = [];
   const locationAt = headerIndex(headers, "Location");
+  const FIELD_HEADERS: { readonly [Field in PatchingField]: string } = {
+    description: "Description", switch: "Switch", switchPort: "Switch port", patchPanelPort: "Patch-panel port",
+    vlan: "VLAN", ip: "IP", subnetMask: "Subnet mask", gateway: "Gateway", mac: "MAC",
+  };
+  const missing = PATCHING_FIELDS.filter((field) => headerIndex(headers, FIELD_HEADERS[field]) < 0);
   for (const cells of rows.slice(1)) {
     parsed.push({
+      ...(missing.length > 0 ? { missing } : {}),
       tag: cellOf(cells, tagAt),
       description: cellOf(cells, headerIndex(headers, "Description")),
       ...(locationAt >= 0 ? { location: cellOf(cells, locationAt) } : {}),
@@ -792,6 +804,7 @@ export function applyPatchingExcelOn(input: {
       return null;
     };
     for (const field of PATCHING_FIELDS) {
+      if (row.missing?.includes(field)) continue;
       const taken = pick(field, fieldValue(base, field), fieldValue(mine, field), fieldValue(row, field));
       if (taken !== null) next = withField(next, field, taken);
     }

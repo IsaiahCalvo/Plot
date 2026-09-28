@@ -97,6 +97,7 @@ import { installDeviceCard, showNoteCard, withoutPhoneSchedule } from "./sheet/d
 import { revealDevice } from "./sheet/schedule-link.ts";
 import { linkScheduleRow } from "./sheet/schedule-grid.ts";
 import { zoomToSelection } from "./sheet/edit-clipboard.ts";
+import { roomsForBlankLocations } from "./sheet/room-labels.ts";
 import { importSummary, type ImportReport } from "./document/excel-import.ts";
 import { applyScheduleExcelOn } from "./document/schedule.ts";
 import { applyPatchingExcelOn } from "./document/patching.ts";
@@ -1216,6 +1217,9 @@ function bind(): void {
       onImportXlsx: (file) => {
         void importScheduleXlsx(file);
       },
+      onFillRooms: () => {
+        void fillRoomsFromPlan(false);
+      },
     });
   }
   mountScheduleGrid({
@@ -1833,6 +1837,43 @@ async function openSchedule(kind: OpenScheduleKind): Promise<void> {
     setStatus(error instanceof Error ? error.message : "Could not open that Schedule", "error");
   }
   render();
+  void fillRoomsFromPlan(true);
+}
+
+/**
+ * Location is the room (workflow audit 13). Blank Locations take the nearest
+ * room label on the Underlay PDF: once by itself the first time a Project's
+ * Schedule opens, and again whenever he asks from the card's menu. One undo
+ * step, and every cell stays his to type over.
+ */
+async function fillRoomsFromPlan(auto: boolean): Promise<void> {
+  const project = state.document?.project.id ?? "";
+  const key = `plot.roomsFilled:${project}`;
+  try {
+    if (auto && localStorage.getItem(key) === "1") return;
+  } catch {
+    // No storage: fill each time it opens; blank cells only, so nothing is lost.
+  }
+  if (!state.document) return;
+  const found = await roomsForBlankLocations(state.document);
+  try {
+    localStorage.setItem(key, "1");
+  } catch {
+    // As above.
+  }
+  if (!state.document || found.length === 0) {
+    if (!auto) setStatus("No blank Location has a room label near it on the plan");
+    if (!auto) render();
+    return;
+  }
+  state.document = commitGridEdits({
+    document: state.document,
+    history,
+    actions: found.map((item) => ({ type: "editScheduleField" as const, deviceId: item.deviceId, field: "location" as const, value: item.room })),
+  });
+  setStatus(`Filled ${found.length} Location${found.length === 1 ? "" : "s"} from room names on the plan. Ctrl+Z takes them back.`);
+  render();
+  void persistOpen("Saved Schedule");
 }
 
 function patchingSheetIds(): string[] {

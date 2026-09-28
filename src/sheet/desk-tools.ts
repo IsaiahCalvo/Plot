@@ -583,7 +583,10 @@ export function bindUnderlay(input: {
     // A finger is not a mouse: on touch, a tap picks the nearest Device within
     // 22 px (a 44 px target), however small the Device is drawn.
     // It picks on release, so a finger that lands near a Device can still pan.
-    const tapped = (input.tool ?? "select") === "select" && isTouchPress(event) ? nearestDeviceMark(event.clientX, event.clientY, 22) : null;
+    // A finger on a Marker's own glyph means the Marker: it opens its note
+    // (workflow audit 9), even with a Device close by.
+    const onMarker = event.target instanceof Element && event.target.closest("[data-marker-id]") !== null;
+    const tapped = !onMarker && (input.tool ?? "select") === "select" && isTouchPress(event) ? nearestDeviceMark(event.clientX, event.clientY, 22) : null;
     if (tapped?.dataset.deviceId) {
       const id = tapped.dataset.deviceId;
       const start = { x: event.clientX, y: event.clientY, at: performance.now(), pointerId: event.pointerId };

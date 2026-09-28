@@ -72,6 +72,7 @@ function scheduleHeadHtml(input: {
   const more = [
     { attr: "data-copy-schedule", label: "Copy as text" },
     { attr: "data-paste-schedule", label: "Paste from Excel…" },
+    { attr: "data-fill-rooms", label: "Fill Locations from the plan" },
     ...input.extra,
   ]
     .map((item) => `<button type="button" class="sc-menu-item" role="menuitem" ${item.attr}>${escapeAttr(item.label)}</button>`)
@@ -310,7 +311,11 @@ export function bindScheduleView(input: {
   onCopy: () => void;
   onPaste: () => void;
   onImportXlsx: (file: File) => void;
+  onFillRooms?: () => void;
 }): void {
+  input.root.querySelector("[data-fill-rooms]")?.addEventListener("click", () => {
+    input.onFillRooms?.();
+  });
   input.root.querySelectorAll<HTMLButtonElement>("[data-open-schedule]").forEach((button) => {
     button.addEventListener("click", () => {
       const kind = button.dataset.openSchedule;

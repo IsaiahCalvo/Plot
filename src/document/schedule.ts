@@ -88,6 +88,8 @@ export type ScheduleCopies = {
 
 /** A field left out means that column is not in the file: it changes nothing. */
 export type ScheduleExcelRow = {
+  /** Columns the file lacks; they change nothing. */
+  readonly missing?: readonly ScheduleField[];
   readonly tag: string;
   readonly type: string;
   readonly sheet: string;
@@ -335,6 +337,7 @@ function baseValueOf(base: ScheduleCopyRow, field: ScheduleField): string {
 
 /** The file's value for a field, or null when the file has no such column. */
 function excelValueOf(row: ScheduleExcelRow, field: ScheduleField): string | null {
+  if (row.missing?.includes(field)) return null;
   if (field === "type") return row.type;
   if (field === "description") return row.description;
   const value = row[field];
@@ -399,7 +402,8 @@ export function parseScheduleRows(rows: readonly ScheduleExcelRow[]): ScheduleEx
         extra[key] = value.trim();
       }
     }
-    parsed.push({ ...extra, tag, type: row.type.trim(), sheet: row.sheet.trim(), description: row.description });
+    const missing = row.missing && row.missing.length > 0 ? { missing: row.missing } : {};
+    parsed.push({ ...missing, ...extra, tag, type: row.type.trim(), sheet: row.sheet.trim(), description: row.description });
   }
   return parsed;
 }
@@ -599,6 +603,7 @@ export function parseScheduleTable(rows: readonly (readonly string[])[]): Schedu
     }
     parsed.push({
       ...extra,
+      ...(descriptionAt < 0 ? { missing: ["description" as const] } : {}),
       tag: cells[tagAt] ?? "",
       type: typeAt >= 0 ? (cells[typeAt] ?? "") : "",
       sheet: sheetAt >= 0 ? (cells[sheetAt] ?? "") : "",

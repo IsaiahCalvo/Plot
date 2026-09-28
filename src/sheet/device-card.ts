@@ -3,6 +3,7 @@ import type { PlotSelection } from "../document/notes.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { deviceField, findBlock, isIpDevice, type Device } from "../document/device.ts";
 import { breakpointFor } from "../shell/layout.ts";
+import { tileWords } from "./stencil.ts";
 import { selection as selectionStore } from "../shell/contracts.ts";
 
 /**
@@ -37,7 +38,8 @@ export function deviceCardHtml(document: PlotDocument, device: Device): string {
   const block = findBlock(document.stencil, device.blockId);
   const sheet = device.placement.kind === "placed" ? device.placement.sheetId : "Unplaced";
   const room = deviceField(device, "location");
-  const sub = [block?.name, sheet, room].filter(Boolean).join(" · ");
+  const kind = block ? `${tileWords(document, block).name} (${block.name})` : "";
+  const sub = [kind, sheet, room].filter(Boolean).join(" · ");
   const category = block?.categoryId ?? "";
   const facts = [
     category === "cameras" ? fact("Model", deviceField(device, "model")) + fact("Mount height", deviceField(device, "mountHeight")) : "",
