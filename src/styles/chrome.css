@@ -786,7 +786,7 @@ button:disabled,
 .popover.dock-menu {
   top: auto;
   bottom: calc(100% + 11px);
-  left: 0;
+  left: var(--flyout-shift, 0);
   min-width: 160px;
   width: max-content;
 }
@@ -2108,40 +2108,47 @@ button:disabled,
   display: none;
 }
 
-.is-narrow .dock {
+.is-narrow .dock,
+.dock.is-fold {
   min-width: 0;
   height: var(--h-bar);
   padding: var(--sp-05) 5px;
 }
 
-.is-narrow .dock-grid:not(.is-single) {
+.is-narrow .dock-grid:not(.is-single),
+.dock.is-fold .dock-grid:not(.is-single) {
   display: none;
 }
 
-.is-narrow .dock-lead {
+.is-narrow .dock-lead,
+.dock.is-fold .dock-lead {
   display: flex;
   align-items: center;
 }
 
-.is-narrow .dock-grid.is-single {
+.is-narrow .dock-grid.is-single,
+.dock.is-fold .dock-grid.is-single {
   grid-template-columns: repeat(2, var(--h-control));
   grid-template-rows: var(--h-control);
   align-self: center;
 }
 
-.is-narrow .dock-sep {
+.is-narrow .dock-sep,
+.dock.is-fold .dock-sep {
   flex: 0 0 8px;
   min-width: 8px;
   padding-block: var(--sp-1);
 }
 
 .is-narrow #app .dock-caret,
-#app .is-narrow .dock-caret {
+#app .is-narrow .dock-caret,
+#app .dock.is-fold .dock-caret {
   height: var(--h-control);
   align-self: center;
 }
 
-.is-narrow .dock-menu-anchor {
+.is-narrow .dock-menu-anchor,
+.dock.is-fold .dock-menu-anchor {
   align-items: center;
 }
 

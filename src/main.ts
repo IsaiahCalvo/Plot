@@ -90,6 +90,7 @@ import { bindEditKeys } from "./sheet/edit-keys.ts";
 import { bindCanvasMenu } from "./sheet/context-menu-bind.ts";
 import { bindMinimap } from "./sheet/minimap.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
+import { installDockFit } from "./shell/dock-fit.ts";
 import {
   bindPrintDialog,
   printPromptFrom,
@@ -3706,4 +3707,5 @@ function provideSlots(): void {
 
 provideSlots();
 bindGlobalKeys();
+installDockFit();
 void boot();

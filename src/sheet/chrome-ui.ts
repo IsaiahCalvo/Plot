@@ -292,7 +292,10 @@ export function clampFlyouts(root: ParentNode = document): void {
     popover.style.removeProperty("transform");
     popover.style.setProperty("--flyout-shift", "0px");
     const box = popover.getBoundingClientRect();
-    const overRight = box.right - (window.innerWidth - margin);
+    // A menu over the canvas stops at the properties panel, not the window.
+    const props = popover.closest(".props-panel") ? null : document.querySelector(".props-panel");
+    const propsLeft = props instanceof HTMLElement && props.offsetWidth > 0 ? props.getBoundingClientRect().left : window.innerWidth;
+    const overRight = box.right - (Math.min(window.innerWidth, propsLeft) - margin);
     if (overRight > 0) {
       popover.style.setProperty("--flyout-shift", `${-Math.ceil(overRight)}px`);
     }
