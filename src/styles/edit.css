@@ -1,0 +1,206 @@
+/* Edit commands, the canvas right-click menu and the minimap
+   (src/sheet/edit-*.ts, context-menu.ts, minimap.ts). Rayon's numbers from
+   docs/research/rayon-live-study.md sections 4 and 6. */
+
+/* The pill he is typing into, even before the field has focus. */
+.arg-pill.is-active {
+  border-color: var(--accent);
+  color: var(--ink-body);
+}
+
+.edit-args .arg-pill {
+  width: 116px;
+}
+
+.edit-args .arg-pill:first-child {
+  width: 143px;
+}
+
+#app .seg-icon {
+  justify-content: center;
+  width: 26px;
+  padding: 0;
+}
+
+/* Rubber band and ghost: interface, not drawing. */
+.edit-overlay {
+  z-index: 8;
+}
+
+.edit-band {
+  fill: none;
+  stroke: var(--select);
+}
+
+.edit-ghost {
+  fill: none;
+  stroke: var(--select);
+  opacity: 0.7;
+}
+
+.edit-ghost rect,
+.edit-ghost circle {
+  fill: none;
+}
+
+.edit-marquee {
+  fill: color-mix(in srgb, var(--accent) 4%, transparent);
+  stroke: color-mix(in srgb, var(--accent) 45%, white);
+}
+
+/* --- right-click menu: 180 wide, radius 11, padding 4, 28px rows ---------- */
+
+.canvas-menu {
+  position: fixed;
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 180px;
+  padding: 4px;
+  border-radius: 11px;
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font: 400 12px/16px var(--font-ui);
+  letter-spacing: 0.1px;
+  animation: canvas-menu-in 75ms ease-in-out;
+}
+
+@keyframes canvas-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-menu {
+    animation: none;
+  }
+}
+
+.canvas-menu .menu-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+  transition: none;
+}
+
+.canvas-menu .menu-item:hover:not(:disabled),
+.canvas-menu .menu-item:focus-visible,
+.canvas-menu .menu-item[aria-expanded="true"] {
+  background: var(--fill);
+  outline: none;
+}
+
+.canvas-menu .menu-item:disabled {
+  opacity: 0.4;
+}
+
+.canvas-menu .menu-item span {
+  flex: 1 1 auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.canvas-menu .menu-item .ic {
+  flex: 0 0 auto;
+  color: var(--ink-body);
+}
+
+.canvas-menu [data-canvas-sub] .ic {
+  color: var(--ink-muted);
+  transform: rotate(-90deg);
+}
+
+.canvas-menu kbd {
+  flex: 0 0 auto;
+  color: #999999;
+  font-family: var(--font-mono, "Geist Mono", monospace);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+
+.canvas-menu .menu-rule {
+  height: 1px;
+  margin: 2px 6px;
+  background: var(--hairline);
+}
+
+.canvas-menu .submenu {
+  position: absolute;
+  left: calc(100% + 2px);
+}
+
+/* --- minimap: 180 x 120, top-right, 8px inset, radius 9 --------------- */
+
+.minimap {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 300;
+  width: 180px;
+  height: 120px;
+  border-radius: 9px;
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.minimap svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.minimap .mm-paper {
+  fill: var(--fill);
+  stroke: var(--hairline-strong, #d4d4d4);
+}
+
+.minimap .mm-thing {
+  fill: #d4d4d4;
+}
+
+.minimap .mm-view {
+  fill: none;
+  stroke: var(--accent);
+}
+
+.is-phone .minimap {
+  display: none;
+}
+
+/* The pointer readout steps down under the minimap instead of sitting on it. */
+.has-minimap > .canvas-readout {
+  top: 136px;
+}
+
+/* The Align row in the right panel: six 24px icon toggles fit the 152px value column. */
+.pp-align {
+  gap: 0;
+}
+
+#app .pp-align .seg-item {
+  width: 25px;
+  padding: 0;
+  justify-content: center;
+}
+
+#app .pp-align .seg-item:hover {
+  background: var(--chrome);
+}

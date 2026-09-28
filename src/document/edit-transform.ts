@@ -1,0 +1,149 @@
+import { dropDeviceOn, type Device, type Stencil } from "./device.ts";
+import type { Point } from "./geom.ts";
+import { geomBox, mirrorShapeAbout, rotateShapeAbout, scaleShapeAbout, translateShape, type Shape } from "./shapes.ts";
+import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { newShapeId, type EditPicks } from "./edit-shared.ts";
+
+/**
+ * Move, Copy, Rotate, Scale, Mirror, Array and Polar array on a whole pick:
+ * Shapes and Devices together, the way Rayon runs them on a selection. A
+ * Device is a symbol with a drop point, so it travels with the pick but keeps
+ * its own size and stays upright. A copied Device is a new Device with the
+ * next tag in its Series, as a drop from the Stencil would be.
+ */
+
+export type Placement = { readonly shape: (shape: Shape) => Shape; readonly point: (point: Point) => Point };
+
+export type EditResult = { readonly sheet: Sheet; readonly devices: Device[]; readonly picked: { shapes: string[]; devices: string[] } };
+
+export function translation(dxIn: number, dyIn: number): Placement {
+  return { shape: (shape) => translateShape(shape, dxIn, dyIn), point: (p) => ({ xIn: p.xIn + dxIn, yIn: p.yIn + dyIn }) };
+}
+
+/** Model degrees: positive turns clockwise on the page, as `rotateShapeAbout` does. */
+export function rotation(deg: number, centre: Point): Placement {
+  const rad = (deg * Math.PI) / 180;
+  const turn = (p: Point): Point => ({
+    xIn: centre.xIn + (p.xIn - centre.xIn) * Math.cos(rad) - (p.yIn - centre.yIn) * Math.sin(rad),
+    yIn: centre.yIn + (p.xIn - centre.xIn) * Math.sin(rad) + (p.yIn - centre.yIn) * Math.cos(rad),
+  });
+  return { shape: (shape) => rotateShapeAbout(shape, deg, centre), point: turn };
+}
+
+export function scaling(ratio: number, origin: Point): Placement {
+  if (!(ratio > 0) || !Number.isFinite(ratio)) {
+    throw new Error("Scale needs a factor above zero");
+  }
+  return {
+    shape: (shape) => scaleShapeAbout(shape, ratio, origin),
+    point: (p) => ({ xIn: origin.xIn + (p.xIn - origin.xIn) * ratio, yIn: origin.yIn + (p.yIn - origin.yIn) * ratio }),
+  };
+}
+
+export function reflection(a: Point, b: Point): Placement {
+  const dx = b.xIn - a.xIn;
+  const dy = b.yIn - a.yIn;
+  const len2 = dx * dx + dy * dy;
+  if (len2 < 1e-6) {
+    throw new Error("That mirror line is too short");
+  }
+  const flip = (p: Point): Point => {
+    const t = ((p.xIn - a.xIn) * dx + (p.yIn - a.yIn) * dy) / len2;
+    return { xIn: 2 * (a.xIn + t * dx) - p.xIn, yIn: 2 * (a.yIn + t * dy) - p.yIn };
+  };
+  return { shape: (shape) => mirrorShapeAbout(shape, a, b), point: flip };
+}
+
+function clampToViewport(sheet: Sheet, point: Point): Point {
+  const box = viewportBoxInches(sheet);
+  return { xIn: Math.min(box.w, Math.max(0, point.xIn)), yIn: Math.min(box.h, Math.max(0, point.yIn)) };
+}
+
+function placeDevice(sheet: Sheet, device: Device, point: (p: Point) => Point): Device {
+  if (device.placement.kind !== "placed") return device;
+  const next = clampToViewport(sheet, point({ xIn: device.placement.xIn, yIn: device.placement.yIn }));
+  return { ...device, placement: { ...device.placement, ...next } };
+}
+
+/** Changes the picked things in place. */
+export function transformPicks(input: { sheet: Sheet; devices: readonly Device[]; picks: EditPicks; placement: Placement }): EditResult {
+  const shapeIds = new Set(input.picks.shapes.map((shape) => shape.id));
+  const deviceIds = new Set(input.picks.devices.map((device) => device.id));
+  return {
+    sheet: { ...input.sheet, shapes: input.sheet.shapes.map((shape) => (shapeIds.has(shape.id) ? input.placement.shape(shape) : shape)) },
+    devices: input.devices.map((device) => (deviceIds.has(device.id) ? placeDevice(input.sheet, device, input.placement.point) : device)),
+    picked: { shapes: [...shapeIds], devices: [...deviceIds] },
+  };
+}
+
+/** Adds one placed copy of each picked thing. Copied Devices take fresh tags. */
+export function copyPicks(input: {
+  sheet: Sheet;
+  devices: readonly Device[];
+  stencil: Stencil;
+  picks: EditPicks;
+  placements: readonly Placement[];
+}): EditResult {
+  const made: Shape[] = [];
+  let devices = [...input.devices];
+  const madeDevices: string[] = [];
+  for (const placement of input.placements) {
+    for (const shape of input.picks.shapes) {
+      made.push(placement.shape({ ...shape, id: newShapeId() }));
+    }
+    for (const device of input.picks.devices) {
+      if (device.placement.kind !== "placed") continue;
+      const at = clampToViewport(input.sheet, placement.point({ xIn: device.placement.xIn, yIn: device.placement.yIn }));
+      const before = devices.length;
+      devices = dropDeviceOn({ stencil: input.stencil, devices, sheet: input.sheet, blockId: device.blockId, xIn: at.xIn, yIn: at.yIn });
+      const added = devices[before];
+      if (added && added.placement.kind === "placed") {
+        devices[before] = { ...added, layerId: device.layerId, description: device.description, placement: { ...added.placement, widthIn: device.placement.widthIn, heightIn: device.placement.heightIn } };
+        madeDevices.push(added.id);
+      }
+    }
+  }
+  return {
+    sheet: { ...input.sheet, shapes: [...input.sheet.shapes, ...made] },
+    devices,
+    picked: { shapes: made.map((shape) => shape.id), devices: madeDevices },
+  };
+}
+
+/** The placements for a straight Array: `count` includes the original. */
+export function arrayPlacements(dxIn: number, dyIn: number, count: number): Placement[] {
+  const total = Math.round(count);
+  if (!(total >= 2) || total > 100) throw new Error("Array makes 2 to 100 in a row");
+  return Array.from({ length: total - 1 }, (_, i) => translation(dxIn * (i + 1), dyIn * (i + 1)));
+}
+
+/**
+ * The placements for a Polar array about `centre`. A full circle spaces
+ * `count` evenly; a part circle puts the first and last at its two ends.
+ * `turnItems` false keeps each copy upright and only moves it round.
+ */
+export function polarPlacements(centre: Point, count: number, fillDeg: number, turnItems: boolean): Placement[] {
+  const total = Math.round(count);
+  if (!(total >= 2) || total > 100) throw new Error("Polar array makes 2 to 100 round the center");
+  if (!Number.isFinite(fillDeg) || fillDeg === 0 || Math.abs(fillDeg) > 360) throw new Error("Fill angle runs from 1° to 360°");
+  const step = Math.abs(Math.abs(fillDeg) - 360) < 1e-9 ? fillDeg / total : fillDeg / (total - 1);
+  return Array.from({ length: total - 1 }, (_, i) => {
+    const turn = rotation(step * (i + 1), centre);
+    if (turnItems) return turn;
+    return {
+      shape: (shape: Shape) => {
+        const c = shapeMiddle(shape);
+        const to = turn.point(c);
+        return translateShape(shape, to.xIn - c.xIn, to.yIn - c.yIn);
+      },
+      point: turn.point,
+    };
+  });
+}
+
+function shapeMiddle(shape: Shape): Point {
+  const g = shape.geom;
+  if (g.kind === "circle" || g.kind === "arc") return { xIn: g.cx, yIn: g.cy };
+  const box = geomBox(g);
+  return { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 };
+}

@@ -4,6 +4,7 @@ import { camera, cameraApi, historyFacts, statusFacts, ZOOM_CHOICES, type ZoomCh
 import { chromeState } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
 import { tipAttrs } from "./tooltip.ts";
+import { minimapOn } from "../sheet/minimap.ts";
 
 /**
  * Rayon's bottom-right strip, measured: a 28px snap toggle (blue tint when on)
@@ -111,7 +112,9 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
         <p class="menu-group">Zoom</p>
         <button type="button" class="menu-item" role="menuitem" data-zoom-step="1"><span>Zoom in</span><kbd>Ctrl +</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-zoom-step="-1"><span>Zoom out</span><kbd>Ctrl −</kbd></button>
+        <button type="button" class="menu-item" role="menuitem" data-zoom-selection><span>Zoom to selection</span><kbd>⇧ Z</kbd></button>
         ${rows}
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-minimap-toggle aria-checked="${minimapOn()}">${minimapOn() ? icon("check", 14) : ""}<span>Minimap</span><kbd>⇧ M</kbd></button>
         <div class="menu-rule"></div>
         <p class="menu-group">Drawing Scale · ${escapeHtml(scale)}</p>
         <button type="button" class="menu-item" role="menuitem" data-forward="[data-calibrate-start]" ${input.hasUnderlay ? "" : "disabled"}>${icon("ruler")}<span>Calibrate Drawing Scale…</span></button>

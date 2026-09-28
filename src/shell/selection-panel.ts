@@ -1,3 +1,4 @@
+import { alignButtonsHtml } from "../sheet/edit-bar.ts";
 import { layerColor } from "../document/layers.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
@@ -285,6 +286,14 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
     ${deleteRow()}`;
 }
 
+function alignRowsHtml(movable: number): string {
+  const buttons = alignButtonsHtml("data-align-pick");
+  const cut = buttons.indexOf('data-align-pick="spread-x"');
+  const at = buttons.lastIndexOf("<button", cut);
+  const spread = movable >= 3 ? row("Distribute", `<div class="seg pp-align">${buttons.slice(at)}</div>`) : "";
+  return row("Align", `<div class="seg pp-align">${buttons.slice(0, at)}</div>`) + spread;
+}
+
 function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind: string; id: string }[]): string {
   const devices = items.filter((item) => item.kind === "device").length;
   const shapeIds = items.filter((item) => item.kind === "shape").map((item) => item.id);
@@ -298,7 +307,10 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
   const count = `<span class="pp-kind num">${items.length}</span>`;
   const style = shapes.length > 0 ? section("style", "Style", shapeStrokeRows(shapeIds, shapes[0]!.stroke)) : "";
   void document;
-  return `${section("selection", "Selection", rows, count)}${style}${deleteRow()}`;
+  // Rayon's multi-select Align row: the pick's own box is the reference.
+  const movable = devices + shapeIds.length;
+  const align = movable >= 2 ? section("modify", "Modify", alignRowsHtml(movable)) : "";
+  return `${section("selection", "Selection", rows, count)}${align}${style}${deleteRow()}`;
 }
 
 /**

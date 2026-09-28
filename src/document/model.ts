@@ -1,3 +1,4 @@
+import { applyEditVerb, type EditVerb } from "./edit-verbs.ts";
 import { validatePlotName } from "./names.ts";
 import {
   drawingScaleLabel,
@@ -405,6 +406,7 @@ export type PlotAction =
   | { readonly type: "partialErase"; readonly sheetId: string; readonly path: readonly DrawPoint[] }
   | { readonly type: "trimAt"; readonly sheetId: string; readonly xIn: number; readonly yIn: number; readonly zoom?: number }
   | { readonly type: "trimShape"; readonly sheetId: string; readonly shapeId: string; readonly point: DrawPoint }
+  | { readonly type: "editVerb"; readonly sheetId: string; readonly edit: EditVerb }
   | { readonly type: "openSchedule"; readonly kind: OpenScheduleKind }
   | { readonly type: "closeSchedule" }
   | { readonly type: "exportSchedule"; readonly kind: OpenScheduleKind }
@@ -1727,6 +1729,17 @@ export function applyAction(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => trimShapeOn(sheet, { shapeId: action.shapeId, point: action.point })),
       }));
+    case "editVerb": {
+      const sheet = requireSheet(document, action.sheetId);
+      const done = wrapDrawError(() =>
+        applyEditVerb({ sheet, devices: document.devices, stencil: document.stencil, layers: document.layers }, action.edit),
+      );
+      const moved = done.devices === document.devices ? document : withDevices(document, done.devices, input.now);
+      return withSheetSelection(moved, action.sheetId, input.now, () => ({
+        sheet: done.sheet,
+        selection: selectionOfItems(action.sheetId, done.items),
+      }));
+    }
     case "openSchedule":
       if (!isOpenScheduleKind(action.kind)) {
         throw new PlotDocumentError("Open Camera Schedule, Door Schedule, or Patching Schedule");

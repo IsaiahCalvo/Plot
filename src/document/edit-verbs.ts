@@ -1,0 +1,130 @@
+import type { Device, Stencil } from "./device.ts";
+import type { Point } from "./geom.ts";
+import type { Layer } from "./layers.ts";
+import type { PickItem } from "./select.ts";
+import type { Sheet } from "./sheet.ts";
+import { alignPicks, arrangeShapes, pasteClip, type AlignTo, type ArrangeTo, type Clip } from "./edit-arrange.ts";
+import { breakShapeOn, divideShapeOn, type BreakMode } from "./edit-divide.ts";
+import { extendShapeOn } from "./edit-extend.ts";
+import { explodeShapesOn, joinShapesOn } from "./edit-path.ts";
+import { picksOn, pickItemsOf, refuseLockedPicks, requirePicks, requireShape, type EditPicks } from "./edit-shared.ts";
+import {
+  arrayPlacements,
+  copyPicks,
+  polarPlacements,
+  reflection,
+  rotation,
+  scaling,
+  transformPicks,
+  translation,
+  type EditResult,
+} from "./edit-transform.ts";
+
+/**
+ * One document action carries every edit verb, so a verb is one undo step and
+ * `model.ts` needs a single case. Each verb names what it works on; the
+ * result says what to leave selected, which is Rayon's rule: the result of a
+ * command stays picked.
+ */
+export type EditVerb =
+  | { readonly verb: "move"; readonly items: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number }
+  | { readonly verb: "copy"; readonly items: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number }
+  | { readonly verb: "rotate"; readonly items: readonly PickItem[]; readonly deg: number; readonly centre: Point; readonly copy?: boolean }
+  | { readonly verb: "scale"; readonly items: readonly PickItem[]; readonly ratio: number; readonly origin: Point; readonly copy?: boolean }
+  | { readonly verb: "mirror"; readonly items: readonly PickItem[]; readonly a: Point; readonly b: Point; readonly copy: boolean }
+  | { readonly verb: "array"; readonly items: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number; readonly count: number }
+  | { readonly verb: "polar"; readonly items: readonly PickItem[]; readonly centre: Point; readonly count: number; readonly fillDeg: number; readonly turnItems: boolean }
+  | { readonly verb: "align"; readonly items: readonly PickItem[]; readonly to: AlignTo }
+  | { readonly verb: "arrange"; readonly items: readonly PickItem[]; readonly to: ArrangeTo }
+  | { readonly verb: "extend"; readonly shapeId: string; readonly point: Point }
+  | { readonly verb: "join"; readonly items: readonly PickItem[] }
+  | { readonly verb: "explode"; readonly items: readonly PickItem[] }
+  | { readonly verb: "break"; readonly shapeId: string; readonly point: Point; readonly mode: BreakMode }
+  | { readonly verb: "divide"; readonly shapeId: string; readonly count?: number; readonly distanceIn?: number }
+  | { readonly verb: "paste"; readonly clip: Clip; readonly dxIn: number; readonly dyIn: number };
+
+export type EditVerbName = EditVerb["verb"];
+
+export type EditOutcome = { readonly sheet: Sheet; readonly devices: readonly Device[]; readonly items: PickItem[] };
+
+type Context = { sheet: Sheet; devices: readonly Device[]; stencil: Stencil; layers: readonly Layer[] };
+
+const WORD: Readonly<Record<EditVerbName, string>> = {
+  move: "move", copy: "copy", rotate: "rotate", scale: "scale", mirror: "mirror", array: "array", polar: "array",
+  align: "align", arrange: "arrange", extend: "extend", join: "join", explode: "explode", break: "break", divide: "divide", paste: "paste",
+};
+
+function outcome(result: EditResult): EditOutcome {
+  return {
+    sheet: result.sheet,
+    devices: result.devices,
+    items: [
+      ...result.picked.shapes.map((id) => ({ kind: "shape" as const, id })),
+      ...result.picked.devices.map((id) => ({ kind: "device" as const, id })),
+    ],
+  };
+}
+
+function sheetOnly(ctx: Context, sheet: Sheet, made: readonly { id: string }[]): EditOutcome {
+  return { sheet, devices: ctx.devices, items: made.map((shape) => ({ kind: "shape" as const, id: shape.id })) };
+}
+
+function withOriginals(picks: EditPicks, copies: EditResult): EditResult {
+  return {
+    ...copies,
+    picked: {
+      shapes: [...picks.shapes.map((s) => s.id), ...copies.picked.shapes],
+      devices: [...picks.devices.map((d) => d.id), ...copies.picked.devices],
+    },
+  };
+}
+
+export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
+  const verb = WORD[edit.verb];
+  if ("shapeId" in edit) {
+    const shape = requireShape(ctx.sheet, edit.shapeId);
+    refuseLockedPicks(ctx.sheet, ctx.layers, { shapes: [shape], devices: [] }, verb);
+    if (edit.verb === "extend") {
+      return sheetOnly(ctx, extendShapeOn(ctx.sheet, edit), [shape]);
+    }
+    const done = edit.verb === "break" ? breakShapeOn(ctx.sheet, edit) : divideShapeOn(ctx.sheet, edit);
+    return sheetOnly(ctx, done.sheet, done.made);
+  }
+  if (edit.verb === "paste") {
+    refuseLockedPicks(ctx.sheet, ctx.layers, { shapes: [...edit.clip.shapes], devices: [...edit.clip.devices] }, verb);
+    return outcome(pasteClip({ sheet: ctx.sheet, devices: ctx.devices, stencil: ctx.stencil, clip: edit.clip, dxIn: edit.dxIn, dyIn: edit.dyIn }));
+  }
+  const picks = picksOn(ctx.sheet, ctx.devices, edit.items);
+  requirePicks(picks, verb);
+  refuseLockedPicks(ctx.sheet, ctx.layers, picks, verb);
+  const base = { sheet: ctx.sheet, devices: ctx.devices, picks };
+  const copies = (placements: ReturnType<typeof arrayPlacements>) => copyPicks({ ...base, stencil: ctx.stencil, placements });
+  switch (edit.verb) {
+    case "move":
+      return outcome(transformPicks({ ...base, placement: translation(edit.dxIn, edit.dyIn) }));
+    case "copy":
+      return outcome(copies([translation(edit.dxIn, edit.dyIn)]));
+    case "rotate":
+      return outcome(edit.copy ? copies([rotation(edit.deg, edit.centre)]) : transformPicks({ ...base, placement: rotation(edit.deg, edit.centre) }));
+    case "scale":
+      return outcome(edit.copy ? copies([scaling(edit.ratio, edit.origin)]) : transformPicks({ ...base, placement: scaling(edit.ratio, edit.origin) }));
+    case "mirror":
+      return outcome(edit.copy ? copies([reflection(edit.a, edit.b)]) : transformPicks({ ...base, placement: reflection(edit.a, edit.b) }));
+    case "array":
+      return outcome(withOriginals(picks, copies(arrayPlacements(edit.dxIn, edit.dyIn, edit.count))));
+    case "polar":
+      return outcome(withOriginals(picks, copies(polarPlacements(edit.centre, edit.count, edit.fillDeg, edit.turnItems))));
+    case "align":
+      return outcome(alignPicks(ctx.sheet, ctx.devices, picks, edit.to));
+    case "arrange":
+      return { sheet: arrangeShapes(ctx.sheet, picks.shapes.map((s) => s.id), edit.to), devices: ctx.devices, items: pickItemsOf(picks.shapes, picks.devices) };
+    case "join": {
+      const done = joinShapesOn(ctx.sheet, picks.shapes.map((s) => s.id));
+      return sheetOnly(ctx, done.sheet, [done.made]);
+    }
+    case "explode": {
+      const done = explodeShapesOn(ctx.sheet, picks.shapes.map((s) => s.id));
+      return sheetOnly(ctx, done.sheet, done.made);
+    }
+  }
+}

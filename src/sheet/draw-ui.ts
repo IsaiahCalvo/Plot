@@ -1,3 +1,5 @@
+import { editPromptText, isEditTool, type EditTool, type NewEditTool } from "./edit-spec.ts";
+import { editSession, promptNow } from "./edit-state.ts";
 import type { Device } from "../document/device.ts";
 import { constrainSegmentTo15, distance, samePoint, wallEdges, MIN_SEGMENT_IN, type Point } from "../document/geom.ts";
 import { isLayerHidden } from "../document/layers.ts";
@@ -49,7 +51,7 @@ export type DrawTool =
   | "text"
   | "callout"
   | "view";
-export type DeskTool = "select" | "erase" | "trim" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | DrawTool;
+export type DeskTool = "select" | "erase" | "trim" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | NewEditTool | DrawTool;
 
 export const DRAW_TOOLS: readonly DrawTool[] = [
   "line",
@@ -243,6 +245,9 @@ function circleLabel(kind: CircleConstruction): string {
 export function commandPrompt(tool: DeskTool, pending: number): string {
   if (tool === "select") {
     return "";
+  }
+  if (isEditTool(tool)) {
+    return editSession()?.tool === tool ? promptNow(0) : editPromptText(tool as EditTool, { picking: false, step: 0, picked: 0 });
   }
   if (tool === "erase") {
     return "Click what to erase";

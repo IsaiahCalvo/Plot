@@ -1,0 +1,111 @@
+import type { EditVerb } from "../document/edit-verbs.ts";
+import type { EditPicks } from "../document/edit-shared.ts";
+import {
+  arrayPlacements,
+  polarPlacements,
+  reflection,
+  rotation,
+  scaling,
+  translation,
+  type Placement,
+} from "../document/edit-transform.ts";
+import { deviceBox, geomBox } from "../document/shapes.ts";
+import type { Point } from "../document/geom.ts";
+import type { PickItem } from "../document/select.ts";
+import { parseTypedLength } from "./canvas-feedback.ts";
+import type { EditTool } from "./edit-spec.ts";
+import { modeOf, numberArg, rawArg } from "./edit-state.ts";
+
+/**
+ * Turns the running command into numbers: where the cursor or the typed
+ * values put the pick, as a preview placement and as the one document verb
+ * the commit sends. Typed values win over the cursor, as in Rayon.
+ */
+
+/** Page bearing in degrees, counter-clockwise from east with y up. */
+export function bearing(from: Point, to: Point): number {
+  return (Math.atan2(-(to.yIn - from.yIn), to.xIn - from.xIn) * 180) / Math.PI;
+}
+
+export function middleOf(picks: EditPicks): Point {
+  const boxes = [
+    ...picks.shapes.map((shape) => geomBox(shape.geom)),
+    ...picks.devices.flatMap((device) => (device.placement.kind === "placed" ? [deviceBox(device.placement)] : [])),
+  ];
+  if (boxes.length === 0) return { xIn: 0, yIn: 0 };
+  const x0 = Math.min(...boxes.map((b) => b.xIn));
+  const y0 = Math.min(...boxes.map((b) => b.yIn));
+  const x1 = Math.max(...boxes.map((b) => b.xIn + b.widthIn));
+  const y1 = Math.max(...boxes.map((b) => b.yIn + b.heightIn));
+  return { xIn: (x0 + x1) / 2, yIn: (y0 + y1) / 2 };
+}
+
+/** Where the second point lands: a typed distance and angle, else the cursor. */
+export function targetPoint(base: Point, cursor: Point | null, scale: number | null): Point | null {
+  const typedDistance = parseTypedLength(rawArg("distance"), scale);
+  const typedAngle = rawArg("angle") === "" ? null : Number(rawArg("angle"));
+  const angle = typedAngle !== null && Number.isFinite(typedAngle) ? typedAngle : cursor ? bearing(base, cursor) : 0;
+  const rad = (angle * Math.PI) / 180;
+  const along = typedDistance ?? (typedAngle !== null && cursor ? Math.hypot(cursor.xIn - base.xIn, cursor.yIn - base.yIn) : null);
+  if (along === null) return cursor;
+  return { xIn: base.xIn + Math.cos(rad) * along, yIn: base.yIn - Math.sin(rad) * along };
+}
+
+type Plan = { placements: Placement[]; verb: EditVerb } | null;
+
+/** The plan for a pick tool once its base point is down. Null while it cannot be read. */
+export function planFor(input: {
+  tool: EditTool;
+  items: readonly PickItem[];
+  picks: EditPicks;
+  base: Point;
+  cursor: Point | null;
+  scale: number | null;
+}): Plan {
+  const { tool, items, base } = input;
+  if (tool === "polar") {
+    const count = numberArg("count");
+    const fillDeg = numberArg("fill");
+    const turnItems = modeOf("polar") !== "upright";
+    try {
+      // Rayon's angle runs up the page; the model turns clockwise, so it flips.
+      const placements = polarPlacements(base, count, -fillDeg, turnItems);
+      return { placements, verb: { verb: "polar", items, centre: base, count, fillDeg: -fillDeg, turnItems } };
+    } catch {
+      return null;
+    }
+  }
+  if (tool === "rotate") {
+    const typed = rawArg("angle");
+    const deg = typed !== "" ? Number(typed) : input.cursor ? bearing(base, input.cursor) : NaN;
+    if (!Number.isFinite(deg)) return null;
+    return { placements: [rotation(-deg, base)], verb: { verb: "rotate", items, deg: -deg, centre: base } };
+  }
+  if (tool === "scale") {
+    const typed = rawArg("factor");
+    const reference = Math.hypot(middleOf(input.picks).xIn - base.xIn, middleOf(input.picks).yIn - base.yIn);
+    const ratio = typed !== "" ? Number(typed) : input.cursor && reference > 1e-3 ? Math.hypot(input.cursor.xIn - base.xIn, input.cursor.yIn - base.yIn) / reference : NaN;
+    if (!(ratio > 0) || !Number.isFinite(ratio)) return null;
+    return { placements: [scaling(ratio, base)], verb: { verb: "scale", items, ratio, origin: base } };
+  }
+  const to = tool === "mirror" ? input.cursor : targetPoint(base, input.cursor, input.scale);
+  if (!to) return null;
+  const dx = to.xIn - base.xIn;
+  const dy = to.yIn - base.yIn;
+  if (tool === "mirror") {
+    if (Math.hypot(dx, dy) < 1e-3) return null;
+    const copy = modeOf("mirror") !== "move";
+    return { placements: [reflection(base, to)], verb: { verb: "mirror", items, a: base, b: to, copy } };
+  }
+  if (tool === "array") {
+    const count = Math.round(numberArg("count"));
+    if (!(count >= 2) || count > 100) return null;
+    const split = modeOf("array") === "distribute" ? count - 1 : 1;
+    const step = { dx: dx / split, dy: dy / split };
+    return { placements: arrayPlacements(step.dx, step.dy, count), verb: { verb: "array", items, dxIn: step.dx, dyIn: step.dy, count } };
+  }
+  if (tool === "move" || tool === "copy") {
+    return { placements: [translation(dx, dy)], verb: { verb: tool, items, dxIn: dx, dyIn: dy } };
+  }
+  return null;
+}

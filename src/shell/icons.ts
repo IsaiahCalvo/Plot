@@ -7,13 +7,16 @@
  * built chrome and the accepted visual contract draw the same glyphs.
  */
 
+import { EDIT_SYMBOLS, type EditIconName } from "./icons-edit.ts";
+
 export type IconName =
   | "plot" | "undo" | "redo" | "select" | "lasso" | "line" | "wall" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | "arrow" | "polyline" | "arc"
   | "square" | "circle" | "polygon" | "cloud" | "pen" | "freehand" | "text" | "callout"
   | "image" | "block" | "notes" | "marker" | "view" | "eraser" | "trim" | "group" | "ungroup"
   | "layers" | "table" | "magnet" | "eye" | "eyeoff" | "lock" | "unlock" | "print"
   | "search" | "chev" | "chevs" | "plus" | "minus" | "more" | "ruler" | "file" | "sheet"
-  | "save" | "warn" | "trash" | "folder" | "menu" | "x" | "check" | "enter" | "caret" | "keyboard" | "info";
+  | "save" | "warn" | "trash" | "folder" | "menu" | "x" | "check" | "enter" | "caret" | "keyboard" | "info"
+  | EditIconName;
 
 const SYMBOLS: Readonly<Record<IconName, string>> = {
   plot: `<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 15h9V3"/>`,
@@ -80,6 +83,7 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   caret: `<path d="m7 14 5-5 5 5"/>`,
   keyboard: `<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 15h6"/>`,
   info: `<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>`,
+  ...EDIT_SYMBOLS,
 };
 
 /** One `<use>` reference. `size` is only for the handful of off-16px glyphs. */

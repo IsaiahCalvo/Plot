@@ -34,6 +34,13 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   scale: { label: "Scale", icon: "scale", key: null },
   mirror: { label: "Mirror", icon: "mirror", key: null },
   array: { label: "Array", icon: "array", key: null },
+  polar: { label: "Polar array", icon: "polar", key: null },
+  align: { label: "Align", icon: "alignLeft", key: null },
+  extend: { label: "Extend", icon: "extend", key: null },
+  join: { label: "Join", icon: "join", key: null },
+  explode: { label: "Explode", icon: "explode", key: null },
+  break: { label: "Break", icon: "breakAt", key: null },
+  divide: { label: "Divide", icon: "divide", key: null },
   view: { label: "View", icon: "view", key: null },
 };
 

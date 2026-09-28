@@ -3,6 +3,8 @@ import { chromeState } from "./chrome-state.ts";
 import type { ArcConstruction, CircleConstruction } from "../document/shapes.ts";
 import { icon } from "./icons.ts";
 import { TOOL_FACTS } from "./tool-labels.ts";
+import { editArgsCardHtml, editModesCardHtml } from "../sheet/edit-bar.ts";
+import { isEditTool } from "../sheet/edit-spec.ts";
 
 /**
  * Rayon's command flow, measured: while a command waits, the dock is replaced
@@ -23,6 +25,7 @@ function escapeHtml(value: string): string {
 const NOUNS = new Set([
   "point", "distance", "corner", "center", "radius", "line", "shape", "angle", "factor",
   "start", "end", "base", "spacing", "piece", "side", "width", "height", "erase", "trim",
+  "objects", "count", "length", "mirror",
 ]);
 
 /** The prompt as HTML, with each noun in `<b>`. */
@@ -52,6 +55,9 @@ function pill(label: string, field: string, unit: string, placeholder = ""): str
 }
 
 function argsCardHtml(tool: DeskTool, pending: number, scaled: boolean): string {
+  if (isEditTool(tool)) {
+    return editArgsCardHtml(scaled);
+  }
   if (SPAN_TOOLS.includes(tool)) {
     // Scaled: a bare number is feet and 12'6" reads like a tape. Unscaled: paper inches.
     return `<div class="command-card command-args" data-command-fields ${pending > 0 ? "" : "hidden"}>${pill("Distance", "data-command-distance", scaled ? "ft/in" : "in")}${pill("Angle", "data-command-angle", "°")}</div>`;
@@ -87,6 +93,9 @@ function repeatSegHtml(): string {
 }
 
 function modesCardHtml(tool: DeskTool, circle: CircleConstruction, arc: ArcConstruction): string {
+  if (isEditTool(tool)) {
+    return editModesCardHtml();
+  }
   const construction = constructionSegHtml(tool, circle, arc);
   const repeat = isDrawTool(tool) ? repeatSegHtml() : "";
   if (!construction && !repeat) {
