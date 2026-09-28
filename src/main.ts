@@ -3484,6 +3484,19 @@ async function createAndSave(): Promise<void> {
   state.projectName = readField("project-name");
   state.jobError = "";
   state.nameError = "";
+  // An empty field says what to type, not that something "is required".
+  if (state.jobFolder.trim() === "") {
+    state.jobError = "Type the job folder's name, for example Woodland Park Library.";
+    render();
+    document.querySelector<HTMLInputElement>("#job-folder")?.focus();
+    return;
+  }
+  if (state.projectName.trim() === "") {
+    state.nameError = "Type a name for this Project. It becomes the .plt file's name.";
+    render();
+    document.querySelector<HTMLInputElement>("#project-name")?.focus();
+    return;
+  }
   try {
     validatePlotName(state.jobFolder, "Job folder");
   } catch (error) {
@@ -3542,6 +3555,11 @@ async function renameAndSave(name?: string): Promise<void> {
   }
   state.renameName = name ?? readField("rename");
   state.renameError = "";
+  if (state.renameName.trim() === "") {
+    state.renameError = `A Project needs a name. Type one, or press Esc to keep "${state.document.project.name}".`;
+    render();
+    return;
+  }
   try {
     validatePlotName(state.renameName, "Project name");
   } catch (error) {

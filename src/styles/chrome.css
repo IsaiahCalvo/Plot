@@ -156,6 +156,7 @@ button:disabled,
 #app .btn-secondary,
 #app .btn-chrome {
   background: var(--fill);
+  color: var(--ink);
   padding: 0 var(--sp-3);
 }
 
@@ -1476,13 +1477,238 @@ button:disabled,
   font-weight: var(--weight-medium);
 }
 
-.landing-note {
-  margin: var(--sp-3) 0 0;
+/* --- landing: no Project open. Rayon's home in Plot's words -------------- */
+
+#app .desk-stack.is-landing {
+  height: 100dvh;
+  background: var(--chrome);
+}
+
+.is-landing .desk.landing[data-desk="empty"] {
+  display: block;
+  place-items: normal;
+  height: 100%;
+  padding: 0;
+  overflow: auto;
+  background: var(--chrome);
   color: var(--ink);
+  font: var(--weight-regular) var(--text-md) / var(--lh-md) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+}
+
+.landing-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  height: 48px;
+  padding: 0 var(--sp-2) 0 var(--sp-4);
+  border-bottom: var(--bd-hairline);
+  background: var(--chrome);
+}
+
+.landing-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-25);
+  min-width: 0;
+}
+
+.landing-brand img {
+  display: block;
+  height: 18px;
+  width: auto;
+}
+
+.landing-rule {
+  width: 1px;
+  height: 16px;
+  background: var(--hairline-mid);
+}
+
+.landing-product {
+  font-weight: var(--weight-strong);
+}
+
+.landing-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-15);
+}
+
+.landing-body {
+  width: min(720px, 100%);
+  margin: 0 auto;
+  padding: var(--sp-8) var(--sp-4) var(--sp-8);
+}
+
+.landing-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-3);
+}
+
+.landing-title {
+  margin: 0;
+  font: var(--weight-strong) var(--text-md) / var(--lh-md) var(--font-ui);
+}
+
+.landing-count {
+  color: var(--ink-faint);
+}
+
+.landing-note {
+  margin: 0 0 var(--sp-3);
+  color: var(--ink-body);
 }
 
 .landing-note[data-kind="error"] {
   color: var(--error);
+}
+
+/* Name and Job folder, the one table on the page: 28px header, 36px rows,
+   radius 7, instant hover. */
+.landing-cols,
+.landing-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1.4fr) minmax(0, 1fr) 16px;
+  align-items: center;
+  column-gap: var(--sp-25);
+  padding: 0 var(--sp-25);
+}
+
+.landing-cols {
+  height: var(--h-control);
+  border-bottom: var(--bd-hairline);
+  color: var(--ink-muted);
+}
+
+.landing-cols span:first-child {
+  grid-column: 2;
+}
+
+.landing-list {
+  display: grid;
+  gap: 2px;
+  margin: var(--sp-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+#app .landing-row {
+  width: 100%;
+  height: 36px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+#app .landing-row:hover,
+#app .landing-row:focus-visible {
+  background: var(--fill);
+}
+
+#app .landing-row:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.landing-row-ic,
+.landing-row-go {
+  display: grid;
+  place-items: center;
+  color: var(--ink-faint);
+}
+
+.landing-row-name,
+.landing-row-job {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.landing-row-name {
+  font-weight: var(--weight-medium);
+}
+
+.landing-row-job {
+  color: var(--ink-muted);
+}
+
+.landing-row-go {
+  visibility: hidden;
+}
+
+#app .landing-row:hover .landing-row-go,
+#app .landing-row:focus-visible .landing-row-go {
+  visibility: visible;
+  color: var(--ink-muted);
+}
+
+.landing-empty {
+  padding: var(--sp-6) 0;
+  border-top: var(--bd-hairline);
+}
+
+.landing-empty-title {
+  margin: 0 0 var(--sp-1);
+  font-weight: var(--weight-medium);
+}
+
+.landing-empty-note {
+  max-width: 46ch;
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+/* Phone: the bar keeps both buttons; the job folder drops under the name. */
+@media (max-width: 767px) {
+  .landing-bar {
+    padding: 0 var(--sp-2) 0 var(--sp-3);
+  }
+
+  .landing-brand img,
+  .landing-rule {
+    display: none;
+  }
+
+  .landing-body {
+    padding: var(--sp-4) var(--sp-2);
+  }
+
+  .landing-cols {
+    display: none;
+  }
+
+  #app .landing-row {
+    grid-template-columns: 16px minmax(0, 1fr) 16px;
+    grid-template-rows: auto auto;
+    height: 52px;
+    align-content: center;
+    row-gap: 2px;
+  }
+
+  .landing-row-ic {
+    grid-row: 1 / 3;
+  }
+
+  .landing-row-job {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .landing-row-go {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    visibility: visible;
+  }
 }
 
 /* --- panel contents (W3 restyles these in panels.css, which loads later) ---- */
