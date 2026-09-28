@@ -337,7 +337,18 @@ export type PlotDocument = {
 export type PlotAction =
   | { readonly type: "renameProject"; readonly name: string }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
-  | { readonly type: "duplicateSheet"; readonly sheetId: string; readonly buildingFloor: number; readonly bringDevices: boolean }
+  | {
+      readonly type: "duplicateSheet";
+      readonly sheetId: string;
+      readonly buildingFloor: number;
+      readonly bringDevices: boolean;
+      /** The copy's drawing title; absent keeps the source's. */
+      readonly title?: string;
+      /** Copy the Devices' network facts (IP, switch port, MAC). Default no. */
+      readonly copyPatch?: boolean;
+      /** Copy the revision table and For Record. Default no. */
+      readonly copyRevisions?: boolean;
+    }
   | { readonly type: "setSheetBuildingFloor"; readonly sheetId: string; readonly buildingFloor: number }
   | { readonly type: "setLastOpenSheet"; readonly sheetId: string | null }
   | { readonly type: "editTitleBlockField"; readonly sheetId: string; readonly edit: TitleBlockEdit }
@@ -1128,6 +1139,9 @@ function duplicateSheetOn(input: {
   sheetId: string;
   buildingFloor: number;
   bringDevices: boolean;
+  title?: string;
+  copyPatch?: boolean;
+  copyRevisions?: boolean;
   now?: Date;
 }): PlotDocument {
   const source = requireSheet(input.document, input.sheetId);
@@ -1137,7 +1151,7 @@ function duplicateSheetOn(input: {
   const buildingFloor = wrapDeviceError(() => requireBuildingFloor(input.buildingFloor));
   const letter = sectionLetterOf(input.document, input.sheetId);
   const id = nextSheetId(input.document, letter);
-  const cloned = cloneSheetForDuplicate({ source, id, buildingFloor });
+  const cloned = cloneSheetForDuplicate({ source, id, buildingFloor, title: input.title, keepRevisions: input.copyRevisions === true });
   const devices = wrapDeviceError(() =>
     devicesAfterDuplicate({
       stencil: input.document.stencil,
@@ -1146,6 +1160,7 @@ function duplicateSheetOn(input: {
       targetSheetId: id,
       buildingFloor,
       bringDevices: input.bringDevices,
+      keepPatch: input.copyPatch === true,
     }),
   );
   const copies = devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === id);
@@ -1394,6 +1409,9 @@ function applyActionCore(input: {
         sheetId: action.sheetId,
         buildingFloor: action.buildingFloor,
         bringDevices: action.bringDevices,
+        title: action.title,
+        copyPatch: action.copyPatch,
+        copyRevisions: action.copyRevisions,
         now: input.now,
       });
     case "setLastOpenSheet":

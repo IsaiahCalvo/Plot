@@ -7,6 +7,7 @@ import {
   type PatchingField,
 } from "../document/patching.ts";
 import { parseScheduleTable, scheduleRowsOf, type ScheduleExcelRow } from "../document/schedule.ts";
+import { isDeviceFieldKey, type DeviceFieldKey } from "../document/device.ts";
 
 /**
  * The pure half of the Schedule grid: which columns a Schedule has, what the
@@ -15,7 +16,7 @@ import { parseScheduleTable, scheduleRowsOf, type ScheduleExcelRow } from "../do
  * The grid engine itself (Jspreadsheet CE) lives in `schedule-grid.ts`.
  */
 
-export type GridColumnKey = "tag" | "type" | "sheet" | "location" | PatchingField;
+export type GridColumnKey = "tag" | "type" | "sheet" | PatchingField | DeviceFieldKey;
 
 export type GridColumn = {
   readonly key: GridColumnKey;
@@ -32,17 +33,40 @@ export type GridView = {
   readonly cells: readonly (readonly string[])[];
 };
 
-const CAMERA_DOOR_COLUMNS: readonly GridColumn[] = [
-  { key: "tag", title: "Tag", readOnly: false, width: 104 },
-  { key: "type", title: "Type", readOnly: false, width: 132 },
-  { key: "sheet", title: "Sheet", readOnly: true, width: 96 },
-  { key: "description", title: "Description", readOnly: false, width: 400 },
+const TAG: GridColumn = { key: "tag", title: "Tag", readOnly: false, width: 96 };
+const TYPE: GridColumn = { key: "type", title: "Type", readOnly: false, width: 150 };
+const SHEET: GridColumn = { key: "sheet", title: "Sheet", readOnly: true, width: 72 };
+const LOCATION: GridColumn = { key: "location", title: "Location", readOnly: false, width: 140 };
+
+/**
+ * Isaiah's Excel columns (workflow audit 13). Location is the room, typed or
+ * read off the plan; Sheet is where the Device sits and is not typed.
+ */
+const CAMERA_COLUMNS: readonly GridColumn[] = [
+  TAG,
+  TYPE,
+  SHEET,
+  LOCATION,
+  { key: "model", title: "Model", readOnly: false, width: 120 },
+  { key: "mountHeight", title: "Mount height", readOnly: false, width: 104 },
+  { key: "description", title: "Description", readOnly: false, width: 260 },
+];
+
+const DOOR_COLUMNS: readonly GridColumn[] = [
+  TAG,
+  TYPE,
+  SHEET,
+  { key: "door", title: "Door", readOnly: false, width: 80 },
+  { key: "hardware", title: "Hardware", readOnly: false, width: 150 },
+  LOCATION,
+  { key: "description", title: "Description", readOnly: false, width: 240 },
 ];
 
 const PATCHING_COLUMNS: readonly GridColumn[] = [
-  { key: "tag", title: "Tag", readOnly: false, width: 96 },
+  TAG,
   { key: "description", title: "Description", readOnly: false, width: 180 },
-  { key: "location", title: "Location", readOnly: true, width: 88 },
+  SHEET,
+  LOCATION,
   { key: "switch", title: "Switch", readOnly: false, width: 104 },
   { key: "switchPort", title: "Switch port", readOnly: false, width: 88 },
   { key: "patchPanelPort", title: "Patch-panel port", readOnly: false, width: 116 },
@@ -54,7 +78,7 @@ const PATCHING_COLUMNS: readonly GridColumn[] = [
 ];
 
 export function gridColumns(kind: OpenScheduleKind): readonly GridColumn[] {
-  return kind === "patching" ? PATCHING_COLUMNS : CAMERA_DOOR_COLUMNS;
+  return kind === "patching" ? PATCHING_COLUMNS : kind === "camera" ? CAMERA_COLUMNS : DOOR_COLUMNS;
 }
 
 /** The grid's rows, straight from the Devices: a row is a Device. */
@@ -62,19 +86,16 @@ export function gridViewOf(document: PlotDocument, kind: OpenScheduleKind): Grid
   const columns = gridColumns(kind);
   if (kind === "patching") {
     const rows = patchingRowsOf(document);
-    return {
-      kind,
-      columns,
-      ids: rows.map((row) => row.deviceId),
-      cells: rows.map((row) => columns.map((column) => String(row[column.key as keyof typeof row] ?? ""))),
-    };
+    const cell = (row: (typeof rows)[number], key: GridColumnKey): string =>
+      key === "location" ? row.room : key === "sheet" ? row.sheet : String(row[key as keyof typeof row] ?? "");
+    return { kind, columns, ids: rows.map((row) => row.deviceId), cells: rows.map((row) => columns.map((column) => cell(row, column.key))) };
   }
   const rows = scheduleRowsOf(document, kind);
   return {
     kind,
     columns,
     ids: rows.map((row) => row.deviceId),
-    cells: rows.map((row) => [row.tag, row.type, row.sheet, row.description]),
+    cells: rows.map((row) => columns.map((column) => String(row[column.key as keyof typeof row] ?? ""))),
   };
 }
 
@@ -97,6 +118,9 @@ export function actionForEdit(kind: OpenScheduleKind, edit: GridEdit): GridEditA
   }
   if (edit.key === "tag") {
     return { type: "editScheduleField", deviceId: edit.deviceId, field: "tag", value: edit.value.trim() };
+  }
+  if (isDeviceFieldKey(edit.key)) {
+    return { type: "editScheduleField", deviceId: edit.deviceId, field: edit.key, value: edit.value.trim() };
   }
   if (kind === "patching") {
     const field = PATCHING_FIELDS.find((item) => item === edit.key);
@@ -173,7 +197,13 @@ function excelRowOf(kind: OpenScheduleKind, columns: readonly GridColumn[], cell
       mac: value("mac"),
     };
   }
-  return { tag: value("tag"), type: value("type"), sheet: value("sheet"), description: value("description") };
+  const extra: Record<string, string> = {};
+  for (const column of columns) {
+    if (isDeviceFieldKey(column.key)) {
+      extra[column.key] = value(column.key);
+    }
+  }
+  return { ...extra, tag: value("tag"), type: value("type"), sheet: value("sheet"), description: value("description") };
 }
 
 /**

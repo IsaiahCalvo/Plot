@@ -78,7 +78,7 @@ import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setSnapping, t
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml } from "./sheet/stencil.ts";
-import { nextDuplicateFloor, renderDuplicateDialogHtml, type DuplicatePrompt } from "./sheet/duplicate-ui.ts";
+import { bindDuplicateExtras, nextDuplicateFloor, renderDuplicateDialogHtml, suggestedDuplicateTitle, type DuplicatePrompt } from "./sheet/duplicate-ui.ts";
 import {
   bindScheduleClashDialog,
   bindSchedulePasteDialog,
@@ -90,6 +90,10 @@ import {
   type ScheduleClashPrompt,
 } from "./sheet/schedule-ui.ts";
 import { mountScheduleGrid, refreshScheduleGrid, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
+import { openImportReview, reviewBlockOptions } from "./sheet/import-review.ts";
+import { importSummary, type ImportReport } from "./document/excel-import.ts";
+import { applyScheduleExcelOn } from "./document/schedule.ts";
+import { applyPatchingExcelOn } from "./document/patching.ts";
 import { actionsForEdits, gridViewOf, type GridPastePlan } from "./sheet/schedule-grid-map.ts";
 import { commitGridEdits, commitPasteRenames, keepScheduleOpen } from "./sheet/schedule-grid-commit.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
@@ -1283,6 +1287,13 @@ function bind(): void {
       }
     });
   }
+  bindDuplicateExtras({
+    root: document,
+    get: () => state.duplicatePrompt,
+    set: (next) => {
+      state.duplicatePrompt = next;
+    },
+  });
   document.querySelector("#duplicate-sheet-form")?.addEventListener("submit", (event) => {
     event.preventDefault();
     void confirmDuplicate();
@@ -1592,13 +1603,15 @@ function openDuplicatePrompt(): void {
     render();
     return;
   }
-  state.duplicatePrompt = {
+  const base: DuplicatePrompt = {
     sheetId: sheet.id,
     sourceFloor: sheet.buildingFloor,
     buildingFloor: String(nextDuplicateFloor(sheet.buildingFloor)),
     bringDevices: state.document.duplicateBringDevices,
     error: "",
+    sourceTitle: sheet.titleBlock.drawingTitle,
   };
+  state.duplicatePrompt = { ...base, title: suggestedDuplicateTitle(base, base.buildingFloor) };
   render();
   const floor = document.querySelector("[data-duplicate-floor]");
   if (floor instanceof HTMLInputElement) {
@@ -1649,6 +1662,9 @@ async function confirmDuplicate(): Promise<void> {
         sheetId: prompt.sheetId,
         buildingFloor,
         bringDevices: prompt.bringDevices,
+        title: prompt.title,
+        copyPatch: prompt.copyPatch === true,
+        copyRevisions: prompt.copyRevisions === true,
       },
     });
     const sourceSection = state.document.sections.find((section) =>
@@ -2020,6 +2036,7 @@ async function applyJobPatchingExcel(): Promise<void> {
 async function applyScheduleRows(
   rows: readonly ScheduleExcelRow[],
   resolutions?: readonly ScheduleClashResolution[],
+  blocks?: Readonly<Record<string, string>>,
 ): Promise<void> {
   const kind = currentScheduleKind();
   if (!state.document || !kind || !isScheduleKind(kind)) {
@@ -2030,9 +2047,10 @@ async function applyScheduleRows(
     placement: device.placement,
   }));
   try {
+    const report = applyScheduleExcelOn({ document: state.document, kind, rows, resolutions, blocks }).report;
     state.document = applyTracked({
       document: state.document,
-      action: { type: "applyScheduleExcel", kind, rows, resolutions },
+      action: { type: "applyScheduleExcel", kind, rows, resolutions, blocks },
     });
     state.clashPrompt = null;
     state.pendingScheduleRows = null;
@@ -2045,17 +2063,12 @@ async function applyScheduleRows(
       throw new Error("Excel must not place or move a Device on the plan");
     }
     await persistOpen("Saved Schedule");
-    const created = state.document.devices.length - before.length;
-    setStatus(
-      created > 0
-        ? `Applied Excel · ${created} Unplaced Device${created === 1 ? "" : "s"}`
-        : "Applied Excel",
-    );
+    reviewImport(kind, report, (picked) => void applyScheduleRows(rows.filter((row) => picked[row.tag.trim()]), undefined, picked).then(render, render));
   } catch (error) {
     if (error instanceof ScheduleClashError) {
       state.pendingScheduleRows = rows;
       state.clashPrompt = { kind, clashes: error.clashes, choices: {} };
-      setStatus("Same-field clash. Keep mine or take Excel.", "error");
+      setStatus("Plot and Excel both changed a cell. Pick one.");
       throw error;
     }
     setStatus(error instanceof Error ? error.message : "Could not apply Excel", "error");
@@ -2066,6 +2079,7 @@ async function applyScheduleRows(
 async function applyPatchingRows(
   rows: readonly PatchingExcelRow[],
   resolutions?: readonly PatchingClashResolution[],
+  blocks?: Readonly<Record<string, string>>,
 ): Promise<void> {
   if (!state.document) {
     return;
@@ -2075,9 +2089,10 @@ async function applyPatchingRows(
     placement: device.placement,
   }));
   try {
+    const report = applyPatchingExcelOn({ document: state.document, rows, resolutions, blocks }).report;
     state.document = applyTracked({
       document: state.document,
-      action: { type: "applyPatchingExcel", rows, resolutions },
+      action: { type: "applyPatchingExcel", rows, resolutions, blocks },
     });
     state.clashPrompt = null;
     state.pendingScheduleRows = null;
@@ -2090,16 +2105,27 @@ async function applyPatchingRows(
       throw new Error("Excel must not place or move a Device on the plan");
     }
     await persistOpen("Saved Patching Schedule");
-    setStatus("Applied Patching Excel");
+    reviewImport("patching", report, (picked) => void applyPatchingRows(rows.filter((row) => picked[row.tag.trim()]), undefined, picked).then(render, render));
   } catch (error) {
     if (error instanceof PatchingClashError) {
       state.pendingPatchingRows = rows;
       state.clashPrompt = { kind: "patching", clashes: error.clashes, choices: {} };
-      setStatus("Same-field clash. Keep mine or take Excel.", "error");
+      setStatus("Plot and Excel both changed a cell. Pick one.");
       throw error;
     }
     setStatus(error instanceof Error ? error.message : "Could not apply Excel", "error");
     throw error;
+  }
+}
+
+/**
+ * One summary line for every import; the review list only when a row was
+ * held back, so a clean import is one toast (workflow audit 4).
+ */
+function reviewImport(kind: OpenScheduleKind, report: ImportReport, onAdd: (blocks: Record<string, string>) => void): void {
+  setStatus(`Imported from Excel. ${importSummary(report)}.`);
+  if (report.skipped.length > 0 && state.document) {
+    openImportReview({ report, options: reviewBlockOptions(state.document, kind), source: "Excel", onAdd });
   }
 }
 

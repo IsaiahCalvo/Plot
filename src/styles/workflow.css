@@ -1,0 +1,110 @@
+/* Workflow audit 2026-09-28, findings 3, 4, 5, 9, 13: the Schedule and plan
+   linked both ways, Find, the Excel import review, the Duplicate choices, and
+   the phone Device card. Tokens only; the chrome is Rayon's. */
+
+/* --- Excel import review ------------------------------------------------- */
+
+.import-review {
+  width: min(520px, 92vw);
+}
+
+.ir-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  max-height: 52vh;
+  overflow-y: auto;
+}
+
+.ir-group h3 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-1);
+  color: var(--ink);
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.ir-group h3 .num {
+  color: var(--ink-muted);
+  font-weight: var(--weight-regular);
+}
+
+.ir-note {
+  margin: 0 0 var(--sp-15);
+  color: var(--ink-muted);
+}
+
+.ir-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--r-card);
+  background: var(--fill-soft);
+}
+
+.ir-rows li {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 36px;
+  padding: var(--sp-1) var(--sp-25);
+}
+
+.ir-rows li + li {
+  border-top: 1px solid var(--hairline);
+}
+
+.ir-rows b {
+  font-weight: var(--weight-medium);
+}
+
+.ir-why {
+  color: var(--ink-body);
+}
+
+.dialog select.ir-pick {
+  min-width: 112px;
+}
+
+/* --- Duplicate Sheet: floor, title, and what comes along --------------- */
+
+.dup-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.duplicate-dialog {
+  width: min(440px, 92vw);
+}
+
+.dup-title input {
+  width: 100%;
+}
+
+.dup-carry {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: var(--sp-1) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.dup-carry legend {
+  float: none;
+  margin: 0 0 var(--sp-05);
+  padding: 0;
+}
+
+.dialog-backdrop .dialog label.p-check.dup-sub {
+  padding-left: calc(16px + var(--sp-2));
+}
+
+.dialog-backdrop .dialog label.p-check[hidden] {
+  display: none;
+}

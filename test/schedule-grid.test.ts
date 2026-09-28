@@ -29,18 +29,18 @@ describe("Schedule grid paste", () => {
     expect(splitClipboardBlock("one")).toEqual([["one"]]);
   });
 
-  it("lands a bare 3x4 Patching block cell for cell from the anchor and skips read-only Location", () => {
+  it("lands a bare 3x4 Patching block cell for cell from the anchor and skips the read-only Sheet", () => {
     const document = ipDevices();
     const view = gridViewOf(document, "patching");
     expect(view.cells.map((row) => row[0])).toEqual(["C-1-01", "C-1-02"]);
-    const text = "Lobby\tB9\tSW-1\t12\nHall\tB9\tSW-1\t13\nNorth\tB9\tSW-2\t1\n";
+    const text = "Lobby\tB9\tRoom 1\tSW-1\t12\nHall\tB9\tRoom 2\tSW-1\t13\nNorth\tB9\tRoom 3\tSW-2\t1\n";
     const plan = planGridPaste({ view, text, anchor: { row: 0, col: 1 } });
     expect(plan.header).toBe(false);
     expect(plan.renames).toEqual([]);
     // The third row is past the last Device and has no Tag: it cannot be matched.
     expect(plan.skipped).toBe(1);
     expect(plan.patchingRows).toHaveLength(2);
-    expect(plan.patchingRows[0]).toMatchObject({ tag: "C-1-01", description: "Lobby", location: "B1", switch: "SW-1", switchPort: "12" });
+    expect(plan.patchingRows[0]).toMatchObject({ tag: "C-1-01", description: "Lobby", location: "Room 1", switch: "SW-1", switchPort: "12" });
     expect(plan.patchingRows[1]).toMatchObject({ tag: "C-1-02", description: "Hall", switch: "SW-1", switchPort: "13" });
 
     const applied = applyAction({ document, action: { type: "applyPatchingExcel", rows: plan.patchingRows } });
@@ -69,10 +69,10 @@ describe("Schedule grid paste", () => {
   it("renames a Device when a Tag cell is pasted over, then applies the row under the new Tag", () => {
     const document = cameras(2);
     const view = gridViewOf(document, "camera");
-    const plan = planGridPaste({ view, text: "C-1-20\tC\tB7\tDock", anchor: { row: 1, col: 0 } });
+    const plan = planGridPaste({ view, text: "C-1-20\tC\tB7\t\t\t\tDock", anchor: { row: 1, col: 0 } });
     expect(plan.renames).toEqual([{ deviceId: view.ids[1], from: "C-1-02", to: "C-1-20" }]);
     // Sheet is read-only, so the pasted B7 does not land.
-    expect(plan.scheduleRows).toEqual([{ tag: "C-1-20", type: "C", sheet: "B1", description: "Dock" }]);
+    expect(plan.scheduleRows).toEqual([{ tag: "C-1-20", type: "C", sheet: "B1", location: "", model: "", mountHeight: "", description: "Dock" }]);
     const history = createHistory();
     history.reset(document);
     const renamed = commitPasteRenames({ document, plan, history });
