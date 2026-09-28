@@ -193,11 +193,22 @@ export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; 
 export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; boxMode?: boolean }): Handle[] {
   const geom = input.shape.geom;
   if (geom.kind === "line" || geom.kind === "arrow") {
-    const mid = geom.mid ?? { xIn: (geom.a.xIn + geom.b.xIn) / 2, yIn: (geom.a.yIn + geom.b.yIn) / 2 };
+    // draw.io's edge: its two ends, a grip on the bend point when there is one,
+    // and a pale ghost on the middle of each side that a drag turns into a new
+    // vertex. The rest of the stroke moves the Line (feel audit 4).
+    const spec = vertexSpec(geom)!;
+    const ghosts: Handle[] = vertexMidpoints(spec).map((mid) => ({
+      id: `m${mid.after}` as HandleId,
+      shape: "ghost" as HandleShape,
+      xIn: mid.point.xIn,
+      yIn: mid.point.yIn,
+    }));
+    const bend: Handle[] = geom.mid ? [{ id: "v1", shape: "vertex", xIn: geom.mid.xIn, yIn: geom.mid.yIn }] : [];
     return [
+      ...ghosts,
       { id: "p1", shape: "endpoint", xIn: geom.a.xIn, yIn: geom.a.yIn },
       { id: "p2", shape: "endpoint", xIn: geom.b.xIn, yIn: geom.b.yIn },
-      { id: "bend", shape: "diamond", xIn: mid.xIn, yIn: mid.yIn },
+      ...bend,
     ];
   }
   if (geom.kind === "wall") {

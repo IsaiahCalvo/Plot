@@ -40,7 +40,46 @@ export function bindLayersPanel(input: {
   root: HTMLElement;
   onHide: (layerId: string, hidden: boolean) => void;
   onLock: (layerId: string, locked: boolean) => void;
+  onRename?: (layerId: string, name: string) => void;
 }): void {
+  // Rayon renames a layer in place: a double-click on its row opens the name
+  // for typing. Enter or a click away keeps it, Esc puts it back (audit 19).
+  input.root.querySelectorAll<HTMLElement>(".layer-row[data-layer-id]").forEach((row) => {
+    row.addEventListener("dblclick", (event) => {
+      if (!input.onRename || (event.target instanceof Element && event.target.closest("button, input"))) return;
+      const name = row.querySelector<HTMLElement>(".layer-name");
+      const layerId = row.dataset.layerId;
+      if (!name || !layerId) return;
+      const field = document.createElement("input");
+      field.className = "layer-name-edit";
+      field.value = name.textContent ?? "";
+      field.setAttribute("aria-label", "Layer name");
+      field.dataset.layerRename = layerId;
+      name.replaceWith(field);
+      field.focus();
+      field.select();
+      let done = false;
+      const finish = (keep: boolean): void => {
+        if (done) return;
+        done = true;
+        const next = field.value.trim();
+        field.replaceWith(name);
+        if (keep && next && next !== name.textContent) input.onRename?.(layerId, next);
+      };
+      field.addEventListener("keydown", (key) => {
+        if (key.key === "Enter") {
+          key.preventDefault();
+          finish(true);
+        } else if (key.key === "Escape") {
+          key.preventDefault();
+          key.stopPropagation();
+          finish(false);
+        }
+        key.stopPropagation();
+      });
+      field.addEventListener("blur", () => finish(true));
+    });
+  });
   input.root.querySelectorAll<HTMLButtonElement>("[data-layer-hide]").forEach((button) => {
     button.addEventListener("click", () => {
       const layerId = button.dataset.layerHide;

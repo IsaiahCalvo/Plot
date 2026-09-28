@@ -64,7 +64,8 @@ function folders(store: Store): string[] {
 }
 
 async function body(init?: RequestInit): Promise<Record<string, unknown>> {
-  return init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+  const raw = init?.body instanceof Blob ? await init.body.text() : init?.body;
+  return raw ? (JSON.parse(String(raw)) as Record<string, unknown>) : {};
 }
 
 async function handle(url: string, init?: RequestInit): Promise<Response> {
@@ -89,7 +90,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     const fileName = typeof b.fileName === "string" && b.fileName.trim() ? b.fileName.trim() : fileNameFor(document.project.name);
     const path = `${jobFolder}/${fileName}`;
     persist({ ...store, [path]: document });
-    return json(200, { document, path });
+    return json(200, b.lean === true ? { path } : { document, path });
   }
   if (method === "POST" && url === "/api/plots/open") {
     const b = await body(init);

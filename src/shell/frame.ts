@@ -8,6 +8,7 @@ import { renderLeftSideHtml } from "./left-panel.ts";
 import { noteFromToastHtml, renderCanvasReadoutHtml, renderToastHtml } from "./status-strip.ts";
 import { chromeState, setChromeState } from "./chrome-state.ts";
 import "./about.ts";
+import { slot } from "./paint-slots.ts";
 import {
   renderPhoneBottomBarHtml,
   renderPhoneChipHtml,
@@ -66,8 +67,8 @@ export function renderAppFrameHtml(input: DeskRenderInput & { stencilHtml?: stri
     })}`,
     "canvas-top": `${renderSheetTabsHtml({ document: input.document, selectedSheetId: sheet?.id ?? null, busy })}
       ${renderPhoneChipHtml(sheet)}
-      ${renderToastHtml(noteFromToastHtml(input.toast))}
-      ${renderCanvasReadoutHtml()}`,
+      ${slot("toast", renderToastHtml(noteFromToastHtml(input.toast)))}
+      ${slot("readout", renderCanvasReadoutHtml())}`,
     desk: renderDeskRegionHtml(input),
     "tool-bar": `${renderToolBarHtml({
       tool,

@@ -233,10 +233,14 @@ export type PaperTag = {
  */
 export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, PaperTag>): void {
   const shown: ScreenTag[] = [];
-  for (const mark of root.querySelectorAll<HTMLElement>(".device-layer .device-mark")) {
+  // Every read first, then every write. Reading one mark after writing the last
+  // forced a layout per Device: 10 ms on a 45-Device Sheet (finding 14).
+  const measured = [...root.querySelectorAll<HTMLElement>(".device-layer .device-mark")].map((mark) => {
     const label = mark.querySelector<HTMLElement>(".device-label");
+    return { mark, label, box: mark.getBoundingClientRect(), lw: label?.offsetWidth ?? 0, lh: label?.offsetHeight ?? 0 };
+  });
+  for (const { mark, label, box, lw, lh } of measured) {
     const tag = tags.get(mark.dataset.deviceId ?? "");
-    const box = mark.getBoundingClientRect();
     const widthIn = Number(mark.dataset.widthIn);
     if (!label || !tag || box.width <= 0 || !(widthIn > 0)) {
       continue;
@@ -245,8 +249,8 @@ export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, Pap
     const px = tagPxFor(Math.min(box.width, box.height));
     // offsetWidth is the 10 px layout size, before the scale that sets the
     // tag's screen size, so this is the size it will paint at.
-    const w = (label.offsetWidth * px) / 10;
-    const h = (label.offsetHeight * px) / 10;
+    const w = (lw * px) / 10;
+    const h = (lh * px) / 10;
     const b = tag.box;
     const ax = Math.min(Math.max(0, b.left), b.right);
     const ay = Math.min(Math.max(0, b.top), b.bottom);

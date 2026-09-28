@@ -1,4 +1,5 @@
 import { snapGlyphSvg } from "../sheet/canvas-feedback.ts";
+import { slot } from "./paint-slots.ts";
 import type { SnapKind } from "../document/snap.ts";
 import { camera, cameraApi, historyFacts, statusFacts, ZOOM_CHOICES, type ZoomChoice } from "./contracts.ts";
 import { chromeState } from "./chrome-state.ts";
@@ -106,7 +107,7 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
   return `
     <span class="strip-anchor strip-scale" data-zoom>
       <button type="button" class="scale-btn" data-zoom-readout data-flyout="zoom" aria-expanded="${open}" aria-haspopup="menu" ${tipAttrs("Zoom and Drawing Scale")}>
-        <span class="scale-word" data-scale-word>${escapeHtml(scale)}</span><span class="scale-zoom num" data-zoom-value>${zoomPercent()}</span>${icon("caret", 12)}
+        <span class="scale-word" data-scale-word>${escapeHtml(scale)}</span>${slot("zoom", `<span class="scale-zoom num" data-zoom-value>${zoomPercent()}</span>`)}${icon("caret", 12)}
       </button>
       <div class="popover flyout strip-menu zoom-menu" role="menu" aria-label="Zoom" ${open ? "" : "hidden"}>
         <p class="menu-group">Zoom</p>
@@ -126,7 +127,7 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
 export function renderBottomStripHtml(input: { scaleLabel?: string; hasUnderlay?: boolean }): string {
   return `
     <div class="bottom-strip" data-bottom-strip>
-      ${historyHtml()}
+      ${slot("history", historyHtml())}
       <span class="strip-sep" aria-hidden="true"></span>
       ${snapHtml()}
       ${renderZoomControlHtml(input)}

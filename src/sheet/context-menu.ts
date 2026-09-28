@@ -4,7 +4,7 @@ import { icon, type IconName } from "../shell/icons.ts";
 import { armTool } from "../shell/contracts.ts";
 import type { DeskTool } from "./draw-ui.ts";
 import { currentItems, editDesk, send, sendVerb } from "./edit-command.ts";
-import { copySelection, cutSelection, hasClip, pasteClip, zoomToSelection } from "./edit-clipboard.ts";
+import { copySelection, cutSelection, duplicateSelection, hasClip, pasteClip, zoomToSelection } from "./edit-clipboard.ts";
 import type { Point } from "../document/geom.ts";
 import type { PickItem } from "../document/model.ts";
 import { openResizeDialog } from "./desk-tools.ts";
@@ -89,6 +89,7 @@ function rowsFor(at: Point | null, deviceId: string | null, pick: readonly PickI
     item("cut", "Cut", cutSelection, { key: "Ctrl X", off: !picked }),
     item("paste", "Paste", () => pasteClip(false, at), { key: "Ctrl V", off: !hasClip() }),
     item("paste-in-place", "Paste in place", () => pasteClip(true), { key: "Ctrl ⇧ V", off: !hasClip() }),
+    item("duplicate", "Duplicate", duplicateSelection, { key: "Ctrl D", off: !picked }),
     item("delete", "Delete", () => click("[data-delete-selected]"), { key: "Del", off: !picked }),
     rule,
   ];

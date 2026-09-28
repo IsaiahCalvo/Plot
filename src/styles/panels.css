@@ -652,6 +652,20 @@ span.cat-fold {
   text-overflow: ellipsis;
 }
 
+/* Rename in place: the name becomes a field the same size. */
+.layer-row .layer-name-edit {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  font: inherit;
+  color: var(--ink-body);
+  background: var(--paper, #fff);
+  outline: none;
+}
+
 .layer-row.is-hidden .layer-name {
   color: var(--ink-faint);
   font-style: normal;

@@ -633,7 +633,9 @@ function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number,
     // middle. A clear pad under each keeps a finger's 44 px target (Survey
     // handleHitPad) without painting a bigger square.
     const size = handleSize(handle.shape === "vertex" ? HANDLE_PX : GHOST_PX, zoom);
-    const pad = handleSize(padPx, zoom);
+    // A ghost keeps a small pad: the stroke around it is where a drag moves the
+    // Shape, and a 32 px ghost pad on a Line's middle stole that (feel audit 4).
+    const pad = handleSize(handle.shape === "ghost" ? Math.min(padPx, 14) : padPx, zoom);
     const cls = handle.shape === "vertex" ? `handle handle-vertex${picked ? " is-picked" : ""}` : "handle handle-ghost";
     return `<rect class="handle-grab handle-pad" ${own} x="${cx - pad / 2}" y="${cy - pad / 2}" width="${pad}" height="${pad}" />` +
       `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${handleSize(RING_PX, zoom)}" />`;

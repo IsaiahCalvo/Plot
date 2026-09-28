@@ -63,7 +63,14 @@ describe("vertex editing (draw.io's model)", () => {
   it("moves a Line end, a Callout tip and a Dimension end, and drops that end's tie", () => {
     const line: ShapeGeom = { kind: "line", a: p(0, 0), b: p(1, 0), mid: null };
     expect(applyVertexOp(line, { op: "move", index: 1, point: p(2, 2) })).toMatchObject({ a: p(0, 0), b: p(2, 2) });
-    expect(() => applyVertexOp(line, { op: "insert", after: 0, point: p(1, 1) })).toThrow();
+    // draw.io's waypoints: the first vertex a Line takes is its bend point,
+    // a second makes it a Polyline, and taking the bend away straightens it.
+    const bent = applyVertexOp(line, { op: "insert", after: 0, point: p(1, 1) });
+    expect(bent).toMatchObject({ kind: "line", a: p(0, 0), mid: p(1, 1), b: p(1, 0) });
+    expect(applyVertexOp(bent, { op: "insert", after: 1, point: p(1, 0.5) })).toEqual({ kind: "polyline", points: [p(0, 0), p(1, 1), p(1, 0.5), p(1, 0)], closed: false });
+    expect(applyVertexOp(bent, { op: "remove", index: 1 })).toMatchObject({ kind: "line", mid: null });
+    const arrow = { kind: "arrow", a: p(0, 0), b: p(2, 0), mid: p(1, 1), heads: { start: false, end: true, sizeIn: 0.1 } } as ShapeGeom;
+    expect(() => applyVertexOp(arrow, { op: "insert", after: 0, point: p(0.5, 0.5) })).toThrow();
     const callout: ShapeGeom = { kind: "callout", tip: p(0, 0), origin: p(1, 1), widthIn: 1, heightIn: 0.5, text: "x" };
     expect(applyVertexOp(callout, { op: "move", index: 0, point: p(-1, -1) })).toMatchObject({ tip: p(-1, -1), origin: p(1, 1) });
     const link = { kind: "shape" as const, shapeId: "w", end: "a" } as never;

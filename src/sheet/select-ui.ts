@@ -5,7 +5,7 @@ import { selectedDeviceIds, selectionItems } from "../document/select.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { commandPrompt, drawHint, isDrawTool, selectFrameSvg, type DeskTool } from "./draw-ui.ts";
-import { boxHandles, CORNER_IDS, HANDLE_PX, handleSize, RING_PX } from "./handles.ts";
+import { boxHandles, CORNER_IDS, HANDLE_PX, handleSize, RING_PX, ROTATE_ZONE_R_PX } from "./handles.ts";
 
 export type { DeskTool } from "./draw-ui.ts";
 
@@ -114,8 +114,30 @@ function renderSelectionBoxHtml(input: {
   const x1 = Math.max(...boxes.map((box) => box.xIn + box.widthIn));
   const y1 = Math.max(...boxes.map((box) => box.yIn + box.heightIn));
   const view = viewportBoxInches(input.sheet);
-  const frame = selectFrameSvg({ xIn: x0, yIn: y0, widthIn: x1 - x0, heightIn: y1 - y0 }, input.pxPerIn, zoom);
-  return `<svg class="resize-layer" data-resize-layer data-selection-box viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${frame}</svg>`;
+  const box = { xIn: x0, yIn: y0, widthIn: x1 - x0, heightIn: y1 - y0 };
+  const frame = selectFrameSvg(box, input.pxPerIn, zoom);
+  // Rayon and draw.io: the box around a multi-selection has the same corner
+  // handles and turn zones as one Shape, and they act on the whole pick
+  // (feel audit 9). A locked Shape in the pick leaves the box bare.
+  const locked = input.items.some((item) => {
+    if (item.kind !== "shape") return false;
+    const shape = input.sheet.shapes.find((entry) => entry.id === item.id);
+    return !shape || isLayerLocked(input.sheet.layerStates, shape.layerId);
+  });
+  const size = handleSize(HANDLE_PX, zoom);
+  const ring = handleSize(RING_PX, zoom);
+  const marks = locked
+    ? ""
+    : boxHandles({ box, zoom })
+        .map((handle) => {
+          const cx = handle.xIn * input.pxPerIn;
+          const cy = handle.yIn * input.pxPerIn;
+          return handle.shape === "rotate"
+            ? `<circle class="handle-grab handle-rotate-zone" data-handle="mtr" data-handle-group cx="${cx}" cy="${cy}" r="${handleSize(ROTATE_ZONE_R_PX, zoom)}" />`
+            : `<rect class="handle handle-square" data-handle="${handle.id}" data-handle-group x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${ring}" />`;
+        })
+        .join("");
+  return `<svg class="resize-layer" data-resize-layer data-selection-box viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${frame}${marks}</svg>`;
 }
 
 /**

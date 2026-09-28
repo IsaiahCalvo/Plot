@@ -1,4 +1,8 @@
-import { isLayerHidden } from "./document/layers.ts";
+import { isLayerHidden, isLayerLocked } from "./document/layers.ts";
+import { noteStack } from "./sheet/stack-pick.ts";
+import type { PickTransform } from "./sheet/desk-tools.ts";
+import { selectionSheetId } from "./document/select.ts";
+import { jsonBody } from "./document/save-body.ts";
 import {
   createHistory,
   historyLabel,
@@ -58,7 +62,10 @@ import { defaultStroke, type ArcConstruction, type CircleConstruction, type Stro
 import { findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./document/sheet.ts";
 import { validatePlotName } from "./document/names.ts";
 import { plotPathForBoot } from "./document/boot-plot.ts";
-import { cameraFor, bindDesk, repaintShapeLayers, stashUnderlayGraphic } from "./sheet/desk.ts";
+import { cameraFor, bindDesk, repaintShapeLayers, stashUnderlayGraphic, updateDeskLive } from "./sheet/desk.ts";
+import { changedSlots, clearDirtySlots, patchSlots, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
+import { layoutDeviceTags } from "./sheet/device-tags.ts";
+import { paperTagsFor } from "./document/print-devices.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
 import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
 import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
@@ -82,7 +89,7 @@ import {
   renderSchedulePasteDialogHtml,
   type ScheduleClashPrompt,
 } from "./sheet/schedule-ui.ts";
-import { mountScheduleGrid, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
+import { mountScheduleGrid, refreshScheduleGrid, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
 import { actionsForEdits, gridViewOf, type GridPastePlan } from "./sheet/schedule-grid-map.ts";
 import { commitGridEdits, commitPasteRenames, keepScheduleOpen } from "./sheet/schedule-grid-commit.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
@@ -212,13 +219,129 @@ let fieldSaveTimer: number | undefined;
  * recorded once, when he leaves the field, moves to another, or anything else
  * is written. The `skip` then `normal` pattern the drags already use.
  */
-let fieldSession: { key: string } | null = null;
+let fieldSession: { key: string; label?: string } | null = null;
+let nudgeTimer: number | undefined;
 
 function closeFieldSession(): void {
   const open = fieldSession;
   fieldSession = null;
+  window.clearTimeout(nudgeTimer);
   if (open && state.document) {
-    history.checkpoint({ document: state.document, label: historyLabel({ type: "editTitleBlockField" } as PlotAction) ?? "Edit the title block" });
+    history.checkpoint({ document: state.document, label: open.label ?? historyLabel({ type: "editTitleBlockField" } as PlotAction) ?? "Edit the title block" });
+  }
+}
+
+/**
+ * Arrow keys nudge the pick: Shapes and Devices together, one undo step per
+ * burst of presses (Rayon, draw.io, Visio). With nothing picked they still pan.
+ * The burst is the title block's field session: `skip` writes, then one
+ * checkpoint when the keys stop or anything else is written.
+ */
+function nudgeSelection(dxIn: number, dyIn: number): void {
+  const sheet = selectedSheet();
+  if (!state.document || !sheet) {
+    return;
+  }
+  const items = selectionItems(state.document.selection);
+  const shapeIds = items.filter((item) => item.kind === "shape").map((item) => item.id).filter((id) => {
+    const shape = sheet.shapes.find((entry) => entry.id === id);
+    return shape ? !isLayerLocked(sheet.layerStates, shape.layerId) : false;
+  });
+  const deviceIds = items.filter((item) => item.kind === "device").map((item) => item.id);
+  if (shapeIds.length + deviceIds.length === 0) {
+    return;
+  }
+  const key = "nudge";
+  if (fieldSession?.key !== key) {
+    closeFieldSession();
+  }
+  try {
+    if (shapeIds.length > 0) {
+      state.document = applyTracked({ document: state.document, action: { type: "moveShapes", sheetId: sheet.id, shapeIds, dxIn, dyIn }, policy: "skip", fieldSession: key });
+    }
+    if (deviceIds.length > 0) {
+      state.document = applyTracked({ document: state.document, action: { type: "moveDevices", sheetId: sheet.id, deviceIds, dxIn, dyIn }, policy: "skip", fieldSession: key });
+    }
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not nudge that", "error");
+  }
+  fieldSession = { key, label: shapeIds.length + deviceIds.length === 1 ? "Nudge" : `Nudge ${shapeIds.length + deviceIds.length}` };
+  window.clearTimeout(nudgeTimer);
+  nudgeTimer = window.setTimeout(() => {
+    if (fieldSession?.key === key) {
+      closeFieldSession();
+      render();
+    }
+  }, 600);
+  render();
+  saveSoon("Saved");
+}
+
+/**
+ * The multi-selection box's handles (feel audit 9): every frame scales or turns
+ * the pick from where it stood when the drag began, as one Scale or Rotate, and
+ * the release is the one undo step.
+ */
+function transformPick(edit: PickTransform, policy: CheckpointPolicy): void {
+  const base = gestureStart ?? state.document;
+  const sheetId = state.selectedSheetId;
+  if (!base || !sheetId) {
+    return;
+  }
+  const items = selectionItems(base.selection).filter((item) => item.kind === "shape" || item.kind === "device");
+  if (policy !== "skip") {
+    gestureStart = null;
+  }
+  try {
+    state.document = applyTracked({ document: base, action: { type: "editVerb", sheetId, edit: { ...edit, items } }, policy });
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not change the pick", "error");
+  }
+  render();
+  if (policy !== "skip") {
+    saveSoon("Saved");
+  }
+}
+
+/** One write a moment after the last small edit, so a burst of edits is one save. */
+function saveSoon(okPrefix: string): void {
+  window.clearTimeout(fieldSaveTimer);
+  fieldSaveTimer = window.setTimeout(() => {
+    void persistOpen(okPrefix);
+  }, 280);
+}
+
+/**
+ * Undo and redo keep what he had picked, where it still exists (draw.io keeps
+ * the selection across undo). When none of it does, the pick that step saved
+ * comes back with it.
+ */
+function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument {
+  const sheetId = selectionSheetId(before.selection) ?? state.selectedSheetId;
+  const sheet = sheetId ? findSheet(after, sheetId) : undefined;
+  const was = sheetId ? findSheet(before, sheetId) : undefined;
+  if (!sheetId || !sheet) {
+    return after;
+  }
+  const onSheet = (doc: PlotDocument, id: string): boolean =>
+    doc.devices.some((device) => device.id === id && device.placement.kind === "placed" && device.placement.sheetId === sheetId);
+  const keep = selectionItems(before.selection).filter((item) =>
+    item.kind === "shape" ? sheet.shapes.some((shape) => shape.id === item.id) : item.kind === "device" ? onSheet(after, item.id) : false,
+  );
+  // Nothing he had picked is left (he undid its drawing, or redid a delete):
+  // pick what the step brought back instead, as draw.io does.
+  const revived: PickItem[] = keep.length > 0 ? [] : [
+    ...sheet.shapes.filter((shape) => !was?.shapes.some((old) => old.id === shape.id)).map((shape) => ({ kind: "shape" as const, id: shape.id })),
+    ...after.devices.filter((device) => onSheet(after, device.id) && !onSheet(before, device.id)).map((device) => ({ kind: "device" as const, id: device.id })),
+  ];
+  const items = keep.length > 0 ? keep : revived;
+  if (items.length === 0) {
+    return keep.length === 0 && selectionItems(before.selection).length > 0 ? applyAction({ document: after, action: { type: "clearSelection" } }) : after;
+  }
+  try {
+    return applyAction({ document: after, action: { type: "selectItems", sheetId, items } });
+  } catch {
+    return after;
   }
 }
 
@@ -324,10 +447,14 @@ function statusCopy(message: string, kind: "ok" | "error"): string {
   return message;
 }
 
-function setStatus(message: string, kind: "ok" | "error" = "ok", goSheet: string | null = null): void {
+/** A toast's one button other than "Go to", and what it does. */
+let toastAction: { label: string; run: () => void } | null = null;
+
+function setStatus(message: string, kind: "ok" | "error" = "ok", goSheet: string | null = null, action: { label: string; run: () => void } | null = null): void {
   state.status = statusCopy(message, kind);
   state.statusKind = kind;
   state.statusGoSheet = goSheet;
+  toastAction = action;
   if (statusClearTimer !== undefined) {
     window.clearTimeout(statusClearTimer);
     statusClearTimer = undefined;
@@ -338,7 +465,7 @@ function setStatus(message: string, kind: "ok" | "error" = "ok", goSheet: string
       state.status = "";
       state.statusGoSheet = null;
       document.querySelector(".toast")?.remove();
-    }, goSheet ? 8000 : 2800);
+    }, goSheet || action ? 8000 : 2800);
   }
 }
 
@@ -355,6 +482,14 @@ function toastWorthy(message: string, kind: "ok" | "error"): boolean {
     return false;
   }
   if (/^(Set|Click|Pick|Type) /.test(message)) {
+    return false;
+  }
+  // Routine edits show on the canvas, and the Saved dot says they were written.
+  // Rayon shows no toast for them (feel audit 19).
+  if (/^(Opening|Symbol|Stroke|Block|Floor|Device|Shape|Dimension|Wall|Walls|Text) (moved|changed|turned|resized|updated)$/.test(message)) {
+    return false;
+  }
+  if (/^(Drew|Placed|Moved|Pasted|Updated|Saved|Erased|Carved|Trimmed|Resized|Rotated|Scaled|Mirrored|Picked|Nothing in that pick|Grouped|Ungrouped|Nudged|Duplicated|Dropped|Aligned|Deleted \d+ Shapes?|Deleted the (pick|Shape)|Changed|Edited)\b/.test(message)) {
     return false;
   }
   return !/^[A-Z][a-z]+( [a-z]+)? · /.test(message);
@@ -379,26 +514,111 @@ function openSheet(id: string): void {
   render();
 }
 
+/**
+ * The last full paint: its skeleton, its slots, and the bind-time inputs it was
+ * bound with. A paint whose skeleton and inputs match is a patch (finding 14).
+ */
+let lastPaint: { skeleton: string; slots: Map<string, string>; key: string } | null = null;
+
+/** Everything `bind()` and `bindDesk` capture at bind time, other than the document. */
+function bindKey(): string {
+  return JSON.stringify([
+    state.selectedSheetId, state.focus, state.tool, state.pendingBlockId, state.pendingMarkerNoteId,
+    state.pendingMarkerPuff, state.liveViewId, state.circleConstruction, state.arcConstruction, state.stroke,
+    state.document?.selection.kind === "note", state.busy, state.chrome, state.document?.scheduleView ?? null,
+  ]);
+}
+
+let paintSerial = 0;
+
+/**
+ * Paint once this task is done, unless something paints first. A release both
+ * ends the gesture and commits it; the two used to paint twice.
+ */
+function renderSoon(): void {
+  const at = paintSerial;
+  queueMicrotask(() => {
+    if (paintSerial === at) {
+      render();
+    }
+  });
+}
+
 function render(): void {
+  paintSerial += 1;
   const app = document.querySelector("#app");
   if (!(app instanceof HTMLElement)) {
     return;
   }
-  const restorePanelFocus = keepPanelFocus();
-  if (fieldSession && state.focus !== "titleBlock") {
+  if (fieldSession && fieldSession.key !== "nudge" && state.focus !== "titleBlock") {
     // Leaving Title block mode ends the field's one undo step.
     closeFieldSession();
   }
-  clearPortaledPopovers();
-  stashUnderlayGraphic(app);
-  stashScheduleGrid();
-
   // The shared contracts, published once per paint. Nothing subscribes yet;
   // W1's tool bar, status strip and right rail will.
   activeTool.set(state.tool);
   deskFocus.set(state.focus);
   selection.set(state.document?.selection ?? null);
 
+  const paint = splitSlots(appHtml());
+  const key = bindKey();
+  if (lastPaint && lastPaint.key === key && lastPaint.skeleton === paint.skeleton && state.tool === "select" && patchPaint(app, paint)) {
+    lastPaint = { ...paint, key };
+    return;
+  }
+  const restorePanelFocus = keepPanelFocus();
+  clearPortaledPopovers();
+  stashUnderlayGraphic(app);
+  stashScheduleGrid();
+  app.innerHTML = fillSlots(paint);
+  clearDirtySlots();
+  lastPaint = { ...paint, key };
+
+  bind();
+  bindAppFrame();
+  clampFlyouts();
+  reattachTextEditor();
+  restorePanelFocus();
+}
+
+/** Swap only the slots that changed. False sends the caller to a full paint. */
+function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
+  const names = changedSlots(lastPaint!.slots, paint.slots);
+  const sheet = selectedSheet();
+  if (!state.document || !sheet || !updateDeskLive(sheet, state.document)) {
+    return false;
+  }
+  const restorePanelFocus = names.includes("props") ? keepPanelFocus() : () => {};
+  if (!patchSlots(app, paint.slots, names)) {
+    return false;
+  }
+  if (names.includes("devices")) {
+    // New marks carry no tag layout yet; it is measured once, reads before writes.
+    const desk = app.querySelector<HTMLElement>("[data-desk]");
+    if (desk) layoutDeviceTags(desk, paperTagsFor(state.document, sheet));
+  }
+  refreshScheduleGrid(state.document);
+  applyChromeState();
+  reattachTextEditor();
+  restorePanelFocus();
+  // A patch can take the focused node with it (a picked Device's mark). The
+  // desk takes the keys back, as a full paint's bind does, so Esc, Ctrl+0 and
+  // the arrows keep working.
+  const active = document.activeElement;
+  if (!active || active === document.body || !(isTextEntryTarget(active) || active.closest(".dialog, .popover, .schedule-dock, .command-line, [data-desk]"))) {
+    app.querySelector<HTMLElement>("[data-desk]")?.focus({ preventScroll: true });
+  }
+  return true;
+}
+
+function fillSlots(paint: SplitPaint): string {
+  return paint.skeleton.replace(/<!--\[([\w-]+)--><!--\1\]-->/g, (all, name: string) => {
+    const html = paint.slots.get(name);
+    return html === undefined ? all : `<!--[${name}-->${html}<!--${name}]-->`;
+  });
+}
+
+function appHtml(): string {
   const sheet = selectedSheet();
   const stencil = state.document
     ? renderStencilHtml({
@@ -408,7 +628,7 @@ function render(): void {
       })
     : "";
   const toast = state.status && toastWorthy(state.status, state.statusKind)
-    ? `<p class="toast" data-kind="${state.statusKind}"${state.statusGoSheet ? ` data-go-sheet="${escapeHtml(state.statusGoSheet)}"` : ""} role="status">${escapeHtml(state.status)}</p>`
+    ? `<p class="toast" data-kind="${state.statusKind}"${state.statusGoSheet ? ` data-go-sheet="${escapeHtml(state.statusGoSheet)}"` : ""}${toastAction ? ` data-action="${escapeHtml(toastAction.label)}"` : ""} role="status">${escapeHtml(state.status)}</p>`
     : "";
   const fileHtml = state.document
     ? renderFileMenuHtml({
@@ -481,7 +701,7 @@ function render(): void {
         })}</aside>`
       : "";
 
-  app.innerHTML = `
+  return `
     <div class="app is-desk ${state.document ? "has-project" : ""} ${sheet ? "has-sheet" : ""} ${state.document?.scheduleView ? "has-schedule" : ""} ${state.chrome.stencil ? "stencil-open" : ""} ${state.chrome.layers ? "layers-open" : ""}">
       ${desk}
       ${scheduleDock}
@@ -494,12 +714,6 @@ function render(): void {
       ${state.pastePrompt ? renderSchedulePasteDialogHtml(state.pastePrompt.error) : ""}
     </div>
   `;
-
-  bind();
-  bindAppFrame();
-  clampFlyouts();
-  reattachTextEditor();
-  restorePanelFocus();
 }
 
 function bind(): void {
@@ -762,6 +976,12 @@ function bind(): void {
       onDeleteShapes: () => {
         void deleteCurrentSelection();
       },
+      onNudge: (dxIn, dyIn) => {
+        nudgeSelection(dxIn, dyIn);
+      },
+      onTransformPick: (edit, policy) => {
+        transformPick(edit, policy);
+      },
       onEditStart: () => {
         gestureStart = state.document;
         gestureLive = true;
@@ -778,7 +998,7 @@ function bind(): void {
         gestureLive = false;
         if (gestureOwesRender) {
           gestureOwesRender = false;
-          render();
+          renderSoon();
         }
       },
       onReleaseTool: () => {
@@ -839,6 +1059,16 @@ function bind(): void {
       },
       onLayerLock: (layerId, locked) => {
         void setLayer({ layerId, locked });
+      },
+      onLayerRename: (layerId, name) => {
+        if (!state.document) return;
+        try {
+          state.document = applyTracked({ document: state.document, action: { type: "renameLayer", layerId, name } });
+          saveSoon("Saved");
+        } catch (error) {
+          setStatus(error instanceof Error ? error.message : "Could not rename that Layer", "error");
+        }
+        render();
       },
       onDropDevice: (blockId, xIn, yIn) => {
         void dropDevice(blockId, xIn, yIn);
@@ -1108,24 +1338,28 @@ async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
   const documentAtSave = state.document;
   const pathAtSave = state.openPath;
   saveState.set("saving");
-  const saved = await api<PlotResponse>("/api/plots/save", {
+  // `lean`: the reply leaves the document out. Reading a megabyte back and
+  // swapping it in for the one on screen bought nothing (finding 14).
+  const saved = await api<Partial<PlotResponse> & { path: string }>("/api/plots/save", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
+    body: jsonBody({
       jobFolder: state.jobFolder,
       fileName: fileNameFromRelativePath(pathAtSave),
       document: documentAtSave,
+      lean: true,
     }),
   });
   saveState.set("saved");
+  const reply: PlotResponse = { document: saved.document ?? documentAtSave, path: saved.path };
   if (state.document !== documentAtSave || state.openPath !== pathAtSave) {
-    return saved;
+    return reply;
   }
-  state.document = saved.document;
+  state.document = reply.document;
   state.openPath = saved.path;
   writeSession();
   setStatus(okPrefix);
-  return saved;
+  return reply;
 }
 
 function openPrintPrompt(): void {
@@ -2448,6 +2682,10 @@ function promptDeleteSelection(): void {
     return;
   }
   if (deviceIds.length > 0) {
+    if (deleteModeChosen()) {
+      void deleteWithRememberedMode(items);
+      return;
+    }
     state.deletePromptId = deviceIds[0] ?? null;
     state.deletePromptIds = deviceIds;
     render();
@@ -2456,6 +2694,53 @@ function promptDeleteSelection(): void {
   if (items.length > 0) {
     void deleteCurrentSelection();
   }
+}
+
+/**
+ * "Plot remembers your choice": once he has chosen Renumber or Leave a gap on
+ * this Project, a delete goes straight through with that choice, as one undo
+ * step, and the toast offers the other one (feel audit 19).
+ */
+function deleteModeKey(): string {
+  return `plot.deleteModeChosen:${state.document?.project.id ?? ""}`;
+}
+
+function deleteModeChosen(): boolean {
+  try {
+    return localStorage.getItem(deleteModeKey()) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function rememberDeleteMode(): void {
+  try {
+    localStorage.setItem(deleteModeKey(), "1");
+  } catch {
+    // A private window keeps asking; nothing is lost.
+  }
+}
+
+async function deleteWithRememberedMode(items: readonly PickItem[]): Promise<void> {
+  if (!state.document) {
+    return;
+  }
+  const mode = state.document.deviceDeleteMode;
+  const other: DeviceDeleteMode = mode === "gap" ? "resequence" : "gap";
+  const count = items.length;
+  await deleteCurrentSelection(mode);
+  setStatus(count === 1 ? "Deleted 1 item" : `Deleted ${count} items`, "ok", null, {
+    label: other === "gap" ? "Leave a gap instead" : "Renumber instead",
+    run: () => {
+      void (async () => {
+        await undoStep();
+        if (!state.document || !state.selectedSheetId) return;
+        state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: state.selectedSheetId, items } });
+        await deleteCurrentSelection(other);
+      })();
+    },
+  });
+  render();
 }
 
 async function deleteCurrentSelection(mode?: DeviceDeleteMode): Promise<void> {
@@ -2519,12 +2804,12 @@ async function moveDevices(deviceIds: readonly string[], dxIn: number, dyIn: num
       action: { type: "selectItems", sheetId: state.selectedSheetId, items: deviceIds.map((id) => ({ kind: "device" as const, id })) },
     });
     syncSelectedDevice();
-    await persistOpen("Saved");
-    setStatus(deviceIds.length === 1 ? "Moved the Device" : `Moved ${deviceIds.length} Devices`);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not move that", "error");
   }
+  // Paint first, then write: the drop shows at once, not after the save.
   render();
+  saveSoon("Saved");
 }
 
 async function selectItems(items: readonly PickItem[]): Promise<void> {
@@ -2532,6 +2817,9 @@ async function selectItems(items: readonly PickItem[]): Promise<void> {
     return;
   }
   state.pendingBlockId = null;
+  if (!(items.length === 1 && items[0]!.kind === "device")) {
+    noteStack(null);
+  }
   try {
     state.document = applyTracked({
       document: state.document,
@@ -3030,6 +3318,7 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
   if (!state.document || (state.deletePromptIds.length === 0 && !state.deletePromptId)) {
     return;
   }
+  rememberDeleteMode();
   if (selectionItems(state.document.selection).length > 0) {
     await deleteCurrentSelection(mode);
     return;
@@ -3058,10 +3347,10 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
 async function undoStep(): Promise<void> {
   closeFieldSession();
   const step = history.undo();
-  if (!step) {
+  if (!step || !state.document) {
     return;
   }
-  state.document = keepScheduleOpen(step.document, state.document);
+  state.document = carrySelection(state.document, keepScheduleOpen(step.document, state.document));
   resetDrawSession();
   syncSelectedSheet();
   syncSelectedDevice();
@@ -3073,10 +3362,10 @@ async function undoStep(): Promise<void> {
 async function redoStep(): Promise<void> {
   closeFieldSession();
   const step = history.redo();
-  if (!step) {
+  if (!step || !state.document) {
     return;
   }
-  state.document = keepScheduleOpen(step.document, state.document);
+  state.document = carrySelection(state.document, keepScheduleOpen(step.document, state.document));
   resetDrawSession();
   syncSelectedSheet();
   syncSelectedDevice();
@@ -3153,6 +3442,13 @@ function flipDrawRepeat(to?: DrawRepeat): void {
 
 /** A toast's one step, "Go to PS1": open that Sheet only because he asked. */
 function bindToastGoSheet(): void {
+  document.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("[data-toast-action]") && toastAction) {
+      const run = toastAction.run;
+      toastAction = null;
+      run();
+    }
+  });
   document.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-toast-go-sheet]") : null;
     const id = button?.dataset.toastGoSheet;

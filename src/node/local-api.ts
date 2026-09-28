@@ -144,10 +144,10 @@ export function plotLocalApi(): Plugin {
             } else {
               savePlot({ document, path: filePath });
             }
-            sendJson(res, 200, {
-              document,
-              path: path.relative(root, filePath),
-            });
+            // A lean save (the desk's autosave) keeps the document it sent.
+            sendJson(res, 200, body.lean === true
+              ? { path: path.relative(root, filePath) }
+              : { document, path: path.relative(root, filePath) });
             return;
           }
 

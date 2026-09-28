@@ -1,4 +1,5 @@
 import type { PlotDocument } from "../document/model.ts";
+import { slot } from "./paint-slots.ts";
 import { SAVE_WORD, saveState } from "./contracts.ts";
 import { chromeState } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
@@ -26,7 +27,7 @@ export function renderSaveStateHtml(): string {
       : value === "saving"
         ? "Writing the job file now"
         : "Every change is written as you work";
-  return `<span class="save-state" data-save-state="${value}" data-tip="${escapeAttr(why)}" data-tip-side="bottom">${shape}<span>${word}</span></span>`;
+  return slot("save", `<span class="save-state" data-save-state="${value}" data-tip="${escapeAttr(why)}" data-tip-side="bottom">${shape}<span>${word}</span></span>`);
 }
 
 /** §2.2 — tabs grouped under their Section letter, never collapsed into a menu. */
