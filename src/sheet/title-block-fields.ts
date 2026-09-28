@@ -53,6 +53,8 @@ function install(): void {
   installed = true;
   document.addEventListener("dblclick", onDblclick, true);
   document.addEventListener("pointerdown", onPointerDown, true);
+  document.addEventListener("pointerup", onPointerUp, true);
+  document.addEventListener("pointercancel", onPointerCancel, true);
   document.addEventListener("keydown", onKeyDown, true);
   document.addEventListener("click", onClick, true);
   document.addEventListener("input", onFieldInput, true);
@@ -275,12 +277,43 @@ function onPointerDown(event: PointerEvent): void {
     event.stopPropagation();
     return;
   }
-  // §6.3 — paper or desk leaves. The chrome and the dialogs do not.
-  if (!event.target.closest(".desk")) {
+  // §6.3 — a click on the paper or desk leaves. The chrome, the dialogs and the
+  // scrollbars do not. It is a click, as Survey ends an edit on a click on empty
+  // space: a press that travels (a pan, a pinch) is not a leave, and a drag that
+  // started inside the strip never gets here.
+  if (!event.target.closest(".desk") || event.target.closest("[data-scroll-rails], .scroll-thumb")) {
     return;
   }
-  event.stopPropagation();
+  if (event.button !== 0) {
+    return;
+  }
+  // A finger may be starting a pan, so let the desk see it; a mouse press is
+  // only ever the leave.
+  if (event.pointerType !== "touch" && !event.target.closest(".desk.space-pan, [data-desk].space-pan")) {
+    event.stopPropagation();
+  }
+  leavePress = { id: event.pointerId, x: event.clientX, y: event.clientY };
+}
+
+let leavePress: { id: number; x: number; y: number } | null = null;
+
+/** Survey's click-versus-drag slop, in screen pixels. */
+const LEAVE_SLOP_PX = 5;
+
+function onPointerUp(event: PointerEvent): void {
+  const press = leavePress;
+  if (!press || press.id !== event.pointerId) {
+    return;
+  }
+  leavePress = null;
+  if (!stripElement() || Math.hypot(event.clientX - press.x, event.clientY - press.y) > LEAVE_SLOP_PX) {
+    return;
+  }
   leaveTitleBlockMode();
+}
+
+function onPointerCancel(): void {
+  leavePress = null;
 }
 
 function onDblclick(event: MouseEvent): void {

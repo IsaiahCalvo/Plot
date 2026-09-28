@@ -5,6 +5,7 @@ import { isLayerHidden } from "../document/layers.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { paperInchesFromClient } from "./notes.ts";
 import { imageUnderlaySrc, rasterPdfUnderlay } from "./underlay-raster.ts";
+import { wheelIntent } from "./wheel.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -23,7 +24,6 @@ export function renderSheetViewsHtml(input: { sheet: Sheet; pxPerIn: number; liv
     .join("");
 }
 
-const VIEW_ZOOM_STEP = 1.09;
 
 export async function paintSheetViewCrops(root: ParentNode, sheet: Sheet): Promise<void> {
   const underlay = sheet.viewport.underlay;
@@ -134,13 +134,15 @@ export function bindSheetViews(input: {
             event.clientX <= rect.right &&
             event.clientY >= rect.top &&
             event.clientY <= rect.bottom;
-          if (!inside) {
+          // The one wheel rule (wheel.ts): only a pinch or Ctrl/Cmd + wheel
+          // zooms the View. A plain scroll pans the desk, as it does outside.
+          const intent = wheelIntent(event, frame.clientHeight);
+          if (!inside || intent.kind !== "zoom") {
             return;
           }
           event.preventDefault();
           event.stopPropagation();
-          const factor = event.deltaY > 0 ? 1 / VIEW_ZOOM_STEP : VIEW_ZOOM_STEP;
-          input.onZoom(viewId, view.zoom * factor);
+          input.onZoom(viewId, view.zoom * intent.factor);
         },
         { passive: false, capture: true },
       );
