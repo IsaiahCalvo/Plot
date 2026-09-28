@@ -30,11 +30,12 @@ export function cursorReadout(cursor: string | null, scaleLabel: string): string
 }
 
 /** `main.ts` builds its message as a `.toast` paragraph; this reads the words back out. */
-export function noteFromToastHtml(toastHtml: string | undefined): { text: string; kind: string } | null {
+export function noteFromToastHtml(toastHtml: string | undefined): { text: string; kind: string; goSheet?: string } | null {
   if (!toastHtml) {
     return null;
   }
   const kind = /data-kind="([a-z]+)"/.exec(toastHtml)?.[1] ?? "ok";
+  const goSheet = /data-go-sheet="([^"]+)"/.exec(toastHtml)?.[1];
   const text = toastHtml
     .replace(/<[^>]*>/g, "")
     .replaceAll("&amp;", "&")
@@ -42,14 +43,20 @@ export function noteFromToastHtml(toastHtml: string | undefined): { text: string
     .replaceAll("&gt;", ">")
     .replaceAll("&quot;", '"')
     .trim();
-  return text.length > 0 ? { text, kind } : null;
+  return text.length > 0 ? { text, kind, ...(goSheet ? { goSheet } : {}) } : null;
 }
 
-/** The toast. `main.ts` removes any `.toast` 2.8 s after an ok message. */
-export function renderToastHtml(note: { text: string; kind: string } | null): string {
+/**
+ * The toast. `main.ts` removes any `.toast` 2.8 s after an ok message, or 8 s
+ * when it offers a step (Rayon's toast with one text button: "Go to PS1").
+ */
+export function renderToastHtml(note: { text: string; kind: string; goSheet?: string } | null): string {
   const warning = statusFacts.get().warning;
+  const go = note?.goSheet
+    ? `<button type="button" class="toast-action" data-toast-go-sheet="${escapeHtml(note.goSheet)}">Go to ${escapeHtml(note.goSheet)}</button>`
+    : "";
   const toast = note
-    ? `<div class="toast" data-status-note data-kind="${escapeHtml(note.kind)}" role="status">${icon(note.kind === "error" ? "warn" : "info", 14)}<span>${escapeHtml(note.text)}</span><button type="button" class="toast-close" data-toast-close aria-label="Dismiss">${icon("x", 12)}</button></div>`
+    ? `<div class="toast" data-status-note data-kind="${escapeHtml(note.kind)}" role="status">${icon(note.kind === "error" ? "warn" : "info", 14)}<span>${escapeHtml(note.text)}</span>${go}<button type="button" class="toast-close" data-toast-close aria-label="Dismiss">${icon("x", 12)}</button></div>`
     : "";
   const warn = warning
     ? `<div class="toast is-sticky" data-status-warning data-kind="warn" role="status">${icon("warn", 14)}<span>${escapeHtml(warning)}</span></div>`

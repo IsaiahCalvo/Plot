@@ -15,6 +15,7 @@ import {
   PATCHING_TITLE,
   isPatchingSheet,
   patchingLayoutFor,
+  patchingBaselineIn,
   patchingRowHeights,
   patchingSheetIndex,
   rowsOnPatchingSheet,
@@ -209,13 +210,14 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
   const { headerH, dataH } = patchingRowHeights(layout, rows.length, box.h);
 
   page.fillRgb("#fff").rectIn(box.x, box.y, box.w, box.h, "f");
+  // The heading speaks the title block's language: black Arial bold, not navy.
   page.textIn({
     xIn: x,
-    yIn: box.y + pad + 0.32,
+    yIn: box.y + pad + 0.3,
     text: sheet.titleBlock.drawingTitle || PATCHING_TITLE,
-    sizePt: 20,
+    sizePt: 18,
     font: "F2",
-    color: "#16324f",
+    color: "#111111",
   });
 
   PATCHING_HEADERS.forEach((header, col) => {
@@ -223,7 +225,7 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
     page.fillRgb("#e8eef4").strokeRgb("#111").lineWidthIn(0.012).rectIn(left, y, widths[col] ?? 0, headerH, "b");
     page.textIn({
       xIn: left + layout.cellPaddingIn,
-      yIn: y + headerH * 0.68,
+      yIn: patchingBaselineIn(y, headerH, layout.typePt),
       text: header,
       sizePt: layout.typePt,
       font: "ArialNarrow",
@@ -235,7 +237,7 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
     page.fillRgb("#fff").strokeRgb("#111").rectIn(x, y + headerH, width, dataH, "b");
     page.textIn({
       xIn: x + layout.cellPaddingIn,
-      yIn: y + headerH + dataH * 0.55,
+      yIn: patchingBaselineIn(y + headerH, dataH, layout.typePt),
       text: "No IP Devices",
       sizePt: layout.typePt,
       font: "ArialNarrow",
@@ -263,7 +265,7 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
         page.fillRgb(fill).strokeRgb("#111").lineWidthIn(0.01).rectIn(left, top, widths[col] ?? 0, dataH, "b");
         page.textIn({
           xIn: left + layout.cellPaddingIn,
-          yIn: top + Math.min(dataH * 0.62, layout.typePt / 72 + 0.12),
+          yIn: patchingBaselineIn(top, dataH, layout.typePt),
           text: value,
           sizePt: layout.typePt,
           font: "ArialNarrow",
@@ -272,15 +274,8 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
       });
     });
   }
-
-  page.textIn({
-    xIn: x,
-    yIn: box.y + box.h - pad - layout.footerIn + 0.18,
-    text: `${rows.length} IP Device${rows.length === 1 ? "" : "s"} · ${layout.typePt.toFixed(1)} pt Arial Narrow`,
-    sizePt: Math.max(8, layout.typePt - 1),
-    font: "ArialNarrow",
-    color: "#5a6570",
-  });
+  // No builder's footer ("14 IP Devices · 10 pt Arial Narrow"): the issued
+  // page carries the table and the title block, nothing about how it was made.
 }
 
 function renderSheetPage(document: PrintDocument, sheet: Sheet): ReturnType<PdfPageBuilder["build"]> {

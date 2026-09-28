@@ -6,7 +6,11 @@ import {
   type ScheduleKind,
 } from "../document/model.ts";
 import { isOpenScheduleKind, scheduleRowsOf, scheduleTitle } from "../document/schedule.ts";
-import { isPatchingField, PATCHING_HEADERS, patchingRowsOf, type PatchingField } from "../document/patching.ts";
+import { isPatchingField, isPatchingSheet, PATCHING_HEADERS, patchingRowsOf, type PatchingField } from "../document/patching.ts";
+
+function patchingOnSheets(document: PlotDocument): boolean {
+  return document.sections.some((section) => section.sheets.some((sheet) => isPatchingSheet(sheet)));
+}
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -56,7 +60,14 @@ const UP_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="
  * a `…` menu for the rarer verbs, and close. Import is a real button that opens
  * a hidden file input, so no browser "Choose File" box ever shows.
  */
-function scheduleHeadHtml(input: { title: string; count: number; extra: readonly { attr: string; label: string }[] }): string {
+function scheduleHeadHtml(input: {
+  title: string;
+  count: number;
+  extra: readonly { attr: string; label: string }[];
+  /** The Patching Schedule builds its own Sheets instead of a table on this one. */
+  place?: { attr: string; label: string; title: string };
+}): string {
+  const place = input.place ?? { attr: "data-place-sheet-table", label: "Put on sheet", title: "Place this table on a Sheet" };
   const more = [
     { attr: "data-copy-schedule", label: "Copy as text" },
     { attr: "data-paste-schedule", label: "Paste from Excel…" },
@@ -68,7 +79,7 @@ function scheduleHeadHtml(input: { title: string; count: number; extra: readonly
       <header class="sc-head">
         <h2 class="sc-title" id="schedule-card-title">${TABLE_SVG}<span>${escapeAttr(input.title)}</span><span class="sc-count num">${input.count} row${input.count === 1 ? "" : "s"}</span></h2>
         <div class="sc-actions">
-          <button type="button" class="p-btn" data-place-sheet-table title="Place this table on a Sheet">Put on sheet</button>
+          <button type="button" class="p-btn" ${place.attr} title="${escapeAttr(place.title)}">${escapeAttr(place.label)}</button>
           <button type="button" class="p-btn" data-import-pick title="Update rows from an Excel file, matched by Tag">${UP_SVG}Import .xlsx</button>
           <input type="file" hidden tabindex="-1" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-import-schedule-xlsx />
           <button type="button" class="p-btn is-primary" data-export-schedule-xlsx title="Save this schedule as an Excel file">${DOWN_SVG}Export .xlsx</button>
@@ -211,10 +222,10 @@ function renderPatchingScheduleHtml(input: {
       ${scheduleHeadHtml({
         title: "Patching Schedule",
         count: rows.length,
-        extra: [
-          { attr: "data-show-patching-sheet", label: "Show on Sheets" },
-          { attr: "data-apply-job-patching", label: "Apply the job's Excel" },
-        ],
+        extra: [{ attr: "data-apply-job-patching", label: "Apply the job's Excel" }],
+        place: patchingOnSheets(input.document)
+          ? { attr: "data-show-patching-sheet", label: "Update Sheets", title: "Refresh the Patching Schedule Sheets (PS1…) in the issued set" }
+          : { attr: "data-show-patching-sheet", label: "Put on Sheets", title: "Add Patching Schedule Sheets (PS1…) to Section D. They print with the set." },
       })}
       <div class="schedule-table-wrap sc-wrap">
         <table class="schedule-table sc-table patching-table">

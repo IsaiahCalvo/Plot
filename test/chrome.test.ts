@@ -222,9 +222,10 @@ describe("the command line", () => {
     expect(TOOL_KEYS.g).toBe("cloud");
     expect(TOOL_KEYS.z).toBe("zone");
     expect(TOOL_KEYS.h).toBe("opening");
-    // Keys the app keeps for itself: n Notes frame, m Marker.
+    // Keys the app keeps for itself: n Notes frame, b Marker. M is Move, as in AutoCAD.
     expect(TOOL_KEYS.n).toBeUndefined();
-    expect(TOOL_KEYS.m).toBeUndefined();
+    expect(TOOL_KEYS.b).toBeUndefined();
+    expect(TOOL_KEYS.m).toBe("move");
     const keys = Object.values(TOOL_FACTS).map((facts) => facts.key).filter(Boolean);
     expect(new Set(keys).size).toBe(keys.length);
   });

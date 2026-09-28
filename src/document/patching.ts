@@ -22,9 +22,12 @@ export type PatchingTableStyle = {
   readonly footerIn: number;
 };
 
+const LEGACY_PATCHING_ROW_IN = 0.95;
+
+/** Rows sized to the 10 pt text (about 0.3 in), as a printed schedule reads. */
 export const DEFAULT_PATCHING_TABLE_STYLE: PatchingTableStyle = {
   typePt: PATCHING_TYPE_PT,
-  rowHeightIn: 0.95,
+  rowHeightIn: 0.3,
   cellPaddingIn: 0.06,
   marginIn: 0.35,
   headerIn: 0.48,
@@ -54,9 +57,12 @@ function finitePositive(value: unknown, fallback: number, floor: number, ceil: n
 export function clampPatchingTableStyle(style: Partial<PatchingTableStyle> | null | undefined): PatchingTableStyle {
   const base = DEFAULT_PATCHING_TABLE_STYLE;
   const floor = PATCHING_TABLE_STYLE_FLOOR;
+  // 0.95 in was the old default row, stretched to fill the page. A PLT saved
+  // with it gets today's default instead of 1-inch rows of 10 pt text.
+  const rowHeightIn = style?.rowHeightIn === LEGACY_PATCHING_ROW_IN ? base.rowHeightIn : style?.rowHeightIn;
   return {
     typePt: finitePositive(style?.typePt, base.typePt, floor.typePt, 18),
-    rowHeightIn: finitePositive(style?.rowHeightIn, base.rowHeightIn, floor.rowHeightIn, 1.6),
+    rowHeightIn: finitePositive(rowHeightIn, base.rowHeightIn, floor.rowHeightIn, 1.6),
     cellPaddingIn: finitePositive(style?.cellPaddingIn, base.cellPaddingIn, floor.cellPaddingIn, 0.2),
     marginIn: finitePositive(style?.marginIn, base.marginIn, floor.marginIn, 1.2),
     headerIn: finitePositive(style?.headerIn, base.headerIn, floor.headerIn, 1.2),
@@ -323,12 +329,20 @@ export function patchingRowHeights(
   rowCount: number,
   boxH: number,
 ): { readonly headerH: number; readonly dataH: number } {
-  const headerH = Math.min(layout.rowHeightIn, 0.42);
-  const dataH =
-    rowCount === 0
-      ? layout.rowHeightIn
-      : (boxH - layout.marginIn * 2 - layout.headerIn - headerH - layout.footerIn) / Math.max(1, rowCount);
+  // Rows keep their set height and the table stops where the rows stop; it
+  // never stretches a short list to fill the Arch D page. A row is never
+  // shorter than its text plus padding.
+  const text = layout.typePt / 72 + layout.cellPaddingIn * 2;
+  const dataH = Math.max(layout.rowHeightIn, text);
+  const headerH = Math.max(Math.min(dataH, 0.42), text);
+  void rowCount;
+  void boxH;
   return { headerH, dataH };
+}
+
+/** Baseline that centres one line of `typePt` text in a row `rowH` tall. */
+export function patchingBaselineIn(top: number, rowH: number, typePt: number): number {
+  return top + rowH / 2 + (typePt / 72) * 0.35;
 }
 
 export function patchingLayoutFor(

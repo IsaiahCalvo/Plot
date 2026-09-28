@@ -2,7 +2,7 @@ import type { DeskTool } from "../sheet/draw-ui.ts";
 import { armTool, cameraApi, setSnap, statusFacts } from "./contracts.ts";
 import { openLeftPanel, setChromeState, type LeftPane } from "./chrome-state.ts";
 import type { IconName } from "./icons.ts";
-import { TOOL_FACTS } from "./tool-labels.ts";
+import { MARKER_KEY, TOOL_FACTS } from "./tool-labels.ts";
 
 /**
  * Every action the command line can run. Tools arm through the `armTool` slot;
@@ -48,7 +48,7 @@ function toolCommands(): Command[] {
     id: `tool:${tool}`,
     label: TOOL_FACTS[tool].label,
     icon: TOOL_FACTS[tool].icon,
-    key: TOOL_FACTS[tool].key,
+    key: TOOL_FACTS[tool].key ?? TOOL_FACTS[tool].alias ?? null,
     words: tool === "cloud" ? "revision markup" : tool === "text" ? "note label" : tool === "rectangle" ? "box rec" : tool === "opening" ? "op door window" : tool === "zone" ? "z room area" : tool === "wall" ? "w partition" : "",
     run: () => armTool.peek()?.(tool),
     enabled: () => armTool.peek() !== null,
@@ -82,7 +82,7 @@ export function allCommands(): Command[] {
     forward("place-floor-plan", "Place floor plan", "image", "[data-underlay-proxy]", { words: "underlay pdf image import" }),
     forward("calibrate", "Calibrate Drawing Scale", "ruler", "[data-calibrate-start]", { words: "scale measure" }),
     forward("notes-frame", "Notes frame", "notes", "[data-add-notes]", { key: "N" }),
-    forward("marker", "Marker", "marker", "[data-place-marker]", { key: "M" }),
+    forward("marker", "Marker", "marker", "[data-place-marker]", { key: MARKER_KEY, words: "mk balloon bubble" }),
     forward("group", "Group", "group", "[data-group-pick]", { key: "Ctrl G" }),
     forward("ungroup", "Ungroup", "ungroup", "[data-ungroup-pick]", { key: "Ctrl ⇧ G" }),
     forward("delete", "Delete selection", "trash", "[data-delete-selected]", { key: "Del", words: "remove erase" }),

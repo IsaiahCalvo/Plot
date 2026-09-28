@@ -760,8 +760,13 @@ function hasPatchingSheets(document: PlotDocument): boolean {
   return document.sections.some((section) => section.sheets.some((sheet) => isPatchingSheet(sheet)));
 }
 
+/**
+ * Keeps Patching Sheets in step with the Devices once he has put the schedule
+ * on Sheets. Looking at the schedule never adds a Sheet; only
+ * `buildPatchingSchedule` (Put on Sheets) does.
+ */
 function withPatchingSheets(document: PlotDocument): PlotDocument {
-  if (!hasPatchingSheets(document) && document.scheduleView !== "patching") {
+  if (!hasPatchingSheets(document)) {
     return document;
   }
   return {
@@ -1797,12 +1802,7 @@ function applyActionCore(input: {
       if (!isOpenScheduleKind(action.kind)) {
         throw new PlotDocumentError("Open Camera Schedule, Door Schedule, or Patching Schedule");
       }
-      if (action.kind === "patching") {
-        return {
-          ...buildPatchingOn(document, input.now),
-          scheduleView: "patching",
-        };
-      }
+      // Looking is not building: no schedule opens a Sheet of its own.
       return {
         ...document,
         project: { ...document.project, updatedAt: nowIso(input.now) },
@@ -1855,15 +1855,7 @@ function applyActionCore(input: {
           },
           scheduleView: "patching",
         });
-        return withPatchingSheets({
-          ...next,
-          sections: buildPatchingScheduleOn({
-            sections: next.sections,
-            devices: next.devices,
-            stencil: next.stencil,
-            projectName: next.project.name,
-          }) as PlotDocument["sections"],
-        });
+        return withPatchingSheets(next);
       } catch (error) {
         if (error instanceof PatchingClashError) {
           throw error;

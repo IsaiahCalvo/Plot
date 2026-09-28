@@ -104,6 +104,9 @@ describe("Patching Schedule membership", () => {
     expect(patchingRowsOf(document).find((row) => row.tag === "SW-2-01")?.unplaced).toBe(true);
     expect(patchingRowsOf(document).some((row) => row.tag.startsWith("D-") || row.tag.startsWith("DC-") || row.tag.startsWith("MD-") || row.tag.startsWith("PB-"))).toBe(false);
     expect(ipDevicesOf(document)).toHaveLength(3);
+    // Looking at the schedule never adds a Sheet; Put on Sheets does.
+    expect(document.sections.flatMap((section) => section.sheets).some((sheet) => isPatchingSheet(sheet))).toBe(false);
+    document = applyAction({ document, action: { type: "buildPatchingSchedule" } });
     expect(document.sections.find((section) => section.letter === "D")?.title).toBe("Schedules");
     expect(document.sections.find((section) => section.letter === "D")?.sheets.some((sheet) => isPatchingSheet(sheet))).toBe(true);
   });
@@ -331,7 +334,7 @@ describe("Patching Sheets and leftover pages", () => {
 
   it("keeps title block, notes, shapes, and floor on a Patching Sheet after a field edit", () => {
     let document = drop(withSheet(), "block-c");
-    document = applyAction({ document, action: { type: "openSchedule", kind: "patching" } });
+    document = applyAction({ document, action: { type: "buildPatchingSchedule" } });
     document = applyAction({
       document,
       action: { type: "editTitleBlockField", sheetId: "PS1", edit: { field: "drawingTitle", value: "Job Patching" } },
@@ -410,7 +413,9 @@ describe("Patching edge cases", () => {
       action: { type: "openSchedule", kind: "patching" },
     });
     expect(patchingRowsOf(empty)).toEqual([]);
-    expect(empty.sections.find((section) => section.letter === "D")?.sheets.filter(isPatchingSheet)).toHaveLength(1);
+    expect(empty.sections.find((section) => section.letter === "D")?.sheets.filter(isPatchingSheet) ?? []).toHaveLength(0);
+    const built = applyAction({ document: empty, action: { type: "buildPatchingSchedule" } });
+    expect(built.sections.find((section) => section.letter === "D")?.sheets.filter(isPatchingSheet)).toHaveLength(1);
 
     const doorsOnly = applyAction({
       document: drop(withSheet(), "block-d"),

@@ -67,7 +67,7 @@ import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawe
 import { chromeState, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
 import { commandById, registerCommand, runCommand } from "./shell/command-registry.ts";
-import { TOOL_KEYS } from "./shell/tool-labels.ts";
+import { MARKER_KEY, TOOL_KEYS } from "./shell/tool-labels.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
 import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
@@ -135,6 +135,8 @@ type AppState = {
   fileDialog: FileDialog;
   status: string;
   statusKind: "ok" | "error";
+  /** A toast may offer one step: open the Sheet it just made. */
+  statusGoSheet?: string | null;
   jobError: string;
   nameError: string;
   renameError: string;
@@ -289,18 +291,21 @@ function statusCopy(message: string, kind: "ok" | "error"): string {
   return message;
 }
 
-function setStatus(message: string, kind: "ok" | "error" = "ok"): void {
+function setStatus(message: string, kind: "ok" | "error" = "ok", goSheet: string | null = null): void {
   state.status = statusCopy(message, kind);
   state.statusKind = kind;
+  state.statusGoSheet = goSheet;
   if (statusClearTimer !== undefined) {
     window.clearTimeout(statusClearTimer);
     statusClearTimer = undefined;
   }
   if (message && kind === "ok") {
+    // A toast with a step to take stays long enough to read and click.
     statusClearTimer = window.setTimeout(() => {
       state.status = "";
+      state.statusGoSheet = null;
       document.querySelector(".toast")?.remove();
-    }, 2800);
+    }, goSheet ? 8000 : 2800);
   }
 }
 
@@ -368,7 +373,7 @@ function render(): void {
       })
     : "";
   const toast = state.status && toastWorthy(state.status, state.statusKind)
-    ? `<p class="toast" data-kind="${state.statusKind}" role="status">${escapeHtml(state.status)}</p>`
+    ? `<p class="toast" data-kind="${state.statusKind}"${state.statusGoSheet ? ` data-go-sheet="${escapeHtml(state.statusGoSheet)}"` : ""} role="status">${escapeHtml(state.status)}</p>`
     : "";
   const fileHtml = state.document
     ? renderFileMenuHtml({
@@ -1536,40 +1541,47 @@ async function openSchedule(kind: OpenScheduleKind): Promise<void> {
       document: state.document,
       action: { type: "openSchedule", kind },
     });
-    if (kind === "patching") {
-      const first = state.document.sections.flatMap((section) => section.sheets).find((sheet) => isPatchingSheet(sheet));
-      if (first) {
-        state.selectedSheetId = first.id;
-      }
-    }
+    // Opening a schedule only shows the table. It never adds a Sheet or leaves
+    // the Sheet he is on; the card title already says which schedule it is.
     state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
-    setStatus(scheduleStatusName(kind));
+    setStatus("");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not open that Schedule", "error");
   }
   render();
 }
 
+function patchingSheetIds(): string[] {
+  return (state.document?.sections ?? [])
+    .flatMap((section) => section.sheets)
+    .filter((sheet) => isPatchingSheet(sheet))
+    .map((sheet) => sheet.id);
+}
+
+/**
+ * Put on Sheets: the one explicit step that adds Patching Schedule Sheets to
+ * the issued set. It says what it made and where, offers "Go to PS1", and
+ * leaves him on the Sheet he was on.
+ */
 async function showPatchingSheet(): Promise<void> {
   if (!state.document) {
     return;
   }
   try {
+    const before = patchingSheetIds();
     state.document = applyTracked({
       document: state.document,
       action: { type: "buildPatchingSchedule" },
     });
-    const first = state.document.sections.flatMap((section) => section.sheets).find((sheet) => isPatchingSheet(sheet));
-    if (first) {
-      state.selectedSheetId = first.id;
-    }
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "closeSchedule" },
-    });
-    state.focus = "sheet";
-    writeSession();
-    setStatus(first ? `${first.id} · ${first.titleBlock.drawingTitle}` : "Patching Schedule");
+    const after = patchingSheetIds();
+    const added = after.filter((id) => !before.includes(id));
+    await persistOpen("Saved");
+    const where = "in Section D, Schedules. They print with the set.";
+    const message =
+      added.length === 0
+        ? `Patching Sheet${after.length === 1 ? "" : "s"} ${after.join(", ")} updated`
+        : `Added Sheet${added.length === 1 ? "" : "s"} ${added.join(", ")} ${added.length === 1 ? where.replace("They print", "It prints") : where}`;
+    setStatus(message, "ok", after[0] ?? null);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not open that Patching Schedule Sheet", "error");
   }
@@ -3019,8 +3031,8 @@ async function redoStep(): Promise<void> {
 
 /**
  * Rayon's type-anywhere, meshed with §11's letters. A mapped letter arms its
- * tool at once (press it again to put it down); `n` and `m` place a Notes frame
- * and a Marker; any other letter opens the command line with that letter in it.
+ * tool at once (press it again to put it down; `m` is Move, as in AutoCAD);
+ * `n` and `b` place a Notes frame and a Marker; any other letter opens the command line with that letter in it.
  * While a command waits for a number, a digit goes straight into its pill.
  */
 function typeAnywhere(event: KeyboardEvent): boolean {
@@ -3058,7 +3070,7 @@ function typeAnywhere(event: KeyboardEvent): boolean {
     document.querySelector<HTMLButtonElement>("[data-add-notes]")?.click();
     return true;
   }
-  if (key === "m") {
+  if (key === MARKER_KEY.toLowerCase()) {
     document.querySelector<HTMLButtonElement>("[data-place-marker]")?.click();
     return true;
   }
@@ -3086,7 +3098,20 @@ function flipDrawRepeat(to?: DrawRepeat): void {
   });
 }
 
+/** A toast's one step, "Go to PS1": open that Sheet only because he asked. */
+function bindToastGoSheet(): void {
+  document.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-toast-go-sheet]") : null;
+    const id = button?.dataset.toastGoSheet;
+    if (!id || !state.document || !findSheet(state.document, id)) {
+      return;
+    }
+    openSheet(id);
+  });
+}
+
 function bindDrawRepeat(): void {
+  bindToastGoSheet();
   document.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-draw-repeat]") : null;
     const value = button?.dataset.drawRepeat;

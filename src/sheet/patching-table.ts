@@ -4,6 +4,7 @@ import {
   PATCHING_TITLE,
   isPatchingSheet,
   patchingLayoutFor,
+  patchingBaselineIn,
   patchingRowHeights,
   patchingSheetIndex,
   rowsOnPatchingSheet,
@@ -42,14 +43,14 @@ export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: S
     const left = x + widths.slice(0, col).reduce((sum, item) => sum + item, 0);
     return `
       <rect x="${left}" y="${y}" width="${widths[col]}" height="${headerH}" fill="#e8eef4" stroke="#111" stroke-width="0.012"/>
-      <text x="${left + layout.cellPaddingIn}" y="${y + headerH * 0.68}" font-size="${fontIn}" font-family="Arial Narrow, Arial, sans-serif" font-weight="700" fill="#111">${esc(header)}</text>`;
+      <text x="${left + layout.cellPaddingIn}" y="${patchingBaselineIn(y, headerH, layout.typePt)}" font-size="${fontIn}" font-family="Arial Narrow, Arial, sans-serif" font-weight="700" fill="#111">${esc(header)}</text>`;
   }).join("");
 
   const body =
     rows.length === 0
       ? `
       <rect x="${x}" y="${y + headerH}" width="${width}" height="${dataH}" fill="#fff" stroke="#111" stroke-width="0.012"/>
-      <text x="${x + layout.cellPaddingIn}" y="${y + headerH + dataH * 0.55}" font-size="${fontIn}" font-family="Arial Narrow, Arial, sans-serif" fill="#444">No IP Devices</text>`
+      <text x="${x + layout.cellPaddingIn}" y="${patchingBaselineIn(y + headerH, dataH, layout.typePt)}" font-size="${fontIn}" font-family="Arial Narrow, Arial, sans-serif" fill="#444">No IP Devices</text>`
       : rows
           .map((row, rowIndex) => {
             const top = y + headerH + rowIndex * dataH;
@@ -72,7 +73,7 @@ export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: S
                 const left = x + widths.slice(0, col).reduce((sum, item) => sum + item, 0);
                 return `
       <rect x="${left}" y="${top}" width="${widths[col]}" height="${dataH}" fill="${fill}" stroke="#111" stroke-width="0.01"/>
-      <text x="${left + layout.cellPaddingIn}" y="${top + Math.min(dataH * 0.62, fontIn + 0.12)}" font-size="${fontIn}" font-family="Arial Narrow, Arial, sans-serif" fill="#111">${esc(value)}</text>`;
+      <text x="${left + layout.cellPaddingIn}" y="${patchingBaselineIn(top, dataH, layout.typePt)}" font-size="${fontIn}" font-family="Arial Narrow, Arial, sans-serif" fill="#111">${esc(value)}</text>`;
               })
               .join("");
           })
@@ -81,9 +82,8 @@ export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: S
   return `
     <svg class="patching-sheet-table" letter-spacing="0" viewBox="0 0 ${box.w} ${box.h}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${PATCHING_TITLE}">
       <rect x="0" y="0" width="${box.w}" height="${box.h}" fill="#fff"/>
-      <text x="${pad}" y="${pad + 0.32}" font-size="0.28" font-family="Arial Narrow, Arial, sans-serif" font-weight="700" fill="#16324f">${esc(input.sheet.titleBlock.drawingTitle || PATCHING_TITLE)}</text>
+      <text x="${pad}" y="${pad + 0.3}" font-size="0.25" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="#111">${esc(input.sheet.titleBlock.drawingTitle || PATCHING_TITLE)}</text>
       ${headerCells}
       ${body}
-      <text x="${pad}" y="${box.h - pad - layout.footerIn + 0.2}" font-size="${Math.max(fontIn * 0.9, 0.1)}" font-family="Arial Narrow, Arial, sans-serif" fill="#5a6570">${rows.length} IP Device${rows.length === 1 ? "" : "s"} · ${layout.typePt.toFixed(1)} pt Arial Narrow</text>
     </svg>`;
 }

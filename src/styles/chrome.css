@@ -1419,10 +1419,29 @@ button:disabled,
   padding-right: var(--sp-3);
 }
 
+/* Two lines at most, so a long message reads instead of ending in "…". */
 .toast > span {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+#app .toast-action {
+  pointer-events: auto;
+  flex: 0 0 auto;
+  height: var(--h-icon-button);
+  padding: 0 var(--sp-15);
+  border-radius: var(--r-small);
+  color: var(--accent);
+  font-weight: var(--weight-medium);
   white-space: nowrap;
+}
+
+#app .toast-action:hover {
+  background: var(--accent-wash);
 }
 
 .toast .ic {

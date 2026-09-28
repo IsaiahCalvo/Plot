@@ -6,7 +6,11 @@ import type { IconName } from "./icons.ts";
  * the tool bar button, the flyout row, the status strip and the phone Tools
  * drawer cannot disagree about any of the three.
  */
-export type ToolFacts = { label: string; icon: IconName; key: string | null };
+/**
+ * `key` is one letter that arms the tool at once. `alias` is AutoCAD's typed
+ * name (CO, RO, SC, MI): type it in the command line (Ctrl K), then Enter.
+ */
+export type ToolFacts = { label: string; icon: IconName; key: string | null; alias?: string };
 
 export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   select: { label: "Select", icon: "select", key: "V" },
@@ -30,11 +34,12 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   offset: { label: "Offset", icon: "offset", key: "O" },
   fillet: { label: "Fillet", icon: "fillet", key: "F" },
   chamfer: { label: "Chamfer", icon: "chamfer", key: null },
-  rotate: { label: "Rotate", icon: "rotate", key: null },
-  move: { label: "Move", icon: "move", key: null },
-  copy: { label: "Copy", icon: "copy", key: null },
-  scale: { label: "Scale", icon: "scale", key: null },
-  mirror: { label: "Mirror", icon: "mirror", key: null },
+  rotate: { label: "Rotate", icon: "rotate", key: null, alias: "RO" },
+  // AutoCAD's M. Marker moved to B (a balloon) so M is Move, as he expects.
+  move: { label: "Move", icon: "move", key: "M" },
+  copy: { label: "Copy", icon: "copy", key: null, alias: "CO" },
+  scale: { label: "Scale", icon: "scale", key: null, alias: "SC" },
+  mirror: { label: "Mirror", icon: "mirror", key: null, alias: "MI" },
   array: { label: "Array", icon: "array", key: null },
   polar: { label: "Polar array", icon: "polar", key: null },
   align: { label: "Align", icon: "alignLeft", key: null },
@@ -85,3 +90,12 @@ export function toolTitle(tool: DeskTool): string {
   const facts = TOOL_FACTS[tool];
   return facts.key ? `${facts.label} — ${facts.key}` : facts.label;
 }
+
+/** The hint a tooltip or menu row shows: the letter, else the typed alias. */
+export function toolKeyHint(tool: DeskTool): string | null {
+  const facts = TOOL_FACTS[tool];
+  return facts.key ?? (facts.alias ? `Ctrl K ${facts.alias}` : null);
+}
+
+/** Marker's letter. M belongs to Move, as in AutoCAD. */
+export const MARKER_KEY = "B";

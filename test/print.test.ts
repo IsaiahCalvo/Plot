@@ -20,6 +20,16 @@ import {
   savePlot,
   sheetsForIssue,
 } from "../src/document/index.ts";
+import { patchingLayoutFor } from "../src/document/patching.ts";
+
+/** The type size the table on Patching Sheet PS1 prints at. */
+function ps1TypePt(document: ReturnType<typeof withIssuedSet>, rows: number): number {
+  const sheet = issuedSheets(document).find((item) => item.id === "PS1");
+  if (!sheet) {
+    throw new Error("Need PS1");
+  }
+  return patchingLayoutFor(sheet, rows, document.patchingTableStyle).typePt;
+}
 import { makePng } from "./underlay-fixtures.ts";
 
 const temps: string[] = [];
@@ -123,7 +133,8 @@ describe("Issue one Arch D PDF", () => {
     expect(inspection.text[1]).toContain("2 of 2");
     expect(inspection.text[1]).toContain("Tag");
     expect(inspection.text[1]).toContain("C-1-01");
-    expect(inspection.text[1]).toMatch(/10(\.0)? pt Arial Narrow|10 pt Arial Narrow/);
+    // No builder's note on the issued page.
+    expect(inspection.text[1]).not.toMatch(/pt Arial Narrow|IP Devices/);
   });
 
   it("prints a page range in issued-set order and leaves other Sheets out", () => {
@@ -150,8 +161,8 @@ describe("Issue one Arch D PDF", () => {
     expect(patching).toHaveLength(1);
     const inspection = inspectIssuePdf(renderIssuePdf(document, { kind: "all" }));
     expect(inspection.pageCount).toBe(2);
-    expect(inspection.text[1]).toContain("21 IP Devices");
-    expect(inspection.text[1]).toMatch(/10(\.0)? pt Arial Narrow/);
+    expect(inspection.text[1]).toContain("C-1-21");
+    expect(ps1TypePt(document, 21)).toBe(10);
   });
 
   it("tightens leftover rows onto the previous Arch D Sheet instead of a lonely last page", () => {
@@ -159,9 +170,9 @@ describe("Issue one Arch D PDF", () => {
     expect(issuedSheets(twentyFive).filter((sheet) => sheet.id.startsWith("PS"))).toHaveLength(1);
     const packed = inspectIssuePdf(renderIssuePdf(twentyFive, { kind: "all" }));
     expect(packed.pageCount).toBe(2);
-    expect(packed.text[1]).toContain("25 IP Devices");
-    expect(Number.parseFloat(/([0-9.]+) pt Arial Narrow/.exec(packed.text[1] ?? "")?.[1] ?? "10")).toBeLessThan(10);
-    expect(Number.parseFloat(/([0-9.]+) pt Arial Narrow/.exec(packed.text[1] ?? "")?.[1] ?? "10")).toBeGreaterThanOrEqual(
+    expect(packed.text[1]).toContain("C-1-25");
+    expect(ps1TypePt(twentyFive, 25)).toBeLessThan(10);
+    expect(ps1TypePt(twentyFive, 25)).toBeGreaterThanOrEqual(
       PATCHING_TABLE_STYLE_FLOOR.typePt,
     );
 
@@ -204,7 +215,7 @@ describe("Issue one Arch D PDF", () => {
     const opened = openPlot({ path: filePath });
     expect(opened.patchingTableStyle.typePt).toBe(12);
     const inspection = inspectIssuePdf(renderIssuePdf(opened, { kind: "all" }));
-    expect(inspection.text[1]).toMatch(/12(\.0)? pt Arial Narrow/);
+    expect(ps1TypePt(opened, 21)).toBe(12);
   });
 
   it("Issues an unsaved Project from memory into a temp PDF", () => {

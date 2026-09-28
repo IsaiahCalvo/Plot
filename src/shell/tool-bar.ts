@@ -2,7 +2,7 @@ import type { DeskTool } from "../sheet/draw-ui.ts";
 import type { ArcConstruction, CircleConstruction } from "../document/shapes.ts";
 import { chromeState, type FlyoutName } from "./chrome-state.ts";
 import { icon, type IconName } from "./icons.ts";
-import { TOOL_FACTS } from "./tool-labels.ts";
+import { MARKER_KEY, TOOL_FACTS, toolKeyHint } from "./tool-labels.ts";
 import { tipAttrs } from "./tooltip.ts";
 import { renderCommandStackHtml } from "./command-bar.ts";
 import { renderCommandLineHtml } from "./command-line.ts";
@@ -33,8 +33,8 @@ type Group = { id: FlyoutName; title: string; faces: readonly Entry[]; menu: rea
 const t = (tool: DeskTool): Entry => ({ kind: "tool", tool });
 const floorPlan: Entry = { kind: "file", label: "Place floor plan", icon: "image" };
 const block: Entry = { kind: "verb", label: "Block", icon: "block", key: "/", attrs: "data-focus-stencil" };
-const notesFrame: Entry = { kind: "verb", label: "Notes frame", icon: "notes", attrs: `data-forward="[data-add-notes]"` };
-const marker: Entry = { kind: "verb", label: "Marker", icon: "marker", attrs: `data-forward="[data-place-marker]"` };
+const notesFrame: Entry = { kind: "verb", label: "Notes frame", icon: "notes", key: "N", attrs: `data-forward="[data-add-notes]"` };
+const marker: Entry = { kind: "verb", label: "Marker", icon: "marker", key: MARKER_KEY, attrs: `data-forward="[data-place-marker]"` };
 const calibrate: Entry = { kind: "verb", label: "Calibrate Drawing Scale", icon: "ruler", attrs: `data-forward="[data-calibrate-start]"` };
 const group: Entry = { kind: "verb", label: "Group", icon: "group", key: "Ctrl G", attrs: `data-forward="[data-group-pick]"` };
 const ungroup: Entry = { kind: "verb", label: "Ungroup", icon: "ungroup", key: "Ctrl ⇧ G", attrs: `data-forward="[data-ungroup-pick]"` };
@@ -52,7 +52,7 @@ export const DOCK_GROUPS: readonly Group[] = [
 function faceHtml(entry: Entry, armed: DeskTool): string {
   if (entry.kind === "tool") {
     const facts = TOOL_FACTS[entry.tool];
-    return `<button type="button" class="dock-btn" data-desk-tool="${entry.tool}" aria-pressed="${armed === entry.tool}" ${tipAttrs(facts.label, facts.key)}>${icon(facts.icon)}</button>`;
+    return `<button type="button" class="dock-btn" data-desk-tool="${entry.tool}" aria-pressed="${armed === entry.tool}" ${tipAttrs(facts.label, toolKeyHint(entry.tool))}>${icon(facts.icon)}</button>`;
   }
   if (entry.kind === "file") {
     return `<label class="dock-btn" ${tipAttrs(entry.label)}>${icon(entry.icon)}<input type="file" class="sr-file" data-underlay-file accept="${FILE_ACCEPT}" tabindex="-1" /></label>`;
@@ -63,7 +63,7 @@ function faceHtml(entry: Entry, armed: DeskTool): string {
 function menuRowHtml(entry: Entry, armed: DeskTool, hasUnderlay: boolean): string {
   if (entry.kind === "tool") {
     const facts = TOOL_FACTS[entry.tool];
-    return `<button type="button" class="menu-item" role="menuitem" data-desk-tool="${entry.tool}" data-face aria-current="${armed === entry.tool}">${icon(facts.icon)}<span>${facts.label}</span>${facts.key ? `<kbd>${facts.key}</kbd>` : ""}</button>`;
+    return `<button type="button" class="menu-item" role="menuitem" data-desk-tool="${entry.tool}" data-face aria-current="${armed === entry.tool}">${icon(facts.icon)}<span>${facts.label}</span>${toolKeyHint(entry.tool) ? `<kbd>${toolKeyHint(entry.tool)}</kbd>` : ""}</button>`;
   }
   if (entry.kind === "file") {
     return `<label class="menu-item" role="menuitem">${icon(entry.icon)}<span>${hasUnderlay ? "Replace floor plan…" : "Place floor plan…"}</span><input type="file" class="sr-file" data-underlay-file accept="${FILE_ACCEPT}" /></label>`;
