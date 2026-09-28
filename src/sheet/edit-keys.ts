@@ -62,7 +62,8 @@ function onKey(event: KeyboardEvent): void {
   if (TYPED.test(event.key) && currentArgs().length > 0) {
     event.preventDefault();
     event.stopPropagation();
-    focusPill(s.active ?? currentArgs()[0] ?? null, event.key);
+    const keys = currentArgs();
+    focusPill(s.active && keys.includes(s.active) ? s.active : (keys[0] ?? null), event.key);
     return;
   }
   const group = MODES[s.tool];
@@ -70,6 +71,7 @@ function onKey(event: KeyboardEvent): void {
     event.preventDefault();
     event.stopPropagation();
     flipMode(s.tool);
+    s.active = currentArgs()[0] ?? null;
     repaint();
   }
 }
@@ -108,6 +110,7 @@ function onClick(event: MouseEvent): void {
   const mode = from.closest<HTMLElement>("[data-edit-mode]");
   if (mode) {
     setMode(mode.dataset.editMode ?? "", mode.dataset.modeValue ?? "");
+    s.active = currentArgs()[0] ?? null;
     repaint();
     return;
   }
