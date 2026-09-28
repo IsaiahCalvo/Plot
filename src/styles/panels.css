@@ -820,172 +820,246 @@ span.cat-fold {
   overscroll-behavior: contain;
 }
 
-.sc-table {
-  width: 100%;
-  min-width: 100%;
+.sc-empty-row .empty-note {
   margin: 0;
-  border-collapse: separate;
-  border-spacing: 0;
-  color: var(--ink);
-  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
-  font-variant-numeric: tabular-nums;
-}
-
-.sc-table.patching-table {
-  min-width: 1180px;
-}
-
-.sc-table thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  height: 36px;
-  padding: 0 var(--sp-2);
-  border-right: 1px solid var(--hairline-mid);
-  border-bottom: 1px solid var(--hairline-mid);
-  background: var(--fill-soft);
-  color: var(--ink);
-  font-weight: var(--weight-regular);
-  text-align: left;
-  white-space: nowrap;
-}
-
-.sc-table th:last-child,
-.sc-table td:last-child {
-  border-right: 0;
-}
-
-.sc-table tbody th,
-.sc-table tbody td {
-  height: 32px;
-  padding: 0;
-  border-right: 1px solid var(--hairline-mid);
-  border-bottom: 1px solid var(--hairline-mid);
-  background: var(--chrome);
-  vertical-align: middle;
-  text-align: left;
-  font-weight: var(--weight-regular);
-}
-
-.sc-table tbody tr:last-child > * {
-  border-bottom: 0;
-}
-
-.sc-table .sc-tag {
-  width: 88px;
-}
-
-.sc-table .sc-wide {
-  width: 45%;
-}
-
-.sc-table tbody th {
-  position: sticky;
-  left: 0;
-  z-index: 0;
-}
-
-.sc-table .schedule-tag {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  height: 31px;
-  min-height: 0;
-  margin: 0;
-  padding: 0 var(--sp-2);
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink);
-  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.sc-table .schedule-tag:hover {
-  color: var(--accent);
-}
-
-.sc-table tr[aria-current="true"] > * {
-  background: var(--accent-wash);
-}
-
-.sc-table td input {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 72px;
-  height: 31px;
-  min-height: 0;
-  margin: 0;
-  padding: 0 var(--sp-2);
-  border: 1px solid transparent;
-  border-radius: 0;
-  outline: none;
-  background: transparent;
-  color: var(--ink);
-  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
-  font-variant-numeric: tabular-nums;
-  box-shadow: none;
-}
-
-/* Type is a pick, dressed like the cell inputs beside it. */
-.sc-table td select.sc-select {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 96px;
-  height: 31px;
-  margin: 0;
-  padding: 0 var(--sp-2);
-  border: 1px solid transparent;
-  border-radius: 0;
-  outline: none;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-}
-
-.sc-table td select.sc-select:hover {
-  background: var(--fill-soft);
-}
-
-.sc-table td select.sc-select:focus {
-  border-color: var(--accent);
-  border-radius: var(--r-small);
-  background: var(--chrome);
-}
-
-.sc-table td input:hover {
-  background: var(--fill-soft);
-}
-
-.sc-table td input:focus {
-  border-color: var(--accent);
-  border-radius: var(--r-small);
-  background: var(--chrome);
-  outline: none;
-}
-
-.sc-table .schedule-sheet {
-  padding: 0 var(--sp-2);
-  color: var(--ink-body);
-  white-space: nowrap;
-}
-
-.schedule-unplaced {
   color: var(--ink-muted);
-  font-style: normal;
 }
 
-.sc-empty-row td {
-  height: auto;
+.sc-empty-row {
   padding: var(--sp-6) var(--sp-3);
   text-align: center;
 }
 
-.sc-empty-row .empty-note {
-  margin: 0;
+/* --- The Schedule grid: Jspreadsheet CE dressed in Plot's tokens --------- */
+
+.sc-grid {
+  position: relative;
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-ui);
+  color: var(--ink);
+}
+
+.sc-grid .jss_container,
+.sc-grid .jss_content {
+  display: block;
+  padding: 0;
+}
+
+/* The keyboard sink: focused while a cell is selected, never seen. */
+.sc-grid .sc-grid-sink {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  resize: none;
+  pointer-events: none;
+}
+
+.sc-grid .jss_worksheet {
+  border: 0;
+  background: var(--chrome);
+  font: inherit;
+}
+
+.sc-grid .jss_worksheet > thead > tr > td {
+  height: 36px;
+  padding: 0 var(--sp-2);
+  border-top: 0;
+  border-left: 0;
+  border-right: 1px solid var(--hairline-mid);
+  border-bottom: 1px solid var(--hairline-mid);
+  background-color: var(--fill-soft);
+  color: var(--ink);
+  font-weight: var(--weight-regular);
+  text-align: left !important;
+  text-decoration: none;
+}
+
+.sc-grid .jss_worksheet > thead > tr > td.selected {
+  background-color: var(--accent-wash);
+  color: var(--accent);
+}
+
+.sc-grid .jss_worksheet > tbody > tr > td {
+  height: 32px;
+  padding: 0 var(--sp-2);
+  border-top: 0;
+  border-left: 0;
+  border-right: 1px solid var(--hairline-mid);
+  border-bottom: 1px solid var(--hairline-mid);
+  line-height: var(--lh-sm);
+  text-align: left !important;
+}
+
+.sc-grid .jss_worksheet > thead > tr > td:last-child,
+.sc-grid .jss_worksheet > tbody > tr > td:last-child {
+  border-right: 0;
+}
+
+.sc-grid .jss_worksheet > tbody > tr:last-child > td {
+  border-bottom: 0;
+}
+
+/* Row numbers: Excel's row header, quiet. */
+.sc-grid .jss_worksheet > thead > tr > td:first-child,
+.sc-grid .jss_worksheet > tbody > tr > td:first-child {
+  padding: 0;
+  background-color: var(--fill-soft);
+  color: var(--ink-faint);
+  text-align: center !important;
+}
+
+.sc-grid .jss_worksheet > tbody > tr.selected > td:first-child {
+  background-color: var(--accent-wash);
+  color: var(--accent);
+}
+
+/* Tag is the Device's name on the plan. It and the row numbers stay put
+   while the wide Patching Schedule scrolls sideways. */
+.sc-grid .jss_worksheet > tbody > tr > td[data-x="0"] {
+  font-weight: var(--weight-medium);
+}
+
+.sc-grid .jss_worksheet > * > tr > td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+
+.sc-grid .jss_worksheet > * > tr > td[data-x="0"] {
+  position: sticky;
+  left: 50px;
+  z-index: 1;
+  background-color: var(--chrome);
+}
+
+.sc-grid .jss_worksheet > thead > tr > td:first-child,
+.sc-grid .jss_worksheet > thead > tr > td[data-x="0"] {
+  z-index: 3;
+  background-color: var(--fill-soft);
+}
+
+.sc-grid .jss_worksheet > tbody > tr > td.highlight[data-x="0"] {
+  background-color: var(--accent-wash);
+}
+
+.sc-grid .jss_worksheet > tbody > tr > td.highlight-selected[data-x="0"] {
+  background-color: var(--chrome);
+}
+
+/* The Type pick opens as a fixed popup in Plot's menu dress. */
+.jss_worksheet .jdropdown-container {
+  border: 0;
+  border-radius: var(--r-menu);
+  box-shadow: var(--shadow-popover);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  overflow: hidden;
+}
+
+.jss_worksheet .jdropdown-item {
+  padding: var(--sp-15) var(--sp-3);
+  color: var(--ink);
+  text-transform: none;
+}
+
+.jss_worksheet .jdropdown-cursor,
+.jss_worksheet .jdropdown-item:hover {
+  background-color: var(--fill);
+}
+
+.jss_worksheet .jdropdown-selected {
+  background-color: var(--accent-wash);
+  color: var(--accent);
+}
+
+.sc-grid .jss_worksheet > tbody > tr > td.readonly {
   color: var(--ink-muted);
+  background-color: var(--fill-soft);
+}
+
+.sc-grid .jss_worksheet .highlight {
+  background-color: var(--accent-wash);
+}
+
+.sc-grid .jss_worksheet .highlight-selected {
+  background-color: var(--chrome);
+}
+
+.sc-grid .jss_worksheet .highlight-top {
+  border-top: 1px solid var(--accent);
+  box-shadow: 0 -1px var(--accent);
+}
+
+.sc-grid .jss_worksheet .highlight-left {
+  border-left: 1px solid var(--accent);
+  box-shadow: -1px 0 var(--accent);
+}
+
+.sc-grid .jss_worksheet .highlight-top.highlight-left {
+  box-shadow: -1px -1px var(--accent);
+}
+
+.sc-grid .jss_worksheet .highlight-right {
+  border-right: 1px solid var(--accent);
+}
+
+.sc-grid .jss_worksheet .highlight-bottom {
+  border-bottom: 1px solid var(--accent);
+}
+
+.sc-grid .jss_corner {
+  background-color: var(--accent);
+  border-color: var(--chrome);
+}
+
+.sc-grid .jss_worksheet .editor {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  background: var(--chrome);
+  text-shadow: none;
+}
+
+.sc-grid .jss_worksheet > tbody > tr > td > input {
+  height: 30px;
+  font: inherit;
+  color: var(--ink);
+}
+
+.sc-grid .jss_worksheet .copying-top,
+.sc-grid .jss_worksheet .selection-top {
+  border-top: 1px dashed var(--accent);
+}
+
+.sc-grid .jss_worksheet .copying-bottom,
+.sc-grid .jss_worksheet .selection-bottom {
+  border-bottom: 1px dashed var(--accent);
+}
+
+.sc-grid .jss_worksheet .copying-left,
+.sc-grid .jss_worksheet .selection-left {
+  border-left: 1px dashed var(--accent);
+}
+
+.sc-grid .jss_worksheet .copying-right,
+.sc-grid .jss_worksheet .selection-right {
+  border-right: 1px dashed var(--accent);
+}
+
+.sc-grid-hint {
+  margin: var(--sp-2) var(--sp-05) 0;
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+}
+
+@media (max-width: 767px) {
+  .sc-grid-hint {
+    display: none;
+  }
 }
 
 /* The Schedules panel list: Rayon's table template cards. */
@@ -1879,12 +1953,4 @@ span.cat-fold {
 
 .dialog-foot .dialog-actions {
   flex-wrap: nowrap;
-}
-
-.patching-table th:nth-child(2) {
-  min-width: 180px;
-}
-
-.patching-table th:nth-child(n + 4) {
-  min-width: 96px;
 }

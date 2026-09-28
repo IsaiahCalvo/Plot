@@ -456,12 +456,15 @@ export function applyScheduleExcelOn(input: {
 export function editScheduleFieldOn(input: {
   document: ScheduleHost;
   deviceId: string;
-  field: ScheduleField;
+  field: ScheduleField | "tag";
   value: string;
 }): Device[] {
   const device = input.document.devices.find((item) => item.id === input.deviceId);
   if (!device) {
     throw new Error("That Device is not in this Project");
+  }
+  if (input.field === "tag") {
+    return renameDeviceOn(input.document.devices, device, input.value);
   }
   if (input.field === "description") {
     return input.document.devices.map((item) =>
@@ -481,6 +484,25 @@ export function editScheduleFieldOn(input: {
     throw new Error(`${device.name} has unknown Type ${input.value.trim()}`);
   }
   return input.document.devices.map((item) => (item.id === device.id ? withScheduleType(item, block) : item));
+}
+
+/**
+ * A Tag typed in a Schedule renames the Device: the plan label and every
+ * Schedule show the new name, because they are the same Device. The Tag is
+ * Excel's identity, so it cannot be blank or used by another Device.
+ */
+function renameDeviceOn(devices: readonly Device[], device: Device, value: string): Device[] {
+  const tag = normalizeTag(value);
+  if (tag.length === 0) {
+    throw new Error("A Tag cannot be blank");
+  }
+  if (tag === device.name) {
+    return [...devices];
+  }
+  if (devices.some((item) => item.id !== device.id && item.name === tag)) {
+    throw new Error(`${tag} is already a Device in this Project`);
+  }
+  return devices.map((item) => (item.id === device.id ? { ...item, name: tag } : item));
 }
 
 function headerIndex(headers: readonly string[], name: string): number {

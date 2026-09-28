@@ -41,7 +41,6 @@ import {
   type ScheduleClashChoice,
   type ScheduleClashResolution,
   type ScheduleExcelRow,
-  type ScheduleField,
   type SectionLetter,
   type TitleBlockEdit,
   type PrintScope,
@@ -84,6 +83,9 @@ import {
   renderSchedulePasteDialogHtml,
   type ScheduleClashPrompt,
 } from "./sheet/schedule-ui.ts";
+import { mountScheduleGrid, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
+import { actionsForEdits, gridViewOf, type GridPastePlan } from "./sheet/schedule-grid-map.ts";
+import { commitGridEdits, commitPasteRenames, keepScheduleOpen } from "./sheet/schedule-grid-commit.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
 import { editHost } from "./sheet/edit-spec.ts";
 import { bindEditKeys } from "./sheet/edit-keys.ts";
@@ -339,12 +341,8 @@ function openSheet(id: string): void {
   state.selectedSheetId = id;
   state.focus = "sheet";
   closeChromeMenus();
-  if (state.document?.scheduleView) {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "closeSchedule" },
-    });
-  }
+  // An open Schedule stays up while he moves between Sheets; only its X or
+  // Esc closes it.
   writeSession();
   setStatus(`Sheet ${id}`);
   render();
@@ -357,6 +355,7 @@ function render(): void {
   }
   clearPortaledPopovers();
   stashUnderlayGraphic(app);
+  stashScheduleGrid();
 
   // The shared contracts, published once per paint. Nothing subscribes yet;
   // W1's tool bar, status strip and right rail will.
@@ -936,18 +935,14 @@ function bind(): void {
       onImportXlsx: (file) => {
         void importScheduleXlsx(file);
       },
-      onSelectDevice: (deviceId) => {
-        state.selectedDeviceId = deviceId;
-        render();
-      },
-      onEditField: (deviceId, field, value) => {
-        void editScheduleField(deviceId, field, value);
-      },
-      onEditPatchingField: (deviceId, field, value) => {
-        void editPatchingField(deviceId, field, value);
-      },
     });
   }
+  mountScheduleGrid({
+    slot: document.querySelector<HTMLElement>("[data-schedule-grid-slot]"),
+    document: state.document,
+    kind: state.document?.scheduleView ?? null,
+    handlers: scheduleGridHandlers,
+  });
 
   if (state.clashPrompt) {
     bindScheduleClashDialog({
@@ -1895,42 +1890,68 @@ async function applyClashChoices(): Promise<void> {
   render();
 }
 
-async function editPatchingField(deviceId: string, field: PatchingField, value: string): Promise<void> {
-  if (!state.document) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "editPatchingField", deviceId, field, value },
-    });
-    window.clearTimeout(fieldSaveTimer);
-    fieldSaveTimer = window.setTimeout(() => {
-      void persistOpen("Saved Patching Schedule");
-    }, 280);
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not edit that Patching field", "error");
+/**
+ * The Schedule grid's way into the model. A typed cell, a clear or a fill is
+ * one gesture and one undo step; a paste goes through the Excel apply, so it
+ * matches by Tag, asks about clashes and never places a Device on the plan.
+ */
+const scheduleGridHandlers: GridHandlers = {
+  onEdits: (kind, edits) => {
+    if (!state.document || state.document.scheduleView !== kind) {
+      return;
+    }
+    try {
+      const actions = actionsForEdits(gridViewOf(state.document, kind), edits);
+      if (actions.length > 0) {
+        state.document = commitGridEdits({ document: state.document, actions, history });
+        window.clearTimeout(fieldSaveTimer);
+        fieldSaveTimer = window.setTimeout(() => {
+          void persistOpen(kind === "patching" ? "Saved Patching Schedule" : "Saved Schedule");
+        }, 280);
+      }
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not edit that Schedule cell", "error");
+    }
     render();
-  }
-}
+  },
+  onPaste: (kind, plan) => {
+    void applyGridPaste(kind, plan);
+  },
+  onError: (message) => {
+    setStatus(message, "error");
+    render();
+  },
+  onUndo: () => {
+    void undoStep();
+  },
+  onRedo: () => {
+    void redoStep();
+  },
+};
 
-async function editScheduleField(deviceId: string, field: ScheduleField, value: string): Promise<void> {
-  if (!state.document) {
+async function applyGridPaste(kind: OpenScheduleKind, plan: GridPastePlan): Promise<void> {
+  if (!state.document || state.document.scheduleView !== kind) {
     return;
   }
   try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "editScheduleField", deviceId, field, value },
-    });
-    window.clearTimeout(fieldSaveTimer);
-    fieldSaveTimer = window.setTimeout(() => {
-      void persistOpen("Saved Schedule");
-    }, 280);
+    if (plan.renames.length > 0) {
+      state.document = commitPasteRenames({ document: state.document, plan, history });
+    }
+    if (kind === "patching") {
+      await applyPatchingRows(plan.patchingRows);
+    } else {
+      await applyScheduleRows(plan.scheduleRows);
+    }
+    if (plan.skipped > 0) {
+      const rows = `${plan.skipped} row${plan.skipped === 1 ? "" : "s"}`;
+      setStatus(`Pasted. ${rows} past the last Device had no Tag and were left out.`, "error");
+    }
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not edit that Schedule field", "error");
-    render();
+    if (!(error instanceof ScheduleClashError) && !(error instanceof PatchingClashError)) {
+      setStatus(error instanceof Error ? error.message : "Could not paste those cells", "error");
+    }
   }
+  render();
 }
 
 async function setBuildingFloor(buildingFloor: number): Promise<void> {
@@ -3006,7 +3027,7 @@ async function undoStep(): Promise<void> {
   if (!step) {
     return;
   }
-  state.document = step.document;
+  state.document = keepScheduleOpen(step.document, state.document);
   resetDrawSession();
   syncSelectedSheet();
   syncSelectedDevice();
@@ -3020,7 +3041,7 @@ async function redoStep(): Promise<void> {
   if (!step) {
     return;
   }
-  state.document = step.document;
+  state.document = keepScheduleOpen(step.document, state.document);
   resetDrawSession();
   syncSelectedSheet();
   syncSelectedDevice();

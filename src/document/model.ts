@@ -424,7 +424,7 @@ export type PlotAction =
       readonly rows: readonly ScheduleExcelRow[];
       readonly resolutions?: readonly ScheduleClashResolution[];
     }
-  | { readonly type: "editScheduleField"; readonly deviceId: string; readonly field: ScheduleField; readonly value: string }
+  | { readonly type: "editScheduleField"; readonly deviceId: string; readonly field: ScheduleField | "tag"; readonly value: string }
   | { readonly type: "buildPatchingSchedule" }
   | {
       readonly type: "applyPatchingExcel";

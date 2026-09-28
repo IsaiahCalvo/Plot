@@ -2,12 +2,10 @@ import {
   type OpenScheduleKind,
   type PlotDocument,
   type ScheduleClashChoice,
-  type ScheduleField,
   type ScheduleKind,
 } from "../document/model.ts";
 import { isOpenScheduleKind, scheduleRowsOf, scheduleTitle } from "../document/schedule.ts";
-import { tileWords } from "./stencil.ts";
-import { isPatchingField, isPatchingSheet, PATCHING_HEADERS, patchingRowsOf, type PatchingField } from "../document/patching.ts";
+import { isPatchingField, isPatchingSheet, patchingRowsOf, type PatchingField } from "../document/patching.ts";
 
 function patchingOnSheets(document: PlotDocument): boolean {
   return document.sections.some((section) => section.sheets.some((sheet) => isPatchingSheet(sheet)));
@@ -134,17 +132,17 @@ export function renderScheduleNavHtml(input: { scheduleView: OpenScheduleKind | 
 }
 
 /**
- * Type is a pick from this schedule's Blocks, named the way the right panel
- * names them ("Camera (C)"), so a typo cannot reach the model.
+ * The table body is a slot. `schedule-grid.ts` drops the live grid engine in
+ * here after each paint; the HTML only carries the empty state, so the card
+ * still reads right before the grid mounts and in the node tests.
  */
-function typeSelect(document: PlotDocument, kind: ScheduleKind, row: { deviceId: string; tag: string; type: string }): string {
-  const category = kind === "camera" ? "cameras" : "doors";
-  const blocks = document.stencil.blocks.filter((block) => block.categoryId === category);
-  const options = blocks
-    .map((block) => `<option value="${escapeAttr(block.name)}" ${block.name === row.type ? "selected" : ""}>${escapeAttr(tileWords(document, block).name)} (${escapeAttr(block.name)})</option>`)
-    .join("");
-  const stray = blocks.some((block) => block.name === row.type) ? "" : `<option value="${escapeAttr(row.type)}" selected>${escapeAttr(row.type || "None")}</option>`;
-  return `<select class="sc-select" data-schedule-field="type" data-device-id="${escapeAttr(row.deviceId)}" aria-label="Type for ${escapeAttr(row.tag)}">${stray}${options}</select>`;
+function gridSlotHtml(input: { kind: OpenScheduleKind; empty: string; rows: number }): string {
+  const hint = `<p class="sc-grid-hint" data-schedule-hint>Arrows, Tab and Enter move. Type to replace, F2 to edit. Paste a block from Excel. Double-click a header to sort.</p>`;
+  return `
+      <div class="schedule-table-wrap sc-wrap" data-schedule-grid-wrap>
+        ${input.rows === 0 ? `<div class="sc-empty-row">${input.empty}</div>` : `<div class="sc-grid-slot" data-schedule-grid-slot="${input.kind}"></div>`}
+      </div>
+      ${input.rows === 0 ? "" : hint}`;
 }
 
 function renderCameraDoorScheduleHtml(input: {
@@ -154,48 +152,12 @@ function renderCameraDoorScheduleHtml(input: {
 }): string {
   const rows = scheduleRowsOf(input.document, input.kind);
   const title = scheduleTitle(input.kind);
-  const empty =
-    rows.length === 0
-      ? `<p class="empty-note" data-schedule-empty>No ${input.kind === "camera" ? "camera" : "door"} Devices yet. Drag a Block onto the Sheet, or paste rows from Excel.</p>`
-      : "";
-  const body = rows
-    .map((row) => {
-      const current = row.deviceId === input.selectedDeviceId ? "true" : "false";
-      const placement = row.unplaced
-        ? `<span class="schedule-unplaced">Unplaced</span>`
-        : escapeAttr(row.sheet);
-      return `
-        <tr data-schedule-row="${escapeAttr(row.deviceId)}" aria-current="${current}">
-          <th scope="row">
-            <button type="button" class="schedule-tag" data-select-schedule-device="${escapeAttr(row.deviceId)}">${escapeAttr(row.tag)}</button>
-          </th>
-          <td>${typeSelect(input.document, input.kind, row)}</td>
-          <td class="schedule-sheet">${placement}</td>
-          <td><input data-schedule-field="description" data-device-id="${escapeAttr(row.deviceId)}" value="${escapeAttr(row.description)}" aria-label="Description for ${escapeAttr(row.tag)}" /></td>
-        </tr>`;
-    })
-    .join("");
+  const empty = `<p class="empty-note" data-schedule-empty>No ${input.kind === "camera" ? "camera" : "door"} Devices yet. Drag a Block onto the Sheet, or paste rows from Excel.</p>`;
   return `
     <section class="schedule schedule-card" data-schedule="${input.kind}" aria-labelledby="schedule-card-title">
       ${scheduleHeadHtml({ title, count: rows.length, extra: [] })}
-      <div class="schedule-table-wrap sc-wrap">
-        <table class="schedule-table sc-table">
-          <thead>
-            <tr>
-              <th scope="col" class="sc-tag">Tag</th>
-              <th scope="col">Type</th>
-              <th scope="col">Sheet</th>
-              <th scope="col" class="sc-wide">Description</th>
-            </tr>
-          </thead>
-          <tbody>${body || `<tr class="sc-empty-row"><td colspan="4">${empty}</td></tr>`}</tbody>
-        </table>
-      </div>
+      ${gridSlotHtml({ kind: input.kind, empty, rows: rows.length })}
     </section>`;
-}
-
-function patchInput(row: { deviceId: string; tag: string }, field: PatchingField, value: string): string {
-  return `<td><input data-patching-field="${field}" data-device-id="${escapeAttr(row.deviceId)}" value="${escapeAttr(value)}" aria-label="${PATCH_FIELD_LABEL[field]} for ${escapeAttr(row.tag)}" /></td>`;
 }
 
 function renderPatchingScheduleHtml(input: {
@@ -203,35 +165,7 @@ function renderPatchingScheduleHtml(input: {
   selectedDeviceId: string | null;
 }): string {
   const rows = patchingRowsOf(input.document);
-  const empty =
-    rows.length === 0
-      ? `<p class="empty-note" data-schedule-empty>No IP Devices yet. Cameras, intercoms, switches, WAPs and the ACP get a row here.</p>`
-      : "";
-  const body = rows
-    .map((row) => {
-      const current = row.deviceId === input.selectedDeviceId ? "true" : "false";
-      const location = row.unplaced
-        ? `<span class="schedule-unplaced">Unplaced</span>`
-        : escapeAttr(row.location);
-      return `
-        <tr data-schedule-row="${escapeAttr(row.deviceId)}" aria-current="${current}">
-          <th scope="row">
-            <button type="button" class="schedule-tag" data-select-schedule-device="${escapeAttr(row.deviceId)}">${escapeAttr(row.tag)}</button>
-          </th>
-          ${patchInput(row, "description", row.description)}
-          <td class="schedule-sheet">${location}</td>
-          ${patchInput(row, "switch", row.switch)}
-          ${patchInput(row, "switchPort", row.switchPort)}
-          ${patchInput(row, "patchPanelPort", row.patchPanelPort)}
-          ${patchInput(row, "vlan", row.vlan)}
-          ${patchInput(row, "ip", row.ip)}
-          ${patchInput(row, "subnetMask", row.subnetMask)}
-          ${patchInput(row, "gateway", row.gateway)}
-          ${patchInput(row, "mac", row.mac)}
-        </tr>`;
-    })
-    .join("");
-  const heads = PATCHING_HEADERS.map((header, index) => `<th scope="col" class="${index === 0 ? "sc-tag" : ""}">${escapeAttr(header)}</th>`).join("");
+  const empty = `<p class="empty-note" data-schedule-empty>No IP Devices yet. Cameras, intercoms, switches, WAPs and the ACP get a row here.</p>`;
   return `
     <section class="schedule schedule-card is-patching" data-schedule="patching" aria-labelledby="schedule-card-title">
       ${scheduleHeadHtml({
@@ -242,14 +176,7 @@ function renderPatchingScheduleHtml(input: {
           ? { attr: "data-show-patching-sheet", label: "Update Sheets", title: "Refresh the Patching Schedule Sheets (PS1…) in the issued set" }
           : { attr: "data-show-patching-sheet", label: "Put on Sheets", title: "Add Patching Schedule Sheets (PS1…) to Section D. They print with the set." },
       })}
-      <div class="schedule-table-wrap sc-wrap">
-        <table class="schedule-table sc-table patching-table">
-          <thead>
-            <tr>${heads}</tr>
-          </thead>
-          <tbody>${body || `<tr class="sc-empty-row"><td colspan="${PATCHING_HEADERS.length}">${empty}</td></tr>`}</tbody>
-        </table>
-      </div>
+      ${gridSlotHtml({ kind: "patching", empty, rows: rows.length })}
     </section>`;
 }
 
@@ -348,6 +275,10 @@ function installScheduleKeys(): void {
     }
     const open = card.querySelector<HTMLDetailsElement>(".sc-more[open]");
     const active = document.activeElement;
+    // A cell being typed in belongs to the grid: its Esc puts the old value back.
+    if (active instanceof HTMLElement && active.closest("[data-schedule-grid]") && !active.classList.contains("sc-grid-sink")) {
+      return;
+    }
     if (open) {
       open.removeAttribute("open");
     } else if (active instanceof HTMLInputElement && card.contains(active)) {
@@ -375,9 +306,6 @@ export function bindScheduleView(input: {
   onCopy: () => void;
   onPaste: () => void;
   onImportXlsx: (file: File) => void;
-  onSelectDevice: (deviceId: string) => void;
-  onEditField: (deviceId: string, field: ScheduleField, value: string) => void;
-  onEditPatchingField?: (deviceId: string, field: PatchingField, value: string) => void;
 }): void {
   input.root.querySelectorAll<HTMLButtonElement>("[data-open-schedule]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -429,53 +357,6 @@ export function bindScheduleView(input: {
       file.value = "";
     });
   }
-  input.root.querySelectorAll<HTMLButtonElement>("[data-select-schedule-device]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const id = button.dataset.selectScheduleDevice;
-      if (id) {
-        input.onSelectDevice(id);
-      }
-    });
-  });
-  input.root.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-schedule-field]").forEach((field) => {
-    const commit = () => {
-      const deviceId = field.dataset.deviceId;
-      const name = field.dataset.scheduleField;
-      if (deviceId && (name === "type" || name === "description")) {
-        input.onEditField(deviceId, name, field.value);
-      }
-    };
-    field.addEventListener("change", commit);
-    field.addEventListener("keydown", (raw: Event) => {
-      const event = raw as KeyboardEvent;
-      if (event.key === "Escape" && field instanceof HTMLInputElement) {
-        field.value = field.defaultValue;
-      }
-      if (event.key === "Enter" && field instanceof HTMLInputElement) {
-        event.preventDefault();
-        field.blur();
-      }
-    });
-  });
-  input.root.querySelectorAll<HTMLInputElement>("[data-patching-field]").forEach((field) => {
-    const commit = () => {
-      const deviceId = field.dataset.deviceId;
-      const name = field.dataset.patchingField;
-      if (deviceId && isPatchingField(name)) {
-        input.onEditPatchingField?.(deviceId, name, field.value);
-      }
-    };
-    field.addEventListener("change", commit);
-    field.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        field.value = field.defaultValue;
-      }
-      if (event.key === "Enter") {
-        event.preventDefault();
-        field.blur();
-      }
-    });
-  });
 }
 
 export function bindScheduleClashDialog(input: {

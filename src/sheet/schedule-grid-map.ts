@@ -1,0 +1,237 @@
+import type { OpenScheduleKind, PlotDocument, ScheduleField } from "../document/model.ts";
+import {
+  PATCHING_FIELDS,
+  parsePatchingTable,
+  patchingRowsOf,
+  type PatchingExcelRow,
+  type PatchingField,
+} from "../document/patching.ts";
+import { parseScheduleTable, scheduleRowsOf, type ScheduleExcelRow } from "../document/schedule.ts";
+
+/**
+ * The pure half of the Schedule grid: which columns a Schedule has, what the
+ * grid shows for each Device, and how a typed cell or a pasted block turns
+ * into Plot actions. No DOM here, so the paste contract is testable in node.
+ * The grid engine itself (Jspreadsheet CE) lives in `schedule-grid.ts`.
+ */
+
+export type GridColumnKey = "tag" | "type" | "sheet" | "location" | PatchingField;
+
+export type GridColumn = {
+  readonly key: GridColumnKey;
+  readonly title: string;
+  readonly readOnly: boolean;
+  readonly width: number;
+};
+
+export type GridView = {
+  readonly kind: OpenScheduleKind;
+  readonly columns: readonly GridColumn[];
+  /** One Device id per row, in the order the rows are drawn. */
+  readonly ids: readonly string[];
+  readonly cells: readonly (readonly string[])[];
+};
+
+const CAMERA_DOOR_COLUMNS: readonly GridColumn[] = [
+  { key: "tag", title: "Tag", readOnly: false, width: 104 },
+  { key: "type", title: "Type", readOnly: false, width: 132 },
+  { key: "sheet", title: "Sheet", readOnly: true, width: 96 },
+  { key: "description", title: "Description", readOnly: false, width: 400 },
+];
+
+const PATCHING_COLUMNS: readonly GridColumn[] = [
+  { key: "tag", title: "Tag", readOnly: false, width: 96 },
+  { key: "description", title: "Description", readOnly: false, width: 180 },
+  { key: "location", title: "Location", readOnly: true, width: 88 },
+  { key: "switch", title: "Switch", readOnly: false, width: 104 },
+  { key: "switchPort", title: "Switch port", readOnly: false, width: 88 },
+  { key: "patchPanelPort", title: "Patch-panel port", readOnly: false, width: 116 },
+  { key: "vlan", title: "VLAN", readOnly: false, width: 64 },
+  { key: "ip", title: "IP", readOnly: false, width: 116 },
+  { key: "subnetMask", title: "Subnet mask", readOnly: false, width: 116 },
+  { key: "gateway", title: "Gateway", readOnly: false, width: 116 },
+  { key: "mac", title: "MAC", readOnly: false, width: 136 },
+];
+
+export function gridColumns(kind: OpenScheduleKind): readonly GridColumn[] {
+  return kind === "patching" ? PATCHING_COLUMNS : CAMERA_DOOR_COLUMNS;
+}
+
+/** The grid's rows, straight from the Devices: a row is a Device. */
+export function gridViewOf(document: PlotDocument, kind: OpenScheduleKind): GridView {
+  const columns = gridColumns(kind);
+  if (kind === "patching") {
+    const rows = patchingRowsOf(document);
+    return {
+      kind,
+      columns,
+      ids: rows.map((row) => row.deviceId),
+      cells: rows.map((row) => columns.map((column) => String(row[column.key as keyof typeof row] ?? ""))),
+    };
+  }
+  const rows = scheduleRowsOf(document, kind);
+  return {
+    kind,
+    columns,
+    ids: rows.map((row) => row.deviceId),
+    cells: rows.map((row) => [row.tag, row.type, row.sheet, row.description]),
+  };
+}
+
+/** One typed cell, fill or clear, named by Device and column. */
+export type GridEdit = {
+  readonly deviceId: string;
+  readonly key: GridColumnKey;
+  readonly value: string;
+};
+
+/** The Plot action one grid edit becomes, or null for a read-only column. */
+export type GridEditAction =
+  | { readonly type: "editScheduleField"; readonly deviceId: string; readonly field: ScheduleField | "tag"; readonly value: string }
+  | { readonly type: "editPatchingField"; readonly deviceId: string; readonly field: PatchingField; readonly value: string };
+
+export function actionForEdit(kind: OpenScheduleKind, edit: GridEdit): GridEditAction | null {
+  const column = gridColumns(kind).find((item) => item.key === edit.key);
+  if (!column || column.readOnly) {
+    return null;
+  }
+  if (edit.key === "tag") {
+    return { type: "editScheduleField", deviceId: edit.deviceId, field: "tag", value: edit.value.trim() };
+  }
+  if (kind === "patching") {
+    const field = PATCHING_FIELDS.find((item) => item === edit.key);
+    return field ? { type: "editPatchingField", deviceId: edit.deviceId, field, value: edit.value } : null;
+  }
+  if (edit.key === "type" || edit.key === "description") {
+    return { type: "editScheduleField", deviceId: edit.deviceId, field: edit.key, value: edit.value };
+  }
+  return null;
+}
+
+/**
+ * Edits that change nothing are dropped, so a clear over blank cells or a
+ * fill that repeats the same value writes no undo step.
+ */
+export function actionsForEdits(view: GridView, edits: readonly GridEdit[]): GridEditAction[] {
+  const actions: GridEditAction[] = [];
+  for (const edit of edits) {
+    const row = view.ids.indexOf(edit.deviceId);
+    const col = view.columns.findIndex((item) => item.key === edit.key);
+    const current = row >= 0 && col >= 0 ? (view.cells[row]?.[col] ?? "") : null;
+    const action = actionForEdit(view.kind, edit);
+    if (action && current !== action.value) {
+      actions.push(action);
+    }
+  }
+  return actions;
+}
+
+/**
+ * What a paste into the grid does. `renames` are Tag cells pasted over an
+ * existing row. `rows` are the Excel rows for the existing Excel apply, so a
+ * paste gets the same by-Tag match, the same keep-mine / take-Excel clash
+ * rules, and the same "Excel never places on the plan" guard as Import.
+ */
+export type GridPastePlan = {
+  /** True when the block carried its own header row with a Tag column. */
+  readonly header: boolean;
+  readonly renames: readonly { readonly deviceId: string; readonly from: string; readonly to: string }[];
+  readonly scheduleRows: readonly ScheduleExcelRow[];
+  readonly patchingRows: readonly PatchingExcelRow[];
+  /** Pasted rows past the last row with no Tag to match them by. */
+  readonly skipped: number;
+};
+
+/** Excel's clipboard: rows on newlines, cells on tabs, a trailing newline. */
+export function splitClipboardBlock(text: string): string[][] {
+  const clean = text.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
+  const lines = clean.split("\n");
+  if (lines.length > 1 && lines[lines.length - 1] === "") {
+    lines.pop();
+  }
+  return lines.map((line) => line.split("\t"));
+}
+
+function hasHeaderRow(block: readonly (readonly string[])[]): boolean {
+  return (block[0] ?? []).some((cell) => cell.trim().toLowerCase() === "tag");
+}
+
+function excelRowOf(kind: OpenScheduleKind, columns: readonly GridColumn[], cells: readonly string[]): ScheduleExcelRow | PatchingExcelRow {
+  const value = (key: GridColumnKey): string => cells[columns.findIndex((column) => column.key === key)] ?? "";
+  if (kind === "patching") {
+    return {
+      tag: value("tag"),
+      description: value("description"),
+      location: value("location"),
+      switch: value("switch"),
+      switchPort: value("switchPort"),
+      patchPanelPort: value("patchPanelPort"),
+      vlan: value("vlan"),
+      ip: value("ip"),
+      subnetMask: value("subnetMask"),
+      gateway: value("gateway"),
+      mac: value("mac"),
+    };
+  }
+  return { tag: value("tag"), type: value("type"), sheet: value("sheet"), description: value("description") };
+}
+
+/**
+ * Map a block pasted at `anchor` (the top-left selected cell) onto the grid.
+ * A block with a Tag header is an Excel table: it updates rows by Tag, like
+ * Import. A bare block lands cell for cell from the anchor, the way Excel
+ * pastes; read-only columns and cells past the last column are left alone.
+ * Rows past the last Device need a Tag in the block to become a new row.
+ */
+export function planGridPaste(input: {
+  view: GridView;
+  text: string;
+  anchor: { readonly row: number; readonly col: number };
+}): GridPastePlan {
+  const { view } = input;
+  const block = splitClipboardBlock(input.text);
+  const patching = view.kind === "patching";
+  if (hasHeaderRow(block)) {
+    return {
+      header: true,
+      renames: [],
+      scheduleRows: patching ? [] : parseScheduleTable(block),
+      patchingRows: patching ? parsePatchingTable(block) : [],
+      skipped: 0,
+    };
+  }
+  const tagCol = view.columns.findIndex((column) => column.key === "tag");
+  const renames: { deviceId: string; from: string; to: string }[] = [];
+  const rows: (ScheduleExcelRow | PatchingExcelRow)[] = [];
+  let skipped = 0;
+  block.forEach((pasted, offset) => {
+    const at = input.anchor.row + offset;
+    const deviceId = view.ids[at];
+    const cells = [...(view.cells[at] ?? view.columns.map(() => ""))];
+    const from = cells[tagCol] ?? "";
+    pasted.forEach((value, index) => {
+      const col = input.anchor.col + index;
+      const column = view.columns[col];
+      if (column && !column.readOnly) {
+        cells[col] = value;
+      }
+    });
+    const tag = (cells[tagCol] ?? "").trim();
+    if (!tag) {
+      skipped += deviceId ? 0 : 1;
+      return;
+    }
+    if (deviceId && tag !== from) {
+      renames.push({ deviceId, from, to: tag });
+    }
+    cells[tagCol] = tag;
+    rows.push(excelRowOf(view.kind, view.columns, cells));
+  });
+  return {
+    header: false,
+    renames,
+    scheduleRows: patching ? [] : (rows as ScheduleExcelRow[]),
+    patchingRows: patching ? (rows as PatchingExcelRow[]) : [],
+    skipped,
+  };
+}

@@ -1,0 +1,347 @@
+import jspreadsheet from "jspreadsheet-ce";
+import "jsuites/dist/jsuites.css";
+import "jspreadsheet-ce/dist/jspreadsheet.css";
+import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
+import { gridViewOf, planGridPaste, type GridEdit, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
+import { installGridKeys, type GridKeyTarget } from "./schedule-grid-keys.ts";
+import { tileWords } from "./stencil.ts";
+
+/**
+ * The Schedule's editing surface is Jspreadsheet CE (MIT), not a grid of our
+ * own: it brings Excel's keys (arrows, Tab, Enter, F2, type-to-overwrite),
+ * range selection, the fill handle, column resize and sort. Plot keeps the
+ * model: the grid never owns a value. Every change goes out as a Plot action
+ * and comes back as fresh rows, and the grid's own history is switched off so
+ * Ctrl+Z walks Plot's one timeline.
+ *
+ * The grid element outlives Plot's innerHTML repaints: `stashScheduleGrid`
+ * lifts it out before a paint and `mountScheduleGrid` drops it into the new
+ * slot, so the selection and focus survive a commit.
+ */
+
+export type GridHandlers = {
+  readonly onEdits: (kind: OpenScheduleKind, edits: readonly GridEdit[]) => void;
+  readonly onPaste: (kind: OpenScheduleKind, plan: GridPastePlan) => void;
+  readonly onError: (message: string) => void;
+  readonly onUndo: () => void;
+  readonly onRedo: () => void;
+};
+
+type Sort = { readonly col: number; readonly dir: 0 | 1 };
+
+type Live = {
+  kind: OpenScheduleKind;
+  host: HTMLDivElement;
+  sheet: jspreadsheet.WorksheetInstance;
+  sink: HTMLTextAreaElement;
+  view: GridView;
+  /** Device id for each drawn row, after sort. */
+  ids: string[];
+  sort: Sort | null;
+  syncing: boolean;
+  focused: boolean;
+  handlers: GridHandlers;
+};
+
+let live: Live | null = null;
+
+function orderedRows(view: GridView, sort: Sort | null): { ids: string[]; cells: string[][] } {
+  const rows = view.ids.map((id, index) => ({ id, cells: [...(view.cells[index] ?? [])] }));
+  if (sort) {
+    const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+    rows.sort((a, b) => {
+      const order = collator.compare(a.cells[sort.col] ?? "", b.cells[sort.col] ?? "");
+      return sort.dir === 0 ? order : -order;
+    });
+  }
+  return { ids: rows.map((row) => row.id), cells: rows.map((row) => row.cells) };
+}
+
+function sameCells(a: readonly (readonly unknown[])[], b: readonly (readonly string[])[]): boolean {
+  return a.length === b.length && a.every((row, y) => row.length === b[y]?.length && row.every((cell, x) => String(cell ?? "") === b[y]?.[x]));
+}
+
+function typeSource(document: PlotDocument, kind: OpenScheduleKind): jspreadsheet.DropdownSourceItem[] {
+  if (kind === "patching") {
+    return [];
+  }
+  const category = kind === "camera" ? "cameras" : "doors";
+  return document.stencil.blocks
+    .filter((block) => block.categoryId === category)
+    .map((block) => ({ id: block.name, name: `${tileWords(document, block).name} (${block.name})` }));
+}
+
+function sync(state: Live, view: GridView): void {
+  state.view = view;
+  const next = orderedRows(view, state.sort);
+  state.ids = next.ids;
+  if (sameCells(state.sheet.getData(), next.cells)) {
+    return;
+  }
+  const selection = state.sheet.getSelection();
+  state.syncing = true;
+  try {
+    state.sheet.setData(next.cells);
+    if (selection && next.cells.length > 0) {
+      const last = next.cells.length - 1;
+      const [x1, y1, x2, y2] = selection;
+      state.sheet.updateSelectionFromCoords(x1, Math.min(y1, last), x2, Math.min(y2, last));
+    }
+  } finally {
+    state.syncing = false;
+  }
+}
+
+function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: GridView; handlers: GridHandlers }): Live {
+  const host = window.document.createElement("div");
+  host.className = "sc-grid";
+  host.dataset.scheduleGrid = input.kind;
+  const source = typeSource(input.document, input.kind);
+  const columns: jspreadsheet.Column[] = input.view.columns.map((column) => ({
+    title: column.title,
+    width: column.width,
+    readOnly: column.readOnly,
+    align: "left",
+    type: column.key === "type" && source.length > 0 ? "dropdown" : "text",
+    ...(column.key === "type" && source.length > 0 ? { source, autocomplete: true } : {}),
+  }));
+  let state: Live | null = null;
+  const worksheets = jspreadsheet(host, {
+    tabs: false,
+    toolbar: false,
+    about: false,
+    parseFormulas: false,
+    contextMenu: () => null,
+    worksheets: [
+      {
+        data: [],
+        columns,
+        allowInsertRow: false,
+        allowManualInsertRow: false,
+        allowInsertColumn: false,
+        allowManualInsertColumn: false,
+        allowDeleteRow: false,
+        allowDeleteColumn: false,
+        allowRenameColumn: false,
+        allowComments: false,
+        columnDrag: false,
+        rowDrag: false,
+        rowResize: false,
+        columnResize: true,
+        columnSorting: true,
+        selectionCopy: true,
+        wordWrap: false,
+      },
+    ],
+    onbeforepaste: () => false,
+    onafterchanges: (_sheet, changes) => {
+      if (!state || state.syncing) {
+        return;
+      }
+      const target = state;
+      const edits = changes.flatMap((change): GridEdit[] => {
+        const deviceId = target.ids[Number(change.y)];
+        const column = target.view.columns[Number(change.x)];
+        return deviceId && column ? [{ deviceId, key: column.key, value: String(change.value ?? "") }] : [];
+      });
+      // Let the grid finish the key that made the change (Enter still moves
+      // down) before Plot commits and repaints.
+      window.setTimeout(() => target.handlers.onEdits(target.kind, edits), 0);
+    },
+    onsort: (_sheet, col, dir) => {
+      if (!state) {
+        return;
+      }
+      state.sort = { col, dir };
+      const target = state;
+      window.setTimeout(() => sync(target, target.view), 0);
+    },
+    onselection: () => focusSink(),
+    oneditionend: () => focusSinkSoon(),
+  });
+  const sheet = worksheets[0];
+  if (!sheet) {
+    throw new Error("The Schedule grid did not start");
+  }
+  sheet.ignoreHistory = true;
+  // The card, not the engine, scrolls the rows. Flagging overflow after
+  // start only makes the Type pick open as a fixed popup, so a short
+  // Schedule does not clip it.
+  sheet.options.tableOverflow = true;
+  const sink = window.document.createElement("textarea");
+  sink.className = "sc-grid-sink";
+  sink.setAttribute("aria-label", "Schedule cells");
+  sink.tabIndex = -1;
+  host.append(sink);
+  holdFocus(host);
+  state = { kind: input.kind, host, sheet, sink, view: input.view, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers };
+  installGridKeys(keyTarget(state));
+  return state;
+}
+
+function selectionOf(state: Live): { x1: number; y1: number; x2: number; y2: number } | null {
+  const raw = state.sheet.getSelection() as unknown;
+  if (!Array.isArray(raw) || raw.length < 4 || raw.some((item) => typeof item !== "number" || item < 0)) {
+    return null;
+  }
+  const [x1, y1, x2, y2] = raw as number[];
+  return { x1: Math.min(x1!, x2!), y1: Math.min(y1!, y2!), x2: Math.max(x1!, x2!), y2: Math.max(y1!, y2!) };
+}
+
+/** Excel's clipboard text: tabs between cells, CRLF between rows, quotes where needed. */
+function quoteCell(value: string): string {
+  return /[\t\n\r"]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+}
+
+function editsOver(state: Live, value: (x: number, y: number) => string | null): GridEdit[] {
+  const box = selectionOf(state);
+  if (!box) {
+    return [];
+  }
+  const edits: GridEdit[] = [];
+  for (let y = box.y1; y <= box.y2; y += 1) {
+    for (let x = box.x1; x <= box.x2; x += 1) {
+      const deviceId = state.ids[y];
+      const column = state.view.columns[x];
+      const next = value(x, y);
+      if (deviceId && column && !column.readOnly && next !== null) {
+        edits.push({ deviceId, key: column.key, value: next });
+      }
+    }
+  }
+  return edits;
+}
+
+function keyTarget(state: Live): GridKeyTarget {
+  const cell = (x: number, y: number): string => String(state.sheet.getValueFromCoords(x, y) ?? "");
+  return {
+    host: state.host,
+    sink: state.sink,
+    editing: () => Boolean((state.sheet as unknown as { edition?: unknown }).edition),
+    active: () => jspreadsheet.current === state.sheet,
+    release: () => {
+      if (jspreadsheet.current === state.sheet) {
+        state.sheet.resetSelection();
+        jspreadsheet.current = null;
+      }
+    },
+    undo: () => state.handlers.onUndo(),
+    redo: () => state.handlers.onRedo(),
+    copyText: () => {
+      const box = selectionOf(state);
+      if (!box) {
+        return null;
+      }
+      const lines: string[] = [];
+      for (let y = box.y1; y <= box.y2; y += 1) {
+        const row: string[] = [];
+        for (let x = box.x1; x <= box.x2; x += 1) {
+          row.push(quoteCell(cell(x, y)));
+        }
+        lines.push(row.join("\t"));
+      }
+      return `${lines.join("\r\n")}\r\n`;
+    },
+    clear: () => state.handlers.onEdits(state.kind, editsOver(state, () => "")),
+    fillDown: () => {
+      const box = selectionOf(state);
+      if (box && box.y2 > box.y1) {
+        state.handlers.onEdits(state.kind, editsOver(state, (x, y) => (y === box.y1 ? null : cell(x, box.y1))));
+      }
+    },
+    paste: (text) => {
+      const box = selectionOf(state);
+      if (!box) {
+        return;
+      }
+      try {
+        const plan = planGridPaste({ view: { ...state.view, ids: state.ids, cells: state.sheet.getData().map((row) => row.map((value) => String(value ?? ""))) }, text, anchor: { row: box.y1, col: box.x1 } });
+        state.handlers.onPaste(state.kind, plan);
+      } catch (error) {
+        state.handlers.onError(error instanceof Error ? error.message : "Could not paste those cells");
+      }
+    },
+  };
+}
+
+function focusSink(): void {
+  const state = live;
+  if (!state || !state.host.isConnected || state.sink === window.document.activeElement) {
+    return;
+  }
+  if (window.matchMedia?.("(pointer: coarse)").matches) {
+    return;
+  }
+  const editing = (state.sheet as unknown as { edition?: unknown }).edition;
+  if (!editing && jspreadsheet.current === state.sheet) {
+    state.sink.focus({ preventScroll: true });
+  }
+}
+
+/** After an edit closes, once the engine has finished moving the selection. */
+function focusSinkSoon(): void {
+  window.setTimeout(focusSink, 0);
+}
+
+/**
+ * A press on a cell must not hand focus to the page: the sink takes it at
+ * once, so a key typed straight after the click reaches the grid, not the
+ * desk's type-anywhere command line.
+ */
+function holdFocus(host: HTMLElement): void {
+  host.addEventListener("mousedown", (event) => {
+    const target = event.target;
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+      return;
+    }
+    event.preventDefault();
+  });
+}
+
+function destroy(): void {
+  if (!live) {
+    return;
+  }
+  if (jspreadsheet.current === live.sheet) {
+    jspreadsheet.current = null;
+  }
+  jspreadsheet.destroy(live.host as unknown as jspreadsheet.JspreadsheetInstanceElement, false);
+  live.host.remove();
+  live = null;
+}
+
+/** Lift the grid out before Plot repaints, remembering whether it had focus. */
+export function stashScheduleGrid(): void {
+  if (!live) {
+    return;
+  }
+  live.focused = live.host.contains(window.document.activeElement);
+  live.host.remove();
+}
+
+/**
+ * Put the grid into the Schedule card's slot and bring its rows up to date
+ * with the Devices. No slot means the card is closed: the grid is dropped.
+ */
+export function mountScheduleGrid(input: {
+  slot: HTMLElement | null;
+  document: PlotDocument | null;
+  kind: OpenScheduleKind | null;
+  handlers: GridHandlers;
+}): void {
+  if (!input.slot || !input.kind || !input.document) {
+    destroy();
+    return;
+  }
+  const view = gridViewOf(input.document, input.kind);
+  if (!live || live.kind !== input.kind) {
+    destroy();
+    live = create({ document: input.document, kind: input.kind, view, handlers: input.handlers });
+  }
+  live.handlers = input.handlers;
+  input.slot.replaceWith(live.host);
+  sync(live, view);
+  if (live.focused) {
+    live.sink.focus({ preventScroll: true });
+  }
+}

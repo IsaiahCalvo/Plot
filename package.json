@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "fflate": "^0.8.3",
+    "jspreadsheet-ce": "^5.0.4",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^5.4.296",
     "polygon-clipping": "^0.15.7",
