@@ -1825,3 +1825,11 @@ span.cat-fold {
 .dialog-foot .dialog-actions {
   flex-wrap: nowrap;
 }
+
+.patching-table th:nth-child(2) {
+  min-width: 180px;
+}
+
+.patching-table th:nth-child(n + 4) {
+  min-width: 96px;
+}

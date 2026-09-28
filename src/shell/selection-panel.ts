@@ -5,6 +5,7 @@ import { selectionItems } from "../document/select.ts";
 import { defaultStroke, geomBox, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { selection } from "./contracts.ts";
 import { icon } from "./icons.ts";
+import { tileWords } from "../sheet/stencil.ts";
 import { createSlot, type Slot } from "./store.ts";
 
 /**
@@ -180,10 +181,10 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
   const blockValue = typed
     ? selectBox(
         `data-pp-block data-device-id="${esc(device.id)}"`,
-        siblings.map((item) => ({ value: item.name, label: item.name, on: item.id === block?.id })),
+        siblings.map((item) => ({ value: item.name, label: `${tileWords(document, item).name} (${item.name})`, on: item.id === block?.id })),
         "Block",
       )
-    : stat(block?.name ?? "None", "The Block this Device came from");
+    : stat(block ? `${tileWords(document, block).name} (${block.name})` : "None", "The Block this Device came from");
   const who = `data-device-id="${esc(device.id)}"`;
   const selectionRows = `
     ${row("Tag", `<span class="pp-static pp-strong num" title="The tag is the Device's identity. Plot numbers it.">${esc(device.name)}</span>`)}
