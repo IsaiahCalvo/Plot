@@ -203,6 +203,33 @@ const state: AppState = {
 };
 
 let fieldSaveTimer: number | undefined;
+
+/**
+ * Title block typing is one undo step per field, not one per letter (Calc,
+ * Word, Survey). Each keystroke writes the document with `skip`; the step is
+ * recorded once, when he leaves the field, moves to another, or anything else
+ * is written. The `skip` then `normal` pattern the drags already use.
+ */
+let fieldSession: { key: string } | null = null;
+
+function closeFieldSession(): void {
+  const open = fieldSession;
+  fieldSession = null;
+  if (open && state.document) {
+    history.checkpoint({ document: state.document, label: historyLabel({ type: "editTitleBlockField" } as PlotAction) ?? "Edit the title block" });
+  }
+}
+
+function typeIntoField(key: string, action: PlotAction): void {
+  if (!state.document) {
+    return;
+  }
+  if (fieldSession?.key !== key) {
+    closeFieldSession();
+  }
+  state.document = applyTracked({ document: state.document, action, policy: "skip", fieldSession: key });
+  fieldSession = { key };
+}
 let statusClearTimer: number | undefined;
 let persistChain: Promise<unknown> = Promise.resolve();
 /** The document as it was when a handle drag started, for `Esc` to put back. */
@@ -231,7 +258,11 @@ function applyTracked(input: {
   now?: Date;
   policy?: CheckpointPolicy;
   label?: string;
+  fieldSession?: string;
 }): PlotDocument {
+  if (fieldSession && input.fieldSession !== fieldSession.key) {
+    closeFieldSession();
+  }
   const next = applyAction({ document: input.document, action: input.action, now: input.now });
   const label = input.label ?? historyLabel(input.action);
   history.checkpoint({
@@ -356,6 +387,10 @@ function render(): void {
     return;
   }
   const restorePanelFocus = keepPanelFocus();
+  if (fieldSession && state.focus !== "titleBlock") {
+    // Leaving Title block mode ends the field's one undo step.
+    closeFieldSession();
+  }
   clearPortaledPopovers();
   stashUnderlayGraphic(app);
 
@@ -1185,12 +1220,7 @@ async function editField(field: string, value: string): Promise<void> {
   }
   const edit: TitleBlockEdit = { field, value } as Extract<TitleBlockEdit, { field: TitleBlockTextField }>;
   window.clearTimeout(fieldSaveTimer);
-  if (state.document) {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "editTitleBlockField", sheetId: state.selectedSheetId, edit },
-    });
-  }
+  typeIntoField(`field:${field}`, { type: "editTitleBlockField", sheetId: state.selectedSheetId, edit });
   fieldSaveTimer = window.setTimeout(() => {
     fieldSaveTimer = undefined;
     void persistOpen("Saved title block");
@@ -1204,13 +1234,10 @@ async function editRevision(row: number, column: string, value: string): Promise
   if (column !== "number" && column !== "date" && column !== "description" && column !== "by") {
     return;
   }
-  state.document = applyTracked({
-    document: state.document,
-    action: {
-      type: "editTitleBlockField",
-      sheetId: state.selectedSheetId,
-      edit: { field: "revision", row, column, value },
-    },
+  typeIntoField(`revision:${row}:${column}`, {
+    type: "editTitleBlockField",
+    sheetId: state.selectedSheetId,
+    edit: { field: "revision", row, column, value },
   });
   window.clearTimeout(fieldSaveTimer);
   fieldSaveTimer = window.setTimeout(() => {
@@ -3005,6 +3032,7 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
 }
 
 async function undoStep(): Promise<void> {
+  closeFieldSession();
   const step = history.undo();
   if (!step) {
     return;
@@ -3019,6 +3047,7 @@ async function undoStep(): Promise<void> {
 }
 
 async function redoStep(): Promise<void> {
+  closeFieldSession();
   const step = history.redo();
   if (!step) {
     return;
@@ -3171,6 +3200,12 @@ function bindSpaceTap(): void {
 }
 
 function bindGlobalKeys(): void {
+  // Leaving a title block field ends its one undo step.
+  document.addEventListener("focusout", (event) => {
+    if (fieldSession && event.target instanceof Element && event.target.closest("[data-field], .tb-commit")) {
+      closeFieldSession();
+    }
+  });
   bindSpaceTap();
   bindDrawRepeat();
   window.addEventListener("resize", () => {
