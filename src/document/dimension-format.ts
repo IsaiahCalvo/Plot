@@ -12,7 +12,7 @@ function gcd(a: number, b: number): number {
 
 /**
  * A real length the way a tape and a shop drawing say it: `6'-6 3/4"`,
- * `0'-1/2"`, `12'-0"`. `stepIn` is the smallest step it rounds to.
+ * `0'-0 1/2"`, `12'-0"`. `stepIn` is the smallest step it rounds to.
  */
 export function formatFeetInchesFraction(worldIn: number, stepIn = 1 / 8): string {
   const step = stepIn > 0 ? stepIn : 1 / 8;
@@ -28,7 +28,7 @@ export function formatFeetInchesFraction(worldIn: number, stepIn = 1 / 8): strin
   if (num > 0) {
     const g = gcd(num, denom);
     const frac = `${num / g}/${denom / g}`;
-    inches = whole > 0 ? `${whole} ${frac}` : frac;
+    inches = `${whole} ${frac}`;
   }
   return `${sign}${feet}'-${inches}"`;
 }

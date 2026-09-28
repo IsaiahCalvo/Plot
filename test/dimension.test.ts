@@ -38,7 +38,8 @@ describe("feet and inches", () => {
   it("says a length the way a tape does", () => {
     expect(formatFeetInchesFraction(78.75)).toBe(`6'-6 3/4"`);
     expect(formatFeetInchesFraction(144)).toBe(`12'-0"`);
-    expect(formatFeetInchesFraction(0.5)).toBe(`0'-1/2"`);
+    expect(formatFeetInchesFraction(0.5)).toBe(`0'-0 1/2"`);
+    expect(formatFeetInchesFraction(84.875)).toBe(`7'-0 7/8"`);
     expect(formatFeetInchesFraction(11.9999)).toBe(`1'-0"`);
   });
 
