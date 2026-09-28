@@ -39,10 +39,15 @@ export function crossSvg(point: Point, zoom: number, armPx = 7): string {
  * perpendicular foot, nearest hourglass.
  */
 export function snapGlyphSvg(hit: SnapHit, zoom: number): string {
+  // A white halo under a 2px violet mark, so the snap reads on top of a
+  // Device symbol or a dark plan line and nothing snaps unseen.
+  const halo = glyphSvg(hit, zoom, `class="snap-glyph-halo" stroke-width="${n(px(4.5, zoom))}"`);
+  return halo + glyphSvg(hit, zoom, `class="snap-glyph" data-snap-kind="${hit.kind}" stroke-width="${n(px(2, zoom))}"`);
+}
+
+function glyphSvg(hit: SnapHit, zoom: number, own: string): string {
   const { x, y } = at(hit.point);
-  const r = px(5, zoom);
-  const w = n(px(1.25, zoom));
-  const own = `class="snap-glyph" data-snap-kind="${hit.kind}" stroke-width="${w}"`;
+  const r = px(6, zoom);
   if (hit.kind === "endpoint") {
     return `<rect ${own} x="${n(x - r)}" y="${n(y - r)}" width="${n(r * 2)}" height="${n(r * 2)}" />`;
   }

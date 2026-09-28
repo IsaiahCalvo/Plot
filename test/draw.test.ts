@@ -322,6 +322,26 @@ describe("Snap", () => {
       snapPoint({ cursor: { xIn: 2, yIn: 2 }, sheet, devices: document.devices, includeUnderlay: true }),
     ).toThrow(/Underlay/);
   });
+
+  it("keeps a Wall off Devices and on its square axis", () => {
+    let document = drop(withSheet(), "block-c", 8, 6);
+    document = applyAction({
+      document,
+      action: { type: "drawLine", sheetId: "B1", a: { xIn: 2, yIn: 2 }, b: { xIn: 2, yIn: 9 } },
+    });
+    const sheet = findSheet(document, "B1")!;
+    const nearDevice = { xIn: 8.03, yIn: 6.02 };
+    expect(snapPoint({ cursor: nearDevice, sheet, devices: document.devices, zoom: 1, deviceSnap: "none" })).toBeNull();
+    expect(snapPoint({ cursor: nearDevice, sheet, devices: document.devices, zoom: 1, deviceSnap: "last" })?.kind).toBe("center");
+    // Drawing west along y = 6 from x = 12: where the axis crosses the Line
+    // counts; the Line's end at (2, 9) is off the axis and does not.
+    const axis = { from: { xIn: 12, yIn: 6 }, angleRad: Math.PI };
+    const onLine = snapPoint({ cursor: { xIn: 2.03, yIn: 6.02 }, sheet, devices: document.devices, zoom: 1, axis, deviceSnap: "none" });
+    expect(onLine?.kind).toBe("intersection");
+    expect(onLine?.point.yIn).toBeCloseTo(6, 9);
+    const offAxis = snapPoint({ cursor: { xIn: 2.02, yIn: 8.98 }, sheet, devices: document.devices, zoom: 1, axis, deviceSnap: "none" });
+    expect(offAxis).toBeNull();
+  });
 });
 
 describe("Midpoint bend", () => {

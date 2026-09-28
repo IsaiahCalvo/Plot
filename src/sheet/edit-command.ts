@@ -64,7 +64,7 @@ export function snapped(raw: Point, shift: boolean): Point {
   const s = editSession();
   if (!desk || !s) return raw;
   const from = s.points[s.points.length - 1] ?? null;
-  const hit = statusFacts.get().snapOn ? snapPoint({ cursor: raw, sheet: desk.sheet, devices: desk.document.devices, from, zoom: desk.zoom() }) : null;
+  const hit = statusFacts.get().snapOn ? snapPoint({ cursor: raw, sheet: desk.sheet, devices: desk.document.devices, from, zoom: desk.zoom(), deviceSnap: "last" }) : null;
   if (hit) return hit.point;
   return from && shift ? constrainSegmentTo15(from, raw, true) : raw;
 }

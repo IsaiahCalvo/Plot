@@ -6,7 +6,7 @@ import { isLayerHidden } from "../document/layers.ts";
 import type { PlotSelection, Sheet } from "../document/model.ts";
 import { selectionItems } from "../document/select.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
-import { snapPoint, type SnapHit } from "../document/snap.ts";
+import { apertureInches, snapPoint, type SnapAxis, type SnapHit } from "../document/snap.ts";
 import { calloutAnchor, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom } from "../document/shapes.ts";
 import { arcFromConstruction, circleFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { cloudOutline } from "../document/cloud.ts";
@@ -894,6 +894,31 @@ export function isSnapping(): boolean {
   return snapping;
 }
 
+/** Degrees off square a segment may lean and still lock square (Rayon's ortho feel). */
+export const SQUARE_LOCK_DEG = 5;
+
+/** The axis a new segment from `from` locks to, or null when it is free. */
+export function segmentAxis(from: Point, cursor: Point, shift: boolean): SnapAxis | null {
+  if (distance(from, cursor) < MIN_SEGMENT_IN) {
+    return null;
+  }
+  const angle = Math.atan2(cursor.yIn - from.yIn, cursor.xIn - from.xIn);
+  const step = ((shift ? 15 : 90) * Math.PI) / 180;
+  const locked = Math.round(angle / step) * step;
+  if (!shift && Math.abs(angle - locked) > (SQUARE_LOCK_DEG * Math.PI) / 180) {
+    return null;
+  }
+  return { from, angleRad: locked };
+}
+
+/** The cursor dropped onto the axis line. */
+function onAxis(axis: SnapAxis, cursor: Point): Point {
+  const dx = Math.cos(axis.angleRad);
+  const dy = Math.sin(axis.angleRad);
+  const t = (cursor.xIn - axis.from.xIn) * dx + (cursor.yIn - axis.from.yIn) * dy;
+  return { xIn: axis.from.xIn + dx * t, yIn: axis.from.yIn + dy * t };
+}
+
 export function resolveDrawPoint(input: {
   cursor: Point;
   sheet: Sheet;
@@ -903,23 +928,70 @@ export function resolveDrawPoint(input: {
 }): { point: Point; snap: SnapHit | null } {
   const live = session;
   const from = live?.points[live.points.length - 1] ?? null;
+  const segmentTool =
+    live?.tool === "line" || live?.tool === "wall" || live?.tool === "arrow" || live?.tool === "polyline" || live?.tool === "polygon";
+  // Axis first: Shift locks to 15° steps; without it, a segment within 5° of
+  // square locks square. Only snaps on that axis count, so a room stays square.
+  const axis = segmentTool && from ? segmentAxis(from, input.cursor, input.shift) : null;
   const snap = snapping
-    ? snapPoint({ cursor: input.cursor, sheet: input.sheet, devices: input.devices, from, zoom: input.zoom })
+    ? snapPoint({
+        cursor: input.cursor,
+        sheet: input.sheet,
+        devices: input.devices,
+        from,
+        zoom: input.zoom,
+        axis,
+        // Drafting prefers drawn geometry; a Wall never bends toward a Device.
+        deviceSnap: live?.tool === "wall" ? "none" : "last",
+      })
     : null;
   let point = snap?.point ?? input.cursor;
-  if (
-    !snap &&
-    from &&
-    (live?.tool === "line" || live?.tool === "wall" || live?.tool === "arrow" || live?.tool === "polyline" || live?.tool === "polygon")
-  ) {
-    point = constrainSegmentTo15(from, point, input.shift);
+  let hit = snap;
+  if (!snap && axis) {
+    point = onAxis(axis, input.cursor);
+    // AutoCAD's object tracking: line up square with a corner already placed,
+    // so the last Wall of a room comes back to the first corner exactly.
+    const track = snapping ? trackOnAxis(axis, live?.points ?? [], input.cursor, input.zoom) : null;
+    if (track) {
+      point = track;
+      // Landing on a corner of this run (closing the room) is an endpoint.
+      const corner = (live?.points ?? []).some((p) => samePoint(p, track, 1e-6));
+      hit = { kind: corner ? "endpoint" : "perpendicular", point: track, distance: distance(track, input.cursor) };
+    }
+  } else if (!snap && snapping && live && live.points.length >= 2) {
+    // Off-axis, the corners already placed in this run still pull like endpoints.
+    const aperture = apertureInches(input.zoom);
+    const corner = live.points.slice(0, -1).find((p) => distance(p, input.cursor) <= aperture);
+    if (corner) {
+      point = corner;
+      hit = { kind: "endpoint", point: corner, distance: distance(corner, input.cursor) };
+    }
   }
   if (live) {
     live.cursor = point;
     live.shift = input.shift;
-    live.snap = snap;
+    live.snap = hit;
   }
-  return { point, snap };
+  return { point, snap: hit };
+}
+
+/**
+ * The point on the axis square with one of `points` (the foot of the
+ * perpendicular from it), when that is within the snap aperture of the cursor.
+ */
+function trackOnAxis(axis: SnapAxis, points: readonly Point[], cursor: Point, zoom: number): Point | null {
+  const aperture = apertureInches(zoom);
+  let best: Point | null = null;
+  let bestDistance = Infinity;
+  for (const corner of points.slice(0, -1)) {
+    const foot = onAxis(axis, corner);
+    const d = distance(foot, cursor);
+    if (d <= aperture && d < bestDistance && distance(foot, axis.from) >= MIN_SEGMENT_IN) {
+      best = foot;
+      bestDistance = d;
+    }
+  }
+  return best;
 }
 
 export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-polygon" | null {

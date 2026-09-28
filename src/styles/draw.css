@@ -482,6 +482,15 @@
   pointer-events: none;
 }
 
+.snap-glyph-halo,
+.snap-glyph-halo circle,
+.snap-glyph-halo path {
+  fill: none;
+  stroke: var(--paper, #fff);
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
 .sheet-view {
   position: absolute;
   z-index: 4;
