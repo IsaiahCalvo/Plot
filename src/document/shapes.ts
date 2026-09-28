@@ -1,4 +1,5 @@
 import { cloudOutline } from "./cloud.ts";
+import { dimensionOutline, dimensionSegments, mapDimension, parseDimensionGeom, type DimensionGeom } from "./dimension.ts";
 import { distanceToPolyline, flattenCubics, parseCubics, type Cubic } from "./ink.ts";
 import { LAYER_SHAPES } from "./layers.ts";
 import {
@@ -144,7 +145,8 @@ export type ShapeGeom =
   | CurveGeom
   | CloudGeom
   | TextGeom
-  | CalloutGeom;
+  | CalloutGeom
+  | DimensionGeom;
 
 export type Shape = {
   readonly id: string;
@@ -252,6 +254,8 @@ export function geomPoints(geom: ShapeGeom): Point[] {
       return cloudOutline(geom.a, geom.b);
     case "text":
       return rectCorners(geom.origin, { xIn: geom.origin.xIn + geom.widthIn, yIn: geom.origin.yIn + geom.heightIn });
+    case "dimension":
+      return dimensionOutline(geom);
     case "callout":
       return [
         geom.tip,
@@ -262,6 +266,9 @@ export function geomPoints(geom: ShapeGeom): Point[] {
 }
 
 export function geomSegments(geom: ShapeGeom): [Point, Point][] {
+  if (geom.kind === "dimension") {
+    return dimensionSegments(geom);
+  }
   if (geom.kind === "line" || geom.kind === "arrow") {
     return geom.mid ? [[geom.a, geom.mid], [geom.mid, geom.b]] : [[geom.a, geom.b]];
   }
@@ -584,6 +591,9 @@ export function scaleShape(shape: Shape, ratio: number): Shape {
       },
     };
   }
+  if (geom.kind === "dimension") {
+    return { ...shape, geom: mapDimension(geom, (point) => scalePoint(point, origin)) };
+  }
   return {
     ...shape,
     geom: {
@@ -604,6 +614,9 @@ export function scaleShape(shape: Shape, ratio: number): Shape {
 export type ShapeEnd = "a" | "b";
 
 function mapGeom(geom: ShapeGeom, map: (point: Point) => Point, scaleLength: (length: number) => number): ShapeGeom {
+  if (geom.kind === "dimension") {
+    return mapDimension(geom, map);
+  }
   if (geom.kind === "line") {
     return { ...geom, a: map(geom.a), b: map(geom.b), mid: geom.mid ? map(geom.mid) : null };
   }
@@ -1095,6 +1108,9 @@ function parseGeom(value: unknown): ShapeGeom {
       };
     }
     return { kind: "text", origin, widthIn, heightIn, text };
+  }
+  if (value.kind === "dimension") {
+    return parseDimensionGeom(value);
   }
   throw new Error("PLT Shape geometry is invalid");
 }
