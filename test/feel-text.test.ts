@@ -3,6 +3,7 @@ import { createDoubleTapTracker } from "../src/sheet/double-tap.ts";
 import { searchCommands } from "../src/shell/command-registry.ts";
 import { toolKeyHint } from "../src/shell/tool-labels.ts";
 import { armTool } from "../src/shell/contracts.ts";
+import { readFieldLength } from "../src/document/field-math.ts";
 
 describe("double-tap tracker (Survey's doubleTapEditEntry)", () => {
   it("pairs two taps on the same thing, close in time and place", () => {
@@ -44,5 +45,37 @@ describe("typed commands, AutoCAD style", () => {
   it("says the typed name in the tooltip, not Ctrl K", () => {
     expect(toolKeyHint("rotate")).toBe("RO");
     expect(toolKeyHint("line")).toBe("L");
+  });
+});
+
+describe("right-panel number fields read feet-inches and math", () => {
+  const eighth = 1 / 8 / 12; // 1/8" = 1'-0"
+  const round = (n: number): number => Math.round(n * 10000) / 10000;
+  const val = (text: string, scale: number | null = eighth): number | string => {
+    const read = readFieldLength(text, scale);
+    return read.ok ? round(read.value) : read.why;
+  };
+  it("keeps plain numbers as paper inches, with simple math", () => {
+    expect(val("24.5")).toBe(24.5);
+    expect(val("20+2")).toBe(22);
+    expect(val("10*3")).toBe(30);
+    expect(val("(4+2)*3")).toBe(18);
+    expect(val("10 - 2.5")).toBe(7.5);
+    expect(val("-3")).toBe(-3);
+  });
+  it("reads a tape length through the Drawing Scale", () => {
+    expect(val("12'6\"")).toBe(round(150 * eighth));
+    expect(val("12' 6 1/2\"")).toBe(round(150.5 * eighth));
+    expect(val("12'-6\"")).toBe(round(150 * eighth));
+    expect(val("2'")).toBe(round(24 * eighth));
+    expect(val("2' - 1'")).toBe(round(12 * eighth));
+    expect(val("12'6\"/2")).toBe(round(75 * eighth));
+  });
+  it("says plainly what it cannot read", () => {
+    expect(val("abc")).toMatch(/can't read/);
+    expect(val("2'", null)).toMatch(/no Drawing Scale/);
+    expect(val("5/0")).toMatch(/divides by zero/);
+    expect(val("")).toMatch(/Type a number/);
+    expect(val("6\"", null)).toBe(6);
   });
 });

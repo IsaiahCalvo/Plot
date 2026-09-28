@@ -61,7 +61,7 @@ import { validatePlotName } from "./document/names.ts";
 import { plotPathForBoot } from "./document/boot-plot.ts";
 import { cameraFor, bindDesk, repaintShapeLayers, stashUnderlayGraphic } from "./sheet/desk.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
-import { panelAction } from "./shell/selection-panel.ts";
+import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
 import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
 import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawer } from "./shell/bind-chrome.ts";
 import { chromeState, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
@@ -355,6 +355,7 @@ function render(): void {
   if (!(app instanceof HTMLElement)) {
     return;
   }
+  const restorePanelFocus = keepPanelFocus();
   clearPortaledPopovers();
   stashUnderlayGraphic(app);
 
@@ -464,6 +465,7 @@ function render(): void {
   bindAppFrame();
   clampFlyouts();
   reattachTextEditor();
+  restorePanelFocus();
 }
 
 function bind(): void {
@@ -3736,7 +3738,7 @@ function provideSlots(): void {
     }
   });
   // The right panel's fields write through here: one action, one undo step.
-  panelAction.provide((action, done) => {
+  panelAction.provide((action, done, inline) => {
     if (!state.document) {
       return;
     }
@@ -3750,9 +3752,15 @@ function provideSlots(): void {
       void persistOpen(done);
       setStatus(done);
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not make that change", "error");
+      const why = error instanceof Error ? error.message : "Could not make that change";
+      // A number field says why in place and keeps what he typed; others toast.
+      if (inline) {
+        return why;
+      }
+      setStatus(why, "error");
     }
     render();
+    return undefined;
   });
 }
 
