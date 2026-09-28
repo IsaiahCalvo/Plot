@@ -67,7 +67,7 @@ export function readApplyScope(session: CalibrateSession): ScaleApplyScope {
 
 export function scalePreview(session: CalibrateSession): string {
   if (!session.a || !session.b || session.length.trim().length === 0) {
-    return "Drawing Scale preview appears after a length";
+    return "Type a length to see the scale";
   }
   try {
     const world = parseWorldInches(session.length);
@@ -75,7 +75,7 @@ export function scalePreview(session: CalibrateSession): string {
     if (paper < 1e-4) {
       return "Those two points are the same place";
     }
-    return `Will set Drawing Scale to ${formatDrawingScale(paper / world)}`;
+    return formatDrawingScale(paper / world);
   } catch (error) {
     return error instanceof Error ? error.message : "Type a length such as 20' or 10'-6\"";
   }

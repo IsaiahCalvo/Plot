@@ -44,6 +44,74 @@ function clashLabel(field: string): string {
   return field === "description" ? "Description" : field;
 }
 
+const CLOSE_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
+const TABLE_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M9 10v10"/></svg>`;
+const MORE_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>`;
+const DOWN_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>`;
+const UP_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/></svg>`;
+
+/**
+ * The header of the floating schedule card, on Rayon's table panel: icon and
+ * title on the left, then Put on sheet, Import, the one filled button (Export),
+ * a `…` menu for the rarer verbs, and close. Import is a real button that opens
+ * a hidden file input, so no browser "Choose File" box ever shows.
+ */
+function scheduleHeadHtml(input: { title: string; count: number; extra: readonly { attr: string; label: string }[] }): string {
+  const more = [
+    { attr: "data-copy-schedule", label: "Copy as text" },
+    { attr: "data-paste-schedule", label: "Paste from Excel…" },
+    ...input.extra,
+  ]
+    .map((item) => `<button type="button" class="sc-menu-item" role="menuitem" ${item.attr}>${escapeAttr(item.label)}</button>`)
+    .join("");
+  return `
+      <header class="sc-head">
+        <h2 class="sc-title" id="schedule-card-title">${TABLE_SVG}<span>${escapeAttr(input.title)}</span><span class="sc-count num">${input.count} row${input.count === 1 ? "" : "s"}</span></h2>
+        <div class="sc-actions">
+          <button type="button" class="p-btn" data-place-sheet-table title="Place this table on a Sheet">Put on sheet</button>
+          <button type="button" class="p-btn" data-import-pick title="Update rows from an Excel file, matched by Tag">${UP_SVG}Import .xlsx</button>
+          <input type="file" hidden tabindex="-1" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-import-schedule-xlsx />
+          <button type="button" class="p-btn is-primary" data-export-schedule-xlsx title="Save this schedule as an Excel file">${DOWN_SVG}Export .xlsx</button>
+          <details class="sc-more">
+            <summary class="p-btn is-icon" aria-label="More schedule actions" title="More">${MORE_SVG}</summary>
+            <div class="sc-menu" role="menu">${more}</div>
+          </details>
+          <span class="sc-sep" aria-hidden="true"></span>
+          <button type="button" class="p-btn is-icon" data-close-schedule aria-label="Close the schedule" title="Close (Esc)">${CLOSE_SVG}</button>
+        </div>
+      </header>`;
+}
+
+/**
+ * The Schedules panel: one card per schedule, like Rayon's Tables panel
+ * (244 x 56, soft fill, radius 9). A card opens its schedule as the floating
+ * table card over the canvas. W1's frame mounts this in the left panel.
+ */
+export function renderSchedulesListHtml(input: { document: PlotDocument; open: OpenScheduleKind | null }): string {
+  const count = (kind: ScheduleKind): number => scheduleRowsOf(input.document, kind).length;
+  const cards: readonly { kind: OpenScheduleKind; title: string; sub: string }[] = [
+    { kind: "camera", title: "Camera Schedule", sub: plural(count("camera"), "camera") },
+    { kind: "door", title: "Door Schedule", sub: plural(count("door"), "door") },
+    { kind: "patching", title: "Patching Schedule", sub: plural(patchingRowsOf(input.document).length, "IP Device") },
+  ];
+  return `
+    <div class="sc-list" data-schedule-list>
+      ${cards
+        .map(
+          (card) => `
+        <button type="button" class="sc-card" data-open-schedule="${card.kind}" aria-pressed="${input.open === card.kind}">
+          <span class="sc-card-ic">${TABLE_SVG}</span>
+          <span class="sc-card-text"><span class="sc-card-title">${card.title}</span><span class="sc-card-sub num">${card.sub}</span></span>
+        </button>`,
+        )
+        .join("")}
+    </div>`;
+}
+
+function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
+
 export function renderScheduleNavHtml(input: { scheduleView: OpenScheduleKind | null }): string {
   return `
     <div class="schedule-nav" data-schedule-nav>
@@ -82,35 +150,19 @@ function renderCameraDoorScheduleHtml(input: {
     })
     .join("");
   return `
-    <section class="schedule schedule-dock-panel" data-schedule="${input.kind}">
-      <div class="schedule-head">
-        <div>
-          <h2>${escapeAttr(title)}</h2>
-          <p class="stencil-note">One row is one Device. Identity is the tag. Excel cannot place or move a Device on the plan.</p>
-        </div>
-        <div class="schedule-actions">
-          <button type="button" data-place-sheet-table>Put on sheet</button>
-          <button type="button" class="secondary" data-close-schedule>Back to Sheets</button>
-          <button type="button" class="secondary" data-export-schedule-xlsx>Export .xlsx</button>
-          <button type="button" class="secondary" data-copy-schedule>Copy</button>
-          <button type="button" class="secondary" data-paste-schedule>Paste</button>
-          <label class="schedule-file">
-            <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-import-schedule-xlsx />
-            <span>Import .xlsx</span>
-          </label>
-        </div>
-      </div>
-      <div class="schedule-table-wrap">
-        <table class="schedule-table">
+    <section class="schedule schedule-card" data-schedule="${input.kind}" aria-labelledby="schedule-card-title">
+      ${scheduleHeadHtml({ title, count: rows.length, extra: [] })}
+      <div class="schedule-table-wrap sc-wrap">
+        <table class="schedule-table sc-table">
           <thead>
             <tr>
-              <th scope="col">Tag</th>
+              <th scope="col" class="sc-tag">Tag</th>
               <th scope="col">Type</th>
               <th scope="col">Sheet</th>
-              <th scope="col">Description</th>
+              <th scope="col" class="sc-wide">Description</th>
             </tr>
           </thead>
-          <tbody>${body || `<tr><td colspan="4">${empty}</td></tr>`}</tbody>
+          <tbody>${body || `<tr class="sc-empty-row"><td colspan="4">${empty}</td></tr>`}</tbody>
         </table>
       </div>
     </section>`;
@@ -127,7 +179,7 @@ function renderPatchingScheduleHtml(input: {
   const rows = patchingRowsOf(input.document);
   const empty =
     rows.length === 0
-      ? `<p class="empty-note" data-schedule-empty>No IP Devices yet. Cameras, intercoms, switches, WAPs, and ACP appear here. Doors, contacts, motions, and push buttons do not.</p>`
+      ? `<p class="empty-note" data-schedule-empty>No IP Devices yet. Cameras, intercoms, switches, WAPs and the ACP get a row here.</p>`
       : "";
   const body = rows
     .map((row) => {
@@ -153,34 +205,23 @@ function renderPatchingScheduleHtml(input: {
         </tr>`;
     })
     .join("");
-  const heads = PATCHING_HEADERS.map((header) => `<th scope="col">${escapeAttr(header)}</th>`).join("");
+  const heads = PATCHING_HEADERS.map((header, index) => `<th scope="col" class="${index === 0 ? "sc-tag" : ""}">${escapeAttr(header)}</th>`).join("");
   return `
-    <section class="schedule schedule-dock-panel is-patching" data-schedule="patching">
-      <div class="schedule-head">
-        <div>
-          <h2>Patching Schedule</h2>
-          <p class="stencil-note">IP Devices only. The ACP has a row. A door that homes to it does not. Excel updates by tag and never places on the plan.</p>
-        </div>
-        <div class="schedule-actions">
-          <button type="button" data-place-sheet-table>Put on sheet</button>
-          <button type="button" class="secondary" data-close-schedule>Back to Sheets</button>
-          <button type="button" class="secondary" data-show-patching-sheet>Show on Sheets</button>
-          <button type="button" class="secondary" data-export-schedule-xlsx>Export .xlsx</button>
-          <button type="button" class="secondary" data-apply-job-patching>Apply job Excel</button>
-          <button type="button" class="secondary" data-copy-schedule>Copy</button>
-          <button type="button" class="secondary" data-paste-schedule>Paste</button>
-          <label class="schedule-file">
-            <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-import-schedule-xlsx />
-            <span>Import .xlsx</span>
-          </label>
-        </div>
-      </div>
-      <div class="schedule-table-wrap">
-        <table class="schedule-table patching-table">
+    <section class="schedule schedule-card is-patching" data-schedule="patching" aria-labelledby="schedule-card-title">
+      ${scheduleHeadHtml({
+        title: "Patching Schedule",
+        count: rows.length,
+        extra: [
+          { attr: "data-show-patching-sheet", label: "Show on Sheets" },
+          { attr: "data-apply-job-patching", label: "Apply the job's Excel" },
+        ],
+      })}
+      <div class="schedule-table-wrap sc-wrap">
+        <table class="schedule-table sc-table patching-table">
           <thead>
             <tr>${heads}</tr>
           </thead>
-          <tbody>${body || `<tr><td colspan="${PATCHING_HEADERS.length}">${empty}</td></tr>`}</tbody>
+          <tbody>${body || `<tr class="sc-empty-row"><td colspan="${PATCHING_HEADERS.length}">${empty}</td></tr>`}</tbody>
         </table>
       </div>
     </section>`;
@@ -209,12 +250,14 @@ export function renderScheduleClashDialogHtml(prompt: ScheduleClashPrompt): stri
       const label = clashLabel(clash.field);
       return `
         <article class="clash-card" data-clash-key="${escapeAttr(key)}">
-          <h3>${escapeAttr(clash.tag)} · ${label}</h3>
-          <p>Plot: <strong>${escapeAttr(clash.mine || "(blank)")}</strong></p>
-          <p>Excel: <strong>${escapeAttr(clash.excel || "(blank)")}</strong></p>
-          <div class="dialog-actions">
-            <button type="button" class="${choice === "keep-mine" ? "" : "secondary"}" data-clash-choice="keep-mine" data-clash-tag="${escapeAttr(clash.tag)}" data-clash-field="${clash.field}" aria-pressed="${choice === "keep-mine" ? "true" : "false"}">Keep mine</button>
-            <button type="button" class="${choice === "take-excel" ? "" : "secondary"}" data-clash-choice="take-excel" data-clash-tag="${escapeAttr(clash.tag)}" data-clash-field="${clash.field}" aria-pressed="${choice === "take-excel" ? "true" : "false"}">Take Excel</button>
+          <h3><span class="num">${escapeAttr(clash.tag)}</span> <span class="clash-field">${label}</span></h3>
+          <dl class="clash-values">
+            <dt>Plot</dt><dd>${escapeAttr(clash.mine || "(blank)")}</dd>
+            <dt>Excel</dt><dd>${escapeAttr(clash.excel || "(blank)")}</dd>
+          </dl>
+          <div class="p-seg clash-choice">
+            <button type="button" class="p-seg-btn" data-clash-choice="keep-mine" data-clash-tag="${escapeAttr(clash.tag)}" data-clash-field="${clash.field}" aria-pressed="${choice === "keep-mine" ? "true" : "false"}">Keep mine</button>
+            <button type="button" class="p-seg-btn" data-clash-choice="take-excel" data-clash-tag="${escapeAttr(clash.tag)}" data-clash-field="${clash.field}" aria-pressed="${choice === "take-excel" ? "true" : "false"}">Take Excel</button>
           </div>
         </article>`;
     })
@@ -223,8 +266,11 @@ export function renderScheduleClashDialogHtml(prompt: ScheduleClashPrompt): stri
   return `
     <div class="dialog-backdrop" data-schedule-clash-dialog>
       <div class="dialog clash-dialog" role="dialog" aria-modal="true" aria-labelledby="schedule-clash-title">
-        <h2 id="schedule-clash-title">Same-field clash</h2>
-        <p>This field changed in Plot and in Excel since the last copy. Keep mine or take Excel.</p>
+        <div class="dialog-head">
+          <h2 id="schedule-clash-title">Plot and Excel disagree</h2>
+          <button type="button" class="p-btn is-icon dialog-x" data-forward="[data-clash-cancel]" aria-label="Close">${CLOSE_SVG}</button>
+        </div>
+        <p class="dialog-sub">These cells changed in Plot and in Excel since the last copy. Pick which one wins for each.</p>
         <div class="clash-list">${cards}</div>
         <div class="dialog-actions">
           <button type="button" data-clash-apply ${ready ? "" : "disabled"}>Apply</button>
@@ -238,9 +284,12 @@ export function renderSchedulePasteDialogHtml(error = ""): string {
   return `
     <div class="dialog-backdrop" data-schedule-paste-dialog>
       <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="schedule-paste-title">
-        <h2 id="schedule-paste-title">Paste Excel</h2>
-        <p>Paste a table with a Tag column. A short sheet leaves existing Devices alone. Excel cannot place on the plan.</p>
-        <textarea data-schedule-paste-text placeholder="Tag	Description	Location	Switch"></textarea>
+        <div class="dialog-head">
+          <h2 id="schedule-paste-title">Paste from Excel</h2>
+          <button type="button" class="p-btn is-icon dialog-x" data-forward="[data-schedule-paste-cancel]" aria-label="Close">${CLOSE_SVG}</button>
+        </div>
+        <p class="dialog-sub">Copy the rows in Excel, with the Tag column, and paste them here. Rows update by Tag.</p>
+        <textarea class="p-input p-textarea" data-schedule-paste-text placeholder="Tag	Description	Location	Switch" aria-label="Rows from Excel"></textarea>
         ${error ? `<p class="field-error">${escapeAttr(error)}</p>` : ""}
         <div class="dialog-actions">
           <button type="button" data-schedule-paste-apply>Apply paste</button>
@@ -248,6 +297,45 @@ export function renderSchedulePasteDialogHtml(error = ""): string {
         </div>
       </div>
     </div>`;
+}
+
+/** The latest close callback, so one document listener serves every repaint. */
+const scheduleEscape: { close: (() => void) | null } = { close: null };
+
+/**
+ * Esc closes the `…` menu first, then leaves a cell being edited, then closes
+ * the schedule card. A press outside the open `…` menu folds it.
+ */
+function installScheduleKeys(): void {
+  const marks = globalThis as unknown as Record<string, boolean>;
+  if (marks.__plotScheduleKeys) {
+    return;
+  }
+  marks.__plotScheduleKeys = true;
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") {
+      return;
+    }
+    const card = document.querySelector("[data-schedule]");
+    if (!card || document.querySelector(".dialog-backdrop")) {
+      return;
+    }
+    const open = card.querySelector<HTMLDetailsElement>(".sc-more[open]");
+    const active = document.activeElement;
+    if (open) {
+      open.removeAttribute("open");
+    } else if (active instanceof HTMLInputElement && card.contains(active)) {
+      active.blur();
+    } else {
+      scheduleEscape.close?.();
+    }
+  });
+  document.addEventListener("pointerdown", (event) => {
+    const open = document.querySelector<HTMLDetailsElement>(".sc-more[open]");
+    if (open && event.target instanceof Node && !open.contains(event.target)) {
+      open.removeAttribute("open");
+    }
+  });
 }
 
 export function bindScheduleView(input: {
@@ -295,6 +383,17 @@ export function bindScheduleView(input: {
     input.onPaste();
   });
   const file = input.root.querySelector("[data-import-schedule-xlsx]");
+  input.root.querySelector("[data-import-pick]")?.addEventListener("click", () => {
+    if (file instanceof HTMLInputElement) {
+      file.click();
+    }
+  });
+  const more = input.root.querySelector<HTMLDetailsElement>(".sc-more");
+  more?.querySelectorAll(".sc-menu-item").forEach((item) => {
+    item.addEventListener("click", () => more.removeAttribute("open"));
+  });
+  scheduleEscape.close = input.onClose;
+  installScheduleKeys();
   if (file instanceof HTMLInputElement) {
     file.addEventListener("change", () => {
       const chosen = file.files?.[0];
@@ -322,6 +421,9 @@ export function bindScheduleView(input: {
     };
     field.addEventListener("change", commit);
     field.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        field.value = field.defaultValue;
+      }
       if (event.key === "Enter") {
         event.preventDefault();
         field.blur();
@@ -338,6 +440,9 @@ export function bindScheduleView(input: {
     };
     field.addEventListener("change", commit);
     field.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        field.value = field.defaultValue;
+      }
       if (event.key === "Enter") {
         event.preventDefault();
         field.blur();

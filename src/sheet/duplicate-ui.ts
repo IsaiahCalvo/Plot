@@ -17,16 +17,19 @@ export function renderDuplicateDialogHtml(prompt: DuplicatePrompt, busy = false)
     : "";
   return `
     <div class="dialog-backdrop" data-duplicate-dialog>
-      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="duplicate-sheet-title">
-        <h2 id="duplicate-sheet-title">Duplicate Sheet</h2>
-        <p>Copy ${escapeAttr(prompt.sheetId)} onto a new Sheet. Tags on the copy use the new building floor. Plot remembers Bring Devices.</p>
-        <form id="duplicate-sheet-form">
-          <label class="floor-field">Building floor
-            <input data-duplicate-floor type="number" min="1" step="1" inputmode="numeric" value="${escapeAttr(prompt.buildingFloor)}" />
+      <div class="dialog duplicate-dialog" role="dialog" aria-modal="true" aria-labelledby="duplicate-sheet-title">
+        <div class="dialog-head">
+          <h2 id="duplicate-sheet-title">Duplicate Sheet</h2>
+          <button type="button" class="p-btn is-icon dialog-x" data-forward="[data-duplicate-cancel]" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        </div>
+        <p class="dialog-sub">Copy this Sheet onto a new one. Tags on the copy use the new floor.</p>
+        <form id="duplicate-sheet-form" novalidate>
+          <label class="p-row floor-field"><span class="p-label">Floor</span>
+            <input class="p-input" data-duplicate-floor type="number" min="1" step="1" inputmode="numeric" value="${escapeAttr(prompt.buildingFloor)}" ${prompt.error ? `aria-invalid="true"` : ""} />
           </label>
-          <label class="bring-devices">
+          <label class="p-check bring-devices">
             <input data-duplicate-bring type="checkbox" ${checked} />
-            Bring Devices
+            <span>Bring Devices</span>
           </label>
           ${error}
           <div class="dialog-actions">
