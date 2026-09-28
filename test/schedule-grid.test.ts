@@ -4,7 +4,7 @@ import { createHistory } from "../src/document/history.ts";
 import { patchingRowsOf } from "../src/document/patching.ts";
 import type { PlotDocument } from "../src/document/model.ts";
 import { actionsForEdits, gridViewOf, planGridPaste, splitClipboardBlock } from "../src/sheet/schedule-grid-map.ts";
-import { commitGridEdits, commitPasteRenames, keepScheduleOpen } from "../src/sheet/schedule-grid-commit.ts";
+import { commitGridEdits, keepScheduleOpen, pasteGridActions } from "../src/sheet/schedule-grid-commit.ts";
 
 function cameras(count: number): PlotDocument {
   let document = applyAction({
@@ -80,12 +80,14 @@ describe("Schedule grid paste", () => {
     expect(plan.edits.map((edit) => edit.key)).toEqual(["type", "location", "model", "mountHeight", "description"]);
     const history = createHistory();
     history.reset(document);
-    const renamed = commitPasteRenames({ document, plan, history });
-    const applied = commitGridEdits({ document: renamed, actions: actionsForEdits(gridViewOf(renamed, "camera"), plan.edits), history });
+    const applied = commitGridEdits({ document, actions: pasteGridActions(gridViewOf(document, "camera"), plan), history });
     expect(scheduleRowsOf(applied, "camera").map((row) => [row.tag, row.description])).toEqual([
       ["C-1-01", ""],
       ["C-1-20", "Dock"],
     ]);
+    // The renamed Tag and the cells beside it are one step: one Ctrl+Z takes both back.
+    const back = history.undo();
+    expect(back && scheduleRowsOf(back.document, "camera").map((row) => [row.tag, row.description])).toEqual(scheduleRowsOf(document, "camera").map((row) => [row.tag, row.description]));
   });
 });
 

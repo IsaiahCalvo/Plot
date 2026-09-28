@@ -1,7 +1,7 @@
 import type { PlotHistory } from "../document/history.ts";
 import { historyLabel } from "../document/history.ts";
 import { applyAction, type PlotDocument } from "../document/model.ts";
-import type { GridEditAction, GridPastePlan } from "./schedule-grid-map.ts";
+import { actionsForEdits, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
 
 /**
  * The grid's undo wiring. The grid keeps no history of its own: every change
@@ -42,24 +42,19 @@ export function commitGridEdits(input: {
   return next;
 }
 
-/** Tag cells pasted over existing rows rename those Devices first. */
-export function commitPasteRenames(input: {
-  document: PlotDocument;
-  plan: GridPastePlan;
-  history: PlotHistory;
-  now?: Date;
-}): PlotDocument {
-  return commitGridEdits({
-    document: input.document,
-    history: input.history,
-    now: input.now,
-    actions: input.plan.renames.map((rename) => ({
-      type: "editScheduleField",
-      deviceId: rename.deviceId,
-      field: "tag",
-      value: rename.to,
-    })),
-  });
+/**
+ * Everything a bare paste over existing rows writes, in one list for one
+ * checkpoint: the Tag renames first, then the other cells. Rows are matched
+ * by Device, so a renamed Tag never moves its row's cells to another Device.
+ */
+export function pasteGridActions(view: GridView, plan: GridPastePlan): GridEditAction[] {
+  const renames: GridEditAction[] = plan.renames.map((rename) => ({
+    type: "editScheduleField",
+    deviceId: rename.deviceId,
+    field: "tag",
+    value: rename.to,
+  }));
+  return [...renames, ...actionsForEdits(view, plan.edits)];
 }
 
 /**

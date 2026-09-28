@@ -113,7 +113,16 @@ function markRows(state: Live): void {
   const body = state.host.querySelector("tbody");
   if (!body) return;
   const rows = [...body.children] as HTMLElement[];
-  rows.forEach((row, y) => row.classList.toggle("is-linked", state.ids[y] === state.linked && state.linked !== null));
+  rows.forEach((row, y) => {
+    row.classList.toggle("is-linked", state.ids[y] === state.linked && state.linked !== null);
+    // A row keeps its number through a sort, as Excel's filter keeps row
+    // numbers: the number is the Device's place in the Schedule, not the line.
+    const index = row.firstElementChild;
+    const own = state.view.ids.indexOf(state.ids[y] ?? "") + 1;
+    if (index instanceof HTMLElement && own > 0 && index.textContent !== String(own)) {
+      index.textContent = String(own);
+    }
+  });
   body.querySelectorAll("td.is-dup").forEach((cell) => cell.classList.remove("is-dup"));
   for (const [y, x] of duplicateCells(state.view.columns.map((column) => column.key), state.sheet.getData().map((row) => row.map((value) => String(value ?? ""))))) {
     const cell = rows[y]?.querySelector(`td[data-x="${x}"]`);
@@ -138,6 +147,21 @@ function link(state: Live, deviceId: string | null): void {
 }
 
 let pickTimer: number | undefined;
+
+/**
+ * The Type pick opens on a search field, which the engine leaves blank, so
+ * the cell looked empty while open. Put the current Type in it, selected, the
+ * way Excel's list shows its value: typing replaces it and filters the list.
+ */
+function showPickedType(td: HTMLTableCellElement, source: readonly jspreadsheet.DropdownSourceItem[], value: string): void {
+  window.setTimeout(() => {
+    const header = td.querySelector<HTMLInputElement>(".jdropdown-header");
+    const item = source.find((option) => typeof option === "object" && String(option.id) === value);
+    if (!header || !item || typeof item !== "object" || header.value) return;
+    header.value = String(item.name);
+    header.select();
+  }, 0);
+}
 
 function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: GridView; handlers: GridHandlers }): Live {
   const host = window.document.createElement("div");
@@ -220,6 +244,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         target.handlers.onRowPick?.(target.kind, deviceId);
       }, 90);
     },
+    oneditionstart: (_sheet, td, x, y) => showPickedType(td, source, String(worksheets[0]?.getValueFromCoords(Number(x), Number(y)) ?? "")),
     oneditionend: () => focusSinkSoon(),
   });
   const sheet = worksheets[0];
@@ -240,7 +265,43 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   state = { kind: input.kind, host, sheet, sink, view: input.view, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers, linked: null, picked: null };
   installSortClick(host, sheet);
   installGridKeys(keyTarget(state));
+  installTabWrap();
   return state;
+}
+
+/**
+ * Excel's Tab: at the last column it goes on to the first cell of the next
+ * row, and Shift+Tab at the first column goes back to the last cell of the
+ * row above. The engine would stop at the edge. A cell being typed in is
+ * kept first, as Tab keeps it anywhere else.
+ */
+function onTabKey(event: KeyboardEvent): void {
+  const state = live;
+  if (event.key !== "Tab" || event.ctrlKey || event.altKey || event.metaKey || !state || jspreadsheet.current !== state.sheet) return;
+  const box = selectionOf(state);
+  const last = state.view.columns.length - 1;
+  if (!box || box.x1 !== box.x2 || box.y1 !== box.y2) return;
+  const forward = !event.shiftKey && box.x1 === last && box.y1 < state.ids.length - 1;
+  const back = event.shiftKey && box.x1 === 0 && box.y1 > 0;
+  if (!forward && !back) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const edition = (state.sheet as unknown as { edition?: unknown[] }).edition;
+  if (edition?.[0]) {
+    state.sheet.closeEditor(edition[0] as HTMLTableCellElement, true);
+  }
+  const x = forward ? 0 : last;
+  const y = forward ? box.y1 + 1 : box.y1 - 1;
+  state.sheet.updateSelectionFromCoords(x, y, x, y);
+  focusSinkSoon();
+}
+
+function installTabWrap(): void {
+  const marks = globalThis as unknown as Record<string, boolean>;
+  if (!marks.__plotGridTab) {
+    marks.__plotGridTab = true;
+    window.addEventListener("keydown", onTabKey, true);
+  }
 }
 
 function selectionOf(state: Live): { x1: number; y1: number; x2: number; y2: number } | null {

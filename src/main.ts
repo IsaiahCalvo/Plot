@@ -104,7 +104,7 @@ import { importSummary, type ImportReport } from "./document/excel-import.ts";
 import { applyScheduleExcelOn } from "./document/schedule.ts";
 import { applyPatchingExcelOn } from "./document/patching.ts";
 import { actionsForEdits, gridViewOf, type GridPastePlan } from "./sheet/schedule-grid-map.ts";
-import { commitGridEdits, commitPasteRenames, keepScheduleOpen } from "./sheet/schedule-grid-commit.ts";
+import { commitGridEdits, keepScheduleOpen, pasteGridActions } from "./sheet/schedule-grid-commit.ts";
 import { prepareUnderlay } from "./sheet/page-picker.ts";
 import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
@@ -2363,11 +2363,9 @@ async function applyGridPaste(kind: OpenScheduleKind, plan: GridPastePlan): Prom
     return;
   }
   try {
-    if (plan.renames.length > 0) {
-      state.document = commitPasteRenames({ document: state.document, plan, history });
-    }
-    if (plan.edits.length > 0) {
-      const actions = actionsForEdits(gridViewOf(state.document, kind), plan.edits);
+    // Renamed Tags and the cells beside them land together: one paste, one Ctrl+Z.
+    const actions = pasteGridActions(gridViewOf(state.document, kind), plan);
+    if (actions.length > 0) {
       state.document = commitGridEdits({ document: state.document, actions, history });
       void persistOpen(kind === "patching" ? "Saved Patching Schedule" : "Saved Schedule");
     }
