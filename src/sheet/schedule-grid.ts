@@ -311,6 +311,13 @@ function destroy(): void {
 }
 
 /** Lift the grid out before Plot repaints, remembering whether it had focus. */
+/** A patch paint kept the card: bring its rows up to date with the Devices. */
+export function refreshScheduleGrid(document: PlotDocument): void {
+  if (live && live.host.isConnected && document.scheduleView === live.kind) {
+    sync(live, gridViewOf(document, live.kind));
+  }
+}
+
 export function stashScheduleGrid(): void {
   if (!live) {
     return;

@@ -89,7 +89,7 @@ import {
   renderSchedulePasteDialogHtml,
   type ScheduleClashPrompt,
 } from "./sheet/schedule-ui.ts";
-import { mountScheduleGrid, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
+import { mountScheduleGrid, refreshScheduleGrid, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
 import { actionsForEdits, gridViewOf, type GridPastePlan } from "./sheet/schedule-grid-map.ts";
 import { commitGridEdits, commitPasteRenames, keepScheduleOpen } from "./sheet/schedule-grid-commit.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
@@ -550,7 +550,7 @@ function render(): void {
   if (!(app instanceof HTMLElement)) {
     return;
   }
-  if (fieldSession && state.focus !== "titleBlock") {
+  if (fieldSession && fieldSession.key !== "nudge" && state.focus !== "titleBlock") {
     // Leaving Title block mode ends the field's one undo step.
     closeFieldSession();
   }
@@ -565,12 +565,6 @@ function render(): void {
   if (lastPaint && lastPaint.key === key && lastPaint.skeleton === paint.skeleton && state.tool === "select" && patchPaint(app, paint)) {
     lastPaint = { ...paint, key };
     return;
-  }
-  if ((window as unknown as { __paintDebug?: boolean }).__paintDebug && lastPaint) {
-    const a = lastPaint.skeleton, b = paint.skeleton;
-    let i = 0;
-    while (i < a.length && a[i] === b[i]) i++;
-    console.log("FULL", lastPaint.key === key, a.length, b.length, JSON.stringify(a.slice(Math.max(0, i - 150), i + 80)), "=>", JSON.stringify(b.slice(Math.max(0, i - 20), i + 80)));
   }
   const restorePanelFocus = keepPanelFocus();
   clearPortaledPopovers();
@@ -599,9 +593,11 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
     return false;
   }
   if (names.includes("devices")) {
+    // New marks carry no tag layout yet; it is measured once, reads before writes.
     const desk = app.querySelector<HTMLElement>("[data-desk]");
     if (desk) layoutDeviceTags(desk, paperTagsFor(state.document, sheet));
   }
+  refreshScheduleGrid(state.document);
   applyChromeState();
   reattachTextEditor();
   restorePanelFocus();

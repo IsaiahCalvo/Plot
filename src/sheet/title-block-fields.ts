@@ -275,6 +275,17 @@ function onPointerDown(event: PointerEvent): void {
     // A click inside the strip moves the caret. It must not start the desk's
     // touch pan, which would swallow the tap on a phone.
     event.stopPropagation();
+    // Turned 90 degrees, a field is 9 px across at Fit sheet (feel audit 19).
+    // A press that just misses one lands in the nearest field within reach,
+    // the way a hit pad works for a grip. Nothing on the strip moves.
+    if (!event.target.closest("[data-field]")) {
+      const near = nearestField(root, event.clientX, event.clientY, event.pointerType === "touch" ? 16 : 8);
+      if (near && specOf(near)?.kind !== "flag") {
+        event.preventDefault();
+        near.focus({ preventScroll: true });
+        placeCaret(near, null);
+      }
+    }
     return;
   }
   // §6.3 — a click on the paper or desk leaves. The chrome, the dialogs and the
@@ -296,6 +307,22 @@ function onPointerDown(event: PointerEvent): void {
 }
 
 let leavePress: { id: number; x: number; y: number } | null = null;
+
+/** The editable field whose painted box is nearest a screen point, within `reach` px. */
+function nearestField(root: HTMLElement, x: number, y: number, reach: number): HTMLElement | null {
+  let best: HTMLElement | null = null;
+  let bestGap = reach;
+  for (const field of fieldsOf(root)) {
+    if (!field.isContentEditable) continue;
+    const box = field.getBoundingClientRect();
+    const gap = Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom));
+    if (gap <= bestGap) {
+      best = field;
+      bestGap = gap;
+    }
+  }
+  return best;
+}
 
 /** Survey's click-versus-drag slop, in screen pixels. */
 const LEAVE_SLOP_PX = 5;
