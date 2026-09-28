@@ -305,6 +305,11 @@ function bindKeys(): void {
         document.querySelector<HTMLInputElement>("[data-stencil-search]")?.focus();
         return;
       }
+      // Esc in a Schedule cell hands the keyboard back to the plan first; the
+      // grid's own sink does that (schedule-grid-keys.ts). A second Esc closes.
+      if (event.key === "Escape" && document.activeElement?.classList.contains("sc-grid-sink")) {
+        return;
+      }
       if (event.key === "Escape") {
         const wasLine = chromeState().commandLine.open;
         if (closeTopChromeLayer()) {

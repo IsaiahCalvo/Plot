@@ -933,3 +933,28 @@
   cursor: grabbing;
   z-index: 5;
 }
+
+/* While a Schedule cell has the keyboard, the Device it found on the plan is a
+   grey "found here" mark with no handles, so it is plain which one his keys
+   reach (critique 3, finding 10). A press on the plan or Esc gives them back. */
+body:has(.sc-grid-sink:focus) .resize-layer .handle {
+  display: none;
+}
+
+body:has(.sc-grid-sink:focus) .resize-layer .select-frame,
+body:has(.sc-grid-sink:focus) .resize-layer .select-ticks {
+  stroke: var(--ink-faint);
+  stroke-dasharray: 3 2;
+}
+
+body:has(.sc-grid-sink:focus) .device-mark.is-selected .device-label {
+  color: var(--ink-muted);
+}
+
+body:has(.sc-grid-sink:focus) .device-mark.is-selected .figure-svg [stroke="#1f4e79"] {
+  stroke: var(--ink-muted);
+}
+
+body:has(.sc-grid-sink:focus) .device-mark.is-selected .figure-svg [fill="#1f4e79"] {
+  fill: var(--ink-muted);
+}

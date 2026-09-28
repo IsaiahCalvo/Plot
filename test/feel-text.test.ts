@@ -43,8 +43,8 @@ describe("typed commands, AutoCAD style", () => {
   });
 
   it("says the typed name in the tooltip, not Ctrl K", () => {
-    expect(toolKeyHint("rotate")).toBe("RO");
-    expect(toolKeyHint("line")).toBe("L");
+    expect(toolKeyHint("rotate")).toBe("RO ↵");
+    expect(toolKeyHint("line")).toBe("L ↵");
   });
 });
 

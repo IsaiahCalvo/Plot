@@ -90,10 +90,20 @@ export function toolTitle(tool: DeskTool): string {
   return facts.key ? `${facts.label} — ${facts.key}` : facts.label;
 }
 
-/** The hint a tooltip or menu row shows: the letter, else the typed alias. */
+/**
+ * A typed command's hint: letters open the command line and wait for Enter
+ * (Rayon's Command line mode, AutoCAD's prompt), so the hint says "W ↵", not a
+ * bare "W" that reads as a one-key shortcut (critique 3, finding 11).
+ */
+export function typedHint(key: string | null | undefined): string | null {
+  if (!key) return null;
+  return /^[A-Z]{1,4}$/.test(key) ? `${key} ↵` : key;
+}
+
+/** The hint a tooltip or menu row shows: the letter, else the typed alias, then Enter. */
 export function toolKeyHint(tool: DeskTool): string | null {
   const facts = TOOL_FACTS[tool];
-  return facts.key ?? facts.alias ?? null;
+  return typedHint(facts.key ?? facts.alias ?? null);
 }
 
 /** Marker's letter. M belongs to Move, as in AutoCAD. */

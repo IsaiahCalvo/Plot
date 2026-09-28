@@ -33,6 +33,16 @@ function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
   if (target.editing()) {
     return;
   }
+  if (event.key === "Escape") {
+    // Give the keyboard back to the plan (critique 3, finding 10): M then
+    // moves the Device, it does not type into the cell.
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    target.release();
+    target.sink.blur();
+    window.document.querySelector<HTMLElement>("[data-desk]")?.focus({ preventScroll: true });
+    return;
+  }
   if (isUndoKeyEvent(event) || isRedoKeyEvent(event)) {
     // Plot's history, not the grid's: stop the engine's own undo.
     event.preventDefault();

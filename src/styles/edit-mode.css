@@ -144,3 +144,59 @@
 .about-credit .about-licence {
   color: var(--ink);
 }
+
+/* Keyboard shortcuts (src/shell/shortcuts.ts): Rayon's two-column sheet. Group
+   titles 12/600 ink, rows 12/400 muted, keys in Geist Mono 12/500 #999 as in
+   Rayon's menus and tooltips. */
+.dialog-backdrop .dialog.keys-dialog {
+  width: min(760px, 94vw);
+  max-width: min(760px, 94vw);
+  max-height: min(640px, 88vh);
+  padding: var(--sp-3) var(--sp-4);
+  overflow: auto;
+}
+
+.keys-grid {
+  columns: 2 300px;
+  column-gap: var(--sp-6, 24px);
+}
+
+.keys-group {
+  break-inside: avoid;
+  margin: 0 0 var(--sp-4, 16px);
+}
+
+.keys-group h3 {
+  margin: 0 0 var(--sp-1, 4px);
+  color: var(--ink);
+  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.keys-group dl {
+  margin: 0;
+}
+
+.keys-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3, 12px);
+  min-height: 26px;
+  border-bottom: var(--bd-hairline);
+}
+
+.keys-row dt {
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.keys-row dd {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.keys-row kbd {
+  color: #999999;
+  font: 500 12px / 1 var(--font-mono, "Geist Mono", ui-monospace, monospace);
+  letter-spacing: 0.5px;
+}
