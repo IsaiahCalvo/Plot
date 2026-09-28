@@ -2,6 +2,7 @@ import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, PlotSelection, ScalePoint, Sheet } from "../document/model.ts";
 import type { ArcConstruction, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
+import type { VertexOp } from "../document/vertex-edit.ts";
 import {
   PX_PER_IN,
   centerScroll,
@@ -408,6 +409,7 @@ export function bindDesk(input: {
   onResizeShape?: (id: string, box: Box, policy: EditPolicy) => void;
   onRotateShape?: (id: string, deg: number, policy: EditPolicy) => void;
   onSetShapeEnd?: (id: string, end: ShapeEnd, point: ScalePoint, policy: EditPolicy) => void;
+  onEditVertex?: (id: string, op: VertexOp, policy: EditPolicy) => void;
   onDeleteShapes?: (ids: readonly string[]) => void;
   onEditStart?: () => void;
   onEditCancel?: () => void;
@@ -1393,6 +1395,7 @@ export function bindDesk(input: {
         onResizeShape: input.onResizeShape,
         onRotateShape: input.onRotateShape,
         onSetShapeEnd: input.onSetShapeEnd,
+        onEditVertex: input.onEditVertex,
         onBendShape: (id, mid, policy) => input.onBendShape?.(id, mid, policy),
         onDeleteShapes: input.onDeleteShapes,
         onEditStart: input.onEditStart,

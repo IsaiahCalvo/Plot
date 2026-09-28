@@ -107,7 +107,10 @@ describe("which handles a Shape gets", () => {
       geom: { kind: "cloud", a: { xIn: 0, yIn: 0 }, b: { xIn: 0.05, yIn: 0.05 } },
       stroke: defaultStroke(),
     };
-    const handles = handlesForShape({ shape: cloud, box: shapeBox(cloud), zoom: 1 });
+    // Picked, a Cloud shows a grip on each corner; in box mode, all four box corners.
+    const grips = handlesForShape({ shape: cloud, box: shapeBox(cloud), zoom: 1 });
+    expect(grips.filter((handle) => handle.shape === "vertex")).toHaveLength(4);
+    const handles = handlesForShape({ shape: cloud, box: shapeBox(cloud), zoom: 1, boxMode: true });
     expect(handles.filter((handle) => handle.shape === "square")).toHaveLength(4);
   });
 

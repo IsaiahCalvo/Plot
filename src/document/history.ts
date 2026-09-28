@@ -242,6 +242,7 @@ const LABELS: Record<string, string | null> = {
   resizeShape: "Resize Shape",
   rotateShape: "Rotate Shape",
   setShapeEnd: "Drag Shape end",
+  editShapeVertex: "Edit vertex",
   eraseAt: "Erase",
   partialErase: "Carve Pen",
   trimAt: "Trim",

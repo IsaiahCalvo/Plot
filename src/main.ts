@@ -719,6 +719,9 @@ function bind(): void {
       onSetShapeEnd: (id, end, point, policy) => {
         editShapes({ type: "setShapeEnd", sheetId: state.selectedSheetId!, shapeId: id, end, point }, policy);
       },
+      onEditVertex: (id, op, policy) => {
+        editShapes({ type: "editShapeVertex", sheetId: state.selectedSheetId!, shapeId: id, op }, policy);
+      },
       onDeleteShapes: () => {
         void deleteCurrentSelection();
       },

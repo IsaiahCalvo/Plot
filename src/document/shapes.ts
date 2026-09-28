@@ -118,6 +118,8 @@ export type CloudGeom = {
   readonly kind: "cloud";
   readonly a: Point;
   readonly b: Point;
+  /** Its own corners once one was dragged on its own; `a` and `b` stay its box. */
+  readonly points?: readonly Point[];
 };
 
 export type TextGeom = {
@@ -257,7 +259,7 @@ export function geomPoints(geom: ShapeGeom): Point[] {
     case "curve":
       return flattenCubics(geom.cubics);
     case "cloud":
-      return cloudOutline(geom.a, geom.b);
+      return cloudOutline(geom.a, geom.b, geom.points);
     case "text":
       return rectCorners(geom.origin, { xIn: geom.origin.xIn + geom.widthIn, yIn: geom.origin.yIn + geom.heightIn });
     case "dimension":
@@ -319,7 +321,7 @@ export function geomSegments(geom: ShapeGeom): [Point, Point][] {
     ];
   }
   if (geom.kind === "pen" || geom.kind === "curve" || geom.kind === "cloud") {
-    const pts = geom.kind === "pen" ? geom.points : geom.kind === "curve" ? flattenCubics(geom.cubics) : cloudOutline(geom.a, geom.b);
+    const pts = geom.kind === "pen" ? geom.points : geom.kind === "curve" ? flattenCubics(geom.cubics) : cloudOutline(geom.a, geom.b, geom.points);
     const segs: [Point, Point][] = [];
     for (let i = 0; i < pts.length - 1; i += 1) {
       const a = pts[i];
@@ -605,6 +607,9 @@ export function scaleShape(shape: Shape, ratio: number): Shape {
     };
   }
   if (geom.kind === "cloud") {
+    if (geom.points && geom.points.length >= 3) {
+      return { ...shape, geom: cloudFromRing(geom.points.map((point) => scalePoint(point, origin))) };
+    }
     return { ...shape, geom: { ...geom, a: scalePoint(geom.a, origin), b: scalePoint(geom.b, origin) } };
   }
   if (geom.kind === "text") {
@@ -679,6 +684,9 @@ function mapGeom(geom: ShapeGeom, map: (point: Point) => Point, scaleLength: (le
   }
   if (geom.kind === "polyline" || geom.kind === "pen") {
     return { ...geom, points: geom.points.map(map) };
+  }
+  if (geom.kind === "cloud" && geom.points && geom.points.length >= 3) {
+    return cloudFromRing(geom.points.map(map));
   }
   if (geom.kind === "rectangle" || geom.kind === "cloud") {
     return { ...geom, a: map(geom.a), b: map(geom.b) };
@@ -1141,7 +1149,12 @@ function parseGeom(value: unknown): ShapeGeom {
     return { kind: "curve", cubics: parseCubics(value.cubics) };
   }
   if (value.kind === "cloud") {
-    return { kind: "cloud", a: requirePoint(value.a, "Cloud corner"), b: requirePoint(value.b, "Cloud corner") };
+    const a = requirePoint(value.a, "Cloud corner");
+    const b = requirePoint(value.b, "Cloud corner");
+    if (Array.isArray(value.points) && value.points.length >= 3) {
+      return cloudFromRing(value.points.map((point: unknown, index: number) => requirePoint(point, `Cloud corner ${index + 1}`)));
+    }
+    return { kind: "cloud", a, b };
   }
   if (value.kind === "wall") {
     return parseWallGeom(value);
@@ -1225,4 +1238,16 @@ export function parseShapes(value: unknown): Shape[] {
     throw new Error("PLT Shapes are invalid");
   }
   return value.map(parseShape);
+}
+
+/** A Cloud with its own ring, its box kept in step so older readers still see its extent. */
+export function cloudFromRing(points: readonly Point[]): CloudGeom {
+  const xs = points.map((point) => point.xIn);
+  const ys = points.map((point) => point.yIn);
+  return {
+    kind: "cloud",
+    a: { xIn: Math.min(...xs), yIn: Math.min(...ys) },
+    b: { xIn: Math.max(...xs), yIn: Math.max(...ys) },
+    points: [...points],
+  };
 }

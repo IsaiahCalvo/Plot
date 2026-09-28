@@ -24,6 +24,7 @@ import { PX_PER_IN } from "./camera.ts";
 import {
   EDGE_BAR_PX,
   ENDPOINT_PX,
+  GHOST_PX,
   HANDLE_PX,
   handleSize,
   handlesForShape,
@@ -33,6 +34,7 @@ import {
   type Handle,
 } from "./handles.ts";
 import { hitStrokeUnits } from "./hit.ts";
+import { isBoxMode, pickedVertex, syncGripState } from "./grip-state.ts";
 import { pageScaleOf } from "../document/scale.ts";
 import { boxPillsSvg, crossSvg, segmentPillsSvg, snapGlyphSvg } from "./canvas-feedback.ts";
 import { svgForDimension } from "./dimension-svg.ts";
@@ -555,7 +557,7 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     visible = `<path ${attrs} d="${d}" />`;
     extras = `<path ${hit} d="${d}" />`;
   } else if (geom.kind === "cloud") {
-    const d = pathFromPoints(cloudOutline(geom.a, geom.b), px, true);
+    const d = pathFromPoints(cloudOutline(geom.a, geom.b, geom.points), px, true);
     visible = `<path ${attrs} d="${d}" />`;
     extras = `<path ${hit} d="${d}" />`;
   } else if (geom.kind === "text" || geom.kind === "callout") {
@@ -591,8 +593,10 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
  */
 export function svgForHandles(shape: Shape, px: number, zoom: number): string {
   const box = shapeBox(shape);
-  const handles = handlesForShape({ shape, box, zoom });
-  const marks = handles.map((handle) => svgForHandle(shape.id, handle, px, zoom)).join("");
+  const handles = handlesForShape({ shape, box, zoom, boxMode: isBoxMode(shape.id) });
+  const picked = pickedVertex();
+  const pickedId = picked?.shapeId === shape.id ? `v${picked.index}` : null;
+  const marks = handles.map((handle) => svgForHandle(shape.id, handle, px, zoom, handle.id === pickedId)).join("");
   const frame =
     handles.some((handle) => handle.id === "tl") && shape.geom.kind !== "rectangle"
       ? selectFrameSvg(box, px, zoom)
@@ -605,10 +609,20 @@ export function selectFrameSvg(box: Box, px: number, zoom: number): string {
   return `<rect class="select-frame" x="${box.xIn * px}" y="${box.yIn * px}" width="${box.widthIn * px}" height="${box.heightIn * px}" stroke-width="${handleSize(1, zoom)}" />`;
 }
 
-function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number): string {
+function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number, picked = false): string {
   const cx = handle.xIn * px;
   const cy = handle.yIn * px;
   const own = `data-handle="${handle.id}" data-handle-shape="${escapeAttr(shapeId)}"`;
+  if (handle.shape === "vertex" || handle.shape === "ghost") {
+    // Draw.io's grips: a square on every vertex, a paler one on each side's
+    // middle. A clear pad under each keeps a finger's 44 px target (Survey
+    // handleHitPad) without painting a bigger square.
+    const size = handleSize(handle.shape === "vertex" ? HANDLE_PX : GHOST_PX, zoom);
+    const pad = handleSize(isCoarse() ? 44 : 16, zoom);
+    const cls = handle.shape === "vertex" ? `handle handle-vertex${picked ? " is-picked" : ""}` : "handle handle-ghost";
+    return `<rect class="handle-grab handle-pad" ${own} x="${cx - pad / 2}" y="${cy - pad / 2}" width="${pad}" height="${pad}" />` +
+      `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${handleSize(RING_PX, zoom)}" />`;
+  }
   if (handle.shape === "rotate") {
     // A turn zone off the corner: nothing painted, only a target and a cursor.
     return `<circle class="handle-grab handle-rotate-zone" ${own} cx="${cx}" cy="${cy}" r="${handleSize(ROTATE_ZONE_R_PX, zoom)}" />`;
@@ -663,12 +677,14 @@ export function renderShapeLayerHtml(input: {
   // around everything (drawn by the resize layer) and blue strokes, no handles.
   const single = selectionItems(input.selection).length === 1;
   syncOpeningFocus([...selected]);
+  syncGripState(single ? [...selected] : []);
   const scene = wallScene(input.sheet);
   const marks = input.sheet.shapes
     .filter((shape) => !isLayerHidden(input.sheet.layerStates, shape.layerId))
     .map((shape) =>
       shape.geom.kind === "dimension"
-        ? svgForDimension({ shape, sheet: input.sheet, selected: selected.has(shape.id), zoom })
+        ? svgForDimension({ shape, sheet: input.sheet, selected: selected.has(shape.id), zoom }) +
+          (single && selected.has(shape.id) ? svgForHandles(shape, input.pxPerIn, zoom) : "")
         : svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, single),
     )
     .join("");
@@ -912,7 +928,7 @@ export function segmentAxis(from: Point, cursor: Point, shift: boolean): SnapAxi
 }
 
 /** The cursor dropped onto the axis line. */
-function onAxis(axis: SnapAxis, cursor: Point): Point {
+export function onAxis(axis: SnapAxis, cursor: Point): Point {
   const dx = Math.cos(axis.angleRad);
   const dy = Math.sin(axis.angleRad);
   const t = (cursor.xIn - axis.from.xIn) * dx + (cursor.yIn - axis.from.yIn) * dy;
@@ -1240,3 +1256,7 @@ export function appendStreamPoint(point: Point): void {
 }
 
 export { geomSegments, DEFAULT_WEIGHT_IN };
+
+function isCoarse(): boolean {
+  return typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+}

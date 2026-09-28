@@ -449,6 +449,37 @@
   cursor: move;
 }
 
+/* Vertex grips, draw.io's model in Rayon's squares: a white square on every
+   vertex, a paler half-size one on each side's middle that adds a vertex. The
+   picked vertex (Delete takes it) is filled. The pad is the invisible target. */
+.handle-vertex,
+.handle-pad {
+  cursor: move;
+}
+
+.handle-vertex:hover {
+  fill: var(--accent-wash);
+}
+
+.handle-vertex.is-picked {
+  fill: var(--select);
+}
+
+.handle-ghost {
+  fill: var(--select);
+  stroke: var(--paper);
+  opacity: 0.45;
+  cursor: copy;
+}
+
+.handle-ghost:hover {
+  opacity: 1;
+}
+
+.handle-pad[data-handle^="m"] {
+  cursor: copy;
+}
+
 .select-frame {
   fill: none;
   stroke: var(--select);
