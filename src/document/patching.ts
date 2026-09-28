@@ -1,6 +1,8 @@
 import { emptyTitleBlock, emptyViewport, sheetTemplateOf, viewportBoxInches, type Sheet } from "./sheet.ts";
 import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
-import { emptyDevicePatch, findBlock, findCategory, isIpDevice, type Device, type DevicePatch, type Stencil } from "./device.ts";
+import { deviceField, emptyDevicePatch, findBlock, findCategory, isIpBlock, isIpDevice, withDeviceField, type Block, type Device, type DevicePatch, type Stencil } from "./device.ts";
+import { createUnplacedFromExcel } from "./schedule.ts";
+import { decideField, firstRowPerTag, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
 
 export const PATCHING_SECTION = "D";
@@ -133,12 +135,15 @@ export type PatchingCopyRow = {
   readonly subnetMask: string;
   readonly gateway: string;
   readonly mac: string;
+  /** The room at the last export. */
+  readonly location?: string;
 };
 
+/** `location` is absent when the file has no Location column. */
 export type PatchingExcelRow = {
   readonly tag: string;
   readonly description: string;
-  readonly location: string;
+  readonly location?: string;
   readonly switch: string;
   readonly switchPort: string;
   readonly patchPanelPort: string;
@@ -153,7 +158,12 @@ export type PatchingRowView = {
   readonly deviceId: string;
   readonly tag: string;
   readonly description: string;
+  /** What the printed Schedule shows: the room, or the Sheet when no room is set. */
   readonly location: string;
+  /** The room name he typed or Plot read off the plan. */
+  readonly room: string;
+  /** The Sheet the Device is on, or Unplaced. */
+  readonly sheet: string;
   readonly switch: string;
   readonly switchPort: string;
   readonly patchPanelPort: string;
@@ -167,7 +177,7 @@ export type PatchingRowView = {
 
 export type PatchingClash = {
   readonly tag: string;
-  readonly field: PatchingField;
+  readonly field: PatchingField | "location";
   readonly mine: string;
   readonly excel: string;
 };
@@ -176,7 +186,7 @@ export type PatchingClashChoice = "keep-mine" | "take-excel";
 
 export type PatchingClashResolution = {
   readonly tag: string;
-  readonly field: PatchingField;
+  readonly field: PatchingField | "location";
   readonly choice: PatchingClashChoice;
 };
 
@@ -264,7 +274,9 @@ export function patchingRowsOf(document: Pick<PatchingHost, "stencil" | "devices
     deviceId: device.id,
     tag: device.name,
     description: device.description,
-    location: locationOfDevice(device),
+    location: deviceField(device, "location") || locationOfDevice(device),
+    room: deviceField(device, "location"),
+    sheet: locationOfDevice(device),
     switch: device.patch.switch,
     switchPort: device.patch.switchPort,
     patchPanelPort: device.patch.patchPanelPort,
@@ -289,6 +301,7 @@ export function snapshotPatching(document: Pick<PatchingHost, "stencil" | "devic
     subnetMask: row.subnetMask,
     gateway: row.gateway,
     mac: row.mac,
+    ...(row.room ? { location: row.room } : {}),
   }));
 }
 
@@ -480,21 +493,17 @@ function cellOf(cells: readonly string[], index: number): string {
 }
 
 export function parsePatchingRows(rows: readonly PatchingExcelRow[]): PatchingExcelRow[] {
-  const seen = new Map<string, number>();
   const parsed: PatchingExcelRow[] = [];
   for (const row of rows) {
     const tag = normalizeTag(row.tag);
     if (tag.length === 0) {
       continue;
     }
-    if (seen.has(tag)) {
-      throw new Error(`Tag ${tag} appears twice in Excel`);
-    }
-    seen.set(tag, 1);
+
     parsed.push({
       tag,
       description: row.description,
-      location: row.location.trim(),
+      ...(row.location === undefined ? {} : { location: row.location.trim() }),
       switch: row.switch.trim(),
       switchPort: row.switchPort.trim(),
       patchPanelPort: row.patchPanelPort.trim(),
@@ -524,11 +533,12 @@ export function parsePatchingTable(rows: readonly (readonly string[])[]): Patchi
     throw new Error("Excel needs a Tag column");
   }
   const parsed: PatchingExcelRow[] = [];
+  const locationAt = headerIndex(headers, "Location");
   for (const cells of rows.slice(1)) {
     parsed.push({
       tag: cellOf(cells, tagAt),
       description: cellOf(cells, headerIndex(headers, "Description")),
-      location: cellOf(cells, headerIndex(headers, "Location")),
+      ...(locationAt >= 0 ? { location: cellOf(cells, locationAt) } : {}),
       switch: cellOf(cells, headerIndex(headers, "Switch")),
       switchPort: cellOf(cells, headerIndex(headers, "Switch port")),
       patchPanelPort: cellOf(cells, headerIndex(headers, "Patch-panel port")),
@@ -593,13 +603,17 @@ function escapeTsv(value: string): string {
   return value;
 }
 
+/** Excel's columns: the printed ones plus the Sheet, so Location can be the room. */
+export const PATCHING_XLSX_HEADERS = ["Tag", "Description", "Sheet", "Location", ...PATCHING_HEADERS.slice(3)] as const;
+
 function tableOf(document: Pick<PatchingHost, "stencil" | "devices">): string[][] {
   return [
-    [...PATCHING_HEADERS],
+    [...PATCHING_XLSX_HEADERS],
     ...patchingRowsOf(document).map((row) => [
       row.tag,
       row.description,
-      row.location,
+      row.sheet,
+      row.room,
       row.switch,
       row.switchPort,
       row.patchPanelPort,
@@ -647,19 +661,6 @@ function baselineOf(copies: readonly PatchingCopyRow[], tag: string): PatchingCo
   );
 }
 
-function decideField(base: string, mine: string, excel: string): "same" | "mine" | "excel" | "clash" {
-  if (mine === excel) {
-    return "same";
-  }
-  if (mine === base && excel !== base) {
-    return "excel";
-  }
-  if (excel === base && mine !== base) {
-    return "mine";
-  }
-  return "clash";
-}
-
 function fieldValue(source: {
   description: string;
   switch: string;
@@ -697,7 +698,7 @@ function patchFrom(next: { description: string } & DevicePatch): DevicePatch {
 function resolutionFor(
   resolutions: readonly PatchingClashResolution[],
   tag: string,
-  field: PatchingField,
+  field: PatchingField | "location",
 ): PatchingClashChoice | undefined {
   return resolutions.find((item) => item.tag === tag && item.field === field)?.choice;
 }
@@ -708,62 +709,103 @@ function categoryLabel(stencil: Stencil, device: Device): string {
   return category?.name.replace(/s$/, "") ?? block?.name ?? "other";
 }
 
+/** The IP Block a new tag names by its prefix (`SW-1-01` is a Switch), if any. */
+export function ipBlockForTag(stencil: Stencil, tag: string): Block | undefined {
+  const ip = stencil.blocks.filter((block) => isIpBlock(stencil, block));
+  const byName = ip.slice().sort((a, b) => b.name.length - a.name.length);
+  for (const block of byName) {
+    if (tag === block.name || tag.startsWith(`${block.name}-`)) {
+      return block;
+    }
+  }
+  const series = stencil.series
+    .filter((item) => ip.some((block) => block.seriesId === item.id))
+    .sort((a, b) => b.name.length - a.name.length);
+  for (const item of series) {
+    if (tag === item.name || tag.startsWith(`${item.name}-`)) {
+      return ip.find((block) => block.seriesId === item.id);
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Apply an Excel Patching Schedule by Tag. Survey's rules: every matching row
+ * applies by the three-way rule, a new tag becomes an Unplaced Device when its
+ * prefix names an IP Block (or the review step picked one), and a row Plot
+ * cannot place is listed in `report.skipped`. Only a same-cell clash stops.
+ */
 export function applyPatchingExcelOn(input: {
   document: PatchingHost;
   rows: readonly PatchingExcelRow[];
   resolutions?: readonly PatchingClashResolution[];
-}): { devices: Device[]; copies: readonly PatchingCopyRow[] } {
-  const rows = parsePatchingRows(input.rows);
+  blocks?: BlockChoices;
+}): { devices: Device[]; copies: readonly PatchingCopyRow[]; report: ImportReport } {
+  const { stencil } = input.document;
+  const unique = firstRowPerTag(parsePatchingRows(input.rows));
+  const skipped: SkippedRow[] = [...unique.skipped];
   const copies = input.document.scheduleCopies.patching;
   const byTag = new Map(input.document.devices.map((device) => [device.name, device]));
   const clashes: PatchingClash[] = [];
   const resolutions = input.resolutions ?? [];
   const updates = new Map<string, Device>();
+  const created: Device[] = [];
+  const added: { tag: string; block: string }[] = [];
 
-  for (const row of rows) {
+  for (const row of unique.rows) {
     const existing = byTag.get(row.tag);
     if (!existing) {
-      throw new Error(`${row.tag} is not a Device in this Project`);
+      const picked = input.blocks?.[row.tag];
+      const block = picked
+        ? stencil.blocks.find((item) => item.id === picked && isIpBlock(stencil, item))
+        : ipBlockForTag(stencil, row.tag);
+      if (!block) {
+        skipped.push({ tag: row.tag, reason: "unknown-block", why: "No Device has this tag, and Plot cannot tell its Block from the prefix." });
+        continue;
+      }
+      let device: Device = {
+        ...createUnplacedFromExcel({ stencil, devices: [...input.document.devices, ...created], block, row }),
+        patch: patchFrom(row),
+      };
+      device = withDeviceField(device, "location", row.location ?? "");
+      created.push(device);
+      added.push({ tag: device.name, block: block.name });
+      byTag.set(device.name, device);
+      continue;
     }
-    if (!isIpDevice(input.document.stencil, existing)) {
-      throw new Error(`${row.tag} is a ${categoryLabel(input.document.stencil, existing)} Device, not an IP Device`);
+    if (!isIpDevice(stencil, existing)) {
+      skipped.push({ tag: row.tag, reason: "wrong-kind", why: `This tag is a ${categoryLabel(stencil, existing).toLowerCase()} Device, which has no network row.` });
+      continue;
     }
 
     const base = baselineOf(copies, row.tag);
-    const mine: { description: string } & DevicePatch = {
-      description: existing.description,
-      ...existing.patch,
-    };
+    const mine: { description: string } & DevicePatch = { description: existing.description, ...existing.patch };
     let next = { ...mine };
-
-    for (const field of PATCHING_FIELDS) {
-      const mineValue = fieldValue(mine, field);
-      const excelValue = fieldValue(row, field);
+    let room = deviceField(existing, "location");
+    const pick = (field: PatchingField | "location", baseValue: string, mineValue: string, excelValue: string): string | null => {
       const choice = resolutionFor(resolutions, row.tag, field);
-      if (choice === "keep-mine") {
-        continue;
-      }
-      if (choice === "take-excel") {
-        next = withField(next, field, excelValue);
-        continue;
-      }
-      const decision = decideField(fieldValue(base, field), mineValue, excelValue);
-      if (decision === "same" || decision === "mine") {
-        continue;
-      }
-      if (decision === "excel") {
-        next = withField(next, field, excelValue);
-        continue;
-      }
-      clashes.push({ tag: row.tag, field, mine: mineValue, excel: excelValue });
+      if (choice === "keep-mine") return null;
+      if (choice === "take-excel") return excelValue;
+      const decision = decideField(baseValue, mineValue, excelValue);
+      if (decision === "excel") return excelValue;
+      if (decision === "clash") clashes.push({ tag: row.tag, field, mine: mineValue, excel: excelValue });
+      return null;
+    };
+    for (const field of PATCHING_FIELDS) {
+      const taken = pick(field, fieldValue(base, field), fieldValue(mine, field), fieldValue(row, field));
+      if (taken !== null) next = withField(next, field, taken);
+    }
+    // An old export wrote the Sheet id under Location; that is not a room.
+    const excelRoom = row.location === undefined || row.location === locationOfDevice(existing) ? null : row.location;
+    if (excelRoom !== null) {
+      const taken = pick("location", base.location ?? "", room, excelRoom);
+      if (taken !== null) room = taken;
     }
 
-    if (next.description !== existing.description || JSON.stringify(patchFrom(next)) !== JSON.stringify(existing.patch)) {
-      updates.set(existing.id, {
-        ...existing,
-        description: next.description,
-        patch: patchFrom(next),
-      });
+    let updated: Device = { ...existing, description: next.description, patch: patchFrom(next) };
+    updated = withDeviceField(updated, "location", room);
+    if (JSON.stringify(updated) !== JSON.stringify(existing)) {
+      updates.set(existing.id, updated);
     }
   }
 
@@ -771,10 +813,15 @@ export function applyPatchingExcelOn(input: {
     throw new PatchingClashError(clashes);
   }
 
-  const devices = input.document.devices.map((device) => updates.get(device.id) ?? device);
+  const devices = [...input.document.devices.map((device) => updates.get(device.id) ?? device), ...created];
   return {
     devices,
     copies: snapshotPatching({ ...input.document, devices }),
+    report: {
+      updated: input.document.devices.filter((device) => updates.has(device.id)).map((device) => device.name),
+      added,
+      skipped,
+    },
   };
 }
 
@@ -823,6 +870,7 @@ function parseCopyRow(value: unknown): PatchingCopyRow {
     subnetMask: typeof patch.subnetMask === "string" ? patch.subnetMask : "",
     gateway: typeof patch.gateway === "string" ? patch.gateway : "",
     mac: typeof patch.mac === "string" ? patch.mac : "",
+    ...(typeof value.location === "string" && value.location ? { location: value.location } : {}),
   };
 }
 

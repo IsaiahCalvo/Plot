@@ -426,6 +426,8 @@ export type PlotAction =
       readonly kind: ScheduleKind;
       readonly rows: readonly ScheduleExcelRow[];
       readonly resolutions?: readonly ScheduleClashResolution[];
+      /** Tag -> Block id picked in the import review for a new row. */
+      readonly blocks?: Readonly<Record<string, string>>;
     }
   | { readonly type: "editScheduleField"; readonly deviceId: string; readonly field: ScheduleField | "tag"; readonly value: string }
   | { readonly type: "buildPatchingSchedule" }
@@ -433,6 +435,7 @@ export type PlotAction =
       readonly type: "applyPatchingExcel";
       readonly rows: readonly PatchingExcelRow[];
       readonly resolutions?: readonly PatchingClashResolution[];
+      readonly blocks?: Readonly<Record<string, string>>;
     }
   | { readonly type: "editPatchingField"; readonly deviceId: string; readonly field: PatchingField; readonly value: string }
   | { readonly type: "setPatchingTableStyle"; readonly style: Partial<PatchingTableStyle> }
@@ -1873,6 +1876,7 @@ function applyActionCore(input: {
           document,
           rows: action.rows,
           resolutions: action.resolutions,
+          blocks: action.blocks,
         });
         const next = pruneDocument({
           ...document,
@@ -1933,6 +1937,7 @@ function applyActionCore(input: {
           kind: action.kind,
           rows: action.rows,
           resolutions: action.resolutions,
+          blocks: action.blocks,
         });
         return pruneDocument({
           ...document,

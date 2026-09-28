@@ -87,7 +87,52 @@ export type Device = {
   readonly patch: DevicePatch;
   readonly cable: null;
   readonly typical: null;
+  /** The Schedule facts Isaiah's Excel keeps beside the tag. Absent when all blank. */
+  readonly fields?: DeviceFields;
 };
+
+/**
+ * Room, model and mounting facts a Schedule row carries (workflow audit 13).
+ * Location is the room name, not the Sheet; Door and Hardware belong to the
+ * Door Schedule, Model and Mount height to the Camera Schedule.
+ */
+export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware"] as const;
+export type DeviceFieldKey = (typeof DEVICE_FIELD_KEYS)[number];
+export type DeviceFields = { readonly [Key in DeviceFieldKey]?: string };
+
+export function isDeviceFieldKey(value: unknown): value is DeviceFieldKey {
+  return typeof value === "string" && (DEVICE_FIELD_KEYS as readonly string[]).includes(value);
+}
+
+export function deviceField(device: Pick<Device, "fields">, key: DeviceFieldKey): string {
+  return device.fields?.[key] ?? "";
+}
+
+/** A Device with one field set; a field set to blank is dropped. */
+export function withDeviceField<T extends Device>(device: T, key: DeviceFieldKey, value: string): T {
+  const next: Record<string, string> = { ...(device.fields ?? {}) };
+  if (value.length > 0) {
+    next[key] = value;
+  } else {
+    delete next[key];
+  }
+  const { fields: _old, ...rest } = device;
+  return (Object.keys(next).length > 0 ? { ...rest, fields: next } : rest) as T;
+}
+
+export function parseDeviceFields(value: unknown): DeviceFields | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const fields: Record<string, string> = {};
+  for (const key of DEVICE_FIELD_KEYS) {
+    const item = value[key];
+    if (typeof item === "string" && item.length > 0) {
+      fields[key] = item;
+    }
+  }
+  return Object.keys(fields).length > 0 ? fields : undefined;
+}
 
 export function emptyDevicePatch(): DevicePatch {
   return {
@@ -738,7 +783,13 @@ function parseDevice(value: unknown): Device {
     patch: parseDevicePatch(value.patch),
     cable: null,
     typical: null,
+    ...withParsedFields(value.fields),
   };
+}
+
+function withParsedFields(value: unknown): { fields?: DeviceFields } {
+  const fields = parseDeviceFields(value);
+  return fields ? { fields } : {};
 }
 
 function withBuiltinBlocks(stencil: Stencil): Stencil {
