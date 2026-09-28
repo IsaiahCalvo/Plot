@@ -1,5 +1,5 @@
 import { renderDeskRegionHtml, type DeskRenderInput } from "../sheet/desk.ts";
-import { renderFrameHtml } from "./layout.ts";
+import { breakpointFor, renderFrameHtml } from "./layout.ts";
 import { renderIconSpriteHtml } from "./icons.ts";
 import { renderSheetTabsHtml } from "./title-bar.ts";
 import { renderToolBarHtml } from "./tool-bar.ts";
@@ -82,5 +82,21 @@ export function renderAppFrameHtml(input: DeskRenderInput & { stencilHtml?: stri
       pendingMarkerPuff: input.pendingMarkerPuff ?? false,
     }),
     phone: `${renderPhoneBottomBarHtml()}${renderPhoneFileDrawerHtml({ document: input.document })}`,
-  });
+  }, initialFrameClass());
+}
+
+/**
+ * The breakpoint and the open panel, painted into the frame's first markup.
+ * `bindDesk` measures the desk before `applyChromeState` runs, so a frame that
+ * started with the desktop grid on a phone would fit the Sheet to the wrong box
+ * for one frame, and a tap in that frame would land on the wrong thing.
+ */
+function initialFrameClass(): string {
+  const width = typeof window === "undefined" ? 1440 : window.innerWidth;
+  const breakpoint = breakpointFor(width);
+  const state = chromeState();
+  const leftShown = breakpoint === "phone"
+    ? state.phoneStop === "sheets" || state.phoneStop === "stencil" || state.phoneStop === "layers"
+    : state.leftPanel !== null;
+  return `is-${breakpoint}${leftShown ? " is-left-open" : ""}" data-breakpoint="${breakpoint}" data-phone-open="${state.phoneStop ?? ""}`;
 }

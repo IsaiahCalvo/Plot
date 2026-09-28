@@ -414,8 +414,6 @@ export function applyChromeState(root: ParentNode = document): void {
   }
 }
 
-let lastInset = "";
-
 /**
  * How much of the canvas a floating surface stands on, so Fit sheet puts the
  * paper where he can see it: above the dock on the desk, beside an overlaid
@@ -429,10 +427,13 @@ function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftSh
   const reading = `${left},${right},${bottom}`;
   frame.style.setProperty("--desk-inset-left", `${left}px`);
   frame.style.setProperty("--desk-inset-bottom", `${bottom}px`);
-  if (reading === lastInset) {
+  // Once per paint (a fresh frame has no reading yet) and whenever it changes:
+  // the desk's camera re-fits on it when it is at Fit sheet, which is also how
+  // a mode that zoomed in (Title block) lands back on the whole Sheet.
+  if (frame.dataset.deskInset === reading) {
     return;
   }
-  lastInset = reading;
+  frame.dataset.deskInset = reading;
   frame.dispatchEvent(new CustomEvent("plot:desk-inset", { detail: { left, right, bottom }, bubbles: true }));
 }
 

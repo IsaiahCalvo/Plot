@@ -63,9 +63,9 @@ export function regionElement(name: RegionName, root: ParentNode = document): HT
 }
 
 /** The frame. Regions come out in the order of `REGIONS`. */
-export function renderFrameHtml(regions: RegionHtml): string {
+export function renderFrameHtml(regions: RegionHtml, frameClass = ""): string {
   return `
-    <div class="desk-stack" data-app-frame>
+    <div class="desk-stack ${frameClass}" data-app-frame>
     ${REGIONS.map((name) => region(name, regions[name])).join("\n    ")}
     </div>`;
 }

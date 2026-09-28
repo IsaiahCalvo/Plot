@@ -1507,7 +1507,8 @@ button:disabled,
   box-shadow: var(--shadow-float);
   color: var(--ink-body);
   font-weight: var(--weight-medium);
-  pointer-events: auto;
+  /* A passing notice never eats a press meant for the paper under it. */
+  pointer-events: none;
   animation: plot-pop-down var(--dur-fade) var(--ease);
 }
 
@@ -1535,6 +1536,7 @@ button:disabled,
 }
 
 #app .toast-close {
+  pointer-events: auto;
   display: grid;
   place-items: center;
   flex: 0 0 auto;

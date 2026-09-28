@@ -31,7 +31,7 @@ import { renderLeftSideHtml } from "../src/shell/left-panel.ts";
 import { renderPhoneBottomBarHtml, renderPhoneFileDrawerHtml, renderPhoneToolsHtml } from "../src/shell/phone-bar.ts";
 import { renderZoomControlHtml } from "../src/shell/zoom-control.ts";
 import { chromeState, resetChromeState, setChromeState, toggleLeftPanel } from "../src/shell/chrome-state.ts";
-import { saveState, statusFacts, ZOOM_CHOICES } from "../src/shell/contracts.ts";
+import { armTool, saveState, statusFacts, ZOOM_CHOICES } from "../src/shell/contracts.ts";
 import { TOOL_FACTS, TOOL_KEYS } from "../src/shell/tool-labels.ts";
 
 /** A Project with one Sheet in Section B, which is what the chrome is drawn around. */
@@ -205,11 +205,14 @@ describe("the dock", () => {
 
 describe("the command line", () => {
   it("ranks the exact shortcut first, then names that start with what he typed", () => {
+    // The app provides the slot at boot; with no slot every tool reads as disabled.
+    const release = armTool.provide(() => {});
     expect(searchCommands("l")[0]?.id).toBe("tool:line");
     expect(searchCommands("rec")[0]?.id).toBe("tool:rectangle");
     expect(searchCommands("issue")[0]?.id).toBe("issue");
     expect(searchCommands("s").length).toBeLessThanOrEqual(5);
     expect(searchCommands("")).toEqual([]);
+    release();
   });
 
   it("keeps §11's letters: t Text box, x Trim, g Cloud, and no letter twice", () => {
