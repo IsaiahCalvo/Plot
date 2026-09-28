@@ -521,3 +521,10 @@
 .scroll-thumb.is-dragging {
   cursor: grabbing;
 }
+
+/* A phone drawer stands over the bottom of the desk. The desk grows by the
+   drawer's height underneath, so Fit sheet can bring the paper up into what he
+   can still see instead of leaving it half under the drawer. */
+.is-phone .desk-space {
+  padding-bottom: calc(var(--desk-overscroll, 48px) + var(--desk-inset-bottom, 0px));
+}

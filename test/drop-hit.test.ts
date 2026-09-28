@@ -267,3 +267,17 @@ describe("stencil drop hit at sheet-fit zoom", () => {
     expect(opened.devices[0]?.placement.kind).not.toBe("placed");
   });
 });
+
+describe("a Stencil tile on a phone drawer", () => {
+  const paper = { left: 0, top: 0, right: 390, bottom: 520 };
+  it("picks the Block on a tap even when the paper lies under the drawer", () => {
+    expect(
+      stencilDropTarget({ clientX: 54, clientY: 500, startX: 55, startY: 501, viewport: paper, titleBlock: null, unplaced: null, notes: null }),
+    ).toBe("pick");
+  });
+  it("never drops on paper a panel covers", () => {
+    expect(
+      stencilDropTarget({ clientX: 200, clientY: 480, startX: 54, startY: 500, viewport: paper, titleBlock: null, unplaced: null, notes: null, covered: true }),
+    ).toBe("miss");
+  });
+});

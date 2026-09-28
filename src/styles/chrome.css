@@ -1809,22 +1809,10 @@ button:disabled,
   list-style: none;
 }
 
-/* A Schedule opens as a floating card over the canvas, as Rayon's tables do:
-   792 wide at most, 8px from the top, centred between the panels. */
-.schedule-dock {
-  position: fixed;
-  top: var(--sp-2);
-  left: calc((100vw + var(--w-rail-strip) - var(--w-right-rail)) / 2);
-  z-index: var(--z-drawer);
-  width: min(792px, calc(100vw - var(--w-rail-strip) - var(--w-right-rail) - var(--sp-4)));
-  max-height: calc(100dvh - var(--h-dock) - var(--dock-gap) - var(--sp-6));
-  overflow: auto;
-  padding: 0 var(--sp-25) var(--sp-25);
-  border-radius: var(--r-side);
-  background: var(--chrome);
-  box-shadow: var(--shadow-float);
-  translate: -50% 0;
-  animation: plot-pop-down var(--dur-fade) var(--ease);
+/* The Schedule card's look is W3's (panels.css). The frame only says where the
+   left panel ends, so the card centres on the canvas that is left. */
+.app:has([data-app-frame].is-left-open) .schedule-dock {
+  left: calc(var(--w-rail-strip) + var(--w-left-rail) + var(--sp-3));
 }
 
 /* --- 768–1279: the left panel stands over the canvas instead of squeezing it,
@@ -1842,17 +1830,6 @@ button:disabled,
   bottom: 0;
   left: var(--w-rail-strip);
   box-shadow: var(--shadow-float);
-}
-
-/* With the left panel open on a wide screen, the card centres on what is left. */
-.app:has(.desk-stack.is-wide.is-left-open) .schedule-dock {
-  left: calc((100vw + var(--w-rail-strip) + var(--w-left-rail) - var(--w-right-rail)) / 2);
-  width: min(792px, calc(100vw - var(--w-rail-strip) - var(--w-left-rail) - var(--w-right-rail) - var(--sp-4)));
-}
-
-.app:has(.desk-stack.is-medium) .schedule-dock,
-.app:has(.desk-stack.is-narrow) .schedule-dock {
-  width: min(792px, calc(100vw - var(--w-rail-strip) - var(--w-right-rail) - var(--sp-4)));
 }
 
 .is-narrow .dock {

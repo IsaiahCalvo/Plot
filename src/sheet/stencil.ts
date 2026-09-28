@@ -483,6 +483,12 @@ function dropTargetAt(clientX: number, clientY: number, startX: number, startY: 
     titleBlock: clientRectOf(document.querySelector("[data-title-block]")),
     unplaced: clientRectOf(document.querySelector("[data-unplaced-well]")),
     notes: clientRectOf(document.querySelector("[data-notes-frame]")),
+    covered: Boolean(
+      document
+        .elementsFromPoint(clientX, clientY)
+        .find((node) => !node.closest("[data-device-ghost]"))
+        ?.closest(".left-panel, .props-panel, .phone-drawer, .phone-bottom, .dock-slot"),
+    ),
   });
 }
 
