@@ -1,0 +1,106 @@
+import type { PlotDocument } from "../document/model.ts";
+import { applyLibraryFilter, libraryCardsNode, libraryView, type StencilTab } from "./library-panel.ts";
+import { armSymbol, setPlaceCtx, startCardDrag } from "./library-place.ts";
+
+/**
+ * Wires the Stencil's tabs and the Libraries pane after each paint. The tab
+ * swap is instant and only flips attributes, so the Blocks list, its search
+ * and its folds are untouched underneath.
+ */
+
+function showTab(stencil: HTMLElement, tab: StencilTab): void {
+  libraryView.tab = tab;
+  stencil.dataset.stencilView = tab;
+  stencil.closest(".left-panel")?.classList.toggle("is-library", tab === "libraries");
+  stencil.querySelectorAll<HTMLButtonElement>("[data-stencil-tab]").forEach((button) => {
+    button.setAttribute("aria-selected", String(button.dataset.stencilTab === tab));
+  });
+  if (tab === "libraries") {
+    mountCards(stencil);
+  }
+}
+
+function mountCards(stencil: HTMLElement): void {
+  const host = stencil.querySelector<HTMLElement>("[data-library-cards-host]");
+  const cards = libraryCardsNode();
+  if (host && cards.parentElement !== host) {
+    const scroll = cards.scrollTop;
+    host.append(cards);
+    cards.scrollTop = scroll;
+  }
+  applyLibraryFilter();
+}
+
+let cardsBound = false;
+
+function bindCards(): void {
+  if (cardsBound) {
+    return;
+  }
+  cardsBound = true;
+  // The cards node outlives repaints, so its listener is bound once.
+  libraryCardsNode().addEventListener("pointerdown", (event) => {
+    const card = event.target instanceof Element ? event.target.closest<HTMLElement>(".lib-card") : null;
+    const id = card?.dataset.symbolId;
+    if (!id || event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    startCardDrag(id, event);
+  });
+  libraryCardsNode().addEventListener("keydown", (event) => {
+    const card = event.target instanceof Element ? event.target.closest<HTMLElement>(".lib-card") : null;
+    const id = card?.dataset.symbolId;
+    if (id && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      armSymbol(libraryView.armed === id ? null : id);
+    }
+  });
+}
+
+export function bindLibrary(input: {
+  root: HTMLElement;
+  document: PlotDocument;
+  getZoom: () => number;
+  onRejected: (message: string) => void;
+  onArmed: (message: string) => void;
+}): void {
+  setPlaceCtx({ document: input.document, getZoom: input.getZoom, onRejected: input.onRejected, onArmed: input.onArmed });
+  const stencil = input.root.querySelector<HTMLElement>("[data-stencil]");
+  if (!stencil) {
+    return;
+  }
+  bindCards();
+  showTab(stencil, libraryView.tab);
+  stencil.querySelectorAll<HTMLButtonElement>("[data-stencil-tab]").forEach((button) => {
+    button.addEventListener("click", () => showTab(stencil, button.dataset.stencilTab === "libraries" ? "libraries" : "blocks"));
+  });
+  const search = stencil.querySelector<HTMLInputElement>("[data-library-search]");
+  search?.addEventListener("input", () => {
+    libraryView.query = search.value;
+    applyLibraryFilter();
+  });
+  search?.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && search.value) {
+      event.stopPropagation();
+      search.value = "";
+      libraryView.query = "";
+      applyLibraryFilter();
+    }
+  });
+  stencil.querySelector<HTMLSelectElement>("[data-library-set]")?.addEventListener("change", (event) => {
+    libraryView.set = (event.target as HTMLSelectElement).value;
+    applyLibraryFilter();
+  });
+  stencil.querySelectorAll<HTMLInputElement>("[data-library-cat]").forEach((box) => {
+    box.addEventListener("change", () => {
+      const cat = box.dataset.libraryCat ?? "";
+      if (box.checked) {
+        libraryView.categories.add(cat);
+      } else {
+        libraryView.categories.delete(cat);
+      }
+      applyLibraryFilter();
+    });
+  });
+}

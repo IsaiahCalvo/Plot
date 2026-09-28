@@ -6,6 +6,8 @@ import { selectedDeviceIds } from "../document/select.ts";
 import { clientRectOf, placeInchesFromClient, stencilDropTarget } from "./drop-hit.ts";
 import { figureSvg } from "./figures.ts";
 import { icon } from "../shell/icons.ts";
+import { libraryView, renderLibraryPaneHtml, stencilTabsHtml } from "./library-panel.ts";
+import { bindLibrary } from "./library-bind.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -53,8 +55,9 @@ export function renderStencilHtml(input: {
     })
     .join("");
   return `
-    <aside class="rail rail-left" data-stencil aria-label="Stencil">
-      <div class="panel-head"><h2>Stencil</h2></div>
+    <aside class="rail rail-left" data-stencil data-stencil-view="${libraryView.tab}" aria-label="Stencil">
+      <div class="panel-head stencil-head"><h2 class="sr-only">Stencil</h2>${stencilTabsHtml()}</div>
+      ${renderLibraryPaneHtml()}
       <div class="search-row">
         <label class="search p-search">${icon("search", 14)}<span class="sr-only">Search Blocks</span>
           <input type="search" data-stencil-search placeholder="Search Blocks" value="${escapeAttr(stencilQuery)}" autocomplete="off" spellcheck="false" />
@@ -227,11 +230,14 @@ export function bindStencil(input: {
   onCreateUnplaced: (blockId: string) => void;
   onSelectDevice: (deviceId: string) => void;
   onDeleteDevice: (deviceId: string) => void;
+  /** A plain status line (the Libraries tab says what an armed symbol waits for). */
+  onStatus?: (message: string) => void;
 }): void {
   const stencil = input.root.querySelector("[data-stencil]");
   if (!stencil) {
     return;
   }
+  bindLibrary({ root: input.root, document: input.document, getZoom: input.getZoom, onRejected: input.onDropRejected, onArmed: input.onStatus ?? (() => {}) });
 
   const search = stencil.querySelector<HTMLInputElement>("[data-stencil-search]");
   search?.addEventListener("input", () => {

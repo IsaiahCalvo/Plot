@@ -883,6 +883,10 @@ function bind(): void {
         setStatus(message, "error");
         render();
       },
+      onStatus: (message) => {
+        setStatus(message);
+        render();
+      },
       onCreateUnplaced: (blockId) => {
         void createUnplaced(blockId);
       },

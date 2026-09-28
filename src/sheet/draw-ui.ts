@@ -37,6 +37,7 @@ import { pageScaleOf } from "../document/scale.ts";
 import { boxPillsSvg, crossSvg, segmentPillsSvg, snapGlyphSvg } from "./canvas-feedback.ts";
 import { svgForDimension } from "./dimension-svg.ts";
 import { annotatePrompt, isAnnotateTool } from "./annotate-state.ts";
+import { symbolShapeParts } from "./symbol-svg.ts";
 import { wallDraftSvg, wallScene, wallSceneAboveSvg, wallSceneBelowSvg, wallShapeParts } from "./wall-svg.ts";
 import { draftThicknessIn, syncOpeningFocus, wallDraft } from "./wall-focus.ts";
 
@@ -574,6 +575,9 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
   }
   if (geom.kind === "wall" || geom.kind === "zone") {
     ({ visible, extras } = wallShapeParts(shape, px, hitStrokeUnits(zoom, shape.stroke.weightIn)));
+  }
+  if (geom.kind === "symbol") {
+    ({ visible, extras } = symbolShapeParts(shape, px, zoom, selected));
   }
   const handles = selected && withHandles ? svgForHandles(shape, px, zoom) : "";
   return `<g class="shape-mark ${selected ? "is-selected" : ""}" data-shape-id="${escapeAttr(shape.id)}">${extras}${visible}${handles}</g>`;

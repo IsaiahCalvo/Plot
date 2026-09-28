@@ -11,6 +11,7 @@ import { tileWords } from "../sheet/stencil.ts";
 import { createSlot, type Slot } from "./store.ts";
 import { dimensionBodyHtml, installDimensionPanel, nextDimensionHtml, rememberDimensionSheet } from "./dimension-panel.ts";
 import { wallPanelBody, wallToolBody } from "../sheet/wall-panel.ts";
+import { symbolPanelBody } from "../sheet/symbol-panel.ts";
 
 /**
  * The right panel's property grid, on Rayon's measured layout: 28 px rows on a
@@ -565,7 +566,7 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
   } else if (items.length === 1 && items[0]!.kind === "device") {
     body = deviceBody(input.document, items[0]!.id);
   } else if (items.length === 1 && items[0]!.kind === "shape") {
-    body = wallPanelBody(input.document, sheet, items) ?? shapeBody(input.document, sheet, items[0]!.id);
+    body = symbolPanelBody(input.document, sheet, items) ?? wallPanelBody(input.document, sheet, items) ?? shapeBody(input.document, sheet, items[0]!.id);
   } else if (items.length > 1) {
     body = wallPanelBody(input.document, sheet, items) ?? multiBody(input.document, sheet, items);
   } else if (input.tool === "dimension") {
