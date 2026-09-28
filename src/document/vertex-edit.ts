@@ -38,8 +38,13 @@ export function vertexSpec(geom: ShapeGeom): VertexSpec | null {
       return { points: geom.points, closed: true, min: 3, canInsert: true };
     case "cloud":
       return { points: cloudRing(geom), closed: true, min: 3, canInsert: true };
+    // draw.io's waypoints: a Line or an Arrow takes a vertex on a side's middle.
+    // The first one is its bend point (`mid`); a Line given a second becomes a
+    // Polyline. An Arrow keeps one, because a Polyline has no heads.
     case "line":
+      return { points: geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b], closed: false, min: 2, canInsert: true };
     case "arrow":
+      return { points: geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b], closed: false, min: 2, canInsert: geom.mid === null };
     case "wall":
     case "dimension":
       return { points: [geom.a, geom.b], closed: false, min: 2, canInsert: false };
@@ -107,7 +112,10 @@ function withPoints(geom: ShapeGeom, points: readonly Point[]): ShapeGeom {
       return cloudFromRing(points);
     case "line":
     case "arrow":
-      return { ...geom, a: points[0]!, b: points[1]! };
+      if (points.length > 3 && geom.kind === "line") {
+        return { kind: "polyline", points: [...points], closed: false };
+      }
+      return { ...geom, a: points[0]!, b: points[points.length - 1]!, mid: points.length === 3 ? points[1]! : null };
     case "wall":
       return { ...geom, a: points[0]!, b: points[1]! };
     case "dimension": {

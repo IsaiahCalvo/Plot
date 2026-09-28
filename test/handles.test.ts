@@ -59,12 +59,12 @@ describe("handle sizing", () => {
 });
 
 describe("which handles a Shape gets", () => {
-  it("gives a line two endpoints and one bend diamond, at every zoom", () => {
+  it("gives a line two endpoints and draw.io's ghost on its middle, at every zoom", () => {
     const shape = line({ xIn: 1, yIn: 1 }, { xIn: 5, yIn: 3 });
     for (const zoom of ZOOMS) {
       const handles = handlesForShape({ shape, box: shapeBox(shape), zoom });
-      expect(handles.map((handle) => handle.id)).toEqual(["p1", "p2", "bend"]);
-      expect(handles[2]).toMatchObject({ xIn: 3, yIn: 2, shape: "diamond" });
+      expect(handles.map((handle) => handle.id)).toEqual(["m0", "p1", "p2"]);
+      expect(handles[0]).toMatchObject({ xIn: 3, yIn: 2, shape: "ghost" });
     }
     expect(handleModeFor(shape)).toBe("ends");
   });

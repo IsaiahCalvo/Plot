@@ -33,7 +33,7 @@ import { parseTypedLength } from "./canvas-feedback.ts";
 import { bindDeviceDrag } from "./device-drag.ts";
 import { calibrate, clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
-import { bindDrawGestures, bindShapeEditing, bindUnderlay, type EditPolicy } from "./desk-tools.ts";
+import { bindDrawGestures, bindShapeEditing, bindUnderlay, type EditPolicy, type PickTransform } from "./desk-tools.ts";
 import { bindWallGestures } from "./wall-gestures.ts";
 import { paintCommandPrompt } from "../shell/command-bar.ts";
 import { clampViewportInches } from "./drop-hit.ts";
@@ -440,6 +440,7 @@ export function bindDesk(input: {
   onEditVertex?: (id: string, op: VertexOp, policy: EditPolicy) => void;
   onDeleteShapes?: (ids: readonly string[]) => void;
   onNudge?: (dxIn: number, dyIn: number) => void;
+  onTransformPick?: (edit: PickTransform, policy: EditPolicy) => void;
   onEditStart?: () => void;
   onEditCancel?: () => void;
   onEditEnd?: () => void;
@@ -1571,6 +1572,7 @@ export function bindDesk(input: {
         onBendShape: (id, mid, policy) => input.onBendShape?.(id, mid, policy),
         onDeleteShapes: input.onDeleteShapes,
         onNudge: input.onNudge,
+        onTransformPick: input.onTransformPick,
         onEditStart: input.onEditStart,
         onEditCancel: input.onEditCancel,
         onEditEnd: input.onEditEnd,

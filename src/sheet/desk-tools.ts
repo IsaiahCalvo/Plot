@@ -3,7 +3,6 @@ import {
   movedFarEnough,
   nudgeDelta,
   rotationDeg,
-  softSnapAngleDeg,
 } from "../document/drawing-geometry.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
 import { snapStraight } from "../document/geom.ts";
@@ -24,6 +23,14 @@ import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScalePoint, Sh
 import type { ArcConstruction, CircleConstruction, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
+import { pillSvg, segmentPillsSvg } from "./canvas-feedback.ts";
+import { pageScaleOf } from "../document/scale.ts";
+
+/** An angle folded into -180..180. */
+function normalDeg(deg: number): number {
+  const turn = ((deg % 360) + 540) % 360 - 180;
+  return Object.is(turn, -0) ? 0 : turn;
+}
 
 /** How close, in screen px, an edge or centre has to come before a guide pulls it. */
 const GUIDE_PULL_PX = 6;
@@ -69,7 +76,7 @@ import {
   type DrawCommit,
   type DeskTool,
 } from "./draw-ui.ts";
-import { markPrehighlight, paintPickOverlay } from "./select-ui.ts";
+import { markPrehighlight, paintedDeviceBox, paintPickOverlay } from "./select-ui.ts";
 import { viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { viewportInchesFromClient } from "./desk.ts";
 import { bindEditCommand } from "./edit-pointer.ts";
@@ -1063,7 +1070,7 @@ type EditDrag =
       targets: Box[];
     }
   | { kind: "resize"; id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; press: ScalePoint; moved: boolean }
-  | { kind: "rotate"; id: string; centre: ScalePoint; from: number }
+  | { kind: "rotate"; id: string; centre: ScalePoint; from: number; press: ScalePoint; moved: boolean; applied: number }
   | { kind: "endpoint"; id: string; end: ShapeEnd; grab: ScalePoint; anchor: ScalePoint; press: ScalePoint; moved: boolean }
   | {
       /** A vertex grip, or a ghost grip that has just added one (draw.io). */
@@ -1075,8 +1082,13 @@ type EditDrag =
       press: ScalePoint;
       moved: boolean;
       inserted: boolean;
+      /** A Line's ghost adds its vertex only once the drag starts, so a click writes nothing. */
+      pending: { after: number; point: ScalePoint } | null;
     }
-  | { kind: "bend"; id: string }
+  | { kind: "bend"; id: string; press: ScalePoint; moved: boolean }
+  /** The box around a multi-selection: a corner scales the pick, a turn zone turns it. */
+  | { kind: "groupScale"; anchor: ScalePoint; corner: ScalePoint; press: ScalePoint; moved: boolean; last: number }
+  | { kind: "groupRotate"; centre: ScalePoint; from: number; press: ScalePoint; moved: boolean; last: number }
   | { kind: "marquee"; start: ScalePoint; live: boolean; shiftKey: boolean; altKey: boolean; tap?: { x: number; y: number } };
 
 /**
@@ -1086,6 +1098,10 @@ type EditDrag =
  * One gesture is one undo step: every live frame reports `skip` and only the
  * release reports `normal`, which is spec 8's granularity rule and item 30.
  */
+export type PickTransform =
+  | { readonly verb: "scale"; readonly ratio: number; readonly origin: ScalePoint }
+  | { readonly verb: "rotate"; readonly deg: number; readonly centre: ScalePoint };
+
 export function bindShapeEditing(input: {
   viewport: HTMLElement;
   overlay?: SVGSVGElement | null;
@@ -1102,6 +1118,8 @@ export function bindShapeEditing(input: {
   onSetShapeEnd?: (id: string, end: ShapeEnd, point: ScalePoint, policy: EditPolicy) => void;
   onBendShape?: (id: string, mid: ScalePoint | null, policy: EditPolicy) => void;
   onEditVertex?: (id: string, op: VertexOp, policy: EditPolicy) => void;
+  /** Scale or turn the whole pick, from where it was when the drag began. */
+  onTransformPick?: (edit: PickTransform, policy: EditPolicy) => void;
   onDeleteShapes?: (ids: readonly string[]) => void;
   /** An arrow key with a pick: move every picked Shape and Device by this much. */
   onNudge?: (dxIn: number, dyIn: number) => void;
@@ -1163,7 +1181,7 @@ export function bindShapeEditing(input: {
    * endpoint there sent the whole shape with it.
    */
   const pointFor = (kind: string, event: PointerEvent): ScalePoint =>
-    kind === "marquee" || kind === "move" || kind === "rotate" ? pointFrom(event) : snapped(event);
+    kind === "marquee" || kind === "move" || kind === "rotate" || kind === "groupRotate" ? pointFrom(event) : snapped(event);
 
   const shapeOf = (id: string) => input.sheet.shapes.find((shape) => shape.id === id) ?? null;
 
@@ -1246,15 +1264,25 @@ export function bindShapeEditing(input: {
         press: point,
         moved: false,
         inserted: false,
+        pending: null,
       };
     } else if (ghost !== null && spec.canInsert && spec.points[ghost]) {
       const a = spec.points[ghost]!;
       const b = spec.points[(ghost + 1) % spec.points.length]!;
       const mid = { xIn: (a.xIn + b.xIn) / 2, yIn: (a.yIn + b.yIn) / 2 };
+      if (shape.geom.kind === "line" || shape.geom.kind === "arrow") {
+        // draw.io's virtual bend: the vertex appears when the drag starts, so a
+        // click on a Line's middle changes nothing and writes no undo step.
+        drag = { kind: "vertex", id, index: ghost + 1, grab: grabOffset(mid, point), anchor: a, press: point, moved: false, inserted: false, pending: { after: ghost, point: mid } };
+        pointerId = event.pointerId;
+        input.onEditStart?.();
+        attach();
+        return true;
+      }
       input.onEditStart?.();
       input.onEditVertex?.(id, { op: "insert", after: ghost, point: mid }, "skip");
       pickVertex({ shapeId: id, index: ghost + 1 });
-      drag = { kind: "vertex", id, index: ghost + 1, grab: grabOffset(mid, point), anchor: a, press: point, moved: false, inserted: true };
+      drag = { kind: "vertex", id, index: ghost + 1, grab: grabOffset(mid, point), anchor: a, press: point, moved: false, inserted: true, pending: null };
       pointerId = event.pointerId;
       attach();
       return true;
@@ -1293,17 +1321,23 @@ export function bindShapeEditing(input: {
     markPrehighlight(input.viewport, would.items);
   };
 
-  const paintGuides = (lines: readonly GuideLine[]): void => {
+  const paintGuides = (lines: readonly GuideLine[], pills = ""): void => {
     if (!input.overlay) {
       return;
     }
-    if (lines.length === 0) {
+    if (lines.length === 0 && !pills) {
       input.overlay.replaceChildren();
       return;
     }
     const view = viewportBoxInches(input.sheet);
     input.overlay.setAttribute("viewBox", `0 0 ${view.w * PX_PER_IN} ${view.h * PX_PER_IN}`);
-    input.overlay.innerHTML = guidesSvg(lines, screenScale());
+    input.overlay.innerHTML = guidesSvg(lines, screenScale()) + pills;
+  };
+
+  /** Paper inches per world inch, for the move pill's feet and inches. */
+  const sheetScale = (): number | null => {
+    const underlay = input.sheet.viewport.underlay;
+    return underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
   };
 
   /** Everything on this Sheet a moving pick can line up with, as boxes. */
@@ -1317,6 +1351,24 @@ export function bindShapeEditing(input: {
       .filter((placement) => placement.kind === "placed" && placement.sheetId === input.sheet.id)
       .map((placement) => deviceBox(placement as { xIn: number; yIn: number; widthIn: number; heightIn: number }));
     return [...shapes, ...placed];
+  };
+
+  /** The box the multi-selection handles are drawn on: Shapes, and Devices as painted. */
+  const pickBox = (): Box | null => {
+    const doc = input.document;
+    const boxes: Box[] = [];
+    for (const item of selected()) {
+      const shape = item.kind === "shape" ? shapeOf(item.id) : null;
+      if (shape) boxes.push(shapeBox(shape));
+      const device = item.kind === "device" ? doc?.devices.find((entry) => entry.id === item.id) : null;
+      if (device?.placement.kind === "placed") boxes.push(paintedDeviceBox(device.placement, screenScale()));
+    }
+    if (boxes.length === 0) return null;
+    const x0 = Math.min(...boxes.map((box) => box.xIn));
+    const y0 = Math.min(...boxes.map((box) => box.yIn));
+    const x1 = Math.max(...boxes.map((box) => box.xIn + box.widthIn));
+    const y1 = Math.max(...boxes.map((box) => box.yIn + box.heightIn));
+    return { xIn: x0, yIn: y0, widthIn: x1 - x0, heightIn: y1 - y0 };
   };
 
   const unionBox = (ids: readonly string[]): Box | null => {
@@ -1354,6 +1406,26 @@ export function bindShapeEditing(input: {
       paintMarquee(drag.start, point);
       return;
     }
+    if (drag.kind === "groupScale" || drag.kind === "groupRotate") {
+      if (!drag.moved && !movedFarEnough(input.zoom(), drag.press, point)) {
+        return;
+      }
+      drag.moved = true;
+      const at = { x: point.xIn * PX_PER_IN + 22 / screenScale(), y: point.yIn * PX_PER_IN - 22 / screenScale() };
+      if (drag.kind === "groupScale") {
+        const ax = drag.corner.xIn - drag.anchor.xIn;
+        const ay = drag.corner.yIn - drag.anchor.yIn;
+        const along = ((point.xIn - drag.anchor.xIn) * ax + (point.yIn - drag.anchor.yIn) * ay) / Math.max(ax * ax + ay * ay, 1e-9);
+        drag.last = Math.max(0.02, along);
+        input.onTransformPick?.({ verb: "scale", ratio: drag.last, origin: drag.anchor }, "skip");
+        paintGuides([], pillSvg(at, `${Math.round(drag.last * 100)}%`, 0, screenScale()));
+      } else {
+        drag.last = turnOf(drag, point, event.shiftKey);
+        input.onTransformPick?.({ verb: "rotate", deg: drag.last, centre: drag.centre }, "skip");
+        paintGuides([], pillSvg(at, `${Math.round(drag.last)}°`, 0, screenScale()));
+      }
+      return;
+    }
     if (drag.kind === "move") {
       if (!drag.moved && !movedFarEnough(input.zoom(), drag.start, point)) {
         return;
@@ -1363,15 +1435,22 @@ export function bindShapeEditing(input: {
       // with the rest of the Sheet, and the magenta guides say which. Alt skips.
       let dx = point.xIn - drag.origin.xIn;
       let dy = point.yIn - drag.origin.yIn;
+      // draw.io and AutoCAD's ortho: Shift, pressed at any time in the drag,
+      // holds the move to the axis it has travelled furthest along (audit 16).
+      const locked = event.shiftKey;
+      if (locked) {
+        if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
+        else dx = 0;
+      }
       let lines: readonly GuideLine[] = [];
-      if (drag.box && !event.altKey) {
+      if (drag.box && !event.altKey && !locked) {
         const moving = { ...drag.box, xIn: drag.box.xIn + dx, yIn: drag.box.yIn + dy };
         const guide = alignGuides(moving, drag.targets, GUIDE_PULL_PX / (PX_PER_IN * screenScale()));
         dx += guide.dx;
         dy += guide.dy;
         lines = guide.lines;
       }
-      paintGuides(lines);
+      paintGuides(lines, segmentPillsSvg(drag.origin, { xIn: drag.origin.xIn + dx, yIn: drag.origin.yIn + dy }, screenScale(), sheetScale()));
       input.onMoveShapes?.(drag.ids, dx - drag.applied.dx, dy - drag.applied.dy, "skip");
       drag.applied = { dx, dy };
       drag.start = point;
@@ -1390,12 +1469,25 @@ export function bindShapeEditing(input: {
         return;
       }
       drag.moved = true;
+      if (drag.pending) {
+        input.onEditVertex?.(drag.id, { op: "insert", after: drag.pending.after, point: drag.pending.point }, "skip");
+        drag.pending = null;
+        drag.inserted = true;
+      }
       input.onEditVertex?.(drag.id, { op: "move", index: drag.index, point: gripPoint(drag, event) }, "skip");
       return;
     }
     if (drag.kind === "rotate") {
-      input.onRotateShape?.(drag.id, turnOf(drag, point, event.shiftKey), "skip");
-      drag.from = rotationDeg(drag.centre, point);
+      if (!drag.moved && !movedFarEnough(input.zoom(), drag.press, point)) {
+        return;
+      }
+      drag.moved = true;
+      // The whole turn from the press, snapped as a whole: Shift holds it to
+      // 15 degree steps (spec 5.5), and the pill says the angle (feel audit 16).
+      const total = turnOf(drag, point, event.shiftKey);
+      input.onRotateShape?.(drag.id, total - drag.applied, "skip");
+      drag.applied = total;
+      paintGuides([], pillSvg({ x: point.xIn * PX_PER_IN + 22 / screenScale(), y: point.yIn * PX_PER_IN - 22 / screenScale() }, `${Math.round(normalDeg(total))}°`, 0, screenScale()));
       return;
     }
     if (drag.kind === "endpoint") {
@@ -1406,14 +1498,16 @@ export function bindShapeEditing(input: {
       input.onSetShapeEnd?.(drag.id, drag.end, gripPoint(drag, event), "skip");
       return;
     }
+    if (!drag.moved && !movedFarEnough(input.zoom(), drag.press, pointFrom(event))) {
+      return;
+    }
+    drag.moved = true;
     input.onBendShape?.(drag.id, point, "skip");
   };
 
   const turnOf = (state: { centre: ScalePoint; from: number }, point: ScalePoint, shiftKey: boolean): number => {
-    const raw = rotationDeg(state.centre, point) - state.from;
-    // Spec 5.5 -- Shift soft-snaps to 15 degrees within 3, and passes the raw
-    // angle through outside that window.
-    return shiftKey ? softSnapAngleDeg(raw) : raw;
+    const raw = normalDeg(rotationDeg(state.centre, point) - state.from);
+    return shiftKey ? Math.round(raw / 15) * 15 : raw;
   };
 
   const finish = (event: PointerEvent): void => {
@@ -1472,19 +1566,39 @@ export function bindShapeEditing(input: {
       // A ghost clicked without a drag still adds its vertex, as in draw.io.
       if (state.moved) {
         input.onEditVertex?.(state.id, { op: "move", index: state.index, point: gripPoint(state, event) }, "normal");
+      } else if (state.pending) {
+        // A click on a Line's ghost: nothing to write.
       } else if (state.inserted) {
         input.onEditVertex?.(state.id, { op: "move", index: state.index, point: { xIn: state.press.xIn + state.grab.xIn, yIn: state.press.yIn + state.grab.yIn } }, "normal");
       }
       return;
     }
+    if (state.kind === "groupScale" || state.kind === "groupRotate") {
+      paintGuides([]);
+      if (state.moved && Math.abs(state.kind === "groupScale" ? state.last - 1 : state.last) > 1e-9) {
+        input.onTransformPick?.(
+          state.kind === "groupScale" ? { verb: "scale", ratio: state.last, origin: state.anchor } : { verb: "rotate", deg: state.last, centre: state.centre },
+          "normal",
+        );
+      } else if (state.moved) {
+        input.onEditCancel?.();
+      }
+      return;
+    }
     if (state.kind === "rotate") {
-      input.onRotateShape?.(state.id, 0, "normal");
+      paintGuides([]);
+      if (state.moved) {
+        input.onRotateShape?.(state.id, 0, "normal");
+      }
       return;
     }
     if (state.kind === "endpoint") {
       if (state.moved) {
         input.onSetShapeEnd?.(state.id, state.end, gripPoint(state, event), "normal");
       }
+      return;
+    }
+    if (!state.moved) {
       return;
     }
     const shape = shapeOf(state.id);
@@ -1554,8 +1668,29 @@ export function bindShapeEditing(input: {
     if (target?.closest("[data-resize-handle]")) {
       return;
     }
-    const handle = target?.closest("[data-handle]");
     const point = pointFrom(event);
+    const groupHandle = target?.closest("[data-handle-group]");
+    if (groupHandle) {
+      const box = pickBox();
+      const which = groupHandle.getAttribute("data-handle");
+      if (box && which) {
+        const centre = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 };
+        if (which === "mtr") {
+          drag = { kind: "groupRotate", centre, from: rotationDeg(centre, point), press: point, moved: false, last: 0 };
+        } else {
+          const corner = cornerOf(which as HandleId, box);
+          const anchor = { xIn: 2 * centre.xIn - corner.xIn, yIn: 2 * centre.yIn - corner.yIn };
+          drag = { kind: "groupScale", anchor, corner, press: point, moved: false, last: 1 };
+        }
+        pointerId = event.pointerId;
+        input.onEditStart?.();
+        attach();
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+    }
+    const handle = target?.closest("[data-handle]");
     if (handle instanceof Element) {
       const id = handle.getAttribute("data-handle-shape");
       const which = handle.getAttribute("data-handle") as HandleId | null;
@@ -1663,7 +1798,7 @@ export function bindShapeEditing(input: {
       // The turn zones sit off every corner, so the turn is measured from where
       // the press landed, not from a fixed arm above the top edge.
       const centre = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 };
-      return { kind: "rotate", id, centre, from: rotationDeg(centre, press) };
+      return { kind: "rotate", id, centre, from: rotationDeg(centre, press), press, moved: false, applied: 0 };
     }
     if ((which === "p1" || which === "p2") && "a" in shape.geom && "b" in shape.geom) {
       const geom = shape.geom as { a: ScalePoint; b: ScalePoint };
@@ -1672,7 +1807,7 @@ export function bindShapeEditing(input: {
       return { kind: "endpoint", id, end: which === "p1" ? "a" : "b", grab: grabOffset(end, press), anchor: other, press, moved: false };
     }
     if (which === "bend") {
-      return { kind: "bend", id };
+      return { kind: "bend", id, press, moved: false };
     }
     const corner = cornerOf(which, box);
     return { kind: "resize", id, handle: which, box, grab: grabOffset(corner, press), pad: boxPad(shape), press, moved: false };

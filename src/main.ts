@@ -1,5 +1,6 @@
 import { isLayerHidden, isLayerLocked } from "./document/layers.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
+import type { PickTransform } from "./sheet/desk-tools.ts";
 import { selectionSheetId } from "./document/select.ts";
 import { jsonBody } from "./document/save-body.ts";
 import {
@@ -274,6 +275,32 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
   }, 600);
   render();
   saveSoon("Saved");
+}
+
+/**
+ * The multi-selection box's handles (feel audit 9): every frame scales or turns
+ * the pick from where it stood when the drag began, as one Scale or Rotate, and
+ * the release is the one undo step.
+ */
+function transformPick(edit: PickTransform, policy: CheckpointPolicy): void {
+  const base = gestureStart ?? state.document;
+  const sheetId = state.selectedSheetId;
+  if (!base || !sheetId) {
+    return;
+  }
+  const items = selectionItems(base.selection).filter((item) => item.kind === "shape" || item.kind === "device");
+  if (policy !== "skip") {
+    gestureStart = null;
+  }
+  try {
+    state.document = applyTracked({ document: base, action: { type: "editVerb", sheetId, edit: { ...edit, items } }, policy });
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not change the pick", "error");
+  }
+  render();
+  if (policy !== "skip") {
+    saveSoon("Saved");
+  }
 }
 
 /** One write a moment after the last small edit, so a burst of edits is one save. */
@@ -935,6 +962,9 @@ function bind(): void {
       },
       onNudge: (dxIn, dyIn) => {
         nudgeSelection(dxIn, dyIn);
+      },
+      onTransformPick: (edit, policy) => {
+        transformPick(edit, policy);
       },
       onEditStart: () => {
         gestureStart = state.document;

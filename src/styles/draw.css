@@ -332,8 +332,10 @@
   fill: var(--select);
 }
 
+/* A press on a stroke picks it and a drag moves it, so the stroke says so
+   (feel audit 16). */
 .desk[data-tool="select"] .shape-mark {
-  cursor: default;
+  cursor: move;
 }
 
 .desk[data-tool="select"] .shape-mark.is-selected {
