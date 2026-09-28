@@ -1127,7 +1127,7 @@ async function confirmPrint(): Promise<void> {
       document: state.document,
       action: { type: "issueSet", scope },
     });
-    const bytes = renderIssuePdf(state.document, scope);
+    const bytes = await renderIssuePdf(state.document, scope);
     const inspection = inspectIssuePdf(bytes);
     const fileName = issueFileName(state.document.project.name);
     downloadBytes(bytes, fileName, "application/pdf");

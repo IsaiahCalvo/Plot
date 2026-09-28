@@ -100,7 +100,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     const b = await body(init);
     const document = parsePlot(JSON.stringify(b.document));
     const scope = (b.scope as PrintScope | undefined) ?? { kind: "all" };
-    const bytes = renderIssuePdf(document, scope);
+    const bytes = await renderIssuePdf(document, scope);
     const inspection = inspectIssuePdf(bytes);
     void showIssuedPdf(bytes, `${document.project.name}.pdf`);
     return json(200, { path: `${document.project.name}.pdf (shown on screen)`, pageCount: inspection.pageCount, mediaBoxes: inspection.mediaBoxes });

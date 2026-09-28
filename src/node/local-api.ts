@@ -182,7 +182,7 @@ export function plotLocalApi(): Plugin {
                 : plotFileName(document.project.name).replace(/\.plt$/i, ".pdf");
             const filePath = resolveUnderRoot(root, path.join(jobFolder, fileName.endsWith(".pdf") ? fileName : `${fileName}.pdf`));
             const scope = isRecord(body.scope) ? (body.scope as PrintScope) : { kind: "all" as const };
-            const issuedPath = issuePlot({ document, path: filePath, scope });
+            const issuedPath = await issuePlot({ document, path: filePath, scope });
             const inspection = inspectIssuePdf(readFileSync(issuedPath));
             sendJson(res, 200, {
               path: path.relative(root, issuedPath),

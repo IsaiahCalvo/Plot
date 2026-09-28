@@ -97,7 +97,7 @@ function withIssuedSet(ipCount = 21) {
 }
 
 describe("Issue one Arch D PDF", () => {
-  it("writes one PDF of Arch D pages and keeps Patching Sheets in Sheet in Set", () => {
+  it("writes one PDF of Arch D pages and keeps Patching Sheets in Sheet in Set", async () => {
     const folder = tempDir();
     const document = withIssuedSet(21);
     expect(issuedSheets(document).map((sheet) => sheet.id)).toEqual(["B1", "PS1"]);
@@ -105,7 +105,7 @@ describe("Issue one Arch D PDF", () => {
     expect(formatSheetInSet(document, "PS1")).toBe("2 of 2");
 
     applyAction({ document, action: { type: "issueSet", scope: { kind: "all" } } });
-    const filePath = issuePlot({
+    const filePath = await issuePlot({
       document,
       path: path.join(folder, "Adelphi Site.plt"),
       scope: { kind: "all" },
@@ -137,13 +137,13 @@ describe("Issue one Arch D PDF", () => {
     expect(inspection.text[1]).not.toMatch(/pt Arial Narrow|IP Devices/);
   });
 
-  it("prints a page range in issued-set order and leaves other Sheets out", () => {
+  it("prints a page range in issued-set order and leaves other Sheets out", async () => {
     const document = withIssuedSet(21);
     const range = applyAction({
       document,
       action: { type: "issueSet", scope: { kind: "range", from: 2, to: 2 } },
     });
-    const bytes = renderIssuePdf(range, { kind: "range", from: 2, to: 2 });
+    const bytes = await renderIssuePdf(range, { kind: "range", from: 2, to: 2 });
     const inspection = inspectIssuePdf(bytes);
     expect(sheetsForIssue(document, { kind: "range", from: 2, to: 2 }).map((sheet) => sheet.id)).toEqual(["PS1"]);
     expect(inspection.pageCount).toBe(1);
@@ -153,22 +153,22 @@ describe("Issue one Arch D PDF", () => {
     expect(inspection.text[0]).not.toContain("Level 1 Security Plan");
   });
 
-  it("keeps twenty-one items on one Patching Sheet at the default 10 pt table", () => {
+  it("keeps twenty-one items on one Patching Sheet at the default 10 pt table", async () => {
     const document = withIssuedSet(21);
     expect(document.patchingTableStyle.typePt).toBe(DEFAULT_PATCHING_TABLE_STYLE.typePt);
     expect(document.patchingTableStyle.typePt).toBe(10);
     const patching = issuedSheets(document).filter((sheet) => sheet.id.startsWith("PS"));
     expect(patching).toHaveLength(1);
-    const inspection = inspectIssuePdf(renderIssuePdf(document, { kind: "all" }));
+    const inspection = inspectIssuePdf(await renderIssuePdf(document, { kind: "all" }));
     expect(inspection.pageCount).toBe(2);
     expect(inspection.text[1]).toContain("C-1-21");
     expect(ps1TypePt(document, 21)).toBe(10);
   });
 
-  it("tightens leftover rows onto the previous Arch D Sheet instead of a lonely last page", () => {
+  it("tightens leftover rows onto the previous Arch D Sheet instead of a lonely last page", async () => {
     const twentyFive = withIssuedSet(25);
     expect(issuedSheets(twentyFive).filter((sheet) => sheet.id.startsWith("PS"))).toHaveLength(1);
-    const packed = inspectIssuePdf(renderIssuePdf(twentyFive, { kind: "all" }));
+    const packed = inspectIssuePdf(await renderIssuePdf(twentyFive, { kind: "all" }));
     expect(packed.pageCount).toBe(2);
     expect(packed.text[1]).toContain("C-1-25");
     expect(ps1TypePt(twentyFive, 25)).toBeLessThan(10);
@@ -181,12 +181,12 @@ describe("Issue one Arch D PDF", () => {
       "PS1",
       "PS2",
     ]);
-    const split = inspectIssuePdf(renderIssuePdf(twentySix, { kind: "all" }));
+    const split = inspectIssuePdf(await renderIssuePdf(twentySix, { kind: "all" }));
     expect(split.pageCount).toBe(3);
     expect(split.mediaBoxes.every((box) => box.widthIn === 36 && box.heightIn === 24)).toBe(true);
   });
 
-  it("adjusts type, row height, padding, margins, header, and footer and persists them", () => {
+  it("adjusts type, row height, padding, margins, header, and footer and persists them", async () => {
     const folder = tempDir();
     let document = withIssuedSet(21);
     document = applyAction({
@@ -214,21 +214,21 @@ describe("Issue one Arch D PDF", () => {
     const filePath = savePlot({ document, path: path.join(folder, "Adelphi Site.plt") });
     const opened = openPlot({ path: filePath });
     expect(opened.patchingTableStyle.typePt).toBe(12);
-    const inspection = inspectIssuePdf(renderIssuePdf(opened, { kind: "all" }));
+    const inspection = inspectIssuePdf(await renderIssuePdf(opened, { kind: "all" }));
     expect(ps1TypePt(opened, 21)).toBe(12);
   });
 
-  it("Issues an unsaved Project from memory into a temp PDF", () => {
+  it("Issues an unsaved Project from memory into a temp PDF", async () => {
     const document = withIssuedSet(3);
-    const bytes = renderIssuePdf(document, { kind: "all" });
+    const bytes = await renderIssuePdf(document, { kind: "all" });
     const inspection = inspectIssuePdf(bytes);
     expect(inspection.pageCount).toBe(issuedSheets(document).length);
     expect(inspection.pageCount).toBe(2);
   });
 
-  it("Issues a one-Sheet Project as one Arch D page", () => {
+  it("Issues a one-Sheet Project as one Arch D page", async () => {
     const document = withFloorSheet();
-    const inspection = inspectIssuePdf(renderIssuePdf(document, { kind: "all" }));
+    const inspection = inspectIssuePdf(await renderIssuePdf(document, { kind: "all" }));
     expect(inspection.pageCount).toBe(1);
     expect(inspection.mediaBoxes[0]).toEqual({ widthIn: 36, heightIn: 24 });
     expect(inspection.text[0]).toContain("1 of 1");
@@ -237,12 +237,12 @@ describe("Issue one Arch D PDF", () => {
 });
 
 describe("Issue edge cases", () => {
-  it("rejects an empty Project", () => {
+  it("rejects an empty Project", async () => {
     const empty = createProject({ name: "Empty Job" });
     expect(() =>
       applyAction({ document: empty, action: { type: "issueSet", scope: { kind: "all" } } }),
     ).toThrow(PlotDocumentError);
-    expect(() => renderIssuePdf(empty, { kind: "all" })).toThrow("This Project has no Sheets to Issue");
+    await expect(renderIssuePdf(empty, { kind: "all" })).rejects.toThrow("This Project has no Sheets to Issue");
   });
 
   it("rejects a page range past the last Sheet and a reversed range", () => {

@@ -38,12 +38,12 @@ export function openPlot(input: { path: string }): PlotDocument {
   return parsePlot(readFileSync(filePath, "utf8"));
 }
 
-export function issuePlot(input: { document: PlotDocument; path: string; scope?: PrintScope }): string {
+export async function issuePlot(input: { document: PlotDocument; path: string; scope?: PrintScope }): Promise<string> {
   const outPath = input.path.toLowerCase().endsWith(".pdf")
     ? input.path
     : path.join(path.dirname(input.path), issueFileName(input.document.project.name));
   mkdirSync(path.dirname(outPath), { recursive: true });
-  writeFileSync(outPath, renderIssuePdf(input.document, input.scope));
+  writeFileSync(outPath, await renderIssuePdf(input.document, input.scope));
   return outPath;
 }
 

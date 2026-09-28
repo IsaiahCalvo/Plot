@@ -174,7 +174,7 @@ describe("Device tags, Notes and Markers print like the screen", () => {
     expect((boldWidthIn("C-1-02", 8.25) * 72 + 6 * spacing) / 72).toBeCloseTo(tagWidthIn("C-1-02", 8.25), 9);
   });
 
-  it("prints Notes in Times and a Marker as a filled triangle with its number", () => {
+  it("prints Notes in Times and a Marker as a filled triangle with its number", async () => {
     let doc = applyAction({
       document: createProject({ name: "Notes Print" }),
       action: { type: "createSheet", section: "B", name: "Level 1", buildingFloor: 1 },
@@ -184,7 +184,7 @@ describe("Device tags, Notes and Markers print like the screen", () => {
     const sheet = doc.sections.flatMap((s) => s.sheets).find((s) => s.id === "B1")!;
     const noteId = sheet.notes!.notes[0]!.id;
     doc = applyAction({ document: doc, action: { type: "addMarker", sheetId: "B1", noteId, xIn: 6, yIn: 5, puff: true } });
-    const pdf = Array.from(renderIssuePdf(doc), (b) => String.fromCharCode(b)).join("");
+    const pdf = Array.from(await renderIssuePdf(doc), (b) => String.fromCharCode(b)).join("");
     expect(pdf).toContain("/BaseFont /Times-Bold");
     expect(pdf).toMatch(/\/F4 11\.52 Tf[\s\S]*?\(Note:\) Tj/);
     expect(pdf).toMatch(/\/F3 9\.36 Tf[\s\S]*?\(Verify mounting height\.\) Tj/);
