@@ -1802,3 +1802,26 @@ span.cat-fold {
   opacity: 0.5;
   cursor: pointer;
 }
+
+.schedule-dock {
+  align-items: flex-start;
+}
+
+.schedule-card {
+  max-height: 100%;
+}
+
+@media (min-width: 768px) {
+  .schedule-dock {
+    bottom: calc(var(--h-dock) + var(--dock-gap) + var(--sp-25));
+  }
+}
+
+.dialog-foot {
+  flex-wrap: wrap;
+  row-gap: var(--sp-2);
+}
+
+.dialog-foot .dialog-actions {
+  flex-wrap: nowrap;
+}
