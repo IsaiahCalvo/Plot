@@ -28,8 +28,15 @@
   pointer-events: none;
 }
 
+/* A Device sits on its centre (left, top) at its paper size (--w, --h), held
+   at 11 screen px at any zoom so it never shrinks to a speck (critique 3). */
 .device-mark {
+  --floor: calc(11px / var(--desk-zoom, 1) / var(--plan-zoom, 1));
   position: absolute;
+  width: max(var(--w, 24px), var(--floor));
+  height: max(var(--h, 24px), var(--floor));
+  margin-left: calc(max(var(--w, 24px), var(--floor)) / -2);
+  margin-top: calc(max(var(--h, 24px), var(--floor)) / -2);
   pointer-events: auto;
   /* A finger on a Device drags it; the desk does not pan under it. */
   touch-action: none;

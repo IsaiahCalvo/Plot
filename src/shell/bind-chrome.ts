@@ -189,6 +189,12 @@ function onChromeClick(event: MouseEvent): void {
   if (hit("[data-desk-tool]") && chromeState().phoneStop !== null) {
     closePhoneDrawer();
   }
+
+  // Picking a Sheet is the drawer's whole job: it closes on the choice, as iOS
+  // Files and Bluebeam's page picker do (critique 3, finding 4).
+  if (hit("[data-open-sheet]") && chromeState().phoneStop !== null) {
+    closePhoneDrawer();
+  }
 }
 
 /**

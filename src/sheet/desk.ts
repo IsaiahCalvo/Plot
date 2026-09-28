@@ -716,14 +716,16 @@ export function bindDesk(input: {
     flash();
   };
 
-  const fitBox = (box: { x: number; y: number; w: number; h: number } | null, padding?: number): void => {
+  const fitBox = (box: { x: number; y: number; w: number; h: number } | null, padding?: number, fitted = box === null): void => {
     // §2.8 — an open drawer stands on the desk without shrinking it, so the fit
     // works against the part of the desk he can still see. W1 publishes how much.
+    const phone = typeof window !== "undefined" && window.innerWidth <= TOOL_OVERFLOW_MAX_WIDTH;
+    // A phone drawer is on its way down whenever a fit happens (a Sheet picked
+    // from it), so the phone fits the whole desk and the plan never jumps.
     const viewW = desk.clientWidth - deskInset.left - deskInset.right;
-    const viewH = desk.clientHeight - deskInset.bottom;
+    const viewH = desk.clientHeight - (phone ? 0 : deskInset.bottom);
     const contentW = (box ? box.w : sheet.template.paper.widthIn) * PX_PER_IN;
     const contentH = (box ? box.h : sheet.template.paper.heightIn) * PX_PER_IN;
-    const phone = typeof window !== "undefined" && window.innerWidth <= TOOL_OVERFLOW_MAX_WIDTH;
     const zoom = fitZoom({
       contentWidth: contentW,
       contentHeight: contentH,
@@ -744,7 +746,7 @@ export function bindDesk(input: {
       originX: placed.x + (box ? box.x * PX_PER_IN * zoom : 0) - deskInset.left,
       originY: placed.y + (box ? box.y * PX_PER_IN * zoom : 0),
     });
-    camera = { zoom, scrollLeft: centered.scrollLeft, scrollTop: centered.scrollTop, fitted: box === null };
+    camera = { zoom, scrollLeft: centered.scrollLeft, scrollTop: centered.scrollTop, fitted };
     applyCamera();
     flash();
   };
@@ -770,9 +772,10 @@ export function bindDesk(input: {
   };
 
   /**
-   * A phone opens on the plan, not the whole sheet (critique 2, N5): the
-   * Viewport fills the screen's height, up to twice the width fit, centred
-   * across on the Devices. He pans sideways instead of pinching a postcard.
+   * A phone opens on the plan, not the whole sheet (critique 2, N5), and the
+   * whole plan (critique 3, finding 4): the Viewport frame fits the space
+   * between the Sheet pill and the bottom bar with nothing cut off, the way a
+   * PDF viewer opens a page. He pinches in from there.
    */
   const fitPlanForPhone = (): boolean => {
     const phone = typeof window !== "undefined" && window.innerWidth <= TOOL_OVERFLOW_MAX_WIDTH;
@@ -781,30 +784,18 @@ export function bindDesk(input: {
     }
     const view = viewportBoxInches(sheet);
     const viewW = desk.clientWidth - deskInset.left - deskInset.right;
-    const viewH = desk.clientHeight - deskInset.bottom;
+    const viewH = desk.clientHeight;
     if (viewW <= 0 || viewH <= 0 || viewH <= viewW) {
       return false;
     }
-    const byWidth = (viewW - 16) / (view.w * PX_PER_IN);
-    const byHeight = (viewH - 16) / (view.h * PX_PER_IN);
-    const zoom = Math.max(byWidth, Math.min(byHeight, byWidth * 2));
-    const seenW = viewW / (zoom * PX_PER_IN);
-    const seenH = viewH / (zoom * PX_PER_IN);
-    const placed = (live.document?.devices ?? []).flatMap((device) =>
-      device.placement.kind === "placed" && device.placement.sheetId === sheet.id ? [device.placement] : [],
-    );
-    const focusX = placed.length
-      ? (Math.min(...placed.map((p) => p.xIn)) + Math.max(...placed.map((p) => p.xIn))) / 2
-      : view.w / 2;
-    const cx = Math.min(Math.max(view.x + focusX, view.x + seenW / 2), view.x + view.w - seenW / 2);
-    fitBox({ x: cx - seenW / 2, y: view.y + view.h / 2 - seenH / 2, w: seenW, h: seenH }, 0);
+    fitBox({ x: view.x, y: view.y, w: view.w, h: view.h }, 12, true);
     return true;
   };
 
   /** Fit sheet, except a generated Patching Sheet, which fits its table. */
   const fitSheet = (): void => {
     if (isPatchingSheet(sheet)) {
-      fitBox({ x: 0.28, y: 0.22, w: 11.2, h: 7.1 });
+      fitBox({ x: 0.28, y: 0.22, w: 11.2, h: 7.1 }, undefined, true);
       return;
     }
     fitBox(null);
@@ -917,9 +908,14 @@ export function bindDesk(input: {
       if (!started) {
         return;
       }
-      // Rayon: a panel opens and swaps instantly and the canvas camera does not
-      // change (feel audit 13). The zoom stays, and so does the point at the
-      // centre of what he can see. Only Ctrl+0 (Fit sheet) fits again.
+      // At Fit, a panel opening or closing fits again to the canvas that is
+      // left, so the title block never slides under a panel (critique 3,
+      // finding 7). At a zoom he chose, the zoom stays, and so does the point
+      // at the centre of what he can see (Rayon, feel audit 13).
+      if (camera.fitted) {
+        if (!fitPlanForPhone()) fitSheet();
+        return;
+      }
       if (!recentre()) {
         applyCamera();
       }
@@ -938,7 +934,9 @@ export function bindDesk(input: {
       if (!desk.isConnected) {
         return;
       }
-      camera = { ...camera, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop };
+      // A scroll he made (not the camera putting itself back) leaves Fit.
+      const moved = Math.abs(desk.scrollLeft - camera.scrollLeft) > 2 || Math.abs(desk.scrollTop - camera.scrollTop) > 2;
+      camera = { ...camera, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop, fitted: camera.fitted === true && !moved };
       rememberCamera(sheet.id, camera);
       publish();
     });
@@ -967,8 +965,13 @@ export function bindDesk(input: {
       // last and throws away the Fit sheet the first one just worked out.
       camera = cameraFor(sheet.id);
       applyCamera();
-      // A paint that opened or closed a panel hands us a desk of another width.
-      recentre();
+      // A paint that opened or closed a panel hands us a desk of another width:
+      // at Fit it fits again, otherwise the centre point holds.
+      if (camera.fitted) {
+        if (!fitPlanForPhone()) fitSheet();
+      } else {
+        recentre();
+      }
     }
     // Every re-render hands us a fresh, unscrolled `.desk`. His camera is back on
     // it before we start listening, so the browser pulling a freshly painted
@@ -1017,7 +1020,14 @@ export function bindDesk(input: {
   const frame = input.root.closest<HTMLElement>("[data-app-frame]") ?? input.root;
   frame.addEventListener("plot:desk-inset", (event) => {
     const detail = (event as CustomEvent<{ left?: number; right?: number; bottom?: number }>).detail ?? {};
+    const was = deskInset;
     deskInset = { left: detail.left ?? 0, right: detail.right ?? 0, bottom: detail.bottom ?? 0 };
+    // A phone drawer stands over the desk and goes again: the plan holds still
+    // under it (critique 3, finding 4). Panels at the sides refit.
+    const phone = typeof window !== "undefined" && window.innerWidth <= TOOL_OVERFLOW_MAX_WIDTH;
+    if (phone && was.left === deskInset.left && was.right === deskInset.right) {
+      return;
+    }
     api.refit();
   });
 

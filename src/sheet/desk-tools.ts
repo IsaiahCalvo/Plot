@@ -362,12 +362,9 @@ export function bindUnderlay(input: {
     const mark = input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(resizing.deviceId)}"]`);
     markSlotDirty("devices", "resize");
     if (mark) {
-      const cx = mark.offsetLeft + mark.offsetWidth / 2;
-      const cy = mark.offsetTop + mark.offsetHeight / 2;
-      mark.style.width = `${widthIn * PX_PER_IN}px`;
-      mark.style.height = `${heightIn * PX_PER_IN}px`;
-      mark.style.left = `${cx - (widthIn * PX_PER_IN) / 2}px`;
-      mark.style.top = `${cy - (heightIn * PX_PER_IN) / 2}px`;
+      // The mark sits on its centre; draw.css sizes it off --w and --h.
+      mark.style.setProperty("--w", `${widthIn * PX_PER_IN}px`);
+      mark.style.setProperty("--h", `${heightIn * PX_PER_IN}px`);
       mark.dataset.widthIn = String(widthIn);
       mark.dataset.heightIn = String(heightIn);
     }
@@ -782,12 +779,9 @@ export function bindUnderlay(input: {
       const heightIn = Math.max(0.12, resizing.startH + dy * signY * 2);
       const mark = input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(resizing.deviceId)}"]`);
       if (mark) {
-        const cx = mark.offsetLeft + mark.offsetWidth / 2;
-        const cy = mark.offsetTop + mark.offsetHeight / 2;
-        mark.style.width = `${widthIn * PX_PER_IN}px`;
-        mark.style.height = `${heightIn * PX_PER_IN}px`;
-        mark.style.left = `${cx - (widthIn * PX_PER_IN) / 2}px`;
-        mark.style.top = `${cy - (heightIn * PX_PER_IN) / 2}px`;
+        // The mark sits on its centre; draw.css sizes it off --w and --h.
+        mark.style.setProperty("--w", `${widthIn * PX_PER_IN}px`);
+        mark.style.setProperty("--h", `${heightIn * PX_PER_IN}px`);
         mark.dataset.widthIn = String(widthIn);
         mark.dataset.heightIn = String(heightIn);
       }

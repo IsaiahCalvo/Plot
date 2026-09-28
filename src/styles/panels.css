@@ -593,6 +593,36 @@ span.cat-fold {
   cursor: default;
 }
 
+/* Single-tile categories flow side by side, on the same grid as the tiles, each under a small label. */
+[data-stencil] .cat-flow {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 0 var(--sp-15);
+  padding: var(--sp-15) 0 var(--sp-2);
+}
+
+[data-stencil] .cat-flow .cat {
+  min-width: 0;
+  padding: 0 0 var(--sp-15);
+}
+
+[data-stencil] .cat-flow .cat-head {
+  gap: var(--sp-1);
+  height: var(--h-control);
+  padding: 0;
+}
+
+[data-stencil] .cat-flow .cat-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+[data-stencil] .cat-flow .tiles {
+  display: block;
+  padding: 0;
+}
+
 [data-stencil] .cat.is-folded .tiles {
   display: none;
 }
