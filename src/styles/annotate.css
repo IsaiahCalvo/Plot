@@ -84,6 +84,20 @@
   }
 }
 
+/* Rayon: the pill a typed number goes into wears the blue border while it waits. */
+.annot-stack [data-annot-fields]:not([hidden]) .arg-pill {
+  border-color: var(--accent);
+  color: var(--ink-body);
+}
+
+.pp .pp-note {
+  margin: 0;
+  padding: 0 var(--sp-3) var(--sp-2);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+
 /* Rayon's mode toggles: glyphs, 26 px square. */
 #app .annot-stack .seg-item.is-glyph {
   justify-content: center;

@@ -83,7 +83,7 @@ function argsHtml(tool: AnnotateTool, scaled: boolean): string {
   const pill = `<div class="command-card command-args" data-command-fields data-annot-fields ${label ? "" : "hidden"}><label class="arg-pill"><span class="arg-label" data-annot-label>${esc(label ?? "Distance")}</span><input data-annot-value inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="${esc(label ?? "Distance")}" /><span class="arg-unit">${scaled ? "ft/in" : "in"}</span></label></div>`;
   const note = scaled
     ? ""
-    : `<div class="command-card annot-note" data-annot-note role="note">${icon("info", 14)}<span>No Drawing Scale, so lengths are paper inches</span><button type="button" class="btn-secondary" data-annot-calibrate>Calibrate</button></div>`;
+    : `<div class="command-card annot-note" data-annot-note role="note">${icon("info", 14)}<span>No Drawing Scale, so paper inches</span><button type="button" class="btn-secondary" data-annot-calibrate>Calibrate</button></div>`;
   return `${pill}${note}`;
 }
 
