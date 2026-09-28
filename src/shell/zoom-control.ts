@@ -1,4 +1,5 @@
 import { snapGlyphSvg } from "../sheet/canvas-feedback.ts";
+import { slot } from "./paint-slots.ts";
 import type { SnapKind } from "../document/snap.ts";
 import { camera, cameraApi, historyFacts, statusFacts, ZOOM_CHOICES, type ZoomChoice } from "./contracts.ts";
 import { chromeState } from "./chrome-state.ts";
@@ -126,7 +127,7 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
 export function renderBottomStripHtml(input: { scaleLabel?: string; hasUnderlay?: boolean }): string {
   return `
     <div class="bottom-strip" data-bottom-strip>
-      ${historyHtml()}
+      ${slot("history", historyHtml())}
       <span class="strip-sep" aria-hidden="true"></span>
       ${snapHtml()}
       ${renderZoomControlHtml(input)}

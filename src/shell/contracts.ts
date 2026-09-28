@@ -123,6 +123,8 @@ export type StatusFacts = {
   sheetInSet: string | null;
   /** §6.5 — the one place the strip says something other than a fact. */
   warning: string | null;
+  /** Several Devices under one click: which of them is picked ("2 of 9 here"). */
+  pickNote?: string | null;
 };
 
 export const statusFacts: Store<StatusFacts> = createStore<StatusFacts>(

@@ -19,6 +19,7 @@ import {
 import { bindScrollbars, type ScrollbarHandle } from "./scrollbars.ts";
 import { createWheelRegimeLock, wheelIntent } from "./wheel.ts";
 import { CHROME_SURFACES } from "../shell/layout.ts";
+import { markSlotDirty, slot } from "../shell/paint-slots.ts";
 import {
   camera as cameraStore,
   cameraApi,
@@ -75,6 +76,7 @@ import { editFrameHtml, titleBlockDimHtml } from "./edit-mode.ts";
 import { layoutDeviceTags } from "./device-tags.ts";
 import { paperTagsFor } from "../document/print-devices.ts";
 import { reattachTextEditor } from "./text-edit.ts";
+import { createDoubleTapTracker, DOUBLE_TAP_TOUCH_SLOP_PX } from "./double-tap.ts";
 export { underlayPaintKey } from "./underlay-paint-key.ts";
 export { stashUnderlayGraphic } from "./desk-underlay.ts";
 
@@ -99,7 +101,12 @@ type CalibrateSession = {
 
 const cameras = new Map<string, DeskCamera>();
 const viewportCams = new Map<string, ViewportCam>();
+/** Per Sheet: the paper point in the middle of the view, and the view it was measured in. */
+const viewCentres = new Map<string, { xIn: number; yIn: number; size: string; zoom: number }>();
 let calibrateSession: CalibrateSession | null = null;
+/** Touch double-tap into a mode. Kept across paints: the first tap may select and repaint. */
+const modeTaps = createDoubleTapTracker();
+let tapDown: { id: number; x: number; y: number } | null = null;
 
 /**
  * How much of the desk an open rail or drawer is standing on. W1's chrome
@@ -228,35 +235,35 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
               <div class="viewport-world" data-viewport-world style="transform:${viewportWorldTransform(viewportCamFor(input.sheet.id))};--plan-zoom:${viewportCamFor(input.sheet.id).zoom}">
               ${isPatchingSheet(input.sheet) ? renderPatchingTableSvg({ document: input.document, sheet: input.sheet }) : ""}
               <div class="underlay-host" data-underlay-host="true"></div>
-              ${renderDeviceLayerHtml({
+              ${slot("devices", renderDeviceLayerHtml({
                 document: input.document,
                 sheetId: input.sheet.id,
                 selectedDeviceId: input.selectedDeviceId ?? null,
                 pxPerIn: PX_PER_IN,
                 zoom: layerZoomFor(input.sheet.id),
-              })}
-              ${renderShapeLayerHtml({
+              }))}
+              ${slot("shapes", renderShapeLayerHtml({
                 sheet: input.sheet,
                 selection: input.document.selection,
                 pxPerIn: PX_PER_IN,
                 zoom: layerZoomFor(input.sheet.id),
-              })}
-              ${renderTextLayerHtml({
+              }))}
+              ${slot("text", renderTextLayerHtml({
                 sheet: input.sheet,
                 selection: input.document.selection,
                 pxPerIn: PX_PER_IN,
-              })}
-              ${renderMarkerLayerHtml({
+              }))}
+              ${slot("markers", renderMarkerLayerHtml({
                 sheet: input.sheet,
                 selection: input.document.selection,
                 pxPerIn: PX_PER_IN,
-              })}
-              ${renderResizeHandlesHtml({
+              }))}
+              ${slot("resize", renderResizeHandlesHtml({
                 document: input.document,
                 sheet: input.sheet,
                 pxPerIn: PX_PER_IN,
                 zoom: layerZoomFor(input.sheet.id),
-              })}
+              }))}
               ${renderPickOverlayHtml()}
               ${renderDrawOverlayHtml()}
               ${scaleOverlayHtml(input.sheet)}
@@ -368,6 +375,7 @@ export function viewportInchesFromClient(
  */
 export function repaintShapeLayers(sheet: Sheet, selection: PlotSelection, root: ParentNode = document): void {
   const zoom = layerZoomFor(sheet.id);
+  markSlotDirty("shapes", "text");
   const shapes = root.querySelector("[data-shape-layer]");
   if (shapes) {
     shapes.outerHTML = renderShapeLayerHtml({ sheet, selection, pxPerIn: PX_PER_IN, zoom });
@@ -378,6 +386,23 @@ export function repaintShapeLayers(sheet: Sheet, selection: PlotSelection, root:
   }
   // Text being typed rides over to the new layer instead of being thrown away.
   reattachTextEditor();
+}
+
+type DeskLive = { sheet: Sheet; document: PlotDocument | undefined };
+let currentLive: DeskLive | null = null;
+
+/**
+ * A patch paint changed the document without binding the desk again. The bound
+ * gestures read the Sheet and the document through this, so the next press
+ * hits what is on screen now.
+ */
+export function updateDeskLive(sheet: Sheet, document: PlotDocument): boolean {
+  if (!currentLive || currentLive.sheet.id !== sheet.id) {
+    return false;
+  }
+  currentLive.sheet = sheet;
+  currentLive.document = document;
+  return true;
 }
 
 export function bindDesk(input: {
@@ -414,6 +439,7 @@ export function bindDesk(input: {
   onSetShapeEnd?: (id: string, end: ShapeEnd, point: ScalePoint, policy: EditPolicy) => void;
   onEditVertex?: (id: string, op: VertexOp, policy: EditPolicy) => void;
   onDeleteShapes?: (ids: readonly string[]) => void;
+  onNudge?: (dxIn: number, dyIn: number) => void;
   onEditStart?: () => void;
   onEditCancel?: () => void;
   onEditEnd?: () => void;
@@ -461,6 +487,10 @@ export function bindDesk(input: {
     return;
   }
   const sheet = input.sheet;
+  // What the bound gestures read at event time. A patch paint (main.ts) swaps
+  // the Shape and Device layers without binding again, and moves these along.
+  const live: DeskLive = { sheet: input.sheet, document: input.document };
+  currentLive = live;
   const paperSlot = desk.querySelector<HTMLElement>(".paper-slot");
   const paper = desk.querySelector<HTMLElement>("[data-paper]");
   if (!paperSlot || !paper) {
@@ -509,19 +539,28 @@ export function bindDesk(input: {
         return;
       }
       const zoom = layerZoomFor(sheet.id);
-      const doc = input.document;
+      const doc = live.document;
       if (Math.abs(zoom - paintedZoom) > 1e-6 && doc) {
         paintedZoom = zoom;
-        repaintShapeLayers(sheet, doc.selection, desk);
-        const html = renderResizeHandlesHtml({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom });
+        repaintShapeLayers(live.sheet, doc.selection, desk);
+        const html = renderResizeHandlesHtml({ document: doc, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom });
         const resize = desk.querySelector("[data-resize-layer]");
+        markSlotDirty("resize");
         if (resize) {
           resize.outerHTML = html;
         } else if (html) {
-          desk.querySelector("[data-pick-overlay]")?.insertAdjacentHTML("beforebegin", html);
+          // Inside the resize slot, so a patch paint replaces it rather than adding a second.
+          let anchor = desk.querySelector("[data-pick-overlay]")?.previousSibling ?? null;
+          while (anchor && !(anchor.nodeType === Node.COMMENT_NODE && (anchor as Comment).data === "resize]")) {
+            anchor = anchor.previousSibling;
+          }
+          (anchor ?? desk.querySelector("[data-pick-overlay]"))?.parentNode?.insertBefore(
+            document.createRange().createContextualFragment(html),
+            anchor ?? desk.querySelector("[data-pick-overlay]"),
+          );
         }
       }
-      if (input.document) layoutDeviceTags(desk, paperTagsFor(input.document, sheet));
+      if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet));
     });
   };
 
@@ -534,7 +573,53 @@ export function bindDesk(input: {
     refreshZoomLayers();
   };
 
+  /** The middle of the part of the desk he can see, in desk pixels. */
+  const visibleCentre = () => ({
+    x: deskInset.left + (desk.clientWidth - deskInset.left - deskInset.right) / 2,
+    y: (desk.clientHeight - deskInset.bottom) / 2,
+  });
+  const visibleSize = () => `${desk.clientWidth - deskInset.left - deskInset.right}x${desk.clientHeight - deskInset.bottom}`;
+  /** Remember which paper point sits in the middle of the view, for `recentre`. */
+  const noteCentre = (): void => {
+    if (!started || !desk.isConnected || input.focus === "viewport" || desk.clientWidth <= 0) {
+      return;
+    }
+    const d = desk.getBoundingClientRect();
+    const p = paperSlot.getBoundingClientRect();
+    const c = visibleCentre();
+    const per = camera.zoom * PX_PER_IN;
+    viewCentres.set(sheet.id, { xIn: (d.left + c.x - p.left) / per, yIn: (d.top + c.y - p.top) / per, size: visibleSize(), zoom: camera.zoom });
+  };
+  /**
+   * The desk changed size under the paper (a panel, a drawer, a new paint of a
+   * narrower desk). Put the paper point that was in the middle back in the
+   * middle, at the same zoom. False when there is nothing to keep.
+   */
+  const recentre = (): boolean => {
+    const saved = viewCentres.get(sheet.id);
+    if (!saved || Math.abs(saved.zoom - camera.zoom) > 1e-9) {
+      return false;
+    }
+    sizePaper(camera.zoom);
+    if (saved.size === visibleSize()) {
+      desk.scrollLeft = camera.scrollLeft;
+      desk.scrollTop = camera.scrollTop;
+      return true;
+    }
+    const d = desk.getBoundingClientRect();
+    const p = paperSlot.getBoundingClientRect();
+    const c = visibleCentre();
+    const per = camera.zoom * PX_PER_IN;
+    desk.scrollLeft = camera.scrollLeft + (p.left + saved.xIn * per - (d.left + c.x));
+    desk.scrollTop = camera.scrollTop + (p.top + saved.yIn * per - (d.top + c.y));
+    camera = { ...camera, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop, fitted: false };
+    rememberCamera(sheet.id, camera);
+    publish();
+    return true;
+  };
+
   const publish = (): void => {
+    noteCentre();
     cameraStore.set({
       zoom: input.focus === "viewport" ? vpCam.zoom : camera.zoom,
       scrollLeft: desk.scrollLeft,
@@ -702,7 +787,7 @@ export function bindDesk(input: {
     const zoom = Math.max(byWidth, Math.min(byHeight, byWidth * 2));
     const seenW = viewW / (zoom * PX_PER_IN);
     const seenH = viewH / (zoom * PX_PER_IN);
-    const placed = (input.document?.devices ?? []).flatMap((device) =>
+    const placed = (live.document?.devices ?? []).flatMap((device) =>
       device.placement.kind === "placed" && device.placement.sheetId === sheet.id ? [device.placement] : [],
     );
     const focusX = placed.length
@@ -821,11 +906,10 @@ export function bindDesk(input: {
       if (!started) {
         return;
       }
-      // §2.8 — a drawer or a resize re-fits only if he was at Fit sheet. At an
-      // explicit zoom the sheet does not move, because he chose that zoom.
-      if (camera.fitted) {
-        fitSheet();
-      } else {
+      // Rayon: a panel opens and swaps instantly and the canvas camera does not
+      // change (feel audit 13). The zoom stays, and so does the point at the
+      // centre of what he can see. Only Ctrl+0 (Fit sheet) fits again.
+      if (!recentre()) {
         applyCamera();
       }
     },
@@ -872,6 +956,8 @@ export function bindDesk(input: {
       // last and throws away the Fit sheet the first one just worked out.
       camera = cameraFor(sheet.id);
       applyCamera();
+      // A paint that opened or closed a panel hands us a desk of another width.
+      recentre();
     }
     // Every re-render hands us a fresh, unscrolled `.desk`. His camera is back on
     // it before we start listening, so the browser pulling a freshly painted
@@ -909,7 +995,7 @@ export function bindDesk(input: {
   if (typeof document !== "undefined" && document.fonts) {
     void document.fonts.ready.then(() => {
       if (desk.isConnected) {
-        if (input.document) layoutDeviceTags(desk, paperTagsFor(input.document, sheet));
+        if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet));
       }
     });
   }
@@ -1071,7 +1157,9 @@ export function bindDesk(input: {
     if (
       event.target instanceof Element &&
       event.target.closest(
-        `${event.pointerType === "touch" ? "" : "[data-underlay], "}[data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-sheet-table], [data-marker-id], [data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .canvas-menu, [data-viewport-empty], .viewport-file-btn, ${CHROME_SURFACES}`,
+        // A finger on a Device drags that Device, never the desk under it too
+        // (feel audit 2): the Device moved by the finger and the plan panned.
+        `${event.pointerType === "touch" ? ".device-mark, " : "[data-underlay], "}[data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-sheet-table], [data-marker-id], [data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .canvas-menu, [data-viewport-empty], .viewport-file-btn, ${CHROME_SURFACES}`,
       )
     ) {
       return;
@@ -1224,6 +1312,65 @@ export function bindDesk(input: {
     true,
   );
 
+  // Rayon, draw.io, Survey: any click on empty canvas clears the pick, the grey
+  // desk off the paper included (feel audit 18). A click, not a press: a pan
+  // or a marquee that starts there travels and keeps it.
+  let clearPress: { id: number; x: number; y: number } | null = null;
+  desk.addEventListener(
+    "pointerdown",
+    (event) => {
+      clearPress = null;
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target || event.button !== 0 || spaceHeld || input.focus !== "sheet" || pinch.size > 0) return;
+      if (target.closest(`[data-viewport], [data-title-block], [data-notes-frame], [data-sheet-table], [data-sheet-view], [data-scroll-rails], .scroll-thumb, .calibrate-form, .canvas-menu, .schedule-dock, ${CHROME_SURFACES}`)) return;
+      clearPress = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    },
+    true,
+  );
+  desk.addEventListener("pointerup", (event) => {
+    const press = clearPress;
+    clearPress = null;
+    if (!press || press.id !== event.pointerId || Math.hypot(event.clientX - press.x, event.clientY - press.y) > 4) return;
+    if (live.document && live.document.selection.kind !== "none") {
+      input.onSelectItems?.([]);
+    }
+  });
+
+  // A finger gets no `dblclick`, so a double-tap enters the mode from two
+  // pointerup events, Survey's doubleTapEditEntry rule. A second finger (a
+  // pinch) breaks the pair (feel audit 15).
+  desk.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (event.pointerType !== "touch") return;
+      tapDown = pinch.size === 0 ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
+      if (pinch.size > 0) modeTaps.reset();
+    },
+    true,
+  );
+  desk.addEventListener(
+    "pointerup",
+    (event) => {
+      const down = tapDown;
+      if (event.pointerType !== "touch" || !down || down.id !== event.pointerId) return;
+      tapDown = null;
+      const target = event.target instanceof Element ? event.target : null;
+      const still = Math.hypot(event.clientX - down.x, event.clientY - down.y) <= DOUBLE_TAP_TOUCH_SLOP_PX;
+      const key = !still || !target || target.closest(`[data-text-shape], [data-sheet-view], ${CHROME_SURFACES}`)
+        ? null
+        : target.closest("[data-title-block]")
+          ? "titleBlock"
+          : (target.closest("[data-viewport]") || clickHitsViewport(desk, event.clientX, event.clientY)) && !isPatchingSheet(sheet)
+            ? "viewport"
+            : null;
+      const pair = modeTaps.register({ key, x: event.clientX, y: event.clientY, t: event.timeStamp, pointerType: "touch" });
+      if (pair.isDoubleTap && (pair.key === "viewport" || pair.key === "titleBlock") && input.focus !== pair.key) {
+        input.onFocus(pair.key);
+      }
+    },
+    true,
+  );
+
   desk.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       if (cancelDraw()) {
@@ -1329,7 +1476,9 @@ export function bindDesk(input: {
   bindUnderlay({
     root: input.root,
     desk,
-    sheet,
+    get sheet() {
+      return live.sheet;
+    },
     focus: input.focus,
     zoom: () => camera.zoom,
     onPlaceUnderlay: input.onPlaceUnderlay,
@@ -1341,7 +1490,9 @@ export function bindDesk(input: {
     pendingBlockId: input.pendingBlockId ?? null,
     onDropDevice: input.onDropDevice,
     tool: input.tool ?? "select",
-    document: input.document,
+    get document() {
+      return live.document;
+    },
     circleConstruction: input.circleConstruction ?? "radius",
     arcConstruction: input.arcConstruction ?? "3point",
     stroke: input.stroke ?? defaultStroke(),
@@ -1391,7 +1542,9 @@ export function bindDesk(input: {
       }),
       bindDeviceDrag({
         viewport,
-        selection: input.document?.selection ?? null,
+        get selection() {
+          return live.document?.selection ?? null;
+        },
         sheetId: sheet.id,
         zoom: () => camera.zoom,
         enabled: () => (input.tool ?? "select") === "select" && !input.pendingBlockId && !input.pendingMarkerNoteId,
@@ -1400,10 +1553,14 @@ export function bindDesk(input: {
       bindShapeEditing({
         viewport,
         overlay: pickOverlay,
-        sheet,
+        get sheet() {
+          return live.sheet;
+        },
         zoom: () => camera.zoom,
         tool: input.tool ?? "select",
-        document: input.document,
+        get document() {
+          return live.document;
+        },
         pendingPlacement: Boolean(input.pendingBlockId || input.pendingMarkerNoteId),
         onSelectItems: input.onSelectItems,
         onMoveShapes: input.onMoveShapes,
@@ -1413,6 +1570,7 @@ export function bindDesk(input: {
         onEditVertex: input.onEditVertex,
         onBendShape: (id, mid, policy) => input.onBendShape?.(id, mid, policy),
         onDeleteShapes: input.onDeleteShapes,
+        onNudge: input.onNudge,
         onEditStart: input.onEditStart,
         onEditCancel: input.onEditCancel,
         onEditEnd: input.onEditEnd,
@@ -1420,7 +1578,9 @@ export function bindDesk(input: {
       bindWallGestures({
         viewport,
         overlay: drawOverlay,
-        sheet,
+        get sheet() {
+          return live.sheet;
+        },
         tool: input.tool ?? "select",
         pointFrom: (event) => viewportInchesFromClient(viewport, camera.zoom, event.clientX, event.clientY),
         zoom: () => layerZoomFor(sheet.id),

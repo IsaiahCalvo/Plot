@@ -72,6 +72,7 @@ export function renderCanvasReadoutHtml(): string {
     <div class="canvas-readout" data-canvas-readout>
       <span class="readout-mode" data-status-mode ${mode === "sheet" ? "hidden" : ""}>${escapeHtml(MODE_WORD[mode])}</span>
       <span class="readout-cursor num" data-status-cursor ${facts.cursor ? "" : "hidden"}>${escapeHtml(cursorReadout(facts.cursor, facts.scaleLabel))}</span>
+      <span class="readout-pick" data-status-pick ${facts.pickNote ? "" : "hidden"}>${escapeHtml(facts.pickNote ?? "")}</span>
     </div>`;
 }
 
@@ -87,6 +88,11 @@ export function refreshStatusStrip(root: ParentNode = document): void {
   if (modeNode) {
     modeNode.textContent = MODE_WORD[mode];
     modeNode.hidden = mode === "sheet";
+  }
+  const pick = root.querySelector<HTMLElement>("[data-status-pick]");
+  if (pick) {
+    pick.textContent = facts.pickNote ?? "";
+    pick.hidden = !facts.pickNote;
   }
   const cursor = root.querySelector<HTMLElement>("[data-status-cursor]");
   if (cursor) {

@@ -1,4 +1,5 @@
 import type { PlotDocument } from "../document/model.ts";
+import { slot } from "./paint-slots.ts";
 import type { Sheet } from "../document/sheet.ts";
 import type { DeskTool } from "../sheet/draw-ui.ts";
 import { chromeState, type PhoneStop } from "./chrome-state.ts";
@@ -57,7 +58,7 @@ export function renderPhoneChipHtml(sheet: Sheet | null): string {
   const value = saveState.get();
   return `<button type="button" class="phone-chip" data-phone-stop="sheets" aria-label="Sheets">
     <b class="num">${escapeAttr(sheet?.id ?? "No Sheet")}</b>${icon("chev", 12)}
-    <span class="save-dot ${value === "unsaved" ? "is-unsaved" : "is-saved"}" aria-hidden="true"></span><span class="phone-chip-save">${SAVE_WORD[value]}</span>
+    ${slot("chip-save", `<span class="save-dot ${value === "unsaved" ? "is-unsaved" : "is-saved"}" aria-hidden="true"></span><span class="phone-chip-save">${SAVE_WORD[value]}</span>`)}
   </button>`;
 }
 

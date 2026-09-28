@@ -1,4 +1,6 @@
 import type { PlotSelection } from "../document/model.ts";
+import { devicesAt } from "./stack-pick.ts";
+import { markSlotDirty } from "../shell/paint-slots.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { PX_PER_IN } from "./camera.ts";
 
@@ -13,6 +15,7 @@ import { PX_PER_IN } from "./camera.ts";
  */
 
 const START_PX = 4;
+const TOUCH_START_PX = 10;
 
 export function bindDeviceDrag(input: {
   viewport: HTMLElement;
@@ -33,6 +36,7 @@ export function bindDeviceDrag(input: {
   };
 
   const paint = (dxIn: number, dyIn: number): void => {
+    markSlotDirty("devices");
     for (const mark of marks(press?.ids ?? [])) {
       mark.style.transform = dxIn || dyIn ? `translate(${dxIn * PX_PER_IN}px, ${dyIn * PX_PER_IN}px)` : "";
       mark.classList.toggle("is-dragging", Boolean(dxIn || dyIn));
@@ -43,7 +47,8 @@ export function bindDeviceDrag(input: {
     if (!press || event.pointerId !== press.pointerId) {
       return;
     }
-    if (!press.live && Math.hypot(event.clientX - press.x, event.clientY - press.y) < START_PX) {
+    // A finger wobbles: under the tap's 10 px it is still a tap, not a move.
+    if (!press.live && Math.hypot(event.clientX - press.x, event.clientY - press.y) < (event.pointerType === "touch" ? TOUCH_START_PX : START_PX)) {
       return;
     }
     press.live = true;
@@ -83,7 +88,15 @@ export function bindDeviceDrag(input: {
     }
   };
 
+  // A second finger makes this a pinch: the Device goes back and nothing moves.
+  const onOther = (event: PointerEvent): void => {
+    if (press && event.pointerId !== press.pointerId) {
+      onCancel();
+    }
+  };
+
   const attach = (): void => {
+    window.addEventListener("pointerdown", onOther, true);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onCancel);
@@ -91,6 +104,7 @@ export function bindDeviceDrag(input: {
   };
 
   const detach = (): void => {
+    window.removeEventListener("pointerdown", onOther, true);
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onUp);
     window.removeEventListener("pointercancel", onCancel);
@@ -107,7 +121,10 @@ export function bindDeviceDrag(input: {
       return;
     }
     const picked = input.selection ? selectedDeviceIds(input.selection) : [];
-    const ids = picked.includes(id) ? picked : [id];
+    // In a stack, the picked Device under the press is the one that moves,
+    // even when another is drawn on top of it (feel audit 10).
+    const held = picked.includes(id) || devicesAt(event.clientX, event.clientY).some((under) => picked.includes(under));
+    const ids = held ? picked : [id];
     press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, ids, live: false };
     attach();
   };

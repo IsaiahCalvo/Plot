@@ -7,6 +7,7 @@ import { renderBottomStripHtml } from "./zoom-control.ts";
 import { phonePaneTabsHtml } from "./left-panel.ts";
 import { statusFacts } from "./contracts.ts";
 import { tipAttrs } from "./tooltip.ts";
+import { slot } from "./paint-slots.ts";
 
 /**
  * Rayon's right panel, measured: 264px, always open, a 1px `#f0f0f0` line on
@@ -48,7 +49,7 @@ export function renderContextRailHtml(input: RailInput): string {
       <span class="phone-grab" aria-hidden="true"></span>
       ${phonePaneTabsHtml()}
       <div class="props-body" data-props-body>
-        ${renderSelectionSectionHtml({ document: input.document, sheet, tool: input.tool })}
+        ${slot("props", renderSelectionSectionHtml({ document: input.document, sheet, tool: input.tool }))}
       </div>
       ${renderBottomStripHtml({ scaleLabel: scale, hasUnderlay: Boolean(sheet?.viewport.underlay) })}
     </aside>`;

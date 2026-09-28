@@ -5,10 +5,12 @@ import {
   rotationDeg,
   softSnapAngleDeg,
 } from "../document/drawing-geometry.ts";
+import { markSlotDirty } from "../shell/paint-slots.ts";
 import { snapStraight } from "../document/geom.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
-import { expandGroups, pickByMarquee, selectionItems, togglePick } from "../document/select.ts";
+import { cycleStackPick, devicesAt } from "./stack-pick.ts";
+import { expandGroups, pickByMarquee, selectedDeviceIds, selectionItems, togglePick } from "../document/select.ts";
 import { deviceBox, shapeBox, type Box, type Shape, type ShapeEnd } from "../document/shapes.ts";
 import { alignGuides, guidesSvg, type GuideLine } from "./smart-guides.ts";
 import { cornerOf, resizedBox } from "./handle-drag.ts";
@@ -144,7 +146,9 @@ export function bindUnderlay(input: {
   if (input.document) {
     // Registered first, so an armed edit command owns the press before the desk's pick and drag.
     bindEditCommand({
-      root: input.root, desk: input.desk, viewport, sheet: input.sheet, document: input.document, zoom: input.zoom, tool: input.tool ?? "select",
+      root: input.root, desk: input.desk, viewport, zoom: input.zoom, tool: input.tool ?? "select",
+      get sheet() { return input.sheet; },
+      get document() { return input.document!; },
       pointFromEvent: (event) => viewportInchesFromClient(viewport, input.zoom(), event.clientX, event.clientY),
     });
   }
@@ -205,7 +209,8 @@ export function bindUnderlay(input: {
   let streaming = false;
   let eraseSwipe: ScalePoint[] | null = null;
 
-  const devices = input.document?.devices ?? [];
+  // Read at event time: a patch paint moves the document on without a rebind.
+  const liveDevices = () => input.document?.devices ?? [];
   const tool = input.tool ?? "select";
   if (isDrawTool(tool)) {
     ensureDrawSession({
@@ -268,7 +273,7 @@ export function bindUnderlay(input: {
         resolveDrawPoint({
           cursor: currentDrawSession()!.cursor!,
           sheet: input.sheet,
-          devices,
+          devices: liveDevices(),
           zoom: input.zoom(),
           shift: false,
         });
@@ -348,6 +353,7 @@ export function bindUnderlay(input: {
     const widthIn = Math.max(0.12, resizing.startW + dx * signX * 2);
     const heightIn = Math.max(0.12, resizing.startH + dy * signY * 2);
     const mark = input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(resizing.deviceId)}"]`);
+    markSlotDirty("devices", "resize");
     if (mark) {
       const cx = mark.offsetLeft + mark.offsetWidth / 2;
       const cy = mark.offsetTop + mark.offsetHeight / 2;
@@ -504,7 +510,7 @@ export function bindUnderlay(input: {
       const resolved = resolveDrawPoint({
         cursor: raw,
         sheet: input.sheet,
-        devices,
+        devices: liveDevices(),
         zoom: input.zoom(),
         shift: shiftHeld || event.shiftKey,
       });
@@ -573,13 +579,21 @@ export function bindUnderlay(input: {
     const tapped = (input.tool ?? "select") === "select" && isTouchPress(event) ? nearestDeviceMark(event.clientX, event.clientY, 22) : null;
     if (tapped?.dataset.deviceId) {
       const id = tapped.dataset.deviceId;
-      const start = { x: event.clientX, y: event.clientY, at: performance.now() };
+      const start = { x: event.clientX, y: event.clientY, at: performance.now(), pointerId: event.pointerId };
+      // A second finger makes it a pinch, and a pinch picks nothing (feel audit 15).
+      let pinched = false;
+      const onOther = (other: PointerEvent): void => {
+        if (other.pointerId !== start.pointerId) pinched = true;
+      };
       const onUp = (up: PointerEvent): void => {
+        if (up.pointerId !== start.pointerId) return;
         window.removeEventListener("pointerup", onUp, true);
-        if (Math.hypot(up.clientX - start.x, up.clientY - start.y) < 10 && performance.now() - start.at < 600) {
+        window.removeEventListener("pointerdown", onOther, true);
+        if (!pinched && Math.hypot(up.clientX - start.x, up.clientY - start.y) < 10 && performance.now() - start.at < 600) {
           input.onSelectItems?.([{ kind: "device", id }]);
         }
       };
+      window.addEventListener("pointerdown", onOther, true);
       window.addEventListener("pointerup", onUp, true);
       return;
     }
@@ -610,7 +624,29 @@ export function bindUnderlay(input: {
     if (deviceHit instanceof HTMLElement && deviceHit.dataset.deviceId) {
       event.preventDefault();
       event.stopPropagation();
-      input.onSelectItems?.([{ kind: "device", id: deviceHit.dataset.deviceId }]);
+      // A picked Device anywhere in the stack under the press keeps the pick, so
+      // one reached by cycling can be dragged. A click that does not travel
+      // then cycles (feel audit 10).
+      const stack = devicesAt(event.clientX, event.clientY);
+      const picked = input.document ? selectedDeviceIds(input.document.selection) : [];
+      const held = stack.find((id) => picked.includes(id)) ?? null;
+      const id = held ?? deviceHit.dataset.deviceId;
+      if (!held) {
+        input.onSelectItems?.([{ kind: "device", id }]);
+      }
+      const press = { x: event.clientX, y: event.clientY, pointerId: event.pointerId, altKey: event.altKey };
+      const onUp = (up: PointerEvent): void => {
+        if (up.pointerId !== press.pointerId) return;
+        window.removeEventListener("pointerup", onUp, true);
+        if (Math.hypot(up.clientX - press.x, up.clientY - press.y) > 3) return;
+        const next = cycleStackPick({ x: press.x, y: press.y, altKey: press.altKey, current: id, stack });
+        if (next) {
+          input.onSelectItems?.([{ kind: "device", id: next }]);
+        } else if (held && picked.length > 1) {
+          input.onSelectItems?.([{ kind: "device", id }]);
+        }
+      };
+      window.addEventListener("pointerup", onUp, true);
       return;
     }
     if (input.desk.classList.contains("space-pan") || input.desk.classList.contains("is-panning")) {
@@ -695,6 +731,7 @@ export function bindUnderlay(input: {
         handle.setAttribute("cx", String(point.xIn * PX_PER_IN));
         handle.setAttribute("cy", String(point.yIn * PX_PER_IN));
       }
+      markSlotDirty("shapes", "resize");
       const shape = input.sheet.shapes.find((item) => item.id === liveBend.shapeId);
       const group = input.desk.querySelector(`[data-shape-id="${CSS.escape(liveBend.shapeId)}"]`);
       if (shape && group && (shape.geom.kind === "line" || shape.geom.kind === "arrow")) {
@@ -716,7 +753,7 @@ export function bindUnderlay(input: {
       resolveDrawPoint({
         cursor: pointFromEvent(event),
         sheet: input.sheet,
-        devices,
+        devices: liveDevices(),
         zoom: input.zoom(),
         shift: shiftHeld || event.shiftKey,
       });
@@ -800,7 +837,7 @@ export function bindUnderlay(input: {
     input.onNudgeUnderlay?.(liveX, liveY);
   };
   viewport.addEventListener("pointerup", (event) => endNudge(event));
-  textTaps.sheet = input.sheet;
+  textTaps.sheetOf = () => input.sheet;
   textTaps.tool = tool;
   installTextTaps();
   viewport.addEventListener("pointercancel", (event) => endNudge(event));
@@ -924,13 +961,23 @@ export function bindDrawGestures(input: {
     input.onReleaseTool?.();
   };
 
+  // A second finger turns the gesture into a pinch: whatever this one started
+  // is put back, and no pick or move is written (feel audit 15).
+  const onOther = (event: PointerEvent): void => {
+    if (active !== null && event.pointerId !== active) {
+      abandon();
+    }
+  };
+
   const attach = (): void => {
+    window.addEventListener("pointerdown", onOther, true);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", finish);
     window.addEventListener("pointercancel", abandon);
   };
 
   const detach = (): void => {
+    window.removeEventListener("pointerdown", onOther, true);
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", finish);
     window.removeEventListener("pointercancel", abandon);
@@ -1056,6 +1103,8 @@ export function bindShapeEditing(input: {
   onBendShape?: (id: string, mid: ScalePoint | null, policy: EditPolicy) => void;
   onEditVertex?: (id: string, op: VertexOp, policy: EditPolicy) => void;
   onDeleteShapes?: (ids: readonly string[]) => void;
+  /** An arrow key with a pick: move every picked Shape and Device by this much. */
+  onNudge?: (dxIn: number, dyIn: number) => void;
   /**
    * Spec 5.4 gives `Esc` an in-flight marquee to cancel, and a drag deserves the
    * same. Live frames are written to the document rather than transformed on
@@ -1071,8 +1120,9 @@ export function bindShapeEditing(input: {
   if ((input.tool ?? "select") !== "select") {
     return () => {};
   }
-  const devices = input.document?.devices ?? [];
-  const groups = input.document?.groups ?? [];
+  // Read at event time: a patch paint moves the document on without a rebind.
+  const liveDevices = () => input.document?.devices ?? [];
+  const liveGroups = () => input.document?.groups ?? [];
   let drag: EditDrag | null = null;
   let pointerId: number | null = null;
 
@@ -1092,7 +1142,7 @@ export function bindShapeEditing(input: {
     viewportInchesFromClient(input.viewport, input.zoom(), event.clientX, event.clientY);
 
   const snapped = (event: PointerEvent): ScalePoint =>
-    resolveDrawPoint({ cursor: pointFrom(event), sheet: input.sheet, devices, zoom: input.zoom(), shift: event.shiftKey }).point;
+    resolveDrawPoint({ cursor: pointFrom(event), sheet: input.sheet, devices: liveDevices(), zoom: input.zoom(), shift: event.shiftKey }).point;
 
   /**
    * The middle of a hollow Shape, picked in geometry rather than by the DOM: the
@@ -1126,7 +1176,7 @@ export function bindShapeEditing(input: {
       anchor: state.anchor,
       shiftKey: event.shiftKey,
       sheet: input.sheet,
-      devices,
+      devices: liveDevices(),
       zoom: screenScale(),
     });
 
@@ -1139,7 +1189,7 @@ export function bindShapeEditing(input: {
       anchor: null,
       shiftKey: false,
       sheet: input.sheet,
-      devices,
+      devices: liveDevices(),
       zoom: screenScale(),
       axis: false,
     });
@@ -1239,7 +1289,7 @@ export function bindShapeEditing(input: {
       markPrehighlight(input.viewport, null);
       return;
     }
-    const would = pickByMarquee({ sheet: input.sheet, devices, groups, x0: start.xIn, y0: start.yIn, x1: current.xIn, y1: current.yIn });
+    const would = pickByMarquee({ sheet: input.sheet, devices: liveDevices(), groups: liveGroups(), x0: start.xIn, y0: start.yIn, x1: current.xIn, y1: current.yIn });
     markPrehighlight(input.viewport, would.items);
   };
 
@@ -1262,7 +1312,7 @@ export function bindShapeEditing(input: {
     const shapes = input.sheet.shapes
       .filter((shape) => !moving.has(shape.id) && !isLayerHidden(input.sheet.layerStates, shape.layerId))
       .map((shape) => shapeBox(shape));
-    const placed = devices
+    const placed = liveDevices()
       .map((device) => device.placement)
       .filter((placement) => placement.kind === "placed" && placement.sheetId === input.sheet.id)
       .map((placement) => deviceBox(placement as { xIn: number; yIn: number; widthIn: number; heightIn: number }));
@@ -1392,8 +1442,8 @@ export function bindShapeEditing(input: {
       }
       const picked = pickByMarquee({
         sheet: input.sheet,
-        devices,
-        groups,
+        devices: liveDevices(),
+        groups: liveGroups(),
         existing: selected(),
         modifiers: { shiftKey: state.shiftKey, altKey: state.altKey },
         x0: state.start.xIn,
@@ -1463,13 +1513,23 @@ export function bindShapeEditing(input: {
     }
   };
 
+  // A second finger turns the gesture into a pinch: whatever this one started
+  // is put back, and no pick or move is written (feel audit 15).
+  const onOther = (event: PointerEvent): void => {
+    if (drag && pointerId !== null && event.pointerId !== pointerId) {
+      abandon();
+    }
+  };
+
   const attach = (): void => {
+    window.addEventListener("pointerdown", onOther, true);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", finish);
     window.addEventListener("pointercancel", abandon);
   };
 
   const detach = (): void => {
+    window.removeEventListener("pointerdown", onOther, true);
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", finish);
     window.removeEventListener("pointercancel", abandon);
@@ -1566,10 +1626,11 @@ export function bindShapeEditing(input: {
       if (!event.shiftKey && drag) {
         // Under a live drag only the Shape layers repaint, so the Device frame
         // from the last pick would ride along until release. Drop it now.
+        markSlotDirty("devices", "resize");
         input.viewport.querySelectorAll(".device-mark.is-selected").forEach((mark) => mark.classList.remove("is-selected"));
         input.viewport.querySelector("[data-resize-layer]")?.replaceChildren();
       }
-      input.onSelectItems?.(expandGroups(groups.filter((group) => group.sheetId === input.sheet.id), next));
+      input.onSelectItems?.(expandGroups(liveGroups().filter((group) => group.sheetId === input.sheet.id), next));
       event.preventDefault();
       event.stopPropagation();
       return;
@@ -1626,14 +1687,21 @@ export function bindShapeEditing(input: {
       abandon();
       return;
     }
-    const ids = shapeIdsSelected();
-    if (ids.length === 0) {
+    // Rayon, draw.io, Visio: with a pick, the arrows nudge it (Shift for a
+    // bigger step), Shapes and Devices alike. With nothing picked they pan.
+    const delta = nudgeDelta(event.key, event);
+    if (delta && !event.altKey && selected().some((item) => item.kind === "shape" || item.kind === "device")) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (input.onNudge) {
+        input.onNudge(delta.dxIn, delta.dyIn);
+      } else if (shapeIdsSelected().length > 0) {
+        input.onMoveShapes?.(shapeIdsSelected(), delta.dxIn, delta.dyIn, "normal");
+      }
       return;
     }
-    const delta = nudgeDelta(event.key, event);
-    if (delta) {
-      event.preventDefault();
-      input.onMoveShapes?.(ids, delta.dxIn, delta.dyIn, "normal");
+    const ids = shapeIdsSelected();
+    if (ids.length === 0) {
       return;
     }
     const picked = pickedVertex();
@@ -1669,8 +1737,8 @@ export function bindShapeEditing(input: {
  * fires. The listeners sit on `window` once, so a repaint between the two taps
  * (the first one selects) cannot drop the pair.
  */
-const textTaps: { sheet: Sheet | null; tool: DeskTool; tracker: DoubleTapTracker; down: { x: number; y: number; id: number } | null; installed: boolean } = {
-  sheet: null,
+const textTaps: { sheetOf: () => Sheet | null; tool: DeskTool; tracker: DoubleTapTracker; down: { x: number; y: number; id: number } | null; installed: boolean } = {
+  sheetOf: () => null,
   tool: "select",
   tracker: createDoubleTapTracker(),
   down: null,
@@ -1678,7 +1746,7 @@ const textTaps: { sheet: Sheet | null; tool: DeskTool; tracker: DoubleTapTracker
 };
 
 function textShapeAt(clientX: number, clientY: number): string | null {
-  const sheet = textTaps.sheet;
+  const sheet = textTaps.sheetOf();
   if (!sheet || typeof document.elementsFromPoint !== "function") return null;
   for (const node of document.elementsFromPoint(clientX, clientY)) {
     if (node.closest("[data-text-editor]")) return null;

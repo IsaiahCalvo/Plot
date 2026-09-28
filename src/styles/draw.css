@@ -28,6 +28,8 @@
 .device-mark {
   position: absolute;
   pointer-events: auto;
+  /* A finger on a Device drags it; the desk does not pan under it. */
+  touch-action: none;
   display: grid;
   place-items: center;
   padding: 0;
