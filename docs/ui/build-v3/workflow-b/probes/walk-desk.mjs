@@ -40,9 +40,9 @@ log("after find Enter", await picked());
 await shot(page, "d4-find-landed");
 
 // Full width.
-await page.click("[data-schedule-wide]"); await wait(page, 300);
-log("card width wide", await page.evaluate(() => Math.round(document.querySelector(".schedule-card").getBoundingClientRect().width)));
 await page.locator('[data-open-schedule="patching"]').click(); await wait(page, 1200);
+await page.click("[data-schedule-wide]"); await wait(page, 300);
+log("card width wide", await page.evaluate(() => { const g = document.querySelector(".sc-grid .jss_content") ?? document.querySelector(".sc-wrap"); return { card: Math.round(document.querySelector(".schedule-card").getBoundingClientRect().width), scrollW: g?.scrollWidth, clientW: g?.clientWidth }; }));
 await shot(page, "d5-patching-wide");
 await page.click("[data-schedule-wide]"); await wait(page, 200);
 

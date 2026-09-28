@@ -93,7 +93,7 @@ import { mountScheduleGrid, refreshScheduleGrid, stashScheduleGrid, type GridHan
 import { openImportReview, reviewBlockOptions } from "./sheet/import-review.ts";
 import { installFind } from "./sheet/find-ui.ts";
 import type { FindHit } from "./sheet/find-search.ts";
-import { installDeviceCard, showNoteCard, withoutPhoneSchedule } from "./sheet/device-card.ts";
+import { installDeviceCard, isPhone, showNoteCard, withoutPhoneSchedule } from "./sheet/device-card.ts";
 import { installPatchingJump, revealDevice } from "./sheet/schedule-link.ts";
 import { linkScheduleRow } from "./sheet/schedule-grid.ts";
 import { zoomToSelection } from "./sheet/edit-clipboard.ts";
@@ -2196,7 +2196,13 @@ function showDevice(deviceId: string, zoom = false): void {
   state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: [{ kind: "device", id: deviceId }] } });
   syncSelectedDevice();
   render();
-  window.setTimeout(() => (zoom ? zoomToSelection() : revealDevice(deviceId)), moved ? 260 : 0);
+  // On the phone the plan sits at Fit with 10 px tags: a found Device is
+  // zoomed to, then nudged clear of the card that rises for it.
+  const close = zoom || isPhone();
+  window.setTimeout(() => {
+    if (close) zoomToSelection();
+    window.setTimeout(() => revealDevice(deviceId), close ? 60 : 0);
+  }, moved ? 260 : 0);
 }
 
 function goToFindHit(hit: FindHit): void {

@@ -64,16 +64,16 @@ const DOOR_COLUMNS: readonly GridColumn[] = [
   { key: "description", title: "Description", readOnly: false, width: 152 },
 ];
 
-/** 1250px in all: the full-width card shows every column at 1440 (workflow audit 13). */
+/** 1258px in all: the full-width card shows every column at 1440 (workflow audit 13). */
 const PATCHING_COLUMNS: readonly GridColumn[] = [
   { ...TAG, width: 80 },
   { key: "description", title: "Description", readOnly: false, width: 128 },
-  { ...SHEET, width: 60 },
+  { ...SHEET, width: 64 },
   { ...LOCATION, width: 108 },
   { key: "switch", title: "Switch", readOnly: false, width: 96 },
   { key: "switchPort", title: "Switch port", readOnly: false, width: 100 },
   { key: "patchPanelPort", title: "Patch-panel port", readOnly: false, width: 128 },
-  { key: "vlan", title: "VLAN", readOnly: false, width: 60 },
+  { key: "vlan", title: "VLAN", readOnly: false, width: 64 },
   { key: "ip", title: "IP", readOnly: false, width: 100 },
   { key: "subnetMask", title: "Subnet mask", readOnly: false, width: 108 },
   { key: "gateway", title: "Gateway", readOnly: false, width: 100 },
