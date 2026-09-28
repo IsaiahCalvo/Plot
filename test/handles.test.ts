@@ -39,7 +39,7 @@ function rect(xIn: number, yIn: number, widthIn: number, heightIn: number, id = 
 describe("handle sizing", () => {
   it("holds spec screen size at Fit sheet, 100% and 400%", () => {
     for (const zoom of [0.25, 1, 4]) {
-      expect(handleScreenSize(HANDLE_PX, zoom)).toBeCloseTo(7, 6);
+      expect(handleScreenSize(HANDLE_PX, zoom)).toBeCloseTo(8, 6);
       expect(handleScreenSize(EDGE_BAR_PX.length, zoom)).toBeCloseTo(24, 6);
       expect(handleScreenSize(EDGE_BAR_PX.thickness, zoom)).toBeCloseTo(6, 6);
       expect(handleScreenSize(ROTATE_R_PX, zoom) * 2).toBeCloseTo(11, 6);
@@ -69,14 +69,19 @@ describe("which handles a Shape gets", () => {
     expect(handleModeFor(shape)).toBe("ends");
   });
 
-  it("gives a roomy rectangle four corners, four edge bars and a rotate arm", () => {
+  it("gives a roomy rectangle Rayon's four corners and a turn zone off each one", () => {
     const shape = rect(1, 1, 4, 3);
-    const handles = boxHandles({ box: shapeBox(shape), zoom: 1 });
-    expect(handles.map((handle) => handle.id)).toEqual(["tl", "tr", "br", "bl", "mt", "mb", "ml", "mr", "mtr"]);
-    const rotate = handles.at(-1)!;
-    expect(rotate.shape).toBe("rotate");
-    expect(rotate.yIn).toBeLessThan(1);
-    expect(rotate.xIn).toBeCloseTo(3, 6);
+    const box = shapeBox(shape);
+    const handles = boxHandles({ box, zoom: 1 });
+    expect(handles.map((handle) => handle.id)).toEqual(["mtr", "mtr", "mtr", "mtr", "tl", "tr", "br", "bl"]);
+    const zones = handles.filter((handle) => handle.shape === "rotate");
+    // Every zone sits outside the box, so a press on the body is never a turn.
+    for (const zone of zones) {
+      const inside =
+        zone.xIn > box.xIn && zone.xIn < box.xIn + box.widthIn && zone.yIn > box.yIn && zone.yIn < box.yIn + box.heightIn;
+      expect(inside).toBe(false);
+    }
+    expect(handles.some((handle) => handle.shape === "bar-h" || handle.shape === "bar-v")).toBe(false);
   });
 
   it("culls to corners, then to one grabber, as the box shrinks on screen", () => {
@@ -103,7 +108,7 @@ describe("which handles a Shape gets", () => {
       stroke: defaultStroke(),
     };
     const handles = handlesForShape({ shape: cloud, box: shapeBox(cloud), zoom: 1 });
-    expect(handles.length).toBe(9);
+    expect(handles.filter((handle) => handle.shape === "square")).toHaveLength(4);
   });
 
   it("knows an edge bar drives one axis and a corner drives both", () => {
@@ -203,7 +208,7 @@ describe("a hollow closed Shape has a fill you can click", () => {
 });
 
 describe("a selected Device gets four corner handles", () => {
-  it("emits 7 screen-px corners at Fit sheet, 100% and 400%", () => {
+  it("emits 8 screen-px corners at Fit sheet, 100% and 400%", () => {
     let document = applyAction({
       document: createProject({ name: "Handle Job" }),
       action: { type: "createSheet", section: "B", name: "Sheet B1", buildingFloor: 1 },
@@ -229,7 +234,7 @@ describe("a selected Device gets four corner handles", () => {
       expect(html.match(/data-handle="/g) ?? []).toHaveLength(4);
       expect(html).toContain('data-handle="tl"');
       expect(html).toContain('data-resize-handle="nw"');
-      const width = html.match(/width="([^"]+)"/);
+      const width = html.match(/class="handle handle-square"[^>]*\swidth="([^"]+)"/);
       expect(Number(width?.[1]) * zoom).toBeCloseTo(HANDLE_PX, 5);
     }
   });

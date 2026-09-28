@@ -66,6 +66,7 @@ import { isPatchingSheet } from "../document/patching.ts";
 import { paperSvg, titleBlockEditFields, titleStripHtml, viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
 import { titleBlockCameraPolicy } from "./title-block-camera.ts";
+import { layoutDeviceTags } from "./device-tags.ts";
 export { underlayPaintKey } from "./underlay-paint-key.ts";
 export { stashUnderlayGraphic } from "./desk-underlay.ts";
 
@@ -130,6 +131,31 @@ export function rememberViewportCam(sheetId: string, cam: ViewportCam): void {
   viewportCams.set(sheetId, cam);
 }
 
+/**
+ * How many screen pixels one paper pixel inside the Viewport paints as: the
+ * sheet camera times the plan camera. Handles, pills and hairline floors are
+ * screen sizes, so they are built against this, not the sheet zoom alone.
+ */
+export function layerZoomFor(sheetId: string): number {
+  return cameraFor(sheetId).zoom * viewportCamFor(sheetId).zoom;
+}
+
+/**
+ * The Underlay tone. DESIGN.md: Underlay Grey #7B8290 at 55%, so the plan sits
+ * behind Isaiah's Devices the way an xref fade does in CAD. A colour matrix maps
+ * each pixel's darkness onto that grey over white; white stays white.
+ */
+const UNDERLAY_TONE_MATRIX = [
+  "0.0605 0.2036 0.0206 0 0.7153",
+  "0.0573 0.1928 0.0195 0 0.7304",
+  "0.0509 0.1712 0.0173 0 0.7606",
+  "0 0 0 1 0",
+].join(" ");
+
+function underlayToneDefsHtml(): string {
+  return `<svg class="underlay-tone-defs" width="0" height="0" aria-hidden="true" focusable="false"><filter id="underlay-tone" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${UNDERLAY_TONE_MATRIX}" /></filter></svg>`;
+}
+
 export type DeskRenderInput = {
   document: PlotDocument;
   sheet: Sheet | null;
@@ -192,7 +218,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
             <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(input.sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(input.sheet) ? "is-patching" : ""}" data-viewport="true" style="left:${view.x * PX_PER_IN}px;top:${view.y * PX_PER_IN}px;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px">
               ${viewportEmptyHtml(input)}
               ${input.focus === "viewport" ? `<p class="viewport-mode-hud">Viewport · Esc leaves</p>` : ""}
-              <div class="viewport-world" data-viewport-world style="transform:${viewportWorldTransform(viewportCamFor(input.sheet.id))}">
+              <div class="viewport-world" data-viewport-world style="transform:${viewportWorldTransform(viewportCamFor(input.sheet.id))};--plan-zoom:${viewportCamFor(input.sheet.id).zoom}">
               ${isPatchingSheet(input.sheet) ? renderPatchingTableSvg({ document: input.document, sheet: input.sheet }) : ""}
               <div class="underlay-host" data-underlay-host="true"></div>
               ${renderDeviceLayerHtml({
@@ -200,13 +226,13 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
                 sheetId: input.sheet.id,
                 selectedDeviceId: input.selectedDeviceId ?? null,
                 pxPerIn: PX_PER_IN,
-                zoom: cameraFor(input.sheet.id).zoom,
+                zoom: layerZoomFor(input.sheet.id),
               })}
               ${renderShapeLayerHtml({
                 sheet: input.sheet,
                 selection: input.document.selection,
                 pxPerIn: PX_PER_IN,
-                zoom: cameraFor(input.sheet.id).zoom,
+                zoom: layerZoomFor(input.sheet.id),
               })}
               ${renderTextLayerHtml({
                 sheet: input.sheet,
@@ -222,7 +248,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
                 document: input.document,
                 sheet: input.sheet,
                 pxPerIn: PX_PER_IN,
-                zoom: cameraFor(input.sheet.id).zoom,
+                zoom: layerZoomFor(input.sheet.id),
               })}
               ${renderPickOverlayHtml()}
               ${renderDrawOverlayHtml()}
@@ -262,6 +288,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
     <!-- §7.2 — the rails live outside the scroller so they hold still while the
          content moves under them. bindScrollbars fills this. -->
     <div class="scroll-rails" data-scroll-rails="true" aria-hidden="true"></div>
+    ${underlayToneDefsHtml()}
     ${calibrateCardHtml(input.sheet)}
     </div>`;
 }
@@ -331,7 +358,7 @@ export function viewportInchesFromClient(
  * shows the drag without touching anything a pointer is holding. §8.
  */
 export function repaintShapeLayers(sheet: Sheet, selection: PlotSelection, root: ParentNode = document): void {
-  const zoom = cameraFor(sheet.id).zoom;
+  const zoom = layerZoomFor(sheet.id);
   const shapes = root.querySelector("[data-shape-layer]");
   if (shapes) {
     shapes.outerHTML = renderShapeLayerHtml({ sheet, selection, pxPerIn: PX_PER_IN, zoom });
@@ -458,11 +485,46 @@ export function bindDesk(input: {
     bars?.show();
   };
 
+  /**
+   * Handles, pills, hairline floors and Device tags are screen sizes, built for
+   * one zoom. After the camera moves they are rebuilt for the new zoom, once per
+   * frame, so a handle is 8 px at Fit sheet and at 800%.
+   */
+  let zoomLayersFrame = 0;
+  let paintedZoom = layerZoomFor(sheet.id);
+  const refreshZoomLayers = (): void => {
+    if (zoomLayersFrame || typeof requestAnimationFrame !== "function") {
+      return;
+    }
+    zoomLayersFrame = requestAnimationFrame(() => {
+      zoomLayersFrame = 0;
+      if (!desk.isConnected) {
+        return;
+      }
+      const zoom = layerZoomFor(sheet.id);
+      const doc = input.document;
+      if (Math.abs(zoom - paintedZoom) > 1e-6 && doc) {
+        paintedZoom = zoom;
+        repaintShapeLayers(sheet, doc.selection, desk);
+        const html = renderResizeHandlesHtml({ document: doc, sheet, pxPerIn: PX_PER_IN, zoom });
+        const resize = desk.querySelector("[data-resize-layer]");
+        if (resize) {
+          resize.outerHTML = html;
+        } else if (html) {
+          desk.querySelector("[data-pick-overlay]")?.insertAdjacentHTML("beforebegin", html);
+        }
+      }
+      layoutDeviceTags(desk);
+    });
+  };
+
   const applyViewportWorld = (): void => {
     rememberViewportCam(sheet.id, vpCam);
     if (worldEl) {
       worldEl.style.transform = viewportWorldTransform(vpCam);
+      worldEl.style.setProperty("--plan-zoom", String(vpCam.zoom));
     }
+    refreshZoomLayers();
   };
 
   const publish = (): void => {
@@ -481,6 +543,7 @@ export function bindDesk(input: {
     paperSlot.style.width = `${sheet.template.paper.widthIn * PX_PER_IN * zoom}px`;
     paperSlot.style.height = `${sheet.template.paper.heightIn * PX_PER_IN * zoom}px`;
     desk.style.setProperty("--desk-zoom", String(zoom));
+    refreshZoomLayers();
   };
 
   const applyCamera = (): void => {
@@ -756,6 +819,14 @@ export function bindDesk(input: {
   // waiting a frame here shows the paper in the corner for that frame and, worse,
   // hands the second half of a double-click a desk that has moved under it.
   startCamera();
+  // Tag widths are measured in Geist; measure again once the font has landed.
+  if (typeof document !== "undefined" && document.fonts) {
+    void document.fonts.ready.then(() => {
+      if (desk.isConnected) {
+        layoutDeviceTags(desk);
+      }
+    });
+  }
 
   // §2.8 — a rail or a drawer opening or closing changes how much desk he can
   // see. Fit sheet fits the smaller box; an explicit zoom is left alone, because

@@ -1,0 +1,148 @@
+import type { Point } from "../document/geom.ts";
+import type { SnapHit } from "../document/snap.ts";
+import { formatFeetInches, PX_PER_IN } from "./camera.ts";
+
+/**
+ * Rayon's on-canvas feedback, measured in docs/research/rayon-live-study.md
+ * section 6: blue crosshairs on the draft ends, blue length and angle pills
+ * along the segment, violet snap glyphs. Everything here is interface, not
+ * drawing: sizes are screen pixels turned into the paper's user units, so the
+ * camera paints them the same size at every zoom. Colours live in draw.css.
+ */
+
+const FLOOR_ZOOM = 0.02;
+
+/** A screen-pixel length in the overlay's user units (inch * 96). */
+export function px(screenPx: number, zoom: number): number {
+  return screenPx / Math.max(zoom, FLOOR_ZOOM);
+}
+
+function at(point: Point): { x: number; y: number } {
+  return { x: point.xIn * PX_PER_IN, y: point.yIn * PX_PER_IN };
+}
+
+function n(value: number): string {
+  return Number.isFinite(value) ? String(Math.round(value * 1000) / 1000) : "0";
+}
+
+/** The small blue `+` Rayon puts on the start point and under the cursor. */
+export function crossSvg(point: Point, zoom: number, armPx = 6): string {
+  const { x, y } = at(point);
+  const arm = px(armPx, zoom);
+  const w = px(1, zoom);
+  return `<path class="draft-cross" stroke-width="${n(w)}" d="M${n(x - arm)} ${n(y)} H${n(x + arm)} M${n(x)} ${n(y - arm)} V${n(y + arm)}" />`;
+}
+
+/**
+ * The snap glyph, about 10 screen px, drawn as an outline. Rayon's legend:
+ * endpoint square, midpoint triangle, centre circled X, intersection X,
+ * perpendicular foot, nearest hourglass.
+ */
+export function snapGlyphSvg(hit: SnapHit, zoom: number): string {
+  const { x, y } = at(hit.point);
+  const r = px(5, zoom);
+  const w = n(px(1.25, zoom));
+  const own = `class="snap-glyph" data-snap-kind="${hit.kind}" stroke-width="${w}"`;
+  if (hit.kind === "endpoint") {
+    return `<rect ${own} x="${n(x - r)}" y="${n(y - r)}" width="${n(r * 2)}" height="${n(r * 2)}" />`;
+  }
+  if (hit.kind === "midpoint") {
+    const h = r * 1.15;
+    return `<path ${own} d="M${n(x)} ${n(y - h)} L${n(x + h)} ${n(y + h * 0.75)} L${n(x - h)} ${n(y + h * 0.75)} Z" />`;
+  }
+  if (hit.kind === "center") {
+    const k = r * 0.62;
+    return `<g ${own}><circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" /><path d="M${n(x - k)} ${n(y - k)} L${n(x + k)} ${n(y + k)} M${n(x + k)} ${n(y - k)} L${n(x - k)} ${n(y + k)}" /></g>`;
+  }
+  if (hit.kind === "intersection") {
+    return `<path ${own} d="M${n(x - r)} ${n(y - r)} L${n(x + r)} ${n(y + r)} M${n(x + r)} ${n(y - r)} L${n(x - r)} ${n(y + r)}" />`;
+  }
+  if (hit.kind === "perpendicular") {
+    return `<path ${own} d="M${n(x - r)} ${n(y - r)} V${n(y + r)} H${n(x + r)} M${n(x - r)} ${n(y)} H${n(x)} V${n(y + r)}" />`;
+  }
+  return `<path ${own} d="M${n(x - r)} ${n(y - r)} H${n(x + r)} L${n(x - r)} ${n(y + r)} H${n(x + r)} Z" />`;
+}
+
+/** Degrees, counter-clockwise from east with y up, the way a drafter reads it. */
+export function bearingDeg(a: Point, b: Point): number {
+  const deg = (Math.atan2(-(b.yIn - a.yIn), b.xIn - a.xIn) * 180) / Math.PI;
+  return (deg + 360) % 360;
+}
+
+export function formatAngle(deg: number): string {
+  const tenth = Math.round(deg * 10) / 10;
+  return `${tenth % 1 === 0 ? tenth.toFixed(0) : tenth.toFixed(1)}°`;
+}
+
+/**
+ * A length on the paper, said the way the sheet measures it: feet and inches
+ * once the Underlay has a Drawing Scale, paper inches until then.
+ */
+export function formatLength(paperIn: number, paperInPerWorldIn: number | null): string {
+  if (paperInPerWorldIn && paperInPerWorldIn > 0) {
+    return formatFeetInches(paperIn / paperInPerWorldIn);
+  }
+  return `${paperIn.toFixed(2)}"`;
+}
+
+/**
+ * One blue pill, centred on `centre`, turned to `turnDeg` (screen degrees, y
+ * down) but never upside down. White 10.5 px text, 16 px tall.
+ */
+export function pillSvg(centre: { x: number; y: number }, text: string, turnDeg: number, zoom: number): string {
+  let turn = turnDeg;
+  if (turn > 90) {
+    turn -= 180;
+  } else if (turn < -90) {
+    turn += 180;
+  }
+  const h = px(16, zoom);
+  const w = px(Math.max(28, text.length * 6.2 + 14), zoom);
+  const font = px(10.5, zoom);
+  return `<g class="draft-pill" transform="translate(${n(centre.x)} ${n(centre.y)}) rotate(${n(turn)})"><rect x="${n(-w / 2)}" y="${n(-h / 2)}" width="${n(w)}" height="${n(h)}" rx="${n(h / 2)}" /><text x="0" y="${n(font * 0.36)}" font-size="${n(font)}" text-anchor="middle">${text}</text></g>`;
+}
+
+/**
+ * Rayon's segment readout: the length pill at the middle, pushed off to one
+ * side, and the angle pill beside the start point on the other side.
+ */
+export function segmentPillsSvg(a: Point, b: Point, zoom: number, scale: number | null): string {
+  const lengthIn = Math.hypot(b.xIn - a.xIn, b.yIn - a.yIn);
+  if (lengthIn * PX_PER_IN * Math.max(zoom, FLOOR_ZOOM) < 6) {
+    return "";
+  }
+  const A = at(a);
+  const B = at(b);
+  const turn = (Math.atan2(B.y - A.y, B.x - A.x) * 180) / Math.PI;
+  const ux = (B.x - A.x) / (lengthIn * PX_PER_IN);
+  const uy = (B.y - A.y) / (lengthIn * PX_PER_IN);
+  // The normal that points up the screen, so the length reads above the line.
+  let nx = uy;
+  let ny = -ux;
+  if (ny > 0 || (ny === 0 && nx < 0)) {
+    nx = -nx;
+    ny = -ny;
+  }
+  const off = px(14, zoom);
+  const mid = { x: (A.x + B.x) / 2 + nx * off, y: (A.y + B.y) / 2 + ny * off };
+  const back = px(22, zoom);
+  const angleAt = { x: A.x - ux * back - nx * off, y: A.y - uy * back - ny * off };
+  return (
+    pillSvg(mid, formatLength(lengthIn, scale), turn, zoom) + pillSvg(angleAt, formatAngle(bearingDeg(a, b)), 0, zoom)
+  );
+}
+
+/** Rectangle readout: width under the bottom edge, height beside the left edge. */
+export function boxPillsSvg(a: Point, b: Point, zoom: number, scale: number | null): string {
+  const x0 = Math.min(a.xIn, b.xIn) * PX_PER_IN;
+  const x1 = Math.max(a.xIn, b.xIn) * PX_PER_IN;
+  const y0 = Math.min(a.yIn, b.yIn) * PX_PER_IN;
+  const y1 = Math.max(a.yIn, b.yIn) * PX_PER_IN;
+  const off = px(14, zoom);
+  const wIn = (x1 - x0) / PX_PER_IN;
+  const hIn = (y1 - y0) / PX_PER_IN;
+  const floor = 6 / PX_PER_IN / Math.max(zoom, FLOOR_ZOOM);
+  const width = wIn > floor ? pillSvg({ x: (x0 + x1) / 2, y: y1 + off }, formatLength(wIn, scale), 0, zoom) : "";
+  const height = hIn > floor ? pillSvg({ x: x0 - off, y: (y0 + y1) / 2 }, formatLength(hIn, scale), -90, zoom) : "";
+  return width + height;
+}

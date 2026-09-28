@@ -280,6 +280,8 @@
   z-index: 1;
 }
 
+/* DESIGN.md: the Underlay draws in Underlay Grey at 55% so the Devices and
+   Shapes read in front of it. The filter lives in desk.ts. */
 .underlay-graphic {
   position: absolute;
   display: block;
@@ -287,6 +289,15 @@
   pointer-events: auto;
   user-select: none;
   cursor: grab;
+  filter: url(#underlay-tone);
+}
+
+.underlay-tone-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .underlay-graphic.is-nudging {
