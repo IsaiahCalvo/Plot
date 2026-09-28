@@ -31,7 +31,7 @@ import { parseTypedLength } from "./canvas-feedback.ts";
 import { bindDeviceDrag } from "./device-drag.ts";
 import { calibrate, clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
-import { bindDrawGestures, bindShapeEditing, bindUnderlay, commitModifyNumber, resetModifyPick, resetOffsetPick, type EditPolicy } from "./desk-tools.ts";
+import { bindDrawGestures, bindShapeEditing, bindUnderlay, type EditPolicy } from "./desk-tools.ts";
 import { bindWallGestures } from "./wall-gestures.ts";
 import { paintCommandPrompt } from "../shell/command-bar.ts";
 import { clampViewportInches } from "./drop-hit.ts";
@@ -416,15 +416,6 @@ export function bindDesk(input: {
   onEraseAt?: (xIn: number, yIn: number) => void;
   onPartialErase?: (path: readonly { xIn: number; yIn: number }[]) => void;
   onTrimAt?: (xIn: number, yIn: number, zoom: number) => void;
-  onOffset?: (shapeId: string, xIn: number, yIn: number) => void;
-  onFillet?: (firstId: string, secondId: string, radiusIn: number) => void;
-  onChamfer?: (firstId: string, secondId: string, distanceIn: number) => void;
-  onRotateAbout?: (shapeId: string, deg: number, centre: { xIn: number; yIn: number }) => void;
-  onMoveShape?: (shapeId: string, dxIn: number, dyIn: number) => void;
-  onCopyShape?: (shapeId: string, dxIn: number, dyIn: number) => void;
-  onScaleShape?: (shapeId: string, ratio: number, origin: { xIn: number; yIn: number }) => void;
-  onMirrorShape?: (shapeId: string, a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }) => void;
-  onArrayShape?: (shapeId: string, dxIn: number, dyIn: number, count: number) => void;
   onEditShapeText?: (shapeId: string, text: string) => void;
   onDropShape?: (xIn: number, yIn: number) => void;
   onGroup?: () => void;
@@ -1219,15 +1210,6 @@ export function bindDesk(input: {
     onEraseAt: input.onEraseAt,
     onPartialErase: input.onPartialErase,
     onTrimAt: input.onTrimAt,
-    onOffset: input.onOffset,
-    onFillet: input.onFillet,
-    onChamfer: input.onChamfer,
-    onRotateAbout: input.onRotateAbout,
-    onMoveShape: input.onMoveShape,
-    onCopyShape: input.onCopyShape,
-    onScaleShape: input.onScaleShape,
-    onMirrorShape: input.onMirrorShape,
-    onArrayShape: input.onArrayShape,
     onEditShapeText: input.onEditShapeText,
     onDropShape: input.onDropShape,
     onResizeDevice: input.onResizeDevice,
@@ -1372,27 +1354,13 @@ export function bindDesk(input: {
     input.onDeleteSelected?.();
   });
   input.root.querySelector<HTMLButtonElement>("[data-command-done]")?.addEventListener("click", () => {
-    const number = input.root.querySelector<HTMLInputElement>("[data-command-number]");
-    if (number && !number.closest("[hidden]") && commitModifyNumber(number.value)) {
-      return;
-    }
     const commit = finishDraw();
     if (commit) {
       input.onDraw?.(commit);
       return;
     }
     resetDrawSession();
-    resetModifyPick();
     input.onTool?.("select");
-  });
-  const numberField = input.root.querySelector<HTMLInputElement>("[data-command-number]");
-  numberField?.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter") {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    commitModifyNumber(numberField.value);
   });
   const distance = input.root.querySelector<HTMLInputElement>("[data-command-distance]");
   distance?.addEventListener("keydown", (event) => {
@@ -1435,8 +1403,6 @@ export function bindDesk(input: {
       if (tool === "select" || tool === "erase" || tool === "trim" || tool === "offset" || tool === "fillet" || tool === "chamfer" || tool === "rotate" || tool === "move" || tool === "copy" || tool === "scale" || tool === "mirror" || tool === "array" || tool === "dimension" || tool === "measure" || tool === "opening" || tool === "zone" || isDrawTool(tool ?? "")) {
         if (tool !== input.tool) {
           resetDrawSession();
-          resetOffsetPick();
-          resetModifyPick();
         }
         input.onTool?.(tool as DeskTool);
       }

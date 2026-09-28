@@ -70,7 +70,6 @@ import { commandById, registerCommand, runCommand } from "./shell/command-regist
 import { TOOL_KEYS } from "./shell/tool-labels.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
 import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
-import { resetModifyPick, resetOffsetPick } from "./sheet/desk-tools.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml } from "./sheet/stencil.ts";
@@ -767,33 +766,6 @@ function bind(): void {
       },
       onTrimAt: (xIn, yIn, zoom) => {
         void trimAt(xIn, yIn, zoom);
-      },
-      onOffset: (shapeId, xIn, yIn) => {
-        void offsetLine(shapeId, xIn, yIn);
-      },
-      onFillet: (firstId, secondId, radiusIn) => {
-        void filletLines(firstId, secondId, radiusIn);
-      },
-      onChamfer: (firstId, secondId, distanceIn) => {
-        void chamferLines(firstId, secondId, distanceIn);
-      },
-      onRotateAbout: (shapeId, deg, centre) => {
-        void rotateAbout(shapeId, deg, centre);
-      },
-      onMoveShape: (shapeId, dxIn, dyIn) => {
-        void moveShapeBy(shapeId, dxIn, dyIn);
-      },
-      onCopyShape: (shapeId, dxIn, dyIn) => {
-        void copyShapeBy(shapeId, dxIn, dyIn);
-      },
-      onScaleShape: (shapeId, ratio, origin) => {
-        void scaleShapeBy(shapeId, ratio, origin);
-      },
-      onMirrorShape: (shapeId, a, b) => {
-        void mirrorShapeAcross(shapeId, a, b);
-      },
-      onArrayShape: (shapeId, dxIn, dyIn, count) => {
-        void arrayShapeBy(shapeId, dxIn, dyIn, count);
       },
       onEditShapeText: (shapeId, text) => {
         void editShapeText(shapeId, text);
@@ -2575,159 +2547,6 @@ async function trimAt(xIn: number, yIn: number, zoom = 1): Promise<void> {
   render();
 }
 
-async function offsetLine(shapeId: string, xIn: number, yIn: number): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "offsetLine", sheetId: state.selectedSheetId, shapeId, through: { xIn, yIn } },
-    });
-    await persistOpen("Saved");
-    setStatus("Offset the Line");
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not offset", "error");
-  }
-  render();
-}
-
-async function filletLines(firstId: string, secondId: string, radiusIn: number): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "filletLines", sheetId: state.selectedSheetId, firstId, secondId, radiusIn },
-    });
-    await persistOpen("Saved");
-    setStatus("Fillet");
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not fillet", "error");
-  }
-  render();
-}
-
-async function chamferLines(firstId: string, secondId: string, distanceIn: number): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "chamferLines", sheetId: state.selectedSheetId, firstId, secondId, distanceIn },
-    });
-    await persistOpen("Saved");
-    setStatus("Chamfer");
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not chamfer", "error");
-  }
-  render();
-}
-
-async function rotateAbout(shapeId: string, deg: number, centre: { xIn: number; yIn: number }): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "rotateShape", sheetId: state.selectedSheetId, shapeId, deg, centre },
-    });
-    await persistOpen("Saved");
-    setStatus("Rotated");
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not rotate", "error");
-  }
-  render();
-}
-
-async function moveShapeBy(shapeId: string, dxIn: number, dyIn: number): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "moveShapes", sheetId: state.selectedSheetId, shapeIds: [shapeId], dxIn, dyIn },
-    });
-    await persistOpen("Saved");
-    setStatus("Moved");
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not move", "error");
-  }
-  render();
-}
-
-async function copyShapeBy(shapeId: string, dxIn: number, dyIn: number): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "copyShape", sheetId: state.selectedSheetId, shapeId, dxIn, dyIn },
-    });
-    await persistOpen("Saved");
-    setStatus("Copied");
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not copy", "error");
-  }
-  render();
-}
-
-async function scaleShapeBy(shapeId: string, ratio: number, origin: { xIn: number; yIn: number }): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "scaleShape", sheetId: state.selectedSheetId, shapeId, ratio, origin },
-    });
-    await persistOpen("Saved");
-    setStatus("Scaled");
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not scale", "error");
-  }
-  render();
-}
-
-async function mirrorShapeAcross(shapeId: string, a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "mirrorShape", sheetId: state.selectedSheetId, shapeId, a, b },
-    });
-    await persistOpen("Saved");
-    setStatus("Mirrored");
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not mirror", "error");
-  }
-  render();
-}
-
-async function arrayShapeBy(shapeId: string, dxIn: number, dyIn: number, count: number): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "arrayShape", sheetId: state.selectedSheetId, shapeId, dxIn, dyIn, count },
-    });
-    await persistOpen("Saved");
-    setStatus("Array");
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not array", "error");
-  }
-  render();
-}
-
 async function editShapeText(shapeId: string, text: string): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
@@ -2748,8 +2567,6 @@ async function editShapeText(shapeId: string, text: string): Promise<void> {
 /** §4.2 — one place arms a tool, so the tool bar and the desk cannot disagree. */
 function armDeskTool(tool: DeskTool): void {
   state.tool = tool;
-  resetOffsetPick();
-  resetModifyPick();
   state.pendingBlockId = tool === "select" ? state.pendingBlockId : null;
   state.pendingMarkerNoteId = tool === "select" ? state.pendingMarkerNoteId : null;
   state.chrome = { ...state.chrome, draw: false };
@@ -3398,8 +3215,6 @@ function bindGlobalKeys(): void {
     if (event.key === "Escape" && state.tool !== "select") {
       event.preventDefault();
       resetDrawSession();
-      resetOffsetPick();
-      resetModifyPick();
       state.tool = "select";
       setStatus("Select");
       render();

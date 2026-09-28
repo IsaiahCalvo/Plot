@@ -32,6 +32,10 @@ const STOPS: readonly { name: PhoneStop; label: string; glyph: IconName }[] = [
 /** Work the phone does not offer. Kept as a list for the tests and the docs. */
 export const DESK_ONLY: readonly string[] = [
   "Calibrate the Drawing Scale",
+  // Walls are the plan itself: typed lengths, corner snaps and joins that a
+  // thumb cannot place, and an Opening or Zone only follows from Walls. On
+  // site he reads them (tap one for its Properties) and marks up around them.
+  "Draw Walls, Openings and Zones",
   "Trim",
   "Group and Ungroup",
   "Duplicate a Sheet",
