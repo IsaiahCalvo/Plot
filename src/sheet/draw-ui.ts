@@ -969,10 +969,19 @@ export function beginDragOut(input: { pointerId: number; point: Point }): boolea
   if (!session || !isDragOutTool(session.tool) || neededPoints(session) !== 2) {
     return false;
   }
-  session.drag = { pointerId: input.pointerId, start: input.point, current: input.point };
-  session.points = [input.point];
+  // A click already left the first point waiting (Rayon's click, click): this
+  // press is the second point, so the span runs from the waiting point.
+  const waiting = session.points.length === 1 ? session.points[0]! : null;
+  const start = waiting ?? input.point;
+  session.drag = { pointerId: input.pointerId, start, current: input.point };
+  session.points = [start];
   session.cursor = input.point;
   return true;
+}
+
+/** True when a click has set the first point and the second is still to come. */
+export function hasWaitingPoint(): boolean {
+  return Boolean(session && !session.drag && session.points.length === 1 && isDragOutTool(session.tool));
 }
 
 export function updateDragOut(input: { pointerId: number; point: Point }): boolean {
@@ -987,7 +996,7 @@ export function updateDragOut(input: { pointerId: number; point: Point }): boole
 
 /** Spec 4.4.4 -- a cancelled gesture never commits. */
 export function cancelDragOut(): boolean {
-  if (!session?.drag) {
+  if (!session || (!session.drag && session.points.length === 0)) {
     return false;
   }
   session.drag = null;
@@ -1015,9 +1024,10 @@ export function commitDragOut(input: { pointerId: number; point: Point; zoom: nu
   }
   const passes = dragOutPassesGate({ tool: live.tool, zoom: input.zoom, start: drag.start, current: input.point });
   if (!passes) {
-    live.points = [];
-    live.cursor = null;
-    live.snap = null;
+    // Rayon draws by click, click: a press with no drag sets the first point and
+    // waits, so the next click, or a typed distance, finishes the span.
+    live.points = [drag.start];
+    live.cursor = input.point;
     return null;
   }
   live.points = [drag.start, input.point];

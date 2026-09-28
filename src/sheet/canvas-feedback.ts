@@ -86,6 +86,32 @@ export function formatLength(paperIn: number, paperInPerWorldIn: number | null):
 }
 
 /**
+ * What he types in the Distance pill, as paper inches. On a Sheet with a
+ * Drawing Scale he types the real length: a bare number is feet, and `12'6"`,
+ * `12' 6`, `6"` and `12.5'` all read the way a tape does. With no scale the
+ * number is paper inches. Null when it is not a length.
+ */
+export function parseTypedLength(text: string, paperInPerWorldIn: number | null): number | null {
+  const raw = text.trim().replace(/\s+/g, " ");
+  if (!raw) {
+    return null;
+  }
+  const scaled = Boolean(paperInPerWorldIn && paperInPerWorldIn > 0);
+  const tape = /^(?:(\d+(?:\.\d+)?)\s*(?:'|ft)\s*-?\s*)?(?:(\d+(?:\.\d+)?)\s*(?:"|in)?)?$/i.exec(raw);
+  let worldIn: number | null = null;
+  if (/^\d+(?:\.\d+)?$/.test(raw)) {
+    const value = Number(raw);
+    worldIn = scaled ? value * 12 : value;
+  } else if (tape && (tape[1] !== undefined || tape[2] !== undefined)) {
+    worldIn = Number(tape[1] ?? 0) * 12 + Number(tape[2] ?? 0);
+  }
+  if (worldIn === null || !Number.isFinite(worldIn) || worldIn <= 0) {
+    return null;
+  }
+  return scaled ? worldIn * paperInPerWorldIn! : worldIn;
+}
+
+/**
  * One blue pill, centred on `centre`, turned to `turnDeg` (screen degrees, y
  * down) but never upside down. White 10.5 px text, 16 px tall.
  */

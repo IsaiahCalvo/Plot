@@ -121,11 +121,13 @@ export function renderDockHtml(input: { tool: DeskTool; hasUnderlay: boolean }):
 export function renderToolBarHtml(input: {
   tool: DeskTool;
   hasUnderlay: boolean;
+  /** The Sheet has a Drawing Scale, so typed distances are real feet and inches. */
+  scaled?: boolean;
   circle?: CircleConstruction;
   arc?: ArcConstruction;
 }): string {
   const line = chromeState().commandLine;
-  const command = line.open ? "" : renderCommandStackHtml({ tool: input.tool, circle: input.circle, arc: input.arc });
+  const command = line.open ? "" : renderCommandStackHtml({ tool: input.tool, circle: input.circle, arc: input.arc, scaled: input.scaled });
   const body = line.open ? renderCommandLineHtml() : command || renderDockHtml(input);
   return `
     <div class="dock-slot" data-dock-slot data-slot-shows="${line.open ? "command-line" : command ? "command" : "dock"}">

@@ -27,6 +27,7 @@ import {
   type ZoomChoice,
 } from "../shell/contracts.ts";
 import { drawingScaleForSheet, pageScaleOf } from "../document/scale.ts";
+import { parseTypedLength } from "./canvas-feedback.ts";
 import { calibrate, clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
 import { bindDrawGestures, bindShapeEditing, bindUnderlay, commitModifyNumber, resetModifyPick, resetOffsetPick, type EditPolicy } from "./desk-tools.ts";
@@ -1333,7 +1334,12 @@ export function bindDesk(input: {
       return;
     }
     event.preventDefault();
-    const span = Number(distance.value);
+    const underlay = input.sheet?.viewport.underlay ?? null;
+    const span = parseTypedLength(distance.value, underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null);
+    if (span === null) {
+      distance.select();
+      return;
+    }
     const angleField = input.root.querySelector<HTMLInputElement>("[data-command-angle]");
     const typed = angleField && angleField.value.trim() !== "" ? Number(angleField.value) : null;
     const commit = commitTypedSpan(span, typed);

@@ -14,6 +14,7 @@ import {
   renderPhoneToolsHtml,
 } from "./phone-bar.ts";
 import type { Sheet } from "../document/sheet.ts";
+import { pageScaleOf } from "../document/scale.ts";
 import type { PlotDocument } from "../document/model.ts";
 
 /**
@@ -70,6 +71,7 @@ export function renderAppFrameHtml(input: DeskRenderInput & { stencilHtml?: stri
     "tool-bar": `${renderToolBarHtml({
       tool,
       hasUnderlay: Boolean(sheet?.viewport.underlay),
+      scaled: Boolean(sheet?.viewport.underlay && pageScaleOf(sheet.viewport.underlay)),
       circle: input.circleConstruction,
       arc: input.arcConstruction,
     })}${renderPhoneToolsHtml(tool)}`,

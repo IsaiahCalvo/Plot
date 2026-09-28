@@ -173,6 +173,7 @@ import {
   beginDragOut,
   cancelDragOut,
   commitDragOut,
+  hasWaitingPoint,
   currentDragOut,
   commandPrompt,
   currentDrawSession,
@@ -1122,6 +1123,8 @@ export function bindDrawGestures(input: {
     if (input.overlay) {
       paintDrawOverlay(input.overlay, input.sheet, currentDrawSession(), input.zoom());
     }
+    // The prompt and the Distance pill follow the waiting point between paints.
+    paintCommandPrompt(input.root, tool, currentDrawSession()?.points.length ?? 0);
   };
 
   const pointFrom = (event: PointerEvent): ScalePoint =>
@@ -1178,7 +1181,7 @@ export function bindDrawGestures(input: {
     }
     // Spec 4.1 -- Esc cancels what is in flight first, and releases the tool on
     // the next press.
-    if (active !== null || currentDragOut()) {
+    if (active !== null || currentDragOut() || hasWaitingPoint()) {
       event.preventDefault();
       event.stopPropagation();
       abandon();

@@ -50,9 +50,10 @@ function pill(label: string, field: string, unit: string, placeholder = ""): str
   return `<label class="arg-pill"><span class="arg-label" ${field === "data-command-number" ? "data-command-number-label" : ""}>${escapeHtml(label)}</span><input ${field} inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="${escapeHtml(placeholder)}" /><span class="arg-unit">${escapeHtml(unit)}</span></label>`;
 }
 
-function argsCardHtml(tool: DeskTool, pending: number): string {
+function argsCardHtml(tool: DeskTool, pending: number, scaled: boolean): string {
   if (SPAN_TOOLS.includes(tool)) {
-    return `<div class="command-card command-args" data-command-fields ${pending > 0 ? "" : "hidden"}>${pill("Distance", "data-command-distance", "in")}${pill("Angle", "data-command-angle", "°")}</div>`;
+    // Scaled: a bare number is feet and 12'6" reads like a tape. Unscaled: paper inches.
+    return `<div class="command-card command-args" data-command-fields ${pending > 0 ? "" : "hidden"}>${pill("Distance", "data-command-distance", scaled ? "ft/in" : "in")}${pill("Angle", "data-command-angle", "°")}</div>`;
   }
   if (NUMBER_TOOLS.includes(tool)) {
     const holder = tool === "rotate" ? "90" : tool === "scale" ? "2" : tool === "array" ? "3" : "0.25";
@@ -78,14 +79,14 @@ function modesCardHtml(tool: DeskTool, circle: CircleConstruction, arc: ArcConst
 }
 
 /** The three cards that stand in the dock slot while a command runs. Empty for Select. */
-export function renderCommandStackHtml(input: { tool: DeskTool; circle?: CircleConstruction; arc?: ArcConstruction }): string {
+export function renderCommandStackHtml(input: { tool: DeskTool; circle?: CircleConstruction; arc?: ArcConstruction; scaled?: boolean }): string {
   const pending = currentDrawSession()?.points.length ?? 0;
   const prompt = commandPrompt(input.tool, pending);
   if (!prompt) {
     return "";
   }
   const facts = TOOL_FACTS[input.tool];
-  const args = argsCardHtml(input.tool, pending);
+  const args = argsCardHtml(input.tool, pending, input.scaled ?? false);
   const modes = modesCardHtml(input.tool, input.circle ?? "radius", input.arc ?? "3point");
   return `
     <div class="command-stack" data-command-stack>

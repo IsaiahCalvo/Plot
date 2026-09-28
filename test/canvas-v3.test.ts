@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { placeTags, tagPxFor } from "../src/sheet/device-tags.ts";
 import { alignGuides } from "../src/sheet/smart-guides.ts";
-import { bearingDeg, formatAngle, formatLength, segmentPillsSvg, snapGlyphSvg } from "../src/sheet/canvas-feedback.ts";
+import { bearingDeg, formatAngle, formatLength, parseTypedLength, segmentPillsSvg, snapGlyphSvg } from "../src/sheet/canvas-feedback.ts";
 
 const glyph = (x: number, y: number, s = 26) => ({ left: x - s / 2, top: y - s / 2, right: x + s / 2, bottom: y + s / 2 });
 
@@ -83,5 +83,24 @@ describe("draft feedback", () => {
     expect(end).toContain("<rect");
     expect(mid).toContain("<path");
     expect(end).not.toContain("END");
+  });
+});
+
+describe("a typed distance", () => {
+  const eighth = 1 / 8 / 12;
+  it("reads a bare number as feet on a scaled Sheet and as paper inches without one", () => {
+    expect(parseTypedLength("12", eighth)).toBeCloseTo(1.5, 6);
+    expect(parseTypedLength("3", null)).toBe(3);
+  });
+  it("reads a tape measurement", () => {
+    expect(parseTypedLength(`12'6"`, eighth)).toBeCloseTo(150 * eighth, 6);
+    expect(parseTypedLength(`12' 6`, eighth)).toBeCloseTo(150 * eighth, 6);
+    expect(parseTypedLength(`6"`, eighth)).toBeCloseTo(6 * eighth, 6);
+  });
+  it("refuses what is not a length", () => {
+    expect(parseTypedLength("", eighth)).toBeNull();
+    expect(parseTypedLength("abc", eighth)).toBeNull();
+    expect(parseTypedLength("0", eighth)).toBeNull();
+    expect(parseTypedLength("-4", null)).toBeNull();
   });
 });
