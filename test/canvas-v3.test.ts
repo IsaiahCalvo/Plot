@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeTags, tagPxFor } from "../src/sheet/device-tags.ts";
+import { placeTags, segmentHitsRect, tagPxFor } from "../src/sheet/device-tags.ts";
 import { alignGuides } from "../src/sheet/smart-guides.ts";
 import { bearingDeg, formatAngle, formatLength, parseTypedLength, segmentPillsSvg, snapGlyphSvg } from "../src/sheet/canvas-feedback.ts";
 
@@ -19,6 +19,15 @@ describe("Device tags", () => {
   it("go below a lone Device", () => {
     const [place] = placeTags([{ glyph: glyph(100, 100), w: 40, h: 12 }]);
     expect(place?.side).toBe("below");
+  });
+
+  it("step off a Wall that runs under the Device", () => {
+    // A long horizontal Wall just below the glyph: the tag must not sit on it.
+    const wall = { a: { x: -500, y: 120 }, b: { x: 900, y: 120 } };
+    const [place] = placeTags([{ glyph: glyph(100, 100), w: 40, h: 12 }], [wall], 2);
+    expect(place?.side).not.toBe("below");
+    const rect = { left: 100 + place!.dx - 2, top: 100 + place!.dy - 2, right: 100 + place!.dx + 42, bottom: 100 + place!.dy + 14 };
+    expect(segmentHitsRect(wall, rect)).toBe(false);
   });
 
   it("never print over each other when Devices sit close together", () => {

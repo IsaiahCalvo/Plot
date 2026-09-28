@@ -59,10 +59,10 @@
   letter-spacing: 0.1px;
   font-variant-numeric: tabular-nums;
   color: var(--paper-ink);
-  text-shadow:
-    0 0 2px var(--paper),
-    0 0 2px var(--paper),
-    0 0 1px var(--paper);
+  /* A solid white halo drawn under the letters, as the PDF prints it, so a
+     tag reads where it crosses a Wall or a plan line. */
+  -webkit-text-stroke: 3px var(--paper);
+  paint-order: stroke fill;
   pointer-events: none;
 }
 

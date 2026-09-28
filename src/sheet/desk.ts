@@ -72,6 +72,7 @@ import { paperSvg, titleBlockEditFields, titleStripHtml, viewportBoxInches, type
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
 import { titleBlockCameraPolicy } from "./title-block-camera.ts";
 import { layoutDeviceTags } from "./device-tags.ts";
+import { paperTagsFor } from "../document/print-devices.ts";
 export { underlayPaintKey } from "./underlay-paint-key.ts";
 export { stashUnderlayGraphic } from "./desk-underlay.ts";
 
@@ -510,7 +511,7 @@ export function bindDesk(input: {
           desk.querySelector("[data-pick-overlay]")?.insertAdjacentHTML("beforebegin", html);
         }
       }
-      layoutDeviceTags(desk);
+      if (input.document) layoutDeviceTags(desk, paperTagsFor(input.document, sheet));
     });
   };
 
@@ -864,7 +865,7 @@ export function bindDesk(input: {
   if (typeof document !== "undefined" && document.fonts) {
     void document.fonts.ready.then(() => {
       if (desk.isConnected) {
-        layoutDeviceTags(desk);
+        if (input.document) layoutDeviceTags(desk, paperTagsFor(input.document, sheet));
       }
     });
   }

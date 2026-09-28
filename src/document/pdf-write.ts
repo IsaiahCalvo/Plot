@@ -268,7 +268,8 @@ export class PdfPageBuilder {
     this.chunks.push(
       "q",
       `${n(r)} ${n(g)} ${n(b)} RG`,
-      `${n(input.sizePt * 0.28)} w`,
+      // A 2 pt stroke under the fill: about a 1 pt white halo each side.
+      `${n(Math.max(input.sizePt * 0.4, 2))} w`,
       "1 j",
       "BT",
       "1 Tr",

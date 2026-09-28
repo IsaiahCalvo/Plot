@@ -71,7 +71,32 @@ function overlap(a: Rect, b: Rect): number {
 }
 
 type Point = { x: number; y: number };
-type Segment = { a: Point; b: Point };
+export type Segment = { a: Point; b: Point };
+
+/** Does the segment enter the rect at all? Exact (Liang-Barsky), for long Walls. */
+export function segmentHitsRect(seg: Segment, rect: Rect): boolean {
+  const dx = seg.b.x - seg.a.x;
+  const dy = seg.b.y - seg.a.y;
+  let t0 = 0;
+  let t1 = 1;
+  const edges: [number, number][] = [
+    [-dx, seg.a.x - rect.left],
+    [dx, rect.right - seg.a.x],
+    [-dy, seg.a.y - rect.top],
+    [dy, rect.bottom - seg.a.y],
+  ];
+  for (const [p, q] of edges) {
+    if (p === 0) {
+      if (q < 0) return false;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
 
 /** Does the segment pass through the rect? Sampled, which is plenty at tag scale. */
 function crosses(seg: Segment, rect: Rect): boolean {
@@ -111,12 +136,26 @@ function leaderFor(gw: number, gh: number, rect: Rect, cx: number, cy: number): 
  * every leader already placed. When all ten are taken it walks outward ring by
  * ring and takes the nearest clear spot, with a thin leader back to its Device.
  */
-export function placeTags(input: readonly { glyph: Rect; w: number; h: number }[]): TagPlacement[] {
+export function placeTags(
+  input: readonly { glyph: Rect; w: number; h: number }[],
+  /** Drawn lines a tag should not sit on: Walls, Shapes, Dimensions. Same units. */
+  obstacles: readonly Segment[] = [],
+  /** Clearance kept round a tag from those lines (the halo plus half a Wall). */
+  clearance = 0,
+): TagPlacement[] {
   const glyphs = input.map((item) => item.glyph);
   const placed: Rect[] = [];
   const leaders: Segment[] = [];
   const costOf = (rect: Rect, index: number): number => {
     let cost = 0;
+    if (obstacles.length > 0) {
+      const area = (rect.right - rect.left) * (rect.bottom - rect.top);
+      const grown = { left: rect.left - clearance, top: rect.top - clearance, right: rect.right + clearance, bottom: rect.bottom + clearance };
+      for (const line of obstacles) {
+        // A tag cut by a Wall is nearly as bad as a tag on a tag.
+        cost += segmentHitsRect(line, grown) ? area * 0.6 : 0;
+      }
+    }
     glyphs.forEach((glyph, other) => {
       if (other !== index) {
         cost += overlap(rect, glyph);
@@ -179,38 +218,45 @@ export function placeTags(input: readonly { glyph: Rect; w: number; h: number }[
   });
 }
 
-/** Measure every Device mark under `root` and give each tag its size and side. */
-export function layoutDeviceTags(root: ParentNode): void {
-  const marks = [...root.querySelectorAll<HTMLElement>(".device-layer .device-mark")];
-  const items: { mark: HTMLElement; glyph: Rect; w: number; h: number; px: number }[] = [];
-  for (const mark of marks) {
+/** One Device's tag as the paper lays it out (print-devices.ts), in inches from its centre. */
+export type PaperTag = {
+  readonly box: { left: number; top: number; right: number; bottom: number };
+  readonly leader?: { x1: number; y1: number; x2: number; y2: number };
+};
+
+/**
+ * Puts every tag under `root` where the paper puts it. The side is worked out
+ * once, in paper inches, from the Devices and the drawn lines (print-devices.ts
+ * `printedTags`), so the screen at any zoom, with or without a selection, and
+ * the issued PDF all agree. The screen only sizes the text: the tag is pinned
+ * at its point nearest the Device and grows away from it.
+ */
+export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, PaperTag>): void {
+  for (const mark of root.querySelectorAll<HTMLElement>(".device-layer .device-mark")) {
     const label = mark.querySelector<HTMLElement>(".device-label");
+    const tag = tags.get(mark.dataset.deviceId ?? "");
     const box = mark.getBoundingClientRect();
-    if (!label || box.width <= 0) {
+    const widthIn = Number(mark.dataset.widthIn);
+    if (!label || !tag || box.width <= 0 || !(widthIn > 0)) {
       continue;
     }
+    const k = box.width / widthIn;
     const px = tagPxFor(Math.min(box.width, box.height));
     // offsetWidth is the 10 px layout size, before the scale that sets the
     // tag's screen size, so this is the size it will paint at.
     const w = (label.offsetWidth * px) / 10;
     const h = (label.offsetHeight * px) / 10;
-    // A picked Device wears 8 px corner handles; its tag stands clear of them.
-    const pad = mark.classList.contains("is-selected") ? 5 : 0;
-    const glyph = { left: box.left - pad, top: box.top - pad, right: box.right + pad, bottom: box.bottom + pad };
-    items.push({ mark, glyph, w, h, px });
+    const b = tag.box;
+    const ax = Math.min(Math.max(0, b.left), b.right);
+    const ay = Math.min(Math.max(0, b.top), b.bottom);
+    const fx = b.right > b.left ? (ax - b.left) / (b.right - b.left) : 0.5;
+    const fy = b.bottom > b.top ? (ay - b.top) / (b.bottom - b.top) : 0.5;
+    mark.style.setProperty("--tag-px", String(px));
+    mark.style.setProperty("--tag-dx", String(Math.round((ax * k - fx * w) * 10) / 10));
+    mark.style.setProperty("--tag-dy", String(Math.round((ay * k - fy * h) * 10) / 10));
+    mark.dataset.tagSide = tag.leader ? "out" : "paper";
+    drawLeader(mark, tag.leader ? { x1: tag.leader.x1 * k, y1: tag.leader.y1 * k, x2: ax * k, y2: ay * k } : undefined);
   }
-  items.sort((a, b) => a.glyph.top - b.glyph.top || a.glyph.left - b.glyph.left);
-  const places = placeTags(items);
-  items.forEach((item, index) => {
-    const place = places[index];
-    item.mark.style.setProperty("--tag-px", String(item.px));
-    if (place) {
-      item.mark.style.setProperty("--tag-dx", String(Math.round(place.dx * 10) / 10));
-      item.mark.style.setProperty("--tag-dy", String(Math.round(place.dy * 10) / 10));
-      item.mark.dataset.tagSide = place.side;
-    }
-    drawLeader(item.mark, place?.leader);
-  });
 }
 
 const round = (value: number): string => String(Math.round(value * 10) / 10);

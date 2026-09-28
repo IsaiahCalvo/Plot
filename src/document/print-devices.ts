@@ -1,9 +1,10 @@
-import { placeTags, tagPxFor } from "../sheet/device-tags.ts";
+import { placeTags, tagPxFor, type PaperTag } from "../sheet/device-tags.ts";
 import { findBlock, placedDevicesOnSheet, type Device, type Stencil } from "./device.ts";
 import { isLayerHidden } from "./layers.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { figureOperators } from "./print-figures.ts";
+import { geometryForSnap, type SnapSegment } from "./snap.ts";
 import { TAG_FONT, tagCharSpacingPt, tagWidthIn } from "./print-tag-font.ts";
 
 /**
@@ -29,14 +30,32 @@ export function tagSizePt(glyphIn: number): number {
 
 type Placed = Device & { placement: Extract<Device["placement"], { kind: "placed" }> };
 
-export type PrintedTag = { readonly device: Placed; readonly xIn: number; readonly baselineIn: number; readonly sizePt: number };
+export type PrintedTag = {
+  readonly device: Placed;
+  readonly xIn: number;
+  readonly baselineIn: number;
+  readonly sizePt: number;
+  /** The tag's box and leader in paper inches from the Device's centre. */
+  readonly box: { left: number; top: number; right: number; bottom: number };
+  readonly leader?: { x1: number; y1: number; x2: number; y2: number };
+};
+
+/** Drawn lines tags keep off, in the Viewport's inches: every visible Shape's segments. */
+export function tagObstacles(sheet: Sheet): SnapSegment[] {
+  return geometryForSnap({ sheet, devices: [] }).segments;
+}
 
 /**
  * Where each tag prints: the screen's own side-picking (device-tags.ts), run in
  * paper inches instead of screen pixels, so neighbouring tags stand clear of
  * each other and of every glyph, as on the desk at 100%.
  */
-export function printedTags(devices: readonly Placed[], originX: number, originY: number): PrintedTag[] {
+export function printedTags(
+  devices: readonly Placed[],
+  originX: number,
+  originY: number,
+  obstacles: readonly SnapSegment[] = [],
+): PrintedTag[] {
   const items = devices.map((device) => {
     const p = device.placement;
     const cx = originX + p.xIn;
@@ -57,18 +76,53 @@ export function printedTags(devices: readonly Placed[], originX: number, originY
       w: item.w * px,
       h: item.h * px,
     })),
+    obstacles.map((seg) => ({
+      a: { x: (originX + seg.a.xIn) * px, y: (originY + seg.a.yIn) * px },
+      b: { x: (originX + seg.b.xIn) * px, y: (originY + seg.b.yIn) * px },
+    })),
+    // The 2 px halo plus half a 1/8 in Wall.
+    3 + 0.0625 * px,
   );
   return items.map((item, index) => {
     const place = places[index] ?? { dx: -item.w * px / 2, dy: (item.glyph.bottom - item.cy) * px + 1 };
     const sizeIn = item.sizePt / 72;
     const top = item.cy + place.dy / px;
+    const left = place.dx / px;
+    const leader = "leader" in place && place.leader
+      ? { x1: place.leader.x1 / px, y1: place.leader.y1 / px, x2: place.leader.x2 / px, y2: place.leader.y2 / px }
+      : undefined;
     return {
       device: item.device,
-      xIn: item.cx + place.dx / px,
+      xIn: item.cx + left,
       baselineIn: top + (item.h - sizeIn) / 2 + sizeIn * 0.8,
       sizePt: item.sizePt,
+      box: { left, top: place.dy / px, right: left + item.w, bottom: place.dy / px + item.h },
+      ...(leader ? { leader } : {}),
     };
   });
+}
+
+const tagCache = new WeakMap<Sheet, { devices: readonly Device[]; tags: Map<string, PaperTag> }>();
+
+/**
+ * The desk's tag layout: the same paper-inch answer the PDF prints, keyed by
+ * Device id. Worked out once per change to the Sheet or the Devices, never per
+ * zoom or selection, so a tag never jumps sides while he works.
+ */
+export function paperTagsFor(document: { devices: readonly Device[] }, sheet: Sheet): ReadonlyMap<string, PaperTag> {
+  const cached = tagCache.get(sheet);
+  if (cached && cached.devices === document.devices) {
+    return cached.tags;
+  }
+  const devices = placedDevicesOnSheet(document.devices, sheet.id).filter(
+    (device): device is Placed => device.placement.kind === "placed" && !isLayerHidden(sheet.layerStates, device.layerId),
+  );
+  const tags = new Map<string, PaperTag>();
+  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet))) {
+    tags.set(tag.device.id, { box: tag.box, ...(tag.leader ? { leader: tag.leader } : {}) });
+  }
+  tagCache.set(sheet, { devices: document.devices, tags });
+  return tags;
 }
 
 /** Every placed Device on a visible layer: its Block figure, then its tag. */
@@ -84,7 +138,7 @@ export function drawDevices(page: PdfPageBuilder, document: { stencil: Stencil; 
       page.raw(figureOperators(block.figure, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn));
     }
   }
-  for (const tag of printedTags(devices, view.x, view.y)) {
+  for (const tag of printedTags(devices, view.x, view.y, tagObstacles(sheet))) {
     page.haloTextIn({
       xIn: tag.xIn,
       yIn: tag.baselineIn,
