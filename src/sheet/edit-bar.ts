@@ -1,0 +1,85 @@
+import { icon, type IconName } from "../shell/icons.ts";
+import { ALIGN_ROW, ARGS, MODES, isEditTool, type ArgKey } from "./edit-spec.ts";
+import { currentArgs, editSession, modeOf, promptNow } from "./edit-state.ts";
+
+/**
+ * The cards an edit command puts above the command bar: argument pills on the
+ * left (typed values, the active one outlined blue) and mode toggles on the
+ * right. The command bar asks for these by tool, and the flow repaints them in
+ * place as the steps move on, without a full repaint of the app.
+ */
+
+function escapeHtml(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+function unitOf(key: ArgKey, scaled: boolean): string {
+  const unit = ARGS[key].unit;
+  return unit === "length" ? (scaled ? "ft/in" : "in") : unit;
+}
+
+function pillHtml(key: ArgKey, scaled: boolean): string {
+  const s = editSession();
+  const value = s?.values[key] ?? "";
+  const active = s?.active === key;
+  const facts = ARGS[key];
+  return `<label class="arg-pill ${active ? "is-active" : ""}" data-edit-pill="${key}"><span class="arg-label">${facts.label}</span><input data-edit-arg="${key}" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(value)}" placeholder="${escapeHtml(facts.fallback)}" aria-label="${facts.label}" /><span class="arg-unit">${escapeHtml(unitOf(key, scaled))}</span></label>`;
+}
+
+export function editArgsCardHtml(scaled: boolean): string {
+  const keys = currentArgs();
+  if (keys.length === 0) return "";
+  return `<div class="command-card command-args edit-args" data-edit-args>${keys.map((key) => pillHtml(key, scaled)).join("")}</div>`;
+}
+
+const ALIGN_ICON: Readonly<Record<string, IconName>> = {
+  left: "alignLeft", center: "alignCenter", right: "alignRight",
+  top: "alignTop", middle: "alignMiddle", bottom: "alignBottom",
+  "spread-x": "spreadX", "spread-y": "spreadY",
+};
+
+export function alignButtonsHtml(attr = "data-edit-align"): string {
+  return ALIGN_ROW.map(([value, label]) => `<button type="button" class="seg-item seg-icon" ${attr}="${value}" data-tip="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">${icon(ALIGN_ICON[value] ?? "move")}</button>`).join("");
+}
+
+export function editModesCardHtml(): string {
+  const s = editSession();
+  if (!s) return "";
+  if (s.tool === "align" && !s.picking) {
+    return `<div class="command-card command-modes" data-edit-modes><div class="seg" role="group" aria-label="Align">${alignButtonsHtml()}</div></div>`;
+  }
+  const group = MODES[s.tool];
+  if (!group) return "";
+  const on = modeOf(group.key);
+  const items = group.items
+    .map(([value, label]) => `<button type="button" class="seg-item" data-edit-mode="${group.key}" data-mode-value="${value}" aria-pressed="${on === value}" data-tip="${escapeHtml(label)}" data-tip-key="${group.letter}" aria-label="${escapeHtml(label)}">${escapeHtml(label)}</button>`)
+    .join("");
+  return `<div class="command-card command-modes" data-edit-modes><div class="seg" role="group" aria-label="${escapeHtml(group.label)}">${items}</div></div>`;
+}
+
+/** The cards row, or "" when the command has neither pills nor modes yet. */
+export function editCardsHtml(scaled: boolean): string {
+  const args = editArgsCardHtml(scaled);
+  const modes = editModesCardHtml();
+  return args || modes ? `<div class="command-cards">${args}<span class="grow"></span>${modes}</div>` : "";
+}
+
+/** Puts the current prompt, pills and modes on the command bar already on screen. */
+export function repaintEditBar(root: ParentNode, picked: number, scaled: boolean, promptHtml: (text: string) => string): void {
+  const s = editSession();
+  if (!s || !isEditTool(s.tool)) return;
+  const prompt = root.querySelector<HTMLElement>("[data-command-prompt]");
+  if (prompt) prompt.innerHTML = promptHtml(promptNow(picked));
+  const stack = root.querySelector<HTMLElement>("[data-command-stack]");
+  if (!stack) return;
+  const focused = document.activeElement instanceof HTMLInputElement ? document.activeElement.dataset.editArg : undefined;
+  const html = editCardsHtml(scaled);
+  const cards = stack.querySelector(".command-cards");
+  if (cards) cards.outerHTML = html || "";
+  else if (html) stack.insertAdjacentHTML("afterbegin", html);
+  if (focused) {
+    const field = stack.querySelector<HTMLInputElement>(`[data-edit-arg="${focused}"]`);
+    field?.focus();
+    field?.setSelectionRange(field.value.length, field.value.length);
+  }
+}

@@ -1,0 +1,169 @@
+import { picksOn } from "../document/edit-shared.ts";
+import { projectOnSegment, type Point } from "../document/geom.ts";
+import { PX_PER_IN } from "./camera.ts";
+import { parseTypedLength, px } from "./canvas-feedback.ts";
+import {
+  currentItems, editDesk, finishPicking, paintPreview, repaint, say, scaleOf, send, sendVerb, setPicks, snapped, syncEditCommand, type EditDesk,
+} from "./edit-command.ts";
+import { planFor } from "./edit-commit.ts";
+import { clickPick, dragPick, itemAt, shapeAt } from "./edit-pick.ts";
+import { editOverlay, paintEditOverlay } from "./edit-preview.ts";
+import { isEditTool, type EditTool } from "./edit-spec.ts";
+import { editSession, modeOf, numberArg, rawArg } from "./edit-state.ts";
+
+/**
+ * The pointer side of an edit command. It listens on the Viewport in the
+ * capture phase, so while an edit tool is armed the desk's own pick, marquee
+ * and move gestures stand aside.
+ */
+
+const DRAG_PX = 5;
+const TWO_POINT: readonly EditTool[] = ["move", "copy", "rotate", "scale", "mirror", "array", "polar"];
+const WORD: Partial<Record<EditTool, string>> = {
+  move: "Moved", copy: "Copied", rotate: "Rotated", scale: "Scaled", mirror: "Mirrored", array: "Array made", polar: "Polar array made",
+};
+
+/** Enter or Done. True when it did something; false means there was nothing to commit. */
+export function commitTyped(): boolean {
+  const d = editDesk();
+  const s = editSession();
+  if (!d || !s) return false;
+  if (s.picking) {
+    if (currentItems().length === 0) return false;
+    finishPicking();
+    return true;
+  }
+  const base = s.points[0];
+  if (base && TWO_POINT.includes(s.tool)) {
+    const items = currentItems();
+    const plan = planFor({ tool: s.tool, items, picks: picksOn(d.sheet, d.document.devices, items), base, cursor: s.cursor, scale: scaleOf(d.sheet) });
+    if (!plan) {
+      say("Type a value in the pill, or click a point");
+      return true;
+    }
+    sendVerb(plan.verb, WORD[s.tool] ?? "Done");
+    return true;
+  }
+  if (s.tool === "join" || s.tool === "explode") {
+    sendVerb({ verb: s.tool, items: currentItems() }, s.tool === "join" ? "Joined" : "Exploded");
+    return true;
+  }
+  return false;
+}
+
+function lengthArg(key: "distance" | "radius" | "length", scale: number | null): number | null {
+  const raw = rawArg(key);
+  if (raw === "") return key === "distance" ? null : numberArg(key);
+  return parseTypedLength(raw, scale);
+}
+
+function clickTool(d: EditDesk, tool: EditTool, point: Point): void {
+  const s = editSession()!;
+  const shape = shapeAt(d.sheet, point, d.zoom());
+  const scale = scaleOf(d.sheet);
+  if (tool === "offset" && s.shapes.length === 1) {
+    const line = d.sheet.shapes.find((item) => item.id === s.shapes[0]);
+    if (!line || line.geom.kind !== "line") return;
+    const typed = lengthArg("distance", scale);
+    let through = point;
+    if (typed !== null) {
+      const foot = projectOnSegment(point, line.geom.a, line.geom.b).point;
+      const len = Math.hypot(point.xIn - foot.xIn, point.yIn - foot.yIn) || 1;
+      through = { xIn: foot.xIn + ((point.xIn - foot.xIn) / len) * typed, yIn: foot.yIn + ((point.yIn - foot.yIn) / len) * typed };
+    }
+    send({ type: "offsetLine", sheetId: d.sheet.id, shapeId: line.id, through }, "Offset the Line", true);
+    return;
+  }
+  if (!shape) {
+    say(tool === "offset" || tool === "fillet" || tool === "chamfer" ? "Click a Line" : "Click a Shape");
+    return;
+  }
+  if (tool === "extend") sendVerb({ verb: "extend", shapeId: shape.id, point }, "Extended", false);
+  else if (tool === "break") sendVerb({ verb: "break", shapeId: shape.id, point, mode: modeOf("break") === "crossings" ? "crossings" : "point" }, "Broke it", false);
+  else if (tool === "divide") {
+    const byLength = modeOf("divide") === "length";
+    const size = byLength ? lengthArg("length", scale) : null;
+    sendVerb({ verb: "divide", shapeId: shape.id, ...(byLength ? { distanceIn: size ?? NaN } : { count: numberArg("count") }) }, "Divided", false);
+  } else if (shape.geom.kind !== "line") {
+    say("Click a Line");
+  } else if (tool === "offset") {
+    s.shapes = [shape.id];
+    repaint();
+  } else if (s.shapes.length === 0) {
+    s.shapes = [shape.id];
+    repaint();
+  } else if (s.shapes[0] !== shape.id) {
+    const size = lengthArg(tool === "fillet" ? "radius" : "distance", scale) ?? 0.25;
+    const action = tool === "fillet"
+      ? { type: "filletLines" as const, sheetId: d.sheet.id, firstId: s.shapes[0]!, secondId: shape.id, radiusIn: size }
+      : { type: "chamferLines" as const, sheetId: d.sheet.id, firstId: s.shapes[0]!, secondId: shape.id, distanceIn: size };
+    send(action, tool === "fillet" ? "Fillet" : "Chamfer", true);
+  }
+}
+
+function pointTool(d: EditDesk, point: Point): void {
+  const s = editSession()!;
+  if (!TWO_POINT.includes(s.tool)) return;
+  s.points.push(point);
+  s.cursor = point;
+  if (s.points.length === 1) {
+    s.active = s.tool === "rotate" ? "angle" : s.tool === "scale" ? "factor" : s.tool === "polar" ? "count" : s.tool === "array" ? "count" : s.tool === "mirror" ? null : "distance";
+    repaint();
+    return;
+  }
+  s.points.pop();
+  if (!commitTyped()) repaint();
+}
+
+export function bindEditCommand(input: EditDesk & { tool: string }): void {
+  syncEditCommand(input, input.tool);
+  if (!isEditTool(input.tool)) return;
+  const vp = input.viewport;
+  let press: { x: number; y: number; at: Point } | null = null;
+  vp.addEventListener("pointerdown", (event) => {
+    const s = editSession();
+    if (!s || event.button !== 0) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const raw = input.pointFromEvent(event);
+    if (s.picking) {
+      press = { x: event.clientX, y: event.clientY, at: raw };
+      vp.setPointerCapture?.(event.pointerId);
+      return;
+    }
+    if (TWO_POINT.includes(s.tool)) pointTool(input, snapped(raw, event.shiftKey));
+    else clickTool(input, s.tool, raw);
+  }, true);
+  vp.addEventListener("pointermove", (event) => {
+    const s = editSession();
+    if (!s) return;
+    const raw = input.pointFromEvent(event);
+    if (press) {
+      const box = { x: Math.min(press.at.xIn, raw.xIn), y: Math.min(press.at.yIn, raw.yIn), w: Math.abs(raw.xIn - press.at.xIn), h: Math.abs(raw.yIn - press.at.yIn) };
+      const crossing = raw.xIn < press.at.xIn;
+      const z = input.zoom();
+      paintEditOverlay(editOverlay(input.desk, input.sheet), "", `<rect class="edit-marquee ${crossing ? "is-crossing" : ""}" stroke-width="${px(1, z)}" ${crossing ? `stroke-dasharray="${px(3, z)} ${px(3, z)}"` : ""} x="${box.x * PX_PER_IN}" y="${box.y * PX_PER_IN}" width="${box.w * PX_PER_IN}" height="${box.h * PX_PER_IN}" />`, z);
+      return;
+    }
+    if (!s.picking && s.points.length > 0) {
+      s.cursor = snapped(raw, event.shiftKey);
+      paintPreview();
+    }
+  }, true);
+  vp.addEventListener("pointerup", (event) => {
+    const s = editSession();
+    if (!s || !press) return;
+    event.stopImmediatePropagation();
+    const start = press;
+    press = null;
+    const raw = input.pointFromEvent(event);
+    const current = currentItems();
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > DRAG_PX) {
+      setPicks(dragPick(input.document, input.sheet, current, start.at, raw));
+      return;
+    }
+    const item = itemAt(input.document, input.sheet, raw, input.zoom());
+    if (item) setPicks(clickPick(input.document, input.sheet, current, item));
+    else paintPreview();
+  }, true);
+}

@@ -84,6 +84,8 @@ import {
   type ScheduleClashPrompt,
 } from "./sheet/schedule-ui.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
+import { editHost } from "./sheet/edit-spec.ts";
+import { bindEditKeys } from "./sheet/edit-keys.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
 import {
   bindPrintDialog,
@@ -3792,6 +3794,26 @@ function provideSlots(): void {
   armTool.provide((tool) => {
     armDeskTool(tool);
   });
+  // The edit commands (src/sheet/edit-*.ts): one action, one undo step, the result left picked.
+  editHost.provide({
+    run: (action, word) => {
+      if (!state.document) return false;
+      try {
+        state.document = applyTracked({ document: state.document, action });
+        syncSelectedDevice();
+        void persistOpen("Saved");
+        setStatus(word);
+        render();
+        return true;
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : "Could not do that", "error");
+        render();
+        return false;
+      }
+    },
+    say: (text, tone) => setStatus(text, tone === "error" ? "error" : "ok"),
+  });
+  bindEditKeys();
   selectItemsSlot.provide((items) => {
     void selectItems(items);
   });

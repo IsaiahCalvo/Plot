@@ -194,6 +194,7 @@ import {
 import { markPrehighlight, paintPickOverlay, pickHint } from "./select-ui.ts";
 import { viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { viewportInchesFromClient } from "./desk.ts";
+import { bindEditCommand } from "./edit-pointer.ts";
 
 /**
  * Everything the pointer does on paper: place and nudge the Underlay, walk the
@@ -256,6 +257,13 @@ export function bindUnderlay(input: {
   const host = input.desk.querySelector<HTMLElement>("[data-underlay-host]");
   if (!viewport || !host) {
     return;
+  }
+  if (input.document) {
+    // Registered first, so an armed edit command owns the press before the desk's pick and drag.
+    bindEditCommand({
+      root: input.root, desk: input.desk, viewport, sheet: input.sheet, document: input.document, zoom: input.zoom, tool: input.tool ?? "select",
+      pointFromEvent: (event) => viewportInchesFromClient(viewport, input.zoom(), event.clientX, event.clientY),
+    });
   }
 
   bindUnderlayPlacement({

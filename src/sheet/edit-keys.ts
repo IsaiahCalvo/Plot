@@ -1,0 +1,132 @@
+import type { AlignTo } from "../document/edit-arrange.ts";
+import { isTextEntryTarget } from "../document/history.ts";
+import { armTool } from "../shell/contracts.ts";
+import type { DeskTool } from "./draw-ui.ts";
+import { currentItems, paintPreview, repaint, say, sendVerb } from "./edit-command.ts";
+import { commitTyped } from "./edit-pointer.ts";
+import { MODES, isEditTool, type ArgKey } from "./edit-spec.ts";
+import { currentArgs, editSession, endEdit, flipMode, setArg, setMode } from "./edit-state.ts";
+
+/**
+ * The keyboard and the command-bar clicks for an edit command. Installed once
+ * on the document, in the capture phase, so they run before the desk's own
+ * handlers and survive every repaint.
+ *
+ * Enter commits. Digits go straight into the active pill, as in Rayon. Tab
+ * moves between pills. The mode letter flips the mode. Esc stays with
+ * `main.ts`, which puts the desk back to Select.
+ */
+
+const TYPED = /^[0-9.\-'"]$/;
+
+function cancel(): void {
+  endEdit();
+  armTool.peek()?.("select");
+}
+
+function focusPill(key: ArgKey | null, append?: string): boolean {
+  const field = key ? document.querySelector<HTMLInputElement>(`[data-edit-arg="${key}"]`) : null;
+  if (!field) return false;
+  field.focus();
+  if (append !== undefined) {
+    field.value += append;
+    setArg(key!, field.value);
+    paintPreview();
+  }
+  field.setSelectionRange(field.value.length, field.value.length);
+  return true;
+}
+
+function onKey(event: KeyboardEvent): void {
+  const s = editSession();
+  if (!s || event.ctrlKey || event.metaKey || event.altKey) return;
+  const inPill = event.target instanceof HTMLInputElement && event.target.dataset.editArg !== undefined;
+  if (!inPill && isTextEntryTarget(event.target)) return;
+  if (event.key === "Enter") {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!commitTyped() && !s.picking) say("Click on the Sheet to go on, or press Esc");
+    return;
+  }
+  if (event.key === "Tab" && currentArgs().length > 1) {
+    event.preventDefault();
+    event.stopPropagation();
+    const keys = currentArgs();
+    const next = keys[(keys.indexOf(s.active ?? keys[0]!) + (event.shiftKey ? keys.length - 1 : 1)) % keys.length]!;
+    s.active = next;
+    repaint();
+    focusPill(next);
+    return;
+  }
+  if (inPill) return;
+  if (TYPED.test(event.key) && currentArgs().length > 0) {
+    event.preventDefault();
+    event.stopPropagation();
+    focusPill(s.active ?? currentArgs()[0] ?? null, event.key);
+    return;
+  }
+  const group = MODES[s.tool];
+  if (group && event.key.toUpperCase() === group.letter && !event.shiftKey) {
+    event.preventDefault();
+    event.stopPropagation();
+    flipMode(s.tool);
+    repaint();
+  }
+}
+
+function onInput(event: Event): void {
+  const field = event.target;
+  if (!(field instanceof HTMLInputElement) || !field.dataset.editArg) return;
+  setArg(field.dataset.editArg as ArgKey, field.value);
+  field.closest("[data-edit-args]")?.querySelectorAll(".arg-pill").forEach((pill) => pill.classList.toggle("is-active", pill.contains(field)));
+  paintPreview();
+}
+
+function onClick(event: MouseEvent): void {
+  const from = event.target instanceof Element ? event.target : null;
+  if (!from) return;
+  const s = editSession();
+  const arm = from.closest<HTMLElement>("[data-desk-tool]");
+  const armed = arm?.dataset.deskTool;
+  if (armed && isEditTool(armed) && !["move", "copy", "rotate", "scale", "mirror", "array", "offset", "fillet", "chamfer"].includes(armed)) {
+    armTool.peek()?.(armed as DeskTool);
+    return;
+  }
+  const alignPick = from.closest<HTMLElement>("[data-align-pick]");
+  if (alignPick) {
+    event.preventDefault();
+    sendVerb({ verb: "align", items: currentItems(), to: alignPick.dataset.alignPick as AlignTo }, "Aligned", false);
+    return;
+  }
+  if (!s) return;
+  if (from.closest("[data-command-done]")) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!commitTyped()) cancel();
+    return;
+  }
+  const mode = from.closest<HTMLElement>("[data-edit-mode]");
+  if (mode) {
+    setMode(mode.dataset.editMode ?? "", mode.dataset.modeValue ?? "");
+    repaint();
+    return;
+  }
+  const align = from.closest<HTMLElement>("[data-edit-align]");
+  if (align) {
+    sendVerb({ verb: "align", items: currentItems(), to: align.dataset.editAlign as AlignTo }, "Aligned");
+    return;
+  }
+  const pill = from.closest<HTMLElement>("[data-edit-pill]");
+  if (pill) {
+    s.active = pill.dataset.editPill as ArgKey;
+  }
+}
+
+export function bindEditKeys(): void {
+  const marks = window as unknown as Record<string, boolean>;
+  if (marks.__plotEditKeys) return;
+  marks.__plotEditKeys = true;
+  window.addEventListener("keydown", onKey, true);
+  document.addEventListener("input", onInput, true);
+  document.addEventListener("click", onClick, true);
+}
