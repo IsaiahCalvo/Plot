@@ -92,7 +92,7 @@ describe("paper-defined print sizes", () => {
     expect(tagSizePt(0.05)).toBe(6);
     const doc = applyAction({ document: sheetDoc(), action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 5, yIn: 4 } });
     const size = tagSizePt(Math.min((doc.devices[0]!.placement as { widthIn: number }).widthIn, 99));
-    expect(content(doc)).toContain(`/F1 ${n(size)} Tf`);
+    expect(content(doc)).toContain(`/F2 ${n(size)} Tf`);
   });
 
   it("floors an arrowhead on a hairline at 1/12 in, the 8 px floor read at 100%", () => {
