@@ -1,0 +1,150 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { chromium, type Browser, type Page } from "playwright";
+
+
+type Server = { baseUrl: string; stop: () => Promise<void> };
+
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.unref();
+    probe.on("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const address = probe.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
+async function waitForApi(baseUrl: string, ms: number): Promise<void> {
+  const stopAt = Date.now() + ms;
+  while (Date.now() < stopAt) {
+    try {
+      if ((await fetch(`${baseUrl}/api/jobs-root`)).ok) {
+        return;
+      }
+    } catch {
+      // still booting
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`No Plot server at ${baseUrl}`);
+}
+
+async function startServer(): Promise<Server> {
+  const root = path.resolve(import.meta.dirname, "..");
+  const port = await freePort();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  let child: ChildProcess | null = spawn(
+    process.execPath,
+    [path.join(root, "node_modules", "vite", "bin", "vite.js"), "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
+    {
+      cwd: root,
+      env: { ...process.env, PLOT_JOBS_ROOT: mkdtempSync(path.join(tmpdir(), "plot-notes-")) },
+      stdio: ["ignore", "ignore", "inherit"],
+    },
+  );
+  const stop = async (): Promise<void> => {
+    child?.kill();
+    child = null;
+  };
+  try {
+    await waitForApi(baseUrl, 60_000);
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+  return { baseUrl, stop };
+}
+
+/**
+ * Workflow audit 1 and 2: a Note keeps its spaces (the desk's Space-to-pan
+ * swallowed them), and the Notes list types like a list in Word: Enter makes
+ * the next note, Backspace on an empty one removes it, the arrows walk it.
+ */
+async function openSheetWithNotes(page: Page, baseUrl: string): Promise<void> {
+  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload({ waitUntil: "networkidle" });
+  await page.click("[data-empty-create]");
+  await page.fill("#job-folder", `notes-${Date.now()}`);
+  await page.click("#create");
+  await page.waitForSelector("[data-desk='sheet']");
+  await page.click('[aria-label="Notes"] >> visible=true');
+  await page.click('button:has-text("Place Notes frame")');
+  await page.waitForSelector(".left-panel [data-nl-text]");
+}
+
+const listed = (page: Page): Promise<string[]> =>
+  page.evaluate(() => [...document.querySelectorAll<HTMLTextAreaElement>(".left-panel [data-nl-text]")].map((t) => t.value));
+const onPaper = (page: Page): Promise<string[]> =>
+  page.evaluate(() => [...document.querySelectorAll<HTMLTextAreaElement>("[data-notes-frame] [data-note-text]")].map((t) => t.value));
+
+describe("typing Notes", () => {
+  let server: Server;
+  let browser: Browser;
+
+  beforeAll(async () => {
+    server = await startServer();
+    browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
+  }, 90_000);
+
+  afterAll(async () => {
+    await browser?.close();
+    await server?.stop();
+  });
+
+  it("keeps spaces in the Notes list and on the paper", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await openSheetWithNotes(page, server.baseUrl);
+    await page.click(".left-panel [data-nl-text] >> nth=0");
+    await page.keyboard.type("a b");
+    expect(await listed(page)).toEqual(["a b"]);
+    expect(await onPaper(page)).toEqual(["a b"]);
+    await page.locator("[data-notes-frame] [data-note-text]").first().focus();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" c d");
+    expect((await onPaper(page))[0]).toBe("a b c d");
+    const prevented = await page.evaluate(() => {
+      const field = document.querySelector("[data-notes-frame] [data-note-text]")!;
+      const event = new KeyboardEvent("keydown", { key: " ", code: "Space", bubbles: true, cancelable: true });
+      field.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+    expect(prevented).toBe(false);
+    await page.close();
+  }, 60_000);
+
+  it("Enter adds the next note, Backspace on an empty one removes it, arrows move", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await openSheetWithNotes(page, server.baseUrl);
+    await page.click(".left-panel [data-nl-text] >> nth=0");
+    await page.keyboard.type("First note");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelectorAll(".left-panel [data-nl-text]").length === 2);
+    await page.keyboard.type("Second note");
+    expect(await listed(page)).toEqual(["First note", "Second note"]);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelectorAll(".left-panel [data-nl-text]").length === 3);
+    await page.keyboard.press("Backspace");
+    await page.waitForFunction(() => document.querySelectorAll(".left-panel [data-nl-text]").length === 2);
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Note 2");
+    await page.keyboard.press("ArrowUp");
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Note 1");
+    // Place marker uses the picked note, and stays armed for another.
+    await page.click('.left-panel button:has-text("Place marker")');
+    const frame = await page.locator("[data-viewport]").boundingBox();
+    await page.mouse.click(frame!.x + frame!.width * 0.3, frame!.y + frame!.height * 0.3);
+    await page.mouse.click(frame!.x + frame!.width * 0.5, frame!.y + frame!.height * 0.4);
+    await page.waitForFunction(() => document.querySelectorAll("[data-marker-id]").length === 2);
+    const numbers = await page.evaluate(() => [...document.querySelectorAll("[data-marker-id] [data-marker-number]")].map((t) => t.textContent));
+    expect(numbers).toEqual(["1", "1"]);
+    await page.close();
+  }, 60_000);
+});

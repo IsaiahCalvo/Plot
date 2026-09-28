@@ -1789,6 +1789,16 @@ span.cat-fold {
   background: var(--fill);
 }
 
+.clash-all {
+  align-self: flex-start;
+  background: var(--fill);
+}
+
+.clash-also {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
 /* Paste from Excel */
 .dialog-backdrop .dialog textarea.p-textarea {
   min-height: 140px;
@@ -1877,6 +1887,43 @@ span.cat-fold {
 
 .calibrate-form .calibrate-actions {
   margin-top: var(--sp-05);
+}
+
+/* Calibrate always runs in Viewport mode, so the blue "Editing Viewport" bar
+   sits over the dock. The card clears it instead of hiding its own buttons. */
+.calibrate-card {
+  bottom: calc(var(--dock-gap) + var(--h-dock) + var(--h-edit-crumbs, 46px) + var(--sp-2));
+}
+
+.is-narrow .calibrate-card {
+  bottom: calc(var(--dock-gap) + var(--h-bar) + var(--h-edit-crumbs, 46px) + var(--sp-2));
+}
+
+.calibrate-snap-row:not(:has(.calibrate-snap)) {
+  display: none;
+}
+
+/* The one-click standard scale: a quiet accent chip under the computed one. */
+.calibrate-snap {
+  height: var(--h-control);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
+  background: var(--accent-wash);
+  color: var(--accent);
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.calibrate-snap:hover {
+  background: var(--accent);
+  color: var(--ink-inverse);
+}
+
+.calibrate-snap:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 /* Number fields: no browser spinners; the unit sits where they were. */
@@ -2014,22 +2061,35 @@ span.cat-fold {
   gap: var(--sp-05);
 }
 
+/* Each row is its note, typed in place: a borderless field that wraps and
+   grows with the text, the way Survey's side lists and Word's numbered list read. */
 .nl-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--sp-2);
-  height: var(--h-control);
+  min-height: var(--h-control);
   padding: 0 var(--sp-2);
   border-radius: var(--r-control);
   color: var(--ink-body);
+  cursor: text;
 }
 
 .nl-row:hover {
   background: var(--fill);
 }
 
-.nl-num {
+.nl-row.is-picked,
+.nl-row:focus-within {
+  background: var(--accent-wash);
+}
+
+.nl-num,
+.nl-count {
   flex: none;
+  line-height: var(--h-control);
+}
+
+.nl-num {
   min-width: 16px;
   color: var(--ink);
   font-weight: var(--weight-medium);
@@ -2037,18 +2097,34 @@ span.cat-fold {
 
 .nl-text {
   flex: 1 1 auto;
+  box-sizing: border-box;
   min-width: 0;
+  min-height: var(--h-control);
+  margin: 0;
+  padding: calc((var(--h-control) - var(--lh-sm)) / 2) 0;
+  border: 0;
+  outline: none;
+  resize: none;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  field-sizing: content;
+  background: transparent;
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  caret-color: var(--accent);
 }
 
-.nl-text.is-empty {
+.nl-text::placeholder {
   color: var(--ink-faint);
 }
 
+/* The row's wash and the caret mark the note being typed; a ring inside the
+   row would box one cell of it. */
+.nl-text:focus-visible {
+  box-shadow: none;
+}
+
 .nl-count {
-  flex: none;
   color: var(--ink-faint);
 }
 
@@ -2103,4 +2179,21 @@ span.cat-fold {
 
 .dialog-foot .dialog-actions {
   flex-wrap: nowrap;
+}
+
+/* Phone: the card sits over the bottom bar, and the edit bar sits over the
+   card's foot; lift it clear the same way. Thumb-height note rows keep their
+   text centred on one line and top-aligned when it wraps. */
+.is-phone .calibrate-card {
+  bottom: calc(var(--sp-2) + var(--h-edit-crumbs, 46px));
+}
+
+.is-phone .nl-num,
+.is-phone .nl-count {
+  line-height: 44px;
+}
+
+.is-phone .nl-text {
+  min-height: 44px;
+  padding-block: 14px;
 }

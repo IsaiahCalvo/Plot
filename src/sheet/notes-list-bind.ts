@@ -1,0 +1,189 @@
+/**
+ * The Notes panel list is typed like a numbered list in Word, or a side list in
+ * Survey: each row is its note's text. Enter goes to the next note and makes a
+ * new one after the last, Shift+Enter breaks the line, Backspace in an empty
+ * note removes it, and Up and Down at the edge of a note walk the list.
+ *
+ * One set of delegated listeners on `document`, installed once, so a repaint
+ * of the left panel between keys cannot drop one. `main.ts` fills `notesListActions`.
+ */
+
+export type NotesListActions = {
+  select: (noteId: string) => Promise<void>;
+  edit: (noteId: string, text: string) => void;
+  /** Adds a note after the last one and resolves with its id. */
+  add: () => Promise<string | null>;
+  /** Removes an empty note; resolves false when it was kept (it has Markers). */
+  remove: (noteId: string) => Promise<boolean>;
+};
+
+export const notesListActions: { current: NotesListActions | null } = { current: null };
+
+const FIELD = "[data-nl-text]";
+
+function fieldFor(noteId: string): HTMLTextAreaElement | null {
+  return document.querySelector<HTMLTextAreaElement>(`${FIELD}[data-nl-text="${CSS.escape(noteId)}"]`);
+}
+
+function rowIds(): string[] {
+  return [...document.querySelectorAll<HTMLTextAreaElement>(FIELD)].map((field) => field.dataset.nlText ?? "");
+}
+
+/** A repaint replaces the row; put the caret back where it was. */
+export function focusNoteRow(noteId: string, caret: number | "end" = "end"): void {
+  const field = fieldFor(noteId);
+  if (!field) {
+    return;
+  }
+  field.focus();
+  const at = caret === "end" ? field.value.length : Math.min(caret, field.value.length);
+  field.setSelectionRange(at, at);
+  fitRow(field);
+}
+
+function fitRow(field: HTMLTextAreaElement): void {
+  field.style.height = "auto";
+  field.style.height = `${field.scrollHeight}px`;
+}
+
+/** The paper's copy of the same note follows the row as he types, and back. */
+function mirror(noteId: string, text: string, from: "list" | "paper"): void {
+  const selector =
+    from === "list"
+      ? `[data-notes-frame] [data-note-id="${CSS.escape(noteId)}"] [data-note-text]`
+      : `${FIELD}[data-nl-text="${CSS.escape(noteId)}"]`;
+  const other = document.querySelector<HTMLTextAreaElement>(selector);
+  if (other && other.value !== text) {
+    other.value = text;
+    if (from === "paper") {
+      fitRow(other);
+    }
+  }
+}
+
+async function onFocusIn(event: FocusEvent): Promise<void> {
+  const field = event.target;
+  if (!(field instanceof HTMLTextAreaElement) || field.dataset.nlText === undefined) {
+    return;
+  }
+  const id = field.dataset.nlText;
+  const caret = field.selectionStart;
+  const row = field.closest(".nl-row");
+  if (!row || row.classList.contains("is-picked") || !notesListActions.current) {
+    return;
+  }
+  await notesListActions.current.select(id);
+  if (document.activeElement !== fieldFor(id)) {
+    focusNoteRow(id, caret);
+  }
+}
+
+function onInput(event: Event): void {
+  const field = event.target;
+  if (!(field instanceof HTMLTextAreaElement)) {
+    return;
+  }
+  if (field.dataset.nlText !== undefined) {
+    fitRow(field);
+    mirror(field.dataset.nlText, field.value, "list");
+    notesListActions.current?.edit(field.dataset.nlText, field.value);
+    return;
+  }
+  const paperRow = field.dataset.noteText !== undefined ? field.closest<HTMLElement>("[data-note-id]") : null;
+  if (paperRow?.dataset.noteId) {
+    mirror(paperRow.dataset.noteId, field.value, "paper");
+  }
+}
+
+function step(from: string, by: 1 | -1): void {
+  const ids = rowIds();
+  const next = ids[ids.indexOf(from) + by];
+  if (next) {
+    focusNoteRow(next);
+  }
+}
+
+async function onKeyDown(event: KeyboardEvent): Promise<void> {
+  const field = event.target;
+  if (!(field instanceof HTMLTextAreaElement) || field.dataset.nlText === undefined) {
+    return;
+  }
+  const id = field.dataset.nlText;
+  const actions = notesListActions.current;
+  if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || !actions) {
+    return;
+  }
+  // The desk's own keys (Space pans, letters open the command line) never see these.
+  event.stopPropagation();
+  const { selectionStart: start, selectionEnd: end, value } = field;
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    const ids = rowIds();
+    const after = ids[ids.indexOf(id) + 1];
+    if (after) {
+      focusNoteRow(after);
+      return;
+    }
+    if (value.trim() === "") {
+      return;
+    }
+    const created = await actions.add();
+    if (created) {
+      focusNoteRow(created);
+    }
+    return;
+  }
+  if (event.key === "Backspace" && value === "" && rowIds().length > 1) {
+    event.preventDefault();
+    const ids = rowIds();
+    const at = ids.indexOf(id);
+    const land = ids[at - 1] ?? ids[at + 1];
+    if ((await actions.remove(id)) && land) {
+      focusNoteRow(land);
+    }
+    return;
+  }
+  if (event.key === "ArrowUp" && start === end && !value.slice(0, start).includes("\n")) {
+    event.preventDefault();
+    step(id, -1);
+    return;
+  }
+  if (event.key === "ArrowDown" && start === end && !value.slice(end).includes("\n")) {
+    event.preventDefault();
+    step(id, 1);
+    return;
+  }
+  if (event.key === "Escape") {
+    event.preventDefault();
+    field.blur();
+  }
+}
+
+/** Size every row to its text after a repaint. */
+export function fitNoteRows(root: ParentNode = document): void {
+  root.querySelectorAll<HTMLTextAreaElement>(FIELD).forEach(fitRow);
+}
+
+let installed = false;
+
+export function installNotesList(): void {
+  if (installed || typeof document === "undefined") {
+    return;
+  }
+  installed = true;
+  document.addEventListener("focusin", (event) => void onFocusIn(event));
+  document.addEventListener("input", onInput);
+  document.addEventListener("keydown", (event) => void onKeyDown(event));
+  document.addEventListener("click", (event) => {
+    const from = event.target instanceof Element ? event.target : null;
+    if (from?.closest("[data-nl-add]") && notesListActions.current) {
+      void notesListActions.current.add().then((created) => created && focusNoteRow(created));
+      return;
+    }
+    // The number and the count belong to the row too: a click opens its note.
+    const row = from?.closest<HTMLElement>("[data-note-row]");
+    if (row?.dataset.noteRow && !from?.closest(FIELD)) {
+      focusNoteRow(row.dataset.noteRow);
+    }
+  });
+}

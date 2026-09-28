@@ -128,7 +128,7 @@ function activate(): void {
   }
   liftCommitBridge(root);
   for (const el of fieldsOf(root)) {
-    el.setAttribute("tabindex", "0");
+    el.setAttribute("tabindex", specOf(el)?.kind === "text" ? "0" : "-1");
     el.setAttribute("spellcheck", "false");
     if (specOf(el)?.kind === "text") {
       el.setAttribute("contenteditable", "plaintext-only");
@@ -255,7 +255,9 @@ function stepField(from: HTMLElement, direction: 1 | -1): void {
   if (!root) {
     return;
   }
-  const all = fieldsOf(root);
+  // Tab stops only where he types: Sheet in Set, Drawing Number, Size, Scale
+  // and For Record are computed, as an AutoCAD attribute editor skips constants.
+  const all = fieldsOf(root).filter((el) => el === from || specOf(el)?.kind === "text");
   const index = all.indexOf(from);
   const next = all[(index + direction + all.length) % all.length];
   if (!next) {
@@ -415,7 +417,59 @@ function onFieldInput(event: Event): void {
     input.dispatchEvent(new Event("input", { bubbles: true }));
     syncing = false;
   }
+  fillRevisionRow(el);
   reportOverflow(stripElement());
+}
+
+/** Write one field on the paper and carry it to the model, as typing would. */
+function writeField(name: string, text: string): void {
+  const painted = document.querySelector<HTMLElement>(`${STRIP_SELECTOR} [data-field="${name}"]`);
+  const input = commitInput(name);
+  if (!painted || !input) {
+    return;
+  }
+  syncing = true;
+  painted.textContent = text;
+  input.value = text;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  syncing = false;
+}
+
+function cellText(row: number, column: string): string {
+  const el = document.querySelector<HTMLElement>(`${STRIP_SELECTOR} [data-field="revision-${row}-${column}"]`);
+  return el ? fieldText(el).trim() : "";
+}
+
+/** 09/28/26: the date as the revision rows are written by hand. */
+export function revisionDate(now: Date): string {
+  const two = (n: number): string => String(n).padStart(2, "0");
+  return `${two(now.getMonth() + 1)}/${two(now.getDate())}/${two(now.getFullYear() % 100)}`;
+}
+
+/**
+ * The first keystroke in an empty revision row fills the rest of it: the next
+ * number, today's date and the last initials used, the way Bluebeam's
+ * revision stamp dates itself. Tabbing through an empty row writes nothing.
+ */
+function fillRevisionRow(el: HTMLElement): void {
+  const at = parseRevisionFieldName(el.dataset.field ?? "");
+  if (!at || fieldText(el).trim() === "") {
+    return;
+  }
+  const others = ["number", "date", "description", "by"].filter((column) => column !== at.column);
+  if (others.some((column) => cellText(at.row, column) !== "")) {
+    return;
+  }
+  let lastNumber: number | null = null;
+  let lastBy = "";
+  for (let row = at.row - 1; row >= 0; row -= 1) {
+    const n = Number.parseInt(cellText(row, "number"), 10);
+    if (lastNumber === null && Number.isFinite(n)) lastNumber = n;
+    if (!lastBy) lastBy = cellText(row, "by");
+  }
+  if (at.column !== "number") writeField(`revision-${at.row}-number`, String(lastNumber === null ? 0 : lastNumber + 1));
+  if (at.column !== "date") writeField(`revision-${at.row}-date`, revisionDate(new Date()));
+  if (at.column !== "by" && lastBy) writeField(`revision-${at.row}-by`, lastBy);
 }
 
 /** The other direction: anything that writes a commit input paints the strip. */
@@ -465,17 +519,41 @@ function reportOverflow(root: HTMLElement | null): void {
   statusFacts.set({ ...statusFacts.get(), warning: warnings[0] ?? null });
 }
 
+/** Layout pixels from the page top, before any transform: the strip is turned 90°. */
+function layoutTop(el: HTMLElement): number {
+  let top = 0;
+  for (let node: HTMLElement | null = el; node; node = node.offsetParent as HTMLElement | null) {
+    top += node.offsetTop;
+  }
+  return top;
+}
+
+/**
+ * Measured in the strip's own layout, not on screen. The strip is rotated, so
+ * screen boxes swap height for width; that is how a revision `#` of `0` read
+ * as 20 lines over while Systems Description spilled into Drawing Size
+ * unflagged (workflow audit 11).
+ */
 function measureOverflow(el: HTMLElement): { over: number; lineHeight: number } {
   const style = getComputedStyle(el);
   const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2 || 0;
-  const range = document.createRange();
-  range.selectNodeContents(el);
-  const ink = range.getBoundingClientRect();
-  range.detach();
-  const own = el.getBoundingClientRect();
-  const parent = el.parentElement?.getBoundingClientRect();
-  const limit = Math.min(own.bottom, parent ? parent.bottom : own.bottom);
-  return { over: ink.height > 0 ? ink.bottom - limit : 0, lineHeight };
+  if (fieldText(el).trim() === "" || lineHeight <= 0) {
+    return { over: 0, lineHeight };
+  }
+  // A revision cell is one line tall; the table grows a row instead of clipping it.
+  if (el.tagName === "TD") {
+    const pad = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
+    const lines = Math.round((el.scrollHeight - pad) / lineHeight);
+    return { over: Math.max(0, lines - 1) * lineHeight, lineHeight };
+  }
+  const cell = el.parentElement;
+  if (!cell || cell.clientHeight === 0) {
+    return { over: 0, lineHeight };
+  }
+  const slop = 2;
+  const bottom = layoutTop(el) + el.scrollHeight;
+  const limit = layoutTop(cell) + cell.clientHeight;
+  return { over: Math.max(0, bottom - limit - slop), lineHeight };
 }
 
 /**

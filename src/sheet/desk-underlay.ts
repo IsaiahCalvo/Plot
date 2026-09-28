@@ -1,7 +1,8 @@
 import type { CalibrateDrawingScaleInput, Sheet, Underlay } from "../document/model.ts";
+import type { CalibrateSession } from "./calibrate-ui.ts";
 import { pageScaleOf, paperDistanceInches, parseWorldInches, resolveScalePages } from "../document/scale.ts";
 import { PX_PER_IN } from "./camera.ts";
-import { calibrate, clearCalibrate, readApplyScope, scalePreview, startCalibrate } from "./calibrate-ui.ts";
+import { calibrate, clearCalibrate, readApplyScope, scalePreview, snapButtonHtml, snapSuggestion, startCalibrate } from "./calibrate-ui.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
 import { imageUnderlaySrc, rasterPdfUnderlay } from "./underlay-raster.ts";
 import { underlayPaintKey } from "./underlay-paint-key.ts";
@@ -36,6 +37,33 @@ export function repaintCalibrateForm(input: CalibrateFormInput): void {
   }
 }
 
+let snapNext = false;
+/** The session whose Length field was already focused once, so a repaint never steals the caret back. */
+let focusedFor: CalibrateSession | null = null;
+
+/**
+ * Bluebeam's Calibrate: after the second point the caret waits in Length, so
+ * typing 120' and Enter is the whole step.
+ */
+function focusLength(root: HTMLElement): void {
+  const session = calibrate.session;
+  const field = root.querySelector<HTMLInputElement>("[data-calibrate-length]");
+  if (!session || session.step !== "length" || !field || focusedFor === session) {
+    return;
+  }
+  focusedFor = session;
+  const put = (): void => {
+    const live = root.querySelector<HTMLInputElement>("[data-calibrate-length]") ?? field;
+    if (live.isConnected && document.activeElement !== live) {
+      live.focus({ preventScroll: true });
+      live.setSelectionRange(live.value.length, live.value.length);
+    }
+  };
+  put();
+  // The press that set the second point ends after this paint; take focus back from it.
+  window.setTimeout(put, 0);
+}
+
 export function bindCalibrateForm(input: CalibrateFormInput): void {
   input.root.querySelector<HTMLInputElement>("[data-calibrate-length]")?.addEventListener("input", (event) => {
     const field = event.currentTarget;
@@ -48,8 +76,21 @@ export function bindCalibrateForm(input: CalibrateFormInput): void {
     if (preview) {
       preview.textContent = scalePreview(calibrate.session);
     }
+    const snapSlot = input.root.querySelector("[data-calibrate-snap-slot]");
+    if (snapSlot) {
+      snapSlot.innerHTML = snapButtonHtml(calibrate.session);
+    }
     input.root.querySelector("[data-calibrate-error]")?.remove();
   });
+  const form = input.root.querySelector<HTMLFormElement>("[data-calibrate-form]");
+  // One click: set the scale and snap the plan to the standard one offered.
+  form?.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("[data-calibrate-snap]")) {
+      snapNext = true;
+      form.requestSubmit();
+    }
+  });
+  focusLength(input.root);
   input.root.querySelectorAll<HTMLInputElement>("[data-calibrate-apply]").forEach((radio) => {
     radio.addEventListener("change", () => {
       if (!calibrate.session || calibrate.session.sheetId !== input.sheet.id) {
@@ -92,7 +133,9 @@ export function bindCalibrateForm(input: CalibrateFormInput): void {
         pageCount: underlay.source.pageCount,
         kind: underlay.source.kind,
       });
-      const payload = { a: session.a, b: session.b, length: session.length, apply };
+      const snap = snapNext ? snapSuggestion(session) : null;
+      snapNext = false;
+      const payload = { a: session.a, b: session.b, length: session.length, apply, ...(snap ? { snapTo: snap.paperInPerWorldIn } : {}) };
       clearCalibrate(input.sheet.id);
       input.onCalibrate?.(payload);
     } catch (error) {

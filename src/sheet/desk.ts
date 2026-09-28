@@ -1,3 +1,4 @@
+import { isTextEntryTarget } from "../document/history.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, PlotSelection, ScalePoint, Sheet } from "../document/model.ts";
 import type { ArcConstruction, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "../document/shapes.ts";
@@ -1414,7 +1415,7 @@ export function bindDesk(input: {
       }
       return;
     }
-    if (event.key === "Enter" && isDrawTool(input.tool ?? "select") && currentDrawSession()) {
+    if (event.key === "Enter" && !isTextEntryTarget(event.target) && isDrawTool(input.tool ?? "select") && currentDrawSession()) {
       event.preventDefault();
       const commit = finishDraw();
       if (commit) {
@@ -1445,7 +1446,8 @@ export function bindDesk(input: {
         return;
       }
     }
-    if (event.code === "Space" && !(event.target instanceof HTMLInputElement)) {
+    // A Note, a title block field or a Schedule cell types its own space.
+    if (event.code === "Space" && !isTextEntryTarget(event.target)) {
       spaceHeld = true;
       desk.classList.add("space-pan");
       event.preventDefault();

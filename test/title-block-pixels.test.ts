@@ -95,13 +95,7 @@ async function openFilledSheet(page: Page, baseUrl: string): Promise<void> {
   await page.fill("#job-folder", `w4-pixels-${Date.now()}`);
   await page.fill("#project-name", "Woodland Park Public Library");
   await page.click("#create");
-  await page.waitForTimeout(500);
-  const addSheet = '[data-add-sheet="B"] >> visible=true';
-  if ((await page.locator(addSheet).count()) === 0) {
-    await page.locator('[data-toggle-chrome="sheets"] >> visible=true').first().click();
-    await page.waitForTimeout(200);
-  }
-  await page.locator(addSheet).first().click();
+  // A new Project opens on its first Sheet (workflow audit 14).
   await page.waitForSelector("[data-desk='sheet']");
   await page.waitForTimeout(400);
 
@@ -541,13 +535,14 @@ describe.each(VIEWPORTS)("title block editing at $name", ({ width, height }) => 
     await page.waitForTimeout(300);
   }, 90_000);
 
-  it("item 36 — Tab walks the printed reading order and wraps", async () => {
+  it("item 36 — Tab walks the printed reading order, skips computed fields, and wraps", async () => {
     await toView();
     await enterEdit();
-    const order = STRIP_FIELD_ORDER.map((spec) => spec.name);
+    // Workflow audit 11: Tab stops only where he types.
+    const order = STRIP_FIELD_ORDER.filter((spec) => spec.kind === "text").map((spec) => spec.name);
     const visited: string[] = [];
     await page.evaluate(() => {
-      const first = document.querySelector<HTMLElement>('.title-strip.is-editing [data-field]');
+      const first = document.querySelector<HTMLElement>('.title-strip.is-editing [data-field][contenteditable]');
       first?.focus({ preventScroll: true });
     });
     for (let step = 0; step <= order.length; step += 1) {

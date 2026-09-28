@@ -1,4 +1,5 @@
 import type { PlotDocument } from "../document/model.ts";
+import { isTextEntryTarget } from "../document/history.ts";
 import { allSheets, viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { paperSizeOf } from "../document/symbol-actions.ts";
 import { librarySymbol, type LibrarySymbol } from "../library/catalog.ts";
@@ -242,7 +243,7 @@ function onArmedDown(event: PointerEvent): void {
 }
 
 function onArmedKey(event: KeyboardEvent): void {
-  if (!libraryView.armed || (event.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName))) {
+  if (!libraryView.armed || isTextEntryTarget(event.target)) {
     return;
   }
   if (event.key === "Escape") {

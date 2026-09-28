@@ -1,4 +1,4 @@
-import type { PlotDocument } from "../document/model.ts";
+import { highlightedNoteId, type PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { layersAddButtonHtml, renderLayersPanelHtml } from "../sheet/layers-panel.ts";
 import { chromeState, type LeftPane } from "./chrome-state.ts";
@@ -106,7 +106,7 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
     },
     {
       name: "notes",
-      html: `${head("Notes")}<div class="pane-body is-flush">${input.sheet ? renderNotesListHtml({ sheet: input.sheet, pendingMarkerNoteId: input.pendingMarkerNoteId, pendingMarkerPuff: input.pendingMarkerPuff }) : noSheet}</div>`,
+      html: `${head("Notes")}<div class="pane-body is-flush">${input.sheet ? renderNotesListHtml({ sheet: input.sheet, pendingMarkerNoteId: input.pendingMarkerNoteId, pendingMarkerPuff: input.pendingMarkerPuff, selectedNoteId: highlightedNoteId(input.document.selection, input.sheet.markers) }) : noSheet}</div>`,
     },
   ];
   const body = panes

@@ -1,5 +1,13 @@
 import type { ScaleApplyScope, ScalePoint, Sheet } from "../document/model.ts";
-import { formatDrawingScale, pageScaleOf, paperDistanceInches, parseWorldInches, underlayToViewport } from "../document/scale.ts";
+import {
+  formatDrawingScale,
+  nearestStandardScale,
+  pageScaleOf,
+  paperDistanceInches,
+  parseWorldInches,
+  underlayToViewport,
+  type StandardScale,
+} from "../document/scale.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { viewportBoxInches } from "./title-block.ts";
 
@@ -65,6 +73,31 @@ export function readApplyScope(session: CalibrateSession): ScaleApplyScope {
   return { kind: "thisPage" };
 }
 
+/** The standard scale this calibration is close to, offered as one click. */
+export function snapSuggestion(session: CalibrateSession): StandardScale | null {
+  if (!session.a || !session.b || session.length.trim().length === 0) {
+    return null;
+  }
+  try {
+    const paper = paperDistanceInches(session.a, session.b);
+    return paper < 1e-4 ? null : nearestStandardScale(paper / parseWorldInches(session.length));
+  } catch {
+    return null;
+  }
+}
+
+/** "Snap to 1/4\" = 1'-0\"", and how much that resizes the plan. */
+export function snapButtonHtml(session: CalibrateSession): string {
+  const snap = snapSuggestion(session);
+  if (!snap || !session.a || !session.b) {
+    return "";
+  }
+  const measured = paperDistanceInches(session.a, session.b) / parseWorldInches(session.length);
+  const change = Math.round((snap.paperInPerWorldIn / measured - 1) * 1000) / 10;
+  const how = `Resizes the plan ${change > 0 ? "up" : "down"} ${Math.abs(change)}% so it prints at a standard scale`;
+  return `<button type="button" class="calibrate-snap" data-calibrate-snap title="${how}">Snap to ${snap.label.replaceAll('"', "&quot;")}</button>`;
+}
+
 export function scalePreview(session: CalibrateSession): string {
   if (!session.a || !session.b || session.length.trim().length === 0) {
     return "Type a length to see the scale";
@@ -107,7 +140,9 @@ export function scaleOverlayHtml(sheet: Sheet): string {
   let a = session?.a ?? null;
   let b = session?.b ?? null;
   let label = session?.step === "length" ? session.length : "";
-  if (!a && !b && underlay) {
+  // The last calibration shows only while he calibrates again, as a reference;
+  // once the scale is set the plan is clean (workflow audit 16).
+  if (session && !a && !b && underlay) {
     const stored = pageScaleOf(underlay);
     if (stored) {
       a = underlayToViewport(stored.a, underlay.placement);

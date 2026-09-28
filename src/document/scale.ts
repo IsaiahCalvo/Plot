@@ -18,6 +18,12 @@ export type CalibrateDrawingScaleInput = {
   readonly b: ScalePoint;
   readonly length: string;
   readonly apply: ScaleApplyScope;
+  /**
+   * A standard scale to snap to (paper inches per real inch). The Underlay is
+   * resized about the middle of the two picked points so the measured length
+   * reads exactly at that scale, the way a real set is drawn.
+   */
+  readonly snapTo?: number;
 };
 
 export type CalibratedScale = {
@@ -47,6 +53,35 @@ const ARCH_SCALES: { readonly label: string; readonly paperInPerWorldIn: number 
 ];
 
 const ENGINEERING_FEET = [10, 20, 30, 40, 50, 60, 100] as const;
+
+/** How far off a standard scale a calibration may be and still be offered it. */
+export const SNAP_TOLERANCE = 0.12;
+
+export type StandardScale = { readonly label: string; readonly paperInPerWorldIn: number };
+
+/**
+ * The architectural scale nearest a calibrated one, when it is close enough to
+ * be what the architect drew and not already a match. Bluebeam and every
+ * takeoff tool offer the same short list; a set never prints 1" = 5'-1 3/4".
+ */
+export function nearestStandardScale(paperInPerWorldIn: number, tolerance = SNAP_TOLERANCE): StandardScale | null {
+  if (!(paperInPerWorldIn > 0) || !Number.isFinite(paperInPerWorldIn)) {
+    return null;
+  }
+  let best: StandardScale | null = null;
+  let bestOff = Infinity;
+  for (const scale of ARCH_SCALES) {
+    const off = Math.abs(Math.log(paperInPerWorldIn / scale.paperInPerWorldIn));
+    if (off < bestOff) {
+      best = scale;
+      bestOff = off;
+    }
+  }
+  if (!best || bestOff > Math.log(1 + tolerance) || Math.abs(paperInPerWorldIn - best.paperInPerWorldIn) < 1e-12) {
+    return null;
+  }
+  return best;
+}
 
 export function requireFiniteNumber(value: number, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
@@ -267,7 +302,11 @@ export function computeCalibration(
     throw new Error("Those two points are the same place");
   }
   const worldInches = parseWorldInches(input.length);
-  const paperInPerWorldIn = paper / worldInches;
+  const snap = input.snapTo !== undefined ? requireFiniteNumber(input.snapTo, "Snap scale") : null;
+  if (snap !== null && !(snap > 0)) {
+    throw new Error("Snap scale is invalid");
+  }
+  const paperInPerWorldIn = snap ?? paper / worldInches;
   const label = formatDrawingScale(paperInPerWorldIn);
   const pages = resolveScalePages({
     apply: input.apply,
@@ -295,6 +334,7 @@ export function applyCalibrationToUnderlay(underlay: Underlay, input: CalibrateD
   pages: readonly number[];
 } {
   const calibrated = computeCalibration(underlay, input);
+  const placed = input.snapTo === undefined ? underlay : snapPlacement(underlay, input, calibrated.paperInPerWorldIn);
   const pageScales = calibrated.pages.map((page) => ({
     page,
     label: calibrated.label,
@@ -304,9 +344,30 @@ export function applyCalibrationToUnderlay(underlay: Underlay, input: CalibrateD
     b: calibrated.b,
   }));
   return {
-    underlay: withPageScales(underlay, pageScales),
+    underlay: withPageScales(placed, pageScales),
     label: calibrated.label,
     pages: calibrated.pages,
+  };
+}
+
+/**
+ * Resize the Underlay so the two picked points sit `target` apart per real
+ * inch. The middle of the picked line stays where it was, so the part of the
+ * plan he was looking at does not jump.
+ */
+function snapPlacement(underlay: Underlay, input: CalibrateDrawingScaleInput, target: number): Underlay {
+  const measured = paperDistanceInches(input.a, input.b) / parseWorldInches(input.length);
+  const k = target / measured;
+  const pivot = { xIn: (input.a.xIn + input.b.xIn) / 2, yIn: (input.a.yIn + input.b.yIn) / 2 };
+  const p = underlay.placement;
+  return {
+    ...underlay,
+    placement: {
+      xIn: pivot.xIn + (p.xIn - pivot.xIn) * k,
+      yIn: pivot.yIn + (p.yIn - pivot.yIn) * k,
+      widthIn: p.widthIn * k,
+      heightIn: p.heightIn * k,
+    },
   };
 }
 

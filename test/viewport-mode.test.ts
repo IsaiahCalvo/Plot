@@ -76,9 +76,7 @@ async function openBlankSheet(page: Page, baseUrl: string): Promise<void> {
   await page.fill("#job-folder", `vp-${Date.now()}`);
   await page.fill("#project-name", "Viewport Check");
   await page.click("#create");
-  const addSheet = '[data-add-sheet="B"] >> visible=true';
-  await page.waitForSelector(addSheet);
-  await page.locator(addSheet).first().click();
+  // A new Project opens on its first Sheet (workflow audit 14).
   await page.waitForSelector("[data-desk='sheet']");
 }
 
