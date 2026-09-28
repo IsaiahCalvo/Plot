@@ -14,7 +14,7 @@
     "test:watch": "vitest",
     "test:audit": "node scripts/desk-audit.mjs",
     "test:walk": "node scripts/job-walk.mjs",
-    "demo:build": "node scripts/demo/make-floor-plan.mjs scripts/demo/demo-floor-plan.pdf && node scripts/demo/make-demo-job.ts scripts/demo/demo-floor-plan.pdf src/demo/demo-job.json && vite build -c vite.demo.config.ts"
+    "demo:build": "node scripts/demo/make-floor-plan.mjs scripts/demo/demo-floor-plan.pdf && node scripts/demo/make-demo-job.ts scripts/demo/demo-floor-plan.pdf src/demo/demo-job.json && vite build -c vite.demo.config.ts && node scripts/demo/escape-control.mjs dist-demo/assets"
   },
   "devDependencies": {
     "@types/node": "^26.3.0",
