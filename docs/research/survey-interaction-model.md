@@ -61,7 +61,9 @@ It is a click and not a press. A drag that starts inside and ends outside does n
 
 - Polyline, polygon, Zone and Cloud get vertex grips and ghosts. A box Cloud becomes a ring Cloud on its first corner drag.
 - A Callout gets a grip on its tip. A Dimension gets grips on its two ends, and a dragged end drops that end's tie.
-- Line, Arrow and Wall keep their end grips and the bend diamond, which is Survey's midpoint handle. Wall neighbours follow a dragged end.
+- Line and Arrow take draw.io's edge waypoints (feel audit 4). They keep their end grips, and a pale ghost sits on the middle of each side. A drag on a ghost adds a vertex there. The first vertex is the bend point (`mid`, the same point Survey's midpoint handle moved). A Line given a second vertex becomes a Polyline. An Arrow keeps one, because a Polyline has no heads. A click on a ghost adds nothing, and the rest of the stroke moves the Line. The bend point has a vertex grip, and Alt-click or a double-click on it straightens the Line.
+- A Wall keeps its two end grips. Wall neighbours follow a dragged end.
+- Every grip waits for 4 px of travel before it writes anything (Survey's `QUICK_CLICK_PX`), so a click on a grip is never an undo step.
 - Double-click a picked polyline, polygon, Zone, Cloud or Callout to swap to its box handles, as in Survey.
 - Rectangle and Circle keep box handles. A circle now resizes round from its anchored corner.
 
