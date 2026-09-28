@@ -150,9 +150,35 @@
   color: var(--ink);
 }
 
-.viewport-hit.is-live {
-  outline: calc(3px / var(--desk-zoom, 1)) solid var(--accent);
-  outline-offset: calc(-3px / var(--desk-zoom, 1));
+/* The Viewport's border (src/document/viewport-frame.ts). One width,
+   --vp-edge, drives both the stroke and the clip under it: the stroke is
+   centred on the Viewport box, and everything inside the Viewport is cut at
+   the stroke's inner edge, so the Underlay, Shapes and Devices never paint on
+   the border at any zoom or while dragging. The border sits above them.
+   Sheet: the printed 0.012 in hairline in ink. Viewport mode: the border
+   alone turns blue and holds 2 screen px. */
+.paper {
+  --vp-edge: 0.012in;
+}
+
+.desk[data-focus="viewport"] .paper {
+  --vp-edge: max(0.012in, calc(2px / var(--desk-zoom, 1)));
+}
+
+.viewport-edge {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  width: calc(var(--vp-w) + var(--vp-edge));
+  height: calc(var(--vp-h) + var(--vp-edge));
+  margin: calc(var(--vp-edge) / -2);
+  border: var(--vp-edge) solid #111;
+  border-radius: calc(0.42in + var(--vp-edge) / 2);
+  pointer-events: none;
+}
+
+.viewport-edge.is-live {
+  border-color: var(--accent);
 }
 
 .desk-pad,
@@ -210,6 +236,7 @@
   z-index: 2;
   overflow: hidden;
   border-radius: 0.42in;
+  clip-path: inset(calc(var(--vp-edge) / 2) round calc(0.42in - var(--vp-edge) / 2));
 }
 
 .viewport-hit.is-patching {
@@ -229,8 +256,9 @@
   z-index: 1;
 }
 
-/* DESIGN.md: the Underlay draws in Underlay Grey at 55% so the Devices and
-   Shapes read in front of it. The filter lives in desk.ts. */
+/* DESIGN.md: a line-drawing Underlay draws in Underlay Grey at 55% so the
+   Devices and Shapes read in front of it (Faded). A photo shows in Colour.
+   The filter lives in desk.ts; the tone and opacity in desk-underlay.ts. */
 .underlay-graphic {
   position: absolute;
   display: block;
@@ -239,6 +267,10 @@
   user-select: none;
   cursor: grab;
   filter: url(#underlay-tone);
+}
+
+.underlay-graphic[data-tone="colour"] {
+  filter: none;
 }
 
 .underlay-tone-defs {

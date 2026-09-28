@@ -6,6 +6,7 @@ import { calibrateFormHtml } from "./calibrate-form.ts";
 import { imageUnderlaySrc, rasterPdfUnderlay } from "./underlay-raster.ts";
 import { underlayPaintKey } from "./underlay-paint-key.ts";
 import { isLayerHidden } from "../document/layers.ts";
+import { underlayDisplayOf } from "../document/underlay-display.ts";
 
 /**
  * Placing an Underlay and walking the Drawing Scale form. Moved out of
@@ -196,6 +197,18 @@ function applyUnderlayPlacement(el: HTMLElement, underlay: Underlay): void {
   el.style.width = `${width}px`;
   el.style.height = `${height}px`;
   el.classList.toggle("is-calibrated", Boolean(pageScaleOf(underlay)));
+  applyUnderlayDisplay(el, underlay);
+}
+
+/**
+ * Faded or Colour, and opacity (src/document/underlay-display.ts). The fade is
+ * the `#underlay-tone` filter; Colour drops it. Opacity mixes toward the white
+ * paper under the Viewport, which the PDF matches with a white wash.
+ */
+export function applyUnderlayDisplay(el: HTMLElement, underlay: Underlay): void {
+  const display = underlayDisplayOf(underlay);
+  el.dataset.tone = display.tone;
+  el.style.opacity = display.opacity >= 1 ? "" : String(display.opacity);
 }
 
 export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null): Promise<void> {

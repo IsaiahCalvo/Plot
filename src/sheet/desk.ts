@@ -72,7 +72,8 @@ import { isPatchingSheet } from "../document/patching.ts";
 import { paperSvg, titleBlockEditFields, titleStripHtml, viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
 import { titleBlockCameraPolicy } from "./title-block-camera.ts";
-import { editFrameHtml, titleBlockDimHtml } from "./edit-mode.ts";
+import { titleBlockDimHtml, viewportEdgeHtml } from "./edit-mode.ts";
+import { UNDERLAY_FADED_MATRIX } from "../document/underlay-display.ts";
 import { layoutDeviceTags } from "./device-tags.ts";
 import { paperTagsFor } from "../document/print-devices.ts";
 import { reattachTextEditor } from "./text-edit.ts";
@@ -160,12 +161,7 @@ export function layerZoomFor(sheetId: string): number {
  * behind Isaiah's Devices the way an xref fade does in CAD. A colour matrix maps
  * each pixel's darkness onto that grey over white; white stays white.
  */
-const UNDERLAY_TONE_MATRIX = [
-  "0.0605 0.2036 0.0206 0 0.7153",
-  "0.0573 0.1928 0.0195 0 0.7304",
-  "0.0509 0.1712 0.0173 0 0.7606",
-  "0 0 0 1 0",
-].join(" ");
+const UNDERLAY_TONE_MATRIX = UNDERLAY_FADED_MATRIX;
 
 function underlayToneDefsHtml(): string {
   return `<svg class="underlay-tone-defs" width="0" height="0" aria-hidden="true" focusable="false"><filter id="underlay-tone" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${UNDERLAY_TONE_MATRIX}" /></filter></svg>`;
@@ -269,6 +265,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
               ${scaleOverlayHtml(input.sheet)}
               </div>
             </div>
+            ${viewportEdgeHtml(view, input.focus)}
             ${
               input.sheet.notes
                 ? renderNotesFrameHtml({
@@ -303,7 +300,6 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
     <!-- §7.2 — the rails live outside the scroller so they hold still while the
          content moves under them. bindScrollbars fills this. -->
     <div class="scroll-rails" data-scroll-rails="true" aria-hidden="true"></div>
-    ${editFrameHtml(input.focus)}
     ${underlayToneDefsHtml()}
     ${calibrateCardHtml(input.sheet)}
     </div>`;

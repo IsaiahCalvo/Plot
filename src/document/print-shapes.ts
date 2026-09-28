@@ -15,9 +15,10 @@ import {
 import type { Shape } from "./shapes.ts";
 import { drawWallScene } from "./print-walls.ts";
 import { drawSymbol } from "./print-symbols.ts";
+import { VIEWPORT_EDGE_IN, VIEWPORT_RADIUS_IN, viewportContentClip } from "./viewport-frame.ts";
 
-/** `.viewport-hit` clips with `border-radius: 0.42in` (src/styles/desk.css). */
-export const VIEWPORT_CLIP_RADIUS_IN = 0.42;
+/** `.viewport-hit` rounds its corners at 0.42 in (src/styles/desk.css). */
+export const VIEWPORT_CLIP_RADIUS_IN = VIEWPORT_RADIUS_IN;
 
 type Offset = { readonly dx: number; readonly dy: number };
 
@@ -31,13 +32,12 @@ function shiftSegment(seg: PathSegmentIn, o: Offset): PathSegmentIn {
     : { kind: "C", c1: shift(seg.c1, o), c2: shift(seg.c2, o), to: shift(seg.to, o) };
 }
 
-/** Clip to the Viewport's rounded box, so a Shape past its edge is cut where the screen cuts it. */
-export function clipToViewport(page: PdfPageBuilder, sheet: Sheet): void {
-  const view = viewportBoxInches(sheet);
-  const r = Math.min(VIEWPORT_CLIP_RADIUS_IN, view.w / 2, view.h / 2);
-  const { x, y, w, h } = view;
+/** A rounded box as one closed path: clip it (`W n`) or stroke it (`s`). */
+export function roundedBoxPath(page: PdfPageBuilder, box: { x: number; y: number; w: number; h: number }, radius: number, mode: "W n" | "s"): void {
+  const r = Math.max(0, Math.min(radius, box.w / 2, box.h / 2));
+  const { x, y, w, h } = box;
   const corner = (cx: number, cy: number, from: number): PathSegmentIn[] =>
-    arcSegments(cx, cy, r, from, Math.PI / 2).segments;
+    r > 0 ? arcSegments(cx, cy, r, from, Math.PI / 2).segments : [];
   const segments: PathSegmentIn[] = [
     { kind: "L", to: { xIn: x + w - r, yIn: y } },
     ...corner(x + w - r, y + r, -Math.PI / 2),
@@ -48,7 +48,24 @@ export function clipToViewport(page: PdfPageBuilder, sheet: Sheet): void {
     { kind: "L", to: { xIn: x, yIn: y + r } },
     ...corner(x + r, y + r, Math.PI),
   ];
-  page.pathIn({ xIn: x + r, yIn: y }, segments, "W n");
+  page.pathIn({ xIn: x + r, yIn: y }, segments, mode);
+}
+
+/**
+ * Clip to the clear box inside the Viewport's border, so nothing in the
+ * Viewport prints on the border or past it, where the screen cuts it too.
+ */
+export function clipToViewport(page: PdfPageBuilder, sheet: Sheet): void {
+  const clip = viewportContentClip(viewportBoxInches(sheet));
+  roundedBoxPath(page, clip, clip.r, "W n");
+}
+
+/** The Viewport's border, printed last over the Viewport's content: the 0.012 in hairline. */
+export function drawViewportEdge(page: PdfPageBuilder, sheet: Sheet): void {
+  page.save();
+  page.strokeRgb("#111111").lineWidthIn(VIEWPORT_EDGE_IN).dashIn([]);
+  roundedBoxPath(page, viewportBoxInches(sheet), VIEWPORT_RADIUS_IN, "s");
+  page.restore();
 }
 
 function paintPath(page: PdfPageBuilder, path: PrintPath, shape: Shape, o: Offset): void {

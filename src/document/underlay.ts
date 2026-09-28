@@ -1,5 +1,6 @@
 import { LAYER_UNDERLAY } from "./layers.ts";
 import type { Sheet } from "./sheet.ts";
+import { suggestUnderlayTone, type UnderlayDisplay, type UnderlayTone } from "./underlay-display.ts";
 
 /** pdf.js `AnnotationMode.DISABLE`. Kept here so Node tests never load pdf.js. */
 export const UNDERLAY_PDF_ANNOTATION_MODE = 0;
@@ -58,6 +59,8 @@ export type Underlay = {
   readonly placement: UnderlayPlacement;
   readonly pageScales: readonly UnderlayPageScale[];
   readonly layerId: string;
+  /** Faded or Colour, and opacity. Missing means Faded, as every v1 job was. */
+  readonly display?: UnderlayDisplay;
 };
 
 export type PlaceUnderlayInput = {
@@ -68,6 +71,8 @@ export type PlaceUnderlayInput = {
   readonly pageCount?: number;
   readonly sourceWidth: number;
   readonly sourceHeight: number;
+  /** The tone the picker suggested from the pixels; missing picks by kind. */
+  readonly tone?: UnderlayTone;
 };
 
 export function emptyUnderlay(): null {
@@ -193,6 +198,7 @@ export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: numbe
     }),
     pageScales: [],
     layerId: LAYER_UNDERLAY,
+    display: { tone: input.tone === "faded" || input.tone === "colour" ? input.tone : suggestUnderlayTone(kind), opacity: 1 },
   };
 }
 

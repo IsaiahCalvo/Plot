@@ -31,7 +31,14 @@ export type PdfImage = {
 export type PdfPageContent = {
   readonly operators: string;
   readonly images: readonly PdfImage[];
+  /** Fill-alpha graphics states the page names, `/GA50` for 0.5. */
+  readonly alphas?: ReadonlyMap<string, number>;
 };
+
+/** The graphics-state name for one fill alpha, so equal alphas share a state. */
+export function alphaStateName(alpha: number): string {
+  return `GA${Math.round(Math.min(1, Math.max(0, alpha)) * 1000)}`;
+}
 
 function ascii(text: string): Uint8Array {
   return new TextEncoder().encode(text);
@@ -102,6 +109,15 @@ export class PdfPageBuilder {
   private readonly chunks: string[] = [];
   private readonly images: PdfImage[] = [];
   private imageIndex = 0;
+  private readonly alphas = new Map<string, number>();
+
+  /** Fill alpha for what follows, until the matching `restore`. */
+  fillAlpha(alpha: number): this {
+    const name = alphaStateName(alpha);
+    this.alphas.set(name, Math.round(Math.min(1, Math.max(0, alpha)) * 1000) / 1000);
+    this.chunks.push(`/${name} gs`);
+    return this;
+  }
 
   fillRgb(color: string): this {
     const { r, g, b } = rgb(color);
@@ -372,6 +388,7 @@ export class PdfPageBuilder {
     return {
       operators: `${this.chunks.join("\n")}\n`,
       images: this.images,
+      ...(this.alphas.size > 0 ? { alphas: new Map(this.alphas) } : {}),
     };
   }
 }
@@ -571,9 +588,12 @@ export function writeArchDPdf(pages: readonly PdfPageContent[]): Uint8Array {
       page.images.length === 0
         ? ""
         : ` /XObject << ${page.images.map((image, index) => `/${image.name} ${imageIds[index]} 0 R`).join(" ")} >>`;
+    const states = page.alphas && page.alphas.size > 0
+      ? ` /ExtGState << ${[...page.alphas].map(([name, alpha]) => `/${name} << /Type /ExtGState /ca ${n(alpha)} >>`).join(" ")} >>`
+      : "";
     pageObjectNumbers.push(
       add(
-        `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${ARCH_D_WIDTH_PT} ${ARCH_D_HEIGHT_PT}] /Contents ${contentId} 0 R /Resources << /Font << /F1 ${fontRegular} 0 R /F2 ${fontBold} 0 R /ArialNarrow ${fontNarrow} 0 R /F3 ${fontTimes} 0 R /F4 ${fontTimesBold} 0 R >>${xobjects} >> >>`,
+        `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${ARCH_D_WIDTH_PT} ${ARCH_D_HEIGHT_PT}] /Contents ${contentId} 0 R /Resources << /Font << /F1 ${fontRegular} 0 R /F2 ${fontBold} 0 R /ArialNarrow ${fontNarrow} 0 R /F3 ${fontTimes} 0 R /F4 ${fontTimesBold} 0 R >>${xobjects}${states} >> >>`,
       ),
     );
   }

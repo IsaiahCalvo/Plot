@@ -1,3 +1,4 @@
+import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { cloudOutline } from "./cloud.ts";
 import { dimensionOutline, dimensionSegments, mapDimension, parseDimensionGeom, type DimensionGeom } from "./dimension.ts";
 import { distanceToPolyline, flattenCubics, parseCubics, type Cubic } from "./ink.ts";
@@ -128,6 +129,7 @@ export type TextGeom = {
   readonly widthIn: number;
   readonly heightIn: number;
   readonly text: string;
+  readonly background?: TextBackground;
 };
 
 export type CalloutGeom = {
@@ -137,6 +139,7 @@ export type CalloutGeom = {
   readonly widthIn: number;
   readonly heightIn: number;
   readonly text: string;
+  readonly background?: TextBackground;
 };
 
 export type ShapeGeom =
@@ -1170,6 +1173,8 @@ function parseGeom(value: unknown): ShapeGeom {
     const widthIn = requireFinite(value.widthIn as number, "Text width");
     const heightIn = requireFinite(value.heightIn as number, "Text height");
     const text = typeof value.text === "string" ? value.text : "";
+    const background = parseTextBackground(value.background);
+    const keep = background ? { background } : {};
     if (value.kind === "callout") {
       return {
         kind: "callout",
@@ -1178,9 +1183,10 @@ function parseGeom(value: unknown): ShapeGeom {
         widthIn,
         heightIn,
         text,
+        ...keep,
       };
     }
-    return { kind: "text", origin, widthIn, heightIn, text };
+    return { kind: "text", origin, widthIn, heightIn, text, ...keep };
   }
   if (value.kind === "dimension") {
     return parseDimensionGeom(value);

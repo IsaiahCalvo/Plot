@@ -70,6 +70,7 @@ function withFloorSheet() {
       bytesBase64: encodeUnderlayBytes(png),
       sourceWidth: 48,
       sourceHeight: 32,
+      tone: "faded",
     },
   });
   document = applyAction({

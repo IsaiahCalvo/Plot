@@ -1,4 +1,6 @@
 import { applyEditVerb, type EditVerb } from "./edit-verbs.ts";
+import { parseUnderlayDisplay, withUnderlayDisplay, type UnderlayDisplay } from "./underlay-display.ts";
+import { withTextBackground, type TextBackground } from "./text-background.ts";
 import { validatePlotName } from "./names.ts";
 import { applyDimensionAction, type DimensionAction } from "./dimension-actions.ts";
 import { relinkDimensions } from "./dimension-links.ts";
@@ -343,6 +345,8 @@ export type PlotAction =
   | { readonly type: "editTitleBlockField"; readonly sheetId: string; readonly edit: TitleBlockEdit }
   | ({ readonly type: "placeUnderlay"; readonly sheetId: string } & PlaceUnderlayInput)
   | { readonly type: "nudgeUnderlay"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
+  | { readonly type: "setUnderlayDisplay"; readonly sheetId: string; readonly display: Partial<UnderlayDisplay> }
+  | { readonly type: "setTextBackground"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly background: TextBackground }
   | ({ readonly type: "calibrateDrawingScale"; readonly sheetId: string } & CalibrateDrawingScaleInput)
   | { readonly type: "dropDevice"; readonly sheetId: string; readonly blockId: string; readonly xIn: number; readonly yIn: number }
   | { readonly type: "createUnplacedDevice"; readonly blockId: string; readonly buildingFloor?: number }
@@ -1441,6 +1445,18 @@ function applyActionCore(input: {
         now: input.now,
       });
     }
+    case "setUnderlayDisplay": {
+      const current = requireSheet(document, action.sheetId);
+      if (!current.viewport.underlay) {
+        throw new PlotDocumentError(`Sheet ${action.sheetId} has no Underlay`);
+      }
+      const underlay = withUnderlayDisplay(current.viewport.underlay, action.display);
+      return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
+    }
+    case "setTextBackground": {
+      const current = requireSheet(document, action.sheetId);
+      return updateSheet(document, action.sheetId, withTextBackground(current, action.shapeIds, action.background), input.now);
+    }
     case "nudgeUnderlay":
       return nudgeUnderlayOn({
         document,
@@ -2148,11 +2164,13 @@ function parseUnderlay(value: unknown): Underlay | null {
     throw new PlotDocumentError("PLT Underlay is invalid");
   }
   const pageScales = Array.isArray(value.pageScales) ? value.pageScales.map(parsePageScale) : [];
+  const display = parseUnderlayDisplay(value.display);
   return {
     source: parseUnderlaySource(value.source),
     placement: parseUnderlayPlacement(value.placement),
     pageScales,
     layerId: typeof value.layerId === "string" ? value.layerId : LAYER_UNDERLAY,
+    ...(display ? { display } : {}),
   };
 }
 
