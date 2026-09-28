@@ -2,7 +2,7 @@ import type { PlotAction, PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { allSheets, drawingScaleLabel, drawingSizeLabel } from "../document/sheet.ts";
 import { selectionItems } from "../document/select.ts";
-import { defaultStroke, shapeBox, type Shape, type StrokeStyle } from "../document/shapes.ts";
+import { defaultStroke, geomBox, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { selection } from "./contracts.ts";
 import { icon } from "./icons.ts";
 import { createSlot, type Slot } from "./store.ts";
@@ -254,10 +254,9 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
   if (!shape) {
     return `<p class="pp-empty">That Shape is gone.</p>`;
   }
-  const box = shapeBox(shape);
+  const box = geomBox(shape.geom);
   const who = `data-shape-id-edit="${esc(shape.id)}"`;
   const selectionRows = `
-    ${row("Kind", stat(shapeWord(shape)))}
     ${row("Layer", layerValue(document, shape.layerId))}`;
   const modifyRows = `
     ${row("X,Y", pair(

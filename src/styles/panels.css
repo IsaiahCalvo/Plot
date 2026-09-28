@@ -1785,3 +1785,20 @@ span.cat-fold {
   background: var(--accent-wash);
   color: var(--accent);
 }
+
+/* Panel lists carry Rayon's 10 px panel inset themselves, so a host pane can
+   mount them with no padding of its own. */
+.layer-list,
+.sl,
+.nl,
+.sc-list {
+  padding: var(--sp-15) var(--sp-25);
+}
+
+.p-search input::-webkit-search-cancel-button {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  opacity: 0.5;
+  cursor: pointer;
+}
