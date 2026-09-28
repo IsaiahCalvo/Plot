@@ -490,7 +490,8 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
     ${row("Paper", stat(drawingSizeLabel(sheet)))}
     ${row("Scale", scale)}
     ${row("Underlay", `<span class="pp-static pp-ellipsis" title="${esc(file)}">${esc(file)}</span>`)}`;
-  return `${project}${section("sheet", "Sheet", sheetRows)}`;
+  const duplicate = `<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-duplicate-sheet]" title="Copy this Sheet onto a new floor">${icon("copy", 14)}Duplicate sheet</button></div>`;
+  return `${project}${section("sheet", "Sheet", sheetRows)}${duplicate}`;
 }
 
 function noteBody(sheet: Sheet): string {

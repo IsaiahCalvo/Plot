@@ -1599,3 +1599,35 @@ span.cat-fold {
 .calibrate-form .calibrate-actions {
   margin-top: var(--sp-05);
 }
+
+/* Number fields: no browser spinners; the unit sits where they were. */
+.p-input[type="number"],
+.pp-input input[type="number"],
+.dialog-backdrop .dialog input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.p-input[type="number"]::-webkit-inner-spin-button,
+.p-input[type="number"]::-webkit-outer-spin-button,
+.dialog-backdrop .dialog input[type="number"]::-webkit-inner-spin-button,
+.dialog-backdrop .dialog input[type="number"]::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.dialog-backdrop .dialog .p-check input,
+.p-check input {
+  flex: none;
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  min-height: 16px;
+  padding: 0;
+}
+
+.calibrate-form .calibrate-preview {
+  height: auto;
+  min-height: var(--h-control);
+  white-space: normal;
+}
