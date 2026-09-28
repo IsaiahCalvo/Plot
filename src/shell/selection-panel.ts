@@ -202,7 +202,10 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
     ${row("Description", input({ edit: "device-description", value: device.description ?? "", label: "Description", placeholder: "Add a description", data: who }))}`;
   const modifyRows = placed
     ? `
-    ${row("X,Y", `<div class="pp-pair">${stat(`${num(placed.xIn)} in`, "Drag the Device on the plan to move it")}${stat(`${num(placed.yIn)} in`, "Drag the Device on the plan to move it")}</div>`)}
+    ${row("X,Y", pair(
+      { edit: "device-x", value: num(placed.xIn), label: "X", unit: "in", numeric: true, data: who },
+      { edit: "device-y", value: num(placed.yIn), label: "Y", unit: "in", numeric: true, data: who },
+    ))}
     ${row("W,H", pair(
       { edit: "device-w", value: num(placed.widthIn), label: "Width", unit: "in", numeric: true, data: who },
       { edit: "device-h", value: num(placed.heightIn), label: "Height", unit: "in", numeric: true, data: who },
@@ -479,6 +482,17 @@ function actionFor(field: HTMLInputElement): Edit | string | null {
       return widthIn && heightIn
         ? { action: { type: "resizeDevice", deviceId, widthIn, heightIn }, done: "Device resized" }
         : "Type a size above 0 in";
+    }
+    case "device-x":
+    case "device-y": {
+      const value = finite(field);
+      if (value === null) {
+        return "Type a number of inches";
+      }
+      const delta = value - Number(was);
+      const dxIn = edit === "device-x" ? delta : 0;
+      const dyIn = edit === "device-y" ? delta : 0;
+      return { action: { type: "moveDevices", sheetId, deviceIds: [deviceId], dxIn, dyIn }, done: "Device moved" };
     }
     case "shape-x":
     case "shape-y": {

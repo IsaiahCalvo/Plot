@@ -2248,8 +2248,24 @@ label.dock-btn {
   color: var(--ink-muted);
 }
 
+/* On the phone the schedule card fills the screen; the toast ("Added Sheet
+   PS1… Go to PS1") stands over it, not behind it. */
 .is-phone .toast-stack {
   top: 56px;
+  width: calc(100vw - var(--sp-4) * 2);
+}
+
+.is-phone .toast {
+  width: 100%;
+  max-width: none;
+}
+
+.is-phone .toast > span {
+  flex: 1 1 auto;
+}
+
+.is-phone .region-canvas-top:has(.toast-stack) {
+  z-index: calc(var(--z-drawer) + 3);
 }
 
 .phone-bottom {

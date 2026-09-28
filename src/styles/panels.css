@@ -1072,8 +1072,24 @@ span.cat-fold {
     display: none;
   }
 
+  /* The close button stays in reach at the card's top-right, not scrolled
+     off the end of the action row. */
+  .schedule-card {
+    position: relative;
+  }
+
+  .sc-head {
+    padding-right: 36px;
+  }
+
   .sc-actions [data-close-schedule] {
-    margin-left: auto;
+    position: absolute;
+    top: var(--sp-2);
+    right: var(--sp-2);
+  }
+
+  .sc-actions .sc-sep {
+    display: none;
   }
 }
 
