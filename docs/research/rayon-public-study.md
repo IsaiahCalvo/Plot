@@ -137,3 +137,65 @@ Measured from the older doc screenshots (same roles, older palette): panel borde
 | Marketing site buttons | color and background 0.2 s linear |
 
 The feel is **almost instant**. Nothing slides far. Only fades and tiny 5 px moves.
+
+## 5. Verb list
+
+### How a command runs
+
+- Tools live in the dock or run from keys. **Two command modes** (a user setting): *Shortcut mode* fires on one or two letters with no Enter, and `Ctrl+K` opens the command line. *Command line mode* needs Space or Enter to confirm, and **typing anywhere** opens the command line.
+- Two **shortcut sets**: Rayon keys and AutoCAD-like keys, in English or French.
+- Every command shows **arguments** (typed values such as Distance, Angle, Radius; typing a number fills the active pill, `↑`/`↓` nudge it, `⇧` for a big nudge) and **modes** (toggles). Fixed keys inside any command: **`A`** flips the main mode, **`B`** the second mode, **`L`** once versus loop.
+- Edit tools work both ways: select then command, or command then select then **Done** (`Space` or `↵`). `Esc` cancels and throws the command away.
+- When a creation command starts, the right panel shows **Active layer** and **Active style** for what you are about to draw.
+
+### Dock groups (as shown in the docs)
+
+| Group | Face icons (2 x 2) | Full list behind `^` (from the live app, see parity audit) |
+|---|---|---|
+| (first column) | Select; Command line | |
+| **Elements** | Wall, Opening; Zone, Zone divider | Wall, Opening, Zone, Zone divider |
+| **Shapes** | Polyline, Line; Arc, Circle | Polyline, Line, Arc, Curve, Circle, Rectangle, Polygon, Guideline |
+| **Annotations** | Dimension, Leader; Text, Arrow | Dimension, Angular dimension, Leader, Arrow, Text, Tag, Revision cloud, Page number |
+| **Editing** | Copy, Move, Block; Offset, Trim, Explode | Copy, Move, Rotate, Offset, Trim, Group, Ungroup, Block, Unblock, Scale, Join, Mirror, Fillet, Chamfer, Explode, Extend, Align, Boolean, Array, Polar array, Bucket, Break, Divide |
+| **Layout** | Page; View | Page, View, Table |
+| **Utilities** | Comment; Measure | Comment, Annotate (sketch), Distance, Area |
+| AI (newest builds) | AI tools | Image edit, remove background, axonometry, expand, AI tracing, product generation, floor plan from image |
+
+### Shape tools
+
+| Tool | Key | Modes | Arguments |
+|---|---|---|---|
+| Polyline | `PL` | Line / Arc (`A`) | Distance, Angle |
+| Line | `L` | Line / Arc | Distance, Angle |
+| Arc | `AC` | Radius / Angle | Distance, Angle, Radius |
+| Curve | `CV` | | Distance |
+| Circle | `CI` | | Radius |
+| Rectangle | `RE` | Axis-aligned / Three points (`M`); added June 2026 | Width, Height |
+| Polygon | `PG` | Circumscribed / Inscribed | |
+| Guideline | `G` | Horizontal / Vertical / Free (`O`) | |
+
+### Editing tools
+
+Copy `CC` (Distance, Angle), Move `MM` (Distance, Angle), Offset `OO` (Distance), Trim `TR`, Scale `SC` (doc body says `S`; Selection / Model; Scale, Distance), Join `J`, Rotate `RR` (Angle), Mirror `MI` (Copy / Move), Fillet `CF` (Single / All; Radius), Chamfer `CH` (Regular / Irregular; left and right distance; 0 makes a sharp corner), Explode `X`, Extend `TX`, Align `AL` (Unscaled / Scaled; two source and two target points), Boolean `BO` (doc body says `B`; Union / Intersect / Exclude / Subtract), Array `AR` (Distribute / Increment; Count, Distance, Angle), Polar array `AP` (Fill / Angle; Rotate / Don't rotate; Count, Angle), Bucket `BB` (click inside a closed area to make a filled shape; uses all shapes or only the selected ones as bounds), Break `BR` (Point / Entities), Divide `DD` (Count / Distance; Backward / Forward). Block `Ctrl+B`, Unblock `Ctrl+⇧+B`, Group `Ctrl+G`, Ungroup `Ctrl+⇧+G`. July 2026: Fillet, Chamfer, Trim, and Extend accept picking a segment directly with no pre-selection; the cursor shows plus or minus when adding to or removing from a selection.
+
+### Elements (BIM-like)
+
+- **Wall `W`.** Modes Line / Arc, alignment Left / Center / Right (`S`), once / loop. Click start, click end, keep going, Done. Thickness lives in the **wall style**; alignment in wall properties. Helper dimensions on a selected wall are clickable to retype a length. Right-click, Convert, **To free wall** makes the outline a free path (curved or odd shapes); style tokens do not carry over.
+- **Opening `OP`.** Pick a door or window from the Opening library, drag it onto a wall, then pick the swing side. Properties: **zone limit** (where the room area stops in the hole: inner, outer, center) and **offset** from the wall spine. Openings follow their wall and also work in free walls (June 2026).
+- **Zone `Z`.** One click inside walls makes a room: a filled shape plus a **tag** that shows name and area (for example "Kitchen 11.76 m²"). Clicking outside walls traces an outline instead. Hatch or texture fills get a **Tiling** property (offset and rotation, with a blue on-canvas dot). Double-click to edit points.
+- **Zone divider `DV`.** Line / Arc. Draw from wall to wall to split a room.
+- **Hosted blocks.** Any block becomes a door-like opening by swapping its insertion **point** for an insertion **line**; it then cuts and snaps into walls.
+
+### Annotations
+
+- **Dimension `DI`.** Single / Chained; orientation Aligned / Horizontal / Vertical / Rotated (`O`). Each dimension has a **scale** so paper-space dimensions over a 1:20 view read in model units.
+- **Associative dimensions.** On by default (Preferences, Snapping, Auto-link annotations). A **padlock** by the cursor shows a linked endpoint. Status in the panel: Linked, Partially linked, Unlinked, Mixed. Links on endpoint, midpoint, nearest, perpendicular, and wall intersections. Linked dimensions cannot be dragged until unlinked (minus button).
+- **Angular dimension `AD`.** Angle / Arc; Offset.
+- **Leader `DR`.** Head is text or a **block** (pick from three default head blocks or a library). Double-click to edit head text.
+- **Head options** in the annotation style: Gap, Position (Centered, Below, Above), Rotation (Aligned, Horizontal, Vertical). Manual head moves are saved as a **head transform** (Shear, Rotation, Offset, Scale) with a reset.
+- **Arrow `AW`** (Line / Arc), **Revision cloud `RC`** (Rectangle / Polygon), **Text `TT`**, **Tag `TG`** (tied to an entity; `/` inserts a live property of the parent), **Page number `PN`** (live number at the page's bottom-right).
+- **Text.** Floating format bar (bold, italic, underline, lists, hyperlink). Links can jump to a saved spot and zoom inside the same model. `/` inserts a property value inline. Text can be overridden per block instance or per view.
+
+### Measurement (takeoff)
+
+**Distance `DS`** (Line / Polyline; running total shows in the command bar; points stay editable after) and **Area `AA`** (click an outline; the area prints at its center; points stay editable). Both also work inside a view and read real model size (June 2026).
