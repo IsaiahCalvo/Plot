@@ -38,7 +38,9 @@ export function renderLayersPanelHtml(input: { document: PlotDocument; sheet: Sh
     if (id) picked.add(id);
   }
   const rows = input.document.layers.map((layer) => layerRowHtml(layer, input.sheet, input.document.layers, picked.has(layer.id))).join("");
-  return `<div class="layer-list" data-layers role="list">${rows}</div>`;
+  // The phone drawer hides the panel head, so the list carries its own add row there.
+  const addRow = `<button type="button" class="layer-add-row" data-layer-add>${icon("plus", 14)}<span>New Layer</span></button>`;
+  return `<div class="layer-list" data-layers role="list">${rows}</div>${addRow}`;
 }
 
 function layerRowHtml(layer: Layer, sheet: Sheet, layers: readonly Layer[], picked: boolean): string {
@@ -182,17 +184,20 @@ export function bindLayersPanel(input: {
       if (layerId) input.onLock(layerId, button.getAttribute("aria-pressed") !== "true");
     });
   });
-  input.root.querySelector<HTMLButtonElement>("[data-layer-add]")?.addEventListener("click", () => {
+  input.root.querySelectorAll<HTMLButtonElement>("[data-layer-add]").forEach((button) => button.addEventListener("click", () => {
     const id = `layer-${crypto.randomUUID()}`;
     renameNext.id = id;
     if (!runLayer({ type: "addLayer", id }, "Added a Layer")) renameNext.id = null;
-  });
+  }));
   const list = input.root.querySelector<HTMLElement>("[data-layers]");
   if (list) bindReorder(list);
   const fresh = renameNext.id ? input.root.querySelector<HTMLElement>(`.layer-row[data-layer-id="${renameNext.id}"]`) : null;
   if (fresh) {
     renameNext.id = null;
-    startRename(fresh, rename);
+    // After the desk takes focus at the end of its bind.
+    setTimeout(() => {
+      if (fresh.isConnected) startRename(fresh, rename);
+    }, 0);
   }
   if (layerFocus.id) {
     input.root.querySelector<HTMLElement>(`.layer-row[data-layer-id="${layerFocus.id}"]`)?.scrollIntoView({ block: "nearest" });

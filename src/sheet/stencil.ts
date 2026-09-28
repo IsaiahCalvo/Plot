@@ -8,7 +8,7 @@ import { figureSvg } from "./figures.ts";
 import { icon } from "../shell/icons.ts";
 import { applyLibraryFilter, libraryView, renderLibraryPaneHtml, stencilTabsHtml } from "./library-panel.ts";
 import { bindLibrary } from "./library-bind.ts";
-import { blockHaystack, queryWords, searchHost } from "./block-search.ts";
+import { blockHaystack, hayMatches, queryWords, searchHost } from "./block-search.ts";
 import { chromeState } from "../shell/chrome-state.ts";
 import { armTopHit, paintLibraryHits } from "./stencil-search.ts";
 
@@ -115,7 +115,7 @@ function matches(document: PlotDocument, block: Block, category: Category | null
   void category;
   const words = queryWords(stencilQuery);
   const hay = blockHaystack(document, block, tileWords(document, block).name);
-  return words.every((word) => hay.includes(word));
+  return hayMatches(hay, words);
 }
 
 function categoryHtml(document: PlotDocument, category: Category, pendingBlockId: string | null): string {
@@ -365,7 +365,7 @@ function filterStencil(stencil: Element): void {
     const words = queryWords(query);
     cat.querySelectorAll<HTMLElement>(".tile[data-search]").forEach((tile) => {
       const hay = tile.dataset.search ?? "";
-      const hit = words.every((word) => hay.includes(word));
+      const hit = hayMatches(hay, words);
       tile.hidden = !hit;
       inCat += hit ? 1 : 0;
     });

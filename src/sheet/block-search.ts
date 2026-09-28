@@ -36,6 +36,15 @@ export function queryWords(query: string): string[] {
   return query.toLowerCase().split(/\s+/).filter(Boolean);
 }
 
+/** A typed word matches the start of a word in the haystack: "c" finds Camera, not Access panel. */
+export function hayHas(hay: string, word: string): boolean {
+  return hay.split(/[\s,()./-]+/).some((part) => part.startsWith(word));
+}
+
+export function hayMatches(hay: string, words: readonly string[]): boolean {
+  return words.every((word) => hayHas(hay, word));
+}
+
 function tileName(document: PlotDocument, block: Block): { name: string; series: string } {
   const series = document.stencil.series.find((item) => item.id === block.seriesId)?.name ?? "";
   return { name: block.name, series: series || block.name };
@@ -55,7 +64,7 @@ export function blockHaystack(document: PlotDocument, block: Block, shownName: s
  */
 export function matchScore(words: readonly string[], names: readonly string[], hay: string): number {
   if (words.length === 0) return 1;
-  if (!words.every((word) => hay.includes(word))) return 0;
+  if (!hayMatches(hay, words)) return 0;
   const phrase = words.join(" ");
   const lower = names.map((name) => name.toLowerCase());
   if (lower.some((name) => name === phrase)) return 100;

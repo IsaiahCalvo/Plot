@@ -76,11 +76,10 @@ function paint(): void {
     endRenumber();
     return;
   }
-  const slot = document.querySelector<HTMLElement>("[data-dock-slot]")?.getBoundingClientRect();
-  const phoneBar = document.querySelector<HTMLElement>(".phone-bottom")?.getBoundingClientRect();
-  const bottom = slot && slot.height > 0 ? window.innerHeight - slot.bottom : phoneBar && phoneBar.height > 0 ? window.innerHeight - phoneBar.top + 8 : 16;
-  stack.style.bottom = `${Math.max(8, bottom)}px`;
-  if (slot && slot.width > 0) stack.style.left = `${Math.round(slot.left + slot.width / 2)}px`;
+  // The bar lives in the dock slot, as Rayon's command bar does; a repaint
+  // of the frame rebuilds the slot, so it goes back in.
+  const slot = document.querySelector<HTMLElement>("[data-dock-slot]");
+  if (slot && stack.parentElement !== slot) slot.append(stack);
   const plan = renumberPlan({ stencil: desk.document.stencil, devices: desk.document.devices, deviceIds: orderedIds() });
   const clicked = new Set(session.clicked);
   const html: string[] = [];
@@ -197,7 +196,8 @@ export function startRenumber(order: RenumberOrder = "rows"): boolean {
   badges = document.createElement("div");
   badges.className = "renumber-badges";
   badges.setAttribute("aria-hidden", "true");
-  document.body.append(badges, stack);
+  document.body.append(badges);
+  (document.querySelector<HTMLElement>("[data-dock-slot]") ?? document.body).append(stack);
   document.body.classList.add("is-renumbering");
   repaintStack();
   window.addEventListener("keydown", onKey, true);

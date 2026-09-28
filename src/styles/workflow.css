@@ -6,7 +6,7 @@
 .pp-layer-pick {
   display: flex;
   align-items: center;
-  gap: var(--sp-1);
+  gap: var(--sp-15);
   min-width: 0;
 }
 
@@ -15,14 +15,8 @@
   min-width: 0;
 }
 
-.pp-select.has-pill .pp-pill {
-  position: absolute;
-  left: var(--sp-2);
-  pointer-events: none;
-}
-
-.pp-select.has-pill select {
-  padding-left: calc(var(--sp-2) + 5px + var(--sp-2));
+.pp-layer-pick > .pp-pill {
+  margin: 0 var(--sp-05) 0 var(--sp-1);
 }
 
 .pp-jump.p-btn.is-icon {
@@ -97,9 +91,9 @@
   color: var(--ink-body);
 }
 
-.layer-menu {
+.layer-menu.popover {
   position: fixed;
-  z-index: 60;
+  z-index: var(--z-popover);
   min-width: 184px;
 }
 
@@ -132,17 +126,8 @@
 
 /* --- Renumber: the dock gives way to the command bar; new tags on the plan -- */
 
-body.is-renumbering [data-dock-slot] > :not(.edit-bar) {
-  visibility: hidden;
-}
-
-.renumber-stack.command-stack {
-  position: fixed;
-  z-index: 40;
-  left: 50%;
-  bottom: 16px;
-  width: min(578px, calc(100vw - 32px));
-  transform: translateX(-50%);
+body.is-renumbering [data-dock-slot] > :not(.renumber-stack, .edit-crumbs) {
+  display: none;
 }
 
 .renumber-stack .command-bar {
@@ -336,4 +321,24 @@ body.is-renumbering [data-dock-slot] > :not(.edit-bar) {
 
 .lib-hits-more:hover {
   background: var(--accent-wash);
+}
+
+/* The phone drawer has no panel head, so the "+" becomes a row under the list. */
+.layer-add-row {
+  display: none;
+}
+
+.is-phone .layer-add-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: calc(100% - 2 * var(--sp-25));
+  min-height: 44px;
+  margin: 0 var(--sp-25) var(--sp-25);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--accent);
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
 }

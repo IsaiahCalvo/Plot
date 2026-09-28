@@ -33,10 +33,11 @@ export function layerSelectHtml(document: PlotDocument, layerId: string | null, 
   const options = document.layers
     .map((layer) => `<option value="${esc(layer.id)}" ${layer.id === layerId ? "selected" : ""}>${esc(layer.name)}</option>`)
     .join("");
-  const pill = `<i class="pp-pill" style="background:${layerId ? layerColor(layerId, document.layers) : "transparent"}" aria-hidden="true"></i>`;
+  const pill = layerId ? `<i class="pp-pill" style="background:${layerColor(layerId, document.layers)}" aria-hidden="true"></i>` : "";
   const jump = `<button type="button" class="p-btn is-icon pp-jump" data-layer-jump="${esc(layerId ?? "")}" aria-label="Show in Layers" data-tip="Show in Layers">${icon("chev", 12)}</button>`;
-  return `<div class="pp-layer-pick">
-      <span class="pp-select has-pill">${pill}<select data-pp-layer data-layer-items="${itemsAttr(items)}" aria-label="Layer" ${editable ? "" : "disabled"}>${mixed}${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
+  // The pill sits beside the select, as the symbol panel's Layer row has it.
+  return `<div class="pp-layer-pick">${pill}
+      <span class="pp-select"><select data-pp-layer data-layer-items="${itemsAttr(items)}" aria-label="Layer" ${editable ? "" : "disabled"}>${mixed}${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
       ${jump}
     </div>`;
 }
@@ -49,8 +50,12 @@ export function moveToLayer(items: readonly PickItem[], layerId: string): boolea
   const layer = desk.document.layers.find((item) => item.id === layerId);
   if (!layer) return false;
   const states = desk.sheet.layerStates;
-  const note = isLayerHidden(states, layerId) ? ` · ${layer.name} is hidden on this Sheet` : isLayerLocked(states, layerId) ? ` · ${layer.name} is locked on this Sheet` : "";
-  const word = items.length === 1 ? `Moved to ${layer.name}${note}` : `Moved ${items.length} to ${layer.name}${note}`;
+  // A move is routine and shows on the canvas; a move out of sight is news.
+  const word = isLayerHidden(states, layerId)
+    ? `${layer.name} is hidden on this Sheet, so that went out of view`
+    : isLayerLocked(states, layerId)
+      ? `${layer.name} is locked on this Sheet, so that is locked now`
+      : items.length === 1 ? `Moved to ${layer.name}` : `Moved ${items.length} to ${layer.name}`;
   return host.run({ type: "moveItemsToLayer", sheetId: desk.sheet.id, items, layerId }, word);
 }
 

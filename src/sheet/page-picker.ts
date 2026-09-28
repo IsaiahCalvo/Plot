@@ -53,7 +53,7 @@ export async function pickPdfPage(input: { bytes: Uint8Array; fileName: string; 
   host.innerHTML = `
     <div class="dialog page-picker" role="dialog" aria-modal="true" aria-labelledby="page-picker-title">
       <div class="dialog-head"><h2 id="page-picker-title">Place which page?</h2></div>
-      <p class="dialog-sub">${esc(input.fileName)} has ${input.pageCount} pages. Click the floor plan to place it.</p>
+      <p class="dialog-sub">${esc(input.fileName)} has ${input.pageCount} pages. Pick the one to place.</p>
       <div class="page-grid" role="listbox" aria-label="Pages">${cards}</div>
       <div class="dialog-actions"><button type="button" class="secondary" data-page-cancel>Cancel</button></div>
     </div>`;

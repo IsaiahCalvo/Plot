@@ -70,6 +70,17 @@ function install(): void {
     event.preventDefault();
     startCardDrag(id, event);
   });
+  // Closing the Stencil from its rail icon lets go of the search, so it
+  // opens next time with every tile showing (audit 16).
+  document.addEventListener("click", (event) => {
+    const rail = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-left-panel="stencil"]') : null;
+    if (rail?.getAttribute("aria-pressed") !== "true") return;
+    const box = document.querySelector<HTMLInputElement>("[data-stencil-search]");
+    if (box?.value) {
+      box.value = "";
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }, true);
   document.addEventListener("click", (event) => {
     if (event.target instanceof Element && event.target.closest("[data-lib-hits-all]")) {
       document.querySelector<HTMLElement>("[data-stencil-tab='libraries']")?.click();

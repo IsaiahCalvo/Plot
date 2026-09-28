@@ -1525,9 +1525,11 @@ async function placeUnderlay(file: File): Promise<void> {
     }
     state.focus = "viewport";
     await persistOpen("Placed Underlay");
-    const kept = before?.viewport.underlay && after?.viewport.drawingScale ? ` · kept ${after.viewport.drawingScale}` : "";
     const page = (source.pageCount ?? 1) > 1 ? ` page ${source.page}` : "";
-    setStatus(`Placed ${source.fileName}${page} on ${state.selectedSheetId}${kept}`);
+    // A kept scale is news; a plain place shows on the canvas (Rayon shows no toast).
+    setStatus(before?.viewport.underlay && after?.viewport.drawingScale
+      ? `Drawing Scale ${after.viewport.drawingScale} kept for ${source.fileName}${page}`
+      : `Placed ${source.fileName}${page} on ${state.selectedSheetId}`);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not place that Underlay";
     setStatus(message, "error");

@@ -1,4 +1,5 @@
-import { isBuiltinLayer, layerColor, LAYER_SHAPES, LAYER_SWATCHES } from "../document/layers.ts";
+import { isBuiltinLayer, layerColor, layerIdForCategory, LAYER_SHAPES, LAYER_SWATCHES } from "../document/layers.ts";
+import type { PlotDocument } from "../document/model.ts";
 import { layerContentCount, type LayerAction } from "../document/layer-actions.ts";
 import { icon } from "../shell/icons.ts";
 import { editDesk } from "./edit-command.ts";
@@ -12,6 +13,25 @@ import { editHost } from "./edit-spec.ts";
 
 function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+/**
+ * Where the things on a Layer would live if it went: each Device's own
+ * Category Layer, each Shape's Shapes Layer. The most common one is offered.
+ */
+function homeLayer(document: PlotDocument, layerId: string, choices: readonly string[]): string {
+  const votes = new Map<string, number>();
+  const vote = (id: string): void => void votes.set(id, (votes.get(id) ?? 0) + 1);
+  for (const device of document.devices) {
+    if (device.layerId !== layerId) continue;
+    const block = document.stencil.blocks.find((item) => item.id === device.blockId);
+    vote(layerIdForCategory(block?.categoryId));
+  }
+  for (const section of document.sections) {
+    for (const sheet of section.sheets) sheet.shapes.forEach((shape) => shape.layerId === layerId && vote(LAYER_SHAPES));
+  }
+  const best = [...votes.entries()].filter(([id]) => choices.includes(id)).sort((a, b) => b[1] - a[1])[0]?.[0];
+  return best ?? (choices.includes(LAYER_SHAPES) ? LAYER_SHAPES : choices[0] ?? "");
 }
 
 /** One Layer edit through the edit host: one undo step, saved, repainted. */
@@ -110,7 +130,7 @@ export function openDeleteLayer(layerId: string): void {
   }
   document.querySelector("[data-layer-delete]")?.remove();
   const others = layers.filter((item) => item.id !== layerId);
-  const fallback = others.find((item) => item.id === LAYER_SHAPES)?.id ?? others[0]?.id ?? "";
+  const fallback = homeLayer(desk.document, layerId, others.map((item) => item.id));
   const options = others.map((item) => `<option value="${esc(item.id)}" ${item.id === fallback ? "selected" : ""}>${esc(item.name)}</option>`).join("");
   const things = count === 1 ? "1 thing" : `${count} things`;
   const host = document.createElement("div");
@@ -120,9 +140,11 @@ export function openDeleteLayer(layerId: string): void {
     <form class="dialog layer-delete" role="dialog" aria-modal="true" aria-labelledby="layer-delete-title">
       <div class="dialog-head"><h2 id="layer-delete-title">Delete ${esc(layer.name)}?</h2></div>
       <p class="dialog-sub">It holds ${things}. Where should they go?</p>
-      <label class="p-check"><input type="radio" name="layer-fate" value="move" checked /><span>Move them to</span></label>
-      <span class="pp-select layer-delete-to"><select data-layer-delete-to aria-label="Move them to">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
-      <label class="p-check"><input type="radio" name="layer-fate" value="delete" /><span>Delete them too</span></label>
+      <div class="p-seg" role="radiogroup" aria-label="Its things">
+        <label class="p-seg-item"><input type="radio" name="layer-fate" value="move" checked /><span>Move them</span></label>
+        <label class="p-seg-item"><input type="radio" name="layer-fate" value="delete" /><span>Delete them too</span></label>
+      </div>
+      <label class="p-row" data-layer-delete-row><span class="p-label">To Layer</span><span class="pp-select"><select data-layer-delete-to aria-label="Move them to">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
       <div class="dialog-actions">
         <button type="button" class="secondary" data-layer-delete-cancel>Cancel</button>
         <button type="submit" data-layer-delete-go>Delete Layer</button>
@@ -134,7 +156,10 @@ export function openDeleteLayer(layerId: string): void {
   const close = (): void => host.remove();
   host.querySelectorAll<HTMLInputElement>("input[name='layer-fate']").forEach((radio) => {
     radio.addEventListener("change", () => {
-      to.disabled = form.querySelector<HTMLInputElement>("input[value='delete']")!.checked;
+      const drop = form.querySelector<HTMLInputElement>("input[value='delete']")!.checked;
+      to.disabled = drop;
+      form.querySelector<HTMLElement>("[data-layer-delete-row]")!.hidden = drop;
+      form.querySelector<HTMLElement>("[data-layer-delete-go]")!.textContent = drop ? `Delete Layer and ${things}` : "Delete Layer";
     });
   });
   to.addEventListener("change", () => {
