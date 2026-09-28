@@ -4,6 +4,7 @@ import type { PlaceUnderlayInput, Underlay } from "../document/underlay.ts";
 import { pdfjs } from "./pdfjs.ts";
 import { pdfRenderOptions } from "./underlay-raster.ts";
 import { inspectPdfBytes, inspectUnderlayFile } from "./underlay-source.ts";
+import { largestFittingScale, printedScaleLabel, printedScalesIn } from "../document/printed-scale.ts";
 
 /**
  * Placing a floor plan from a real architect set (workflow audit 6). A PDF
@@ -135,11 +136,66 @@ export function askKeepScale(label: string): Promise<boolean | null> {
   });
 }
 
+/** The scale notes printed on one PDF page, most common first (paper in per real in). */
+async function readPrintedScales(bytes: Uint8Array, pageNumber: number): Promise<number[]> {
+  const pdf = await pdfjs.getDocument({ data: bytes.slice(), disableAutoFetch: true, disableStream: true }).promise;
+  try {
+    const page = await pdf.getPage(pageNumber);
+    const content = await page.getTextContent();
+    const text = content.items.map((item) => ("str" in item ? item.str : "")).join(" ");
+    return printedScalesIn(text);
+  } finally {
+    void pdf.destroy();
+  }
+}
+
+/**
+ * The plan says what scale it was drawn at: offer the largest standard scale
+ * that fits the Viewport, instead of an arbitrary fit. True places at scale,
+ * false fits the page, null cancels.
+ */
+export function askPlaceAtScale(input: { printed: string; target: string }): Promise<boolean | null> {
+  document.querySelector("[data-place-scale]")?.remove();
+  const host = document.createElement("div");
+  host.className = "dialog-backdrop";
+  host.dataset.placeScale = "";
+  host.innerHTML = `
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="place-scale-title">
+      <div class="dialog-head"><h2 id="place-scale-title">Place at ${esc(input.target)}?</h2></div>
+      <p class="dialog-sub">This plan says it was drawn at ${esc(input.printed)}. ${esc(input.target)} is the largest standard scale that fits the Viewport, and the title block will print it.</p>
+      <div class="dialog-actions">
+        <button type="button" class="secondary" data-place-scale-no>Fit the page</button>
+        <button type="button" data-place-scale-yes>Place at ${esc(input.target)}</button>
+      </div>
+    </div>`;
+  document.body.append(host);
+  host.querySelector<HTMLElement>("[data-place-scale-yes]")?.focus();
+  return new Promise((resolve) => {
+    const finish = (value: boolean | null): void => {
+      host.remove();
+      resolve(value);
+    };
+    host.addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("[data-place-scale-yes]")) finish(true);
+      else if (target?.closest("[data-place-scale-no]")) finish(false);
+      else if (target === host) finish(null);
+    });
+    host.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        finish(null);
+      }
+    });
+  });
+}
+
 /**
  * The file he picked, ready to place: the page he chose, and whether the old
  * scale stays. Null when he cancelled one of the questions.
  */
-export async function prepareUnderlay(file: File, current: Underlay | null): Promise<PlaceUnderlayInput | null> {
+export async function prepareUnderlay(file: File, current: Underlay | null, view?: { w: number; h: number }): Promise<PlaceUnderlayInput | null> {
   let source = await inspectUnderlayFile(file);
   if ((source.pageCount ?? 1) > 1) {
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -154,6 +210,18 @@ export async function prepareUnderlay(file: File, current: Underlay | null): Pro
     const keep = await askKeepScale(carried.label);
     if (keep === null) return null;
     source = { ...source, keepScale: keep };
+  }
+  if (view && source.keepScale !== true && !(carried && carried.sameSize) && (source.mimeType === "application/pdf" || /\.pdf$/i.test(source.fileName))) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const native = (await readPrintedScales(bytes, source.page ?? 1).catch(() => []))[0];
+    const fit = native
+      ? largestFittingScale({ pageWidthIn: source.sourceWidth / 72, pageHeightIn: source.sourceHeight / 72, native, view })
+      : null;
+    if (native && fit) {
+      const yes = await askPlaceAtScale({ printed: printedScaleLabel(native), target: fit.label });
+      if (yes === null) return null;
+      if (yes) source = { ...source, placeAt: { native, target: fit.paperInPerWorldIn, label: fit.label } };
+    }
   }
   return source;
 }

@@ -275,6 +275,12 @@ button:disabled,
   background: var(--chrome);
 }
 
+/* Rayon keeps Keyboard shortcuts at the foot of the rail. */
+.rail-foot {
+  margin-top: auto;
+  padding-bottom: 4px;
+}
+
 /* 43 x 34 hit box; the 28px square is a ::before, inset 3 / 7.5, radius 7. */
 .rail-btn {
   position: relative;

@@ -18,15 +18,25 @@
   color: var(--hud-ink);
 }
 
+/* Devices and their tags are the top annotation layer (critique 3, finding 8):
+   no arrow, callout or text box paints over a tag. Only handles, the pick
+   overlay and the draw overlay sit above them. */
 .device-layer {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 6;
   pointer-events: none;
 }
 
+/* A Device sits on its centre (left, top) at its paper size (--w, --h), held
+   at 11 screen px at any zoom so it never shrinks to a speck (critique 3). */
 .device-mark {
+  --floor: calc(11px / var(--desk-zoom, 1) / var(--plan-zoom, 1));
   position: absolute;
+  width: max(var(--w, 24px), var(--floor));
+  height: max(var(--h, 24px), var(--floor));
+  margin-left: calc(max(var(--w, 24px), var(--floor)) / -2);
+  margin-top: calc(max(var(--h, 24px), var(--floor)) / -2);
   pointer-events: auto;
   /* A finger on a Device drags it; the desk does not pan under it. */
   touch-action: none;
@@ -212,6 +222,10 @@
 
 .resize-layer .handle {
   pointer-events: auto;
+}
+
+.resize-layer {
+  z-index: 6;
 }
 
 .pick-overlay {
@@ -578,6 +592,13 @@
   cursor: copy;
 }
 
+.select-ticks {
+  fill: none;
+  stroke: var(--select);
+  stroke-linecap: square;
+  pointer-events: none;
+}
+
 .select-frame {
   fill: none;
   stroke: var(--select);
@@ -912,4 +933,29 @@
   opacity: 0.85;
   cursor: grabbing;
   z-index: 5;
+}
+
+/* While a Schedule cell has the keyboard, the Device it found on the plan is a
+   grey "found here" mark with no handles, so it is plain which one his keys
+   reach (critique 3, finding 10). A press on the plan or Esc gives them back. */
+body:has(.sc-grid-sink:focus) .resize-layer .handle {
+  display: none;
+}
+
+body:has(.sc-grid-sink:focus) .resize-layer .select-frame,
+body:has(.sc-grid-sink:focus) .resize-layer .select-ticks {
+  stroke: var(--ink-faint);
+  stroke-dasharray: 3 2;
+}
+
+body:has(.sc-grid-sink:focus) .device-mark.is-selected .device-label {
+  color: var(--ink-muted);
+}
+
+body:has(.sc-grid-sink:focus) .device-mark.is-selected .figure-svg [stroke="#1f4e79"] {
+  stroke: var(--ink-muted);
+}
+
+body:has(.sc-grid-sink:focus) .device-mark.is-selected .figure-svg [fill="#1f4e79"] {
+  fill: var(--ink-muted);
 }

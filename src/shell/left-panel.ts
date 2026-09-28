@@ -52,6 +52,9 @@ function railHtml(fileHtml: string, menuOpen: boolean): string {
       </div>
       <span class="rail-sep" aria-hidden="true"></span>
       ${groups}
+      <div class="rail-foot">
+        <button type="button" class="rail-btn" data-open-shortcuts ${tipAttrs("Keyboard shortcuts", "Alt Q", "right")}>${icon("keyboard", 20)}</button>
+      </div>
     </nav>`;
 }
 

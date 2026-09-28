@@ -89,6 +89,11 @@ export type Device = {
   readonly typical: null;
   /** The Schedule facts Isaiah's Excel keeps beside the tag. Absent when all blank. */
   readonly fields?: DeviceFields;
+  /**
+   * He sized this one Device by hand, so the Project's symbol size leaves it
+   * alone. Absent means it follows the Project size.
+   */
+  readonly sizeOverride?: true;
 };
 
 /**
@@ -160,6 +165,71 @@ export type DeviceCatalog = {
 };
 
 export const UNSCALED_DROP_IN = 1.1;
+
+/**
+ * A Device symbol is annotation, not building: like an AutoCAD annotative Block
+ * or a Bluebeam stamp it keeps one paper size on every Sheet, whatever the
+ * Drawing Scale. 1/4 inch is the usual low-voltage symbol on a plan.
+ */
+export const DEFAULT_SYMBOL_SIZE_IN = 0.25;
+export const MIN_SYMBOL_SIZE_IN = 0.08;
+export const MAX_SYMBOL_SIZE_IN = 2;
+
+/**
+ * Tag type on paper. The US National CAD Standard's floor for plotted text is
+ * 3/32 inch (6.75 pt); 1/8 inch (9 pt) is the usual tag on a low-voltage set.
+ */
+export const DEFAULT_TAG_PT = 9;
+export const MIN_TAG_PT = 6.75;
+export const MAX_TAG_PT = 24;
+
+/** Furniture is building: it keeps real size off the Drawing Scale. Every other Block is a symbol. */
+export function isAnnotativeBlock(block: Pick<Block, "categoryId">): boolean {
+  return block.categoryId !== "furniture";
+}
+
+/** A symbol's paper box: the long side is `sizeIn`, the short side keeps the Block's shape. */
+export function symbolBoxInches(block: Pick<Block, "defaultWidthIn" | "defaultHeightIn">, sizeIn: number): { widthIn: number; heightIn: number } {
+  const w = block.defaultWidthIn > 0 ? block.defaultWidthIn : 1;
+  const h = block.defaultHeightIn > 0 ? block.defaultHeightIn : 1;
+  const long = Math.max(w, h);
+  return { widthIn: (sizeIn * w) / long, heightIn: (sizeIn * h) / long };
+}
+
+export function requireSymbolSize(value: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < MIN_SYMBOL_SIZE_IN || value > MAX_SYMBOL_SIZE_IN) {
+    throw new Error(`Type a symbol size from ${MIN_SYMBOL_SIZE_IN} to ${MAX_SYMBOL_SIZE_IN} in`);
+  }
+  return value;
+}
+
+export function requireTagSize(value: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < MIN_TAG_PT || value > MAX_TAG_PT) {
+    throw new Error(`Type a tag size from ${MIN_TAG_PT} to ${MAX_TAG_PT} pt: drafting standards print tags no smaller than 3/32 in`);
+  }
+  return value;
+}
+
+/**
+ * Every placed symbol that follows the Project size, set to it. Hand-sized
+ * Devices and furniture keep their own size.
+ */
+export function withProjectSymbolSize(stencil: Stencil, devices: readonly Device[], sizeIn: number): Device[] {
+  return devices.map((device) => {
+    if (device.placement.kind !== "placed" || device.sizeOverride) {
+      return device;
+    }
+    const block = findBlock(stencil, device.blockId);
+    if (!block || !isAnnotativeBlock(block)) {
+      return device;
+    }
+    const box = symbolBoxInches(block, sizeIn);
+    if (Math.abs(box.widthIn - device.placement.widthIn) < 1e-9 && Math.abs(box.heightIn - device.placement.heightIn) < 1e-9) {
+      return device;
+    }
+    return { ...device, placement: { ...device.placement, ...box } };
+  });
+}
 
 const WORLD_DEFAULT_IN = 12;
 
@@ -374,7 +444,10 @@ export function unplacedDevices(devices: readonly Device[]): Device[] {
   return devices.filter((device) => device.placement.kind === "unplaced");
 }
 
-export function dropSizeInches(block: Block, sheet: Sheet): { widthIn: number; heightIn: number } {
+export function dropSizeInches(block: Block, sheet: Sheet, symbolSizeIn = DEFAULT_SYMBOL_SIZE_IN): { widthIn: number; heightIn: number } {
+  if (isAnnotativeBlock(block)) {
+    return symbolBoxInches(block, symbolSizeIn);
+  }
   const underlay = sheet.viewport.underlay;
   const scale = underlay ? pageScaleOf(underlay) : null;
   if (scale) {
@@ -467,10 +540,11 @@ export function dropDeviceOn(input: {
   blockId: string;
   xIn: number;
   yIn: number;
+  symbolSizeIn?: number;
 }): Device[] {
   const block = requireBlock(input.stencil, input.blockId);
   const point = requireViewportPoint(input.sheet, input.xIn, input.yIn);
-  const size = dropSizeInches(block, input.sheet);
+  const size = dropSizeInches(block, input.sheet, input.symbolSizeIn);
   const device = namedDevice({
     stencil: input.stencil,
     devices: input.devices,
@@ -784,6 +858,7 @@ function parseDevice(value: unknown): Device {
     cable: null,
     typical: null,
     ...withParsedFields(value.fields),
+    ...(value.sizeOverride === true ? { sizeOverride: true as const } : {}),
   };
 }
 

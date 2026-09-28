@@ -38,9 +38,26 @@ export function renderStencilHtml(input: {
     stencilQuery = "";
     libraryView.query = "";
   }
-  const cats = input.document.stencil.categories
-    .map((category) => categoryHtml(input.document, category, input.pendingBlockId))
-    .join("");
+  // Five of the six Block categories hold one tile; a full row each made eight
+  // Blocks 800 px tall (critique 3). Single tiles flow side by side, each under
+  // its own small label; a category of two or more keeps its own row.
+  const parts: string[] = [];
+  let flow: string[] = [];
+  const flush = (): void => {
+    if (flow.length > 0) parts.push(`<div class="cat-flow">${flow.join("")}</div>`);
+    flow = [];
+  };
+  for (const category of input.document.stencil.categories) {
+    const count = input.document.stencil.blocks.filter((block) => block.categoryId === category.id).length;
+    if (count === 1 && stencilQuery.trim() === "") {
+      flow.push(categoryHtml(input.document, category, input.pendingBlockId, true));
+    } else {
+      flush();
+      parts.push(categoryHtml(input.document, category, input.pendingBlockId));
+    }
+  }
+  flush();
+  const cats = parts.join("");
   const solo = input.document.stencil.blocks.filter((block) => !block.categoryId);
   const soloHits = solo.filter((block) => matches(input.document, block, null)).length;
   const soloHtml =
@@ -119,13 +136,20 @@ function matches(document: PlotDocument, block: Block, category: Category | null
   return hayMatches(hay, words);
 }
 
-function categoryHtml(document: PlotDocument, category: Category, pendingBlockId: string | null): string {
+function categoryHtml(document: PlotDocument, category: Category, pendingBlockId: string | null, mini = false): string {
   const blocks = document.stencil.blocks.filter((block) => block.categoryId === category.id);
   if (blocks.length === 0) {
     return "";
   }
   const hits = blocks.filter((block) => matches(document, block, category)).length;
   const ip = category.ip ? `<span class="ip-badge" title="IP Devices get a row on the Patching Schedule">IP</span>` : "";
+  if (mini) {
+    return `
+    <div class="cat is-mini" data-cat="${escapeAttr(category.id)}" ${hits === 0 ? "hidden" : ""}>
+      <h3 class="cat-head" data-category="${escapeAttr(category.id)}"><span class="cat-name" title="${escapeAttr(category.name)}">${escapeAttr(category.name)}</span>${ip}</h3>
+      <div class="tiles" data-category-tiles="${escapeAttr(category.id)}">${blocks.map((block) => blockHtml(document, block, pendingBlockId, !matches(document, block, category))).join("")}</div>
+    </div>`;
+  }
   const open = stencilQuery.trim() !== "" || !foldedCategories.has(category.id);
   return `
     <div class="cat ${open ? "" : "is-folded"}" data-cat="${escapeAttr(category.id)}" ${hits === 0 ? "hidden" : ""}>
@@ -201,14 +225,15 @@ export function renderDeviceLayerHtml(input: {
     .filter((device) => !sheet || !isLayerHidden(sheet.layerStates, device.layerId))
     .map((device) => {
       const block = input.document.stencil.blocks.find((item) => item.id === device.blockId);
-      const floor = 11 / Math.max(input.zoom ?? 1, 0.04);
-      const width = Math.max(device.placement.widthIn * input.pxPerIn, floor);
-      const height = Math.max(device.placement.heightIn * input.pxPerIn, floor);
-      const left = device.placement.xIn * input.pxPerIn - width / 2;
-      const top = device.placement.yIn * input.pxPerIn - height / 2;
+      // The glyph's paper size; draw.css holds it at 11 screen px at any zoom
+      // (--desk-zoom, --plan-zoom), so a Device never shrinks to a speck.
+      const width = device.placement.widthIn * input.pxPerIn;
+      const height = device.placement.heightIn * input.pxPerIn;
+      const left = device.placement.xIn * input.pxPerIn;
+      const top = device.placement.yIn * input.pxPerIn;
       const chosen = selected.has(device.id);
       return `
-        <button type="button" class="device-mark ${chosen ? "is-selected" : ""}" data-device-id="${escapeAttr(device.id)}" data-block-id="${escapeAttr(device.blockId)}" data-width-in="${device.placement.widthIn}" data-height-in="${device.placement.heightIn}" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px">
+        <button type="button" class="device-mark ${chosen ? "is-selected" : ""}" data-device-id="${escapeAttr(device.id)}" data-block-id="${escapeAttr(device.blockId)}" data-width-in="${device.placement.widthIn}" data-height-in="${device.placement.heightIn}" style="left:${left}px;top:${top}px;--w:${width}px;--h:${height}px">
 
           ${block ? figureSvg(block.figure) : ""}
           <span class="device-label">${escapeAttr(device.name)}</span>

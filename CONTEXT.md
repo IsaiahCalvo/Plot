@@ -29,7 +29,7 @@ _Avoid_: job number, project number, proposal number, quote number, contract num
 
 **Placed-Underlay space**: the source file's own units, plus the placement that sits that file in the Viewport.
 
-**Drawing Scale**: how many inches on our paper inside the Viewport stand for how many feet in the building. It is a transform on Viewport contents only (Underlay, Devices, Shapes, Markers) — never on paper inches, paper size, the title-block strip, or Sheet zoom. The title-block field shows the real scale, or `None` until two points on the Underlay are calibrated to a typed length.
+**Drawing Scale**: how many inches on our paper inside the Viewport stand for how many feet in the building. It is a transform on Viewport contents only (Underlay, Devices, Shapes, Markers) — never on paper inches, paper size, the title-block strip, or Sheet zoom. The title-block field shows the real scale (a standard architectural scale whenever the plan allows), `NTS` for a plan with no scale, and stays blank on a Schedule Sheet. Device symbols and tags are annotation: they keep one paper size on every Sheet whatever the Drawing Scale.
 
 **Underlay**: the architect or GC PDF, or a raster image (JPEG, PNG, and other common still formats), sitting behind our work on a Sheet. A Google Earth screenshot is an Underlay. It is background, not the page.
 

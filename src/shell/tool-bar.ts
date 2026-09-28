@@ -2,7 +2,7 @@ import type { DeskTool } from "../sheet/draw-ui.ts";
 import type { ArcConstruction, CircleConstruction } from "../document/shapes.ts";
 import { chromeState, type FlyoutName } from "./chrome-state.ts";
 import { icon, type IconName } from "./icons.ts";
-import { MARKER_KEY, TOOL_FACTS, toolKeyHint } from "./tool-labels.ts";
+import { MARKER_KEY, TOOL_FACTS, toolKeyHint, typedHint } from "./tool-labels.ts";
 import { tipAttrs } from "./tooltip.ts";
 import { renderCommandStackHtml } from "./command-bar.ts";
 import { renderPlacingStackHtml } from "./place-bar.ts";
@@ -60,7 +60,7 @@ function faceHtml(entry: Entry, armed: DeskTool): string {
   if (entry.kind === "file") {
     return `<label class="dock-btn" ${tipAttrs(entry.label)}>${icon(entry.icon)}<input type="file" class="sr-file" data-underlay-file accept="${FILE_ACCEPT}" tabindex="-1" /></label>`;
   }
-  return `<button type="button" class="dock-btn" ${entry.attrs} ${tipAttrs(entry.label, entry.key)}>${icon(entry.icon)}</button>`;
+  return `<button type="button" class="dock-btn" ${entry.attrs} ${tipAttrs(entry.label, typedHint(entry.key))}>${icon(entry.icon)}</button>`;
 }
 
 function menuRowHtml(entry: Entry, armed: DeskTool, hasUnderlay: boolean): string {
@@ -71,7 +71,7 @@ function menuRowHtml(entry: Entry, armed: DeskTool, hasUnderlay: boolean): strin
   if (entry.kind === "file") {
     return `<label class="menu-item" role="menuitem">${icon(entry.icon)}<span>${hasUnderlay ? "Replace floor plan…" : "Place floor plan…"}</span><input type="file" class="sr-file" data-underlay-file accept="${FILE_ACCEPT}" /></label>`;
   }
-  return `<button type="button" class="menu-item" role="menuitem" data-face ${entry.attrs}>${icon(entry.icon)}<span>${entry.label}</span>${entry.key ? `<kbd>${entry.key}</kbd>` : ""}</button>`;
+  return `<button type="button" class="menu-item" role="menuitem" data-face ${entry.attrs}>${icon(entry.icon)}<span>${entry.label}</span>${entry.key ? `<kbd>${typedHint(entry.key)}</kbd>` : ""}</button>`;
 }
 
 function groupHtml(group: Group, armed: DeskTool, hasUnderlay: boolean): string {

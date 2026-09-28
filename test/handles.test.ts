@@ -232,13 +232,28 @@ describe("a selected Device gets four corner handles", () => {
     if (!sheet) {
       throw new Error("Need Sheet B1");
     }
-    for (const zoom of [0.25, 1, 4]) {
+    for (const zoom of [1, 4]) {
       const html = renderResizeHandlesHtml({ document, sheet, pxPerIn: PX_PER_IN, zoom });
       expect(html.match(/data-handle="/g) ?? []).toHaveLength(4);
       expect(html).toContain('data-handle="tl"');
       expect(html).toContain('data-resize-handle="nw"');
       const width = html.match(/class="handle handle-square"[^>]*\swidth="([^"]+)"/);
       expect(Number(width?.[1]) * zoom).toBeCloseTo(HANDLE_PX, 5);
+      // The whole square sits outside the 1/4 in glyph, so the symbol stays in sight.
+      const x = Number(html.match(/data-handle="tl"[^>]*\sx="([^"]+)"/)?.[1]);
+      const glyphLeft = (8 - 0.125) * PX_PER_IN;
+      expect(x + Number(width?.[1])).toBeLessThan(glyphLeft);
     }
+  });
+
+  it("gives a Device too small for squares four corner ticks outside it (critique 3)", () => {
+    let document = applyAction({
+      document: applyAction({ document: createProject({ name: "Ticks" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } }),
+      action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 8, yIn: 6 },
+    });
+    document = applyAction({ document, action: { type: "selectItems", sheetId: "B1", items: [{ kind: "device", id: document.devices[0]!.id }] } });
+    const html = renderResizeHandlesHtml({ document, sheet: findSheet(document, "B1")!, pxPerIn: PX_PER_IN, zoom: 0.25 });
+    expect(html).not.toContain("data-handle=");
+    expect(html).toContain("data-select-ticks");
   });
 });

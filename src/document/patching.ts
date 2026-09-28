@@ -14,6 +14,9 @@ export const PATCHING_MAX_ROWS = 26;
 export const PATCHING_TYPE_PT = 10;
 export const PATCHING_TYPE_FLOOR_PT = 8;
 export const PATCHING_TITLE = "Patching Schedule";
+/** How far a short Patching Sheet grows its rows and type to use the page. */
+export const PATCHING_GROWN_ROW_IN = 0.75;
+export const PATCHING_GROWN_TYPE_PT = 14;
 
 export type PatchingTableStyle = {
   readonly typePt: number;
@@ -375,10 +378,17 @@ export function patchingLayoutFor(
   const needed = tightened.rowHeightIn * lines;
   const fitted = needed > available ? mixPatchingTableStyle(tightened, PATCHING_TABLE_STYLE_FLOOR, 1) : tightened;
   const fitAvailable = Math.max(1, box.h - fitted.marginIn * 2 - fitted.headerIn - fitted.footerIn);
-  const rowHeightIn = Math.min(fitted.rowHeightIn, fitAvailable / lines);
+  const setRow = Math.min(fitted.rowHeightIn, fitAvailable / lines);
+  // The page is for the installer on a ladder (critique 3, finding 9): a sheet
+  // of rows fills the Viewport the way the spec's 21-row sheet does, rows and
+  // type growing together (up to PATCHING_GROWN_ROW_IN and PATCHING_GROWN_TYPE_PT)
+  // so a blank cell is big enough to write in on site. Never smaller than set.
+  const grownRow = Math.min(PATCHING_GROWN_ROW_IN, fitAvailable / Math.max(lines, PATCHING_DEFAULT_ROWS + 1));
+  const rowHeightIn = Math.max(setRow, Math.min(grownRow, fitAvailable / lines));
+  const typePt = Math.max(fitted.typePt, Math.min(PATCHING_GROWN_TYPE_PT, Math.round(rowHeightIn * 72 * 0.3 * 2) / 2));
   return {
     rowCount,
-    typePt: fitted.typePt,
+    typePt,
     rowHeightIn,
     cellPaddingIn: fitted.cellPaddingIn,
     marginIn: fitted.marginIn,

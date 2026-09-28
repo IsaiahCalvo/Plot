@@ -1,8 +1,8 @@
 import { alignButtonsHtml } from "../sheet/edit-bar.ts";
 import { layerSelectHtml } from "../sheet/layer-move.ts";
-import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { projectSymbolSizeIn, projectTagPt, type PlotAction, type PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
-import { allSheets, drawingScaleLabel, drawingSizeLabel } from "../document/sheet.ts";
+import { allSheets, drawingSizeLabel, titleBlockScaleLabel } from "../document/sheet.ts";
 import { selectionItems } from "../document/select.ts";
 import { deviceField, isIpDevice, type Device } from "../document/device.ts";
 import { defaultStroke, geomBox, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
@@ -214,7 +214,8 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
     ${row("W,H", pair(
       { edit: "device-w", value: num(placed.widthIn), label: "Width", unit: "in", numeric: true, data: who },
       { edit: "device-h", value: num(placed.heightIn), label: "Height", unit: "in", numeric: true, data: who },
-    ))}`
+    ))}
+    ${device.sizeOverride ? row("Size", `<button type="button" class="pp-btn pp-btn-inline" data-pp-project-size ${who} title="Give this Device the Project symbol size again">Use Project size</button>`) : ""}`
     : row("Placement", stat("Unplaced", "Drag it from the Unplaced list onto the plan"));
   const room = deviceField(device, "location");
   const propertyRows = `
@@ -374,9 +375,25 @@ function installPanelListeners(): void {
   document.addEventListener("click", onFoldClick);
   document.addEventListener("keydown", onFieldKey, true);
   document.addEventListener("change", onFieldChange);
+  // A long name ("Woodland Park Public Library") shows its end once he is in
+  // the field, with the caret there, ready to type (critique 3, finding 11).
+  document.addEventListener("focusin", (event) => {
+    const field = event.target;
+    if (field instanceof HTMLInputElement && field.dataset.ppEdit && field.scrollWidth > field.clientWidth) {
+      requestAnimationFrame(() => {
+        field.setSelectionRange(field.value.length, field.value.length);
+        field.scrollLeft = field.scrollWidth;
+      });
+    }
+  });
 }
 
 function onFoldClick(event: MouseEvent): void {
+  const give = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-pp-project-size]") : null;
+  if (give?.dataset.deviceId) {
+    panelAction.peek()?.({ type: "useProjectSymbolSize", deviceIds: [give.dataset.deviceId] }, "Device takes the Project symbol size");
+    return;
+  }
   const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-pp-fold]") : null;
   const key = button?.dataset.ppFold;
   if (!button || !key) {
@@ -604,6 +621,20 @@ function actionFor(field: HTMLInputElement): Edit | string | null {
         ? { action: { type: "editTitleBlockField", sheetId: id, edit: { field: "drawingTitle", value: name } }, done: "Sheet renamed" }
         : "A Sheet needs a name";
     }
+    case "project-symbol": {
+      const size = positive(field);
+      if (typeof size === "string") return size;
+      return size >= 0.08 && size <= 2
+        ? { action: { type: "setSymbolStyle", symbolSizeIn: size }, done: `Symbols are ${num(size)} in on every Sheet` }
+        : "Type a symbol size from 0.08 to 2 in";
+    }
+    case "project-tag": {
+      const size = positive(field);
+      if (typeof size === "string") return size;
+      return size >= 6.75 && size <= 24
+        ? { action: { type: "setSymbolStyle", tagSizePt: size }, done: `Tags print at ${num(size)} pt` }
+        : "Type a tag size from 6.75 pt (3/32 in, the drafting minimum) to 24 pt";
+    }
     case "sheet-floor": {
       const floor = Number(field.value.trim());
       const id = field.dataset.sheetId ?? "";
@@ -671,7 +702,9 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
   const sheets = allSheets(document).length;
   const projectRows = `
     ${row("Name", input({ edit: "project-name", value: document.project.name, label: "Project name" }))}
-    ${row("Sheets", stat(String(sheets)))}`;
+    ${row("Sheets", stat(String(sheets)))}
+    ${row("Symbols", input({ edit: "project-symbol", value: num(projectSymbolSizeIn(document)), label: "Device symbol size on paper, every Sheet", unit: "in", numeric: true }))}
+    ${row("Tags", input({ edit: "project-tag", value: num(projectTagPt(document)), label: "Device tag size on paper, 6.75 pt or more", unit: "pt", numeric: true }))}`;
   const project = section("project", "Project", projectRows);
   if (!sheet) {
     return `${project}<p class="pp-empty">Open a Sheet to see its settings.</p>`;
@@ -680,7 +713,7 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
   const calibrate = underlay
     ? `<button type="button" class="pp-join" data-forward="[data-calibrate-start]" title="Calibrate the Drawing Scale off two points" aria-label="Calibrate Drawing Scale">${icon("ruler", 14)}</button>`
     : "";
-  const scale = `<div class="pp-joined">${stat(drawingScaleLabel(sheet), underlay ? "Calibrate sets this off two points on the Underlay" : "Place an Underlay first")}${calibrate}</div>`;
+  const scale = `<div class="pp-joined">${stat(titleBlockScaleLabel(sheet) || "—", underlay ? "Calibrate sets this off two points on the Underlay. NTS prints for a plan with no scale." : "Place an Underlay first. NTS prints for a plan with no scale.")}${calibrate}</div>`;
   const floor = { edit: "sheet-floor", value: String(sheet.buildingFloor), label: "Building floor", numeric: true, data: `data-sheet-id="${esc(sheet.id)}"` };
   const sheetRows = `
     ${row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Sheet name", data: `data-sheet-id="${esc(sheet.id)}"` }))}

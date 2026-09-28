@@ -189,6 +189,12 @@ function onChromeClick(event: MouseEvent): void {
   if (hit("[data-desk-tool]") && chromeState().phoneStop !== null) {
     closePhoneDrawer();
   }
+
+  // Picking a Sheet is the drawer's whole job: it closes on the choice, as iOS
+  // Files and Bluebeam's page picker do (critique 3, finding 4).
+  if (hit("[data-open-sheet]") && chromeState().phoneStop !== null) {
+    closePhoneDrawer();
+  }
 }
 
 /**
@@ -297,6 +303,11 @@ function bindKeys(): void {
         openLeftPanel("stencil");
         applyChromeState();
         document.querySelector<HTMLInputElement>("[data-stencil-search]")?.focus();
+        return;
+      }
+      // Esc in a Schedule cell hands the keyboard back to the plan first; the
+      // grid's own sink does that (schedule-grid-keys.ts). A second Esc closes.
+      if (event.key === "Escape" && document.activeElement?.classList.contains("sc-grid-sink")) {
         return;
       }
       if (event.key === "Escape") {

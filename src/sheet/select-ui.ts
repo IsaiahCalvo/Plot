@@ -56,10 +56,21 @@ export function renderResizeHandlesHtml(input: {
     return "";
   }
   const zoom = input.zoom ?? 1;
-  const box = paintedDeviceBox(device.placement, zoom);
+  const glyph = paintedDeviceBox(device.placement, zoom);
+  const view = viewportBoxInches(input.sheet);
+  const svg = (body: string): string =>
+    `<svg class="resize-layer" data-resize-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${body}</svg>`;
+  // The frame stands clear of the glyph (critique 3, finding 3): handles sit
+  // outside the symbol, never on it, so a small Device stays in sight.
+  const touch = isCoarsePointer();
+  const box = deviceFrameBox(glyph, zoom, touch);
+  const glyphPx = Math.min(glyph.widthIn, glyph.heightIn) * PX_PER_IN * zoom;
+  if (glyphPx < (touch ? SMALL_DEVICE_TOUCH_PX : SMALL_DEVICE_PX)) {
+    // Too small for resize squares: four blue corner ticks. W,H in the panel still resizes.
+    return svg(cornerTicksSvg(box, input.pxPerIn, zoom));
+  }
   const size = handleSize(HANDLE_PX, zoom);
   const ring = handleSize(RING_PX, zoom);
-  const view = viewportBoxInches(input.sheet);
   const marks = boxHandles({ box, zoom, rotation: false, alwaysAll: true })
     .filter((handle) => (CORNER_IDS as readonly string[]).includes(handle.id))
     .map((handle) => {
@@ -69,7 +80,46 @@ export function renderResizeHandlesHtml(input: {
       return `<rect class="handle handle-square" data-handle="${handle.id}" data-resize-handle="${key}" data-device-id="${escapeAttr(device.id)}" x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${ring}" />`;
     })
     .join("");
-  return `<svg class="resize-layer" data-resize-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${selectFrameSvg(box, input.pxPerIn, zoom)}${marks}</svg>`;
+  return svg(`${selectFrameSvg(box, input.pxPerIn, zoom)}${marks}`);
+}
+
+/** A glyph under this many screen px gets corner ticks, not resize squares. */
+export const SMALL_DEVICE_PX = 20;
+export const SMALL_DEVICE_TOUCH_PX = 24;
+
+function isCoarsePointer(): boolean {
+  return typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+}
+
+/**
+ * A Device's selection frame: its painted glyph grown so a corner handle (or
+ * tick) sits wholly outside the symbol, and at least 20 px (24 on touch) across.
+ */
+export function deviceFrameBox(glyph: Box, zoom: number, touch = false): Box {
+  const perPx = 1 / (PX_PER_IN * Math.max(zoom, 0.01));
+  const pad = (HANDLE_PX / 2 + 3) * perPx;
+  const min = (touch ? SMALL_DEVICE_TOUCH_PX : SMALL_DEVICE_PX) * perPx;
+  const w = Math.max(glyph.widthIn + pad * 2, min);
+  const h = Math.max(glyph.heightIn + pad * 2, min);
+  const cx = glyph.xIn + glyph.widthIn / 2;
+  const cy = glyph.yIn + glyph.heightIn / 2;
+  return { xIn: cx - w / 2, yIn: cy - h / 2, widthIn: w, heightIn: h };
+}
+
+/** Four L-shaped blue ticks on the frame's corners, 2 px, pointing at the glyph. */
+function cornerTicksSvg(box: Box, px: number, zoom: number): string {
+  const arm = handleSize(5, zoom);
+  const x0 = box.xIn * px;
+  const y0 = box.yIn * px;
+  const x1 = (box.xIn + box.widthIn) * px;
+  const y1 = (box.yIn + box.heightIn) * px;
+  const d = [
+    `M${x0} ${y0 + arm}V${y0}H${x0 + arm}`,
+    `M${x1 - arm} ${y0}H${x1}V${y0 + arm}`,
+    `M${x1} ${y1 - arm}V${y1}H${x1 - arm}`,
+    `M${x0 + arm} ${y1}H${x0}V${y1 - arm}`,
+  ].join("");
+  return `<path class="select-ticks" data-select-ticks d="${d}" stroke-width="${handleSize(2, zoom)}" />`;
 }
 
 /**

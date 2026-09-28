@@ -21,6 +21,7 @@ import {
   sheetsForIssue,
 } from "../src/document/index.ts";
 import { patchingLayoutFor } from "../src/document/patching.ts";
+import { viewportBoxInches } from "../src/document/sheet.ts";
 
 /** The type size the table on Patching Sheet PS1 prints at. */
 function ps1TypePt(document: ReturnType<typeof withIssuedSet>, rows: number): number {
@@ -163,7 +164,21 @@ describe("Issue one Arch D PDF", () => {
     const inspection = inspectIssuePdf(await renderIssuePdf(document, { kind: "all" }));
     expect(inspection.pageCount).toBe(2);
     expect(inspection.text[1]).toContain("C-1-21");
-    expect(ps1TypePt(document, 21)).toBe(10);
+    // The set style is the floor; the page grows rows and type so the table
+    // uses the sheet (critique 3, finding 9), up to 14 pt.
+    expect(ps1TypePt(document, 21)).toBeGreaterThanOrEqual(10);
+    expect(ps1TypePt(document, 21)).toBeLessThanOrEqual(14);
+    const sheet = issuedSheets(document).find((item) => item.id === "PS1")!;
+    const layout = patchingLayoutFor(sheet, 21, document.patchingTableStyle);
+    expect(layout.rowHeightIn * 22).toBeGreaterThan(viewportBoxInches(sheet).h / 2);
+  });
+
+  it("grows a short Patching Sheet to use about half the page, not one corner", () => {
+    const document = withIssuedSet(14);
+    const sheet = issuedSheets(document).find((item) => item.id === "PS1")!;
+    const layout = patchingLayoutFor(sheet, 14, document.patchingTableStyle);
+    expect(layout.typePt).toBe(14);
+    expect((layout.rowHeightIn * 15) / viewportBoxInches(sheet).h).toBeGreaterThan(0.45);
   });
 
   it("tightens leftover rows onto the previous Arch D Sheet instead of a lonely last page", async () => {
@@ -172,7 +187,9 @@ describe("Issue one Arch D PDF", () => {
     const packed = inspectIssuePdf(await renderIssuePdf(twentyFive, { kind: "all" }));
     expect(packed.pageCount).toBe(2);
     expect(packed.text[1]).toContain("C-1-25");
-    expect(ps1TypePt(twentyFive, 25)).toBeLessThan(10);
+    const ps1 = issuedSheets(twentyFive).find((item) => item.id === "PS1")!;
+    const packedLayout = patchingLayoutFor(ps1, 25, twentyFive.patchingTableStyle);
+    expect(packedLayout.rowHeightIn * 26 + packedLayout.headerIn + packedLayout.marginIn * 2).toBeLessThanOrEqual(viewportBoxInches(ps1).h);
     expect(ps1TypePt(twentyFive, 25)).toBeGreaterThanOrEqual(
       PATCHING_TABLE_STYLE_FLOOR.typePt,
     );
@@ -216,7 +233,7 @@ describe("Issue one Arch D PDF", () => {
     const opened = openPlot({ path: filePath });
     expect(opened.patchingTableStyle.typePt).toBe(12);
     const inspection = inspectIssuePdf(await renderIssuePdf(opened, { kind: "all" }));
-    expect(ps1TypePt(opened, 21)).toBe(12);
+    expect(ps1TypePt(opened, 21)).toBeGreaterThanOrEqual(12);
   });
 
   it("Issues an unsaved Project from memory into a temp PDF", async () => {

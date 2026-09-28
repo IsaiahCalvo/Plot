@@ -1,7 +1,7 @@
 import { decodeUnderlayBytes } from "./underlay.ts";
 import {
   drawingNumber,
-  drawingScaleLabel,
+  titleBlockScaleLabel,
   drawingSizeLabel,
   formatSheetInSet,
   viewportBoxInches,
@@ -55,6 +55,7 @@ export type PrintDocument = {
   readonly stencil: Stencil;
   readonly devices: readonly Device[];
   readonly patchingTableStyle: PatchingTableStyle;
+  readonly tagSizePt?: number;
 };
 
 export class IssueError extends Error {
@@ -125,7 +126,7 @@ function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sh
     sheetInSet: formatSheetInSet(document, sheet.id),
     drawingSize: drawingSizeLabel(sheet),
     drawingNumber: drawingNumber(sheet.id),
-    drawingScale: drawingScaleLabel(sheet),
+    drawingScale: titleBlockScaleLabel(sheet),
     projectName: tb.projectName,
     site: tb.site,
     address: tb.address,
@@ -325,8 +326,9 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     clipToViewport(page, sheet);
     use = drawUnderlay(page, sheet, pdfSource);
     drawShapes(page, sheet, "strokes");
-    drawDevices(page, document, sheet);
     drawShapes(page, sheet, "text");
+    // Devices and their tags are the top annotation layer: no arrow or callout prints over a tag.
+    drawDevices(page, document, sheet);
     drawMarkers(page, sheet);
     page.restore();
     drawViewportEdge(page, sheet);

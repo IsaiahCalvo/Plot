@@ -43,7 +43,7 @@ Plot is a Project of Sheets in lettered Sections. Version 1 authors Section B (f
 25. As Isaiah, I want `Sheet in Set` to count every Eastern DataComm-authored sheet in the issued set (covers, keys, legends, plans, typicals, details, schedules), so that B01 can read `3 of 12` when cover and key come first.
 26. As Isaiah, I want transmittals, manufacturer cut sheets, and outside attachments left out of `Sheet in Set`, so that the count is only our drawings.
 27. As Isaiah, I want `Drawing Number` to stay the permanent sheet id (B01), so that package position and sheet identity stay different.
-28. As Isaiah, I want Drawing Scale to show the real scale or `None`, so that we do not invent a scale.
+28. As Isaiah, I want Drawing Scale to show the real scale, or `NTS` when there is none, so that we do not invent a scale. (Third review: `NTS`, not `None`; a Schedule Sheet leaves it blank; a PDF that notes its scale is offered the largest standard scale that fits.)
 29. As Isaiah, I want no invented job, project, proposal, quote, or contract number on the title block, so that we do not fake an identifier we do not have.
 30. As Isaiah, I want revision columns `#`, `DATE`, `DESCRIPTION`, and `BY`, so that we record what changed without an approver we do not have.
 31. As Isaiah, I want five equal-height revision data rows and red `For Record`, so that the table matches the locked sketch.
@@ -70,7 +70,7 @@ Plot is a Project of Sheets in lettered Sections. Version 1 authors Section B (f
 52. As Isaiah, I want drag-resize to change this Device only, so that a one-off size does not rewrite the Block.
 53. As Isaiah, I want a right-click Resize that can resize every drop of that Block on this sheet, or resize everything on this sheet by ratio, so that I can clean a sheet without touching the title block, notes, or Underlay.
 54. As Isaiah, I want new drops to use the Block default size, not a one-off, so that the next drop is clean.
-55. As Isaiah, I want the first drop on a scaled Underlay to use Block default times that scale, so that devices land at a sensible size.
+55. As Isaiah, I want every Device symbol to keep one paper size (the Project's symbol size, 1/4 inch by default, tags at 9 pt and never under 3/32 inch) on every Sheet whatever the Drawing Scale, with a per-Device override, so that a site plan's Devices are not specks. (Third review: replaces Block default times the scale.)
 56. As Isaiah, I want Unplaced Devices on the Schedule, so that Excel can add a row without placing it on the plan.
 57. As Isaiah, I want Excel paste and `.xlsx` both ways, so that I can move a Schedule without a live OneDrive machine.
 58. As Isaiah, I want Device tag to be identity for Excel, so that `C-2-01` is the same Device on plan and sheet.
@@ -133,7 +133,7 @@ Plot is a Project of Sheets in lettered Sections. Version 1 authors Section B (f
 - Paper: Arch D landscape 36 by 24 inches, on the Template. Ignore Schneider's printed ANSI B field.
 - One Eastern DataComm title block, Schneider floor-sheet layout. Horizontal authoring order: metadata, project and drawing information, blank area, revision table, separate company block. Rotate negative 90 degrees onto the right edge. Thin black rules, rounded boxes, brand block separate from the main strip.
 - Type: Arial for title-block `ArialMT`. Arial Narrow for notes. Scale measured ANSI B sizes by 36/17: 6.1 pt labels and revision rows become 12.9 pt; 8.1 pt values become 17.2 pt; 9.2 pt values become 19.5 pt; 10.2 pt titles become 21.6 pt; notes use scaled 6.3 pt Arial Narrow. Do not casually change those sizes.
-- Title-block fields: Systems Description; Sheet in Set; Drawing Size (Arch D); Drawing Number; Drawing Scale (real scale or `None`); project name; site; address; drawing title; company logo, address, phone, site, legal line; REVISION; red For Record; `#`, `DATE`, `DESCRIPTION`, `BY`. No APP. No invented job number. Date on save can stamp a revision row. Drawn by is typed.
+- Title-block fields: Systems Description; Sheet in Set; Drawing Size (Arch D); Drawing Number; Drawing Scale (real scale, `NTS`, or blank on a Schedule Sheet); project name; site; address; drawing title; company logo, address, phone, site, legal line; REVISION; red For Record; `#`, `DATE`, `DESCRIPTION`, `BY`. No APP. No invented job number. Date on save can stamp a revision row. Drawn by is typed.
 - Company legal: "These drawings and designs are the property of Eastern DataComm, LLC. Their use or reproduction without prior consent of the company is strictly forbidden."
 - Notes live on the Sheet in one movable, resizable Notes frame per Sheet. Text wraps in that frame. Markers live in the Viewport. List owns the number. Selecting a Note highlights its Markers, and the other way around. Marker puff cloud is not the Cloud tool. No device Key on the floor-plan Sheet in version 1. Cover and Key are later Sheets.
 - Block is the named drawing (master). Figure is geometry inside a Block. Device is the drop or the unplaced Schedule row. Shape is drawn work that is not a Device. Category holds Blocks and Series. Series is the name recipe. Group is a saved bundle after a pick. Window / Crossing / Lasso are the pick. Layer is show / hide / lock, one membership, named on the Project, overridable per Sheet. Layer is not Category.

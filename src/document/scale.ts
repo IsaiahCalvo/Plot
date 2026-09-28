@@ -59,6 +59,13 @@ export const SNAP_TOLERANCE = 0.12;
 
 export type StandardScale = { readonly label: string; readonly paperInPerWorldIn: number };
 
+/** Architectural scales (1/8" = 1'-0" ...), or engineering ones (1" = 20'-0") for site plans. */
+export function standardScales(kind: "architectural" | "engineering" = "architectural"): readonly StandardScale[] {
+  return kind === "architectural"
+    ? ARCH_SCALES
+    : ENGINEERING_FEET.map((feet) => ({ label: `1" = ${feet}'-0"`, paperInPerWorldIn: 1 / (feet * 12) }));
+}
+
 /**
  * The architectural scale nearest a calibrated one, when it is close enough to
  * be what the architect drew and not already a match. Bluebeam and every
