@@ -1,0 +1,108 @@
+import type { PlotDocument } from "../document/model.ts";
+import type { Sheet } from "../document/sheet.ts";
+import { renderLayersPanelHtml } from "../sheet/layers-panel.ts";
+import { chromeState, type LeftPane } from "./chrome-state.ts";
+import { icon, type IconName } from "./icons.ts";
+import { tipAttrs } from "./tooltip.ts";
+import { notesPaneHtml, schedulesPaneHtml, sheetsPaneHtml } from "./left-panes.ts";
+
+/**
+ * Rayon's left side, measured: a 44px icon rail (43px buttons, 20px glyphs, a
+ * 28px highlight square), and one 264px panel at a time beside it. Clicking the
+ * active icon closes the panel; another icon swaps it, with no animation.
+ *
+ * The rail is Plot's own list: Menu, then Sheets and Layers, then Stencil and
+ * Schedules, then Notes. W3 owns what goes inside Stencil and Layers; this
+ * file owns the rail and the panel that holds them.
+ */
+
+function escapeAttr(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+const RAIL: readonly (readonly { pane: LeftPane; label: string; glyph: IconName; key?: string }[])[] = [
+  [
+    { pane: "sheets", label: "Sheets", glyph: "sheet" },
+    { pane: "layers", label: "Layers", glyph: "layers", key: "F9" },
+  ],
+  [
+    { pane: "stencil", label: "Stencil", glyph: "block", key: "/" },
+    { pane: "schedules", label: "Schedules", glyph: "table", key: "F11" },
+  ],
+  [{ pane: "notes", label: "Notes", glyph: "notes", key: "F10" }],
+];
+
+function railHtml(fileHtml: string, menuOpen: boolean): string {
+  const open = chromeState().leftPanel;
+  const groups = RAIL.map((group) =>
+    group
+      .map(
+        (item) =>
+          `<button type="button" class="rail-btn" data-left-panel="${item.pane}" aria-pressed="${open === item.pane}" ${tipAttrs(item.label, item.key, "right")}>${icon(item.glyph, 20)}</button>`,
+      )
+      .join(""),
+  ).join(`<span class="rail-sep" aria-hidden="true"></span>`);
+  return `
+    <nav class="icon-rail" aria-label="Panels">
+      <div class="rail-menu">
+        <button type="button" class="rail-btn" data-toggle-chrome="file" data-rail-file aria-haspopup="menu" aria-expanded="${menuOpen}" ${tipAttrs("Menu", null, "right")}>${icon("menu", 20)}</button>
+        ${fileHtml}
+      </div>
+      <span class="rail-sep" aria-hidden="true"></span>
+      ${groups}
+    </nav>`;
+}
+
+/** On the phone the Layers drawer holds four panes; these tabs pick one. */
+export function phonePaneTabsHtml(): string {
+  const stop = chromeState().phoneStop;
+  const pane = chromeState().leftPanel;
+  const tabs: readonly [string, string][] = [["props", "Properties"], ["layers", "Layers"], ["notes", "Notes"], ["schedules", "Schedules"]];
+  return `<div class="phone-pane-tabs seg" role="tablist" aria-label="Show">${tabs
+    .map(([id, label]) => {
+      const on = id === "props" ? stop === "props" : stop === "layers" && pane === id;
+      return `<button type="button" class="seg-item" role="tab" data-phone-pane="${id}" aria-selected="${on}">${label}</button>`;
+    })
+    .join("")}</div>`;
+}
+
+export type LeftPanelInput = {
+  document: PlotDocument;
+  sheet: Sheet | null;
+  busy: boolean;
+  stencilHtml: string;
+  fileHtml: string;
+  fileOpen: boolean;
+  pendingMarkerNoteId: string | null;
+  pendingMarkerPuff: boolean;
+};
+
+export function renderLeftSideHtml(input: LeftPanelInput): string {
+  const open = chromeState().leftPanel;
+  const noSheet = `<p class="empty-line">Open a Sheet to see what is on it.</p>`;
+  const head = (title: string, extra = ""): string =>
+    `<div class="panel-head"><h2>${escapeAttr(title)}</h2><span class="grow"></span>${extra}</div>`;
+  const panes: readonly { name: LeftPane; html: string }[] = [
+    { name: "sheets", html: sheetsPaneHtml(input.document, input.sheet, input.busy) },
+    {
+      name: "layers",
+      html: `${head("Layers")}<div class="pane-body">${input.sheet ? renderLayersPanelHtml({ document: input.document, sheet: input.sheet }) : noSheet}</div>`,
+    },
+    { name: "stencil", html: input.stencilHtml },
+    { name: "schedules", html: `${head("Schedules")}<div class="pane-body">${schedulesPaneHtml(input.document)}</div>` },
+    {
+      name: "notes",
+      html: `${head("Notes")}<div class="pane-body">${input.sheet ? notesPaneHtml(input.sheet, input.pendingMarkerNoteId, input.pendingMarkerPuff) : noSheet}</div>`,
+    },
+  ];
+  const body = panes
+    .map((pane) => `<section class="left-pane" data-left-pane="${pane.name}" aria-label="${pane.name}" ${pane.name === open ? "" : "hidden"}>${pane.html}</section>`)
+    .join("");
+  return `
+    ${railHtml(input.fileHtml, input.fileOpen)}
+    <div class="left-panel" data-left-panel-host ${open ? "" : "hidden"}>
+      <span class="phone-grab" aria-hidden="true"></span>
+      ${phonePaneTabsHtml()}
+      ${body}
+    </div>`;
+}

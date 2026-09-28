@@ -149,3 +149,9 @@ export const historyFacts: Slot<HistoryFacts> = createSlot<HistoryFacts>("histor
 // §7.2 — W2 owns the bars. Anything that moves the desk calls this so they flash.
 
 export const showScrollbars: Slot<() => void> = createSlot("showScrollbars");
+
+// --- repaint -------------------------------------------------------------------
+// The command line swaps what the dock slot shows. The dock's buttons are bound
+// at paint by `desk.ts`, so the swap asks `main.ts` for a full repaint.
+
+export const repaintApp: Slot<() => void> = createSlot("repaintApp");

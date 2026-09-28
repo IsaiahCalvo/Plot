@@ -1,35 +1,35 @@
-import { activeTool, armTool, camera, cameraApi, historyFacts, setArrowheads, setSnap, statusFacts } from "./contracts.ts";
+import { camera, cameraApi, historyFacts, repaintApp, selection, setArrowheads, setSnap, statusFacts } from "./contracts.ts";
 import { applyBreakpointClasses, type BreakpointName } from "./layout.ts";
-import { chromeState, closeTopChromeLayer, rememberToolFace, setChromeState, type FlyoutName, type PhoneStop, type RailTab } from "./chrome-state.ts";
+import {
+  chromeState,
+  closeTopChromeLayer,
+  openLeftPanel,
+  setChromeState,
+  toggleLeftPanel,
+  type FlyoutName,
+  type LeftPane,
+  type PhoneStop,
+} from "./chrome-state.ts";
 import { applyZoomChoice, refreshZoomReadout } from "./zoom-control.ts";
 import { refreshStatusStrip } from "./status-strip.ts";
+import { bindTooltips, hideTooltip } from "./tooltip.ts";
+import { bindCommandLine, focusCommandLine, setCommandLineRepaint } from "./command-line.ts";
 
 /**
  * Everything the chrome listens to, plus the one function that puts W1's own
  * state back on the DOM after `main.ts` repaints `#app`.
  *
- * `main.ts` binds its own `data-*` verbs and then calls `bindAppFrame` by name
- * after every paint. Nothing here duplicates a listener `main.ts`,
- * `desk.ts` or `stencil.ts` already owns: where a verb needs a second address,
- * the visible control carries `data-forward` and clicks the one bound element.
- */
-
-/**
- * One click listener for the whole chrome, installed once on the document.
- *
- * It used to be a listener per control, re-attached after every repaint, and
- * that lost a click: `main.ts` can repaint between the moment he presses and the
- * moment the browser dispatches, and the fresh button had no listener yet. A
- * delegated listener cannot miss, because it is bound to the document, not to a
- * button that gets thrown away.
+ * One delegated listener per event type, installed once on the document, so a
+ * repaint between press and click can never lose a click. Where a verb needs a
+ * second address, the visible control carries `data-forward` and clicks the one
+ * bound element.
  */
 function bindChromeVerbs(): void {
-  const flag = "__plotChromeVerbs";
   const marks = window as unknown as Record<string, boolean>;
-  if (marks[flag]) {
+  if (marks.__plotChromeVerbs) {
     return;
   }
-  marks[flag] = true;
+  marks.__plotChromeVerbs = true;
   document.addEventListener("click", onChromeClick);
   document.addEventListener("pointerdown", onDeskDismissDrawer, true);
   document.addEventListener("change", onChromeChange);
@@ -42,10 +42,7 @@ function onDeskDismissDrawer(event: PointerEvent): void {
     return;
   }
   const from = event.target instanceof Element ? event.target : null;
-  if (!from?.closest("[data-desk]")) {
-    return;
-  }
-  if (from.closest(".phone-drawer, .region-tool-bar, .region-left-rail, .region-right-rail, .phone-bottom")) {
+  if (!from?.closest("[data-desk]") || from.closest(".phone-drawer, .left-panel, .props-panel, .phone-bottom")) {
     return;
   }
   event.preventDefault();
@@ -53,7 +50,7 @@ function onDeskDismissDrawer(event: PointerEvent): void {
   closePhoneDrawer();
 }
 
-/** §5.4 — the two arrowhead choosers in the right rail. */
+/** The two arrowhead choosers in the properties panel. */
 function onChromeChange(event: Event): void {
   const field = event.target;
   if (!(field instanceof HTMLSelectElement)) {
@@ -64,11 +61,22 @@ function onChromeChange(event: Event): void {
   if ((end !== "start" && end !== "end") || !shapeId) {
     return;
   }
-  const rail = field.closest(".rail, .phone-drawer") ?? document;
-  const other = rail.querySelector<HTMLSelectElement>(`[data-arrowhead="${end === "start" ? "end" : "start"}"]`);
+  const scope = field.closest(".props-panel, .phone-drawer") ?? document;
+  const other = scope.querySelector<HTMLSelectElement>(`[data-arrowhead="${end === "start" ? "end" : "start"}"]`);
   const on = field.value === "solid";
   const otherOn = other ? other.value === "solid" : false;
   setArrowheads.peek()?.(shapeId, end === "start" ? on : otherOn, end === "end" ? on : otherOn);
+}
+
+function toggleSnap(): void {
+  const next = !statusFacts.get().snapOn;
+  const snap = setSnap.peek();
+  if (snap) {
+    snap(next);
+  } else {
+    statusFacts.set({ ...statusFacts.get(), snapOn: next });
+  }
+  refreshStatusStrip();
 }
 
 function onChromeClick(event: MouseEvent): void {
@@ -81,34 +89,38 @@ function onChromeClick(event: MouseEvent): void {
   const forward = hit("[data-forward]");
   if (forward) {
     const target = forward.dataset.forward ? document.querySelector<HTMLElement>(forward.dataset.forward) : null;
+    setChromeState({ flyout: null });
     if (target && !(target as HTMLButtonElement).disabled) {
       event.preventDefault();
       target.click();
     }
-    return;
-  }
-
-  const rail = hit("[data-toggle-rail]");
-  if (rail) {
-    const side = rail.dataset.toggleRail;
-    setChromeState(side === "left" ? { leftRailOpen: !chromeState().leftRailOpen } : { rightRailOpen: !chromeState().rightRailOpen });
     applyChromeState();
     return;
   }
 
-  const tabButton = hit("[data-rail-tab], [data-rail-strip]");
-  if (tabButton) {
-    const tab = (tabButton.dataset.railTab ?? tabButton.dataset.railStrip) as RailTab | undefined;
-    if (tab) {
-      setChromeState({ railTab: tab, rightRailOpen: true });
-      applyChromeState();
+  const pane = hit("[data-left-panel]");
+  if (pane) {
+    toggleLeftPanel(pane.dataset.leftPanel as LeftPane);
+    applyChromeState();
+    return;
+  }
+
+  const phonePane = hit("[data-phone-pane]");
+  if (phonePane) {
+    const id = phonePane.dataset.phonePane;
+    if (id === "props") {
+      setChromeState({ phoneStop: "props" });
+    } else {
+      setChromeState({ phoneStop: "layers", leftPanel: id as LeftPane });
     }
+    applyChromeState();
     return;
   }
 
   const flyout = hit("[data-flyout]");
   if (flyout) {
     event.stopPropagation();
+    hideTooltip();
     const name = flyout.dataset.flyout as FlyoutName | undefined;
     setChromeState({ flyout: chromeState().flyout === name ? null : (name ?? null) });
     applyChromeState();
@@ -130,9 +142,9 @@ function onChromeClick(event: MouseEvent): void {
 
   const zoomChoice = hit("[data-zoom-choice]");
   if (zoomChoice) {
-    applyZoomChoice(zoomChoice.dataset.zoomChoice ?? "");
-    setChromeState({ flyout: null });
+    setChromeState({ flyout: null, phoneStop: null });
     applyChromeState();
+    applyZoomChoice(zoomChoice.dataset.zoomChoice ?? "");
     refreshZoomReadout();
     return;
   }
@@ -147,57 +159,31 @@ function onChromeClick(event: MouseEvent): void {
   }
 
   if (hit("[data-snap-toggle]")) {
-    const next = !statusFacts.get().snapOn;
-    const snap = setSnap.peek();
-    if (snap) {
-      snap(next);
-    } else {
-      statusFacts.set({ ...statusFacts.get(), snapOn: next });
-    }
-    refreshStatusStrip();
-    document.querySelectorAll<HTMLElement>("[data-snap-toggle]").forEach((node) => {
-      node.setAttribute("title", `Snap ${next ? "on" : "off"} · hold Shift to constrain to 15°`);
-    });
+    toggleSnap();
     return;
   }
 
-  if (hit("[data-lasso]")) {
-    armTool.peek()?.("select");
-    activeTool.set("select");
-    return;
-  }
-
-  const category = hit("[data-strip-category]");
-  if (category) {
-    // §2.8 — at 768 the Stencil is a strip of initials. Pressing one opens the
-    // rail on that category, which is the flyout the spec asks for made of the
-    // rail itself rather than a second list to keep in step.
-    setChromeState({ leftRailOpen: true });
-    applyChromeState();
-    const id = category.dataset.stripCategory ?? "";
-    document
-      .querySelector(`[data-category="${CSS.escape(id)}"]`)
-      ?.scrollIntoView({ block: "start", behavior: "auto" });
+  if (hit("[data-toast-close]")) {
+    hit<HTMLElement>(".toast")?.remove();
     return;
   }
 
   if (hit("[data-focus-stencil]")) {
-    setChromeState({ leftRailOpen: true });
+    openLeftPanel("stencil");
+    setChromeState({ flyout: null });
     applyChromeState();
     document.querySelector<HTMLInputElement>("[data-stencil-search]")?.focus();
     return;
   }
 
-  const face = hit("[data-face]");
-  if (face) {
-    rememberToolFace(face.dataset.deskTool ?? "");
+  if (hit("[data-face]")) {
     setChromeState({ flyout: null });
     applyChromeState();
   }
 
   // On a phone the tools are a drawer standing on the desk. Once he has a tool
   // in his hand the desk is where he needs to be, so the drawer gets out of the
-  // way. `main.ts` arms the tool from its own listener on the button.
+  // way. `desk.ts` arms the tool from its own listener on the button.
   if (hit("[data-desk-tool]") && chromeState().phoneStop !== null) {
     closePhoneDrawer();
   }
@@ -206,9 +192,7 @@ function onChromeClick(event: MouseEvent): void {
 /**
  * Hand the desk back. A Block off the Stencil or a Marker is placed by pressing
  * the paper, so the drawer he took it from has to stand down first -- on a phone
- * it covers the paper. The Stencil tile calls `preventDefault` on its own
- * `pointerdown` to start its drag, which eats the `click` this file listens for,
- * so `main.ts` says so out loud when something goes on the end of the pointer.
+ * it covers the paper. `main.ts` calls this when something goes on the pointer.
  */
 export function closePhoneDrawer(): void {
   if (chromeState().phoneStop === null && chromeState().flyout === null) {
@@ -222,7 +206,23 @@ function openPhoneStop(stop: PhoneStop | undefined): void {
   if (!stop) {
     return;
   }
-  setChromeState({ phoneStop: chromeState().phoneStop === stop ? null : stop });
+  const current = chromeState().phoneStop;
+  const same = current === stop || (stop === "layers" && current === "props");
+  if (same) {
+    setChromeState({ phoneStop: null });
+  } else if (stop === "sheets" || stop === "stencil") {
+    setChromeState({ phoneStop: stop, leftPanel: stop });
+  } else if (stop === "layers") {
+    const pane = chromeState().leftPanel;
+    const picked = (selection.get()?.kind ?? "none") !== "none";
+    if (picked) {
+      setChromeState({ phoneStop: "props" });
+    } else {
+      setChromeState({ phoneStop: "layers", leftPanel: pane === "notes" || pane === "schedules" ? pane : "layers" });
+    }
+  } else {
+    setChromeState({ phoneStop: stop });
+  }
   applyChromeState();
 }
 
@@ -243,39 +243,50 @@ function onChromeContextMenu(event: MouseEvent): void {
   applyChromeState();
 }
 
-/** F7, F8 and Esc. §5's chrome rows, and nothing that `main.ts` already owns. */
+const PANEL_KEYS: Readonly<Record<string, LeftPane>> = { F9: "layers", F10: "notes", F11: "schedules" };
+
+/** F7, F9–F11, `/` and Esc. The chrome's keys, and nothing `main.ts` owns. */
 function bindKeys(): void {
-  const flag = "__plotChromeKeys";
-  if ((window as unknown as Record<string, boolean>)[flag]) {
+  const marks = window as unknown as Record<string, boolean>;
+  if (marks.__plotChromeKeys) {
     return;
   }
-  (window as unknown as Record<string, boolean>)[flag] = true;
+  marks.__plotChromeKeys = true;
   window.addEventListener(
     "keydown",
     (event) => {
-      const inField = event.target instanceof HTMLElement && event.target.closest("input, textarea, select") !== null;
+      const inField = event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]") !== null;
       if (event.key === "F7") {
         event.preventDefault();
-        setChromeState({ leftRailOpen: !chromeState().leftRailOpen });
+        const state = chromeState();
+        setChromeState({ leftPanel: state.leftPanel ? null : state.lastLeftPanel, leftPanelChosen: true });
         applyChromeState();
         return;
       }
-      if (event.key === "F8") {
+      const pane = PANEL_KEYS[event.key];
+      if (pane) {
         event.preventDefault();
-        setChromeState({ rightRailOpen: !chromeState().rightRailOpen });
+        toggleLeftPanel(pane);
         applyChromeState();
         return;
       }
       if (event.key === "/" && !inField) {
         event.preventDefault();
-        setChromeState({ leftRailOpen: true });
+        openLeftPanel("stencil");
         applyChromeState();
         document.querySelector<HTMLInputElement>("[data-stencil-search]")?.focus();
         return;
       }
-      if (event.key === "Escape" && (closeTopChromeLayer() || closeRailDrawer())) {
-        event.stopPropagation();
-        applyChromeState();
+      if (event.key === "Escape") {
+        const wasLine = chromeState().commandLine.open;
+        if (closeTopChromeLayer()) {
+          event.stopPropagation();
+          if (wasLine) {
+            repaintDockSlot();
+          } else {
+            applyChromeState();
+          }
+        }
       }
     },
     true,
@@ -294,56 +305,50 @@ function bindKeys(): void {
 }
 
 /**
- * §2.8 — at 1024 and 768 a rail that is open is a drawer standing over the desk,
- * and `Esc` closes it. At 1280 and up a rail is part of the frame, so `Esc` there
- * leaves it alone: nothing is covering his paper.
- */
-function closeRailDrawer(): boolean {
-  const width = typeof window === "undefined" ? 1440 : window.innerWidth;
-  if (width >= 1280) {
-    return false;
-  }
-  const state = chromeState();
-  if (state.rightRailOpen) {
-    setChromeState({ rightRailOpen: false });
-    return true;
-  }
-  if (width < 1024 && state.leftRailOpen) {
-    setChromeState({ leftRailOpen: false });
-    return true;
-  }
-  return false;
-}
-
-/**
- * The desk owns the camera and publishes every move on `camera`. The readout and
- * the status strip follow it from here, so a fit, a wheel zoom or a scroll shows
- * the truth without the desk knowing this chrome exists. W2's request 1.
+ * The desk owns the camera and publishes every move on `camera`. The readout
+ * follows it from here, so a fit, a wheel zoom or a scroll shows the truth
+ * without the desk knowing this chrome exists.
  */
 function followCamera(): void {
-  const flag = "__plotChromeCamera";
   const marks = window as unknown as Record<string, boolean>;
-  if (marks[flag]) {
+  if (marks.__plotChromeCamera) {
     return;
   }
-  marks[flag] = true;
+  marks.__plotChromeCamera = true;
   camera.onChange(() => {
     refreshZoomReadout();
-    refreshStatusStrip();
   });
+  statusFacts.onChange(() => refreshStatusStrip());
 }
 
 export function bindAppFrame(root: ParentNode = document): void {
   bindChromeVerbs();
   bindKeys();
+  bindTooltips();
+  bindCommandLine();
+  setCommandLineRepaint(() => repaintDockSlot());
   followCamera();
   applyChromeState(root);
 }
 
 /**
+ * Opening or closing the command line swaps what the dock slot shows. `desk.ts`
+ * binds the dock's buttons at paint, so the swap is a full repaint, never a
+ * patch that would leave fresh buttons with no listeners.
+ */
+function repaintDockSlot(): void {
+  const repaint = repaintApp.peek();
+  if (repaint) {
+    repaint();
+  } else {
+    applyChromeState();
+  }
+}
+
+/**
  * `main.ts` repaints all of `#app`, so the fresh DOM knows nothing about which
- * rail he collapsed or which tab he had open. This puts it back, and it is the
- * only place that writes those classes.
+ * panel is open or which menu is showing. This puts it back, and it is the only
+ * place that writes those classes.
  */
 export function applyChromeState(root: ParentNode = document): void {
   const frame = root.querySelector<HTMLElement>("[data-app-frame]");
@@ -355,25 +360,44 @@ export function applyChromeState(root: ParentNode = document): void {
   if (breakpoint !== "phone" && chromeState().phoneStop !== null) {
     setChromeState({ phoneStop: null });
   }
-  applyBreakpointDefaults(breakpoint);
   const state = chromeState();
 
   adoptRenameForm(frame, breakpoint);
-  frame.classList.toggle("is-left-closed", !state.leftRailOpen);
-  frame.classList.toggle("is-right-closed", !state.rightRailOpen);
+  const phone = breakpoint === "phone";
+  const leftShown = phone ? state.phoneStop === "sheets" || state.phoneStop === "stencil" || state.phoneStop === "layers" : state.leftPanel !== null;
+  frame.classList.toggle("is-left-open", leftShown);
+  frame.dataset.leftPanel = state.leftPanel ?? "";
   frame.dataset.phoneOpen = state.phoneStop ?? "";
+  frame.dataset.slot = state.commandLine.open ? "command-line" : "";
+
+  const host = frame.querySelector<HTMLElement>("[data-left-panel-host]");
+  if (host) {
+    host.hidden = !leftShown;
+  }
+  frame.querySelectorAll<HTMLElement>("[data-left-pane]").forEach((pane) => {
+    pane.hidden = pane.dataset.leftPane !== state.leftPanel;
+  });
+  frame.querySelectorAll<HTMLElement>("[data-left-panel]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.leftPanel === state.leftPanel));
+  });
+  frame.querySelectorAll<HTMLElement>("[data-phone-pane]").forEach((tab) => {
+    const id = tab.dataset.phonePane;
+    const on = id === "props" ? state.phoneStop === "props" : state.phoneStop === "layers" && state.leftPanel === id;
+    tab.setAttribute("aria-selected", String(on));
+  });
+  frame.querySelectorAll<HTMLElement>("[data-phone-stop]").forEach((button) => {
+    const stop = button.dataset.phoneStop;
+    const on = stop === state.phoneStop || (stop === "layers" && state.phoneStop === "props");
+    if (button.closest(".phone-bottom")) button.setAttribute("aria-expanded", String(on));
+  });
 
   frame.querySelectorAll<HTMLElement>("[data-flyout]").forEach((button) => {
     const name = button.dataset.flyout;
     const open = name !== undefined && name === state.flyout;
     button.setAttribute("aria-expanded", String(open));
     const popover = button.parentElement?.querySelector<HTMLElement>(":scope > .flyout");
-    const drawGrid =
-      breakpoint === "phone" &&
-      state.phoneStop === "tools" &&
-      (name === "line" || name === "shape" || name === "ink" || name === "text");
     if (popover) {
-      popover.hidden = drawGrid ? false : !open;
+      popover.hidden = !open;
     }
   });
   const tabMenu = frame.querySelector<HTMLElement>("[data-tab-menu]");
@@ -381,92 +405,52 @@ export function applyChromeState(root: ParentNode = document): void {
     tabMenu.hidden = tabMenu.dataset.tabMenu !== state.tabMenuSheetId;
   }
 
-  frame.querySelectorAll<HTMLElement>("[data-rail-pane]").forEach((pane) => {
-    pane.hidden = pane.dataset.railPane !== state.railTab;
-  });
-  frame.querySelectorAll<HTMLElement>("[data-rail-tab]").forEach((tab) => {
-    tab.setAttribute("aria-selected", String(tab.dataset.railTab === state.railTab));
-  });
-  frame.querySelectorAll<HTMLElement>("[data-rail-strip]").forEach((tab) => {
-    tab.setAttribute("aria-pressed", String(tab.dataset.railStrip === state.railTab));
-  });
-
   mirrorForwardedDisabled(frame);
-  publishDeskInset(frame, breakpoint, state.leftRailOpen, state.rightRailOpen);
+  publishDeskInset(frame, breakpoint, leftShown);
   refreshZoomReadout(frame);
   refreshStatusStrip(frame);
-}
-
-/**
- * §2.8 — a drawer covers graphite, never paper, and the camera re-fits to the
- * desk it can still see. W1 cannot fit the camera, so it publishes how much of
- * the desk a drawer is standing on: a CSS variable for anything that wants to
- * pad, and one event for W2's camera. Request 7 in the integration list.
- */
-function publishDeskInset(
-  frame: HTMLElement,
-  breakpoint: BreakpointName,
-  leftOpen: boolean,
-  rightOpen: boolean,
-): void {
-  const drawer = 288;
-  const right = (breakpoint === "medium" || breakpoint === "narrow") && rightOpen ? drawer : 0;
-  const left = breakpoint === "narrow" && leftOpen ? drawer : 0;
-  const bottom = breakpoint === "phone" ? phoneDrawerHeight(frame) : 0;
-  const reading = `${left},${right},${bottom}`;
-  const same = frame.dataset.deskInset === reading;
-  frame.dataset.deskInset = reading;
-  frame.style.setProperty("--desk-inset-left", `${left}px`);
-  frame.style.setProperty("--desk-inset-right", `${right}px`);
-  frame.style.setProperty("--desk-inset-bottom", `${bottom}px`);
-  if (!same) {
-    frame.dispatchEvent(new CustomEvent("plot:desk-inset", { detail: { left, right, bottom }, bubbles: true }));
+  if (state.commandLine.open) {
+    focusCommandLine(frame);
   }
 }
 
+let lastInset = "";
+
 /**
- * A phone drawer rises over the bottom of the desk. How far up it reaches is the
- * inset, so Fit sheet puts the whole Sheet above it and every spot on the paper
- * stays reachable with the drawer standing open. §2.9.
+ * How much of the canvas a floating surface stands on, so Fit sheet puts the
+ * paper where he can see it: above the dock on the desk, beside an overlaid
+ * left panel under 1280, above an open drawer on the phone.
  */
+function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftShown: boolean): void {
+  const overlay = breakpoint === "medium" || breakpoint === "narrow";
+  const left = overlay && leftShown ? 264 : 0;
+  const right = 0;
+  const bottom = breakpoint === "phone" ? phoneDrawerHeight(frame) : 84;
+  const reading = `${left},${right},${bottom}`;
+  frame.style.setProperty("--desk-inset-left", `${left}px`);
+  frame.style.setProperty("--desk-inset-bottom", `${bottom}px`);
+  if (reading === lastInset) {
+    return;
+  }
+  lastInset = reading;
+  frame.dispatchEvent(new CustomEvent("plot:desk-inset", { detail: { left, right, bottom }, bubbles: true }));
+}
+
+/** A phone drawer rises over the bottom of the desk; its height is the inset. */
 function phoneDrawerHeight(frame: HTMLElement): number {
   const stop = chromeState().phoneStop;
   if (stop === null) {
     return 0;
   }
   const surface =
-    stop === "sheets" || stop === "file"
+    stop === "file" || stop === "tools"
       ? frame.querySelector<HTMLElement>(`.phone-drawer[data-phone-drawer="${stop}"]`)
-      : frame.querySelector<HTMLElement>(
-          stop === "stencil" ? ".region-left-rail" : stop === "layers" ? ".region-right-rail" : ".region-tool-bar",
-        );
+      : frame.querySelector<HTMLElement>(stop === "props" ? ".props-panel" : ".left-panel");
   return surface ? Math.round(surface.getBoundingClientRect().height) : 0;
 }
 
-let lastBreakpoint: BreakpointName | null = null;
-
 /**
- * §2.8 — the rails collapse before the desk does. Crossing a breakpoint sets
- * each rail to that width's default; inside a width, his own F7 and F8 stand.
- */
-function applyBreakpointDefaults(breakpoint: BreakpointName): void {
-  if (breakpoint === lastBreakpoint) {
-    return;
-  }
-  lastBreakpoint = breakpoint;
-  if (breakpoint === "wide") {
-    setChromeState({ leftRailOpen: true, rightRailOpen: true });
-    return;
-  }
-  if (breakpoint === "medium") {
-    setChromeState({ leftRailOpen: true, rightRailOpen: false });
-    return;
-  }
-  setChromeState({ leftRailOpen: false, rightRailOpen: false });
-}
-
-/**
- * Renaming needs a text field, and the phone has no File popover to hold one.
+ * Renaming needs a text field, and the phone has no Menu popover to hold one.
  * The form moves into the File drawer rather than being rendered twice, so there
  * is still one `#rename` input and `main.ts` still binds it.
  */
@@ -482,10 +466,7 @@ function adoptRenameForm(frame: HTMLElement, breakpoint: BreakpointName): void {
   slot.append(form);
 }
 
-/**
- * A control that forwards to a disabled verb has to look disabled too, or the
- * tooltip is the only thing telling the truth. §4.4.
- */
+/** A control that forwards to a disabled verb has to look disabled too. */
 function mirrorForwardedDisabled(frame: HTMLElement): void {
   frame.querySelectorAll<HTMLElement>("[data-forward]").forEach((node) => {
     const selector = node.dataset.forward;

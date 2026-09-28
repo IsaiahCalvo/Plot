@@ -18,13 +18,13 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   rectangle: { label: "Rectangle", icon: "square", key: "R" },
   circle: { label: "Circle", icon: "circle", key: "C" },
   polygon: { label: "Polygon", icon: "polygon", key: null },
-  cloud: { label: "Cloud", icon: "cloud", key: "Q" },
+  cloud: { label: "Cloud", icon: "cloud", key: "G" },
   pen: { label: "Pen", icon: "pen", key: "P" },
   freehand: { label: "Freehand", icon: "freehand", key: null },
   text: { label: "Text box", icon: "text", key: "T" },
   callout: { label: "Callout", icon: "callout", key: "K" },
   erase: { label: "Erase", icon: "eraser", key: "E" },
-  trim: { label: "Trim", icon: "trim", key: "T" },
+  trim: { label: "Trim", icon: "trim", key: "X" },
   offset: { label: "Offset", icon: "offset", key: "O" },
   fillet: { label: "Fillet", icon: "fillet", key: "F" },
   chamfer: { label: "Chamfer", icon: "chamfer", key: null },
@@ -36,6 +36,16 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   array: { label: "Array", icon: "array", key: null },
   view: { label: "View", icon: "view", key: null },
 };
+
+/**
+ * §11's letter map, the one table the key handler reads. A letter with no
+ * modifier arms its tool at once; every other letter opens the command line.
+ */
+export const TOOL_KEYS: Readonly<Record<string, DeskTool>> = Object.fromEntries(
+  (Object.keys(TOOL_FACTS) as DeskTool[])
+    .filter((tool) => TOOL_FACTS[tool].key !== null)
+    .map((tool) => [TOOL_FACTS[tool].key!.toLowerCase(), tool]),
+);
 
 export const SPLIT_FAMILIES = {
   line: ["line", "wall", "arrow", "polyline", "arc"],

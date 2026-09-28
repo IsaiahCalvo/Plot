@@ -1,0 +1,118 @@
+import { commandPrompt, currentDrawSession, type DeskTool } from "../sheet/draw-ui.ts";
+import type { ArcConstruction, CircleConstruction } from "../document/shapes.ts";
+import { icon } from "./icons.ts";
+import { TOOL_FACTS } from "./tool-labels.ts";
+
+/**
+ * Rayon's command flow, measured: while a command waits, the dock is replaced
+ * by a 578 x 38 bar (tool icon on a blue tint, a one-line prompt with the nouns
+ * in bold, and a blue Done). Argument pills sit in their own card above-left,
+ * mode toggles in their own card above-right, 10px above the bar.
+ *
+ * `desk.ts` binds `[data-command-done]`, `[data-command-distance]`,
+ * `[data-command-angle]`, `[data-command-number]` and the construction toggles
+ * by selector, so those names do not change.
+ */
+
+function escapeHtml(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+/** The words Rayon sets in bold: what he is asked to give. */
+const NOUNS = new Set([
+  "point", "distance", "corner", "center", "radius", "line", "shape", "angle", "factor",
+  "start", "end", "base", "spacing", "piece", "side", "width", "height", "erase", "trim",
+]);
+
+/** The prompt as HTML, with each noun in `<b>`. */
+export function promptHtml(text: string): string {
+  return text
+    .split(" ")
+    .map((word) => {
+      const bare = word.toLowerCase().replace(/[^a-z]/g, "");
+      return NOUNS.has(bare) ? `<b>${escapeHtml(word)}</b>` : escapeHtml(word);
+    })
+    .join(" ");
+}
+
+const SPAN_TOOLS: readonly DeskTool[] = ["line", "wall", "arrow", "polyline"];
+const NUMBER_TOOLS: readonly DeskTool[] = ["fillet", "chamfer", "rotate", "scale", "array"];
+
+export function numberLabel(tool: DeskTool): string {
+  return tool === "fillet" ? "Radius" : tool === "rotate" ? "Angle" : tool === "scale" ? "Factor" : tool === "array" ? "Count" : "Distance";
+}
+
+function numberUnit(tool: DeskTool): string {
+  return tool === "rotate" ? "°" : tool === "scale" ? "×" : tool === "array" ? "" : "in";
+}
+
+function pill(label: string, field: string, unit: string, placeholder = ""): string {
+  return `<label class="arg-pill"><span class="arg-label" ${field === "data-command-number" ? "data-command-number-label" : ""}>${escapeHtml(label)}</span><input ${field} inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="${escapeHtml(placeholder)}" /><span class="arg-unit">${escapeHtml(unit)}</span></label>`;
+}
+
+function argsCardHtml(tool: DeskTool, pending: number): string {
+  if (SPAN_TOOLS.includes(tool)) {
+    return `<div class="command-card command-args" data-command-fields ${pending > 0 ? "" : "hidden"}>${pill("Distance", "data-command-distance", "in")}${pill("Angle", "data-command-angle", "°")}</div>`;
+  }
+  if (NUMBER_TOOLS.includes(tool)) {
+    const holder = tool === "rotate" ? "90" : tool === "scale" ? "2" : tool === "array" ? "3" : "0.25";
+    return `<div class="command-card command-args" data-command-fields hidden>${pill(numberLabel(tool), "data-command-number", numberUnit(tool), holder)}</div>`;
+  }
+  return "";
+}
+
+function toggle(attr: string, value: string, label: string, on: boolean): string {
+  return `<button type="button" class="seg-item" ${attr}="${value}" aria-pressed="${on}" data-tip="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">${escapeHtml(label)}</button>`;
+}
+
+function modesCardHtml(tool: DeskTool, circle: CircleConstruction, arc: ArcConstruction): string {
+  if (tool === "circle") {
+    const items: readonly [CircleConstruction, string][] = [["radius", "Radius"], ["diameter", "Diameter"], ["2point", "2-point"], ["3point", "3-point"]];
+    return `<div class="command-card command-modes"><div class="seg" role="group" aria-label="Circle by">${items.map(([value, label]) => toggle("data-circle-construction", value, label, circle === value)).join("")}</div></div>`;
+  }
+  if (tool === "arc") {
+    const items: readonly [ArcConstruction, string][] = [["3point", "3-point"], ["cse", "Center"]];
+    return `<div class="command-card command-modes"><div class="seg" role="group" aria-label="Arc by">${items.map(([value, label]) => toggle("data-arc-construction", value, label, arc === value)).join("")}</div></div>`;
+  }
+  return "";
+}
+
+/** The three cards that stand in the dock slot while a command runs. Empty for Select. */
+export function renderCommandStackHtml(input: { tool: DeskTool; circle?: CircleConstruction; arc?: ArcConstruction }): string {
+  const pending = currentDrawSession()?.points.length ?? 0;
+  const prompt = commandPrompt(input.tool, pending);
+  if (!prompt) {
+    return "";
+  }
+  const facts = TOOL_FACTS[input.tool];
+  const args = argsCardHtml(input.tool, pending);
+  const modes = modesCardHtml(input.tool, input.circle ?? "radius", input.arc ?? "3point");
+  return `
+    <div class="command-stack" data-command-stack>
+      ${args || modes ? `<div class="command-cards">${args}<span class="grow"></span>${modes}</div>` : ""}
+      <div class="command-bar" data-command-bar role="status" aria-live="polite">
+        <span class="command-mark" aria-hidden="true">${icon(facts.icon)}</span>
+        <span class="command-prompt" data-command-prompt>${promptHtml(prompt)}</span>
+        <span class="command-readout num" data-command-readout></span>
+        <button type="button" class="btn-primary command-done" data-command-done data-tip="Finish" data-tip-key="Space">Done</button>
+      </div>
+    </div>`;
+}
+
+/** Called by the desk between paints, as the pending point count changes. */
+export function paintCommandPrompt(root: ParentNode, tool: DeskTool, pending: number): void {
+  const prompt = root.querySelector<HTMLElement>("[data-command-prompt]");
+  if (!prompt) {
+    return;
+  }
+  prompt.innerHTML = promptHtml(commandPrompt(tool, pending));
+  const fields = root.querySelector<HTMLElement>("[data-command-fields]");
+  if (fields) {
+    const number = root.querySelector("[data-command-number]");
+    fields.hidden = number ? pending < 2 : pending < 1;
+  }
+  const label = root.querySelector("[data-command-number-label]");
+  if (label) {
+    label.textContent = numberLabel(tool);
+  }
+}

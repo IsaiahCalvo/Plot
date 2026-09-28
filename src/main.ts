@@ -13,6 +13,7 @@ import {
   cameraApi,
   deskFocus,
   historyFacts,
+  repaintApp,
   saveState,
   selection,
   selectItems as selectItemsSlot,
@@ -61,6 +62,10 @@ import { plotPathForBoot } from "./document/boot-plot.ts";
 import { cameraFor, bindDesk, repaintShapeLayers, stashUnderlayGraphic } from "./sheet/desk.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
 import { applyChromeState, bindAppFrame, closePhoneDrawer } from "./shell/bind-chrome.ts";
+import { chromeState } from "./shell/chrome-state.ts";
+import { openCommandLine } from "./shell/command-line.ts";
+import { commandById, registerCommand, runCommand } from "./shell/command-registry.ts";
+import { TOOL_KEYS } from "./shell/tool-labels.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
 import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { resetModifyPick, resetOffsetPick } from "./sheet/desk-tools.ts";
@@ -292,6 +297,24 @@ function setStatus(message: string, kind: "ok" | "error" = "ok"): void {
   }
 }
 
+/**
+ * Rayon toasts rarely, and so does Plot now. The command bar already says what
+ * a tool wants, and the tabs say which Sheet is open, so those echoes stay
+ * quiet. Results ("Saved", "Issued 3 Arch D Sheets") and every error show.
+ */
+function toastWorthy(message: string, kind: "ok" | "error"): boolean {
+  if (kind === "error") {
+    return true;
+  }
+  if (message === "Select" || message === "Sheet" || /^Sheet \S+$/.test(message)) {
+    return false;
+  }
+  if (/^(Set|Click|Pick|Type) /.test(message)) {
+    return false;
+  }
+  return !/^[A-Z][a-z]+( [a-z]+)? · /.test(message);
+}
+
 function selectedSheet() {
   return state.document && state.selectedSheetId ? findSheet(state.document, state.selectedSheetId) : undefined;
 }
@@ -337,7 +360,7 @@ function render(): void {
         selectedDeviceId: state.selectedDeviceId,
       })
     : "";
-  const toast = state.status
+  const toast = state.status && toastWorthy(state.status, state.statusKind)
     ? `<p class="toast" data-kind="${state.statusKind}" role="status">${escapeHtml(state.status)}</p>`
     : "";
   const fileHtml = state.document
@@ -3115,7 +3138,100 @@ async function redoStep(): Promise<void> {
   render();
 }
 
+/**
+ * Rayon's type-anywhere, meshed with §11's letters. A mapped letter arms its
+ * tool at once (press it again to put it down); `n` and `m` place a Notes frame
+ * and a Marker; any other letter opens the command line with that letter in it.
+ * While a command waits for a number, a digit goes straight into its pill.
+ */
+function typeAnywhere(event: KeyboardEvent): boolean {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1 || !state.document) {
+    return false;
+  }
+  if (state.fileDialog || state.printPrompt || state.duplicatePrompt || state.clashPrompt || state.pastePrompt) {
+    return false;
+  }
+  const pill = document.querySelector<HTMLInputElement>("[data-command-fields]:not([hidden]) input");
+  if (pill && /^[0-9.\-]$/.test(event.key)) {
+    event.preventDefault();
+    pill.focus();
+    pill.value += event.key;
+    return true;
+  }
+  const key = event.key.toLowerCase();
+  if (!/^[a-z]$/.test(key) || event.shiftKey) {
+    return false;
+  }
+  event.preventDefault();
+  const tool = TOOL_KEYS[key];
+  if (tool) {
+    resetDrawSession();
+    armDeskTool(state.tool === tool && tool !== "select" ? "select" : tool);
+    return true;
+  }
+  if (key === "n") {
+    document.querySelector<HTMLButtonElement>("[data-add-notes]")?.click();
+    return true;
+  }
+  if (key === "m") {
+    document.querySelector<HTMLButtonElement>("[data-place-marker]")?.click();
+    return true;
+  }
+  openCommandLine(event.key);
+  return true;
+}
+
+let spaceDownAt = 0;
+let spacePanned = false;
+
+/**
+ * Space, tapped: Done while a command runs, otherwise the last command again.
+ * Held with a drag, it is still the desk's pan, so a tap is a short press with
+ * no pointer down in between.
+ */
+function bindSpaceTap(): void {
+  window.addEventListener("keydown", (event) => {
+    if (event.code !== "Space" || event.ctrlKey || event.metaKey || event.altKey || isTextEntryTarget(event.target)) {
+      return;
+    }
+    event.preventDefault();
+    if (!event.repeat) {
+      spaceDownAt = performance.now();
+      spacePanned = false;
+    }
+  });
+  window.addEventListener("pointerdown", () => {
+    if (spaceDownAt) {
+      spacePanned = true;
+    }
+  }, true);
+  window.addEventListener("keyup", (event) => {
+    if (event.code !== "Space" || !spaceDownAt) {
+      return;
+    }
+    const tap = performance.now() - spaceDownAt < 400 && !spacePanned;
+    spaceDownAt = 0;
+    if (isTextEntryTarget(event.target)) {
+      return;
+    }
+    event.preventDefault();
+    if (!tap || !state.document || state.printPrompt || state.fileDialog || state.duplicatePrompt) {
+      return;
+    }
+    if (state.tool !== "select") {
+      document.querySelector<HTMLButtonElement>("[data-command-done]")?.click();
+      return;
+    }
+    const last = chromeState().lastCommand;
+    const command = last ? commandById(last) : undefined;
+    if (command) {
+      runCommand(command);
+    }
+  });
+}
+
 function bindGlobalKeys(): void {
+  bindSpaceTap();
   window.addEventListener("resize", () => {
     applyChromeState();
     clampFlyouts();
@@ -3211,8 +3327,24 @@ function bindGlobalKeys(): void {
       cameraApi.peek()?.apply("actual");
       return;
     }
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      openCommandLine();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      document.querySelector<HTMLButtonElement>("#save-plot")?.click();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "p") {
+      event.preventDefault();
+      document.querySelector<HTMLButtonElement>("#print-set:not(:disabled)")?.click();
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
       event.preventDefault();
+      window.getSelection()?.removeAllRanges();
       void selectAllOnSheet();
       return;
     }
@@ -3225,38 +3357,6 @@ function bindGlobalKeys(): void {
       }
       return;
     }
-    if (event.key.toLowerCase() === "e" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      resetDrawSession();
-      state.tool = state.tool === "erase" ? "select" : "erase";
-      setStatus(state.tool === "erase" ? "Erase · click deletes · swipe carves Pen" : "Select");
-      render();
-      return;
-    }
-    if (event.key.toLowerCase() === "p" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      resetDrawSession();
-      state.tool = "pen";
-      setStatus(toolLabel("pen"));
-      render();
-      return;
-    }
-    if (event.key.toLowerCase() === "q" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      resetDrawSession();
-      state.tool = "cloud";
-      setStatus(toolLabel("cloud"));
-      render();
-      return;
-    }
-    if (event.key.toLowerCase() === "t" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      resetDrawSession();
-      state.tool = state.tool === "trim" ? "select" : "trim";
-      setStatus(state.tool === "trim" ? toolLabel("trim") : "Select");
-      render();
-      return;
-    }
     if (event.key === "Enter" && isDrawTool(state.tool)) {
       event.preventDefault();
       const commit = finishDraw();
@@ -3265,43 +3365,7 @@ function bindGlobalKeys(): void {
       }
       return;
     }
-    if (event.key.toLowerCase() === "v" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      resetDrawSession();
-      state.tool = "select";
-      setStatus("Select");
-      render();
-      return;
-    }
-    if (event.key.toLowerCase() === "w" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      armDeskTool(state.tool === "wall" ? "select" : "wall");
-      return;
-    }
-    if (event.key.toLowerCase() === "o" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      armDeskTool(state.tool === "offset" ? "select" : "offset");
-      return;
-    }
-    if (event.key.toLowerCase() === "f" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      armDeskTool(state.tool === "fillet" ? "select" : "fillet");
-      return;
-    }
-    if (event.key.toLowerCase() === "l" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      resetDrawSession();
-      state.tool = "line";
-      setStatus(toolLabel("line"));
-      render();
-      return;
-    }
-    if (event.key.toLowerCase() === "a" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      resetDrawSession();
-      state.tool = "arrow";
-      setStatus(toolLabel("arrow"));
-      render();
+    if (typeAnywhere(event)) {
       return;
     }
     if ((event.key === "Delete" || event.key === "Backspace") && !state.deletePromptId) {
@@ -3591,6 +3655,40 @@ async function boot(): Promise<void> {
  * moment these are provided, and stay disabled with a reason when they are not.
  */
 function provideSlots(): void {
+  repaintApp.provide(() => {
+    render();
+  });
+  registerCommand({
+    id: "select-all",
+    label: "Select all on this Sheet",
+    icon: "select",
+    key: "Ctrl A",
+    run: () => selectAllOnSheet(),
+    enabled: () => Boolean(selectedSheet()),
+  });
+  registerCommand({
+    id: "title-block",
+    label: "Edit the title block",
+    icon: "text",
+    words: "title block revision stamp record",
+    run: () => {
+      state.focus = "titleBlock";
+      render();
+    },
+    enabled: () => Boolean(selectedSheet()),
+  });
+  registerCommand({
+    id: "rename",
+    label: "Rename this Project",
+    icon: "file",
+    words: "name project",
+    run: () => {
+      state.chrome = { ...CHROME_CLOSED, file: true };
+      render();
+      document.querySelector<HTMLInputElement>("#rename")?.select();
+    },
+    enabled: () => Boolean(state.document),
+  });
   armTool.provide((tool) => {
     armDeskTool(tool);
   });
