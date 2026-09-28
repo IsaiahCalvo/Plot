@@ -1,6 +1,6 @@
 import type { PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
-import { renderLayersPanelHtml } from "../sheet/layers-panel.ts";
+import { layersAddButtonHtml, renderLayersPanelHtml } from "../sheet/layers-panel.ts";
 import { chromeState, type LeftPane } from "./chrome-state.ts";
 import { icon, type IconName } from "./icons.ts";
 import { tipAttrs } from "./tooltip.ts";
@@ -97,7 +97,7 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
     },
     {
       name: "layers",
-      html: `${head("Layers")}<div class="pane-body">${input.sheet ? renderLayersPanelHtml({ document: input.document, sheet: input.sheet }) : noSheet}</div>`,
+      html: `${head("Layers", input.sheet ? layersAddButtonHtml() : "")}<div class="pane-body">${input.sheet ? renderLayersPanelHtml({ document: input.document, sheet: input.sheet }) : noSheet}</div>`,
     },
     { name: "stencil", html: input.stencilHtml },
     {

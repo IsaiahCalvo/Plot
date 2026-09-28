@@ -1,6 +1,8 @@
 export type Layer = {
   readonly id: string;
   readonly name: string;
+  /** Rayon's layer colour pill. Missing means the built-in colour for the id. */
+  readonly color?: string;
 };
 
 export type SheetLayerState = {
@@ -86,8 +88,26 @@ const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_ZONES]: "#a16207",
 };
 
-export function layerColor(layerId: string): string {
-  return LAYER_COLORS[layerId] ?? "#999999";
+export function layerColor(layerId: string, layers?: readonly Layer[]): string {
+  const own = layers?.find((layer) => layer.id === layerId)?.color;
+  return own ?? LAYER_COLORS[layerId] ?? "#999999";
+}
+
+/** The swatches a Layer's colour pill offers: the built-in pills, in order. */
+export const LAYER_SWATCHES: readonly string[] = [
+  "#2f6fde", "#0891b2", "#15803d", "#a16207", "#b7791f", "#c2410c",
+  "#dc2626", "#be185d", "#6d28d9", "#7c3aed", "#4b5563", "#131313",
+];
+
+export function isLayerColor(value: unknown): value is string {
+  return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+}
+
+const BUILTIN_IDS = new Set(defaultLayers().map((layer) => layer.id));
+
+/** Plot drops new Devices, Shapes, Notes and Underlays on these, so they stay. */
+export function isBuiltinLayer(layerId: string): boolean {
+  return BUILTIN_IDS.has(layerId);
 }
 
 export function layerIdForCategory(categoryId: string | null | undefined): string {
@@ -165,7 +185,9 @@ export function parseLayers(value: unknown): Layer[] {
     if (!isRecord(item) || typeof item.id !== "string" || typeof item.name !== "string" || item.name.trim().length === 0) {
       throw new Error("PLT Layer is invalid");
     }
-    return { id: item.id, name: item.name.trim() };
+    return isLayerColor(item.color)
+      ? { id: item.id, name: item.name.trim(), color: item.color.toLowerCase() }
+      : { id: item.id, name: item.name.trim() };
   });
   if (layers.length === 0) {
     return defaultLayers();

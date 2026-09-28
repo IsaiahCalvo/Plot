@@ -92,7 +92,8 @@ import {
 import { mountScheduleGrid, refreshScheduleGrid, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
 import { actionsForEdits, gridViewOf, type GridPastePlan } from "./sheet/schedule-grid-map.ts";
 import { commitGridEdits, commitPasteRenames, keepScheduleOpen } from "./sheet/schedule-grid-commit.ts";
-import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
+import { prepareUnderlay } from "./sheet/page-picker.ts";
+import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
 import { bindEditKeys } from "./sheet/edit-keys.ts";
 import { bindCanvasMenu } from "./sheet/context-menu-bind.ts";
@@ -620,6 +621,7 @@ function fillSlots(paint: SplitPaint): string {
 
 function appHtml(): string {
   const sheet = selectedSheet();
+  setPlacing(state.document ?? null, sheet ?? null, state.pendingBlockId);
   const stencil = state.document
     ? renderStencilHtml({
         document: state.document,
@@ -1148,7 +1150,7 @@ function bind(): void {
           // The paper takes the next press, so the phone drawer gets out of the way.
           closePhoneDrawer();
         }
-        setStatus(blockId ? "Tap the Viewport to drop that Block" : "");
+        setStatus(blockId ? "Click the plan to drop it. Each click drops the next tag; Esc stops" : "");
         render();
       },
       onDropDevice: (blockId, xIn, yIn) => {
@@ -1500,8 +1502,14 @@ async function placeUnderlay(file: File): Promise<void> {
     return;
   }
   try {
-    const source = await inspectUnderlayFile(file);
     const before = findSheet(state.document, state.selectedSheetId);
+    // A many-page PDF asks which page; a page of another size asks about the scale (audit 6).
+    const source = await prepareUnderlay(file, before?.viewport.underlay ?? null);
+    if (!source || !state.document || !state.selectedSheetId) {
+      setStatus("Kept the floor plan as it was");
+      render();
+      return;
+    }
     const paper = before ? { ...before.template.paper } : null;
     const titleBlock = before?.titleBlock;
     state.document = applyTracked({
@@ -1517,7 +1525,11 @@ async function placeUnderlay(file: File): Promise<void> {
     }
     state.focus = "viewport";
     await persistOpen("Placed Underlay");
-    setStatus(`Placed ${source.fileName} on ${state.selectedSheetId}`);
+    const page = (source.pageCount ?? 1) > 1 ? ` page ${source.page}` : "";
+    // A kept scale is news; a plain place shows on the canvas (Rayon shows no toast).
+    setStatus(before?.viewport.underlay && after?.viewport.drawingScale
+      ? `Drawing Scale ${after.viewport.drawingScale} kept for ${source.fileName}${page}`
+      : `Placed ${source.fileName}${page} on ${state.selectedSheetId}`);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not place that Underlay";
     setStatus(message, "error");
@@ -1732,7 +1744,8 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
       action: { type: "dropDevice", sheetId: state.selectedSheetId, blockId, xIn, yIn },
     });
     const created = state.document.devices[state.document.devices.length - 1];
-    state.pendingBlockId = null;
+    // Visio's stamp, Rayon's Loop: a clicked tile stays armed until Esc (audit 7).
+    if (!(state.pendingBlockId === blockId && placeMode.repeat === "loop")) state.pendingBlockId = null;
     if (created) {
       state.document = applyTracked({
         document: state.document,
@@ -2926,7 +2939,7 @@ async function editShapeText(shapeId: string, text: string): Promise<void> {
 /** §4.2 — one place arms a tool, so the tool bar and the desk cannot disagree. */
 function armDeskTool(tool: DeskTool): void {
   state.tool = tool;
-  state.pendingBlockId = tool === "select" ? state.pendingBlockId : null;
+  state.pendingBlockId = null;
   state.pendingMarkerNoteId = tool === "select" ? state.pendingMarkerNoteId : null;
   state.chrome = { ...state.chrome, draw: false };
   if (!isDrawTool(tool)) {
@@ -3594,6 +3607,13 @@ function bindGlobalKeys(): void {
       state.focus = "sheet";
       state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
       setStatus("Sheet");
+      render();
+      return;
+    }
+    if (event.key === "Escape" && state.pendingBlockId) {
+      event.preventDefault();
+      state.pendingBlockId = null;
+      setStatus("Stopped placing");
       render();
       return;
     }

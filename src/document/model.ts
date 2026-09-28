@@ -3,6 +3,9 @@ import { parseUnderlayDisplay, withUnderlayDisplay, type UnderlayDisplay } from 
 import { withTextBackground, type TextBackground } from "./text-background.ts";
 import { validatePlotName } from "./names.ts";
 import { applyDimensionAction, type DimensionAction } from "./dimension-actions.ts";
+import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
+import { renumberDevicesOn, type RenumberAction } from "./renumber.ts";
+import { carryUnderlayScale } from "./underlay-carry.ts";
 import { relinkDimensions } from "./dimension-links.ts";
 import {
   drawingScaleLabel,
@@ -441,7 +444,9 @@ export type PlotAction =
   | { readonly type: "editPatchingField"; readonly deviceId: string; readonly field: PatchingField; readonly value: string }
   | { readonly type: "setPatchingTableStyle"; readonly style: Partial<PatchingTableStyle> }
   | { readonly type: "issueSet"; readonly scope?: PrintScope }
-  | DimensionAction;
+  | DimensionAction
+  | LayerAction
+  | RenumberAction;
 
 export class PlotDocumentError extends Error {
   readonly name = "PlotDocumentError";
@@ -632,10 +637,12 @@ function placeUnderlayOn(input: {
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "Underlay could not be placed");
   }
+  // Replacing a plan with a page of the same size keeps its Drawing Scale (audit 6).
+  const carried = current.viewport.underlay ? carryUnderlayScale(current.viewport.underlay, underlay, input.source.keepScale) : null;
   return updateSheet(
     input.document,
     input.sheetId,
-    { ...current, viewport: { drawingScale: null, underlay } },
+    { ...current, viewport: carried ?? { drawingScale: null, underlay } },
     input.now,
   );
 }
@@ -1981,6 +1988,21 @@ function applyActionCore(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => applyDimensionAction(sheet, action)),
       }));
+    case "addLayer":
+    case "deleteLayer":
+    case "moveLayer":
+    case "setLayerColor":
+    case "moveItemsToLayer": {
+      const changed = wrapSelectError(() => applyLayerAction(document, action));
+      const next = { ...document, ...changed } as PlotDocument;
+      return changed.devices || changed.sections ? withDevices(next, next.devices, input.now) : { ...next, project: { ...next.project, updatedAt: nowIso(input.now) } };
+    }
+    case "renumberDevices":
+      return withDevices(
+        document,
+        wrapDeviceError(() => renumberDevicesOn({ stencil: document.stencil, devices: document.devices, deviceIds: action.deviceIds })),
+        input.now,
+      );
     default: {
       const _exhaustive: never = action;
       throw new PlotDocumentError(`Unknown action: ${String(_exhaustive)}`);

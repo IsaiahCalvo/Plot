@@ -5,6 +5,7 @@ import { icon, type IconName } from "./icons.ts";
 import { MARKER_KEY, TOOL_FACTS, toolKeyHint } from "./tool-labels.ts";
 import { tipAttrs } from "./tooltip.ts";
 import { renderCommandStackHtml } from "./command-bar.ts";
+import { renderPlacingStackHtml } from "./place-bar.ts";
 import { renderCommandLineHtml } from "./command-line.ts";
 import { editBarHtml } from "../sheet/edit-mode.ts";
 import type { DeskFocus } from "../sheet/title-block.ts";
@@ -138,9 +139,10 @@ export function renderToolBarHtml(input: {
 }): string {
   const line = chromeState().commandLine;
   const command = line.open ? "" : renderCommandStackHtml({ tool: input.tool, circle: input.circle, arc: input.arc, scaled: input.scaled });
-  const body = line.open ? renderCommandLineHtml() : command || renderDockHtml(input);
+  const placing = line.open || command ? "" : renderPlacingStackHtml();
+  const body = line.open ? renderCommandLineHtml() : command || placing || renderDockHtml(input);
   return `
-    <div class="dock-slot" data-dock-slot data-slot-shows="${line.open ? "command-line" : command ? "command" : "dock"}" data-edit-mode="${input.focus ?? "sheet"}">
+    <div class="dock-slot" data-dock-slot data-slot-shows="${line.open ? "command-line" : command || placing ? "command" : "dock"}" data-edit-mode="${input.focus ?? "sheet"}">
       ${editBarHtml(input.focus)}
       ${body}
     </div>

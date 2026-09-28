@@ -2,6 +2,8 @@ import { chromeState, setChromeState, openLeftPanel } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
 import { commandById, runCommand, searchCommands, type Command } from "./command-registry.ts";
 import { activeTool } from "./contracts.ts";
+import { searchAll, searchHost, type SearchHit } from "../sheet/block-search.ts";
+import { armSymbol } from "../sheet/library-place.ts";
 
 /**
  * Rayon's command line, measured: it sits in the dock slot (no modal), 578
@@ -20,9 +22,41 @@ function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
+/** Rayon's Blocks tab: the Stencil's Blocks and the Libraries, one search, five rows. */
+function blockHits(query: string): SearchHit[] {
+  const document = searchHost.document;
+  return document ? searchAll({ document, query, shownName: searchHost.shownName, limit: 5 }) : [];
+}
+
+function blockRowsHtml(query: string, active: number): string {
+  const hits = blockHits(query);
+  if (hits.length === 0) {
+    return `<p class="cl-empty">${query.trim() ? "No Block or library symbol by that name" : "Type a Block: camera, PTZ, REX, access point, desk…"}</p>`;
+  }
+  return hits
+    .map((hit, index) => {
+      const on = index === Math.min(active, hits.length - 1);
+      return `<button type="button" class="cl-row" role="option" data-block-hit="${hit.kind}:${escapeHtml(hit.id)}" aria-selected="${on}">${icon("block")}<span class="cl-label">${escapeHtml(hit.name)}</span>${on ? `<span class="cl-enter" aria-hidden="true">${icon("enter", 14)}</span>` : ""}<kbd>${escapeHtml(hit.detail)}</kbd></button>`;
+    })
+    .join("");
+}
+
+/** Arm a Block (it drops the next tag on each click) or a library symbol. */
+function armHit(value: string): void {
+  const [kind, id] = value.split(/:(.*)/s);
+  closeCommandLine();
+  if (!id) return;
+  if (kind === "block") {
+    armSymbol(null);
+    searchHost.pickBlock?.(id);
+  } else {
+    armSymbol(id);
+  }
+}
+
 function rowsHtml(query: string, active: number): string {
   if (tab === "blocks") {
-    return `<p class="cl-empty">${query ? `Enter finds “${escapeHtml(query)}” in the Stencil` : "Type a Block name, then Enter"}</p>`;
+    return blockRowsHtml(query, active);
   }
   const hits = searchCommands(query);
   if (hits.length === 0) {
@@ -49,7 +83,7 @@ export function renderCommandLineHtml(): string {
       <div class="cl-rule"></div>
       <div class="cl-input-row">
         <span class="cl-search" aria-hidden="true">${icon("search")}</span>
-        <input class="cl-input" data-command-input value="${escapeHtml(line.query)}" autocomplete="off" spellcheck="false" aria-label="Type an action" placeholder="Type an action" />
+        <input class="cl-input" data-command-input value="${escapeHtml(line.query)}" autocomplete="off" spellcheck="false" aria-label="${tab === "blocks" ? "Search Blocks and Libraries" : "Type an action"}" placeholder="${tab === "blocks" ? "Search Blocks and Libraries" : "Type an action"}" />
         <button type="button" class="cl-clear" data-command-clear aria-label="Close the command line">${icon("x", 14)}</button>
       </div>
     </div>`;
@@ -84,15 +118,9 @@ function refreshRows(root: ParentNode = document): void {
 function runActive(): void {
   const line = chromeState().commandLine;
   if (tab === "blocks") {
-    closeCommandLine();
-    openLeftPanel("stencil");
-    repaint();
-    const search = document.querySelector<HTMLInputElement>("[data-stencil-search]");
-    if (search) {
-      search.value = line.query;
-      search.dispatchEvent(new Event("input", { bubbles: true }));
-      search.focus();
-    }
+    const hits = blockHits(line.query);
+    const hit = hits[Math.min(line.active, hits.length - 1)];
+    if (hit) armHit(`${hit.kind}:${hit.id}`);
     return;
   }
   const hits = searchCommands(line.query);
@@ -133,7 +161,7 @@ function onKey(event: KeyboardEvent): void {
     return;
   }
   const line = chromeState().commandLine;
-  const count = searchCommands(line.query).length;
+  const count = tab === "blocks" ? blockHits(line.query).length : searchCommands(line.query).length;
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault();
     const step = event.key === "ArrowDown" ? 1 : -1;
@@ -159,6 +187,11 @@ function onKey(event: KeyboardEvent): void {
 function onClick(event: MouseEvent): void {
   const from = event.target instanceof Element ? event.target : null;
   if (!from) return;
+  const blockRow = from.closest<HTMLElement>("[data-block-hit]");
+  if (blockRow) {
+    armHit(blockRow.dataset.blockHit ?? "");
+    return;
+  }
   const row = from.closest<HTMLElement>("[data-command-id]");
   if (row) {
     const command = commandById(row.dataset.commandId ?? "");

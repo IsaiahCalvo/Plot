@@ -73,6 +73,8 @@ export type PlaceUnderlayInput = {
   readonly sourceHeight: number;
   /** The tone the picker suggested from the pixels; missing picks by kind. */
   readonly tone?: UnderlayTone;
+  /** Replacing an Underlay with a page of another size: keep the old Drawing Scale. */
+  readonly keepScale?: boolean;
 };
 
 export function emptyUnderlay(): null {

@@ -9,6 +9,8 @@ import type { Point } from "../document/geom.ts";
 import type { PickItem } from "../document/model.ts";
 import { openResizeDialog } from "./desk-tools.ts";
 import { editShapeTextInPlace } from "./text-edit.ts";
+import { moveToLayer } from "./layer-move.ts";
+import { startRenumber } from "./renumber-ui.ts";
 
 /**
  * Rayon's right-click menu on the canvas (live study section 7), in Plot's
@@ -127,10 +129,15 @@ function rowsFor(at: Point | null, deviceId: string | null, pick: readonly PickI
     ] },
     item("hide", layers.length > 1 ? "Hide their Layers" : "Hide its Layer", () => setLayers(layers, "hidden", true, "Layer hidden on this Sheet")),
     item("lock", locked ? (layers.length > 1 ? "Unlock their Layers" : "Unlock its Layer") : layers.length > 1 ? "Lock their Layers" : "Lock its Layer", () => setLayers(layers, "locked", !locked, locked ? "Layer unlocked" : "Layer locked on this Sheet")),
+    // Visio's Assign to Layer, Rayon's Layer select: every Layer, the current one ticked.
+    { kind: "sub", id: "move-layer", label: "Move to Layer", rows: (d?.document.layers ?? []).map((layer) =>
+      item(`to-layer:${layer.id}`, layer.name, () => moveToLayer(pick, layer.id), { icon: layers.length === 1 && layers[0] === layer.id ? "check" : undefined, off: layers.length === 1 && layers[0] === layer.id })) },
     rule,
     item("zoom-selection", "Zoom to selection", zoomToSelection, { key: "⇧ Z", icon: "zoomSelection" }),
   );
   if (deviceId) rows.push(item("resize-block", "Resize this Block…", () => openResizeDialog("block", deviceId)));
+  // Visio's Number Shapes: tags in walking order, with a preview.
+  if (pick.some((p) => p.kind === "device")) rows.push(item("renumber", "Renumber…", () => startRenumber(), { icon: "renumber" }));
   return rows;
 }
 

@@ -1,7 +1,7 @@
 import { DIMENSION_ROUND_IN, DIMENSION_TEXT_PT, dimensionLayout, type DimensionEnds, type DimensionGeom, type DimensionStyle } from "../document/dimension.ts";
+import { layerSelectHtml } from "../sheet/layer-move.ts";
 import { decimalFractions, formatDimensionLength, formatFeetInchesFraction } from "../document/dimension-format.ts";
 import { parseTypedLength } from "../sheet/canvas-feedback.ts";
-import { layerColor } from "../document/layers.ts";
 import type { PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import type { Shape } from "../document/shapes.ts";
@@ -58,8 +58,7 @@ export function dimensionBodyHtml(document: PlotDocument, sheet: Sheet, shape: S
   }
   const geom = shape.geom;
   const target = `data-dim-shape="${esc(shape.id)}"`;
-  const layer = document.layers.find((item) => item.id === shape.layerId)?.name ?? "Dimensions";
-  const selection = row("Layer", `<span class="pp-static pp-layer"><i class="pp-pill" style="background:${layerColor(shape.layerId)}" aria-hidden="true"></i>${esc(layer)}</span>`);
+  const selection = row("Layer", layerSelectHtml(document, shape.layerId, [{ kind: "shape", id: shape.id }], true));
   const scale = sheetScale(sheet);
   // Said in the Sheet's own units, as the Offset pill takes it: a tape length once scaled.
   const shown = scale ? formatFeetInchesFraction(Math.abs(geom.offsetIn) / scale, 1 / 2) : Math.abs(geom.offsetIn).toFixed(2);

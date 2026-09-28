@@ -3,7 +3,7 @@ import { allSheets, viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { paperSizeOf } from "../document/symbol-actions.ts";
 import { librarySymbol, type LibrarySymbol } from "../library/catalog.ts";
 import { closePhoneDrawer } from "../shell/bind-chrome.ts";
-import { chromeState } from "../shell/chrome-state.ts";
+import { placeMode } from "../shell/place-bar.ts";
 import { selectItems } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { PX_PER_IN } from "./camera.ts";
@@ -147,10 +147,13 @@ function place(symbolId: string, clientX: number, clientY: number): boolean {
 }
 
 export function armSymbol(symbolId: string | null): void {
+  const wasArmed = libraryView.armed !== null;
   libraryView.armed = symbolId;
   if (!symbolId) {
     turn = 0;
     dropGhost();
+    // The dock comes back in place of the placing bar.
+    if (wasArmed) ctx?.onArmed("");
   } else {
     closePhoneDrawer();
     const symbol = librarySymbol(symbolId);
@@ -231,7 +234,7 @@ function onArmedDown(event: PointerEvent): void {
   }
   event.preventDefault();
   event.stopPropagation();
-  const keep = chromeState().drawRepeat !== "once";
+  const keep = placeMode.repeat !== "once";
   place(armed, event.clientX, event.clientY);
   if (!keep) {
     armSymbol(null);
