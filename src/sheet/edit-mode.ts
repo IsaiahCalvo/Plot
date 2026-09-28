@@ -1,5 +1,6 @@
 import type { DeskFocus } from "./title-block.ts";
 import { PX_PER_IN } from "./camera.ts";
+import { VIEWPORT_RADIUS_IN } from "../document/viewport-frame.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN } from "./title-block-layout.ts";
 import { leaveTitleBlockMode } from "./title-block-fields.ts";
 
@@ -49,7 +50,11 @@ export function editBarHtml(focus: DeskFocus | undefined): string {
 export function viewportEdgeHtml(view: { x: number; y: number; w: number; h: number }, focus: DeskFocus | undefined): string {
   const k = PX_PER_IN;
   const live = focus === "viewport" ? " is-live" : "";
-  return `<div class="viewport-edge${live}" data-viewport-edge aria-hidden="true" style="left:${view.x * k}px;top:${view.y * k}px;--vp-w:${view.w * k}px;--vp-h:${view.h * k}px"></div>`;
+  const w = view.w * k;
+  const h = view.h * k;
+  // An SVG stroke, not a CSS border: a border's width snaps to whole pixels
+  // before the zoom scales it, which opened a hairline gap at 800%.
+  return `<svg class="viewport-edge${live}" data-viewport-edge aria-hidden="true" style="left:${view.x * k}px;top:${view.y * k}px" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect x="0" y="0" width="${w}" height="${h}" rx="${VIEWPORT_RADIUS_IN * k}" /></svg>`;
 }
 
 /** How far the border and the clear hole stand off the strip, paper inches. */

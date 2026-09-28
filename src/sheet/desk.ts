@@ -80,6 +80,7 @@ import { reattachTextEditor } from "./text-edit.ts";
 import { createDoubleTapTracker, DOUBLE_TAP_TOUCH_SLOP_PX } from "./double-tap.ts";
 export { underlayPaintKey } from "./underlay-paint-key.ts";
 export { stashUnderlayGraphic } from "./desk-underlay.ts";
+import { syncUnderlayDisplay } from "./desk-underlay.ts";
 
 export type DeskCamera = {
   zoom: number;
@@ -398,6 +399,9 @@ export function updateDeskLive(sheet: Sheet, document: PlotDocument): boolean {
   }
   currentLive.sheet = sheet;
   currentLive.document = document;
+  // The Underlay is not a paint slot, so a slot-only paint (a Display change,
+  // its undo) would leave the old tone on screen. Bring it up to date here.
+  syncUnderlayDisplay(sheet);
   return true;
 }
 

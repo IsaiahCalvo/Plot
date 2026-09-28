@@ -93,6 +93,12 @@ export function suggestUnderlayTone(kind: UnderlayKind, rgba?: ArrayLike<number>
   return paper / count > 0.6 && coloured / count < 0.05 ? "faded" : "colour";
 }
 
+/** The white casing each side of a drawn line over a Colour Underlay, paper inches. */
+export const PLAN_CASING_IN = 0.02;
+
+/** The white plate's margin round a Device's glyph over a Colour Underlay, paper inches. */
+export const DEVICE_PLATE_PAD_IN = 0.03;
+
 /**
  * True when the Sheet shows a visible Underlay in Colour. Then drawn lines,
  * Devices and Markers put on a white casing, so they read over dark roofs and

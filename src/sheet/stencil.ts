@@ -1,4 +1,5 @@
 import { categoryOfBlock, isIpBlock, unplacedDevices } from "../document/device.ts";
+import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "../document/underlay-display.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import type { Block, Category, Device, DeviceDeleteMode, PlotDocument } from "../document/model.ts";
 import { allSheets, viewportBoxInches } from "../document/sheet.ts";
@@ -208,7 +209,9 @@ export function renderDeviceLayerHtml(input: {
         </button>`;
     })
     .join("");
-  return `<div class="device-layer" data-device-layer>${marks}</div>`;
+  // Over a Colour Underlay each Device sits on a white plate (print-devices.ts).
+  const cased = sheet && planNeedsCasing(sheet) ? ` is-cased" style="--plate-pad:${DEVICE_PLATE_PAD_IN * input.pxPerIn}px` : "";
+  return `<div class="device-layer${cased}" data-device-layer>${marks}</div>`;
 }
 
 export function renderDeviceGhostHtml(block: Block, name = block.name): string {

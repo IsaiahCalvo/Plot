@@ -1,4 +1,7 @@
 import { isLayerHidden } from "./layers.ts";
+import { textBackgroundOf } from "./text-background.ts";
+import { HALO_COLOR } from "./halo.ts";
+import { PLAN_CASING_IN, planNeedsCasing } from "./underlay-display.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { PathPointIn, PathSegmentIn, PdfPageBuilder } from "./pdf-write.ts";
 import { arcSegments, shapePrintPaths, type PrintPath } from "./print-shape-geometry.ts";
@@ -33,7 +36,7 @@ function shiftSegment(seg: PathSegmentIn, o: Offset): PathSegmentIn {
 }
 
 /** A rounded box as one closed path: clip it (`W n`) or stroke it (`s`). */
-export function roundedBoxPath(page: PdfPageBuilder, box: { x: number; y: number; w: number; h: number }, radius: number, mode: "W n" | "s"): void {
+export function roundedBoxPath(page: PdfPageBuilder, box: { x: number; y: number; w: number; h: number }, radius: number, mode: "W n" | "s" | "f"): void {
   const r = Math.max(0, Math.min(radius, box.w / 2, box.h / 2));
   const { x, y, w, h } = box;
   const corner = (cx: number, cy: number, from: number): PathSegmentIn[] =>
@@ -79,6 +82,40 @@ function paintPath(page: PdfPageBuilder, path: PrintPath, shape: Shape, o: Offse
   page.pathIn(start, segments, path.closed ? "s" : "S");
 }
 
+/**
+ * A Shape's printed paths. A Text box or Callout outlines its box only for the
+ * "White with border" background; the box outline is the last path.
+ */
+function inkPaths(shape: Shape): PrintPath[] {
+  const paths = shapePrintPaths(shape);
+  const geom = shape.geom;
+  if ((geom.kind === "text" || geom.kind === "callout") && textBackgroundOf(geom) !== "border") {
+    return paths.slice(0, -1);
+  }
+  return paths;
+}
+
+/**
+ * Over a Colour Underlay: every drawn line first in white, solid and wider by
+ * PLAN_CASING_IN each side, all of them under all the ink, as the desk draws
+ * `.plan-casing` (draw-ui.ts). Walls, Zones, symbols and Dimensions are left out.
+ */
+function paintCasings(page: PdfPageBuilder, shapes: readonly Shape[], o: Offset): void {
+  page.save().dashIn([]).strokeRgb("#ffffff").fillRgb("#ffffff");
+  for (const shape of shapes) {
+    const kind = shape.geom.kind;
+    if (kind === "wall" || kind === "zone" || kind === "symbol" || kind === "dimension") {
+      continue;
+    }
+    page.lineWidthIn(shape.stroke.weightIn + 2 * PLAN_CASING_IN);
+    for (const path of inkPaths(shape)) {
+      const segments = path.segments.map((seg) => shiftSegment(seg, o));
+      page.pathIn(shift(path.start, o), segments, path.paint === "fill" ? "b" : path.closed ? "s" : "S");
+    }
+  }
+  page.restore();
+}
+
 /** The HTML text box on top of the stroke: its paper fill, then the wrapped words, cut at the box. */
 function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
   const geom = shape.geom;
@@ -87,8 +124,11 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
   }
   const x = geom.origin.xIn + o.dx;
   const y = geom.origin.yIn + o.dy;
+  const background = textBackgroundOf(geom);
   page.save();
-  page.fillRgb(SHAPE_TEXT_FILL).rectIn(x, y, geom.widthIn, geom.heightIn, "f");
+  if (background !== "none") {
+    page.fillRgb(SHAPE_TEXT_FILL).rectIn(x, y, geom.widthIn, geom.heightIn, "f");
+  }
   page.pathIn(
     { xIn: x, yIn: y },
     [
@@ -106,7 +146,12 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
     if (!line || top > y + geom.heightIn) {
       return;
     }
-    page.textIn({ xIn: x + SHAPE_TEXT_PAD_X_IN, yIn: top + baseline, text: line, sizePt: SHAPE_TEXT_PT, font: "F2", color: SHAPE_TEXT_COLOR });
+    const words = { xIn: x + SHAPE_TEXT_PAD_X_IN, yIn: top + baseline, text: line, sizePt: SHAPE_TEXT_PT, font: "F2" as const, color: SHAPE_TEXT_COLOR };
+    if (background === "none") {
+      page.haloTextIn({ ...words, halo: HALO_COLOR });
+    } else {
+      page.textIn(words);
+    }
   });
   page.restore();
 }
@@ -133,13 +178,16 @@ export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "st
     // Walls, doors, windows and Zones are drawn as one scene: joined outlines, not per Shape.
     drawWallScene(page, sheet);
     page.roundStroke();
+    if (planNeedsCasing(sheet)) {
+      paintCasings(page, shapes, o);
+    }
     for (const shape of shapes) {
       if (shape.geom.kind === "symbol") {
         drawSymbol(page, shape, o);
         continue;
       }
       page.strokeRgb(shape.stroke.color).lineWidthIn(shape.stroke.weightIn);
-      for (const path of shapePrintPaths(shape)) {
+      for (const path of inkPaths(shape)) {
         paintPath(page, path, shape, o);
       }
     }

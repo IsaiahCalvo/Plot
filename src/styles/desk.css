@@ -168,17 +168,19 @@
 .viewport-edge {
   position: absolute;
   z-index: 2;
-  box-sizing: border-box;
-  width: calc(var(--vp-w) + var(--vp-edge));
-  height: calc(var(--vp-h) + var(--vp-edge));
-  margin: calc(var(--vp-edge) / -2);
-  border: var(--vp-edge) solid #111;
-  border-radius: calc(0.42in + var(--vp-edge) / 2);
+  display: block;
+  overflow: visible;
   pointer-events: none;
 }
 
-.viewport-edge.is-live {
-  border-color: var(--accent);
+.viewport-edge rect {
+  fill: none;
+  stroke: #111;
+  stroke-width: var(--vp-edge);
+}
+
+.viewport-edge.is-live rect {
+  stroke: var(--accent);
 }
 
 .desk-pad,

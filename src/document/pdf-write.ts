@@ -1,4 +1,5 @@
 import { unzlibSync, zlibSync } from "fflate";
+import { haloWidthPt } from "./halo.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts";
 
 export const PT_PER_IN = 72;
@@ -284,8 +285,9 @@ export class PdfPageBuilder {
     this.chunks.push(
       "q",
       `${n(r)} ${n(g)} ${n(b)} RG`,
-      // A 2 pt stroke under the fill: about a 1 pt white halo each side.
-      `${n(Math.max(input.sizePt * 0.4, 2))} w`,
+      // A stroke under the fill, 40% of the size and never under 2 pt:
+      // about a fifth of the size shows white each side (halo.ts).
+      `${n(haloWidthPt(input.sizePt))} w`,
       "1 j",
       "BT",
       "1 Tr",

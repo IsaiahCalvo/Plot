@@ -10,6 +10,8 @@ import { apertureInches, snapPoint, type SnapAxis, type SnapHit } from "../docum
 import { calloutAnchor, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom } from "../document/shapes.ts";
 import { arcFromConstruction, circleFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { cloudOutline } from "../document/cloud.ts";
+import { PLAN_CASING_IN, planNeedsCasing } from "../document/underlay-display.ts";
+import { textBackgroundOf } from "../document/text-background.ts";
 import {
   bodyInsetIn,
   dragOutPassesGate,
@@ -579,7 +581,8 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     const y = geom.origin.yIn * px;
     const w = geom.widthIn * px;
     const h = geom.heightIn * px;
-    visible = `<rect ${attrs} x="${x}" y="${y}" width="${w}" height="${h}" />`;
+    // The box's outline is the "White with border" background; None and White draw none.
+    visible = textBackgroundOf(geom) === "border" ? `<rect ${attrs} x="${x}" y="${y}" width="${w}" height="${h}" />` : "";
     extras = `<rect ${hit} x="${x}" y="${y}" width="${w}" height="${h}" />`;
     if (geom.kind === "callout") {
       const anchor = calloutAnchor(geom);
@@ -677,6 +680,30 @@ function cubicPath(cubics: readonly { p0: Point; c1: Point; c2: Point; p1: Point
   return parts.join(" ");
 }
 
+/**
+ * Over a Colour Underlay every drawn line wears a white casing, all casings
+ * under all ink, so a dark line reads on a roof or on asphalt the way a road
+ * reads on a map. Paper-true like the PDF (print-shapes.ts), with a floor of
+ * 1.5 screen px each side so it still shows when zoomed out. Walls, Zones,
+ * library symbols and Dimensions keep their own treatment.
+ */
+function shapeCasingsSvg(sheet: Sheet, px: number, zoom: number): string {
+  return sheet.shapes
+    .filter((shape) => !isLayerHidden(sheet.layerStates, shape.layerId) && casedShape(shape))
+    .map((shape) => {
+      const ink = Math.max(shape.stroke.weightIn * px, screenFloor(zoom, 1.35));
+      const width = Math.max((shape.stroke.weightIn + 2 * PLAN_CASING_IN) * px, ink + screenFloor(zoom, 3));
+      const mark = svgForShape(shape, px, false, zoom, false).replace(/^<g class="shape-mark\s*" data-shape-id="[^"]*">/, "<g>");
+      return `<g class="plan-casing" style="--cw:${width}px">${mark}</g>`;
+    })
+    .join("");
+}
+
+function casedShape(shape: Shape): boolean {
+  const kind = shape.geom.kind;
+  return kind !== "wall" && kind !== "zone" && kind !== "symbol" && kind !== "dimension";
+}
+
 export function renderShapeLayerHtml(input: {
   sheet: Sheet;
   selection: PlotSelection;
@@ -696,6 +723,7 @@ export function renderShapeLayerHtml(input: {
   syncOpeningFocus([...selected]);
   syncGripState(single ? [...selected] : []);
   const scene = wallScene(input.sheet);
+  const casing = planNeedsCasing(input.sheet) ? shapeCasingsSvg(input.sheet, input.pxPerIn, zoom) : "";
   const marks = input.sheet.shapes
     .filter((shape) => !isLayerHidden(input.sheet.layerStates, shape.layerId))
     .map((shape) =>
@@ -705,7 +733,7 @@ export function renderShapeLayerHtml(input: {
         : svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, single),
     )
     .join("");
-  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${wallSceneBelowSvg(scene, input.pxPerIn)}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn)}</svg>`;
+  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${wallSceneBelowSvg(scene, input.pxPerIn)}${casing}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn)}</svg>`;
 }
 
 export function renderTextLayerHtml(input: {
@@ -725,7 +753,7 @@ export function renderTextLayerHtml(input: {
         return "";
       }
       const geom = shape.geom;
-      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}" data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px"><div class="shape-text-body">${escapeHtml(geom.text)}</div></div>`;
+      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}" data-bg="${textBackgroundOf(geom)}" data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px"><div class="shape-text-body">${escapeHtml(geom.text)}</div></div>`;
     })
     .join("");
   return `<div class="text-layer" data-text-layer>${boxes}</div>`;

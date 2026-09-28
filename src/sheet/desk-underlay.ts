@@ -205,6 +205,15 @@ function applyUnderlayPlacement(el: HTMLElement, underlay: Underlay): void {
  * the `#underlay-tone` filter; Colour drops it. Opacity mixes toward the white
  * paper under the Viewport, which the PDF matches with a white wash.
  */
+/** Faded or Colour and opacity onto the graphic already on the desk, if there is one. */
+export function syncUnderlayDisplay(sheet: Sheet): void {
+  const underlay = sheet.viewport.underlay;
+  const graphic = typeof document === "undefined" ? null : document.querySelector<HTMLElement>("[data-underlay]");
+  if (underlay && graphic) {
+    applyUnderlayDisplay(graphic, underlay);
+  }
+}
+
 export function applyUnderlayDisplay(el: HTMLElement, underlay: Underlay): void {
   const display = underlayDisplayOf(underlay);
   el.dataset.tone = display.tone;

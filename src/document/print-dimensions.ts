@@ -2,7 +2,8 @@ import { dimensionEndMarks, dimensionLayout, type DimensionGeom } from "./dimens
 import { formatDimensionLength } from "./dimension-format.ts";
 import type { Point } from "./geom.ts";
 import { isLayerHidden } from "./layers.ts";
-import { n, pageToPdf, pdfEscape, type PdfPageBuilder } from "./pdf-write.ts";
+import { n, pageToPdf, pdfEscape, rgb, type PdfPageBuilder } from "./pdf-write.ts";
+import { HALO_COLOR, haloWidthPt } from "./halo.ts";
 import { regularWidthIn } from "./print-text.ts";
 import { pageScaleOf } from "./scale.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
@@ -27,16 +28,23 @@ function rotatedText(page: PdfPageBuilder, input: { at: Point; deg: number; text
   const sin = Math.sin(rad);
   const start = { xIn: input.at.xIn - cos * (width / 2), yIn: input.at.yIn - sin * (width / 2) };
   const pt = pageToPdf(start.xIn, start.yIn);
+  const run = [`/F1 ${n(input.sizePt)} Tf`, "100 Tz", "0 0 Td", `(${pdfEscape(input.text)}) Tj`];
+  const white = rgb(HALO_COLOR);
   page.fillRgb(input.color);
   page.raw(
     [
       "q",
       `${n(cos)} ${n(-sin)} ${n(sin)} ${n(cos)} ${n(pt.x)} ${n(pt.y)} cm`,
+      // The white halo first (render mode 1, stroke only), then the ink.
+      `q ${n(white.r)} ${n(white.g)} ${n(white.b)} RG ${n(haloWidthPt(input.sizePt))} w 1 j`,
       "BT",
-      `/F1 ${n(input.sizePt)} Tf`,
-      "100 Tz",
-      "0 0 Td",
-      `(${pdfEscape(input.text)}) Tj`,
+      "1 Tr",
+      ...run,
+      "ET",
+      "Q",
+      "BT",
+      "0 Tr",
+      ...run,
       "ET",
       "Q",
     ].join("\n"),
