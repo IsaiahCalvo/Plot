@@ -157,7 +157,7 @@ describe("the dock", () => {
     setChromeState({ flyout: "g-shapes" });
     expect(renderToolBarHtml({ tool: "select", hasUnderlay: false })).toMatch(/aria-label="Shapes" >/);
     resetChromeState();
-    expect(readStyle("chrome")).toMatch(/\.dock-menu,\s*\.strip-menu \{\s*animation-name: plot-pop-up/);
+    expect(readStyle("chrome")).toMatch(/\.popover\.dock-menu,\s*\.popover\.strip-menu \{\s*animation-name: plot-pop-up/);
   });
 
   it("gives floor-plan upload real file inputs, and Calibrate, Group and Ungroup one bound address each", () => {

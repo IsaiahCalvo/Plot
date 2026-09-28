@@ -6,7 +6,6 @@ import { renderSaveStateHtml } from "./title-bar.ts";
 import { renderBottomStripHtml } from "./zoom-control.ts";
 import { phonePaneTabsHtml } from "./left-panel.ts";
 import { statusFacts } from "./contracts.ts";
-import { icon } from "./icons.ts";
 import { tipAttrs } from "./tooltip.ts";
 
 /**
@@ -52,6 +51,5 @@ export function renderContextRailHtml(input: RailInput): string {
         ${renderSelectionSectionHtml({ document: input.document, sheet, tool: input.tool })}
       </div>
       ${renderBottomStripHtml({ scaleLabel: scale, hasUnderlay: Boolean(sheet?.viewport.underlay) })}
-      <button type="button" class="phone-close" data-phone-stop="props" aria-label="Close Properties">${icon("x", 14)}</button>
     </aside>`;
 }

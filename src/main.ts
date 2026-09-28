@@ -3277,6 +3277,12 @@ function bindGlobalKeys(): void {
       render();
       return;
     }
+    // Esc puts a Schedule card away, as it closes every other floating card.
+    if (event.key === "Escape" && state.document?.scheduleView && !isTextEntryTarget(event.target)) {
+      event.preventDefault();
+      void closeSchedule();
+      return;
+    }
     // Leave viewport / title block even when the HUD stole keyboard focus from the desk
     // (phone-width clicks on Draw / More / sheet tools). Desk-local Escape alone is not enough.
     if (event.key === "Escape" && state.liveViewId) {

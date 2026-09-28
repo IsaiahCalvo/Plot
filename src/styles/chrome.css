@@ -762,7 +762,7 @@ button:disabled,
   color: var(--ink-faint);
 }
 
-.strip-menu {
+.popover.strip-menu {
   top: auto;
   bottom: calc(100% + var(--sp-15));
   left: auto;
@@ -890,11 +890,12 @@ button:disabled,
 }
 
 /* The group menu: 160 wide, above the caret, left-aligned to it. */
-.dock-menu {
+.popover.dock-menu {
   top: auto;
   bottom: calc(100% + 11px);
   left: 0;
-  width: 172px;
+  min-width: 160px;
+  width: max-content;
 }
 
 .phone-tools {
@@ -1253,8 +1254,8 @@ button:disabled,
   animation: plot-pop-down var(--dur-fade) var(--ease);
 }
 
-.dock-menu,
-.strip-menu {
+.popover.dock-menu,
+.popover.strip-menu {
   animation-name: plot-pop-up;
 }
 
@@ -1955,8 +1956,14 @@ button:disabled,
   box-shadow: var(--shadow-float);
 }
 
-.is-medium .schedule-dock,
-.is-narrow .schedule-dock {
+/* With the left panel open on a wide screen, the card centres on what is left. */
+.app:has(.desk-stack.is-wide.is-left-open) .schedule-dock {
+  left: calc((100vw + var(--w-rail-strip) + var(--w-left-rail) - var(--w-right-rail)) / 2);
+  width: min(792px, calc(100vw - var(--w-rail-strip) - var(--w-left-rail) - var(--w-right-rail) - var(--sp-4)));
+}
+
+.app:has(.desk-stack.is-medium) .schedule-dock,
+.app:has(.desk-stack.is-narrow) .schedule-dock {
   width: min(792px, calc(100vw - var(--w-rail-strip) - var(--w-right-rail) - var(--sp-4)));
 }
 
@@ -2268,7 +2275,7 @@ button:disabled,
   height: 44px;
 }
 
-.is-phone .schedule-dock {
+.app:has(.desk-stack.is-phone) .schedule-dock {
   top: var(--sp-2);
   left: var(--sp-2);
   right: var(--sp-2);
