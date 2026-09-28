@@ -756,6 +756,9 @@ function bind(): void {
       onSetShapeEnd: (id, end, point, policy) => {
         editShapes({ type: "setShapeEnd", sheetId: state.selectedSheetId!, shapeId: id, end, point }, policy);
       },
+      onEditVertex: (id, op, policy) => {
+        editShapes({ type: "editShapeVertex", sheetId: state.selectedSheetId!, shapeId: id, op }, policy);
+      },
       onDeleteShapes: () => {
         void deleteCurrentSelection();
       },
@@ -861,7 +864,7 @@ function bind(): void {
       liveViewId: state.liveViewId,
       onEnterSheetView: (viewId) => {
         state.liveViewId = viewId;
-        setStatus("View · wheel zooms the plan in the window · Esc leaves");
+        setStatus("View · pinch or Ctrl + wheel zooms the plan · click outside or Esc leaves");
         render();
       },
       onZoomSheetView: (viewId, zoom) => {

@@ -144,6 +144,7 @@ import {
 import type { ArcConstruction, Arrowheads, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "./shapes.ts";
 import type { Point as DrawPoint } from "./geom.ts";
 import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./resize.ts";
+import { editShapeVertexOn, type VertexOp } from "./vertex-edit.ts";
 import { applyWallEdit, drawWallsOn, drawZoneOn, refitZones, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
 import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.ts";
 import { apertureInches } from "./snap.ts";
@@ -404,6 +405,7 @@ export type PlotAction =
   | { readonly type: "filletLines"; readonly sheetId: string; readonly firstId: string; readonly secondId: string; readonly radiusIn: number }
   | { readonly type: "chamferLines"; readonly sheetId: string; readonly firstId: string; readonly secondId: string; readonly distanceIn: number }
   | { readonly type: "setShapeEnd"; readonly sheetId: string; readonly shapeId: string; readonly end: ShapeEnd; readonly point: DrawPoint }
+  | { readonly type: "editShapeVertex"; readonly sheetId: string; readonly shapeId: string; readonly op: VertexOp }
   | { readonly type: "setShapeStroke"; readonly sheetId: string; readonly shapeId: string; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads> }
   | { readonly type: "drawPen"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawFreehand"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
@@ -1740,6 +1742,10 @@ function applyActionCore(input: {
     case "rotateShape":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => rotateShapeOn(sheet, action.shapeId, action.deg, action.centre)),
+      }));
+    case "editShapeVertex":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => stretchJoinedWalls(sheet, editShapeVertexOn(sheet, action.shapeId, action.op), [action.shapeId])),
       }));
     case "setShapeEnd":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({

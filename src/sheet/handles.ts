@@ -1,5 +1,6 @@
 import { MIN_ZOOM } from "../document/drawing-geometry.ts";
 import type { Box, Shape } from "../document/shapes.ts";
+import { vertexMidpoints, vertexSpec } from "../document/vertex-edit.ts";
 
 /**
  * Every draggable handle in one place, as pure geometry.
@@ -84,9 +85,21 @@ export function rotateGrabUnits(zoom: number): number {
   return unitsFor(px, zoom);
 }
 
-export type HandleId = "tl" | "mt" | "tr" | "mr" | "br" | "mb" | "bl" | "ml" | "mtr" | "p1" | "p2" | "bend" | `v${number}`;
+export type HandleId = "tl" | "mt" | "tr" | "mr" | "br" | "mb" | "bl" | "ml" | "mtr" | "p1" | "p2" | "bend" | `v${number}` | `m${number}`;
 
-export type HandleShape = "square" | "endpoint" | "diamond" | "bar-h" | "bar-v" | "rotate";
+/** `vertex` is a grip on a vertex; `ghost` sits on a side's middle and adds one. */
+export type HandleShape = "square" | "endpoint" | "diamond" | "bar-h" | "bar-v" | "rotate" | "vertex" | "ghost";
+
+/** The index a `v3` or `m3` handle names, or null for any other handle. */
+export function gripIndex(id: string | null, prefix: "v" | "m"): number | null {
+  if (!id || id[0] !== prefix || !/^[vm][0-9]+$/.test(id)) {
+    return null;
+  }
+  return Number(id.slice(1));
+}
+
+/** Draw.io's ghost grip is smaller than a vertex grip, so the two read apart. */
+export const GHOST_PX = 6;
 
 export type Handle = {
   readonly id: HandleId;
@@ -169,13 +182,16 @@ export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; 
   return [...zones, ...corners];
 }
 
-/** Spec 5.3 -- the whole set for one Shape, in inches, ready to draw. */
-export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; vertexMode?: boolean }): Handle[] {
+/**
+ * Spec 5.3 -- the whole set for one Shape, in inches, ready to draw.
+ *
+ * A Shape made of points (polyline, polygon, Zone, Cloud, Callout tip,
+ * Dimension ends) shows a grip on every vertex and a ghost on every side that
+ * can take one (draw.io). `boxMode` swaps that for the box handles, Survey's
+ * double-click state. Line, Arrow and Wall keep their two ends and the bend.
+ */
+export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; boxMode?: boolean }): Handle[] {
   const geom = input.shape.geom;
-  // A Dimension is edited by its offset and its ties, not by a box.
-  if (geom.kind === "dimension") {
-    return [];
-  }
   if (geom.kind === "line" || geom.kind === "arrow") {
     const mid = geom.mid ?? { xIn: (geom.a.xIn + geom.b.xIn) / 2, yIn: (geom.a.yIn + geom.b.yIn) / 2 };
     return [
@@ -191,13 +207,23 @@ export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; v
       { id: "p2", shape: "endpoint", xIn: geom.b.xIn, yIn: geom.b.yIn },
     ];
   }
-  if (input.vertexMode === true && geom.kind === "polyline") {
-    return geom.points.map((point, index) => ({
+  const spec = vertexSpec(geom);
+  // A Dimension has no box to scale: its ends are the only grips it has.
+  if (spec && (input.boxMode !== true || geom.kind === "dimension")) {
+    const grips: Handle[] = spec.points.map((point, index) => ({
       id: `v${index}` as HandleId,
-      shape: "diamond" as HandleShape,
+      shape: "vertex" as HandleShape,
       xIn: point.xIn,
       yIn: point.yIn,
     }));
+    const ghosts: Handle[] = vertexMidpoints(spec).map((mid) => ({
+      id: `m${mid.after}` as HandleId,
+      shape: "ghost" as HandleShape,
+      xIn: mid.point.xIn,
+      yIn: mid.point.yIn,
+    }));
+    // Ghosts first, so a vertex grip paints on top and wins where they meet.
+    return [...ghosts, ...grips];
   }
   // A Cloud keeps every handle: losing an axis on a revision cloud is a bug.
   return boxHandles({ box: input.box, zoom: input.zoom, alwaysAll: geom.kind === "cloud" });

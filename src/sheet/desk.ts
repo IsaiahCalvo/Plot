@@ -2,6 +2,7 @@ import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, PlotSelection, ScalePoint, Sheet } from "../document/model.ts";
 import type { ArcConstruction, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
+import type { VertexOp } from "../document/vertex-edit.ts";
 import {
   PX_PER_IN,
   centerScroll,
@@ -10,13 +11,13 @@ import {
   cursorReadout,
   fitWidthZoom,
   fitZoom,
-  nextWheelZoom,
   overscrollMargin,
   revealScroll,
   scrollToKeepContentPoint,
   stepZoom,
 } from "./camera.ts";
 import { bindScrollbars, type ScrollbarHandle } from "./scrollbars.ts";
+import { createWheelRegimeLock, wheelIntent } from "./wheel.ts";
 import { CHROME_SURFACES } from "../shell/layout.ts";
 import {
   camera as cameraStore,
@@ -39,7 +40,6 @@ import {
   IDENTITY_VIEWPORT_CAM,
   clampViewportZoom,
   clientToViewportWorldInches,
-  nextViewportWheelZoom,
   panViewport,
   viewportWorldTransform,
   zoomViewportAbout,
@@ -412,6 +412,7 @@ export function bindDesk(input: {
   onResizeShape?: (id: string, box: Box, policy: EditPolicy) => void;
   onRotateShape?: (id: string, deg: number, policy: EditPolicy) => void;
   onSetShapeEnd?: (id: string, end: ShapeEnd, point: ScalePoint, policy: EditPolicy) => void;
+  onEditVertex?: (id: string, op: VertexOp, policy: EditPolicy) => void;
   onDeleteShapes?: (ids: readonly string[]) => void;
   onEditStart?: () => void;
   onEditCancel?: () => void;
@@ -467,6 +468,9 @@ export function bindDesk(input: {
   }
 
   let camera = cameraFor(sheet.id);
+  // Viewport mode freezes the sheet camera: the graphite stops scrolling
+  // natively under a finger, and every pan moves the plan instead.
+  desk.classList.toggle("is-plan-camera", input.focus === "viewport");
   let vpCam = viewportCamFor(sheet.id);
   const railMount = input.root.querySelector<HTMLElement>("[data-scroll-rails]");
   const deskSpace = desk.querySelector<HTMLElement>(".desk-space");
@@ -941,36 +945,53 @@ export function bindDesk(input: {
     observer.observe(desk);
   }
 
+  // One wheel rule everywhere, as in Survey (docs/research/survey-interaction-model.md):
+  // a plain wheel or a two-finger scroll pans, a pinch or Ctrl/Cmd + wheel zooms
+  // about the cursor. Inside or outside the Viewport frame, in any mode. Only
+  // which camera moves changes: Viewport mode freezes the sheet and moves the plan.
+  const wheelRegime = createWheelRegimeLock();
   desk.addEventListener(
     "wheel",
     (event) => {
+      const regime = event.ctrlKey || event.metaKey ? wheelRegime(event, desk.clientHeight) : undefined;
+      const intent = wheelIntent(event, desk.clientHeight, regime);
       if (input.focus === "viewport") {
         event.preventDefault();
-        zoomPlanAbout(nextViewportWheelZoom(vpCam.zoom, event.deltaY), event);
+        if (intent.kind === "zoom") {
+          zoomPlanAbout(vpCam.zoom * intent.factor, event);
+          return;
+        }
+        const perIn = PX_PER_IN * camera.zoom;
+        vpCam = panViewport(vpCam, -intent.dxPx / perIn, -intent.dyPx / perIn);
+        applyViewportWorld();
+        publish();
         return;
       }
-      if (!event.ctrlKey && !event.metaKey) {
-        // Plain wheel scrolls, as in Visio and Revu. Native, so Shift+wheel and
-        // trackpad horizontal come free. §7.5, AUDIT SC-6.
+      if (intent.kind === "pan") {
+        // The sheet camera is the desk's own scroller, so a pan is native: the
+        // browser scrolls both axes, Shift+wheel goes sideways. §7.5, AUDIT SC-6.
         flash();
         return;
       }
       event.preventDefault();
-      zoomAbout(nextWheelZoom(camera.zoom, event.deltaY), event);
+      zoomAbout(camera.zoom * intent.factor, event);
     },
     { passive: false },
   );
 
   // §7.5 — pinch zooms about the pinch centre.
   const pinch = new Map<number, { x: number; y: number }>();
-  let pinchStart: { gap: number; zoom: number } | null = null;
+  let pinchStart: { gap: number; zoom: number; centre: { x: number; y: number } } | null = null;
   desk.addEventListener("pointerdown", (event) => {
     if (event.pointerType !== "touch") {
       return;
     }
     pinch.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pinch.size === 2) {
-      pinchStart = { gap: pinchGap(pinch), zoom: input.focus === "viewport" ? vpCam.zoom : camera.zoom };
+      // A second finger turns a one-finger pan into a pinch, as in Survey.
+      panning = false;
+      panningPlan = false;
+      pinchStart = { gap: pinchGap(pinch), zoom: input.focus === "viewport" ? vpCam.zoom : camera.zoom, centre: pinchCentre(pinch) };
     }
   });
   desk.addEventListener("pointermove", (event) => {
@@ -984,6 +1005,22 @@ export function bindDesk(input: {
     event.preventDefault();
     const centre = pinchCentre(pinch);
     zoomAbout((pinchGap(pinch) / pinchStart.gap) * pinchStart.zoom, { clientX: centre.x, clientY: centre.y });
+    // Two fingers that travel together pan with the zoom.
+    const dx = centre.x - pinchStart.centre.x;
+    const dy = centre.y - pinchStart.centre.y;
+    pinchStart = { ...pinchStart, centre };
+    if (input.focus === "viewport") {
+      const perIn = PX_PER_IN * camera.zoom;
+      vpCam = panViewport(vpCam, dx / perIn, dy / perIn);
+      applyViewportWorld();
+      publish();
+    } else {
+      desk.scrollLeft -= dx;
+      desk.scrollTop -= dy;
+      camera = { ...camera, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop };
+      rememberCamera(sheet.id, camera);
+      publish();
+    }
   });
   const endPinch = (event: PointerEvent): void => {
     pinch.delete(event.pointerId);
@@ -1015,14 +1052,26 @@ export function bindDesk(input: {
     statusFacts.set({ ...statusFacts.get(), cursor: null });
   });
 
+  /** A finger that has already lifted cannot be captured; the pan still runs. */
+  const capturePan = (pointerId: number): void => {
+    try {
+      desk.setPointerCapture(pointerId);
+    } catch {
+      // InvalidStateError: the pointer is no longer active.
+    }
+  };
+
   const startPan = (event: PointerEvent): void => {
+    if (event.pointerType === "touch" && pinch.size >= 2) {
+      return;
+    }
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) {
       return;
     }
     if (
       event.target instanceof Element &&
       event.target.closest(
-        `[data-underlay], [data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-sheet-table], [data-marker-id], [data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .canvas-menu, [data-viewport-empty], .viewport-file-btn, ${CHROME_SURFACES}`,
+        `${event.pointerType === "touch" ? "" : "[data-underlay], "}[data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-sheet-table], [data-marker-id], [data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .canvas-menu, [data-viewport-empty], .viewport-file-btn, ${CHROME_SURFACES}`,
       )
     ) {
       return;
@@ -1034,16 +1083,15 @@ export function bindDesk(input: {
     if (!allow) {
       return;
     }
-    const overViewport =
-      event.target instanceof Element &&
-      (Boolean(event.target.closest("[data-viewport]")) || clickHitsViewport(desk, event.clientX, event.clientY));
     panX = event.clientX;
     panY = event.clientY;
-    if (input.focus === "viewport" && overViewport) {
+    // Viewport mode freezes the sheet: a drag-pan anywhere moves the plan, the
+    // same camera the wheel moves in this mode.
+    if (input.focus === "viewport") {
       panningPlan = true;
       panPlan = vpCam;
       desk.classList.add("is-panning");
-      desk.setPointerCapture(event.pointerId);
+      capturePan(event.pointerId);
       event.preventDefault();
       return;
     }
@@ -1051,7 +1099,7 @@ export function bindDesk(input: {
     panScrollX = desk.scrollLeft;
     panScrollY = desk.scrollTop;
     desk.classList.add("is-panning");
-    desk.setPointerCapture(event.pointerId);
+    capturePan(event.pointerId);
     event.preventDefault();
   };
 
@@ -1085,6 +1133,60 @@ export function bindDesk(input: {
   };
   desk.addEventListener("pointerup", endPan);
   desk.addEventListener("pointercancel", endPan);
+
+  // Survey ends an edit on a click on empty space outside what is being edited
+  // (SVGAnnotationLayer `onRequestExitEdit`). Viewport mode does the same: a
+  // click on the paper or the desk outside the frame leaves, beside Done and Esc.
+  // A click, not a press: a drag that starts inside and ends outside, a pan and a
+  // pinch all travel, and none of them leave. Title block mode has the same rule
+  // in title-block-fields.ts, where its fields commit first.
+  let leavePress: { id: number; x: number; y: number } | null = null;
+  const insideFrame = (clientX: number, clientY: number): boolean => clickHitsViewport(desk, clientX, clientY);
+  desk.addEventListener(
+    "pointerdown",
+    (event) => {
+      leavePress = null;
+      // A second finger is a pinch, never a click.
+      if (event.pointerType === "touch" && pinch.size >= 1) {
+        return;
+      }
+      if (input.focus !== "viewport" || event.button !== 0 || spaceHeld || !(event.target instanceof Element)) {
+        return;
+      }
+      if (event.target.closest(`.tool-menu, .calibrate-form, .canvas-menu, .schedule-dock, [data-scroll-rails], .scroll-thumb, ${CHROME_SURFACES}`)) {
+        return;
+      }
+      if (insideFrame(event.clientX, event.clientY) || event.target.closest("[data-viewport]")) {
+        return;
+      }
+      if (currentDrawSession() || calibrate.session || calibrateSession || input.pendingBlockId || input.pendingMarkerNoteId) {
+        return;
+      }
+      leavePress = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    },
+    true,
+  );
+  desk.addEventListener(
+    "pointerup",
+    (event) => {
+      const press = leavePress;
+      leavePress = null;
+      if (!press || press.id !== event.pointerId || input.focus !== "viewport") {
+        return;
+      }
+      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > 5 || insideFrame(event.clientX, event.clientY)) {
+        return;
+      }
+      if (pinch.size > 1) {
+        return;
+      }
+      input.onFocus("sheet");
+    },
+    true,
+  );
+  desk.addEventListener("pointercancel", () => {
+    leavePress = null;
+  }, true);
 
   // Capture phase so draw/select tools cannot eat the double-click that enters a mode.
   desk.addEventListener(
@@ -1308,6 +1410,7 @@ export function bindDesk(input: {
         onResizeShape: input.onResizeShape,
         onRotateShape: input.onRotateShape,
         onSetShapeEnd: input.onSetShapeEnd,
+        onEditVertex: input.onEditVertex,
         onBendShape: (id, mid, policy) => input.onBendShape?.(id, mid, policy),
         onDeleteShapes: input.onDeleteShapes,
         onEditStart: input.onEditStart,

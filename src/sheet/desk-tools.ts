@@ -11,9 +11,13 @@ import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import { expandGroups, pickByMarquee, selectionItems, togglePick } from "../document/select.ts";
 import { deviceBox, shapeBox, type Box, type Shape, type ShapeEnd } from "../document/shapes.ts";
 import { alignGuides, guidesSvg, type GuideLine } from "./smart-guides.ts";
-import { resizedBox } from "./handle-drag.ts";
+import { cornerOf, resizedBox } from "./handle-drag.ts";
 import { grabForPress, interiorShapeUnderPointer } from "./hit.ts";
-import type { HandleId } from "./handles.ts";
+import { gripIndex, type HandleId } from "./handles.ts";
+import { pressCount } from "./press-count.ts";
+import { boxPad, grabOffset, gripCursor, unpadBox } from "./grip-drag.ts";
+import { pickVertex, pickedVertex, toggleBoxMode } from "./grip-state.ts";
+import { vertexAnchor, vertexSpec, type VertexOp } from "../document/vertex-edit.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScalePoint, Sheet } from "../document/model.ts";
 import type { ArcConstruction, CircleConstruction, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
@@ -660,6 +664,11 @@ export function bindUnderlay(input: {
     if (!(event.target instanceof Element) || !event.target.closest("[data-underlay]")) {
       return;
     }
+    // A finger on the plan pans it, as in Survey. Nudging the Underlay by touch
+    // moved the architect's drawing every time he tried to look around.
+    if (isTouchPress(event)) {
+      return;
+    }
     const graphic = placed();
     if (!graphic) {
       return;
@@ -1006,11 +1015,22 @@ type EditDrag =
       box: Box | null;
       targets: Box[];
     }
-  | { kind: "resize"; id: string; handle: HandleId; box: Box }
+  | { kind: "resize"; id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; press: ScalePoint; moved: boolean }
   | { kind: "rotate"; id: string; centre: ScalePoint; from: number }
-  | { kind: "endpoint"; id: string; end: ShapeEnd }
+  | { kind: "endpoint"; id: string; end: ShapeEnd; grab: ScalePoint; anchor: ScalePoint; press: ScalePoint; moved: boolean }
+  | {
+      /** A vertex grip, or a ghost grip that has just added one (draw.io). */
+      kind: "vertex";
+      id: string;
+      index: number;
+      grab: ScalePoint;
+      anchor: ScalePoint | null;
+      press: ScalePoint;
+      moved: boolean;
+      inserted: boolean;
+    }
   | { kind: "bend"; id: string }
-  | { kind: "marquee"; start: ScalePoint; live: boolean; shiftKey: boolean; altKey: boolean };
+  | { kind: "marquee"; start: ScalePoint; live: boolean; shiftKey: boolean; altKey: boolean; tap?: { x: number; y: number } };
 
 /**
  * Selection and editing: move, resize, rotate, endpoint drag, bend, marquee and
@@ -1034,6 +1054,7 @@ export function bindShapeEditing(input: {
   onRotateShape?: (id: string, deg: number, policy: EditPolicy) => void;
   onSetShapeEnd?: (id: string, end: ShapeEnd, point: ScalePoint, policy: EditPolicy) => void;
   onBendShape?: (id: string, mid: ScalePoint | null, policy: EditPolicy) => void;
+  onEditVertex?: (id: string, op: VertexOp, policy: EditPolicy) => void;
   onDeleteShapes?: (ids: readonly string[]) => void;
   /**
    * Spec 5.4 gives `Esc` an in-flight marquee to cancel, and a drag deserves the
@@ -1095,6 +1116,106 @@ export function bindShapeEditing(input: {
     kind === "marquee" || kind === "move" || kind === "rotate" ? pointFrom(event) : snapped(event);
 
   const shapeOf = (id: string) => input.sheet.shapes.find((shape) => shape.id === id) ?? null;
+
+  /** A grip's point for this frame: offset held, self left out of snap, Shift at 15 degrees. */
+  const gripPoint = (state: { id: string; grab: ScalePoint; anchor: ScalePoint | null }, event: PointerEvent): ScalePoint =>
+    gripCursor({
+      raw: pointFrom(event),
+      grab: state.grab,
+      shapeId: state.id,
+      anchor: state.anchor,
+      shiftKey: event.shiftKey,
+      sheet: input.sheet,
+      devices,
+      zoom: screenScale(),
+    });
+
+  /** The box a resize frame asks for: the padded box resized, the pad taken back off. */
+  const resizeTarget = (state: { id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number } }, event: PointerEvent): Box => {
+    const pointer = gripCursor({
+      raw: pointFrom(event),
+      grab: state.grab,
+      shapeId: state.id,
+      anchor: null,
+      shiftKey: false,
+      sheet: input.sheet,
+      devices,
+      zoom: screenScale(),
+      axis: false,
+    });
+    // A circle or an arc cannot stretch, so its box always scales both ways
+    // alike; otherwise the fitted circle slid off the corner it was anchored on.
+    const kind = shapeOf(state.id)?.geom.kind;
+    const round = kind === "circle" || kind === "arc";
+    return unpadBox(resizedBox({ handle: state.handle, box: state.box, pointer, shiftKey: event.shiftKey || round }), state.pad);
+  };
+
+  /** Paint the picked grip without a repaint: the next repaint reads grip-state. */
+  const markPicked = (id: string, index: number | null): void => {
+    input.viewport.querySelectorAll(".handle-vertex.is-picked").forEach((node) => node.classList.remove("is-picked"));
+    if (index !== null) {
+      input.viewport
+        .querySelector(`.handle-vertex[data-handle="v${index}"][data-handle-shape="${CSS.escape(id)}"]`)
+        ?.classList.add("is-picked");
+    }
+  };
+
+  /** Draw.io: Alt-click, a double-click or Delete on a grip takes that vertex away. */
+  const removeVertex = (id: string, index: number): void => {
+    const shape = shapeOf(id);
+    const spec = shape ? vertexSpec(shape.geom) : null;
+    pickVertex(null);
+    if (!spec || spec.points.length <= spec.min) {
+      return;
+    }
+    input.onEditVertex?.(id, { op: "remove", index }, "normal");
+  };
+
+  /** A press on a vertex or ghost grip. True when it took the press. */
+  const pressGrip = (event: PointerEvent, id: string, which: string, point: ScalePoint): boolean => {
+    const shape = shapeOf(id);
+    const spec = shape ? vertexSpec(shape.geom) : null;
+    if (!shape || !spec || isLayerLocked(input.sheet.layerStates, shape.layerId)) {
+      return false;
+    }
+    const vertex = gripIndex(which, "v");
+    const ghost = gripIndex(which, "m");
+    if (vertex !== null && spec.points[vertex]) {
+      if (event.altKey || pressCount(event) >= 2) {
+        removeVertex(id, vertex);
+        return true;
+      }
+      pickVertex({ shapeId: id, index: vertex });
+      markPicked(id, vertex);
+      drag = {
+        kind: "vertex",
+        id,
+        index: vertex,
+        grab: grabOffset(spec.points[vertex]!, point),
+        anchor: vertexAnchor(spec, vertex),
+        press: point,
+        moved: false,
+        inserted: false,
+      };
+    } else if (ghost !== null && spec.canInsert && spec.points[ghost]) {
+      const a = spec.points[ghost]!;
+      const b = spec.points[(ghost + 1) % spec.points.length]!;
+      const mid = { xIn: (a.xIn + b.xIn) / 2, yIn: (a.yIn + b.yIn) / 2 };
+      input.onEditStart?.();
+      input.onEditVertex?.(id, { op: "insert", after: ghost, point: mid }, "skip");
+      pickVertex({ shapeId: id, index: ghost + 1 });
+      drag = { kind: "vertex", id, index: ghost + 1, grab: grabOffset(mid, point), anchor: a, press: point, moved: false, inserted: true };
+      pointerId = event.pointerId;
+      attach();
+      return true;
+    } else {
+      return false;
+    }
+    pointerId = event.pointerId;
+    input.onEditStart?.();
+    attach();
+    return true;
+  };
 
   /** Screen px per overlay user unit: the sheet camera times the plan camera. */
   const screenScale = (): number => {
@@ -1173,6 +1294,9 @@ export function bindShapeEditing(input: {
     }
     const point = pointFor(drag.kind, event);
     if (drag.kind === "marquee") {
+      if (drag.tap) {
+        return;
+      }
       if (!drag.live && !movedFarEnough(input.zoom(), drag.start, point, MARQUEE_DRAG_PX)) {
         return;
       }
@@ -1204,7 +1328,19 @@ export function bindShapeEditing(input: {
       return;
     }
     if (drag.kind === "resize") {
-      input.onResizeShape?.(drag.id, resizedBox({ handle: drag.handle, box: drag.box, pointer: point, shiftKey: event.shiftKey }), "skip");
+      if (!drag.moved && !movedFarEnough(input.zoom(), drag.press, pointFrom(event))) {
+        return;
+      }
+      drag.moved = true;
+      input.onResizeShape?.(drag.id, resizeTarget(drag, event), "skip");
+      return;
+    }
+    if (drag.kind === "vertex") {
+      if (!drag.moved && !movedFarEnough(input.zoom(), drag.press, pointFrom(event))) {
+        return;
+      }
+      drag.moved = true;
+      input.onEditVertex?.(drag.id, { op: "move", index: drag.index, point: gripPoint(drag, event) }, "skip");
       return;
     }
     if (drag.kind === "rotate") {
@@ -1213,7 +1349,11 @@ export function bindShapeEditing(input: {
       return;
     }
     if (drag.kind === "endpoint") {
-      input.onSetShapeEnd?.(drag.id, drag.end, point, "skip");
+      if (!drag.moved && !movedFarEnough(input.zoom(), drag.press, pointFrom(event))) {
+        return;
+      }
+      drag.moved = true;
+      input.onSetShapeEnd?.(drag.id, drag.end, gripPoint(drag, event), "skip");
       return;
     }
     input.onBendShape?.(drag.id, point, "skip");
@@ -1238,6 +1378,9 @@ export function bindShapeEditing(input: {
     const point = pointFor(state.kind, event);
     if (state.kind === "marquee") {
       paintMarquee(state.start, null);
+      if (state.tap && Math.hypot(event.clientX - state.tap.x, event.clientY - state.tap.y) > 10) {
+        return;
+      }
       if (!state.live) {
         // A press on bare paper clears the selection, but only if there was one.
         // Reporting an empty selection as a change repaints the desk on every
@@ -1269,7 +1412,19 @@ export function bindShapeEditing(input: {
       return;
     }
     if (state.kind === "resize") {
-      input.onResizeShape?.(state.id, resizedBox({ handle: state.handle, box: state.box, pointer: point, shiftKey: event.shiftKey }), "normal");
+      if (state.moved) {
+        input.onResizeShape?.(state.id, resizeTarget(state, event), "normal");
+      }
+      return;
+    }
+    if (state.kind === "vertex") {
+      // One edit, one undo step: the release writes the last frame as `normal`.
+      // A ghost clicked without a drag still adds its vertex, as in draw.io.
+      if (state.moved) {
+        input.onEditVertex?.(state.id, { op: "move", index: state.index, point: gripPoint(state, event) }, "normal");
+      } else if (state.inserted) {
+        input.onEditVertex?.(state.id, { op: "move", index: state.index, point: { xIn: state.press.xIn + state.grab.xIn, yIn: state.press.yIn + state.grab.yIn } }, "normal");
+      }
       return;
     }
     if (state.kind === "rotate") {
@@ -1277,7 +1432,9 @@ export function bindShapeEditing(input: {
       return;
     }
     if (state.kind === "endpoint") {
-      input.onSetShapeEnd?.(state.id, state.end, point, "normal");
+      if (state.moved) {
+        input.onSetShapeEnd?.(state.id, state.end, gripPoint(state, event), "normal");
+      }
       return;
     }
     const shape = shapeOf(state.id);
@@ -1342,12 +1499,17 @@ export function bindShapeEditing(input: {
     if (handle instanceof Element) {
       const id = handle.getAttribute("data-handle-shape");
       const which = handle.getAttribute("data-handle") as HandleId | null;
+      if (id && which && (gripIndex(which, "v") !== null || gripIndex(which, "m") !== null) && pressGrip(event, id, which, point)) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       const shape = id ? shapeOf(id) : null;
       // A press inside the body is a move even when the rotate handle is over it.
       // `grabForPress` owns that rule and says why.
       const grab = shape ? grabForPress({ handle: which, box: shapeBox(shape), point }) : "handle";
       if (id && which && shape && grab === "handle" && !isLayerLocked(input.sheet.layerStates, shape.layerId)) {
-        drag = dragForHandle(which, id, shapeBox(shape), point);
+        drag = dragForHandle(which, shape, point);
         pointerId = event.pointerId;
         input.onEditStart?.();
         attach();
@@ -1366,6 +1528,19 @@ export function bindShapeEditing(input: {
     if (bodyId) {
       const shape = shapeOf(bodyId);
       const already = selected().some((item) => item.kind === "shape" && item.id === bodyId);
+      pickVertex(null);
+      // Survey: a double-click on a picked polyline, polygon, Zone, Cloud or
+      // Callout swaps its vertex grips for the box that scales and turns it,
+      // and a second double-click swaps back. One set at a time, so they never
+      // fight for a press.
+      const kind = shape?.geom.kind;
+      if (pressCount(event) >= 2 && already && shape && vertexSpec(shape.geom) && kind !== "line" && kind !== "arrow" && kind !== "wall" && kind !== "dimension") {
+        toggleBoxMode(bodyId);
+        input.onSelectItems?.(selected());
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       const next = event.shiftKey ? togglePick(selected(), { kind: "shape", id: bodyId }) : already ? selected() : [{ kind: "shape" as const, id: bodyId }];
       // The drag is armed before the selection is reported, because reporting it
       // repaints the desk, and whoever repaints has to know a pointer is already
@@ -1399,33 +1574,47 @@ export function bindShapeEditing(input: {
       event.stopPropagation();
       return;
     }
-    if (target?.closest("[data-device-id], [data-marker-id], [data-underlay], [data-viewport-empty], .viewport-tools, .sheet-tools, .notes-frame")) {
+    if (target?.closest("[data-device-id], [data-marker-id], [data-viewport-empty], .viewport-tools, .sheet-tools, .notes-frame")) {
       return;
     }
+    // The Underlay is the paper under the work: a drag on it still nudges it
+    // (bindUnderlay), but a click on it is a click on empty paper and clears the
+    // pick, as it does in Survey and Rayon. It used to keep the Shape picked.
+    const onUnderlay = Boolean(target?.closest("[data-underlay]"));
     // The second click of a double-click is how he enters Viewport mode. A
     // marquee here would eat that gesture.
-    if (event.detail >= 2) {
+    if (pressCount(event) >= 2) {
       return;
     }
-    drag = { kind: "marquee", start: point, live: false, shiftKey: event.shiftKey, altKey: event.altKey };
+    pickVertex(null);
+    // A finger on bare paper pans (Survey); the marquee is the mouse's. A tap
+    // that does not travel still clears the pick, as a click does.
+    const tap = event.pointerType === "touch" || onUnderlay ? { x: event.clientX, y: event.clientY } : undefined;
+    drag = { kind: "marquee", start: point, live: false, shiftKey: event.shiftKey, altKey: event.altKey, tap };
     pointerId = event.pointerId;
     attach();
   };
 
-  const dragForHandle = (which: HandleId, id: string, box: Box, press: ScalePoint): EditDrag => {
+  const dragForHandle = (which: HandleId, shape: Shape, press: ScalePoint): EditDrag => {
+    const id = shape.id;
+    const box = shapeBox(shape);
     if (which === "mtr") {
       // The turn zones sit off every corner, so the turn is measured from where
       // the press landed, not from a fixed arm above the top edge.
       const centre = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 };
       return { kind: "rotate", id, centre, from: rotationDeg(centre, press) };
     }
-    if (which === "p1" || which === "p2") {
-      return { kind: "endpoint", id, end: which === "p1" ? "a" : "b" };
+    if ((which === "p1" || which === "p2") && "a" in shape.geom && "b" in shape.geom) {
+      const geom = shape.geom as { a: ScalePoint; b: ScalePoint };
+      const end = which === "p1" ? geom.a : geom.b;
+      const other = which === "p1" ? geom.b : geom.a;
+      return { kind: "endpoint", id, end: which === "p1" ? "a" : "b", grab: grabOffset(end, press), anchor: other, press, moved: false };
     }
     if (which === "bend") {
       return { kind: "bend", id };
     }
-    return { kind: "resize", id, handle: which, box };
+    const corner = cornerOf(which, box);
+    return { kind: "resize", id, handle: which, box, grab: grabOffset(corner, press), pad: boxPad(shape), press, moved: false };
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
@@ -1445,6 +1634,13 @@ export function bindShapeEditing(input: {
     if (delta) {
       event.preventDefault();
       input.onMoveShapes?.(ids, delta.dxIn, delta.dyIn, "normal");
+      return;
+    }
+    const picked = pickedVertex();
+    if ((event.key === "Delete" || event.key === "Backspace") && picked && ids.length === 1 && ids[0] === picked.shapeId) {
+      event.preventDefault();
+      event.stopPropagation();
+      removeVertex(picked.shapeId, picked.index);
       return;
     }
     if (event.key === "Delete" || event.key === "Backspace") {

@@ -46,6 +46,11 @@
   outline: none;
 }
 
+/* Viewport mode: one camera moves, the plan's, so the graphite takes no native pan. */
+.desk.is-plan-camera {
+  touch-action: none;
+}
+
 /* §7.1 — suppress the native paint, keep the native scroll. Scoped to the desk:
    a list is still right to give a native bar. */
 .desk {

@@ -127,7 +127,7 @@ export function shapePrintPaths(shape: Shape): PrintPath[] {
       });
     }
   } else if (geom.kind === "cloud") {
-    out.push(polyPath(cloudOutline(geom.a, geom.b), true));
+    out.push(polyPath(cloudOutline(geom.a, geom.b, geom.points), true));
   } else if (geom.kind === "text" || geom.kind === "callout") {
     const { origin: o, widthIn: w, heightIn: h } = geom;
     if (geom.kind === "callout") {

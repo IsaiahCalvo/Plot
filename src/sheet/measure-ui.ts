@@ -25,7 +25,7 @@ export function closedOutline(shape: Shape): Point[] | null {
     return [...geom.points];
   }
   if (geom.kind === "cloud") {
-    return cloudOutline(geom.a, geom.b);
+    return cloudOutline(geom.a, geom.b, geom.points);
   }
   if (geom.kind === "circle") {
     return Array.from({ length: 96 }, (_, i) => {
