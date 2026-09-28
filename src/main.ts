@@ -1543,6 +1543,8 @@ async function openSchedule(kind: OpenScheduleKind): Promise<void> {
   if (!state.document) {
     return;
   }
+  // On a phone the card takes the screen; the drawer it was opened from steps down.
+  closePhoneDrawer();
   try {
     state.document = applyTracked({
       document: state.document,
