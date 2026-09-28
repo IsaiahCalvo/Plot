@@ -35,6 +35,13 @@ import {
 import { validatePlotName } from "./names.ts";
 import { drawShapes } from "./print-shapes.ts";
 import { drawDevices } from "./print-devices.ts";
+import {
+  attachPdfUnderlays,
+  drawPdfUnderlay,
+  loadPdfUnderlay,
+  type PdfUnderlaySource,
+  type PdfUnderlayUse,
+} from "./print-underlay-pdf.ts";
 
 export type PrintScope =
   | { readonly kind: "all" }
@@ -139,7 +146,7 @@ function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sh
 const UNDERLAY_GREY = [0x7b, 0x82, 0x90].map((value) => value / 255);
 export const UNDERLAY_GREY_DECODE: readonly number[] = UNDERLAY_GREY.flatMap((grey) => [1 - 0.55 * (1 - grey), 1]);
 
-function drawUnderlay(page: PdfPageBuilder, sheet: Sheet): void {
+function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlaySource | null): PdfUnderlayUse | null {
   const underlay = sheet.viewport.underlay;
   if (!underlay || isLayerHidden(sheet.layerStates, underlay.layerId)) {
     page.textIn({
@@ -149,12 +156,15 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet): void {
       sizePt: 16,
       color: "#8a8f96",
     });
-    return;
+    return null;
   }
   const place = underlay.placement;
   const view = viewportBoxInches(sheet);
   const xIn = view.x + place.xIn;
   const yIn = view.y + place.yIn;
+  if (underlay.source.kind === "pdf" && pdfSource) {
+    return drawPdfUnderlay(page, pdfSource, view, { x: xIn, y: yIn, w: place.widthIn, h: place.heightIn });
+  }
   if (underlay.source.kind === "image") {
     try {
       const raw = decodeUnderlayBytes(underlay.source.bytesBase64);
@@ -171,7 +181,7 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet): void {
           filter: image.filter,
           decode: UNDERLAY_GREY_DECODE,
         });
-        return;
+        return null;
       }
     } catch {
       // Fall through to the labeled Underlay box.
@@ -193,6 +203,7 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet): void {
     sizePt: 11,
     color: "#16324f",
   });
+  return null;
 }
 
 function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet: Sheet, style: PatchingTableStyle): void {
@@ -278,26 +289,54 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
   // page carries the table and the title block, nothing about how it was made.
 }
 
-function renderSheetPage(document: PrintDocument, sheet: Sheet): ReturnType<PdfPageBuilder["build"]> {
+type BuiltSheetPage = { readonly page: ReturnType<PdfPageBuilder["build"]>; readonly use: PdfUnderlayUse | null };
+
+function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUnderlaySource | null): BuiltSheetPage {
   const page = new PdfPageBuilder();
+  let use: PdfUnderlayUse | null = null;
   drawTitleBlock(page, document, sheet);
   if (isPatchingSheet(sheet)) {
     drawPatchingTable(page, document, sheet, document.patchingTableStyle);
     drawShapes(page, sheet);
   } else {
-    drawUnderlay(page, sheet);
+    use = drawUnderlay(page, sheet, pdfSource);
     drawShapes(page, sheet, "strokes");
     drawDevices(page, document, sheet);
     drawShapes(page, sheet, "text");
     drawMarkers(page, sheet);
     drawNotesFrame(page, sheet);
   }
-  return page.build();
+  return { page: page.build(), use };
 }
 
-export function renderIssuePdf(document: PrintDocument, scope?: PrintScope): Uint8Array {
+/** Loads each printed PDF Underlay once; a file that will not load stays null. */
+async function loadPdfUnderlays(sheets: readonly Sheet[]): Promise<Map<string, PdfUnderlaySource | null>> {
+  const byBytes = new Map<string, Promise<PdfUnderlaySource | null>>();
+  const out = new Map<string, PdfUnderlaySource | null>();
+  for (const sheet of sheets) {
+    const underlay = sheet.viewport.underlay;
+    if (!underlay || underlay.source.kind !== "pdf" || isPatchingSheet(sheet) || isLayerHidden(sheet.layerStates, underlay.layerId)) {
+      continue;
+    }
+    const key = `${underlay.source.page}:${underlay.source.bytesBase64}`;
+    if (!byBytes.has(key)) {
+      byBytes.set(key, loadPdfUnderlay(underlay));
+    }
+    out.set(sheet.id, await byBytes.get(key)!);
+  }
+  return out;
+}
+
+/**
+ * The Issue PDF. Async because a PDF Underlay is read and copied into the page
+ * by pdf-lib; a set with no PDF Underlay comes out byte for byte as before.
+ */
+export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope): Promise<Uint8Array> {
   const sheets = sheetsForIssue(document, scope);
-  return writeArchDPdf(sheets.map((sheet) => renderSheetPage(document, sheet)));
+  const sources = await loadPdfUnderlays(sheets);
+  const built = sheets.map((sheet) => renderSheetPage(document, sheet, sources.get(sheet.id) ?? null));
+  const bytes = writeArchDPdf(built.map((item) => item.page));
+  return attachPdfUnderlays(bytes, built.map((item) => item.use));
 }
 
 export function validateIssueSet(document: PrintDocument, scope?: PrintScope): PrintScope {

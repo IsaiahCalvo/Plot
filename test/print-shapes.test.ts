@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { applyAction, createProject, inspectIssuePdf, renderIssuePdf } from "../src/document/index.ts";
 import { LAYER_SHAPES } from "../src/document/layers.ts";
 import { n, rgb } from "../src/document/pdf-write.ts";
@@ -19,8 +19,8 @@ function apply(document: Doc, actions: readonly Action[]): Doc {
   return actions.reduce((doc, action) => applyAction({ document: doc, action }), document);
 }
 
-function content(document: Doc): string {
-  const text = Array.from(renderIssuePdf(document), (b) => String.fromCharCode(b)).join("");
+async function content(document: Doc): Promise<string> {
+  const text = Array.from(await renderIssuePdf(document), (b) => String.fromCharCode(b)).join("");
   const streams = [...text.matchAll(/stream\n([\s\S]*?)\nendstream/g)].map((m) => m[1] ?? "");
   return streams.join("\n");
 }
@@ -57,12 +57,15 @@ const KINDS: { label: string; color: string; action: Action; ops: RegExp[] }[] =
 ];
 
 describe("Issue prints drawn Shapes", () => {
-  const base = content(floorDoc());
+  let base = "";
+  beforeAll(async () => {
+    base = await content(floorDoc());
+  });
 
   for (const kind of KINDS) {
-    it(`prints a ${kind.label} in its own colour with its drawing operators`, () => {
+    it(`prints a ${kind.label} in its own colour with its drawing operators`, async () => {
       const doc = apply(floorDoc(), [kind.action]);
-      const stream = content(doc);
+      const stream = await content(doc);
       const added = stream.slice(stream.indexOf(strokeOp(kind.color)));
       expect(stream).not.toBe(base);
       expect(stream).toContain(strokeOp(kind.color));
@@ -72,35 +75,35 @@ describe("Issue prints drawn Shapes", () => {
     });
   }
 
-  it("prints every kind on one sheet, clipped to the Viewport, in round strokes", () => {
+  it("prints every kind on one sheet, clipped to the Viewport, in round strokes", async () => {
     const doc = apply(floorDoc(), KINDS.map((k) => k.action));
-    const stream = content(doc);
+    const stream = await content(doc);
     for (const kind of KINDS) {
       expect(stream).toContain(strokeOp(kind.color));
     }
     expect(stream).toMatch(/ W n\n1 J\n1 j/);
     expect(stream).toContain(fillOp("#a10003"));
-    const text = inspectIssuePdf(renderIssuePdf(doc)).text[0] ?? "";
+    const text = inspectIssuePdf(await renderIssuePdf(doc)).text[0] ?? "";
     expect(text).toContain("PULL CAT6 HERE");
     expect(text).toContain("SEE NOTE 4");
   });
 
-  it("places a Line at its viewport position and paper weight", () => {
+  it("places a Line at its viewport position and paper weight", async () => {
     const doc = apply(floorDoc(), [
       { type: "drawLine", sheetId: S, a: P(1, 1), b: P(4, 1), stroke: { color: "#a10001", weightIn: 0.05 } },
     ]);
     const sheet = doc.sections.flatMap((s) => s.sheets).find((s) => s.id === S)!;
     const view = viewportBoxInches(sheet);
     const y = n((24 - (view.y + 1)) * 72);
-    const stream = content(doc);
+    const stream = await content(doc);
     expect(stream).toContain(`${n((view.x + 1) * 72)} ${y} m ${n((view.x + 4) * 72)} ${y} l S`);
     expect(stream).toContain(`${n(0.05 * 72)} w`);
   });
 
-  it("leaves out Shapes on a hidden layer", () => {
+  it("leaves out Shapes on a hidden layer", async () => {
     const doc = apply(floorDoc(), KINDS.map((k) => k.action));
     const hidden = apply(doc, [{ type: "setSheetLayerHidden", sheetId: S, layerId: LAYER_SHAPES, hidden: true }]);
-    const stream = content(hidden);
+    const stream = await content(hidden);
     for (const kind of KINDS) {
       expect(stream).not.toContain(strokeOp(kind.color));
     }

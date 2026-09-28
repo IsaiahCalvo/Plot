@@ -19,15 +19,15 @@ function sheetDoc(): Doc {
   });
 }
 
-function content(document: Doc): string {
-  const text = Array.from(renderIssuePdf(document), (b) => String.fromCharCode(b)).join("");
+async function content(document: Doc): Promise<string> {
+  const text = Array.from(await renderIssuePdf(document), (b) => String.fromCharCode(b)).join("");
   return [...text.matchAll(/stream\n([\s\S]*?)\nendstream/g)].map((m) => m[1] ?? "").join("\n");
 }
 
 const FIGURES: FigureId[] = ["camera", "cardReader", "door", "contact", "motion", "button", "acp", "intercom", "switch", "chair", "table", "sofa", "wap"];
 
 describe("a Device prints its Block figure", () => {
-  it("prints a camera as the Stencil's camera, not a plain circle", () => {
+  it("prints a camera as the Stencil's camera, not a plain circle", async () => {
     const doc = applyAction({ document: sheetDoc(), action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 5, yIn: 4 } });
     const device = doc.devices[0]!;
     const p = device.placement as { xIn: number; yIn: number; widthIn: number; heightIn: number };
@@ -35,7 +35,7 @@ describe("a Device prints its Block figure", () => {
     const scale = Math.min(p.widthIn, p.heightIn) / 24;
     const left = (view.x + p.xIn - 12 * scale) * PT_PER_IN;
     const top = (ARCH_D_HEIGHT_IN - (view.y + p.yIn - 12 * scale)) * PT_PER_IN;
-    const pdf = content(doc);
+    const pdf = await content(doc);
     // The figure's 24-unit box is mapped onto the Device box, y flipped.
     const cm = `${n(scale * PT_PER_IN)} 0 0 ${n(-scale * PT_PER_IN)} ${n(left)} ${n(top)} cm`;
     expect(pdf).toContain(cm);
@@ -86,13 +86,13 @@ describe("a Device prints its Block figure", () => {
 });
 
 describe("paper-defined print sizes", () => {
-  it("sizes a tag from the glyph's paper size at 100%, never the desk zoom", () => {
+  it("sizes a tag from the glyph's paper size at 100%, never the desk zoom", async () => {
     expect(tagSizePt(1.1)).toBe(8.25);
     expect(tagSizePt(0.25)).toBeCloseTo(7.2, 9);
     expect(tagSizePt(0.05)).toBe(6);
     const doc = applyAction({ document: sheetDoc(), action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 5, yIn: 4 } });
     const size = tagSizePt(Math.min((doc.devices[0]!.placement as { widthIn: number }).widthIn, 99));
-    expect(content(doc)).toContain(`/F2 ${n(size)} Tf`);
+    expect(await content(doc)).toContain(`/F2 ${n(size)} Tf`);
   });
 
   it("floors an arrowhead on a hairline at 1/12 in, the 8 px floor read at 100%", () => {
@@ -121,8 +121,8 @@ describe("the title block reads as the screen stands it up", () => {
     expect(a * d - b * c).toBe(1);
   });
 
-  it("prints the issued title block with the turned matrix", () => {
-    const pdf = content(sheetDoc());
+  it("prints the issued title block with the turned matrix", async () => {
+    const pdf = await content(sheetDoc());
     const at = pdf.indexOf("(Systems Description) Tj");
     const before = pdf.slice(0, at);
     expect(before.slice(before.lastIndexOf("cm") - 40)).toMatch(/0 1 -1 0 [\d.]+ [\d.]+ cm/);

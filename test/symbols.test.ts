@@ -124,14 +124,14 @@ describe("Placed library symbols", () => {
     expect(symbols(renamed)[0]!.geom.parts).toEqual(symbols(doc)[0]!.geom.parts);
   });
 
-  it("prints on the issued PDF, and a hidden Layer does not", () => {
+  it("prints on the issued PDF, and a hidden Layer does not", async () => {
     const doc = placed();
-    const pdf = Array.from(renderIssuePdf(doc), (b) => String.fromCharCode(b)).join("");
-    const plain = Array.from(renderIssuePdf(base()), (b) => String.fromCharCode(b)).join("");
+    const pdf = Array.from(await renderIssuePdf(doc), (b) => String.fromCharCode(b)).join("");
+    const plain = Array.from(await renderIssuePdf(base()), (b) => String.fromCharCode(b)).join("");
     expect(pdf.length).toBeGreaterThan(plain.length + 2000);
     expect(pdf).toMatch(/ c [bBsS]\n?/);
     const hidden = apply(doc, { type: "setSheetLayerHidden", sheetId: S, layerId: "layer-furniture", hidden: true }, { type: "setSheetLayerHidden", sheetId: S, layerId: "layer-shapes", hidden: true });
-    const gone = Array.from(renderIssuePdf(hidden), (b) => String.fromCharCode(b)).join("");
+    const gone = Array.from(await renderIssuePdf(hidden), (b) => String.fromCharCode(b)).join("");
     expect(gone.length).toBeLessThan(pdf.length - 2000);
   });
 });
