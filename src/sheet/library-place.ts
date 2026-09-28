@@ -126,7 +126,7 @@ export function armSymbol(symbolId: string | null): void {
     closePhoneDrawer();
     const symbol = librarySymbol(symbolId);
     if (symbol) {
-      ctx?.onArmed(`Placing ${symbol.name}: click the Viewport. R turns it, Esc stops.`);
+      ctx?.onArmed(`Placing ${symbol.name}. R turns it, Esc stops.`);
     }
   }
   document.querySelectorAll<HTMLElement>(".lib-card").forEach((card) => {
