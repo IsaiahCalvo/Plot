@@ -1,0 +1,140 @@
+import type { PlotDocument } from "../document/model.ts";
+import { findDimensionLink } from "../document/dimension-links.ts";
+import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
+import { annotate, annotateModes, isAnnotateTool, resetAnnotate } from "./annotate-state.ts";
+import { commitTyped, finishAnnotate, keepMeasure } from "./annotate-bind.ts";
+import { installAnnotateKeys } from "./annotate-keys.ts";
+import { annotateScreenScale, dimensionClick, liveAnnotate, repaintAnnotate, resolveAnnotatePoint, setLiveAnnotate } from "./dimension-ui.ts";
+import { measureClick } from "./measure-ui.ts";
+
+/**
+ * Wires Dimension and Measure to one paint of the desk. `main.ts` calls this
+ * right after `bindDesk`, every render, with the tool that is armed.
+ */
+
+function bindBar(root: HTMLElement): void {
+  root.querySelector<HTMLElement>("[data-annotate-stack]")?.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLElement>("button") : null;
+    if (!button) {
+      return;
+    }
+    const { annotChain, annotOrient, annotMeasure } = button.dataset;
+    if (annotChain === "single" || annotChain === "chained") {
+      annotateModes.chain = annotChain;
+      if (annotChain === "single" && annotate.chainLine) {
+        resetAnnotate(liveAnnotate()?.sheet.id ?? null);
+      }
+    } else if (annotOrient === "linear" || annotOrient === "aligned") {
+      annotateModes.orient = annotOrient;
+    } else if (annotMeasure === "distance" || annotMeasure === "area") {
+      annotateModes.measure = annotMeasure;
+      resetAnnotate(liveAnnotate()?.sheet.id ?? null);
+    } else if (button.hasAttribute("data-annot-keep")) {
+      keepMeasure();
+      return;
+    } else {
+      return;
+    }
+    button
+      .closest(".seg")
+      ?.querySelectorAll<HTMLElement>(".seg-item")
+      .forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+    repaintAnnotate();
+  });
+  // Done belongs to this command while it runs; the desk's own Done handler must not also fire.
+  root.addEventListener(
+    "click",
+    (event) => {
+      if (event.target instanceof Element && event.target.closest("[data-command-done]") && liveAnnotate()) {
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        finishAnnotate();
+      }
+    },
+    true,
+  );
+  const field = root.querySelector<HTMLInputElement>("[data-annot-value]");
+  field?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (commitTyped(field.value)) {
+        field.value = "";
+        field.blur();
+      } else {
+        field.select();
+      }
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      field.value = "";
+      field.blur();
+    }
+  });
+}
+
+function inView(sheet: Sheet, point: { xIn: number; yIn: number }): boolean {
+  const view = viewportBoxInches(sheet);
+  return point.xIn >= 0 && point.yIn >= 0 && point.xIn <= view.w && point.yIn <= view.h;
+}
+
+export function bindAnnotate(input: { root: HTMLElement; sheet: Sheet | null; document: PlotDocument; tool: string }): void {
+  installAnnotateKeys();
+  const viewport = input.root.querySelector<HTMLElement>("[data-desk] [data-viewport]");
+  if (!input.sheet || !viewport || !isAnnotateTool(input.tool)) {
+    setLiveAnnotate(null);
+    if (annotate.sheetId !== null) {
+      resetAnnotate(null);
+    }
+    return;
+  }
+  const sheet = input.sheet;
+  if (annotate.sheetId !== sheet.id) {
+    resetAnnotate(sheet.id);
+  }
+  const overlay = input.root.querySelector<SVGSVGElement>("[data-draw-overlay]");
+  setLiveAnnotate({ root: input.root, sheet, devices: input.document.devices, tool: input.tool, overlay, viewport });
+  bindBar(input.root);
+  const desk = viewport.closest<HTMLElement>("[data-desk]");
+  const panning = (): boolean => Boolean(desk?.classList.contains("space-pan") || desk?.classList.contains("is-panning"));
+
+  viewport.addEventListener(
+    "pointermove",
+    (event) => {
+      if (panning()) {
+        return;
+      }
+      const { point, snap } = resolveAnnotatePoint(event);
+      annotate.cursor = point;
+      annotate.snap = snap;
+      annotate.snapLink = snap && annotate.chainLine ? findDimensionLink(sheet, input.document.devices, snap.point) : null;
+      repaintAnnotate();
+    },
+    true,
+  );
+  viewport.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (event.button !== 0 || panning()) {
+        return;
+      }
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      const { point, snap } = resolveAnnotatePoint(event);
+      if (!inView(sheet, point)) {
+        return;
+      }
+      annotate.cursor = point;
+      if (input.tool === "dimension") {
+        dimensionClick(point, snap);
+      } else {
+        measureClick(sheet, point, 8 / 96 / annotateScreenScale(viewport));
+        repaintAnnotate();
+      }
+    },
+    true,
+  );
+  // A double-click here is two points, not a trip into or out of Viewport mode.
+  viewport.addEventListener("dblclick", (event) => event.stopImmediatePropagation(), true);
+  repaintAnnotate();
+}

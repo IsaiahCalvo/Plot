@@ -70,6 +70,7 @@ import { TOOL_KEYS } from "./shell/tool-labels.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
 import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { resetModifyPick, resetOffsetPick } from "./sheet/desk-tools.ts";
+import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml } from "./sheet/stencil.ts";
 import { nextDuplicateFloor, renderDuplicateDialogHtml, type DuplicatePrompt } from "./sheet/duplicate-ui.ts";
@@ -877,6 +878,8 @@ function bind(): void {
         void selectMarker(markerId);
       },
     });
+    // Dimension and Measure: their own presses, overlay and command bar (src/sheet/annotate-wire.ts).
+    bindAnnotate({ root: stack, sheet: sheet ?? null, document: state.document, tool: state.tool });
     bindStencil({
       root: document.querySelector(".app") ?? document.body,
       document: state.document,

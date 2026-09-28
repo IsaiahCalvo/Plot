@@ -34,6 +34,7 @@ import { hitStrokeUnits } from "./hit.ts";
 import { pageScaleOf } from "../document/scale.ts";
 import { boxPillsSvg, crossSvg, segmentPillsSvg, snapGlyphSvg } from "./canvas-feedback.ts";
 import { svgForDimension } from "./dimension-svg.ts";
+import { annotatePrompt, isAnnotateTool } from "./annotate-state.ts";
 
 export type DrawTool =
   | "line"
@@ -50,7 +51,7 @@ export type DrawTool =
   | "text"
   | "callout"
   | "view";
-export type DeskTool = "select" | "erase" | "trim" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | DrawTool;
+export type DeskTool = "select" | "erase" | "trim" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | "dimension" | "measure" | DrawTool;
 
 export const DRAW_TOOLS: readonly DrawTool[] = [
   "line",
@@ -242,6 +243,9 @@ function circleLabel(kind: CircleConstruction): string {
 
 /** The short line Rayon puts in the bar above the dock. */
 export function commandPrompt(tool: DeskTool, pending: number): string {
+  if (isAnnotateTool(tool)) {
+    return annotatePrompt(tool);
+  }
   if (tool === "select") {
     return "";
   }

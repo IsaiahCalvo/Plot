@@ -1360,7 +1360,7 @@ export function bindDesk(input: {
   input.root.querySelectorAll<HTMLButtonElement>("[data-desk-tool]").forEach((button) => {
     button.addEventListener("click", () => {
       const tool = button.dataset.deskTool;
-      if (tool === "select" || tool === "erase" || tool === "trim" || tool === "offset" || tool === "fillet" || tool === "chamfer" || tool === "rotate" || tool === "move" || tool === "copy" || tool === "scale" || tool === "mirror" || tool === "array" || isDrawTool(tool ?? "")) {
+      if (tool === "select" || tool === "erase" || tool === "trim" || tool === "offset" || tool === "fillet" || tool === "chamfer" || tool === "rotate" || tool === "move" || tool === "copy" || tool === "scale" || tool === "mirror" || tool === "array" || tool === "dimension" || tool === "measure" || isDrawTool(tool ?? "")) {
         if (tool !== input.tool) {
           resetDrawSession();
           resetOffsetPick();

@@ -8,6 +8,7 @@ import { selection } from "./contracts.ts";
 import { icon } from "./icons.ts";
 import { tileWords } from "../sheet/stencil.ts";
 import { createSlot, type Slot } from "./store.ts";
+import { dimensionBodyHtml, installDimensionPanel, nextDimensionHtml, rememberDimensionSheet } from "./dimension-panel.ts";
 
 /**
  * The right panel's property grid, on Rayon's measured layout: 28 px rows on a
@@ -259,6 +260,9 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
   const shape = sheet.shapes.find((item) => item.id === shapeId);
   if (!shape) {
     return `<p class="pp-empty">That Shape is gone.</p>`;
+  }
+  if (shape.geom.kind === "dimension") {
+    return dimensionBodyHtml(document, sheet, shape);
   }
   const box = geomBox(shape.geom);
   const who = `data-shape-id-edit="${esc(shape.id)}"`;
@@ -533,6 +537,8 @@ function markerBody(sheet: Sheet, markerId: string): string {
 
 export function renderSelectionSectionHtml(input: { document: PlotDocument; sheet: Sheet | null; tool: string }): string {
   installPanelListeners();
+  installDimensionPanel();
+  rememberDimensionSheet(input.sheet);
   const current = selection.get() ?? input.document.selection;
   const items = current ? selectionItems(current) : [];
   const sheet = input.sheet;
@@ -549,6 +555,10 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
     body = shapeBody(input.document, sheet, items[0]!.id);
   } else if (items.length > 1) {
     body = multiBody(input.document, sheet, items);
+  } else if (input.tool === "dimension") {
+    body = nextDimensionHtml();
+  } else if (input.tool === "measure") {
+    body = sheetSettingsBody(input.document, sheet);
   } else if (input.tool !== "select" && input.tool !== "erase" && input.tool !== "trim" && input.tool !== "lasso") {
     body = section("next", "Next shape", renderStrokeFieldsHtml(defaultStroke()));
   } else {

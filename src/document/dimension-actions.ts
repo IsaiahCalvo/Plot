@@ -20,6 +20,8 @@ export type DimensionAction =
   | {
       readonly type: "drawDimension";
       readonly sheetId: string;
+      /** The new Shape's id, so the command that placed it can pick it. Fresh when missing. */
+      readonly id?: string;
       readonly a: Point;
       readonly b: Point;
       readonly angleRad: number | null;
@@ -81,8 +83,12 @@ export function drawDimensionOn(sheet: Sheet, input: Extract<DimensionAction, { 
     aLink: input.aLink ?? null,
     bLink: input.bLink ?? null,
   };
+  const id = typeof input.id === "string" && input.id ? input.id : crypto.randomUUID();
+  if (sheet.shapes.some((item) => item.id === id)) {
+    throw new Error("That Dimension is already on this Sheet");
+  }
   const shape: Shape = {
-    id: crypto.randomUUID(),
+    id,
     layerId: LAYER_DIMENSIONS,
     stroke: defaultStroke({ weightIn: DIMENSION_WEIGHT_IN }),
     geom,
