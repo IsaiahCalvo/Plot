@@ -1,5 +1,5 @@
 import type { Device } from "./device.ts";
-import { dimensionDirection, type DimensionGeom, type DimensionLink } from "./dimension.ts";
+import { dimensionDirection, dimensionLayout, type DimensionGeom, type DimensionLink } from "./dimension.ts";
 import type { Point } from "./geom.ts";
 import { isLayerHidden } from "./layers.ts";
 import type { Sheet } from "./sheet.ts";
@@ -97,6 +97,16 @@ export function relinkDimension(geom: DimensionGeom, before: DimensionGeom | nul
   }
   let offsetIn = geom.offsetIn;
   const movedSelf = !same(before.a, geom.a) || !same(before.b, geom.b);
+  const aMoves = !same(na, geom.a);
+  const bMoves = !same(nb, geom.b);
+  if (!movedSelf && aMoves !== bMoves) {
+    // One end followed its Shape and the other stayed: the dimension line stays
+    // where he put it, so a chain keeps one line. Both ends moving together
+    // carries the line along with them.
+    const line = dimensionLayout(geom).lineA;
+    const u = dimensionDirection(na, nb, geom.angleRad);
+    offsetIn = (line.xIn - na.xIn) * -u.yIn + (line.yIn - na.yIn) * u.xIn;
+  }
   if (movedSelf && (ra || rb)) {
     const ref = ra ? { from: geom.a, to: na } : { from: geom.b, to: nb };
     const pull = { xIn: ref.from.xIn - ref.to.xIn, yIn: ref.from.yIn - ref.to.yIn };

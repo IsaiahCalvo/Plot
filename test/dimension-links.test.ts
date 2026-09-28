@@ -73,6 +73,21 @@ describe("associative Dimensions", () => {
     expect(dimensionOf(stretched).geom.b.xIn).toBeCloseTo(8);
   });
 
+  it("keeps a chain's line where it was when only one end follows its Shape", () => {
+    const document = sheetWithRect();
+    const sheet = findSheet(document, "B1")!;
+    const a = { xIn: 6, yIn: 2 };
+    const placed = applyAction({
+      document,
+      action: { type: "drawDimension", sheetId: "B1", a, b: { xIn: 9, yIn: 2 }, angleRad: 0, offsetIn: -0.5, aLink: findDimensionLink(sheet, [], a) },
+    });
+    const rect = findSheet(placed, "B1")!.shapes[0]!;
+    const moved = applyAction({ document: placed, action: { type: "moveShapes", sheetId: "B1", shapeIds: [rect.id], dxIn: 0.5, dyIn: 1 } });
+    const { geom } = dimensionOf(moved);
+    expect(geom.a).toEqual({ xIn: 6.5, yIn: 3 });
+    expect(geom.a.yIn + geom.offsetIn).toBeCloseTo(1.5);
+  });
+
   it("turns a drag of the tied Dimension alone into a slide of its line", () => {
     const document = dimensioned();
     const { id } = dimensionOf(document);

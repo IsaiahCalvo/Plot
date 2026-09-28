@@ -6,6 +6,8 @@ import { commitTyped, finishAnnotate, keepMeasure } from "./annotate-bind.ts";
 import { installAnnotateKeys } from "./annotate-keys.ts";
 import { annotateScreenScale, dimensionClick, liveAnnotate, repaintAnnotate, resolveAnnotatePoint, setLiveAnnotate } from "./dimension-ui.ts";
 import { measureClick } from "./measure-ui.ts";
+import { isCalibrating } from "./calibrate-ui.ts";
+import { armTool } from "../shell/contracts.ts";
 
 /**
  * Wires Dimension and Measure to one paint of the desk. `main.ts` calls this
@@ -31,6 +33,12 @@ function bindBar(root: HTMLElement): void {
       resetAnnotate(liveAnnotate()?.sheet.id ?? null);
     } else if (button.hasAttribute("data-annot-keep")) {
       keepMeasure();
+      return;
+    } else if (button.hasAttribute("data-annot-calibrate")) {
+      // Calibrate takes the next two presses, so the command steps aside first.
+      resetAnnotate(null);
+      armTool.peek()?.("select");
+      document.querySelector<HTMLButtonElement>("[data-calibrate-start]")?.click();
       return;
     } else {
       return;
@@ -101,7 +109,7 @@ export function bindAnnotate(input: { root: HTMLElement; sheet: Sheet | null; do
   viewport.addEventListener(
     "pointermove",
     (event) => {
-      if (panning()) {
+      if (panning() || isCalibrating(sheet.id)) {
         return;
       }
       const { point, snap } = resolveAnnotatePoint(event);
@@ -115,7 +123,7 @@ export function bindAnnotate(input: { root: HTMLElement; sheet: Sheet | null; do
   viewport.addEventListener(
     "pointerdown",
     (event) => {
-      if (event.button !== 0 || panning()) {
+      if (event.button !== 0 || panning() || isCalibrating(sheet.id)) {
         return;
       }
       event.stopImmediatePropagation();
