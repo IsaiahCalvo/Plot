@@ -1,5 +1,6 @@
 import { DIMENSION_ROUND_IN, DIMENSION_TEXT_PT, dimensionLayout, type DimensionEnds, type DimensionGeom, type DimensionStyle } from "../document/dimension.ts";
-import { formatDimensionLength } from "../document/dimension-format.ts";
+import { decimalFractions, formatDimensionLength, formatFeetInchesFraction } from "../document/dimension-format.ts";
+import { parseTypedLength } from "../sheet/canvas-feedback.ts";
 import { layerColor } from "../document/layers.ts";
 import type { PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
@@ -59,11 +60,13 @@ export function dimensionBodyHtml(document: PlotDocument, sheet: Sheet, shape: S
   const target = `data-dim-shape="${esc(shape.id)}"`;
   const layer = document.layers.find((item) => item.id === shape.layerId)?.name ?? "Dimensions";
   const selection = row("Layer", `<span class="pp-static pp-layer"><i class="pp-pill" style="background:${layerColor(shape.layerId)}" aria-hidden="true"></i>${esc(layer)}</span>`);
+  const scale = sheetScale(sheet);
+  // Said in the Sheet's own units, as the Offset pill takes it: a tape length once scaled.
+  const shown = scale ? formatFeetInchesFraction(Math.abs(geom.offsetIn) / scale, 1 / 2) : Math.abs(geom.offsetIn).toFixed(2);
   const offset = row(
     "Offset",
-    `<label class="pp-input has-unit"><input type="text" inputmode="decimal" spellcheck="false" autocomplete="off" data-dim-offset ${target} value="${Math.abs(geom.offsetIn).toFixed(2)}" data-was="${Math.abs(geom.offsetIn).toFixed(2)}" aria-label="Offset from the points, paper inches" /><span class="pp-unit">in</span></label>`,
+    `<label class="pp-input has-unit"><input type="text" spellcheck="false" autocomplete="off" data-dim-offset ${target} value="${esc(shown)}" data-was="${esc(shown)}" aria-label="Offset from the points" /><span class="pp-unit">${scale ? "ft/in" : "in"}</span></label>`,
   );
-  const scale = sheetScale(sheet);
   const length = formatDimensionLength(dimensionLayout(geom).lengthIn, scale, geom.roundIn);
   const unlink = geom.aLink || geom.bLink
     ? `<button type="button" class="pp-join" data-dim-unlink ${target} title="Let go of the Shapes it is tied to" aria-label="Unlink">${icon("unlock", 14)}</button>`
@@ -97,9 +100,11 @@ function readStyle(field: HTMLSelectElement): Partial<DimensionStyle> | null {
 }
 
 let lookup: (shapeId: string) => DimensionGeom | null = () => null;
+let lastScale: number | null = null;
 
 /** The panel reads offsets off the Sheet it last painted. */
 export function rememberDimensionSheet(sheet: Sheet | null): void {
+  lastScale = sheet ? sheetScale(sheet) : null;
   lookup = (shapeId) => {
     const geom = sheet?.shapes.find((item) => item.id === shapeId)?.geom;
     return geom?.kind === "dimension" ? geom : null;
@@ -122,8 +127,8 @@ function onChange(event: Event): void {
     return;
   }
   if (field instanceof HTMLInputElement && field.dataset.dimOffset !== undefined && field.dataset.dimShape) {
-    const value = Number(field.value.replace(/in$|"$/i, "").trim());
-    if (field.value.trim() === "" || !Number.isFinite(value) || value < 0 || value > 24) {
+    const value = parseTypedLength(decimalFractions(field.value), lastScale);
+    if (value === null || value > 24) {
       field.value = field.dataset.was ?? "";
       return;
     }

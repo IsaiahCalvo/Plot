@@ -33,6 +33,13 @@ export function formatFeetInchesFraction(worldIn: number, stepIn = 1 / 8): strin
   return `${sign}${feet}'-${inches}"`;
 }
 
+/** A tape's fractions as decimals, so `6'-6 3/4"` and `1/2"` read back: `6'-6.75"`, `0.5"`. */
+export function decimalFractions(text: string): string {
+  return text
+    .replace(/(\d+)(?:\s+|-)(\d+)\/(\d+)/g, (_, whole: string, num: string, den: string) => String(Number(whole) + Number(num) / Number(den)))
+    .replace(/(^|[^\d.])(\d+)\/(\d+)/g, (_, lead: string, num: string, den: string) => `${lead}${Number(num) / Number(den)}`);
+}
+
 export function formatDimensionLength(paperIn: number, scale: number | null, stepIn = 1 / 8): string {
   if (scale && scale > 0) {
     return formatFeetInchesFraction(paperIn / scale, stepIn);

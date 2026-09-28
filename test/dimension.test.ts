@@ -7,7 +7,9 @@ import {
   offsetForCursor,
   type DimensionGeom,
 } from "../src/document/dimension.ts";
+import { parseTypedLength } from "../src/sheet/canvas-feedback.ts";
 import {
+  decimalFractions,
   formatArea,
   formatDimensionLength,
   formatFeetInchesFraction,
@@ -45,6 +47,14 @@ describe("feet and inches", () => {
     expect(formatFeetInchesFraction(30.06, 1 / 8)).toBe(`2'-6"`);
     expect(formatFeetInchesFraction(30.3, 1 / 4)).toBe(`2'-6 1/4"`);
     expect(formatFeetInchesFraction(30.6, 1)).toBe(`2'-7"`);
+  });
+
+  it("reads its own fractions back when he types them", () => {
+    expect(decimalFractions(`6'-6 3/4"`)).toBe(`6'-6.75"`);
+    expect(decimalFractions(`0'-1/2"`)).toBe(`0'-0.5"`);
+    expect(decimalFractions(`3-1/2`)).toBe(`3.5`);
+    const quarter = 0.25 / 12;
+    expect(parseTypedLength(decimalFractions(formatFeetInchesFraction(78.75)), quarter)).toBeCloseTo(78.75 * quarter);
   });
 
   it("reads through the Drawing Scale, and says paper inches with none", () => {

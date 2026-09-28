@@ -3,6 +3,7 @@ import { chromeState } from "../shell/chrome-state.ts";
 import { armTool } from "../shell/contracts.ts";
 import { annotate, annotateModes, resetAnnotate } from "./annotate-state.ts";
 import { parseTypedLength } from "./canvas-feedback.ts";
+import { decimalFractions } from "../document/dimension-format.ts";
 import { draftDimension } from "./dimension-draft.ts";
 import { sheetScale } from "./dimension-svg.ts";
 import { commitDimension, liveAnnotate, repaintAnnotate, sendAnnotate } from "./dimension-ui.ts";
@@ -40,7 +41,7 @@ export function finishAnnotate(): void {
 /** The typed pill: a Distance sets the end point, an Offset places the Dimension. */
 export function commitTyped(raw: string): boolean {
   const l = liveAnnotate();
-  const length = l ? parseTypedLength(raw, sheetScale(l.sheet)) : null;
+  const length = l ? parseTypedLength(decimalFractions(raw), sheetScale(l.sheet)) : null;
   if (!l || length === null || !annotate.a) {
     return false;
   }
