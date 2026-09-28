@@ -743,3 +743,10 @@
   height: 100%;
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
 }
+
+/* A placed Device on its way somewhere: it follows the pointer, a touch faint. */
+.device-mark.is-dragging {
+  opacity: 0.85;
+  cursor: grabbing;
+  z-index: 5;
+}

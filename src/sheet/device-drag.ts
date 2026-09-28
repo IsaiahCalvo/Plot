@@ -25,7 +25,7 @@ export function bindDeviceDrag(input: {
   let press: { pointerId: number; x: number; y: number; ids: string[]; live: boolean } | null = null;
 
   const marks = (ids: readonly string[]): HTMLElement[] =>
-    ids.flatMap((id) => [...input.viewport.querySelectorAll<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(id)}"]`)]);
+    ids.flatMap((id) => [...document.querySelectorAll<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(id)}"]`)]);
 
   const offsetIn = (event: PointerEvent): { dxIn: number; dyIn: number } => {
     const scale = PX_PER_IN * Math.max(input.zoom(), 0.01);
@@ -113,9 +113,13 @@ export function bindDeviceDrag(input: {
   };
 
   input.viewport.addEventListener("pointerdown", onDown, true);
+  // The press itself picks the Device, and picking repaints the desk. A drag in
+  // flight outlives that repaint: its window listeners stay until release.
   return () => {
     input.viewport.removeEventListener("pointerdown", onDown, true);
-    detach();
+    if (!press) {
+      detach();
+    }
   };
 }
 
