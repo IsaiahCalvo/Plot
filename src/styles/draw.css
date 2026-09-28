@@ -194,32 +194,6 @@
   pointer-events: none;
 }
 
-.context-menu {
-  position: fixed;
-  z-index: 40;
-  display: grid;
-  min-width: 14rem;
-  max-width: min(22rem, calc(100vw - 1rem));
-  padding: 0.25rem;
-  background: #fff;
-  border: 1px solid var(--hairline);
-  border-radius: 6px;
-  box-shadow: 0 8px 24px rgba(23, 32, 42, 0.16);
-}
-
-.context-menu button {
-  text-align: left;
-  background: transparent;
-  color: var(--legacy-ink);
-  border: 0;
-  border-radius: 4px;
-  padding: 0.45rem 0.55rem;
-}
-
-.context-menu button:hover {
-  background: var(--named);
-}
-
 .resize-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;

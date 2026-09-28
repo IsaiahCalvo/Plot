@@ -3220,8 +3220,9 @@ function typeAnywhere(event: KeyboardEvent): boolean {
     return false;
   }
   event.preventDefault();
-  // Inside a Shape command, L is Rayon's Once / Loop, not the Line tool.
-  if (key === "l" && isDrawTool(state.tool)) {
+  // Inside any command that shows Once / Loop (Shapes, Wall, Dimension...), L is
+  // Rayon's toggle, not the Line tool.
+  if (key === "l" && (isDrawTool(state.tool) || repeatToggleShown())) {
     flipDrawRepeat();
     return true;
   }
@@ -3241,6 +3242,16 @@ function typeAnywhere(event: KeyboardEvent): boolean {
   }
   openCommandLine(event.key);
   return true;
+}
+
+/** True while a running command shows the Once / Loop toggle on screen. */
+function repeatToggleShown(): boolean {
+  if (state.tool === "select") {
+    return false;
+  }
+  return Array.from(document.querySelectorAll<HTMLElement>("[data-draw-repeat]")).some(
+    (button) => button.getClientRects().length > 0,
+  );
 }
 
 function flipDrawRepeat(to?: DrawRepeat): void {

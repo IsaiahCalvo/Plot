@@ -206,6 +206,17 @@ import { bindEditCommand } from "./edit-pointer.ts";
  * only the file it lives in moved.
  */
 
+/**
+ * The Resize dialogs (one Block on this Sheet, or everything by ratio). The
+ * canvas right-click menu is their one way in; the desk that is bound now
+ * owns the dialog's Apply.
+ */
+let openResize: ((kind: "block" | "ratio", deviceId?: string) => void) | null = null;
+
+export function openResizeDialog(kind: "block" | "ratio", deviceId?: string): void {
+  openResize?.(kind, deviceId);
+}
+
 export function bindUnderlay(input: {
   root: HTMLElement;
   desk: HTMLElement;
@@ -421,48 +432,8 @@ export function bindUnderlay(input: {
     }
   };
 
-  viewport.addEventListener("contextmenu", (event) => {
-    event.preventDefault();
-    input.root.querySelector("[data-context-menu]")?.remove();
-    const deviceHit = event.target instanceof Element ? event.target.closest("[data-device-id]") : null;
-    const menu = document.createElement("div");
-    menu.innerHTML = `<div class="context-menu" data-context-menu style="left:${event.clientX}px;top:${event.clientY}px">
-      ${deviceHit instanceof HTMLElement && deviceHit.dataset.deviceId ? `<button type="button" data-context-action="block" data-device-id="${deviceHit.dataset.deviceId}">Resize this Block on this Sheet</button>` : ""}
-      <button type="button" data-context-action="ratio">Resize everything on this Sheet by ratio</button>
-    </div>`;
-    const node = menu.firstElementChild;
-    if (!(node instanceof HTMLElement)) {
-      return;
-    }
-    document.body.append(node);
-    node.querySelector<HTMLButtonElement>("[data-context-action='block']")?.addEventListener("click", () => {
-      const deviceId = node.querySelector<HTMLElement>("[data-device-id]")?.dataset.deviceId;
-      const device = input.sheet && deviceId ? null : null;
-      void device;
-      const found = deviceId;
-      node.remove();
-      if (found) {
-        showResizeDialog("block", found);
-      }
-    });
-    node.querySelector<HTMLButtonElement>("[data-context-action='ratio']")?.addEventListener("click", () => {
-      node.remove();
-      showResizeDialog("ratio");
-    });
-    const close = (next: Event): void => {
-      if (next.target instanceof Node && node.contains(next.target)) {
-        return;
-      }
-      node.remove();
-      window.removeEventListener("pointerdown", close);
-    };
-    window.addEventListener("pointerdown", close);
-  });
-
   const showResizeDialog = (kind: "block" | "ratio", deviceId?: string): void => {
     input.root.querySelector("[data-resize-dialog]")?.remove();
-    const device = deviceId ? undefined : undefined;
-    void device;
     const host = document.createElement("div");
     if (kind === "ratio") {
       host.innerHTML = `
@@ -517,6 +488,8 @@ export function bindUnderlay(input: {
       dialog.remove();
     });
   };
+
+  openResize = showResizeDialog;
 
   const applyDeviceResize = (event: PointerEvent): void => {
     if (!resizing) {

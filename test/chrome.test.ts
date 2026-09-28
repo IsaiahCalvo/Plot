@@ -220,6 +220,11 @@ describe("the command line", () => {
     expect(TOOL_KEYS.t).toBe("text");
     expect(TOOL_KEYS.x).toBe("trim");
     expect(TOOL_KEYS.g).toBe("cloud");
+    expect(TOOL_KEYS.z).toBe("zone");
+    expect(TOOL_KEYS.h).toBe("opening");
+    // Keys the app keeps for itself: n Notes frame, m Marker.
+    expect(TOOL_KEYS.n).toBeUndefined();
+    expect(TOOL_KEYS.m).toBeUndefined();
     const keys = Object.values(TOOL_FACTS).map((facts) => facts.key).filter(Boolean);
     expect(new Set(keys).size).toBe(keys.length);
   });

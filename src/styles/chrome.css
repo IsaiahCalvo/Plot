@@ -2102,9 +2102,53 @@ button:disabled,
   z-index: calc(var(--z-drawer) + 2);
 }
 
+/* 768–1023: the canvas is narrower than the 608px dock, so each 2 x 2 group
+   folds to its lead face and caret, as Rayon's group menus do, on one 38px row.
+   The caret still opens the full group menu above it. */
+.dock-lead {
+  display: none;
+}
+
 .is-narrow .dock {
-  width: max-content;
-  overflow-x: auto;
+  min-width: 0;
+  height: var(--h-bar);
+  padding: var(--sp-05) 5px;
+}
+
+.is-narrow .dock-grid:not(.is-single) {
+  display: none;
+}
+
+.is-narrow .dock-lead {
+  display: flex;
+  align-items: center;
+}
+
+.is-narrow .dock-grid.is-single {
+  grid-template-columns: repeat(2, var(--h-control));
+  grid-template-rows: var(--h-control);
+  align-self: center;
+}
+
+.is-narrow .dock-sep {
+  flex: 0 0 12px;
+  min-width: 12px;
+  padding-block: var(--sp-1);
+}
+
+.is-narrow #app .dock-caret,
+#app .is-narrow .dock-caret {
+  height: var(--h-control);
+  align-self: center;
+}
+
+.is-narrow .dock-menu-anchor {
+  align-items: center;
+}
+
+/* The side popover stops above the shorter dock. */
+.is-narrow .left-panel {
+  bottom: calc(var(--dock-gap) + var(--h-bar) + var(--sp-2));
 }
 
 /* --- under 768: the phone ------------------------------------------------ */

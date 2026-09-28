@@ -206,14 +206,6 @@ export function renderResizeDialogHtml(input: {
     </div>`;
 }
 
-export function renderContextMenuHtml(input: { x: number; y: number; hasBlock: boolean }): string {
-  return `
-    <div class="context-menu" data-context-menu style="left:${input.x}px;top:${input.y}px">
-      ${input.hasBlock ? `<button type="button" data-context-action="block">Resize this Block on this Sheet</button>` : ""}
-      <button type="button" data-context-action="ratio">Resize everything on this Sheet by ratio</button>
-    </div>`;
-}
-
 export function selectionLabel(document: PlotDocument): string | null {
   const items = selectionItems(document.selection);
   if (items.length === 0) {

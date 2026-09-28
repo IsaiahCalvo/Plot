@@ -159,9 +159,11 @@
 /* §7.3 — the overscroll margin. `--desk-overscroll` is
    max(48px, 0.5 × min(deskWidth, deskHeight)), set by the camera, so any corner
    of the sheet can be brought to the centre of the desk. AUDIT SC-3 replaced
-   40vmin, which was dead space rather than a working margin. */
+   40vmin, which was dead space rather than a working margin. Sideways the
+   margin is half the desk's own width, so Zoom to selection can centre a pick
+   at the paper's left or right edge on a wide desk too. */
 .desk-space {
-  padding: var(--desk-overscroll, 48px);
+  padding: var(--desk-overscroll, 48px) var(--desk-overscroll-x, var(--desk-overscroll, 48px));
   width: max-content;
   height: max-content;
   pointer-events: none;
@@ -297,15 +299,20 @@
   stroke-width: 3px;
 }
 
-/* The Drawing Scale card floats bottom-left of the desk, clear of the status
-   strip and the right rail. §2.7. */
+/* The Drawing Scale card floats bottom-left of the desk, clear of the right
+   rail and standing above the dock, so the dock never covers Set scale. §2.7. */
 .calibrate-card {
   position: absolute;
   left: var(--sp-3);
-  bottom: var(--sp-3);
+  bottom: calc(var(--dock-gap) + var(--h-dock) + var(--sp-2));
   z-index: 6;
   width: min(22rem, calc(100% - var(--sp-6)));
   box-shadow: var(--shadow-popover);
+}
+
+/* 768-1023: the dock folds to one 38px row. */
+.is-narrow .calibrate-card {
+  bottom: calc(var(--dock-gap) + var(--h-bar) + var(--sp-2));
 }
 
 .calibrate-form {

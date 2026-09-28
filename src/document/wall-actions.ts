@@ -18,7 +18,7 @@ import {
   type WallFill,
   type WallGeom,
 } from "./walls.ts";
-import { cleanZoneName, LAYER_ZONES } from "./zones.ts";
+import { cleanZoneName, LAYER_ZONES, zoneLabelPoint } from "./zones.ts";
 
 /** Walls print a touch heavier than a Line, as a cut wall does on a plan. */
 export const WALL_STROKE_IN = 0.02;
@@ -275,4 +275,40 @@ function ringSpan(ring: readonly Point[]): number {
 
 function zoneCount(sheet: Sheet): number {
   return sheet.shapes.filter((shape) => shape.geom.kind === "zone").length;
+}
+
+/**
+ * A Zone follows its Walls. After an edit that moved, stretched or thickened
+ * any Wall on a Sheet, each Zone there that the edit did not touch itself
+ * takes the inside faces of the room that now holds its tag point, so the
+ * outline, the tag and the area stay true. A room the edit opened up (no
+ * closed loop holds the tag any more) keeps its last outline.
+ */
+export function refitZones(before: Sheet | undefined, after: Sheet): Sheet {
+  const wallsNow = wallsOf(after);
+  const wallsWas = before ? wallsOf(before) : [];
+  const same = wallsNow.length === wallsWas.length && wallsNow.every((shape, i) => shape === wallsWas[i]);
+  if (same || !after.shapes.some((shape) => shape.geom.kind === "zone")) {
+    return after;
+  }
+  const rooms = wallOutline(wallsNow.map((shape) => ({ id: shape.id, geom: shape.geom }))).rooms;
+  let changed = false;
+  const shapes = after.shapes.map((shape) => {
+    if (shape.geom.kind !== "zone" || isLayerLocked(after.layerStates, shape.layerId)) {
+      return shape;
+    }
+    const was = before?.shapes.find((old) => old.id === shape.id);
+    if (!was || was.geom !== shape.geom) {
+      return shape;
+    }
+    const seed = zoneLabelPoint(shape.geom.points);
+    const inside = rooms.filter((ring) => pointInRing(seed, ring));
+    if (inside.length === 0) {
+      return shape;
+    }
+    const ring = inside.reduce((best, next) => (ringSpan(next) < ringSpan(best) ? next : best));
+    changed = true;
+    return { ...shape, geom: { ...shape.geom, points: ring.map((p) => ({ xIn: p.xIn, yIn: p.yIn })) } };
+  });
+  return changed ? { ...after, shapes } : after;
 }

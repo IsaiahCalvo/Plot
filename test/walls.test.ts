@@ -140,6 +140,17 @@ describe("Openings", () => {
 });
 
 describe("Zones", () => {
+  it("follows its Walls: moving a side or thickening them refits the outline and area", () => {
+    const doc = apply(room(), { type: "drawZone", sheetId: S, at: P(5, 5), name: "Lobby" });
+    const east = walls(doc).find((w) => w.geom.a.xIn === 10 && w.geom.b.xIn === 10)!;
+    const zoneOf = (d: Doc) => findSheet(d, S)!.shapes.find((s) => s.geom.kind === "zone")!.geom as ZoneGeom;
+    const moved = apply(doc, { type: "moveShapes", sheetId: S, shapeIds: [east.id], dxIn: 2, dyIn: 0 });
+    expect(Math.max(...zoneOf(moved).points.map((p) => p.xIn))).toBeCloseTo(11.9, 6);
+    expect(zoneOf(moved).name).toBe("Lobby");
+    const thick = apply(doc, { type: "editWalls", sheetId: S, edit: { op: "thickness", shapeIds: walls(doc).map((w) => w.id), thicknessIn: 0.4 } });
+    expect(Math.min(...zoneOf(thick).points.map((p) => p.xIn))).toBeCloseTo(2.2, 6);
+  });
+
   it("finds the room from one click inside, at the inside faces", () => {
     const doc = apply(room(), { type: "drawZone", sheetId: S, at: P(5, 5) });
     const zone = findSheet(doc, S)!.shapes.at(-1)!;

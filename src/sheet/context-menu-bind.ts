@@ -5,7 +5,7 @@ import { setChromeState } from "../shell/chrome-state.ts";
 import { currentItems, editDesk } from "./edit-command.ts";
 import { copySelection, cutSelection, notePointer, pasteClip, pointerAt, zoomToSelection } from "./edit-clipboard.ts";
 import { itemAt } from "./edit-pick.ts";
-import { isPassingThrough, rowsFor, rowsHtml, type Row } from "./context-menu.ts";
+import { rowsFor, rowsHtml, type Row } from "./context-menu.ts";
 import { toggleMinimap } from "./minimap.ts";
 
 /**
@@ -24,11 +24,21 @@ function close(): void {
   document.querySelectorAll(".canvas-menu").forEach((node) => node.remove());
 }
 
+/** The lowest a menu may reach: above the phone's bottom bar when it shows. */
+function floorY(): number {
+  const bar = document.querySelector<HTMLElement>(".region-phone");
+  const top = bar && bar.getClientRects().length > 0 ? bar.getBoundingClientRect().top : window.innerHeight;
+  return Math.min(top, window.innerHeight) - 8;
+}
+
 function place(menu: HTMLElement, x: number, y: number): void {
+  const floor = floorY();
+  // Taller than the room between the top and the bar: it scrolls inside.
+  menu.style.maxHeight = `${Math.max(120, floor - 8)}px`;
   const box = menu.getBoundingClientRect();
   const left = x + box.width > window.innerWidth - 4 ? Math.max(4, x - box.width) : x;
-  const top = y + box.height > window.innerHeight - 4 ? Math.max(4, window.innerHeight - box.height - 4) : y;
-  menu.style.left = `${left}px`;
+  const top = y + box.height > floor ? Math.max(8, floor - box.height) : y;
+  menu.style.left = `${Math.min(left, Math.max(4, window.innerWidth - box.width - 4))}px`;
   menu.style.top = `${top}px`;
 }
 
@@ -67,13 +77,15 @@ function show(event: MouseEvent): void {
   const at = d.pointFromEvent(event as PointerEvent);
   const hit = itemAt(d.document, d.sheet, at, d.zoom());
   const picked = currentItems();
-  if (hit && !picked.some((p) => p.kind === hit.kind && p.id === hit.id)) {
+  const fresh = hit && !picked.some((p) => p.kind === hit.kind && p.id === hit.id);
+  if (fresh) {
     selectItems.peek()?.([hit]);
   }
+  const pick = fresh ? [hit] : picked;
   const device = hit?.kind === "device" ? hit.id : null;
   // A pick changes the rows, so build them once the pick above has landed.
   queueMicrotask(() => {
-    rows = rowsFor(at, device);
+    rows = rowsFor(at, device, pick);
     const menu = document.createElement("div");
     menu.className = "canvas-menu";
     menu.setAttribute("role", "menu");
@@ -87,7 +99,6 @@ function show(event: MouseEvent): void {
 }
 
 function onContextMenu(event: MouseEvent): void {
-  if (isPassingThrough()) return;
   const d = editDesk();
   const from = event.target instanceof Element ? event.target : null;
   if (!d || !from || !d.viewport.isConnected || !d.viewport.contains(from)) return;
@@ -96,8 +107,54 @@ function onContextMenu(event: MouseEvent): void {
   show(event);
 }
 
+/**
+ * A long press on a phone is the right-click. Android sends its own
+ * contextmenu; iOS does not, so hold 500 ms still and the menu opens. The
+ * click the finger's lift makes is swallowed, or it would close the menu.
+ */
+let hold: { timer: number; x: number; y: number; id: number } | null = null;
+let swallowClick = false;
+
+function cancelHold(): void {
+  if (hold) window.clearTimeout(hold.timer);
+  hold = null;
+}
+
+function onTouchDown(event: PointerEvent): void {
+  cancelHold();
+  swallowClick = false;
+  const d = editDesk();
+  const from = event.target instanceof Element ? event.target : null;
+  if (event.pointerType !== "touch" || !d || !from || !d.viewport.contains(from)) return;
+  const { clientX, clientY, pointerId } = event;
+  hold = {
+    x: clientX,
+    y: clientY,
+    id: pointerId,
+    timer: window.setTimeout(() => {
+      hold = null;
+      swallowClick = true;
+      // The press may have repainted the desk; aim at what is there now.
+      const target = document.elementFromPoint(clientX, clientY) ?? editDesk()?.viewport;
+      target?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX, clientY }));
+    }, 500),
+  };
+}
+
+function onTouchMove(event: PointerEvent): void {
+  if (hold && event.pointerId === hold.id && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > 8) cancelHold();
+}
+
 function onClick(event: MouseEvent): void {
   const from = event.target instanceof Element ? event.target : null;
+  if (swallowClick) {
+    swallowClick = false;
+    if (!from?.closest(".canvas-menu")) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+  }
   const strip = from?.closest("[data-zoom-selection], [data-minimap-toggle]");
   if (strip) {
     event.preventDefault();
@@ -162,6 +219,10 @@ export function bindCanvasMenu(): void {
   if (marks.__plotCanvasMenu) return;
   marks.__plotCanvasMenu = true;
   document.addEventListener("contextmenu", onContextMenu, true);
+  document.addEventListener("pointerdown", onTouchDown, { passive: true, capture: true });
+  document.addEventListener("pointermove", onTouchMove, { passive: true, capture: true });
+  document.addEventListener("pointerup", cancelHold, { passive: true, capture: true });
+  document.addEventListener("pointercancel", cancelHold, { passive: true, capture: true });
   document.addEventListener("click", onClick, true);
   document.addEventListener("mouseover", onOver);
   document.addEventListener("pointermove", notePointer, { passive: true, capture: true });

@@ -6,6 +6,8 @@ import type { DeskTool } from "./draw-ui.ts";
 import { currentItems, editDesk, send, sendVerb } from "./edit-command.ts";
 import { copySelection, cutSelection, hasClip, pasteClip, zoomToSelection } from "./edit-clipboard.ts";
 import type { Point } from "../document/geom.ts";
+import type { PickItem } from "../document/model.ts";
+import { openResizeDialog } from "./desk-tools.ts";
 
 /**
  * Rayon's right-click menu on the canvas (live study section 7), in Plot's
@@ -32,10 +34,10 @@ function click(selector: string): void {
   document.querySelector<HTMLElement>(selector)?.click();
 }
 
-function layerIdsOfPick(): string[] {
+function layerIdsOfPick(pick: readonly PickItem[] = currentItems()): string[] {
   const d = editDesk();
   if (!d) return [];
-  const ids = currentItems().map((pick) =>
+  const ids = pick.map((pick) =>
     pick.kind === "shape" ? d.sheet.shapes.find((s) => s.id === pick.id)?.layerId : d.document.devices.find((x) => x.id === pick.id)?.layerId,
   );
   return [...new Set(ids.filter((id): id is string => Boolean(id)))];
@@ -68,9 +70,14 @@ function similar(by: "kind" | "layer"): void {
   send({ type: "selectItems", sheetId: d.sheet.id, items: out }, `Picked ${out.length}`, false);
 }
 
-function rowsFor(at: Point | null, deviceId: string | null): Row[] {
+/**
+ * `pick` is what is picked as the menu opens. A long press picks the item
+ * under the finger while the gesture still holds the paint back, so the
+ * caller passes it rather than letting the rows read a stale desk.
+ */
+function rowsFor(at: Point | null, deviceId: string | null, pick: readonly PickItem[] = currentItems()): Row[] {
   const d = editDesk();
-  const picked = currentItems().length > 0;
+  const picked = pick.length > 0;
   const arm = (tool: DeskTool) => () => armTool.peek()?.(tool);
   const arrange = (to: ArrangeTo, word: string) => () => sendVerb({ verb: "arrange", items: currentItems(), to }, word, false);
   const states = d?.sheet.layerStates ?? [];
@@ -90,11 +97,11 @@ function rowsFor(at: Point | null, deviceId: string | null): Row[] {
       item("show-all", "Show all Layers", () => setLayers(states.filter((s) => s.hidden).map((s) => s.layerId), "hidden", false, "Every Layer shows"), { off: !anyHidden }),
       item("unlock-all", "Unlock all Layers", () => setLayers(states.filter((s) => s.locked).map((s) => s.layerId), "locked", false, "Every Layer unlocked"), { off: !anyLocked }),
       rule,
-      item("resize-ratio", "Resize everything by ratio…", () => legacyResize(null)),
+      item("resize-ratio", "Resize everything by ratio…", () => openResizeDialog("ratio")),
     );
     return rows;
   }
-  const layers = layerIdsOfPick();
+  const layers = layerIdsOfPick(pick);
   const locked = d ? layers.some((id) => isLayerLocked(d.sheet.layerStates, id)) : false;
   rows.push(
     { kind: "sub", id: "similar", label: "Select similar", rows: [item("same-kind", "Same kind", () => similar("kind")), item("same-layer", "Same Layer", () => similar("layer"))] },
@@ -115,22 +122,9 @@ function rowsFor(at: Point | null, deviceId: string | null): Row[] {
     rule,
     item("zoom-selection", "Zoom to selection", zoomToSelection, { key: "⇧ Z", icon: "zoomSelection" }),
   );
-  if (deviceId) rows.push(item("resize-block", "Resize this Block on this Sheet…", () => legacyResize(deviceId)));
+  if (deviceId) rows.push(item("resize-block", "Resize this Block…", () => openResizeDialog("block", deviceId)));
   return rows;
 }
-
-/** The desk's own Resize dialogs live behind its old menu; open that and pick the entry. */
-function legacyResize(deviceId: string | null): void {
-  const d = editDesk();
-  if (!d) return;
-  const target = (deviceId && d.desk.querySelector(`.device-mark[data-device-id="${CSS.escape(deviceId)}"]`)) || d.viewport;
-  passThrough = true;
-  target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: -999, clientY: -999 }));
-  passThrough = false;
-  document.querySelector<HTMLButtonElement>(`[data-context-menu] [data-context-action="${deviceId ? "block" : "ratio"}"]`)?.click();
-}
-
-let passThrough = false;
 
 function rowsHtml(rows: readonly Row[]): string {
   return rows
@@ -143,7 +137,3 @@ function rowsHtml(rows: readonly Row[]): string {
 }
 
 export { rowsFor, rowsHtml, type Row };
-
-export function isPassingThrough(): boolean {
-  return passThrough;
-}

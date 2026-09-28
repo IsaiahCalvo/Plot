@@ -86,6 +86,8 @@ export const camera: Store<CameraReading> = createStore<CameraReading>(
 export type CameraApi = {
   /** Zoom about a client point when one exists, else about the desk centre. */
   setZoom(zoom: number, about?: { clientX: number; clientY: number }): void;
+  /** Zoom to selection: fill the view with a client-space box, centred. */
+  zoomToClientBox(box: { left: number; top: number; right: number; bottom: number }): void;
   step(direction: 1 | -1): void;
   apply(choice: ZoomChoice): void;
   /** Re-fit because the visible desk changed — a drawer, a dock, a resize. */

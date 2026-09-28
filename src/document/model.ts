@@ -144,9 +144,9 @@ import {
 import type { ArcConstruction, Arrowheads, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "./shapes.ts";
 import type { Point as DrawPoint } from "./geom.ts";
 import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./resize.ts";
-import { applyWallEdit, drawWallsOn, drawZoneOn, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
+import { applyWallEdit, drawWallsOn, drawZoneOn, refitZones, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
 import { apertureInches } from "./snap.ts";
-import { cloneSheetForDuplicate, devicesAfterDuplicate } from "./duplicate.ts";
+import { cloneSheetForDuplicate, devicesAfterDuplicate, relinkDuplicatedDevices } from "./duplicate.ts";
 import {
   applyScheduleExcelOn,
   editScheduleFieldOn,
@@ -1123,7 +1123,7 @@ function duplicateSheetOn(input: {
   const buildingFloor = wrapDeviceError(() => requireBuildingFloor(input.buildingFloor));
   const letter = sectionLetterOf(input.document, input.sheetId);
   const id = nextSheetId(input.document, letter);
-  const sheet = cloneSheetForDuplicate({ source, id, buildingFloor });
+  const cloned = cloneSheetForDuplicate({ source, id, buildingFloor });
   const devices = wrapDeviceError(() =>
     devicesAfterDuplicate({
       stencil: input.document.stencil,
@@ -1134,6 +1134,8 @@ function duplicateSheetOn(input: {
       bringDevices: input.bringDevices,
     }),
   );
+  const copies = devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === id);
+  const sheet = relinkDuplicatedDevices(cloned, input.document.devices, copies);
   return pruneDocument({
     ...input.document,
     project: { ...input.document.project, updatedAt: nowIso(input.now) },
@@ -1323,7 +1325,28 @@ function applyTitleBlockEdit(titleBlock: TitleBlock, edit: TitleBlockEdit): Titl
 
 /** Every edit, then associative Dimensions follow whatever they are tied to. */
 export function applyAction(input: { document: PlotDocument; action: PlotAction; now?: Date }): PlotDocument {
-  return relinkDimensions(input.document, applyActionCore(input));
+  return relinkDimensions(input.document, followWalls(input.document, applyActionCore(input)));
+}
+
+/** Zones take the new inside faces of Walls the edit moved. */
+function followWalls(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after.sections === before.sections) {
+    return after;
+  }
+  const old = new Map(before.sections.flatMap((section) => section.sheets.map((sheet) => [sheet.id, sheet] as const)));
+  let changed = false;
+  const sections = after.sections.map((section) => {
+    let touched = false;
+    const sheets = section.sheets.map((sheet) => {
+      const was = old.get(sheet.id);
+      const next = was === sheet ? sheet : refitZones(was, sheet);
+      touched ||= next !== sheet;
+      return next;
+    });
+    changed ||= touched;
+    return touched ? { ...section, sheets } : section;
+  });
+  return changed ? { ...after, sections } : after;
 }
 
 function applyActionCore(input: {

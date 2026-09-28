@@ -37,6 +37,7 @@ import { paintCommandPrompt } from "../shell/command-bar.ts";
 import { clampViewportInches } from "./drop-hit.ts";
 import {
   IDENTITY_VIEWPORT_CAM,
+  clampViewportZoom,
   clientToViewportWorldInches,
   nextViewportWheelZoom,
   panViewport,
@@ -542,7 +543,8 @@ export function bindDesk(input: {
 
   /** §7.3 — the graphite margin is part of the scrollable content. */
   const sizePaper = (zoom: number): void => {
-    desk.style.setProperty("--desk-overscroll", `${overscrollMargin(desk.clientWidth, desk.clientHeight)}px`);
+    desk.style.setProperty("--desk-overscroll", `${overscrollMargin(desk.clientHeight, desk.clientHeight)}px`);
+    desk.style.setProperty("--desk-overscroll-x", `${overscrollMargin(desk.clientWidth, desk.clientWidth)}px`);
     paper.style.transform = `scale(${zoom})`;
     paperSlot.style.width = `${sheet.template.paper.widthIn * PX_PER_IN * zoom}px`;
     paperSlot.style.height = `${sheet.template.paper.heightIn * PX_PER_IN * zoom}px`;
@@ -705,10 +707,54 @@ export function bindDesk(input: {
     flash();
   };
 
+  /**
+   * Zoom to selection: fill most of what he can see with a client-space box and
+   * put its middle in the middle. In Viewport mode only the plan moves, inside
+   * the frame; the sheet camera stays frozen.
+   */
+  const zoomToClientBox = (box: { left: number; top: number; right: number; bottom: number }): void => {
+    const w = Math.max(box.right - box.left, 8);
+    const h = Math.max(box.bottom - box.top, 8);
+    const cx = (box.left + box.right) / 2;
+    const cy = (box.top + box.bottom) / 2;
+    if (input.focus === "viewport") {
+      const frame = viewportEl?.getBoundingClientRect();
+      if (!frame) {
+        return;
+      }
+      const world = clientToViewportWorldInches({ frame, sheetZoom: camera.zoom, cam: vpCam, clientX: cx, clientY: cy });
+      const fit = Math.min((frame.width * 0.6) / w, (frame.height * 0.6) / h);
+      const zoom = clampViewportZoom(vpCam.zoom * fit);
+      const midXIn = frame.width / 2 / camera.zoom / PX_PER_IN;
+      const midYIn = frame.height / 2 / camera.zoom / PX_PER_IN;
+      vpCam = { zoom, xIn: midXIn - world.xIn * zoom, yIn: midYIn - world.yIn * zoom };
+      applyViewportWorld();
+      publish();
+      return;
+    }
+    const rect = desk.getBoundingClientRect();
+    const before = origin();
+    const contentX = (cx - rect.left + desk.scrollLeft - before.x) / camera.zoom;
+    const contentY = (cy - rect.top + desk.scrollTop - before.y) / camera.zoom;
+    const fit = Math.min((desk.clientWidth * 0.6) / w, (desk.clientHeight * 0.6) / h);
+    const zoom = clampZoom(camera.zoom * fit);
+    sizePaper(zoom);
+    const placed = origin();
+    camera = {
+      zoom,
+      scrollLeft: placed.x + contentX * zoom - desk.clientWidth / 2,
+      scrollTop: placed.y + contentY * zoom - desk.clientHeight / 2,
+      fitted: false,
+    };
+    applyCamera();
+    flash();
+  };
+
   const api: CameraApi = {
     setZoom(zoom, about) {
       zoomAbout(zoom, about);
     },
+    zoomToClientBox,
     step(direction) {
       if (input.focus === "viewport") {
         zoomPlanAbout(stepZoom(vpCam.zoom, direction));
@@ -944,7 +990,7 @@ export function bindDesk(input: {
     if (
       event.target instanceof Element &&
       event.target.closest(
-        `[data-underlay], [data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-sheet-table], [data-marker-id], [data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .context-menu, [data-viewport-empty], .viewport-file-btn, ${CHROME_SURFACES}`,
+        `[data-underlay], [data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-sheet-table], [data-marker-id], [data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .canvas-menu, [data-viewport-empty], .viewport-file-btn, ${CHROME_SURFACES}`,
       )
     ) {
       return;

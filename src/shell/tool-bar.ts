@@ -74,9 +74,14 @@ function menuRowHtml(entry: Entry, armed: DeskTool, hasUnderlay: boolean): strin
 function groupHtml(group: Group, armed: DeskTool, hasUnderlay: boolean): string {
   const open = chromeState().flyout === group.id;
   const on = group.faces.some((entry) => entry.kind === "tool" && entry.tool === armed);
+  // On a narrow canvas the 2 x 2 grid folds to one face, Rayon's group menu:
+  // the armed tool when it lives in this group, otherwise the group's first.
+  const armedEntry = [...group.faces, ...group.menu].find((entry) => entry.kind === "tool" && entry.tool === armed);
+  const lead = armedEntry ?? group.faces[0]!;
   return `
       <div class="dock-grp" data-dock-group="${group.id}">
         <div class="dock-grid">${group.faces.map((entry) => faceHtml(entry, armed)).join("")}</div>
+        <div class="dock-lead">${faceHtml(lead, armed)}</div>
         <span class="dock-menu-anchor">
           <button type="button" class="dock-caret ${on ? "is-on" : ""}" data-flyout="${group.id}" aria-expanded="${open}" aria-haspopup="menu" ${tipAttrs(`${group.title} tools`)}>${icon("caret", 12)}</button>
           <div class="popover flyout dock-menu" role="menu" aria-label="${group.title}" ${open ? "" : "hidden"}>

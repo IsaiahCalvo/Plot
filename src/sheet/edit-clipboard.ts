@@ -2,7 +2,7 @@ import { clipOf, type Clip } from "../document/edit-arrange.ts";
 import { picksOn } from "../document/edit-shared.ts";
 import { middleOf } from "./edit-commit.ts";
 import type { Point } from "../document/geom.ts";
-import { camera, cameraApi } from "../shell/contracts.ts";
+import { cameraApi } from "../shell/contracts.ts";
 import { currentItems, editDesk, say, sendVerb } from "./edit-command.ts";
 
 /**
@@ -84,18 +84,12 @@ export function zoomToSelection(): void {
     .filter((node): node is Element => node !== null)
     .map((node) => node.getBoundingClientRect())
     .filter((rect) => rect.width > 0 || rect.height > 0);
-  const host = d.desk.querySelector<HTMLElement>("[data-desk]") ?? d.desk;
   if (rects.length === 0) return;
-  const left = Math.min(...rects.map((r) => r.left));
-  const top = Math.min(...rects.map((r) => r.top));
-  const right = Math.max(...rects.map((r) => r.right));
-  const bottom = Math.max(...rects.map((r) => r.bottom));
-  const view = host.getBoundingClientRect();
-  const fit = Math.min((view.width * 0.6) / Math.max(right - left, 8), (view.height * 0.6) / Math.max(bottom - top, 8));
-  const zoom = camera.get().zoom || 1;
-  const cx = (left + right) / 2;
-  const cy = (top + bottom) / 2;
-  api.setZoom(zoom * fit, { clientX: cx, clientY: cy });
-  host.scrollBy({ left: cx - (view.left + view.width / 2), top: cy - (view.top + view.height / 2) });
+  api.zoomToClientBox({
+    left: Math.min(...rects.map((r) => r.left)),
+    top: Math.min(...rects.map((r) => r.top)),
+    right: Math.max(...rects.map((r) => r.right)),
+    bottom: Math.max(...rects.map((r) => r.bottom)),
+  });
   say("Zoomed to the selection");
 }
