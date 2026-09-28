@@ -3237,6 +3237,13 @@ function bindGlobalKeys(): void {
     clampFlyouts();
   });
   window.addEventListener("keydown", (event) => {
+    const menus = state.chrome;
+    if (event.key === "Escape" && (menus.file || menus.sheets || menus.layers || menus.draw || menus.notes || menus.schedules || menus.more)) {
+      event.preventDefault();
+      closeChromeMenus();
+      render();
+      return;
+    }
     if (event.key === "Escape" && (state.deletePromptId || state.deletePromptIds.length > 0)) {
       event.preventDefault();
       state.deletePromptId = null;

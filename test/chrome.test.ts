@@ -21,14 +21,18 @@ import { printPromptFrom, renderPrintDialogHtml } from "../src/sheet/print-ui.ts
 import { renderStencilHtml } from "../src/sheet/stencil.ts";
 import { readFileSync } from "node:fs";
 import { renderIconSpriteHtml } from "../src/shell/icons.ts";
-import { renderTitleBarHtml } from "../src/shell/title-bar.ts";
+import { renderSheetTabsHtml } from "../src/shell/title-bar.ts";
 import { renderToolBarHtml } from "../src/shell/tool-bar.ts";
-import { renderStatusStripHtml, cursorReadout, noteFromToastHtml } from "../src/shell/status-strip.ts";
+import { promptHtml } from "../src/shell/command-bar.ts";
+import { searchCommands } from "../src/shell/command-registry.ts";
+import { renderCanvasReadoutHtml, cursorReadout, noteFromToastHtml, renderToastHtml } from "../src/shell/status-strip.ts";
 import { renderContextRailHtml } from "../src/shell/context-rail.ts";
-import { renderPhoneBottomBarHtml, renderDeskOnlyListHtml, renderPhoneFileDrawerHtml } from "../src/shell/phone-bar.ts";
+import { renderLeftSideHtml } from "../src/shell/left-panel.ts";
+import { renderPhoneBottomBarHtml, renderPhoneFileDrawerHtml, renderPhoneToolsHtml } from "../src/shell/phone-bar.ts";
 import { renderZoomControlHtml } from "../src/shell/zoom-control.ts";
-import { resetChromeState, setChromeState } from "../src/shell/chrome-state.ts";
+import { chromeState, resetChromeState, setChromeState, toggleLeftPanel } from "../src/shell/chrome-state.ts";
 import { saveState, statusFacts, ZOOM_CHOICES } from "../src/shell/contracts.ts";
+import { TOOL_FACTS, TOOL_KEYS } from "../src/shell/tool-labels.ts";
 
 /** A Project with one Sheet in Section B, which is what the chrome is drawn around. */
 function jobWithSheet(): ReturnType<typeof createProject> {
@@ -50,23 +54,29 @@ function fileHtml(open = true): string {
   return renderFileMenuHtml({ open, projectName: "Desk Job", renameName: "Desk Job", renameError: "", busy: false });
 }
 
+function leftSide(document = jobWithSheet()): string {
+  return renderLeftSideHtml({
+    document,
+    sheet: sheetB1(document),
+    busy: false,
+    stencilHtml: renderStencilHtml({ document, pendingBlockId: null, selectedDeviceId: null }),
+    fileHtml: fileHtml(false),
+    fileOpen: false,
+    pendingMarkerNoteId: null,
+    pendingMarkerPuff: false,
+  });
+}
+
+function rightPanel(document = jobWithSheet()): string {
+  return renderContextRailHtml({ document, sheet: sheetB1(document), tool: "select", pendingMarkerNoteId: null, pendingMarkerPuff: false });
+}
+
 describe("the icon set", () => {
   it("paints the sprite in the frame, so every glyph has something to point at", () => {
     resetChromeState();
     const document = jobWithSheet();
     const sprite = renderIconSpriteHtml();
-    const chrome = [
-      renderTitleBarHtml({ document, selectedSheetId: "B1", busy: false, fileHtml: fileHtml() }),
-      renderToolBarHtml({ tool: "select", hasUnderlay: false }),
-      renderContextRailHtml({
-        document,
-        sheet: sheetB1(document),
-        tool: "select",
-        pendingMarkerNoteId: null,
-        pendingMarkerPuff: false,
-      }),
-      renderPhoneBottomBarHtml(),
-    ].join("");
+    const chrome = [leftSide(document), renderToolBarHtml({ tool: "select", hasUnderlay: false }), rightPanel(document), renderPhoneBottomBarHtml()].join("");
     const used = new Set([...chrome.matchAll(/href="#ic-([a-z]+)"/g)].map((match) => match[1]));
     expect(used.size).toBeGreaterThan(20);
     for (const name of used) {
@@ -84,74 +94,74 @@ describe("the icon set", () => {
   });
 });
 
-describe("title bar", () => {
-  it("carries File, the Project name, the Sheet tabs and one Issue button", () => {
+// Version 3 moved the title bar's contents (Rayon has no title bar): File to the
+// rail's Menu, the name, save state and Issue to the properties header, and the
+// sheet tabs to the top-left of the canvas.
+describe("the frame's header pieces", () => {
+  it("puts the Menu in the rail and the name, save state and one Issue in the properties header", () => {
     resetChromeState();
-    const document = jobWithSheet();
-    const html = renderTitleBarHtml({ document, selectedSheetId: "B1", busy: false, fileHtml: fileHtml(false) });
-    expect(html).toContain("data-file-menu");
-    expect(html).toContain(">Desk Job<");
-    expect(html).toContain("data-sheet-tabs");
-    expect(html).toContain('data-open-sheet="B1"');
-    expect(html).toContain('data-add-sheet="B"');
-    expect(html).toContain('id="print-set"');
-    expect(html).toContain(">Issue");
-    expect(html.match(/btn-primary/g) ?? []).toHaveLength(1);
-    expect(html).not.toContain(">More<");
+    const left = leftSide();
+    expect(left).toContain("data-rail-file");
+    expect(left).toContain("data-file-menu");
+    const right = rightPanel();
+    expect(right).toContain(">Desk Job<");
+    expect(right).toContain('id="print-set"');
+    expect(right).toContain(">Issue<");
+    expect(right.match(/btn-primary/g) ?? []).toHaveLength(1);
+    expect(right).not.toContain(">More<");
   });
 
-  it("says the save state in the bar, in words as well as a dot", () => {
+  it("says the save state in words as well as a dot", () => {
     saveState.set("unsaved");
-    const html = renderTitleBarHtml({ document: jobWithSheet(), selectedSheetId: "B1", busy: false, fileHtml: "" });
+    const html = rightPanel();
     expect(html).toContain('data-save-state="unsaved"');
     expect(html).toContain("is-unsaved");
     expect(html).toContain(">Unsaved<");
     saveState.set("saved");
-    expect(renderTitleBarHtml({ document: jobWithSheet(), selectedSheetId: "B1", busy: false, fileHtml: "" })).toContain(">Saved<");
+    expect(rightPanel()).toContain(">Saved<");
   });
 
-  it("keeps the Sheet menu in the DOM and hidden until he asks for it", () => {
+  it("draws the sheet tabs with a +, and keeps the Sheet menu hidden until he asks", () => {
     resetChromeState();
     const document = jobWithSheet();
-    const closed = renderTitleBarHtml({ document, selectedSheetId: "B1", busy: false, fileHtml: "" });
-    expect(closed).toContain('data-tab-menu="B1"');
+    const closed = renderSheetTabsHtml({ document, selectedSheetId: "B1", busy: false });
+    expect(closed).toContain("data-sheet-tabs");
+    expect(closed).toContain('data-open-sheet="B1"');
+    expect(closed).toContain('data-add-sheet="B"');
     expect(closed).toMatch(/data-tab-menu="B1"[^>]*hidden/);
     expect(closed).toContain("data-duplicate-sheet");
     expect(closed).toContain("data-building-floor");
     setChromeState({ tabMenuSheetId: "B1" });
-    const open = renderTitleBarHtml({ document, selectedSheetId: "B1", busy: false, fileHtml: "" });
-    expect(open).not.toMatch(/data-tab-menu="B1"[^>]*hidden/);
+    expect(renderSheetTabsHtml({ document, selectedSheetId: "B1", busy: false })).not.toMatch(/data-tab-menu="B1"[^>]*hidden/);
     resetChromeState();
   });
 });
 
-describe("tool bar", () => {
-  it("shows every draw tool, with no More and no Draw menu", () => {
+describe("the dock", () => {
+  it("reaches every tool from a face or a group menu, with no More and no Draw menu", () => {
     resetChromeState();
     const html = renderToolBarHtml({ tool: "select", hasUnderlay: false });
-    for (const tool of ["line", "arrow", "polyline", "arc", "rectangle", "circle", "polygon", "cloud", "pen", "freehand", "text", "callout"]) {
+    for (const tool of Object.keys(TOOL_FACTS)) {
       expect(html, tool).toContain(`data-desk-tool="${tool}"`);
     }
-    expect(html).toContain('data-desk-tool="select"');
-    expect(html).toContain('data-desk-tool="erase"');
-    expect(html).toContain('data-desk-tool="trim"');
     expect(html).not.toContain(">More<");
     expect(html).not.toContain('data-toggle-chrome="draw"');
-    expect(html).not.toContain('data-toggle-chrome="more"');
+    expect(html).toContain("data-open-command-line");
   });
 
-  it("disables Undo and Redo and says why while there is no history", () => {
+  it("groups faces 2 x 2 with a caret menu that opens above", () => {
+    resetChromeState();
     const html = renderToolBarHtml({ tool: "select", hasUnderlay: false });
-    expect(html).toMatch(/data-history="undo"[^>]*disabled/);
-    expect(html).toMatch(/data-history="redo"[^>]*disabled/);
-    expect(html).toContain("Nothing to undo yet");
-    expect(html).toContain("Nothing to redo");
+    expect(html.match(/class="dock-grp"/g) ?? []).toHaveLength(6);
+    expect(html).toMatch(/data-flyout="g-shapes"[^>]*aria-expanded="false"/);
+    setChromeState({ flyout: "g-shapes" });
+    expect(renderToolBarHtml({ tool: "select", hasUnderlay: false })).toMatch(/aria-label="Shapes" >/);
+    resetChromeState();
+    expect(readStyle("chrome")).toMatch(/\.dock-menu,\s*\.strip-menu \{\s*animation-name: plot-pop-up/);
   });
 
   it("gives floor-plan upload real file inputs, and Calibrate, Group and Ungroup one bound address each", () => {
     const html = renderToolBarHtml({ tool: "select", hasUnderlay: false });
-    expect(html).toContain(">Floor plan<");
-    expect((html.match(/data-underlay-file/g) ?? []).length).toBeGreaterThanOrEqual(3);
     expect((html.match(/<input type="file"[^>]*data-underlay-file/g) ?? []).length).toBeGreaterThanOrEqual(2);
     expect(html.match(/\sdata-calibrate-start[\s>]/g) ?? []).toHaveLength(1);
     expect(html.match(/\sdata-group-pick[\s>]/g) ?? []).toHaveLength(1);
@@ -159,124 +169,103 @@ describe("tool bar", () => {
     expect(html).toMatch(/data-calibrate-start[^>]*disabled/);
   });
 
-  it("shows the armed tool on the split face, matching the status strip", () => {
+  it("shows the armed tool pressed on its face", () => {
     resetChromeState();
-    const rectangle = renderToolBarHtml({ tool: "rectangle", hasUnderlay: false });
-    expect(rectangle).toMatch(/class="tool split-face"[^>]*data-desk-tool="rectangle"[^>]*aria-pressed="true"/);
-    const cloud = renderToolBarHtml({ tool: "cloud", hasUnderlay: false });
-    expect(cloud).toMatch(/class="tool split-face"[^>]*data-desk-tool="cloud"[^>]*aria-pressed="true"/);
-    expect(cloud).not.toMatch(/class="tool split-face"[^>]*data-desk-tool="rectangle"/);
+    expect(renderToolBarHtml({ tool: "select", hasUnderlay: false })).toMatch(/data-desk-tool="select" aria-pressed="true"/);
   });
 
-  it("puts Snap and the zoom readout hard right", () => {
+  it("is replaced by the command bar while a command runs", () => {
+    resetChromeState();
+    const html = renderToolBarHtml({ tool: "rectangle", hasUnderlay: false });
+    expect(html).toContain('data-slot-shows="command"');
+    expect(html).toContain("data-command-bar");
+    expect(html).toContain("data-command-done");
+    expect(html).not.toContain("data-dock>");
+    const circle = renderToolBarHtml({ tool: "circle", hasUnderlay: false, circle: "diameter" });
+    expect(circle).toMatch(/data-circle-construction="diameter" aria-pressed="true"/);
+    const line = renderToolBarHtml({ tool: "line", hasUnderlay: false });
+    expect(line).toContain("data-command-distance");
+    expect(line).toContain("data-command-angle");
+  });
+
+  it("sets the nouns of a prompt in bold, as Rayon does", () => {
+    expect(promptHtml("Set another point or type a distance")).toBe("Set another <b>point</b> or type a <b>distance</b>");
+  });
+
+  it("puts the command line in the dock slot when it is open", () => {
+    resetChromeState();
+    setChromeState({ commandLine: { open: true, query: "rec", active: 0 } });
+    const html = renderToolBarHtml({ tool: "select", hasUnderlay: false });
+    expect(html).toContain('data-slot-shows="command-line"');
+    expect(html).toContain("data-command-input");
+    expect(html).toContain(">Actions<");
+    resetChromeState();
+  });
+});
+
+describe("the command line", () => {
+  it("ranks the exact shortcut first, then names that start with what he typed", () => {
+    expect(searchCommands("l")[0]?.id).toBe("tool:line");
+    expect(searchCommands("rec")[0]?.id).toBe("tool:rectangle");
+    expect(searchCommands("issue")[0]?.id).toBe("issue");
+    expect(searchCommands("s").length).toBeLessThanOrEqual(5);
+    expect(searchCommands("")).toEqual([]);
+  });
+
+  it("keeps §11's letters: t Text box, x Trim, g Cloud, and no letter twice", () => {
+    expect(TOOL_KEYS.t).toBe("text");
+    expect(TOOL_KEYS.x).toBe("trim");
+    expect(TOOL_KEYS.g).toBe("cloud");
+    const keys = Object.values(TOOL_FACTS).map((facts) => facts.key).filter(Boolean);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe("the bottom-right strip", () => {
+  it("carries Undo, Redo, Snap and the scale menu, disabled with a reason while there is no history", () => {
     statusFacts.set({ ...statusFacts.get(), snapOn: true });
-    const html = renderToolBarHtml({ tool: "select", hasUnderlay: true });
-    expect(html).toContain("data-snap-toggle");
-    expect(html).toMatch(/data-snap-toggle[^>]*aria-pressed="true"/);
-    expect(html.indexOf("spacer")).toBeLessThan(html.indexOf("data-snap-toggle"));
+    const html = rightPanel();
+    expect(html).toMatch(/data-history="undo"[^>]*disabled/);
+    expect(html).toContain("Nothing to undo yet");
+    expect(html).toMatch(/data-snap-toggle aria-pressed="true"/);
+    expect(html.indexOf("data-history")).toBeLessThan(html.indexOf("data-snap-toggle"));
     expect(html.indexOf("data-snap-toggle")).toBeLessThan(html.indexOf("data-zoom-readout"));
   });
 
-  it("offers every zoom choice the contract names, and the stepper is live", () => {
-    const html = renderZoomControlHtml();
+  it("offers every zoom choice the contract names, and calibration beside them", () => {
+    const html = renderZoomControlHtml({ hasUnderlay: true });
     for (const choice of ZOOM_CHOICES) {
       expect(html, String(choice)).toContain(`data-zoom-choice="${choice}"`);
     }
     expect(html).toContain("Fit sheet");
     expect(html).toContain("Fit width");
-    expect(html).not.toContain("Zoom lands with the desk rebuild");
-    expect(html).toMatch(/data-zoom-step="1"[^>]*aria-label="Zoom in"/);
-    expect(html).not.toMatch(/data-zoom-step="1"[^>]*disabled/);
+    expect(html).toMatch(/data-zoom-step="1"/);
+    expect(html).toContain('data-forward="[data-calibrate-start]"');
   });
 });
 
-describe("status strip", () => {
-  it("states the mode, the tool, the pointer, the Scale and Snap", () => {
-    statusFacts.set({ cursor: null, scaleLabel: "None", snapOn: true, paperSize: null, sheetInSet: null, warning: null });
-    const document = jobWithSheet();
-    const html = renderStatusStripHtml({ tool: "line", document, sheet: sheetB1(document) });
-    expect(html).toContain(">Sheet<");
-    expect(html).toContain(">Line<");
-    expect(html).toContain("data-status-cursor");
-    expect(html).toContain(">Scale None<");
-    expect(html).toContain(">Snap on<");
-    expect(html).toContain("Arch D");
-    expect(html).toContain("Sheet 1 of 1");
-  });
-
+describe("over the canvas", () => {
   it("names the units it is talking in, and only claims plan units once a Scale exists", () => {
     expect(cursorReadout("12 3/8\" × 4\"", "None")).toBe("Paper 12 3/8\" × 4\"");
     expect(cursorReadout("34' 6\" × 12' 0\"", "1/8\" = 1'-0\"")).toBe("Plan 34' 6\" × 12' 0\"");
     expect(cursorReadout(null, "None")).toBe("—");
   });
-});
 
-describe("the rails", () => {
-  it("gives the Stencil a search, its categories, two-up tiles and Unplaced", () => {
-    const document = createProject({ name: "Stencil Job" });
-    const html = renderStencilHtml({ document, pendingBlockId: null, selectedDeviceId: null });
-    expect(html).toContain("data-stencil-search");
-    expect(html).toContain("data-category-tiles");
-    expect(html).toContain('class="tiles"');
-    expect(html).toContain("data-unplaced-well");
-    expect(html).toContain('data-toggle-rail="left"');
-    expect(html).toContain("rail-strip");
-    expect(html).not.toContain('data-toggle-chrome="stencil"');
-    expect(html).not.toContain(">Close<");
+  it("hides the readout's mode on the Sheet and its pointer when there is none", () => {
+    statusFacts.set({ cursor: null, scaleLabel: "None", snapOn: true, paperSize: null, sheetInSet: null, warning: null });
+    const html = renderCanvasReadoutHtml();
+    expect(html).toMatch(/data-status-mode hidden/);
+    expect(html).toMatch(/data-status-cursor hidden/);
   });
 
-  it("keeps Selection on top and all three tabs in the DOM, two hidden", () => {
-    resetChromeState();
-    const document = jobWithSheet();
-    const html = renderContextRailHtml({
-      document,
-      sheet: sheetB1(document),
-      tool: "select",
-      pendingMarkerNoteId: null,
-      pendingMarkerPuff: false,
-    });
-    expect(html.indexOf("data-selection-section")).toBeLessThan(html.indexOf("rail-tabs"));
-    expect(html).toContain('data-rail-tab="layers"');
-    expect(html).toContain('data-rail-tab="notes"');
-    expect(html).toContain('data-rail-tab="schedules"');
-    expect(html).toMatch(/data-rail-pane="notes"[^>]*hidden/);
-    expect(html).not.toMatch(/data-rail-pane="layers"[^>]*hidden/);
-    expect(html).toContain('data-open-schedule="camera"');
-    expect(html).toContain('data-open-schedule="door"');
-    expect(html).toContain('data-open-schedule="patching"');
-    expect(html).toContain('data-toggle-rail="right"');
-  });
-
-  it("carries two signals for a hidden Layer and two for a locked one", () => {
-    const document = jobWithSheet();
-    const html = renderLayersPanelHtml({ document, sheet: sheetB1(document) });
-    expect(html).toContain("data-layer-hide");
-    expect(html).toContain("data-layer-lock");
-    expect(html).toContain('aria-label="Hide Cameras"');
-    expect(html).toContain('aria-label="Lock Cameras"');
-    expect(html).toContain("rail-row");
-  });
-});
-
-describe("no toast anywhere", () => {
-  it("says the last action in the status strip instead of floating it", () => {
-    const document = jobWithSheet();
-    const toast = `<p class="toast" data-kind="ok" role="status">Saved Sheet B1</p>`;
-    const html = renderStatusStripHtml({
-      tool: "select",
-      document,
-      sheet: sheetB1(document),
-      note: noteFromToastHtml(toast),
-    });
+  // Version 2 banned toasts. Version 3 copies Rayon, whose last-action notice is
+  // a small toast at the top centre of the canvas.
+  it("says the last action as a Rayon toast, and an error in the error colour", () => {
+    const html = renderToastHtml(noteFromToastHtml(`<p class="toast" data-kind="ok">Saved Sheet B1</p>`));
     expect(html).toContain("data-status-note");
     expect(html).toContain("Saved Sheet B1");
-    expect(html).not.toContain('class="toast"');
-  });
-
-  it("puts an error in the same place, in the error colour", () => {
-    const note = noteFromToastHtml(`<p class="toast" data-kind="error">Could not open that PLT</p>`);
-    expect(note).toEqual({ text: "Could not open that PLT", kind: "error" });
-    expect(readStyle("chrome")).toMatch(/\.status-note\[data-kind="error"\] \{\s*color: var\(--error\)/);
+    expect(noteFromToastHtml(`<p class="toast" data-kind="error">Could not open that PLT</p>`)).toEqual({ text: "Could not open that PLT", kind: "error" });
+    expect(readStyle("chrome")).toMatch(/\.toast\[data-kind="error"\] \.ic,/);
   });
 
   it("says it on the empty desk too, as a line and not a float", () => {
@@ -287,6 +276,55 @@ describe("no toast anywhere", () => {
   });
 });
 
+describe("the rail and the panels", () => {
+  it("gives the Stencil a search, its categories, tiles and Unplaced", () => {
+    const document = createProject({ name: "Stencil Job" });
+    const html = renderStencilHtml({ document, pendingBlockId: null, selectedDeviceId: null });
+    expect(html).toContain("data-stencil-search");
+    expect(html).toContain("data-category-tiles");
+    expect(html).toContain("data-unplaced-well");
+    expect(html).not.toContain('data-toggle-chrome="stencil"');
+    expect(html).not.toContain(">Close<");
+  });
+
+  // Version 2's right rail held Layers, Notes and Schedules as tabs. Version 3
+  // follows Rayon: one left panel at a time, chosen from the icon rail.
+  it("renders every pane once and shows only the one he opened", () => {
+    resetChromeState();
+    const closed = leftSide();
+    for (const pane of ["sheets", "layers", "stencil", "schedules", "notes"]) {
+      expect(closed, pane).toContain(`data-left-panel="${pane}"`);
+      expect(closed, pane).toMatch(new RegExp(`data-left-pane="${pane}"[^>]*hidden`));
+    }
+    expect(closed).toMatch(/data-left-panel-host hidden/);
+    toggleLeftPanel("layers");
+    const open = leftSide();
+    expect(open).not.toMatch(/data-left-pane="layers"[^>]*hidden/);
+    expect(open).toMatch(/data-left-panel="layers" aria-pressed="true"/);
+    expect(open).toContain('data-open-schedule="camera"');
+    expect(open).toContain('data-open-schedule="door"');
+    expect(open).toContain('data-open-schedule="patching"');
+    toggleLeftPanel("layers");
+    expect(chromeState().leftPanel).toBeNull();
+  });
+
+  it("keeps the properties panel for what is selected, over the bottom strip", () => {
+    resetChromeState();
+    const html = rightPanel();
+    expect(html).toContain("data-selection-section");
+    expect(html.indexOf("data-selection-section")).toBeLessThan(html.indexOf("data-bottom-strip"));
+  });
+
+  it("carries two signals for a hidden Layer and two for a locked one", () => {
+    const document = jobWithSheet();
+    const html = renderLayersPanelHtml({ document, sheet: sheetB1(document) });
+    expect(html).toContain("data-layer-hide");
+    expect(html).toContain("data-layer-lock");
+    expect(html).toContain('aria-label="Hide Cameras"');
+    expect(html).toContain('aria-label="Lock Cameras"');
+  });
+});
+
 describe("the phone", () => {
   it("has five permanent stops and none of them is More", () => {
     resetChromeState();
@@ -294,7 +332,6 @@ describe("the phone", () => {
     for (const label of ["Sheets", "Stencil", "Tools", "Layers", "File"]) {
       expect(html, label).toContain(`>${label}</span>`);
     }
-    expect(html).not.toContain(">More<");
     expect(html).not.toContain("More</span>");
   });
 
@@ -307,22 +344,23 @@ describe("the phone", () => {
     expect(html).toContain('data-forward="[data-empty-create]"');
     expect(html).toContain('data-forward="[data-open-another]"');
     expect(html).toContain("data-rename-slot");
-    expect(html).toContain('data-zoom-choice="fit-sheet"');
-    expect(html).toContain('data-zoom-choice="actual"');
-    expect(html).toContain("Desk only");
   });
 
-  it("lists the desk-only work as disabled rows that say where to do it", () => {
-    const html = renderDeskOnlyListHtml();
-    expect(html).toContain("Calibrate the Drawing Scale");
-    expect(html).toContain("Trim");
-    expect(html).toContain("disabled");
-    expect(html).toContain("desk only");
+  // Audit D-1: a verb was live in one drawer and disabled in another. The
+  // phone now offers a short site kit and leaves desk-only work out entirely.
+  it("offers a short site kit and never a disabled copy of a live verb", () => {
+    const tools = renderPhoneToolsHtml("select");
+    for (const tool of ["select", "cloud", "text", "pen"]) {
+      expect(tools, tool).toContain(`data-desk-tool="${tool}"`);
+    }
+    expect(tools).not.toContain('data-desk-tool="trim"');
+    expect(tools).not.toContain("disabled");
+    expect(renderPhoneFileDrawerHtml({ document: jobWithSheet() })).not.toContain("disabled");
   });
 });
 
 describe("File and the dialogs", () => {
-  it("File is the Project verbs, with Issue left to the title bar", () => {
+  it("File is the Project verbs, with Issue left to the properties header", () => {
     const html = fileHtml();
     expect(html).toContain('id="rename-form"');
     expect(html).toContain('id="save-plot"');
@@ -426,16 +464,23 @@ describe("chrome styles", () => {
     const hex = css.match(/#[0-9a-fA-F]{3,8}/g) ?? [];
     expect(hex, hex.join(" ")).toHaveLength(0);
     for (const token of [
-      "var(--h-title-bar)",
-      "var(--h-tool-bar)",
-      "var(--h-status-strip)",
       "var(--w-left-rail)",
       "var(--w-right-rail)",
       "var(--w-rail-strip)",
+      "var(--w-dock)",
+      "var(--h-dock)",
+      "var(--dock-gap)",
+      "var(--shadow-float)",
       "var(--h-phone-bottom-bar)",
     ]) {
       expect(css, token).toContain(token);
     }
+  });
+
+  it("fades popovers in 75ms with a 3px slide, and keeps hovers instant", () => {
+    const css = readStyle("chrome");
+    expect(css).toContain("animation: plot-pop-down var(--dur-fade) var(--ease)");
+    expect(css).toMatch(/:where\(#app \.desk-stack\[data-app-frame\]\) button[^{]*\{[^}]*transition: none/);
   });
 
   it("caps a phone drawer so the top 40% of the viewport stays clear", () => {
@@ -443,7 +488,7 @@ describe("chrome styles", () => {
     expect(css).toContain("max-height: calc(60vh - var(--h-phone-bottom-bar) - env(safe-area-inset-bottom, 0px))");
   });
 
-  it("never floats chrome over the paper", () => {
+  it("never floats version 1's HUD over the paper", () => {
     const css = readStyle("chrome");
     expect(css).not.toMatch(/\.desk-hud/);
     expect(css).not.toMatch(/\.sheet-tools/);

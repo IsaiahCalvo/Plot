@@ -34,7 +34,7 @@ export function sheetsPaneHtml(document: PlotDocument, sheet: Sheet | null, busy
       const addHere = section.title
         ? `<button type="button" class="icon-btn is-small" data-add-sheet="${escapeAttr(section.letter)}" ${busy ? "disabled" : ""} ${tipAttrs(`Add a Sheet to Section ${section.letter}`)}>${icon("plus", 14)}</button>`
         : "";
-      return `<div class="pane-group"><div class="pane-group-head"><span>${escapeAttr(label)}</span>${addHere}</div>${rows || `<p class="empty-line">No Sheets in this Section.</p>`}</div>`;
+      return `<div class="pane-group"><div class="pane-group-head"><span>${escapeAttr(label)}</span>${addHere}</div>${rows}</div>`;
     })
     .join("");
   const current = sheet

@@ -899,6 +899,7 @@ button:disabled,
 
 .phone-tools {
   display: none;
+  pointer-events: auto;
 }
 
 /* --- command bar --------------------------------------------------------- */

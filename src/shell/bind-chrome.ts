@@ -366,7 +366,7 @@ export function applyChromeState(root: ParentNode = document): void {
   const phone = breakpoint === "phone";
   const leftShown = phone ? state.phoneStop === "sheets" || state.phoneStop === "stencil" || state.phoneStop === "layers" : state.leftPanel !== null;
   frame.classList.toggle("is-left-open", leftShown);
-  frame.dataset.leftPanel = state.leftPanel ?? "";
+  frame.dataset.openPane = state.leftPanel ?? "";
   frame.dataset.phoneOpen = state.phoneStop ?? "";
   frame.dataset.slot = state.commandLine.open ? "command-line" : "";
 

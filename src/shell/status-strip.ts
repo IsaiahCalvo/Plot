@@ -22,6 +22,10 @@ export function cursorReadout(cursor: string | null, scaleLabel: string): string
   if (!cursor) {
     return "—";
   }
+  // The desk already names its units in some readings ("x 7.38" y 11.63" paper").
+  if (/\b(paper|plan)\b/i.test(cursor)) {
+    return cursor;
+  }
   return scaleLabel === "None" ? `Paper ${cursor}` : `Plan ${cursor}`;
 }
 
