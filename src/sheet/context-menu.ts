@@ -9,6 +9,7 @@ import type { Point } from "../document/geom.ts";
 import type { PickItem } from "../document/model.ts";
 import { openResizeDialog } from "./desk-tools.ts";
 import { editShapeTextInPlace } from "./text-edit.ts";
+import { isPhone, showDeviceCard } from "./device-card.ts";
 
 /**
  * Rayon's right-click menu on the canvas (live study section 7), in Plot's
@@ -84,6 +85,18 @@ function rowsFor(at: Point | null, deviceId: string | null, pick: readonly PickI
   const states = d?.sheet.layerStates ?? [];
   const anyHidden = states.some((s) => s.hidden);
   const anyLocked = states.some((s) => s.locked);
+  if (picked && isPhone()) {
+    // On site the long press is Info, Move, Delete (workflow audit 9); the
+    // desk's full menu is a pointer's menu.
+    const infoId = deviceId ?? pick.find((p) => p.kind === "device")?.id ?? null;
+    return [
+      ...(infoId ? [item("info", "Info", () => showDeviceCard(infoId), { icon: "info" as const })] : []),
+      item("move", "Move", arm("move"), { icon: "move" }),
+      item("duplicate", "Duplicate", duplicateSelection),
+      rule,
+      item("delete", "Delete", () => click("[data-delete-selected]")),
+    ];
+  }
   const rows: Row[] = [
     item("copy", "Copy", copySelection, { key: "Ctrl C", off: !picked }),
     item("cut", "Cut", cutSelection, { key: "Ctrl X", off: !picked }),

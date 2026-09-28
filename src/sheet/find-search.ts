@@ -1,0 +1,92 @@
+import type { PlotDocument } from "../document/model.ts";
+import { deviceField, findBlock } from "../document/device.ts";
+
+/**
+ * Find (Ctrl+F): one search over what Isaiah reads on a Schedule and on the
+ * plan (workflow audit 3 and 9). Tags, descriptions, rooms, models, doors,
+ * IPs and MACs of every Device, and the text of every Note. Pure, so the
+ * ranking is testable in node.
+ */
+
+export type FindHit =
+  | {
+      readonly kind: "device";
+      readonly deviceId: string;
+      readonly tag: string;
+      readonly block: string;
+      readonly sheet: string;
+      /** The field that matched and its value, for the second line. */
+      readonly field: string;
+      readonly value: string;
+      readonly rank: number;
+    }
+  | {
+      readonly kind: "note";
+      readonly sheetId: string;
+      readonly noteId: string;
+      readonly number: number;
+      readonly text: string;
+      readonly rank: number;
+    };
+
+const FIELDS: readonly { key: string; label: string; read: (device: PlotDocument["devices"][number]) => string }[] = [
+  { key: "description", label: "Description", read: (device) => device.description },
+  { key: "location", label: "Location", read: (device) => deviceField(device, "location") },
+  { key: "model", label: "Model", read: (device) => deviceField(device, "model") },
+  { key: "door", label: "Door", read: (device) => deviceField(device, "door") },
+  { key: "hardware", label: "Hardware", read: (device) => deviceField(device, "hardware") },
+  { key: "ip", label: "IP", read: (device) => device.patch.ip },
+  { key: "mac", label: "MAC", read: (device) => device.patch.mac },
+  { key: "switch", label: "Switch", read: (device) => device.patch.switch },
+];
+
+function norm(value: string): string {
+  return value.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/** Tags match with or without their dashes: "c204" finds C-2-04. */
+function tagRank(tag: string, query: string): number | null {
+  const t = norm(tag);
+  const bare = t.replaceAll("-", "");
+  const q = query.replaceAll("-", "");
+  if (t === query || bare === q) return 0;
+  if (t.startsWith(query) || bare.startsWith(q)) return 1;
+  if (t.includes(query) || bare.includes(q)) return 2;
+  return null;
+}
+
+export function findInProject(document: PlotDocument, raw: string, limit = 40): FindHit[] {
+  const query = norm(raw);
+  if (query.length === 0) {
+    return [];
+  }
+  const hits: FindHit[] = [];
+  for (const device of document.devices) {
+    const block = findBlock(document.stencil, device.blockId)?.name ?? "";
+    const sheet = device.placement.kind === "placed" ? device.placement.sheetId : "Unplaced";
+    const base = { kind: "device" as const, deviceId: device.id, tag: device.name, block, sheet };
+    const byTag = tagRank(device.name, query);
+    if (byTag !== null) {
+      hits.push({ ...base, field: "Description", value: device.description || deviceField(device, "location"), rank: byTag });
+      continue;
+    }
+    const field = FIELDS.find((item) => norm(item.read(device)).includes(query));
+    if (field) {
+      hits.push({ ...base, field: field.label, value: field.read(device), rank: 3 });
+    }
+  }
+  for (const section of document.sections) {
+    for (const sheet of section.sheets) {
+      for (const note of sheet.notes?.notes ?? []) {
+        const number = `note ${note.number}`;
+        if (norm(note.text).includes(query) || number === query) {
+          hits.push({ kind: "note", sheetId: sheet.id, noteId: note.id, number: note.number, text: note.text, rank: number === query ? 0 : 4 });
+        }
+      }
+    }
+  }
+  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+  return hits
+    .sort((a, b) => a.rank - b.rank || collator.compare(a.kind === "device" ? a.tag : `~${a.number}`, b.kind === "device" ? b.tag : `~${b.number}`))
+    .slice(0, limit);
+}

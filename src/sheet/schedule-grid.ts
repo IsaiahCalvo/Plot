@@ -5,6 +5,8 @@ import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
 import { gridViewOf, planGridPaste, type GridEdit, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
 import { installGridKeys, type GridKeyTarget } from "./schedule-grid-keys.ts";
 import { tileWords } from "./stencil.ts";
+import { selectedDeviceIds } from "../document/select.ts";
+import { duplicateCells, scheduleContextItems } from "./schedule-link.ts";
 
 /**
  * The Schedule's editing surface is Jspreadsheet CE (MIT), not a grid of our
@@ -25,6 +27,10 @@ export type GridHandlers = {
   readonly onError: (message: string) => void;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
+  /** A row was picked in the grid: show its Device on the plan (workflow audit 3). */
+  readonly onRowPick?: (kind: OpenScheduleKind, deviceId: string) => void;
+  /** Show on plan from the row menu, zooming to it. */
+  readonly onShowOnPlan?: (deviceId: string) => void;
 };
 
 type Sort = { readonly col: number; readonly dir: 0 | 1 };
@@ -41,6 +47,10 @@ type Live = {
   syncing: boolean;
   focused: boolean;
   handlers: GridHandlers;
+  /** The Device picked on the plan, whose row is highlighted. */
+  linked: string | null;
+  /** The last row this grid sent to the plan, so the echo does not scroll. */
+  picked: string | null;
 };
 
 let live: Live | null = null;
@@ -76,6 +86,7 @@ function sync(state: Live, view: GridView): void {
   const next = orderedRows(view, state.sort);
   state.ids = next.ids;
   if (sameCells(state.sheet.getData(), next.cells)) {
+    markRows(state);
     return;
   }
   const selection = state.sheet.getSelection();
@@ -90,7 +101,43 @@ function sync(state: Live, view: GridView): void {
   } finally {
     state.syncing = false;
   }
+  markRows(state);
 }
+
+/**
+ * The row of the Device picked on the plan wears the accent wash, and an IP
+ * or switch port used twice is marked (workflow audit 3 and 5). Classes only:
+ * the grid's own selection is left alone, so the two never chase each other.
+ */
+function markRows(state: Live): void {
+  const body = state.host.querySelector("tbody");
+  if (!body) return;
+  const rows = [...body.children] as HTMLElement[];
+  rows.forEach((row, y) => row.classList.toggle("is-linked", state.ids[y] === state.linked && state.linked !== null));
+  body.querySelectorAll("td.is-dup").forEach((cell) => cell.classList.remove("is-dup"));
+  for (const [y, x] of duplicateCells(state.view.columns.map((column) => column.key), state.sheet.getData().map((row) => row.map((value) => String(value ?? ""))))) {
+    const cell = rows[y]?.querySelector(`td[data-x="${x}"]`);
+    cell?.classList.add("is-dup");
+    cell?.setAttribute("title", "Used by another row");
+  }
+}
+
+function link(state: Live, deviceId: string | null): void {
+  const changed = state.linked !== deviceId;
+  state.linked = deviceId;
+  markRows(state);
+  if (!changed || !deviceId || deviceId === state.picked) {
+    return;
+  }
+  state.picked = null;
+  const y = state.ids.indexOf(deviceId);
+  const row = state.host.querySelector("tbody")?.children[y];
+  if (row instanceof HTMLElement) {
+    row.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+}
+
+let pickTimer: number | undefined;
 
 function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: GridView; handlers: GridHandlers }): Live {
   const host = window.document.createElement("div");
@@ -111,7 +158,11 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
     toolbar: false,
     about: false,
     parseFormulas: false,
-    contextMenu: () => null,
+    contextMenu: (_sheet, _x, y, _event, _items, role) => {
+      if (!state || (role !== "cell" && role !== "row")) return false as unknown as null;
+      const deviceId = state.ids[Number(y)] ?? null;
+      return scheduleContextItems({ deviceId, target: keyTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id) });
+    },
     worksheets: [
       {
         data: [],
@@ -156,7 +207,19 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       const target = state;
       window.setTimeout(() => sync(target, target.view), 0);
     },
-    onselection: () => focusSink(),
+    onselection: (_sheet, _x1, y1, _x2, y2, origin) => {
+      focusSink();
+      if (!state || state.syncing || !origin || y1 !== y2) return;
+      const target = state;
+      const deviceId = target.ids[y1];
+      if (!deviceId || deviceId === target.linked) return;
+      window.clearTimeout(pickTimer);
+      // Arrowing down the rows walks the plan with them, after the key settles.
+      pickTimer = window.setTimeout(() => {
+        target.picked = deviceId;
+        target.handlers.onRowPick?.(target.kind, deviceId);
+      }, 90);
+    },
     oneditionend: () => focusSinkSoon(),
   });
   const sheet = worksheets[0];
@@ -174,7 +237,8 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   sink.tabIndex = -1;
   host.append(sink);
   holdFocus(host);
-  state = { kind: input.kind, host, sheet, sink, view: input.view, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers };
+  state = { kind: input.kind, host, sheet, sink, view: input.view, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers, linked: null, picked: null };
+  installSortClick(host, sheet);
   installGridKeys(keyTarget(state));
   return state;
 }
@@ -264,6 +328,32 @@ function keyTarget(state: Live): GridKeyTarget {
   };
 }
 
+/**
+ * One click on a header's sort arrow sorts, the way Survey's ledger and
+ * Excel's filter button do; a second click flips it (workflow audit 16). The
+ * rest of the header still selects the column.
+ */
+function installSortClick(host: HTMLElement, sheet: jspreadsheet.WorksheetInstance): void {
+  host.addEventListener("mousedown", (event) => {
+    const cell = event.target instanceof Element ? event.target.closest<HTMLElement>("thead td[data-x]") : null;
+    if (!cell) return;
+    const box = cell.getBoundingClientRect();
+    if (event.clientX < box.right - 24) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const col = Number(cell.dataset.x);
+    const current = live?.sort;
+    sheet.orderBy(col, current && current.col === col && current.dir === 0 ? 1 : 0);
+  }, true);
+}
+
+/** Scroll the open grid to a Device's row and wash it, from outside (Find). */
+export function linkScheduleRow(deviceId: string | null): void {
+  if (live && live.host.isConnected) {
+    link(live, deviceId);
+  }
+}
+
 function focusSink(): void {
   const state = live;
   if (!state || !state.host.isConnected || state.sink === window.document.activeElement) {
@@ -315,6 +405,7 @@ function destroy(): void {
 export function refreshScheduleGrid(document: PlotDocument): void {
   if (live && live.host.isConnected && document.scheduleView === live.kind) {
     sync(live, gridViewOf(document, live.kind));
+    link(live, selectedDeviceIds(document.selection)[0] ?? null);
   }
 }
 
@@ -348,6 +439,7 @@ export function mountScheduleGrid(input: {
   live.handlers = input.handlers;
   input.slot.replaceWith(live.host);
   sync(live, view);
+  link(live, selectedDeviceIds(input.document.selection)[0] ?? null);
   if (live.focused) {
     live.sink.focus({ preventScroll: true });
   }

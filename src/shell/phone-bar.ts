@@ -50,7 +50,9 @@ export function renderPhoneBottomBarHtml(): string {
     const on = open === stop.name || (stop.name === "layers" && open === "props");
     return `<button type="button" data-phone-stop="${stop.name}" aria-expanded="${on}" aria-label="${stop.label}">${icon(stop.glyph, 20)}<span>${stop.label}</span></button>`;
   }).join("");
-  return `<nav class="phone-bottom" aria-label="Sections">${stops}</nav>`;
+  // Find leads: on site the first question is "where is C-2-04" (workflow audit 9).
+  const find = `<button type="button" data-open-find aria-label="Find">${icon("search", 20)}<span>Find</span></button>`;
+  return `<nav class="phone-bottom" aria-label="Sections">${find}${stops}</nav>`;
 }
 
 /** Top-left on the phone: which Sheet this is and whether it is saved. Tap for Sheets. */

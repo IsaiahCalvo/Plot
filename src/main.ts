@@ -91,6 +91,12 @@ import {
 } from "./sheet/schedule-ui.ts";
 import { mountScheduleGrid, refreshScheduleGrid, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
 import { openImportReview, reviewBlockOptions } from "./sheet/import-review.ts";
+import { installFind } from "./sheet/find-ui.ts";
+import type { FindHit } from "./sheet/find-search.ts";
+import { installDeviceCard, showNoteCard, withoutPhoneSchedule } from "./sheet/device-card.ts";
+import { revealDevice } from "./sheet/schedule-link.ts";
+import { linkScheduleRow } from "./sheet/schedule-grid.ts";
+import { zoomToSelection } from "./sheet/edit-clipboard.ts";
 import { importSummary, type ImportReport } from "./document/excel-import.ts";
 import { applyScheduleExcelOn } from "./document/schedule.ts";
 import { applyPatchingExcelOn } from "./document/patching.ts";
@@ -2129,6 +2135,41 @@ function reviewImport(kind: OpenScheduleKind, report: ImportReport, onAdd: (bloc
   }
 }
 
+/**
+ * A Schedule row, a Find hit and the phone card all land on a Device the same
+ * way (workflow audit 3 and 9): its Sheet opens, it is picked, and the plan
+ * scrolls it clear of the Schedule card. `zoom` is the row menu's Show on plan.
+ */
+function showDevice(deviceId: string, zoom = false): void {
+  const device = state.document?.devices.find((item) => item.id === deviceId);
+  if (!state.document || !device) return;
+  if (device.placement.kind !== "placed") {
+    setStatus(`${device.name} is Unplaced. Drag it from the Unplaced well onto a Sheet.`);
+    render();
+    linkScheduleRow(deviceId);
+    return;
+  }
+  const sheetId = device.placement.sheetId;
+  const moved = sheetId !== state.selectedSheetId;
+  if (moved) openSheet(sheetId);
+  state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: [{ kind: "device", id: deviceId }] } });
+  syncSelectedDevice();
+  render();
+  window.setTimeout(() => (zoom ? zoomToSelection() : revealDevice(deviceId)), moved ? 260 : 0);
+}
+
+function goToFindHit(hit: FindHit): void {
+  if (hit.kind === "device") {
+    showDevice(hit.deviceId);
+    return;
+  }
+  if (hit.sheetId !== state.selectedSheetId) openSheet(hit.sheetId);
+  if (!state.document) return;
+  state.document = applyTracked({ document: state.document, action: { type: "selectNote", sheetId: hit.sheetId, noteId: hit.noteId } });
+  render();
+  showNoteCard(hit.sheetId, hit.noteId);
+}
+
 function chooseClash(tag: string, field: string, choice: ScheduleClashChoice): void {
   if (!state.clashPrompt) {
     return;
@@ -2220,6 +2261,8 @@ const scheduleGridHandlers: GridHandlers = {
   onRedo: () => {
     void redoStep();
   },
+  onRowPick: (_kind, deviceId) => showDevice(deviceId),
+  onShowOnPlan: (deviceId) => showDevice(deviceId, true),
 };
 
 async function applyGridPaste(kind: OpenScheduleKind, plan: GridPastePlan): Promise<void> {
@@ -3884,7 +3927,7 @@ async function openExisting(relativePath: string): Promise<void> {
       body: JSON.stringify({ path: relativePath }),
     });
     // A job opens with nothing picked, so the right panel starts on the Sheet.
-    state.document = applyAction({ document: opened.document, action: { type: "clearSelection" } });
+    state.document = withoutPhoneSchedule(applyAction({ document: opened.document, action: { type: "clearSelection" } }));
     history.reset(state.document);
     state.openPath = opened.path;
     state.jobFolder = jobFolderFromRelativePath(opened.path);
@@ -4147,5 +4190,7 @@ function provideSlots(): void {
 
 provideSlots();
 bindGlobalKeys();
+installFind({ document: () => state.document, onGo: goToFindHit });
+installDeviceCard({ document: () => state.document, send: (action, done) => void panelAction.peek()?.(action, done) });
 installDockFit();
 void boot();
