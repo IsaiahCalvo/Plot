@@ -28,6 +28,9 @@ export const TAG_SIDES: readonly TagSide[] = [
   "above-2",
 ];
 
+/** How far a picked Device's frame, plus half a handle, stands out from its glyph, in screen px. */
+const PICKED_FRAME_PX = 12;
+
 /** Layout px per paper inch on the desk (PX_PER_IN): the tag layout's unit. */
 export const TAG_LAYOUT_PX_PER_IN = 96;
 
@@ -264,8 +267,11 @@ export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, Pap
     const k = (box.width / ow) * TAG_LAYOUT_PX_PER_IN;
     const px = tag.sizePt ? screenTagPx(tag.sizePt, k) : tagPxFor(Math.min(box.width, box.height));
     // Where the glyph paints bigger than paper (the floor), push the tag out by the difference.
-    const growX = Math.max(0, box.width / 2 - (widthIn / 2) * k);
-    const growY = Math.max(0, (oh > 0 ? box.height : box.width) / 2 - (heightIn / 2) * k);
+    // A picked Device's frame and handles stand outside its glyph (select-ui.ts
+    // deviceFrameBox), so its tag steps out past them instead of under them.
+    const picked = mark.classList.contains("is-selected") ? PICKED_FRAME_PX + Math.max(0, (20 - Math.min(box.width, box.height)) / 2) : 0;
+    const growX = Math.max(picked, box.width / 2 - (widthIn / 2) * k);
+    const growY = Math.max(picked, (oh > 0 ? box.height : box.width) / 2 - (heightIn / 2) * k);
     // offsetWidth is the 10 px layout size, before the scale that sets the
     // tag's screen size, so this is the size it will paint at.
     const w = (lw * px) / 10;
