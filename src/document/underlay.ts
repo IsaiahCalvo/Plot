@@ -68,6 +68,8 @@ export type PlaceUnderlayInput = {
   readonly pageCount?: number;
   readonly sourceWidth: number;
   readonly sourceHeight: number;
+  /** Replacing an Underlay with a page of another size: keep the old Drawing Scale. */
+  readonly keepScale?: boolean;
 };
 
 export function emptyUnderlay(): null {
