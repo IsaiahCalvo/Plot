@@ -68,7 +68,10 @@ import { viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { viewportInchesFromClient } from "./desk.ts";
 import { bindEditCommand } from "./edit-pointer.ts";
 import { editShapeTextInPlace, isEditingText, openTextEditor } from "./text-edit.ts";
-import { createDoubleTapTracker, type DoubleTapTracker } from "./double-tap.ts";
+import { createDoubleTapTracker, DOUBLE_TAP_MAX_DELAY_MS, DOUBLE_TAP_MOUSE_SLOP_PX, DOUBLE_TAP_TOUCH_SLOP_PX, type DoubleTapTracker } from "./double-tap.ts";
+
+/** The last press that placed a point, to read a double-click that finishes a Polyline. */
+let lastDrawPress: { x: number; y: number; t: number; touch: boolean } | null = null;
 
 /**
  * Everything the pointer does on paper: place and nudge the Underlay, walk the
@@ -462,10 +465,25 @@ export function bindUnderlay(input: {
       !input.pendingBlockId &&
       !input.pendingMarkerNoteId
     ) {
-      if (event.detail >= 2 && (tool === "polyline" || tool === "polygon" || tool === "wall")) {
-        commitDraw(finishDraw());
+      // draw.io, Visio and Bluebeam finish a Polyline on a double-click. A
+      // pointer event's `detail` is always 0 in Chrome, so the pair is read
+      // from the two presses (Survey's double-tap rule). The second press adds
+      // no duplicate vertex.
+      const press = { x: event.clientX, y: event.clientY, t: event.timeStamp, touch: event.pointerType === "touch" };
+      const prior = lastDrawPress;
+      lastDrawPress = press;
+      if (
+        prior &&
+        (tool === "polyline" || tool === "polygon" || tool === "wall") &&
+        press.t - prior.t <= DOUBLE_TAP_MAX_DELAY_MS &&
+        Math.hypot(press.x - prior.x, press.y - prior.y) <= (press.touch ? DOUBLE_TAP_TOUCH_SLOP_PX : DOUBLE_TAP_MOUSE_SLOP_PX)
+      ) {
+        lastDrawPress = null;
         event.preventDefault();
         event.stopPropagation();
+        if ((currentDrawSession()?.points.length ?? 0) >= 2) {
+          commitDraw(finishDraw());
+        }
         return;
       }
       const raw = pointFromEvent(event);

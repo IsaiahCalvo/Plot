@@ -308,9 +308,19 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
     return pending ? "Set the other corner" : "Set the first point";
   }
   if (pending > 0 && (tool === "line" || tool === "wall" || tool === "arrow" || tool === "polyline")) {
-    return "Set another point or type a distance";
+    return tool === "polyline" ? "Set another point or type a distance, double-click to finish" : "Set another point or type a distance";
   }
-  if (tool === "line" || tool === "wall" || tool === "arrow" || tool === "polyline" || tool === "arc" || tool === "polygon" || tool === "pen" || tool === "freehand" || tool === "callout") {
+  // Rayon's prompts move on with each press: start, end, place.
+  if (tool === "callout") {
+    return pending === 0 ? "Set the arrow point" : pending === 1 ? "Set the first corner of the text" : "Set the other corner of the text";
+  }
+  if (tool === "arc" && pending > 0) {
+    return pending === 1 ? "Set the second point" : "Set the end point";
+  }
+  if (tool === "polygon" && pending > 0) {
+    return pending < 3 ? "Set another point" : "Set another point, or the first point to close";
+  }
+  if (tool === "line" || tool === "wall" || tool === "arrow" || tool === "polyline" || tool === "arc" || tool === "polygon" || tool === "pen" || tool === "freehand") {
     return "Set the first point";
   }
   return "";
@@ -427,7 +437,11 @@ export function drawHint(tool: DeskTool, pending: number): string {
     return pending ? "Text · Click the opposite corner · Esc cancels" : "Text · Click two corners, then type · Not a Note";
   }
   if (tool === "callout") {
-    return pending ? "Callout · Next click · Esc cancels" : "Callout · Tip, then the text box · Not a Note";
+    return pending === 1
+      ? "Callout · Click the first corner of the text · Esc cancels"
+      : pending === 2
+        ? "Callout · Click the other corner, then type · Esc cancels"
+        : "Callout · Tip, then the text box · Not a Note";
   }
   if (tool === "view") {
     return pending ? "View · drag the other corner · Esc cancels" : "View · drag a window on the Sheet";
