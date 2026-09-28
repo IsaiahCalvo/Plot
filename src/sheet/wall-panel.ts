@@ -69,7 +69,7 @@ function wallsBody(document: PlotDocument, walls: readonly (Shape & { readonly g
     { value: "none", label: "None", on: walls.every((w) => w.geom.fill === "none") },
   ];
   const selection = `
-    ${ppKit.row("Layer", ppKit.layerValue(document, walls[0]!.layerId))}
+    ${ppKit.row("Layer", ppKit.layerValue(document, walls[0]!.layerId, walls.map((wall) => ({ kind: "shape" as const, id: wall.id }))))}
     ${one ? "" : ppKit.row("Walls", ppKit.stat(String(walls.length)))}`;
   const modify = `
     ${one ? ppKit.row("Length", field("length", formatSpan(wallLength(one.geom), scale), "Wall length", "", `data-wall-id="${ppKit.esc(one.id)}"`)) : ""}
@@ -94,7 +94,7 @@ function zoneBody(document: PlotDocument, zone: Shape & { readonly geom: ZoneGeo
   const who = `data-wall-id="${ppKit.esc(zone.id)}"`;
   const rows = `
     ${ppKit.row("Name", field("zone-name", zone.geom.name, "Zone name", "", `${who} placeholder="Name this room"`))}
-    ${ppKit.row("Layer", ppKit.layerValue(document, zone.layerId))}`;
+    ${ppKit.row("Layer", ppKit.layerValue(document, zone.layerId, [{ kind: "shape", id: zone.id }]))}`;
   const props = ppKit.row("Area", ppKit.stat(zoneAreaLabel(zone.geom.points, scale), scale ? "Measured at the inside faces of the walls" : "Calibrate the Drawing Scale to read square feet"));
   return `
     ${ppKit.section("selection", "Selection", rows, `<span class="pp-kind">Zone</span>`)}

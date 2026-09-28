@@ -1,5 +1,5 @@
 import { alignButtonsHtml } from "../sheet/edit-bar.ts";
-import { layerColor } from "../document/layers.ts";
+import { layerSelectHtml } from "../sheet/layer-move.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { allSheets, drawingScaleLabel, drawingSizeLabel } from "../document/sheet.ts";
@@ -97,9 +97,9 @@ function selectBox(attrs: string, options: readonly { value: string; label: stri
   return `<span class="pp-select"><select ${attrs} aria-label="${esc(label)}">${opts}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>`;
 }
 
-function layerValue(document: PlotDocument, layerId: string): string {
-  const name = document.layers.find((layer) => layer.id === layerId)?.name ?? "No layer";
-  return `<span class="pp-static pp-layer" title="Layers follow the Block or Shape kind"><i class="pp-pill" style="background:${layerColor(layerId)}" aria-hidden="true"></i>${esc(name)}</span>`;
+/** Rayon's Layer select plus its `>` jump (layer-move.ts). A mixed pick reads "Mixed". */
+function layerValue(document: PlotDocument, layerId: string | null, items: readonly { kind: "device" | "shape" | "marker" | "note"; id: string }[] = []): string {
+  return layerSelectHtml(document, layerId, items, canEdit() && items.length > 0);
 }
 
 const WEIGHT_CHOICES: readonly number[] = [0.008, 0.01, 0.012, 0.015, 0.02, 0.03, 0.05];
@@ -201,7 +201,7 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
   const selectionRows = `
     ${row("Tag", `<span class="pp-static pp-strong num" title="The tag is the Device's identity. Plot numbers it.">${esc(device.name)}</span>`)}
     ${row("Block", blockValue)}
-    ${row("Layer", layerValue(document, device.layerId))}
+    ${row("Layer", layerValue(document, device.layerId, [{ kind: "device", id: device.id }]))}
     ${row("Description", input({ edit: "device-description", value: device.description ?? "", label: "Description", placeholder: "Add a description", data: who }))}`;
   const modifyRows = placed
     ? `
@@ -282,7 +282,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
     ? row("Text", `<label class="pp-input pp-text"><textarea rows="3" spellcheck="true" data-pp-text data-shape-id-edit="${esc(shape.id)}" aria-label="Text" ${canEdit() ? "" : "readonly"}>${esc(textGeom.text)}</textarea></label>`)
     : "";
   const selectionRows = `
-    ${row("Layer", layerValue(document, shape.layerId))}${textRow}`;
+    ${row("Layer", layerValue(document, shape.layerId, [{ kind: "shape", id: shape.id }]))}${textRow}`;
   const modifyRows = `
     ${row("X,Y", pair(
       { edit: "shape-x", value: num(box.xIn), label: "X", unit: "in", numeric: true, data: who },
@@ -317,14 +317,18 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
   const shapeIds = items.filter((item) => item.kind === "shape").map((item) => item.id);
   const shapes = sheet.shapes.filter((shape) => shapeIds.includes(shape.id));
   const other = items.length - devices - shapeIds.length;
+  const picks = items.filter((item): item is { kind: "device" | "shape"; id: string } => item.kind === "device" || item.kind === "shape");
+  const layerIds = new Set(picks.map((item) => (item.kind === "device" ? document.devices.find((d) => d.id === item.id)?.layerId : sheet.shapes.find((s) => s.id === item.id)?.layerId)));
+  const layerRow = picks.length > 0 ? row("Layer", layerValue(document, layerIds.size === 1 ? ([...layerIds][0] ?? null) : null, picks)) : "";
   const rows = [
     devices ? row("Devices", stat(String(devices))) : "",
     shapeIds.length ? row("Shapes", stat(String(shapeIds.length))) : "",
     other ? row("Other", stat(String(other))) : "",
+    layerRow,
+    devices >= 2 ? row("Tags", `<button type="button" class="pp-btn" data-renumber-start title="Number these Devices again in walking order">${icon("renumber", 14)}Renumber…</button>`) : "",
   ].join("");
   const count = `<span class="pp-kind num">${items.length}</span>`;
   const style = shapes.length > 0 ? section("style", "Style", shapeStrokeRows(shapeIds, shapes[0]!.stroke)) : "";
-  void document;
   // Rayon's multi-select Align row: the pick's own box is the reference.
   const movable = devices + shapeIds.length;
   const align = movable >= 2 ? section("modify", "Modify", alignRowsHtml(movable)) : "";

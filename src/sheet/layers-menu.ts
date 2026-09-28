@@ -1,0 +1,165 @@
+import { isBuiltinLayer, layerColor, LAYER_SHAPES, LAYER_SWATCHES } from "../document/layers.ts";
+import { layerContentCount, type LayerAction } from "../document/layer-actions.ts";
+import { icon } from "../shell/icons.ts";
+import { editDesk } from "./edit-command.ts";
+import { editHost } from "./edit-spec.ts";
+
+/**
+ * The Layers panel's row menu and its delete question. Rayon's layer row menu
+ * holds Rename, the colour, the order and Delete; Plot asks, as AutoCAD's
+ * LAYDEL and Visio's Delete Layer do, what happens to the things on it.
+ */
+
+function esc(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+/** One Layer edit through the edit host: one undo step, saved, repainted. */
+export function runLayer(action: LayerAction, word: string): boolean {
+  const host = editHost.peek();
+  return host ? host.run(action, word) : false;
+}
+
+function closeMenus(): void {
+  document.querySelectorAll("[data-layer-menu]").forEach((node) => node.remove());
+}
+
+function place(menu: HTMLElement, x: number, y: number): void {
+  const box = menu.getBoundingClientRect();
+  const left = Math.max(8, Math.min(x, window.innerWidth - box.width - 8));
+  const top = y + box.height > window.innerHeight - 8 ? Math.max(8, y - box.height - 8) : y;
+  menu.style.left = `${Math.round(left)}px`;
+  menu.style.top = `${Math.round(top)}px`;
+}
+
+export function openLayerMenu(input: { layerId: string; x: number; y: number; rename: () => void; coloursOnly?: boolean }): void {
+  closeMenus();
+  const desk = editDesk();
+  const layers = desk?.document.layers ?? [];
+  const index = layers.findIndex((layer) => layer.id === input.layerId);
+  const layer = layers[index];
+  if (!desk || !layer) return;
+  const current = layerColor(layer.id, layers);
+  const swatches = LAYER_SWATCHES.map((color) => `<button type="button" class="layer-swatch" data-swatch="${color}" style="background:${color}" aria-pressed="${color === current}" aria-label="Colour ${color}"></button>`).join("");
+  const item = (id: string, label: string, glyph: string, off = false): string =>
+    `<button type="button" class="menu-item" role="menuitem" data-layer-item="${id}" ${off ? "disabled" : ""}>${glyph}<span>${esc(label)}</span></button>`;
+  const rows = input.coloursOnly
+    ? ""
+    : `${item("rename", "Rename", icon("text", 14))}
+      ${item("up", "Move up", "", index === 0)}
+      ${item("down", "Move down", "", index === layers.length - 1)}
+      <div class="menu-rule" role="separator"></div>
+      ${item("delete", isBuiltinLayer(layer.id) ? "Delete (Plot's own Layer)" : "Delete…", icon("trash", 14), isBuiltinLayer(layer.id))}`;
+  const menu = document.createElement("div");
+  menu.className = "popover layer-menu";
+  menu.dataset.layerMenu = "";
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", `${layer.name} Layer`);
+  menu.innerHTML = `<p class="popover-head">${esc(layer.name)}</p><div class="layer-swatches" role="group" aria-label="Colour">${swatches}</div>${rows}`;
+  document.body.append(menu);
+  place(menu, input.x, input.y);
+  menu.querySelector<HTMLElement>("[aria-pressed='true'], .layer-swatch")?.focus();
+  const away = (event: Event): void => {
+    if (event.target instanceof Node && menu.contains(event.target)) return;
+    done();
+  };
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      done();
+    }
+  };
+  const done = (): void => {
+    menu.remove();
+    window.removeEventListener("pointerdown", away, true);
+    window.removeEventListener("keydown", onKey, true);
+  };
+  window.addEventListener("pointerdown", away, true);
+  window.addEventListener("keydown", onKey, true);
+  menu.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-swatch], [data-layer-item]") : null;
+    if (!target) return;
+    done();
+    const swatch = target.dataset.swatch;
+    if (swatch) {
+      runLayer({ type: "setLayerColor", layerId: layer.id, color: swatch }, `${layer.name} recoloured`);
+      return;
+    }
+    const what = target.dataset.layerItem;
+    if (what === "rename") input.rename();
+    if (what === "up") runLayer({ type: "moveLayer", layerId: layer.id, toIndex: index - 1 }, "Layer moved up");
+    if (what === "down") runLayer({ type: "moveLayer", layerId: layer.id, toIndex: index + 1 }, "Layer moved down");
+    if (what === "delete") openDeleteLayer(layer.id);
+  });
+}
+
+/**
+ * Delete a Layer he made. Empty, it goes at once. With things on it, he picks:
+ * move them to another Layer (the default, nothing is lost), or delete them
+ * too. Enter takes the choice, Esc keeps the Layer.
+ */
+export function openDeleteLayer(layerId: string): void {
+  const desk = editDesk();
+  const layers = desk?.document.layers ?? [];
+  const layer = layers.find((item) => item.id === layerId);
+  if (!desk || !layer || isBuiltinLayer(layerId)) return;
+  const count = layerContentCount(desk.document, layerId);
+  if (count === 0) {
+    runLayer({ type: "deleteLayer", layerId, moveTo: null }, `Deleted ${layer.name}`);
+    return;
+  }
+  document.querySelector("[data-layer-delete]")?.remove();
+  const others = layers.filter((item) => item.id !== layerId);
+  const fallback = others.find((item) => item.id === LAYER_SHAPES)?.id ?? others[0]?.id ?? "";
+  const options = others.map((item) => `<option value="${esc(item.id)}" ${item.id === fallback ? "selected" : ""}>${esc(item.name)}</option>`).join("");
+  const things = count === 1 ? "1 thing" : `${count} things`;
+  const host = document.createElement("div");
+  host.className = "dialog-backdrop";
+  host.dataset.layerDelete = "";
+  host.innerHTML = `
+    <form class="dialog layer-delete" role="dialog" aria-modal="true" aria-labelledby="layer-delete-title">
+      <div class="dialog-head"><h2 id="layer-delete-title">Delete ${esc(layer.name)}?</h2></div>
+      <p class="dialog-sub">It holds ${things}. Where should they go?</p>
+      <label class="p-check"><input type="radio" name="layer-fate" value="move" checked /><span>Move them to</span></label>
+      <span class="pp-select layer-delete-to"><select data-layer-delete-to aria-label="Move them to">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
+      <label class="p-check"><input type="radio" name="layer-fate" value="delete" /><span>Delete them too</span></label>
+      <div class="dialog-actions">
+        <button type="button" class="secondary" data-layer-delete-cancel>Cancel</button>
+        <button type="submit" data-layer-delete-go>Delete Layer</button>
+      </div>
+    </form>`;
+  document.body.append(host);
+  const form = host.querySelector<HTMLFormElement>("form")!;
+  const to = host.querySelector<HTMLSelectElement>("[data-layer-delete-to]")!;
+  const close = (): void => host.remove();
+  host.querySelectorAll<HTMLInputElement>("input[name='layer-fate']").forEach((radio) => {
+    radio.addEventListener("change", () => {
+      to.disabled = form.querySelector<HTMLInputElement>("input[value='delete']")!.checked;
+    });
+  });
+  to.addEventListener("change", () => {
+    form.querySelector<HTMLInputElement>("input[value='move']")!.checked = true;
+  });
+  host.querySelector("[data-layer-delete-cancel]")?.addEventListener("click", close);
+  host.addEventListener("click", (event) => {
+    if (event.target === host) close();
+  });
+  form.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    }
+  });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const drop = form.querySelector<HTMLInputElement>("input[value='delete']")!.checked;
+    const target = layers.find((item) => item.id === to.value);
+    close();
+    runLayer(
+      { type: "deleteLayer", layerId, moveTo: drop ? null : to.value },
+      drop ? `Deleted ${layer.name} and ${things}` : `Deleted ${layer.name} · ${things} moved to ${target?.name ?? "another Layer"}`,
+    );
+  });
+  host.querySelector<HTMLButtonElement>("[data-layer-delete-go]")?.focus();
+}

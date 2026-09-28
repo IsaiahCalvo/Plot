@@ -1,0 +1,339 @@
+/* Layers, Renumber, the page picker and the one search (workflow audit 6, 7, 8, 12).
+   Rayon's numbers: 28 px controls, radius 7, menus 11, dialogs 15, 12 px type. */
+
+/* --- Selection panel: Layer select with its pill, and the ">" jump --------- */
+
+.pp-layer-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.pp-layer-pick .pp-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pp-select.has-pill .pp-pill {
+  position: absolute;
+  left: var(--sp-2);
+  pointer-events: none;
+}
+
+.pp-select.has-pill select {
+  padding-left: calc(var(--sp-2) + 5px + var(--sp-2));
+}
+
+.pp-jump.p-btn.is-icon {
+  flex: none;
+  width: var(--h-icon-button);
+  height: var(--h-control);
+  color: var(--ink-muted);
+}
+
+.pp-jump .ic {
+  transform: rotate(-90deg);
+}
+
+/* --- Layers panel ---------------------------------------------------------- */
+
+.layer-row.rail-row {
+  cursor: default;
+  user-select: none;
+}
+
+.layer-row.is-focus {
+  border-color: var(--accent);
+}
+
+.layer-row.is-dragging {
+  opacity: 0.4;
+}
+
+.layer-row.drop-before {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.layer-row.drop-after {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.layer-pill {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 14px;
+  height: var(--h-icon-button);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-small);
+  background: transparent;
+  cursor: pointer;
+}
+
+.layer-pill:hover .pp-pill {
+  box-shadow: 0 0 0 1px var(--ink-muted);
+}
+
+.layer-count {
+  flex: none;
+  min-width: 14px;
+  color: var(--ink-faint);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.layer-row:hover .layer-count,
+.layer-row:focus-within .layer-count {
+  display: none;
+}
+
+/* The lock stays in view while a Layer is locked, the eye while it is hidden. */
+.layer-row.is-locked [data-layer-lock],
+.layer-row.is-hidden [data-layer-hide] {
+  visibility: visible;
+  color: var(--ink-body);
+}
+
+.layer-menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 184px;
+}
+
+.layer-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, 20px);
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-2) var(--sp-15);
+}
+
+.layer-swatch {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--paper);
+  border-radius: var(--r-small);
+  box-shadow: 0 0 0 1px var(--hairline-mid);
+  cursor: pointer;
+}
+
+.layer-swatch[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.layer-swatch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* --- Renumber: the dock gives way to the command bar; new tags on the plan -- */
+
+body.is-renumbering [data-dock-slot] > :not(.edit-bar) {
+  visibility: hidden;
+}
+
+.renumber-stack.command-stack {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: 16px;
+  width: min(578px, calc(100vw - 32px));
+  transform: translateX(-50%);
+}
+
+.renumber-stack .command-bar {
+  pointer-events: auto;
+}
+
+.renumber-stack .renumber-cancel {
+  flex: none;
+}
+
+.renumber-badges {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.renumber-badge {
+  position: absolute;
+  padding: 1px 5px;
+  border-radius: var(--r-small);
+  background: var(--accent);
+  color: var(--ink-inverse);
+  font: var(--weight-medium) 11px / 14px var(--font-ui);
+  white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 3px));
+  box-shadow: var(--shadow-float);
+}
+
+.renumber-badge.is-same {
+  background: var(--chrome);
+  color: var(--ink-body);
+}
+
+.renumber-badge.is-pending {
+  background: var(--chrome);
+  color: var(--ink-faint);
+  box-shadow: 0 0 0 1px var(--hairline-strong);
+}
+
+/* --- Page picker: Bluebeam's page thumbnails, one click places ------------- */
+
+.dialog-backdrop .dialog.page-picker {
+  width: min(720px, calc(100vw - var(--sp-8)));
+}
+
+.page-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--sp-25);
+  max-height: min(56vh, 520px);
+  overflow-y: auto;
+  padding: var(--sp-05);
+}
+
+.page-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-1) var(--sp-2);
+  margin: 0;
+  padding: var(--sp-15);
+  border: 1px solid transparent;
+  border-radius: var(--r-card);
+  background: var(--fill);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.page-card:hover {
+  border-color: var(--hairline-strong);
+}
+
+.page-card:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.page-thumb {
+  grid-column: 1 / -1;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--r-small);
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--hairline-mid);
+}
+
+.page-thumb canvas {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.page-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.page-num {
+  color: var(--ink-faint);
+}
+
+@media (max-width: 480px) {
+  .page-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* --- One search: the hit Enter arms, and library symbols under the Blocks -- */
+
+[data-stencil] .tile.is-top:not([aria-pressed="true"]),
+.lib-hit.is-top {
+  border-color: var(--accent-mid);
+}
+
+.lib-hits {
+  padding: var(--sp-2) 0 0;
+}
+
+.lib-hits[hidden] {
+  display: none;
+}
+
+.lib-hit-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+}
+
+.lib-hit {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 36px;
+  margin: 0;
+  padding: 0 var(--sp-2) 0 var(--sp-1);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: grab;
+}
+
+.lib-hit:hover {
+  background: var(--fill);
+}
+
+.lib-hit-prev {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 28px;
+  border-radius: var(--r-small);
+  background: var(--fill);
+}
+
+.lib-hit-prev svg {
+  max-width: 26px;
+  max-height: 22px;
+}
+
+.lib-hit-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lib-hit-cat {
+  color: var(--ink-faint);
+}
+
+.lib-hits-more {
+  margin: var(--sp-1) 0 0;
+  padding: 0 var(--sp-2);
+  height: var(--h-control);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--accent);
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  cursor: pointer;
+}
+
+.lib-hits-more:hover {
+  background: var(--accent-wash);
+}

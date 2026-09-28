@@ -32,7 +32,7 @@ function field(edit: string, value: string, label: string, unit: string, who: st
 
 function layerSelect(document: PlotDocument, shape: Shape, who: string): string {
   const options = document.layers.map((layer) => ({ value: layer.id, label: layer.name, on: layer.id === shape.layerId }));
-  const pill = `<i class="pp-pill" style="background:${layerColor(shape.layerId)}" aria-hidden="true"></i>`;
+  const pill = `<i class="pp-pill" style="background:${layerColor(shape.layerId, document.layers)}" aria-hidden="true"></i>`;
   const off = ppKit.canEdit() ? "" : "disabled";
   return `<div class="symbol-layer">${pill}${ppKit.selectBox(`data-symbol-select="layer" ${who} ${off}`, options, "Layer")}</div>`;
 }

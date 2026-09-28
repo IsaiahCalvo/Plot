@@ -6,8 +6,11 @@ import { selectedDeviceIds } from "../document/select.ts";
 import { clientRectOf, placeInchesFromClient, stencilDropTarget } from "./drop-hit.ts";
 import { figureSvg } from "./figures.ts";
 import { icon } from "../shell/icons.ts";
-import { libraryView, renderLibraryPaneHtml, stencilTabsHtml } from "./library-panel.ts";
+import { applyLibraryFilter, libraryView, renderLibraryPaneHtml, stencilTabsHtml } from "./library-panel.ts";
 import { bindLibrary } from "./library-bind.ts";
+import { blockHaystack, queryWords, searchHost } from "./block-search.ts";
+import { chromeState } from "../shell/chrome-state.ts";
+import { armTopHit, paintLibraryHits } from "./stencil-search.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -29,6 +32,11 @@ export function renderStencilHtml(input: {
   pendingBlockId: string | null;
   selectedDeviceId: string | null;
 }): string {
+  const shown = chromeState().leftPanel === "stencil" || chromeState().phoneStop === "stencil";
+  if (!shown && stencilQuery) {
+    stencilQuery = "";
+    libraryView.query = "";
+  }
   const cats = input.document.stencil.categories
     .map((category) => categoryHtml(input.document, category, input.pendingBlockId))
     .join("");
@@ -63,7 +71,7 @@ export function renderStencilHtml(input: {
           <input type="search" data-stencil-search placeholder="Search Blocks" value="${escapeAttr(stencilQuery)}" autocomplete="off" spellcheck="false" />
         </label>
       </div>
-      <div class="rail-scroll" data-stencil-body>${cats}${soloHtml}${nothing}</div>
+      <div class="rail-scroll" data-stencil-body>${cats}${soloHtml}${nothing}<section class="lib-hits" data-lib-hits hidden></section></div>
       <section class="rail-foot ${unplaced.length ? "" : "is-empty"}" data-unplaced-well>
         <h3 class="cat-head"><span class="cat-fold">Unplaced</span><span class="cat-count num">${unplaced.length}</span></h3>
         ${unplacedItems || `<p class="unplaced-hint">Drop a Block here to add it without a spot on the plan.</p>`}
@@ -104,12 +112,10 @@ export function tileWords(document: PlotDocument, block: Block): { name: string;
 }
 
 function matches(document: PlotDocument, block: Block, category: Category | null): boolean {
-  const query = stencilQuery.trim().toLowerCase();
-  if (!query) {
-    return true;
-  }
-  const words = tileWords(document, block);
-  return [block.name, words.name, words.series, category?.name ?? ""].some((text) => text.toLowerCase().includes(query));
+  void category;
+  const words = queryWords(stencilQuery);
+  const hay = blockHaystack(document, block, tileWords(document, block).name);
+  return words.every((word) => hay.includes(word));
 }
 
 function categoryHtml(document: PlotDocument, category: Category, pendingBlockId: string | null): string {
@@ -138,7 +144,7 @@ function blockHtml(document: PlotDocument, block: Block, pendingBlockId: string 
   const words = tileWords(document, block);
   const about = `${words.name} (${words.series}${category ? `, ${category.name}` : ""}${ip ? ", IP" : ""}). Drag onto the Viewport, or right-click to add an Unplaced Device`;
   return `
-    <button type="button" class="tile" draggable="true" data-block-id="${escapeAttr(block.id)}" data-block-name="${escapeAttr(block.name)}" aria-pressed="${pending}" aria-label="${escapeAttr(words.name)}" title="${escapeAttr(about)}" data-search="${escapeAttr([block.name, words.name, words.series, category?.name ?? ""].join(" ").toLowerCase())}" ${hidden ? "hidden" : ""}>
+    <button type="button" class="tile" draggable="true" data-block-id="${escapeAttr(block.id)}" data-block-name="${escapeAttr(block.name)}" aria-pressed="${pending}" aria-label="${escapeAttr(words.name)}" title="${escapeAttr(about)}" data-search="${escapeAttr(blockHaystack(document, block, words.name))}" ${hidden ? "hidden" : ""}>
       <span class="tile-fig">${figureSvg(block.figure)}</span>
       <span class="tile-name">${escapeAttr(words.name)}</span>
       <span class="tile-series">${escapeAttr(words.series)}</span>
@@ -239,19 +245,35 @@ export function bindStencil(input: {
   }
   bindLibrary({ root: input.root, document: input.document, getZoom: input.getZoom, onRejected: input.onDropRejected, onArmed: input.onStatus ?? (() => {}) });
 
-  const search = stencil.querySelector<HTMLInputElement>("[data-stencil-search]");
-  search?.addEventListener("input", () => {
-    stencilQuery = search.value;
+  searchHost.document = input.document;
+  searchHost.shownName = (block) => tileWords(input.document, block).name;
+  searchHost.pickBlock = (blockId) => input.onPickBlock(blockId);
+  // One query for Blocks and Libraries: both boxes show it (audit 12).
+  const boxes = [...stencil.querySelectorAll<HTMLInputElement>("[data-stencil-search], [data-library-search]")];
+  const setQuery = (value: string): void => {
+    stencilQuery = value;
+    libraryView.query = value;
+    boxes.forEach((box) => {
+      if (box.value !== value) box.value = value;
+    });
     filterStencil(stencil);
+    applyLibraryFilter();
+  };
+  boxes.forEach((box) => {
+    box.value = stencilQuery;
+    box.addEventListener("input", () => setQuery(box.value));
+    box.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && box.value) {
+        event.stopPropagation();
+        setQuery("");
+      } else if (event.key === "Enter" && box.value.trim()) {
+        event.preventDefault();
+        event.stopPropagation();
+        armTopHit(input.document, box.value, input.onPickBlock);
+      }
+    });
   });
-  search?.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && search.value) {
-      event.stopPropagation();
-      search.value = "";
-      stencilQuery = "";
-      filterStencil(stencil);
-    }
-  });
+  if (stencilQuery) filterStencil(stencil);
   stencil.querySelectorAll<HTMLButtonElement>("[data-cat-fold]").forEach((button) => {
     button.addEventListener("click", () => {
       const id = button.dataset.catFold;
@@ -340,8 +362,10 @@ function filterStencil(stencil: Element): void {
   let shown = 0;
   stencil.querySelectorAll<HTMLElement>(".cat").forEach((cat) => {
     let inCat = 0;
+    const words = queryWords(query);
     cat.querySelectorAll<HTMLElement>(".tile[data-search]").forEach((tile) => {
-      const hit = !query || (tile.dataset.search ?? "").includes(query);
+      const hay = tile.dataset.search ?? "";
+      const hit = words.every((word) => hay.includes(word));
       tile.hidden = !hit;
       inCat += hit ? 1 : 0;
     });
@@ -357,8 +381,16 @@ function filterStencil(stencil: Element): void {
     none.dataset.stencilNone = "";
     stencil.querySelector("[data-stencil-body]")?.append(none);
   }
-  none.hidden = shown > 0;
-  none.textContent = `No Blocks match “${stencilQuery.trim()}”.`;
+  const libraryShown = paintLibraryHits(stencil, stencilQuery);
+  none.hidden = shown > 0 || libraryShown > 0;
+  none.textContent = `Nothing matches “${stencilQuery.trim()}”.`;
+  // The tile Enter would arm carries a ring.
+  stencil.querySelectorAll(".tile.is-top").forEach((tile) => tile.classList.remove("is-top"));
+  if (query) stencil.querySelector<HTMLElement>(`.tile[data-block-id="${CSS.escape(topBlockId(stencil))}"]`)?.classList.add("is-top");
+}
+
+function topBlockId(stencil: Element): string {
+  return stencil.querySelector<HTMLElement>("[data-lib-hits]")?.dataset.topBlock ?? "";
 }
 
 /**
