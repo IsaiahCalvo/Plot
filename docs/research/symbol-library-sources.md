@@ -33,4 +33,4 @@ draw.io's README adds one restriction on top of Apache 2.0: no use in Atlassian 
 
 ## How it behaves in Plot
 
-A library symbol is a Shape (`geom.kind === "symbol"`), not a Device. It gets no tag and no Schedule row. The drawing is copied into the `.plt` when placed, so a Project opens the same without the library. It sits on a Layer by its category (Doors and Windows on Openings, Structure on Walls, Racks and IT on Shapes, the rest on Furniture) and can be moved to any other in the right panel.
+A library symbol is a Shape (`geom.kind === "symbol"`), not a Device. It gets no tag and no Schedule row. The drawing is copied into the `.plt` when placed, so a Project opens the same without the library. It sits on a Layer by its category (Doors and Windows on Openings, Structure on Walls, Network (racks and IT) on Shapes, the rest on Furniture) and can be moved to any other in the right panel.

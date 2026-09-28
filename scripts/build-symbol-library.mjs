@@ -158,7 +158,7 @@ for (const [style, [name, category, w, h, props, words]] of Object.entries(FLOOR
 for (const shape of stencilShapes(vendor("rack-general.xml"))) {
   const entry = RACK_GENERAL[shape.name];
   if (entry) {
-    add("drawio-rack", entry[0], "Racks and IT", entry[1], shape.w, shape.h, RACK, stencilParts(shape.body));
+    add("drawio-rack", entry[0], "Network", entry[1], shape.w, shape.h, RACK, stencilParts(shape.body));
   }
 }
 

@@ -54,8 +54,8 @@ function makeGhost(symbol: LibrarySymbol, x: number, y: number): HTMLElement {
   node.style.height = `${Math.max(12, size.heightIn * k)}px`;
   node.style.setProperty("--turn", `${turn}deg`);
   document.body.append(node);
-  moveGhost(x, y);
   ghost = node;
+  moveGhost(x, y);
   return node;
 }
 
@@ -126,7 +126,7 @@ export function armSymbol(symbolId: string | null): void {
     closePhoneDrawer();
     const symbol = librarySymbol(symbolId);
     if (symbol) {
-      ctx?.onArmed(`Click the Viewport to place ${symbol.name} · R turns it · Esc stops`);
+      ctx?.onArmed(`Placing ${symbol.name}: click the Viewport. R turns it, Esc stops.`);
     }
   }
   document.querySelectorAll<HTMLElement>(".lib-card").forEach((card) => {
@@ -168,7 +168,10 @@ export function startCardDrag(symbolId: string, event: PointerEvent): void {
       place(symbolId, e.clientX, e.clientY);
       return;
     }
-    ctx?.onRejected(where === "title-block" ? "Drop it in the Viewport, not on the title block" : where === "notes" ? "Drop it in the Viewport, not on Notes" : "Drop it in the Viewport");
+    // Let go over the panel or off the paper: nothing happens, as in Rayon.
+    if (where === "title-block" || where === "notes") {
+      ctx?.onRejected(where === "title-block" ? "Drop it in the Viewport, not on the title block" : "Drop it in the Viewport, not on Notes");
+    }
   };
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", finish);

@@ -33,10 +33,13 @@ export const LIBRARY_CATEGORIES: readonly string[] = [
   "Doors",
   "Windows",
   "Structure",
-  "Racks and IT",
+  "Network",
 ];
 
-export const LIBRARY_SYMBOLS: readonly LibrarySymbol[] = DRAWIO_SYMBOLS;
+/** Cards in filter-column order, so desks and chairs come before stairs and racks. */
+export const LIBRARY_SYMBOLS: readonly LibrarySymbol[] = [...DRAWIO_SYMBOLS].sort(
+  (a, b) => LIBRARY_CATEGORIES.indexOf(a.category) - LIBRARY_CATEGORIES.indexOf(b.category),
+);
 
 export function librarySymbol(id: string): LibrarySymbol | undefined {
   return LIBRARY_SYMBOLS.find((symbol) => symbol.id === id);

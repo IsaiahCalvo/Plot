@@ -39,7 +39,7 @@ export function layerForCategory(category: string): string {
   if (category === "Structure") {
     return LAYER_WALLS;
   }
-  if (category === "Racks and IT") {
+  if (category === "Network") {
     return LAYER_SHAPES;
   }
   return LAYER_FURNITURE;
