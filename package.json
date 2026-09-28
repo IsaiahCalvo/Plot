@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "fflate": "^0.8.3",
-    "pdfjs-dist": "^5.4.296"
+    "pdfjs-dist": "^5.4.296",
+    "polygon-clipping": "^0.15.7"
   }
 }

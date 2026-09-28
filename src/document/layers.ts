@@ -22,6 +22,10 @@ export const LAYER_NOTES = "layer-notes";
 export const LAYER_MARKERS = "layer-markers";
 export const LAYER_UNDERLAY = "layer-underlay";
 export const LAYER_SHAPES = "layer-shapes";
+// Rayon's Elements. walls.ts and zones.ts carry the same ids.
+export const LAYER_WALLS = "layer-walls";
+export const LAYER_OPENINGS = "layer-openings";
+export const LAYER_ZONES = "layer-zones";
 
 const CATEGORY_LAYER: { readonly [categoryId: string]: string } = {
   cameras: LAYER_CAMERAS,
@@ -50,6 +54,9 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_MARKERS, name: "Markers" },
     { id: LAYER_UNDERLAY, name: "Underlay" },
     { id: LAYER_SHAPES, name: "Shapes" },
+    { id: LAYER_WALLS, name: "Walls" },
+    { id: LAYER_OPENINGS, name: "Openings" },
+    { id: LAYER_ZONES, name: "Zones" },
   ];
 }
 
@@ -71,6 +78,9 @@ const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_MARKERS]: "#dc2626",
   [LAYER_UNDERLAY]: "#7b8290",
   [LAYER_SHAPES]: "#131313",
+  [LAYER_WALLS]: "#3f3f46",
+  [LAYER_OPENINGS]: "#0f766e",
+  [LAYER_ZONES]: "#a16207",
 };
 
 export function layerColor(layerId: string): string {

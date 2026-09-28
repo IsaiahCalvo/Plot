@@ -1,0 +1,76 @@
+import { MAX_POLY_POINTS, requirePoint, type Point } from "./geom.ts";
+import { LAYER_ZONES } from "./layers.ts";
+
+export { LAYER_ZONES };
+
+/**
+ * A Zone is Rayon's room: a named closed area that shows its own area. One
+ * click inside a closed loop of Walls takes the loop's inside faces as the
+ * outline (wall-geometry.ts finds those as the holes of the merged walls).
+ * It is a Shape (`geom.kind === "zone"`) on the Zones Layer.
+ */
+
+export const ZONE_NAME_MAX = 60;
+
+export type ZoneGeom = {
+  readonly kind: "zone";
+  readonly points: readonly Point[];
+  readonly name: string;
+};
+
+/** Shoelace area in paper square inches. */
+export function ringArea(points: readonly Point[]): number {
+  let sum = 0;
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length]!;
+    sum += p.xIn * q.yIn - q.xIn * p.yIn;
+  });
+  return Math.abs(sum / 2);
+}
+
+/** The area centroid, where the name and area sit. */
+export function ringCentroid(points: readonly Point[]): Point {
+  let a = 0;
+  let cx = 0;
+  let cy = 0;
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length]!;
+    const cross = p.xIn * q.yIn - q.xIn * p.yIn;
+    a += cross;
+    cx += (p.xIn + q.xIn) * cross;
+    cy += (p.yIn + q.yIn) * cross;
+  });
+  if (Math.abs(a) < 1e-12) {
+    const n = Math.max(points.length, 1);
+    return { xIn: points.reduce((s, p) => s + p.xIn, 0) / n, yIn: points.reduce((s, p) => s + p.yIn, 0) / n };
+  }
+  return { xIn: cx / (3 * a), yIn: cy / (3 * a) };
+}
+
+/**
+ * The area as he reads it. With a Drawing Scale it is square feet of building;
+ * without one it is square inches of paper, said plainly so nobody mistakes it.
+ */
+export function zoneAreaLabel(points: readonly Point[], paperInPerWorldIn: number | null): string {
+  const paper = ringArea(points);
+  if (paperInPerWorldIn && paperInPerWorldIn > 0) {
+    const sqft = paper / (paperInPerWorldIn * paperInPerWorldIn) / 144;
+    return `${sqft >= 100 ? Math.round(sqft).toLocaleString("en-US") : sqft.toFixed(1)} sq ft`;
+  }
+  return `${paper.toFixed(2)} sq in on paper`;
+}
+
+export function cleanZoneName(value: string): string {
+  return value.replace(/\s+/g, " ").trim().slice(0, ZONE_NAME_MAX);
+}
+
+export function parseZoneGeom(value: Record<string, unknown>): ZoneGeom {
+  if (!Array.isArray(value.points) || value.points.length < 3 || value.points.length > MAX_POLY_POINTS) {
+    throw new Error("PLT Zone is invalid");
+  }
+  return {
+    kind: "zone",
+    points: value.points.map((point, index) => requirePoint(point, `Zone point ${index + 1}`)),
+    name: typeof value.name === "string" ? cleanZoneName(value.name) : "",
+  };
+}

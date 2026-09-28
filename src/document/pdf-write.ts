@@ -175,6 +175,25 @@ export class PdfPageBuilder {
     return this;
   }
 
+  /**
+   * Several closed subpaths painted as one, so a wall outline with a room
+   * inside it fills by the even-odd rule (`f*` fill, `b*` fill and stroke) and
+   * the room stays open to the Underlay. Each subpath is closed with `h`.
+   */
+  ringsIn(rings: readonly (readonly PathPointIn[])[], mode: "f*" | "b*" | "s"): this {
+    const p = (pt: PathPointIn): string => {
+      const out = pageToPdf(pt.xIn, pt.yIn);
+      return `${n(out.x)} ${n(out.y)}`;
+    };
+    const parts = rings
+      .filter((ring) => ring.length >= 2)
+      .map((ring) => `${p(ring[0]!)} m ${ring.slice(1).map((pt) => `${p(pt)} l`).join(" ")} h`);
+    if (parts.length > 0) {
+      this.chunks.push(`${parts.join(" ")} ${mode}`);
+    }
+    return this;
+  }
+
   circleIn(cx: number, cy: number, r: number, mode: "s" | "f" | "b"): this {
     const k = 0.5522847498 * r;
     const p = (xIn: number, yIn: number): string => {
