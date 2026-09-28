@@ -169,11 +169,14 @@ export function renderDeleteDialogHtml(input: {
 }): string {
   return `
     <div class="dialog-backdrop" data-delete-dialog>
-      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="delete-device-title">
-        <h2 id="delete-device-title">Delete ${escapeAttr(input.name)}?</h2>
-        <p>Resequence the remaining tags, or leave a gap? Plot remembers this choice.</p>
+      <div class="dialog delete-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-device-title">
+        <div class="dialog-head">
+          <h2 id="delete-device-title">Delete ${escapeAttr(input.name)}?</h2>
+          <button type="button" class="p-btn is-icon dialog-x" data-forward="[data-delete-cancel]" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        </div>
+        <p class="dialog-sub">Renumber the tags after it, or leave a gap in the numbers. Plot remembers your choice.</p>
         <div class="dialog-actions">
-          <button type="button" data-delete-mode="resequence" aria-pressed="${input.mode === "resequence" ? "true" : "false"}">Resequence</button>
+          <button type="button" class="${input.mode === "resequence" ? "" : "secondary"}" data-delete-mode="resequence" aria-pressed="${input.mode === "resequence" ? "true" : "false"}">Renumber</button>
           <button type="button" class="${input.mode === "gap" ? "" : "secondary"}" data-delete-mode="gap" aria-pressed="${input.mode === "gap" ? "true" : "false"}">Leave a gap</button>
           <button type="button" class="secondary" data-delete-cancel>Cancel</button>
         </div>
