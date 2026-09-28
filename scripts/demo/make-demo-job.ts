@@ -1,21 +1,31 @@
 // Builds the job the hosted demo opens with: sheet B1 with the dummy floor plan
-// as its Underlay, calibrated from the plan's 120'-0" top wall, and a handful of
+// as its Underlay, placed at the largest standard scale that fits (the plan says
+// 1/4" = 1'-0", so Plot offers 3/16" or 1/8" as Isaiah would take it), and a handful of
 // Devices so there is something to select straight away. Sheet B2 is a site
 // plan on a made-up aerial photo (make-aerial.mjs) shown in Colour, with
 // cameras, a conduit run, a text box and a callout on the dark roof and asphalt.
 import { readFileSync, writeFileSync } from "node:fs";
 import { applyAction, createProject, preparePlotForSave } from "../../src/document/index.ts";
+import { largestFittingScale } from "../../src/document/printed-scale.ts";
+import { viewportBoxInches } from "../../src/document/sheet.ts";
 
 const [pdfPath, outPath, aerialPath = "scripts/demo/demo-aerial.png"] = process.argv.slice(2);
 if (!pdfPath || !outPath) throw new Error("usage: make-demo-job.ts <floor-plan.pdf> <out.json> [aerial.png]");
 const bytes = readFileSync(pdfPath);
 
 let document = applyAction({ document: createProject({ name: "Demo Office" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+// The plan prints "SCALE: 1/4" = 1'-0"" (18 pt a foot); place it the way the app offers.
+const native = 1 / 48;
+const fit = largestFittingScale({
+  pageWidthIn: 3024 / 72, pageHeightIn: 2160 / 72, native,
+  view: viewportBoxInches(document.sections.find((s) => s.letter === "B")!.sheets[0]!),
+})!;
 document = applyAction({
   document,
   action: {
     type: "placeUnderlay", sheetId: "B1", fileName: "Demo Office Floor Plan.pdf", mimeType: "application/pdf",
     bytesBase64: bytes.toString("base64"), page: 1, pageCount: 1, sourceWidth: 3024, sourceHeight: 2160,
+    placeAt: { native, target: fit.paperInPerWorldIn, label: fit.label },
   },
 });
 
@@ -28,10 +38,6 @@ const at = (xFt: number, yFt: number) => ({
   yIn: placement.yIn + (2160 - (360 + yFt * 18)) * k,
 });
 
-document = applyAction({
-  document,
-  action: { type: "calibrateDrawingScale", sheetId: "B1", a: at(0, 80), b: at(120, 80), length: "120'", apply: { kind: "thisPage" } },
-});
 
 const devices: Array<[string, number, number]> = [
   ["block-c", 58, 22], ["block-c", 60, 56], ["block-c", 100, 28], ["block-c", 30, 76],
@@ -53,14 +59,15 @@ document = applyAction({
     bytesBase64: aerial.toString("base64"), page: 1, pageCount: 1, sourceWidth: 1200, sourceHeight: 800, tone: "colour",
   },
 });
-const site = document.sections.find((s) => s.letter === "B")!.sheets.find((s) => s.id === "B2")!;
-const sp = site.viewport.underlay!.placement;
-const q = sp.widthIn / 1200;
-const px = (x: number, y: number) => ({ xIn: sp.xIn + x * q, yIn: sp.yIn + y * q });
+const sitePlace = () => document.sections.find((s) => s.letter === "B")!.sheets.find((s) => s.id === "B2")!.viewport.underlay!.placement;
+let sp = sitePlace();
+const px = (x: number, y: number) => ({ xIn: sp.xIn + x * (sp.widthIn / 1200), yIn: sp.yIn + y * (sp.widthIn / 1200) });
+// Calibrated off a 100 ft run and snapped to 1" = 10'-0", the standard the fit is nearest.
 document = applyAction({
   document,
-  action: { type: "calibrateDrawingScale", sheetId: "B2", a: px(140, 140), b: px(540, 140), length: "100'", apply: { kind: "thisPage" } },
+  action: { type: "calibrateDrawingScale", sheetId: "B2", a: px(140, 140), b: px(540, 140), length: "100'", apply: { kind: "thisPage" }, snapTo: 1 / 120 },
 });
+sp = sitePlace();
 const siteDevices: Array<[string, number, number]> = [
   ["block-c", 150, 150], ["block-c", 530, 150], ["block-c", 150, 590], ["block-c", 350, 590],
   ["block-c", 640, 330], ["block-c", 1140, 330], ["block-c", 795, 660],

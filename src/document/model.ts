@@ -679,7 +679,7 @@ function placeUnderlayOn(input: {
   return updateSheet(
     input.document,
     input.sheetId,
-    { ...current, viewport: carried ?? { drawingScale: null, underlay } },
+    { ...current, viewport: carried ?? { drawingScale: underlay.pageScales[0]?.label ?? null, underlay } },
     input.now,
   );
 }

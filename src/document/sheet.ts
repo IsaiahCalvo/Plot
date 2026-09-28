@@ -162,6 +162,19 @@ export function drawingScaleLabel(sheet: Sheet): string {
   return scale && scale.length > 0 ? scale : "None";
 }
 
+/**
+ * What the title block prints for Drawing Scale. Drafting says "NTS" (not to
+ * scale) for a plan with no scale, never "None"; a Schedule Sheet has no plan,
+ * so the box stays blank (critique 3, finding 5).
+ */
+export function titleBlockScaleLabel(sheet: Sheet): string {
+  if (sheet.kind === "schedule") {
+    return "";
+  }
+  const label = drawingScaleLabel(sheet);
+  return label === "None" ? "NTS" : label;
+}
+
 export function drawingSizeLabel(sheet: Sheet): string {
   return sheet.template.paper.name;
 }

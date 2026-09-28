@@ -59,7 +59,7 @@ import {
   serializePatchingXlsx,
 } from "./document/patching.ts";
 import { defaultStroke, type ArcConstruction, type CircleConstruction, type StrokeStyle } from "./document/shapes.ts";
-import { allSheets, findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./document/sheet.ts";
+import { allSheets, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
 import { validatePlotName } from "./document/names.ts";
 import { plotPathForBoot } from "./document/boot-plot.ts";
 import { cameraFor, bindDesk, repaintShapeLayers, stashUnderlayGraphic, updateDeskLive } from "./sheet/desk.ts";
@@ -1534,7 +1534,7 @@ async function placeUnderlay(file: File): Promise<void> {
   try {
     const before = findSheet(state.document, state.selectedSheetId);
     // A many-page PDF asks which page; a page of another size asks about the scale (audit 6).
-    const source = await prepareUnderlay(file, before?.viewport.underlay ?? null);
+    const source = await prepareUnderlay(file, before?.viewport.underlay ?? null, before ? viewportBoxInches(before) : undefined);
     if (!source || !state.document || !state.selectedSheetId) {
       setStatus("Kept the floor plan as it was");
       render();
@@ -1557,9 +1557,11 @@ async function placeUnderlay(file: File): Promise<void> {
     await persistOpen("Placed Underlay");
     const page = (source.pageCount ?? 1) > 1 ? ` page ${source.page}` : "";
     // A kept scale is news; a plain place shows on the canvas (Rayon shows no toast).
-    setStatus(before?.viewport.underlay && after?.viewport.drawingScale
-      ? `Drawing Scale ${after.viewport.drawingScale} kept for ${source.fileName}${page}`
-      : `Placed ${source.fileName}${page} on ${state.selectedSheetId}`);
+    setStatus(source.placeAt
+      ? `Placed ${source.fileName}${page} at ${source.placeAt.label}`
+      : before?.viewport.underlay && after?.viewport.drawingScale
+        ? `Drawing Scale ${after.viewport.drawingScale} kept for ${source.fileName}${page}`
+        : `Placed ${source.fileName}${page} on ${state.selectedSheetId}`);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not place that Underlay";
     setStatus(message, "error");

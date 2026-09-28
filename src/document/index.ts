@@ -144,6 +144,7 @@ export {
   authoredSheets,
   AUTHORED_SHEET_KINDS,
   drawingScaleLabel,
+  titleBlockScaleLabel,
   drawingSizeLabel,
   EXCLUDED_SHEET_KINDS,
   findSheet,
