@@ -439,18 +439,16 @@ describe("Pick and erase Shapes", () => {
 });
 
 describe("Wall and Offset", () => {
-  it("draws a wall as two parallel lines one eighth of an inch apart", () => {
+  it("draws a wall as one Wall element one eighth of an inch thick on the Walls layer", () => {
     let document = withSheet();
     document = applyAction({
       document,
       action: { type: "drawWall", sheetId: "B1", a: { xIn: 2, yIn: 2 }, b: { xIn: 6, yIn: 2 } },
     });
-    const lines = findSheet(document, "B1")?.shapes ?? [];
-    expect(lines).toHaveLength(2);
-    expect(lines.every((shape) => shape.geom.kind === "line")).toBe(true);
-    const ys = lines.map((shape) => (shape.geom.kind === "line" ? shape.geom.a.yIn : 0)).sort((a, b) => a - b);
-    expect(ys[0]).toBeCloseTo(2 - 0.0625, 5);
-    expect(ys[1]).toBeCloseTo(2 + 0.0625, 5);
+    const shapes = findSheet(document, "B1")?.shapes ?? [];
+    expect(shapes).toHaveLength(1);
+    expect(shapes[0]!.layerId).toBe("layer-walls");
+    expect(shapes[0]!.geom).toMatchObject({ kind: "wall", a: { xIn: 2, yIn: 2 }, b: { xIn: 6, yIn: 2 }, thicknessIn: 0.125 });
   });
 
   it("copies a line to the side of the click", () => {

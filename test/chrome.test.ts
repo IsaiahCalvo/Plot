@@ -152,7 +152,8 @@ describe("the dock", () => {
   it("groups faces 2 x 2 with a caret menu that opens above", () => {
     resetChromeState();
     const html = renderToolBarHtml({ tool: "select", hasUnderlay: false });
-    expect(html.match(/class="dock-grp"/g) ?? []).toHaveLength(6);
+    // Rayon's Elements (Wall, Opening, Zone) lead the other six groups.
+    expect(html.match(/class="dock-grp"/g) ?? []).toHaveLength(7);
     expect(html).toMatch(/data-flyout="g-shapes"[^>]*aria-expanded="false"/);
     setChromeState({ flyout: "g-shapes" });
     expect(renderToolBarHtml({ tool: "select", hasUnderlay: false })).toMatch(/aria-label="Shapes" >/);

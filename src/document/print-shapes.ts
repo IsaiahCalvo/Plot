@@ -13,6 +13,7 @@ import {
   wrapShapeText,
 } from "./print-text.ts";
 import type { Shape } from "./shapes.ts";
+import { drawWallScene } from "./print-walls.ts";
 
 /** `.viewport-hit` clips with `border-radius: 0.42in` (src/styles/desk.css). */
 export const VIEWPORT_CLIP_RADIUS_IN = 0.42;
@@ -111,6 +112,8 @@ export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "st
   page.save();
   clipToViewport(page, sheet);
   if (part !== "text") {
+    // Walls, doors, windows and Zones are drawn as one scene: joined outlines, not per Shape.
+    drawWallScene(page, sheet);
     page.roundStroke();
     for (const shape of shapes) {
       page.strokeRgb(shape.stroke.color).lineWidthIn(shape.stroke.weightIn);

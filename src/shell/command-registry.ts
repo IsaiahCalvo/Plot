@@ -49,7 +49,7 @@ function toolCommands(): Command[] {
     label: TOOL_FACTS[tool].label,
     icon: TOOL_FACTS[tool].icon,
     key: TOOL_FACTS[tool].key,
-    words: tool === "cloud" ? "revision markup" : tool === "text" ? "note label" : tool === "rectangle" ? "box rec" : "",
+    words: tool === "cloud" ? "revision markup" : tool === "text" ? "note label" : tool === "rectangle" ? "box rec" : tool === "opening" ? "op door window" : tool === "zone" ? "z room area" : tool === "wall" ? "w partition" : "",
     run: () => armTool.peek()?.(tool),
     enabled: () => armTool.peek() !== null,
   }));

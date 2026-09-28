@@ -7,6 +7,9 @@ import { editArgsCardHtml, editModesCardHtml } from "../sheet/edit-bar.ts";
 import { isEditTool } from "../sheet/edit-spec.ts";
 import { renderAnnotateStackHtml } from "./annotate-bar.ts";
 import { isAnnotateTool } from "../sheet/annotate-state.ts";
+import { installWallCommandListeners, wallArgsCardHtml, wallModesHtml } from "../sheet/wall-command.ts";
+
+installWallCommandListeners();
 
 /**
  * Rayon's command flow, measured: while a command waits, the dock is replaced
@@ -60,6 +63,10 @@ function argsCardHtml(tool: DeskTool, pending: number, scaled: boolean): string 
   if (isEditTool(tool)) {
     return editArgsCardHtml(scaled);
   }
+  const wallArgs = wallArgsCardHtml(tool, pending, scaled);
+  if (wallArgs !== null) {
+    return wallArgs;
+  }
   if (SPAN_TOOLS.includes(tool)) {
     // Scaled: a bare number is feet and 12'6" reads like a tape. Unscaled: paper inches.
     return `<div class="command-card command-args" data-command-fields ${pending > 0 ? "" : "hidden"}>${pill("Distance", "data-command-distance", scaled ? "ft/in" : "in")}${pill("Angle", "data-command-angle", "°")}</div>`;
@@ -98,8 +105,8 @@ function modesCardHtml(tool: DeskTool, circle: CircleConstruction, arc: ArcConst
   if (isEditTool(tool)) {
     return editModesCardHtml();
   }
-  const construction = constructionSegHtml(tool, circle, arc);
-  const repeat = isDrawTool(tool) ? repeatSegHtml() : "";
+  const construction = constructionSegHtml(tool, circle, arc) || wallModesHtml(tool);
+  const repeat = isDrawTool(tool) || tool === "opening" || tool === "zone" ? repeatSegHtml() : "";
   if (!construction && !repeat) {
     return "";
   }

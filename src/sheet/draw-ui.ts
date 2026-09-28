@@ -1,7 +1,7 @@
 import { editPromptText, isEditTool, type EditTool, type NewEditTool } from "./edit-spec.ts";
 import { editSession, promptNow } from "./edit-state.ts";
 import type { Device } from "../document/device.ts";
-import { constrainSegmentTo15, distance, samePoint, wallEdges, MIN_SEGMENT_IN, type Point } from "../document/geom.ts";
+import { constrainSegmentTo15, distance, samePoint, MIN_SEGMENT_IN, type Point } from "../document/geom.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import type { PlotSelection, Sheet } from "../document/model.ts";
 import { selectionItems } from "../document/select.ts";
@@ -37,6 +37,8 @@ import { pageScaleOf } from "../document/scale.ts";
 import { boxPillsSvg, crossSvg, segmentPillsSvg, snapGlyphSvg } from "./canvas-feedback.ts";
 import { svgForDimension } from "./dimension-svg.ts";
 import { annotatePrompt, isAnnotateTool } from "./annotate-state.ts";
+import { wallDraftSvg, wallScene, wallSceneAboveSvg, wallSceneBelowSvg, wallShapeParts } from "./wall-svg.ts";
+import { draftThicknessIn, syncOpeningFocus, wallDraft } from "./wall-focus.ts";
 
 export type DrawTool =
   | "line"
@@ -53,7 +55,7 @@ export type DrawTool =
   | "text"
   | "callout"
   | "view";
-export type DeskTool = "select" | "erase" | "trim" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | "dimension" | "measure" | NewEditTool | DrawTool;
+export type DeskTool = "select" | "erase" | "trim" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | "dimension" | "measure" | "opening" | "zone" | NewEditTool | DrawTool;
 
 export const DRAW_TOOLS: readonly DrawTool[] = [
   "line",
@@ -91,6 +93,7 @@ export const CLICK_DRAW_TOOLS: readonly DrawTool[] = [
 export type DrawCommit =
   | { readonly type: "drawLine"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
   | { readonly type: "drawWall"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
+  | { readonly type: "drawWalls"; readonly points: readonly Point[]; readonly closed: boolean; readonly thicknessIn: number | null }
   | { readonly type: "drawArrow"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
   | { readonly type: "drawPolyline"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
   | { readonly type: "drawPolygon"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
@@ -257,6 +260,12 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   if (tool === "erase") {
     return "Click what to erase";
   }
+  if (tool === "opening") {
+    return "Click a wall to place the opening, then the side it swings to";
+  }
+  if (tool === "zone") {
+    return "Click inside a room closed by walls";
+  }
   if (tool === "trim") {
     return "Click the piece to trim";
   }
@@ -314,6 +323,9 @@ export function commitTypedSpan(distanceIn: number, angleDeg: number | null): Dr
   if (!session || session.points.length < 1 || !(distanceIn > 0)) {
     return null;
   }
+  if (session.tool === "wall") {
+    return typedWallCorner(session, distanceIn, angleDeg);
+  }
   const origin = session.points[0];
   if (!origin) {
     return null;
@@ -334,12 +346,47 @@ export function commitTypedSpan(distanceIn: number, angleDeg: number | null): Dr
   return finishDraw();
 }
 
+/**
+ * A Wall run keeps going: a typed length adds the next corner from the last
+ * one, the way Rayon's Wall does, and the run stays open for the next length.
+ * With no typed angle the direction is the pointer's: square when it is within
+ * 15 degrees of square, else the nearest 15 degrees, because walls meet square
+ * far more often than not. Typing the
+ * run back onto its first corner closes the room.
+ */
+function typedWallCorner(live: DrawSession, distanceIn: number, angleDeg: number | null): DrawCommit | null {
+  const origin = live.points[live.points.length - 1]!;
+  const cursor = live.cursor;
+  let rad: number;
+  if (angleDeg != null && !Number.isNaN(angleDeg)) {
+    rad = (angleDeg * Math.PI) / 180;
+  } else if (cursor && !samePoint(cursor, origin)) {
+    const raw = Math.atan2(-(cursor.yIn - origin.yIn), cursor.xIn - origin.xIn);
+    const square = Math.round(raw / (Math.PI / 2)) * (Math.PI / 2);
+    const step = (15 * Math.PI) / 180;
+    rad = Math.abs(raw - square) <= step ? square : Math.round(raw / step) * step;
+  } else {
+    rad = 0;
+  }
+  const next = { xIn: origin.xIn + Math.cos(rad) * distanceIn, yIn: origin.yIn - Math.sin(rad) * distanceIn };
+  const first = live.points[0]!;
+  if (live.points.length >= 3 && samePoint(first, next, 1e-3)) {
+    live.points = [...live.points, first];
+    return finishDraw();
+  }
+  live.points = [...live.points, next];
+  live.cursor = next;
+  return null;
+}
+
 export function drawHint(tool: DeskTool, pending: number): string {
   if (tool === "line") {
     return pending ? "Line · Click the other end · Shift 15° · Esc cancels" : "Line · Click two points · Shift locks 15° · Esc cancels";
   }
   if (tool === "wall") {
-    return pending ? "Wall · Click the other end · Shift 15° · Esc cancels" : "Wall · Click two points · two parallel lines · Shift 15°";
+    return pending
+      ? "Wall · Click the next corner or type a length · back on the first corner closes the room · Enter finishes"
+      : "Wall · Click each corner · Shift 15° · Esc cancels";
   }
   if (tool === "offset") {
     return "Offset · click a Line, then click the side the copy sits on";
@@ -525,6 +572,9 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
       extras += arrowHead(anchor, geom.tip, DEFAULT_ARROW_IN, px, shape.stroke.color, zoom);
     }
   }
+  if (geom.kind === "wall" || geom.kind === "zone") {
+    ({ visible, extras } = wallShapeParts(shape, px, hitStrokeUnits(zoom, shape.stroke.weightIn)));
+  }
   const handles = selected && withHandles ? svgForHandles(shape, px, zoom) : "";
   return `<g class="shape-mark ${selected ? "is-selected" : ""}" data-shape-id="${escapeAttr(shape.id)}">${extras}${visible}${handles}</g>`;
 }
@@ -608,6 +658,8 @@ export function renderShapeLayerHtml(input: {
   // Rayon: one Shape shows its own handles; a multi-selection shows one box
   // around everything (drawn by the resize layer) and blue strokes, no handles.
   const single = selectionItems(input.selection).length === 1;
+  syncOpeningFocus([...selected]);
+  const scene = wallScene(input.sheet);
   const marks = input.sheet.shapes
     .filter((shape) => !isLayerHidden(input.sheet.layerStates, shape.layerId))
     .map((shape) =>
@@ -616,7 +668,7 @@ export function renderShapeLayerHtml(input: {
         : svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, single),
     )
     .join("");
-  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${marks}</svg>`;
+  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${wallSceneBelowSvg(scene, input.pxPerIn)}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn)}</svg>`;
 }
 
 export function renderTextLayerHtml(input: {
@@ -651,7 +703,7 @@ export function renderDrawOverlayHtml(): string {
 }
 
 function neededPoints(session: DrawSession): number {
-  if (session.tool === "polyline" || session.tool === "polygon" || session.tool === "pen" || session.tool === "freehand") {
+  if (session.tool === "polyline" || session.tool === "polygon" || session.tool === "pen" || session.tool === "freehand" || session.tool === "wall") {
     return Number.POSITIVE_INFINITY;
   }
   if (session.tool === "circle") {
@@ -677,6 +729,11 @@ function previewPoints(session: DrawSession): Point[] {
   return [...session.points, next];
 }
 
+function sheetScaleOf(sheet: Sheet): number | null {
+  const underlay = sheet.viewport.underlay;
+  return underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
+}
+
 export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: DrawSession | null, zoom = 1): void {
   const view = viewportBoxInches(sheet);
   overlay.setAttribute("viewBox", `0 0 ${view.w * PX_PER_IN} ${view.h * PX_PER_IN}`);
@@ -686,10 +743,10 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
   }
   const pts = previewPoints(live);
   const stroke = defaultStroke(live.stroke);
-  if (live.tool === "wall" && pts.length >= 2 && distance(pts[0]!, pts[pts.length - 1]!) >= MIN_SEGMENT_IN) {
-    const edges = wallEdges(pts[0]!, pts[pts.length - 1]!);
-    overlay.insertAdjacentHTML("beforeend", previewSegmentSvg([edges.left.a, edges.left.b], stroke, PX_PER_IN, zoom));
-    overlay.insertAdjacentHTML("beforeend", previewSegmentSvg([edges.right.a, edges.right.b], stroke, PX_PER_IN, zoom));
+  if (live.tool === "wall") {
+    // Rayon's wall draft: the whole run so far, joined, in selection blue.
+    const closes = pts.length >= 4 && samePoint(pts[0]!, pts[pts.length - 1]!, 1e-6);
+    overlay.insertAdjacentHTML("beforeend", wallDraftSvg(closes ? pts.slice(0, -1) : pts, draftThicknessIn(sheetScaleOf(sheet)), PX_PER_IN, closes));
   } else if ((live.tool === "line" || live.tool === "arrow") && pts.length >= 2) {
     // Spec 4.5 -- a line preview is deliberately provisional: dashed, half
     // opaque, and with no arrowhead. The head appears only at commit.
@@ -869,6 +926,11 @@ export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-poly
   if (last && samePoint(last, point)) {
     return "pending";
   }
+  if (session.tool === "wall" && session.points.length >= 3 && samePoint(session.points[0]!, point, 1e-6)) {
+    // Back on the first corner closes the room, the way Polygon closes.
+    session.points = [...session.points, point];
+    return finishDraw() ?? "pending";
+  }
   if (session.tool === "polygon" && session.points.length >= 3 && samePoint(session.points[0]!, point, 0.12)) {
     const commit = finishDraw();
     return commit ?? "pending";
@@ -893,8 +955,10 @@ export function finishDraw(): DrawCommit | null {
     resetDrawSession();
     return commit;
   }
-  if (tool === "wall" && pts[0] && pts[1]) {
-    const commit = { type: "drawWall" as const, a: pts[0], b: pts[1], stroke };
+  if (tool === "wall" && pts.length >= 2) {
+    const closed = pts.length >= 4 && samePoint(pts[0]!, pts[pts.length - 1]!, 1e-6);
+    // Null thickness is the default for the Sheet's scale; main.ts knows the Sheet.
+    const commit = { type: "drawWalls" as const, points: closed ? pts.slice(0, -1) : pts, closed, thicknessIn: wallDraft.thicknessIn };
     resetDrawSession();
     return commit;
   }
@@ -971,7 +1035,8 @@ export function finishDraw(): DrawCommit | null {
  * viewport. Click-click still works: it is the path that never opens a drag.
  */
 export function isDragOutTool(tool: DeskTool): tool is DragOutTool {
-  return tool === "line" || tool === "wall" || tool === "arrow" || tool === "rectangle" || tool === "view" || tool === "cloud" || tool === "text" || tool === "circle";
+  // Wall is not one: Rayon's Wall keeps going, corner after corner, like Polyline.
+  return tool === "line" || tool === "arrow" || tool === "rectangle" || tool === "view" || tool === "cloud" || tool === "text" || tool === "circle";
 }
 
 /**

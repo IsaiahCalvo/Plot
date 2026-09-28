@@ -672,12 +672,17 @@ button:disabled,
   pointer-events: auto;
 }
 
-/* 608 x 68, padding 5, radius 12, the float shadow, 16px above the bottom. */
+/* 68 tall, padding 5, radius 12, the float shadow, 16px above the bottom.
+   Rayon's dock is as wide as its groups (608 with seven); ours grows the same
+   way and scrolls sideways rather than spill past its own edge on a narrow canvas. */
 .dock {
   display: flex;
   align-items: stretch;
-  width: var(--w-dock);
+  width: max-content;
+  min-width: var(--w-dock);
   max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
   height: var(--h-dock);
   padding: 5px;
   border-radius: var(--r-dock);

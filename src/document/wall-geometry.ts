@@ -1,0 +1,253 @@
+import polygonClipping, { type MultiPolygon, type Polygon, type Ring } from "polygon-clipping";
+import { distance, MIN_SEGMENT_IN, type Point } from "./geom.ts";
+import type { WallGeom } from "./walls.ts";
+
+/**
+ * Joined wall outlines. Two open-source pieces, no invented kernel:
+ *
+ * - Corners are mitred the way every plan tool joins walls (react-planner,
+ *   Blender Archipack, FreeCAD Arch): at a node the walls are sorted by angle
+ *   and each neighbouring pair meets where one wall's face line crosses the
+ *   next wall's opposite face line. A node of three or more gets a hub polygon
+ *   through those corners.
+ * - The pieces are merged with polygon-clipping (MIT, mfogel/polygon-clipping,
+ *   the Martinez-Rueda sweep that turf uses), and each door or window hole is
+ *   subtracted from the merged body. What comes back is one outline with no
+ *   overlapping strokes, so an L, a T and a cross all read clean.
+ *
+ * The screen and the issued PDF both paint what this returns.
+ */
+
+export type WallInput = { readonly id: string; readonly geom: WallGeom };
+
+/** One merged piece of wall: the outer ring first, then any holes (the rooms). */
+export type WallBody = { readonly rings: readonly (readonly Point[])[]; readonly filled: boolean };
+
+export type WallOutline = {
+  readonly bodies: readonly WallBody[];
+  /** Closed rooms: the inside faces of walls that close a loop, before doors are cut. */
+  readonly rooms: readonly (readonly Point[])[];
+};
+
+/** Two wall ends this close on paper are one corner. Drawing snaps them exactly. */
+export const JOIN_TOL_IN = 0.01;
+const MITER_LIMIT = 4;
+
+type Dir = { readonly theta: number; readonly d: Point; readonly n: Point; readonly h: number; readonly wallId: string | null; readonly end: "a" | "b" | null };
+
+function unit(from: Point, to: Point): Point {
+  const len = Math.max(distance(from, to), MIN_SEGMENT_IN);
+  return { xIn: (to.xIn - from.xIn) / len, yIn: (to.yIn - from.yIn) / len };
+}
+
+function dirOf(d: Point, h: number, wallId: string | null, end: "a" | "b" | null): Dir {
+  return { theta: Math.atan2(d.yIn, d.xIn), d, n: { xIn: -d.yIn, yIn: d.xIn }, h, wallId, end };
+}
+
+function along(p: Point, v: Point, s: number): Point {
+  return { xIn: p.xIn + v.xIn * s, yIn: p.yIn + v.yIn * s };
+}
+
+/** Where wall i's left face meets wall j's right face, both lines running out of the node. */
+function corner(node: Point, i: Dir, j: Dir): Point {
+  const p = along(node, i.n, i.h);
+  const q = along(node, j.n, -j.h);
+  const cross = i.d.xIn * j.d.yIn - i.d.yIn * j.d.xIn;
+  if (Math.abs(cross) < 1e-6) {
+    return p;
+  }
+  const t = ((q.xIn - p.xIn) * j.d.yIn - (q.yIn - p.yIn) * j.d.xIn) / cross;
+  const hit = along(p, i.d, t);
+  return distance(hit, node) > MITER_LIMIT * Math.max(i.h, j.h) ? p : hit;
+}
+
+/** True when the point sits on the segment's run, clear of both its ends. */
+function onInterior(point: Point, a: Point, b: Point, tol: number): boolean {
+  const len = distance(a, b);
+  if (len < MIN_SEGMENT_IN) {
+    return false;
+  }
+  const d = unit(a, b);
+  const s = (point.xIn - a.xIn) * d.xIn + (point.yIn - a.yIn) * d.yIn;
+  const off = Math.abs((point.xIn - a.xIn) * -d.yIn + (point.yIn - a.yIn) * d.xIn);
+  return off <= tol && s > tol && s < len - tol;
+}
+
+type Cap = { readonly plus: Point; readonly minus: Point };
+
+/** The directions meeting at one wall end: every wall end there, and a wall passing through (a T). */
+function nodeDirs(walls: readonly WallInput[], node: Point): Dir[] {
+  const dirs: Dir[] = [];
+  for (const wall of walls) {
+    const h = wall.geom.thicknessIn / 2;
+    const { a, b } = wall.geom;
+    if (distance(a, node) <= JOIN_TOL_IN) {
+      dirs.push(dirOf(unit(a, b), h, wall.id, "a"));
+    } else if (distance(b, node) <= JOIN_TOL_IN) {
+      dirs.push(dirOf(unit(b, a), h, wall.id, "b"));
+    } else if (onInterior(node, a, b, JOIN_TOL_IN)) {
+      dirs.push(dirOf(unit(a, b), h, null, null), dirOf(unit(b, a), h, null, null));
+    }
+  }
+  return dirs.sort((l, r) => l.theta - r.theta);
+}
+
+function capsAt(walls: readonly WallInput[], node: Point): { caps: Map<string, Cap>; hub: Point[] | null } {
+  const dirs = nodeDirs(walls, node);
+  const caps = new Map<string, Cap>();
+  if (dirs.length === 0) {
+    return { caps, hub: null };
+  }
+  const corners = dirs.map((dir, index) => corner(node, dir, dirs[(index + 1) % dirs.length]!));
+  dirs.forEach((dir, index) => {
+    if (!dir.wallId || !dir.end) {
+      return;
+    }
+    const plus = dirs.length === 1 ? along(node, dir.n, dir.h) : corners[index]!;
+    const minus = dirs.length === 1 ? along(node, dir.n, -dir.h) : corners[(index - 1 + dirs.length) % dirs.length]!;
+    caps.set(`${dir.wallId}:${dir.end}`, { plus, minus });
+  });
+  const ends = dirs.filter((dir) => dir.wallId).length;
+  const hub = ends >= 3 && ends === dirs.length ? corners : null;
+  return { caps, hub };
+}
+
+function capFor(caps: Map<string, Cap>, wall: WallInput, end: "a" | "b"): Cap {
+  const found = caps.get(`${wall.id}:${end}`);
+  if (found) {
+    return found;
+  }
+  const from = end === "a" ? wall.geom.a : wall.geom.b;
+  const to = end === "a" ? wall.geom.b : wall.geom.a;
+  const dir = dirOf(unit(from, to), wall.geom.thicknessIn / 2, wall.id, end);
+  return { plus: along(from, dir.n, dir.h), minus: along(from, dir.n, -dir.h) };
+}
+
+function toRing(points: readonly Point[]): Ring {
+  const ring = points.map((p): [number, number] => [p.xIn, p.yIn]);
+  ring.push([points[0]!.xIn, points[0]!.yIn]);
+  return ring;
+}
+
+function fromRing(ring: Ring): Point[] {
+  const points = ring.map(([xIn, yIn]) => ({ xIn, yIn }));
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (first && last && distance(first, last) < 1e-9) {
+    points.pop();
+  }
+  return points;
+}
+
+/** Each wall's own outline with its corners mitred into its neighbours, plus the hubs. */
+export function wallPieces(walls: readonly WallInput[]): { pieces: Map<string, Point[]>; hubs: Point[][] } {
+  const caps = new Map<string, Cap>();
+  const hubs: Point[][] = [];
+  const seen: Point[] = [];
+  for (const wall of walls) {
+    for (const node of [wall.geom.a, wall.geom.b]) {
+      if (seen.some((point) => distance(point, node) <= JOIN_TOL_IN)) {
+        continue;
+      }
+      seen.push(node);
+      const at = capsAt(walls, node);
+      at.caps.forEach((cap, key) => caps.set(key, cap));
+      if (at.hub) {
+        hubs.push(at.hub);
+      }
+    }
+  }
+  const pieces = new Map<string, Point[]>();
+  for (const wall of walls) {
+    if (distance(wall.geom.a, wall.geom.b) < MIN_SEGMENT_IN) {
+      continue;
+    }
+    const start = capFor(caps, wall, "a");
+    const end = capFor(caps, wall, "b");
+    pieces.set(wall.id, [start.plus, end.minus, end.plus, start.minus]);
+  }
+  return { pieces, hubs };
+}
+
+/** The hole each door or window cuts: its width along the wall, the full thickness across. */
+export function openingCut(geom: WallGeom, offsetIn: number, widthIn: number): Point[] {
+  const d = unit(geom.a, geom.b);
+  const n = { xIn: -d.yIn, yIn: d.xIn };
+  const h = geom.thicknessIn / 2 + Math.max(1e-4, geom.thicknessIn * 0.02);
+  const s0 = along(geom.a, d, offsetIn - widthIn / 2);
+  const s1 = along(geom.a, d, offsetIn + widthIn / 2);
+  return [along(s0, n, h), along(s1, n, h), along(s1, n, -h), along(s0, n, -h)];
+}
+
+/** A point inside the wall's solid run, clear of its holes, to learn whether a merged body is filled. */
+function solidSample(geom: WallGeom): Point {
+  const length = distance(geom.a, geom.b);
+  const cuts = geom.openings.map((o) => [o.offsetIn - o.widthIn / 2, o.offsetIn + o.widthIn / 2] as const).sort((l, r) => l[0] - r[0]);
+  let best: [number, number] = [0, length];
+  let from = 0;
+  let bestLen = -1;
+  for (const [s0, s1] of [...cuts, [length, length] as const]) {
+    if (s0 - from > bestLen) {
+      bestLen = s0 - from;
+      best = [from, s0];
+    }
+    from = Math.max(from, s1);
+  }
+  return along(geom.a, unit(geom.a, geom.b), (best[0] + best[1]) / 2);
+}
+
+export function pointInRing(point: Point, ring: readonly Point[]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+    const a = ring[i]!;
+    const b = ring[j]!;
+    if (a.yIn > point.yIn !== b.yIn > point.yIn) {
+      const x = ((b.xIn - a.xIn) * (point.yIn - a.yIn)) / (b.yIn - a.yIn) + a.xIn;
+      if (point.xIn < x) {
+        inside = !inside;
+      }
+    }
+  }
+  return inside;
+}
+
+function safeUnion(polys: readonly Polygon[]): MultiPolygon {
+  if (polys.length === 0) {
+    return [];
+  }
+  try {
+    return polygonClipping.union(polys[0]!, ...polys.slice(1));
+  } catch {
+    return polys.map((poly) => poly);
+  }
+}
+
+/** Every wall on a Sheet as merged, holed outlines, plus the closed rooms they make. */
+export function wallOutline(walls: readonly WallInput[]): WallOutline {
+  if (walls.length === 0) {
+    return { bodies: [], rooms: [] };
+  }
+  const { pieces, hubs } = wallPieces(walls);
+  const polys: Polygon[] = [...pieces.values(), ...hubs].filter((ring) => ring.length >= 3).map((ring) => [toRing(ring)]);
+  const merged = safeUnion(polys);
+  const rooms = merged.flatMap((poly) => poly.slice(1).map(fromRing));
+  const cuts: Polygon[] = walls.flatMap((wall) =>
+    wall.geom.openings.map((opening) => [toRing(openingCut(wall.geom, opening.offsetIn, opening.widthIn))]),
+  );
+  let cut: MultiPolygon = merged;
+  if (cuts.length > 0) {
+    try {
+      cut = polygonClipping.difference(merged, ...cuts);
+    } catch {
+      cut = merged;
+    }
+  }
+  const samples = walls.filter((wall) => wall.geom.fill === "solid").map((wall) => solidSample(wall.geom));
+  const bodies = cut.map((poly) => {
+    const rings = poly.map(fromRing);
+    const outer = rings[0] ?? [];
+    const filled = samples.some((sample) => pointInRing(sample, outer) && !rings.slice(1).some((hole) => pointInRing(sample, hole)));
+    return { rings, filled };
+  });
+  return { bodies, rooms };
+}

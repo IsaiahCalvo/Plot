@@ -40,7 +40,6 @@ const P = (xIn: number, yIn: number) => ({ xIn, yIn });
 
 const KINDS: { label: string; color: string; action: Action; ops: RegExp[] }[] = [
   { label: "line", color: "#a10001", action: { type: "drawLine", sheetId: S, a: P(1, 1), b: P(4, 1), stroke: { color: "#a10001" } }, ops: [/ m [\d. ]+ l S/] },
-  { label: "wall", color: "#a10002", action: { type: "drawWall", sheetId: S, a: P(1, 2), b: P(5, 2), stroke: { color: "#a10002" } }, ops: [/ m [\d. ]+ l S[\s\S]* m [\d. ]+ l S/] },
   { label: "arrow solid", color: "#a10003", action: { type: "drawArrow", sheetId: S, a: P(1, 3), b: P(4, 3), stroke: { color: "#a10003" } }, ops: [/ l S/, / l [\d. ]+ l f/] },
   { label: "arrow none", color: "#a10004", action: { type: "drawArrow", sheetId: S, a: P(1, 4), b: P(4, 4), heads: { start: false, end: false }, stroke: { color: "#a10004" } }, ops: [/ l S/] },
   { label: "arrow open", color: "#a10005", action: { type: "drawArrow", sheetId: S, a: P(1, 5), b: P(4, 5), heads: { end: true, endStyle: "openTriangle" }, stroke: { color: "#a10005" } }, ops: [/\[\] 0 d\n[\d. ]+ m [\d. ]+ l [\d. ]+ l s/] },

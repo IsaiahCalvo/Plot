@@ -15,6 +15,7 @@ export type RailTab = "layers" | "notes" | "schedules";
 
 export type FlyoutName =
   | "file"
+  | "g-elements"
   | "g-lines"
   | "g-shapes"
   | "g-annotate"

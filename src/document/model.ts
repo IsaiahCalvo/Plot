@@ -130,7 +130,6 @@ import {
   drawCloudOn,
   drawFreehandOn,
   drawLineOn,
-  drawWallOn,
   offsetLineOn,
   drawPenOn,
   drawPolygonOn,
@@ -145,6 +144,7 @@ import {
 import type { ArcConstruction, Arrowheads, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "./shapes.ts";
 import type { Point as DrawPoint } from "./geom.ts";
 import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./resize.ts";
+import { applyWallEdit, drawWallsOn, drawZoneOn, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
 import { apertureInches } from "./snap.ts";
 import { cloneSheetForDuplicate, devicesAfterDuplicate } from "./duplicate.ts";
 import {
@@ -380,6 +380,9 @@ export type PlotAction =
   | { readonly type: "dropTestShape"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
   | { readonly type: "drawLine"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly mid?: DrawPoint | null }
   | { readonly type: "drawWall"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly thicknessIn?: number }
+  | { readonly type: "drawWalls"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly closed?: boolean; readonly thicknessIn?: number; readonly stroke?: Partial<StrokeStyle> }
+  | { readonly type: "editWalls"; readonly sheetId: string; readonly edit: WallEdit }
+  | { readonly type: "drawZone"; readonly sheetId: string; readonly at: DrawPoint; readonly name?: string; readonly id?: string }
   | { readonly type: "offsetLine"; readonly sheetId: string; readonly shapeId: string; readonly through: DrawPoint }
   | { readonly type: "drawArrow"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads>; readonly mid?: DrawPoint | null }
   | { readonly type: "drawPolyline"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
@@ -1621,7 +1624,19 @@ function applyActionCore(input: {
       }));
     case "drawWall":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => drawWallOn(sheet, action)),
+        sheet: wrapDrawError(() => drawWallsOn(sheet, { points: [action.a, action.b], thicknessIn: action.thicknessIn, stroke: action.stroke })),
+      }));
+    case "drawWalls":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawWallsOn(sheet, action)),
+      }));
+    case "editWalls":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => applyWallEdit(sheet, action.edit)),
+      }));
+    case "drawZone":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawZoneOn(sheet, action)),
       }));
     case "offsetLine":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
@@ -1665,7 +1680,7 @@ function applyActionCore(input: {
       }));
     case "moveShapes":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => moveShapesOn(sheet, action.shapeIds, action.dxIn, action.dyIn)),
+        sheet: wrapDrawError(() => stretchJoinedWalls(sheet, moveShapesOn(sheet, action.shapeIds, action.dxIn, action.dyIn), action.shapeIds)),
       }));
     case "copyShape":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
@@ -1693,7 +1708,7 @@ function applyActionCore(input: {
       }));
     case "setShapeEnd":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => setShapeEndOn(sheet, action.shapeId, action.end, action.point)),
+        sheet: wrapDrawError(() => stretchJoinedWalls(sheet, setShapeEndOn(sheet, action.shapeId, action.end, action.point), [action.shapeId])),
       }));
     case "setShapeStroke":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({

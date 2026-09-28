@@ -18,6 +18,8 @@ import {
   type Point,
 } from "./geom.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { mapWallGeom, parseWallGeom, setWallEnd, type WallGeom } from "./walls.ts";
+import { parseZoneGeom, type ZoneGeom } from "./zones.ts";
 
 export type { Cubic } from "./ink.ts";
 
@@ -146,7 +148,9 @@ export type ShapeGeom =
   | CloudGeom
   | TextGeom
   | CalloutGeom
-  | DimensionGeom;
+  | DimensionGeom
+  | WallGeom
+  | ZoneGeom;
 
 export type Shape = {
   readonly id: string;
@@ -256,6 +260,10 @@ export function geomPoints(geom: ShapeGeom): Point[] {
       return rectCorners(geom.origin, { xIn: geom.origin.xIn + geom.widthIn, yIn: geom.origin.yIn + geom.heightIn });
     case "dimension":
       return dimensionOutline(geom);
+    case "wall":
+      return [geom.a, geom.b];
+    case "zone":
+      return [...geom.points];
     case "callout":
       return [
         geom.tip,
@@ -268,6 +276,12 @@ export function geomPoints(geom: ShapeGeom): Point[] {
 export function geomSegments(geom: ShapeGeom): [Point, Point][] {
   if (geom.kind === "dimension") {
     return dimensionSegments(geom);
+  }
+  if (geom.kind === "wall") {
+    return [[geom.a, geom.b]];
+  }
+  if (geom.kind === "zone") {
+    return geom.points.map((point, index): [Point, Point] => [point, geom.points[(index + 1) % geom.points.length]!]);
   }
   if (geom.kind === "line" || geom.kind === "arrow") {
     return geom.mid ? [[geom.a, geom.mid], [geom.mid, geom.b]] : [[geom.a, geom.b]];
@@ -377,7 +391,7 @@ export function isClosedGeom(geom: ShapeGeom): boolean {
   if (geom.kind === "polyline") {
     return geom.closed;
   }
-  return geom.kind === "rectangle" || geom.kind === "circle" || geom.kind === "cloud" || geom.kind === "text" || geom.kind === "callout";
+  return geom.kind === "rectangle" || geom.kind === "circle" || geom.kind === "cloud" || geom.kind === "text" || geom.kind === "callout" || geom.kind === "zone";
 }
 
 /**
@@ -390,6 +404,9 @@ export function geomContainsPoint(geom: ShapeGeom, point: Point): boolean {
   }
   if (geom.kind === "polyline") {
     return geom.closed && pointInsidePolygon(point, geom.points);
+  }
+  if (geom.kind === "zone") {
+    return pointInsidePolygon(point, geom.points);
   }
   if (!isClosedGeom(geom)) {
     return false;
@@ -486,6 +503,14 @@ export function distanceToShape(point: Point, shape: Shape): number {
   if (geom.kind === "pen") {
     return distanceToPolyline(point, geom.points);
   }
+  if (geom.kind === "zone") {
+    // A Zone is its floor. Its edge is the Walls' inside face, which belongs to the Walls.
+    return pointInsidePolygon(point, geom.points) ? 0 : Number.POSITIVE_INFINITY;
+  }
+  if (geom.kind === "wall") {
+    // The whole thickness is the wall, not only its centre line.
+    return Math.max(0, projectDistance(point, geom.a, geom.b) - geom.thicknessIn / 2);
+  }
   if (geom.kind === "curve") {
     return distanceToPolyline(point, flattenCubics(geom.cubics));
   }
@@ -530,6 +555,9 @@ export function scaleShape(shape: Shape, ratio: number): Shape {
   const box = geomBox(shape.geom);
   const origin = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 };
   const geom = shape.geom;
+  if (geom.kind === "wall" || geom.kind === "zone") {
+    return scaleShapeAbout(shape, ratio, origin);
+  }
   if (geom.kind === "line" || geom.kind === "arrow") {
     const next = {
       ...geom,
@@ -616,6 +644,12 @@ export type ShapeEnd = "a" | "b";
 function mapGeom(geom: ShapeGeom, map: (point: Point) => Point, scaleLength: (length: number) => number): ShapeGeom {
   if (geom.kind === "dimension") {
     return mapDimension(geom, map);
+  }
+  if (geom.kind === "wall") {
+    return mapWallGeom(geom, map, scaleLength);
+  }
+  if (geom.kind === "zone") {
+    return { ...geom, points: geom.points.map(map) };
   }
   if (geom.kind === "line") {
     return { ...geom, a: map(geom.a), b: map(geom.b), mid: geom.mid ? map(geom.mid) : null };
@@ -811,6 +845,9 @@ export function rotateShapeAbout(shape: Shape, deg: number, centre?: Point): Sha
 
 /** Drag one end of a Line or an Arrow. Spec 5.5. */
 export function setShapeEnd(shape: Shape, end: ShapeEnd, point: Point): Shape {
+  if (shape.geom.kind === "wall") {
+    return { ...shape, geom: setWallEnd(shape.geom, end, requirePoint(point, "Wall end")) };
+  }
   if (shape.geom.kind !== "line" && shape.geom.kind !== "arrow") {
     throw new Error("Only a Line or an Arrow has ends to drag");
   }
@@ -1091,6 +1128,12 @@ function parseGeom(value: unknown): ShapeGeom {
   }
   if (value.kind === "cloud") {
     return { kind: "cloud", a: requirePoint(value.a, "Cloud corner"), b: requirePoint(value.b, "Cloud corner") };
+  }
+  if (value.kind === "wall") {
+    return parseWallGeom(value);
+  }
+  if (value.kind === "zone") {
+    return parseZoneGeom(value);
   }
   if (value.kind === "text" || value.kind === "callout") {
     const origin = requirePoint(value.origin, value.kind === "text" ? "Text box" : "Callout box");
