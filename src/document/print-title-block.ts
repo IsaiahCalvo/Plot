@@ -1,0 +1,85 @@
+import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts";
+import { ARCH_D_WIDTH_IN, PT_PER_IN, n, rgb, type PdfPageBuilder } from "./pdf-write.ts";
+import { logoOperators } from "./print-logo.ts";
+import { PX, TB_CSS } from "./print-title-block-css.ts";
+import { titleBlockPrintLayout, type TitleBlockPrintValues, type TbRect } from "./print-title-block-layout.ts";
+
+/**
+ * The strip's frame: strip x runs up the page from the bottom inset, strip y
+ * runs right from the strip's left edge on paper, both in points. The swap of
+ * axes is a mirror, which a filled shape does not show; text is never set in
+ * this frame, it goes through `stripText`, which turns it a true quarter turn.
+ */
+const FRAME_E = (ARCH_D_WIDTH_IN - STRIP_RIGHT_IN - STRIP_HEIGHT_IN) * PT_PER_IN;
+const FRAME_F = STRIP_INSET_Y_IN * PT_PER_IN;
+export const STRIP_FRAME_CM = `0 1 1 0 ${n(FRAME_E)} ${n(FRAME_F)} cm`;
+
+const K = 0.5522847498;
+
+/** A rounded rectangle as a closed path in strip points (y down). */
+export function roundRectPath(box: TbRect, r: number): string {
+  const x0 = box.x * PT_PER_IN;
+  const y0 = box.y * PT_PER_IN;
+  const x1 = (box.x + box.w) * PT_PER_IN;
+  const y1 = (box.y + box.h) * PT_PER_IN;
+  const rr = Math.min(r * PT_PER_IN, (x1 - x0) / 2, (y1 - y0) / 2);
+  const k = rr * K;
+  const p = (x: number, y: number): string => `${n(x)} ${n(y)}`;
+  return [
+    `${p(x0 + rr, y0)} m`,
+    `${p(x1 - rr, y0)} l`,
+    `${p(x1 - rr + k, y0)} ${p(x1, y0 + rr - k)} ${p(x1, y0 + rr)} c`,
+    `${p(x1, y1 - rr)} l`,
+    `${p(x1, y1 - rr + k)} ${p(x1 - rr + k, y1)} ${p(x1 - rr, y1)} c`,
+    `${p(x0 + rr, y1)} l`,
+    `${p(x0 + rr - k, y1)} ${p(x0, y1 - rr + k)} ${p(x0, y1 - rr)} c`,
+    `${p(x0, y0 + rr)} l`,
+    `${p(x0, y0 + rr - k)} ${p(x0 + rr - k, y0)} ${p(x0 + rr, y0)} c`,
+    "h",
+  ].join(" ");
+}
+
+function color(hex: string): string {
+  const { r, g, b } = rgb(hex);
+  return `${n(r)} ${n(g)} ${n(b)} rg`;
+}
+
+/**
+ * Paint the title block: white boxes, their 1 px rounded borders (the ring
+ * between the outer curve and the curve 1 px in, as Chrome paints a rounded
+ * border), every cell rule, the logo, then each value at the screen's size,
+ * weight and alignment.
+ */
+export function drawTitleBlockStrip(page: PdfPageBuilder, values: TitleBlockPrintValues): void {
+  const layout = titleBlockPrintLayout(values);
+  const ops: string[] = ["q", STRIP_FRAME_CM, color("#ffffff")];
+  for (const ring of layout.rings) {
+    ops.push(`${roundRectPath(ring, ring.r)} f`);
+  }
+  ops.push(color(TB_CSS.ink));
+  for (const ring of layout.rings) {
+    const inner = { x: ring.x + PX, y: ring.y + PX, w: ring.w - 2 * PX, h: ring.h - 2 * PX };
+    ops.push(`${roundRectPath(ring, ring.r)} ${roundRectPath(inner, ring.r - PX)} f*`);
+  }
+  for (const rule of layout.rules) {
+    ops.push(
+      `${n(rule.x * PT_PER_IN)} ${n(rule.y * PT_PER_IN)} ${n(rule.w * PT_PER_IN)} ${n(rule.h * PT_PER_IN)} re f`,
+    );
+  }
+  const logo = layout.logo;
+  ops.push(
+    logoOperators({ x: logo.x * PT_PER_IN, y: logo.y * PT_PER_IN, w: logo.w * PT_PER_IN, h: logo.h * PT_PER_IN }),
+  );
+  ops.push("Q");
+  page.raw(ops.join("\n"));
+  for (const text of layout.texts) {
+    page.stripText({
+      sxIn: text.x,
+      syIn: text.baseline,
+      text: text.text,
+      sizePt: text.sizePt,
+      font: text.bold ? "F2" : "F1",
+      color: text.color,
+    });
+  }
+}

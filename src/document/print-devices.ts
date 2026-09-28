@@ -4,7 +4,7 @@ import { isLayerHidden } from "./layers.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { figureOperators } from "./print-figures.ts";
-import { regularWidthIn } from "./print-text.ts";
+import { TAG_FONT, tagCharSpacingPt, tagWidthIn } from "./print-tag-font.ts";
 
 /**
  * Printed sizes that the screen holds in screen pixels are read at 100%, the
@@ -42,7 +42,7 @@ export function printedTags(devices: readonly Placed[], originX: number, originY
     const cx = originX + p.xIn;
     const cy = originY + p.yIn;
     const sizePt = tagSizePt(Math.min(p.widthIn, p.heightIn));
-    const w = regularWidthIn(device.name, sizePt);
+    const w = tagWidthIn(device.name, sizePt);
     const h = (sizePt / 72) * TAG_LINE_RATIO;
     const glyph = { left: cx - p.widthIn / 2, top: cy - p.heightIn / 2, right: cx + p.widthIn / 2, bottom: cy + p.heightIn / 2 };
     return { device, cx, cy, sizePt, w, h, glyph };
@@ -85,6 +85,15 @@ export function drawDevices(page: PdfPageBuilder, document: { stencil: Stencil; 
     }
   }
   for (const tag of printedTags(devices, view.x, view.y)) {
-    page.haloTextIn({ xIn: tag.xIn, yIn: tag.baselineIn, text: tag.device.name, sizePt: tag.sizePt, color: TAG_COLOR, halo: TAG_HALO });
+    page.haloTextIn({
+      xIn: tag.xIn,
+      yIn: tag.baselineIn,
+      text: tag.device.name,
+      sizePt: tag.sizePt,
+      color: TAG_COLOR,
+      halo: TAG_HALO,
+      font: TAG_FONT,
+      charSpacingPt: tagCharSpacingPt(tag.device.name, tag.sizePt),
+    });
   }
 }

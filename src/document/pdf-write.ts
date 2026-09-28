@@ -7,6 +7,9 @@ export const ARCH_D_HEIGHT_IN = 24;
 export const ARCH_D_WIDTH_PT = ARCH_D_WIDTH_IN * PT_PER_IN;
 export const ARCH_D_HEIGHT_PT = ARCH_D_HEIGHT_IN * PT_PER_IN;
 
+/** F1 Helvetica, F2 Helvetica-Bold, F3 Times-Roman, F4 Times-Bold, and the narrow Helvetica. */
+export type PdfFont = "F1" | "F2" | "F3" | "F4" | "ArialNarrow";
+
 export type PdfPoint = { readonly x: number; readonly y: number };
 
 export type PathPointIn = { readonly xIn: number; readonly yIn: number };
@@ -196,7 +199,7 @@ export class PdfPageBuilder {
     yIn: number;
     text: string;
     sizePt: number;
-    font?: "F1" | "F2" | "ArialNarrow";
+    font?: PdfFont;
     color?: string;
     widthScale?: number;
   }): this {
@@ -222,10 +225,27 @@ export class PdfPageBuilder {
    * tag reads over Underlay walls: a white outline first (render mode 1),
    * then the ink on top.
    */
-  haloTextIn(input: { xIn: number; yIn: number; text: string; sizePt: number; color: string; halo: string }): this {
+  haloTextIn(input: {
+    xIn: number;
+    yIn: number;
+    text: string;
+    sizePt: number;
+    color: string;
+    halo: string;
+    font?: "F1" | "F2";
+    /** Extra space after every letter, in points (`Tc`), reset after the run. */
+    charSpacingPt?: number;
+  }): this {
     const pt = pageToPdf(input.xIn, input.yIn);
     const { r, g, b } = rgb(input.halo);
-    const body = [`/F1 ${n(input.sizePt)} Tf`, "100 Tz", `${n(pt.x)} ${n(pt.y)} Td`, `(${pdfEscape(input.text)}) Tj`];
+    const body = [
+      `/${input.font ?? "F1"} ${n(input.sizePt)} Tf`,
+      "100 Tz",
+      `${n(input.charSpacingPt ?? 0)} Tc`,
+      `${n(pt.x)} ${n(pt.y)} Td`,
+      `(${pdfEscape(input.text)}) Tj`,
+      "0 Tc",
+    ];
     this.chunks.push(
       "q",
       `${n(r)} ${n(g)} ${n(b)} RG`,
@@ -247,7 +267,7 @@ export class PdfPageBuilder {
     syIn: number;
     text: string;
     sizePt: number;
-    font?: "F1" | "F2" | "ArialNarrow";
+    font?: PdfFont;
     color?: string;
     widthScale?: number;
   }): this {
@@ -508,6 +528,8 @@ export function writeArchDPdf(pages: readonly PdfPageContent[]): Uint8Array {
   const pagesId = add("%placeholder");
   const fontRegular = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
   const fontBold = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+  const fontTimes = add("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>");
+  const fontTimesBold = add("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>");
   const fontNarrow = add(
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding /Name /ArialNarrow >>",
   );
@@ -531,7 +553,7 @@ export function writeArchDPdf(pages: readonly PdfPageContent[]): Uint8Array {
         : ` /XObject << ${page.images.map((image, index) => `/${image.name} ${imageIds[index]} 0 R`).join(" ")} >>`;
     pageObjectNumbers.push(
       add(
-        `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${ARCH_D_WIDTH_PT} ${ARCH_D_HEIGHT_PT}] /Contents ${contentId} 0 R /Resources << /Font << /F1 ${fontRegular} 0 R /F2 ${fontBold} 0 R /ArialNarrow ${fontNarrow} 0 R >>${xobjects} >> >>`,
+        `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${ARCH_D_WIDTH_PT} ${ARCH_D_HEIGHT_PT}] /Contents ${contentId} 0 R /Resources << /Font << /F1 ${fontRegular} 0 R /F2 ${fontBold} 0 R /ArialNarrow ${fontNarrow} 0 R /F3 ${fontTimes} 0 R /F4 ${fontTimesBold} 0 R >>${xobjects} >> >>`,
       ),
     );
   }

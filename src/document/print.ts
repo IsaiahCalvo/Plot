@@ -9,7 +9,6 @@ import {
 } from "./sheet.ts";
 import { isLayerHidden } from "./layers.ts";
 import type { Device, Stencil } from "./device.ts";
-import { NOTES_HEADING } from "./notes.ts";
 import {
   DEFAULT_PATCHING_TABLE_STYLE,
   PATCHING_HEADERS,
@@ -21,19 +20,9 @@ import {
   rowsOnPatchingSheet,
   type PatchingTableStyle,
 } from "./patching.ts";
-import {
-  BRAND_WIDTH_IN,
-  MAIN_WIDTH_IN,
-  META_WIDTH_IN,
-  PROJECT_TITLE_HEIGHT_IN,
-  PROJECT_WIDTH_IN,
-  REVISION_COLUMNS,
-  REVISION_HEAD_HEIGHT_IN,
-  REVISION_WIDTH_IN,
-  STRIP_HEIGHT_IN,
-  SYSTEMS_HEIGHT_IN,
-  TITLE_STRIP_BOXES,
-} from "../sheet/title-block-layout.ts";
+import { drawTitleBlockStrip } from "./print-title-block.ts";
+import { drawMarkers } from "./print-markers.ts";
+import { drawNotesFrame } from "./print-notes.ts";
 import {
   ARCH_D_HEIGHT_IN,
   ARCH_D_WIDTH_IN,
@@ -45,7 +34,6 @@ import {
 import { validatePlotName } from "./names.ts";
 import { drawShapes } from "./print-shapes.ts";
 import { drawDevices } from "./print-devices.ts";
-import { wrapRegularText } from "./print-text.ts";
 
 export type PrintScope =
   | { readonly kind: "all" }
@@ -118,146 +106,27 @@ function clip(value: string, max: number): string {
 
 function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sheet): void {
   const tb = sheet.titleBlock;
-  const meta = TITLE_STRIP_BOXES.metadata;
-  const titles = TITLE_STRIP_BOXES.titles;
-  const rev = TITLE_STRIP_BOXES.revision;
-  const brand = TITLE_STRIP_BOXES.company;
   page.fillRgb("#ffffff").rectIn(0, 0, ARCH_D_WIDTH_IN, ARCH_D_HEIGHT_IN, "f");
   page.strokeRgb("#111111").lineWidthIn(0.012);
   const view = viewportBoxInches(sheet);
   page.fillRgb("#ffffff").rectIn(view.x, view.y, view.w, view.h, "b");
-
-  page.fillRgb("#ffffff").stripRect(0, 0, MAIN_WIDTH_IN, STRIP_HEIGHT_IN, "b");
-  page.stripRect(brand.x, 0, BRAND_WIDTH_IN, STRIP_HEIGHT_IN, "b");
-  page.stripRect(META_WIDTH_IN, 0, 0.01, STRIP_HEIGHT_IN, "f");
-  page.stripRect(META_WIDTH_IN + PROJECT_WIDTH_IN, 0, 0.01, STRIP_HEIGHT_IN, "f");
-  page.stripRect(rev.x, 0, 0.01, STRIP_HEIGHT_IN, "f");
-  page.stripRect(0, SYSTEMS_HEIGHT_IN, META_WIDTH_IN, 0.01, "f");
-  page.stripRect(META_WIDTH_IN / 2, SYSTEMS_HEIGHT_IN, 0.01, STRIP_HEIGHT_IN - SYSTEMS_HEIGHT_IN, "f");
-  page.stripRect(0, SYSTEMS_HEIGHT_IN + (STRIP_HEIGHT_IN - SYSTEMS_HEIGHT_IN) / 2, META_WIDTH_IN, 0.01, "f");
-  page.stripRect(titles.x, STRIP_HEIGHT_IN - PROJECT_TITLE_HEIGHT_IN, PROJECT_WIDTH_IN, 0.01, "f");
-  page.stripRect(rev.x, REVISION_HEAD_HEIGHT_IN, REVISION_WIDTH_IN, 0.01, "f");
-
-  page.stripText({
-    sxIn: meta.x + 0.12,
-    syIn: 0.22,
-    text: "Systems Description",
-    sizePt: 13,
-    color: "#111111",
+  drawTitleBlockStrip(page, {
+    systemsDescription: tb.systemsDescription,
+    sheetInSet: formatSheetInSet(document, sheet.id),
+    drawingSize: drawingSizeLabel(sheet),
+    drawingNumber: sheet.id,
+    drawingScale: drawingScaleLabel(sheet),
+    projectName: tb.projectName,
+    site: tb.site,
+    address: tb.address,
+    drawingTitle: tb.drawingTitle || sheet.name,
+    forRecord: tb.forRecord,
+    revisions: tb.revisions,
+    companyAddress: tb.companyAddress,
+    companyPhone: tb.companyPhone,
+    companySite: tb.companySite,
+    legalLine: tb.legalLine,
   });
-  page.stripText({
-    sxIn: meta.x + 0.12,
-    syIn: 0.5,
-    text: clip(tb.systemsDescription, 28),
-    sizePt: 20,
-    font: "F2",
-    color: "#111111",
-  });
-  const cells: Array<{ x: number; y: number; label: string; value: string }> = [
-    { x: 0.1, y: SYSTEMS_HEIGHT_IN + 0.16, label: "Sheet in Set", value: formatSheetInSet(document, sheet.id) },
-    { x: META_WIDTH_IN / 2 + 0.08, y: SYSTEMS_HEIGHT_IN + 0.16, label: "Drawing Size", value: drawingSizeLabel(sheet) },
-    { x: 0.1, y: SYSTEMS_HEIGHT_IN + 0.92, label: "Drawing Number", value: sheet.id },
-    { x: META_WIDTH_IN / 2 + 0.08, y: SYSTEMS_HEIGHT_IN + 0.92, label: "Drawing Scale", value: drawingScaleLabel(sheet) },
-  ];
-  for (const cell of cells) {
-    page.stripText({ sxIn: cell.x, syIn: cell.y, text: cell.label, sizePt: 13, color: "#111111" });
-    page.stripText({
-      sxIn: cell.x,
-      syIn: cell.y + 0.28,
-      text: clip(cell.value, 18),
-      sizePt: 17,
-      font: "F2",
-      color: "#111111",
-    });
-  }
-
-  page.stripText({
-    sxIn: titles.x + 0.2,
-    syIn: 0.55,
-    text: clip(tb.projectName, 36),
-    sizePt: 20,
-    font: "F2",
-    color: "#111111",
-  });
-  page.stripText({ sxIn: titles.x + 0.2, syIn: 0.88, text: clip(tb.site, 42), sizePt: 13, color: "#111111" });
-  page.stripText({
-    sxIn: titles.x + 0.2,
-    syIn: 1.16,
-    text: clip(tb.address, 36),
-    sizePt: 17,
-    font: "F2",
-    color: "#111111",
-  });
-  page.stripText({
-    sxIn: titles.x + 0.16,
-    syIn: STRIP_HEIGHT_IN - 0.32,
-    text: clip(tb.drawingTitle || sheet.name, 32),
-    sizePt: 22,
-    font: "F2",
-    color: "#111111",
-  });
-
-  page.stripText({ sxIn: rev.x + 0.12, syIn: 0.28, text: "REVISION", sizePt: 17, font: "F2", color: "#111111" });
-  if (tb.forRecord) {
-    page.stripText({
-      sxIn: rev.x + 1.7,
-      syIn: 0.28,
-      text: "For Record",
-      sizePt: 20,
-      font: "F2",
-      color: "#c41212",
-    });
-  }
-  let colX = rev.x;
-  for (const col of REVISION_COLUMNS) {
-    page.stripText({ sxIn: colX + 0.04, syIn: REVISION_HEAD_HEIGHT_IN + 0.18, text: col.label, sizePt: 13, color: "#111111" });
-    colX += col.width;
-  }
-  tb.revisions.slice(0, 5).forEach((row, rowIndex) => {
-    const y = REVISION_HEAD_HEIGHT_IN + 0.48 + rowIndex * 0.3;
-    let x = rev.x;
-    const values = [row.number, row.date, row.description, row.by];
-    REVISION_COLUMNS.forEach((col, colIndex) => {
-      page.stripText({
-        sxIn: x + 0.04,
-        syIn: y,
-        text: clip(values[colIndex] ?? "", col.key === "description" ? 36 : 10),
-        sizePt: 13,
-        color: "#111111",
-      });
-      x += col.width;
-    });
-  });
-
-  page.stripText({
-    sxIn: brand.x + 0.22,
-    syIn: 0.72,
-    text: "EASTERN DATACOMM, LLC",
-    sizePt: 10,
-    font: "F2",
-    color: "#111111",
-  });
-  page.stripText({
-    sxIn: brand.x + 0.22,
-    syIn: 0.96,
-    text: clip(tb.companyAddress, 42),
-    sizePt: 9,
-    color: "#111111",
-  });
-  page.stripText({
-    sxIn: brand.x + 0.22,
-    syIn: 1.16,
-    text: `${clip(tb.companyPhone, 18)} · ${clip(tb.companySite, 28)}`,
-    sizePt: 9,
-    color: "#111111",
-  });
-  // The legal line wraps inside the company box, as the screen wraps it,
-  // instead of running off the paper.
-  wrapRegularText(tb.legalLine, BRAND_WIDTH_IN - 0.36, 8)
-    .slice(0, 5)
-    .forEach((line, index) => {
-      page.stripText({ sxIn: brand.x + 0.18, syIn: 1.55 + index * 0.14, text: line, sizePt: 8, color: "#111111" });
-    });
 }
 
 /**
@@ -323,55 +192,6 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet): void {
     sizePt: 11,
     color: "#16324f",
   });
-}
-
-function drawNotes(page: PdfPageBuilder, sheet: Sheet): void {
-  const frame = sheet.notes;
-  if (!frame || isLayerHidden(sheet.layerStates, frame.layerId)) {
-    return;
-  }
-  page.fillRgb("#fffef6").strokeRgb("#111").lineWidthIn(0.015).rectIn(frame.xIn, frame.yIn, frame.widthIn, frame.heightIn, "b");
-  page.textIn({
-    xIn: frame.xIn + 0.12,
-    yIn: frame.yIn + 0.28,
-    text: NOTES_HEADING,
-    sizePt: 12,
-    font: "F2",
-    color: "#111111",
-  });
-  frame.notes.forEach((note, index) => {
-    page.textIn({
-      xIn: frame.xIn + 0.12,
-      yIn: frame.yIn + 0.52 + index * 0.28,
-      text: `${note.number}. ${clip(note.text, 64)}`,
-      sizePt: 10,
-      color: "#111111",
-    });
-  });
-}
-
-function drawMarkers(page: PdfPageBuilder, sheet: Sheet): void {
-  const view = viewportBoxInches(sheet);
-  for (const marker of sheet.markers) {
-    if (isLayerHidden(sheet.layerStates, marker.layerId)) {
-      continue;
-    }
-    const note = sheet.notes?.notes.find((item) => item.id === marker.noteId);
-    const x = view.x + marker.xIn;
-    const y = view.y + marker.yIn;
-    page.fillRgb("#f4e3c3").strokeRgb("#8b1e1e").lineWidthIn(0.02);
-    page.lineIn(x, y - 0.16, x + 0.14, y + 0.12);
-    page.lineIn(x + 0.14, y + 0.12, x - 0.14, y + 0.12);
-    page.lineIn(x - 0.14, y + 0.12, x, y - 0.16);
-    page.textIn({
-      xIn: x - 0.05,
-      yIn: y + 0.28,
-      text: String(note?.number ?? ""),
-      sizePt: 9,
-      font: "F2",
-      color: "#8b1e1e",
-    });
-  }
 }
 
 function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet: Sheet, style: PatchingTableStyle): void {
@@ -475,7 +295,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet): ReturnType<PdfP
     drawDevices(page, document, sheet);
     drawShapes(page, sheet, "text");
     drawMarkers(page, sheet);
-    drawNotes(page, sheet);
+    drawNotesFrame(page, sheet);
   }
   return page.build();
 }

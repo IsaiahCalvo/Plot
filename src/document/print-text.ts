@@ -14,6 +14,9 @@ const HELVETICA_BOLD_WIDTHS = [
   611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584,
 ];
 
+/** The few Latin-1 signs the title block prints, the same in both weights. */
+const LATIN1_WIDTHS: Readonly<Record<number, number>> = { 0xa0: 278, 0xb7: 278 };
+
 /** 13 CSS px at 96 px per inch, in points. */
 export const SHAPE_TEXT_PT = 13 * 0.75;
 export const SHAPE_TEXT_LINE_IN = (13 * 1.25) / 96;
@@ -26,7 +29,7 @@ export function boldWidthIn(text: string, sizePt: number): number {
   let units = 0;
   for (const ch of text) {
     const code = ch.charCodeAt(0);
-    units += HELVETICA_BOLD_WIDTHS[code - 32] ?? 556;
+    units += HELVETICA_BOLD_WIDTHS[code - 32] ?? LATIN1_WIDTHS[code] ?? 556;
   }
   return (units / 1000) * (sizePt / 72);
 }
@@ -89,7 +92,8 @@ const HELVETICA_WIDTHS = [
 export function regularWidthIn(text: string, sizePt: number): number {
   let units = 0;
   for (const ch of text) {
-    units += HELVETICA_WIDTHS[ch.charCodeAt(0) - 32] ?? 556;
+    const code = ch.charCodeAt(0);
+    units += HELVETICA_WIDTHS[code - 32] ?? LATIN1_WIDTHS[code] ?? 556;
   }
   return (units / 1000) * (sizePt / 72);
 }
