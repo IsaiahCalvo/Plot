@@ -3487,17 +3487,16 @@ async function openExisting(relativePath: string): Promise<void> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ path: relativePath }),
     });
-    state.document = opened.document;
-    history.reset(opened.document);
+    // A job opens with nothing picked, so the right panel starts on the Sheet.
+    state.document = applyAction({ document: opened.document, action: { type: "clearSelection" } });
+    history.reset(state.document);
     state.openPath = opened.path;
     state.jobFolder = jobFolderFromRelativePath(opened.path);
     state.projectName = opened.document.project.name;
     state.renameName = opened.document.project.name;
     const restored = state.selectedSheetId ? findSheet(opened.document, state.selectedSheetId) : undefined;
     state.selectedSheetId = restored?.id ?? sheetToOpen(opened.document);
-    if (state.selectedDeviceId && !opened.document.devices.some((device) => device.id === state.selectedDeviceId)) {
-      state.selectedDeviceId = null;
-    }
+    state.selectedDeviceId = null;
     state.pendingBlockId = null;
     state.pendingMarkerNoteId = null;
     state.deletePromptId = null;
@@ -3505,7 +3504,8 @@ async function openExisting(relativePath: string): Promise<void> {
     writeSession();
     closeChromeMenus();
     state.fileDialog = null;
-    setStatus("Opened");
+    // No "Opened" toast: the Sheet on screen already says so.
+    setStatus("");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Open failed", "error");
   } finally {

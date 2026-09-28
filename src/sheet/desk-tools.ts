@@ -563,6 +563,22 @@ export function bindUnderlay(input: {
       input.onDropMarker(input.pendingMarkerNoteId, point.xIn, point.yIn, input.pendingMarkerPuff === true);
       return;
     }
+    // A finger is not a mouse: on touch, a tap picks the nearest Device within
+    // 22 px (a 44 px target), however small the Device is drawn.
+    // It picks on release, so a finger that lands near a Device can still pan.
+    const tapped = (input.tool ?? "select") === "select" && isTouchPress(event) ? nearestDeviceMark(event.clientX, event.clientY, 22) : null;
+    if (tapped?.dataset.deviceId) {
+      const id = tapped.dataset.deviceId;
+      const start = { x: event.clientX, y: event.clientY, at: performance.now() };
+      const onUp = (up: PointerEvent): void => {
+        window.removeEventListener("pointerup", onUp, true);
+        if (Math.hypot(up.clientX - start.x, up.clientY - start.y) < 10 && performance.now() - start.at < 600) {
+          input.onSelectItems?.([{ kind: "device", id }]);
+        }
+      };
+      window.addEventListener("pointerup", onUp, true);
+      return;
+    }
     const markerHit = event.target instanceof Element ? event.target.closest("[data-marker-id]") : null;
     if (markerHit instanceof HTMLElement && markerHit.dataset.markerId) {
       event.preventDefault();
@@ -1474,6 +1490,35 @@ export function bindShapeEditing(input: {
     input.viewport.removeEventListener("pointerdown", onDown, true);
     window.removeEventListener("keydown", onKeyDown, true);
   };
+}
+
+function isTouchPress(event: MouseEvent): boolean {
+  const type = (event as PointerEvent).pointerType;
+  if (type) {
+    return type === "touch" || type === "pen";
+  }
+  return typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+}
+
+/** The Device whose centre is nearest the press, within `radius` screen px. */
+function nearestDeviceMark(clientX: number, clientY: number, radius: number): HTMLElement | null {
+  if (typeof document === "undefined") {
+    return null;
+  }
+  let best: HTMLElement | null = null;
+  let bestDistance = Infinity;
+  for (const mark of document.querySelectorAll<HTMLElement>(".device-layer .device-mark[data-device-id]")) {
+    const box = mark.getBoundingClientRect();
+    // Distance to the glyph's box, so a big Device is hit anywhere on it.
+    const dx = Math.max(box.left - clientX, 0, clientX - box.right);
+    const dy = Math.max(box.top - clientY, 0, clientY - box.bottom);
+    const d = Math.hypot(dx, dy) + Math.hypot(clientX - (box.left + box.right) / 2, clientY - (box.top + box.bottom) / 2) * 1e-3;
+    if (Math.hypot(dx, dy) <= radius && d < bestDistance) {
+      best = mark;
+      bestDistance = d;
+    }
+  }
+  return best;
 }
 
 function deviceMarkAt(clientX: number, clientY: number): HTMLElement | null {

@@ -618,7 +618,7 @@ export function bindDesk(input: {
     flash();
   };
 
-  const fitBox = (box: { x: number; y: number; w: number; h: number } | null): void => {
+  const fitBox = (box: { x: number; y: number; w: number; h: number } | null, padding?: number): void => {
     // §2.8 — an open drawer stands on the desk without shrinking it, so the fit
     // works against the part of the desk he can still see. W1 publishes how much.
     const viewW = desk.clientWidth - deskInset.left - deskInset.right;
@@ -632,7 +632,7 @@ export function bindDesk(input: {
       viewWidth: viewW,
       viewHeight: viewH,
       // The phone gets the same Fit sheet as the desktop, just a tighter margin.
-      padding: box ? 32 : phone ? 24 : 48,
+      padding: padding ?? (box ? 32 : phone ? 24 : 48),
     });
     sizePaper(zoom);
     const slotW = sheet.template.paper.widthIn * PX_PER_IN * zoom;
@@ -669,6 +669,38 @@ export function bindDesk(input: {
     camera = { zoom, scrollLeft: centered.scrollLeft, scrollTop: centered.scrollTop, fitted: false };
     applyCamera();
     flash();
+  };
+
+  /**
+   * A phone opens on the plan, not the whole sheet (critique 2, N5): the
+   * Viewport fills the screen's height, up to twice the width fit, centred
+   * across on the Devices. He pans sideways instead of pinching a postcard.
+   */
+  const fitPlanForPhone = (): boolean => {
+    const phone = typeof window !== "undefined" && window.innerWidth <= TOOL_OVERFLOW_MAX_WIDTH;
+    if (!phone || isPatchingSheet(sheet)) {
+      return false;
+    }
+    const view = viewportBoxInches(sheet);
+    const viewW = desk.clientWidth - deskInset.left - deskInset.right;
+    const viewH = desk.clientHeight - deskInset.bottom;
+    if (viewW <= 0 || viewH <= 0 || viewH <= viewW) {
+      return false;
+    }
+    const byWidth = (viewW - 16) / (view.w * PX_PER_IN);
+    const byHeight = (viewH - 16) / (view.h * PX_PER_IN);
+    const zoom = Math.max(byWidth, Math.min(byHeight, byWidth * 2));
+    const seenW = viewW / (zoom * PX_PER_IN);
+    const seenH = viewH / (zoom * PX_PER_IN);
+    const placed = (input.document?.devices ?? []).flatMap((device) =>
+      device.placement.kind === "placed" && device.placement.sheetId === sheet.id ? [device.placement] : [],
+    );
+    const focusX = placed.length
+      ? (Math.min(...placed.map((p) => p.xIn)) + Math.max(...placed.map((p) => p.xIn))) / 2
+      : view.w / 2;
+    const cx = Math.min(Math.max(view.x + focusX, view.x + seenW / 2), view.x + view.w - seenW / 2);
+    fitBox({ x: cx - seenW / 2, y: view.y + view.h / 2 - seenH / 2, w: seenW, h: seenH }, 0);
+    return true;
   };
 
   /** Fit sheet, except a generated Patching Sheet, which fits its table. */
@@ -820,7 +852,9 @@ export function bindDesk(input: {
     // A Sheet opens at Fit sheet exactly once. After that the camera is his, and
     // nothing — no focus change, no re-render — refits it. AUDIT TB-2, TB-3, SC-8.
     if (!cameras.has(sheet.id)) {
-      fitSheet();
+      if (!fitPlanForPhone()) {
+        fitSheet();
+      }
     } else {
       // A repaint can bind a second desk before this one is ready, and both wait
       // on the same frame. Read the stored camera now rather than trusting the
