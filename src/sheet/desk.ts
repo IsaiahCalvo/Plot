@@ -465,6 +465,9 @@ export function bindDesk(input: {
   }
 
   let camera = cameraFor(sheet.id);
+  // Viewport mode freezes the sheet camera: the graphite stops scrolling
+  // natively under a finger, and every pan moves the plan instead.
+  desk.classList.toggle("is-plan-camera", input.focus === "viewport");
   let vpCam = viewportCamFor(sheet.id);
   const railMount = input.root.querySelector<HTMLElement>("[data-scroll-rails]");
   const deskSpace = desk.querySelector<HTMLElement>(".desk-space");
@@ -1046,6 +1049,15 @@ export function bindDesk(input: {
     statusFacts.set({ ...statusFacts.get(), cursor: null });
   });
 
+  /** A finger that has already lifted cannot be captured; the pan still runs. */
+  const capturePan = (pointerId: number): void => {
+    try {
+      desk.setPointerCapture(pointerId);
+    } catch {
+      // InvalidStateError: the pointer is no longer active.
+    }
+  };
+
   const startPan = (event: PointerEvent): void => {
     if (event.pointerType === "touch" && pinch.size >= 2) {
       return;
@@ -1056,7 +1068,7 @@ export function bindDesk(input: {
     if (
       event.target instanceof Element &&
       event.target.closest(
-        `[data-underlay], [data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-sheet-table], [data-marker-id], [data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .canvas-menu, [data-viewport-empty], .viewport-file-btn, ${CHROME_SURFACES}`,
+        `${event.pointerType === "touch" ? "" : "[data-underlay], "}[data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-sheet-table], [data-marker-id], [data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .canvas-menu, [data-viewport-empty], .viewport-file-btn, ${CHROME_SURFACES}`,
       )
     ) {
       return;
@@ -1076,7 +1088,7 @@ export function bindDesk(input: {
       panningPlan = true;
       panPlan = vpCam;
       desk.classList.add("is-panning");
-      desk.setPointerCapture(event.pointerId);
+      capturePan(event.pointerId);
       event.preventDefault();
       return;
     }
@@ -1084,7 +1096,7 @@ export function bindDesk(input: {
     panScrollX = desk.scrollLeft;
     panScrollY = desk.scrollTop;
     desk.classList.add("is-panning");
-    desk.setPointerCapture(event.pointerId);
+    capturePan(event.pointerId);
     event.preventDefault();
   };
 

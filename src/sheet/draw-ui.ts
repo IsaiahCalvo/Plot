@@ -596,7 +596,8 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
   const handles = handlesForShape({ shape, box, zoom, boxMode: isBoxMode(shape.id) });
   const picked = pickedVertex();
   const pickedId = picked?.shapeId === shape.id ? `v${picked.index}` : null;
-  const marks = handles.map((handle) => svgForHandle(shape.id, handle, px, zoom, handle.id === pickedId)).join("");
+  const padPx = gripPadPx(handles, zoom);
+  const marks = handles.map((handle) => svgForHandle(shape.id, handle, px, zoom, handle.id === pickedId, padPx)).join("");
   const frame =
     handles.some((handle) => handle.id === "tl") && shape.geom.kind !== "rectangle"
       ? selectFrameSvg(box, px, zoom)
@@ -609,7 +610,7 @@ export function selectFrameSvg(box: Box, px: number, zoom: number): string {
   return `<rect class="select-frame" x="${box.xIn * px}" y="${box.yIn * px}" width="${box.widthIn * px}" height="${box.heightIn * px}" stroke-width="${handleSize(1, zoom)}" />`;
 }
 
-function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number, picked = false): string {
+function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number, picked = false, padPx = 16): string {
   const cx = handle.xIn * px;
   const cy = handle.yIn * px;
   const own = `data-handle="${handle.id}" data-handle-shape="${escapeAttr(shapeId)}"`;
@@ -618,7 +619,7 @@ function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number,
     // middle. A clear pad under each keeps a finger's 44 px target (Survey
     // handleHitPad) without painting a bigger square.
     const size = handleSize(handle.shape === "vertex" ? HANDLE_PX : GHOST_PX, zoom);
-    const pad = handleSize(isCoarse() ? 44 : 16, zoom);
+    const pad = handleSize(padPx, zoom);
     const cls = handle.shape === "vertex" ? `handle handle-vertex${picked ? " is-picked" : ""}` : "handle handle-ghost";
     return `<rect class="handle-grab handle-pad" ${own} x="${cx - pad / 2}" y="${cy - pad / 2}" width="${pad}" height="${pad}" />` +
       `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${handleSize(RING_PX, zoom)}" />`;
@@ -1259,4 +1260,24 @@ export { geomSegments, DEFAULT_WEIGHT_IN };
 
 function isCoarse(): boolean {
   return typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+}
+
+/**
+ * The invisible grab pad under each vertex and ghost grip, in screen px: 44 on
+ * a finger, 16 on a mouse, shrunk to the gap between the two nearest grips so
+ * the nearer grip always wins and the pads never swallow the Shape's own body
+ * (Survey handleHitPad `neighbourSpacingPageUnits`).
+ */
+function gripPadPx(handles: readonly Handle[], zoom: number): number {
+  const want = isCoarse() ? 44 : 16;
+  const grips = handles.filter((handle) => handle.shape === "vertex" || handle.shape === "ghost");
+  let gap = Infinity;
+  for (let i = 0; i < grips.length; i += 1) {
+    for (let j = i + 1; j < grips.length; j += 1) {
+      const d = Math.hypot(grips[i]!.xIn - grips[j]!.xIn, grips[i]!.yIn - grips[j]!.yIn) * 96 * Math.max(zoom, 0.04);
+      if (d > 0 && d < gap) gap = d;
+    }
+  }
+  // Leave a stretch of bare stroke between neighbouring pads for a press on the body.
+  return Math.max(HANDLE_PX, Math.min(want, gap * 0.6));
 }

@@ -14,6 +14,7 @@ import { alignGuides, guidesSvg, type GuideLine } from "./smart-guides.ts";
 import { cornerOf, resizedBox } from "./handle-drag.ts";
 import { grabForPress, interiorShapeUnderPointer } from "./hit.ts";
 import { gripIndex, type HandleId } from "./handles.ts";
+import { pressCount } from "./press-count.ts";
 import { boxPad, grabOffset, gripCursor, unpadBox } from "./grip-drag.ts";
 import { pickVertex, pickedVertex, toggleBoxMode } from "./grip-state.ts";
 import { vertexAnchor, vertexSpec, type VertexOp } from "../document/vertex-edit.ts";
@@ -471,7 +472,7 @@ export function bindUnderlay(input: {
       !input.pendingBlockId &&
       !input.pendingMarkerNoteId
     ) {
-      if (event.detail >= 2 && (tool === "polyline" || tool === "polygon" || tool === "wall")) {
+      if (pressCount(event) >= 2 && (tool === "polyline" || tool === "polygon" || tool === "wall")) {
         commitDraw(finishDraw());
         event.preventDefault();
         event.stopPropagation();
@@ -527,7 +528,7 @@ export function bindUnderlay(input: {
       return;
     }
     const textHit = event.target instanceof Element ? event.target.closest("[data-text-shape]") : null;
-    if (textHit instanceof HTMLElement && textHit.dataset.textShape && event.detail >= 2 && (input.tool ?? "select") === "select") {
+    if (textHit instanceof HTMLElement && textHit.dataset.textShape && pressCount(event) >= 2 && (input.tool ?? "select") === "select") {
       const shape = input.sheet.shapes.find((item) => item.id === textHit.dataset.textShape);
       if (shape && (shape.geom.kind === "text" || shape.geom.kind === "callout")) {
         event.preventDefault();
@@ -661,6 +662,11 @@ export function bindUnderlay(input: {
       return;
     }
     if (!(event.target instanceof Element) || !event.target.closest("[data-underlay]")) {
+      return;
+    }
+    // A finger on the plan pans it, as in Survey. Nudging the Underlay by touch
+    // moved the architect's drawing every time he tried to look around.
+    if (isTouchPress(event)) {
       return;
     }
     const graphic = placed();
@@ -1050,7 +1056,7 @@ type EditDrag =
       inserted: boolean;
     }
   | { kind: "bend"; id: string }
-  | { kind: "marquee"; start: ScalePoint; live: boolean; shiftKey: boolean; altKey: boolean };
+  | { kind: "marquee"; start: ScalePoint; live: boolean; shiftKey: boolean; altKey: boolean; tap?: { x: number; y: number } };
 
 /**
  * Selection and editing: move, resize, rotate, endpoint drag, bend, marquee and
@@ -1163,7 +1169,11 @@ export function bindShapeEditing(input: {
       zoom: screenScale(),
       axis: false,
     });
-    return unpadBox(resizedBox({ handle: state.handle, box: state.box, pointer, shiftKey: event.shiftKey }), state.pad);
+    // A circle or an arc cannot stretch, so its box always scales both ways
+    // alike; otherwise the fitted circle slid off the corner it was anchored on.
+    const kind = shapeOf(state.id)?.geom.kind;
+    const round = kind === "circle" || kind === "arc";
+    return unpadBox(resizedBox({ handle: state.handle, box: state.box, pointer, shiftKey: event.shiftKey || round }), state.pad);
   };
 
   /** Paint the picked grip without a repaint: the next repaint reads grip-state. */
@@ -1197,7 +1207,7 @@ export function bindShapeEditing(input: {
     const vertex = gripIndex(which, "v");
     const ghost = gripIndex(which, "m");
     if (vertex !== null && spec.points[vertex]) {
-      if (event.altKey || event.detail >= 2) {
+      if (event.altKey || pressCount(event) >= 2) {
         removeVertex(id, vertex);
         return true;
       }
@@ -1310,6 +1320,9 @@ export function bindShapeEditing(input: {
     }
     const point = pointFor(drag.kind, event);
     if (drag.kind === "marquee") {
+      if (drag.tap) {
+        return;
+      }
       if (!drag.live && !movedFarEnough(input.zoom(), drag.start, point, MARQUEE_DRAG_PX)) {
         return;
       }
@@ -1391,6 +1404,9 @@ export function bindShapeEditing(input: {
     const point = pointFor(state.kind, event);
     if (state.kind === "marquee") {
       paintMarquee(state.start, null);
+      if (state.tap && Math.hypot(event.clientX - state.tap.x, event.clientY - state.tap.y) > 10) {
+        return;
+      }
       if (!state.live) {
         // A press on bare paper clears the selection, but only if there was one.
         // Reporting an empty selection as a change repaints the desk on every
@@ -1544,7 +1560,7 @@ export function bindShapeEditing(input: {
       // and a second double-click swaps back. One set at a time, so they never
       // fight for a press.
       const kind = shape?.geom.kind;
-      if (event.detail >= 2 && already && shape && vertexSpec(shape.geom) && kind !== "line" && kind !== "arrow" && kind !== "wall" && kind !== "dimension") {
+      if (pressCount(event) >= 2 && already && shape && vertexSpec(shape.geom) && kind !== "line" && kind !== "arrow" && kind !== "wall" && kind !== "dimension") {
         toggleBoxMode(bodyId);
         input.onSelectItems?.(selected());
         event.preventDefault();
@@ -1584,16 +1600,23 @@ export function bindShapeEditing(input: {
       event.stopPropagation();
       return;
     }
-    if (target?.closest("[data-device-id], [data-marker-id], [data-underlay], [data-viewport-empty], .viewport-tools, .sheet-tools, .notes-frame")) {
+    if (target?.closest("[data-device-id], [data-marker-id], [data-viewport-empty], .viewport-tools, .sheet-tools, .notes-frame")) {
       return;
     }
+    // The Underlay is the paper under the work: a drag on it still nudges it
+    // (bindUnderlay), but a click on it is a click on empty paper and clears the
+    // pick, as it does in Survey and Rayon. It used to keep the Shape picked.
+    const onUnderlay = Boolean(target?.closest("[data-underlay]"));
     // The second click of a double-click is how he enters Viewport mode. A
     // marquee here would eat that gesture.
-    if (event.detail >= 2) {
+    if (pressCount(event) >= 2) {
       return;
     }
     pickVertex(null);
-    drag = { kind: "marquee", start: point, live: false, shiftKey: event.shiftKey, altKey: event.altKey };
+    // A finger on bare paper pans (Survey); the marquee is the mouse's. A tap
+    // that does not travel still clears the pick, as a click does.
+    const tap = event.pointerType === "touch" || onUnderlay ? { x: event.clientX, y: event.clientY } : undefined;
+    drag = { kind: "marquee", start: point, live: false, shiftKey: event.shiftKey, altKey: event.altKey, tap };
     pointerId = event.pointerId;
     attach();
   };
