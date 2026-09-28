@@ -69,7 +69,7 @@ No new engines until the job is named.
 3. **Stencil import.** Keep the decided path: `.vssx` / `.vsdx` as OPC/XML; libvisio for old binary; Block = master + ports + props.
 4. **Schedules / tables.** SheetJS CE for file bytes. Own a thin grid that locksteps with Devices, using Survey’s keep-mine / take-theirs rules. Univer only after we accept React. Never stand up ONLYOFFICE or Collabora.
 5. **PDF underlay.** pdf.js display layer, annotations off. Image underlays skip pdf.js. Overlay rides the Sheet, not the PDF page.
-6. **Print.** Compose our Arch D page (pdf-lib path in `docs/research/sheet-canvas.md`). Do not reprint the architect PDF. Do not print through LibreCAD or QCAD.
+6. **Print.** Compose our Arch D page (pdf-lib path in `docs/research/sheet-canvas.md`). Do not pass the architect PDF through as the output; place its page inside our Viewport as a greyed vector Underlay (`src/document/print-underlay-pdf.ts`). Do not print through LibreCAD or QCAD.
 
 ## Sources
 
