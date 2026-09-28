@@ -116,7 +116,9 @@ export function bindDeviceDrag(input: {
       return;
     }
     const hit = event.target instanceof Element ? event.target.closest<HTMLElement>(".device-mark[data-device-id]") : null;
-    const id = hit?.dataset.deviceId;
+    // Under a Shape drawn over it, the Device is still the one that drags.
+    const under = hit ? null : event.target instanceof Element && event.target.closest("[data-handle], [data-resize-handle], [data-text-shape]") ? null : devicesAt(event.clientX, event.clientY)[0];
+    const id = hit?.dataset.deviceId ?? under;
     if (!id) {
       return;
     }

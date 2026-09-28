@@ -135,7 +135,8 @@ export const statusFacts: Store<StatusFacts> = createStore<StatusFacts>(
     a.snapOn === b.snapOn &&
     a.paperSize === b.paperSize &&
     a.sheetInSet === b.sheetInSet &&
-    a.warning === b.warning,
+    a.warning === b.warning &&
+    (a.pickNote ?? null) === (b.pickNote ?? null),
 );
 
 // --- undo and redo -----------------------------------------------------------

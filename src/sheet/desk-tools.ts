@@ -620,7 +620,9 @@ export function bindUnderlay(input: {
     }
     const shapeHit = event.target instanceof Element ? event.target.closest("[data-shape-id]") : null;
     const shapeId = shapeHit instanceof Element ? shapeHit.getAttribute("data-shape-id") : null;
-    if (shapeId && (input.tool ?? "select") === "select") {
+    // A Device under a Shape drawn over it (a table, a room) is still the one a
+    // click picks: the Devices are the work, the Shapes are drawn around them.
+    if (shapeId && (input.tool ?? "select") === "select" && devicesAt(event.clientX, event.clientY).length === 0) {
       event.preventDefault();
       event.stopPropagation();
       input.onSelectItems?.([{ kind: "shape", id: shapeId }]);
@@ -1713,11 +1715,11 @@ export function bindShapeEditing(input: {
         return;
       }
     }
-    const body = target?.closest("[data-shape-id]");
+    const body = devicesAt(event.clientX, event.clientY).length > 0 ? null : target?.closest("[data-shape-id]");
     // A Device, a Marker and the chrome keep their own presses. An Underlay does
     // not: it is the paper under the work, and picking the Shape he drew on top of
     // it beats nudging it.
-    const owned = target?.closest("[data-device-id], [data-marker-id], .viewport-tools, .sheet-tools, .notes-frame") ?? null;
+    const owned = target?.closest("[data-device-id], [data-marker-id], .viewport-tools, .sheet-tools, .notes-frame") ?? (devicesAt(event.clientX, event.clientY).length > 0 ? input.viewport : null);
     const bodyId =
       (body instanceof Element ? body.getAttribute("data-shape-id") : null) ?? (owned ? null : interiorPick(point));
     if (bodyId) {
@@ -1770,7 +1772,7 @@ export function bindShapeEditing(input: {
       event.stopPropagation();
       return;
     }
-    if (target?.closest("[data-device-id], [data-marker-id], [data-viewport-empty], .viewport-tools, .sheet-tools, .notes-frame")) {
+    if (target?.closest("[data-device-id], [data-marker-id], [data-viewport-empty], .viewport-tools, .sheet-tools, .notes-frame") || devicesAt(event.clientX, event.clientY).length > 0) {
       return;
     }
     // The Underlay is the paper under the work: a drag on it still nudges it

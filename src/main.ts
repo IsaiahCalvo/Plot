@@ -601,6 +601,13 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   applyChromeState();
   reattachTextEditor();
   restorePanelFocus();
+  // A patch can take the focused node with it (a picked Device's mark). The
+  // desk takes the keys back, as a full paint's bind does, so Esc, Ctrl+0 and
+  // the arrows keep working.
+  const active = document.activeElement;
+  if (!active || active === document.body || !(isTextEntryTarget(active) || active.closest(".dialog, .popover, .schedule-dock, .command-line, [data-desk]"))) {
+    app.querySelector<HTMLElement>("[data-desk]")?.focus({ preventScroll: true });
+  }
   return true;
 }
 
