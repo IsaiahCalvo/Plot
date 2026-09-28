@@ -348,11 +348,32 @@ function onFieldKey(event: KeyboardEvent): void {
   }
 }
 
+/**
+ * A refused edit puts the old value back and says why in words under the row,
+ * not only in red: "A Project needs a name, so it is still …".
+ */
 function refuse(field: HTMLInputElement, why: string): void {
-  field.value = field.dataset.ppWas ?? "";
+  const was = field.dataset.ppWas ?? "";
+  field.value = was;
   field.classList.add("is-invalid");
-  field.title = why;
-  window.setTimeout(() => field.classList.remove("is-invalid"), 1400);
+  field.setAttribute("aria-invalid", "true");
+  const row = field.closest(".pp-row");
+  row?.parentElement?.querySelectorAll(".pp-error").forEach((node) => node.remove());
+  const note = document.createElement("p");
+  note.className = "pp-error";
+  note.id = `pp-error-${field.dataset.ppEdit ?? "field"}`;
+  note.setAttribute("role", "alert");
+  note.textContent = was ? `${why}, so it is still “${was}”.` : `${why}.`;
+  row?.after(note);
+  field.setAttribute("aria-describedby", note.id);
+  const clear = (): void => {
+    field.classList.remove("is-invalid");
+    field.removeAttribute("aria-invalid");
+    field.removeAttribute("aria-describedby");
+    note.remove();
+  };
+  field.addEventListener("input", clear, { once: true });
+  window.setTimeout(clear, 5000);
 }
 
 function positive(field: HTMLInputElement): number | null {

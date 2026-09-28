@@ -1,6 +1,6 @@
 import type { PlotDocument, Section } from "../document/model.ts";
 import { allSheets } from "../document/sheet.ts";
-import { icon } from "../shell/icons.ts";
+import { icon, renderIconSpriteHtml } from "../shell/icons.ts";
 import { noteFromToastHtml } from "../shell/status-strip.ts";
 
 /**
@@ -133,13 +133,13 @@ export function renderCreateProjectDialogHtml(input: {
         <h2 id="create-project-title">Create Project</h2>
         <form id="create-form">
           <label>Job folder
-            <input id="job-folder" list="job-folders" value="${escapeAttr(input.jobFolder)}" autocomplete="off" />
-            ${input.jobError ? `<span class="field-error">${escapeAttr(input.jobError)}</span>` : ""}
+            <input id="job-folder" list="job-folders" value="${escapeAttr(input.jobFolder)}" autocomplete="off" ${input.jobError ? `aria-invalid="true" aria-describedby="job-folder-error"` : ""} />
+            ${input.jobError ? `<span class="field-error" id="job-folder-error" role="alert">${escapeAttr(input.jobError)}</span>` : ""}
           </label>
           <datalist id="job-folders">${jobOptions}</datalist>
           <label>Project name
-            <input id="project-name" value="${escapeAttr(input.projectName)}" autocomplete="off" />
-            ${input.nameError ? `<span class="field-error">${escapeAttr(input.nameError)}</span>` : ""}
+            <input id="project-name" value="${escapeAttr(input.projectName)}" autocomplete="off" ${input.nameError ? `aria-invalid="true" aria-describedby="project-name-error"` : ""} />
+            ${input.nameError ? `<span class="field-error" id="project-name-error" role="alert">${escapeAttr(input.nameError)}</span>` : ""}
           </label>
           <div class="dialog-actions">
             <button type="submit" class="btn-primary" id="create" ${input.busy ? "disabled" : ""}>Create</button>
@@ -174,46 +174,15 @@ export function renderOpenPlotsDialogHtml(input: {
     </div>`;
 }
 
-export function renderEmptyDeskActionsHtml(
-  kind: "landing" | "project",
-  input: { plots?: readonly { name: string; path: string; jobFolder?: string }[] } = {},
-): string {
-  const buttons =
-    kind === "landing"
-      ? `<button type="button" class="btn-primary" data-empty-create>New Project</button>
-              <button type="button" class="btn-secondary" data-empty-open>Open…</button>`
-      : `<button type="button" class="btn-primary" data-add-sheet="B">Add Sheet</button>`;
-  const mark =
-    kind === "landing"
-      ? `<p class="desk-empty-mark">Plot</p>
-            <p class="desk-empty-note">Shop drawings for a job. One .plt in the job folder.</p>`
-      : `<p class="desk-empty-note">This Project has no Sheets yet.</p>`;
-  const recent =
-    kind === "landing"
-      ? renderLandingRecentHtml(input.plots ?? [])
-      : "";
+/** An open Project with no Sheets yet. The landing has its own page below. */
+export function renderEmptyDeskActionsHtml(_kind: "project"): string {
   return `
           <div class="desk-empty" data-empty-desk>
-            ${mark}
+            <p class="desk-empty-note">This Project has no Sheets yet.</p>
             <div class="desk-empty-actions">
-              ${buttons}
+              <button type="button" class="btn-primary" data-add-sheet="B">Add Sheet</button>
             </div>
-            ${recent}
           </div>`;
-}
-
-function renderLandingRecentHtml(plots: readonly { name: string; path: string; jobFolder?: string }[]): string {
-  if (plots.length === 0) {
-    return `<p class="landing-recent-empty">No recent jobs yet.</p>`;
-  }
-  const rows = plots
-    .slice(0, 8)
-    .map((plot) => {
-      const where = plot.jobFolder ? `${plot.jobFolder} · ${plot.name}` : plot.name;
-      return `<li><button type="button" class="landing-recent-item" data-open-path="${escapeAttr(plot.path)}">${escapeAttr(where)}</button></li>`;
-    })
-    .join("");
-  return `<h3 class="landing-recent-head">Recent</h3><ul class="landing-recent">${rows}</ul>`;
 }
 
 /** §10 — the line inside an empty Viewport. */
@@ -232,17 +201,71 @@ export function renderViewportEmptyHtml(): string {
     </div>`;
 }
 
-/** Before a Project is open there is nothing to put chrome around. §2.1. */
+const EDC_LOGO = new URL("../assets/edc-logo.svg", import.meta.url).href;
+
+type LandingPlot = { name: string; path: string; jobFolder?: string };
+
+/** One Project row: its name, the job folder it lives in, and a press opens it. */
+function landingRowHtml(plot: LandingPlot): string {
+  const name = plot.name.replace(/\.plt$/i, "");
+  const where = plot.jobFolder ? `${plot.jobFolder} · ${plot.name}` : plot.name;
+  return `
+          <li>
+            <button type="button" class="landing-row" data-open-path="${escapeAttr(plot.path)}" aria-label="Open ${escapeAttr(where)}" title="${escapeAttr(where)}">
+              <span class="landing-row-ic">${icon("file", 16)}</span>
+              <span class="landing-row-name">${escapeAttr(name)}</span>
+              <span class="landing-row-job">${escapeAttr(plot.jobFolder ?? "")}</span>
+              <span class="landing-row-go">${icon("enter", 14)}</span>
+            </button>
+          </li>`;
+}
+
+function landingListHtml(plots: readonly LandingPlot[]): string {
+  if (plots.length === 0) {
+    return `
+        <div class="landing-empty">
+          <p class="landing-empty-title">No Projects in the jobs folder yet</p>
+          <p class="landing-empty-note">New Project makes a job folder and its .plt file. Open finds a .plt that is already there.</p>
+        </div>`;
+  }
+  const sorted = [...plots].sort((a, b) => (a.jobFolder ?? "").localeCompare(b.jobFolder ?? "") || a.name.localeCompare(b.name));
+  return `
+        <div class="landing-cols" aria-hidden="true"><span>Name</span><span>Job folder</span></div>
+        <ul class="landing-list" aria-label="Projects">${sorted.map(landingRowHtml).join("")}
+        </ul>`;
+}
+
+/**
+ * Before a Project is open there is nothing to put chrome around (§2.1), so
+ * the landing is Rayon's own home, in Plot's words: a 48px bar with the one
+ * blue New Project and a secondary Open, then every .plt the jobs folder holds.
+ */
 export function renderLandingDeskHtml(
-  input: { toast?: string; plots?: readonly { name: string; path: string; jobFolder?: string }[] } = {},
+  input: { toast?: string; plots?: readonly LandingPlot[] } = {},
 ): string {
   const note = noteFromToastHtml(input.toast);
+  const plots = input.plots ?? [];
+  const count = plots.length === 1 ? "1 Project" : `${plots.length} Projects`;
   return `
     <div class="desk-stack is-landing">
-      <div class="desk" data-desk="empty" tabindex="0">
-        <div class="desk-pad">
-          ${renderEmptyDeskActionsHtml("landing", { plots: input.plots })}
-          ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}
+      ${renderIconSpriteHtml()}
+      <div class="desk landing" data-desk="empty" tabindex="0">
+        <div class="landing-page" data-empty-desk>
+          <header class="landing-bar">
+            <span class="landing-brand"><img src="${EDC_LOGO}" alt="Eastern DataComm" width="85" height="18" /><span class="landing-rule" aria-hidden="true"></span><span class="landing-product">Plot</span></span>
+            <span class="landing-actions">
+              <button type="button" class="btn-secondary" data-empty-open>${icon("folder", 16)}Open…</button>
+              <button type="button" class="btn-primary" data-empty-create>${icon("plus", 16)}New Project</button>
+            </span>
+          </header>
+          <main class="landing-body">
+            <div class="landing-head">
+              <h1 class="landing-title">Projects</h1>
+              <span class="landing-count num">${plots.length > 0 ? count : ""}</span>
+            </div>
+            ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}
+            ${landingListHtml(plots)}
+          </main>
         </div>
       </div>
     </div>`;

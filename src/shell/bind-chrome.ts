@@ -1,5 +1,5 @@
 import { camera, cameraApi, historyFacts, repaintApp, selection, setArrowheads, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
-import { applyBreakpointClasses, type BreakpointName } from "./layout.ts";
+import { applyBreakpointClasses, breakpointFor, type BreakpointName } from "./layout.ts";
 import {
   chromeState,
   closeTopChromeLayer,
@@ -201,6 +201,20 @@ export function closePhoneDrawer(): void {
     return;
   }
   setChromeState({ phoneStop: null, flyout: null });
+  applyChromeState();
+}
+
+/**
+ * Under 1280 the left panel stands over the canvas, so a Schedule card opened
+ * from it would be squeezed into what is left. The card takes the canvas and
+ * the panel steps down; the rail icon brings the list back.
+ */
+export function closeOverlaidLeftPanel(): void {
+  const breakpoint = breakpointFor(window.innerWidth);
+  if ((breakpoint !== "medium" && breakpoint !== "narrow") || chromeState().leftPanel === null) {
+    return;
+  }
+  setChromeState({ leftPanel: null, leftPanelChosen: true });
   applyChromeState();
 }
 
@@ -429,7 +443,7 @@ export function applyChromeState(root: ParentNode = document): void {
  */
 function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftShown: boolean): void {
   const overlay = breakpoint === "medium" || breakpoint === "narrow";
-  const left = overlay && leftShown ? 264 : 0;
+  const left = overlay && leftShown ? 264 + 16 : 0;
   const right = 0;
   const bottom = breakpoint === "phone" ? phoneDrawerHeight(frame) : 84;
   const reading = `${left},${right},${bottom}`;

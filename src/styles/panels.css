@@ -158,6 +158,14 @@
   min-height: var(--h-control);
 }
 
+/* Why a field refused an edit, under its value column, in plain words. */
+.pp-error {
+  margin: calc(var(--sp-05) * -1) 0 0 calc(76px + var(--sp-15));
+  color: var(--error);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  overflow-wrap: anywhere;
+}
+
 .pp-label {
   overflow: hidden;
   color: var(--ink-muted);
@@ -567,7 +575,9 @@ span.cat-fold {
   color: var(--ink-muted);
 }
 
+/* The list scrolls; the Unplaced foot never shrinks under its own words. */
 [data-stencil] .rail-foot {
+  flex: 0 0 auto;
   padding: var(--sp-15) var(--sp-25) var(--sp-25);
   border-top: var(--bd-hairline);
 }
@@ -664,9 +674,11 @@ span.cat-fold {
 
 /* --- Schedules: a floating table card over the canvas (Rayon 792 px) ---- */
 
+/* It opens under the Sheet tabs, never over them: he switches Sheets while
+   the Schedule is up. */
 .schedule-dock {
   position: fixed;
-  top: var(--sp-2);
+  top: calc(var(--sp-2) + var(--h-sheet-tabs) + var(--sp-2));
   left: calc(var(--w-rail-strip) + var(--sp-3));
   right: calc(var(--w-right-rail) + var(--sp-3));
   bottom: auto;
@@ -1178,7 +1190,8 @@ span.cat-fold {
   outline: none;
 }
 
-.dialog-backdrop .dialog input[aria-invalid="true"] {
+.dialog-backdrop .dialog input[aria-invalid="true"],
+.dialog-backdrop .dialog input[aria-invalid="true"]:focus {
   border-color: var(--error);
 }
 

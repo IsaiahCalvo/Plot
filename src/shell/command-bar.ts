@@ -1,4 +1,5 @@
-import { commandPrompt, currentDrawSession, type DeskTool } from "../sheet/draw-ui.ts";
+import { commandPrompt, currentDrawSession, isDrawTool, type DeskTool } from "../sheet/draw-ui.ts";
+import { chromeState } from "./chrome-state.ts";
 import type { ArcConstruction, CircleConstruction } from "../document/shapes.ts";
 import { icon } from "./icons.ts";
 import { TOOL_FACTS } from "./tool-labels.ts";
@@ -62,20 +63,37 @@ function argsCardHtml(tool: DeskTool, pending: number, scaled: boolean): string 
   return "";
 }
 
-function toggle(attr: string, value: string, label: string, on: boolean): string {
-  return `<button type="button" class="seg-item" ${attr}="${value}" aria-pressed="${on}" data-tip="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">${escapeHtml(label)}</button>`;
+function toggle(attr: string, value: string, label: string, on: boolean, key = ""): string {
+  const tipKey = key ? ` data-tip-key="${escapeHtml(key)}"` : "";
+  return `<button type="button" class="seg-item" ${attr}="${value}" aria-pressed="${on}" data-tip="${escapeHtml(label)}"${tipKey} aria-label="${escapeHtml(label)}">${escapeHtml(label)}</button>`;
 }
 
-function modesCardHtml(tool: DeskTool, circle: CircleConstruction, arc: ArcConstruction): string {
+function constructionSegHtml(tool: DeskTool, circle: CircleConstruction, arc: ArcConstruction): string {
   if (tool === "circle") {
     const items: readonly [CircleConstruction, string][] = [["radius", "Radius"], ["diameter", "Diameter"], ["2point", "2-point"], ["3point", "3-point"]];
-    return `<div class="command-card command-modes"><div class="seg" role="group" aria-label="Circle by">${items.map(([value, label]) => toggle("data-circle-construction", value, label, circle === value)).join("")}</div></div>`;
+    return `<div class="seg" role="group" aria-label="Circle by">${items.map(([value, label]) => toggle("data-circle-construction", value, label, circle === value)).join("")}</div>`;
   }
   if (tool === "arc") {
     const items: readonly [ArcConstruction, string][] = [["3point", "3-point"], ["cse", "Center"]];
-    return `<div class="command-card command-modes"><div class="seg" role="group" aria-label="Arc by">${items.map(([value, label]) => toggle("data-arc-construction", value, label, arc === value)).join("")}</div></div>`;
+    return `<div class="seg" role="group" aria-label="Arc by">${items.map(([value, label]) => toggle("data-arc-construction", value, label, arc === value)).join("")}</div>`;
   }
   return "";
+}
+
+/** Rayon's Once / Loop on every Shape command; L toggles it while the command runs. */
+function repeatSegHtml(): string {
+  const repeat = chromeState().drawRepeat;
+  return `<div class="seg" role="group" aria-label="After one Shape">${toggle("data-draw-repeat", "once", "Once", repeat === "once", "L")}${toggle("data-draw-repeat", "loop", "Loop", repeat === "loop", "L")}</div>`;
+}
+
+function modesCardHtml(tool: DeskTool, circle: CircleConstruction, arc: ArcConstruction): string {
+  const construction = constructionSegHtml(tool, circle, arc);
+  const repeat = isDrawTool(tool) ? repeatSegHtml() : "";
+  if (!construction && !repeat) {
+    return "";
+  }
+  const rule = construction && repeat ? `<span class="seg-rule" aria-hidden="true"></span>` : "";
+  return `<div class="command-card command-modes">${construction}${rule}${repeat}</div>`;
 }
 
 /** The three cards that stand in the dock slot while a command runs. Empty for Select. */

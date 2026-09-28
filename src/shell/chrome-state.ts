@@ -44,7 +44,14 @@ export type ChromeState = {
   commandLine: { open: boolean; query: string; active: number };
   /** Space with nothing typed runs this again. */
   lastCommand: string | null;
+  /**
+   * Rayon's Once / Loop. Once (the default) puts a Shape command down after
+   * one Shape and leaves that Shape selected; Loop keeps drawing. L toggles.
+   */
+  drawRepeat: DrawRepeat;
 };
+
+export type DrawRepeat = "once" | "loop";
 
 function initial(): ChromeState {
   return {
@@ -57,6 +64,7 @@ function initial(): ChromeState {
     phoneStop: null,
     commandLine: { open: false, query: "", active: 0 },
     lastCommand: null,
+    drawRepeat: "once",
   };
 }
 
@@ -73,6 +81,11 @@ export function setChromeState(patch: Partial<ChromeState>): void {
 /** For tests, and for the one place a fresh Project should start clean. */
 export function resetChromeState(): void {
   setChromeState(initial());
+}
+export function toggleDrawRepeat(): DrawRepeat {
+  const next: DrawRepeat = state.drawRepeat === "once" ? "loop" : "once";
+  setChromeState({ drawRepeat: next });
+  return next;
 }
 
 /** Rayon: clicking the active rail icon closes the panel; another icon swaps it. */

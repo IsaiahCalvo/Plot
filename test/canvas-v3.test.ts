@@ -43,6 +43,41 @@ describe("Device tags", () => {
   });
 });
 
+describe("a crowd of Device tags", () => {
+  // Twelve cameras in a 3 x 4 knot, 14 px apart, as C-1-01..C-1-12 sat on B1.
+  const items = Array.from({ length: 12 }, (_, i) => ({ glyph: glyph(200 + (i % 3) * 14, 200 + Math.floor(i / 3) * 14, 12), w: 34, h: 11 }));
+  const places = placeTags(items);
+  const rects = places.map((place, index) => {
+    const g = items[index]!.glyph;
+    const cx = (g.left + g.right) / 2;
+    const cy = (g.top + g.bottom) / 2;
+    return { left: cx + place.dx, top: cy + place.dy, right: cx + place.dx + 34, bottom: cy + place.dy + 11 };
+  });
+
+  it("never overlap each other or another Device", () => {
+    for (let i = 0; i < rects.length; i += 1) {
+      for (let j = 0; j < rects.length; j += 1) {
+        if (i !== j) {
+          expect(rectsOverlap(rects[i]!, rects[j]!)).toBe(false);
+          expect(rectsOverlap(rects[i]!, items[j]!.glyph)).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("stay near their Device and draw a leader when pushed away", () => {
+    places.forEach((place) => {
+      const far = Math.hypot(place.dx + 17, place.dy + 5.5);
+      expect(far).toBeLessThan(160);
+      if (place.side === "out") {
+        expect(place.leader).toBeDefined();
+      }
+    });
+    expect(places.some((place) => place.side === "out")).toBe(true);
+    void rects;
+  });
+});
+
 describe("smart guides", () => {
   it("pull a moving box onto another box's left edge and draw the guide", () => {
     const moving = { xIn: 2.03, yIn: 5, widthIn: 1, heightIn: 1 };
