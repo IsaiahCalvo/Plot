@@ -4,7 +4,9 @@ import { renderLayersPanelHtml } from "../sheet/layers-panel.ts";
 import { chromeState, type LeftPane } from "./chrome-state.ts";
 import { icon, type IconName } from "./icons.ts";
 import { tipAttrs } from "./tooltip.ts";
-import { notesPaneHtml, schedulesPaneHtml, sheetsPaneHtml } from "./left-panes.ts";
+import { renderSheetsListHtml } from "../sheet/sheets-panel.ts";
+import { renderSchedulesListHtml } from "../sheet/schedule-ui.ts";
+import { renderNotesListHtml } from "../sheet/notes.ts";
 
 /**
  * Rayon's left side, measured: a 44px icon rail (43px buttons, 20px glyphs, a
@@ -82,17 +84,29 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
   const noSheet = `<p class="empty-line">Open a Sheet to see what is on it.</p>`;
   const head = (title: string, extra = ""): string =>
     `<div class="panel-head"><h2>${escapeAttr(title)}</h2><span class="grow"></span>${extra}</div>`;
+  const firstTitled = input.document.sections.find((section) => section.letter === "B" && section.title.length > 0)
+    ?? input.document.sections.find((section) => section.title.length > 0);
+  const addSheet = firstTitled
+    ? `<button type="button" class="icon-btn" data-add-sheet="${escapeAttr(firstTitled.letter)}" ${input.busy ? "disabled" : ""} ${tipAttrs(`Add a Sheet to Section ${firstTitled.letter}`)}>${icon("plus")}</button>`
+    : "";
+  // W3's lists carry their own 10px inset, so they mount with no pane padding.
   const panes: readonly { name: LeftPane; html: string }[] = [
-    { name: "sheets", html: sheetsPaneHtml(input.document, input.sheet, input.busy) },
+    {
+      name: "sheets",
+      html: `${head("Sheets", addSheet)}<div class="pane-body is-flush">${renderSheetsListHtml({ document: input.document, selectedSheetId: input.sheet?.id ?? null, busy: input.busy })}</div>`,
+    },
     {
       name: "layers",
       html: `${head("Layers")}<div class="pane-body">${input.sheet ? renderLayersPanelHtml({ document: input.document, sheet: input.sheet }) : noSheet}</div>`,
     },
     { name: "stencil", html: input.stencilHtml },
-    { name: "schedules", html: `${head("Schedules")}<div class="pane-body">${schedulesPaneHtml(input.document)}</div>` },
+    {
+      name: "schedules",
+      html: `${head("Schedules")}<div class="pane-body is-flush">${renderSchedulesListHtml({ document: input.document, open: input.document.scheduleView ?? null })}</div>`,
+    },
     {
       name: "notes",
-      html: `${head("Notes")}<div class="pane-body">${input.sheet ? notesPaneHtml(input.sheet, input.pendingMarkerNoteId, input.pendingMarkerPuff) : noSheet}</div>`,
+      html: `${head("Notes")}<div class="pane-body is-flush">${input.sheet ? renderNotesListHtml({ sheet: input.sheet, pendingMarkerNoteId: input.pendingMarkerNoteId, pendingMarkerPuff: input.pendingMarkerPuff }) : noSheet}</div>`,
     },
   ];
   const body = panes

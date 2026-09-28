@@ -217,7 +217,6 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
             ${paperSvg({ sheet: input.sheet, document: input.document, focus: input.focus })}
             <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(input.sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(input.sheet) ? "is-patching" : ""}" data-viewport="true" style="left:${view.x * PX_PER_IN}px;top:${view.y * PX_PER_IN}px;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px">
               ${viewportEmptyHtml(input)}
-              ${input.focus === "viewport" ? `<p class="viewport-mode-hud">Viewport · Esc leaves</p>` : ""}
               <div class="viewport-world" data-viewport-world style="transform:${viewportWorldTransform(viewportCamFor(input.sheet.id))};--plan-zoom:${viewportCamFor(input.sheet.id).zoom}">
               ${isPatchingSheet(input.sheet) ? renderPatchingTableSvg({ document: input.document, sheet: input.sheet }) : ""}
               <div class="underlay-host" data-underlay-host="true"></div>

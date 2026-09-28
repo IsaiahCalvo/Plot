@@ -196,22 +196,6 @@
   outline-offset: calc(-3px / var(--desk-zoom, 1));
 }
 
-.viewport-mode-hud {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  z-index: 8;
-  margin: 0;
-  padding: 4px 8px;
-  border-radius: var(--r-control);
-  background: var(--accent);
-  color: var(--ink-inverse);
-  font: 600 var(--text-xs) / var(--lh-xs) var(--font-ui);
-  pointer-events: none;
-  transform: scale(calc(1 / var(--desk-zoom, 1)));
-  transform-origin: top left;
-}
-
 .desk-pad,
 .desk-space {
   min-width: 100%;

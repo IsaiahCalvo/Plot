@@ -99,7 +99,6 @@ export function renderFileMenuHtml(input: {
 }): string {
   return `
     <div class="tool-menu file-menu" data-file-menu>
-      <button type="button" class="btn-chrome" data-toggle-chrome="file" aria-expanded="${input.open ? "true" : "false"}" title="Project, Sheets and files">File${icon("chev", 10)}</button>
       <div class="popover file-popover" role="menu" ${input.open ? "" : "hidden"}>
         <p class="popover-head">${escapeAttr(input.projectName)}</p>
         <form class="rename" id="rename-form">
@@ -115,7 +114,6 @@ export function renderFileMenuHtml(input: {
         <div class="menu-rule"></div>
         <button type="button" class="menu-item" role="menuitem" data-empty-create ${input.busy ? "disabled" : ""}>${icon("file")}<span>New Project…</span></button>
         <button type="button" class="menu-item" role="menuitem" data-open-another ${input.busy ? "disabled" : ""}>${icon("folder")}<span>Open another PLT…</span></button>
-        <p class="menu-note">Every action is written to the .plt as you work.</p>
       </div>
     </div>`;
 }
@@ -183,7 +181,7 @@ export function renderEmptyDeskActionsHtml(
   const buttons =
     kind === "landing"
       ? `<button type="button" class="btn-primary" data-empty-create>New Project</button>
-              <button type="button" class="btn-text" data-empty-open>Open…</button>`
+              <button type="button" class="btn-secondary" data-empty-open>Open…</button>`
       : `<button type="button" class="btn-primary" data-add-sheet="B">Add Sheet</button>`;
   const mark =
     kind === "landing"
@@ -220,7 +218,7 @@ function renderLandingRecentHtml(plots: readonly { name: string; path: string; j
 
 /** §10 — the line inside an empty Viewport. */
 export const EMPTY_VIEWPORT_COPY =
-  "Drop a floor-plan PDF or image here, or use Place ▸ Underlay.";
+  "Drop a floor-plan PDF or image here, or use Place ▸ Place floor plan.";
 
 export function renderViewportEmptyHtml(): string {
   return `

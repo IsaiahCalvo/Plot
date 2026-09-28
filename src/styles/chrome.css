@@ -347,10 +347,6 @@ button:disabled,
   height: 0;
 }
 
-.rail-menu .file-menu > [data-toggle-chrome] {
-  display: none;
-}
-
 .rail-menu .file-popover {
   top: 2px;
   left: var(--sp-1);
@@ -387,8 +383,7 @@ button:disabled,
   padding: 0 var(--sp-2) 0 var(--sp-25);
 }
 
-.panel-head h2,
-.left-pane .rail-head h2 {
+.panel-head h2 {
   margin: 0;
   font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
   letter-spacing: var(--tracking-ui);
@@ -403,112 +398,18 @@ button:disabled,
   padding: 0 var(--sp-25) var(--sp-25);
 }
 
-.pane-group + .pane-group {
-  margin-top: var(--sp-2);
-  padding-top: var(--sp-2);
-  border-top: var(--bd-hairline);
+/* W3's lists (Sheets, Schedules, Notes) carry Rayon's 10px inset themselves. */
+.pane-body.is-flush {
+  padding: 0;
 }
 
-.pane-group-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: var(--h-control);
-  padding: 0 var(--sp-1) 0 var(--sp-2);
-  color: var(--ink-muted);
-}
-
-/* Rayon's canvas row: 28 tall, radius 7, padding 0 12 0 8, 2px apart. */
-.pane-row {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  width: 100%;
-  height: var(--h-control);
-  margin-bottom: var(--sp-05);
-  text-align: left;
-  color: var(--ink-body);
-}
-
-#app .pane-row {
-  padding: 0 var(--sp-3) 0 var(--sp-2);
-  border: 0;
-  color: var(--ink-body);
-}
-
-#app .pane-row:hover {
-  background: var(--fill-soft);
-}
-
-#app .pane-row[aria-current="true"] {
-  background: var(--fill);
-  color: var(--ink);
-  font-weight: var(--weight-medium);
-}
-
-.pane-row .ic {
-  color: var(--ink-muted);
-}
-
-.pane-row-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pane-row-kind {
-  flex: 0 1 auto;
-  max-width: 60%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--ink-faint);
-  font-weight: var(--weight-regular);
-}
-
-.pane-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-15);
-  padding: var(--sp-2) 0;
-}
-
-.check-row {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-15);
+.empty-line {
   margin: 0;
-  color: var(--ink-body);
-  font-size: var(--text-sm);
-}
-
-.check-row input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--accent);
-}
-
-/* Rayon's property row: label column, then a 65% value column, 28 tall. */
-.prop-row {
-  display: grid;
-  grid-template-columns: 35% minmax(0, 1fr);
-  align-items: center;
-  gap: var(--sp-15);
-  min-height: var(--h-control);
-  margin: 0 0 var(--sp-15);
-  padding: 0 0 0 var(--sp-2);
-  font-size: var(--text-sm);
-}
-
-.prop-label {
+  padding: var(--sp-1) var(--sp-2);
   color: var(--ink-muted);
 }
 
-.prop-input,
+
 .menu-field input,
 #app .props-panel select,
 #app .left-panel select {
@@ -524,12 +425,10 @@ button:disabled,
   outline: none;
 }
 
-.prop-input:hover,
 .menu-field input:hover {
   border-color: var(--hairline-strong);
 }
 
-.prop-input:focus,
 .menu-field input:focus {
   border-color: var(--accent);
   outline: none;
@@ -543,17 +442,6 @@ button:disabled,
   flex: 1 1 auto;
   min-height: 0;
   height: auto;
-}
-
-.left-pane .rail-head {
-  height: 48px;
-  padding: 0 var(--sp-2) 0 var(--sp-25);
-  border-bottom: 0;
-}
-
-.left-pane [data-toggle-rail],
-.left-pane .rail-strip {
-  display: none;
 }
 
 .left-pane .rail-scroll {
@@ -2132,16 +2020,15 @@ button:disabled,
   min-height: 0;
 }
 
-.is-phone .left-panel .panel-head,
-.is-phone .left-pane .rail-head {
+.is-phone .left-panel .panel-head {
   height: 40px;
 }
 
 /* Thumb targets: every row and control in a drawer is at least 44 tall. */
-#app .is-phone .pane-row,
+#app .is-phone .sl-row,
+#app .is-phone .nl-row,
 #app .is-phone .rail-row,
-#app .is-phone .menu-item,
-#app .is-phone .note-row {
+#app .is-phone .menu-item {
   min-height: 44px;
 }
 

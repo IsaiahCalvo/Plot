@@ -61,6 +61,7 @@ import { validatePlotName } from "./document/names.ts";
 import { plotPathForBoot } from "./document/boot-plot.ts";
 import { cameraFor, bindDesk, repaintShapeLayers, stashUnderlayGraphic } from "./sheet/desk.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
+import { panelAction } from "./shell/selection-panel.ts";
 import { applyChromeState, bindAppFrame, closePhoneDrawer } from "./shell/bind-chrome.ts";
 import { chromeState } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
@@ -2781,13 +2782,16 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
   try {
     const action = drawAction(commit, state.selectedSheetId);
     state.document = applyTracked({ document: state.document, action });
+    // Rayon leaves what it just drew selected, so the panel shows the new
+    // Shape and a Device picked before the draw stops painting blue.
     const created = findSheet(state.document, state.selectedSheetId)?.shapes.at(-1);
-    if (created && (created.geom.kind === "line" || created.geom.kind === "arrow")) {
+    if (created) {
       state.document = applyTracked({
         document: state.document,
         action: { type: "selectItems", sheetId: state.selectedSheetId, items: [{ kind: "shape", id: created.id }] },
       });
     }
+    state.selectedDeviceId = null;
     await persistOpen("Saved Shape");
     setStatus(savedShapeStatus(commit));
   } catch (error) {
@@ -3467,11 +3471,11 @@ async function createAndSave(): Promise<void> {
   }
 }
 
-async function renameAndSave(): Promise<void> {
+async function renameAndSave(name?: string): Promise<void> {
   if (state.busy || !state.document || !state.openPath) {
     return;
   }
-  state.renameName = readField("rename");
+  state.renameName = name ?? readField("rename");
   state.renameError = "";
   try {
     validatePlotName(state.renameName, "Project name");
@@ -3716,6 +3720,25 @@ function provideSlots(): void {
     if (state.selectedSheetId) {
       editShapes({ type: "setShapeStroke", sheetId: state.selectedSheetId, shapeId, heads: { start, end } });
     }
+  });
+  // The right panel's fields write through here: one action, one undo step.
+  panelAction.provide((action, done) => {
+    if (!state.document) {
+      return;
+    }
+    if (action.type === "renameProject") {
+      // A rename writes the job file under its new name, as the Menu's does.
+      void renameAndSave(action.name);
+      return;
+    }
+    try {
+      state.document = applyTracked({ document: state.document, action });
+      void persistOpen(done);
+      setStatus(done);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not make that change", "error");
+    }
+    render();
   });
 }
 

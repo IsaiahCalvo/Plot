@@ -54,19 +54,7 @@ export function renderStencilHtml(input: {
     .join("");
   return `
     <aside class="rail rail-left" data-stencil aria-label="Stencil">
-      <div class="rail-head">
-        <h2>Stencil</h2>
-        <button type="button" class="rail-collapse" data-toggle-rail="left" title="Collapse the Stencil (F7)" aria-label="Collapse the Stencil">${icon("chevs", 14)}</button>
-      </div>
-      <div class="rail-strip">
-        <button type="button" class="tool" data-toggle-rail="left" aria-label="Expand the Stencil" title="Expand the Stencil — F7">${icon("block")}</button>
-        ${input.document.stencil.categories
-          .map(
-            (category) =>
-              `<button type="button" class="strip-initial" data-strip-category="${escapeAttr(category.id)}" title="${escapeAttr(category.name)}">${escapeAttr(category.name.slice(0, 2).toUpperCase())}</button>`,
-          )
-          .join("")}
-      </div>
+      <div class="panel-head"><h2>Stencil</h2></div>
       <div class="search-row">
         <label class="search p-search">${icon("search", 14)}<span class="sr-only">Search Blocks</span>
           <input type="search" data-stencil-search placeholder="Search Blocks" value="${escapeAttr(stencilQuery)}" autocomplete="off" spellcheck="false" />
