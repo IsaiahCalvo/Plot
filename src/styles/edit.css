@@ -136,6 +136,13 @@
   letter-spacing: 0.5px;
 }
 
+/* A phone has no keyboard to press them with. */
+@media (max-width: 767px) {
+  .canvas-menu kbd {
+    display: none;
+  }
+}
+
 .canvas-menu .menu-rule {
   height: 1px;
   margin: 2px 6px;
