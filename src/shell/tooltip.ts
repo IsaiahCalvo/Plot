@@ -83,10 +83,37 @@ export function hideTooltip(): void {
   }
 }
 
+/**
+ * Critique 6, finding 8: some controls still carry a plain `title`, which
+ * shows the browser's own grey box after a second. The first time the pointer
+ * reaches one, its title becomes Plot's tip, so the whole window has one
+ * tooltip. "Find (Ctrl+F)" splits into the label and the key, as `data-tip-key`.
+ */
+export function promoteTitle(target: EventTarget | null): void {
+  const titled = target instanceof Element ? target.closest("[title]") : null;
+  if (!(titled instanceof HTMLElement)) {
+    return;
+  }
+  const text = titled.getAttribute("title")?.trim() ?? "";
+  titled.removeAttribute("title");
+  if (!text || titled.dataset.tip) {
+    return;
+  }
+  const keyed = /^(.+?) \(((?:Ctrl|Shift|Alt|Esc|Del|Enter|F\d)[^)]*)\)$/.exec(text);
+  titled.dataset.tip = keyed ? keyed[1]! : text;
+  if (keyed) {
+    titled.dataset.tipKey = keyed[2]!.replaceAll("+", " ");
+  }
+  if (!titled.getAttribute("aria-label") && !titled.textContent?.trim()) {
+    titled.setAttribute("aria-label", text);
+  }
+}
+
 function onOver(event: PointerEvent): void {
   if (event.pointerType === "touch") {
     return;
   }
+  promoteTitle(event.target);
   const from = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-tip]") : null;
   if (from === target) {
     return;
