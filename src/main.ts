@@ -64,7 +64,7 @@ import { defaultStroke, type ArcConstruction, type CircleConstruction, type Stro
 import { startSheetRename } from "./shell/sheet-rename.ts";
 import { installManage } from "./sheet/manage-ui.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
-import { validatePlotName } from "./document/names.ts";
+import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { plotPathForBoot } from "./document/boot-plot.ts";
 import { cameraFor, bindDesk, repaintShapeLayers, stashUnderlayGraphic, updateDeskLive } from "./sheet/desk.ts";
 import { changedSlots, clearDirtySlots, onSlotPatched, patchSlots, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
@@ -4075,7 +4075,7 @@ async function createAndSave(): Promise<void> {
     return;
   }
   try {
-    validatePlotName(state.jobFolder, "Job folder");
+    validateJobFolderName(state.jobFolder);
   } catch (error) {
     state.jobError = error instanceof Error ? error.message : "Job folder is invalid";
     setStatus(state.jobError, "error");
