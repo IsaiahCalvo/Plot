@@ -35,6 +35,8 @@ import {
 } from "./pdf-write.ts";
 import { validatePlotName } from "./names.ts";
 import { clipToViewport, drawShapes, drawViewportEdge } from "./print-shapes.ts";
+import type { PlanTextBox } from "./plan-text.ts";
+import { loadPlanText } from "./plan-text-read.ts";
 import { underlayDisplayOf, underlayWashAlpha, type UnderlayDisplay } from "./underlay-display.ts";
 import { drawDevices } from "./print-devices.ts";
 import {
@@ -311,7 +313,7 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
 
 type BuiltSheetPage = { readonly page: ReturnType<PdfPageBuilder["build"]>; readonly use: PdfUnderlayUse | null };
 
-function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUnderlaySource | null): BuiltSheetPage {
+function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUnderlaySource | null, planText: readonly PlanTextBox[]): BuiltSheetPage {
   const page = new PdfPageBuilder();
   let use: PdfUnderlayUse | null = null;
   drawTitleBlock(page, document, sheet);
@@ -325,7 +327,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     page.save();
     clipToViewport(page, sheet);
     use = drawUnderlay(page, sheet, pdfSource);
-    drawShapes(page, sheet, "strokes");
+    drawShapes(page, sheet, "strokes", planText);
     drawShapes(page, sheet, "text");
     // Devices and their tags are the top annotation layer: no arrow or callout prints over a tag.
     drawDevices(page, document, sheet);
@@ -362,7 +364,9 @@ async function loadPdfUnderlays(sheets: readonly Sheet[]): Promise<Map<string, P
 export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope): Promise<Uint8Array> {
   const sheets = sheetsForIssue(document, scope);
   const sources = await loadPdfUnderlays(sheets);
-  const built = sheets.map((sheet) => renderSheetPage(document, sheet, sources.get(sheet.id) ?? null));
+  // The plan's words, read as the desk reads them, so each Zone tag steps off the architect's label in the same spot.
+  const words = await Promise.all(sheets.map((sheet) => (isPatchingSheet(sheet) ? Promise.resolve([]) : loadPlanText(sheet).catch(() => []))));
+  const built = sheets.map((sheet, index) => renderSheetPage(document, sheet, sources.get(sheet.id) ?? null, words[index] ?? []));
   const bytes = await writeArchDPdf(built.map((item) => item.page));
   return attachPdfUnderlays(bytes, built.map((item) => item.use));
 }

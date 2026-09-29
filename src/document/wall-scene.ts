@@ -7,6 +7,7 @@ import type { Point } from "./geom.ts";
 import { wallOutline, type WallBody } from "./wall-geometry.ts";
 import { isWall, WALL_STROKE_IN } from "./wall-actions.ts";
 import { zoneAreaLabel, zoneLabelPoint, type ZoneGeom } from "./zones.ts";
+import { placeZoneTag, type PlanTextBox } from "./plan-text.ts";
 
 /**
  * Everything the Walls, Openings and Zones layers paint on one Sheet, in paper
@@ -29,6 +30,8 @@ export type SceneZone = {
   readonly name: string;
   readonly area: string;
   readonly at: Point;
+  /** The plan's own label already names the room: the tag is not drawn (plan-text.ts). */
+  readonly hidden?: true;
 };
 
 export type WallScene = {
@@ -56,15 +59,41 @@ export function tintOf(color: string, amount = ZONE_TINT_ALPHA): string {
   return `#${mix(0)}${mix(2)}${mix(4)}`;
 }
 
-function zoneOf(shape: Shape & { readonly geom: ZoneGeom }, scale: number | null): SceneZone {
+/** A tag's spot over one plan's words, kept while the Zone and the words stay the same objects. */
+const placed = new WeakMap<readonly PlanTextBox[], WeakMap<ZoneGeom, Map<string, { at: Point; hidden: boolean }>>>();
+
+function tagPlace(geom: ZoneGeom, area: string, boxes: readonly PlanTextBox[]): { at: Point; hidden: boolean } {
+  let byZone = placed.get(boxes);
+  if (!byZone) {
+    byZone = new WeakMap();
+    placed.set(boxes, byZone);
+  }
+  let byArea = byZone.get(geom);
+  if (!byArea) {
+    byArea = new Map();
+    byZone.set(geom, byArea);
+  }
+  let spot = byArea.get(area);
+  if (!spot) {
+    const type = { namePt: ZONE_NAME_PT, areaPt: ZONE_AREA_PT, lineIn: ZONE_LINE_IN };
+    spot = placeZoneTag({ ring: geom.points, at: zoneLabelPoint(geom.points), name: geom.name, area, boxes, type });
+    byArea.set(area, spot);
+  }
+  return spot;
+}
+
+function zoneOf(shape: Shape & { readonly geom: ZoneGeom }, scale: number | null, planText?: readonly PlanTextBox[]): SceneZone {
+  const area = zoneAreaLabel(shape.geom.points, scale);
+  const spot = planText && planText.length > 0 ? tagPlace(shape.geom, area, planText) : { at: zoneLabelPoint(shape.geom.points), hidden: false };
   return {
     shapeId: shape.id,
     points: shape.geom.points,
     color: shape.stroke.color,
     tint: tintOf(shape.stroke.color),
     name: shape.geom.name,
-    area: zoneAreaLabel(shape.geom.points, scale),
-    at: zoneLabelPoint(shape.geom.points),
+    area,
+    at: spot.at,
+    ...(spot.hidden ? { hidden: true as const } : {}),
   };
 }
 
@@ -73,7 +102,12 @@ export function sheetScale(sheet: Sheet): number | null {
   return underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
 }
 
-export function wallScene(sheet: Sheet): WallScene {
+/**
+ * `planText` is the PDF Underlay's words in paper inches (plan-text-read.ts):
+ * with them, a Zone tag steps off the architect's labels. The desk and the
+ * issued PDF pass the same words, so the tag lands in one spot on both.
+ */
+export function wallScene(sheet: Sheet, planText?: readonly PlanTextBox[]): WallScene {
   const walls = sheet.shapes.filter((shape) => isWall(shape) && !isLayerHidden(sheet.layerStates, shape.layerId)).filter(isWall);
   const outline = wallOutline(walls.map((shape) => ({ id: shape.id, geom: shape.geom })));
   const openings = walls.flatMap((shape) =>
@@ -85,7 +119,7 @@ export function wallScene(sheet: Sheet): WallScene {
   const zones = sheet.shapes
     .filter((shape): shape is Shape & { readonly geom: ZoneGeom } => shape.geom.kind === "zone")
     .filter((shape) => !isLayerHidden(sheet.layerStates, shape.layerId))
-    .map((shape) => zoneOf(shape, scale));
+    .map((shape) => zoneOf(shape, scale, planText));
   const stroke = walls[0]?.stroke ?? { weightIn: WALL_STROKE_IN, dash: [], color: "#131313" };
   return { bodies: outline.bodies, stroke, openings, zones };
 }

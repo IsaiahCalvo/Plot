@@ -102,6 +102,8 @@ export function drawWallScene(page: PdfPageBuilder, sheet: Sheet, scene: WallSce
     }
   }
   for (const zone of scene.zones) {
+    // The plan's own label already says the room's name (plan-text.ts).
+    if (zone.hidden) continue;
     const at = shift(zone.at, o);
     const nameW = boldWidthIn(zone.name, ZONE_NAME_PT);
     const areaW = regularWidthIn(zone.area, ZONE_AREA_PT);

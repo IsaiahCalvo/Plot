@@ -1,3 +1,4 @@
+import { planTextNow } from "../document/plan-text-read.ts";
 import { editPromptText, isEditTool, type EditTool, type NewEditTool } from "./edit-spec.ts";
 import { editSession, promptNow } from "./edit-state.ts";
 import type { Device } from "../document/device.ts";
@@ -757,7 +758,8 @@ export function renderShapeLayerHtml(input: {
   const single = selectionItems(input.selection).length === 1;
   syncOpeningFocus([...selected]);
   syncGripState(single ? [...selected] : []);
-  const scene = wallScene(input.sheet);
+  // The plan's words once read, so a Zone tag steps off the architect's label as it will on paper.
+  const scene = wallScene(input.sheet, planTextNow(input.sheet));
   const cased = planNeedsCasing(input.sheet);
   const casing = cased ? shapeCasingsSvg(input.sheet, input.pxPerIn, zoom) : "";
   const sceneCasing = cased ? wallSceneCasingSvg(scene, input.sheet, input.pxPerIn, (weightIn) => casingWidth(weightIn, input.pxPerIn, zoom)) : "";

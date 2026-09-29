@@ -104,6 +104,7 @@ export function wallSceneAboveSvg(scene: WallScene, sheet: Sheet, px: number): s
     })
     .join("");
   const tags = scene.zones
+    .filter((zone) => !zone.hidden)
     .map((zone) => {
       const x = zone.at.xIn * px;
       const y = zone.at.yIn * px;

@@ -1,3 +1,4 @@
+import { onPlanTextRead, usePdfjs, type PdfjsLike } from "./document/plan-text-read.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps } from "./shell/modal-trap.ts";
 import { placeFlyouts } from "./shell/flyouts.ts";
@@ -4783,6 +4784,12 @@ installPatchingJump(() => void openSchedule("patching"));
 installDeviceCard({ document: () => state.document, send: (action, done) => void panelAction.peek()?.(action, done) });
 installDockFit();
 bindScrollAreas();
+// The plan's words for Zone tags (plan-text-read.ts): read with the app's own
+// pdf.js, and paint again once a plan's words are in, so a tag steps off the label.
+usePdfjs(async () => (await import("./sheet/pdfjs.ts")).pdfjs as unknown as PdfjsLike);
+onPlanTextRead(() => {
+  if (state.document && state.selectedSheetId) render();
+});
 bindModalTraps();
 installReadOnlyFields();
 installTabStart();
