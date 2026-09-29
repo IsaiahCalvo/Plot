@@ -2,7 +2,8 @@
 
 .save-banner {
   position: fixed;
-  top: var(--sp-2);
+  /* Below the sheet tabs, so the banner never hides where he is. */
+  top: 52px;
   left: 50%;
   z-index: 1000;
   display: flex;

@@ -1779,7 +1779,7 @@ async function confirmDuplicate(): Promise<void> {
 }
 
 async function addSheet(section: SectionLetter): Promise<void> {
-  if (state.busy || !state.document || !state.openPath) {
+  if (state.busy || !state.document || !state.openPath || blocksEdits()) {
     return;
   }
   state.busy = true;
