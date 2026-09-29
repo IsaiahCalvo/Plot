@@ -2066,20 +2066,19 @@ span.cat-fold {
 }
 
 /* The Title block panel's revision rows: the Sheets list's row, the
-   description in ink on the left and the date and initials muted on the right. */
+   description in ink; the date and initials are in its fields and its tip. */
 .rev-list .sl-title {
   color: var(--ink-body);
   text-align: left;
 }
 
-.rev-list .sl-row[aria-current="true"] .sl-title {
-  color: var(--ink);
+/* A revision number is a digit or two: the Sheet id's 28 px column is too wide. */
+.rev-list .sl-id {
+  min-width: var(--sp-4);
 }
 
-.rev-meta {
-  flex: none;
-  color: var(--ink-faint);
-  white-space: nowrap;
+.rev-list .sl-row[aria-current="true"] .sl-title {
+  color: var(--ink);
 }
 
 .rev-fields {

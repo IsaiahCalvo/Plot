@@ -9,8 +9,8 @@ import { ppKit } from "./selection-panel.ts";
 /**
  * The revision rows in the Title block panel (critique 7). On the paper they
  * are a rotated strip 7 px tall at Fit, and one row was three History steps.
- * Here they are the Sheets panel's list rows: one per revision, number,
- * description, date and initials; a click opens its four fields under it; the
+ * Here they are the Sheets panel's list rows: one per revision, its number and
+ * description (the date and initials in its tip); a click opens its four fields under it; the
  * grip drags it (Alt ↑ and Alt ↓ move it); the bin deletes it; Add revision
  * writes the next number, today's date and the last initials, as the strip
  * does on its first keystroke. Each is one undo step. The strip prints them
@@ -62,7 +62,6 @@ export function revisionsSectionHtml(sheet: Sheet): string {
   const keys = [keyText("delete"), keyText("sheet-earlier"), keyText("sheet-later")].join(", ");
   const items = used.map(({ slot, row }, index) => {
     const isOpen = openAt === index && edit;
-    const meta = [row.date, row.by].filter(Boolean).join(" · ");
     return `
       <div class="sl-item rev-item" data-rev-item="${index}" role="listitem">
         <span class="sl-grip" aria-hidden="true" title="Drag to reorder">${GRIP}</span>
@@ -70,7 +69,6 @@ export function revisionsSectionHtml(sheet: Sheet): string {
           aria-label="${esc(revisionSummary(row))}" title="${esc(`${revisionSummary(row)}. ${keys}`)}" ${edit ? "" : "disabled"}>
           <span class="sl-id num">${esc(row.number || "–")}</span>
           <span class="sl-title">${esc(row.description || "No description")}</span>
-          <span class="rev-meta num">${esc(meta)}</span>
         </button>
         <button type="button" class="sl-more" data-rev-delete="${index}" aria-label="Delete ${esc(revisionSummary(row))}" title="Delete" ${edit ? "" : "disabled"}>${icon("trash", 14)}</button>
       </div>${isOpen ? fields(sheet, slot, row.number) : ""}`;
