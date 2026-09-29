@@ -90,7 +90,7 @@ function paint(): void {
     const was = desk.document.devices.find((device) => device.id === id)?.name ?? "";
     const pending = session.order === "click" && !clicked.has(id);
     const tone = pending ? "is-pending" : next.name === was ? "is-same" : "is-new";
-    html.push(`<span class="renumber-badge num ${tone}" style="left:${Math.round(box.left + box.width / 2)}px;top:${Math.round(box.top)}px">${esc(next.name)}</span>`);
+    html.push(`<span class="renumber-badge num ${tone}" data-renumber-id="${esc(id)}" style="left:${Math.round(box.left + box.width / 2)}px;top:${Math.round(box.top)}px">${esc(next.name)}</span>`);
   }
   badges.innerHTML = html.join("");
 }
@@ -102,6 +102,22 @@ function loop(): void {
 
 function repaintStack(): void {
   if (stack && session) stack.innerHTML = stackHtml();
+}
+
+/**
+ * Critique 4, finding 17: the tag and the blue preview chip are the obvious
+ * targets, but they take no presses, so only the 11 px symbol counted. A click
+ * on either now counts as a click on its Device.
+ */
+function tagOrChipAt(x: number, y: number): string | undefined {
+  const inside = (el: Element): boolean => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && x >= r.left - 2 && x <= r.right + 2 && y >= r.top - 2 && y <= r.bottom + 2;
+  };
+  const chip = [...document.querySelectorAll<HTMLElement>("[data-renumber-id]")].find(inside);
+  if (chip) return chip.dataset.renumberId;
+  const label = [...document.querySelectorAll<HTMLElement>("[data-device-layer] .device-mark:not([data-tag-hidden]) .device-label")].find(inside);
+  return label?.closest<HTMLElement>("[data-device-id]")?.dataset.deviceId;
 }
 
 export function endRenumber(): void {
@@ -164,7 +180,7 @@ function onPointer(event: PointerEvent): void {
     return;
   }
   const mark = document.elementsFromPoint(event.clientX, event.clientY).map((node) => node.closest<HTMLElement>("[data-device-layer] [data-device-id]")).find(Boolean);
-  const id = mark?.dataset.deviceId;
+  const id = mark?.dataset.deviceId ?? tagOrChipAt(event.clientX, event.clientY);
   if (!id || !session.ids.includes(id)) return;
   event.preventDefault();
   event.stopPropagation();

@@ -254,7 +254,9 @@ export function syncUnderlayDisplay(sheet: Sheet): void {
   const underlay = sheet.viewport.underlay;
   const graphic = typeof document === "undefined" ? null : document.querySelector<HTMLElement>("[data-underlay]");
   if (underlay && graphic) {
-    applyUnderlayDisplay(graphic, underlay);
+    // Placement too: Move plan and its undo can land as a slot-only paint,
+    // and the plan stayed where it was until a reload (critique 4, finding 1).
+    applyUnderlayPlacement(graphic, underlay);
   }
 }
 

@@ -2102,6 +2102,51 @@ label.dock-btn {
   grid-template-columns: var(--w-rail-strip) 0 minmax(0, 1fr) var(--w-right-rail);
 }
 
+/* Critique 4, finding 12: with nothing picked, the properties panel folds to
+   its header and its undo and zoom strip, a card over the canvas's corner, so
+   the Sheet gets the width. The chevron opens it; a pick opens it too. */
+.props-expand {
+  display: none;
+}
+
+#app .is-medium .props-expand,
+#app .is-narrow .props-expand {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--h-control);
+  height: var(--h-control);
+  padding: 0;
+  color: var(--ink-muted);
+}
+
+.props-expand[aria-expanded="true"] .ic {
+  transform: rotate(180deg);
+}
+
+#app .desk-stack.is-props-idle {
+  grid-template-columns: var(--w-rail-strip) 0 minmax(0, 1fr) 0;
+}
+
+.is-props-idle .region-right-rail {
+  position: absolute;
+  top: var(--sp-2);
+  right: var(--sp-2);
+  width: var(--w-right-rail);
+  border: var(--bd-hairline);
+  border-radius: var(--r-side);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+}
+
+.is-props-idle .props-panel {
+  height: auto;
+}
+
+.is-props-idle .props-body {
+  display: none;
+}
+
 /* Here the panel is Rayon's side popover: a floating 15px card beside the rail
    that stops above the dock, so the two never cover each other. Its grid area
    is the 0-wide panel column, which already starts at the rail's edge. */

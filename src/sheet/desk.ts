@@ -1,3 +1,5 @@
+import { endMovePlan } from "./move-plan.ts";
+import { isTouchMoveArmed } from "./device-drag.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, PlotSelection, ScalePoint, Sheet } from "../document/model.ts";
@@ -214,6 +216,14 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
       </div>`;
   }
 
+  if (input.focus !== "viewport") {
+    // Critique 4, finding 2: WYSIWYG. Zoom and scroll inside Viewport mode are
+    // a look-around; leaving the mode (Done, Esc, a click outside) puts the
+    // plan back in its printed framing. Only calibrate, the scale picker and
+    // Move plan change what prints.
+    viewportCams.delete(input.sheet.id);
+    endMovePlan(false);
+  }
   const paper = input.sheet.template.paper;
   const paperW = paper.widthIn * PX_PER_IN;
   const paperH = paper.heightIn * PX_PER_IN;
@@ -337,7 +347,11 @@ function escapeAttr(value: string): string {
 }
 
 function clickHitsViewport(desk: HTMLElement, clientX: number, clientY: number): boolean {
-  const viewport = desk.querySelector<HTMLElement>("[data-viewport]");
+  // A tap's press can repaint the desk before its lift arrives, and the lift
+  // then lands on the old, detached desk whose Viewport has no box: the first
+  // tap of every double-tap missed (critique 4, feel audit 15). Ask the live one.
+  const live = desk.isConnected ? desk : document.querySelector<HTMLElement>("[data-desk]");
+  const viewport = live?.querySelector<HTMLElement>("[data-viewport]");
   if (!viewport) {
     return false;
   }
@@ -1187,11 +1201,14 @@ export function bindDesk(input: {
     if (
       event.target instanceof Element &&
       event.target.closest(
-        // A finger on a Device drags that Device, never the desk under it too
-        // (feel audit 2): the Device moved by the finger and the plan panned.
-        `${event.pointerType === "touch" ? ".device-mark, " : "[data-underlay], "}[data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-sheet-table], [data-marker-id], [data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .canvas-menu, [data-viewport-empty], .viewport-file-btn, ${CHROME_SURFACES}`,
+        // A finger on a Device pans (critique 4, finding 4) unless Move armed
+        // it; then it drags that Device and never the desk under it too.
+        `${event.pointerType === "touch" ? "" : "[data-underlay], "}[data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-sheet-table], [data-marker-id], [data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .canvas-menu, [data-viewport-empty], .viewport-file-btn, ${CHROME_SURFACES}`,
       )
     ) {
+      return;
+    }
+    if (event.pointerType === "touch" && event.target instanceof Element && isTouchMoveArmed(event.target.closest<HTMLElement>(".device-mark")?.dataset.deviceId)) {
       return;
     }
     // §7.4 — space+drag, middle mouse, or a finger. Right-drag is the context
@@ -1577,7 +1594,8 @@ export function bindDesk(input: {
           return live.document?.selection ?? null;
         },
         sheetId: sheet.id,
-        zoom: () => camera.zoom,
+        // Both cameras: in Viewport mode the plan may be zoomed inside the frame.
+        zoom: () => camera.zoom * vpCam.zoom,
         enabled: () => (input.tool ?? "select") === "select" && !input.pendingBlockId && !input.pendingMarkerNoteId,
         onMoveDevices: input.onMoveDevices,
       }),

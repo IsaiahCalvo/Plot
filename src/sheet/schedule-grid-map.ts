@@ -36,7 +36,7 @@ export type GridView = {
 // Sized so a Camera or Door Schedule fits the 792px card without scrolling
 // sideways; full width gives Description the rest.
 const TAG: GridColumn = { key: "tag", title: "Tag", readOnly: false, width: 88 };
-const TYPE: GridColumn = { key: "type", title: "Type", readOnly: false, width: 120 };
+const TYPE: GridColumn = { key: "type", title: "Type", readOnly: false, width: 150 };
 const SHEET: GridColumn = { key: "sheet", title: "Sheet", readOnly: true, width: 64 };
 const LOCATION: GridColumn = { key: "location", title: "Location", readOnly: false, width: 116 };
 

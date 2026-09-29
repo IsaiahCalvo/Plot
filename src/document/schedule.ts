@@ -1,3 +1,4 @@
+import type { Sheet } from "./sheet.ts";
 import { drawingNumber } from "./sheet.ts";
 import { layerIdForCategory } from "./layers.ts";
 import {
@@ -28,6 +29,8 @@ export type ScheduleHost = {
   readonly stencil: Stencil;
   readonly devices: readonly Device[];
   readonly scheduleCopies: ScheduleCopies;
+  /** The Sheets, so the Door Schedule can see Openings and each plan's scale. */
+  readonly sections?: readonly { readonly sheets: readonly Sheet[] }[];
 };
 
 export const SCHEDULE_KINDS = ["camera", "door"] as const;
@@ -198,7 +201,7 @@ function rowOf(document: ScheduleHost, device: Device, hardware?: DoorHardware):
     location: deviceField(device, "location"),
     model: deviceField(device, "model"),
     mountHeight: deviceField(device, "mountHeight"),
-    door: deviceField(device, "door"),
+    door: deviceField(device, "door") || hardware?.name || "",
     hardware: deviceField(device, "hardware"),
     reader: hardware?.reader.join(", ") ?? "",
     contact: hardware?.contact.join(", ") ?? "",
@@ -216,8 +219,9 @@ export function scheduleRowsOf(document: ScheduleHost, kind: ScheduleKind): Sche
   if (kind !== "door") {
     return devices.map((device) => rowOf(document, device));
   }
-  const attached = doorOfHardware(document.stencil, document.devices);
-  const hardware = doorHardware(document.stencil, document.devices);
+  const sheets = document.sections?.flatMap((section) => section.sheets) ?? [];
+  const attached = doorOfHardware(document.stencil, document.devices, sheets);
+  const hardware = doorHardware(document.stencil, document.devices, sheets);
   // Doors first on each floor, then the loose hardware; the Series order holds within each.
   const loose = (device: Device): number => (doorRoleOf(document.stencil, device) === "door" ? 0 : 1);
   return devices

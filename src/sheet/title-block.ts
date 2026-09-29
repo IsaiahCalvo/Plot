@@ -1,3 +1,4 @@
+import { fittedFontCss, type FitField } from "../document/title-block-fit.ts";
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import {
   titleBlockScaleLabel,
@@ -30,6 +31,12 @@ function field(name: string, options?: { readonly readOnly?: boolean }): string 
   return ` data-field="${name}"${readOnly}`;
 }
 
+/** Shrink to fit (critique 4, finding 3): the size the PDF prints the field at. */
+function fit(name: FitField, text: string): string {
+  const css = fittedFontCss(name, text);
+  return css ? ` style="${css}"` : "";
+}
+
 function revisionRows(sheet: Sheet): string {
   const rows = sheet.titleBlock.revisions.slice(0, 5);
   while (rows.length < 5) {
@@ -54,7 +61,7 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
         <div class="tb-meta">
           <div class="systems">
             <div class="lab">Systems Description</div>
-            <div class="val"${field("systemsDescription")}>${esc(tb.systemsDescription)}</div>
+            <div class="val"${field("systemsDescription")}${fit("systemsDescription", tb.systemsDescription)}>${esc(tb.systemsDescription)}</div>
           </div>
           <div class="meta-lower">
             <div class="meta-col">
@@ -81,11 +88,11 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
         </div>
         <div class="tb-project">
           <div class="proj-info">
-            <div class="proj-name"${field("projectName")}>${esc(tb.projectName)}</div>
-            <div class="proj-site"${field("site")}>${esc(tb.site)}</div>
-            <div class="proj-addr"${field("address")}>${esc(tb.address)}</div>
+            <div class="proj-name"${field("projectName")}${fit("projectName", tb.projectName)}>${esc(tb.projectName)}</div>
+            <div class="proj-site"${field("site")}${fit("site", tb.site)}>${esc(tb.site)}</div>
+            <div class="proj-addr"${field("address")}${fit("address", tb.address)}>${esc(tb.address)}</div>
           </div>
-          <div class="proj-title"${field("drawingTitle")}>${esc(tb.drawingTitle || sheet.name)}</div>
+          <div class="proj-title"${field("drawingTitle")}${fit("drawingTitle", tb.drawingTitle || sheet.name)}>${esc(tb.drawingTitle || sheet.name)}</div>
         </div>
         <div class="tb-blank"></div>
         <div class="tb-rev">

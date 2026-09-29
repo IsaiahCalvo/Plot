@@ -17,6 +17,22 @@ import { PX_PER_IN } from "./camera.ts";
 const START_PX = 4;
 const TOUCH_START_PX = 10;
 
+/**
+ * Critique 4, finding 4: on a phone a swipe that starts on a Device pans, as
+ * in Bluebeam for iPad and Apple Maps. A finger moves a Device only after Move
+ * from the long-press menu or the Device card arms it; the next drag on it
+ * moves it and the arming ends.
+ */
+let touchMoveIds: readonly string[] = [];
+
+export function armTouchMove(ids: readonly string[]): void {
+  touchMoveIds = [...ids];
+}
+
+export function isTouchMoveArmed(id: string | undefined): boolean {
+  return Boolean(id && touchMoveIds.includes(id));
+}
+
 export function bindDeviceDrag(input: {
   viewport: HTMLElement;
   selection: PlotSelection | null;
@@ -32,7 +48,15 @@ export function bindDeviceDrag(input: {
 
   const offsetIn = (event: PointerEvent): { dxIn: number; dyIn: number } => {
     const scale = PX_PER_IN * Math.max(input.zoom(), 0.01);
-    return { dxIn: (event.clientX - press!.x) / scale, dyIn: (event.clientY - press!.y) / scale };
+    let dx = event.clientX - press!.x;
+    let dy = event.clientY - press!.y;
+    // Critique 4: Shift, pressed at any time in the drag, holds the move to the
+    // axis it has travelled furthest along, as a Shape's move does.
+    if (event.shiftKey) {
+      if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
+      else dx = 0;
+    }
+    return { dxIn: dx / scale, dyIn: dy / scale };
   };
 
   const paint = (dxIn: number, dyIn: number): void => {
@@ -77,6 +101,9 @@ export function bindDeviceDrag(input: {
     press = null;
     if (!done.live) {
       return;
+    }
+    if (event.pointerType === "touch") {
+      touchMoveIds = [];
     }
     // The click that follows a drag would pick again; the release already did.
     window.addEventListener("click", swallowClick, { capture: true, once: true });
@@ -130,6 +157,16 @@ export function bindDeviceDrag(input: {
     const under = hit ? null : event.target instanceof Element && event.target.closest("[data-handle], [data-resize-handle], [data-text-shape]") ? null : devicesAt(event.clientX, event.clientY)[0];
     const id = hit?.dataset.deviceId ?? under;
     if (!id) {
+      return;
+    }
+    if (event.pointerType === "touch") {
+      if (!isTouchMoveArmed(id)) {
+        return;
+      }
+      press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, ids: [...touchMoveIds], live: false };
+      // The drag owns this finger: the desk must not pan under it.
+      event.stopPropagation();
+      attach();
       return;
     }
     const picked = input.selection ? selectedDeviceIds(input.selection) : [];

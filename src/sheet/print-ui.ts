@@ -1,5 +1,10 @@
 import type { PlotDocument, PatchingTableStyle, PrintScope } from "../document/model.ts";
 import { issuedSheets } from "../document/print.ts";
+import { titleBlockOverflows, type TitleOverflow } from "../document/title-block-fit.ts";
+import { createSlot } from "../shell/store.ts";
+
+/** main.ts fills this: close Issue, open that Sheet in Title block mode on the field. */
+export const showTitleField = createSlot<(sheetId: string, field: string) => void>("showTitleField");
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -17,6 +22,8 @@ export type PrintPrompt = {
   readonly footerIn: string;
   readonly error: string;
   readonly pageCount: number;
+  /** Title block fields that will not fit their box even shrunk (critique 4, finding 3). */
+  readonly overflows?: readonly TitleOverflow[];
 };
 
 export function printPromptFrom(document: PlotDocument): PrintPrompt {
@@ -34,7 +41,19 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     footerIn: String(style.footerIn),
     error: "",
     pageCount: count,
+    overflows: titleBlockOverflows(issuedSheets(document)),
   };
+}
+
+function overflowHtml(prompt: PrintPrompt): string {
+  const list = prompt.overflows ?? [];
+  if (list.length === 0) {
+    return "";
+  }
+  const rows = list
+    .map((item) => `<li><span>${escapeAttr(item.sheetNumber)} ${escapeAttr(item.label)} will print over the next box.</span> <button type="button" class="p-link" data-print-show="${escapeAttr(item.sheetId)}" data-print-field="${item.field}">Show me</button></li>`)
+    .join("");
+  return `<div class="print-warn" role="alert"><p class="p-group">Title block</p><ul>${rows}</ul></div>`;
 }
 
 export function styleFromPrompt(prompt: PrintPrompt): Partial<PatchingTableStyle> {
@@ -130,6 +149,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
               </span>
             </div>
           </div>
+          ${overflowHtml(prompt)}
           <details class="print-advanced p-disclosure" ${advancedOpen ? "open" : ""}>
             <summary>Advanced</summary>
             <div class="print-style"><p class="p-group">Patching table</p>${styleRows}</div>
@@ -187,6 +207,12 @@ export function bindPrintDialog(input: {
     input.onConfirm();
   });
   dialog.querySelectorAll("[data-print-cancel]").forEach((button) => button.addEventListener("click", () => input.onCancel()));
+  dialog.querySelectorAll<HTMLElement>("[data-print-show]").forEach((button) =>
+    button.addEventListener("click", () => {
+      input.onCancel();
+      showTitleField.peek()?.(button.dataset.printShow ?? "", button.dataset.printField ?? "");
+    }),
+  );
   const box = dialog.querySelector<HTMLElement>(".dialog");
   if (box && !box.contains(document.activeElement)) {
     box.focus({ preventScroll: true });

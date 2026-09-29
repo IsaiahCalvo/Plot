@@ -95,6 +95,57 @@ function onInput(event: Event): void {
   }
 }
 
+/**
+ * Critique 4, finding 9: keys typed within about 40 ms of Enter went to the
+ * command line, because the new note's field did not exist yet and the old one
+ * had been repainted away. From Enter until the new field has focus, every
+ * key is held here and typed into the new note, in order, Enter included.
+ */
+let held: string[] | null = null;
+
+function onEarlyKey(event: KeyboardEvent): void {
+  if (!held || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) {
+    return;
+  }
+  if (event.key.length !== 1 && event.key !== "Enter" && event.key !== "Backspace") {
+    return;
+  }
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  held.push(event.key);
+}
+
+async function addThenDrain(actions: NotesListActions): Promise<void> {
+  held = [];
+  let id = await actions.add();
+  if (id) {
+    focusNoteRow(id);
+  }
+  while (held.length > 0 && id) {
+    const field = fieldFor(id);
+    const key = held.shift()!;
+    if (!field) {
+      break;
+    }
+    if (key === "Enter") {
+      if (field.value.trim() === "") {
+        continue;
+      }
+      id = await actions.add();
+      if (id) {
+        focusNoteRow(id);
+      }
+      continue;
+    }
+    field.value = key === "Backspace" ? field.value.slice(0, -1) : field.value + key;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  held = null;
+  if (id) {
+    focusNoteRow(id);
+  }
+}
+
 function step(from: string, by: 1 | -1): void {
   const ids = rowIds();
   const next = ids[ids.indexOf(from) + by];
@@ -127,10 +178,7 @@ async function onKeyDown(event: KeyboardEvent): Promise<void> {
     if (value.trim() === "") {
       return;
     }
-    const created = await actions.add();
-    if (created) {
-      focusNoteRow(created);
-    }
+    await addThenDrain(actions);
     return;
   }
   if (event.key === "Backspace" && value === "" && rowIds().length > 1) {
@@ -165,6 +213,12 @@ export function fitNoteRows(root: ParentNode = document): void {
 }
 
 let installed = false;
+
+// Registered at import, ahead of the desk's and the command line's key
+// listeners, so a held key never reaches them.
+if (typeof window !== "undefined") {
+  window.addEventListener("keydown", onEarlyKey, true);
+}
 
 export function installNotesList(): void {
   if (installed || typeof document === "undefined") {

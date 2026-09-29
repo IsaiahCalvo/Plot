@@ -98,6 +98,10 @@
   line-height: 1.35;
 }
 
+.pp .pp-note.is-warn {
+  color: var(--warn);
+}
+
 /* Rayon's mode toggles: glyphs, 26 px square. */
 #app .annot-stack .seg-item.is-glyph {
   justify-content: center;

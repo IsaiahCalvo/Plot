@@ -24,6 +24,37 @@
   opacity: 0.6;
 }
 
+/* Viewport mode says its rule in the bar: zoom here is a look-around. */
+.edit-crumbs-note {
+  margin-left: 6px;
+  overflow: hidden;
+  opacity: 0.75;
+  text-overflow: ellipsis;
+}
+
+/* Move plan (src/sheet/move-plan.ts): the carry-along choice sits in the bar. */
+.edit-crumbs-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.edit-crumbs-check input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #fff;
+}
+
+.is-moving-plan [data-viewport],
+.is-moving-plan [data-viewport] * {
+  cursor: move !important;
+}
+
 .edit-crumbs .grow {
   flex: 1 1 auto;
 }
@@ -83,6 +114,10 @@
 
 .is-phone .edit-crumbs {
   width: min(358px, 100%);
+}
+
+.is-phone .edit-crumbs-note {
+  display: none;
 }
 
 /* About Plot (src/shell/about.ts): the licence credits, from the main menu. */

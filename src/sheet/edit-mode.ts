@@ -3,6 +3,7 @@ import { PX_PER_IN } from "./camera.ts";
 import { VIEWPORT_RADIUS_IN } from "../document/viewport-frame.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN } from "./title-block-layout.ts";
 import { leaveTitleBlockMode } from "./title-block-fields.ts";
+import { isMovingPlan, movePlanBarHtml } from "./move-plan.ts";
 
 /**
  * Rayon's edit mode, measured in docs/research/rayon-live-study.md: while he
@@ -31,9 +32,16 @@ export function editBarHtml(focus: DeskFocus | undefined): string {
   if (!focus || focus === "sheet") {
     return "";
   }
+  if (focus === "viewport" && isMovingPlan()) {
+    return movePlanBarHtml();
+  }
+  // Critique 4, finding 2: what shows after Done is what prints. Zoom and
+  // scroll in here are a look-around that Done, Esc or a click outside undoes.
+  const note = focus === "viewport" ? `<span class="edit-crumbs-note">Zoom here only looks. Done shows what prints.</span>` : "";
   return `<div class="edit-crumbs" data-edit-crumbs="${focus}" role="status">
       <span class="edit-crumbs-lead">Editing</span>
       <span class="edit-crumbs-name">${WORD[focus]}</span>
+      ${note}
       <span class="grow"></span>
       <button type="button" class="edit-crumbs-done" data-edit-done>Done</button>
     </div>`;

@@ -14,6 +14,7 @@ import { PX, TB_CSS, block, blockHeight, type TbRect, type TbText } from "./prin
 
 export type { TbRect, TbText };
 import { layoutBrand, layoutRevision } from "./print-title-block-parts.ts";
+import { fittedStyle } from "./title-block-fit.ts";
 
 /**
  * The title block as the screen lays it out, in strip inches: x runs along the
@@ -57,7 +58,7 @@ function layoutMeta(values: TitleBlockPrintValues, rules: TbRect[], texts: TbTex
   const sysBox = { x: PX + pad.x, w: metaW - 2 * pad.x };
   const labTop = PX + pad.top;
   const labH = block(texts, "Systems Description", TB_CSS.lab, sysBox, labTop, "center");
-  block(texts, values.systemsDescription, TB_CSS.systemsVal, sysBox, labTop + labH + TB_CSS.systemsGap, "center");
+  block(texts, values.systemsDescription, fittedStyle("systemsDescription", values.systemsDescription), sysBox, labTop + labH + TB_CSS.systemsGap, "center");
 
   const lowerTop = PX + SYSTEMS_HEIGHT_IN;
   const colW = metaW / 2;
@@ -93,19 +94,19 @@ function layoutProject(values: TitleBlockPrintValues, rules: TbRect[], texts: Tb
   const box = { x: x0 + pad.x, w: innerW - 2 * pad.x };
   const gap = TB_CSS.projGap;
   const heights = [
-    blockHeight(values.projectName, TB_CSS.projName, box.w),
-    blockHeight(values.site, TB_CSS.projSite, box.w),
-    blockHeight(values.address, TB_CSS.projAddr, box.w),
+    blockHeight(values.projectName, fittedStyle("projectName", values.projectName), box.w),
+    blockHeight(values.site, fittedStyle("site", values.site), box.w),
+    blockHeight(values.address, fittedStyle("address", values.address), box.w),
   ];
   const total = heights.reduce((sum, h) => sum + h, 0) + 2 * gap;
   const content = titleTop - PX - pad.top - pad.bottom;
   let y = PX + pad.top + (content - total) / 2;
-  y += block(texts, values.projectName, TB_CSS.projName, box, y, "left") + gap;
-  y += block(texts, values.site, TB_CSS.projSite, box, y, "left") + gap;
-  block(texts, values.address, TB_CSS.projAddr, box, y, "left");
+  y += block(texts, values.projectName, fittedStyle("projectName", values.projectName), box, y, "left") + gap;
+  y += block(texts, values.site, fittedStyle("site", values.site), box, y, "left") + gap;
+  block(texts, values.address, fittedStyle("address", values.address), box, y, "left");
 
   const tp = TB_CSS.titlePad;
-  block(texts, values.drawingTitle, TB_CSS.title, { x: x0 + tp.x, w: innerW - 2 * tp.x }, titleTop + PX + tp.top, "left");
+  block(texts, values.drawingTitle, fittedStyle("drawingTitle", values.drawingTitle), { x: x0 + tp.x, w: innerW - 2 * tp.x }, titleTop + PX + tp.top, "left");
 }
 
 export function titleBlockPrintLayout(values: TitleBlockPrintValues): TitleBlockPrintLayout {

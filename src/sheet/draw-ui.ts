@@ -438,13 +438,13 @@ export function drawHint(tool: DeskTool, pending: number): string {
     return pending ? "Cloud · Click the opposite corner · Esc cancels" : "Cloud · Click two corners for a revision cloud";
   }
   if (tool === "text") {
-    return pending ? "Text · Click the opposite corner · Esc cancels" : "Text · Click two corners, then type · Not a Note";
+    return pending ? "Text · Type now, or click the opposite corner for a width · Esc cancels" : "Text · Click, then type · Not a Note";
   }
   if (tool === "callout") {
     return pending === 1
       ? "Callout · Click the first corner of the text · Esc cancels"
       : pending === 2
-        ? "Callout · Click the other corner, then type · Esc cancels"
+        ? "Callout · Type now, or click the other corner · Esc cancels"
         : "Callout · Tip, then the text box · Not a Note";
   }
   if (tool === "view") {

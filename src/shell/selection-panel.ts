@@ -6,7 +6,8 @@ import { allSheets, drawingSizeLabel, titleBlockScaleLabel } from "../document/s
 import { selectionItems } from "../document/select.ts";
 import { deviceField, isIpDevice, type Device } from "../document/device.ts";
 import { defaultStroke, geomBox, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
-import { selection } from "./contracts.ts";
+import { deskFocus, selection } from "./contracts.ts";
+import { titleBlockPanelEdit, titleBlockPanelHtml } from "./title-block-panel.ts";
 import { readFieldLength } from "../document/field-math.ts";
 import { sheetScale } from "../document/wall-scene.ts";
 import { icon } from "./icons.ts";
@@ -87,7 +88,8 @@ function input(spec: InputSpec): string {
   const ro = canEdit() ? "" : "readonly";
   const mode = spec.numeric ? `inputmode="decimal"` : "";
   const unit = spec.unit ? `<span class="pp-unit">${esc(spec.unit)}</span>` : "";
-  return `<label class="pp-input ${spec.unit ? "has-unit" : ""}"><input type="text" ${mode} ${ro} spellcheck="false" autocomplete="off" data-pp-edit="${esc(spec.edit)}" ${spec.data ?? ""} value="${esc(spec.value)}" data-pp-was="${esc(spec.value)}" aria-label="${esc(spec.label)}" placeholder="${esc(spec.placeholder ?? "")}" />${unit}</label>`;
+  const whole = !spec.numeric && spec.value.length > 24 ? `title="${esc(spec.value)}"` : "";
+  return `<label class="pp-input ${spec.unit ? "has-unit" : ""}"><input type="text" ${mode} ${ro} ${whole} spellcheck="false" autocomplete="off" data-pp-edit="${esc(spec.edit)}" ${spec.data ?? ""} value="${esc(spec.value)}" data-pp-was="${esc(spec.value)}" aria-label="${esc(spec.label)}" placeholder="${esc(spec.placeholder ?? "")}" />${unit}</label>`;
 }
 
 function pair(a: InputSpec, b: InputSpec): string {
@@ -614,6 +616,8 @@ function actionFor(field: HTMLInputElement): Edit | string | null {
       const name = field.value.trim();
       return name ? { action: { type: "renameProject", name }, done: "Project renamed" } : "A Project needs a name";
     }
+    case "tb-field":
+      return titleBlockPanelEdit(field);
     case "sheet-name": {
       const name = field.value.trim();
       const id = field.dataset.sheetId ?? "";
@@ -722,7 +726,8 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
     ${row("Scale", scale)}
     ${underlay ? "" : row("Underlay", stat("None", "Place floor plan puts a PDF or a picture here"))}`;
   const duplicate = `<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-duplicate-sheet]" title="Copy this Sheet onto a new floor">${icon("copy", 14)}Duplicate sheet</button></div>`;
-  return `${project}${section("sheet", "Sheet", sheetRows)}${underlaySectionHtml(sheet)}${duplicate}`;
+  const titleBlock = deskFocus.get() === "titleBlock" ? titleBlockPanelHtml(sheet) : "";
+  return `${titleBlock}${project}${section("sheet", "Sheet", sheetRows)}${underlaySectionHtml(sheet)}${duplicate}`;
 }
 
 function noteBody(sheet: Sheet): string {

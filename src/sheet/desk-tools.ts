@@ -81,6 +81,7 @@ import { viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { viewportInchesFromClient } from "./desk.ts";
 import { bindEditCommand } from "./edit-pointer.ts";
 import { editShapeTextInPlace, isEditingText, openTextEditor } from "./text-edit.ts";
+import { textTypeStart } from "./text-type-start.ts";
 import { createDoubleTapTracker, DOUBLE_TAP_MAX_DELAY_MS, DOUBLE_TAP_MOUSE_SLOP_PX, DOUBLE_TAP_TOUCH_SLOP_PX, type DoubleTapTracker } from "./double-tap.ts";
 
 /** The last press that placed a point, to read a double-click that finishes a Polyline. */
@@ -264,6 +265,19 @@ export function bindUnderlay(input: {
           stroke: input.stroke ?? defaultStroke(),
         });
       }
+    }
+    refreshDraw();
+  };
+
+  // One click, then type (critique 4, finding 10): text-type-start.ts opens the editor.
+  textTypeStart.open = (commit, first) => {
+    if (commit.type !== "drawText" && commit.type !== "drawCallout") return;
+    askShapeTextIn(commit, (text) => input.onDraw?.({ ...commit, text }));
+    const field = document.querySelector<HTMLTextAreaElement>("[data-text-editor] textarea");
+    if (field) {
+      field.value = first;
+      field.setSelectionRange(first.length, first.length);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
     }
     refreshDraw();
   };
@@ -700,35 +714,10 @@ export function bindUnderlay(input: {
       repaintCalibrateForm(calibrateForm);
       return;
     }
-    if (!input.sheet.viewport.underlay) {
-      return;
-    }
-    if (isLayerLocked(input.sheet.layerStates, input.sheet.viewport.underlay.layerId)) {
-      return;
-    }
-    if (!(event.target instanceof Element) || !event.target.closest("[data-underlay]")) {
-      return;
-    }
-    // A finger on the plan pans it, as in Survey. Nudging the Underlay by touch
-    // moved the architect's drawing every time he tried to look around.
-    if (isTouchPress(event)) {
-      return;
-    }
-    const graphic = placed();
-    if (!graphic) {
-      return;
-    }
-    nudging = true;
-    startX = event.clientX;
-    startY = event.clientY;
-    originX = input.sheet.viewport.underlay.placement.xIn;
-    originY = input.sheet.viewport.underlay.placement.yIn;
-    liveX = originX;
-    liveY = originY;
-    graphic.classList.add("is-nudging");
-    viewport.setPointerCapture(event.pointerId);
-    event.preventDefault();
-    event.stopPropagation();
+    // A drag on the plan is a window or crossing pick (bindShapeEditing), in
+    // Viewport mode as everywhere else (critique 4, finding 1). Moving the
+    // Underlay is its own act, Move plan (src/sheet/move-plan.ts), and it
+    // carries the Devices and Shapes with it.
   });
 
   viewport.addEventListener("pointermove", (event) => {
@@ -1269,6 +1258,12 @@ export function bindShapeEditing(input: {
       const a = spec.points[ghost]!;
       const b = spec.points[(ghost + 1) % spec.points.length]!;
       const mid = { xIn: (a.xIn + b.xIn) / 2, yIn: (a.yIn + b.yIn) / 2 };
+      if ((shape.geom.kind === "line" || shape.geom.kind === "arrow") && !event.altKey) {
+        // Critique 4, finding 14: a drag on a picked Line's middle bent it.
+        // AutoCAD's midpoint grip and Rayon move the Line; Alt on the midpoint
+        // diamond bends it.
+        return false;
+      }
       if (shape.geom.kind === "line" || shape.geom.kind === "arrow") {
         // draw.io's virtual bend: the vertex appears when the drag starts, so a
         // click on a Line's middle changes nothing and writes no undo step.
@@ -1690,6 +1685,8 @@ export function bindShapeEditing(input: {
       }
     }
     const handle = target?.closest("[data-handle]");
+    /** A Line's midpoint ghost pressed without Alt: the press is on the Line's body. */
+    let ghostBody: string | null = null;
     if (handle instanceof Element) {
       const id = handle.getAttribute("data-handle-shape");
       const which = handle.getAttribute("data-handle") as HandleId | null;
@@ -1698,7 +1695,10 @@ export function bindShapeEditing(input: {
         event.stopPropagation();
         return;
       }
-      const shape = id ? shapeOf(id) : null;
+      if (id && which && gripIndex(which, "m") !== null) {
+        ghostBody = id;
+      }
+      const shape = id && !ghostBody ? shapeOf(id) : null;
       // A press inside the body is a move even when the rotate handle is over it.
       // `grabForPress` owns that rule and says why.
       const grab = shape ? grabForPress({ handle: which, box: shapeBox(shape), point }) : "handle";
@@ -1723,7 +1723,7 @@ export function bindShapeEditing(input: {
     const textBody = devicesAt(event.clientX, event.clientY).length > 0 ? null : target?.closest("[data-text-shape]");
     const textId = textBody ? textBody.getAttribute("data-text-shape") : null;
     const bodyId =
-      (body instanceof Element ? body.getAttribute("data-shape-id") : null) ?? textId ?? (owned ? null : interiorPick(point));
+      ghostBody ?? (body instanceof Element ? body.getAttribute("data-shape-id") : null) ?? textId ?? (owned ? null : interiorPick(point));
     if (bodyId) {
       const shape = shapeOf(bodyId);
       const already = selected().some((item) => item.kind === "shape" && item.id === bodyId);
@@ -1777,10 +1777,9 @@ export function bindShapeEditing(input: {
     if (target?.closest("[data-device-id], [data-marker-id], [data-viewport-empty], .viewport-tools, .sheet-tools, .notes-frame") || devicesAt(event.clientX, event.clientY).length > 0) {
       return;
     }
-    // The Underlay is the paper under the work: a drag on it still nudges it
-    // (bindUnderlay), but a click on it is a click on empty paper and clears the
-    // pick, as it does in Survey and Rayon. It used to keep the Shape picked.
-    const onUnderlay = Boolean(target?.closest("[data-underlay]"));
+    // The Underlay is the paper under the work: a click on it clears the pick
+    // and a drag on it is a window or crossing pick, in Viewport mode too
+    // (critique 4, finding 1). Only Move plan moves it.
     // The second click of a double-click is how he enters Viewport mode. A
     // marquee here would eat that gesture.
     if (pressCount(event) >= 2) {
@@ -1789,7 +1788,7 @@ export function bindShapeEditing(input: {
     pickVertex(null);
     // A finger on bare paper pans (Survey); the marquee is the mouse's. A tap
     // that does not travel still clears the pick, as a click does.
-    const tap = event.pointerType === "touch" || onUnderlay ? { x: event.clientX, y: event.clientY } : undefined;
+    const tap = event.pointerType === "touch" ? { x: event.clientX, y: event.clientY } : undefined;
     drag = { kind: "marquee", start: point, live: false, shiftKey: event.shiftKey, altKey: event.altKey, tap };
     pointerId = event.pointerId;
     attach();
