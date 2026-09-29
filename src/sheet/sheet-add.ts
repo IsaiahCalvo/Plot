@@ -1,0 +1,90 @@
+import { nextSheetId, SECTION_LETTERS, type SectionLetter } from "../document/model.ts";
+import { drawingNumber } from "../document/sheet.ts";
+import { addSheetAt, esc, nextFloor, sheetHost } from "./sheet-manage.ts";
+
+/**
+ * The Sheets panel's `+`: a small card that asks the three things a new Sheet
+ * needs, each already filled in. Section (any letter, B by default or the one
+ * he is on), the floor in the building (one above the highest there), and a
+ * title (blank takes "Sheet B04"). Enter adds it and opens it.
+ */
+let closeOpen: (() => void) | null = null;
+
+/** Esc's first job while the card is up; true when it closed it. */
+export function closeAddSheet(): boolean {
+  if (!closeOpen) return false;
+  closeOpen();
+  return true;
+}
+
+export function openAddSheet(anchor: HTMLElement): void {
+  document.querySelector("[data-add-sheet-card]")?.remove();
+  const host = sheetHost.peek();
+  const doc = host?.document();
+  if (!host || !doc) return;
+  const current = host.current();
+  const on = current ? doc.sections.find((section) => section.sheets.some((sheet) => sheet.id === current))?.letter : undefined;
+  const start: SectionLetter = on && on !== "D" ? on : "B";
+  const options = SECTION_LETTERS.map((letter) => {
+    const title = doc.sections.find((item) => item.letter === letter)?.title ?? "";
+    return `<option value="${letter}" ${letter === start ? "selected" : ""}>${letter}${title ? ` · ${esc(title)}` : ""}</option>`;
+  }).join("");
+  const card = document.createElement("form");
+  card.className = "popover sheet-add";
+  card.dataset.addSheetCard = "";
+  card.setAttribute("aria-label", "Add a Sheet");
+  card.innerHTML = `
+    <p class="popover-head">Add a Sheet</p>
+    <label class="menu-field"><span>Section</span><select data-add-section aria-label="Section">${options}</select></label>
+    <label class="menu-field"><span>Floor in the building</span><input data-add-floor type="number" min="1" step="1" inputmode="numeric" value="${nextFloor(doc, start)}" /></label>
+    <label class="menu-field"><span>Title</span><input data-add-name type="text" maxlength="120" placeholder="Sheet ${esc(drawingNumber(nextSheetId(doc, start)))}" /></label>
+    <p class="sheet-add-error" data-add-error role="alert" hidden></p>
+    <div class="sheet-add-actions"><button type="button" class="secondary" data-add-cancel>Cancel</button><button type="submit" class="btn-primary">Add Sheet</button></div>`;
+  document.body.append(card);
+  const box = anchor.getBoundingClientRect();
+  const left = Math.max(8, Math.min(box.left, window.innerWidth - card.offsetWidth - 8));
+  card.style.left = `${Math.round(left)}px`;
+  card.style.top = `${Math.round(Math.min(box.bottom + 6, window.innerHeight - card.offsetHeight - 8))}px`;
+  const section = card.querySelector<HTMLSelectElement>("[data-add-section]")!;
+  const floor = card.querySelector<HTMLInputElement>("[data-add-floor]")!;
+  const name = card.querySelector<HTMLInputElement>("[data-add-name]")!;
+  const error = card.querySelector<HTMLElement>("[data-add-error]")!;
+  section.addEventListener("change", () => {
+    const letter = section.value as SectionLetter;
+    floor.value = String(nextFloor(doc, letter));
+    name.placeholder = `Sheet ${drawingNumber(nextSheetId(doc, letter))}`;
+  });
+  const away = (event: Event): void => {
+    if (event.target instanceof Node && (card.contains(event.target) || anchor.contains(event.target))) return;
+    close();
+  };
+  const close = (): void => {
+    card.remove();
+    closeOpen = null;
+    window.removeEventListener("pointerdown", away, true);
+  };
+  closeOpen = close;
+  window.addEventListener("pointerdown", away, true);
+  card.addEventListener("keydown", (event) => {
+    event.stopPropagation();
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close();
+      anchor.focus({ preventScroll: true });
+    }
+  });
+  card.querySelector("[data-add-cancel]")?.addEventListener("click", close);
+  card.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const value = Number(floor.value);
+    if (!Number.isInteger(value) || value < 1) {
+      error.textContent = "Floor is a whole number, 1 or more.";
+      error.hidden = false;
+      floor.focus();
+      return;
+    }
+    close();
+    addSheetAt(section.value as SectionLetter, value, undefined, name.value.trim() || undefined);
+  });
+  name.focus();
+}

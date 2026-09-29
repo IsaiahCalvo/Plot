@@ -44,10 +44,10 @@ export function renderSheetTabStripHtml(input: {
         .map((sheet) => {
           const current = sheet.id === input.selectedSheetId;
           const title = sheet.titleBlock.drawingTitle || sheet.name || sheet.id;
-          return `<button type="button" class="sheet-tab" role="tab" data-open-sheet="${escapeAttr(sheet.id)}" data-sheet-tab="${escapeAttr(sheet.id)}" aria-selected="${current}" aria-current="${current}" data-tip="${escapeAttr(title)}" data-tip-key="${escapeAttr(drawingNumber(sheet.id))}" data-tip-side="bottom">${escapeAttr(drawingNumber(sheet.id))}</button>`;
+          return `<button type="button" class="sheet-tab" role="tab" data-open-sheet="${escapeAttr(sheet.id)}" data-sheet-tab="${escapeAttr(sheet.id)}" data-patching="${sheet.kind === "schedule" && sheet.id.startsWith("PS")}" aria-selected="${current}" aria-current="${current}" data-tip="${escapeAttr(title)}" data-tip-key="${escapeAttr(drawingNumber(sheet.id))}" data-tip-side="bottom">${escapeAttr(drawingNumber(sheet.id))}</button>`;
         })
         .join("");
-      return `<span class="tab-section"><span class="tab-section-letter">${escapeAttr(section.letter)}</span>${tabs}</span>`;
+      return `<span class="tab-section" data-section="${escapeAttr(section.letter)}"><span class="tab-section-letter">${escapeAttr(section.letter)}</span>${tabs}</span>`;
     })
     .join("");
   const addLetter = input.document.sections.find((section) => section.letter === "B" && section.title.length > 0)

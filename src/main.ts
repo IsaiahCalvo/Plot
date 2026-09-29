@@ -113,6 +113,11 @@ import { bindCanvasMenu } from "./sheet/context-menu-bind.ts";
 import { bindMinimap } from "./sheet/minimap.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
 import { installDockFit } from "./shell/dock-fit.ts";
+import { installSheetManage } from "./sheet/sheet-bind.ts";
+import { sheetHost } from "./sheet/sheet-manage.ts";
+import { sheetIdAfter } from "./document/sheet-actions.ts";
+import { bindHistoryPanel, historyJump } from "./sheet/history-panel.ts";
+import { bindMarkupsPanel } from "./sheet/markups-panel.ts";
 import { editShapeTextInPlace, provideShapeTextEditing, reattachTextEditor } from "./sheet/text-edit.ts";
 import {
   bindPrintDialog,
@@ -3538,6 +3543,7 @@ async function undoStep(): Promise<void> {
   if (!step || !state.document) {
     return;
   }
+  state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
   state.document = carrySelection(state.document, keepScheduleOpen(step.document, state.document));
   resetDrawSession();
   syncSelectedSheet();
@@ -3553,6 +3559,7 @@ async function redoStep(): Promise<void> {
   if (!step || !state.document) {
     return;
   }
+  state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
   state.document = carrySelection(state.document, keepScheduleOpen(step.document, state.document));
   resetDrawSession();
   syncSelectedSheet();
@@ -4365,6 +4372,96 @@ document.addEventListener("dblclick", (event) => {
     renameSheetTab(tab.dataset.sheetTab ?? null);
   }
 });
+
+/** The Sheet he was on, found again after a step that renumbered it. */
+function followSheet(before: PlotDocument, after: PlotDocument, id: string | null): string | null {
+  return id ? (sheetIdAfter(before, after, id) ?? id) : id;
+}
+
+/**
+ * The Sheet edits (add, delete, move, rename, floor) from the Sheets panel,
+ * the tabs and their menu: all the actions as one undo step, the desk kept on
+ * the Sheet it was on (or `open`) through any renumbering, or on its
+ * neighbour when that Sheet is gone.
+ */
+function runSheetEdit(actions: readonly PlotAction[], label: string, done: string, open?: string | null): boolean {
+  if (!state.document || state.busy) return false;
+  closeFieldSession();
+  const before = state.document;
+  let follow = open ?? state.selectedSheetId;
+  let next = before;
+  try {
+    for (const action of actions) {
+      const after = applyAction({ document: next, action });
+      // A Sheet this step made (not in `next` yet) is found by its id; any other is followed.
+      if (follow) follow = findSheet(next, follow) ? sheetIdAfter(next, after, follow) : findSheet(after, follow) ? follow : null;
+      next = after;
+    }
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not change the Sheets", "error");
+    render();
+    return false;
+  }
+  if (next === before) return true;
+  history.checkpoint({ document: next, label });
+  if (!follow && state.selectedSheetId) {
+    const at = allSheets(before).findIndex((sheet) => sheet.id === state.selectedSheetId);
+    const left = allSheets(next);
+    follow = left[Math.min(Math.max(at, 0), left.length - 1)]?.id ?? null;
+  }
+  // A pick on another Sheet does not follow him to this one.
+  const picked = selectionSheetId(next.selection);
+  state.document = picked && picked !== follow ? applyAction({ document: next, action: { type: "clearSelection" } }) : next;
+  state.selectedSheetId = follow;
+  state.focus = "sheet";
+  syncSelectedSheet();
+  syncSelectedDevice();
+  writeSession();
+  void persistOpen("Saved");
+  setStatus(done);
+  render();
+  return true;
+}
+
+/** The History panel's click: go several steps back or forward, saved once. */
+async function jumpHistory(offset: number): Promise<void> {
+  closeFieldSession();
+  if (!state.document || offset === 0) return;
+  let step: ReturnType<typeof history.undo> = null;
+  for (let n = 0; n < Math.abs(offset); n += 1) {
+    const next = offset < 0 ? history.undo() : history.redo();
+    if (!next) break;
+    step = next;
+  }
+  if (!step || !state.document) return;
+  state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
+  state.document = carrySelection(state.document, keepScheduleOpen(step.document, state.document));
+  resetDrawSession();
+  syncSelectedSheet();
+  syncSelectedDevice();
+  render();
+  await persistOpen(offset < 0 ? `Undo ${Math.abs(offset)} step${offset === -1 ? "" : "s"}` : `Redo ${offset} step${offset === 1 ? "" : "s"}`);
+  render();
+}
+
+sheetHost.provide({
+  document: () => state.document,
+  current: () => state.selectedSheetId,
+  run: runSheetEdit,
+  open: (id) => openSheet(id),
+  duplicate: () => {
+    closeChromeMenus();
+    openDuplicatePrompt();
+  },
+  say: (text, tone) => {
+    setStatus(text, tone === "error" ? "error" : "ok");
+    render();
+  },
+});
+historyJump.provide((offset) => void jumpHistory(offset));
+installSheetManage();
+bindHistoryPanel();
+bindMarkupsPanel();
 
 provideSlots();
 bindGlobalKeys();

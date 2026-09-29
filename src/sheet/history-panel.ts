@@ -1,0 +1,80 @@
+import type { HistoryEntry } from "../document/history.ts";
+import { historyFacts } from "../shell/contracts.ts";
+import { icon } from "../shell/icons.ts";
+import { tipAttrs } from "../shell/tooltip.ts";
+import { createSlot } from "../shell/store.ts";
+
+/**
+ * The History panel, Photoshop's History and Bluebeam's undo list: every
+ * step he can take back, by name and time, oldest first. The current step is
+ * marked; the steps he undid stay below it, greyed, until he does something
+ * new. Clicking a row goes to that step in one move (and saves once);
+ * clicking a greyed row goes forward to it. Undo and Redo sit in the head.
+ */
+
+/** `main.ts` provides this: go `offset` steps back (negative) or forward. */
+export const historyJump = createSlot<(offset: number) => void>("historyJump");
+
+function esc(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+export function clockTime(at: number | null): string {
+  if (at === null) return "";
+  return new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+export function historyHeadHtml(): string {
+  const facts = historyFacts.peek();
+  const undo = facts?.canUndo() ?? false;
+  const redo = facts?.canRedo() ?? false;
+  const undoWhy = undo ? `Undo ${facts?.undoLabel() ?? ""}` : "Nothing to undo";
+  const redoWhy = redo ? `Redo ${facts?.redoLabel() ?? ""}` : "Nothing to redo";
+  return `<button type="button" class="icon-btn" data-history="undo" ${undo ? "" : "disabled"} ${tipAttrs(undoWhy, "Ctrl Z")}>${icon("undo")}</button>
+    <button type="button" class="icon-btn" data-history="redo" ${redo ? "" : "disabled"} ${tipAttrs(redoWhy, "Ctrl Y")}>${icon("redo")}</button>`;
+}
+
+export function renderHistoryListHtml(entries: readonly HistoryEntry[] = historyFacts.peek()?.timeline() ?? []): string {
+  if (entries.length === 0) {
+    return `<p class="hl-empty">Open a Project to see its steps.</p>`;
+  }
+  const rows = entries
+    .map((entry, index) => {
+      const state = entry.offset === 0 ? "current" : entry.offset > 0 ? "undone" : "done";
+      const label = index === 0 && entry.offset <= 0 && entry.label === "Open" ? "Opened" : entry.label;
+      const why = entry.offset === 0 ? "Where you are now" : entry.offset < 0 ? `Go back ${-entry.offset} step${entry.offset === -1 ? "" : "s"}` : `Redo ${entry.offset} step${entry.offset === 1 ? "" : "s"}`;
+      return `<li><button type="button" class="hl-row is-${state}" data-history-step="${entry.offset}" aria-current="${entry.offset === 0 ? "step" : "false"}" title="${esc(why)}">
+        <span class="hl-dot" aria-hidden="true"></span>
+        <span class="hl-label">${esc(label)}</span>
+        <span class="hl-time num">${esc(clockTime(entry.at))}</span>
+      </button></li>`;
+    })
+    .join("");
+  const past = entries.filter((entry) => entry.offset < 0).length;
+  const future = entries.filter((entry) => entry.offset > 0).length;
+  const count = `${past} step${past === 1 ? "" : "s"} to undo${future ? `, ${future} to redo` : ""}`;
+  return `<div class="hl" data-history-list><p class="hl-count">${count}</p><ol class="hl-steps">${rows}</ol></div>`;
+}
+
+let bound = false;
+
+export function bindHistoryPanel(): void {
+  if (bound) return;
+  bound = true;
+  document.addEventListener("click", (event) => {
+    const row = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-history-step]") : null;
+    if (!row) return;
+    const offset = Number(row.dataset.historyStep);
+    if (Number.isFinite(offset) && offset !== 0) historyJump.peek()?.(offset);
+  });
+}
+
+/** After a repaint, keep the current step in view, as Photoshop's list does. */
+export function revealCurrentStep(): void {
+  const current = document.querySelector<HTMLElement>(".hl-row[aria-current='step']");
+  const list = current?.closest<HTMLElement>(".pane-body");
+  if (!current || !list || list.closest("[hidden]")) return;
+  const box = current.getBoundingClientRect();
+  const view = list.getBoundingClientRect();
+  if (box.bottom > view.bottom || box.top < view.top) current.scrollIntoView({ block: "nearest" });
+}
