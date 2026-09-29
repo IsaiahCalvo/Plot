@@ -6,7 +6,12 @@ import { setChromeState } from "../shell/chrome-state.ts";
 import { currentItems, editDesk } from "./edit-command.ts";
 import { copySelection, cutSelection, duplicateSelection, notePointer, pasteClip, pointerAt, zoomToSelection } from "./edit-clipboard.ts";
 import { itemAt } from "./edit-pick.ts";
-import { rowsFor, rowsHtml, type Row } from "./context-menu.ts";
+import { rowsFor, rowsHtml, type Row, type VertexAt } from "./context-menu.ts";
+import { nearestSide, vertexSpec } from "../document/vertex-edit.ts";
+import { topShapeUnderPointer } from "./hit.ts";
+import { pickVertex } from "./grip-state.ts";
+import type { Point } from "../document/geom.ts";
+import type { PickItem } from "../document/model.ts";
 import { toggleMinimap } from "./minimap.ts";
 import { floatBeside } from "../shell/float.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
@@ -75,8 +80,44 @@ function show(event: MouseEvent): void {
   }
   const pick = fresh ? [hit] : picked;
   const device = hit?.kind === "device" ? hit.id : null;
+  const vertex = vertexUnder(event, at, fresh ? null : hit);
   // A pick changes the rows, so build them once the pick above has landed.
-  queueMicrotask(() => openMenuAt(event.clientX + 2, event.clientY, rowsFor(at, device, pick), event.button === 2));
+  queueMicrotask(() => openMenuAt(event.clientX + 2, event.clientY, rowsFor(at, device, pick, vertex), event.button === 2));
+}
+
+/**
+ * What of a picked Shape's outline the right-click is on: a point grip, a
+ * side's ghost grip, or the stroke of a side. Grips show only on a Shape that
+ * is already picked, as in draw.io; a first right-click picks the Shape.
+ */
+function vertexUnder(event: MouseEvent, at: Point, hit: PickItem | null): VertexAt | null {
+  const d = editDesk();
+  if (!d) return null;
+  const grip = event.target instanceof Element ? event.target.closest<SVGElement>("[data-handle][data-handle-shape]") : null;
+  const gripShape = grip?.getAttribute("data-handle-shape") ?? null;
+  const shapeId = gripShape ?? (hit?.kind === "shape" ? hit.id : null);
+  const shape = shapeId ? d.sheet.shapes.find((s) => s.id === shapeId) : undefined;
+  const spec = shape ? vertexSpec(shape.geom) : null;
+  if (!shape || !spec) return null;
+  const which = grip?.getAttribute("data-handle") ?? "";
+  const index = /^v(\d+)$/.exec(which);
+  if (index && spec.points[Number(index[1])]) {
+    // The point he right-clicked is the picked one, so Del after the menu takes it too.
+    pickVertex({ shapeId: shape.id, index: Number(index[1]) });
+    return { kind: "point", shapeId: shape.id, index: Number(index[1]) };
+  }
+  const endIndex = which === "p1" ? 0 : which === "p2" ? spec.points.length - 1 : null;
+  if (endIndex !== null) return { kind: "point", shapeId: shape.id, index: endIndex };
+  const ghost = /^m(\d+)$/.exec(which);
+  if (ghost) {
+    const a = spec.points[Number(ghost[1])];
+    const b = spec.points[(Number(ghost[1]) + 1) % spec.points.length];
+    if (a && b) return { kind: "side", shapeId: shape.id, after: Number(ghost[1]), point: { xIn: (a.xIn + b.xIn) / 2, yIn: (a.yIn + b.yIn) / 2 } };
+  }
+  // On the stroke itself: Add point where he pressed, straight onto the side.
+  if (grip || !topShapeUnderPointer({ shapes: [shape], point: at, zoom: d.zoom() })) return null;
+  const side = nearestSide(spec, at);
+  return side ? { kind: "side", shapeId: shape.id, after: side.after, point: side.point } : null;
 }
 
 /**

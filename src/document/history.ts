@@ -377,6 +377,13 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
     const word = action.field.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().replace(/^./, (first) => first.toUpperCase());
     return device ? `Edit ${device.name}: ${word}` : label;
   }
+  // The vertex menu (critique 7): each row is its own named step, as in draw.io.
+  if (action.type === "editShapeVertex") {
+    if (action.op.op === "insert") return "Add point";
+    if (action.op.op === "remove") return "Delete point";
+    if (action.op.op === "clear") return "Straighten";
+    return label;
+  }
   if (action.type === "editWalls") {
     const edit = action.edit;
     if (edit.op === "addOpening") return `Place ${OPENING_WORD[edit.kind]}`;
