@@ -12,6 +12,8 @@ import { editShapeTextInPlace } from "./text-edit.ts";
 import { moveToLayer } from "./layer-move.ts";
 import { startRenumber } from "./renumber-ui.ts";
 import { isPhone, showDeviceCard } from "./device-card.ts";
+import { focusedOpening } from "./wall-focus.ts";
+import { deleteOpening } from "./wall-gestures.ts";
 
 /**
  * Rayon's right-click menu on the canvas (live study section 7), in Plot's
@@ -91,21 +93,24 @@ function rowsFor(at: Point | null, deviceId: string | null, pick: readonly PickI
     // On site the long press is Info, Move, Delete (workflow audit 9); the
     // desk's full menu is a pointer's menu.
     const infoId = deviceId ?? pick.find((p) => p.kind === "device")?.id ?? null;
+    const phoneDoor = focusedOpening();
     return [
       ...(infoId ? [item("info", "Info", () => showDeviceCard(infoId))] : []),
       item("move", "Move", arm("move")),
       item("duplicate", "Duplicate", duplicateSelection),
       rule,
-      item("delete", "Delete", () => click("[data-delete-selected]")),
+      item("delete", "Delete", () => (phoneDoor ? deleteOpening(phoneDoor) : click("[data-delete-selected]"))),
     ];
   }
+  // A picked door or window goes on its own, as the Del key takes it (wall-gestures.ts); its Wall stays.
+  const door = focusedOpening();
   const rows: Row[] = [
     item("copy", "Copy", copySelection, { key: "Ctrl C", off: !picked }),
     item("cut", "Cut", cutSelection, { key: "Ctrl X", off: !picked }),
     item("paste", "Paste", () => pasteClip(false, at), { key: "Ctrl V", off: !hasClip() }),
     item("paste-in-place", "Paste in place", () => pasteClip(true), { key: "Ctrl ⇧ V", off: !hasClip() }),
     item("duplicate", "Duplicate", duplicateSelection, { key: "Ctrl D", off: !picked }),
-    item("delete", "Delete", () => click("[data-delete-selected]"), { key: "Del", off: !picked }),
+    item("delete", door ? "Delete the opening" : "Delete", () => (door ? deleteOpening(door) : click("[data-delete-selected]")), { key: "Del", off: !picked }),
     rule,
   ];
   if (!picked) {
