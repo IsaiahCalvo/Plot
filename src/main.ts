@@ -1767,6 +1767,8 @@ async function addSheet(section: SectionLetter): Promise<void> {
     state.pendingMarkerNoteId = null;
     state.focus = "sheet";
     closeChromeMenus();
+    // The new Sheet's empty-Sheet card (Place floor plan) is the next step; a phone drawer would cover it.
+    setChromeState({ phoneStop: null });
     writeSession();
     await persistOpen("Saved");
     setStatus(created ? `Sheet ${drawingNumber(created.id)}` : "Sheet created");
@@ -4414,6 +4416,8 @@ function runSheetEdit(actions: readonly PlotAction[], label: string, done: strin
   state.document = picked && picked !== follow ? applyAction({ document: next, action: { type: "clearSelection" } }) : next;
   state.selectedSheetId = follow;
   state.focus = "sheet";
+  // A new Sheet opens on its empty-Sheet card; a phone drawer would cover it.
+  if (open) setChromeState({ phoneStop: null });
   syncSelectedSheet();
   syncSelectedDevice();
   writeSession();
