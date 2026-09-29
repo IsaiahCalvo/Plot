@@ -450,6 +450,10 @@ describe.each(VIEWPORTS)("title block editing at $name", ({ width, height }) => 
       }
       const view = desk.getBoundingClientRect();
       const away = strip.getBoundingClientRect();
+      // The empty-Viewport card sits over the Viewport without being inside it,
+      // and a double-click there enters the Viewport by its box: stay off the box.
+      const frame = document.querySelector("[data-viewport]")?.getBoundingClientRect();
+      const onFrame = (x: number, y: number): boolean => Boolean(frame && x >= frame.left && x <= frame.right && y >= frame.top && y <= frame.bottom);
       for (let down = 0.1; down < 0.95; down += 0.1) {
         for (let across = 0.5; across > 0.05; across -= 0.05) {
           const x = Math.round(view.left + view.width * across);
@@ -461,6 +465,7 @@ describe.each(VIEWPORTS)("title block editing at $name", ({ width, height }) => 
             hit?.closest(".desk") &&
             !hit.closest("[data-title-block]") &&
             !hit.closest("[data-viewport]") &&
+            !onFrame(x, y) &&
             x < away.left - 8
           ) {
             return { x, y };
