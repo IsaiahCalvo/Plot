@@ -1,0 +1,31 @@
+{"label":"after","check":"tooltip-top-1440","ok":true,"tip":{"left":534,"top":34,"right":679,"bottom":62,"inside":true},"covers":false}
+{"label":"after","check":"tooltip-right-1440","ok":true,"tip":{"left":1220,"top":360,"right":1372,"bottom":388,"inside":true},"covers":false}
+{"label":"after","check":"corner-menu-1440","ok":true,"at":{"x":1044,"y":747},"menu":{"left":1046,"top":427,"right":1226,"bottom":747,"inside":true}}
+{"label":"after","check":"modal-trap-1440","ok":true,"escapedCount":0,"escapedTo":[],"closed":true}
+{"label":"after","check":"excel-paste-1440","ok":true,"first3":["Lobby dome\nnorth wall","Mount at 8\" AFF",""]}
+{"label":"after","check":"excel-paste-undo-1440","ok":true,"first3":["","",""]}
+{"label":"after","check":"excel-paste-redo-1440","ok":true,"first3":["Lobby dome\nnorth wall","Mount at 8\" AFF",""]}
+{"label":"after","check":"excel-paste-empty-1440","ok":true,"errors":[]}
+{"label":"after","check":"import-xlsx","ok":true,"toast":"Imported from Excel. No Device changed.","dialog":"","first4":["Lobby dome\nnorth wall","Mount at 8\" AFF","",""],"errors":[]}
+{"label":"after","check":"import-xls","ok":true,"toast":"Imported from Excel. No Device changed.","dialog":"","first4":["Lobby dome\nnorth wall","Mount at 8\" AFF","",""],"errors":[]}
+{"label":"after","check":"import-csv","ok":true,"toast":"Imported from Excel. Updated 2 Devices.","dialog":"","first4":["Lobby dome\nnorth wall","Mount at 8\" AFF","Hall, east","Stair 2"],"errors":[]}
+{"label":"after","check":"reload-mid-edit","ok":true,"before":["Lobby dome\nnorth wall","Mount at 8\" AFF"],"after":["Lobby dome\nnorth wall","Mount at 8\" AFF"]}
+{"label":"after","check":"tooltip-top-1024","ok":true,"tip":{"left":368,"top":34,"right":513,"bottom":62,"inside":true},"covers":false}
+{"label":"after","check":"tooltip-right-1024","ok":true,"tip":{"left":804,"top":307,"right":956,"bottom":335,"inside":true},"covers":false}
+{"label":"after","check":"corner-menu-1024","ok":true,"at":{"x":905,"y":631},"menu":{"left":727,"top":311,"right":907,"bottom":631,"inside":true}}
+{"label":"after","check":"modal-trap-1024","ok":true,"escapedCount":0,"escapedTo":[],"closed":true}
+{"label":"after","check":"excel-paste-1024","ok":true,"first3":["Lobby dome\nnorth wall","Mount at 8\" AFF",""]}
+{"label":"after","check":"excel-paste-undo-1024","ok":true,"first3":["","",""]}
+{"label":"after","check":"excel-paste-redo-1024","ok":true,"first3":["Lobby dome\nnorth wall","Mount at 8\" AFF",""]}
+{"label":"after","check":"excel-paste-empty-1024","ok":true,"errors":[]}
+{"label":"after","check":"tooltip-top-390","ok":true,"tip":{"left":114,"top":34,"right":259,"bottom":62,"inside":true},"covers":false}
+{"label":"after","check":"tooltip-right-390","ok":true,"tip":{"left":170,"top":338,"right":322,"bottom":366,"inside":true},"covers":false}
+{"label":"after","check":"corner-menu-390","ok":true,"at":{"x":370,"y":516},"menu":{"left":192,"top":196,"right":372,"bottom":516,"inside":true}}
+{"label":"after","check":"modal-trap-390","ok":true,"escapedCount":0,"escapedTo":[],"closed":true}
+{"label":"after","check":"excel-paste-390","ok":true,"first3":["Lobby dome\nnorth wall","Mount at 8\" AFF",""]}
+{"label":"after","check":"excel-paste-undo-390","ok":true,"first3":["","",""]}
+{"label":"after","check":"excel-paste-redo-390","ok":true,"first3":["Lobby dome\nnorth wall","Mount at 8\" AFF",""]}
+{"label":"after","check":"excel-paste-empty-390","ok":true,"errors":[]}
+{"label":"after","check":"card-paste-390","ok":true,"pasteLetThrough":true}
+{"label":"after","check":"modal-trap-keys","ok":true,"escapedCount":0,"escapedTo":[],"closed":true}
+{"label":"after","checks":30,"failed":[]}
