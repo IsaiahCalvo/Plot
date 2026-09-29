@@ -57,7 +57,7 @@ export function deviceCardHtml(document: PlotDocument, device: Device): string {
       <span class="phone-grab" aria-hidden="true"></span>
       <header class="dc-head">
         <div><h2 class="num" id="device-card-title">${esc(device.name)}</h2><p class="dc-sub">${esc(sub)}</p></div>
-        <button type="button" class="p-btn" data-dc-move title="Then drag it to its new place">Move</button>
+        <button type="button" class="p-btn dc-move" data-dc-move title="Then drag it to its new place">Move</button>
         <button type="button" class="p-btn is-icon" data-dc-close aria-label="Close">${CLOSE_SVG}</button>
       </header>
       <label class="dc-field"><span>Description</span>
@@ -193,6 +193,15 @@ export function armPhoneMove(pick: readonly PickItem[]): void {
 }
 
 function bindCard(card: HTMLElement): void {
+  // The tap that opened the card lifts over it a moment later; that click is
+  // not a press on Move or Close.
+  const born = performance.now();
+  card.addEventListener("click", (event) => {
+    if (performance.now() - born < 400) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
   card.querySelector("[data-dc-move]")?.addEventListener("click", () => {
     const id = card.dataset.deviceCard;
     if (id) armPhoneMove([{ kind: "device", id }]);
