@@ -470,6 +470,14 @@
   appearance: none;
 }
 
+/* Magnified while typing at a small zoom (text-edit.ts magnify): the box
+   stands in front, on white, at a readable 12 px, and shrinks back on leave. */
+.shape-text.is-magnified {
+  z-index: 40;
+  background: #fff;
+  box-shadow: 0 0.5px 3px rgb(0 0 0 / 0.18);
+}
+
 /* The box's own blue outline is the focus mark; no second ring inside it. */
 .shape-text .shape-text-edit:focus,
 .shape-text .shape-text-edit:focus-visible {

@@ -59,6 +59,27 @@ function showOriginal(shapeId: string | null): void {
   });
 }
 
+/**
+ * Critique 4, finding 10: at Fit the words he typed were 3 px tall. Under
+ * 11 px on screen the editor is shown magnified to 12 px, anchored at the box's
+ * top-left corner, the way draw.io and Bluebeam show text at a readable size
+ * while editing. The whole box scales, so its lines break exactly where the
+ * paper's will.
+ */
+const READABLE_PX = 11;
+const EDIT_PX = 12;
+
+function magnify(node: HTMLElement, field: HTMLTextAreaElement): void {
+  node.style.transform = "";
+  node.classList.remove("is-magnified");
+  const zoom = node.offsetWidth > 0 ? node.getBoundingClientRect().width / node.offsetWidth : 1;
+  const screenPx = Number.parseFloat(getComputedStyle(field).fontSize) * zoom;
+  if (!(screenPx > 0) || screenPx >= READABLE_PX) return;
+  node.style.transformOrigin = "0 0";
+  node.style.transform = `scale(${EDIT_PX / screenPx})`;
+  node.classList.add("is-magnified");
+}
+
 function fit(field: HTMLTextAreaElement): void {
   field.style.height = "auto";
   field.style.height = `${field.scrollHeight}px`;
@@ -132,6 +153,7 @@ export function openTextEditor(input: {
   live = { node, field, shapeId: input.shapeId ?? null, seed: input.seed, onCommit: input.onCommit, onCancel: input.onCancel ?? (() => {}) };
   hideOriginal(live.shapeId);
   fit(field);
+  magnify(node, field);
   field.focus({ preventScroll: true });
   field.setSelectionRange(field.value.length, field.value.length);
   if (input.seed) field.select();
@@ -171,6 +193,7 @@ export function reattachTextEditor(): void {
   const start = s.field.selectionStart;
   const end = s.field.selectionEnd;
   layer.append(s.node);
+  magnify(s.node, s.field);
   hideOriginal(s.shapeId);
   s.field.focus({ preventScroll: true });
   s.field.setSelectionRange(start, end);

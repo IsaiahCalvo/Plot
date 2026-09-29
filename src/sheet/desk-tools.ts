@@ -81,6 +81,7 @@ import { viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { viewportInchesFromClient } from "./desk.ts";
 import { bindEditCommand } from "./edit-pointer.ts";
 import { editShapeTextInPlace, isEditingText, openTextEditor } from "./text-edit.ts";
+import { textTypeStart } from "./text-type-start.ts";
 import { createDoubleTapTracker, DOUBLE_TAP_MAX_DELAY_MS, DOUBLE_TAP_MOUSE_SLOP_PX, DOUBLE_TAP_TOUCH_SLOP_PX, type DoubleTapTracker } from "./double-tap.ts";
 
 /** The last press that placed a point, to read a double-click that finishes a Polyline. */
@@ -264,6 +265,19 @@ export function bindUnderlay(input: {
           stroke: input.stroke ?? defaultStroke(),
         });
       }
+    }
+    refreshDraw();
+  };
+
+  // One click, then type (critique 4, finding 10): text-type-start.ts opens the editor.
+  textTypeStart.open = (commit, first) => {
+    if (commit.type !== "drawText" && commit.type !== "drawCallout") return;
+    askShapeTextIn(commit, (text) => input.onDraw?.({ ...commit, text }));
+    const field = document.querySelector<HTMLTextAreaElement>("[data-text-editor] textarea");
+    if (field) {
+      field.value = first;
+      field.setSelectionRange(first.length, first.length);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
     }
     refreshDraw();
   };
