@@ -72,8 +72,11 @@ function show(event: MouseEvent): void {
   const d = editDesk();
   if (!d) return;
   const at = d.pointFromEvent(event as PointerEvent);
-  const hit = itemAt(d.document, d.sheet, at, d.zoom());
   const picked = currentItems();
+  // A grip of the picked Shape is that Shape, even where another one lies on top.
+  const gripOf = event.target instanceof Element ? event.target.closest("[data-handle][data-handle-shape]")?.getAttribute("data-handle-shape") : null;
+  const onGrip = gripOf && picked.some((p) => p.kind === "shape" && p.id === gripOf) ? { kind: "shape" as const, id: gripOf } : null;
+  const hit = onGrip ?? itemAt(d.document, d.sheet, at, d.zoom());
   const fresh = hit && !picked.some((p) => p.kind === hit.kind && p.id === hit.id);
   if (fresh) {
     selectItems.peek()?.([hit]);
