@@ -29,9 +29,12 @@ export type FindHit =
       readonly rank: number;
     };
 
-const FIELDS: readonly { key: string; label: string; read: (device: PlotDocument["devices"][number]) => string }[] = [
+type Device = PlotDocument["devices"][number];
+
+const FIELDS: readonly { key: string; label: string; read: (device: Device, room: string) => string }[] = [
   { key: "description", label: "Description", read: (device) => device.description },
-  { key: "location", label: "Location", read: (device) => deviceField(device, "location") },
+  // A blank Location reads the room the Schedule grid shows for it (critique 7).
+  { key: "location", label: "Location", read: (device, room) => deviceField(device, "location") || room },
   { key: "model", label: "Model", read: (device) => deviceField(device, "model") },
   { key: "door", label: "Door", read: (device) => deviceField(device, "door") },
   { key: "hardware", label: "Hardware", read: (device) => deviceField(device, "hardware") },
@@ -55,7 +58,11 @@ function tagRank(tag: string, query: string): number | null {
   return null;
 }
 
-export function findInProject(document: PlotDocument, raw: string, limit = 40): FindHit[] {
+/**
+ * `rooms` is the room the plan names for each Device whose Location is blank,
+ * the same suggestion the Schedule grid shows in grey. A typed Location wins.
+ */
+export function findInProject(document: PlotDocument, raw: string, limit = 40, rooms: ReadonlyMap<string, string> = new Map()): FindHit[] {
   const query = norm(raw);
   if (query.length === 0) {
     return [];
@@ -65,14 +72,15 @@ export function findInProject(document: PlotDocument, raw: string, limit = 40): 
     const block = findBlock(document.stencil, device.blockId)?.name ?? "";
     const sheet = device.placement.kind === "placed" ? device.placement.sheetId : "Unplaced";
     const base = { kind: "device" as const, deviceId: device.id, tag: device.name, block, sheet };
+    const room = rooms.get(device.id) ?? "";
     const byTag = tagRank(device.name, query);
     if (byTag !== null) {
-      hits.push({ ...base, field: "Description", value: device.description || deviceField(device, "location"), rank: byTag });
+      hits.push({ ...base, field: "Description", value: device.description || deviceField(device, "location") || room, rank: byTag });
       continue;
     }
-    const field = FIELDS.find((item) => norm(item.read(device)).includes(query));
+    const field = FIELDS.find((item) => norm(item.read(device, room)).includes(query));
     if (field) {
-      hits.push({ ...base, field: field.label, value: field.read(device), rank: 3 });
+      hits.push({ ...base, field: field.label, value: field.read(device, room), rank: 3 });
     }
   }
   for (const section of document.sections) {

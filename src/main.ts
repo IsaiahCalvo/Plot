@@ -4688,7 +4688,11 @@ configureSaveGuard({
   },
 });
 bindGlobalKeys();
-installFind({ document: () => state.document, onGo: goToFindHit });
+installFind({
+  document: () => state.document,
+  onGo: goToFindHit,
+  rooms: async (document) => new Map((await roomsForBlankLocations(document).catch(() => [])).map((item) => [item.deviceId, item.room])),
+});
 installPatchingJump(() => void openSchedule("patching"));
 installDeviceCard({ document: () => state.document, send: (action, done) => void panelAction.peek()?.(action, done) });
 installDockFit();
