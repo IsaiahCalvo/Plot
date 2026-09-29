@@ -44,6 +44,15 @@ function live(record: LockRecord | null): boolean {
   return record !== null && record.tabId !== tabId && Date.now() - record.at < STALE_MS;
 }
 
+/**
+ * Nobody holds the job: no record, or one gone stale. This tab's own fresh
+ * record is not free: it is the one it just handed over, and the taker writes
+ * its own as soon as this tab has saved and let go.
+ */
+function vacant(record: LockRecord | null): boolean {
+  return record === null || Date.now() - record.at >= STALE_MS;
+}
+
 export function heartbeatLock(events: LockEvents): JobLockBackend {
   let held: string | null = null;
   let watching: string | null = null;
@@ -65,7 +74,7 @@ export function heartbeatLock(events: LockEvents): JobLockBackend {
         return;
       }
       write(held);
-    } else if (watching && !live(read(watching))) {
+    } else if (watching && vacant(read(watching))) {
       events.free();
     }
   }
@@ -91,10 +100,12 @@ export function heartbeatLock(events: LockEvents): JobLockBackend {
       return "editor";
     },
     async takeOver(path) {
+      // Stop watching first: the holder's "released" answers this request,
+      // and must not read here as "the other tab closed this job".
+      watching = null;
       const busy = live(read(path));
       postLockMessage("takeover", path);
       if (busy) await whenReleased(path, HANDOVER_MS);
-      watching = null;
       held = path;
       write(path);
     },
