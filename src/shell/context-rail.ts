@@ -38,6 +38,7 @@ export function renderPropsHeaderHtml(input: { document: PlotDocument; busy: boo
     <header class="props-head">
       <button type="button" class="project-name" data-toggle-chrome="file" ${tipAttrs(`${name} · rename in the Menu`, null, "bottom")}><span>${escapeAttr(name)}</span></button>
       ${renderSaveStateHtml()}
+      <button type="button" class="props-expand" data-props-expand aria-expanded="true" aria-label="Show or fold the properties" data-tip="Properties" data-tip-side="bottom"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
       <button type="button" class="btn-primary" id="print-set" ${input.busy || empty ? "disabled" : ""} data-tip="${empty ? "Add a Sheet to Issue" : "Issue a PDF of this set"}" data-tip-key="Ctrl P" data-tip-side="bottom">Issue</button>
     </header>`;
 }

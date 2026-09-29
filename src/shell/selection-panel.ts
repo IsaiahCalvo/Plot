@@ -88,7 +88,8 @@ function input(spec: InputSpec): string {
   const ro = canEdit() ? "" : "readonly";
   const mode = spec.numeric ? `inputmode="decimal"` : "";
   const unit = spec.unit ? `<span class="pp-unit">${esc(spec.unit)}</span>` : "";
-  return `<label class="pp-input ${spec.unit ? "has-unit" : ""}"><input type="text" ${mode} ${ro} spellcheck="false" autocomplete="off" data-pp-edit="${esc(spec.edit)}" ${spec.data ?? ""} value="${esc(spec.value)}" data-pp-was="${esc(spec.value)}" aria-label="${esc(spec.label)}" placeholder="${esc(spec.placeholder ?? "")}" />${unit}</label>`;
+  const whole = !spec.numeric && spec.value.length > 24 ? `title="${esc(spec.value)}"` : "";
+  return `<label class="pp-input ${spec.unit ? "has-unit" : ""}"><input type="text" ${mode} ${ro} ${whole} spellcheck="false" autocomplete="off" data-pp-edit="${esc(spec.edit)}" ${spec.data ?? ""} value="${esc(spec.value)}" data-pp-was="${esc(spec.value)}" aria-label="${esc(spec.label)}" placeholder="${esc(spec.placeholder ?? "")}" />${unit}</label>`;
 }
 
 function pair(a: InputSpec, b: InputSpec): string {

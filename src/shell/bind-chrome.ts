@@ -1,4 +1,4 @@
-import { camera, cameraApi, historyFacts, repaintApp, selection, setArrowheads, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
+import { camera, cameraApi, deskFocus, historyFacts, repaintApp, selection, setArrowheads, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
 import { applyBreakpointClasses, breakpointFor, type BreakpointName } from "./layout.ts";
 import {
   chromeState,
@@ -439,7 +439,7 @@ export function applyChromeState(root: ParentNode = document): void {
   }
 
   mirrorForwardedDisabled(frame);
-  publishDeskInset(frame, breakpoint, leftShown);
+  publishDeskInset(frame, breakpoint, leftShown, propsIdle(breakpoint));
   refreshZoomReadout(frame);
   refreshStatusStrip(frame);
   if (state.commandLine.open) {
@@ -452,12 +452,17 @@ export function applyChromeState(root: ParentNode = document): void {
  * paper where he can see it: above the dock on the desk, beside an overlaid
  * left panel under 1280, above an open drawer on the phone.
  */
-function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftShown: boolean): void {
-  const overlay = breakpoint === "medium" || breakpoint === "narrow";
-  const left = overlay && leftShown ? 264 + 16 : 0;
+function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftShown: boolean, idle = false): void {
+  // Critique 4, finding 12: under 1280 the left panel stands over the Sheet
+  // and no longer shrinks Fit, and with nothing picked the properties panel
+  // folds to its header, so the Sheet keeps the width. Its toggle brings it back.
+  const left = 0;
   const right = 0;
+  frame.classList.toggle("is-props-idle", idle);
+  frame.querySelectorAll<HTMLElement>("[data-props-expand]").forEach((button) => button.setAttribute("aria-expanded", String(!idle)));
+  void leftShown;
   const bottom = breakpoint === "phone" ? phoneDrawerHeight(frame) : 84;
-  const reading = `${left},${right},${bottom}`;
+  const reading = `${left},${right},${bottom},${idle ? 1 : 0}`;
   frame.style.setProperty("--desk-inset-left", `${left}px`);
   frame.style.setProperty("--desk-inset-bottom", `${bottom}px`);
   // Once per paint (a fresh frame has no reading yet) and whenever it changes:
@@ -468,6 +473,26 @@ function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftSh
   }
   frame.dataset.deskInset = reading;
   frame.dispatchEvent(new CustomEvent("plot:desk-inset", { detail: { left, right, bottom }, bubbles: true }));
+}
+
+/** He opened the folded properties panel; it stays open until he folds it. */
+let propsPinned = false;
+
+function propsIdle(breakpoint: BreakpointName): boolean {
+  if (propsPinned || (breakpoint !== "medium" && breakpoint !== "narrow")) return false;
+  const picked = selection.get();
+  const nothing = !picked || picked.kind === "none" || (picked.kind === "pick" && picked.items.length === 0);
+  return nothing && deskFocus.get() === "sheet";
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("[data-props-expand]") : null;
+    if (!button) return;
+    event.preventDefault();
+    propsPinned = !propsPinned;
+    applyChromeState();
+  });
 }
 
 /** A phone drawer rises over the bottom of the desk; its height is the inset. */

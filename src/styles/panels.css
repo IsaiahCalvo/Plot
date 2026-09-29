@@ -222,6 +222,12 @@
   padding-right: 22px;
 }
 
+/* Critique 3 item 11, still open in 4: a long name at rest ends in an
+   ellipsis, not a cut letter; the tooltip and a click show all of it. */
+.pp-input input:not(:focus) {
+  text-overflow: ellipsis;
+}
+
 .pp-input input:hover,
 .pp-select select:hover,
 .p-input:hover,
