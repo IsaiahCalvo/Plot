@@ -11,7 +11,7 @@ import { openResizeDialog } from "./desk-tools.ts";
 import { editShapeTextInPlace } from "./text-edit.ts";
 import { moveToLayer } from "./layer-move.ts";
 import { startRenumber } from "./renumber-ui.ts";
-import { isPhone, showDeviceCard } from "./device-card.ts";
+import { armPhoneMove, isPhone, showDeviceCard } from "./device-card.ts";
 import { movePlanBlocked, startMovePlan } from "./move-plan.ts";
 
 /**
@@ -94,7 +94,7 @@ function rowsFor(at: Point | null, deviceId: string | null, pick: readonly PickI
     const infoId = deviceId ?? pick.find((p) => p.kind === "device")?.id ?? null;
     return [
       ...(infoId ? [item("info", "Info", () => showDeviceCard(infoId))] : []),
-      item("move", "Move", arm("move")),
+      item("move", "Move", () => armPhoneMove(pick)),
       item("duplicate", "Duplicate", duplicateSelection),
       rule,
       item("delete", "Delete", () => click("[data-delete-selected]")),

@@ -4,7 +4,10 @@ import { selectedDeviceIds } from "../document/select.ts";
 import { deviceField, findBlock, isIpDevice, type Device } from "../document/device.ts";
 import { breakpointFor } from "../shell/layout.ts";
 import { tileWords } from "./stencil.ts";
-import { selection as selectionStore } from "../shell/contracts.ts";
+import { armTool, selection as selectionStore } from "../shell/contracts.ts";
+import type { PickItem } from "../document/select.ts";
+import { armTouchMove } from "./device-drag.ts";
+import { editHost } from "./edit-spec.ts";
 
 /**
  * The phone's Device card (workflow audit 9). On site he checks and makes
@@ -54,6 +57,7 @@ export function deviceCardHtml(document: PlotDocument, device: Device): string {
       <span class="phone-grab" aria-hidden="true"></span>
       <header class="dc-head">
         <div><h2 class="num" id="device-card-title">${esc(device.name)}</h2><p class="dc-sub">${esc(sub)}</p></div>
+        <button type="button" class="p-btn" data-dc-move title="Then drag it to its new place">Move</button>
         <button type="button" class="p-btn is-icon" data-dc-close aria-label="Close">${CLOSE_SVG}</button>
       </header>
       <label class="dc-field"><span>Description</span>
@@ -127,6 +131,33 @@ function paint(): void {
   else window.document.body.append(next);
   mounted = next;
   bindCard(next);
+  if (showing.kind === "device") {
+    const id = showing.id;
+    window.requestAnimationFrame(() => keepAboveCard(id, next));
+  }
+}
+
+/**
+ * Critique 4, finding 11: the card rose over the Device it was about. Apple
+ * and Google Maps slide the map so the pin sits in the space above the card;
+ * the desk scrolls the same way (Sheet mode on the phone is a native scroller).
+ */
+function keepAboveCard(id: string, card: HTMLElement): void {
+  const mark = window.document.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(id)}"]`);
+  const desk = window.document.querySelector<HTMLElement>("[data-desk]");
+  if (!mark || !desk || !card.isConnected) return;
+  const top = card.getBoundingClientRect().top;
+  const r = mark.getBoundingClientRect();
+  const y = r.top + r.height / 2;
+  const deskTop = desk.getBoundingClientRect().top;
+  if (y > deskTop + 24 && y < top - 24) return;
+  desk.scrollBy({ top: y - (deskTop + top) / 2, behavior: "smooth" });
+}
+
+/** The long press is about to open the menu: the pick it makes opens no card. */
+let menuHoldUntil = 0;
+export function holdCardForMenu(): void {
+  menuHoldUntil = performance.now() + 400;
 }
 
 function commit(field: HTMLInputElement | HTMLTextAreaElement): void {
@@ -142,7 +173,30 @@ function commit(field: HTMLInputElement | HTMLTextAreaElement): void {
   wiring.send({ type: "editScheduleField", deviceId: device.id, field: key, value }, key === "description" ? "Description saved" : "Location saved");
 }
 
+/**
+ * Move on the phone (critique 4, finding 4): a swipe on a Device pans, so a
+ * finger moves one only after this arms it. The card steps aside so the
+ * Device is in reach; the next drag on it moves it, as one undo step.
+ */
+export function armPhoneMove(pick: readonly PickItem[]): void {
+  const ids = pick.filter((item) => item.kind === "device").map((item) => item.id);
+  if (ids.length === 0) {
+    armTool.peek()?.("move");
+    return;
+  }
+  armTouchMove(ids);
+  dismissed = keyOf(selectionStore.get());
+  showing = null;
+  unmount();
+  const name = wiring?.document()?.devices.find((device) => device.id === ids[0])?.name ?? "the Device";
+  editHost.peek()?.say(ids.length === 1 ? `Drag ${name} to its new place` : `Drag one of the ${ids.length} Devices to move them`);
+}
+
 function bindCard(card: HTMLElement): void {
+  card.querySelector("[data-dc-move]")?.addEventListener("click", () => {
+    const id = card.dataset.deviceCard;
+    if (id) armPhoneMove([{ kind: "device", id }]);
+  });
   card.querySelector("[data-dc-close]")?.addEventListener("click", () => {
     dismissed = keyOf(selectionStore.get());
     showing = null;
@@ -165,6 +219,13 @@ function follow(selection: PlotSelection | null): void {
   const document = wiring?.document();
   if (!document || !selection || !isPhone() || keyOf(selection) === dismissed) {
     if (keyOf(selection) !== dismissed) dismissed = "";
+    showing = null;
+    unmount();
+    return;
+  }
+  if (performance.now() < menuHoldUntil) {
+    // Long-press opens only the menu; its Info opens the card (finding 11).
+    dismissed = keyOf(selection);
     showing = null;
     unmount();
     return;

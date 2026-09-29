@@ -1,3 +1,4 @@
+import { holdCardForMenu } from "./device-card.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { selectItems } from "../shell/contracts.ts";
 import { applyChromeState } from "../shell/bind-chrome.ts";
@@ -139,6 +140,7 @@ function onTouchDown(event: PointerEvent): void {
     timer: window.setTimeout(() => {
       hold = null;
       swallowClick = true;
+      holdCardForMenu();
       // The press may have repainted the desk; aim at what is there now.
       const target = document.elementFromPoint(clientX, clientY) ?? editDesk()?.viewport;
       target?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX, clientY }));

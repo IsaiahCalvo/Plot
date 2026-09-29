@@ -1,4 +1,5 @@
 import { endMovePlan } from "./move-plan.ts";
+import { isTouchMoveArmed } from "./device-drag.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, PlotSelection, ScalePoint, Sheet } from "../document/model.ts";
@@ -1196,11 +1197,14 @@ export function bindDesk(input: {
     if (
       event.target instanceof Element &&
       event.target.closest(
-        // A finger on a Device drags that Device, never the desk under it too
-        // (feel audit 2): the Device moved by the finger and the plan panned.
-        `${event.pointerType === "touch" ? ".device-mark, " : "[data-underlay], "}[data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-sheet-table], [data-marker-id], [data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .canvas-menu, [data-viewport-empty], .viewport-file-btn, ${CHROME_SURFACES}`,
+        // A finger on a Device pans (critique 4, finding 4) unless Move armed
+        // it; then it drags that Device and never the desk under it too.
+        `${event.pointerType === "touch" ? "" : "[data-underlay], "}[data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-sheet-table], [data-marker-id], [data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .canvas-menu, [data-viewport-empty], .viewport-file-btn, ${CHROME_SURFACES}`,
       )
     ) {
+      return;
+    }
+    if (event.pointerType === "touch" && event.target instanceof Element && isTouchMoveArmed(event.target.closest<HTMLElement>(".device-mark")?.dataset.deviceId)) {
       return;
     }
     // §7.4 — space+drag, middle mouse, or a finger. Right-drag is the context
