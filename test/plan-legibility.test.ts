@@ -64,8 +64,8 @@ describe("Text box and Callout Background", () => {
     const none = withBackground(base, "none");
     expect(layer(none)).toContain('data-bg="none"');
     const nonePdf = await content(none);
-    // No knockout box, and the words wear a halo: a white stroke run (1 Tr) first.
-    expect(nonePdf).toMatch(/1 Tr\n\/F2 [\d.]+ Tf\n100 Tz\n0 Tc\n[\d. ]+ Td\n\(ROOF CAMERAS\) Tj/);
+    // No knockout box, and the words wear a halo: a white stroke run (1 Tr) first, in the silent halo face (round 9).
+    expect(nonePdf).toMatch(/1 Tr\n\/H2 [\d.]+ Tf\n100 Tz\n0 Tc\n[\d. ]+ Td\n\(ROOF CAMERAS\) Tj/);
   });
 });
 

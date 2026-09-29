@@ -54,25 +54,39 @@ function serifBaseline(sizeIn: number, lineIn: number): number {
 
 const pt = (inches: number): number => inches * 72;
 
-/** One note's row height on paper: its number, its wrapped text (never under two lines), and the gap after it. */
-function noteRowIn(text: string, widthIn: number): number {
-  const lineIn = TEXT_IN * TEXT_LINE;
+/** The three type sizes a frame is set in, in inches. */
+export type NotesType = { readonly headingIn: number; readonly numberIn: number; readonly textIn: number };
+
+/** As printed (and on the desk at 100%). */
+export const PAPER_NOTES_TYPE: NotesType = { headingIn: HEADING_IN, numberIn: NUMBER_IN, textIn: TEXT_IN };
+
+/**
+ * The largest the desk sets them: zoomed out, draw.css raises the type to
+ * stay legible, up to these caps (`clamp(..., 0.22in)` and the rest).
+ */
+export const DESK_MAX_NOTES_TYPE: NotesType = { headingIn: 0.22, numberIn: 0.2, textIn: 0.18 };
+
+/** One note's row: its number, its wrapped text (never under two lines), and the gap after it. */
+function noteRowIn(text: string, widthIn: number, type: NotesType): number {
+  const lineIn = type.textIn * TEXT_LINE;
   const left = BORDER + PAD_X;
   const textW = widthIn - BORDER - PAD_X - (left + INDEX_COL + COL_GAP);
-  const lines = text ? wrapTimes(text, textW - 2 * TEXT_PAD.x, pt(TEXT_IN)).length : 0;
+  const lines = text ? wrapTimes(text, textW - 2 * TEXT_PAD.x, pt(type.textIn)).length : 0;
   const textH = Math.max(TEXT_MIN_H, 2 * lineIn + 2 * TEXT_PAD.y, lines * lineIn + 2 * TEXT_PAD.y);
-  return Math.max(textH, serifNormal(NUMBER_IN).height) + ROW_GAP;
+  return Math.max(textH, serifNormal(type.numberIn).height) + ROW_GAP;
 }
 
 /**
  * How tall the frame must be to show its heading and every note whole, as
- * `drawNotesFrame` lays them out (critique 8: the frame no longer stands
- * 7.6 in tall for three one-line notes; notes-fit.ts sizes it by this).
+ * `drawNotesFrame` (or the desk, with `DESK_MAX_NOTES_TYPE`) lays them out.
+ * notes-fit.ts sizes the frame by this (critique 8: it no longer stands
+ * 7.6 in tall for three one-line notes).
  */
-export function notesContentHeightIn(frame: Pick<NotesFrame, "widthIn" | "notes">): number {
-  const head = BORDER + 0.08 + serifNormal(HEADING_IN).height + 0.02;
-  const rows = frame.notes.reduce((sum, note) => sum + noteRowIn(note.text, frame.widthIn), 0);
-  return head + rows + PAD_X + BORDER;
+export function notesContentHeightIn(frame: Pick<NotesFrame, "widthIn" | "notes">, type: NotesType = PAPER_NOTES_TYPE): number {
+  const head = BORDER + 0.08 + serifNormal(type.headingIn).height + 0.02;
+  const rows = frame.notes.reduce((sum, note) => sum + noteRowIn(note.text, frame.widthIn, type), 0);
+  // The list's foot padding on the desk is 0.12 in; paper keeps the same.
+  return head + rows + 0.12 + BORDER;
 }
 
 export function drawNotesFrame(page: PdfPageBuilder, sheet: Sheet): void {

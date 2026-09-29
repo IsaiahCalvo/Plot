@@ -228,12 +228,12 @@ Shift + click, menus clear of the bar at 1024; a Marker held at the frame). `npx
 | Automatic Location | Fixed | Reads muted in the grid with a tip, "The room on the plan. Type to set your own." (`69`). |
 | Patching card width | Fixed | Opens full width until he picks the narrow card; every column shows at 1440 (`78`). |
 | Landing Tab stop | Fixed | Tab starts at Open…, then New Project, then the job list (`77`). |
-| Zone name over the architect's label | Open | Both sit at the room's middle. Moving the Zone tag off the plan's text needs the plan's text boxes at paint time; the tint now lets both read. |
-| Tags twice in the PDF's text | Open | The white halo is its own text run. An invisible halo run (render mode 7) would break the outline; marking it an Artifact is the next step. |
-| Fit Sheet on a Patching Sheet | Open | By design since version 1 it frames the table's first rows at a readable size; changing it is a call for Isaiah. |
-| Notes frame height | Open | Carried from round 7. |
-| Duplicate copies a typed Location | Open | The Zones are copied with their names too, so floor 2 reads floor 1's rooms either way; renumbering rooms per floor is a product question. |
-| Deleting the highest tag frees its number | Owner | "Never reuse a number": deleting C-1-106, the highest, lets the next drop be C-1-106 again, because the rule reads the Devices that exist. A strict high-water mark needs a counter per Series and floor saved in the job. |
+| Zone name over the architect's label | Fixed (round 9) | The PDF plan's text layer (pdf.js, the same layer Locations read) is read once per page: in the browser for the desk, with pdf.js's legacy build in Node for Issue. When the tag's usual spot would print over any of the plan's words, it moves to the nearest clear spot inside the room; when the plan's label already says the Zone's name ("CONFERENCE 110" for "Conference 110", in one run or two), the tag is hidden. Desk and paper place it from the same words (`plan-text.ts`, `plan-text-read.ts`; `round-9/desk-1440-02`, `issue-04-paper-rooms-1440`). |
+| Tags twice in the PDF's text | Fixed (round 9) | The halo run prints in its own Helvetica faces (H1, H2) whose ToUnicode reads every code as U+200B, a format mark pdf.js drops, and it is marked `/Artifact`. pdf.js `getTextContent` on the issued set finds each tag, Zone name and Dimension once; the white halo still prints (`round-9-pdf-text.test.ts`, `walk-issue.mjs`). |
+| Fit Sheet on a Patching Sheet | Fixed (round 9) | Ctrl 0 and the phone's Fit Sheet show the whole page on PS01, like every other Sheet; a Patching Sheet also opens at the whole page (`round-9/desk-1440-03`, `keys-1440-04`, `phone-390-03`). |
+| Notes frame height | Fixed (round 9) | The frame is as tall as its notes (never under 1.6 in), measured at the desk's largest note type so nothing scrolls at any zoom; it grows as notes are added or typed longer and shrinks when they go, one undo step with the note. It stays inside the drawing area, clear of the title block; in the lower half it keeps its foot and grows upward. A height he drags is kept and only grows. Old files at a height Plot picked (7.6 in) open fitted (`notes-fit.ts`; three notes now 2.13 in, `round-9/desk-1440-05`, `old-1024-01`). |
+| Duplicate copies a typed Location | Fixed (round 9) | The copies drop a typed Location; their room comes from the Zones (or the plan's labels) on the new Sheet and stays automatic. Model, mount height, door and hardware still carry (`round-9-duplicate-location.test.ts`, `round-9/issue-02-patching-after-duplicate-1440`). |
+| Deleting the highest tag frees its number | Fixed (round 9) | The .plt keeps `tagCounters`, the highest number ever given per Series and floor. Deleting C-1-106 leaves it at 106, so the next drop is C-1-107, in either delete mode (Renumber closes gaps among the tags that remain; the top number stays retired). Excel rows, copies and hand-typed tags raise it; nothing lowers it. An old file is seeded from its highest tag on open. Undo and redo restore it exactly, since it lives in the document snapshot (`tag-counters.ts`, `round-9-tag-counter.test.ts`; walked with undo, redo and reload at 1440, 1024 and by keyboard). |
 
 ## Score after the fixes
 
@@ -251,4 +251,11 @@ Shift + click, menus clear of the bar at 1024; a Marker held at the frame). `npx
 | 10 | Help and documentation | 3 | 3 | Unchanged. |
 | **Total** | | **30** | **37/40** | **Excellent.** A whole job, screen and paper agree; what is left is polish and one owner decision. |
 
+---
+## Round 9: the leftovers
 
+Every item left Open or Owner above is now fixed on this branch. Tests: `test/round-9-tag-counter.test.ts`,
+`test/round-9-zone-tags.test.ts`, `test/round-9-pdf-text.test.ts`, `test/round-9-notes-fit.test.ts`,
+`test/round-9-duplicate-location.test.ts`. Walks: `docs/ui/build-v3/round-9/run-all.mjs` (desk at 1440 and 1024,
+Issue with pdf.js at 1440 and 1024, an old .plt at 1024, a 390 touch phone, keyboard only), each trying undo and
+redo straight after, a reload, and a file from before the counter; screenshots beside it.

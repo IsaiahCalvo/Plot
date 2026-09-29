@@ -34,12 +34,12 @@ describe("Dimensions on the issued PDF", () => {
     expect(out).toContain('(4.00") Tj');
     expect(out).toContain("/F1 10 Tf");
     // Unturned text: an identity turn with a translate.
-    expect(out).toMatch(/\n1 0 0 1 [\d.]+ [\d.]+ cm\nq 1 1 1 RG [\d.]+ w 1 j\nBT\n1 Tr/);
+    expect(out).toMatch(/\n1 0 0 1 [\d.]+ [\d.]+ cm\n\/Artifact BMC\nq 1 1 1 RG [\d.]+ w 1 j\nBT\n1 Tr\n\/H1 /);
   });
 
   it("turns a vertical Dimension's text to read bottom to top", async () => {
     const out = await content(withDimension("tick", true));
-    expect(out).toMatch(/\n0 1 -1 0 [\d.]+ [\d.]+ cm\nq 1 1 1 RG [\d.]+ w 1 j\nBT\n1 Tr/);
+    expect(out).toMatch(/\n0 1 -1 0 [\d.]+ [\d.]+ cm\n\/Artifact BMC\nq 1 1 1 RG [\d.]+ w 1 j\nBT\n1 Tr\n\/H1 /);
   });
 
   it("fills arrow ends and dots, and leaves a hidden Dimensions layer off the page", async () => {

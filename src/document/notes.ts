@@ -28,8 +28,12 @@ export type NotesFrame = {
   readonly heightIn: number;
   readonly layerId: string;
   readonly notes: readonly Note[];
-  /** He dragged the height: it stays, growing only when the notes need more (notes-fit.ts). */
-  readonly manualHeight?: true;
+  /**
+   * True: he dragged the height, and it stays, growing only when the notes
+   * need more. False: it follows the notes (notes-fit.ts). Absent only in a
+   * file from before frames were fitted.
+   */
+  readonly manualHeight?: boolean;
 };
 
 export type Marker = {
@@ -288,7 +292,7 @@ export function resizeNotesOn(sheet: Sheet, widthIn: number, heightIn: number): 
   const dragged = Math.abs(box.heightIn - sheet.notes.heightIn) > 0.01 || sheet.notes.manualHeight === true;
   return {
     ...sheet,
-    notes: { ...sheet.notes, xIn: box.xIn, yIn: box.yIn, widthIn: box.widthIn, heightIn: box.heightIn, ...(dragged ? { manualHeight: true as const } : {}) },
+    notes: { ...sheet.notes, xIn: box.xIn, yIn: box.yIn, widthIn: box.widthIn, heightIn: box.heightIn, manualHeight: dragged },
   };
 }
 

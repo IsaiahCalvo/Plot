@@ -2483,7 +2483,7 @@ function parseNotesFrame(value: unknown): NotesFrame | null {
     notes: value.notes.map(parseNote),
     // A height he dragged is kept. A frame from before fitting with a height
     // Plot picked (7.6 in and the like) is fitted to its notes (notes-fit.ts).
-    ...(value.manualHeight === true || (value.manualHeight === undefined && !wasAutoHeight(heightIn)) ? { manualHeight: true as const } : {}),
+    manualHeight: typeof value.manualHeight === "boolean" ? value.manualHeight : !wasAutoHeight(heightIn),
   };
 }
 

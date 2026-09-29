@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
-import { notesContentHeightIn } from "../src/document/print-notes.ts";
+import { DESK_MAX_NOTES_TYPE, notesContentHeightIn as contentAt } from "../src/document/print-notes.ts";
+const notesContentHeightIn = (frame: Parameters<typeof contentAt>[0]) => contentAt(frame, DESK_MAX_NOTES_TYPE);
 import { NOTES_FIT_MIN_IN } from "../src/document/notes-fit.ts";
 import { DEFAULT_NOTES_FRAME } from "../src/document/notes.ts";
 import { viewportBoxInches, type Sheet } from "../src/document/sheet.ts";
@@ -101,6 +102,14 @@ describe("a height he dragged", () => {
     doc = apply(doc, ...Array.from({ length: 16 }, (_, i) => addNote(`Note ${i}`)));
     expect(frameOf(doc).heightIn).toBeGreaterThan(5);
     expect(frameOf(doc).heightIn).toBeGreaterThanOrEqual(notesContentHeightIn(frameOf(doc)) - 1e-9);
+  });
+
+  it("a fitted frame stays fitted after a save and reopen", () => {
+    let doc = parsePlot(serializePlot(apply(withNotes(), addNote("Two"), addNote("Three"))));
+    expect(frameOf(doc).manualHeight).toBe(false);
+    const before = frameOf(doc).heightIn;
+    doc = apply(doc, addNote("Four"));
+    expect(frameOf(doc).heightIn).toBeGreaterThan(before);
   });
 
   it("survives a save and reopen", () => {

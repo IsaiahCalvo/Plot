@@ -1,6 +1,6 @@
 import { DEFAULT_NOTES_FRAME, MIN_NOTES_HEIGHT_IN, MIN_NOTES_WIDTH_IN, type NotesFrame } from "./notes.ts";
 import { NOTES_SPOT_SIZES } from "./notes-spot.ts";
-import { notesContentHeightIn } from "./print-notes.ts";
+import { DESK_MAX_NOTES_TYPE, notesContentHeightIn } from "./print-notes.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 
 /**
@@ -25,8 +25,12 @@ export function wasAutoHeight(heightIn: number): boolean {
   return AUTO_HEIGHTS.some((auto) => Math.abs(auto - heightIn) < 0.011);
 }
 
+/**
+ * Measured at the desk's largest type, so the notes never scroll inside the
+ * frame at any zoom, and the paper (set smaller) keeps a little air.
+ */
 export function fittedNotesHeightIn(frame: Pick<NotesFrame, "widthIn" | "heightIn" | "notes" | "manualHeight">): number {
-  const content = notesContentHeightIn(frame);
+  const content = notesContentHeightIn(frame, DESK_MAX_NOTES_TYPE);
   return frame.manualHeight ? Math.max(frame.heightIn, content) : Math.max(NOTES_FIT_MIN_IN, content);
 }
 
@@ -45,6 +49,7 @@ export function fitNotesFrame(sheet: Sheet): Sheet {
   const anchored = footRoom < headRoom ? frame.yIn + frame.heightIn - heightIn : frame.yIn;
   const xIn = Math.min(Math.max(frame.xIn, area.x), area.x + area.w - widthIn);
   const yIn = Math.min(Math.max(anchored, area.y), area.y + area.h - heightIn);
-  if (near(xIn, frame.xIn) && near(yIn, frame.yIn) && near(widthIn, frame.widthIn) && near(heightIn, frame.heightIn)) return sheet;
-  return { ...sheet, notes: { ...frame, xIn, yIn, widthIn, heightIn } };
+  const manualHeight = frame.manualHeight === true;
+  if (near(xIn, frame.xIn) && near(yIn, frame.yIn) && near(widthIn, frame.widthIn) && near(heightIn, frame.heightIn) && frame.manualHeight === manualHeight) return sheet;
+  return { ...sheet, notes: { ...frame, xIn, yIn, widthIn, heightIn, manualHeight } };
 }
