@@ -161,3 +161,14 @@ export async function roomsForBlankLocations(document: PlotDocument): Promise<{ 
   }
   return out;
 }
+
+/**
+ * The room the plan gives every placed Device, typed Location or not: what an
+ * Excel export writes for a blank Location and what an import reads a Location
+ * against (auto-location.ts). Zones are read by the document itself too.
+ */
+export async function planRoomsOf(document: PlotDocument): Promise<Record<string, string>> {
+  const devices = document.devices.map((device) => (deviceField(device, "location") ? { ...device, fields: { ...device.fields, location: "" } } : device));
+  const found = await roomsForBlankLocations({ ...document, devices }).catch(() => []);
+  return Object.fromEntries(found.map((item) => [item.deviceId, item.room]));
+}

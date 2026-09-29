@@ -25,6 +25,7 @@ import { parseDelimited, toTsv } from "./delimited.ts";
 import { doorHardware, doorOfHardware, doorRoleOf, isDoorScheduleRow, type DoorHardware } from "./door-schedule.ts";
 import { decideField, firstRowPerTag, matchTagCase, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { emptyPatchingCopies, parsePatchingCopies, type PatchingCopyRow } from "./patching.ts";
+import { autoLocationOf, excelLocation, type AutoRooms } from "./auto-location.ts";
 
 export type ScheduleHost = {
   readonly stencil: Stencil;
@@ -84,6 +85,8 @@ export type ScheduleCopyRow = {
   readonly tag: string;
   readonly type: string;
   readonly description: string;
+  /** The room the export wrote for a blank Location (auto-location.ts). */
+  readonly autoLocation?: string;
 } & DeviceFields;
 
 export type ScheduleCopies = {
@@ -232,9 +235,10 @@ export function scheduleRowsOf(document: ScheduleHost, kind: ScheduleKind): Sche
 }
 
 /** Every Device in the Schedule's Category, for the three-way Excel rule: hardware on a door included. */
-export function snapshotSchedule(document: ScheduleHost, kind: ScheduleKind): ScheduleCopyRow[] {
-  return devicesOnSchedule(document, kind).map((device) => rowOf(document, device)).map((row) => {
-    const copy: Record<string, string> = { tag: row.tag, type: row.type, description: row.description };
+export function snapshotSchedule(document: ScheduleHost, kind: ScheduleKind, rooms?: AutoRooms): ScheduleCopyRow[] {
+  return devicesOnSchedule(document, kind).map((device) => {
+    const row = rowOf(document, device);
+    const copy: Record<string, string> = { tag: row.tag, type: row.type, description: row.description, ...autoLocationOf(device, rooms) };
     for (const key of DEVICE_FIELD_KEYS) {
       if (row[key]) {
         copy[key] = row[key];
@@ -255,10 +259,10 @@ function scheduleValueOf(stencil: Stencil, device: Device, field: ScheduleField)
   return deviceField(device, field);
 }
 
-export function markScheduleCopiedOn(document: ScheduleHost, kind: ScheduleKind): ScheduleCopies {
+export function markScheduleCopiedOn(document: ScheduleHost, kind: ScheduleKind, rooms?: AutoRooms): ScheduleCopies {
   return {
     ...document.scheduleCopies,
-    [kind]: snapshotSchedule(document, kind),
+    [kind]: snapshotSchedule(document, kind, rooms),
   };
 }
 
@@ -397,7 +401,7 @@ export function createUnplacedFromExcel(input: {
   const series = requireSeries(input.stencil, input.block.seriesId);
   const parsed = parseFloorSequence(input.row.tag, series);
   const buildingFloor = parsed?.floor ?? 1;
-  const sequence = parsed?.sequence ?? nextSequence(input.devices, series.id, buildingFloor);
+  const sequence = parsed?.sequence ?? nextSequence(input.devices, series.id, buildingFloor, series);
   return {
     id: crypto.randomUUID(),
     blockId: input.block.id,
@@ -467,6 +471,8 @@ export function applyScheduleExcelOn(input: {
   rows: readonly ScheduleExcelRow[];
   resolutions?: readonly ScheduleClashResolution[];
   blocks?: BlockChoices;
+  /** The room the plan gives each Device: a Location equal to it stays automatic. */
+  rooms?: AutoRooms;
 }): { devices: Device[]; copies: ScheduleCopies; report: ImportReport } {
   const { stencil } = input.document;
   const unique = firstRowPerTag(matchTagCase(parseScheduleRows(input.rows), input.document.devices.map((device) => device.name)));
@@ -517,7 +523,7 @@ export function applyScheduleExcelOn(input: {
         continue;
       }
       const mine = scheduleValueOf(stencil, existing, field);
-      const excel = field === "type" ? (raw.length > 0 ? block.name : mine) : raw;
+      const excel = field === "type" ? (raw.length > 0 ? block.name : mine) : field === "location" ? excelLocation(raw, existing.id, input.rooms, base.autoLocation) : raw;
       const decision = decideField(baseValueOf(base, field), mine, excel);
       if (decision === "same" || decision === "mine") {
         continue;
@@ -547,7 +553,7 @@ export function applyScheduleExcelOn(input: {
   const nextDocument = { ...input.document, devices };
   return {
     devices,
-    copies: { ...input.document.scheduleCopies, [input.kind]: snapshotSchedule(nextDocument, input.kind) },
+    copies: { ...input.document.scheduleCopies, [input.kind]: snapshotSchedule(nextDocument, input.kind, input.rooms) },
     report: {
       updated: input.document.devices.filter((device) => updates.has(device.id)).map((device) => updates.get(device.id)!.name),
       added,
@@ -694,6 +700,7 @@ function parseCopyRow(value: unknown): ScheduleCopyRow {
     tag: typeof value.tag === "string" ? value.tag : "",
     type: typeof value.type === "string" ? value.type : "",
     description: typeof value.description === "string" ? value.description : "",
+    ...(typeof value.autoLocation === "string" && value.autoLocation ? { autoLocation: value.autoLocation } : {}),
   };
 }
 

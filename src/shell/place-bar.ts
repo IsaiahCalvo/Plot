@@ -1,4 +1,4 @@
-import { formatDeviceName, nextSequence } from "../document/device.ts";
+import { formatDeviceName, nextSequence, type Block } from "../document/device.ts";
 import type { PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { tileWords } from "../sheet/stencil.ts";
@@ -34,9 +34,13 @@ export function setPlacing(document: PlotDocument | null, sheet: Sheet | null, b
     placing = null;
     return;
   }
-  const floor = sheet?.buildingFloor ?? 1;
-  const next = formatDeviceName(series, floor, nextSequence(document.devices, series.id, floor));
-  placing = { name: tileWords(document, block).name, next };
+  placing = { name: tileWords(document, block).name, next: nextTagPreview(document, block, sheet?.buildingFloor ?? 1) };
+}
+
+/** The tag the next drop of a Block gets on a floor: the same rule the drop uses (device.ts `nextSequence`). */
+export function nextTagPreview(document: PlotDocument, block: Block, floor: number): string {
+  const series = document.stencil.series.find((item) => item.id === block.seriesId);
+  return series ? formatDeviceName(series, floor, nextSequence(document.devices, series.id, floor, series)) : "";
 }
 
 export function isPlacing(): boolean {

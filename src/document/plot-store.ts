@@ -30,6 +30,7 @@ import {
 import path from "node:path";
 import { parsePlot, serializePlot, type PlotDocument } from "./model.ts";
 import { patchingXlsxPathFor, serializePatchingXlsx } from "./patching.ts";
+import { withAutoLocations, zoneRoomsOf } from "./auto-location.ts";
 
 export const BACKUP_FOLDER = ".plot-backups";
 
@@ -255,7 +256,7 @@ export function writePlot(input: {
   const text = serializePlot(input.document);
   const backup = current ? backupBeforeWrite(filePath, input.policy, input.now) : null;
   writeFileAtomic(filePath, text);
-  writeFileAtomic(patchingXlsxPathFor(filePath), serializePatchingXlsx(input.document));
+  writeFileAtomic(patchingXlsxPathFor(filePath), serializePatchingXlsx(withAutoLocations(input.document, zoneRoomsOf(input.document))));
   return { path: filePath, revision: revisionOf(text), modifiedAt: statSync(filePath).mtime.toISOString(), backup };
 }
 
@@ -325,7 +326,7 @@ export function restoreBackup(input: { path: string; backup: string; now?: Date 
     copyFileSync(filePath, path.join(backupFolderFor(filePath), `damaged-${stampFor(input.now ?? new Date())}.plt`));
   }
   writeFileAtomic(filePath, text);
-  writeFileAtomic(patchingXlsxPathFor(filePath), serializePatchingXlsx(document));
+  writeFileAtomic(patchingXlsxPathFor(filePath), serializePatchingXlsx(withAutoLocations(document, zoneRoomsOf(document))));
   return { document, revision: revisionOf(text), modifiedAt: statSync(filePath).mtime.toISOString() };
 }
 

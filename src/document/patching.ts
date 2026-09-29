@@ -5,6 +5,7 @@ import { createUnplacedFromExcel } from "./schedule.ts";
 import { decideField, firstRowPerTag, matchTagCase, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
 import { parseDelimited, toTsv } from "./delimited.ts";
+import { autoLocationOf, excelLocation, type AutoRooms } from "./auto-location.ts";
 
 export const PATCHING_SECTION = "D";
 export const PATCHING_SECTION_TITLE = "Schedules";
@@ -141,6 +142,8 @@ export type PatchingCopyRow = {
   readonly mac: string;
   /** The room at the last export. */
   readonly location?: string;
+  /** The room the export wrote for a blank Location (auto-location.ts). */
+  readonly autoLocation?: string;
 };
 
 /**
@@ -298,8 +301,10 @@ export function patchingRowsOf(document: Pick<PatchingHost, "stencil" | "devices
   }));
 }
 
-export function snapshotPatching(document: Pick<PatchingHost, "stencil" | "devices">): PatchingCopyRow[] {
+export function snapshotPatching(document: Pick<PatchingHost, "stencil" | "devices">, rooms?: AutoRooms): PatchingCopyRow[] {
+  const byId = new Map(document.devices.map((device) => [device.id, device]));
   return patchingRowsOf(document).map((row) => ({
+    ...autoLocationOf(byId.get(row.deviceId)!, rooms),
     tag: row.tag,
     description: row.description,
     switch: row.switch,
@@ -719,6 +724,8 @@ export function applyPatchingExcelOn(input: {
   rows: readonly PatchingExcelRow[];
   resolutions?: readonly PatchingClashResolution[];
   blocks?: BlockChoices;
+  /** The room the plan gives each Device: a Location equal to it stays automatic. */
+  rooms?: AutoRooms;
 }): { devices: Device[]; copies: readonly PatchingCopyRow[]; report: ImportReport } {
   const { stencil } = input.document;
   const unique = firstRowPerTag(matchTagCase(parsePatchingRows(input.rows), input.document.devices.map((device) => device.name)));
@@ -776,7 +783,7 @@ export function applyPatchingExcelOn(input: {
       if (taken !== null) next = withField(next, field, taken);
     }
     // An old export wrote the Sheet id under Location; that is not a room.
-    const excelRoom = row.location === undefined || row.location === locationOfDevice(existing) || (existing.placement.kind === "placed" && row.location === existing.placement.sheetId) ? null : row.location;
+    const excelRoom = row.location === undefined || row.location === locationOfDevice(existing) || (existing.placement.kind === "placed" && row.location === existing.placement.sheetId) ? null : excelLocation(row.location, existing.id, input.rooms, base.autoLocation);
     if (excelRoom !== null) {
       const taken = pick("location", base.location ?? "", room, excelRoom);
       if (taken !== null) room = taken;
@@ -796,7 +803,7 @@ export function applyPatchingExcelOn(input: {
   const devices = [...input.document.devices.map((device) => updates.get(device.id) ?? device), ...created];
   return {
     devices,
-    copies: snapshotPatching({ ...input.document, devices }),
+    copies: snapshotPatching({ ...input.document, devices }, input.rooms),
     report: {
       updated: input.document.devices.filter((device) => updates.has(device.id)).map((device) => device.name),
       added,
@@ -851,6 +858,7 @@ function parseCopyRow(value: unknown): PatchingCopyRow {
     gateway: typeof patch.gateway === "string" ? patch.gateway : "",
     mac: typeof patch.mac === "string" ? patch.mac : "",
     ...(typeof value.location === "string" && value.location ? { location: value.location } : {}),
+    ...(typeof value.autoLocation === "string" && value.autoLocation ? { autoLocation: value.autoLocation } : {}),
   };
 }
 

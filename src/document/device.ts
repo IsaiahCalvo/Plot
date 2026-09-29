@@ -425,9 +425,35 @@ export function devicesOfSeriesOnFloor(
   return devices.filter((device) => device.seriesId === seriesId && device.buildingFloor === buildingFloor);
 }
 
-export function nextSequence(devices: readonly Device[], seriesId: string, buildingFloor: number): number {
+/**
+ * The next tag number in a Series on a floor: one past the highest in use,
+ * never a gap and never a number a Device holds (owner's decision,
+ * 2026-09-29: after an Excel import brings in C-1-99 the next is C-1-100).
+ * With the Series, a tag typed or imported by hand counts by its name too, so
+ * a Device renamed to C-1-07 in a Schedule is never given a twin.
+ */
+export function nextSequence(devices: readonly Device[], seriesId: string, buildingFloor: number, series?: Series): number {
   const used = devicesOfSeriesOnFloor(devices, seriesId, buildingFloor).map((device) => device.sequence);
+  if (series) {
+    for (const device of devices) {
+      const named = sequenceInName(device.name, series, buildingFloor);
+      if (named !== null) used.push(named);
+    }
+  }
   return used.length === 0 ? 1 : Math.max(...used) + 1;
+}
+
+function escapeTagText(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** The number a tag carries when it reads as this Series on this floor ("C-1-100" is 100), else null. */
+export function sequenceInName(name: string, series: Series, buildingFloor: number): number | null {
+  if (!series.pieces.some((piece) => piece.kind === "sequence")) return null;
+  const parts = series.pieces.map((piece) => (piece.kind === "text" ? escapeTagText(piece.value) : piece.kind === "floor" ? String(buildingFloor) : "(\\d+)"));
+  const match = new RegExp(`^${parts.join("-")}$`, "i").exec(name.trim());
+  const value = match ? Number(match[1]) : Number.NaN;
+  return Number.isInteger(value) && value >= 1 ? value : null;
 }
 
 export function planLabelOf(device: Device): string {
@@ -515,7 +541,7 @@ function namedDevice(input: {
   placement: DevicePlacement;
 }): Device {
   const series = requireSeries(input.stencil, input.block.seriesId);
-  const sequence = nextSequence(input.devices, series.id, input.buildingFloor);
+  const sequence = nextSequence(input.devices, series.id, input.buildingFloor, series);
   return {
     id: newDeviceId(),
     blockId: input.block.id,
@@ -638,7 +664,7 @@ export function retagDevicesOnSheetFloor(input: {
   for (const [seriesId, group] of bySeries) {
     const series = requireSeries(input.stencil, seriesId);
     const ordered = [...group].sort((left, right) => left.sequence - right.sequence);
-    let next = nextSequence(staying.concat(renamed), seriesId, floor);
+    let next = nextSequence(staying.concat(renamed), seriesId, floor, series);
     for (const device of ordered) {
       renamed.push(retag({ ...device, buildingFloor: floor, sequence: next }, series));
       next += 1;
@@ -670,7 +696,7 @@ export function copyPlacedDevicesToSheet(input: {
       continue;
     }
     const series = requireSeries(input.stencil, device.seriesId);
-    const sequence = nextSequence(next, device.seriesId, floor);
+    const sequence = nextSequence(next, device.seriesId, floor, series);
     next = [
       ...next,
       {

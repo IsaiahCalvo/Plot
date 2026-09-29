@@ -10,6 +10,7 @@ import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from
 import { carryUnderlayScale } from "./underlay-carry.ts";
 import { relinkDimensions } from "./dimension-links.ts";
 import { movePlanContents } from "./move-plan.ts";
+import { autoRoomsFor, type AutoRooms } from "./auto-location.ts";
 import {
   drawingScaleLabel,
   emptyTitleBlock,
@@ -477,7 +478,12 @@ export type PlotAction =
   | { readonly type: "editVerb"; readonly sheetId: string; readonly edit: EditVerb }
   | { readonly type: "openSchedule"; readonly kind: OpenScheduleKind }
   | { readonly type: "closeSchedule" }
-  | { readonly type: "exportSchedule"; readonly kind: OpenScheduleKind }
+  | {
+      readonly type: "exportSchedule";
+      readonly kind: OpenScheduleKind;
+      /** Rooms read off the PDF plan, by Device id; Zones are read here (auto-location.ts). */
+      readonly rooms?: AutoRooms;
+    }
   | {
       readonly type: "applyScheduleExcel";
       readonly kind: ScheduleKind;
@@ -485,6 +491,7 @@ export type PlotAction =
       readonly resolutions?: readonly ScheduleClashResolution[];
       /** Tag -> Block id picked in the import review for a new row. */
       readonly blocks?: Readonly<Record<string, string>>;
+      readonly rooms?: AutoRooms;
     }
   | { readonly type: "editScheduleField"; readonly deviceId: string; readonly field: ScheduleField | "tag"; readonly value: string }
   | { readonly type: "buildPatchingSchedule" }
@@ -493,6 +500,7 @@ export type PlotAction =
       readonly rows: readonly PatchingExcelRow[];
       readonly resolutions?: readonly PatchingClashResolution[];
       readonly blocks?: Readonly<Record<string, string>>;
+      readonly rooms?: AutoRooms;
     }
   | { readonly type: "editPatchingField"; readonly deviceId: string; readonly field: PatchingField; readonly value: string }
   | { readonly type: "setPatchingTableStyle"; readonly style: Partial<PatchingTableStyle> }
@@ -2034,14 +2042,14 @@ function applyActionCore(input: {
           project: { ...document.project, updatedAt: nowIso(input.now) },
           scheduleCopies: {
             ...document.scheduleCopies,
-            patching: snapshotPatching(document),
+            patching: snapshotPatching(document, autoRoomsFor(document, action.rooms)),
           },
         };
       }
       return {
         ...document,
         project: { ...document.project, updatedAt: nowIso(input.now) },
-        scheduleCopies: markScheduleCopiedOn(document, action.kind),
+        scheduleCopies: markScheduleCopiedOn(document, action.kind, autoRoomsFor(document, action.rooms)),
       };
     case "buildPatchingSchedule":
       return {
@@ -2055,6 +2063,7 @@ function applyActionCore(input: {
           rows: action.rows,
           resolutions: action.resolutions,
           blocks: action.blocks,
+          rooms: autoRoomsFor(document, action.rooms),
         });
         const next = pruneDocument({
           ...document,
@@ -2116,6 +2125,7 @@ function applyActionCore(input: {
           rows: action.rows,
           resolutions: action.resolutions,
           blocks: action.blocks,
+          rooms: autoRoomsFor(document, action.rooms),
         });
         return pruneDocument({
           ...document,

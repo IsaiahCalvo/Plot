@@ -113,7 +113,8 @@ import { installDeviceCard, isPhone, showNoteCard, withoutPhoneSchedule } from "
 import { installPatchingJump, revealDevice } from "./sheet/schedule-link.ts";
 import { linkScheduleRow } from "./sheet/schedule-grid.ts";
 import { zoomToSelection } from "./sheet/edit-clipboard.ts";
-import { roomsForBlankLocations } from "./sheet/room-labels.ts";
+import { planRoomsOf, roomsForBlankLocations } from "./sheet/room-labels.ts";
+import { autoRoomsFor, withAutoLocations } from "./document/auto-location.ts";
 import { derivedRooms, setDerivedRooms, withDerivedLocations, withRoomsFilled } from "./sheet/derived-rooms.ts";
 import { installSheetStrip, syncSheetStrip } from "./shell/sheet-strip.ts";
 import { installDeviceKeys, syncDeviceTabStop } from "./sheet/device-keys.ts";
@@ -2173,11 +2174,14 @@ async function exportScheduleXlsx(): Promise<void> {
     return;
   }
   try {
-    // The file shows what the card shows, suggested rooms included.
-    const bytes = kind === "patching" ? serializePatchingXlsx(state.document) : serializeScheduleXlsx(withDerivedLocations(state.document), kind);
+    // The file shows what the card shows: each blank Location is its room
+    // (owner's decision 2026-09-29), and the copy remembers it was automatic.
+    const rooms = await planRoomsOf(state.document);
+    const shown = withAutoLocations(state.document, autoRoomsFor(state.document, rooms));
+    const bytes = kind === "patching" ? serializePatchingXlsx(shown) : serializeScheduleXlsx(shown, kind);
     state.document = applyTracked({
       document: state.document,
-      action: { type: "exportSchedule", kind },
+      action: { type: "exportSchedule", kind, rooms },
     });
     const safe = state.document.project.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
     downloadBytes(
@@ -2199,10 +2203,12 @@ async function copySchedule(): Promise<void> {
     return;
   }
   try {
-    const tsv = kind === "patching" ? serializePatchingTsv(state.document) : serializeScheduleTsv(withDerivedLocations(state.document), kind);
+    const rooms = await planRoomsOf(state.document);
+    const shown = withAutoLocations(state.document, autoRoomsFor(state.document, rooms));
+    const tsv = kind === "patching" ? serializePatchingTsv(shown) : serializeScheduleTsv(shown, kind);
     state.document = applyTracked({
       document: state.document,
-      action: { type: "exportSchedule", kind },
+      action: { type: "exportSchedule", kind, rooms },
     });
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(tsv);
@@ -2318,10 +2324,11 @@ async function applyScheduleRows(
     placement: device.placement,
   }));
   try {
-    const report = applyScheduleExcelOn({ document: state.document, kind, rows, resolutions, blocks }).report;
+    const rooms = await planRoomsOf(state.document);
+    const report = applyScheduleExcelOn({ document: state.document, kind, rows, resolutions, blocks, rooms: autoRoomsFor(state.document, rooms) }).report;
     state.document = applyTracked({
       document: state.document,
-      action: { type: "applyScheduleExcel", kind, rows, resolutions, blocks },
+      action: { type: "applyScheduleExcel", kind, rows, resolutions, blocks, rooms },
     });
     state.clashPrompt = null;
     state.pendingScheduleRows = null;
@@ -2361,10 +2368,11 @@ async function applyPatchingRows(
     placement: device.placement,
   }));
   try {
-    const report = applyPatchingExcelOn({ document: state.document, rows, resolutions, blocks }).report;
+    const rooms = await planRoomsOf(state.document);
+    const report = applyPatchingExcelOn({ document: state.document, rows, resolutions, blocks, rooms: autoRoomsFor(state.document, rooms) }).report;
     state.document = applyTracked({
       document: state.document,
-      action: { type: "applyPatchingExcel", rows, resolutions, blocks },
+      action: { type: "applyPatchingExcel", rows, resolutions, blocks, rooms },
     });
     state.clashPrompt = null;
     state.pendingScheduleRows = null;
