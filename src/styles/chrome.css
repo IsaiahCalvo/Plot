@@ -1338,11 +1338,6 @@ label.dock-btn {
   border-radius: var(--r-card);
   background: var(--chrome);
   box-shadow: var(--shadow-float);
-  scrollbar-width: none;
-}
-
-.sheet-tab-strip::-webkit-scrollbar {
-  display: none;
 }
 
 .tab-section {

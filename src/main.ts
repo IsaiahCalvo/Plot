@@ -1,3 +1,4 @@
+import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { isLayerHidden, isLayerLocked } from "./document/layers.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
 import type { PickTransform } from "./sheet/desk-tools.ts";
@@ -4519,5 +4520,6 @@ installFind({ document: () => state.document, onGo: goToFindHit });
 installPatchingJump(() => void openSchedule("patching"));
 installDeviceCard({ document: () => state.document, send: (action, done) => void panelAction.peek()?.(action, done) });
 installDockFit();
+bindScrollAreas();
 installManage();
 void boot();
