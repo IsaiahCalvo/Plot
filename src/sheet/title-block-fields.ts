@@ -135,10 +135,22 @@ function activate(): void {
       el.setAttribute("contenteditable", "plaintext-only");
     }
   }
-  if (!root.contains(document.activeElement)) {
+  // Critique 6, finding 1: every commit from the right panel repaints the strip.
+  // Taking the caret then threw Tab out of the panel and onto the paper, where
+  // the next words replaced another field. The strip only takes the caret when
+  // he is not already typing somewhere else.
+  if (!root.contains(document.activeElement) && !typingElsewhere(root)) {
     focusEntryField(root);
   }
   reportOverflow(root);
+}
+
+/** True while a text field outside the strip (the right panel's list) has the caret. */
+export function typingElsewhere(root: HTMLElement, active: Element | null = document.activeElement): boolean {
+  if (!(active instanceof HTMLElement) || root.contains(active)) {
+    return false;
+  }
+  return active.matches("input:not([type=button]):not([type=checkbox]):not([type=radio]), textarea, select") || active.isContentEditable;
 }
 
 /**

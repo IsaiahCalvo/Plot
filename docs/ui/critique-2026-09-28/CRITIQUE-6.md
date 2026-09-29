@@ -219,7 +219,7 @@ is polish. No P0 was found.
 - **What I did.** Picked the polyline on the 3/16" Sheet.
 - **What happened.** Properties ▸ Length "8.21 in" (`11`). Walls and Dimensions on the same Sheet speak
   feet and inches of the building.
-- **Fix.** Show the building length on a scaled Sheet ("43'-9\"") with the paper length after it.
+- **Fix.** Show the building length on a scaled Sheet (43'-9") with the paper length after it.
 
 ### 11. P3. Smaller things
 

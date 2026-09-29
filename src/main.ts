@@ -1426,6 +1426,43 @@ async function persistOpen(okPrefix: string): Promise<PlotResponse | null> {
 }
 
 /**
+ * Writes an undo, redo or History jump. A step that changes the Project's name
+ * takes the file with it, as the rename did (critique 6, leftover b), so the
+ * job folder never keeps a name he backed out of. A file that never followed
+ * the name (a copy, a hand-named file) is left where it is.
+ */
+async function persistStep(before: PlotDocument | null, okPrefix: string): Promise<void> {
+  const now = state.document;
+  const path = state.openPath;
+  const followed = before && path ? fileNameFromRelativePath(path).toLowerCase() === `${before.project.name.trim()}.plt`.toLowerCase() : false;
+  if (!now || !path || !before || !followed || before.project.name === now.project.name) {
+    await persistOpen(okPrefix);
+    return;
+  }
+  // A rename carries the revision it was built on: let any save in flight land first.
+  await persistChain;
+  try {
+    const saved = await guardedRename({ path, name: now.project.name, document: withLastOpenSheet(now) });
+    if (!saved?.document) {
+      return;
+    }
+    if (state.document === now) {
+      state.document = saved.document;
+    }
+    state.openPath = saved.path;
+    state.projectName = saved.document.project.name;
+    state.renameName = saved.document.project.name;
+    writeSession();
+    setStatus(`${okPrefix.startsWith("Undo") ? "Renamed the file back to" : "Renamed the file to"} ${fileNameFromRelativePath(saved.path)}`);
+    await refreshAllPlots({ quiet: true });
+  } catch (error) {
+    // The old name is taken by another job now: keep this file, save the step.
+    setStatus(`${error instanceof Error ? error.message : "Could not rename the file"} The file keeps its name.`, "error");
+    await persistOpen(okPrefix);
+  }
+}
+
+/**
  * Stamps the Sheet on the desk into the document so a fresh session that opens
  * this PLT lands back on it instead of the empty desk.
  */
@@ -3611,6 +3648,7 @@ async function undoStep(): Promise<void> {
   if (!step || !state.document) {
     return;
   }
+  const before = state.document;
   state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
   // The delete choice is a preference, not part of the drawing (critique 4, finding 5).
   state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(step.document, state.document), state.document));
@@ -3618,7 +3656,7 @@ async function undoStep(): Promise<void> {
   syncSelectedSheet();
   syncSelectedDevice();
   render();
-  await persistOpen(`Undo ${step.label}`);
+  await persistStep(before, `Undo ${step.label}`);
   render();
 }
 
@@ -3629,6 +3667,7 @@ async function redoStep(): Promise<void> {
   if (!step || !state.document) {
     return;
   }
+  const before = state.document;
   state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
   // The delete choice is a preference, not part of the drawing (critique 4, finding 5).
   state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(step.document, state.document), state.document));
@@ -3636,7 +3675,7 @@ async function redoStep(): Promise<void> {
   syncSelectedSheet();
   syncSelectedDevice();
   render();
-  await persistOpen(`Redo ${step.label}`);
+  await persistStep(before, `Redo ${step.label}`);
   render();
 }
 
@@ -4522,13 +4561,14 @@ async function jumpHistory(offset: number): Promise<void> {
     step = next;
   }
   if (!step || !state.document) return;
+  const before = state.document;
   state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
   state.document = carrySelection(state.document, keepScheduleOpen(step.document, state.document));
   resetDrawSession();
   syncSelectedSheet();
   syncSelectedDevice();
   render();
-  await persistOpen(offset < 0 ? `Undo ${Math.abs(offset)} step${offset === -1 ? "" : "s"}` : `Redo ${offset} step${offset === 1 ? "" : "s"}`);
+  await persistStep(before, offset < 0 ? `Undo ${Math.abs(offset)} step${offset === -1 ? "" : "s"}` : `Redo ${offset} step${offset === 1 ? "" : "s"}`);
   render();
 }
 
