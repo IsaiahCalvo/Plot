@@ -1444,8 +1444,21 @@ function applyActionCore(input: {
       return withDevices(document, withProjectSymbolSize(document.stencil, freed, projectSymbolSizeIn(document)), input.now);
     }
     case "renameProject": {
+      const name = requireProjectName(action.name);
+      const was = document.project.name;
+      // A title block that printed the old Project name follows the rename; one
+      // he typed something else into keeps it (critique 5, finding 9).
+      const sections = document.sections.map((section) => ({
+        ...section,
+        sheets: section.sheets.map((sheet) =>
+          sheet.titleBlock.projectName === was || sheet.titleBlock.projectName.trim() === ""
+            ? { ...sheet, titleBlock: { ...sheet.titleBlock, projectName: name } }
+            : sheet,
+        ),
+      }));
       return {
         ...document,
+        sections,
         project: {
           ...document.project,
           name: requireProjectName(action.name),

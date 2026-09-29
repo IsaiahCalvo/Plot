@@ -1,0 +1,327 @@
+/**
+ * Safe writes for the job file (critique 5, findings 1, 2, 4 and 9).
+ *
+ * - Every save names the revision it was based on. A save whose base is not
+ *   the file on disk is refused, never written over another window's work
+ *   (Survey's rule: a stale write is refused, the newer copy wins until the
+ *   person chooses).
+ * - The write goes to a temporary file that is renamed over the old one, so a
+ *   crash mid-save leaves the old file whole.
+ * - Before a save replaces the file, the old one is kept in a hidden
+ *   `.plot-backups/<name>/` folder next to it: the last few saves plus one a day.
+ * - A file that will not parse is reported by name, with its newest good backup.
+ */
+import { createHash, randomBytes } from "node:crypto";
+import {
+  closeSync,
+  copyFileSync,
+  existsSync,
+  fsyncSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+  writeSync,
+} from "node:fs";
+import path from "node:path";
+import { parsePlot, serializePlot, type PlotDocument } from "./model.ts";
+import { patchingXlsxPathFor, serializePatchingXlsx } from "./patching.ts";
+
+export const BACKUP_FOLDER = ".plot-backups";
+
+export type Revision = { revision: string; modifiedAt: string };
+export type BackupInfo = { file: string; savedAt: string };
+
+export type SaveRefusal = "stale" | "missing" | "exists";
+
+/** A save Plot would not make, because it would throw away someone's work. */
+export class PlotSaveRefused extends Error {
+  readonly code: SaveRefusal;
+  readonly current: Revision | null;
+  constructor(code: SaveRefusal, message: string, current: Revision | null = null) {
+    super(message);
+    this.code = code;
+    this.current = current;
+  }
+}
+
+/** A job file that will not open, with the newest backup that will. */
+export class PlotDamaged extends Error {
+  readonly code = "damaged";
+  readonly fileName: string;
+  readonly backup: BackupInfo | null;
+  constructor(fileName: string, message: string, backup: BackupInfo | null) {
+    super(message);
+    this.fileName = fileName;
+    this.backup = backup;
+  }
+}
+
+export function revisionOf(text: string | Buffer): string {
+  return createHash("sha256").update(text).digest("hex").slice(0, 16);
+}
+
+export function readRevision(filePath: string): Revision | null {
+  if (!existsSync(filePath)) {
+    return null;
+  }
+  const bytes = readFileSync(filePath);
+  return { revision: revisionOf(bytes), modifiedAt: statSync(filePath).mtime.toISOString() };
+}
+
+/** Write next to the target, flush, then rename over it: the old file stays whole until the new one is. */
+export function writeFileAtomic(filePath: string, data: string | Uint8Array): void {
+  mkdirSync(path.dirname(filePath), { recursive: true });
+  const temp = path.join(path.dirname(filePath), `.${path.basename(filePath)}.${randomBytes(4).toString("hex")}.tmp`);
+  const fd = openSync(temp, "w");
+  try {
+    const bytes = typeof data === "string" ? Buffer.from(data, "utf8") : data;
+    let at = 0;
+    while (at < bytes.length) {
+      at += writeSync(fd, bytes, at, bytes.length - at);
+    }
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  try {
+    renameSync(temp, filePath);
+  } catch (error) {
+    rmSync(temp, { force: true });
+    throw error;
+  }
+}
+
+export function backupFolderFor(filePath: string): string {
+  return path.join(path.dirname(filePath), BACKUP_FOLDER, path.basename(filePath).replace(/\.plt$/i, ""));
+}
+
+const BACKUP_NAME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z(?:-\d+)?\.plt$/;
+
+function stampFor(date: Date): string {
+  return date.toISOString().replace(/:/g, "-").replace(".", "-");
+}
+
+function savedAtOf(file: string): string | null {
+  const m = BACKUP_NAME.exec(file);
+  return m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}.${m[7]}Z` : null;
+}
+
+/** Backups of this job file, newest first. */
+export function listBackups(filePath: string): BackupInfo[] {
+  const folder = backupFolderFor(filePath);
+  if (!existsSync(folder)) {
+    return [];
+  }
+  return readdirSync(folder)
+    .map((file) => ({ file, savedAt: savedAtOf(file) }))
+    .filter((item): item is BackupInfo => item.savedAt !== null)
+    .sort((a, b) => (a.file < b.file ? 1 : a.file > b.file ? -1 : 0));
+}
+
+export type BackupPolicy = {
+  /** No new backup when the newest is younger than this. Autosave writes every few seconds. */
+  minIntervalMs: number;
+  /** The newest backups always kept. */
+  keepRecent: number;
+  /** One backup a day is kept for this many days. */
+  keepDays: number;
+  /** Never more than this many files in one job's backup folder. */
+  maxTotal: number;
+};
+
+export const DEFAULT_BACKUP_POLICY: BackupPolicy = { minIntervalMs: 2 * 60_000, keepRecent: 10, keepDays: 14, maxTotal: 30 };
+
+/** Delete backups past the policy: the newest few, then the newest of each day, under a cap. */
+export function pruneBackups(filePath: string, policy: BackupPolicy = DEFAULT_BACKUP_POLICY, now = new Date()): string[] {
+  const all = listBackups(filePath);
+  const keep = new Set(all.slice(0, policy.keepRecent).map((item) => item.file));
+  const days = new Set<string>();
+  const oldest = now.getTime() - policy.keepDays * 86_400_000;
+  for (const item of all) {
+    const day = item.savedAt.slice(0, 10);
+    if (!days.has(day) && Date.parse(item.savedAt) >= oldest) {
+      days.add(day);
+      keep.add(item.file);
+    }
+  }
+  const kept = all.filter((item) => keep.has(item.file)).slice(0, policy.maxTotal).map((item) => item.file);
+  const removed = all.map((item) => item.file).filter((file) => !kept.includes(file));
+  for (const file of removed) {
+    rmSync(path.join(backupFolderFor(filePath), file), { force: true });
+  }
+  return removed;
+}
+
+/** Keep the file about to be replaced, unless a backup was taken a moment ago. */
+export function backupBeforeWrite(filePath: string, policy: BackupPolicy = DEFAULT_BACKUP_POLICY, now = new Date()): string | null {
+  if (!existsSync(filePath)) {
+    return null;
+  }
+  const newest = listBackups(filePath)[0];
+  if (newest && now.getTime() - Date.parse(newest.savedAt) < policy.minIntervalMs) {
+    return null;
+  }
+  const folder = backupFolderFor(filePath);
+  mkdirSync(folder, { recursive: true });
+  let file = `${stampFor(now)}.plt`;
+  for (let n = 1; existsSync(path.join(folder, file)); n += 1) {
+    file = `${stampFor(now)}-${n}.plt`;
+  }
+  copyFileSync(filePath, path.join(folder, file));
+  pruneBackups(filePath, policy, now);
+  return file;
+}
+
+/** The newest backup that opens, if any. */
+export function latestGoodBackup(filePath: string): BackupInfo | null {
+  for (const item of listBackups(filePath)) {
+    try {
+      parsePlot(readFileSync(path.join(backupFolderFor(filePath), item.file), "utf8"));
+      return item;
+    } catch {
+      // Keep looking: an older copy may be whole.
+    }
+  }
+  return null;
+}
+
+/** Why a file will not open, in words Isaiah can act on. */
+export function damageReason(fileName: string, error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  const newer = /Unsupported PLT version: (\d+)/.exec(message);
+  if (newer) {
+    return `${fileName} could not be opened: it was saved by a newer Plot (file version ${newer[1]}).`;
+  }
+  if (message === "File is not a PLT") {
+    return `${fileName} could not be opened: it is not a Plot job file.`;
+  }
+  return `${fileName} could not be opened: the file is damaged or incomplete.`;
+}
+
+export type SavedPlot = { path: string; revision: string; modifiedAt: string; backup: string | null };
+
+/**
+ * Write the job file and its Excel sidecar. `baseRevision` is the file this
+ * document was built on; when the file on disk is no longer that one the save
+ * is refused. `create` refuses to replace a file that already exists.
+ */
+export function writePlot(input: {
+  document: PlotDocument;
+  path: string;
+  baseRevision?: string | null;
+  create?: boolean;
+  policy?: BackupPolicy;
+  now?: Date;
+}): SavedPlot {
+  const filePath = input.path;
+  const name = path.basename(filePath);
+  const current = readRevision(filePath);
+  if (input.create && current) {
+    throw new PlotSaveRefused("exists", `A PLT named ${name} already exists in this job folder`, current);
+  }
+  if (!input.create && typeof input.baseRevision === "string") {
+    if (!current) {
+      throw new PlotSaveRefused("missing", `${name} is no longer in the job folder. It was moved, renamed or deleted outside Plot.`);
+    }
+    if (current.revision !== input.baseRevision) {
+      throw new PlotSaveRefused("stale", `${name} changed in another window since this one last saved.`, current);
+    }
+  }
+  const text = serializePlot(input.document);
+  const backup = current ? backupBeforeWrite(filePath, input.policy, input.now) : null;
+  writeFileAtomic(filePath, text);
+  writeFileAtomic(patchingXlsxPathFor(filePath), serializePatchingXlsx(input.document));
+  return { path: filePath, revision: revisionOf(text), modifiedAt: statSync(filePath).mtime.toISOString(), backup };
+}
+
+/** Open a job file, or say which file is damaged and which backup opens. */
+export function readPlot(filePath: string): { document: PlotDocument } & Revision {
+  const bytes = readFileSync(filePath);
+  try {
+    const document = parsePlot(bytes.toString("utf8"));
+    return { document, revision: revisionOf(bytes), modifiedAt: statSync(filePath).mtime.toISOString() };
+  } catch (error) {
+    const name = path.basename(filePath);
+    throw new PlotDamaged(name, damageReason(name, error), latestGoodBackup(filePath));
+  }
+}
+
+/**
+ * Put a backup back as the job file. The damaged file is not thrown away: it
+ * is kept in the backup folder as `damaged-<time>.plt`.
+ */
+export function restoreBackup(input: { path: string; backup: string; now?: Date }): { document: PlotDocument } & Revision {
+  const filePath = input.path;
+  const file = path.basename(input.backup);
+  if (file !== input.backup || savedAtOf(file) === null) {
+    throw new Error("That is not one of this job's backups");
+  }
+  const source = path.join(backupFolderFor(filePath), file);
+  const text = readFileSync(source, "utf8");
+  const document = parsePlot(text);
+  if (existsSync(filePath)) {
+    copyFileSync(filePath, path.join(backupFolderFor(filePath), `damaged-${stampFor(input.now ?? new Date())}.plt`));
+  }
+  writeFileAtomic(filePath, text);
+  writeFileAtomic(patchingXlsxPathFor(filePath), serializePatchingXlsx(document));
+  return { document, revision: revisionOf(text), modifiedAt: statSync(filePath).mtime.toISOString() };
+}
+
+/**
+ * Save the document under a new file name in the same job folder: the new file
+ * is written whole before the old one (and its Excel sidecar) goes, and the
+ * backups move with it. Refused when the name is taken or the old file changed.
+ */
+export function renamePlot(input: {
+  document: PlotDocument;
+  from: string;
+  to: string;
+  baseRevision?: string | null;
+  policy?: BackupPolicy;
+  now?: Date;
+}): SavedPlot {
+  const { from, to } = input;
+  if (path.resolve(from) === path.resolve(to)) {
+    return writePlot({ document: input.document, path: from, baseRevision: input.baseRevision, policy: input.policy, now: input.now });
+  }
+  const caseOnly = path.resolve(from).toLowerCase() === path.resolve(to).toLowerCase();
+  const current = readRevision(from);
+  if (typeof input.baseRevision === "string") {
+    if (!current) {
+      throw new PlotSaveRefused("missing", `${path.basename(from)} is no longer in the job folder. It was moved, renamed or deleted outside Plot.`);
+    }
+    if (current.revision !== input.baseRevision) {
+      throw new PlotSaveRefused("stale", `${path.basename(from)} changed in another window since this one last saved.`, current);
+    }
+  }
+  if (!caseOnly && existsSync(to)) {
+    throw new PlotSaveRefused("exists", `A PLT named ${path.basename(to)} already exists in this job folder. Pick another name.`, readRevision(to));
+  }
+  if (current) {
+    backupBeforeWrite(from, { ...(input.policy ?? DEFAULT_BACKUP_POLICY), minIntervalMs: 0 }, input.now);
+  }
+  const oldBackups = backupFolderFor(from);
+  const newBackups = backupFolderFor(to);
+  if (existsSync(oldBackups) && (caseOnly || !existsSync(newBackups))) {
+    renameSync(oldBackups, `${oldBackups}.moving`);
+    renameSync(`${oldBackups}.moving`, newBackups);
+  }
+  if (caseOnly && current) {
+    renameSync(from, `${from}.renaming`);
+    renameSync(`${from}.renaming`, to);
+  }
+  const saved = writePlot({ document: input.document, path: to, policy: input.policy, now: input.now });
+  if (!caseOnly) {
+    rmSync(from, { force: true });
+  }
+  const oldSidecar = patchingXlsxPathFor(from);
+  if (!caseOnly && existsSync(oldSidecar)) {
+    unlinkSync(oldSidecar);
+  }
+  return saved;
+}

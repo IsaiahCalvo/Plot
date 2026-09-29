@@ -5,20 +5,26 @@ import type { Plugin } from "vite";
 import { existsSync, readFileSync } from "node:fs";
 import {
   listPlotsInJobFolder,
-  openPlot,
   parsePlot,
   patchingXlsxPathFor,
   plotFileName,
   preparePlotForSave,
   resolveJobsRoot,
   resolveUnderRoot,
-  saveNewPlot,
-  savePlot,
   issuePlot,
   inspectIssuePdf,
   assertSafeRelativeName,
   type PrintScope,
 } from "../document/index.ts";
+import {
+  listBackups,
+  PlotDamaged,
+  PlotSaveRefused,
+  readPlot,
+  renamePlot,
+  restoreBackup,
+  writePlot,
+} from "../document/plot-store.ts";
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status;
@@ -133,21 +139,60 @@ export function plotLocalApi(): Plugin {
             }
             const document = preparePlotForSave(parsePlot(JSON.stringify(body.document)));
             const jobFolder = assertSafeRelativeName(body.jobFolder, "Job folder");
-            const fileName =
-              typeof body.fileName === "string" && body.fileName.trim().length > 0
-                ? assertSafeRelativeName(body.fileName, "File name")
-                : plotFileName(document.project.name);
+            const named = typeof body.fileName === "string" && body.fileName.trim().length > 0;
+            const fileName = named ? assertSafeRelativeName(String(body.fileName), "File name") : plotFileName(document.project.name);
             const filePath = resolveUnderRoot(root, path.join(jobFolder, fileName));
-            const creating = typeof body.fileName !== "string" || body.fileName.trim().length === 0;
-            if (creating) {
-              saveNewPlot({ document, path: filePath });
-            } else {
-              savePlot({ document, path: filePath });
-            }
+            // No file name, or `create`, is a new job file: never written over one.
+            const saved = writePlot({
+              document,
+              path: filePath,
+              create: !named || body.create === true,
+              baseRevision: typeof body.baseRevision === "string" ? body.baseRevision : null,
+            });
             // A lean save (the desk's autosave) keeps the document it sent.
-            sendJson(res, 200, body.lean === true
-              ? { path: path.relative(root, filePath) }
-              : { document, path: path.relative(root, filePath) });
+            const reply = { path: path.relative(root, filePath), revision: saved.revision, modifiedAt: saved.modifiedAt };
+            sendJson(res, 200, body.lean === true ? reply : { ...reply, document });
+            return;
+          }
+
+          if (req.method === "POST" && url === "/api/plots/rename") {
+            const body = await readJson(req);
+            if (!isRecord(body) || typeof body.path !== "string" || typeof body.name !== "string" || !("document" in body)) {
+              sendJson(res, 400, { error: "path, name and document are required" });
+              return;
+            }
+            const from = resolveUnderRoot(root, body.path);
+            const document = preparePlotForSave(parsePlot(JSON.stringify(body.document)));
+            const to = resolveUnderRoot(root, path.join(path.dirname(path.relative(root, from)), plotFileName(body.name)));
+            const saved = renamePlot({
+              document,
+              from,
+              to,
+              baseRevision: typeof body.baseRevision === "string" ? body.baseRevision : null,
+            });
+            sendJson(res, 200, { document, path: path.relative(root, to), revision: saved.revision, modifiedAt: saved.modifiedAt });
+            return;
+          }
+
+          if (req.method === "POST" && url === "/api/plots/backups") {
+            const body = await readJson(req);
+            if (!isRecord(body) || typeof body.path !== "string") {
+              sendJson(res, 400, { error: "path is required" });
+              return;
+            }
+            sendJson(res, 200, { backups: listBackups(resolveUnderRoot(root, body.path)) });
+            return;
+          }
+
+          if (req.method === "POST" && url === "/api/plots/restore-backup") {
+            const body = await readJson(req);
+            if (!isRecord(body) || typeof body.path !== "string" || typeof body.backup !== "string") {
+              sendJson(res, 400, { error: "path and backup are required" });
+              return;
+            }
+            const filePath = resolveUnderRoot(root, body.path);
+            const restored = restoreBackup({ path: filePath, backup: body.backup });
+            sendJson(res, 200, { ...restored, path: path.relative(root, filePath) });
             return;
           }
 
@@ -199,15 +244,21 @@ export function plotLocalApi(): Plugin {
               return;
             }
             const filePath = resolveUnderRoot(root, body.path);
-            sendJson(res, 200, {
-              document: openPlot({ path: filePath }),
-              path: path.relative(root, filePath),
-            });
+            const opened = readPlot(filePath);
+            sendJson(res, 200, { ...opened, path: path.relative(root, filePath) });
             return;
           }
 
           sendJson(res, 404, { error: "Not found" });
         } catch (error) {
+          if (error instanceof PlotSaveRefused) {
+            sendJson(res, 409, { error: error.message, code: error.code, current: error.current });
+            return;
+          }
+          if (error instanceof PlotDamaged) {
+            sendJson(res, 422, { error: error.message, code: error.code, fileName: error.fileName, backup: error.backup });
+            return;
+          }
           const message = error instanceof Error ? error.message : "Request failed";
           const missing = message.includes("ENOENT");
           sendJson(res, missing ? 404 : 400, {
