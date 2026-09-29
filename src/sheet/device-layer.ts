@@ -4,6 +4,7 @@ import { isLayerHidden } from "../document/layers.ts";
 import { allSheets } from "../document/sheet.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { figureSvg } from "./figures.ts";
+import { tileWords } from "./stencil.ts";
 
 /**
  * The Devices on the open Sheet. A Sheet can carry 500 of them, so the layer is
@@ -49,11 +50,11 @@ function cachedBody(device: Placed, block: Block | undefined, pxPerIn: number): 
  * The accessible name is the tag, the Block and the room, so a screen reader
  * hears "C-1-01, Camera, Office 104", not "button" (critique 5, finding 6).
  */
-export function deviceMarkName(device: Device, block: Block | undefined): string {
-  return [device.name, block?.name, device.fields?.location].filter((word): word is string => Boolean(word && word.trim())).join(", ");
+export function deviceMarkName(device: Device, block: Block | undefined, blockWord?: string): string {
+  return [device.name, blockWord ?? block?.name, device.fields?.location].filter((word): word is string => Boolean(word && word.trim())).join(", ");
 }
 
-function markBody(device: Placed, block: Block | undefined, pxPerIn: number): Body {
+function markBody(device: Placed, block: Block | undefined, pxPerIn: number, document: PlotDocument): Body {
   const hit = cachedBody(device, block, pxPerIn);
   if (hit) {
     return hit;
@@ -61,7 +62,7 @@ function markBody(device: Placed, block: Block | undefined, pxPerIn: number): Bo
   const width = device.placement.widthIn * pxPerIn;
   const height = device.placement.heightIn * pxPerIn;
   const body: Body = {
-    attrs: `data-device-id="${escapeAttr(device.id)}" data-block-id="${escapeAttr(device.blockId)}" data-width-in="${device.placement.widthIn}" data-height-in="${device.placement.heightIn}" aria-label="${escapeAttr(deviceMarkName(device, block))}"`,
+    attrs: `data-device-id="${escapeAttr(device.id)}" data-block-id="${escapeAttr(device.blockId)}" data-width-in="${device.placement.widthIn}" data-height-in="${device.placement.heightIn}" aria-label="${escapeAttr(deviceMarkName(device, block, block ? tileWords(document, block).name : undefined))}"`,
     inner: `${block ? figureSvg(block.figure) : ""}<span class="device-label" aria-hidden="true">${escapeAttr(device.name)}</span>`,
     size: `--w:${width}px;--h:${height}px`,
   };
@@ -75,7 +76,7 @@ function markClass(chosen: boolean): string {
 }
 
 function markHtml(part: MarkPart): string {
-  return `<button type="button" class="${markClass(part.chosen)}" style="left:${part.left}px;top:${part.top}px;${part.body.size}" ${part.body.attrs}>${part.body.inner}</button>`;
+  return `<button type="button" class="${markClass(part.chosen)}" tabindex="-1" style="left:${part.left}px;top:${part.top}px;${part.body.size}" ${part.body.attrs}>${part.body.inner}</button>`;
 }
 
 export function renderDeviceLayerHtml(input: {
@@ -96,7 +97,7 @@ export function renderDeviceLayerHtml(input: {
     .filter((device) => !sheet || !isLayerHidden(sheet.layerStates, device.layerId))
     .map((device) => ({
       id: device.id,
-      body: markBody(device, blocks.get(device.blockId), input.pxPerIn),
+      body: markBody(device, blocks.get(device.blockId), input.pxPerIn, input.document),
       left: device.placement.xIn * input.pxPerIn,
       top: device.placement.yIn * input.pxPerIn,
       chosen: selected.has(device.id),

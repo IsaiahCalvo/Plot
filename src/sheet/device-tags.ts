@@ -278,6 +278,12 @@ export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, Pap
   }
 }
 
+/** The mark's tag: its last child, as device-layer.ts writes it. */
+function labelOf(mark: HTMLElement): HTMLElement | null {
+  const last = mark.lastElementChild;
+  return last instanceof HTMLElement && last.classList.contains("device-label") ? last : mark.querySelector<HTMLElement>(".device-label");
+}
+
 /** A tag's 10 px layout size depends only on its words, so each is measured once. */
 const labelSizes = new Map<string, { w: number; h: number }>();
 
@@ -294,35 +300,29 @@ function zoomVar(el: Element, selector: string, name: string): number {
 }
 
 /**
- * One layer's tags. Every Device in a layer shares one camera, so one mark is
- * measured for the screen scale and the rest is arithmetic from each mark's
+ * One layer's tags. Every Device in a layer shares one camera, so the screen
+ * scale comes from the camera and the rest is arithmetic from each mark's
  * paper position: 500 Devices used to force 500 box reads (critique 5, finding 3).
  */
 function layoutLayer(layer: HTMLElement, tags: ReadonlyMap<string, PaperTag>, shown: ScreenTag[]): void {
   const marks = [...layer.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el.classList.contains("device-mark"));
-  const probe = marks[0];
-  if (!probe) return;
-  // Reads first: the probe's box and any tag words not measured yet.
-  const box = probe.getBoundingClientRect();
-  const ow = probe.offsetWidth;
+  if (marks.length === 0) return;
+  // Only a tag's words are read from the page, and only the first time they
+  // show; everything else is arithmetic, so a patch never forces a layout.
   for (const mark of marks) {
-    const label = mark.querySelector<HTMLElement>(".device-label");
+    const label = labelOf(mark);
     const text = label?.textContent ?? "";
     if (label && !labelSizes.has(text) && label.offsetWidth > 0) {
       labelSizes.set(text, { w: label.offsetWidth, h: label.offsetHeight });
     }
   }
-  if (box.width <= 0 || ow <= 0) return;
-  // Screen px per layout px, and the glyph floor (draw.css --floor: 11 screen px at the painted zoom).
-  const s = box.width / ow;
-  const floor = (11 * s) / (zoomVar(layer, "[data-desk]", "--desk-zoom") * zoomVar(layer, "[data-viewport-world]", "--plan-zoom"));
+  // Screen px per layout px: the paper's zoom times the plan's, as the desk
+  // paints them (--desk-zoom, --plan-zoom). The glyph floor is 11 screen px (draw.css --floor).
+  const s = zoomVar(layer, "[data-desk]", "--desk-zoom") * zoomVar(layer, "[data-viewport-world]", "--plan-zoom");
+  const floor = 11;
   const k = s * TAG_LAYOUT_PX_PER_IN;
-  const px0 = Number.parseFloat(probe.style.left) || 0;
-  const py0 = Number.parseFloat(probe.style.top) || 0;
-  const cx0 = box.left + box.width / 2;
-  const cy0 = box.top + box.height / 2;
   for (const mark of marks) {
-    const label = mark.querySelector<HTMLElement>(".device-label");
+    const label = labelOf(mark);
     const tag = tags.get(mark.dataset.deviceId ?? "");
     const widthIn = Number(mark.dataset.widthIn);
     const heightIn = Number(mark.dataset.heightIn) || widthIn;
@@ -351,14 +351,16 @@ function layoutLayer(layer: HTMLElement, tags: ReadonlyMap<string, PaperTag>, sh
     const sy = ay * k + (Math.abs(ay) >= heightIn / 2 - 1e-6 ? Math.sign(ay) * growY : 0);
     const dx = Math.round((sx - fx * w) * 10) / 10;
     const dy = Math.round((sy - fy * h) * 10) / 10;
-    setVar(mark, "--tag-px", String(px));
-    setVar(mark, "--tag-dx", String(dx));
-    setVar(mark, "--tag-dy", String(dy));
+    // On the label, not the mark: a mark's custom property restyles its whole figure too.
+    setVar(label, "--tag-px", String(px));
+    setVar(label, "--tag-dx", String(dx));
+    setVar(label, "--tag-dy", String(dy));
     const side = tag.leader ? "out" : "paper";
     if (mark.dataset.tagSide !== side) mark.dataset.tagSide = side;
     drawLeader(mark, tag.leader ? { x1: tag.leader.x1 * k, y1: tag.leader.y1 * k, x2: sx, y2: sy } : undefined);
-    const left = cx0 + ((Number.parseFloat(mark.style.left) || 0) - px0) * s + dx;
-    const top = cy0 + ((Number.parseFloat(mark.style.top) || 0) - py0) * s + dy;
+    // In the layer's own screen-px frame: the crowd check only compares tags with each other.
+    const left = (Number.parseFloat(mark.style.left) || 0) * s + dx;
+    const top = (Number.parseFloat(mark.style.top) || 0) * s + dy;
     shown.push({ mark, rect: { left, top, right: left + w, bottom: top + h }, first, readable: shownPx.readable });
   }
 }

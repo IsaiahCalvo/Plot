@@ -525,3 +525,9 @@
 .is-phone .desk-space {
   padding-bottom: calc(var(--desk-overscroll, 48px) + var(--desk-inset-bottom, 0px));
 }
+
+/* The sharp redraw of the part of a PDF plan on screen (underlay-detail.ts):
+   it only shows; presses reach the plan under it. */
+.underlay-graphic.underlay-detail {
+  pointer-events: none;
+}

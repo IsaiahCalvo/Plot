@@ -1327,18 +1327,83 @@ label.dock-btn {
   pointer-events: auto;
 }
 
-.sheet-tab-strip {
+/* The floating card: the scrolling strip of tabs, then + and the list of
+   every Sheet, which stay put while the tabs scroll under the fades. */
+.sheet-tab-rail {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--sp-05);
   width: max-content;
   max-width: 100%;
   padding: 3px;
-  overflow-x: auto;
   border-radius: var(--r-card);
   background: var(--chrome);
   box-shadow: var(--shadow-float);
+}
+
+.sheet-tab-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-05);
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
+}
+
+/* Where the strip is cut, its edge fades to the card, so a half tab never
+   reads as the last one. sheet-strip.ts sets is-cut-start / is-cut-end. */
+.tab-fade {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  width: 24px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-fade) var(--ease);
+}
+
+.tab-fade.is-start {
+  left: 3px;
+  background: linear-gradient(to right, var(--chrome), transparent);
+}
+
+.tab-fade.is-end {
+  right: var(--tab-fade-end, 56px);
+  background: linear-gradient(to left, var(--chrome), transparent);
+}
+
+.sheet-tab-rail.is-cut-start .tab-fade.is-start,
+.sheet-tab-rail.is-cut-end .tab-fade.is-end {
+  opacity: 1;
+}
+
+#app .tab-all {
+  display: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-thumb-seg);
+  color: var(--ink-muted);
+}
+
+#app .tab-all .ic {
+  rotate: 180deg;
+}
+
+#app .tab-all:hover,
+#app .tab-all[aria-expanded="true"] {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+/* The list shows once the tabs do not all fit. */
+#app .sheet-tab-rail.is-overflow .tab-all {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .sheet-tab-strip::-webkit-scrollbar {

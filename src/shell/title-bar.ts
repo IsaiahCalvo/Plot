@@ -55,10 +55,19 @@ export function renderSheetTabStripHtml(input: {
   const add = addLetter
     ? `<button type="button" class="tab-add" data-add-sheet="${escapeAttr(addLetter.letter)}" ${input.busy ? "disabled" : ""} data-tip="Add a Sheet to Section ${escapeAttr(addLetter.letter)}" data-tip-side="bottom" aria-label="Add Sheet">${icon("plus", 14)}</button>`
     : "";
+  const count = input.document.sections.reduce((sum, section) => sum + section.sheets.length, 0);
+  // Sixty Sheets outgrow the strip (critique 5, finding 5). It scrolls with the
+  // wheel, fades where it is cut (sheet-strip.ts), and the list button names
+  // every Sheet, as Excel's sheet list and Chrome's tab search do.
   return `
-    <div class="sheet-tab-strip" data-sheet-tabs role="tablist" aria-label="Sheets">
-      ${groups}
+    <div class="sheet-tab-rail" data-sheet-tab-rail>
+      <div class="sheet-tab-strip" data-sheet-tabs role="tablist" aria-label="Sheets">
+        ${groups}
+      </div>
+      <span class="tab-fade is-start" aria-hidden="true"></span>
+      <span class="tab-fade is-end" aria-hidden="true"></span>
       ${add}
+      <button type="button" class="tab-all" data-sheets-menu aria-haspopup="menu" aria-label="All ${count} Sheets" data-tip="All ${count} Sheets" data-tip-key="Ctrl PgUp PgDn" data-tip-side="bottom">${icon("caret", 14)}</button>
     </div>`;
 }
 

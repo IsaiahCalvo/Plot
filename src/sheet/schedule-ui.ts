@@ -142,20 +142,58 @@ export function renderSchedulesListHtml(input: { document: PlotDocument; open: O
  * They depend only on the Devices, the Stencil, the Sheets and the Layers, so
  * a paint that changed none of them (a pick, a pan) reuses the last answer.
  */
-let subsCache: { key: readonly unknown[]; subs: { camera: string; door: string; patching: string } } | null = null;
+let subsCache: { key: readonly unknown[]; subs: CardSubs } | null = null;
 
-function cardSubs(document: PlotDocument): { camera: string; door: string; patching: string } {
-  const key = [document.devices, document.stencil, document.sections, document.layers];
-  if (subsCache && subsCache.key.every((part, index) => part === key[index])) {
-    return subsCache.subs;
-  }
+type CardSubs = { camera: string; door: string; patching: string };
+
+function subsKey(document: PlotDocument): readonly unknown[] {
+  return [document.devices, document.stencil, document.sections, document.layers];
+}
+
+function countSubs(document: PlotDocument): CardSubs {
   const subs = {
     camera: plural(scheduleRowsOf(document, "camera").length, "camera"),
     door: doorCount(document),
     patching: plural(patchingRowsOf(document).length, "IP Device"),
   };
-  subsCache = { key, subs };
+  subsCache = { key: subsKey(document), subs };
   return subs;
+}
+
+let subsWaiting: PlotDocument | null = null;
+
+/**
+ * After an edit the counts are worked out a moment later, off the edit's own
+ * frame, and written into the cards in place: an undo of a 500-Device move
+ * no longer waits on the Door Schedule's grouping.
+ */
+function countSoon(document: PlotDocument): void {
+  const idle = subsWaiting === null;
+  subsWaiting = document;
+  if (!idle) return;
+  window.setTimeout(() => {
+    const next = subsWaiting;
+    subsWaiting = null;
+    if (!next) return;
+    const subs = countSubs(next);
+    for (const kind of ["camera", "door", "patching"] as const) {
+      const node = globalThis.document.querySelector(`[data-open-schedule="${kind}"] .sc-card-sub`);
+      if (node && node.textContent !== subs[kind]) node.textContent = subs[kind];
+    }
+  }, 120);
+}
+
+function cardSubs(document: PlotDocument): CardSubs {
+  const key = subsKey(document);
+  if (subsCache && subsCache.key.every((part, index) => part === key[index])) {
+    return subsCache.subs;
+  }
+  // The first paint, and anything without a window (tests), counts now.
+  if (!subsCache || typeof window === "undefined") {
+    return countSubs(document);
+  }
+  countSoon(document);
+  return subsCache.subs;
 }
 
 /** "2 doors", and the reader or contact on no door after it, so the card never counts hardware as doors. */

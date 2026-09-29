@@ -59,7 +59,7 @@ export function renderPlacingStackHtml(): string {
   const symbol = !placing && libraryView.armed ? librarySymbol(libraryView.armed) : undefined;
   if (!placing && !symbol) return "";
   const prompt = placing
-    ? `Click the plan to drop <b>${esc(placing.name)}</b> · next <b class="num">${esc(placing.next)}</b>`
+    ? `Click the plan, or arrows and Enter, to drop <b>${esc(placing.name)}</b> · next <b class="num">${esc(placing.next)}</b>`
     : `Click the plan to place <b>${esc(symbol!.name)}</b> · R turns it`;
   return `
     <div class="command-stack" data-place-stack>

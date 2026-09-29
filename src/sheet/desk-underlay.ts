@@ -267,6 +267,11 @@ export function applyUnderlayDisplay(el: HTMLElement, underlay: Underlay): void 
   if (el instanceof HTMLCanvasElement) {
     // A PDF's tone is in its pixels, not a filter (underlay-tone.ts).
     paintTone(el, display.tone);
+    // The sharp detail over it follows its opacity; a new tone draws it again.
+    el.parentElement?.querySelectorAll<HTMLElement>(".underlay-detail").forEach((detail) => {
+      if (detail.dataset.baked !== display.tone) detail.remove();
+      else detail.style.opacity = display.opacity >= 1 ? "" : String(display.opacity);
+    });
   }
   el.style.opacity = display.opacity >= 1 ? "" : String(display.opacity);
 }

@@ -81,7 +81,7 @@ import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setSnapping, t
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { focusNoteRow, installNotesList, notesListActions } from "./sheet/notes-list-bind.ts";
-import { bindStencil, renderDeleteDialogHtml, renderStencilHtml } from "./sheet/stencil.ts";
+import { bindStencil, renderDeleteDialogHtml, renderStencilHtml, tileWords } from "./sheet/stencil.ts";
 import { bindDuplicateExtras, nextDuplicateFloor, renderDuplicateDialogHtml, suggestedDuplicateTitle, type DuplicatePrompt } from "./sheet/duplicate-ui.ts";
 import {
   bindScheduleClashDialog,
@@ -103,6 +103,9 @@ import { linkScheduleRow } from "./sheet/schedule-grid.ts";
 import { zoomToSelection } from "./sheet/edit-clipboard.ts";
 import { roomsForBlankLocations } from "./sheet/room-labels.ts";
 import { setDerivedRooms, withDerivedLocations } from "./sheet/derived-rooms.ts";
+import { installSheetStrip, syncSheetStrip } from "./shell/sheet-strip.ts";
+import { installDeviceKeys, syncDeviceTabStop } from "./sheet/device-keys.ts";
+import { installKeyPlace, provideKeyPlace, syncKeyPlace } from "./sheet/key-place.ts";
 import { importSummary, type ImportReport } from "./document/excel-import.ts";
 import { applyScheduleExcelOn } from "./document/schedule.ts";
 import { applyPatchingExcelOn } from "./document/patching.ts";
@@ -640,6 +643,9 @@ function render(): void {
   reattachTextEditor();
   restorePanelFocus();
   followDerivedRooms();
+  syncSheetStrip();
+  syncDeviceTabStop(app);
+  syncKeyPlace();
 }
 
 /** Swap only the slots that changed. False sends the caller to a full paint. */
@@ -659,9 +665,11 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
     // New marks carry no tag layout yet; it is measured once, reads before writes.
     const desk = app.querySelector<HTMLElement>("[data-desk]");
     if (desk) layoutDeviceTags(desk, paperTagsFor(state.document, sheet));
+    syncDeviceTabStop(app);
   }
   refreshScheduleGrid(state.document);
   followDerivedRooms();
+  syncKeyPlace();
   applyChromeState();
   reattachTextEditor();
   restorePanelFocus();
@@ -4535,6 +4543,18 @@ sheetHost.provide({
 });
 historyJump.provide((offset) => void jumpHistory(offset));
 installSheetManage();
+installSheetStrip();
+installDeviceKeys();
+installKeyPlace();
+provideKeyPlace({
+  pending: () => {
+    const block = state.pendingBlockId && state.document ? state.document.stencil.blocks.find((item) => item.id === state.pendingBlockId) : undefined;
+    return block && state.document ? { blockId: block.id, figure: block.figure, name: tileWords(state.document, block).name } : null;
+  },
+  sheet: () => selectedSheet() ?? null,
+  zoom: () => (state.selectedSheetId ? cameraFor(state.selectedSheetId).zoom : 1),
+  drop: (blockId, xIn, yIn) => void dropDevice(blockId, xIn, yIn),
+});
 bindHistoryPanel();
 bindMarkupsPanel();
 

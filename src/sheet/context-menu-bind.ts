@@ -244,5 +244,6 @@ export function bindCanvasMenu(): void {
   document.addEventListener("pointermove", notePointer, { passive: true, capture: true });
   window.addEventListener("keydown", onKey, true);
   window.addEventListener("resize", close);
-  document.addEventListener("wheel", close, { passive: true, capture: true });
+  // Only when a menu is up: a wheel notch used to query the whole page for one.
+  document.addEventListener("wheel", () => { if (open) close(); }, { passive: true, capture: true });
 }

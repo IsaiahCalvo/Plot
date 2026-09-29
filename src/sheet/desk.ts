@@ -78,6 +78,7 @@ import { titleBlockCameraPolicy } from "./title-block-camera.ts";
 import { titleBlockDimHtml, viewportEdgeHtml } from "./edit-mode.ts";
 import { UNDERLAY_FADED_MATRIX } from "../document/underlay-display.ts";
 import { layoutDeviceTags } from "./device-tags.ts";
+import { refreshUnderlayDetail } from "./underlay-detail.ts";
 import { paperTagsFor } from "../document/print-devices.ts";
 import { reattachTextEditor } from "./text-edit.ts";
 import { createDoubleTapTracker, DOUBLE_TAP_TOUCH_SLOP_PX } from "./double-tap.ts";
@@ -164,6 +165,8 @@ function setDeskVar(el: HTMLElement, name: string, value: string): void {
 
 /** How long a wheel or pinch zoom rests before the screen-size layers are rebuilt. */
 const ZOOM_SETTLE_MS = 140;
+/** How long the camera rests before a zoomed-in PDF plan is drawn sharp again. */
+const SHARPEN_MS = 180;
 
 export function layerZoomFor(sheetId: string): number {
   return cameraFor(sheetId).zoom * viewportCamFor(sheetId).zoom;
@@ -609,6 +612,15 @@ export function bindDesk(input: {
     if (next.desk !== undefined) setDeskVar(desk, "--desk-zoom", String(next.desk));
     if (next.plan !== undefined && worldEl) setDeskVar(worldEl, "--plan-zoom", String(next.plan));
     refreshZoomLayers();
+    sharpenSoon();
+  };
+  /** Once the camera rests, the PDF plan on screen is drawn again at the zoom it needs (underlay-detail.ts). */
+  let sharpenTimer = 0;
+  const sharpenSoon = (): void => {
+    window.clearTimeout(sharpenTimer);
+    sharpenTimer = window.setTimeout(() => {
+      if (desk.isConnected) refreshUnderlayDetail(desk, live.sheet.viewport.underlay);
+    }, SHARPEN_MS);
   };
   const zoomVars = (next: { desk?: number; plan?: number }): void => {
     const same =
@@ -642,6 +654,7 @@ export function bindDesk(input: {
       worldEl.style.transform = viewportWorldTransform(vpCam);
     }
     zoomVars({ plan: vpCam.zoom });
+    sharpenSoon();
   };
 
   /** The middle of the part of the desk he can see, in desk pixels. */
@@ -1017,6 +1030,7 @@ export function bindDesk(input: {
       camera = { ...camera, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop, fitted: camera.fitted === true && !moved };
       rememberCamera(sheet.id, camera);
       publish();
+      sharpenSoon();
     });
   };
 

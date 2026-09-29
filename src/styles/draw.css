@@ -193,9 +193,12 @@
   color: var(--select);
 }
 
+/* A keyboard ring that reads at any zoom: 2 screen px, 2 px out, however far
+   the paper is zoomed (critique 5, finding 6). */
 .device-mark:focus-visible {
-  outline: 1px solid var(--select);
-  outline-offset: 1px;
+  outline: calc(2px / var(--desk-zoom, 1) / var(--plan-zoom, 1)) solid var(--select);
+  outline-offset: calc(2px / var(--desk-zoom, 1) / var(--plan-zoom, 1));
+  border-radius: 2px;
 }
 
 .desk-tools button,
@@ -996,4 +999,32 @@
 
 :root.is-grid-keys .device-mark.is-selected .figure-svg [fill="#1f4e79"] {
   fill: var(--ink-muted);
+}
+
+/* The keyboard's placement cursor (key-place.ts): a crosshair and the armed
+   Block's figure, where Enter will drop it. Screen-sized at any zoom. */
+.key-place {
+  position: fixed;
+  z-index: 40;
+  width: 28px;
+  height: 28px;
+  translate: -50% -50%;
+  color: var(--select);
+  pointer-events: none;
+}
+
+.key-place .figure-svg {
+  position: absolute;
+  inset: 4px;
+  width: 20px;
+  height: 20px;
+  opacity: 0.85;
+}
+
+.key-place-cross {
+  position: absolute;
+  inset: -8px;
+  border: 2px solid var(--select);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--paper);
 }
