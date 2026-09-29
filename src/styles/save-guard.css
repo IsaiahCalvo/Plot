@@ -1,0 +1,89 @@
+/* The job file's safety banner and the red save state (critique 5, findings 1, 2, 4). */
+
+.save-banner {
+  position: fixed;
+  top: var(--sp-2);
+  left: 50%;
+  z-index: 1000;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  width: max-content;
+  max-width: min(640px, calc(100vw - 32px));
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
+  border-radius: var(--r-menu);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  border-left: 3px solid var(--accent);
+  color: var(--ink-body);
+  font: var(--weight-regular, 400) var(--text-md) / 1.45 var(--font-ui);
+  translate: -50% 0;
+}
+
+.save-banner[hidden] {
+  display: none;
+}
+
+.save-banner[data-tone="error"] {
+  border-left-color: var(--error);
+}
+
+.save-banner-text {
+  flex: 1 1 280px;
+  margin: 0;
+  color: var(--ink);
+}
+
+.save-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1, 4px);
+}
+
+.save-banner .btn-primary:hover {
+  background: var(--accent-hover);
+}
+
+.save-banner .btn-secondary:hover {
+  background: var(--hairline-mid);
+}
+
+.save-banner.is-pulse {
+  animation: save-banner-pulse 600ms ease-out;
+}
+
+@keyframes save-banner-pulse {
+  30% {
+    box-shadow: var(--shadow-float), 0 0 0 4px var(--accent-soft);
+  }
+}
+
+.save-dot.is-failed {
+  background: var(--error);
+}
+
+.save-state[data-save-state="failed"],
+.save-state[data-save-state="conflict"] {
+  color: var(--error);
+  font-weight: var(--weight-medium);
+}
+
+.save-retry {
+  height: 20px;
+  padding: 0 var(--sp-15, 6px);
+  border: 0;
+  border-radius: var(--r-control, 6px);
+  background: var(--error);
+  color: var(--ink-inverse);
+  font: var(--weight-medium) var(--text-xs) / 1 var(--font-ui);
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .save-banner {
+    top: auto;
+    bottom: calc(var(--sp-2) + 64px);
+    width: calc(100vw - 32px);
+  }
+}

@@ -11,14 +11,77 @@ import seed from "./demo-job.json";
 import { showIssuedPdf } from "./demo-preview.ts";
 
 const STORE_KEY = "plot.demo.plots.v1";
+/** Each job's revision, so two demo tabs refuse each other's stale saves as the server does. */
+const REVS_KEY = "plot.demo.revisions.v1";
+/** The last few saves of each job, as the server's `.plot-backups` folder. */
+const BACKUPS_KEY = "plot.demo.backups.v1";
+const BACKUPS_KEPT = 3;
 const SESSION_KEY = "plot.session.v1";
 const JOB = "Demo Office";
 const SEED_PATH = `${JOB}/Demo Office.plt`;
 
 type Store = Record<string, PlotDocument>;
+type Revs = Record<string, string>;
+type Backups = Record<string, { file: string; savedAt: string; document: PlotDocument }[]>;
 let memory: Store | null = null;
+let seenRevs = "";
+let memoryRevs: Revs = {};
+
+function readRevs(): Revs {
+  try {
+    const raw = localStorage.getItem(REVS_KEY) ?? "{}";
+    if (raw !== seenRevs) {
+      // Another tab saved: read its store again before answering.
+      seenRevs = raw;
+      memory = null;
+      memoryRevs = JSON.parse(raw) as Revs;
+    }
+  } catch {
+    // Storage blocked: this tab's memory is the only copy.
+  }
+  return memoryRevs;
+}
+
+function writeRevs(revs: Revs): void {
+  memoryRevs = revs;
+  seenRevs = JSON.stringify(revs);
+  try {
+    localStorage.setItem(REVS_KEY, seenRevs);
+  } catch {
+    // Kept in memory.
+  }
+}
+
+function nextRev(): string {
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function readBackups(): Backups {
+  try {
+    return JSON.parse(localStorage.getItem(BACKUPS_KEY) ?? "{}") as Backups;
+  } catch {
+    return {};
+  }
+}
+
+function keepBackup(path: string, document: PlotDocument): void {
+  const all = readBackups();
+  const now = new Date().toISOString();
+  all[path] = [{ file: `${now.replace(/:/g, "-").replace(".", "-")}.plt`, savedAt: now, document }, ...(all[path] ?? [])].slice(0, BACKUPS_KEPT);
+  try {
+    localStorage.setItem(BACKUPS_KEY, JSON.stringify(all));
+  } catch {
+    // A full browser store keeps the job, not its backups.
+    try {
+      localStorage.removeItem(BACKUPS_KEY);
+    } catch {
+      // Nothing more to do.
+    }
+  }
+}
 
 function load(): Store {
+  readRevs();
   if (memory) return memory;
   try {
     const raw = localStorage.getItem(STORE_KEY);
@@ -87,15 +150,56 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     const b = await body(init);
     const document = parsePlot(JSON.stringify(b.document));
     const jobFolder = String(b.jobFolder ?? JOB).trim() || JOB;
-    const fileName = typeof b.fileName === "string" && b.fileName.trim() ? b.fileName.trim() : fileNameFor(document.project.name);
+    const named = typeof b.fileName === "string" && b.fileName.trim() !== "";
+    const fileName = named ? String(b.fileName).trim() : fileNameFor(document.project.name);
     const path = `${jobFolder}/${fileName}`;
+    const revs = readRevs();
+    if ((!named || b.create === true) && store[path]) return json(409, { error: `A PLT named ${fileName} already exists in this job folder`, code: "exists" });
+    if (named && b.create !== true && typeof b.baseRevision === "string") {
+      if (!store[path]) return json(409, { error: `${fileName} is no longer in the job folder. It was moved, renamed or deleted outside Plot.`, code: "missing" });
+      if ((revs[path] ?? "seed") !== b.baseRevision) return json(409, { error: `${fileName} changed in another window since this one last saved.`, code: "stale" });
+    }
+    if (store[path]) keepBackup(path, store[path]!);
+    const revision = nextRev();
     persist({ ...store, [path]: document });
-    return json(200, b.lean === true ? { path } : { document, path });
+    writeRevs({ ...readRevs(), [path]: revision });
+    return json(200, b.lean === true ? { path, revision } : { document, path, revision });
   }
   if (method === "POST" && url === "/api/plots/open") {
     const b = await body(init);
     const document = store[String(b.path)];
-    return document ? json(200, { document, path: b.path }) : json(404, { error: "That PLT is not in this demo" });
+    const revision = readRevs()[String(b.path)] ?? "seed";
+    return document ? json(200, { document, path: b.path, revision }) : json(404, { error: "That PLT is not in this demo" });
+  }
+  if (method === "POST" && url === "/api/plots/rename") {
+    const b = await body(init);
+    const from = String(b.path);
+    const document = parsePlot(JSON.stringify(b.document));
+    const to = `${from.split("/")[0]}/${fileNameFor(String(b.name))}`;
+    const revs = readRevs();
+    if (!store[from]) return json(409, { error: `${from.split("/")[1]} is no longer in this demo.`, code: "missing" });
+    if (typeof b.baseRevision === "string" && (revs[from] ?? "seed") !== b.baseRevision) return json(409, { error: "This job changed in another window since this one last saved.", code: "stale" });
+    if (to !== from && store[to]) return json(409, { error: `A PLT named ${to.split("/")[1]} already exists in this job folder. Pick another name.`, code: "exists" });
+    const next = { ...store, [to]: document };
+    if (to !== from) delete next[from];
+    const revision = nextRev();
+    const { [from]: _gone, ...rest } = revs;
+    persist(next);
+    writeRevs({ ...rest, [to]: revision });
+    return json(200, { document, path: to, revision });
+  }
+  if (method === "POST" && url === "/api/plots/backups") {
+    const b = await body(init);
+    return json(200, { backups: (readBackups()[String(b.path)] ?? []).map(({ file, savedAt }) => ({ file, savedAt })) });
+  }
+  if (method === "POST" && url === "/api/plots/restore-backup") {
+    const b = await body(init);
+    const found = (readBackups()[String(b.path)] ?? []).find((item) => item.file === b.backup);
+    if (!found) return json(404, { error: "That is not one of this job's backups" });
+    const revision = nextRev();
+    persist({ ...store, [String(b.path)]: found.document });
+    writeRevs({ ...readRevs(), [String(b.path)]: revision });
+    return json(200, { document: found.document, path: b.path, revision });
   }
   if (method === "POST" && url === "/api/plots/issue") {
     const b = await body(init);

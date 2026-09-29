@@ -3,6 +3,7 @@ import { noteStack } from "./sheet/stack-pick.ts";
 import type { PickTransform } from "./sheet/desk-tools.ts";
 import { selectionSheetId } from "./document/select.ts";
 import { jsonBody } from "./document/save-body.ts";
+import { blocksEdits, configureSaveGuard, guardedRename, guardedSave, opened as guardOpened, reportOpenError } from "./shell/save-guard.ts";
 import {
   createHistory,
   historyLabel,
@@ -149,7 +150,7 @@ type JobsRootResponse = { jobsRoot: string };
 type JobsResponse = { jobFolders: string[] };
 type PlotsResponse = { plots: { name: string; path: string; jobFolder?: string }[] };
 type FileDialog = "create" | "open" | null;
-type PlotResponse = { document: PlotDocument; path: string };
+type PlotResponse = { document: PlotDocument; path: string; revision?: string };
 type ErrorResponse = { error: string };
 
 type AppState = {
@@ -328,6 +329,7 @@ function transformPick(edit: PickTransform, policy: CheckpointPolicy): void {
 
 /** One write a moment after the last small edit, so a burst of edits is one save. */
 function saveSoon(okPrefix: string): void {
+  if (saveState.get() === "saved") saveState.set("unsaved");
   window.clearTimeout(fieldSaveTimer);
   fieldSaveTimer = window.setTimeout(() => {
     void persistOpen(okPrefix);
@@ -429,6 +431,10 @@ function applyTracked(input: {
   label?: string;
   fieldSession?: string;
 }): PlotDocument {
+  // A read-only tab (another tab edits this job) drops the edit; the banner says why.
+  if (blocksEdits()) {
+    return input.document;
+  }
   if (fieldSession && input.fieldSession !== fieldSession.key) {
     closeFieldSession();
   }
@@ -472,7 +478,7 @@ async function api<T extends object>(url: string, init?: RequestInit): Promise<T
   const body = (await response.json()) as T | ErrorResponse;
   if (!response.ok) {
     const message = "error" in body ? body.error : `Request failed (${response.status})`;
-    throw new Error(message);
+    throw Object.assign(new Error(message), { status: response.status, body });
   }
   return body as T;
 }
@@ -1409,20 +1415,15 @@ async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
   state.document = withLastOpenSheet(state.document);
   const documentAtSave = state.document;
   const pathAtSave = state.openPath;
-  saveState.set("saving");
-  // `lean`: the reply leaves the document out. Reading a megabyte back and
-  // swapping it in for the one on screen bought nothing (finding 14).
-  const saved = await api<Partial<PlotResponse> & { path: string }>("/api/plots/save", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: jsonBody({
-      jobFolder: state.jobFolder,
-      fileName: fileNameFromRelativePath(pathAtSave),
-      document: documentAtSave,
-      lean: true,
-    }),
+  // Stale base, no server, read-only tab: the guard says so and keeps the changes.
+  const saved = await guardedSave({
+    jobFolder: state.jobFolder,
+    fileName: fileNameFromRelativePath(pathAtSave),
+    document: documentAtSave,
   });
-  saveState.set("saved");
+  if (!saved) {
+    return null;
+  }
   const reply: PlotResponse = { document: saved.document ?? documentAtSave, path: saved.path };
   if (state.document !== documentAtSave || state.openPath !== pathAtSave) {
     return reply;
@@ -3570,6 +3571,7 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
 }
 
 async function undoStep(): Promise<void> {
+  if (blocksEdits()) return;
   closeFieldSession();
   const step = history.undo();
   if (!step || !state.document) {
@@ -3587,6 +3589,7 @@ async function undoStep(): Promise<void> {
 }
 
 async function redoStep(): Promise<void> {
+  if (blocksEdits()) return;
   closeFieldSession();
   const step = history.redo();
   if (!step || !state.document) {
@@ -4032,6 +4035,7 @@ async function createAndSave(): Promise<void> {
     state.document = saved.document;
     history.reset(saved.document);
     state.openPath = saved.path;
+    guardOpened(saved.path, saved.revision ?? null);
     state.selectedSheetId = allSheets(saved.document)[0]?.id ?? null;
     state.selectedDeviceId = null;
     state.pendingBlockId = null;
@@ -4083,21 +4087,18 @@ async function renameAndSave(name?: string): Promise<void> {
         action: { type: "renameProject", name: state.renameName },
       }),
     );
-    const saved = await api<PlotResponse>("/api/plots/save", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        jobFolder: state.jobFolder,
-        fileName: fileNameFromRelativePath(state.openPath),
-        document: next,
-      }),
-    });
+    // The file takes the Project's name, with its Excel sidecar and backups.
+    const saved = await guardedRename({ path: state.openPath, name: state.renameName, document: next });
+    if (!saved?.document) {
+      return;
+    }
     state.document = saved.document;
     state.openPath = saved.path;
     state.projectName = saved.document.project.name;
     state.renameName = saved.document.project.name;
     writeSession();
-    setStatus(`Saved name ${saved.document.project.name}`);
+    setStatus(`Renamed to ${saved.document.project.name} · the file is now ${fileNameFromRelativePath(saved.path)}`);
+    await refreshAllPlots({ quiet: true });
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Rename failed", "error");
   } finally {
@@ -4126,6 +4127,7 @@ async function openExisting(relativePath: string): Promise<void> {
     state.document = withoutPhoneSchedule(applyAction({ document: opened.document, action: { type: "clearSelection" } }));
     history.reset(state.document);
     state.openPath = opened.path;
+    guardOpened(opened.path, opened.revision ?? null);
     state.jobFolder = jobFolderFromRelativePath(opened.path);
     state.projectName = opened.document.project.name;
     state.renameName = opened.document.project.name;
@@ -4142,6 +4144,8 @@ async function openExisting(relativePath: string): Promise<void> {
     // No "Opened" toast: the Sheet on screen already says so.
     setStatus("");
   } catch (error) {
+    // A damaged file names itself and offers its newest backup (critique 5, finding 4).
+    reportOpenError(error, relativePath);
     setStatus(error instanceof Error ? error.message : "Open failed", "error");
   } finally {
     state.busy = false;
@@ -4514,6 +4518,21 @@ bindHistoryPanel();
 bindMarkupsPanel();
 
 provideSlots();
+configureSaveGuard({
+  retry: () => void persistOpen("Saved"),
+  flush: () => persistChain,
+  reopen: (path) => openExisting(path),
+  adopt: (path) => {
+    state.openPath = path;
+    writeSession();
+    void refreshAllPlots({ quiet: true });
+  },
+  current: () => (state.document && state.openPath ? { document: state.document, path: state.openPath, jobFolder: state.jobFolder } : null),
+  toast: (message, kind) => {
+    setStatus(message, kind);
+    render();
+  },
+});
 bindGlobalKeys();
 installFind({ document: () => state.document, onGo: goToFindHit });
 installPatchingJump(() => void openSchedule("patching"));

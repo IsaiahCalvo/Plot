@@ -102,7 +102,12 @@ export const cameraApi: Slot<CameraApi> = createSlot("cameraApi");
 // --- save state --------------------------------------------------------------
 // §2.2 — Saved / Saving… / Unsaved lives in the title bar, never in a toast.
 
-export type SaveState = "saved" | "saving" | "unsaved";
+/**
+ * `failed`: the write did not reach the file; changes are kept and retried.
+ * `conflict`: the file changed elsewhere; saving stopped until he chooses.
+ * `readonly`: another tab holds this job (critique 5, findings 1 and 2).
+ */
+export type SaveState = "saved" | "saving" | "unsaved" | "failed" | "conflict" | "readonly";
 
 export const saveState: Store<SaveState> = createStore<SaveState>("saved");
 
@@ -110,7 +115,16 @@ export const SAVE_WORD: Record<SaveState, string> = {
   saved: "Saved",
   saving: "Saving…",
   unsaved: "Unsaved",
+  failed: "Not saved",
+  conflict: "Not saved",
+  readonly: "Read-only",
 };
+
+/** The dot beside the word: green saved, amber waiting, red not saved. */
+export function saveDotClass(value: SaveState): string {
+  if (value === "saved" || value === "saving") return "is-saved";
+  return value === "unsaved" || value === "readonly" ? "is-unsaved" : "is-failed";
+}
 
 // --- status strip facts ------------------------------------------------------
 // §2.7. Every one of these is a fact, not a message. The strip never toasts.
