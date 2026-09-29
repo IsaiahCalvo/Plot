@@ -69,6 +69,27 @@ export function importSummary(report: ImportReport): string {
 }
 
 /** Keep the first row for each tag; the rest are listed, not thrown. */
+/**
+ * Read a tag the way Excel does: "c-1-08" is C-1-08 when the job has that
+ * Device and no Device spelled exactly "c-1-08" (round 7 review: a lower-case
+ * tag was refused as a new row that "needs a Type"). Rows keep every other cell.
+ */
+export function matchTagCase<Row extends { readonly tag: string }>(rows: readonly Row[], names: readonly string[]): Row[] {
+  const exact = new Set(names);
+  const folded = new Map<string, string>();
+  for (const name of names) {
+    const key = name.toUpperCase();
+    // Two Devices that differ only by case: leave the row as typed.
+    folded.set(key, folded.has(key) ? "" : name);
+  }
+  return rows.map((row) => {
+    const tag = row.tag.trim();
+    if (!tag || exact.has(tag)) return row;
+    const name = folded.get(tag.toUpperCase());
+    return name ? { ...row, tag: name } : row;
+  });
+}
+
 export function firstRowPerTag<Row extends { readonly tag: string }>(rows: readonly Row[]): { rows: Row[]; skipped: SkippedRow[] } {
   const seen = new Set<string>();
   const kept: Row[] = [];

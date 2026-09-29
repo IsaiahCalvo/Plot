@@ -102,13 +102,15 @@ export function parseTypedLength(text: string, paperInPerWorldIn: number | null)
     return null;
   }
   const scaled = Boolean(paperInPerWorldIn && paperInPerWorldIn > 0);
-  const tape = /^(?:(\d+(?:\.\d+)?)\s*(?:'|ft)\s*-?\s*)?(?:(\d+(?:\.\d+)?)\s*(?:"|in)?)?$/i.exec(raw);
+  // Inches may carry a fraction, as Plot writes them back: 21'-4 1/8" (round 7 review).
+  const tape = /^(?:(\d+(?:\.\d+)?)\s*(?:'|ft)\s*-?\s*)?(?:(\d+(?:\.\d+)?)?\s*(?:(\d+)\/(\d+))?\s*(?:"|in)?)?$/i.exec(raw);
   let worldIn: number | null = null;
   if (/^\d+(?:\.\d+)?$/.test(raw)) {
     const value = Number(raw);
     worldIn = scaled ? value * 12 : value;
-  } else if (tape && (tape[1] !== undefined || tape[2] !== undefined)) {
-    worldIn = Number(tape[1] ?? 0) * 12 + Number(tape[2] ?? 0);
+  } else if (tape && (tape[1] !== undefined || tape[2] !== undefined || tape[3] !== undefined)) {
+    const fraction = tape[3] !== undefined && Number(tape[4]) > 0 ? Number(tape[3]) / Number(tape[4]) : 0;
+    worldIn = Number(tape[1] ?? 0) * 12 + Number(tape[2] ?? 0) + fraction;
   }
   if (worldIn === null || !Number.isFinite(worldIn) || worldIn <= 0) {
     return null;

@@ -1,4 +1,4 @@
-import type { GridColumnKey } from "./schedule-grid-map.ts";
+import type { GridColumnKey, GridView } from "./schedule-grid-map.ts";
 import type { GridKeyTarget } from "./schedule-grid-keys.ts";
 import { keyText } from "../shell/keymap.ts";
 
@@ -9,6 +9,36 @@ import { keyText } from "../shell/keymap.ts";
  * parts that are not the grid engine: which cells repeat, the row menu, and
  * bringing a Device into the part of the desk nothing covers.
  */
+
+const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+const MAC = /^[0-9a-f]{2}([:-]?[0-9a-f]{2}){5}$/i;
+const MAC_SAME_SEPARATOR = /^[0-9a-f]{12}$|^[0-9a-f]{2}(:[0-9a-f]{2}){5}$|^[0-9a-f]{2}(-[0-9a-f]{2}){5}$/i;
+
+/** What is wrong with a network cell, in words, or null when it reads right. */
+export function networkCellProblem(key: GridColumnKey, value: string): string | null {
+  const text = value.trim();
+  if (!text) return null;
+  if (key === "ip" || key === "gateway") return IPV4.test(text) ? null : "Not an IPv4 address, such as 10.20.1.11";
+  if (key === "subnetMask") return IPV4.test(text) ? null : "Not a subnet mask, such as 255.255.255.0";
+  if (key === "mac") return MAC.test(text) && MAC_SAME_SEPARATOR.test(text) ? null : "Not a MAC address, such as 00:40:8C:AA:BB:01";
+  return null;
+}
+
+/**
+ * Network cells that cannot be right: an IP with an octet over 255, a mask
+ * or MAC with the wrong shape (round 7 review: 10.20.1.300 printed on the
+ * installer's sheet unmarked). Marked the way a repeated IP is.
+ */
+export function invalidCells(keys: readonly GridColumnKey[], cells: readonly (readonly string[])[]): [number, number, string][] {
+  const out: [number, number, string][] = [];
+  cells.forEach((row, y) => {
+    keys.forEach((key, x) => {
+      const problem = networkCellProblem(key, row[x] ?? "");
+      if (problem) out.push([y, x, problem]);
+    });
+  });
+  return out;
+}
 
 /** Cells whose IP, or switch and port together, another row already uses. */
 export function duplicateCells(keys: readonly GridColumnKey[], cells: readonly (readonly string[])[]): [number, number][] {
@@ -127,4 +157,21 @@ export function revealDevice(deviceId: string): boolean {
   mark.classList.add("is-found");
   window.setTimeout(() => mark.classList.remove("is-found"), 1400);
   return true;
+}
+
+/** The rows in the order a header sort asks for; the Device ids follow their cells. */
+export function orderedRows(view: Pick<GridView, "ids" | "cells">, sort: { readonly col: number; readonly dir: 0 | 1 } | null): { ids: string[]; cells: string[][] } {
+  const rows = view.ids.map((id, index) => ({ id, cells: [...(view.cells[index] ?? [])] }));
+  if (sort) {
+    const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+    rows.sort((a, b) => {
+      const left = (a.cells[sort.col] ?? "").trim();
+      const right = (b.cells[sort.col] ?? "").trim();
+      // Blanks go last either way, as Excel's sort puts them (round 7 review).
+      if (!left || !right) return left ? -1 : right ? 1 : 0;
+      const order = collator.compare(left, right);
+      return sort.dir === 0 ? order : -order;
+    });
+  }
+  return { ids: rows.map((row) => row.id), cells: rows.map((row) => row.cells) };
 }

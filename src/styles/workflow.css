@@ -479,10 +479,18 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack, .edit-crumbs) {
   color: var(--accent);
 }
 
-/* An IP, or a switch port on one switch, that another row also uses. */
-.sc-grid .jss_worksheet > tbody > tr > td.is-dup {
+/* An IP, or a switch port on one switch, that another row also uses; or a
+   network cell that cannot be right (an octet over 255). */
+.sc-grid .jss_worksheet > tbody > tr > td.is-dup,
+.sc-grid .jss_worksheet > tbody > tr > td.is-bad {
   color: var(--error);
   font-weight: var(--weight-medium);
+}
+
+/* A malformed value is also underlined, the way Excel marks a checked cell. */
+.sc-grid .jss_worksheet > tbody > tr > td.is-bad {
+  text-decoration: underline wavy var(--error);
+  text-underline-offset: 3px;
 }
 
 /* Every header carries its sort arrow at rest; one click on it sorts. */

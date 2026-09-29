@@ -1,3 +1,4 @@
+import { selection as pickedNow } from "../shell/contracts.ts";
 import { endMovePlan } from "./move-plan.ts";
 import { isTouchMoveArmed } from "./device-drag.ts";
 import { isTextEntryTarget } from "../document/history.ts";
@@ -472,7 +473,7 @@ export function bindDesk(input: {
   onEditStart?: () => void;
   onEditCancel?: () => void;
   onEditEnd?: () => void;
-  onReleaseTool?: () => void;
+  onReleaseTool?: () => boolean | void;
   onSelectWindow?: (x0: number, y0: number, x1: number, y1: number) => void;
   onSelectCrossing?: (x0: number, y0: number, x1: number, y1: number) => void;
   onSelectLasso?: (points: readonly ScalePoint[]) => void;
@@ -1514,6 +1515,11 @@ export function bindDesk(input: {
         event.preventDefault();
         clearCalibrate(sheet.id);
         input.onFocus("viewport");
+        return;
+      }
+      // Placing, or a tool still armed: this Esc stops that and the Viewport
+      // keeps its zoom; the window's handler does it (round 7 review).
+      if (input.pendingBlockId || (input.tool ?? "select") !== "select" || (input.focus === "viewport" && (pickedNow.get()?.kind ?? "none") !== "none")) {
         return;
       }
       if (input.focus !== "sheet") {

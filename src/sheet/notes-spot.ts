@@ -103,10 +103,27 @@ export function findNotesSpot(sheet: Sheet): Box | undefined {
   // A quarter inch inside the Viewport's edge, so the frame never sits on its border.
   const inset = 0.25;
   const grid = emptyOccupancy({ xIn: view.x + inset, yIn: view.y + inset, widthIn: view.w - inset * 2, heightIn: view.h - inset * 2 });
-  readUnderlayInk(grid, frame, viewportEl.getBoundingClientRect());
-  desk.querySelectorAll(DRAWN).forEach((node) => {
-    const box = node.getBoundingClientRect();
-    if (box.width > 0 || box.height > 0) markBusy(grid, toPaper(box, frame));
-  });
+  // Read the plan where it prints, not where the Viewport's zoom shows it:
+  // zoomed in, the architect's stamp was out of sight and the frame landed on
+  // it (round 7 review). The world is put back at the printed camera for the
+  // measure and restored before anything paints.
+  const world = desk.querySelector<HTMLElement>("[data-viewport-world]");
+  const saved = world ? { transform: world.style.transform, zoom: world.style.getPropertyValue("--plan-zoom") } : null;
+  if (world) {
+    world.style.transform = "none";
+    world.style.setProperty("--plan-zoom", "1");
+  }
+  try {
+    readUnderlayInk(grid, frame, viewportEl.getBoundingClientRect());
+    desk.querySelectorAll(DRAWN).forEach((node) => {
+      const box = node.getBoundingClientRect();
+      if (box.width > 0 || box.height > 0) markBusy(grid, toPaper(box, frame));
+    });
+  } finally {
+    if (world && saved) {
+      world.style.transform = saved.transform;
+      world.style.setProperty("--plan-zoom", saved.zoom);
+    }
+  }
   return chooseNotesSpot(grid);
 }

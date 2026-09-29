@@ -45,7 +45,7 @@ const ungroup: Entry = { kind: "verb", label: "Ungroup", icon: "ungroup", key: k
 
 export const DOCK_GROUPS: readonly Group[] = [
   { id: "g-elements", title: "Elements", faces: [t("wall"), t("opening"), t("zone")], menu: [t("wall"), t("opening"), t("zone")] },
-  { id: "g-lines", title: "Lines", faces: [t("line"), t("polyline"), t("arc"), t("arrow")], menu: [t("line"), t("polyline"), t("arc"), t("wall")] },
+  { id: "g-lines", title: "Lines", faces: [t("line"), t("polyline"), t("arc"), t("arrow")], menu: [t("line"), t("polyline"), t("arc"), t("arrow")] },
   { id: "g-shapes", title: "Shapes", faces: [t("rectangle"), t("circle"), t("polygon"), t("cloud")], menu: [t("rectangle"), t("circle"), t("polygon"), t("cloud")] },
   { id: "g-annotate", title: "Annotate", faces: [t("dimension"), t("callout"), t("text"), t("measure")], menu: [t("dimension"), t("measure"), t("text"), t("callout"), t("arrow"), t("pen"), t("freehand")] },
   { id: "g-place", title: "Place", faces: [floorPlan, block, notesFrame, marker], menu: [floorPlan, calibrate, block, notesFrame, marker, t("view")] },

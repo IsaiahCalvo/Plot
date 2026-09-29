@@ -1,5 +1,5 @@
 import type { PlotHistory } from "../document/history.ts";
-import { historyLabel } from "../document/history.ts";
+import { historyLabel, nameTheStep } from "../document/history.ts";
 import { applyAction, type PlotDocument } from "../document/model.ts";
 import { actionsForEdits, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
 
@@ -9,13 +9,14 @@ import { actionsForEdits, type GridEditAction, type GridPastePlan, type GridView
  * history, so Ctrl+Z in the grid and Ctrl+Z on the plan walk the same stack.
  */
 
-function labelFor(actions: readonly GridEditAction[]): string {
+function labelFor(actions: readonly GridEditAction[], before: PlotDocument, next: PlotDocument): string {
   const first = actions[0];
   if (actions.length === 1 && first) {
     if (first.type === "editScheduleField" && first.field === "tag") {
       return `Rename Device ${first.value}`;
     }
-    return historyLabel(first) ?? "Edit a schedule cell";
+    // "Edit C-1-02: Description", not "Edit a schedule cell" (round 7 review).
+    return nameTheStep(historyLabel(first) ?? "Edit a schedule cell", first, before, next);
   }
   return `Edit ${actions.length} schedule cells`;
 }
@@ -38,7 +39,7 @@ export function commitGridEdits(input: {
   for (const action of input.actions) {
     next = applyAction({ document: next, action, now: input.now });
   }
-  input.history.checkpoint({ document: next, label: labelFor(input.actions) });
+  input.history.checkpoint({ document: next, label: labelFor(input.actions, input.document, next) });
   return next;
 }
 

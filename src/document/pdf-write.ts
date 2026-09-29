@@ -67,6 +67,10 @@ export function pdfEscape(text: string): string {
     .replaceAll("‘", "'")
     .replaceAll("–", "-")
     .replaceAll("—", "-")
+    .replace(/[“”„]/g, '"')
+    // A line break in a one-line cell (a Description typed on two lines) prints
+    // as a space, the way the grid shows it, not as "?" (round 7 review).
+    .replace(/[\t\n\v\f\r\u2028\u2029]+/g, " ")
     // The fonts are WinAnsi, which matches Latin-1 from 0xA0 up, so the middle
     // dot between phone and site (and any accented letter) prints as itself.
     .replace(/[\u00A0-\u00FF]/g, (ch) => `\\${ch.charCodeAt(0).toString(8)}`)

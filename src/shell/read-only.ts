@@ -20,6 +20,17 @@ const SWITCHES = "input[type='checkbox'], input[type='radio'], input[type='range
 /** Buttons that only show or move the view, never the job. */
 const LOOK_ONLY = "[data-pp-fold], [data-layer-jump]";
 const WHY = "Read-only in this tab. Take over editing to change it.";
+/**
+ * Tools that only draw or place: armed in a read-only tab they said "Set the
+ * first point" and then dropped the work (round 7 review). Select, Measure and
+ * View only look, so they stay.
+ */
+const DRAW_TOOLS = [
+  ".dock [data-desk-tool]:not([data-desk-tool='select']):not([data-desk-tool='measure']):not([data-desk-tool='view'])",
+  ".dock button[data-forward]",
+  ".dock label.dock-btn input[type='file']",
+  ".tile[data-block-id]",
+].join(", ");
 
 let watcher: MutationObserver | null = null;
 
@@ -51,6 +62,8 @@ export function markReadOnly(root: ParentNode = document): void {
       });
     }
   }
+  const tools = [...(root instanceof HTMLElement && root.matches(DRAW_TOOLS) ? [root] : []), ...root.querySelectorAll<HTMLElement>(DRAW_TOOLS)];
+  tools.forEach((node) => markSwitch(node));
 }
 
 /** True while this tab only reads the job. */

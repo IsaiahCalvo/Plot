@@ -2,7 +2,7 @@ import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, viewpor
 import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
 import { deviceField, emptyDevicePatch, findBlock, findCategory, isIpBlock, isIpDevice, withDeviceField, type Block, type Device, type DevicePatch, type Stencil } from "./device.ts";
 import { createUnplacedFromExcel } from "./schedule.ts";
-import { decideField, firstRowPerTag, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
+import { decideField, firstRowPerTag, matchTagCase, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
 import { parseDelimited, toTsv } from "./delimited.ts";
 
@@ -721,7 +721,7 @@ export function applyPatchingExcelOn(input: {
   blocks?: BlockChoices;
 }): { devices: Device[]; copies: readonly PatchingCopyRow[]; report: ImportReport } {
   const { stencil } = input.document;
-  const unique = firstRowPerTag(parsePatchingRows(input.rows));
+  const unique = firstRowPerTag(matchTagCase(parsePatchingRows(input.rows), input.document.devices.map((device) => device.name)));
   const skipped: SkippedRow[] = [...unique.skipped];
   const copies = input.document.scheduleCopies.patching;
   const byTag = new Map(input.document.devices.map((device) => [device.name, device]));

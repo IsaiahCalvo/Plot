@@ -284,4 +284,12 @@ export function installDeviceCard(input: Wiring): void {
   window.addEventListener("resize", () => {
     if (!isPhone()) unmount();
   });
+  // A bottom-bar drawer takes the card's place, as Close would.
+  window.addEventListener("plot:phone-drawer", () => {
+    if (!showing) return;
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    dismissed = keyOf(selectionStore.get());
+    showing = null;
+    unmount();
+  });
 }

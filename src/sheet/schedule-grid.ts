@@ -6,7 +6,7 @@ import { gridViewOf, planGridPaste, type GridEdit, type GridPastePlan, type Grid
 import { installGridKeys, type GridKeyTarget } from "./schedule-grid-keys.ts";
 import { tileWords } from "./stencil.ts";
 import { selectedDeviceIds } from "../document/select.ts";
-import { duplicateCells, scheduleContextItems } from "./schedule-link.ts";
+import { duplicateCells, invalidCells, orderedRows, scheduleContextItems } from "./schedule-link.ts";
 import { openMenuAt } from "./context-menu-bind.ts";
 import type { Row } from "./context-menu.ts";
 import { headerMenuItems, hiddenColumns, setColumnHidden, showAllColumns } from "./schedule-columns.ts";
@@ -62,17 +62,6 @@ type Live = {
 
 let live: Live | null = null;
 
-function orderedRows(view: GridView, sort: Sort | null): { ids: string[]; cells: string[][] } {
-  const rows = view.ids.map((id, index) => ({ id, cells: [...(view.cells[index] ?? [])] }));
-  if (sort) {
-    const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-    rows.sort((a, b) => {
-      const order = collator.compare(a.cells[sort.col] ?? "", b.cells[sort.col] ?? "");
-      return sort.dir === 0 ? order : -order;
-    });
-  }
-  return { ids: rows.map((row) => row.id), cells: rows.map((row) => row.cells) };
-}
 
 function sameCells(a: readonly (readonly unknown[])[], b: readonly (readonly string[])[]): boolean {
   return a.length === b.length && a.every((row, y) => row.length === b[y]?.length && row.every((cell, x) => String(cell ?? "") === b[y]?.[x]));
@@ -130,11 +119,21 @@ function markRows(state: Live): void {
       index.textContent = String(own);
     }
   });
-  body.querySelectorAll("td.is-dup").forEach((cell) => cell.classList.remove("is-dup"));
-  for (const [y, x] of duplicateCells(state.view.columns.map((column) => column.key), state.sheet.getData().map((row) => row.map((value) => String(value ?? ""))))) {
+  body.querySelectorAll("td.is-dup, td.is-bad").forEach((cell) => {
+    cell.classList.remove("is-dup", "is-bad");
+    cell.removeAttribute("title");
+  });
+  const keys = state.view.columns.map((column) => column.key);
+  const data = state.sheet.getData().map((row) => row.map((value) => String(value ?? "")));
+  for (const [y, x] of duplicateCells(keys, data)) {
     const cell = rows[y]?.querySelector(`td[data-x="${x}"]`);
     cell?.classList.add("is-dup");
     cell?.setAttribute("title", "Used by another row");
+  }
+  for (const [y, x, problem] of invalidCells(keys, data)) {
+    const cell = rows[y]?.querySelector(`td[data-x="${x}"]`);
+    cell?.classList.add("is-bad");
+    cell?.setAttribute("title", problem);
   }
 }
 

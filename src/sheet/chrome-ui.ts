@@ -142,7 +142,7 @@ export function renderCreateProjectDialogHtml(input: {
           </label>
           <datalist id="job-folders">${jobOptions}</datalist>
           <label>Project name
-            <input id="project-name" value="${escapeAttr(input.projectName)}" autocomplete="off" ${input.nameError ? `aria-invalid="true" aria-describedby="project-name-error"` : ""} />
+            <input id="project-name" value="${escapeAttr(input.projectName)}" placeholder="Same as the job folder" autocomplete="off" ${input.nameError ? `aria-invalid="true" aria-describedby="project-name-error"` : ""} />
             ${input.nameError ? `<span class="field-error" id="project-name-error" role="alert">${escapeAttr(input.nameError)}</span>` : ""}
           </label>
           <div class="dialog-actions">
