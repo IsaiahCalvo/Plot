@@ -105,7 +105,7 @@ import { installPatchingJump, revealDevice } from "./sheet/schedule-link.ts";
 import { linkScheduleRow } from "./sheet/schedule-grid.ts";
 import { zoomToSelection } from "./sheet/edit-clipboard.ts";
 import { roomsForBlankLocations } from "./sheet/room-labels.ts";
-import { setDerivedRooms, withDerivedLocations } from "./sheet/derived-rooms.ts";
+import { derivedRooms, setDerivedRooms, withDerivedLocations } from "./sheet/derived-rooms.ts";
 import { installSheetStrip, syncSheetStrip } from "./shell/sheet-strip.ts";
 import { installDeviceKeys, syncDeviceTabStop } from "./sheet/device-keys.ts";
 import { installKeyPlace, provideKeyPlace, syncKeyPlace } from "./sheet/key-place.ts";
@@ -1997,20 +1997,30 @@ async function openSchedule(kind: OpenScheduleKind): Promise<void> {
  */
 let derivedFor: { devices: unknown; sections: unknown } | null = null;
 
+/** A Schedule shows the plan's rooms, and so does the phone's Device card (critique 6). */
+function wantsDerivedRooms(document: PlotDocument | null): boolean {
+  return Boolean(document?.scheduleView) || Boolean(globalThis.document?.querySelector("[data-device-card]"));
+}
+
 async function readDerivedRooms(): Promise<void> {
   const document = state.document;
-  if (!document?.scheduleView) return;
+  if (!document || !wantsDerivedRooms(document)) return;
   derivedFor = { devices: document.devices, sections: document.sections };
   const found = await roomsForBlankLocations(document).catch(() => []);
   if (setDerivedRooms(new Map(found.map((item) => [item.deviceId, item.room]))) && state.document) {
     refreshScheduleGrid(state.document);
   }
+  // The card is already up: its blank Location takes the room as its hint.
+  const card = globalThis.document?.querySelector<HTMLElement>("[data-device-card]");
+  const room = card ? derivedRooms().get(card.dataset.deviceCard ?? "") : undefined;
+  const field = card?.querySelector<HTMLInputElement>('[data-dc-field="location"]');
+  if (field && room) field.placeholder = room;
 }
 
 /** After a paint: a moved or new Device may sit in another room, so read the plan again. */
 function followDerivedRooms(): void {
   const document = state.document;
-  if (!document?.scheduleView || (derivedFor?.devices === document.devices && derivedFor.sections === document.sections)) return;
+  if (!document || !wantsDerivedRooms(document) || (derivedFor?.devices === document.devices && derivedFor.sections === document.sections)) return;
   void readDerivedRooms();
 }
 
