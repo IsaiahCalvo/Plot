@@ -48,7 +48,15 @@ export function bindDeviceDrag(input: {
 
   const offsetIn = (event: PointerEvent): { dxIn: number; dyIn: number } => {
     const scale = PX_PER_IN * Math.max(input.zoom(), 0.01);
-    return { dxIn: (event.clientX - press!.x) / scale, dyIn: (event.clientY - press!.y) / scale };
+    let dx = event.clientX - press!.x;
+    let dy = event.clientY - press!.y;
+    // Critique 4: Shift, pressed at any time in the drag, holds the move to the
+    // axis it has travelled furthest along, as a Shape's move does.
+    if (event.shiftKey) {
+      if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
+      else dx = 0;
+    }
+    return { dxIn: dx / scale, dyIn: dy / scale };
   };
 
   const paint = (dxIn: number, dyIn: number): void => {

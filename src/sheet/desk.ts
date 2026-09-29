@@ -1590,7 +1590,8 @@ export function bindDesk(input: {
           return live.document?.selection ?? null;
         },
         sheetId: sheet.id,
-        zoom: () => camera.zoom,
+        // Both cameras: in Viewport mode the plan may be zoomed inside the frame.
+        zoom: () => camera.zoom * vpCam.zoom,
         enabled: () => (input.tool ?? "select") === "select" && !input.pendingBlockId && !input.pendingMarkerNoteId,
         onMoveDevices: input.onMoveDevices,
       }),
