@@ -110,6 +110,7 @@ import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
 import { showTitleField } from "./sheet/print-ui.ts";
+import { deleteToast, keepDeleteChoice } from "./document/delete-choice.ts";
 import { bindEditKeys } from "./sheet/edit-keys.ts";
 import { bindCanvasMenu } from "./sheet/context-menu-bind.ts";
 import { bindMinimap } from "./sheet/minimap.ts";
@@ -2918,8 +2919,9 @@ async function deleteWithRememberedMode(items: readonly PickItem[]): Promise<voi
   const mode = state.document.deviceDeleteMode;
   const other: DeviceDeleteMode = mode === "gap" ? "resequence" : "gap";
   const count = items.length;
+  const before = state.document.devices;
   await deleteCurrentSelection(mode);
-  setStatus(count === 1 ? "Deleted 1 item" : `Deleted ${count} items`, "ok", null, {
+  setStatus(deleteToast(before, state.document?.devices ?? [], items), "ok", null, {
     label: other === "gap" ? "Leave a gap instead" : "Renumber instead",
     run: () => {
       void (async () => {
@@ -3540,7 +3542,8 @@ async function undoStep(): Promise<void> {
   if (!step || !state.document) {
     return;
   }
-  state.document = carrySelection(state.document, keepScheduleOpen(step.document, state.document));
+  // The delete choice is a preference, not part of the drawing (critique 4, finding 5).
+  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(step.document, state.document), state.document));
   resetDrawSession();
   syncSelectedSheet();
   syncSelectedDevice();
@@ -3555,7 +3558,8 @@ async function redoStep(): Promise<void> {
   if (!step || !state.document) {
     return;
   }
-  state.document = carrySelection(state.document, keepScheduleOpen(step.document, state.document));
+  // The delete choice is a preference, not part of the drawing (critique 4, finding 5).
+  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(step.document, state.document), state.document));
   resetDrawSession();
   syncSelectedSheet();
   syncSelectedDevice();
