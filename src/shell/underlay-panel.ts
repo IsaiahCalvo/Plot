@@ -4,6 +4,8 @@ import type { Shape } from "../document/shapes.ts";
 import { TEXT_BACKGROUNDS, textBackgroundOf, parseTextBackground } from "../document/text-background.ts";
 import { MIN_UNDERLAY_OPACITY, clampUnderlayOpacity, underlayDisplayOf, type UnderlayTone } from "../document/underlay-display.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
+import { pageScaleOf } from "../document/scale.ts";
+import { printedScaleLabel } from "../document/printed-scale.ts";
 
 /**
  * The right panel's Underlay section (nothing picked) and the Background row on
@@ -43,9 +45,27 @@ export function underlaySectionHtml(sheet: Sheet): string {
     ${ppKit.row("File", `<span class="pp-static pp-ellipsis" title="${ppKit.esc(file)}">${ppKit.esc(file)}</span>`)}
     ${ppKit.row("Display", `<div class="seg pp-seg" role="group" aria-label="Underlay display">${tones}</div>`)}
     ${ppKit.row("Opacity", slider)}
+    ${planScaleNote(sheet)}
     ${ppKit.row("Position", `<button type="button" class="p-btn" data-move-plan title="Slide the plan in its frame; Devices and Shapes go with it" ${off}>Move plan</button>`)}`;
   installUnderlayPanelListeners();
   return ppKit.section("underlay", "Underlay", rows);
+}
+
+/**
+ * Critique 3 item 5, still open in 4: the Demo's plan prints its own "SCALE:
+ * 1/4" = 1'-0"" and scale bar, but sits on the Sheet at 3/16". The title block
+ * is right; the plan's own note is not, and he should know before he issues.
+ */
+function planScaleNote(sheet: Sheet): string {
+  const underlay = sheet.viewport.underlay;
+  const scale = underlay ? pageScaleOf(underlay) : null;
+  if (!underlay || !scale || underlay.source.kind !== "pdf" || !(scale.worldInches > 0)) return "";
+  const du = (scale.b.u - scale.a.u) * underlay.source.width;
+  const dv = (scale.b.v - scale.a.v) * underlay.source.height;
+  const native = Math.hypot(du, dv) / 72 / scale.worldInches;
+  if (!(native > 0) || Math.abs(native / scale.paperInPerWorldIn - 1) < 0.02) return "";
+  const own = printedScaleLabel(native);
+  return `<p class="pp-note is-warn">The plan was drawn at ${ppKit.esc(own)}, so its own scale note and bar are wrong on this Sheet. It prints at ${ppKit.esc(scale.label)}, as the title block says.</p>`;
 }
 
 /** Background on picked Text boxes and Callouts, or "" when none is picked. */
