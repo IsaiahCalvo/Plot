@@ -1,4 +1,5 @@
 import { bindScrollAreas } from "./shell/scroll-area.ts";
+import { bindModalTraps } from "./shell/modal-trap.ts";
 import { isLayerHidden, isLayerLocked } from "./document/layers.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
 import type { PickTransform } from "./sheet/desk-tools.ts";
@@ -4659,5 +4660,6 @@ installPatchingJump(() => void openSchedule("patching"));
 installDeviceCard({ document: () => state.document, send: (action, done) => void panelAction.peek()?.(action, done) });
 installDockFit();
 bindScrollAreas();
+bindModalTraps();
 installManage();
 void boot();
