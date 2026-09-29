@@ -3,6 +3,7 @@ import { applyAction, createProject } from "../src/document/index.ts";
 import { findInProject } from "../src/sheet/find-search.ts";
 import { applyVertexOp, canClearVertices, nearestSide, vertexSpec, type VertexOp } from "../src/document/vertex-edit.ts";
 import { historyLabel, nameTheStep } from "../src/document/history.ts";
+import { addRevision, deleteRevision, moveRevision, packRevisions, usedRevisions } from "../src/document/revisions.ts";
 
 /**
  * The seventh review's leftovers: Find reads the grid's rooms, the vertex menu,
@@ -45,6 +46,56 @@ describe("Find reads the rooms the Schedule grid shows", () => {
     expect(findInProject(document, "c101", 40, rooms).map((hit) => (hit.kind === "device" ? hit.tag : ""))).toEqual(["C-1-01"]);
     // A tag hit shows the room on its second line when nothing else is typed.
     expect(hits[0]?.kind === "device" && hits[0].value).toBe("Corridor C-1-10 side");
+  });
+});
+
+describe("the revisions list in the Title block panel", () => {
+  const job = () => applyAction({ document: createProject({ name: "Maple" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+  const rowsOf = (document: ReturnType<typeof job>) => document.sections.flatMap((section) => section.sheets).find((sheet) => sheet.id === "B1")!.titleBlock.revisions;
+  const setRows = (document: ReturnType<typeof job>, value: ReturnType<typeof addRevision>) => {
+    const action = { type: "editTitleBlockField" as const, sheetId: "B1", edit: { field: "revisions" as const, value } };
+    const next = applyAction({ document, action });
+    return { next, name: nameTheStep(historyLabel(action)!, action, document, next) };
+  };
+  const day = new Date(2026, 8, 29);
+
+  it("adds the next number with today's date and the last initials, one step each", () => {
+    let document = job();
+    let step = setRows(document, addRevision(rowsOf(document), day));
+    expect(step.name).toBe("Add revision 0");
+    document = applyAction({ document: step.next, action: { type: "editTitleBlockField", sheetId: "B1", edit: { field: "revision", row: 0, column: "by", value: "IC" } } });
+    step = setRows(document, addRevision(rowsOf(document), day));
+    expect(step.name).toBe("Add revision 1");
+    expect(rowsOf(step.next).slice(0, 2)).toEqual([
+      { number: "0", date: "09/29/26", description: "", by: "IC" },
+      { number: "1", date: "09/29/26", description: "", by: "IC" },
+    ]);
+    expect(rowsOf(step.next)).toHaveLength(5);
+  });
+
+  it("moves and deletes rows, packs them into the strip's slots, and refuses a sixth", () => {
+    let rows = rowsOf(job());
+    for (let i = 0; i < 5; i += 1) rows = addRevision(rows, day);
+    expect(() => addRevision(rows, day)).toThrow(/holds 5/);
+    const moved = moveRevision(rows, 3, 0);
+    expect(moved.map((row) => row.number)).toEqual(["3", "0", "1", "2", "4"]);
+    const gone = deleteRevision(moved, 1);
+    expect(gone.map((row) => row.number)).toEqual(["3", "1", "2", "4", ""]);
+    // A row typed on the paper in slot 3 with gaps above comes into the list in order.
+    const sparse = [...rowsOf(job())];
+    sparse[3] = { number: "7", date: "", description: "Late", by: "" };
+    expect(usedRevisions(sparse).map((item) => item.slot)).toEqual([3]);
+    expect(packRevisions(sparse)[0]!.number).toBe("7");
+  });
+
+  it("names a move and a delete by the row's number", () => {
+    let document = job();
+    for (let i = 0; i < 3; i += 1) document = setRows(document, addRevision(rowsOf(document), day)).next;
+    expect(setRows(document, moveRevision(rowsOf(document), 2, 0)).name).toBe("Move revision 2");
+    expect(setRows(document, moveRevision(rowsOf(document), 0, 1)).name).toBe("Swap revision 0 and 1");
+    expect(setRows(document, deleteRevision(rowsOf(document), 1)).name).toBe("Delete revision 1");
+    const cell = { type: "editTitleBlockField" as const, sheetId: "B1", edit: { field: "revision" as const, row: 2, column: "date" as const, value: "10/01/26" } };
+    expect(nameTheStep(historyLabel(cell)!, cell, document, applyAction({ document, action: cell }))).toBe("Edit revision 2: Date");
   });
 });
 

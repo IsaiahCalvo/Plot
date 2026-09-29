@@ -4,6 +4,7 @@ import { placeFlyouts } from "./shell/flyouts.ts";
 import { keyText, matchesShortcut } from "./shell/keymap.ts";
 import { installReadOnlyFields } from "./shell/read-only.ts";
 import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
+import { installRevisionList } from "./shell/revisions-list.ts";
 import { findNotesSpot } from "./sheet/notes-spot.ts";
 import { isLayerHidden, isLayerLocked } from "./document/layers.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
@@ -705,7 +706,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   // desk takes the keys back, as a full paint's bind does, so Esc, Ctrl+0 and
   // the arrows keep working.
   const active = document.activeElement;
-  if (!active || active === document.body || !(isTextEntryTarget(active) || active.closest(".dialog, .popover, .schedule-dock, .command-line, [data-desk]"))) {
+  if (!active || active === document.body || !(isTextEntryTarget(active) || active.closest(".dialog, .popover, .schedule-dock, .command-line, [data-desk], [data-rev-section]"))) {
     focusDeskForKeys(app.querySelector<HTMLElement>("[data-desk]"));
   }
   return true;
@@ -4701,5 +4702,6 @@ bindScrollAreas();
 bindModalTraps();
 installReadOnlyFields();
 installTabStart();
+installRevisionList();
 installManage();
 void boot();

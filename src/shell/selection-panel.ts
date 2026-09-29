@@ -8,6 +8,7 @@ import { deviceField, isIpDevice, type Device } from "../document/device.ts";
 import { defaultStroke, geomBox, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { deskFocus, saveState, selection } from "./contracts.ts";
 import { titleBlockPanelEdit, titleBlockPanelHtml } from "./title-block-panel.ts";
+import { revisionFieldEdit } from "./revisions-panel.ts";
 import { readFieldLength } from "../document/field-math.ts";
 import { sheetScale } from "../document/wall-scene.ts";
 import { icon } from "./icons.ts";
@@ -501,6 +502,16 @@ function focusField(index: number): void {
  */
 export function keepPanelFocus(): () => void {
   const active = typeof document === "undefined" ? null : document.activeElement;
+  // A revision row or its buttons (revisions-panel.ts) come back by the same key.
+  const revKey = active instanceof HTMLElement ? ["revOpen", "revDelete", "revAdd"].find((key) => active.dataset[key] !== undefined) : undefined;
+  if (revKey && active instanceof HTMLElement) {
+    const attr = `data-${revKey.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
+    const selector = `[${attr}="${CSS.escape(active.getAttribute(attr) ?? "")}"]`;
+    return () => {
+      const again = document.querySelector<HTMLElement>(selector) ?? document.querySelector<HTMLElement>("[data-rev-add]");
+      if (again && again !== document.activeElement) again.focus({ preventScroll: true });
+    };
+  }
   const index = active instanceof HTMLElement ? panelFields().indexOf(active) : -1;
   if (index < 0) return () => {};
   const caret = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement ? [active.selectionStart, active.selectionEnd] : null;
@@ -711,6 +722,8 @@ function actionFor(field: PanelField): Edit | string | null {
       const name = field.value.trim();
       return name ? { action: { type: "renameProject", name }, done: "Project renamed" } : "A Project needs a name";
     }
+    case "tb-rev":
+      return revisionFieldEdit(field);
     case "tb-field":
       return titleBlockPanelEdit(field);
     case "sheet-name": {

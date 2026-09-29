@@ -150,7 +150,8 @@ export function typingElsewhere(root: HTMLElement, active: Element | null = docu
   if (!(active instanceof HTMLElement) || root.contains(active)) {
     return false;
   }
-  return active.matches("input:not([type=button]):not([type=checkbox]):not([type=radio]), textarea, select") || active.isContentEditable;
+  // The panel's revision rows are buttons; an undo there must not throw the caret onto the paper.
+  return active.matches("input:not([type=button]):not([type=checkbox]):not([type=radio]), textarea, select") || active.isContentEditable || active.closest("[data-rev-section]") !== null;
 }
 
 /**
