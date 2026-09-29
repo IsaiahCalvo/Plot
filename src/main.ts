@@ -1,6 +1,7 @@
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps } from "./shell/modal-trap.ts";
 import { placeFlyouts } from "./shell/flyouts.ts";
+import { keyText, matchesShortcut } from "./shell/keymap.ts";
 import { installReadOnlyFields } from "./shell/read-only.ts";
 import { findNotesSpot } from "./sheet/notes-spot.ts";
 import { isLayerHidden, isLayerLocked } from "./document/layers.ts";
@@ -3753,7 +3754,7 @@ function typeAnywhere(event: KeyboardEvent): boolean {
   event.preventDefault();
   // Inside any command that shows Once / Loop (Shapes, Wall, Dimension...), L is
   // Rayon's toggle, not the Line tool.
-  if (key === "l" && (isDrawTool(state.tool) || repeatToggleShown())) {
+  if (matchesShortcut(event, "place-repeat") && (isDrawTool(state.tool) || repeatToggleShown())) {
     flipDrawRepeat();
     return true;
   }
@@ -4009,33 +4010,33 @@ function bindGlobalKeys(): void {
     if (isTextEntryTarget(event.target)) {
       return;
     }
-    if ((event.ctrlKey || event.metaKey) && event.key === "1") {
+    if (matchesShortcut(event, "zoom-actual")) {
       event.preventDefault();
       cameraApi.peek()?.apply("actual");
       return;
     }
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k") {
+    if (matchesShortcut(event, "command-line")) {
       event.preventDefault();
       openCommandLine();
       return;
     }
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s") {
+    if (matchesShortcut(event, "save")) {
       event.preventDefault();
       document.querySelector<HTMLButtonElement>("#save-plot")?.click();
       return;
     }
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "p") {
+    if (matchesShortcut(event, "issue")) {
       event.preventDefault();
       document.querySelector<HTMLButtonElement>("#print-set:not(:disabled)")?.click();
       return;
     }
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
+    if (matchesShortcut(event, "select-all")) {
       event.preventDefault();
       window.getSelection()?.removeAllRanges();
       void selectAllOnSheet();
       return;
     }
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "g") {
+    if (matchesShortcut(event, "group") || matchesShortcut(event, "ungroup")) {
       event.preventDefault();
       if (event.shiftKey) {
         void ungroupPick();
@@ -4045,7 +4046,7 @@ function bindGlobalKeys(): void {
       return;
     }
     const onControl = event.target instanceof Element && event.target.closest("button, a, [role=button], [role=menuitem], [role=option], summary") !== null;
-    if ((event.key === "Enter" || event.key === "F2") && !onControl && state.tool === "select" && !event.shiftKey && editSelectedText()) {
+    if (matchesShortcut(event, "edit-text") && !onControl && state.tool === "select" && !event.shiftKey && editSelectedText()) {
       event.preventDefault();
       return;
     }
@@ -4070,7 +4071,7 @@ function bindGlobalKeys(): void {
     if (typeAnywhere(event)) {
       return;
     }
-    if ((event.key === "Delete" || event.key === "Backspace") && !state.deletePromptId) {
+    if (matchesShortcut(event, "delete") && !state.deletePromptId) {
       if (state.document?.selection.kind === "marker") {
         event.preventDefault();
         void deleteSelectedMarker();
@@ -4410,7 +4411,7 @@ function provideSlots(): void {
     id: "select-all",
     label: "Select all on this Sheet",
     icon: "select",
-    key: "Ctrl A",
+    key: keyText("select-all"),
     run: () => selectAllOnSheet(),
     enabled: () => Boolean(selectedSheet()),
   });

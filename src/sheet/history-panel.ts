@@ -3,6 +3,7 @@ import { historyFacts } from "../shell/contracts.ts";
 import { icon } from "../shell/icons.ts";
 import { tipAttrs } from "../shell/tooltip.ts";
 import { createSlot } from "../shell/store.ts";
+import { keyText } from "../shell/keymap.ts";
 
 /**
  * The History panel, Photoshop's History and Bluebeam's undo list: every
@@ -30,8 +31,8 @@ export function historyHeadHtml(): string {
   const redo = facts?.canRedo() ?? false;
   const undoWhy = undo ? `Undo ${facts?.undoLabel() ?? ""}` : "Nothing to undo";
   const redoWhy = redo ? `Redo ${facts?.redoLabel() ?? ""}` : "Nothing to redo";
-  return `<button type="button" class="icon-btn" data-history="undo" ${undo ? "" : "disabled"} ${tipAttrs(undoWhy, "Ctrl Z")}>${icon("undo")}</button>
-    <button type="button" class="icon-btn" data-history="redo" ${redo ? "" : "disabled"} ${tipAttrs(redoWhy, "Ctrl Y")}>${icon("redo")}</button>`;
+  return `<button type="button" class="icon-btn" data-history="undo" ${undo ? "" : "disabled"} ${tipAttrs(undoWhy, keyText("undo"))}>${icon("undo")}</button>
+    <button type="button" class="icon-btn" data-history="redo" ${redo ? "" : "disabled"} ${tipAttrs(redoWhy, keyText("redo"))}>${icon("redo")}</button>`;
 }
 
 export function renderHistoryListHtml(entries: readonly HistoryEntry[] = historyFacts.peek()?.timeline() ?? []): string {

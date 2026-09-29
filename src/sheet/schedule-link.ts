@@ -1,5 +1,6 @@
 import type { GridColumnKey } from "./schedule-grid-map.ts";
 import type { GridKeyTarget } from "./schedule-grid-keys.ts";
+import { keyText } from "../shell/keymap.ts";
 
 /**
  * A Schedule row and its Device, linked both ways (workflow audit 3), the way
@@ -43,7 +44,7 @@ export function scheduleContextItems(input: {
   const items: MenuItem[] = [];
   if (input.deviceId) {
     const id = input.deviceId;
-    items.push({ title: "Show on plan", shortcut: "Shift Z", onclick: () => input.onShow(id) });
+    items.push({ title: "Show on plan", shortcut: keyText("zoom-selection"), onclick: () => input.onShow(id) });
     // A row is a Device: deleting the row deletes the Device, on the plan too.
     if (input.onDelete) items.push({ title: "Delete Device…", onclick: () => input.onDelete?.(id) });
     items.push({ type: "line", title: "" });
@@ -51,7 +52,7 @@ export function scheduleContextItems(input: {
   items.push(
     {
       title: "Copy",
-      shortcut: "Ctrl C",
+      shortcut: keyText("copy"),
       onclick: () => {
         const text = target.copyText();
         if (text !== null) void navigator.clipboard?.writeText(text).catch(() => undefined);
@@ -59,12 +60,12 @@ export function scheduleContextItems(input: {
     },
     {
       title: "Paste",
-      shortcut: "Ctrl V",
+      shortcut: keyText("paste"),
       onclick: () => {
         void navigator.clipboard?.readText().then((text) => target.paste(text)).catch(() => undefined);
       },
     },
-    { title: "Clear", shortcut: "Del", onclick: () => target.clear() },
+    { title: "Clear", shortcut: keyText("delete"), onclick: () => target.clear() },
   );
   return items;
 }

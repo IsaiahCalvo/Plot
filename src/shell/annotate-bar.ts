@@ -2,6 +2,7 @@ import { annotate, annotateModes, annotatePrompt, type AnnotateTool } from "../s
 import { chromeState } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
 import { TOOL_FACTS } from "./tool-labels.ts";
+import { keyText } from "./keymap.ts";
 
 /**
  * The command bar for Dimension and Measure, on the same cards as every other
@@ -98,7 +99,7 @@ export function renderAnnotateStackHtml(input: { tool: AnnotateTool; scaled: boo
         <span class="command-prompt" data-command-prompt>${annotatePromptHtml(annotatePrompt(input.tool))}</span>
         <span class="command-readout num" data-command-readout></span>
         <button type="button" class="p-btn" data-annot-keep hidden data-tip="Put this measurement on the Sheet as a Text box">Keep as text</button>
-        <button type="button" class="p-btn is-primary command-done" data-command-done data-tip="Finish" data-tip-key="Space">Done</button>
+        <button type="button" class="p-btn is-primary command-done" data-command-done data-tip="Finish" data-tip-key="${keyText("finish")}">Done</button>
       </div>
     </div>`;
 }

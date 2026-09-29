@@ -8,6 +8,7 @@ import { isEditTool } from "../sheet/edit-spec.ts";
 import { renderAnnotateStackHtml } from "./annotate-bar.ts";
 import { isAnnotateTool } from "../sheet/annotate-state.ts";
 import { installWallCommandListeners, wallArgsCardHtml, wallModesHtml } from "../sheet/wall-command.ts";
+import { keyText } from "./keymap.ts";
 
 installWallCommandListeners();
 
@@ -134,7 +135,7 @@ export function renderCommandStackHtml(input: { tool: DeskTool; circle?: CircleC
         <span class="command-mark" aria-hidden="true">${icon(facts.icon)}</span>
         <span class="command-prompt" data-command-prompt>${promptHtml(prompt)}</span>
         <span class="command-readout num" data-command-readout></span>
-        <button type="button" class="p-btn is-primary command-done" data-command-done data-tip="Finish" data-tip-key="Space">Done</button>
+        <button type="button" class="p-btn is-primary command-done" data-command-done data-tip="Finish" data-tip-key="${keyText("finish")}">Done</button>
       </div>
     </div>`;
 }

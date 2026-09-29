@@ -10,6 +10,7 @@ import { renderSchedulesListHtml } from "../sheet/schedule-ui.ts";
 import { renderNotesListHtml } from "../sheet/notes.ts";
 import { historyHeadHtml, renderHistoryListHtml } from "../sheet/history-panel.ts";
 import { renderMarkupsListHtml } from "../sheet/markups-panel.ts";
+import { keyText } from "./keymap.ts";
 
 /**
  * Rayon's left side, measured: a 44px icon rail (43px buttons, 20px glyphs, a
@@ -28,14 +29,14 @@ function escapeAttr(value: string): string {
 const RAIL: readonly (readonly { pane: LeftPane; label: string; glyph: IconName; key?: string }[])[] = [
   [
     { pane: "sheets", label: "Sheets", glyph: "sheet" },
-    { pane: "layers", label: "Layers", glyph: "layers", key: "F9" },
+    { pane: "layers", label: "Layers", glyph: "layers", key: keyText("panel-layers") },
   ],
   [
-    { pane: "stencil", label: "Stencil", glyph: "block", key: "/" },
-    { pane: "schedules", label: "Schedules", glyph: "table", key: "F11" },
+    { pane: "stencil", label: "Stencil", glyph: "block", key: keyText("panel-stencil") },
+    { pane: "schedules", label: "Schedules", glyph: "table", key: keyText("panel-schedules") },
   ],
   [
-    { pane: "notes", label: "Notes", glyph: "notes", key: "F10" },
+    { pane: "notes", label: "Notes", glyph: "notes", key: keyText("panel-notes") },
     { pane: "markups", label: "Markups", glyph: "list" },
     { pane: "history", label: "History", glyph: "history" },
   ],
@@ -60,7 +61,7 @@ function railHtml(fileHtml: string, menuOpen: boolean): string {
       <span class="rail-sep" aria-hidden="true"></span>
       ${groups}
       <div class="rail-foot">
-        <button type="button" class="rail-btn" data-open-shortcuts ${tipAttrs("Keyboard shortcuts", "Alt Q", "right")}>${icon("keyboard", 20)}</button>
+        <button type="button" class="rail-btn" data-open-shortcuts ${tipAttrs("Keyboard shortcuts", keyText("shortcuts"), "right")}>${icon("keyboard", 20)}</button>
       </div>
     </nav>`;
 }

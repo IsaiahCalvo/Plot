@@ -1,6 +1,7 @@
 import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { MANAGE_ACTION_LABELS } from "./manage-actions.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
+import { matchesShortcut } from "../shell/keymap.ts";
 
 /**
  * Undo/redo over `PlotDocument` snapshots.
@@ -375,9 +376,6 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
   return label;
 }
 
-const UNDO_KEY = "z";
-const REDO_KEY = "y";
-
 /**
  * The parts of a keyboard event these predicates read. A real `KeyboardEvent`
  * satisfies it, and the tests can build one without a DOM.
@@ -390,18 +388,14 @@ export type ModifierKeyEvent = {
   altKey: boolean;
 };
 
-/** Ctrl/Cmd+Z. */
+/** Ctrl/Cmd+Z, from the one keymap (`shell/keymap.ts`). */
 export function isUndoKeyEvent(event: ModifierKeyEvent): boolean {
-  return (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === UNDO_KEY;
+  return matchesShortcut(event, "undo");
 }
 
-/** Ctrl/Cmd+Shift+Z, and Ctrl+Y because that is Visio's. */
+/** Ctrl/Cmd+Y because that is Visio's, and Ctrl/Cmd+Shift+Z. */
 export function isRedoKeyEvent(event: ModifierKeyEvent): boolean {
-  if (!(event.ctrlKey || event.metaKey) || event.altKey) {
-    return false;
-  }
-  const key = event.key.toLowerCase();
-  return (event.shiftKey && key === UNDO_KEY) || (!event.shiftKey && key === REDO_KEY);
+  return matchesShortcut(event, "redo");
 }
 
 const CONTENTEDITABLE = "[contenteditable]:not([contenteditable='false'])";

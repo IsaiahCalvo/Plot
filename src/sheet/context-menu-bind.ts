@@ -9,6 +9,7 @@ import { itemAt } from "./edit-pick.ts";
 import { rowsFor, rowsHtml, type Row } from "./context-menu.ts";
 import { toggleMinimap } from "./minimap.ts";
 import { floatBeside } from "../shell/float.ts";
+import { matchesShortcut } from "../shell/keymap.ts";
 
 /**
  * Opens the canvas menu on a right-click over the Sheet, and owns the
@@ -204,20 +205,18 @@ function onKey(event: KeyboardEvent): void {
     return;
   }
   if (isTextEntryTarget(event.target) || !editDesk() || event.altKey) return;
-  const key = event.key.toLowerCase();
-  const mod = event.ctrlKey || event.metaKey;
   const act = (run: () => void): void => {
     event.preventDefault();
     event.stopImmediatePropagation();
     close();
     run();
   };
-  if (mod && key === "c" && !event.shiftKey && currentItems().length > 0) act(copySelection);
-  else if (mod && key === "x" && !event.shiftKey && currentItems().length > 0) act(cutSelection);
-  else if (mod && key === "v") act(() => pasteClip(event.shiftKey, pointerAt()));
-  else if (mod && key === "d" && !event.shiftKey && currentItems().length > 0) act(duplicateSelection);
-  else if (!mod && event.shiftKey && key === "z") act(zoomToSelection);
-  else if (!mod && event.shiftKey && key === "m") act(toggleMinimap);
+  if (matchesShortcut(event, "copy") && currentItems().length > 0) act(copySelection);
+  else if (matchesShortcut(event, "cut") && currentItems().length > 0) act(cutSelection);
+  else if (matchesShortcut(event, "paste") || matchesShortcut(event, "paste-in-place")) act(() => pasteClip(event.shiftKey, pointerAt()));
+  else if (matchesShortcut(event, "duplicate") && currentItems().length > 0) act(duplicateSelection);
+  else if (matchesShortcut(event, "zoom-selection")) act(zoomToSelection);
+  else if (matchesShortcut(event, "minimap")) act(toggleMinimap);
 }
 
 export function bindCanvasMenu(): void {

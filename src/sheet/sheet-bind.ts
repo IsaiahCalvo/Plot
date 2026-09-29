@@ -1,5 +1,6 @@
 import type { SectionLetter } from "../document/model.ts";
 import { repaintApp } from "../shell/contracts.ts";
+import { matchesShortcut } from "../shell/keymap.ts";
 import { cancelSheetRename } from "../shell/sheet-rename.ts";
 import { openLeftPanel, setChromeState } from "../shell/chrome-state.ts";
 import { closeAddSheet, openAddSheet } from "./sheet-add.ts";
@@ -55,21 +56,21 @@ function onKey(event: KeyboardEvent): void {
     event.preventDefault();
     event.stopImmediatePropagation();
   };
-  if ((event.key === "Delete" || event.key === "Backspace") && !event.ctrlKey && !event.metaKey) {
+  if (matchesShortcut(event, "delete")) {
     stop();
     openDeleteSheet(found.id);
-  } else if (event.key === "F2") {
+  } else if (matchesShortcut(event, "rename-sheet")) {
     stop();
     renameSheet(found.id, found.anchor);
-  } else if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+  } else if (matchesShortcut(event, "open-menu")) {
     stop();
     const box = found.anchor.getBoundingClientRect();
     openSheetMenu({ sheetId: found.id, x: box.left + 12, y: box.bottom + 2, anchor: found.anchor });
-  } else if (event.altKey && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+  } else if (matchesShortcut(event, "sheet-earlier") || matchesShortcut(event, "sheet-later")) {
     const where = sectionOfSheet(doc, found.id);
     if (!where) return;
     stop();
-    const step = event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1;
+    const step = matchesShortcut(event, "sheet-earlier") ? -1 : 1;
     const index = Math.max(0, Math.min(where.count - 1, where.index + step));
     if (index === where.index) return;
     moveSheetTo(found.id, where.letter, index);

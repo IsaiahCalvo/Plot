@@ -4,6 +4,7 @@ import { slot } from "./paint-slots.ts";
 import { SAVE_WORD, saveDotClass, saveState, type SaveState } from "./contracts.ts";
 import { chromeState } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
+import { keyText } from "./keymap.ts";
 
 /**
  * Version 3 has no title bar. What it carried moved: the save state and Issue
@@ -74,7 +75,7 @@ export function renderSheetTabStripHtml(input: {
       <span class="tab-fade is-start" aria-hidden="true"></span>
       <span class="tab-fade is-end" aria-hidden="true"></span>
       ${add}
-      <button type="button" class="tab-all" data-sheets-menu aria-haspopup="menu" aria-label="${allWord}" data-tip="${allWord}" data-tip-key="Ctrl PgUp PgDn" data-tip-side="bottom">${icon("caret", 14)}</button>
+      <button type="button" class="tab-all" data-sheets-menu aria-haspopup="menu" aria-label="${allWord}" data-tip="${allWord}" data-tip-key="${keyText("prev-sheet")}, ${keyText("next-sheet")}" data-tip-side="bottom">${icon("caret", 14)}</button>
     </div>`;
 }
 

@@ -3,6 +3,7 @@ import { armTool, cameraApi, setSnap, statusFacts } from "./contracts.ts";
 import { openLeftPanel, setChromeState, type LeftPane } from "./chrome-state.ts";
 import type { IconName } from "./icons.ts";
 import { MARKER_KEY, TOOL_FACTS } from "./tool-labels.ts";
+import { keyText } from "./keymap.ts";
 
 /**
  * Every action the command line can run. Tools arm through the `armTool` slot;
@@ -86,11 +87,11 @@ export function allCommands(): Command[] {
     forward("calibrate", "Calibrate Drawing Scale", "ruler", "[data-calibrate-start]", { words: "scale measure" }),
     forward("notes-frame", "Notes frame", "notes", "[data-add-notes]", { key: "N" }),
     forward("marker", "Marker", "marker", "[data-place-marker]", { key: MARKER_KEY, words: "mk balloon bubble" }),
-    forward("group", "Group", "group", "[data-group-pick]", { key: "Ctrl G" }),
-    forward("ungroup", "Ungroup", "ungroup", "[data-ungroup-pick]", { key: "Ctrl ⇧ G" }),
-    forward("delete", "Delete selection", "trash", "[data-delete-selected]", { key: "Del", words: "remove erase" }),
-    forward("issue", "Issue", "print", "#print-set", { key: "Ctrl P", words: "print pdf set export" }),
-    forward("save", "Save now", "save", "#save-plot", { key: "Ctrl S" }),
+    forward("group", "Group", "group", "[data-group-pick]", { key: keyText("group") }),
+    forward("ungroup", "Ungroup", "ungroup", "[data-ungroup-pick]", { key: keyText("ungroup") }),
+    forward("delete", "Delete selection", "trash", "[data-delete-selected]", { key: keyText("delete"), words: "remove erase" }),
+    forward("issue", "Issue", "print", "#print-set", { key: keyText("issue"), words: "print pdf set export" }),
+    forward("save", "Save now", "save", "#save-plot", { key: keyText("save") }),
     forward("new-project", "New Project", "file", "[data-empty-create]", { words: "create job" }),
     forward("open-plt", "Open another PLT", "folder", "[data-open-another]", { words: "open job file" }),
     forward("add-sheet", "Add a Sheet", "plus", "[data-add-sheet]", { words: "new page" }),
@@ -102,22 +103,23 @@ export function allCommands(): Command[] {
       id: "shortcuts",
       label: "Keyboard shortcuts",
       icon: "keyboard",
-      key: "?",
+      key: keyText("shortcuts"),
+      alias: "?",
       words: "help keys hotkeys shortcut sheet f1",
       run: () => document.querySelector<HTMLElement>("[data-open-shortcuts]")?.click(),
     },
     panel("sheets", "Sheets", "sheet"),
-    panel("layers", "Layers", "layers", "F9"),
-    panel("stencil", "Stencil", "block", "/"),
-    panel("schedules", "Schedules", "table", "F11"),
-    panel("notes", "Notes", "notes", "F10"),
+    panel("layers", "Layers", "layers", keyText("panel-layers")),
+    panel("stencil", "Stencil", "block", keyText("panel-stencil")),
+    panel("schedules", "Schedules", "table", keyText("panel-schedules")),
+    panel("notes", "Notes", "notes", keyText("panel-notes")),
     panel("markups", "Markups", "list"),
     panel("history", "History", "history"),
-    zoom("Fit sheet", () => cameraApi.peek()?.apply("fit-sheet"), "Ctrl 0"),
+    zoom("Fit sheet", () => cameraApi.peek()?.apply("fit-sheet"), keyText("fit-sheet")),
     zoom("Fit width", () => cameraApi.peek()?.apply("fit-width")),
-    zoom("Zoom to 100%", () => cameraApi.peek()?.apply("actual"), "Ctrl 1"),
-    zoom("Zoom in", () => cameraApi.peek()?.step(1), "Ctrl +"),
-    zoom("Zoom out", () => cameraApi.peek()?.step(-1), "Ctrl −"),
+    zoom("Zoom to 100%", () => cameraApi.peek()?.apply("actual"), keyText("zoom-actual")),
+    zoom("Zoom in", () => cameraApi.peek()?.step(1), keyText("zoom-in")),
+    zoom("Zoom out", () => cameraApi.peek()?.step(-1), keyText("zoom-out")),
     {
       id: "snap",
       label: "Snap on or off",

@@ -13,6 +13,7 @@ import {
 import { applyZoomChoice, refreshZoomReadout } from "./zoom-control.ts";
 import { refreshStatusStrip } from "./status-strip.ts";
 import { placeFlyouts } from "./flyouts.ts";
+import { matchesShortcut, type ShortcutId } from "./keymap.ts";
 import { bindTooltips, hideTooltip } from "./tooltip.ts";
 import { bindCommandLine, focusCommandLine, setCommandLineRepaint } from "./command-line.ts";
 
@@ -266,7 +267,7 @@ function onChromeContextMenu(event: MouseEvent): void {
   applyChromeState();
 }
 
-const PANEL_KEYS: Readonly<Record<string, LeftPane>> = { F9: "layers", F10: "notes", F11: "schedules" };
+const PANEL_KEYS: readonly (readonly [ShortcutId, LeftPane])[] = [["panel-layers", "layers"], ["panel-notes", "notes"], ["panel-schedules", "schedules"]];
 
 /** F7, F9–F11, `/` and Esc. The chrome's keys, and nothing `main.ts` owns. */
 function bindKeys(): void {
@@ -279,7 +280,7 @@ function bindKeys(): void {
     "keydown",
     (event) => {
       const inField = event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]") !== null;
-      if (event.key === "F7") {
+      if (matchesShortcut(event, "left-panel")) {
         event.preventDefault();
         const state = chromeState();
         setChromeState({ leftPanel: state.leftPanel ? null : state.lastLeftPanel, leftPanelChosen: true });
@@ -287,19 +288,19 @@ function bindKeys(): void {
         return;
       }
       // AutoCAD's F3: object snap on and off.
-      if (event.key === "F3") {
+      if (matchesShortcut(event, "snap")) {
         event.preventDefault();
         toggleSnap();
         return;
       }
-      const pane = PANEL_KEYS[event.key];
+      const pane = PANEL_KEYS.find(([id]) => matchesShortcut(event, id))?.[1];
       if (pane) {
         event.preventDefault();
         toggleLeftPanel(pane);
         applyChromeState();
         return;
       }
-      if (event.key === "/" && !inField) {
+      if (matchesShortcut(event, "panel-stencil") && !inField) {
         event.preventDefault();
         openLeftPanel("stencil");
         applyChromeState();

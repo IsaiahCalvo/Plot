@@ -1,5 +1,6 @@
 import { openMenuAt } from "../sheet/context-menu-bind.ts";
 import type { Row } from "../sheet/context-menu.ts";
+import { matchesShortcut } from "./keymap.ts";
 
 /**
  * The Sheet tab strip on a big job (critique 5, finding 5). Sixty Sheets do
@@ -87,12 +88,12 @@ export function stepSheet(direction: 1 | -1): boolean {
 }
 
 function onKey(event: KeyboardEvent): void {
-  if (!event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-  if (event.key !== "PageUp" && event.key !== "PageDown") return;
+  const next = matchesShortcut(event, "next-sheet");
+  if (!next && !matchesShortcut(event, "prev-sheet")) return;
   if (tabs().length === 0) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  stepSheet(event.key === "PageDown" ? 1 : -1);
+  stepSheet(next ? 1 : -1);
 }
 
 /** Every Sheet, grouped by Section, in the canvas menu's dress; the open one is ticked. */

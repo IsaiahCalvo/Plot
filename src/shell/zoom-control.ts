@@ -6,6 +6,7 @@ import { chromeState } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
 import { tipAttrs } from "./tooltip.ts";
 import { minimapOn } from "../sheet/minimap.ts";
+import { keyText } from "./keymap.ts";
 
 /**
  * Rayon's bottom-right strip, measured: a 28px snap toggle (blue tint when on)
@@ -21,8 +22,8 @@ const CHOICE_LABEL: Readonly<Record<string, string>> = {
 };
 
 const CHOICE_KEY: Readonly<Record<string, string>> = {
-  "fit-sheet": "Ctrl 0",
-  actual: "Ctrl 1",
+  "fit-sheet": keyText("fit-sheet"),
+  actual: keyText("zoom-actual"),
 };
 
 export function choiceLabel(choice: ZoomChoice): string {
@@ -58,8 +59,8 @@ function historyHtml(): string {
   const undoWhy = canUndo ? `Undo ${facts?.undoLabel() ?? ""}`.trim() : "Nothing to undo yet";
   const redoWhy = canRedo ? `Redo ${facts?.redoLabel() ?? ""}`.trim() : "Nothing to redo";
   return `
-    <button type="button" class="strip-btn" data-history="undo" ${canUndo ? "" : "disabled"} ${tipAttrs(undoWhy, "Ctrl Z")}>${icon("undo")}</button>
-    <button type="button" class="strip-btn" data-history="redo" ${canRedo ? "" : "disabled"} ${tipAttrs(redoWhy, "Ctrl ⇧ Z")}>${icon("redo")}</button>`;
+    <button type="button" class="strip-btn" data-history="undo" ${canUndo ? "" : "disabled"} ${tipAttrs(undoWhy, keyText("undo"))}>${icon("undo")}</button>
+    <button type="button" class="strip-btn" data-history="redo" ${canRedo ? "" : "disabled"} ${tipAttrs(redoWhy, keyText("redo"))}>${icon("redo")}</button>`;
 }
 
 /** The canvas's own snap glyphs, drawn at 16 px, so the menu explains them. */
@@ -86,7 +87,7 @@ function snapHtml(): string {
       <button type="button" class="strip-caret" data-flyout="snap" aria-expanded="${open}" aria-haspopup="menu" ${tipAttrs("Snap settings")}>${icon("caret", 12)}</button>
       <div class="popover flyout strip-menu snap-menu" role="menu" aria-label="Snap" ${open ? "" : "hidden"}>
         <p class="menu-group">Snap to</p>
-        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-snap-toggle aria-checked="${on}">${on ? icon("check", 14) : ""}<span>Snapping</span><kbd>F3</kbd></button>
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-snap-toggle aria-checked="${on}">${on ? icon("check", 14) : ""}<span>Snapping</span><kbd>${keyText("snap")}</kbd></button>
         <div class="menu-rule"></div>
         <p class="menu-group">What the marks mean</p>
         ${SNAP_LEGEND.map(([kind, label]) => `<div class="menu-item snap-legend" role="presentation">${legendGlyph(kind)}<span>${label}</span></div>`).join("")}
@@ -111,11 +112,11 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
       </button>
       <div class="popover flyout strip-menu zoom-menu" role="menu" aria-label="Zoom" ${open ? "" : "hidden"}>
         <p class="menu-group">Zoom</p>
-        <button type="button" class="menu-item" role="menuitem" data-zoom-step="1"><span>Zoom in</span><kbd>Ctrl +</kbd></button>
-        <button type="button" class="menu-item" role="menuitem" data-zoom-step="-1"><span>Zoom out</span><kbd>Ctrl −</kbd></button>
-        <button type="button" class="menu-item" role="menuitem" data-zoom-selection><span>Zoom to selection</span><kbd>⇧ Z</kbd></button>
+        <button type="button" class="menu-item" role="menuitem" data-zoom-step="1"><span>Zoom in</span><kbd>${keyText("zoom-in")}</kbd></button>
+        <button type="button" class="menu-item" role="menuitem" data-zoom-step="-1"><span>Zoom out</span><kbd>${keyText("zoom-out")}</kbd></button>
+        <button type="button" class="menu-item" role="menuitem" data-zoom-selection><span>Zoom to selection</span><kbd>${keyText("zoom-selection")}</kbd></button>
         ${rows}
-        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-minimap-toggle aria-checked="${minimapOn()}">${minimapOn() ? icon("check", 14) : ""}<span>Minimap</span><kbd>⇧ M</kbd></button>
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-minimap-toggle aria-checked="${minimapOn()}">${minimapOn() ? icon("check", 14) : ""}<span>Minimap</span><kbd>${keyText("minimap")}</kbd></button>
         <div class="menu-rule"></div>
         <p class="menu-group">Drawing Scale · ${escapeHtml(scale)}</p>
         <button type="button" class="menu-item" role="menuitem" data-forward="[data-calibrate-start]" ${input.hasUnderlay ? "" : "disabled"}>${icon("ruler")}<span>Calibrate Drawing Scale…</span></button>

@@ -1,6 +1,7 @@
 import type { PlotDocument } from "../document/model.ts";
 import { findInProject, type FindHit } from "./find-search.ts";
 import { drawingNumber } from "../document/sheet.ts";
+import { matchesShortcut } from "../shell/keymap.ts";
 
 /**
  * The Find box. Ctrl+F on the desk, the Find button in a Schedule card, and
@@ -126,7 +127,7 @@ export function installFind(input: Wiring): void {
   wiring = input;
   if (!first) return;
   document.addEventListener("keydown", (event) => {
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "f" && wiring?.document()) {
+    if (matchesShortcut(event, "find") && wiring?.document()) {
       event.preventDefault();
       event.stopPropagation();
       openFind();

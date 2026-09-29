@@ -1,6 +1,7 @@
 import { endMovePlan } from "./move-plan.ts";
 import { isTouchMoveArmed } from "./device-drag.ts";
 import { isTextEntryTarget } from "../document/history.ts";
+import { matchesShortcut } from "../shell/keymap.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, PlotSelection, ScalePoint, Sheet } from "../document/model.ts";
 import type { ArcConstruction, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "../document/shapes.ts";
@@ -1531,22 +1532,22 @@ export function bindDesk(input: {
     }
     // §7.5 and §11 — the whole keyboard zoom map.
     if (event.ctrlKey || event.metaKey) {
-      if (event.key === "0") {
+      if (matchesShortcut(event, "fit-sheet")) {
         event.preventDefault();
         api.apply("fit-sheet");
         return;
       }
-      if (event.key === "1") {
+      if (matchesShortcut(event, "zoom-actual")) {
         event.preventDefault();
         api.apply("actual");
         return;
       }
-      if (event.key === "=" || event.key === "+") {
+      if (matchesShortcut(event, "zoom-in")) {
         event.preventDefault();
         api.step(1);
         return;
       }
-      if (event.key === "-" || event.key === "_") {
+      if (matchesShortcut(event, "zoom-out")) {
         event.preventDefault();
         api.step(-1);
         return;

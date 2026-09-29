@@ -5,6 +5,7 @@ import { editDesk } from "./edit-command.ts";
 import { isPhone } from "./device-card.ts";
 import { bindManageDrags } from "./manage-drag.ts";
 import { floatBeside } from "../shell/float.ts";
+import { keyText } from "../shell/keymap.ts";
 
 /**
  * The right-click menus and Delete keys for the things on a Sheet that are not
@@ -84,18 +85,18 @@ function removeRows(target: Element, sheet: string): MenuRow[] | null {
   if (view?.dataset.sheetView) {
     const viewId = view.dataset.sheetView;
     pick({ kind: "view", id: viewId });
-    return [{ label: "Delete View", key: "Del", run: () => send({ type: "deleteView", sheetId: sheet, viewId }, "Deleted the View") }];
+    return [{ label: "Delete View", key: keyText("delete"), run: () => send({ type: "deleteView", sheetId: sheet, viewId }, "Deleted the View") }];
   }
   if (target.closest("[data-sheet-table]")) {
     pick({ kind: "table" });
-    return [{ label: "Remove from the Sheet", key: "Del", run: () => send({ type: "removeSheetTable", sheetId: sheet }, "Took the schedule off the Sheet") }];
+    return [{ label: "Remove from the Sheet", key: keyText("delete"), run: () => send({ type: "removeSheetTable", sheetId: sheet }, "Took the schedule off the Sheet") }];
   }
   if (target.closest("[data-notes-frame]") && !isTextEntryTarget(target)) {
     pick({ kind: "notes" });
     return [
       { label: "Add a note", run: () => send({ type: "addNoteItem", sheetId: sheet }, "Added a note") },
       "rule",
-      { label: "Delete Notes frame", key: "Del", run: () => deleteNotes(sheet) },
+      { label: "Delete Notes frame", key: keyText("delete"), run: () => deleteNotes(sheet) },
     ];
   }
   const cell = target.closest<HTMLElement>("[data-field^='revision-'], [data-tb-rev-row]");
@@ -131,10 +132,10 @@ function markerRows(target: Element, sheet: string): MenuRow[] | null {
   if (!markerId || !marker) return null;
   send({ type: "selectMarker", sheetId: sheet, markerId }, "");
   return [
-    { label: "Duplicate", key: "Ctrl D", run: () => duplicateMarker(sheet, markerId) },
+    { label: "Duplicate", key: keyText("duplicate"), run: () => duplicateMarker(sheet, markerId) },
     { label: marker.puff ? "Remove the puff" : "Add a puff", run: () => send({ type: "setMarkerPuff", sheetId: sheet, markerId, puff: !marker.puff }, marker.puff ? "Puff off" : "Puff on") },
     "rule",
-    { label: "Delete", key: "Del", run: () => send({ type: "deleteMarker", sheetId: sheet, markerId }, "Deleted Marker") },
+    { label: "Delete", key: keyText("delete"), run: () => send({ type: "deleteMarker", sheetId: sheet, markerId }, "Deleted Marker") },
   ];
 }
 

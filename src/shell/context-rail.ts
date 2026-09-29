@@ -8,6 +8,7 @@ import { phonePaneTabsHtml } from "./left-panel.ts";
 import { statusFacts } from "./contracts.ts";
 import { tipAttrs } from "./tooltip.ts";
 import { slot } from "./paint-slots.ts";
+import { keyText } from "./keymap.ts";
 
 /**
  * Rayon's right panel, measured: 264px, always open, a 1px `#f0f0f0` line on
@@ -39,7 +40,7 @@ export function renderPropsHeaderHtml(input: { document: PlotDocument; busy: boo
       <button type="button" class="project-name" data-toggle-chrome="file" ${tipAttrs(`${name} · rename in the Menu`, null, "bottom")}><span>${escapeAttr(name)}</span></button>
       ${renderSaveStateHtml()}
       <button type="button" class="props-expand" data-props-expand aria-expanded="true" aria-label="Show or fold the properties" data-tip="Properties" data-tip-side="bottom"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-      <button type="button" class="p-btn is-primary" id="print-set" ${input.busy || empty ? "disabled" : ""} data-tip="${empty ? "Add a Sheet to Issue" : "Issue a PDF of this set"}" data-tip-key="Ctrl P" data-tip-side="bottom">Issue</button>
+      <button type="button" class="p-btn is-primary" id="print-set" ${input.busy || empty ? "disabled" : ""} data-tip="${empty ? "Add a Sheet to Issue" : "Issue a PDF of this set"}" data-tip-key="${keyText("issue")}" data-tip-side="bottom">Issue</button>
     </header>`;
 }
 

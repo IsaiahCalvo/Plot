@@ -9,6 +9,7 @@ import { renderPlacingStackHtml } from "./place-bar.ts";
 import { renderCommandLineHtml } from "./command-line.ts";
 import { editBarHtml } from "../sheet/edit-mode.ts";
 import type { DeskFocus } from "../sheet/title-block.ts";
+import { keyText } from "./keymap.ts";
 
 export { paintCommandPrompt } from "./command-bar.ts";
 
@@ -35,12 +36,12 @@ type Group = { id: FlyoutName; title: string; faces: readonly Entry[]; menu: rea
 
 const t = (tool: DeskTool): Entry => ({ kind: "tool", tool });
 const floorPlan: Entry = { kind: "file", label: "Place floor plan", icon: "image" };
-const block: Entry = { kind: "verb", label: "Block", icon: "block", key: "/", attrs: "data-focus-stencil" };
+const block: Entry = { kind: "verb", label: "Block", icon: "block", key: keyText("panel-stencil"), attrs: "data-focus-stencil" };
 const notesFrame: Entry = { kind: "verb", label: "Notes frame", icon: "notes", key: "N", attrs: `data-forward="[data-add-notes]"` };
 const marker: Entry = { kind: "verb", label: "Marker", icon: "marker", key: MARKER_KEY, attrs: `data-forward="[data-place-marker]"` };
 const calibrate: Entry = { kind: "verb", label: "Calibrate Drawing Scale", icon: "ruler", attrs: `data-forward="[data-calibrate-start]"` };
-const group: Entry = { kind: "verb", label: "Group", icon: "group", key: "Ctrl G", attrs: `data-forward="[data-group-pick]"` };
-const ungroup: Entry = { kind: "verb", label: "Ungroup", icon: "ungroup", key: "Ctrl ⇧ G", attrs: `data-forward="[data-ungroup-pick]"` };
+const group: Entry = { kind: "verb", label: "Group", icon: "group", key: keyText("group"), attrs: `data-forward="[data-group-pick]"` };
+const ungroup: Entry = { kind: "verb", label: "Ungroup", icon: "ungroup", key: keyText("ungroup"), attrs: `data-forward="[data-ungroup-pick]"` };
 
 export const DOCK_GROUPS: readonly Group[] = [
   { id: "g-elements", title: "Elements", faces: [t("wall"), t("opening"), t("zone")], menu: [t("wall"), t("opening"), t("zone")] },
@@ -120,7 +121,7 @@ export function renderDockHtml(input: { tool: DeskTool; hasUnderlay: boolean }):
       <div class="dock-grp is-single">
         <div class="dock-grid is-single">
           <button type="button" class="dock-btn" data-desk-tool="select" aria-pressed="${armed === "select"}" ${tipAttrs(select.label, select.key)}>${icon("select")}</button>
-          <button type="button" class="dock-btn" data-open-command-line ${tipAttrs("Command line", "Ctrl K")}>${icon("search")}</button>
+          <button type="button" class="dock-btn" data-open-command-line ${tipAttrs("Command line", keyText("command-line"))}>${icon("search")}</button>
         </div>
       </div>
       ${DOCK_GROUPS.map((group) => `<span class="dock-sep" aria-hidden="true"></span>${groupHtml(group, armed, input.hasUnderlay)}`).join("")}

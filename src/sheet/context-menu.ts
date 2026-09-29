@@ -15,6 +15,7 @@ import { armPhoneMove, isPhone, showDeviceCard } from "./device-card.ts";
 import { movePlanBlocked, startMovePlan } from "./move-plan.ts";
 import { focusedOpening } from "./wall-focus.ts";
 import { deleteOpening } from "./wall-gestures.ts";
+import { keyText } from "../shell/keymap.ts";
 
 /**
  * Rayon's right-click menu on the canvas (live study section 7), in Plot's
@@ -106,17 +107,17 @@ function rowsFor(at: Point | null, deviceId: string | null, pick: readonly PickI
   // A picked door or window goes on its own, as the Del key takes it (wall-gestures.ts); its Wall stays.
   const door = focusedOpening();
   const rows: Row[] = [
-    item("copy", "Copy", copySelection, { key: "Ctrl C", off: !picked }),
-    item("cut", "Cut", cutSelection, { key: "Ctrl X", off: !picked }),
-    item("paste", "Paste", () => pasteClip(false, at), { key: "Ctrl V", off: !hasClip() }),
-    item("paste-in-place", "Paste in place", () => pasteClip(true), { key: "Ctrl ⇧ V", off: !hasClip() }),
-    item("duplicate", "Duplicate", duplicateSelection, { key: "Ctrl D", off: !picked }),
-    item("delete", door ? "Delete the opening" : "Delete", () => (door ? deleteOpening(door) : click("[data-delete-selected]")), { key: "Del", off: !picked }),
+    item("copy", "Copy", copySelection, { key: keyText("copy"), off: !picked }),
+    item("cut", "Cut", cutSelection, { key: keyText("cut"), off: !picked }),
+    item("paste", "Paste", () => pasteClip(false, at), { key: keyText("paste"), off: !hasClip() }),
+    item("paste-in-place", "Paste in place", () => pasteClip(true), { key: keyText("paste-in-place"), off: !hasClip() }),
+    item("duplicate", "Duplicate", duplicateSelection, { key: keyText("duplicate"), off: !picked }),
+    item("delete", door ? "Delete the opening" : "Delete", () => (door ? deleteOpening(door) : click("[data-delete-selected]")), { key: keyText("delete"), off: !picked }),
     rule,
   ];
   if (!picked) {
     rows.push(
-      item("select-all", "Select all", () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true })), { key: "Ctrl A" }),
+      item("select-all", "Select all", () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true })), { key: keyText("select-all") }),
       item("show-all", "Show all Layers", () => setLayers(states.filter((s) => s.hidden).map((s) => s.layerId), "hidden", false, "Every Layer shows"), { off: !anyHidden }),
       item("unlock-all", "Unlock all Layers", () => setLayers(states.filter((s) => s.locked).map((s) => s.layerId), "locked", false, "Every Layer unlocked"), { off: !anyLocked }),
       rule,
@@ -130,7 +131,7 @@ function rowsFor(at: Point | null, deviceId: string | null, pick: readonly PickI
   if (one && (one.geom.kind === "text" || one.geom.kind === "callout")) {
     // draw.io and Visio: Edit text sits at the top of a text shape's menu.
     const id = one.id;
-    rows.unshift(item("edit-text", "Edit text", () => editShapeTextInPlace(id), { key: "Enter" }), rule);
+    rows.unshift(item("edit-text", "Edit text", () => editShapeTextInPlace(id), { key: keyText("edit-text") }), rule);
   }
   const layers = layerIdsOfPick(pick);
   const locked = d ? layers.some((id) => isLayerLocked(d.sheet.layerStates, id)) : false;
@@ -141,8 +142,8 @@ function rowsFor(at: Point | null, deviceId: string | null, pick: readonly PickI
       item("scale", "Scale", arm("scale"), { icon: "scale" }), item("mirror", "Mirror", arm("mirror"), { icon: "mirror" }), item("array", "Array", arm("array"), { icon: "array" }),
       item("polar", "Polar array", arm("polar"), { icon: "polar" }), item("align", "Align", arm("align"), { icon: "alignLeft" }),
     ] },
-    item("group", "Group", () => click("[data-group-pick]"), { key: "Ctrl G" }),
-    item("ungroup", "Ungroup", () => click("[data-ungroup-pick]"), { key: "Ctrl ⇧ G" }),
+    item("group", "Group", () => click("[data-group-pick]"), { key: keyText("group") }),
+    item("ungroup", "Ungroup", () => click("[data-ungroup-pick]"), { key: keyText("ungroup") }),
     rule,
     { kind: "sub", id: "arrange", label: "Arrange", rows: [
       item("front", "Bring to front", arrange("front", "Brought to front")), item("forward", "Bring forward", arrange("forward", "Brought forward")),
@@ -155,7 +156,7 @@ function rowsFor(at: Point | null, deviceId: string | null, pick: readonly PickI
       item(`to-layer:${layer.id}`, layer.name, () => moveToLayer(pick, layer.id), { icon: layers.length === 1 && layers[0] === layer.id ? "check" : undefined, off: layers.length === 1 && layers[0] === layer.id })) },
     rule,
     // Text rows only, like the rest of the menu (critique 3): no row carries an icon.
-    item("zoom-selection", "Zoom to selection", zoomToSelection, { key: "⇧ Z" }),
+    item("zoom-selection", "Zoom to selection", zoomToSelection, { key: keyText("zoom-selection") }),
   );
   if (deviceId) rows.push(item("resize-block", "Resize this Block…", () => openResizeDialog("block", deviceId)));
   // Visio's Number Shapes: tags in walking order, with a preview.

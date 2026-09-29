@@ -2,6 +2,7 @@ import { closePhoneDrawer } from "./bind-chrome.ts";
 import { icon } from "./icons.ts";
 import { MARKER_KEY, TOOL_FACTS, toolKeyHint } from "./tool-labels.ts";
 import type { DeskTool } from "../sheet/draw-ui.ts";
+import { allKeysText, KEYMAP, keyText, matchesShortcut, MOD_TEXT, type ShortcutId } from "./keymap.ts";
 
 /**
  * The keyboard shortcut sheet (critique 3, finding 6): Rayon's "Keyboard
@@ -16,6 +17,11 @@ import type { DeskTool } from "../sheet/draw-ui.ts";
 type Row = readonly [label: string, keys: string];
 type Group = { readonly title: string; readonly rows: readonly Row[] };
 
+/** A row straight from the keymap: its words and every key it answers to. */
+function keys(id: ShortcutId, label: string = KEYMAP[id].label): Row {
+  return [label, allKeysText(id)];
+}
+
 function tools(list: readonly DeskTool[]): Row[] {
   return list.flatMap((tool) => {
     const hint = toolKeyHint(tool);
@@ -29,26 +35,53 @@ export function shortcutGroups(): readonly Group[] {
       title: "How keys work",
       rows: [
         ["Type a command, then Enter or Space", "W ↵"],
-        ["Repeat the last command", "Space"],
-        ["Search every action", "Ctrl K"],
-        ["Stop, or step back out of a mode", "Esc"],
+        keys("repeat-command"),
+        keys("command-line"),
+        keys("stop"),
       ],
     },
-    { title: "Select and view", rows: [["Select", "V ↵"], ["Pan", "Space drag"], ["Zoom about the pointer", "Ctrl wheel"], ["Fit sheet", "Ctrl 0"], ["Zoom to 100%", "Ctrl 1"], ["Zoom in, out", "Ctrl + −"], ["Find a Device", "Ctrl F"], ["Next, previous Sheet", "Ctrl PgDn, PgUp"]] },
+    {
+      title: "Select and view",
+      rows: [
+        ["Select", "V ↵"],
+        ["Pan", "Space drag"],
+        ["Zoom about the pointer", `${MOD_TEXT} wheel`],
+        keys("fit-sheet"),
+        keys("zoom-actual"),
+        ["Zoom in, out", `${keyText("zoom-in")}, ${keyText("zoom-out")}`],
+        keys("zoom-selection"),
+        keys("minimap"),
+        keys("find"),
+        ["Next, previous Sheet", `${keyText("next-sheet")}, ${keyText("prev-sheet")}`],
+      ],
+    },
     {
       title: "Modes",
       rows: [
         ["Work the plan (Viewport mode)", "Double-click plan"],
         ["Work the title block", "Double-click block"],
-        ["Back to the Sheet", "Esc"],
+        ["Back to the Sheet", keyText("stop")],
         ["15° steps while drawing", "Shift"],
       ],
     },
     { title: "Draw", rows: tools(["line", "wall", "arrow", "polyline", "rectangle", "circle", "polygon", "cloud", "pen", "text", "callout", "dimension", "zone", "opening"]) },
-    { title: "Modify", rows: [...tools(["move", "copy", "rotate", "scale", "mirror", "trim", "offset", "fillet", "erase"]), ["Delete", "Del"], ["Undo", "Ctrl Z"], ["Redo", "Ctrl Y"], ["Group, ungroup", "Ctrl G, Ctrl ⇧ G"], ["Select all", "Ctrl A"]] },
-    { title: "Place", rows: [["Block from the Stencil", "/"], ["Arm the Block on a tile", "↵"], ["Drop it at the cursor", "Arrows, ↵"], ["Notes frame", "N ↵"], ["Marker", `${MARKER_KEY} ↵`]] },
-    { title: "Panels", rows: [["Show or hide the panel", "F7"], ["Layers", "F9"], ["Notes", "F10"], ["Schedules", "F11"], ["Snap on or off", "F3"]] },
-    { title: "File", rows: [["Save now", "Ctrl S"], ["Issue the set to PDF", "Ctrl P"], ["This sheet", "? or F1"]] },
+    {
+      title: "Modify",
+      rows: [
+        ...tools(["move", "copy", "rotate", "scale", "mirror", "trim", "offset", "fillet", "erase"]),
+        keys("delete"),
+        keys("undo"),
+        keys("redo"),
+        ["Group, ungroup", `${keyText("group")}, ${keyText("ungroup")}`],
+        ["Copy, cut, paste", `${keyText("copy")}, ${keyText("cut")}, ${keyText("paste")}`],
+        keys("paste-in-place"),
+        keys("duplicate"),
+        keys("select-all"),
+      ],
+    },
+    { title: "Place", rows: [keys("panel-stencil"), ["Arm the Block on a tile", "↵"], ["Drop it at the cursor", "Arrows, ↵"], ["Notes frame", "N ↵"], ["Marker", `${MARKER_KEY} ↵`]] },
+    { title: "Panels", rows: [keys("left-panel"), keys("panel-layers"), keys("panel-notes"), keys("panel-schedules"), keys("snap")] },
+    { title: "File", rows: [keys("save"), keys("issue"), keys("shortcuts", "This sheet")] },
   ];
 }
 
@@ -84,7 +117,7 @@ export function closeShortcutSheet(): boolean {
 }
 
 function onKey(event: KeyboardEvent): void {
-  if (event.key === "Escape" || event.key === "?" || event.key === "F1") {
+  if (matchesShortcut(event, "stop") || (matchesShortcut(event, "shortcuts") && !event.altKey)) {
     event.preventDefault();
     event.stopImmediatePropagation();
     closeShortcutSheet();
@@ -123,8 +156,9 @@ if (typeof document !== "undefined") {
       (event) => {
         if (document.querySelector("[data-shortcut-sheet]")) return;
         const inField = event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]") !== null;
-        const alt = event.altKey && !event.ctrlKey && !event.metaKey && event.code === "KeyQ";
-        if (event.key === "F1" || alt || (event.key === "?" && !inField && !event.ctrlKey && !event.metaKey)) {
+        // `?` types a question mark in a field; F1 and Alt Q open the sheet from anywhere.
+        const typed = event.key === "?";
+        if (matchesShortcut(event, "shortcuts") && !(typed && inField)) {
           event.preventDefault();
           event.stopImmediatePropagation();
           openShortcutSheet();

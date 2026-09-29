@@ -5,6 +5,7 @@ import { tileWords } from "../sheet/stencil.ts";
 import { libraryView } from "../sheet/library-panel.ts";
 import { librarySymbol } from "../library/catalog.ts";
 import { icon } from "./icons.ts";
+import { keyText, matchesShortcut } from "./keymap.ts";
 
 /**
  * Placing Blocks, the way Visio's stamp and Rayon's Loop work (workflow audit
@@ -51,7 +52,7 @@ export function togglePlaceRepeat(value?: PlaceRepeat): PlaceRepeat {
 }
 
 function toggle(value: PlaceRepeat, label: string): string {
-  return `<button type="button" class="seg-item" data-place-repeat="${value}" aria-pressed="${placeMode.repeat === value}" data-tip="${label}" data-tip-key="L" aria-label="${label}">${label}</button>`;
+  return `<button type="button" class="seg-item" data-place-repeat="${value}" aria-pressed="${placeMode.repeat === value}" data-tip="${label}" data-tip-key="${keyText("place-repeat")}" aria-label="${label}">${label}</button>`;
 }
 
 /** The bar that stands in the dock slot while a Block is armed. Empty otherwise. */
@@ -69,7 +70,7 @@ export function renderPlacingStackHtml(): string {
       <div class="command-bar" role="status" aria-live="polite">
         <span class="command-mark" aria-hidden="true">${icon("block")}</span>
         <span class="command-prompt">${prompt}</span>
-        <button type="button" class="p-btn is-primary command-done" data-place-done data-tip="Stop placing" data-tip-key="Esc">Done</button>
+        <button type="button" class="p-btn is-primary command-done" data-place-done data-tip="Stop placing" data-tip-key="${keyText("stop")}">Done</button>
       </div>
     </div>`;
 }
@@ -88,7 +89,7 @@ function install(): void {
   });
   window.addEventListener("keydown", (event) => {
     const typing = event.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
-    if (typing || event.ctrlKey || event.metaKey || event.altKey || (event.key !== "l" && event.key !== "L")) return;
+    if (typing || !matchesShortcut(event, "place-repeat")) return;
     if (!document.querySelector("[data-place-stack]")) return;
     event.preventDefault();
     event.stopPropagation();

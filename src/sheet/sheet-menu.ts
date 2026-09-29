@@ -5,6 +5,7 @@ import { renumberPlan } from "../document/sheet-actions.ts";
 import { openDeleteSheet } from "./sheet-delete.ts";
 import { floatBeside } from "../shell/float.ts";
 import { addSheetAt, esc, icon, menuButton, moveSheetTo, nextFloor, renameSheet, sectionOfSheet, sheetHost, sheetTitle } from "./sheet-manage.ts";
+import { keyText } from "../shell/keymap.ts";
 
 /**
  * The one menu for a Sheet, on a right-click of its row in the Sheets panel or
@@ -77,16 +78,16 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
   menu.innerHTML = `
     <p class="popover-head"><b class="num">${esc(drawingNumber(sheet.id))}</b> ${esc(sheetTitle(sheet))}</p>
     ${menuButton("open", "Open", icon("sheet", 14), sheet.id === host.current())}
-    ${menuButton("rename", "Rename", icon("text", 14), false, "F2")}
+    ${menuButton("rename", "Rename", icon("text", 14), false, keyText("rename-sheet"))}
     ${menuButton("duplicate", "Duplicate…", icon("copy", 14), patching)}
     ${menuButton("add", `Add Sheet after ${drawingNumber(sheet.id)}`, icon("plus", 14), patching)}
     <div class="menu-rule" role="separator"></div>
-    ${menuButton("up", "Move earlier", icon("chev", 14), patching || where.index === 0, "Alt ↑")}
-    ${menuButton("down", "Move later", icon("chev", 14), patching || where.index >= where.count - 1, "Alt ↓")}
+    ${menuButton("up", "Move earlier", icon("chev", 14), patching || where.index === 0, keyText("sheet-earlier"))}
+    ${menuButton("down", "Move later", icon("chev", 14), patching || where.index >= where.count - 1, keyText("sheet-later"))}
     <label class="menu-field"><span>Section</span><select data-sheet-section ${patching ? "disabled" : ""} aria-label="Move to Section">${sections}</select></label>
     <label class="menu-field"><span>Floor in the building</span><input data-sheet-floor type="number" min="1" step="1" inputmode="numeric" value="${sheet.buildingFloor}" ${patching ? "disabled" : ""} /></label>
     <div class="menu-rule" role="separator"></div>
-    ${menuButton("delete", patching ? "Take the Patching Schedule off the Sheets…" : "Delete…", icon("trash", 14), false, "Del")}`;
+    ${menuButton("delete", patching ? "Take the Patching Schedule off the Sheets…" : "Delete…", icon("trash", 14), false, keyText("delete"))}`;
   const done = mountMenu(menu, input.x, input.y, input.anchor);
   menu.querySelector<HTMLSelectElement>("[data-sheet-section]")?.addEventListener("change", (event) => {
     const letter = (event.target as HTMLSelectElement).value as SectionLetter;
