@@ -43,6 +43,9 @@ let failures = 0;
 let retryAt = 0;
 let retryTimer: number | undefined;
 let countdown: number | undefined;
+/** The lock request for the open job; a save waits for it so a read-only tab never writes. */
+let claiming: Promise<void> = Promise.resolve();
+let claimToken = 0;
 /** The last document a failed request carried: it may have reached the disk before the reply was lost. */
 let lastFailed: PlotDocument | null = null;
 
@@ -145,7 +148,7 @@ async function saveAsCopy(sameName = false): Promise<void> {
     const path = String(reply.body.path);
     mode = "editor";
     openPath = path;
-    jobLock.claim(path);
+    claimFor(path);
     saved(reply.body);
     hideBanner();
     deps?.adopt(path);
@@ -186,6 +189,7 @@ function conflict(code: string, why: string): null {
 
 /** The desk's one way to write the open job. Null when nothing was written. */
 export async function guardedSave(input: SaveInput): Promise<SaveReply | null> {
+  await claiming;
   if (mode === "readonly") {
     saveState.set("readonly");
     return null;
@@ -250,7 +254,9 @@ async function takeOver(): Promise<void> {
   if (!openPath) return;
   const path = openPath;
   showBanner({ kind: "readonly", tone: "info", text: "Asking the other tab to save and let go…", actions: [] });
+  claimToken += 1;
   await jobLock.takeOver(path);
+  claiming = Promise.resolve();
   mode = "editor";
   // Load what the other tab last wrote, so this tab starts from the file.
   await deps?.reopen(path);
@@ -264,17 +270,25 @@ export function opened(path: string, rev: string | null): void {
   lastFailed = null;
   stopRetrying();
   hideBanner();
-  if (jobLock.claim(path) === "readonly") {
-    mode = "readonly";
-    showReadOnly(`${fileNameOf(path).replace(/\.plt$/i, "")} is open in another tab. This tab is read-only so the two cannot write over each other.`);
-    return;
-  }
   mode = "editor";
   saveState.set("saved");
+  claimFor(path);
+}
+
+/** Ask the browser for this job's lock; refused, the tab turns read-only. */
+function claimFor(path: string): void {
+  const token = ++claimToken;
+  claiming = jobLock.claim(path).then((result) => {
+    if (token !== claimToken || openPath !== path || result !== "readonly") return;
+    mode = "readonly";
+    showReadOnly(`${fileNameOf(path).replace(/\.plt$/i, "")} is open in another tab. This tab is read-only so the two cannot write over each other.`);
+  });
 }
 
 /** The job closed (back to the Projects page). */
 export function closed(): void {
+  claimToken += 1;
+  claiming = Promise.resolve();
   jobLock.release();
   openPath = null;
   revision = null;
@@ -360,6 +374,10 @@ export function configureSaveGuard(next: Deps): void {
     }
   });
   window.addEventListener("pagehide", () => jobLock.release());
+  // Back from the back-forward cache: the lock went with pagehide, so ask again.
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted && openPath) opened(openPath, revision);
+  });
   window.addEventListener("online", () => retryNow());
   document.addEventListener("click", (event) => {
     if (event.target instanceof Element && event.target.closest("[data-save-retry]")) retryNow();

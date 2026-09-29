@@ -2,6 +2,7 @@ import type { PlotAction } from "../document/model.ts";
 import type { Sheet, TitleBlockTextField } from "../document/sheet.ts";
 import { titleFieldFit, type FitField } from "../document/title-block-fit.ts";
 import { ppKit } from "./selection-panel.ts";
+import { revisionsSectionHtml } from "./revisions-panel.ts";
 
 /**
  * Critique 4, finding 15: at Fit the title block's fields are rotated and 5 to
@@ -36,7 +37,7 @@ export function titleBlockPanelHtml(sheet: Sheet): string {
     const note = fit?.overflows ? `<p class="pp-note is-warn">Too long for its box even at 70%. Shorten it.</p>` : fit && fit.scale < 1 ? `<p class="pp-note">Shrunk to ${Math.round(fit.scale * 100)}% to fit its box.</p>` : "";
     return ppKit.row(label, ppKit.input({ edit: "tb-field", value, label, data: `data-tbp-field="${field}" data-sheet-id="${ppKit.esc(sheet.id)}"` })) + note;
   }).join("");
-  return ppKit.section("title-block", "Title block", rows);
+  return ppKit.section("title-block", "Title block", rows) + revisionsSectionHtml(sheet);
 }
 
 /** The panel's edit for one of these fields, or null when the input is not one. */

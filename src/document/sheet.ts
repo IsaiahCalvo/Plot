@@ -87,7 +87,9 @@ export type RevisionColumn = "number" | "date" | "description" | "by";
 export type TitleBlockEdit =
   | { readonly field: TitleBlockTextField; readonly value: string }
   | { readonly field: "forRecord"; readonly value: boolean }
-  | { readonly field: "revision"; readonly row: number; readonly column: RevisionColumn; readonly value: string };
+  | { readonly field: "revision"; readonly row: number; readonly column: RevisionColumn; readonly value: string }
+  /** The whole revision list at once: add, delete or reorder from the Title block panel. */
+  | { readonly field: "revisions"; readonly value: readonly RevisionRow[] };
 
 export const REVISION_ROW_COUNT = 5;
 

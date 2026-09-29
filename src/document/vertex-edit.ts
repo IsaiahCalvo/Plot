@@ -28,7 +28,9 @@ export type VertexSpec = {
 export type VertexOp =
   | { readonly op: "move"; readonly index: number; readonly point: Point }
   | { readonly op: "insert"; readonly after: number; readonly point: Point }
-  | { readonly op: "remove"; readonly index: number };
+  | { readonly op: "remove"; readonly index: number }
+  /** draw.io's Clear waypoints: an open run keeps only its two ends. */
+  | { readonly op: "clear" };
 
 export function vertexSpec(geom: ShapeGeom): VertexSpec | null {
   switch (geom.kind) {
@@ -73,6 +75,32 @@ export function vertexMidpoints(spec: VertexSpec): { after: number; point: Point
     out.push({ after: i, point: { xIn: (a.xIn + b.xIn) / 2, yIn: (a.yIn + b.yIn) / 2 } });
   }
   return out;
+}
+
+/** True when an open run has bends between its ends to clear. */
+export function canClearVertices(spec: VertexSpec): boolean {
+  return !spec.closed && spec.points.length > 2;
+}
+
+/**
+ * The side nearest `point` and the spot on it straight across from `point`,
+ * where draw.io's Add waypoint puts the new vertex. Null for a lone point.
+ */
+export function nearestSide(spec: VertexSpec, point: Point): { after: number; point: Point; distance: number } | null {
+  const sides = spec.closed ? spec.points.length : spec.points.length - 1;
+  let best: { after: number; point: Point; distance: number } | null = null;
+  for (let i = 0; i < sides; i += 1) {
+    const a = spec.points[i]!;
+    const b = spec.points[(i + 1) % spec.points.length]!;
+    const dx = b.xIn - a.xIn;
+    const dy = b.yIn - a.yIn;
+    const length = dx * dx + dy * dy;
+    const t = length === 0 ? 0 : Math.min(1, Math.max(0, ((point.xIn - a.xIn) * dx + (point.yIn - a.yIn) * dy) / length));
+    const at = { xIn: a.xIn + dx * t, yIn: a.yIn + dy * t };
+    const distance = Math.hypot(point.xIn - at.xIn, point.yIn - at.yIn);
+    if (!best || distance < best.distance) best = { after: i, point: at, distance };
+  }
+  return best;
 }
 
 /**
@@ -154,6 +182,12 @@ export function applyVertexOp(geom: ShapeGeom, op: VertexOp): ShapeGeom {
     }
     points.splice(op.after + 1, 0, requirePoint(op.point));
     return withPoints(geom, points);
+  }
+  if (op.op === "clear") {
+    if (!canClearVertices(spec)) {
+      throw new Error("That Shape has no bends to take out");
+    }
+    return withPoints(geom, [points[0]!, points[points.length - 1]!]);
   }
   requireIndex(spec, op.index);
   if (points.length <= spec.min) {

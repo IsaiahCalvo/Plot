@@ -19,6 +19,8 @@ const CLOSE_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path 
 type Wiring = {
   readonly document: () => PlotDocument | null;
   readonly onGo: (hit: FindHit) => void;
+  /** The rooms the plan names for Devices with a blank Location, as the Schedule grid shows them. */
+  readonly rooms?: (document: PlotDocument) => Promise<ReadonlyMap<string, string>>;
 };
 
 let wiring: Wiring | null = null;
@@ -26,6 +28,7 @@ let pop: HTMLElement | null = null;
 let lastQuery = "";
 let hits: FindHit[] = [];
 let active = 0;
+let rooms: ReadonlyMap<string, string> = new Map();
 
 function hitHtml(hit: FindHit, index: number): string {
   const on = index === active;
@@ -57,7 +60,7 @@ function search(): void {
   const input = pop?.querySelector<HTMLInputElement>("[data-find-input]");
   const document = wiring?.document();
   lastQuery = input?.value ?? "";
-  hits = document ? findInProject(document, lastQuery) : [];
+  hits = document ? findInProject(document, lastQuery, 40, rooms) : [];
   active = 0;
   paintHits();
 }
@@ -119,6 +122,22 @@ export function openFind(): void {
   search();
   input.focus();
   input.select();
+  readRooms();
+}
+
+/** Read the plan's rooms once Find is open; search again when they arrive. */
+function readRooms(): void {
+  const document = wiring?.document();
+  if (!document || !wiring?.rooms) return;
+  const opened = pop;
+  void wiring.rooms(document).then((found) => {
+    rooms = found;
+    if (pop !== opened || !findOpen() || wiring?.document() !== document) return;
+    const was = active;
+    search();
+    active = Math.min(was, Math.max(0, hits.length - 1));
+    paintHits();
+  }).catch(() => undefined);
 }
 
 /** Once per page: Ctrl+F and every `[data-open-find]` button open Find. */

@@ -161,6 +161,7 @@ import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./re
 import { editShapeVertexOn, type VertexOp } from "./vertex-edit.ts";
 import { holdTouched, pullInsideFrame, type HoldMode } from "./frame-keep.ts";
 import { drawZoneDividerOn } from "./zone-divide.ts";
+import { packRevisions } from "./revisions.ts";
 import { applyWallEdit, drawWallsOn, drawZoneOn, refitZones, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
 import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.ts";
 import { apertureInches } from "./snap.ts";
@@ -1397,6 +1398,18 @@ function applyTitleBlockEdit(titleBlock: TitleBlock, edit: TitleBlockEdit): Titl
           index === edit.row ? { ...row, [edit.column]: edit.value } : row,
         ),
       };
+    }
+    case "revisions": {
+      const rows = edit.value.map((row) => {
+        if (!row || typeof row !== "object") throw new PlotDocumentError("PLT revision row is invalid");
+        const text = (value: unknown): string => (typeof value === "string" ? value : "");
+        return { number: text(row.number), date: text(row.date), description: text(row.description), by: text(row.by) };
+      });
+      try {
+        return { ...titleBlock, revisions: packRevisions(rows) };
+      } catch (error) {
+        throw new PlotDocumentError(error instanceof Error ? error.message : "Revision rows are invalid");
+      }
     }
     default:
       return { ...titleBlock, [edit.field]: edit.value };

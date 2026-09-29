@@ -428,7 +428,9 @@
    drawer's height underneath, so Fit sheet can bring the paper up into what he
    can still see instead of leaving it half under the drawer. */
 .is-phone .desk-space {
-  padding-bottom: calc(var(--desk-overscroll, 48px) + var(--desk-inset-bottom, 0px));
+  /* A whole desk of room under the paper, so its fit can sit it just under
+     the Sheet pill instead of centred with a grey band above (critique 7). */
+  padding-bottom: calc(max(var(--desk-overscroll, 48px), var(--desk-phone-slack, 0px)) + var(--desk-inset-bottom, 0px));
 }
 
 /* The sharp redraw of the part of a PDF plan on screen (underlay-detail.ts):

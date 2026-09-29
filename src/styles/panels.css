@@ -2065,6 +2065,26 @@ span.cat-fold {
   text-align: right;
 }
 
+/* The Title block panel's revision rows: the Sheets list's row, the
+   description in ink; the date and initials are in its fields and its tip. */
+.rev-list .sl-title {
+  color: var(--ink-body);
+  text-align: left;
+}
+
+/* A revision number is a digit or two: the Sheet id's 28 px column is too wide. */
+.rev-list .sl-id {
+  min-width: var(--sp-4);
+}
+
+.rev-list .sl-row[aria-current="true"] .sl-title {
+  color: var(--ink);
+}
+
+.rev-fields {
+  padding: var(--sp-1) 0 var(--sp-2);
+}
+
 .sl-empty,
 .nl-empty {
   margin: 0;

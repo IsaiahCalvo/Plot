@@ -1,6 +1,7 @@
 import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { MANAGE_ACTION_LABELS } from "./manage-actions.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
+import { usedRevisions } from "./revisions.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
 
 /**
@@ -349,6 +350,46 @@ const TITLE_FIELD_WORD: Record<string, string> = {
   companyAddress: "our address", companyPhone: "phone", companySite: "website", forRecord: "For Record", revision: "revisions",
 };
 
+const REVISION_WORD: Record<string, string> = { number: "#", date: "Date", description: "Description", by: "By" };
+
+/** "Add revision 2", "Delete revision 1", "Move revision 3", "Edit revision 2: Date". */
+function revisionStep(sheetId: string, edit: Extract<PlotAction, { type: "editTitleBlockField" }>["edit"], before: PlotDocument, next: PlotDocument): string | null {
+  const rowsOf = (document: PlotDocument) => allSheets(document).find((sheet) => sheet.id === sheetId)?.titleBlock.revisions ?? [];
+  const name = (row: { number: string } | undefined, index: number): string => `revision ${row?.number.trim() || index + 1}`;
+  if (edit.field === "revision") {
+    return `Edit ${name(rowsOf(before)[edit.row], edit.row)}: ${REVISION_WORD[edit.column]}`;
+  }
+  if (edit.field !== "revisions") return null;
+  const key = (row: { number: string; date: string; description: string; by: string }): string => JSON.stringify([row.number, row.date, row.description, row.by]);
+  const was = usedRevisions(rowsOf(before)).map((item) => item.row);
+  const now = usedRevisions(rowsOf(next)).map((item) => item.row);
+  if (now.length > was.length) {
+    const added = now.findIndex((row) => !was.some((old) => key(old) === key(row)));
+    return `Add ${name(now[added], added)}`;
+  }
+  if (now.length < was.length) {
+    const gone = was.findIndex((row) => !now.some((kept) => key(kept) === key(row)));
+    return `Delete ${name(was[gone], gone)}`;
+  }
+  // Two neighbours changing places cannot say which one he moved: name both.
+  const changed = was.flatMap((row, index) => (key(row) !== key(now[index]!) ? [index] : []));
+  if (changed.length === 2 && changed[1] === changed[0]! + 1) {
+    return `Swap ${name(was[changed[0]!], changed[0]!)} and ${was[changed[1]!]!.number.trim() || changed[1]! + 1}`;
+  }
+  // Otherwise the row that travelled furthest is the one he moved.
+  let moved = -1;
+  let far = 0;
+  was.forEach((row, index) => {
+    const to = now.findIndex((other) => key(other) === key(row));
+    const distance = to < 0 ? 0 : Math.abs(to - index);
+    if (distance > far) {
+      far = distance;
+      moved = index;
+    }
+  });
+  return moved >= 0 ? `Move ${name(was[moved], moved)}` : "Reorder revisions";
+}
+
 const OPENING_WORD: Record<string, string> = { door: "Door", double: "Double door", sliding: "Sliding door", window: "Window" };
 
 /**
@@ -358,6 +399,9 @@ const OPENING_WORD: Record<string, string> = { door: "Door", double: "Double doo
  * "Edit the title block: Site", "Delete C-1-02".
  */
 export function nameTheStep(label: string, action: PlotAction, before: PlotDocument, next: PlotDocument): string {
+  if (action.type === "editTitleBlockField" && (action.edit.field === "revisions" || action.edit.field === "revision")) {
+    return revisionStep(action.sheetId, action.edit, before, next) ?? label;
+  }
   if (action.type === "editTitleBlockField") {
     const word = TITLE_FIELD_WORD[action.edit.field];
     return word ? `${label}: ${word}` : label;
@@ -379,6 +423,13 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
     const device = before.devices.find((item) => item.id === action.deviceId);
     const word = action.field.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().replace(/^./, (first) => first.toUpperCase());
     return device ? `Edit ${device.name}: ${word}` : label;
+  }
+  // The vertex menu (critique 7): each row is its own named step, as in draw.io.
+  if (action.type === "editShapeVertex") {
+    if (action.op.op === "insert") return "Add point";
+    if (action.op.op === "remove") return "Delete point";
+    if (action.op.op === "clear") return "Straighten";
+    return label;
   }
   if (action.type === "editWalls") {
     const edit = action.edit;

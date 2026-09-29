@@ -16,6 +16,8 @@ import { isPlanLocked, movePlanBlocked, startMovePlan, togglePlanLock } from "./
 import { focusedOpening } from "./wall-focus.ts";
 import { deleteOpening } from "./wall-gestures.ts";
 import { keyText } from "../shell/keymap.ts";
+import { canClearVertices, vertexSpec, type VertexOp } from "../document/vertex-edit.ts";
+import { pickVertex } from "./grip-state.ts";
 
 /**
  * Rayon's right-click menu on the canvas (live study section 7), in Plot's
@@ -25,6 +27,11 @@ import { keyText } from "../shell/keymap.ts";
  * own Resize of a Block. 180 wide, radius 11, 28 px rows, opens at the
  * cursor + 2 px and flips to fit.
  */
+
+/** A right-click on a picked Shape's point, or on one of its sides at `point`. */
+type VertexAt =
+  | { kind: "point"; shapeId: string; index: number }
+  | { kind: "side"; shapeId: string; after: number; point: Point };
 
 type Row =
   | { kind: "item"; id: string; label: string; key?: string; icon?: IconName; off?: boolean; run: () => void }
@@ -83,7 +90,40 @@ function similar(by: "kind" | "layer"): void {
  * under the finger while the gesture still holds the paint back, so the
  * caller passes it rather than letting the rows read a stale desk.
  */
-function rowsFor(at: Point | null, deviceId: string | null, pick: readonly PickItem[] = currentItems()): Row[] {
+function rowsFor(at: Point | null, deviceId: string | null, pick: readonly PickItem[] = currentItems(), vertex: VertexAt | null = null): Row[] {
+  const lead = vertex ? vertexRows(vertex) : [];
+  const rest = pickRows(at, deviceId, pick);
+  return lead.length > 0 ? [...lead, rule, ...rest] : rest;
+}
+
+/**
+ * draw.io's waypoint menu, on a picked Shape's points (critique 6 and 7): a
+ * right-click on a point offers Delete point, one on a side (or its ghost grip)
+ * offers Add point right there, and an open run with bends offers Straighten
+ * (draw.io's Clear waypoints). Each row is one undo step.
+ */
+function vertexRows(vertex: VertexAt): Row[] {
+  const d = editDesk();
+  const shape = d?.sheet.shapes.find((s) => s.id === vertex.shapeId);
+  const spec = shape ? vertexSpec(shape.geom) : null;
+  if (!d || !shape || !spec || shape.geom.kind === "zone" || shape.geom.kind === "wall" || shape.geom.kind === "dimension" || shape.geom.kind === "callout") return [];
+  const locked = isLayerLocked(d.sheet.layerStates, shape.layerId);
+  const edit = (op: VertexOp, word: string) => () => {
+    pickVertex(null);
+    send({ type: "editShapeVertex", sheetId: d.sheet.id, shapeId: shape.id, op }, word, false);
+  };
+  const rows: Row[] = [];
+  if (vertex.kind === "point") {
+    const few = spec.points.length <= spec.min;
+    rows.push(item("delete-point", "Delete point", edit({ op: "remove", index: vertex.index }, "Point deleted"), { key: keyText("delete"), off: locked || few }));
+  } else if (spec.canInsert) {
+    rows.push(item("add-point", "Add point", edit({ op: "insert", after: vertex.after, point: vertex.point }, "Point added"), { off: locked }));
+  }
+  if (canClearVertices(spec)) rows.push(item("straighten", "Straighten", edit({ op: "clear" }, "Straightened"), { off: locked }));
+  return rows;
+}
+
+function pickRows(at: Point | null, deviceId: string | null, pick: readonly PickItem[]): Row[] {
   const d = editDesk();
   const picked = pick.length > 0;
   const arm = (tool: DeskTool) => () => armTool.peek()?.(tool);
@@ -180,4 +220,4 @@ function rowsHtml(rows: readonly Row[]): string {
     .join("");
 }
 
-export { rowsFor, rowsHtml, type Row };
+export { rowsFor, rowsHtml, type Row, type VertexAt };
