@@ -64,7 +64,7 @@ describe("fillet and chamfer", () => {
     let document = withSheet();
     document = applyAction({
       document,
-      action: { type: "drawRectangle", sheetId: "B1", a: { xIn: 6, yIn: 2 }, b: { xIn: 8, yIn: 4 } },
+      action: { type: "drawRectangle", sheetId: "B1", a: { xIn: 6, yIn: 4 }, b: { xIn: 8, yIn: 6 } },
     });
     const shape = findSheet(document, "B1")?.shapes[0];
     document = applyAction({
@@ -74,13 +74,13 @@ describe("fillet and chamfer", () => {
         sheetId: "B1",
         shapeId: shape!.id,
         deg: -90,
-        centre: { xIn: 6, yIn: 2 },
+        centre: { xIn: 6, yIn: 4 },
       },
     });
     const turned = findSheet(document, "B1")?.shapes[0];
     expect(turned?.geom.kind).toBe("polyline");
     if (turned?.geom.kind === "polyline") {
-      expect(turned.geom.points.some((point) => Math.abs(point.xIn - 6) < 1e-6 && Math.abs(point.yIn) < 1e-6)).toBe(true);
+      expect(turned.geom.points.some((point) => Math.abs(point.xIn - 6) < 1e-6 && Math.abs(point.yIn - 2) < 1e-6)).toBe(true);
     }
   });
 
@@ -111,13 +111,13 @@ describe("fillet and chamfer", () => {
         type: "mirrorShape",
         sheetId: "B1",
         shapeId: line!.id,
-        a: { xIn: 2, yIn: 2 },
-        b: { xIn: 2, yIn: 6 },
+        a: { xIn: 11, yIn: 2 },
+        b: { xIn: 11, yIn: 6 },
       },
     });
     const mirrored = findSheet(document, "B1")?.shapes[0];
     if (mirrored?.geom.kind === "line") {
-      expect(mirrored.geom.b.xIn).toBeCloseTo(-6);
+      expect(mirrored.geom.b.xIn).toBeCloseTo(12);
       expect(mirrored.geom.b.yIn).toBeCloseTo(2);
     }
   });

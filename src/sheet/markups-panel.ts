@@ -6,6 +6,9 @@ import { historyFacts, selectItems } from "../shell/contracts.ts";
 import { icon, type IconName } from "../shell/icons.ts";
 import { zoomToSelection } from "./edit-clipboard.ts";
 import { clockTime, revealCurrentStep } from "./history-panel.ts";
+import { outsideFrame, type Stray } from "../document/frame-keep.ts";
+import { markerNumber } from "../document/notes.ts";
+import { panelAction } from "../shell/selection-panel.ts";
 
 /**
  * The Markups list, Bluebeam's: every Shape on the open Sheet (lines, text,
@@ -71,9 +74,44 @@ function addedTimes(sheet: Sheet): Map<string, string> {
   return seen;
 }
 
+/**
+ * The owner's demo comment: what sits on the plan belongs inside the
+ * Viewport. An old file can still have a Device, Shape or Marker the frame
+ * cuts or hides; each is named here with a warning, and one button pulls
+ * them all back inside (frame-keep.ts).
+ */
+function strayName(document: PlotDocument, sheet: Sheet, stray: Stray): string {
+  if (stray.kind === "device") return `Device ${document.devices.find((d) => d.id === stray.id)?.name ?? ""}`.trim();
+  if (stray.kind === "marker") {
+    const marker = sheet.markers.find((m) => m.id === stray.id);
+    const n = marker ? markerNumber(sheet.notes, marker) : null;
+    return n === null ? "Marker" : `Marker ${n}`;
+  }
+  const shape = sheet.shapes.find((s) => s.id === stray.id);
+  return shape ? `${kindOf(shape).word} ${detailOf(shape)}`.trim() : "Shape";
+}
+
+function strayHtml(document: PlotDocument, sheet: Sheet, strays: readonly Stray[]): string {
+  if (strays.length === 0) return "";
+  const rows = strays
+    .map((stray) => {
+      const why = stray.gone ? "outside the Viewport" : "cut by the frame";
+      return `<li><button type="button" class="ml-row is-stray" data-stray-kind="${stray.kind}" data-stray="${esc(stray.id)}">${icon("warn", 14)}<span class="ml-type">${esc(strayName(document, sheet, stray))}</span><span class="ml-detail">${why}</span></button></li>`;
+    })
+    .join("");
+  const count = strays.length === 1 ? "1 thing sits outside the Viewport" : `${strays.length} things sit outside the Viewport`;
+  return `<div class="ml-stray" role="status" data-strays>
+      <p class="ml-stray-head">${icon("warn", 14)}<span>${count}. It will not print whole.</span></p>
+      <ol class="ml-list">${rows}</ol>
+      <button type="button" class="p-btn" data-pull-inside>Pull inside the Viewport</button>
+    </div>`;
+}
+
 export function renderMarkupsListHtml(input: { document: PlotDocument; sheet: Sheet | null }): string {
   if (!input.sheet) return `<p class="empty-line">Open a Sheet to see its markups.</p>`;
   const sheet = input.sheet;
+  const strays = outsideFrame(input.document, sheet);
+  const strayShapes = new Set(strays.filter((stray) => stray.kind === "shape").map((stray) => stray.id));
   const picked = new Set(selectionItems(input.document.selection).filter((item) => item.kind === "shape").map((item) => item.id));
   const layers = new Map(input.document.layers.map((layer) => [layer.id, layer.name]));
   const added = addedTimes(sheet);
@@ -82,8 +120,8 @@ export function renderMarkupsListHtml(input: { document: PlotDocument; sheet: Sh
     const detail = detailOf(shape);
     const layer = layers.get(shape.layerId) ?? "";
     const hay = `${kind.word} ${detail} ${layer}`.toLowerCase();
-    return `<li data-markup-group="${kind.group}" data-markup-hay="${esc(hay)}"><button type="button" class="ml-row" data-markup="${esc(shape.id)}" aria-pressed="${picked.has(shape.id)}">
-      ${icon(kind.glyph, 14)}<span class="ml-type">${esc(kind.word)}</span><span class="ml-detail">${esc(detail)}</span>
+    return `<li data-markup-group="${kind.group}" data-markup-hay="${esc(hay)}"><button type="button" class="ml-row${strayShapes.has(shape.id) ? " is-stray" : ""}" data-markup="${esc(shape.id)}" aria-pressed="${picked.has(shape.id)}">
+      ${icon(strayShapes.has(shape.id) ? "warn" : kind.glyph, 14)}<span class="ml-type">${esc(kind.word)}</span><span class="ml-detail">${esc(detail)}</span>
       <span class="ml-layer">${esc(layer)}</span><span class="ml-time num">${esc(added.get(shape.id) ?? "")}</span></button></li>`;
   }).join("");
   const options = GROUPS.map(([id, label]) => `<option value="${id}" ${id === filter.group ? "selected" : ""}>${label}</option>`).join("");
@@ -92,6 +130,7 @@ export function renderMarkupsListHtml(input: { document: PlotDocument; sheet: Sh
       <input type="search" class="ml-search" data-markup-search placeholder="Filter by type, text or Layer" value="${esc(filter.text)}" aria-label="Filter markups" />
       <span class="pp-select"><select data-markup-group-pick aria-label="Type">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
     </div>
+    ${strayHtml(input.document, sheet, strays)}
     <p class="ml-count" data-markup-count></p>
     ${sheet.shapes.length ? `<ol class="ml-list">${rows}</ol>` : `<p class="empty-line">Nothing drawn on this Sheet yet.</p>`}
   </div>`;
@@ -145,6 +184,23 @@ export function bindMarkupsPanel(): void {
     if (event.target instanceof HTMLInputElement && event.target.matches("[data-markup-search]")) event.stopPropagation();
   }, true);
   document.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const sheetId = target?.closest("[data-markups]") ? document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId : undefined;
+    if (target?.closest("[data-pull-inside]") && sheetId) {
+      panelAction.peek()?.({ type: "pullIntoViewport", sheetId }, "Pulled inside the Viewport");
+      return;
+    }
+    const stray = target?.closest<HTMLElement>("[data-stray]");
+    if (stray?.dataset.stray) {
+      const kind = stray.dataset.strayKind;
+      if (kind === "device" || kind === "shape") {
+        selectItems.peek()?.([{ kind, id: stray.dataset.stray }]);
+        requestAnimationFrame(() => requestAnimationFrame(() => zoomToSelection()));
+      } else if (kind === "marker" && sheetId) {
+        panelAction.peek()?.({ type: "selectMarker", sheetId, markerId: stray.dataset.stray }, "");
+      }
+      return;
+    }
     const row = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-markup]") : null;
     const id = row?.dataset.markup;
     if (!id) return;

@@ -56,6 +56,8 @@
   --error: #d92d20;
   /* A damaged job's badge in the Open list: the error hue at a wash, as --accent-wash is to --accent */
   --error-wash: #fdeceb;
+  /* Something cut by the Viewport's frame, in the Markups list: the warn hue at a wash */
+  --warn-wash: #fdf4e3;
 
   /* On-canvas feedback (interface, does not print) */
   --select: #3b82f6;

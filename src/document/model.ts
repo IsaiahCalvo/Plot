@@ -9,7 +9,7 @@ import { applySheetAction, nextFreeSheetId, type SheetAction } from "./sheet-act
 import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from "./manage-actions.ts";
 import { carryUnderlayScale } from "./underlay-carry.ts";
 import { relinkDimensions } from "./dimension-links.ts";
-import { shiftPlanContents } from "./move-plan.ts";
+import { movePlanContents } from "./move-plan.ts";
 import {
   drawingScaleLabel,
   emptyTitleBlock,
@@ -159,6 +159,7 @@ import type { ArcConstruction, Arrowheads, Box, CircleConstruction, ShapeEnd, St
 import type { Point as DrawPoint } from "./geom.ts";
 import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./resize.ts";
 import { editShapeVertexOn, type VertexOp } from "./vertex-edit.ts";
+import { holdTouched, pullInsideFrame, type HoldMode } from "./frame-keep.ts";
 import { applyWallEdit, drawWallsOn, drawZoneOn, refitZones, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
 import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.ts";
 import { apertureInches } from "./snap.ts";
@@ -388,9 +389,11 @@ export type PlotAction =
       readonly sheetId: string;
       readonly xIn: number;
       readonly yIn: number;
-      /** Move plan: this Sheet's Devices, Shapes and Markers go with it (critique 4). */
-      readonly withContents?: boolean;
     }
+  /** Move plan: every unlocked Layer in the Viewport slides together (move-plan.ts). */
+  | { readonly type: "movePlan"; readonly sheetId: string; readonly dxIn: number; readonly dyIn: number }
+  /** Pull everything the frame cuts back inside it (frame-keep.ts). */
+  | { readonly type: "pullIntoViewport"; readonly sheetId: string }
   | { readonly type: "setUnderlayDisplay"; readonly sheetId: string; readonly display: Partial<UnderlayDisplay> }
   | { readonly type: "setTextBackground"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly background: TextBackground }
   | ({ readonly type: "calibrateDrawingScale"; readonly sheetId: string } & CalibrateDrawingScaleInput)
@@ -692,7 +695,6 @@ function nudgeUnderlayOn(input: {
   sheetId: string;
   xIn: number;
   yIn: number;
-  withContents?: boolean;
   now?: Date;
 }): PlotDocument {
   const current = requireSheet(input.document, input.sheetId);
@@ -709,12 +711,18 @@ function nudgeUnderlayOn(input: {
     throw new PlotDocumentError(error instanceof Error ? error.message : "Underlay could not be nudged");
   }
   const moved = { ...current, viewport: { ...current.viewport, underlay } };
-  if (input.withContents) {
-    const was = current.viewport.underlay.placement;
-    const shifted = shiftPlanContents({ sheet: moved, devices: input.document.devices, dxIn: input.xIn - was.xIn, dyIn: input.yIn - was.yIn });
-    return withDevices(updateSheet(input.document, input.sheetId, shifted.sheet, input.now), shifted.devices, input.now);
-  }
   return updateSheet(input.document, input.sheetId, moved, input.now);
+}
+
+function movePlanOn(document: PlotDocument, sheetId: string, dxIn: number, dyIn: number, now?: Date): PlotDocument {
+  const current = requireSheet(document, sheetId);
+  let moved: { sheet: Sheet; devices: Device[] };
+  try {
+    moved = movePlanContents({ sheet: current, devices: document.devices, dxIn, dyIn });
+  } catch (error) {
+    throw new PlotDocumentError(error instanceof Error ? error.message : "The plan could not move");
+  }
+  return withDevices(updateSheet(document, sheetId, moved.sheet, now), moved.devices, now);
 }
 
 function calibrateDrawingScaleOn(input: {
@@ -1394,7 +1402,43 @@ function applyTitleBlockEdit(titleBlock: TitleBlock, edit: TitleBlockEdit): Titl
 
 /** Every edit, then associative Dimensions follow whatever they are tied to. */
 export function applyAction(input: { document: PlotDocument; action: PlotAction; now?: Date }): PlotDocument {
-  return relinkDimensions(input.document, followWalls(input.document, applyActionCore(input)));
+  const core = applyActionCore(input);
+  const mode = holdModeFor(input.action);
+  const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
+  return relinkDimensions(input.document, followWalls(input.document, held));
+}
+
+const HELD_VERBS: ReadonlySet<string> = new Set(["move", "copy", "rotate", "scale", "mirror", "array", "polar", "paste", "align"]);
+
+/**
+ * The edits that put a Device, Shape or Marker somewhere, and how the frame
+ * holds them (frame-keep.ts). Move plan is not one: it carries the plan's
+ * contents as they are, and what it pushes out shows in the Markups list.
+ */
+function holdModeFor(action: PlotAction): { sheetId: string; mode: HoldMode } | null {
+  switch (action.type) {
+    case "moveDevices":
+    case "moveShapes":
+    case "copyShape":
+    case "arrayShape":
+    case "rotateShape":
+    case "scaleShape":
+    case "mirrorShape":
+    case "moveMarker":
+    case "duplicateMarker":
+      return { sheetId: action.sheetId, mode: "together" };
+    case "editVerb":
+      return HELD_VERBS.has(action.edit.verb) ? { sheetId: action.sheetId, mode: "together" } : null;
+    case "dropDevice":
+    case "placeUnplacedDevice":
+    case "addMarker":
+    case "placeSymbol":
+    case "resizeBlockOnSheet":
+    case "resizeSheetByRatio":
+      return { sheetId: action.sheetId, mode: "each" };
+    default:
+      return null;
+  }
 }
 
 /** Zones take the new inside faces of Walls the edit moved. */
@@ -1551,9 +1595,19 @@ function applyActionCore(input: {
         sheetId: action.sheetId,
         xIn: action.xIn,
         yIn: action.yIn,
-        withContents: action.withContents,
         now: input.now,
       });
+    case "movePlan":
+      return movePlanOn(document, action.sheetId, action.dxIn, action.dyIn, input.now);
+    case "pullIntoViewport": {
+      let pulled: PlotDocument;
+      try {
+        pulled = pullInsideFrame(document, action.sheetId);
+      } catch (error) {
+        throw new PlotDocumentError(error instanceof Error ? error.message : "Nothing could be pulled inside");
+      }
+      return { ...pulled, project: { ...pulled.project, updatedAt: nowIso(input.now) } };
+    }
     case "calibrateDrawingScale": {
       const { type: _type, sheetId, ...calibration } = action;
       return calibrateDrawingScaleOn({

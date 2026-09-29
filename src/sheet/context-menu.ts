@@ -12,7 +12,7 @@ import { editShapeTextInPlace } from "./text-edit.ts";
 import { moveToLayer } from "./layer-move.ts";
 import { startRenumber } from "./renumber-ui.ts";
 import { armPhoneMove, isPhone, showDeviceCard } from "./device-card.ts";
-import { movePlanBlocked, startMovePlan } from "./move-plan.ts";
+import { isPlanLocked, movePlanBlocked, startMovePlan, togglePlanLock } from "./move-plan.ts";
 import { focusedOpening } from "./wall-focus.ts";
 import { deleteOpening } from "./wall-gestures.ts";
 import { keyText } from "../shell/keymap.ts";
@@ -123,7 +123,13 @@ function rowsFor(at: Point | null, deviceId: string | null, pick: readonly PickI
       rule,
       item("resize-ratio", "Resize everything by ratio…", () => openResizeDialog("ratio")),
       // Critique 4, finding 1: moving the architect's plan is its own act.
-      ...(d?.sheet.viewport.underlay ? [item("move-plan", "Move plan", startMovePlan, { off: movePlanBlocked() !== null })] : []),
+      ...(d?.sheet.viewport.underlay
+        ? [
+            item("move-plan", "Move plan", startMovePlan, { off: movePlanBlocked() !== null }),
+            // The owner's "freeze that layer": the Underlay's own lock, as the Layers panel shows it.
+            item("plan-lock", isPlanLocked() ? "Unlock plan" : "Lock plan", togglePlanLock),
+          ]
+        : []),
     );
     return rows;
   }

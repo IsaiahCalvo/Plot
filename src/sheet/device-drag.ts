@@ -3,6 +3,7 @@ import { devicesAt } from "./stack-pick.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { PX_PER_IN } from "./camera.ts";
+import { noteDragHeld } from "../document/frame-keep.ts";
 
 /**
  * Rayon moves whatever you press on and drag, no Move command needed. A placed
@@ -40,6 +41,8 @@ export function bindDeviceDrag(input: {
   zoom: () => number;
   enabled: () => boolean;
   onMoveDevices?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => void;
+  /** Hold the dragged marks inside the Viewport's frame: the delta that keeps them in. */
+  hold?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => { dxIn: number; dyIn: number };
 }): () => void {
   let press: { pointerId: number; x: number; y: number; ids: string[]; live: boolean } | null = null;
 
@@ -87,8 +90,13 @@ export function bindDeviceDrag(input: {
       if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
       else dx = 0;
     }
-    return { dxIn: dx / scale, dyIn: dy / scale };
+    const free = { dxIn: dx / scale, dyIn: dy / scale };
+    if (!input.hold) return free;
+    const held = input.hold(press!.ids, free.dxIn, free.dyIn);
+    lastHeld = Math.hypot(held.dxIn - free.dxIn, held.dyIn - free.dyIn) > 1e-6;
+    return held;
   };
+  let lastHeld = false;
 
   const paint = (dxIn: number, dyIn: number): void => {
     markSlotDirty("devices");
@@ -145,6 +153,7 @@ export function bindDeviceDrag(input: {
     // The click that follows a drag would pick again; the release already did.
     window.addEventListener("click", swallowClick, { capture: true, once: true });
     window.setTimeout(() => window.removeEventListener("click", swallowClick, { capture: true }), 60);
+    if (lastHeld) noteDragHeld();
     input.onMoveDevices?.(done.ids, dxIn, dyIn);
   };
 

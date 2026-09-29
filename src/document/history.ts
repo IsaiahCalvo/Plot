@@ -249,6 +249,7 @@ const LABELS: Record<string, string | null> = {
   drawWalls: "Draw Walls",
   editWalls: "Change Wall or opening",
   drawZone: "Add Zone",
+  drawZoneDivider: "Zone divider",
   offsetLine: "Offset Line",
   filletLines: "Fillet",
   chamferLines: "Chamfer",
@@ -303,6 +304,8 @@ const LABELS: Record<string, string | null> = {
   // Underlay and scale.
   placeUnderlay: "Place Underlay",
   nudgeUnderlay: "Move plan",
+  movePlan: "Move plan",
+  pullIntoViewport: "Pull inside the Viewport",
   setUnderlayDisplay: "Change Underlay display",
   setTextBackground: "Change text background",
   calibrateDrawingScale: "Set Drawing Scale",

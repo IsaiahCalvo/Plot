@@ -11,6 +11,8 @@ import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import { cycleStackPick, devicesAt } from "./stack-pick.ts";
 import { expandGroups, pickByMarquee, selectedDeviceIds, selectionItems, togglePick } from "../document/select.ts";
 import { deviceBox, shapeBox, type Box, type Shape, type ShapeEnd } from "../document/shapes.ts";
+import { frameOf, holdDelta, shapePaintBox } from "../document/frame-hold.ts";
+import { noteDragHeld } from "../document/frame-keep.ts";
 import { alignGuides, guidesSvg, type GuideLine } from "./smart-guides.ts";
 import { cornerOf, resizedBox } from "./handle-drag.ts";
 import { grabForPress, interiorShapeUnderPointer } from "./hit.ts";
@@ -1057,6 +1059,9 @@ type EditDrag =
       /** The pick's box at the press, and everything else it can line up with. */
       box: Box | null;
       targets: Box[];
+      /** What each picked Shape paints at the press, to hold the move inside the frame. */
+      paints: Box[];
+      held: boolean;
     }
   | { kind: "resize"; id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; press: ScalePoint; moved: boolean }
   | { kind: "rotate"; id: string; centre: ScalePoint; from: number; press: ScalePoint; moved: boolean; applied: number }
@@ -1445,6 +1450,11 @@ export function bindShapeEditing(input: {
         dy += guide.dy;
         lines = guide.lines;
       }
+      // The pick stops at the Viewport's edge, whole (frame-hold.ts).
+      const hold = holdDelta(drag.paints, dx, dy, frameOf(input.sheet));
+      drag.held = hold.held;
+      dx = hold.dxIn;
+      dy = hold.dyIn;
       paintGuides(lines, segmentPillsSvg(drag.origin, { xIn: drag.origin.xIn + dx, yIn: drag.origin.yIn + dy }, screenScale(), sheetScale()));
       input.onMoveShapes?.(drag.ids, dx - drag.applied.dx, dy - drag.applied.dy, "skip");
       drag.applied = { dx, dy };
@@ -1546,6 +1556,7 @@ export function bindShapeEditing(input: {
     if (state.kind === "move") {
       paintGuides([]);
       if (state.moved) {
+        if (state.held) noteDragHeld();
         input.onMoveShapes?.(state.ids, 0, 0, "normal");
       }
       return;
@@ -1758,6 +1769,8 @@ export function bindShapeEditing(input: {
           applied: { dx: 0, dy: 0 },
           box: unionBox(ids),
           targets: guideTargets(ids),
+          paints: ids.map((id) => shapeOf(id)).filter((shape): shape is Shape => shape !== null).map(shapePaintBox),
+          held: false,
         };
         pointerId = event.pointerId;
         input.onEditStart?.();

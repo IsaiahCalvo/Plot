@@ -8,6 +8,8 @@ import { isLayerHidden, isLayerLocked } from "./document/layers.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
 import type { PickTransform } from "./sheet/desk-tools.ts";
 import { selectionSheetId } from "./document/select.ts";
+import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
+import { frameOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
 import { jsonBody } from "./document/save-body.ts";
 import { blocksEdits, configureSaveGuard, guardedRename, guardedSave, opened as guardOpened, reportOpenError } from "./shell/save-guard.ts";
 import {
@@ -291,6 +293,20 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
   if (fieldSession?.key !== key) {
     closeFieldSession();
   }
+  // Shapes and Devices go as two writes; hold the pick as one first, so a
+  // mixed pick stops at the frame's edge together (frame-hold.ts).
+  const boxes = [
+    ...sheet.shapes.filter((shape) => shapeIds.includes(shape.id)).map(shapePaintBox),
+    ...state.document.devices.filter((device) => deviceIds.includes(device.id)).flatMap((device) => placedDeviceBox(device) ?? []),
+  ];
+  const hold = holdDelta(boxes, dxIn, dyIn, frameOf(sheet));
+  if (hold.held && Math.hypot(hold.dxIn, hold.dyIn) < 1e-6) {
+    setStatus(HELD_WORDS);
+    render();
+    return;
+  }
+  dxIn = hold.dxIn;
+  dyIn = hold.dyIn;
   try {
     if (shapeIds.length > 0) {
       state.document = applyTracked({ document: state.document, action: { type: "moveShapes", sheetId: sheet.id, shapeIds, dxIn, dyIn }, policy: "skip", fieldSession: key });
@@ -298,6 +314,7 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
     if (deviceIds.length > 0) {
       state.document = applyTracked({ document: state.document, action: { type: "moveDevices", sheetId: sheet.id, deviceIds, dxIn, dyIn }, policy: "skip", fieldSession: key });
     }
+    if (hold.held) sayHeld();
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not nudge that", "error");
   }
@@ -462,7 +479,9 @@ function applyTracked(input: {
   if (fieldSession && input.fieldSession !== fieldSession.key) {
     closeFieldSession();
   }
+  takeFrameHold();
   const next = applyAction({ document: input.document, action: input.action, now: input.now });
+  if (takeFrameHold() + Number(takeDragHeld()) > 0) sayHeld();
   const plain = input.label ?? historyLabel(input.action);
   const label = plain === null || input.label ? plain : nameTheStep(plain, input.action, input.document, next);
   history.checkpoint({
@@ -527,7 +546,25 @@ function statusCopy(message: string, kind: "ok" | "error"): string {
 /** A toast's one button other than "Go to", and what it does. */
 let toastAction: { label: string; run: () => void } | null = null;
 
+/**
+ * A move the frame held at its edge says so, quietly, with whatever the edit
+ * itself says (frame-keep.ts): "Moved · held inside the Viewport".
+ */
+const HELD_WORDS = "Held inside the Viewport";
+let heldNote = false;
+
+function sayHeld(): void {
+  heldNote = true;
+  setStatus(HELD_WORDS);
+  window.setTimeout(() => {
+    heldNote = false;
+  }, 0);
+}
+
 function setStatus(message: string, kind: "ok" | "error" = "ok", goSheet: string | null = null, action: { label: string; run: () => void } | null = null): void {
+  if (heldNote && kind === "ok" && message && message !== HELD_WORDS && !/held inside/i.test(message)) {
+    message = `${message} · held inside the Viewport`;
+  }
   state.status = statusCopy(message, kind);
   state.statusKind = kind;
   state.statusGoSheet = goSheet;
