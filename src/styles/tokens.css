@@ -66,8 +66,30 @@
   --record: #c41212;
   --paper-ink: #111111;
   --underlay-grey: #7b8290;
+  --sheet-ink: #17202a;
+  --sheet-text: #16324f;
+  --sheet-device: #1f4e79;
+  --sheet-markup: #c23b22;
+  --sheet-notes-fill: #fbfaf7;
+  --sheet-table-head: #f4f6f8;
+  --sheet-table-rule: #dcdfe4;
+  --font-paper-text: Arial, Helvetica, "Liberation Sans", "Arimo", sans-serif;
+  --font-notes: "Times New Roman", Times, serif;
+  --font-marker: "Segoe UI", system-ui, sans-serif;
+  --shadow-text-lift: 0 0.5px 3px rgb(0 0 0 / 0.18);
+  --shadow-drag-ghost: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
 
-  --scroll-thumb: #b5b5b5;
+  /* Version 1's form palette, still under the landing's legacy forms
+     (base.css). Kept by name; nothing new should use it. */
+  --legacy-ink: #1d2531;
+  --legacy-accent: #0f61b5;
+  --legacy-accent-hover: #1376d4;
+  --legacy-focus: #8aa8c4;
+  --named: #dce6f2;
+  --legacy-desk: #f4f7fb;
+
+  /* Rayon's --ds-color-neutral-300, the ScrollArea thumb. */
+  --scroll-thumb: #d4d4d4;
 
   /* Type: Geist, 12/16 everywhere in the chrome, 9 for badges */
   --font-ui: "Geist", system-ui, "Segoe UI", Roboto, -apple-system, sans-serif;
@@ -152,13 +174,16 @@
   --z-drawer: 70;
   --z-popover: 80;
 
-  /* Overlay scrollbar */
-  --scroll-rail: 12px;
-  --scroll-thumb-rest: 3px;
-  --scroll-thumb-hover: 6px;
-  --scroll-thumb-min: 36px;
-  --scroll-inset: 6px;
+  /* Scroll area: Rayon's Radix ScrollArea, measured (rayon-live-study.md §11).
+     Twins of the constants in src/sheet/scrollbars.ts. */
+  --scroll-rail: 8px;
+  --scroll-thumb-rest: 4px;
+  --scroll-thumb-min: 18px;
+  --scroll-inset: 2px;
+  --scroll-hit: 22px;
   --scroll-hold: 700ms;
+  --scroll-track-hover: rgba(0, 0, 0, 0.1);
+  --dur-scroll-track: 160ms;
 
   /* Motion: hovers are instant; popovers fade and slide 3px in 75ms */
   --dur-fast: 75ms;

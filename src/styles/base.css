@@ -10,11 +10,6 @@
 
 :root {
   color-scheme: light;
-  --legacy-ink: #1d2531;
-  --legacy-accent: #0f61b5;
-  --legacy-accent-hover: #1376d4;
-  --named: #dce6f2;
-  --legacy-desk: #f4f7fb;
   font-family: var(--font-ui);
 }
 
@@ -86,12 +81,12 @@ input {
   padding: 0.5rem 0.55rem;
   border: 1px solid var(--hairline);
   border-radius: 4px;
-  background: #fff;
+  background: var(--chrome);
   font: inherit;
 }
 
 input:focus {
-  outline: 2px solid #8aa8c4;
+  outline: 2px solid var(--legacy-focus);
   border-color: var(--legacy-accent);
 }
 
@@ -113,7 +108,7 @@ button {
   font: inherit;
   border: 1px solid var(--legacy-accent);
   background: var(--legacy-accent);
-  color: #fff;
+  color: var(--ink-inverse);
   border-radius: 4px;
   padding: 0.45rem 0.75rem;
   cursor: pointer;
@@ -125,7 +120,7 @@ button:disabled {
 }
 
 button.secondary {
-  background: #fff;
+  background: var(--chrome);
   color: var(--legacy-accent);
 }
 

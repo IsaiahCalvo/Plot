@@ -13,7 +13,7 @@ export async function showIssuedPdf(bytes: Uint8Array, name: string): Promise<vo
     <div class="demo-preview-bar">
       <span class="demo-preview-title">Issued · ${name.replace(/[<>&]/g, "")}</span>
       <span class="demo-preview-note">Preview only. The installed app saves this PDF to the job folder.</span>
-      <button type="button" class="btn-primary" data-demo-close>Close</button>
+      <button type="button" class="p-btn is-primary" data-demo-close>Close</button>
     </div>
     <div class="demo-preview-pages" data-demo-pages><p class="demo-preview-wait">Drawing the PDF…</p></div>`;
   document.body.append(host);

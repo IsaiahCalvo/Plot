@@ -69,7 +69,7 @@ export function renderPlacingStackHtml(): string {
       <div class="command-bar" role="status" aria-live="polite">
         <span class="command-mark" aria-hidden="true">${icon("block")}</span>
         <span class="command-prompt">${prompt}</span>
-        <button type="button" class="btn-primary command-done" data-place-done data-tip="Stop placing" data-tip-key="Esc">Done</button>
+        <button type="button" class="p-btn is-primary command-done" data-place-done data-tip="Stop placing" data-tip-key="Esc">Done</button>
       </div>
     </div>`;
 }

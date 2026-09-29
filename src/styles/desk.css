@@ -51,23 +51,6 @@
   touch-action: none;
 }
 
-/* §7.1 — suppress the native paint, keep the native scroll. Scoped to the desk:
-   a list is still right to give a native bar. */
-.desk {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-.desk::-webkit-scrollbar,
-.desk::-webkit-scrollbar-track,
-.desk::-webkit-scrollbar-thumb,
-.desk::-webkit-scrollbar-corner {
-  display: none;
-  width: 0;
-  height: 0;
-  background: transparent;
-}
-
 .desk[data-desk="empty"] {
   display: grid;
   place-items: center;
@@ -139,7 +122,7 @@
   background: var(--chrome);
   border: 1px solid var(--hairline);
   border-radius: var(--r-panel);
-  box-shadow: 0 8px 24px rgb(27 30 34 / 18%);
+  box-shadow: var(--shadow-float);
   transform: scale(calc(1 / var(--desk-zoom, 1)));
   transform-origin: center center;
 }
@@ -175,7 +158,7 @@
 
 .viewport-edge rect {
   fill: none;
-  stroke: #111;
+  stroke: var(--paper-ink);
   stroke-width: var(--vp-edge);
 }
 
@@ -438,85 +421,7 @@
   cursor: grabbing;
 }
 
-/* --- Overlay scrollbars, §7.1–§7.2 ---------------------------------------- */
-
-/* A 12px rail you cannot see holding a 3px thumb you can barely see. The rail
-   never takes a pointer event; the thumb takes one only while it is painted, so
-   a faded thumb cannot eat a click meant for the paper. */
-.scroll-rails {
-  position: absolute;
-  inset: 0;
-  z-index: var(--z-scrollbar);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--dur-fade) var(--ease);
-}
-
-.scroll-rails.is-visible {
-  opacity: 1;
-}
-
-.scroll-rail {
-  position: absolute;
-  pointer-events: none;
-}
-
-.scroll-rail.is-off {
-  display: none;
-}
-
-.scroll-rail[data-scroll-rail="horizontal"] {
-  left: 0;
-  bottom: 0;
-  height: var(--scroll-rail);
-}
-
-.scroll-rail[data-scroll-rail="vertical"] {
-  right: 0;
-  top: 0;
-  width: var(--scroll-rail);
-}
-
-.scroll-thumb {
-  position: absolute;
-  background: var(--scroll-thumb);
-  border-radius: var(--r-thumb);
-  cursor: grab;
-  touch-action: none;
-  pointer-events: none;
-  transition:
-    width var(--dur-fast) var(--ease),
-    height var(--dur-fast) var(--ease);
-}
-
-.scroll-rails.is-painted .scroll-thumb {
-  pointer-events: auto;
-}
-
-/* Hover thickens the thumb, not the rail. That is the whole feel. */
-.scroll-thumb[data-scroll-thumb="horizontal"] {
-  height: var(--scroll-thumb-rest);
-  bottom: calc((var(--scroll-rail) - var(--scroll-thumb-rest)) / 2);
-}
-
-.scroll-thumb[data-scroll-thumb="horizontal"].is-hover {
-  height: var(--scroll-thumb-hover);
-  bottom: calc((var(--scroll-rail) - var(--scroll-thumb-hover)) / 2);
-}
-
-.scroll-thumb[data-scroll-thumb="vertical"] {
-  width: var(--scroll-thumb-rest);
-  right: calc((var(--scroll-rail) - var(--scroll-thumb-rest)) / 2);
-}
-
-.scroll-thumb[data-scroll-thumb="vertical"].is-hover {
-  width: var(--scroll-thumb-hover);
-  right: calc((var(--scroll-rail) - var(--scroll-thumb-hover)) / 2);
-}
-
-.scroll-thumb.is-dragging {
-  cursor: grabbing;
-}
+/* The desk's overlay scrollbars are the shared scroll area: scroll.css. */
 
 /* A phone drawer stands over the bottom of the desk. The desk grows by the
    drawer's height underneath, so Fit sheet can bring the paper up into what he

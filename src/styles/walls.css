@@ -18,7 +18,7 @@
 }
 
 .opening-ink .opening-panel {
-  fill: #ffffff;
+  fill: var(--paper);
 }
 
 .opening-mark {
@@ -70,7 +70,7 @@
 }
 
 .zone-tag text {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-paper);
   text-anchor: middle;
   pointer-events: none;
   font-variant-numeric: tabular-nums;
@@ -103,7 +103,7 @@
 }
 
 .opening-ghost .opening-hole {
-  fill: color-mix(in srgb, var(--select) 18%, #ffffff);
+  fill: color-mix(in srgb, var(--select) 18%, var(--paper));
   stroke: var(--select);
   stroke-width: 1px;
   vector-effect: non-scaling-stroke;

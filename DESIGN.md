@@ -31,7 +31,7 @@ colors:
   record-red: "#C41212"
   paper-ink: "#111111"
   underlay-grey: "#7B8290"
-  scroll-thumb: "#B5B5B5"
+  scroll-thumb: "#D4D4D4"
 typography:
   body:
     fontFamily: "Geist, system-ui, 'Segoe UI', Roboto, -apple-system, sans-serif"
@@ -286,7 +286,7 @@ Radius follows the surface, as measured in Rayon:
 | 12 | `--r-dock` | Dock, command bar, argument and mode cards |
 | 15 | `--r-side` | Side cards (the schedule card, Libraries), dialogs |
 | 20 | `--r-chip` | Filter chips |
-| 999 | `--r-thumb` | Scrollbar thumb |
+| 999 | `--r-thumb` | Round thumbs (the scroll thumb uses `--scroll-rail`, 8) |
 
 Pills are allowed where Rayon has them: command argument pills, live length and angle pills on the
 canvas, filter chips. The paper has no radius. Inch-scale radii inside the paper (the Viewport's
@@ -334,8 +334,10 @@ shadow.
 - **Device tags.** Laid out once in paper inches from the Devices and the drawn lines (Walls, Shapes,
   Dimensions), so a tag keeps its side at every zoom and selection and matches the PDF. Tags step off
   Walls; a tag pushed away keeps a thin leader.
-- **Overlay scrollbar.** 3px thumb in `--scroll-thumb`, 6px on hover, shown on scroll, zoom and pan,
-  held 700ms, then faded.
+- **Scroll area.** Rayon's, on every scroller: no bar at rest; on scroll an 8px track with a 4px
+  `#d4d4d4` pill (2px inset, 18px minimum), the track tinting `rgba(0,0,0,.1)` on hover over 160ms,
+  gone with no fade about 700ms after the scroll stops. Contract and classes:
+  `docs/ui/design-system.md`, which also lists every shared component and the guard test.
 
 ## Do and don't
 

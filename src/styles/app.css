@@ -3,6 +3,8 @@
 
    1. tokens.css       version 2 design tokens (DESIGN.md). Always first.
    2. base.css         resets, the legacy palette, generic form controls.
+      scroll.css       the one scroll area (every scrollbar in the app).
+      components.css   the shared components (button, segmented, tabs), before panels.css.
    3. chrome.css       W1 — title bar, tool bar, rails, dock, tabs, dialogs.
    4. desk.css         W2 — desk, paper, camera, scroll, underlay, calibrate.
    5. draw.css         W3 — draw preview, selection, handles, paper layers.
@@ -13,11 +15,13 @@
 
 @import "./tokens.css";
 @import "./base.css";
+@import "./scroll.css";
 @import "./chrome.css";
 @import "./desk.css";
 @import "./draw.css";
 @import "./title-block.css";
 @import "./edit-mode.css";
+@import "./components.css";
 @import "./panels.css";
 @import "./edit.css";
 @import "./annotate.css";

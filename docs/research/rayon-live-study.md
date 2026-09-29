@@ -234,3 +234,23 @@ Rayon has **no phone layout**. At 390 px the rail (44), left panel (264) and rig
 - Build the command flow as three cards stacked over the dock slot (arguments left, modes right, prompt bar below), swapped in with no animation.
 - Put the command line in the dock slot, not a modal. Type-anywhere plus Space-repeats-last are the two habits AutoCAD users will expect.
 - Phone width needs Plot's own design; Rayon gives up there.
+
+## 11. Scroll area (measured 2026-09-29, Rayon 4.284.0)
+
+Measured live on the OB Minimized model at 1440 x 900 (and 1440 x 420 for Layers, whose tree does not overflow at 900), by wheeling each region, hovering its bar and dragging its thumb, reading `getComputedStyle` / `getBoundingClientRect` 60 ms after each step and sampling the bar's `data-state` every 50 ms. Every scroller in the editor is the same component: Emotion `ScrollArea` (`css-tx4pv-Scrollbar e1y3x4dh1` holding `css-jo0uvs-Thumb e1y3x4dh0`) over Radix ScrollArea with `type="scroll"`. The Blocks list, Libraries grid, Layers tree, properties panel and select menus (the Page Format list) all measured identical. Radix Themes' `rt-ScrollAreaThumb` (`background-color .1s`, the line in section 5) only dresses the Tables card, not the panels.
+
+| Property | Value |
+|---|---|
+| Model | **Overlay.** The viewport has `scrollbar-width: none`, gutter 0; the bar is `position: absolute`, flush to the viewport's right edge, full height (`top 0`, `bottom 0`). Content never reflows for it. |
+| Track (`Scrollbar`) | **8 px** wide (`SCROLLBAR_SIZE = 8`), `padding: 2px`, `border-radius: 8px`, `display: flex`, `touch-action: none`. Background transparent at rest. |
+| Track hover / drag | background **`rgba(0, 0, 0, 0.1)`** (pixel sample `#e5e5e5` on white), `transition: background 160ms ease-out`. The whole 8 x full-height track becomes a grey pill. |
+| Thumb | `flex: 1`, so **4 px** wide (8 minus 2 x 2 padding), background **`#d4d4d4`** (`--ds-color-neutral-300`; `#424242` in dark), `border-radius: 8px`. **Does not thicken or darken** on hover or drag. `transition: all` with no duration, so size and position jump. |
+| Thumb hit area | `::before` centred, `min-width: 22px; min-height: 22px`. |
+| Thumb length | `ratio x (track - 4 px padding)`, floor **18 px** (Radix). E.g. Blocks list 803 tall / 10 800 content: thumb 59.4 px. |
+| Inset | 2 px from the track's ends and sides (the padding); the track itself sits at 0 from the viewport edge. In a menu the track sits in the popover's right padding (menu viewport 1169..1428, track 1424..1432). |
+| Show | Mounted the moment a scroll starts (`data-state="visible"`, opacity 1, no fade-in). **Not** shown on hover of the region, only on scroll. |
+| Hide | Unmounted **with no fade** about **700 ms** after the last scroll event (Radix: 100 ms scroll-end debounce + `scrollHideDelay` 600). Samples: visible through 649 ms, gone by 703 ms after the wheel step. Pointer on the track keeps it; leaving restarts the 600 ms. |
+| Drag | Pointer capture on the track; the thumb follows 1:1 along travel. Track background stays tinted while dragging. |
+| Phone (390 x 844) | Same component, same 8 px bar at x 299 of the Blocks list; Rayon has no phone layout (section 8). |
+
+Shots: `docs/ui/build-v3/scroll-design-system/rayon-{blocks,libraries,layers,properties,menu,phone-blocks}-{rest,hover,drag}.png`, with Plot's matching shots beside them in the same folder.

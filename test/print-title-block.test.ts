@@ -6,13 +6,19 @@ import { titleBlockPrintLayout, type TitleBlockPrintValues } from "../src/docume
 
 const root = path.resolve(import.meta.dirname, "..");
 const css = readFileSync(path.join(root, "src/styles/title-block.css"), "utf8");
+const tokens = readFileSync(path.join(root, "src/styles/tokens.css"), "utf8");
 
-/** The declarations of one rule in title-block.css, whitespace squeezed. */
+/** title-block.css names its colours and font by token; read them back as tokens.css sets them. */
+function resolved(text: string): string {
+  return text.replace(/var\((--[\w-]+)\)/g, (whole, name: string) => new RegExp(`${name}:\\s*([^;]+);`).exec(tokens)?.[1]?.trim() ?? whole);
+}
+
+/** The declarations of one rule in title-block.css, whitespace squeezed, tokens resolved. */
 function rule(selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
   const match = new RegExp(`(?:^|\\}|,)\\s*${escaped}\\s*(?:,[^{]*)?\\{([^}]*)\\}`, "m").exec(css);
   expect(match, selector).not.toBeNull();
-  return (match?.[1] ?? "").replace(/\s+/g, " ");
+  return resolved(match?.[1] ?? "").replace(/\s+/g, " ");
 }
 
 const VALUES_B: TitleBlockPrintValues = {
