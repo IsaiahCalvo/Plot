@@ -7,6 +7,8 @@ import { tipAttrs } from "./tooltip.ts";
 import { renderSheetsListHtml } from "../sheet/sheets-panel.ts";
 import { renderSchedulesListHtml } from "../sheet/schedule-ui.ts";
 import { renderNotesListHtml } from "../sheet/notes.ts";
+import { historyHeadHtml, renderHistoryListHtml } from "../sheet/history-panel.ts";
+import { renderMarkupsListHtml } from "../sheet/markups-panel.ts";
 
 /**
  * Rayon's left side, measured: a 44px icon rail (43px buttons, 20px glyphs, a
@@ -31,7 +33,11 @@ const RAIL: readonly (readonly { pane: LeftPane; label: string; glyph: IconName;
     { pane: "stencil", label: "Stencil", glyph: "block", key: "/" },
     { pane: "schedules", label: "Schedules", glyph: "table", key: "F11" },
   ],
-  [{ pane: "notes", label: "Notes", glyph: "notes", key: "F10" }],
+  [
+    { pane: "notes", label: "Notes", glyph: "notes", key: "F10" },
+    { pane: "markups", label: "Markups", glyph: "list" },
+    { pane: "history", label: "History", glyph: "history" },
+  ],
 ];
 
 function railHtml(fileHtml: string, menuOpen: boolean): string {
@@ -90,7 +96,7 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
   const firstTitled = input.document.sections.find((section) => section.letter === "B" && section.title.length > 0)
     ?? input.document.sections.find((section) => section.title.length > 0);
   const addSheet = firstTitled
-    ? `<button type="button" class="icon-btn" data-add-sheet="${escapeAttr(firstTitled.letter)}" ${input.busy ? "disabled" : ""} ${tipAttrs(`Add a Sheet to Section ${firstTitled.letter}`)}>${icon("plus")}</button>`
+    ? `<button type="button" class="icon-btn" data-add-sheet-menu ${input.busy ? "disabled" : ""} ${tipAttrs("Add a Sheet")}>${icon("plus")}</button>`
     : "";
   // W3's lists carry their own 10px inset, so they mount with no pane padding.
   const panes: readonly { name: LeftPane; html: string }[] = [
@@ -110,6 +116,14 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
     {
       name: "notes",
       html: `${head("Notes")}<div class="pane-body is-flush">${input.sheet ? renderNotesListHtml({ sheet: input.sheet, pendingMarkerNoteId: input.pendingMarkerNoteId, pendingMarkerPuff: input.pendingMarkerPuff, selectedNoteId: highlightedNoteId(input.document.selection, input.sheet.markers) }) : noSheet}</div>`,
+    },
+    {
+      name: "markups",
+      html: `${head("Markups")}<div class="pane-body is-flush">${renderMarkupsListHtml({ document: input.document, sheet: input.sheet })}</div>`,
+    },
+    {
+      name: "history",
+      html: `${head("History", historyHeadHtml())}<div class="pane-body is-flush">${renderHistoryListHtml()}</div>`,
     },
   ];
   const body = panes

@@ -1,0 +1,118 @@
+import { SECTION_LETTERS, type SectionLetter } from "../document/model.ts";
+import { isPatchingSheet } from "../document/patching.ts";
+import { drawingNumber, findSheet } from "../document/sheet.ts";
+import { openDeleteSheet } from "./sheet-delete.ts";
+import { addSheetAt, esc, icon, menuButton, moveSheetTo, nextFloor, renameSheet, sectionOfSheet, sheetHost, sheetTitle } from "./sheet-manage.ts";
+
+/**
+ * The one menu for a Sheet, on a right-click of its row in the Sheets panel or
+ * its tab, or the row's `...` button on a phone: everything he can do to a
+ * Sheet, in the order Excel's sheet-tab menu and Bluebeam's page menu use.
+ */
+
+let closeOpen: (() => void) | null = null;
+
+export function closeSheetMenu(): void {
+  closeOpen?.();
+}
+
+function place(menu: HTMLElement, x: number, y: number): void {
+  const box = menu.getBoundingClientRect();
+  const left = Math.max(8, Math.min(x, window.innerWidth - box.width - 8));
+  const top = y + box.height > window.innerHeight - 8 ? Math.max(8, window.innerHeight - box.height - 8) : y;
+  menu.style.left = `${Math.round(left)}px`;
+  menu.style.top = `${Math.round(top)}px`;
+}
+
+export function openSheetMenu(input: { sheetId: string; x: number; y: number; anchor: HTMLElement | null }): void {
+  closeSheetMenu();
+  const host = sheetHost.peek();
+  const doc = host?.document();
+  const sheet = doc ? findSheet(doc, input.sheetId) : undefined;
+  const where = doc ? sectionOfSheet(doc, input.sheetId) : null;
+  if (!host || !doc || !sheet || !where) return;
+  const patching = isPatchingSheet(sheet);
+  const sections = SECTION_LETTERS.map((letter) => {
+    const title = doc.sections.find((item) => item.letter === letter)?.title ?? "";
+    return `<option value="${letter}" ${letter === where.letter ? "selected" : ""}>${letter}${title ? ` · ${esc(title)}` : ""}</option>`;
+  }).join("");
+  const menu = document.createElement("div");
+  menu.className = "popover sheet-menu";
+  menu.dataset.sheetMenu = input.sheetId;
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", `Sheet ${drawingNumber(sheet.id)}`);
+  menu.innerHTML = `
+    <p class="popover-head"><b class="num">${esc(drawingNumber(sheet.id))}</b> ${esc(sheetTitle(sheet))}</p>
+    ${menuButton("open", "Open", icon("sheet", 14), sheet.id === host.current())}
+    ${menuButton("rename", "Rename", icon("text", 14), false, "F2")}
+    ${menuButton("duplicate", "Duplicate…", icon("copy", 14), patching)}
+    ${menuButton("add", `Add Sheet after ${drawingNumber(sheet.id)}`, icon("plus", 14), patching)}
+    <div class="menu-rule" role="separator"></div>
+    ${menuButton("up", "Move earlier", icon("chev", 14), patching || where.index === 0, "Alt ↑")}
+    ${menuButton("down", "Move later", icon("chev", 14), patching || where.index >= where.count - 1, "Alt ↓")}
+    <label class="menu-field"><span>Section</span><select data-sheet-section ${patching ? "disabled" : ""} aria-label="Move to Section">${sections}</select></label>
+    <label class="menu-field"><span>Floor in the building</span><input data-sheet-floor type="number" min="1" step="1" inputmode="numeric" value="${sheet.buildingFloor}" ${patching ? "disabled" : ""} /></label>
+    <div class="menu-rule" role="separator"></div>
+    ${menuButton("delete", patching ? "Take the Patching Schedule off the Sheets…" : "Delete…", icon("trash", 14), false, "Del")}`;
+  document.body.append(menu);
+  place(menu, input.x, input.y);
+  menu.querySelector<HTMLElement>(".menu-item:not(:disabled)")?.focus({ preventScroll: true });
+  const away = (event: Event): void => {
+    if (event.target instanceof Node && menu.contains(event.target)) return;
+    done();
+  };
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      done();
+      input.anchor?.focus({ preventScroll: true });
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const items = [...menu.querySelectorAll<HTMLElement>(".menu-item:not(:disabled)")];
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      items[(at + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+  const done = (): void => {
+    menu.remove();
+    closeOpen = null;
+    window.removeEventListener("pointerdown", away, true);
+    window.removeEventListener("keydown", onKey, true);
+  };
+  closeOpen = done;
+  window.addEventListener("pointerdown", away, true);
+  window.addEventListener("keydown", onKey, true);
+  menu.querySelector<HTMLSelectElement>("[data-sheet-section]")?.addEventListener("change", (event) => {
+    const letter = (event.target as HTMLSelectElement).value as SectionLetter;
+    done();
+    const count = doc.sections.find((item) => item.letter === letter)?.sheets.filter((one) => !isPatchingSheet(one)).length ?? 0;
+    moveSheetTo(sheet.id, letter, count);
+  });
+  const floor = menu.querySelector<HTMLInputElement>("[data-sheet-floor]");
+  floor?.addEventListener("keydown", (event) => {
+    event.stopPropagation();
+    if (event.key === "Enter") floor.blur();
+  });
+  floor?.addEventListener("change", () => {
+    const value = Number(floor.value);
+    if (!Number.isInteger(value) || value < 1 || value === sheet.buildingFloor) return;
+    host.run([{ type: "setSheetBuildingFloor", sheetId: sheet.id, buildingFloor: value }], "Change building floor", `Floor ${value}`);
+  });
+  menu.addEventListener("click", (event) => {
+    const item = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-sheet-item]") : null;
+    if (!item) return;
+    done();
+    const what = item.dataset.sheetItem;
+    if (what === "open") host.open(sheet.id);
+    if (what === "rename") renameSheet(sheet.id, input.anchor?.isConnected ? input.anchor : null);
+    if (what === "duplicate") {
+      if (sheet.id !== host.current()) host.open(sheet.id);
+      requestAnimationFrame(() => sheetHost.peek()?.duplicate());
+    }
+    if (what === "add") addSheetAt(where.letter, nextFloor(doc, where.letter), where.index + 1);
+    if (what === "up") moveSheetTo(sheet.id, where.letter, where.index - 1);
+    if (what === "down") moveSheetTo(sheet.id, where.letter, where.index + 1);
+    if (what === "delete") openDeleteSheet(sheet.id);
+  });
+}

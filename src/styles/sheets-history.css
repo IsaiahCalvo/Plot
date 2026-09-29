@@ -1,0 +1,425 @@
+/* Sheets: rows with a grip and a menu, drag to reorder, the Sheet menu, the
+   delete question and the Add Sheet card. Then the History and Markups
+   panels. Tokens only, from tokens.css; sizes from Rayon's list rows. */
+
+/* --- Sheet rows ---------------------------------------------------------- */
+
+.sl-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.sl-item .sl-row {
+  padding-left: var(--sp-5);
+  padding-right: var(--sp-8);
+}
+
+.sl-grip,
+.sl-more {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-small);
+  background: transparent;
+  color: var(--ink-faint);
+  transform: translateY(-50%);
+  opacity: 0;
+}
+
+.sl-grip {
+  left: 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+.sl-more {
+  right: var(--sp-1);
+  cursor: pointer;
+}
+
+.sl-more:hover {
+  background: var(--hairline-mid);
+  color: var(--ink);
+}
+
+.sl-item:hover .sl-grip:not(.is-fixed),
+.sl-item:hover .sl-more,
+.sl-item:focus-within .sl-more,
+.sl-more:focus-visible {
+  opacity: 1;
+}
+
+.sl-item[data-patching="true"] .sl-row {
+  cursor: pointer;
+}
+
+.sl-item .sl-row:focus-visible {
+  outline: 2px solid var(--focus-ring, #9fc1f4);
+  outline-offset: -2px;
+}
+
+.sl-drop-hint {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-5);
+  color: var(--ink-faint);
+}
+
+.sl .sheet-tab-rename {
+  flex: 1 1 auto;
+  width: 100% !important;
+  max-width: none;
+  height: var(--h-control);
+  margin-left: var(--sp-5);
+}
+
+/* A phone has no hover: the grip and the menu are always there, 44 tall. */
+.is-phone .sl-grip,
+.is-phone .sl-more {
+  width: 36px;
+  height: 44px;
+  opacity: 1;
+}
+
+.is-phone .sl-item .sl-row {
+  padding-left: 40px;
+  padding-right: 44px;
+}
+
+/* --- Dragging, Survey's page panel -------------------------------------- */
+
+body.is-sheet-dragging,
+body.is-sheet-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+.is-drag-source {
+  opacity: 0.4;
+}
+
+.sheet-drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: calc(var(--z-popover) + 2);
+  margin: 0;
+  border-radius: var(--r-control);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+.sheet-drag-ghost .sl-row,
+.sheet-drag-ghost.sheet-tab {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.sheet-drop-line {
+  position: fixed;
+  z-index: calc(var(--z-popover) + 1);
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.sheet-drop-line::before,
+.sheet-drop-line::after {
+  content: "";
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--chrome);
+}
+
+.sheet-drop-line.is-row::before { left: -4px; top: -4px; }
+.sheet-drop-line.is-row::after { right: -4px; top: -4px; }
+.sheet-drop-line.is-tab::before { top: -4px; left: -4px; }
+.sheet-drop-line.is-tab::after { bottom: -4px; left: -4px; }
+
+/* --- The Sheet menu and the Add Sheet card ------------------------------- */
+
+.popover.sheet-menu,
+.popover.sheet-add {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--z-popover);
+  min-width: 220px;
+  max-width: calc(100vw - 16px);
+  animation-name: plot-pop-up;
+}
+
+.sheet-menu .popover-head .num {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-menu .menu-item[data-sheet-item="up"] .ic {
+  transform: rotate(180deg);
+}
+
+.sheet-menu .menu-item[data-sheet-item="delete"]:not(:disabled) {
+  color: var(--error);
+}
+
+.sheet-menu .menu-item[data-sheet-item="delete"]:not(:disabled) .ic {
+  color: var(--error);
+}
+
+.sheet-menu .menu-field select,
+.sheet-add .menu-field select,
+.sheet-add .menu-field input {
+  width: 100%;
+  height: var(--h-control);
+  margin: 0;
+  padding: var(--sp-1) var(--sp-15);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: var(--fill);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.sheet-add .menu-field input:focus,
+.sheet-menu .menu-field select:focus,
+.sheet-add .menu-field select:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.sheet-add {
+  gap: var(--sp-05);
+  width: 260px;
+  padding-bottom: var(--sp-2);
+}
+
+.sheet-add-error {
+  margin: 0;
+  padding: 0 var(--sp-2);
+  color: var(--error);
+}
+
+.sheet-add-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-15);
+  padding: var(--sp-1) var(--sp-2) 0;
+}
+
+.sheet-add-actions .secondary {
+  height: var(--h-control);
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-control);
+  background: var(--fill);
+  color: var(--ink);
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  cursor: pointer;
+}
+
+.sheet-delete .p-seg {
+  align-self: flex-start;
+}
+
+.sheet-delete .dialog-sub b {
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.sheet-delete .sd-shift,
+.sheet-delete .sd-undo {
+  color: var(--ink-faint);
+}
+
+.is-phone .sheet-menu .menu-item {
+  min-height: 44px;
+}
+
+/* --- History: Photoshop's list, Rayon's rows ----------------------------- */
+
+.hl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-25) var(--sp-25);
+}
+
+.hl-count,
+.ml-count,
+.hl-empty {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-2);
+  color: var(--ink-faint);
+}
+
+.hl-steps,
+.ml-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hl-row,
+.ml-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: var(--h-control);
+  margin: 0;
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-body);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.hl-row:hover,
+.ml-row:hover {
+  background: var(--fill);
+}
+
+.hl-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--hairline-strong);
+}
+
+.hl-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hl-time,
+.ml-time {
+  flex: none;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Where he is: the accent dot, the fill and 12/500, as the open Sheet reads. */
+.hl-row.is-current {
+  background: var(--accent-wash);
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.hl-row.is-current .hl-dot {
+  background: var(--accent);
+}
+
+/* Undone steps stay until he does something new: greyed, italic-free, redoable. */
+.hl-row.is-undone {
+  color: var(--ink-faint);
+}
+
+.hl-row.is-undone .hl-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+/* --- Markups: Bluebeam's list --------------------------------------------- */
+
+.ml {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-25) var(--sp-25);
+}
+
+.ml-filter {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--sp-1);
+  padding: 0 0 var(--sp-1);
+  background: var(--chrome);
+}
+
+.ml-search {
+  width: 100%;
+  height: var(--h-control);
+  margin: 0;
+  padding: var(--sp-1) var(--sp-15);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: var(--fill);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.ml-search:hover { border-color: var(--hairline-strong); }
+.ml-search:focus { border-color: var(--accent); outline: none; }
+
+.ml-row .ic {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.ml-type {
+  flex: none;
+  color: var(--ink);
+}
+
+.ml-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ml-layer {
+  flex: none;
+  max-width: 76px;
+  overflow: hidden;
+  color: var(--ink-faint);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ml-row[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.ml-row[aria-pressed="true"] .ic,
+.ml-row[aria-pressed="true"] .ml-type {
+  color: var(--accent);
+}
+
+.ml-list li[hidden] {
+  display: none;
+}
+
+.is-phone .hl-row,
+.is-phone .ml-row {
+  min-height: 44px;
+}

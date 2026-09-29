@@ -1,3 +1,4 @@
+import type { HistoryEntry } from "../document/history.ts";
 import type { PlotSelection } from "../document/notes.ts";
 import type { PickItem } from "../document/select.ts";
 import type { HeadStyle } from "../document/shapes.ts";
@@ -148,6 +149,8 @@ export type HistoryFacts = {
   canRedo(): boolean;
   undoLabel(): string | null;
   redoLabel(): string | null;
+  /** Every step, for the History panel. */
+  timeline(): HistoryEntry[];
   onChange(listener: () => void): () => void;
 };
 

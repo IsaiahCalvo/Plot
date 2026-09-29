@@ -111,6 +111,8 @@ export function allCommands(): Command[] {
     panel("stencil", "Stencil", "block", "/"),
     panel("schedules", "Schedules", "table", "F11"),
     panel("notes", "Notes", "notes", "F10"),
+    panel("markups", "Markups", "list"),
+    panel("history", "History", "history"),
     zoom("Fit sheet", () => cameraApi.peek()?.apply("fit-sheet"), "Ctrl 0"),
     zoom("Fit width", () => cameraApi.peek()?.apply("fit-width")),
     zoom("Zoom to 100%", () => cameraApi.peek()?.apply("actual"), "Ctrl 1"),

@@ -35,6 +35,8 @@ export type HistoryEntry = {
   readonly at: number | null;
   /** Steps from now: 0 is the current state, negative is undone-to, positive is redo. */
   readonly offset: number;
+  /** The document as it stood after this step. */
+  readonly document: PlotDocument;
 };
 
 export type HistoryDepth = { past: number; future: number };
@@ -136,8 +138,8 @@ export function createHistory(options: { limit?: number } = {}): PlotHistory {
     },
 
     timeline() {
-      const done = past.map((step, index) => ({ label: step.label, at: step.at ?? null, offset: index - (past.length - 1) }));
-      const undone = future.map((step, index) => ({ label: step.label, at: step.at ?? null, offset: index + 1 }));
+      const done = past.map((step, index) => ({ label: step.label, at: step.at ?? null, offset: index - (past.length - 1), document: step.document }));
+      const undone = future.map((step, index) => ({ label: step.label, at: step.at ?? null, offset: index + 1, document: step.document }));
       return [...done, ...undone];
     },
 
