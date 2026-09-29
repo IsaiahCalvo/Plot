@@ -7,6 +7,7 @@ import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
 import { renumberDevicesOn, type RenumberAction } from "./renumber.ts";
 import { carryUnderlayScale } from "./underlay-carry.ts";
 import { relinkDimensions } from "./dimension-links.ts";
+import { shiftPlanContents } from "./move-plan.ts";
 import {
   drawingScaleLabel,
   emptyTitleBlock,
@@ -380,7 +381,14 @@ export type PlotAction =
   | { readonly type: "setLastOpenSheet"; readonly sheetId: string | null }
   | { readonly type: "editTitleBlockField"; readonly sheetId: string; readonly edit: TitleBlockEdit }
   | ({ readonly type: "placeUnderlay"; readonly sheetId: string } & PlaceUnderlayInput)
-  | { readonly type: "nudgeUnderlay"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
+  | {
+      readonly type: "nudgeUnderlay";
+      readonly sheetId: string;
+      readonly xIn: number;
+      readonly yIn: number;
+      /** Move plan: this Sheet's Devices, Shapes and Markers go with it (critique 4). */
+      readonly withContents?: boolean;
+    }
   | { readonly type: "setUnderlayDisplay"; readonly sheetId: string; readonly display: Partial<UnderlayDisplay> }
   | { readonly type: "setTextBackground"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly background: TextBackground }
   | ({ readonly type: "calibrateDrawingScale"; readonly sheetId: string } & CalibrateDrawingScaleInput)
@@ -690,6 +698,7 @@ function nudgeUnderlayOn(input: {
   sheetId: string;
   xIn: number;
   yIn: number;
+  withContents?: boolean;
   now?: Date;
 }): PlotDocument {
   const current = requireSheet(input.document, input.sheetId);
@@ -705,12 +714,13 @@ function nudgeUnderlayOn(input: {
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "Underlay could not be nudged");
   }
-  return updateSheet(
-    input.document,
-    input.sheetId,
-    { ...current, viewport: { ...current.viewport, underlay } },
-    input.now,
-  );
+  const moved = { ...current, viewport: { ...current.viewport, underlay } };
+  if (input.withContents) {
+    const was = current.viewport.underlay.placement;
+    const shifted = shiftPlanContents({ sheet: moved, devices: input.document.devices, dxIn: input.xIn - was.xIn, dyIn: input.yIn - was.yIn });
+    return withDevices(updateSheet(input.document, input.sheetId, shifted.sheet, input.now), shifted.devices, input.now);
+  }
+  return updateSheet(input.document, input.sheetId, moved, input.now);
 }
 
 function calibrateDrawingScaleOn(input: {
@@ -1534,6 +1544,7 @@ function applyActionCore(input: {
         sheetId: action.sheetId,
         xIn: action.xIn,
         yIn: action.yIn,
+        withContents: action.withContents,
         now: input.now,
       });
     case "calibrateDrawingScale": {

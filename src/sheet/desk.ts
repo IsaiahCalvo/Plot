@@ -1,3 +1,4 @@
+import { endMovePlan } from "./move-plan.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, PlotSelection, ScalePoint, Sheet } from "../document/model.ts";
@@ -214,6 +215,14 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
       </div>`;
   }
 
+  if (input.focus !== "viewport") {
+    // Critique 4, finding 2: WYSIWYG. Zoom and scroll inside Viewport mode are
+    // a look-around; leaving the mode (Done, Esc, a click outside) puts the
+    // plan back in its printed framing. Only calibrate, the scale picker and
+    // Move plan change what prints.
+    viewportCams.delete(input.sheet.id);
+    endMovePlan(false);
+  }
   const paper = input.sheet.template.paper;
   const paperW = paper.widthIn * PX_PER_IN;
   const paperH = paper.heightIn * PX_PER_IN;

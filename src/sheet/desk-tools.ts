@@ -700,35 +700,10 @@ export function bindUnderlay(input: {
       repaintCalibrateForm(calibrateForm);
       return;
     }
-    if (!input.sheet.viewport.underlay) {
-      return;
-    }
-    if (isLayerLocked(input.sheet.layerStates, input.sheet.viewport.underlay.layerId)) {
-      return;
-    }
-    if (!(event.target instanceof Element) || !event.target.closest("[data-underlay]")) {
-      return;
-    }
-    // A finger on the plan pans it, as in Survey. Nudging the Underlay by touch
-    // moved the architect's drawing every time he tried to look around.
-    if (isTouchPress(event)) {
-      return;
-    }
-    const graphic = placed();
-    if (!graphic) {
-      return;
-    }
-    nudging = true;
-    startX = event.clientX;
-    startY = event.clientY;
-    originX = input.sheet.viewport.underlay.placement.xIn;
-    originY = input.sheet.viewport.underlay.placement.yIn;
-    liveX = originX;
-    liveY = originY;
-    graphic.classList.add("is-nudging");
-    viewport.setPointerCapture(event.pointerId);
-    event.preventDefault();
-    event.stopPropagation();
+    // A drag on the plan is a window or crossing pick (bindShapeEditing), in
+    // Viewport mode as everywhere else (critique 4, finding 1). Moving the
+    // Underlay is its own act, Move plan (src/sheet/move-plan.ts), and it
+    // carries the Devices and Shapes with it.
   });
 
   viewport.addEventListener("pointermove", (event) => {
@@ -1777,10 +1752,9 @@ export function bindShapeEditing(input: {
     if (target?.closest("[data-device-id], [data-marker-id], [data-viewport-empty], .viewport-tools, .sheet-tools, .notes-frame") || devicesAt(event.clientX, event.clientY).length > 0) {
       return;
     }
-    // The Underlay is the paper under the work: a drag on it still nudges it
-    // (bindUnderlay), but a click on it is a click on empty paper and clears the
-    // pick, as it does in Survey and Rayon. It used to keep the Shape picked.
-    const onUnderlay = Boolean(target?.closest("[data-underlay]"));
+    // The Underlay is the paper under the work: a click on it clears the pick
+    // and a drag on it is a window or crossing pick, in Viewport mode too
+    // (critique 4, finding 1). Only Move plan moves it.
     // The second click of a double-click is how he enters Viewport mode. A
     // marquee here would eat that gesture.
     if (pressCount(event) >= 2) {
@@ -1789,7 +1763,7 @@ export function bindShapeEditing(input: {
     pickVertex(null);
     // A finger on bare paper pans (Survey); the marquee is the mouse's. A tap
     // that does not travel still clears the pick, as a click does.
-    const tap = event.pointerType === "touch" || onUnderlay ? { x: event.clientX, y: event.clientY } : undefined;
+    const tap = event.pointerType === "touch" ? { x: event.clientX, y: event.clientY } : undefined;
     drag = { kind: "marquee", start: point, live: false, shiftKey: event.shiftKey, altKey: event.altKey, tap };
     pointerId = event.pointerId;
     attach();

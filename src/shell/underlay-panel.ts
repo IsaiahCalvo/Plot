@@ -42,7 +42,8 @@ export function underlaySectionHtml(sheet: Sheet): string {
   const rows = `
     ${ppKit.row("File", `<span class="pp-static pp-ellipsis" title="${ppKit.esc(file)}">${ppKit.esc(file)}</span>`)}
     ${ppKit.row("Display", `<div class="seg pp-seg" role="group" aria-label="Underlay display">${tones}</div>`)}
-    ${ppKit.row("Opacity", slider)}`;
+    ${ppKit.row("Opacity", slider)}
+    ${ppKit.row("Position", `<button type="button" class="p-btn" data-move-plan title="Slide the plan in its frame; Devices and Shapes go with it" ${off}>Move plan</button>`)}`;
   installUnderlayPanelListeners();
   return ppKit.section("underlay", "Underlay", rows);
 }

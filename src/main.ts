@@ -108,6 +108,7 @@ import { commitGridEdits, keepScheduleOpen, pasteGridActions } from "./sheet/sch
 import { prepareUnderlay } from "./sheet/page-picker.ts";
 import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
+import { setDeskFocus } from "./sheet/move-plan.ts";
 import { bindEditKeys } from "./sheet/edit-keys.ts";
 import { bindCanvasMenu } from "./sheet/context-menu-bind.ts";
 import { bindMinimap } from "./sheet/minimap.ts";
@@ -4272,6 +4273,10 @@ function provideSlots(): void {
   });
   armTool.provide((tool) => {
     armDeskTool(tool);
+  });
+  setDeskFocus.provide((focus) => {
+    state.focus = focus;
+    render();
   });
   // The edit commands (src/sheet/edit-*.ts): one action, one undo step, the result left picked.
   editHost.provide({

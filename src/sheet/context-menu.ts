@@ -12,6 +12,7 @@ import { editShapeTextInPlace } from "./text-edit.ts";
 import { moveToLayer } from "./layer-move.ts";
 import { startRenumber } from "./renumber-ui.ts";
 import { isPhone, showDeviceCard } from "./device-card.ts";
+import { movePlanBlocked, startMovePlan } from "./move-plan.ts";
 
 /**
  * Rayon's right-click menu on the canvas (live study section 7), in Plot's
@@ -115,6 +116,8 @@ function rowsFor(at: Point | null, deviceId: string | null, pick: readonly PickI
       item("unlock-all", "Unlock all Layers", () => setLayers(states.filter((s) => s.locked).map((s) => s.layerId), "locked", false, "Every Layer unlocked"), { off: !anyLocked }),
       rule,
       item("resize-ratio", "Resize everything by ratio…", () => openResizeDialog("ratio")),
+      // Critique 4, finding 1: moving the architect's plan is its own act.
+      ...(d?.sheet.viewport.underlay ? [item("move-plan", "Move plan", startMovePlan, { off: movePlanBlocked() !== null })] : []),
     );
     return rows;
   }

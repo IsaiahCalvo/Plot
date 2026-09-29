@@ -272,7 +272,7 @@ const LABELS: Record<string, string | null> = {
 
   // Underlay and scale.
   placeUnderlay: "Place Underlay",
-  nudgeUnderlay: "Nudge Underlay",
+  nudgeUnderlay: "Move plan",
   setUnderlayDisplay: "Change Underlay display",
   setTextBackground: "Change text background",
   calibrateDrawingScale: "Set Drawing Scale",
