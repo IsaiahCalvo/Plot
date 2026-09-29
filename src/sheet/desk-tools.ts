@@ -1258,6 +1258,12 @@ export function bindShapeEditing(input: {
       const a = spec.points[ghost]!;
       const b = spec.points[(ghost + 1) % spec.points.length]!;
       const mid = { xIn: (a.xIn + b.xIn) / 2, yIn: (a.yIn + b.yIn) / 2 };
+      if ((shape.geom.kind === "line" || shape.geom.kind === "arrow") && !event.altKey) {
+        // Critique 4, finding 14: a drag on a picked Line's middle bent it.
+        // AutoCAD's midpoint grip and Rayon move the Line; Alt on the midpoint
+        // diamond bends it.
+        return false;
+      }
       if (shape.geom.kind === "line" || shape.geom.kind === "arrow") {
         // draw.io's virtual bend: the vertex appears when the drag starts, so a
         // click on a Line's middle changes nothing and writes no undo step.
@@ -1679,6 +1685,8 @@ export function bindShapeEditing(input: {
       }
     }
     const handle = target?.closest("[data-handle]");
+    /** A Line's midpoint ghost pressed without Alt: the press is on the Line's body. */
+    let ghostBody: string | null = null;
     if (handle instanceof Element) {
       const id = handle.getAttribute("data-handle-shape");
       const which = handle.getAttribute("data-handle") as HandleId | null;
@@ -1687,7 +1695,10 @@ export function bindShapeEditing(input: {
         event.stopPropagation();
         return;
       }
-      const shape = id ? shapeOf(id) : null;
+      if (id && which && gripIndex(which, "m") !== null) {
+        ghostBody = id;
+      }
+      const shape = id && !ghostBody ? shapeOf(id) : null;
       // A press inside the body is a move even when the rotate handle is over it.
       // `grabForPress` owns that rule and says why.
       const grab = shape ? grabForPress({ handle: which, box: shapeBox(shape), point }) : "handle";
@@ -1712,7 +1723,7 @@ export function bindShapeEditing(input: {
     const textBody = devicesAt(event.clientX, event.clientY).length > 0 ? null : target?.closest("[data-text-shape]");
     const textId = textBody ? textBody.getAttribute("data-text-shape") : null;
     const bodyId =
-      (body instanceof Element ? body.getAttribute("data-shape-id") : null) ?? textId ?? (owned ? null : interiorPick(point));
+      ghostBody ?? (body instanceof Element ? body.getAttribute("data-shape-id") : null) ?? textId ?? (owned ? null : interiorPick(point));
     if (bodyId) {
       const shape = shapeOf(bodyId);
       const already = selected().some((item) => item.kind === "shape" && item.id === bodyId);
