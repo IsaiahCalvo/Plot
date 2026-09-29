@@ -65,16 +65,16 @@ async function desk() {
   results.visibleDevices = dev?.count;
   if (dev) {
     await P.start(page);
-    await traced(page, "drag", () => P.drag(page, dev, { x: dev.x + 90, y: dev.y + 50 }, 30));
+    const release = await traced(page, "drag", () => P.drag(page, dev, { x: dev.x + 90, y: dev.y + 50 }, 30));
     await page.waitForTimeout(600);
     results.dragAll = await P.stop(page);
+    results.dragRelease = release;
   }
   await page.waitForTimeout(300);
   results.undo = await traced(page, "undo", () => P.keyToFrame(page, "Control+z"));
   await page.waitForTimeout(300);
   results.redo = await P.keyToFrame(page, "Control+Shift+z");
   await page.waitForTimeout(300);
-  results.nextSheet = await P.keyToFrame(page, "Control+PageDown");
   results.errors = errors.slice(0, 5);
   await browser.close();
 }
@@ -116,9 +116,33 @@ async function phone() {
   await browser.close();
 }
 
-await desk();
-await demoPdf();
-await phone();
+// The machine is shared and paints in software: each case runs RUNS times
+// and the table keeps the median of every number.
+const RUNS = Number(process.env.RUNS ?? 3);
+const runs = [];
+for (let i = 0; i < RUNS; i++) {
+  for (const key of Object.keys(results)) delete results[key];
+  await desk();
+  await demoPdf();
+  await phone();
+  runs.push(structuredClone(results));
+}
+const median = (values) => {
+  const sorted = values.filter((v) => typeof v === "number").sort((a, b) => a - b);
+  return sorted.length ? sorted[Math.floor(sorted.length / 2)] : null;
+};
+const merged = {};
+for (const key of Object.keys(runs[0])) {
+  const first = runs[0][key];
+  if (first && typeof first === "object" && !Array.isArray(first)) {
+    merged[key] = Object.fromEntries(Object.keys(first).map((k) => [k, median(runs.map((r) => r[key]?.[k]))]));
+  } else if (typeof first === "number") {
+    merged[key] = median(runs.map((r) => r[key]));
+  } else {
+    merged[key] = first;
+  }
+}
+Object.assign(results, merged, { runs: RUNS });
 const row = { label, at: new Date().toISOString(), ...results };
 console.log(JSON.stringify(row, null, 1));
 if (out) writeFileSync(out, JSON.stringify(row, null, 1));

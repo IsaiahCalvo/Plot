@@ -326,7 +326,8 @@ const EDIT_VERB_LABEL: Record<Extract<PlotAction, { type: "editVerb" }>["edit"][
 /** A plain-English name for the step, or `null` when it is not a step at all. */
 export function historyLabel(action: PlotAction): string | null {
   if (action.type === "editVerb") {
-    return EDIT_VERB_LABEL[action.edit.verb];
+    // Ctrl+D pastes a copy of the pick beside it; History calls it what he did.
+    return action.edit.verb === "paste" && action.edit.duplicate ? "Duplicate" : EDIT_VERB_LABEL[action.edit.verb];
   }
   const known = LABELS[action.type];
   if (known !== undefined) {

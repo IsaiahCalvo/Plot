@@ -324,6 +324,14 @@ export function bindStencil(input: {
         onCreateUnplaced: input.onCreateUnplaced,
       });
     });
+    // Enter or Space on a focused tile arms it, as a click does (critique 5,
+    // finding 6). A pointer arms on its own release; its click has a detail.
+    button.addEventListener("click", (event) => {
+      const blockId = button.dataset.blockId;
+      if (blockId && event.detail === 0) {
+        input.onPickBlock(input.pendingBlockId === blockId ? null : blockId);
+      }
+    });
     button.addEventListener("pointerdown", (event) => {
       const blockId = button.dataset.blockId;
       if (!blockId || event.button !== 0) {

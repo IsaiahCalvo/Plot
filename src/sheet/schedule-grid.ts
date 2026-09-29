@@ -168,14 +168,30 @@ function showPickedType(td: HTMLTableCellElement, source: readonly jspreadsheet.
   }, 0);
 }
 
+let ruler: CanvasRenderingContext2D | null = null;
+
+/**
+ * Type and Door take the width of their longest value, up to 190 px, so
+ * "Card reader (CR)" and "Reception door" read whole while Description has
+ * room to give (critique 5, finding 8). The rest keep their set widths.
+ */
+function fitWidth(view: GridView, column: GridView["columns"][number], index: number): number {
+  if (column.key !== "type" && column.key !== "door") return column.width;
+  ruler ??= window.document.createElement("canvas").getContext("2d");
+  if (!ruler) return column.width;
+  ruler.font = `400 12px ${getComputedStyle(window.document.body).fontFamily || "sans-serif"}`;
+  const longest = Math.max(ruler.measureText(column.title).width + 28, ...view.cells.map((row) => ruler!.measureText(row[index] ?? "").width + 20));
+  return Math.round(Math.min(190, Math.max(column.width, longest)));
+}
+
 function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: GridView; handlers: GridHandlers }): Live {
   const host = window.document.createElement("div");
   host.className = "sc-grid";
   host.dataset.scheduleGrid = input.kind;
   const source = typeSource(input.document, input.kind);
-  const columns: jspreadsheet.Column[] = input.view.columns.map((column) => ({
+  const columns: jspreadsheet.Column[] = input.view.columns.map((column, index) => ({
     title: column.title,
-    width: column.width,
+    width: fitWidth(input.view, column, index),
     readOnly: column.readOnly,
     align: "left",
     type: column.key === "type" && source.length > 0 ? "dropdown" : "text",

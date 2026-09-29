@@ -112,7 +112,8 @@ function stepIn(long: boolean): number {
 }
 
 function onKey(event: KeyboardEvent): void {
-  lastInput = "key";
+  // Only a key that arms or moves counts; Shift for a 15° step does not bring the cursor.
+  if (event.key === "Enter" || event.key === " " || event.key.startsWith("Arrow")) lastInput = "key";
   if (!host?.pending() || event.ctrlKey || event.metaKey || event.altKey || isTextEntryTarget(event.target)) return;
   const from = event.target instanceof Element ? event.target : null;
   if (from?.closest("[data-stencil], .dialog, .popover, .canvas-menu, .command-line, .schedule-dock, .props-panel")) return;

@@ -130,7 +130,15 @@ export async function drag(page, a, b, steps = 30) {
     await page.mouse.move(a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps);
     await page.waitForTimeout(16);
   }
+  // The release writes the move: time it from pointerup to two frames later.
+  await page.evaluate(() => {
+    window.__up0 = 0;
+    window.addEventListener("pointerup", () => (window.__up0 = performance.now()), { capture: true, once: true });
+  });
   await page.mouse.up();
+  return page.evaluate(
+    () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(Math.round(performance.now() - window.__up0))))),
+  );
 }
 
 export async function pinch(c, cx, cy, d0, d1, steps = 12) {

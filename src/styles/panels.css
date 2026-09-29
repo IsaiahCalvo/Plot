@@ -642,6 +642,20 @@ span.cat-fold {
   text-overflow: ellipsis;
 }
 
+/* In the side-by-side flow the IP badge sits on its tile's corner, so the
+   heading keeps the column's whole width: "Cameras", not "Camer…" (critique 5). */
+[data-stencil] .cat-flow .cat {
+  position: relative;
+}
+
+[data-stencil] .cat-flow .cat-head .ip-badge {
+  position: absolute;
+  top: calc(var(--h-control) + var(--sp-1));
+  right: var(--sp-1);
+  z-index: 1;
+  pointer-events: none;
+}
+
 [data-stencil] .cat-flow .tiles {
   display: block;
   padding: 0;
@@ -1019,7 +1033,8 @@ span.cat-fold {
   position: absolute;
   top: calc(100% + 5px);
   right: 0;
-  z-index: 2;
+  /* Over the grid's sticky header (jspreadsheet stacks it at 20 to 40). */
+  z-index: 50;
   display: flex;
   flex-direction: column;
   gap: var(--sp-05);

@@ -1,5 +1,6 @@
 import type { PlotDocument } from "../document/model.ts";
 import { findInProject, type FindHit } from "./find-search.ts";
+import { drawingNumber } from "../document/sheet.ts";
 
 /**
  * The Find box. Ctrl+F on the desk, the Find button in a Schedule card, and
@@ -29,12 +30,12 @@ function hitHtml(hit: FindHit, index: number): string {
   const on = index === active;
   if (hit.kind === "note") {
     return `<li role="option" id="find-hit-${index}" class="find-hit" aria-selected="${on}" data-find-hit="${index}">
-      <span class="find-tag num">Note ${hit.number}</span><span class="find-where num">${escapeHtml(hit.sheetId)}</span>
+      <span class="find-tag num">Note ${hit.number}</span><span class="find-where num">${escapeHtml(drawingNumber(hit.sheetId))}</span>
       <span class="find-line">${escapeHtml(hit.text || "Empty note")}</span></li>`;
   }
   const line = hit.value ? `${hit.field === "Description" ? "" : `${hit.field} `}${hit.value}` : "No description";
   return `<li role="option" id="find-hit-${index}" class="find-hit" aria-selected="${on}" data-find-hit="${index}">
-    <span class="find-tag num">${escapeHtml(hit.tag)}</span><span class="find-where num">${escapeHtml(hit.sheet)}</span>
+    <span class="find-tag num">${escapeHtml(hit.tag)}</span><span class="find-where num">${escapeHtml(hit.sheet === "Unplaced" ? hit.sheet : drawingNumber(hit.sheet))}</span>
     <span class="find-line">${escapeHtml(line)}</span></li>`;
 }
 
