@@ -3,6 +3,7 @@ import { bindModalTraps } from "./shell/modal-trap.ts";
 import { placeFlyouts } from "./shell/flyouts.ts";
 import { keyText, matchesShortcut } from "./shell/keymap.ts";
 import { installReadOnlyFields } from "./shell/read-only.ts";
+import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
 import { findNotesSpot } from "./sheet/notes-spot.ts";
 import { isLayerHidden, isLayerLocked } from "./document/layers.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
@@ -705,7 +706,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   // the arrows keep working.
   const active = document.activeElement;
   if (!active || active === document.body || !(isTextEntryTarget(active) || active.closest(".dialog, .popover, .schedule-dock, .command-line, [data-desk]"))) {
-    app.querySelector<HTMLElement>("[data-desk]")?.focus({ preventScroll: true });
+    focusDeskForKeys(app.querySelector<HTMLElement>("[data-desk]"));
   }
   return true;
 }
@@ -4699,5 +4700,6 @@ installDockFit();
 bindScrollAreas();
 bindModalTraps();
 installReadOnlyFields();
+installTabStart();
 installManage();
 void boot();

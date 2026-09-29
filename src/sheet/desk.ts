@@ -87,6 +87,7 @@ import { createDoubleTapTracker, DOUBLE_TAP_TOUCH_SLOP_PX } from "./double-tap.t
 export { underlayPaintKey } from "./underlay-paint-key.ts";
 export { stashUnderlayGraphic } from "./desk-underlay.ts";
 import { syncUnderlayDisplay } from "./desk-underlay.ts";
+import { focusDeskForKeys } from "../shell/tab-start.ts";
 
 export type DeskCamera = {
   zoom: number;
@@ -1924,7 +1925,7 @@ export function bindDesk(input: {
   // The Layers list is a paint slot; a patch that swaps it binds its rows again.
   onSlotPatched("layers-list", (root) => bindLayersPanel({ ...layersInput, root }));
 
-  desk.focus({ preventScroll: true });
+  focusDeskForKeys(desk);
 }
 
 type PinchPoints = ReadonlyMap<number, { x: number; y: number }>;
