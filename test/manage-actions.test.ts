@@ -105,6 +105,26 @@ describe("completeness: a schedule row deletes its Device", () => {
   });
 });
 
+describe("completeness: a Schedule column hides and comes back", () => {
+  it("keeps Tag, remembers per Schedule, and shows all again", async () => {
+    const { headerMenuItems, hiddenColumns, setColumnHidden, showAllColumns } = await import("../src/sheet/schedule-columns.ts");
+    const memory = new Map<string, string>();
+    const store = { getItem: (key: string) => memory.get(key) ?? null, setItem: (key: string, value: string) => void memory.set(key, value) };
+    expect(setColumnHidden("camera", "model", true, store)).toEqual(["model"]);
+    expect(setColumnHidden("camera", "tag", true, store)).toEqual(["model"]);
+    expect(hiddenColumns("door", store)).toEqual([]);
+    const hidden: string[] = [];
+    const rows = headerMenuItems({ kind: "camera", column: { key: "location", title: "Location" }, onHide: (key) => hidden.push(key), onShowAll: () => undefined, store });
+    expect(rows.map((row) => row.title)).toEqual(["Hide Location", "Show all columns (1 hidden)"]);
+    rows[0]!.onclick?.();
+    expect(hidden).toEqual(["location"]);
+    const tag = headerMenuItems({ kind: "camera", column: { key: "tag", title: "Tag" }, onHide: () => undefined, onShowAll: () => undefined, store });
+    expect(tag[0]).toMatchObject({ disabled: true });
+    showAllColumns("camera", store);
+    expect(hiddenColumns("camera", store)).toEqual([]);
+  });
+});
+
 describe("completeness: an Unplaced Device goes onto the plan", () => {
   it("keeps its tag and lands at the Project symbol size", () => {
     const doc = run(planSheet(), { type: "createUnplacedDevice", blockId: "block-c", buildingFloor: 1 });

@@ -2,6 +2,7 @@ import type { PlotAction } from "../document/model.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { editDesk } from "./edit-command.ts";
+import { isPhone } from "./device-card.ts";
 import { bindManageDrags } from "./manage-drag.ts";
 
 /**
@@ -39,6 +40,8 @@ export function openManageMenu(x: number, y: number, next: MenuRow[]): void {
   closeManageMenu();
   document.querySelectorAll(".canvas-menu").forEach((node) => node.remove());
   rows = next;
+  // A finger has no Ctrl D: the phone's menu names the verbs only, as the canvas menu does.
+  const keys = !isPhone();
   const node = document.createElement("div");
   node.className = "canvas-menu by-pointer";
   node.setAttribute("role", "menu");
@@ -47,7 +50,7 @@ export function openManageMenu(x: number, y: number, next: MenuRow[]): void {
     .map((row, index) =>
       row === "rule"
         ? `<div class="menu-rule" role="separator"></div>`
-        : `<button type="button" class="menu-item" role="menuitem" data-manage-item="${index}" ${row.off ? "disabled" : ""}><span>${esc(row.label)}</span>${row.key ? `<kbd>${esc(row.key)}</kbd>` : ""}</button>`,
+        : `<button type="button" class="menu-item" role="menuitem" data-manage-item="${index}" ${row.off ? "disabled" : ""}><span>${esc(row.label)}</span>${row.key && keys ? `<kbd>${esc(row.key)}</kbd>` : ""}</button>`,
     )
     .join("");
   document.body.append(node);
@@ -197,6 +200,13 @@ function onPointerDown(event: PointerEvent): void {
 }
 
 function onClick(event: MouseEvent): void {
+  const stamp = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-for-record-set]") : null;
+  const sheet = sheetId();
+  if (stamp && sheet && !stamp.disabled && stamp.getAttribute("aria-pressed") !== "true") {
+    const value = stamp.dataset.forRecordSet === "on";
+    send({ type: "editTitleBlockField", sheetId: sheet, edit: { field: "forRecord", value } }, value ? "For Record stamped" : "For Record taken off");
+    return;
+  }
   const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-manage-item]") : null;
   if (!button) return;
   event.preventDefault();

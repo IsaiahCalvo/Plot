@@ -254,7 +254,8 @@ export function bindNotesFrame(input: {
     }
     row.addEventListener("pointerdown", (event) => {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
-        input.onSelectNote(noteId);
+        // The field's own focus picks the note. Picking it here repainted the
+        // row before the caret landed, so the first click on a note typed nowhere.
         return;
       }
       input.onSelectNote(noteId);
