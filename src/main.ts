@@ -118,7 +118,7 @@ import { planRoomsOf, roomsForBlankLocations } from "./sheet/room-labels.ts";
 import { autoRoomsFor, withAutoLocations } from "./document/auto-location.ts";
 import { derivedRooms, setDerivedRooms, withDerivedLocations, withRoomsFilled } from "./sheet/derived-rooms.ts";
 import { installSheetStrip, syncSheetStrip } from "./shell/sheet-strip.ts";
-import { installDeviceKeys, syncDeviceTabStop } from "./sheet/device-keys.ts";
+import { installDeviceKeys, keepDeviceFocus, syncDeviceTabStop } from "./sheet/device-keys.ts";
 import { installKeyPlace, provideKeyPlace, syncKeyPlace } from "./sheet/key-place.ts";
 import { importSummary, type ImportReport } from "./document/excel-import.ts";
 import { applyScheduleExcelOn } from "./document/schedule.ts";
@@ -697,6 +697,7 @@ function render(): void {
   }
   paintCounts.full += 1;
   const restorePanelFocus = keepPanelFocus();
+  const restoreDeviceFocus = keepDeviceFocus();
   clearPortaledPopovers();
   stashUnderlayGraphic(app);
   stashScheduleGrid();
@@ -710,6 +711,7 @@ function render(): void {
   placeFlyouts();
   reattachTextEditor();
   restorePanelFocus();
+  restoreDeviceFocus();
   followDerivedRooms();
   syncSheetStrip();
   syncDeviceTabStop(app);
@@ -724,6 +726,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
     return false;
   }
   const restorePanelFocus = names.includes("props") ? keepPanelFocus() : () => {};
+  const restoreDeviceFocus = keepDeviceFocus();
   // The Device layer is patched mark by mark, not swapped (sheet/device-layer.ts).
   const slotNames = names.includes("devices") && patchDeviceLayer(app) ? names.filter((name) => name !== "devices") : names;
   if (!patchSlots(app, paint.slots, slotNames)) {
@@ -741,6 +744,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   applyChromeState();
   reattachTextEditor();
   restorePanelFocus();
+  restoreDeviceFocus();
   // A patch can take the focused node with it (a picked Device's mark). The
   // desk takes the keys back, as a full paint's bind does, so Esc, Ctrl+0 and
   // the arrows keep working.

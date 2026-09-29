@@ -50,6 +50,24 @@ export function syncDeviceTabStop(root: ParentNode = document): void {
   }
 }
 
+/**
+ * A paint that rebuilds the Device layer takes the focused mark with it, and
+ * the desk would take the keys: Enter on a Device he just picked then did
+ * nothing. Call before the paint; the returned function puts the focus back on
+ * the same Device's new mark, as `keepPanelFocus` does for the panel's fields.
+ */
+export function keepDeviceFocus(): () => void {
+  const active = typeof document === "undefined" ? null : document.activeElement;
+  const id = active instanceof HTMLElement && active.matches(".device-mark[data-device-id]") ? active.dataset.deviceId : undefined;
+  if (!id) return () => {};
+  return () => {
+    const mark = document.querySelector<HTMLElement>(`[data-device-layer] .device-mark[data-device-id="${CSS.escape(id)}"]`);
+    if (!mark || mark === document.activeElement) return;
+    mark.setAttribute("tabindex", "0");
+    mark.focus({ preventScroll: true });
+  };
+}
+
 function moveTo(from: HTMLElement, to: HTMLElement): void {
   from.setAttribute("tabindex", "-1");
   to.setAttribute("tabindex", "0");
