@@ -8,18 +8,22 @@ import { drawingNumber, type Sheet } from "./sheet.ts";
  * and undo puts back every Device, Shape, note, Marker and View because the
  * history holds whole documents.
  *
- * The Drawing Number reads the Sheet's place in its Section (B01, B02, B03 in
- * the order the panel shows). After a move or a delete the Sections it touched
- * are renumbered, and every reference to a renumbered Sheet (a Device's
- * placement, the pick, the Sheet he last had open) follows it.
+ * The Drawing Number is the Sheet's permanent id (spec story 27). Sheet in Set
+ * and the issue order follow position; the Drawing Number does not. A move
+ * within a Section keeps every id, a delete leaves a gap, and a Sheet moved to
+ * another Section takes that Section's next free number. Renumbering by
+ * position happens only when he asks for it (renumberSheets, one undo step),
+ * and every reference to a renumbered Sheet (a Device's placement, the pick,
+ * the Sheet he last had open) follows it.
  */
 export type SheetDeviceFate = "unplace" | "delete";
 
 export type SheetAction =
   | { readonly type: "deleteSheet"; readonly sheetId: string; readonly devices: SheetDeviceFate }
-  | { readonly type: "moveSheet"; readonly sheetId: string; readonly section: string; readonly index: number };
+  | { readonly type: "moveSheet"; readonly sheetId: string; readonly section: string; readonly index: number }
+  | { readonly type: "renumberSheets"; readonly section: string };
 
-export const SHEET_ACTION_TYPES = ["deleteSheet", "moveSheet"] as const;
+export const SHEET_ACTION_TYPES = ["deleteSheet", "moveSheet", "renumberSheets"] as const;
 
 type SectionLike = { readonly letter: string; readonly title: string; readonly sheets: readonly Sheet[] };
 
@@ -66,8 +70,25 @@ function numberedId(letter: string, place: number): string {
 }
 
 /**
+ * The next free id in a Section: one past the highest number that Section's
+ * letter already uses. Gaps a delete left stay gaps, so a new Sheet never
+ * slides in between two he already numbered.
+ */
+export function nextFreeSheetId(sections: readonly SectionLike[], letter: string): string {
+  let top = 0;
+  for (const section of sections) {
+    for (const sheet of section.sheets) {
+      if (!sheet.id.startsWith(letter)) continue;
+      const rest = sheet.id.slice(letter.length);
+      if (/^[0-9]+$/.test(rest)) top = Math.max(top, Number(rest));
+    }
+  }
+  return numberedId(letter, top + 1);
+}
+
+/**
  * The new id of every Sheet whose Drawing Number changes when the Sections are
- * read in their current order. An id that already reads right (B01 for B1) is
+ * read in their current order (the explicit Renumber Sheets command). An id that already reads right (B01 for B1) is
  * kept, so nothing churns that did not move.
  */
 export function renumberPlan(sections: readonly SectionLike[], letters?: ReadonlySet<string>): Map<string, string> {
@@ -121,10 +142,11 @@ function renamedSheet(sheet: Sheet, id: string): Sheet {
 /** Apply a renumber plan to the whole host: Sheets, Devices, the last open Sheet. */
 export function applyRenumber<H extends SheetHost>(host: H, ids: ReadonlyMap<string, string>): H {
   if (ids.size === 0) return host;
-  const sections = host.sections.map((section) => ({
+  // A Section with no renumbered Sheet keeps its identity.
+  const sections = host.sections.map((section) => (section.sheets.some((sheet) => ids.has(sheet.id)) ? {
     ...section,
     sheets: section.sheets.map((sheet) => (ids.has(sheet.id) ? renamedSheet(sheet, ids.get(sheet.id)!) : sheet)),
-  }));
+  } : section));
   return remap({ ...host, sections }, ids) as H;
 }
 
@@ -151,8 +173,8 @@ function deleteSheet<H extends SheetHost>(host: H, sheetId: string, fate: SheetD
   }
   const sections = host.sections.map((item) => ({ ...item, sheets: item.sheets.filter((one) => !gone.has(one.id)) }));
   const lastOpenSheetId = host.lastOpenSheetId && gone.has(host.lastOpenSheetId) ? null : host.lastOpenSheetId;
-  const next = { ...host, sections, devices, lastOpenSheetId };
-  return applyRenumber(next, renumberPlan(sections, new Set([section.letter])));
+  // The gap stays: B01, B03 is right after deleting B02 (spec story 27).
+  return { ...host, sections, devices, lastOpenSheetId };
 }
 
 /**
@@ -182,7 +204,16 @@ function moveSheet<H extends SheetHost>(host: H, sheetId: string, letter: string
   });
   const order = (list: readonly SectionLike[]): string => list.find((item) => item.letter === letter)!.sheets.map((one) => one.id).join(",");
   if (from.letter === letter && order(host.sections) === order(sections)) return host;
-  return applyRenumber({ ...host, sections }, renumberPlan(sections, new Set([from.letter, letter])));
+  const moved = { ...host, sections };
+  if (from.letter === letter) return moved;
+  // Across Sections: it takes the next free number there; the old number stays a gap.
+  return applyRenumber(moved, new Map([[sheetId, nextFreeSheetId(host.sections, letter)]]));
+}
+
+/** Renumber Sheets in this Section: B01, B02, B03 by position, one undo step. */
+function renumberSheets<H extends SheetHost>(host: H, letter: string): H {
+  if (!host.sections.some((item) => item.letter === letter)) throw new SheetActionError(`Unknown Section: ${letter}`);
+  return applyRenumber(host, renumberPlan(host.sections, new Set([letter])));
 }
 
 export function applySheetAction<H extends SheetHost>(host: H, action: SheetAction): H {
@@ -191,6 +222,8 @@ export function applySheetAction<H extends SheetHost>(host: H, action: SheetActi
       return deleteSheet(host, action.sheetId, action.devices);
     case "moveSheet":
       return moveSheet(host, action.sheetId, action.section, action.index);
+    case "renumberSheets":
+      return renumberSheets(host, action.section);
   }
 }
 

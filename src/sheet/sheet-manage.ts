@@ -67,7 +67,7 @@ export function addSheetAt(letter: SectionLetter, floor: number, index?: number,
   const plain = doc.sections.find((item) => item.letter === letter)?.sheets.filter((sheet) => !isPatchingSheet(sheet)).length ?? 0;
   const at = Math.min(index ?? plain, plain);
   actions.push({ type: "moveSheet", sheetId: id, section: letter, index: at });
-  const number = drawingNumber(`${letter}${at + 1}`);
+  const number = drawingNumber(id);
   host.run(actions, `Add Sheet ${number}`, `Added ${number}`, id);
 }
 

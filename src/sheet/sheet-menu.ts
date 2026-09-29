@@ -1,6 +1,7 @@
 import { SECTION_LETTERS, type SectionLetter } from "../document/model.ts";
 import { isPatchingSheet } from "../document/patching.ts";
 import { drawingNumber, findSheet } from "../document/sheet.ts";
+import { renumberPlan } from "../document/sheet-actions.ts";
 import { openDeleteSheet } from "./sheet-delete.ts";
 import { addSheetAt, esc, icon, menuButton, moveSheetTo, nextFloor, renameSheet, sectionOfSheet, sheetHost, sheetTitle } from "./sheet-manage.ts";
 
@@ -22,6 +23,40 @@ function place(menu: HTMLElement, x: number, y: number): void {
   const top = y + box.height > window.innerHeight - 8 ? Math.max(8, window.innerHeight - box.height - 8) : y;
   menu.style.left = `${Math.round(left)}px`;
   menu.style.top = `${Math.round(top)}px`;
+}
+
+/** Show a menu at a point: Esc, arrows, and a click away close it. Returns its close. */
+export function mountMenu(menu: HTMLElement, x: number, y: number, anchor: HTMLElement | null): () => void {
+  document.body.append(menu);
+  place(menu, x, y);
+  menu.querySelector<HTMLElement>(".menu-item:not(:disabled)")?.focus({ preventScroll: true });
+  const away = (event: Event): void => {
+    if (event.target instanceof Node && menu.contains(event.target)) return;
+    done();
+  };
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      done();
+      anchor?.focus({ preventScroll: true });
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const items = [...menu.querySelectorAll<HTMLElement>(".menu-item:not(:disabled)")];
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      items[(at + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+  const done = (): void => {
+    menu.remove();
+    closeOpen = null;
+    window.removeEventListener("pointerdown", away, true);
+    window.removeEventListener("keydown", onKey, true);
+  };
+  closeOpen = done;
+  window.addEventListener("pointerdown", away, true);
+  window.addEventListener("keydown", onKey, true);
+  return done;
 }
 
 export function openSheetMenu(input: { sheetId: string; x: number; y: number; anchor: HTMLElement | null }): void {
@@ -54,35 +89,7 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
     <label class="menu-field"><span>Floor in the building</span><input data-sheet-floor type="number" min="1" step="1" inputmode="numeric" value="${sheet.buildingFloor}" ${patching ? "disabled" : ""} /></label>
     <div class="menu-rule" role="separator"></div>
     ${menuButton("delete", patching ? "Take the Patching Schedule off the Sheets…" : "Delete…", icon("trash", 14), false, "Del")}`;
-  document.body.append(menu);
-  place(menu, input.x, input.y);
-  menu.querySelector<HTMLElement>(".menu-item:not(:disabled)")?.focus({ preventScroll: true });
-  const away = (event: Event): void => {
-    if (event.target instanceof Node && menu.contains(event.target)) return;
-    done();
-  };
-  const onKey = (event: KeyboardEvent): void => {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      done();
-      input.anchor?.focus({ preventScroll: true });
-    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      const items = [...menu.querySelectorAll<HTMLElement>(".menu-item:not(:disabled)")];
-      const at = items.indexOf(document.activeElement as HTMLElement);
-      items[(at + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
-      event.preventDefault();
-      event.stopPropagation();
-    }
-  };
-  const done = (): void => {
-    menu.remove();
-    closeOpen = null;
-    window.removeEventListener("pointerdown", away, true);
-    window.removeEventListener("keydown", onKey, true);
-  };
-  closeOpen = done;
-  window.addEventListener("pointerdown", away, true);
-  window.addEventListener("keydown", onKey, true);
+  const done = mountMenu(menu, input.x, input.y, input.anchor);
   menu.querySelector<HTMLSelectElement>("[data-sheet-section]")?.addEventListener("change", (event) => {
     const letter = (event.target as HTMLSelectElement).value as SectionLetter;
     done();
@@ -114,5 +121,39 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
     if (what === "up") moveSheetTo(sheet.id, where.letter, where.index - 1);
     if (what === "down") moveSheetTo(sheet.id, where.letter, where.index + 1);
     if (what === "delete") openDeleteSheet(sheet.id);
+  });
+}
+
+/**
+ * A Section's menu, on its heading's `...` button or a right-click of the
+ * heading. Drawing Numbers are permanent, so renumbering by position is only
+ * ever this explicit command: one step, Ctrl Z takes it back.
+ */
+export function openSectionMenu(input: { letter: SectionLetter; x: number; y: number; anchor: HTMLElement | null }): void {
+  closeSheetMenu();
+  const host = sheetHost.peek();
+  const doc = host?.document();
+  const section = doc?.sections.find((item) => item.letter === input.letter);
+  if (!host || !doc || !section) return;
+  const changes = renumberPlan(doc.sections, new Set([input.letter])).size;
+  const menu = document.createElement("div");
+  menu.className = "popover sheet-menu";
+  menu.dataset.sectionMenu = input.letter;
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", `Section ${input.letter}`);
+  const why = changes === 0 ? `<p class="popover-head sm-why">The numbers already follow the order.</p>` : "";
+  menu.innerHTML = `
+    <p class="popover-head"><b class="num">${esc(input.letter)}</b> ${esc(section.title || `Section ${input.letter}`)}</p>
+    ${menuButton("add", "Add Sheet", icon("plus", 14), false)}
+    ${menuButton("renumber", "Renumber Sheets in this Section", icon("sheet", 14), changes === 0)}${why}`;
+  const done = mountMenu(menu, input.x, input.y, input.anchor);
+  menu.addEventListener("click", (event) => {
+    const item = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-sheet-item]") : null;
+    if (!item) return;
+    done();
+    if (item.dataset.sheetItem === "add") addSheetAt(input.letter, nextFloor(doc, input.letter));
+    if (item.dataset.sheetItem === "renumber") {
+      host.run([{ type: "renumberSheets", section: input.letter }], `Renumber Sheets in ${input.letter}`, `Renumbered Section ${input.letter} by position`);
+    }
   });
 }
