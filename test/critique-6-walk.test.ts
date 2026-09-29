@@ -140,6 +140,13 @@ describe("the sixth review's fixes, in the browser", () => {
     await page.keyboard.press("Control+Shift+z");
     await expect.poll(() => existsSync(path.join(folder, "New Name.plt")), { timeout: 10_000 }).toBe(true);
     expect(existsSync(path.join(folder, "Old Name.plt"))).toBe(false);
+    // Undo then redo with no pause: the redo waits for the undo's rename, so the file ends under the new name.
+    await page.keyboard.press("Control+z");
+    await page.keyboard.press("Control+Shift+z");
+    await expect.poll(() => existsSync(path.join(folder, "New Name.plt")) && !existsSync(path.join(folder, "Old Name.plt")), { timeout: 10_000 }).toBe(true);
+    await page.waitForTimeout(500);
+    expect(existsSync(path.join(folder, "New Name.plt"))).toBe(true);
+    expect(existsSync(path.join(folder, "Old Name.plt"))).toBe(false);
     await page.close();
   }, 60_000);
 

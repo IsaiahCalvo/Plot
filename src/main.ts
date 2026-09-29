@@ -1448,15 +1448,24 @@ async function persistOpen(okPrefix: string): Promise<PlotResponse | null> {
  * the name (a copy, a hand-named file) is left where it is.
  */
 async function persistStep(before: PlotDocument | null, okPrefix: string): Promise<void> {
+  // Queued behind any save or rename in flight, so a quick redo after an undo
+  // reads the file name the undo left, not the one it was moving away from.
+  const run = persistChain.then(() => writeStep(before, okPrefix));
+  persistChain = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+async function writeStep(before: PlotDocument | null, okPrefix: string): Promise<void> {
   const now = state.document;
   const path = state.openPath;
   const followed = before && path ? fileNameFromRelativePath(path).toLowerCase() === `${before.project.name.trim()}.plt`.toLowerCase() : false;
   if (!now || !path || !before || !followed || before.project.name === now.project.name) {
-    await persistOpen(okPrefix);
+    await writeOpen(okPrefix);
     return;
   }
-  // A rename carries the revision it was built on: let any save in flight land first.
-  await persistChain;
   try {
     const saved = await guardedRename({ path, name: now.project.name, document: withLastOpenSheet(now) });
     if (!saved?.document) {
@@ -1474,7 +1483,7 @@ async function persistStep(before: PlotDocument | null, okPrefix: string): Promi
   } catch (error) {
     // The old name is taken by another job now: keep this file, save the step.
     setStatus(`${error instanceof Error ? error.message : "Could not rename the file"} The file keeps its name.`, "error");
-    await persistOpen(okPrefix);
+    await writeOpen(okPrefix);
   }
 }
 
