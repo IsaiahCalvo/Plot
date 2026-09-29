@@ -49,3 +49,21 @@ export function withDerivedLocations(document: PlotDocument): PlotDocument {
   viewCache = { document, serial, out };
   return out;
 }
+
+/**
+ * The document as it prints: each blank Location filled with the room the
+ * plan shows for it (round 7 review: the grid showed "Library 103" and the
+ * issued Patching Schedule printed "B01"). A copy for the PDF; never saved.
+ */
+export function withRoomsFilled<D extends Pick<PlotDocument, "devices">>(document: D, found: readonly { deviceId: string; room: string }[]): D {
+  if (found.length === 0) return document;
+  const room = new Map(found.map((item) => [item.deviceId, item.room]));
+  let changed = false;
+  const devices = document.devices.map((device) => {
+    const name = room.get(device.id);
+    if (!name || deviceField(device, "location")) return device;
+    changed = true;
+    return { ...device, fields: { ...device.fields, location: name } };
+  });
+  return changed ? { ...document, devices } : document;
+}

@@ -34,6 +34,9 @@ export function inkCrossings(mask: InkMask, x0: number, y0: number, x1: number, 
   const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
   let runs = 0;
   let inInk = false;
+  // A Device drawn on a wall starts in that wall's ink: that run is where it
+  // sits, not a wall between it and a label (round 7 review).
+  let leaving = true;
   for (let i = 0; i <= steps; i += 1) {
     const x = Math.round(x0 + ((x1 - x0) * i) / steps);
     const y = Math.round(y0 + ((y1 - y0) * i) / steps);
@@ -42,6 +45,11 @@ export function inkCrossings(mask: InkMask, x0: number, y0: number, x1: number, 
       continue;
     }
     const ink = mask.dark[y * mask.width + x] === 1;
+    if (leaving && ink) {
+      inInk = true;
+      continue;
+    }
+    leaving = false;
     if (ink && !inInk) runs += 1;
     inInk = ink;
   }
@@ -52,8 +60,8 @@ export type SightLabel = { readonly text: string; readonly xIn: number; readonly
 
 /**
  * The label to name the room at (x, y): among labels within `reach`, the one
- * with the fewest plan lines in the way, then the nearest. No label in reach
- * is an empty answer, never a guess from across the building.
+ * with no plan line in the way, then the nearest. No such label in reach is
+ * an empty answer, never a guess from across the building or a wall.
  */
 export function roomInSight<L extends SightLabel>(labels: readonly L[], x: number, y: number, reach: number, linesBetween: (label: L) => number): L | null {
   let best: { label: L; lines: number; d: number } | null = null;
@@ -65,5 +73,7 @@ export function roomInSight<L extends SightLabel>(labels: readonly L[], x: numbe
       best = { label, lines, d };
     }
   }
-  return best?.label ?? null;
+  // A label behind a wall is the room next door: the corridor camera read
+  // "Kitchen 107" (round 7 review). Blank is honest; a wrong room prints.
+  return best && best.lines === 0 ? best.label : null;
 }
