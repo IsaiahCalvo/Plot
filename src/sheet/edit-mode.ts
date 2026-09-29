@@ -88,6 +88,9 @@ export function titleBlockDimHtml(paperWIn: number, paperHIn: number): string {
     </svg>`;
 }
 
+/** The Escape that Done sends: it leaves the mode in one press (round 7 review). */
+export const LEAVE_MODE_CODE = "PlotLeaveMode";
+
 /**
  * Done leaves the mode by the same door as Escape. Title block goes through
  * its own exit so the field he is in commits first. One delegated listener,
@@ -103,7 +106,8 @@ function onDone(event: MouseEvent): void {
   if (focus === "titleBlock") {
     leaveTitleBlockMode();
   } else {
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    // Done means leave, even with a pick or a tool still up (`main.ts` reads the code).
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: LEAVE_MODE_CODE, bubbles: true, cancelable: true }));
   }
 }
 

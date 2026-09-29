@@ -110,7 +110,7 @@ import { installPatchingJump, revealDevice } from "./sheet/schedule-link.ts";
 import { linkScheduleRow } from "./sheet/schedule-grid.ts";
 import { zoomToSelection } from "./sheet/edit-clipboard.ts";
 import { roomsForBlankLocations } from "./sheet/room-labels.ts";
-import { derivedRooms, setDerivedRooms, withDerivedLocations } from "./sheet/derived-rooms.ts";
+import { derivedRooms, setDerivedRooms, withDerivedLocations, withRoomsFilled } from "./sheet/derived-rooms.ts";
 import { installSheetStrip, syncSheetStrip } from "./shell/sheet-strip.ts";
 import { installDeviceKeys, syncDeviceTabStop } from "./sheet/device-keys.ts";
 import { installKeyPlace, provideKeyPlace, syncKeyPlace } from "./sheet/key-place.ts";
@@ -131,6 +131,7 @@ import { bindMinimap } from "./sheet/minimap.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
 import { installDockFit } from "./shell/dock-fit.ts";
 import { installSheetManage } from "./sheet/sheet-bind.ts";
+import { LEAVE_MODE_CODE } from "./sheet/edit-mode.ts";
 import { sheetHost } from "./sheet/sheet-manage.ts";
 import { sheetIdAfter } from "./document/sheet-actions.ts";
 import { bindHistoryPanel, historyJump } from "./sheet/history-panel.ts";
@@ -1111,12 +1112,12 @@ function bind(): void {
         }
       },
       onReleaseTool: () => {
-        if (state.tool !== "select") {
-          state.tool = "select";
-          resetDrawSession();
-          setStatus("Select");
-          render();
-        }
+        if (state.tool === "select") return false;
+        state.tool = "select";
+        resetDrawSession();
+        setStatus("Select");
+        render();
+        return true;
       },
       onTool: (tool) => {
         armDeskTool(tool);
@@ -1560,7 +1561,10 @@ async function confirmPrint(): Promise<void> {
       document: state.document,
       action: { type: "issueSet", scope },
     });
-    const bytes = await renderIssuePdf(state.document, scope);
+    // The paper says what the Schedule shows: a blank Location prints the room
+    // the plan names, not the Sheet number (round 7 review).
+    const printed = withRoomsFilled(state.document, await roomsForBlankLocations(state.document).catch(() => []));
+    const bytes = await renderIssuePdf(printed, scope);
     const inspection = inspectIssuePdf(bytes);
     const fileName = issueFileName(state.document.project.name);
     downloadBytes(bytes, fileName, "application/pdf");
@@ -1572,7 +1576,7 @@ async function confirmPrint(): Promise<void> {
           body: JSON.stringify({
             jobFolder: state.jobFolder,
             fileName: fileNameFromRelativePath(state.openPath).replace(/\.plt$/i, ".pdf"),
-            document: state.document,
+            document: printed,
             scope,
           }),
         });
@@ -2084,8 +2088,8 @@ async function showPatchingSheet(): Promise<void> {
     const where = "in Section D, Schedules. They print with the set.";
     const message =
       added.length === 0
-        ? `Patching Sheet${after.length === 1 ? "" : "s"} ${after.join(", ")} updated`
-        : `Added Sheet${added.length === 1 ? "" : "s"} ${added.join(", ")} ${added.length === 1 ? where.replace("They print", "It prints") : where}`;
+        ? `Patching Sheet${after.length === 1 ? "" : "s"} ${after.map(drawingNumber).join(", ")} updated`
+        : `Added Sheet${added.length === 1 ? "" : "s"} ${added.map(drawingNumber).join(", ")} ${added.length === 1 ? where.replace("They print", "It prints") : where}`;
     setStatus(message, "ok", after[0] ?? null);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not open that Patching Schedule Sheet", "error");
@@ -3953,6 +3957,30 @@ function bindGlobalKeys(): void {
       void closeSchedule();
       return;
     }
+    // One Esc, one step back (round 7 review): placing or a tool stops first and
+    // the Viewport keeps its zoom; the next Esc leaves the Viewport.
+    if (event.key === "Escape" && event.code !== LEAVE_MODE_CODE && state.pendingBlockId) {
+      event.preventDefault();
+      state.pendingBlockId = null;
+      setStatus("Stopped placing");
+      render();
+      return;
+    }
+    if (event.key === "Escape" && event.code !== LEAVE_MODE_CODE && state.tool !== "select") {
+      event.preventDefault();
+      resetDrawSession();
+      state.tool = "select";
+      setStatus("Select");
+      render();
+      return;
+    }
+    // A pick is let go before the mode is: Esc in the Viewport with a Device
+    // picked keeps the zoom, as Rayon and AutoCAD clear the pick first.
+    if (event.key === "Escape" && event.code !== LEAVE_MODE_CODE && state.document && state.document.selection.kind !== "none" && state.focus === "viewport") {
+      event.preventDefault();
+      void selectItems([]);
+      return;
+    }
     // Leave viewport / title block even when the HUD stole keyboard focus from the desk
     // (phone-width clicks on Draw / More / sheet tools). Desk-local Escape alone is not enough.
     if (event.key === "Escape" && state.liveViewId) {
@@ -3965,24 +3993,10 @@ function bindGlobalKeys(): void {
     if (event.key === "Escape" && (state.focus === "viewport" || state.focus === "titleBlock")) {
       event.preventDefault();
       resetDrawSession();
+      state.pendingBlockId = null;
       state.focus = "sheet";
       state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
       setStatus("Sheet");
-      render();
-      return;
-    }
-    if (event.key === "Escape" && state.pendingBlockId) {
-      event.preventDefault();
-      state.pendingBlockId = null;
-      setStatus("Stopped placing");
-      render();
-      return;
-    }
-    if (event.key === "Escape" && state.tool !== "select") {
-      event.preventDefault();
-      resetDrawSession();
-      state.tool = "select";
-      setStatus("Select");
       render();
       return;
     }
@@ -4172,10 +4186,14 @@ async function createAndSave(): Promise<void> {
     await refreshJobs();
     await refreshAllPlots({ quiet: true });
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Create failed", "error");
+    const message = error instanceof Error ? error.message : "Create failed";
+    // A taken name is said under the field that caused it, not only in a toast.
+    if (/already exists/.test(message)) state.nameError = message;
+    setStatus(message, "error");
   } finally {
     state.busy = false;
     render();
+    if (state.nameError) document.querySelector<HTMLInputElement>("#project-name")?.focus();
   }
 }
 

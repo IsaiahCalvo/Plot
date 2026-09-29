@@ -865,7 +865,8 @@ export function bindDrawGestures(input: {
   stroke?: StrokeStyle;
   overlay?: SVGSVGElement | null;
   onDraw?: (commit: DrawCommit) => void;
-  onReleaseTool?: () => void;
+  /** True when a tool was released, so this Esc is spent and the mode stays (round 7 review). */
+  onReleaseTool?: () => boolean | void;
 }): () => void {
   const tool = input.tool;
   if (!isDrawTool(tool) || !isDragOutTool(tool)) {
@@ -954,7 +955,11 @@ export function bindDrawGestures(input: {
       abandon();
       return;
     }
-    input.onReleaseTool?.();
+    // One Esc, one step back: releasing the tool keeps the Viewport and its zoom.
+    if (input.onReleaseTool?.() === true) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
   };
 
   // A second finger turns the gesture into a pinch: whatever this one started
