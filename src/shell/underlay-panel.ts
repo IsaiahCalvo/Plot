@@ -6,6 +6,8 @@ import { MIN_UNDERLAY_OPACITY, clampUnderlayOpacity, underlayDisplayOf, type Und
 import { panelAction, ppKit } from "./selection-panel.ts";
 import { pageScaleOf } from "../document/scale.ts";
 import { printedScaleLabel } from "../document/printed-scale.ts";
+import { isLayerLocked } from "../document/layers.ts";
+import { icon } from "./icons.ts";
 
 /**
  * The right panel's Underlay section (nothing picked) and the Background row on
@@ -46,10 +48,23 @@ export function underlaySectionHtml(sheet: Sheet): string {
     ${ppKit.row("Display", `<div class="seg pp-seg" role="group" aria-label="Underlay display">${tones}</div>`)}
     ${ppKit.row("Opacity", slider)}
     ${planScaleNote(sheet)}
-    ${ppKit.row("Position", `<button type="button" class="p-btn" data-move-plan title="Slide the plan in its frame; Devices and Shapes go with it" ${off}>Move plan</button>`)}
+    ${ppKit.row("Position", `<button type="button" class="p-btn" data-move-plan title="Slide the plan in its frame; everything on an unlocked Layer goes with it" ${off}>Move plan</button>`)}
+    ${ppKit.row("Lock", planLockButton(sheet, off))}
     ${ppKit.row("Plan", `<div class="pp-inline-actions"><button type="button" class="pp-btn pp-btn-inline" data-underlay-replace title="Choose another PDF or image for this Viewport" ${off}>Replace…</button><button type="button" class="pp-btn pp-btn-inline" data-underlay-remove title="Take the floor plan off this Sheet; your work stays" ${off}>Remove</button></div>`)}`;
   installUnderlayPanelListeners();
   return ppKit.section("underlay", "Underlay", rows);
+}
+
+/**
+ * Lock plan: the Underlay's own Layer lock on this Sheet, the same one the
+ * Layers panel shows. Locked, the PDF holds still and cannot be picked or
+ * moved; Move plan then slides only the work over it.
+ */
+function planLockButton(sheet: Sheet, off: string): string {
+  const underlay = sheet.viewport.underlay;
+  const locked = Boolean(underlay && isLayerLocked(sheet.layerStates, underlay.layerId));
+  const tip = locked ? "Let the plan move again" : "Hold the PDF still; Move plan then moves only your work";
+  return `<button type="button" class="p-btn is-ghost ${locked ? "is-on" : ""}" data-plan-lock aria-pressed="${locked}" title="${tip}" ${off}>${icon(locked ? "lock" : "unlock", 14)}<span>${locked ? "Unlock plan" : "Lock plan"}</span></button>`;
 }
 
 /**

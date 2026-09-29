@@ -222,6 +222,64 @@ function safeUnion(polys: readonly Polygon[]): MultiPolygon {
   }
 }
 
+/**
+ * A Zone divider as the thin solid Zone detection sees: half this wide each
+ * side, and reaching this far past each end, so a divider clicked on a wall's
+ * face (or a hair short of it) still closes against the wall.
+ */
+export const DIVIDER_HALF_IN = 0.002;
+export const DIVIDER_REACH_IN = 0.03;
+
+export type DividerInput = { readonly a: Point; readonly b: Point };
+
+export function dividerStrip(divider: DividerInput): Point[] {
+  const d = unit(divider.a, divider.b);
+  const n = { xIn: -d.yIn, yIn: d.xIn };
+  const a = along(divider.a, d, -DIVIDER_REACH_IN);
+  const b = along(divider.b, d, DIVIDER_REACH_IN);
+  return [along(a, n, DIVIDER_HALF_IN), along(b, n, DIVIDER_HALF_IN), along(b, n, -DIVIDER_HALF_IN), along(a, n, -DIVIDER_HALF_IN)];
+}
+
+/**
+ * The closed rooms Zone detection finds: the holes left by the Walls and the
+ * Zone dividers together. A divider bounds a room exactly as a Wall's face
+ * does, but it is not merged into the painted walls (`wallOutline`).
+ */
+export function zoneRooms(walls: readonly WallInput[], dividers: readonly DividerInput[]): Point[][] {
+  if (dividers.length === 0) {
+    return wallOutline(walls).rooms.map((ring) => [...ring]);
+  }
+  const { pieces, hubs } = walls.length > 0 ? wallPieces(walls) : { pieces: new Map<string, Point[]>(), hubs: [] };
+  const rings = [...pieces.values(), ...hubs, ...dividers.filter((d) => distance(d.a, d.b) >= MIN_SEGMENT_IN).map(dividerStrip)];
+  const polys: Polygon[] = rings.filter((ring) => ring.length >= 3).map((ring) => [toRing(ring)]);
+  return safeUnion(polys).flatMap((poly) => poly.slice(1).map(fromRing));
+}
+
+/** A closed ring cut apart by a divider: the pieces, largest first. Fewer than two means it did not cross. */
+export function splitRing(ring: readonly Point[], divider: DividerInput): Point[][] {
+  if (ring.length < 3 || distance(divider.a, divider.b) < MIN_SEGMENT_IN) return [[...ring]];
+  let out: MultiPolygon;
+  try {
+    out = polygonClipping.difference([toRing(ring)], [toRing(dividerStrip(divider))]);
+  } catch {
+    return [[...ring]];
+  }
+  const whole = Math.abs(signedArea(ring));
+  const pieces = out
+    .map((poly) => fromRing(poly[0]!))
+    .filter((piece) => piece.length >= 3 && Math.abs(signedArea(piece)) > Math.max(1e-4, whole * 0.002));
+  return pieces.sort((l, r) => Math.abs(signedArea(r)) - Math.abs(signedArea(l)));
+}
+
+function signedArea(ring: readonly Point[]): number {
+  let sum = 0;
+  ring.forEach((p, i) => {
+    const q = ring[(i + 1) % ring.length]!;
+    sum += p.xIn * q.yIn - q.xIn * p.yIn;
+  });
+  return sum / 2;
+}
+
 /** Every wall on a Sheet as merged, holed outlines, plus the closed rooms they make. */
 export function wallOutline(walls: readonly WallInput[]): WallOutline {
   if (walls.length === 0) {

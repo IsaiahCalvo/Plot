@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, encodeUnderlayBytes, type PlotAction, type PlotDocument } from "../src/document/index.ts";
 import { createHistory, historyLabel } from "../src/document/history.ts";
+import { boxInside, frameOf, markerBox } from "../src/document/frame-hold.ts";
 import { makePng } from "./underlay-fixtures.ts";
 
 function run(document: PlotDocument, ...actions: PlotAction[]): PlotDocument {
@@ -62,7 +63,7 @@ describe("completeness: things come back off a Sheet in one undo step", () => {
 });
 
 describe("completeness: Markers move and duplicate", () => {
-  it("moves one Marker by a delta, clamped to the Viewport", () => {
+  it("moves one Marker by a delta, held whole inside the Viewport", () => {
     let doc = run(planSheet(), { type: "addNotes", sheetId: "B1" });
     const noteId = sheet(doc).notes!.notes[0]!.id;
     doc = run(doc, { type: "addMarker", sheetId: "B1", noteId, xIn: 3, yIn: 3, puff: true });
@@ -70,7 +71,9 @@ describe("completeness: Markers move and duplicate", () => {
     const moved = run(doc, { type: "moveMarker", sheetId: "B1", markerId, dxIn: 1.5, dyIn: -0.5 });
     expect(sheet(moved).markers[0]).toMatchObject({ xIn: 4.5, yIn: 2.5, puff: true, noteId });
     const far = run(doc, { type: "moveMarker", sheetId: "B1", markerId, dxIn: -99, dyIn: -99 });
-    expect(sheet(far).markers[0]).toMatchObject({ xIn: 0, yIn: 0 });
+    // The whole triangle stays inside the frame's clip, not only its point.
+    expect(boxInside(markerBox(sheet(far).markers[0]!), frameOf(sheet(far)))).toBe(true);
+    expect(sheet(far).markers[0]!.xIn).toBeGreaterThan(0.2);
     const copied = run(doc, { type: "duplicateMarker", sheetId: "B1", markerId, dxIn: 0.25, dyIn: 0.25, id: "copy" });
     expect(sheet(copied).markers).toHaveLength(2);
     expect(sheet(copied).markers[1]).toMatchObject({ id: "copy", noteId, puff: true, xIn: 3.25, yIn: 3.25 });

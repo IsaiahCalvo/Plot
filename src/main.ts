@@ -8,6 +8,8 @@ import { isLayerHidden, isLayerLocked } from "./document/layers.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
 import type { PickTransform } from "./sheet/desk-tools.ts";
 import { selectionSheetId } from "./document/select.ts";
+import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
+import { frameOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
 import { jsonBody } from "./document/save-body.ts";
 import { blocksEdits, configureSaveGuard, guardedRename, guardedSave, opened as guardOpened, reportOpenError } from "./shell/save-guard.ts";
 import {
@@ -292,6 +294,20 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
   if (fieldSession?.key !== key) {
     closeFieldSession();
   }
+  // Shapes and Devices go as two writes; hold the pick as one first, so a
+  // mixed pick stops at the frame's edge together (frame-hold.ts).
+  const boxes = [
+    ...sheet.shapes.filter((shape) => shapeIds.includes(shape.id)).map(shapePaintBox),
+    ...state.document.devices.filter((device) => deviceIds.includes(device.id)).flatMap((device) => placedDeviceBox(device) ?? []),
+  ];
+  const hold = holdDelta(boxes, dxIn, dyIn, frameOf(sheet));
+  if (hold.held && Math.hypot(hold.dxIn, hold.dyIn) < 1e-6) {
+    setStatus(HELD_WORDS);
+    render();
+    return;
+  }
+  dxIn = hold.dxIn;
+  dyIn = hold.dyIn;
   try {
     if (shapeIds.length > 0) {
       state.document = applyTracked({ document: state.document, action: { type: "moveShapes", sheetId: sheet.id, shapeIds, dxIn, dyIn }, policy: "skip", fieldSession: key });
@@ -299,6 +315,7 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
     if (deviceIds.length > 0) {
       state.document = applyTracked({ document: state.document, action: { type: "moveDevices", sheetId: sheet.id, deviceIds, dxIn, dyIn }, policy: "skip", fieldSession: key });
     }
+    if (hold.held) sayHeld();
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not nudge that", "error");
   }
@@ -463,7 +480,9 @@ function applyTracked(input: {
   if (fieldSession && input.fieldSession !== fieldSession.key) {
     closeFieldSession();
   }
+  takeFrameHold();
   const next = applyAction({ document: input.document, action: input.action, now: input.now });
+  if (takeFrameHold() + Number(takeDragHeld()) > 0) sayHeld();
   const plain = input.label ?? historyLabel(input.action);
   const label = plain === null || input.label ? plain : nameTheStep(plain, input.action, input.document, next);
   history.checkpoint({
@@ -528,7 +547,25 @@ function statusCopy(message: string, kind: "ok" | "error"): string {
 /** A toast's one button other than "Go to", and what it does. */
 let toastAction: { label: string; run: () => void } | null = null;
 
+/**
+ * A move the frame held at its edge says so, quietly, with whatever the edit
+ * itself says (frame-keep.ts): "Moved · held inside the Viewport".
+ */
+const HELD_WORDS = "Held inside the Viewport";
+let heldNote = false;
+
+function sayHeld(): void {
+  heldNote = true;
+  setStatus(HELD_WORDS);
+  window.setTimeout(() => {
+    heldNote = false;
+  }, 0);
+}
+
 function setStatus(message: string, kind: "ok" | "error" = "ok", goSheet: string | null = null, action: { label: string; run: () => void } | null = null): void {
+  if (heldNote && kind === "ok" && message && message !== HELD_WORDS && !/held inside/i.test(message)) {
+    message = `${message} · held inside the Viewport`;
+  }
   state.status = statusCopy(message, kind);
   state.statusKind = kind;
   state.statusGoSheet = goSheet;
@@ -3355,6 +3392,8 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
         action: { type: "selectItems", sheetId: state.selectedSheetId, items: [{ kind: "shape", id: created.id }] },
       });
     }
+    // A divider that split a Zone leaves the new piece picked, its name ready to type.
+    const splitZone = commit.type === "drawZoneDivider" && created?.geom.kind === "zone" ? created : null;
     state.selectedDeviceId = null;
     // Rayon's Once: one Shape, then back to Select with it picked. Loop keeps
     // the command armed for the next one.
@@ -3367,11 +3406,24 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
     if (once && state.tool === "select") {
       resetDrawSession();
     }
-    setStatus(savedShapeStatus(commit));
+    setStatus(splitZone && splitZone.geom.kind === "zone" ? `Split the Zone. Type a name for ${splitZone.geom.name}` : savedShapeStatus(commit));
+    render();
+    if (splitZone) focusZoneName();
+    return;
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not draw that Shape", "error");
   }
   render();
+}
+
+/** The picked Zone's name field in the right panel, focused with its text selected. */
+function focusZoneName(): void {
+  requestAnimationFrame(() => {
+    const field = document.querySelector<HTMLInputElement>('[data-wall-edit="zone-name"]');
+    if (!field) return;
+    field.focus({ preventScroll: true });
+    field.select();
+  });
 }
 
 function drawAction(commit: DrawCommit, sheetId: string): PlotAction {
@@ -3383,6 +3435,9 @@ function drawAction(commit: DrawCommit, sheetId: string): PlotAction {
   }
   if (commit.type === "drawWall") {
     return { type: "drawWall", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
+  }
+  if (commit.type === "drawZoneDivider") {
+    return { type: "drawZoneDivider", sheetId, a: commit.a, b: commit.b };
   }
   if (commit.type === "drawArrow") {
     return { type: "drawArrow", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
@@ -3450,6 +3505,9 @@ function savedShapeStatus(commit: DrawCommit): string {
   }
   if (commit.type === "drawWall") {
     return "Drew a Wall";
+  }
+  if (commit.type === "drawZoneDivider") {
+    return "Drew a Zone divider";
   }
   if (commit.type === "drawArrow") {
     return "Drew an Arrow";

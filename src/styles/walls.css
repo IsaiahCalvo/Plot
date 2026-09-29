@@ -69,6 +69,23 @@
   opacity: 1;
 }
 
+/* Rayon's Zone divider: a thin grey dashed guide, one screen pixel at every
+   zoom, as Rayon draws it. It is not ink: print skips it (print-shapes.ts). */
+.zone-divider {
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1px;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.shape-mark.is-selected .zone-divider,
+.desk[data-tool="select"] .shape-mark:hover .zone-divider {
+  stroke: var(--select);
+  stroke-width: 1.5px;
+}
+
 .zone-tag text {
   font-family: var(--font-paper);
   text-anchor: middle;

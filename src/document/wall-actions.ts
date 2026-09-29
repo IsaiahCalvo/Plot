@@ -3,7 +3,7 @@ import { isLayerLocked } from "./layers.ts";
 import { newOpening } from "./openings.ts";
 import { defaultStroke, requireViewportPoint, type Shape, type StrokeStyle } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
-import { JOIN_TOL_IN, pointInRing, wallOutline } from "./wall-geometry.ts";
+import { JOIN_TOL_IN, pointInRing, zoneRooms, type DividerInput } from "./wall-geometry.ts";
 import {
   clampOpening,
   DEFAULT_WALL_IN,
@@ -251,10 +251,10 @@ export function stretchJoinedWalls(before: Sheet, after: Sheet, movedIds: readon
 export function drawZoneOn(sheet: Sheet, input: { at: Point; name?: string; id?: string }): Sheet {
   refuseLocked(sheet, LAYER_ZONES, "Zones");
   const at = requireViewportPoint(sheet, input.at, "Zone");
-  const rooms = wallOutline(wallsOf(sheet).map((shape) => ({ id: shape.id, geom: shape.geom }))).rooms;
+  const rooms = roomsOn(sheet);
   const inside = rooms.filter((ring) => pointInRing(at, ring));
   if (inside.length === 0) {
-    throw new Error("Click inside a room closed by Walls");
+    throw new Error("Click inside a room closed by Walls or Zone dividers");
   }
   // The innermost loop is the room he clicked, not a bigger one around it.
   const ring = inside.reduce((best, next) => (ringSpan(next) < ringSpan(best) ? next : best));
@@ -265,6 +265,16 @@ export function drawZoneOn(sheet: Sheet, input: { at: Point; name?: string; id?:
     geom: { kind: "zone", points: ring.map((p) => ({ xIn: p.xIn, yIn: p.yIn })), name: cleanZoneName(input.name ?? `Room ${zoneCount(sheet) + 1}`) },
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
+}
+
+/** The Zone dividers on a Sheet, as detection reads them. */
+export function dividersOf(sheet: Sheet): DividerInput[] {
+  return sheet.shapes.flatMap((shape) => (shape.geom.kind === "divider" ? [{ a: shape.geom.a, b: shape.geom.b }] : []));
+}
+
+/** Every closed room on a Sheet: Walls' inside faces and Zone dividers together. */
+export function roomsOn(sheet: Sheet): Point[][] {
+  return zoneRooms(wallsOf(sheet).map((shape) => ({ id: shape.id, geom: shape.geom })), dividersOf(sheet));
 }
 
 function ringSpan(ring: readonly Point[]): number {
@@ -291,7 +301,7 @@ export function refitZones(before: Sheet | undefined, after: Sheet): Sheet {
   if (same || !after.shapes.some((shape) => shape.geom.kind === "zone")) {
     return after;
   }
-  const rooms = wallOutline(wallsNow.map((shape) => ({ id: shape.id, geom: shape.geom }))).rooms;
+  const rooms = roomsOn(after);
   let changed = false;
   const shapes = after.shapes.map((shape) => {
     if (shape.geom.kind !== "zone" || isLayerLocked(after.layerStates, shape.layerId)) {

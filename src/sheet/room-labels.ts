@@ -1,6 +1,7 @@
 import type { PlotDocument } from "../document/model.ts";
 import type { Underlay } from "../document/underlay.ts";
 import { deviceField } from "../document/device.ts";
+import { zoneNameAt } from "../document/zones.ts";
 import { inkCrossings, inkMaskOf, roomInSight, type InkMask } from "./room-sight.ts";
 
 /**
@@ -127,9 +128,20 @@ function labelsOf(underlay: Underlay): Promise<PlanRead> {
 export async function roomsForBlankLocations(document: PlotDocument): Promise<{ deviceId: string; room: string }[]> {
   const out: { deviceId: string; room: string }[] = [];
   for (const sheet of document.sections.flatMap((section) => section.sheets)) {
+    // A Zone he drew and named is the room, ahead of any label on the PDF.
+    const blank = document.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id && !deviceField(device, "location"));
+    const zoned = new Set<string>();
+    for (const device of blank) {
+      if (device.placement.kind !== "placed") continue;
+      const room = zoneNameAt(sheet.shapes, { xIn: device.placement.xIn, yIn: device.placement.yIn });
+      if (room) {
+        out.push({ deviceId: device.id, room });
+        zoned.add(device.id);
+      }
+    }
     const underlay = sheet.viewport.underlay;
     if (!underlay || underlay.source.kind !== "pdf") continue;
-    const devices = document.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id && !deviceField(device, "location"));
+    const devices = blank.filter((device) => !zoned.has(device.id));
     if (devices.length === 0) continue;
     const plan = await labelsOf(underlay);
     // Wide enough to find the name in the middle of an open office; the lines

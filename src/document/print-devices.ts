@@ -9,6 +9,7 @@ import { figureOperators } from "./print-figures.ts";
 import { geometryForSnap, type SnapSegment } from "./snap.ts";
 import { TAG_FONT, tagCharSpacingPt, tagWidthIn } from "./print-tag-font.ts";
 import { shapePrintPaths } from "./print-shape-geometry.ts";
+import { frameOf } from "./frame-hold.ts";
 
 /**
  * Printed sizes that the screen holds in screen pixels are read at 100%, the
@@ -78,6 +79,8 @@ export function printedTags(
   originY: number,
   obstacles: readonly SnapSegment[] = [],
   projectPt: number = DEFAULT_TAG_PT,
+  /** The Viewport's clear box in the same paper inches: a tag stays inside it. */
+  bounds?: { left: number; top: number; right: number; bottom: number },
 ): PrintedTag[] {
   const sizePt = tagSizePt(projectPt);
   const items = devices.map((device) => {
@@ -105,6 +108,7 @@ export function printedTags(
     })),
     // The 2 px halo plus half a 1/8 in Wall.
     3 + 0.0625 * px,
+    bounds ? { left: bounds.left * px, top: bounds.top * px, right: bounds.right * px, bottom: bounds.bottom * px } : undefined,
   );
   return items.map((item, index) => {
     const place = places[index] ?? { dx: -item.w * px / 2, dy: (item.glyph.bottom - item.cy) * px + 1 };
@@ -125,6 +129,12 @@ export function printedTags(
   });
 }
 
+/** The frame's clear box a tag must print inside, offset like the tags. */
+function tagBounds(sheet: Sheet, originX: number, originY: number): { left: number; top: number; right: number; bottom: number } {
+  const clip = frameOf(sheet);
+  return { left: originX + clip.x, top: originY + clip.y, right: originX + clip.x + clip.w, bottom: originY + clip.y + clip.h };
+}
+
 const tagCache = new WeakMap<Sheet, { devices: readonly Device[]; pt: number; tags: Map<string, PaperTag> }>();
 
 /**
@@ -142,7 +152,7 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet): ReadonlyMap<s
     (device): device is Placed => device.placement.kind === "placed" && !isLayerHidden(sheet.layerStates, device.layerId),
   );
   const tags = new Map<string, PaperTag>();
-  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt)) {
+  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0))) {
     tags.set(tag.device.id, { box: tag.box, sizePt: tag.sizePt, ...(tag.leader ? { leader: tag.leader } : {}) });
   }
   tagCache.set(sheet, { devices: document.devices, pt, tags });
@@ -172,7 +182,7 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
       page.raw(figureOperators(block.figure, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn));
     }
   }
-  for (const tag of printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt)) {
+  for (const tag of printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y))) {
     page.haloTextIn({
       xIn: tag.xIn,
       yIn: tag.baselineIn,

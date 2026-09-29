@@ -110,6 +110,16 @@ export function wallPanelBody(document: PlotDocument, sheet: Sheet, items: reado
   if (shapes.length === 1 && shapes[0]?.geom.kind === "zone") {
     return zoneBody(document, shapes[0] as Shape & { readonly geom: ZoneGeom }, scale);
   }
+  if (shapes.length === 1 && shapes[0]?.geom.kind === "divider") {
+    // A Zone divider has no style to set: it is a guide that bounds Zones and never prints.
+    const divider = shapes[0];
+    const rows = `
+      ${ppKit.row("Layer", ppKit.layerValue(document, divider.layerId, [{ kind: "shape", id: divider.id }]))}
+      ${ppKit.row("Prints", ppKit.stat("No", "A guide for Zones. The Zones it splits print, it does not"))}`;
+    return `
+      ${ppKit.section("selection", "Selection", rows, `<span class="pp-kind">Zone divider</span>`)}
+      ${ppKit.deleteRow()}`;
+  }
   if (shapes.length === 0 || !shapes.every(isWall)) {
     return null;
   }

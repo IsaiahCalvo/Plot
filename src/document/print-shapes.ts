@@ -171,7 +171,8 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
  * 5) in src/styles/draw.css.
  */
 export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "strokes" | "text" = "all"): void {
-  const shapes = sheet.shapes.filter((shape) => !isLayerHidden(sheet.layerStates, shape.layerId));
+  // A Zone divider is an editing guide, as in Rayon: the Zones it splits print, it does not.
+  const shapes = sheet.shapes.filter((shape) => shape.geom.kind !== "divider" && !isLayerHidden(sheet.layerStates, shape.layerId));
   if (shapes.length === 0) {
     return;
   }

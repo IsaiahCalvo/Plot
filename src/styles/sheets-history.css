@@ -416,6 +416,41 @@ body.is-sheet-dragging * {
   display: none;
 }
 
+/* Things the Viewport's frame cuts (src/sheet/markups-panel.ts): a warn wash
+   card over the list, each one named, one button to pull them all inside. */
+.ml-stray {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: var(--sp-1) 0;
+  padding: var(--sp-2);
+  border-radius: var(--r-card);
+  background: var(--warn-wash);
+}
+
+.ml-stray-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0;
+  color: var(--warn);
+  font-weight: var(--weight-medium);
+}
+
+.ml-stray .ic,
+.ml-row.is-stray .ic {
+  flex: none;
+  color: var(--warn);
+}
+
+.ml-stray .ml-row:hover {
+  background: var(--chrome);
+}
+
+.ml-stray .p-btn {
+  align-self: flex-start;
+}
+
 .is-phone .hl-row,
 .is-phone .ml-row {
   min-height: 44px;

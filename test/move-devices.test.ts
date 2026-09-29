@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, createProject, viewportBoxInches, findSheet } from "../src/document/index.ts";
+import { applyAction, createProject, findSheet } from "../src/document/index.ts";
+import { boxInside, frameOf, placedDeviceBox } from "../src/document/frame-hold.ts";
 
 function withTwoCameras() {
   let document = applyAction({
@@ -26,12 +27,16 @@ describe("moving placed Devices by drag", () => {
     expect(moved.devices[0]!.name).toBe(document.devices[0]!.name);
   });
 
-  it("stops a Device on the Viewport edge instead of losing it off the frame", () => {
+  it("stops the pick whole at the Viewport edge, keeping its spacing, instead of losing it off the frame", () => {
     const document = withTwoCameras();
     const ids = document.devices.map((device) => device.id);
     const moved = applyAction({ document, action: { type: "moveDevices", sheetId: "B1", deviceIds: ids, dxIn: -100, dyIn: 1000 } });
-    const box = viewportBoxInches(findSheet(moved, "B1")!);
-    expect(spot(moved, 0)).toEqual({ x: 0, y: box.h });
-    expect(spot(moved, 1)).toEqual({ x: 0, y: box.h });
+    const frame = frameOf(findSheet(moved, "B1")!);
+    for (const device of moved.devices) {
+      expect(boxInside(placedDeviceBox(device)!, frame)).toBe(true);
+    }
+    // Held as one: the two keep the 2 in between them.
+    expect(spot(moved, 1)!.x - spot(moved, 0)!.x).toBeCloseTo(2);
+    expect(spot(moved, 0)!.y).toBeCloseTo(spot(moved, 1)!.y);
   });
 });

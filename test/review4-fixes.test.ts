@@ -19,20 +19,24 @@ function placed() {
 }
 
 describe("Move plan (critique 4, finding 1)", () => {
-  it("carries the Devices and Shapes with the Underlay by default", () => {
+  it("carries the Devices and Shapes with the Underlay", () => {
     const d = placed();
     const u = findSheet(d, "B1")!.viewport.underlay!.placement;
-    const moved = applyAction({ document: d, action: { type: "nudgeUnderlay", sheetId: "B1", xIn: u.xIn + 0.5, yIn: u.yIn - 0.25, withContents: true } });
+    const moved = applyAction({ document: d, action: { type: "movePlan", sheetId: "B1", dxIn: 0.5, dyIn: -0.25 } });
     const device = moved.devices[0]!.placement;
     expect(device.kind === "placed" && [device.xIn, device.yIn]).toEqual([5.5, 3.75]);
     const line = findSheet(moved, "B1")!.shapes[0]!.geom;
     expect(line.kind === "line" && [line.a.xIn, line.a.yIn]).toEqual([1.5, 0.75]);
+    expect(findSheet(moved, "B1")!.viewport.underlay!.placement.xIn).toBeCloseTo(u.xIn + 0.5);
   });
 
-  it("moves the Underlay alone only when asked", () => {
-    const d = placed();
+  it("moves the Underlay alone when the work's Layers are locked", () => {
+    let d = placed();
+    for (const layerId of [d.devices[0]!.layerId, findSheet(d, "B1")!.shapes[0]!.layerId]) {
+      d = applyAction({ document: d, action: { type: "setSheetLayerLocked", sheetId: "B1", layerId, locked: true } });
+    }
     const u = findSheet(d, "B1")!.viewport.underlay!.placement;
-    const moved = applyAction({ document: d, action: { type: "nudgeUnderlay", sheetId: "B1", xIn: u.xIn + 0.5, yIn: u.yIn } });
+    const moved = applyAction({ document: d, action: { type: "movePlan", sheetId: "B1", dxIn: 0.5, dyIn: 0 } });
     const device = moved.devices[0]!.placement;
     expect(device.kind === "placed" && device.xIn).toBe(5);
     expect(findSheet(moved, "B1")!.viewport.underlay!.placement.xIn).toBeCloseTo(u.xIn + 0.5);

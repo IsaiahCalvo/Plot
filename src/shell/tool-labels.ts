@@ -55,6 +55,8 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   // Offset here, so Opening takes H (a hole in the wall), a free letter.
   opening: { label: "Opening", icon: "opening", key: "H" },
   zone: { label: "Zone", icon: "zone", key: "Z" },
+  // Rayon's Zone divider is DV in both its shortcut sets; typed, then Enter.
+  divider: { label: "Zone divider", icon: "divider", key: "DV" },
 };
 
 /** §11's letter map: the letter that, typed then Space, runs each tool. */

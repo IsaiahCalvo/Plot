@@ -491,16 +491,15 @@ export function moveDevicesOn(input: {
   if (!Number.isFinite(input.dxIn) || !Number.isFinite(input.dyIn)) {
     throw new Error("Move the Devices by a real distance");
   }
-  const box = viewportBoxInches(input.sheet);
+  // No clamp here: the document holds the moved set inside the frame as one,
+  // symbol and all (frame-keep.ts), so a pick keeps its layout at the edge.
   const moving = new Set(input.deviceIds);
   return input.devices.map((device) => {
     const place = device.placement;
     if (!moving.has(device.id) || place.kind !== "placed" || place.sheetId !== input.sheet.id) {
       return device;
     }
-    const xIn = Math.min(box.w, Math.max(0, place.xIn + input.dxIn));
-    const yIn = Math.min(box.h, Math.max(0, place.yIn + input.dyIn));
-    return { ...device, placement: { ...place, xIn, yIn } };
+    return { ...device, placement: { ...place, xIn: place.xIn + input.dxIn, yIn: place.yIn + input.dyIn } };
   });
 }
 

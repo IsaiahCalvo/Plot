@@ -125,7 +125,10 @@ describe("stencil drop hit at sheet-fit zoom", () => {
     });
     const device = dropped.devices[0];
     expect(device?.name).toBe("C-1-01");
-    expect(device?.placement).toMatchObject({ kind: "placed", sheetId: "B1", xIn: scene.box.w, yIn: edge.yIn });
+    // Dropped on the frame's very edge, the symbol is held whole inside it.
+    const place = device?.placement;
+    expect(place).toMatchObject({ kind: "placed", sheetId: "B1", yIn: edge.yIn });
+    expect(place?.kind === "placed" && place.xIn + place.widthIn / 2).toBeLessThanOrEqual(scene.box.w);
   });
 
   it("does not create a Device for a miss off the Viewport or a click that stays on the stencil", () => {
