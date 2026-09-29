@@ -58,9 +58,11 @@ import {
   requireSymbolSize,
   requireTagSize,
   withProjectSymbolSize,
+  withTagCounters,
   type Device,
   type DeviceDeleteMode,
   type Stencil,
+  type TagCounters,
 } from "./device.ts";
 import {
   addMarkerOn,
@@ -166,6 +168,7 @@ import { packRevisions } from "./revisions.ts";
 import { applyWallEdit, drawWallsOn, drawZoneOn, refitZones, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
 import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.ts";
 import { apertureInches } from "./snap.ts";
+import { parseTagCounters, raiseTagCounters } from "./tag-counters.ts";
 import { cloneSheetForDuplicate, devicesAfterDuplicate, relinkDuplicatedDevices } from "./duplicate.ts";
 import {
   applyScheduleExcelOn,
@@ -354,6 +357,8 @@ export type PlotDocument = {
   readonly symbolSizeIn?: number;
   /** Device tag type on paper, in points. Missing reads as the default. */
   readonly tagSizePt?: number;
+  /** Highest tag number ever given per Series and floor (tag-counters.ts). Missing is seeded from the Devices. */
+  readonly tagCounters?: TagCounters;
 };
 
 /** The Project's Device symbol size in paper inches. */
@@ -562,6 +567,7 @@ export function createProject(input: { name: string; now?: Date }): PlotDocument
     lastOpenSheetId: null,
     symbolSizeIn: DEFAULT_SYMBOL_SIZE_IN,
     tagSizePt: DEFAULT_TAG_PT,
+    tagCounters: {},
   };
 }
 
@@ -1426,10 +1432,17 @@ function applyTitleBlockEdit(titleBlock: TitleBlock, edit: TitleBlockEdit): Titl
 
 /** Every edit, then associative Dimensions follow whatever they are tied to. */
 export function applyAction(input: { document: PlotDocument; action: PlotAction; now?: Date }): PlotDocument {
-  const core = applyActionCore(input);
+  const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  return patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held)));
+  return countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held))));
+}
+
+/** The high-water tag counters rise with every Device the step leaves; never fall (tag-counters.ts). */
+function countersInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || (after.devices === before.devices && after.tagCounters !== undefined)) return after;
+  const counters = raiseTagCounters(after.stencil, after.devices, after.tagCounters ?? before.tagCounters);
+  return counters === after.tagCounters ? after : { ...after, tagCounters: counters };
 }
 
 /**
@@ -2655,6 +2668,8 @@ export function parsePlot(text: string): PlotDocument {
     })(),
     lastOpenSheetId: parseLastOpenSheetId(raw.lastOpenSheetId),
     ...parseSymbolStyle(raw, catalog.stencil, catalog.devices),
+    // A PLT from before the counter seeds it from its highest tag; a saved one is never lowered.
+    tagCounters: raiseTagCounters(catalog.stencil, catalog.devices, parseTagCounters(raw.tagCounters)),
   };
   const incoming = parseSelection(raw.selection);
   const selectedSheet = incoming.kind === "none" ? undefined : findSheet(parsed, incoming.sheetId);

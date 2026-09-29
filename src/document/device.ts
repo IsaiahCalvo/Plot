@@ -432,8 +432,18 @@ export function devicesOfSeriesOnFloor(
  * With the Series, a tag typed or imported by hand counts by its name too, so
  * a Device renamed to C-1-07 in a Schedule is never given a twin.
  */
-export function nextSequence(devices: readonly Device[], seriesId: string, buildingFloor: number, series?: Series): number {
+export function nextSequence(
+  devices: readonly Device[],
+  seriesId: string,
+  buildingFloor: number,
+  series?: Series,
+  counters: TagCounters | undefined = scopedCounters,
+): number {
   const used = devicesOfSeriesOnFloor(devices, seriesId, buildingFloor).map((device) => device.sequence);
+  // The saved high-water mark: a number once given is never given again,
+  // even after the Device that held it is deleted (critique 8).
+  const high = counters?.[tagCounterKey(seriesId, buildingFloor)];
+  if (typeof high === "number" && high >= 1) used.push(high);
   if (series) {
     for (const device of devices) {
       const named = sequenceInName(device.name, series, buildingFloor);
@@ -441,6 +451,35 @@ export function nextSequence(devices: readonly Device[], seriesId: string, build
     }
   }
   return used.length === 0 ? 1 : Math.max(...used) + 1;
+}
+
+/**
+ * The highest tag number ever given per Series and floor, saved in the PLT
+ * (key `tagCounterKey`). Only ever raised; undo restores it with the
+ * document snapshot it lives in.
+ */
+export type TagCounters = { readonly [key: string]: number };
+
+export function tagCounterKey(seriesId: string, buildingFloor: number): string {
+  return `${seriesId}@${buildingFloor}`;
+}
+
+/**
+ * The counters of the document an action runs on. `applyAction` sets them for
+ * the length of one synchronous action, so every path that names a Device
+ * (drop, copy, paste, Duplicate Sheet, Excel rows, a floor change) numbers
+ * past the high-water mark without each one threading the document through.
+ */
+let scopedCounters: TagCounters | undefined;
+
+export function withTagCounters<T>(counters: TagCounters | undefined, work: () => T): T {
+  const outer = scopedCounters;
+  scopedCounters = counters;
+  try {
+    return work();
+  } finally {
+    scopedCounters = outer;
+  }
 }
 
 function escapeTagText(value: string): string {

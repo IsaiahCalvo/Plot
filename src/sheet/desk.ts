@@ -900,12 +900,11 @@ export function bindDesk(input: {
     return true;
   };
 
-  /** Fit sheet, except a generated Patching Sheet, which fits its table. */
+  /**
+   * Fit sheet: the whole page, on every Sheet. A Patching Sheet used to fit its
+   * table's first rows, so Ctrl 0 there never showed the page (critique 8).
+   */
   const fitSheet = (): void => {
-    if (isPatchingSheet(sheet)) {
-      fitBox({ x: 0.28, y: 0.22, w: 11.2, h: 7.1 }, undefined, true);
-      return;
-    }
     fitBox(null);
   };
 

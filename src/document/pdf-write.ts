@@ -279,15 +279,19 @@ export class PdfPageBuilder {
   }): this {
     const pt = pageToPdf(input.xIn, input.yIn);
     const { r, g, b } = rgb(input.halo);
-    const body = [
-      `/${input.font ?? "F1"} ${n(input.sizePt)} Tf`,
+    const run = (font: string): string[] => [
+      `/${font} ${n(input.sizePt)} Tf`,
       "100 Tz",
       `${n(input.charSpacingPt ?? 0)} Tc`,
       `${n(pt.x)} ${n(pt.y)} Td`,
       `(${pdfEscape(input.text)}) Tj`,
       "0 Tc",
     ];
+    const body = run(input.font ?? "F1");
     this.chunks.push(
+      // The halo is decoration: an Artifact in a face whose text reads as
+      // nothing, so the words are found once, in the ink run.
+      "/Artifact BMC",
       "q",
       `${n(r)} ${n(g)} ${n(b)} RG`,
       // A stroke under the fill, 40% of the size and never under 2 pt:
@@ -296,9 +300,10 @@ export class PdfPageBuilder {
       "1 j",
       "BT",
       "1 Tr",
-      ...body,
+      ...run(haloFontOf(input.font ?? "F1")),
       "ET",
       "Q",
+      "EMC",
     );
     this.fillRgb(input.color);
     this.chunks.push("BT", "0 Tr", ...body, "ET");
@@ -567,6 +572,45 @@ const PAGE_FONTS: readonly (readonly [PdfFont, string, boolean])[] = [
 ];
 
 /**
+ * The halo faces: the same Helvetica, with a ToUnicode map that reads every
+ * code as U+200B, a zero-width format mark. The white halo is a second text
+ * run under the ink; without this, Find in a PDF viewer met every tag and Zone
+ * name twice (critique 8). pdf.js drops format marks from its text; Acrobat
+ * also skips the run, which is marked an Artifact (`haloTextIn`).
+ */
+const HALO_FONTS: readonly (readonly [string, string])[] = [
+  ["H1", "Helvetica"],
+  ["H2", "Helvetica-Bold"],
+];
+
+/** The halo face for an ink face. */
+export function haloFontOf(font: "F1" | "F2"): "H1" | "H2" {
+  return font === "F2" ? "H2" : "H1";
+}
+
+function silentToUnicode(): string {
+  const marks = Array.from({ length: 256 }, () => "<200B>").join(" ");
+  return [
+    "/CIDInit /ProcSet findresource begin",
+    "12 dict begin",
+    "begincmap",
+    "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def",
+    "/CMapName /Plot-Halo-UCS def",
+    "/CMapType 2 def",
+    "1 begincodespacerange",
+    "<00> <FF>",
+    "endcodespacerange",
+    "1 beginbfrange",
+    `<00> <FF> [${marks}]`,
+    "endbfrange",
+    "endcmap",
+    "CMapName currentdict /CMap defineresource pop",
+    "end",
+    "end",
+  ].join("\n");
+}
+
+/**
  * The Issue PDF's file: pages, fonts, images, graphics states, cross-reference
  * table and trailer. pdf-lib (MIT) owns the file format now, as it already did
  * for a set with a PDF Underlay; Plot keeps what is drawn. Each page's content
@@ -583,6 +627,11 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[]): Promise<U
   const fonts = context.obj({});
   for (const [name, face, narrow] of PAGE_FONTS) {
     const font = context.obj({ Type: "Font", Subtype: "Type1", BaseFont: face, Encoding: "WinAnsiEncoding", ...(narrow ? { Name: name } : {}) });
+    fonts.set(PDFName.of(name), context.register(font));
+  }
+  const silent = context.register(context.stream(ascii(silentToUnicode()), {}));
+  for (const [name, face] of HALO_FONTS) {
+    const font = context.obj({ Type: "Font", Subtype: "Type1", BaseFont: face, Encoding: "WinAnsiEncoding", ToUnicode: silent });
     fonts.set(PDFName.of(name), context.register(font));
   }
   for (const content of pages) {

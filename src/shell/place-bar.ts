@@ -40,7 +40,7 @@ export function setPlacing(document: PlotDocument | null, sheet: Sheet | null, b
 /** The tag the next drop of a Block gets on a floor: the same rule the drop uses (device.ts `nextSequence`). */
 export function nextTagPreview(document: PlotDocument, block: Block, floor: number): string {
   const series = document.stencil.series.find((item) => item.id === block.seriesId);
-  return series ? formatDeviceName(series, floor, nextSequence(document.devices, series.id, floor, series)) : "";
+  return series ? formatDeviceName(series, floor, nextSequence(document.devices, series.id, floor, series, document.tagCounters)) : "";
 }
 
 export function isPlacing(): boolean {
