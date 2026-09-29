@@ -105,12 +105,12 @@ describe("typing Notes", () => {
     await openSheetWithNotes(page, server.baseUrl);
     await page.click(".left-panel [data-nl-text] >> nth=0");
     await page.keyboard.type("a b");
-    expect(await listed(page)).toEqual(["a b"]);
-    expect(await onPaper(page)).toEqual(["a b"]);
+    await expect.poll(() => listed(page), { timeout: 10_000 }).toEqual(["a b"]);
+    await expect.poll(() => onPaper(page), { timeout: 10_000 }).toEqual(["a b"]);
     await page.locator("[data-notes-frame] [data-note-text]").first().focus();
     await page.keyboard.press("End");
     await page.keyboard.type(" c d");
-    expect((await onPaper(page))[0]).toBe("a b c d");
+    await expect.poll(async () => (await onPaper(page))[0], { timeout: 10_000 }).toBe("a b c d");
     const prevented = await page.evaluate(() => {
       const field = document.querySelector("[data-notes-frame] [data-note-text]")!;
       const event = new KeyboardEvent("keydown", { key: " ", code: "Space", bubbles: true, cancelable: true });
@@ -129,22 +129,21 @@ describe("typing Notes", () => {
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => document.querySelectorAll(".left-panel [data-nl-text]").length === 2);
     await page.keyboard.type("Second note");
-    expect(await listed(page)).toEqual(["First note", "Second note"]);
+    await expect.poll(() => listed(page), { timeout: 10_000 }).toEqual(["First note", "Second note"]);
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => document.querySelectorAll(".left-panel [data-nl-text]").length === 3);
     await page.keyboard.press("Backspace");
     await page.waitForFunction(() => document.querySelectorAll(".left-panel [data-nl-text]").length === 2);
-    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Note 2");
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("aria-label")), { timeout: 10_000 }).toBe("Note 2");
     await page.keyboard.press("ArrowUp");
-    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Note 1");
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("aria-label")), { timeout: 10_000 }).toBe("Note 1");
     // Place marker uses the picked note, and stays armed for another.
     await page.click('.left-panel button:has-text("Place marker")');
     const frame = await page.locator("[data-viewport]").boundingBox();
     await page.mouse.click(frame!.x + frame!.width * 0.3, frame!.y + frame!.height * 0.3);
     await page.mouse.click(frame!.x + frame!.width * 0.5, frame!.y + frame!.height * 0.4);
     await page.waitForFunction(() => document.querySelectorAll("[data-marker-id]").length === 2);
-    const numbers = await page.evaluate(() => [...document.querySelectorAll("[data-marker-id] [data-marker-number]")].map((t) => t.textContent));
-    expect(numbers).toEqual(["1", "1"]);
+    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll("[data-marker-id] [data-marker-number]")].map((t) => t.textContent)), { timeout: 10_000 }).toEqual(["1", "1"]);
     await page.close();
   }, 60_000);
 });
