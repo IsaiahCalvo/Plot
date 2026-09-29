@@ -536,7 +536,7 @@ button:disabled,
 .strip-sep {
   width: 1px;
   height: 16px;
-  margin: 0 var(--sp-1);
+  margin: 0 var(--sp-05);
   background: var(--hairline);
 }
 
@@ -550,19 +550,18 @@ button:disabled,
 .strip-scale {
   flex: 1 1 auto;
   min-width: 0;
-  margin-left: var(--sp-1);
 }
 
 .scale-btn {
   display: flex;
   align-items: center;
-  gap: var(--sp-1);
+  gap: var(--sp-05);
   width: 100%;
   height: var(--h-control);
 }
 
 #app .scale-btn {
-  padding: 0 var(--sp-1) 0 var(--sp-2);
+  padding: 0 var(--sp-05) 0 var(--sp-1);
   font-weight: var(--weight-medium);
 }
 
@@ -586,7 +585,7 @@ button:disabled,
    down to "No sca…". */
 .scale-zoom {
   flex: 0 0 auto;
-  min-width: 4.5ch;
+  min-width: 4ch;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
   text-align: right;
