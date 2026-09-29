@@ -25,7 +25,13 @@ _Avoid_: job number, project number, proposal number, quote number, contract num
 
 **Page space**: inches on our paper. Title block, Notes, and paper live here.
 
-**Viewport**: the drawing window inside the title-block frame. The Underlay, placed Devices, Shapes, Markers, and text boxes sit here. Double-click in to work them. Double-click outside to work the title block on the Sheet.
+**Viewport**: the drawing window inside the title-block frame. The Underlay, placed Devices, Shapes, Markers, and text boxes sit here. Double-click in to work them. Double-click outside to work the title block on the Sheet. What sits on the plan belongs inside it: a Device, Shape or Marker is always held whole inside the frame, never cut by it.
+
+**Move plan**: slide the Viewport's contents inside the frame. Every unlocked Layer moves together, the Underlay and the work on it. A locked Layer stays: Lock plan (the Underlay's Layer lock) keeps the PDF still while the work moves, and locking the work lines a replaced plan up under it.
+
+**Zone**: a named room on the plan, found by one click inside Walls or Zone dividers. Its name is the Location a Device inside it shows on the Schedules.
+
+**Zone divider**: a thin line that bounds Zones the way a Wall's face does, for open areas with no wall between two named spaces. Drawn across a Zone it splits it. It does not print.
 
 **Placed-Underlay space**: the source file's own units, plus the placement that sits that file in the Viewport.
 

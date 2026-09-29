@@ -170,12 +170,23 @@ export function placeTags(
   obstacles: readonly Segment[] = [],
   /** Clearance kept round a tag from those lines (the halo plus half a Wall). */
   clearance = 0,
+  /**
+   * The Viewport's clear box, same units. A tag the frame would cut is worse
+   * than any overlap, so a Device held at the frame's edge reads its whole
+   * tag on the inside (owner's comment: "WAP-" cut off at the edge).
+   */
+  bounds?: Rect,
 ): TagPlacement[] {
   const glyphs = input.map((item) => item.glyph);
   const placed: Rect[] = [];
   const leaders: Segment[] = [];
   const costOf = (rect: Rect, index: number): number => {
     let cost = 0;
+    if (bounds && (rect.left < bounds.left || rect.top < bounds.top || rect.right > bounds.right || rect.bottom > bounds.bottom)) {
+      const inside = overlap(rect, bounds);
+      const area = (rect.right - rect.left) * (rect.bottom - rect.top);
+      cost += (area - inside) * 50 + area * 10;
+    }
     if (obstacles.length > 0) {
       const area = (rect.right - rect.left) * (rect.bottom - rect.top);
       const grown = { left: rect.left - clearance, top: rect.top - clearance, right: rect.right + clearance, bottom: rect.bottom + clearance };
@@ -326,8 +337,12 @@ function layoutLayer(layer: HTMLElement, tags: ReadonlyMap<string, PaperTag>, sh
     const tag = tags.get(mark.dataset.deviceId ?? "");
     const widthIn = Number(mark.dataset.widthIn);
     const heightIn = Number(mark.dataset.heightIn) || widthIn;
-    const size = labelSizes.get(label?.textContent ?? "");
-    if (!label || !tag || !size || !(widthIn > 0)) continue;
+    // A tag hidden at this zoom has no size to read yet. Lay it out from an
+    // estimate anyway, so when a pick or hover shows it, it stands on its
+    // paper side (inside the frame at the Viewport's edge), not the default.
+    const words = label?.textContent ?? "";
+    const size = labelSizes.get(words) ?? { w: words.length * 6.4 + 2, h: 12 };
+    if (!label || !tag || !(widthIn > 0)) continue;
     const gw = Math.max(widthIn * k, floor);
     const gh = Math.max(heightIn * k, floor);
     const shownPx = tag.sizePt ? shownTagPx(tag.sizePt, k) : { px: tagPxFor(Math.min(gw, gh)), readable: true };

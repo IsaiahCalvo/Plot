@@ -3402,7 +3402,7 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
     if (once && state.tool === "select") {
       resetDrawSession();
     }
-    setStatus(splitZone && splitZone.geom.kind === "zone" ? `Split the Zone. Name ${splitZone.geom.name}` : savedShapeStatus(commit));
+    setStatus(splitZone && splitZone.geom.kind === "zone" ? `Split the Zone. Type a name for ${splitZone.geom.name}` : savedShapeStatus(commit));
     render();
     if (splitZone) focusZoneName();
     return;

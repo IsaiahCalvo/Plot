@@ -96,7 +96,7 @@ function strayHtml(document: PlotDocument, sheet: Sheet, strays: readonly Stray[
   if (strays.length === 0) return "";
   const rows = strays
     .map((stray) => {
-      const why = stray.gone ? "outside the Viewport" : "cut by the frame";
+      const why = stray.gone ? "outside" : "cut off";
       return `<li><button type="button" class="ml-row is-stray" data-stray-kind="${stray.kind}" data-stray="${esc(stray.id)}">${icon("warn", 14)}<span class="ml-type">${esc(strayName(document, sheet, stray))}</span><span class="ml-detail">${why}</span></button></li>`;
     })
     .join("");

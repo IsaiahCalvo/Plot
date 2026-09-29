@@ -48,7 +48,8 @@ export function underlaySectionHtml(sheet: Sheet): string {
     ${ppKit.row("Display", `<div class="seg pp-seg" role="group" aria-label="Underlay display">${tones}</div>`)}
     ${ppKit.row("Opacity", slider)}
     ${planScaleNote(sheet)}
-    ${ppKit.row("Position", `<div class="pp-inline-actions"><button type="button" class="p-btn" data-move-plan title="Slide the plan in its frame; everything on an unlocked Layer goes with it" ${off}>Move plan</button>${planLockButton(sheet, off)}</div>`)}
+    ${ppKit.row("Position", `<button type="button" class="p-btn" data-move-plan title="Slide the plan in its frame; everything on an unlocked Layer goes with it" ${off}>Move plan</button>`)}
+    ${ppKit.row("Lock", planLockButton(sheet, off))}
     ${ppKit.row("Plan", `<div class="pp-inline-actions"><button type="button" class="pp-btn pp-btn-inline" data-underlay-replace title="Choose another PDF or image for this Viewport" ${off}>Replace…</button><button type="button" class="pp-btn pp-btn-inline" data-underlay-remove title="Take the floor plan off this Sheet; your work stays" ${off}>Remove</button></div>`)}`;
   installUnderlayPanelListeners();
   return ppKit.section("underlay", "Underlay", rows);

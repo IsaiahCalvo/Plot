@@ -66,6 +66,11 @@ export function togglePlanLock(): void {
     { type: "setSheetLayerLocked", sheetId: d.sheet.id, layerId: underlay.layerId, locked },
     locked ? "Plan locked. Move plan now moves only your work." : "Plan unlocked",
   );
+  // The bar is painted before the desk takes the new Sheet; say the new lock once it has.
+  requestAnimationFrame(() => {
+    const bar = document.querySelector(".edit-crumbs.is-move-plan");
+    if (bar && active) bar.outerHTML = movePlanBarHtml();
+  });
 }
 
 export function startMovePlan(): void {
@@ -261,7 +266,7 @@ if (typeof window !== "undefined") {
 /** The blue bar while Move plan is on (src/sheet/edit-mode.ts). */
 export function movePlanBarHtml(): string {
   const locked = isPlanLocked();
-  const note = locked ? "The plan is locked: your work moves over it" : "Everything unlocked moves together";
+  const note = locked ? "Plan locked: only your work moves" : "Everything unlocked moves together";
   return `<div class="edit-crumbs is-move-plan" data-edit-crumbs="viewport" role="status">
       <span class="edit-crumbs-name">Moving plan</span>
       <span class="edit-crumbs-note" data-move-plan-note>${note}</span>
