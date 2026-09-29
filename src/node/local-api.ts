@@ -217,6 +217,22 @@ export function plotLocalApi(): Plugin {
             return;
           }
 
+          // The issued set, shown in the browser's own PDF viewer from the
+          // Issue toast's Open PDF (critique 6, finding 9). Only a .pdf under the root.
+          const issuedPdf = /^\/api\/plots\/pdf\?path=(.+)$/.exec(url);
+          if (req.method === "GET" && issuedPdf) {
+            const filePath = resolveUnderRoot(root, decodeURIComponent(issuedPdf[1] ?? ""));
+            if (!filePath.toLowerCase().endsWith(".pdf") || !existsSync(filePath)) {
+              sendJson(res, 404, { error: "That PDF is not in the job folder" });
+              return;
+            }
+            res.statusCode = 200;
+            res.setHeader("Content-Type", "application/pdf");
+            res.setHeader("Content-Disposition", `inline; filename="${path.basename(filePath).replace(/"/g, "")}"`);
+            res.end(readFileSync(filePath));
+            return;
+          }
+
           if (req.method === "POST" && url === "/api/plots/issue") {
             const body = await readJson(req);
             if (!isRecord(body) || typeof body.jobFolder !== "string" || !("document" in body)) {

@@ -1559,7 +1559,14 @@ async function confirmPrint(): Promise<void> {
             scope,
           }),
         });
-        setStatus(`Issued ${issued.pageCount} Arch D Sheet${issued.pageCount === 1 ? "" : "s"} · ${issued.path.split(/[\\/]/).pop() ?? issued.path}`);
+        // The copy in the job folder is the one that counts: Open PDF shows that
+        // file, and the toast stays long enough to press it (critique 6, finding 9).
+        setStatus(
+          `Issued ${issued.pageCount} Arch D Sheet${issued.pageCount === 1 ? "" : "s"} · ${issued.path.split(/[\\/]/).pop() ?? issued.path}`,
+          "ok",
+          null,
+          { label: "Open PDF", run: () => window.open(`/api/plots/pdf?path=${encodeURIComponent(issued.path)}`, "_blank", "noopener") },
+        );
       } catch {
         setStatus(`Issued ${inspection.pageCount} Arch D Sheet${inspection.pageCount === 1 ? "" : "s"} (download)`);
       }

@@ -48,8 +48,8 @@ and a reload in the 0.3 s before an autosave drops that last edit if you answer 
 8. **P2.** 48 controls still use the browser's own `title` tooltip (schedule header, Stencil tiles,
    panels): a grey OS box after a second's wait, not Rayon's white 700 ms tip the rest of the chrome
    uses.
-9. **P2.** Issue writes the PDF beside the job and says so for 2.8 s; nothing opens it, and after the
-   toast there is no trace of where it went (`29`).
+9. **P2.** Issue writes the PDF beside the job and says so for 2.8 s; nothing in Plot opens that copy
+   (the browser also drops a second copy in Downloads) (`29`).
 10. **P2.** A polyline's Length reads "8.21 in" on a 3/16" Sheet: paper inches, where a contractor
     wants the run in feet (43'-9") (`11`).
 
@@ -209,7 +209,8 @@ is polish. No P0 was found.
 
 - **What I did.** Issue ▸ Issue PDF on two Sheets.
 - **What happened.** "Issued 2 Arch D Sheets · Riverside Clinic.pdf" for 2.8 s, then nothing (`29`).
-  The PDF is beside the `.plt` in the job folder; to look at it he leaves Plot for Explorer.
+  The PDF that counts is beside the `.plt` in the job folder; the browser also saves a download copy,
+  so there are two, and the one in the job folder is only reached from Explorer.
 - **Reference.** Bluebeam and Rayon open or download what they export; Word offers "Open file" on the
   export toast.
 - **Fix.** The toast stays up with an "Open PDF" action that shows the issued file in a new tab.
