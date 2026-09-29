@@ -867,7 +867,9 @@ span.cat-fold {
   container: sc-card / inline-size;
 }
 
-.sc-menu-narrow {
+/* Two classes, so the plain .sc-menu-item rule further down cannot show them
+   at full width, where the header already does (critique 6, finding 7). */
+.sc-menu .sc-menu-narrow {
   display: none;
 }
 

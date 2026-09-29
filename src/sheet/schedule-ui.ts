@@ -384,7 +384,12 @@ function installScheduleKeys(): void {
       return;
     }
     if (open) {
+      // Esc closes the menu and nothing else: the desk's own Esc would close
+      // the card under it (critique 6, finding 6).
+      event.preventDefault();
+      event.stopPropagation();
       open.removeAttribute("open");
+      open.querySelector<HTMLElement>("summary")?.focus();
     } else if (active instanceof HTMLInputElement && card.contains(active)) {
       active.blur();
     } else {
