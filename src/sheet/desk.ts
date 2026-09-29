@@ -720,6 +720,7 @@ export function bindDesk(input: {
     // same value, restyled every Device under it on every zoom notch.
     setDeskVar(desk, "--desk-overscroll", `${overscrollMargin(desk.clientHeight, desk.clientHeight)}px`);
     setDeskVar(desk, "--desk-overscroll-x", `${overscrollMargin(desk.clientWidth, desk.clientWidth)}px`);
+    setDeskVar(desk, "--desk-phone-slack", `${desk.clientHeight}px`);
     paper.style.transform = `scale(${zoom})`;
     paperSlot.style.width = `${sheet.template.paper.widthIn * PX_PER_IN * zoom}px`;
     paperSlot.style.height = `${sheet.template.paper.heightIn * PX_PER_IN * zoom}px`;
@@ -837,9 +838,23 @@ export function bindDesk(input: {
       originX: placed.x + (box ? box.x * PX_PER_IN * zoom : 0) - deskInset.left,
       originY: placed.y + (box ? box.y * PX_PER_IN * zoom : 0),
     });
-    camera = { zoom, scrollLeft: centered.scrollLeft, scrollTop: centered.scrollTop, fitted };
+    // A phone's paper is wider than tall: the fit is by width, and centring it
+    // left a grey band above the paper (critique 7). It sits under the Sheet
+    // pill instead, so a drawer rising from the bottom bar covers only desk.
+    const shownH = box ? box.h * PX_PER_IN * zoom : slotH;
+    const top = phone ? phoneTopInset() : 0;
+    const scrollTop = phone && shownH < viewH - top ? Math.max(0, placed.y + (box ? box.y * PX_PER_IN * zoom : 0) - top) : centered.scrollTop;
+    camera = { zoom, scrollLeft: centered.scrollLeft, scrollTop, fitted };
     applyCamera();
     flash();
+  };
+
+  /** Room the phone's floating Sheet pill takes at the top of the desk, plus a margin. */
+  const phoneTopInset = (): number => {
+    const chip = document.querySelector<HTMLElement>(".phone-chip");
+    const deskTop = desk.getBoundingClientRect().top;
+    const bottom = chip && chip.offsetParent !== null ? chip.getBoundingClientRect().bottom - deskTop : 48;
+    return Math.max(0, bottom) + 12;
   };
 
   const fitWidth = (): void => {
