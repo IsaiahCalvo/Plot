@@ -160,6 +160,7 @@ import type { Point as DrawPoint } from "./geom.ts";
 import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./resize.ts";
 import { editShapeVertexOn, type VertexOp } from "./vertex-edit.ts";
 import { holdTouched, pullInsideFrame, type HoldMode } from "./frame-keep.ts";
+import { drawZoneDividerOn } from "./zone-divide.ts";
 import { applyWallEdit, drawWallsOn, drawZoneOn, refitZones, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
 import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.ts";
 import { apertureInches } from "./snap.ts";
@@ -439,6 +440,8 @@ export type PlotAction =
   | { readonly type: "drawWalls"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly closed?: boolean; readonly thicknessIn?: number; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "editWalls"; readonly sheetId: string; readonly edit: WallEdit }
   | { readonly type: "drawZone"; readonly sheetId: string; readonly at: DrawPoint; readonly name?: string; readonly id?: string }
+  /** Rayon's Zone divider: bounds Zones like a Wall's face, and splits a Zone it crosses (zone-divide.ts). */
+  | { readonly type: "drawZoneDivider"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly id?: string; readonly zoneIds?: readonly string[] }
   | { readonly type: "placeSymbol"; readonly sheetId: string; readonly symbolId: string; readonly at: DrawPoint; readonly id?: string; readonly widthIn?: number; readonly heightIn?: number; readonly rotationDeg?: number }
   | { readonly type: "editSymbol"; readonly sheetId: string; readonly shapeId: string; readonly patch: SymbolPatch }
   | { readonly type: "offsetLine"; readonly sheetId: string; readonly shapeId: string; readonly through: DrawPoint }
@@ -1853,6 +1856,12 @@ function applyActionCore(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => drawZoneOn(sheet, action)),
       }));
+    case "drawZoneDivider": {
+      const sheet = requireSheet(document, action.sheetId);
+      const out = wrapDrawError(() => drawZoneDividerOn(sheet, document.devices, action));
+      const next = updateSheet(document, action.sheetId, out.sheet, input.now);
+      return out.devices === document.devices ? next : withDevices(next, out.devices, input.now);
+    }
     case "placeSymbol":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => placeSymbolOn(sheet, action)) }));
     case "editSymbol":

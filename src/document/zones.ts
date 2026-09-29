@@ -76,6 +76,53 @@ export function zoneAreaLabel(points: readonly Point[], paperInPerWorldIn: numbe
   return `${paper.toFixed(2)} sq in on paper`;
 }
 
+/**
+ * Rayon's Zone divider (DV): a thin line on the Zones Layer that bounds Zones
+ * the way a Wall's face does, without being a wall. It splits an open office
+ * from its lobby when the architect drew no wall between them, so each gets
+ * its own name for the schedules' Location column. It draws as a thin dashed
+ * guide on screen and does not print: Rayon shows it only as an editing guide,
+ * and the two Zones' own edges and tags already show the split on paper.
+ */
+export type DividerGeom = {
+  readonly kind: "divider";
+  readonly a: Point;
+  readonly b: Point;
+};
+
+export function parseDividerGeom(value: Record<string, unknown>): DividerGeom {
+  return { kind: "divider", a: requirePoint(value.a, "Zone divider start"), b: requirePoint(value.b, "Zone divider end") };
+}
+
+/** The Zone a point sits in: the smallest one that holds it, so a room inside a room wins. */
+export function zoneNameAt(shapes: readonly { readonly geom: { readonly kind: string } }[], point: Point): string {
+  let best: ZoneGeom | null = null;
+  let bestArea = Number.POSITIVE_INFINITY;
+  for (const shape of shapes) {
+    if (shape.geom.kind !== "zone") continue;
+    const zone = shape.geom as ZoneGeom;
+    if (!zone.name || !insideRing(point, zone.points)) continue;
+    const area = ringArea(zone.points);
+    if (area < bestArea) {
+      best = zone;
+      bestArea = area;
+    }
+  }
+  return best?.name ?? "";
+}
+
+function insideRing(point: Point, ring: readonly Point[]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+    const a = ring[i]!;
+    const b = ring[j]!;
+    if (a.yIn > point.yIn !== b.yIn > point.yIn && point.xIn < ((b.xIn - a.xIn) * (point.yIn - a.yIn)) / (b.yIn - a.yIn) + a.xIn) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
 export function cleanZoneName(value: string): string {
   return value.replace(/\s+/g, " ").trim().slice(0, ZONE_NAME_MAX);
 }

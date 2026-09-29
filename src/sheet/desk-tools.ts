@@ -1745,7 +1745,7 @@ export function bindShapeEditing(input: {
       // and a second double-click swaps back. One set at a time, so they never
       // fight for a press.
       const kind = shape?.geom.kind;
-      if (pressCount(event) >= 2 && already && shape && vertexSpec(shape.geom) && kind !== "line" && kind !== "arrow" && kind !== "wall" && kind !== "dimension") {
+      if (pressCount(event) >= 2 && already && shape && vertexSpec(shape.geom) && kind !== "line" && kind !== "arrow" && kind !== "wall" && kind !== "divider" && kind !== "dimension") {
         toggleBoxMode(bodyId);
         input.onSelectItems?.(selected());
         event.preventDefault();

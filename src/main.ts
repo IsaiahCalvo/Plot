@@ -3388,6 +3388,8 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
         action: { type: "selectItems", sheetId: state.selectedSheetId, items: [{ kind: "shape", id: created.id }] },
       });
     }
+    // A divider that split a Zone leaves the new piece picked, its name ready to type.
+    const splitZone = commit.type === "drawZoneDivider" && created?.geom.kind === "zone" ? created : null;
     state.selectedDeviceId = null;
     // Rayon's Once: one Shape, then back to Select with it picked. Loop keeps
     // the command armed for the next one.
@@ -3400,11 +3402,24 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
     if (once && state.tool === "select") {
       resetDrawSession();
     }
-    setStatus(savedShapeStatus(commit));
+    setStatus(splitZone && splitZone.geom.kind === "zone" ? `Split the Zone. Name ${splitZone.geom.name}` : savedShapeStatus(commit));
+    render();
+    if (splitZone) focusZoneName();
+    return;
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not draw that Shape", "error");
   }
   render();
+}
+
+/** The picked Zone's name field in the right panel, focused with its text selected. */
+function focusZoneName(): void {
+  requestAnimationFrame(() => {
+    const field = document.querySelector<HTMLInputElement>('[data-wall-edit="zone-name"]');
+    if (!field) return;
+    field.focus({ preventScroll: true });
+    field.select();
+  });
 }
 
 function drawAction(commit: DrawCommit, sheetId: string): PlotAction {
@@ -3416,6 +3431,9 @@ function drawAction(commit: DrawCommit, sheetId: string): PlotAction {
   }
   if (commit.type === "drawWall") {
     return { type: "drawWall", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
+  }
+  if (commit.type === "drawZoneDivider") {
+    return { type: "drawZoneDivider", sheetId, a: commit.a, b: commit.b };
   }
   if (commit.type === "drawArrow") {
     return { type: "drawArrow", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
@@ -3483,6 +3501,9 @@ function savedShapeStatus(commit: DrawCommit): string {
   }
   if (commit.type === "drawWall") {
     return "Drew a Wall";
+  }
+  if (commit.type === "drawZoneDivider") {
+    return "Drew a Zone divider";
   }
   if (commit.type === "drawArrow") {
     return "Drew an Arrow";

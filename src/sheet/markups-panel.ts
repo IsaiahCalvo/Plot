@@ -35,6 +35,7 @@ const KINDS: Readonly<Record<string, Kind>> = {
   symbol: { word: "Symbol", glyph: "block", group: "symbols" },
   wall: { word: "Wall", glyph: "wall", group: "walls" },
   zone: { word: "Zone", glyph: "zone", group: "walls" },
+  divider: { word: "Zone divider", glyph: "divider", group: "walls" },
 };
 
 const GROUPS: readonly [string, string][] = [
