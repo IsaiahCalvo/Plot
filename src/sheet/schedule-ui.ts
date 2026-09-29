@@ -99,7 +99,7 @@ function scheduleHeadHtml(input: {
           <button type="button" class="p-btn is-icon sc-wide-btn" data-schedule-wide aria-pressed="false" aria-label="Full width" title="Full width">${WIDE_SVG}</button>
           <button type="button" class="p-btn sc-place" ${place.attr} title="${escapeAttr(place.title)}">${escapeAttr(place.label)}</button>
           <button type="button" class="p-btn" data-import-pick title="Update rows from an Excel file, matched by Tag">${UP_SVG}Import .xlsx</button>
-          <input type="file" hidden tabindex="-1" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-import-schedule-xlsx />
+          <input type="file" hidden tabindex="-1" accept=".xlsx,.xls,.ods,.csv,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" data-import-schedule-xlsx />
           <button type="button" class="p-btn is-primary" data-export-schedule-xlsx title="Save this schedule as an Excel file">${DOWN_SVG}Export .xlsx</button>
           <details class="sc-more">
             <summary class="p-btn is-icon" aria-label="More schedule actions" title="More">${MORE_SVG}</summary>

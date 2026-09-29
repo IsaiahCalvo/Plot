@@ -677,8 +677,8 @@ export function serializeScheduleXlsx(document: ScheduleHost, kind: ScheduleKind
   return writeXlsxSheet({ sheetName: scheduleTitle(kind), rows: tableOf(document, kind) });
 }
 
-export function parseScheduleXlsx(bytes: Uint8Array): ScheduleExcelRow[] {
-  return parseScheduleTable(readXlsxSheet(bytes));
+export async function parseScheduleXlsx(bytes: Uint8Array): Promise<ScheduleExcelRow[]> {
+  return parseScheduleTable(await readXlsxSheet(bytes));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

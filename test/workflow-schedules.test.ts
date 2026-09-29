@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { strFromU8, unzipSync } from "fflate";
+import { workbookZip } from "./xlsx-fixture.ts";
 import { applyAction, createProject } from "../src/document/index.ts";
 import { isPlainNumber, readXlsxSheet, writeXlsxSheet } from "../src/document/xlsx.ts";
 import { applyPatchingExcelOn, parsePatchingTable } from "../src/document/patching.ts";
@@ -17,13 +18,13 @@ function camerasOn(count: number) {
 }
 
 describe("xlsx the way Excel writes it (workflow audit 4 and 13)", () => {
-  it("reads a self-closing blank cell without shifting the row", () => {
-    const sheet = `<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Tag</t></is></c><c r="B1" t="inlineStr"><is><t>Description</t></is></c><c r="C1" t="inlineStr"><is><t>IP</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>C-1-01</t></is></c><c r="B2" s="1"/><c r="C2" t="inlineStr"><is><t>10.0.0.5</t></is></c></row><row r="3"/></sheetData></worksheet>`;
-    const rows = readXlsxSheet(zipSync({ "xl/worksheets/sheet1.xml": strToU8(sheet) }));
+  it("reads a self-closing blank cell without shifting the row", async () => {
+    const sheet = `<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Tag</t></is></c><c r="B1" t="inlineStr"><is><t>Description</t></is></c><c r="C1" t="inlineStr"><is><t>IP</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>C-1-01</t></is></c><c r="B2" s="1"/><c r="C2" t="inlineStr"><is><t>10.0.0.5</t></is></c></row><row r="3"/></sheetData>`;
+    const rows = await readXlsxSheet(workbookZip({ sheets: [{ name: "Sheet1", xml: sheet }] }));
     expect(rows[1]).toEqual(["C-1-01", "", "10.0.0.5"]);
   });
 
-  it("writes numbers as numbers, a bold frozen header and fitted widths, and reads them back", () => {
+  it("writes numbers as numbers, a bold frozen header and fitted widths, and reads them back", async () => {
     const bytes = writeXlsxSheet({ sheetName: "Patching Schedule", rows: [["Tag", "VLAN", "IP", "Port"], ["C-1-01", "20", "10.20.1.5", "01"]] });
     const xml = strFromU8(unzipSync(bytes)["xl/worksheets/sheet1.xml"]!);
     expect(xml).toContain(`<c r="B2"><v>20</v></c>`);
@@ -31,7 +32,7 @@ describe("xlsx the way Excel writes it (workflow audit 4 and 13)", () => {
     expect(xml).toContain(`state="frozen"`);
     expect(xml).toMatch(/<c r="A1" s="1" t="inlineStr">/);
     expect(xml).toContain(`<col min="3" max="3" width="12" customWidth="1"/>`);
-    expect(readXlsxSheet(bytes)[1]).toEqual(["C-1-01", "20", "10.20.1.5", "01"]);
+    expect((await readXlsxSheet(bytes))[1]).toEqual(["C-1-01", "20", "10.20.1.5", "01"]);
     expect(isPlainNumber("10.20.1.5")).toBe(false);
     expect(isPlainNumber("1.50")).toBe(false);
     expect(isPlainNumber("12")).toBe(true);

@@ -156,7 +156,7 @@ describe("Patching columns and Excel", () => {
     ).toThrow(/passwords, licenses, BACnet, or servers/);
   });
 
-  it("saves a patching workbook next to the .plt in a temp job folder", () => {
+  it("saves a patching workbook next to the .plt in a temp job folder", async () => {
     const folder = tempDir();
     let document = drop(withSheet(), "block-c", 5, 4);
     document = applyAction({
@@ -169,7 +169,7 @@ describe("Patching columns and Excel", () => {
     });
     const xlsxPath = patchingXlsxPathFor(filePath);
     expect(existsSync(xlsxPath)).toBe(true);
-    const rows = parsePatchingXlsx(readFileSync(xlsxPath));
+    const rows = await parsePatchingXlsx(readFileSync(xlsxPath));
     expect(rows[0]).toMatchObject({ tag: "C-2-01", location: "", vlan: "40" });
   });
 
@@ -384,7 +384,7 @@ describe("Patching Sheets and leftover pages", () => {
     expect(next.find((section) => section.letter === "B")?.sheets).toEqual(document.sections.find((section) => section.letter === "B")?.sheets);
   });
 
-  it("keeps Patching Sheets and Excel after save and open", () => {
+  it("keeps Patching Sheets and Excel after save and open", async () => {
     const folder = tempDir();
     let document = drop(withSheet(), "block-acp");
     document = applyAction({
@@ -400,7 +400,7 @@ describe("Patching Sheets and leftover pages", () => {
     expect(opened.scheduleView).toBe("patching");
     expect(patchingRowsOf(opened).map((row) => row.tag)).toEqual(["ACP-2-01", "WAP-2-01"]);
     expect(opened.devices.find((device) => device.name === "WAP-2-01")?.placement).toEqual({ kind: "unplaced" });
-    expect(parsePatchingXlsx(readFileSync(patchingXlsxPathFor(filePath))).map((row) => row.tag)).toEqual([
+    expect((await parsePatchingXlsx(readFileSync(patchingXlsxPathFor(filePath)))).map((row) => row.tag)).toEqual([
       "ACP-2-01",
       "WAP-2-01",
     ]);
@@ -464,11 +464,11 @@ describe("Patching edge cases", () => {
     ).toThrow(/not a Patching Schedule/);
   });
 
-  it("reads an empty worksheet as no rows", () => {
+  it("reads an empty worksheet as no rows", async () => {
     const bytes = writeXlsxSheet({
       sheetName: "Patching Schedule",
       rows: [["Tag", "Description", "Location", "Switch", "Switch port", "Patch-panel port", "VLAN", "IP", "Subnet mask", "Gateway", "MAC"]],
     });
-    expect(parsePatchingXlsx(bytes)).toEqual([]);
+    expect(await parsePatchingXlsx(bytes)).toEqual([]);
   });
 });

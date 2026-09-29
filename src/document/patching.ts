@@ -614,8 +614,8 @@ export function serializePatchingXlsx(document: Pick<PatchingHost, "stencil" | "
   return writeXlsxSheet({ sheetName: PATCHING_TITLE, rows: tableOf(document) });
 }
 
-export function parsePatchingXlsx(bytes: Uint8Array): PatchingExcelRow[] {
-  return parsePatchingTable(readXlsxSheet(bytes));
+export async function parsePatchingXlsx(bytes: Uint8Array): Promise<PatchingExcelRow[]> {
+  return parsePatchingTable(await readXlsxSheet(bytes));
 }
 
 export function patchingXlsxPathFor(pltPath: string): string {

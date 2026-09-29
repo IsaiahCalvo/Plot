@@ -2215,9 +2215,9 @@ async function importScheduleXlsx(file: File): Promise<void> {
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (state.document?.scheduleView === "patching") {
-      await applyPatchingRows(parsePatchingXlsx(bytes));
+      await applyPatchingRows(await parsePatchingXlsx(bytes));
     } else {
-      await applyScheduleRows(parseScheduleXlsx(bytes));
+      await applyScheduleRows(await parseScheduleXlsx(bytes));
     }
   } catch (error) {
     if (!(error instanceof ScheduleClashError) && !(error instanceof PatchingClashError)) {
@@ -2239,7 +2239,7 @@ async function applyJobPatchingExcel(): Promise<void> {
     );
     const binary = atob(payload.bytesBase64);
     const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-    await applyPatchingRows(parsePatchingXlsx(bytes));
+    await applyPatchingRows(await parsePatchingXlsx(bytes));
   } catch (error) {
     if (!(error instanceof PatchingClashError)) {
       setStatus(error instanceof Error ? error.message : "Could not apply that job Excel", "error");
