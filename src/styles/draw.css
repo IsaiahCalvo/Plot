@@ -778,6 +778,19 @@
   opacity: 0.92;
 }
 
+/* Picked for the Delete key (src/sheet/manage-ui.ts): an outline, so the paper's box does not move. */
+.notes-frame.is-picked,
+.sheet-view.is-picked,
+.sheet-table.is-picked {
+  outline: 2px solid var(--select);
+  outline-offset: 2px;
+}
+
+.marker-mark.is-dragging {
+  cursor: grabbing;
+  opacity: 0.85;
+}
+
 .notes-list {
   margin: 0;
   padding: 0 0.1in 0.12in 0.1in;

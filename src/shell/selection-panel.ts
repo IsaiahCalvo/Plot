@@ -218,7 +218,7 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
       { edit: "device-h", value: num(placed.heightIn), label: "Height", unit: "in", numeric: true, data: who },
     ))}
     ${device.sizeOverride ? row("Size", `<button type="button" class="pp-btn pp-btn-inline" data-pp-project-size ${who} title="Give this Device the Project symbol size again">Use Project size</button>`) : ""}`
-    : row("Placement", stat("Unplaced", "Drag it from the Unplaced list onto the plan"));
+    : row("Placement", `<button type="button" class="pp-btn pp-btn-inline" data-place-unplaced="${esc(device.id)}" title="Or drag it from the Unplaced list onto the plan">Place on this Sheet</button>`);
   const room = deviceField(device, "location");
   const propertyRows = `
     ${row("Category", stat(category?.name ?? "None"))}
@@ -724,10 +724,23 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
     ${row("Floor", input(floor))}
     ${row("Paper", stat(drawingSizeLabel(sheet)))}
     ${row("Scale", scale)}
+    ${row("For Record", forRecordSeg(sheet))}
     ${underlay ? "" : row("Underlay", stat("None", "Place floor plan puts a PDF or a picture here"))}`;
   const duplicate = `<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-duplicate-sheet]" title="Copy this Sheet onto a new floor">${icon("copy", 14)}Duplicate sheet</button></div>`;
   const titleBlock = deskFocus.get() === "titleBlock" ? titleBlockPanelHtml(sheet) : "";
   return `${titleBlock}${project}${section("sheet", "Sheet", sheetRows)}${underlaySectionHtml(sheet)}${duplicate}`;
+}
+
+/**
+ * The red For Record stamp, on or off. Off, the title block holds no text to
+ * click, so the Sheet section carries the switch (src/sheet/manage-ui.ts sends it).
+ */
+function forRecordSeg(sheet: Sheet): string {
+  const on = sheet.titleBlock.forRecord;
+  const off = canEdit() ? "" : "disabled";
+  const item = (value: boolean, label: string): string =>
+    `<button type="button" class="seg-item" data-for-record-set="${value ? "on" : "off"}" aria-pressed="${on === value}" ${off}>${label}</button>`;
+  return `<div class="seg pp-seg" role="group" aria-label="For Record stamp">${item(false, "Off")}${item(true, "On")}</div>`;
 }
 
 function noteBody(sheet: Sheet): string {

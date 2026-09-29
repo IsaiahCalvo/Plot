@@ -6,6 +6,7 @@ import { applyDimensionAction, type DimensionAction } from "./dimension-actions.
 import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
 import { renumberDevicesOn, type RenumberAction } from "./renumber.ts";
 import { applySheetAction, nextFreeSheetId, type SheetAction } from "./sheet-actions.ts";
+import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from "./manage-actions.ts";
 import { carryUnderlayScale } from "./underlay-carry.ts";
 import { relinkDimensions } from "./dimension-links.ts";
 import { shiftPlanContents } from "./move-plan.ts";
@@ -492,7 +493,8 @@ export type PlotAction =
   | DimensionAction
   | LayerAction
   | RenumberAction
-  | SheetAction;
+  | SheetAction
+  | ManageAction;
 
 export class PlotDocumentError extends Error {
   readonly name = "PlotDocumentError";
@@ -2078,6 +2080,24 @@ function applyActionCore(input: {
         wrapDeviceError(() => renumberDevicesOn({ stencil: document.stencil, devices: document.devices, deviceIds: action.deviceIds })),
         input.now,
       );
+    case "removeUnderlay":
+    case "deleteView":
+    case "removeSheetTable":
+    case "removeNotes":
+    case "moveMarker":
+    case "duplicateMarker":
+    case "deleteRevisionRow":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: applyManageSheetAction(sheet, action) }));
+    case "placeUnplacedDevice": {
+      const sheet = requireSheet(document, action.sheetId);
+      if (isPatchingSheet(sheet)) {
+        throw new PlotDocumentError("Place a Device on a plan Sheet, not a Patching Schedule");
+      }
+      const devices = wrapDeviceError(() =>
+        placeUnplacedDeviceOn({ stencil: document.stencil, devices: document.devices, sheet, deviceId: action.deviceId, xIn: action.xIn, yIn: action.yIn, symbolSizeIn: projectSymbolSizeIn(document) }),
+      );
+      return withDevices(document, devices, input.now);
+    }
     default: {
       const _exhaustive: never = action;
       throw new PlotDocumentError(`Unknown action: ${String(_exhaustive)}`);

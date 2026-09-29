@@ -19,6 +19,14 @@ function send(action: PlotAction, done: string): void {
   panelAction.peek()?.(action, done);
 }
 
+/** Take one door or window out of its Wall; the Wall stays. The canvas menu's Delete on a picked opening. */
+export function deleteOpening(focus: { wallId: string; openingId: string }): void {
+  const sheetId = ctx?.sheet.id;
+  if (!sheetId) return;
+  setFocusedOpening(null);
+  send({ type: "editWalls", sheetId, edit: { op: "deleteOpening", shapeId: focus.wallId, openingId: focus.openingId } }, "Deleted the opening");
+}
+
 function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 }
@@ -208,7 +216,9 @@ function onKey(event: KeyboardEvent): void {
   const focus = focusedOpening();
   if (c.tool === "select" && focus && (event.key === "Delete" || event.key === "Backspace")) {
     event.preventDefault();
-    event.stopPropagation();
+    // Immediate: the Select tool's own Delete sits on the same window and
+    // would take the whole host Wall with the door.
+    event.stopImmediatePropagation();
     setFocusedOpening(null);
     send({ type: "editWalls", sheetId: c.sheet.id, edit: { op: "deleteOpening", shapeId: focus.wallId, openingId: focus.openingId } }, "Deleted the opening");
   }

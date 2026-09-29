@@ -16,6 +16,7 @@ import { cornerOf, resizedBox } from "./handle-drag.ts";
 import { grabForPress, interiorShapeUnderPointer } from "./hit.ts";
 import { gripIndex, type HandleId } from "./handles.ts";
 import { pressCount } from "./press-count.ts";
+import { focusedOpening } from "./wall-focus.ts";
 import { boxPad, grabOffset, gripCursor, unpadBox } from "./grip-drag.ts";
 import { pickVertex, pickedVertex, toggleBoxMode } from "./grip-state.ts";
 import { vertexAnchor, vertexSpec, type VertexOp } from "../document/vertex-edit.ts";
@@ -1850,6 +1851,10 @@ export function bindShapeEditing(input: {
       return;
     }
     if (event.key === "Delete" || event.key === "Backspace") {
+      // A picked door or window is deleted on its own (wall-gestures.ts), not with its Wall.
+      if (focusedOpening() && ids.length === 1 && ids[0] === focusedOpening()!.wallId) {
+        return;
+      }
       const onlyShapes = selected().every((item) => item.kind === "shape");
       if (onlyShapes && input.onDeleteShapes) {
         // Spec 5.7 -- a Shapes-only delete needs no resequence dialog.

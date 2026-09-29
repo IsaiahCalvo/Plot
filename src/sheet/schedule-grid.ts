@@ -7,6 +7,7 @@ import { installGridKeys, type GridKeyTarget } from "./schedule-grid-keys.ts";
 import { tileWords } from "./stencil.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { duplicateCells, scheduleContextItems } from "./schedule-link.ts";
+import { headerMenuItems, hiddenColumns, setColumnHidden, showAllColumns } from "./schedule-columns.ts";
 
 /**
  * The Schedule's editing surface is Jspreadsheet CE (MIT), not a grid of our
@@ -31,6 +32,8 @@ export type GridHandlers = {
   readonly onRowPick?: (kind: OpenScheduleKind, deviceId: string) => void;
   /** Show on plan from the row menu, zooming to it. */
   readonly onShowOnPlan?: (deviceId: string) => void;
+  /** Delete this row's Device, from the row menu. */
+  readonly onDeleteDevice?: (deviceId: string) => void;
 };
 
 type Sort = { readonly col: number; readonly dir: 0 | 1 };
@@ -182,10 +185,27 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
     toolbar: false,
     about: false,
     parseFormulas: false,
-    contextMenu: (_sheet, _x, y, _event, _items, role) => {
+    contextMenu: (_sheet, x, y, _event, _items, role) => {
+      if (state && role === "header") {
+        const target = state;
+        const indexOf = (key: string): number => target.view.columns.findIndex((column) => column.key === key);
+        return headerMenuItems({
+          kind: target.kind,
+          column: target.view.columns[Number(x)],
+          onHide: (key) => {
+            setColumnHidden(target.kind, key, true);
+            if (indexOf(key) >= 0) target.sheet.hideColumn(indexOf(key));
+          },
+          onShowAll: () => {
+            const all = hiddenColumns(target.kind).map(indexOf).filter((index) => index >= 0);
+            showAllColumns(target.kind);
+            if (all.length > 0) target.sheet.showColumn(all);
+          },
+        }) as unknown as ReturnType<typeof scheduleContextItems>;
+      }
       if (!state || (role !== "cell" && role !== "row")) return false as unknown as null;
       const deviceId = state.ids[Number(y)] ?? null;
-      return scheduleContextItems({ deviceId, target: keyTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id) });
+      return scheduleContextItems({ deviceId, target: keyTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id), onDelete: (id) => state?.handlers.onDeleteDevice?.(id) });
     },
     worksheets: [
       {
@@ -263,6 +283,8 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   host.append(sink);
   holdFocus(host);
   state = { kind: input.kind, host, sheet, sink, view: input.view, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers, linked: null, picked: null };
+  const hidden = hiddenColumns(input.kind).map((key) => input.view.columns.findIndex((column) => column.key === key)).filter((index) => index >= 0);
+  if (hidden.length > 0) sheet.hideColumn(hidden);
   installSortClick(host, sheet);
   installGridKeys(keyTarget(state));
   installTabWrap();

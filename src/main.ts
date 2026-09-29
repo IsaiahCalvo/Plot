@@ -60,6 +60,7 @@ import {
 } from "./document/patching.ts";
 import { defaultStroke, type ArcConstruction, type CircleConstruction, type StrokeStyle } from "./document/shapes.ts";
 import { startSheetRename } from "./shell/sheet-rename.ts";
+import { installManage } from "./sheet/manage-ui.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
 import { validatePlotName } from "./document/names.ts";
 import { plotPathForBoot } from "./document/boot-plot.ts";
@@ -367,7 +368,7 @@ function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument
   }
 }
 
-function typeIntoField(key: string, action: PlotAction): void {
+function typeIntoField(key: string, action: PlotAction, label?: string): void {
   if (!state.document) {
     return;
   }
@@ -375,7 +376,28 @@ function typeIntoField(key: string, action: PlotAction): void {
     closeFieldSession();
   }
   state.document = applyTracked({ document: state.document, action, policy: "skip", fieldSession: key });
-  fieldSession = { key };
+  fieldSession = { key, label };
+}
+
+/**
+ * A drag that writes on every frame is one undo step: frames write with `skip`
+ * and the release (or a pause, for a wheel) records the step.
+ */
+function dragWrite(key: string, action: PlotAction, label: string, end: "release" | "pause" = "release"): void {
+  const fresh = fieldSession?.key !== key;
+  typeIntoField(key, action, label);
+  const close = (): void => {
+    if (fieldSession?.key === key) {
+      closeFieldSession();
+      render();
+    }
+  };
+  if (end === "pause") {
+    window.clearTimeout(nudgeTimer);
+    nudgeTimer = window.setTimeout(close, 600);
+  } else if (fresh) {
+    window.addEventListener("pointerup", close, { once: true });
+  }
 }
 let statusClearTimer: number | undefined;
 let persistChain: Promise<unknown> = Promise.resolve();
@@ -1593,10 +1615,8 @@ async function nudgeUnderlay(xIn: number, yIn: number): Promise<void> {
   }
   const before = findSheet(state.document, state.selectedSheetId);
   try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "nudgeUnderlay", sheetId: state.selectedSheetId, xIn, yIn },
-    });
+    // Every frame of the drag writes; the release is the one undo step.
+    dragWrite("drag:underlay", { type: "nudgeUnderlay", sheetId: state.selectedSheetId, xIn, yIn }, "Move the Underlay");
     const after = findSheet(state.document, state.selectedSheetId);
     if (before && after) {
       if (JSON.stringify(before.titleBlock) !== JSON.stringify(after.titleBlock)) {
@@ -2373,6 +2393,13 @@ const scheduleGridHandlers: GridHandlers = {
   },
   onRowPick: (_kind, deviceId) => showDevice(deviceId),
   onShowOnPlan: (deviceId) => showDevice(deviceId, true),
+  // A row is a Device: deleting it asks the same renumber-or-gap question the plan does.
+  onDeleteDevice: (deviceId) => {
+    state.selectedDeviceId = deviceId;
+    state.deletePromptId = deviceId;
+    state.deletePromptIds = [deviceId];
+    render();
+  },
 };
 
 async function applyGridPaste(kind: OpenScheduleKind, plan: GridPastePlan): Promise<void> {
@@ -2462,10 +2489,7 @@ async function zoomSheetView(viewId: string, zoom: number): Promise<void> {
     return;
   }
   try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "setSheetViewZoom", sheetId: state.selectedSheetId, viewId, zoom },
-    });
+    dragWrite(`wheel:view:${viewId}`, { type: "setSheetViewZoom", sheetId: state.selectedSheetId, viewId, zoom }, "Zoom View", "pause");
     await persistOpen("Zoomed View");
     render();
   } catch (error) {
@@ -2546,7 +2570,9 @@ async function addNoteItem(): Promise<string | null> {
     createdId = last?.id ?? null;
     setStatus(last ? `Note ${last.number}` : "Note added");
     render();
-    await persistOpen("Saved Note");
+    // Not awaited: the new note takes the caret now, so a fast typist's keys
+    // after Enter land in it rather than in the note he just left.
+    void persistOpen("Saved Note");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not add a Note", "error");
     render();
@@ -2559,10 +2585,13 @@ async function editNote(noteId: string, patch: { number?: number; text?: string 
     return;
   }
   try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "editNote", sheetId: state.selectedSheetId, noteId, ...patch },
-    });
+    const action: PlotAction = { type: "editNote", sheetId: state.selectedSheetId, noteId, ...patch };
+    if (patch.number === undefined) {
+      // Typing a note is one undo step per note, like a title block field.
+      typeIntoField(`note:${noteId}`, action, historyLabel(action) ?? "Edit a Note");
+    } else {
+      state.document = applyTracked({ document: state.document, action });
+    }
     const sheet = findSheet(state.document, state.selectedSheetId);
     if (sheet) {
       syncMarkerNumbers(document.querySelector(".desk-stack") ?? document.body, sheet);
@@ -2582,10 +2611,7 @@ async function moveNotes(xIn: number, yIn: number): Promise<void> {
     return;
   }
   try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "moveNotes", sheetId: state.selectedSheetId, xIn, yIn },
-    });
+    dragWrite("drag:notes", { type: "moveNotes", sheetId: state.selectedSheetId, xIn, yIn }, "Move Notes frame");
     window.clearTimeout(fieldSaveTimer);
     fieldSaveTimer = window.setTimeout(() => {
       void persistOpen("Saved Notes");
@@ -2601,10 +2627,7 @@ async function resizeNotes(widthIn: number, heightIn: number): Promise<void> {
     return;
   }
   try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "resizeNotes", sheetId: state.selectedSheetId, widthIn, heightIn },
-    });
+    dragWrite("drag:notes-size", { type: "resizeNotes", sheetId: state.selectedSheetId, widthIn, heightIn }, "Resize Notes frame");
     window.clearTimeout(fieldSaveTimer);
     fieldSaveTimer = window.setTimeout(() => {
       void persistOpen("Saved Notes");
@@ -3427,10 +3450,8 @@ async function resizeDevice(deviceId: string, widthIn: number, heightIn: number)
     return;
   }
   try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "resizeDevice", deviceId, widthIn, heightIn },
-    });
+    // Every frame of the corner drag writes; the release is the one undo step.
+    dragWrite(`drag:device-size:${deviceId}`, { type: "resizeDevice", deviceId, widthIn, heightIn }, "Resize Device");
     window.clearTimeout(fieldSaveTimer);
     fieldSaveTimer = window.setTimeout(() => {
       void persistOpen("Saved size");
@@ -3751,7 +3772,7 @@ function bindGlobalKeys(): void {
   bindNotesList();
   // Leaving a title block field ends its one undo step.
   document.addEventListener("focusout", (event) => {
-    if (fieldSession && event.target instanceof Element && event.target.closest("[data-field], .tb-commit")) {
+    if (fieldSession && event.target instanceof Element && event.target.closest("[data-field], .tb-commit, [data-note-text], [data-nl-text]")) {
       closeFieldSession();
     }
   });
@@ -4498,4 +4519,5 @@ installFind({ document: () => state.document, onGo: goToFindHit });
 installPatchingJump(() => void openSchedule("patching"));
 installDeviceCard({ document: () => state.document, send: (action, done) => void panelAction.peek()?.(action, done) });
 installDockFit();
+installManage();
 void boot();

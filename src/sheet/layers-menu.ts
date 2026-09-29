@@ -63,9 +63,17 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
   const swatches = LAYER_SWATCHES.map((color) => `<button type="button" class="layer-swatch" data-swatch="${color}" style="background:${color}" aria-pressed="${color === current}" aria-label="Colour ${color}"></button>`).join("");
   const item = (id: string, label: string, glyph: string, off = false): string =>
     `<button type="button" class="menu-item" role="menuitem" data-layer-item="${id}" ${off ? "disabled" : ""}>${glyph}<span>${esc(label)}</span></button>`;
+  // AutoCAD's LAYISO pick, Visio's Select Layer: everything on it on this Sheet, ready for Delete or Move.
+  const onIt = [
+    ...desk.sheet.shapes.filter((shape) => shape.layerId === layer.id).map((shape) => ({ kind: "shape" as const, id: shape.id })),
+    ...desk.document.devices
+      .filter((device) => device.layerId === layer.id && device.placement.kind === "placed" && device.placement.sheetId === desk.sheet.id)
+      .map((device) => ({ kind: "device" as const, id: device.id })),
+  ];
   const rows = input.coloursOnly
     ? ""
     : `${item("rename", "Rename", icon("text", 14))}
+      ${item("select", onIt.length > 0 ? `Select everything on it (${onIt.length})` : "Nothing on it on this Sheet", "", onIt.length === 0)}
       ${item("up", "Move up", "", index === 0)}
       ${item("down", "Move down", "", index === layers.length - 1)}
       <div class="menu-rule" role="separator"></div>
@@ -107,6 +115,7 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
     }
     const what = target.dataset.layerItem;
     if (what === "rename") input.rename();
+    if (what === "select") editHost.peek()?.run({ type: "selectItems", sheetId: desk.sheet.id, items: onIt }, `Picked ${onIt.length} on ${layer.name}. Delete removes them.`);
     if (what === "up") runLayer({ type: "moveLayer", layerId: layer.id, toIndex: index - 1 }, "Layer moved up");
     if (what === "down") runLayer({ type: "moveLayer", layerId: layer.id, toIndex: index + 1 }, "Layer moved down");
     if (what === "delete") openDeleteLayer(layer.id);
