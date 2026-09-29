@@ -15,6 +15,7 @@ import { tileWords } from "../sheet/stencil.ts";
 import { createSlot, type Slot } from "./store.ts";
 import { dimensionBodyHtml, installDimensionPanel, nextDimensionHtml, rememberDimensionSheet } from "./dimension-panel.ts";
 import { wallPanelBody, wallToolBody } from "../sheet/wall-panel.ts";
+import { formatRunLength } from "../sheet/wall-units.ts";
 import { symbolPanelBody } from "../sheet/symbol-panel.ts";
 import { textBackgroundRowHtml, underlaySectionHtml } from "./underlay-panel.ts";
 
@@ -323,7 +324,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
   const arrow = shape.geom.kind === "arrow" ? shape.geom : null;
   const styleRows = `${shapeStrokeRows([shape.id], shape.stroke)}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}`;
   const length = lengthOf(shape);
-  const props = length === null ? "" : section("properties", "Properties", row("Length", stat(`${num(length)} in`)));
+  const props = length === null ? "" : section("properties", "Properties", row("Length", stat(formatRunLength(length, sheetScale(sheet)))));
   return `
     ${section("selection", "Selection", selectionRows, `<span class="pp-kind">${esc(shapeWord(shape))}</span>`)}
     ${section("modify", "Modify", modifyRows)}

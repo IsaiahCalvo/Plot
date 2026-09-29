@@ -39,6 +39,16 @@ export function formatSpan(paperIn: number, scale: number | null): string {
 }
 
 /**
+ * A Shape's run for the panel (critique 6, finding 10): on a scaled Sheet the
+ * building length first, the way a contractor counts cable, then the paper
+ * length; on a No scale Sheet the paper length alone.
+ */
+export function formatRunLength(paperIn: number, scale: number | null): string {
+  const paper = `${Number(paperIn.toFixed(2))} in`;
+  return scale && scale > 0 ? `${formatSpan(paperIn, scale)} (${paper})` : paper;
+}
+
+/**
  * A typed thickness in paper inches. A bare number is inches here (a wall is
  * 6, not 6 feet); `0'-6"`, `6"` and `6 in` read as a tape does. Null when it is
  * not a length.

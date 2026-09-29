@@ -6,6 +6,7 @@ import { applyAction, createProject, type PlotDocument } from "../src/document/m
 import { validateJobFolderName, validatePlotName } from "../src/document/names.ts";
 import { assertSafeRelativeName } from "../src/document/jobs-root.ts";
 import { inspectPlot, writePlot } from "../src/document/plot-store.ts";
+import { formatRunLength } from "../src/sheet/wall-units.ts";
 
 /**
  * The sixth review's fixes that do not need a browser. The browser half is in
@@ -64,5 +65,13 @@ describe("the Open list reads each file (leftover a)", () => {
     expect(inspectPlot(file).damage).not.toBeNull();
     writePlot({ document: doc("Job"), path: file, create: false, baseRevision: null });
     expect(inspectPlot(file).damage).toBeNull();
+  });
+});
+
+describe("a Shape's length on a scaled Sheet (finding 10)", () => {
+  it("says the building run first, then the paper", () => {
+    // 3/16" = 1'-0": 0.1875 paper inches for 12 building inches.
+    expect(formatRunLength(8.2031, 0.1875 / 12)).toBe(`43'-9" (8.2 in)`);
+    expect(formatRunLength(8.21, null)).toBe("8.21 in");
   });
 });
