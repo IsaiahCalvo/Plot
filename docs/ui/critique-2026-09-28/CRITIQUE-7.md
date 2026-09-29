@@ -191,7 +191,7 @@ is polish. No P0 was found.
 
 | Piece | Now | Better | Verdict |
 |---|---|---|---|
-| Two-tab lock (`shell/job-lock.ts`) | localStorage heartbeat every 2 s, stale after 7 s | **Web Locks API** (`navigator.locks`, in every current browser): the lock is held for the tab's life and released on close, with no timer to throttle | **Swap next.** It closes the background-tab takeover above; the BroadcastChannel hand-over stays. |
+| Two-tab lock (`shell/job-lock.ts`) | localStorage heartbeat every 2 s, stale after 7 s | **Web Locks API** (`navigator.locks`, in every current browser): the lock is held for the tab's life and released on close, with no timer to throttle | **Swapped (leftovers).** `shell/job-lock.ts` holds a Web Lock; the heartbeat moved to `shell/job-lock-heartbeat.ts` as the fallback where `navigator.locks` is missing; BroadcastChannel carries only the hand-over. |
 | Network cell checks (`sheet/schedule-link.ts`) | Two regexes added this round | **ipaddr.js** (MIT, ~10 kB) parses IPv4, IPv6 and CIDR masks | **Swap next when IPv6 or CIDR comes.** The regexes cover IPv4 dotted quads only. |
 | PDF text encoding (`document/pdf-write.ts` `pdfEscape`) | Hand map to WinAnsi, "?" for the rest | pdf-lib's `PDFFont.encodeText` / `widthOfTextAtSize` on the standard fonts (already bundled) | **Steal model.** Keep our operators, but let pdf-lib say which characters a font can draw. |
 | Room guess from the plan (`sheet/room-sight.ts`) | Line counting on a rendered mask | none that fits (it is the product) | **Keep ours.** Tightened this round. |
@@ -232,14 +232,15 @@ row: 89 files, 826 tests. Round 7's own walk still passes 54 of 54 on a fresh jo
 | Blank Project name hint | Fixed | The field says "Same as the job folder". |
 | Taken name only in a toast | Fixed | Said under the Project name field, which takes the caret. |
 | Flyout over the Viewport bar | Open | Floating UI places it above the dock, where the bar is; moving the bar is a layout change for the dock owner. |
-| Revisions only on the paper strip | Open | A revision list in the Title block panel is new UI; left for the title block owner. |
+| Revisions only on the paper strip | Fixed (leftovers) | The Title block panel lists the revision rows with the Sheets list's row (number and description; date and initials in the tip). A click opens its four fields; Add revision writes the next number, today's date and the last initials; the bin deletes; the grip drags and Alt ↑ / Alt ↓ move. Each is one undo step named in History ("Add revision 2", "Move revision 2", "Swap revision 0 and 1", "Edit revision 2: Date"); the strip prints them as before (`review7-leftovers/desk-*-revisions-*`, `keys-1440-revisions-2-keyboard`). |
 | Tags after C-1-99 run C-1-100… | Open | That is the numbering rule (next after the highest); a "fill the first gap" option is a product decision for Isaiah. |
-| Find misses grid rooms | Open | Find reads the job, not the suggestions; small, next pass. |
-| Phone gap above the paper | Open | The phone camera's first fit; next pass. |
+| Find misses grid rooms | Fixed (leftovers) | A blank Location is found by the room the grid shows for it; Find reads the plan when it opens and searches again when the rooms arrive. A typed Location wins; C-1-01 still does not find C-1-10 (`review7-leftovers/*-find-rooms-*`). |
+| Phone gap above the paper | Fixed (leftovers) | The phone's fit puts the paper just under the Sheet pill, so it fills the space between the top and a drawer rising from the bottom bar, after a reload too (`review7-leftovers/phone-390-phone-*`). |
 | Import result said twice | Open | Toast and review dialog; the dialog only shows when something needs review. |
 | Excel export Location blank | Open | On purpose: writing suggestions into the workbook would make them "Excel's values" in the next three-way import. |
-| Two-tab lock and background throttling | Open | Web Locks API recommended above; the file revision check still refuses a stale save, so no work is lost. |
-| Vertex right-click, Tab order | Open | Carried from critique 6 for the same reasons. |
+| Two-tab lock and background throttling | Fixed (leftovers) | The lock is the Web Locks API (`navigator.locks`), held for the tab's life with no timer; BroadcastChannel only carries "take over". An editing tab frozen for 10 s (as a browser freezes a background tab) kept the job. Take over, the holder closing, reload and the hosted demo's in-browser API all walked. The localStorage heartbeat stays as the fallback where `navigator.locks` is missing (plain http from another machine) (`review7-leftovers/two-tabs-*`). |
+| Vertex right-click | Fixed (leftovers) | draw.io's waypoint menu: Delete point on a point grip, Add point where he pressed on a side or its ghost grip, Straighten (Clear waypoints) on an open run with bends. Each is one undo step named in History; a closed Shape keeps three corners (`review7-leftovers/desk-*-vertex-*`). |
+| Tab order | Fixed (leftovers) | Tab from a fresh page starts at the rail and walks rail, left panel, Sheet tabs, desk (Devices still one roving stop), dock, right panel, status strip; Shift Tab starts at the status strip. The desk still takes the keys after a paint; it is just not where Tab starts. |
 
 ## Score after the fixes
 
@@ -256,3 +257,13 @@ row: 89 files, 826 tests. Round 7's own walk still passes 54 of 54 on a fresh jo
 | 9 | Error recovery | 4 | 4 | Unchanged. |
 | 10 | Help and documentation | 3 | 3 | Unchanged. |
 | **Total** | | **31** | **37/40** | **Excellent.** Paper, grid and Viewport agree; what is left is polish and two owner decisions. |
+
+## Leftovers pass (2026-09-29)
+
+Six of the open items above are done: the Web Lock, Find over the grid's rooms, the phone's paper, the
+vertex menu, the Tab order and the revisions list (rows marked "Fixed (leftovers)"). The walk is
+`scripts/review7-leftovers-walk.mjs` (40 of 40 at 1440, 1024 and 390 wide, keyboard only, two tabs, the
+fallback lock and the hosted demo); screenshots are in `docs/ui/build-v3/review7-leftovers/`. Tests:
+`test/review7-leftovers.test.ts` (Find's rooms, vertex operations, revision list steps and names) and
+`test/review7-leftovers-walk.test.ts` (the same walk kit in the browser). Still open: the flyout over the
+Viewport bar, C-1-100 after C-1-99, the import result said twice, and the Excel export's blank Location.

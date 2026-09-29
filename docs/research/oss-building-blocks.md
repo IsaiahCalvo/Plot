@@ -102,7 +102,7 @@ Kept on purpose: Plot's `.xlsx` **writer**. SheetJS CE cannot write the bold, fr
 | Search: `sheet/block-search.ts` (111), `find-search.ts` (92) | Word-prefix match with tag ranking | uFuzzy; Fuse.js | MIT; Apache-2.0 | **Keep ours.** Typo tolerance would match the wrong tag (C-1-01 vs C-1-10). |
 | PDF writing: `document/pdf-write.ts` (696) | Our own object and content-stream writer; pdf-lib (MIT) already embeds PDF Underlays | pdf-lib | MIT; already bundled | **Swapped (round 7), the file only.** pdf-lib writes objects, fonts, images, graphics states and the xref; `PdfPageBuilder`'s operators stay the drawing, stored uncompressed as built. The one test that matched bytes now parses the file. The demo office issued before and after: equal parsed pages and resources, and equal pdf.js renders at 1.5x, every pixel. |
 | Zip: `fflate` | Already a library | fflate | MIT | Done. |
-| Two-tab lock, save guard: `shell/job-lock.ts` (152), `shell/save-guard.ts` (367) | BroadcastChannel and server revisions | none | n/a | **Keep ours.** It is the file contract. |
+| Two-tab lock, save guard: `shell/job-lock.ts`, `shell/save-guard.ts` | Which tab edits a job; server revisions | **Web Locks API** (`navigator.locks`, the platform) | Web standard, every current browser | **Swapped (critique 7 leftovers).** The browser holds the lock for the tab's life with no timer to throttle; BroadcastChannel carries only "take over"; the localStorage heartbeat (`job-lock-heartbeat.ts`) is the fallback where `navigator.locks` is missing. The server revision check stays ours: it is the file contract. |
 
 What is left: an R-tree under hit-testing when a job outgrows the scan. The flyouts, the keymap and the PDF file writer were done in round 7 (`docs/ui/build-v3/round-7`).
 
