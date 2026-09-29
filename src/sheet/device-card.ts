@@ -173,7 +173,9 @@ function commit(field: HTMLInputElement | HTMLTextAreaElement): void {
   const key = field.dataset.dcField;
   const device = document?.devices.find((item) => item.id === deviceId);
   if (!wiring || !device || (key !== "description" && key !== "location")) return;
-  const value = key === "description" ? field.value : field.value.trim();
+  // A Description keeps its lines, as the right panel's does: Windows line ends
+  // become plain ones and a trailing break from an Excel copy goes.
+  const value = key === "description" ? field.value.replace(/\r\n?/g, "\n").replace(/\s+$/, "") : field.value.trim();
   const current = key === "description" ? device.description : deviceField(device, "location");
   if (value === current) return;
   wiring.send({ type: "editScheduleField", deviceId: device.id, field: key, value }, key === "description" ? "Description saved" : "Location saved");

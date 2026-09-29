@@ -198,6 +198,15 @@
   resize: none;
 }
 
+/* The Description keeps its lines: the box grows with them to six, then
+   scrolls, so a pasted second line is never cut in half. */
+.dc-field textarea.p-input {
+  height: auto;
+  max-height: calc(16px * 1.35 * 6 + var(--sp-15) * 2 + 2px);
+  field-sizing: content;
+  overflow-y: auto;
+}
+
 .dc-field .p-input:focus {
   border-color: var(--accent);
   outline: none;
