@@ -229,6 +229,29 @@
   border-color: var(--accent);
 }
 
+/* A field that keeps its lines (a Device's Description): one control tall
+   when it holds one line, like the inputs around it, growing a line at a time
+   to eight, then scrolling. No resize grip; it sizes itself. */
+.pp-input.pp-grow {
+  padding: 0;
+}
+
+.pp-input.pp-grow textarea {
+  min-height: var(--h-control);
+  max-height: calc(var(--lh-sm) * 8 + var(--sp-1) * 2 + 2px);
+  field-sizing: content;
+  overflow-y: auto;
+  resize: none;
+}
+
+.pp-row[data-tall] {
+  align-items: start;
+}
+
+.pp-row[data-tall] .pp-label {
+  line-height: var(--h-control);
+}
+
 .pp-unit {
   position: absolute;
   right: var(--sp-15);

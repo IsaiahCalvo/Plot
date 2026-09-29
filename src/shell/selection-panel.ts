@@ -93,6 +93,18 @@ function input(spec: InputSpec): string {
   return `<label class="pp-input ${spec.unit ? "has-unit" : ""}"><input type="text" ${mode} ${ro} ${whole} spellcheck="false" autocomplete="off" data-pp-edit="${esc(spec.edit)}" ${spec.data ?? ""} value="${esc(spec.value)}" data-pp-was="${esc(spec.value)}" aria-label="${esc(spec.label)}" placeholder="${esc(spec.placeholder ?? "")}" />${unit}</label>`;
 }
 
+/**
+ * A text field that keeps its lines: a pasted two-line description stays two
+ * lines (a one-line input ran them together). It grows with its words, up to
+ * eight lines, then scrolls. Enter still commits, as in every other field;
+ * Shift Enter or Alt Enter (Excel's key) starts a new line.
+ */
+function area(spec: InputSpec): string {
+  const ro = canEdit() ? "" : "readonly";
+  const lines = Math.min(8, Math.max(1, spec.value.split("\n").length));
+  return `<label class="pp-input pp-text pp-grow"><textarea rows="${lines}" ${ro} spellcheck="true" autocomplete="off" data-pp-edit="${esc(spec.edit)}" ${spec.data ?? ""} data-pp-was="${esc(spec.value)}" aria-label="${esc(spec.label)}" placeholder="${esc(spec.placeholder ?? "")}">${esc(spec.value)}</textarea></label>`;
+}
+
 function pair(a: InputSpec, b: InputSpec): string {
   return `<div class="pp-pair">${input(a)}${input(b)}</div>`;
 }
@@ -207,7 +219,7 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
     ${row("Tag", `<span class="pp-static pp-strong num" title="The tag is the Device's identity. Plot numbers it.">${esc(device.name)}</span>`)}
     ${row("Block", blockValue)}
     ${row("Layer", layerValue(document, device.layerId, [{ kind: "device", id: device.id }]))}
-    ${row("Description", input({ edit: "device-description", value: device.description ?? "", label: "Description", placeholder: "Add a description", data: who }))}`;
+    ${row("Description", area({ edit: "device-description", value: device.description ?? "", label: "Description", placeholder: "Add a description", data: who }), "data-tall")}`;
   const modifyRows = placed
     ? `
     ${row("X,Y", pair(
@@ -378,6 +390,9 @@ function installPanelListeners(): void {
   document.addEventListener("click", onFoldClick);
   document.addEventListener("keydown", onFieldKey, true);
   document.addEventListener("change", onFieldChange);
+  document.addEventListener("input", (event) => {
+    if (event.target instanceof HTMLTextAreaElement && event.target.closest(".pp-grow")) growArea(event.target);
+  });
   // A long name ("Woodland Park Public Library") shows its end once he is in
   // the field, with the caret there, ready to type (critique 3, finding 11).
   document.addEventListener("focusin", (event) => {
@@ -412,7 +427,25 @@ function onFoldClick(event: MouseEvent): void {
   document.querySelectorAll<HTMLElement>(`[data-pp-fold="${key}"]`).forEach((node) => node.setAttribute("aria-expanded", String(open)));
 }
 
-const FOCUSABLE = "input[data-pp-edit]:not([readonly]), input[data-underlay-opacity]:not([disabled]), select:not([disabled]), textarea[data-pp-text]:not([readonly])";
+const FOCUSABLE = "input[data-pp-edit]:not([readonly]), textarea[data-pp-edit]:not([readonly]), input[data-underlay-opacity]:not([disabled]), select:not([disabled]), textarea[data-pp-text]:not([readonly])";
+
+/** A panel field that commits by Enter, Tab and change: a one-line input or a growing text box. */
+type PanelField = HTMLInputElement | HTMLTextAreaElement;
+
+function isPanelField(node: unknown): node is PanelField {
+  return (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) && Boolean(node.dataset.ppEdit);
+}
+
+/**
+ * Where the browser cannot size a text box to its words (`field-sizing`,
+ * Chromium 123 on), grow it by hand: its height follows its lines, capped by
+ * the stylesheet's max-height, after which it scrolls.
+ */
+export function growArea(field: HTMLTextAreaElement): void {
+  if (typeof CSS !== "undefined" && CSS.supports?.("field-sizing", "content")) return;
+  field.style.height = "auto";
+  field.style.height = `${field.scrollHeight + 2}px`;
+}
 
 function panelFields(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>(`[data-selection-section] :is(${FOCUSABLE})`)];
@@ -457,7 +490,7 @@ export function keepPanelFocus(): () => void {
  * what he typed and keeps him in the field with the reason under it (Survey's
  * RotationInputField). Tab then goes on to the next field: W, H, and on.
  */
-function commitByKey(field: HTMLInputElement, step: number | null): void {
+function commitByKey(field: PanelField, step: number | null): void {
   const fields = panelFields();
   const index = fields.indexOf(field);
   const outcome = commitField(field, true);
@@ -476,10 +509,18 @@ function commitByKey(field: HTMLInputElement, step: number | null): void {
 
 function onFieldKey(event: KeyboardEvent): void {
   const field = event.target;
-  if (!(field instanceof HTMLInputElement) || !field.dataset.ppEdit) {
+  if (!isPanelField(field)) {
     return;
   }
-  if (event.key === "Enter") {
+  const multiline = field instanceof HTMLTextAreaElement;
+  if (event.key === "Enter" && multiline && event.altKey && !event.shiftKey) {
+    // Alt Enter is Excel's new line; the browser's own edit keeps its undo.
+    event.preventDefault();
+    if (!document.execCommand?.("insertText", false, "\n")) field.setRangeText("\n", field.selectionStart, field.selectionEnd, "end");
+    growArea(field);
+  } else if (event.key === "Enter" && multiline && event.shiftKey) {
+    // Shift Enter: the browser's own new line.
+  } else if (event.key === "Enter" && !event.isComposing) {
     event.preventDefault();
     commitByKey(field, null);
   } else if (event.key === "Tab") {
@@ -499,7 +540,7 @@ function onFieldKey(event: KeyboardEvent): void {
  * A refused edit puts the old value back and says why in words under the row,
  * not only in red: "A Project needs a name, so it is still …".
  */
-function refuse(field: HTMLInputElement, why: string, keepTyped = false): void {
+function refuse(field: PanelField, why: string, keepTyped = false): void {
   const was = field.dataset.ppWas ?? "";
   if (!keepTyped) field.value = was;
   field.classList.add("is-invalid");
@@ -568,13 +609,13 @@ function onFieldChange(event: Event): void {
     send({ type: "editShapeText", sheetId, shapeId: target.dataset.shapeIdEdit ?? "", text }, "Updated text");
     return;
   }
-  if (target instanceof HTMLInputElement && target.dataset.ppEdit) {
+  if (isPanelField(target)) {
     commitField(target, false);
   }
 }
 
 /** One field into one action. Enter and Tab keep a refused value to fix; a click away reverts it. */
-function commitField(field: HTMLInputElement, byKey: boolean): "sent" | "refused" | "same" {
+function commitField(field: PanelField, byKey: boolean): "sent" | "refused" | "same" {
   const send = panelAction.peek();
   if (!send || field.dataset.ppSent === field.value) return "same";
   field.dataset.ppSent = field.value;
@@ -609,12 +650,29 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
 
 type Edit = { action: PlotAction; done: string };
 
+/**
+ * A growing text box into one action. Its lines are kept as typed or pasted:
+ * Windows line ends become plain ones and empty lines at the end go, so a
+ * paste from Excel with a trailing break does not print a blank line.
+ */
+function areaAction(field: HTMLTextAreaElement): Edit | null {
+  const value = field.value.replace(/\r\n?/g, "\n").replace(/\s+$/, "");
+  const deviceId = field.dataset.deviceId ?? "";
+  if (field.dataset.ppEdit === "device-description") {
+    return { action: { type: "editScheduleField", deviceId, field: "description", value }, done: "Description saved" };
+  }
+  return null;
+}
+
 /** Reads one field into one action, or returns why it was refused. `null` means nothing changed. */
-function actionFor(field: HTMLInputElement): Edit | string | null {
+function actionFor(field: PanelField): Edit | string | null {
   const was = field.dataset.ppWas ?? "";
   if (field.value.trim() === was.trim()) {
     field.value = was;
     return null;
+  }
+  if (field instanceof HTMLTextAreaElement) {
+    return areaAction(field);
   }
   const edit = field.dataset.ppEdit;
   const deviceId = field.dataset.deviceId ?? "";
@@ -655,8 +713,6 @@ function actionFor(field: HTMLInputElement): Edit | string | null {
         ? { action: { type: "setSheetBuildingFloor", sheetId: id, buildingFloor: floor }, done: "Floor changed" }
         : "Type a whole floor number from 1 up";
     }
-    case "device-description":
-      return { action: { type: "editScheduleField", deviceId, field: "description", value: field.value }, done: "Description saved" };
     case "device-w":
     case "device-h": {
       const w = sibling(field, "device-w");
