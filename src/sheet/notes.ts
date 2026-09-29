@@ -12,6 +12,7 @@ import {
   type Sheet,
 } from "../document/model.ts";
 import { MIN_NOTES_HEIGHT_IN, MIN_NOTES_WIDTH_IN } from "../document/notes.ts";
+import { viewportBoxInches } from "../document/sheet.ts";
 import { PX_PER_IN } from "./camera.ts";
 
 function escapeAttr(value: string): string {
@@ -290,11 +291,12 @@ export function bindNotesFrame(input: {
   };
 
   const applyBox = (xIn: number, yIn: number, widthIn: number, heightIn: number): void => {
-    const paper = input.sheet.template.paper;
-    const nextWidth = Math.min(Math.max(widthIn, MIN_NOTES_WIDTH_IN), paper.widthIn);
-    const nextHeight = Math.min(Math.max(heightIn, MIN_NOTES_HEIGHT_IN), paper.heightIn);
-    const nextX = Math.min(Math.max(xIn, 0), paper.widthIn - nextWidth);
-    const nextY = Math.min(Math.max(yIn, 0), paper.heightIn - nextHeight);
+    // Inside the drawing area, clear of the title block, as the document keeps it (notes-fit.ts).
+    const area = viewportBoxInches(input.sheet);
+    const nextWidth = Math.min(Math.max(widthIn, MIN_NOTES_WIDTH_IN), area.w);
+    const nextHeight = Math.min(Math.max(heightIn, MIN_NOTES_HEIGHT_IN), area.h);
+    const nextX = Math.min(Math.max(xIn, area.x), area.x + area.w - nextWidth);
+    const nextY = Math.min(Math.max(yIn, area.y), area.y + area.h - nextHeight);
     live = { xIn: nextX, yIn: nextY, widthIn: nextWidth, heightIn: nextHeight };
     frame.style.left = `${nextX * PX_PER_IN}px`;
     frame.style.top = `${nextY * PX_PER_IN}px`;

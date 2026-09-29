@@ -169,6 +169,7 @@ import { applyWallEdit, drawWallsOn, drawZoneOn, refitZones, stretchJoinedWalls,
 import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.ts";
 import { apertureInches } from "./snap.ts";
 import { parseTagCounters, raiseTagCounters } from "./tag-counters.ts";
+import { fitNotesFrame, wasAutoHeight } from "./notes-fit.ts";
 import { cloneSheetForDuplicate, devicesAfterDuplicate, relinkDuplicatedDevices } from "./duplicate.ts";
 import {
   applyScheduleExcelOn,
@@ -1668,7 +1669,7 @@ function applyActionCore(input: {
       });
     }
     case "addNotes":
-      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: addNotesOn(sheet, action.at) }));
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: fitNotesFrame(addNotesOn(sheet, action.at)) }));
     case "placeSheetTable":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: placeSheetTable(sheet, action.kind),
@@ -1696,29 +1697,29 @@ function applyActionCore(input: {
       }));
     case "addNoteItem":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: addNoteItemOn(sheet, action.text ?? ""),
+        sheet: fitNotesFrame(addNoteItemOn(sheet, action.text ?? "")),
       }));
     case "editNote":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: editNoteOn(sheet, { noteId: action.noteId, number: action.number, text: action.text }),
+        sheet: fitNotesFrame(editNoteOn(sheet, { noteId: action.noteId, number: action.number, text: action.text })),
       }));
     case "deleteNote":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: deleteNoteOn(sheet, action.noteId),
+        sheet: fitNotesFrame(deleteNoteOn(sheet, action.noteId)),
       }));
     case "moveNotes":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => {
         if (sheet.notes && isLayerLocked(sheet.layerStates, sheet.notes.layerId)) {
           throw new PlotDocumentError("Notes is locked on this Sheet");
         }
-        return { sheet: moveNotesOn(sheet, action.xIn, action.yIn) };
+        return { sheet: fitNotesFrame(moveNotesOn(sheet, action.xIn, action.yIn)) };
       });
     case "resizeNotes":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => {
         if (sheet.notes && isLayerLocked(sheet.layerStates, sheet.notes.layerId)) {
           throw new PlotDocumentError("Notes is locked on this Sheet");
         }
-        return { sheet: resizeNotesOn(sheet, action.widthIn, action.heightIn) };
+        return { sheet: fitNotesFrame(resizeNotesOn(sheet, action.widthIn, action.heightIn)) };
       });
     case "addMarker":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
@@ -2480,6 +2481,9 @@ function parseNotesFrame(value: unknown): NotesFrame | null {
     heightIn,
     layerId: typeof value.layerId === "string" ? value.layerId : LAYER_NOTES,
     notes: value.notes.map(parseNote),
+    // A height he dragged is kept. A frame from before fitting with a height
+    // Plot picked (7.6 in and the like) is fitted to its notes (notes-fit.ts).
+    ...(value.manualHeight === true || (value.manualHeight === undefined && !wasAutoHeight(heightIn)) ? { manualHeight: true as const } : {}),
   };
 }
 
@@ -2550,7 +2554,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     }
     buildingFloor = value.buildingFloor;
   }
-  return {
+  return fitNotesFrame({
     id: value.id,
     name: value.name,
     kind,
@@ -2564,7 +2568,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     markers: Array.isArray(value.markers) ? value.markers.map(parseMarker) : [],
     shapes: parseShapes(value.shapes),
     layerStates: parseSheetLayerStates(value.layerStates),
-  };
+  });
 }
 
 function parseSection(value: unknown, projectName: string): Section {

@@ -91,19 +91,21 @@ describe("addNotes with a found spot", () => {
     return document.sections.flatMap((s) => s.sheets).find((s) => s.id === "B1")!;
   }
 
-  it("puts the frame where the desk found room, one step", () => {
+  it("puts the frame where the desk found room, one step, as tall as its notes (round 9)", () => {
     const notes = sheetAfter({ xIn: 25, yIn: 1, widthIn: 4.4, heightIn: 7.6 }).notes!;
-    expect([notes.xIn, notes.yIn, notes.widthIn, notes.heightIn]).toEqual([25, 1, 4.4, 7.6]);
+    expect([notes.xIn, notes.yIn, notes.widthIn, notes.heightIn]).toEqual([25, 1, 4.4, 1.6]);
     expect(notes.notes).toHaveLength(1);
   });
 
-  it("keeps a spot off the paper whole on it, and never below the smallest frame", () => {
+  it("keeps a spot off the paper whole in the drawing area, and never below the smallest frame", () => {
     const sheet = sheetAfter({ xIn: 40, yIn: -3, widthIn: 0.2, heightIn: 0.1 });
     const notes = sheet.notes!;
     expect(notes.widthIn).toBeGreaterThanOrEqual(1.6);
     expect(notes.heightIn).toBeGreaterThanOrEqual(1.2);
-    expect(notes.xIn + notes.widthIn).toBeLessThanOrEqual(sheet.template.paper.widthIn);
-    expect(notes.yIn).toBe(0);
+    // Round 9: inside the drawing area, clear of the title block.
+    const area = viewportBoxInches(sheet);
+    expect(notes.xIn + notes.widthIn).toBeLessThanOrEqual(area.x + area.w + 1e-9);
+    expect(notes.yIn).toBe(area.y);
   });
 
   it("without a spot, or with a broken one, keeps the standard spot", () => {

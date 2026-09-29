@@ -54,6 +54,27 @@ function serifBaseline(sizeIn: number, lineIn: number): number {
 
 const pt = (inches: number): number => inches * 72;
 
+/** One note's row height on paper: its number, its wrapped text (never under two lines), and the gap after it. */
+function noteRowIn(text: string, widthIn: number): number {
+  const lineIn = TEXT_IN * TEXT_LINE;
+  const left = BORDER + PAD_X;
+  const textW = widthIn - BORDER - PAD_X - (left + INDEX_COL + COL_GAP);
+  const lines = text ? wrapTimes(text, textW - 2 * TEXT_PAD.x, pt(TEXT_IN)).length : 0;
+  const textH = Math.max(TEXT_MIN_H, 2 * lineIn + 2 * TEXT_PAD.y, lines * lineIn + 2 * TEXT_PAD.y);
+  return Math.max(textH, serifNormal(NUMBER_IN).height) + ROW_GAP;
+}
+
+/**
+ * How tall the frame must be to show its heading and every note whole, as
+ * `drawNotesFrame` lays them out (critique 8: the frame no longer stands
+ * 7.6 in tall for three one-line notes; notes-fit.ts sizes it by this).
+ */
+export function notesContentHeightIn(frame: Pick<NotesFrame, "widthIn" | "notes">): number {
+  const head = BORDER + 0.08 + serifNormal(HEADING_IN).height + 0.02;
+  const rows = frame.notes.reduce((sum, note) => sum + noteRowIn(note.text, frame.widthIn), 0);
+  return head + rows + PAD_X + BORDER;
+}
+
 export function drawNotesFrame(page: PdfPageBuilder, sheet: Sheet): void {
   const frame: NotesFrame | null | undefined = sheet.notes;
   if (!frame || isLayerHidden(sheet.layerStates, frame.layerId)) {

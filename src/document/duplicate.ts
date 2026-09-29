@@ -1,4 +1,4 @@
-import { copyPlacedDevicesToSheet, emptyDevicePatch, type Device, type Stencil } from "./device.ts";
+import { copyPlacedDevicesToSheet, emptyDevicePatch, withDeviceField, type Device, type Stencil } from "./device.ts";
 import { drawingNumber, emptyRevisionRow } from "./sheet.ts";
 import type { DimensionLink } from "./dimension.ts";
 import type { Marker, NotesFrame } from "./notes.ts";
@@ -172,10 +172,13 @@ export function devicesAfterDuplicate(input: {
   if (input.bringDevices !== true) {
     return [...input.devices];
   }
-  const copied = copyPlacedDevicesToSheet(input);
+  const before = new Set(input.devices.map((device) => device.id));
+  // A typed Location is a room on the source floor ("Server Room"); the copy
+  // takes its room from the Zones on its own Sheet instead, which stays
+  // automatic (critique 8). Model, mount height, door and hardware carry over.
+  const copied = copyPlacedDevicesToSheet(input).map((device) => (before.has(device.id) ? device : withDeviceField(device, "location", "")));
   if (input.keepPatch) {
     return copied;
   }
-  const before = new Set(input.devices.map((device) => device.id));
   return copied.map((device) => (before.has(device.id) ? device : { ...device, patch: emptyDevicePatch() }));
 }
