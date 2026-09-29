@@ -1,6 +1,7 @@
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps } from "./shell/modal-trap.ts";
 import { placeFlyouts } from "./shell/flyouts.ts";
+import { findNotesSpot } from "./sheet/notes-spot.ts";
 import { isLayerHidden, isLayerLocked } from "./document/layers.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
 import type { PickTransform } from "./sheet/desk-tools.ts";
@@ -2635,9 +2636,12 @@ async function addNotes(): Promise<void> {
     return;
   }
   try {
+    // In empty paper, clear of the plan and the title block (critique 6).
+    const onDesk = findSheet(state.document, state.selectedSheetId);
+    const at = onDesk && !onDesk.notes ? findNotesSpot(onDesk) : undefined;
     state.document = applyTracked({
       document: state.document,
-      action: { type: "addNotes", sheetId: state.selectedSheetId },
+      action: { type: "addNotes", sheetId: state.selectedSheetId, ...(at ? { at } : {}) },
     });
     const first = findSheet(state.document, state.selectedSheetId)?.notes?.notes[0];
     if (first) {

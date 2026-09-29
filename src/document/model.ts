@@ -397,7 +397,7 @@ export type PlotAction =
   | { readonly type: "dropDevice"; readonly sheetId: string; readonly blockId: string; readonly xIn: number; readonly yIn: number }
   | { readonly type: "createUnplacedDevice"; readonly blockId: string; readonly buildingFloor?: number }
   | { readonly type: "deleteDevice"; readonly deviceId: string; readonly mode?: DeviceDeleteMode }
-  | { readonly type: "addNotes"; readonly sheetId: string }
+  | { readonly type: "addNotes"; readonly sheetId: string; readonly at?: { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number } }
   | { readonly type: "placeSheetTable"; readonly sheetId: string; readonly kind: OpenScheduleKind }
   | { readonly type: "moveSheetTable"; readonly sheetId: string; readonly xIn: number; readonly yIn: number; readonly widthIn?: number; readonly heightIn?: number }
   | { readonly type: "drawView"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint }
@@ -1564,7 +1564,7 @@ function applyActionCore(input: {
       });
     }
     case "addNotes":
-      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: addNotesOn(sheet) }));
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: addNotesOn(sheet, action.at) }));
     case "placeSheetTable":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: placeSheetTable(sheet, action.kind),
