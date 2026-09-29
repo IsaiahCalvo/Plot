@@ -15,7 +15,7 @@ import { tileWords } from "../sheet/stencil.ts";
 import { createSlot, type Slot } from "./store.ts";
 import { dimensionBodyHtml, installDimensionPanel, nextDimensionHtml, rememberDimensionSheet } from "./dimension-panel.ts";
 import { wallPanelBody, wallToolBody } from "../sheet/wall-panel.ts";
-import { formatRunLength } from "../sheet/wall-units.ts";
+import { formatRunLength, formatSpan, parseSpan } from "../sheet/wall-units.ts";
 import { symbolPanelBody } from "../sheet/symbol-panel.ts";
 import { textBackgroundRowHtml, underlaySectionHtml } from "./underlay-panel.ts";
 
@@ -307,6 +307,36 @@ function lengthOf(shape: Shape): number | null {
   return null;
 }
 
+/**
+ * A Shape's width and height. On a scaled Sheet they are the building's feet
+ * and inches, as its Length and a Wall's are (round 7 review: a rectangle read
+ * "2.92 in" beside a polyline's 109'-5/8"); X,Y stay where it sits on paper.
+ */
+function sizePair(box: { widthIn: number; heightIn: number }, who: string, scale: number | null): string {
+  if (!scale) {
+    return pair(
+      { edit: "shape-w", value: num(box.widthIn), label: "Width", unit: "in", numeric: true, data: who },
+      { edit: "shape-h", value: num(box.heightIn), label: "Height", unit: "in", numeric: true, data: who },
+    );
+  }
+  const data = `${who} data-pp-scale="${scale}"`;
+  return pair(
+    { edit: "shape-w", value: formatSpan(box.widthIn, scale), label: "Width", data },
+    { edit: "shape-h", value: formatSpan(box.heightIn, scale), label: "Height", data },
+  );
+}
+
+/** A size field in paper inches: feet and inches on a scaled Sheet, a number otherwise. */
+function sizeIn(field: HTMLInputElement | null): number | string {
+  if (!field) return "Type a size";
+  const scale = Number(field.dataset.ppScale);
+  if (scale > 0) {
+    const paper = parseSpan(field.value, scale);
+    return paper === null ? "Type a length such as 12'-6\"" : paper;
+  }
+  return finite(field);
+}
+
 function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): string {
   const shape = sheet.shapes.find((item) => item.id === shapeId);
   if (!shape) {
@@ -330,10 +360,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
       { edit: "shape-x", value: num(box.xIn), label: "X", unit: "in", numeric: true, data: who },
       { edit: "shape-y", value: num(box.yIn), label: "Y", unit: "in", numeric: true, data: who },
     ))}
-    ${row("W,H", pair(
-      { edit: "shape-w", value: num(box.widthIn), label: "Width", unit: "in", numeric: true, data: who },
-      { edit: "shape-h", value: num(box.heightIn), label: "Height", unit: "in", numeric: true, data: who },
-    ))}`;
+    ${row("W,H", sizePair(box, who, sheetScale(sheet)))}`;
   const arrow = shape.geom.kind === "arrow" ? shape.geom : null;
   const styleRows = `${shapeStrokeRows([shape.id], shape.stroke)}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}`;
   const length = lengthOf(shape);
@@ -752,8 +779,8 @@ function actionFor(field: PanelField): Edit | string | null {
       const y = sibling(field, "shape-y");
       const w = sibling(field, "shape-w");
       const h = sibling(field, "shape-h");
-      const widthIn = w ? finite(w) : "Type a size";
-      const heightIn = h ? finite(h) : "Type a size";
+      const widthIn = sizeIn(w);
+      const heightIn = sizeIn(h);
       if (typeof widthIn === "string") return widthIn;
       if (typeof heightIn === "string") return heightIn;
       if (widthIn < 0 || heightIn < 0 || widthIn + heightIn === 0) {

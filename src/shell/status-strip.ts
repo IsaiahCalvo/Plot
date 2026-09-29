@@ -1,3 +1,4 @@
+import { drawingNumber } from "../document/sheet.ts";
 import { deskFocus, MODE_WORD, statusFacts } from "./contracts.ts";
 import { icon } from "./icons.ts";
 
@@ -54,7 +55,7 @@ export function noteFromToastHtml(toastHtml: string | undefined): { text: string
 export function renderToastHtml(note: { text: string; kind: string; goSheet?: string; action?: string } | null): string {
   const warning = statusFacts.get().warning;
   const go = note?.goSheet
-    ? `<button type="button" class="toast-action" data-toast-go-sheet="${escapeHtml(note.goSheet)}">Go to ${escapeHtml(note.goSheet)}</button>`
+    ? `<button type="button" class="toast-action" data-toast-go-sheet="${escapeHtml(note.goSheet)}">Go to ${escapeHtml(drawingNumber(note.goSheet))}</button>`
     : note?.action
       ? `<button type="button" class="toast-action" data-toast-action>${escapeHtml(note.action)}</button>`
       : "";
@@ -157,7 +158,8 @@ export function refreshStatusStrip(root: ParentNode = document): void {
   }
   if (facts.scaleLabel !== "None") {
     root.querySelectorAll<HTMLElement>("[data-scale-word]").forEach((node) => {
-      setText(node, facts.scaleLabel);
+      // Thin spaces round "=", so "3/32" = 1'-0"" fits beside 220% (round 7 review).
+      setText(node, facts.scaleLabel.replace(" = ", "\u2009=\u2009"));
     });
   }
   paintWarning(root, facts.warning);

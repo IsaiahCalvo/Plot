@@ -247,6 +247,9 @@ function openPhoneStop(stop: PhoneStop | undefined): void {
   } else {
     setChromeState({ phoneStop: stop });
   }
+  // A drawer from the bottom bar opened under the Device card, so Tools
+  // seemed to do nothing (round 7 review): the card makes way for it.
+  if (chromeState().phoneStop) window.dispatchEvent(new CustomEvent("plot:phone-drawer"));
   applyChromeState();
 }
 
