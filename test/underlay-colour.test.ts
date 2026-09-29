@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream } from "pdf-lib";
 import { applyAction, createProject, parsePlot, renderIssuePdf, serializePlot } from "../src/document/index.ts";
 import { encodeUnderlayBytes } from "../src/document/underlay.ts";
 import { viewportBoxInches, type Sheet } from "../src/document/sheet.ts";
@@ -42,6 +43,29 @@ function withPdf(): Doc {
 
 async function pdfText(document: Doc): Promise<string> {
   return Array.from(await renderIssuePdf(document), (b) => String.fromCharCode(b)).join("");
+}
+
+/**
+ * The first page's resources as a reader sees them, parsed (pdf-lib), not
+ * matched in the file's bytes: each image's /Decode, each graphics state's /ca.
+ */
+async function pageResources(document: Doc): Promise<{ decodes: number[][]; alphas: Record<string, number> }> {
+  const pdf = await PDFDocument.load(await renderIssuePdf(document), { updateMetadata: false });
+  const resources = pdf.getPage(0).node.Resources();
+  const numbers = (array: PDFArray | undefined) => array?.asArray().map((item) => (item as PDFNumber).asNumber()) ?? [];
+  const xobjects = resources?.lookupMaybe(PDFName.of("XObject"), PDFDict);
+  const decodes = [...(xobjects?.entries() ?? [])]
+    .map(([, ref]) => pdf.context.lookup(ref))
+    .filter((item): item is PDFRawStream => item instanceof PDFRawStream && item.dict.get(PDFName.of("Subtype"))?.toString() === "/Image")
+    .map((image) => numbers(image.dict.lookupMaybe(PDFName.of("Decode"), PDFArray)));
+  const states = resources?.lookupMaybe(PDFName.of("ExtGState"), PDFDict);
+  const alphas = Object.fromEntries(
+    [...(states?.entries() ?? [])].flatMap(([name, value]) => {
+      const ca = (pdf.context.lookup(value) as PDFDict).get(PDFName.of("ca"));
+      return ca instanceof PDFNumber ? [[name.decodeText(), ca.asNumber()]] : [];
+    }),
+  );
+  return { decodes, alphas };
 }
 
 describe("the Viewport border and its clip", () => {
@@ -116,14 +140,17 @@ describe("Underlay display", () => {
 
 describe("the issued PDF matches the desk", () => {
   it("prints a Colour picture as it is, and a Faded one toned to Underlay Grey", async () => {
-    expect(await pdfText(withImage())).not.toMatch(/\/Decode/);
-    expect(await pdfText(withImage("faded"))).toMatch(/\/Decode \[0\.7\d* 1 0\.7\d* 1 0\.7\d* 1\]/);
+    expect((await pageResources(withImage())).decodes).toEqual([[]]);
+    const [faded] = (await pageResources(withImage("faded"))).decodes;
+    expect(faded).toHaveLength(6);
+    // Each channel's black lands at 0.7-something, its white stays 1.
+    faded!.forEach((value, index) => (index % 2 === 0 ? expect(Math.floor(value * 10)).toBe(7) : expect(value).toBe(1)));
   });
 
   it("matches opacity with a white wash at 1 - opacity, named in the page's ExtGState", async () => {
     const document = applyAction({ document: withImage(), action: { type: "setUnderlayDisplay", sheetId: "B1", display: { opacity: 0.4 } } });
     const text = await pdfText(document);
-    expect(text).toMatch(/\/GA600 << \/Type \/ExtGState \/ca 0\.6 >>/);
+    expect((await pageResources(document)).alphas).toMatchObject({ GA600: 0.6 });
     expect(text).toMatch(/\/GA600 gs\n1 1 1 rg\n[\d. ]+ re f/);
   });
 
