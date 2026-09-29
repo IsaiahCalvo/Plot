@@ -1295,8 +1295,11 @@ function bind(): void {
         resetDrawSession();
         if (blockId) {
           state.chrome = { ...state.chrome, stencil: false };
-          // The paper takes the next press, so the phone drawer gets out of the way.
+          // The paper takes the next press, so the phone drawer gets out of the
+          // way, and so does the Stencil laid over the plan at 1024 (review 8:
+          // it kept the plan's left third under it while placing).
           closePhoneDrawer();
+          closeOverlaidLeftPanel();
         }
         setStatus(blockId ? "Click the plan to drop it. Each click drops the next tag; Esc stops" : "");
         render();
