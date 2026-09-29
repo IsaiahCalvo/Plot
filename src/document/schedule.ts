@@ -23,7 +23,7 @@ import {
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
 import { parseDelimited, toTsv } from "./delimited.ts";
 import { doorHardware, doorOfHardware, doorRoleOf, isDoorScheduleRow, type DoorHardware } from "./door-schedule.ts";
-import { decideField, firstRowPerTag, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
+import { decideField, firstRowPerTag, matchTagCase, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { emptyPatchingCopies, parsePatchingCopies, type PatchingCopyRow } from "./patching.ts";
 
 export type ScheduleHost = {
@@ -469,7 +469,7 @@ export function applyScheduleExcelOn(input: {
   blocks?: BlockChoices;
 }): { devices: Device[]; copies: ScheduleCopies; report: ImportReport } {
   const { stencil } = input.document;
-  const unique = firstRowPerTag(parseScheduleRows(input.rows));
+  const unique = firstRowPerTag(matchTagCase(parseScheduleRows(input.rows), input.document.devices.map((device) => device.name)));
   const skipped: SkippedRow[] = [...unique.skipped];
   const copies = input.document.scheduleCopies[input.kind];
   const byTag = new Map(input.document.devices.map((device) => [device.name, device]));

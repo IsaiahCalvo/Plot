@@ -346,6 +346,8 @@ const TITLE_FIELD_WORD: Record<string, string> = {
   companyAddress: "our address", companyPhone: "phone", companySite: "website", forRecord: "For Record", revision: "revisions",
 };
 
+const OPENING_WORD: Record<string, string> = { door: "Door", double: "Double door", sliding: "Sliding door", window: "Window" };
+
 /**
  * Critique 6: History read "Place Device" five times, "Add Sheet" twice and
  * "Edit the title block" five times. A step names what it made or changed
@@ -367,6 +369,22 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
     const shapesAfter = allSheets(next).reduce((sum, sheet) => sum + sheet.shapes.length, 0);
     if (action.type === "deleteSelection" && gone.length === 1 && added.length === 0 && shapesBefore === shapesAfter) return `Delete ${gone[0]!.name}`;
     return label;
+  }
+  // Round 7 review: a Description typed in the right panel read "Edit a
+  // schedule cell", and a Door put in a Wall read "Change Wall or opening".
+  if (action.type === "editScheduleField") {
+    const device = before.devices.find((item) => item.id === action.deviceId);
+    const word = action.field.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().replace(/^./, (first) => first.toUpperCase());
+    return device ? `Edit ${device.name}: ${word}` : label;
+  }
+  if (action.type === "editWalls") {
+    const edit = action.edit;
+    if (edit.op === "addOpening") return `Place ${OPENING_WORD[edit.kind]}`;
+    if (edit.op === "deleteOpening") return "Delete opening";
+    if (edit.op === "moveOpening") return "Move opening";
+    if (edit.op === "setOpening") return "Change opening";
+    if (edit.op === "zoneName") return "Rename Zone";
+    return "Change Wall";
   }
   if (action.type === "createSheet") {
     const had = new Set(allSheets(before).map((sheet) => sheet.id));
