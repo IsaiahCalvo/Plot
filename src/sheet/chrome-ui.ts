@@ -313,7 +313,8 @@ export function clampFlyouts(root: ParentNode = document): void {
     return;
   }
   const margin = 8;
-  root.querySelectorAll<HTMLElement>(".popover:not([hidden])").forEach((popover) => {
+  // Surfaces Floating UI places (`data-float`) keep their own spot.
+  root.querySelectorAll<HTMLElement>(".popover:not([hidden]):not([data-float])").forEach((popover) => {
     popover.style.removeProperty("transform");
     popover.style.setProperty("--flyout-shift", "0px");
     const box = popover.getBoundingClientRect();

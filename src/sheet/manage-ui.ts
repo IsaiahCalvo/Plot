@@ -4,6 +4,7 @@ import { panelAction } from "../shell/selection-panel.ts";
 import { editDesk } from "./edit-command.ts";
 import { isPhone } from "./device-card.ts";
 import { bindManageDrags } from "./manage-drag.ts";
+import { floatBeside } from "../shell/float.ts";
 
 /**
  * The right-click menus and Delete keys for the things on a Sheet that are not
@@ -54,9 +55,7 @@ export function openManageMenu(x: number, y: number, next: MenuRow[]): void {
     )
     .join("");
   document.body.append(node);
-  const box = node.getBoundingClientRect();
-  node.style.left = `${Math.max(4, Math.min(x + 2, window.innerWidth - box.width - 4))}px`;
-  node.style.top = `${Math.max(8, Math.min(y, window.innerHeight - box.height - 8))}px`;
+  floatBeside(node, { x: x + 2, y }, { placement: "bottom-start", margin: 4, fitHeight: true });
   node.addEventListener("keydown", () => node.classList.remove("by-pointer"), { once: true });
   node.querySelector<HTMLElement>(".menu-item:not(:disabled)")?.focus({ preventScroll: true });
   menu = node;

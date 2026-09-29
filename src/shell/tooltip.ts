@@ -8,6 +8,8 @@
  * One node, one listener set, bound once on the document.
  */
 
+import { placeFloating } from "./float.ts";
+
 const OPEN_DELAY_MS = 700;
 /** Moving to a neighbour inside this window shows its tip at once. */
 const SKIP_WINDOW_MS = 400;
@@ -35,26 +37,13 @@ function tipNode(): HTMLElement {
   return node;
 }
 
+const SIDES = new Set(["top", "right", "bottom", "left"]);
+
+/** Centred on the chosen side; Floating UI flips it when that side has no room and keeps it in the window. */
 function place(tip: HTMLElement, anchor: HTMLElement): void {
-  const side = anchor.dataset.tipSide ?? "top";
-  const box = anchor.getBoundingClientRect();
-  const own = tip.getBoundingClientRect();
-  let left = box.left + box.width / 2 - own.width / 2;
-  let top = box.top - own.height - GAP_PX;
-  if (side === "right") {
-    left = box.right + GAP_PX;
-    top = box.top + box.height / 2 - own.height / 2;
-  } else if (side === "bottom") {
-    top = box.bottom + GAP_PX;
-  } else if (side === "left") {
-    left = box.left - own.width - GAP_PX;
-    top = box.top + box.height / 2 - own.height / 2;
-  }
-  const margin = 4;
-  left = Math.min(Math.max(margin, left), window.innerWidth - own.width - margin);
-  top = Math.min(Math.max(margin, top), window.innerHeight - own.height - margin);
-  tip.style.left = `${Math.round(left)}px`;
-  tip.style.top = `${Math.round(top)}px`;
+  const asked = anchor.dataset.tipSide ?? "top";
+  const side = (SIDES.has(asked) ? asked : "top") as "top" | "right" | "bottom" | "left";
+  void placeFloating(tip, anchor, { placement: side, gap: GAP_PX, margin: 4 });
 }
 
 function show(anchor: HTMLElement): void {

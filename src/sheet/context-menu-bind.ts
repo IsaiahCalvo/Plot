@@ -8,6 +8,7 @@ import { copySelection, cutSelection, duplicateSelection, notePointer, pasteClip
 import { itemAt } from "./edit-pick.ts";
 import { rowsFor, rowsHtml, type Row } from "./context-menu.ts";
 import { toggleMinimap } from "./minimap.ts";
+import { floatBeside } from "../shell/float.ts";
 
 /**
  * Opens the canvas menu on a right-click over the Sheet, and owns the
@@ -25,22 +26,13 @@ function close(): void {
   document.querySelectorAll(".canvas-menu").forEach((node) => node.remove());
 }
 
-/** The lowest a menu may reach: above the phone's bottom bar when it shows. */
-function floorY(): number {
-  const bar = document.querySelector<HTMLElement>(".region-phone");
-  const top = bar && bar.getClientRects().length > 0 ? bar.getBoundingClientRect().top : window.innerHeight;
-  return Math.min(top, window.innerHeight) - 8;
-}
-
+/**
+ * At the pointer, opening down and right; Floating UI flips it up or left
+ * where there is no room, keeps it above the phone's bottom bar, and caps a
+ * tall menu to the room it has, where it scrolls inside.
+ */
 function place(menu: HTMLElement, x: number, y: number): void {
-  const floor = floorY();
-  // Taller than the room between the top and the bar: it scrolls inside.
-  menu.style.maxHeight = `${Math.max(120, floor - 8)}px`;
-  const box = menu.getBoundingClientRect();
-  const left = x + box.width > window.innerWidth - 4 ? Math.max(4, x - box.width) : x;
-  const top = y + box.height > floor ? Math.max(8, floor - box.height) : y;
-  menu.style.left = `${Math.min(left, Math.max(4, window.innerWidth - box.width - 4))}px`;
-  menu.style.top = `${top}px`;
+  floatBeside(menu, { x, y }, { placement: "bottom-start", margin: 4, fitHeight: true });
 }
 
 function find(list: readonly Row[], id: string): Row | undefined {
@@ -65,10 +57,8 @@ function openSub(button: HTMLElement): void {
   sub.setAttribute("role", "menu");
   sub.innerHTML = rowsHtml(row.rows);
   document.body.append(sub);
-  const at = button.getBoundingClientRect();
-  const width = sub.getBoundingClientRect().width;
-  const right = at.right + 6 + width > window.innerWidth ? at.left - width - 6 : at.right + 6;
-  place(sub, right, at.top - 4);
+  // Beside its row, first rows level; on the left when the right has no room.
+  floatBeside(sub, button, { placement: "right-start", gap: 6, slide: -4, margin: 4, fitHeight: true });
 }
 
 function show(event: MouseEvent): void {

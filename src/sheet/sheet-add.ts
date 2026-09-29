@@ -1,6 +1,7 @@
 import { nextSheetId, SECTION_LETTERS, type SectionLetter } from "../document/model.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import { addSheetAt, esc, nextFloor, sheetHost } from "./sheet-manage.ts";
+import { floatBeside } from "../shell/float.ts";
 
 /**
  * The Sheets panel's `+`: a small card that asks the three things a new Sheet
@@ -41,10 +42,8 @@ export function openAddSheet(anchor: HTMLElement): void {
     <p class="sheet-add-error" data-add-error role="alert" hidden></p>
     <div class="sheet-add-actions"><button type="button" class="p-btn" data-add-cancel>Cancel</button><button type="submit" class="p-btn is-primary">Add Sheet</button></div>`;
   document.body.append(card);
-  const box = anchor.getBoundingClientRect();
-  const left = Math.max(8, Math.min(box.left, window.innerWidth - card.offsetWidth - 8));
-  card.style.left = `${Math.round(left)}px`;
-  card.style.top = `${Math.round(Math.min(box.bottom + 6, window.innerHeight - card.offsetHeight - 8))}px`;
+  // Under its button, above it when there is no room below; follows the button on scroll.
+  floatBeside(card, anchor, { placement: "bottom-start", gap: 6 });
   const section = card.querySelector<HTMLSelectElement>("[data-add-section]")!;
   const floor = card.querySelector<HTMLInputElement>("[data-add-floor]")!;
   const name = card.querySelector<HTMLInputElement>("[data-add-name]")!;

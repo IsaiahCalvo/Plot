@@ -3,6 +3,7 @@ import { isPatchingSheet } from "../document/patching.ts";
 import { drawingNumber, findSheet } from "../document/sheet.ts";
 import { renumberPlan } from "../document/sheet-actions.ts";
 import { openDeleteSheet } from "./sheet-delete.ts";
+import { floatBeside } from "../shell/float.ts";
 import { addSheetAt, esc, icon, menuButton, moveSheetTo, nextFloor, renameSheet, sectionOfSheet, sheetHost, sheetTitle } from "./sheet-manage.ts";
 
 /**
@@ -17,12 +18,9 @@ export function closeSheetMenu(): void {
   closeOpen?.();
 }
 
+/** At the point, down and right; Floating UI flips, slides and caps it to the window. */
 function place(menu: HTMLElement, x: number, y: number): void {
-  const box = menu.getBoundingClientRect();
-  const left = Math.max(8, Math.min(x, window.innerWidth - box.width - 8));
-  const top = y + box.height > window.innerHeight - 8 ? Math.max(8, window.innerHeight - box.height - 8) : y;
-  menu.style.left = `${Math.round(left)}px`;
-  menu.style.top = `${Math.round(top)}px`;
+  floatBeside(menu, { x, y }, { placement: "bottom-start", fitHeight: true });
 }
 
 /** Show a menu at a point: Esc, arrows, and a click away close it. Returns its close. */

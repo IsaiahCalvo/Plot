@@ -2,6 +2,7 @@ import { isBuiltinLayer, layerColor, layerIdForCategory, LAYER_SHAPES, LAYER_SWA
 import type { PlotDocument } from "../document/model.ts";
 import { layerContentCount, type LayerAction } from "../document/layer-actions.ts";
 import { icon } from "../shell/icons.ts";
+import { floatBeside } from "../shell/float.ts";
 import { editDesk } from "./edit-command.ts";
 import { editHost } from "./edit-spec.ts";
 
@@ -44,12 +45,9 @@ function closeMenus(): void {
   document.querySelectorAll("[data-layer-menu]").forEach((node) => node.remove());
 }
 
+/** At the point, down and right; Floating UI flips, slides and caps it to the window. */
 function place(menu: HTMLElement, x: number, y: number): void {
-  const box = menu.getBoundingClientRect();
-  const left = Math.max(8, Math.min(x, window.innerWidth - box.width - 8));
-  const top = y + box.height > window.innerHeight - 8 ? Math.max(8, y - box.height - 8) : y;
-  menu.style.left = `${Math.round(left)}px`;
-  menu.style.top = `${Math.round(top)}px`;
+  floatBeside(menu, { x, y }, { placement: "bottom-start", fitHeight: true });
 }
 
 export function openLayerMenu(input: { layerId: string; x: number; y: number; rename: () => void; coloursOnly?: boolean }): void {
