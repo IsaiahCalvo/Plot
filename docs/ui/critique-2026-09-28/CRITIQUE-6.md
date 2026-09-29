@@ -277,3 +277,59 @@ is polish. No P0 was found.
   issues, and the set goes out with the address where the Project name should be (finding 1).
 - **Isaiah tidying the job folder.** Renames the Project, changes his mind, Ctrl+Z; the folder keeps
   the name he backed out of (finding 2).
+
+---
+## Fixed
+
+Every fix below was walked again in the app after it landed (the dev server restarted each time, since
+its watcher ignores `.claude/**` worktrees), on the same jobs, and has an after-screenshot in `r6/`
+(`60`–`74`). Tests: `test/critique-6.test.ts` (names, the Open list's reading, History names, run
+length) and `test/critique-6-walk.test.ts` (four browser walks: title block Tab, schedule menu Esc,
+rename undo on disk, damaged list). `npx tsc` and `npx vitest run` pass: 80 files, 754 tests.
+
+| Finding | Now | What changed, and what the re-walk showed |
+|---|---|---|
+| 1 Title block panel Tab (P1) | Fixed | The strip takes the caret only when no other text field has it (`src/sheet/title-block-fields.ts`). Site, Tab, typed "12 Main St": it landed in Address; Project and Systems untouched; History "Edit the title block: Site", then ": Address" (`69`). |
+| 2 Undo of a rename (leftover b) | Fixed | An undo, redo or History jump that changes the Project name renames the file with the same guarded rename, after any save in flight lands (`persistStep` in `src/main.ts`). Renamed East to West, then undo, redo, undo: the file followed each step (West, East, West, East) and a reload opened East; toast "Renamed the file back to Riverside Clinic East.plt" (`60`). A file that never followed its name (a copy) is left alone. |
+| 3 Damaged file in the Open list (leftover a) | Fixed | The server parses each listed file, cached by time and size (`inspectPlot`), and the Open dialog now uses the Projects page rows: name, job folder, saved time, a red Damaged badge with the reason as the tip, and Open on the job that is open (`61`, `62`). Opening one says it once, in the banner (`63`). |
+| 4 Windows names | Fixed | `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`9`, `LPT1`–`9` (any case, with an extension) are refused for folders, Project names and files; a job folder may not end in a dot. "Job folder cannot be CON: Windows keeps that name for itself" (`74`). "Con Edison" and "COM10" still pass. |
+| 5 Reload before an autosave | Fixed | The waiting save starts on `beforeunload`, and a save under 48 KB goes keepalive. Five nudges, reload at once, Leave: the file on disk had moved 1.25 in. |
+| 6 Esc on the schedule's "…" | Fixed | Esc closes the menu and returns focus to "…"; the card stays (`64`). |
+| 7 "…" repeats the header | Fixed | The narrow-only rows lost to a later rule of the same weight; now two classes. At 1440 the menu has Copy, Paste, Fill (`64`); at 1024, where the header folds, all seven (`65`). |
+| 8 Browser tooltips | Fixed | The first hover turns a control's `title` into Plot's tip (`promoteTitle` in `src/shell/tooltip.ts`); "Find (Ctrl+F)" becomes the label Find and the key Ctrl F (`66`). |
+| 9 Issued PDF | Fixed | The toast stays 8 s with Open PDF, which shows the job-folder copy in a new tab from `/api/plots/pdf` (only a `.pdf` under the jobs root) (`67`). |
+| 10 Polyline length | Fixed | "51'-4 3/4" (9.64 in)" on the 3/16" Sheet; paper inches alone on a No scale Sheet (`68`). |
+
+### Smaller things (finding 11)
+
+| Item | Now | Detail |
+|---|---|---|
+| "All 1 Sheets" | Fixed | "All Sheets" on a one-Sheet job; "All 3 Sheets" otherwise. |
+| "place the floor plan on B1" | Fixed | The Create toast says B01. |
+| Underlay file name runs off | Fixed | A flex box drew no ellipsis; the file name is a block now: "demo-floor-plan.pdf, p…" with the whole name in its tip (`71`). |
+| Zoom caret cut at 800% | Fixed | Tighter gaps in the status strip; "3/16" = 1'-0"  800%" and its caret fit in Rayon's 264 px panel, and the scale word, not the caret, would give way first (`70`, `72`). |
+| Phone card Location blank | Fixed | A blank Location suggests the room the schedule shows, greyed: "Office 104" (`73`). |
+| History names | Fixed | "Place Device C-1-01", "Add Sheet B02", "Edit the title block: Site", "Delete C-1-02" (`69`). |
+| Shortcut spelling | Fixed | The schedule row menu says Shift Z, Ctrl C, Ctrl V, Del, as every other menu does. |
+| Refused name leaves the field blank | Not a bug | By design (Survey's rule): Enter keeps what he typed so he can fix it; leaving the field puts the old name back, which the re-walk confirmed. |
+| Vertex right-click has no Delete vertex | Open | Alt-click, double-click and Del on a picked grip all remove it. The canvas menu is built without sight of the grip under the pointer; wiring it is a larger change than it is worth this pass. |
+| Notes frame lands on the building | Open | Still bottom right of the Viewport. Finding the emptiest corner of an Underlay needs a reading of its ink; carried over. |
+| Keyboard order: rail and tabs after ~50 stops | Open | The DOM puts the desk and dock first. Moving the rail first changes every chrome test's Tab walk; carried over. |
+| Read-only tab looks editable | Open | Edits are dropped with the banner's pulse, so nothing is lost; greying every field is a separate pass. |
+| No blank row to add a schedule row | Open | Rows are Devices: they come from the plan, the Unplaced well, or an Excel paste with new tags. The help line could say so; left for the schedule owner. |
+
+## Score after the fixes
+
+| # | Heuristic | Before | After | Why |
+|---|-----------|--------|-------|-----|
+| 1 | Visibility of system status | 3 | 4 | Issue ends in Open PDF on the job-folder copy; History says what each step touched; the Open list shows each file's state and time. |
+| 2 | Match system / real world | 3 | 3 | A Shape's run is in feet; B01 everywhere. The Notes frame still lands on the building. |
+| 3 | User control and freedom | 3 | 4 | Undo and redo of a rename move the file too; a reload no longer drops the last edit. |
+| 4 | Consistency and standards | 3 | 4 | One tooltip, one shortcut spelling, one row design for Projects and Open. |
+| 5 | Error prevention | 2 | 3 | Tab stays in the panel; names Windows cannot hold are refused. Read-only fields still look editable. |
+| 6 | Recognition rather than recall | 4 | 4 | Unchanged. |
+| 7 | Flexibility and efficiency | 4 | 4 | Unchanged. |
+| 8 | Aesthetic and minimalist design | 3 | 3 | Clipped words fixed and the damaged-file error says it once; the Notes frame still covers the plan. |
+| 9 | Error recovery | 3 | 4 | A damaged job is marked before it is picked, with its reason; an undo takes the file name back. |
+| 10 | Help and documentation | 3 | 3 | Unchanged. |
+| **Total** | | **31** | **36/40** | **Excellent.** The paper, the file and the lists agree. |
