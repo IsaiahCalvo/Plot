@@ -73,10 +73,6 @@
   cursor: pointer;
 }
 
-.sl-item .sl-row:focus-visible {
-  outline: 2px solid var(--focus-ring, #9fc1f4);
-  outline-offset: -2px;
-}
 
 .sl-drop-hint {
   margin: 0;
@@ -229,17 +225,6 @@ body.is-sheet-dragging * {
   justify-content: flex-end;
   gap: var(--sp-15);
   padding: var(--sp-1) var(--sp-2) 0;
-}
-
-.sheet-add-actions .secondary {
-  height: var(--h-control);
-  padding: 0 var(--sp-3);
-  border: 0;
-  border-radius: var(--r-control);
-  background: var(--fill);
-  color: var(--ink);
-  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
-  cursor: pointer;
 }
 
 .sheet-delete .p-seg {

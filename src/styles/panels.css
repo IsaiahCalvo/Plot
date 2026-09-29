@@ -5,87 +5,10 @@
 
 /* --- shared controls ---------------------------------------------------- */
 
-.pp-btn,
-.p-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--sp-1);
-  height: var(--h-control);
-  min-height: var(--h-control);
-  margin: 0;
-  padding: 0 var(--sp-3);
-  border: 0;
-  border-radius: var(--r-control);
-  background: var(--fill);
-  color: var(--ink);
-  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
-  letter-spacing: var(--tracking-ui);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: none;
-}
-
-.pp-btn:hover,
-.p-btn:hover {
-  background: var(--hairline-mid);
-}
-
-.p-btn.is-primary {
-  background: var(--accent);
-  color: var(--ink-inverse);
-}
-
 /* Two short verbs on one panel row: the Underlay's Replace and Remove. */
 .pp-inline-actions {
   display: flex;
   gap: var(--sp-1);
-}
-
-.p-btn.is-primary:hover {
-  background: var(--accent-hover);
-}
-
-.p-btn.is-ghost {
-  background: transparent;
-  color: var(--ink-body);
-}
-
-.p-btn.is-ghost:hover {
-  background: var(--fill);
-  color: var(--ink);
-}
-
-.p-btn.is-icon {
-  width: var(--h-control);
-  padding: 0;
-  background: transparent;
-  color: var(--ink-muted);
-}
-
-.p-btn.is-icon:hover {
-  background: var(--fill);
-  color: var(--ink-body);
-}
-
-.pp-btn:focus-visible,
-.p-btn:focus-visible,
-.pp-title:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-.pp-btn:disabled,
-.p-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.pp-btn .ic,
-.p-btn .ic {
-  width: 14px;
-  height: 14px;
-  flex: none;
 }
 
 /* --- right panel property grid ------------------------------------------ */
@@ -812,7 +735,7 @@ span.cat-fold {
   border-radius: 4px;
   font: inherit;
   color: var(--ink-body);
-  background: var(--paper, #fff);
+  background: var(--paper);
   outline: none;
 }
 
@@ -1520,57 +1443,6 @@ span.cat-fold {
   margin: 0;
 }
 
-.dialog-actions button,
-.calibrate-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--sp-1);
-  height: var(--h-control);
-  min-height: var(--h-control);
-  margin: 0;
-  padding: 0 var(--sp-3);
-  border: 0;
-  border-radius: var(--r-control);
-  background: var(--accent);
-  color: var(--ink-inverse);
-  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
-  letter-spacing: var(--tracking-ui);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: none;
-}
-
-.dialog-actions button:hover,
-.calibrate-actions button:hover {
-  background: var(--accent-hover);
-}
-
-.dialog-actions button.secondary,
-.calibrate-actions button.secondary {
-  background: var(--fill);
-  color: var(--ink);
-}
-
-.dialog-actions button.secondary:hover,
-.calibrate-actions button.secondary:hover {
-  background: var(--hairline-mid);
-}
-
-.dialog-actions button:focus-visible,
-.calibrate-actions button:focus-visible,
-.p-seg-item input:focus-visible + span,
-.p-check input:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-.dialog-actions button:disabled,
-.calibrate-actions button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
 .dialog-foot {
   display: flex;
   align-items: center;
@@ -1616,63 +1488,6 @@ span.cat-fold {
 
 .p-field.has-unit input {
   padding-right: 24px;
-}
-
-/* Segmented toggle: 7 px track with 1 px padding, 26 px items. */
-.p-seg {
-  display: flex;
-  gap: var(--sp-05);
-  min-width: 0;
-  padding: 1px;
-  border-radius: var(--r-control);
-  background: var(--fill);
-}
-
-.dialog-backdrop .dialog label.p-seg-item,
-.p-seg-item {
-  position: relative;
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: row;
-  margin: 0;
-  color: var(--ink-muted);
-}
-
-.p-seg-item input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.p-seg-item span,
-.p-seg-btn {
-  display: grid;
-  flex: 1 1 auto;
-  place-items: center;
-  height: 26px;
-  min-height: 26px;
-  margin: 0;
-  padding: 0 var(--sp-2);
-  border: 0;
-  border-radius: var(--r-thumb-seg);
-  background: transparent;
-  color: var(--ink-muted);
-  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.p-seg-item:hover span,
-.p-seg-btn:hover {
-  color: var(--ink-body);
-}
-
-.p-seg-item input:checked + span,
-.p-seg-btn[aria-pressed="true"] {
-  background: var(--chrome);
-  box-shadow: var(--shadow-float);
-  color: var(--ink);
-  font-weight: var(--weight-medium);
 }
 
 /* Checkbox: 16 px, fill, strong hairline, radius 4. */
@@ -1778,7 +1593,7 @@ span.cat-fold {
   margin: var(--sp-2) 0;
   padding: var(--sp-2);
   border-radius: 9px;
-  background: color-mix(in srgb, var(--warn) 9%, var(--surface, #fff));
+  background: color-mix(in srgb, var(--warn) 9%, var(--chrome));
   color: var(--warn);
 }
 
@@ -2224,12 +2039,6 @@ span.cat-fold {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-15);
-}
-
-.p-btn.is-on,
-.p-btn[aria-pressed="true"] {
-  background: var(--accent-wash);
-  color: var(--accent);
 }
 
 /* Panel lists carry Rayon's 10 px panel inset themselves, so a host pane can

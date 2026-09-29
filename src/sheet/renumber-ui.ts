@@ -64,7 +64,7 @@ function stackHtml(): string {
       <span class="command-mark" aria-hidden="true">${icon("renumber")}</span>
       <span class="command-prompt">Renumber <b>${count}</b> ${esc(ORDER_WORD[s.order])}${esc(left)}</span>
       <button type="button" class="p-btn is-ghost renumber-cancel" data-renumber-cancel>Cancel</button>
-      <button type="button" class="btn-primary command-done" data-renumber-done>Done</button>
+      <button type="button" class="p-btn is-primary command-done" data-renumber-done>Done</button>
     </div>`;
 }
 

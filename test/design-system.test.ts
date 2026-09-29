@@ -1,0 +1,105 @@
+/**
+ * The design system's guard (docs/ui/design-system.md). Plot's colours, fonts
+ * and scrollbars come from one place each, so a component styled on its own
+ * cannot drift from Rayon's measurements:
+ *
+ * - a colour is a token from src/styles/tokens.css, never a raw hex, rgb() or hsl();
+ * - a font family is a `--font-*` token, never a family name;
+ * - a scrollbar is src/styles/scroll.css, and nowhere else.
+ */
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const SRC = path.resolve(import.meta.dirname, "..", "src");
+const TOKENS = "styles/tokens.css";
+const SCROLL = "styles/scroll.css";
+
+function cssFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) return cssFiles(full);
+    return name.endsWith(".css") ? [full] : [];
+  });
+}
+
+const sheets = cssFiles(SRC).map((file) => ({
+  name: path.relative(SRC, file).split(path.sep).join("/"),
+  text: readFileSync(file, "utf8"),
+}));
+
+/** Comments out; quoted strings emptied (so `[stroke="#1f4e79"]` is a selector, not a colour). */
+function clean(css: string): string {
+  return css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " ")).replace(/"[^"\n]*"|'[^'\n]*'/g, '""');
+}
+
+type Hit = { sheet: string; line: number; text: string };
+
+function hits(test: (line: string, all: string) => boolean, only: (name: string) => boolean): Hit[] {
+  const out: Hit[] = [];
+  for (const sheet of sheets.filter((s) => only(s.name))) {
+    const lines = clean(sheet.text).split("\n");
+    const raw = sheet.text.split("\n");
+    lines.forEach((line, i) => {
+      if (test(line, sheet.text)) out.push({ sheet: sheet.name, line: i + 1, text: raw[i]!.trim() });
+    });
+  }
+  return out;
+}
+
+const report = (list: Hit[]): string[] => list.map((h) => `${h.sheet}:${h.line}  ${h.text}`);
+
+describe("design system guard", () => {
+  it("finds the stylesheets", () => {
+    expect(sheets.map((s) => s.name)).toEqual(expect.arrayContaining([TOKENS, SCROLL, "styles/components.css", "styles/chrome.css"]));
+  });
+
+  it("takes every colour from tokens.css", () => {
+    const raw = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(/i;
+    expect(report(hits((line) => raw.test(line), (name) => name !== TOKENS))).toEqual([]);
+  });
+
+  it("takes every font family from a --font token", () => {
+    const family = /\bfont-family\s*:\s*([^;}]*)/i;
+    const shorthand = /(?:^|[;{\s])font\s*:\s*([^;}]*)/i;
+    const allowed = /^(?:var\(--font-[\w-]+\)|inherit|initial|unset)$/i;
+    const named = /""|,|\b(?:serif|sans-serif|monospace|system-ui|cursive|fantasy|arial|helvetica|times|geist)\b/i;
+    /** Drop every (...) group, innermost first, so clamp() and calc() commas do not count. */
+    const flat = (value: string): string => {
+      let out = value;
+      for (let prev = ""; prev !== out; ) {
+        prev = out;
+        out = out.replace(/[\w-]*\([^()]*\)/g, "");
+      }
+      return out;
+    };
+    const test = (line: string): boolean => {
+      const own = family.exec(line);
+      if (own && !allowed.test(own[1]!.trim())) return true;
+      const short = shorthand.exec(line);
+      return Boolean(short && named.test(flat(short[1]!)));
+    };
+    expect(report(hits(test, (name) => name !== TOKENS))).toEqual([]);
+  });
+
+  it("styles scrollbars only in the scroll component", () => {
+    const scrollbar = /scrollbar|\.scroll-(?:rail|rails|thumb)\b/i;
+    expect(report(hits((line) => scrollbar.test(line), (name) => name !== SCROLL && name !== TOKENS))).toEqual([]);
+  });
+
+  it("keeps the scroll component on Rayon's measured numbers", () => {
+    const tokens = sheets.find((s) => s.name === TOKENS)!.text;
+    for (const [token, value] of [
+      ["--scroll-rail", "8px"],
+      ["--scroll-thumb-rest", "4px"],
+      ["--scroll-thumb-min", "18px"],
+      ["--scroll-inset", "2px"],
+      ["--scroll-hit", "22px"],
+      ["--scroll-thumb", "#d4d4d4"],
+      ["--scroll-track-hover", "rgba(0, 0, 0, 0.1)"],
+      ["--dur-scroll-track", "160ms"],
+    ] as const) {
+      expect(tokens, token).toContain(`${token}: ${value};`);
+    }
+  });
+});

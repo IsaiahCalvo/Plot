@@ -107,7 +107,7 @@ describe("the frame's header pieces", () => {
     expect(right).toContain(">Desk Job<");
     expect(right).toContain('id="print-set"');
     expect(right).toContain(">Issue<");
-    expect(right.match(/btn-primary/g) ?? []).toHaveLength(1);
+    expect(right.match(/p-btn is-primary/g) ?? []).toHaveLength(1);
     expect(right).not.toContain(">More<");
   });
 

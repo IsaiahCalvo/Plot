@@ -133,8 +133,8 @@
 
 .canvas-menu kbd {
   flex: 0 0 auto;
-  color: #999999;
-  font-family: var(--font-mono, "Geist Mono", monospace);
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.5px;
@@ -182,11 +182,11 @@
 
 .minimap .mm-paper {
   fill: var(--fill);
-  stroke: var(--hairline-strong, #d4d4d4);
+  stroke: var(--hairline-strong);
 }
 
 .minimap .mm-thing {
-  fill: #d4d4d4;
+  fill: var(--hairline-strong);
 }
 
 .minimap .mm-view {

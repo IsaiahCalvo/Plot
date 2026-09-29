@@ -54,7 +54,7 @@ export function renderAboutDialogHtml(): string {
         </div>
         <p class="about-lead">Shop drawings for Eastern DataComm. Plot uses these free parts, with thanks.</p>
         <ul class="about-credits">${rows}</ul>
-        <div class="dialog-actions"><button type="button" class="btn-primary" data-about-close>Close</button></div>
+        <div class="dialog-actions"><button type="button" class="p-btn is-primary" data-about-close>Close</button></div>
       </div>
     </div>`;
 }
@@ -83,7 +83,7 @@ export function openAbout(): void {
     }
   });
   window.addEventListener("keydown", onKey, true);
-  root?.querySelector<HTMLButtonElement>(".btn-primary[data-about-close]")?.focus();
+  root?.querySelector<HTMLButtonElement>("[data-about-close]")?.focus();
 }
 
 /** Any `[data-open-about]` opens it: the menu row and the phone File row. */

@@ -249,7 +249,7 @@ Measured live on the OB Minimized model at 1440 x 900 (and 1440 x 420 for Layers
 | Thumb length | `ratio x (track - 4 px padding)`, floor **18 px** (Radix). E.g. Blocks list 803 tall / 10 800 content: thumb 59.4 px. |
 | Inset | 2 px from the track's ends and sides (the padding); the track itself sits at 0 from the viewport edge. In a menu the track sits in the popover's right padding (menu viewport 1169..1428, track 1424..1432). |
 | Show | Mounted the moment a scroll starts (`data-state="visible"`, opacity 1, no fade-in). **Not** shown on hover of the region, only on scroll. |
-| Hide | Unmounted **with no fade** ~600 ms after the last scroll event (Radix: 100 ms scroll-end debounce + `scrollHideDelay` 600). Samples: visible through 589 ms, gone at 643 ms after the wheel settled. Pointer on the track keeps it; leaving restarts the 600 ms. |
+| Hide | Unmounted **with no fade** about **700 ms** after the last scroll event (Radix: 100 ms scroll-end debounce + `scrollHideDelay` 600). Samples: visible through 649 ms, gone by 703 ms after the wheel step. Pointer on the track keeps it; leaving restarts the 600 ms. |
 | Drag | Pointer capture on the track; the thumb follows 1:1 along travel. Track background stays tinted while dragging. |
 | Phone (390 x 844) | Same component, same 8 px bar at x 299 of the Blocks list; Rayon has no phone layout (section 8). |
 

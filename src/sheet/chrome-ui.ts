@@ -106,7 +106,7 @@ export function renderFileMenuHtml(input: {
             <input id="rename" value="${escapeAttr(input.renameName)}" autocomplete="off" />
             ${input.renameError ? `<span class="field-error">${escapeAttr(input.renameError)}</span>` : ""}
           </label>
-          <button type="submit" class="btn-chrome" id="rename-save" ${input.busy ? "disabled" : ""}>Rename</button>
+          <button type="submit" class="p-btn" id="rename-save" ${input.busy ? "disabled" : ""}>Rename</button>
         </form>
         <div class="menu-rule"></div>
         <button type="button" class="menu-item" role="menuitem" id="save-plot" ${input.busy ? "disabled" : ""}>${icon("save")}<span>Save now</span><kbd>Ctrl+S</kbd></button>
@@ -145,8 +145,8 @@ export function renderCreateProjectDialogHtml(input: {
             ${input.nameError ? `<span class="field-error" id="project-name-error" role="alert">${escapeAttr(input.nameError)}</span>` : ""}
           </label>
           <div class="dialog-actions">
-            <button type="submit" class="btn-primary" id="create" ${input.busy ? "disabled" : ""}>Create</button>
-            <button type="button" class="btn-chrome" data-create-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
+            <button type="submit" class="p-btn is-primary" id="create" ${input.busy ? "disabled" : ""}>Create</button>
+            <button type="button" class="p-btn" data-create-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
           </div>
         </form>
       </div>
@@ -162,7 +162,7 @@ export function renderOpenPlotsDialogHtml(input: {
     .map((plot) => {
       const current = plot.path === input.openPath ? "true" : "false";
       const label = plot.jobFolder ? `${plot.jobFolder} · ${plot.name}` : plot.name;
-      return `<li><button type="button" class="btn-chrome" data-open-path="${escapeAttr(plot.path)}" aria-current="${current}">${escapeAttr(label)}</button></li>`;
+      return `<li><button type="button" class="p-btn" data-open-path="${escapeAttr(plot.path)}" aria-current="${current}">${escapeAttr(label)}</button></li>`;
     })
     .join("");
   return `
@@ -171,7 +171,7 @@ export function renderOpenPlotsDialogHtml(input: {
         <h2 id="open-plots-title">Open PLT</h2>
         <ul class="plots">${plotItems || `<li class="empty-note">No PLTs yet. Create a Project to start one.</li>`}</ul>
         <div class="dialog-actions">
-          <button type="button" class="btn-chrome" data-open-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
+          <button type="button" class="p-btn" data-open-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
         </div>
       </div>
     </div>`;
@@ -183,7 +183,7 @@ export function renderEmptyDeskActionsHtml(_kind: "project"): string {
           <div class="desk-empty" data-empty-desk>
             <p class="desk-empty-note">This Project has no Sheets yet.</p>
             <div class="desk-empty-actions">
-              <button type="button" class="btn-primary" data-add-sheet="B">Add Sheet</button>
+              <button type="button" class="p-btn is-primary" data-add-sheet="B">Add Sheet</button>
             </div>
           </div>`;
 }
@@ -197,7 +197,7 @@ export function renderViewportEmptyHtml(): string {
     <div class="viewport-empty" data-viewport-empty>
       <div class="viewport-empty-card">
         <p>${EMPTY_VIEWPORT_COPY}</p>
-        <label class="btn-primary viewport-file-btn">Place floor plan
+        <label class="p-btn is-primary viewport-file-btn">Place floor plan
           <input type="file" class="sr-file" data-underlay-file accept=".pdf,image/png,image/jpeg,image/jpg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp" />
         </label>
       </div>
@@ -257,8 +257,8 @@ export function renderLandingDeskHtml(
           <header class="landing-bar">
             <span class="landing-brand"><img src="${EDC_LOGO}" alt="Eastern DataComm" width="85" height="18" /><span class="landing-rule" aria-hidden="true"></span><span class="landing-product">Plot</span></span>
             <span class="landing-actions">
-              <button type="button" class="btn-secondary" data-empty-open>${icon("folder", 16)}Open…</button>
-              <button type="button" class="btn-primary" data-empty-create>${icon("plus", 16)}New Project</button>
+              <button type="button" class="p-btn" data-empty-open>${icon("folder", 16)}Open…</button>
+              <button type="button" class="p-btn is-primary" data-empty-create>${icon("plus", 16)}New Project</button>
             </span>
           </header>
           <main class="landing-body">

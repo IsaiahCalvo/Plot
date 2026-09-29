@@ -61,7 +61,7 @@
   inset: calc(var(--plate-pad, 3px) * -1);
   z-index: -1;
   border-radius: 22%;
-  background: #fff;
+  background: var(--paper);
 }
 
 /* The white casing under every drawn line over a Colour Underlay
@@ -76,7 +76,7 @@
 
 .plan-casing .shape-stroke,
 .plan-casing .shape-head {
-  stroke: #fff;
+  stroke: var(--paper);
   stroke-width: var(--cw);
   stroke-dasharray: none;
   stroke-linecap: round;
@@ -84,7 +84,7 @@
 }
 
 .plan-casing .shape-head:not([fill="none"]) {
-  fill: #fff;
+  fill: var(--paper);
 }
 
 .device-mark .figure-svg {
@@ -412,12 +412,12 @@
   padding: 4px 5px;
   overflow: hidden;
   pointer-events: auto;
-  background: #fff;
-  color: #16324f;
+  background: var(--paper);
+  color: var(--sheet-text);
   /* Paper type, like every other mark on the Sheet: 13 paper px is 9.75 pt,
      and it scales with the zoom. Arial has Helvetica's widths, so the words
      wrap here where the PDF's Helvetica-Bold wraps them (print-text.ts). */
-  font: 700 13px/1.25 Arial, Helvetica, "Liberation Sans", "Arimo", sans-serif;
+  font: 700 13px/1.25 var(--font-paper-text);
   /* The PDF sets plain advance widths: no chrome tracking, no kerning. */
   letter-spacing: 0;
   font-kerning: none;
@@ -428,7 +428,7 @@
 }
 
 .shape-text[data-bg="none"] .shape-text-body {
-  -webkit-text-stroke: 0.4em #fff;
+  -webkit-text-stroke: 0.4em var(--paper);
   paint-order: stroke fill;
 }
 
@@ -474,8 +474,8 @@
    stands in front, on white, at a readable 12 px, and shrinks back on leave. */
 .shape-text.is-magnified {
   z-index: 40;
-  background: #fff;
-  box-shadow: 0 0.5px 3px rgb(0 0 0 / 0.18);
+  background: var(--paper);
+  box-shadow: var(--shadow-text-lift);
 }
 
 /* The box's own blue outline is the focus mark; no second ring inside it. */
@@ -658,7 +658,7 @@
 .snap-glyph-halo circle,
 .snap-glyph-halo path {
   fill: none;
-  stroke: var(--paper, #fff);
+  stroke: var(--paper);
   stroke-linejoin: round;
   pointer-events: none;
 }
@@ -667,14 +667,14 @@
   position: absolute;
   z-index: 4;
   box-sizing: border-box;
-  border: 1px dashed #17202a;
+  border: 1px dashed var(--sheet-ink);
   pointer-events: none;
   background: transparent;
 }
 
 .sheet-view.is-filled {
   overflow: hidden;
-  background: #fff;
+  background: var(--paper);
 }
 
 .sheet-view.is-live {
@@ -703,9 +703,9 @@
   pointer-events: auto;
   cursor: grab;
   user-select: none;
-  font: 10px Arial, Helvetica, sans-serif;
-  color: #17202a;
-  background: #fff;
+  font: 10px var(--font-paper);
+  color: var(--sheet-ink);
+  background: var(--paper);
 }
 
 .sheet-table {
@@ -713,11 +713,11 @@
   z-index: 5;
   display: flex;
   flex-direction: column;
-  background: #fff;
-  border: 0.02in solid #17202a;
-  color: #17202a;
+  background: var(--paper);
+  border: 0.02in solid var(--sheet-ink);
+  color: var(--sheet-ink);
   overflow: hidden;
-  font: 10px Arial, Helvetica, sans-serif;
+  font: 10px var(--font-paper);
 }
 
 .sheet-table-heading {
@@ -726,8 +726,8 @@
   font-weight: 700;
   cursor: grab;
   user-select: none;
-  background: #f4f6f8;
-  border-bottom: 0.01in solid #17202a;
+  background: var(--sheet-table-head);
+  border-bottom: 0.01in solid var(--sheet-ink);
 }
 
 .sheet-table-scroll {
@@ -742,7 +742,7 @@
 
 .sheet-table th,
 .sheet-table td {
-  border-bottom: 1px solid #dcdfe4;
+  border-bottom: 1px solid var(--sheet-table-rule);
   padding: 1px 4px;
   text-align: left;
   white-space: nowrap;
@@ -754,17 +754,17 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: #fbfaf7;
-  border: 0.03in solid #17202a;
-  box-shadow: 0 0 0 0.01in #fbfaf7;
-  color: #17202a;
+  background: var(--sheet-notes-fill);
+  border: 0.03in solid var(--sheet-ink);
+  box-shadow: 0 0 0 0.01in var(--sheet-notes-fill);
+  color: var(--sheet-ink);
   overflow: hidden;
 }
 
 .notes-heading {
   margin: 0;
   padding: 0.08in 0.1in 0.02in;
-  font: 700 clamp(0.16in, calc(12px / var(--desk-zoom, 1)), 0.22in) "Times New Roman", Times, serif;
+  font: 700 clamp(0.16in, calc(12px / var(--desk-zoom, 1)), 0.22in) var(--font-notes);
   cursor: grab;
   user-select: none;
 }
@@ -816,12 +816,12 @@
   justify-content: flex-end;
   gap: 0.02in;
   min-width: 0;
-  font: 700 clamp(0.14in, calc(11px / var(--desk-zoom, 1)), 0.2in) "Times New Roman", Times, serif;
+  font: 700 clamp(0.14in, calc(11px / var(--desk-zoom, 1)), 0.2in) var(--font-notes);
 }
 
 .notes-item.is-selected .notes-text,
 .notes-item.is-selected .notes-number {
-  outline: 0.02in solid #1f4e79;
+  outline: 0.02in solid var(--sheet-device);
 }
 
 .notes-number,
@@ -839,13 +839,13 @@
 }
 
 .notes-number {
-  font: 700 clamp(0.14in, calc(11px / var(--desk-zoom, 1)), 0.2in) "Times New Roman", Times, serif;
+  font: 700 clamp(0.14in, calc(11px / var(--desk-zoom, 1)), 0.2in) var(--font-notes);
   text-align: right;
   padding: 0;
 }
 
 .notes-text {
-  font: clamp(0.13in, calc(11px / var(--desk-zoom, 1)), 0.18in) / 1.25 "Times New Roman", Times, serif;
+  font: clamp(0.13in, calc(11px / var(--desk-zoom, 1)), 0.18in) / 1.25 var(--font-notes);
   resize: none;
   min-height: 0.34in;
   overflow: auto;
@@ -855,7 +855,7 @@
 
 .notes-number:focus,
 .notes-text:focus {
-  outline: 0.02in solid #8aa8c4;
+  outline: 0.02in solid var(--legacy-focus);
 }
 
 .notes-resize {
@@ -868,7 +868,7 @@
   border: 0;
   border-radius: 0;
   background:
-    linear-gradient(135deg, transparent 50%, #17202a 50%) no-repeat;
+    linear-gradient(135deg, transparent 50%, var(--sheet-ink) 50%) no-repeat;
   cursor: nwse-resize;
 }
 
@@ -888,7 +888,7 @@
   border: 0;
   background: transparent;
   transform: translate(-0.22in, -0.32in);
-  color: #16324f;
+  color: var(--sheet-text);
 }
 
 .marker-svg {
@@ -900,8 +900,8 @@
 /* A white edge round the triangle and a halo under the number, so a Marker
    reads over plan lines and on a dark aerial; print-markers.ts matches. */
 .marker-triangle {
-  fill: #16324f;
-  stroke: #fff;
+  fill: var(--sheet-text);
+  stroke: var(--paper);
   stroke-width: 2.4;
   stroke-linejoin: round;
   paint-order: stroke;
@@ -909,29 +909,29 @@
 
 .marker-puff {
   fill: none;
-  stroke: #c23b22;
+  stroke: var(--sheet-markup);
   stroke-width: 1.4;
   stroke-dasharray: 2.4 1.6;
 }
 
 .marker-number {
-  fill: #16324f;
-  stroke: #fff;
+  fill: var(--sheet-text);
+  stroke: var(--paper);
   stroke-width: 4.4px;
   stroke-linejoin: round;
   paint-order: stroke;
-  font: 700 11px "Segoe UI", system-ui, sans-serif;
+  font: 700 11px var(--font-marker);
   transform-origin: 30px 22px;
   transform: scale(calc(1 / var(--desk-zoom, 1)));
 }
 
 .marker-mark.is-selected {
-  outline: 2px solid #c23b22;
+  outline: 2px solid var(--sheet-markup);
   outline-offset: 2px;
 }
 
 .marker-mark.is-selected .marker-triangle {
-  fill: #c23b22;
+  fill: var(--sheet-markup);
 }
 
 .device-ghost {
@@ -946,7 +946,7 @@
 .device-ghost .figure-svg {
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+  filter: var(--shadow-drag-ghost);
 }
 
 /* A placed Device on its way somewhere: it follows the pointer, a touch faint. */

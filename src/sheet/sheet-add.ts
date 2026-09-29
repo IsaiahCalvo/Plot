@@ -39,7 +39,7 @@ export function openAddSheet(anchor: HTMLElement): void {
     <label class="menu-field"><span>Floor in the building</span><input data-add-floor type="number" min="1" step="1" inputmode="numeric" value="${nextFloor(doc, start)}" /></label>
     <label class="menu-field"><span>Title</span><input data-add-name type="text" maxlength="120" placeholder="Sheet ${esc(drawingNumber(nextSheetId(doc, start)))}" /></label>
     <p class="sheet-add-error" data-add-error role="alert" hidden></p>
-    <div class="sheet-add-actions"><button type="button" class="secondary" data-add-cancel>Cancel</button><button type="submit" class="btn-primary">Add Sheet</button></div>`;
+    <div class="sheet-add-actions"><button type="button" class="p-btn" data-add-cancel>Cancel</button><button type="submit" class="p-btn is-primary">Add Sheet</button></div>`;
   document.body.append(card);
   const box = anchor.getBoundingClientRect();
   const left = Math.max(8, Math.min(box.left, window.innerWidth - card.offsetWidth - 8));
