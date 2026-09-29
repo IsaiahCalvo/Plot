@@ -6,7 +6,7 @@ import { allSheets, drawingSizeLabel, titleBlockScaleLabel } from "../document/s
 import { selectionItems } from "../document/select.ts";
 import { deviceField, isIpDevice, type Device } from "../document/device.ts";
 import { defaultStroke, geomBox, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
-import { deskFocus, selection } from "./contracts.ts";
+import { deskFocus, saveState, selection } from "./contracts.ts";
 import { titleBlockPanelEdit, titleBlockPanelHtml } from "./title-block-panel.ts";
 import { readFieldLength } from "../document/field-math.ts";
 import { sheetScale } from "../document/wall-scene.ts";
@@ -46,8 +46,9 @@ function num(value: number): string {
   return String(Math.round(value * 100) / 100);
 }
 
+/** Fields write only with a sender, and never in a read-only tab (the job is open for editing elsewhere). */
 function canEdit(): boolean {
-  return panelAction.peek() !== null;
+  return panelAction.peek() !== null && saveState.get() !== "readonly";
 }
 
 /** Sections he has folded stay folded across repaints. */
@@ -86,7 +87,7 @@ type InputSpec = {
 };
 
 function input(spec: InputSpec): string {
-  const ro = canEdit() ? "" : "readonly";
+  const ro = canEdit() ? "" : `readonly tabindex="-1"`;
   const mode = spec.numeric ? `inputmode="decimal"` : "";
   const unit = spec.unit ? `<span class="pp-unit">${esc(spec.unit)}</span>` : "";
   const whole = !spec.numeric && spec.value.length > 24 ? `title="${esc(spec.value)}"` : "";
@@ -100,7 +101,7 @@ function input(spec: InputSpec): string {
  * Shift Enter or Alt Enter (Excel's key) starts a new line.
  */
 function area(spec: InputSpec): string {
-  const ro = canEdit() ? "" : "readonly";
+  const ro = canEdit() ? "" : `readonly tabindex="-1"`;
   const lines = Math.min(8, Math.max(1, spec.value.split("\n").length));
   return `<label class="pp-input pp-text pp-grow"><textarea rows="${lines}" ${ro} spellcheck="true" autocomplete="off" data-pp-edit="${esc(spec.edit)}" ${spec.data ?? ""} data-pp-was="${esc(spec.value)}" aria-label="${esc(spec.label)}" placeholder="${esc(spec.placeholder ?? "")}">${esc(spec.value)}</textarea></label>`;
 }
@@ -193,7 +194,7 @@ export function dashPattern(key: string): readonly number[] | null {
 const TYPED_CATEGORIES = new Set(["cameras", "doors"]);
 
 function deleteRow(): string {
-  return `<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-delete-selected]">${icon("trash", 14)}Delete</button></div>`;
+  return `<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-delete-selected]" ${canEdit() ? "" : "disabled"}>${icon("trash", 14)}Delete</button></div>`;
 }
 
 function deviceBody(document: PlotDocument, deviceId: string): string {
@@ -320,7 +321,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
   // Rayon and draw.io show a text object's words in the panel too. It writes on
   // leaving the field, one undo step, the same as typing on the canvas.
   const textRow = textGeom
-    ? row("Text", `<label class="pp-input pp-text"><textarea rows="3" spellcheck="true" data-pp-text data-shape-id-edit="${esc(shape.id)}" aria-label="Text" ${canEdit() ? "" : "readonly"}>${esc(textGeom.text)}</textarea></label>`)
+    ? row("Text", `<label class="pp-input pp-text"><textarea rows="3" spellcheck="true" data-pp-text data-shape-id-edit="${esc(shape.id)}" aria-label="Text" ${canEdit() ? "" : `readonly tabindex="-1"`}>${esc(textGeom.text)}</textarea></label>`)
     : "";
   const selectionRows = `
     ${row("Layer", layerValue(document, shape.layerId, [{ kind: "shape", id: shape.id }]))}${textRow}`;
@@ -780,7 +781,7 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
   }
   const underlay = sheet.viewport.underlay;
   const calibrate = underlay
-    ? `<button type="button" class="pp-join" data-forward="[data-calibrate-start]" title="Calibrate the Drawing Scale off two points" aria-label="Calibrate Drawing Scale">${icon("ruler", 14)}</button>`
+    ? `<button type="button" class="pp-join" data-forward="[data-calibrate-start]" title="Calibrate the Drawing Scale off two points" aria-label="Calibrate Drawing Scale" ${canEdit() ? "" : "disabled"}>${icon("ruler", 14)}</button>`
     : "";
   const scale = `<div class="pp-joined">${stat(titleBlockScaleLabel(sheet) || "—", underlay ? "Calibrate sets this off two points on the Underlay. NTS prints for a plan with no scale." : "Place an Underlay first. NTS prints for a plan with no scale.")}${calibrate}</div>`;
   const floor = { edit: "sheet-floor", value: String(sheet.buildingFloor), label: "Building floor", numeric: true, data: `data-sheet-id="${esc(sheet.id)}"` };
@@ -791,7 +792,7 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
     ${row("Scale", scale)}
     ${row("For Record", forRecordSeg(sheet))}
     ${underlay ? "" : row("Underlay", stat("None", "Place floor plan puts a PDF or a picture here"))}`;
-  const duplicate = `<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-duplicate-sheet]" title="Copy this Sheet onto a new floor">${icon("copy", 14)}Duplicate sheet</button></div>`;
+  const duplicate = `<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-duplicate-sheet]" title="Copy this Sheet onto a new floor" ${canEdit() ? "" : "disabled"}>${icon("copy", 14)}Duplicate sheet</button></div>`;
   const titleBlock = deskFocus.get() === "titleBlock" ? titleBlockPanelHtml(sheet) : "";
   return `${titleBlock}${project}${section("sheet", "Sheet", sheetRows)}${underlaySectionHtml(sheet)}${duplicate}`;
 }

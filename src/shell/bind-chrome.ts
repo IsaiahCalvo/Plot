@@ -547,7 +547,8 @@ function mirrorForwardedDisabled(frame: HTMLElement): void {
     const selector = node.dataset.forward;
     if (selector && !found.has(selector)) found.set(selector, frame.ownerDocument.querySelector<HTMLElement>(selector));
     const target = selector ? found.get(selector) ?? null : null;
-    const off = target === null || (target as HTMLButtonElement).disabled === true;
+    // A button a read-only tab switched off (`read-only.ts`) stays off.
+    const off = target === null || (target as HTMLButtonElement).disabled === true || node.dataset.ro !== undefined;
     if (node instanceof HTMLButtonElement) {
       node.disabled = off;
     } else {

@@ -1,6 +1,7 @@
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps } from "./shell/modal-trap.ts";
 import { placeFlyouts } from "./shell/flyouts.ts";
+import { installReadOnlyFields } from "./shell/read-only.ts";
 import { findNotesSpot } from "./sheet/notes-spot.ts";
 import { isLayerHidden, isLayerLocked } from "./document/layers.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
@@ -4674,5 +4675,6 @@ installDeviceCard({ document: () => state.document, send: (action, done) => void
 installDockFit();
 bindScrollAreas();
 bindModalTraps();
+installReadOnlyFields();
 installManage();
 void boot();

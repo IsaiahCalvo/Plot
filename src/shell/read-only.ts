@@ -1,0 +1,104 @@
+/**
+ * A read-only tab (the job is open for editing in another tab, `save-guard.ts`)
+ * used to show every field as if it could be typed in: the edit was dropped
+ * with a pulse of the banner (critique 6). Now each field that edits the job
+ * says so before he tries. Text fields become read-only (no fill, no border,
+ * Rayon's static value; see `panels.css`) and leave the Tab order; switches,
+ * menus and verb buttons are disabled (the design system's 40%). Showing and
+ * folding stay live: fold a section, jump to a layer, pick a Sheet, zoom.
+ *
+ * Paints replace these nodes all the time, so while the tab is read-only a
+ * watcher marks each new one as it lands. When editing comes back the job is
+ * reopened, which repaints everything unmarked.
+ */
+import { repaintApp, saveState } from "./contracts.ts";
+
+/** The places that change the job. The desk's own gestures are refused by `blocksEdits`. */
+const SURFACES = ["[data-selection-section]", "[data-left-pane='notes']", ".device-card", "[data-notes-frame]", "[data-title-block]"];
+const TEXT = "input:not([type]), input[type='text'], input[type='number'], input[type='search']:not([data-find]), textarea";
+const SWITCHES = "input[type='checkbox'], input[type='radio'], input[type='range'], select, button";
+/** Buttons that only show or move the view, never the job. */
+const LOOK_ONLY = "[data-pp-fold], [data-layer-jump]";
+const WHY = "Read-only in this tab. Take over editing to change it.";
+
+let watcher: MutationObserver | null = null;
+
+function markText(field: HTMLInputElement | HTMLTextAreaElement): void {
+  if (field.dataset.ro !== undefined) return;
+  field.dataset.ro = "";
+  field.readOnly = true;
+  field.tabIndex = -1;
+  field.setAttribute("aria-readonly", "true");
+  if (!field.title) field.title = WHY;
+}
+
+function markSwitch(control: HTMLElement): void {
+  if (control.dataset.ro !== undefined || control.matches(LOOK_ONLY)) return;
+  control.dataset.ro = "";
+  (control as HTMLButtonElement).disabled = true;
+  if (!control.title) control.title = WHY;
+}
+
+/** Mark every job-editing field under `root` (or the page) read-only. */
+export function markReadOnly(root: ParentNode = document): void {
+  for (const surface of SURFACES) {
+    const scopes = root instanceof Element && root.matches(surface) ? [root] : [...root.querySelectorAll(surface)];
+    for (const scope of scopes) {
+      scope.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(TEXT).forEach(markText);
+      scope.querySelectorAll<HTMLElement>(SWITCHES).forEach((node) => {
+        if (node instanceof HTMLInputElement && !["checkbox", "radio", "range"].includes(node.type)) return;
+        markSwitch(node);
+      });
+    }
+  }
+}
+
+/** True while this tab only reads the job. */
+export function isReadOnlyTab(): boolean {
+  return saveState.get() === "readonly";
+}
+
+function start(): void {
+  document.documentElement.dataset.readonly = "";
+  markReadOnly();
+  if (watcher || typeof MutationObserver !== "function") return;
+  watcher = new MutationObserver((records) => {
+    for (const record of records) {
+      record.addedNodes.forEach((node) => {
+        if (node instanceof Element) {
+          markReadOnly(node);
+          // A node added inside a surface (a patched row) is found from its surface.
+          const surface = node.parentElement?.closest(SURFACES.join(", "));
+          if (surface) markReadOnly(surface);
+        }
+      });
+    }
+  });
+  watcher.observe(document.body, { childList: true, subtree: true });
+}
+
+function stop(): void {
+  delete document.documentElement.dataset.readonly;
+  watcher?.disconnect();
+  watcher = null;
+}
+
+/** Follow the tab's mode: mark on the way in; repaint clean on the way out. */
+export function installReadOnlyFields(): void {
+  if (typeof document === "undefined") return;
+  let was = isReadOnlyTab();
+  if (was) start();
+  saveState.onChange(() => {
+    const now = isReadOnlyTab();
+    if (now === was) return;
+    was = now;
+    if (now) {
+      // The panel's own fields render read-only too (`canEdit`), so repaint first.
+      repaintApp.peek()?.();
+      start();
+    } else {
+      stop();
+      repaintApp.peek()?.();
+    }
+  });
+}

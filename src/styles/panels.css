@@ -185,10 +185,29 @@
   box-shadow: none;
 }
 
-.pp-input input[readonly] {
+/* Read-only (a value Plot owns, or a tab that only reads the job): Rayon's
+   static value. No fill, no border, no hover or focus edge, no caret, and
+   the hint that invites typing is gone, so it never reads as a field. */
+.pp-input input[readonly],
+.pp-input.pp-text textarea[readonly],
+.p-input[readonly],
+.nl-text[readonly] {
   border-color: transparent;
   background: transparent;
   cursor: default;
+  caret-color: transparent;
+  resize: none;
+}
+
+.pp-input input[readonly]::placeholder,
+.pp-input.pp-text textarea[readonly]::placeholder,
+.p-input[readonly]::placeholder,
+.nl-text[readonly]::placeholder {
+  color: transparent;
+}
+
+.pp-input input[readonly] + .pp-unit {
+  color: var(--ink-muted);
 }
 
 .pp-input input::placeholder,
@@ -227,6 +246,11 @@
 
 .pp-input.pp-text textarea:focus {
   border-color: var(--accent);
+}
+
+.pp-input.pp-text textarea[readonly]:hover,
+.pp-input.pp-text textarea[readonly]:focus {
+  border-color: transparent;
 }
 
 /* A field that keeps its lines (a Device's Description): one control tall
