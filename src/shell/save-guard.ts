@@ -52,8 +52,12 @@ function fileNameOf(path: string): string {
   return path.split(/[/\\]/).pop() ?? path;
 }
 
+/** Under the browser's keepalive cap, a save still lands if the page closes mid-request. */
+const KEEPALIVE_MAX = 48 * 1024;
+
 async function post(url: string, body: unknown): Promise<{ status: number; body: Record<string, unknown> }> {
-  const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: jsonBody(body) });
+  const blob = jsonBody(body);
+  const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: blob, keepalive: blob.size < KEEPALIVE_MAX });
   let parsed: Record<string, unknown> = {};
   try {
     parsed = (await response.json()) as Record<string, unknown>;

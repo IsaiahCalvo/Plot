@@ -339,9 +339,19 @@ function saveSoon(okPrefix: string): void {
   if (saveState.get() === "saved") saveState.set("unsaved");
   window.clearTimeout(fieldSaveTimer);
   fieldSaveTimer = window.setTimeout(() => {
+    fieldSaveTimer = undefined;
     void persistOpen(okPrefix);
   }, 280);
 }
+
+// Critique 6, finding 5: a reload inside those 280 ms asked "Leave site?" and,
+// on Leave, dropped the edit. The waiting save starts now instead; the
+// question gives it the moment it needs, and a small job goes out keepalive.
+window.addEventListener("beforeunload", () => {
+  if (fieldSaveTimer !== undefined) {
+    void flushPendingFieldSave();
+  }
+});
 
 /**
  * Undo and redo keep what he had picked, where it still exists (draw.io keeps
