@@ -57,14 +57,26 @@ export function webLock(locks: Locks, events: LockEvents): JobLockBackend {
         .catch(() => {
           // Aborted: another tab stole the lock.
           resolve(false);
-          if (mine === generation && held === path) {
-            held = null;
-            letGo = null;
+          if (mine !== generation || held !== path) return;
+          held = null;
+          letGo = null;
+          if (handingOver === path) {
+            // The steal this tab was waiting for: it saved already.
+            handingOver = null;
+            watch(path);
+          } else {
             void lose(path, false);
           }
         });
     });
   }
+
+  /**
+   * Asked to let go: save while the lock is still ours, say so, and hold on
+   * until the other tab steals it. Letting go first would let a waiting read-only
+   * tab (this one's own watch included) slip in between.
+   */
+  let handingOver: string | null = null;
 
   /** Wait quietly for the holder to let go. */
   function watch(path: string): void {
@@ -88,19 +100,26 @@ export function webLock(locks: Locks, events: LockEvents): JobLockBackend {
   }
 
   async function lose(path: string, stillHeld: boolean): Promise<void> {
-    // Write the last changes while the lock is still ours, then let go.
     await events.lost();
-    if (stillHeld) drop();
     postLockMessage("released", path);
-    watch(path);
+    if (!stillHeld) {
+      watch(path);
+      return;
+    }
+    // A taker that never steals (closed meanwhile) must not leave the job locked.
+    window.setTimeout(() => {
+      if (handingOver !== path || held !== path) return;
+      handingOver = null;
+      generation += 1;
+      drop();
+      watch(path);
+    }, HANDOVER_MS + 2000);
   }
 
   onLockMessage((message) => {
-    if (message.type === "takeover" && message.path === held) {
-      const path = held;
-      // This tab lets go itself; a steal that lands meanwhile is not a second loss.
-      generation += 1;
-      void lose(path, true);
+    if (message.type === "takeover" && message.path === held && handingOver !== held) {
+      handingOver = held;
+      void lose(held, true);
     }
   });
 
@@ -124,6 +143,7 @@ export function webLock(locks: Locks, events: LockEvents): JobLockBackend {
     release() {
       const path = held;
       generation += 1;
+      handingOver = null;
       drop();
       stopWatching();
       if (path) postLockMessage("released", path);
