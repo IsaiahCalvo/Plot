@@ -732,7 +732,7 @@ button:disabled,
 .popover.dock-menu {
   top: auto;
   bottom: calc(100% + 11px);
-  left: var(--flyout-shift, 0);
+  left: 0;
   min-width: 160px;
   width: max-content;
 }
@@ -1032,7 +1032,7 @@ button:disabled,
 .popover {
   position: absolute;
   top: calc(100% + 5px);
-  left: var(--flyout-shift, 0);
+  left: 0;
   z-index: var(--z-popover);
   display: flex;
   flex-direction: column;

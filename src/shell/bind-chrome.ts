@@ -12,6 +12,7 @@ import {
 } from "./chrome-state.ts";
 import { applyZoomChoice, refreshZoomReadout } from "./zoom-control.ts";
 import { refreshStatusStrip } from "./status-strip.ts";
+import { placeFlyouts } from "./flyouts.ts";
 import { bindTooltips, hideTooltip } from "./tooltip.ts";
 import { bindCommandLine, focusCommandLine, setCommandLineRepaint } from "./command-line.ts";
 
@@ -446,6 +447,8 @@ export function applyChromeState(root: ParentNode = document): void {
   if (tabMenu) {
     tabMenu.hidden = tabMenu.dataset.tabMenu !== state.tabMenuSheetId;
   }
+  // A menu shown or hidden here is placed against its button, or let go.
+  placeFlyouts(frame);
 
   mirrorForwardedDisabled(frame);
   publishDeskInset(frame, breakpoint, leftShown, propsIdle(breakpoint));

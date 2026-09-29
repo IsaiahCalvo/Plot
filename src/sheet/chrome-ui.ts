@@ -304,29 +304,3 @@ export function clearPortaledPopovers(): void {
   document.querySelectorAll("body > .popover").forEach((node) => node.remove());
 }
 
-/**
- * A flyout opens under its own button and must not run off the right edge or
- * below the fold. It stays in its own subtree; only its offset is nudged.
- */
-export function clampFlyouts(root: ParentNode = document): void {
-  if (typeof window === "undefined") {
-    return;
-  }
-  const margin = 8;
-  // Surfaces Floating UI places (`data-float`) keep their own spot.
-  root.querySelectorAll<HTMLElement>(".popover:not([hidden]):not([data-float])").forEach((popover) => {
-    popover.style.removeProperty("transform");
-    popover.style.setProperty("--flyout-shift", "0px");
-    const box = popover.getBoundingClientRect();
-    // A menu over the canvas stops at the properties panel, not the window.
-    const props = popover.closest(".props-panel") ? null : document.querySelector(".props-panel");
-    const propsLeft = props instanceof HTMLElement && props.offsetWidth > 0 ? props.getBoundingClientRect().left : window.innerWidth;
-    const overRight = box.right - (Math.min(window.innerWidth, propsLeft) - margin);
-    if (overRight > 0) {
-      popover.style.setProperty("--flyout-shift", `${-Math.ceil(overRight)}px`);
-    }
-    const room = window.innerHeight - margin - box.top;
-    popover.style.maxHeight = `${Math.max(160, Math.floor(room))}px`;
-  });
-}
-

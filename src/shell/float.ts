@@ -25,6 +25,12 @@ export type FloatOptions = {
   readonly fitHeight?: boolean;
   /** Smallest height a capped menu keeps before it flips. */
   readonly minHeight?: number;
+  /**
+   * The room the surface may use, in window pixels, when it is less than the
+   * window (the canvas beside the properties panel). A surface given a room
+   * ignores the clipping of the panel it sits in: it floats over it, fixed.
+   */
+  readonly room?: () => { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
 };
 
 /** A point as the zero-size box Floating UI measures from. */
@@ -45,14 +51,16 @@ export function phoneBarInset(): number {
 function middleware(options: FloatOptions) {
   const margin = options.margin ?? 8;
   const padding = { top: margin, left: margin, right: margin, bottom: margin + phoneBarInset() };
+  const room = options.room?.();
+  const bounds = room ? { padding, rootBoundary: room, boundary: document.documentElement } : { padding };
   return [
     offset({ mainAxis: options.gap ?? 0, crossAxis: options.slide ?? 0 }),
-    flip({ padding, crossAxis: true }),
-    shift({ padding, crossAxis: true }),
+    flip({ ...bounds, crossAxis: true }),
+    shift({ ...bounds, crossAxis: true }),
     ...(options.fitHeight
       ? [
           size({
-            padding,
+            ...bounds,
             apply({ availableHeight, elements }) {
               elements.floating.style.maxHeight = `${Math.max(options.minHeight ?? 120, Math.floor(availableHeight))}px`;
             },
@@ -66,6 +74,8 @@ function middleware(options: FloatOptions) {
 export async function placeFloating(floating: HTMLElement, anchor: FloatAnchor, options: FloatOptions = {}): Promise<void> {
   const reference = anchor instanceof Element ? anchor : pointAnchor(anchor);
   floating.style.position = "fixed";
+  floating.style.right = "auto";
+  floating.style.bottom = "auto";
   floating.dataset.float = "";
   const at = await computePosition(reference, floating, {
     strategy: "fixed",

@@ -1,5 +1,6 @@
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps } from "./shell/modal-trap.ts";
+import { placeFlyouts } from "./shell/flyouts.ts";
 import { isLayerHidden, isLayerLocked } from "./document/layers.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
 import type { PickTransform } from "./sheet/desk-tools.ts";
@@ -144,7 +145,6 @@ import {
   CHROME_CLOSED,
   clearPortaledPopovers,
   isChromeMenu,
-  clampFlyouts,
   renderCreateProjectDialogHtml,
   renderFileMenuHtml,
   renderLandingDeskHtml,
@@ -662,7 +662,7 @@ function render(): void {
 
   bind();
   bindAppFrame();
-  clampFlyouts();
+  placeFlyouts();
   reattachTextEditor();
   restorePanelFocus();
   followDerivedRooms();
@@ -3898,7 +3898,7 @@ function bindGlobalKeys(): void {
   bindDrawRepeat();
   window.addEventListener("resize", () => {
     applyChromeState();
-    clampFlyouts();
+    placeFlyouts();
   });
   window.addEventListener("keydown", (event) => {
     const menus = state.chrome;

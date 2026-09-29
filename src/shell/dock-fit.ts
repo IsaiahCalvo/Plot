@@ -10,7 +10,7 @@
  * the page, which forced a layout on each frame of a 500-Device drag (critique
  * 5, finding 3).
  */
-import { clampFlyouts } from "../sheet/chrome-ui.ts";
+import { placeFlyouts } from "./flyouts.ts";
 
 let queued = false;
 let watched: HTMLElement | null = null;
@@ -26,8 +26,8 @@ function fitDock(): void {
   if (dock.scrollWidth > dock.clientWidth + 1) {
     dock.classList.add("is-fold");
   }
-  // Folding moves the carets, so an open group menu is re-clamped after it.
-  clampFlyouts(dock);
+  // Folding moves the carets, so an open group menu is placed again after it.
+  placeFlyouts(dock);
 }
 
 function queueFit(): void {
