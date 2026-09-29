@@ -1560,7 +1560,7 @@ label.dock-btn {
 .landing-cols,
 .landing-row {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1.4fr) minmax(0, 1fr) 16px;
+  grid-template-columns: 16px minmax(0, 1.4fr) minmax(0, 1fr) minmax(88px, auto) 16px;
   align-items: center;
   column-gap: var(--sp-25);
   padding: 0 var(--sp-25);
@@ -1574,6 +1574,10 @@ label.dock-btn {
 
 .landing-cols span:first-child {
   grid-column: 2;
+}
+
+.landing-cols span:last-child {
+  text-align: right;
 }
 
 .landing-list {
@@ -1620,11 +1624,39 @@ label.dock-btn {
 }
 
 .landing-row-name {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
   font-weight: var(--weight-medium);
 }
 
-.landing-row-job {
+.landing-row-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.landing-row-job,
+.landing-row-when {
   color: var(--ink-muted);
+}
+
+.landing-row-when {
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* A file that will not open: listed, marked, its reason in the tip (critique 6). */
+#app .landing-row.is-damaged .landing-row-title {
+  color: var(--ink-muted);
+}
+
+#app .landing-row.is-damaged .landing-row-ic {
+  color: var(--error);
+}
+
+/* The Open list is the same table, in a dialog wide enough for its three columns. */
+.dialog-backdrop .dialog.open-dialog {
+  width: min(560px, 92vw);
 }
 
 .landing-row-go {
@@ -1687,6 +1719,10 @@ label.dock-btn {
   .landing-row-job {
     grid-column: 2;
     grid-row: 2;
+  }
+
+  .landing-row-when {
+    display: none;
   }
 
   .landing-row-go {
@@ -1767,6 +1803,11 @@ label.dock-btn {
   color: var(--accent);
   font: var(--weight-strong) var(--text-badge) / 16px var(--font-ui);
   text-transform: uppercase;
+}
+
+.ip-badge.is-error {
+  background: var(--error-wash);
+  color: var(--error);
 }
 
 .tiles {

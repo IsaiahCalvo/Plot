@@ -150,11 +150,12 @@ import {
   sheetNeighbors,
   toggleChrome,
   type ChromeOpen,
+  type LandingPlot,
 } from "./sheet/chrome-ui.ts";
 
 type JobsRootResponse = { jobsRoot: string };
 type JobsResponse = { jobFolders: string[] };
-type PlotsResponse = { plots: { name: string; path: string; jobFolder?: string }[] };
+type PlotsResponse = { plots: LandingPlot[] };
 type FileDialog = "create" | "open" | null;
 type PlotResponse = { document: PlotDocument; path: string; revision?: string };
 type ErrorResponse = { error: string };
@@ -170,7 +171,7 @@ type AppState = {
   focus: DeskFocus;
   liveViewId: string | null;
   jobFolders: string[];
-  plots: { name: string; path: string; jobFolder?: string }[];
+  plots: LandingPlot[];
   fileDialog: FileDialog;
   status: string;
   statusKind: "ok" | "error";
@@ -4218,8 +4219,10 @@ async function openExisting(relativePath: string): Promise<void> {
     setStatus("");
   } catch (error) {
     // A damaged file names itself and offers its newest backup (critique 5, finding 4).
-    reportOpenError(error, relativePath);
-    setStatus(error instanceof Error ? error.message : "Open failed", "error");
+    // The banner says it once, with the backup; a toast on top said it twice (critique 6).
+    if (!reportOpenError(error, relativePath)) {
+      setStatus(error instanceof Error ? error.message : "Open failed", "error");
+    }
   } finally {
     state.busy = false;
     render();

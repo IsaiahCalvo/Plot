@@ -251,6 +251,43 @@ export function readPlot(filePath: string): { document: PlotDocument } & Revisio
   }
 }
 
+/** What the Open list says about one job file without opening it (critique 6, leftover a). */
+export type PlotListing = {
+  modifiedAt: string;
+  projectName: string | null;
+  /** The reason it will not open, in words; null when it opens. */
+  damage: string | null;
+  /** The newest backup that opens, when the file itself does not. */
+  backup: BackupInfo | null;
+};
+
+/** A listing is only read again when the file's time or size moved. */
+const listingCache = new Map<string, { key: string; listing: PlotListing }>();
+
+/**
+ * Parse each file the way Open would, so a damaged one is marked in the list
+ * instead of failing after he picks it. Cached by modified time and size, so
+ * a list of big jobs is read once.
+ */
+export function inspectPlot(filePath: string): PlotListing {
+  const stat = statSync(filePath);
+  const key = `${stat.mtimeMs}:${stat.size}`;
+  const cached = listingCache.get(filePath);
+  if (cached?.key === key) {
+    return cached.listing;
+  }
+  let listing: PlotListing;
+  try {
+    const document = parsePlot(readFileSync(filePath, "utf8"));
+    listing = { modifiedAt: stat.mtime.toISOString(), projectName: document.project.name, damage: null, backup: null };
+  } catch (error) {
+    const name = path.basename(filePath);
+    listing = { modifiedAt: stat.mtime.toISOString(), projectName: null, damage: damageReason(name, error), backup: latestGoodBackup(filePath) };
+  }
+  listingCache.set(filePath, { key, listing });
+  return listing;
+}
+
 /**
  * Put a backup back as the job file. The damaged file is not thrown away: it
  * is kept in the backup folder as `damaged-<time>.plt`.

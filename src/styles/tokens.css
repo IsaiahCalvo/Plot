@@ -54,6 +54,8 @@
   --ok: #1f7a4d;
   --warn: #9a5b00;
   --error: #d92d20;
+  /* A damaged job's badge in the Open list: the error hue at a wash, as --accent-wash is to --accent */
+  --error-wash: #fdeceb;
 
   /* On-canvas feedback (interface, does not print) */
   --select: #3b82f6;

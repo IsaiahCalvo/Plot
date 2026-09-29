@@ -17,6 +17,7 @@ import {
   type PrintScope,
 } from "../document/index.ts";
 import {
+  inspectPlot,
   listBackups,
   PlotDamaged,
   PlotSaveRefused,
@@ -104,10 +105,13 @@ export function plotLocalApi(): Plugin {
             const plots = listJobFolders(root).flatMap((jobFolder) => {
               try {
                 const folder = resolveUnderRoot(root, assertSafeRelativeName(jobFolder, "Job folder"));
+                // A damaged file is listed with its reason, not hidden and not
+                // left to fail after he picks it (critique 6, leftover a).
                 return listPlotsInJobFolder({ folder }).map((filePath) => ({
                   name: path.basename(filePath),
                   path: path.relative(root, filePath),
                   jobFolder,
+                  ...inspectPlot(filePath),
                 }));
               } catch {
                 return [];

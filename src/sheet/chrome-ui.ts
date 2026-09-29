@@ -154,22 +154,18 @@ export function renderCreateProjectDialogHtml(input: {
 }
 
 export function renderOpenPlotsDialogHtml(input: {
-  plots: readonly { name: string; path: string; jobFolder?: string }[];
+  plots: readonly LandingPlot[];
   openPath: string | null;
   busy: boolean;
 }): string {
-  const plotItems = input.plots
-    .map((plot) => {
-      const current = plot.path === input.openPath ? "true" : "false";
-      const label = plot.jobFolder ? `${plot.jobFolder} · ${plot.name}` : plot.name;
-      return `<li><button type="button" class="p-btn" data-open-path="${escapeAttr(plot.path)}" aria-current="${current}">${escapeAttr(label)}</button></li>`;
-    })
-    .join("");
+  // The same rows as the Projects page: name, job folder, when it was saved,
+  // and a damaged file marked before he picks it (critique 6, leftover a).
+  const rows = sortedPlots(input.plots).map((plot) => landingRowHtml(plot, plot.path === input.openPath)).join("");
   return `
     <div class="dialog-backdrop" data-open-dialog>
       <div class="dialog open-dialog" role="dialog" aria-modal="true" aria-labelledby="open-plots-title">
         <h2 id="open-plots-title">Open PLT</h2>
-        <ul class="plots">${plotItems || `<li class="empty-note">No PLTs yet. Create a Project to start one.</li>`}</ul>
+        ${rows ? `<ul class="landing-list plots" aria-label="Job files">${rows}</ul>` : `<p class="empty-note">No PLTs yet. Create a Project to start one.</p>`}
         <div class="dialog-actions">
           <button type="button" class="p-btn" data-open-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
         </div>
@@ -206,21 +202,48 @@ export function renderViewportEmptyHtml(): string {
 
 const EDC_LOGO = new URL("../assets/edc-logo.svg", import.meta.url).href;
 
-type LandingPlot = { name: string; path: string; jobFolder?: string };
+export type LandingPlot = {
+  name: string;
+  path: string;
+  jobFolder?: string;
+  modifiedAt?: string;
+  /** Why the file will not open; absent or null when it opens. */
+  damage?: string | null;
+};
 
-/** One Project row: its name, the job folder it lives in, and a press opens it. */
-function landingRowHtml(plot: LandingPlot): string {
+/** "Sep 29, 4:03 AM", or the time alone for today. */
+function savedWhen(iso: string | undefined, now = new Date()): string {
+  const at = iso ? new Date(iso) : null;
+  if (!at || Number.isNaN(at.getTime())) return "";
+  const time = at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return at.toDateString() === now.toDateString() ? time : `${at.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${time}`;
+}
+
+/** One Project row: its name, the job folder it lives in, when it was saved; a press opens it. */
+function landingRowHtml(plot: LandingPlot, current = false): string {
   const name = plot.name.replace(/\.plt$/i, "");
   const where = plot.jobFolder ? `${plot.jobFolder} · ${plot.name}` : plot.name;
+  const damaged = Boolean(plot.damage);
+  const tip = damaged ? String(plot.damage) : where;
+  const badge = damaged
+    ? `<span class="ip-badge is-error">Damaged</span>`
+    : current
+      ? `<span class="ip-badge">Open</span>`
+      : "";
   return `
           <li>
-            <button type="button" class="landing-row" data-open-path="${escapeAttr(plot.path)}" aria-label="Open ${escapeAttr(where)}" title="${escapeAttr(where)}">
-              <span class="landing-row-ic">${icon("file", 16)}</span>
-              <span class="landing-row-name">${escapeAttr(name)}</span>
+            <button type="button" class="landing-row${damaged ? " is-damaged" : ""}" data-open-path="${escapeAttr(plot.path)}" aria-label="Open ${escapeAttr(where)}${damaged ? `. ${escapeAttr(tip)}` : ""}" aria-current="${current ? "true" : "false"}" data-tip="${escapeAttr(tip)}">
+              <span class="landing-row-ic">${icon(damaged ? "warn" : "file", 16)}</span>
+              <span class="landing-row-name"><span class="landing-row-title">${escapeAttr(name)}</span>${badge}</span>
               <span class="landing-row-job">${escapeAttr(plot.jobFolder ?? "")}</span>
+              <span class="landing-row-when num">${escapeAttr(savedWhen(plot.modifiedAt))}</span>
               <span class="landing-row-go">${icon("enter", 14)}</span>
             </button>
           </li>`;
+}
+
+function sortedPlots(plots: readonly LandingPlot[]): LandingPlot[] {
+  return [...plots].sort((a, b) => (a.jobFolder ?? "").localeCompare(b.jobFolder ?? "") || a.name.localeCompare(b.name));
 }
 
 function landingListHtml(plots: readonly LandingPlot[]): string {
@@ -231,10 +254,9 @@ function landingListHtml(plots: readonly LandingPlot[]): string {
           <p class="landing-empty-note">New Project makes a job folder and its .plt file. Open finds a .plt that is already there.</p>
         </div>`;
   }
-  const sorted = [...plots].sort((a, b) => (a.jobFolder ?? "").localeCompare(b.jobFolder ?? "") || a.name.localeCompare(b.name));
   return `
-        <div class="landing-cols" aria-hidden="true"><span>Name</span><span>Job folder</span></div>
-        <ul class="landing-list" aria-label="Projects">${sorted.map(landingRowHtml).join("")}
+        <div class="landing-cols" aria-hidden="true"><span>Name</span><span>Job folder</span><span>Saved</span></div>
+        <ul class="landing-list" aria-label="Projects">${sortedPlots(plots).map((plot) => landingRowHtml(plot)).join("")}
         </ul>`;
 }
 
