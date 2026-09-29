@@ -65,6 +65,8 @@
   stroke-dasharray: 4 3;
 }
 
+/* Review 8, finding 1: the fill is the Zone's colour at 12% (wall-svg.ts),
+   so the architect's rooms, labels and walls read through a Zone. */
 .zone-fill {
   opacity: 1;
 }

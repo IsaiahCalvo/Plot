@@ -1,4 +1,4 @@
-import { META_WIDTH_IN, PROJECT_WIDTH_IN } from "../sheet/title-block-layout.ts";
+import { META_WIDTH_IN, PROJECT_WIDTH_IN, SYSTEMS_HEIGHT_IN } from "../sheet/title-block-layout.ts";
 import { PX, TB_CSS, wrapLines, type TextStyle } from "./print-title-block-css.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
 
@@ -20,19 +20,38 @@ type FitSpec = {
   readonly widthIn: number;
   /** True where the box is one line tall and a second line prints over its neighbour. */
   readonly fixed: boolean;
+  /**
+   * Review 8: a fixed box with this much height (paper inches) under its label
+   * takes two smaller lines when one line will not fit at 70%, so "Security
+   * Cameras & Access Control" prints whole inside its box.
+   */
+  readonly twoLineRoomIn?: number;
 };
+
+/** The two-line fallback never prints smaller than this share of the field's size. */
+export const MIN_TWO_LINE_SCALE = 0.6;
 
 const PROJECT_INNER_IN = PROJECT_WIDTH_IN - PX;
 
 export const FIT_SPECS: Readonly<Record<FitField, FitSpec>> = {
-  systemsDescription: { style: TB_CSS.systemsVal, widthIn: META_WIDTH_IN - PX - 2 * TB_CSS.systemsPad.x, fixed: true },
+  systemsDescription: {
+    style: TB_CSS.systemsVal,
+    widthIn: META_WIDTH_IN - PX - 2 * TB_CSS.systemsPad.x,
+    fixed: true,
+    // Under the label: the box less its top rule, top pad, the label's line, the gap, and a descender's worth.
+    twoLineRoomIn: SYSTEMS_HEIGHT_IN - PX - TB_CSS.systemsPad.top - (TB_CSS.lab.sizePt * TB_CSS.lab.line) / 72 - TB_CSS.systemsGap - 0.03,
+  },
   drawingTitle: { style: TB_CSS.title, widthIn: PROJECT_INNER_IN - 2 * TB_CSS.titlePad.x, fixed: true },
   projectName: { style: TB_CSS.projName, widthIn: PROJECT_INNER_IN - 2 * TB_CSS.projPad.x, fixed: false },
   site: { style: TB_CSS.projSite, widthIn: PROJECT_INNER_IN - 2 * TB_CSS.projPad.x, fixed: false },
   address: { style: TB_CSS.projAddr, widthIn: PROJECT_INNER_IN - 2 * TB_CSS.projPad.x, fixed: false },
 };
 
-export type Fit = { readonly scale: number; readonly overflows: boolean };
+export type Fit = { readonly scale: number; readonly overflows: boolean; readonly lines?: 2 };
+
+function lineHeightIn(spec: FitSpec, scale: number): number {
+  return (spec.style.sizePt * scale * spec.style.line) / 72;
+}
 
 function linesAt(text: string, spec: FitSpec, scale: number): number {
   return wrapLines(text, spec.widthIn, { ...spec.style, sizePt: spec.style.sizePt * scale }).length;
@@ -52,6 +71,14 @@ export function titleFieldFit(field: FitField, text: string): Fit {
   for (let scale = 1 - STEP; scale >= MIN_FIT_SCALE - 1e-9; scale -= STEP) {
     if (linesAt(text, spec, scale) <= 1) {
       return { scale: Math.round(scale * 100) / 100, overflows: false };
+    }
+  }
+  if (spec.twoLineRoomIn) {
+    for (let scale = MIN_FIT_SCALE - STEP; scale >= MIN_TWO_LINE_SCALE - 1e-9; scale -= STEP) {
+      const count = linesAt(text, spec, scale);
+      if (2 * lineHeightIn(spec, scale) <= spec.twoLineRoomIn && count <= 2) {
+        return { scale: Math.round(scale * 100) / 100, overflows: false, ...(count === 2 ? { lines: 2 as const } : {}) };
+      }
     }
   }
   return spec.fixed ? { scale: MIN_FIT_SCALE, overflows: true } : { scale: 1, overflows: false };

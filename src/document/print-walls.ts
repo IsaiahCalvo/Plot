@@ -6,7 +6,7 @@ import { arcSegments } from "./print-shape-geometry.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { SymbolMark } from "./openings.ts";
-import { WALL_FILL, wallScene, ZONE_AREA_PT, ZONE_LINE_IN, ZONE_NAME_PT, type WallScene } from "./wall-scene.ts";
+import { WALL_FILL, wallScene, ZONE_AREA_PT, ZONE_LINE_IN, ZONE_NAME_PT, ZONE_TINT_ALPHA, type WallScene } from "./wall-scene.ts";
 
 /**
  * Walls, Openings and Zones on the issued PDF, from the same scene the screen
@@ -72,8 +72,14 @@ export function drawWallScene(page: PdfPageBuilder, sheet: Sheet, scene: WallSce
   const o = { dx: view.x, dy: view.y };
   page.save();
   page.dashIn([]);
-  for (const zone of scene.zones) {
-    page.fillRgb(zone.tint).ringsIn([zone.points.map((p) => shift(p, o))], "f*");
+  if (scene.zones.length > 0) {
+    // The Zone's colour at 12% over the plan, as the screen draws it, so the
+    // architect's rooms, labels and walls read through (review 8).
+    page.save().fillAlpha(ZONE_TINT_ALPHA);
+    for (const zone of scene.zones) {
+      page.fillRgb(zone.color).ringsIn([zone.points.map((p) => shift(p, o))], "f*");
+    }
+    page.restore();
   }
   page.roundStroke();
   if (planNeedsCasing(sheet)) {

@@ -33,6 +33,8 @@ export type GridView = {
   /** One Device id per row, in the order the rows are drawn. */
   readonly ids: readonly string[];
   readonly cells: readonly (readonly string[])[];
+  /** Devices whose Location is the plan's room, not typed (review 8: they looked typed). */
+  readonly autoLocation?: ReadonlySet<string>;
 };
 
 // Sized so a Camera or Door Schedule fits the 792px card without scrolling
@@ -97,11 +99,13 @@ export function gridViewOf(shown: PlotDocument, kind: OpenScheduleKind): GridVie
   // Blank Locations show the plan's room, read on the fly (derived-rooms.ts).
   const document = withDerivedLocations(shown);
   const columns = gridColumns(kind);
+  const typed = new Map(shown.devices.map((device) => [device.id, Boolean(device.fields?.location)]));
+  const autoLocation = new Set(document.devices.filter((device) => device.fields?.location && !typed.get(device.id)).map((device) => device.id));
   if (kind === "patching") {
     const rows = patchingRowsOf(document);
     const cell = (row: (typeof rows)[number], key: GridColumnKey): string =>
       key === "location" ? row.room : key === "sheet" ? row.sheet : String(row[key as keyof typeof row] ?? "");
-    return { kind, columns, ids: rows.map((row) => row.deviceId), cells: rows.map((row) => columns.map((column) => cell(row, column.key))) };
+    return { kind, columns, ids: rows.map((row) => row.deviceId), cells: rows.map((row) => columns.map((column) => cell(row, column.key))), autoLocation };
   }
   const rows = scheduleRowsOf(document, kind);
   return {
@@ -109,6 +113,7 @@ export function gridViewOf(shown: PlotDocument, kind: OpenScheduleKind): GridVie
     columns,
     ids: rows.map((row) => row.deviceId),
     cells: rows.map((row) => columns.map((column) => String(row[column.key as keyof typeof row] ?? ""))),
+    autoLocation,
   };
 }
 

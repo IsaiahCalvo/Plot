@@ -567,14 +567,10 @@ export function bindUnderlay(input: {
       return;
     }
     if (input.pendingBlockId && input.onDropDevice && !calibrate.session) {
-      const pendingHit = event.target instanceof Element ? event.target.closest("[data-device-id]") : null;
-      const existing = pendingHit ?? deviceMarkAt(event.clientX, event.clientY);
-      if (existing instanceof HTMLElement && existing.dataset.deviceId) {
-        event.preventDefault();
-        event.stopPropagation();
-        input.onSelectItems?.([{ kind: "device", id: existing.dataset.deviceId }]);
-        return;
-      }
+      // Review 8: a click that lands on a Device already there still drops the
+      // next one, as Visio's stamp and Rayon's Loop do. It used to pick that
+      // Device and end placing, so the rest of a loop of clicks picked instead
+      // of dropping and five cameras were lost without a word.
       const point = viewportInchesFromClient(
         viewport,
         input.zoom(),
@@ -642,7 +638,8 @@ export function bindUnderlay(input: {
     if (shapeId && (input.tool ?? "select") === "select" && devicesAt(event.clientX, event.clientY).length === 0) {
       event.preventDefault();
       event.stopPropagation();
-      input.onSelectItems?.([{ kind: "shape", id: shapeId }]);
+      const item = { kind: "shape" as const, id: shapeId };
+      input.onSelectItems?.(event.shiftKey && input.document ? togglePick(selectionItems(input.document.selection), item) : [item]);
       return;
     }
     const fromTarget = event.target instanceof Element ? event.target.closest("[data-device-id]") : null;
@@ -650,6 +647,12 @@ export function bindUnderlay(input: {
     if (deviceHit instanceof HTMLElement && deviceHit.dataset.deviceId) {
       event.preventDefault();
       event.stopPropagation();
+      // Review 8: Shift and a click adds a Device to the pick or takes it out,
+      // as Visio, AutoCAD and Rayon do; it never starts a drag (device-drag.ts).
+      if (event.shiftKey && input.document) {
+        input.onSelectItems?.(togglePick(selectionItems(input.document.selection), { kind: "device", id: deviceHit.dataset.deviceId }));
+        return;
+      }
       // A picked Device anywhere in the stack under the press keeps the pick, so
       // one reached by cycling can be dragged. A click that does not travel
       // then cycles (feel audit 10).

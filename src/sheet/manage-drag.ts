@@ -5,6 +5,7 @@ import { editDesk } from "./edit-command.ts";
 import type { PlotAction } from "../document/model.ts";
 import { renderDeviceGhostHtml } from "./stencil.ts";
 import { duplicateMarker } from "./manage-ui.ts";
+import { frameOf, holdDelta, markerBox } from "../document/frame-hold.ts";
 
 /**
  * Two drags the first build left out. A Marker drags like a Device (press,
@@ -27,6 +28,15 @@ function markerDown(event: PointerEvent, node: HTMLElement): void {
   // Marker's node afresh rather than holding the one that was pressed.
   const live = (): HTMLElement | null => document.querySelector<HTMLElement>(`.marker-mark[data-marker-id="${CSS.escape(markerId)}"]`);
   let from: { left: number; top: number; scale: number } | null = null;
+  // Review 8: the Marker stops at the frame's edge while he drags, as a
+  // Device does and as the drop will (frame-hold.ts), not only on the drop.
+  const marker = desk.sheet.markers.find((item) => item.id === markerId);
+  const frame = frameOf(desk.sheet);
+  const held = (next: PointerEvent): { dxIn: number; dyIn: number } => {
+    const at = editDesk()?.pointFromEvent(next) ?? start.at;
+    const free = { dxIn: at.xIn - start.at.xIn, dyIn: at.yIn - start.at.yIn };
+    return marker ? holdDelta([markerBox(marker)], free.dxIn, free.dyIn, frame) : free;
+  };
   const move = (next: PointerEvent): void => {
     if (!from && Math.hypot(next.clientX - start.x, next.clientY - start.y) < DRAG_SLOP_PX) return;
     const mark = live();
@@ -36,8 +46,10 @@ function markerDown(event: PointerEvent, node: HTMLElement): void {
       from = { left: mark.offsetLeft, top: mark.offsetTop, scale: parent ? parent.getBoundingClientRect().width / Math.max(1, parent.offsetWidth) : 1 };
     }
     mark.classList.add("is-dragging");
-    mark.style.left = `${from.left + (next.clientX - start.x) / (from.scale || 1)}px`;
-    mark.style.top = `${from.top + (next.clientY - start.y) / (from.scale || 1)}px`;
+    const delta = held(next);
+    const perIn = pxPerInch(start, from.scale);
+    mark.style.left = `${from.left + delta.dxIn * perIn}px`;
+    mark.style.top = `${from.top + delta.dyIn * perIn}px`;
   };
   const up = (last: PointerEvent): void => {
     window.removeEventListener("pointermove", move, true);
@@ -45,13 +57,23 @@ function markerDown(event: PointerEvent, node: HTMLElement): void {
     window.removeEventListener("pointercancel", up, true);
     live()?.classList.remove("is-dragging");
     if (!from) return;
-    const at = editDesk()?.pointFromEvent(last) ?? start.at;
+    const delta = held(last);
     const sheetId = editDesk()?.sheet.id;
-    if (sheetId) send({ type: "moveMarker", sheetId, markerId, dxIn: at.xIn - start.at.xIn, dyIn: at.yIn - start.at.yIn }, "Moved the Marker");
+    if (sheetId) send({ type: "moveMarker", sheetId, markerId, ...delta }, "Moved the Marker");
   };
   window.addEventListener("pointermove", move, true);
   window.addEventListener("pointerup", up, true);
   window.addEventListener("pointercancel", up, true);
+}
+
+/** The mark's layout px per Viewport inch, whatever the Sheet and Viewport cameras are: 100 screen px measured in inches. */
+function pxPerInch(at: { x: number; y: number }, screenScale: number): number {
+  const desk = editDesk();
+  if (!desk) return 96;
+  const a = desk.pointFromEvent({ clientX: at.x, clientY: at.y } as PointerEvent);
+  const b = desk.pointFromEvent({ clientX: at.x + 100, clientY: at.y } as PointerEvent);
+  const inches = Math.abs(b.xIn - a.xIn);
+  return inches > 1e-9 ? 100 / inches / (screenScale || 1) : 96;
 }
 
 function unplacedDown(event: PointerEvent, button: HTMLElement): void {

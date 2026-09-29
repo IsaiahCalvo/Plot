@@ -128,7 +128,7 @@ import { prepareUnderlay } from "./sheet/page-picker.ts";
 import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
-import { showTitleField } from "./sheet/print-ui.ts";
+import { showPatchingRow, showTitleField } from "./sheet/print-ui.ts";
 import { deleteToast, keepDeleteChoice } from "./document/delete-choice.ts";
 import { bindEditKeys } from "./sheet/edit-keys.ts";
 import { bindCanvasMenu } from "./sheet/context-menu-bind.ts";
@@ -2054,9 +2054,14 @@ async function openSchedule(kind: OpenScheduleKind): Promise<void> {
  */
 let derivedFor: { devices: unknown; sections: unknown } | null = null;
 
-/** A Schedule shows the plan's rooms, and so does the phone's Device card (critique 6). */
+/**
+ * A Schedule shows the plan's rooms, and so do the phone's Device card
+ * (critique 6) and a Patching Sheet on the desk (review 8: it printed the room
+ * and showed "B01").
+ */
 function wantsDerivedRooms(document: PlotDocument | null): boolean {
-  return Boolean(document?.scheduleView) || Boolean(globalThis.document?.querySelector("[data-device-card]"));
+  const sheet = document && state.selectedSheetId ? findSheet(document, state.selectedSheetId) : undefined;
+  return Boolean(document?.scheduleView) || Boolean(globalThis.document?.querySelector("[data-device-card]")) || Boolean(sheet && isPatchingSheet(sheet));
 }
 
 async function readDerivedRooms(): Promise<void> {
@@ -2066,6 +2071,8 @@ async function readDerivedRooms(): Promise<void> {
   const found = await roomsForBlankLocations(document).catch(() => []);
   if (setDerivedRooms(new Map(found.map((item) => [item.deviceId, item.room]))) && state.document) {
     refreshScheduleGrid(state.document);
+    const sheet = state.selectedSheetId ? findSheet(state.document, state.selectedSheetId) : undefined;
+    if (sheet && isPatchingSheet(sheet)) render();
   }
   // The card is already up: its blank Location takes the room as its hint.
   const card = globalThis.document?.querySelector<HTMLElement>("[data-device-card]");
@@ -2819,10 +2826,14 @@ function clearNoteOrMarkerSelection(): void {
   });
 }
 
+/** The note he last picked or typed in: Place marker points at it once the pick has gone (review 8). */
+let lastNoteId: string | null = null;
+
 async function selectNote(noteId: string | null): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
   }
+  if (noteId) lastNoteId = noteId;
   if (state.document.selection.kind === "note" && state.document.selection.noteId === noteId) {
     return;
   }
@@ -2883,7 +2894,8 @@ function togglePlaceMarker(): void {
     return;
   }
   const sheet = findSheet(state.document, state.selectedSheetId);
-  const note = sheet ? selectedNoteOf(sheet, state.document.selection) ?? sheet.notes?.notes[0] : undefined;
+  const last = sheet?.notes?.notes.find((item) => item.id === lastNoteId);
+  const note = sheet ? selectedNoteOf(sheet, state.document.selection) ?? last ?? sheet.notes?.notes[0] : undefined;
   if (!note) {
     setStatus("Add Notes before you drop a Marker", "error");
     render();
@@ -4526,6 +4538,9 @@ function provideSlots(): void {
   });
   armTool.provide((tool) => {
     armDeskTool(tool);
+  });
+  showPatchingRow.provide((deviceId) => {
+    void openSchedule("patching").then(() => window.requestAnimationFrame(() => linkScheduleRow(deviceId)));
   });
   showTitleField.provide((sheetId, field) => {
     openSheet(sheetId);

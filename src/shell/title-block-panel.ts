@@ -34,7 +34,11 @@ export function titleBlockPanelHtml(sheet: Sheet): string {
   const rows = FIELDS.map(({ field, label }) => {
     const value = valueOf(sheet, field);
     const fit = FITTED.has(field) ? titleFieldFit(field as FitField, value) : null;
-    const note = fit?.overflows ? `<p class="pp-note is-warn">Too long for its box even at 70%. Shorten it.</p>` : fit && fit.scale < 1 ? `<p class="pp-note">Shrunk to ${Math.round(fit.scale * 100)}% to fit its box.</p>` : "";
+    const note = fit?.overflows
+      ? `<p class="pp-note is-warn">Too long for its box even on two lines. Shorten it.</p>`
+      : fit && fit.scale < 1
+        ? `<p class="pp-note">${fit.lines === 2 ? "Two lines" : "Shrunk"} at ${Math.round(fit.scale * 100)}% to fit its box.</p>`
+        : "";
     return ppKit.row(label, ppKit.input({ edit: "tb-field", value, label, data: `data-tbp-field="${field}" data-sheet-id="${ppKit.esc(sheet.id)}"` })) + note;
   }).join("");
   return ppKit.section("title-block", "Title block", rows) + revisionsSectionHtml(sheet);

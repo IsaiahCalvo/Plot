@@ -67,11 +67,18 @@ export function renderPhoneChipHtml(sheet: Sheet | null): string {
 /** The site kit: look, pick, mark up, and zoom. */
 const PHONE_TOOLS: readonly DeskTool[] = ["select", "measure", "cloud", "text", "callout", "pen", "line", "erase"];
 
+/**
+ * Review 8: the dock's Elements group, so a room can be walled, opened, zoned
+ * and split from the phone too (the desk's Zone divider shipped without it).
+ */
+const PHONE_ELEMENTS: readonly DeskTool[] = ["wall", "opening", "zone", "divider"];
+
 export function renderPhoneToolsHtml(armed: DeskTool): string {
-  const tiles = PHONE_TOOLS.map((tool) => {
+  const tile = (tool: DeskTool): string => {
     const facts = TOOL_FACTS[tool];
     return `<button type="button" class="phone-tile" data-desk-tool="${tool}" aria-pressed="${armed === tool}">${icon(facts.icon, 20)}<span>${facts.label}</span></button>`;
-  }).join("");
+  };
+  const tiles = `${PHONE_TOOLS.map(tile).join("")}<p class="phone-group">Elements</p>${PHONE_ELEMENTS.map(tile).join("")}<p class="phone-group">View</p>`;
   return `
     <aside class="phone-drawer phone-tools" data-phone-drawer="tools" aria-label="Tools">
       <span class="phone-grab" aria-hidden="true"></span>

@@ -10,6 +10,8 @@ import {
   rowsOnPatchingSheet,
 } from "../document/patching.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
+import { autoRoomsFor, withAutoLocations } from "../document/auto-location.ts";
+import { derivedRooms } from "./derived-rooms.ts";
 
 function esc(value: string): string {
   return value
@@ -26,7 +28,10 @@ export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: S
     return "";
   }
   const index = patchingSheetIndex(input.sheet.id) ?? 0;
-  const rows = rowsOnPatchingSheet(input.document, index);
+  // The room each blank Location shows in the grid and prints (review 8): a
+  // Zone, else the room read off the PDF plan; never the Sheet number.
+  const rooms = autoRoomsFor(input.document, Object.fromEntries(derivedRooms()));
+  const rows = rowsOnPatchingSheet(withAutoLocations(input.document, rooms), index);
   const box = viewportBoxInches(input.sheet);
   const layout = patchingLayoutFor(input.sheet, rows.length, input.document.patchingTableStyle);
   const pad = layout.marginIn;

@@ -80,7 +80,7 @@ describe("Title block shrink to fit (critique 4, finding 3)", () => {
   it("keeps a short field at full size and lists one that cannot fit", () => {
     expect(titleFieldFit("systemsDescription", "Security").scale).toBe(1);
     let d = placed();
-    d = applyAction({ document: d, action: { type: "editTitleBlockField", sheetId: "B1", edit: { field: "systemsDescription", value: "Security, Access Control, Intrusion Detection and CCTV" } } });
+    d = applyAction({ document: d, action: { type: "editTitleBlockField", sheetId: "B1", edit: { field: "systemsDescription", value: "Security, Access Control, Intrusion Detection, Fire Alarm, Nurse Call, Paging and CCTV" } } });
     const sheets = d.sections.flatMap((s) => s.sheets);
     expect(titleBlockOverflows(sheets).map((o) => o.label)).toEqual(["Systems Description"]);
   });

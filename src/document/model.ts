@@ -1429,7 +1429,20 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = applyActionCore(input);
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  return relinkDimensions(input.document, followWalls(input.document, held));
+  return patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held)));
+}
+
+/**
+ * Review 8: once the schedule is on Sheets, every edit that changes the
+ * Devices keeps its Patching Sheets in step, in the same step. Duplicate
+ * Sheet and an Excel import used to leave PS01 short until some unrelated
+ * edit (a Sheet moved) added PS03 inside its own undo step.
+ */
+function patchingInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || after.devices === before.devices || !hasPatchingSheets(after)) return after;
+  const synced = withPatchingSheets(after);
+  const shape = (doc: PlotDocument): string => JSON.stringify(doc.sections.map((section) => section.sheets.filter(isPatchingSheet).map((sheet) => [sheet.id, sheet.name, sheet.titleBlock.drawingTitle])));
+  return shape(synced) === shape(after) ? after : synced;
 }
 
 const HELD_VERBS: ReadonlySet<string> = new Set(["move", "copy", "rotate", "scale", "mirror", "array", "polar", "paste", "align"]);

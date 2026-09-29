@@ -37,13 +37,27 @@ export function canvasRoom(popover: HTMLElement, anchor: Element): { x: number; 
   return beside && inBand ? { ...whole, width: Math.min(window.innerWidth, panel.left) } : whole;
 }
 
+/**
+ * The gap that lifts a dock menu over the blue edit bar ("Editing Viewport",
+ * Move plan) when the bar is up, so the bar's Done is never under a menu.
+ */
+export function clearOfEditBar(anchor: Element, gap: number): number {
+  const bar = [...document.querySelectorAll<HTMLElement>("[data-edit-crumbs], [data-move-plan-bar]")].find((node) => node.getClientRects().length > 0);
+  if (!bar) return gap;
+  const at = anchor.getBoundingClientRect();
+  const box = bar.getBoundingClientRect();
+  return box.top < at.top ? Math.max(gap, Math.ceil(at.top - box.top) + 6) : gap;
+}
+
 function spec(popover: HTMLElement): Spec | null {
   const button = (selector: string): Element | null => popover.parentElement?.querySelector(`:scope > ${selector}`) ?? null;
   const base = (placement: Placement, gap: number, anchor: Element | null): Spec | null =>
     anchor ? { anchor, options: { placement, gap, fitHeight: true, minHeight: 160 } } : null;
   if (popover.matches(".dock-menu")) {
-    // Above the caret, left-aligned to it, 11px clear of the dock.
-    return base("top-start", 11, button("[data-flyout]"));
+    // Above the caret, left-aligned to it, 11px clear of the dock, and clear
+    // of the Viewport or Title block bar that sits over the dock (review 8).
+    const anchor = button("[data-flyout]");
+    return base("top-start", anchor ? clearOfEditBar(anchor, 11) : 11, anchor);
   }
   if (popover.matches(".strip-menu")) {
     // Above the strip control, right-aligned to its group.

@@ -59,7 +59,7 @@ export function renderSheetTabStripHtml(input: {
   const addLetter = input.document.sections.find((section) => section.letter === "B" && section.title.length > 0)
     ?? input.document.sections.find((section) => section.title.length > 0);
   const add = addLetter
-    ? `<button type="button" class="tab-add" data-add-sheet="${escapeAttr(addLetter.letter)}" ${input.busy ? "disabled" : ""} data-tip="Add a Sheet to Section ${escapeAttr(addLetter.letter)}" data-tip-side="bottom" aria-label="Add Sheet">${icon("plus", 14)}</button>`
+    ? `<button type="button" class="tab-add" data-add-sheet="${escapeAttr(addLetter.letter)}" data-add-sheet-menu ${input.busy ? "disabled" : ""} data-tip="Add a Sheet to Section ${escapeAttr(addLetter.letter)}" data-tip-side="bottom" aria-label="Add Sheet">${icon("plus", 14)}</button>`
     : "";
   const count = input.document.sections.reduce((sum, section) => sum + section.sheets.length, 0);
   // Sixty Sheets outgrow the strip (critique 5, finding 5). It scrolls with the

@@ -440,9 +440,14 @@ function makePatchingSheet(input: { id: string; name: string; projectName: strin
   if (!input.existing) {
     return generated;
   }
+  // Review 8: a set that grew from two Patching Sheets to three still printed
+  // "Patching Schedule 1 of 2". A title Plot wrote follows the count; one he
+  // typed stays.
+  const was = input.existing.titleBlock.drawingTitle;
+  const ours = new RegExp(`^${PATCHING_TITLE}( \\d+ of \\d+)?$`).test(was);
   return {
     ...generated,
-    titleBlock: input.existing.titleBlock,
+    titleBlock: ours && was !== input.name ? { ...input.existing.titleBlock, drawingTitle: input.name } : input.existing.titleBlock,
     viewport: input.existing.viewport,
     buildingFloor: input.existing.buildingFloor,
     notes: input.existing.notes,

@@ -6,7 +6,7 @@ import { openingPickRing } from "../document/openings.ts";
 import type { Shape } from "../document/shapes.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { wallOutline } from "../document/wall-geometry.ts";
-import { sheetScale, WALL_FILL, wallScene, ZONE_AREA_PT, ZONE_LINE_IN, ZONE_NAME_PT, type WallScene } from "../document/wall-scene.ts";
+import { sheetScale, WALL_FILL, wallScene, ZONE_AREA_PT, ZONE_LINE_IN, ZONE_NAME_PT, ZONE_TINT_ALPHA, type WallScene } from "../document/wall-scene.ts";
 import type { WallGeom } from "../document/walls.ts";
 import { focusedOpening, noteSheet } from "./wall-focus.ts";
 
@@ -74,7 +74,7 @@ export function wallSceneCasingSvg(scene: WallScene, sheet: Sheet, px: number, w
 /** Zones and wall bodies: painted under every other Shape. `casing` goes between them. */
 export function wallSceneBelowSvg(scene: WallScene, px: number, casing = ""): string {
   const zones = scene.zones
-    .map((zone) => `<path class="zone-fill" d="${ringsPath([zone.points], px)}" fill="${esc(zone.tint)}" />`)
+    .map((zone) => `<path class="zone-fill" d="${ringsPath([zone.points], px)}" fill="${esc(zone.color)}" fill-opacity="${ZONE_TINT_ALPHA}" />`)
     .join("");
   const w = scene.stroke.weightIn * px;
   const bodies = scene.bodies

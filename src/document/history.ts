@@ -398,6 +398,16 @@ const OPENING_WORD: Record<string, string> = { door: "Door", double: "Double doo
  * when that is one thing: "Place Device C-1-03", "Add Sheet B02",
  * "Edit the title block: Site", "Delete C-1-02".
  */
+/** The Patching grid's words for its network columns (review 8: "Edit a Patching cell"). */
+const PATCH_FIELD_WORD: Readonly<Record<string, string>> = {
+  ip: "IP",
+  mac: "MAC",
+  vlan: "VLAN",
+  subnetMask: "Subnet mask",
+  switchPort: "Switch port",
+  patchPanelPort: "Patch-panel port",
+};
+
 export function nameTheStep(label: string, action: PlotAction, before: PlotDocument, next: PlotDocument): string {
   if (action.type === "editTitleBlockField" && (action.edit.field === "revisions" || action.edit.field === "revision")) {
     return revisionStep(action.sheetId, action.edit, before, next) ?? label;
@@ -419,9 +429,9 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
   }
   // Round 7 review: a Description typed in the right panel read "Edit a
   // schedule cell", and a Door put in a Wall read "Change Wall or opening".
-  if (action.type === "editScheduleField") {
+  if (action.type === "editScheduleField" || action.type === "editPatchingField") {
     const device = before.devices.find((item) => item.id === action.deviceId);
-    const word = action.field.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().replace(/^./, (first) => first.toUpperCase());
+    const word = PATCH_FIELD_WORD[action.field] ?? action.field.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().replace(/^./, (first) => first.toUpperCase());
     return device ? `Edit ${device.name}: ${word}` : label;
   }
   // The vertex menu (critique 7): each row is its own named step, as in draw.io.
@@ -437,7 +447,8 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
     if (edit.op === "deleteOpening") return "Delete opening";
     if (edit.op === "moveOpening") return "Move opening";
     if (edit.op === "setOpening") return "Change opening";
-    if (edit.op === "zoneName") return "Rename Zone";
+    // Review 8: eight "Rename Zone" rows in a row said nothing about which.
+    if (edit.op === "zoneName") return edit.name.trim() ? `Rename Zone: ${edit.name.trim()}` : "Rename Zone";
     return "Change Wall";
   }
   if (action.type === "createSheet") {

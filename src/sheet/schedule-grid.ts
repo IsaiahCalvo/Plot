@@ -119,11 +119,22 @@ function markRows(state: Live): void {
       index.textContent = String(own);
     }
   });
-  body.querySelectorAll("td.is-dup, td.is-bad").forEach((cell) => {
-    cell.classList.remove("is-dup", "is-bad");
+  body.querySelectorAll("td.is-dup, td.is-bad, td.is-auto").forEach((cell) => {
+    cell.classList.remove("is-dup", "is-bad", "is-auto");
     cell.removeAttribute("title");
   });
   const keys = state.view.columns.map((column) => column.key);
+  // A Location the plan gives (a Zone, a room label) reads muted, so it is
+  // not mistaken for one he typed; typing over it sets it.
+  const at = keys.indexOf("location");
+  if (at >= 0 && state.view.autoLocation) {
+    rows.forEach((row, y) => {
+      if (!state.view.autoLocation?.has(state.ids[y] ?? "")) return;
+      const cell = row.querySelector(`td[data-x="${at}"]`);
+      cell?.classList.add("is-auto");
+      cell?.setAttribute("title", "The room on the plan. Type to set your own.");
+    });
+  }
   const data = state.sheet.getData().map((row) => row.map((value) => String(value ?? "")));
   for (const [y, x] of duplicateCells(keys, data)) {
     const cell = rows[y]?.querySelector(`td[data-x="${x}"]`);

@@ -487,6 +487,11 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack, .edit-crumbs) {
   font-weight: var(--weight-medium);
 }
 
+/* A Location the plan gives, not one he typed (review 8). */
+.sc-grid .jss_worksheet > tbody > tr > td.is-auto {
+  color: var(--ink-muted);
+}
+
 /* A malformed value is also underlined, the way Excel marks a checked cell. */
 .sc-grid .jss_worksheet > tbody > tr > td.is-bad {
   text-decoration: underline wavy var(--error);

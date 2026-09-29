@@ -2,9 +2,44 @@ import type { PlotDocument, PatchingTableStyle, PrintScope } from "../document/m
 import { issuedSheets } from "../document/print.ts";
 import { titleBlockOverflows, type TitleOverflow } from "../document/title-block-fit.ts";
 import { createSlot } from "../shell/store.ts";
+import { ipDevicesOf, isPatchingSheet } from "../document/patching.ts";
+import { networkCellProblem } from "./schedule-link.ts";
 
 /** main.ts fills this: close Issue, open that Sheet in Title block mode on the field. */
 export const showTitleField = createSlot<(sheetId: string, field: string) => void>("showTitleField");
+
+/** main.ts fills this: close Issue, open the Patching Schedule on that Device's row. */
+export const showPatchingRow = createSlot<(deviceId: string) => void>("showPatchingRow");
+
+/** A network cell the installer's sheet would print wrong (review 8: 10.20.1.300 printed unmarked). */
+export type NetworkWarning = { readonly deviceId: string; readonly tag: string; readonly text: string };
+
+const NETWORK_FIELDS = [
+  ["ip", "IP"],
+  ["subnetMask", "Subnet mask"],
+  ["gateway", "Gateway"],
+  ["mac", "MAC"],
+] as const;
+
+/** Impossible or repeated network cells on the Patching Sheets this Issue prints. */
+export function networkWarnings(document: PlotDocument): NetworkWarning[] {
+  if (!issuedSheets(document).some((sheet) => isPatchingSheet(sheet))) return [];
+  const out: NetworkWarning[] = [];
+  const devices = ipDevicesOf(document);
+  const firstWithIp = new Map<string, string>();
+  for (const device of devices) {
+    for (const [key, label] of NETWORK_FIELDS) {
+      const value = device.patch[key].trim();
+      if (value && networkCellProblem(key, value)) out.push({ deviceId: device.id, tag: device.name, text: `${label} ${value} is not a real ${key === "mac" ? "MAC address" : key === "subnetMask" ? "subnet mask" : "IPv4 address"}.` });
+    }
+    const ip = device.patch.ip.trim();
+    if (!ip) continue;
+    const other = firstWithIp.get(ip);
+    if (other) out.push({ deviceId: device.id, tag: device.name, text: `IP ${ip} is also ${other}'s.` });
+    else firstWithIp.set(ip, device.name);
+  }
+  return out;
+}
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -24,6 +59,8 @@ export type PrintPrompt = {
   readonly pageCount: number;
   /** Title block fields that will not fit their box even shrunk (critique 4, finding 3). */
   readonly overflows?: readonly TitleOverflow[];
+  /** Network cells the Patching Sheets would print wrong (review 8). */
+  readonly network?: readonly NetworkWarning[];
 };
 
 export function printPromptFrom(document: PlotDocument): PrintPrompt {
@@ -42,6 +79,7 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     error: "",
     pageCount: count,
     overflows: titleBlockOverflows(issuedSheets(document)),
+    network: networkWarnings(document),
   };
 }
 
@@ -54,6 +92,18 @@ function overflowHtml(prompt: PrintPrompt): string {
     .map((item) => `<li><span>${escapeAttr(item.sheetNumber)} ${escapeAttr(item.label)} will print over the next box.</span> <button type="button" class="p-link" data-print-show="${escapeAttr(item.sheetId)}" data-print-field="${item.field}">Show me</button></li>`)
     .join("");
   return `<div class="print-warn" role="alert"><p class="p-group">Title block</p><ul>${rows}</ul></div>`;
+}
+
+function networkHtml(prompt: PrintPrompt): string {
+  const list = prompt.network ?? [];
+  if (list.length === 0) return "";
+  const shown = list.slice(0, 5);
+  const more = list.length - shown.length;
+  const rows = shown
+    .map((item) => `<li><span>${escapeAttr(item.tag)}: ${escapeAttr(item.text)}</span> <button type="button" class="p-link" data-print-network="${escapeAttr(item.deviceId)}">Show me</button></li>`)
+    .join("");
+  const tail = more > 0 ? `<li><span>and ${more} more in the Patching Schedule.</span></li>` : "";
+  return `<div class="print-warn" role="alert"><p class="p-group">Patching Schedule</p><ul>${rows}${tail}</ul></div>`;
 }
 
 export function styleFromPrompt(prompt: PrintPrompt): Partial<PatchingTableStyle> {
@@ -150,6 +200,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
             </div>
           </div>
           ${overflowHtml(prompt)}
+          ${networkHtml(prompt)}
           <details class="print-advanced p-disclosure" ${advancedOpen ? "open" : ""}>
             <summary>Advanced</summary>
             <div class="print-style"><p class="p-group">Patching table</p>${styleRows}</div>
@@ -211,6 +262,12 @@ export function bindPrintDialog(input: {
     button.addEventListener("click", () => {
       input.onCancel();
       showTitleField.peek()?.(button.dataset.printShow ?? "", button.dataset.printField ?? "");
+    }),
+  );
+  dialog.querySelectorAll<HTMLElement>("[data-print-network]").forEach((button) =>
+    button.addEventListener("click", () => {
+      input.onCancel();
+      showPatchingRow.peek()?.(button.dataset.printNetwork ?? "");
     }),
   );
   const box = dialog.querySelector<HTMLElement>(".dialog");

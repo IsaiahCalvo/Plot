@@ -104,6 +104,12 @@ function onToolDown(event: PointerEvent): void {
     if (chromeState().drawRepeat === "once" && ctx?.sheet.shapes.some((shape) => shape.id === id)) {
       armTool.peek()?.("select");
       selectItems.peek()?.([{ kind: "shape", id }]);
+      // Review 8: as after a divider's split, its name is ready to type.
+      requestAnimationFrame(() => {
+        const field = document.querySelector<HTMLInputElement>('[data-wall-edit="zone-name"]');
+        field?.focus({ preventScroll: true });
+        field?.select();
+      });
     }
     return;
   }
