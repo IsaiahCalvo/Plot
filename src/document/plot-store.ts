@@ -351,6 +351,11 @@ export function renamePlot(input: {
   if (caseOnly && current) {
     renameSync(from, `${from}.renaming`);
     renameSync(`${from}.renaming`, to);
+  } else if (current) {
+    // Move the file first, in one step, then write the new name into it: at no
+    // moment are both names on disk (a reader saw both, and an undo racing a
+    // redo could leave the pair behind).
+    renameSync(from, to);
   }
   const saved = writePlot({ document: input.document, path: to, policy: input.policy, now: input.now });
   if (!caseOnly) {
