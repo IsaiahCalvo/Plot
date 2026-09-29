@@ -64,6 +64,8 @@ export function renderSheetTabStripHtml(input: {
   // Sixty Sheets outgrow the strip (critique 5, finding 5). It scrolls with the
   // wheel, fades where it is cut (sheet-strip.ts), and the list button names
   // every Sheet, as Excel's sheet list and Chrome's tab search do.
+  // "All 1 Sheets" read wrong on a one-Sheet job (critique 6).
+  const allWord = count === 1 ? "All Sheets" : `All ${count} Sheets`;
   return `
     <div class="sheet-tab-rail" data-sheet-tab-rail>
       <div class="sheet-tab-strip" data-sheet-tabs role="tablist" aria-label="Sheets">
@@ -72,7 +74,7 @@ export function renderSheetTabStripHtml(input: {
       <span class="tab-fade is-start" aria-hidden="true"></span>
       <span class="tab-fade is-end" aria-hidden="true"></span>
       ${add}
-      <button type="button" class="tab-all" data-sheets-menu aria-haspopup="menu" aria-label="All ${count} Sheets" data-tip="All ${count} Sheets" data-tip-key="Ctrl PgUp PgDn" data-tip-side="bottom">${icon("caret", 14)}</button>
+      <button type="button" class="tab-all" data-sheets-menu aria-haspopup="menu" aria-label="${allWord}" data-tip="${allWord}" data-tip-key="Ctrl PgUp PgDn" data-tip-side="bottom">${icon("caret", 14)}</button>
     </div>`;
 }
 

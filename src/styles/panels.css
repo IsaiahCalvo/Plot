@@ -270,6 +270,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A flex box never draws an ellipsis; a long file name needs a block (critique 6). */
+.pp-static.pp-ellipsis {
+  display: block;
+  line-height: var(--h-control);
+}
+
 .pp-strong {
   font-weight: var(--weight-medium);
 }

@@ -556,7 +556,7 @@ button:disabled,
 .scale-btn {
   display: flex;
   align-items: center;
-  gap: var(--sp-15);
+  gap: var(--sp-1);
   width: 100%;
   height: var(--h-control);
 }
@@ -571,8 +571,10 @@ button:disabled,
   background: var(--fill);
 }
 
+/* At 800% the word, the zoom and the caret overran the strip and cut the caret
+   off (critique 6): the word gives way last, with an ellipsis, never the caret. */
 .scale-word {
-  flex: 1 0 auto;
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -592,6 +594,7 @@ button:disabled,
 }
 
 .scale-btn .ic {
+  flex: 0 0 auto;
   color: var(--ink-faint);
 }
 

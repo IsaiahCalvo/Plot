@@ -8,6 +8,7 @@ import { blocksEdits, configureSaveGuard, guardedRename, guardedSave, opened as 
 import {
   createHistory,
   historyLabel,
+  nameTheStep,
   isRedoKeyEvent,
   isTextEntryTarget,
   isUndoKeyEvent,
@@ -394,8 +395,10 @@ function typeIntoField(key: string, action: PlotAction, label?: string): void {
   if (fieldSession?.key !== key) {
     closeFieldSession();
   }
+  const before = state.document;
   state.document = applyTracked({ document: state.document, action, policy: "skip", fieldSession: key });
-  fieldSession = { key, label };
+  const plain = label ?? historyLabel(action);
+  fieldSession = { key, label: plain ? nameTheStep(plain, action, before, state.document) : undefined };
 }
 
 /**
@@ -456,7 +459,8 @@ function applyTracked(input: {
     closeFieldSession();
   }
   const next = applyAction({ document: input.document, action: input.action, now: input.now });
-  const label = input.label ?? historyLabel(input.action);
+  const plain = input.label ?? historyLabel(input.action);
+  const label = plain === null || input.label ? plain : nameTheStep(plain, input.action, input.document, next);
   history.checkpoint({
     document: next,
     label: label ?? input.action.type,
@@ -4138,7 +4142,7 @@ async function createAndSave(): Promise<void> {
     writeSession();
     closeChromeMenus();
     state.fileDialog = null;
-    setStatus(state.selectedSheetId ? `Created ${saved.document.project.name} · place the floor plan on ${state.selectedSheetId}` : "Saved");
+    setStatus(state.selectedSheetId ? `Created ${saved.document.project.name} · place the floor plan on ${drawingNumber(state.selectedSheetId)}` : "Saved");
     await refreshJobs();
     await refreshAllPlots({ quiet: true });
   } catch (error) {

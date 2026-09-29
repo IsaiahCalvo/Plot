@@ -2,7 +2,8 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { applyAction, createProject, type PlotDocument } from "../src/document/model.ts";
+import { applyAction, createProject, type PlotAction, type PlotDocument } from "../src/document/model.ts";
+import { historyLabel, nameTheStep } from "../src/document/history.ts";
 import { validateJobFolderName, validatePlotName } from "../src/document/names.ts";
 import { assertSafeRelativeName } from "../src/document/jobs-root.ts";
 import { inspectPlot, writePlot } from "../src/document/plot-store.ts";
@@ -65,6 +66,28 @@ describe("the Open list reads each file (leftover a)", () => {
     expect(inspectPlot(file).damage).not.toBeNull();
     writePlot({ document: doc("Job"), path: file, create: false, baseRevision: null });
     expect(inspectPlot(file).damage).toBeNull();
+  });
+});
+
+describe("History names what a step made or changed", () => {
+  const step = (document: PlotDocument, action: PlotAction): [string, PlotDocument] => {
+    const next = applyAction({ document, action });
+    return [nameTheStep(historyLabel(action) ?? "", action, document, next), next];
+  };
+
+  it("names the Device placed and deleted, the Sheet added, the title block field typed", () => {
+    let document = doc();
+    let label: string;
+    [label, document] = step(document, { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 3, yIn: 3 });
+    expect(label).toBe("Place Device C-1-01");
+    [label, document] = step(document, { type: "createSheet", section: "B", buildingFloor: 2 });
+    expect(label).toBe("Add Sheet B02");
+    [label] = step(document, { type: "editTitleBlockField", sheetId: "B1", edit: { field: "site", value: "North Campus" } });
+    expect(label).toBe("Edit the title block: Site");
+    const camera = document.devices[0]!;
+    document = applyAction({ document, action: { type: "selectItems", sheetId: "B1", items: [{ kind: "device", id: camera.id }] } });
+    [label] = step(document, { type: "deleteSelection" });
+    expect(label).toBe("Delete C-1-01");
   });
 });
 

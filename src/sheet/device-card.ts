@@ -1,3 +1,4 @@
+import { derivedRooms } from "./derived-rooms.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import type { PlotSelection } from "../document/notes.ts";
 import { selectedDeviceIds } from "../document/select.ts";
@@ -43,6 +44,9 @@ export function deviceCardHtml(document: PlotDocument, device: Device): string {
   // B01, as the tabs and the title block say it, not the id B1 (critique 5).
   const sheet = device.placement.kind === "placed" ? drawingNumber(device.placement.sheetId) : "Unplaced";
   const room = deviceField(device, "location");
+  // A blank Location shows the room the schedule shows (the plan's own label),
+  // greyed as a suggestion, not a card that says "Room" (critique 6).
+  const suggested = derivedRooms().get(device.id) ?? "Room";
   const kind = block ? `${tileWords(document, block).name} (${block.name})` : "";
   const sub = [kind, sheet, room].filter(Boolean).join(" · ");
   const category = block?.categoryId ?? "";
@@ -66,7 +70,7 @@ export function deviceCardHtml(document: PlotDocument, device: Device): string {
         <textarea class="p-input" data-dc-field="description" rows="2" enterkeyhint="done" placeholder="Add a description">${esc(device.description)}</textarea>
       </label>
       <label class="dc-field"><span>Location</span>
-        <input class="p-input" data-dc-field="location" type="text" enterkeyhint="done" placeholder="Room" value="${esc(room)}" />
+        <input class="p-input" data-dc-field="location" type="text" enterkeyhint="done" placeholder="${esc(suggested)}" value="${esc(room)}" />
       </label>
       ${facts ? `<dl class="dc-facts">${facts}</dl>` : ""}
     </aside>`;

@@ -1,5 +1,6 @@
 import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { MANAGE_ACTION_LABELS } from "./manage-actions.ts";
+import { allSheets, drawingNumber } from "./sheet.ts";
 
 /**
  * Undo/redo over `PlotDocument` snapshots.
@@ -336,6 +337,42 @@ export function historyLabel(action: PlotAction): string | null {
   // A new action is undoable by default, named from its own type, so adding one
   // cannot silently fall out of the timeline.
   return action.type.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (first) => first.toUpperCase());
+}
+
+/** The title block fields as the Title block panel names them. */
+const TITLE_FIELD_WORD: Record<string, string> = {
+  systemsDescription: "Systems", projectName: "Project", site: "Site", address: "Address", drawingTitle: "Title",
+  companyAddress: "our address", companyPhone: "phone", companySite: "website", forRecord: "For Record", revision: "revisions",
+};
+
+/**
+ * Critique 6: History read "Place Device" five times, "Add Sheet" twice and
+ * "Edit the title block" five times. A step names what it made or changed
+ * when that is one thing: "Place Device C-1-03", "Add Sheet B02",
+ * "Edit the title block: Site", "Delete C-1-02".
+ */
+export function nameTheStep(label: string, action: PlotAction, before: PlotDocument, next: PlotDocument): string {
+  if (action.type === "editTitleBlockField") {
+    const word = TITLE_FIELD_WORD[action.edit.field];
+    return word ? `${label}: ${word}` : label;
+  }
+  if (action.type === "dropDevice" || action.type === "deleteSelection") {
+    const had = new Set(before.devices.map((device) => device.id));
+    const kept = new Set(next.devices.map((device) => device.id));
+    const added = next.devices.filter((device) => !had.has(device.id));
+    const gone = before.devices.filter((device) => !kept.has(device.id));
+    if (action.type === "dropDevice" && added.length === 1) return `${label} ${added[0]!.name}`;
+    const shapesBefore = allSheets(before).reduce((sum, sheet) => sum + sheet.shapes.length, 0);
+    const shapesAfter = allSheets(next).reduce((sum, sheet) => sum + sheet.shapes.length, 0);
+    if (action.type === "deleteSelection" && gone.length === 1 && added.length === 0 && shapesBefore === shapesAfter) return `Delete ${gone[0]!.name}`;
+    return label;
+  }
+  if (action.type === "createSheet") {
+    const had = new Set(allSheets(before).map((sheet) => sheet.id));
+    const made = allSheets(next).filter((sheet) => !had.has(sheet.id));
+    return made.length === 1 ? `${label} ${drawingNumber(made[0]!.id)}` : label;
+  }
+  return label;
 }
 
 const UNDO_KEY = "z";
