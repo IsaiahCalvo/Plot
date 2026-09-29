@@ -263,34 +263,85 @@ export type PaperTag = {
  */
 export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, PaperTag>): void {
   const shown: ScreenTag[] = [];
-  // Every read first, then every write. Reading one mark after writing the last
-  // forced a layout per Device: 10 ms on a 45-Device Sheet (finding 14).
-  const measured = [...root.querySelectorAll<HTMLElement>(".device-layer .device-mark")].map((mark) => {
-    const label = mark.querySelector<HTMLElement>(".device-label");
-    return { mark, label, box: mark.getBoundingClientRect(), ow: mark.offsetWidth, oh: mark.offsetHeight, lw: label?.offsetWidth ?? 0, lh: label?.offsetHeight ?? 0 };
-  });
-  for (const { mark, label, box, ow, oh, lw, lh } of measured) {
+  for (const layer of root.querySelectorAll<HTMLElement>(".device-layer")) {
+    layoutLayer(layer, tags, shown);
+  }
+  // Too small to read: symbols only (no half-hidden tags). Readable: the paper
+  // layout, which never overlaps, with the crowd check kept as a safety net.
+  const crowded = hideCrowdedTags(shown.filter((item) => item.readable).map((item) => ({ rect: item.rect, first: item.first })));
+  let next = 0;
+  for (const item of shown) {
+    const hidden = item.readable ? crowded[next++]! : true;
+    if (hidden !== item.mark.hasAttribute("data-tag-hidden")) {
+      item.mark.toggleAttribute("data-tag-hidden", hidden);
+    }
+  }
+}
+
+/** The mark's tag: its last child, as device-layer.ts writes it. */
+function labelOf(mark: HTMLElement): HTMLElement | null {
+  const last = mark.lastElementChild;
+  return last instanceof HTMLElement && last.classList.contains("device-label") ? last : mark.querySelector<HTMLElement>(".device-label");
+}
+
+/** A tag's 10 px layout size depends only on its words, so each is measured once. */
+const labelSizes = new Map<string, { w: number; h: number }>();
+
+/** Write a custom property only when it changes, so an unchanged tag costs no style work. */
+function setVar(el: HTMLElement, name: string, value: string): void {
+  if (el.style.getPropertyValue(name) !== value) {
+    el.style.setProperty(name, value);
+  }
+}
+
+function zoomVar(el: Element, selector: string, name: string): number {
+  const host = el.closest<HTMLElement>(selector);
+  return (host && Number.parseFloat(host.style.getPropertyValue(name))) || 1;
+}
+
+/**
+ * One layer's tags. Every Device in a layer shares one camera, so the screen
+ * scale comes from the camera and the rest is arithmetic from each mark's
+ * paper position: 500 Devices used to force 500 box reads (critique 5, finding 3).
+ */
+function layoutLayer(layer: HTMLElement, tags: ReadonlyMap<string, PaperTag>, shown: ScreenTag[]): void {
+  const marks = [...layer.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el.classList.contains("device-mark"));
+  if (marks.length === 0) return;
+  // Only a tag's words are read from the page, and only the first time they
+  // show; everything else is arithmetic, so a patch never forces a layout.
+  for (const mark of marks) {
+    const label = labelOf(mark);
+    const text = label?.textContent ?? "";
+    if (label && !labelSizes.has(text) && label.offsetWidth > 0) {
+      labelSizes.set(text, { w: label.offsetWidth, h: label.offsetHeight });
+    }
+  }
+  // Screen px per layout px: the paper's zoom times the plan's, as the desk
+  // paints them (--desk-zoom, --plan-zoom). The glyph floor is 11 screen px (draw.css --floor).
+  const s = zoomVar(layer, "[data-desk]", "--desk-zoom") * zoomVar(layer, "[data-viewport-world]", "--plan-zoom");
+  const floor = 11;
+  const k = s * TAG_LAYOUT_PX_PER_IN;
+  for (const mark of marks) {
+    const label = labelOf(mark);
     const tag = tags.get(mark.dataset.deviceId ?? "");
     const widthIn = Number(mark.dataset.widthIn);
     const heightIn = Number(mark.dataset.heightIn) || widthIn;
-    if (!label || !tag || box.width <= 0 || !(widthIn > 0) || ow <= 0) {
-      continue;
-    }
-    // Screen px per paper inch, from the cameras, not from the glyph: a glyph
-    // held at its 11 px floor must not stretch the tag layout.
-    const k = (box.width / ow) * TAG_LAYOUT_PX_PER_IN;
-    const shownPx = tag.sizePt ? shownTagPx(tag.sizePt, k) : { px: tagPxFor(Math.min(box.width, box.height)), readable: true };
+    const size = labelSizes.get(label?.textContent ?? "");
+    if (!label || !tag || !size || !(widthIn > 0)) continue;
+    const gw = Math.max(widthIn * k, floor);
+    const gh = Math.max(heightIn * k, floor);
+    const shownPx = tag.sizePt ? shownTagPx(tag.sizePt, k) : { px: tagPxFor(Math.min(gw, gh)), readable: true };
     const px = shownPx.px;
     // Where the glyph paints bigger than paper (the floor), push the tag out by the difference.
     // A picked Device's frame and handles stand outside its glyph (select-ui.ts
     // deviceFrameBox), so its tag steps out past them instead of under them.
-    const picked = mark.classList.contains("is-selected") ? PICKED_FRAME_PX + Math.max(0, (20 - Math.min(box.width, box.height)) / 2) : 0;
-    const growX = Math.max(picked, box.width / 2 - (widthIn / 2) * k);
-    const growY = Math.max(picked, (oh > 0 ? box.height : box.width) / 2 - (heightIn / 2) * k);
-    // offsetWidth is the 10 px layout size, before the scale that sets the
-    // tag's screen size, so this is the size it will paint at.
-    const w = (lw * px) / 10;
-    const h = (lh * px) / 10;
+    const first = mark.classList.contains("is-selected");
+    const picked = first ? PICKED_FRAME_PX + Math.max(0, (20 - Math.min(gw, gh)) / 2) : 0;
+    const growX = Math.max(picked, gw / 2 - (widthIn / 2) * k);
+    const growY = Math.max(picked, gh / 2 - (heightIn / 2) * k);
+    // The 10 px layout size, before the scale that sets the tag's screen size.
+    const w = (size.w * px) / 10;
+    const h = (size.h * px) / 10;
     const b = tag.box;
     const ax = Math.min(Math.max(0, b.left), b.right);
     const ay = Math.min(Math.max(0, b.top), b.bottom);
@@ -300,27 +351,17 @@ export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, Pap
     const sy = ay * k + (Math.abs(ay) >= heightIn / 2 - 1e-6 ? Math.sign(ay) * growY : 0);
     const dx = Math.round((sx - fx * w) * 10) / 10;
     const dy = Math.round((sy - fy * h) * 10) / 10;
-    mark.style.setProperty("--tag-px", String(px));
-    mark.style.setProperty("--tag-dx", String(dx));
-    mark.style.setProperty("--tag-dy", String(dy));
-    mark.dataset.tagSide = tag.leader ? "out" : "paper";
+    // On the label, not the mark: a mark's custom property restyles its whole figure too.
+    setVar(label, "--tag-px", String(px));
+    setVar(label, "--tag-dx", String(dx));
+    setVar(label, "--tag-dy", String(dy));
+    const side = tag.leader ? "out" : "paper";
+    if (mark.dataset.tagSide !== side) mark.dataset.tagSide = side;
     drawLeader(mark, tag.leader ? { x1: tag.leader.x1 * k, y1: tag.leader.y1 * k, x2: sx, y2: sy } : undefined);
-    const left = box.left + box.width / 2 + dx;
-    const top = box.top + box.height / 2 + dy;
-    shown.push({ mark, rect: { left, top, right: left + w, bottom: top + h }, first: mark.classList.contains("is-selected"), readable: shownPx.readable });
-  }
-  // Too small to read: symbols only (no half-hidden tags). Readable: the paper
-  // layout, which never overlaps, with the crowd check kept as a safety net.
-  const crowded = hideCrowdedTags(shown.filter((item) => item.readable).map((item) => ({ rect: item.rect, first: item.first })));
-  let next = 0;
-  for (const item of shown) {
-    const mark = item.mark;
-    const hidden = item.readable ? crowded[next++] : true;
-    if (hidden) {
-      mark.dataset.tagHidden = "";
-    } else {
-      delete mark.dataset.tagHidden;
-    }
+    // In the layer's own screen-px frame: the crowd check only compares tags with each other.
+    const left = (Number.parseFloat(mark.style.left) || 0) * s + dx;
+    const top = (Number.parseFloat(mark.style.top) || 0) * s + dy;
+    shown.push({ mark, rect: { left, top, right: left + w, bottom: top + h }, first, readable: shownPx.readable });
   }
 }
 
@@ -368,8 +409,8 @@ function drawLeader(mark: HTMLElement, leader: TagLeader | undefined): void {
   }
   const dx = leader.x2 - leader.x1;
   const dy = leader.y2 - leader.y1;
-  line.style.setProperty("--lead-x", round(leader.x1));
-  line.style.setProperty("--lead-y", round(leader.y1));
-  line.style.setProperty("--lead-len", round(Math.hypot(dx, dy)));
-  line.style.setProperty("--lead-deg", `${round((Math.atan2(dy, dx) * 180) / Math.PI)}deg`);
+  setVar(line, "--lead-x", round(leader.x1));
+  setVar(line, "--lead-y", round(leader.y1));
+  setVar(line, "--lead-len", round(Math.hypot(dx, dy)));
+  setVar(line, "--lead-deg", `${round((Math.atan2(dy, dx) * 180) / Math.PI)}deg`);
 }

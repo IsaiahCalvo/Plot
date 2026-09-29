@@ -417,6 +417,14 @@ function panelFields(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>(`[data-selection-section] :is(${FOCUSABLE})`)];
 }
 
+/** Enter on a picked Device edits it: the caret goes to the panel's first field. */
+export function focusFirstPanelField(): boolean {
+  const first = panelFields()[0];
+  if (!first) return false;
+  first.focus();
+  return true;
+}
+
 function focusField(index: number): void {
   const next = panelFields()[index];
   if (!next) return;

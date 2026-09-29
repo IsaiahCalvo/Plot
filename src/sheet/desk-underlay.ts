@@ -8,6 +8,7 @@ import { imageUnderlaySrc, rasterPdfUnderlay } from "./underlay-raster.ts";
 import { underlayPaintKey } from "./underlay-paint-key.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import { underlayDisplayOf } from "../document/underlay-display.ts";
+import { paintTone } from "./underlay-tone.ts";
 
 /**
  * Placing an Underlay and walking the Drawing Scale form. Moved out of
@@ -263,6 +264,15 @@ export function syncUnderlayDisplay(sheet: Sheet): void {
 export function applyUnderlayDisplay(el: HTMLElement, underlay: Underlay): void {
   const display = underlayDisplayOf(underlay);
   el.dataset.tone = display.tone;
+  if (el instanceof HTMLCanvasElement) {
+    // A PDF's tone is in its pixels, not a filter (underlay-tone.ts).
+    paintTone(el, display.tone);
+    // The sharp detail over it follows its opacity; a new tone draws it again.
+    el.parentElement?.querySelectorAll<HTMLElement>(".underlay-detail").forEach((detail) => {
+      if (detail.dataset.baked !== display.tone) detail.remove();
+      else detail.style.opacity = display.opacity >= 1 ? "" : String(display.opacity);
+    });
+  }
   el.style.opacity = display.opacity >= 1 ? "" : String(display.opacity);
 }
 
@@ -314,6 +324,7 @@ export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null
       canvas,
       widthPx: Math.max(1, Math.round(width)),
       heightPx: Math.max(1, Math.round(height)),
+      tone: underlayDisplayOf(underlay).tone,
     });
   } catch (error) {
     canvas.replaceWith(Object.assign(document.createElement("p"), {

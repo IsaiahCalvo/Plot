@@ -67,8 +67,9 @@ import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportB
 import { validatePlotName } from "./document/names.ts";
 import { plotPathForBoot } from "./document/boot-plot.ts";
 import { cameraFor, bindDesk, repaintShapeLayers, stashUnderlayGraphic, updateDeskLive } from "./sheet/desk.ts";
-import { changedSlots, clearDirtySlots, patchSlots, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
+import { changedSlots, clearDirtySlots, onSlotPatched, patchSlots, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
+import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
 import { paperTagsFor } from "./document/print-devices.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
 import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
@@ -82,7 +83,7 @@ import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setSnapping, t
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { focusNoteRow, installNotesList, notesListActions } from "./sheet/notes-list-bind.ts";
-import { bindStencil, renderDeleteDialogHtml, renderStencilHtml } from "./sheet/stencil.ts";
+import { bindStencil, renderDeleteDialogHtml, renderStencilHtml, tileWords } from "./sheet/stencil.ts";
 import { bindDuplicateExtras, nextDuplicateFloor, renderDuplicateDialogHtml, suggestedDuplicateTitle, type DuplicatePrompt } from "./sheet/duplicate-ui.ts";
 import {
   bindScheduleClashDialog,
@@ -103,6 +104,10 @@ import { installPatchingJump, revealDevice } from "./sheet/schedule-link.ts";
 import { linkScheduleRow } from "./sheet/schedule-grid.ts";
 import { zoomToSelection } from "./sheet/edit-clipboard.ts";
 import { roomsForBlankLocations } from "./sheet/room-labels.ts";
+import { setDerivedRooms, withDerivedLocations } from "./sheet/derived-rooms.ts";
+import { installSheetStrip, syncSheetStrip } from "./shell/sheet-strip.ts";
+import { installDeviceKeys, syncDeviceTabStop } from "./sheet/device-keys.ts";
+import { installKeyPlace, provideKeyPlace, syncKeyPlace } from "./sheet/key-place.ts";
 import { importSummary, type ImportReport } from "./document/excel-import.ts";
 import { applyScheduleExcelOn } from "./document/schedule.ts";
 import { applyPatchingExcelOn } from "./document/patching.ts";
@@ -589,6 +594,10 @@ function bindKey(): string {
 
 let paintSerial = 0;
 
+/** Full paints and patches since load; the scale walk reads them (scripts/perf). */
+const paintCounts = { full: 0, patch: 0 };
+(globalThis as { __plotPaints?: typeof paintCounts }).__plotPaints = paintCounts;
+
 /**
  * Paint once this task is done, unless something paints first. A release both
  * ends the gesture and commits it; the two used to paint twice.
@@ -622,13 +631,16 @@ function render(): void {
   const key = bindKey();
   if (lastPaint && lastPaint.key === key && lastPaint.skeleton === paint.skeleton && state.tool === "select" && patchPaint(app, paint)) {
     lastPaint = { ...paint, key };
+    paintCounts.patch += 1;
     return;
   }
+  paintCounts.full += 1;
   const restorePanelFocus = keepPanelFocus();
   clearPortaledPopovers();
   stashUnderlayGraphic(app);
   stashScheduleGrid();
   app.innerHTML = fillSlots(paint);
+  adoptDeviceLayer(app);
   clearDirtySlots();
   lastPaint = { ...paint, key };
 
@@ -637,6 +649,10 @@ function render(): void {
   clampFlyouts();
   reattachTextEditor();
   restorePanelFocus();
+  followDerivedRooms();
+  syncSheetStrip();
+  syncDeviceTabStop(app);
+  syncKeyPlace();
 }
 
 /** Swap only the slots that changed. False sends the caller to a full paint. */
@@ -647,15 +663,20 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
     return false;
   }
   const restorePanelFocus = names.includes("props") ? keepPanelFocus() : () => {};
-  if (!patchSlots(app, paint.slots, names)) {
+  // The Device layer is patched mark by mark, not swapped (sheet/device-layer.ts).
+  const slotNames = names.includes("devices") && patchDeviceLayer(app) ? names.filter((name) => name !== "devices") : names;
+  if (!patchSlots(app, paint.slots, slotNames)) {
     return false;
   }
   if (names.includes("devices")) {
     // New marks carry no tag layout yet; it is measured once, reads before writes.
     const desk = app.querySelector<HTMLElement>("[data-desk]");
     if (desk) layoutDeviceTags(desk, paperTagsFor(state.document, sheet));
+    syncDeviceTabStop(app);
   }
   refreshScheduleGrid(state.document);
+  followDerivedRooms();
+  syncKeyPlace();
   applyChromeState();
   reattachTextEditor();
   restorePanelFocus();
@@ -1246,9 +1267,9 @@ function bind(): void {
         render();
       },
     });
-    bindScheduleView({
+    const scheduleViewInput = {
       root: document.querySelector(".app") ?? document.body,
-      onOpen: (kind) => {
+      onOpen: (kind: OpenScheduleKind) => {
         void openSchedule(kind);
       },
       onClose: () => {
@@ -1272,13 +1293,16 @@ function bind(): void {
       onPaste: () => {
         void startPasteSchedule();
       },
-      onImportXlsx: (file) => {
+      onImportXlsx: (file: File) => {
         void importScheduleXlsx(file);
       },
       onFillRooms: () => {
-        void fillRoomsFromPlan(false);
+        void fillRoomsFromPlan();
       },
-    });
+    };
+    bindScheduleView(scheduleViewInput);
+    // The Schedules list is a paint slot; a patch that swaps it binds its cards again.
+    onSlotPatched("schedules-list", (root) => bindScheduleView({ ...scheduleViewInput, root }));
   }
   mountScheduleGrid({
     slot: document.querySelector<HTMLElement>("[data-schedule-grid-slot]"),
@@ -1903,33 +1927,41 @@ async function openSchedule(kind: OpenScheduleKind): Promise<void> {
     setStatus(error instanceof Error ? error.message : "Could not open that Schedule", "error");
   }
   render();
-  void fillRoomsFromPlan(true);
+  void readDerivedRooms();
 }
 
 /**
- * Location is the room (workflow audit 13). Blank Locations take the nearest
- * room label on the Underlay PDF: once by itself the first time a Project's
- * Schedule opens, and again whenever he asks from the card's menu. One undo
- * step, and every cell stays his to type over.
+ * Location is the room (workflow audit 13). A blank Location shows the nearest
+ * room label on the Underlay PDF, read on the fly and never written: opening a
+ * Schedule leaves the job as it was (critique 5, finding 8). He writes one by
+ * typing it, and all of them with "Fill rooms from plan".
  */
-async function fillRoomsFromPlan(auto: boolean): Promise<void> {
-  const project = state.document?.project.id ?? "";
-  const key = `plot.roomsFilled:${project}`;
-  try {
-    if (auto && localStorage.getItem(key) === "1") return;
-  } catch {
-    // No storage: fill each time it opens; blank cells only, so nothing is lost.
+let derivedFor: { devices: unknown; sections: unknown } | null = null;
+
+async function readDerivedRooms(): Promise<void> {
+  const document = state.document;
+  if (!document?.scheduleView) return;
+  derivedFor = { devices: document.devices, sections: document.sections };
+  const found = await roomsForBlankLocations(document).catch(() => []);
+  if (setDerivedRooms(new Map(found.map((item) => [item.deviceId, item.room]))) && state.document) {
+    refreshScheduleGrid(state.document);
   }
+}
+
+/** After a paint: a moved or new Device may sit in another room, so read the plan again. */
+function followDerivedRooms(): void {
+  const document = state.document;
+  if (!document?.scheduleView || (derivedFor?.devices === document.devices && derivedFor.sections === document.sections)) return;
+  void readDerivedRooms();
+}
+
+/** "Fill rooms from plan": the one step that writes the plan's rooms into blank Locations. */
+async function fillRoomsFromPlan(): Promise<void> {
   if (!state.document) return;
   const found = await roomsForBlankLocations(state.document);
-  try {
-    localStorage.setItem(key, "1");
-  } catch {
-    // As above.
-  }
   if (!state.document || found.length === 0) {
-    if (!auto) setStatus("No blank Location has a room label near it on the plan");
-    if (!auto) render();
+    setStatus("No blank Location has a room label near it on the plan");
+    render();
     return;
   }
   state.document = commitGridEdits({
@@ -2016,7 +2048,8 @@ async function exportScheduleXlsx(): Promise<void> {
     return;
   }
   try {
-    const bytes = kind === "patching" ? serializePatchingXlsx(state.document) : serializeScheduleXlsx(state.document, kind);
+    // The file shows what the card shows, suggested rooms included.
+    const bytes = kind === "patching" ? serializePatchingXlsx(state.document) : serializeScheduleXlsx(withDerivedLocations(state.document), kind);
     state.document = applyTracked({
       document: state.document,
       action: { type: "exportSchedule", kind },
@@ -2041,7 +2074,7 @@ async function copySchedule(): Promise<void> {
     return;
   }
   try {
-    const tsv = kind === "patching" ? serializePatchingTsv(state.document) : serializeScheduleTsv(state.document, kind);
+    const tsv = kind === "patching" ? serializePatchingTsv(state.document) : serializeScheduleTsv(withDerivedLocations(state.document), kind);
     state.document = applyTracked({
       document: state.document,
       action: { type: "exportSchedule", kind },
@@ -4515,6 +4548,18 @@ sheetHost.provide({
 });
 historyJump.provide((offset) => void jumpHistory(offset));
 installSheetManage();
+installSheetStrip();
+installDeviceKeys();
+installKeyPlace();
+provideKeyPlace({
+  pending: () => {
+    const block = state.pendingBlockId && state.document ? state.document.stencil.blocks.find((item) => item.id === state.pendingBlockId) : undefined;
+    return block && state.document ? { blockId: block.id, figure: block.figure, name: tileWords(state.document, block).name } : null;
+  },
+  sheet: () => selectedSheet() ?? null,
+  zoom: () => (state.selectedSheetId ? cameraFor(state.selectedSheetId).zoom : 1),
+  drop: (blockId, xIn, yIn) => void dropDevice(blockId, xIn, yIn),
+});
 bindHistoryPanel();
 bindMarkupsPanel();
 

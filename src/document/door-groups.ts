@@ -13,12 +13,18 @@ import { symbolCorners } from "./symbols.ts";
  * Hardware that no Door Block claims is grouped into a door when:
  *  - it names the same door in its Door field ("Reception", "101A");
  *  - it sits by the same Opening drawn in a Wall, or a door from Libraries;
- *  - or two or more pieces sit within about 3 ft of each other on the plan.
+ *  - or two or more pieces sit within about 3 ft of each other on the plan;
+ *  - or a lone reader or REX and a lone door contact are each other's nearest
+ *    within 6 ft, the width of a pair of doors. The Demo's front door is a
+ *    pair: its reader stands beside the frame and its contact sits over the
+ *    meeting stiles, 5 ft apart, and read as two rows (critique 5, finding 8).
  * The group's row is its first Device's, named by the Door field or the room.
  */
 
 /** Real feet: hardware this close together is one door's. */
 export const DOOR_GROUP_FT = 3;
+/** Real feet: a lone reader and a lone contact this close are one pair of doors. */
+export const DOOR_PAIR_FT = 6;
 /** Paper inches, for a plan with no Drawing Scale. */
 const UNSCALED_REACH_IN = 0.5;
 
@@ -57,22 +63,30 @@ function doorSpots(sheet: Sheet): { id: string; p: Point }[] {
 
 const dist = (a: Point, b: Point): number => Math.hypot(a.xIn - b.xIn, a.yIn - b.yIn);
 
-/** Group the hardware no Door Block claimed. `loose` is in Schedule order. */
-export function doorGroups(loose: readonly Device[], sheets: readonly Sheet[]): DoorGroup[] {
+/** Group the hardware no Door Block claimed. `loose` is in Schedule order; `roleOf` tells readers from contacts. */
+export function doorGroups(loose: readonly Device[], sheets: readonly Sheet[], roleOf?: (device: Device) => string | null): DoorGroup[] {
   const sheetById = new Map(sheets.map((sheet) => [sheet.id, sheet]));
   const key = new Map<string, string>();
+  const places = new Map(loose.map((device) => [device.id, placeOf(device)]));
   // By the Door field first: he said which door it is.
   for (const device of loose) {
     const named = deviceField(device, "door").trim();
     if (named) key.set(device.id, `name:${named.toLowerCase()}`);
   }
-  // Then by an Opening he drew, when one is within reach.
+  // Then by an Opening he drew, when one is within reach. Each Sheet's
+  // Openings are found once, not once per Device (500 Devices, finding 3).
+  const spotsBySheet = new Map<string, { id: string; p: Point }[]>();
   for (const device of loose) {
-    const at = key.has(device.id) ? null : placeOf(device);
+    const at = key.has(device.id) ? null : places.get(device.id);
     const sheet = at ? sheetById.get(at.sheetId) : undefined;
     if (!at || !sheet) continue;
+    let spots = spotsBySheet.get(sheet.id);
+    if (!spots) {
+      spots = doorSpots(sheet);
+      spotsBySheet.set(sheet.id, spots);
+    }
     let best = reachOn(sheet);
-    for (const spot of doorSpots(sheet)) {
+    for (const spot of spots) {
       const d = dist(at.p, spot.p);
       if (d <= best) {
         best = d;
@@ -81,21 +95,27 @@ export function doorGroups(loose: readonly Device[], sheets: readonly Sheet[]): 
     }
   }
   // Then hardware that sits together: one link of reach joins a cluster.
-  const free = loose.filter((device) => !key.has(device.id) && placeOf(device));
+  const free = loose.filter((device) => !key.has(device.id) && places.get(device.id));
   for (const device of free) {
     if (key.has(device.id)) continue;
-    const at = placeOf(device)!;
+    const at = places.get(device.id)!;
     const reach = reachOn(sheetById.get(at.sheetId));
     const cluster = [device];
+    const inCluster = new Set([device.id]);
     for (let i = 0; i < cluster.length; i += 1) {
-      const from = placeOf(cluster[i]!)!;
+      const from = places.get(cluster[i]!.id)!;
       for (const other of free) {
-        const there = placeOf(other)!;
-        if (!cluster.includes(other) && !key.has(other.id) && there.sheetId === from.sheetId && dist(from.p, there.p) <= reach) cluster.push(other);
+        if (inCluster.has(other.id) || key.has(other.id)) continue;
+        const there = places.get(other.id)!;
+        if (there.sheetId === from.sheetId && dist(from.p, there.p) <= reach) {
+          cluster.push(other);
+          inCluster.add(other.id);
+        }
       }
     }
     if (cluster.length > 1) cluster.forEach((member) => key.set(member.id, `near:${device.id}`));
   }
+  if (roleOf) pairDoors(free.filter((device) => !key.has(device.id)), places, sheetById, roleOf, key);
   const groups = new Map<string, Device[]>();
   for (const device of loose) {
     const k = key.get(device.id);
@@ -111,6 +131,39 @@ export function doorGroups(loose: readonly Device[], sheets: readonly Sheet[]): 
     counters.set(g.name, n);
     return { lead: g.members[0]!, members: g.members, name: `${g.name} ${n}` };
   });
+}
+
+/** A lone reader or REX and a lone contact that are each other's nearest, within a pair of doors. */
+function pairDoors(
+  alone: readonly Device[],
+  places: ReadonlyMap<string, { sheetId: string; p: Point } | null>,
+  sheetById: ReadonlyMap<string, Sheet>,
+  roleOf: (device: Device) => string | null,
+  key: Map<string, string>,
+): void {
+  const contacts = alone.filter((device) => roleOf(device) === "contact");
+  const openers = alone.filter((device) => roleOf(device) === "reader" || roleOf(device) === "rex");
+  const nearest = (from: Device, among: readonly Device[]): Device | null => {
+    const at = places.get(from.id)!;
+    let best = (reachOn(sheetById.get(at.sheetId)) * DOOR_PAIR_FT) / DOOR_GROUP_FT;
+    let found: Device | null = null;
+    for (const other of among) {
+      const there = places.get(other.id)!;
+      const d = there.sheetId === at.sheetId ? dist(at.p, there.p) : Number.POSITIVE_INFINITY;
+      if (d <= best) {
+        best = d;
+        found = other;
+      }
+    }
+    return found;
+  };
+  for (const opener of openers) {
+    const contact = nearest(opener, contacts);
+    if (contact && !key.has(contact.id) && nearest(contact, openers) === opener) {
+      key.set(opener.id, `near:${opener.id}`);
+      key.set(contact.id, `near:${opener.id}`);
+    }
+  }
 }
 
 function groupName(k: string, members: readonly Device[]): string {

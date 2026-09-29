@@ -61,7 +61,7 @@ function impliedGroups(stencil: Stencil, devices: readonly Device[], claimed: Re
     const role = doorRoleOf(stencil, device);
     return role !== null && role !== "door" && !claimed.has(device.id);
   });
-  return loose.length > 0 ? doorGroups(loose, sheets) : [];
+  return loose.length > 0 ? doorGroups(loose, sheets, (device) => doorRoleOf(stencil, device)) : [];
 }
 
 function claimedByDoors(stencil: Stencil, devices: readonly Device[]): Map<string, Device> {

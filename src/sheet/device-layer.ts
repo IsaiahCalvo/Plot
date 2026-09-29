@@ -1,0 +1,183 @@
+import type { Block, Device, PlotDocument } from "../document/model.ts";
+import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "../document/underlay-display.ts";
+import { isLayerHidden } from "../document/layers.ts";
+import { allSheets } from "../document/sheet.ts";
+import { selectedDeviceIds } from "../document/select.ts";
+import { figureSvg } from "./figures.ts";
+import { tileWords } from "./stencil.ts";
+
+/**
+ * The Devices on the open Sheet. A Sheet can carry 500 of them, so the layer is
+ * kept, not rebuilt: each mark's HTML is cached per Device (the document never
+ * mutates a Device, so an unchanged one is the same object), and a patch paint
+ * only touches the marks that changed. A pick flips a class; a move writes
+ * left and top; the rest of the DOM, and each tag's layout, stays (critique 5,
+ * finding 3).
+ */
+
+function escapeAttr(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+type Placed = Device & { placement: Extract<Device["placement"], { kind: "placed" }> };
+
+/** A mark's markup less its class and position: attributes, and what is inside. */
+type Body = { attrs: string; inner: string; size: string };
+
+/** One mark, split so position and pick can change without new HTML. */
+type MarkPart = { id: string; body: Body; left: number; top: number; chosen: boolean };
+
+/** What the last render produced, for `patchDeviceLayer`. */
+let lastLayer: { className: string; style: string; marks: MarkPart[] } | null = null;
+
+/**
+ * Keyed by Device id and checked field by field: a move makes a new Device
+ * object, but its markup (all but left and top) is the same, so an undo of a
+ * 500-Device move re-parses nothing.
+ */
+type Cached = { name: string; blockId: string; w: number; h: number; location: string | undefined; block: Block | undefined; px: number; body: Body };
+const bodyCache = new Map<string, Cached>();
+
+function cachedBody(device: Placed, block: Block | undefined, pxPerIn: number): Body | null {
+  const hit = bodyCache.get(device.id);
+  const p = device.placement;
+  return hit && hit.block === block && hit.px === pxPerIn && hit.name === device.name && hit.blockId === device.blockId && hit.w === p.widthIn && hit.h === p.heightIn && hit.location === device.fields?.location
+    ? hit.body
+    : null;
+}
+
+/**
+ * The accessible name is the tag, the Block and the room, so a screen reader
+ * hears "C-1-01, Camera, Office 104", not "button" (critique 5, finding 6).
+ */
+export function deviceMarkName(device: Device, block: Block | undefined, blockWord?: string): string {
+  return [device.name, blockWord ?? block?.name, device.fields?.location].filter((word): word is string => Boolean(word && word.trim())).join(", ");
+}
+
+function markBody(device: Placed, block: Block | undefined, pxPerIn: number, document: PlotDocument): Body {
+  const hit = cachedBody(device, block, pxPerIn);
+  if (hit) {
+    return hit;
+  }
+  const width = device.placement.widthIn * pxPerIn;
+  const height = device.placement.heightIn * pxPerIn;
+  const body: Body = {
+    attrs: `data-device-id="${escapeAttr(device.id)}" data-block-id="${escapeAttr(device.blockId)}" data-width-in="${device.placement.widthIn}" data-height-in="${device.placement.heightIn}" aria-label="${escapeAttr(deviceMarkName(device, block, block ? tileWords(document, block).name : undefined))}"`,
+    inner: `${block ? figureSvg(block.figure) : ""}<span class="device-label" aria-hidden="true">${escapeAttr(device.name)}</span>`,
+    size: `--w:${width}px;--h:${height}px`,
+  };
+  const p = device.placement;
+  bodyCache.set(device.id, { name: device.name, blockId: device.blockId, w: p.widthIn, h: p.heightIn, location: device.fields?.location, block, px: pxPerIn, body });
+  return body;
+}
+
+function markClass(chosen: boolean): string {
+  return chosen ? "device-mark is-selected" : "device-mark";
+}
+
+function markHtml(part: MarkPart): string {
+  return `<button type="button" class="${markClass(part.chosen)}" tabindex="-1" style="left:${part.left}px;top:${part.top}px;${part.body.size}" ${part.body.attrs}>${part.body.inner}</button>`;
+}
+
+export function renderDeviceLayerHtml(input: {
+  document: PlotDocument;
+  sheetId: string;
+  selectedDeviceId: string | null;
+  pxPerIn: number;
+  zoom?: number;
+}): string {
+  const sheet = allSheets(input.document).find((item) => item.id === input.sheetId);
+  const selected = new Set([
+    ...selectedDeviceIds(input.document.selection),
+    ...(input.selectedDeviceId ? [input.selectedDeviceId] : []),
+  ]);
+  const blocks = new Map(input.document.stencil.blocks.map((block) => [block.id, block]));
+  const marks: MarkPart[] = input.document.devices
+    .filter((device): device is Placed => device.placement.kind === "placed" && device.placement.sheetId === input.sheetId)
+    .filter((device) => !sheet || !isLayerHidden(sheet.layerStates, device.layerId))
+    .map((device) => ({
+      id: device.id,
+      body: markBody(device, blocks.get(device.blockId), input.pxPerIn, input.document),
+      left: device.placement.xIn * input.pxPerIn,
+      top: device.placement.yIn * input.pxPerIn,
+      chosen: selected.has(device.id),
+    }));
+  // Over a Colour Underlay each Device sits on a white plate (print-devices.ts).
+  const cased = Boolean(sheet && planNeedsCasing(sheet));
+  const className = `device-layer${cased ? " is-cased" : ""}`;
+  const style = cased ? `--plate-pad:${DEVICE_PLATE_PAD_IN * input.pxPerIn}px` : "";
+  lastLayer = { className, style, marks };
+  // The layer's HTML still names every mark's position and pick, so the slot
+  // compare in main.ts sees a move or a pick as a change.
+  return `<div class="${className}"${style ? ` style="${style}"` : ""} data-device-layer>${marks.map(markHtml).join("")}</div>`;
+}
+
+type Kept = HTMLElement & { __plotBody?: Body };
+
+/** After a full paint, remember which cached markup each new mark was built from. */
+export function adoptDeviceLayer(root: ParentNode): void {
+  const layer = root.querySelector<HTMLElement>("[data-device-layer]");
+  if (!layer || !lastLayer) return;
+  const byId = new Map(lastLayer.marks.map((part) => [part.id, part.body]));
+  for (const el of layer.children) {
+    const id = (el as HTMLElement).dataset?.deviceId;
+    if (id) (el as Kept).__plotBody = byId.get(id);
+  }
+}
+
+/**
+ * Bring the live layer up to the last render, in place. False when there is no
+ * layer to patch, so the caller swaps the slot whole.
+ */
+export function patchDeviceLayer(root: ParentNode): boolean {
+  const layer = root.querySelector<HTMLElement>("[data-device-layer]");
+  if (!layer || !lastLayer) {
+    return false;
+  }
+  if (layer.className !== lastLayer.className) layer.className = lastLayer.className;
+  if ((layer.getAttribute("style") ?? "") !== lastLayer.style) {
+    if (lastLayer.style) layer.setAttribute("style", lastLayer.style);
+    else layer.removeAttribute("style");
+  }
+  const wanted = new Set(lastLayer.marks.map((part) => part.id));
+  const live = new Map<string, Kept>();
+  for (const el of [...layer.children]) {
+    const id = (el as HTMLElement).dataset?.deviceId;
+    if (id && wanted.has(id) && !live.has(id)) live.set(id, el as Kept);
+    else el.remove();
+  }
+  const template = document.createElement("template");
+  let cursor = layer.firstElementChild;
+  for (const part of lastLayer.marks) {
+    let el = live.get(part.id);
+    if (!el || el.__plotBody !== part.body) {
+      template.innerHTML = markHtml(part);
+      const fresh = template.content.firstElementChild as Kept;
+      fresh.__plotBody = part.body;
+      if (el) {
+        if (el === cursor) cursor = el.nextElementSibling;
+        el.remove();
+      }
+      el = fresh;
+    } else {
+      settle(el, part);
+    }
+    if (el === cursor) {
+      cursor = cursor.nextElementSibling;
+    } else {
+      layer.insertBefore(el, cursor);
+    }
+  }
+  return true;
+}
+
+/** Position and pick onto a kept mark; a drag's transform and hover marks go, as a fresh mark's would. */
+function settle(el: HTMLElement, part: MarkPart): void {
+  const cls = markClass(part.chosen);
+  if (el.className !== cls) el.className = cls;
+  const left = `${part.left}px`;
+  const top = `${part.top}px`;
+  if (el.style.left !== left) el.style.left = left;
+  if (el.style.top !== top) el.style.top = top;
+  if (el.style.transform) el.style.transform = "";
+}

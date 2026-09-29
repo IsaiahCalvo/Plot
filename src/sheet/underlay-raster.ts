@@ -1,6 +1,8 @@
 import type { Underlay } from "../document/model.ts";
 import { decodeUnderlayBytes, UNDERLAY_PDF_ANNOTATION_MODE } from "../document/underlay.ts";
 import { pdfjs } from "./pdfjs.ts";
+import type { UnderlayTone } from "../document/underlay-display.ts";
+import { keepRawRaster, paintTone } from "./underlay-tone.ts";
 
 export { UNDERLAY_PDF_ANNOTATION_MODE };
 
@@ -16,6 +18,8 @@ export async function rasterPdfUnderlay(input: {
   canvas: HTMLCanvasElement;
   widthPx: number;
   heightPx: number;
+  /** Bake this tone into the pixels (underlay-tone.ts); without it the CSS filter tones it. */
+  tone?: UnderlayTone;
 }): Promise<void> {
   if (input.underlay.source.kind !== "pdf") {
     throw new Error("Image Underlays skip pdf.js");
@@ -28,20 +32,25 @@ export async function rasterPdfUnderlay(input: {
     const base = page.getViewport({ scale: 1 });
     const scale = Math.max(input.widthPx / base.width, 0.01);
     const viewport = page.getViewport({ scale });
-    input.canvas.width = Math.max(1, Math.round(viewport.width));
-    input.canvas.height = Math.max(1, Math.round(viewport.height));
-    const context = input.canvas.getContext("2d", { alpha: false });
+    const target = input.tone ? document.createElement("canvas") : input.canvas;
+    target.width = Math.max(1, Math.round(viewport.width));
+    target.height = Math.max(1, Math.round(viewport.height));
+    const context = target.getContext("2d", { alpha: false });
     if (!context) {
       throw new Error("That PDF could not be drawn");
     }
     context.fillStyle = "#fff";
-    context.fillRect(0, 0, input.canvas.width, input.canvas.height);
+    context.fillRect(0, 0, target.width, target.height);
     await page.render({
       canvasContext: context,
-      canvas: input.canvas,
+      canvas: target,
       viewport,
       ...pdfRenderOptions(),
     }).promise;
+    if (input.tone) {
+      keepRawRaster(input.canvas, target);
+      paintTone(input.canvas, input.tone);
+    }
   } finally {
     await pdf.destroy();
   }

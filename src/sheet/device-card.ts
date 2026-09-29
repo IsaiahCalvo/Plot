@@ -3,6 +3,7 @@ import type { PlotSelection } from "../document/notes.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { deviceField, findBlock, isIpDevice, type Device } from "../document/device.ts";
 import { breakpointFor } from "../shell/layout.ts";
+import { drawingNumber } from "../document/sheet.ts";
 import { tileWords } from "./stencil.ts";
 import { armTool, selection as selectionStore } from "../shell/contracts.ts";
 import type { PickItem } from "../document/select.ts";
@@ -39,7 +40,8 @@ function fact(label: string, value: string): string {
 
 export function deviceCardHtml(document: PlotDocument, device: Device): string {
   const block = findBlock(document.stencil, device.blockId);
-  const sheet = device.placement.kind === "placed" ? device.placement.sheetId : "Unplaced";
+  // B01, as the tabs and the title block say it, not the id B1 (critique 5).
+  const sheet = device.placement.kind === "placed" ? drawingNumber(device.placement.sheetId) : "Unplaced";
   const room = deviceField(device, "location");
   const kind = block ? `${tileWords(document, block).name} (${block.name})` : "";
   const sub = [kind, sheet, room].filter(Boolean).join(" · ");

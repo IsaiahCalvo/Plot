@@ -41,7 +41,7 @@ export type EditVerb =
   | { readonly verb: "explode"; readonly items: readonly PickItem[] }
   | { readonly verb: "break"; readonly shapeId: string; readonly point: Point; readonly mode: BreakMode }
   | { readonly verb: "divide"; readonly shapeId: string; readonly count?: number; readonly distanceIn?: number }
-  | { readonly verb: "paste"; readonly clip: Clip; readonly dxIn: number; readonly dyIn: number };
+  | { readonly verb: "paste"; readonly clip: Clip; readonly dxIn: number; readonly dyIn: number; readonly duplicate?: true };
 
 export type EditVerbName = EditVerb["verb"];
 

@@ -15,6 +15,8 @@ const W = 180;
 const H = 120;
 const PAD = 8;
 let on = false;
+/** Whether a minimap box is on the page, so a camera move with it off costs nothing. */
+let shown = false;
 
 function readStored(): void {
   try {
@@ -62,6 +64,7 @@ export function paintMinimap(): void {
   const host = readout?.parentElement ?? null;
   let box = document.querySelector<HTMLElement>("[data-minimap]");
   host?.classList.toggle("has-minimap", on && Boolean(d?.desk.isConnected));
+  shown = on && Boolean(d && host && d.desk.isConnected);
   if (!on || !d || !host || !d.desk.isConnected) {
     box?.remove();
     return;
@@ -144,5 +147,16 @@ export function bindMinimap(): void {
   if (marks.__plotMinimap) return;
   marks.__plotMinimap = true;
   readStored();
-  camera.onChange(() => paintMinimap());
+  // A zoom notch moves the camera several times in one frame; the minimap
+  // follows once a frame, and not at all while it is off (critique 5, finding 3).
+  let queued = false;
+  camera.onChange(() => {
+    if (!on && !shown) return;
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      paintMinimap();
+    });
+  });
 }

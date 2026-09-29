@@ -34,7 +34,7 @@ export function shortcutGroups(): readonly Group[] {
         ["Stop, or step back out of a mode", "Esc"],
       ],
     },
-    { title: "Select and view", rows: [["Select", "V ↵"], ["Pan", "Space drag"], ["Zoom about the pointer", "Ctrl wheel"], ["Fit sheet", "Ctrl 0"], ["Zoom to 100%", "Ctrl 1"], ["Zoom in, out", "Ctrl + −"], ["Find a Device", "Ctrl F"]] },
+    { title: "Select and view", rows: [["Select", "V ↵"], ["Pan", "Space drag"], ["Zoom about the pointer", "Ctrl wheel"], ["Fit sheet", "Ctrl 0"], ["Zoom to 100%", "Ctrl 1"], ["Zoom in, out", "Ctrl + −"], ["Find a Device", "Ctrl F"], ["Next, previous Sheet", "Ctrl PgDn, PgUp"]] },
     {
       title: "Modes",
       rows: [
@@ -46,7 +46,7 @@ export function shortcutGroups(): readonly Group[] {
     },
     { title: "Draw", rows: tools(["line", "wall", "arrow", "polyline", "rectangle", "circle", "polygon", "cloud", "pen", "text", "callout", "dimension", "zone", "opening"]) },
     { title: "Modify", rows: [...tools(["move", "copy", "rotate", "scale", "mirror", "trim", "offset", "fillet", "erase"]), ["Delete", "Del"], ["Undo", "Ctrl Z"], ["Redo", "Ctrl Y"], ["Group, ungroup", "Ctrl G, Ctrl ⇧ G"], ["Select all", "Ctrl A"]] },
-    { title: "Place", rows: [["Block from the Stencil", "/"], ["Notes frame", "N ↵"], ["Marker", `${MARKER_KEY} ↵`]] },
+    { title: "Place", rows: [["Block from the Stencil", "/"], ["Arm the Block on a tile", "↵"], ["Drop it at the cursor", "Arrows, ↵"], ["Notes frame", "N ↵"], ["Marker", `${MARKER_KEY} ↵`]] },
     { title: "Panels", rows: [["Show or hide the panel", "F7"], ["Layers", "F9"], ["Notes", "F10"], ["Schedules", "F11"], ["Snap on or off", "F3"]] },
     { title: "File", rows: [["Save now", "Ctrl S"], ["Issue the set to PDF", "Ctrl P"], ["This sheet", "? or F1"]] },
   ];

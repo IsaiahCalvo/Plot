@@ -28,6 +28,16 @@
   display: none;
 }
 
+/* The Sheet tab strip scrolls sideways with the wheel and shows fades at a
+   cut edge (chrome.css); it never shows a bar, even inside the desk. */
+.sheet-tab-strip {
+  scrollbar-width: none;
+}
+
+.sheet-tab-strip::-webkit-scrollbar {
+  display: none;
+}
+
 /* --- the track --------------------------------------------------------- */
 
 .scroll-rail {

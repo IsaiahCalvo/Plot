@@ -23,6 +23,7 @@ import {
 } from "../document/drawing-geometry.ts";
 import { shapeBox, type Box, type HeadStyle } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
+import { isEditingText } from "./text-edit.ts";
 import {
   EDGE_BAR_PX,
   ENDPOINT_PX,
@@ -308,7 +309,14 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   if (tool === "circle") {
     return pending ? "Set the radius" : "Set the center";
   }
-  if (tool === "rectangle" || tool === "view" || tool === "cloud" || tool === "text") {
+  // A text box opens on one click; while he types, the prompt says so (critique 5).
+  if (tool === "text" && isEditingText()) {
+    return "Type the text · Enter for a new line · Esc or a click away keeps it";
+  }
+  if (tool === "text") {
+    return pending ? "Set the other corner" : "Click where the text goes, or drag its box";
+  }
+  if (tool === "rectangle" || tool === "view" || tool === "cloud") {
     return pending ? "Set the other corner" : "Set the first point";
   }
   if (pending > 0 && (tool === "line" || tool === "wall" || tool === "arrow" || tool === "polyline")) {

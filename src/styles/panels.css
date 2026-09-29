@@ -6,9 +6,21 @@
 /* --- shared controls ---------------------------------------------------- */
 
 /* Two short verbs on one panel row: the Underlay's Replace and Remove. */
+/* Two buttons share the value column and shrink to it: with a scrollbar the
+   column is 7 px narrower than Replace… and Remove, and the panel used to
+   scroll sideways in Title block mode (critique 5, finding 11). */
 .pp-inline-actions {
   display: flex;
   gap: var(--sp-1);
+  min-width: 0;
+}
+
+.pp-inline-actions > .pp-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* --- right panel property grid ------------------------------------------ */
@@ -553,6 +565,20 @@ span.cat-fold {
   text-overflow: ellipsis;
 }
 
+/* In the side-by-side flow the IP badge sits on its tile's corner, so the
+   heading keeps the column's whole width: "Cameras", not "Camer…" (critique 5). */
+[data-stencil] .cat-flow .cat {
+  position: relative;
+}
+
+[data-stencil] .cat-flow .cat-head .ip-badge {
+  position: absolute;
+  top: calc(var(--h-control) + var(--sp-1));
+  right: var(--sp-1);
+  z-index: 1;
+  pointer-events: none;
+}
+
 [data-stencil] .cat-flow .tiles {
   display: block;
   padding: 0;
@@ -835,6 +861,43 @@ span.cat-fold {
   padding: 0 0 0 var(--sp-05);
 }
 
+/* The card measures itself: at 1024 with a panel open it is about 430 wide,
+   too narrow for every header button. */
+.schedule-card {
+  container: sc-card / inline-size;
+}
+
+.sc-menu-narrow {
+  display: none;
+}
+
+@container sc-card (max-width: 700px) {
+  .sc-actions [data-open-find],
+  .sc-actions [data-schedule-wide],
+  .sc-actions .sc-place,
+  .sc-actions [data-import-pick] {
+    display: none;
+  }
+
+  .sc-menu .sc-menu-narrow {
+    display: flex;
+  }
+
+  .sc-title {
+    overflow: hidden;
+  }
+
+  .sc-title > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sc-title > .sc-count {
+    flex: none;
+  }
+}
+
 .sc-title {
   display: flex;
   align-items: center;
@@ -893,7 +956,8 @@ span.cat-fold {
   position: absolute;
   top: calc(100% + 5px);
   right: 0;
-  z-index: 2;
+  /* Over the grid's sticky header (jspreadsheet stacks it at 20 to 40). */
+  z-index: 50;
   display: flex;
   flex-direction: column;
   gap: var(--sp-05);

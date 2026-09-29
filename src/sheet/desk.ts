@@ -22,7 +22,7 @@ import {
 import { bindScrollbars, type ScrollbarHandle } from "./scrollbars.ts";
 import { createWheelRegimeLock, wheelIntent } from "./wheel.ts";
 import { CHROME_SURFACES } from "../shell/layout.ts";
-import { markSlotDirty, slot } from "../shell/paint-slots.ts";
+import { markSlotDirty, onSlotPatched, slot } from "../shell/paint-slots.ts";
 import {
   camera as cameraStore,
   cameraApi,
@@ -78,6 +78,7 @@ import { titleBlockCameraPolicy } from "./title-block-camera.ts";
 import { titleBlockDimHtml, viewportEdgeHtml } from "./edit-mode.ts";
 import { UNDERLAY_FADED_MATRIX } from "../document/underlay-display.ts";
 import { layoutDeviceTags } from "./device-tags.ts";
+import { refreshUnderlayDetail } from "./underlay-detail.ts";
 import { paperTagsFor } from "../document/print-devices.ts";
 import { reattachTextEditor } from "./text-edit.ts";
 import { createDoubleTapTracker, DOUBLE_TAP_TOUCH_SLOP_PX } from "./double-tap.ts";
@@ -156,6 +157,17 @@ export function rememberViewportCam(sheetId: string, cam: ViewportCam): void {
  * sheet camera times the plan camera. Handles, pills and hairline floors are
  * screen sizes, so they are built against this, not the sheet zoom alone.
  */
+function setDeskVar(el: HTMLElement, name: string, value: string): void {
+  if (el.style.getPropertyValue(name) !== value) {
+    el.style.setProperty(name, value);
+  }
+}
+
+/** How long a wheel or pinch zoom rests before the screen-size layers are rebuilt. */
+const ZOOM_SETTLE_MS = 140;
+/** How long the camera rests before a zoomed-in PDF plan is drawn sharp again. */
+const SHARPEN_MS = 180;
+
 export function layerZoomFor(sheetId: string): number {
   return cameraFor(sheetId).zoom * viewportCamFor(sheetId).zoom;
 }
@@ -581,13 +593,68 @@ export function bindDesk(input: {
     });
   };
 
+  /**
+   * A wheel or pinch zoom is a gesture: each notch only rescales the paper (or
+   * the plan) with a transform, and the screen-size layers (glyph floors, tags,
+   * handles, hairlines) are rebuilt once, when the gesture has rested. Writing
+   * `--desk-zoom` restyled every Device on every notch: 100 to 200 ms a notch on
+   * a 500-Device Sheet (critique 5, finding 3), now a few ms.
+   */
+  let gesture = false;
+  let settleTimer = 0;
+  let pendingZoom: { desk?: number; plan?: number } = {};
+  const commitZoomVars = (): void => {
+    window.clearTimeout(settleTimer);
+    settleTimer = 0;
+    const next = pendingZoom;
+    pendingZoom = {};
+    if (!desk.isConnected) return;
+    if (next.desk !== undefined) setDeskVar(desk, "--desk-zoom", String(next.desk));
+    if (next.plan !== undefined && worldEl) setDeskVar(worldEl, "--plan-zoom", String(next.plan));
+    refreshZoomLayers();
+    sharpenSoon();
+  };
+  /** Once the camera rests, the PDF plan on screen is drawn again at the zoom it needs (underlay-detail.ts). */
+  let sharpenTimer = 0;
+  const sharpenSoon = (): void => {
+    window.clearTimeout(sharpenTimer);
+    sharpenTimer = window.setTimeout(() => {
+      if (desk.isConnected) refreshUnderlayDetail(desk, live.sheet.viewport.underlay);
+    }, SHARPEN_MS);
+  };
+  const zoomVars = (next: { desk?: number; plan?: number }): void => {
+    const same =
+      (next.desk === undefined || desk.style.getPropertyValue("--desk-zoom") === String(next.desk)) &&
+      (next.plan === undefined || worldEl?.style.getPropertyValue("--plan-zoom") === String(next.plan));
+    if (same && pendingZoom.desk === undefined && pendingZoom.plan === undefined) {
+      // Nothing changes size on screen (a pan, a re-applied camera).
+      return;
+    }
+    pendingZoom = { ...pendingZoom, ...next };
+    if (!gesture) {
+      commitZoomVars();
+      return;
+    }
+    window.clearTimeout(settleTimer);
+    settleTimer = window.setTimeout(commitZoomVars, ZOOM_SETTLE_MS);
+  };
+  /** Run a wheel or pinch step as part of a gesture. */
+  const asGesture = (step: () => void): void => {
+    gesture = true;
+    try {
+      step();
+    } finally {
+      gesture = false;
+    }
+  };
+
   const applyViewportWorld = (): void => {
     rememberViewportCam(sheet.id, vpCam);
     if (worldEl) {
       worldEl.style.transform = viewportWorldTransform(vpCam);
-      worldEl.style.setProperty("--plan-zoom", String(vpCam.zoom));
     }
-    refreshZoomLayers();
+    zoomVars({ plan: vpCam.zoom });
+    sharpenSoon();
   };
 
   /** The middle of the part of the desk he can see, in desk pixels. */
@@ -647,13 +714,14 @@ export function bindDesk(input: {
 
   /** §7.3 — the graphite margin is part of the scrollable content. */
   const sizePaper = (zoom: number): void => {
-    desk.style.setProperty("--desk-overscroll", `${overscrollMargin(desk.clientHeight, desk.clientHeight)}px`);
-    desk.style.setProperty("--desk-overscroll-x", `${overscrollMargin(desk.clientWidth, desk.clientWidth)}px`);
+    // Only on a change: a custom property written on the desk, even to the
+    // same value, restyled every Device under it on every zoom notch.
+    setDeskVar(desk, "--desk-overscroll", `${overscrollMargin(desk.clientHeight, desk.clientHeight)}px`);
+    setDeskVar(desk, "--desk-overscroll-x", `${overscrollMargin(desk.clientWidth, desk.clientWidth)}px`);
     paper.style.transform = `scale(${zoom})`;
     paperSlot.style.width = `${sheet.template.paper.widthIn * PX_PER_IN * zoom}px`;
     paperSlot.style.height = `${sheet.template.paper.heightIn * PX_PER_IN * zoom}px`;
-    desk.style.setProperty("--desk-zoom", String(zoom));
-    refreshZoomLayers();
+    zoomVars({ desk: zoom });
   };
 
   const applyCamera = (): void => {
@@ -962,6 +1030,7 @@ export function bindDesk(input: {
       camera = { ...camera, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop, fitted: camera.fitted === true && !moved };
       rememberCamera(sheet.id, camera);
       publish();
+      sharpenSoon();
     });
   };
 
@@ -1088,7 +1157,7 @@ export function bindDesk(input: {
       if (input.focus === "viewport") {
         event.preventDefault();
         if (intent.kind === "zoom") {
-          zoomPlanAbout(vpCam.zoom * intent.factor, event);
+          asGesture(() => zoomPlanAbout(vpCam.zoom * intent.factor, event));
           return;
         }
         const perIn = PX_PER_IN * camera.zoom;
@@ -1104,7 +1173,7 @@ export function bindDesk(input: {
         return;
       }
       event.preventDefault();
-      zoomAbout(camera.zoom * intent.factor, event);
+      asGesture(() => zoomAbout(camera.zoom * intent.factor, event));
     },
     { passive: false },
   );
@@ -1134,7 +1203,8 @@ export function bindDesk(input: {
     }
     event.preventDefault();
     const centre = pinchCentre(pinch);
-    zoomAbout((pinchGap(pinch) / pinchStart.gap) * pinchStart.zoom, { clientX: centre.x, clientY: centre.y });
+    const pinchZoom = (pinchGap(pinch) / pinchStart.gap) * pinchStart.zoom;
+    asGesture(() => zoomAbout(pinchZoom, { clientX: centre.x, clientY: centre.y }));
     // Two fingers that travel together pan with the zoom.
     const dx = centre.x - pinchStart.centre.x;
     const dy = centre.y - pinchStart.centre.y;
@@ -1142,7 +1212,7 @@ export function bindDesk(input: {
     if (input.focus === "viewport") {
       const perIn = PX_PER_IN * camera.zoom;
       vpCam = panViewport(vpCam, dx / perIn, dy / perIn);
-      applyViewportWorld();
+      asGesture(applyViewportWorld);
       publish();
     } else {
       desk.scrollLeft -= dx;
@@ -1822,12 +1892,15 @@ export function bindDesk(input: {
   input.root.querySelector<HTMLButtonElement>("[data-ungroup-pick]")?.addEventListener("click", () => {
     input.onUngroup?.();
   });
-  bindLayersPanel({
+  const layersInput = {
     root: input.root,
-    onHide: (layerId, hidden) => input.onLayerHide?.(layerId, hidden),
-    onLock: (layerId, locked) => input.onLayerLock?.(layerId, locked),
-    onRename: (layerId, name) => input.onLayerRename?.(layerId, name),
-  });
+    onHide: (layerId: string, hidden: boolean) => input.onLayerHide?.(layerId, hidden),
+    onLock: (layerId: string, locked: boolean) => input.onLayerLock?.(layerId, locked),
+    onRename: (layerId: string, name: string) => input.onLayerRename?.(layerId, name),
+  };
+  bindLayersPanel(layersInput);
+  // The Layers list is a paint slot; a patch that swaps it binds its rows again.
+  onSlotPatched("layers-list", (root) => bindLayersPanel({ ...layersInput, root }));
 
   desk.focus({ preventScroll: true });
 }

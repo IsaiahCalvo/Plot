@@ -122,6 +122,14 @@ function paintWarning(root: ParentNode, warning: string | null): void {
   }
 }
 
+function setText(node: HTMLElement, text: string): void {
+  if (node.textContent !== text) node.textContent = text;
+}
+
+function setHidden(node: HTMLElement, hidden: boolean): void {
+  if (node.hidden !== hidden) node.hidden = hidden;
+}
+
 /**
  * The readout is repainted by `main.ts` on every action, but the pointer moves
  * hundreds of times between those paints, so W2's `statusFacts` changes are
@@ -131,23 +139,25 @@ export function refreshStatusStrip(root: ParentNode = document): void {
   const facts = statusFacts.get();
   const mode = deskFocus.get();
   const modeNode = root.querySelector<HTMLElement>("[data-status-mode]");
+  // Written only when they change: an unchanged write is still a DOM mutation
+  // every observer on the page wakes for.
   if (modeNode) {
-    modeNode.textContent = MODE_WORD[mode];
-    modeNode.hidden = mode === "sheet";
+    setText(modeNode, MODE_WORD[mode]);
+    setHidden(modeNode, mode === "sheet");
   }
   const pick = root.querySelector<HTMLElement>("[data-status-pick]");
   if (pick) {
-    pick.textContent = facts.pickNote ?? "";
-    pick.hidden = !facts.pickNote;
+    setText(pick, facts.pickNote ?? "");
+    setHidden(pick, !facts.pickNote);
   }
   const cursor = root.querySelector<HTMLElement>("[data-status-cursor]");
   if (cursor) {
-    cursor.textContent = cursorReadout(facts.cursor, facts.scaleLabel);
-    cursor.hidden = !facts.cursor;
+    setText(cursor, cursorReadout(facts.cursor, facts.scaleLabel));
+    setHidden(cursor, !facts.cursor);
   }
   if (facts.scaleLabel !== "None") {
     root.querySelectorAll<HTMLElement>("[data-scale-word]").forEach((node) => {
-      node.textContent = facts.scaleLabel;
+      setText(node, facts.scaleLabel);
     });
   }
   paintWarning(root, facts.warning);

@@ -79,6 +79,17 @@ function findMarkers(root: Node): Map<string, Markers> {
   return found;
 }
 
+/**
+ * A slot whose contents carry their own listeners (a left panel list) names a
+ * binder here. After a patch swaps it, the binder runs on the slot's parent
+ * element, which holds only that slot, so nothing is bound twice.
+ */
+const binders = new Map<string, (root: HTMLElement) => void>();
+
+export function onSlotPatched(name: string, bind: (root: HTMLElement) => void): void {
+  binders.set(name, bind);
+}
+
 /** Swap the named slots' contents under `root`. False when a slot is missing, so the caller paints in full. */
 export function patchSlots(root: HTMLElement, html: ReadonlyMap<string, string>, names: readonly string[]): boolean {
   if (names.length === 0) {
@@ -100,6 +111,10 @@ export function patchSlots(root: HTMLElement, html: ReadonlyMap<string, string>,
     const range = root.ownerDocument.createRange();
     range.selectNode(start);
     parent.insertBefore(range.createContextualFragment(html.get(name) ?? ""), end);
+    const bind = binders.get(name);
+    if (bind && parent instanceof HTMLElement) {
+      bind(parent);
+    }
   }
   return true;
 }

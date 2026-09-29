@@ -102,7 +102,7 @@ export function duplicateSelection(): void {
     return;
   }
   const copy = clipOf(picksOn(d.sheet, d.document.devices, items));
-  sendVerb({ verb: "paste", clip: copy, dxIn: stepIn(d), dyIn: stepIn(d) }, "Duplicated", false);
+  sendVerb({ verb: "paste", clip: copy, dxIn: stepIn(d), dyIn: stepIn(d), duplicate: true }, "Duplicated", false);
 }
 
 /** Zoom so the pick fills most of the desk, centred. Uses the drawn marks on screen. */

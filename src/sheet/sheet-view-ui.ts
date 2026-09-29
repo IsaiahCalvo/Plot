@@ -64,6 +64,7 @@ export async function paintSheetViewCrops(root: ParentNode, sheet: Sheet): Promi
         canvas: graphic,
         widthPx: Math.max(1, Math.round(underlay.placement.widthIn * PX_PER_IN)),
         heightPx: Math.max(1, Math.round(underlay.placement.heightIn * PX_PER_IN)),
+        tone: "faded",
       });
     }
   }

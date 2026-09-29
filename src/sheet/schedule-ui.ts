@@ -80,6 +80,17 @@ function scheduleHeadHtml(input: {
   ]
     .map((item) => `<button type="button" class="sc-menu-item" role="menuitem" ${item.attr}>${escapeAttr(item.label)}</button>`)
     .join("");
+  // A narrow card (1024 wide with a panel open) folds Find, Full width, Put on
+  // sheet and Import into "…" and keeps Export and close in view (critique 5,
+  // finding 10). These rows show only then (panels.css) and click the real button.
+  const folded = [
+    { forward: ".schedule-card [data-open-find]", label: "Find…" },
+    { forward: ".schedule-card [data-schedule-wide]", label: "Full width" },
+    { forward: `.schedule-card .sc-place`, label: place.label },
+    { forward: ".schedule-card [data-import-pick]", label: "Import .xlsx…" },
+  ]
+    .map((item) => `<button type="button" class="sc-menu-item sc-menu-narrow" role="menuitem" data-forward="${escapeAttr(item.forward)}">${escapeAttr(item.label)}</button>`)
+    .join("");
   return `
       <header class="sc-head">
         <h2 class="sc-title" id="schedule-card-title">${TABLE_SVG}<span>${escapeAttr(input.title)}</span><span class="sc-count num">${input.count} row${input.count === 1 ? "" : "s"}</span></h2>
@@ -92,7 +103,7 @@ function scheduleHeadHtml(input: {
           <button type="button" class="p-btn is-primary" data-export-schedule-xlsx title="Save this schedule as an Excel file">${DOWN_SVG}Export .xlsx</button>
           <details class="sc-more">
             <summary class="p-btn is-icon" aria-label="More schedule actions" title="More">${MORE_SVG}</summary>
-            <div class="sc-menu" role="menu">${more}</div>
+            <div class="sc-menu" role="menu">${folded}${more}</div>
           </details>
           <span class="sc-sep" aria-hidden="true"></span>
           <button type="button" class="p-btn is-icon" data-close-schedule aria-label="Close the schedule" title="Close (Esc)">${CLOSE_SVG}</button>
@@ -106,11 +117,11 @@ function scheduleHeadHtml(input: {
  * table card over the canvas. W1's frame mounts this in the left panel.
  */
 export function renderSchedulesListHtml(input: { document: PlotDocument; open: OpenScheduleKind | null }): string {
-  const count = (kind: ScheduleKind): number => scheduleRowsOf(input.document, kind).length;
+  const subs = cardSubs(input.document);
   const cards: readonly { kind: OpenScheduleKind; title: string; sub: string }[] = [
-    { kind: "camera", title: "Camera Schedule", sub: plural(count("camera"), "camera") },
-    { kind: "door", title: "Door Schedule", sub: doorCount(input.document) },
-    { kind: "patching", title: "Patching Schedule", sub: plural(patchingRowsOf(input.document).length, "IP Device") },
+    { kind: "camera", title: "Camera Schedule", sub: subs.camera },
+    { kind: "door", title: "Door Schedule", sub: subs.door },
+    { kind: "patching", title: "Patching Schedule", sub: subs.patching },
   ];
   return `
     <div class="sc-list" data-schedule-list>
@@ -124,6 +135,65 @@ export function renderSchedulesListHtml(input: { document: PlotDocument; open: O
         )
         .join("")}
     </div>`;
+}
+
+/**
+ * The card counts read every Device; on a 500-Device job that is 30 ms a paint.
+ * They depend only on the Devices, the Stencil, the Sheets and the Layers, so
+ * a paint that changed none of them (a pick, a pan) reuses the last answer.
+ */
+let subsCache: { key: readonly unknown[]; subs: CardSubs } | null = null;
+
+type CardSubs = { camera: string; door: string; patching: string };
+
+function subsKey(document: PlotDocument): readonly unknown[] {
+  return [document.devices, document.stencil, document.sections, document.layers];
+}
+
+function countSubs(document: PlotDocument): CardSubs {
+  const subs = {
+    camera: plural(scheduleRowsOf(document, "camera").length, "camera"),
+    door: doorCount(document),
+    patching: plural(patchingRowsOf(document).length, "IP Device"),
+  };
+  subsCache = { key: subsKey(document), subs };
+  return subs;
+}
+
+let subsWaiting: PlotDocument | null = null;
+
+/**
+ * After an edit the counts are worked out a moment later, off the edit's own
+ * frame, and written into the cards in place: an undo of a 500-Device move
+ * no longer waits on the Door Schedule's grouping.
+ */
+function countSoon(document: PlotDocument): void {
+  const idle = subsWaiting === null;
+  subsWaiting = document;
+  if (!idle) return;
+  window.setTimeout(() => {
+    const next = subsWaiting;
+    subsWaiting = null;
+    if (!next) return;
+    const subs = countSubs(next);
+    for (const kind of ["camera", "door", "patching"] as const) {
+      const node = globalThis.document.querySelector(`[data-open-schedule="${kind}"] .sc-card-sub`);
+      if (node && node.textContent !== subs[kind]) node.textContent = subs[kind];
+    }
+  }, 120);
+}
+
+function cardSubs(document: PlotDocument): CardSubs {
+  const key = subsKey(document);
+  if (subsCache && subsCache.key.every((part, index) => part === key[index])) {
+    return subsCache.subs;
+  }
+  // The first paint, and anything without a window (tests), counts now.
+  if (!subsCache || typeof window === "undefined") {
+    return countSubs(document);
+  }
+  countSoon(document);
+  return subsCache.subs;
 }
 
 /** "2 doors", and the reader or contact on no door after it, so the card never counts hardware as doors. */
@@ -156,7 +226,7 @@ export function renderScheduleNavHtml(input: { scheduleView: OpenScheduleKind | 
  * still reads right before the grid mounts and in the node tests.
  */
 function gridSlotHtml(input: { kind: OpenScheduleKind; empty: string; rows: number }): string {
-  const doors = input.kind === "door" ? " A Door Block, or readers, contacts and REX within 3 ft of each other or of a drawn door, make one door." : "";
+  const doors = input.kind === "door" ? " A Door Block, readers, contacts and REX within 3 ft of each other or of a drawn door, or a lone reader and contact within 6 ft (a pair of doors), make one door." : "";
   const hint = `<p class="sc-grid-hint" data-schedule-hint>Arrows, Tab and Enter move. Type to replace, F2 to edit. Paste a block from Excel. Click a header arrow to sort. Pick a row to find its Device on the plan.${doors}</p>`;
   return `
       <div class="schedule-table-wrap sc-wrap" data-schedule-grid-wrap>
