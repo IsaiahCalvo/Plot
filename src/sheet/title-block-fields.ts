@@ -1,3 +1,4 @@
+import { FIT_SPECS, fittedFontCss, type FitField } from "../document/title-block-fit.ts";
 import { cameraApi, deskFocus, statusFacts } from "../shell/contracts.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { STRIP_FIELD_ORDER, fieldSpec, parseRevisionFieldName } from "./title-block-layout.ts";
@@ -264,8 +265,21 @@ function stepField(from: HTMLElement, direction: 1 | -1): void {
     return;
   }
   next.focus({ preventScroll: true });
-  placeCaret(next, null);
+  // Critique 4, finding 8: Tab into a filled field selects its words, as in
+  // every form and in Excel, so typing replaces them. A click keeps a caret.
+  selectContents(next);
   reveal(next);
+}
+
+function selectContents(el: HTMLElement): void {
+  const selection = window.getSelection();
+  if (!selection || !el.isContentEditable) {
+    return;
+  }
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  selection.removeAllRanges();
+  selection.addRange(range);
 }
 
 function onPointerDown(event: PointerEvent): void {
@@ -418,7 +432,17 @@ function onFieldInput(event: Event): void {
     syncing = false;
   }
   fillRevisionRow(el);
+  refit(el);
   reportOverflow(stripElement());
+}
+
+/** Shrink to fit as he types, the size the PDF will print (critique 4, finding 3). */
+function refit(el: HTMLElement): void {
+  const name = el.dataset.field ?? "";
+  if (!(name in FIT_SPECS)) {
+    return;
+  }
+  el.style.fontSize = fittedFontCss(name as FitField, fieldText(el)).replace("font-size:", "");
 }
 
 /** Write one field on the paper and carry it to the model, as typing would. */

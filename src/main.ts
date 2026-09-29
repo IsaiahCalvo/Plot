@@ -109,6 +109,7 @@ import { prepareUnderlay } from "./sheet/page-picker.ts";
 import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
+import { showTitleField } from "./sheet/print-ui.ts";
 import { bindEditKeys } from "./sheet/edit-keys.ts";
 import { bindCanvasMenu } from "./sheet/context-menu-bind.ts";
 import { bindMinimap } from "./sheet/minimap.ts";
@@ -4273,6 +4274,16 @@ function provideSlots(): void {
   });
   armTool.provide((tool) => {
     armDeskTool(tool);
+  });
+  showTitleField.provide((sheetId, field) => {
+    openSheet(sheetId);
+    state.focus = "titleBlock";
+    render();
+    window.requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`.title-strip [data-field="${CSS.escape(field)}"]`);
+      el?.focus({ preventScroll: true });
+      if (el?.isContentEditable) window.getSelection()?.selectAllChildren(el);
+    });
   });
   setDeskFocus.provide((focus) => {
     state.focus = focus;

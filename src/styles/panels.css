@@ -1757,6 +1757,55 @@ span.cat-fold {
   box-shadow: var(--focus-ring);
 }
 
+/* Critique 4, finding 3: a title block field that still will not fit, named
+   before he issues, with a way straight to it. */
+.print-warn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: var(--sp-2) 0;
+  padding: var(--sp-2);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--warn) 9%, var(--surface, #fff));
+  color: var(--warn);
+}
+
+.print-warn ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.print-warn li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.print-warn .p-group {
+  color: var(--warn);
+}
+
+.print-warn .p-link {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.print-warn .p-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .print-style {
   display: flex;
   flex-direction: column;
