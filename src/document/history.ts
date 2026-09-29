@@ -25,6 +25,16 @@ export const HISTORY_LIMIT = 50;
 export type Checkpoint = {
   label: string;
   document: PlotDocument;
+  /** When the step was taken, in ms since the epoch. The History panel shows it. */
+  at?: number;
+};
+
+/** One row of the History panel: a step he can go back to, or forward to. */
+export type HistoryEntry = {
+  readonly label: string;
+  readonly at: number | null;
+  /** Steps from now: 0 is the current state, negative is undone-to, positive is redo. */
+  readonly offset: number;
 };
 
 export type HistoryDepth = { past: number; future: number };
@@ -43,6 +53,11 @@ export type PlotHistory = {
   /** The label of the step `redo()` would put back, for the tooltip. */
   redoLabel(): string | null;
   depth(): HistoryDepth;
+  /**
+   * Every step, oldest first: the opening state, each undoable step, then the
+   * steps he undid (still redoable). The current one has offset 0.
+   */
+  timeline(): HistoryEntry[];
   /** Fires whenever `canUndo`, `canRedo` or either label changes. */
   onChange(listener: () => void): () => void;
 };
@@ -61,7 +76,7 @@ export function createHistory(options: { limit?: number } = {}): PlotHistory {
 
   return {
     reset(document) {
-      past = document ? [{ label: "Open", document }] : [];
+      past = document ? [{ label: "Open", document, at: Date.now() }] : [];
       future = [];
       announce();
     },
@@ -71,7 +86,7 @@ export function createHistory(options: { limit?: number } = {}): PlotHistory {
         return;
       }
       future = [];
-      past.push({ label, document });
+      past.push({ label, document, at: Date.now() });
       // The stack holds `limit` undoable steps plus the state they rewind to,
       // so the floor walks forward once he is past the cap.
       while (past.length > limit + 1) {
@@ -118,6 +133,12 @@ export function createHistory(options: { limit?: number } = {}): PlotHistory {
 
     depth() {
       return { past: Math.max(0, past.length - 1), future: future.length };
+    },
+
+    timeline() {
+      const done = past.map((step, index) => ({ label: step.label, at: step.at ?? null, offset: index - (past.length - 1) }));
+      const undone = future.map((step, index) => ({ label: step.label, at: step.at ?? null, offset: index + 1 }));
+      return [...done, ...undone];
     },
 
     onChange(listener) {
@@ -197,6 +218,8 @@ const LABELS: Record<string, string | null> = {
   useProjectSymbolSize: "Use Project symbol size",
   renameLayer: "Rename Layer",
   createSheet: "Add Sheet",
+  deleteSheet: "Delete Sheet",
+  moveSheet: "Move Sheet",
   duplicateSheet: "Duplicate Sheet",
   setSheetBuildingFloor: "Change building floor",
   resizeSheetByRatio: "Resize everything by ratio",

@@ -5,6 +5,7 @@ import { validatePlotName } from "./names.ts";
 import { applyDimensionAction, type DimensionAction } from "./dimension-actions.ts";
 import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
 import { renumberDevicesOn, type RenumberAction } from "./renumber.ts";
+import { applySheetAction, type SheetAction } from "./sheet-actions.ts";
 import { carryUnderlayScale } from "./underlay-carry.ts";
 import { relinkDimensions } from "./dimension-links.ts";
 import {
@@ -482,7 +483,8 @@ export type PlotAction =
   | { readonly type: "issueSet"; readonly scope?: PrintScope }
   | DimensionAction
   | LayerAction
-  | RenumberAction;
+  | RenumberAction
+  | SheetAction;
 
 export class PlotDocumentError extends Error {
   readonly name = "PlotDocumentError";
@@ -2062,6 +2064,11 @@ function applyActionCore(input: {
       const changed = wrapSelectError(() => applyLayerAction(document, action));
       const next = { ...document, ...changed } as PlotDocument;
       return changed.devices || changed.sections ? withDevices(next, next.devices, input.now) : { ...next, project: { ...next.project, updatedAt: nowIso(input.now) } };
+    }
+    case "deleteSheet":
+    case "moveSheet": {
+      const changed = wrapDeviceError(() => applySheetAction(document, action));
+      return changed === document ? document : withDevices(changed, changed.devices, input.now);
     }
     case "renumberDevices":
       return withDevices(
