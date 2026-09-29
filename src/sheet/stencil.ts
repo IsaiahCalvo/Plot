@@ -206,44 +206,7 @@ export function renderDeleteDialogHtml(input: {
     </div>`;
 }
 
-export function renderDeviceLayerHtml(input: {
-  document: PlotDocument;
-  sheetId: string;
-  selectedDeviceId: string | null;
-  pxPerIn: number;
-  zoom?: number;
-}): string {
-  const sheet = allSheets(input.document).find((item) => item.id === input.sheetId);
-  const selected = new Set([
-    ...selectedDeviceIds(input.document.selection),
-    ...(input.selectedDeviceId ? [input.selectedDeviceId] : []),
-  ]);
-  const marks = input.document.devices
-    .filter((device): device is Device & { placement: Extract<Device["placement"], { kind: "placed" }> } => {
-      return device.placement.kind === "placed" && device.placement.sheetId === input.sheetId;
-    })
-    .filter((device) => !sheet || !isLayerHidden(sheet.layerStates, device.layerId))
-    .map((device) => {
-      const block = input.document.stencil.blocks.find((item) => item.id === device.blockId);
-      // The glyph's paper size; draw.css holds it at 11 screen px at any zoom
-      // (--desk-zoom, --plan-zoom), so a Device never shrinks to a speck.
-      const width = device.placement.widthIn * input.pxPerIn;
-      const height = device.placement.heightIn * input.pxPerIn;
-      const left = device.placement.xIn * input.pxPerIn;
-      const top = device.placement.yIn * input.pxPerIn;
-      const chosen = selected.has(device.id);
-      return `
-        <button type="button" class="device-mark ${chosen ? "is-selected" : ""}" data-device-id="${escapeAttr(device.id)}" data-block-id="${escapeAttr(device.blockId)}" data-width-in="${device.placement.widthIn}" data-height-in="${device.placement.heightIn}" style="left:${left}px;top:${top}px;--w:${width}px;--h:${height}px">
-
-          ${block ? figureSvg(block.figure) : ""}
-          <span class="device-label">${escapeAttr(device.name)}</span>
-        </button>`;
-    })
-    .join("");
-  // Over a Colour Underlay each Device sits on a white plate (print-devices.ts).
-  const cased = sheet && planNeedsCasing(sheet) ? ` is-cased" style="--plate-pad:${DEVICE_PLATE_PAD_IN * input.pxPerIn}px` : "";
-  return `<div class="device-layer${cased}" data-device-layer>${marks}</div>`;
-}
+export { renderDeviceLayerHtml } from "./device-layer.ts";
 
 export function renderDeviceGhostHtml(block: Block, name = block.name): string {
   return `

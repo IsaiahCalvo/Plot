@@ -85,23 +85,31 @@ function show(event: MouseEvent): void {
   const pick = fresh ? [hit] : picked;
   const device = hit?.kind === "device" ? hit.id : null;
   // A pick changes the rows, so build them once the pick above has landed.
-  queueMicrotask(() => {
-    rows = rowsFor(at, device, pick);
-    const menu = document.createElement("div");
-    menu.className = "canvas-menu";
-    menu.setAttribute("role", "menu");
-    menu.dataset.canvasMenu = "";
-    menu.innerHTML = rowsHtml(rows);
-    document.body.append(menu);
-    open = menu;
-    place(menu, event.clientX + 2, event.clientY);
-    menu.querySelector<HTMLElement>(".menu-item:not(:disabled)")?.focus({ preventScroll: true });
-    // Opened by the mouse: no highlight on the first row until a key is used.
-    if (event.button === 2) {
-      menu.classList.add("by-pointer");
-      menu.addEventListener("keydown", () => menu.classList.remove("by-pointer"), { once: true });
-    }
-  });
+  queueMicrotask(() => openMenuAt(event.clientX + 2, event.clientY, rowsFor(at, device, pick), event.button === 2));
+}
+
+/**
+ * The canvas menu with these rows at a client point. A Schedule row's
+ * right-click opens this one too, so the card shows one menu in Plot's dress,
+ * never the grid's own under it (critique 5, finding 7).
+ */
+export function openMenuAt(x: number, y: number, list: Row[], byPointer: boolean): void {
+  close();
+  rows = list;
+  const menu = document.createElement("div");
+  menu.className = "canvas-menu";
+  menu.setAttribute("role", "menu");
+  menu.dataset.canvasMenu = "";
+  menu.innerHTML = rowsHtml(rows);
+  document.body.append(menu);
+  open = menu;
+  place(menu, x, y);
+  menu.querySelector<HTMLElement>(".menu-item:not(:disabled)")?.focus({ preventScroll: true });
+  // Opened by the mouse: no highlight on the first row until a key is used.
+  if (byPointer) {
+    menu.classList.add("by-pointer");
+    menu.addEventListener("keydown", () => menu.classList.remove("by-pointer"), { once: true });
+  }
 }
 
 function onContextMenu(event: MouseEvent): void {

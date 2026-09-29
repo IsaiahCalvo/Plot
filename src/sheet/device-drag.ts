@@ -43,8 +43,39 @@ export function bindDeviceDrag(input: {
 }): () => void {
   let press: { pointerId: number; x: number; y: number; ids: string[]; live: boolean } | null = null;
 
-  const marks = (ids: readonly string[]): HTMLElement[] =>
-    ids.flatMap((id) => [...document.querySelectorAll<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(id)}"]`)]);
+  /**
+   * The held marks ride in one wrapper and only the wrapper moves: one
+   * transform a frame instead of one per Device. Moving 500 marks one by one
+   * restyled 2,300 elements a frame, 60 ms (critique 5, finding 3). The marks
+   * go back where they were, in their order, when the drag ends.
+   */
+  let held: { ids: readonly string[]; layer: HTMLElement; wrap: HTMLElement; order: Element[] } | null = null;
+  const lift = (ids: readonly string[]): HTMLElement | null => {
+    if (held?.ids === ids && held.wrap.isConnected) {
+      return held.wrap;
+    }
+    drop();
+    const layer = document.querySelector<HTMLElement>("[data-device-layer]");
+    if (!layer) return null;
+    const wanted = new Set(ids);
+    const order = [...layer.children];
+    const wrap = document.createElement("div");
+    wrap.className = "device-drag-layer";
+    wrap.append(...order.filter((mark) => mark instanceof HTMLElement && wanted.has(mark.dataset.deviceId ?? "")));
+    layer.append(wrap);
+    held = { ids, layer, wrap, order };
+    return wrap;
+  };
+  const drop = (): void => {
+    if (!held) return;
+    const { layer, wrap, order } = held;
+    held = null;
+    wrap.remove();
+    if (layer.isConnected) {
+      // Back in paint order: a Device drawn under another stays under it.
+      layer.append(...order.filter((mark) => mark.parentElement === wrap || mark.parentElement === layer));
+    }
+  };
 
   const offsetIn = (event: PointerEvent): { dxIn: number; dyIn: number } => {
     const scale = PX_PER_IN * Math.max(input.zoom(), 0.01);
@@ -61,9 +92,13 @@ export function bindDeviceDrag(input: {
 
   const paint = (dxIn: number, dyIn: number): void => {
     markSlotDirty("devices");
-    for (const mark of marks(press?.ids ?? [])) {
-      mark.style.transform = dxIn || dyIn ? `translate(${dxIn * PX_PER_IN}px, ${dyIn * PX_PER_IN}px)` : "";
-      mark.classList.toggle("is-dragging", Boolean(dxIn || dyIn));
+    const moving = Boolean(dxIn || dyIn);
+    const transform = moving ? `translate(${dxIn * PX_PER_IN}px, ${dyIn * PX_PER_IN}px)` : "";
+    if (moving) {
+      const wrap = lift(press?.ids ?? []);
+      if (wrap) wrap.style.transform = transform;
+    } else {
+      drop();
     }
     // The selection frame and its handles ride with the Devices (critique 3,
     // finding 3), so they never sit at the old spot while he drags.
@@ -105,6 +140,8 @@ export function bindDeviceDrag(input: {
     if (event.pointerType === "touch") {
       touchMoveIds = [];
     }
+    // The marks go home before the write, so the paint that follows finds them.
+    drop();
     // The click that follows a drag would pick again; the release already did.
     window.addEventListener("click", swallowClick, { capture: true, once: true });
     window.setTimeout(() => window.removeEventListener("click", swallowClick, { capture: true }), 60);

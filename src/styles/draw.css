@@ -38,8 +38,9 @@
   margin-left: calc(max(var(--w, 24px), var(--floor)) / -2);
   margin-top: calc(max(var(--h, 24px), var(--floor)) / -2);
   pointer-events: auto;
-  /* A finger on a Device drags it; the desk does not pan under it. */
-  touch-action: none;
+  /* A finger on a Device takes no native pan: the paper under it already says
+     touch-action none. A rule of its own gave each of 500 marks a touch
+     region the compositor re-collected every frame (critique 5, finding 3). */
   display: grid;
   place-items: center;
   padding: 0;
@@ -949,34 +950,50 @@
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
 }
 
-/* A placed Device on its way somewhere: it follows the pointer, a touch faint. */
-.device-mark.is-dragging {
+/* Placed Devices on their way somewhere: they follow the pointer, a touch
+   faint. They ride in one wrapper that alone moves (device-drag.ts). */
+.device-mark.is-dragging,
+.device-drag-layer {
   opacity: 0.85;
   cursor: grabbing;
   z-index: 5;
 }
 
+/* Its own compositor layer: a frame of the drag moves a painted bitmap and
+   repaints nothing. */
+.device-drag-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Nothing under the pointer needs finding while they ride: the hit test skips them. */
+.device-drag-layer .device-mark {
+  pointer-events: none;
+}
+
 /* While a Schedule cell has the keyboard, the Device it found on the plan is a
    grey "found here" mark with no handles, so it is plain which one his keys
    reach (critique 3, finding 10). A press on the plan or Esc gives them back. */
-body:has(.sc-grid-sink:focus) .resize-layer .handle {
+:root.is-grid-keys .resize-layer .handle {
   display: none;
 }
 
-body:has(.sc-grid-sink:focus) .resize-layer .select-frame,
-body:has(.sc-grid-sink:focus) .resize-layer .select-ticks {
+:root.is-grid-keys .resize-layer .select-frame,
+:root.is-grid-keys .resize-layer .select-ticks {
   stroke: var(--ink-faint);
   stroke-dasharray: 3 2;
 }
 
-body:has(.sc-grid-sink:focus) .device-mark.is-selected .device-label {
+:root.is-grid-keys .device-mark.is-selected .device-label {
   color: var(--ink-muted);
 }
 
-body:has(.sc-grid-sink:focus) .device-mark.is-selected .figure-svg [stroke="#1f4e79"] {
+:root.is-grid-keys .device-mark.is-selected .figure-svg [stroke="#1f4e79"] {
   stroke: var(--ink-muted);
 }
 
-body:has(.sc-grid-sink:focus) .device-mark.is-selected .figure-svg [fill="#1f4e79"] {
+:root.is-grid-keys .device-mark.is-selected .figure-svg [fill="#1f4e79"] {
   fill: var(--ink-muted);
 }

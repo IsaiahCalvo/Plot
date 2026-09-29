@@ -1,3 +1,4 @@
+import { withDerivedLocations } from "./derived-rooms.ts";
 import type { OpenScheduleKind, PlotDocument, ScheduleField } from "../document/model.ts";
 import {
   PATCHING_FIELDS,
@@ -91,7 +92,9 @@ export function gridColumns(kind: OpenScheduleKind): readonly GridColumn[] {
 }
 
 /** The grid's rows, straight from the Devices: a row is a Device. */
-export function gridViewOf(document: PlotDocument, kind: OpenScheduleKind): GridView {
+export function gridViewOf(shown: PlotDocument, kind: OpenScheduleKind): GridView {
+  // Blank Locations show the plan's room, read on the fly (derived-rooms.ts).
+  const document = withDerivedLocations(shown);
   const columns = gridColumns(kind);
   if (kind === "patching") {
     const rows = patchingRowsOf(document);

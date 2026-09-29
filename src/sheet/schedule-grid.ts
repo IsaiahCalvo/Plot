@@ -7,6 +7,8 @@ import { installGridKeys, type GridKeyTarget } from "./schedule-grid-keys.ts";
 import { tileWords } from "./stencil.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { duplicateCells, scheduleContextItems } from "./schedule-link.ts";
+import { openMenuAt } from "./context-menu-bind.ts";
+import type { Row } from "./context-menu.ts";
 import { headerMenuItems, hiddenColumns, setColumnHidden, showAllColumns } from "./schedule-columns.ts";
 
 /**
@@ -185,11 +187,20 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
     toolbar: false,
     about: false,
     parseFormulas: false,
-    contextMenu: (_sheet, x, y, _event, _items, role) => {
+    // Every right-click in the grid opens Plot's canvas menu (context-menu-bind.ts)
+    // and the engine's own menu stays shut: it used to open under Plot's.
+    contextMenu: (_sheet, x, y, event, _items, role) => {
+      const at = event as MouseEvent | undefined;
+      const openPlotMenu = (items: readonly MenuLike[]): null => {
+        // The engine only stops the browser's menu when it opens its own.
+        at?.preventDefault();
+        openMenuAt((at?.clientX ?? 0) + 2, at?.clientY ?? 0, menuRows(items), (at?.button ?? 2) === 2);
+        return false as unknown as null;
+      };
       if (state && role === "header") {
         const target = state;
         const indexOf = (key: string): number => target.view.columns.findIndex((column) => column.key === key);
-        return headerMenuItems({
+        return openPlotMenu(headerMenuItems({
           kind: target.kind,
           column: target.view.columns[Number(x)],
           onHide: (key) => {
@@ -201,11 +212,11 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
             showAllColumns(target.kind);
             if (all.length > 0) target.sheet.showColumn(all);
           },
-        }) as unknown as ReturnType<typeof scheduleContextItems>;
+        }));
       }
       if (!state || (role !== "cell" && role !== "row")) return false as unknown as null;
       const deviceId = state.ids[Number(y)] ?? null;
-      return scheduleContextItems({ deviceId, target: keyTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id), onDelete: (id) => state?.handlers.onDeleteDevice?.(id) });
+      return openPlotMenu(scheduleContextItems({ deviceId, target: keyTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id), onDelete: (id) => state?.handlers.onDeleteDevice?.(id) }));
     },
     worksheets: [
       {
@@ -504,14 +515,47 @@ export function stashScheduleGrid(): void {
  * Put the grid into the Schedule card's slot and bring its rows up to date
  * with the Devices. No slot means the card is closed: the grid is dropped.
  */
+type MenuLike = { title: string; onclick?: () => void; shortcut?: string; type?: string; disabled?: boolean };
+
+/** The grid's menu items as canvas menu rows: same words, same keys, Plot's dress. */
+function menuRows(items: readonly MenuLike[]): Row[] {
+  return items.map((entry, index): Row =>
+    entry.type === "line" || entry.type === "divisor"
+      ? { kind: "rule" }
+      : { kind: "item", id: `grid-${index}`, label: entry.title, ...(entry.shortcut ? { key: entry.shortcut } : {}), off: Boolean(entry.disabled) || !entry.onclick, run: () => entry.onclick?.() },
+  );
+}
+
+/**
+ * While a Schedule cell has the keys, the root carries `is-grid-keys` and the
+ * plan greys its found Device (draw.css). This was `body:has(.sc-grid-sink:focus)`,
+ * which made every DOM change on the page restyle every picked Device: 1,800
+ * elements a frame in a 500-Device drag (critique 5, finding 3).
+ */
+function syncGridKeys(): void {
+  const on = window.document.activeElement?.classList.contains("sc-grid-sink") ?? false;
+  window.document.documentElement.classList.toggle("is-grid-keys", on);
+}
+
+let gridKeysBound = false;
+
+function bindGridKeysClass(): void {
+  if (gridKeysBound) return;
+  gridKeysBound = true;
+  window.document.addEventListener("focusin", syncGridKeys);
+  window.document.addEventListener("focusout", () => queueMicrotask(syncGridKeys));
+}
+
 export function mountScheduleGrid(input: {
   slot: HTMLElement | null;
   document: PlotDocument | null;
   kind: OpenScheduleKind | null;
   handlers: GridHandlers;
 }): void {
+  bindGridKeysClass();
   if (!input.slot || !input.kind || !input.document) {
     destroy();
+    syncGridKeys();
     return;
   }
   const view = gridViewOf(input.document, input.kind);
@@ -526,4 +570,5 @@ export function mountScheduleGrid(input: {
   if (live.focused) {
     live.sink.focus({ preventScroll: true });
   }
+  syncGridKeys();
 }

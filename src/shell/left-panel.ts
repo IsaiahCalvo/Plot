@@ -4,6 +4,7 @@ import { layersAddButtonHtml, renderLayersPanelHtml } from "../sheet/layers-pane
 import { chromeState, type LeftPane } from "./chrome-state.ts";
 import { icon, type IconName } from "./icons.ts";
 import { tipAttrs } from "./tooltip.ts";
+import { slot } from "./paint-slots.ts";
 import { renderSheetsListHtml } from "../sheet/sheets-panel.ts";
 import { renderSchedulesListHtml } from "../sheet/schedule-ui.ts";
 import { renderNotesListHtml } from "../sheet/notes.ts";
@@ -106,12 +107,12 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
     },
     {
       name: "layers",
-      html: `${head("Layers", input.sheet ? layersAddButtonHtml() : "")}<div class="pane-body">${input.sheet ? renderLayersPanelHtml({ document: input.document, sheet: input.sheet }) : noSheet}</div>`,
+      html: `${head("Layers", input.sheet ? layersAddButtonHtml() : "")}<div class="pane-body">${slot("layers-list", input.sheet ? renderLayersPanelHtml({ document: input.document, sheet: input.sheet }) : noSheet)}</div>`,
     },
     { name: "stencil", html: input.stencilHtml },
     {
       name: "schedules",
-      html: `${head("Schedules")}<div class="pane-body is-flush">${renderSchedulesListHtml({ document: input.document, open: input.document.scheduleView ?? null })}</div>`,
+      html: `${head("Schedules")}<div class="pane-body is-flush">${slot("schedules-list", renderSchedulesListHtml({ document: input.document, open: input.document.scheduleView ?? null }))}</div>`,
     },
     {
       name: "notes",
@@ -119,11 +120,11 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
     },
     {
       name: "markups",
-      html: `${head("Markups")}<div class="pane-body is-flush">${renderMarkupsListHtml({ document: input.document, sheet: input.sheet })}</div>`,
+      html: `${head("Markups")}<div class="pane-body is-flush">${slot("markups-list", renderMarkupsListHtml({ document: input.document, sheet: input.sheet }))}</div>`,
     },
     {
       name: "history",
-      html: `${head("History", historyHeadHtml())}<div class="pane-body is-flush">${renderHistoryListHtml()}</div>`,
+      html: `${head("History", slot("history-head", historyHeadHtml()))}<div class="pane-body is-flush">${slot("history-list", renderHistoryListHtml())}</div>`,
     },
   ];
   const body = panes

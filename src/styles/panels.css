@@ -37,9 +37,21 @@
 }
 
 /* Two short verbs on one panel row: the Underlay's Replace and Remove. */
+/* Two buttons share the value column and shrink to it: with a scrollbar the
+   column is 7 px narrower than Replace… and Remove, and the panel used to
+   scroll sideways in Title block mode (critique 5, finding 11). */
 .pp-inline-actions {
   display: flex;
   gap: var(--sp-1);
+  min-width: 0;
+}
+
+.pp-inline-actions > .pp-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .p-btn.is-primary:hover {
@@ -910,6 +922,43 @@ span.cat-fold {
   gap: var(--sp-2);
   min-height: 48px;
   padding: 0 0 0 var(--sp-05);
+}
+
+/* The card measures itself: at 1024 with a panel open it is about 430 wide,
+   too narrow for every header button. */
+.schedule-card {
+  container: sc-card / inline-size;
+}
+
+.sc-menu-narrow {
+  display: none;
+}
+
+@container sc-card (max-width: 700px) {
+  .sc-actions [data-open-find],
+  .sc-actions [data-schedule-wide],
+  .sc-actions .sc-place,
+  .sc-actions [data-import-pick] {
+    display: none;
+  }
+
+  .sc-menu .sc-menu-narrow {
+    display: flex;
+  }
+
+  .sc-title {
+    overflow: hidden;
+  }
+
+  .sc-title > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sc-title > .sc-count {
+    flex: none;
+  }
 }
 
 .sc-title {

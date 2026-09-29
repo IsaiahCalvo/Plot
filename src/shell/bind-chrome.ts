@@ -351,7 +351,16 @@ function followCamera(): void {
   camera.onChange(() => {
     refreshZoomReadout();
   });
-  statusFacts.onChange(() => refreshStatusStrip());
+  // The pointer readout changes on every move; the strip follows once a frame.
+  let queued = false;
+  statusFacts.onChange(() => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      refreshStatusStrip();
+    });
+  });
 }
 
 export function bindAppFrame(root: ParentNode = document): void {
@@ -463,8 +472,10 @@ function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftSh
   void leftShown;
   const bottom = breakpoint === "phone" ? phoneDrawerHeight(frame) : 84;
   const reading = `${left},${right},${bottom},${idle ? 1 : 0}`;
-  frame.style.setProperty("--desk-inset-left", `${left}px`);
-  frame.style.setProperty("--desk-inset-bottom", `${bottom}px`);
+  // Written only on a change: the frame is above every Device, and a custom
+  // property written on it restyles all of them (critique 5, finding 3).
+  if (frame.style.getPropertyValue("--desk-inset-left") !== `${left}px`) frame.style.setProperty("--desk-inset-left", `${left}px`);
+  if (frame.style.getPropertyValue("--desk-inset-bottom") !== `${bottom}px`) frame.style.setProperty("--desk-inset-bottom", `${bottom}px`);
   // Once per paint (a fresh frame has no reading yet) and whenever it changes:
   // the desk's camera re-fits on it when it is at Fit sheet, which is also how
   // a mode that zoomed in (Title block) lands back on the whole Sheet.

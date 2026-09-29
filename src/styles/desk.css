@@ -271,7 +271,8 @@
   filter: url(#underlay-tone);
 }
 
-.underlay-graphic[data-tone="colour"] {
+.underlay-graphic[data-tone="colour"],
+.underlay-graphic[data-baked] {
   filter: none;
 }
 

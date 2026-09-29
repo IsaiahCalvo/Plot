@@ -144,5 +144,16 @@ export function bindMinimap(): void {
   if (marks.__plotMinimap) return;
   marks.__plotMinimap = true;
   readStored();
-  camera.onChange(() => paintMinimap());
+  // A zoom notch moves the camera several times in one frame; the minimap
+  // follows once a frame, and not at all while it is off (critique 5, finding 3).
+  let queued = false;
+  camera.onChange(() => {
+    if (!on && !document.querySelector("[data-minimap]")) return;
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      paintMinimap();
+    });
+  });
 }
