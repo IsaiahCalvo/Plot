@@ -1,4 +1,5 @@
 import { unzlibSync, zlibSync } from "fflate";
+import { PDFDocument, PDFName } from "pdf-lib";
 import { haloWidthPt } from "./halo.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts";
 
@@ -552,76 +553,63 @@ export function imageFromBytes(input: { mimeType: string; bytes: Uint8Array }): 
   };
 }
 
-export function writeArchDPdf(pages: readonly PdfPageContent[]): Uint8Array {
+/** The fonts every page names, as the standard-14 faces with WinAnsi (no embedding). */
+const PAGE_FONTS: readonly (readonly [PdfFont, string, boolean])[] = [
+  ["F1", "Helvetica", false],
+  ["F2", "Helvetica-Bold", false],
+  ["ArialNarrow", "Helvetica", true],
+  ["F3", "Times-Roman", false],
+  ["F4", "Times-Bold", false],
+];
+
+/**
+ * The Issue PDF's file: pages, fonts, images, graphics states, cross-reference
+ * table and trailer. pdf-lib (MIT) owns the file format now, as it already did
+ * for a set with a PDF Underlay; Plot keeps what is drawn. Each page's content
+ * stream is `PdfPageBuilder`'s operators, stored exactly as built and not
+ * compressed, so what prints is unchanged and `inspectIssuePdf` still reads
+ * it. No object streams, for the same reason and for older PDF readers.
+ */
+export async function writeArchDPdf(pages: readonly PdfPageContent[]): Promise<Uint8Array> {
   if (pages.length === 0) {
     throw new Error("This Project has no Sheets to Issue");
   }
-  const objects: Uint8Array[] = [];
-  const add = (body: Uint8Array | string): number => {
-    objects.push(typeof body === "string" ? ascii(body) : body);
-    return objects.length;
-  };
-
-  const pageObjectNumbers: number[] = [];
-  const catalogId = add("%placeholder");
-  const pagesId = add("%placeholder");
-  const fontRegular = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
-  const fontBold = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
-  const fontTimes = add("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>");
-  const fontTimesBold = add("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>");
-  const fontNarrow = add(
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding /Name /ArialNarrow >>",
-  );
-
-  for (const page of pages) {
-    const imageIds = page.images.map((image) => {
-      const stream = `\nstream\n`;
-      const end = `\nendstream`;
-      const dict = ascii(
-        `<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceRGB /BitsPerComponent 8${image.decode ? ` /Decode [${image.decode.map((value) => n(value)).join(" ")}]` : ""} /Filter /${image.filter} /Length ${image.bytes.length} >>${stream}`,
-      );
-      return add(concat([dict, image.bytes, ascii(end)]));
-    });
-    const contentBytes = ascii(page.operators);
-    const contentId = add(
-      concat([ascii(`<< /Length ${contentBytes.length} >>\nstream\n`), contentBytes, ascii("\nendstream")]),
-    );
-    const xobjects =
-      page.images.length === 0
-        ? ""
-        : ` /XObject << ${page.images.map((image, index) => `/${image.name} ${imageIds[index]} 0 R`).join(" ")} >>`;
-    const states = page.alphas && page.alphas.size > 0
-      ? ` /ExtGState << ${[...page.alphas].map(([name, alpha]) => `/${name} << /Type /ExtGState /ca ${n(alpha)} >>`).join(" ")} >>`
-      : "";
-    pageObjectNumbers.push(
-      add(
-        `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${ARCH_D_WIDTH_PT} ${ARCH_D_HEIGHT_PT}] /Contents ${contentId} 0 R /Resources << /Font << /F1 ${fontRegular} 0 R /F2 ${fontBold} 0 R /ArialNarrow ${fontNarrow} 0 R /F3 ${fontTimes} 0 R /F4 ${fontTimesBold} 0 R >>${xobjects}${states} >> >>`,
-      ),
-    );
+  const doc = await PDFDocument.create({ updateMetadata: false });
+  const context = doc.context;
+  const fonts = context.obj({});
+  for (const [name, face, narrow] of PAGE_FONTS) {
+    const font = context.obj({ Type: "Font", Subtype: "Type1", BaseFont: face, Encoding: "WinAnsiEncoding", ...(narrow ? { Name: name } : {}) });
+    fonts.set(PDFName.of(name), context.register(font));
   }
-
-  objects[catalogId - 1] = ascii(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`);
-  objects[pagesId - 1] = ascii(
-    `<< /Type /Pages /Kids [${pageObjectNumbers.map((id) => `${id} 0 R`).join(" ")}] /Count ${pages.length} >>`,
-  );
-
-  const header = ascii("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
-  const chunks: Uint8Array[] = [header];
-  const offsets = [0];
-  let offset = header.length;
-  objects.forEach((body, index) => {
-    const object = concat([ascii(`${index + 1} 0 obj\n`), body, ascii("\nendobj\n")]);
-    offsets.push(offset);
-    chunks.push(object);
-    offset += object.length;
-  });
-  let xref = `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  for (let i = 1; i <= objects.length; i += 1) {
-    xref += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
+  for (const content of pages) {
+    const page = doc.addPage([ARCH_D_WIDTH_PT, ARCH_D_HEIGHT_PT]);
+    const resources = context.obj({ Font: fonts });
+    if (content.images.length > 0) {
+      const xobjects = context.obj({});
+      for (const image of content.images) {
+        const dict = {
+          Type: "XObject",
+          Subtype: "Image",
+          Width: image.width,
+          Height: image.height,
+          ColorSpace: "DeviceRGB",
+          BitsPerComponent: 8,
+          ...(image.decode ? { Decode: image.decode.map((value) => Number(n(value))) } : {}),
+          Filter: image.filter,
+        };
+        xobjects.set(PDFName.of(image.name), context.register(context.stream(image.bytes, dict)));
+      }
+      resources.set(PDFName.of("XObject"), xobjects);
+    }
+    if (content.alphas && content.alphas.size > 0) {
+      const states = context.obj({});
+      for (const [name, alpha] of content.alphas) states.set(PDFName.of(name), context.obj({ Type: "ExtGState", ca: Number(n(alpha)) }));
+      resources.set(PDFName.of("ExtGState"), states);
+    }
+    page.node.set(PDFName.of("Resources"), resources);
+    page.node.set(PDFName.of("Contents"), context.register(context.stream(ascii(content.operators), {})));
   }
-  const trailer = `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${offset}\n%%EOF\n`;
-  chunks.push(ascii(xref), ascii(trailer));
-  return concat(chunks);
+  return doc.save({ useObjectStreams: false, addDefaultPage: false });
 }
 
 export type IssuePdfInspection = {

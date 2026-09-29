@@ -357,13 +357,13 @@ async function loadPdfUnderlays(sheets: readonly Sheet[]): Promise<Map<string, P
 
 /**
  * The Issue PDF. Async because a PDF Underlay is read and copied into the page
- * by pdf-lib; a set with no PDF Underlay comes out byte for byte as before.
+ * by pdf-lib, which also writes the file (`writeArchDPdf`).
  */
 export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope): Promise<Uint8Array> {
   const sheets = sheetsForIssue(document, scope);
   const sources = await loadPdfUnderlays(sheets);
   const built = sheets.map((sheet) => renderSheetPage(document, sheet, sources.get(sheet.id) ?? null));
-  const bytes = writeArchDPdf(built.map((item) => item.page));
+  const bytes = await writeArchDPdf(built.map((item) => item.page));
   return attachPdfUnderlays(bytes, built.map((item) => item.use));
 }
 

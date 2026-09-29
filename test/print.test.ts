@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber } from "pdf-lib";
 import {
   applyAction,
   ARCH_D_HEIGHT_IN,
@@ -22,6 +23,21 @@ import {
 } from "../src/document/index.ts";
 import { patchingLayoutFor } from "../src/document/patching.ts";
 import { viewportBoxInches } from "../src/document/sheet.ts";
+
+/** Each image's `/Decode` array on one page, read by parsing the file (pdf-lib), not by matching its bytes. */
+async function imageDecodes(bytes: Uint8Array, pageIndex: number): Promise<number[][]> {
+  const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+  const resources = pdf.getPage(pageIndex).node.Resources();
+  const xobjects = resources?.lookupMaybe(PDFName.of("XObject"), PDFDict);
+  const out: number[][] = [];
+  for (const [, ref] of xobjects?.entries() ?? []) {
+    const stream = pdf.context.lookup(ref);
+    const dict = (stream as { dict?: PDFDict }).dict;
+    const decode = dict?.lookupMaybe(PDFName.of("Decode"), PDFArray);
+    if (decode) out.push(decode.asArray().map((item) => (item as PDFNumber).asNumber()));
+  }
+  return out;
+}
 
 /** The type size the table on Patching Sheet PS1 prints at. */
 function ps1TypePt(document: ReturnType<typeof withIssuedSet>, rows: number): number {
@@ -129,7 +145,11 @@ describe("Issue one Arch D PDF", () => {
     expect(inspection.text[0]).toContain("C-1-01");
     expect(inspection.hasImage[0]).toBe(true);
     // The Underlay prints in Underlay Grey: black lands on #7B8290 at 55%.
-    expect(Buffer.from(readFileSync(filePath)).toString("latin1")).toMatch(/\/Decode \[0\.7\d* 1 0\.7\d* 1 0\.7\d* 1\]/);
+    const decode = await imageDecodes(readFileSync(filePath), 0);
+    expect(decode).toHaveLength(1);
+    expect(decode[0]).toHaveLength(6);
+    // Each channel's black maps to 0.7-something, its white to 1.
+    decode[0]!.forEach((value, index) => (index % 2 === 0 ? expect(Math.floor(value * 10)).toBe(7) : expect(value).toBe(1)));
     expect(inspection.text[0]).toMatch(/Viewport|earth\.png|Underlay|C-1-01/);
     expect(inspection.text[1]).toContain("Patching Schedule");
     expect(inspection.text[1]).toContain("2 of 2");
