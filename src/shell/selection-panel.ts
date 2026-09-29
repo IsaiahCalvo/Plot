@@ -6,7 +6,8 @@ import { allSheets, drawingSizeLabel, titleBlockScaleLabel } from "../document/s
 import { selectionItems } from "../document/select.ts";
 import { deviceField, isIpDevice, type Device } from "../document/device.ts";
 import { defaultStroke, geomBox, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
-import { selection } from "./contracts.ts";
+import { deskFocus, selection } from "./contracts.ts";
+import { titleBlockPanelEdit, titleBlockPanelHtml } from "./title-block-panel.ts";
 import { readFieldLength } from "../document/field-math.ts";
 import { sheetScale } from "../document/wall-scene.ts";
 import { icon } from "./icons.ts";
@@ -614,6 +615,8 @@ function actionFor(field: HTMLInputElement): Edit | string | null {
       const name = field.value.trim();
       return name ? { action: { type: "renameProject", name }, done: "Project renamed" } : "A Project needs a name";
     }
+    case "tb-field":
+      return titleBlockPanelEdit(field);
     case "sheet-name": {
       const name = field.value.trim();
       const id = field.dataset.sheetId ?? "";
@@ -722,7 +725,8 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
     ${row("Scale", scale)}
     ${underlay ? "" : row("Underlay", stat("None", "Place floor plan puts a PDF or a picture here"))}`;
   const duplicate = `<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-duplicate-sheet]" title="Copy this Sheet onto a new floor">${icon("copy", 14)}Duplicate sheet</button></div>`;
-  return `${project}${section("sheet", "Sheet", sheetRows)}${underlaySectionHtml(sheet)}${duplicate}`;
+  const titleBlock = deskFocus.get() === "titleBlock" ? titleBlockPanelHtml(sheet) : "";
+  return `${titleBlock}${project}${section("sheet", "Sheet", sheetRows)}${underlaySectionHtml(sheet)}${duplicate}`;
 }
 
 function noteBody(sheet: Sheet): string {

@@ -503,6 +503,11 @@ function toastWorthy(message: string, kind: "ok" | "error"): boolean {
   if (/^(Set|Click|Pick|Type) /.test(message)) {
     return false;
   }
+  // Critique 4, item 18: undo and redo say their step in the Undo button, and
+  // leaving a tool or zooming shows on the canvas.
+  if (/^(Undo|Redo) |^(Stopped placing|Done placing markers|Zoomed to the selection)$|^Note \d+$/.test(message)) {
+    return false;
+  }
   // Routine edits show on the canvas, and the Saved dot says they were written.
   // Rayon shows no toast for them (feel audit 19).
   if (/^(Opening|Symbol|Stroke|Block|Floor|Device|Shape|Dimension|Wall|Walls|Text) (moved|changed|turned|resized|updated)$/.test(message)) {

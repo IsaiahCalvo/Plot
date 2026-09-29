@@ -178,7 +178,7 @@ function renderSelectionBoxHtml(input: {
   const ring = handleSize(RING_PX, zoom);
   const marks = locked
     ? ""
-    : boxHandles({ box, zoom })
+    : boxHandles({ box, zoom, alwaysAll: true })
         .map((handle) => {
           const cx = handle.xIn * input.pxPerIn;
           const cy = handle.yIn * input.pxPerIn;
