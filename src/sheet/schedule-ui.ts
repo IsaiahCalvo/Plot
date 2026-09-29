@@ -129,7 +129,9 @@ export function renderSchedulesListHtml(input: { document: PlotDocument; open: O
 /** "2 doors", and the reader or contact on no door after it, so the card never counts hardware as doors. */
 function doorCount(document: PlotDocument): string {
   const rows = scheduleRowsOf(document, "door");
-  const doors = rows.filter((row) => doorRoleOf(document.stencil, document.devices.find((device) => device.id === row.deviceId)!) === "door").length;
+  // A row that names hardware is a door too: a Door Block's, or one Plot made
+  // from hardware that sits together or by an Opening (critique 4, finding 7).
+  const doors = rows.filter((row) => row.reader || row.contact || row.rex || doorRoleOf(document.stencil, document.devices.find((device) => device.id === row.deviceId)!) === "door").length;
   const loose = rows.length - doors;
   if (loose === 0) return plural(doors, "door");
   return doors === 0 ? `${loose} not on a door` : `${plural(doors, "door")} · ${loose} not on a door`;
@@ -154,7 +156,8 @@ export function renderScheduleNavHtml(input: { scheduleView: OpenScheduleKind | 
  * still reads right before the grid mounts and in the node tests.
  */
 function gridSlotHtml(input: { kind: OpenScheduleKind; empty: string; rows: number }): string {
-  const hint = `<p class="sc-grid-hint" data-schedule-hint>Arrows, Tab and Enter move. Type to replace, F2 to edit. Paste a block from Excel. Click a header arrow to sort. Pick a row to find its Device on the plan.</p>`;
+  const doors = input.kind === "door" ? " A Door Block, or readers, contacts and REX within 3 ft of each other or of a drawn door, make one door." : "";
+  const hint = `<p class="sc-grid-hint" data-schedule-hint>Arrows, Tab and Enter move. Type to replace, F2 to edit. Paste a block from Excel. Click a header arrow to sort. Pick a row to find its Device on the plan.${doors}</p>`;
   return `
       <div class="schedule-table-wrap sc-wrap" data-schedule-grid-wrap>
         ${input.rows === 0 ? `<div class="sc-empty-row">${input.empty}</div>` : `<div class="sc-grid-slot" data-schedule-grid-slot="${input.kind}"></div>`}

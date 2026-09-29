@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, createProject, encodeUnderlayBytes, findSheet } from "../src/document/index.ts";
+import { applyAction, createProject, encodeUnderlayBytes, findSheet, scheduleRowsOf } from "../src/document/index.ts";
 import { deleteToast, keepDeleteChoice } from "../src/document/delete-choice.ts";
 import { MIN_FIT_SCALE, titleBlockOverflows, titleFieldFit } from "../src/document/title-block-fit.ts";
 import { titleBlockPrintLayout } from "../src/document/print-title-block-layout.ts";
@@ -79,5 +79,33 @@ describe("Title block shrink to fit (critique 4, finding 3)", () => {
     d = applyAction({ document: d, action: { type: "editTitleBlockField", sheetId: "B1", edit: { field: "systemsDescription", value: "Security, Access Control, Intrusion Detection and CCTV" } } });
     const sheets = d.sections.flatMap((s) => s.sheets);
     expect(titleBlockOverflows(sheets).map((o) => o.label)).toEqual(["Systems Description"]);
+  });
+});
+
+describe("Door Schedule sees the architect's doors (critique 4, finding 7)", () => {
+  function hardware() {
+    let d = applyAction({ document: createProject({ name: "Doors" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+    for (const [blockId, xIn, yIn] of [["block-cr", 5, 5], ["block-dc", 5.2, 5], ["block-cr", 15, 9], ["block-dc", 25, 12]] as const) {
+      d = applyAction({ document: d, action: { type: "dropDevice", sheetId: "B1", blockId, xIn, yIn } });
+    }
+    return d;
+  }
+
+  it("makes one door row of a reader and contact that sit together", () => {
+    const rows = scheduleRowsOf(hardware(), "door");
+    expect(rows.map((row) => row.tag)).toEqual(["CR-1-01", "CR-1-02", "DC-1-02"]);
+    expect(rows[0]).toMatchObject({ reader: "CR-1-01", contact: "DC-1-01", door: "B01 door" });
+    expect(rows[1]).toMatchObject({ reader: "", contact: "" });
+  });
+
+  it("joins hardware that names the same door, wherever it sits", () => {
+    let d = hardware();
+    for (const name of ["CR-1-02", "DC-1-02"]) {
+      const device = d.devices.find((item) => item.name === name)!;
+      d = applyAction({ document: d, action: { type: "editScheduleField", deviceId: device.id, field: "door", value: "Lobby 101" } });
+    }
+    const rows = scheduleRowsOf(d, "door");
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toMatchObject({ tag: "CR-1-02", door: "Lobby 101", reader: "CR-1-02", contact: "DC-1-02" });
   });
 });
