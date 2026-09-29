@@ -275,7 +275,7 @@ export function renderLandingDeskHtml(
   return `
     <div class="desk-stack is-landing">
       ${renderIconSpriteHtml()}
-      <div class="desk landing" data-desk="empty" tabindex="0">
+      <div class="desk landing" data-desk="empty" tabindex="-1">
         <div class="landing-page" data-empty-desk>
           <header class="landing-bar">
             <span class="landing-brand"><img src="${EDC_LOGO}" alt="Eastern DataComm" width="85" height="18" /><span class="landing-rule" aria-hidden="true"></span><span class="landing-product">Plot</span></span>

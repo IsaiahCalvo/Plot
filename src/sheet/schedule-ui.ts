@@ -475,11 +475,17 @@ export function bindScheduleView(input: {
 
 const WIDE_KEY = "plot.scheduleWide";
 
-function readWide(): boolean {
+/**
+ * Full width until he says otherwise for the Patching Schedule, whose IP,
+ * mask, gateway and MAC sat past the narrow card's edge with nothing to say
+ * they were there (review 8). Camera and Door Schedules fit the narrow card.
+ */
+function readWide(kind: string | undefined): boolean {
   try {
-    return localStorage.getItem(WIDE_KEY) === "1";
+    const stored = localStorage.getItem(WIDE_KEY);
+    return stored === null ? kind === "patching" : stored === "1";
   } catch {
-    return false;
+    return kind === "patching";
   }
 }
 
@@ -496,7 +502,7 @@ function bindWide(root: ParentNode): void {
     button.setAttribute("aria-pressed", String(on));
     button.title = on ? "Back to the narrow card" : "Full width";
   };
-  apply(readWide());
+  apply(readWide(card.dataset.schedule));
   button.addEventListener("click", () => {
     const on = !card.classList.contains("is-wide");
     apply(on);
