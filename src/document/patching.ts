@@ -4,6 +4,7 @@ import { deviceField, emptyDevicePatch, findBlock, findCategory, isIpBlock, isIp
 import { createUnplacedFromExcel } from "./schedule.ts";
 import { decideField, firstRowPerTag, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
+import { parseDelimited, toTsv } from "./delimited.ts";
 
 export const PATCHING_SECTION = "D";
 export const PATCHING_SECTION_TITLE = "Schedules";
@@ -574,55 +575,12 @@ export function parsePatchingTable(rows: readonly (readonly string[])[]): Patchi
   return parsePatchingRows(parsed);
 }
 
+/** Pasted or `.csv` text: tabs when any line has one, else commas; Papa reads the quotes. */
 export function parsePatchingTsv(text: string): PatchingExcelRow[] {
-  const trimmed = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-  if (trimmed.trim().length === 0) {
+  if (text.trim().length === 0) {
     return [];
   }
-  const lines = trimmed.split("\n").filter((line, index, all) => !(index === all.length - 1 && line.length === 0));
-  const delimiter = lines.some((line) => line.includes("\t")) ? "\t" : ",";
-  return parsePatchingTable(lines.map((line) => splitDelimited(line, delimiter)));
-}
-
-function splitDelimited(line: string, delimiter: string): string[] {
-  const cells: string[] = [];
-  let current = "";
-  let quoted = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const char = line[i] ?? "";
-    if (quoted) {
-      if (char === '"') {
-        if (line[i + 1] === '"') {
-          current += '"';
-          i += 1;
-        } else {
-          quoted = false;
-        }
-      } else {
-        current += char;
-      }
-      continue;
-    }
-    if (char === '"') {
-      quoted = true;
-      continue;
-    }
-    if (char === delimiter) {
-      cells.push(current);
-      current = "";
-      continue;
-    }
-    current += char;
-  }
-  cells.push(current);
-  return cells;
-}
-
-function escapeTsv(value: string): string {
-  if (/[\t\n\r"]/.test(value)) {
-    return `"${value.replaceAll('"', '""')}"`;
-  }
-  return value;
+  return parsePatchingTable(parseDelimited(text));
 }
 
 /** Excel's columns: the printed ones plus the Sheet, so Location can be the room. */
@@ -649,8 +607,7 @@ function tableOf(document: Pick<PatchingHost, "stencil" | "devices">): string[][
 }
 
 export function serializePatchingTsv(document: Pick<PatchingHost, "stencil" | "devices">): string {
-  const rows = tableOf(document).map((row) => row.map(escapeTsv).join("\t"));
-  return `${rows.join("\n")}\n`;
+  return toTsv(tableOf(document));
 }
 
 export function serializePatchingXlsx(document: Pick<PatchingHost, "stencil" | "devices">): Uint8Array {

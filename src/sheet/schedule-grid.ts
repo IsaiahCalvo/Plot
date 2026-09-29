@@ -10,6 +10,7 @@ import { duplicateCells, scheduleContextItems } from "./schedule-link.ts";
 import { openMenuAt } from "./context-menu-bind.ts";
 import type { Row } from "./context-menu.ts";
 import { headerMenuItems, hiddenColumns, setColumnHidden, showAllColumns } from "./schedule-columns.ts";
+import { toTsv } from "../document/delimited.ts";
 
 /**
  * The Schedule's editing surface is Jspreadsheet CE (MIT), not a grid of our
@@ -362,11 +363,6 @@ function selectionOf(state: Live): { x1: number; y1: number; x2: number; y2: num
   return { x1: Math.min(x1!, x2!), y1: Math.min(y1!, y2!), x2: Math.max(x1!, x2!), y2: Math.max(y1!, y2!) };
 }
 
-/** Excel's clipboard text: tabs between cells, CRLF between rows, quotes where needed. */
-function quoteCell(value: string): string {
-  return /[\t\n\r"]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
-}
-
 function editsOver(state: Live, value: (x: number, y: number) => string | null): GridEdit[] {
   const box = selectionOf(state);
   if (!box) {
@@ -406,15 +402,16 @@ function keyTarget(state: Live): GridKeyTarget {
       if (!box) {
         return null;
       }
-      const lines: string[] = [];
+      const rows: string[][] = [];
       for (let y = box.y1; y <= box.y2; y += 1) {
         const row: string[] = [];
         for (let x = box.x1; x <= box.x2; x += 1) {
-          row.push(quoteCell(cell(x, y)));
+          row.push(cell(x, y));
         }
-        lines.push(row.join("\t"));
+        rows.push(row);
       }
-      return `${lines.join("\r\n")}\r\n`;
+      // Excel's clipboard text: tabs between cells, CRLF between rows, quotes where needed.
+      return toTsv(rows, "\r\n");
     },
     clear: () => state.handlers.onEdits(state.kind, editsOver(state, () => "")),
     fillDown: () => {

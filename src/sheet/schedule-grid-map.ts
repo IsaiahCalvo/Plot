@@ -9,6 +9,7 @@ import {
 } from "../document/patching.ts";
 import { parseScheduleTable, scheduleRowsOf, type ScheduleExcelRow } from "../document/schedule.ts";
 import { isDeviceFieldKey, type DeviceFieldKey } from "../document/device.ts";
+import { parseDelimited } from "../document/delimited.ts";
 
 /**
  * The pure half of the Schedule grid: which columns a Schedule has, what the
@@ -184,14 +185,14 @@ export type GridPastePlan = {
   readonly skipped: number;
 };
 
-/** Excel's clipboard: rows on newlines, cells on tabs, a trailing newline. */
+/**
+ * Excel's clipboard: rows on newlines, cells on tabs, a trailing newline, and
+ * a cell with a line break or tab in quotes. Always tabs, so a comma in a
+ * Description ("Lobby, north wall") never splits a cell.
+ */
 export function splitClipboardBlock(text: string): string[][] {
-  const clean = text.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
-  const lines = clean.split("\n");
-  if (lines.length > 1 && lines[lines.length - 1] === "") {
-    lines.pop();
-  }
-  return lines.map((line) => line.split("\t"));
+  const rows = parseDelimited(text, "\t");
+  return rows.length === 0 ? [[""]] : rows;
 }
 
 function hasHeaderRow(block: readonly (readonly string[])[]): boolean {

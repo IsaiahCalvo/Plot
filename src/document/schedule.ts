@@ -21,6 +21,7 @@ import {
   type Stencil,
 } from "./device.ts";
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
+import { parseDelimited, toTsv } from "./delimited.ts";
 import { doorHardware, doorOfHardware, doorRoleOf, isDoorScheduleRow, type DoorHardware } from "./door-schedule.ts";
 import { decideField, firstRowPerTag, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { emptyPatchingCopies, parsePatchingCopies, type PatchingCopyRow } from "./patching.ts";
@@ -655,59 +656,16 @@ export const FIELD_HEADER: { readonly [Key in DeviceFieldKey]: string } = {
   hardware: "Hardware",
 };
 
+/** Pasted or `.csv` text: tabs when any line has one, else commas; Papa reads the quotes. */
 export function parseScheduleTsv(text: string): ScheduleExcelRow[] {
-  const trimmed = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-  if (trimmed.trim().length === 0) {
+  if (text.trim().length === 0) {
     return [];
   }
-  const lines = trimmed.split("\n").filter((line, index, all) => !(index === all.length - 1 && line.length === 0));
-  const delimiter = lines.some((line) => line.includes("\t")) ? "\t" : ",";
-  return parseScheduleTable(lines.map((line) => splitDelimited(line, delimiter)));
-}
-
-function splitDelimited(line: string, delimiter: string): string[] {
-  const cells: string[] = [];
-  let current = "";
-  let quoted = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const char = line[i] ?? "";
-    if (quoted) {
-      if (char === '"') {
-        if (line[i + 1] === '"') {
-          current += '"';
-          i += 1;
-        } else {
-          quoted = false;
-        }
-      } else {
-        current += char;
-      }
-      continue;
-    }
-    if (char === '"') {
-      quoted = true;
-      continue;
-    }
-    if (char === delimiter) {
-      cells.push(current);
-      current = "";
-      continue;
-    }
-    current += char;
-  }
-  cells.push(current);
-  return cells;
+  return parseScheduleTable(parseDelimited(text));
 }
 
 export function serializeScheduleTsv(document: ScheduleHost, kind: ScheduleKind): string {
-  return `${tableOf(document, kind).map((row) => row.map(escapeTsv).join("\t")).join("\n")}\n`;
-}
-
-function escapeTsv(value: string): string {
-  if (/[\t\n\r"]/.test(value)) {
-    return `"${value.replaceAll('"', '""')}"`;
-  }
-  return value;
+  return toTsv(tableOf(document, kind));
 }
 
 function tableOf(document: ScheduleHost, kind: ScheduleKind): string[][] {
