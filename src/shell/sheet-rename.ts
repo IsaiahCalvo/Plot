@@ -13,6 +13,17 @@ export function isRenamingSheet(): boolean {
   return open !== null && open.input.isConnected;
 }
 
+/**
+ * Esc's first job while a rename is open: leave the name as it was. The
+ * Sheet keys call this in the capture phase, ahead of the chrome, so on a
+ * phone Esc cancels the rename and does not close the drawer under it.
+ */
+export function cancelSheetRename(): boolean {
+  if (!isRenamingSheet()) return false;
+  finish(false, () => undefined, "");
+  return true;
+}
+
 function finish(keep: boolean, commit: (name: string) => void, was: string): void {
   const current = open;
   if (!current) return;

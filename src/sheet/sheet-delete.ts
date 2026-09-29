@@ -1,6 +1,6 @@
 import { isPatchingSheet } from "../document/patching.ts";
 import { drawingNumber, findSheet } from "../document/sheet.ts";
-import { renumberPlan, sheetDeleteFacts, type SheetDeviceFate } from "../document/sheet-actions.ts";
+import { sheetDeleteFacts, type SheetDeviceFate } from "../document/sheet-actions.ts";
 import { esc, sectionOfSheet, sheetHost, sheetTitle } from "./sheet-manage.ts";
 
 /**
@@ -44,10 +44,9 @@ export function openDeleteSheet(sheetId: string): void {
   const facts = sheetDeleteFacts(doc, sheetId);
   const patching = isPatchingSheet(sheet);
   const number = drawingNumber(sheet.id);
-  // Which Drawing Numbers change, so he is not surprised by a renumbered set.
-  const after = { ...doc, sections: doc.sections.map((s) => ({ ...s, sheets: s.sheets.filter((one) => one.id !== sheetId) })) };
-  const shifts = [...renumberPlan(after.sections, new Set([where.letter])).entries()].map(([from, to]) => `${drawingNumber(from)} becomes ${drawingNumber(to)}`);
-  const shiftLine = patching || shifts.length === 0 ? "" : `<p class="dialog-sub sd-shift">${esc(shifts.slice(0, 3).join(", "))}${shifts.length > 3 ? ", and so on" : ""}.</p>`;
+  // Drawing Numbers are permanent: the others keep theirs and this one is left open.
+  const others = doc.sections.find((item) => item.letter === where.letter)?.sheets.some((one) => one.id !== sheetId && !isPatchingSheet(one));
+  const shiftLine = patching || !others ? "" : `<p class="dialog-sub sd-shift">The other Sheets keep their numbers; ${esc(number)} is left open.</p>`;
   const title = patching ? "Take the Patching Schedule off the Sheets?" : `Delete ${number}, ${sheetTitle(sheet)}?`;
   const body = patching
     ? `<p class="dialog-sub">Its ${plural(facts.patching, "Sheet")} leave the issued set. The rows stay in the Patching Schedule, and Put on Sheets brings the pages back.</p>`

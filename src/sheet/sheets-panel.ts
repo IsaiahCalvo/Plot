@@ -42,10 +42,11 @@ export function renderSheetsListHtml(input: { document: PlotDocument; selectedSh
         })
         .join("");
       const add = section.title.length === 0 ? "" : `<button type="button" class="p-btn is-icon sl-add" data-add-sheet="${esc(section.letter)}" ${input.busy ? "disabled" : ""} aria-label="Add a Sheet to Section ${esc(section.letter)}" title="Add a Sheet to Section ${esc(section.letter)}">${icon("plus", 14)}</button>`;
+      const more = section.sheets.some((sheet) => !isPatchingSheet(sheet)) ? `<button type="button" class="sl-more is-section" data-section-more="${esc(section.letter)}" aria-label="More for Section ${esc(section.letter)}" title="Renumber Sheets in this Section">${icon("more", 14)}</button>` : "";
       const empty = section.sheets.length === 0 ? `<p class="sl-drop-hint">No Sheets. Drag one here.</p>` : "";
       return `
         <div class="sl-group" data-section="${esc(section.letter)}">
-          <div class="sl-head"><span class="sl-letter">${esc(section.letter)}</span><span class="sl-name">${esc(section.title || `Section ${section.letter}`)}</span>${add}</div>
+          <div class="sl-head"><span class="sl-letter">${esc(section.letter)}</span><span class="sl-name">${esc(section.title || `Section ${section.letter}`)}</span>${add}${more}</div>
           ${rows}${empty}
         </div>`;
     })

@@ -5,7 +5,7 @@ import { validatePlotName } from "./names.ts";
 import { applyDimensionAction, type DimensionAction } from "./dimension-actions.ts";
 import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
 import { renumberDevicesOn, type RenumberAction } from "./renumber.ts";
-import { applySheetAction, type SheetAction } from "./sheet-actions.ts";
+import { applySheetAction, nextFreeSheetId, type SheetAction } from "./sheet-actions.ts";
 import { carryUnderlayScale } from "./underlay-carry.ts";
 import { relinkDimensions } from "./dimension-links.ts";
 import {
@@ -556,19 +556,9 @@ function kindForSection(letter: SectionLetter): SheetKind {
   return letter === "A" ? "cover" : "plan";
 }
 
-function usedSheetIds(document: PlotDocument): Set<string> {
-  return new Set(document.sections.flatMap((section) => section.sheets.map((sheet) => sheet.id)));
-}
-
+/** A new or duplicated Sheet takes the Section's next free number; gaps stay gaps. */
 export function nextSheetId(document: PlotDocument, letter: SectionLetter): string {
-  const used = usedSheetIds(document);
-  let n = (document.sections.find((section) => section.letter === letter)?.sheets.length ?? 0) + 1;
-  let id = `${letter}${n}`;
-  while (used.has(id)) {
-    n += 1;
-    id = `${letter}${n}`;
-  }
-  return id;
+  return nextFreeSheetId(document.sections, letter);
 }
 
 function createSheetOn(input: {
@@ -2066,7 +2056,8 @@ function applyActionCore(input: {
       return changed.devices || changed.sections ? withDevices(next, next.devices, input.now) : { ...next, project: { ...next.project, updatedAt: nowIso(input.now) } };
     }
     case "deleteSheet":
-    case "moveSheet": {
+    case "moveSheet":
+    case "renumberSheets": {
       const changed = wrapDeviceError(() => applySheetAction(document, action));
       return changed === document ? document : withDevices(changed, changed.devices, input.now);
     }

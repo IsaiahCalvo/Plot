@@ -1,11 +1,12 @@
 import type { SectionLetter } from "../document/model.ts";
 import { repaintApp } from "../shell/contracts.ts";
+import { cancelSheetRename } from "../shell/sheet-rename.ts";
 import { openLeftPanel, setChromeState } from "../shell/chrome-state.ts";
 import { closeAddSheet, openAddSheet } from "./sheet-add.ts";
 import { closeDeleteSheet, openDeleteSheet } from "./sheet-delete.ts";
 import { bindSheetDrag } from "./sheet-drag.ts";
 import { moveSheetTo, renameSheet, sectionOfSheet, sheetHost } from "./sheet-manage.ts";
-import { closeSheetMenu, openSheetMenu } from "./sheet-menu.ts";
+import { closeSheetMenu, openSectionMenu, openSheetMenu } from "./sheet-menu.ts";
 
 /**
  * The Sheet edits' listeners, installed once and delegated from the window so
@@ -36,7 +37,7 @@ function onKey(event: KeyboardEvent): void {
   // a phone drawer under it. Installed before the chrome's keys, so it is first.
   if (event.key === "Escape") {
     const menu = document.querySelector(".sheet-menu") !== null;
-    if (closeDeleteSheet() || closeAddSheet() || menu) {
+    if (cancelSheetRename() || closeDeleteSheet() || closeAddSheet() || menu) {
       if (menu) closeSheetMenu();
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -84,6 +85,14 @@ export function installSheetManage(): void {
   // Capture, so the tab strip's older menu (Duplicate and Floor only) never opens under this one.
   window.addEventListener("contextmenu", (event) => {
     const target = event.target instanceof Element ? event.target : null;
+    const head = target?.closest<HTMLElement>(".sl-group[data-section] > .sl-head");
+    const letter = head?.parentElement?.dataset.section as SectionLetter | undefined;
+    if (head && letter && sheetHost.peek()) {
+      event.preventDefault();
+      event.stopPropagation();
+      openSectionMenu({ letter, x: event.clientX, y: event.clientY, anchor: head });
+      return;
+    }
     const found = sheetOf(target);
     if (!found || !sheetHost.peek() || target?.closest("input")) return;
     event.preventDefault();
@@ -100,6 +109,14 @@ export function installSheetManage(): void {
       const found = sheetOf(more);
       const box = more.getBoundingClientRect();
       if (found) openSheetMenu({ sheetId: found.id, x: box.right - 200, y: box.bottom + 4, anchor: found.anchor });
+      return;
+    }
+    const sectionMore = target?.closest<HTMLElement>("[data-section-more]");
+    if (sectionMore?.dataset.sectionMore) {
+      event.preventDefault();
+      event.stopPropagation();
+      const box = sectionMore.getBoundingClientRect();
+      openSectionMenu({ letter: sectionMore.dataset.sectionMore as SectionLetter, x: box.right - 240, y: box.bottom + 4, anchor: sectionMore });
       return;
     }
     const pane = target?.closest<HTMLElement>("[data-show-pane]")?.dataset.showPane;

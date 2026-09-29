@@ -57,6 +57,18 @@
   opacity: 1;
 }
 
+/* The Section heading's menu (Renumber Sheets): in the heading row, not over it. */
+.sl-more.is-section {
+  position: static;
+  flex: 0 0 auto;
+  transform: none;
+}
+
+.sl-head:hover .sl-more.is-section,
+.sl-head:focus-within .sl-more.is-section {
+  opacity: 1;
+}
+
 .sl-item[data-patching="true"] .sl-row {
   cursor: pointer;
 }
