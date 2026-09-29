@@ -347,7 +347,11 @@ function escapeAttr(value: string): string {
 }
 
 function clickHitsViewport(desk: HTMLElement, clientX: number, clientY: number): boolean {
-  const viewport = desk.querySelector<HTMLElement>("[data-viewport]");
+  // A tap's press can repaint the desk before its lift arrives, and the lift
+  // then lands on the old, detached desk whose Viewport has no box: the first
+  // tap of every double-tap missed (critique 4, feel audit 15). Ask the live one.
+  const live = desk.isConnected ? desk : document.querySelector<HTMLElement>("[data-desk]");
+  const viewport = live?.querySelector<HTMLElement>("[data-viewport]");
   if (!viewport) {
     return false;
   }
