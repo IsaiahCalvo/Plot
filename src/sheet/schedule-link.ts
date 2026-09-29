@@ -37,12 +37,16 @@ export function scheduleContextItems(input: {
   deviceId: string | null;
   target: GridKeyTarget;
   onShow: (deviceId: string) => void;
+  onDelete?: (deviceId: string) => void;
 }): MenuItem[] {
   const { target } = input;
   const items: MenuItem[] = [];
   if (input.deviceId) {
     const id = input.deviceId;
-    items.push({ title: "Show on plan", shortcut: "Shift+Z", onclick: () => input.onShow(id) }, { type: "line", title: "" });
+    items.push({ title: "Show on plan", shortcut: "Shift+Z", onclick: () => input.onShow(id) });
+    // A row is a Device: deleting the row deletes the Device, on the plan too.
+    if (input.onDelete) items.push({ title: "Delete Device…", onclick: () => input.onDelete?.(id) });
+    items.push({ type: "line", title: "" });
   }
   items.push(
     {

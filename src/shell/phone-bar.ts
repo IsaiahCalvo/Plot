@@ -78,6 +78,7 @@ export function renderPhoneToolsHtml(armed: DeskTool): string {
       <div class="phone-tiles">
         ${tiles}
         <button type="button" class="phone-tile" data-history="undo">${icon("undo", 20)}<span>Undo</span></button>
+        <button type="button" class="phone-tile" data-history="redo">${icon("redo", 20)}<span>Redo</span></button>
         <button type="button" class="phone-tile" data-zoom-choice="fit-sheet">${icon("search", 20)}<span>Fit Sheet</span></button>
       </div>
     </aside>`;

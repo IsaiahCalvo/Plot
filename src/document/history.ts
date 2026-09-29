@@ -1,4 +1,5 @@
 import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
+import { MANAGE_ACTION_LABELS } from "./manage-actions.ts";
 
 /**
  * Undo/redo over `PlotDocument` snapshots.
@@ -176,6 +177,7 @@ export function applyBatchWithHistory(input: {
  * those are things a contractor means when he presses Ctrl+Z.
  */
 const LABELS: Record<string, string | null> = {
+  ...MANAGE_ACTION_LABELS,
   // Not steps: selection, view state, and IO.
   clearSelection: null,
   selectItems: null,

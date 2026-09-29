@@ -36,6 +36,12 @@
   color: var(--ink-inverse);
 }
 
+/* Two short verbs on one panel row: the Underlay's Replace and Remove. */
+.pp-inline-actions {
+  display: flex;
+  gap: var(--sp-1);
+}
+
 .p-btn.is-primary:hover {
   background: var(--accent-hover);
 }

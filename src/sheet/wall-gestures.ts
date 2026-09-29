@@ -208,7 +208,9 @@ function onKey(event: KeyboardEvent): void {
   const focus = focusedOpening();
   if (c.tool === "select" && focus && (event.key === "Delete" || event.key === "Backspace")) {
     event.preventDefault();
-    event.stopPropagation();
+    // Immediate: the Select tool's own Delete sits on the same window and
+    // would take the whole host Wall with the door.
+    event.stopImmediatePropagation();
     setFocusedOpening(null);
     send({ type: "editWalls", sheetId: c.sheet.id, edit: { op: "deleteOpening", shapeId: focus.wallId, openingId: focus.openingId } }, "Deleted the opening");
   }

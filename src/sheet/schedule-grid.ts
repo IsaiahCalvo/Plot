@@ -31,6 +31,8 @@ export type GridHandlers = {
   readonly onRowPick?: (kind: OpenScheduleKind, deviceId: string) => void;
   /** Show on plan from the row menu, zooming to it. */
   readonly onShowOnPlan?: (deviceId: string) => void;
+  /** Delete this row's Device, from the row menu. */
+  readonly onDeleteDevice?: (deviceId: string) => void;
 };
 
 type Sort = { readonly col: number; readonly dir: 0 | 1 };
@@ -185,7 +187,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
     contextMenu: (_sheet, _x, y, _event, _items, role) => {
       if (!state || (role !== "cell" && role !== "row")) return false as unknown as null;
       const deviceId = state.ids[Number(y)] ?? null;
-      return scheduleContextItems({ deviceId, target: keyTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id) });
+      return scheduleContextItems({ deviceId, target: keyTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id), onDelete: (id) => state?.handlers.onDeleteDevice?.(id) });
     },
     worksheets: [
       {

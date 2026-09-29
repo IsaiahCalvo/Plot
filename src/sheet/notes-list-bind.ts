@@ -21,16 +21,27 @@ export const notesListActions: { current: NotesListActions | null } = { current:
 
 const FIELD = "[data-nl-text]";
 
+/** The paper's Notes frame types the same way as the panel list; the keys work where he is. */
+const PAPER_FIELD = "[data-notes-frame] [data-note-id] [data-note-text]";
+let typingOn: "list" | "paper" = "list";
+
 function fieldFor(noteId: string): HTMLTextAreaElement | null {
+  if (typingOn === "paper") {
+    return document.querySelector<HTMLTextAreaElement>(`[data-notes-frame] [data-note-id="${CSS.escape(noteId)}"] [data-note-text]`);
+  }
   return document.querySelector<HTMLTextAreaElement>(`${FIELD}[data-nl-text="${CSS.escape(noteId)}"]`);
 }
 
+function noteIdOf(field: HTMLTextAreaElement): string {
+  return field.dataset.nlText ?? field.closest<HTMLElement>("[data-note-id]")?.dataset.noteId ?? "";
+}
+
 function rowIds(): string[] {
-  return [...document.querySelectorAll<HTMLTextAreaElement>(FIELD)].map((field) => field.dataset.nlText ?? "");
+  return [...document.querySelectorAll<HTMLTextAreaElement>(typingOn === "paper" ? PAPER_FIELD : FIELD)].map(noteIdOf);
 }
 
 /** A repaint replaces the row; put the caret back where it was. */
-export function focusNoteRow(noteId: string, caret: number | "end" = "end"): void {
+function focusRow(noteId: string, caret: number | "end" = "end"): void {
   const field = fieldFor(noteId);
   if (!field) {
     return;
@@ -38,7 +49,15 @@ export function focusNoteRow(noteId: string, caret: number | "end" = "end"): voi
   field.focus();
   const at = caret === "end" ? field.value.length : Math.min(caret, field.value.length);
   field.setSelectionRange(at, at);
-  fitRow(field);
+  if (typingOn === "list") {
+    fitRow(field);
+  }
+}
+
+/** Put the caret in a note of the Notes panel list. */
+export function focusNoteRow(noteId: string, caret: number | "end" = "end"): void {
+  typingOn = "list";
+  focusRow(noteId, caret);
 }
 
 function fitRow(field: HTMLTextAreaElement): void {
@@ -99,16 +118,17 @@ function step(from: string, by: 1 | -1): void {
   const ids = rowIds();
   const next = ids[ids.indexOf(from) + by];
   if (next) {
-    focusNoteRow(next);
+    focusRow(next);
   }
 }
 
 async function onKeyDown(event: KeyboardEvent): Promise<void> {
   const field = event.target;
-  if (!(field instanceof HTMLTextAreaElement) || field.dataset.nlText === undefined) {
+  if (!(field instanceof HTMLTextAreaElement) || (field.dataset.nlText === undefined && !field.matches(PAPER_FIELD))) {
     return;
   }
-  const id = field.dataset.nlText;
+  typingOn = field.dataset.nlText === undefined ? "paper" : "list";
+  const id = noteIdOf(field);
   const actions = notesListActions.current;
   if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || !actions) {
     return;
@@ -121,7 +141,7 @@ async function onKeyDown(event: KeyboardEvent): Promise<void> {
     const ids = rowIds();
     const after = ids[ids.indexOf(id) + 1];
     if (after) {
-      focusNoteRow(after);
+      focusRow(after);
       return;
     }
     if (value.trim() === "") {
@@ -129,7 +149,7 @@ async function onKeyDown(event: KeyboardEvent): Promise<void> {
     }
     const created = await actions.add();
     if (created) {
-      focusNoteRow(created);
+      focusRow(created);
     }
     return;
   }
@@ -139,7 +159,7 @@ async function onKeyDown(event: KeyboardEvent): Promise<void> {
     const at = ids.indexOf(id);
     const land = ids[at - 1] ?? ids[at + 1];
     if ((await actions.remove(id)) && land) {
-      focusNoteRow(land);
+      focusRow(land);
     }
     return;
   }

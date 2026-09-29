@@ -42,7 +42,8 @@ export function underlaySectionHtml(sheet: Sheet): string {
   const rows = `
     ${ppKit.row("File", `<span class="pp-static pp-ellipsis" title="${ppKit.esc(file)}">${ppKit.esc(file)}</span>`)}
     ${ppKit.row("Display", `<div class="seg pp-seg" role="group" aria-label="Underlay display">${tones}</div>`)}
-    ${ppKit.row("Opacity", slider)}`;
+    ${ppKit.row("Opacity", slider)}
+    ${ppKit.row("Plan", `<div class="pp-inline-actions"><button type="button" class="pp-btn pp-btn-inline" data-underlay-replace title="Choose another PDF or image for this Viewport" ${off}>Replace…</button><button type="button" class="pp-btn pp-btn-inline" data-underlay-remove title="Take the floor plan off this Sheet; your work stays" ${off}>Remove</button></div>`)}`;
   installUnderlayPanelListeners();
   return ppKit.section("underlay", "Underlay", rows);
 }
@@ -73,6 +74,16 @@ function send(action: PlotAction, done: string): void {
 }
 
 function onClick(event: MouseEvent): void {
+  const from = event.target instanceof Element ? event.target : null;
+  if (from?.closest("[data-underlay-remove]:not(:disabled)")) {
+    send({ type: "removeUnderlay", sheetId: sheetId() }, "Floor plan removed. Your Devices and Shapes stay.");
+    return;
+  }
+  if (from?.closest("[data-underlay-replace]:not(:disabled)")) {
+    // The dock's own picker places the file, so Replace is the same door as Place.
+    document.querySelector<HTMLInputElement>("input[data-underlay-file]")?.click();
+    return;
+  }
   const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-underlay-tone]") : null;
   const tone = button?.dataset.underlayTone;
   if (!button || button.disabled || (tone !== "faded" && tone !== "colour") || button.getAttribute("aria-pressed") === "true") {
