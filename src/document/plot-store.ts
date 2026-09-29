@@ -210,6 +210,22 @@ export type SavedPlot = { path: string; revision: string; modifiedAt: string; ba
  * document was built on; when the file on disk is no longer that one the save
  * is refused. `create` refuses to replace a file that already exists.
  */
+/**
+ * Another file in the same folder whose name differs only by case. Windows and
+ * OneDrive treat "maple street school.plt" and "Maple Street School.plt" as one
+ * file, so Plot refuses the second on every system (round 7 review).
+ */
+export function caseTwinOf(filePath: string): string | null {
+  const want = path.basename(filePath);
+  let names: string[];
+  try {
+    names = readdirSync(path.dirname(filePath));
+  } catch {
+    return null;
+  }
+  return names.find((name) => name !== want && name.toLowerCase() === want.toLowerCase()) ?? null;
+}
+
 export function writePlot(input: {
   document: PlotDocument;
   path: string;
@@ -223,6 +239,10 @@ export function writePlot(input: {
   const current = readRevision(filePath);
   if (input.create && current) {
     throw new PlotSaveRefused("exists", `A PLT named ${name} already exists in this job folder`, current);
+  }
+  const twin = input.create ? caseTwinOf(filePath) : null;
+  if (twin) {
+    throw new PlotSaveRefused("exists", `A PLT named ${twin} already exists in this job folder. Names that differ only by capitals are the same file on Windows.`);
   }
   if (!input.create && typeof input.baseRevision === "string") {
     if (!current) {
@@ -338,6 +358,10 @@ export function renamePlot(input: {
   }
   if (!caseOnly && existsSync(to)) {
     throw new PlotSaveRefused("exists", `A PLT named ${path.basename(to)} already exists in this job folder. Pick another name.`, readRevision(to));
+  }
+  const twin = caseOnly ? null : caseTwinOf(to);
+  if (twin && path.resolve(path.dirname(to), twin).toLowerCase() !== path.resolve(from).toLowerCase()) {
+    throw new PlotSaveRefused("exists", `A PLT named ${twin} already exists in this job folder. Pick another name.`);
   }
   if (current) {
     backupBeforeWrite(from, { ...(input.policy ?? DEFAULT_BACKUP_POLICY), minIntervalMs: 0 }, input.now);
