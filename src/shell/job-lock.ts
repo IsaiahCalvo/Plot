@@ -1,152 +1,161 @@
 /**
- * One editing tab per job (critique 5, finding 1). Excel and Visio lock an open
- * file; Google Docs shows the second window read-only. Plot does the same in
- * the browser: the tab that opens a job first holds a lock in localStorage,
- * refreshed every two seconds, and every other tab on that job opens read-only
- * until he chooses "Take over editing".
+ * One editing tab per job (critique 5, finding 1; critique 7, two tabs). Excel
+ * and Visio lock an open file; Google Docs shows the second window read-only.
+ * Plot asks the browser for the same thing: the Web Locks API
+ * (`navigator.locks`) holds a lock named after the job file for as long as the
+ * tab holds it, and lets go when the tab closes or crashes. There is no timer,
+ * so a tab left in the background keeps the job until he chooses otherwise.
  *
- * BroadcastChannel carries the take-over so the holder can write its last
- * changes before it lets go. The heartbeat is the fallback: a holder that
- * finds someone else's name on its lock stops editing too.
+ * Another tab asks with `ifAvailable`; refused, it opens read-only and queues a
+ * quiet request that is granted the moment the holder lets go, so it can say
+ * "the other tab closed this job". "Take over editing" first asks the holder,
+ * over BroadcastChannel, to write its last changes and let go, then takes the
+ * lock with `steal` in case that tab cannot answer. A holder whose lock is
+ * stolen hears it from the browser (its request is aborted) and turns
+ * read-only.
+ *
+ * Without Web Locks (plain http from another machine) the heartbeat lock in
+ * `job-lock-heartbeat.ts` stands in.
  */
+import { heartbeatLock } from "./job-lock-heartbeat.ts";
+import { onLockMessage, postLockMessage, tabId, whenReleased, type JobLockBackend, type LockEvents } from "./job-lock-channel.ts";
 
-const KEY = "plot.lock.v1:";
-const BEAT_MS = 2000;
-const STALE_MS = 7000;
 const HANDOVER_MS = 4000;
+const lockName = (path: string): string => `plot-job:${path}`;
 
-type LockRecord = { tabId: string; at: number };
-type LockMessage = { type: "takeover" | "released"; path: string; from: string };
+type Locks = NonNullable<Navigator["locks"]>;
 
-const tabId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+export function webLock(locks: Locks, events: LockEvents): JobLockBackend {
+  let held: string | null = null;
+  /** Ends the held request's callback, which lets go of the lock. */
+  let letGo: (() => void) | null = null;
+  let watching: string | null = null;
+  let watchStop: AbortController | null = null;
+  let generation = 0;
 
-let held: string | null = null;
-let watching: string | null = null;
-let beat: number | undefined;
-let channel: BroadcastChannel | null = null;
-let onLost: (() => Promise<void> | void) | null = null;
-let onFree: (() => void) | null = null;
-const waiters = new Map<string, () => void>();
-
-function read(path: string): LockRecord | null {
-  try {
-    const raw = localStorage.getItem(KEY + path);
-    return raw ? (JSON.parse(raw) as LockRecord) : null;
-  } catch {
-    return null;
+  function stopWatching(): void {
+    watchStop?.abort();
+    watchStop = null;
+    watching = null;
   }
-}
 
-function write(path: string): void {
-  try {
-    localStorage.setItem(KEY + path, JSON.stringify({ tabId, at: Date.now() } satisfies LockRecord));
-  } catch {
-    // Storage blocked: the file revision check still refuses a stale save.
+  /** Ask for the lock; true once it is held here. */
+  function hold(path: string, steal: boolean): Promise<boolean> {
+    const mine = ++generation;
+    return new Promise<boolean>((resolve) => {
+      const options: LockOptions = steal ? { steal: true } : { ifAvailable: true };
+      locks
+        .request(lockName(path), options, async (lock) => {
+          if (!lock) return resolve(false);
+          let end!: () => void;
+          const ended = new Promise<void>((done) => (end = done));
+          held = path;
+          letGo = end;
+          resolve(true);
+          await ended;
+        })
+        .catch(() => {
+          // Aborted: another tab stole the lock.
+          resolve(false);
+          if (mine === generation && held === path) {
+            held = null;
+            letGo = null;
+            void lose(path, false);
+          }
+        });
+    });
   }
-}
 
-function clear(path: string): void {
-  try {
-    if (read(path)?.tabId === tabId) localStorage.removeItem(KEY + path);
-  } catch {
-    // Nothing to clear.
+  /** Wait quietly for the holder to let go. */
+  function watch(path: string): void {
+    stopWatching();
+    const stop = new AbortController();
+    watchStop = stop;
+    watching = path;
+    locks
+      .request(lockName(path), { signal: stop.signal }, async () => undefined)
+      .then(() => {
+        if (watchStop === stop && watching === path && held === null) events.free();
+      })
+      .catch(() => undefined);
   }
-}
 
-function post(message: LockMessage): void {
-  channel?.postMessage(message);
-}
-
-function live(record: LockRecord | null): boolean {
-  return record !== null && record.tabId !== tabId && Date.now() - record.at < STALE_MS;
-}
-
-async function lose(): Promise<void> {
-  const path = held;
-  if (!path) return;
-  held = null;
-  watching = path;
-  await onLost?.();
-  post({ type: "released", path, from: tabId });
-}
-
-function tick(): void {
-  if (held) {
-    const record = read(held);
-    if (record && live(record)) {
-      void lose();
-      return;
-    }
-    write(held);
-  } else if (watching && !live(read(watching))) {
-    onFree?.();
+  function drop(): void {
+    const end = letGo;
+    held = null;
+    letGo = null;
+    end?.();
   }
-}
 
-function listen(): void {
-  if (channel || typeof BroadcastChannel === "undefined") return;
-  channel = new BroadcastChannel("plot-job-lock");
-  channel.onmessage = (event: MessageEvent<LockMessage>) => {
-    const message = event.data;
-    if (message.from === tabId) return;
+  async function lose(path: string, stillHeld: boolean): Promise<void> {
+    // Write the last changes while the lock is still ours, then let go.
+    await events.lost();
+    if (stillHeld) drop();
+    postLockMessage("released", path);
+    watch(path);
+  }
+
+  onLockMessage((message) => {
     if (message.type === "takeover" && message.path === held) {
-      void lose();
-    } else if (message.type === "released") {
-      waiters.get(message.path)?.();
-      if (message.path === watching) onFree?.();
+      const path = held;
+      // This tab lets go itself; a steal that lands meanwhile is not a second loss.
+      generation += 1;
+      void lose(path, true);
     }
+  });
+
+  return {
+    async claim(path) {
+      if (held === path) return "editor";
+      if (held) drop();
+      stopWatching();
+      if (await hold(path, false)) return "editor";
+      watch(path);
+      return "readonly";
+    },
+    async takeOver(path) {
+      stopWatching();
+      const state = await locks.query().catch(() => null);
+      const busy = state?.held?.some((lock) => lock.name === lockName(path)) ?? true;
+      postLockMessage("takeover", path);
+      if (busy) await whenReleased(path, HANDOVER_MS);
+      await hold(path, true);
+    },
+    release() {
+      const path = held;
+      generation += 1;
+      drop();
+      stopWatching();
+      if (path) postLockMessage("released", path);
+    },
+    holding: (path) => path !== null && held === path,
   };
+}
+
+let handlers: LockEvents = { lost: () => undefined, free: () => undefined };
+const events: LockEvents = { lost: () => handlers.lost(), free: () => handlers.free() };
+let backend: JobLockBackend | null = null;
+
+function pick(): JobLockBackend {
+  if (backend) return backend;
+  const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+  backend = locks && typeof locks.request === "function" ? webLock(locks, events) : heartbeatLock(events);
+  return backend;
 }
 
 export const jobLock = {
   tabId,
   /** Hold the lock on this job, or learn that another tab does. */
-  claim(path: string): "editor" | "readonly" {
-    listen();
-    if (held && held !== path) clear(held);
-    held = null;
-    watching = null;
-    window.clearInterval(beat);
-    beat = window.setInterval(tick, BEAT_MS);
-    if (live(read(path))) {
-      watching = path;
-      return "readonly";
-    }
-    held = path;
-    write(path);
-    return "editor";
-  },
+  claim: (path: string): Promise<"editor" | "readonly"> => pick().claim(path),
   /** Ask the holder to write and let go, then hold it here. */
-  async takeOver(path: string): Promise<void> {
-    listen();
-    const released = new Promise<void>((resolve) => {
-      waiters.set(path, resolve);
-      window.setTimeout(resolve, live(read(path)) ? HANDOVER_MS : 0);
-    });
-    post({ type: "takeover", path, from: tabId });
-    await released;
-    waiters.delete(path);
-    watching = null;
-    held = path;
-    write(path);
-  },
+  takeOver: (path: string): Promise<void> => pick().takeOver(path),
   /** Let go: the job closed, or the tab is going away. */
-  release(): void {
-    if (held) {
-      const path = held;
-      clear(path);
-      post({ type: "released", path, from: tabId });
-    }
-    held = null;
-    watching = null;
-  },
-  holding(path: string | null): boolean {
-    return path !== null && held === path;
-  },
+  release: (): void => pick().release(),
+  holding: (path: string | null): boolean => pick().holding(path),
   onLost(handler: () => Promise<void> | void): void {
-    onLost = handler;
+    handlers = { ...handlers, lost: handler };
   },
   onFree(handler: () => void): void {
-    onFree = handler;
+    handlers = { ...handlers, free: handler };
   },
 };
