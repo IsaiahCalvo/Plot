@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyAction, createProject, issuedSheets, parsePlot, renderIssuePdf, serializePlot } from "../src/document/index.ts";
 import { applyWithHistory, createHistory } from "../src/document/history.ts";
 import { drawingNumber, formatSheetInSet } from "../src/document/sheet.ts";
+import { sheetIdAfter } from "../src/document/sheet-actions.ts";
 import type { PlotAction, PlotDocument } from "../src/document/model.ts";
 
 /** Add, delete and reorder Sheets: one undo step each, numbers that follow the order. */
@@ -106,6 +107,27 @@ describe("move a Sheet", () => {
     expect(at("Level 2")).toBeGreaterThan(0);
     expect(at("Level 2")).toBeLessThan(at("Level 3"));
     expect(at("Level 3")).toBeLessThan(at("Level 1"));
+  });
+
+  it("follows the open Sheet through a renumber, both ways", () => {
+    const before = threeFloors();
+    const after = run(before, { type: "moveSheet", sheetId: "B3", section: "B", index: 0 });
+    // Level 2 was B2; after the move it is B03, and undo takes it back to B2.
+    expect(sheetIdAfter(before, after, "B2")).toBe("B3");
+    expect(sheetIdAfter(after, before, "B3")).toBe("B2");
+    expect(sheetIdAfter(before, run(before, { type: "deleteSheet", sheetId: "B2", devices: "unplace" }), "B2")).toBeNull();
+  });
+
+  it("the history names each step with its time, oldest first", () => {
+    const history = createHistory();
+    const start = threeFloors();
+    history.reset(start);
+    const moved = applyWithHistory({ history, document: start, action: { type: "moveSheet", sheetId: "B3", section: "B", index: 0 }, label: "Move Sheet B03" });
+    applyWithHistory({ history, document: moved, action: { type: "deleteSheet", sheetId: "B1", devices: "unplace" }, label: "Delete Sheet B01" });
+    history.undo();
+    const rows = history.timeline();
+    expect(rows.map((row) => [row.label, row.offset])).toEqual([["Open", -1], ["Move Sheet B03", 0], ["Delete Sheet B01", 1]]);
+    expect(rows.every((row) => typeof row.at === "number")).toBe(true);
   });
 
   it("a drop in place changes nothing and is not a step", () => {

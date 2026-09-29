@@ -103,6 +103,8 @@ export function renderPhoneFileDrawerHtml(input: { document: PlotDocument }): st
         ${row("Save now", "save", "#save-plot", "Writes the job file again")}
         ${row("Add a Sheet", "plus", `[data-add-sheet="${escapeAttr(section)}"]`, `A new Sheet in Section ${section}`)}
         <div class="phone-rename" data-rename-slot></div>
+        <button type="button" class="phone-row" data-show-pane="history">${icon("history", 20)}<span class="phone-row-text"><b>History</b><span>Every step, to go back or forward</span></span></button>
+        <button type="button" class="phone-row" data-show-pane="markups">${icon("list", 20)}<span class="phone-row-text"><b>Markups</b><span>Everything drawn on this Sheet</span></span></button>
         ${row("New Project", "file", "[data-empty-create]", "Start a new job folder")}
         ${row("Open another job", "folder", "[data-open-another]", "Any job file in the jobs folder")}
         ${row("About Plot", "info", "[data-open-about]", "Credits and licences")}

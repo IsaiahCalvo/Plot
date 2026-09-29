@@ -8,6 +8,15 @@ import { addSheetAt, esc, nextFloor, sheetHost } from "./sheet-manage.ts";
  * he is on), the floor in the building (one above the highest there), and a
  * title (blank takes "Sheet B04"). Enter adds it and opens it.
  */
+let closeOpen: (() => void) | null = null;
+
+/** Esc's first job while the card is up; true when it closed it. */
+export function closeAddSheet(): boolean {
+  if (!closeOpen) return false;
+  closeOpen();
+  return true;
+}
+
 export function openAddSheet(anchor: HTMLElement): void {
   document.querySelector("[data-add-sheet-card]")?.remove();
   const host = sheetHost.peek();
@@ -51,8 +60,10 @@ export function openAddSheet(anchor: HTMLElement): void {
   };
   const close = (): void => {
     card.remove();
+    closeOpen = null;
     window.removeEventListener("pointerdown", away, true);
   };
+  closeOpen = close;
   window.addEventListener("pointerdown", away, true);
   card.addEventListener("keydown", (event) => {
     event.stopPropagation();

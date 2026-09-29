@@ -65,8 +65,10 @@ export function addSheetAt(letter: SectionLetter, floor: number, index?: number,
   // and in Section D it goes before the Patching Schedule's Sheets.
   const id = nextSheetId(doc, letter);
   const plain = doc.sections.find((item) => item.letter === letter)?.sheets.filter((sheet) => !isPatchingSheet(sheet)).length ?? 0;
-  actions.push({ type: "moveSheet", sheetId: id, section: letter, index: Math.min(index ?? plain, plain) });
-  host.run(actions, `Add Sheet to Section ${letter}`, "Sheet added", id);
+  const at = Math.min(index ?? plain, plain);
+  actions.push({ type: "moveSheet", sheetId: id, section: letter, index: at });
+  const number = drawingNumber(`${letter}${at + 1}`);
+  host.run(actions, `Add Sheet ${number}`, `Added ${number}`, id);
 }
 
 /** The floor a new Sheet in a Section most likely is: one above the highest there. */

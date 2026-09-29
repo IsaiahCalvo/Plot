@@ -423,3 +423,23 @@ body.is-sheet-dragging * {
 .is-phone .ml-row {
   min-height: 44px;
 }
+
+/* The empty-Section hint only shows while a Sheet is being dragged. */
+.sl-drop-hint {
+  display: none;
+}
+
+body.is-row-drag .sl-drop-hint {
+  display: block;
+}
+
+/* No keyboard on a phone: the menu drops its key hints. */
+@media (pointer: coarse) {
+  .sheet-menu .menu-item kbd {
+    display: none;
+  }
+
+  .sheet-menu .menu-item {
+    min-height: 44px;
+  }
+}

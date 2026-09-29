@@ -204,6 +204,11 @@ export function sheetIdAfter(before: Pick<SheetHost, "sections">, after: Pick<Sh
   const all = (host: Pick<SheetHost, "sections">): Sheet[] => host.sections.flatMap((item) => item.sheets);
   const was = all(before).find((sheet) => sheet.id === sheetId);
   if (!was) return null;
-  const match = all(after).find((sheet) => sheet.shapes === was.shapes && sheet.viewport === was.viewport);
-  return match?.id ?? (all(after).some((sheet) => sheet.id === sheetId) ? sheetId : null);
+  const same = (a: Sheet, b: Sheet): boolean => a.shapes === b.shapes && a.viewport === b.viewport;
+  const match = all(after).find((sheet) => same(sheet, was));
+  if (match) return match.id;
+  // Same id, but edited (new Shapes): still his Sheet, unless another Sheet was renumbered into it.
+  const holder = all(after).find((sheet) => sheet.id === sheetId);
+  if (!holder || all(before).some((sheet) => sheet !== was && same(sheet, holder))) return null;
+  return sheetId;
 }

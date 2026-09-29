@@ -4393,7 +4393,8 @@ function runSheetEdit(actions: readonly PlotAction[], label: string, done: strin
   try {
     for (const action of actions) {
       const after = applyAction({ document: next, action });
-      follow = follow ? (sheetIdAfter(next, after, follow) ?? (findSheet(after, follow) ? follow : null)) : follow;
+      // A Sheet this step made (not in `next` yet) is found by its id; any other is followed.
+      if (follow) follow = findSheet(next, follow) ? sheetIdAfter(next, after, follow) : findSheet(after, follow) ? follow : null;
       next = after;
     }
   } catch (error) {
@@ -4408,7 +4409,9 @@ function runSheetEdit(actions: readonly PlotAction[], label: string, done: strin
     const left = allSheets(next);
     follow = left[Math.min(Math.max(at, 0), left.length - 1)]?.id ?? null;
   }
-  state.document = next;
+  // A pick on another Sheet does not follow him to this one.
+  const picked = selectionSheetId(next.selection);
+  state.document = picked && picked !== follow ? applyAction({ document: next, action: { type: "clearSelection" } }) : next;
   state.selectedSheetId = follow;
   state.focus = "sheet";
   syncSelectedSheet();

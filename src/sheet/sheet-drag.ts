@@ -85,7 +85,7 @@ function start(x: number, y: number): void {
   document.body.append(ghost, line);
   live = { ghost, line, drop: null, dx: x - rect.left, dy: y - rect.top };
   pending.source.classList.add("is-drag-source");
-  document.body.classList.add("is-sheet-dragging");
+  document.body.classList.add("is-sheet-dragging", `is-${pending.kind}-drag`);
   move(x, y);
 }
 
@@ -117,7 +117,7 @@ function finish(commit: boolean): void {
     window.setTimeout(() => (swallowClick = false), 0);
   }
   was?.source.classList.remove("is-drag-source");
-  document.body.classList.remove("is-sheet-dragging");
+  document.body.classList.remove("is-sheet-dragging", "is-row-drag", "is-tab-drag");
   const dragged = live !== null;
   live = null;
   pending = null;

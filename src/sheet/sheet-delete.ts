@@ -25,6 +25,15 @@ function holds(facts: ReturnType<typeof sheetDeleteFacts>): string {
   return `Its ${list} go with it.`;
 }
 
+let closeOpen: (() => void) | null = null;
+
+/** Esc's first job while the question is up; true when it closed it. */
+export function closeDeleteSheet(): boolean {
+  if (!closeOpen) return false;
+  closeOpen();
+  return true;
+}
+
 export function openDeleteSheet(sheetId: string): void {
   const host = sheetHost.peek();
   const doc = host?.document();
@@ -71,8 +80,10 @@ export function openDeleteSheet(sheetId: string): void {
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const close = (): void => {
     wrap.remove();
+    closeOpen = null;
     if (opener?.isConnected) opener.focus({ preventScroll: true });
   };
+  closeOpen = close;
   form.querySelectorAll<HTMLInputElement>("input[name='sheet-fate']").forEach((radio) => {
     radio.addEventListener("change", () => {
       const drop = form.querySelector<HTMLInputElement>("input[value='delete']")!.checked;

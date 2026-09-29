@@ -1,9 +1,11 @@
 import type { SectionLetter } from "../document/model.ts";
-import { openAddSheet } from "./sheet-add.ts";
-import { openDeleteSheet } from "./sheet-delete.ts";
+import { repaintApp } from "../shell/contracts.ts";
+import { openLeftPanel, setChromeState } from "../shell/chrome-state.ts";
+import { closeAddSheet, openAddSheet } from "./sheet-add.ts";
+import { closeDeleteSheet, openDeleteSheet } from "./sheet-delete.ts";
 import { bindSheetDrag } from "./sheet-drag.ts";
 import { moveSheetTo, renameSheet, sectionOfSheet, sheetHost } from "./sheet-manage.ts";
-import { openSheetMenu } from "./sheet-menu.ts";
+import { closeSheetMenu, openSheetMenu } from "./sheet-menu.ts";
 
 /**
  * The Sheet edits' listeners, installed once and delegated from the window so
@@ -30,6 +32,17 @@ function refocus(kind: "row" | "tab", letter: SectionLetter, index: number): voi
 }
 
 function onKey(event: KeyboardEvent): void {
+  // Esc closes this module's question, card or menu before the chrome closes
+  // a phone drawer under it. Installed before the chrome's keys, so it is first.
+  if (event.key === "Escape") {
+    const menu = document.querySelector(".sheet-menu") !== null;
+    if (closeDeleteSheet() || closeAddSheet() || menu) {
+      if (menu) closeSheetMenu();
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+  }
   const target = event.target instanceof Element ? event.target : null;
   if (!target?.matches(".sl-row, [data-sheet-tab]") || !sheetHost.peek()) return;
   const found = sheetOf(target);
@@ -87,6 +100,16 @@ export function installSheetManage(): void {
       const found = sheetOf(more);
       const box = more.getBoundingClientRect();
       if (found) openSheetMenu({ sheetId: found.id, x: box.right - 200, y: box.bottom + 4, anchor: found.anchor });
+      return;
+    }
+    const pane = target?.closest<HTMLElement>("[data-show-pane]")?.dataset.showPane;
+    if (pane === "history" || pane === "markups") {
+      // The phone's File drawer: the same panel, in the drawer the Layers stop uses.
+      event.preventDefault();
+      event.stopPropagation();
+      openLeftPanel(pane);
+      setChromeState({ phoneStop: "layers" });
+      repaintApp.peek()?.();
       return;
     }
     const add = target?.closest<HTMLElement>("[data-add-sheet-menu]");
