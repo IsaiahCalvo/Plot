@@ -42,6 +42,20 @@ export function screenTagPx(sizePt: number, screenPxPerIn: number): number {
   return Math.round(Math.max(8, (sizePt / 72) * screenPxPerIn) * 10) / 10;
 }
 
+/**
+ * Critique 4, finding 6: below this many screen px a paper-size tag cannot be
+ * read. There the desk draws the symbols only, as a page view does, instead
+ * of blowing tags up past their paper size so they pile on each other and on
+ * the symbols. Hover and a pick still show one Device's tag.
+ */
+export const TAG_READABLE_PX = 6;
+
+/** The tag's screen size: paper-true once it can be read, else the floor for hover and pick. */
+export function shownTagPx(sizePt: number, screenPxPerIn: number): { px: number; readable: boolean } {
+  const paper = (sizePt / 72) * screenPxPerIn;
+  return paper >= TAG_READABLE_PX ? { px: Math.round(paper * 10) / 10, readable: true } : { px: screenTagPx(sizePt, screenPxPerIn), readable: false };
+}
+
 /** The tag's screen size from the glyph's: about 40%, held between 8 and 11 px. */
 export function tagPxFor(glyphPx: number): number {
   return Math.round(Math.min(11, Math.max(8, glyphPx * 0.4)) * 10) / 10;
@@ -265,7 +279,8 @@ export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, Pap
     // Screen px per paper inch, from the cameras, not from the glyph: a glyph
     // held at its 11 px floor must not stretch the tag layout.
     const k = (box.width / ow) * TAG_LAYOUT_PX_PER_IN;
-    const px = tag.sizePt ? screenTagPx(tag.sizePt, k) : tagPxFor(Math.min(box.width, box.height));
+    const shownPx = tag.sizePt ? shownTagPx(tag.sizePt, k) : { px: tagPxFor(Math.min(box.width, box.height)), readable: true };
+    const px = shownPx.px;
     // Where the glyph paints bigger than paper (the floor), push the tag out by the difference.
     // A picked Device's frame and handles stand outside its glyph (select-ui.ts
     // deviceFrameBox), so its tag steps out past them instead of under them.
@@ -292,10 +307,15 @@ export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, Pap
     drawLeader(mark, tag.leader ? { x1: tag.leader.x1 * k, y1: tag.leader.y1 * k, x2: sx, y2: sy } : undefined);
     const left = box.left + box.width / 2 + dx;
     const top = box.top + box.height / 2 + dy;
-    shown.push({ mark, rect: { left, top, right: left + w, bottom: top + h }, first: mark.classList.contains("is-selected") });
+    shown.push({ mark, rect: { left, top, right: left + w, bottom: top + h }, first: mark.classList.contains("is-selected"), readable: shownPx.readable });
   }
-  for (const [index, hidden] of hideCrowdedTags(shown.map((item) => ({ rect: item.rect, first: item.first }))).entries()) {
-    const mark = shown[index]!.mark;
+  // Too small to read: symbols only (no half-hidden tags). Readable: the paper
+  // layout, which never overlaps, with the crowd check kept as a safety net.
+  const crowded = hideCrowdedTags(shown.filter((item) => item.readable).map((item) => ({ rect: item.rect, first: item.first })));
+  let next = 0;
+  for (const item of shown) {
+    const mark = item.mark;
+    const hidden = item.readable ? crowded[next++] : true;
     if (hidden) {
       mark.dataset.tagHidden = "";
     } else {
@@ -304,7 +324,7 @@ export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, Pap
   }
 }
 
-type ScreenTag = { mark: HTMLElement; rect: Rect; first: boolean };
+type ScreenTag = { mark: HTMLElement; rect: Rect; first: boolean; readable: boolean };
 
 /**
  * On screen only. The paper lays tags out at print size, but the screen holds
