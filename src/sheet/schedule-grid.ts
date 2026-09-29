@@ -11,6 +11,7 @@ import { openMenuAt } from "./context-menu-bind.ts";
 import type { Row } from "./context-menu.ts";
 import { headerMenuItems, hiddenColumns, setColumnHidden, showAllColumns } from "./schedule-columns.ts";
 import { toTsv } from "../document/delimited.ts";
+import { isTextEntryTarget } from "../document/history.ts";
 
 /**
  * The Schedule's editing surface is Jspreadsheet CE (MIT), not a grid of our
@@ -346,11 +347,39 @@ function onTabKey(event: KeyboardEvent): void {
   focusSinkSoon();
 }
 
+/**
+ * Jspreadsheet CE listens for paste on the whole document and, while a cell
+ * is picked, takes every paste on the page: it cancels a paste into the phone
+ * card's Description or the Find box, and throws on an empty clipboard. The
+ * grid's own pastes arrive on its sink and never reach the document, so the
+ * engine is kept off every other paste: one into a text field stays that
+ * field's, and one anywhere else while a cell is picked (a phone, where the
+ * sink never takes focus) goes through Plot's paste, one undo step.
+ */
+function onPagePaste(event: ClipboardEvent): void {
+  const state = live;
+  if (!state || jspreadsheet.current !== state.sheet) return;
+  // The sink and a cell's own editor are the grid's; leave them to it.
+  if (event.target instanceof Node && state.host.contains(event.target)) return;
+  const held = state.sheet;
+  jspreadsheet.current = null;
+  window.setTimeout(() => {
+    if (jspreadsheet.current === null && live === state) jspreadsheet.current = held;
+  }, 0);
+  if (event.target instanceof Element && isTextEntryTarget(event.target)) return;
+  event.preventDefault();
+  const text = event.clipboardData?.getData("text/plain") ?? "";
+  if (text.length > 0 && state.host.isConnected) {
+    keyTarget(state).paste(text);
+  }
+}
+
 function installTabWrap(): void {
   const marks = globalThis as unknown as Record<string, boolean>;
   if (!marks.__plotGridTab) {
     marks.__plotGridTab = true;
     window.addEventListener("keydown", onTabKey, true);
+    window.addEventListener("paste", onPagePaste, true);
   }
 }
 
