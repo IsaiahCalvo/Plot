@@ -2091,9 +2091,9 @@ label.dock-btn {
   grid-template-columns: var(--w-rail-strip) 0 minmax(0, 1fr) var(--w-right-rail);
 }
 
-/* Critique 4, finding 12: with nothing picked, the properties panel folds to
-   its header and its undo and zoom strip, a card over the canvas's corner, so
-   the Sheet gets the width. The chevron opens it; a pick opens it too. */
+/* Under 1280 the chevron folds the properties panel to its header and its
+   undo and zoom strip, a card over the canvas's corner, so the Sheet gets the
+   width. It stays folded or open as he left it; a pick does not change it. */
 .props-expand {
   display: none;
 }

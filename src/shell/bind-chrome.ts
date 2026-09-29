@@ -467,8 +467,8 @@ export function applyChromeState(root: ParentNode = document): void {
  */
 function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftShown: boolean, idle = false): void {
   // Critique 4, finding 12: under 1280 the left panel stands over the Sheet
-  // and no longer shrinks Fit, and with nothing picked the properties panel
-  // folds to its header, so the Sheet keeps the width. Its toggle brings it back.
+  // and no longer shrinks Fit. The properties panel folds to its header only
+  // when he folds it with its chevron.
   const left = 0;
   const right = 0;
   frame.classList.toggle("is-props-idle", idle);
@@ -490,14 +490,25 @@ function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftSh
   frame.dispatchEvent(new CustomEvent("plot:desk-inset", { detail: { left, right, bottom }, bubbles: true }));
 }
 
-/** He opened the folded properties panel; it stays open until he folds it. */
-let propsPinned = false;
+/**
+ * The properties panel folds only when he folds it (artifact comment: it
+ * folded and opened on every click as the pick came and went, and the Sheet
+ * re-fit each time). Rayon keeps its panel open; so does Plot, until the
+ * chevron folds it. The choice is kept for this browser.
+ */
+const PROPS_FOLDED_KEY = "plot.propsFolded.v1";
+let propsFolded = readPropsFolded();
+
+function readPropsFolded(): boolean {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem(PROPS_FOLDED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function propsIdle(breakpoint: BreakpointName): boolean {
-  if (propsPinned || (breakpoint !== "medium" && breakpoint !== "narrow")) return false;
-  const picked = selection.get();
-  const nothing = !picked || picked.kind === "none" || (picked.kind === "pick" && picked.items.length === 0);
-  return nothing && deskFocus.get() === "sheet";
+  return propsFolded && (breakpoint === "medium" || breakpoint === "narrow");
 }
 
 if (typeof document !== "undefined") {
@@ -505,7 +516,12 @@ if (typeof document !== "undefined") {
     const button = event.target instanceof Element ? event.target.closest("[data-props-expand]") : null;
     if (!button) return;
     event.preventDefault();
-    propsPinned = !propsPinned;
+    propsFolded = !propsFolded;
+    try {
+      localStorage.setItem(PROPS_FOLDED_KEY, propsFolded ? "1" : "0");
+    } catch {
+      // Kept for this visit only.
+    }
     applyChromeState();
   });
 }
