@@ -216,7 +216,7 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
       { edit: "device-h", value: num(placed.heightIn), label: "Height", unit: "in", numeric: true, data: who },
     ))}
     ${device.sizeOverride ? row("Size", `<button type="button" class="pp-btn pp-btn-inline" data-pp-project-size ${who} title="Give this Device the Project symbol size again">Use Project size</button>`) : ""}`
-    : row("Placement", stat("Unplaced", "Drag it from the Unplaced list onto the plan"));
+    : row("Placement", `<button type="button" class="pp-btn pp-btn-inline" data-place-unplaced="${esc(device.id)}" title="Or drag it from the Unplaced list onto the plan">Place on this Sheet</button>`);
   const room = deviceField(device, "location");
   const propertyRows = `
     ${row("Category", stat(category?.name ?? "None"))}

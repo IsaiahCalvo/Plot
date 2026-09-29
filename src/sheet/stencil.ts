@@ -74,7 +74,7 @@ export function renderStencilHtml(input: {
       const block = input.document.stencil.blocks.find((item) => item.id === device.blockId);
       const kind = block ? tileWords(input.document, block).name : "";
       return `<div class="unplaced-row">
-          <button type="button" class="unplaced-link num" data-select-device="${escapeAttr(device.id)}" aria-current="${current}">${escapeAttr(device.name)}</button>
+          <button type="button" class="unplaced-link num" data-select-device="${escapeAttr(device.id)}" aria-current="${current}" title="Drag onto the plan to place ${escapeAttr(device.name)}. Right-click for more.">${escapeAttr(device.name)}</button>
           <span class="unplaced-kind">${escapeAttr(kind)}</span>
           <button type="button" class="row-toggle" data-delete-device="${escapeAttr(device.id)}" aria-label="Delete ${escapeAttr(device.name)}" title="Delete ${escapeAttr(device.name)}">${icon("trash", 14)}</button>
         </div>`;

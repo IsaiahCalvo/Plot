@@ -1602,10 +1602,8 @@ async function nudgeUnderlay(xIn: number, yIn: number): Promise<void> {
   }
   const before = findSheet(state.document, state.selectedSheetId);
   try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "nudgeUnderlay", sheetId: state.selectedSheetId, xIn, yIn },
-    });
+    // Every frame of the drag writes; the release is the one undo step.
+    dragWrite("drag:underlay", { type: "nudgeUnderlay", sheetId: state.selectedSheetId, xIn, yIn }, "Move the Underlay");
     const after = findSheet(state.document, state.selectedSheetId);
     if (before && after) {
       if (JSON.stringify(before.titleBlock) !== JSON.stringify(after.titleBlock)) {
@@ -3436,10 +3434,8 @@ async function resizeDevice(deviceId: string, widthIn: number, heightIn: number)
     return;
   }
   try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "resizeDevice", deviceId, widthIn, heightIn },
-    });
+    // Every frame of the corner drag writes; the release is the one undo step.
+    dragWrite(`drag:device-size:${deviceId}`, { type: "resizeDevice", deviceId, widthIn, heightIn }, "Resize Device");
     window.clearTimeout(fieldSaveTimer);
     fieldSaveTimer = window.setTimeout(() => {
       void persistOpen("Saved size");

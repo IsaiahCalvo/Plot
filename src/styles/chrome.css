@@ -1892,6 +1892,11 @@ label.dock-btn {
   background: var(--fill-soft);
 }
 
+/* An Unplaced Device drags onto the plan (src/sheet/manage-drag.ts). */
+.unplaced-link {
+  cursor: grab;
+}
+
 .layer-name,
 .note-text,
 .unplaced-kind {
