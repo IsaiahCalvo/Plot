@@ -313,9 +313,9 @@ rename undo on disk, damaged list). `npx tsc` and `npx vitest run` pass: 80 file
 | Shortcut spelling | Fixed | The schedule row menu says Shift Z, Ctrl C, Ctrl V, Del, as every other menu does. |
 | Refused name leaves the field blank | Not a bug | By design (Survey's rule): Enter keeps what he typed so he can fix it; leaving the field puts the old name back, which the re-walk confirmed. |
 | Vertex right-click has no Delete vertex | Open | Alt-click, double-click and Del on a picked grip all remove it. The canvas menu is built without sight of the grip under the pointer; wiring it is a larger change than it is worth this pass. |
-| Notes frame lands on the building | Open | Still bottom right of the Viewport. Finding the emptiest corner of an Underlay needs a reading of its ink; carried over. |
+| Notes frame lands on the building | Fixed in round 7 | The desk reads the Underlay's ink and what is drawn; the frame goes in clear paper nearest the title block, or where least is drawn on a full sheet (`build-v3/round-7`). |
 | Keyboard order: rail and tabs after ~50 stops | Open | The DOM puts the desk and dock first. Moving the rail first changes every chrome test's Tab walk; carried over. |
-| Read-only tab looks editable | Open | Edits are dropped with the banner's pulse, so nothing is lost; greying every field is a separate pass. |
+| Read-only tab looks editable | Fixed in round 7 | Fields show as plain values, leave the Tab order and say why; switches and verbs are disabled (`build-v3/round-7`). |
 | No blank row to add a schedule row | Open | Rows are Devices: they come from the plan, the Unplaced well, or an Excel paste with new tags. The help line could say so; left for the schedule owner. |
 
 ## Score after the fixes
