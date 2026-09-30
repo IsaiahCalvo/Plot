@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { applyAction, createProject, preparePlotForSave } from "../../src/document/index.ts";
 import { largestFittingScale } from "../../src/document/printed-scale.ts";
 import { viewportBoxInches } from "../../src/document/sheet.ts";
+import { BUILTIN_A1, BUILTIN_N1, builtinTypicalsLibrary } from "../../src/document/typicals-builtin.ts";
 
 const [pdfPath, outPath, aerialPath = "scripts/demo/demo-aerial.png"] = process.argv.slice(2);
 if (!pdfPath || !outPath) throw new Error("usage: make-demo-job.ts <floor-plan.pdf> <out.json> [aerial.png]");
@@ -29,6 +30,16 @@ document = applyAction({
   },
 });
 
+// Typicals: door A1 and dome N1 from the EDC library (interim pictures cropped
+// from Schneider's SE-011, pages 81 and 95). Card readers give A1 and cameras
+// N1 by default, so every one dropped below fills its bubble: L,A1 and A1,N1.
+const library = builtinTypicalsLibrary();
+for (const [typical, id] of [[BUILTIN_A1, "demo-typical-a1"], [BUILTIN_N1, "demo-typical-n1"]] as const) {
+  document = applyAction({ document, action: { type: "copyLibraryTypical", typical, cableTypes: library.cableTypes, id } });
+}
+document = applyAction({ document, action: { type: "setBlockDefaultTypical", blockId: "block-cr", typicalId: "demo-typical-a1" } });
+document = applyAction({ document, action: { type: "setBlockDefaultTypical", blockId: "block-c", typicalId: "demo-typical-n1" } });
+
 // Plan feet -> PDF points (make-floor-plan.mjs: 18 pt per foot from 432, 360) -> Viewport inches.
 const sheet = document.sections.find((s) => s.letter === "B")!.sheets[0]!;
 const placement = sheet.viewport.underlay!.placement;
@@ -48,6 +59,12 @@ const devices: Array<[string, number, number]> = [
 for (const [blockId, x, y] of devices) {
   document = applyAction({ document, action: { type: "dropDevice", sheetId: "B1", blockId, ...at(x, y) } });
 }
+
+// One camera runs two CAT6 (set by hand), and one WAP is not decided yet:
+// Issue lists it before the set goes out.
+const byName = (name: string) => document.devices.find((device) => device.name === name)!.id;
+document = applyAction({ document, action: { type: "setDeviceLinkText", deviceId: byName("C-1-02"), field: "cable", text: "(2)A1" } });
+document = applyAction({ document, action: { type: "setDeviceLinkText", deviceId: byName("WAP-1-01"), field: "typical", text: "TBD" } });
 
 // B2: the site. The aerial is 1200 x 800 px at a quarter foot a pixel.
 const aerial = readFileSync(aerialPath);

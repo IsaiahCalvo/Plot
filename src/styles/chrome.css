@@ -1800,6 +1800,7 @@ label.dock-btn {
 
 .ip-badge,
 .pp-override {
+  white-space: nowrap;
   padding: 0 5px;
   border-radius: var(--r-card);
   background: var(--accent-wash);

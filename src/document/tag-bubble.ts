@@ -55,10 +55,10 @@ export function bubblesOn(host: BubbleHost): boolean {
 export function bubbleDiameterIn(texts: readonly BubbleText[], sizePt: number): number {
   const sizeIn = sizePt / 72;
   const lowerPt = sizePt * BUBBLE_LOWER_RATIO;
-  let radius = sizeIn * 1.45;
+  let radius = sizeIn * 1.35;
   for (const text of texts) {
-    radius = Math.max(radius, tagWidthIn(text.name, sizePt) / 1.5);
-    radius = Math.max(radius, tagWidthIn(text.cable, lowerPt) / 0.74, tagWidthIn(text.typical, lowerPt) / 0.74);
+    radius = Math.max(radius, tagWidthIn(text.name, sizePt) / 1.7);
+    radius = Math.max(radius, tagWidthIn(text.cable, lowerPt) / 0.8, tagWidthIn(text.typical, lowerPt) / 0.8);
   }
   return Math.round(radius * 2 * 1000) / 1000;
 }

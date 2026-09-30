@@ -10,7 +10,7 @@ import { armTool, selection as selectionStore } from "../shell/contracts.ts";
 import type { PickItem } from "../document/select.ts";
 import { armTouchMove } from "./device-drag.ts";
 import { editHost } from "./edit-spec.ts";
-import { cableSpecText } from "../document/device-links.ts";
+import { cableSpecText, defaultTypicalSlot, typicalSlotText } from "../document/device-links.ts";
 import { CABLE_HINT, cableDatalistHtml, linkSelectAction, typicalOptions } from "./typical-fields.ts";
 
 /**
@@ -83,7 +83,9 @@ export function deviceCardHtml(document: PlotDocument, device: Device): string {
 function linkFieldsHtml(document: PlotDocument, device: Device): string {
   const override = device.typical?.override === true;
   const selected = !override ? "default" : device.typical!.kind === "ref" ? device.typical!.typicalId : device.typical!.kind;
-  const options = typicalOptions(document, selected, "From Block")
+  const block = document.stencil.blocks.find((item) => item.id === device.blockId);
+  const fromBlock = typicalSlotText(defaultTypicalSlot(block?.defaultTypicalId, document.typicals), document.typicals);
+  const options = typicalOptions(document, selected, `From Block: ${fromBlock || "blank"}`)
     .map((option) => `<option value="${esc(option.value)}" ${option.on ? "selected" : ""}>${esc(option.label)}</option>`)
     .join("");
   const cable = cableSpecText(device.cable, document.cableTypes);

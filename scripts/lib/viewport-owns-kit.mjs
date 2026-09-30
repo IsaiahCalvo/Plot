@@ -83,7 +83,8 @@ export async function viewportMapper(page) {
 /** The centre of a Device's mark on screen. */
 export function markAt(page, name) {
   return page.evaluate((n) => {
-    const mark = [...document.querySelectorAll(".device-mark[data-device-id]")].find((m) => m.querySelector(".device-label")?.textContent?.trim() === n);
+    // A split bubble holds its cable and typical too: match the tag by its name part.
+    const mark = [...document.querySelectorAll(".device-mark[data-device-id]")].find((m) => (m.querySelector(".device-label .tb-name") ?? m.querySelector(".device-label"))?.textContent?.trim() === n);
     if (!mark) return null;
     const r = mark.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };

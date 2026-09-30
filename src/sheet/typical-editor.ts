@@ -1,0 +1,115 @@
+import type { PlotDocument } from "../document/model.ts";
+import { cableSpecText } from "../document/device-links.ts";
+import { typicalCode, typicalHeading, TYPICAL_KIND_INFO, type Typical } from "../document/typicals.ts";
+import { icon } from "../shell/icons.ts";
+import { cableDatalistHtml, CABLE_HINT } from "./typical-fields.ts";
+import { tileWords } from "./stencil.ts";
+
+/**
+ * The open Typical's form in the Typicals panel, on the right panel's 28 px
+ * rows: code, title, drawing (picture or another firm's detail), keyed parts,
+ * operation, notes, default cable and label rule, pin, and which Blocks give
+ * it by default. Fields carry `data-ty-key` so focus comes back after a save.
+ */
+
+function esc(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+function row(label: string, value: string, attrs = ""): string {
+  return `<div class="pp-row" ${attrs}><span class="pp-label">${esc(label)}</span><div class="pp-val">${value}</div></div>`;
+}
+
+function field(key: string, value: string, label: string, edit: boolean, extra = ""): string {
+  return `<label class="pp-input"><input type="text" ${edit ? "" : "readonly"} data-ty-key="${key}" data-ty-field="${key}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(label)}" spellcheck="false" autocomplete="off" ${extra} /></label>`;
+}
+
+function area(key: string, value: string, label: string, edit: boolean, placeholder = ""): string {
+  const lines = Math.min(6, Math.max(2, value.split("\n").length));
+  return `<label class="pp-input pp-text pp-grow"><textarea rows="${lines}" ${edit ? "" : "readonly"} data-ty-key="${key}" data-ty-field="${key}" data-was="${esc(value)}" aria-label="${esc(label)}" placeholder="${esc(placeholder)}">${esc(value)}</textarea></label>`;
+}
+
+function drawingHtml(typical: Typical, edit: boolean): string {
+  const kind = typical.drawing.kind === "reference" ? "reference" : "image";
+  const seg = (value: string, label: string): string =>
+    `<button type="button" class="seg-item" data-ty-drawing-kind="${value}" aria-pressed="${kind === value}" ${edit ? "" : "disabled"}>${label}</button>`;
+  const choose = row("Drawing", `<div class="seg pp-seg" role="group" aria-label="Drawing">${seg("image", "Picture")}${seg("reference", "Other firm")}</div>`);
+  const drawing = typical.drawing;
+  if (drawing.kind === "reference") {
+    return `${choose}
+      ${row("Sheet", field("ref-sheet", drawing.sheet, "Other firm's sheet, like A-708", edit))}
+      ${row("Detail", `<div class="pp-pair">${field("ref-detail", drawing.detail, "Detail", edit)}${field("ref-sub", drawing.subDetail, "Sub-detail", edit)}</div>`)}`;
+  }
+  const picture = drawing.kind === "image"
+    ? `<img class="ty-thumb" src="data:${drawing.mimeType};base64,${drawing.bytesBase64}" alt="${esc(`${typicalCode(typical)} drawing`)}" />
+       <p class="ty-hint">${esc(drawing.source ? `Interim picture from ${drawing.source}` : `${drawing.widthPx} by ${drawing.heightPx} px`)}</p>`
+    : drawing.kind === "generated"
+      ? `<p class="ty-hint">Generated drawing.</p>`
+      : `<p class="ty-hint">No drawing yet. Import a PNG, JPG or a PDF page and crop it.</p>`;
+  const importer = edit
+    ? `<label class="p-btn ty-file">${icon("image", 14)}Import picture<input type="file" accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf" data-ty-import aria-label="Import a picture or PDF page for this Typical's drawing" /></label>
+       ${drawing.kind === "image" ? `<button type="button" class="p-btn is-ghost" data-ty-clear-picture>Remove</button>` : ""}`
+    : "";
+  return `${choose}<div class="ty-drawing">${picture}<div class="pp-actions">${importer}</div></div>`;
+}
+
+function partsHtml(typical: Typical, edit: boolean): string {
+  const rows = typical.parts.map((part, index) => {
+    const at = `data-ty-part="${index}"`;
+    const input = (key: string, value: string, label: string): string =>
+      `<label class="pp-input"><input type="text" ${edit ? "" : "readonly"} ${at} data-ty-key="part-${index}-${key}" data-ty-part-field="${key}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(`Part ${part.key} ${label}`)}" spellcheck="false" autocomplete="off" /></label>`;
+    return `<div class="ty-part">
+        <span class="ty-key num" aria-hidden="true">${part.key}</span>
+        ${input("description", part.description, "description")}
+        <button type="button" class="p-btn is-icon" data-ty-part-delete="${index}" aria-label="${esc(`Delete part ${part.key}`)}" ${edit ? "" : "disabled"}>${icon("trash", 14)}</button>
+        <span></span>
+        <div class="ty-part-more">${input("maker", part.maker, "maker")}${input("partNumber", part.partNumber, "part number")}</div>
+        <label class="p-check ty-by-others"><input type="checkbox" ${at} data-ty-key="part-${index}-byOthers" data-ty-part-field="byOthers" ${part.byOthers ? "checked" : ""} ${edit ? "" : "disabled"} /><span>By others</span></label>
+      </div>`;
+  });
+  return `<div class="ty-parts">${rows.join("")}<div class="pp-actions"><button type="button" class="p-btn" data-ty-part-add ${edit ? "" : "disabled"}>${icon("plus", 14)}Add part</button></div></div>`;
+}
+
+function blocksHtml(document: PlotDocument, typical: Typical, edit: boolean): string {
+  const giving = document.stencil.blocks.filter((block) => block.defaultTypicalId === typical.id);
+  const chips = giving.map((block) =>
+    `<span class="ty-chip">${esc(`${tileWords(document, block).name} (${block.name})`)}<button type="button" class="p-btn is-icon is-small" data-ty-block-clear="${esc(block.id)}" aria-label="${esc(`Stop giving ${typicalCode(typical)} to new ${block.name} Devices`)}" ${edit ? "" : "disabled"}>${icon("x", 12)}</button></span>`,
+  ).join("");
+  const others = document.stencil.blocks.filter((block) => block.defaultTypicalId !== typical.id && block.categoryId !== "furniture");
+  const options = [`<option value="">Give to a Block…</option>`, ...others.map((block) => `<option value="${esc(block.id)}">${esc(`${tileWords(document, block).name} (${block.name})`)}</option>`)].join("");
+  const picker = `<span class="pp-select"><select data-ty-block-give aria-label="Make this the default Typical of a Block" ${edit ? "" : "disabled"}>${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>`;
+  return row("Blocks", `<div class="ty-chips">${chips}${picker}</div>`, "data-tall");
+}
+
+export function typicalEditorHtml(document: PlotDocument, typical: Typical, edit: boolean): string {
+  const info = TYPICAL_KIND_INFO[typical.kind];
+  const code = `<div class="pp-pair">${field("family", typical.family, "Family letter", edit, 'maxlength="1"')}${field("number", String(typical.number), "Number", edit, 'inputmode="numeric"')}</div>`;
+  const op = typical.operation;
+  const cable = cableSpecText(typical.defaultCable, document.cableTypes);
+  return `<section class="ty-editor" data-ty-editor="${esc(typical.id)}" aria-label="${esc(`Edit ${typicalCode(typical)}`)}">
+      <div class="ty-editor-head"><h3 class="num">${esc(typicalHeading(typical))}</h3>
+        <button type="button" class="p-btn is-icon" data-ty-close aria-label="Close ${esc(typicalCode(typical))}">${icon("x", 14)}</button></div>
+      ${row("Code", code)}
+      ${row("", `<button type="button" class="pp-btn pp-btn-inline" data-ty-renumber="${esc(typical.family)}" ${edit ? "" : "disabled"} title="Number ${esc(typical.family)} Typicals 1, 2, 3 with no gaps">Close gaps in ${esc(typical.family)}</button>`)}
+      ${row("Title", field("title", typical.title, "Title", edit, `placeholder="${esc(info.titleWord)}"`))}
+      ${row("Subtitle", field("subtitle", typical.subtitle, "Subtitle", edit, 'placeholder="Interior fixed dome, recessed"'))}
+      ${drawingHtml(typical, edit)}
+      <p class="p-group">Parts</p>
+      ${partsHtml(typical, edit)}
+      <p class="p-group">${esc(info.label)} operation</p>
+      ${row("Ingress", area("ingress", op.ingress, "Ingress", edit), "data-tall")}
+      ${row("Egress", area("egress", op.egress, "Egress", edit), "data-tall")}
+      ${row("Fire alarm", area("fireAlarm", op.fireAlarm, "Fire alarm condition", edit), "data-tall")}
+      ${row("Notes", area("notes", typical.notes.join("\n"), "Notes, one per line", edit, "One note per line"), "data-tall")}
+      <p class="p-group">Cable</p>
+      ${row("Default", field("defaultCable", cable, "Default cable", edit, `list="pp-cable-codes" placeholder="${esc(CABLE_HINT)}"`))}
+      ${row("Label rule", field("cableLabelRule", typical.cableLabelRule, "Cable label rule", edit, 'placeholder="CR-D-xx-yy"'))}
+      ${cableDatalistHtml(document)}
+      ${blocksHtml(document, typical, edit)}
+      <label class="p-check ty-pin"><input type="checkbox" data-ty-key="pinned" data-ty-field="pinned" ${typical.pinned ? "checked" : ""} ${edit ? "" : "disabled"} /><span>Print on the detail Sheets even when no Device uses it</span></label>
+      <div class="pp-actions ty-actions">
+        <button type="button" class="p-btn" data-ty-save-library ${edit ? "" : "disabled"}>Save back to library</button>
+        <button type="button" class="p-btn is-ghost" data-ty-delete ${edit ? "" : "disabled"}>${icon("trash", 14)}Delete</button>
+      </div>
+    </section>`;
+}

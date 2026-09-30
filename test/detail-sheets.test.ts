@@ -74,7 +74,7 @@ describe("detail Sheets lay themselves out", () => {
     const box = viewportBoxInches(sheet);
     const items = detailItems({ typicals: typicalsOnDetailSheet(doc, sheet), cableTypes: doc.cableTypes, columns: 3, w: box.w, h: box.h });
     const texts = items.filter((item) => item.kind === "text").map((item) => (item as { text: string }).text);
-    expect(texts[0]).toBe("Door Type A1 Layout and Wiring");
+    expect(texts[0]).toMatch(/^Door Type A1 Layout and Wiring/);
     expect(texts).toContain("3. Electrified Mortise Lock with REX Switch (by others)");
     expect(texts.some((text) => text.startsWith("Ingress: Valid card read"))).toBe(true);
     expect(texts).toContain("Cable: L. Cable label: CR-D-xx-yy");
@@ -83,7 +83,7 @@ describe("detail Sheets lay themselves out", () => {
     const bytes = await renderIssuePdf(doc);
     expect(inspectIssuePdf(bytes).pageCount).toBe(1);
     const raw = Buffer.from(bytes).toString("latin1");
-    expect(raw).toContain("(Door Type A1 Layout and Wiring) Tj");
+    expect(raw).toMatch(/\(Door Type A1 Layout and Wiring[^)]*\) Tj/);
     expect(raw).toContain("/DCTDecode");
   });
 });

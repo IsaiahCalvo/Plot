@@ -25,7 +25,7 @@ export const BUILTIN_A1: Typical = {
   family: "A",
   number: 1,
   title: "Layout and Wiring",
-  subtitle: "",
+  subtitle: "Card Reader Door, Electrified Mortise Lock",
   drawing: SE011_A1_IMAGE,
   parts: [
     part(1, "Door Contact"),
