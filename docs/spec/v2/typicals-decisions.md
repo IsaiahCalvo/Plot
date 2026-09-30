@@ -15,3 +15,14 @@ Agreed with Isaiah on 2026-09-30, from `docs/reference/schneider/study/typicals.
 9. Typical floors: one plan stands for a group of floors (YY in tags, schedules list real Devices per floor). Needs its own grilling round before build.
 10. A Typical may point at another firm's drawing (sheet and detail number) instead of its own drawing, for cases like Rock Center's architect box layouts.
 11. Device typicals first. Terminations and panel wiring belong with wall fields and panels.
+
+## Follow-up round (2026-09-30)
+
+- **Interim picture typicals are allowed.** Until generation is good enough, a Typical may use a crop of the matching Schneider detail as its drawing. Plot still numbers, lists, links and lays it out. Generation work runs in parallel and is always compared against the Schneider pages.
+- **Unknown or none in the split bubble:** `TBD` = not decided yet, `--` = none (e.g. wireless, no cable), blank = not used on this job. Issue warns about every `TBD` before a set goes out.
+- **Mounting heights:** each Block carries a default height and its reference (finished floor, top of door frame, ceiling), in the company library. A job can override one, and every typical on the job redraws.
+- **No collisions, ADA kept:** when a height change makes two parts overlap (reader moved to 44" into an intercom at 44"), Plot moves the other part by rules, never outside ADA reach and protrusion limits, and says what it moved. If no legal spot exists, it flags the conflict instead of guessing.
+- **Terminals** are typed once per product in the Block library from install sheets. The library starts with Schneider's common parts **and** the lines EDC sells (Verkada, i-PRO, Brivo, Bogen and the rest), researched now, not at the last minute.
+- **Generated wiring must look like Schneider's:** square routing, no line crossing a door or a device, lines kept apart, series and parallel drawn correctly, end-of-line and other resistors placed where the product calls for them.
+- **Cable label rule** lives on the Typical (Schneider: `CR-D-xx-yy`, xx floor, yy device number); schedules fill the real label per Device.
+- **Prove it first:** one door typical (A1: single door, reader, contact, REX, strike) and one camera typical built end to end and compared with Rock Center's pages before the rest of the library.
