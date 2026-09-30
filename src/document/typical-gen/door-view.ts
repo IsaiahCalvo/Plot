@@ -1,4 +1,5 @@
-import { DASH, TEXT, WEIGHT, type Box, type Prim } from "./geometry.ts";
+import { TEXT, WEIGHT, digitBaseline, pt, type Box, type Prim } from "./geometry.ts";
+import { placeSymbol } from "./symbols/index.ts";
 import type { DoorContext, Face, PartSpec } from "./types.ts";
 
 /**
@@ -6,12 +7,17 @@ import type { DoorContext, Face, PartSpec } from "./types.ts";
  * mapping to paper. Parts are circled key numbers, the way Schneider draws them.
  */
 
-/** Paper inches per real inch. Schneider's A1 elevations are close to 1:80. */
-export const ELEV_SCALE = 1 / 80;
-/** Key bubble radius, paper inches. */
-export const BUBBLE_R = 0.042;
+/**
+ * Paper inches per real inch. SE-011's A1 door leaf is 72 pt tall; with a
+ * real 7'-0" door that is 1:84, so the leaf, ceiling and heights line up.
+ */
+export const ELEV_SCALE = 1 / 84;
+/** Key bubble radius, paper inches (SE-011: 6.75 pt circle). */
+export const BUBBLE_R = pt(3.375);
+/** Junction box on the elevation: SE-011 draws a 9 pt square. */
+export const JB_HALF = pt(4.5);
 /** How far above the ceiling a junction box sits when its mount says so. */
-export const WALL_OFFSET_IN = 7;
+export const WALL_OFFSET_IN = 7.875;
 
 export interface DoorView {
   face: Exclude<Face, "both">;
@@ -74,13 +80,13 @@ export function partX(v: DoorView, p: PartSpec): number {
     case "wallHinge":
       return outside(hinge, -latchSign);
     case "frameHead":
-      return latch - latchSign * 7;
+      return latch - latchSign * 7.875;
     case "hingeJamb":
       return hinge;
     case "latchJamb":
       return latch;
     case "latchEdge":
-      return latch - latchSign * 3;
+      return latch - latchSign * 5.25;
     case "overDoor":
       return (v.openL + v.openR) / 2 - latchSign * 6;
     default:
@@ -89,7 +95,7 @@ export function partX(v: DoorView, p: PartSpec): number {
 }
 
 /** Walls, frame, leaf, floor and the entry-side lever. */
-export function drawDoor(v: DoorView, withLever: boolean): Prim[] {
+export function drawDoor(v: DoorView, withLever: boolean, leverIn = 40): Prim[] {
   const { ctx } = v;
   const out: Prim[] = [];
   const top = ctx.heightIn;
@@ -98,38 +104,33 @@ export function drawDoor(v: DoorView, withLever: boolean): Prim[] {
     pts: [[px(v, x0), py(v, y0)], [px(v, x0), py(v, y1)], [px(v, x1), py(v, y1)], [px(v, x1), py(v, y0)]],
     w: sw,
   });
-  out.push(rect(v.frameL, 0, v.frameR, top + ctx.frameIn, WEIGHT.box));
-  out.push(rect(v.openL, 0, v.openR, top, WEIGHT.box));
-  // The leaf sits a hair inside the opening, as Schneider's double line shows.
-  const g = 1.2;
-  out.push(rect(v.openL + g, 0, v.openR - g, top - g, WEIGHT.thin));
-  out.push({ t: "line", x1: px(v, 0), y1: v.floorY, x2: px(v, v.totalIn), y2: v.floorY, w: WEIGHT.box });
+  // SE-011: frame and opening, two 0.25 pt outlines; no separate leaf line.
+  out.push(rect(v.frameL, 0, v.frameR, top + ctx.frameIn, WEIGHT.thin));
+  out.push(rect(v.openL, 0, v.openR, top, WEIGHT.thin));
+  out.push({ t: "line", x1: px(v, 0), y1: v.floorY, x2: px(v, v.totalIn), y2: v.floorY, w: WEIGHT.thin, tag: "floor" });
   if (withLever) {
     const { latch, latchSign } = edges(v);
-    const cx = px(v, latch - latchSign * 4);
-    const cy = py(v, 38);
-    out.push({ t: "circle", cx, cy, r: 0.016, sw: WEIGHT.thin });
-    const x2 = cx - latchSign * 0.05;
-    out.push({ t: "poly", pts: [[cx, cy - 0.008], [x2, cy - 0.008], [x2, cy + 0.008], [cx, cy + 0.008]], w: WEIGHT.thin });
+    // Schneider's lever: circle 3.94 pt in from the latch edge, handle pointing away from it.
+    out.push(...placeSymbol("lever", px(v, latch) - latchSign * pt(3.94), py(v, leverIn), { flipX: latchSign > 0 }));
   }
   return out;
 }
 
-/** The ceiling line across the view. */
-export function drawCeiling(v: DoorView, extraLeft: number, extraRight: number): Prim[] {
+/** The ceiling line across the view (SE-011: the view's own width, 0.25 pt). */
+export function drawCeiling(v: DoorView): Prim[] {
   const y = py(v, v.ctx.ceilingIn);
-  return [{ t: "line", x1: px(v, 0) - extraLeft, y1: y, x2: px(v, v.totalIn) + extraRight, y2: y, w: WEIGHT.box }];
+  return [{ t: "line", x1: px(v, 0), y1: y, x2: px(v, v.totalIn), y2: y, w: WEIGHT.thin, tag: "ceiling" }];
 }
 
-/** A circled key number. Dashed when the part is on the far face. */
-export function bubble(x: number, y: number, key: number, hidden = false): Prim[] {
+/** A circled key number: Schneider's 6.75 pt circle, the digit centred in Calibri 5.04 pt. */
+export function bubble(x: number, y: number, key: number): Prim[] {
   return [
-    { t: "circle", cx: x, cy: y, r: BUBBLE_R, sw: WEIGHT.box, fill: "#fff", tag: hidden ? "hidden" : "bubble" },
-    { t: "text", x, y: y + 0.023, s: String(key), size: TEXT.name, anchor: "middle" },
+    ...placeSymbol("keyBubble", x, y, { tag: "bubble" }),
+    { t: "text", x, y: y + digitBaseline(TEXT.body), s: String(key), size: TEXT.body, anchor: "middle", tag: "keyDigit" },
   ];
 }
 
-/** The dashed outline of a box on the far face (Schneider's hidden junction box). */
-export function hiddenBox(cx: number, cy: number, half: number): Prim {
-  return { t: "rect", x: cx - half, y: cy - half, w: 2 * half, h: 2 * half, sw: WEIGHT.thin, dash: DASH, tag: "hidden" };
+/** The dashed outline of a box on the far face (Schneider's hidden junction box), centred at (cx, cy). */
+export function hiddenBox(cx: number, cy: number): Prim[] {
+  return placeSymbol("hiddenBox", cx, cy, { tag: "hidden" });
 }

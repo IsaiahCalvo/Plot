@@ -1,105 +1,163 @@
-import { TEXT, WEIGHT, textWidth, type Prim } from "./geometry.ts";
+import { TEXT, WEIGHT, pt, type Prim } from "./geometry.ts";
 import { bubble } from "./door-view.ts";
 import { keyNumbers } from "./parts.ts";
-import type { CeilingContext, TypicalSpec } from "./types.ts";
+import { anchorAt, placeSymbol } from "./symbols/index.ts";
+import type { CeilingContext, CeilingView, PartSpec, TypicalSpec } from "./types.ts";
 
 /**
- * A ceiling section for ceiling devices (Schneider's "Recessed Ceiling
- * Mounted – Interior"): slab, plenum, finished ceiling, the device through
- * the tile, the outlet above it, patch cord and home cable with callouts.
+ * Ceiling sections for ceiling devices, one per mounting view, side by side
+ * the way SE-011 SEC-O01 draws N1: "Recessed Ceiling Mounted – Interior" and
+ * "Surface Ceiling Mounted – Interior". The camera, mount kit, cords, outlet
+ * and surface box are Schneider's own drawings (symbols/); slab, tile, words,
+ * leaders and key numbers are placed from the parts list at SE-011's offsets.
  */
 
-export const SECTION_SCALE = 1 / 24;
+/** Section scale: SE-011 draws a 20 in plenum as 50.79 pt. Paper inches per real inch. */
+export const SECTION_SCALE = pt(50.79) / 20;
+/** Each view's slab is 216 pt wide; views sit 18 pt apart. */
+const VIEW_W = pt(216);
+const VIEW_GAP = pt(18);
+const SLAB_H = pt(4.5);
+const TILE_H = pt(4.5);
+/** Camera centre from the view's left edge (SE-011: 104.62 pt in both views, near enough). */
+const CAM_DX = pt(104.62);
 
 export interface SectionOut {
   prims: Prim[];
   width: number;
   height: number;
+  /** Top of the slab and bottom of the finished ceiling, for the key list below. */
+  slabY: number;
+  tileBottom: number;
 }
 
-function callout(tx: number, ty: number, x: number, y: number, lines: string[], anchor: "start" | "end"): Prim[] {
-  const out: Prim[] = [];
-  const side = anchor === "start" ? 1 : -1;
-  const knee = tx - side * 0.04;
-  out.push({ t: "poly", pts: [[x, y], [knee, ty], [tx, ty]], w: WEIGHT.thin });
-  lines.forEach((s, i) => out.push({ t: "text", x: tx + side * 0.02, y: ty + 0.02 + i * 0.075, s, size: TEXT.body, anchor }));
+const bi = { bold: true, italic: true } as const;
+
+function slab(x: number, y: number): Prim[] {
+  const out: Prim[] = [{ t: "rect", x, y, w: VIEW_W, h: SLAB_H, sw: WEIGHT.thin, tag: "slab" }];
+  // SE-011's hatch: short diagonals every 6 pt, bottom-left to top-right.
+  for (let hx = x + pt(4.75) - pt(6); hx < x + VIEW_W; hx += pt(6)) {
+    const run = pt(3.1);
+    const a = Math.max(hx, x);
+    const b = Math.min(hx + run, x + VIEW_W);
+    if (b <= a) continue;
+    const yAt = (px: number) => y + SLAB_H - ((px - hx) / run) * SLAB_H;
+    out.push({ t: "line", x1: a, y1: yAt(a), x2: b, y2: yAt(b), w: 0.5, tag: "hatch" });
+  }
   return out;
 }
 
-export function ceilingSection(spec: TypicalSpec, ctx: CeilingContext, aff: Record<string, number>): SectionOut {
-  const S = SECTION_SCALE;
-  const keys = keyNumbers(spec);
+/** A leader: text, a 4.5 pt stub, then a slant to the target; `end` = which end of the words the stub leaves from. */
+function callout(lines: string[], stubX: number, stubY: number, textSide: -1 | 1, target: [number, number]): Prim[] {
+  const out: Prim[] = [{ t: "poly", pts: [[stubX, stubY], [stubX - textSide * pt(4.5), stubY], target], w: WEIGHT.thin, tag: "leader" }];
+  const tx = stubX + textSide * (textSide > 0 ? pt(2.03) : pt(3.39));
+  lines.forEach((s, i) =>
+    out.push({ t: "text", x: tx, y: stubY + pt(1.25) - (lines.length - 1) * pt(2.5) + i * pt(5.01), s, size: TEXT.body, anchor: textSide > 0 ? "start" : "end", tag: "callout" }),
+  );
+  return out;
+}
+
+function arrowAt(tip: [number, number], from: [number, number]): Prim[] {
+  const deg = (Math.atan2(tip[1] - from[1], tip[0] - from[0]) * 180) / Math.PI;
+  return placeSymbol("calloutArrow", tip[0], tip[1], { rotate: deg - 114.8 });
+}
+
+export function ceilingSection(spec: TypicalSpec, ctx: CeilingContext, _aff: Record<string, number>): SectionOut {
+  const views: CeilingView[] = ctx.views ?? [{ mount: "recessed", caption: ctx.caption }];
+  const slabY = pt(28.73);
+  const tileY = slabY + SLAB_H + ctx.plenumIn * SECTION_SCALE;
   const out: Prim[] = [];
-  const x0 = 0.05;
-  const x1 = x0 + ctx.spanIn * S;
-  const slabY = 0.3;
-  const tileY = slabY + 0.06 + ctx.plenumIn * S;
-  const tileH = Math.max(0.035, ctx.tileIn * S);
-  const yOf = (a: number) => tileY - (a - ctx.ceilingIn) * S;
-  out.push({ t: "text", x: (x0 + x1) / 2, y: 0.08, s: ctx.caption, size: TEXT.body, anchor: "middle", bold: true });
-  // Slab with hatch.
-  out.push({ t: "rect", x: x0, y: slabY, w: x1 - x0, h: 0.06, sw: WEIGHT.box, tag: "slab" });
-  for (let hx = x0 + 0.02; hx < x1 + 0.06; hx += 0.05) {
-    const a = Math.max(x0, hx - 0.06);
-    out.push({ t: "line", x1: a, y1: slabY + 0.06 - (a - (hx - 0.06)), x2: Math.min(hx, x1), y2: slabY + (hx - Math.min(hx, x1)), w: WEIGHT.thin });
+  views.forEach((view, i) => {
+    const vx = i * (VIEW_W + VIEW_GAP);
+    out.push({ t: "text", x: vx + VIEW_W / 2, y: slabY - pt(20.73), s: view.caption, size: TEXT.body, anchor: "middle", bold: true, tag: `view:${view.mount}` });
+    out.push({ t: "text", x: vx, y: slabY - pt(3.35), s: "Ceiling Slab", size: TEXT.body, ...bi });
+    out.push(...slab(vx, slabY));
+    out.push(...(view.mount === "recessed" ? recessed(spec, ctx, vx, slabY, tileY) : surface(spec, ctx, vx, slabY)));
+  });
+  const n = views.length;
+  return {
+    prims: out,
+    width: n * VIEW_W + (n - 1) * VIEW_GAP + pt(20),
+    height: tileY + TILE_H + pt(20),
+    slabY,
+    tileBottom: tileY + TILE_H,
+  };
+}
+
+/** Recessed: tile broken round the mount kit, camera below it, cord up to the outlet, cable on "thru J-hooks". */
+function recessed(spec: TypicalSpec, ctx: CeilingContext, vx: number, slabY: number, tileY: number): Prim[] {
+  const { cam, kit, outlet, patch, home } = parts(spec);
+  const keys = keyNumbers(spec);
+  const cx = vx + CAM_DX;
+  // SE-011 offsets are relative to the view's slab corner (90, 74.73 pt on page 95).
+  const S = (x: number, y: number): [number, number] => [vx + pt(x - 90), slabY + pt(y - 74.73) + (y > 100 ? tileY - (slabY + pt(55.29)) : 0)];
+  const out: Prim[] = [{ t: "text", x: vx, y: tileY - pt(1.74), s: "Finished Ceiling", size: TEXT.body, ...bi }];
+  const gap = cam ? pt(16.31) : 0;
+  out.push({ t: "rect", x: vx, y: tileY, w: cx - gap - vx, h: TILE_H, sw: WEIGHT.thin, fill: "#f2f2f2", tag: "tile" });
+  out.push({ t: "rect", x: cx + gap, y: tileY, w: vx + VIEW_W - cx - gap, h: TILE_H, sw: WEIGHT.thin, fill: "#f2f2f2", tag: "tile" });
+  if (!cam) return out;
+  out.push(...placeSymbol("cameraRecessed", cx, tileY, { tag: "cameraArt" }));
+  if (keys.has(cam.id)) out.push(...bubble(...anchorAt("cameraRecessed", "keyCamera", cx, tileY), keys.get(cam.id)!));
+  if (kit && keys.has(kit.id)) out.push(...bubble(...anchorAt("cameraRecessed", "keyKit", cx, tileY), keys.get(kit.id)!));
+  if (!outlet) return out;
+  out.push(...placeSymbol("cordRecessed", cx, tileY, { tag: "cord" }));
+  const tap = (name: string) => anchorAt("cordRecessed", name, cx, tileY);
+  if (patch) {
+    const [sx, sy] = S(195.75, 92.25);
+    out.push(...callout([patch.tickText ?? patch.code], sx, sy, -1, tap("patchTap")), ...placeSymbol("conduitTap", ...tap("patchTap")));
   }
-  out.push({ t: "text", x: x0, y: slabY - 0.04, s: "Ceiling Slab", size: TEXT.body, bold: true, italic: true });
-  const cam = spec.parts.find((p) => p.slot === "ceiling" && p.kind === "camera");
-  const camX = x0 + (x1 - x0) * 0.42;
-  const r = cam ? (cam.size.w / 2) * S * 1.5 : 0.1;
-  const gap = cam ? r * 1.25 : 0;
-  // Finished ceiling tile, broken where the device passes.
-  for (const [a, b] of [[x0, camX - gap], [camX + gap, x1]] as const) {
-    out.push({ t: "rect", x: a, y: tileY, w: b - a, h: tileH, sw: WEIGHT.box, fill: "#fff", tag: "tile" });
+  const [ox, oy] = S(248.62, 87.75);
+  out.push(...callout([outlet.label], ox, oy, 1, S(230.75, 116.7)));
+  if (home && ctx.homeCallout) {
+    const [hx, hy] = S(264.61, 97.58);
+    out.push(...callout(ctx.homeCallout, hx, hy, 1, tap("cableTap")), ...placeSymbol("conduitTap", ...tap("cableTap")));
   }
-  out.push({ t: "text", x: x0, y: tileY - 0.04, s: "Finished Ceiling", size: TEXT.body, bold: true, italic: true });
+  return out;
+}
+
+/** Surface: junction box under the slab, camera under the box, cable along the slab. */
+function surface(spec: TypicalSpec, ctx: CeilingContext, vx: number, slabY: number): Prim[] {
+  const { cam, outlet, jb, patch, home } = parts(spec);
+  const keys = keyNumbers(spec);
+  const T = (x: number, y: number): [number, number] => [vx + pt(x - 324), slabY + pt(y - 75.05)];
+  const [bx, by] = T(430.87, 79.55);
+  const out: Prim[] = [];
+  if (jb) out.push(...placeSymbol("surfaceBox", bx, by, { tag: "surfaceBox" }));
   if (cam) {
-    const bodyH = cam.size.h * S * 0.9;
-    out.push({ t: "rect", x: camX - r * 1.05, y: tileY - bodyH, w: r * 2.1, h: bodyH + tileH, sw: WEIGHT.box, fill: "#fff" });
-    out.push({ t: "rect", x: camX - gap - 0.02, y: tileY + tileH, w: 2 * gap + 0.04, h: 0.025, sw: WEIGHT.box, fill: "#fff" });
-    const dome: [number, number][] = [];
-    for (let k = 0; k <= 16; k++) dome.push([camX + r * Math.cos((Math.PI * k) / 16), tileY + tileH + 0.025 + r * 0.9 * Math.sin((Math.PI * k) / 16)]);
-    out.push({ t: "poly", pts: dome, w: WEIGHT.box, fill: "#fff" });
-    if (keys.has(cam.id)) out.push(...bubble(camX, tileY + tileH + 0.025 + r * 0.45, keys.get(cam.id)!));
+    const [cx, cy] = T(429.75, 88.07);
+    out.push(...placeSymbol("cameraSurface", cx, cy, { tag: "cameraArt" }));
+    if (keys.has(cam.id)) out.push(...bubble(...anchorAt("cameraSurface", "keyCamera", cx, cy), keys.get(cam.id)!));
   }
-  const kit = spec.parts.find((p) => p.kind === "mountKit");
-  if (kit && cam) {
-    const kw = (kit.size.w / 2) * S;
-    const ky = tileY - cam.size.h * S * 0.9;
-    const kw2 = Math.max(kw, r * 1.9);
-    out.push({ t: "poly", pts: [[camX - kw2, tileY], [camX - kw2 * 0.8, ky - 0.02], [camX + kw2 * 0.8, ky - 0.02], [camX + kw2, tileY]], w: WEIGHT.box });
-    // Threaded support rod up from the bracket.
-    out.push({ t: "rect", x: camX - 0.012, y: ky - 0.16, w: 0.024, h: 0.14, sw: WEIGHT.box, fill: "#fff" });
-    if (keys.has(kit.id)) out.push(...bubble(camX, tileY - 0.07, keys.get(kit.id)!));
+  if (outlet) out.push(...placeSymbol("cordSurface", bx, by, { tag: "cord" }));
+  const tap = (name: string) => anchorAt("cordSurface", name, bx, by);
+  if (patch && outlet) {
+    const [sx, sy] = T(404.3, 67.5);
+    out.push(...callout([patch.tickText ?? patch.code], sx, sy, -1, tap("patchTap")), ...placeSymbol("conduitTap", ...tap("patchTap")));
   }
-  const outlet = spec.parts.find((p) => p.role === "inEnclosure" || (p.slot === "aboveCeiling" && p.role !== "enclosure"));
-  let right = x1;
+  if (jb) {
+    const [sx, sy] = T(389.25, 90);
+    const target = T(410.69, 84.65);
+    out.push(...callout([jb.label], sx, sy, -1, target), ...arrowAt(tap("boxTip"), target));
+  }
+  if (home && ctx.homeCallout && outlet) {
+    const [hx, hy] = T(486, 97.12);
+    out.push(...callout(ctx.homeCallout, hx, hy, 1, tap("cableTap")), ...placeSymbol("conduitTap", ...tap("cableTap")));
+  }
   if (outlet) {
-    const ox = camX + 0.75;
-    const oy = yOf(aff[outlet.id] ?? ctx.ceilingIn + 6);
-    out.push({ t: "rect", x: ox - 0.06, y: oy - 0.035, w: 0.12, h: 0.07, sw: WEIGHT.box, fill: "#fff" });
-    // Patch cord: a loose curve from the outlet down into the camera.
-    const cord: [number, number][] = [];
-    for (let k = 0; k <= 12; k++) {
-      const t = k / 12;
-      const bx = (1 - t) * (1 - t) * (ox - 0.06) + 2 * t * (1 - t) * (camX + 0.05) + t * t * (camX + r * 0.3);
-      const by = (1 - t) * (1 - t) * oy + 2 * t * (1 - t) * (oy - 0.05) + t * t * (tileY - cam!.size.h * S * 0.9);
-      cord.push([bx, by]);
-    }
-    if (cam) out.push({ t: "poly", pts: cord, w: WEIGHT.thin, tag: "patchCord" });
-    // Home cable: off to the right, loose, "thru J-hooks".
-    const wav: [number, number][] = [];
-    for (let k = 0; k <= 20; k++) wav.push([ox + 0.06 + k * 0.045, oy + Math.sin(k / 3) * 0.025 - k * 0.002]);
-    out.push({ t: "poly", pts: wav, w: WEIGHT.thin, tag: "homeCable" });
-    const home = spec.cables.find((c) => c.home);
-    const patch = spec.cables.find((c) => c.from === outlet.id);
-    out.push(...callout(ox + 0.18, oy - 0.36, ox, oy - 0.035, [outlet.label], "start"));
-    if (patch && cam) out.push(...callout(camX - 0.1, oy - 0.3, cord[5]![0], cord[5]![1], [patch.tickText ?? patch.code], "end"));
-    if (home && ctx.homeCallout) {
-      const tx = ox + 0.45;
-      out.push(...callout(tx, oy - 0.26, wav[6]![0], wav[6]![1], ctx.homeCallout, "start"));
-      right = Math.max(right, tx + Math.max(...ctx.homeCallout.map((s) => textWidth(s, TEXT.body))) + 0.05);
-    }
+    const [ox, oy] = T(483.75, 108);
+    out.push(...callout([outlet.label], ox, oy, 1, T(446.88, 87.21)));
   }
-  return { prims: out, width: right + 0.05, height: tileY + tileH + 0.1 + r + 0.1 };
+  return out;
+}
+
+function parts(spec: TypicalSpec) {
+  const find = (f: (p: PartSpec) => boolean) => spec.parts.find(f);
+  return {
+    cam: find((p) => p.kind === "camera"),
+    kit: find((p) => p.kind === "mountKit"),
+    outlet: find((p) => p.role === "inEnclosure"),
+    jb: find((p) => p.role === "enclosure"),
+    patch: spec.cables.find((c) => c.from && spec.parts.some((p) => p.id === c.from && p.role === "inEnclosure")),
+    home: spec.cables.find((c) => c.home),
+  };
 }

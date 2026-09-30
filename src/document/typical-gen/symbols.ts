@@ -1,46 +1,49 @@
 import { DASH, TEXT, WEIGHT, pt, textWidth, type Prim } from "./geometry.ts";
+import { SE } from "./se011.ts";
+import { anchorAt, placeSymbol } from "./symbols/index.ts";
 
-/** Small wiring symbols, drawn the way Schneider draws them. Paper inches. */
+/**
+ * Small wiring symbols. The shapes are Schneider's own, lifted from the SE-011
+ * vector PDF (see symbols/schneider-symbols.ts); this file only places them.
+ */
 
-/** Screw terminal: a circle with a slash, just inside a terminal strip's top edge. */
+/** Screw terminal (circle with a slash) centred at (x, y). Its wire lands on the box top. */
 export function screwTerminal(x: number, y: number): Prim[] {
-  const r = 0.028;
+  return placeSymbol("screwTerminal", x, y);
+}
+
+/** Pigtail terminal circle centred at (x, y). */
+export function openTerminal(x: number, y: number): Prim[] {
+  return placeSymbol("openTerminal", x, y);
+}
+
+/** Splice dot. `r` kept for callers that draw other dots; Schneider's is 1.69 pt. */
+export function dot(x: number, y: number, r = pt(1.69)): Prim {
+  return { t: "circle", cx: x, cy: y, r, sw: 0.24, fill: "#000", tag: "dot" };
+}
+
+/**
+ * Cable code tag: an open ellipse on the cable with a leader to the code.
+ * The ellipse is open, so the cable line runs straight through it.
+ */
+export function cableTick(x: number, y: number, code: string, side: -1 | 1 = -1): Prim[] {
+  const id = side < 0 ? "cableTagLeft" : "cableTagRight";
+  const [tx, ty] = anchorAt(id, side < 0 ? "textEnd" : "textStart", x, y);
   return [
-    { t: "circle", cx: x, cy: y, r, sw: WEIGHT.thin, fill: "#fff" },
-    { t: "line", x1: x - r * 0.7, y1: y + r * 0.7, x2: x + r * 0.7, y2: y - r * 0.7, w: WEIGHT.thin },
+    ...placeSymbol(id, x, y, { tag: "cableTag" }),
+    { t: "text", x: tx, y: ty, s: code, size: TEXT.body, anchor: side < 0 ? "end" : "start", tag: "cableCode" },
   ];
 }
 
-/** Open terminal circle (pigtail devices and pass-through strips use filled dots). */
-export function openTerminal(x: number, y: number): Prim {
-  return { t: "circle", cx: x, cy: y, r: 0.028, sw: WEIGHT.thin, fill: "#fff" };
-}
-
-export function dot(x: number, y: number, r = 0.018): Prim {
-  return { t: "circle", cx: x, cy: y, r, sw: WEIGHT.thin, fill: "#000", tag: "dot" };
-}
-
-/** Cable tick: a small ellipse around the cable with the code on a leader. */
-export function cableTick(x: number, y: number, code: string, side: -1 | 1 = -1, bold = true): Prim[] {
-  const lx = x + side * 0.12;
-  return [
-    { t: "ellipse", cx: x, cy: y, rx: 0.045, ry: 0.024, sw: WEIGHT.thin },
-    { t: "poly", pts: [[x + side * 0.045, y], [x + side * 0.065, y - 0.035], [lx, y - 0.035]], w: WEIGHT.thin },
-    { t: "text", x: lx + side * 0.01, y: y - 0.015, s: code, size: TEXT.body, anchor: side < 0 ? "end" : "start", bold },
-  ];
-}
-
-/** Label box: a narrow upright rectangle with the cable label written sideways. */
+/** Label box: Schneider's 6.75 x 40.5 pt upright rectangle, the label written sideways. */
 export function labelBox(x: number, yTop: number, label: string): { prims: Prim[]; height: number } {
-  const h = Math.max(0.45, textWidth(label, TEXT.body) + 0.12);
-  const w = 0.1;
-  return {
-    height: h,
-    prims: [
-      { t: "rect", x: x - w / 2, y: yTop, w, h, sw: WEIGHT.thin, fill: "#fff" },
-      { t: "text", x: x + pt(TEXT.body) * 0.35, y: yTop + h / 2, s: label, size: TEXT.body, anchor: "middle", rot: -90 },
-    ],
-  };
+  // SE-011: 40.5 pt for "CR-D-xx-yy", 36 pt for "C-yy-zz": the words plus about 18 pt, in 4.5 pt steps.
+  const h = Math.max(pt(36), Math.ceil((textWidth(label, TEXT.body) + pt(18)) / pt(4.5) - 1e-6) * pt(4.5));
+  const prims: Prim[] = Math.abs(h - SE.labelH) > 1e-9
+    ? [{ t: "rect", x: x - SE.labelW / 2, y: yTop, w: SE.labelW, h, sw: WEIGHT.thin, fill: "#fff" }]
+    : placeSymbol("labelBox", x, yTop);
+  prims.push({ t: "text", x: x + SE.colorDx, y: yTop + h / 2, s: label, size: TEXT.body, anchor: "middle", rot: -90 });
+  return { height: h, prims };
 }
 
 /** A resistor zigzag between two points on a straight run (vertical or horizontal). */
@@ -71,51 +74,36 @@ export function resistor(x1: number, y1: number, x2: number, y2: number, ohms: n
   ];
 }
 
-/** Contact symbol hanging under a terminal: two plates, a slash when normally closed. */
+/**
+ * Contact plates under a terminal, top plate at `yTop`: two plates for normally
+ * open, the same with Schneider's slash for normally closed.
+ */
 export function contact(x: number, yTop: number, closed: boolean): Prim[] {
-  const w = 0.07;
-  const out: Prim[] = [
-    { t: "line", x1: x, y1: yTop, x2: x, y2: yTop + 0.1, w: WEIGHT.thin },
-    { t: "line", x1: x - w, y1: yTop + 0.1, x2: x + w, y2: yTop + 0.1, w: WEIGHT.thin },
-    { t: "line", x1: x - w, y1: yTop + 0.15, x2: x + w, y2: yTop + 0.15, w: WEIGHT.thin },
-    { t: "line", x1: x, y1: yTop + 0.15, x2: x, y2: yTop + 0.3, w: WEIGHT.thin },
-  ];
-  if (closed) out.push({ t: "line", x1: x - 0.04, y1: yTop + 0.19, x2: x + 0.04, y2: yTop + 0.06, w: WEIGHT.thin });
-  return out;
+  return placeSymbol(closed ? "contactNC" : "contactNO", x, yTop, { tag: closed ? "contactNC" : "contactNO" });
 }
 
-/** Coil symbol between two terminal lines (electric lock or strike). */
+/** Coil loops from xa to xb at y (Schneider's lock coil, stretched to the pin span), core line under it. */
 export function coil(xa: number, xb: number, y: number): Prim[] {
-  const pts: [number, number][] = [[xa, y]];
-  const loops = 4;
-  const r = (xb - xa) / (loops * 2);
-  for (let i = 0; i < loops; i++) {
-    for (let k = 0; k <= 8; k++) {
-      const a = Math.PI - (Math.PI * k) / 8;
-      pts.push([xa + r * (2 * i + 1) + r * Math.cos(a), y + r * Math.sin(a)]);
-    }
-  }
-  return [
-    { t: "poly", pts, w: WEIGHT.thin },
-    { t: "line", x1: xa - 0.01, y1: y + r * 2.2, x2: xb + 0.01, y2: y + r * 2.2, w: WEIGHT.thin },
-  ];
+  return placeSymbol("coil", xa, y, { scaleX: (xb - xa) / (2 * SE.pitch), tag: "coil" });
 }
 
-/** An RJ45 jack square (inside a box). */
-export function jack(cx: number, cy: number, size = 0.18): Prim {
+/** An RJ45 jack square (inside a box). SE-011: 18 pt square. */
+export function jack(cx: number, cy: number, size = pt(18)): Prim {
   return { t: "rect", x: cx - size / 2, y: cy - size / 2, w: size, h: size, sw: WEIGHT.thin };
 }
 
-/** An RJ45 plug: a small box with contact teeth, cable end on top or bottom. */
+/** Plug size on SE-011: 13.5 x 18 pt. */
+export const PLUG = { w: pt(13.5), h: pt(18) } as const;
+
+/** An RJ45 plug centred at (cx, cy): eight 4.54 pt contact teeth at the jack end, 1.125 pt apart. */
 export function plug(cx: number, cy: number, facingDown: boolean): Prim[] {
-  const w = 0.14;
-  const h = 0.17;
+  const { w, h } = PLUG;
   const y = cy - h / 2;
   const out: Prim[] = [{ t: "rect", x: cx - w / 2, y, w, h, sw: WEIGHT.thin, fill: "#fff" }];
-  const ty = facingDown ? y + h - 0.06 : y + 0.02;
+  const y0 = facingDown ? y + h - pt(4.54) : y;
   for (let i = 0; i < 8; i++) {
-    const tx = cx - w / 2 + 0.022 + i * 0.0137;
-    out.push({ t: "line", x1: tx, y1: ty, x2: tx, y2: ty + 0.04, w: 0.2 });
+    const tx = cx - pt(3.94) + i * pt(1.125);
+    out.push({ t: "line", x1: tx, y1: y0, x2: tx, y2: y0 + pt(4.54), w: WEIGHT.thin });
   }
   return out;
 }

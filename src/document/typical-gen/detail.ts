@@ -1,4 +1,4 @@
-import { TEXT, bounds, shift, type Drawing, type Prim } from "./geometry.ts";
+import { TEXT, bounds, pt, setBodyFace, shift, type Drawing, type Prim } from "./geometry.ts";
 import { resolveHeights, type Conflict, type Move } from "./heights.ts";
 import { doorElevations } from "./door-elevation.ts";
 import { ceilingSection } from "./ceiling-view.ts";
@@ -34,35 +34,56 @@ export interface DetailOptions {
 }
 
 export function generateTypical(spec: TypicalSpec, options: DetailOptions = {}): TypicalOut {
-  const W = options.width ?? (spec.context.kind === "door" ? 3.9 : 5.6);
+  const face = spec.font ?? "calibri";
+  const prev = setBodyFace(face);
+  try {
+    const out = build(spec, options);
+    out.drawing.face = face;
+    return out;
+  } finally {
+    setBodyFace(prev);
+  }
+}
+
+function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
+  // Column layout measured on SE-011 (A1: SEC-L01 left column, N1: SEC-O01 left half).
+  const W = options.width ?? (spec.context.kind === "door" ? 3.9 : 7.17);
   const heights = resolveHeights(spec);
-  const prims: Prim[] = [{ t: "text", x: W / 2, y: 0.2, s: spec.title, size: TEXT.title, anchor: "middle", bold: true, tag: "title" }];
-  let y = 0.38;
+  const prims: Prim[] = [{ t: "text", x: W / 2, y: pt(12.58), s: spec.title, size: TEXT.title, anchor: "middle", bold: true, font: "arial", tag: "title" }];
+  let notesY: number;
+  let notesX: number;
   if (spec.context.kind === "door") {
     const elev = doorElevations(spec, spec.context, heights.aff);
-    prims.push(...shift(elev.prims, 0, y));
-    const kx = Math.min(elev.viewsRight + 0.12, W - 1.1);
-    const keys = keyList(spec, kx, y + elev.ceilingY + 0.35, W - kx);
+    const ex = pt(20.5);
+    const ey = pt(50) - elev.ceilingY; // ceiling line 50 pt under the column top
+    prims.push(...shift(elev.prims, ex, ey));
+    const keys = keyList(spec, ex + elev.viewsRight + pt(4.5), ey + elev.ceilingY + pt(21.37));
     prims.push(...keys.prims);
-    y += Math.max(elev.height, elev.ceilingY + 0.35 + keys.height) + 0.2;
+    notesY = ey + elev.floorY + pt(26.52);
+    notesX = pt(34.02);
   } else {
     const sec = ceilingSection(spec, spec.context, heights.aff);
-    prims.push(...shift(sec.prims, 0.3, y));
-    y += sec.height + 0.35;
-    const keys = keyList(spec, 0.8, y, W - 1);
+    const sy = pt(52.73) - sec.slabY; // slab top 52.73 pt under the column top
+    prims.push(...shift(sec.prims, pt(32), sy));
+    const keys = keyList(spec, pt(95), sy + sec.tileBottom + pt(42.72), pt(200), pt(9.84));
     prims.push(...keys.prims);
-    y += keys.height + 0.15;
+    notesY = sy + sec.tileBottom + pt(42.72) + keys.height + pt(20.23);
+    notesX = pt(37.64);
   }
+  let y = notesY;
   if (spec.notes) {
-    const n = notesBlock(spec.notes.heading, spec.notes.paragraphs, 0.3, y, W - 0.6);
+    const n = notesBlock(spec.notes.heading, spec.notes.paragraphs, notesX, notesY, pt(245));
     prims.push(...n.prims);
-    y += n.height + 0.25;
+    y = n.lastBaseline;
   }
   const wiring = wiringDiagram(spec);
   const wb = bounds(wiring.prims);
-  const dx = (W - wb.w) / 2 - wb.x;
-  prims.push(...shift(wiring.prims, dx, y));
-  const height = y + wiring.height;
+  // Home words start about 40 pt under the last line of notes; the junction box sits on the column centre.
+  const jb = wiring.junctionBox;
+  const dx = jb ? W / 2 - (jb.x + jb.w / 2) : (W - wb.w) / 2 - wb.x;
+  const dy = y + pt(39.9) - 0.03; // wiring words top out 0.03 in under its origin
+  prims.push(...shift(wiring.prims, dx, dy));
+  const height = dy + wiring.height;
   return {
     drawing: { width: Math.max(W, wb.w), height, prims },
     report: { moves: heights.moves, conflicts: heights.conflicts, crossings: findCrossings(wiring.segments).length },

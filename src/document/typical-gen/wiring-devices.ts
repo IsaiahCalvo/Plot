@@ -1,80 +1,100 @@
 import { TEXT, WEIGHT, pt, textWidth, wrap, type Prim } from "./geometry.ts";
+import { SE } from "./se011.ts";
 import { coil, contact, jack, openTerminal, screwTerminal } from "./symbols.ts";
+import { anchorAt } from "./symbols/index.ts";
 import { terminalLabel, terminalTextDepth, type DeviceSlot } from "./wiring-layout.ts";
 
-/** Device boxes along the bottom of a wiring diagram. */
-
-const INTERNAL_DEPTH = 0.5;
+/**
+ * Device boxes along the bottom of a wiring diagram, laid out the way SE-011
+ * draws them: 54 pt boxes, screw terminals on the top edge with their names in
+ * Arial, pigtail circles 6.75 pt down, contact plates and the coil under them,
+ * the note ("When the door is open") outside the box on its left.
+ */
 
 export function deviceBoxHeight(slot: DeviceSlot): number {
-  const p = slot.part;
-  if (p.internals?.some((i) => i.kind === "jack") || p.terminals.length === 0) return 0.75;
-  const text = terminalTextDepth(p);
-  const inner = p.internals?.length ? INTERNAL_DEPTH + (p.internals.some((i) => i.caption) ? 0.18 : 0) : 0;
-  const note = p.boxNote ? textWidth(p.boxNote, TEXT.body) + 0.08 : 0;
-  return Math.max(text, inner, note, 0.35) + 0.12;
+  const depth = terminalTextDepth(slot.terminals);
+  return depth > SE.deviceH + pt(1) ? depth + pt(1) : SE.deviceH;
 }
+
+const isJack = (slot: DeviceSlot) => !!slot.part.internals?.some((i) => i.kind === "jack") || slot.part.terminals.length === 0;
 
 /** Draw one device box with its terminals, internals, sideways note and name. */
 export function drawDevice(slot: DeviceSlot, top: number): Prim[] {
   const { part, box } = slot;
   const h = deviceBoxHeight(slot);
   const out: Prim[] = [{ t: "rect", x: box.x, y: top, w: box.w, h, sw: WEIGHT.box, tag: `device:${part.id}` }];
-  const isJack = part.internals?.some((i) => i.kind === "jack") || part.terminals.length === 0;
-  if (isJack) {
-    out.push(jack(box.x + box.w / 2, top + 0.2));
+  if (isJack(slot)) {
+    out.push(jack(box.x + box.w / 2, top + SE.pitch * 2));
   } else {
-    for (const t of part.terminals) {
+    for (const t of slot.terminals) {
       const x = slot.pins.get(t.name)!;
       if (t.lead) {
-        out.push(openTerminal(x, top + 0.045));
+        const cy = top + SE.pitch;
+        const [, wy] = anchorAt("openTerminal", "wire", x, cy);
+        // The conductor ends at the box top; inside the box it runs on to the circle.
+        out.push({ t: "line", x1: x, y1: top, x2: x, y2: wy, w: WEIGHT.wire, tag: "pinStub" });
+        out.push(...openTerminal(x, cy));
       } else {
-        out.push(...screwTerminal(x, top + 0.045));
+        out.push(...screwTerminal(x, top + SE.pitch / 2));
         out.push({
           t: "text",
-          x: x + pt(TEXT.body) * 0.36,
-          y: top + 0.09,
+          x: x + SE.termTextDx,
+          y: top + SE.termTextTop,
           s: terminalLabel(t.text ?? t.name, t.pin),
           size: TEXT.body,
           rot: -90,
           anchor: "end",
+          font: "arial",
+          tag: "terminalName",
         });
       }
     }
   }
-  for (const inner of part.internals ?? []) out.push(...drawInternal(slot, inner.kind, inner.terminals, inner.caption, top));
+  const compact = !!part.internals?.some((i) => i.kind === "coil");
+  for (const inner of part.internals ?? []) out.push(...drawInternal(slot, inner.kind, inner.terminals, inner.caption, top, compact));
   if (part.boxNote) {
-    out.push({ t: "text", x: box.x + 0.06, y: top + h - 0.04, s: part.boxNote, size: TEXT.body, rot: -90, anchor: "start" });
+    // SE-011: the note sits just outside the box, on its left, reading upward.
+    out.push({ t: "text", x: box.x - SE.noteDx, y: top + h - SE.noteDy, s: part.boxNote, size: TEXT.body, rot: -90, anchor: "start", tag: "boxNote" });
   }
-  const words = wrap(part.label, TEXT.name, Math.max(box.w + 0.25, 0.7));
+  const words = wrap(part.label, TEXT.name, box.w + 1e-6);
   if (part.byOthers) words.push("(by others)");
   words.forEach((s, i) =>
-    out.push({ t: "text", x: box.x + box.w / 2, y: top + h + 0.11 + i * pt(TEXT.name) * 1.25, s, size: TEXT.name, anchor: "middle" }),
+    out.push({ t: "text", x: box.x + box.w / 2, y: top + h + SE.nameGap + i * SE.nameLine, s, size: TEXT.name, anchor: "middle", tag: "deviceName" }),
   );
   return out;
 }
 
-function drawInternal(slot: DeviceSlot, kind: string, terms: string[], caption: string | undefined, top: number): Prim[] {
-  const xs = terms.map((t) => slot.pins.get(t)).filter((x): x is number => x !== undefined);
-  if (!xs.length || kind === "jack") return [];
-  const y0 = top + 0.075;
+function drawInternal(slot: DeviceSlot, kind: string, terms: string[], caption: string | undefined, top: number, compact: boolean): Prim[] {
+  const xs = terms.map((t) => slot.pins.get(t));
+  if (kind === "jack" || !xs.length || xs.some((x) => x === undefined)) return [];
+  const pins = xs as number[];
+  const legTop = top + SE.pitch + (SE.pitch * 2) / 6; // bottom of the terminal circle (r 2.25 pt)
   const out: Prim[] = [];
+  const line = (x1: number, y1: number, x2: number, y2: number): Prim => ({ t: "line", x1, y1, x2, y2, w: WEIGHT.thin });
   if (kind === "coil") {
-    const [xa, xb] = [Math.min(...xs), Math.max(...xs)];
-    out.push({ t: "line", x1: xa, y1: y0, x2: xa, y2: y0 + 0.2, w: WEIGHT.thin });
-    out.push({ t: "line", x1: xb, y1: y0, x2: xb, y2: y0 + 0.2, w: WEIGHT.thin });
-    out.push(...coil(xa, xb, y0 + 0.2));
-    if (caption) out.push({ t: "text", x: (xa + xb) / 2, y: y0 + 0.43, s: caption, size: TEXT.name, anchor: "middle" });
+    const [xa, xb] = [Math.min(...pins), Math.max(...pins)];
+    const y = top + SE.coilY;
+    out.push(line(xa, legTop, xa, y), line(xb, legTop, xb, y), ...coil(xa, xb, y));
+    if (caption) out.push(...captionLines(caption, (xa + xb) / 2, xb - xa, top));
     return out;
   }
   // Contact: plates under the first terminal, a bus along the bottom to the common.
-  const [xs0, ...rest] = xs;
-  out.push(...contact(xs0!, y0, kind === "contactNC"));
-  const busY = y0 + 0.3;
-  for (const x of rest) {
-    out.push({ t: "line", x1: x, y1: y0, x2: x, y2: busY, w: WEIGHT.thin });
-    out.push({ t: "line", x1: Math.min(x, xs0!), y1: busY, x2: Math.max(x, xs0!), y2: busY, w: WEIGHT.thin });
+  const plateY = top + (compact ? SE.plateYCompact : SE.plateY);
+  const busY = top + (compact ? SE.busYCompact : SE.busY);
+  const [x0, ...rest] = pins;
+  out.push(line(x0!, legTop, x0!, plateY), ...contact(x0!, plateY, kind === "contactNC"), line(x0!, plateY + SE.plateGap, x0!, busY));
+  for (const x of rest) out.push(line(x, legTop, x, busY), line(Math.min(x, x0!), busY, Math.max(x, x0!), busY));
+  if (caption) {
+    const group = slot.part.internals!.filter((i) => i.kind !== "coil" && i.terminals.some((t) => terms.includes(t))).flatMap((i) => i.terminals);
+    const gx = group.map((t) => slot.pins.get(t)!).filter((x) => x !== undefined);
+    out.push(...captionLines(caption, (Math.min(...gx) + Math.max(...gx)) / 2, Math.max(...gx) - Math.min(...gx), top));
   }
-  if (caption) out.push({ t: "text", x: (Math.min(...xs) + Math.max(...xs)) / 2, y: busY + 0.13, s: caption, size: TEXT.name, anchor: "middle" });
   return out;
+}
+
+/** "Lock" on one line, "REX / Switch" on two: wrapped to the group's span plus a pitch (SE-011). */
+function captionLines(caption: string, cx: number, span: number, top: number): Prim[] {
+  const lines = wrap(caption, TEXT.name, Math.max(span + SE.pitch, textWidth("Lock", TEXT.name)));
+  const y0 = top + (lines.length > 1 ? SE.captionTwo : SE.captionOne);
+  return lines.map((s, i) => ({ t: "text", x: cx, y: y0 + i * SE.nameLine, s, size: TEXT.name, anchor: "middle", tag: "caption" }) as Prim);
 }

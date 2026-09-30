@@ -4,20 +4,27 @@
     "moves": [],
     "conflicts": [],
     "crossings": 0,
-    "size": "3.90 x 9.55 in"
+    "size": "3.90 x 10.37 in"
   },
   {
     "code": "N1",
     "moves": [],
     "conflicts": [],
     "crossings": 0,
-    "size": "5.60 x 9.87 in"
+    "size": "7.17 x 10.28 in"
   },
   {
     "code": "A5",
     "moves": [],
     "conflicts": [],
     "crossings": 0,
-    "size": "3.90 x 8.98 in"
+    "size": "3.90 x 10.65 in"
+  },
+  {
+    "code": "A1",
+    "moves": [],
+    "conflicts": [],
+    "crossings": 0,
+    "size": "3.90 x 10.37 in"
   }
 ]
