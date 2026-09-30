@@ -747,9 +747,12 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   restoreDeviceFocus();
   // A patch can take the focused node with it (a picked Device's mark). The
   // desk takes the keys back, as a full paint's bind does, so Esc, Ctrl+0 and
-  // the arrows keep working.
+  // the arrows keep working. A control he reached from the keyboard keeps the
+  // focus: a patch nobody asked for (the plan's rooms read late, a save
+  // answering) used to pull him off a Sheet tab or the rail mid Tab walk.
   const active = document.activeElement;
-  if (!active || active === document.body || !(isTextEntryTarget(active) || active.closest(".dialog, .popover, .schedule-dock, .command-line, [data-desk], [data-rev-section]"))) {
+  const heldByKeys = active instanceof HTMLElement && active !== document.body && active.matches(":focus-visible");
+  if (!active || active === document.body || !(heldByKeys || isTextEntryTarget(active) || active.closest(".dialog, .popover, .schedule-dock, .command-line, [data-desk], [data-rev-section]"))) {
     focusDeskForKeys(app.querySelector<HTMLElement>("[data-desk]"));
   }
   return true;
