@@ -1,0 +1,202 @@
+/**
+ * Input and output shapes for the typical generator.
+ *
+ * A Typical is generated from data, never drawn by hand: the door or wall
+ * context, the parts with their mounting heights and terminals, and the
+ * cables that join terminals. Output is paper-inch geometry (y grows down)
+ * that can later drop onto a detail sheet.
+ */
+
+/** What a mounting height is measured from. */
+export type HeightRef = "floor" | "frameTop" | "ceiling";
+
+/**
+ * A mounting height. `floor`: inches above finished floor to the part's
+ * centre. `frameTop`: inches above (+) or below (-) the top of the door
+ * frame opening. `ceiling`: inches below the finished ceiling (+ is down).
+ */
+export interface Mount {
+  heightIn: number;
+  ref: HeightRef;
+}
+
+/** Where a part sits on the elevation, left to right. */
+export type Slot =
+  | "wallLatch" // on the wall beside the latch jamb (readers, intercoms)
+  | "wallHinge" // on the wall beside the hinge jamb
+  | "frameHead" // in the frame head (door contacts)
+  | "hingeJamb" // in the hinge jamb (power transfer hinges)
+  | "latchEdge" // in the door's latch edge (mortise locks)
+  | "latchJamb" // in the latch jamb of the frame (electric strikes)
+  | "overDoor" // on the wall above the frame head (REX motion sensors)
+  | "aboveCeiling" // junction boxes, outlets over the ceiling
+  | "ceiling"; // in the ceiling plane (dome cameras)
+
+/** Which face of the door the part shows on. */
+export type Face = "entry" | "exit" | "both";
+
+export type PartKind =
+  | "cardReader"
+  | "doorContact"
+  | "rex"
+  | "lock"
+  | "strike"
+  | "mountKit"
+  | "powerTransfer"
+  | "junctionBox"
+  | "telecomOutlet"
+  | "camera"
+  | "intercom"
+  | "other";
+
+export interface Terminal {
+  /** Unique id on the part, used by connections, e.g. "RS-485:A". */
+  name: string;
+  /** Words printed on the product when they differ from `name` (two "Relay 1" pins). */
+  text?: string;
+  /** Pin number as printed on the product, if any. */
+  pin?: string;
+  /** Pigtail colour when the device has flying leads instead of screws. */
+  lead?: string;
+}
+
+export interface PartSpec {
+  /** Short id used by connections, e.g. "CR". */
+  id: string;
+  kind: PartKind;
+  /** Words for the key and the wiring box, e.g. "Card Reader". */
+  label: string;
+  /** Maker and model, e.g. "HID, RP40". Placeholder until the library fills it. */
+  productId: string;
+  byOthers?: boolean;
+  /** Real size in inches: width, height, depth (depth is the protrusion). */
+  size: { w: number; h: number; d: number };
+  mount: Mount;
+  slot: Slot;
+  face: Face;
+  /** Operable parts must stay in the 15"–48" AFF reach range. */
+  operable?: boolean;
+  /** Higher keeps its spot in a collision; the lower one moves. Default 0. */
+  priority?: number;
+  /** Parts that pass wires through (hinges) or hold jacks (outlets). */
+  role?: "device" | "passThrough" | "enclosure" | "inEnclosure";
+  terminals: Terminal[];
+  /** Inside the device box: switch or coil pictures, grouped by terminals. */
+  internals?: Internal[];
+  /** Words written sideways in the box, e.g. "When the door is open". */
+  boxNote?: string;
+  /** Draw a floor-to-centre height dimension on the elevation. */
+  dimension?: boolean;
+  /** Words in the keyed list when they differ from `label`, e.g. "Axis, Fixed Camera, P3265-LV". */
+  keyText?: string;
+  /** False: no circled key number, the part is named by a callout instead. */
+  keyed?: boolean;
+}
+
+/** A small picture inside a device box, drawn under the named terminals. */
+export interface Internal {
+  kind: "contactNO" | "contactNC" | "coil" | "jack";
+  terminals: string[];
+  caption?: string;
+}
+
+/** One end of a wire: a part's terminal. */
+export interface TermRef {
+  part: string;
+  terminal: string;
+}
+
+/** An end-of-line or other resistor the product calls for at the device. */
+export interface Resistor {
+  ohms: number;
+  /** Series: in line with the conductor. Parallel: across two terminals. */
+  mode: "series" | "parallel";
+  /** For parallel: the other terminal the resistor spans to. */
+  across?: string;
+}
+
+/** One conductor of a cable landing on one or more terminals. */
+export interface Conductor {
+  color: string;
+  /** Several terminals = the conductor lands on each (parallel). */
+  to: TermRef[];
+  resistor?: Resistor;
+}
+
+export interface CableSpec {
+  id: string;
+  /** Cable type code from the legend, e.g. "L1", "A1". */
+  code: string;
+  /** Cable label pattern, e.g. "CR-D-xx-yy". Empty = no label box. */
+  label?: string;
+  /** Home-run end words, e.g. "To Access Control Panel". Omit for local cables. */
+  home?: string;
+  /** Local cable start part (e.g. patch cord from the telecom outlet). */
+  from?: string;
+  /** Pass-through parts in order (e.g. the power transfer hinge). */
+  via?: string[];
+  /** Words on the tick instead of the code, e.g. "CAT6 Patch Cord". */
+  tickText?: string;
+  /** No conductors: the whole cable plugs into `plugTo` (RJ45 and similar). */
+  plugTo?: string;
+  conductors: Conductor[];
+}
+
+/** A link between two device terminals, used to put devices in series. */
+export interface Jumper {
+  a: TermRef;
+  b: TermRef;
+  color?: string;
+}
+
+/** A door opening seen in elevation. Inches. */
+export interface DoorContext {
+  kind: "door";
+  widthIn: number;
+  heightIn: number;
+  /** Frame face width (jambs and head). */
+  frameIn: number;
+  /** Hinge side as seen from the entry (unsecured) side. */
+  hingeSide: "left" | "right";
+  ceilingIn: number;
+  /** Wall shown each side of the frame. */
+  wallIn: number;
+  /** Conduit callout, e.g. `3/4" Conduit`. */
+  conduit?: string;
+}
+
+/** A ceiling section for ceiling-mounted devices (cameras). Inches. */
+export interface CeilingContext {
+  kind: "ceiling";
+  ceilingIn: number;
+  /** Clear space from finished ceiling to the underside of the slab. */
+  plenumIn: number;
+  /** Ceiling tile thickness. */
+  tileIn: number;
+  /** Width of the section shown. */
+  spanIn: number;
+  caption: string;
+  /** Callout lines for the home cable, e.g. ["CAT6 Cable", `thru J-hooks or 3/4" conduit`]. */
+  homeCallout?: string[];
+}
+
+export type Context = DoorContext | CeilingContext;
+
+export interface TypicalSpec {
+  /** Family letter plus number, e.g. "A1". */
+  code: string;
+  /** "Door Type A1 Layout and Wiring". */
+  title: string;
+  context: Context;
+  parts: PartSpec[];
+  cables: CableSpec[];
+  jumpers?: Jumper[];
+  /** Cable label rule explanation, e.g. ["Cable Label:", "xx-Floor Number", ...]. */
+  labelLegend?: string[];
+  /** Door Operation or Note paragraphs: heading then paragraphs. */
+  notes?: { heading: string; paragraphs: string[] };
+  /** Job overrides of mounting heights, by part id. */
+  overrides?: Record<string, Mount>;
+  /** Minimum gap between parts on the elevation. Inches. Default 2. */
+  clearanceIn?: number;
+}

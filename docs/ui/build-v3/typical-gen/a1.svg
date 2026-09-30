@@ -1,0 +1,318 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="615" height="1462.3958" viewBox="-0.1 -0.1 4.1 9.7493">
+<rect x="-0.1" y="-0.1" width="4.1" height="9.7493" fill="#fff"/>
+<g stroke="#000" stroke-linecap="round" stroke-linejoin="round" font-family="Calibri, Carlito, Arial, Helvetica, sans-serif" fill="#000">
+<text x="1.95" y="0.2" font-size="0.1389" text-anchor="middle" stroke="none" font-weight="bold">Door Type A1 Layout and Wiring</text>
+<line x1="0.02" y1="0.7188" x2="1.405" y2="0.7188" stroke-width="0.0069"/>
+<polyline points="0.48,2.0688 0.48,0.9938 0.98,0.9938 0.98,2.0688" stroke-width="0.0069" fill="none"/>
+<polyline points="0.505,2.0688 0.505,1.0188 0.955,1.0188 0.955,2.0688" stroke-width="0.0069" fill="none"/>
+<polyline points="0.52,2.0688 0.52,1.0338 0.94,1.0338 0.94,2.0688" stroke-width="0.0035" fill="none"/>
+<line x1="0.28" y1="2.0688" x2="1.18" y2="2.0688" stroke-width="0.0069"/>
+<circle cx="0.555" cy="1.5938" r="0.016" stroke-width="0.0035" fill="none"/>
+<polyline points="0.555,1.5858 0.605,1.5858 0.605,1.6018 0.555,1.6018" stroke-width="0.0035" fill="none"/>
+<rect x="0.72" y="0.5463" width="0.12" height="0.12" stroke-width="0.0035" fill="none" stroke-dasharray="0.0243 0.0174"/>
+<line x1="0.72" y1="0.5813" x2="0.3925" y2="0.5813" stroke-width="0.0069"/>
+<line x1="0.3925" y1="0.5813" x2="0.3925" y2="1.5018" stroke-width="0.0069"/>
+<text x="0.6225" y="0.8588" font-size="0.0694" text-anchor="start" stroke="none">3/4&quot; Conduit</text>
+<line x1="0.5725" y1="0.8388" x2="0.4055" y2="0.8188" stroke-width="0.0035"/>
+<circle cx="0.3925" cy="0.8188" r="0.013" stroke-width="0.0035" fill="#fff"/>
+<line x1="0.5725" y1="0.8388" x2="0.6125" y2="0.8388" stroke-width="0.0035"/>
+<circle cx="0.3925" cy="1.5438" r="0.042" stroke-width="0.0069" fill="#fff"/>
+<text x="0.3925" y="1.5668" font-size="0.0833" text-anchor="middle" stroke="none">2</text>
+<line x1="0.3305" y1="1.5438" x2="0.0905" y2="1.5438" stroke-width="0.0035"/>
+<line x1="0.1305" y1="1.5438" x2="0.1305" y2="2.0688" stroke-width="0.0035"/>
+<polygon points="0.1305,1.5438 0.148,1.5938 0.113,1.5938" stroke-width="0.0035" fill="#000"/>
+<polygon points="0.1305,2.0688 0.113,2.0188 0.148,2.0188" stroke-width="0.0035" fill="#000"/>
+<line x1="0.0905" y1="2.0688" x2="0.28" y2="2.0688" stroke-width="0.0035"/>
+<text x="0.1005" y="1.8263" font-size="0.0694" text-anchor="end" stroke="none">42&quot;</text>
+<text x="0.73" y="2.1688" font-size="0.0694" text-anchor="middle" stroke="none" font-weight="bold">Entry (unsecured side)</text>
+<line x1="1.405" y1="0.7188" x2="2.58" y2="0.7188" stroke-width="0.0069"/>
+<polyline points="1.83,2.0688 1.83,0.9938 2.33,0.9938 2.33,2.0688" stroke-width="0.0069" fill="none"/>
+<polyline points="1.855,2.0688 1.855,1.0188 2.305,1.0188 2.305,2.0688" stroke-width="0.0069" fill="none"/>
+<polyline points="1.87,2.0688 1.87,1.0338 2.29,1.0338 2.29,2.0688" stroke-width="0.0035" fill="none"/>
+<line x1="1.63" y1="2.0688" x2="2.53" y2="2.0688" stroke-width="0.0069"/>
+<rect x="2.07" y="0.5463" width="0.12" height="0.12" stroke-width="0.0069" fill="none"/>
+<circle cx="2.13" cy="0.6063" r="0.042" stroke-width="0.0069" fill="#fff"/>
+<text x="2.13" y="0.6293" font-size="0.0833" text-anchor="middle" stroke="none">5</text>
+<polyline points="2.14,0.5463 2.14,0.4663 2.63,0.4663" stroke-width="0.0069" fill="none"/>
+<line x1="2.605" y1="0.4963" x2="2.64" y2="0.4363" stroke-width="0.0069"/>
+<text x="2.65" y="0.4863" font-size="0.0694" text-anchor="start" stroke="none">To Access Control Panel</text>
+<line x1="2.19" y1="0.5813" x2="2.2175" y2="0.5813" stroke-width="0.0069"/>
+<line x1="2.2175" y1="0.5813" x2="2.2175" y2="0.9643" stroke-width="0.0069"/>
+<line x1="2.07" y1="0.6063" x2="1.78" y2="0.6063" stroke-width="0.0069"/>
+<line x1="1.78" y1="0.6063" x2="1.78" y2="1.5688" stroke-width="0.0069"/>
+<line x1="1.78" y1="1.5688" x2="1.813" y2="1.5688" stroke-width="0.0069"/>
+<text x="2.4475" y="0.8588" font-size="0.0694" text-anchor="start" stroke="none">3/4&quot; Conduit</text>
+<line x1="2.3975" y1="0.8388" x2="2.2305" y2="0.8188" stroke-width="0.0035"/>
+<circle cx="2.2175" cy="0.8188" r="0.013" stroke-width="0.0035" fill="#fff"/>
+<line x1="2.3975" y1="0.8388" x2="1.793" y2="0.8188" stroke-width="0.0035"/>
+<circle cx="1.78" cy="0.8188" r="0.013" stroke-width="0.0035" fill="#fff"/>
+<line x1="2.3975" y1="0.8388" x2="2.4375" y2="0.8388" stroke-width="0.0035"/>
+<circle cx="2.2175" cy="1.0063" r="0.042" stroke-width="0.0069" fill="#fff"/>
+<text x="2.2175" y="1.0293" font-size="0.0833" text-anchor="middle" stroke="none">1</text>
+<line x1="1.855" y1="1.5688" x2="2.2675" y2="1.5688" stroke-width="0.0069"/>
+<circle cx="2.2675" cy="1.5688" r="0.042" stroke-width="0.0069" fill="#fff"/>
+<text x="2.2675" y="1.5918" font-size="0.0833" text-anchor="middle" stroke="none">3</text>
+<circle cx="1.855" cy="1.5688" r="0.042" stroke-width="0.0069" fill="#fff"/>
+<text x="1.855" y="1.5918" font-size="0.0833" text-anchor="middle" stroke="none">4</text>
+<text x="2.08" y="2.1688" font-size="0.0694" text-anchor="middle" stroke="none" font-weight="bold">Exit (secured side)</text>
+<text x="0.02" y="0.6938" font-size="0.0694" text-anchor="start" stroke="none" font-weight="bold" font-style="italic">Ceiling</text>
+<circle cx="2.692" cy="1.0688" r="0.0357" stroke-width="0.0035" fill="none"/>
+<text x="2.692" y="1.0908" font-size="0.0694" text-anchor="middle" stroke="none">1</text>
+<text x="2.78" y="1.0908" font-size="0.0694" text-anchor="start" stroke="none">Door Contact</text>
+<circle cx="2.692" cy="1.209" r="0.0357" stroke-width="0.0035" fill="none"/>
+<text x="2.692" y="1.231" font-size="0.0694" text-anchor="middle" stroke="none">2</text>
+<text x="2.78" y="1.231" font-size="0.0694" text-anchor="start" stroke="none">Card Reader</text>
+<circle cx="2.692" cy="1.3493" r="0.0357" stroke-width="0.0035" fill="none"/>
+<text x="2.692" y="1.3713" font-size="0.0694" text-anchor="middle" stroke="none">3</text>
+<text x="2.78" y="1.3713" font-size="0.0694" text-anchor="start" stroke="none">Electrified Mortise Lock with REX</text>
+<text x="2.78" y="1.4616" font-size="0.0694" text-anchor="start" stroke="none">Switch (by others)</text>
+<circle cx="2.692" cy="1.5799" r="0.0357" stroke-width="0.0035" fill="none"/>
+<text x="2.692" y="1.6019" font-size="0.0694" text-anchor="middle" stroke="none">4</text>
+<text x="2.78" y="1.6019" font-size="0.0694" text-anchor="start" stroke="none">Electrified Power Transfer Hinge</text>
+<text x="2.78" y="1.6921" font-size="0.0694" text-anchor="start" stroke="none">(by others)</text>
+<circle cx="2.692" cy="1.8104" r="0.0357" stroke-width="0.0035" fill="none"/>
+<text x="2.692" y="1.8324" font-size="0.0694" text-anchor="middle" stroke="none">5</text>
+<text x="2.78" y="1.8324" font-size="0.0694" text-anchor="start" stroke="none">Junction Box (by others)</text>
+<text x="0.3" y="2.5688" font-size="0.0694" text-anchor="start" stroke="none" font-weight="bold">Door Operation</text>
+<text x="0.3" y="2.7674" font-size="0.0694" text-anchor="start" stroke="none">Ingress: Valid card read releases electric lock and allows ingress.</text>
+<text x="0.3" y="2.9569" font-size="0.0694" text-anchor="start" stroke="none">Egress: Free egress at all times. Request-to-exit switch in electric lock provides request-to-exit signal</text>
+<text x="0.3" y="3.0472" font-size="0.0694" text-anchor="start" stroke="none">to security system.</text>
+<text x="0.3" y="3.2368" font-size="0.0694" text-anchor="start" stroke="none">Fire Alarm Condition: In the event of fire alarm, fail-safe lock allows free ingress and egress.</text>
+<text x="0.3" y="3.3271" font-size="0.0694" text-anchor="start" stroke="none">Fail-secure lock allows free egress and no ingress.</text>
+<text x="0.8213" y="4.2426" font-size="0.0694" text-anchor="start" stroke="none" font-weight="bold" transform="rotate(-90 0.8213 4.2426)">To Access</text>
+<text x="0.9011" y="4.2426" font-size="0.0694" text-anchor="start" stroke="none" font-weight="bold" transform="rotate(-90 0.9011 4.2426)">Control Panel</text>
+<line x1="0.8362" y1="4.2626" x2="0.8362" y2="5.0867" stroke-width="0.0139"/>
+<rect x="0.7862" y="4.3326" width="0.1" height="0.4651" stroke-width="0.0035" fill="#fff"/>
+<text x="0.8605" y="4.5652" font-size="0.0694" text-anchor="middle" stroke="none" transform="rotate(-90 0.8605 4.5652)">CR-D-xx-yy</text>
+<ellipse cx="0.8362" cy="5.0867" rx="0.045" ry="0.024" stroke-width="0.0035" fill="#fff"/>
+<polyline points="0.7912,5.0867 0.7712,5.0517 0.7162,5.0517" stroke-width="0.0035" fill="none"/>
+<text x="0.7062" y="5.0717" font-size="0.0694" text-anchor="end" stroke="none" font-weight="bold">L1</text>
+<text x="1.7863" y="4.2426" font-size="0.0694" text-anchor="start" stroke="none" font-weight="bold" transform="rotate(-90 1.7863 4.2426)">To Access</text>
+<text x="1.8661" y="4.2426" font-size="0.0694" text-anchor="start" stroke="none" font-weight="bold" transform="rotate(-90 1.8661 4.2426)">Control Panel</text>
+<line x1="1.8012" y1="4.2626" x2="1.8012" y2="5.0867" stroke-width="0.0139"/>
+<rect x="1.7512" y="4.3326" width="0.1" height="0.4651" stroke-width="0.0035" fill="#fff"/>
+<text x="1.8255" y="4.5652" font-size="0.0694" text-anchor="middle" stroke="none" transform="rotate(-90 1.8255 4.5652)">DC-D-xx-yy</text>
+<ellipse cx="1.8012" cy="5.0867" rx="0.045" ry="0.024" stroke-width="0.0035" fill="#fff"/>
+<polyline points="1.7562,5.0867 1.7362,5.0517 1.6812,5.0517" stroke-width="0.0035" fill="none"/>
+<text x="1.6712" y="5.0717" font-size="0.0694" text-anchor="end" stroke="none" font-weight="bold">L3</text>
+<text x="2.5739" y="4.2426" font-size="0.0694" text-anchor="start" stroke="none" font-weight="bold" transform="rotate(-90 2.5739 4.2426)">To Lock Power</text>
+<text x="2.6537" y="4.2426" font-size="0.0694" text-anchor="start" stroke="none" font-weight="bold" transform="rotate(-90 2.6537 4.2426)">Supply</text>
+<line x1="2.5888" y1="4.2626" x2="2.5888" y2="5.0867" stroke-width="0.0139"/>
+<rect x="2.5388" y="4.3326" width="0.1" height="0.4651" stroke-width="0.0035" fill="#fff"/>
+<text x="2.6131" y="4.5652" font-size="0.0694" text-anchor="middle" stroke="none" transform="rotate(-90 2.6131 4.5652)">LU-D-xx-yy</text>
+<ellipse cx="2.5888" cy="5.0867" rx="0.045" ry="0.024" stroke-width="0.0035" fill="#fff"/>
+<polyline points="2.5438,5.0867 2.5238,5.0517 2.4688,5.0517" stroke-width="0.0035" fill="none"/>
+<text x="2.4588" y="5.0717" font-size="0.0694" text-anchor="end" stroke="none" font-weight="bold">L4</text>
+<text x="2.9239" y="4.2426" font-size="0.0694" text-anchor="start" stroke="none" font-weight="bold" transform="rotate(-90 2.9239 4.2426)">To Access</text>
+<text x="3.0037" y="4.2426" font-size="0.0694" text-anchor="start" stroke="none" font-weight="bold" transform="rotate(-90 3.0037 4.2426)">Control Panel</text>
+<line x1="2.9388" y1="4.2626" x2="2.9388" y2="5.0867" stroke-width="0.0139"/>
+<rect x="2.8888" y="4.3326" width="0.1" height="0.504" stroke-width="0.0035" fill="#fff"/>
+<text x="2.9631" y="4.5847" font-size="0.0694" text-anchor="middle" stroke="none" transform="rotate(-90 2.9631 4.5847)">REX-D-xx-yy</text>
+<ellipse cx="2.9388" cy="5.0867" rx="0.045" ry="0.024" stroke-width="0.0035" fill="#fff"/>
+<polyline points="2.8938,5.0867 2.8738,5.0517 2.8188,5.0517" stroke-width="0.0035" fill="none"/>
+<text x="2.8088" y="5.0717" font-size="0.0694" text-anchor="end" stroke="none" font-weight="bold">L2</text>
+<text x="0.5096" y="4.8367" font-size="0.0694" text-anchor="start" stroke="none" font-style="italic" transform="rotate(-90 0.5096 4.8367)">Cable Label:</text>
+<text x="0.5929" y="4.8367" font-size="0.0694" text-anchor="start" stroke="none" font-style="italic" transform="rotate(-90 0.5929 4.8367)">xx-Floor Number</text>
+<text x="0.6763" y="4.8367" font-size="0.0694" text-anchor="start" stroke="none" font-style="italic" transform="rotate(-90 0.6763 4.8367)">yy-Device Number</text>
+<rect x="0.4362" y="4.9867" width="3.1976" height="1.25" stroke-width="0.0035" fill="none" stroke-dasharray="0.0243 0.0174"/>
+<text x="0.4062" y="6.2367" font-size="0.0694" text-anchor="start" stroke="none" transform="rotate(-90 0.4062 6.2367)">Junction Box</text>
+<rect x="2.5438" y="6.4567" width="0.84" height="0.28" stroke-width="0.0139" fill="none"/>
+<line x1="2.6138" y1="6.3967" x2="2.6138" y2="6.7967" stroke-width="0.0035"/>
+<circle cx="2.6138" cy="6.3967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<circle cx="2.6138" cy="6.7967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<line x1="2.7138" y1="6.3967" x2="2.7138" y2="6.7967" stroke-width="0.0035"/>
+<circle cx="2.7138" cy="6.3967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<circle cx="2.7138" cy="6.7967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<line x1="2.8138" y1="6.3967" x2="2.8138" y2="6.7967" stroke-width="0.0035"/>
+<circle cx="2.8138" cy="6.3967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<circle cx="2.8138" cy="6.7967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<line x1="2.9138" y1="6.3967" x2="2.9138" y2="6.7967" stroke-width="0.0035"/>
+<circle cx="2.9138" cy="6.3967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<circle cx="2.9138" cy="6.7967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<line x1="3.0138" y1="6.3967" x2="3.0138" y2="6.7967" stroke-width="0.0035"/>
+<circle cx="3.0138" cy="6.3967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<circle cx="3.0138" cy="6.7967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<line x1="3.1138" y1="6.3967" x2="3.1138" y2="6.7967" stroke-width="0.0035"/>
+<circle cx="3.1138" cy="6.3967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<circle cx="3.1138" cy="6.7967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<line x1="3.2138" y1="6.3967" x2="3.2138" y2="6.7967" stroke-width="0.0035"/>
+<circle cx="3.2138" cy="6.3967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<circle cx="3.2138" cy="6.7967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<line x1="3.3138" y1="6.3967" x2="3.3138" y2="6.7967" stroke-width="0.0035"/>
+<circle cx="3.3138" cy="6.3967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<circle cx="3.3138" cy="6.7967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<text x="2.2771" y="6.5967" font-size="0.0694" text-anchor="middle" stroke="none" transform="rotate(-90 2.2771 6.5967)">Electrified Power</text>
+<text x="2.3605" y="6.5967" font-size="0.0694" text-anchor="middle" stroke="none" transform="rotate(-90 2.3605 6.5967)">Transfer Hinge</text>
+<text x="2.4438" y="6.5967" font-size="0.0694" text-anchor="middle" stroke="none" transform="rotate(-90 2.4438 6.5967)">(by others)</text>
+<line x1="0.8362" y1="5.0867" x2="0.8362" y2="7.1167" stroke-width="0.0139"/>
+<ellipse cx="0.8362" cy="7.1167" rx="0.045" ry="0.024" stroke-width="0.0035" fill="#fff"/>
+<polyline points="0.7912,7.1167 0.7712,7.0817 0.7162,7.0817" stroke-width="0.0035" fill="none"/>
+<text x="0.7062" y="7.1017" font-size="0.0694" text-anchor="end" stroke="none" font-weight="bold">L1</text>
+<line x1="0.8362" y1="7.1367" x2="0.3862" y2="7.3167" stroke-width="0.0035"/>
+<line x1="0.3862" y1="7.3167" x2="0.3862" y2="8.2137" stroke-width="0.0035"/>
+<line x1="0.8362" y1="7.1367" x2="0.4862" y2="7.3167" stroke-width="0.0035"/>
+<line x1="0.4862" y1="7.3167" x2="0.4862" y2="8.2137" stroke-width="0.0035"/>
+<line x1="0.8362" y1="7.1367" x2="1.1862" y2="7.3167" stroke-width="0.0035"/>
+<line x1="1.1862" y1="7.3167" x2="1.1862" y2="8.2137" stroke-width="0.0035"/>
+<line x1="0.8362" y1="7.1367" x2="1.2862" y2="7.3167" stroke-width="0.0035"/>
+<line x1="1.2862" y1="7.3167" x2="1.2862" y2="8.2137" stroke-width="0.0035"/>
+<line x1="1.8012" y1="5.0867" x2="1.8012" y2="7.1167" stroke-width="0.0139"/>
+<ellipse cx="1.8012" cy="7.1167" rx="0.045" ry="0.024" stroke-width="0.0035" fill="#fff"/>
+<polyline points="1.7562,7.1167 1.7362,7.0817 1.6812,7.0817" stroke-width="0.0035" fill="none"/>
+<text x="1.6712" y="7.1017" font-size="0.0694" text-anchor="end" stroke="none" font-weight="bold">L3</text>
+<line x1="1.8012" y1="7.1367" x2="1.7512" y2="7.3167" stroke-width="0.0035"/>
+<line x1="1.7512" y1="7.3167" x2="1.7512" y2="7.6967" stroke-width="0.0035"/>
+<circle cx="1.7512" cy="7.6967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<line x1="1.7512" y1="7.6967" x2="1.7512" y2="8.2137" stroke-width="0.0035"/>
+<line x1="1.8012" y1="7.1367" x2="1.8512" y2="7.3167" stroke-width="0.0035"/>
+<line x1="1.8512" y1="7.3167" x2="1.8512" y2="7.6967" stroke-width="0.0035"/>
+<circle cx="1.8512" cy="7.6967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<line x1="1.8512" y1="7.6967" x2="1.8512" y2="8.2137" stroke-width="0.0035"/>
+<line x1="2.5888" y1="5.0867" x2="2.5888" y2="5.6367" stroke-width="0.0139"/>
+<line x1="2.5888" y1="5.6367" x2="2.6138" y2="5.7567" stroke-width="0.0035"/>
+<line x1="2.6138" y1="5.7567" x2="2.6138" y2="6.3967" stroke-width="0.0035"/>
+<line x1="2.6138" y1="6.7967" x2="2.6138" y2="6.9567" stroke-width="0.0035"/>
+<line x1="2.6138" y1="6.9567" x2="2.5888" y2="7.0967" stroke-width="0.0035"/>
+<line x1="2.5888" y1="5.6367" x2="2.7138" y2="5.7567" stroke-width="0.0035"/>
+<line x1="2.7138" y1="5.7567" x2="2.7138" y2="6.3967" stroke-width="0.0035"/>
+<line x1="2.7138" y1="6.7967" x2="2.7138" y2="6.9567" stroke-width="0.0035"/>
+<line x1="2.7138" y1="6.9567" x2="2.5888" y2="7.0967" stroke-width="0.0035"/>
+<ellipse cx="2.5888" cy="7.1167" rx="0.045" ry="0.024" stroke-width="0.0035" fill="#fff"/>
+<polyline points="2.5438,7.1167 2.5238,7.0817 2.4688,7.0817" stroke-width="0.0035" fill="none"/>
+<text x="2.4588" y="7.1017" font-size="0.0694" text-anchor="end" stroke="none" font-weight="bold">L4</text>
+<line x1="2.5888" y1="7.1367" x2="2.4888" y2="7.3167" stroke-width="0.0035"/>
+<line x1="2.4888" y1="7.3167" x2="2.4888" y2="7.6967" stroke-width="0.0035"/>
+<circle cx="2.4888" cy="7.6967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<line x1="2.4888" y1="7.6967" x2="2.4888" y2="8.2137" stroke-width="0.0035"/>
+<line x1="2.5888" y1="7.1367" x2="2.6888" y2="7.3167" stroke-width="0.0035"/>
+<line x1="2.6888" y1="7.3167" x2="2.6888" y2="7.6967" stroke-width="0.0035"/>
+<circle cx="2.6888" cy="7.6967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<line x1="2.6888" y1="7.6967" x2="2.6888" y2="8.2137" stroke-width="0.0035"/>
+<line x1="2.9388" y1="5.0867" x2="2.9388" y2="5.6367" stroke-width="0.0139"/>
+<line x1="2.9388" y1="5.6367" x2="2.8138" y2="5.7567" stroke-width="0.0035"/>
+<line x1="2.8138" y1="5.7567" x2="2.8138" y2="6.3967" stroke-width="0.0035"/>
+<line x1="2.8138" y1="6.7967" x2="2.8138" y2="6.9567" stroke-width="0.0035"/>
+<line x1="2.8138" y1="6.9567" x2="2.9388" y2="7.0967" stroke-width="0.0035"/>
+<line x1="2.9388" y1="5.6367" x2="2.9138" y2="5.7567" stroke-width="0.0035"/>
+<line x1="2.9138" y1="5.7567" x2="2.9138" y2="6.3967" stroke-width="0.0035"/>
+<line x1="2.9138" y1="6.7967" x2="2.9138" y2="6.9567" stroke-width="0.0035"/>
+<line x1="2.9138" y1="6.9567" x2="2.9388" y2="7.0967" stroke-width="0.0035"/>
+<ellipse cx="2.9388" cy="7.1167" rx="0.045" ry="0.024" stroke-width="0.0035" fill="#fff"/>
+<polyline points="2.9838,7.1167 3.0038,7.0817 3.0588,7.0817" stroke-width="0.0035" fill="none"/>
+<text x="3.0688" y="7.1017" font-size="0.0694" text-anchor="start" stroke="none" font-weight="bold">L2</text>
+<line x1="2.9388" y1="7.1367" x2="2.8888" y2="7.3167" stroke-width="0.0035"/>
+<line x1="2.8888" y1="7.3167" x2="2.8888" y2="7.6967" stroke-width="0.0035"/>
+<circle cx="2.8888" cy="7.6967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<line x1="2.8888" y1="7.6967" x2="2.8888" y2="8.2137" stroke-width="0.0035"/>
+<line x1="2.9388" y1="7.1367" x2="2.9888" y2="7.3167" stroke-width="0.0035"/>
+<line x1="2.9888" y1="7.3167" x2="2.9888" y2="7.6967" stroke-width="0.0035"/>
+<circle cx="2.9888" cy="7.6967" r="0.018" stroke-width="0.0035" fill="#000"/>
+<line x1="2.9888" y1="7.6967" x2="2.9888" y2="8.2137" stroke-width="0.0035"/>
+<line x1="1.9512" y1="8.2137" x2="1.9512" y2="7.7467" stroke-width="0.0035"/>
+<line x1="3.0888" y1="8.2137" x2="3.0888" y2="7.7467" stroke-width="0.0035"/>
+<rect x="0.2662" y="8.1967" width="1.14" height="0.9026" stroke-width="0.0069" fill="none"/>
+<circle cx="0.3862" cy="8.2417" r="0.028" stroke-width="0.0035" fill="#fff"/>
+<line x1="0.3666" y1="8.2613" x2="0.4058" y2="8.2221" stroke-width="0.0035"/>
+<text x="0.4112" y="8.2867" font-size="0.0694" text-anchor="end" stroke="none" transform="rotate(-90 0.4112 8.2867)">RS-485:A: 12</text>
+<circle cx="0.4862" cy="8.2417" r="0.028" stroke-width="0.0035" fill="#fff"/>
+<line x1="0.4666" y1="8.2613" x2="0.5058" y2="8.2221" stroke-width="0.0035"/>
+<text x="0.5112" y="8.2867" font-size="0.0694" text-anchor="end" stroke="none" transform="rotate(-90 0.5112 8.2867)">RS-485:B: 11</text>
+<circle cx="0.5862" cy="8.2417" r="0.028" stroke-width="0.0035" fill="#fff"/>
+<line x1="0.5666" y1="8.2613" x2="0.6058" y2="8.2221" stroke-width="0.0035"/>
+<text x="0.6112" y="8.2867" font-size="0.0694" text-anchor="end" stroke="none" transform="rotate(-90 0.6112 8.2867)">Exit Button: 10</text>
+<circle cx="0.6862" cy="8.2417" r="0.028" stroke-width="0.0035" fill="#fff"/>
+<line x1="0.6666" y1="8.2613" x2="0.7058" y2="8.2221" stroke-width="0.0035"/>
+<text x="0.7112" y="8.2867" font-size="0.0694" text-anchor="end" stroke="none" transform="rotate(-90 0.7112 8.2867)">Exit Button (GND): 9</text>
+<circle cx="0.7862" cy="8.2417" r="0.028" stroke-width="0.0035" fill="#fff"/>
+<line x1="0.7666" y1="8.2613" x2="0.8058" y2="8.2221" stroke-width="0.0035"/>
+<text x="0.8112" y="8.2867" font-size="0.0694" text-anchor="end" stroke="none" transform="rotate(-90 0.8112 8.2867)">Door Switch: 8</text>
+<circle cx="0.8862" cy="8.2417" r="0.028" stroke-width="0.0035" fill="#fff"/>
+<line x1="0.8666" y1="8.2613" x2="0.9058" y2="8.2221" stroke-width="0.0035"/>
+<text x="0.9112" y="8.2867" font-size="0.0694" text-anchor="end" stroke="none" transform="rotate(-90 0.9112 8.2867)">Door Switch (GND): 7</text>
+<circle cx="0.9862" cy="8.2417" r="0.028" stroke-width="0.0035" fill="#fff"/>
+<line x1="0.9666" y1="8.2613" x2="1.0058" y2="8.2221" stroke-width="0.0035"/>
+<text x="1.0112" y="8.2867" font-size="0.0694" text-anchor="end" stroke="none" transform="rotate(-90 1.0112 8.2867)">Relay 1: 6</text>
+<circle cx="1.0862" cy="8.2417" r="0.028" stroke-width="0.0035" fill="#fff"/>
+<line x1="1.0666" y1="8.2613" x2="1.1058" y2="8.2221" stroke-width="0.0035"/>
+<text x="1.1112" y="8.2867" font-size="0.0694" text-anchor="end" stroke="none" transform="rotate(-90 1.1112 8.2867)">Relay 1: 5</text>
+<circle cx="1.1862" cy="8.2417" r="0.028" stroke-width="0.0035" fill="#fff"/>
+<line x1="1.1666" y1="8.2613" x2="1.2058" y2="8.2221" stroke-width="0.0035"/>
+<text x="1.2112" y="8.2867" font-size="0.0694" text-anchor="end" stroke="none" transform="rotate(-90 1.2112 8.2867)">Power In +24VDC: 2</text>
+<circle cx="1.2862" cy="8.2417" r="0.028" stroke-width="0.0035" fill="#fff"/>
+<line x1="1.2666" y1="8.2613" x2="1.3058" y2="8.2221" stroke-width="0.0035"/>
+<text x="1.3112" y="8.2867" font-size="0.0694" text-anchor="end" stroke="none" transform="rotate(-90 1.3112 8.2867)">Power In -: 1</text>
+<text x="0.8362" y="9.2093" font-size="0.0833" text-anchor="middle" stroke="none">Card Reader</text>
+<rect x="1.6262" y="8.1967" width="0.45" height="0.8931" stroke-width="0.0069" fill="none"/>
+<circle cx="1.7512" cy="8.2417" r="0.028" stroke-width="0.0035" fill="#fff"/>
+<circle cx="1.8512" cy="8.2417" r="0.028" stroke-width="0.0035" fill="#fff"/>
+<circle cx="1.9512" cy="8.2417" r="0.028" stroke-width="0.0035" fill="#fff"/>
+<line x1="1.7512" y1="8.2717" x2="1.7512" y2="8.3717" stroke-width="0.0035"/>
+<line x1="1.6812" y1="8.3717" x2="1.8212" y2="8.3717" stroke-width="0.0035"/>
+<line x1="1.6812" y1="8.4217" x2="1.8212" y2="8.4217" stroke-width="0.0035"/>
+<line x1="1.7512" y1="8.4217" x2="1.7512" y2="8.5717" stroke-width="0.0035"/>
+<line x1="1.8512" y1="8.2717" x2="1.8512" y2="8.5717" stroke-width="0.0035"/>
+<line x1="1.7512" y1="8.5717" x2="1.8512" y2="8.5717" stroke-width="0.0035"/>
+<line x1="1.9512" y1="8.2717" x2="1.9512" y2="8.3717" stroke-width="0.0035"/>
+<line x1="1.8812" y1="8.3717" x2="2.0212" y2="8.3717" stroke-width="0.0035"/>
+<line x1="1.8812" y1="8.4217" x2="2.0212" y2="8.4217" stroke-width="0.0035"/>
+<line x1="1.9512" y1="8.4217" x2="1.9512" y2="8.5717" stroke-width="0.0035"/>
+<line x1="1.9112" y1="8.4617" x2="1.9912" y2="8.3317" stroke-width="0.0035"/>
+<line x1="1.8512" y1="8.2717" x2="1.8512" y2="8.5717" stroke-width="0.0035"/>
+<line x1="1.8512" y1="8.5717" x2="1.9512" y2="8.5717" stroke-width="0.0035"/>
+<text x="1.6862" y="9.0497" font-size="0.0694" text-anchor="start" stroke="none" transform="rotate(-90 1.6862 9.0497)">When the door is open</text>
+<text x="1.8512" y="9.1997" font-size="0.0833" text-anchor="middle" stroke="none">Door Contact</text>
+<rect x="2.2962" y="8.1967" width="0.9853" height="0.8" stroke-width="0.0069" fill="none"/>
+<circle cx="2.4888" cy="8.2417" r="0.028" stroke-width="0.0035" fill="#fff"/>
+<circle cx="2.6888" cy="8.2417" r="0.028" stroke-width="0.0035" fill="#fff"/>
+<circle cx="2.8888" cy="8.2417" r="0.028" stroke-width="0.0035" fill="#fff"/>
+<circle cx="2.9888" cy="8.2417" r="0.028" stroke-width="0.0035" fill="#fff"/>
+<circle cx="3.0888" cy="8.2417" r="0.028" stroke-width="0.0035" fill="#fff"/>
+<line x1="2.4888" y1="8.2717" x2="2.4888" y2="8.4717" stroke-width="0.0035"/>
+<line x1="2.6888" y1="8.2717" x2="2.6888" y2="8.4717" stroke-width="0.0035"/>
+<polyline points="2.4888,8.4717 2.4888,8.4717 2.4907,8.4812 2.4961,8.4893 2.5042,8.4948 2.5138,8.4967 2.5234,8.4948 2.5315,8.4893 2.5369,8.4812 2.5388,8.4717 2.5388,8.4717 2.5407,8.4812 2.5461,8.4893 2.5542,8.4948 2.5638,8.4967 2.5734,8.4948 2.5815,8.4893 2.5869,8.4812 2.5888,8.4717 2.5888,8.4717 2.5907,8.4812 2.5961,8.4893 2.6042,8.4948 2.6138,8.4967 2.6234,8.4948 2.6315,8.4893 2.6369,8.4812 2.6388,8.4717 2.6388,8.4717 2.6407,8.4812 2.6461,8.4893 2.6542,8.4948 2.6638,8.4967 2.6734,8.4948 2.6815,8.4893 2.6869,8.4812 2.6888,8.4717" stroke-width="0.0035" fill="none"/>
+<line x1="2.4788" y1="8.5267" x2="2.6988" y2="8.5267" stroke-width="0.0035"/>
+<text x="2.5888" y="8.7017" font-size="0.0833" text-anchor="middle" stroke="none">Lock</text>
+<line x1="2.9888" y1="8.2717" x2="2.9888" y2="8.3717" stroke-width="0.0035"/>
+<line x1="2.9188" y1="8.3717" x2="3.0588" y2="8.3717" stroke-width="0.0035"/>
+<line x1="2.9188" y1="8.4217" x2="3.0588" y2="8.4217" stroke-width="0.0035"/>
+<line x1="2.9888" y1="8.4217" x2="2.9888" y2="8.5717" stroke-width="0.0035"/>
+<line x1="2.8888" y1="8.2717" x2="2.8888" y2="8.5717" stroke-width="0.0035"/>
+<line x1="2.8888" y1="8.5717" x2="2.9888" y2="8.5717" stroke-width="0.0035"/>
+<line x1="3.0888" y1="8.2717" x2="3.0888" y2="8.3717" stroke-width="0.0035"/>
+<line x1="3.0188" y1="8.3717" x2="3.1588" y2="8.3717" stroke-width="0.0035"/>
+<line x1="3.0188" y1="8.4217" x2="3.1588" y2="8.4217" stroke-width="0.0035"/>
+<line x1="3.0888" y1="8.4217" x2="3.0888" y2="8.5717" stroke-width="0.0035"/>
+<line x1="3.0488" y1="8.4617" x2="3.1288" y2="8.3317" stroke-width="0.0035"/>
+<line x1="2.8888" y1="8.2717" x2="2.8888" y2="8.5717" stroke-width="0.0035"/>
+<line x1="2.8888" y1="8.5717" x2="3.0888" y2="8.5717" stroke-width="0.0035"/>
+<text x="2.9888" y="8.7017" font-size="0.0833" text-anchor="middle" stroke="none">REX Switch</text>
+<text x="2.7888" y="9.1067" font-size="0.0833" text-anchor="middle" stroke="none">Electric Lock w/ Built-in REX</text>
+<text x="2.7888" y="9.2108" font-size="0.0833" text-anchor="middle" stroke="none">Switch</text>
+<text x="2.7888" y="9.315" font-size="0.0833" text-anchor="middle" stroke="none">(by others)</text>
+<text x="0.4112" y="7.4467" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 0.4112 7.4467)">White</text>
+<text x="0.5112" y="7.4467" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 0.5112 7.4467)">Green</text>
+<text x="1.2112" y="7.4467" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 1.2112 7.4467)">Red</text>
+<text x="1.3112" y="7.4467" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 1.3112 7.4467)">Black</text>
+<text x="1.7762" y="7.4467" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 1.7762 7.4467)">Red</text>
+<text x="1.7762" y="7.8367" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 1.7762 7.8367)">Red</text>
+<text x="1.8762" y="7.4467" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 1.8762 7.4467)">Black</text>
+<text x="1.8762" y="7.8367" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 1.8762 7.8367)">Brown</text>
+<text x="2.6388" y="5.9367" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 2.6388 5.9367)">Red</text>
+<text x="2.6388" y="6.8967" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 2.6388 6.8967)">Rd</text>
+<text x="2.7388" y="5.9367" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 2.7388 5.9367)">Black</text>
+<text x="2.7388" y="6.8967" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 2.7388 6.8967)">Bk</text>
+<text x="2.5138" y="7.4467" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 2.5138 7.4467)">Red</text>
+<text x="2.5138" y="7.8367" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 2.5138 7.8367)">Red</text>
+<text x="2.7138" y="7.4467" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 2.7138 7.4467)">Black</text>
+<text x="2.7138" y="7.8367" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 2.7138 7.8367)">Black</text>
+<text x="2.8388" y="5.9367" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 2.8388 5.9367)">White</text>
+<text x="2.8388" y="6.8967" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 2.8388 6.8967)">Wt</text>
+<text x="2.9388" y="5.9367" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 2.9388 5.9367)">Green</text>
+<text x="2.9388" y="6.8967" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 2.9388 6.8967)">Gn</text>
+<text x="2.9138" y="7.4467" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 2.9138 7.4467)">White</text>
+<text x="2.9138" y="7.8367" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 2.9138 7.8367)">White</text>
+<text x="3.0138" y="7.4467" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 3.0138 7.4467)">Green</text>
+<text x="3.0138" y="7.8367" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 3.0138 7.8367)">Black</text>
+<text x="1.9762" y="7.8967" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 1.9762 7.8967)">White</text>
+<text x="3.1138" y="7.8967" font-size="0.0694" text-anchor="middle" stroke="#fff" stroke-width="0.0306" paint-order="stroke" transform="rotate(-90 3.1138 7.8967)">Red</text>
+</g></svg>
