@@ -46,7 +46,7 @@ export function ceilingSection(spec: TypicalSpec, ctx: CeilingContext, aff: Reco
   out.push({ t: "text", x: x0, y: slabY - 0.04, s: "Ceiling Slab", size: TEXT.body, bold: true, italic: true });
   const cam = spec.parts.find((p) => p.slot === "ceiling" && p.kind === "camera");
   const camX = x0 + (x1 - x0) * 0.42;
-  const r = cam ? (cam.size.w / 2) * S * 1.1 : 0.1;
+  const r = cam ? (cam.size.w / 2) * S * 1.5 : 0.1;
   const gap = cam ? r * 1.25 : 0;
   // Finished ceiling tile, broken where the device passes.
   for (const [a, b] of [[x0, camX - gap], [camX + gap, x1]] as const) {
@@ -54,7 +54,7 @@ export function ceilingSection(spec: TypicalSpec, ctx: CeilingContext, aff: Reco
   }
   out.push({ t: "text", x: x0, y: tileY - 0.04, s: "Finished Ceiling", size: TEXT.body, bold: true, italic: true });
   if (cam) {
-    const bodyH = cam.size.h * S * 0.55;
+    const bodyH = cam.size.h * S * 0.9;
     out.push({ t: "rect", x: camX - r * 1.05, y: tileY - bodyH, w: r * 2.1, h: bodyH + tileH, sw: WEIGHT.box, fill: "#fff" });
     out.push({ t: "rect", x: camX - gap - 0.02, y: tileY + tileH, w: 2 * gap + 0.04, h: 0.025, sw: WEIGHT.box, fill: "#fff" });
     const dome: [number, number][] = [];
@@ -65,15 +65,17 @@ export function ceilingSection(spec: TypicalSpec, ctx: CeilingContext, aff: Reco
   const kit = spec.parts.find((p) => p.kind === "mountKit");
   if (kit && cam) {
     const kw = (kit.size.w / 2) * S;
-    const ky = tileY - cam.size.h * S * 0.55;
-    out.push({ t: "poly", pts: [[camX - kw, tileY], [camX - kw * 0.8, ky - 0.03], [camX + kw * 0.8, ky - 0.03], [camX + kw, tileY]], w: WEIGHT.box });
-    out.push({ t: "line", x1: camX - kw * 0.8, y1: ky - 0.05, x2: camX - kw * 0.8, y2: ky - 0.1, w: WEIGHT.box });
+    const ky = tileY - cam.size.h * S * 0.9;
+    const kw2 = Math.max(kw, r * 1.9);
+    out.push({ t: "poly", pts: [[camX - kw2, tileY], [camX - kw2 * 0.8, ky - 0.02], [camX + kw2 * 0.8, ky - 0.02], [camX + kw2, tileY]], w: WEIGHT.box });
+    // Threaded support rod up from the bracket.
+    out.push({ t: "rect", x: camX - 0.012, y: ky - 0.16, w: 0.024, h: 0.14, sw: WEIGHT.box, fill: "#fff" });
     if (keys.has(kit.id)) out.push(...bubble(camX, tileY - 0.07, keys.get(kit.id)!));
   }
   const outlet = spec.parts.find((p) => p.role === "inEnclosure" || (p.slot === "aboveCeiling" && p.role !== "enclosure"));
   let right = x1;
   if (outlet) {
-    const ox = camX + 0.55;
+    const ox = camX + 0.75;
     const oy = yOf(aff[outlet.id] ?? ctx.ceilingIn + 6);
     out.push({ t: "rect", x: ox - 0.06, y: oy - 0.035, w: 0.12, h: 0.07, sw: WEIGHT.box, fill: "#fff" });
     // Patch cord: a loose curve from the outlet down into the camera.
@@ -81,7 +83,7 @@ export function ceilingSection(spec: TypicalSpec, ctx: CeilingContext, aff: Reco
     for (let k = 0; k <= 12; k++) {
       const t = k / 12;
       const bx = (1 - t) * (1 - t) * (ox - 0.06) + 2 * t * (1 - t) * (camX + 0.05) + t * t * (camX + r * 0.3);
-      const by = (1 - t) * (1 - t) * oy + 2 * t * (1 - t) * (oy - 0.05) + t * t * (tileY - cam!.size.h * S * 0.55);
+      const by = (1 - t) * (1 - t) * oy + 2 * t * (1 - t) * (oy - 0.05) + t * t * (tileY - cam!.size.h * S * 0.9);
       cord.push([bx, by]);
     }
     if (cam) out.push({ t: "poly", pts: cord, w: WEIGHT.thin, tag: "patchCord" });
@@ -91,13 +93,13 @@ export function ceilingSection(spec: TypicalSpec, ctx: CeilingContext, aff: Reco
     out.push({ t: "poly", pts: wav, w: WEIGHT.thin, tag: "homeCable" });
     const home = spec.cables.find((c) => c.home);
     const patch = spec.cables.find((c) => c.from === outlet.id);
-    out.push(...callout(ox + 0.1, oy - 0.22, ox + 0.02, oy - 0.035, [outlet.label], "start"));
+    out.push(...callout(ox + 0.18, oy - 0.36, ox, oy - 0.035, [outlet.label], "start"));
     if (patch && cam) out.push(...callout(camX - 0.1, oy - 0.3, cord[5]![0], cord[5]![1], [patch.tickText ?? patch.code], "end"));
     if (home && ctx.homeCallout) {
-      const tx = ox + 0.65;
-      out.push(...callout(tx, oy - 0.1, wav[10]![0], wav[10]![1], ctx.homeCallout, "start"));
+      const tx = ox + 0.45;
+      out.push(...callout(tx, oy - 0.26, wav[6]![0], wav[6]![1], ctx.homeCallout, "start"));
       right = Math.max(right, tx + Math.max(...ctx.homeCallout.map((s) => textWidth(s, TEXT.body))) + 0.05);
     }
   }
-  return { prims: out, width: right + 0.05, height: tileY + tileH + 0.05 + r * 2 + 0.1 };
+  return { prims: out, width: right + 0.05, height: tileY + tileH + 0.1 + r + 0.1 };
 }

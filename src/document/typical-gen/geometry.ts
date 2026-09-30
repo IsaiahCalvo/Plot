@@ -55,7 +55,7 @@ export const pt = (n: number) => n / 72;
 /** Rough text width in inches for a Calibri/Arial-like face. */
 export function textWidth(s: string, sizePt: number): number {
   let em = 0;
-  for (const ch of s) em += /[il.,:;'|!]/.test(ch) ? 0.25 : /[MWmw@]/.test(ch) ? 0.8 : /[A-Z0-9]/.test(ch) ? 0.6 : 0.5;
+  for (const ch of s) em += /[il.,:;'|!]/.test(ch) ? 0.25 : /[MWmw@]/.test(ch) ? 0.8 : /[A-Z0-9]/.test(ch) ? 0.56 : 0.47;
   return (em * sizePt) / 72;
 }
 

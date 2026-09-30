@@ -22,10 +22,10 @@ export function dot(x: number, y: number, r = 0.018): Prim {
 
 /** Cable tick: a small ellipse around the cable with the code on a leader. */
 export function cableTick(x: number, y: number, code: string, side: -1 | 1 = -1, bold = true): Prim[] {
-  const lx = x + side * 0.1;
+  const lx = x + side * 0.12;
   return [
-    { t: "ellipse", cx: x, cy: y, rx: 0.035, ry: 0.018, sw: WEIGHT.thin },
-    { t: "poly", pts: [[x + side * 0.035, y], [x + side * 0.05, y - 0.03], [lx, y - 0.03]], w: WEIGHT.thin },
+    { t: "ellipse", cx: x, cy: y, rx: 0.045, ry: 0.024, sw: WEIGHT.thin },
+    { t: "poly", pts: [[x + side * 0.045, y], [x + side * 0.065, y - 0.035], [lx, y - 0.035]], w: WEIGHT.thin },
     { t: "text", x: lx + side * 0.01, y: y - 0.015, s: code, size: TEXT.body, anchor: side < 0 ? "end" : "start", bold },
   ];
 }

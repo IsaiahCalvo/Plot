@@ -1,6 +1,6 @@
 import { TEXT, WEIGHT } from "./geometry.ts";
 import { cableTick, dot, resistor } from "./symbols.ts";
-import { conductorOrder, landings, type WiringPlan } from "./wiring-layout.ts";
+import { conductorOrder, landings, tickSide, type WiringPlan } from "./wiring-layout.ts";
 import type { Bands, Pen } from "./wiring.ts";
 import type { CableSpec, Conductor, TermRef, TypicalSpec } from "./types.ts";
 
@@ -41,7 +41,7 @@ export function drawConductors(spec: TypicalSpec, plan: WiringPlan, b: Bands, pe
     } else {
       pen.seg(c.id, x, b.jbTop + 0.1, x, b.tick2, WEIGHT.cable);
     }
-    pen.prims.push(...cableTick(x, b.tick2, c.code));
+    pen.prims.push(...cableTick(x, b.tick2, c.code, tickSide(plan.columns, c.id)));
     for (const i of conductorOrder(c, pinX)) drawFan(spec, pen, c, i, x, b, pinX);
   }
   drawJumpers(spec, b, pen, pinX);

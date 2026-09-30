@@ -11,7 +11,7 @@ import type { CableSpec, PartSpec, TermRef, TypicalSpec } from "./types.ts";
 
 export const PIN_PITCH = 0.1;
 export const MIN_COLUMN_GAP = 0.3;
-const DEVICE_GAP = 0.3;
+const DEVICE_GAP = 0.22;
 const BOX_PAD = 0.07;
 
 export interface DeviceSlot {
@@ -196,4 +196,11 @@ export function conductorOrder(c: CableSpec, pinX: (t: TermRef) => number | unde
     return xs.length ? Math.min(...xs) : i;
   };
   return c.conductors.map((_, i) => i).sort((a, b) => at(a) - at(b));
+}
+
+/** Tick label side: right when a neighbour column sits close on the left (Schneider's L4 / L2 pair). */
+export function tickSide(columns: Map<string, number>, id: string): -1 | 1 {
+  const x = columns.get(id)!;
+  const close = [...columns.entries()].some(([other, ox]) => other !== id && ox < x && x - ox < 0.45);
+  return close ? 1 : -1;
 }
