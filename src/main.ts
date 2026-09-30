@@ -1980,16 +1980,21 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
       });
       state.selectedDeviceId = created.id;
     }
-    await persistOpen("Saved Device");
     const sheet = selectedSheet();
     const hidden = created && sheet ? isLayerHidden(sheet.layerStates, created.layerId) : false;
-    setStatus(
-      created
-        ? hidden
-          ? `Dropped ${created.name} · that Layer is hidden on this Sheet`
-          : `Dropped ${created.name}`
-        : `Dropped Device (${before + 1})`,
-    );
+    const said = created
+      ? hidden
+        ? `Dropped ${created.name} · that Layer is hidden on this Sheet`
+        : `Dropped ${created.name}`
+      : `Dropped Device (${before + 1})`;
+    // Paint first, then write, as a move does: the Device shows under the
+    // click at once. Waiting on the disk left a slow save (OneDrive, a busy
+    // PC) with nothing on the plan, so the next click of the loop landed on a
+    // Device he could not see yet.
+    setStatus(said);
+    render();
+    await persistOpen("Saved Device");
+    setStatus(said);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not drop that Device", "error");
   }
@@ -2959,9 +2964,13 @@ async function dropMarker(noteId: string, xIn: number, yIn: number, puff: boolea
     }
     // Place marker stays armed, as Rayon's Loop does: click, click, Esc stops.
     state.selectedDeviceId = null;
-    await persistOpen("Saved Marker");
     const number = findSheet(state.document, state.selectedSheetId)?.notes?.notes.find((note) => note.id === noteId)?.number;
-    setStatus(`Marker for note ${number ?? "?"} dropped · click for another · Esc stops`);
+    const said = `Marker for note ${number ?? "?"} dropped · click for another · Esc stops`;
+    // Paint first, then write, as dropDevice does: the Marker shows at once.
+    setStatus(said);
+    render();
+    await persistOpen("Saved Marker");
+    setStatus(said);
   } catch (error) {
     state.pendingMarkerNoteId = null;
     setStatus(error instanceof Error ? error.message : "Could not drop that Marker", "error");
