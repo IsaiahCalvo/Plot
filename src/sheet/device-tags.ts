@@ -262,6 +262,8 @@ export type PaperTag = {
   readonly box: { left: number; top: number; right: number; bottom: number };
   /** The printed tag size in points; the screen shows it paper-true, never under 8 px. */
   readonly sizePt?: number;
+  /** A split bubble's diameter on paper (tag-bubble.ts); absent for a plain name tag. */
+  readonly bubbleIn?: number;
   readonly leader?: { x1: number; y1: number; x2: number; y2: number };
 };
 
@@ -323,7 +325,7 @@ function layoutLayer(layer: HTMLElement, tags: ReadonlyMap<string, PaperTag>, sh
   for (const mark of marks) {
     const label = labelOf(mark);
     const text = label?.textContent ?? "";
-    if (label && !labelSizes.has(text) && label.offsetWidth > 0) {
+    if (label && !label.dataset.bubblePx && !labelSizes.has(text) && label.offsetWidth > 0) {
       labelSizes.set(text, { w: label.offsetWidth, h: label.offsetHeight });
     }
   }
@@ -341,7 +343,9 @@ function layoutLayer(layer: HTMLElement, tags: ReadonlyMap<string, PaperTag>, sh
     // estimate anyway, so when a pick or hover shows it, it stands on its
     // paper side (inside the frame at the Viewport's edge), not the default.
     const words = label?.textContent ?? "";
-    const size = labelSizes.get(words) ?? { w: words.length * 6.4 + 2, h: 12 };
+    // A bubble's layout size is written on it; it is never measured (tag-bubble.ts).
+    const bubblePx = Number(label?.dataset.bubblePx);
+    const size = bubblePx > 0 ? { w: bubblePx, h: bubblePx } : labelSizes.get(words) ?? { w: words.length * 6.4 + 2, h: 12 };
     if (!label || !tag || !(widthIn > 0)) continue;
     const gw = Math.max(widthIn * k, floor);
     const gh = Math.max(heightIn * k, floor);

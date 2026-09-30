@@ -118,6 +118,36 @@
   pointer-events: none;
 }
 
+/* The split bubble (tag-bubble.ts): name on top, cable bottom left, typical
+   bottom right. Its paper disc is its halo on a dark aerial, as the PDF
+   prints it; the ring and words take the tag's colour, so a pick turns it
+   blue like a plain tag. */
+.device-label.is-bubble {
+  -webkit-text-stroke: 0;
+  line-height: 0;
+}
+
+.device-label.is-bubble .tag-bubble {
+  display: block;
+  overflow: visible;
+}
+
+.tag-bubble circle {
+  fill: var(--paper);
+  stroke: currentColor;
+}
+
+.tag-bubble path {
+  fill: none;
+  stroke: currentColor;
+}
+
+.tag-bubble text {
+  fill: currentColor;
+  font-family: var(--font-ui);
+  font-weight: 500;
+}
+
 /* Once the desk has laid the tags out, each one sits at its own screen-px
    offset from the glyph's centre (device-tags.ts), held there at every zoom. */
 .device-mark[data-tag-side] .device-label {

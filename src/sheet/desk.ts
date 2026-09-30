@@ -74,7 +74,17 @@ import { bindSheetViews, paintSheetViewCrops, renderSheetViewsHtml } from "./she
 import { pickHint, renderPickOverlayHtml, renderResizeHandlesHtml, renderShapeLayerHtml } from "./select-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { renderPatchingTableSvg } from "./patching-table.ts";
-import { isPatchingSheet } from "../document/patching.ts";
+import { isPatchingSheet as isPatchingOnly } from "../document/patching.ts";
+import { isDetailSheet } from "../document/detail-sheets.ts";
+import { renderDetailSheetSvg } from "./detail-sheet-view.ts";
+
+/**
+ * Sheets whose Viewport Plot fills itself (the Patching Schedule's table, the
+ * Typicals' detail columns): no plan, no Viewport mode, no Devices dropped.
+ */
+function isPatchingSheet(sheet: Parameters<typeof isPatchingOnly>[0]): boolean {
+  return isPatchingOnly(sheet) || isDetailSheet(sheet);
+}
 import { paperSvg, titleBlockEditFields, titleStripHtml, viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
 import { titleBlockCameraPolicy } from "./title-block-camera.ts";
@@ -257,7 +267,8 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
             <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(input.sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(input.sheet) ? "is-patching" : ""}" data-viewport="true" style="left:${view.x * PX_PER_IN}px;top:${view.y * PX_PER_IN}px;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px">
               ${viewportEmptyHtml(input)}
               <div class="viewport-world" data-viewport-world style="transform:${viewportWorldTransform(viewportCamFor(input.sheet.id))};--plan-zoom:${viewportCamFor(input.sheet.id).zoom}">
-              ${isPatchingSheet(input.sheet) ? renderPatchingTableSvg({ document: input.document, sheet: input.sheet }) : ""}
+              ${isPatchingOnly(input.sheet) ? renderPatchingTableSvg({ document: input.document, sheet: input.sheet }) : ""}
+              ${isDetailSheet(input.sheet) ? renderDetailSheetSvg({ document: input.document, sheet: input.sheet }) : ""}
               <div class="underlay-host" data-underlay-host="true"></div>
               ${slot("devices", renderDeviceLayerHtml({
                 document: input.document,
@@ -1435,6 +1446,13 @@ export function bindDesk(input: {
       }
       const inViewport =
         Boolean(target.closest("[data-viewport]")) || clickHitsViewport(desk, event.clientX, event.clientY);
+      // A detail Sheet's column opens its Typical in the Typicals panel.
+      const column = isDetailSheet(sheet) && target instanceof Element ? target.closest<SVGElement>("[data-open-typical]") : null;
+      if (column) {
+        event.preventDefault();
+        window.dispatchEvent(new CustomEvent("plot:open-typical", { detail: column.dataset.openTypical }));
+        return;
+      }
       // A Patching Sheet's Viewport holds a table, not a plan: no Viewport mode.
       if (inViewport && !isPatchingSheet(sheet)) {
         if (input.focus !== "viewport") {

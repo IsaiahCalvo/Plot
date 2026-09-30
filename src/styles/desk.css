@@ -235,6 +235,51 @@
   pointer-events: none;
 }
 
+/* A detail Sheet (detail-sheet-view.ts): the Typicals' columns in paper ink,
+   the same items the Issue prints. Only the column hits take a pointer. */
+.detail-sheet {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.detail-sheet .ds-paper {
+  fill: var(--paper);
+}
+
+.detail-sheet .ds-rule,
+.detail-sheet .ds-box {
+  fill: none;
+  stroke: var(--paper-ink);
+  stroke-width: 0.01;
+}
+
+.detail-sheet .ds-box.is-dashed {
+  stroke-dasharray: 0.08 0.06;
+  stroke: var(--ink-faint);
+}
+
+.detail-sheet .ds-text {
+  fill: var(--paper-ink);
+  font-family: var(--font-paper);
+}
+
+.detail-sheet .ds-text.is-bold {
+  font-weight: 700;
+}
+
+.detail-sheet .ds-hit {
+  fill: transparent;
+  pointer-events: all;
+  cursor: pointer;
+}
+
+.detail-sheet .ds-hit:hover {
+  fill: var(--accent-wash);
+  fill-opacity: 0.35;
+}
+
 .underlay-host {
   position: absolute;
   inset: 0;

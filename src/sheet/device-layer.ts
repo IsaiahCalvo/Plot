@@ -5,6 +5,8 @@ import { allSheets } from "../document/sheet.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { figureSvg } from "./figures.ts";
 import { tileWords } from "./stencil.ts";
+import { sheetBubbleIn, tagSizePt } from "../document/print-devices.ts";
+import { bubbleSvg, bubbleTextOf } from "../document/tag-bubble.ts";
 
 /**
  * The Devices on the open Sheet. A Sheet can carry 500 of them, so the layer is
@@ -35,13 +37,16 @@ let lastLayer: { className: string; style: string; marks: MarkPart[] } | null = 
  * object, but its markup (all but left and top) is the same, so an undo of a
  * 500-Device move re-parses nothing.
  */
-type Cached = { name: string; blockId: string; w: number; h: number; location: string | undefined; block: Block | undefined; px: number; body: Body };
+type Cached = { name: string; blockId: string; w: number; h: number; location: string | undefined; block: Block | undefined; px: number; bubble: string; body: Body };
+
+/** The open Sheet's split bubble, when bubbles are on: its shared diameter and the tag size. */
+type BubbleOn = { diameterIn: number; sizePt: number } | null;
 const bodyCache = new Map<string, Cached>();
 
-function cachedBody(device: Placed, block: Block | undefined, pxPerIn: number): Body | null {
+function cachedBody(device: Placed, block: Block | undefined, pxPerIn: number, bubble: string): Body | null {
   const hit = bodyCache.get(device.id);
   const p = device.placement;
-  return hit && hit.block === block && hit.px === pxPerIn && hit.name === device.name && hit.blockId === device.blockId && hit.w === p.widthIn && hit.h === p.heightIn && hit.location === device.fields?.location
+  return hit && hit.bubble === bubble && hit.block === block && hit.px === pxPerIn && hit.name === device.name && hit.blockId === device.blockId && hit.w === p.widthIn && hit.h === p.heightIn && hit.location === device.fields?.location
     ? hit.body
     : null;
 }
@@ -54,8 +59,17 @@ export function deviceMarkName(device: Device, block: Block | undefined, blockWo
   return [device.name, blockWord ?? block?.name, device.fields?.location].filter((word): word is string => Boolean(word && word.trim())).join(", ");
 }
 
-function markBody(device: Placed, block: Block | undefined, pxPerIn: number, document: PlotDocument): Body {
-  const hit = cachedBody(device, block, pxPerIn);
+function labelHtml(device: Placed, document: PlotDocument, bubble: BubbleOn): { html: string; key: string } {
+  if (!bubble) return { html: `<span class="device-label" aria-hidden="true">${escapeAttr(device.name)}</span>`, key: "" };
+  const text = bubbleTextOf(document, device);
+  const drawn = bubbleSvg(text, bubble.diameterIn, bubble.sizePt);
+  const key = `${text.cable}|${text.typical}|${bubble.diameterIn}|${bubble.sizePt}`;
+  return { html: `<span class="device-label is-bubble" aria-hidden="true" data-bubble-px="${drawn.px}" style="width:${drawn.px}px;height:${drawn.px}px">${drawn.svg}</span>`, key };
+}
+
+function markBody(device: Placed, block: Block | undefined, pxPerIn: number, document: PlotDocument, bubble: BubbleOn): Body {
+  const label = labelHtml(device, document, bubble);
+  const hit = cachedBody(device, block, pxPerIn, label.key);
   if (hit) {
     return hit;
   }
@@ -63,11 +77,11 @@ function markBody(device: Placed, block: Block | undefined, pxPerIn: number, doc
   const height = device.placement.heightIn * pxPerIn;
   const body: Body = {
     attrs: `data-device-id="${escapeAttr(device.id)}" data-block-id="${escapeAttr(device.blockId)}" data-width-in="${device.placement.widthIn}" data-height-in="${device.placement.heightIn}" aria-label="${escapeAttr(deviceMarkName(device, block, block ? tileWords(document, block).name : undefined))}"`,
-    inner: `${block ? figureSvg(block.figure) : ""}<span class="device-label" aria-hidden="true">${escapeAttr(device.name)}</span>`,
+    inner: `${block ? figureSvg(block.figure) : ""}${label.html}`,
     size: `--w:${width}px;--h:${height}px`,
   };
   const p = device.placement;
-  bodyCache.set(device.id, { name: device.name, blockId: device.blockId, w: p.widthIn, h: p.heightIn, location: device.fields?.location, block, px: pxPerIn, body });
+  bodyCache.set(device.id, { name: device.name, blockId: device.blockId, w: p.widthIn, h: p.heightIn, location: device.fields?.location, block, px: pxPerIn, bubble: label.key, body });
   return body;
 }
 
@@ -92,12 +106,15 @@ export function renderDeviceLayerHtml(input: {
     ...(input.selectedDeviceId ? [input.selectedDeviceId] : []),
   ]);
   const blocks = new Map(input.document.stencil.blocks.map((block) => [block.id, block]));
-  const marks: MarkPart[] = input.document.devices
+  const shown = input.document.devices
     .filter((device): device is Placed => device.placement.kind === "placed" && device.placement.sheetId === input.sheetId)
-    .filter((device) => !sheet || !isLayerHidden(sheet.layerStates, device.layerId))
+    .filter((device) => !sheet || !isLayerHidden(sheet.layerStates, device.layerId));
+  const diameterIn = sheetBubbleIn(input.document, shown);
+  const bubble: BubbleOn = diameterIn ? { diameterIn, sizePt: tagSizePt(input.document.tagSizePt) } : null;
+  const marks: MarkPart[] = shown
     .map((device) => ({
       id: device.id,
-      body: markBody(device, blocks.get(device.blockId), input.pxPerIn, input.document),
+      body: markBody(device, blocks.get(device.blockId), input.pxPerIn, input.document, bubble),
       left: device.placement.xIn * input.pxPerIn,
       top: device.placement.yIn * input.pxPerIn,
       chosen: selected.has(device.id),
