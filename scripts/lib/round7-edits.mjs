@@ -117,7 +117,9 @@ export async function checkNotesSpot(ctx, page, width, sheetId, { full = false }
   await page.waitForTimeout(500);
   const redone = await frameFacts(page);
   ctx.report(`notes-undo-redo-${sheetId}-${width}`, undone === null && redone?.style === placed?.style, { undone, redone: redone?.style });
-  await page.waitForTimeout(900);
+  // The add, undo and redo go to disk one after another; reload once the last
+  // one is there, not after a guess (a busy PC took longer than 900 ms).
+  await page.waitForFunction(() => [...document.querySelectorAll("[data-save-state]")].some((n) => n.getAttribute("data-save-state") === "saved"), null, { timeout: 15_000 });
   await page.reload({ waitUntil: "networkidle" });
   await page.waitForSelector("[data-desk='sheet']");
   await page.waitForTimeout(1200);
