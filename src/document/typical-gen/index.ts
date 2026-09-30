@@ -10,6 +10,6 @@ export { generateTypical, type TypicalOut, type TypicalReport } from "./detail.t
 export { wiringDiagram, type Segment, type WiringOut } from "./wiring.ts";
 export { findCrossings, segmentEntersBox, segmentsCross } from "./check.ts";
 export { drawingToSvg } from "./svg.ts";
-export { DOOR_A1 } from "./presets/door-a1.ts";
+export { CARD_READER, CARD_READER_OSDP, CARD_READER_WIEGAND, DOOR_A1 } from "./presets/door-a1.ts";
 export { DOOR_STRIKE } from "./presets/door-strike.ts";
 export { CAMERA_N1 } from "./presets/camera-n1.ts";

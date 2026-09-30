@@ -1,4 +1,8 @@
 /** Output geometry of the typical generator: paper inches, y down. */
+import { FONT_METRICS, METRIC_CHARS } from "./fonts/metrics.ts";
+import type { PathSeg } from "./symbols/types.ts";
+
+export type { PathSeg };
 
 /** Line weights, in points, measured from Schneider's detail sheets (SE-011). */
 export const WEIGHT = {
@@ -9,8 +13,24 @@ export const WEIGHT = {
   cable: 1.0,
 } as const;
 
-/** Text sizes, in points, measured from Schneider's detail sheets. */
-export const TEXT = { body: 5, name: 6, title: 10 } as const;
+/** Text sizes, in points, measured from Schneider's detail sheets (5.04, 6.00, 9.96). */
+export const TEXT = { body: 5.04, name: 6, title: 9.96 } as const;
+
+/**
+ * Typefaces. SE-011 mixes Calibri (labels, keys, wiring words) and Arial
+ * (paragraphs, terminal names, callouts; the whole camera sheet). Plot ships
+ * Carlito and uses Liberation Sans, metric-compatible with each.
+ */
+export type Face = "calibri" | "arial";
+
+let bodyFace: Face = "calibri";
+/** The face for text that does not name one. Set per typical while it is generated. */
+export function setBodyFace(f: Face): Face {
+  const prev = bodyFace;
+  bodyFace = f;
+  return prev;
+}
+export const getBodyFace = (): Face => bodyFace;
 
 /** Schneider's dash for junction boxes and hidden parts, in points. */
 export const DASH = [1.75, 1.25];
@@ -33,13 +53,19 @@ export type Prim =
       italic?: boolean;
       /** White outline so the words sit on top of a wire, Schneider style. */
       halo?: boolean;
+      /** Typeface; omitted = the typical's body face. */
+      font?: Face;
       tag?: string;
-    };
+    }
+  | { t: "path"; segs: PathSeg[]; w: number; fill?: string; dash?: number[]; tag?: string }
+  | { t: "image"; x: number; y: number; w: number; h: number; href: string; tag?: string };
 
 export interface Drawing {
   width: number;
   height: number;
   prims: Prim[];
+  /** Body typeface of text that does not name one. */
+  face?: Face;
 }
 
 export interface Box {
@@ -52,20 +78,44 @@ export interface Box {
 /** Points to paper inches. */
 export const pt = (n: number) => n / 72;
 
-/** Rough text width in inches for a Calibri/Arial-like face. */
-export function textWidth(s: string, sizePt: number): number {
-  let em = 0;
-  for (const ch of s) em += /[il.,:;'|!]/.test(ch) ? 0.25 : /[MWmw@]/.test(ch) ? 0.8 : /[A-Z0-9]/.test(ch) ? 0.56 : 0.47;
-  return (em * sizePt) / 72;
+export interface TextStyle {
+  font?: Face;
+  bold?: boolean;
+  italic?: boolean;
 }
 
+function metricsFor(style: TextStyle = {}) {
+  const f = style.font ?? bodyFace;
+  const full = `${f}${style.bold ? "-bold" : ""}${style.italic ? "-italic" : ""}`;
+  const one = `${f}${style.bold ? "-bold" : style.italic ? "-italic" : ""}`;
+  return FONT_METRICS[full] ?? FONT_METRICS[one] ?? FONT_METRICS[f]!;
+}
+
+/** Text width in inches, from the real advance widths of Carlito / Liberation Sans. */
+export function textWidth(s: string, sizePt: number, style: TextStyle = {}): number {
+  const m = metricsFor(style);
+  let em = 0;
+  for (const ch of s) {
+    const i = METRIC_CHARS.indexOf(ch);
+    em += i >= 0 ? m.widths[i]! : 500;
+  }
+  return (em / 1000) * (sizePt / 72);
+}
+
+/**
+ * Baseline offset that centres digits on a point (a key bubble centre).
+ * Measured on SE-011: the baseline sits 0.303 em below the circle centre
+ * for both the Calibri and the Arial numbers.
+ */
+export const digitBaseline = (sizePt: number) => (0.303 * sizePt) / 72;
+
 /** Break a paragraph into lines no wider than `maxIn`. */
-export function wrap(text: string, sizePt: number, maxIn: number): string[] {
+export function wrap(text: string, sizePt: number, maxIn: number, style: TextStyle = {}): string[] {
   const lines: string[] = [];
   let cur = "";
   for (const word of text.split(/\s+/)) {
     const next = cur ? `${cur} ${word}` : word;
-    if (cur && textWidth(next, sizePt) > maxIn) {
+    if (cur && textWidth(next, sizePt, style) > maxIn) {
       lines.push(cur);
       cur = word;
     } else cur = next;
@@ -84,7 +134,10 @@ export function shift(prims: Prim[], dx: number, dy: number): Prim[] {
         return { ...p, pts: p.pts.map(([x, y]) => [x + dx, y + dy] as [number, number]) };
       case "rect":
       case "text":
+      case "image":
         return { ...p, x: p.x + dx, y: p.y + dy };
+      case "path":
+        return { ...p, segs: p.segs.map((sg) => moveSeg(sg, dx, dy)) };
       case "circle":
       case "ellipse":
         return { ...p, cx: p.cx + dx, cy: p.cy + dy };
@@ -92,7 +145,20 @@ export function shift(prims: Prim[], dx: number, dy: number): Prim[] {
   });
 }
 
-export const r4 = (n: number) => Math.round(n * 10000) / 10000;
+/** Move a path segment by (dx, dy). */
+export function moveSeg(sg: PathSeg, dx: number, dy: number): PathSeg {
+  switch (sg[0]) {
+    case "M":
+    case "L":
+      return [sg[0], sg[1] + dx, sg[2] + dy];
+    case "C":
+      return ["C", sg[1] + dx, sg[2] + dy, sg[3] + dx, sg[4] + dy, sg[5] + dx, sg[6] + dy];
+    case "Z":
+      return sg;
+  }
+}
+
+export const r4 =(n: number) => Math.round(n * 10000) / 10000;
 
 /** Bounding box of a primitive list (text counted by its anchor only). */
 export function bounds(prims: Prim[]): Box {
@@ -107,6 +173,8 @@ export function bounds(prims: Prim[]): Box {
     else if (p.t === "circle") { add(p.cx - p.r, p.cy - p.r); add(p.cx + p.r, p.cy + p.r); }
     else if (p.t === "ellipse") { add(p.cx - p.rx, p.cy - p.ry); add(p.cx + p.rx, p.cy + p.ry); }
     else if (p.t === "text") add(p.x, p.y);
+    else if (p.t === "image") { add(p.x, p.y); add(p.x + p.w, p.y + p.h); }
+    else if (p.t === "path") for (const sg of p.segs) for (let i = 1; i + 1 < sg.length; i += 2) add(sg[i] as number, sg[i + 1] as number);
   }
   return x0 === Infinity ? { x: 0, y: 0, w: 0, h: 0 } : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }

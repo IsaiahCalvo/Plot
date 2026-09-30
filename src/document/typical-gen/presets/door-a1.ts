@@ -8,11 +8,10 @@ import type { PartSpec, TypicalSpec } from "../types.ts";
  * library (docs/reference/products/) has the real install-sheet terminals.
  */
 
-export const CARD_READER: PartSpec = {
+const READER_BASE = {
   id: "CR",
   kind: "cardReader",
   label: "Card Reader",
-  productId: "OSDP card reader (placeholder, per SE-011)",
   size: { w: 1.9, h: 4.8, d: 0.9 },
   mount: { heightIn: 42, ref: "floor" },
   slot: "wallLatch",
@@ -20,6 +19,32 @@ export const CARD_READER: PartSpec = {
   operable: true,
   priority: 10,
   dimension: true,
+} as const satisfies Partial<PartSpec>;
+
+/**
+ * OSDP (RS-485) reader: four conductors, power pair plus the A/B data pair.
+ * Colours on L1 follow Verkada AD34 (docs/reference/products/verkada-access.md):
+ * +12V red, GND black, A white, B green.
+ */
+export const CARD_READER_OSDP: PartSpec = {
+  ...READER_BASE,
+  productId: "OSDP card reader (e.g. Verkada AD34)",
+  terminals: [
+    { name: "RS-485:A", text: "A/485+" },
+    { name: "RS-485:B", text: "B/485-" },
+    { name: "Power +", text: "+12V" },
+    { name: "Power -", text: "GND" },
+  ],
+};
+
+/**
+ * The full-terminal reader SE-011 draws on A1 (Wiegand-capable, ten screw
+ * terminals). `showAllTerminals` keeps the unused ones on the drawing.
+ */
+export const CARD_READER_WIEGAND: PartSpec = {
+  ...READER_BASE,
+  productId: "Card reader, full terminal block (placeholder, per SE-011)",
+  showAllTerminals: true,
   terminals: [
     { name: "RS-485:A", pin: "12" },
     { name: "RS-485:B", pin: "11" },
@@ -29,10 +54,13 @@ export const CARD_READER: PartSpec = {
     { name: "Door Switch (GND)", pin: "7" },
     { name: "Relay 1a", text: "Relay 1", pin: "6" },
     { name: "Relay 1b", text: "Relay 1", pin: "5" },
-    { name: "Power In +24VDC", pin: "2" },
-    { name: "Power In -", pin: "1" },
+    { name: "Power +", text: "Power In +24VDC", pin: "2" },
+    { name: "Power -", text: "Power In -", pin: "1" },
   ],
 };
+
+/** A1's reader: OSDP, only the four terminals the typical wires. */
+export const CARD_READER = CARD_READER_OSDP;
 
 export const DOOR_CONTACT: PartSpec = {
   id: "DC",
@@ -63,7 +91,7 @@ export const junctionBox = (key = "Junction Box"): PartSpec => ({
   byOthers: true,
   role: "enclosure",
   size: { w: 5, h: 5, d: 2.5 },
-  mount: { heightIn: -9, ref: "ceiling" },
+  mount: { heightIn: -16, ref: "ceiling" },
   slot: "aboveCeiling",
   face: "exit",
   terminals: [],
@@ -72,7 +100,7 @@ export const junctionBox = (key = "Junction Box"): PartSpec => ({
 export const DOOR_A1: TypicalSpec = {
   code: "A1",
   title: "Door Type A1 Layout and Wiring",
-  context: { kind: "door", widthIn: 36, heightIn: 84, frameIn: 2, hingeSide: "right", ceilingIn: 108, wallIn: 16, conduit: `3/4" Conduit` },
+  context: { kind: "door", widthIn: 36, heightIn: 84, frameIn: 2, hingeSide: "right", ceilingIn: 108, wallIn: 22, conduit: `3/4" Conduit` },
   parts: [
     DOOR_CONTACT,
     CARD_READER,
@@ -87,11 +115,13 @@ export const DOOR_A1: TypicalSpec = {
       mount: { heightIn: 40, ref: "floor" },
       slot: "latchEdge",
       face: "exit",
+      // Built-in REX is a form C (SPDT) switch. SE-011: white = normally open,
+      // black = common (middle), red = normally closed; the panel takes NO + C.
       terminals: [
         { name: "Lock +", lead: "Red" },
         { name: "Lock -", lead: "Black" },
-        { name: "REX C", lead: "White" },
-        { name: "REX NO", lead: "Black" },
+        { name: "REX NO", lead: "White" },
+        { name: "REX C", lead: "Black" },
         { name: "REX NC", lead: "Red" },
       ],
       internals: [
@@ -121,8 +151,8 @@ export const DOOR_A1: TypicalSpec = {
       conductors: [
         { color: "White", to: [{ part: "CR", terminal: "RS-485:A" }] },
         { color: "Green", to: [{ part: "CR", terminal: "RS-485:B" }] },
-        { color: "Red", to: [{ part: "CR", terminal: "Power In +24VDC" }] },
-        { color: "Black", to: [{ part: "CR", terminal: "Power In -" }] },
+        { color: "Red", to: [{ part: "CR", terminal: "Power +" }] },
+        { color: "Black", to: [{ part: "CR", terminal: "Power -" }] },
       ],
     },
     {
@@ -141,9 +171,13 @@ export const DOOR_A1: TypicalSpec = {
     },
     {
       id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel", via: ["PTH"],
+      // Four conductors, as SE-011 draws it: white and green run through the
+      // hinge to the REX switch; red and black are spares, cut in the box.
       conductors: [
-        { color: "White", to: [{ part: "LK", terminal: "REX C" }] },
-        { color: "Green", to: [{ part: "LK", terminal: "REX NO" }] },
+        { color: "White", to: [{ part: "LK", terminal: "REX NO" }] },
+        { color: "Green", to: [{ part: "LK", terminal: "REX C" }] },
+        { color: "Red", to: [] },
+        { color: "Black", to: [] },
       ],
     },
   ],

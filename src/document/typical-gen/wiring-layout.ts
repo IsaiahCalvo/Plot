@@ -1,21 +1,26 @@
-import { TEXT, textWidth, type Box } from "./geometry.ts";
+import { TEXT, pt, textWidth, type Box } from "./geometry.ts";
 import { partById } from "./parts.ts";
-import type { CableSpec, PartSpec, TermRef, TypicalSpec } from "./types.ts";
+import { SE } from "./se011.ts";
+import type { CableSpec, PartSpec, TermRef, Terminal, TypicalSpec } from "./types.ts";
 
 /**
  * Where everything in a wiring diagram goes, before any line is drawn.
  * Schneider's shape: home runs come down from the top into a dashed junction
  * box, pass-through parts sit under it, and devices line up along the bottom
  * with their terminals on top. Columns are ordered so that fans never cross.
+ * Pitches and paddings are SE-011's (see se011.ts).
  */
 
-export const PIN_PITCH = 0.1;
+export const PIN_PITCH = SE.pitch;
 export const MIN_COLUMN_GAP = 0.3;
-const DEVICE_GAP = 0.22;
-const BOX_PAD = 0.07;
+/** SE-011 device gaps: 19.14 pt next to a screw-terminal box, 31.72 pt between two pigtail devices (room for both lead colours). */
+const DEVICE_GAP = pt(19.14);
+const LEAD_GAP = pt(31.72);
 
 export interface DeviceSlot {
   part: PartSpec;
+  /** Terminals drawn: the ones the typical uses, or all when the part asks. */
+  terminals: Terminal[];
   box: Box;
   /** Terminal name → pin x (paper inches). */
   pins: Map<string, number>;
@@ -34,28 +39,59 @@ export interface WiringPlan {
   width: number;
 }
 
-/** Terminal box height needed for sideways terminal names. */
-export function terminalTextDepth(part: PartSpec): number {
-  const names = part.terminals.filter((t) => !t.lead).map((t) => terminalLabel(t.text ?? t.name, t.pin));
-  return names.length ? Math.max(...names.map((s) => textWidth(s, TEXT.body))) + 0.1 : 0;
+const WORDS = { font: "arial" } as const;
+
+/** Terminal box depth needed for sideways terminal names (SE-011 sets them in Arial). */
+export function terminalTextDepth(terminals: Terminal[]): number {
+  const names = terminals.filter((t) => !t.lead).map((t) => terminalLabel(t.text ?? t.name, t.pin));
+  return names.length ? Math.max(...names.map((s) => textWidth(s, TEXT.body, WORDS))) + SE.termTextTop : 0;
 }
 
 export function terminalLabel(name: string, pin?: string): string {
   return pin ? `${name}: ${pin}` : name;
 }
 
+/** Every terminal a cable lands on, in conductor order. Spare conductors land nowhere. */
+export function landings(c: CableSpec): TermRef[] {
+  return c.conductors.flatMap((k) => k.to);
+}
+
+/** Terminals of `part` that the typical wires: conductors, jumpers, resistor ends. */
+export function usedTerminals(spec: TypicalSpec, part: PartSpec): Set<string> {
+  const used = new Set<string>();
+  for (const c of spec.cables) {
+    for (const k of c.conductors) {
+      for (const t of k.to) if (t.part === part.id) used.add(t.terminal);
+      if (k.resistor?.across && k.to[0]?.part === part.id) used.add(k.resistor.across);
+    }
+  }
+  for (const j of spec.jumpers ?? []) for (const t of [j.a, j.b]) if (t.part === part.id) used.add(t.terminal);
+  return used;
+}
+
+/**
+ * The terminals a device box shows. Screw terminals the typical does not use
+ * are left off; pigtails stay (the lead is there whether or not it is used,
+ * as SE-011 shows the spare white contact lead).
+ */
+export function shownTerminals(spec: TypicalSpec, part: PartSpec): Terminal[] {
+  if (part.showAllTerminals) return part.terminals;
+  const used = usedTerminals(spec, part);
+  return part.terminals.filter((t) => t.lead || used.has(t.name));
+}
+
 /**
  * Pin offsets from the first pin. Pins of one internal picture sit together;
  * a coil gets double pitch so the winding reads; groups get a gap between them.
  */
-export function pinOffsets(part: PartSpec, pitch = PIN_PITCH): number[] {
+export function pinOffsets(part: PartSpec, terminals: Terminal[] = part.terminals, pitch = PIN_PITCH): number[] {
   const group = (name: string) => part.internals?.findIndex((i) => i.terminals.includes(name)) ?? -1;
   const coil = (name: string) => part.internals?.some((i) => i.kind === "coil" && i.terminals.includes(name)) ?? false;
   const out: number[] = [];
   let x = 0;
-  part.terminals.forEach((t, i) => {
+  terminals.forEach((t, i) => {
     if (i > 0) {
-      const prev = part.terminals[i - 1]!.name;
+      const prev = terminals[i - 1]!.name;
       const split = group(prev) !== group(t.name) && group(t.name) >= 0 && group(prev) >= 0;
       x += coil(t.name) && coil(prev) ? 2 * pitch : split ? 2 * pitch : pitch;
       // Contacts sharing a common terminal are one group for spacing.
@@ -66,17 +102,18 @@ export function pinOffsets(part: PartSpec, pitch = PIN_PITCH): number[] {
   return out;
 }
 
-function deviceWidth(part: PartSpec, pitch = PIN_PITCH): number {
-  const offs = pinOffsets(part, pitch);
-  const span = offs.length ? offs[offs.length - 1]! : 0;
-  const name = textWidth(part.label, TEXT.name) * 0.7;
-  const jack = part.internals?.some((i) => i.kind === "jack") || part.terminals.length === 0;
-  return Math.max(span + PIN_PITCH + 2 * BOX_PAD, name, jack ? 0.62 : 0.45);
+const isJack = (part: PartSpec) => !!part.internals?.some((i) => i.kind === "jack") || part.terminals.length === 0;
+
+/** Side padding: 6.75 pt for pigtail devices, 4.5 pt for screw terminals (SE-011). */
+function padOf(terminals: Terminal[]): number {
+  return terminals.some((t) => !t.lead) ? SE.padScrew : SE.padLead;
 }
 
-/** Every terminal a cable lands on, in conductor order. */
-export function landings(c: CableSpec): TermRef[] {
-  return c.conductors.flatMap((k) => k.to);
+function deviceWidth(part: PartSpec, terminals: Terminal[], pitch = PIN_PITCH): number {
+  if (isJack(part)) return pt(45);
+  const offs = pinOffsets(part, terminals, pitch);
+  const span = offs.length ? offs[offs.length - 1]! : 0;
+  return Math.max(span + 2 * padOf(terminals), pt(27));
 }
 
 /** The end devices: parts that terminate conductors, plugs or jumpers, in cable order. */
@@ -103,16 +140,20 @@ function pitchFor(spec: TypicalSpec, part: PartSpec): number {
 
 function placeRow(spec: TypicalSpec, parts: PartSpec[], x0: number): DeviceSlot[] {
   let x = x0;
-  return parts.map((part) => {
+  const leads = (p: PartSpec) => p.terminals.length > 0 && p.terminals.every((t) => t.lead);
+  return parts.map((part, i) => {
+    const prev = parts[i - 1];
+    if (prev) x += leads(prev) && leads(part) ? LEAD_GAP : DEVICE_GAP;
     const pitch = pitchFor(spec, part);
-    const w = deviceWidth(part, pitch);
+    const terminals = shownTerminals(spec, part);
+    const w = deviceWidth(part, terminals, pitch);
     const pins = new Map<string, number>();
-    const offs = pinOffsets(part, pitch);
+    const offs = pinOffsets(part, terminals, pitch);
     const span = offs.length ? offs[offs.length - 1]! : 0;
     const start = x + w / 2 - span / 2;
-    part.terminals.forEach((t, i) => pins.set(t.name, start + offs[i]!));
-    const slot = { part, box: { x, y: 0, w, h: 0 }, pins };
-    x += w + DEVICE_GAP;
+    terminals.forEach((t, i) => pins.set(t.name, start + offs[i]!));
+    const slot = { part, terminals, box: { x, y: 0, w, h: 0 }, pins };
+    x += w;
     return slot;
   });
 }
@@ -156,8 +197,8 @@ export function planWiring(spec: TypicalSpec, left = 0.35): WiringPlan {
   for (const p of insideParts) {
     const feed = spec.cables.find((c) => c.plugTo === p.id);
     const cx = (feed && columns.get(feed.id)) ?? left + 0.5;
-    const w = Math.max(0.8, deviceWidth(p));
-    inside.push({ part: p, box: { x: cx - w / 2, y: 0, w, h: 1.0 }, pins: new Map() });
+    const w = pt(55.5);
+    inside.push({ part: p, terminals: p.terminals, box: { x: cx - w / 2, y: 0, w, h: pt(68.25) }, pins: new Map() });
   }
   const { strips, stripPins } = planStrips(spec, columns, pinX);
   const all = [...devices, ...strips, ...inside].map((d) => d.box.x + d.box.w);
@@ -165,7 +206,7 @@ export function planWiring(spec: TypicalSpec, left = 0.35): WiringPlan {
   return { devices, strips, inside, columns, stripPins, width };
 }
 
-/** Pass-through strips: pins handed out left to right in column order. */
+/** Pass-through strips: pins handed out left to right in column order; spare conductors stop short of it. */
 function planStrips(spec: TypicalSpec, columns: Map<string, number>, pinX: (t: TermRef) => number | undefined) {
   const strips: DeviceSlot[] = [];
   const stripPins = new Map<string, Map<string, string>>();
@@ -174,28 +215,38 @@ function planStrips(spec: TypicalSpec, columns: Map<string, number>, pinX: (t: T
     const assign = new Map<string, string>();
     let k = 0;
     for (const c of through) {
-      for (const i of conductorOrder(c, pinX)) assign.set(`${c.id}#${i}`, part.terminals[k++]?.name ?? `P${k}`);
+      for (const i of conductorOrder(c, pinX)) if (c.conductors[i]!.to.length) assign.set(`${c.id}#${i}`, part.terminals[k++]?.name ?? `P${k}`);
     }
     const n = Math.max(part.terminals.length, k);
-    const w = (n - 1) * PIN_PITCH + 2 * BOX_PAD;
-    const used = through.map((c) => columns.get(c.id)!);
-    const centre = used.length ? (Math.min(...used) + Math.max(...used)) / 2 : 1;
-    const x = centre - ((k - 1) * PIN_PITCH) / 2 - BOX_PAD;
+    const w = (n - 1) * PIN_PITCH + 2 * SE.stripPad;
+    // SE-011: the last cable's conductors drop straight onto their pins; the ones to its left jog over.
+    const last = through[through.length - 1];
+    let x = 1;
+    if (last) {
+      const order = conductorOrder(last, pinX);
+      const firstUsed = order.findIndex((i) => last.conductors[i]!.to.length);
+      const bx = columns.get(last.id)! + (firstUsed - (order.length - 1) / 2) * PIN_PITCH;
+      const pinIndex = part.terminals.findIndex((t) => t.name === assign.get(`${last.id}#${order[firstUsed]}`));
+      x = bx - pinIndex * PIN_PITCH - SE.stripPad;
+    }
     const pins = new Map<string, number>();
-    part.terminals.forEach((t, i) => pins.set(t.name, x + BOX_PAD + i * PIN_PITCH));
-    strips.push({ part, box: { x, y: 0, w, h: 0.28 }, pins });
+    part.terminals.forEach((t, i) => pins.set(t.name, x + SE.stripPad + i * PIN_PITCH));
+    strips.push({ part, terminals: part.terminals, box: { x, y: 0, w, h: SE.stripRectH }, pins });
     stripPins.set(part.id, assign);
   }
   return { strips, stripPins };
 }
 
-/** Conductor indices sorted left to right by where they land, so a fan never crosses itself. */
+/**
+ * Conductor indices left to right: used ones by where they land, so a fan never
+ * crosses itself, then the spares in listed order (SE-011: White, Green, Red, Black).
+ */
 export function conductorOrder(c: CableSpec, pinX: (t: TermRef) => number | undefined): number[] {
   const at = (i: number) => {
     const xs = c.conductors[i]!.to.map(pinX).filter((x): x is number => x !== undefined);
-    return xs.length ? Math.min(...xs) : i;
+    return xs.length ? Math.min(...xs) : Infinity;
   };
-  return c.conductors.map((_, i) => i).sort((a, b) => at(a) - at(b));
+  return c.conductors.map((_, i) => i).sort((a, b) => at(a) - at(b) || a - b);
 }
 
 /** Tick label side: right when a neighbour column sits close on the left (Schneider's L4 / L2 pair). */

@@ -91,6 +91,11 @@ export interface PartSpec {
   keyText?: string;
   /** False: no circled key number, the part is named by a callout instead. */
   keyed?: boolean;
+  /**
+   * Draw every terminal the product has. By default the wiring diagram shows
+   * only the terminals the typical uses (plus pigtails, which exist either way).
+   */
+  showAllTerminals?: boolean;
 }
 
 /** A small picture inside a device box, drawn under the named terminals. */
@@ -118,7 +123,11 @@ export interface Resistor {
 /** One conductor of a cable landing on one or more terminals. */
 export interface Conductor {
   color: string;
-  /** Several terminals = the conductor lands on each (parallel). */
+  /**
+   * Several terminals = the conductor lands on each (parallel). Empty = a spare
+   * conductor: it breaks out in the junction box and stops there (SE-011's
+   * red and black in the REX cable).
+   */
   to: TermRef[];
   resistor?: Resistor;
 }
@@ -176,8 +185,18 @@ export interface CeilingContext {
   /** Width of the section shown. */
   spanIn: number;
   caption: string;
+  /**
+   * Mounting views drawn side by side, each from the same parts list
+   * (SE-011 N1: recessed and surface). Omitted = one recessed view titled `caption`.
+   */
+  views?: CeilingView[];
   /** Callout lines for the home cable, e.g. ["CAT6 Cable", `thru J-hooks or 3/4" conduit`]. */
   homeCallout?: string[];
+}
+
+export interface CeilingView {
+  mount: "recessed" | "surface";
+  caption: string;
 }
 
 export type Context = DoorContext | CeilingContext;
@@ -197,6 +216,8 @@ export interface TypicalSpec {
   notes?: { heading: string; paragraphs: string[] };
   /** Job overrides of mounting heights, by part id. */
   overrides?: Record<string, Mount>;
+  /** Body typeface: SE-011 sets door details in Calibri, camera details in Arial. Default calibri. */
+  font?: "calibri" | "arial";
   /** Minimum gap between parts on the elevation. Inches. Default 2. */
   clearanceIn?: number;
 }

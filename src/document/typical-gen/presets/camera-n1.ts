@@ -2,19 +2,25 @@ import type { TypicalSpec } from "../types.ts";
 
 /**
  * Camera Type N1 as Schneider drew it for Rock Center (SE-011, SEC-O01):
- * interior fixed mini-dome, recessed in the ceiling. One CAT6 home run to a
+ * interior fixed mini-dome, drawn in both mounting views (recessed in the
+ * ceiling tile, and surface under a junction box). One CAT6 home run to a
  * telecom outlet in the junction box, then a patch cord to the camera.
  */
 export const CAMERA_N1: TypicalSpec = {
   code: "N1",
   title: "Camera Type N1 Detail",
+  font: "arial",
   context: {
     kind: "ceiling",
     ceilingIn: 108,
     plenumIn: 20,
     tileIn: 0.75,
     spanIn: 72,
-    caption: "Recessed Ceiling Mounted – Interior",
+    caption: "Recessed Ceiling Mounted - Interior",
+    views: [
+      { mount: "recessed", caption: "Recessed Ceiling Mounted - Interior" },
+      { mount: "surface", caption: "Surface Ceiling Mounted - Interior" },
+    ],
     homeCallout: ["CAT6 Cable", `thru J-hooks or 3/4" conduit`],
   },
   parts: [
