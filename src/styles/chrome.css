@@ -1504,18 +1504,6 @@ label.dock-btn {
   min-width: 0;
 }
 
-.landing-brand img {
-  display: block;
-  height: 18px;
-  width: auto;
-}
-
-.landing-rule {
-  width: 1px;
-  height: 16px;
-  background: var(--hairline-mid);
-}
-
 .landing-product {
   font-weight: var(--weight-strong);
 }
@@ -1693,10 +1681,6 @@ label.dock-btn {
     padding: 0 var(--sp-2) 0 var(--sp-3);
   }
 
-  .landing-brand img,
-  .landing-rule {
-    display: none;
-  }
 
   .landing-body {
     padding: var(--sp-4) var(--sp-2);

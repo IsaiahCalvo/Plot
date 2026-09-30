@@ -52,7 +52,7 @@ export function renderAboutDialogHtml(): string {
           <h2 id="about-title">About Plot</h2>
           <button type="button" class="about-close" data-about-close aria-label="Close">${icon("x", 14)}</button>
         </div>
-        <p class="about-lead">Shop drawings for Eastern DataComm. Plot uses these free parts, with thanks.</p>
+        <p class="about-lead">Shop drawings for low-voltage contractors. Plot uses these free parts, with thanks.</p>
         <ul class="about-credits">${rows}</ul>
         <div class="dialog-actions"><button type="button" class="p-btn is-primary" data-about-close>Close</button></div>
       </div>

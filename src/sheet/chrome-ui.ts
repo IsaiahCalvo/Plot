@@ -201,7 +201,6 @@ export function renderViewportEmptyHtml(): string {
     </div>`;
 }
 
-const EDC_LOGO = new URL("../assets/edc-logo.svg", import.meta.url).href;
 
 export type LandingPlot = {
   name: string;
@@ -278,7 +277,7 @@ export function renderLandingDeskHtml(
       <div class="desk landing" data-desk="empty" tabindex="-1">
         <div class="landing-page" data-empty-desk>
           <header class="landing-bar">
-            <span class="landing-brand"><img src="${EDC_LOGO}" alt="Eastern DataComm" width="85" height="18" /><span class="landing-rule" aria-hidden="true"></span><span class="landing-product">Plot</span></span>
+            <span class="landing-brand"><span class="landing-product">Plot</span></span>
             <span class="landing-actions">
               <button type="button" class="p-btn" data-empty-open>${icon("folder", 16)}Open…</button>
               <button type="button" class="p-btn is-primary" data-empty-create>${icon("plus", 16)}New Project</button>

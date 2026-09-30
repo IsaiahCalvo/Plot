@@ -25,11 +25,11 @@ function readLibrary(): TypicalsLibrary {
   }
 }
 
-const STORE_KEY = "plot.demo.plots.v1";
+const STORE_KEY = "plot.demo.plots.v2";
 /** Each job's revision, so two demo tabs refuse each other's stale saves as the server does. */
-const REVS_KEY = "plot.demo.revisions.v1";
+const REVS_KEY = "plot.demo.revisions.v2";
 /** The last few saves of each job, as the server's `.plot-backups` folder. */
-const BACKUPS_KEY = "plot.demo.backups.v1";
+const BACKUPS_KEY = "plot.demo.backups.v2";
 const BACKUPS_KEPT = 3;
 const SESSION_KEY = "plot.session.v1";
 const JOB = "Demo Office";
@@ -103,6 +103,15 @@ function load(): Store {
     memory = raw ? (JSON.parse(raw) as Store) : {};
   } catch {
     memory = {};
+  }
+  // A job saved by an older demo is brought up to date the way the server
+  // brings up an old .plt, so a new field (Typicals, Cable Types) is never missing.
+  for (const [path, document] of Object.entries(memory)) {
+    try {
+      memory[path] = parsePlot(JSON.stringify(document));
+    } catch {
+      delete memory[path];
+    }
   }
   if (!memory[SEED_PATH]) memory[SEED_PATH] = parsePlot(JSON.stringify(seed));
   return memory;
