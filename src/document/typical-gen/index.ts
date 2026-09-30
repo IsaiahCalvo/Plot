@@ -1,0 +1,15 @@
+/**
+ * Typical generator: builds Schneider-style typical details (door elevations
+ * or ceiling sections, keyed list, operation notes, wiring diagram) from data.
+ * Pure: no DOM, no Project model. Output is paper-inch geometry plus SVG.
+ */
+export type * from "./types.ts";
+export { WEIGHT, TEXT, type Drawing, type Prim, type Box } from "./geometry.ts";
+export { ADA, adaProblem, mountToAff, resolveHeights, type Conflict, type HeightResult, type Move } from "./heights.ts";
+export { generateTypical, type TypicalOut, type TypicalReport } from "./detail.ts";
+export { wiringDiagram, type Segment, type WiringOut } from "./wiring.ts";
+export { findCrossings, segmentEntersBox, segmentsCross } from "./check.ts";
+export { drawingToSvg } from "./svg.ts";
+export { DOOR_A1 } from "./presets/door-a1.ts";
+export { DOOR_STRIKE } from "./presets/door-strike.ts";
+export { CAMERA_N1 } from "./presets/camera-n1.ts";
