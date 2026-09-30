@@ -1,0 +1,84 @@
+import { parseCableSpec } from "./device-links.ts";
+import {
+  emptyOperation,
+  isTypicalKind,
+  TypicalError,
+  type Typical,
+  type TypicalDrawing,
+  type TypicalOperation,
+  type TypicalPart,
+} from "./typicals.ts";
+
+/** Reading Typicals from a PLT or the library file. Unknown extras are dropped, never guessed. */
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+export function parseTypicalDrawing(value: unknown): TypicalDrawing {
+  if (!isRecord(value)) return { kind: "none" };
+  if (value.kind === "image") {
+    const mimeType = value.mimeType === "image/png" ? "image/png" : "image/jpeg";
+    const widthPx = Number(value.widthPx);
+    const heightPx = Number(value.heightPx);
+    if (typeof value.bytesBase64 !== "string" || !(widthPx > 0) || !(heightPx > 0)) throw new TypicalError("PLT Typical picture is invalid");
+    return { kind: "image", mimeType, bytesBase64: value.bytesBase64, widthPx, heightPx, source: text(value.source) };
+  }
+  if (value.kind === "generated") return { kind: "generated", generator: text(value.generator), spec: value.spec ?? null };
+  if (value.kind === "reference") return { kind: "reference", sheet: text(value.sheet), detail: text(value.detail), subDetail: text(value.subDetail) };
+  return { kind: "none" };
+}
+
+function parsePart(value: unknown, index: number): TypicalPart {
+  if (!isRecord(value)) throw new TypicalError("PLT Typical part is invalid");
+  const key = typeof value.key === "number" && Number.isInteger(value.key) && value.key >= 1 ? value.key : index + 1;
+  return { key, description: text(value.description), maker: text(value.maker), partNumber: text(value.partNumber), byOthers: value.byOthers === true };
+}
+
+function parseOperation(value: unknown): TypicalOperation {
+  if (!isRecord(value)) return emptyOperation();
+  return { ingress: text(value.ingress), egress: text(value.egress), fireAlarm: text(value.fireAlarm) };
+}
+
+export function parseTypical(value: unknown): Typical {
+  if (!isRecord(value)) throw new TypicalError("PLT Typical is invalid");
+  const id = text(value.id);
+  const family = text(value.family).toUpperCase();
+  const number = Number(value.number);
+  if (!id || !/^[A-Z]$/.test(family) || !Number.isInteger(number) || number < 1) throw new TypicalError("PLT Typical needs an id, a family letter and a number");
+  if (!isTypicalKind(value.kind)) throw new TypicalError("PLT Typical kind is invalid");
+  const library = isRecord(value.library) && typeof value.library.id === "string"
+    ? { library: { id: value.library.id, version: Number(value.library.version) || 1 } }
+    : {};
+  return {
+    id,
+    kind: value.kind,
+    family,
+    number,
+    title: text(value.title),
+    subtitle: text(value.subtitle),
+    drawing: parseTypicalDrawing(value.drawing),
+    parts: Array.isArray(value.parts) ? value.parts.map(parsePart) : [],
+    operation: parseOperation(value.operation),
+    notes: Array.isArray(value.notes) ? value.notes.filter((note): note is string => typeof note === "string") : [],
+    defaultCable: parseCableSpec(value.defaultCable),
+    cableLabelRule: text(value.cableLabelRule),
+    pinned: value.pinned === true,
+    ...library,
+  };
+}
+
+/** A PLT from before Typicals has none. Two with one code cannot both stand. */
+export function parseTypicals(value: unknown): Typical[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new TypicalError("PLT Typicals are invalid");
+  const list = value.map(parseTypical);
+  const codes = new Set(list.map((item) => `${item.family}${item.number}`));
+  const ids = new Set(list.map((item) => item.id));
+  if (codes.size !== list.length || ids.size !== list.length) throw new TypicalError("PLT has two Typicals with one code");
+  return list;
+}

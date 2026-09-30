@@ -1,6 +1,7 @@
 import { layerIdForCategory, LAYER_SHAPES } from "./layers.ts";
 import { pageScaleOf } from "./scale.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { parseDeviceCable, parseDeviceTypical, type DeviceCableLink, type DeviceTypicalLink } from "./device-links.ts";
 
 export const DEVICE_DELETE_MODES = ["resequence", "gap"] as const;
 export type DeviceDeleteMode = (typeof DEVICE_DELETE_MODES)[number];
@@ -50,6 +51,8 @@ export type Block = {
   readonly defaultWidthIn: number;
   readonly defaultHeightIn: number;
   readonly figure: FigureId;
+  /** The Typical a new Device of this Block takes (and so its cable). Absent means none. */
+  readonly defaultTypicalId?: string;
 };
 
 export type DevicePlacement =
@@ -85,8 +88,10 @@ export type Device = {
   readonly placement: DevicePlacement;
   readonly description: string;
   readonly patch: DevicePatch;
-  readonly cable: null;
-  readonly typical: null;
+  /** Bottom-left of the split bubble. Null follows the Typical's default (blank when there is none). */
+  readonly cable: DeviceCableLink | null;
+  /** Bottom-right of the split bubble. Null follows the Block's default Typical (blank when there is none). */
+  readonly typical: DeviceTypicalLink | null;
   /** The Schedule facts Isaiah's Excel keeps beside the tag. Absent when all blank. */
   readonly fields?: DeviceFields;
   /**
@@ -847,6 +852,7 @@ function parseBlock(value: unknown): Block {
     defaultWidthIn: width,
     defaultHeightIn: height,
     figure: parseFigure(value.figure),
+    ...(typeof value.defaultTypicalId === "string" && value.defaultTypicalId ? { defaultTypicalId: value.defaultTypicalId } : {}),
   };
 }
 
@@ -902,12 +908,6 @@ function parseDevice(value: unknown): Device {
   if (!Number.isInteger(sequence) || sequence < 1) {
     throw new Error("Device sequence is invalid");
   }
-  if (value.cable !== null && value.cable !== undefined) {
-    throw new Error("Cable is reserved on the Device and is not drawn");
-  }
-  if (value.typical !== null && value.typical !== undefined) {
-    throw new Error("Typical is reserved on the Device and is not drawn");
-  }
   return {
     id: requireString(value.id, "Device id"),
     blockId: requireString(value.blockId, "Device Block"),
@@ -919,8 +919,8 @@ function parseDevice(value: unknown): Device {
     placement: parsePlacement(value.placement),
     description: typeof value.description === "string" ? value.description : "",
     patch: parseDevicePatch(value.patch),
-    cable: null,
-    typical: null,
+    cable: parseDeviceCable(value.cable),
+    typical: parseDeviceTypical(value.typical),
     ...withParsedFields(value.fields),
     ...(value.sizeOverride === true ? { sizeOverride: true as const } : {}),
   };

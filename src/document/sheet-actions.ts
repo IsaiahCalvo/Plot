@@ -1,6 +1,12 @@
 import { deleteDeviceOn, type Device, type DeviceDeleteMode, type Stencil } from "./device.ts";
 import { isPatchingSheet, PATCHING_SECTION } from "./patching.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
+import { isDetailSheet } from "./detail-sheets.ts";
+
+/** Sheets Plot lays out itself: the Patching Schedule's and the Typicals' detail Sheets. */
+function isGeneratedSheet(sheet: Sheet): boolean {
+  return isPatchingSheet(sheet) || isDetailSheet(sheet);
+}
 
 /**
  * Delete a Sheet and move a Sheet, the two Sheet edits the Sheets panel and
@@ -97,7 +103,7 @@ export function renumberPlan(sections: readonly SectionLike[], letters?: Readonl
     if (letters && !letters.has(section.letter)) continue;
     let place = 0;
     for (const sheet of section.sheets) {
-      if (isPatchingSheet(sheet)) continue;
+      if (isGeneratedSheet(sheet)) continue;
       place += 1;
       const wanted = numberedId(section.letter, place);
       if (drawingNumber(sheet.id) !== drawingNumber(wanted)) ids.set(sheet.id, wanted);
@@ -159,6 +165,9 @@ export function applyRenumber<H extends SheetHost>(host: H, ids: ReadonlyMap<str
 function deleteSheet<H extends SheetHost>(host: H, sheetId: string, fate: SheetDeviceFate): H {
   const section = sectionOf(host, sheetId);
   const sheet = section.sheets.find((item) => item.id === sheetId)!;
+  if (isDetailSheet(sheet)) {
+    throw new SheetActionError("Detail Sheets lay themselves out from the Typicals in use; unpin a Typical or take it off its Devices instead");
+  }
   const gone = new Set(isPatchingSheet(sheet)
     ? host.sections.flatMap((item) => item.sheets).filter((item) => isPatchingSheet(item)).map((item) => item.id)
     : [sheetId]);
@@ -185,7 +194,7 @@ function deleteSheet<H extends SheetHost>(host: H, sheetId: string, fate: SheetD
 export function clampMoveIndex(host: Pick<SheetHost, "sections">, sheetId: string, letter: string, index: number): number {
   const target = host.sections.find((item) => item.letter === letter);
   if (!target) return 0;
-  const plain = target.sheets.filter((sheet) => sheet.id !== sheetId && !isPatchingSheet(sheet)).length;
+  const plain = target.sheets.filter((sheet) => sheet.id !== sheetId && !isGeneratedSheet(sheet)).length;
   return Math.max(0, Math.min(Math.round(index), plain));
 }
 
@@ -194,6 +203,9 @@ function moveSheet<H extends SheetHost>(host: H, sheetId: string, letter: string
   const sheet = from.sheets.find((item) => item.id === sheetId)!;
   if (isPatchingSheet(sheet)) {
     throw new SheetActionError(`The Patching Schedule's Sheets stay together at the end of Section ${PATCHING_SECTION}`);
+  }
+  if (isDetailSheet(sheet)) {
+    throw new SheetActionError("Detail Sheets stay in code order at the end of their Section");
   }
   if (!host.sections.some((item) => item.letter === letter)) throw new SheetActionError(`Unknown Section: ${letter}`);
   const at = clampMoveIndex(host, sheetId, letter, index);

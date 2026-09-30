@@ -204,6 +204,18 @@ import {
   type PatchingTableStyle,
 } from "./patching.ts";
 import { IssueError, validateIssueSet, type PrintScope } from "./print.ts";
+import { defaultCableTypes, parseCableTypes, type CableType } from "./cable-types.ts";
+import type { Typical } from "./typicals.ts";
+import { parseTypicals } from "./typicals-parse.ts";
+import {
+  applyTypicalAction,
+  isTypicalAction,
+  syncAllDeviceLinks,
+  TypicalActionError,
+  type TagStyle,
+  type TypicalAction,
+} from "./typical-actions.ts";
+import { withDetailSheets } from "./detail-sheets.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -360,6 +372,12 @@ export type PlotDocument = {
   readonly tagSizePt?: number;
   /** Highest tag number ever given per Series and floor (tag-counters.ts). Missing is seeded from the Devices. */
   readonly tagCounters?: TagCounters;
+  /** The Project's cable codes (A1, L, E2), seeded from the EDC list; the Legend prints them. */
+  readonly cableTypes: readonly CableType[];
+  /** The job's Typicals, copied from the EDC library or made here. */
+  readonly typicals: readonly Typical[];
+  /** Plain name tags, the split bubble, or auto: the bubble once any Device has a Typical or Cable. */
+  readonly tagStyle?: TagStyle;
 };
 
 /** The Project's Device symbol size in paper inches. */
@@ -512,6 +530,7 @@ export type PlotAction =
   | { readonly type: "setPatchingTableStyle"; readonly style: Partial<PatchingTableStyle> }
   | { readonly type: "issueSet"; readonly scope?: PrintScope }
   | DimensionAction
+  | TypicalAction
   | LayerAction
   | RenumberAction
   | SheetAction
@@ -569,6 +588,9 @@ export function createProject(input: { name: string; now?: Date }): PlotDocument
     symbolSizeIn: DEFAULT_SYMBOL_SIZE_IN,
     tagSizePt: DEFAULT_TAG_PT,
     tagCounters: {},
+    cableTypes: defaultCableTypes(),
+    typicals: [],
+    tagStyle: "auto",
   };
 }
 
@@ -1211,8 +1233,8 @@ function duplicateSheetOn(input: {
   now?: Date;
 }): PlotDocument {
   const source = requireSheet(input.document, input.sheetId);
-  if (isPatchingSheet(source)) {
-    throw new PlotDocumentError("Duplicate a plan Sheet, not a Patching Schedule");
+  if (isPatchingSheet(source) || source.kind === "detail") {
+    throw new PlotDocumentError("Duplicate a plan Sheet, not a Patching Schedule or detail Sheet");
   }
   const buildingFloor = wrapDeviceError(() => requireBuildingFloor(input.buildingFloor));
   const letter = sectionLetterOf(input.document, input.sheetId);
@@ -1292,8 +1314,8 @@ function dropDeviceActionOn(input: {
   now?: Date;
 }): PlotDocument {
   const sheet = requireSheet(input.document, input.sheetId);
-  if (isPatchingSheet(sheet)) {
-    throw new PlotDocumentError("Drop a Device on a plan Sheet, not a Patching Schedule");
+  if (isPatchingSheet(sheet) || sheet.kind === "detail") {
+    throw new PlotDocumentError("Drop a Device on a plan Sheet, not a Patching Schedule or detail Sheet");
   }
   const devices = wrapDeviceError(() =>
     dropDeviceOn({
@@ -1436,7 +1458,25 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  return countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held))));
+  return detailsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held))))));
+}
+
+/**
+ * Every Device follows its Block's default Typical and that Typical's cable
+ * until he sets one by hand, in the same step as whatever changed them
+ * (device-links.ts): a new Device, a new Block default, a Typical's new cable.
+ */
+function linksInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.stencil === before.stencil)) return after;
+  const devices = syncAllDeviceLinks(after);
+  return devices === after.devices ? after : { ...after, devices };
+}
+
+/** The detail Sheets lay themselves out again whenever what they show may have changed (detail-sheets.ts). */
+function detailsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections)) return after;
+  const sections = withDetailSheets(after);
+  return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
 
 /** The high-water tag counters rise with every Device the step leaves; never fall (tag-counters.ts). */
@@ -1519,6 +1559,14 @@ function applyActionCore(input: {
   now?: Date;
 }): PlotDocument {
   const { document, action } = input;
+  if (isTypicalAction(action)) {
+    try {
+      const changed = applyTypicalAction(document, action);
+      return Object.keys(changed).length === 0 ? document : { ...document, ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof TypicalActionError ? error.message : "That Typical edit could not be made");
+    }
+  }
   switch (action.type) {
     case "setSymbolStyle": {
       const symbolSizeIn = action.symbolSizeIn === undefined ? projectSymbolSizeIn(document) : wrapDeviceError(() => requireSymbolSize(action.symbolSizeIn!));
@@ -2216,8 +2264,8 @@ function applyActionCore(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: applyManageSheetAction(sheet, action) }));
     case "placeUnplacedDevice": {
       const sheet = requireSheet(document, action.sheetId);
-      if (isPatchingSheet(sheet)) {
-        throw new PlotDocumentError("Place a Device on a plan Sheet, not a Patching Schedule");
+      if (isPatchingSheet(sheet) || sheet.kind === "detail") {
+        throw new PlotDocumentError("Place a Device on a plan Sheet, not a Patching Schedule or detail Sheet");
       }
       const devices = wrapDeviceError(() =>
         placeUnplacedDeviceOn({ stencil: document.stencil, devices: document.devices, sheet, deviceId: action.deviceId, xIn: action.xIn, yIn: action.yIn, symbolSizeIn: projectSymbolSizeIn(document) }),
@@ -2674,7 +2722,11 @@ export function parsePlot(text: string): PlotDocument {
     ...parseSymbolStyle(raw, catalog.stencil, catalog.devices),
     // A PLT from before the counter seeds it from its highest tag; a saved one is never lowered.
     tagCounters: raiseTagCounters(catalog.stencil, catalog.devices, parseTagCounters(raw.tagCounters)),
+    // A PLT from before Typicals: the EDC cable list, no Typicals, tags in auto style.
+    ...parseTypicalParts(raw),
   };
+  const linked = syncAllDeviceLinks(parsed);
+  if (linked !== parsed.devices) (parsed as { devices: readonly Device[] }).devices = linked;
   const incoming = parseSelection(raw.selection);
   const selectedSheet = incoming.kind === "none" ? undefined : findSheet(parsed, incoming.sheetId);
   const lastOpenSheetId =
@@ -2703,6 +2755,15 @@ function parseSymbolStyle(
     throw new PlotDocumentError(error instanceof Error ? error.message : "PLT symbol size is invalid");
   }
   return { symbolSizeIn, tagSizePt, devices: withProjectSymbolSize(stencil, devices, symbolSizeIn) };
+}
+
+function parseTypicalParts(raw: Record<string, unknown>): { cableTypes: CableType[]; typicals: Typical[]; tagStyle: TagStyle } {
+  try {
+    const tagStyle = raw.tagStyle === "name" || raw.tagStyle === "bubble" ? raw.tagStyle : "auto";
+    return { cableTypes: parseCableTypes(raw.cableTypes), typicals: parseTypicals(raw.typicals), tagStyle };
+  } catch (error) {
+    throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Typicals are invalid");
+  }
 }
 
 export function serializePlot(document: PlotDocument): string {
