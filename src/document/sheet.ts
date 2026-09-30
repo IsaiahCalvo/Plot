@@ -173,6 +173,10 @@ export function titleBlockScaleLabel(sheet: Sheet): string {
   if (sheet.kind === "schedule") {
     return "";
   }
+  // Schneider's detail Sheets print "None": their details have no scale (typicals study).
+  if (sheet.kind === "detail") {
+    return "None";
+  }
   const label = drawingScaleLabel(sheet);
   return label === "None" ? "NTS" : label;
 }

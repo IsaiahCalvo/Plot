@@ -10,6 +10,7 @@ import { geometryForSnap, type SnapSegment } from "./snap.ts";
 import { TAG_FONT, tagCharSpacingPt, tagWidthIn } from "./print-tag-font.ts";
 import { shapePrintPaths } from "./print-shape-geometry.ts";
 import { frameOf } from "./frame-hold.ts";
+import { BUBBLE_STROKE_IN, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleTextOf, type BubbleHost } from "./tag-bubble.ts";
 
 /**
  * Printed sizes that the screen holds in screen pixels are read at 100%, the
@@ -32,7 +33,7 @@ export function tagSizePt(projectPt: number = DEFAULT_TAG_PT): number {
   return Math.max(MIN_TAG_PT, Number.isFinite(projectPt) ? projectPt : DEFAULT_TAG_PT);
 }
 
-type TagDocument = { readonly devices: readonly Device[]; readonly tagSizePt?: number };
+type TagDocument = BubbleHost & { readonly tagSizePt?: number };
 
 type Placed = Device & { placement: Extract<Device["placement"], { kind: "placed" }> };
 
@@ -81,14 +82,16 @@ export function printedTags(
   projectPt: number = DEFAULT_TAG_PT,
   /** The Viewport's clear box in the same paper inches: a tag stays inside it. */
   bounds?: { left: number; top: number; right: number; bottom: number },
+  /** Split bubbles of this diameter instead of name tags (tag-bubble.ts). */
+  bubbleIn?: number,
 ): PrintedTag[] {
   const sizePt = tagSizePt(projectPt);
   const items = devices.map((device) => {
     const p = device.placement;
     const cx = originX + p.xIn;
     const cy = originY + p.yIn;
-    const w = tagWidthIn(device.name, sizePt);
-    const h = (sizePt / 72) * TAG_LINE_RATIO;
+    const w = bubbleIn ?? tagWidthIn(device.name, sizePt);
+    const h = bubbleIn ?? (sizePt / 72) * TAG_LINE_RATIO;
     const glyph = { left: cx - p.widthIn / 2, top: cy - p.heightIn / 2, right: cx + p.widthIn / 2, bottom: cy + p.heightIn / 2 };
     return { device, cx, cy, sizePt, w, h, glyph };
   });
@@ -135,7 +138,13 @@ function tagBounds(sheet: Sheet, originX: number, originY: number): { left: numb
   return { left: originX + clip.x, top: originY + clip.y, right: originX + clip.x + clip.w, bottom: originY + clip.y + clip.h };
 }
 
-const tagCache = new WeakMap<Sheet, { devices: readonly Device[]; pt: number; tags: Map<string, PaperTag> }>();
+const tagCache = new WeakMap<Sheet, { devices: readonly Device[]; pt: number; key: unknown[]; tags: Map<string, PaperTag> }>();
+
+/** The shared diameter of this Sheet's bubbles, or undefined for plain name tags. */
+export function sheetBubbleIn(document: TagDocument, devices: readonly Device[]): number | undefined {
+  if (!bubblesOn(document)) return undefined;
+  return bubbleDiameterIn(devices.map((device) => bubbleTextOf(document, device)), tagSizePt(document.tagSizePt));
+}
 
 /**
  * The desk's tag layout: the same paper-inch answer the PDF prints, keyed by
@@ -145,17 +154,19 @@ const tagCache = new WeakMap<Sheet, { devices: readonly Device[]; pt: number; ta
 export function paperTagsFor(document: TagDocument, sheet: Sheet): ReadonlyMap<string, PaperTag> {
   const pt = tagSizePt(document.tagSizePt);
   const cached = tagCache.get(sheet);
-  if (cached && cached.devices === document.devices && cached.pt === pt) {
+  const key = [document.typicals, document.cableTypes, document.tagStyle];
+  if (cached && cached.devices === document.devices && cached.pt === pt && cached.key.every((item, index) => item === key[index])) {
     return cached.tags;
   }
   const devices = placedDevicesOnSheet(document.devices, sheet.id).filter(
     (device): device is Placed => device.placement.kind === "placed" && !isLayerHidden(sheet.layerStates, device.layerId),
   );
+  const bubbleIn = sheetBubbleIn(document, devices);
   const tags = new Map<string, PaperTag>();
-  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0))) {
-    tags.set(tag.device.id, { box: tag.box, sizePt: tag.sizePt, ...(tag.leader ? { leader: tag.leader } : {}) });
+  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn)) {
+    tags.set(tag.device.id, { box: tag.box, sizePt: tag.sizePt, ...(bubbleIn ? { bubbleIn } : {}), ...(tag.leader ? { leader: tag.leader } : {}) });
   }
-  tagCache.set(sheet, { devices: document.devices, pt, tags });
+  tagCache.set(sheet, { devices: document.devices, pt, key, tags });
   return tags;
 }
 
@@ -182,7 +193,13 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
       page.raw(figureOperators(block.figure, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn));
     }
   }
-  for (const tag of printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y))) {
+  const bubbleIn = sheetBubbleIn(document, devices);
+  const tags = printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn);
+  if (bubbleIn) {
+    for (const tag of tags) drawBubble(page, document, tag, bubbleIn, view.y);
+    return;
+  }
+  for (const tag of tags) {
     page.haloTextIn({
       xIn: tag.xIn,
       yIn: tag.baselineIn,
@@ -194,4 +211,36 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
       charSpacingPt: tagCharSpacingPt(tag.device.name, tag.sizePt),
     });
   }
+}
+
+/**
+ * One split bubble on paper: a white disc (it keeps the words legible on a
+ * dark aerial, as the halo does for a plain tag), the ring, the cross line,
+ * the half line, then the three words centred in their parts.
+ */
+function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag, diameterIn: number, originY: number): void {
+  const r = diameterIn / 2;
+  const cx = tag.xIn + r;
+  const centreY = originY + tag.device.placement.yIn + tag.box.top + r;
+  const text = bubbleTextOf(document, tag.device);
+  const layout = bubbleLayout(diameterIn, tag.sizePt);
+  page.fillRgb(TAG_HALO).strokeRgb(TAG_COLOR).lineWidthIn(BUBBLE_STROKE_IN).circleIn(cx, centreY, r - BUBBLE_STROKE_IN / 2, "b");
+  page.lineIn(cx - r + BUBBLE_STROKE_IN / 2, centreY, cx + r - BUBBLE_STROKE_IN / 2, centreY);
+  page.lineIn(cx, centreY, cx, centreY + r - BUBBLE_STROKE_IN / 2);
+  const word = (value: string, at: { dx: number; dy: number; sizePt: number }): void => {
+    if (!value) return;
+    page.haloTextIn({
+      xIn: cx + at.dx - tagWidthIn(value, at.sizePt) / 2,
+      yIn: centreY + at.dy + (at.sizePt / 72) * 0.36,
+      text: value,
+      sizePt: at.sizePt,
+      color: TAG_COLOR,
+      halo: TAG_HALO,
+      font: TAG_FONT,
+      charSpacingPt: tagCharSpacingPt(value, at.sizePt),
+    });
+  };
+  word(text.name, layout.name);
+  word(text.cable, layout.cable);
+  word(text.typical, layout.typical);
 }

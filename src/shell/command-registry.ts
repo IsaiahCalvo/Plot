@@ -112,6 +112,7 @@ export function allCommands(): Command[] {
     panel("layers", "Layers", "layers", keyText("panel-layers")),
     panel("stencil", "Stencil", "block", keyText("panel-stencil")),
     panel("schedules", "Schedules", "table", keyText("panel-schedules")),
+    panel("typicals", "Typicals", "typical"),
     panel("notes", "Notes", "notes", keyText("panel-notes")),
     panel("markups", "Markups", "list"),
     panel("history", "History", "history"),

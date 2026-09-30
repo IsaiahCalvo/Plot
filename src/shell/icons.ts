@@ -17,12 +17,14 @@ export type IconName =
   | "search" | "chev" | "chevs" | "plus" | "minus" | "more" | "ruler" | "file" | "sheet"
   | "save" | "warn" | "trash" | "folder" | "menu" | "x" | "check" | "enter" | "caret" | "keyboard" | "info"
   | EditIconName
-  | "opening" | "zone" | "divider" | "flip" | "renumber" | "history" | "list";
+  | "opening" | "zone" | "divider" | "flip" | "renumber" | "history" | "list" | "typical";
 
 const SYMBOLS: Readonly<Record<IconName, string>> = {
   plot: `<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 15h9V3"/>`,
   // Lucide history and list, for the History and Markups panels.
   history: `<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>`,
+  // Lucide clipboard-list, for the Typicals panel: numbered install details.
+  typical: `<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>`,
   list: `<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>`,
   undo: `<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>`,
   redo: `<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>`,

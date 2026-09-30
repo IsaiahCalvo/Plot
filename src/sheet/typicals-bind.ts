@@ -1,0 +1,195 @@
+import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { parseCableText } from "../document/device-links.ts";
+import type { Typical, TypicalPart } from "../document/typicals.ts";
+import { panelAction } from "../shell/selection-panel.ts";
+import { repaintApp, saveState } from "../shell/contracts.ts";
+import { openLeftPanel } from "../shell/chrome-state.ts";
+import { editHost } from "./edit-spec.ts";
+import { currentLibrary, loadLibrary, onLibraryChange, saveToLibrary } from "./typicals-library-client.ts";
+import { typicalsPaneState } from "./typicals-pane.ts";
+import { bindTypicalsEvents } from "./typicals-bind-events.ts";
+
+/**
+ * The Typicals panel's wiring, delegated once on the document so a repaint
+ * never loses a listener. A field commits on change, Enter or Tab, as the
+ * right panel's do; after the repaint the caret comes back to the same field
+ * (or the next one, for Tab) by its `data-ty-key`.
+ */
+
+let current: PlotDocument | null = null;
+
+/** The pane renders with the document it shows; the wiring reads it from here. */
+export function rememberTypicalsDocument(document: PlotDocument): void {
+  current = document;
+}
+
+function say(text: string): void {
+  editHost.peek()?.say(text);
+}
+
+function canEdit(): boolean {
+  return panelAction.peek() !== null && saveState.get() !== "readonly";
+}
+
+function openTypical(): Typical | null {
+  return current?.typicals.find((item) => item.id === typicalsPaneState.openId) ?? null;
+}
+
+function fieldsInPane(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>("[data-typicals-pane] [data-ty-key]")].filter((el) => !(el as HTMLInputElement).disabled);
+}
+
+function focusKey(key: string | null, step = 0): void {
+  if (!key) return;
+  const fields = fieldsInPane();
+  const at = fields.findIndex((el) => el.dataset.tyKey === key);
+  const next = at >= 0 ? fields[Math.max(0, Math.min(fields.length - 1, at + step))] : null;
+  next?.focus({ preventScroll: false });
+  if (next instanceof HTMLInputElement && next.type === "text") next.select();
+}
+
+function showError(field: HTMLElement, why: string): void {
+  const holder = field.closest(".pp-row, .ty-part, .ty-cable-row") ?? field.parentElement;
+  holder?.parentElement?.querySelectorAll(".pp-error[data-ty-error]").forEach((node) => node.remove());
+  const note = document.createElement("p");
+  note.className = "pp-error";
+  note.dataset.tyError = "";
+  note.setAttribute("role", "alert");
+  note.textContent = why.endsWith(".") ? why : `${why}.`;
+  holder?.after(note);
+  field.setAttribute("aria-invalid", "true");
+  field.addEventListener("input", () => {
+    note.remove();
+    field.removeAttribute("aria-invalid");
+  }, { once: true });
+}
+
+/** One action, one undo step. A refusal comes back as words for the field. */
+function send(action: PlotAction, done: string): string | null {
+  const sender = panelAction.peek();
+  if (!sender || !canEdit()) return "This job is open read-only";
+  const refused = sender(action, done, true);
+  return typeof refused === "string" ? refused : null;
+}
+
+function sendFrom(field: HTMLElement, action: PlotAction, done: string, step = 0): void {
+  const key = field.dataset.tyKey ?? null;
+  const refused = send(action, done);
+  if (refused) {
+    const again = document.querySelector<HTMLElement>(`[data-typicals-pane] [data-ty-key="${CSS.escape(key ?? "")}"]`) ?? field;
+    if (again instanceof HTMLInputElement && field instanceof HTMLInputElement) again.value = field.value;
+    showError(again, refused);
+    again.focus();
+    return;
+  }
+  requestAnimationFrame(() => focusKey(key, step));
+}
+
+function editTypical(field: HTMLElement, patch: Parameters<typeof editPatch>[0], done: string, step = 0): void {
+  const typical = openTypical();
+  if (!typical) return;
+  sendFrom(field, editPatch(patch, typical.id), done, step);
+}
+
+function editPatch(patch: Extract<PlotAction, { type: "editTypical" }>["patch"], typicalId: string): PlotAction {
+  return { type: "editTypical", typicalId, patch };
+}
+
+function partsWith(typical: Typical, index: number, change: Partial<TypicalPart>): TypicalPart[] {
+  return typical.parts.map((part, at) => (at === index ? { ...part, ...change } : part));
+}
+
+/** The document the pane last showed. */
+export function typicalsDocument(): PlotDocument | null {
+  return current;
+}
+
+export { canEdit, editTypical, focusKey, openTypical, partsWith, say, send, sendFrom, showError };
+
+/** A field's new value into its action. Null when nothing changed. */
+function commitField(field: HTMLInputElement | HTMLTextAreaElement, step = 0): void {
+  const typical = openTypical();
+  const was = field.dataset.was ?? "";
+  const value = field instanceof HTMLInputElement && field.type === "checkbox" ? String(field.checked) : field.value;
+  if (field instanceof HTMLInputElement && field.type !== "checkbox" && value === was) {
+    if (step) focusKey(field.dataset.tyKey ?? null, step);
+    return;
+  }
+  field.dataset.was = value;
+  const key = field.dataset.tyField ?? field.dataset.tyPartField ?? field.dataset.tyCableField;
+  if (field.dataset.tyCable && key) {
+    sendFrom(field, { type: "editCableType", cableTypeId: field.dataset.tyCable, patch: { [key]: value } }, "Cable Type saved", step);
+    return;
+  }
+  if (!typical || !key) return;
+  if (field.dataset.tyPart !== undefined) {
+    const index = Number(field.dataset.tyPart);
+    const change = key === "byOthers" ? { byOthers: field instanceof HTMLInputElement && field.checked } : { [key]: value.trim() };
+    editTypical(field, { parts: partsWith(typical, index, change) }, "Part saved", step);
+    return;
+  }
+  switch (key) {
+    case "family":
+    case "number": {
+      const pane = field.closest("[data-ty-editor]");
+      const family = pane?.querySelector<HTMLInputElement>('[data-ty-field="family"]')?.value ?? typical.family;
+      const number = Number(pane?.querySelector<HTMLInputElement>('[data-ty-field="number"]')?.value ?? typical.number);
+      sendFrom(field, { type: "setTypicalCode", typicalId: typical.id, family, number }, `Now ${family.toUpperCase()}${number}`, step);
+      return;
+    }
+    case "title":
+    case "subtitle":
+    case "cableLabelRule":
+      editTypical(field, { [key]: value }, "Typical saved", step);
+      return;
+    case "ingress":
+    case "egress":
+    case "fireAlarm":
+      editTypical(field, { operation: { [key]: value.trim() } }, "Operation saved", step);
+      return;
+    case "notes":
+      editTypical(field, { notes: value.split("\n") }, "Notes saved", step);
+      return;
+    case "pinned":
+      editTypical(field, { pinned: field instanceof HTMLInputElement && field.checked }, field instanceof HTMLInputElement && field.checked ? "Pinned to the detail Sheets" : "Unpinned", step);
+      return;
+    case "defaultCable": {
+      try {
+        editTypical(field, { defaultCable: parseCableText(value, current?.cableTypes ?? []) }, "Default cable saved", step);
+      } catch (error) {
+        field.dataset.was = was;
+        showError(field, error instanceof Error ? error.message : "That cable is not right");
+      }
+      return;
+    }
+    case "ref-sheet":
+    case "ref-detail":
+    case "ref-sub": {
+      const drawing = typical.drawing.kind === "reference" ? typical.drawing : { kind: "reference" as const, sheet: "", detail: "", subDetail: "" };
+      const name = key === "ref-sheet" ? "sheet" : key === "ref-detail" ? "detail" : "subDetail";
+      editTypical(field, { drawing: { ...drawing, [name]: value.trim() } }, "Reference saved", step);
+      return;
+    }
+  }
+}
+
+export { commitField };
+
+let bound = false;
+
+/** Called once from main.ts: every Typicals panel field and button, delegated. */
+export function bindTypicalsPanel(): void {
+  if (bound) return;
+  bound = true;
+  void loadLibrary();
+  onLibraryChange(() => repaintApp.peek()?.());
+  window.addEventListener("plot:open-typical", (event) => {
+    typicalsPaneState.openId = String((event as CustomEvent).detail ?? "");
+    openLeftPanel("typicals");
+    repaintApp.peek()?.();
+    requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-ty-editor] [data-ty-key]")?.focus());
+  });
+  bindTypicalsEvents();
+}
+
+export { currentLibrary, saveToLibrary };

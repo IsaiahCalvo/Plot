@@ -11,6 +11,9 @@ import { renderNotesListHtml } from "../sheet/notes.ts";
 import { historyHeadHtml, renderHistoryListHtml } from "../sheet/history-panel.ts";
 import { renderMarkupsListHtml } from "../sheet/markups-panel.ts";
 import { keyText } from "./keymap.ts";
+import { renderTypicalsPaneHtml } from "../sheet/typicals-pane.ts";
+import { rememberTypicalsDocument } from "../sheet/typicals-bind.ts";
+import { saveState } from "./contracts.ts";
 
 /**
  * Rayon's left side, measured: a 44px icon rail (43px buttons, 20px glyphs, a
@@ -34,6 +37,7 @@ const RAIL: readonly (readonly { pane: LeftPane; label: string; glyph: IconName;
   [
     { pane: "stencil", label: "Stencil", glyph: "block", key: keyText("panel-stencil") },
     { pane: "schedules", label: "Schedules", glyph: "table", key: keyText("panel-schedules") },
+    { pane: "typicals", label: "Typicals", glyph: "typical" },
   ],
   [
     { pane: "notes", label: "Notes", glyph: "notes", key: keyText("panel-notes") },
@@ -90,6 +94,12 @@ export type LeftPanelInput = {
   pendingMarkerPuff: boolean;
 };
 
+/** The Typicals pane; the rail shows and hides panes without a repaint, so it is always built. */
+function typicalsPane(input: LeftPanelInput): string {
+  rememberTypicalsDocument(input.document);
+  return renderTypicalsPaneHtml(input.document, !input.busy && saveState.get() !== "readonly");
+}
+
 export function renderLeftSideHtml(input: LeftPanelInput): string {
   const open = chromeState().leftPanel;
   const noSheet = `<p class="empty-line">Open a Sheet to see what is on it.</p>`;
@@ -114,6 +124,10 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
     {
       name: "schedules",
       html: `${head("Schedules")}<div class="pane-body is-flush">${slot("schedules-list", renderSchedulesListHtml({ document: input.document, open: input.document.scheduleView ?? null }))}</div>`,
+    },
+    {
+      name: "typicals",
+      html: `${head("Typicals")}<div class="pane-body is-flush">${slot("typicals-pane", typicalsPane(input))}</div>`,
     },
     {
       name: "notes",

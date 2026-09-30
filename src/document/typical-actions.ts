@@ -1,0 +1,289 @@
+import { CableTypeError, requireCableCode, type CableType } from "./cable-types.ts";
+import {
+  DeviceLinkError,
+  parseCableText,
+  parseTypicalText,
+  syncDeviceLinks,
+  withCableChoice,
+  withTypicalChoice,
+  type CableSpec,
+  type TypicalSlot,
+} from "./device-links.ts";
+import type { Device, Stencil } from "./device.ts";
+import { copyLibraryTypical } from "./typicals-library.ts";
+import {
+  emptyOperation,
+  nextTypicalNumber,
+  requireFamily,
+  requireTypicalNumber,
+  TYPICAL_KIND_INFO,
+  TypicalError,
+  typicalCode,
+  type Typical,
+  type TypicalDrawing,
+  type TypicalKind,
+  type TypicalOperation,
+  type TypicalPart,
+} from "./typicals.ts";
+
+/**
+ * Every Typical and Cable edit, each one action so each is one undo step (the
+ * history holds whole documents). The Typicals panel, the right panel, the
+ * schedule grid and the Block default all write through here.
+ */
+
+export type TagStyle = "auto" | "name" | "bubble";
+
+export type TypicalPatch = Partial<{
+  title: string;
+  subtitle: string;
+  drawing: TypicalDrawing;
+  parts: readonly TypicalPart[];
+  operation: Partial<TypicalOperation>;
+  notes: readonly string[];
+  defaultCable: CableSpec;
+  cableLabelRule: string;
+  pinned: boolean;
+}>;
+
+export type TypicalAction =
+  | { readonly type: "addCableType"; readonly cableType: Omit<CableType, "id"> & { readonly id?: string } }
+  | { readonly type: "editCableType"; readonly cableTypeId: string; readonly patch: Partial<Omit<CableType, "id">> }
+  | { readonly type: "deleteCableType"; readonly cableTypeId: string }
+  | { readonly type: "addTypical"; readonly kind: TypicalKind; readonly family?: string; readonly id?: string; readonly patch?: TypicalPatch }
+  | { readonly type: "copyLibraryTypical"; readonly typical: Typical; readonly cableTypes: readonly CableType[]; readonly id?: string }
+  | { readonly type: "editTypical"; readonly typicalId: string; readonly patch: TypicalPatch }
+  | { readonly type: "setTypicalCode"; readonly typicalId: string; readonly family: string; readonly number: number }
+  | { readonly type: "renumberTypicals"; readonly family: string }
+  | { readonly type: "deleteTypical"; readonly typicalId: string }
+  | { readonly type: "setDeviceTypical"; readonly deviceIds: readonly string[]; readonly value: TypicalSlot | "default" }
+  | { readonly type: "setDeviceCable"; readonly deviceIds: readonly string[]; readonly value: CableSpec | "default" }
+  | { readonly type: "setDeviceLinkText"; readonly deviceId: string; readonly field: "typical" | "cable"; readonly text: string }
+  | { readonly type: "setBlockDefaultTypical"; readonly blockId: string; readonly typicalId: string | null }
+  | { readonly type: "setTagStyle"; readonly style: TagStyle };
+
+export const TYPICAL_ACTION_TYPES: readonly TypicalAction["type"][] = [
+  "addCableType", "editCableType", "deleteCableType", "addTypical", "copyLibraryTypical", "editTypical", "setTypicalCode",
+  "renumberTypicals", "deleteTypical", "setDeviceTypical", "setDeviceCable", "setDeviceLinkText", "setBlockDefaultTypical", "setTagStyle",
+];
+
+export function isTypicalAction(action: { readonly type: string }): action is TypicalAction {
+  return (TYPICAL_ACTION_TYPES as readonly string[]).includes(action.type);
+}
+
+export type TypicalHost = {
+  readonly cableTypes: readonly CableType[];
+  readonly typicals: readonly Typical[];
+  readonly devices: readonly Device[];
+  readonly stencil: Stencil;
+  readonly tagStyle?: TagStyle;
+};
+
+export class TypicalActionError extends Error {
+  readonly name = "TypicalActionError";
+}
+
+function fail(error: unknown, fallback: string): never {
+  if (error instanceof TypicalActionError) throw error;
+  if (error instanceof TypicalError || error instanceof CableTypeError || error instanceof DeviceLinkError) throw new TypicalActionError(error.message);
+  throw new TypicalActionError(error instanceof Error ? error.message : fallback);
+}
+
+function requireTypical(host: TypicalHost, id: string): Typical {
+  const typical = host.typicals.find((item) => item.id === id);
+  if (!typical) throw new TypicalActionError("That Typical is not in this Project");
+  return typical;
+}
+
+function newId(prefix: string): string {
+  return `${prefix}-${crypto.randomUUID()}`;
+}
+
+export function blankTypical(input: { id: string; kind: TypicalKind; family: string; number: number }): Typical {
+  return {
+    id: input.id,
+    kind: input.kind,
+    family: input.family,
+    number: input.number,
+    title: TYPICAL_KIND_INFO[input.kind].titleWord,
+    subtitle: "",
+    drawing: { kind: "none" },
+    parts: [],
+    operation: emptyOperation(),
+    notes: [],
+    defaultCable: { kind: "tbd" },
+    cableLabelRule: "",
+    pinned: false,
+  };
+}
+
+function patched(typical: Typical, patch: TypicalPatch): Typical {
+  const parts = patch.parts?.map((part, index) => ({ ...part, key: index + 1, description: part.description.trim() }));
+  return {
+    ...typical,
+    ...(patch.title !== undefined ? { title: patch.title.trim() } : {}),
+    ...(patch.subtitle !== undefined ? { subtitle: patch.subtitle.trim() } : {}),
+    ...(patch.drawing !== undefined ? { drawing: patch.drawing } : {}),
+    ...(parts ? { parts } : {}),
+    ...(patch.operation ? { operation: { ...typical.operation, ...patch.operation } } : {}),
+    ...(patch.notes ? { notes: patch.notes.map((note) => note.trim()).filter(Boolean) } : {}),
+    ...(patch.defaultCable ? { defaultCable: patch.defaultCable } : {}),
+    ...(patch.cableLabelRule !== undefined ? { cableLabelRule: patch.cableLabelRule.trim() } : {}),
+    ...(patch.pinned !== undefined ? { pinned: patch.pinned } : {}),
+  };
+}
+
+function usedBy(host: TypicalHost, typicalId: string): Device[] {
+  return host.devices.filter((device) => device.typical?.kind === "ref" && device.typical.typicalId === typicalId && device.typical.override);
+}
+
+function cableUsed(host: TypicalHost, cableTypeId: string): number {
+  const inSpec = (spec: CableSpec | null | undefined): boolean => spec?.kind === "list" && spec.items.some((item) => item.cableTypeId === cableTypeId);
+  return host.devices.filter((device) => inSpec(device.cable)).length + host.typicals.filter((item) => inSpec(item.defaultCable)).length;
+}
+
+/** Every Device brought in step with its Block and Typical defaults. Same array back when none moved. */
+export function syncAllDeviceLinks(host: TypicalHost): readonly Device[] {
+  const defaults = new Map(host.stencil.blocks.map((block) => [block.id, block.defaultTypicalId]));
+  let changed = false;
+  const devices = host.devices.map((device) => {
+    const next = syncDeviceLinks(device, defaults.get(device.blockId), host.typicals);
+    changed ||= next !== device;
+    return next;
+  });
+  return changed ? devices : host.devices;
+}
+
+function editDevices(host: TypicalHost, ids: readonly string[], work: (device: Device) => Device): readonly Device[] {
+  const wanted = new Set(ids);
+  if (wanted.size === 0 || !host.devices.some((device) => wanted.has(device.id))) throw new TypicalActionError("Pick a Device first");
+  return host.devices.map((device) => (wanted.has(device.id) ? work(device) : device));
+}
+
+export function applyTypicalAction(host: TypicalHost, action: TypicalAction): Partial<TypicalHost> {
+  try {
+    return applyCore(host, action);
+  } catch (error) {
+    fail(error, "That Typical edit could not be made");
+  }
+}
+
+function applyCore(host: TypicalHost, action: TypicalAction): Partial<TypicalHost> {
+  switch (action.type) {
+    case "addCableType": {
+      const code = requireCableCode(action.cableType.code, host.cableTypes);
+      const id = action.cableType.id ?? newId("cable");
+      if (host.cableTypes.some((item) => item.id === id)) throw new TypicalActionError("That Cable Type is already here");
+      return { cableTypes: [...host.cableTypes, { ...action.cableType, id, code }] };
+    }
+    case "editCableType": {
+      const current = host.cableTypes.find((item) => item.id === action.cableTypeId);
+      if (!current) throw new TypicalActionError("That Cable Type is not in this Project");
+      const code = action.patch.code === undefined ? current.code : requireCableCode(action.patch.code, host.cableTypes, current.id);
+      return { cableTypes: host.cableTypes.map((item) => (item.id === current.id ? { ...item, ...action.patch, code } : item)) };
+    }
+    case "deleteCableType": {
+      const current = host.cableTypes.find((item) => item.id === action.cableTypeId);
+      if (!current) throw new TypicalActionError("That Cable Type is not in this Project");
+      const count = cableUsed(host, current.id);
+      if (count > 0) throw new TypicalActionError(`Cable ${current.code} is still used ${count} ${count === 1 ? "time" : "times"}; change those first`);
+      return { cableTypes: host.cableTypes.filter((item) => item.id !== current.id) };
+    }
+    default:
+      return applyTypicalCore(host, action);
+  }
+}
+
+function applyTypicalCore(host: TypicalHost, action: TypicalAction): Partial<TypicalHost> {
+  switch (action.type) {
+    case "addTypical": {
+      const family = requireFamily(action.family ?? TYPICAL_KIND_INFO[action.kind].families[0]!);
+      const id = action.id ?? newId("typical");
+      if (host.typicals.some((item) => item.id === id)) throw new TypicalActionError("That Typical is already here");
+      const made = blankTypical({ id, kind: action.kind, family, number: nextTypicalNumber(host.typicals, family) });
+      return { typicals: [...host.typicals, action.patch ? patched(made, action.patch) : made] };
+    }
+    case "copyLibraryTypical": {
+      const copied = copyLibraryTypical({ typicals: host.typicals, cableTypes: host.cableTypes }, action.typical, action.cableTypes, action.id);
+      return { typicals: [...host.typicals, copied.typical], cableTypes: copied.cableTypes };
+    }
+    case "editTypical": {
+      const current = requireTypical(host, action.typicalId);
+      return { typicals: host.typicals.map((item) => (item.id === current.id ? patched(item, action.patch) : item)) };
+    }
+    case "setTypicalCode": {
+      const current = requireTypical(host, action.typicalId);
+      const family = requireFamily(action.family);
+      const number = requireTypicalNumber(action.number);
+      const clash = host.typicals.find((item) => item.id !== current.id && item.family === family && item.number === number);
+      if (clash) throw new TypicalActionError(`${family}${number} is already a Typical; the next free ${family} is ${family}${nextTypicalNumber(host.typicals.filter((item) => item.id !== current.id), family)}`);
+      return { typicals: host.typicals.map((item) => (item.id === current.id ? { ...item, family, number } : item)) };
+    }
+    case "renumberTypicals": {
+      const family = requireFamily(action.family);
+      const inFamily = host.typicals.filter((item) => item.family === family).sort((a, b) => a.number - b.number);
+      const numbers = new Map(inFamily.map((item, index) => [item.id, index + 1]));
+      if (inFamily.every((item) => numbers.get(item.id) === item.number)) return {};
+      return { typicals: host.typicals.map((item) => (numbers.has(item.id) ? { ...item, number: numbers.get(item.id)! } : item)) };
+    }
+    case "deleteTypical": {
+      const current = requireTypical(host, action.typicalId);
+      const pinnedOn = usedBy(host, current.id);
+      if (pinnedOn.length > 0) {
+        throw new TypicalActionError(`${typicalCode(current)} is set on ${pinnedOn.length === 1 ? pinnedOn[0]!.name : `${pinnedOn.length} Devices`}; give ${pinnedOn.length === 1 ? "it" : "them"} another Typical first`);
+      }
+      // A Block that defaulted to it gives no default now; its Devices go blank with it.
+      const stencil = host.stencil.blocks.some((block) => block.defaultTypicalId === current.id)
+        ? { ...host.stencil, blocks: host.stencil.blocks.map((block) => (block.defaultTypicalId === current.id ? withoutDefault(block) : block)) }
+        : host.stencil;
+      return { typicals: host.typicals.filter((item) => item.id !== current.id), stencil };
+    }
+    default:
+      return applyDeviceCore(host, action);
+  }
+}
+
+function withoutDefault<T extends { defaultTypicalId?: string }>(block: T): T {
+  const { defaultTypicalId: _gone, ...rest } = block;
+  return rest as T;
+}
+
+function applyDeviceCore(host: TypicalHost, action: TypicalAction): Partial<TypicalHost> {
+  switch (action.type) {
+    case "setDeviceTypical": {
+      if (action.value !== "default" && action.value.kind === "ref") requireTypical(host, action.value.typicalId);
+      return { devices: editDevices(host, action.deviceIds, (device) => withTypicalChoice(device, action.value)) };
+    }
+    case "setDeviceCable":
+      if (action.value !== "default" && action.value.kind === "list") {
+        for (const item of action.value.items) {
+          if (!host.cableTypes.some((type) => type.id === item.cableTypeId)) throw new TypicalActionError("That Cable Type is not in this Project");
+        }
+      }
+      return { devices: editDevices(host, action.deviceIds, (device) => withCableChoice(device, action.value)) };
+    case "setDeviceLinkText": {
+      const text = action.text.trim();
+      // "default" or "auto" hands the cell back to the Block or Typical.
+      const back = /^(default|auto)$/i.test(text);
+      if (action.field === "typical") {
+        const value = back ? "default" : parseTypicalText(text, host.typicals);
+        return { devices: editDevices(host, [action.deviceId], (device) => withTypicalChoice(device, value)) };
+      }
+      const value = back ? "default" : parseCableText(text, host.cableTypes);
+      return { devices: editDevices(host, [action.deviceId], (device) => withCableChoice(device, value)) };
+    }
+    case "setBlockDefaultTypical": {
+      if (!host.stencil.blocks.some((block) => block.id === action.blockId)) throw new TypicalActionError("That Block is not in this Stencil");
+      if (action.typicalId) requireTypical(host, action.typicalId);
+      const blocks = host.stencil.blocks.map((block) =>
+        block.id !== action.blockId ? block : action.typicalId ? { ...block, defaultTypicalId: action.typicalId } : withoutDefault(block),
+      );
+      return { stencil: { ...host.stencil, blocks } };
+    }
+    case "setTagStyle":
+      if (action.style !== "auto" && action.style !== "name" && action.style !== "bubble") throw new TypicalActionError("Pick a tag style");
+      return { tagStyle: action.style };
+    default:
+      throw new TypicalActionError(`Unknown Typical edit ${(action as { type: string }).type}`);
+  }
+}

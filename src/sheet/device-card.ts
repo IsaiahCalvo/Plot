@@ -10,6 +10,8 @@ import { armTool, selection as selectionStore } from "../shell/contracts.ts";
 import type { PickItem } from "../document/select.ts";
 import { armTouchMove } from "./device-drag.ts";
 import { editHost } from "./edit-spec.ts";
+import { cableSpecText, defaultTypicalSlot, typicalSlotText } from "../document/device-links.ts";
+import { CABLE_HINT, cableDatalistHtml, linkSelectAction, typicalOptions } from "./typical-fields.ts";
 
 /**
  * The phone's Device card (workflow audit 9). On site he checks and makes
@@ -72,8 +74,31 @@ export function deviceCardHtml(document: PlotDocument, device: Device): string {
       <label class="dc-field"><span>Location</span>
         <input class="p-input" data-dc-field="location" type="text" enterkeyhint="done" placeholder="${esc(suggested)}" value="${esc(room)}" />
       </label>
+      ${linkFieldsHtml(document, device)}
       ${facts ? `<dl class="dc-facts">${facts}</dl>` : ""}
     </aside>`;
+}
+
+/** Typical and Cable on the phone card, the right panel's picker and typed cable. */
+function linkFieldsHtml(document: PlotDocument, device: Device): string {
+  const override = device.typical?.override === true;
+  const selected = !override ? "default" : device.typical!.kind === "ref" ? device.typical!.typicalId : device.typical!.kind;
+  const block = document.stencil.blocks.find((item) => item.id === device.blockId);
+  const fromBlock = typicalSlotText(defaultTypicalSlot(block?.defaultTypicalId, document.typicals), document.typicals);
+  const options = typicalOptions(document, selected, `From Block: ${fromBlock || "blank"}`)
+    .map((option) => `<option value="${esc(option.value)}" ${option.on ? "selected" : ""}>${esc(option.label)}</option>`)
+    .join("");
+  const cable = cableSpecText(device.cable, document.cableTypes);
+  return `
+      <div class="dc-pair">
+        <label class="dc-field${override ? " is-override" : ""}"><span>Typical${override ? " (by hand)" : ""}</span>
+          <select class="p-input" data-dc-link="typical" data-device-id="${esc(device.id)}">${options}</select>
+        </label>
+        <label class="dc-field${device.cable?.override ? " is-override" : ""}"><span>Cable${device.cable?.override ? " (by hand)" : ""}</span>
+          <input class="p-input" data-dc-link="cable" type="text" enterkeyhint="done" list="pp-cable-codes" placeholder="${esc(CABLE_HINT)}" value="${esc(cable)}" />
+        </label>
+      </div>
+      ${cableDatalistHtml(document)}`;
 }
 
 export function noteCardHtml(sheetId: string, number: number, text: string): string {
@@ -218,6 +243,15 @@ function bindCard(card: HTMLElement): void {
     dismissed = keyOf(selectionStore.get());
     showing = null;
     unmount();
+  });
+  card.querySelector<HTMLSelectElement>('[data-dc-link="typical"]')?.addEventListener("change", (event) => {
+    const edit = linkSelectAction(event.currentTarget as HTMLSelectElement);
+    if (edit && wiring) wiring.send(edit.action, edit.done);
+  });
+  const cableField = card.querySelector<HTMLInputElement>('[data-dc-link="cable"]');
+  cableField?.addEventListener("change", () => {
+    const deviceId = card.dataset.deviceCard;
+    if (wiring && deviceId) wiring.send({ type: "setDeviceLinkText", deviceId, field: "cable", text: cableField.value }, "Cable set");
   });
   card.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[data-dc-field]").forEach((field) => {
     field.addEventListener("blur", () => commit(field));

@@ -9,6 +9,21 @@ import { renderIssuePdf, type PrintScope } from "../document/print.ts";
 import { inspectIssuePdf } from "../document/pdf-write.ts";
 import seed from "./demo-job.json";
 import { showIssuedPdf } from "./demo-preview.ts";
+import { emptyTypicalsLibrary, parseTypicalsLibrary, saveTypicalToLibrary, type TypicalsLibrary } from "../document/typicals-library.ts";
+import { parseTypical } from "../document/typicals-parse.ts";
+import { parseCableTypes } from "../document/cable-types.ts";
+
+const LIBRARY_KEY = "plot.demo.typicals-library.v1";
+
+/** The demo's Typicals library lives in this browser, as its jobs do. */
+function readLibrary(): TypicalsLibrary {
+  try {
+    const raw = localStorage.getItem(LIBRARY_KEY);
+    return raw ? parseTypicalsLibrary(raw) : emptyTypicalsLibrary();
+  } catch {
+    return emptyTypicalsLibrary();
+  }
+}
 
 const STORE_KEY = "plot.demo.plots.v1";
 /** Each job's revision, so two demo tabs refuse each other's stale saves as the server does. */
@@ -136,6 +151,17 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   const store = load();
   if (method === "GET" && url === "/api/jobs-root") return json(200, { jobsRoot: "Demo (saved in this browser)" });
   if (method === "GET" && url === "/api/jobs") return json(200, { jobFolders: folders(store) });
+  if (method === "GET" && url === "/api/typicals-library") return json(200, { library: readLibrary() });
+  if (method === "POST" && url === "/api/typicals-library/save") {
+    const b = await body(init);
+    const library = saveTypicalToLibrary(readLibrary(), parseTypical(b.typical), parseCableTypes(b.cableTypes ?? []));
+    try {
+      localStorage.setItem(LIBRARY_KEY, JSON.stringify(library));
+    } catch {
+      return json(400, { error: "This browser keeps no storage, so the library was not saved" });
+    }
+    return json(200, { library });
+  }
   if (method === "GET" && url === "/api/plots") {
     const plots = Object.keys(store).sort().map((p) => ({ name: p.split("/")[1], path: p, jobFolder: p.split("/")[0] }));
     return json(200, { plots });

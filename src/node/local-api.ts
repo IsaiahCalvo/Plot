@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, statSync } from "node:fs";
+import { mkdirSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import type { Plugin } from "vite";
@@ -26,6 +26,31 @@ import {
   restoreBackup,
   writePlot,
 } from "../document/plot-store.ts";
+import {
+  emptyTypicalsLibrary,
+  parseTypicalsLibrary,
+  saveTypicalToLibrary,
+  TYPICALS_LIBRARY_FILE,
+  type TypicalsLibrary,
+} from "../document/typicals-library.ts";
+import { parseTypical } from "../document/typicals-parse.ts";
+import { parseCableTypes } from "../document/cable-types.ts";
+
+/**
+ * The EDC Typicals library file sits in the jobs root beside the job folders
+ * (a file, so it is never listed as a job). Missing means nothing saved yet.
+ */
+function readTypicalsLibrary(root: string): TypicalsLibrary {
+  const file = path.join(root, TYPICALS_LIBRARY_FILE);
+  return existsSync(file) ? parseTypicalsLibrary(readFileSync(file, "utf8")) : emptyTypicalsLibrary();
+}
+
+function writeTypicalsLibrary(root: string, library: TypicalsLibrary): void {
+  const file = path.join(root, TYPICALS_LIBRARY_FILE);
+  const temp = `${file}.${process.pid}.tmp`;
+  writeFileSync(temp, `${JSON.stringify(library, null, 2)}\n`);
+  renameSync(temp, file);
+}
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status;
@@ -93,6 +118,23 @@ export function plotLocalApi(): Plugin {
 
           if (req.method === "GET" && url === "/api/jobs-root") {
             sendJson(res, 200, { jobsRoot: root });
+            return;
+          }
+
+          if (req.method === "GET" && url === "/api/typicals-library") {
+            sendJson(res, 200, { library: readTypicalsLibrary(root) });
+            return;
+          }
+
+          if (req.method === "POST" && url === "/api/typicals-library/save") {
+            const body = await readJson(req);
+            if (!isRecord(body) || !isRecord(body.typical)) {
+              sendJson(res, 400, { error: "typical is required" });
+              return;
+            }
+            const library = saveTypicalToLibrary(readTypicalsLibrary(root), parseTypical(body.typical), parseCableTypes(body.cableTypes ?? []));
+            writeTypicalsLibrary(root, library);
+            sendJson(res, 200, { library });
             return;
           }
 

@@ -10,6 +10,8 @@ import {
 import { parseScheduleTable, scheduleRowsOf, type ScheduleExcelRow } from "../document/schedule.ts";
 import { isDeviceFieldKey, type DeviceFieldKey } from "../document/device.ts";
 import { parseDelimited } from "../document/delimited.ts";
+import { cableSpecText, typicalSlotText } from "../document/device-links.ts";
+import { compareTypicals, typicalCode } from "../document/typicals.ts";
 
 /**
  * The pure half of the Schedule grid: which columns a Schedule has, what the
@@ -18,7 +20,7 @@ import { parseDelimited } from "../document/delimited.ts";
  * The grid engine itself (Jspreadsheet CE) lives in `schedule-grid.ts`.
  */
 
-export type GridColumnKey = "tag" | "type" | "sheet" | "reader" | "contact" | "rex" | PatchingField | DeviceFieldKey;
+export type GridColumnKey = "tag" | "type" | "sheet" | "reader" | "contact" | "rex" | "cable" | "typical" | PatchingField | DeviceFieldKey;
 
 export type GridColumn = {
   readonly key: GridColumnKey;
@@ -35,7 +37,15 @@ export type GridView = {
   readonly cells: readonly (readonly string[])[];
   /** Devices whose Location is the plan's room, not typed (review 8: they looked typed). */
   readonly autoLocation?: ReadonlySet<string>;
+  /** Cable and Typical cells he set by hand, not the default: "deviceId:cable". */
+  readonly overridden?: ReadonlySet<string>;
+  /** The Typical column's picks: every code, then TBD and blank. */
+  readonly typicalSource?: readonly string[];
 };
+
+/** Schneider's schedules carry the bubble's two lower halves: Cables and Installation Detail. */
+const CABLE: GridColumn = { key: "cable", title: "Cable", readOnly: false, width: 64 };
+const TYPICAL: GridColumn = { key: "typical", title: "Typical", readOnly: false, width: 68 };
 
 // Sized so a Camera or Door Schedule fits the 792px card without scrolling
 // sideways; full width gives Description the rest.
@@ -56,6 +66,8 @@ const CAMERA_COLUMNS: readonly GridColumn[] = [
   { key: "model", title: "Model", readOnly: false, width: 92 },
   { key: "mountHeight", title: "Mount height", readOnly: false, width: 110 },
   { key: "description", title: "Description", readOnly: false, width: 132 },
+  CABLE,
+  TYPICAL,
 ];
 
 /**
@@ -72,6 +84,8 @@ const DOOR_COLUMNS: readonly GridColumn[] = [
   { key: "rex", title: "REX", readOnly: true, width: 68 },
   { ...LOCATION, width: 100 },
   { key: "description", title: "Description", readOnly: false, width: 114 },
+  CABLE,
+  TYPICAL,
 ];
 
 /** 1258px in all: the full-width card shows every column at 1440 (workflow audit 13). */
@@ -88,6 +102,8 @@ const PATCHING_COLUMNS: readonly GridColumn[] = [
   { key: "subnetMask", title: "Subnet mask", readOnly: false, width: 108 },
   { key: "gateway", title: "Gateway", readOnly: false, width: 100 },
   { key: "mac", title: "MAC", readOnly: false, width: 132 },
+  CABLE,
+  TYPICAL,
 ];
 
 export function gridColumns(kind: OpenScheduleKind): readonly GridColumn[] {
@@ -101,19 +117,30 @@ export function gridViewOf(shown: PlotDocument, kind: OpenScheduleKind): GridVie
   const columns = gridColumns(kind);
   const typed = new Map(shown.devices.map((device) => [device.id, Boolean(device.fields?.location)]));
   const autoLocation = new Set(document.devices.filter((device) => device.fields?.location && !typed.get(device.id)).map((device) => device.id));
+  const byId = new Map(shown.devices.map((device) => [device.id, device]));
+  const overridden = new Set<string>();
+  const link = (deviceId: string, key: GridColumnKey): string | null => {
+    const device = byId.get(deviceId);
+    if (!device || (key !== "cable" && key !== "typical")) return null;
+    if (device[key]?.override) overridden.add(`${deviceId}:${key}`);
+    return key === "cable" ? cableSpecText(device.cable, shown.cableTypes) : typicalSlotText(device.typical, shown.typicals);
+  };
+  const typicalSource = ["", ...[...shown.typicals].sort(compareTypicals).map(typicalCode), "TBD"];
   if (kind === "patching") {
     const rows = patchingRowsOf(document);
     const cell = (row: (typeof rows)[number], key: GridColumnKey): string =>
-      key === "location" ? row.room : key === "sheet" ? row.sheet : String(row[key as keyof typeof row] ?? "");
-    return { kind, columns, ids: rows.map((row) => row.deviceId), cells: rows.map((row) => columns.map((column) => cell(row, column.key))), autoLocation };
+      link(row.deviceId, key) ?? (key === "location" ? row.room : key === "sheet" ? row.sheet : String(row[key as keyof typeof row] ?? ""));
+    return { kind, columns, ids: rows.map((row) => row.deviceId), cells: rows.map((row) => columns.map((column) => cell(row, column.key))), autoLocation, overridden, typicalSource };
   }
   const rows = scheduleRowsOf(document, kind);
   return {
     kind,
     columns,
     ids: rows.map((row) => row.deviceId),
-    cells: rows.map((row) => columns.map((column) => String(row[column.key as keyof typeof row] ?? ""))),
+    cells: rows.map((row) => columns.map((column) => link(row.deviceId, column.key) ?? String(row[column.key as keyof typeof row] ?? ""))),
     autoLocation,
+    overridden,
+    typicalSource,
   };
 }
 
@@ -127,7 +154,8 @@ export type GridEdit = {
 /** The Plot action one grid edit becomes, or null for a read-only column. */
 export type GridEditAction =
   | { readonly type: "editScheduleField"; readonly deviceId: string; readonly field: ScheduleField | "tag"; readonly value: string }
-  | { readonly type: "editPatchingField"; readonly deviceId: string; readonly field: PatchingField; readonly value: string };
+  | { readonly type: "editPatchingField"; readonly deviceId: string; readonly field: PatchingField; readonly value: string }
+  | { readonly type: "setDeviceLinkText"; readonly deviceId: string; readonly field: "cable" | "typical"; readonly text: string };
 
 export function actionForEdit(kind: OpenScheduleKind, edit: GridEdit): GridEditAction | null {
   const column = gridColumns(kind).find((item) => item.key === edit.key);
@@ -136,6 +164,9 @@ export function actionForEdit(kind: OpenScheduleKind, edit: GridEdit): GridEditA
   }
   if (edit.key === "tag") {
     return { type: "editScheduleField", deviceId: edit.deviceId, field: "tag", value: edit.value.trim() };
+  }
+  if (edit.key === "cable" || edit.key === "typical") {
+    return { type: "setDeviceLinkText", deviceId: edit.deviceId, field: edit.key, text: edit.value.trim() };
   }
   if (isDeviceFieldKey(edit.key)) {
     return { type: "editScheduleField", deviceId: edit.deviceId, field: edit.key, value: edit.value.trim() };
@@ -161,7 +192,7 @@ export function actionsForEdits(view: GridView, edits: readonly GridEdit[]): Gri
     const col = view.columns.findIndex((item) => item.key === edit.key);
     const current = row >= 0 && col >= 0 ? (view.cells[row]?.[col] ?? "") : null;
     const action = actionForEdit(view.kind, edit);
-    if (action && current !== action.value) {
+    if (action && current !== (action.type === "setDeviceLinkText" ? action.text : action.value)) {
       actions.push(action);
     }
   }

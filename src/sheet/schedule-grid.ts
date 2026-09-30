@@ -77,8 +77,17 @@ function typeSource(document: PlotDocument, kind: OpenScheduleKind): jspreadshee
     .map((block) => ({ id: block.name, name: `${tileWords(document, block).name} (${block.name})` }));
 }
 
+/** The Typical column picks from the Project's current codes, so a new Typical is offered at once. */
+function typicalPicks(view: GridView): jspreadsheet.DropdownSourceItem[] {
+  return (view.typicalSource ?? []).map((code) => ({ id: code, name: code || "Blank" }));
+}
+
 function sync(state: Live, view: GridView): void {
   state.view = view;
+  const at = view.columns.findIndex((column) => column.key === "typical");
+  const options = state.sheet.options as { columns?: { source?: unknown }[] };
+  const column = at >= 0 ? options.columns?.[at] : undefined;
+  if (column) column.source = typicalPicks(view);
   const next = orderedRows(view, state.sort);
   state.ids = next.ids;
   if (sameCells(state.sheet.getData(), next.cells)) {
@@ -133,6 +142,17 @@ function markRows(state: Live): void {
       const cell = row.querySelector(`td[data-x="${at}"]`);
       cell?.classList.add("is-auto");
       cell?.setAttribute("title", "The room on the plan. Type to set your own.");
+    });
+  }
+  // A Cable or Typical he set by hand, not the default, wears the "on" tint (typicals decision 4).
+  for (const key of ["cable", "typical"] as const) {
+    const x = keys.indexOf(key);
+    if (x < 0 || !state.view.overridden) continue;
+    rows.forEach((row, y) => {
+      const cell = row.querySelector(`td[data-x="${x}"]`);
+      const on = state.view.overridden?.has(`${state.ids[y] ?? ""}:${key}`) ?? false;
+      cell?.classList.toggle("is-override", on);
+      if (on) cell?.setAttribute("title", "Set by hand, not the default");
     });
   }
   const data = state.sheet.getData().map((row) => row.map((value) => String(value ?? "")));
@@ -206,8 +226,9 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
     width: fitWidth(input.view, column, index),
     readOnly: column.readOnly,
     align: "left",
-    type: column.key === "type" && source.length > 0 ? "dropdown" : "text",
+    type: (column.key === "type" && source.length > 0) || column.key === "typical" ? "dropdown" : "text",
     ...(column.key === "type" && source.length > 0 ? { source, autocomplete: true } : {}),
+    ...(column.key === "typical" ? { source: typicalPicks(input.view), autocomplete: true } : {}),
   }));
   let state: Live | null = null;
   const worksheets = jspreadsheet(host, {

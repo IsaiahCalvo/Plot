@@ -1,0 +1,210 @@
+import type { TypicalKind } from "../document/typicals.ts";
+import { libraryIdOf } from "../document/typicals-library.ts";
+import { repaintApp } from "../shell/contracts.ts";
+import {
+  canEdit,
+  commitField,
+  currentLibrary,
+  editTypical,
+  focusKey,
+  openTypical,
+  saveToLibrary,
+  say,
+  send,
+  showError,
+  typicalsDocument,
+} from "./typicals-bind.ts";
+import { typicalsPaneState } from "./typicals-pane.ts";
+import { readTypicalPicture } from "./typical-picture.ts";
+
+/** Clicks, changes and keys in the Typicals panel. */
+
+function inPane(target: EventTarget | null): HTMLElement | null {
+  return target instanceof Element ? target.closest<HTMLElement>("[data-typicals-pane]") : null;
+}
+
+function newId(prefix: string): string {
+  return `${prefix}-${crypto.randomUUID()}`;
+}
+
+function repaintThenFocus(selector: string): void {
+  repaintApp.peek()?.();
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus());
+}
+
+function onClick(event: MouseEvent): void {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target || !inPane(target)) return;
+  const hit = (selector: string): HTMLElement | null => target.closest<HTMLElement>(selector);
+  const open = hit("[data-ty-open]");
+  if (open) {
+    const id = open.dataset.tyOpen ?? null;
+    typicalsPaneState.openId = typicalsPaneState.openId === id ? null : id;
+    repaintThenFocus(`[data-ty-open="${CSS.escape(id ?? "")}"]`);
+    return;
+  }
+  if (hit("[data-ty-close]")) {
+    const id = typicalsPaneState.openId;
+    typicalsPaneState.openId = null;
+    repaintThenFocus(`[data-ty-open="${CSS.escape(id ?? "")}"]`);
+    return;
+  }
+  if (!canEdit()) return;
+  const doc = typicalsDocument();
+  const typical = openTypical();
+  if (hit("[data-ty-add]")) {
+    const kind = (document.querySelector<HTMLSelectElement>("[data-ty-new-kind]")?.value ?? "door") as TypicalKind;
+    const id = newId("typical");
+    typicalsPaneState.openId = id;
+    const refused = send({ type: "addTypical", kind, id }, "Typical added");
+    if (refused) say(refused);
+    requestAnimationFrame(() => focusKey("subtitle"));
+    return;
+  }
+  const copy = hit("[data-ty-copy]");
+  if (copy) {
+    const library = currentLibrary();
+    const source = library.typicals.find((item) => libraryIdOf(item) === copy.dataset.tyCopy);
+    if (!source) return;
+    const id = newId("typical");
+    typicalsPaneState.openId = id;
+    const refused = send({ type: "copyLibraryTypical", typical: source, cableTypes: library.cableTypes, id }, "Typical copied into this job");
+    if (refused) say(refused);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-ty-open="${CSS.escape(id)}"]`)?.focus());
+    return;
+  }
+  const renumber = hit("[data-ty-renumber]");
+  if (renumber) {
+    const refused = send({ type: "renumberTypicals", family: renumber.dataset.tyRenumber ?? "" }, `${renumber.dataset.tyRenumber} Typicals numbered with no gaps`);
+    if (refused) say(refused);
+    return;
+  }
+  const tagStyle = hit("[data-ty-tag-style]");
+  if (tagStyle) {
+    const style = tagStyle.dataset.tyTagStyle as "auto" | "name" | "bubble";
+    send({ type: "setTagStyle", style }, style === "bubble" ? "Tags show split bubbles" : style === "name" ? "Tags show names only" : "Tags follow the Devices");
+    return;
+  }
+  const cableDelete = hit("[data-ty-cable-delete]");
+  if (cableDelete) {
+    const refused = send({ type: "deleteCableType", cableTypeId: cableDelete.dataset.tyCableDelete ?? "" }, "Cable Type deleted");
+    if (refused) showError(cableDelete, refused);
+    return;
+  }
+  if (hit("[data-ty-cable-add]")) {
+    const taken = new Set(doc?.cableTypes.map((type) => type.code) ?? []);
+    let n = 1;
+    while (taken.has(`X${n}`)) n += 1;
+    const id = newId("cable");
+    const refused = send({ type: "addCableType", cableType: { id, code: `X${n}`, description: "", application: "", installation: "Plenum, Indoor", maker: "", partNumber: "" } }, `Cable X${n} added; type its code`);
+    if (refused) say(refused);
+    requestAnimationFrame(() => focusKey(`cable-${id}-code`));
+    return;
+  }
+  if (!typical) return;
+  onEditorClick(hit, typical.id);
+}
+
+function onEditorClick(hit: (selector: string) => HTMLElement | null, typicalId: string): void {
+  const typical = openTypical()!;
+  const kind = hit("[data-ty-drawing-kind]");
+  if (kind) {
+    const want = kind.dataset.tyDrawingKind;
+    if (want === "reference" && typical.drawing.kind !== "reference") editTypical(kind, { drawing: { kind: "reference", sheet: "", detail: "", subDetail: "" } }, "Points at another firm's drawing");
+    if (want === "image" && typical.drawing.kind === "reference") editTypical(kind, { drawing: { kind: "none" } }, "Ready for a picture");
+    return;
+  }
+  const clear = hit("[data-ty-clear-picture]");
+  if (clear) {
+    editTypical(clear, { drawing: { kind: "none" } }, "Picture removed");
+    return;
+  }
+  const add = hit("[data-ty-part-add]");
+  if (add) {
+    const refused = send({ type: "editTypical", typicalId, patch: { parts: [...typical.parts, { key: typical.parts.length + 1, description: "", maker: "", partNumber: "", byOthers: false }] } }, "Part added");
+    if (refused) say(refused);
+    requestAnimationFrame(() => focusKey(`part-${typical.parts.length}-description`));
+    return;
+  }
+  const drop = hit("[data-ty-part-delete]");
+  if (drop) {
+    const index = Number(drop.dataset.tyPartDelete);
+    send({ type: "editTypical", typicalId, patch: { parts: typical.parts.filter((_part, at) => at !== index) } }, "Part deleted");
+    return;
+  }
+  const blockClear = hit("[data-ty-block-clear]");
+  if (blockClear) {
+    send({ type: "setBlockDefaultTypical", blockId: blockClear.dataset.tyBlockClear ?? "", typicalId: null }, "New Devices of that Block take no Typical");
+    return;
+  }
+  if (hit("[data-ty-save-library]")) {
+    const doc = typicalsDocument();
+    void saveToLibrary(typical, doc?.cableTypes ?? [])
+      .then(() => say(`${typical.family}${typical.number} saved to the EDC library`))
+      .catch((error: unknown) => say(error instanceof Error ? error.message : "The library could not be saved"));
+    return;
+  }
+  const remove = hit("[data-ty-delete]");
+  if (remove) {
+    const refused = send({ type: "deleteTypical", typicalId }, `${typical.family}${typical.number} deleted`);
+    if (refused) showError(remove, refused);
+    else typicalsPaneState.openId = null;
+  }
+}
+
+function onChange(event: Event): void {
+  const field = event.target;
+  if (!inPane(field)) return;
+  if (field instanceof HTMLSelectElement && field.dataset.tyBlockGive !== undefined) {
+    const typical = openTypical();
+    if (typical && field.value) send({ type: "setBlockDefaultTypical", blockId: field.value, typicalId: typical.id }, `New Devices of that Block take ${typical.family}${typical.number}`);
+    return;
+  }
+  if (field instanceof HTMLInputElement && field.dataset.tyImport !== undefined) {
+    const file = field.files?.[0];
+    field.value = "";
+    const typical = openTypical();
+    if (!file || !typical) return;
+    say(`Reading ${file.name}…`);
+    void readTypicalPicture(file)
+      .then((picture) => {
+        if (picture) send({ type: "editTypical", typicalId: typical.id, patch: { drawing: picture } }, `Picture set for ${typical.family}${typical.number}`);
+      })
+      .catch((error: unknown) => say(error instanceof Error ? error.message : "That file could not be read"));
+    return;
+  }
+  if ((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && field.dataset.tyKey && canEdit()) commitField(field);
+}
+
+function onKey(event: KeyboardEvent): void {
+  const field = event.target;
+  if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) || !inPane(field) || !field.dataset.tyKey) return;
+  if (field instanceof HTMLInputElement && field.type === "file") return;
+  if (event.key === "Escape") {
+    if (field.type === "checkbox") return;
+    event.preventDefault();
+    event.stopPropagation();
+    field.value = field.dataset.was ?? "";
+    field.blur();
+  } else if (event.key === "Enter" && field instanceof HTMLInputElement && field.type !== "checkbox" && !event.isComposing) {
+    event.preventDefault();
+    if (canEdit()) commitField(field);
+  } else if (event.key === "Tab" && field.type !== "checkbox") {
+    event.preventDefault();
+    event.stopPropagation();
+    if (canEdit()) commitField(field, event.shiftKey ? -1 : 1);
+    else focusKey(field.dataset.tyKey, event.shiftKey ? -1 : 1);
+  }
+}
+
+export function bindTypicalsEvents(): void {
+  document.addEventListener("click", onClick);
+  document.addEventListener("change", onChange);
+  document.addEventListener("keydown", onKey, true);
+  document.addEventListener("toggle", (event) => {
+    const details = event.target instanceof HTMLDetailsElement ? event.target : null;
+    const fold = details?.dataset.tyFold;
+    if (fold === "library") typicalsPaneState.libraryOpen = details!.open;
+    if (fold === "cables") typicalsPaneState.cablesOpen = details!.open;
+  }, true);
+}
