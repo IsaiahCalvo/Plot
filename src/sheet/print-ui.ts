@@ -4,6 +4,10 @@ import { titleBlockOverflows, type TitleOverflow } from "../document/title-block
 import { createSlot } from "../shell/store.ts";
 import { ipDevicesOf, isPatchingSheet } from "../document/patching.ts";
 import { networkCellProblem } from "./schedule-link.ts";
+import { tbdWarnings, tbdWarningText, type TbdWarning } from "../document/typical-issue.ts";
+
+/** main.ts fills this: close Issue, open the Device's Sheet with it picked. */
+export const showTbdDevice = createSlot<(deviceId: string) => void>("showTbdDevice");
 
 /** main.ts fills this: close Issue, open that Sheet in Title block mode on the field. */
 export const showTitleField = createSlot<(sheetId: string, field: string) => void>("showTitleField");
@@ -61,6 +65,8 @@ export type PrintPrompt = {
   readonly overflows?: readonly TitleOverflow[];
   /** Network cells the Patching Sheets would print wrong (review 8). */
   readonly network?: readonly NetworkWarning[];
+  /** Every Device whose Typical or Cable is still TBD (typicals decisions). */
+  readonly tbd?: readonly TbdWarning[];
 };
 
 export function printPromptFrom(document: PlotDocument): PrintPrompt {
@@ -80,6 +86,7 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     pageCount: count,
     overflows: titleBlockOverflows(issuedSheets(document)),
     network: networkWarnings(document),
+    tbd: tbdWarnings(document),
   };
 }
 
@@ -104,6 +111,17 @@ function networkHtml(prompt: PrintPrompt): string {
     .join("");
   const tail = more > 0 ? `<li><span>and ${more} more in the Patching Schedule.</span></li>` : "";
   return `<div class="print-warn" role="alert"><p class="p-group">Patching Schedule</p><ul>${rows}${tail}</ul></div>`;
+}
+
+/** Every TBD, listed before the set goes out; a long list scrolls in the scroll component. */
+function tbdHtml(prompt: PrintPrompt): string {
+  const list = prompt.tbd ?? [];
+  if (list.length === 0) return "";
+  const rows = list
+    .map((item) => `<li><span>${escapeAttr(tbdWarningText(item))}</span> <button type="button" class="p-link" data-print-tbd="${escapeAttr(item.deviceId)}">Show me</button></li>`)
+    .join("");
+  const count = `${list.length} Device${list.length === 1 ? "" : "s"} still say TBD`;
+  return `<div class="print-warn is-tbd" role="alert" data-print-tbd-list><p class="p-group">${count}</p><ul class="print-tbd-list">${rows}</ul></div>`;
 }
 
 export function styleFromPrompt(prompt: PrintPrompt): Partial<PatchingTableStyle> {
@@ -201,6 +219,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
           </div>
           ${overflowHtml(prompt)}
           ${networkHtml(prompt)}
+          ${tbdHtml(prompt)}
           <details class="print-advanced p-disclosure" ${advancedOpen ? "open" : ""}>
             <summary>Advanced</summary>
             <div class="print-style"><p class="p-group">Patching table</p>${styleRows}</div>
@@ -268,6 +287,12 @@ export function bindPrintDialog(input: {
     button.addEventListener("click", () => {
       input.onCancel();
       showPatchingRow.peek()?.(button.dataset.printNetwork ?? "");
+    }),
+  );
+  dialog.querySelectorAll<HTMLElement>("[data-print-tbd]").forEach((button) =>
+    button.addEventListener("click", () => {
+      input.onCancel();
+      showTbdDevice.peek()?.(button.dataset.printTbd ?? "");
     }),
   );
   const box = dialog.querySelector<HTMLElement>(".dialog");

@@ -1798,7 +1798,8 @@ label.dock-btn {
   letter-spacing: var(--tracking-ui);
 }
 
-.ip-badge {
+.ip-badge,
+.pp-override {
   padding: 0 5px;
   border-radius: var(--r-card);
   background: var(--accent-wash);

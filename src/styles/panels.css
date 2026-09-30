@@ -1752,6 +1752,13 @@ span.cat-fold {
   text-underline-offset: 2px;
 }
 
+/* Every TBD is listed (typicals decisions); a long list scrolls in place
+   with the one scroll component instead of pushing Issue off the dialog. */
+.print-warn .print-tbd-list {
+  max-height: 160px;
+  overflow-y: auto;
+}
+
 .print-style {
   display: flex;
   flex-direction: column;
@@ -2235,4 +2242,19 @@ span.cat-fold {
 .is-phone .nl-text {
   min-height: 44px;
   padding-block: 14px;
+}
+
+/* A Device's Typical or Cable set by hand, not taken from the Block or the
+   Typical (typicals decision 4): the field wears the "on" tint and a badge
+   says so, with the way back beside it. */
+.pp-row[data-override] .pp-select select,
+.pp-row[data-override] .pp-input input {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.pp-row[data-override-note] .pp-val {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
 }

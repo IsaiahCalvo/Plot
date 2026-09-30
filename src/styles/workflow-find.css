@@ -212,6 +212,19 @@
   outline: none;
 }
 
+/* Typical and Cable side by side on the phone card; one set by hand wears
+   the "on" tint, as in the right panel. */
+.dc-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-2);
+}
+
+.dc-field.is-override .p-input {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
 .dc-facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);

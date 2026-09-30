@@ -321,6 +321,22 @@ const LABELS: Record<string, string | null> = {
   applyPatchingExcel: "Import Patching rows",
   editScheduleField: "Edit a schedule cell",
   editPatchingField: "Edit a Patching cell",
+
+  // Typicals and Cable Types.
+  addCableType: "Add Cable Type",
+  editCableType: "Edit Cable Type",
+  deleteCableType: "Delete Cable Type",
+  addTypical: "Add Typical",
+  copyLibraryTypical: "Add Typical from the library",
+  editTypical: "Edit Typical",
+  setTypicalCode: "Renumber Typical",
+  renumberTypicals: "Renumber Typicals",
+  deleteTypical: "Delete Typical",
+  setDeviceTypical: "Set Typical",
+  setDeviceCable: "Set Cable",
+  setDeviceLinkText: "Set Typical or Cable",
+  setBlockDefaultTypical: "Set Block default Typical",
+  setTagStyle: "Change tag style",
 };
 
 /** The undo names of the edit verbs (`src/document/edit-verbs.ts`). */
@@ -429,6 +445,17 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
   }
   // Round 7 review: a Description typed in the right panel read "Edit a
   // schedule cell", and a Door put in a Wall read "Change Wall or opening".
+  if (action.type === "setDeviceLinkText") {
+    const device = before.devices.find((item) => item.id === action.deviceId);
+    return device ? `Edit ${device.name}: ${action.field === "cable" ? "Cable" : "Typical"}` : label;
+  }
+  if (action.type === "addTypical" || action.type === "copyLibraryTypical" || action.type === "setTypicalCode" || action.type === "editTypical") {
+    const id = action.type === "addTypical" || action.type === "copyLibraryTypical"
+      ? next.typicals.find((item) => !before.typicals.some((old) => old.id === item.id))?.id
+      : action.typicalId;
+    const typical = next.typicals.find((item) => item.id === id);
+    return typical ? `${label} ${typical.family}${typical.number}` : label;
+  }
   if (action.type === "editScheduleField" || action.type === "editPatchingField") {
     const device = before.devices.find((item) => item.id === action.deviceId);
     const word = PATCH_FIELD_WORD[action.field] ?? action.field.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().replace(/^./, (first) => first.toUpperCase());

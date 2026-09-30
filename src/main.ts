@@ -129,7 +129,7 @@ import { prepareUnderlay } from "./sheet/page-picker.ts";
 import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
-import { showPatchingRow, showTitleField } from "./sheet/print-ui.ts";
+import { showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
 import { deleteToast, keepDeleteChoice } from "./document/delete-choice.ts";
 import { bindEditKeys } from "./sheet/edit-keys.ts";
 import { bindCanvasMenu } from "./sheet/context-menu-bind.ts";
@@ -4561,6 +4561,16 @@ function provideSlots(): void {
   });
   showPatchingRow.provide((deviceId) => {
     void openSchedule("patching").then(() => window.requestAnimationFrame(() => linkScheduleRow(deviceId)));
+  });
+  showTbdDevice.provide((deviceId) => {
+    const device = state.document?.devices.find((item) => item.id === deviceId);
+    if (!device) return;
+    if (device.placement.kind !== "placed") {
+      setStatus(`${device.name} is unplaced; set its Typical and Cable in a Schedule`);
+      return;
+    }
+    openSheet(device.placement.sheetId);
+    void selectItems([{ kind: "device", id: deviceId }]);
   });
   showTitleField.provide((sheetId, field) => {
     openSheet(sheetId);

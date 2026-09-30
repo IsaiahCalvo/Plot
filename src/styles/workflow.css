@@ -492,6 +492,12 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack, .edit-crumbs) {
   color: var(--ink-muted);
 }
 
+/* A Cable or Typical set by hand instead of the default: the "on" tint. */
+.sc-grid .jss_worksheet > tbody > tr > td.is-override {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
 /* A malformed value is also underlined, the way Excel marks a checked cell. */
 .sc-grid .jss_worksheet > tbody > tr > td.is-bad {
   text-decoration: underline wavy var(--error);
