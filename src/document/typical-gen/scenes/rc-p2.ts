@@ -3,12 +3,13 @@ import type { Scene } from "./types.ts";
 
 export const SCENE_RC_P2: Scene = {
   id: "rc-p2",
-  source: "SE-011 Rev2 (Rock Center), page 97, column [58, 22, 463.5, 782] pt",
-  size: [5.6319, 10.5556],
+  source: "SE-011 Rev2 (Rock Center), page 97, column [58, 22, 477, 782] pt",
+  size: [5.8194, 10.5556],
   title: [2.2585, 0.1738],
-  art: [{"part": "CAM", "box": [0.8681, 1.7024, 0.4021, 0.5755], "rot": 90, "hug": "right", "from": "raster"}, {"part": "CAM", "box": [2.7522, 1.7024, 0.4021, 0.5755], "rot": 90, "hug": "right", "from": "raster"}],
+  art: [{"part": "CAM", "box": [0.8681, 1.7024, 0.4021, 0.5755], "rot": 90, "hug": "right", "from": "raster", "use": "axisP3265LV"}, {"part": "CAM", "box": [2.7522, 1.7024, 0.4021, 0.5755], "rot": 90, "hug": "right", "from": "raster", "use": "axisP3265LV"}],
   items: [
-    ["p", "M0.0694 10.4444L5.6319 10.4444M0.0694 -0.0556C0.0004 -0.0556 -0.0556 0.0032 -0.0556 0.0757M-0.0556 10.3132C-0.0556 10.3857 0.0004 10.4444 0.0694 10.4444", 1.2, "", {"tag": "frame"}],
+    ["p", "M0.0694 10.4444L5.8194 10.4444M0.0694 -0.0556C0.0004 -0.0556 -0.0556 0.0032 -0.0556 0.0757M-0.0556 10.3132C-0.0556 10.3857 0.0004 10.4444 0.0694 10.4444", 1.2, "", {"tag": "frame"}],
+    ["p", "M5.8194 0.0694L5.8194 10.3116", 0.72, "", {"tag": "frame"}],
     ["t", 0.4644, 0.4444, "Recessed Wall Mounted - Interior", 5.04, "arial|b", 0.0, 1.0954],
     ["t", 2.6987, 0.4444, "Concrete Surface Wall Mounted - Interior", 5.04, "arial|b", 0.0, 1.3461],
     ["t", 2.2585, 0.1738, "Camera Type P2 Detail", 9.96, "arial|b", 0.0, 1.4962, {"tag": "title", "bind": ["title", 0]}],

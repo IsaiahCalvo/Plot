@@ -262,8 +262,9 @@ def lift(name, cfg, pdf_dir):
             seqs = [s for s, it in items if it[0] == "p" and len(it) > 4 and it[4].get("tag") == f"device:{a['part']}"]
             items.append(((min(seqs) - 0.5) if seqs else 10**9, ["a", n]))
     # Art goes over every raster mask it overlaps (Schneider's pictures overlap; their white must not hide the next device's art).
+    # `under`: the art keeps its own picture's place, so a later picture's white hides it where his does (a camera under its pendant kit).
     for n, seq, b in masks:
-        top = max(s2 for _, s2, c in masks if c[0] < b[2] and b[0] < c[2] and c[1] < b[3] and b[1] < c[3])
+        top = seq if cfg["art"][n].get("under") else max(s2 for _, s2, c in masks if c[0] < b[2] and b[0] < c[2] and c[1] < b[3] and b[1] < c[3])
         items.append((max(seq, top) + 0.5, ["a", n]))
         if n in traced:
             items.append((max(seq, top) + 0.6, traced[n]))
