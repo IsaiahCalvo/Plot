@@ -103,6 +103,8 @@ export interface Terminal {
    * not a screw. `text` is the word printed by it ("ETHERNET", "FXS/FXO").
    */
   jack?: "rj45" | "rj11" | "barrel" | "cord";
+  /** AV wiring: name of the printed terminal strip this terminal starts (UTI1 "AUX CONTACT", "TONES"), printed under the strip. */
+  strip?: string;
 }
 
 export interface PartSpec {
@@ -149,6 +151,8 @@ export interface PartSpec {
   /** Inside the device box: switch or coil pictures, grouped by terminals. */
   internals?: Internal[];
   /** Words written sideways in the box, e.g. "When the door is open". */
+  /** AV wiring: a factory shorting clip between two adjacent screws (Bogen TPU COM and GND), drawn round both, not as a wire. */
+  clip?: [string, string];
   boxNote?: string;
   /** Draw a floor-to-centre height dimension on the elevation. */
   dimension?: boolean;
@@ -283,6 +287,8 @@ export interface CableSpec {
   plugTo?: string;
   /** Chain wiring: the plug drawn at each end. Default RJ45; BNC for coax; none for fiber or a wire. */
   connector?: "rj45" | "bnc" | "none";
+  /** AV wiring: a cord that stays inside its rack (to the rack power strip): its words sit inside the rack, not at the top. */
+  inRack?: boolean;
   conductors: Conductor[];
   /** Starts in the junction box at its splices (SE-011 B4's D1 and E1): no home run, no label box. */
   inBox?: boolean;
@@ -563,6 +569,8 @@ export interface AvView {
   parts?: string[];
   /** Width of wall shown, inches (wall, outdoor and backboard views). */
   widthIn?: number;
+  /** Wall section style: SEC-O01 N2's narrow gray wall (default) or SEC-M01 M3's hatched wall with "Wall" under it. */
+  wall?: "gray" | "hatched";
 }
 
 export type Context = DoorContext | CeilingContext | AvContext;
@@ -587,6 +595,8 @@ export interface AvLine {
    * a CAT6 patch cord runs from the outlet to the device's jack (SE-011 N1).
    */
   outlet?: boolean;
+  /** Name of the box the PoE home run lands on, when not a "Telecom Outlet" (a rack's "Patch Panel"). */
+  outletLabel?: string;
 }
 
 export interface TypicalSpec {

@@ -11,31 +11,23 @@ import type { CableSpec, Conductor, PartSpec, Terminal } from "../types.ts";
 export const AV_LEGEND = ["Cable Label:", "xx-Floor Number", "yy-Device Number"];
 
 /**
- * Bogen T725 primary taps (S86T725PG8WBR, WBS8T725BR screw strip). One common
- * and nine taps: three for 25 V only, three that are the 70 V 4, 2 and 1 W
- * taps and also the 25 V 1/2, 1/4 and 1/8 W taps (the same impedance), and
- * three for 70 V only. Bogen's T725 leads in that order: Black COM, Brown,
- * Red, Orange, Yellow (70 V 4 W, 25 V 4 W is Brown), Green, Blue, Violet,
- * Gray, White.
+ * The screw terminal strip of Bogen's BR assemblies (S86T725PG8WBR,
+ * WBS8T725BR). Bogen's A&E specification: "Terminals shall be labeled for 4,
+ * 2, 1, 1/2, 1/4, and 1/8 watt connection", plus the common. The wiring shows
+ * only the two screws in use (the tap and COM), named as Bogen labels them.
  */
-export const T725_TAPS: Terminal[] = [
+export const BR_TAPS: Terminal[] = [
+  { name: "4W" },
+  { name: "2W" },
+  { name: "1W" },
+  { name: "1/2W" },
+  { name: "1/4W" },
+  { name: "1/8W" },
   { name: "COM" },
-  { name: "25V 4W", text: "25V 4W" },
-  { name: "25V 2W", text: "25V 2W" },
-  { name: "25V 1W", text: "25V 1W" },
-  { name: "70V 4W", text: "70V 4W, 25V 1/2W" },
-  { name: "70V 2W", text: "70V 2W, 25V 1/4W" },
-  { name: "70V 1W", text: "70V 1W, 25V 1/8W" },
-  { name: "70V 1/2W", text: "70V 1/2W" },
-  { name: "70V 1/4W", text: "70V 1/4W" },
-  { name: "70V 1/8W", text: "70V 1/8W" },
 ];
 
-/** "70V 1W" -> "Tap: 1 W @ 70 V". */
-export const tapText = (tap: string) => {
-  const [v, w] = tap.split(" ");
-  return `Tap: ${w!.replace("W", " W")} @ ${v!.replace("V", " V")}`;
-};
+/** "1W" -> "Tap: 1 W @ 70 V". */
+export const tapText = (tap: string) => `Tap: ${tap.replace("W", " W")} @ 70 V`;
 
 /** Bogen S86T725PG8WBR: 8 in cone on a 13 in grille, T725 transformer, rear screw terminal strip, in its back can. */
 export function ceilingSpeaker(id: string, tap: string, remote = false): PartSpec {
@@ -50,15 +42,14 @@ export function ceilingSpeaker(id: string, tap: string, remote = false): PartSpe
     slot: "ceiling",
     face: "both",
     ...(remote ? { keyed: false, role: "remote" as const } : {}),
-    terminals: T725_TAPS,
-    showAllTerminals: true,
+    terminals: BR_TAPS,
     tapTerminal: tap,
     tapText: tapText(tap),
     within: "CAN",
   };
 }
 
-/** Where a speaker's line lands: Red on the tap, Black on COM. */
+/** Where a speaker's line lands: Red on the tap, Black on COM (the tap screw left of COM, so the line in fans without crossing). */
 export const tapLands = (p: PartSpec): (string | null)[] => [p.tapTerminal ?? null, "COM"];
 
 export const BACK_CAN: PartSpec = {
@@ -103,7 +94,23 @@ export const SUPPORT_RAILS: PartSpec = {
   terminals: [],
 };
 
-/** An electrical box behind a wall device, centred on it; named on a leader in the views, not keyed. */
+/** The back can's support wires from its attachment tabs to the structure, independent of the ceiling. */
+export const SUPPORT_WIRES: PartSpec = {
+  id: "WIRE",
+  kind: "mountKit",
+  art: "supportWire",
+  label: "Support Wires",
+  keyText: "Support Wires to Structure",
+  productId: "Support wires (by others)",
+  byOthers: true,
+  size: { w: 0.1, h: 24, d: 0.1 },
+  mount: { heightIn: -12, ref: "ceiling" },
+  slot: "ceiling",
+  face: "both",
+  terminals: [],
+};
+
+/** An electrical box behind a wall device, centred on it; named on a leader in the views, not keyed. In the wiring it is the device's dashed Junction Box. */
 export function backBox(id: string, label: string, centerIn: number, size = { w: 4, h: 4, d: 2.125 }, art: "backBox" | "weatherBox" = "backBox"): PartSpec {
   return {
     id,

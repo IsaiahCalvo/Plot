@@ -87,18 +87,22 @@ export function planAvWiring(spec: TypicalSpec, left: number): AvPlan {
     terminals.forEach((t, k) => {
       if (k === 0) return offs.push(0);
       const prev = terminals[k - 1]!;
-      const apart = (lineOf(prev.name) !== lineOf(t.name) && lineOf(prev.name) >= 0 && lineOf(t.name) >= 0) || t.blockStart;
+      const apart = (lineOf(prev.name) !== lineOf(t.name) && lineOf(prev.name) >= 0 && lineOf(t.name) >= 0) || t.blockStart || !!t.strip;
       offs.push(offs[k - 1]! + (wid(prev) + wid(t)) / 2 + (apart ? LANE_GAP - SE.pitch : 0));
     });
     const first = terminals[0];
     const last = terminals[terminals.length - 1];
     const span = offs.length ? offs[offs.length - 1]! + (wid(first!) - SE.pitch) / 2 + (wid(last!) - SE.pitch) / 2 : 0;
-    const termW = terminals.length ? span + 2 * SE.padScrew : 0;
+    // Printed strip names (UTI1 "AUX CONTACT") run wider than their screws: more room at the ends.
+    const termW = terminals.length ? span + 2 * (terminals.some((t) => t.strip) ? pt(16) : SE.padScrew) : 0;
     const nameW = Math.min(textWidth(part.label, TEXT.name), pt(76));
-    const w = Math.max(pt(40), termW, isSpeakerArt(part) && !hasJack(part) ? ART_W : 0, nameW);
+    // A speaker with a line transformer: its screws at the left, Bogen's T725 and cone to their right.
+    const coil = part.kind === "speaker" && part.tapTerminal !== undefined;
+    const coilW = pt(10) + span + pt(8) + 0.04 + pt(25) + pt(8);
+    const w = Math.max(pt(40), termW, isSpeakerArt(part) && !hasJack(part) ? ART_W : 0, nameW, coil ? coilW : 0);
     const pins = new Map<string, number>();
     const jacks = new Map<string, number>();
-    const start = x + (w - span) / 2 + (first ? (wid(first) - SE.pitch) / 2 : 0);
+    const start = coil ? x + pt(10) : x + (w - span) / 2 + (first ? (wid(first) - SE.pitch) / 2 : 0);
     terminals.forEach((t, k) => (isJack(t) ? jacks : pins).set(t.name, start + offs[k]!));
     const slot: AvSlot = { part, terminals, box: { x, y: 0, w, h: SE.deviceH }, pins, jacks };
     x += w;

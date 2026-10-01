@@ -1,5 +1,5 @@
 import type { PartSpec, TypicalSpec } from "../types.ts";
-import { AV_LEGEND, BACK_CAN, RJ45, SUPPORT_RAILS, TILE_BRIDGE, backBox, cat6 } from "./av-parts.ts";
+import { AV_LEGEND, BACK_CAN, RJ45, SUPPORT_RAILS, SUPPORT_WIRES, TILE_BRIDGE, backBox, cat6 } from "./av-parts.ts";
 
 /**
  * Bogen Nyquist IP paging: V7 IP ceiling speaker (PoE, its own amplifier, no
@@ -13,8 +13,8 @@ const NQ_CEILING: PartSpec = {
   id: "SPK",
   kind: "speaker",
   label: "IP Ceiling Speaker",
-  keyText: "Bogen Nyquist, IP Ceiling Speaker with Talkback, NQ-S1810CT-G3",
-  productId: "Bogen NQ-S1810CT-G3",
+  keyText: "Bogen Nyquist, IP Ceiling Speaker with Talkback, NQ-S1810CT-T1",
+  productId: "Bogen NQ-S1810CT-T1",
   size: { w: 13, h: 3.25, d: 13 },
   mount: { heightIn: 0, ref: "ceiling" },
   slot: "ceiling",
@@ -38,12 +38,12 @@ export const IP_SPEAKER_V7: TypicalSpec = {
     ceilingIn: 108,
     plenumIn: 24,
     views: [
-      { mount: "tile", caption: "Recessed Ceiling Mounted - Lay-In Tile", parts: ["SPK", "CAN", "TB"] },
-      { mount: "hardLid", caption: "Recessed Ceiling Mounted - Gypsum Board", parts: ["SPK", "CAN", "RAIL"] },
+      { mount: "tile", caption: "Recessed Ceiling Mounted - Lay-In Tile", parts: ["SPK", "CAN", "TB", "WIRE"] },
+      { mount: "hardLid", caption: "Recessed Ceiling Mounted - Gypsum Board", parts: ["SPK", "CAN", "RAIL", "WIRE"] },
     ],
     cableCallout: ["CAT6 Cable", "thru J-hooks or", "3/4\" conduit"],
   },
-  parts: [NQ_CEILING, BACK_CAN, TILE_BRIDGE, SUPPORT_RAILS, JB],
+  parts: [NQ_CEILING, BACK_CAN, TILE_BRIDGE, SUPPORT_RAILS, SUPPORT_WIRES, JB],
   cables: [cat6("A1", "To PoE Switch (By Others)", "SPK-xx-yy", "SPK")],
   avLines: [{ cable: "A1", drops: [{ part: "SPK", lands: ["ETHERNET"] }], outlet: true }],
   labelLegend: AV_LEGEND,
@@ -51,7 +51,7 @@ export const IP_SPEAKER_V7: TypicalSpec = {
     heading: "Notes:",
     paragraphs: [
       "1. Set the speaker's zone in the Nyquist server. No 70 V line and no tap.",
-      "2. Support the back can from structure, independent of the ceiling (by others).",
+      "2. Hang the back can from structure on its own support wires (by others), independent of the ceiling.",
     ],
   },
 };
@@ -84,8 +84,7 @@ const CALL_SWITCH: PartSpec = {
   face: "both",
   operable: true,
   dimension: true,
-  boxNote: "Termination ON (last switch on the bus)",
-  // Back screw terminals as Bogen prints them.
+  // Back screw terminals as Bogen prints them (NQ-E7020 Application Manual, 740-00075B: "four screw-terminal connections (GND, CL, CH, 5V)").
   terminals: [{ name: "GND" }, { name: "CL" }, { name: "CH" }, { name: "5V" }],
   within: "CBOX",
 };
@@ -123,6 +122,7 @@ export const CALL_SWITCH_V8: TypicalSpec = {
     paragraphs: [
       "1. CANH to CH and CANL to CL on one twisted pair; 5V and GND on another. 24 AWG solid copper.",
       "2. Termination switch ON at the last call switch on the bus, OFF at the others.",
+      "3. Speaker shall be mounted {SPK} and call switch {CS} AFF to center of device, unless otherwise noted.",
     ],
   },
 };

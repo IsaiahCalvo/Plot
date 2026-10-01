@@ -5,6 +5,7 @@ import { ceilingSection } from "./ceiling-view.ts";
 import { avViews } from "./av-view.ts";
 import { avWiringDiagram } from "./av-wiring.ts";
 import { keyList, notesBlock } from "./annotate.ts";
+import { formatHeight } from "./parts.ts";
 import { wiringDiagram, type WiringOut } from "./wiring.ts";
 import { chainWiring } from "./camera-wiring.ts";
 import { findCrossings } from "./check.ts";
@@ -120,7 +121,9 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   }
   if (spec.notes) {
     const width = spec.layout?.notesWidth !== undefined ? pt(spec.layout.notesWidth) : spec.context.kind === "av" ? pt(420) : pt(245);
-    const n = notesBlock(spec.notes.heading, spec.notes.paragraphs, notesX, notesY, width, spec.layout?.notesHeadingFont, spec.layout?.notesFont, spec.layout?.notesHyphenate);
+    // An AV note can carry a part's mounting height as {ID} (SEC-M01 M3 gives the height in its note): it follows the job's heights.
+    const paragraphs = spec.context.kind === "av" ? spec.notes.paragraphs.map((t) => t.replace(/\{(\w+)\}/g, (m, id: string) => (heights.aff[id] === undefined ? m : formatHeight(heights.aff[id]!)))) : spec.notes.paragraphs;
+    const n = notesBlock(spec.notes.heading, paragraphs, notesX, notesY, width, spec.layout?.notesHeadingFont, spec.layout?.notesFont, spec.layout?.notesHyphenate);
     prims.push(...n.prims);
     y = n.lastBaseline;
   }

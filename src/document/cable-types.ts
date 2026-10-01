@@ -46,7 +46,7 @@ const SE011_CABLES: readonly Seed[] = [
   // read as paging cables only. Maker left for the job to fill.
   ["U1", "16AWG – 2C", "Speaker Line, 25 V / 70 V", "", ""],
   ["U2", "24AWG – 4P (Cat5e)", "Call Switch CAN Bus", "", ""],
-  ["U3", "18AWG – 2C", "Low Voltage Power, 24 VDC", "", ""],
+  ["U3", "18AWG – 2C", "Alert Contact Pair (Dry Contact)", "", ""],
   ["U4", "22AWG – 1P", "Page Audio (Tip, Ring)", "", ""],
 ];
 

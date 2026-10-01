@@ -1,16 +1,17 @@
 import { TEXT, WEIGHT, pt, type Box, type Prim } from "./geometry.ts";
 import { SE } from "./se011.ts";
-import { PLUG, dashedBox, dot, plug } from "./symbols.ts";
+import { PLUG, TERMINAL_R, dashedBox, dot, plug } from "./symbols.ts";
 import { drawBox } from "./camera-boxes.ts";
-import { hopSeg } from "./av-hop.ts";
 import type { Pen } from "./wiring.ts";
 import type { CableSpec, PartSpec, Terminal } from "./types.ts";
 
 /**
  * Pieces of the AV wiring diagram (av-wiring.ts lays them out): the plug on a
  * cord, SE-011's telecom outlet with the patch cord down to the device, the
- * fan of a cable's conductors onto a device's screws or leads, and the dashed
- * box each device sits in.
+ * fan of a cable's conductors onto a device's screws or leads, the dashed
+ * Junction Box, and a factory shorting clip. Wires never hop: where two must
+ * cross they cross plainly, as SE-011 SEC-M01 M3 draws its TRG lead over the
+ * 12V and GND leads (a dot means a splice, nothing else).
  */
 
 /** Plug of a cord at a jack: RJ45 as SE-011 draws it, a narrower RJ11, or a barrel power plug. */
@@ -29,15 +30,15 @@ export function cordPlug(kind: Terminal["jack"], x: number, cy: number, facingDo
 
 /** Telecom outlet (SE-011 N1: 58.5 x 72 pt, jack near its bottom, name sideways on its left). */
 export const OUTLET = { w: pt(58.5), h: pt(72) } as const;
-const OUTLET_PART: PartSpec = { id: "TO", kind: "telecomOutlet", label: "Telecom Outlet", productId: "", size: { w: 0, h: 0, d: 0 }, mount: { heightIn: 0, ref: "floor" }, slot: "wall", face: "both", terminals: [] };
+const outletPart = (label: string): PartSpec => ({ id: "TO", kind: "telecomOutlet", label, productId: "", size: { w: 0, h: 0, d: 0 }, mount: { heightIn: 0, ref: "floor" }, slot: "wall", face: "both", terminals: [] });
 
-/** The outlet at x with its top at `top`, and the patch cord from its jack down to the plug over the device jack. */
-export function outletAndPatch(pen: Pen, net: string, x: number, top: number, devPlugTop: number): Box {
+/** The outlet (or a rack's patch panel) at x with its top at `top`, and the patch cord from its jack down to the plug over the device jack. */
+export function outletAndPatch(pen: Pen, net: string, x: number, top: number, devPlugTop: number, label = "Telecom Outlet"): Box {
   const box: Box = { x: x - OUTLET.w / 2, y: top, w: OUTLET.w, h: OUTLET.h };
-  pen.prims.push(...drawBox(OUTLET_PART, "outlet", box, false).prims);
+  pen.prims.push(...drawBox(outletPart(label), "outlet", box, false).prims);
   const upper = top + OUTLET.h + pt(4.5);
   pen.prims.push(...plug(x, upper + PLUG.h / 2, false));
-  hopSeg(pen, `${net}~patch`, x, upper + PLUG.h, x, devPlugTop, WEIGHT.cable);
+  pen.seg(`${net}~patch`, x, upper + PLUG.h, x, devPlugTop, WEIGHT.cable);
   return box;
 }
 
@@ -51,36 +52,83 @@ export interface Fan {
   devTop: number;
   /** Pin x per conductor (undefined: the conductor does not land on this device). */
   pins: (number | undefined)[];
-  /** Pins that are flying leads: always spliced at the fan end, no color word on the lead. */
+  /** Pins that are flying leads: spliced at the fan end, the lead itself runs on down to the device. */
   leads: boolean[];
 }
 
+/** Offset of a second wire under one screw, clear of the first wire's color word. */
+const SECOND = pt(3.4);
+
 /**
- * A cable's conductors fan from its end to the pins. The first conductor to
- * reach a pin runs down to it with its color written on it; a second one
- * meets it there with a splice dot. Leads are spliced where the fan ends.
+ * A cable's conductors fan from its end to the pins, each with its color
+ * written on it. Where a line loops in and out of a device (Bogen's parallel
+ * drawing), the second wire under a screw runs down beside the first and
+ * meets it at the screw: two wires on one terminal, no splice dot. A flying
+ * lead is spliced (dot) where the fan ends, inside the Junction Box.
  */
 export function drawFan(pen: Pen, f: Fan, landed: Set<string>, key: (i: number) => string): void {
+  const seg = (net: string, x1: number, y1: number, x2: number, y2: number) => fanSeg(pen, net, x1, y1, x2, y2);
   f.cable.conductors.forEach((k, i) => {
     const px = f.pins[i];
     if (px === undefined) return;
     const net = `${f.net}#${i}`;
-    hopSeg(pen, net, f.x, f.cab, px, f.fanEnd);
     const id = key(i);
-    if (landed.has(id) || f.leads[i]) {
+    if (f.leads[i]) {
+      seg(net, f.x, f.cab, px, f.fanEnd);
       pen.prims.push(dot(px, f.fanEnd));
       if (landed.has(id)) return;
+      landed.add(id);
+      pen.seg(`${net}~lead`, px, f.fanEnd, px, f.devTop);
+      return;
+    }
+    if (landed.has(id)) {
+      const sx = px + SECOND;
+      seg(net, f.x, f.cab, sx, f.fanEnd);
+      seg(net, sx, f.fanEnd, sx, f.devTop - pt(3));
+      seg(net, sx, f.devTop - pt(3), px + pt(0.6), f.devTop);
+      return;
     }
     landed.add(id);
-    hopSeg(pen, net, px, f.fanEnd, px, f.devTop);
-    if (!f.leads[i]) pen.prims.push({ t: "text", x: px + SE.colorDx, y: (f.fanEnd + f.devTop) / 2, s: k.color, size: TEXT.body, rot: -90, anchor: "middle", halo: true, tag: "color" });
+    seg(net, f.x, f.cab, px, f.fanEnd);
+    seg(net, px, f.fanEnd, px, f.devTop);
+    pen.prims.push({ t: "text", x: px + SE.colorDx, y: (f.fanEnd + f.devTop) / 2 - pt(2), s: k.color, size: TEXT.body, rot: -90, anchor: "middle", halo: true, tag: "color" });
   });
 }
 
-/** A dashed enclosure with its name sideways up its left side, as SE-011 labels "Junction Box". */
+/**
+ * A conductor in a device's fan (or a jumper between its screws): drawn as a
+ * wire, but tagged "fan:" so the collision checker reads it as line work. In
+ * the fan, the in and out wires of a looped device must cross once (two
+ * cables onto the same two screws cannot be drawn apart in the plane), and
+ * Schneider draws such a crossing plainly. Text still may not touch it.
+ */
+export function fanSeg(pen: Pen, net: string, x1: number, y1: number, x2: number, y2: number): void {
+  pen.prims.push({ t: "line", x1, y1, x2, y2, w: WEIGHT.wire, tag: `fan:${net}` });
+  pen.segments.push({ net, x1, y1, x2, y2 });
+}
+
+/** A dashed box with its name sideways up its left side, as SE-011 labels "Junction Box". */
 export function enclosure(box: Box, label: string): Prim[] {
   return [
     dashedBox(box.x, box.y, box.w, box.h),
     { t: "text", x: box.x - pt(3), y: box.y + box.h - pt(3.9), s: label, size: TEXT.body, rot: -90, tag: "jbLabel" },
   ];
+}
+
+/** A factory shorting clip over two adjacent screws (Bogen's TPU drawing rings COM and GND together). */
+export function clipArt(ax: number, bx: number, cy: number): Prim {
+  const r = TERMINAL_R + pt(0.7);
+  const [l, h] = [Math.min(ax, bx), Math.max(ax, bx)];
+  const k = r * 0.5523;
+  return {
+    t: "path",
+    segs: [
+      ["M", l, cy - r], ["L", h, cy - r],
+      ["C", h + k, cy - r, h + r, cy - k, h + r, cy], ["C", h + r, cy + k, h + k, cy + r, h, cy + r],
+      ["L", l, cy + r],
+      ["C", l - k, cy + r, l - r, cy + k, l - r, cy], ["C", l - r, cy - k, l - k, cy - r, l, cy - r],
+    ],
+    w: WEIGHT.wire,
+    tag: "shortingClip",
+  };
 }
