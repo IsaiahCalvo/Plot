@@ -1,7 +1,10 @@
-import { TEXT, WEIGHT, pt, textWidth, type Prim } from "./geometry.ts";
+import { TEXT, WEIGHT, bounds, pt, textWidth, type Box, type Prim } from "./geometry.ts";
+import { textBox } from "./collisions.ts";
 import { arrowHead } from "./annotate.ts";
 import { BUBBLE_R, bubble } from "./door-view.ts";
 import { formatHeight } from "./parts.ts";
+import { placeSymbol } from "./symbols/index.ts";
+import type { Callout } from "./camera-callouts.ts";
 import type { PartSpec } from "./types.ts";
 
 /**
@@ -67,5 +70,40 @@ export function floorDim(dx: number, partX: number, yTo: number, floorY: number,
   ];
 }
 
+/** Ink extent of a view, words included at their real width (geometry's bounds counts a word as its anchor point). */
+export function inkBounds(prims: Prim[]): Box {
+  const boxes = [bounds(prims.filter((p) => p.t !== "text")), ...prims.filter((p): p is Extract<Prim, { t: "text" }> => p.t === "text").map((p) => textBox(p, "arial"))];
+  const x = Math.min(...boxes.map((b) => b.x));
+  const y = Math.min(...boxes.map((b) => b.y));
+  return { x, y, w: Math.max(...boxes.map((b) => b.x + b.w)) - x, h: Math.max(...boxes.map((b) => b.y + b.h)) - y };
+}
+
 /** Width the dimension's words take left of its line. */
 export const dimWordsW = (aff: number) => textWidth(formatHeight(aff), TEXT.body) + pt(2.5);
+
+/**
+ * Callouts stacked in one column the way SE-011 N1 and N2 space them: words
+ * in a column beside the drawing, each block at least `gap` under the one
+ * above (in target order, so no two leaders cross), a 4.5 pt stub, then a
+ * straight angled leader to the part, ending in a tap circle or an arrowhead.
+ * `dy` sets a block above (−) or below (+) its target.
+ */
+export function stackCallouts(callouts: (Callout & { dy?: number })[], columnX: number, gap = pt(14)): Prim[] {
+  const out: Prim[] = [];
+  let next = -Infinity;
+  for (const c of [...callouts].sort((a, b) => a.target[1] - b.target[1])) {
+    const n = c.lines.length;
+    const y = Math.max(c.target[1] + (c.dy ?? 0), next);
+    c.lines.forEach((s, i) => out.push({ t: "text", x: columnX, y: y + pt(1.25) - (n - 1) * pt(2.5) + i * pt(5.01), s, size: TEXT.body, anchor: c.side > 0 ? "start" : "end", tag: "callout" }));
+    const stub: [number, number] = [columnX - c.side * (c.side > 0 ? pt(2.03) : pt(3.39)), y];
+    const knee: [number, number] = [stub[0] - c.side * pt(4.5), y];
+    out.push({ t: "poly", pts: [stub, knee, c.target], w: WEIGHT.thin, tag: "leader" });
+    if (c.end === "tap") out.push(...placeSymbol("conduitTap", c.target[0], c.target[1], { tag: "tap" }));
+    else if (c.end === "arrow") {
+      const deg = (Math.atan2(c.target[1] - knee[1], c.target[0] - knee[0]) * 180) / Math.PI;
+      out.push(...placeSymbol("calloutArrow", c.target[0], c.target[1], { rotate: deg - 114.8, tag: "arrow" }));
+    }
+    next = y + (n - 1) * pt(5.01) + gap;
+  }
+  return out;
+}

@@ -1,45 +1,47 @@
 import type { PartSpec, TypicalSpec } from "../types.ts";
 import { AV_LEGEND, RJ45, backBox, cat6 } from "./av-parts.ts";
-import { HEAD_RACK, UTI1, UTI1_SIREN_JUMPER } from "./av-head-parts.ts";
+import { HEAD_RACK, uti1With } from "./av-head-parts.ts";
 
 /**
- * Alerting devices: V4 siren (24 VDC from the UTI1 in the head-end, switched
- * by its AUX contact), V5 strobe (Algo 8128, PoE) and V6 horn and strobe
- * (Algo 8186 over an Algo 8128). Mounting follows Schneider's SEC-M01 M3
- * rule for local alarm devices; strobe lenses stay inside NFPA 72's 80–96 in.
+ * Alerting devices: V4 siren (Edwards Adaptatone 5530M-24N5 on its own
+ * 120 VAC, started by the head-end UTI1's AUX dry contact on its 24 V input
+ * board, wired as Edwards' Figure 5, method 1), V5 strobe (Algo 8128, PoE)
+ * and V6 horn and strobe (Algo 8186 over an Algo 8128). Mounting follows
+ * Schneider's SEC-M01 M3 rule for local alarm devices; strobe lenses stay
+ * inside NFPA 72's 80–96 in.
  */
 
-/** NFPA 72 18.5.5: the whole wall strobe lens 80–96 in AFF. */
-export const NFPA_STROBE = { minIn: 80, maxIn: 96, rule: "NFPA 72 wall strobe lens height", spanIn: 4.8 };
+/** NFPA 72 18.5.5: the whole wall strobe lens 80–96 in AFF. Each strobe gives its own lens height (spanIn). */
+export const NFPA_STROBE = { minIn: 80, maxIn: 96, rule: "NFPA 72 wall strobe lens height" };
 
 const PAGING = { ceilingIn: 108, plenumIn: 24 } as const;
 
+/**
+ * Edwards 5530M-24N5 Adaptatone (installation sheet P/N 3100006): 120 VAC,
+ * 0.10 A standby and 0.36 A tone on; 8 7/8 x 13 x 8 1/4 in; the 24 V input
+ * board's screws IN4, N, +VS, GND. A dry relay contact between IN4 and +VS
+ * with N jumpered to GND starts the selected tone (Figure 5, method 1).
+ */
 const SIREN: PartSpec = {
   id: "SIR",
   kind: "siren",
-  label: "Siren, 24 VDC",
-  productId: "24 VDC electronic siren (placeholder, by others)",
-  byOthers: true,
-  size: { w: 5, h: 5, d: 3.5 },
+  label: "Siren",
+  nameLines: ["Siren (Edwards 5530M-24N5)", "24 V Input Board"],
+  keyText: "Edwards Signaling, Adaptatone Multi-Tone Signal, 5530M-24N5",
+  productId: "Edwards 5530M-24N5",
+  size: { w: 8.875, h: 13, d: 8.25 },
   // SEC-M01 M3: 18" below finished ceiling (9'-0" here), so 7'-6" to center.
   mount: { heightIn: 90, ref: "floor" },
   slot: "wall",
   face: "both",
   dimension: true,
-  terminals: [{ name: "+" }, { name: "-", text: "−" }],
+  terminals: [{ name: "IN4" }, { name: "N" }, { name: "+VS" }, { name: "GND" }, { name: "PWR", text: "120 VAC Leads", jack: "cord" }],
+  showAllTerminals: true,
   within: "BOX",
 };
 
-/** The head-end's UTI1 as V4 needs it: the whole AUX CONTACT relay and the PAGE & MUSIC 24 VDC. */
-const UTI1_V4: PartSpec = {
-  ...UTI1,
-  keyed: false,
-  role: "remote",
-  nameLines: ["Universal Telephone", "Interface (Type V10)"],
-  boxNote: "AUX CONTACT; 24 VDC on PAGE & MUSIC + and −",
-  terminals: UTI1.terminals.filter((t) => ["NC", "AUXCOM", "NO", "PM+", "PM-"].includes(t.name)),
-  showAllTerminals: true,
-};
+/** The head-end's UTI1 as V4 needs it: its AUX CONTACT strip. */
+const UTI1_V4: PartSpec = { ...uti1With(["NC", "AUXCOM", "NO", "GS"]), keyed: false, role: "remote", nameLines: ["Universal Telephone Interface", "(Bogen UTI1, Type V10)"] };
 
 export const SIREN_V4: TypicalSpec = {
   code: "V4",
@@ -48,23 +50,34 @@ export const SIREN_V4: TypicalSpec = {
   context: {
     kind: "av",
     ...PAGING,
-    views: [{ mount: "wall", caption: "Recessed Wall Mounted - Interior", widthIn: 48 }],
+    views: [{ mount: "wall", caption: "Surface Wall Mounted - Interior", widthIn: 48, wall: "hatched" }],
     cableCallout: ["18/2 Cable", "thru J-hooks or 3/4\" conduit"],
   },
   // The UTI1 is the head-end's (Type V10): drawn in the wiring, not keyed here.
   parts: [SIREN, backBox("BOX", "4\" Square Box", 90), UTI1_V4, HEAD_RACK],
-  cables: [{ id: "U3", code: "U3", label: "SIR-yy-zz", conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] }],
-  avLines: [{ cable: "U3", from: { part: "UTI1", lands: ["NO", "PM-"] }, drops: [{ part: "SIR", lands: ["+", "-"] }] }],
-  jumpers: [UTI1_SIREN_JUMPER],
+  cables: [
+    { id: "U3", code: "U3", label: "SIR-yy-zz", conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] },
+    { id: "PWR", code: "", home: "To 120 VAC Circuit (By Electrical Contractor)", conductors: [] },
+  ],
+  avLines: [
+    { cable: "U3", from: { part: "UTI1", lands: ["AUXCOM", "NO"] }, drops: [{ part: "SIR", lands: ["IN4", "+VS"] }] },
+    { cable: "PWR", drops: [{ part: "SIR", lands: ["PWR"] }] },
+  ],
+  jumpers: [{ a: { part: "SIR", terminal: "N" }, b: { part: "SIR", terminal: "GND" } }],
   // The siren cable starts in the head-end rack: labelled by rack and port, as Schneider labels panel cables.
   labelLegend: ["Cable Label:", "yy-Rack Number", "zz-Port Number"],
   operation: {
     heading: "Siren Operation",
-    paragraphs: ["Activation: Siren will sound while a page is active (UTI1 AUX contact programmed for paging)."],
+    paragraphs: ["Activation: Siren will sound while the alert contact closes the UTI1 tone trigger. Voice pages do not sound the siren."],
   },
   notes: {
-    heading: "Note:",
-    paragraphs: ["Sirens shall be mounted 18\" below finished ceiling, or 7'-0\" AFF to center of device, unless otherwise noted."],
+    heading: "Notes:",
+    paragraphs: [
+      "1. Sirens shall be mounted 18\" below finished ceiling, or 7'-0\" AFF to center of device, unless otherwise noted.",
+      "2. UTI1: enable the AUX contact for the tone trigger event only (override, page and night ring disabled), Event-Driven, No Delay.",
+      "3. Siren power: 120 VAC, 0.36 A with the tone on, by Electrical Contractor. The AUX contact switches only the siren's 24 V input board.",
+      "4. Jumper N to GND on the siren's input board. One siren per UTI1 AUX contact.",
+    ],
   },
 };
 
@@ -79,7 +92,8 @@ const STROBE: PartSpec = {
   slot: "wall",
   face: "both",
   dimension: true,
-  codeBand: NFPA_STROBE,
+  // Algo's 8128 sheet: 4.8 x 4.8 x 3 in, the lens filling the face, so the lens is 4.8 in high.
+  codeBand: { ...NFPA_STROBE, spanIn: 4.8 },
   terminals: [RJ45],
   within: "BOX",
 };
@@ -98,8 +112,8 @@ export const STROBE_V5: TypicalSpec = {
     paragraphs: ["Activation: Strobe will flash on the alert pages set in the paging system. Not a fire alarm notification appliance."],
   },
   notes: {
-    heading: "Note:",
-    paragraphs: ["Strobe lens shall be wholly between 80\" and 96\" AFF."],
+    heading: "Notes:",
+    paragraphs: ["1. Strobe lens shall be wholly between 80\" and 96\" AFF.", "2. Strobe shall be mounted {STB} AFF to center of device, unless otherwise noted."],
   },
 };
 
@@ -140,7 +154,7 @@ export const SPEAKER_STROBE_V6: TypicalSpec = {
     paragraphs: ["Activation: Horn will sound pages and the strobe will flash on the alert pages set in the paging system."],
   },
   notes: {
-    heading: "Note:",
-    paragraphs: ["Strobe lens shall be wholly between 80\" and 96\" AFF."],
+    heading: "Notes:",
+    paragraphs: ["1. Strobe lens shall be wholly between 80\" and 96\" AFF.", "2. Horn shall be mounted {HRN} and strobe {STB} AFF to center of device, unless otherwise noted."],
   },
 };
