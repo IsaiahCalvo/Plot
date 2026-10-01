@@ -7,6 +7,7 @@ import { pinOf, type AvPlan } from "./av-wiring-layout.ts";
 import { avBoxHeight, drawAvDevice } from "./av-wiring-devices.ts";
 import { OUTLET, cordPlug, drawFan, enclosure, fanSeg } from "./av-wiring-draw.ts";
 import { portKey, type Port, type Span } from "./av-wiring-spans.ts";
+import { routeInBox, type BoxEnd } from "./av-wiring-route.ts";
 import type { TypicalSpec } from "./types.ts";
 
 /** Vertical bands of an AV wiring diagram (paper inches from its top). */
@@ -29,12 +30,13 @@ export interface Bands {
 }
 
 /** Plugs on the cords, each cable's conductors onto the terminals, then jumpers. */
-export function drawEnds(spec: TypicalSpec, plan: AvPlan, spans: Span[], ports: Map<string, Port>, b: Bands, pen: Pen, plugTop: number, leadDevice: (id: string) => boolean): void {
+export function drawEnds(spec: TypicalSpec, plan: AvPlan, spans: Span[], ports: Map<string, Port>, b: Bands, pen: Pen, plugTop: number, opens: (id: string) => boolean, leadDevice: (id: string) => boolean): void {
   const landed = new Set<string>();
   const ends = [
     ...spans.filter((s) => s.to).map((s) => ({ s, st: s.to!, x: ports.get(portKey(s, s.to!.part))!.xIn })),
     ...spans.filter((s) => s.from).map((s) => ({ s, st: s.from!, x: ports.get(portKey(s, s.from!.part))!.xOut })),
   ];
+  const boxed = new Map<string, BoxEnd[]>();
   for (const { s, st, x } of ends) {
     const p = ports.get(portKey(s, st.part))!;
     if (p.jack || !s.cable.conductors.length) {
@@ -42,6 +44,12 @@ export function drawEnds(spec: TypicalSpec, plan: AvPlan, spans: Span[], ports: 
       continue;
     }
     const part = partById(spec, st.part);
+    if (opens(st.part)) {
+      const leads = s.cable.conductors.map((_, i) => !!part.terminals.find((k) => k.name === st.lands[i])?.lead);
+      const pins = s.cable.conductors.map((_, i) => (st.lands[i] ? pinOf(plan, st.part, st.lands[i]!) : undefined));
+      boxed.set(st.part, [...(boxed.get(st.part) ?? []), { cable: s.cable, net: s.id, x, pins, leads, key: (i) => `${st.part}.${st.lands[i]}` }]);
+      continue;
+    }
     const pins = s.cable.conductors.map((_, i) => (st.lands[i] ? pinOf(plan, st.part, st.lands[i]!) : undefined));
     const leads = s.cable.conductors.map((_, i) => {
       const t = part.terminals.find((k) => k.name === st.lands[i]);
@@ -49,6 +57,10 @@ export function drawEnds(spec: TypicalSpec, plan: AvPlan, spans: Span[], ports: 
     });
     const lead = leadDevice(st.part);
     drawFan(pen, { cable: s.cable, net: s.id, x, cab: lead ? b.leadCab : b.cab, fanEnd: lead ? b.leadFanEnd : b.fanEnd, devTop: b.devTop, pins, leads }, landed, (i) => `${st.part}.${st.lands[i]}`);
+  }
+  for (const [part, list] of boxed) {
+    const lead = leadDevice(part);
+    routeInBox(pen, list, { cab: b.leadCab, levelMax: lead ? b.leadFanEnd - pt(5) : b.jbBottom - pt(6), splice: b.leadFanEnd, devTop: b.devTop }, landed);
   }
   (spec.jumpers ?? []).forEach((j, k) => {
     const ax = pinOf(plan, j.a.part, j.a.terminal)!;
@@ -85,7 +97,9 @@ export function finish(spec: TypicalSpec, plan: AvPlan, spans: Span[], ports: Ma
     const w = Math.max(Math.max(...xs) + SE.jbPad - x0, jb ? pt(60) : pt(90));
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
     const box = { x: Math.min(x0, cx - w / 2), y: b.encTop, w, h: bottom - b.encTop };
-    pen.prims.push(...enclosure(box, jb ? "Junction Box" : partById(spec, g).label));
+    // The dashed box is what the sections show the cable ending in: a wall box ("Junction Box", N2), a ceiling speaker's back can, the siren's signal box.
+    const holder = partById(spec, g.split("@")[0]!);
+    pen.prims.push(...enclosure(box, jb && holder.art === "backBox" ? "Junction Box" : holder.label));
     encBottom.set(g, bottom);
     right = Math.max(right, box.x + box.w);
   }

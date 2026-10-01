@@ -5,7 +5,7 @@ import { HEAD_RACK, uti1With } from "./av-head-parts.ts";
 /**
  * Alerting devices: V4 siren (Edwards Adaptatone 5530M-24N5 on its own
  * 120 VAC, started by the head-end UTI1's AUX dry contact on its 24 V input
- * board, wired as Edwards' Figure 5, method 1), V5 strobe (Algo 8128, PoE)
+ * board, wired as Edwards' Figure 6, method 2), V5 strobe (Algo 8128, PoE)
  * and V6 horn and strobe (Algo 8186 over an Algo 8128). Mounting follows
  * Schneider's SEC-M01 M3 rule for local alarm devices; strobe lenses stay
  * inside NFPA 72's 80–96 in.
@@ -20,7 +20,12 @@ const PAGING = { ceilingIn: 108, plenumIn: 24 } as const;
  * Edwards 5530M-24N5 Adaptatone (installation sheet P/N 3100006): 120 VAC,
  * 0.10 A standby and 0.36 A tone on; 8 7/8 x 13 x 8 1/4 in; the 24 V input
  * board's screws IN4, N, +VS, GND. A dry relay contact between IN4 and +VS
- * with N jumpered to GND starts the selected tone (Figure 5, method 1).
+ * with N jumpered to GND starts the selected tone (Figure 6, method 2). The
+ * signal box is screwed flat to the wall with the horn on top, and wires come
+ * in by raceway through the 1/2" knockouts in its bottom (Figure 1, Wiring
+ * step 1); the incoming 120 VAC is butt-spliced to the two black leads and
+ * earth ground to the green/yellow lead in the box, tie-wrapped apart from
+ * the signal leads (Wiring step 2, Figure 4).
  */
 const SIREN: PartSpec = {
   id: "SIR",
@@ -35,9 +40,18 @@ const SIREN: PartSpec = {
   slot: "wall",
   face: "both",
   dimension: true,
-  terminals: [{ name: "IN4" }, { name: "N" }, { name: "+VS" }, { name: "GND" }, { name: "PWR", text: "120 VAC Leads", jack: "cord" }],
+  terminals: [
+    { name: "IN4" }, { name: "N" }, { name: "+VS" }, { name: "GND" },
+    { name: "L1", text: "", lead: "BLACK" }, { name: "L2", text: "", lead: "BLACK" }, { name: "EG", text: "", lead: "GRN/YEL" },
+  ],
   showAllTerminals: true,
-  within: "BOX",
+  within: "SBX",
+};
+
+/** The siren's own signal box (Edwards Figure 1): its cables end in it, so it is the dashed box in the wiring. */
+const SIGNAL_BOX: PartSpec = {
+  id: "SBX", kind: "mountKit", art: "signalBox", label: "Signal Box", productId: "Edwards 5530M-24N5 signal box", keyed: false,
+  size: { w: 5.5, h: 7, d: 3.5 }, mount: { heightIn: 87, ref: "floor" }, slot: "wall", face: "both", terminals: [],
 };
 
 /** The head-end's UTI1 as V4 needs it: its AUX CONTACT strip. */
@@ -51,17 +65,16 @@ export const SIREN_V4: TypicalSpec = {
     kind: "av",
     ...PAGING,
     views: [{ mount: "wall", caption: "Surface Wall Mounted - Interior", widthIn: 48, wall: "hatched" }],
-    cableCallout: ["18/2 Cable", "thru J-hooks or 3/4\" conduit"],
   },
   // The UTI1 is the head-end's (Type V10): drawn in the wiring, not keyed here.
-  parts: [SIREN, backBox("BOX", "4\" Square Box", 90), UTI1_V4, HEAD_RACK],
+  parts: [SIREN, SIGNAL_BOX, UTI1_V4, { ...HEAD_RACK, label: "Equipment Rack, Source End" }],
   cables: [
     { id: "U3", code: "U3", label: "SIR-yy-zz", conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] },
-    { id: "PWR", code: "", home: "To 120 VAC Circuit (By Electrical Contractor)", conductors: [] },
+    { id: "PWR", code: "", home: "To 120 VAC Circuit (By Electrical Contractor)", conductors: [{ color: "Black", to: [] }, { color: "White", to: [] }, { color: "Green", to: [] }] },
   ],
   avLines: [
     { cable: "U3", from: { part: "UTI1", lands: ["AUXCOM", "NO"] }, drops: [{ part: "SIR", lands: ["IN4", "+VS"] }] },
-    { cable: "PWR", drops: [{ part: "SIR", lands: ["PWR"] }] },
+    { cable: "PWR", drops: [{ part: "SIR", lands: ["L1", "L2", "EG"] }] },
   ],
   jumpers: [{ a: { part: "SIR", terminal: "N" }, b: { part: "SIR", terminal: "GND" } }],
   // The siren cable starts in the head-end rack: labelled by rack and port, as Schneider labels panel cables.
@@ -74,8 +87,8 @@ export const SIREN_V4: TypicalSpec = {
     heading: "Notes:",
     paragraphs: [
       "1. Sirens shall be mounted 18\" below finished ceiling, or 7'-0\" AFF to center of device, unless otherwise noted.",
-      "2. UTI1: enable the AUX contact for the tone trigger event only (override, page and night ring disabled), Event-Driven, No Delay.",
-      "3. Siren power: 120 VAC, 0.36 A with the tone on, by Electrical Contractor. The AUX contact switches only the siren's 24 V input board.",
+      "2. UTI1: set the tone trigger to Tone Follow Contact (feature code 21). Enable the AUX contact for the tone trigger event only (override, page and night ring disabled), Event-Driven, No Delay.",
+      "3. Siren power: 120 VAC, 0.36 A with the tone on, by Electrical Contractor, in its own raceway. Butt-splice the circuit to the two black leads and earth ground to the green/yellow lead; tie-wrap them apart from the signal leads. The AUX contact switches only the siren's 24 V input board.",
       "4. Jumper N to GND on the siren's input board. One siren per UTI1 AUX contact.",
     ],
   },

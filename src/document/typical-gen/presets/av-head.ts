@@ -5,13 +5,9 @@ import { AMP_HOME, AV_LEGEND, BACK_CAN, NEXT, backBox, ceilingSpeaker, speakerLi
  * V9 volume control on a 70 V line (Bogen AT35A, wired as Bogen's Speaker
  * Line Attenuator drawing: the 70V RED lead on the line, COM BLACK on the
  * common, GREEN out to the speakers' taps, spliced in the box) and V10 the
- * paging head-end in its rack: the MVP130BG SIP interface's FXS/FXO modular
- * cord onto the TPU60B's TEL screws (Bogen's "Typical Amplifier Wiring from
- * MVP130BG"), the TPU's 70 V out to the zone, and the UTI1 as the alert
- * relay: an alert contact on its tone trigger (TN, C), its AUX contact out to
- * the siren (V4). Bogen's "UTI1 to MVP130BG" drawing runs the other way (the
- * UTI1's PAGE ONLY output into the MVP130BG, analog paging out to IP), so it
- * is not the path from a SIP phone system to an amplifier.
+ * paging head-end: Bogen's MVP130BG pair on an always-on pass-through link,
+ * the UTI1's PAGE ONLY feeding the source end and the far end feeding the
+ * TPU60B (av-head-end.ts).
  */
 
 const ATTEN: PartSpec = {
