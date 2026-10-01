@@ -1,0 +1,74 @@
+/**
+ * Rayon's dock is as wide as its groups. When the canvas between the panels is
+ * narrower than that (a small window, or a wide left panel such as Libraries),
+ * each group folds to its lead face plus caret menu, the same fold `.is-narrow`
+ * gives the 768–1023 frame. This measures the real space rather than the window,
+ * so the dock never runs past its own edge.
+ *
+ * It measures only when the dock or one of its groups changes size, or a paint
+ * hands it a new dock. It used to measure after every DOM change anywhere in
+ * the page, which forced a layout on each frame of a 500-Device drag (critique
+ * 5, finding 3).
+ */
+import { placeFlyouts } from "./flyouts.ts";
+
+let queued = false;
+let watched: HTMLElement | null = null;
+let sizes: ResizeObserver | null = null;
+
+function fitDock(): void {
+  queued = false;
+  const dock = document.querySelector<HTMLElement>("[data-dock]");
+  if (!dock) {
+    return;
+  }
+  dock.classList.remove("is-fold");
+  if (dock.scrollWidth > dock.clientWidth + 1) {
+    dock.classList.add("is-fold");
+  }
+  // Folding moves the carets, so an open group menu is placed again after it.
+  placeFlyouts(dock);
+}
+
+function queueFit(): void {
+  if (!queued) {
+    queued = true;
+    requestAnimationFrame(fitDock);
+  }
+}
+
+/** Watch the dock on the page now: its box and each group's. */
+function watchDock(): void {
+  const dock = document.querySelector<HTMLElement>("[data-dock]");
+  if (dock === watched) {
+    return;
+  }
+  watched = dock;
+  sizes?.disconnect();
+  if (!dock) {
+    return;
+  }
+  if (typeof ResizeObserver === "function") {
+    sizes = new ResizeObserver(queueFit);
+    sizes.observe(dock);
+    for (const group of dock.children) sizes.observe(group);
+  }
+  queueFit();
+}
+
+export function installDockFit(): void {
+  // A full paint replaces the dock, and a patch may swap a group: both show up
+  // as child-list changes on the dock or above it, never as a Device moving.
+  new MutationObserver((records) => {
+    if (records.some((record) => record.target === watched || !watched?.isConnected || (record.target instanceof Element && record.target.contains(watched)))) {
+      watchDock();
+      if (watched && records.some((record) => record.target === watched)) {
+        for (const group of watched.children) sizes?.observe(group);
+        queueFit();
+      }
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+  window.addEventListener("resize", queueFit);
+  watchDock();
+  queueFit();
+}

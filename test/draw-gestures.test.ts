@@ -18,6 +18,7 @@ import {
   beginDragOut,
   cancelDragOut,
   commitDragOut,
+  commitTypedSpan,
   currentDragOut,
   ensureDrawSession,
   resetDrawSession,
@@ -70,13 +71,39 @@ describe("the drag-out gesture", () => {
     expect(commit).toEqual({ type: "drawLine", a: { xIn: 2, yIn: 2 }, b: end, stroke: defaultStroke() });
   });
 
-  it("says nothing at all when the gesture is too short, and stays armed", () => {
+  it("keeps a click as the first point and stays armed, saying nothing", () => {
     const session = armed("line");
     beginDragOut({ pointerId: 1, point: { xIn: 2, yIn: 2 } });
     const end = dragTo(1, LINE_GATE_PX - 1);
     const commit = commitDragOut({ pointerId: 1, point: end, zoom: 1 });
     expect(commit).toBeNull();
     expect(session.tool).toBe("line");
+    expect(session.points).toEqual([{ xIn: 2, yIn: 2 }]);
+  });
+
+  it("draws a Line by click, click, as Rayon does", () => {
+    armed("line");
+    beginDragOut({ pointerId: 1, point: { xIn: 2, yIn: 2 } });
+    expect(commitDragOut({ pointerId: 1, point: { xIn: 2, yIn: 2 }, zoom: 1 })).toBeNull();
+    beginDragOut({ pointerId: 2, point: { xIn: 5, yIn: 2 } });
+    const commit = commitDragOut({ pointerId: 2, point: { xIn: 5, yIn: 2 }, zoom: 1 });
+    expect(commit).toMatchObject({ type: "drawLine", a: { xIn: 2, yIn: 2 }, b: { xIn: 5, yIn: 2 } });
+  });
+
+  it("finishes a waiting Line from a typed distance", () => {
+    armed("line");
+    beginDragOut({ pointerId: 1, point: { xIn: 2, yIn: 2 } });
+    commitDragOut({ pointerId: 1, point: { xIn: 2, yIn: 2 }, zoom: 1 });
+    const commit = commitTypedSpan(3, 0);
+    expect(commit).toMatchObject({ type: "drawLine", a: { xIn: 2, yIn: 2 } });
+    expect(commit && "b" in commit ? commit.b.xIn : 0).toBeCloseTo(5, 6);
+  });
+
+  it("throws the waiting point away on cancel", () => {
+    const session = armed("line");
+    beginDragOut({ pointerId: 1, point: { xIn: 2, yIn: 2 } });
+    commitDragOut({ pointerId: 1, point: { xIn: 2, yIn: 2 }, zoom: 1 });
+    expect(cancelDragOut()).toBe(true);
     expect(session.points).toEqual([]);
   });
 
@@ -170,7 +197,7 @@ describe("angles and nudges", () => {
     expect(softSnapAngleDeg(-1)).toBe(0);
   });
 
-  it("measures a rotate drag from the centre of the box", () => {
+  it("measures a rotate drag from the center of the box", () => {
     expect(rotationDeg({ xIn: 2, yIn: 2 }, { xIn: 4, yIn: 2 })).toBeCloseTo(0, 6);
     expect(rotationDeg({ xIn: 2, yIn: 2 }, { xIn: 2, yIn: 4 })).toBeCloseTo(90, 6);
   });

@@ -1,0 +1,246 @@
+import { placeTags, type PaperTag } from "../sheet/device-tags.ts";
+import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "./underlay-display.ts";
+import { roundedBoxPath } from "./print-shapes.ts";
+import { DEFAULT_TAG_PT, MIN_TAG_PT, findBlock, placedDevicesOnSheet, type Device, type Stencil } from "./device.ts";
+import { isLayerHidden } from "./layers.ts";
+import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import type { PdfPageBuilder } from "./pdf-write.ts";
+import { figureOperators } from "./print-figures.ts";
+import { geometryForSnap, type SnapSegment } from "./snap.ts";
+import { TAG_FONT, tagCharSpacingPt, tagWidthIn } from "./print-tag-font.ts";
+import { shapePrintPaths } from "./print-shape-geometry.ts";
+import { frameOf } from "./frame-hold.ts";
+import { BUBBLE_STROKE_IN, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleTextOf, type BubbleHost } from "./tag-bubble.ts";
+
+/**
+ * Printed sizes that the screen holds in screen pixels are read at 100%, the
+ * zoom where one paper inch is 96 CSS px. That makes the print a fixed paper
+ * size, whatever zoom he left the desk at.
+ */
+export const PRINT_PX_PER_IN = 96;
+
+/** `.device-label` is 10 px type on a 12 px line, scaled to the tag size. */
+const TAG_LINE_RATIO = 1.2;
+export const TAG_COLOR = "#111111";
+const TAG_HALO = "#ffffff";
+
+/**
+ * The tag's printed size: the Project's tag size, never under 3/32 in (6.75 pt),
+ * the US National CAD Standard floor for plotted text. Tags are annotation, so
+ * the size is the same on every Sheet whatever the plan's scale or the glyph.
+ */
+export function tagSizePt(projectPt: number = DEFAULT_TAG_PT): number {
+  return Math.max(MIN_TAG_PT, Number.isFinite(projectPt) ? projectPt : DEFAULT_TAG_PT);
+}
+
+type TagDocument = BubbleHost & { readonly tagSizePt?: number };
+
+type Placed = Device & { placement: Extract<Device["placement"], { kind: "placed" }> };
+
+export type PrintedTag = {
+  readonly device: Placed;
+  readonly xIn: number;
+  readonly baselineIn: number;
+  readonly sizePt: number;
+  /** The tag's box and leader in paper inches from the Device's center. */
+  readonly box: { left: number; top: number; right: number; bottom: number };
+  readonly leader?: { x1: number; y1: number; x2: number; y2: number };
+};
+
+/** Drawn lines tags keep off, in the Viewport's inches: every visible Shape's segments. */
+export function tagObstacles(sheet: Sheet): SnapSegment[] {
+  const segments = geometryForSnap({ sheet, devices: [] }).segments;
+  // Arrowheads and callout heads are wider than their shaft: a tag keeps off
+  // the whole head, as it keeps off another tag (critique 3, finding 8).
+  for (const shape of sheet.shapes) {
+    if ((shape.geom.kind !== "arrow" && shape.geom.kind !== "callout") || isLayerHidden(sheet.layerStates, shape.layerId)) {
+      continue;
+    }
+    for (const path of shapePrintPaths(shape)) {
+      if (!path.undashed) continue;
+      const pts = [path.start, ...path.segments.map((seg) => seg.to)];
+      for (let i = 0; i < pts.length; i += 1) {
+        const a = pts[i]!;
+        const b = pts[(i + 1) % pts.length]!;
+        segments.push({ a: { xIn: a.xIn, yIn: a.yIn }, b: { xIn: b.xIn, yIn: b.yIn } });
+      }
+    }
+  }
+  return segments;
+}
+
+/**
+ * Where each tag prints: the screen's own side-picking (device-tags.ts), run in
+ * paper inches instead of screen pixels, so neighboring tags stand clear of
+ * each other and of every glyph, as on the desk at 100%.
+ */
+export function printedTags(
+  devices: readonly Placed[],
+  originX: number,
+  originY: number,
+  obstacles: readonly SnapSegment[] = [],
+  projectPt: number = DEFAULT_TAG_PT,
+  /** The Viewport's clear box in the same paper inches: a tag stays inside it. */
+  bounds?: { left: number; top: number; right: number; bottom: number },
+  /** Split bubbles of this diameter instead of name tags (tag-bubble.ts). */
+  bubbleIn?: number,
+): PrintedTag[] {
+  const sizePt = tagSizePt(projectPt);
+  const items = devices.map((device) => {
+    const p = device.placement;
+    const cx = originX + p.xIn;
+    const cy = originY + p.yIn;
+    const w = bubbleIn ?? tagWidthIn(device.name, sizePt);
+    const h = bubbleIn ?? (sizePt / 72) * TAG_LINE_RATIO;
+    const glyph = { left: cx - p.widthIn / 2, top: cy - p.heightIn / 2, right: cx + p.widthIn / 2, bottom: cy + p.heightIn / 2 };
+    return { device, cx, cy, sizePt, w, h, glyph };
+  });
+  items.sort((a, b) => a.glyph.top - b.glyph.top || a.glyph.left - b.glyph.left);
+  // The screen's 1-2 px gaps are in screen px; at 100% they are 1/96 in each,
+  // which placeTags adds in its own units, so scale in and out of px.
+  const px = PRINT_PX_PER_IN;
+  const places = placeTags(
+    items.map((item) => ({
+      glyph: { left: item.glyph.left * px, top: item.glyph.top * px, right: item.glyph.right * px, bottom: item.glyph.bottom * px },
+      w: item.w * px,
+      h: item.h * px,
+    })),
+    obstacles.map((seg) => ({
+      a: { x: (originX + seg.a.xIn) * px, y: (originY + seg.a.yIn) * px },
+      b: { x: (originX + seg.b.xIn) * px, y: (originY + seg.b.yIn) * px },
+    })),
+    // The 2 px halo plus half a 1/8 in Wall.
+    3 + 0.0625 * px,
+    bounds ? { left: bounds.left * px, top: bounds.top * px, right: bounds.right * px, bottom: bounds.bottom * px } : undefined,
+  );
+  return items.map((item, index) => {
+    const place = places[index] ?? { dx: -item.w * px / 2, dy: (item.glyph.bottom - item.cy) * px + 1 };
+    const sizeIn = item.sizePt / 72;
+    const top = item.cy + place.dy / px;
+    const left = place.dx / px;
+    const leader = "leader" in place && place.leader
+      ? { x1: place.leader.x1 / px, y1: place.leader.y1 / px, x2: place.leader.x2 / px, y2: place.leader.y2 / px }
+      : undefined;
+    return {
+      device: item.device,
+      xIn: item.cx + left,
+      baselineIn: top + (item.h - sizeIn) / 2 + sizeIn * 0.8,
+      sizePt: item.sizePt,
+      box: { left, top: place.dy / px, right: left + item.w, bottom: place.dy / px + item.h },
+      ...(leader ? { leader } : {}),
+    };
+  });
+}
+
+/** The frame's clear box a tag must print inside, offset like the tags. */
+function tagBounds(sheet: Sheet, originX: number, originY: number): { left: number; top: number; right: number; bottom: number } {
+  const clip = frameOf(sheet);
+  return { left: originX + clip.x, top: originY + clip.y, right: originX + clip.x + clip.w, bottom: originY + clip.y + clip.h };
+}
+
+const tagCache = new WeakMap<Sheet, { devices: readonly Device[]; pt: number; key: unknown[]; tags: Map<string, PaperTag> }>();
+
+/** The shared diameter of this Sheet's bubbles, or undefined for plain name tags. */
+export function sheetBubbleIn(document: TagDocument, devices: readonly Device[]): number | undefined {
+  if (!bubblesOn(document)) return undefined;
+  return bubbleDiameterIn(devices.map((device) => bubbleTextOf(document, device)), tagSizePt(document.tagSizePt));
+}
+
+/**
+ * The desk's tag layout: the same paper-inch answer the PDF prints, keyed by
+ * Device id. Worked out once per change to the Sheet or the Devices, never per
+ * zoom or selection, so a tag never jumps sides while he works.
+ */
+export function paperTagsFor(document: TagDocument, sheet: Sheet): ReadonlyMap<string, PaperTag> {
+  const pt = tagSizePt(document.tagSizePt);
+  const cached = tagCache.get(sheet);
+  const key = [document.typicals, document.cableTypes, document.tagStyle];
+  if (cached && cached.devices === document.devices && cached.pt === pt && cached.key.every((item, index) => item === key[index])) {
+    return cached.tags;
+  }
+  const devices = placedDevicesOnSheet(document.devices, sheet.id).filter(
+    (device): device is Placed => device.placement.kind === "placed" && !isLayerHidden(sheet.layerStates, device.layerId),
+  );
+  const bubbleIn = sheetBubbleIn(document, devices);
+  const tags = new Map<string, PaperTag>();
+  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn)) {
+    tags.set(tag.device.id, { box: tag.box, sizePt: tag.sizePt, ...(bubbleIn ? { bubbleIn } : {}), ...(tag.leader ? { leader: tag.leader } : {}) });
+  }
+  tagCache.set(sheet, { devices: document.devices, pt, key, tags });
+  return tags;
+}
+
+/** Every placed Device on a visible layer: its Block figure, then its tag. */
+export function drawDevices(page: PdfPageBuilder, document: TagDocument & { stencil: Stencil }, sheet: Sheet): void {
+  const view = viewportBoxInches(sheet);
+  const devices = placedDevicesOnSheet(document.devices, sheet.id).filter(
+    (device): device is Placed => device.placement.kind === "placed" && !isLayerHidden(sheet.layerStates, device.layerId),
+  );
+  if (planNeedsCasing(sheet)) {
+    // `.device-layer.is-cased`: a white plate under each glyph over a Color Underlay.
+    page.fillRgb("#ffffff");
+    for (const device of devices) {
+      const p = device.placement;
+      const pad = DEVICE_PLATE_PAD_IN;
+      const box = { x: view.x + p.xIn - p.widthIn / 2 - pad, y: view.y + p.yIn - p.heightIn / 2 - pad, w: p.widthIn + pad * 2, h: p.heightIn + pad * 2 };
+      roundedBoxPath(page, box, Math.min(box.w, box.h) * 0.22, "f");
+    }
+  }
+  for (const device of devices) {
+    const block = findBlock(document.stencil, device.blockId);
+    const p = device.placement;
+    if (block) {
+      page.raw(figureOperators(block.figure, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn));
+    }
+  }
+  const bubbleIn = sheetBubbleIn(document, devices);
+  const tags = printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn);
+  if (bubbleIn) {
+    for (const tag of tags) drawBubble(page, document, tag, bubbleIn, view.y);
+    return;
+  }
+  for (const tag of tags) {
+    page.haloTextIn({
+      xIn: tag.xIn,
+      yIn: tag.baselineIn,
+      text: tag.device.name,
+      sizePt: tag.sizePt,
+      color: TAG_COLOR,
+      halo: TAG_HALO,
+      font: TAG_FONT,
+      charSpacingPt: tagCharSpacingPt(tag.device.name, tag.sizePt),
+    });
+  }
+}
+
+/**
+ * One split bubble on paper: a white disc (it keeps the words legible on a
+ * dark aerial, as the halo does for a plain tag), the ring, the cross line,
+ * the half line, then the three words centered in their parts.
+ */
+function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag, diameterIn: number, originY: number): void {
+  const r = diameterIn / 2;
+  const cx = tag.xIn + r;
+  const centerY = originY + tag.device.placement.yIn + tag.box.top + r;
+  const text = bubbleTextOf(document, tag.device);
+  const layout = bubbleLayout(diameterIn, tag.sizePt);
+  page.fillRgb(TAG_HALO).strokeRgb(TAG_COLOR).lineWidthIn(BUBBLE_STROKE_IN).circleIn(cx, centerY, r - BUBBLE_STROKE_IN / 2, "b");
+  page.lineIn(cx - r + BUBBLE_STROKE_IN / 2, centerY, cx + r - BUBBLE_STROKE_IN / 2, centerY);
+  page.lineIn(cx, centerY, cx, centerY + r - BUBBLE_STROKE_IN / 2);
+  const word = (value: string, at: { dx: number; dy: number; sizePt: number }): void => {
+    if (!value) return;
+    page.haloTextIn({
+      xIn: cx + at.dx - tagWidthIn(value, at.sizePt) / 2,
+      yIn: centerY + at.dy + (at.sizePt / 72) * 0.36,
+      text: value,
+      sizePt: at.sizePt,
+      color: TAG_COLOR,
+      halo: TAG_HALO,
+      font: TAG_FONT,
+      charSpacingPt: tagCharSpacingPt(value, at.sizePt),
+    });
+  };
+  word(text.name, layout.name);
+  word(text.cable, layout.cable);
+  word(text.typical, layout.typical);
+}

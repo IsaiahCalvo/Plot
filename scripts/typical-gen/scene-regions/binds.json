@@ -1,0 +1,2096 @@
+{
+ "rc-n1": [
+  {
+   "to": "title",
+   "lines": [
+    [
+     "Camera Type N1 Detail",
+     2.8171,
+     0.1738
+    ]
+   ]
+  },
+  {
+   "to": "key:CAM",
+   "lines": [
+    [
+     "Axis, Fixed Camera, P3265-LV",
+     1.4135,
+     2.1721
+    ]
+   ]
+  },
+  {
+   "to": "key:MK",
+   "lines": [
+    [
+     "Axis, Recessed Mount Kit, TP3202",
+     1.4135,
+     2.3087
+    ]
+   ]
+  },
+  {
+   "to": "note:0",
+   "lines": [
+    [
+     "Reference to SEC-N series drawings for mounting type.",
+     0.5228,
+     2.8771
+    ]
+   ]
+  },
+  {
+   "to": "label:CAM",
+   "lines": [
+    [
+     "IP Camera",
+     3.5581,
+     10.0488
+    ]
+   ]
+  },
+  {
+   "to": "label:TO",
+   "lines": [
+    [
+     "Telecom Outlet",
+     3.3225,
+     6.3897
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:label",
+   "lines": [
+    [
+     "C-yy-zz",
+     3.7781,
+     4.5144
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:home",
+   "lines": [
+    [
+     "To PoE Switch",
+     3.7851,
+     3.9797
+    ],
+    [
+     "(By Others)",
+     3.8685,
+     3.9797
+    ]
+   ]
+  },
+  {
+   "to": "cable:PC:tickText",
+   "lines": [
+    [
+     "CAT6 Patch Cord",
+     3.0714,
+     8.5768
+    ]
+   ]
+  }
+ ],
+ "rc-n2": [
+  {
+   "to": "title",
+   "lines": [
+    [
+     "Camera Type N2 Detail",
+     2.9358,
+     0.1738
+    ]
+   ]
+  },
+  {
+   "to": "key:CAM",
+   "lines": [
+    [
+     "Axis, Fixed Camera, P3265-LV",
+     5.3875,
+     2.6481
+    ]
+   ]
+  },
+  {
+   "to": "note:0",
+   "lines": [
+    [
+     "Reference to SEC-N series drawings for mounting type.",
+     5.2868,
+     3.1742
+    ]
+   ]
+  },
+  {
+   "to": "label:CAM",
+   "lines": [
+    [
+     "IP Camera",
+     2.9489,
+     10.0488
+    ]
+   ]
+  },
+  {
+   "to": "label:S1",
+   "lines": [
+    [
+     "Telecom Outlet",
+     2.7128,
+     6.3897
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:label",
+   "lines": [
+    [
+     "C-yy-zz",
+     3.1689,
+     4.5144
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:home",
+   "lines": [
+    [
+     "To PoE Switch",
+     3.1758,
+     3.9797
+    ],
+    [
+     "(By Others)",
+     3.2592,
+     3.9797
+    ]
+   ]
+  },
+  {
+   "to": "cable:C1:tickText",
+   "lines": [
+    [
+     "CAT6 Patch Cord",
+     2.4622,
+     8.5768
+    ]
+   ]
+  }
+ ],
+ "rc-n3": [
+  {
+   "to": "title",
+   "lines": [
+    [
+     "Camera Type N3 Detail",
+     1.4421,
+     0.1738
+    ]
+   ]
+  },
+  {
+   "to": "key:CAM",
+   "lines": [
+    [
+     "Axis, Fixed Camera, P3265-LV",
+     0.9758,
+     2.4135
+    ]
+   ]
+  },
+  {
+   "to": "note:0",
+   "lines": [
+    [
+     "Coordinate the mounting elevation with GC.",
+     0.8754,
+     2.9397
+    ]
+   ]
+  },
+  {
+   "to": "label:CAM",
+   "lines": [
+    [
+     "IP Camera",
+     1.9954,
+     10.0488
+    ]
+   ]
+  },
+  {
+   "to": "label:S1",
+   "lines": [
+    [
+     "Telecom Outlet",
+     1.7597,
+     6.3897
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:label",
+   "lines": [
+    [
+     "C-yy-zz",
+     2.2154,
+     4.5144
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:home",
+   "lines": [
+    [
+     "To PoE Switch",
+     2.2225,
+     3.9797
+    ],
+    [
+     "(By Others)",
+     2.3058,
+     3.9797
+    ]
+   ]
+  },
+  {
+   "to": "cable:C1:tickText",
+   "lines": [
+    [
+     "CAT6 Patch Cord",
+     1.5092,
+     8.5768
+    ]
+   ]
+  }
+ ],
+ "rc-p1": [
+  {
+   "to": "title",
+   "lines": [
+    [
+     "Camera Type P1 Detail",
+     2.0806,
+     0.1738
+    ]
+   ]
+  },
+  {
+   "to": "key:CAM",
+   "lines": [
+    [
+     "Axis, 180 degree Camera, P3807-PVE",
+     0.6415,
+     2.1721
+    ]
+   ]
+  },
+  {
+   "to": "key:MK1",
+   "lines": [
+    [
+     "Axis, Recessed Mount Kit, TQ3201-E",
+     0.6415,
+     2.3087
+    ]
+   ]
+  },
+  {
+   "to": "note:0",
+   "lines": [
+    [
+     "Reference to SEC-N series drawings for mounting type.",
+     -0.2492,
+     2.8771
+    ]
+   ]
+  },
+  {
+   "to": "label:CAM",
+   "lines": [
+    [
+     "IP Camera",
+     1.8908,
+     10.0488
+    ]
+   ]
+  },
+  {
+   "to": "label:S1",
+   "lines": [
+    [
+     "Telecom Outlet",
+     1.6549,
+     6.3897
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:label",
+   "lines": [
+    [
+     "C-yy-zz",
+     2.1108,
+     4.5144
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:home",
+   "lines": [
+    [
+     "To PoE Switch",
+     2.1175,
+     3.9797
+    ],
+    [
+     "(By Others)",
+     2.2008,
+     3.9797
+    ]
+   ]
+  },
+  {
+   "to": "cable:C1:tickText",
+   "lines": [
+    [
+     "CAT6 Patch Cord",
+     1.4042,
+     8.5768
+    ]
+   ]
+  }
+ ],
+ "rc-p2": [
+  {
+   "to": "title",
+   "lines": [
+    [
+     "Camera Type P2 Detail",
+     2.2585,
+     0.1738
+    ]
+   ]
+  },
+  {
+   "to": "key:CAM",
+   "lines": [
+    [
+     "Axis, 180 degree Camera, P3807-PVE",
+     3.9138,
+     2.6481
+    ]
+   ]
+  },
+  {
+   "to": "note:0",
+   "lines": [
+    [
+     "Reference to SEC-N series drawings for mounting type.",
+     3.7731,
+     3.1742
+    ]
+   ]
+  },
+  {
+   "to": "label:CAM",
+   "lines": [
+    [
+     "IP Camera",
+     2.1468,
+     10.0488
+    ]
+   ]
+  },
+  {
+   "to": "label:S1",
+   "lines": [
+    [
+     "Telecom Outlet",
+     1.9111,
+     6.3897
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:label",
+   "lines": [
+    [
+     "C-yy-zz",
+     2.3668,
+     4.5144
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:home",
+   "lines": [
+    [
+     "To PoE Switch",
+     2.3738,
+     3.9797
+    ],
+    [
+     "(By Others)",
+     2.4571,
+     3.9797
+    ]
+   ]
+  },
+  {
+   "to": "cable:C1:tickText",
+   "lines": [
+    [
+     "CAT6 Patch Cord",
+     1.6601,
+     8.5768
+    ]
+   ]
+  }
+ ],
+ "rc-p3": [
+  {
+   "to": "title",
+   "lines": [
+    [
+     "Camera Type P3 Detail",
+     1.8768,
+     0.1738
+    ]
+   ]
+  },
+  {
+   "to": "key:CAM",
+   "lines": [
+    [
+     "Axis, Fixed Camera, P3807-PVE",
+     3.2042,
+     2.1244
+    ]
+   ]
+  },
+  {
+   "to": "key:MK1",
+   "lines": [
+    [
+     "Axis, Pendant Kit, TQ3101-E",
+     3.2042,
+     2.2575
+    ]
+   ]
+  },
+  {
+   "to": "key:MK2",
+   "lines": [
+    [
+     "Axis, Wall Mount Kit, TQ5001-E",
+     3.2042,
+     2.3901
+    ]
+   ]
+  },
+  {
+   "to": "key:JB",
+   "lines": [
+    [
+     "Junction Box (See Note 2)",
+     3.2042,
+     2.5231
+    ]
+   ]
+  },
+  {
+   "to": "note:0",
+   "lines": [
+    [
+     "1. Coordinate the wall cutout and penetration with other",
+     3.0478,
+     2.9008
+    ],
+    [
+     "vendors.",
+     3.0478,
+     2.9842
+    ]
+   ]
+  },
+  {
+   "to": "note:1",
+   "lines": [
+    [
+     "2. Install Junction box to the nearest accessible location.",
+     3.0478,
+     3.1508
+    ]
+   ]
+  },
+  {
+   "to": "label:CAM",
+   "lines": [
+    [
+     "IP Camera",
+     2.3642,
+     10.0488
+    ]
+   ]
+  },
+  {
+   "to": "label:S1",
+   "lines": [
+    [
+     "Telecom Outlet",
+     2.1285,
+     6.3897
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:label",
+   "lines": [
+    [
+     "C-yy-zz",
+     2.5842,
+     4.5144
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:home",
+   "lines": [
+    [
+     "To Ditek Surge",
+     2.5911,
+     3.9797
+    ],
+    [
+     "Protector in IT Room",
+     2.6744,
+     3.9797
+    ]
+   ]
+  },
+  {
+   "to": "cable:C1:tickText",
+   "lines": [
+    [
+     "CAT6 Patch Cord",
+     1.8775,
+     8.5768
+    ]
+   ]
+  }
+ ],
+ "rc-p4": [
+  {
+   "to": "title",
+   "lines": [
+    [
+     "Camera Type P4 Detail",
+     1.4704,
+     0.1738
+    ]
+   ]
+  },
+  {
+   "to": "key:CAM",
+   "lines": [
+    [
+     "Axis, 180 degree Camera, P3807-PVE",
+     1.6181,
+     2.1408
+    ]
+   ]
+  },
+  {
+   "to": "key:MK1",
+   "lines": [
+    [
+     "Axis, Recessed Mount Kit, TQ3201-E",
+     1.6181,
+     2.2778
+    ]
+   ]
+  },
+  {
+   "to": "key:JB",
+   "lines": [
+    [
+     "Junction Box (See Note 2)",
+     1.6254,
+     2.4214
+    ]
+   ]
+  },
+  {
+   "to": "note:0",
+   "lines": [
+    [
+     "1. Coordinate the ceiling cutout and mounting installation with",
+     1.4774,
+     2.9008
+    ],
+    [
+     "other vendors.",
+     1.4774,
+     2.9842
+    ]
+   ]
+  },
+  {
+   "to": "note:1",
+   "lines": [
+    [
+     "2. Install Junction box to the nearest accessible location.",
+     1.4774,
+     3.1508
+    ]
+   ]
+  },
+  {
+   "to": "label:CAM",
+   "lines": [
+    [
+     "IP Camera",
+     2.1261,
+     10.0488
+    ]
+   ]
+  },
+  {
+   "to": "label:S1",
+   "lines": [
+    [
+     "Telecom Outlet",
+     1.89,
+     6.3897
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:label",
+   "lines": [
+    [
+     "C-yy-zz",
+     2.3461,
+     4.5144
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:home",
+   "lines": [
+    [
+     "To Ditek Surge",
+     2.3531,
+     3.9797
+    ],
+    [
+     "Protector in IT Room",
+     2.4364,
+     3.9797
+    ]
+   ]
+  },
+  {
+   "to": "cable:C1:tickText",
+   "lines": [
+    [
+     "CAT6 Patch Cord",
+     1.6394,
+     8.5768
+    ]
+   ]
+  }
+ ],
+ "rc-q1": [
+  {
+   "to": "title",
+   "lines": [
+    [
+     "Camera Type Q1 Detail",
+     1.5631,
+     0.1738
+    ]
+   ]
+  },
+  {
+   "to": "key:CAM",
+   "lines": [
+    [
+     "Axis, Fixed degree Camera, P3265-LVE",
+     1.4758,
+     2.1408
+    ]
+   ]
+  },
+  {
+   "to": "key:MK1",
+   "lines": [
+    [
+     "Axis, Recessed Mount Kit, TP3201",
+     1.4758,
+     2.2778
+    ]
+   ]
+  },
+  {
+   "to": "key:JB",
+   "lines": [
+    [
+     "Junction Box (See Note 2)",
+     1.4835,
+     2.4214
+    ]
+   ]
+  },
+  {
+   "to": "note:0",
+   "lines": [
+    [
+     "1. Coordinate the ceiling cutout and mounting installation with",
+     1.3354,
+     2.9008
+    ],
+    [
+     "other vendors.",
+     1.3354,
+     2.9842
+    ]
+   ]
+  },
+  {
+   "to": "note:1",
+   "lines": [
+    [
+     "2. Install Junction box to the nearest accessible location.",
+     1.3354,
+     3.1508
+    ]
+   ]
+  },
+  {
+   "to": "label:CAM",
+   "lines": [
+    [
+     "IP Camera",
+     1.9838,
+     10.0488
+    ]
+   ]
+  },
+  {
+   "to": "label:S1",
+   "lines": [
+    [
+     "Telecom Outlet",
+     1.7481,
+     6.3897
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:label",
+   "lines": [
+    [
+     "C-yy-zz",
+     2.2037,
+     4.5144
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:home",
+   "lines": [
+    [
+     "To Ditek Surge",
+     2.2108,
+     3.9797
+    ],
+    [
+     "Protector",
+     2.2942,
+     3.9797
+    ]
+   ]
+  },
+  {
+   "to": "cable:C1:tickText",
+   "lines": [
+    [
+     "CAT6 Patch Cord",
+     1.4971,
+     8.5768
+    ]
+   ]
+  }
+ ],
+ "rc-q2": [
+  {
+   "to": "title",
+   "lines": [
+    [
+     "Camera Type Q2 Detail",
+     1.3065,
+     0.1738
+    ]
+   ]
+  },
+  {
+   "to": "key:CAM",
+   "lines": [
+    [
+     "Axis, Fixed Camera, P3265-LVE",
+     1.6115,
+     3.1951
+    ]
+   ]
+  },
+  {
+   "to": "key:S1",
+   "lines": [
+    [
+     "Ditek, Surge Protector, DTK-MRJPOES",
+     1.6115,
+     3.3354
+    ]
+   ]
+  },
+  {
+   "to": "note:0",
+   "lines": [
+    [
+     "1. Install the Surge Suppressor and terminate",
+     2.3758,
+     2.3075
+    ],
+    [
+     "the grounding inside a indoor Junction Box.",
+     2.3758,
+     2.3908
+    ]
+   ]
+  },
+  {
+   "to": "label:CAM",
+   "lines": [
+    [
+     "IP Camera",
+     1.6142,
+     10.0488
+    ]
+   ]
+  },
+  {
+   "to": "label:S1",
+   "lines": [
+    [
+     "Surge Suppressor",
+     1.3618,
+     6.3692
+    ],
+    [
+     "(See note 1)",
+     1.4618,
+     6.3692
+    ]
+   ]
+  },
+  {
+   "to": "term:S1:0",
+   "lines": [
+    [
+     "OUT",
+     1.7251,
+     5.7981
+    ]
+   ]
+  },
+  {
+   "to": "term:S1:1",
+   "lines": [
+    [
+     "IN",
+     1.7715,
+     6.0168
+    ]
+   ]
+  },
+  {
+   "to": "label:S2",
+   "lines": [
+    [
+     "Telecom Outlet",
+     1.3815,
+     8.0621
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:label",
+   "lines": [
+    [
+     "310-Fyy-Czz",
+     1.8192,
+     4.5771
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:home",
+   "lines": [
+    [
+     "To PoE Switch",
+     1.8261,
+     3.9797
+    ],
+    [
+     "(By Others)",
+     1.9094,
+     3.9797
+    ]
+   ]
+  },
+  {
+   "to": "cable:G0:home",
+   "lines": [
+    [
+     "To Ground (Max",
+     2.7085,
+     5.9335
+    ],
+    [
+     "Resistance 25 Ohms)",
+     2.7918,
+     6.0958
+    ]
+   ]
+  },
+  {
+   "to": "cable:G0:tickText",
+   "lines": [
+    [
+     "Ground Wire (Min. 14AWG)",
+     2.3428,
+     5.1387
+    ],
+    [
+     "See note 1",
+     2.3428,
+     5.2221
+    ]
+   ]
+  },
+  {
+   "to": "cable:C1:tickText",
+   "lines": [
+    [
+     "A1",
+     1.5892,
+     6.8642
+    ]
+   ]
+  },
+  {
+   "to": "cable:C2:tickText",
+   "lines": [
+    [
+     "Cat6 Patch Cord",
+     1.1608,
+     8.5768
+    ]
+   ]
+  }
+ ],
+ "rc-o1": [
+  {
+   "to": "title",
+   "lines": [
+    [
+     "Camera Type O1 Detail",
+     1.5572,
+     0.1738
+    ]
+   ]
+  },
+  {
+   "to": "key:CAM",
+   "lines": [
+    [
+     "Axis, Sensor Unit, F2105-RE w/Axis TF1901 Swivel",
+     1.4699,
+     1.9894
+    ],
+    [
+     "Mount",
+     1.4699,
+     2.0728
+    ]
+   ]
+  },
+  {
+   "to": "key:S2",
+   "lines": [
+    [
+     "Axis, Main Unit, F9111",
+     1.4699,
+     2.1868
+    ]
+   ]
+  },
+  {
+   "to": "key:S1",
+   "lines": [
+    [
+     "Comnet, Media Converter, CLF1EOC",
+     1.4699,
+     2.3118
+    ]
+   ]
+  },
+  {
+   "to": "key:PS1",
+   "lines": [
+    [
+     "Axis, 24VDC Power Supply, T8007",
+     1.4699,
+     2.4368
+    ]
+   ]
+  },
+  {
+   "to": "note:0",
+   "lines": [
+    [
+     "1. Coordinate the Camera Main Unit and Media Converter location with the",
+     0.9699,
+     2.7444
+    ],
+    [
+     "elevator vendor.",
+     0.9699,
+     2.8278
+    ]
+   ]
+  },
+  {
+   "to": "note:1",
+   "lines": [
+    [
+     "2. Refer to SKC-135 for camera sensor unit and Swivel mounting detail and",
+     0.9699,
+     2.9944
+    ],
+    [
+     "elevation.",
+     0.9699,
+     3.0778
+    ]
+   ]
+  },
+  {
+   "to": "label:CAM",
+   "lines": [
+    [
+     "Lens",
+     3.4249,
+     10.0488
+    ]
+   ]
+  },
+  {
+   "to": "label:S2",
+   "lines": [
+    [
+     "Main unit",
+     2.0875,
+     10.0488
+    ]
+   ]
+  },
+  {
+   "to": "label:S1",
+   "lines": [
+    [
+     "Ethernet-over-Coax Extender",
+     1.8999,
+     7.4318
+    ]
+   ]
+  },
+  {
+   "to": "label:PS1",
+   "lines": [
+    [
+     "Power",
+     0.7989,
+     10.0488
+    ],
+    [
+     "Supply",
+     0.7939,
+     10.1488
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:home",
+   "lines": [
+    [
+     "To EMR",
+     2.2789,
+     3.9175
+    ]
+   ]
+  },
+  {
+   "to": "cable:C1:tickText",
+   "lines": [
+    [
+     "Network Patch Cord",
+     2.8165,
+     0.6718
+    ]
+   ]
+  },
+  {
+   "to": "cable:SN:tickText",
+   "lines": [
+    [
+     "TU6005 Plenum Cable",
+     3.5292,
+     8.2754
+    ]
+   ]
+  },
+  {
+   "to": "cable:P1:tickText",
+   "lines": [
+    [
+     "Prefabricated Cable",
+     0.4494,
+     8.3381
+    ]
+   ]
+  },
+  {
+   "to": "cable:H1:home",
+   "lines": [
+    [
+     "120V",
+     2.0949,
+     0.4444
+    ],
+    [
+     "(by others)",
+     2.0949,
+     0.5278
+    ]
+   ]
+  }
+ ],
+ "rc-p5": [
+  {
+   "to": "title",
+   "lines": [
+    [
+     "Camera Type P5 Detail",
+     1.5708,
+     0.1738
+    ]
+   ]
+  },
+  {
+   "to": "key:CAM",
+   "lines": [
+    [
+     "Axis, 180 degree Camera, P3827-PVE",
+     2.8661,
+     2.8354
+    ]
+   ]
+  },
+  {
+   "to": "label:CAM",
+   "lines": [
+    [
+     "IP Camera",
+     1.7454,
+     10.0488
+    ]
+   ]
+  },
+  {
+   "to": "label:S1",
+   "lines": [
+    [
+     "Telecom Outlet",
+     1.5097,
+     6.3897
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:label",
+   "lines": [
+    [
+     "C-yy-zz",
+     1.9654,
+     4.5144
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:home",
+   "lines": [
+    [
+     "To PoE Switch",
+     1.9725,
+     3.9797
+    ],
+    [
+     "(By Others)",
+     2.0558,
+     3.9797
+    ]
+   ]
+  },
+  {
+   "to": "cable:C1:tickText",
+   "lines": [
+    [
+     "CAT6 Patch Cord",
+     1.2588,
+     8.5768
+    ]
+   ]
+  }
+ ],
+ "rc-r1": [
+  {
+   "to": "title",
+   "lines": [
+    [
+     "Camera Type R1 Detail",
+     1.3106,
+     0.1738
+    ]
+   ]
+  },
+  {
+   "to": "key:CAM",
+   "lines": [
+    [
+     "Axis, Fixed Camera, P4705-PLVE",
+     1.4694,
+     2.5114
+    ]
+   ]
+  },
+  {
+   "to": "label:CAM",
+   "lines": [
+    [
+     "IP Camera",
+     1.7392,
+     10.0488
+    ]
+   ]
+  },
+  {
+   "to": "label:S1",
+   "lines": [
+    [
+     "Telecom Outlet",
+     1.5032,
+     6.3897
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:label",
+   "lines": [
+    [
+     "C-yy-zz",
+     1.9592,
+     4.5144
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:home",
+   "lines": [
+    [
+     "To PoE Switch",
+     1.9658,
+     3.9797
+    ],
+    [
+     "(By Others)",
+     2.0492,
+     3.9797
+    ]
+   ]
+  },
+  {
+   "to": "cable:C1:tickText",
+   "lines": [
+    [
+     "CAT6 Patch Cord",
+     1.2525,
+     8.5768
+    ]
+   ]
+  }
+ ],
+ "col-n1": [
+  {
+   "to": "title",
+   "lines": [
+    [
+     "Camera Type N1: Interior Fixed Dome Camera",
+     0.2836,
+     0.2761
+    ]
+   ]
+  },
+  {
+   "to": "key:CAM",
+   "lines": [
+    [
+     "Axis, Fixed Dome Network Camera, P3245-V",
+     0.3511,
+     3.7594
+    ]
+   ]
+  },
+  {
+   "to": "note:0",
+   "lines": [
+    [
+     "Refer to camera mounting instructions for additional information",
+     0.2928,
+     1.0061
+    ]
+   ]
+  },
+  {
+   "to": "label:CAM",
+   "lines": [
+    [
+     "Camera",
+     1.6719,
+     9.8711
+    ]
+   ]
+  },
+  {
+   "to": "label:S1",
+   "lines": [
+    [
+     "Data Outlet",
+     1.0661,
+     5.9778
+    ],
+    [
+     "(by others)",
+     1.0853,
+     6.0469
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:label",
+   "lines": [
+    [
+     "C-YY-ZZ",
+     1.8161,
+     5.3936
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:home",
+   "lines": [
+    [
+     "To PoE Network",
+     1.8236,
+     4.7319
+    ],
+    [
+     "Switch",
+     1.9069,
+     4.7319
+    ]
+   ]
+  },
+  {
+   "to": "cable:C1:tickText",
+   "lines": [
+    [
+     "Patch Cable",
+     1.2786,
+     8.6411
+    ],
+    [
+     "(by others)",
+     1.3244,
+     8.7244
+    ]
+   ]
+  }
+ ],
+ "col-n2": [
+  {
+   "to": "title",
+   "lines": [
+    [
+     "Camera Type N2: Interior Fixed Dome Camera",
+     0.3363,
+     0.2761
+    ]
+   ]
+  },
+  {
+   "to": "key:CAM",
+   "lines": [
+    [
+     "Axis, Fixed Dome Network Camera, P3245-V",
+     0.4044,
+     3.7594
+    ]
+   ]
+  },
+  {
+   "to": "note:0",
+   "lines": [
+    [
+     "Refer to camera mounting instructions for additional information",
+     0.2103,
+     0.6128
+    ]
+   ]
+  },
+  {
+   "to": "label:CAM",
+   "lines": [
+    [
+     "Camera",
+     1.7269,
+     9.8711
+    ]
+   ]
+  },
+  {
+   "to": "label:S1",
+   "lines": [
+    [
+     "Data Outlet",
+     1.1211,
+     5.9778
+    ],
+    [
+     "(by others)",
+     1.1403,
+     6.0469
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:label",
+   "lines": [
+    [
+     "C-YY-ZZ",
+     1.8711,
+     5.3936
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:home",
+   "lines": [
+    [
+     "To PoE Network",
+     1.8786,
+     4.7319
+    ],
+    [
+     "Switch",
+     1.9619,
+     4.7319
+    ]
+   ]
+  },
+  {
+   "to": "cable:C1:tickText",
+   "lines": [
+    [
+     "Patch Cable",
+     1.3336,
+     8.6411
+    ],
+    [
+     "(by others)",
+     1.3794,
+     8.7244
+    ]
+   ]
+  }
+ ],
+ "col-n3": [
+  {
+   "to": "title",
+   "lines": [
+    [
+     "Camera Type N3: Exterior Fixed Dome Camera",
+     0.3143,
+     0.2761
+    ]
+   ]
+  },
+  {
+   "to": "key:CAM",
+   "lines": [
+    [
+     "Axis, Fixed Mini Dome Network Camera, P3245-LVE",
+     0.4058,
+     3.7594
+    ]
+   ]
+  },
+  {
+   "to": "key:S2",
+   "lines": [
+    [
+     "Ditek, PoE Surge Protector, DTK-MRJPOE",
+     0.4058,
+     3.9461
+    ]
+   ]
+  },
+  {
+   "to": "note:0",
+   "lines": [
+    [
+     "Refer to camera mounting instructions for additional information",
+     0.3483,
+     0.6128
+    ]
+   ]
+  },
+  {
+   "to": "label:CAM",
+   "lines": [
+    [
+     "Camera",
+     1.7283,
+     9.8711
+    ]
+   ]
+  },
+  {
+   "to": "label:S2",
+   "lines": [
+    [
+     "Surge Protector",
+     0.8675,
+     7.5294
+    ]
+   ]
+  },
+  {
+   "to": "term:S2:0",
+   "lines": [
+    [
+     "OUT",
+     1.8767,
+     7.4244
+    ]
+   ]
+  },
+  {
+   "to": "term:S2:1",
+   "lines": [
+    [
+     "IN",
+     1.8767,
+     7.6861
+    ]
+   ]
+  },
+  {
+   "to": "term:S2:2",
+   "lines": [
+    [
+     "GND",
+     1.6592,
+     7.4378
+    ]
+   ]
+  },
+  {
+   "to": "label:S1",
+   "lines": [
+    [
+     "Data Outlet",
+     1.1225,
+     5.9778
+    ],
+    [
+     "(by others)",
+     1.1417,
+     6.0469
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:label",
+   "lines": [
+    [
+     "C-YY-ZZ",
+     1.8725,
+     5.3936
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:home",
+   "lines": [
+    [
+     "To PoE Network",
+     1.88,
+     4.7319
+    ],
+    [
+     "Switch",
+     1.9633,
+     4.7319
+    ]
+   ]
+  },
+  {
+   "to": "cable:C1:tickText",
+   "lines": [
+    [
+     "Patch Cable (by Others)",
+     1.9908,
+     6.9811
+    ]
+   ]
+  },
+  {
+   "to": "cable:G1:home",
+   "lines": [
+    [
+     "To Ground",
+     1.6558,
+     6.9994
+    ]
+   ]
+  },
+  {
+   "to": "cable:G1:tickText",
+   "lines": [
+    [
+     "Ground Wire",
+     1.1,
+     7.1411
+    ],
+    [
+     "14 AWG Min,",
+     1.0808,
+     7.2244
+    ],
+    [
+     "Max. 25 Ohms",
+     1.0425,
+     7.3078
+    ]
+   ]
+  },
+  {
+   "to": "cable:C2:tickText",
+   "lines": [
+    [
+     "Patch Cable (3' Length",
+     1.0083,
+     8.0178
+    ],
+    [
+     "Minimum, by Others)",
+     1.0683,
+     8.1011
+    ]
+   ]
+  }
+ ],
+ "col-o1": [
+  {
+   "to": "title",
+   "lines": [
+    [
+     "Camera Type O1: Interior Fixed Dome Elevator",
+     0.3039,
+     0.1928
+    ],
+    [
+     "Camera",
+     1.5856,
+     0.3594
+    ]
+   ]
+  },
+  {
+   "to": "key:CAM",
+   "lines": [
+    [
+     "Axis, Elevator Camera, M3075",
+     0.3956,
+     3.7594
+    ]
+   ]
+  },
+  {
+   "to": "key:S1",
+   "lines": [
+    [
+     "Axis, Media Converter Device Unit, T8642",
+     0.3956,
+     3.9461
+    ]
+   ]
+  },
+  {
+   "to": "note:0",
+   "lines": [
+    [
+     "Refer to camera mounting instructions for additional information",
+     0.3372,
+     0.6128
+    ]
+   ]
+  },
+  {
+   "to": "label:CAM",
+   "lines": [
+    [
+     "Camera",
+     1.7172,
+     9.8711
+    ]
+   ]
+  },
+  {
+   "to": "label:S1",
+   "lines": [
+    [
+     "M/C",
+     1.7647,
+     7.7711
+    ]
+   ]
+  },
+  {
+   "to": "term:S1:0",
+   "lines": [
+    [
+     "R",
+     2.0072,
+     6.2136
+    ]
+   ]
+  },
+  {
+   "to": "label:S2",
+   "lines": [
+    [
+     "M/C",
+     1.7647,
+     6.1203
+    ]
+   ]
+  },
+  {
+   "to": "term:S2:0",
+   "lines": [
+    [
+     "T",
+     2.0072,
+     7.8653
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:label",
+   "lines": [
+    [
+     "C-YY-ZZ",
+     1.8614,
+     5.3936
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:home",
+   "lines": [
+    [
+     "To PoE Network",
+     1.8689,
+     4.7319
+    ],
+    [
+     "Switch",
+     1.9522,
+     4.7319
+    ]
+   ]
+  },
+  {
+   "to": "cable:C1:tickText",
+   "lines": [
+    [
+     "RG59/U Coaxial",
+     1.0997,
+     6.9261
+    ],
+    [
+     "Traveling Cable",
+     1.1181,
+     7.0261
+    ],
+    [
+     "(By Others)",
+     1.2756,
+     7.1261
+    ]
+   ]
+  },
+  {
+   "to": "cable:C2:tickText",
+   "lines": [
+    [
+     "Patch Cable",
+     1.3239,
+     8.6411
+    ],
+    [
+     "(by others)",
+     1.3697,
+     8.7244
+    ]
+   ]
+  }
+ ],
+ "col-o2": [
+  {
+   "to": "title",
+   "lines": [
+    [
+     "Camera Type O2: Exterior Fixed Dome Pole Camera",
+     0.2803,
+     0.2761
+    ]
+   ]
+  },
+  {
+   "to": "key:CAM",
+   "lines": [
+    [
+     "Axis, Fixed Mini Dome Network Camera, P3245-LVE",
+     0.5411,
+     2.9778
+    ]
+   ]
+  },
+  {
+   "to": "key:MK1",
+   "lines": [
+    [
+     "Axis, Pendant Kit, TP3103-E",
+     0.5411,
+     3.1636
+    ]
+   ]
+  },
+  {
+   "to": "key:MK2",
+   "lines": [
+    [
+     "Axis, Wall Mount, T91E61",
+     0.5411,
+     3.3178
+    ]
+   ]
+  },
+  {
+   "to": "key:MK3",
+   "lines": [
+    [
+     "Axis, Back Box, TQ1601",
+     0.5411,
+     3.5036
+    ]
+   ]
+  },
+  {
+   "to": "note:0",
+   "lines": [
+    [
+     "Refer to camera mounting instructions for additional information",
+     0.4836,
+     0.6128
+    ]
+   ]
+  },
+  {
+   "to": "label:CAM",
+   "lines": [
+    [
+     "Camera",
+     1.8636,
+     9.8711
+    ]
+   ]
+  },
+  {
+   "to": "label:S2",
+   "lines": [
+    [
+     "Surge Protector",
+     1.0028,
+     7.5294
+    ]
+   ]
+  },
+  {
+   "to": "term:S2:0",
+   "lines": [
+    [
+     "OUT",
+     2.0119,
+     7.4244
+    ]
+   ]
+  },
+  {
+   "to": "term:S2:1",
+   "lines": [
+    [
+     "IN",
+     2.0119,
+     7.6861
+    ]
+   ]
+  },
+  {
+   "to": "term:S2:2",
+   "lines": [
+    [
+     "GND",
+     1.7944,
+     7.4378
+    ]
+   ]
+  },
+  {
+   "to": "label:S1",
+   "lines": [
+    [
+     "Data Outlet",
+     1.2578,
+     5.9778
+    ],
+    [
+     "(by others)",
+     1.2769,
+     6.0469
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:label",
+   "lines": [
+    [
+     "C-YY-ZZ",
+     2.0078,
+     5.3936
+    ]
+   ]
+  },
+  {
+   "to": "cable:A1:home",
+   "lines": [
+    [
+     "To PoE Network",
+     2.0153,
+     4.7319
+    ],
+    [
+     "Switch",
+     2.0986,
+     4.7319
+    ]
+   ]
+  },
+  {
+   "to": "cable:C1:tickText",
+   "lines": [
+    [
+     "Patch Cable (by Others)",
+     2.1261,
+     6.9811
+    ]
+   ]
+  },
+  {
+   "to": "cable:G1:home",
+   "lines": [
+    [
+     "To Ground",
+     1.7911,
+     6.9994
+    ]
+   ]
+  },
+  {
+   "to": "cable:G1:tickText",
+   "lines": [
+    [
+     "Ground Wire",
+     1.2353,
+     7.1411
+    ],
+    [
+     "14 AWG Min,",
+     1.2161,
+     7.2244
+    ],
+    [
+     "Max. 25 Ohms",
+     1.1778,
+     7.3078
+    ]
+   ]
+  },
+  {
+   "to": "cable:C2:tickText",
+   "lines": [
+    [
+     "Patch Cable (3' Length",
+     1.1436,
+     8.0178
+    ],
+    [
+     "Minimum, by Others)",
+     1.2036,
+     8.1011
+    ]
+   ]
+  }
+ ]
+}

@@ -7,21 +7,36 @@
  * built chrome and the accepted visual contract draw the same glyphs.
  */
 
+import { EDIT_SYMBOLS, type EditIconName } from "./icons-edit.ts";
+
 export type IconName =
   | "plot" | "undo" | "redo" | "select" | "lasso" | "line" | "wall" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | "arrow" | "polyline" | "arc"
-  | "square" | "circle" | "polygon" | "cloud" | "pen" | "freehand" | "text" | "callout"
+  | "square" | "circle" | "polygon" | "cloud" | "pen" | "freehand" | "text" | "callout" | "dimension" | "measure"
   | "image" | "block" | "notes" | "marker" | "view" | "eraser" | "trim" | "group" | "ungroup"
   | "layers" | "table" | "magnet" | "eye" | "eyeoff" | "lock" | "unlock" | "print"
   | "search" | "chev" | "chevs" | "plus" | "minus" | "more" | "ruler" | "file" | "sheet"
-  | "save" | "warn" | "trash" | "folder";
+  | "save" | "warn" | "trash" | "folder" | "menu" | "x" | "check" | "enter" | "caret" | "keyboard" | "info" | "grip"
+  | EditIconName
+  | "opening" | "zone" | "divider" | "flip" | "renumber" | "history" | "list" | "typical";
 
 const SYMBOLS: Readonly<Record<IconName, string>> = {
   plot: `<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 15h9V3"/>`,
+  // Lucide history and list, for the History and Markups panels.
+  history: `<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>`,
+  // Lucide clipboard-list, for the Typicals panel: numbered install details.
+  typical: `<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>`,
+  list: `<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>`,
   undo: `<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>`,
   redo: `<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>`,
   select: `<path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/>`,
   lasso: `<path d="M7 22a5 5 0 0 1-2-4"/><path d="M7 16.9c.96.4 1.96.7 3 .9"/><path d="M3.34 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8a7.2 7.2 0 0 1-.33 2"/><circle cx="5" cy="16" r="2"/>`,
   line: `<path d="M4 20 20 4"/>`,
+  // Lucide door-open, square-dashed and flip-horizontal-2, for Rayon's Opening, Zone and swing flip.
+  opening: `<path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h3"/><path d="M13 20h9"/><path d="M10 12v.01"/><path d="M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561Z"/>`,
+  zone: `<path d="M5 3a2 2 0 0 0-2 2"/><path d="M19 3a2 2 0 0 1 2 2"/><path d="M21 19a2 2 0 0 1-2 2"/><path d="M5 21a2 2 0 0 1-2-2"/><path d="M9 3h1"/><path d="M9 21h1"/><path d="M14 3h1"/><path d="M14 21h1"/><path d="M3 9v1"/><path d="M21 9v1"/><path d="M3 14v1"/><path d="M21 14v1"/>`,
+  // Lucide square-split-horizontal, for Rayon's Zone divider: one room, split in two.
+  divider: `<path d="M8 19H5c-1 0-2-1-2-2V7c0-1 1-2 2-2h3"/><path d="M16 5h3c1 0 2 1 2 2v10c0 1-1 2-2 2h-3"/><path d="M12 4v16"/>`,
+  flip: `<path d="m3 7 5 5-5 5V7"/><path d="m21 7-5 5 5 5V7"/><path d="M12 20v2"/><path d="M12 14v2"/><path d="M12 8v2"/><path d="M12 2v2"/>`,
   wall: `<path d="M4 18 16 6"/><path d="M8 20 20 8"/>`,
   offset: `<path d="M4 16 14 6"/><path d="M10 18 20 8"/>`,
   fillet: `<path d="M4 20V10"/><path d="M4 10a6 6 0 0 1 6-6H20"/>`,
@@ -43,6 +58,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   freehand: `<path d="M3 17c3-8 6 4 9-2s4 3 9-4"/>`,
   text: `<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>`,
   callout: `<path d="M4 4h16v11H11l-5 5v-5H4z"/>`,
+  dimension: `<path d="M4 4v6"/><path d="M20 4v6"/><path d="M4 7h16"/><path d="m7 5-3 2 3 2"/><path d="m17 5 3 2-3 2"/><rect x="4" y="14" width="16" height="6" rx="1"/>`,
+  measure: `<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/>`,
   image: `<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.6-4.6L5 21"/>`,
   block: `<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>`,
   notes: `<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5h5"/><path d="M16 13H8"/><path d="M16 17H8"/>`,
@@ -65,6 +82,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   chevs: `<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/>`,
   plus: `<path d="M5 12h14"/><path d="M12 5v14"/>`,
   minus: `<path d="M5 12h14"/>`,
+  // Lucide list-ordered, for Renumber (Visio's Number Shapes).
+  renumber: `<path d="M10 12h11"/><path d="M10 18h11"/><path d="M10 6h11"/><path d="M4 10h2"/><path d="M4 6h1v4"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>`,
   more: `<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>`,
   ruler: `<path d="M3 15 15 3l6 6L9 21z"/><path d="m7 11 2 2"/><path d="m11 7 2 2"/>`,
   file: `<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5h5"/>`,
@@ -73,6 +92,16 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   save: `<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/>`,
   warn: `<path d="M12 3 2 20h20z"/><path d="M12 9v5"/><path d="M12 17h.01"/>`,
   trash: `<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 15h10l1-15"/>`,
+  // Lucide grip-vertical: the handle a row or a terminal is dragged by.
+  grip: `<circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/>`,
+  menu: `<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>`,
+  x: `<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`,
+  check: `<path d="M20 6 9 17l-5-5"/>`,
+  enter: `<path d="M9 10 4 15l5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/>`,
+  caret: `<path d="m7 14 5-5 5 5"/>`,
+  keyboard: `<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 15h6"/>`,
+  info: `<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>`,
+  ...EDIT_SYMBOLS,
 };
 
 /** One `<use>` reference. `size` is only for the handful of off-16px glyphs. */

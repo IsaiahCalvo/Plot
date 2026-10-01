@@ -1,0 +1,647 @@
+import jspreadsheet from "jspreadsheet-ce";
+import "jsuites/dist/jsuites.css";
+import "jspreadsheet-ce/dist/jspreadsheet.css";
+import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
+import { gridViewOf, planGridPaste, type GridEdit, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
+import { installGridKeys, type GridKeyTarget } from "./schedule-grid-keys.ts";
+import { tileWords } from "./stencil.ts";
+import { selectedDeviceIds } from "../document/select.ts";
+import { duplicateCells, invalidCells, orderedRows, scheduleContextItems } from "./schedule-link.ts";
+import { openMenuAt } from "./context-menu-bind.ts";
+import type { Row } from "./context-menu.ts";
+import { headerMenuItems, hiddenColumns, setColumnHidden, showAllColumns } from "./schedule-columns.ts";
+import { toTsv } from "../document/delimited.ts";
+import { isTextEntryTarget } from "../document/history.ts";
+
+/**
+ * The Schedule's editing surface is Jspreadsheet CE (MIT), not a grid of our
+ * own: it brings Excel's keys (arrows, Tab, Enter, F2, type-to-overwrite),
+ * range selection, the fill handle, column resize and sort. Plot keeps the
+ * model: the grid never owns a value. Every change goes out as a Plot action
+ * and comes back as fresh rows, and the grid's own history is switched off so
+ * Ctrl+Z walks Plot's one timeline.
+ *
+ * The grid element outlives Plot's innerHTML repaints: `stashScheduleGrid`
+ * lifts it out before a paint and `mountScheduleGrid` drops it into the new
+ * slot, so the selection and focus survive a commit.
+ */
+
+export type GridHandlers = {
+  readonly onEdits: (kind: OpenScheduleKind, edits: readonly GridEdit[]) => void;
+  readonly onPaste: (kind: OpenScheduleKind, plan: GridPastePlan) => void;
+  readonly onError: (message: string) => void;
+  readonly onUndo: () => void;
+  readonly onRedo: () => void;
+  /** A row was picked in the grid: show its Device on the plan (workflow audit 3). */
+  readonly onRowPick?: (kind: OpenScheduleKind, deviceId: string) => void;
+  /** Show on plan from the row menu, zooming to it. */
+  readonly onShowOnPlan?: (deviceId: string) => void;
+  /** Delete this row's Device, from the row menu. */
+  readonly onDeleteDevice?: (deviceId: string) => void;
+};
+
+type Sort = { readonly col: number; readonly dir: 0 | 1 };
+
+type Live = {
+  kind: OpenScheduleKind;
+  host: HTMLDivElement;
+  sheet: jspreadsheet.WorksheetInstance;
+  sink: HTMLTextAreaElement;
+  view: GridView;
+  /** Device id for each drawn row, after sort. */
+  ids: string[];
+  sort: Sort | null;
+  syncing: boolean;
+  focused: boolean;
+  handlers: GridHandlers;
+  /** The Device picked on the plan, whose row is highlighted. */
+  linked: string | null;
+  /** The last row this grid sent to the plan, so the echo does not scroll. */
+  picked: string | null;
+};
+
+let live: Live | null = null;
+
+
+function sameCells(a: readonly (readonly unknown[])[], b: readonly (readonly string[])[]): boolean {
+  return a.length === b.length && a.every((row, y) => row.length === b[y]?.length && row.every((cell, x) => String(cell ?? "") === b[y]?.[x]));
+}
+
+function typeSource(document: PlotDocument, kind: OpenScheduleKind): jspreadsheet.DropdownSourceItem[] {
+  if (kind === "patching") {
+    return [];
+  }
+  const category = kind === "camera" ? "cameras" : "doors";
+  return document.stencil.blocks
+    .filter((block) => block.categoryId === category)
+    .map((block) => ({ id: block.name, name: `${tileWords(document, block).name} (${block.name})` }));
+}
+
+/** The Typical column picks from the Project's current codes, so a new Typical is offered at once. */
+function typicalPicks(view: GridView): jspreadsheet.DropdownSourceItem[] {
+  return (view.typicalSource ?? []).map((code) => ({ id: code, name: code || "Blank" }));
+}
+
+function sync(state: Live, view: GridView): void {
+  state.view = view;
+  const at = view.columns.findIndex((column) => column.key === "typical");
+  const options = state.sheet.options as { columns?: { source?: unknown }[] };
+  const column = at >= 0 ? options.columns?.[at] : undefined;
+  if (column) column.source = typicalPicks(view);
+  const next = orderedRows(view, state.sort);
+  state.ids = next.ids;
+  if (sameCells(state.sheet.getData(), next.cells)) {
+    markRows(state);
+    return;
+  }
+  const selection = state.sheet.getSelection();
+  state.syncing = true;
+  try {
+    state.sheet.setData(next.cells);
+    if (selection && next.cells.length > 0) {
+      const last = next.cells.length - 1;
+      const [x1, y1, x2, y2] = selection;
+      state.sheet.updateSelectionFromCoords(x1, Math.min(y1, last), x2, Math.min(y2, last));
+    }
+  } finally {
+    state.syncing = false;
+  }
+  markRows(state);
+}
+
+/**
+ * The row of the Device picked on the plan wears the accent wash, and an IP
+ * or switch port used twice is marked (workflow audit 3 and 5). Classes only:
+ * the grid's own selection is left alone, so the two never chase each other.
+ */
+function markRows(state: Live): void {
+  const body = state.host.querySelector("tbody");
+  if (!body) return;
+  const rows = [...body.children] as HTMLElement[];
+  rows.forEach((row, y) => {
+    row.classList.toggle("is-linked", state.ids[y] === state.linked && state.linked !== null);
+    // A row keeps its number through a sort, as Excel's filter keeps row
+    // numbers: the number is the Device's place in the Schedule, not the line.
+    const index = row.firstElementChild;
+    const own = state.view.ids.indexOf(state.ids[y] ?? "") + 1;
+    if (index instanceof HTMLElement && own > 0 && index.textContent !== String(own)) {
+      index.textContent = String(own);
+    }
+  });
+  body.querySelectorAll("td.is-dup, td.is-bad, td.is-auto").forEach((cell) => {
+    cell.classList.remove("is-dup", "is-bad", "is-auto");
+    cell.removeAttribute("title");
+  });
+  const keys = state.view.columns.map((column) => column.key);
+  // A Location the plan gives (a Zone, a room label) reads muted, so it is
+  // not mistaken for one he typed; typing over it sets it.
+  const at = keys.indexOf("location");
+  if (at >= 0 && state.view.autoLocation) {
+    rows.forEach((row, y) => {
+      if (!state.view.autoLocation?.has(state.ids[y] ?? "")) return;
+      const cell = row.querySelector(`td[data-x="${at}"]`);
+      cell?.classList.add("is-auto");
+      cell?.setAttribute("title", "The room on the plan. Type to set your own.");
+    });
+  }
+  // A Cable or Typical he set by hand, not the default, wears the "on" tint (typicals decision 4).
+  for (const key of ["cable", "typical"] as const) {
+    const x = keys.indexOf(key);
+    if (x < 0 || !state.view.overridden) continue;
+    rows.forEach((row, y) => {
+      const cell = row.querySelector(`td[data-x="${x}"]`);
+      const on = state.view.overridden?.has(`${state.ids[y] ?? ""}:${key}`) ?? false;
+      cell?.classList.toggle("is-override", on);
+      if (on) cell?.setAttribute("title", "Set by hand, not the default");
+    });
+  }
+  const data = state.sheet.getData().map((row) => row.map((value) => String(value ?? "")));
+  for (const [y, x] of duplicateCells(keys, data)) {
+    const cell = rows[y]?.querySelector(`td[data-x="${x}"]`);
+    cell?.classList.add("is-dup");
+    cell?.setAttribute("title", "Used by another row");
+  }
+  for (const [y, x, problem] of invalidCells(keys, data)) {
+    const cell = rows[y]?.querySelector(`td[data-x="${x}"]`);
+    cell?.classList.add("is-bad");
+    cell?.setAttribute("title", problem);
+  }
+}
+
+function link(state: Live, deviceId: string | null): void {
+  const changed = state.linked !== deviceId;
+  state.linked = deviceId;
+  markRows(state);
+  if (!changed || !deviceId || deviceId === state.picked) {
+    return;
+  }
+  state.picked = null;
+  const y = state.ids.indexOf(deviceId);
+  const row = state.host.querySelector("tbody")?.children[y];
+  if (row instanceof HTMLElement) {
+    row.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+}
+
+let pickTimer: number | undefined;
+
+/**
+ * The Type pick opens on a search field, which the engine leaves blank, so
+ * the cell looked empty while open. Put the current Type in it, selected, the
+ * way Excel's list shows its value: typing replaces it and filters the list.
+ */
+function showPickedType(td: HTMLTableCellElement, source: readonly jspreadsheet.DropdownSourceItem[], value: string): void {
+  window.setTimeout(() => {
+    const header = td.querySelector<HTMLInputElement>(".jdropdown-header");
+    const item = source.find((option) => typeof option === "object" && String(option.id) === value);
+    if (!header || !item || typeof item !== "object" || header.value) return;
+    header.value = String(item.name);
+    header.select();
+  }, 0);
+}
+
+let ruler: CanvasRenderingContext2D | null = null;
+
+/**
+ * Type and Door take the width of their longest value, up to 190 px, so
+ * "Card reader (CR)" and "Reception door" read whole while Description has
+ * room to give (critique 5, finding 8). The rest keep their set widths.
+ */
+function fitWidth(view: GridView, column: GridView["columns"][number], index: number): number {
+  if (column.key !== "type" && column.key !== "door") return column.width;
+  ruler ??= window.document.createElement("canvas").getContext("2d");
+  if (!ruler) return column.width;
+  ruler.font = `400 12px ${getComputedStyle(window.document.body).fontFamily || "sans-serif"}`;
+  const longest = Math.max(ruler.measureText(column.title).width + 28, ...view.cells.map((row) => ruler!.measureText(row[index] ?? "").width + 20));
+  return Math.round(Math.min(190, Math.max(column.width, longest)));
+}
+
+function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: GridView; handlers: GridHandlers }): Live {
+  const host = window.document.createElement("div");
+  host.className = "sc-grid";
+  host.dataset.scheduleGrid = input.kind;
+  const source = typeSource(input.document, input.kind);
+  const columns: jspreadsheet.Column[] = input.view.columns.map((column, index) => ({
+    title: column.title,
+    width: fitWidth(input.view, column, index),
+    readOnly: column.readOnly,
+    align: "left",
+    type: (column.key === "type" && source.length > 0) || column.key === "typical" ? "dropdown" : "text",
+    ...(column.key === "type" && source.length > 0 ? { source, autocomplete: true } : {}),
+    ...(column.key === "typical" ? { source: typicalPicks(input.view), autocomplete: true } : {}),
+  }));
+  let state: Live | null = null;
+  const worksheets = jspreadsheet(host, {
+    tabs: false,
+    toolbar: false,
+    about: false,
+    parseFormulas: false,
+    // Every right-click in the grid opens Plot's canvas menu (context-menu-bind.ts)
+    // and the engine's own menu stays shut: it used to open under Plot's.
+    contextMenu: (_sheet, x, y, event, _items, role) => {
+      const at = event as MouseEvent | undefined;
+      const openPlotMenu = (items: readonly MenuLike[]): null => {
+        // The engine only stops the browser's menu when it opens its own.
+        at?.preventDefault();
+        openMenuAt((at?.clientX ?? 0) + 2, at?.clientY ?? 0, menuRows(items), (at?.button ?? 2) === 2);
+        return false as unknown as null;
+      };
+      if (state && role === "header") {
+        const target = state;
+        const indexOf = (key: string): number => target.view.columns.findIndex((column) => column.key === key);
+        return openPlotMenu(headerMenuItems({
+          kind: target.kind,
+          column: target.view.columns[Number(x)],
+          onHide: (key) => {
+            setColumnHidden(target.kind, key, true);
+            if (indexOf(key) >= 0) target.sheet.hideColumn(indexOf(key));
+          },
+          onShowAll: () => {
+            const all = hiddenColumns(target.kind).map(indexOf).filter((index) => index >= 0);
+            showAllColumns(target.kind);
+            if (all.length > 0) target.sheet.showColumn(all);
+          },
+        }));
+      }
+      if (!state || (role !== "cell" && role !== "row")) return false as unknown as null;
+      const deviceId = state.ids[Number(y)] ?? null;
+      return openPlotMenu(scheduleContextItems({ deviceId, target: keyTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id), onDelete: (id) => state?.handlers.onDeleteDevice?.(id) }));
+    },
+    worksheets: [
+      {
+        data: [],
+        columns,
+        allowInsertRow: false,
+        allowManualInsertRow: false,
+        allowInsertColumn: false,
+        allowManualInsertColumn: false,
+        allowDeleteRow: false,
+        allowDeleteColumn: false,
+        allowRenameColumn: false,
+        allowComments: false,
+        columnDrag: false,
+        rowDrag: false,
+        rowResize: false,
+        columnResize: true,
+        columnSorting: true,
+        selectionCopy: true,
+        wordWrap: false,
+      },
+    ],
+    onbeforepaste: () => false,
+    onafterchanges: (_sheet, changes) => {
+      if (!state || state.syncing) {
+        return;
+      }
+      const target = state;
+      const edits = changes.flatMap((change): GridEdit[] => {
+        const deviceId = target.ids[Number(change.y)];
+        const column = target.view.columns[Number(change.x)];
+        return deviceId && column ? [{ deviceId, key: column.key, value: String(change.value ?? "") }] : [];
+      });
+      // Let the grid finish the key that made the change (Enter still moves
+      // down) before Plot commits and repaints.
+      window.setTimeout(() => target.handlers.onEdits(target.kind, edits), 0);
+    },
+    onsort: (_sheet, col, dir) => {
+      if (!state) {
+        return;
+      }
+      state.sort = { col, dir };
+      const target = state;
+      window.setTimeout(() => sync(target, target.view), 0);
+    },
+    onselection: (_sheet, _x1, y1, _x2, y2, origin) => {
+      focusSink();
+      if (!state || state.syncing || !origin || y1 !== y2) return;
+      const target = state;
+      const deviceId = target.ids[y1];
+      if (!deviceId || deviceId === target.linked) return;
+      window.clearTimeout(pickTimer);
+      // Arrowing down the rows walks the plan with them, after the key settles.
+      pickTimer = window.setTimeout(() => {
+        target.picked = deviceId;
+        target.handlers.onRowPick?.(target.kind, deviceId);
+      }, 90);
+    },
+    oneditionstart: (_sheet, td, x, y) => showPickedType(td, source, String(worksheets[0]?.getValueFromCoords(Number(x), Number(y)) ?? "")),
+    oneditionend: () => focusSinkSoon(),
+  });
+  const sheet = worksheets[0];
+  if (!sheet) {
+    throw new Error("The Schedule grid did not start");
+  }
+  sheet.ignoreHistory = true;
+  // The card, not the engine, scrolls the rows. Flagging overflow after
+  // start only makes the Type pick open as a fixed popup, so a short
+  // Schedule does not clip it.
+  sheet.options.tableOverflow = true;
+  const sink = window.document.createElement("textarea");
+  sink.className = "sc-grid-sink";
+  sink.setAttribute("aria-label", "Schedule cells");
+  sink.tabIndex = -1;
+  host.append(sink);
+  holdFocus(host);
+  state = { kind: input.kind, host, sheet, sink, view: input.view, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers, linked: null, picked: null };
+  const hidden = hiddenColumns(input.kind).map((key) => input.view.columns.findIndex((column) => column.key === key)).filter((index) => index >= 0);
+  if (hidden.length > 0) sheet.hideColumn(hidden);
+  installSortClick(host, sheet);
+  installGridKeys(keyTarget(state));
+  installTabWrap();
+  return state;
+}
+
+/**
+ * Excel's Tab: at the last column it goes on to the first cell of the next
+ * row, and Shift+Tab at the first column goes back to the last cell of the
+ * row above. The engine would stop at the edge. A cell being typed in is
+ * kept first, as Tab keeps it anywhere else.
+ */
+function onTabKey(event: KeyboardEvent): void {
+  const state = live;
+  if (event.key !== "Tab" || event.ctrlKey || event.altKey || event.metaKey || !state || jspreadsheet.current !== state.sheet) return;
+  const box = selectionOf(state);
+  const last = state.view.columns.length - 1;
+  if (!box || box.x1 !== box.x2 || box.y1 !== box.y2) return;
+  const forward = !event.shiftKey && box.x1 === last && box.y1 < state.ids.length - 1;
+  const back = event.shiftKey && box.x1 === 0 && box.y1 > 0;
+  if (!forward && !back) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const edition = (state.sheet as unknown as { edition?: unknown[] }).edition;
+  if (edition?.[0]) {
+    state.sheet.closeEditor(edition[0] as HTMLTableCellElement, true);
+  }
+  const x = forward ? 0 : last;
+  const y = forward ? box.y1 + 1 : box.y1 - 1;
+  state.sheet.updateSelectionFromCoords(x, y, x, y);
+  focusSinkSoon();
+}
+
+/**
+ * Jspreadsheet CE listens for paste on the whole document and, while a cell
+ * is picked, takes every paste on the page: it cancels a paste into the phone
+ * card's Description or the Find box, and throws on an empty clipboard. The
+ * grid's own pastes arrive on its sink and never reach the document, so the
+ * engine is kept off every other paste: one into a text field stays that
+ * field's, and one anywhere else while a cell is picked (a phone, where the
+ * sink never takes focus) goes through Plot's paste, one undo step.
+ */
+function onPagePaste(event: ClipboardEvent): void {
+  const state = live;
+  if (!state || jspreadsheet.current !== state.sheet) return;
+  // The sink and a cell's own editor are the grid's; leave them to it.
+  if (event.target instanceof Node && state.host.contains(event.target)) return;
+  const held = state.sheet;
+  jspreadsheet.current = null;
+  window.setTimeout(() => {
+    if (jspreadsheet.current === null && live === state) jspreadsheet.current = held;
+  }, 0);
+  if (event.target instanceof Element && isTextEntryTarget(event.target)) return;
+  event.preventDefault();
+  const text = event.clipboardData?.getData("text/plain") ?? "";
+  if (text.length > 0 && state.host.isConnected) {
+    keyTarget(state).paste(text);
+  }
+}
+
+function installTabWrap(): void {
+  const marks = globalThis as unknown as Record<string, boolean>;
+  if (!marks.__plotGridTab) {
+    marks.__plotGridTab = true;
+    window.addEventListener("keydown", onTabKey, true);
+    window.addEventListener("paste", onPagePaste, true);
+  }
+}
+
+function selectionOf(state: Live): { x1: number; y1: number; x2: number; y2: number } | null {
+  const raw = state.sheet.getSelection() as unknown;
+  if (!Array.isArray(raw) || raw.length < 4 || raw.some((item) => typeof item !== "number" || item < 0)) {
+    return null;
+  }
+  const [x1, y1, x2, y2] = raw as number[];
+  return { x1: Math.min(x1!, x2!), y1: Math.min(y1!, y2!), x2: Math.max(x1!, x2!), y2: Math.max(y1!, y2!) };
+}
+
+function editsOver(state: Live, value: (x: number, y: number) => string | null): GridEdit[] {
+  const box = selectionOf(state);
+  if (!box) {
+    return [];
+  }
+  const edits: GridEdit[] = [];
+  for (let y = box.y1; y <= box.y2; y += 1) {
+    for (let x = box.x1; x <= box.x2; x += 1) {
+      const deviceId = state.ids[y];
+      const column = state.view.columns[x];
+      const next = value(x, y);
+      if (deviceId && column && !column.readOnly && next !== null) {
+        edits.push({ deviceId, key: column.key, value: next });
+      }
+    }
+  }
+  return edits;
+}
+
+function keyTarget(state: Live): GridKeyTarget {
+  const cell = (x: number, y: number): string => String(state.sheet.getValueFromCoords(x, y) ?? "");
+  return {
+    host: state.host,
+    sink: state.sink,
+    editing: () => Boolean((state.sheet as unknown as { edition?: unknown }).edition),
+    active: () => jspreadsheet.current === state.sheet,
+    release: () => {
+      if (jspreadsheet.current === state.sheet) {
+        state.sheet.resetSelection();
+        jspreadsheet.current = null;
+      }
+    },
+    undo: () => state.handlers.onUndo(),
+    redo: () => state.handlers.onRedo(),
+    copyText: () => {
+      const box = selectionOf(state);
+      if (!box) {
+        return null;
+      }
+      const rows: string[][] = [];
+      for (let y = box.y1; y <= box.y2; y += 1) {
+        const row: string[] = [];
+        for (let x = box.x1; x <= box.x2; x += 1) {
+          row.push(cell(x, y));
+        }
+        rows.push(row);
+      }
+      // Excel's clipboard text: tabs between cells, CRLF between rows, quotes where needed.
+      return toTsv(rows, "\r\n");
+    },
+    clear: () => state.handlers.onEdits(state.kind, editsOver(state, () => "")),
+    fillDown: () => {
+      const box = selectionOf(state);
+      if (box && box.y2 > box.y1) {
+        state.handlers.onEdits(state.kind, editsOver(state, (x, y) => (y === box.y1 ? null : cell(x, box.y1))));
+      }
+    },
+    paste: (text) => {
+      const box = selectionOf(state);
+      if (!box) {
+        return;
+      }
+      try {
+        const plan = planGridPaste({ view: { ...state.view, ids: state.ids, cells: state.sheet.getData().map((row) => row.map((value) => String(value ?? ""))) }, text, anchor: { row: box.y1, col: box.x1 } });
+        state.handlers.onPaste(state.kind, plan);
+      } catch (error) {
+        state.handlers.onError(error instanceof Error ? error.message : "Could not paste those cells");
+      }
+    },
+  };
+}
+
+/**
+ * One click on a header's sort arrow sorts, the way Survey's ledger and
+ * Excel's filter button do; a second click flips it (workflow audit 16). The
+ * rest of the header still selects the column.
+ */
+function installSortClick(host: HTMLElement, sheet: jspreadsheet.WorksheetInstance): void {
+  host.addEventListener("mousedown", (event) => {
+    const cell = event.target instanceof Element ? event.target.closest<HTMLElement>("thead td[data-x]") : null;
+    if (!cell) return;
+    const box = cell.getBoundingClientRect();
+    if (event.clientX < box.right - 24) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const col = Number(cell.dataset.x);
+    const current = live?.sort;
+    sheet.orderBy(col, current && current.col === col && current.dir === 0 ? 1 : 0);
+  }, true);
+}
+
+/** Scroll the open grid to a Device's row and wash it, from outside (Find). */
+export function linkScheduleRow(deviceId: string | null): void {
+  if (live && live.host.isConnected) {
+    link(live, deviceId);
+  }
+}
+
+function focusSink(): void {
+  const state = live;
+  if (!state || !state.host.isConnected || state.sink === window.document.activeElement) {
+    return;
+  }
+  if (window.matchMedia?.("(pointer: coarse)").matches) {
+    return;
+  }
+  const editing = (state.sheet as unknown as { edition?: unknown }).edition;
+  if (!editing && jspreadsheet.current === state.sheet) {
+    state.sink.focus({ preventScroll: true });
+  }
+}
+
+/** After an edit closes, once the engine has finished moving the selection. */
+function focusSinkSoon(): void {
+  window.setTimeout(focusSink, 0);
+}
+
+/**
+ * A press on a cell must not hand focus to the page: the sink takes it at
+ * once, so a key typed straight after the click reaches the grid, not the
+ * desk's type-anywhere command line.
+ */
+function holdFocus(host: HTMLElement): void {
+  host.addEventListener("mousedown", (event) => {
+    const target = event.target;
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+      return;
+    }
+    event.preventDefault();
+  });
+}
+
+function destroy(): void {
+  if (!live) {
+    return;
+  }
+  if (jspreadsheet.current === live.sheet) {
+    jspreadsheet.current = null;
+  }
+  jspreadsheet.destroy(live.host as unknown as jspreadsheet.JspreadsheetInstanceElement, false);
+  live.host.remove();
+  live = null;
+}
+
+/** Lift the grid out before Plot repaints, remembering whether it had focus. */
+/** A patch paint kept the card: bring its rows up to date with the Devices. */
+export function refreshScheduleGrid(document: PlotDocument): void {
+  if (live && live.host.isConnected && document.scheduleView === live.kind) {
+    sync(live, gridViewOf(document, live.kind));
+    link(live, selectedDeviceIds(document.selection)[0] ?? null);
+  }
+}
+
+export function stashScheduleGrid(): void {
+  if (!live) {
+    return;
+  }
+  live.focused = live.host.contains(window.document.activeElement);
+  live.host.remove();
+}
+
+/**
+ * Put the grid into the Schedule card's slot and bring its rows up to date
+ * with the Devices. No slot means the card is closed: the grid is dropped.
+ */
+type MenuLike = { title: string; onclick?: () => void; shortcut?: string; type?: string; disabled?: boolean };
+
+/** The grid's menu items as canvas menu rows: same words, same keys, Plot's dress. */
+function menuRows(items: readonly MenuLike[]): Row[] {
+  return items.map((entry, index): Row =>
+    entry.type === "line" || entry.type === "divisor"
+      ? { kind: "rule" }
+      : { kind: "item", id: `grid-${index}`, label: entry.title, ...(entry.shortcut ? { key: entry.shortcut } : {}), off: Boolean(entry.disabled) || !entry.onclick, run: () => entry.onclick?.() },
+  );
+}
+
+/**
+ * While a Schedule cell has the keys, the root carries `is-grid-keys` and the
+ * plan grays its found Device (draw.css). This was `body:has(.sc-grid-sink:focus)`,
+ * which made every DOM change on the page restyle every picked Device: 1,800
+ * elements a frame in a 500-Device drag (critique 5, finding 3).
+ */
+function syncGridKeys(): void {
+  const on = window.document.activeElement?.classList.contains("sc-grid-sink") ?? false;
+  window.document.documentElement.classList.toggle("is-grid-keys", on);
+}
+
+let gridKeysBound = false;
+
+function bindGridKeysClass(): void {
+  if (gridKeysBound) return;
+  gridKeysBound = true;
+  window.document.addEventListener("focusin", syncGridKeys);
+  window.document.addEventListener("focusout", () => queueMicrotask(syncGridKeys));
+}
+
+export function mountScheduleGrid(input: {
+  slot: HTMLElement | null;
+  document: PlotDocument | null;
+  kind: OpenScheduleKind | null;
+  handlers: GridHandlers;
+}): void {
+  bindGridKeysClass();
+  if (!input.slot || !input.kind || !input.document) {
+    destroy();
+    syncGridKeys();
+    return;
+  }
+  const view = gridViewOf(input.document, input.kind);
+  if (!live || live.kind !== input.kind) {
+    destroy();
+    live = create({ document: input.document, kind: input.kind, view, handlers: input.handlers });
+  }
+  live.handlers = input.handlers;
+  input.slot.replaceWith(live.host);
+  sync(live, view);
+  link(live, selectedDeviceIds(input.document.selection)[0] ?? null);
+  if (live.focused) {
+    live.sink.focus({ preventScroll: true });
+  }
+  syncGridKeys();
+}

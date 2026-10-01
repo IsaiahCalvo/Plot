@@ -1,12 +1,13 @@
+import { fittedFontCss, type FitField } from "../document/title-block-fit.ts";
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import {
-  drawingScaleLabel,
+  titleBlockScaleLabel,
   drawingSizeLabel,
   formatSheetInSet,
   viewportBoxInches,
   type TitleBlockTextField,
 } from "../document/sheet.ts";
-import { TITLE_BLOCK_TEXT_FIELDS } from "../document/sheet.ts";
+import { drawingNumber, TITLE_BLOCK_TEXT_FIELDS } from "../document/sheet.ts";
 import { REVISION_COLUMNS, STRIP_HEIGHT_IN, STRIP_WIDTH_IN, revisionFieldName } from "./title-block-layout.ts";
 import { ensureTitleBlockEditing } from "./title-block-fields.ts";
 
@@ -28,6 +29,12 @@ function esc(value: string): string {
 function field(name: string, options?: { readonly readOnly?: boolean }): string {
   const readOnly = options?.readOnly ? ` data-tb-readonly="true" aria-readonly="true"` : "";
   return ` data-field="${name}"${readOnly}`;
+}
+
+/** Shrink to fit (critique 4, finding 3): the size the PDF prints the field at. */
+function fit(name: FitField, text: string): string {
+  const css = fittedFontCss(name, text);
+  return css ? ` style="${css}"` : "";
 }
 
 function revisionRows(sheet: Sheet): string {
@@ -54,7 +61,7 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
         <div class="tb-meta">
           <div class="systems">
             <div class="lab">Systems Description</div>
-            <div class="val"${field("systemsDescription")}>${esc(tb.systemsDescription)}</div>
+            <div class="val"${field("systemsDescription")}${fit("systemsDescription", tb.systemsDescription)}>${esc(tb.systemsDescription)}</div>
           </div>
           <div class="meta-lower">
             <div class="meta-col">
@@ -64,7 +71,7 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
               </div>
               <div class="meta-cell">
                 <div class="lab">Drawing Number</div>
-                <div class="val"${field("drawingNumber", { readOnly: true })}>${esc(sheet.id)}</div>
+                <div class="val"${field("drawingNumber", { readOnly: true })}>${esc(drawingNumber(sheet.id))}</div>
               </div>
             </div>
             <div class="meta-col">
@@ -74,18 +81,18 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
               </div>
               <div class="meta-cell">
                 <div class="lab">Drawing Scale</div>
-                <div class="val"${field("drawingScale", { readOnly: true })}>${esc(drawingScaleLabel(sheet))}</div>
+                <div class="val"${field("drawingScale", { readOnly: true })}>${esc(titleBlockScaleLabel(sheet))}</div>
               </div>
             </div>
           </div>
         </div>
         <div class="tb-project">
           <div class="proj-info">
-            <div class="proj-name"${field("projectName")}>${esc(tb.projectName)}</div>
-            <div class="proj-site"${field("site")}>${esc(tb.site)}</div>
-            <div class="proj-addr"${field("address")}>${esc(tb.address)}</div>
+            <div class="proj-name"${field("projectName")}${fit("projectName", tb.projectName)}>${esc(tb.projectName)}</div>
+            <div class="proj-site"${field("site")}${fit("site", tb.site)}>${esc(tb.site)}</div>
+            <div class="proj-addr"${field("address")}${fit("address", tb.address)}>${esc(tb.address)}</div>
           </div>
-          <div class="proj-title"${field("drawingTitle")}>${esc(tb.drawingTitle || sheet.name)}</div>
+          <div class="proj-title"${field("drawingTitle")}${fit("drawingTitle", tb.drawingTitle || sheet.name)}>${esc(tb.drawingTitle || sheet.name)}</div>
         </div>
         <div class="tb-blank"></div>
         <div class="tb-rev">
@@ -117,13 +124,11 @@ export type DeskFocus = "sheet" | "viewport" | "titleBlock";
 export function paperSvg(input: { sheet: Sheet; document: PlotDocument; focus: DeskFocus }): string {
   const paper = input.sheet.template.paper;
   const viewport = viewportBoxInches(input.sheet);
-  const focusStroke = input.focus === "viewport" ? "#2b7bb9" : "#111";
-  const focusWidth = input.focus === "viewport" ? "0.045" : "0.012";
   const emptyLabel = "";
   return `
     <svg class="paper-svg" viewBox="0 0 ${paper.widthIn} ${paper.heightIn}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" aria-label="Sheet ${esc(input.sheet.id)}">
       <rect x="0" y="0" width="${paper.widthIn}" height="${paper.heightIn}" fill="#fff"/>
-      <rect class="viewport-frame" x="${viewport.x}" y="${viewport.y}" width="${viewport.w}" height="${viewport.h}" rx="0.42" ry="0.42" fill="#fff" stroke="${focusStroke}" stroke-width="${focusWidth}"/>
+      <rect class="viewport-frame" x="${viewport.x}" y="${viewport.y}" width="${viewport.w}" height="${viewport.h}" rx="0.42" ry="0.42" fill="#fff" stroke="none"/>
       ${emptyLabel}
     </svg>`;
 }

@@ -1,0 +1,147 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { chromium, type Browser, type Page } from "playwright";
+
+/**
+ * The seventh review, in the browser: Esc steps back one thing at a time in
+ * the Viewport, and a phone drawer makes the Device card give way.
+ */
+
+type Server = { baseUrl: string; root: string; stop: () => Promise<void> };
+
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.unref();
+    probe.on("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const address = probe.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
+async function startServer(): Promise<Server> {
+  const repo = path.resolve(import.meta.dirname, "..");
+  const port = await freePort();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const root = mkdtempSync(path.join(tmpdir(), "plot-c7-walk-"));
+  let child: ChildProcess | null = spawn(
+    process.execPath,
+    [path.join(repo, "node_modules", "vite", "bin", "vite.js"), "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
+    { cwd: repo, env: { ...process.env, PLOT_JOBS_ROOT: root }, stdio: ["ignore", "ignore", "inherit"] },
+  );
+  const stop = async (): Promise<void> => {
+    child?.kill("SIGKILL");
+    child = null;
+  };
+  const stopAt = Date.now() + 60_000;
+  while (Date.now() < stopAt) {
+    try {
+      if ((await fetch(`${baseUrl}/api/jobs-root`)).ok) return { baseUrl, root, stop };
+    } catch {
+      // still booting
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  await stop();
+  throw new Error(`No Plot server at ${baseUrl}`);
+}
+
+async function createJob(page: Page, baseUrl: string, folder: string, name: string): Promise<void> {
+  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload({ waitUntil: "networkidle" });
+  await page.click("[data-empty-create]");
+  await page.fill("#job-folder", folder);
+  await page.fill("#project-name", name);
+  await page.click("#create");
+  await page.waitForSelector("[data-desk='sheet']");
+  await page.waitForFunction(() => document.querySelector("[data-save-state]")?.textContent?.includes("Saved"));
+}
+
+const deskFocus = (page: Page): Promise<string | undefined> =>
+  page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus);
+
+/** Double-click into the Viewport and zoom the plan in there. */
+async function zoomIntoViewport(page: Page): Promise<{ x: number; y: number }> {
+  const box = (await page.locator("[data-viewport]").boundingBox())!;
+  const at = { x: box.x + box.width * 0.2, y: box.y + box.height * 0.25 };
+  await page.mouse.dblclick(at.x, at.y);
+  await expect.poll(() => deskFocus(page), { timeout: 5000 }).toBe("viewport");
+  await page.mouse.move(at.x, at.y);
+  await page.keyboard.down("Control");
+  for (let i = 0; i < 4; i += 1) await page.mouse.wheel(0, -100);
+  await page.keyboard.up("Control");
+  await page.waitForTimeout(300);
+  return at;
+}
+
+const planZoom = (page: Page): Promise<string> =>
+  page.evaluate(() => document.querySelector<HTMLElement>("[data-viewport-world]")?.style.transform ?? "");
+
+describe("the seventh review's fixes, in the browser", () => {
+  let server: Server;
+  let browser: Browser;
+
+  beforeAll(async () => {
+    server = await startServer();
+    browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
+  }, 90_000);
+
+  afterAll(async () => {
+    await browser?.close();
+    await server?.stop();
+  });
+
+  it("Esc and Done step back one thing at a time and keep the Viewport's zoom", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await createJob(page, server.baseUrl, "Esc Job", "Esc Job");
+    const at = await zoomIntoViewport(page);
+    const zoomed = await planZoom(page);
+    expect(zoomed).not.toMatch(/scale\(1\)$/);
+    // Placing: Esc stops placing (or lets the pick go) and keeps the Viewport.
+    await page.locator('.tile[data-block-id="block-c"] >> visible=true').first().click();
+    await page.mouse.click(at.x + 40, at.y + 20);
+    await expect.poll(() => page.locator('[data-device-id][aria-label^="C-1-01,"]').count()).toBeGreaterThan(0);
+    await page.keyboard.press("Escape");
+    expect(await deskFocus(page)).toBe("viewport");
+    expect(await planZoom(page)).toBe(zoomed);
+    // A tool: Esc releases it and stays.
+    await page.locator('.dock [data-desk-tool="wall"] >> visible=true').first().click();
+    await page.keyboard.press("Escape");
+    await expect.poll(() => page.locator('.dock [data-desk-tool="select"][aria-pressed="true"] >> visible=true').count()).toBe(1);
+    expect(await deskFocus(page)).toBe("viewport");
+    expect(await planZoom(page)).toBe(zoomed);
+    // Done on the Viewport bar leaves in one press, even with a pick.
+    await page.locator('[data-device-id][aria-label^="C-1-01,"]').first().click({ force: true });
+    await page.locator("[data-edit-done] >> visible=true").first().click();
+    await expect.poll(() => deskFocus(page), { timeout: 5000 }).toBe("sheet");
+    await page.close();
+  }, 90_000);
+
+  it("a phone drawer takes the Device card's place", async () => {
+    const desk = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await createJob(desk, server.baseUrl, "Phone Job", "Phone Job");
+    const box = (await desk.locator("[data-viewport]").boundingBox())!;
+    await desk.locator('.tile[data-block-id="block-c"] >> visible=true').first().click();
+    await desk.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.25);
+    await expect.poll(() => desk.locator('[data-device-id][aria-label^="C-1-01,"]').count()).toBeGreaterThan(0);
+    await desk.waitForFunction(() => document.querySelector("[data-save-state]")?.textContent?.includes("Saved"));
+    await desk.close();
+    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await phone.newPage();
+    await page.goto(`${server.baseUrl}/?plot=${encodeURIComponent("Phone Job/Phone Job.plt")}`, { waitUntil: "networkidle" });
+    await page.locator('[data-device-id][aria-label^="C-1-01,"]').first().tap({ force: true });
+    await expect.poll(() => page.locator("[data-device-card]").count(), { timeout: 5000 }).toBe(1);
+    await page.waitForTimeout(500);
+    await page.locator('.phone-bottom [data-phone-stop="tools"]').first().tap({ force: true });
+    await expect.poll(() => page.locator("[data-device-card]").count(), { timeout: 5000 }).toBe(0);
+    await phone.close();
+  }, 90_000);
+});

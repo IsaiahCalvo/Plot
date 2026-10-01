@@ -1,7 +1,24 @@
-import { isLayerHidden } from "./document/layers.ts";
+import { onPlanTextRead, usePdfjs, type PdfjsLike } from "./document/plan-text-read.ts";
+import { bindScrollAreas } from "./shell/scroll-area.ts";
+import { bindModalTraps } from "./shell/modal-trap.ts";
+import { placeFlyouts } from "./shell/flyouts.ts";
+import { keyText, matchesShortcut } from "./shell/keymap.ts";
+import { installReadOnlyFields } from "./shell/read-only.ts";
+import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
+import { installRevisionList } from "./shell/revisions-list.ts";
+import { findNotesSpot } from "./sheet/notes-spot.ts";
+import { isLayerHidden, isLayerLocked } from "./document/layers.ts";
+import { noteStack } from "./sheet/stack-pick.ts";
+import type { PickTransform } from "./sheet/desk-tools.ts";
+import { selectionSheetId } from "./document/select.ts";
+import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
+import { frameOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
+import { jsonBody } from "./document/save-body.ts";
+import { blocksEdits, configureSaveGuard, guardedRename, guardedSave, opened as guardOpened, reportOpenError } from "./shell/save-guard.ts";
 import {
   createHistory,
   historyLabel,
+  nameTheStep,
   isRedoKeyEvent,
   isTextEntryTarget,
   isUndoKeyEvent,
@@ -13,6 +30,9 @@ import {
   cameraApi,
   deskFocus,
   historyFacts,
+  repaintApp,
+  currentDocument,
+  historyStep,
   saveState,
   selection,
   selectItems as selectItemsSlot,
@@ -40,7 +60,6 @@ import {
   type ScheduleClashChoice,
   type ScheduleClashResolution,
   type ScheduleExcelRow,
-  type ScheduleField,
   type SectionLetter,
   type TitleBlockEdit,
   type PrintScope,
@@ -55,18 +74,30 @@ import {
   serializePatchingXlsx,
 } from "./document/patching.ts";
 import { defaultStroke, type ArcConstruction, type CircleConstruction, type StrokeStyle } from "./document/shapes.ts";
-import { findSheet, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "./document/sheet.ts";
-import { validatePlotName } from "./document/names.ts";
+import { startSheetRename } from "./shell/sheet-rename.ts";
+import { installManage } from "./sheet/manage-ui.ts";
+import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
+import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { plotPathForBoot } from "./document/boot-plot.ts";
-import { cameraFor, bindDesk, repaintShapeLayers, stashUnderlayGraphic } from "./sheet/desk.ts";
+import { cameraFor, bindDesk, repaintShapeLayers, stashUnderlayGraphic, updateDeskLive } from "./sheet/desk.ts";
+import { changedSlots, clearDirtySlots, onSlotPatched, patchSlots, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
+import { layoutDeviceTags } from "./sheet/device-tags.ts";
+import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
+import { paperTagsFor } from "./document/print-devices.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
-import { applyChromeState, bindAppFrame, closePhoneDrawer } from "./shell/bind-chrome.ts";
+import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
+import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
+import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawer } from "./shell/bind-chrome.ts";
+import { chromeState, openLeftPanel, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
+import { openCommandLine } from "./shell/command-line.ts";
+import { commandById, registerCommand, runCommand } from "./shell/command-registry.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
 import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
-import { resetModifyPick, resetOffsetPick } from "./sheet/desk-tools.ts";
+import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
-import { bindStencil, renderDeleteDialogHtml, renderStencilHtml } from "./sheet/stencil.ts";
-import { nextDuplicateFloor, renderDuplicateDialogHtml, type DuplicatePrompt } from "./sheet/duplicate-ui.ts";
+import { focusNoteRow, installNotesList, notesListActions } from "./sheet/notes-list-bind.ts";
+import { bindStencil, renderDeleteDialogHtml, renderStencilHtml, tileWords } from "./sheet/stencil.ts";
+import { bindDuplicateExtras, nextDuplicateFloor, renderDuplicateDialogHtml, suggestedDuplicateTitle, type DuplicatePrompt } from "./sheet/duplicate-ui.ts";
 import {
   bindScheduleClashDialog,
   bindSchedulePasteDialog,
@@ -77,8 +108,44 @@ import {
   renderSchedulePasteDialogHtml,
   type ScheduleClashPrompt,
 } from "./sheet/schedule-ui.ts";
-import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
+import { mountScheduleGrid, refreshScheduleGrid, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
+import { openImportReview, reviewBlockOptions } from "./sheet/import-review.ts";
+import { installFind } from "./sheet/find-ui.ts";
+import type { FindHit } from "./sheet/find-search.ts";
+import { installDeviceCard, isPhone, showNoteCard, withoutPhoneSchedule } from "./sheet/device-card.ts";
+import { installPatchingJump, revealDevice } from "./sheet/schedule-link.ts";
+import { linkScheduleRow } from "./sheet/schedule-grid.ts";
+import { zoomToSelection } from "./sheet/edit-clipboard.ts";
+import { planRoomsOf, roomsForBlankLocations } from "./sheet/room-labels.ts";
+import { autoRoomsFor, withAutoLocations } from "./document/auto-location.ts";
+import { derivedRooms, setDerivedRooms, withDerivedLocations, withRoomsFilled } from "./sheet/derived-rooms.ts";
+import { installSheetStrip, syncSheetStrip } from "./shell/sheet-strip.ts";
+import { installDeviceKeys, keepDeviceFocus, syncDeviceTabStop } from "./sheet/device-keys.ts";
+import { installKeyPlace, provideKeyPlace, syncKeyPlace } from "./sheet/key-place.ts";
+import { importSummary, type ImportReport } from "./document/excel-import.ts";
+import { applyScheduleExcelOn } from "./document/schedule.ts";
+import { applyPatchingExcelOn } from "./document/patching.ts";
+import { actionsForEdits, gridViewOf, type GridPastePlan } from "./sheet/schedule-grid-map.ts";
+import { commitGridEdits, keepScheduleOpen, pasteGridActions } from "./sheet/schedule-grid-commit.ts";
+import { prepareUnderlay } from "./sheet/page-picker.ts";
+import { placeMode, setPlacing } from "./shell/place-bar.ts";
+import { editHost } from "./sheet/edit-spec.ts";
+import { setDeskFocus } from "./sheet/move-plan.ts";
+import { showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
+import { bindTypicalsPanel } from "./sheet/typicals-bind.ts";
+import { deleteToast, keepDeleteChoice } from "./document/delete-choice.ts";
+import { bindEditKeys } from "./sheet/edit-keys.ts";
+import { bindCanvasMenu } from "./sheet/context-menu-bind.ts";
+import { bindMinimap } from "./sheet/minimap.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
+import { installDockFit } from "./shell/dock-fit.ts";
+import { installSheetManage } from "./sheet/sheet-bind.ts";
+import { LEAVE_MODE_CODE } from "./sheet/edit-mode.ts";
+import { sheetHost } from "./sheet/sheet-manage.ts";
+import { sheetIdAfter } from "./document/sheet-actions.ts";
+import { bindHistoryPanel, historyJump } from "./sheet/history-panel.ts";
+import { bindMarkupsPanel } from "./sheet/markups-panel.ts";
+import { editShapeTextInPlace, provideShapeTextEditing, reattachTextEditor } from "./sheet/text-edit.ts";
 import {
   bindPrintDialog,
   printPromptFrom,
@@ -91,7 +158,6 @@ import {
   CHROME_CLOSED,
   clearPortaledPopovers,
   isChromeMenu,
-  clampFlyouts,
   renderCreateProjectDialogHtml,
   renderFileMenuHtml,
   renderLandingDeskHtml,
@@ -99,13 +165,14 @@ import {
   sheetNeighbors,
   toggleChrome,
   type ChromeOpen,
+  type LandingPlot,
 } from "./sheet/chrome-ui.ts";
 
 type JobsRootResponse = { jobsRoot: string };
 type JobsResponse = { jobFolders: string[] };
-type PlotsResponse = { plots: { name: string; path: string; jobFolder?: string }[] };
+type PlotsResponse = { plots: LandingPlot[] };
 type FileDialog = "create" | "open" | null;
-type PlotResponse = { document: PlotDocument; path: string };
+type PlotResponse = { document: PlotDocument; path: string; revision?: string };
 type ErrorResponse = { error: string };
 
 type AppState = {
@@ -119,10 +186,12 @@ type AppState = {
   focus: DeskFocus;
   liveViewId: string | null;
   jobFolders: string[];
-  plots: { name: string; path: string; jobFolder?: string }[];
+  plots: LandingPlot[];
   fileDialog: FileDialog;
   status: string;
   statusKind: "ok" | "error";
+  /** A toast may offer one step: open the Sheet it just made. */
+  statusGoSheet?: string | null;
   jobError: string;
   nameError: string;
   renameError: string;
@@ -189,6 +258,198 @@ const state: AppState = {
 };
 
 let fieldSaveTimer: number | undefined;
+
+/**
+ * Title block typing is one undo step per field, not one per letter (Calc,
+ * Word, Survey). Each keystroke writes the document with `skip`; the step is
+ * recorded once, when he leaves the field, moves to another, or anything else
+ * is written. The `skip` then `normal` pattern the drags already use.
+ */
+let fieldSession: { key: string; label?: string } | null = null;
+let nudgeTimer: number | undefined;
+
+function closeFieldSession(): void {
+  const open = fieldSession;
+  fieldSession = null;
+  window.clearTimeout(nudgeTimer);
+  if (open && state.document) {
+    history.checkpoint({ document: state.document, label: open.label ?? historyLabel({ type: "editTitleBlockField" } as PlotAction) ?? "Edit the title block" });
+  }
+}
+
+/**
+ * Arrow keys nudge the pick: Shapes and Devices together, one undo step per
+ * burst of presses (Rayon, draw.io, Visio). With nothing picked they still pan.
+ * The burst is the title block's field session: `skip` writes, then one
+ * checkpoint when the keys stop or anything else is written.
+ */
+function nudgeSelection(dxIn: number, dyIn: number): void {
+  const sheet = selectedSheet();
+  if (!state.document || !sheet) {
+    return;
+  }
+  const items = selectionItems(state.document.selection);
+  const shapeIds = items.filter((item) => item.kind === "shape").map((item) => item.id).filter((id) => {
+    const shape = sheet.shapes.find((entry) => entry.id === id);
+    return shape ? !isLayerLocked(sheet.layerStates, shape.layerId) : false;
+  });
+  const deviceIds = items.filter((item) => item.kind === "device").map((item) => item.id);
+  if (shapeIds.length + deviceIds.length === 0) {
+    return;
+  }
+  const key = "nudge";
+  if (fieldSession?.key !== key) {
+    closeFieldSession();
+  }
+  // Shapes and Devices go as two writes; hold the pick as one first, so a
+  // mixed pick stops at the frame's edge together (frame-hold.ts).
+  const boxes = [
+    ...sheet.shapes.filter((shape) => shapeIds.includes(shape.id)).map(shapePaintBox),
+    ...state.document.devices.filter((device) => deviceIds.includes(device.id)).flatMap((device) => placedDeviceBox(device) ?? []),
+  ];
+  const hold = holdDelta(boxes, dxIn, dyIn, frameOf(sheet));
+  if (hold.held && Math.hypot(hold.dxIn, hold.dyIn) < 1e-6) {
+    setStatus(HELD_WORDS);
+    render();
+    return;
+  }
+  dxIn = hold.dxIn;
+  dyIn = hold.dyIn;
+  try {
+    if (shapeIds.length > 0) {
+      state.document = applyTracked({ document: state.document, action: { type: "moveShapes", sheetId: sheet.id, shapeIds, dxIn, dyIn }, policy: "skip", fieldSession: key });
+    }
+    if (deviceIds.length > 0) {
+      state.document = applyTracked({ document: state.document, action: { type: "moveDevices", sheetId: sheet.id, deviceIds, dxIn, dyIn }, policy: "skip", fieldSession: key });
+    }
+    if (hold.held) sayHeld();
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not nudge that", "error");
+  }
+  fieldSession = { key, label: shapeIds.length + deviceIds.length === 1 ? "Nudge" : `Nudge ${shapeIds.length + deviceIds.length}` };
+  window.clearTimeout(nudgeTimer);
+  nudgeTimer = window.setTimeout(() => {
+    if (fieldSession?.key === key) {
+      closeFieldSession();
+      render();
+    }
+  }, 600);
+  render();
+  saveSoon("Saved");
+}
+
+/**
+ * The multi-selection box's handles (feel audit 9): every frame scales or turns
+ * the pick from where it stood when the drag began, as one Scale or Rotate, and
+ * the release is the one undo step.
+ */
+function transformPick(edit: PickTransform, policy: CheckpointPolicy): void {
+  const base = gestureStart ?? state.document;
+  const sheetId = state.selectedSheetId;
+  if (!base || !sheetId) {
+    return;
+  }
+  const items = selectionItems(base.selection).filter((item) => item.kind === "shape" || item.kind === "device");
+  if (policy !== "skip") {
+    gestureStart = null;
+  }
+  try {
+    state.document = applyTracked({ document: base, action: { type: "editVerb", sheetId, edit: { ...edit, items } }, policy });
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not change the pick", "error");
+  }
+  render();
+  if (policy !== "skip") {
+    saveSoon("Saved");
+  }
+}
+
+/** One write a moment after the last small edit, so a burst of edits is one save. */
+function saveSoon(okPrefix: string): void {
+  if (saveState.get() === "saved") saveState.set("unsaved");
+  window.clearTimeout(fieldSaveTimer);
+  fieldSaveTimer = window.setTimeout(() => {
+    fieldSaveTimer = undefined;
+    void persistOpen(okPrefix);
+  }, 280);
+}
+
+// Critique 6, finding 5: a reload inside those 280 ms asked "Leave site?" and,
+// on Leave, dropped the edit. The waiting save starts now instead; the
+// question gives it the moment it needs, and a small job goes out keepalive.
+window.addEventListener("beforeunload", () => {
+  if (fieldSaveTimer !== undefined) {
+    void flushPendingFieldSave();
+  }
+});
+
+/**
+ * Undo and redo keep what he had picked, where it still exists (draw.io keeps
+ * the selection across undo). When none of it does, the pick that step saved
+ * comes back with it.
+ */
+function carrySelection(before: PlotDocument, after: PlotDocument): PlotDocument {
+  const sheetId = selectionSheetId(before.selection) ?? state.selectedSheetId;
+  const sheet = sheetId ? findSheet(after, sheetId) : undefined;
+  const was = sheetId ? findSheet(before, sheetId) : undefined;
+  if (!sheetId || !sheet) {
+    return after;
+  }
+  const onSheet = (doc: PlotDocument, id: string): boolean =>
+    doc.devices.some((device) => device.id === id && device.placement.kind === "placed" && device.placement.sheetId === sheetId);
+  const keep = selectionItems(before.selection).filter((item) =>
+    item.kind === "shape" ? sheet.shapes.some((shape) => shape.id === item.id) : item.kind === "device" ? onSheet(after, item.id) : false,
+  );
+  // Nothing he had picked is left (he undid its drawing, or redid a delete):
+  // pick what the step brought back instead, as draw.io does.
+  const revived: PickItem[] = keep.length > 0 ? [] : [
+    ...sheet.shapes.filter((shape) => !was?.shapes.some((old) => old.id === shape.id)).map((shape) => ({ kind: "shape" as const, id: shape.id })),
+    ...after.devices.filter((device) => onSheet(after, device.id) && !onSheet(before, device.id)).map((device) => ({ kind: "device" as const, id: device.id })),
+  ];
+  const items = keep.length > 0 ? keep : revived;
+  if (items.length === 0) {
+    return keep.length === 0 && selectionItems(before.selection).length > 0 ? applyAction({ document: after, action: { type: "clearSelection" } }) : after;
+  }
+  try {
+    return applyAction({ document: after, action: { type: "selectItems", sheetId, items } });
+  } catch {
+    return after;
+  }
+}
+
+function typeIntoField(key: string, action: PlotAction, label?: string): void {
+  if (!state.document) {
+    return;
+  }
+  if (fieldSession?.key !== key) {
+    closeFieldSession();
+  }
+  const before = state.document;
+  state.document = applyTracked({ document: state.document, action, policy: "skip", fieldSession: key });
+  const plain = label ?? historyLabel(action);
+  fieldSession = { key, label: plain ? nameTheStep(plain, action, before, state.document) : undefined };
+}
+
+/**
+ * A drag that writes on every frame is one undo step: frames write with `skip`
+ * and the release (or a pause, for a wheel) records the step.
+ */
+function dragWrite(key: string, action: PlotAction, label: string, end: "release" | "pause" = "release"): void {
+  const fresh = fieldSession?.key !== key;
+  typeIntoField(key, action, label);
+  const close = (): void => {
+    if (fieldSession?.key === key) {
+      closeFieldSession();
+      render();
+    }
+  };
+  if (end === "pause") {
+    window.clearTimeout(nudgeTimer);
+    nudgeTimer = window.setTimeout(close, 600);
+  } else if (fresh) {
+    window.addEventListener("pointerup", close, { once: true });
+  }
+}
 let statusClearTimer: number | undefined;
 let persistChain: Promise<unknown> = Promise.resolve();
 /** The document as it was when a handle drag started, for `Esc` to put back. */
@@ -217,9 +478,20 @@ function applyTracked(input: {
   now?: Date;
   policy?: CheckpointPolicy;
   label?: string;
+  fieldSession?: string;
 }): PlotDocument {
+  // A read-only tab (another tab edits this job) drops the edit; the banner says why.
+  if (blocksEdits()) {
+    return input.document;
+  }
+  if (fieldSession && input.fieldSession !== fieldSession.key) {
+    closeFieldSession();
+  }
+  takeFrameHold();
   const next = applyAction({ document: input.document, action: input.action, now: input.now });
-  const label = input.label ?? historyLabel(input.action);
+  if (takeFrameHold() + Number(takeDragHeld()) > 0) sayHeld();
+  const plain = input.label ?? historyLabel(input.action);
+  const label = plain === null || input.label ? plain : nameTheStep(plain, input.action, input.document, next);
   history.checkpoint({
     document: next,
     label: label ?? input.action.type,
@@ -258,7 +530,7 @@ async function api<T extends object>(url: string, init?: RequestInit): Promise<T
   const body = (await response.json()) as T | ErrorResponse;
   if (!response.ok) {
     const message = "error" in body ? body.error : `Request failed (${response.status})`;
-    throw new Error(message);
+    throw Object.assign(new Error(message), { status: response.status, body });
   }
   return body as T;
 }
@@ -271,25 +543,83 @@ function statusCopy(message: string, kind: "ok" | "error"): string {
   if (kind === "ok" && message === "Back to Sheets") {
     return "";
   }
-  if (kind === "ok" && /[/\\]/.test(message)) {
-    return message.replace(/\s+\S*[/\\]\S*/g, "").replace(/\s+·\s*$/g, "").trim() || "Saved";
+  // A file path is noise in a toast, but 3/16" = 1'-0" and 09/28/26 are the message.
+  const pathToken = /\s+(?:\S*\\\S*|\/\S*|\S*[A-Za-z]\/\S*)/g;
+  if (kind === "ok" && pathToken.test(message)) {
+    return message.replace(pathToken, "").replace(/\s+·\s*$/g, "").trim() || "Saved";
   }
   return message;
 }
 
-function setStatus(message: string, kind: "ok" | "error" = "ok"): void {
+/** A toast's one button other than "Go to", and what it does. */
+let toastAction: { label: string; run: () => void } | null = null;
+
+/**
+ * A move the frame held at its edge says so, quietly, with whatever the edit
+ * itself says (frame-keep.ts): "Moved · held inside the Viewport".
+ */
+const HELD_WORDS = "Held inside the Viewport";
+let heldNote = false;
+
+function sayHeld(): void {
+  heldNote = true;
+  setStatus(HELD_WORDS);
+  window.setTimeout(() => {
+    heldNote = false;
+  }, 0);
+}
+
+function setStatus(message: string, kind: "ok" | "error" = "ok", goSheet: string | null = null, action: { label: string; run: () => void } | null = null): void {
+  if (heldNote && kind === "ok" && message && message !== HELD_WORDS && !/held inside/i.test(message)) {
+    message = `${message} · held inside the Viewport`;
+  }
   state.status = statusCopy(message, kind);
   state.statusKind = kind;
+  state.statusGoSheet = goSheet;
+  toastAction = action;
   if (statusClearTimer !== undefined) {
     window.clearTimeout(statusClearTimer);
     statusClearTimer = undefined;
   }
   if (message && kind === "ok") {
+    // A toast with a step to take stays long enough to read and click.
     statusClearTimer = window.setTimeout(() => {
       state.status = "";
+      state.statusGoSheet = null;
       document.querySelector(".toast")?.remove();
-    }, 2800);
+    }, goSheet || action ? 8000 : 2800);
   }
+}
+
+/**
+ * Rayon toasts rarely, and so does Plot now. The command bar already says what
+ * a tool wants, and the tabs say which Sheet is open, so those echoes stay
+ * quiet. Results ("Saved", "Issued 3 Arch D Sheets") and every error show.
+ */
+function toastWorthy(message: string, kind: "ok" | "error"): boolean {
+  if (kind === "error") {
+    return true;
+  }
+  if (message === "Select" || message === "Sheet" || /^Sheet \S+$/.test(message)) {
+    return false;
+  }
+  if (/^(Set|Click|Pick|Type) /.test(message)) {
+    return false;
+  }
+  // Critique 4, item 18: undo and redo say their step in the Undo button, and
+  // leaving a tool or zooming shows on the canvas.
+  if (/^(Undo|Redo) |^(Stopped placing|Done placing markers|Zoomed to the selection)$|^Note \d+$/.test(message)) {
+    return false;
+  }
+  // Routine edits show on the canvas, and the Saved dot says they were written.
+  // Rayon shows no toast for them (feel audit 19).
+  if (/^(Opening|Symbol|Stroke|Block|Floor|Device|Shape|Dimension|Wall|Walls|Text) (moved|changed|turned|resized|updated)$/.test(message)) {
+    return false;
+  }
+  if (/^(Drew|Placed|Moved|Pasted|Updated|Saved|Erased|Carved|Trimmed|Resized|Rotated|Scaled|Mirrored|Picked|Nothing in that pick|Grouped|Ungrouped|Nudged|Duplicated|Dropped|Aligned|Deleted \d+ Shapes?|Deleted the (pick|Shape)|Changed|Edited)\b/.test(message)) {
+    return false;
+  }
+  return !/^[A-Z][a-z]+( [a-z]+)? · /.test(message);
 }
 
 function selectedSheet() {
@@ -304,32 +634,143 @@ function openSheet(id: string): void {
   state.selectedSheetId = id;
   state.focus = "sheet";
   closeChromeMenus();
-  if (state.document?.scheduleView) {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "closeSchedule" },
-    });
-  }
+  // An open Schedule stays up while he moves between Sheets; only its X or
+  // Esc closes it.
   writeSession();
-  setStatus(`Sheet ${id}`);
+  setStatus(`Sheet ${drawingNumber(id)}`);
   render();
 }
 
+/**
+ * The last full paint: its skeleton, its slots, and the bind-time inputs it was
+ * bound with. A paint whose skeleton and inputs match is a patch (finding 14).
+ */
+let lastPaint: { skeleton: string; slots: Map<string, string>; key: string } | null = null;
+
+/** Everything `bind()` and `bindDesk` capture at bind time, other than the document. */
+function bindKey(): string {
+  return JSON.stringify([
+    state.selectedSheetId, state.focus, state.tool, state.pendingBlockId, state.pendingMarkerNoteId,
+    state.pendingMarkerPuff, state.liveViewId, state.circleConstruction, state.arcConstruction, state.stroke,
+    state.document?.selection.kind === "note", state.busy, state.chrome, state.document?.scheduleView ?? null,
+  ]);
+}
+
+let paintSerial = 0;
+
+/** Full paints and patches since load; the scale walk reads them (scripts/perf). */
+const paintCounts = { full: 0, patch: 0 };
+(globalThis as { __plotPaints?: typeof paintCounts }).__plotPaints = paintCounts;
+
+/**
+ * Paint once this task is done, unless something paints first. A release both
+ * ends the gesture and commits it; the two used to paint twice.
+ */
+function renderSoon(): void {
+  const at = paintSerial;
+  queueMicrotask(() => {
+    if (paintSerial === at) {
+      render();
+    }
+  });
+}
+
 function render(): void {
+  paintSerial += 1;
   const app = document.querySelector("#app");
   if (!(app instanceof HTMLElement)) {
     return;
   }
-  clearPortaledPopovers();
-  stashUnderlayGraphic(app);
-
+  if (fieldSession && fieldSession.key !== "nudge" && state.focus !== "titleBlock") {
+    // Leaving Title block mode ends the field's one undo step.
+    closeFieldSession();
+  }
   // The shared contracts, published once per paint. Nothing subscribes yet;
   // W1's tool bar, status strip and right rail will.
   activeTool.set(state.tool);
   deskFocus.set(state.focus);
   selection.set(state.document?.selection ?? null);
 
+  const paint = splitSlots(appHtml());
+  const key = bindKey();
+  if (lastPaint && lastPaint.key === key && lastPaint.skeleton === paint.skeleton && state.tool === "select" && patchPaint(app, paint)) {
+    lastPaint = { ...paint, key };
+    paintCounts.patch += 1;
+    return;
+  }
+  paintCounts.full += 1;
+  const restorePanelFocus = keepPanelFocus();
+  const restoreDeviceFocus = keepDeviceFocus();
+  clearPortaledPopovers();
+  stashUnderlayGraphic(app);
+  stashScheduleGrid();
+  app.innerHTML = fillSlots(paint);
+  adoptDeviceLayer(app);
+  clearDirtySlots();
+  lastPaint = { ...paint, key };
+
+  bind();
+  bindAppFrame();
+  placeFlyouts();
+  reattachTextEditor();
+  restorePanelFocus();
+  restoreDeviceFocus();
+  followDerivedRooms();
+  syncSheetStrip();
+  syncDeviceTabStop(app);
+  syncKeyPlace();
+}
+
+/** Swap only the slots that changed. False sends the caller to a full paint. */
+function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
+  const names = changedSlots(lastPaint!.slots, paint.slots);
   const sheet = selectedSheet();
+  if (!state.document || !sheet || !updateDeskLive(sheet, state.document)) {
+    return false;
+  }
+  const restorePanelFocus = names.includes("props") ? keepPanelFocus() : () => {};
+  const restoreDeviceFocus = keepDeviceFocus();
+  // The Device layer is patched mark by mark, not swapped (sheet/device-layer.ts).
+  const slotNames = names.includes("devices") && patchDeviceLayer(app) ? names.filter((name) => name !== "devices") : names;
+  if (!patchSlots(app, paint.slots, slotNames)) {
+    return false;
+  }
+  if (names.includes("devices")) {
+    // New marks carry no tag layout yet; it is measured once, reads before writes.
+    const desk = app.querySelector<HTMLElement>("[data-desk]");
+    if (desk) layoutDeviceTags(desk, paperTagsFor(state.document, sheet));
+    syncDeviceTabStop(app);
+  }
+  refreshScheduleGrid(state.document);
+  followDerivedRooms();
+  syncKeyPlace();
+  applyChromeState();
+  reattachTextEditor();
+  restorePanelFocus();
+  restoreDeviceFocus();
+  // A patch can take the focused node with it (a picked Device's mark). The
+  // desk takes the keys back, as a full paint's bind does, so Esc, Ctrl+0 and
+  // the arrows keep working. A control he reached from the keyboard keeps the
+  // focus: a patch nobody asked for (the plan's rooms read late, a save
+  // answering) used to pull him off a Sheet tab or the rail mid Tab walk.
+  const active = document.activeElement;
+  const heldByKeys = active instanceof HTMLElement && active !== document.body && active.matches(":focus-visible");
+  if (!active || active === document.body || !(heldByKeys || isTextEntryTarget(active) || active.closest(".dialog, .popover, .schedule-dock, .command-line, [data-desk], [data-rev-section]"))) {
+    focusDeskForKeys(app.querySelector<HTMLElement>("[data-desk]"));
+  }
+  return true;
+}
+
+function fillSlots(paint: SplitPaint): string {
+  return paint.skeleton.replace(/<!--\[([\w-]+)--><!--\1\]-->/g, (all, name: string) => {
+    const html = paint.slots.get(name);
+    return html === undefined ? all : `<!--[${name}-->${html}<!--${name}]-->`;
+  });
+}
+
+function appHtml(): string {
+  const sheet = selectedSheet();
+  setPlacing(state.document ?? null, sheet ?? null, state.pendingBlockId);
   const stencil = state.document
     ? renderStencilHtml({
         document: state.document,
@@ -337,8 +778,8 @@ function render(): void {
         selectedDeviceId: state.selectedDeviceId,
       })
     : "";
-  const toast = state.status
-    ? `<p class="toast" data-kind="${state.statusKind}" role="status">${escapeHtml(state.status)}</p>`
+  const toast = state.status && toastWorthy(state.status, state.statusKind)
+    ? `<p class="toast" data-kind="${state.statusKind}"${state.statusGoSheet ? ` data-go-sheet="${escapeHtml(state.statusGoSheet)}"` : ""}${toastAction ? ` data-action="${escapeHtml(toastAction.label)}"` : ""} role="status">${escapeHtml(state.status)}</p>`
     : "";
   const fileHtml = state.document
     ? renderFileMenuHtml({
@@ -411,7 +852,7 @@ function render(): void {
         })}</aside>`
       : "";
 
-  app.innerHTML = `
+  return `
     <div class="app is-desk ${state.document ? "has-project" : ""} ${sheet ? "has-sheet" : ""} ${state.document?.scheduleView ? "has-schedule" : ""} ${state.chrome.stencil ? "stencil-open" : ""} ${state.chrome.layers ? "layers-open" : ""}">
       ${desk}
       ${scheduleDock}
@@ -424,10 +865,6 @@ function render(): void {
       ${state.pastePrompt ? renderSchedulePasteDialogHtml(state.pastePrompt.error) : ""}
     </div>
   `;
-
-  bind();
-  bindAppFrame();
-  clampFlyouts();
 }
 
 function bind(): void {
@@ -438,12 +875,18 @@ function bind(): void {
     jobFolder.addEventListener("input", () => {
       state.jobFolder = jobFolder.value;
       state.jobError = "";
+      // Asked once: the Project takes the job folder's name until he types his own.
+      if (nameFollowsFolder && projectName instanceof HTMLInputElement) {
+        projectName.value = jobFolder.value;
+        state.projectName = jobFolder.value;
+      }
     });
   }
   if (projectName instanceof HTMLInputElement) {
     projectName.addEventListener("input", () => {
       state.projectName = projectName.value;
       state.nameError = "";
+      nameFollowsFolder = projectName.value === "";
     });
   }
   if (rename instanceof HTMLInputElement) {
@@ -550,6 +993,10 @@ function bind(): void {
         openSheet(id);
       }
     });
+  });
+  document.querySelector("[data-rename-sheet]")?.addEventListener("click", () => {
+    closeChromeMenus();
+    renameSheetTab(state.selectedSheetId);
   });
   document.querySelector("[data-sheet-prev]")?.addEventListener("click", () => {
     if (!state.document) {
@@ -684,8 +1131,17 @@ function bind(): void {
       onSetShapeEnd: (id, end, point, policy) => {
         editShapes({ type: "setShapeEnd", sheetId: state.selectedSheetId!, shapeId: id, end, point }, policy);
       },
+      onEditVertex: (id, op, policy) => {
+        editShapes({ type: "editShapeVertex", sheetId: state.selectedSheetId!, shapeId: id, op }, policy);
+      },
       onDeleteShapes: () => {
         void deleteCurrentSelection();
+      },
+      onNudge: (dxIn, dyIn) => {
+        nudgeSelection(dxIn, dyIn);
+      },
+      onTransformPick: (edit, policy) => {
+        transformPick(edit, policy);
       },
       onEditStart: () => {
         gestureStart = state.document;
@@ -703,16 +1159,16 @@ function bind(): void {
         gestureLive = false;
         if (gestureOwesRender) {
           gestureOwesRender = false;
-          render();
+          renderSoon();
         }
       },
       onReleaseTool: () => {
-        if (state.tool !== "select") {
-          state.tool = "select";
-          resetDrawSession();
-          setStatus("Select");
-          render();
-        }
+        if (state.tool === "select") return false;
+        state.tool = "select";
+        resetDrawSession();
+        setStatus("Select");
+        render();
+        return true;
       },
       onTool: (tool) => {
         armDeskTool(tool);
@@ -738,33 +1194,6 @@ function bind(): void {
       onTrimAt: (xIn, yIn, zoom) => {
         void trimAt(xIn, yIn, zoom);
       },
-      onOffset: (shapeId, xIn, yIn) => {
-        void offsetLine(shapeId, xIn, yIn);
-      },
-      onFillet: (firstId, secondId, radiusIn) => {
-        void filletLines(firstId, secondId, radiusIn);
-      },
-      onChamfer: (firstId, secondId, distanceIn) => {
-        void chamferLines(firstId, secondId, distanceIn);
-      },
-      onRotateAbout: (shapeId, deg, centre) => {
-        void rotateAbout(shapeId, deg, centre);
-      },
-      onMoveShape: (shapeId, dxIn, dyIn) => {
-        void moveShapeBy(shapeId, dxIn, dyIn);
-      },
-      onCopyShape: (shapeId, dxIn, dyIn) => {
-        void copyShapeBy(shapeId, dxIn, dyIn);
-      },
-      onScaleShape: (shapeId, ratio, origin) => {
-        void scaleShapeBy(shapeId, ratio, origin);
-      },
-      onMirrorShape: (shapeId, a, b) => {
-        void mirrorShapeAcross(shapeId, a, b);
-      },
-      onArrayShape: (shapeId, dxIn, dyIn, count) => {
-        void arrayShapeBy(shapeId, dxIn, dyIn, count);
-      },
       onEditShapeText: (shapeId, text) => {
         void editShapeText(shapeId, text);
       },
@@ -777,6 +1206,9 @@ function bind(): void {
       onResizeDevice: (deviceId, widthIn, heightIn) => {
         void resizeDevice(deviceId, widthIn, heightIn);
       },
+      onMoveDevices: (deviceIds, dxIn, dyIn) => {
+        void moveDevices(deviceIds, dxIn, dyIn);
+      },
       onResizeBlock: (deviceId, widthIn, heightIn) => {
         void resizeBlock(deviceId, widthIn, heightIn);
       },
@@ -788,6 +1220,16 @@ function bind(): void {
       },
       onLayerLock: (layerId, locked) => {
         void setLayer({ layerId, locked });
+      },
+      onLayerRename: (layerId, name) => {
+        if (!state.document) return;
+        try {
+          state.document = applyTracked({ document: state.document, action: { type: "renameLayer", layerId, name } });
+          saveSoon("Saved");
+        } catch (error) {
+          setStatus(error instanceof Error ? error.message : "Could not rename that Layer", "error");
+        }
+        render();
       },
       onDropDevice: (blockId, xIn, yIn) => {
         void dropDevice(blockId, xIn, yIn);
@@ -813,7 +1255,7 @@ function bind(): void {
       liveViewId: state.liveViewId,
       onEnterSheetView: (viewId) => {
         state.liveViewId = viewId;
-        setStatus("View · wheel zooms the plan in the window · Esc leaves");
+        setStatus("View · pinch or Ctrl + wheel zooms the plan · click outside or Esc leaves");
         render();
       },
       onZoomSheetView: (viewId, zoom) => {
@@ -850,6 +1292,8 @@ function bind(): void {
         void selectMarker(markerId);
       },
     });
+    // Dimension and Measure: their own presses, overlay and command bar (src/sheet/annotate-wire.ts).
+    bindAnnotate({ root: stack, sheet: sheet ?? null, document: state.document, tool: state.tool });
     bindStencil({
       root: document.querySelector(".app") ?? document.body,
       document: state.document,
@@ -862,10 +1306,13 @@ function bind(): void {
         resetDrawSession();
         if (blockId) {
           state.chrome = { ...state.chrome, stencil: false };
-          // The paper takes the next press, so the phone drawer gets out of the way.
+          // The paper takes the next press, so the phone drawer gets out of the
+          // way, and so does the Stencil laid over the plan at 1024 (review 8:
+          // it kept the plan's left third under it while placing).
           closePhoneDrawer();
+          closeOverlaidLeftPanel();
         }
-        setStatus(blockId ? "Tap the Viewport to drop that Block" : "");
+        setStatus(blockId ? "Click the plan to drop it. Each click drops the next tag; Esc stops" : "");
         render();
       },
       onDropDevice: (blockId, xIn, yIn) => {
@@ -874,6 +1321,10 @@ function bind(): void {
       },
       onDropRejected: (message) => {
         setStatus(message, "error");
+        render();
+      },
+      onStatus: (message) => {
+        setStatus(message);
         render();
       },
       onCreateUnplaced: (blockId) => {
@@ -890,9 +1341,9 @@ function bind(): void {
         render();
       },
     });
-    bindScheduleView({
+    const scheduleViewInput = {
       root: document.querySelector(".app") ?? document.body,
-      onOpen: (kind) => {
+      onOpen: (kind: OpenScheduleKind) => {
         void openSchedule(kind);
       },
       onClose: () => {
@@ -916,21 +1367,23 @@ function bind(): void {
       onPaste: () => {
         void startPasteSchedule();
       },
-      onImportXlsx: (file) => {
+      onImportXlsx: (file: File) => {
         void importScheduleXlsx(file);
       },
-      onSelectDevice: (deviceId) => {
-        state.selectedDeviceId = deviceId;
-        render();
+      onFillRooms: () => {
+        void fillRoomsFromPlan();
       },
-      onEditField: (deviceId, field, value) => {
-        void editScheduleField(deviceId, field, value);
-      },
-      onEditPatchingField: (deviceId, field, value) => {
-        void editPatchingField(deviceId, field, value);
-      },
-    });
+    };
+    bindScheduleView(scheduleViewInput);
+    // The Schedules list is a paint slot; a patch that swaps it binds its cards again.
+    onSlotPatched("schedules-list", (root) => bindScheduleView({ ...scheduleViewInput, root }));
   }
+  mountScheduleGrid({
+    slot: document.querySelector<HTMLElement>("[data-schedule-grid-slot]"),
+    document: state.document,
+    kind: state.document?.scheduleView ?? null,
+    handlers: scheduleGridHandlers,
+  });
 
   if (state.clashPrompt) {
     bindScheduleClashDialog({
@@ -1000,6 +1453,13 @@ function bind(): void {
       }
     });
   }
+  bindDuplicateExtras({
+    root: document,
+    get: () => state.duplicatePrompt,
+    set: (next) => {
+      state.duplicatePrompt = next;
+    },
+  });
   document.querySelector("#duplicate-sheet-form")?.addEventListener("submit", (event) => {
     event.preventDefault();
     void confirmDuplicate();
@@ -1040,6 +1500,52 @@ async function persistOpen(okPrefix: string): Promise<PlotResponse | null> {
 }
 
 /**
+ * Writes an undo, redo or History jump. A step that changes the Project's name
+ * takes the file with it, as the rename did (critique 6, leftover b), so the
+ * job folder never keeps a name he backed out of. A file that never followed
+ * the name (a copy, a hand-named file) is left where it is.
+ */
+async function persistStep(before: PlotDocument | null, okPrefix: string): Promise<void> {
+  // Queued behind any save or rename in flight, so a quick redo after an undo
+  // reads the file name the undo left, not the one it was moving away from.
+  const run = persistChain.then(() => writeStep(before, okPrefix));
+  persistChain = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+async function writeStep(before: PlotDocument | null, okPrefix: string): Promise<void> {
+  const now = state.document;
+  const path = state.openPath;
+  const followed = before && path ? fileNameFromRelativePath(path).toLowerCase() === `${before.project.name.trim()}.plt`.toLowerCase() : false;
+  if (!now || !path || !before || !followed || before.project.name === now.project.name) {
+    await writeOpen(okPrefix);
+    return;
+  }
+  try {
+    const saved = await guardedRename({ path, name: now.project.name, document: withLastOpenSheet(now) });
+    if (!saved?.document) {
+      return;
+    }
+    if (state.document === now) {
+      state.document = saved.document;
+    }
+    state.openPath = saved.path;
+    state.projectName = saved.document.project.name;
+    state.renameName = saved.document.project.name;
+    writeSession();
+    setStatus(`${okPrefix.startsWith("Undo") ? "Renamed the file back to" : "Renamed the file to"} ${fileNameFromRelativePath(saved.path)}`);
+    await refreshAllPlots({ quiet: true });
+  } catch (error) {
+    // The old name is taken by another job now: keep this file, save the step.
+    setStatus(`${error instanceof Error ? error.message : "Could not rename the file"} The file keeps its name.`, "error");
+    await writeOpen(okPrefix);
+  }
+}
+
+/**
  * Stamps the Sheet on the desk into the document so a fresh session that opens
  * this PLT lands back on it instead of the empty desk.
  */
@@ -1054,25 +1560,24 @@ async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
   state.document = withLastOpenSheet(state.document);
   const documentAtSave = state.document;
   const pathAtSave = state.openPath;
-  saveState.set("saving");
-  const saved = await api<PlotResponse>("/api/plots/save", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      jobFolder: state.jobFolder,
-      fileName: fileNameFromRelativePath(pathAtSave),
-      document: documentAtSave,
-    }),
+  // Stale base, no server, read-only tab: the guard says so and keeps the changes.
+  const saved = await guardedSave({
+    jobFolder: state.jobFolder,
+    fileName: fileNameFromRelativePath(pathAtSave),
+    document: documentAtSave,
   });
-  saveState.set("saved");
-  if (state.document !== documentAtSave || state.openPath !== pathAtSave) {
-    return saved;
+  if (!saved) {
+    return null;
   }
-  state.document = saved.document;
+  const reply: PlotResponse = { document: saved.document ?? documentAtSave, path: saved.path };
+  if (state.document !== documentAtSave || state.openPath !== pathAtSave) {
+    return reply;
+  }
+  state.document = reply.document;
   state.openPath = saved.path;
   writeSession();
   setStatus(okPrefix);
-  return saved;
+  return reply;
 }
 
 function openPrintPrompt(): void {
@@ -1110,7 +1615,10 @@ async function confirmPrint(): Promise<void> {
       document: state.document,
       action: { type: "issueSet", scope },
     });
-    const bytes = renderIssuePdf(state.document, scope);
+    // The paper says what the Schedule shows: a blank Location prints the room
+    // the plan names, not the Sheet number (round 7 review).
+    const printed = withRoomsFilled(state.document, await roomsForBlankLocations(state.document).catch(() => []));
+    const bytes = await renderIssuePdf(printed, scope);
     const inspection = inspectIssuePdf(bytes);
     const fileName = issueFileName(state.document.project.name);
     downloadBytes(bytes, fileName, "application/pdf");
@@ -1122,11 +1630,18 @@ async function confirmPrint(): Promise<void> {
           body: JSON.stringify({
             jobFolder: state.jobFolder,
             fileName: fileNameFromRelativePath(state.openPath).replace(/\.plt$/i, ".pdf"),
-            document: state.document,
+            document: printed,
             scope,
           }),
         });
-        setStatus(`Issued ${issued.pageCount} Arch D Sheet${issued.pageCount === 1 ? "" : "s"} · ${issued.path}`);
+        // The copy in the job folder is the one that counts: Open PDF shows that
+        // file, and the toast stays long enough to press it (critique 6, finding 9).
+        setStatus(
+          `Issued ${issued.pageCount} Arch D Sheet${issued.pageCount === 1 ? "" : "s"} · ${issued.path.split(/[\\/]/).pop() ?? issued.path}`,
+          "ok",
+          null,
+          { label: "Open PDF", run: () => window.open(`/api/plots/pdf?path=${encodeURIComponent(issued.path)}`, "_blank", "noopener") },
+        );
       } catch {
         setStatus(`Issued ${inspection.pageCount} Arch D Sheet${inspection.pageCount === 1 ? "" : "s"} (download)`);
       }
@@ -1165,12 +1680,7 @@ async function editField(field: string, value: string): Promise<void> {
   }
   const edit: TitleBlockEdit = { field, value } as Extract<TitleBlockEdit, { field: TitleBlockTextField }>;
   window.clearTimeout(fieldSaveTimer);
-  if (state.document) {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "editTitleBlockField", sheetId: state.selectedSheetId, edit },
-    });
-  }
+  typeIntoField(`field:${field}`, { type: "editTitleBlockField", sheetId: state.selectedSheetId, edit });
   fieldSaveTimer = window.setTimeout(() => {
     fieldSaveTimer = undefined;
     void persistOpen("Saved title block");
@@ -1184,13 +1694,10 @@ async function editRevision(row: number, column: string, value: string): Promise
   if (column !== "number" && column !== "date" && column !== "description" && column !== "by") {
     return;
   }
-  state.document = applyTracked({
-    document: state.document,
-    action: {
-      type: "editTitleBlockField",
-      sheetId: state.selectedSheetId,
-      edit: { field: "revision", row, column, value },
-    },
+  typeIntoField(`revision:${row}:${column}`, {
+    type: "editTitleBlockField",
+    sheetId: state.selectedSheetId,
+    edit: { field: "revision", row, column, value },
   });
   window.clearTimeout(fieldSaveTimer);
   fieldSaveTimer = window.setTimeout(() => {
@@ -1221,8 +1728,14 @@ async function placeUnderlay(file: File): Promise<void> {
     return;
   }
   try {
-    const source = await inspectUnderlayFile(file);
     const before = findSheet(state.document, state.selectedSheetId);
+    // A many-page PDF asks which page; a page of another size asks about the scale (audit 6).
+    const source = await prepareUnderlay(file, before?.viewport.underlay ?? null, before ? viewportBoxInches(before) : undefined);
+    if (!source || !state.document || !state.selectedSheetId) {
+      setStatus("Kept the floor plan as it was");
+      render();
+      return;
+    }
     const paper = before ? { ...before.template.paper } : null;
     const titleBlock = before?.titleBlock;
     state.document = applyTracked({
@@ -1238,7 +1751,13 @@ async function placeUnderlay(file: File): Promise<void> {
     }
     state.focus = "viewport";
     await persistOpen("Placed Underlay");
-    setStatus(`Placed ${source.fileName} on ${state.selectedSheetId}`);
+    const page = (source.pageCount ?? 1) > 1 ? ` page ${source.page}` : "";
+    // A kept scale is news; a plain place shows on the canvas (Rayon shows no toast).
+    setStatus(source.placeAt
+      ? `Placed ${source.fileName}${page} at ${source.placeAt.label}`
+      : before?.viewport.underlay && after?.viewport.drawingScale
+        ? `Drawing Scale ${after.viewport.drawingScale} kept for ${source.fileName}${page}`
+        : `Placed ${source.fileName}${page} on ${state.selectedSheetId}`);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not place that Underlay";
     setStatus(message, "error");
@@ -1252,10 +1771,8 @@ async function nudgeUnderlay(xIn: number, yIn: number): Promise<void> {
   }
   const before = findSheet(state.document, state.selectedSheetId);
   try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "nudgeUnderlay", sheetId: state.selectedSheetId, xIn, yIn },
-    });
+    // Every frame of the drag writes; the release is the one undo step.
+    dragWrite("drag:underlay", { type: "nudgeUnderlay", sheetId: state.selectedSheetId, xIn, yIn }, "Move the Underlay");
     const after = findSheet(state.document, state.selectedSheetId);
     if (before && after) {
       if (JSON.stringify(before.titleBlock) !== JSON.stringify(after.titleBlock)) {
@@ -1313,13 +1830,15 @@ function openDuplicatePrompt(): void {
     render();
     return;
   }
-  state.duplicatePrompt = {
+  const base: DuplicatePrompt = {
     sheetId: sheet.id,
     sourceFloor: sheet.buildingFloor,
     buildingFloor: String(nextDuplicateFloor(sheet.buildingFloor)),
     bringDevices: state.document.duplicateBringDevices,
     error: "",
+    sourceTitle: sheet.titleBlock.drawingTitle,
   };
+  state.duplicatePrompt = { ...base, title: suggestedDuplicateTitle(base, base.buildingFloor) };
   render();
   const floor = document.querySelector("[data-duplicate-floor]");
   if (floor instanceof HTMLInputElement) {
@@ -1370,6 +1889,9 @@ async function confirmDuplicate(): Promise<void> {
         sheetId: prompt.sheetId,
         buildingFloor,
         bringDevices: prompt.bringDevices,
+        title: prompt.title,
+        copyPatch: prompt.copyPatch === true,
+        copyRevisions: prompt.copyRevisions === true,
       },
     });
     const sourceSection = state.document.sections.find((section) =>
@@ -1412,7 +1934,7 @@ async function confirmDuplicate(): Promise<void> {
 }
 
 async function addSheet(section: SectionLetter): Promise<void> {
-  if (state.busy || !state.document || !state.openPath) {
+  if (state.busy || !state.document || !state.openPath || blocksEdits()) {
     return;
   }
   state.busy = true;
@@ -1429,9 +1951,11 @@ async function addSheet(section: SectionLetter): Promise<void> {
     state.pendingMarkerNoteId = null;
     state.focus = "sheet";
     closeChromeMenus();
+    // The new Sheet's empty-Sheet card (Place floor plan) is the next step; a phone drawer would cover it.
+    setChromeState({ phoneStop: null });
     writeSession();
     await persistOpen("Saved");
-    setStatus(created ? `Sheet ${created.id}` : "Sheet created");
+    setStatus(created ? `Sheet ${drawingNumber(created.id)}` : "Sheet created");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not add a Sheet", "error");
   } finally {
@@ -1453,7 +1977,8 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
       action: { type: "dropDevice", sheetId: state.selectedSheetId, blockId, xIn, yIn },
     });
     const created = state.document.devices[state.document.devices.length - 1];
-    state.pendingBlockId = null;
+    // Visio's stamp, Rayon's Loop: a clicked tile stays armed until Esc (audit 7).
+    if (!(state.pendingBlockId === blockId && placeMode.repeat === "loop")) state.pendingBlockId = null;
     if (created) {
       state.document = applyTracked({
         document: state.document,
@@ -1461,16 +1986,21 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
       });
       state.selectedDeviceId = created.id;
     }
-    await persistOpen("Saved Device");
     const sheet = selectedSheet();
     const hidden = created && sheet ? isLayerHidden(sheet.layerStates, created.layerId) : false;
-    setStatus(
-      created
-        ? hidden
-          ? `Dropped ${created.name} · that Layer is hidden on this Sheet`
-          : `Dropped ${created.name}`
-        : `Dropped Device (${before + 1})`,
-    );
+    const said = created
+      ? hidden
+        ? `Dropped ${created.name} · that Layer is hidden on this Sheet`
+        : `Dropped ${created.name}`
+      : `Dropped Device (${before + 1})`;
+    // Paint first, then write, as a move does: the Device shows under the
+    // click at once. Waiting on the disk left a slow save (OneDrive, a busy
+    // PC) with nothing on the plan, so the next click of the loop landed on a
+    // Device he could not see yet.
+    setStatus(said);
+    render();
+    await persistOpen("Saved Device");
+    setStatus(said);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not drop that Device", "error");
   }
@@ -1516,45 +2046,117 @@ async function openSchedule(kind: OpenScheduleKind): Promise<void> {
   if (!state.document) {
     return;
   }
+  // On a phone the card takes the screen; the drawer it was opened from steps down.
+  closePhoneDrawer();
+  closeOverlaidLeftPanel();
   try {
     state.document = applyTracked({
       document: state.document,
       action: { type: "openSchedule", kind },
     });
-    if (kind === "patching") {
-      const first = state.document.sections.flatMap((section) => section.sheets).find((sheet) => isPatchingSheet(sheet));
-      if (first) {
-        state.selectedSheetId = first.id;
-      }
-    }
+    // Opening a schedule only shows the table. It never adds a Sheet or leaves
+    // the Sheet he is on; the card title already says which schedule it is.
     state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
-    setStatus(scheduleStatusName(kind));
+    setStatus("");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not open that Schedule", "error");
   }
   render();
+  void readDerivedRooms();
 }
 
+/**
+ * Location is the room (workflow audit 13). A blank Location shows the nearest
+ * room label on the Underlay PDF, read on the fly and never written: opening a
+ * Schedule leaves the job as it was (critique 5, finding 8). He writes one by
+ * typing it, and all of them with "Fill rooms from plan".
+ */
+let derivedFor: { devices: unknown; sections: unknown } | null = null;
+
+/**
+ * A Schedule shows the plan's rooms, and so do the phone's Device card
+ * (critique 6) and a Patching Sheet on the desk (review 8: it printed the room
+ * and showed "B01").
+ */
+function wantsDerivedRooms(document: PlotDocument | null): boolean {
+  const sheet = document && state.selectedSheetId ? findSheet(document, state.selectedSheetId) : undefined;
+  return Boolean(document?.scheduleView) || Boolean(globalThis.document?.querySelector("[data-device-card]")) || Boolean(sheet && isPatchingSheet(sheet));
+}
+
+async function readDerivedRooms(): Promise<void> {
+  const document = state.document;
+  if (!document || !wantsDerivedRooms(document)) return;
+  derivedFor = { devices: document.devices, sections: document.sections };
+  const found = await roomsForBlankLocations(document).catch(() => []);
+  if (setDerivedRooms(new Map(found.map((item) => [item.deviceId, item.room]))) && state.document) {
+    refreshScheduleGrid(state.document);
+    const sheet = state.selectedSheetId ? findSheet(state.document, state.selectedSheetId) : undefined;
+    if (sheet && isPatchingSheet(sheet)) render();
+  }
+  // The card is already up: its blank Location takes the room as its hint.
+  const card = globalThis.document?.querySelector<HTMLElement>("[data-device-card]");
+  const room = card ? derivedRooms().get(card.dataset.deviceCard ?? "") : undefined;
+  const field = card?.querySelector<HTMLInputElement>('[data-dc-field="location"]');
+  if (field && room) field.placeholder = room;
+}
+
+/** After a paint: a moved or new Device may sit in another room, so read the plan again. */
+function followDerivedRooms(): void {
+  const document = state.document;
+  if (!document || !wantsDerivedRooms(document) || (derivedFor?.devices === document.devices && derivedFor.sections === document.sections)) return;
+  void readDerivedRooms();
+}
+
+/** "Fill rooms from plan": the one step that writes the plan's rooms into blank Locations. */
+async function fillRoomsFromPlan(): Promise<void> {
+  if (!state.document) return;
+  const found = await roomsForBlankLocations(state.document);
+  if (!state.document || found.length === 0) {
+    setStatus("No blank Location has a room label near it on the plan");
+    render();
+    return;
+  }
+  state.document = commitGridEdits({
+    document: state.document,
+    history,
+    actions: found.map((item) => ({ type: "editScheduleField" as const, deviceId: item.deviceId, field: "location" as const, value: item.room })),
+  });
+  setStatus(`Filled ${found.length} Location${found.length === 1 ? "" : "s"} from room names on the plan. Ctrl+Z takes them back.`);
+  render();
+  void persistOpen("Saved Schedule");
+}
+
+function patchingSheetIds(): string[] {
+  return (state.document?.sections ?? [])
+    .flatMap((section) => section.sheets)
+    .filter((sheet) => isPatchingSheet(sheet))
+    .map((sheet) => sheet.id);
+}
+
+/**
+ * Put on Sheets: the one explicit step that adds Patching Schedule Sheets to
+ * the issued set. It says what it made and where, offers "Go to PS1", and
+ * leaves him on the Sheet he was on.
+ */
 async function showPatchingSheet(): Promise<void> {
   if (!state.document) {
     return;
   }
   try {
+    const before = patchingSheetIds();
     state.document = applyTracked({
       document: state.document,
       action: { type: "buildPatchingSchedule" },
     });
-    const first = state.document.sections.flatMap((section) => section.sheets).find((sheet) => isPatchingSheet(sheet));
-    if (first) {
-      state.selectedSheetId = first.id;
-    }
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "closeSchedule" },
-    });
-    state.focus = "sheet";
-    writeSession();
-    setStatus(first ? `${first.id} · ${first.titleBlock.drawingTitle}` : "Patching Schedule");
+    const after = patchingSheetIds();
+    const added = after.filter((id) => !before.includes(id));
+    await persistOpen("Saved");
+    const where = "in Section D, Schedules. They print with the set.";
+    const message =
+      added.length === 0
+        ? `Patching Sheet${after.length === 1 ? "" : "s"} ${after.map(drawingNumber).join(", ")} updated`
+        : `Added Sheet${added.length === 1 ? "" : "s"} ${added.map(drawingNumber).join(", ")} ${added.length === 1 ? where.replace("They print", "It prints") : where}`;
+    setStatus(message, "ok", after[0] ?? null);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not open that Patching Schedule Sheet", "error");
   }
@@ -1598,10 +2200,14 @@ async function exportScheduleXlsx(): Promise<void> {
     return;
   }
   try {
-    const bytes = kind === "patching" ? serializePatchingXlsx(state.document) : serializeScheduleXlsx(state.document, kind);
+    // The file shows what the card shows: each blank Location is its room
+    // (owner's decision 2026-09-29), and the copy remembers it was automatic.
+    const rooms = await planRoomsOf(state.document);
+    const shown = withAutoLocations(state.document, autoRoomsFor(state.document, rooms));
+    const bytes = kind === "patching" ? serializePatchingXlsx(shown) : serializeScheduleXlsx(shown, kind);
     state.document = applyTracked({
       document: state.document,
-      action: { type: "exportSchedule", kind },
+      action: { type: "exportSchedule", kind, rooms },
     });
     const safe = state.document.project.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
     downloadBytes(
@@ -1623,10 +2229,12 @@ async function copySchedule(): Promise<void> {
     return;
   }
   try {
-    const tsv = kind === "patching" ? serializePatchingTsv(state.document) : serializeScheduleTsv(state.document, kind);
+    const rooms = await planRoomsOf(state.document);
+    const shown = withAutoLocations(state.document, autoRoomsFor(state.document, rooms));
+    const tsv = kind === "patching" ? serializePatchingTsv(shown) : serializeScheduleTsv(shown, kind);
     state.document = applyTracked({
       document: state.document,
-      action: { type: "exportSchedule", kind },
+      action: { type: "exportSchedule", kind, rooms },
     });
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(tsv);
@@ -1695,9 +2303,9 @@ async function importScheduleXlsx(file: File): Promise<void> {
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (state.document?.scheduleView === "patching") {
-      await applyPatchingRows(parsePatchingXlsx(bytes));
+      await applyPatchingRows(await parsePatchingXlsx(bytes));
     } else {
-      await applyScheduleRows(parseScheduleXlsx(bytes));
+      await applyScheduleRows(await parseScheduleXlsx(bytes));
     }
   } catch (error) {
     if (!(error instanceof ScheduleClashError) && !(error instanceof PatchingClashError)) {
@@ -1719,7 +2327,7 @@ async function applyJobPatchingExcel(): Promise<void> {
     );
     const binary = atob(payload.bytesBase64);
     const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-    await applyPatchingRows(parsePatchingXlsx(bytes));
+    await applyPatchingRows(await parsePatchingXlsx(bytes));
   } catch (error) {
     if (!(error instanceof PatchingClashError)) {
       setStatus(error instanceof Error ? error.message : "Could not apply that job Excel", "error");
@@ -1731,6 +2339,7 @@ async function applyJobPatchingExcel(): Promise<void> {
 async function applyScheduleRows(
   rows: readonly ScheduleExcelRow[],
   resolutions?: readonly ScheduleClashResolution[],
+  blocks?: Readonly<Record<string, string>>,
 ): Promise<void> {
   const kind = currentScheduleKind();
   if (!state.document || !kind || !isScheduleKind(kind)) {
@@ -1741,9 +2350,11 @@ async function applyScheduleRows(
     placement: device.placement,
   }));
   try {
+    const rooms = await planRoomsOf(state.document);
+    const report = applyScheduleExcelOn({ document: state.document, kind, rows, resolutions, blocks, rooms: autoRoomsFor(state.document, rooms) }).report;
     state.document = applyTracked({
       document: state.document,
-      action: { type: "applyScheduleExcel", kind, rows, resolutions },
+      action: { type: "applyScheduleExcel", kind, rows, resolutions, blocks, rooms },
     });
     state.clashPrompt = null;
     state.pendingScheduleRows = null;
@@ -1756,17 +2367,13 @@ async function applyScheduleRows(
       throw new Error("Excel must not place or move a Device on the plan");
     }
     await persistOpen("Saved Schedule");
-    const created = state.document.devices.length - before.length;
-    setStatus(
-      created > 0
-        ? `Applied Excel · ${created} Unplaced Device${created === 1 ? "" : "s"}`
-        : "Applied Excel",
-    );
+    reviewImport(kind, report, (picked) => void applyScheduleRows(rows.filter((row) => picked[row.tag.trim()]), undefined, picked).then(render, render));
   } catch (error) {
     if (error instanceof ScheduleClashError) {
       state.pendingScheduleRows = rows;
-      state.clashPrompt = { kind, clashes: error.clashes, choices: {} };
-      setStatus("Same-field clash. Keep mine or take Excel.", "error");
+      const others = countOtherChanges({ type: "applyScheduleExcel", kind, rows, resolutions: error.clashes.map((clash) => ({ tag: clash.tag, field: clash.field, choice: "keep-mine" as const })) });
+      state.clashPrompt = { kind, clashes: error.clashes, choices: {}, others };
+      setStatus(`Plot and Excel disagree on ${error.clashes.length} cell${error.clashes.length === 1 ? "" : "s"}. Pick which to keep.`);
       throw error;
     }
     setStatus(error instanceof Error ? error.message : "Could not apply Excel", "error");
@@ -1777,6 +2384,7 @@ async function applyScheduleRows(
 async function applyPatchingRows(
   rows: readonly PatchingExcelRow[],
   resolutions?: readonly PatchingClashResolution[],
+  blocks?: Readonly<Record<string, string>>,
 ): Promise<void> {
   if (!state.document) {
     return;
@@ -1786,9 +2394,11 @@ async function applyPatchingRows(
     placement: device.placement,
   }));
   try {
+    const rooms = await planRoomsOf(state.document);
+    const report = applyPatchingExcelOn({ document: state.document, rows, resolutions, blocks, rooms: autoRoomsFor(state.document, rooms) }).report;
     state.document = applyTracked({
       document: state.document,
-      action: { type: "applyPatchingExcel", rows, resolutions },
+      action: { type: "applyPatchingExcel", rows, resolutions, blocks, rooms },
     });
     state.clashPrompt = null;
     state.pendingScheduleRows = null;
@@ -1801,17 +2411,87 @@ async function applyPatchingRows(
       throw new Error("Excel must not place or move a Device on the plan");
     }
     await persistOpen("Saved Patching Schedule");
-    setStatus("Applied Patching Excel");
+    reviewImport("patching", report, (picked) => void applyPatchingRows(rows.filter((row) => picked[row.tag.trim()]), undefined, picked).then(render, render));
   } catch (error) {
     if (error instanceof PatchingClashError) {
       state.pendingPatchingRows = rows;
-      state.clashPrompt = { kind: "patching", clashes: error.clashes, choices: {} };
-      setStatus("Same-field clash. Keep mine or take Excel.", "error");
+      const others = countOtherChanges({ type: "applyPatchingExcel", rows, resolutions: error.clashes.map((clash) => ({ tag: clash.tag, field: clash.field, choice: "keep-mine" as const })) });
+      state.clashPrompt = { kind: "patching", clashes: error.clashes, choices: {}, others };
+      setStatus(`Plot and Excel disagree on ${error.clashes.length} cell${error.clashes.length === 1 ? "" : "s"}. Pick which to keep.`);
       throw error;
     }
     setStatus(error instanceof Error ? error.message : "Could not apply Excel", "error");
     throw error;
   }
+}
+
+/**
+ * How many Devices an import changes besides the clashing cells: a dry run with
+ * every clash kept as it is in Plot, compared Device by Device.
+ */
+function countOtherChanges(action: PlotAction): number {
+  if (!state.document) {
+    return 0;
+  }
+  try {
+    const trial = applyAction({ document: state.document, action });
+    const before = new Map(state.document.devices.map((device) => [device.id, JSON.stringify(device)]));
+    return trial.devices.filter((device) => before.get(device.id) !== JSON.stringify(device)).length;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * One summary line for every import; the review list only when a row was
+ * held back, so a clean import is one toast (workflow audit 4).
+ */
+function reviewImport(kind: OpenScheduleKind, report: ImportReport, onAdd: (blocks: Record<string, string>) => void): void {
+  setStatus(`Imported from Excel. ${importSummary(report)}.`);
+  if (report.skipped.length > 0 && state.document) {
+    openImportReview({ report, options: reviewBlockOptions(state.document, kind), source: "Excel", onAdd });
+  }
+}
+
+/**
+ * A Schedule row, a Find hit and the phone card all land on a Device the same
+ * way (workflow audit 3 and 9): its Sheet opens, it is picked, and the plan
+ * scrolls it clear of the Schedule card. `zoom` is the row menu's Show on plan.
+ */
+function showDevice(deviceId: string, zoom = false): void {
+  const device = state.document?.devices.find((item) => item.id === deviceId);
+  if (!state.document || !device) return;
+  if (device.placement.kind !== "placed") {
+    setStatus(`${device.name} is Unplaced. Drag it from the Unplaced well onto a Sheet.`);
+    render();
+    linkScheduleRow(deviceId);
+    return;
+  }
+  const sheetId = device.placement.sheetId;
+  const moved = sheetId !== state.selectedSheetId;
+  if (moved) openSheet(sheetId);
+  state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: [{ kind: "device", id: deviceId }] } });
+  syncSelectedDevice();
+  render();
+  // On the phone the plan sits at Fit with 10 px tags: a found Device is
+  // zoomed to, then nudged clear of the card that rises for it.
+  const close = zoom || isPhone();
+  window.setTimeout(() => {
+    if (close) zoomToSelection();
+    window.setTimeout(() => revealDevice(deviceId), close ? 60 : 0);
+  }, moved ? 260 : 0);
+}
+
+function goToFindHit(hit: FindHit): void {
+  if (hit.kind === "device") {
+    showDevice(hit.deviceId);
+    return;
+  }
+  if (hit.sheetId !== state.selectedSheetId) openSheet(hit.sheetId);
+  if (!state.document) return;
+  state.document = applyTracked({ document: state.document, action: { type: "selectNote", sheetId: hit.sheetId, noteId: hit.noteId } });
+  render();
+  showNoteCard(hit.sheetId, hit.noteId);
 }
 
 function chooseClash(tag: string, field: string, choice: ScheduleClashChoice): void {
@@ -1868,42 +2548,80 @@ async function applyClashChoices(): Promise<void> {
   render();
 }
 
-async function editPatchingField(deviceId: string, field: PatchingField, value: string): Promise<void> {
-  if (!state.document) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "editPatchingField", deviceId, field, value },
-    });
-    window.clearTimeout(fieldSaveTimer);
-    fieldSaveTimer = window.setTimeout(() => {
-      void persistOpen("Saved Patching Schedule");
-    }, 280);
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not edit that Patching field", "error");
+/**
+ * The Schedule grid's way into the model. A typed cell, a clear or a fill is
+ * one gesture and one undo step; a paste goes through the Excel apply, so it
+ * matches by Tag, asks about clashes and never places a Device on the plan.
+ */
+const scheduleGridHandlers: GridHandlers = {
+  onEdits: (kind, edits) => {
+    if (!state.document || state.document.scheduleView !== kind) {
+      return;
+    }
+    try {
+      const actions = actionsForEdits(gridViewOf(state.document, kind), edits);
+      if (actions.length > 0) {
+        state.document = commitGridEdits({ document: state.document, actions, history });
+        window.clearTimeout(fieldSaveTimer);
+        fieldSaveTimer = window.setTimeout(() => {
+          void persistOpen(kind === "patching" ? "Saved Patching Schedule" : "Saved Schedule");
+        }, 280);
+      }
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not edit that Schedule cell", "error");
+    }
     render();
-  }
-}
+  },
+  onPaste: (kind, plan) => {
+    void applyGridPaste(kind, plan);
+  },
+  onError: (message) => {
+    setStatus(message, "error");
+    render();
+  },
+  onUndo: () => {
+    void undoStep();
+  },
+  onRedo: () => {
+    void redoStep();
+  },
+  onRowPick: (_kind, deviceId) => showDevice(deviceId),
+  onShowOnPlan: (deviceId) => showDevice(deviceId, true),
+  // A row is a Device: deleting it asks the same renumber-or-gap question the plan does.
+  onDeleteDevice: (deviceId) => {
+    state.selectedDeviceId = deviceId;
+    state.deletePromptId = deviceId;
+    state.deletePromptIds = [deviceId];
+    render();
+  },
+};
 
-async function editScheduleField(deviceId: string, field: ScheduleField, value: string): Promise<void> {
-  if (!state.document) {
+async function applyGridPaste(kind: OpenScheduleKind, plan: GridPastePlan): Promise<void> {
+  if (!state.document || state.document.scheduleView !== kind) {
     return;
   }
   try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "editScheduleField", deviceId, field, value },
-    });
-    window.clearTimeout(fieldSaveTimer);
-    fieldSaveTimer = window.setTimeout(() => {
-      void persistOpen("Saved Schedule");
-    }, 280);
+    // Renamed Tags and the cells beside them land together: one paste, one Ctrl+Z.
+    const actions = pasteGridActions(gridViewOf(state.document, kind), plan);
+    if (actions.length > 0) {
+      state.document = commitGridEdits({ document: state.document, actions, history });
+      void persistOpen(kind === "patching" ? "Saved Patching Schedule" : "Saved Schedule");
+    }
+    if (kind === "patching" && plan.patchingRows.length > 0) {
+      await applyPatchingRows(plan.patchingRows);
+    } else if (kind !== "patching" && plan.scheduleRows.length > 0) {
+      await applyScheduleRows(plan.scheduleRows);
+    }
+    if (plan.skipped > 0) {
+      const rows = `${plan.skipped} row${plan.skipped === 1 ? "" : "s"}`;
+      setStatus(`Pasted. ${rows} past the last Device had no Tag and were left out.`, "error");
+    }
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not edit that Schedule field", "error");
-    render();
+    if (!(error instanceof ScheduleClashError) && !(error instanceof PatchingClashError)) {
+      setStatus(error instanceof Error ? error.message : "Could not paste those cells", "error");
+    }
   }
+  render();
 }
 
 async function setBuildingFloor(buildingFloor: number): Promise<void> {
@@ -1965,10 +2683,7 @@ async function zoomSheetView(viewId: string, zoom: number): Promise<void> {
     return;
   }
   try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "setSheetViewZoom", sheetId: state.selectedSheetId, viewId, zoom },
-    });
+    dragWrite(`wheel:view:${viewId}`, { type: "setSheetViewZoom", sheetId: state.selectedSheetId, viewId, zoom }, "Zoom View", "pause");
     await persistOpen("Zoomed View");
     render();
   } catch (error) {
@@ -2000,9 +2715,12 @@ async function addNotes(): Promise<void> {
     return;
   }
   try {
+    // In empty paper, clear of the plan and the title block (critique 6).
+    const onDesk = findSheet(state.document, state.selectedSheetId);
+    const at = onDesk && !onDesk.notes ? findNotesSpot(onDesk) : undefined;
     state.document = applyTracked({
       document: state.document,
-      action: { type: "addNotes", sheetId: state.selectedSheetId },
+      action: { type: "addNotes", sheetId: state.selectedSheetId, ...(at ? { at } : {}) },
     });
     const first = findSheet(state.document, state.selectedSheetId)?.notes?.notes[0];
     if (first) {
@@ -2012,19 +2730,28 @@ async function addNotes(): Promise<void> {
       });
     }
     state.selectedDeviceId = null;
-    state.chrome = { ...CHROME_CLOSED, notes: true, stencil: state.chrome.stencil };
+    // The Notes list is where he types (workflow audit 2), so it opens with the
+    // caret in note 1. The dock's Notes menu stays shut: its close-on-press
+    // repainted the desk under his first click and dropped the caret.
+    state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
+    openLeftPanel("notes");
+    setStatus("Notes on the Sheet · type note 1, Enter for the next");
+    render();
+    if (first) {
+      focusNoteRow(first.id);
+    }
     await persistOpen("Saved Notes");
-    setStatus("Notes on the Sheet");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not add Notes", "error");
+    render();
   }
-  render();
 }
 
-async function addNoteItem(): Promise<void> {
+async function addNoteItem(): Promise<string | null> {
   if (!state.document || !state.selectedSheetId) {
-    return;
+    return null;
   }
+  let createdId: string | null = null;
   try {
     state.document = applyTracked({
       document: state.document,
@@ -2037,12 +2764,17 @@ async function addNoteItem(): Promise<void> {
         action: { type: "selectNote", sheetId: state.selectedSheetId, noteId: last.id },
       });
     }
-    await persistOpen("Saved Note");
+    createdId = last?.id ?? null;
     setStatus(last ? `Note ${last.number}` : "Note added");
+    render();
+    // Not awaited: the new note takes the caret now, so a fast typist's keys
+    // after Enter land in it rather than in the note he just left.
+    void persistOpen("Saved Note");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not add a Note", "error");
+    render();
   }
-  render();
+  return createdId;
 }
 
 async function editNote(noteId: string, patch: { number?: number; text?: string }): Promise<void> {
@@ -2050,10 +2782,13 @@ async function editNote(noteId: string, patch: { number?: number; text?: string 
     return;
   }
   try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "editNote", sheetId: state.selectedSheetId, noteId, ...patch },
-    });
+    const action: PlotAction = { type: "editNote", sheetId: state.selectedSheetId, noteId, ...patch };
+    if (patch.number === undefined) {
+      // Typing a note is one undo step per note, like a title block field.
+      typeIntoField(`note:${noteId}`, action, historyLabel(action) ?? "Edit a Note");
+    } else {
+      state.document = applyTracked({ document: state.document, action });
+    }
     const sheet = findSheet(state.document, state.selectedSheetId);
     if (sheet) {
       syncMarkerNumbers(document.querySelector(".desk-stack") ?? document.body, sheet);
@@ -2073,10 +2808,7 @@ async function moveNotes(xIn: number, yIn: number): Promise<void> {
     return;
   }
   try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "moveNotes", sheetId: state.selectedSheetId, xIn, yIn },
-    });
+    dragWrite("drag:notes", { type: "moveNotes", sheetId: state.selectedSheetId, xIn, yIn }, "Move Notes frame");
     window.clearTimeout(fieldSaveTimer);
     fieldSaveTimer = window.setTimeout(() => {
       void persistOpen("Saved Notes");
@@ -2092,10 +2824,7 @@ async function resizeNotes(widthIn: number, heightIn: number): Promise<void> {
     return;
   }
   try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "resizeNotes", sheetId: state.selectedSheetId, widthIn, heightIn },
-    });
+    dragWrite("drag:notes-size", { type: "resizeNotes", sheetId: state.selectedSheetId, widthIn, heightIn }, "Resize Notes frame");
     window.clearTimeout(fieldSaveTimer);
     fieldSaveTimer = window.setTimeout(() => {
       void persistOpen("Saved Notes");
@@ -2116,12 +2845,20 @@ function clearNoteOrMarkerSelection(): void {
   });
 }
 
+/** The note he last picked or typed in: Place marker points at it once the pick has gone (review 8). */
+let lastNoteId: string | null = null;
+
 async function selectNote(noteId: string | null): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
   }
+  if (noteId) lastNoteId = noteId;
   if (state.document.selection.kind === "note" && state.document.selection.noteId === noteId) {
     return;
+  }
+  // Picking another note while Place marker is armed points the next Marker at it.
+  if (state.pendingMarkerNoteId && noteId) {
+    state.pendingMarkerNoteId = noteId;
   }
   const active = document.activeElement;
   const restore =
@@ -2171,12 +2908,13 @@ function togglePlaceMarker(): void {
   }
   if (state.pendingMarkerNoteId) {
     state.pendingMarkerNoteId = null;
-    setStatus("Marker place cancelled");
+    setStatus("Done placing markers");
     render();
     return;
   }
   const sheet = findSheet(state.document, state.selectedSheetId);
-  const note = sheet ? selectedNoteOf(sheet, state.document.selection) ?? sheet.notes?.notes[0] : undefined;
+  const last = sheet?.notes?.notes.find((item) => item.id === lastNoteId);
+  const note = sheet ? selectedNoteOf(sheet, state.document.selection) ?? last ?? sheet.notes?.notes[0] : undefined;
   if (!note) {
     setStatus("Add Notes before you drop a Marker", "error");
     render();
@@ -2230,10 +2968,15 @@ async function dropMarker(noteId: string, xIn: number, yIn: number, puff: boolea
         action: { type: "selectMarker", sheetId: state.selectedSheetId, markerId: created.id },
       });
     }
-    state.pendingMarkerNoteId = null;
+    // Place marker stays armed, as Rayon's Loop does: click, click, Esc stops.
     state.selectedDeviceId = null;
+    const number = findSheet(state.document, state.selectedSheetId)?.notes?.notes.find((note) => note.id === noteId)?.number;
+    const said = `Marker for note ${number ?? "?"} dropped · click for another · Esc stops`;
+    // Paint first, then write, as dropDevice does: the Marker shows at once.
+    setStatus(said);
+    render();
     await persistOpen("Saved Marker");
-    setStatus("Dropped Marker");
+    setStatus(said);
   } catch (error) {
     state.pendingMarkerNoteId = null;
     setStatus(error instanceof Error ? error.message : "Could not drop that Marker", "error");
@@ -2273,12 +3016,16 @@ async function retargetSelectedMarker(noteId: string): Promise<void> {
   render();
 }
 
-async function deleteSelectedNote(): Promise<void> {
+async function deleteSelectedNote(noteId?: string): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
   }
   const sheet = findSheet(state.document, state.selectedSheetId);
-  const note = sheet ? selectedNoteOf(sheet, state.document.selection) : undefined;
+  const note = sheet
+    ? noteId
+      ? sheet.notes?.notes.find((item) => item.id === noteId)
+      : selectedNoteOf(sheet, state.document.selection)
+    : undefined;
   if (!note) {
     return;
   }
@@ -2367,6 +3114,10 @@ function promptDeleteSelection(): void {
     return;
   }
   if (deviceIds.length > 0) {
+    if (deleteModeChosen()) {
+      void deleteWithRememberedMode(items);
+      return;
+    }
     state.deletePromptId = deviceIds[0] ?? null;
     state.deletePromptIds = deviceIds;
     render();
@@ -2375,6 +3126,54 @@ function promptDeleteSelection(): void {
   if (items.length > 0) {
     void deleteCurrentSelection();
   }
+}
+
+/**
+ * "Plot remembers your choice": once he has chosen Renumber or Leave a gap on
+ * this Project, a delete goes straight through with that choice, as one undo
+ * step, and the toast offers the other one (feel audit 19).
+ */
+function deleteModeKey(): string {
+  return `plot.deleteModeChosen:${state.document?.project.id ?? ""}`;
+}
+
+function deleteModeChosen(): boolean {
+  try {
+    return localStorage.getItem(deleteModeKey()) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function rememberDeleteMode(): void {
+  try {
+    localStorage.setItem(deleteModeKey(), "1");
+  } catch {
+    // A private window keeps asking; nothing is lost.
+  }
+}
+
+async function deleteWithRememberedMode(items: readonly PickItem[]): Promise<void> {
+  if (!state.document) {
+    return;
+  }
+  const mode = state.document.deviceDeleteMode;
+  const other: DeviceDeleteMode = mode === "gap" ? "resequence" : "gap";
+  const count = items.length;
+  const before = state.document.devices;
+  await deleteCurrentSelection(mode);
+  setStatus(deleteToast(before, state.document?.devices ?? [], items), "ok", null, {
+    label: other === "gap" ? "Leave a gap instead" : "Renumber instead",
+    run: () => {
+      void (async () => {
+        await undoStep();
+        if (!state.document || !state.selectedSheetId) return;
+        state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: state.selectedSheetId, items } });
+        await deleteCurrentSelection(other);
+      })();
+    },
+  });
+  render();
 }
 
 async function deleteCurrentSelection(mode?: DeviceDeleteMode): Promise<void> {
@@ -2423,11 +3222,37 @@ function selectAllOnSheet(): void {
   void selectItems(items);
 }
 
+/** A drag on placed Devices: one write, one undo step, and they stay picked. */
+async function moveDevices(deviceIds: readonly string[], dxIn: number, dyIn: number): Promise<void> {
+  if (!state.document || !state.selectedSheetId || deviceIds.length === 0) {
+    return;
+  }
+  try {
+    state.document = applyTracked({
+      document: state.document,
+      action: { type: "moveDevices", sheetId: state.selectedSheetId, deviceIds, dxIn, dyIn },
+    });
+    state.document = applyTracked({
+      document: state.document,
+      action: { type: "selectItems", sheetId: state.selectedSheetId, items: deviceIds.map((id) => ({ kind: "device" as const, id })) },
+    });
+    syncSelectedDevice();
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not move that", "error");
+  }
+  // Paint first, then write: the drop shows at once, not after the save.
+  render();
+  saveSoon("Saved");
+}
+
 async function selectItems(items: readonly PickItem[]): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
   }
   state.pendingBlockId = null;
+  if (!(items.length === 1 && items[0]!.kind === "device")) {
+    noteStack(null);
+  }
   try {
     state.document = applyTracked({
       document: state.document,
@@ -2514,159 +3339,6 @@ async function trimAt(xIn: number, yIn: number, zoom = 1): Promise<void> {
   render();
 }
 
-async function offsetLine(shapeId: string, xIn: number, yIn: number): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "offsetLine", sheetId: state.selectedSheetId, shapeId, through: { xIn, yIn } },
-    });
-    await persistOpen("Saved");
-    setStatus("Offset the Line");
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not offset", "error");
-  }
-  render();
-}
-
-async function filletLines(firstId: string, secondId: string, radiusIn: number): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "filletLines", sheetId: state.selectedSheetId, firstId, secondId, radiusIn },
-    });
-    await persistOpen("Saved");
-    setStatus("Fillet");
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not fillet", "error");
-  }
-  render();
-}
-
-async function chamferLines(firstId: string, secondId: string, distanceIn: number): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "chamferLines", sheetId: state.selectedSheetId, firstId, secondId, distanceIn },
-    });
-    await persistOpen("Saved");
-    setStatus("Chamfer");
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not chamfer", "error");
-  }
-  render();
-}
-
-async function rotateAbout(shapeId: string, deg: number, centre: { xIn: number; yIn: number }): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "rotateShape", sheetId: state.selectedSheetId, shapeId, deg, centre },
-    });
-    await persistOpen("Saved");
-    setStatus("Rotated");
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not rotate", "error");
-  }
-  render();
-}
-
-async function moveShapeBy(shapeId: string, dxIn: number, dyIn: number): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "moveShapes", sheetId: state.selectedSheetId, shapeIds: [shapeId], dxIn, dyIn },
-    });
-    await persistOpen("Saved");
-    setStatus("Moved");
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not move", "error");
-  }
-  render();
-}
-
-async function copyShapeBy(shapeId: string, dxIn: number, dyIn: number): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "copyShape", sheetId: state.selectedSheetId, shapeId, dxIn, dyIn },
-    });
-    await persistOpen("Saved");
-    setStatus("Copied");
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not copy", "error");
-  }
-  render();
-}
-
-async function scaleShapeBy(shapeId: string, ratio: number, origin: { xIn: number; yIn: number }): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "scaleShape", sheetId: state.selectedSheetId, shapeId, ratio, origin },
-    });
-    await persistOpen("Saved");
-    setStatus("Scaled");
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not scale", "error");
-  }
-  render();
-}
-
-async function mirrorShapeAcross(shapeId: string, a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "mirrorShape", sheetId: state.selectedSheetId, shapeId, a, b },
-    });
-    await persistOpen("Saved");
-    setStatus("Mirrored");
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not mirror", "error");
-  }
-  render();
-}
-
-async function arrayShapeBy(shapeId: string, dxIn: number, dyIn: number, count: number): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "arrayShape", sheetId: state.selectedSheetId, shapeId, dxIn, dyIn, count },
-    });
-    await persistOpen("Saved");
-    setStatus("Array");
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not array", "error");
-  }
-  render();
-}
-
 async function editShapeText(shapeId: string, text: string): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
@@ -2687,9 +3359,7 @@ async function editShapeText(shapeId: string, text: string): Promise<void> {
 /** §4.2 — one place arms a tool, so the tool bar and the desk cannot disagree. */
 function armDeskTool(tool: DeskTool): void {
   state.tool = tool;
-  resetOffsetPick();
-  resetModifyPick();
-  state.pendingBlockId = tool === "select" ? state.pendingBlockId : null;
+  state.pendingBlockId = null;
   state.pendingMarkerNoteId = tool === "select" ? state.pendingMarkerNoteId : null;
   state.chrome = { ...state.chrome, draw: false };
   if (!isDrawTool(tool)) {
@@ -2704,7 +3374,7 @@ function toolLabel(tool: DeskTool): string {
     return "Line · click two points · Shift 15°";
   }
   if (tool === "wall") {
-    return "Wall · click two points · two parallel lines";
+    return "Wall · click each corner · Done or Enter finishes";
   }
   if (tool === "offset") {
     return "Offset · click a Line, then click the side";
@@ -2758,27 +3428,61 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
   try {
     const action = drawAction(commit, state.selectedSheetId);
     state.document = applyTracked({ document: state.document, action });
+    // Rayon leaves what it just drew selected, so the panel shows the new
+    // Shape and a Device picked before the draw stops painting blue.
     const created = findSheet(state.document, state.selectedSheetId)?.shapes.at(-1);
-    if (created && (created.geom.kind === "line" || created.geom.kind === "arrow")) {
+    if (created) {
       state.document = applyTracked({
         document: state.document,
         action: { type: "selectItems", sheetId: state.selectedSheetId, items: [{ kind: "shape", id: created.id }] },
       });
     }
+    // A divider that split a Zone leaves the new piece picked, its name ready to type.
+    const splitZone = commit.type === "drawZoneDivider" && created?.geom.kind === "zone" ? created : null;
+    state.selectedDeviceId = null;
+    // Rayon's Once: one Shape, then back to Select with it picked. Loop keeps
+    // the command armed for the next one.
+    const once = chromeState().drawRepeat === "once";
+    if (once) {
+      state.tool = "select";
+      resetDrawSession();
+    }
     await persistOpen("Saved Shape");
-    setStatus(savedShapeStatus(commit));
+    if (once && state.tool === "select") {
+      resetDrawSession();
+    }
+    setStatus(splitZone && splitZone.geom.kind === "zone" ? `Split the Zone. Type a name for ${splitZone.geom.name}` : savedShapeStatus(commit));
+    render();
+    if (splitZone) focusZoneName();
+    return;
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not draw that Shape", "error");
   }
   render();
 }
 
+/** The picked Zone's name field in the right panel, focused with its text selected. */
+function focusZoneName(): void {
+  requestAnimationFrame(() => {
+    const field = document.querySelector<HTMLInputElement>('[data-wall-edit="zone-name"]');
+    if (!field) return;
+    field.focus({ preventScroll: true });
+    field.select();
+  });
+}
+
 function drawAction(commit: DrawCommit, sheetId: string): PlotAction {
+  if (commit.type === "drawWalls") {
+    return wallDrawAction(commit, sheetId, selectedSheet());
+  }
   if (commit.type === "drawLine") {
     return { type: "drawLine", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
   }
   if (commit.type === "drawWall") {
     return { type: "drawWall", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
+  }
+  if (commit.type === "drawZoneDivider") {
+    return { type: "drawZoneDivider", sheetId, a: commit.a, b: commit.b };
   }
   if (commit.type === "drawArrow") {
     return { type: "drawArrow", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
@@ -2838,11 +3542,17 @@ function drawAction(commit: DrawCommit, sheetId: string): PlotAction {
 }
 
 function savedShapeStatus(commit: DrawCommit): string {
+  if (commit.type === "drawWalls") {
+    return wallDrawStatus(commit);
+  }
   if (commit.type === "drawLine") {
     return "Drew a Line";
   }
   if (commit.type === "drawWall") {
     return "Drew a Wall";
+  }
+  if (commit.type === "drawZoneDivider") {
+    return "Drew a Zone divider";
   }
   if (commit.type === "drawArrow") {
     return "Drew an Arrow";
@@ -2967,10 +3677,8 @@ async function resizeDevice(deviceId: string, widthIn: number, heightIn: number)
     return;
   }
   try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "resizeDevice", deviceId, widthIn, heightIn },
-    });
+    // Every frame of the corner drag writes; the release is the one undo step.
+    dragWrite(`drag:device-size:${deviceId}`, { type: "resizeDevice", deviceId, widthIn, heightIn }, "Resize Device");
     window.clearTimeout(fieldSaveTimer);
     fieldSaveTimer = window.setTimeout(() => {
       void persistOpen("Saved size");
@@ -3062,6 +3770,7 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
   if (!state.document || (state.deletePromptIds.length === 0 && !state.deletePromptId)) {
     return;
   }
+  rememberDeleteMode();
   if (selectionItems(state.document.selection).length > 0) {
     await deleteCurrentSelection(mode);
     return;
@@ -3088,39 +3797,230 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
 }
 
 async function undoStep(): Promise<void> {
+  if (blocksEdits()) return;
+  closeFieldSession();
   const step = history.undo();
-  if (!step) {
+  if (!step || !state.document) {
     return;
   }
-  state.document = step.document;
+  const before = state.document;
+  state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
+  // The delete choice is a preference, not part of the drawing (critique 4, finding 5).
+  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(step.document, state.document), state.document));
   resetDrawSession();
   syncSelectedSheet();
   syncSelectedDevice();
   render();
-  await persistOpen(`Undo ${step.label}`);
+  await persistStep(before, `Undo ${step.label}`);
   render();
 }
 
 async function redoStep(): Promise<void> {
+  if (blocksEdits()) return;
+  closeFieldSession();
   const step = history.redo();
-  if (!step) {
+  if (!step || !state.document) {
     return;
   }
-  state.document = step.document;
+  const before = state.document;
+  state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
+  // The delete choice is a preference, not part of the drawing (critique 4, finding 5).
+  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(step.document, state.document), state.document));
   resetDrawSession();
   syncSelectedSheet();
   syncSelectedDevice();
   render();
-  await persistOpen(`Redo ${step.label}`);
+  await persistStep(before, `Redo ${step.label}`);
   render();
 }
 
+/**
+ * Rayon's type-anywhere, meshed with §11's letters. A mapped letter arms its
+ * tool at once (press it again to put it down; `m` is Move, as in AutoCAD);
+ * `n` and `b` place a Notes frame and a Marker; any other letter opens the command line with that letter in it.
+ * While a command waits for a number, a digit goes straight into its pill.
+ */
+function typeAnywhere(event: KeyboardEvent): boolean {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1 || !state.document) {
+    return false;
+  }
+  if (state.fileDialog || state.printPrompt || state.duplicatePrompt || state.clashPrompt || state.pastePrompt) {
+    return false;
+  }
+  const pill = document.querySelector<HTMLInputElement>("[data-command-fields]:not([hidden]) input");
+  if (pill && /^[0-9.\-]$/.test(event.key)) {
+    event.preventDefault();
+    pill.focus();
+    pill.value += event.key;
+    return true;
+  }
+  const key = event.key.toLowerCase();
+  if (!/^[a-z]$/.test(key) || event.shiftKey) {
+    return false;
+  }
+  event.preventDefault();
+  // Inside any command that shows Once / Loop (Shapes, Wall, Dimension...), L is
+  // Rayon's toggle, not the Line tool.
+  if (matchesShortcut(event, "place-repeat") && (isDrawTool(state.tool) || repeatToggleShown())) {
+    flipDrawRepeat();
+    return true;
+  }
+  // Rayon's Command line mode and AutoCAD: a letter never arms a tool by itself.
+  // It opens the command line with that letter in it, more letters build the
+  // name (RO, CO, DIM), and Space or Enter runs the top match. A draw in
+  // progress stays as it is until he runs something else or presses Esc.
+  openCommandLine(event.key);
+  return true;
+}
+
+/** Enter or F2 on one selected Text box or Callout types into it, as in draw.io. */
+function editSelectedText(): boolean {
+  const items = state.document ? selectionItems(state.document.selection) : [];
+  const only = items.length === 1 && items[0]!.kind === "shape" ? items[0]! : null;
+  return only ? editShapeTextInPlace(only.id) : false;
+}
+
+/** True while a running command shows the Once / Loop toggle on screen. */
+function repeatToggleShown(): boolean {
+  if (state.tool === "select") {
+    return false;
+  }
+  return Array.from(document.querySelectorAll<HTMLElement>("[data-draw-repeat]")).some(
+    (button) => button.getClientRects().length > 0,
+  );
+}
+
+function flipDrawRepeat(to?: DrawRepeat): void {
+  if (to && to === chromeState().drawRepeat) {
+    return;
+  }
+  const next = to ? (setChromeState({ drawRepeat: to }), to) : toggleDrawRepeat();
+  document.querySelectorAll<HTMLButtonElement>("[data-draw-repeat]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.drawRepeat === next));
+  });
+}
+
+/** A toast's one step, "Go to PS1": open that Sheet only because he asked. */
+function bindToastGoSheet(): void {
+  document.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("[data-toast-action]") && toastAction) {
+      const run = toastAction.run;
+      toastAction = null;
+      run();
+    }
+  });
+  document.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-toast-go-sheet]") : null;
+    const id = button?.dataset.toastGoSheet;
+    if (!id || !state.document || !findSheet(state.document, id)) {
+      return;
+    }
+    openSheet(id);
+  });
+}
+
+function bindDrawRepeat(): void {
+  bindToastGoSheet();
+  document.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-draw-repeat]") : null;
+    const value = button?.dataset.drawRepeat;
+    if (value === "once" || value === "loop") {
+      flipDrawRepeat(value);
+    }
+  });
+}
+
+let spaceDownAt = 0;
+let spacePanned = false;
+
+/**
+ * Space, tapped: Done while a command runs, otherwise the last command again.
+ * Held with a drag, it is still the desk's pan, so a tap is a short press with
+ * no pointer down in between.
+ */
+function bindSpaceTap(): void {
+  window.addEventListener("keydown", (event) => {
+    if (event.code !== "Space" || event.ctrlKey || event.metaKey || event.altKey || isTextEntryTarget(event.target)) {
+      return;
+    }
+    event.preventDefault();
+    if (!event.repeat) {
+      spaceDownAt = performance.now();
+      spacePanned = false;
+    }
+  });
+  window.addEventListener("pointerdown", () => {
+    if (spaceDownAt) {
+      spacePanned = true;
+    }
+  }, true);
+  window.addEventListener("keyup", (event) => {
+    if (event.code !== "Space" || !spaceDownAt) {
+      return;
+    }
+    const tap = performance.now() - spaceDownAt < 400 && !spacePanned;
+    spaceDownAt = 0;
+    if (isTextEntryTarget(event.target)) {
+      return;
+    }
+    event.preventDefault();
+    if (!tap || !state.document || state.printPrompt || state.fileDialog || state.duplicatePrompt) {
+      return;
+    }
+    if (state.tool !== "select") {
+      document.querySelector<HTMLButtonElement>("[data-command-done]")?.click();
+      return;
+    }
+    const last = chromeState().lastCommand;
+    const command = last ? commandById(last) : undefined;
+    if (command) {
+      runCommand(command);
+    }
+  });
+}
+
+/** The Notes panel list, typed in place (src/sheet/notes-list-bind.ts). */
+function bindNotesList(): void {
+  installNotesList();
+  notesListActions.current = {
+    select: (noteId) => selectNote(noteId),
+    edit: (noteId, text) => void editNote(noteId, { text }),
+    add: () => addNoteItem(),
+    remove: async (noteId) => {
+      const sheet = state.selectedSheetId && state.document ? findSheet(state.document, state.selectedSheetId) : undefined;
+      if (sheet?.markers.some((marker) => marker.noteId === noteId)) {
+        setStatus("This note has Markers. Delete them first, or use Delete Note.");
+        render();
+        return false;
+      }
+      await deleteSelectedNote(noteId);
+      return true;
+    },
+  };
+}
+
 function bindGlobalKeys(): void {
+  bindNotesList();
+  // Leaving a title block field ends its one undo step.
+  document.addEventListener("focusout", (event) => {
+    if (fieldSession && event.target instanceof Element && event.target.closest("[data-field], .tb-commit, [data-note-text], [data-nl-text]")) {
+      closeFieldSession();
+    }
+  });
+  bindSpaceTap();
+  bindDrawRepeat();
   window.addEventListener("resize", () => {
     applyChromeState();
-    clampFlyouts();
+    placeFlyouts();
   });
   window.addEventListener("keydown", (event) => {
+    const menus = state.chrome;
+    if (event.key === "Escape" && (menus.file || menus.sheets || menus.layers || menus.draw || menus.notes || menus.schedules || menus.more)) {
+      event.preventDefault();
+      closeChromeMenus();
+      render();
+      return;
+    }
     if (event.key === "Escape" && (state.deletePromptId || state.deletePromptIds.length > 0)) {
       event.preventDefault();
       state.deletePromptId = null;
@@ -3154,6 +4054,36 @@ function bindGlobalKeys(): void {
       render();
       return;
     }
+    // Esc puts a Schedule card away, as it closes every other floating card.
+    if (event.key === "Escape" && state.document?.scheduleView && !isTextEntryTarget(event.target)) {
+      event.preventDefault();
+      void closeSchedule();
+      return;
+    }
+    // One Esc, one step back (round 7 review): placing or a tool stops first and
+    // the Viewport keeps its zoom; the next Esc leaves the Viewport.
+    if (event.key === "Escape" && event.code !== LEAVE_MODE_CODE && state.pendingBlockId) {
+      event.preventDefault();
+      state.pendingBlockId = null;
+      setStatus("Stopped placing");
+      render();
+      return;
+    }
+    if (event.key === "Escape" && event.code !== LEAVE_MODE_CODE && state.tool !== "select") {
+      event.preventDefault();
+      resetDrawSession();
+      state.tool = "select";
+      setStatus("Select");
+      render();
+      return;
+    }
+    // A pick is let go before the mode is: Esc in the Viewport with a Device
+    // picked keeps the zoom, as Rayon and AutoCAD clear the pick first.
+    if (event.key === "Escape" && event.code !== LEAVE_MODE_CODE && state.document && state.document.selection.kind !== "none" && state.focus === "viewport") {
+      event.preventDefault();
+      void selectItems([]);
+      return;
+    }
     // Leave viewport / title block even when the HUD stole keyboard focus from the desk
     // (phone-width clicks on Draw / More / sheet tools). Desk-local Escape alone is not enough.
     if (event.key === "Escape" && state.liveViewId) {
@@ -3166,19 +4096,10 @@ function bindGlobalKeys(): void {
     if (event.key === "Escape" && (state.focus === "viewport" || state.focus === "titleBlock")) {
       event.preventDefault();
       resetDrawSession();
+      state.pendingBlockId = null;
       state.focus = "sheet";
       state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
       setStatus("Sheet");
-      render();
-      return;
-    }
-    if (event.key === "Escape" && state.tool !== "select") {
-      event.preventDefault();
-      resetDrawSession();
-      resetOffsetPick();
-      resetModifyPick();
-      state.tool = "select";
-      setStatus("Select");
       render();
       return;
     }
@@ -3206,17 +4127,33 @@ function bindGlobalKeys(): void {
     if (isTextEntryTarget(event.target)) {
       return;
     }
-    if ((event.ctrlKey || event.metaKey) && event.key === "1") {
+    if (matchesShortcut(event, "zoom-actual")) {
       event.preventDefault();
       cameraApi.peek()?.apply("actual");
       return;
     }
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
+    if (matchesShortcut(event, "command-line")) {
       event.preventDefault();
+      openCommandLine();
+      return;
+    }
+    if (matchesShortcut(event, "save")) {
+      event.preventDefault();
+      document.querySelector<HTMLButtonElement>("#save-plot")?.click();
+      return;
+    }
+    if (matchesShortcut(event, "issue")) {
+      event.preventDefault();
+      document.querySelector<HTMLButtonElement>("#print-set:not(:disabled)")?.click();
+      return;
+    }
+    if (matchesShortcut(event, "select-all")) {
+      event.preventDefault();
+      window.getSelection()?.removeAllRanges();
       void selectAllOnSheet();
       return;
     }
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "g") {
+    if (matchesShortcut(event, "group") || matchesShortcut(event, "ungroup")) {
       event.preventDefault();
       if (event.shiftKey) {
         void ungroupPick();
@@ -3225,37 +4162,20 @@ function bindGlobalKeys(): void {
       }
       return;
     }
-    if (event.key.toLowerCase() === "e" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    const onControl = event.target instanceof Element && event.target.closest("button, a, [role=button], [role=menuitem], [role=option], summary") !== null;
+    if (matchesShortcut(event, "edit-text") && !onControl && state.tool === "select" && !event.shiftKey && editSelectedText()) {
       event.preventDefault();
-      resetDrawSession();
-      state.tool = state.tool === "erase" ? "select" : "erase";
-      setStatus(state.tool === "erase" ? "Erase · click deletes · swipe carves Pen" : "Select");
-      render();
       return;
     }
-    if (event.key.toLowerCase() === "p" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      resetDrawSession();
-      state.tool = "pen";
-      setStatus(toolLabel("pen"));
-      render();
-      return;
-    }
-    if (event.key.toLowerCase() === "q" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      resetDrawSession();
-      state.tool = "cloud";
-      setStatus(toolLabel("cloud"));
-      render();
-      return;
-    }
-    if (event.key.toLowerCase() === "t" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      resetDrawSession();
-      state.tool = state.tool === "trim" ? "select" : "trim";
-      setStatus(state.tool === "trim" ? toolLabel("trim") : "Select");
-      render();
-      return;
+    // AutoCAD and LibreCAD: Enter with nothing typed repeats the last command, as Space does.
+    if (event.key === "Enter" && !onControl && state.tool === "select" && !event.ctrlKey && !event.metaKey && !event.altKey && state.document && !state.liveViewId) {
+      const last = chromeState().lastCommand;
+      const command = last ? commandById(last) : undefined;
+      if (command) {
+        event.preventDefault();
+        runCommand(command);
+        return;
+      }
     }
     if (event.key === "Enter" && isDrawTool(state.tool)) {
       event.preventDefault();
@@ -3265,46 +4185,10 @@ function bindGlobalKeys(): void {
       }
       return;
     }
-    if (event.key.toLowerCase() === "v" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      resetDrawSession();
-      state.tool = "select";
-      setStatus("Select");
-      render();
+    if (typeAnywhere(event)) {
       return;
     }
-    if (event.key.toLowerCase() === "w" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      armDeskTool(state.tool === "wall" ? "select" : "wall");
-      return;
-    }
-    if (event.key.toLowerCase() === "o" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      armDeskTool(state.tool === "offset" ? "select" : "offset");
-      return;
-    }
-    if (event.key.toLowerCase() === "f" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      armDeskTool(state.tool === "fillet" ? "select" : "fillet");
-      return;
-    }
-    if (event.key.toLowerCase() === "l" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      resetDrawSession();
-      state.tool = "line";
-      setStatus(toolLabel("line"));
-      render();
-      return;
-    }
-    if (event.key.toLowerCase() === "a" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      resetDrawSession();
-      state.tool = "arrow";
-      setStatus(toolLabel("arrow"));
-      render();
-      return;
-    }
-    if ((event.key === "Delete" || event.key === "Backspace") && !state.deletePromptId) {
+    if (matchesShortcut(event, "delete") && !state.deletePromptId) {
       if (state.document?.selection.kind === "marker") {
         event.preventDefault();
         void deleteSelectedMarker();
@@ -3338,8 +4222,24 @@ async function createAndSave(): Promise<void> {
   state.projectName = readField("project-name");
   state.jobError = "";
   state.nameError = "";
+  // An empty field says what to type, not that something "is required".
+  if (state.jobFolder.trim() === "") {
+    state.jobError = "Type the job folder's name, for example Woodland Park Library.";
+    render();
+    document.querySelector<HTMLInputElement>("#job-folder")?.focus();
+    return;
+  }
+  if (state.projectName.trim() === "") {
+    state.projectName = state.jobFolder;
+  }
+  if (state.projectName.trim() === "") {
+    state.nameError = "Type a name for this Project. It becomes the .plt file's name.";
+    render();
+    document.querySelector<HTMLInputElement>("#project-name")?.focus();
+    return;
+  }
   try {
-    validatePlotName(state.jobFolder, "Job folder");
+    validateJobFolderName(state.jobFolder);
   } catch (error) {
     state.jobError = error instanceof Error ? error.message : "Job folder is invalid";
     setStatus(state.jobError, "error");
@@ -3359,7 +4259,12 @@ async function createAndSave(): Promise<void> {
   render();
   try {
     await flushPendingFieldSave();
-    const document = createProject({ name: state.projectName });
+    // A new Project opens on its first Sheet with "Place floor plan" showing,
+    // not on an empty desk that needs one more click (workflow audit 14).
+    const document = applyAction({
+      document: createProject({ name: state.projectName }),
+      action: { type: "createSheet", section: "B", buildingFloor: 1 },
+    });
     const saved = await api<PlotResponse>("/api/plots/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -3368,7 +4273,8 @@ async function createAndSave(): Promise<void> {
     state.document = saved.document;
     history.reset(saved.document);
     state.openPath = saved.path;
-    state.selectedSheetId = null;
+    guardOpened(saved.path, saved.revision ?? null);
+    state.selectedSheetId = allSheets(saved.document)[0]?.id ?? null;
     state.selectedDeviceId = null;
     state.pendingBlockId = null;
     state.pendingMarkerNoteId = null;
@@ -3379,23 +4285,32 @@ async function createAndSave(): Promise<void> {
     writeSession();
     closeChromeMenus();
     state.fileDialog = null;
-    setStatus("Saved");
+    setStatus(state.selectedSheetId ? `Created ${saved.document.project.name} · place the floor plan on ${drawingNumber(state.selectedSheetId)}` : "Saved");
     await refreshJobs();
     await refreshAllPlots({ quiet: true });
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Create failed", "error");
+    const message = error instanceof Error ? error.message : "Create failed";
+    // A taken name is said under the field that caused it, not only in a toast.
+    if (/already exists/.test(message)) state.nameError = message;
+    setStatus(message, "error");
   } finally {
     state.busy = false;
     render();
+    if (state.nameError) document.querySelector<HTMLInputElement>("#project-name")?.focus();
   }
 }
 
-async function renameAndSave(): Promise<void> {
+async function renameAndSave(name?: string): Promise<void> {
   if (state.busy || !state.document || !state.openPath) {
     return;
   }
-  state.renameName = readField("rename");
+  state.renameName = name ?? readField("rename");
   state.renameError = "";
+  if (state.renameName.trim() === "") {
+    state.renameError = `A Project needs a name. Type one, or press Esc to keep "${state.document.project.name}".`;
+    render();
+    return;
+  }
   try {
     validatePlotName(state.renameName, "Project name");
   } catch (error) {
@@ -3414,21 +4329,18 @@ async function renameAndSave(): Promise<void> {
         action: { type: "renameProject", name: state.renameName },
       }),
     );
-    const saved = await api<PlotResponse>("/api/plots/save", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        jobFolder: state.jobFolder,
-        fileName: fileNameFromRelativePath(state.openPath),
-        document: next,
-      }),
-    });
+    // The file takes the Project's name, with its Excel sidecar and backups.
+    const saved = await guardedRename({ path: state.openPath, name: state.renameName, document: next });
+    if (!saved?.document) {
+      return;
+    }
     state.document = saved.document;
     state.openPath = saved.path;
     state.projectName = saved.document.project.name;
     state.renameName = saved.document.project.name;
     writeSession();
-    setStatus(`Saved name ${saved.document.project.name}`);
+    setStatus(`Renamed to ${saved.document.project.name} · the file is now ${fileNameFromRelativePath(saved.path)}`);
+    await refreshAllPlots({ quiet: true });
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Rename failed", "error");
   } finally {
@@ -3453,17 +4365,17 @@ async function openExisting(relativePath: string): Promise<void> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ path: relativePath }),
     });
-    state.document = opened.document;
-    history.reset(opened.document);
+    // A job opens with nothing picked, so the right panel starts on the Sheet.
+    state.document = withoutPhoneSchedule(applyAction({ document: opened.document, action: { type: "clearSelection" } }));
+    history.reset(state.document);
     state.openPath = opened.path;
+    guardOpened(opened.path, opened.revision ?? null);
     state.jobFolder = jobFolderFromRelativePath(opened.path);
     state.projectName = opened.document.project.name;
     state.renameName = opened.document.project.name;
     const restored = state.selectedSheetId ? findSheet(opened.document, state.selectedSheetId) : undefined;
     state.selectedSheetId = restored?.id ?? sheetToOpen(opened.document);
-    if (state.selectedDeviceId && !opened.document.devices.some((device) => device.id === state.selectedDeviceId)) {
-      state.selectedDeviceId = null;
-    }
+    state.selectedDeviceId = null;
     state.pendingBlockId = null;
     state.pendingMarkerNoteId = null;
     state.deletePromptId = null;
@@ -3471,9 +4383,14 @@ async function openExisting(relativePath: string): Promise<void> {
     writeSession();
     closeChromeMenus();
     state.fileDialog = null;
-    setStatus("Opened");
+    // No "Opened" toast: the Sheet on screen already says so.
+    setStatus("");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Open failed", "error");
+    // A damaged file names itself and offers its newest backup (critique 5, finding 4).
+    // The banner says it once, with the backup; a toast on top said it twice (critique 6).
+    if (!reportOpenError(error, relativePath)) {
+      setStatus(error instanceof Error ? error.message : "Open failed", "error");
+    }
   } finally {
     state.busy = false;
     render();
@@ -3485,7 +4402,11 @@ async function refreshJobs(): Promise<void> {
   state.jobFolders = jobs.jobFolders;
 }
 
+/** True until he types a Project name of his own in the Create dialog. */
+let nameFollowsFolder = true;
+
 function openCreateDialog(): void {
+  nameFollowsFolder = state.projectName.trim() === "" || state.projectName === state.jobFolder;
   closeChromeMenus();
   state.fileDialog = "create";
   state.jobError = "";
@@ -3591,9 +4512,110 @@ async function boot(): Promise<void> {
  * moment these are provided, and stay disabled with a reason when they are not.
  */
 function provideSlots(): void {
+  provideShapeTextEditing({
+    find: (shapeId) => {
+      const shape = selectedSheet()?.shapes.find((item) => item.id === shapeId);
+      if (!shape || (shape.geom.kind !== "text" && shape.geom.kind !== "callout")) {
+        return null;
+      }
+      const g = shape.geom;
+      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn }, text: g.text };
+    },
+    commit: (shapeId, text) => {
+      void editShapeText(shapeId, text);
+    },
+  });
+  repaintApp.provide(() => {
+    render();
+  });
+  currentDocument.provide(() => state.document);
+  historyStep.provide((direction) => void (direction === "undo" ? undoStep() : redoStep()));
+  registerCommand({
+    id: "select-all",
+    label: "Select all on this Sheet",
+    icon: "select",
+    key: keyText("select-all"),
+    run: () => selectAllOnSheet(),
+    enabled: () => Boolean(selectedSheet()),
+  });
+  registerCommand({
+    id: "title-block",
+    label: "Edit the title block",
+    icon: "text",
+    words: "title block revision stamp record",
+    run: () => {
+      state.focus = "titleBlock";
+      render();
+    },
+    enabled: () => Boolean(selectedSheet()),
+  });
+  registerCommand({
+    id: "rename",
+    label: "Rename this Project",
+    icon: "file",
+    words: "name project",
+    run: () => {
+      state.chrome = { ...CHROME_CLOSED, file: true };
+      render();
+      document.querySelector<HTMLInputElement>("#rename")?.select();
+    },
+    enabled: () => Boolean(state.document),
+  });
   armTool.provide((tool) => {
     armDeskTool(tool);
   });
+  showPatchingRow.provide((deviceId) => {
+    void openSchedule("patching").then(() => window.requestAnimationFrame(() => linkScheduleRow(deviceId)));
+  });
+  showTbdDevice.provide((deviceId) => {
+    const device = state.document?.devices.find((item) => item.id === deviceId);
+    if (!device) return;
+    if (device.placement.kind !== "placed") {
+      setStatus(`${device.name} is unplaced; set its Typical and Cable in a Schedule`);
+      return;
+    }
+    openSheet(device.placement.sheetId);
+    void selectItems([{ kind: "device", id: deviceId }]);
+  });
+  showTitleField.provide((sheetId, field) => {
+    openSheet(sheetId);
+    state.focus = "titleBlock";
+    render();
+    window.requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`.title-strip [data-field="${CSS.escape(field)}"]`);
+      el?.focus({ preventScroll: true });
+      if (el?.isContentEditable) window.getSelection()?.selectAllChildren(el);
+    });
+  });
+  setDeskFocus.provide((focus) => {
+    state.focus = focus;
+    render();
+  });
+  // The edit commands (src/sheet/edit-*.ts): one action, one undo step, the result left picked.
+  editHost.provide({
+    run: (action, word) => {
+      if (!state.document) return false;
+      try {
+        state.document = applyTracked({ document: state.document, action });
+        syncSelectedDevice();
+        void persistOpen("Saved");
+        setStatus(word);
+        render();
+        return true;
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : "Could not do that", "error");
+        render();
+        return false;
+      }
+    },
+    say: (text, tone) => {
+      setStatus(text, tone === "error" ? "error" : "ok");
+      render();
+    },
+  });
+  bindEditKeys();
+  bindCanvasMenu();
+  bindMinimap();
   selectItemsSlot.provide((items) => {
     void selectItems(items);
   });
@@ -3603,11 +4625,206 @@ function provideSlots(): void {
   });
   setArrowheads.provide((shapeId, start, end) => {
     if (state.selectedSheetId) {
-      editShapes({ type: "setShapeStroke", sheetId: state.selectedSheetId, shapeId, heads: { start, end } });
+      editShapes({
+        type: "setShapeStroke",
+        sheetId: state.selectedSheetId,
+        shapeId,
+        heads: {
+          start: start !== "none",
+          end: end !== "none",
+          startStyle: start === "none" ? undefined : start,
+          endStyle: end === "none" ? undefined : end,
+        },
+      });
     }
+  });
+  // The right panel's fields write through here: one action, one undo step.
+  panelAction.provide((action, done, inline) => {
+    if (!state.document) {
+      return;
+    }
+    if (action.type === "renameProject") {
+      // A rename writes the job file under its new name, as the Menu's does.
+      void renameAndSave(action.name);
+      return;
+    }
+    try {
+      state.document = applyTracked({ document: state.document, action });
+      void persistOpen(done);
+      setStatus(done);
+    } catch (error) {
+      const why = error instanceof Error ? error.message : "Could not make that change";
+      // A number field says why in place and keeps what he typed; others toast.
+      if (inline) {
+        return why;
+      }
+      setStatus(why, "error");
+    }
+    render();
+    return undefined;
   });
 }
 
+/** Double-click a Sheet tab, or Rename in its menu: type the new name over the tab. */
+function renameSheetTab(sheetId: string | null): void {
+  const sheet = sheetId && state.document ? findSheet(state.document, sheetId) : undefined;
+  const tab = sheetId ? document.querySelector<HTMLElement>(`[data-sheet-tab="${CSS.escape(sheetId)}"]`) : null;
+  if (!sheet || !tab) return;
+  startSheetRename(tab, sheet.titleBlock.drawingTitle || sheet.name, (name) => {
+    panelAction.peek()?.({ type: "editTitleBlockField", sheetId: sheet.id, edit: { field: "drawingTitle", value: name } }, "Sheet renamed");
+  });
+}
+
+// Delegated, so a repaint between the two clicks of a double-click cannot lose it.
+document.addEventListener("dblclick", (event) => {
+  const tab = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-sheet-tab]") : null;
+  if (tab) {
+    event.preventDefault();
+    renameSheetTab(tab.dataset.sheetTab ?? null);
+  }
+});
+
+/** The Sheet he was on, found again after a step that renumbered it. */
+function followSheet(before: PlotDocument, after: PlotDocument, id: string | null): string | null {
+  return id ? (sheetIdAfter(before, after, id) ?? id) : id;
+}
+
+/**
+ * The Sheet edits (add, delete, move, rename, floor) from the Sheets panel,
+ * the tabs and their menu: all the actions as one undo step, the desk kept on
+ * the Sheet it was on (or `open`) through any renumbering, or on its
+ * neighbor when that Sheet is gone.
+ */
+function runSheetEdit(actions: readonly PlotAction[], label: string, done: string, open?: string | null): boolean {
+  if (!state.document || state.busy) return false;
+  closeFieldSession();
+  const before = state.document;
+  let follow = open ?? state.selectedSheetId;
+  let next = before;
+  try {
+    for (const action of actions) {
+      const after = applyAction({ document: next, action });
+      // A Sheet this step made (not in `next` yet) is found by its id; any other is followed.
+      if (follow) follow = findSheet(next, follow) ? sheetIdAfter(next, after, follow) : findSheet(after, follow) ? follow : null;
+      next = after;
+    }
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not change the Sheets", "error");
+    render();
+    return false;
+  }
+  if (next === before) return true;
+  history.checkpoint({ document: next, label });
+  if (!follow && state.selectedSheetId) {
+    const at = allSheets(before).findIndex((sheet) => sheet.id === state.selectedSheetId);
+    const left = allSheets(next);
+    follow = left[Math.min(Math.max(at, 0), left.length - 1)]?.id ?? null;
+  }
+  // A pick on another Sheet does not follow him to this one.
+  const picked = selectionSheetId(next.selection);
+  state.document = picked && picked !== follow ? applyAction({ document: next, action: { type: "clearSelection" } }) : next;
+  state.selectedSheetId = follow;
+  state.focus = "sheet";
+  // A new Sheet opens on its empty-Sheet card; a phone drawer would cover it.
+  if (open) setChromeState({ phoneStop: null });
+  syncSelectedSheet();
+  syncSelectedDevice();
+  writeSession();
+  void persistOpen("Saved");
+  setStatus(done);
+  render();
+  return true;
+}
+
+/** The History panel's click: go several steps back or forward, saved once. */
+async function jumpHistory(offset: number): Promise<void> {
+  closeFieldSession();
+  if (!state.document || offset === 0) return;
+  let step: ReturnType<typeof history.undo> = null;
+  for (let n = 0; n < Math.abs(offset); n += 1) {
+    const next = offset < 0 ? history.undo() : history.redo();
+    if (!next) break;
+    step = next;
+  }
+  if (!step || !state.document) return;
+  const before = state.document;
+  state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
+  state.document = carrySelection(state.document, keepScheduleOpen(step.document, state.document));
+  resetDrawSession();
+  syncSelectedSheet();
+  syncSelectedDevice();
+  render();
+  await persistStep(before, offset < 0 ? `Undo ${Math.abs(offset)} step${offset === -1 ? "" : "s"}` : `Redo ${offset} step${offset === 1 ? "" : "s"}`);
+  render();
+}
+
+sheetHost.provide({
+  document: () => state.document,
+  current: () => state.selectedSheetId,
+  run: runSheetEdit,
+  open: (id) => openSheet(id),
+  duplicate: () => {
+    closeChromeMenus();
+    openDuplicatePrompt();
+  },
+  say: (text, tone) => {
+    setStatus(text, tone === "error" ? "error" : "ok");
+    render();
+  },
+});
+historyJump.provide((offset) => void jumpHistory(offset));
+installSheetManage();
+installSheetStrip();
+installDeviceKeys();
+installKeyPlace();
+provideKeyPlace({
+  pending: () => {
+    const block = state.pendingBlockId && state.document ? state.document.stencil.blocks.find((item) => item.id === state.pendingBlockId) : undefined;
+    return block && state.document ? { blockId: block.id, figure: block.figure, name: tileWords(state.document, block).name } : null;
+  },
+  sheet: () => selectedSheet() ?? null,
+  zoom: () => (state.selectedSheetId ? cameraFor(state.selectedSheetId).zoom : 1),
+  drop: (blockId, xIn, yIn) => void dropDevice(blockId, xIn, yIn),
+});
+bindHistoryPanel();
+bindMarkupsPanel();
+
 provideSlots();
+configureSaveGuard({
+  retry: () => void persistOpen("Saved"),
+  flush: () => persistChain,
+  reopen: (path) => openExisting(path),
+  adopt: (path) => {
+    state.openPath = path;
+    writeSession();
+    void refreshAllPlots({ quiet: true });
+  },
+  current: () => (state.document && state.openPath ? { document: state.document, path: state.openPath, jobFolder: state.jobFolder } : null),
+  toast: (message, kind) => {
+    setStatus(message, kind);
+    render();
+  },
+});
 bindGlobalKeys();
+installFind({
+  document: () => state.document,
+  onGo: goToFindHit,
+  rooms: async (document) => new Map((await roomsForBlankLocations(document).catch(() => [])).map((item) => [item.deviceId, item.room])),
+});
+installPatchingJump(() => void openSchedule("patching"));
+installDeviceCard({ document: () => state.document, send: (action, done) => void panelAction.peek()?.(action, done) });
+installDockFit();
+bindScrollAreas();
+// The plan's words for Zone tags (plan-text-read.ts): read with the app's own
+// pdf.js, and paint again once a plan's words are in, so a tag steps off the label.
+usePdfjs(async () => (await import("./sheet/pdfjs.ts")).pdfjs as unknown as PdfjsLike);
+onPlanTextRead(() => {
+  if (state.document && state.selectedSheetId) render();
+});
+bindModalTraps();
+bindTypicalsPanel();
+installReadOnlyFields();
+installTabStart();
+installRevisionList();
+installManage();
 void boot();

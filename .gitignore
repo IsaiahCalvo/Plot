@@ -15,3 +15,8 @@ prototype/ref/
 .cursor/skills/impeccable/scripts/bin/
 .cursor/hooks/state/
 .impeccable/
+
+# Hosted demo build (npm run demo:build)
+dist-demo/
+__pycache__/
+*.pyc

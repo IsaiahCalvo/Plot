@@ -1,4 +1,9 @@
 import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
+import { MANAGE_ACTION_LABELS } from "./manage-actions.ts";
+import { allSheets, drawingNumber } from "./sheet.ts";
+import { usedRevisions } from "./revisions.ts";
+import { wiringStepName } from "./typical-wiring.ts";
+import { matchesShortcut } from "../shell/keymap.ts";
 
 /**
  * Undo/redo over `PlotDocument` snapshots.
@@ -25,6 +30,18 @@ export const HISTORY_LIMIT = 50;
 export type Checkpoint = {
   label: string;
   document: PlotDocument;
+  /** When the step was taken, in ms since the epoch. The History panel shows it. */
+  at?: number;
+};
+
+/** One row of the History panel: a step he can go back to, or forward to. */
+export type HistoryEntry = {
+  readonly label: string;
+  readonly at: number | null;
+  /** Steps from now: 0 is the current state, negative is undone-to, positive is redo. */
+  readonly offset: number;
+  /** The document as it stood after this step. */
+  readonly document: PlotDocument;
 };
 
 export type HistoryDepth = { past: number; future: number };
@@ -43,6 +60,11 @@ export type PlotHistory = {
   /** The label of the step `redo()` would put back, for the tooltip. */
   redoLabel(): string | null;
   depth(): HistoryDepth;
+  /**
+   * Every step, oldest first: the opening state, each undoable step, then the
+   * steps he undid (still redoable). The current one has offset 0.
+   */
+  timeline(): HistoryEntry[];
   /** Fires whenever `canUndo`, `canRedo` or either label changes. */
   onChange(listener: () => void): () => void;
 };
@@ -61,7 +83,7 @@ export function createHistory(options: { limit?: number } = {}): PlotHistory {
 
   return {
     reset(document) {
-      past = document ? [{ label: "Open", document }] : [];
+      past = document ? [{ label: "Open", document, at: Date.now() }] : [];
       future = [];
       announce();
     },
@@ -71,7 +93,7 @@ export function createHistory(options: { limit?: number } = {}): PlotHistory {
         return;
       }
       future = [];
-      past.push({ label, document });
+      past.push({ label, document, at: Date.now() });
       // The stack holds `limit` undoable steps plus the state they rewind to,
       // so the floor walks forward once he is past the cap.
       while (past.length > limit + 1) {
@@ -118,6 +140,12 @@ export function createHistory(options: { limit?: number } = {}): PlotHistory {
 
     depth() {
       return { past: Math.max(0, past.length - 1), future: future.length };
+    },
+
+    timeline() {
+      const done = past.map((step, index) => ({ label: step.label, at: step.at ?? null, offset: index - (past.length - 1), document: step.document }));
+      const undone = future.map((step, index) => ({ label: step.label, at: step.at ?? null, offset: index + 1, document: step.document }));
+      return [...done, ...undone];
     },
 
     onChange(listener) {
@@ -176,6 +204,7 @@ export function applyBatchWithHistory(input: {
  * those are things a contractor means when he presses Ctrl+Z.
  */
 const LABELS: Record<string, string | null> = {
+  ...MANAGE_ACTION_LABELS,
   // Not steps: selection, view state, and IO.
   clearSelection: null,
   selectItems: null,
@@ -193,7 +222,13 @@ const LABELS: Record<string, string | null> = {
 
   // Sheets and the Project.
   renameProject: "Rename Project",
+  setSymbolStyle: "Change symbol size",
+  useProjectSymbolSize: "Use Project symbol size",
+  renameLayer: "Rename Layer",
   createSheet: "Add Sheet",
+  deleteSheet: "Delete Sheet",
+  moveSheet: "Move Sheet",
+  renumberSheets: "Renumber Sheets",
   duplicateSheet: "Duplicate Sheet",
   setSheetBuildingFloor: "Change building floor",
   resizeSheetByRatio: "Resize everything by ratio",
@@ -204,6 +239,7 @@ const LABELS: Record<string, string | null> = {
   createUnplacedDevice: "Add Unplaced Device",
   deleteDevice: "Delete Device",
   resizeDevice: "Resize Device",
+  moveDevices: "Move Devices",
   resizeBlockOnSheet: "Resize Block on this Sheet",
 
   // Shapes.
@@ -212,6 +248,10 @@ const LABELS: Record<string, string | null> = {
   setSheetViewZoom: "Zoom View",
   drawLine: "Draw Line",
   drawWall: "Draw Wall",
+  drawWalls: "Draw Walls",
+  editWalls: "Change Wall or opening",
+  drawZone: "Add Zone",
+  drawZoneDivider: "Zone divider",
   offsetLine: "Offset Line",
   filletLines: "Fillet",
   chamferLines: "Chamfer",
@@ -238,6 +278,7 @@ const LABELS: Record<string, string | null> = {
   resizeShape: "Resize Shape",
   rotateShape: "Rotate Shape",
   setShapeEnd: "Drag Shape end",
+  editShapeVertex: "Edit vertex",
   eraseAt: "Erase",
   partialErase: "Carve Pen",
   trimAt: "Trim",
@@ -264,7 +305,11 @@ const LABELS: Record<string, string | null> = {
 
   // Underlay and scale.
   placeUnderlay: "Place Underlay",
-  nudgeUnderlay: "Nudge Underlay",
+  nudgeUnderlay: "Move plan",
+  movePlan: "Move plan",
+  pullIntoViewport: "Pull inside the Viewport",
+  setUnderlayDisplay: "Change Underlay display",
+  setTextBackground: "Change text background",
   calibrateDrawingScale: "Set Drawing Scale",
 
   // Title block.
@@ -277,10 +322,37 @@ const LABELS: Record<string, string | null> = {
   applyPatchingExcel: "Import Patching rows",
   editScheduleField: "Edit a schedule cell",
   editPatchingField: "Edit a Patching cell",
+
+  // Typicals and Cable Types.
+  addCableType: "Add Cable Type",
+  editCableType: "Edit Cable Type",
+  deleteCableType: "Delete Cable Type",
+  addTypical: "Add Typical",
+  copyLibraryTypical: "Add Typical from the library",
+  editTypical: "Edit Typical",
+  editTypicalWiring: "Edit terminals",
+  setTypicalCode: "Renumber Typical",
+  renumberTypicals: "Renumber Typicals",
+  deleteTypical: "Delete Typical",
+  setDeviceTypical: "Set Typical",
+  setDeviceCable: "Set Cable",
+  setDeviceLinkText: "Set Typical or Cable",
+  setBlockDefaultTypical: "Set Block default Typical",
+  setTagStyle: "Change tag style",
+};
+
+/** The undo names of the edit verbs (`src/document/edit-verbs.ts`). */
+const EDIT_VERB_LABEL: Record<Extract<PlotAction, { type: "editVerb" }>["edit"]["verb"], string> = {
+  move: "Move", copy: "Copy", rotate: "Rotate", scale: "Scale", mirror: "Mirror", array: "Array", polar: "Polar array",
+  align: "Align", arrange: "Arrange", extend: "Extend", join: "Join", explode: "Explode", break: "Break", divide: "Divide", paste: "Paste",
 };
 
 /** A plain-English name for the step, or `null` when it is not a step at all. */
 export function historyLabel(action: PlotAction): string | null {
+  if (action.type === "editVerb") {
+    // Ctrl+D pastes a copy of the pick beside it; History calls it what he did.
+    return action.edit.verb === "paste" && action.edit.duplicate ? "Duplicate" : EDIT_VERB_LABEL[action.edit.verb];
+  }
   const known = LABELS[action.type];
   if (known !== undefined) {
     return known;
@@ -290,8 +362,135 @@ export function historyLabel(action: PlotAction): string | null {
   return action.type.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (first) => first.toUpperCase());
 }
 
-const UNDO_KEY = "z";
-const REDO_KEY = "y";
+/** The title block fields as the Title block panel names them. */
+const TITLE_FIELD_WORD: Record<string, string> = {
+  systemsDescription: "Systems", projectName: "Project", site: "Site", address: "Address", drawingTitle: "Title",
+  companyAddress: "our address", companyPhone: "phone", companySite: "website", forRecord: "For Record", revision: "revisions",
+};
+
+const REVISION_WORD: Record<string, string> = { number: "#", date: "Date", description: "Description", by: "By" };
+
+/** "Add revision 2", "Delete revision 1", "Move revision 3", "Edit revision 2: Date". */
+function revisionStep(sheetId: string, edit: Extract<PlotAction, { type: "editTitleBlockField" }>["edit"], before: PlotDocument, next: PlotDocument): string | null {
+  const rowsOf = (document: PlotDocument) => allSheets(document).find((sheet) => sheet.id === sheetId)?.titleBlock.revisions ?? [];
+  const name = (row: { number: string } | undefined, index: number): string => `revision ${row?.number.trim() || index + 1}`;
+  if (edit.field === "revision") {
+    return `Edit ${name(rowsOf(before)[edit.row], edit.row)}: ${REVISION_WORD[edit.column]}`;
+  }
+  if (edit.field !== "revisions") return null;
+  const key = (row: { number: string; date: string; description: string; by: string }): string => JSON.stringify([row.number, row.date, row.description, row.by]);
+  const was = usedRevisions(rowsOf(before)).map((item) => item.row);
+  const now = usedRevisions(rowsOf(next)).map((item) => item.row);
+  if (now.length > was.length) {
+    const added = now.findIndex((row) => !was.some((old) => key(old) === key(row)));
+    return `Add ${name(now[added], added)}`;
+  }
+  if (now.length < was.length) {
+    const gone = was.findIndex((row) => !now.some((kept) => key(kept) === key(row)));
+    return `Delete ${name(was[gone], gone)}`;
+  }
+  // Two neighbors changing places cannot say which one he moved: name both.
+  const changed = was.flatMap((row, index) => (key(row) !== key(now[index]!) ? [index] : []));
+  if (changed.length === 2 && changed[1] === changed[0]! + 1) {
+    return `Swap ${name(was[changed[0]!], changed[0]!)} and ${was[changed[1]!]!.number.trim() || changed[1]! + 1}`;
+  }
+  // Otherwise the row that traveled furthest is the one he moved.
+  let moved = -1;
+  let far = 0;
+  was.forEach((row, index) => {
+    const to = now.findIndex((other) => key(other) === key(row));
+    const distance = to < 0 ? 0 : Math.abs(to - index);
+    if (distance > far) {
+      far = distance;
+      moved = index;
+    }
+  });
+  return moved >= 0 ? `Move ${name(was[moved], moved)}` : "Reorder revisions";
+}
+
+const OPENING_WORD: Record<string, string> = { door: "Door", double: "Double door", sliding: "Sliding door", window: "Window" };
+
+/**
+ * Critique 6: History read "Place Device" five times, "Add Sheet" twice and
+ * "Edit the title block" five times. A step names what it made or changed
+ * when that is one thing: "Place Device C-1-03", "Add Sheet B02",
+ * "Edit the title block: Site", "Delete C-1-02".
+ */
+/** The Patching grid's words for its network columns (review 8: "Edit a Patching cell"). */
+const PATCH_FIELD_WORD: Readonly<Record<string, string>> = {
+  ip: "IP",
+  mac: "MAC",
+  vlan: "VLAN",
+  subnetMask: "Subnet mask",
+  switchPort: "Switch port",
+  patchPanelPort: "Patch-panel port",
+};
+
+export function nameTheStep(label: string, action: PlotAction, before: PlotDocument, next: PlotDocument): string {
+  if (action.type === "editTitleBlockField" && (action.edit.field === "revisions" || action.edit.field === "revision")) {
+    return revisionStep(action.sheetId, action.edit, before, next) ?? label;
+  }
+  if (action.type === "editTitleBlockField") {
+    const word = TITLE_FIELD_WORD[action.edit.field];
+    return word ? `${label}: ${word}` : label;
+  }
+  if (action.type === "dropDevice" || action.type === "deleteSelection") {
+    const had = new Set(before.devices.map((device) => device.id));
+    const kept = new Set(next.devices.map((device) => device.id));
+    const added = next.devices.filter((device) => !had.has(device.id));
+    const gone = before.devices.filter((device) => !kept.has(device.id));
+    if (action.type === "dropDevice" && added.length === 1) return `${label} ${added[0]!.name}`;
+    const shapesBefore = allSheets(before).reduce((sum, sheet) => sum + sheet.shapes.length, 0);
+    const shapesAfter = allSheets(next).reduce((sum, sheet) => sum + sheet.shapes.length, 0);
+    if (action.type === "deleteSelection" && gone.length === 1 && added.length === 0 && shapesBefore === shapesAfter) return `Delete ${gone[0]!.name}`;
+    return label;
+  }
+  // Round 7 review: a Description typed in the right panel read "Edit a
+  // schedule cell", and a Door put in a Wall read "Change Wall or opening".
+  if (action.type === "setDeviceLinkText") {
+    const device = before.devices.find((item) => item.id === action.deviceId);
+    return device ? `Edit ${device.name}: ${action.field === "cable" ? "Cable" : "Typical"}` : label;
+  }
+  if (action.type === "editTypicalWiring") {
+    const wiring = before.typicals.find((item) => item.id === action.typicalId)?.wiring;
+    return wiring ? wiringStepName(wiring, action.edit) : label;
+  }
+  if (action.type === "addTypical" || action.type === "copyLibraryTypical" || action.type === "setTypicalCode" || action.type === "editTypical") {
+    const id = action.type === "addTypical" || action.type === "copyLibraryTypical"
+      ? next.typicals.find((item) => !before.typicals.some((old) => old.id === item.id))?.id
+      : action.typicalId;
+    const typical = next.typicals.find((item) => item.id === id);
+    return typical ? `${label} ${typical.family}${typical.number}` : label;
+  }
+  if (action.type === "editScheduleField" || action.type === "editPatchingField") {
+    const device = before.devices.find((item) => item.id === action.deviceId);
+    const word = PATCH_FIELD_WORD[action.field] ?? action.field.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().replace(/^./, (first) => first.toUpperCase());
+    return device ? `Edit ${device.name}: ${word}` : label;
+  }
+  // The vertex menu (critique 7): each row is its own named step, as in draw.io.
+  if (action.type === "editShapeVertex") {
+    if (action.op.op === "insert") return "Add point";
+    if (action.op.op === "remove") return "Delete point";
+    if (action.op.op === "clear") return "Straighten";
+    return label;
+  }
+  if (action.type === "editWalls") {
+    const edit = action.edit;
+    if (edit.op === "addOpening") return `Place ${OPENING_WORD[edit.kind]}`;
+    if (edit.op === "deleteOpening") return "Delete opening";
+    if (edit.op === "moveOpening") return "Move opening";
+    if (edit.op === "setOpening") return "Change opening";
+    // Review 8: eight "Rename Zone" rows in a row said nothing about which.
+    if (edit.op === "zoneName") return edit.name.trim() ? `Rename Zone: ${edit.name.trim()}` : "Rename Zone";
+    return "Change Wall";
+  }
+  if (action.type === "createSheet") {
+    const had = new Set(allSheets(before).map((sheet) => sheet.id));
+    const made = allSheets(next).filter((sheet) => !had.has(sheet.id));
+    return made.length === 1 ? `${label} ${drawingNumber(made[0]!.id)}` : label;
+  }
+  return label;
+}
 
 /**
  * The parts of a keyboard event these predicates read. A real `KeyboardEvent`
@@ -305,18 +504,14 @@ export type ModifierKeyEvent = {
   altKey: boolean;
 };
 
-/** Ctrl/Cmd+Z. */
+/** Ctrl/Cmd+Z, from the one keymap (`shell/keymap.ts`). */
 export function isUndoKeyEvent(event: ModifierKeyEvent): boolean {
-  return (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === UNDO_KEY;
+  return matchesShortcut(event, "undo");
 }
 
-/** Ctrl/Cmd+Shift+Z, and Ctrl+Y because that is Visio's. */
+/** Ctrl/Cmd+Y because that is Visio's, and Ctrl/Cmd+Shift+Z. */
 export function isRedoKeyEvent(event: ModifierKeyEvent): boolean {
-  if (!(event.ctrlKey || event.metaKey) || event.altKey) {
-    return false;
-  }
-  const key = event.key.toLowerCase();
-  return (event.shiftKey && key === UNDO_KEY) || (!event.shiftKey && key === REDO_KEY);
+  return matchesShortcut(event, "redo");
 }
 
 const CONTENTEDITABLE = "[contenteditable]:not([contenteditable='false'])";
@@ -332,6 +527,11 @@ export function isTextEntryTarget(target: unknown): boolean {
   }
   const element = target as { tagName?: unknown; closest?: unknown };
   const tag = typeof element.tagName === "string" ? element.tagName.toUpperCase() : "";
+  // A slider holds no text, so Ctrl+Z on it is the Project's undo.
+  const type = typeof (element as { type?: unknown }).type === "string" ? String((element as { type?: unknown }).type).toLowerCase() : "";
+  if (tag === "INPUT" && type === "range") {
+    return false;
+  }
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
     return true;
   }

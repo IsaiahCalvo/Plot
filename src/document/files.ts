@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { parsePlot, PLOT_EXTENSION, serializePlot, type PlotDocument } from "./model.ts";
-import { patchingXlsxPathFor, serializePatchingXlsx } from "./patching.ts";
+import { PLOT_EXTENSION, type PlotDocument } from "./model.ts";
+import { readPlot, writePlot } from "./plot-store.ts";
 import { issueFileName, renderIssuePdf, type PrintScope } from "./print.ts";
 
 export function ensurePlotPath(filePath: string): string {
@@ -16,34 +16,29 @@ export function preparePlotForSave(document: PlotDocument): PlotDocument {
   return document;
 }
 
-export function savePlot(input: { document: PlotDocument; path: string }): string {
+/** Atomic, with a backup of the file it replaces. `plot-store.ts` has the rules. */
+export function savePlot(input: { document: PlotDocument; path: string; baseRevision?: string | null }): string {
   const filePath = ensurePlotPath(input.path);
-  mkdirSync(path.dirname(filePath), { recursive: true });
-  const prepared = preparePlotForSave(input.document);
-  writeFileSync(filePath, serializePlot(prepared), "utf8");
-  writeFileSync(patchingXlsxPathFor(filePath), serializePatchingXlsx(prepared));
+  writePlot({ document: preparePlotForSave(input.document), path: filePath, baseRevision: input.baseRevision });
   return filePath;
 }
 
 export function saveNewPlot(input: { document: PlotDocument; path: string }): string {
   const filePath = ensurePlotPath(input.path);
-  if (existsSync(filePath)) {
-    throw new Error(`A PLT named ${path.basename(filePath)} already exists in this job folder`);
-  }
-  return savePlot(input);
+  writePlot({ document: preparePlotForSave(input.document), path: filePath, create: true });
+  return filePath;
 }
 
 export function openPlot(input: { path: string }): PlotDocument {
-  const filePath = ensurePlotPath(input.path);
-  return parsePlot(readFileSync(filePath, "utf8"));
+  return readPlot(ensurePlotPath(input.path)).document;
 }
 
-export function issuePlot(input: { document: PlotDocument; path: string; scope?: PrintScope }): string {
+export async function issuePlot(input: { document: PlotDocument; path: string; scope?: PrintScope }): Promise<string> {
   const outPath = input.path.toLowerCase().endsWith(".pdf")
     ? input.path
     : path.join(path.dirname(input.path), issueFileName(input.document.project.name));
   mkdirSync(path.dirname(outPath), { recursive: true });
-  writeFileSync(outPath, renderIssuePdf(input.document, input.scope));
+  writeFileSync(outPath, await renderIssuePdf(input.document, input.scope));
   return outPath;
 }
 

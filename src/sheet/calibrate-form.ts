@@ -1,59 +1,58 @@
 import type { Sheet } from "../document/model.ts";
-import { scalePreview, type CalibrateSession } from "./calibrate-ui.ts";
+import { scalePreview, snapButtonHtml, type CalibrateSession } from "./calibrate-ui.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
+const STEP_WORD: Record<CalibrateSession["step"], string> = {
+  a: "Click the <b>first point</b> on the Underlay",
+  b: "Click the <b>second point</b>",
+  length: "Type the <b>real length</b> between the two points",
+};
+
 /**
- * The Calibrate form, moved out of desk.ts unchanged. It lives beside the
- * session rather than inside the desk so the legacy viewport-tools strip in
- * src/shell/ can render it without importing the camera.
+ * The Calibrate card: a floating panel on Rayon's side-popover pattern. The
+ * step is a one-line prompt with the key noun in bold, like Rayon's command
+ * bar. At the length step it adds the length field, a live preview of the
+ * resulting Drawing Scale, and where to apply it as a segmented toggle.
  */
 export function calibrateFormHtml(sheet: Sheet, session: CalibrateSession): string {
   const underlay = sheet.viewport.underlay;
   const pdf = underlay?.source.kind === "pdf";
   const pageCount = underlay?.source.pageCount ?? 1;
   const preview = scalePreview(session);
+  const seg = (value: string, label: string): string =>
+    `<label class="p-seg-item"><input type="radio" name="calibrate-apply" data-calibrate-apply value="${value}" ${session.applyKind === value ? "checked" : ""} /><span>${label}</span></label>`;
+  const multi = pdf && pageCount > 1;
+  const lengthStep =
+    session.step === "length"
+      ? `<label class="p-row calibrate-length"><span class="p-label">Length</span>
+          <input class="p-input" data-calibrate-length value="${escapeAttr(session.length)}" placeholder="20' or 10'-6&quot;" inputmode="text" autocomplete="off" spellcheck="false" ${session.error ? `aria-invalid="true"` : ""} />
+        </label>
+        <div class="p-row"><span class="p-label">Scale</span><span class="pp-static calibrate-preview" data-calibrate-preview>${escapeAttr(preview)}</span></div>
+        <div class="p-row calibrate-snap-row"><span class="p-label"></span><span data-calibrate-snap-slot>${snapButtonHtml(session)}</span></div>
+        <fieldset class="calibrate-apply p-row" ${multi ? "" : "hidden"}>
+          <legend class="p-label">Apply to</legend>
+          <div class="p-seg">${seg("thisPage", "This page")}${seg("allPages", "All pages")}${seg("range", "Range")}</div>
+        </fieldset>
+        <div class="p-row calibrate-range" ${multi ? "" : "hidden"}><span class="p-label">Pages</span>
+          <span class="pp-pair">
+            <input class="p-input" data-calibrate-from inputmode="numeric" value="${escapeAttr(session.rangeFrom)}" aria-label="Range start" />
+            <input class="p-input" data-calibrate-to inputmode="numeric" value="${escapeAttr(session.rangeTo || String(pageCount))}" aria-label="Range end" />
+          </span>
+        </div>`
+      : "";
   return `
-    <form class="calibrate-form" data-calibrate-form>
-      <p class="calibrate-step">${
-        session.step === "a"
-          ? "Click the first point on the Underlay"
-          : session.step === "b"
-            ? "Click the second point"
-            : "Type the real-world length between those points"
-      }</p>
-      ${
-        session.step === "length"
-          ? `<label class="calibrate-length">Length
-              <input data-calibrate-length value="${escapeAttr(session.length)}" placeholder="20' or 10'-6&quot;" inputmode="text" autocomplete="off" />
-            </label>
-            <p class="calibrate-preview" data-calibrate-preview>${escapeAttr(preview)}</p>
-            <fieldset class="calibrate-apply">
-              <legend>Apply this scale to</legend>
-              <label><input type="radio" name="calibrate-apply" data-calibrate-apply value="thisPage" ${session.applyKind === "thisPage" ? "checked" : ""} /> This page</label>
-              <label><input type="radio" name="calibrate-apply" data-calibrate-apply value="allPages" ${session.applyKind === "allPages" ? "checked" : ""} /> All pages of this Underlay</label>
-              <label class="calibrate-range">
-                <input type="radio" name="calibrate-apply" data-calibrate-apply value="range" ${session.applyKind === "range" ? "checked" : ""} />
-                Range
-                <input data-calibrate-from inputmode="numeric" value="${escapeAttr(session.rangeFrom)}" aria-label="Range start" />
-                <span>to</span>
-                <input data-calibrate-to inputmode="numeric" value="${escapeAttr(session.rangeTo || String(pageCount))}" aria-label="Range end" />
-              </label>
-            </fieldset>
-            <p class="calibrate-note">${
-              pdf
-                ? pageCount > 1
-                  ? `This PDF has ${pageCount} pages. Plot still draws page ${underlay?.source.page ?? 1} in the Viewport; the other pages store the same calibration.`
-                  : "This PDF is one page. A later page is stored on the document when the range or all-pages scope names it."
-                : "Images have one page. All pages and a 1–1 range apply to this picture."
-            }</p>`
-          : ""
-      }
-      ${session.error ? `<p class="calibrate-error" data-calibrate-error>${escapeAttr(session.error)}</p>` : ""}
-      <div class="calibrate-actions">
-        ${session.step === "length" ? `<button type="submit" data-calibrate-apply-btn>Apply Drawing Scale</button>` : ""}
+    <form class="calibrate-form" data-calibrate-form novalidate>
+      <div class="calibrate-head">
+        <span class="calibrate-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M3 15 15 3l6 6L9 21z"/><path d="m7 11 2 2"/><path d="m11 7 2 2"/></svg></span>
+        <p class="calibrate-step">${STEP_WORD[session.step]}</p>
+      </div>
+      ${lengthStep}
+      ${session.error ? `<p class="calibrate-error field-error" data-calibrate-error>${escapeAttr(session.error)}</p>` : ""}
+      <div class="calibrate-actions dialog-actions">
+        ${session.step === "length" ? `<button type="submit" data-calibrate-apply-btn>Set scale</button>` : ""}
         <button type="button" class="secondary" data-calibrate-cancel>Cancel</button>
       </div>
     </form>`;

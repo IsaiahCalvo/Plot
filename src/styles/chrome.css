@@ -1,47 +1,30 @@
-/* W1 — the chrome. Title bar, tool bar, the two rails, the status strip, the
-   phone bar, popovers and dialogs.
-
-   Every colour, size, radius and duration here is a token from tokens.css.
-   Nothing in this file floats over the paper: the frame is a grid, the desk is
-   one cell of it, and the chrome is the other cells. §2.1, §9. */
+/* W1 — the chrome, version 3: Rayon's frame, measured (docs/research/rayon-live-study.md).
+   A 44px icon rail and one 264px left panel, the canvas, a 264px properties panel.
+   The dock, the sheet tabs, the toast and the readout float over the canvas.
+   Every color, size, radius and duration here is a token from tokens.css.
+   Hover fills are instant (Rayon sets `transition: unset`); only popovers move,
+   75ms fade plus a 3px slide. */
 
 /* --- the frame ----------------------------------------------------------- */
 
 .app {
-  height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
 
-/* `desk.css` loads after this file and sets `.app.has-sheet .desk-stack` to
-   `display: block` for version 1's stack. Every frame rule below is written from
-   `#app` purely to outrank that; see request 6 in
-   docs/ui/integration-requests/w1.md. */
+/* `desk.css` loads after this file and sets `.app .desk-stack` to `display:
+   block`. Every frame rule is written from `#app` to outrank that. */
 #app .desk-stack[data-app-frame] {
   position: relative;
   display: grid;
-  height: 100vh;
-  grid-template-columns: var(--w-left-rail) minmax(320px, 1fr) var(--w-right-rail);
-  grid-template-rows: var(--h-title-bar) minmax(0, 1fr) auto var(--h-status-strip);
-  grid-template-areas:
-    "title title title"
-    "left desk right"
-    "tools tools tools"
-    "status status status";
+  height: 100dvh;
+  grid-template-columns: var(--w-rail-strip) auto minmax(0, 1fr) var(--w-right-rail);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "rail panel desk right";
   background: var(--chrome);
   color: var(--ink);
-  font: var(--text-md) / var(--lh-md) var(--font-ui);
-}
-
-#app .desk-stack.is-left-closed {
-  grid-template-columns: var(--w-rail-strip) minmax(320px, 1fr) var(--w-right-rail);
-}
-
-#app .desk-stack.is-right-closed {
-  grid-template-columns: var(--w-left-rail) minmax(320px, 1fr) var(--w-rail-strip);
-}
-
-#app .desk-stack.is-left-closed.is-right-closed {
-  grid-template-columns: var(--w-rail-strip) minmax(320px, 1fr) var(--w-rail-strip);
+  font: var(--weight-regular) var(--text-md) / var(--lh-md) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
 }
 
 .region {
@@ -49,268 +32,120 @@
   min-height: 0;
 }
 
-.region-title-bar {
-  grid-area: title;
-  border-bottom: var(--bd-hairline);
-}
-.region-tool-bar {
-  grid-area: tools;
-  border-bottom: var(--bd-hairline);
-}
-
-/* The Rayon dock: a white pill in the tools row, under the paper, so the title
-   block stays clear. Phone drawers keep their own full-width bar. */
-#app .desk-stack:not(.is-phone) .region-tool-bar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--sp-2) 0;
-  overflow: visible;
-  background: var(--desk);
-  border-bottom: 0;
-}
-
-#app .desk-stack:not(.is-phone) .dock {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--sp-2);
-  width: max-content;
-  max-width: calc(100% - var(--sp-6));
-}
-
-#app .desk-stack.is-phone .dock {
+/* The rail and the panel are grid items of their own. */
+.region-left-rail {
   display: contents;
 }
 
-#app .desk-stack.is-phone .command-bar {
-  display: none;
-}
-
-#app .desk-stack:not(.is-phone) .tool-bar {
-  width: max-content;
-  max-width: 100%;
-  height: auto;
-  border: var(--bd-hairline);
-  border-radius: var(--r-dock);
-  box-shadow: var(--shadow-popover);
-  padding: var(--sp-1) var(--sp-2);
-}
-
-.command-bar {
-  display: flex;
-  align-self: center;
-  align-items: center;
-  width: max-content;
-  gap: var(--sp-2);
-  min-height: var(--h-status-strip);
-  padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-2);
-  background: var(--chrome);
-  border: var(--bd-hairline);
-  border-radius: var(--r-dock);
-  box-shadow: var(--shadow-popover);
-  font: 400 var(--text-sm) / var(--lh-sm) var(--font-ui);
-  color: var(--ink);
-}
-
-.command-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--h-status-strip);
-  height: var(--h-status-strip);
-  border-radius: var(--r-panel);
-  background: var(--accent-wash);
-  color: var(--accent);
-}
-
-.command-prompt strong {
-  font-weight: 650;
-}
-
-.command-fields {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-
-.command-field {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-  color: var(--ink-muted);
-}
-
-.command-field input {
-  width: 4.5rem;
-  height: var(--sp-6);
-  padding: 0 var(--sp-1);
-  border: var(--bd-hairline);
-  border-radius: var(--r-panel);
-  background: var(--chrome);
-  color: var(--ink);
-  font: inherit;
-}
-
-.command-done {
-  margin-left: var(--sp-3);
-  height: var(--h-status-strip);
-  padding: 0 var(--sp-3);
-  border: 0;
-  border-radius: var(--r-panel);
-  background: var(--accent);
-  color: var(--ink-inverse);
-  font: inherit;
-  cursor: pointer;
-}
-.region-left-rail {
-  grid-area: left;
-  border-right: var(--bd-hairline);
-  overflow: hidden;
-}
 .region-desk {
   grid-area: desk;
   position: relative;
   overflow: hidden;
 }
-.region-right-rail {
-  grid-area: right;
-  border-left: var(--bd-hairline);
-  overflow: hidden;
-}
-.region-status-strip {
-  grid-area: status;
-  border-top: var(--bd-hairline);
+
+/* Floating layers over the canvas. The region never takes a press; its
+   children do. */
+.region-canvas-top {
+  grid-area: desk;
+  position: relative;
+  z-index: 5;
+  pointer-events: none;
 }
 
-/* Before a Project is open there is no frame; `desk.css` lays the desk out. */
+.region-tool-bar {
+  grid-area: desk;
+  align-self: end;
+  justify-self: center;
+  z-index: 6;
+  max-width: calc(100% - var(--sp-4));
+  margin-bottom: var(--dock-gap);
+  pointer-events: none;
+}
+
+.region-right-rail {
+  grid-area: right;
+  min-height: 0;
+  border-left: var(--bd-hairline);
+  background: var(--chrome);
+  z-index: var(--z-rail);
+}
+
+.region-phone {
+  display: none;
+}
 
 /* --- shared control grammar --------------------------------------------- */
 
 /* `base.css` paints every `button` in the legacy accent. Inside the frame a
-   button starts flat and opts into a variant below, so the one filled accent
-   control on a surface is the one the spec asks for. `:where()` keeps this at
-   zero specificity, so every class rule under it still wins. */
-:where(#app .desk-stack[data-app-frame]) button {
+   button starts flat and opts into a variant. `:where()` keeps this at zero
+   specificity, so every class rule below still wins. */
+:where(#app .desk-stack[data-app-frame]) button,
+:where(#app .desk-stack[data-app-frame]) label.dock-btn {
+  font: inherit;
+  letter-spacing: inherit;
   border: 1px solid transparent;
   background: transparent;
   color: var(--ink);
   border-radius: var(--r-control);
   padding: 0 var(--sp-2);
-}
-
-.tool,
-.btn-chrome,
-.btn-primary,
-.btn-text,
-.zbtn,
-.zbtn-read,
-.status-btn,
-.rail-collapse,
-.row-toggle,
-.menu-item,
-.sheet-tab,
-.tab-add,
-.phone-row,
-.phone-tool,
-.strip-initial {
-  font: inherit;
-  color: var(--ink);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--r-control);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
+  margin: 0;
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+  transition: none;
 }
 
-.tool {
-  width: 32px;
-  height: 32px;
-  justify-content: center;
-  gap: 0;
-  color: var(--ink-muted);
-}
-
-.tool:hover,
-.btn-chrome:hover,
-.btn-text:hover,
-.status-btn:hover,
-.rail-collapse:hover,
-.row-toggle:hover,
-.menu-item:hover,
-.sheet-tab:hover,
-.tab-add:hover,
-.zbtn:hover,
-.zbtn-read:hover,
-.strip-initial:hover {
-  background: var(--panel);
-  color: var(--ink);
-}
-
-.tool[aria-pressed="true"],
-.split.is-on > .tool,
-.status-btn[aria-pressed="true"],
-.strip-initial[aria-pressed="true"] {
-  background: var(--accent-wash);
-  border-color: var(--accent);
-  color: var(--accent);
+:where(#app .desk-stack[data-app-frame]) input,
+:where(#app .desk-stack[data-app-frame]) select {
+  letter-spacing: inherit;
 }
 
 :where(button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 button:disabled,
 .menu-item:disabled,
-.phone-row:disabled {
+[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Rayon's ghost icon button: 28 square, gray glyph, gray fill on hover. */
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: var(--h-control);
+  height: var(--h-control);
+  flex: 0 0 auto;
   color: var(--ink-muted);
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
-.btn-primary {
-  background: var(--accent);
-  color: var(--ink-inverse);
-  border-color: var(--accent);
-  padding: 0 var(--sp-3);
-  height: 28px;
-  font-weight: 600;
+#app .icon-btn {
+  padding: 0;
 }
 
-.btn-primary:hover {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+#app .icon-btn:hover:not(:disabled) {
+  background: var(--fill);
+  color: var(--ink-body);
 }
 
-.btn-primary:disabled {
-  background: var(--hairline-strong);
-  border-color: var(--hairline-strong);
-  color: var(--ink-inverse);
+#app .icon-btn.is-small {
+  width: var(--h-icon-button);
+  height: var(--h-icon-button);
+  border-radius: var(--r-small);
 }
 
-.btn-chrome {
-  height: 28px;
-  padding: 0 var(--sp-2);
-  border-color: var(--hairline);
-}
-
-.btn-text {
-  padding: var(--sp-1) var(--sp-2);
-  color: var(--accent);
-  font-size: var(--text-sm);
+.grow {
+  flex: 1 1 auto;
 }
 
 .num,
-.f-val,
-.status-strip .num {
+.f-val {
   font-variant-numeric: tabular-nums;
 }
 
-/* One icon set: Lucide at 16px on a 2px stroke, drawn from the sprite. §9. */
+/* One icon set: Lucide, drawn from the sprite. Rayon draws at a lighter 1.5
+   stroke; the few 20px glyphs in the rail and dock do too. */
 .ic {
   width: 16px;
   height: 16px;
@@ -338,104 +173,283 @@ button:disabled,
   white-space: nowrap;
 }
 
-/* --- title bar ----------------------------------------------------------- */
-
-.title-bar {
-  height: var(--h-title-bar);
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  padding: 0 var(--sp-3);
-  background: var(--chrome);
-}
-
-.plot-mark {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.title-project {
-  height: 28px;
-  padding: 0 var(--sp-2);
-  font-weight: 600;
-  max-width: 22ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sheet-tab-strip {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.sheet-tab-strip::-webkit-scrollbar {
+/* The one bound copy of each verb. Visible controls forward to them. */
+.chrome-proxies {
   display: none;
 }
 
-.tab-section {
-  display: inline-flex;
+/* Full-size overlay, so the visible control really opens the file chooser. */
+.sr-file {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+  z-index: 1;
+}
+
+/* --- icon rail ----------------------------------------------------------- */
+
+.icon-rail {
+  grid-area: rail;
+  position: relative;
+  z-index: calc(var(--z-drawer) + 1);
+  display: flex;
+  flex-direction: column;
+  padding: 5px 0;
+  border-right: var(--bd-hairline);
+  background: var(--chrome);
+}
+
+/* Rayon keeps Keyboard shortcuts at the foot of the rail. */
+.rail-foot {
+  margin-top: auto;
+  padding-bottom: 4px;
+}
+
+/* 43 x 34 hit box; the 28px square is a ::before, inset 3 / 7.5, radius 7. */
+.rail-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 34px;
+  color: var(--ink-muted);
+}
+
+#app .rail-btn {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-muted);
+}
+
+.rail-btn::before {
+  content: "";
+  position: absolute;
+  inset: 3px 7.5px;
+  border-radius: var(--r-control);
+}
+
+#app .rail-btn:hover {
+  color: var(--ink-strong);
+}
+
+.rail-btn:hover::before {
+  background: var(--fill);
+}
+
+#app .rail-btn[aria-pressed="true"],
+#app .rail-btn[aria-expanded="true"] {
+  color: var(--accent);
+}
+
+.rail-btn[aria-pressed="true"]::before,
+.rail-btn[aria-expanded="true"]::before {
+  background: var(--accent-wash);
+}
+
+.rail-btn .ic {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.5;
+}
+
+.rail-sep {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 2px;
+  margin: 5px 12px;
+  border-radius: 2px;
+  background: var(--hairline);
+}
+
+/* The Menu. `chrome-ui.ts` renders File with its own text trigger; the rail's
+   icon is the trigger here, so that one stays out of sight. */
+.rail-menu {
+  position: relative;
+}
+
+.rail-menu .file-menu {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  width: 0;
+  height: 0;
+}
+
+.rail-menu .file-popover {
+  top: 2px;
+  left: var(--sp-1);
+  width: 232px;
+  animation: plot-pop-down var(--dur-fade) var(--ease);
+}
+
+/* --- left panel ---------------------------------------------------------- */
+
+.left-panel {
+  grid-area: panel;
+  display: flex;
+  flex-direction: column;
+  width: var(--w-left-rail);
+  min-height: 0;
+  border-right: var(--bd-hairline);
+  background: var(--chrome);
+  z-index: var(--z-drawer);
+}
+
+.left-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.panel-head {
+  display: flex;
   align-items: center;
   gap: var(--sp-05);
-  padding-left: var(--sp-2);
-  border-left: var(--bd-hairline);
+  flex: 0 0 auto;
+  height: 48px;
+  padding: 0 var(--sp-2) 0 var(--sp-25);
 }
 
-.tab-section-letter {
+.panel-head h2 {
+  margin: 0;
+  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  text-transform: none;
+  color: var(--ink);
+}
+
+.pane-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--sp-25) var(--sp-25);
+}
+
+/* W3's lists (Sheets, Schedules, Notes) carry Rayon's 10px inset themselves. */
+.pane-body.is-flush {
+  padding: 0;
+}
+
+.empty-line {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-2);
   color: var(--ink-muted);
-  font-size: var(--text-xs);
-  padding-right: var(--sp-1);
 }
 
-.sheet-tab {
-  height: 28px;
+
+.menu-field input,
+#app .props-panel select,
+#app .left-panel select {
+  width: 100%;
+  height: var(--h-control);
+  margin: 0;
+  padding: var(--sp-1) var(--sp-15);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: var(--fill);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  outline: none;
+}
+
+.menu-field input:hover {
+  border-color: var(--hairline-strong);
+}
+
+.menu-field input:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: none;
+}
+
+/* The Stencil is W3's list; the panel gives it Rayon's header and lets it fill. */
+.left-pane .rail {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+}
+
+.left-pane .rail-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.phone-grab,
+.phone-close,
+.phone-chip,
+#app .phone-pane-tabs {
+  display: none;
+}
+
+/* --- properties panel ---------------------------------------------------- */
+
+.props-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--chrome);
+}
+
+/* 48 tall, padding 0 8, gap 6: name, saved state, the one blue button. */
+.props-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  flex: 0 0 auto;
+  height: 48px;
   padding: 0 var(--sp-2);
-  font-variant-numeric: tabular-nums;
-  border-bottom: 2px solid transparent;
-  border-radius: var(--r-control) var(--r-control) 0 0;
 }
 
-.sheet-tab[aria-selected="true"] {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-  font-weight: 600;
+.project-name {
+  display: inline-flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--h-control);
 }
 
-.tab-add,
-.rail-collapse,
-.row-toggle {
-  width: 24px;
-  height: 24px;
-  justify-content: center;
-  gap: 0;
-  color: var(--ink-muted);
+#app .project-name {
+  padding: 0 var(--sp-15);
+  font-weight: var(--weight-strong);
+  color: var(--ink);
 }
 
-.tab-empty {
-  color: var(--ink-muted);
-  font-size: var(--text-sm);
+#app .project-name:hover {
+  background: var(--fill);
+}
+
+.project-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .save-state {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
+  flex: 0 0 auto;
   color: var(--ink-muted);
-  font-size: var(--text-sm);
   white-space: nowrap;
 }
 
 .save-dot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: var(--r-thumb);
   background: var(--ok);
 }
@@ -459,311 +473,1289 @@ button:disabled,
   }
 }
 
-/* Item 44 — there is no toast in this product. If one is ever rendered again by
-   an older code path, it does not float over his paper. The words go to the
-   status strip's note instead; see `noteFromToastHtml`. */
-.toast {
-  display: none;
+.props-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  border-top: var(--bd-hairline);
 }
 
-/* --- tool bar ------------------------------------------------------------ */
+/* --- bottom-right strip --------------------------------------------------- */
 
-.tool-bar {
-  height: var(--h-tool-bar);
+.bottom-strip {
   display: flex;
   align-items: center;
-  gap: var(--sp-1);
-  padding: 0 var(--sp-3);
-  background: var(--chrome);
+  gap: var(--sp-05);
+  flex: 0 0 auto;
+  height: 40px;
+  padding: var(--sp-15) var(--sp-2);
+  border-top: var(--bd-hairline);
 }
 
-.tool-bar .grp {
+.strip-btn {
+  display: grid;
+  place-items: center;
+  width: var(--h-control);
+  height: var(--h-control);
+}
+
+#app .strip-btn {
+  padding: 0;
+  color: var(--ink-body);
+}
+
+#app .strip-btn:hover:not(:disabled) {
+  background: var(--fill);
+}
+
+#app .strip-btn[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.strip-caret,
+.dock-caret {
+  display: grid;
+  place-items: center;
+}
+
+#app .strip-caret {
+  width: var(--h-icon-button);
+  height: var(--h-icon-button);
+  padding: 0;
+  border-radius: var(--r-small);
+  color: var(--ink-faint);
+}
+
+#app .strip-caret:hover,
+#app .strip-caret[aria-expanded="true"] {
+  background: var(--fill);
+  color: var(--ink-body);
+}
+
+.strip-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--sp-05);
+  background: var(--hairline);
+}
+
+.strip-anchor {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--sp-05);
 }
 
-.tool-bar .rule {
-  width: 1px;
-  height: 24px;
-  background: var(--hairline);
-  margin: 0 var(--sp-1);
-}
-
-.tool-bar .spacer,
-.status-strip .spacer {
+.strip-scale {
   flex: 1 1 auto;
+  min-width: 0;
 }
 
-.split {
-  position: relative;
-  display: inline-flex;
+.scale-btn {
+  display: flex;
   align-items: center;
+  gap: var(--sp-05);
+  width: 100%;
+  height: var(--h-control);
+}
+
+#app .scale-btn {
+  padding: 0 var(--sp-05) 0 var(--sp-1);
+  font-weight: var(--weight-medium);
+}
+
+#app .scale-btn:hover,
+#app .scale-btn[aria-expanded="true"] {
+  background: var(--fill);
+}
+
+/* At 800% the word, the zoom and the caret overran the strip and cut the caret
+   off (critique 6): the word gives way last, with an ellipsis, never the caret. */
+.scale-word {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+/* The zoom has a fixed slot, so "Plan 100%" never squeezes the scale word
+   down to "No sca…". */
+.scale-zoom {
+  flex: 0 0 auto;
+  min-width: 4ch;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.scale-btn .ic {
+  flex: 0 0 auto;
+  color: var(--ink-faint);
+}
+
+.popover.strip-menu {
+  top: auto;
+  bottom: calc(100% + var(--sp-15));
+  left: auto;
+  right: 0;
+  width: 220px;
+}
+
+/* --- the dock ------------------------------------------------------------ */
+
+.dock-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.dock-slot > * {
+  pointer-events: auto;
+}
+
+/* 68 tall, padding 5, radius 12, the float shadow, 16px above the bottom.
+   Rayon's dock is as wide as its groups (608 with seven); ours grows the same
+   way. It never scrolls: a scroller would clip the group menus that open
+   above it. Under 1024 the groups fold instead (see the 768-1023 block). */
+.dock {
+  display: flex;
+  align-items: stretch;
+  width: max-content;
+  min-width: var(--w-dock);
+  max-width: 100%;
+  height: var(--h-dock);
+  padding: 5px;
+  border-radius: var(--r-dock);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+}
+
+.dock-grp {
+  display: flex;
+  align-items: stretch;
+  flex: 0 0 auto;
+}
+
+/* 2 x 2 buttons of 28, 2px apart both ways: 58 tall. */
+.dock-grid {
+  display: grid;
+  grid-template-columns: repeat(2, var(--h-control));
+  grid-template-rows: repeat(2, var(--h-control));
+  gap: var(--sp-05);
+}
+
+.dock-grid.is-single {
+  grid-template-columns: var(--h-control);
+}
+
+.dock-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--h-control);
+  height: var(--h-control);
+}
+
+#app .dock-btn {
+  padding: 0;
+  border: 0;
+  color: var(--ink-body);
+}
+
+#app .dock-btn:hover {
+  background: var(--fill);
+}
+
+#app .dock-btn[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.dock-btn .ic {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.5;
+}
+
+.dock-menu-anchor {
+  position: relative;
+  display: flex;
+}
+
+/* The 16 x 58 caret column, radius 4. */
+#app .dock-caret {
+  width: 16px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-small);
+  color: var(--ink-faint);
+}
+
+#app .dock-caret:hover,
+#app .dock-caret[aria-expanded="true"] {
+  background: var(--fill);
+  color: var(--ink-body);
+}
+
+#app .dock-caret.is-on {
+  color: var(--accent);
+}
+
+.dock-caret .ic {
+  width: 12px;
+  height: 12px;
+}
+
+/* A 16px container holding the 2 x 58 bar; spare width spreads evenly here. */
+.dock-sep {
+  display: flex;
+  justify-content: center;
+  flex: 1 1 16px;
+  min-width: 16px;
+}
+
+.dock-sep::before {
+  content: "";
+  width: 2px;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--hairline);
+}
+
+/* The group menu: 160 wide, above the caret, left-aligned to it. */
+.popover.dock-menu {
+  top: auto;
+  bottom: calc(100% + 11px);
+  left: 0;
+  min-width: 160px;
+  width: max-content;
+}
+
+.phone-tools {
+  display: none;
+  pointer-events: auto;
+}
+
+/* --- command bar --------------------------------------------------------- */
+
+/* Swapped in for the dock with no animation. 578 wide; its cards stack 10px
+   apart: arguments above-left, modes above-right, the prompt bar below. */
+.command-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-25);
+  width: 578px;
+  max-width: 100%;
+  pointer-events: none;
+}
+
+.command-stack > * {
+  pointer-events: auto;
+}
+
+.command-cards {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-25);
+  pointer-events: none;
+}
+
+.command-cards > .command-card {
+  pointer-events: auto;
+}
+
+.command-card,
+.command-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: var(--h-bar);
+  padding: 5px;
+  border-radius: var(--r-dock);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+}
+
+.command-card[hidden] {
+  display: none;
+}
+
+/* Rayon splits the mode groups in one card with a thin upright line. */
+.seg-rule {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 18px;
+  margin: 0 var(--sp-05);
+  background: var(--hairline);
+}
+
+.command-bar {
+  gap: var(--sp-2);
+}
+
+.command-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: var(--h-control);
+  height: var(--h-control);
+  border-radius: var(--r-control);
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.command-prompt {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-body);
+}
+
+.command-prompt b {
+  font-weight: 700;
+}
+
+.command-readout {
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+/* Argument pills: 28 tall, gray, radius 7, label then value then unit.
+   The one he is typing into gets the blue border. */
+.arg-pill {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: var(--h-control);
+  margin: 0;
+  padding: 0 var(--sp-2);
   border: 1px solid transparent;
   border-radius: var(--r-control);
-}
-
-.split.is-on {
-  background: var(--accent-wash);
-  border-color: var(--accent);
-}
-
-.split.is-on > .tool {
-  border-color: transparent;
-  background: transparent;
-}
-
-.chev {
-  width: 12px;
-  height: 32px;
-  border: 0;
-  background: transparent;
+  background: var(--fill);
   color: var(--ink-muted);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
+  font-size: var(--text-sm);
+  cursor: text;
 }
 
-.chev:hover {
-  color: var(--ink);
+.arg-pill:first-child {
+  width: 143px;
 }
 
-.modify-split {
-  display: none;
+.arg-pill + .arg-pill {
+  width: 116px;
 }
 
-/* The one bound copy of each verb. Nobody presses these: the visible control
-   forwards to them with `element.click()`, which works on a hidden element and
-   on a hidden file input. Clipping them to a 1px sliver instead left a control
-   that every tool, and every automated walk, read as on the screen and pressable
-   when it was neither. */
-.chrome-proxies {
-  display: none;
+.arg-pill:focus-within {
+  border-color: var(--accent);
+  color: var(--ink-body);
 }
 
-/* Full-size overlay. A 1px clipped file input never opens a chooser when he
-   clicks the visible Floor plan / Place floor plan control. */
-.sr-file {
-  position: absolute;
-  inset: 0;
-  width: 100%;
+#app .arg-pill input {
+  flex: 1 1 auto;
+  width: 0;
+  min-width: 0;
   height: 100%;
   margin: 0;
   padding: 0;
   border: 0;
-  opacity: 0;
-  cursor: pointer;
-  font-size: 16px;
-  z-index: 1;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  outline: none;
+  box-shadow: none;
 }
 
-.tool-text {
-  width: auto;
-  padding: 0 var(--sp-2);
-  gap: var(--sp-1);
-}
-
-.tool.tool-text,
-.viewport-file-btn,
-.menu-item {
-  position: relative;
-}
-
-.zoom {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  border: var(--bd-hairline);
-  border-radius: var(--r-control);
-  height: 28px;
-}
-
-.zbtn {
-  width: 24px;
-  height: 26px;
-  justify-content: center;
-  gap: 0;
+.arg-unit {
+  flex: 0 0 auto;
   color: var(--ink-muted);
 }
 
-.zbtn-read {
-  height: 26px;
+/* --- command line (Ctrl+K and type-anywhere) ------------------------------ */
+
+.command-line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+  width: 578px;
+  max-width: 100%;
+  padding: 5px;
+  border-radius: var(--r-dock);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+}
+
+.cl-tabs {
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.cl-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.cl-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  height: var(--h-control);
+  text-align: left;
+}
+
+#app .cl-row {
+  padding: var(--sp-1);
+  border: 0;
+  color: var(--ink);
+}
+
+#app .cl-row:hover {
+  background: var(--fill-soft);
+}
+
+#app .cl-row[aria-selected="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.cl-row .ic {
+  color: inherit;
+}
+
+.cl-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cl-enter {
+  display: inline-grid;
+  color: var(--accent);
+}
+
+.cl-row kbd,
+.menu-item kbd {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-faint);
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-mono);
+  letter-spacing: var(--tracking-mono);
+  white-space: nowrap;
+}
+
+.cl-enter + kbd {
+  margin-left: var(--sp-2);
+}
+
+.cl-row[aria-selected="true"] kbd {
+  color: var(--accent-mid);
+}
+
+.cl-empty {
+  margin: 0;
+  padding: var(--sp-15) var(--sp-2);
+  color: var(--ink-muted);
+}
+
+.cl-rule {
+  height: 1px;
+  background: var(--hairline);
+}
+
+.cl-input-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+}
+
+.cl-search {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: var(--h-control);
+  height: var(--h-control);
+  border-radius: var(--r-control);
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+#app .cl-input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  height: var(--h-control);
+  margin: 0;
   padding: 0 var(--sp-1);
-  min-width: 62px;
-  justify-content: center;
-  gap: var(--sp-05);
-  font-variant-numeric: tabular-nums;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  outline: none;
+  box-shadow: none;
 }
 
-.desk-only {
-  display: none;
+#app .cl-clear {
+  display: grid;
+  place-items: center;
+  width: var(--h-icon-button);
+  height: var(--h-icon-button);
+  padding: 0;
+  border-radius: var(--r-small);
+  color: var(--ink-muted);
 }
 
-/* --- popovers ------------------------------------------------------------ */
+#app .cl-clear:hover {
+  background: var(--fill);
+}
+
+/* --- menus and popovers --------------------------------------------------- */
 
 .tool-menu {
   position: relative;
   display: inline-flex;
 }
 
-.tool-bar .popover {
-  top: auto;
-  bottom: calc(100% + var(--sp-1));
-}
-
+/* Rayon's dropdown: white, radius 11, padding 4, gap 2, the float shadow.
+   It fades in with a 3px slide, 75ms; up for menus that open upward. */
 .popover {
   position: absolute;
-  top: calc(100% + var(--sp-1));
-  left: var(--flyout-shift, 0);
-  min-width: 200px;
-  max-height: 60vh;
-  overflow-y: auto;
-  padding: var(--sp-1);
-  background: var(--chrome);
-  border: var(--bd-frame);
-  border-radius: var(--r-panel);
-  box-shadow: var(--shadow-popover);
+  top: calc(100% + 5px);
+  left: 0;
   z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
   gap: var(--sp-05);
+  min-width: 180px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: var(--sp-1);
+  border: 0;
+  border-radius: var(--r-menu);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  animation: plot-pop-down var(--dur-fade) var(--ease);
+}
+
+.popover.dock-menu,
+.popover.strip-menu {
+  animation-name: plot-pop-up;
 }
 
 .popover[hidden] {
   display: none;
 }
 
-.popover-head {
+.popover-head,
+.menu-group {
   margin: 0;
-  padding: var(--sp-1) var(--sp-2);
+  padding: var(--sp-15) var(--sp-2);
   color: var(--ink-muted);
-  font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-weight: var(--weight-regular);
+  text-transform: none;
+  letter-spacing: var(--tracking-ui);
+}
+
+/* A <label> row (Place floor plan, which wraps its file input) drops the
+   base label margin, so the Place menu has no empty row under it. */
+label.menu-item,
+label.dock-btn {
+  margin: 0;
+  font-size: inherit;
 }
 
 .menu-item {
-  justify-content: flex-start;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  flex: 0 0 auto;
   width: 100%;
-  padding: var(--sp-1) var(--sp-2);
-  min-height: 28px;
+  min-height: var(--h-control);
   text-align: left;
+  font-weight: var(--weight-regular);
+  cursor: pointer;
+}
+
+#app .menu-item,
+.popover .menu-item {
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+}
+
+#app .menu-item:hover:not(:disabled),
+.popover .menu-item:hover:not(:disabled) {
+  background: var(--fill);
+}
+
+.menu-item .ic {
+  color: var(--ink-body);
 }
 
 .menu-item > span {
   flex: 1 1 auto;
 }
 
-.menu-item[aria-current="true"] {
+#app .menu-item[aria-current="true"] {
   color: var(--accent);
-  font-weight: 600;
 }
 
-.menu-item kbd,
-.tool-bar kbd {
-  font: var(--text-xs) / var(--lh-xs) var(--font-ui);
-  color: var(--ink-muted);
-  border: var(--bd-hairline);
-  border-radius: var(--r-control);
-  padding: 0 var(--sp-1);
+#app .menu-item[aria-current="true"] .ic {
+  color: var(--accent);
+}
+
+/* Checkbox rows pad left 25 for the check. */
+#app .menu-item.is-check {
+  padding-left: 25px;
+}
+
+.menu-item.is-check .ic {
+  position: absolute;
+  left: 6px;
+  color: var(--accent);
 }
 
 .menu-rule {
+  flex: 0 0 auto;
   height: 1px;
+  margin: var(--sp-05) var(--sp-15);
   background: var(--hairline);
-  margin: var(--sp-1) 0;
 }
 
-.menu-field,
-.f {
+.menu-note {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-2);
+  color: var(--ink-muted);
+}
+
+.menu-field {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-05);
+  gap: var(--sp-1);
+  margin: 0;
   padding: var(--sp-1) var(--sp-2);
-  font-size: var(--text-xs);
   color: var(--ink-muted);
+  font-size: var(--text-sm);
 }
 
-.menu-note,
-.rail-note,
-.empty-line {
-  margin: 0;
-  padding: var(--sp-2);
-  color: var(--ink-muted);
-  font-size: var(--text-xs);
-  line-height: var(--lh-xs);
+.file-popover .rename {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding-bottom: var(--sp-1);
+}
+
+.file-popover .rename .p-btn {
+  align-self: flex-end;
+  margin-right: var(--sp-2);
 }
 
 .field-error {
   color: var(--error);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
 }
 
-/* --- the rails ----------------------------------------------------------- */
+/* --- tooltip -------------------------------------------------------------- */
 
-.rail {
-  height: 100%;
-  display: grid;
-  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
-  background: var(--chrome);
-  overflow: hidden;
-}
-
-.rail-head {
+/* White, a 1px hairline border, radius 8, padding 5 9, no shadow, no fade. */
+.tooltip {
+  position: fixed;
+  z-index: 1000;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-2);
-  height: 32px;
-  padding: 0 var(--sp-2) 0 var(--sp-3);
-  border-bottom: var(--bd-hairline);
+  gap: var(--sp-15);
+  height: var(--h-control);
+  padding: 5px 9px;
+  border: var(--bd-frame);
+  border-radius: var(--r-tooltip);
+  background: var(--chrome);
+  color: var(--ink-strong);
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  white-space: nowrap;
+  pointer-events: none;
 }
 
-.rail-head h2 {
-  margin: 0;
-  font: 600 var(--text-sm) / var(--lh-sm) var(--font-ui);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.tooltip-key {
+  color: var(--ink-faint);
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-mono);
+  letter-spacing: var(--tracking-mono);
+}
+
+/* --- over the canvas: sheet tabs, toast, readout --------------------------- */
+
+.sheet-tabs {
+  position: absolute;
+  top: var(--sp-2);
+  left: var(--sp-2);
+  max-width: calc(100% - var(--sp-4) - 200px);
+  pointer-events: auto;
+}
+
+/* The floating card: the scrolling strip of tabs, then + and the list of
+   every Sheet, which stay put while the tabs scroll under the fades. */
+.sheet-tab-rail {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-05);
+  width: max-content;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: var(--r-card);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+}
+
+.sheet-tab-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-05);
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+/* Where the strip is cut, its edge fades to the card, so a half tab never
+   reads as the last one. sheet-strip.ts sets is-cut-start / is-cut-end. */
+.tab-fade {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  width: 24px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-fade) var(--ease);
+}
+
+.tab-fade.is-start {
+  left: 3px;
+  background: linear-gradient(to right, var(--chrome), transparent);
+}
+
+.tab-fade.is-end {
+  right: var(--tab-fade-end, 56px);
+  background: linear-gradient(to left, var(--chrome), transparent);
+}
+
+.sheet-tab-rail.is-cut-start .tab-fade.is-start,
+.sheet-tab-rail.is-cut-end .tab-fade.is-end {
+  opacity: 1;
+}
+
+#app .tab-all {
+  display: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-thumb-seg);
   color: var(--ink-muted);
 }
 
-.rail-strip {
+#app .tab-all .ic {
+  rotate: 180deg;
+}
+
+#app .tab-all:hover,
+#app .tab-all[aria-expanded="true"] {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+/* The list shows once the tabs do not all fit. */
+#app .sheet-tab-rail.is-overflow .tab-all {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+
+.tab-section {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-05);
+}
+
+.tab-section + .tab-section {
+  margin-left: var(--sp-05);
+  padding-left: var(--sp-1);
+  border-left: var(--bd-hairline);
+}
+
+.tab-section-letter {
+  padding: 0 var(--sp-1) 0 var(--sp-15);
+  color: var(--ink-faint);
+  font-weight: var(--weight-medium);
+}
+
+.sheet-tab,
+.tab-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  white-space: nowrap;
+}
+
+#app .sheet-tab {
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-thumb-seg);
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+#app .sheet-tab:hover {
+  background: var(--fill-soft);
+  color: var(--ink-body);
+}
+
+#app .sheet-tab[aria-selected="true"] {
+  background: var(--fill);
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+#app .tab-add {
+  width: 24px;
+  padding: 0;
+  border-radius: var(--r-thumb-seg);
+  color: var(--ink-muted);
+}
+
+#app .tab-add:hover {
+  background: var(--fill);
+}
+
+.sheet-tabs .tab-menu {
+  width: 220px;
+}
+
+/* Rayon's toast: top center, 8px down, radius 11, slides down 3px. */
+.toast-stack {
+  position: absolute;
+  top: var(--sp-2);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-15);
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  max-width: min(434px, calc(100vw - var(--sp-4)));
+  min-height: var(--h-bar);
+  padding: 5px 5px 5px var(--sp-2);
+  border-radius: var(--r-menu);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  color: var(--ink-body);
+  font-weight: var(--weight-medium);
+  /* A passing notice never eats a press meant for the paper under it. */
+  pointer-events: none;
+  animation: plot-pop-down var(--dur-fade) var(--ease);
+}
+
+.toast.is-sticky {
+  padding-right: var(--sp-3);
+}
+
+/* Two lines at most, so a long message reads instead of ending in "…". */
+.toast > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+#app .toast-action {
+  pointer-events: auto;
+  flex: 0 0 auto;
+  height: var(--h-icon-button);
+  padding: 0 var(--sp-15);
+  border-radius: var(--r-small);
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+#app .toast-action:hover {
+  background: var(--accent-wash);
+}
+
+.toast .ic {
+  color: var(--ink-muted);
+}
+
+.toast[data-kind="error"] .ic,
+.toast[data-kind="error"] > span {
+  color: var(--error);
+}
+
+.toast[data-kind="warn"] .ic {
+  color: var(--warn);
+}
+
+#app .toast-close {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: var(--h-icon-button);
+  height: var(--h-icon-button);
+  padding: 0;
+  border-radius: var(--r-small);
+  color: var(--ink-muted);
+}
+
+/* Top-right of the canvas: the mode when it is not Sheet, and the pointer. */
+.canvas-readout {
+  position: absolute;
+  top: var(--sp-2);
+  right: var(--sp-2);
+  display: flex;
+  gap: var(--sp-1);
+  pointer-events: none;
+}
+
+.canvas-readout > span {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-control);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  color: var(--ink-body);
+}
+
+.canvas-readout > span[hidden] {
   display: none;
 }
 
-.search-row {
-  padding: var(--sp-2);
+.canvas-readout .readout-mode {
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+}
+
+/* --- landing: no Project open. Rayon's home in Plot's words -------------- */
+
+#app .desk-stack.is-landing {
+  height: 100dvh;
+  background: var(--chrome);
+}
+
+.is-landing .desk.landing[data-desk="empty"] {
+  display: block;
+  place-items: normal;
+  height: 100%;
+  padding: 0;
+  overflow: auto;
+  background: var(--chrome);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-md) / var(--lh-md) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+}
+
+.landing-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  height: 48px;
+  padding: 0 var(--sp-2) 0 var(--sp-4);
   border-bottom: var(--bd-hairline);
+  background: var(--chrome);
+}
+
+.landing-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-25);
+  min-width: 0;
+}
+
+.landing-product {
+  font-weight: var(--weight-strong);
+}
+
+.landing-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-15);
+}
+
+.landing-body {
+  width: min(720px, 100%);
+  margin: 0 auto;
+  padding: var(--sp-8) var(--sp-4) var(--sp-8);
+}
+
+.landing-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-3);
+}
+
+.landing-title {
+  margin: 0;
+  font: var(--weight-strong) var(--text-md) / var(--lh-md) var(--font-ui);
+}
+
+.landing-count {
+  color: var(--ink-faint);
+}
+
+.landing-note {
+  margin: 0 0 var(--sp-3);
+  color: var(--ink-body);
+}
+
+.landing-note[data-kind="error"] {
+  color: var(--error);
+}
+
+/* Name and Job folder, the one table on the page: 28px header, 36px rows,
+   radius 7, instant hover. */
+.landing-cols,
+.landing-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1.4fr) minmax(0, 1fr) minmax(88px, auto) 16px;
+  align-items: center;
+  column-gap: var(--sp-25);
+  padding: 0 var(--sp-25);
+}
+
+.landing-cols {
+  height: var(--h-control);
+  border-bottom: var(--bd-hairline);
+  color: var(--ink-muted);
+}
+
+.landing-cols span:first-child {
+  grid-column: 2;
+}
+
+.landing-cols span:last-child {
+  text-align: right;
+}
+
+.landing-list {
+  display: grid;
+  gap: 2px;
+  margin: var(--sp-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+#app .landing-row {
+  width: 100%;
+  height: 36px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+#app .landing-row:hover,
+#app .landing-row:focus-visible {
+  background: var(--fill);
+}
+
+#app .landing-row:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.landing-row-ic,
+.landing-row-go {
+  display: grid;
+  place-items: center;
+  color: var(--ink-faint);
+}
+
+.landing-row-name,
+.landing-row-job {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.landing-row-name {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-weight: var(--weight-medium);
+}
+
+.landing-row-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.landing-row-job,
+.landing-row-when {
+  color: var(--ink-muted);
+}
+
+.landing-row-when {
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* A file that will not open: listed, marked, its reason in the tip (critique 6). */
+#app .landing-row.is-damaged .landing-row-title {
+  color: var(--ink-muted);
+}
+
+#app .landing-row.is-damaged .landing-row-ic {
+  color: var(--error);
+}
+
+/* The Open list is the same table, in a dialog wide enough for its three columns. */
+.dialog-backdrop .dialog.open-dialog {
+  width: min(560px, 92vw);
+}
+
+.landing-row-go {
+  visibility: hidden;
+}
+
+#app .landing-row:hover .landing-row-go,
+#app .landing-row:focus-visible .landing-row-go {
+  visibility: visible;
+  color: var(--ink-muted);
+}
+
+.landing-empty {
+  padding: var(--sp-6) 0;
+  border-top: var(--bd-hairline);
+}
+
+.landing-empty-title {
+  margin: 0 0 var(--sp-1);
+  font-weight: var(--weight-medium);
+}
+
+.landing-empty-note {
+  max-width: 46ch;
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+/* Phone: the bar keeps both buttons; the job folder drops under the name. */
+@media (max-width: 767px) {
+  .landing-bar {
+    padding: 0 var(--sp-2) 0 var(--sp-3);
+  }
+
+
+  .landing-body {
+    padding: var(--sp-4) var(--sp-2);
+  }
+
+  .landing-cols {
+    display: none;
+  }
+
+  #app .landing-row {
+    grid-template-columns: 16px minmax(0, 1fr) 16px;
+    grid-template-rows: auto auto;
+    height: 52px;
+    align-content: center;
+    row-gap: 2px;
+  }
+
+  .landing-row-ic {
+    grid-row: 1 / 3;
+  }
+
+  .landing-row-job {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .landing-row-when {
+    display: none;
+  }
+
+  .landing-row-go {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    visibility: visible;
+  }
+}
+
+/* --- panel contents (W3 restyles these in panels.css, which loads later) ---- */
+
+.search-row {
+  padding: 0 var(--sp-25) var(--sp-2);
 }
 
 .search {
   display: flex;
   align-items: center;
-  gap: var(--sp-1);
-  padding: 0 var(--sp-2);
-  height: 28px;
-  border: var(--bd-hairline);
+  gap: var(--sp-15);
+  height: var(--h-control);
+  margin: 0;
+  padding: 0 var(--sp-15);
+  border: 1px solid transparent;
   border-radius: var(--r-control);
+  background: var(--fill);
   color: var(--ink-muted);
 }
 
-.search input {
-  flex: 1 1 auto;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  font: var(--text-sm) / var(--lh-sm) var(--font-ui);
-  color: var(--ink);
-}
-
-.search input:focus-visible {
-  outline: none;
+.search:hover {
+  border-color: var(--hairline-strong);
 }
 
 .search:focus-within {
   border-color: var(--accent);
+}
+
+#app .search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  outline: none;
+  box-shadow: none;
 }
 
 .rail-scroll {
@@ -771,12 +1763,10 @@ button:disabled,
   padding-bottom: var(--sp-2);
 }
 
-/* A percentage cap inside an `auto` grid row is circular — it collapses the row.
-   Both caps are viewport-relative for that reason. */
 .rail-foot {
-  border-top: var(--bd-hairline);
   max-height: 30vh;
   overflow-y: auto;
+  border-top: var(--bd-hairline);
 }
 
 .cat-head {
@@ -785,44 +1775,52 @@ button:disabled,
   justify-content: space-between;
   gap: var(--sp-2);
   margin: 0;
-  padding: var(--sp-2) var(--sp-3) var(--sp-1);
-  font: 600 var(--text-xs) / var(--lh-xs) var(--font-ui);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  padding: var(--sp-2) var(--sp-25) var(--sp-1);
   color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  text-transform: none;
+  letter-spacing: var(--tracking-ui);
 }
 
-.ip-badge {
-  font-size: var(--text-xs);
+.ip-badge,
+.pp-override {
+  white-space: nowrap;
+  padding: 0 5px;
+  border-radius: var(--r-card);
+  background: var(--accent-wash);
   color: var(--accent);
-  border: 1px solid var(--accent);
-  border-radius: var(--r-control);
-  padding: 0 var(--sp-05);
+  font: var(--weight-strong) var(--text-badge) / 16px var(--font-ui);
+  text-transform: uppercase;
+}
+
+.ip-badge.is-error {
+  background: var(--error-wash);
+  color: var(--error);
 }
 
 .tiles {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--sp-2);
-  padding: 0 var(--sp-3) var(--sp-2);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-15);
+  padding: 0 var(--sp-25) var(--sp-2);
 }
 
 .tile {
   display: grid;
-  grid-template-rows: 56px auto;
+  grid-template-rows: 44px auto;
   gap: var(--sp-1);
   padding: var(--sp-1);
-  background: var(--panel);
-  border: var(--bd-hairline);
-  border-radius: var(--r-control);
-  cursor: grab;
-  text-align: left;
-  font: var(--text-xs) / var(--lh-xs) var(--font-ui);
+  border: 1px solid transparent;
+  border-radius: var(--r-card);
+  background: var(--fill-soft);
   color: var(--ink);
+  text-align: left;
+  cursor: grab;
 }
 
 .tile:hover {
-  border-color: var(--hairline-strong);
+  background: var(--fill);
+  border-color: var(--hairline-mid);
 }
 
 .tile[aria-pressed="true"] {
@@ -833,8 +1831,6 @@ button:disabled,
 .tile-fig {
   display: grid;
   place-items: center;
-  background: var(--paper);
-  border-radius: var(--r-handle);
   overflow: hidden;
 }
 
@@ -846,157 +1842,132 @@ button:disabled,
 
 .rail-row,
 .unplaced-row,
-.note-row,
-.schedule-row {
+.note-row {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  min-height: 40px;
-  padding: 0 var(--sp-2) 0 var(--sp-3);
-  border-bottom: var(--bd-hairline);
-  font-size: var(--text-sm);
   width: 100%;
+  min-height: var(--h-control);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
   background: transparent;
-  border-left: 0;
-  border-right: 0;
-  border-top: 0;
+  color: var(--ink-body);
   text-align: left;
-  color: var(--ink);
 }
 
-.schedule-row {
-  cursor: pointer;
+.rail-row:hover,
+.unplaced-row:hover,
+.note-row:hover {
+  background: var(--fill-soft);
 }
 
-.schedule-row:hover,
-.note-row:hover,
-.unplaced-row:hover {
-  background: var(--panel);
+/* An Unplaced Device drags onto the plan (src/sheet/manage-drag.ts). */
+.unplaced-link {
+  cursor: grab;
 }
 
 .layer-name,
 .note-text,
 .unplaced-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
 }
 
 .rail-row.is-hidden .layer-name {
-  font-style: italic;
   color: var(--ink-muted);
+  font-style: italic;
 }
 
-/* Locked reads by its two signals — the lock icon and the leading glyph. The
-   name keeps full ink: a locked Layer is still one he has to read. Item 43. */
 .rail-row.is-locked .layer-name .ic {
   color: var(--ink-muted);
 }
 
 .note-num {
   width: 20px;
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.note-markers,
-.unplaced-kind {
-  color: var(--ink-muted);
-  font-size: var(--text-xs);
+  color: var(--ink);
+  font-weight: var(--weight-medium);
 }
 
 .unplaced-kind {
   flex: 0 1 auto;
-}
-
-.rail-tabs {
-  display: flex;
-  border-bottom: var(--bd-hairline);
-  padding: 0 var(--sp-2);
-  gap: var(--sp-1);
-}
-
-.rail-tabs button {
-  flex: 1 1 auto;
-  height: 32px;
-  border: 0;
-  background: transparent;
-  border-bottom: 2px solid transparent;
-  font: var(--text-sm) / var(--lh-sm) var(--font-ui);
   color: var(--ink-muted);
-  cursor: pointer;
 }
 
-.rail-tabs button[aria-selected="true"] {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-  font-weight: 600;
+.row-toggle,
+.rail-collapse {
+  display: inline-grid;
+  place-items: center;
+  width: var(--h-icon-button);
+  height: var(--h-icon-button);
 }
 
-/* Selection is as tall as what is selected, and it never squeezes its own text
-   away — it gives up half the rail at most and scrolls after that. */
+#app .row-toggle,
+#app .rail-collapse {
+  padding: 0;
+  border-radius: var(--r-small);
+  color: var(--ink-muted);
+}
+
+#app .row-toggle:hover {
+  background: var(--fill);
+}
+
+/* The Selection section (W3's) until panels.css restyles it. */
 .rail-sect {
-  flex: 0 0 auto;
-  border-bottom: var(--bd-hairline);
   padding-bottom: var(--sp-1);
-  max-height: 40vh;
-  overflow-y: auto;
 }
 
 .sel-head {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  padding: var(--sp-2) var(--sp-3);
-  font-weight: 600;
+  padding: var(--sp-3) var(--sp-3) var(--sp-2);
   color: var(--ink);
+  font-weight: var(--weight-strong);
 }
 
 .fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--sp-05) var(--sp-2);
+  gap: var(--sp-15);
   padding: 0 var(--sp-3) var(--sp-2);
+}
+
+.f {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  margin: 0;
 }
 
 .f.wide {
   grid-column: 1 / -1;
 }
 
-.f {
-  padding: 0;
-}
-
 .f-label {
   color: var(--ink-muted);
-  font-size: var(--text-xs);
 }
 
 .f-val {
-  font-size: var(--text-sm);
-  padding: var(--sp-05) 0;
-  border-bottom: var(--bd-hairline);
+  min-height: var(--h-control);
+  padding: 6px var(--sp-15);
   overflow: hidden;
+  border-radius: var(--r-control);
+  background: var(--fill);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .f-val.is-ro {
-  color: var(--ink-muted);
-}
-
-.f select {
-  font: var(--text-sm) / var(--lh-sm) var(--font-ui);
-  height: 24px;
-  border: var(--bd-hairline);
-  border-radius: var(--r-control);
-  background: var(--chrome);
-  color: var(--ink);
+  background: transparent;
+  padding-left: 0;
 }
 
 .rail-actions {
@@ -1006,519 +1977,541 @@ button:disabled,
   padding: var(--sp-2) var(--sp-3);
 }
 
-.rail-check {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-  font-size: var(--text-xs);
+.empty-line,
+.rail-note {
+  margin: 0;
+  padding: var(--sp-2);
   color: var(--ink-muted);
 }
 
-/* --- collapsed rails ----------------------------------------------------- */
-
-.is-left-closed .region-left-rail .rail-head,
-.is-left-closed .region-left-rail .search-row,
-.is-left-closed .region-left-rail .rail-scroll,
-.is-left-closed .region-left-rail .rail-foot,
-.is-right-closed .region-right-rail .rail-head,
-.is-right-closed .region-right-rail .rail-sect,
-.is-right-closed .region-right-rail .rail-tabs,
-.is-right-closed .region-right-rail .rail-scroll {
-  display: none;
-}
-
-.is-left-closed .region-left-rail .rail-strip,
-.is-right-closed .region-right-rail .rail-strip {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--sp-1);
-  padding: var(--sp-2) 0;
-}
-
-.strip-initial {
-  width: 32px;
-  height: 28px;
-  justify-content: center;
-  font: 600 var(--text-xs) / var(--lh-xs) var(--font-ui);
-  color: var(--ink-muted);
-}
-
-/* --- status strip -------------------------------------------------------- */
-
-.status-strip {
-  height: var(--h-status-strip);
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  padding: 0 var(--sp-3);
-  background: var(--panel);
-  color: var(--ink-muted);
-  font-size: var(--text-xs);
-  line-height: var(--lh-xs);
-}
-
-/* Item 43 — a label may be muted, a value never is. These are values. */
-.status-strip .num,
-.status-strip .status-mode,
-.status-strip [data-status-tool],
-.status-strip .status-paper,
-.status-strip .status-set {
-  color: var(--ink);
-}
-
-.status-mode {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.status-btn {
-  height: 20px;
-  padding: 0 var(--sp-1);
-  font-size: var(--text-xs);
-  color: var(--ink-muted);
-}
-
-.status-warn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-  color: var(--warn);
-}
-
-.landing-note {
-  margin: var(--sp-3) 0 0;
-  color: var(--ink);
-  font-size: var(--text-sm);
-}
-
-.landing-note[data-kind="error"] {
-  color: var(--error);
-}
-
-/* What used to be a toast. A fact about the last action, said once, in place. */
-.status-note {
-  color: var(--ink);
-}
-
-.status-note[data-kind="error"] {
-  color: var(--error);
-}
-
-/* --- dialogs ------------------------------------------------------------- */
+/* --- dialogs (W3 owns their insides) --------------------------------------- */
 
 .dialog-backdrop {
   position: fixed;
   inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgb(27 30 34 / 40%);
   z-index: var(--z-popover);
-  padding: var(--sp-4);
+  display: grid;
+  place-items: start center;
+  padding: 12vh var(--sp-4) var(--sp-4);
+  background: var(--overlay);
 }
 
 .dialog {
-  background: var(--chrome);
-  border: var(--bd-frame);
-  border-radius: var(--r-panel);
-  box-shadow: var(--shadow-popover);
-  padding: var(--sp-4);
-  min-width: 320px;
-  max-width: min(560px, 92vw);
-  max-height: 88vh;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
+  min-width: 320px;
+  max-width: min(560px, 92vw);
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: var(--sp-3);
+  border: 0;
+  border-radius: var(--r-side);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  animation: plot-pop-up var(--dur-fade) var(--ease);
 }
 
 .dialog h2 {
   margin: 0;
-  font: 600 var(--text-lg) / var(--lh-lg) var(--font-ui);
+  color: var(--ink);
+  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
 }
 
 .dialog label {
   display: flex;
   flex-direction: column;
   gap: var(--sp-1);
-  font-size: var(--text-xs);
   color: var(--ink-muted);
+  font-size: var(--text-sm);
 }
 
 .dialog input,
 .dialog select,
-.dialog textarea,
-.menu-field input {
-  font: var(--text-sm) / var(--lh-sm) var(--font-ui);
-  color: var(--ink);
-  background: var(--chrome);
-  border: var(--bd-hairline);
+.dialog textarea {
+  min-height: var(--h-control);
+  margin: 0;
+  padding: var(--sp-1) var(--sp-15);
+  border: 1px solid transparent;
   border-radius: var(--r-control);
-  padding: var(--sp-1) var(--sp-2);
-  min-height: 28px;
+  background: var(--fill);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.dialog input:focus,
+.dialog select:focus,
+.dialog textarea:focus {
+  border-color: var(--accent);
+  outline: none;
 }
 
 .dialog-actions {
   display: flex;
-  gap: var(--sp-2);
   justify-content: flex-end;
+  gap: var(--sp-2);
 }
 
 .plots {
-  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
+  list-style: none;
 }
 
-/* --- 1024–1279: the right rail becomes a strip with an overlay drawer ---- */
-
-.is-medium .region-desk,
-.is-narrow .region-desk {
-  position: relative;
+/* The Schedule card's look is W3's (panels.css). The frame only says where the
+   left panel ends, so the card centers on the canvas that is left. */
+.app:has([data-app-frame].is-left-open) .schedule-dock {
+  left: calc(var(--w-rail-strip) + var(--w-left-rail) + var(--sp-3));
 }
 
-#app .is-medium.desk-stack,
-#app .is-medium.desk-stack.is-right-closed {
-  grid-template-columns: var(--w-left-rail) minmax(320px, 1fr) var(--w-rail-strip);
+/* --- 768–1279: the left panel stands over the canvas instead of squeezing it,
+   so the 608px dock still fits between the rail and the properties panel. --- */
+
+#app .desk-stack.is-medium,
+#app .desk-stack.is-narrow {
+  grid-template-columns: var(--w-rail-strip) 0 minmax(0, 1fr) var(--w-right-rail);
 }
 
-#app .is-medium.desk-stack.is-left-closed,
-#app .is-medium.desk-stack.is-left-closed.is-right-closed {
-  grid-template-columns: var(--w-rail-strip) minmax(320px, 1fr) var(--w-rail-strip);
+/* Under 1280 the chevron folds the properties panel to its header and its
+   undo and zoom strip, a card over the canvas's corner, so the Sheet gets the
+   width. It stays folded or open as he left it; a pick does not change it. */
+.props-expand {
+  display: none;
 }
 
-.is-medium .region-right-rail,
-.is-narrow .region-right-rail,
-.is-narrow .region-left-rail {
-  overflow: visible;
+#app .is-medium .props-expand,
+#app .is-narrow .props-expand {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--h-control);
+  height: var(--h-control);
+  padding: 0;
+  color: var(--ink-muted);
 }
 
-.is-medium:not(.is-right-closed) .rail-right,
-.is-narrow:not(.is-right-closed) .rail-right {
+.props-expand[aria-expanded="true"] .ic {
+  transform: rotate(180deg);
+}
+
+#app .desk-stack.is-props-idle {
+  grid-template-columns: var(--w-rail-strip) 0 minmax(0, 1fr) 0;
+}
+
+.is-props-idle .region-right-rail {
   position: absolute;
-  top: var(--h-title-bar);
-  bottom: calc(var(--h-status-strip) + var(--h-tool-bar));
-  right: var(--w-rail-strip);
+  top: var(--sp-2);
+  right: var(--sp-2);
   width: var(--w-right-rail);
-  border-left: var(--bd-frame);
-  box-shadow: var(--shadow-popover);
-  z-index: var(--z-drawer);
+  border: var(--bd-hairline);
+  border-radius: var(--r-side);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
 }
 
-.is-medium:not(.is-right-closed) .region-right-rail .rail-strip,
-.is-narrow:not(.is-right-closed) .region-right-rail .rail-strip,
-.is-narrow:not(.is-left-closed) .region-left-rail .rail-strip {
+.is-props-idle .props-panel {
+  height: auto;
+}
+
+.is-props-idle .props-body {
+  display: none;
+}
+
+/* Here the panel is Rayon's side popover: a floating 15px card beside the rail
+   that stops above the dock, so the two never cover each other. Its grid area
+   is the 0-wide panel column, which already starts at the rail's edge. */
+.is-medium .left-panel,
+.is-narrow .left-panel {
+  position: absolute;
+  top: var(--sp-2);
+  bottom: calc(var(--dock-gap) + var(--h-dock) + var(--sp-2));
+  left: var(--sp-2);
+  border-right: 0;
+  border-radius: var(--r-side);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+}
+
+/* A running command's cards stand 48px taller than the dock; so does the gap. */
+.is-medium:has([data-slot-shows="command"]) .left-panel,
+.is-narrow:has([data-slot-shows="command"]) .left-panel {
+  bottom: calc(var(--dock-gap) + var(--h-bar) * 2 + 10px + var(--sp-2));
+}
+
+/* The Sheet tabs step out from under the open panel, and the toast centers
+   on the canvas that is left, so it never lands on the tabs. */
+.is-medium.is-left-open .sheet-tabs,
+.is-narrow.is-left-open .sheet-tabs {
+  left: calc(var(--sp-2) + var(--w-left-rail) + var(--sp-2));
+}
+
+.is-medium.is-left-open .toast-stack,
+.is-narrow.is-left-open .toast-stack {
+  left: calc(50% + (var(--w-left-rail) + var(--sp-4)) / 2);
+}
+
+/* The command line grows upward out of the dock slot; it opens over the panel. */
+.is-medium .region-tool-bar,
+.is-narrow .region-tool-bar {
+  z-index: calc(var(--z-drawer) + 2);
+}
+
+/* 768–1023: the canvas is narrower than the 608px dock, so each 2 x 2 group
+   folds to its lead face and caret, as Rayon's group menus do, on one 38px row.
+   The caret still opens the full group menu above it. */
+.dock-lead {
+  display: none;
+}
+
+.is-narrow .dock,
+.dock.is-fold {
+  min-width: 0;
+  height: var(--h-bar);
+  padding: var(--sp-05) 5px;
+}
+
+.is-narrow .dock-grid:not(.is-single),
+.dock.is-fold .dock-grid:not(.is-single) {
+  display: none;
+}
+
+.is-narrow .dock-lead,
+.dock.is-fold .dock-lead {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: var(--sp-1);
-  padding: var(--sp-2) 0;
 }
 
-.is-medium .status-paper,
-.is-narrow .status-paper,
-.is-narrow .status-strip [data-status-cursor] {
-  display: none;
+.is-narrow .dock-grid.is-single,
+.dock.is-fold .dock-grid.is-single {
+  grid-template-columns: repeat(2, var(--h-control));
+  grid-template-rows: var(--h-control);
+  align-self: center;
 }
 
-/* --- 768–1023: both rails are strips, Modify is one split button -------- */
-
-#app .is-narrow.desk-stack,
-#app .is-narrow.desk-stack.is-right-closed,
-#app .is-narrow.desk-stack.is-left-closed,
-#app .is-narrow.desk-stack.is-left-closed.is-right-closed {
-  grid-template-columns: var(--w-rail-strip) minmax(320px, 1fr) var(--w-rail-strip);
+.is-narrow .dock-sep,
+.dock.is-fold .dock-sep {
+  flex: 0 0 8px;
+  min-width: 8px;
+  padding-block: var(--sp-1);
 }
 
-.is-narrow:not(.is-left-closed) .rail-left {
-  position: absolute;
-  top: var(--h-title-bar);
-  bottom: calc(var(--h-status-strip) + var(--h-tool-bar));
-  left: var(--w-rail-strip);
-  width: var(--w-right-rail);
-  border-right: var(--bd-frame);
-  box-shadow: var(--shadow-popover);
-  z-index: var(--z-drawer);
-  background: var(--chrome);
+.is-narrow #app .dock-caret,
+#app .is-narrow .dock-caret,
+#app .dock.is-fold .dock-caret {
+  height: var(--h-control);
+  align-self: center;
 }
 
-.is-narrow [data-modify-group] {
-  display: none;
+.is-narrow .dock-menu-anchor,
+.dock.is-fold .dock-menu-anchor {
+  align-items: center;
 }
 
-.is-narrow .modify-split {
-  display: inline-flex;
+/* The side popover stops above the shorter dock. */
+.is-narrow .left-panel {
+  bottom: calc(var(--dock-gap) + var(--h-bar) + var(--sp-2));
 }
 
 /* --- under 768: the phone ------------------------------------------------ */
 
-.phone-bottom,
-.phone-drawer,
-.phone-chooser {
-  display: none;
-}
-
-#app .is-phone.desk-stack,
-#app .is-phone.desk-stack.is-left-closed,
-#app .is-phone.desk-stack.is-right-closed,
-#app .is-phone.desk-stack.is-left-closed.is-right-closed {
+#app .desk-stack.is-phone {
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: var(--h-phone-top-bar) minmax(0, 1fr) var(--h-phone-bottom-bar);
+  grid-template-rows: minmax(0, 1fr) calc(var(--h-phone-bottom-bar) + env(safe-area-inset-bottom, 0px));
   grid-template-areas:
-    "title"
     "desk"
-    "status";
+    "bar";
 }
 
-.is-phone .region-tool-bar,
-.is-phone .region-left-rail,
-.is-phone .region-right-rail {
+.is-phone .icon-rail,
+.is-phone .sheet-tabs,
+.is-phone .dock,
+.is-phone .region-right-rail,
+.is-phone .canvas-readout {
   display: none;
 }
 
-.is-phone .plot-mark,
-.is-phone .sheet-tab-strip,
-.is-phone .title-bar .btn-primary,
-.is-phone .file-menu,
-.is-phone .status-strip,
-.is-phone .save-state > span:not(.save-dot):not(.sr-only) {
-  display: none;
-}
-
-/* Every target on the phone is at least 44 x 44. Acceptance item 13. */
-.is-phone .title-project {
-  flex: 1 1 auto;
-  max-width: none;
-  height: 44px;
-}
-
-.is-phone .phone-chooser {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-  min-width: 56px;
-  height: 44px;
-  padding: 0 var(--sp-2);
-  border: var(--bd-hairline);
-  border-radius: var(--r-control);
-  font: var(--text-sm) / var(--lh-sm) var(--font-ui);
-  font-variant-numeric: tabular-nums;
-  background: transparent;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.is-phone .region-status-strip {
-  border-top: var(--bd-frame);
+.is-phone .region-phone {
+  grid-area: bar;
+  display: block;
+  border-top: var(--bd-hairline);
   background: var(--chrome);
 }
 
-.is-phone .phone-bottom {
+.is-phone .region-tool-bar {
+  max-width: calc(100% - var(--sp-4));
+  margin-bottom: var(--sp-2);
+}
+
+.is-phone .command-modes {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* Top-left: which Sheet, and whether it is saved, in words and a dot. */
+.is-phone .phone-chip {
+  position: absolute;
+  top: var(--sp-2);
+  left: var(--sp-2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-15);
+  height: 40px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-menu);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  pointer-events: auto;
+}
+
+.phone-chip-save {
+  color: var(--ink-muted);
+}
+
+/* On the phone the schedule card fills the screen; the toast ("Added Sheet
+   PS1… Go to PS1") stands over it, not behind it. */
+.is-phone .toast-stack {
+  top: 56px;
+  width: calc(100vw - var(--sp-4) * 2);
+}
+
+.is-phone .toast {
+  width: 100%;
+  max-width: none;
+}
+
+.is-phone .toast > span {
+  flex: 1 1 auto;
+}
+
+.is-phone .region-canvas-top:has(.toast-stack) {
+  z-index: calc(var(--z-drawer) + 3);
+}
+
+.phone-bottom {
   display: flex;
   align-items: stretch;
   height: var(--h-phone-bottom-bar);
-  padding-bottom: env(safe-area-inset-bottom);
 }
 
-.phone-bottom button {
-  flex: 1 1 0;
-  min-width: 44px;
-  min-height: 44px;
+#app .phone-bottom button {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: var(--sp-05);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
   border: 0;
-  border-top: 2px solid transparent;
-  background: transparent;
+  border-radius: 0;
   color: var(--ink-muted);
-  font: var(--text-xs) / var(--lh-xs) var(--font-ui);
-  cursor: pointer;
 }
 
-.phone-bottom button[aria-expanded="true"] {
+#app .phone-bottom button[aria-expanded="true"] {
   color: var(--accent);
-  border-top-color: var(--accent);
 }
 
-/* A drawer rises from the bottom bar and never covers the top 40%. §2.9.
+.phone-bottom .ic {
+  stroke-width: 1.5;
+}
+
+/* A drawer rises from the bottom bar and never covers the top 40%.
    60vh minus the 56px bar lands the top edge at 40% of a 390×844 viewport. */
-.is-phone[data-phone-open="sheets"] .phone-drawer[data-phone-drawer="sheets"],
-.is-phone[data-phone-open="file"] .phone-drawer[data-phone-drawer="file"],
-.is-phone[data-phone-open="stencil"] .region-left-rail,
-.is-phone[data-phone-open="tools"] .region-tool-bar,
-.is-phone[data-phone-open="layers"] .region-right-rail {
-  display: block;
+.is-phone .left-panel:not([hidden]),
+.is-phone[data-phone-open="props"] .region-right-rail,
+.is-phone[data-phone-open="tools"] .phone-tools,
+.is-phone[data-phone-open="file"] .phone-drawer[data-phone-drawer="file"] {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(var(--h-phone-bottom-bar) + env(safe-area-inset-bottom));
-  max-height: calc(60vh - var(--h-phone-bottom-bar) - env(safe-area-inset-bottom, 0px));
-  background: var(--chrome);
-  border-top: var(--bd-frame);
-  border-radius: var(--r-panel) var(--r-panel) 0 0;
-  box-shadow: var(--shadow-popover);
+  bottom: calc(var(--h-phone-bottom-bar) + env(safe-area-inset-bottom, 0px));
   z-index: var(--z-drawer);
+  display: flex;
+  flex-direction: column;
+  width: auto;
+  max-height: calc(60vh - var(--h-phone-bottom-bar) - env(safe-area-inset-bottom, 0px));
+  border: 0;
+  border-radius: var(--r-side) var(--r-side) 0 0;
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+  animation: plot-pop-up var(--dur-fade) var(--ease);
+}
+
+.is-phone[data-phone-open="props"] .props-panel {
+  height: auto;
+  min-height: 0;
+  max-height: inherit;
+}
+
+.phone-drawer {
+  display: none;
+}
+
+.is-phone .phone-grab {
+  display: block;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 4px;
+  margin: var(--sp-2) auto var(--sp-1);
+  border-radius: var(--r-thumb);
+  background: var(--hairline-strong);
+}
+
+#app .is-phone[data-phone-open="layers"] .left-panel .phone-pane-tabs,
+#app .is-phone[data-phone-open="props"] .props-panel .phone-pane-tabs {
+  display: flex;
+  flex: 0 0 auto;
+  margin: var(--sp-1) var(--sp-25) var(--sp-2);
+}
+
+.phone-pane-tabs .seg-item {
+  flex: 1 1 0;
+  justify-content: center;
+}
+
+#app .is-phone .phone-pane-tabs .seg-item {
+  height: 36px;
+}
+
+/* In the Layers drawer the tabs name the pane, so its own header steps aside. */
+.is-phone[data-phone-open="layers"] .left-pane .panel-head {
+  display: none;
+}
+
+.is-phone .left-pane,
+.is-phone .pane-body,
+.is-phone .props-body {
+  min-height: 0;
+}
+
+.is-phone .left-panel .panel-head {
+  height: 40px;
+}
+
+/* Thumb targets: every row and control in a drawer is at least 44 tall. */
+#app .is-phone .sl-row,
+#app .is-phone .nl-row,
+#app .is-phone .rail-row,
+#app .is-phone .menu-item {
+  min-height: 44px;
+}
+
+.is-phone .props-head .p-btn.is-primary,
+.is-phone .bottom-strip {
+  min-height: 44px;
+}
+
+.is-phone .bottom-strip {
+  height: auto;
+}
+
+#app .is-phone .strip-btn,
+#app .is-phone .scale-btn {
+  height: 40px;
+}
+
+#app .is-phone .strip-btn {
+  width: 40px;
+}
+
+.is-phone .phone-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-1);
+  padding: 0 var(--sp-2) var(--sp-3);
   overflow-y: auto;
 }
 
-.is-phone[data-phone-open="stencil"] .rail-left,
-.is-phone[data-phone-open="layers"] .rail-right {
-  max-height: calc(60vh - var(--h-phone-bottom-bar) - env(safe-area-inset-bottom, 0px));
-  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
-}
-
-.is-phone[data-phone-open="tools"] .tool-bar {
-  height: auto;
-  flex-wrap: wrap;
-  padding: var(--sp-2) var(--sp-3);
-  gap: var(--sp-2);
-}
-
-.is-phone[data-phone-open="tools"] .grp:has([data-split="line"]) {
-  display: grid;
-  grid-template-columns: repeat(6, 44px);
-  grid-template-rows: repeat(2, 44px);
-  gap: var(--sp-1);
-  width: 100%;
+.phone-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
+  gap: var(--sp-1);
+  height: 64px;
 }
 
-.is-phone[data-phone-open="tools"] [data-split="line"],
-.is-phone[data-phone-open="tools"] [data-split="shape"],
-.is-phone[data-phone-open="tools"] [data-split="ink"],
-.is-phone[data-phone-open="tools"] [data-split="text"] {
-  display: contents;
-}
-
-.is-phone[data-phone-open="tools"] [data-split="line"] .split-face,
-.is-phone[data-phone-open="tools"] [data-split="shape"] .split-face,
-.is-phone[data-phone-open="tools"] [data-split="ink"] .split-face,
-.is-phone[data-phone-open="tools"] [data-split="text"] .split-face,
-.is-phone[data-phone-open="tools"] [data-split="line"] .chev,
-.is-phone[data-phone-open="tools"] [data-split="shape"] .chev,
-.is-phone[data-phone-open="tools"] [data-split="ink"] .chev,
-.is-phone[data-phone-open="tools"] [data-split="text"] .chev {
-  display: none;
-}
-
-.is-phone[data-phone-open="tools"] [data-split] .flyout,
-.is-phone[data-phone-open="tools"] [data-split] .flyout[hidden] {
-  display: contents !important;
-}
-
-.is-phone[data-phone-open="tools"] [data-split] .menu-item {
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
+#app .phone-tile {
   padding: 0;
-  justify-content: center;
+  border: 0;
+  border-radius: var(--r-menu);
+  background: var(--fill-soft);
+  color: var(--ink-body);
 }
 
-.is-phone[data-phone-open="tools"] [data-split] .menu-item span,
-.is-phone[data-phone-open="tools"] [data-split] .menu-item kbd {
-  display: none;
+#app .phone-tile[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
 }
 
-.is-phone[data-phone-open="tools"] .desk-only {
-  display: block;
-  padding-bottom: var(--sp-2);
+.phone-tile .ic {
+  stroke-width: 1.5;
 }
 
-.is-phone .tool {
-  width: 44px;
-  height: 44px;
-}
-
-.is-phone .rail-strip,
-.is-phone .chev {
-  display: none;
-}
-
-/* The Tools drawer already shows every draw tile, so the family chevron stays
-   hidden. §2.9's thumb reach is the 2-row grid, not a second flyout. */
-.is-phone[data-phone-open="tools"] .tool-bar .chev {
-  display: none;
-}
-
-.is-phone[data-phone-open="tools"] .tool-bar [data-flyout] {
-  width: 44px;
-  height: 44px;
-}
-
-.is-phone[data-phone-open="tools"] .tool-bar .flyout .menu-item {
-  min-height: 44px;
-}
-
-.desk-only-list {
-  list-style: none;
-  margin: 0;
-  padding: 0 var(--sp-3);
-  display: grid;
-  gap: var(--sp-1);
+/* A group's name across the drawer's grid: Elements, View (review 8). */
+.phone-tiles .phone-group {
+  grid-column: 1 / -1;
+  margin: var(--sp-2) 0 0;
+  padding: 0 var(--sp-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-muted);
 }
 
 .phone-drawer-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex: 0 0 auto;
   padding: 0 var(--sp-2) 0 var(--sp-3);
-  border-bottom: var(--bd-hairline);
 }
 
 .phone-drawer-head h2 {
   margin: 0;
-  font: 600 var(--text-md) / var(--lh-md) var(--font-ui);
+  overflow: hidden;
+  color: var(--ink);
+  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.phone-grab {
-  display: block;
-  width: 32px;
-  height: 4px;
-  margin: var(--sp-2) auto;
-  border-radius: var(--r-thumb);
-  background: var(--hairline-strong);
-}
-
-.phone-rename {
-  padding: var(--sp-2) var(--sp-3);
-}
-
-.phone-rename input {
-  width: 100%;
-  height: 44px;
-}
-
-.phone-rename button {
-  min-height: 44px;
-  margin-top: var(--sp-1);
-}
-
-.phone-zoom {
-  display: flex;
-  gap: var(--sp-2);
-  padding: 0 var(--sp-3) var(--sp-2);
-}
-
-.phone-zoom button {
-  flex: 1 1 auto;
-  height: 44px;
+.phone-drawer-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--sp-2) var(--sp-3);
 }
 
 .phone-row {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
+  gap: var(--sp-3);
   width: 100%;
-  min-height: 44px;
-  padding: var(--sp-1) var(--sp-3);
-  border-bottom: var(--bd-hairline);
-  border-radius: 0;
+  min-height: 52px;
   text-align: left;
+}
+
+#app .phone-row {
+  padding: var(--sp-1) var(--sp-2);
+  border: 0;
+  border-radius: var(--r-menu);
+  color: var(--ink);
+}
+
+#app .phone-row:hover {
+  background: var(--fill-soft);
+}
+
+.phone-row .ic {
+  color: var(--ink-body);
 }
 
 .phone-row-text {
@@ -1527,47 +2520,73 @@ button:disabled,
   min-width: 0;
 }
 
+.phone-row-text b {
+  font-weight: var(--weight-medium);
+}
+
 .phone-row-text span {
-  color: var(--ink-muted);
-  font-size: var(--text-xs);
   overflow: hidden;
+  color: var(--ink-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.phone-row[aria-current="true"] b {
-  color: var(--accent);
+.phone-rename {
+  padding: var(--sp-1) var(--sp-2);
 }
 
-/* A Schedule is the work while it is open, so it takes the room: everything but
-   the title bar, with its own Back to Sheets. §6.4. The phone keeps its bottom
-   bar so he can still reach the Sheets. */
-.schedule-dock {
-  position: fixed;
-  left: var(--w-rail-strip);
-  right: var(--w-rail-strip);
-  top: auto;
-  bottom: calc(var(--h-status-strip) + var(--h-tool-bar));
-  height: min(280px, 42vh);
-  z-index: var(--z-drawer);
-  overflow: auto;
-  padding: var(--sp-3);
-  background: var(--panel);
-  border-top: var(--bd-hairline);
+.phone-rename .rename {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
 }
 
-.app.stencil-open .schedule-dock {
-  left: var(--w-left-rail);
+.phone-rename input {
+  height: 44px;
 }
 
-.app.layers-open .schedule-dock {
-  right: var(--w-right-rail);
+.app:has(.desk-stack.is-phone) .schedule-dock {
+  top: calc(var(--sp-2) + 40px + var(--sp-2));
+  left: var(--sp-2);
+  right: var(--sp-2);
+  bottom: calc(var(--h-phone-bottom-bar) + var(--sp-2));
+  width: auto;
+  max-height: none;
+  translate: none;
 }
 
-@media (max-width: 767px) {
-  .schedule-dock {
-    top: var(--h-phone-top-bar);
-    bottom: var(--h-phone-bottom-bar);
-    padding: var(--sp-2);
-  }
+/* The Snap menu's legend: the canvas's own glyphs, in the snap violet. */
+#app .snap-legend {
+  cursor: default;
+  color: var(--ink-body);
+}
+
+#app .snap-legend:hover {
+  background: transparent;
+}
+
+.snap-legend-glyph {
+  flex: none;
+  overflow: visible;
+}
+
+/* An SVG drawn in inches would read the page's 0.1px tracking as 0.1 inch. */
+svg {
+  letter-spacing: 0;
+}
+
+/* A Sheet tab being renamed (sheet-rename.ts): a Rayon text field in the
+   tab's place, 24px tall like the tabs, blue edge while it has focus. */
+#app .sheet-tab-rename {
+  height: 24px;
+  min-width: 0;
+  max-width: 60vw;
+  padding: 0 var(--sp-1);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-thumb-seg);
+  outline: none;
+  background: var(--chrome);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
 }

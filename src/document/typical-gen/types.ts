@@ -1,0 +1,658 @@
+/**
+ * Input and output shapes for the typical generator.
+ *
+ * A Typical is generated from data, never drawn by hand: the door or wall
+ * context, the parts with their mounting heights and terminals, and the
+ * cables that join terminals. Output is paper-inch geometry (y grows down)
+ * that can later drop onto a detail sheet.
+ */
+
+/** What a mounting height is measured from. */
+export type HeightRef = "floor" | "frameTop" | "ceiling";
+
+/**
+ * A mounting height. `floor`: inches above finished floor to the part's
+ * centre. `frameTop`: inches above (+) or below (-) the top of the door
+ * frame opening. `ceiling`: inches below the finished ceiling (+ is down).
+ */
+export interface Mount {
+  heightIn: number;
+  ref: HeightRef;
+}
+
+/** Where a part sits on the elevation, left to right. */
+export type Slot =
+  | "wallLatch" // on the wall beside the latch jamb (readers, intercoms)
+  | "wallHinge" // on the wall beside the hinge jamb
+  | "frameHead" // in the frame head (door contacts)
+  | "hingeJamb" // in the hinge jamb (power transfer hinges)
+  | "latchEdge" // in the door's latch edge (mortise locks)
+  | "latchJamb" // in the latch jamb of the frame (electric strikes)
+  | "overDoor" // on the wall above the frame head (REX motion sensors)
+  | "aboveCeiling" // junction boxes, outlets over the ceiling
+  | "ceiling" // in the ceiling plane (dome cameras, ceiling speakers)
+  | "operatorHead" // operator header over the opening (sliding door operator, roll-up operator)
+  | "floor" // in the floor at the opening (overhead door contact on armored cable)
+  | "wall" // on a plain wall (AV: wall speakers, horns, strobes, call switches)
+  | "backboard"; // head-end equipment on the plywood backboard or in a rack
+
+/** Which face of the door the part shows on. */
+export type Face = "entry" | "exit" | "both";
+
+export type PartKind =
+  | "cardReader"
+  | "doorContact"
+  | "rex"
+  | "lock"
+  | "strike"
+  | "mountKit"
+  | "powerTransfer"
+  | "junctionBox"
+  | "telecomOutlet"
+  | "camera"
+  | "intercom"
+  | "maglock"
+  | "pushButton"
+  | "exitDevice"
+  | "glassBreak"
+  | "turnstile"
+  | "powerSupply"
+  | "doorOperator"
+  | "actuator"
+  | "other"
+  // AV / paging typicals (family V).
+  | "speaker"
+  | "horn"
+  | "strobe"
+  | "siren"
+  | "attenuator"
+  | "callSwitch"
+  | "amplifier"
+  | "pagingInterface"
+  // Camera typicals (chain wiring): parts between the home run and the camera.
+  | "surgeProtector"
+  | "mediaConverter"
+  | "mainUnit"
+  | "sensorUnit"
+  | "networkSwitch";
+
+/**
+ * How the conductor is held. Data only: every terminal draws as the same open
+ * circle (IEEE 315 / ANSI terminal), whatever holds the wire.
+ */
+export type TerminalKind = "screw" | "spring" | "plain";
+
+export const TERMINAL_KINDS: readonly TerminalKind[] = ["screw", "spring", "plain"];
+
+export interface Terminal {
+  /** Unique id on the part, used by connections, e.g. "RS-485:A". */
+  name: string;
+  /** Screw, spring or plain. Omitted: screw, or a flying lead when `lead` is set. */
+  kind?: TerminalKind;
+  /** Words printed on the product when they differ from `name` (two "Relay 1" pins). */
+  text?: string;
+  /** Pin number as printed on the product, if any. */
+  pin?: string;
+  /** Pigtail colour when the device has flying leads instead of screws. */
+  lead?: string;
+  /** First terminal of a new terminal block on the product: a pitch of space before it (Bosch DS160: power/inputs, then relays). */
+  blockStart?: boolean;
+  /**
+   * AV wiring: the terminal is a jack a cord plugs into (RJ45, an RJ11
+   * modular jack, a barrel power jack) or a cord wired into the chassis,
+   * not a screw. `text` is the word printed by it ("ETHERNET", "FXS/FXO").
+   */
+  jack?: "rj45" | "rj11" | "barrel" | "cord";
+  /** AV wiring: name of the printed terminal strip this terminal starts (UTI1 "AUX CONTACT", "TONES"), printed under the strip. */
+  strip?: string;
+}
+
+export interface PartSpec {
+  /** Short id used by connections, e.g. "CR". */
+  id: string;
+  kind: PartKind;
+  /** Words for the key and the wiring box, e.g. "Card Reader". */
+  label: string;
+  /** Typeface of the wiring-box name when it is not the body face (SE-011 captions the reader in Arial). */
+  nameFont?: "calibri" | "arial";
+  /**
+   * Screw terminals drawn inside printed terminal blocks, as SE-011 SEC-L07
+   * draws the Bosch DS160: each block a 6.75 pt strip under the box top,
+   * terminals in it, words below it in Calibri.
+   */
+  terminalBlocks?: boolean;
+  /**
+   * The wiring-box name as set lines, when the drawing breaks it on purpose
+   * (SE-011: "Electric Lock w/" / "Built-in REX Switch"). Without it the name
+   * wraps to its box.
+   */
+  nameLines?: readonly string[];
+  /** Maker and model, e.g. "HID, RP40". Placeholder until the library fills it. */
+  productId: string;
+  byOthers?: boolean;
+  /** Real size in inches: width, height, depth (depth is the protrusion). */
+  size: { w: number; h: number; d: number };
+  mount: Mount;
+  slot: Slot;
+  face: Face;
+  /**
+   * Which leaf of a pair of doors the part is on. Active (default) is the
+   * leaf on the hinge side the context names; inactive is its mirror.
+   */
+  leaf?: "active" | "inactive";
+  /** Operable parts must stay in the 15"–48" AFF reach range. */
+  operable?: boolean;
+  /** Higher keeps its spot in a collision; the lower one moves. Default 0. */
+  priority?: number;
+  /** Parts that pass wires through (hinges) or hold jacks (outlets). */
+  /** remote: shown only in the wiring (the next speakers on a line); takes no room on the views. */
+  role?: "device" | "passThrough" | "enclosure" | "inEnclosure" | "remote";
+  terminals: Terminal[];
+  /** Inside the device box: switch or coil pictures, grouped by terminals. */
+  internals?: Internal[];
+  /** Words written sideways in the box, e.g. "When the door is open". */
+  /** AV wiring: a factory shorting clip between two adjacent screws (Bogen TPU COM and GND), drawn round both, not as a wire. */
+  clip?: [string, string];
+  boxNote?: string;
+  /** Draw a floor-to-centre height dimension on the elevation. */
+  dimension?: boolean;
+  /** Words in the keyed list when they differ from `label`, e.g. "Axis, Fixed Camera, P3265-LV". */
+  keyText?: string;
+  /** False: no circled key number, the part is named by a callout instead. */
+  keyed?: boolean;
+  /**
+   * Draw every terminal the product has. By default the wiring diagram shows
+   * only the terminals the typical uses (plus pigtails, which exist either way).
+   */
+  showAllTerminals?: boolean;
+  /**
+   * A code band the part's center must stay in, beside ADA: NFPA 72 puts a
+   * wall strobe's lens 80–96 in AFF. Heights never leave it; an override
+   * outside it is a conflict.
+   */
+  codeBand?: { minIn: number; maxIn: number; rule: string; /** Height of the part that must sit wholly inside the band (a strobe lens); omitted = the centre only. */ spanIn?: number };
+  /** On a 25 V or 70 V speaker line: the tap the installer sets, in watts. */
+  tapWatts?: number;
+  /** AV wiring: the tap as the box prints it under the name, e.g. "Tap: 1 W @ 70 V" or "Tap: Position 4 (7.5 W @ 70 V)". */
+  tapText?: string;
+  /** AV wiring: the strip terminal the line's hot lands on (the transformer art is wired from it). */
+  tapTerminal?: string;
+  /**
+   * The line art drawn for this part in the views. Camera typicals: a symbol
+   * id (Axis's vector art in symbols/camera-art.ts, or a shape from
+   * camera-shapes.ts). AV typicals: the mounting hardware picture
+   * ("backCan", "tileBridge", "rails", "backBox", "weatherBox", "backboard").
+   */
+  art?: string;
+  /** Chain wiring: the enclosure part (dashed box) this part sits in. */
+  within?: string;
+  /** Camera typicals: what a mount kit does in the mounting views. */
+  mountRole?: "recessed" | "pendant" | "arm" | "bracket" | "box" | "pipe" | "lens";
+  /**
+   * The wiring box as Schneider measures it, points: box width and each
+   * terminal's x from the box's left edge, in terminal order. Omitted: the
+   * generator's pitch and padding.
+   */
+  boxLayout?: { w: number; pins: number[] };
+  /** Pigtails land straight on the picture inside the box, with no terminal circle (SE-011 B4 push button). */
+  bareLeads?: boolean;
+  /** A 10-way DIP switch drawn under the box, switches set ON by number (SE-011 B4 and G1 Bosch DS160: 1, 3 and 7). */
+  dipSwitch?: number[];
+  /** Galaxy's 8-pin reader: terminal words under the leads, pin numbers in a strip along the box bottom. */
+  pinRow?: boolean;
+  /** Words centred in the box (Galaxy D2's operator: "Open", "Input"). */
+  boxCaption?: string[];
+  /** Shows this part's key number on the elevation and stays out of the key list (Galaxy D2's second junction box). */
+  keyAs?: string;
+  /** Elevation placement as the Schneider page draws it. */
+  elevation?: PartElevation;
+}
+
+/** Where a part sits on the door elevation when Schneider puts it somewhere the slot rule would not. */
+export interface PartElevation {
+  /** Real inches from the opening's centre toward the latch side (+) or the hinge side (-). */
+  fromCenterIn?: number;
+  /** Conduit from the junction box: true forces one (an integrated door contact), false draws none. */
+  conduit?: boolean;
+  /** The conduit's run out of the junction box, points under the box top (SE-011 B4's run to 5: 2.25). */
+  lane?: number;
+  /** False: its conduit gets no tap on the conduit callout (Galaxy D2's push button). */
+  tap?: boolean;
+  /** Fed from another part's bubble instead of the junction box (Galaxy D2: the floor contact from the low box), with a callout on that run. */
+  from?: string;
+  callout?: string;
+  /** False: no push bar drawn across the leaf for an exit device (Galaxy B3). */
+  bar?: boolean;
+  /** The conduit comes down beside the bubble to its centre height instead of onto its top (SE-011 B4's 1). */
+  conduitTo?: "top" | "side";
+}
+
+/** A small picture inside a device box, drawn under the named terminals. */
+export interface Internal {
+  /** pushButtonZ: SE-011's form Z push button, NO and NC contacts on one plunger, over four leads. */
+  kind: "contactNO" | "contactNC" | "coil" | "jack" | "pushButtonZ";
+  terminals: string[];
+  caption?: string;
+}
+
+/** One end of a wire: a part's terminal. */
+export interface TermRef {
+  part: string;
+  terminal: string;
+}
+
+/** An end-of-line or other resistor the product calls for at the device. */
+export interface Resistor {
+  ohms: number;
+  /** Series: in line with the conductor. Parallel: across two terminals. */
+  mode: "series" | "parallel";
+  /** For parallel: the other terminal the resistor spans to. */
+  across?: string;
+}
+
+/** One conductor of a cable landing on one or more terminals. */
+export interface Conductor {
+  color: string;
+  /**
+   * Several terminals = the conductor lands on each (parallel). Empty = a spare
+   * conductor: it breaks out in the junction box and stops there (SE-011's
+   * red and black in the REX cable).
+   */
+  to: TermRef[];
+  /**
+   * Meant to land nowhere: cut and left in the box. A conductor with no
+   * landing and no `spare` is a mistake the terminal editor warns about.
+   */
+  spare?: boolean;
+  resistor?: Resistor;
+  /** Words under the hinge strip for this conductor when they are not its own colour (Galaxy B3: the REX pair's "Wt", "Gn"). */
+  hingeColor?: string;
+}
+
+export interface CableSpec {
+  id: string;
+  /** Cable type code from the legend, e.g. "L1", "A1". */
+  code: string;
+  /** Cable label pattern, e.g. "CR-D-xx-yy". Empty = no label box. */
+  label?: string;
+  /** Home-run end words, e.g. "To Access Control Panel". Omit for local cables. */
+  home?: string;
+  /** Local cable start part (e.g. patch cord from the telecom outlet). */
+  from?: string;
+  /** Pass-through parts in order (e.g. the power transfer hinge). */
+  via?: string[];
+  /** Words on the tick instead of the code, e.g. "CAT6 Patch Cord". */
+  tickText?: string;
+  /** No conductors: the whole cable plugs into `plugTo` (RJ45 and similar). */
+  plugTo?: string;
+  /** Chain wiring: the plug drawn at each end. Default RJ45; BNC for coax; none for fiber or a wire. */
+  connector?: "rj45" | "bnc" | "none";
+  /** AV wiring: a cord that stays inside its rack (to the rack power strip): its words sit inside the rack, not at the top. */
+  inRack?: boolean;
+  conductors: Conductor[];
+  /** Starts in the junction box at its splices (SE-011 B4's D1 and E1): no home run, no label box. */
+  inBox?: boolean;
+  /** Conductors broken out inside the junction box, by colour, left to right. Default: every conductor. */
+  boxConductors?: string[];
+  /** Column over these terminals' pins (SE-011 B4: L2 over relay 1) instead of over all its landings. */
+  columnOver?: TermRef[];
+  /** Then this far right of them, points (SE-011 G1: a pitch past the motion sensor's power pins). */
+  columnShift?: number;
+  /** Side of the code tag's leader. Default: by the neighbouring column. */
+  tickSide?: "left" | "right";
+  /** Side of the tag a hinge cable carries where it regroups in the box (Galaxy B3: left). Default: as tickSide. */
+  boxTickSide?: "left" | "right";
+  /** Side of the top tag's leader, in the junction box (SE-011 B4: L2 on the right). Default left. */
+  topTickSide?: "left" | "right";
+  /**
+   * Conductors fan to evenly spaced slots under the tag, then run down and
+   * slant across to pins that are not under their slot (SE-011 G1's L2 into relay 1).
+   */
+  fanSlots?: boolean;
+  /** No cable drawn: the device's leads only rise to an open peak (SE-011 G1's electric lock, powered by others). */
+  peakOnly?: boolean;
+  /**
+   * Galaxy's drafting: the fan and its splice dots sit this far (points, - is
+   * left) from the leads they join, which rise from the device on their own (Galaxy B3's L1: -4.5).
+   */
+  fanShift?: number;
+  /** Colour words low, where a pigtail's colour would sit (Galaxy D2's D1 into the operator). */
+  fanWordsLow?: boolean;
+  /** An end-of-line resistor assembly spliced into the cable's two conductors (Galaxy's GRI 6644-1). */
+  assembly?: ResistorAssembly;
+}
+
+/**
+ * GRI 6644-1 end-of-line resistor assembly as Galaxy draws it (SEC-L03, SEC-L05):
+ * the cable's pair spliced to its Blue leads, a 1K in series on the left lead
+ * and a 1K across, inside a dashed box, out on two Black leads. Points under
+ * the junction box top (a typical with no box keeps the same bands).
+ */
+export interface ResistorAssembly {
+  /** Code tag on the run before it (Galaxy: 166.4), and where the cable breaks out (173.3). Omitted: the cable is broken out by its splices. */
+  tag?: number;
+  fan?: number;
+  /** Splice dots onto the Blue leads, the box top, and the dots onto the Black leads (one per conductor, or one for both). */
+  dots: number;
+  box: number;
+  out: number | [number, number];
+  /** False: the out dots belong to splices drawn elsewhere. */
+  outDots?: boolean;
+}
+
+/**
+ * Conductors joined in the junction box, on one splice row, so every joint
+ * can be tested there (SE-011 B4). Each end names a cable and a conductor
+ * colour; `stop` ends a home-run conductor at this splice, `resume` starts
+ * its lower run here (the lock power broken by the sensor relay and the button).
+ */
+export interface BoxSplice {
+  /** Row, points under the junction box top. */
+  y: number;
+  ends: { cable: string; color: string; part?: "stop" | "resume"; dot?: boolean }[];
+  /** First end drops this far (points) on a slant before the link runs across (SE-011 B4's L2 to D1 White). */
+  jog?: number;
+}
+
+/** Layout measured on the Schneider page a reproduction copies, in points. Generated typicals leave it out. */
+export interface SchneiderLayout {
+  /** Gap before each device box after the first, left to right. */
+  deviceGaps?: number[];
+  /** Junction box beyond the outermost device: left, right. */
+  jbPad?: [number, number];
+  /** Cable label legend right of the last home run (SE-011 B4), first line this far from it. */
+  legendRight?: number;
+  /** Home-run cables break out this far under the junction box top when they splice there. */
+  breakout?: number;
+  /** Cable label legend left of the first home run, its last line this far from it (SE-011 G1: 18.4). */
+  legendLeft?: number;
+  /** First key bubble's centre, points from the column's top left (SE-011 B4: 211, 71.4). */
+  keysAt?: [number, number];
+  /** Key list rows, points: row pitch and the extra per wrapped line (SE-011: 7.875 and 5.625; Galaxy: 9 and 4.5). */
+  keysRow?: [number, number];
+  /** Every label box this tall, points (Galaxy keeps 40.5 for "REX-310-Ryyzz"). Default: grows with the longest label. */
+  labelH?: number;
+  /** Key list words wrap at this width, points (SE-011 B4 keeps "Door Contact (integrated with lock by others)" on one line). */
+  keysWidth?: number;
+  /** Least distance between two cable columns, points (default 21.6; SE-011 B4 runs L2 and E1 12.9 apart). */
+  columnGap?: number;
+  /** No junction box in the wiring diagram, though the elevation shows one (Galaxy D2). */
+  noWiringBox?: boolean;
+  /** With no junction box: the first device box's left edge, points from the column's left edge (Galaxy D2: 54.5). */
+  devicesLeft?: number;
+  /** Junction box left edge in the wiring diagram, points from the column's left edge (the column's left edge is 36.5 pt left of the ceiling line). */
+  jbLeft?: number;
+  /** Door Operation heading's start and baseline, points from the column's top left. */
+  notesAt?: [number, number];
+  /** Door Operation paragraphs wrap at this width, points (SE-011 G1 runs each on one line). */
+  notesWidth?: number;
+  /** Door Operation heading typeface (SE-011 G1: Arial Bold). Default: the body face. */
+  notesHeadingFont?: "calibri" | "arial";
+  /** A hinge strip's sideways name sits this far left of it, points (SE-011: 5.48; Galaxy: 2.2). */
+  stripNameGap?: number;
+  /** Least room between a hinge strip's name and the strip before it, points (default 6.75; Galaxy: 0). */
+  stripClear?: number;
+  /** Cable label legend typeface. Default: Calibri on the right (SE-011 B4), Arial on the left (A1, G1). */
+  legendFont?: "calibri" | "arial";
+  /** Door Operation lines may break after a hyphen ("Fail-" / "secure", Galaxy B3). */
+  notesHyphenate?: boolean;
+  /** Door Operation paragraphs' typeface (Galaxy D2: Calibri). Default Arial. */
+  notesFont?: "calibri" | "arial";
+  /** Spliced cables regroup this far under the junction box top (SE-011 B4: 166.4; Galaxy B3: 151.9). */
+  /** Their colour words sit this far above the regroup, points (SE-011 B4: 13; Galaxy B3: 9.6). */
+  convergeWords?: number;
+  converge?: number;
+}
+
+/** A link between two device terminals, used to put devices in series. */
+export interface Jumper {
+  a: TermRef;
+  b: TermRef;
+  color?: string;
+  /** On the splice row itself, not 4.5 pt above it (Galaxy B3). */
+  atSplice?: boolean;
+  /** Splice dots at each end; default a dot on every pigtail. */
+  dots?: [boolean, boolean];
+}
+
+/**
+ * The opening a door typical shows. `pair`: two leaves meeting at an
+ * astragal, the active leaf on `hingeSide`. `slider`: an automatic sliding
+ * glass door with its operator header. `gate`: a mesh cage door or gate.
+ * `overhead`: an overhead or roll-up door. `turnstile`: a pedestal lane.
+ */
+export type Opening = "single" | "pair" | "slider" | "gate" | "overhead" | "turnstile";
+
+/** A door opening seen in elevation. Inches. */
+export interface DoorContext {
+  kind: "door";
+  /** Default single. */
+  opening?: Opening;
+  /** Glass lite in each leaf (aluminum storefront), drawn with Schneider's hatch marks. */
+  glass?: boolean;
+  /** Door leaf size, from the job's door schedule or the architect. Default 36 x 84 (3'-0" x 7'-0"). */
+  widthIn: number;
+  heightIn: number;
+  /** Frame face width (jambs and head). */
+  frameIn: number;
+  /** Hinge side as seen from the entry (unsecured) side. */
+  hingeSide: "left" | "right";
+  ceilingIn: number;
+  /**
+   * Wall shown each side of the frame. Omitted: chosen so the view is as wide
+   * as the door is tall (SE-011's 42 x 96 door shows 24 in of wall, a square view).
+   */
+  wallIn?: number;
+  /** Conduit callout, e.g. `3/4" Conduit`. */
+  conduit?: string;
+  /** Door hardware drawn on each face at the lock height. Default: a lever on the entry face only (SE-011 A1). */
+  trim?: { entry?: TrimKind; exit?: TrimKind };
+  /** Cage mesh: columns and rows of cells, heavy lines (SE-011 B4: 6 x 11). Default: sixteen rows of square cells. */
+  mesh?: { cols: number; rows: number };
+  /** "Floor" in italics at the floor line (SE-011 B4). */
+  floorLabel?: boolean;
+  /**
+   * Conduit callouts, points. one: a view with one conduit, its tap `below`
+   * the ceiling (SE-011 A1: 13.5; G1: 11.3), the leader `dx` from the tap
+   * (A1: 15.75; G1: 4.84), on the `side` of the words (Galaxy: left). many:
+   * taps `below` the ceiling (A1: 9; B4: 3; Galaxy: 4.5), stub `above` it (A1:
+   * 6.75; Galaxy: 9), `dx` right of the view (A1: 0; Galaxy: 14.62). home:
+   * a callout on the home run (Galaxy: `1” Conduit`), its tap `at` points right of the box.
+   */
+  callout?: {
+    one?: { below?: number; dx?: number; side?: "left" | "right" };
+    many?: { below?: number; above?: number; dx?: number };
+    home?: { text: string; at: number };
+  };
+  /** The home run leaves the junction box from its top (SE-011 A1, default) or its right side at mid height (G1). */
+  homeRunFrom?: "top" | "side";
+  /** View captions' first baseline under the floor, points (SE-011 A1 and B4: 6.53; G1: 13.3). */
+  captionDrop?: number;
+  /** Conduit callout words per view when they differ (Galaxy B3: 3/4" entry, 1/2" exit), and their typeface (Galaxy: Calibri). */
+  conduitByFace?: { entry?: string; exit?: string };
+  calloutFont?: "calibri" | "arial";
+  /** False: a pair's meeting stiles are one line, no astragal (Galaxy B3). */
+  astragal?: boolean;
+  /** No ceiling drawn or labelled (Galaxy D2's overhead door). */
+  noCeiling?: boolean;
+}
+
+/**
+ * Door hardware on the elevation. lever: the lever trim (SE-011 A1). plate:
+ * a trim plate with its cylinder (SE-011 B4 cage door). pull: a full-height
+ * storefront pull (SE-011 G1 entry). bar: a storefront push bar, an L on the
+ * leaf (SE-011 G1 exit). none: nothing drawn.
+ */
+export type TrimKind = "lever" | "plate" | "pull" | "bar" | "none";
+
+/** A ceiling section for ceiling-mounted devices (cameras). Inches. */
+export interface CeilingContext {
+  kind: "ceiling";
+  ceilingIn: number;
+  /** Clear space from finished ceiling to the underside of the slab. */
+  plenumIn: number;
+  /** Ceiling tile thickness. */
+  tileIn: number;
+  /** Width of the section shown. */
+  spanIn: number;
+  caption: string;
+  /**
+   * Mounting views drawn side by side, each from the same parts list
+   * (SE-011 N1: recessed and surface). Omitted = one recessed view titled `caption`.
+   */
+  views?: CeilingView[];
+  /** Callout lines for the home cable, e.g. ["CAT6 Cable", `thru J-hooks or 3/4" conduit`]. */
+  homeCallout?: string[];
+}
+
+/**
+ * How the camera is held in one mounting view. `recessed` and `surface` are
+ * ceiling mounts (SE-011 N1); the rest are drawn by camera-view.ts.
+ */
+export type MountKind =
+  | "recessed" // in a ceiling tile or hard ceiling, mount kit above
+  | "surface" // on a box under the slab or ceiling
+  | "pendant" // on a pipe hung from the slab (through the finished ceiling if any)
+  | "recessedWall" // box in the wall, camera on its face
+  | "surfaceWall" // conduit and box on the wall face
+  | "wallArm" // wall bracket, camera hung from its pendant kit
+  | "corner" // corner bracket on an outside corner, then the arm
+  | "pole" // pole bracket strapped to a pole, then the arm
+  | "soffit" // under a soffit or eave, at the head of a window wall
+  | "elevatorCab" // in the cab ceiling, main unit or converter on the cab roof
+  | "elevatorCorner" // corner camera in the cab ceiling corner
+  | "topSurface" // standing on a horizontal surface (door canopy, revolving door top)
+  | "pinhole"; // sensor head in the wall, main unit above the ceiling
+
+/** Where a callout in a mounting view points. */
+export type CalloutTarget = "camera" | "mount" | "box" | "outlet" | "patch" | "cable" | "conduit" | "surface" | "surge" | "unit";
+
+export interface CeilingView {
+  mount: MountKind;
+  caption: string;
+  /** What the wall or ceiling is made of; sets its hatch. Default drywall (walls) or concrete slab. */
+  substrate?: "drywall" | "concrete" | "stone" | "glass" | "metal" | "panel";
+  /** Outdoor: weather-rated conduit, "Exterior | Interior" on a wall. */
+  exterior?: boolean;
+  /** A finished (drop) ceiling under the slab. Default: on for recessed and wall views. */
+  finishedCeiling?: boolean;
+  /** Words on the main surface, e.g. "Stone Wall", "Outdoor Panel", "Cab Roof". */
+  surfaceLabel?: string;
+  /** Conduit words, e.g. `3/4" Conduit to above finished ceiling`. Omitted: none drawn. */
+  conduit?: string[];
+  /** Extra or replacement callouts, e.g. { target: "surface", lines: ["See Note 1"] }. */
+  callouts?: { target: CalloutTarget; lines: string[] }[];
+}
+
+/**
+ * AV and paging views, side by side (Plot's V family): ceiling sections for
+ * ceiling speakers (lay-in tile, gypsum board), wall sections for wall
+ * devices (heights dimensioned to centre), and the head-end rack elevation.
+ * Inches.
+ */
+export interface AvContext {
+  kind: "av";
+  /** Finished ceiling, inches above finished floor. */
+  ceilingIn: number;
+  /** Finished ceiling to the underside of the slab. */
+  plenumIn: number;
+  views: AvView[];
+  /** Callout on the field cable in the views, e.g. ["16/2 Speaker Cable", "thru J-hooks"]. */
+  cableCallout?: string[];
+}
+
+export interface AvView {
+  /** tile: lay-in ceiling with tile bridge; hardLid: drywall with back can on rails; wall / outdoor: wall elevation; backboard: head-end. */
+  mount: "tile" | "hardLid" | "wall" | "outdoor" | "backboard" | "rack";
+  caption: string;
+  /** Parts drawn in this view, by id. Omitted: every part whose slot suits the view. */
+  parts?: string[];
+  /** Width of wall shown, inches (wall, outdoor and backboard views). */
+  widthIn?: number;
+  /** Wall section style: SEC-O01 N2's narrow gray wall (default) or SEC-M01 M3's hatched wall with "Wall" under it. */
+  wall?: "gray" | "hatched";
+}
+
+export type Context = DoorContext | CeilingContext | AvContext;
+
+/**
+ * A line drawn the way paging lines are wired: a trunk cable with a parallel
+ * drop to each device (Bogen's own parallel drawing), never a chain through
+ * the devices. Used for 25 V / 70 V speaker lines, CAN buses and head-end
+ * links instead of the Schneider fan-out.
+ */
+export interface AvLine {
+  /** The cable (in `cables`) whose code, label, home words and conductor colors the line uses. */
+  cable: string;
+  /** Where the line starts. Omitted: a home run from the top. Else a device's terminals, one per conductor. */
+  from?: { part: string; lands: (string | null)[] };
+  /** Devices fed in parallel, left to right; one terminal per conductor (null = not landed there). */
+  drops: { part: string; lands: (string | null)[] }[];
+  /** Words at the far end of the trunk, e.g. "To Next Speaker". */
+  end?: string;
+  /**
+   * PoE home run: the cable lands on a Telecom Outlet in the device's box and
+   * a CAT6 patch cord runs from the outlet to the device's jack (SE-011 N1).
+   */
+  outlet?: boolean;
+  /** Name of the box the PoE home run lands on, when not a "Telecom Outlet" (a rack's "Patch Panel"). */
+  outletLabel?: string;
+}
+
+export interface TypicalSpec {
+  /** Family letter plus number, e.g. "A1". */
+  code: string;
+  /** "Door Type A1 Layout and Wiring". */
+  title: string;
+  /**
+   * Title typeface on a door typical. `mixed` (default): Schneider's SE-011 and
+   * Galaxy habit, "Door Type A1" in Calibri Bold and " Layout and Wiring" in
+   * Arial Bold. `calibri`: the whole title in Calibri Bold (SE-011 B4, Galaxy D2).
+   */
+  titleFont?: "mixed" | "calibri";
+  /** Where the title starts, points from the column's left edge, when Schneider's is not centred. */
+  titleAt?: number;
+  context: Context;
+  parts: PartSpec[];
+  cables: CableSpec[];
+  jumpers?: Jumper[];
+  /** Cable label rule explanation, e.g. ["Cable Label:", "xx-Floor Number", ...]. */
+  labelLegend?: string[];
+  /** Door Operation or Note paragraphs: heading then paragraphs. */
+  notes?: { heading: string; paragraphs: string[] };
+  /** AV: an Operation block above the notes, as SEC-M01 M3's "Local Alarm Operation" / "Activation: ...". */
+  operation?: { heading: string; paragraphs: string[] };
+  /** Job overrides of mounting heights, by part id. */
+  overrides?: Record<string, Mount>;
+  /** Body typeface: SE-011 sets door details in Calibri, camera details in Arial. Default calibri. */
+  font?: "calibri" | "arial" | "verdana";
+  /** Minimum gap between parts on the elevation. Inches. Default 2. */
+  clearanceIn?: number;
+  /** AV lines: when set, the wiring diagram draws these trunks and drops instead of the junction-box fan-out. */
+  avLines?: AvLine[];
+  /**
+   * Device boxes left to right in the wiring diagram, by part id, when the
+   * cable order alone would not give it (a lock circuit through a sensor relay
+   * and a push button needs them side by side). Parts not named follow.
+   */
+  deviceOrder?: string[];
+  /**
+   * Wiring diagram layout. `fanout` (default): home runs fan out to device
+   * terminals (doors, N1). `chain`: one cable passes from part to part down
+   * a column (outlet, surge protector, media converter, main unit, camera),
+   * as Schneider draws most camera typicals (camera-wiring.ts).
+   */
+  wiringLayout?: "fanout" | "chain";
+  /** Splices inside the junction box (SE-011 B4: lock power through the sensor relay and the button). */
+  boxSplices?: BoxSplice[];
+  /** Spacing measured on the Schneider page this typical reproduces. */
+  layout?: SchneiderLayout;
+  /**
+   * Lifted Schneider scene the column is drawn from (scenes/index.ts, by id,
+   * e.g. "rc-n2"): his construction path for path, device art in his boxes,
+   * words bound to this data. Omitted: drawn by the generic generator.
+   */
+  scene?: string;
+  /** Parts whose product differs from the scene's (an EDC library swap): their Schneider device line work is left out and their art fills his box. */
+  sceneSwap?: string[];
+}

@@ -1,0 +1,385 @@
+/**
+ * The desk's side of keeping the job file safe (critique 5, findings 1, 2, 4, 9).
+ *
+ * Every save carries the revision this tab last read or wrote. The server
+ * refuses a save whose base is stale; this tab then stops saving and asks him:
+ * keep his changes as a copy, or load the saved job. A save that cannot reach
+ * the server turns the title area red with Retry, keeps the changes in memory,
+ * and retries with back-off. A tab that is not the job's editing tab opens
+ * read-only with "Take over editing". Survey's rules: a stale write is refused,
+ * a stuck write keeps retrying while the page stays open, nothing is dropped
+ * without his say.
+ */
+import "../styles/save-guard.css";
+import { parsePlot, type PlotDocument } from "../document/model.ts";
+import { jsonBody } from "../document/save-body.ts";
+import { SAVE_WORD, saveDotClass, saveState } from "./contracts.ts";
+import { renderSaveStateHtml } from "./title-bar.ts";
+import { jobLock } from "./job-lock.ts";
+import { hideBanner, pulseBanner, showBanner } from "./save-banner.ts";
+
+export type SaveInput = { jobFolder: string; fileName: string; document: PlotDocument };
+export type SaveReply = { path: string; revision: string; document?: PlotDocument };
+type Deps = {
+  /** Run the desk's save again (its queue, its okPrefix). */
+  retry(): void;
+  /** Wait for any save in flight. */
+  flush(): Promise<unknown>;
+  /** Open the job from disk again, replacing what is on screen. */
+  reopen(path: string): Promise<void>;
+  /** This tab now edits a different file (a copy he saved, a rename). */
+  adopt(path: string): void;
+  current(): { document: PlotDocument; path: string; jobFolder: string } | null;
+  toast(message: string, kind?: "ok" | "error"): void;
+};
+
+type Mode = "editor" | "readonly" | "conflict";
+
+let deps: Deps | null = null;
+let mode: Mode = "editor";
+let revision: string | null = null;
+let openPath: string | null = null;
+let failures = 0;
+let retryAt = 0;
+let retryTimer: number | undefined;
+let countdown: number | undefined;
+/** The lock request for the open job; a save waits for it so a read-only tab never writes. */
+let claiming: Promise<void> = Promise.resolve();
+let claimToken = 0;
+/** The last document a failed request carried: it may have reached the disk before the reply was lost. */
+let lastFailed: PlotDocument | null = null;
+
+const BACKOFF_MS = [2000, 4000, 8000, 15000, 30000];
+
+function fileNameOf(path: string): string {
+  return path.split(/[/\\]/).pop() ?? path;
+}
+
+/** Under the browser's keepalive cap, a save still lands if the page closes mid-request. */
+const KEEPALIVE_MAX = 48 * 1024;
+
+async function post(url: string, body: unknown): Promise<{ status: number; body: Record<string, unknown> }> {
+  const blob = jsonBody(body);
+  const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: blob, keepalive: blob.size < KEEPALIVE_MAX });
+  let parsed: Record<string, unknown> = {};
+  try {
+    parsed = (await response.json()) as Record<string, unknown>;
+  } catch {
+    parsed = { error: `The Plot server answered ${response.status}` };
+  }
+  return { status: response.status, body: parsed };
+}
+
+function stopRetrying(): void {
+  window.clearTimeout(retryTimer);
+  window.clearInterval(countdown);
+  retryTimer = undefined;
+  countdown = undefined;
+}
+
+function saved(reply: Record<string, unknown>): void {
+  revision = typeof reply.revision === "string" ? reply.revision : revision;
+  failures = 0;
+  lastFailed = null;
+  stopRetrying();
+  saveState.set("saved");
+  hideBanner("failed");
+}
+
+function failed(why: string, document: PlotDocument): null {
+  lastFailed = document;
+  const wait = BACKOFF_MS[Math.min(failures, BACKOFF_MS.length - 1)]!;
+  failures += 1;
+  retryAt = Date.now() + wait;
+  saveState.set("failed");
+  stopRetrying();
+  retryTimer = window.setTimeout(() => deps?.retry(), wait);
+  const paint = (): void => {
+    const seconds = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
+    showBanner({
+      kind: "failed",
+      tone: "error",
+      text: `Not saved. ${why} Your changes are kept on this page and Plot tries again${seconds > 0 ? ` in ${seconds} s` : " now"}. Keep this tab open.`,
+      actions: [{ label: "Retry now", primary: true, run: () => retryNow() }],
+    });
+  };
+  paint();
+  countdown = window.setInterval(paint, 1000);
+  return null;
+}
+
+export function retryNow(): void {
+  if (saveState.get() !== "failed") return;
+  stopRetrying();
+  deps?.retry();
+}
+
+/** A reply lost after the write landed: the file on disk is this tab's own last attempt. */
+async function diskIsLastAttempt(path: string): Promise<boolean> {
+  if (!lastFailed) return false;
+  try {
+    const opened = await post("/api/plots/open", { path });
+    if (opened.status !== 200) return false;
+    const same = JSON.stringify(opened.body.document) === JSON.stringify(parsePlot(JSON.stringify(lastFailed)));
+    if (same && typeof opened.body.revision === "string") revision = opened.body.revision;
+    return same;
+  } catch {
+    return false;
+  }
+}
+
+function copyName(fileName: string, now = new Date()): string {
+  const pad = (n: number): string => String(n).padStart(2, "0");
+  const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}.${pad(now.getMinutes())}`;
+  return `${fileName.replace(/\.plt$/i, "")} (my copy ${stamp}).plt`;
+}
+
+/** Write what is on screen to a new file beside the job, and edit that one from now on. */
+async function saveAsCopy(sameName = false): Promise<void> {
+  const now = deps?.current();
+  if (!now) return;
+  const fileName = sameName ? fileNameOf(now.path) : copyName(fileNameOf(now.path));
+  try {
+    const reply = await post("/api/plots/save", { jobFolder: now.jobFolder, fileName, document: now.document, create: true, lean: true });
+    if (reply.status !== 200) {
+      deps?.toast(String(reply.body.error ?? "Could not save the copy"), "error");
+      return;
+    }
+    const path = String(reply.body.path);
+    mode = "editor";
+    openPath = path;
+    claimFor(path);
+    saved(reply.body);
+    hideBanner();
+    deps?.adopt(path);
+    deps?.toast(sameName ? `Saved ${fileNameOf(path)} back in the job folder` : `Saved your changes as ${fileNameOf(path)}`);
+  } catch {
+    deps?.toast("Could not reach the Plot server to save the copy", "error");
+  }
+}
+
+function conflict(code: string, why: string): null {
+  mode = "conflict";
+  stopRetrying();
+  saveState.set("conflict");
+  const name = openPath ? fileNameOf(openPath) : "The job file";
+  if (code === "missing") {
+    showBanner({
+      kind: "conflict",
+      tone: "error",
+      text: `${name} is no longer in the job folder. It was moved, renamed or deleted outside Plot. Your changes here are not saved yet.`,
+      actions: [
+        { label: "Save it back here", primary: true, run: () => void saveAsCopy(true) },
+        { label: "Save mine as a copy", run: () => void saveAsCopy() },
+      ],
+    });
+    return null;
+  }
+  showBanner({
+    kind: "conflict",
+    tone: "error",
+    text: `${why} Your changes in this tab are not saved yet. Keep them as a separate copy, or load the saved job and drop them.`,
+    actions: [
+      { label: "Save mine as a copy", primary: true, run: () => void saveAsCopy() },
+      { label: "Load the saved job", run: () => openPath && void deps?.reopen(openPath) },
+    ],
+  });
+  return null;
+}
+
+/** The desk's one way to write the open job. Null when nothing was written. */
+export async function guardedSave(input: SaveInput): Promise<SaveReply | null> {
+  await claiming;
+  if (mode === "readonly") {
+    saveState.set("readonly");
+    return null;
+  }
+  if (mode === "conflict") {
+    saveState.set("conflict");
+    return null;
+  }
+  saveState.set("saving");
+  let reply: { status: number; body: Record<string, unknown> };
+  try {
+    reply = await post("/api/plots/save", { ...input, baseRevision: revision, lean: true });
+  } catch {
+    return failed("Plot cannot reach its local server.", input.document);
+  }
+  if (reply.status === 409 && reply.body.code === "stale" && (await diskIsLastAttempt(`${input.jobFolder}/${input.fileName}`))) {
+    return guardedSave(input);
+  }
+  if (reply.status === 409) {
+    return conflict(String(reply.body.code), String(reply.body.error ?? "The job file changed in another window."));
+  }
+  if (reply.status !== 200) {
+    return failed(`${String(reply.body.error ?? `The Plot server answered ${reply.status}.`).replace(/\.?$/, ".")}`, input.document);
+  }
+  saved(reply.body);
+  return { path: String(reply.body.path), revision: String(reply.body.revision) };
+}
+
+/** Rename the job file with the Project (critique 5, finding 9). Throws with a plain reason. */
+export async function guardedRename(input: { path: string; name: string; document: PlotDocument }): Promise<SaveReply | null> {
+  if (mode !== "editor") {
+    pulseBanner();
+    return null;
+  }
+  saveState.set("saving");
+  const reply = await post("/api/plots/rename", { ...input, baseRevision: revision });
+  if (reply.status === 409 && reply.body.code !== "exists") {
+    return conflict(String(reply.body.code), String(reply.body.error));
+  }
+  if (reply.status !== 200) {
+    saveState.set("saved");
+    throw new Error(String(reply.body.error ?? "Rename failed"));
+  }
+  saved(reply.body);
+  const path = String(reply.body.path);
+  jobLock.release();
+  opened(path, String(reply.body.revision));
+  return { path, revision: String(reply.body.revision), document: reply.body.document as PlotDocument };
+}
+
+function showReadOnly(why: string): void {
+  saveState.set("readonly");
+  showBanner({
+    kind: "readonly",
+    tone: "info",
+    text: why,
+    actions: [{ label: "Take over editing", primary: true, run: () => void takeOver() }],
+  });
+}
+
+async function takeOver(): Promise<void> {
+  if (!openPath) return;
+  const path = openPath;
+  showBanner({ kind: "readonly", tone: "info", text: "Asking the other tab to save and let go…", actions: [] });
+  claimToken += 1;
+  await jobLock.takeOver(path);
+  claiming = Promise.resolve();
+  mode = "editor";
+  // Load what the other tab last wrote, so this tab starts from the file.
+  await deps?.reopen(path);
+}
+
+/** A job was opened, created or renamed: this tab now reads that file at that revision. */
+export function opened(path: string, rev: string | null): void {
+  openPath = path;
+  revision = rev;
+  failures = 0;
+  lastFailed = null;
+  stopRetrying();
+  hideBanner();
+  mode = "editor";
+  saveState.set("saved");
+  claimFor(path);
+}
+
+/** Ask the browser for this job's lock; refused, the tab turns read-only. */
+function claimFor(path: string): void {
+  const token = ++claimToken;
+  claiming = jobLock.claim(path).then((result) => {
+    if (token !== claimToken || openPath !== path || result !== "readonly") return;
+    mode = "readonly";
+    showReadOnly(`${fileNameOf(path).replace(/\.plt$/i, "")} is open in another tab. This tab is read-only so the two cannot write over each other.`);
+  });
+}
+
+/** The job closed (back to the Projects page). */
+export function closed(): void {
+  claimToken += 1;
+  claiming = Promise.resolve();
+  jobLock.release();
+  openPath = null;
+  revision = null;
+  mode = "editor";
+  stopRetrying();
+  hideBanner();
+  saveState.set("saved");
+}
+
+/** True while this tab may not change the job. The edit is dropped and the banner nudges. */
+export function blocksEdits(): boolean {
+  if (mode !== "readonly") return false;
+  pulseBanner();
+  return true;
+}
+
+/** An open that failed because the file is damaged: say which, and offer the newest good backup. */
+export function reportOpenError(error: unknown, path: string): boolean {
+  const body = (error as { body?: Record<string, unknown> } | null)?.body;
+  if (!body || body.code !== "damaged") return false;
+  const backup = body.backup as { file: string; savedAt: string } | null;
+  const when = backup
+    ? new Date(backup.savedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+    : "";
+  showBanner({
+    kind: "damaged",
+    tone: "error",
+    text: `${String(body.error)}${backup ? "" : " There is no backup of it yet."}`,
+    actions: [
+      ...(backup ? [{ label: `Open the latest backup (${when})`, primary: true, run: () => void restore(path, backup.file) }] : []),
+      { label: "Close", run: () => hideBanner("damaged") },
+    ],
+  });
+  return true;
+}
+
+async function restore(path: string, backup: string): Promise<void> {
+  const reply = await post("/api/plots/restore-backup", { path, backup });
+  if (reply.status !== 200) {
+    deps?.toast(String(reply.body.error ?? "Could not open that backup"), "error");
+    return;
+  }
+  hideBanner("damaged");
+  await deps?.reopen(path);
+  deps?.toast(`Opened the backup. The damaged file is kept in the job's .plot-backups folder.`);
+}
+
+/**
+ * The title area's word follows the save at once, not at the next paint: a
+ * failure that lands after the desk painted must still turn it red. The next
+ * paint's slot diff lands on the same HTML, so nothing fights.
+ */
+function paintSaveState(): void {
+  const html = renderSaveStateHtml().replace(/<!--[^>]*-->/g, "");
+  for (const el of document.querySelectorAll("[data-save-state]")) {
+    el.outerHTML = html;
+  }
+  const value = saveState.get();
+  for (const el of document.querySelectorAll(".phone-chip-save")) {
+    el.textContent = SAVE_WORD[value];
+    const dot = el.previousElementSibling;
+    if (dot?.classList.contains("save-dot")) dot.className = `save-dot ${saveDotClass(value)}`;
+  }
+}
+
+export function configureSaveGuard(next: Deps): void {
+  deps = next;
+  saveState.onChange(paintSaveState);
+  jobLock.onLost(async () => {
+    await deps?.flush();
+    mode = "readonly";
+    showReadOnly("You took over this job in another tab. This tab is now read-only.");
+  });
+  jobLock.onFree(() => {
+    if (mode === "readonly") showReadOnly("The other tab closed this job. Take over editing to change it here.");
+  });
+  // Closing or reloading while anything is not on disk asks first.
+  window.addEventListener("beforeunload", (event) => {
+    const value = saveState.get();
+    if (value === "saving" || value === "unsaved" || value === "failed" || value === "conflict") {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+  });
+  window.addEventListener("pagehide", () => jobLock.release());
+  // Back from the back-forward cache: the lock went with pagehide, so ask again.
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted && openPath) opened(openPath, revision);
+  });
+  window.addEventListener("online", () => retryNow());
+  document.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("[data-save-retry]")) retryNow();
+  });
+}

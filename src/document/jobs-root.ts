@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { validatePlotName } from "./names.ts";
+import { validateJobFolderName, validatePlotName } from "./names.ts";
 
 export const INTENDED_JOBS_ROOT =
   "C:\\Users\\icalvo\\OneDrive - Eastern DataComm, LLC\\Documents\\Projects";
@@ -28,7 +28,7 @@ export function sanitizeFileName(name: string): string {
 }
 
 export function assertSafeRelativeName(name: string, label: string): string {
-  return validatePlotName(name, label);
+  return label === "Job folder" ? validateJobFolderName(name) : validatePlotName(name, label);
 }
 
 export function resolveUnderRoot(root: string, relativePath: string): string {

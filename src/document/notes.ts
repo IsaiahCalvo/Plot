@@ -28,6 +28,12 @@ export type NotesFrame = {
   readonly heightIn: number;
   readonly layerId: string;
   readonly notes: readonly Note[];
+  /**
+   * True: he dragged the height, and it stays, growing only when the notes
+   * need more. False: it follows the notes (notes-fit.ts). Absent only in a
+   * file from before frames were fitted.
+   */
+  readonly manualHeight?: boolean;
 };
 
 export type Marker = {
@@ -191,11 +197,26 @@ export function requireViewportMarkerPoint(sheet: Sheet, xIn: number, yIn: numbe
   return { xIn, yIn };
 }
 
-export function addNotesOn(sheet: Sheet): Sheet {
+/**
+ * Place the Notes frame. `at` is the spot the desk found in empty paper
+ * (`notes-spot.ts`); without one (a script, an old caller) it takes the
+ * standard spot at the foot of the drawing area beside the title block. Either
+ * way it is kept whole on the paper and no smaller than a frame can be.
+ */
+export function addNotesOn(sheet: Sheet, at?: { xIn: number; yIn: number; widthIn: number; heightIn: number }): Sheet {
   if (sheet.notes) {
     throw new NotesError("This Sheet already has Notes");
   }
-  return { ...sheet, notes: emptyNotesFrame(sheet.template.paper) };
+  const frame = emptyNotesFrame(sheet.template.paper);
+  if (!at || ![at.xIn, at.yIn, at.widthIn, at.heightIn].every(Number.isFinite)) {
+    return { ...sheet, notes: frame };
+  }
+  const paper = sheet.template.paper;
+  const widthIn = Math.min(paper.widthIn, Math.max(MIN_NOTES_WIDTH_IN, at.widthIn));
+  const heightIn = Math.min(paper.heightIn, Math.max(MIN_NOTES_HEIGHT_IN, at.heightIn));
+  const xIn = Math.max(0, Math.min(at.xIn, paper.widthIn - widthIn));
+  const yIn = Math.max(0, Math.min(at.yIn, paper.heightIn - heightIn));
+  return { ...sheet, notes: { ...frame, xIn, yIn, widthIn, heightIn } };
 }
 
 export function addNoteItemOn(sheet: Sheet, text = ""): Sheet {
@@ -268,9 +289,10 @@ export function resizeNotesOn(sheet: Sheet, widthIn: number, heightIn: number): 
     widthIn,
     heightIn,
   });
+  const dragged = Math.abs(box.heightIn - sheet.notes.heightIn) > 0.01 || sheet.notes.manualHeight === true;
   return {
     ...sheet,
-    notes: { ...sheet.notes, xIn: box.xIn, yIn: box.yIn, widthIn: box.widthIn, heightIn: box.heightIn },
+    notes: { ...sheet.notes, xIn: box.xIn, yIn: box.yIn, widthIn: box.widthIn, heightIn: box.heightIn, manualHeight: dragged },
   };
 }
 

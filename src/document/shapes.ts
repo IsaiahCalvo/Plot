@@ -1,4 +1,7 @@
+import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { cloudOutline } from "./cloud.ts";
+import { fitTextGeom } from "./print-text.ts";
+import { dimensionOutline, dimensionSegments, mapDimension, parseDimensionGeom, type DimensionGeom } from "./dimension.ts";
 import { distanceToPolyline, flattenCubics, parseCubics, type Cubic } from "./ink.ts";
 import { LAYER_SHAPES } from "./layers.ts";
 import {
@@ -17,6 +20,9 @@ import {
   type Point,
 } from "./geom.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { mapWallGeom, parseWallGeom, setWallEnd, type WallGeom } from "./walls.ts";
+import { parseDividerGeom, parseZoneGeom, type DividerGeom, type ZoneGeom } from "./zones.ts";
+import { distanceToSymbol, mapSymbolGeom, parseSymbolGeom, symbolContainsPoint, symbolCorners, type SymbolGeom } from "./symbols.ts";
 
 export type { Cubic } from "./ink.ts";
 
@@ -37,11 +43,20 @@ export type StrokeStyle = {
   readonly color: string;
 };
 
+/** How a head that is on is drawn. Missing means solid, as version 2 drew them. */
+export type HeadStyle = "solid" | "openTriangle" | "openCircle";
+
 export type Arrowheads = {
   readonly start: boolean;
   readonly end: boolean;
   readonly sizeIn: number;
+  readonly startStyle?: HeadStyle;
+  readonly endStyle?: HeadStyle;
 };
+
+export function isHeadStyle(value: unknown): value is HeadStyle {
+  return value === "solid" || value === "openTriangle" || value === "openCircle";
+}
 
 export type CircleConstruction = "radius" | "diameter" | "2point" | "3point";
 export type ArcConstruction = "3point" | "cse";
@@ -105,6 +120,8 @@ export type CloudGeom = {
   readonly kind: "cloud";
   readonly a: Point;
   readonly b: Point;
+  /** Its own corners once one was dragged on its own; `a` and `b` stay its box. */
+  readonly points?: readonly Point[];
 };
 
 export type TextGeom = {
@@ -113,6 +130,7 @@ export type TextGeom = {
   readonly widthIn: number;
   readonly heightIn: number;
   readonly text: string;
+  readonly background?: TextBackground;
 };
 
 export type CalloutGeom = {
@@ -122,6 +140,7 @@ export type CalloutGeom = {
   readonly widthIn: number;
   readonly heightIn: number;
   readonly text: string;
+  readonly background?: TextBackground;
 };
 
 export type ShapeGeom =
@@ -135,7 +154,12 @@ export type ShapeGeom =
   | CurveGeom
   | CloudGeom
   | TextGeom
-  | CalloutGeom;
+  | CalloutGeom
+  | DimensionGeom
+  | WallGeom
+  | ZoneGeom
+  | DividerGeom
+  | SymbolGeom;
 
 export type Shape = {
   readonly id: string;
@@ -181,6 +205,8 @@ export function defaultHeads(partial?: Partial<Arrowheads>): Arrowheads {
     start: partial?.start === true,
     end: partial?.end !== false,
     sizeIn,
+    ...(isHeadStyle(partial?.startStyle) && partial.startStyle !== "solid" ? { startStyle: partial.startStyle } : {}),
+    ...(isHeadStyle(partial?.endStyle) && partial.endStyle !== "solid" ? { endStyle: partial.endStyle } : {}),
   };
 }
 
@@ -238,9 +264,18 @@ export function geomPoints(geom: ShapeGeom): Point[] {
     case "curve":
       return flattenCubics(geom.cubics);
     case "cloud":
-      return cloudOutline(geom.a, geom.b);
+      return cloudOutline(geom.a, geom.b, geom.points);
     case "text":
       return rectCorners(geom.origin, { xIn: geom.origin.xIn + geom.widthIn, yIn: geom.origin.yIn + geom.heightIn });
+    case "dimension":
+      return dimensionOutline(geom);
+    case "wall":
+    case "divider":
+      return [geom.a, geom.b];
+    case "zone":
+      return [...geom.points];
+    case "symbol":
+      return symbolCorners(geom);
     case "callout":
       return [
         geom.tip,
@@ -251,6 +286,16 @@ export function geomPoints(geom: ShapeGeom): Point[] {
 }
 
 export function geomSegments(geom: ShapeGeom): [Point, Point][] {
+  if (geom.kind === "dimension") {
+    return dimensionSegments(geom);
+  }
+  if (geom.kind === "wall" || geom.kind === "divider") {
+    return [[geom.a, geom.b]];
+  }
+  if (geom.kind === "zone" || geom.kind === "symbol") {
+    const ring = geom.kind === "zone" ? geom.points : symbolCorners(geom);
+    return ring.map((point, index): [Point, Point] => [point, ring[(index + 1) % ring.length]!]);
+  }
   if (geom.kind === "line" || geom.kind === "arrow") {
     return geom.mid ? [[geom.a, geom.mid], [geom.mid, geom.b]] : [[geom.a, geom.b]];
   }
@@ -282,7 +327,7 @@ export function geomSegments(geom: ShapeGeom): [Point, Point][] {
     ];
   }
   if (geom.kind === "pen" || geom.kind === "curve" || geom.kind === "cloud") {
-    const pts = geom.kind === "pen" ? geom.points : geom.kind === "curve" ? flattenCubics(geom.cubics) : cloudOutline(geom.a, geom.b);
+    const pts = geom.kind === "pen" ? geom.points : geom.kind === "curve" ? flattenCubics(geom.cubics) : cloudOutline(geom.a, geom.b, geom.points);
     const segs: [Point, Point][] = [];
     for (let i = 0; i < pts.length - 1; i += 1) {
       const a = pts[i];
@@ -359,7 +404,7 @@ export function isClosedGeom(geom: ShapeGeom): boolean {
   if (geom.kind === "polyline") {
     return geom.closed;
   }
-  return geom.kind === "rectangle" || geom.kind === "circle" || geom.kind === "cloud" || geom.kind === "text" || geom.kind === "callout";
+  return geom.kind === "rectangle" || geom.kind === "circle" || geom.kind === "cloud" || geom.kind === "text" || geom.kind === "callout" || geom.kind === "zone" || geom.kind === "symbol";
 }
 
 /**
@@ -372,6 +417,12 @@ export function geomContainsPoint(geom: ShapeGeom, point: Point): boolean {
   }
   if (geom.kind === "polyline") {
     return geom.closed && pointInsidePolygon(point, geom.points);
+  }
+  if (geom.kind === "zone") {
+    return pointInsidePolygon(point, geom.points);
+  }
+  if (geom.kind === "symbol") {
+    return symbolContainsPoint(geom, point);
   }
   if (!isClosedGeom(geom)) {
     return false;
@@ -468,6 +519,20 @@ export function distanceToShape(point: Point, shape: Shape): number {
   if (geom.kind === "pen") {
     return distanceToPolyline(point, geom.points);
   }
+  if (geom.kind === "zone") {
+    // A Zone is its floor. Its edge is the Walls' inside face, which belongs to the Walls.
+    return pointInsidePolygon(point, geom.points) ? 0 : Number.POSITIVE_INFINITY;
+  }
+  if (geom.kind === "symbol") {
+    return distanceToSymbol(point, geom);
+  }
+  if (geom.kind === "divider") {
+    return projectDistance(point, geom.a, geom.b);
+  }
+  if (geom.kind === "wall") {
+    // The whole thickness is the wall, not only its center line.
+    return Math.max(0, projectDistance(point, geom.a, geom.b) - geom.thicknessIn / 2);
+  }
   if (geom.kind === "curve") {
     return distanceToPolyline(point, flattenCubics(geom.cubics));
   }
@@ -512,6 +577,9 @@ export function scaleShape(shape: Shape, ratio: number): Shape {
   const box = geomBox(shape.geom);
   const origin = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 };
   const geom = shape.geom;
+  if (geom.kind === "wall" || geom.kind === "zone" || geom.kind === "symbol" || geom.kind === "divider") {
+    return scaleShapeAbout(shape, ratio, origin);
+  }
   if (geom.kind === "line" || geom.kind === "arrow") {
     const next = {
       ...geom,
@@ -548,30 +616,36 @@ export function scaleShape(shape: Shape, ratio: number): Shape {
     };
   }
   if (geom.kind === "cloud") {
+    if (geom.points && geom.points.length >= 3) {
+      return { ...shape, geom: cloudFromRing(geom.points.map((point) => scalePoint(point, origin))) };
+    }
     return { ...shape, geom: { ...geom, a: scalePoint(geom.a, origin), b: scalePoint(geom.b, origin) } };
   }
   if (geom.kind === "text") {
     return {
       ...shape,
-      geom: {
+      geom: fitTextGeom({
         ...geom,
         origin: scalePoint(geom.origin, origin),
         widthIn: geom.widthIn * ratio,
         heightIn: geom.heightIn * ratio,
-      },
+      }),
     };
   }
   if (geom.kind === "callout") {
     return {
       ...shape,
-      geom: {
+      geom: fitTextGeom({
         ...geom,
         tip: scalePoint(geom.tip, origin),
         origin: scalePoint(geom.origin, origin),
         widthIn: geom.widthIn * ratio,
         heightIn: geom.heightIn * ratio,
-      },
+      }),
     };
+  }
+  if (geom.kind === "dimension") {
+    return { ...shape, geom: mapDimension(geom, (point) => scalePoint(point, origin)) };
   }
   return {
     ...shape,
@@ -593,6 +667,21 @@ export function scaleShape(shape: Shape, ratio: number): Shape {
 export type ShapeEnd = "a" | "b";
 
 function mapGeom(geom: ShapeGeom, map: (point: Point) => Point, scaleLength: (length: number) => number): ShapeGeom {
+  if (geom.kind === "dimension") {
+    return mapDimension(geom, map);
+  }
+  if (geom.kind === "wall") {
+    return mapWallGeom(geom, map, scaleLength);
+  }
+  if (geom.kind === "zone") {
+    return { ...geom, points: geom.points.map(map) };
+  }
+  if (geom.kind === "divider") {
+    return { ...geom, a: map(geom.a), b: map(geom.b) };
+  }
+  if (geom.kind === "symbol") {
+    return mapSymbolGeom(geom, map);
+  }
   if (geom.kind === "line") {
     return { ...geom, a: map(geom.a), b: map(geom.b), mid: geom.mid ? map(geom.mid) : null };
   }
@@ -608,12 +697,15 @@ function mapGeom(geom: ShapeGeom, map: (point: Point) => Point, scaleLength: (le
   if (geom.kind === "polyline" || geom.kind === "pen") {
     return { ...geom, points: geom.points.map(map) };
   }
+  if (geom.kind === "cloud" && geom.points && geom.points.length >= 3) {
+    return cloudFromRing(geom.points.map(map));
+  }
   if (geom.kind === "rectangle" || geom.kind === "cloud") {
     return { ...geom, a: map(geom.a), b: map(geom.b) };
   }
   if (geom.kind === "circle" || geom.kind === "arc") {
-    const centre = map({ xIn: geom.cx, yIn: geom.cy });
-    return { ...geom, cx: centre.xIn, cy: centre.yIn, r: Math.max(MIN_SEGMENT_IN, scaleLength(geom.r)) };
+    const center = map({ xIn: geom.cx, yIn: geom.cy });
+    return { ...geom, cx: center.xIn, cy: center.yIn, r: Math.max(MIN_SEGMENT_IN, scaleLength(geom.r)) };
   }
   if (geom.kind === "curve") {
     return {
@@ -629,9 +721,9 @@ function mapGeom(geom: ShapeGeom, map: (point: Point) => Point, scaleLength: (le
     heightIn: Math.max(MIN_SHAPE_IN, Math.abs(far.yIn - origin.yIn)),
   };
   if (geom.kind === "callout") {
-    return { ...geom, tip: map(geom.tip), ...box };
+    return fitTextGeom({ ...geom, tip: map(geom.tip), ...box });
   }
-  return { ...geom, ...box };
+  return fitTextGeom({ ...geom, ...box });
 }
 
 export function translateShape(shape: Shape, dxIn: number, dyIn: number): Shape {
@@ -708,11 +800,11 @@ export function mirrorShapeAbout(shape: Shape, a: Point, b: Point): Shape {
     };
   }
   if (shape.geom.kind === "arc") {
-    const centre = reflectPoint({ xIn: shape.geom.cx, yIn: shape.geom.cy }, a, b);
+    const center = reflectPoint({ xIn: shape.geom.cx, yIn: shape.geom.cy }, a, b);
     const start = reflectPoint(pointOnCircle(shape.geom.cx, shape.geom.cy, shape.geom.r, shape.geom.startRad), a, b);
     const end = reflectPoint(pointOnCircle(shape.geom.cx, shape.geom.cy, shape.geom.r, shape.geom.endRad), a, b);
-    let startRad = Math.atan2(start.yIn - centre.yIn, start.xIn - centre.xIn);
-    let endRad = Math.atan2(end.yIn - centre.yIn, end.xIn - centre.xIn);
+    let startRad = Math.atan2(start.yIn - center.yIn, start.xIn - center.xIn);
+    let endRad = Math.atan2(end.yIn - center.yIn, end.xIn - center.xIn);
     if (sweepCcw(startRad, endRad) > Math.PI) {
       const swap = startRad;
       startRad = endRad;
@@ -720,7 +812,7 @@ export function mirrorShapeAbout(shape: Shape, a: Point, b: Point): Shape {
     }
     return {
       ...shape,
-      geom: { ...shape.geom, cx: centre.xIn, cy: centre.yIn, startRad: normalizeAngle(startRad), endRad: normalizeAngle(endRad) },
+      geom: { ...shape.geom, cx: center.xIn, cy: center.yIn, startRad: normalizeAngle(startRad), endRad: normalizeAngle(endRad) },
     };
   }
   return { ...shape, geom: mapGeom(shape.geom, (point) => reflectPoint(point, a, b), (length) => length) };
@@ -747,7 +839,7 @@ export function fitShapeToBox(shape: Shape, box: Box): Shape {
  * horizontal Line's box is padded to a hundredth of a thou tall, and turning it
  * about that padded middle walks it off its own axis a little each time.
  */
-function geomCentre(geom: ShapeGeom): Point {
+function geomCenter(geom: ShapeGeom): Point {
   if (geom.kind === "circle" || geom.kind === "arc") {
     return { xIn: geom.cx, yIn: geom.cy };
   }
@@ -761,14 +853,14 @@ function geomCentre(geom: ShapeGeom): Point {
 }
 
 /**
- * Rotate about the Shape's own centre. The model has no angle field, so a
+ * Rotate about the Shape's own center. The model has no angle field, so a
  * Rectangle becomes the closed Polyline of its rotated corners rather than
  * pretending an axis-aligned box turned. A Text box and a Callout box stay
  * axis-aligned in printed space and are left alone.
  */
-export function rotateShapeAbout(shape: Shape, deg: number, centre?: Point): Shape {
+export function rotateShapeAbout(shape: Shape, deg: number, center?: Point): Shape {
   requireFinite(deg, "Rotation");
-  const about = centre ?? geomCentre(shape.geom);
+  const about = center ?? geomCenter(shape.geom);
   const rad = (deg * Math.PI) / 180;
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
@@ -787,6 +879,12 @@ export function rotateShapeAbout(shape: Shape, deg: number, centre?: Point): Sha
 
 /** Drag one end of a Line or an Arrow. Spec 5.5. */
 export function setShapeEnd(shape: Shape, end: ShapeEnd, point: Point): Shape {
+  if (shape.geom.kind === "wall") {
+    return { ...shape, geom: setWallEnd(shape.geom, end, requirePoint(point, "Wall end")) };
+  }
+  if (shape.geom.kind === "divider") {
+    return { ...shape, geom: { ...shape.geom, [end]: requirePoint(point, "Zone divider end") } };
+  }
   if (shape.geom.kind !== "line" && shape.geom.kind !== "arrow") {
     throw new Error("Only a Line or an Arrow has ends to drag");
   }
@@ -820,8 +918,8 @@ export function resizeShapeOn(sheet: Sheet, shapeId: string, box: Box): Sheet {
   return replaceShape(sheet, shapeId, (shape) => fitShapeToBox(shape, box));
 }
 
-export function rotateShapeOn(sheet: Sheet, shapeId: string, deg: number, centre?: Point): Sheet {
-  return replaceShape(sheet, shapeId, (shape) => rotateShapeAbout(shape, deg, centre));
+export function rotateShapeOn(sheet: Sheet, shapeId: string, deg: number, center?: Point): Sheet {
+  return replaceShape(sheet, shapeId, (shape) => rotateShapeAbout(shape, deg, center));
 }
 
 export function scaleShapeOn(sheet: Sheet, shapeId: string, ratio: number, origin: Point): Sheet {
@@ -997,6 +1095,8 @@ function parseHeads(value: unknown): Arrowheads {
     start: value.start === true,
     end: value.end !== false,
     sizeIn: typeof value.sizeIn === "number" ? value.sizeIn : DEFAULT_ARROW_IN,
+    ...(isHeadStyle(value.startStyle) ? { startStyle: value.startStyle } : {}),
+    ...(isHeadStyle(value.endStyle) ? { endStyle: value.endStyle } : {}),
   });
 }
 
@@ -1064,24 +1164,48 @@ function parseGeom(value: unknown): ShapeGeom {
     return { kind: "curve", cubics: parseCubics(value.cubics) };
   }
   if (value.kind === "cloud") {
-    return { kind: "cloud", a: requirePoint(value.a, "Cloud corner"), b: requirePoint(value.b, "Cloud corner") };
+    const a = requirePoint(value.a, "Cloud corner");
+    const b = requirePoint(value.b, "Cloud corner");
+    if (Array.isArray(value.points) && value.points.length >= 3) {
+      return cloudFromRing(value.points.map((point: unknown, index: number) => requirePoint(point, `Cloud corner ${index + 1}`)));
+    }
+    return { kind: "cloud", a, b };
+  }
+  if (value.kind === "wall") {
+    return parseWallGeom(value);
+  }
+  if (value.kind === "zone") {
+    return parseZoneGeom(value);
+  }
+  if (value.kind === "divider") {
+    return parseDividerGeom(value);
+  }
+  if (value.kind === "symbol") {
+    return parseSymbolGeom(value);
   }
   if (value.kind === "text" || value.kind === "callout") {
     const origin = requirePoint(value.origin, value.kind === "text" ? "Text box" : "Callout box");
     const widthIn = requireFinite(value.widthIn as number, "Text width");
     const heightIn = requireFinite(value.heightIn as number, "Text height");
     const text = typeof value.text === "string" ? value.text : "";
+    const background = parseTextBackground(value.background);
+    const keep = background ? { background } : {};
+    // A file saved before type was paper-sized may hold a box too short for its words.
     if (value.kind === "callout") {
-      return {
+      return fitTextGeom<CalloutGeom>({
         kind: "callout",
         tip: requirePoint(value.tip, "Callout tip"),
         origin,
         widthIn,
         heightIn,
         text,
-      };
+        ...keep,
+      });
     }
-    return { kind: "text", origin, widthIn, heightIn, text };
+    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep });
+  }
+  if (value.kind === "dimension") {
+    return parseDimensionGeom(value);
   }
   throw new Error("PLT Shape geometry is invalid");
 }
@@ -1136,4 +1260,16 @@ export function parseShapes(value: unknown): Shape[] {
     throw new Error("PLT Shapes are invalid");
   }
   return value.map(parseShape);
+}
+
+/** A Cloud with its own ring, its box kept in step so older readers still see its extent. */
+export function cloudFromRing(points: readonly Point[]): CloudGeom {
+  const xs = points.map((point) => point.xIn);
+  const ys = points.map((point) => point.yIn);
+  return {
+    kind: "cloud",
+    a: { xIn: Math.min(...xs), yIn: Math.min(...ys) },
+    b: { xIn: Math.max(...xs), yIn: Math.max(...ys) },
+    points: [...points],
+  };
 }

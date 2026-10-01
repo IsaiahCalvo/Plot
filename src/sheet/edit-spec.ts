@@ -1,0 +1,138 @@
+import type { PlotAction } from "../document/model.ts";
+import { createSlot } from "../shell/store.ts";
+import type { DeskTool } from "./draw-ui.ts";
+
+/**
+ * The edit commands, Rayon's way: what each one needs picked, which points it
+ * asks for, the argument pills that take a typed value, and the mode toggles.
+ * `edit-command.ts` runs the flow; this file is the table it reads.
+ */
+
+/** The tools this slice adds to the desk. The rest were already there. */
+export type NewEditTool = "extend" | "join" | "explode" | "break" | "divide" | "polar" | "align";
+
+export type EditTool =
+  | "move" | "copy" | "rotate" | "scale" | "mirror" | "array" | "offset" | "fillet" | "chamfer"
+  | NewEditTool;
+
+export const EDIT_TOOLS: readonly EditTool[] = [
+  "move", "copy", "rotate", "scale", "mirror", "array", "polar", "align", "offset", "fillet", "chamfer",
+  "extend", "join", "explode", "break", "divide",
+];
+
+export function isEditTool(tool: DeskTool | string): boolean {
+  return (EDIT_TOOLS as readonly string[]).includes(tool);
+}
+
+/** Tools that work on a pick of Shapes and Devices: select first, or pick after arming. */
+export const PICK_TOOLS: readonly EditTool[] = ["move", "copy", "rotate", "scale", "mirror", "array", "polar", "align", "join", "explode"];
+
+/** Tools that act on one clicked Shape and stay armed for the next, like Trim. */
+export const CLICK_TOOLS: readonly EditTool[] = ["extend", "break", "divide", "offset", "fillet", "chamfer"];
+
+export type ArgKey = "distance" | "angle" | "factor" | "count" | "fill" | "radius" | "length";
+
+export type ArgFacts = { label: string; unit: "length" | "°" | "×" | ""; fallback: string };
+
+export const ARGS: Readonly<Record<ArgKey, ArgFacts>> = {
+  distance: { label: "Distance", unit: "length", fallback: "" },
+  angle: { label: "Angle", unit: "°", fallback: "" },
+  factor: { label: "Factor", unit: "×", fallback: "2" },
+  count: { label: "Count", unit: "", fallback: "3" },
+  fill: { label: "Angle", unit: "°", fallback: "360" },
+  radius: { label: "Radius", unit: "length", fallback: "0.25" },
+  length: { label: "Length", unit: "length", fallback: "1" },
+};
+
+/** Which pills show at each step (step 0 is before the first point). */
+export function argsFor(tool: EditTool, step: number, modes: Readonly<Record<string, string>>): ArgKey[] {
+  switch (tool) {
+    case "move":
+    case "copy":
+      return step >= 1 ? ["distance", "angle"] : [];
+    case "rotate":
+      return step >= 1 ? ["angle"] : [];
+    case "scale":
+      return step >= 1 ? ["factor"] : [];
+    case "array":
+      return step >= 1 ? ["count", "distance", "angle"] : [];
+    case "polar":
+      return step >= 1 ? ["count", "fill"] : [];
+    case "offset":
+      return ["distance"];
+    case "fillet":
+      return ["radius"];
+    case "chamfer":
+      return ["distance"];
+    case "divide":
+      return modes.divide === "length" ? ["length"] : ["count"];
+    default:
+      return [];
+  }
+}
+
+export type ModeGroup = { key: string; label: string; letter: string; items: readonly (readonly [string, string])[] };
+
+export const MODES: Partial<Record<EditTool, ModeGroup>> = {
+  mirror: { key: "mirror", label: "Mirror keeps", letter: "C", items: [["copy", "Copy"], ["move", "Move"]] },
+  array: { key: "array", label: "Spacing", letter: "D", items: [["increment", "Increment"], ["distribute", "Distribute"]] },
+  polar: { key: "polar", label: "Copies", letter: "R", items: [["rotate", "Rotate"], ["upright", "Keep upright"]] },
+  break: { key: "break", label: "Break at", letter: "B", items: [["point", "Point"], ["crossings", "Crossings"]] },
+  divide: { key: "divide", label: "Divide by", letter: "D", items: [["count", "Count"], ["length", "Length"]] },
+};
+
+export const ALIGN_ROW: readonly (readonly [string, string])[] = [
+  ["left", "Align left"], ["center", "Align centers"], ["right", "Align right"],
+  ["top", "Align tops"], ["middle", "Align middles"], ["bottom", "Align bottoms"],
+  ["spread-x", "Distribute across"], ["spread-y", "Distribute down"],
+];
+
+/** The one-line prompt. Nouns Rayon sets in bold are wrapped by the command bar. */
+export function editPromptText(tool: EditTool, input: { picking: boolean; step: number; picked: number }): string {
+  if (input.picking) {
+    return input.picked > 0 ? `Pick more objects or press Enter (${input.picked} picked)` : "Select objects, then press Enter";
+  }
+  const s = input.step;
+  switch (tool) {
+    case "move":
+    case "copy":
+      return s === 0 ? "Pick start point" : "Pick end point or type a distance";
+    case "rotate":
+      return s === 0 ? "Pick the center point" : "Pick the angle or type it";
+    case "scale":
+      return s === 0 ? "Pick the base point" : "Pick a point or type the factor";
+    case "mirror":
+      return s === 0 ? "Pick first point of the mirror line" : "Pick second point";
+    case "array":
+      return s === 0 ? "Pick base point" : "Pick the spacing point or type a distance";
+    case "polar":
+      return s === 0 ? "Pick the center point" : "Type count and angle, then press Enter";
+    case "align":
+      return "Choose how to align";
+    case "join":
+      return "Press Enter to join";
+    case "explode":
+      return "Press Enter to explode";
+    case "extend":
+      return "Click near the end to extend";
+    case "break":
+      return "Click the shape where it breaks";
+    case "divide":
+      return "Click the shape to divide";
+    case "offset":
+      return s === 0 ? "Click a line or type a distance" : "Click the side for the copy";
+    case "fillet":
+    case "chamfer":
+      return s === 0 ? "Pick the first line" : "Pick the second line";
+  }
+}
+
+/** What `main.ts` lends the edit flow: run one document action as one undo step. */
+export type EditHost = {
+  /** Applies, saves, repaints, and says `word` in the status. False when the model refused. */
+  run(action: PlotAction, word: string): boolean;
+  /** The message line, for a refusal that never reached the model. */
+  say(text: string, tone?: "error"): void;
+};
+
+export const editHost = createSlot<EditHost>("editHost");

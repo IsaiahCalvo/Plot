@@ -1,110 +1,236 @@
-/* Version 2 design tokens. Generated from DESIGN.md front matter and
-   docs/ui/design-spec-v2.md §9. This file is the single source of truth for
-   colour, type, spacing, radius, border, shadow and motion in the chrome.
-   No workstream adds a token here without amending DESIGN.md first. */
+/* Version 3 design tokens: Rayon's measured chrome, meshed with Plot's paper.
+   Source: docs/research/rayon-live-study.md (measured in Rayon 4.283.0).
+   This file is the single source of truth for color, type, spacing, radius,
+   border, shadow and motion in the chrome. Token names are kept from version 2
+   so every stylesheet picks up the new values; new names are added below them.
+   The paper tokens (--paper, --font-paper, --record, --paper-ink) print and do
+   not follow Rayon. */
+
+@font-face {
+  font-family: "Geist";
+  src: url("../assets/fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("../assets/fonts/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
   /* Surfaces */
   --paper: #ffffff;
-  --desk: #35393f;
+  --desk: #f4f4f6;
   --chrome: #ffffff;
-  --panel: #f7f8fa;
-  --hairline: #dcdfe4;
-  --hairline-strong: #c3c8d0;
+  --panel: #ffffff;
+  --fill: #f5f5f5;
+  --fill-soft: #f9f9f9;
+  --hairline: #f0f0f0;
+  --hairline-mid: #ececec;
+  --hairline-strong: #d4d4d4;
 
   /* Ink */
-  --ink: #1b1e22;
-  --ink-muted: #5c636e;
+  --ink: #131313;
+  --ink-strong: #363636;
+  --ink-body: #4b4b4b;
+  --ink-muted: #737373;
+  --ink-faint: #999999;
   --ink-inverse: #ffffff;
 
-  /* Accent — one, and only one */
-  --accent: #1f6ca8;
-  --accent-hover: #185a8d;
-  --accent-wash: #e8f1f8;
+  /* Accent: one, and only one */
+  --accent: #0066ff;
+  --accent-hover: #0a50ba;
+  --accent-wash: #f0f5fc;
+  --accent-soft: #c6d9f6;
+  --accent-mid: #69a1f5;
+  --focus-ring: 0 0 0 2px #9fc1f4;
 
-  /* Semantic — one set */
+  /* Semantic: one set */
   --ok: #1f7a4d;
   --warn: #9a5b00;
-  --error: #b4231c;
+  --error: #d92d20;
+  /* A damaged job's badge in the Open list: the error hue at a wash, as --accent-wash is to --accent */
+  --error-wash: #fdeceb;
+  /* Something cut by the Viewport's frame, in the Markups list: the warn hue at a wash */
+  --warn-wash: #fdf4e3;
+
+  /* On-canvas feedback (interface, does not print) */
+  --select: #3b82f6;
+  --snap-mark: #8b5cf6;
+  --guide: #e11d74;
+  --marquee-fill: rgba(0, 102, 255, 0.04);
+  --marquee-line: #99befb;
 
   /* Drawing content. These print; they are not interface tokens. */
   --record: #c41212;
   --paper-ink: #111111;
-  --underlay-grey: #7b8290;
+  --underlay-gray: #7b8290;
+  --sheet-ink: #17202a;
+  --sheet-text: #16324f;
+  --sheet-device: #1f4e79;
+  --sheet-markup: #c23b22;
+  --sheet-notes-fill: #fbfaf7;
+  --sheet-table-head: #f4f6f8;
+  --sheet-table-rule: #dcdfe4;
+  --font-paper-text: Arial, Helvetica, "Liberation Sans", "Arimo", sans-serif;
+  --font-notes: "Times New Roman", Times, serif;
+  --font-marker: "Segoe UI", system-ui, sans-serif;
+  --shadow-text-lift: 0 0.5px 3px rgb(0 0 0 / 0.18);
+  --shadow-drag-ghost: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
 
-  --scroll-thumb: #878e97;
+  /* Version 1's form palette, still under the landing's legacy forms
+     (base.css). Kept by name; nothing new should use it. */
+  --legacy-ink: #1d2531;
+  --legacy-accent: #0f61b5;
+  --legacy-accent-hover: #1376d4;
+  --legacy-focus: #8aa8c4;
+  --named: #dce6f2;
+  --legacy-desk: #f4f7fb;
 
-  /* Type — one family, four sizes */
-  --font-ui: system-ui, "Segoe UI Variable Text", "Segoe UI", Roboto, -apple-system, sans-serif;
+  /* Rayon's --ds-color-neutral-300, the ScrollArea thumb. */
+  --scroll-thumb: #d4d4d4;
+
+  /* Type: Geist, 12/16 everywhere in the chrome, 9 for badges */
+  --font-ui: "Geist", system-ui, "Segoe UI", Roboto, -apple-system, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Consolas, monospace;
   --font-paper: Arial, Helvetica, sans-serif;
-  --text-xs: 11px;
-  --lh-xs: 14px;
+  --tracking-ui: 0.1px;
+  --tracking-mono: 0.5px;
+  --text-badge: 9px;
+  --text-xs: 12px;
+  --lh-xs: 16px;
   --text-sm: 12px;
   --lh-sm: 16px;
-  --text-md: 13px;
-  --lh-md: 18px;
-  --text-lg: 15px;
+  --text-md: 12px;
+  --lh-md: 16px;
+  --text-lg: 14px;
   --lh-lg: 20px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-strong: 600;
 
-  /* Spacing — 4px base */
+  /* Spacing: 2px steps, 4px rhythm */
   --sp-05: 2px;
   --sp-1: 4px;
+  --sp-15: 6px;
   --sp-2: 8px;
+  --sp-25: 10px;
   --sp-3: 12px;
   --sp-4: 16px;
+  --sp-5: 20px;
   --sp-6: 24px;
   --sp-8: 32px;
 
+  /* Controls */
+  --h-control: 28px;
+  --h-bar: 38px;
+  --h-icon-button: 20px;
+
   /* Radii */
   --r-handle: 1px;
-  --r-control: 4px;
-  --r-panel: 6px;
+  --r-small: 4px;
+  --r-thumb-seg: 6px;
+  --r-control: 7px;
+  --r-tooltip: 8px;
+  --r-card: 9px;
+  --r-edit-bar: 10px;
+  --r-menu: 11px;
+  --r-panel: 11px;
   --r-dock: 12px;
+  --r-side: 15px;
+  --r-chip: 20px;
   --r-thumb: 999px;
 
   /* Borders */
   --bd-hairline: 1px solid var(--hairline);
-  --bd-frame: 1px solid var(--hairline-strong);
-  --bd-active: 2px solid var(--accent);
+  --bd-frame: 1px solid var(--hairline-mid);
+  --bd-active: 1px solid var(--accent);
 
-  /* Elevation — popovers and paper only */
-  --shadow-popover: 0 1px 2px rgba(27, 30, 34, 0.1), 0 8px 24px rgba(27, 30, 34, 0.16);
-  --shadow-paper: 0 2px 4px rgba(0, 0, 0, 0.28), 0 18px 48px rgba(0, 0, 0, 0.42);
+  /* Elevation: one float shadow for every floating surface */
+  --shadow-float: 0 0 0 0.5px #00000008, 0 1px 3px #0000000d, 0 2px 10px #0000001a;
+  --shadow-popover: var(--shadow-float);
+  --shadow-paper: 0 0 0 0.5px #00000014, 0 1px 3px #0000000f, 0 4px 16px #00000014;
+  --overlay: rgba(0, 0, 0, 0.1);
 
-  /* Frame geometry — §2.1 */
+  /* Frame geometry */
   --h-title-bar: 44px;
   --h-tool-bar: 48px;
   --h-status-strip: 28px;
-  --w-left-rail: 248px;
-  --w-right-rail: 288px;
+  --w-left-rail: 264px;
+  --w-right-rail: 264px;
   --w-rail-strip: 44px;
+  --w-dock: 608px;
+  --h-dock: 68px;
+  --dock-gap: 16px;
+  --h-sheet-tabs: 30px;
   --h-phone-top-bar: 44px;
   --h-phone-bottom-bar: 56px;
 
-  /* Stacking — §7.2 */
+  /* Stacking */
   --z-sheet: 10;
   --z-scrollbar: 40;
   --z-rail: 60;
   --z-drawer: 70;
   --z-popover: 80;
 
-  /* Overlay scrollbar — §7.2 */
-  --scroll-rail: 12px;
-  --scroll-thumb-rest: 3px;
-  --scroll-thumb-hover: 6px;
-  --scroll-thumb-min: 36px;
-  --scroll-inset: 6px;
+  /* Scroll area: Rayon's Radix ScrollArea, measured (rayon-live-study.md §11).
+     Twins of the constants in src/sheet/scrollbars.ts. */
+  --scroll-rail: 8px;
+  --scroll-thumb-rest: 4px;
+  --scroll-thumb-min: 18px;
+  --scroll-inset: 2px;
+  --scroll-hit: 22px;
   --scroll-hold: 700ms;
+  --scroll-track-hover: rgba(0, 0, 0, 0.1);
+  --dur-scroll-track: 160ms;
 
-  /* Motion — functional only */
-  --dur-fast: 120ms;
-  --dur-fade: 200ms;
-  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Motion: hovers are instant; popovers fade and slide 3px in 75ms */
+  --dur-fast: 75ms;
+  --dur-fade: 75ms;
+  --dur-slow: 300ms;
+  --dur-resize: 50ms;
+  --slide: 3px;
+  --tooltip-delay: 700ms;
+  --ease: ease-in-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-fast: 0ms;
     --dur-fade: 0ms;
+    --dur-slow: 0ms;
+    --dur-resize: 0ms;
+    --slide: 0px;
   }
+}
+
+@keyframes plot-pop-up {
+  from {
+    opacity: 0;
+    transform: translateY(var(--slide));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes plot-pop-down {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--slide) * -1));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+html {
+  letter-spacing: var(--tracking-ui);
 }

@@ -1,6 +1,7 @@
 import { layerIdForCategory, LAYER_SHAPES } from "./layers.ts";
 import { pageScaleOf } from "./scale.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { parseDeviceCable, parseDeviceTypical, type DeviceCableLink, type DeviceTypicalLink } from "./device-links.ts";
 
 export const DEVICE_DELETE_MODES = ["resequence", "gap"] as const;
 export type DeviceDeleteMode = (typeof DEVICE_DELETE_MODES)[number];
@@ -50,6 +51,8 @@ export type Block = {
   readonly defaultWidthIn: number;
   readonly defaultHeightIn: number;
   readonly figure: FigureId;
+  /** The Typical a new Device of this Block takes (and so its cable). Absent means none. */
+  readonly defaultTypicalId?: string;
 };
 
 export type DevicePlacement =
@@ -85,9 +88,61 @@ export type Device = {
   readonly placement: DevicePlacement;
   readonly description: string;
   readonly patch: DevicePatch;
-  readonly cable: null;
-  readonly typical: null;
+  /** Bottom-left of the split bubble. Null follows the Typical's default (blank when there is none). */
+  readonly cable: DeviceCableLink | null;
+  /** Bottom-right of the split bubble. Null follows the Block's default Typical (blank when there is none). */
+  readonly typical: DeviceTypicalLink | null;
+  /** The Schedule facts Isaiah's Excel keeps beside the tag. Absent when all blank. */
+  readonly fields?: DeviceFields;
+  /**
+   * He sized this one Device by hand, so the Project's symbol size leaves it
+   * alone. Absent means it follows the Project size.
+   */
+  readonly sizeOverride?: true;
 };
+
+/**
+ * Room, model and mounting facts a Schedule row carries (workflow audit 13).
+ * Location is the room name, not the Sheet; Door and Hardware belong to the
+ * Door Schedule, Model and Mount height to the Camera Schedule.
+ */
+export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware"] as const;
+export type DeviceFieldKey = (typeof DEVICE_FIELD_KEYS)[number];
+export type DeviceFields = { readonly [Key in DeviceFieldKey]?: string };
+
+export function isDeviceFieldKey(value: unknown): value is DeviceFieldKey {
+  return typeof value === "string" && (DEVICE_FIELD_KEYS as readonly string[]).includes(value);
+}
+
+export function deviceField(device: Pick<Device, "fields">, key: DeviceFieldKey): string {
+  return device.fields?.[key] ?? "";
+}
+
+/** A Device with one field set; a field set to blank is dropped. */
+export function withDeviceField<T extends Device>(device: T, key: DeviceFieldKey, value: string): T {
+  const next: Record<string, string> = { ...(device.fields ?? {}) };
+  if (value.length > 0) {
+    next[key] = value;
+  } else {
+    delete next[key];
+  }
+  const { fields: _old, ...rest } = device;
+  return (Object.keys(next).length > 0 ? { ...rest, fields: next } : rest) as T;
+}
+
+export function parseDeviceFields(value: unknown): DeviceFields | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const fields: Record<string, string> = {};
+  for (const key of DEVICE_FIELD_KEYS) {
+    const item = value[key];
+    if (typeof item === "string" && item.length > 0) {
+      fields[key] = item;
+    }
+  }
+  return Object.keys(fields).length > 0 ? fields : undefined;
+}
 
 export function emptyDevicePatch(): DevicePatch {
   return {
@@ -115,6 +170,71 @@ export type DeviceCatalog = {
 };
 
 export const UNSCALED_DROP_IN = 1.1;
+
+/**
+ * A Device symbol is annotation, not building: like an AutoCAD annotative Block
+ * or a Bluebeam stamp it keeps one paper size on every Sheet, whatever the
+ * Drawing Scale. 1/4 inch is the usual low-voltage symbol on a plan.
+ */
+export const DEFAULT_SYMBOL_SIZE_IN = 0.25;
+export const MIN_SYMBOL_SIZE_IN = 0.08;
+export const MAX_SYMBOL_SIZE_IN = 2;
+
+/**
+ * Tag type on paper. The US National CAD Standard's floor for plotted text is
+ * 3/32 inch (6.75 pt); 1/8 inch (9 pt) is the usual tag on a low-voltage set.
+ */
+export const DEFAULT_TAG_PT = 9;
+export const MIN_TAG_PT = 6.75;
+export const MAX_TAG_PT = 24;
+
+/** Furniture is building: it keeps real size off the Drawing Scale. Every other Block is a symbol. */
+export function isAnnotativeBlock(block: Pick<Block, "categoryId">): boolean {
+  return block.categoryId !== "furniture";
+}
+
+/** A symbol's paper box: the long side is `sizeIn`, the short side keeps the Block's shape. */
+export function symbolBoxInches(block: Pick<Block, "defaultWidthIn" | "defaultHeightIn">, sizeIn: number): { widthIn: number; heightIn: number } {
+  const w = block.defaultWidthIn > 0 ? block.defaultWidthIn : 1;
+  const h = block.defaultHeightIn > 0 ? block.defaultHeightIn : 1;
+  const long = Math.max(w, h);
+  return { widthIn: (sizeIn * w) / long, heightIn: (sizeIn * h) / long };
+}
+
+export function requireSymbolSize(value: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < MIN_SYMBOL_SIZE_IN || value > MAX_SYMBOL_SIZE_IN) {
+    throw new Error(`Type a symbol size from ${MIN_SYMBOL_SIZE_IN} to ${MAX_SYMBOL_SIZE_IN} in`);
+  }
+  return value;
+}
+
+export function requireTagSize(value: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < MIN_TAG_PT || value > MAX_TAG_PT) {
+    throw new Error(`Type a tag size from ${MIN_TAG_PT} to ${MAX_TAG_PT} pt: drafting standards print tags no smaller than 3/32 in`);
+  }
+  return value;
+}
+
+/**
+ * Every placed symbol that follows the Project size, set to it. Hand-sized
+ * Devices and furniture keep their own size.
+ */
+export function withProjectSymbolSize(stencil: Stencil, devices: readonly Device[], sizeIn: number): Device[] {
+  return devices.map((device) => {
+    if (device.placement.kind !== "placed" || device.sizeOverride) {
+      return device;
+    }
+    const block = findBlock(stencil, device.blockId);
+    if (!block || !isAnnotativeBlock(block)) {
+      return device;
+    }
+    const box = symbolBoxInches(block, sizeIn);
+    if (Math.abs(box.widthIn - device.placement.widthIn) < 1e-9 && Math.abs(box.heightIn - device.placement.heightIn) < 1e-9) {
+      return device;
+    }
+    return { ...device, placement: { ...device.placement, ...box } };
+  });
+}
 
 const WORLD_DEFAULT_IN = 12;
 
@@ -310,9 +430,74 @@ export function devicesOfSeriesOnFloor(
   return devices.filter((device) => device.seriesId === seriesId && device.buildingFloor === buildingFloor);
 }
 
-export function nextSequence(devices: readonly Device[], seriesId: string, buildingFloor: number): number {
+/**
+ * The next tag number in a Series on a floor: one past the highest in use,
+ * never a gap and never a number a Device holds (owner's decision,
+ * 2026-09-29: after an Excel import brings in C-1-99 the next is C-1-100).
+ * With the Series, a tag typed or imported by hand counts by its name too, so
+ * a Device renamed to C-1-07 in a Schedule is never given a twin.
+ */
+export function nextSequence(
+  devices: readonly Device[],
+  seriesId: string,
+  buildingFloor: number,
+  series?: Series,
+  counters: TagCounters | undefined = scopedCounters,
+): number {
   const used = devicesOfSeriesOnFloor(devices, seriesId, buildingFloor).map((device) => device.sequence);
+  // The saved high-water mark: a number once given is never given again,
+  // even after the Device that held it is deleted (critique 8).
+  const high = counters?.[tagCounterKey(seriesId, buildingFloor)];
+  if (typeof high === "number" && high >= 1) used.push(high);
+  if (series) {
+    for (const device of devices) {
+      const named = sequenceInName(device.name, series, buildingFloor);
+      if (named !== null) used.push(named);
+    }
+  }
   return used.length === 0 ? 1 : Math.max(...used) + 1;
+}
+
+/**
+ * The highest tag number ever given per Series and floor, saved in the PLT
+ * (key `tagCounterKey`). Only ever raised; undo restores it with the
+ * document snapshot it lives in.
+ */
+export type TagCounters = { readonly [key: string]: number };
+
+export function tagCounterKey(seriesId: string, buildingFloor: number): string {
+  return `${seriesId}@${buildingFloor}`;
+}
+
+/**
+ * The counters of the document an action runs on. `applyAction` sets them for
+ * the length of one synchronous action, so every path that names a Device
+ * (drop, copy, paste, Duplicate Sheet, Excel rows, a floor change) numbers
+ * past the high-water mark without each one threading the document through.
+ */
+let scopedCounters: TagCounters | undefined;
+
+export function withTagCounters<T>(counters: TagCounters | undefined, work: () => T): T {
+  const outer = scopedCounters;
+  scopedCounters = counters;
+  try {
+    return work();
+  } finally {
+    scopedCounters = outer;
+  }
+}
+
+function escapeTagText(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** The number a tag carries when it reads as this Series on this floor ("C-1-100" is 100), else null. */
+export function sequenceInName(name: string, series: Series, buildingFloor: number): number | null {
+  if (!series.pieces.some((piece) => piece.kind === "sequence")) return null;
+  const parts = series.pieces.map((piece) => (piece.kind === "text" ? escapeTagText(piece.value) : piece.kind === "floor" ? String(buildingFloor) : "(\\d+)"));
+  const match = new RegExp(`^${parts.join("-")}$`, "i").exec(name.trim());
+  const value = match ? Number(match[1]) : Number.NaN;
+  return Number.isInteger(value) && value >= 1 ? value : null;
 }
 
 export function planLabelOf(device: Device): string {
@@ -329,7 +514,10 @@ export function unplacedDevices(devices: readonly Device[]): Device[] {
   return devices.filter((device) => device.placement.kind === "unplaced");
 }
 
-export function dropSizeInches(block: Block, sheet: Sheet): { widthIn: number; heightIn: number } {
+export function dropSizeInches(block: Block, sheet: Sheet, symbolSizeIn = DEFAULT_SYMBOL_SIZE_IN): { widthIn: number; heightIn: number } {
+  if (isAnnotativeBlock(block)) {
+    return symbolBoxInches(block, symbolSizeIn);
+  }
   const underlay = sheet.viewport.underlay;
   const scale = underlay ? pageScaleOf(underlay) : null;
   if (scale) {
@@ -359,6 +547,32 @@ export function requireViewportPoint(sheet: Sheet, xIn: number, yIn: number): { 
   return { xIn, yIn };
 }
 
+/**
+ * Slide placed Devices on one Sheet by the same offset. Each stays inside the
+ * Viewport: a drag past the frame edge stops the Device on the edge.
+ */
+export function moveDevicesOn(input: {
+  devices: readonly Device[];
+  sheet: Sheet;
+  deviceIds: readonly string[];
+  dxIn: number;
+  dyIn: number;
+}): Device[] {
+  if (!Number.isFinite(input.dxIn) || !Number.isFinite(input.dyIn)) {
+    throw new Error("Move the Devices by a real distance");
+  }
+  // No clamp here: the document holds the moved set inside the frame as one,
+  // symbol and all (frame-keep.ts), so a pick keeps its layout at the edge.
+  const moving = new Set(input.deviceIds);
+  return input.devices.map((device) => {
+    const place = device.placement;
+    if (!moving.has(device.id) || place.kind !== "placed" || place.sheetId !== input.sheet.id) {
+      return device;
+    }
+    return { ...device, placement: { ...place, xIn: place.xIn + input.dxIn, yIn: place.yIn + input.dyIn } };
+  });
+}
+
 function newDeviceId(): string {
   return crypto.randomUUID();
 }
@@ -371,7 +585,7 @@ function namedDevice(input: {
   placement: DevicePlacement;
 }): Device {
   const series = requireSeries(input.stencil, input.block.seriesId);
-  const sequence = nextSequence(input.devices, series.id, input.buildingFloor);
+  const sequence = nextSequence(input.devices, series.id, input.buildingFloor, series);
   return {
     id: newDeviceId(),
     blockId: input.block.id,
@@ -395,10 +609,11 @@ export function dropDeviceOn(input: {
   blockId: string;
   xIn: number;
   yIn: number;
+  symbolSizeIn?: number;
 }): Device[] {
   const block = requireBlock(input.stencil, input.blockId);
   const point = requireViewportPoint(input.sheet, input.xIn, input.yIn);
-  const size = dropSizeInches(block, input.sheet);
+  const size = dropSizeInches(block, input.sheet, input.symbolSizeIn);
   const device = namedDevice({
     stencil: input.stencil,
     devices: input.devices,
@@ -493,7 +708,7 @@ export function retagDevicesOnSheetFloor(input: {
   for (const [seriesId, group] of bySeries) {
     const series = requireSeries(input.stencil, seriesId);
     const ordered = [...group].sort((left, right) => left.sequence - right.sequence);
-    let next = nextSequence(staying.concat(renamed), seriesId, floor);
+    let next = nextSequence(staying.concat(renamed), seriesId, floor, series);
     for (const device of ordered) {
       renamed.push(retag({ ...device, buildingFloor: floor, sequence: next }, series));
       next += 1;
@@ -525,7 +740,7 @@ export function copyPlacedDevicesToSheet(input: {
       continue;
     }
     const series = requireSeries(input.stencil, device.seriesId);
-    const sequence = nextSequence(next, device.seriesId, floor);
+    const sequence = nextSequence(next, device.seriesId, floor, series);
     next = [
       ...next,
       {
@@ -637,6 +852,7 @@ function parseBlock(value: unknown): Block {
     defaultWidthIn: width,
     defaultHeightIn: height,
     figure: parseFigure(value.figure),
+    ...(typeof value.defaultTypicalId === "string" && value.defaultTypicalId ? { defaultTypicalId: value.defaultTypicalId } : {}),
   };
 }
 
@@ -692,12 +908,6 @@ function parseDevice(value: unknown): Device {
   if (!Number.isInteger(sequence) || sequence < 1) {
     throw new Error("Device sequence is invalid");
   }
-  if (value.cable !== null && value.cable !== undefined) {
-    throw new Error("Cable is reserved on the Device and is not drawn");
-  }
-  if (value.typical !== null && value.typical !== undefined) {
-    throw new Error("Typical is reserved on the Device and is not drawn");
-  }
   return {
     id: requireString(value.id, "Device id"),
     blockId: requireString(value.blockId, "Device Block"),
@@ -709,9 +919,16 @@ function parseDevice(value: unknown): Device {
     placement: parsePlacement(value.placement),
     description: typeof value.description === "string" ? value.description : "",
     patch: parseDevicePatch(value.patch),
-    cable: null,
-    typical: null,
+    cable: parseDeviceCable(value.cable),
+    typical: parseDeviceTypical(value.typical),
+    ...withParsedFields(value.fields),
+    ...(value.sizeOverride === true ? { sizeOverride: true as const } : {}),
   };
+}
+
+function withParsedFields(value: unknown): { fields?: DeviceFields } {
+  const fields = parseDeviceFields(value);
+  return fields ? { fields } : {};
 }
 
 function withBuiltinBlocks(stencil: Stencil): Stencil {

@@ -117,6 +117,10 @@ function collectShape(
   circles: SnapCircle[],
 ): void {
   const geom = shape.geom;
+  // A Dimension states a length; it is not something to draw from or link to.
+  if (geom.kind === "dimension") {
+    return;
+  }
   if (geom.kind === "circle") {
     centers.push({ xIn: geom.cx, yIn: geom.cy });
     circles.push({ cx: geom.cx, cy: geom.cy, r: geom.r });
@@ -150,6 +154,19 @@ function collectShape(
   }
 }
 
+/**
+ * How Devices take part. `all`: like any geometry. `last`: only when no
+ * drawn geometry is in reach, so a corner lands on a Wall end before a camera.
+ * `none`: never (the Wall command: a room must not bend toward a Device).
+ */
+export type DeviceSnap = "all" | "last" | "none";
+
+/** A locked direction: the new segment runs from `from` along `angleRad`. */
+export type SnapAxis = { readonly from: Point; readonly angleRad: number };
+
+/** Paper inches a snap may sit off a locked axis and still count as on it. */
+export const AXIS_SNAP_TOLERANCE_IN = 0.004;
+
 export function snapPoint(input: {
   cursor: Point;
   sheet: Sheet;
@@ -157,20 +174,60 @@ export function snapPoint(input: {
   from?: Point | null;
   zoom?: number;
   includeUnderlay?: boolean;
+  deviceSnap?: DeviceSnap;
+  axis?: SnapAxis | null;
 }): SnapHit | null {
   if (input.includeUnderlay) {
     throw new Error("Snap does not land on Underlay pixels");
   }
-  const aperture = apertureInches(input.zoom ?? 1);
-  const geom = geometryForSnap(input);
-  const hits: SnapHit[] = [];
+  const mode = input.deviceSnap ?? "all";
+  if (mode === "all") {
+    return snapAmong(input, geometryForSnap(input));
+  }
+  const drawn = snapAmong(input, geometryForSnap({ sheet: input.sheet, devices: [] }));
+  if (drawn || mode === "none") {
+    return drawn;
+  }
+  return snapAmong(input, geometryForSnap({ sheet: { ...input.sheet, shapes: [] }, devices: input.devices }));
+}
 
+function offAxis(axis: SnapAxis, point: Point): number {
+  const dx = Math.cos(axis.angleRad);
+  const dy = Math.sin(axis.angleRad);
+  return Math.abs((point.xIn - axis.from.xIn) * dy - (point.yIn - axis.from.yIn) * dx);
+}
+
+/** Where the axis line crosses a segment, if it does. */
+function axisCrossing(axis: SnapAxis, seg: SnapSegment): Point | null {
+  const far = 1e4;
+  const b = { xIn: axis.from.xIn + Math.cos(axis.angleRad) * far, yIn: axis.from.yIn + Math.sin(axis.angleRad) * far };
+  const a = { xIn: axis.from.xIn - Math.cos(axis.angleRad) * far, yIn: axis.from.yIn - Math.sin(axis.angleRad) * far };
+  return segmentsIntersect(a, b, seg.a, seg.b);
+}
+
+function snapAmong(
+  input: { cursor: Point; from?: Point | null; zoom?: number; axis?: SnapAxis | null },
+  geom: ReturnType<typeof geometryForSnap>,
+): SnapHit | null {
+  const aperture = apertureInches(input.zoom ?? 1);
+  const hits: SnapHit[] = [];
+  const axis = input.axis ?? null;
+
+  // With an axis locked, only snaps on that axis count, so a square room stays square.
   const consider = (kind: SnapKind, point: Point): void => {
     const dist = distance(input.cursor, point);
-    if (dist <= aperture) {
+    if (dist <= aperture && (!axis || offAxis(axis, point) <= AXIS_SNAP_TOLERANCE_IN)) {
       hits.push({ kind, point, distance: dist });
     }
   };
+  if (axis) {
+    for (const seg of geom.segments) {
+      const cross = axisCrossing(axis, seg);
+      if (cross) {
+        consider("intersection", cross);
+      }
+    }
+  }
 
   for (const point of geom.endpoints) {
     consider("endpoint", point);

@@ -1,0 +1,200 @@
+import { PX_PER_IN } from "./camera.ts";
+
+/**
+ * Text boxes and Callouts are typed in place, on the canvas, the way Survey's
+ * `TextEditOverlay.jsx`, draw.io and Rayon do it. There is no dialog.
+ *
+ * The keys follow Survey, which Isaiah already uses every day:
+ * - Enter is a new line, as in any text box.
+ * - Esc leaves and KEEPS what was typed (Survey's Drawboard contract).
+ * - Ctrl+Enter or Tab also leave and keep it. Tab never walks out to the page.
+ * - A press anywhere else leaves and keeps it.
+ * One edit session is one write, so it is one undo step. A new box left empty
+ * is not placed, and emptying an old box leaves its text as it was.
+ */
+
+export type TextBox = { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number };
+
+type Session = {
+  node: HTMLElement;
+  field: HTMLTextAreaElement;
+  shapeId: string | null;
+  seed: string;
+  onCommit: (text: string) => void;
+  onCancel: () => void;
+};
+
+let live: Session | null = null;
+
+/** Main hands these in, so the canvas, the menu and Enter/F2 share one path. */
+type Host = {
+  find(shapeId: string): { box: TextBox; text: string } | null;
+  commit(shapeId: string, text: string): void;
+};
+let host: Host | null = null;
+
+export function provideShapeTextEditing(next: Host): void {
+  host = next;
+}
+
+export function isEditingText(): boolean {
+  return live !== null;
+}
+
+function layerNode(): HTMLElement | null {
+  return document.querySelector<HTMLElement>("[data-viewport] [data-text-layer]");
+}
+
+function hideOriginal(shapeId: string | null): void {
+  if (!shapeId) return;
+  document.querySelectorAll<HTMLElement>(`[data-text-shape="${CSS.escape(shapeId)}"]`).forEach((node) => {
+    node.style.visibility = "hidden";
+  });
+}
+
+function showOriginal(shapeId: string | null): void {
+  if (!shapeId) return;
+  document.querySelectorAll<HTMLElement>(`[data-text-shape="${CSS.escape(shapeId)}"]`).forEach((node) => {
+    node.style.visibility = "";
+  });
+}
+
+/**
+ * Critique 4, finding 10: at Fit the words he typed were 3 px tall. Under
+ * 11 px on screen the editor is shown magnified to 12 px, anchored at the box's
+ * top-left corner, the way draw.io and Bluebeam show text at a readable size
+ * while editing. The whole box scales, so its lines break exactly where the
+ * paper's will.
+ */
+const READABLE_PX = 11;
+const EDIT_PX = 12;
+
+function magnify(node: HTMLElement, field: HTMLTextAreaElement): void {
+  node.style.transform = "";
+  node.classList.remove("is-magnified");
+  const zoom = node.offsetWidth > 0 ? node.getBoundingClientRect().width / node.offsetWidth : 1;
+  const screenPx = Number.parseFloat(getComputedStyle(field).fontSize) * zoom;
+  if (!(screenPx > 0) || screenPx >= READABLE_PX) return;
+  node.style.transformOrigin = "0 0";
+  node.style.transform = `scale(${EDIT_PX / screenPx})`;
+  node.classList.add("is-magnified");
+}
+
+function fit(field: HTMLTextAreaElement): void {
+  field.style.height = "auto";
+  field.style.height = `${field.scrollHeight}px`;
+}
+
+function close(keep: boolean): void {
+  const s = live;
+  if (!s) return;
+  live = null;
+  document.removeEventListener("pointerdown", onOutside, true);
+  s.node.remove();
+  showOriginal(s.shapeId);
+  const text = s.field.value.replace(/\s+$/, "");
+  if (keep && text.trim() !== "" && text !== s.seed) {
+    s.onCommit(text);
+  } else {
+    s.onCancel();
+  }
+  document.querySelector<HTMLElement>("[data-desk]")?.focus({ preventScroll: true });
+}
+
+/** Commit whatever is open. Safe to call when nothing is. */
+export function commitTextEditor(): void {
+  close(true);
+}
+
+function onOutside(event: PointerEvent): void {
+  const target = event.target;
+  if (live && target instanceof Node && live.node.contains(target)) return;
+  close(true);
+}
+
+function onKey(event: KeyboardEvent): void {
+  // Every key belongs to the text: no tool letter, Space-pan or desk Ctrl+Z.
+  event.stopPropagation();
+  if (event.key === "Escape" || event.key === "Tab" || (event.key === "Enter" && (event.ctrlKey || event.metaKey))) {
+    event.preventDefault();
+    close(true);
+  }
+}
+
+export function openTextEditor(input: {
+  box: TextBox;
+  seed: string;
+  shapeId?: string | null;
+  label: string;
+  onCommit: (text: string) => void;
+  onCancel?: () => void;
+}): boolean {
+  commitTextEditor();
+  const layer = layerNode();
+  if (!layer) return false;
+  const node = document.createElement("div");
+  node.className = "shape-text is-editing";
+  node.dataset.textEditor = "";
+  const w = Math.max(input.box.widthIn, 0.6);
+  const h = Math.max(input.box.heightIn, 0.25);
+  node.style.cssText = `left:${input.box.xIn * PX_PER_IN}px;top:${input.box.yIn * PX_PER_IN}px;width:${w * PX_PER_IN}px;min-height:${h * PX_PER_IN}px`;
+  const field = document.createElement("textarea");
+  field.className = "shape-text-edit";
+  field.rows = 1;
+  field.spellcheck = true;
+  field.setAttribute("aria-label", input.label);
+  field.value = input.seed;
+  node.append(field);
+  layer.append(node);
+  field.addEventListener("keydown", onKey);
+  field.addEventListener("input", () => fit(field));
+  // Presses inside the editor stay there: the desk must not pick or pan.
+  node.addEventListener("pointerdown", (event) => event.stopPropagation());
+  live = { node, field, shapeId: input.shapeId ?? null, seed: input.seed, onCommit: input.onCommit, onCancel: input.onCancel ?? (() => {}) };
+  hideOriginal(live.shapeId);
+  fit(field);
+  magnify(node, field);
+  field.focus({ preventScroll: true });
+  field.setSelectionRange(field.value.length, field.value.length);
+  if (input.seed) field.select();
+  // Registered after the press that opened it has finished.
+  window.setTimeout(() => {
+    if (live?.node === node) document.addEventListener("pointerdown", onOutside, true);
+  }, 0);
+  return true;
+}
+
+/** Double-click, double-tap, Enter, F2, the menu's Edit text: all come here. */
+export function editShapeTextInPlace(shapeId: string): boolean {
+  const found = host?.find(shapeId);
+  if (!found || !host) return false;
+  const commit = host.commit;
+  return openTextEditor({
+    box: found.box,
+    seed: found.text,
+    shapeId,
+    label: "Edit the text",
+    onCommit: (text) => commit(shapeId, text),
+  });
+}
+
+/**
+ * A full repaint replaces the text layer. The editor is carried over to the new
+ * one with its text and caret, so a toast or a save never throws the typing away.
+ */
+export function reattachTextEditor(): void {
+  const s = live;
+  if (!s || s.node.isConnected) return;
+  const layer = layerNode();
+  if (!layer) {
+    close(true);
+    return;
+  }
+  const start = s.field.selectionStart;
+  const end = s.field.selectionEnd;
+  layer.append(s.node);
+  magnify(s.node, s.field);
+  hideOriginal(s.shapeId);
+  s.field.focus({ preventScroll: true });
+  s.field.setSelectionRange(start, end);
+}
