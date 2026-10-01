@@ -29,6 +29,8 @@ export interface WiringOut {
   segments: Segment[];
   deviceBoxes: { id: string; box: Box }[];
   junctionBox: Box | null;
+  /** Top of the junction box band, paper inches, whether or not a box is drawn. */
+  jbTop?: number;
   resistors: { part: string; x: number; y: number }[];
 }
 
@@ -71,7 +73,7 @@ export function wiringDiagram(spec: TypicalSpec): WiringOut {
   const homes = spec.cables.filter((c) => c.home);
   const homeLines = homes.map((c) => wrap(c.home!, TEXT.body, HOME_WRAP));
   const homeH = Math.max(0.3, ...homeLines.flat().map((s) => textWidth(s, TEXT.body) + 0.03));
-  const labelH = labelBoxHeight(homes.map((c) => c.label ?? "").filter(Boolean));
+  const labelH = spec.layout?.labelH !== undefined ? pt(spec.layout.labelH) : labelBoxHeight(homes.map((c) => c.label ?? "").filter(Boolean));
   const b = bands(spec, homeH, labelH);
   const colX = (c: CableSpec) => plan.columns.get(c.id)!;
   // Label boxes are white-filled and sit on top of their cable, as on SE-011.
@@ -83,22 +85,25 @@ export function wiringDiagram(spec: TypicalSpec): WiringOut {
     homeLines[i]!.forEach((s, k) =>
       pen.prims.push({ t: "text", x: x + SE.homeTextDx + k * SE.homeLine, y: b.cableTop - SE.homeTextGap, s, size: TEXT.body, rot: -90, tag: "home" }),
     );
-    if (c.label) labels.push(...labelBox(x, b.labelTop, c.label, labelH).prims);
-    pen.prims.push(...cableTick(x, b.tagTop, c.code));
+    if (c.label) labels.push(...labelBox(x, b.labelTop, c.label, labelH, spec.context.kind === "door" ? "bottom" : "middle").prims);
+    pen.prims.push(...cableTick(x, b.tagTop, c.code, c.topTickSide === "right" ? 1 : -1));
   });
   if (spec.labelLegend && homes.length) {
     // SE-011: next to the label box on a one-cable typical, further out on the door (28.35 pt).
-    const last = Math.min(...homes.map(colX)) - (homes.length > 1 ? SE.legendDx : SE.labelW / 2 + pt(3.72));
     const n = spec.labelLegend.length;
     const bottom = b.labelTop + labelH;
+    // SE-011 B4 sets it right of the last home run, in Calibri italic; A1 and the rest on the left in Arial italic.
+    const right = spec.layout?.legendRight;
+    const leftGap = spec.layout?.legendLeft !== undefined ? pt(spec.layout.legendLeft) : homes.length > 1 ? SE.legendDx : SE.labelW / 2 + pt(3.72);
+    const first = right !== undefined ? Math.max(...homes.map(colX)) + pt(right) : Math.min(...homes.map(colX)) - leftGap - (n - 1) * SE.legendLine;
     spec.labelLegend.forEach((s, i) =>
-      pen.prims.push({ t: "text", x: last - (n - 1 - i) * SE.legendLine, y: bottom, s, size: TEXT.body, rot: -90, italic: true, font: "arial", tag: "legend" }),
+      pen.prims.push({ t: "text", x: first + i * SE.legendLine, y: bottom, s, size: TEXT.body, rot: -90, italic: true, font: spec.layout?.legendFont ?? (right !== undefined ? "calibri" : "arial"), tag: "legend" }),
     );
   }
 
   const jbBox = drawJunctionBox(spec, plan, b, pen);
   for (const d of plan.inside) drawInside(pen, d, b);
-  for (const s of plan.strips) drawStrip(pen, s, b);
+  for (const s of plan.strips) drawStrip(pen, s, b, spec.layout?.stripNameGap);
 
   drawConductors(spec, plan, b, pen);
   for (const c of spec.cables) if (c.plugTo) drawPlugged(plan, b, pen, c);
@@ -110,10 +115,10 @@ export function wiringDiagram(spec: TypicalSpec): WiringOut {
     pen.prims.push(...drawDevice(d, b.devTop));
     const h = deviceBoxHeight(d);
     deviceBoxes.push({ id: d.part.id, box: { ...d.box, y: b.devTop, h } });
-    bottom = Math.max(bottom, b.devTop + h + SE.nameGap + 3 * SE.nameLine);
+    bottom = Math.max(bottom, b.devTop + h + SE.nameGap + 3 * SE.nameLine, d.part.dipSwitch ? b.devTop + h + pt(32) : 0);
   }
   const width = Math.max(plan.width, ...(jbBox ? [jbBox.x + jbBox.w + 0.1] : []));
-  return { prims: pen.prims, width, height: bottom, segments: pen.segments, deviceBoxes, junctionBox: jbBox, resistors: pen.resistors };
+  return { prims: pen.prims, width, height: bottom, segments: pen.segments, deviceBoxes, junctionBox: jbBox, jbTop: b.jbTop, resistors: pen.resistors };
 }
 
 export function weightOf(c: CableSpec): number {
@@ -138,10 +143,11 @@ function bands(spec: TypicalSpec, homeH: number, labelH: number): Bands {
 /** Dashed junction box: 180 pt tall, 11.25 pt beyond the outermost device or strip, at least 225 pt wide. */
 function drawJunctionBox(spec: TypicalSpec, plan: WiringPlan, b: Bands, pen: Pen): Box | null {
   const jb = spec.parts.find((p) => p.role === "enclosure");
-  if (!jb) return null;
+  if (!jb || spec.layout?.noWiringBox) return null;
   const slots = [...plan.devices, ...plan.strips, ...plan.inside];
-  const x0 = Math.min(...slots.map((d) => d.box.x), ...plan.columns.values()) - SE.jbPad;
-  const x1 = Math.max(...slots.map((d) => d.box.x + d.box.w), ...plan.columns.values()) + SE.jbPad;
+  const [padL, padR] = spec.layout?.jbPad?.map(pt) ?? [SE.jbPad, SE.jbPad];
+  const x0 = Math.min(...slots.map((d) => d.box.x), ...plan.columns.values()) - padL!;
+  const x1 = Math.max(...slots.map((d) => d.box.x + d.box.w), ...plan.columns.values()) + padR!;
   const w = Math.max(x1 - x0, pt(225));
   const box = { x: (x0 + x1) / 2 - w / 2, y: b.jbTop, w, h: SE.jbH };
   pen.prims.push(dashedBox(box.x, box.y, box.w, box.h));
@@ -161,13 +167,13 @@ function drawInside(pen: Pen, d: DeviceSlot, b: Bands) {
 }
 
 /** Hinge strip: SE-011's 0.72 pt box, each pin a dot-wire-dot, name sideways on the left. */
-function drawStrip(pen: Pen, s: DeviceSlot, b: Bands) {
+function drawStrip(pen: Pen, s: DeviceSlot, b: Bands, gap = 5.48) {
   const { box } = s;
   const y = b.stripTop + SE.stripRectTop;
   pen.prims.push({ t: "rect", x: box.x, y, w: box.w, h: box.h, sw: SE.stripW, tag: `device:${s.part.id}` });
   for (const x of s.pins.values()) pen.prims.push(...placeSymbol("stripPin", x, b.stripTop, { tag: `strip:${s.part.id}` }));
   const words = stripNameLines(s.part);
-  const lastX = box.x - pt(5.48);
+  const lastX = box.x - pt(gap);
   words.forEach((w, i) =>
     pen.prims.push({ t: "text", x: lastX - (words.length - 1 - i) * SE.homeLine, y: y + box.h / 2, s: w, size: TEXT.body, rot: -90, anchor: "middle" }),
   );

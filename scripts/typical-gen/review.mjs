@@ -53,6 +53,7 @@ const jobs = {
   a1: gen.DOOR_A1,
   "a1-42x96": gen.withDoorSize(gen.DOOR_A1, 42, 96, 120),
   a1w: gen.withWiegandReader(gen.DOOR_A1),
+  "a1-osdp": gen.DOOR_A1_OSDP,
   n1: gen.CAMERA_N1,
   a5: gen.DOOR_STRIKE,
   b4: gen.DOOR_MAGLOCK,

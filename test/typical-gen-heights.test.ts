@@ -26,15 +26,15 @@ function withParts(parts: PartSpec[], overrides?: TypicalSpec["overrides"]): Typ
 describe("typical heights", () => {
   it("measures each reference the way the mount says", () => {
     expect(mountToAff({ heightIn: 42, ref: "floor" }, ctx)).toBe(42);
-    expect(mountToAff({ heightIn: 1, ref: "frameTop" }, ctx)).toBe(85);
-    expect(mountToAff({ heightIn: -9, ref: "ceiling" }, ctx)).toBe(117);
+    expect(mountToAff({ heightIn: 1, ref: "frameTop" }, ctx)).toBe(97);
+    expect(mountToAff({ heightIn: -9, ref: "ceiling" }, ctx)).toBe(129);
     expect(mountToAff({ heightIn: 1, ref: "frameTop" }, { kind: "ceiling", ceilingIn: 108, plenumIn: 20, tileIn: 1, spanIn: 60, caption: "" })).toBeNull();
   });
 
   it("keeps Schneider's A1 as drawn: reader at 42 in, nothing moved", () => {
     const r = resolveHeights(DOOR_A1);
     expect(r.aff.CR).toBe(42);
-    expect(r.aff.DC).toBe(85);
+    expect(r.aff.DC).toBe(97);
     expect(r.moves).toEqual([]);
     expect(r.conflicts).toEqual([]);
   });

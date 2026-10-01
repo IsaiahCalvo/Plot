@@ -1,8 +1,9 @@
 import { TEXT, WEIGHT, pt, type Box, type Prim } from "./geometry.ts";
+import { placeSymbol } from "./symbols/index.ts";
 import { BUBBLE_R, JB_HALF, elevScale, bubble, doorView, drawCeiling, drawDoor, edges, hiddenBox, leafBox, leafOf, partX, px, py, type DoorView } from "./door-view.ts";
 import { fedThrough, isWired, keyNumbers } from "./parts.ts";
 import { conduitCallout, heightDimension, homeRun, viewCaption } from "./annotate.ts";
-import { crashBar } from "./door-openings.ts";
+import { crashBar, drawTrim } from "./door-openings.ts";
 import type { DoorContext, PartSpec, TypicalSpec } from "./types.ts";
 
 /**
@@ -44,16 +45,24 @@ export function doorElevations(spec: TypicalSpec, ctx: DoorContext, aff: Record<
     x = px(v, v.totalIn) + GAP;
     right = px(v, v.totalIn);
   }
-  const lock = spec.parts.find((p) => p.slot === "latchEdge");
+  const lock = spec.parts.find((p) => p.slot === "latchEdge") ?? spec.parts.find((p) => p.kind === "maglock" || p.kind === "lock");
   for (const v of views) {
-    prims.push(...drawCeiling(v));
-    prims.push(...drawDoor(v, v.face === "entry", lock ? aff[lock.id] : 40));
+    if (!ctx.noCeiling) prims.push(...drawCeiling(v));
+    const trim = v.face === "entry" ? ctx.trim?.entry ?? "lever" : ctx.trim?.exit ?? "none";
+    prims.push(...drawDoor(v, trim === "lever", lock ? aff[lock.id] : 42));
+    prims.push(...drawTrim(v, trim, lock ? aff[lock.id]! : 42));
     prims.push(...drawViewParts(spec, v, aff, keys));
     prims.push(...viewCaption(v));
   }
   const cy = py(views[0]!, ctx.ceilingIn);
   // SE-011: Calibri italic, ending 1.97 pt before the ceiling line, baseline 1.51 pt under it.
-  prims.push({ t: "text", x: views[0]!.x0 - pt(1.97), y: cy + pt(1.51), s: "Ceiling", size: TEXT.body, italic: true, anchor: "end", tag: "ceilingLabel" });
+  if (!ctx.noCeiling) prims.push({ t: "text", x: views[0]!.x0 - pt(1.97), y: cy + pt(1.51), s: "Ceiling", size: TEXT.body, italic: true, anchor: "end", tag: "ceilingLabel" });
+  // SE-011 B4 labels the floor the same way, 1.5 pt clear of the leftmost line on the floor (a dimension's extension).
+  if (ctx.floorLabel) {
+    const onFloor = prims.flatMap((p) => (p.t === "line" && Math.abs(p.y1 - floorY) < 1e-6 && Math.abs(p.y2 - floorY) < 1e-6 ? [p.x1, p.x2] : []));
+    const x = Math.min(views[0]!.x0, ...onFloor) - pt(1.5);
+    prims.push({ t: "text", x, y: floorY + pt(1.51), s: "Floor", size: TEXT.body, italic: true, anchor: "end", tag: "floorLabel" });
+  }
   return { prims, width: right + 0.9, height: floorY + 0.3, floorY, ceilingY: cy, viewsRight: right, leaves: views.map(leafBox) };
 }
 
@@ -65,7 +74,7 @@ function drawViewParts(spec: TypicalSpec, v: DoorView, aff: Record<string, numbe
   const out: Prim[] = [];
   const jb = spec.parts.find((p) => p.role === "enclosure");
   const shown = spec.parts.filter((p) => onView(p, v) && p.role !== "enclosure");
-  const wired = shown.filter((p) => isWired(spec, p.id) && !fedThrough(spec, p.id));
+  const wired = shown.filter((p) => p.elevation?.conduit ?? (isWired(spec, p.id) && !fedThrough(spec, p.id)));
   // SE-011: the junction box sits over the middle of the door, a 9 pt square.
   const jbX = px(v, v.totalIn / 2);
   const jbY = jb ? py(v, aff[jb.id]!) : 0;
@@ -73,7 +82,7 @@ function drawViewParts(spec: TypicalSpec, v: DoorView, aff: Record<string, numbe
     if (onView(jb, v)) {
       out.push({ t: "rect", x: jbX - JB_HALF, y: jbY - JB_HALF, w: 2 * JB_HALF, h: 2 * JB_HALF, sw: WEIGHT.thin, tag: "jbElevation" });
       out.push(...bubble(jbX, jbY, keys.get(jb.id) ?? 0));
-      out.push(...homeRun(spec, jbX, jbY - JB_HALF, px(v, v.totalIn)));
+      out.push(...homeRun(spec, jbX, jbY - JB_HALF, px(v, v.totalIn), v.ctx.homeRunFrom === "side"));
     } else if (wired.length) {
       out.push(...hiddenBox(jbX, jbY));
     }
@@ -88,11 +97,28 @@ function drawViewParts(spec: TypicalSpec, v: DoorView, aff: Record<string, numbe
     const route = conduitRoute(v, p, aff[p.id]!, jbX, jbY, k);
     out.push({ t: "poly", pts: route, w: WEIGHT.box, tag: "conduit" });
     const drop = route.findIndex(([vx], j) => j > 0 && Math.abs(vx - route[j - 1]![0]) < 1e-9);
-    if (drop > 0) taps.push([route[drop]![0], 0]);
+    if (drop > 0 && p.elevation?.tap !== false) taps.push([route[drop]![0], 0]);
   }
   out.push(...conduitCallout(v, taps));
+  // Galaxy D2: the floor contact's armored cable runs on from a low box, down and across to the contact, with its own callout.
+  for (const p of shown) {
+    const src = p.elevation?.from && shown.find((q) => q.id === p.elevation!.from);
+    if (!src) continue;
+    const sx = px(v, partX(v, src));
+    const sy = py(v, aff[src.id]!) + BUBBLE_R;
+    const x = px(v, partX(v, p));
+    const y = py(v, aff[p.id]!);
+    out.push({ t: "poly", pts: [[sx, sy], [sx, y], [x + (sx > x ? BUBBLE_R : -BUBBLE_R), y]], w: WEIGHT.box, tag: "conduit" });
+    if (p.elevation?.callout) {
+      const ty = (sy + y) / 2;
+      out.push(...placeSymbol("conduitTap", sx, ty, { tag: "conduitTap" }));
+      out.push({ t: "line", x1: sx + pt(9), y1: ty - pt(3.6), x2: sx + pt(0.84), y2: ty - pt(0.34), w: WEIGHT.thin });
+      out.push({ t: "line", x1: sx + pt(9), y1: ty - pt(3.6), x2: sx + pt(13.5), y2: ty - pt(3.6), w: WEIGHT.thin });
+      out.push({ t: "text", x: sx + pt(15.6), y: ty - pt(2.3), s: p.elevation.callout, size: TEXT.body, font: v.ctx.calloutFont ?? "arial", tag: "conduitCallout" });
+    }
+  }
   // Exit devices show their push bar across the leaf on the side people push.
-  for (const p of shown) if (p.kind === "exitDevice" && v.face === "exit") out.push(crashBar(v, leafOf(v, p), aff[p.id]!));
+  for (const p of shown) if (p.kind === "exitDevice" && v.face === "exit" && p.elevation?.bar !== false) out.push(crashBar(v, leafOf(v, p), aff[p.id]!));
   for (const p of shown) {
     const x = px(v, partX(v, p));
     const y = py(v, aff[p.id]!);
@@ -105,6 +131,7 @@ function drawViewParts(spec: TypicalSpec, v: DoorView, aff: Record<string, numbe
       out.push({ t: "line", x1: fx + s * BUBBLE_R, y1: py(v, aff[from.id]!), x2: x - s * BUBBLE_R, y2: y, w: WEIGHT.box, tag: "inDoor" });
     }
     if (keys.has(p.id)) out.push(...bubble(x, y, keys.get(p.id)!));
+    else if (p.keyAs && keys.has(p.keyAs)) out.push(...bubble(x, y, keys.get(p.keyAs)!));
     if (p.dimension) out.push(...heightDimension(v, x, y, aff[p.id]!));
   }
   return out;
@@ -122,7 +149,7 @@ export function conduitRoute(v: DoorView, p: PartSpec, affIn: number, jbX: numbe
   const y = py(v, affIn);
   const r = BUBBLE_R;
   const side = x < jbX ? -1 : 1;
-  const lane = jbY + (side > 0 ? pt(2.25) : 0) + k * pt(2.25);
+  const lane = p.elevation?.lane !== undefined ? jbY - JB_HALF + pt(p.elevation.lane) : jbY + (side > 0 ? pt(2.25) : 0) + k * pt(2.25);
   if (Math.abs(x - jbX) < JB_HALF) return [[x, jbY + JB_HALF], [x, y - r]];
   if (p.slot === "hingeJamb" || p.slot === "latchJamb" || p.slot === "latchEdge" || p.slot === "floor") {
     const { hinge, latch, latchSign } = edges(v, leafOf(v, p));
@@ -134,5 +161,7 @@ export function conduitRoute(v: DoorView, p: PartSpec, affIn: number, jbX: numbe
     const s2 = laneX < jbX ? -1 : 1;
     return [[jbX + s2 * JB_HALF, lane], [laneX, lane], [laneX, y], [end, y]];
   }
+  // SE-011 B4: the run to the integrated door contact comes down beside its bubble, to the bubble's centre height.
+  if (p.elevation?.conduitTo === "side") return [[jbX + side * JB_HALF, lane], [x - side * pt(3.8), lane], [x - side * pt(3.8), y]];
   return [[jbX + side * JB_HALF, lane], [x, lane], [x, y - r]];
 }
