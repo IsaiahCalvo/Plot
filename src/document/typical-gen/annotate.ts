@@ -75,11 +75,15 @@ export function homeRun(spec: TypicalSpec, jbX: number, jbTop: number, xEnd: num
   ];
 }
 
-/** "Entry (unsecured side)" under the view, wrapped at 40 pt, first baseline 6.53 pt under the floor. */
+/**
+ * "Entry (Unsecured Side)" under the view, first baseline 6.53 pt under the
+ * floor (SE-011). Isaiah's change: one line each, never "side)" on its own
+ * line as SE-011 wraps it; the caption only wraps if it is wider than the view.
+ */
 export function viewCaption(v: DoorView): Prim[] {
-  const text = v.face === "entry" ? "Entry (unsecured side)" : "Exit (secured side)";
+  const text = v.face === "entry" ? "Entry (Unsecured Side)" : "Exit (Secured Side)";
   const cx = px(v, v.totalIn / 2);
-  const lines = wrap(text, TEXT.body, pt(40));
+  const lines = wrap(text, TEXT.body, v.totalIn * v.scale);
   return lines.map((s, i) => ({ t: "text", x: cx, y: v.floorY + pt(6.53) + i * LINE, s, size: TEXT.body, anchor: "middle", tag: "caption" }) as Prim);
 }
 

@@ -9,7 +9,8 @@ export { ADA, adaProblem, mountToAff, resolveHeights, type Conflict, type Height
 export { generateTypical, type TypicalOut, type TypicalReport } from "./detail.ts";
 export { wiringDiagram, type Segment, type WiringOut } from "./wiring.ts";
 export { findCrossings, segmentEntersBox, segmentsCross } from "./check.ts";
+export { findCollisions, textBox, type Collision } from "./collisions.ts";
 export { drawingToSvg } from "./svg.ts";
-export { CARD_READER, CARD_READER_OSDP, CARD_READER_WIEGAND, DOOR_A1 } from "./presets/door-a1.ts";
+export { CARD_READER, CARD_READER_OSDP, CARD_READER_WIEGAND, DOOR_A1, L1_WIEGAND, withDoorSize, withWiegandReader } from "./presets/door-a1.ts";
 export { DOOR_STRIKE } from "./presets/door-strike.ts";
 export { CAMERA_N1 } from "./presets/camera-n1.ts";

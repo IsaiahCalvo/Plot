@@ -9,12 +9,11 @@ writes them relative to an origin in paper inches to
 src/document/typical-gen/symbols/schneider-symbols.ts. Anchors are points the
 generator hooks onto (wire ends, text positions), also in inches.
 
-The two camera symbols carry Axis's product pictures exactly as Schneider
-placed them on SEC-O01 (raster in the PDF, so they stay raster). These
-typicals are EDC's internal installer drawings; Isaiah approved using the
-manufacturer art the same way Schneider does.
+SEC-O01's camera pictures are low-res rasters of Axis's drawings on a white
+background; they are NOT lifted. The camera symbols here keep only
+Schneider's own vector lines (the recessed dome outline); the Axis art comes
+as vectors from Axis's public dimension drawings (extract-axis.py).
 """
-import base64
 import json
 import sys
 from pathlib import Path
@@ -43,8 +42,8 @@ SYMBOLS = {
     "lever": (81, (116.8, 128.6, 122.9, 132.4), (118.69, 130.5), {}, (), "Entry-side lever"),
     "outletSection": (95, (224.2, 120.7, 233.4, 125.1), (228.8, 122.89), {}, (), "Telecom outlet in section"),
     "calloutArrow": (95, (228.7, 115.5, 232.6, 121.0), (228.8, 120.92), {}, (), "Filled callout arrowhead, tip at origin"),
-    "cameraRecessed": (95, (168.0, 108.8, 221.2, 149.3), (194.62, 130.02), {"keyCamera": (194.62, 144.65), "keyKit": (194.62, 130.02), "cord": (200.25, 125.52), "rodTop": (194.62, 111.5)}, (0.5,), "Axis dome in its recessed mount kit: Axis's picture as Schneider placed it, plus the dome outline"),
-    "cameraSurface": (95, (408.3, 87.9, 451.2, 118.3), (429.75, 88.07), {"keyCamera": (429.75, 110.57)}, (0.5,), "Axis dome, surface mount: Axis's picture as Schneider placed it"),
+    "cameraRecessed": (95, (168.0, 108.8, 221.2, 149.3), (194.62, 130.02), {"keyCamera": (194.62, 144.65), "keyKit": (194.62, 130.02), "cord": (200.25, 125.52), "rodTop": (194.62, 111.5)}, (0.5,), "Dome outline below the recessed mount (Schneider's vector lines; the mount art is Axis's, see axis-symbols.ts)"),
+    "cameraSurface": (95, (408.3, 87.9, 451.2, 118.3), (429.75, 88.07), {"keyCamera": (429.75, 110.57)}, (0.5,), "Surface camera anchors (the camera art is Axis's, see axis-symbols.ts)"),
     "cordRecessed": (95, (199.0, 110.0, 296.0, 132.0), (194.62, 130.02), {"patchTap": (212.06, 112.15), "cableTap": (249.03, 119.72), "outletTip": (228.8, 120.92)}, (), "Patch cord up out of the camera, telecom outlet, CAT6 cable on (recessed view)"),
     "cordSurface": (95, (423.0, 79.4, 517.0, 89.0), (430.87, 79.55), {"patchTap": (424.67, 83.52), "cableTap": (462.26, 82.21), "outletTip": (442.97, 84.7), "boxTip": (415.12, 83.25)}, (), "Patch cord in the surface box, outlet, cable along the slab (surface view)"),
     "surfaceBox": (95, (415.0, 79.4, 446.8, 88.2), (430.87, 79.55), {"outlet": (438.6, 82.73), "cordIn": (425.25, 88.07), "cableOut": (446.62, 81.8)}, (), "Surface junction box under the slab"),
@@ -101,12 +100,6 @@ def extract(doc, page, clip, origin, skip, art=False):
         if d.get("dashes") and d["dashes"] not in ("[] 0", "[]0"):
             prim["dash"] = [float(v) for v in d["dashes"].split("]")[0].strip("[ ").split()]
         prims.append(prim)
-    for img in p.get_images(full=True):
-        for r in p.get_image_rects(img[0]):
-            if clip.contains(r):
-                data = doc.extract_image(img[0])
-                href = f"data:image/{data['ext']};base64," + base64.b64encode(data["image"]).decode()
-                prims.insert(0, {"t": "image", "x": round((r.x0 - ox) / 72, 5), "y": round((r.y0 - oy) / 72, 5), "w": round(r.width / 72, 5), "h": round(r.height / 72, 5), "href": href})
     return prims
 
 
@@ -115,7 +108,7 @@ def main() -> None:
     out = {}
     for sid, (page, clip, origin, anchors, skip, note) in SYMBOLS.items():
         prims = extract(doc, page, clip, origin, skip, art=sid in ("cameraRecessed", "cameraSurface", "surfaceBox", "cordRecessed", "cordSurface"))
-        if not prims:
+        if not prims and sid != "cameraSurface":  # anchors only; the art is Axis's
             raise SystemExit(f"{sid}: nothing inside the clip")
         out[sid] = {
             "source": f"SE-011 page {page}: {note}",

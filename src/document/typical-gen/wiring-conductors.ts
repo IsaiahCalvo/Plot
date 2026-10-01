@@ -11,7 +11,7 @@ import type { CableSpec, Conductor, TermRef, TypicalSpec } from "./types.ts";
  * tag, then fan to the device pins with splices to pigtails.
  */
 
-const ABBR: Record<string, string> = { Red: "Rd", Black: "Bk", White: "Wt", Green: "Gn", Brown: "Br", Blue: "Bl", Orange: "Or", Yellow: "Yl" };
+const ABBR: Record<string, string> = { Red: "Rd", Black: "Bk", White: "W", Green: "Gn", Brown: "Br", Blue: "Bl", Orange: "Or", Yellow: "Yl" };
 
 type PinX = (t: TermRef) => number | undefined;
 

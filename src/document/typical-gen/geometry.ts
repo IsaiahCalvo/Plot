@@ -57,8 +57,7 @@ export type Prim =
       font?: Face;
       tag?: string;
     }
-  | { t: "path"; segs: PathSeg[]; w: number; fill?: string; dash?: number[]; tag?: string }
-  | { t: "image"; x: number; y: number; w: number; h: number; href: string; tag?: string };
+  | { t: "path"; segs: PathSeg[]; w: number; fill?: string; dash?: number[]; tag?: string };
 
 export interface Drawing {
   width: number;
@@ -134,7 +133,6 @@ export function shift(prims: Prim[], dx: number, dy: number): Prim[] {
         return { ...p, pts: p.pts.map(([x, y]) => [x + dx, y + dy] as [number, number]) };
       case "rect":
       case "text":
-      case "image":
         return { ...p, x: p.x + dx, y: p.y + dy };
       case "path":
         return { ...p, segs: p.segs.map((sg) => moveSeg(sg, dx, dy)) };
@@ -173,7 +171,6 @@ export function bounds(prims: Prim[]): Box {
     else if (p.t === "circle") { add(p.cx - p.r, p.cy - p.r); add(p.cx + p.r, p.cy + p.r); }
     else if (p.t === "ellipse") { add(p.cx - p.rx, p.cy - p.ry); add(p.cx + p.rx, p.cy + p.ry); }
     else if (p.t === "text") add(p.x, p.y);
-    else if (p.t === "image") { add(p.x, p.y); add(p.x + p.w, p.y + p.h); }
     else if (p.t === "path") for (const sg of p.segs) for (let i = 1; i + 1 < sg.length; i += 2) add(sg[i] as number, sg[i + 1] as number);
   }
   return x0 === Infinity ? { x: 0, y: 0, w: 0, h: 0 } : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };

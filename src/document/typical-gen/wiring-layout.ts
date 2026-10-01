@@ -197,10 +197,20 @@ export function planWiring(spec: TypicalSpec, left = 0.35): WiringPlan {
   for (const p of insideParts) {
     const feed = spec.cables.find((c) => c.plugTo === p.id);
     const cx = (feed && columns.get(feed.id)) ?? left + 0.5;
-    const w = pt(55.5);
-    inside.push({ part: p, terminals: p.terminals, box: { x: cx - w / 2, y: 0, w, h: pt(68.25) }, pins: new Map() });
+    const w = pt(58.5); // SE-011 SEC-O01: outlet box 58.5 x 72 pt (299.25-357.75, 414-486)
+    inside.push({ part: p, terminals: p.terminals, box: { x: cx - w / 2, y: 0, w, h: pt(72) }, pins: new Map() });
   }
   const { strips, stripPins } = planStrips(spec, columns, pinX);
+  // Cables into a strip ahead of the last one: column 2.25 pt left of their first pin (SE-011's L4).
+  for (const s of strips) {
+    const through = spec.cables.filter((c) => c.via?.includes(s.part.id)).sort((a, b) => columns.get(a.id)! - columns.get(b.id)!);
+    const assign = stripPins.get(s.part.id)!;
+    for (const c of through.slice(0, -1)) {
+      const first = conductorOrder(c, pinX).find((i) => c.conductors[i]!.to.length);
+      const pin = first === undefined ? undefined : s.pins.get(assign.get(`${c.id}#${first}`)!);
+      if (pin !== undefined) columns.set(c.id, pin - SE.stripLead);
+    }
+  }
   const all = [...devices, ...strips, ...inside].map((d) => d.box.x + d.box.w);
   const width = Math.max(...all, ...columns.values()) + 0.3;
   return { devices, strips, inside, columns, stripPins, width };

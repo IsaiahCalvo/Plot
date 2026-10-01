@@ -11,6 +11,9 @@ import { terminalLabel, terminalTextDepth, type DeviceSlot } from "./wiring-layo
  * the note ("When the door is open") outside the box on its left.
  */
 
+/** How far a device name may run past each side of its box before it wraps. */
+const NAME_OVERHANG = pt(1.5);
+
 export function deviceBoxHeight(slot: DeviceSlot): number {
   const depth = terminalTextDepth(slot.terminals);
   return depth > SE.deviceH + pt(1) ? depth + pt(1) : SE.deviceH;
@@ -56,7 +59,10 @@ export function drawDevice(slot: DeviceSlot, top: number): Prim[] {
     // SE-011: the note sits just outside the box, on its left, reading upward.
     out.push({ t: "text", x: box.x - SE.noteDx, y: top + h - SE.noteDy, s: part.boxNote, size: TEXT.body, rot: -90, anchor: "start", tag: "boxNote" });
   }
-  const words = wrap(part.label, TEXT.name, box.w + 1e-6);
+  // A name may run 1.5 pt past each side of its box before it wraps: "Card Reader"
+  // stays on one line under the narrow four-terminal reader, while "Door / Contact"
+  // still wraps under its 27 pt box exactly as SE-011 does.
+  const words = wrap(part.label, TEXT.name, box.w + 2 * NAME_OVERHANG + 1e-6);
   if (part.byOthers) words.push("(by others)");
   words.forEach((s, i) =>
     out.push({ t: "text", x: box.x + box.w / 2, y: top + h + SE.nameGap + i * SE.nameLine, s, size: TEXT.name, anchor: "middle", tag: "deviceName" }),

@@ -7,17 +7,12 @@ import {
   drawingToSvg,
   generateTypical,
   wiringDiagram,
+  withWiegandReader,
   type Prim,
-  type TypicalSpec,
 } from "../src/document/typical-gen/index.ts";
 import { planWiring } from "../src/document/typical-gen/wiring-layout.ts";
 
 /** Checks against Isaiah's SE-011 review list (docs/ui/build-v3/typical-gen/COMPARE.md). */
-
-const withReader = (reader: typeof CARD_READER_OSDP): TypicalSpec => ({
-  ...DOOR_A1,
-  parts: DOOR_A1.parts.map((p) => (p.id === "CR" ? reader : p)),
-});
 
 function pathBox(p: Extract<Prim, { t: "path" }>) {
   const xs: number[] = [];
@@ -27,21 +22,23 @@ function pathBox(p: Extract<Prim, { t: "path" }>) {
 }
 
 describe("card reader terminals", () => {
-  it("the OSDP reader has four terminals: +12V, GND, A/485+, B/485-", () => {
-    expect(CARD_READER_OSDP.terminals).toHaveLength(4);
-    expect(CARD_READER_OSDP.terminals.map((t) => t.text).sort()).toEqual(["+12V", "A/485+", "B/485-", "GND"]);
+  it("the OSDP reader reads RS-485 A, RS-485 B, +12 VDC, GND (component primer)", () => {
+    expect(CARD_READER_OSDP.terminals.map((t) => t.text)).toEqual(["RS-485 A", "RS-485 B", "+12 VDC", "GND"]);
     const cr = planWiring(DOOR_A1).devices.find((d) => d.part.id === "CR")!;
     expect(cr.terminals).toHaveLength(4);
     const names = wiringDiagram(DOOR_A1).prims.filter((p) => p.t === "text" && p.tag === "terminalName");
-    expect(names).toHaveLength(4);
+    expect(names.map((p) => (p.t === "text" ? p.s : ""))).toEqual(["RS-485 A", "RS-485 B", "+12 VDC", "GND"]);
   });
 
   it("leaves unused screw terminals off, unless the part asks for all of them", () => {
-    const trimmed = { ...CARD_READER_WIEGAND, showAllTerminals: false };
-    const cr = planWiring(withReader(trimmed)).devices.find((d) => d.part.id === "CR")!;
-    expect(cr.terminals.map((t) => t.name)).toEqual(["RS-485:A", "RS-485:B", "Power +", "Power -"]);
-    const full = planWiring(withReader(CARD_READER_WIEGAND)).devices.find((d) => d.part.id === "CR")!;
-    expect(full.terminals).toHaveLength(10);
+    const trimmed = withWiegandReader(DOOR_A1);
+    trimmed.parts = trimmed.parts.map((p) => (p.id === "CR" ? { ...CARD_READER_WIEGAND, showAllTerminals: false } : p));
+    const cr = planWiring(trimmed).devices.find((d) => d.part.id === "CR")!;
+    expect(cr.terminals.map((t) => t.name)).toEqual(["+VDC", "Ground (RTN)", "Data 1", "Data 0", "LED (GRN)", "LED (RED)"]);
+    const full = planWiring(withWiegandReader(DOOR_A1)).devices.find((d) => d.part.id === "CR")!;
+    expect(full.terminals.map((t) => `${t.name}: ${t.pin}`)).toEqual([
+      "+VDC: 1", "Ground (RTN): 2", "Data 1: 3", "Data 0: 4", "LED (GRN): 5", "Beeper: 6", "Hold: 7", "LED (RED): 8", "Tamper 2: 9", "Tamper 1: 10",
+    ]);
   });
 
   it("keeps unused pigtails (the spare white contact lead)", () => {
@@ -107,7 +104,10 @@ describe("drawing details", () => {
     expect(p.some((q) => q.tag === "view:recessed")).toBe(true);
     expect(p.some((q) => q.tag === "view:surface")).toBe(true);
     expect(p.filter((q) => q.tag === "slab")).toHaveLength(2);
-    expect(p.filter((q) => q.t === "image" && q.tag === "cameraArt")).toHaveLength(2);
+    // Axis's vector art: the TP3202 mount in the recessed view, the P3265-LV in the surface view.
+    const art = p.filter((q) => q.tag === "cameraArt");
+    expect(art.length).toBeGreaterThan(2);
+    expect(art.every((q) => q.t === "path" && (q.fill === undefined || q.fill === "none"))).toBe(true);
     expect(p.filter((q) => q.tag === "surfaceBox").length).toBeGreaterThan(0);
   });
 

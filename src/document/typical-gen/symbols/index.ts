@@ -1,14 +1,16 @@
 import type { PathSeg, Prim } from "../geometry.ts";
 import { SCHNEIDER_SYMBOLS } from "./schneider-symbols.ts";
+import { AXIS_SYMBOLS } from "./axis-symbols.ts";
 import type { SymbolAsset } from "./types.ts";
 
 /**
- * Schneider's symbols as data. Each asset was lifted from the SE-011 vector
- * PDF by scripts/typical-gen/extract-symbols.py; the generator places them
- * instead of drawing its own guesses.
+ * Symbols as data: Schneider's line work lifted from the SE-011 vector PDF
+ * (scripts/typical-gen/extract-symbols.py) and Axis's camera and mount art
+ * lifted from Axis's vector dimension drawings (extract-axis.py). The
+ * generator places them instead of drawing its own guesses.
  */
 
-export type SymbolId = keyof typeof SCHNEIDER_SYMBOLS & string;
+const ALL: Record<string, SymbolAsset> = { ...SCHNEIDER_SYMBOLS, ...AXIS_SYMBOLS };
 
 export interface Placement {
   /** Mirror left-right about the origin. */
@@ -21,8 +23,8 @@ export interface Placement {
 }
 
 export function symbolAsset(id: string): SymbolAsset {
-  const s = SCHNEIDER_SYMBOLS[id];
-  if (!s) throw new Error(`No Schneider symbol "${id}"`);
+  const s = ALL[id];
+  if (!s) throw new Error(`No symbol "${id}"`);
   return s;
 }
 
@@ -48,12 +50,7 @@ export function anchorAt(id: string, name: string, x: number, y: number, o: Plac
 export function placeSymbol(id: string, x: number, y: number, o: Placement = {}): Prim[] {
   const m = mapper(x, y, o);
   const tag = o.tag ?? `symbol:${id}`;
-  const simple = !o.rotate && !o.flipX && (o.scaleX ?? 1) === 1;
   return symbolAsset(id).prims.map((p): Prim => {
-    if (p.t === "image") {
-      if (!simple) throw new Error(`Symbol "${id}": pictures place without transforms`);
-      return { t: "image", x: x + p.x, y: y + p.y, w: p.w, h: p.h, href: p.href, tag };
-    }
     const segs = p.segs.map((sg): PathSeg => {
       if (sg[0] === "Z") return sg;
       if (sg[0] === "C") {

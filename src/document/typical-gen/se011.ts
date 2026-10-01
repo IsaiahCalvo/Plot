@@ -66,6 +66,12 @@ export const SE = {
   stripRectH: pt(22.5),
   stripSpan: pt(31.5),
   stripPad: pt(4.5),
+  /**
+   * A cable through the strip that is not the last one comes down 2.25 pt left
+   * of its first pin, so its conductors slant into the strip (SEC-L01: L4 at
+   * 249.75 pt, its pins at 252 and 258.75 pt). The last cable drops straight.
+   */
+  stripLead: pt(2.25),
   /** Short names under the strip, centred 11 pt below the lower dots. */
   abbrBelow: pt(11),
   /** Strip bottom to the regroup: straight 18 pt, converge 4.5 pt. */

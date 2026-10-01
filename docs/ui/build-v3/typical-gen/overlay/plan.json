@@ -73,7 +73,7 @@
   "png": "docs/ui/build-v3/typical-gen/a1.png",
   "ourAnchorPx": [
    97.49999999999999,
-   963.4230793650794
+   958.8888888888889
   ],
   "dpi": 200
  },
@@ -99,7 +99,7 @@
   "png": "docs/ui/build-v3/typical-gen/a1.png",
   "ourAnchorPx": [
    97.49999999999999,
-   963.4230793650794
+   958.8888888888889
   ],
   "dpi": 200
  },
@@ -125,7 +125,7 @@
   "png": "docs/ui/build-v3/typical-gen/a1.png",
   "ourAnchorPx": [
    493.13888888888886,
-   1525.9230793650793
+   1521.388888888889
   ],
   "dpi": 200
  },
@@ -151,7 +151,7 @@
   "png": "docs/ui/build-v3/typical-gen/a1.png",
   "ourAnchorPx": [
    170.61111111111106,
-   1863.4230793650793
+   1858.888888888889
   ],
   "dpi": 200
  },
@@ -177,7 +177,7 @@
   "png": "docs/ui/build-v3/typical-gen/a1.png",
   "ourAnchorPx": [
    305.02777777777777,
-   1863.4230793650793
+   1858.888888888889
   ],
   "dpi": 200
  },
@@ -203,7 +203,7 @@
   "png": "docs/ui/build-v3/typical-gen/a1.png",
   "ourAnchorPx": [
    468.13888888888886,
-   1863.4230793650793
+   1858.888888888889
   ],
   "dpi": 200
  },
@@ -229,7 +229,7 @@
   "png": "docs/ui/build-v3/typical-gen/a1.png",
   "ourAnchorPx": [
    97.49999999999999,
-   963.4230793650794
+   958.8888888888889
   ],
   "dpi": 200
  },
@@ -335,85 +335,7 @@
   "png": "docs/ui/build-v3/typical-gen/n1.png",
   "ourAnchorPx": [
    424.5,
-   945.0619999999999
-  ],
-  "dpi": 200
- },
- {
-  "job": "a1w",
-  "name": "a1w-card-reader-full-terminals",
-  "item": "4",
-  "page": 81,
-  "rect": [
-   80,
-   600,
-   172,
-   762
-  ],
-  "s": [
-   91.13,
-   684
-  ],
-  "ours": {
-   "tag": "device:CR",
-   "at": "topLeft"
-  },
-  "png": "docs/ui/build-v3/typical-gen/a1w.png",
-  "ourAnchorPx": [
-   114.36111111111109,
-   1863.4230793650793
-  ],
-  "dpi": 200
- },
- {
-  "job": "a1w",
-  "name": "a1w-home-runs-and-tags",
-  "item": "7, 9",
-  "page": 81,
-  "rect": [
-   75,
-   272,
-   300,
-   380
-  ],
-  "s": [
-   79.36,
-   360
-  ],
-  "ours": {
-   "tag": "junctionBox",
-   "at": "topLeft"
-  },
-  "png": "docs/ui/build-v3/typical-gen/a1w.png",
-  "ourAnchorPx": [
-   83.11111111111111,
-   963.4230793650794
-  ],
-  "dpi": 200
- },
- {
-  "job": "a1w",
-  "name": "a1w-wiring",
-  "item": "all",
-  "page": 81,
-  "rect": [
-   58,
-   270,
-   336,
-   770
-  ],
-  "s": [
-   79.36,
-   360
-  ],
-  "ours": {
-   "tag": "junctionBox",
-   "at": "topLeft"
-  },
-  "png": "docs/ui/build-v3/typical-gen/a1w.png",
-  "ourAnchorPx": [
-   83.11111111111111,
-   963.4230793650794
+   958.8888888888889
   ],
   "dpi": 200
  }

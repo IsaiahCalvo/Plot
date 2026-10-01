@@ -35,14 +35,23 @@ export function cableTick(x: number, y: number, code: string, side: -1 | 1 = -1)
   ];
 }
 
-/** Label box: Schneider's 6.75 x 40.5 pt upright rectangle, the label written sideways. */
-export function labelBox(x: number, yTop: number, label: string): { prims: Prim[]; height: number } {
-  // SE-011: 40.5 pt for "CR-D-xx-yy", 36 pt for "C-yy-zz": the words plus about 18 pt, in 4.5 pt steps.
-  const h = Math.max(pt(36), Math.ceil((textWidth(label, TEXT.body) + pt(18)) / pt(4.5) - 1e-6) * pt(4.5));
+/**
+ * One height for every label box on a typical, as SE-011 does: all four A1
+ * boxes are 40.5 pt although "REX-D-xx-yy" is the longest; N1's "C-yy-zz" box
+ * is 36 pt. Rule that gives both: the longest label plus at least 16 pt
+ * (8 pt clear each end), rounded up to 4.5 pt, never under 36 pt.
+ */
+export function labelBoxHeight(labels: string[]): number {
+  const w = Math.max(0, ...labels.map((s) => textWidth(s, TEXT.body)));
+  return Math.max(pt(36), Math.ceil((w + pt(16)) / pt(4.5) - 1e-6) * pt(4.5));
+}
+
+/** Label box: Schneider's 6.75 pt wide upright rectangle, the label written sideways, centred. */
+export function labelBox(x: number, yTop: number, label: string, h = labelBoxHeight([label])): { prims: Prim[]; height: number } {
   const prims: Prim[] = Math.abs(h - SE.labelH) > 1e-9
-    ? [{ t: "rect", x: x - SE.labelW / 2, y: yTop, w: SE.labelW, h, sw: WEIGHT.thin, fill: "#fff" }]
-    : placeSymbol("labelBox", x, yTop);
-  prims.push({ t: "text", x: x + SE.colorDx, y: yTop + h / 2, s: label, size: TEXT.body, anchor: "middle", rot: -90 });
+    ? [{ t: "rect", x: x - SE.labelW / 2, y: yTop, w: SE.labelW, h, sw: WEIGHT.thin, fill: "#fff", tag: "labelBox" }]
+    : placeSymbol("labelBox", x, yTop, { tag: "labelBox" });
+  prims.push({ t: "text", x: x + SE.colorDx, y: yTop + h / 2, s: label, size: TEXT.body, anchor: "middle", rot: -90, tag: "labelText" });
   return { height: h, prims };
 }
 
@@ -69,8 +78,8 @@ export function resistor(x1: number, y1: number, x2: number, y2: number, ohms: n
   return [
     { t: "poly", pts, w: WEIGHT.thin, tag },
     vertical
-      ? { t: "text", x: mx - 0.035, y: my, s: label, size: TEXT.body, rot: -90, anchor: "middle", tag: "resistorLabel" }
-      : { t: "text", x: mx, y: my - 0.045, s: label, size: TEXT.body, anchor: "middle", tag: "resistorLabel" },
+      ? { t: "text", x: mx - 0.05, y: my, s: label, size: TEXT.body, rot: -90, anchor: "middle", tag: "resistorLabel" }
+      : { t: "text", x: mx, y: my - 0.05, s: label, size: TEXT.body, anchor: "middle", tag: "resistorLabel" },
   ];
 }
 

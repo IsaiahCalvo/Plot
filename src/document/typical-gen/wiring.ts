@@ -1,6 +1,6 @@
 import { TEXT, WEIGHT, getBodyFace, pt, textWidth, wrap, type Box, type Prim } from "./geometry.ts";
 import { SE } from "./se011.ts";
-import { PLUG, cableTick, dashedBox, jack, labelBox, plug } from "./symbols.ts";
+import { PLUG, cableTick, dashedBox, jack, labelBox, labelBoxHeight, plug } from "./symbols.ts";
 import { placeSymbol } from "./symbols/index.ts";
 import { deviceBoxHeight, drawDevice } from "./wiring-devices.ts";
 import { planWiring, type DeviceSlot, type WiringPlan } from "./wiring-layout.ts";
@@ -71,7 +71,8 @@ export function wiringDiagram(spec: TypicalSpec): WiringOut {
   const homes = spec.cables.filter((c) => c.home);
   const homeLines = homes.map((c) => wrap(c.home!, TEXT.body, HOME_WRAP));
   const homeH = Math.max(0.3, ...homeLines.flat().map((s) => textWidth(s, TEXT.body) + 0.03));
-  const b = bands(spec, homeH);
+  const labelH = labelBoxHeight(homes.map((c) => c.label ?? "").filter(Boolean));
+  const b = bands(spec, homeH, labelH);
   const colX = (c: CableSpec) => plan.columns.get(c.id)!;
   // Label boxes are white-filled and sit on top of their cable, as on SE-011.
   const labels: Prim[] = [];
@@ -82,14 +83,14 @@ export function wiringDiagram(spec: TypicalSpec): WiringOut {
     homeLines[i]!.forEach((s, k) =>
       pen.prims.push({ t: "text", x: x + SE.homeTextDx + k * SE.homeLine, y: b.cableTop - SE.homeTextGap, s, size: TEXT.body, rot: -90, tag: "home" }),
     );
-    if (c.label) labels.push(...labelBox(x, b.labelTop, c.label).prims);
+    if (c.label) labels.push(...labelBox(x, b.labelTop, c.label, labelH).prims);
     pen.prims.push(...cableTick(x, b.tagTop, c.code));
   });
   if (spec.labelLegend && homes.length) {
     // SE-011: next to the label box on a one-cable typical, further out on the door (28.35 pt).
     const last = Math.min(...homes.map(colX)) - (homes.length > 1 ? SE.legendDx : SE.labelW / 2 + pt(3.72));
     const n = spec.labelLegend.length;
-    const bottom = b.labelTop + labelBox(0, 0, homes[0]!.label ?? "").height;
+    const bottom = b.labelTop + labelH;
     spec.labelLegend.forEach((s, i) =>
       pen.prims.push({ t: "text", x: last - (n - 1 - i) * SE.legendLine, y: bottom, s, size: TEXT.body, rot: -90, italic: true, font: "arial", tag: "legend" }),
     );
@@ -119,10 +120,12 @@ export function weightOf(c: CableSpec): number {
   return c.conductors.length || c.plugTo ? WEIGHT.cable : WEIGHT.box;
 }
 
-function bands(spec: TypicalSpec, homeH: number): Bands {
+function bands(spec: TypicalSpec, homeH: number, labelH: number): Bands {
   const cableTop = homeH + SE.homeTextGap;
   const labelTop = cableTop + SE.labelGap;
-  const jbTop = cableTop + SE.homeTop;
+  // SE-011: box top 4.5 pt under the home-run top, junction box 49.5 pt under it;
+  // a taller label box pushes the junction box down so 4.5 pt stays clear.
+  const jbTop = cableTop + Math.max(SE.homeTop, SE.labelGap + labelH + SE.labelGap);
   const jbBottom = jbTop + SE.jbH;
   const fanTop = jbTop + SE.fanTop;
   const fanEnd = fanTop + SE.fan;

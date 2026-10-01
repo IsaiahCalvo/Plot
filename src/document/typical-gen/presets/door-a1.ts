@@ -1,11 +1,11 @@
-import type { PartSpec, TypicalSpec } from "../types.ts";
+import type { CableSpec, PartSpec, TypicalSpec } from "../types.ts";
 
 /**
  * Door Type A1 as Schneider drew it for Rock Center (SE-011, SEC-L01): single
  * door, card reader, door contact, electrified mortise lock with built-in REX
  * (by others), power transfer hinge (by others), junction box (by others).
- * Terminals are placeholders copied from that sheet until the EDC product
- * library (docs/reference/products/) has the real install-sheet terminals.
+ * Every terminal and lead is explained, with sources, in
+ * docs/reference/typicals/component-primer.md.
  */
 
 const READER_BASE = {
@@ -22,42 +22,69 @@ const READER_BASE = {
 } as const satisfies Partial<PartSpec>;
 
 /**
- * OSDP (RS-485) reader: four conductors, power pair plus the A/B data pair.
- * Colours on L1 follow Verkada AD34 (docs/reference/products/verkada-access.md):
- * +12V red, GND black, A white, B green.
+ * OSDP (RS-485) reader: the data pair plus the power pair, labelled as the
+ * primer (docs/reference/typicals/component-primer.md) sets out from HID Signo,
+ * Verkada AD34 and Brivo: A to A, B to B by letter, no polarity sign. Colours
+ * are L1's (SE-011): White A, Green B (the pair), Red +, Black GND.
  */
 export const CARD_READER_OSDP: PartSpec = {
   ...READER_BASE,
-  productId: "OSDP card reader (e.g. Verkada AD34)",
+  productId: "OSDP card reader (e.g. HID Signo, Verkada AD34)",
   terminals: [
-    { name: "RS-485:A", text: "A/485+" },
-    { name: "RS-485:B", text: "B/485-" },
-    { name: "Power +", text: "+12V" },
+    { name: "RS-485:A", text: "RS-485 A" },
+    { name: "RS-485:B", text: "RS-485 B" },
+    { name: "Power +", text: "+12 VDC" },
     { name: "Power -", text: "GND" },
   ],
 };
 
 /**
- * The full-terminal reader SE-011 draws on A1 (Wiegand-capable, ten screw
- * terminals). `showAllTerminals` keeps the unused ones on the drawing.
+ * Wiegand reader: HID Signo terminal-strip model, terminals 1-10 with HID's
+ * descriptions (Install Guide PLT-03704, page 3), shortened to fit the box.
+ * `showAllTerminals` keeps the unused ones on the drawing.
  */
 export const CARD_READER_WIEGAND: PartSpec = {
   ...READER_BASE,
-  productId: "Card reader, full terminal block (placeholder, per SE-011)",
+  productId: "Wiegand card reader, terminal strip (e.g. HID Signo 20/40)",
   showAllTerminals: true,
   terminals: [
-    { name: "RS-485:A", pin: "12" },
-    { name: "RS-485:B", pin: "11" },
-    { name: "Exit Button", pin: "10" },
-    { name: "Exit Button (GND)", pin: "9" },
-    { name: "Door Switch", pin: "8" },
-    { name: "Door Switch (GND)", pin: "7" },
-    { name: "Relay 1a", text: "Relay 1", pin: "6" },
-    { name: "Relay 1b", text: "Relay 1", pin: "5" },
-    { name: "Power +", text: "Power In +24VDC", pin: "2" },
-    { name: "Power -", text: "Power In -", pin: "1" },
+    { name: "+VDC", pin: "1" },
+    { name: "Ground (RTN)", pin: "2" },
+    { name: "Data 1", pin: "3" },
+    { name: "Data 0", pin: "4" },
+    { name: "LED (GRN)", pin: "5" },
+    { name: "Beeper", pin: "6" },
+    { name: "Hold", pin: "7" },
+    { name: "LED (RED)", pin: "8" },
+    { name: "Tamper 2", pin: "9" },
+    { name: "Tamper 1", pin: "10" },
   ],
 };
+
+/**
+ * L1 for a Wiegand reader: six conductors, colours as HID and Verkada give
+ * them (Red +, Black GND, Green D0, White D1, Orange green LED, Brown red LED).
+ */
+export const L1_WIEGAND: CableSpec = {
+  id: "L1", code: "L1", label: "CR-D-xx-yy", home: "To Access Control Panel",
+  conductors: [
+    { color: "Red", to: [{ part: "CR", terminal: "+VDC" }] },
+    { color: "Black", to: [{ part: "CR", terminal: "Ground (RTN)" }] },
+    { color: "White", to: [{ part: "CR", terminal: "Data 1" }] },
+    { color: "Green", to: [{ part: "CR", terminal: "Data 0" }] },
+    { color: "Orange", to: [{ part: "CR", terminal: "LED (GRN)" }] },
+    { color: "Brown", to: [{ part: "CR", terminal: "LED (RED)" }] },
+  ],
+};
+
+/** Door Type A1 with the Wiegand reader and its six-conductor L1. */
+export function withWiegandReader(spec: TypicalSpec): TypicalSpec {
+  return {
+    ...spec,
+    parts: spec.parts.map((p) => (p.id === "CR" ? CARD_READER_WIEGAND : p)),
+    cables: spec.cables.map((c) => (c.id === "L1" ? L1_WIEGAND : c)),
+  };
+}
 
 /** A1's reader: OSDP, only the four terminals the typical wires. */
 export const CARD_READER = CARD_READER_OSDP;
@@ -91,7 +118,8 @@ export const junctionBox = (key = "Junction Box"): PartSpec => ({
   byOthers: true,
   role: "enclosure",
   size: { w: 5, h: 5, d: 2.5 },
-  mount: { heightIn: -16, ref: "ceiling" },
+  // SE-011: 18" over the ceiling (13.5 pt at 1:96).
+  mount: { heightIn: -18, ref: "ceiling" },
   slot: "aboveCeiling",
   face: "exit",
   terminals: [],
@@ -100,7 +128,8 @@ export const junctionBox = (key = "Junction Box"): PartSpec => ({
 export const DOOR_A1: TypicalSpec = {
   code: "A1",
   title: "Door Type A1 Layout and Wiring",
-  context: { kind: "door", widthIn: 36, heightIn: 84, frameIn: 2, hingeSide: "right", ceilingIn: 108, wallIn: 22, conduit: `3/4" Conduit` },
+  // 3'-0" x 7'-0", the most common commercial single door, until the job's door schedule says otherwise (withDoorSize).
+  context: { kind: "door", widthIn: 36, heightIn: 84, frameIn: 2, hingeSide: "right", ceilingIn: 108, conduit: `3/4" Conduit` },
   parts: [
     DOOR_CONTACT,
     CARD_READER,
@@ -112,7 +141,9 @@ export const DOOR_A1: TypicalSpec = {
       productId: "Electrified mortise lock (by others)",
       byOthers: true,
       size: { w: 1, h: 8, d: 1 },
-      mount: { heightIn: 40, ref: "floor" },
+      // Strike centreline 38" above the floor: the standard hollow-metal frame prep
+      // (Black Mountain Door tech data: "38" to center of lock or latch strike").
+      mount: { heightIn: 38, ref: "floor" },
       slot: "latchEdge",
       face: "exit",
       // Built-in REX is a form C (SPDT) switch. SE-011: white = normally open,
@@ -138,7 +169,8 @@ export const DOOR_A1: TypicalSpec = {
       byOthers: true,
       role: "passThrough",
       size: { w: 4.5, h: 4.5, d: 0.2 },
-      mount: { heightIn: 40, ref: "floor" },
+      // Drawn level with the lock, as SE-011 does, so the wire through the leaf reads straight.
+      mount: { heightIn: 38, ref: "floor" },
       slot: "hingeJamb",
       face: "exit",
       terminals: ["1", "2", "3", "4", "5", "6", "7", "8"].map((n) => ({ name: n })),
@@ -191,3 +223,14 @@ export const DOOR_A1: TypicalSpec = {
     ],
   },
 };
+
+/**
+ * A door typical with the job's door size (door schedule or architect).
+ * The ceiling stays the job's; if none is given it is kept at least 24 in
+ * over the door head (SE-011: 8'-0" door under a 10'-0" ceiling).
+ */
+export function withDoorSize(spec: TypicalSpec, widthIn: number, heightIn: number, ceilingIn?: number): TypicalSpec {
+  if (spec.context.kind !== "door") throw new Error(`Typical ${spec.code} is not a door`);
+  const ctx = spec.context;
+  return { ...spec, context: { ...ctx, widthIn, heightIn, ceilingIn: ceilingIn ?? Math.max(ctx.ceilingIn, heightIn + 24) } };
+}

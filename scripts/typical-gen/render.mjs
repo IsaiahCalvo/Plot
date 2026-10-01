@@ -25,8 +25,8 @@ const jobs = [
   { name: "a1", spec: gen.DOOR_A1, ref: "ref-a1.png" },
   { name: "n1", spec: gen.CAMERA_N1, ref: "ref-n1.png" },
   { name: "a5", spec: gen.DOOR_STRIKE, ref: null },
-  // A1 with the full-terminal (Wiegand) reader SE-011 draws, to overlay its reader and columns one to one.
-  { name: "a1w", spec: { ...gen.DOOR_A1, parts: gen.DOOR_A1.parts.map((p) => (p.id === "CR" ? gen.CARD_READER_WIEGAND : p)) }, ref: null },
+  // A1 with a Wiegand reader (HID Signo terminal strip, six-conductor L1).
+  { name: "a1w", spec: gen.withWiegandReader(gen.DOOR_A1), ref: null },
 ];
 
 // Carlito (metric twin of Calibri) ships in the repo; embed it so Chromium draws Calibri text at Calibri widths.

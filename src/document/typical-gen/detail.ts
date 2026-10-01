@@ -78,10 +78,14 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   }
   const wiring = wiringDiagram(spec);
   const wb = bounds(wiring.prims);
-  // Home words start about 40 pt under the last line of notes; the junction box sits on the column centre.
+  // SE-011 puts the junction box top on one sheet line, 338 pt under the column
+  // top (360 pt on the page) on both A1 and N1, whatever the text above; Plot
+  // does the same unless the notes run long, then keeps 30 pt between the last
+  // note line and the top of the home-run words. The box sits on the column centre.
   const jb = wiring.junctionBox;
   const dx = jb ? W / 2 - (jb.x + jb.w / 2) : (W - wb.w) / 2 - wb.x;
-  const dy = y + pt(39.9) - 0.03; // wiring words top out 0.03 in under its origin
+  const byText = y + pt(30) - 0.03; // wiring words top out 0.03 in under its origin
+  const dy = jb ? Math.max(pt(338) - jb.y, byText) : byText + pt(9.9);
   prims.push(...shift(wiring.prims, dx, dy));
   const height = dy + wiring.height;
   return {

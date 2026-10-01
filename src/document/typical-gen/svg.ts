@@ -36,8 +36,6 @@ export function primToSvg(p: Prim): string {
       const stroke = p.w > 0 ? ` stroke-width="${IN(p.w)}"` : ` stroke="none"`;
       return `<path d="${d}"${stroke} fill="${p.fill ?? "none"}"${dash(p.dash)}/>`;
     }
-    case "image":
-      return `<image x="${r4(p.x)}" y="${r4(p.y)}" width="${r4(p.w)}" height="${r4(p.h)}" href="${p.href}" preserveAspectRatio="none"/>`;
     case "text": {
       const rot = p.rot ? ` transform="rotate(${p.rot} ${r4(p.x)} ${r4(p.y)})"` : "";
       const w = p.bold ? ` font-weight="bold"` : "";

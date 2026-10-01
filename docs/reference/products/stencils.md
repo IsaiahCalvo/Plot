@@ -5,6 +5,7 @@ Checked 2026-09-30. Goal: find each maker's own drawings, so Plot's typical deta
 ## Short answer
 
 - **Schneider used Axis drawings.** The camera art in SE-011 (SEC-O01 to O05, page 95 on) matches Axis's own dimension drawings line for line. See the Schneider section below.
+- **2026-10-01: Isaiah approved Axis art in EDC's internal typicals.** `scripts/typical-gen/extract-axis.py` lifts the vector paths of the P3265-LV and TP3202 public dimension drawings into `src/document/typical-gen/symbols/axis-symbols.ts` (the PDFs themselves are not stored).
 - **Almost no camera or door maker lets us store or ship their drawings.** Axis, Verkada, i-PRO, Hanwha, Sapling and CADdetails all limit use to personal or non-commercial use, or ban copying outright. Their files are listed, not downloaded.
 - **Downloaded:** Bogen's 62 wiring diagrams (PDF plus SVG) and HPE Aruba's Visio symbol set. 27 MB in all.
 - **Dimensions are facts, drawings are not.** Plot can read sizes off any datasheet and draw its own art. It should not trace a maker's line work into the app.

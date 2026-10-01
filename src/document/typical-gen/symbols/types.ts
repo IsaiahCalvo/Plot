@@ -2,9 +2,8 @@
 export type PathSeg = ["M", number, number] | ["L", number, number] | ["C", number, number, number, number, number, number] | ["Z"];
 
 /** One piece of a symbol asset, relative to the symbol's origin, paper inches. */
-export type SymbolPrim =
-  | { t: "path"; segs: PathSeg[]; /** stroke width in points, 0 = no stroke */ w: number; fill?: string; dash?: number[] }
-  | { t: "image"; x: number; y: number; w: number; h: number; href: string };
+/** Vector only: typicals never carry raster pictures (a test checks the SVG). */
+export type SymbolPrim = { t: "path"; segs: PathSeg[]; /** stroke width in points, 0 = no stroke */ w: number; fill?: string; dash?: number[] };
 
 /**
  * A symbol lifted from Schneider's vector PDF: the exact paths, an origin at

@@ -34,16 +34,18 @@ export const DOOR_STRIKE: TypicalSpec = {
       id: "REX",
       kind: "rex",
       label: "REX Motion Sensor",
-      productId: "PIR request-to-exit sensor (placeholder)",
+      // Bosch DS160 class PIR: form C relay 1 to the panel REX input (NO + C), 12-30 V power.
+      // Printed terminal words not confirmed (primer), so terminals are named by function.
+      productId: "PIR request-to-exit sensor (e.g. Bosch DS160)",
       size: { w: 6.5, h: 1.8, d: 1.6 },
       mount: { heightIn: 4, ref: "frameTop" },
       slot: "overDoor",
       face: "exit",
       terminals: [
-        { name: "NC", pin: "1" },
-        { name: "C", pin: "2" },
-        { name: "+12VDC", pin: "3" },
-        { name: "GND", pin: "4" },
+        { name: "Relay 1 NO" },
+        { name: "Relay 1 C" },
+        { name: "Power +" },
+        { name: "Power -", text: "Power −" },
       ],
     },
     {
@@ -83,10 +85,10 @@ export const DOOR_STRIKE: TypicalSpec = {
     {
       id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel",
       conductors: [
-        { color: "White", to: [{ part: "REX", terminal: "NC" }] },
-        { color: "Green", to: [{ part: "REX", terminal: "C" }] },
-        { color: "Red", to: [{ part: "REX", terminal: "+12VDC" }] },
-        { color: "Black", to: [{ part: "REX", terminal: "GND" }] },
+        { color: "White", to: [{ part: "REX", terminal: "Relay 1 NO" }] },
+        { color: "Green", to: [{ part: "REX", terminal: "Relay 1 C" }] },
+        { color: "Red", to: [{ part: "REX", terminal: "Power +" }] },
+        { color: "Black", to: [{ part: "REX", terminal: "Power -" }] },
       ],
     },
   ],

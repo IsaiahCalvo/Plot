@@ -161,6 +161,7 @@ export interface Jumper {
 /** A door opening seen in elevation. Inches. */
 export interface DoorContext {
   kind: "door";
+  /** Door leaf size, from the job's door schedule or the architect. Default 36 x 84 (3'-0" x 7'-0"). */
   widthIn: number;
   heightIn: number;
   /** Frame face width (jambs and head). */
@@ -168,8 +169,11 @@ export interface DoorContext {
   /** Hinge side as seen from the entry (unsecured) side. */
   hingeSide: "left" | "right";
   ceilingIn: number;
-  /** Wall shown each side of the frame. */
-  wallIn: number;
+  /**
+   * Wall shown each side of the frame. Omitted: chosen so the view is as wide
+   * as the door is tall (SE-011's 42 x 96 door shows 24 in of wall, a square view).
+   */
+  wallIn?: number;
   /** Conduit callout, e.g. `3/4" Conduit`. */
   conduit?: string;
 }

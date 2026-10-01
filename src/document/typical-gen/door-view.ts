@@ -7,11 +7,19 @@ import type { DoorContext, Face, PartSpec } from "./types.ts";
  * mapping to paper. Parts are circled key numbers, the way Schneider draws them.
  */
 
+/** SE-011 draws the A1 door leaf 72 pt tall (a 42 x 96 in door at 1:96). */
+export const LEAF_PAPER = pt(72);
+
 /**
- * Paper inches per real inch. SE-011's A1 door leaf is 72 pt tall; with a
- * real 7'-0" door that is 1:84, so the leaf, ceiling and heights line up.
+ * Paper inches per real inch for a door elevation. Typicals are not to scale:
+ * every door is drawn with SE-011's 72 pt leaf, so a 7'-0" door is 1:84 and an
+ * 8'-0" door 1:96 (Schneider's). Widths, heights and the ceiling keep their
+ * real proportions at that scale.
  */
-export const ELEV_SCALE = 1 / 84;
+export const elevScale = (ctx: DoorContext) => LEAF_PAPER / ctx.heightIn;
+
+/** Wall each side: the view is as wide as the door is tall (24 in on SE-011's 42 x 96 door), at least 12 in. */
+export const wallOf = (ctx: DoorContext) => ctx.wallIn ?? Math.max(12, (ctx.heightIn - ctx.widthIn) / 2 - ctx.frameIn);
 /** Key bubble radius, paper inches (SE-011: 6.75 pt circle). */
 export const BUBBLE_R = pt(3.375);
 /** Junction box on the elevation: SE-011 draws a 9 pt square. */
@@ -27,6 +35,8 @@ export interface DoorView {
   floorY: number;
   /** Real-inch view width. */
   totalIn: number;
+  /** Paper inches per real inch. */
+  scale: number;
   hingeLeft: boolean;
   /** Real x of the frame and the opening. */
   frameL: number;
@@ -36,7 +46,7 @@ export interface DoorView {
 }
 
 export function doorView(ctx: DoorContext, face: Exclude<Face, "both">, x0: number, floorY: number): DoorView {
-  const w = ctx.wallIn;
+  const w = wallOf(ctx);
   const f = ctx.frameIn;
   const hingeLeftEntry = ctx.hingeSide === "left";
   return {
@@ -44,6 +54,7 @@ export function doorView(ctx: DoorContext, face: Exclude<Face, "both">, x0: numb
     ctx,
     x0,
     floorY,
+    scale: elevScale(ctx),
     totalIn: 2 * w + 2 * f + ctx.widthIn,
     hingeLeft: face === "entry" ? hingeLeftEntry : !hingeLeftEntry,
     frameL: w,
@@ -54,9 +65,9 @@ export function doorView(ctx: DoorContext, face: Exclude<Face, "both">, x0: numb
 }
 
 /** Paper x for a real x in the view. */
-export const px = (v: DoorView, xIn: number) => v.x0 + xIn * ELEV_SCALE;
+export const px = (v: DoorView, xIn: number) => v.x0 + xIn * v.scale;
 /** Paper y for a height above finished floor. */
-export const py = (v: DoorView, aff: number) => v.floorY - aff * ELEV_SCALE;
+export const py = (v: DoorView, aff: number) => v.floorY - aff * v.scale;
 
 /** Latch and hinge opening edges, real x. */
 export function edges(v: DoorView): { hinge: number; latch: number; latchSign: number } {
@@ -67,7 +78,7 @@ export function edges(v: DoorView): { hinge: number; latch: number; latchSign: n
 export function leafBox(v: DoorView): Box {
   const x = px(v, v.openL);
   const y = py(v, v.ctx.heightIn);
-  return { x, y, w: v.ctx.widthIn * ELEV_SCALE, h: v.ctx.heightIn * ELEV_SCALE };
+  return { x, y, w: v.ctx.widthIn * v.scale, h: v.ctx.heightIn * v.scale };
 }
 
 /** Real x of a part's centre on this view. */

@@ -1104,7 +1104,7 @@ export const SCHNEIDER_SYMBOLS: Record<string, SymbolAsset> = {
   ]
  },
  "cameraRecessed": {
-  "source": "SE-011 page 95: Axis dome in its recessed mount kit: Axis's picture as Schneider placed it, plus the dome outline",
+  "source": "SE-011 page 95: Dome outline below the recessed mount (Schneider's vector lines; the mount art is Axis's, see axis-symbols.ts)",
   "anchors": {
    "keyCamera": [
     0.0,
@@ -1124,14 +1124,6 @@ export const SCHNEIDER_SYMBOLS: Record<string, SymbolAsset> = {
    ]
   },
   "prims": [
-   {
-    "t": "image",
-    "x": -0.36715,
-    "y": -0.29215,
-    "w": 0.73438,
-    "h": 0.45924,
-    "href": "data:image/png;base64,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"
-   },
    {
     "t": "path",
     "segs": [
@@ -1175,23 +1167,14 @@ export const SCHNEIDER_SYMBOLS: Record<string, SymbolAsset> = {
   ]
  },
  "cameraSurface": {
-  "source": "SE-011 page 95: Axis dome, surface mount: Axis's picture as Schneider placed it",
+  "source": "SE-011 page 95: Surface camera anchors (the camera art is Axis's, see axis-symbols.ts)",
   "anchors": {
    "keyCamera": [
     0.0,
     0.3125
    ]
   },
-  "prims": [
-   {
-    "t": "image",
-    "x": -0.2956,
-    "y": 7e-05,
-    "w": 0.59129,
-    "h": 0.41785,
-    "href": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEsAAAA1CAIAAACGBIEMAAAACXBIWXMAAA7EAAAOxAGVKw4bAAACCElEQVR4nO2aPXODMAyG+f9LVrbsmVgZc5ctA3fZuGNjZs3SwX0bEdclX1iWEFCeISW5q61XsuQvMheQLR/3gLVFmvQKy7LEH/ocyWMrM2SosCgKU3vkqeuaHrLL5QK5UTFcBFVV0UPWtu0qFf7GkL5sCpfHUOGaK427JeXKFHZdh/pCzz8KTaZjbbzaPoYQnc14+o7FTxXOffV56CKXNTPHJ6HzlcZtCpfFUCHl4fF4tDNJmCAP7zGEPIi0M0mYJ6N0ZfPhv1R4OBzs7JFnmIdgt9sZGaPCMIYgz3MjY1R4ojB9Hdg0jYhxtH5MR17hrAhdFmhN4Hw+iwTQh3G/34vI+6PQt346nVCLrteroNGqwFrY7DeEA17umKobYcrOjZHB+LAnlMp7JcY4Yuyudz7BjLVkrMLw5MMWLYWMppVQVBgu9qzAOIrd5S1MIcOGTWEAEsB8GaCrkNeBIIwkdLEKbc/jsIJh/FecQrjQas5AgvBGUPRJPs+R6bD7jVZoEsaUTjm3MXDnxEU1Jf+Z901TlpxEhzIVYthMM3NghkhMCv6dIfrWFinSRdKtqKpIqcZT731hh8b8gZEp5TuBm22UARQeqeqKdt4cKzEQu7unA6/ERhA68REh+XYCuZ93EkkO0rjDVHn/orrzUSoJUz2e1X3DhAoGnbuG+B8nWBut5x2aV6xf4Tdh4ifHnojoqwAAAABJRU5ErkJggg=="
-   }
-  ]
+  "prims": []
  },
  "cordRecessed": {
   "source": "SE-011 page 95: Patch cord up out of the camera, telecom outlet, CAT6 cable on (recessed view)",

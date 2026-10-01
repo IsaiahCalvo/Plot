@@ -15,9 +15,6 @@ export const REGIONS = [
   { job: "a1", name: "a1-door-contact", item: "5", page: 81, rect: [165, 600, 215, 762], s: [180, 684], ours: { tag: "device:DC", at: "topLeft" } },
   { job: "a1", name: "a1-lock-rex", item: "6, 2", page: 81, rect: [225, 600, 300, 765], s: [238.72, 684], ours: { tag: "device:LK", at: "topLeft" } },
   { job: "a1", name: "a1-wiring", item: "all", page: 81, rect: [58, 270, 336, 770], s: [79.36, 360], ours: { tag: "junctionBox", at: "topLeft" } },
-  { job: "a1w", name: "a1w-card-reader-full-terminals", item: "4", page: 81, rect: [80, 600, 172, 762], s: [91.13, 684], ours: { tag: "device:CR", at: "topLeft" } },
-  { job: "a1w", name: "a1w-home-runs-and-tags", item: "7, 9", page: 81, rect: [75, 272, 300, 380], s: [79.36, 360], ours: { tag: "junctionBox", at: "topLeft" } },
-  { job: "a1w", name: "a1w-wiring", item: "all", page: 81, rect: [58, 270, 336, 770], s: [79.36, 360], ours: { tag: "junctionBox", at: "topLeft" } },
   // Camera Type N1, SEC-O01 (page 95)
   { job: "n1", name: "n1-recessed", item: "8", page: 95, rect: [80, 45, 322, 155], s: [90, 74.73], ours: { tag: "slab", at: "topLeft", index: 0 } },
   { job: "n1", name: "n1-surface", item: "8", page: 95, rect: [318, 45, 560, 125], s: [324, 75.05], ours: { tag: "slab", at: "topLeft", index: 1 } },

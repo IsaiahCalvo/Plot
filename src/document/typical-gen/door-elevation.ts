@@ -1,5 +1,5 @@
 import { TEXT, WEIGHT, pt, type Box, type Prim } from "./geometry.ts";
-import { BUBBLE_R, ELEV_SCALE, JB_HALF, bubble, doorView, drawCeiling, drawDoor, edges, hiddenBox, leafBox, partX, px, py, type DoorView } from "./door-view.ts";
+import { BUBBLE_R, JB_HALF, elevScale, bubble, doorView, drawCeiling, drawDoor, edges, hiddenBox, leafBox, partX, px, py, type DoorView } from "./door-view.ts";
 import { fedThrough, isWired, keyNumbers } from "./parts.ts";
 import { conduitCallout, heightDimension, homeRun, viewCaption } from "./annotate.ts";
 import type { DoorContext, PartSpec, TypicalSpec } from "./types.ts";
@@ -31,7 +31,7 @@ export function doorElevations(spec: TypicalSpec, ctx: DoorContext, aff: Record<
   const keys = keyNumbers(spec);
   const faces = (["entry", "exit"] as const).filter((f) => spec.parts.some((p) => p.face === f || p.face === "both"));
   const topIn = Math.max(ctx.ceilingIn + 27, ...spec.parts.map((p) => (aff[p.id] ?? 0) + p.size.h / 2 + 6));
-  const floorY = pt(8) + topIn * ELEV_SCALE;
+  const floorY = pt(8) + topIn * elevScale(ctx);
   const leftPad = pt(16); // room for the "Ceiling" label and a dimension
   const prims: Prim[] = [];
   let x = leftPad;

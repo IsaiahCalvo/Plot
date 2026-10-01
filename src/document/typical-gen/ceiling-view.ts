@@ -35,14 +35,15 @@ const bi = { bold: true, italic: true } as const;
 
 function slab(x: number, y: number): Prim[] {
   const out: Prim[] = [{ t: "rect", x, y, w: VIEW_W, h: SLAB_H, sw: WEIGHT.thin, tag: "slab" }];
-  // SE-011's hatch: short diagonals every 6 pt, bottom-left to top-right.
-  for (let hx = x + pt(4.75) - pt(6); hx < x + VIEW_W; hx += pt(6)) {
-    const run = pt(3.1);
+  // SE-011's hatch (a 6 pt pattern tile): 45° lines every 6 pt, bottom-left to
+  // top-right, meeting the slab top 3.08 pt right of each 6 pt step; ~0.53 pt ink.
+  for (let hx = x - pt(1.42); hx < x + VIEW_W; hx += pt(6)) {
+    const run = SLAB_H;
     const a = Math.max(hx, x);
     const b = Math.min(hx + run, x + VIEW_W);
     if (b <= a) continue;
     const yAt = (px: number) => y + SLAB_H - ((px - hx) / run) * SLAB_H;
-    out.push({ t: "line", x1: a, y1: yAt(a), x2: b, y2: yAt(b), w: 0.5, tag: "hatch" });
+    out.push({ t: "line", x1: a, y1: yAt(a), x2: b, y2: yAt(b), w: 0.55, tag: "hatch" });
   }
   return out;
 }
@@ -96,6 +97,8 @@ function recessed(spec: TypicalSpec, ctx: CeilingContext, vx: number, slabY: num
   out.push({ t: "rect", x: vx, y: tileY, w: cx - gap - vx, h: TILE_H, sw: WEIGHT.thin, fill: "#f2f2f2", tag: "tile" });
   out.push({ t: "rect", x: cx + gap, y: tileY, w: vx + VIEW_W - cx - gap, h: TILE_H, sw: WEIGHT.thin, fill: "#f2f2f2", tag: "tile" });
   if (!cam) return out;
+  // Axis TP3202 mount (vector, from Axis's dimension drawing) with Schneider's dome outline under it.
+  out.push(...placeSymbol("axisMountTP3202", cx, tileY, { tag: "cameraArt" }));
   out.push(...placeSymbol("cameraRecessed", cx, tileY, { tag: "cameraArt" }));
   if (keys.has(cam.id)) out.push(...bubble(...anchorAt("cameraRecessed", "keyCamera", cx, tileY), keys.get(cam.id)!));
   if (kit && keys.has(kit.id)) out.push(...bubble(...anchorAt("cameraRecessed", "keyKit", cx, tileY), keys.get(kit.id)!));
@@ -125,7 +128,7 @@ function surface(spec: TypicalSpec, ctx: CeilingContext, vx: number, slabY: numb
   if (jb) out.push(...placeSymbol("surfaceBox", bx, by, { tag: "surfaceBox" }));
   if (cam) {
     const [cx, cy] = T(429.75, 88.07);
-    out.push(...placeSymbol("cameraSurface", cx, cy, { tag: "cameraArt" }));
+    out.push(...placeSymbol("axisDomeP3265", cx, cy, { tag: "cameraArt" }));
     if (keys.has(cam.id)) out.push(...bubble(...anchorAt("cameraSurface", "keyCamera", cx, cy), keys.get(cam.id)!));
   }
   if (outlet) out.push(...placeSymbol("cordSurface", bx, by, { tag: "cord" }));
