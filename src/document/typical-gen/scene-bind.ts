@@ -55,7 +55,7 @@ export function rebind(lines: Text[], value: string | null, centered: boolean, m
   const face = (first.font ?? "arial") as Face;
   const style = { font: face, bold: first.bold, italic: first.italic };
   const widest = Math.max(...lines.map((l) => l.len ?? textWidth(l.s, l.size, style)));
-  const words = lines.length > 1 ? wrap(value, first.size, widest * 1.02, style) : maxWidth ? wrap(value, first.size, maxWidth, style) : [value];
+  const words = lines.length > 1 ? wrap(value, first.size, widest * 1.02, style) : maxWidth && textWidth(value, first.size, style) > maxWidth ? wrap(value, first.size, maxWidth, style) : [value];
   const [ux, uy] = along(first);
   const [nx, ny] = [-uy, ux];
   const pitch = lines.length > 1 ? (lines[1]!.x - first.x) * nx + (lines[1]!.y - first.y) * ny : first.size / 72 * 1.2;
