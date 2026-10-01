@@ -211,17 +211,17 @@
 <path d="M2.7094 4.0694L2.8031 4.0694L2.8031 4.6319L2.7094 4.6319Z" stroke-width="0.0035" fill="#ffffff"/>
 <text x="2.7776" y="4.3507" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" transform="rotate(-90 2.7776 4.3507)">REX-D-xx-yy</text>
 <rect x="0.7531" y="9.1944" width="0.4063" height="0.75" stroke-width="0.0069" fill="none"/>
-<path d="M0.8469 9.2413C0.8469 9.2241 0.8329 9.2101 0.8156 9.2101C0.7983 9.2101 0.7844 9.2241 0.7844 9.2413C0.7844 9.2587 0.7983 9.2726 0.8156 9.2726C0.8329 9.2726 0.8469 9.2587 0.8469 9.2413" stroke-width="0.0033" fill="#ffffff"/>
-<path d="M0.8377 9.2192L0.7935 9.2635" stroke-width="0.0035" fill="none"/>
+<line x1="0.8156" y1="9.1944" x2="0.8156" y2="9.2101" stroke-width="0.0035"/>
+<path d="M0.8468 9.2413C0.8468 9.2241 0.8328 9.2101 0.8156 9.2101C0.7983 9.2101 0.7843 9.2241 0.7843 9.2413C0.7843 9.2585 0.7983 9.2726 0.8156 9.2726C0.8328 9.2726 0.8468 9.2585 0.8468 9.2413" stroke-width="0.0033" fill="#ffffff"/>
 <text x="0.8367" y="9.2742" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 0.8367 9.2742)">RS-485 A</text>
-<path d="M0.9406 9.2413C0.9406 9.2241 0.9266 9.2101 0.9094 9.2101C0.8921 9.2101 0.8781 9.2241 0.8781 9.2413C0.8781 9.2587 0.8921 9.2726 0.9094 9.2726C0.9266 9.2726 0.9406 9.2587 0.9406 9.2413" stroke-width="0.0033" fill="#ffffff"/>
-<path d="M0.9315 9.2192L0.8873 9.2635" stroke-width="0.0035" fill="none"/>
+<line x1="0.9093" y1="9.1944" x2="0.9093" y2="9.2101" stroke-width="0.0035"/>
+<path d="M0.9406 9.2413C0.9406 9.2241 0.9265 9.2101 0.9093 9.2101C0.8921 9.2101 0.8781 9.2241 0.8781 9.2413C0.8781 9.2585 0.8921 9.2726 0.9093 9.2726C0.9265 9.2726 0.9406 9.2585 0.9406 9.2413" stroke-width="0.0033" fill="#ffffff"/>
 <text x="0.9304" y="9.2742" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 0.9304 9.2742)">RS-485 B</text>
-<path d="M1.0344 9.2413C1.0344 9.2241 1.0204 9.2101 1.0031 9.2101C0.9858 9.2101 0.9719 9.2241 0.9719 9.2413C0.9719 9.2587 0.9858 9.2726 1.0031 9.2726C1.0204 9.2726 1.0344 9.2587 1.0344 9.2413" stroke-width="0.0033" fill="#ffffff"/>
-<path d="M1.0252 9.2192L0.981 9.2635" stroke-width="0.0035" fill="none"/>
+<line x1="1.0031" y1="9.1944" x2="1.0031" y2="9.2101" stroke-width="0.0035"/>
+<path d="M1.0343 9.2413C1.0343 9.2241 1.0203 9.2101 1.0031 9.2101C0.9858 9.2101 0.9718 9.2241 0.9718 9.2413C0.9718 9.2585 0.9858 9.2726 1.0031 9.2726C1.0203 9.2726 1.0343 9.2585 1.0343 9.2413" stroke-width="0.0033" fill="#ffffff"/>
 <text x="1.0242" y="9.2742" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.0242 9.2742)">+12 VDC</text>
-<path d="M1.1281 9.2413C1.1281 9.2241 1.1141 9.2101 1.0969 9.2101C1.0796 9.2101 1.0656 9.2241 1.0656 9.2413C1.0656 9.2587 1.0796 9.2726 1.0969 9.2726C1.1141 9.2726 1.1281 9.2587 1.1281 9.2413" stroke-width="0.0033" fill="#ffffff"/>
-<path d="M1.119 9.2192L1.0748 9.2635" stroke-width="0.0035" fill="none"/>
+<line x1="1.0968" y1="9.1944" x2="1.0968" y2="9.2101" stroke-width="0.0035"/>
+<path d="M1.1281 9.2413C1.1281 9.2241 1.114 9.2101 1.0968 9.2101C1.0796 9.2101 1.0656 9.2241 1.0656 9.2413C1.0656 9.2585 1.0796 9.2726 1.0968 9.2726C1.114 9.2726 1.1281 9.2585 1.1281 9.2413" stroke-width="0.0033" fill="#ffffff"/>
 <text x="1.1179" y="9.2742" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.1179 9.2742)">GND</text>
 <text x="0.9562" y="10.0488" font-family="Calibri, Carlito, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">Card Reader</text>
 <rect x="1.4251" y="9.1944" width="0.375" height="0.75" stroke-width="0.0069" fill="none"/>

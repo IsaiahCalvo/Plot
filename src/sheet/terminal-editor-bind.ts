@@ -15,7 +15,7 @@ import { addConductor, addTerminal, bindTerminalEditor, commit, deleteTerminal, 
  * The key guard goes on the window at import, ahead of the desk's handlers.
  */
 
-window.addEventListener("keydown", onKey, true);
+if (typeof window !== "undefined") window.addEventListener("keydown", onKey, true);
 
 function onClick(event: MouseEvent): void {
   const root = rootEl();

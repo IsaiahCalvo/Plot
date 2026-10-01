@@ -50,6 +50,9 @@
   gap: var(--sp-2);
   min-height: 0;
   max-height: calc(88vh - 120px);
+  /* Room on the right for the scroll rail, so it never sits over a delete button. */
+  padding-right: var(--sp-4);
+  overflow-x: hidden;
   overflow-y: auto;
 }
 
@@ -304,7 +307,20 @@
   .te-right {
     min-height: auto;
     max-height: none;
+    padding-right: 0;
     overflow: visible;
+  }
+
+  .te-terminals th:nth-child(2) {
+    width: 44px;
+  }
+
+  .te-terminals th:nth-child(4) {
+    width: 76px;
+  }
+
+  .te-terminals th:nth-child(5) {
+    width: 52px;
   }
 
   .te-right {
