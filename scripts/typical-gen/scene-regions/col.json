@@ -1,0 +1,7 @@
+{
+  "col-n1": { "pdf": "col", "page": 67, "rect": [58, 22, 320.5, 782], "clouds": true, "drop": [[286, 250, 322, 276]] },
+  "col-n2": { "pdf": "col", "page": 67, "rect": [320.5, 22, 586.8, 782], "clouds": true, "drop": [[558, 206, 590, 234]] },
+  "col-n3": { "pdf": "col", "page": 67, "rect": [586.8, 22, 854.0, 782], "clouds": true },
+  "col-o1": { "pdf": "col", "page": 67, "rect": [854.0, 22, 1112, 782], "clouds": true },
+  "col-o2": { "pdf": "col", "page": 68, "rect": [58, 22, 344.1, 782], "own": [58, 22, 1112, 782], "clouds": true, "drop": [[328, 734, 348, 762]] }
+}

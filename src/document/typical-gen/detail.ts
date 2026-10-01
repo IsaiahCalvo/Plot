@@ -1,4 +1,4 @@
-import { TEXT, bounds, getBodyFace, pt, setBodyFace, shift, wrap, type Drawing, type Prim } from "./geometry.ts";
+import { TEXT, bounds, getBodyFace, pt, setBodyFace, shift, wrap, type Drawing, type Face, type Prim } from "./geometry.ts";
 import { resolveHeights, type Conflict, type Move } from "./heights.ts";
 import { doorElevations } from "./door-elevation.ts";
 import { ceilingSection } from "./ceiling-view.ts";
@@ -8,6 +8,7 @@ import { keyList, notesBlock } from "./annotate.ts";
 import { wiringDiagram, type WiringOut } from "./wiring.ts";
 import { chainWiring } from "./camera-wiring.ts";
 import { findCrossings } from "./check.ts";
+import { sceneDrawing } from "./scene-typical.ts";
 import { textBox } from "./collisions.ts";
 import type { TypicalSpec } from "./types.ts";
 
@@ -50,6 +51,17 @@ export function generateTypical(spec: TypicalSpec, options: DetailOptions = {}):
 }
 
 function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
+  if (spec.scene) {
+    // Schneider's column lifted by construction; the wiring model stays semantic (terminals, cables).
+    const heights = resolveHeights(spec);
+    const wiring = spec.wiringLayout === "chain" ? chainWiring(spec) : wiringDiagram(spec);
+    return {
+      drawing: sceneDrawing(spec),
+      report: { moves: heights.moves, conflicts: heights.conflicts, crossings: findCrossings(wiring.segments).length },
+      wiring,
+      aff: heights.aff,
+    };
+  }
   // Column layout measured on SE-011 (A1: SEC-L01 left column, N1: SEC-O01 left half).
   // A camera typical with one view runs in a narrower column (SE-011 SEC-O02: three to a sheet).
   const oneView = spec.context.kind === "ceiling" && (spec.context.views?.length ?? 1) === 1;
@@ -123,7 +135,7 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
 }
 
 /** Left and right ink of a drawing, words measured with their real extent. */
-function inkSpan(prims: Prim[], face: "calibri" | "arial"): { left: number; right: number } {
+function inkSpan(prims: Prim[], face: Face): { left: number; right: number } {
   let left = Infinity;
   let right = -Infinity;
   for (const p of prims) {

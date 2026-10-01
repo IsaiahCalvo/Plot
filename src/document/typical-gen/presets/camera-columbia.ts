@@ -14,6 +14,7 @@ const DITEK = "Ditek, PoE Surge Protector, DTK-MRJPOE";
 function col(code: string, what: string, camera: string, view: CeilingView, more: Partial<CameraInput> = {}): TypicalSpec {
   return cameraTypical({
     code,
+    scene: `col-${code.toLowerCase()}`,
     title: `Camera Type ${code}: ${what}`,
     camera,
     cameraLabel: "Camera",

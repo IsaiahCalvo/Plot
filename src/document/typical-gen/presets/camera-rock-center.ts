@@ -15,6 +15,7 @@ const IT_ROOM = "To Ditek Surge Protector in IT Room";
 
 export const RC_N2: TypicalSpec = cameraTypical({
   code: "N2",
+  scene: "rc-n2",
   title: "Camera Type N2 Detail",
   camera: "P3265-LV",
   views: [
@@ -26,6 +27,7 @@ export const RC_N2: TypicalSpec = cameraTypical({
 
 export const RC_N3: TypicalSpec = cameraTypical({
   code: "N3",
+  scene: "rc-n3",
   title: "Camera Type N3 Detail",
   camera: "P3265-LV",
   views: [{ mount: "pendant", caption: "Pendant Mounted - Interior" }],
@@ -34,6 +36,7 @@ export const RC_N3: TypicalSpec = cameraTypical({
 
 export const RC_P1: TypicalSpec = cameraTypical({
   code: "P1",
+  scene: "rc-p1",
   title: "Camera Type P1 Detail",
   camera: "P3807-PVE",
   mounts: ["TQ3201-E"],
@@ -46,6 +49,7 @@ export const RC_P1: TypicalSpec = cameraTypical({
 
 export const RC_P2: TypicalSpec = cameraTypical({
   code: "P2",
+  scene: "rc-p2",
   title: "Camera Type P2 Detail",
   camera: "P3807-PVE",
   views: [
@@ -57,6 +61,7 @@ export const RC_P2: TypicalSpec = cameraTypical({
 
 export const RC_P3: TypicalSpec = cameraTypical({
   code: "P3",
+  scene: "rc-p3",
   title: "Camera Type P3 Detail",
   camera: "P3807-PVE",
   cameraKey: "Axis, Fixed Camera, P3807-PVE",
@@ -69,6 +74,7 @@ export const RC_P3: TypicalSpec = cameraTypical({
 
 export const RC_P4: TypicalSpec = cameraTypical({
   code: "P4",
+  scene: "rc-p4",
   title: "Camera Type P4 Detail",
   camera: "P3807-PVE",
   mounts: ["TQ3201-E"],
@@ -80,6 +86,7 @@ export const RC_P4: TypicalSpec = cameraTypical({
 
 export const RC_Q1: TypicalSpec = cameraTypical({
   code: "Q1",
+  scene: "rc-q1",
   title: "Camera Type Q1 Detail",
   camera: "P3265-LVE",
   cameraKey: "Axis, Fixed degree Camera, P3265-LVE",
@@ -92,6 +99,7 @@ export const RC_Q1: TypicalSpec = cameraTypical({
 
 export const RC_Q2: TypicalSpec = cameraTypical({
   code: "Q2",
+  scene: "rc-q2",
   title: "Camera Type Q2 Detail",
   camera: "P3265-LVE",
   enclosures: [{ id: "JB1", label: "Junction Box" }, { id: "JB2", label: "Junction Box" }],
@@ -107,6 +115,7 @@ export const RC_Q2: TypicalSpec = cameraTypical({
 
 export const RC_O1: TypicalSpec = cameraTypical({
   code: "O1",
+  scene: "rc-o1",
   title: "Camera Type O1 Detail",
   camera: "F2105-RE",
   cameraKey: "Axis, Sensor Unit, F2105-RE w/Axis TF1901 Swivel Mount",
@@ -128,6 +137,7 @@ export const RC_O1: TypicalSpec = cameraTypical({
 
 export const RC_P5: TypicalSpec = cameraTypical({
   code: "P5",
+  scene: "rc-p5",
   title: "Camera Type P5 Detail",
   camera: "P3827-PVE",
   views: [{ mount: "recessedWall", caption: "Recessed Wall Mounted - Interior" }],
@@ -135,6 +145,7 @@ export const RC_P5: TypicalSpec = cameraTypical({
 
 export const RC_R1: TypicalSpec = cameraTypical({
   code: "R1",
+  scene: "rc-r1",
   title: "Camera Type R1 Detail",
   camera: "P4705-PLVE",
   cameraKey: "Axis, Fixed Camera, P4705-PLVE",

@@ -394,7 +394,7 @@ export interface TypicalSpec {
   /** Job overrides of mounting heights, by part id. */
   overrides?: Record<string, Mount>;
   /** Body typeface: SE-011 sets door details in Calibri, camera details in Arial. Default calibri. */
-  font?: "calibri" | "arial";
+  font?: "calibri" | "arial" | "verdana";
   /** Minimum gap between parts on the elevation. Inches. Default 2. */
   clearanceIn?: number;
   /** AV lines: when set, the wiring diagram draws these trunks and drops instead of the junction-box fan-out. */
@@ -412,4 +412,12 @@ export interface TypicalSpec {
    * as Schneider draws most camera typicals (camera-wiring.ts).
    */
   wiringLayout?: "fanout" | "chain";
+  /**
+   * Lifted Schneider scene the column is drawn from (scenes/index.ts, by id,
+   * e.g. "rc-n2"): his construction path for path, device art in his boxes,
+   * words bound to this data. Omitted: drawn by the generic generator.
+   */
+  scene?: string;
+  /** Parts whose product differs from the scene's (an EDC library swap): their Schneider device line work is left out and their art fills his box. */
+  sceneSwap?: string[];
 }

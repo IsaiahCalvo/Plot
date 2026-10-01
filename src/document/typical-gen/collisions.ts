@@ -1,4 +1,4 @@
-import { pt, textWidth, type Box, type Drawing, type Prim } from "./geometry.ts";
+import { pt, textWidth, type Box, type Drawing, type Face, type Prim } from "./geometry.ts";
 import { FONT_METRICS } from "./fonts/metrics.ts";
 import { findCrossings, segmentEntersBox } from "./check.ts";
 import type { Segment } from "./wiring.ts";
@@ -26,13 +26,23 @@ export interface Collision {
 type Seg = Segment & { tag: string; dashed: boolean };
 
 /** Text extent, paper inches: real advance widths, cap height above the baseline, 0.21 em below. */
-export function textBox(p: Extract<Prim, { t: "text" }>, face: "calibri" | "arial"): Box {
+export function textBox(p: Extract<Prim, { t: "text" }>, face: Face): Box {
   const font = p.font ?? face;
-  const w = textWidth(p.s, p.size, { font, bold: p.bold, italic: p.italic });
+  const w = p.len ?? textWidth(p.s, p.size, { font, bold: p.bold, italic: p.italic });
   const cap = ((FONT_METRICS[font]?.cap ?? 700) / 1000) * pt(p.size);
   const desc = 0.21 * pt(p.size);
   const a = p.anchor === "middle" ? -w / 2 : p.anchor === "end" ? -w : 0;
   if (p.rot === -90) return { x: p.x - cap, y: p.y - a - w, w: cap + desc, h: w };
+  if (p.rot && Math.abs(p.rot) > 0.01) {
+    // Any other turn (lifted scene words): the box of the turned extent.
+    const r = (p.rot * Math.PI) / 180;
+    const c = Math.cos(r);
+    const s = Math.sin(r);
+    const pts = [[a, -cap], [a + w, -cap], [a + w, desc], [a, desc]].map(([u, v]) => [p.x + u! * c - v! * s, p.y + u! * s + v! * c] as const);
+    const xs = pts.map((q) => q[0]);
+    const ys = pts.map((q) => q[1]);
+    return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  }
   return { x: p.x + a, y: p.y - cap, w, h: cap + desc };
 }
 
@@ -94,22 +104,25 @@ const grow = (b: Box, d: number): Box => shrink(b, -d);
 export function findCollisions(d: Drawing): Collision[] {
   const face = d.face ?? "calibri";
   const hits: Collision[] = [];
-  const texts = d.prims.filter((p): p is Extract<Prim, { t: "text" }> => p.t === "text").map((p) => ({ p, box: textBox(p, face) }));
-  const segs = d.prims.flatMap(segmentsOf);
+  // A lifted scene (Drawing.lifted) is Schneider's own sheet: only Plot-set prims are checked against it.
+  const lifted = new Set(d.prims.slice(0, d.lifted ?? 0));
+  const texts = d.prims.filter((p): p is Extract<Prim, { t: "text" }> => p.t === "text").map((p) => ({ p, box: textBox(p, face), scene: lifted.has(p) }));
+  const segs = d.prims.flatMap((p) => segmentsOf(p).map((s) => ({ ...s, scene: lifted.has(p) })));
+
   const covers = d.prims.map(filledBox).filter((b): b is Box => !!b);
   const name = (p: Prim) => (p.t === "text" ? `"${p.s}"` : p.tag ?? p.t);
 
   // Text on text (0.1 pt of anti-aliasing allowed).
   for (let i = 0; i < texts.length; i++)
     for (let j = i + 1; j < texts.length; j++)
-      if (overlap(shrink(texts[i]!.box, pt(0.1)), shrink(texts[j]!.box, pt(0.1))))
+      if (!(texts[i]!.scene && texts[j]!.scene) && overlap(shrink(texts[i]!.box, pt(0.1)), shrink(texts[j]!.box, pt(0.1))))
         hits.push({ kind: "text/text", a: name(texts[i]!.p), b: name(texts[j]!.p), x: texts[i]!.box.x, y: texts[i]!.box.y });
 
   // Lines through text.
-  for (const { p, box } of texts) {
+  for (const { p, box, scene } of texts) {
     if (p.halo) continue;
     if (covers.some((c) => inside(box, c))) continue;
-    const hit = segs.find((s) => segmentEntersBox(s, shrink(box, pt(0.15))));
+    const hit = segs.find((s) => !(scene && s.scene) && segmentEntersBox(s, shrink(box, pt(0.15))));
     if (hit) hits.push({ kind: "text/line", a: name(p), b: hit.tag || "line", x: hit.x1, y: hit.y1 });
   }
 

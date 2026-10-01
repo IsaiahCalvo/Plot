@@ -98,8 +98,18 @@ describe("drawing details", () => {
     expect(drawingToSvg({ width: 1, height: 1, prims: w.prims })).not.toMatch(/<ellipse[^>]*fill="#fff"/);
   });
 
-  it("N1 draws both mounting views, recessed and surface, each with its camera", () => {
-    const t = generateTypical(CAMERA_N1);
+  it("N1 is Schneider's SEC-O01 column lifted by construction: both views, slab hatch, Axis art in his boxes", () => {
+    const p = generateTypical(CAMERA_N1).drawing.prims;
+    const words = p.flatMap((q) => (q.t === "text" ? [q.s] : []));
+    expect(words).toEqual(expect.arrayContaining(["Recessed Ceiling Mounted - Interior", "Surface Ceiling Mounted - Interior", "Ceiling Slab", "Finished Ceiling"]));
+    expect(p.filter((q) => q.tag === "hatch").length).toBeGreaterThan(0);
+    const art = p.filter((q) => q.tag === "cameraArt");
+    expect(art.length).toBeGreaterThanOrEqual(2);
+    expect(art.every((q) => q.t === "path" && (q.fill === undefined || q.fill === "none"))).toBe(true);
+  });
+
+  it("N1 through the generic generator draws both mounting views, recessed and surface, each with its camera", () => {
+    const t = generateTypical({ ...CAMERA_N1, scene: undefined });
     const p = t.drawing.prims;
     expect(p.some((q) => q.tag === "view:recessed")).toBe(true);
     expect(p.some((q) => q.tag === "view:surface")).toBe(true);
