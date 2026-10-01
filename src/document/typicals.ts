@@ -11,7 +11,7 @@ import type { TypicalSpec } from "./typical-gen/types.ts";
  * built separately), or a pointer at another firm's drawing.
  */
 
-export const TYPICAL_KINDS = ["door", "camera", "intercom", "misc"] as const;
+export const TYPICAL_KINDS = ["door", "camera", "intercom", "misc", "av"] as const;
 export type TypicalKind = (typeof TYPICAL_KINDS)[number];
 
 export type TypicalKindInfo = {
@@ -33,6 +33,7 @@ export const TYPICAL_KIND_INFO: { readonly [Kind in TypicalKind]: TypicalKindInf
   camera: { label: "Camera", section: "O", sheetTitle: "Camera Details", columns: 3, families: ["N", "O", "P", "Q", "R"], titleWord: "Detail" },
   intercom: { label: "Intercom", section: "K", sheetTitle: "Intercom System Details", columns: 3, families: ["K"], titleWord: "Installation and Wiring Detail" },
   misc: { label: "Miscellaneous", section: "M", sheetTitle: "Miscellaneous Device Details", columns: 2, families: ["M"], titleWord: "Layout and Wiring" },
+  av: { label: "Paging", section: "S", sheetTitle: "AV and Paging Details", columns: 2, families: ["S"], titleWord: "Detail" },
 };
 
 export type TypicalImage = {

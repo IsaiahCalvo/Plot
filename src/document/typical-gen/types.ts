@@ -30,9 +30,11 @@ export type Slot =
   | "latchJamb" // in the latch jamb of the frame (electric strikes)
   | "overDoor" // on the wall above the frame head (REX motion sensors)
   | "aboveCeiling" // junction boxes, outlets over the ceiling
-  | "ceiling" // in the ceiling plane (dome cameras)
+  | "ceiling" // in the ceiling plane (dome cameras, ceiling speakers)
   | "operatorHead" // operator header over the opening (sliding door operator, roll-up operator)
-  | "floor"; // in the floor at the opening (overhead door contact on armored cable)
+  | "floor" // in the floor at the opening (overhead door contact on armored cable)
+  | "wall" // on a plain wall (AV: wall speakers, horns, strobes, call switches)
+  | "backboard"; // head-end equipment on the plywood backboard or in a rack
 
 /** Which face of the door the part shows on. */
 export type Face = "entry" | "exit" | "both";
@@ -58,6 +60,15 @@ export type PartKind =
   | "doorOperator"
   | "actuator"
   | "other"
+  // AV / paging typicals (family S).
+  | "speaker"
+  | "horn"
+  | "strobe"
+  | "siren"
+  | "attenuator"
+  | "callSwitch"
+  | "amplifier"
+  | "pagingInterface"
   // Camera typicals (chain wiring): parts between the home run and the camera.
   | "surgeProtector"
   | "mediaConverter"
@@ -124,7 +135,8 @@ export interface PartSpec {
   /** Higher keeps its spot in a collision; the lower one moves. Default 0. */
   priority?: number;
   /** Parts that pass wires through (hinges) or hold jacks (outlets). */
-  role?: "device" | "passThrough" | "enclosure" | "inEnclosure";
+  /** remote: shown only in the wiring (the next speakers on a line); takes no room on the views. */
+  role?: "device" | "passThrough" | "enclosure" | "inEnclosure" | "remote";
   terminals: Terminal[];
   /** Inside the device box: switch or coil pictures, grouped by terminals. */
   internals?: Internal[];
@@ -142,9 +154,18 @@ export interface PartSpec {
    */
   showAllTerminals?: boolean;
   /**
-   * Camera typicals: the line art drawn for this part in the mounting views,
-   * by symbol id (Axis's vector art in symbols/camera-art.ts, or a shape from
-   * camera-shapes.ts drawn from the maker's published dimensions).
+   * A code band the part's center must stay in, beside ADA: NFPA 72 puts a
+   * wall strobe's lens 80–96 in AFF. Heights never leave it; an override
+   * outside it is a conflict.
+   */
+  codeBand?: { minIn: number; maxIn: number; rule: string };
+  /** On a 25 V or 70 V speaker line: the tap the installer sets, in watts. */
+  tapWatts?: number;
+  /**
+   * The line art drawn for this part in the views. Camera typicals: a symbol
+   * id (Axis's vector art in symbols/camera-art.ts, or a shape from
+   * camera-shapes.ts). AV typicals: the mounting hardware picture
+   * ("backCan", "tileBridge", "rails", "backBox", "weatherBox", "backboard").
    */
   art?: string;
   /** Chain wiring: the enclosure part (dashed box) this part sits in. */
@@ -311,7 +332,51 @@ export interface CeilingView {
   callouts?: { target: CalloutTarget; lines: string[] }[];
 }
 
-export type Context = DoorContext | CeilingContext;
+/**
+ * AV and paging views, side by side (Plot's S family): ceiling sections for
+ * ceiling speakers (lay-in tile, hard lid), wall elevations from floor to
+ * ceiling for wall devices (heights dimensioned), and the head-end backboard.
+ * Inches.
+ */
+export interface AvContext {
+  kind: "av";
+  /** Finished ceiling, inches above finished floor. */
+  ceilingIn: number;
+  /** Finished ceiling to the underside of the slab. */
+  plenumIn: number;
+  views: AvView[];
+  /** Callout on the field cable in the views, e.g. ["16/2 Speaker Cable", "thru J-hooks"]. */
+  cableCallout?: string[];
+}
+
+export interface AvView {
+  /** tile: lay-in ceiling with tile bridge; hardLid: drywall with back can on rails; wall / outdoor: wall elevation; backboard: head-end. */
+  mount: "tile" | "hardLid" | "wall" | "outdoor" | "backboard";
+  caption: string;
+  /** Parts drawn in this view, by id. Omitted: every part whose slot suits the view. */
+  parts?: string[];
+  /** Width of wall shown, inches (wall, outdoor and backboard views). */
+  widthIn?: number;
+}
+
+export type Context = DoorContext | CeilingContext | AvContext;
+
+/**
+ * A line drawn the way paging lines are wired: a trunk cable with a parallel
+ * drop to each device (Bogen's own parallel drawing), never a chain through
+ * the devices. Used for 25 V / 70 V speaker lines, CAN buses and head-end
+ * links instead of the Schneider fan-out.
+ */
+export interface AvLine {
+  /** The cable (in `cables`) whose code, label, home words and conductor colors the line uses. */
+  cable: string;
+  /** Where the line starts. Omitted: a home run from the top. Else a device's terminals, one per conductor. */
+  from?: { part: string; lands: (string | null)[] };
+  /** Devices fed in parallel, left to right; one terminal per conductor (null = not landed there). */
+  drops: { part: string; lands: (string | null)[] }[];
+  /** Words at the far end of the trunk, e.g. "To Next Speaker". */
+  end?: string;
+}
 
 export interface TypicalSpec {
   /** Family letter plus number, e.g. "A1". */
@@ -332,6 +397,8 @@ export interface TypicalSpec {
   font?: "calibri" | "arial";
   /** Minimum gap between parts on the elevation. Inches. Default 2. */
   clearanceIn?: number;
+  /** AV lines: when set, the wiring diagram draws these trunks and drops instead of the junction-box fan-out. */
+  avLines?: AvLine[];
   /**
    * Device boxes left to right in the wiring diagram, by part id, when the
    * cable order alone would not give it (a lock circuit through a sensor relay

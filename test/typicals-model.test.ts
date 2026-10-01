@@ -32,7 +32,7 @@ const bubble = (document: PlotDocument, index = -1) => {
 describe("Cable Types and Typicals on the Project", () => {
   it("seeds a new Project with the EDC cable list and no Typicals", () => {
     const doc = createProject({ name: "Job", now: NOW });
-    expect(doc.cableTypes.map((type) => type.code)).toEqual(["A1", "C1", "D1", "D2", "E1", "E2", "G1", "G4", "L", "L1", "L2", "L3", "L4"]);
+    expect(doc.cableTypes.map((type) => type.code)).toEqual(["A1", "C1", "D1", "D2", "E1", "E2", "G1", "G4", "L", "L1", "L2", "L3", "L4", "P1", "P2", "P3", "P4"]);
     expect(doc.typicals).toEqual([]);
     expect(doc.tagStyle).toBe("auto");
   });
@@ -168,7 +168,7 @@ describe("undo and the file", () => {
     (raw.devices as Record<string, unknown>[])[0]!.cable = null;
     (raw.devices as Record<string, unknown>[])[0]!.typical = null;
     doc = parsePlot(JSON.stringify(raw));
-    expect(doc.cableTypes).toHaveLength(13);
+    expect(doc.cableTypes).toHaveLength(17);
     expect(doc.typicals).toEqual([]);
     expect(doc.tagStyle).toBe("auto");
     expect(bubble(doc)).toEqual({ cable: "", typical: "" });

@@ -38,3 +38,18 @@ Agreed with Isaiah on 2026-09-30, from `docs/reference/schneider/study/typicals.
 - AV typicals next: Bogen ceiling and wall speakers, horns, sirens, strobes, paging amplifiers (25/70 V taps).
 - Not a phone feature: typicals are built at a desk with a mouse; phone layouts get no further work here.
 - Spelling: American English everywhere in the UI ("color", not "colour").
+
+## Fidelity rule (2026-10-01)
+
+A Plot typical is one-to-one with Schneider's. The only allowed differences: the device itself (Verkada, i-PRO, Hanwha, Axis... in place of Schneider's), crisp vector art in place of his raster crops, and text formatting Isaiah approves (e.g. line breaks). Everything else — layout, wall and ceiling construction, how the ceiling dies into the wall, wiring, junction boxes, splices, callouts, notes — matches Schneider. No "justified" differences without Isaiah's sign-off.
+- Every wire goes through the junction box as Schneider draws it, so terminations can be tested there.
+- A DPDT push button: one pole breaks lock power, the other sends a REX.
+- Every typical is checked by an independent auditor (a model that did not build it), region by region, until it finds no unapproved difference.
+
+## Rulings for the audits (2026-10-01)
+
+- Terminals: every terminal is a plain open circle; filled dots only at splices (Isaiah approved, terminal-editor round). Approved difference from Schneider's slashed reader terminals.
+- A Schneider reproduction keeps Schneider's own device, size, heights and door: A1 reproduces SE-011 exactly (10-terminal reader block, +24 VDC, lock and hinge at 42", 3'-6" x 8'-0" door, 3" frame face). The OSDP 4-wire reader, the 3'-0" x 7'-0" door and other EDC choices live in EDC library typicals (A1-OSDP and the like), which copy the reproduction with only the device swapped.
+- Revision clouds and deltas from a Schneider job are not carried into library typicals.
+- Every push button that releases a door breaks lock power on one pole; a DPDT button also sends REX on the other (applies to D5 and every other door with a button).
+- AV typicals use the family letter V, and cable codes that appear in no Schneider legend.

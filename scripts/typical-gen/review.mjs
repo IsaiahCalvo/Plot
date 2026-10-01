@@ -11,6 +11,10 @@
 // Or SCHNEIDER_DIR=<the references/schneider folder> finds all four by name.
 // The camera typicals of all four jobs (review-cameras.mjs) join the set too.
 // A region whose PDF is not given keeps its Plot side and says so.
+//
+// AV typicals (family S) have no SE-011 page; their references are Bogen's
+// connectivity drawings (BOGEN_DIR) and Elyon's Rock Center AV set (RCH_AV_PDF),
+// listed in review-av-regions.mjs. Without them the AV regions keep their Plot side.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
@@ -25,6 +29,8 @@ const { REVIEW: SE011_REGIONS } = await import(pathToFileURL(join(root, "scripts
 const { HARDWARE_REVIEW, PLOT_ONLY } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-regions-hardware.mjs")).href);
 const { CAMERA_REVIEW } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-cameras.mjs")).href);
 const REVIEW = [...SE011_REGIONS, ...HARDWARE_REVIEW, ...CAMERA_REVIEW];
+const { AV_REVIEW } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-av-regions.mjs")).href);
+const { AV_TYPICALS } = await import(pathToFileURL(join(root, "src/document/typical-gen/presets/av-index.ts")).href);
 const { chromium } = await import("playwright");
 
 const DPI = 200;
@@ -38,6 +44,8 @@ const PDFS = {
 };
 if (!PDFS.se011 || !existsSync(PDFS.se011)) throw new Error("Set SCHNEIDER_PDF to SE-011 (or SCHNEIDER_DIR)");
 const SOURCES = { se011: "SE-011 Rev2 (Rock Center)", galaxy: "Galaxy Core and Shell Rev3", madison: "550 Madison submittal Rev2", columbia: "Columbia Site O Rev4" };
+const bogenDir = process.env.BOGEN_DIR;
+const rchPdf = process.env.RCH_AV_PDF ?? inDir("Rockefeller Center Hotel", "RCH - AV System Shop Drawings Rev0 - 2024-05-30 - 18 pages.pdf");
 
 const jobs = {
   a1: gen.DOOR_A1,
@@ -107,6 +115,34 @@ try {
     await (await page.$("svg")).screenshot({ path: join(out, `${p.name}-plot.png`) });
     manifest.push({ region: p.name, title: p.title, typical: p.job, source: "none: no Schneider counterpart in the four jobs", schneider: null, plotSvg: `${p.name}-plot.svg`, plotPng: `${p.name}-plot.png`, changed: p.changed, justified: p.justified ?? [] });
   }
+  // AV regions: Plot's views (down to the key list) or wiring alone, beside the drawing it was built from.
+  for (const r of AV_REVIEW) {
+    const spec = AV_TYPICALS.find((t) => t.code === r.job);
+    const t = gen.generateTypical(spec);
+    let d;
+    if (r.plot === "wiring") d = { width: t.wiring.width, height: t.wiring.height, prims: t.wiring.prims, face: t.drawing.face };
+    else {
+      const [, keyTop] = anchorOf(t.drawing.prims, { tag: "keyList", at: "topLeft" });
+      d = { ...t.drawing, height: keyTop - 0.1 };
+    }
+    let svg = gen.drawingToSvg(d, DPI, 0.1, { css });
+    if (r.device) {
+      const box = d.prims.find((p) => p.tag === `device:${r.device}`);
+      svg = windowSvg(svg, box.x - 0.35, box.y - 0.9, box.w + 0.7, box.h + 1.25);
+    }
+    writeFileSync(join(out, `${r.name}-plot.svg`), svg);
+    await page.setContent(`<html><body style="margin:0;background:#fff">${svg}</body></html>`);
+    await page.evaluate(() => document.fonts.ready);
+    await (await page.$("svg")).screenshot({ path: join(out, `${r.name}-plot.png`) });
+    const refPdf = r.ref.src === "bogen" ? bogenDir && join(bogenDir, r.ref.file) : rchPdf;
+    if (!refPdf || !existsSync(refPdf)) {
+      console.warn(`${r.name}: no ${r.ref.src} PDF given, reference not cropped`);
+      continue;
+    }
+    crops.push({ pdf: refPdf, page: r.ref.page, rect: r.ref.rect, dpi: DPI, png: join(out, `${r.name}-reference.png`) });
+    const reference = r.ref.src === "bogen" ? `Bogen, ${r.ref.file}` : `Elyon for Schneider, RCH AV System Shop Drawings Rev0, page ${r.ref.page}`;
+    manifest.push({ region: r.name, title: r.title, typical: r.job, reference, referencePng: `${r.name}-reference.png`, plotSvg: `${r.name}-plot.svg`, plotPng: `${r.name}-plot.png`, changed: r.changed, justified: r.justified ?? [] });
+  }
 } finally {
   await browser.close();
 }
@@ -114,5 +150,5 @@ const plan = join(out, ".crops.json");
 writeFileSync(plan, JSON.stringify(crops));
 const py = spawnSync("python3", [join(root, "scripts/typical-gen/review-crops.py"), plan], { stdio: "inherit" });
 if (py.status !== 0) throw new Error("review-crops.py failed");
-writeFileSync(join(out, "manifest.json"), JSON.stringify({ round: "2026-10-01 hardware and cameras", dpi: DPI, source: "SE-011 Rev2 (Rock Center), Galaxy Core and Shell Rev3, 550 Madison submittal Rev2, Columbia Site O Rev4; page per region", regions: manifest }, null, 2) + "\n");
+writeFileSync(join(out, "manifest.json"), JSON.stringify({ round: "2026-10-01 hardware and cameras", dpi: DPI, source: "SE-011 Rev2 (Rock Center), Galaxy Core and Shell Rev3, 550 Madison submittal Rev2, Columbia Site O Rev4; AV (S family): Bogen connectivity drawings and RCH AV shop drawings; page per region", regions: manifest }, null, 2) + "\n");
 console.log(`wrote ${manifest.length} regions to ${out}`);

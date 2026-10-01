@@ -47,7 +47,7 @@ export function mountToAff(mount: Mount, context: Context): number | null {
 /** The band a part's centre may travel in, or null when its slot is fixed. */
 function travel(part: PartSpec, context: Context): [number, number] | null {
   const half = part.size.h / 2;
-  const wall: Slot[] = ["wallLatch", "wallHinge"];
+  const wall: Slot[] = ["wallLatch", "wallHinge", "wall", "backboard"];
   if (wall.includes(part.slot)) return [half, context.ceilingIn - half];
   if (context.kind !== "door") return null;
   if (part.slot === "latchEdge" || part.slot === "hingeJamb" || part.slot === "latchJamb") {
@@ -63,7 +63,11 @@ export function adaProblem(part: PartSpec, aff: number): string | null {
   if (part.operable && (aff < ADA.reachMinIn || aff > ADA.reachMaxIn)) {
     return `${part.label} at ${fmt(aff)} AFF is outside the ${ADA.reachMinIn}"–${ADA.reachMaxIn}" reach range`;
   }
-  const onWall = part.slot === "wallLatch" || part.slot === "wallHinge";
+  const band = part.codeBand;
+  if (band && (aff < band.minIn - 1e-9 || aff > band.maxIn + 1e-9)) {
+    return `${part.label} at ${fmt(aff)} AFF is outside ${band.rule} (${band.minIn}"–${band.maxIn}")`;
+  }
+  const onWall = part.slot === "wallLatch" || part.slot === "wallHinge" || part.slot === "wall";
   const lo = aff - part.size.h / 2;
   const hi = aff + part.size.h / 2;
   if (onWall && part.size.d > ADA.protrusionMaxIn && hi > ADA.protrusionLowIn && lo < ADA.protrusionHighIn) {
@@ -76,7 +80,7 @@ export function adaProblem(part: PartSpec, aff: number): string | null {
 export function shareLane(a: PartSpec, b: PartSpec): boolean {
   if (a.slot !== b.slot) return false;
   // A box and what sits in it, or a camera and its mount kit, share space by design.
-  const nests = (p: PartSpec) => p.role === "enclosure" || p.role === "inEnclosure" || p.kind === "mountKit";
+  const nests = (p: PartSpec) => p.role === "enclosure" || p.role === "inEnclosure" || p.kind === "mountKit" || p.role === "remote";
   if (nests(a) || nests(b)) return false;
   // The two leaves of a pair are different places.
   if ((a.leaf ?? "active") !== (b.leaf ?? "active")) return false;

@@ -2,6 +2,8 @@ import { TEXT, bounds, getBodyFace, pt, setBodyFace, shift, wrap, type Drawing, 
 import { resolveHeights, type Conflict, type Move } from "./heights.ts";
 import { doorElevations } from "./door-elevation.ts";
 import { ceilingSection } from "./ceiling-view.ts";
+import { avViews } from "./av-view.ts";
+import { avWiringDiagram } from "./av-wiring.ts";
 import { keyList, notesBlock } from "./annotate.ts";
 import { wiringDiagram, type WiringOut } from "./wiring.ts";
 import { chainWiring } from "./camera-wiring.ts";
@@ -71,6 +73,15 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
     prims.push(...keys.prims);
     notesY = ey + elev.floorY + pt(26.52);
     notesX = pt(34.02);
+  } else if (spec.context.kind === "av") {
+    // AV (S family): views side by side, centred; keys and notes under them, left aligned.
+    const av = avViews(spec, spec.context, heights.aff);
+    const top = pt(24) + titleDrop;
+    prims.push(...shift(av.prims, Math.max(pt(20), (W - av.width) / 2), top));
+    const keys = keyList(spec, pt(40), top + av.height + pt(16), pt(300), pt(9.84));
+    prims.push(...keys.prims);
+    notesY = top + av.height + pt(16) + keys.height + pt(14);
+    notesX = pt(34.02);
   } else {
     if (!sec) throw new Error("unreachable");
     const sy = pt(52.73) - sec.slabY + titleDrop; // slab top 52.73 pt under the column top (lower under a two-line title)
@@ -82,11 +93,11 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   }
   let y = notesY;
   if (spec.notes) {
-    const n = notesBlock(spec.notes.heading, spec.notes.paragraphs, notesX, notesY, pt(245));
+    const n = notesBlock(spec.notes.heading, spec.notes.paragraphs, notesX, notesY, spec.context.kind === "av" ? pt(420) : pt(245));
     prims.push(...n.prims);
     y = n.lastBaseline;
   }
-  const wiring = spec.wiringLayout === "chain" ? chainWiring(spec) : wiringDiagram(spec);
+  const wiring = spec.avLines ? avWiringDiagram(spec) : spec.wiringLayout === "chain" ? chainWiring(spec) : wiringDiagram(spec);
   const wb = bounds(wiring.prims);
   // SE-011 puts the junction box top on one sheet line, 338 pt under the column
   // top (360 pt on the page) on both A1 and N1, whatever the text above; Plot
