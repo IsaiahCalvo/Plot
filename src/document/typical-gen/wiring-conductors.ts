@@ -42,6 +42,10 @@ export function drawConductors(spec: TypicalSpec, plan: WiringPlan, b: Bands, pe
       const used = order.filter((i) => c.conductors[i]!.to.length);
       const pins = used.map((i) => strip.pins.get(assign.get(`${c.id}#${i}`)!)!);
       fanX = pins.reduce((a, v) => a + v, 0) / Math.max(pins.length, 1);
+      // SE-011 converges four conductors in 4.5 pt. A wider bundle converges
+      // more steeply so its slant stays clear of the cable tag beside the stub.
+      const reach = Math.max(0, ...pins.map((p) => Math.abs(p - fanX)));
+      const converge = Math.max(SE.fan, Math.min(reach * 0.7, regroupTop - bottom - SE.fan));
       order.forEach((i, k) => {
         const net = `${c.id}#${i}`;
         const bx = x + (k - (n - 1) / 2) * SE.pitch;
@@ -53,7 +57,7 @@ export function drawConductors(spec: TypicalSpec, plan: WiringPlan, b: Bands, pe
         }
         const px = strip.pins.get(assign.get(net)!)!;
         pen.path(net, [[x, b.breakout], [bx, b.breakout + SE.fan], [bx, b.jbBottom], [px, b.stripTop]]);
-        pen.path(net, [[px, bottom], [px, regroupTop - SE.fan], [fanX, regroupTop]]);
+        pen.path(net, [[px, bottom], [px, regroupTop - converge], [fanX, regroupTop]]);
         colorText(pen, px, bottom + SE.abbrBelow, ABBR[color] ?? color);
       });
       pen.seg(c.id, fanX, regroupTop, fanX, b.fanTop, SE.stubW);

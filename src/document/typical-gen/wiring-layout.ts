@@ -225,9 +225,12 @@ function planStrips(spec: TypicalSpec, columns: Map<string, number>, pinX: (t: T
     const assign = new Map<string, string>();
     let k = 0;
     for (const c of through) {
-      for (const i of conductorOrder(c, pinX)) if (c.conductors[i]!.to.length) assign.set(`${c.id}#${i}`, part.terminals[k++]?.name ?? `P${k}`);
+      for (const i of conductorOrder(c, pinX)) if (c.conductors[i]!.to.length) assign.set(`${c.id}#${i}`, stripPinName(part, k++));
     }
+    // More conductors than the hinge has wires: the strip grows (and the
+    // terminal editor warns), rather than dropping a conductor.
     const n = Math.max(part.terminals.length, k);
+    const names = Array.from({ length: n }, (_, i) => stripPinName(part, i));
     const w = (n - 1) * PIN_PITCH + 2 * SE.stripPad;
     // SE-011: the last cable's conductors drop straight onto their pins; the ones to its left jog over.
     const last = through[through.length - 1];
@@ -236,15 +239,19 @@ function planStrips(spec: TypicalSpec, columns: Map<string, number>, pinX: (t: T
       const order = conductorOrder(last, pinX);
       const firstUsed = order.findIndex((i) => last.conductors[i]!.to.length);
       const bx = columns.get(last.id)! + (firstUsed - (order.length - 1) / 2) * PIN_PITCH;
-      const pinIndex = part.terminals.findIndex((t) => t.name === assign.get(`${last.id}#${order[firstUsed]}`));
+      const pinIndex = names.indexOf(assign.get(`${last.id}#${order[firstUsed]}`)!);
       x = bx - pinIndex * PIN_PITCH - SE.stripPad;
     }
     const pins = new Map<string, number>();
-    part.terminals.forEach((t, i) => pins.set(t.name, x + SE.stripPad + i * PIN_PITCH));
-    strips.push({ part, terminals: part.terminals, box: { x, y: 0, w, h: SE.stripRectH }, pins });
+    names.forEach((name, i) => pins.set(name, x + SE.stripPad + i * PIN_PITCH));
+    strips.push({ part, terminals: names.map((name) => part.terminals.find((t) => t.name === name) ?? { name }), box: { x, y: 0, w, h: SE.stripRectH }, pins });
     stripPins.set(part.id, assign);
   }
   return { strips, stripPins };
+}
+
+function stripPinName(part: PartSpec, i: number): string {
+  return part.terminals[i]?.name ?? `P${i + 1}`;
 }
 
 /**
