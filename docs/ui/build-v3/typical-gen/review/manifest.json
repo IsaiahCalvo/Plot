@@ -1,7 +1,7 @@
 {
   "round": "2026-10-01",
   "dpi": 200,
-  "source": "SE-011 Rev2 (Rock Center), pages 81 and 95",
+  "source": "SE-011 Rev2 (Rock Center) pages 81, 95-99; 550 Madison Rev2 pages 66-72; Columbia Site O Rev4 pages 67-68; Galaxy Core and Shell Rev3 pages 146-151",
   "regions": [
     {
       "region": "a1-elevations",
@@ -185,6 +185,801 @@
       "justified": [
         "Wiring is centred under the column; Schneider's sits 17 pt right of centre.",
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
+      ]
+    },
+    {
+      "region": "cam-rc-n2",
+      "title": "Rock Center SE-011 Camera Type N2, whole detail",
+      "typical": "rc-N2",
+      "schneider": "cam-rc-n2-schneider.png",
+      "plotSvg": "cam-rc-n2-plot.svg",
+      "plotPng": "cam-rc-n2-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-rc-n3",
+      "title": "Rock Center SE-011 Camera Type N3, whole detail",
+      "typical": "rc-N3",
+      "schneider": "cam-rc-n3-schneider.png",
+      "plotSvg": "cam-rc-n3-plot.svg",
+      "plotPng": "cam-rc-n3-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-rc-p1",
+      "title": "Rock Center SE-011 Camera Type P1, whole detail",
+      "typical": "rc-P1",
+      "schneider": "cam-rc-p1-schneider.png",
+      "plotSvg": "cam-rc-p1-plot.svg",
+      "plotPng": "cam-rc-p1-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-rc-p2",
+      "title": "Rock Center SE-011 Camera Type P2, whole detail",
+      "typical": "rc-P2",
+      "schneider": "cam-rc-p2-schneider.png",
+      "plotSvg": "cam-rc-p2-plot.svg",
+      "plotPng": "cam-rc-p2-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-rc-p3",
+      "title": "Rock Center SE-011 Camera Type P3, whole detail",
+      "typical": "rc-P3",
+      "schneider": "cam-rc-p3-schneider.png",
+      "plotSvg": "cam-rc-p3-plot.svg",
+      "plotPng": "cam-rc-p3-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-rc-p4",
+      "title": "Rock Center SE-011 Camera Type P4, whole detail",
+      "typical": "rc-P4",
+      "schneider": "cam-rc-p4-schneider.png",
+      "plotSvg": "cam-rc-p4-plot.svg",
+      "plotPng": "cam-rc-p4-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-rc-q1",
+      "title": "Rock Center SE-011 Camera Type Q1, whole detail",
+      "typical": "rc-Q1",
+      "schneider": "cam-rc-q1-schneider.png",
+      "plotSvg": "cam-rc-q1-plot.svg",
+      "plotPng": "cam-rc-q1-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-rc-q2",
+      "title": "Rock Center SE-011 Camera Type Q2, whole detail",
+      "typical": "rc-Q2",
+      "schneider": "cam-rc-q2-schneider.png",
+      "plotSvg": "cam-rc-q2-plot.svg",
+      "plotPng": "cam-rc-q2-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-rc-o1",
+      "title": "Rock Center SE-011 Camera Type O1, whole detail",
+      "typical": "rc-O1",
+      "schneider": "cam-rc-o1-schneider.png",
+      "plotSvg": "cam-rc-o1-plot.svg",
+      "plotPng": "cam-rc-o1-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-rc-p5",
+      "title": "Rock Center SE-011 Camera Type P5, whole detail",
+      "typical": "rc-P5",
+      "schneider": "cam-rc-p5-schneider.png",
+      "plotSvg": "cam-rc-p5-plot.svg",
+      "plotPng": "cam-rc-p5-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-rc-r1",
+      "title": "Rock Center SE-011 Camera Type R1, whole detail",
+      "typical": "rc-R1",
+      "schneider": "cam-rc-r1-schneider.png",
+      "plotSvg": "cam-rc-r1-plot.svg",
+      "plotPng": "cam-rc-r1-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-550-n1",
+      "title": "550 Madison Camera Type N1, whole detail",
+      "typical": "550-N1",
+      "schneider": "cam-550-n1-schneider.png",
+      "plotSvg": "cam-550-n1-plot.svg",
+      "plotPng": "cam-550-n1-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-550-n2",
+      "title": "550 Madison Camera Type N2, whole detail",
+      "typical": "550-N2",
+      "schneider": "cam-550-n2-schneider.png",
+      "plotSvg": "cam-550-n2-plot.svg",
+      "plotPng": "cam-550-n2-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-550-n3",
+      "title": "550 Madison Camera Type N3, whole detail",
+      "typical": "550-N3",
+      "schneider": "cam-550-n3-schneider.png",
+      "plotSvg": "cam-550-n3-plot.svg",
+      "plotPng": "cam-550-n3-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-550-n4",
+      "title": "550 Madison Camera Type N4, whole detail",
+      "typical": "550-N4",
+      "schneider": "cam-550-n4-schneider.png",
+      "plotSvg": "cam-550-n4-plot.svg",
+      "plotPng": "cam-550-n4-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-550-n5",
+      "title": "550 Madison Camera Type N5, whole detail",
+      "typical": "550-N5",
+      "schneider": "cam-550-n5-schneider.png",
+      "plotSvg": "cam-550-n5-plot.svg",
+      "plotPng": "cam-550-n5-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-550-o1",
+      "title": "550 Madison Camera Type O1, whole detail",
+      "typical": "550-O1",
+      "schneider": "cam-550-o1-schneider.png",
+      "plotSvg": "cam-550-o1-plot.svg",
+      "plotPng": "cam-550-o1-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-550-o2",
+      "title": "550 Madison Camera Type O2, whole detail",
+      "typical": "550-O2",
+      "schneider": "cam-550-o2-schneider.png",
+      "plotSvg": "cam-550-o2-plot.svg",
+      "plotPng": "cam-550-o2-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-550-o3",
+      "title": "550 Madison Camera Type O3, whole detail",
+      "typical": "550-O3",
+      "schneider": "cam-550-o3-schneider.png",
+      "plotSvg": "cam-550-o3-plot.svg",
+      "plotPng": "cam-550-o3-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-550-o4",
+      "title": "550 Madison Camera Type O4, whole detail",
+      "typical": "550-O4",
+      "schneider": "cam-550-o4-schneider.png",
+      "plotSvg": "cam-550-o4-plot.svg",
+      "plotPng": "cam-550-o4-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-550-p1",
+      "title": "550 Madison Camera Type P1, whole detail",
+      "typical": "550-P1",
+      "schneider": "cam-550-p1-schneider.png",
+      "plotSvg": "cam-550-p1-plot.svg",
+      "plotPng": "cam-550-p1-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-550-p2",
+      "title": "550 Madison Camera Type P2, whole detail",
+      "typical": "550-P2",
+      "schneider": "cam-550-p2-schneider.png",
+      "plotSvg": "cam-550-p2-plot.svg",
+      "plotPng": "cam-550-p2-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-550-q1",
+      "title": "550 Madison Camera Type Q1, whole detail",
+      "typical": "550-Q1",
+      "schneider": "cam-550-q1-schneider.png",
+      "plotSvg": "cam-550-q1-plot.svg",
+      "plotPng": "cam-550-q1-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-550-q2",
+      "title": "550 Madison Camera Type Q2, whole detail",
+      "typical": "550-Q2",
+      "schneider": "cam-550-q2-schneider.png",
+      "plotSvg": "cam-550-q2-plot.svg",
+      "plotPng": "cam-550-q2-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-550-r1",
+      "title": "550 Madison Camera Type R1, whole detail",
+      "typical": "550-R1",
+      "schneider": "cam-550-r1-schneider.png",
+      "plotSvg": "cam-550-r1-plot.svg",
+      "plotPng": "cam-550-r1-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-550-s1",
+      "title": "550 Madison Camera Type S1, whole detail",
+      "typical": "550-S1",
+      "schneider": "cam-550-s1-schneider.png",
+      "plotSvg": "cam-550-s1-plot.svg",
+      "plotPng": "cam-550-s1-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-550-e1",
+      "title": "550 Madison Camera Type E1, whole detail",
+      "typical": "550-E1",
+      "schneider": "cam-550-e1-schneider.png",
+      "plotSvg": "cam-550-e1-plot.svg",
+      "plotPng": "cam-550-e1-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-550-e2",
+      "title": "550 Madison Camera Type E2, whole detail",
+      "typical": "550-E2",
+      "schneider": "cam-550-e2-schneider.png",
+      "plotSvg": "cam-550-e2-plot.svg",
+      "plotPng": "cam-550-e2-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-550-q3",
+      "title": "550 Madison Camera Type Q3, whole detail",
+      "typical": "550-Q3",
+      "schneider": "cam-550-q3-schneider.png",
+      "plotSvg": "cam-550-q3-plot.svg",
+      "plotPng": "cam-550-q3-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-550-n6",
+      "title": "550 Madison Camera Type N6, whole detail",
+      "typical": "550-N6",
+      "schneider": "cam-550-n6-schneider.png",
+      "plotSvg": "cam-550-n6-plot.svg",
+      "plotPng": "cam-550-n6-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-550-n7",
+      "title": "550 Madison Camera Type N7, whole detail",
+      "typical": "550-N7",
+      "schneider": "cam-550-n7-schneider.png",
+      "plotSvg": "cam-550-n7-plot.svg",
+      "plotPng": "cam-550-n7-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-col-n1",
+      "title": "Columbia Site O Camera Type N1, whole detail",
+      "typical": "col-N1",
+      "schneider": "cam-col-n1-schneider.png",
+      "plotSvg": "cam-col-n1-plot.svg",
+      "plotPng": "cam-col-n1-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-col-n2",
+      "title": "Columbia Site O Camera Type N2, whole detail",
+      "typical": "col-N2",
+      "schneider": "cam-col-n2-schneider.png",
+      "plotSvg": "cam-col-n2-plot.svg",
+      "plotPng": "cam-col-n2-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-col-n3",
+      "title": "Columbia Site O Camera Type N3, whole detail",
+      "typical": "col-N3",
+      "schneider": "cam-col-n3-schneider.png",
+      "plotSvg": "cam-col-n3-plot.svg",
+      "plotPng": "cam-col-n3-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-col-o1",
+      "title": "Columbia Site O Camera Type O1, whole detail",
+      "typical": "col-O1",
+      "schneider": "cam-col-o1-schneider.png",
+      "plotSvg": "cam-col-o1-plot.svg",
+      "plotPng": "cam-col-o1-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-col-o2",
+      "title": "Columbia Site O Camera Type O2, whole detail",
+      "typical": "col-O2",
+      "schneider": "cam-col-o2-schneider.png",
+      "plotSvg": "cam-col-o2-plot.svg",
+      "plotPng": "cam-col-o2-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-gx-n1",
+      "title": "Galaxy Core and Shell Camera Type N1, whole detail",
+      "typical": "gx-N1",
+      "schneider": "cam-gx-n1-schneider.png",
+      "plotSvg": "cam-gx-n1-plot.svg",
+      "plotPng": "cam-gx-n1-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-gx-n2",
+      "title": "Galaxy Core and Shell Camera Type N2, whole detail",
+      "typical": "gx-N2",
+      "schneider": "cam-gx-n2-schneider.png",
+      "plotSvg": "cam-gx-n2-plot.svg",
+      "plotPng": "cam-gx-n2-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-gx-n3",
+      "title": "Galaxy Core and Shell Camera Type N3, whole detail",
+      "typical": "gx-N3",
+      "schneider": "cam-gx-n3-schneider.png",
+      "plotSvg": "cam-gx-n3-plot.svg",
+      "plotPng": "cam-gx-n3-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-gx-n4",
+      "title": "Galaxy Core and Shell Camera Type N4, whole detail",
+      "typical": "gx-N4",
+      "schneider": "cam-gx-n4-schneider.png",
+      "plotSvg": "cam-gx-n4-plot.svg",
+      "plotPng": "cam-gx-n4-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-gx-n5",
+      "title": "Galaxy Core and Shell Camera Type N5, whole detail",
+      "typical": "gx-N5",
+      "schneider": "cam-gx-n5-schneider.png",
+      "plotSvg": "cam-gx-n5-plot.svg",
+      "plotPng": "cam-gx-n5-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-gx-n6",
+      "title": "Galaxy Core and Shell Camera Type N6, whole detail",
+      "typical": "gx-N6",
+      "schneider": "cam-gx-n6-schneider.png",
+      "plotSvg": "cam-gx-n6-plot.svg",
+      "plotPng": "cam-gx-n6-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-gx-n7",
+      "title": "Galaxy Core and Shell Camera Type N7, whole detail",
+      "typical": "gx-N7",
+      "schneider": "cam-gx-n7-schneider.png",
+      "plotSvg": "cam-gx-n7-plot.svg",
+      "plotPng": "cam-gx-n7-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-gx-n8",
+      "title": "Galaxy Core and Shell Camera Type N8, whole detail",
+      "typical": "gx-N8",
+      "schneider": "cam-gx-n8-schneider.png",
+      "plotSvg": "cam-gx-n8-plot.svg",
+      "plotPng": "cam-gx-n8-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-gx-n9",
+      "title": "Galaxy Core and Shell Camera Type N9, whole detail",
+      "typical": "gx-N9",
+      "schneider": "cam-gx-n9-schneider.png",
+      "plotSvg": "cam-gx-n9-plot.svg",
+      "plotPng": "cam-gx-n9-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-gx-n10",
+      "title": "Galaxy Core and Shell Camera Type N10, whole detail",
+      "typical": "gx-N10",
+      "schneider": "cam-gx-n10-schneider.png",
+      "plotSvg": "cam-gx-n10-plot.svg",
+      "plotPng": "cam-gx-n10-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-gx-n11",
+      "title": "Galaxy Core and Shell Camera Type N11, whole detail",
+      "typical": "gx-N11",
+      "schneider": "cam-gx-n11-schneider.png",
+      "plotSvg": "cam-gx-n11-plot.svg",
+      "plotPng": "cam-gx-n11-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-gx-n12",
+      "title": "Galaxy Core and Shell Camera Type N12, whole detail",
+      "typical": "gx-N12",
+      "schneider": "cam-gx-n12-schneider.png",
+      "plotSvg": "cam-gx-n12-plot.svg",
+      "plotPng": "cam-gx-n12-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-gx-n13",
+      "title": "Galaxy Core and Shell Camera Type N13, whole detail",
+      "typical": "gx-N13",
+      "schneider": "cam-gx-n13-schneider.png",
+      "plotSvg": "cam-gx-n13-plot.svg",
+      "plotPng": "cam-gx-n13-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-gx-n14",
+      "title": "Galaxy Core and Shell Camera Type N14, whole detail",
+      "typical": "gx-N14",
+      "schneider": "cam-gx-n14-schneider.png",
+      "plotSvg": "cam-gx-n14-plot.svg",
+      "plotPng": "cam-gx-n14-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-gx-o1",
+      "title": "Galaxy Core and Shell Camera Type O1, whole detail",
+      "typical": "gx-O1",
+      "schneider": "cam-gx-o1-schneider.png",
+      "plotSvg": "cam-gx-o1-plot.svg",
+      "plotPng": "cam-gx-o1-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-gx-n16",
+      "title": "Galaxy Core and Shell Camera Type N16, whole detail",
+      "typical": "gx-N16",
+      "schneider": "cam-gx-n16-schneider.png",
+      "plotSvg": "cam-gx-n16-plot.svg",
+      "plotPng": "cam-gx-n16-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+      ]
+    },
+    {
+      "region": "cam-gx-n17",
+      "title": "Galaxy Core and Shell Camera Type N17, whole detail",
+      "typical": "gx-N17",
+      "schneider": "cam-gx-n17-schneider.png",
+      "plotSvg": "cam-gx-n17-plot.svg",
+      "plotPng": "cam-gx-n17-plot.png",
+      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "justified": [
+        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
+        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
+        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
+        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
       ]
     }
   ]

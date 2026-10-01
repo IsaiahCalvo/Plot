@@ -12,9 +12,14 @@ import pymupdf
 
 
 def main() -> None:
-    doc = pymupdf.open(sys.argv[1])
+    docs = {}
     for c in json.load(open(sys.argv[2])):
-        pix = doc[c["page"] - 1].get_pixmap(dpi=c["dpi"], clip=pymupdf.Rect(*c["rect"]), alpha=False)
+        # Each crop may name its own PDF (camera typicals of the other jobs); default: argv[1].
+        path = c.get("pdf") or sys.argv[1]
+        doc = docs.setdefault(path, pymupdf.open(path))
+        page = doc[c["page"] - 1]
+        # Rects are measured on the page as shown (rotated sheets too), which is what the clip takes.
+        pix = page.get_pixmap(dpi=c["dpi"], clip=pymupdf.Rect(*c["rect"]), alpha=False)
         pix.save(c["png"])
     os.remove(sys.argv[2])
 

@@ -3,6 +3,9 @@
 // up on one anchor both drawings share. Writes docs/ui/build-v3/typical-gen/review/.
 //
 //   SCHNEIDER_PDF=".../SE-011 ... 99 pages.pdf" node --experimental-strip-types scripts/typical-gen/review.mjs
+//
+// With SCHNEIDER_DIR set too (the references/schneider folder), the camera
+// typicals of all four jobs join the set (review-cameras.mjs).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
@@ -13,7 +16,10 @@ const out = join(root, "docs/ui/build-v3/typical-gen/review");
 mkdirSync(out, { recursive: true });
 const gen = await import(pathToFileURL(join(root, "src/document/typical-gen/index.ts")).href);
 const { anchorOf } = await import(pathToFileURL(join(root, "scripts/typical-gen/regions.mjs")).href);
-const { REVIEW } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-regions.mjs")).href);
+const { REVIEW: DOOR_AND_N1 } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-regions.mjs")).href);
+const { CAMERA_REVIEW, CAMERA_PDFS } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-cameras.mjs")).href);
+const dir = process.env.SCHNEIDER_DIR;
+const REVIEW = dir ? [...DOOR_AND_N1, ...CAMERA_REVIEW] : DOOR_AND_N1;
 const { chromium } = await import("playwright");
 
 const DPI = 200;
@@ -27,6 +33,10 @@ const jobs = {
   n1: gen.CAMERA_N1,
   a5: gen.DOOR_STRIKE,
 };
+// Camera typicals by job and code, the keys review-cameras.mjs uses.
+for (const [job, list] of [["rc", gen.ROCK_CENTER_CAMERAS], ["550", gen.MADISON_550_CAMERAS], ["col", gen.COLUMBIA_CAMERAS], ["gx", gen.GALAXY_CAMERAS]]) {
+  for (const spec of list) jobs[`${job}-${spec.code}`] = spec;
+}
 
 const fontDir = join(root, "src/document/typical-gen/fonts");
 const face = (file, weight, style) =>
@@ -60,7 +70,7 @@ try {
     await page.setContent(`<html><body style="margin:0;background:#fff">${svg}</body></html>`);
     await page.evaluate(() => document.fonts.ready);
     await (await page.$("svg")).screenshot({ path: join(out, `${r.name}-plot.png`) });
-    crops.push({ page: r.page, rect: r.rect, dpi: DPI, png: join(out, `${r.name}-schneider.png`) });
+    crops.push({ pdf: r.pdf ? join(dir, CAMERA_PDFS[r.pdf]) : pdf, page: r.page, rect: r.rect, dpi: DPI, png: join(out, `${r.name}-schneider.png`) });
     manifest.push({ region: r.name, title: r.title, typical: r.job, schneider: `${r.name}-schneider.png`, plotSvg: `${r.name}-plot.svg`, plotPng: `${r.name}-plot.png`, changed: r.changed, justified: r.justified ?? [] });
   }
 } finally {
@@ -70,5 +80,5 @@ const plan = join(out, ".crops.json");
 writeFileSync(plan, JSON.stringify(crops));
 const py = spawnSync("python3", [join(root, "scripts/typical-gen/review-crops.py"), pdf, plan], { stdio: "inherit" });
 if (py.status !== 0) throw new Error("review-crops.py failed");
-writeFileSync(join(out, "manifest.json"), JSON.stringify({ round: "2026-10-01", dpi: DPI, source: "SE-011 Rev2 (Rock Center), pages 81 and 95", regions: manifest }, null, 2) + "\n");
+writeFileSync(join(out, "manifest.json"), JSON.stringify({ round: "2026-10-01", dpi: DPI, source: dir ? "SE-011 Rev2 (Rock Center) pages 81, 95-99; 550 Madison Rev2 pages 66-72; Columbia Site O Rev4 pages 67-68; Galaxy Core and Shell Rev3 pages 146-151" : "SE-011 Rev2 (Rock Center), pages 81 and 95", regions: manifest }, null, 2) + "\n");
 console.log(`wrote ${manifest.length} regions to ${out}`);

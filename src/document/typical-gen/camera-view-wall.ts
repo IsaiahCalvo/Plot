@@ -54,7 +54,8 @@ function wallScene(env: ViewEnv, o: WallOpts): Scene {
   const s = (env.s = viewScale(cam, Math.max(c.w + reach, c.h + 4)));
   const wallX = x0 + VIEW_W * (o.arm ? 0.66 : 0.58);
   const ceilY = slabY + pt(o.soffit ? 56 : 26);
-  const camY = ceilY + pt(o.arm ? 52 : 70);
+  // Under a soffit the camera sits right at the ceiling line (Galaxy N6-N10); on an arm a little higher than on the wall.
+  const camY = ceilY + pt(o.soffit ? 20 : o.arm ? 52 : 70);
   const prims: Prim[] = [];
   const callouts: Callout[] = [];
   const bubbles: Scene["bubbles"] = [];

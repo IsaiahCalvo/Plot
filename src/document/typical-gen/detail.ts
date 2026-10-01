@@ -1,4 +1,4 @@
-import { TEXT, bounds, pt, setBodyFace, shift, type Drawing, type Prim } from "./geometry.ts";
+import { TEXT, bounds, pt, setBodyFace, shift, wrap, type Drawing, type Prim } from "./geometry.ts";
 import { resolveHeights, type Conflict, type Move } from "./heights.ts";
 import { doorElevations } from "./door-elevation.ts";
 import { ceilingSection } from "./ceiling-view.ts";
@@ -55,7 +55,9 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   const sec = spec.context.kind === "ceiling" ? ceilingSection(spec, spec.context, heights.aff) : null;
   // Views that draw wider than the column (arms, long callouts) widen it.
   if (sec && !options.width) W = Math.max(W, pt(32) + sec.width);
-  const prims: Prim[] = [{ t: "text", x: W / 2, y: pt(12.58), s: spec.title, size: TEXT.title, anchor: "middle", bold: true, font: "arial", tag: "title" }];
+  // A title wider than the column wraps (550 Madison's "Camera Type N2: ... – Pendant Wall/Column Mount" runs two lines).
+  const titleLines = wrap(spec.title, TEXT.title, W - pt(16), { font: "arial", bold: true });
+  const prims: Prim[] = titleLines.map((s, k) => ({ t: "text", x: W / 2, y: pt(12.58) + k * pt(11.95), s, size: TEXT.title, anchor: "middle", bold: true, font: "arial", tag: "title" }));
   let notesY: number;
   let notesX: number;
   if (spec.context.kind === "door") {

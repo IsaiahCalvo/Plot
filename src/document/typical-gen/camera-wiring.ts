@@ -63,7 +63,9 @@ export function chainWiring(spec: TypicalSpec): WiringOut {
     const sz = BOX_SIZE[kind];
     if (i > 0) {
       const prev = laid[i - 1]!;
-      y = prev.box.y + prev.box.h + (encl(prev.part) !== encl(p) ? LINK_CROSS : LINK);
+      // Two-part chains keep SE-011 N1's spacing; longer chains run tighter so the column fits the sheet.
+      const tight = stages.length > 2;
+      y = prev.box.y + prev.box.h + (encl(prev.part) !== encl(p) ? (tight ? pt(90) : LINK_CROSS) : tight ? pt(72) : LINK);
     }
     laid.push({ part: p, box: { x: -sz.w / 2, y, w: sz.w, h: sz.h }, kind, feed: i ? feeds[i - 1] : home });
   });
@@ -110,7 +112,9 @@ export function chainWiring(spec: TypicalSpec): WiringOut {
   pen.prims.push(...labels);
   const xs = [...deviceBoxes.map((d) => d.box.x), ...(jb ? [jb.x] : [])];
   const xe = [...deviceBoxes.map((d) => d.box.x + d.box.w), ...(jb ? [jb.x + jb.w] : [])];
-  return { prims: pen.prims, width: Math.max(...xe) - Math.min(...xs), height: bottom + pt(4), segments: pen.segments, deviceBoxes, junctionBox: jb, resistors: [] };
+  // The detail lines the first box top up on SE-011's sheet line; with no box round the first part, the place a box would start stands in.
+  const anchorBox = encl(first.part) ? jb : { x: -pt(112.5), y: firstTop, w: pt(225), h: 0 };
+  return { prims: pen.prims, width: Math.max(...xe) - Math.min(...xs), height: bottom + pt(4), segments: pen.segments, deviceBoxes, junctionBox: anchorBox, resistors: [] };
 }
 
 /** Dashed boxes around the parts that sit in each enclosure; returns the first (the junction box). */
@@ -123,7 +127,7 @@ function drawEnclosures(spec: TypicalSpec, laid: Stage[], sides: { id: string; b
     const head = members[0]!;
     const top = head === laid[0] ? firstTop : head.box.y - pt(36);
     const last = members[members.length - 1]!;
-    const bottom = last.box.y + last.box.h + (hasBottomJack(last.kind) && last !== laid[laid.length - 1] ? pt(54) : pt(31.5));
+    const bottom = last.box.y + last.box.h + (hasBottomJack(last.kind) && last !== laid[laid.length - 1] && laid.length <= 2 ? pt(54) : pt(31.5));
     const x0 = Math.min(...boxes.map((b) => b.x)) - SE.jbPad;
     const x1 = Math.max(...boxes.map((b) => b.x + b.w)) + SE.jbPad;
     const w = Math.max(x1 - x0, pt(225));
