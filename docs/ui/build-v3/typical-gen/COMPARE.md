@@ -70,6 +70,44 @@ Review set: `review/` holds, per region, Schneider's crop (`<region>-schneider.p
 - **Surface camera band line** sits near the dome, where Axis's drawing has it; Schneider's blurred raster shows it near the base.
 - **Strip 0.22 pt right.** Schneider's L2 conductors jog 0.225 pt onto their pins; Plot's drop exactly straight.
 
+## Hardware round (2026-10-01): separate hardware, door contexts, presets
+
+Review set: `review/` now also holds these regions (crops from three Schneider jobs; `review/manifest.json` gives each one's source page, what is new, and every difference that stays):
+
+| Preset | Plot | Schneider counterpart | Regions |
+|---|---|---|---|
+| B4: maglock with door switch, REX motion, pneumatic push button, cage door | `DOOR_MAGLOCK` | SE-011 SEC-L03 B4, page 83 | `b4-whole`, `b4-elevations`, `b4-motion`, `b4-push-maglock` |
+| G1: storefront glass door, strike, REX motion | `DOOR_STRIKE_MOTION` | SE-011 SEC-L07 G1, page 87 | `g1-whole`, `g1-elevations`, `g1-wiring` |
+| B3: pair under an astragal, exit devices (QEL + RX), two transfers | `DOOR_PAIR_EXIT` | Galaxy SEC-L03 B3, page 127 | `b3-whole`, `b3-elevations` |
+| D2: overhead roll-up door, floor contact, operator input, push button | `DOOR_OVERHEAD` | Galaxy SEC-L05 D2, page 129 | `d2-whole`, `d2-wiring` |
+| T1: turnstile lane, entry and exit readers, controller I/O | `TURNSTILE` | 550 Madison SEC-T04 Gunnebo cards, page 76 | `t1-turnstile-io`, `t1-whole` |
+| D5: cage gate, strike, push button | `DOOR_CAGE` | none (cage door drawn as SE-011 B4's) | `d5-whole` |
+| G5: automatic sliding glass door, glass break | `DOOR_SLIDER` | none in the four jobs | `g5-whole` |
+
+```
+SCHNEIDER_DIR=".../references/schneider" node --experimental-strip-types scripts/typical-gen/review.mjs
+```
+
+(or `SCHNEIDER_PDF`, `GALAXY_PDF`, `MADISON_PDF`, `COLUMBIA_PDF` one by one; a region whose PDF is missing keeps its Plot side and warns.)
+
+What changed in the generator:
+
+1. **Boxes grow and the diagram reflows.** A device box is as wide as its terminals need (6.75 pt pitch, SE-011's padding); a terminal added in the terminal editor widens it and moves every column and box to its right. The hinge strip grows past its wires instead of dropping a conductor; a wide bundle converges more steeply so the cable tag stays clear; a second transfer strip and its name keep clear of the first; a diagram wider than the column widens the column instead of falling off its left edge. `test/typical-gen-growth.test.ts` adds terminals one at a time up to 10 on every device of A1 and A5, shown and wired, and checks the box only widens and nothing collides.
+2. **Parts library** (`presets/hardware-*.ts`), each from the maker's sheet, in the primer: Securitron M62 maglock (plain, door switch, bond sensor), Von Duprin exit device (RX-LC, QEL), Bosch DS160 (its whole printed strip, in Schneider's two blocks), pneumatic form Z and form C push buttons, ADA actuator, Honeywell FG-1625T glass break, overhead contact, door operator input, turnstile I/O, PS914 900-2RS, power transfers (QC8, EPT-2, EPT-10), and the existing mortise lock with REX, strike, door contact.
+3. **Door contexts** (`DoorContext.opening`): `pair` (astragal, a lever per leaf, parts on the inactive leaf mirrored with `leaf: "inactive"`, push bars on the exit face), `slider` (bi-parting glass panels, operator header), `gate` (cage mesh, sixteen rows), `overhead` (sixteen sections, contact in the floor), `turnstile` (two pedestal cabinets, glass wings, readers on the cabinets); `glass` puts a storefront lite with Schneider's hatch strokes in any leaf. Heights, ADA reach and protrusion and the conduit rules apply unchanged; the two leaves of a pair never share a lane.
+4. **Links at the devices.** Jumpers run 4.5 pt over the splice row and drop onto each terminal, with the splice dot and lead colour on a pigtail (SE-011 SEC-L02 B1's pair contacts). B4's lock power runs L4 Red → DS160 relay 2 → button NC → maglock Red this way; `deviceOrder` puts the devices side by side.
+5. **Printed terminal blocks** (`terminalBlocks`, `blockStart`): the DS160 strip as SE-011 draws it, words in Calibri, box 90 pt (Schneider's 90.56 pt).
+
+### Differences that stay, and why
+
+- **B4 lock loop at the devices, not in the box.** Schneider splices L4, E1 and D1 inside the junction box; with every device on its own cable that loop has to cross a wire somewhere, so Plot links the devices instead. Same circuit.
+- **B4 push button NO left spare.** Schneider ties it into the REX cable. Any such tie crosses the lock loop on paper; the motion sensor's relay 1 gives the REX signal and the button drops the lock directly (IBC 1010.2.11).
+- **B3 two REX inputs.** Galaxy joins both leaves' REX switches into one L2 in the box; Plot gives each bar its own panel input.
+- **B3 active leaf QEL** instead of Galaxy's electrified trim (EDC's choice for a pair with exit devices); inactive leaf on an EPT-2.
+- **D2 junction box.** Galaxy's D2 diagram has none; Plot keeps the box every other Schneider door has.
+- **Maglock lead colours** are Securitron's (Blue/Yellow/Brown door switch), not the White/Black/Red in Schneider's unnamed lock.
+- **Turnstile** compares terminal words only: 550 Madison draws turnstiles as termination sheets, not typicals.
+
 ## The strike door (A5)
 
 Not a Schneider page. It proves the parts Schneider's A1 does not have: an electric strike in the latch jamb, a REX motion sensor over the door, and a supervised door contact with a 1 kΩ series resistor and a 1 kΩ resistor across the contact, all drawn with the same Schneider symbols and spacing.

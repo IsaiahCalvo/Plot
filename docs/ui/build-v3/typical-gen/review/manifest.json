@@ -1,12 +1,13 @@
 {
-  "round": "2026-10-01",
+  "round": "2026-10-01 hardware",
   "dpi": 200,
-  "source": "SE-011 Rev2 (Rock Center), pages 81 and 95",
+  "source": "SE-011 Rev2 (Rock Center), Galaxy Core and Shell Rev3, 550 Madison submittal Rev2; page per region",
   "regions": [
     {
       "region": "a1-elevations",
       "title": "A1 elevations (3'-0\" x 7'-0\" default door)",
       "typical": "a1",
+      "source": "SE-011 Rev2 (Rock Center), page 81",
       "schneider": "a1-elevations-schneider.png",
       "plotSvg": "a1-elevations-plot.svg",
       "plotPng": "a1-elevations-plot.png",
@@ -22,6 +23,7 @@
       "region": "a1-elevations-42x96",
       "title": "A1 elevations with Schneider's 3'-6\" x 8'-0\" door and 10'-0\" ceiling",
       "typical": "a1-42x96",
+      "source": "SE-011 Rev2 (Rock Center), page 81",
       "schneider": "a1-elevations-42x96-schneider.png",
       "plotSvg": "a1-elevations-42x96-plot.svg",
       "plotPng": "a1-elevations-42x96-plot.png",
@@ -36,6 +38,7 @@
       "region": "a1-key-list",
       "title": "A1 key list",
       "typical": "a1",
+      "source": "SE-011 Rev2 (Rock Center), page 81",
       "schneider": "a1-key-list-schneider.png",
       "plotSvg": "a1-key-list-plot.svg",
       "plotPng": "a1-key-list-plot.png",
@@ -48,6 +51,7 @@
       "region": "a1-home-runs-label-boxes",
       "title": "A1 wiring: home runs and label boxes",
       "typical": "a1",
+      "source": "SE-011 Rev2 (Rock Center), page 81",
       "schneider": "a1-home-runs-label-boxes-schneider.png",
       "plotSvg": "a1-home-runs-label-boxes-plot.svg",
       "plotPng": "a1-home-runs-label-boxes-plot.png",
@@ -61,6 +65,7 @@
       "region": "a1-card-reader",
       "title": "A1 wiring: card reader (OSDP)",
       "typical": "a1",
+      "source": "SE-011 Rev2 (Rock Center), page 81",
       "schneider": "a1-card-reader-schneider.png",
       "plotSvg": "a1-card-reader-plot.svg",
       "plotPng": "a1-card-reader-plot.png",
@@ -75,6 +80,7 @@
       "region": "a1w-card-reader",
       "title": "A1 Wiegand variant: card reader (HID Signo terminals)",
       "typical": "a1w",
+      "source": "SE-011 Rev2 (Rock Center), page 81",
       "schneider": "a1w-card-reader-schneider.png",
       "plotSvg": "a1w-card-reader-plot.svg",
       "plotPng": "a1w-card-reader-plot.png",
@@ -87,6 +93,7 @@
       "region": "a1-door-contact",
       "title": "A1 wiring: door contact",
       "typical": "a1",
+      "source": "SE-011 Rev2 (Rock Center), page 81",
       "schneider": "a1-door-contact-schneider.png",
       "plotSvg": "a1-door-contact-plot.svg",
       "plotPng": "a1-door-contact-plot.png",
@@ -99,6 +106,7 @@
       "region": "a1-lock-rex",
       "title": "A1 wiring: lock and REX",
       "typical": "a1",
+      "source": "SE-011 Rev2 (Rock Center), page 81",
       "schneider": "a1-lock-rex-schneider.png",
       "plotSvg": "a1-lock-rex-plot.svg",
       "plotPng": "a1-lock-rex-plot.png",
@@ -111,6 +119,7 @@
       "region": "a1-hinge",
       "title": "A1 wiring: power transfer hinge and breakout",
       "typical": "a1",
+      "source": "SE-011 Rev2 (Rock Center), page 81",
       "schneider": "a1-hinge-schneider.png",
       "plotSvg": "a1-hinge-plot.svg",
       "plotPng": "a1-hinge-plot.png",
@@ -124,6 +133,7 @@
       "region": "a1-whole",
       "title": "Door Type A1, whole detail",
       "typical": "a1",
+      "source": "SE-011 Rev2 (Rock Center), page 81",
       "schneider": "a1-whole-schneider.png",
       "plotSvg": "a1-whole-plot.svg",
       "plotPng": "a1-whole-plot.png",
@@ -139,6 +149,7 @@
       "region": "n1-recessed",
       "title": "N1 recessed ceiling mounted",
       "typical": "n1",
+      "source": "SE-011 Rev2 (Rock Center), page 95",
       "schneider": "n1-recessed-schneider.png",
       "plotSvg": "n1-recessed-plot.svg",
       "plotPng": "n1-recessed-plot.png",
@@ -152,6 +163,7 @@
       "region": "n1-surface",
       "title": "N1 surface ceiling mounted",
       "typical": "n1",
+      "source": "SE-011 Rev2 (Rock Center), page 95",
       "schneider": "n1-surface-schneider.png",
       "plotSvg": "n1-surface-plot.svg",
       "plotPng": "n1-surface-plot.png",
@@ -165,6 +177,7 @@
       "region": "n1-wiring",
       "title": "N1 wiring",
       "typical": "n1",
+      "source": "SE-011 Rev2 (Rock Center), page 95",
       "schneider": "n1-wiring-schneider.png",
       "plotSvg": "n1-wiring-plot.svg",
       "plotPng": "n1-wiring-plot.png",
@@ -178,6 +191,7 @@
       "region": "n1-whole",
       "title": "Camera Type N1, whole detail",
       "typical": "n1",
+      "source": "SE-011 Rev2 (Rock Center), page 95",
       "schneider": "n1-whole-schneider.png",
       "plotSvg": "n1-whole-plot.svg",
       "plotPng": "n1-whole-plot.png",
@@ -186,6 +200,225 @@
         "Wiring is centred under the column; Schneider's sits 17 pt right of centre.",
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
       ]
+    },
+    {
+      "region": "b4-whole",
+      "title": "Door Type B4 (maglock, REX motion, push button), whole detail",
+      "typical": "b4",
+      "source": "SE-011 Rev2 (Rock Center), page 83",
+      "schneider": "b4-whole-schneider.png",
+      "plotSvg": "b4-whole-plot.svg",
+      "plotPng": "b4-whole-plot.png",
+      "changed": "New preset from SE-011 SEC-L03 B4: cage door, card reader, Securitron M62 class maglock with built-in door position switch, Bosch DS160 REX motion sensor, pneumatic push button, junction box.",
+      "justified": [
+        "Lock power: Schneider splices L4, E1 and D1 in the junction box. Plot draws the same circuit as two links at the devices (relay 2 of the motion sensor, then the button's NC contact, then the lock's red lead), the way SE-011 SEC-L02 links a pair's contacts, because each device keeps its own cable and nothing crosses.",
+        "Schneider ties the push button's NO pair into the REX cable. That tie has to cross the lock loop on paper (every route crosses it), so Plot leaves the NO pair as spare leads; the motion sensor's relay 1 gives the REX signal and the button drops lock power directly, which IBC 1010.2.11 requires anyway.",
+        "No separate D1/E1 cables: the motion sensor's relay 2 and the button sit on the L4 loop.",
+        "Plot's default door is 3'-0\" x 7'-0\" with a 2\" frame; Schneider's elevations are 3'-6\" x 8'-0\" with a 3\" frame. Both use the 72 pt leaf, so the view is a little narrower.",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "b4-elevations",
+      "title": "B4 elevations: cage door",
+      "typical": "b4",
+      "source": "SE-011 Rev2 (Rock Center), page 83",
+      "schneider": "b4-elevations-schneider.png",
+      "plotSvg": "b4-elevations-plot.svg",
+      "plotPng": "b4-elevations-plot.png",
+      "changed": "Cage (mesh) door drawn as SE-011 draws it: sixteen rows of square cells inside the leaf frame. Maglock at the head on the secure side, motion sensor over the door, push button 42\" beside the latch jamb.",
+      "justified": [
+        "Schneider's mesh is a fill pattern; Plot draws the cells as 0.25 pt lines of the same pitch.",
+        "Push button at 42\" (ADA reach), where Schneider shows it level with the reader.",
+        "Plot's default door is 3'-0\" x 7'-0\" with a 2\" frame; Schneider's elevations are 3'-6\" x 8'-0\" with a 3\" frame. Both use the 72 pt leaf, so the view is a little narrower.",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "b4-motion",
+      "title": "B4 wiring: REX motion detector (Bosch DS160 strip)",
+      "typical": "b4",
+      "source": "SE-011 Rev2 (Rock Center), page 83",
+      "schneider": "b4-motion-schneider.png",
+      "plotSvg": "b4-motion-plot.svg",
+      "plotPng": "b4-motion-plot.png",
+      "changed": "All twelve DS160 terminals in SE-011's two printed blocks (power, R, D, tamper; then the two relays), 6.75 pt pitch, two pitches between blocks, words in Calibri from 11.08 pt down, box 90 pt wide as Schneider's 90.56 pt.",
+      "justified": [
+        "Every terminal is the plain open circle (IEEE 315), as decided for A1; Schneider's screw terminals are slashed circles.",
+        "Schneider's L2 Green and White slant across the box to relay 1; Plot fans them above the box and drops them straight.",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "b4-push-maglock",
+      "title": "B4 wiring: push button and maglock",
+      "typical": "b4",
+      "source": "SE-011 Rev2 (Rock Center), page 83",
+      "schneider": "b4-push-maglock-schneider.png",
+      "plotSvg": "b4-push-maglock-plot.svg",
+      "plotPng": "b4-push-maglock-plot.png",
+      "changed": "Form Z button: White/White NO, Red/Red NC, as SE-011 and Columbia draw it. Maglock leads are Securitron's: Red +, Black 0 V, Blue/Yellow/Brown door switch.",
+      "justified": [
+        "Schneider's maglock box shows White/Black/Red door switch leads; Securitron's M62 instructions (PN 500-10420, 5.3.5) give Blue, Yellow (common), Brown, which Plot uses.",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "g1-whole",
+      "title": "Door Type G1 (strike, REX motion), whole detail",
+      "typical": "g1",
+      "source": "SE-011 Rev2 (Rock Center), page 87",
+      "schneider": "g1-whole-schneider.png",
+      "plotSvg": "g1-whole-plot.svg",
+      "plotPng": "g1-whole-plot.png",
+      "changed": "New preset from SE-011 SEC-L07 G1: storefront glass door, card reader, door contact, electric strike, DS160 motion sensor, junction box. Cable and device order as Schneider's.",
+      "justified": [
+        "Schneider draws the strike's leads up to an open loop (power by others); Plot draws L4 from the lock power supply.",
+        "Plot's default door is 3'-0\" x 7'-0\" with a 2\" frame; Schneider's elevations are 3'-6\" x 8'-0\" with a 3\" frame. Both use the 72 pt leaf, so the view is a little narrower.",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "g1-elevations",
+      "title": "G1 elevations: storefront glass door",
+      "typical": "g1",
+      "source": "SE-011 Rev2 (Rock Center), page 87",
+      "schneider": "g1-elevations-schneider.png",
+      "plotSvg": "g1-elevations-plot.svg",
+      "plotPng": "g1-elevations-plot.png",
+      "changed": "Glass lite in the leaf with Schneider's two pairs of hatch strokes.",
+      "justified": [
+        "Schneider's exit view shows a pull handle; Plot draws hardware only as key bubbles, plus the lever on the entry face.",
+        "Plot's default door is 3'-0\" x 7'-0\" with a 2\" frame; Schneider's elevations are 3'-6\" x 8'-0\" with a 3\" frame. Both use the 72 pt leaf, so the view is a little narrower.",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "g1-wiring",
+      "title": "G1 wiring",
+      "typical": "g1",
+      "source": "SE-011 Rev2 (Rock Center), page 87",
+      "schneider": "g1-wiring-schneider.png",
+      "plotSvg": "g1-wiring-plot.svg",
+      "plotPng": "g1-wiring-plot.png",
+      "changed": "Reader, motion detector, strike, contact in Schneider's order; L1, L2, L4, L3 columns over their devices.",
+      "justified": [
+        "Every terminal is the plain open circle (IEEE 315), as decided for A1; Schneider's screw terminals are slashed circles.",
+        "L4 is drawn (Schneider leaves the strike's power to others).",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "b3-whole",
+      "title": "Door Type B3 (pair, exit devices), whole detail",
+      "typical": "b3",
+      "source": "Galaxy Core and Shell Rev3, page 127",
+      "schneider": "b3-whole-schneider.png",
+      "plotSvg": "b3-whole-plot.svg",
+      "plotPng": "b3-whole-plot.png",
+      "changed": "New preset from Galaxy SEC-L03 B3: pair of doors under an astragal, a door contact and an exit device on each leaf, a power transfer at each hinge edge.",
+      "justified": [
+        "Galaxy uses electrified trim on one leaf; EDC's version retracts the active leaf's latch electrically (Von Duprin QEL), on L4 from its PS914 power supply.",
+        "Galaxy splices the two leaves' REX switches into one L2 through a resistor assembly; Plot gives each bar its own REX input (the panel has two per door) so nothing crosses.",
+        "The two contacts are in series, linked at the devices as SE-011 SEC-L02 B1 links them.",
+        "Inactive leaf: Von Duprin EPT-2 (two wires), as the Von Duprin booklet calls for; Galaxy draws a second 8-wire hinge.",
+        "Plot's default door is 3'-0\" x 7'-0\" with a 2\" frame; Schneider's elevations are 3'-6\" x 8'-0\" with a 3\" frame. Both use the 72 pt leaf, so the view is a little narrower.",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "b3-elevations",
+      "title": "B3 elevations: pair with astragal",
+      "typical": "b3",
+      "source": "Galaxy Core and Shell Rev3, page 127",
+      "schneider": "b3-elevations-schneider.png",
+      "plotSvg": "b3-elevations-plot.svg",
+      "plotPng": "b3-elevations-plot.png",
+      "changed": "Pair drawn with the astragal (1-1/2 in flat bar over the meeting stiles), a lever on each leaf on the entry face, push bars on the exit face, hinges on both jambs.",
+      "justified": [
+        "Galaxy draws the meeting stiles as one line; the task asks for the astragal.",
+        "Plot's default door is 3'-0\" x 7'-0\" with a 2\" frame; Schneider's elevations are 3'-6\" x 8'-0\" with a 3\" frame. Both use the 72 pt leaf, so the view is a little narrower.",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "d2-whole",
+      "title": "Door Type D2 (overhead door), whole detail",
+      "typical": "d2",
+      "source": "Galaxy Core and Shell Rev3, page 129",
+      "schneider": "d2-whole-schneider.png",
+      "plotSvg": "d2-whole-plot.svg",
+      "plotPng": "d2-whole-plot.png",
+      "changed": "New preset from Galaxy SEC-L05 D2: roll-up door with sixteen sections, floor contact on armored cable, card reader outside, push button inside, roll-up operator open input.",
+      "justified": [
+        "Plot runs the cables through a junction box over the ceiling, as every other Schneider door does; Galaxy's D2 wiring shows the cables with no box.",
+        "Galaxy's resistor assembly (GRI 6644-1, 1 kΩ series and 1 kΩ across) is drawn with Plot's resistor symbols at the contact.",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "d2-wiring",
+      "title": "D2 wiring",
+      "typical": "d2",
+      "source": "Galaxy Core and Shell Rev3, page 129",
+      "schneider": "d2-wiring-schneider.png",
+      "plotSvg": "d2-wiring-plot.svg",
+      "plotPng": "d2-wiring-plot.png",
+      "changed": "Reader, contact, push button, operator in Galaxy's order; contact Red NO / Black C / White NC; button White NO / Black C / Red NC; operator open input on D1.",
+      "justified": [
+        "Galaxy's reader is its 8-pin Wiegand block; Plot's D2 uses the OSDP reader of A1.",
+        "Every terminal is the plain open circle (IEEE 315), as decided for A1; Schneider's screw terminals are slashed circles.",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "t1-turnstile-io",
+      "title": "Turnstile T1: controller I/O against 550 Madison's Gunnebo access card",
+      "typical": "t1",
+      "source": "550 Madison submittal Rev2, page 76",
+      "schneider": "t1-turnstile-io-schneider.png",
+      "plotSvg": "t1-turnstile-io-plot.svg",
+      "plotPng": "t1-turnstile-io-plot.png",
+      "changed": "New preset. Input words Enter, Exit, Ground, FACP, General Alarm, 24VDC, Common are the Gunnebo cards' (550 Madison SEC-T04).",
+      "justified": [
+        "550 Madison draws the turnstile as a panel termination sheet, not a door column; Plot draws it as a typical (pedestal elevation, wiring box), so only the terminal words compare.",
+        "Passage outputs are the generic dry-contact form (dormakaba Alvarado, Boon Edam, 2M); the job's turnstile sheet supplies the printed words."
+      ]
+    },
+    {
+      "region": "d5-whole",
+      "title": "Door Type D5 (cage gate: reader, strike, contact, push button)",
+      "typical": "d5",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "d5-whole-plot.svg",
+      "plotPng": "d5-whole-plot.png",
+      "changed": "New EDC preset on the cage door context (SE-011 B4's mesh door).",
+      "justified": []
+    },
+    {
+      "region": "g5-whole",
+      "title": "Door Type G5 (automatic sliding glass door)",
+      "typical": "g5",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "g5-whole-plot.svg",
+      "plotPng": "g5-whole-plot.png",
+      "changed": "New EDC preset: bi-parting glass slider with its operator header, operator open input, door contact where the panels meet, glass-break detector.",
+      "justified": [
+        "No sliding door typical in the four Schneider jobs (Galaxy G6 is a revolving door)."
+      ]
+    },
+    {
+      "region": "t1-whole",
+      "title": "Turnstile Type T1, whole detail",
+      "typical": "t1",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "t1-whole-plot.svg",
+      "plotPng": "t1-whole-plot.png",
+      "changed": "New EDC preset: pedestal lane, entry and exit readers, controller I/O.",
+      "justified": []
     }
   ]
 }

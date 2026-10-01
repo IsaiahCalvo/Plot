@@ -61,6 +61,8 @@ export const DOOR_PAIR_EXIT: TypicalSpec = {
     rex("L2B", "EX2", "PT2"),
   ],
   jumpers: [{ a: { part: "DC", terminal: "C" }, b: { part: "DC2", terminal: "NO" } }],
+  // Galaxy's order: reader, the two leaves' hardware, then the contacts.
+  deviceOrder: ["CR", "EX", "EX2", "DC", "DC2"],
   labelLegend: DOOR_A1.labelLegend,
   notes: {
     heading: "Door Operation",

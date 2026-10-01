@@ -45,8 +45,8 @@ export function drawOpening(v: DoorView, withLever: boolean, leverIn: number): P
     out.push(...mesh(v, line));
     if (withLever) out.push(...lever("active"));
   } else if (kind === "overhead") {
-    // Horizontal sections every 4 in, a bottom bar 2 in up.
-    for (let y = 2; y < top - 1; y += 4) out.push(line(v.openL, y, v.openR, y));
+    // Sixteen horizontal sections, as Galaxy SEC-L05 draws a roll-up door (4.5 pt on its 72 pt door).
+    for (let k = 1; k < 16; k++) out.push(line(v.openL, (k * top) / 16, v.openR, (k * top) / 16));
   } else if (withLever) {
     out.push(...lever("active"));
   }
@@ -79,13 +79,14 @@ function lite(x0: number, x1: number, top: number, stile: number, rect: Pen, lin
   return out;
 }
 
-/** Cage door mesh: wires every 4 in inside a 1-1/2 in leaf frame (SE-011 SEC-L03 B4). */
+/** Cage door mesh: sixteen rows high, square cells, inside a 1-1/2 in leaf frame (SE-011 SEC-L03 B4). */
 function mesh(v: DoorView, line: Pen): Prim[] {
   const top = v.ctx.heightIn;
   const f = 1.5;
   const out: Prim[] = [line(v.openL + f, f, v.openR - f, f), line(v.openL + f, top - f, v.openR - f, top - f), line(v.openL + f, f, v.openL + f, top - f), line(v.openR - f, f, v.openR - f, top - f)];
-  for (let x = v.openL + f + 4; x < v.openR - f - 1; x += 4) out.push(line(x, f, x, top - f));
-  for (let y = f + 4; y < top - f - 1; y += 4) out.push(line(v.openL + f, y, v.openR - f, y));
+  const step = (top - 2 * f) / 16;
+  for (let x = v.openL + f + step; x < v.openR - f - step / 4; x += step) out.push(line(x, f, x, top - f));
+  for (let k = 1; k < 16; k++) out.push(line(v.openL + f, f + k * step, v.openR - f, f + k * step));
   return out;
 }
 
