@@ -48,14 +48,14 @@ const along = (t: Text): [number, number] => {
  * Lines of one bound source (in line order) set for `value`. Returns them
  * unchanged when the value is what they say; null when the value is gone.
  */
-export function rebind(lines: Text[], value: string | null, centred: boolean): { same: boolean; prims: Text[] } {
+export function rebind(lines: Text[], value: string | null, centered: boolean, maxWidth?: number): { same: boolean; prims: Text[] } {
   if (value === null) return { same: false, prims: [] };
   if (norm(value) === norm(lines.map((l) => l.s).join(" "))) return { same: true, prims: lines };
   const first = lines[0]!;
   const face = (first.font ?? "arial") as Face;
   const style = { font: face, bold: first.bold, italic: first.italic };
   const widest = Math.max(...lines.map((l) => l.len ?? textWidth(l.s, l.size, style)));
-  const words = lines.length > 1 ? wrap(value, first.size, widest * 1.02, style) : [value];
+  const words = lines.length > 1 ? wrap(value, first.size, widest * 1.02, style) : maxWidth ? wrap(value, first.size, maxWidth, style) : [value];
   const [ux, uy] = along(first);
   const [nx, ny] = [-uy, ux];
   const pitch = lines.length > 1 ? (lines[1]!.x - first.x) * nx + (lines[1]!.y - first.y) * ny : first.size / 72 * 1.2;
@@ -64,7 +64,7 @@ export function rebind(lines: Text[], value: string | null, centred: boolean): {
     const len = textWidth(s, first.size, style);
     let x = base.x;
     let y = base.y;
-    if (centred) {
+    if (centered && first.anchor !== "middle") {
       const old = base.len ?? textWidth(base.s, base.size, style);
       x += ux * (old - len) / 2;
       y += uy * (old - len) / 2;

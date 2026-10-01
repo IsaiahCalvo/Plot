@@ -106,7 +106,7 @@ def lift(name, cfg, pdf_dir):
     x0, y0 = rect[0], rect[1]
     conv = lambda x, y: (round((x - x0) / 72, 4), round((y - y0) / 72, 4))
     drops = [tuple(r) for r in cfg.get("drop", [])]
-    devices = cfg.get("device", [])
+    devices = cfg.get("device", []) + [a for a in cfg.get("art", []) if "img" not in a]
     tags = cfg.get("tags", [])
     items, seen, report = [], set(), {"clouds": 0, "dropped": 0}
     W, H = rect[2] - rect[0], rect[3] - rect[1]
@@ -138,8 +138,9 @@ def lift(name, cfg, pdf_dir):
         if key in seen:
             continue
         seen.add(key)
+        balloon = d["fill"] == "#ffffff" and 5 < bw < 13 and abs(bw - bh) < 1  # a key circle on the device stays
         for dv in devices:
-            if inside(d["bbox"], dv["rect"]):
+            if not balloon and inside(d["bbox"], dv["rect"]):
                 tag = f"device:{dv['part']}"
         for t in tags:
             if inside(d["bbox"], t["rect"]) and (not t.get("dashed") or d["dash"]):
@@ -221,28 +222,28 @@ def lift(name, cfg, pdf_dir):
                 continue
         marks = to_cell(tile_marks(doc, info["xref"], data), m, tuple(disp))
         lines, dots = hatch(marks, (disp.x0, disp.y0, disp.width, disp.height), flatten(outline["segs"]))
-        grey = lambda g: "#" + f"{g:02x}" * 3
+        gray = lambda g: "#" + f"{g:02x}" * 3
         by_w = {}
         for a, b2, w, g in lines:
             pa, pb = conv(*a), conv(*b2)
             by_w.setdefault((round(w, 2), g), []).append(f"M{fmt(pa[0])} {fmt(pa[1])}L{fmt(pb[0])} {fmt(pb[1])}")
         for (w, g), segs in by_w.items():
-            items.append((li, ["p", "".join(segs), w, "", {"tag": "hatch", **({"sc": grey(g)} if g > 40 else {})}]))
+            items.append((li, ["p", "".join(segs), w, "", {"tag": "hatch", **({"sc": gray(g)} if g > 40 else {})}]))
         by_g = {}
         for cx, cy, r, g in dots:
             c, rr = conv(cx, cy), r / 72
             by_g.setdefault(g, []).append(f"M{fmt(c[0] - rr)} {fmt(c[1] - rr)}L{fmt(c[0] + rr)} {fmt(c[1] - rr)}L{fmt(c[0] + rr)} {fmt(c[1] + rr)}L{fmt(c[0] - rr)} {fmt(c[1] + rr)}Z")
         for g, dd in by_g.items():
-            items.append((li, ["p", "".join(dd), 0, grey(g), {"tag": "hatch"}]))
+            items.append((li, ["p", "".join(dd), 0, gray(g), {"tag": "hatch"}]))
         report["patterns"] = report.get("patterns", 0) + 1
-    art = []
+    art, masks, traced = [], [], {}
     imgs = {im["k"]: im for im in images(page, rect)}
     for a in cfg.get("art", []):
         im = imgs.pop(a["img"]) if "img" in a else None
         box = ink_box(doc, im, page) if im else tuple(a["rect"])
         bx, by = conv(box[0], box[1])
         n = len(art)
-        art.append({"part": a["part"], "box": [bx, by, round((box[2] - box[0]) / 72, 4), round((box[3] - box[1]) / 72, 4)], "rot": a.get("rot", 0), "hug": a.get("hug", "center"), "from": "raster" if im else "vector", **({"tag": a["tag"]} if a.get("tag") else {})})
+        art.append({"part": a["part"], "box": [bx, by, round((box[2] - box[0]) / 72, 4), round((box[3] - box[1]) / 72, 4)], "rot": a.get("rot", 0), "hug": a.get("hug", "center"), "from": "raster" if im else "vector", **({"tag": a["tag"]} if a.get("tag") else {}), **({"use": a["use"]} if a.get("use") else {})})
         if im:
             # Schneider's raster is opaque: its white hides what was drawn before it inside its quad.
             q = pymupdf.Rect(0, 0, 1, 1).quad * (pymupdf.Matrix(*im["transform"]) * M)
@@ -250,16 +251,22 @@ def lift(name, cfg, pdf_dir):
             mask = "M" + "L".join(f"{fmt(x)} {fmt(y)}" for x, y in pts) + "Z"
             seq = img_seq.get(im["k"], 10**9)
             items.append((seq, ["p", mask, 0, "#ffffff", {"tag": "artMask"}]))
-            items.append((seq + 0.5, ["a", n]))
+            masks.append((n, seq, (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))))
             if a.get("trace"):
                 # No maker vector drawing: Schneider's picture traced to line work, kept unless the part is swapped.
                 art[-1]["from"] = "vector"
-                polys = trace(doc, im["xref"], pymupdf.Matrix(*im["transform"]) * M, dark=a.get("dark", 110))
+                polys = trace(doc, im["xref"], pymupdf.Matrix(*im["transform"]) * M, dark=a.get("dark", 150), inner=a.get("inner", True))
                 d = "".join("M" + "L".join(f"{fmt(x)} {fmt(y)}" for x, y in (conv(p.x, p.y) for p in poly)) for poly in polys)
-                items.append((seq + 0.6, ["p", d, a.get("w", 0.3), "", {"tag": f"device:{a['part']}"}]))
+                traced[n] = ["p", d, a.get("w", 0.3), "", {"tag": f"device:{a['part']}"}]
         else:
             seqs = [s for s, it in items if it[0] == "p" and len(it) > 4 and it[4].get("tag") == f"device:{a['part']}"]
             items.append(((min(seqs) - 0.5) if seqs else 10**9, ["a", n]))
+    # Art goes over every raster mask it overlaps (Schneider's pictures overlap; their white must not hide the next device's art).
+    for n, seq, b in masks:
+        top = max(s2 for _, s2, c in masks if c[0] < b[2] and b[0] < c[2] and c[1] < b[3] and b[1] < c[3])
+        items.append((max(seq, top) + 0.5, ["a", n]))
+        if n in traced:
+            items.append((max(seq, top) + 0.6, traced[n]))
     for k in imgs:
         print(f"  ! {name}: image {k} at {[round(v, 1) for v in imgs[k]['bbox']]} not mapped to art")
     items.sort(key=lambda it: it[0])

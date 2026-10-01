@@ -70,7 +70,7 @@ def drawings(page, rect, eps=0.6):
             pos = hit + (2 if d["type"] == "fs" and hit + 1 < len(log) and log[hit + 1][1] == "stroke-path" else 1)
         last = order[id(d)]
     if missed:
-        print(f"  ! paint order: {missed} of {len(all_d)} paths not found in the log (kept after their neighbour)")
+        print(f"  ! paint order: {missed} of {len(all_d)} paths not found in the log (kept after their neighbor)")
     for d in all_d:
         d["seqno"] = order[id(d)]
         bb = d["rect"] * M

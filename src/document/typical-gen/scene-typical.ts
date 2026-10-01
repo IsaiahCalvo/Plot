@@ -58,7 +58,7 @@ export function sceneDrawing(spec: TypicalSpec, scene: Scene = sceneById(spec.sc
   for (const it of scene.items) {
     if (it[0] === "a") {
       const a = scene.art[it[1]]!;
-      const art = artOf(spec, a.part);
+      const art = (!swap.has(a.part) && a.use) || artOf(spec, a.part);
       if (!art || (a.from === "vector" && !swap.has(a.part))) continue;
       if (!spec.parts.some((p) => p.id === a.part)) continue;
       lifted.push(...placeArt(art, a, !swap.has(a.part), a.tag ?? "cameraArt"));
@@ -93,8 +93,9 @@ export function sceneDrawing(spec: TypicalSpec, scene: Scene = sceneById(spec.sc
   const drop = new Set<number>();
   for (const [src, lines] of groups) {
     const at = slots.get(src)!;
-    const centred = src === "title" || src.startsWith("label:") || src.startsWith("term:");
-    const res = rebind(lines, boundValue(spec, src), centred);
+    const centered = src === "title" || src.startsWith("label:") || src.startsWith("term:");
+    // A title wraps inside the column (an EDC library name runs longer than Schneider's).
+    const res = rebind(lines, boundValue(spec, src), centered, src === "title" ? scene.size[0] - 0.4 : undefined);
     if (res.same) {
       lifted[at] = lines[0]!;
       lifted.push(...lines.slice(1));

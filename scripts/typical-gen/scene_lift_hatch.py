@@ -24,7 +24,11 @@ def tile_marks(doc, xref, data=None):
     marks = []
     for rg in regionprops(label(ink, connectivity=2)):
         ys, xs = rg.coords[:, 0] + 0.5, rg.coords[:, 1] + 0.5
-        g = int(round(gray[rg.coords[:, 0], rg.coords[:, 1]].mean()))
+        vals = gray[rg.coords[:, 0], rg.coords[:, 1]]
+        core = vals < 128
+        # Anti-aliased cells: the dark core sets the stroke's weight and tone; a light-only mark (gray stipple) keeps its own.
+        g = int(round(vals[core].mean() if core.any() else vals.mean()))
+        weight = float((255 - vals).sum() / 255) if not core.any() else float(core.sum() + ((255 - vals[~core]) / 255).sum() * 0.5)
         if rg.area <= 4 or rg.axis_major_length < 2.5 * max(rg.axis_minor_length, 1):
             # A stipple dot: a square of the same area (Schneider's cells are 2 x 2 px).
             marks.append(("dot", xs.mean() / W, ys.mean() / H, math.sqrt(rg.area) / 2 / W, g))
@@ -34,8 +38,11 @@ def tile_marks(doc, xref, data=None):
         ux, uy = math.sin(th), math.cos(th)
         proj = (xs - cx) * ux + (ys - cy) * uy
         lo, hi = proj.min() - 0.5, proj.max() + 0.5
-        width = rg.area / (hi - lo)
+        width = weight / (hi - lo)
         marks.append(("line", (cx + lo * ux) / W, (cy + lo * uy) / H, (cx + hi * ux) / W, (cy + hi * uy) / H, width / W, g))
+    if any(m[0] == "line" for m in marks):
+        # Anti-alias crumbs where a slash crosses the cell corner are not stipple.
+        marks = [m for m in marks if m[0] == "line" or m[4] < 128]
     return marks
 
 

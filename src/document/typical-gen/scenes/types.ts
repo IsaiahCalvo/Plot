@@ -5,7 +5,7 @@
  * generator fills with crisp vector art; revision clouds and deltas are left out.
  */
 
-/** Path: SVG path data (M, L, C, Z) in inches, stroke width in points (0 = fill only), fill colour or "". */
+/** Path: SVG path data (M, L, C, Z) in inches, stroke width in points (0 = fill only), fill color or "". */
 export type ScenePath = ["p", string, number, string, SceneExtra?];
 
 /**
@@ -16,7 +16,7 @@ export type ScenePath = ["p", string, number, string, SceneExtra?];
 export type SceneText = ["t", number, number, string, number, string, number, number, SceneExtra?];
 
 export interface SceneExtra {
-  /** Stroke colour when not black. */
+  /** Stroke color when not black. */
   sc?: string;
   dash?: number[];
   /** Even-odd fill. */
@@ -44,6 +44,8 @@ export interface SceneArt {
   hug: "top" | "bottom" | "left" | "right" | "center";
   /** Schneider drew a raster here (always replaced) or vector line work (kept unless the device is swapped). */
   from: "raster" | "vector";
+  /** The maker drawing to use for Schneider's own product when its stored pose is not his (a side view in place of a front view). */
+  use?: string;
   tag?: string;
 }
 

@@ -76,7 +76,8 @@ function build(spec: TypicalSpec, hash: string): GeneratedResult {
   try {
     const out = generateTypical(drawable(spec));
     const face = out.drawing.face ?? spec.font ?? "calibri";
-    const prims = out.drawing.prims.filter((p) => p.tag !== "title");
+    // The sheet prints the title itself; a lifted scene's sheet border and column rules (tag "frame") are the sheet's too.
+    const prims = out.drawing.prims.filter((p) => p.tag !== "title" && p.tag !== "frame");
     const drawing: Drawing = { ...out.drawing, prims, face };
     return { ok: true, column: { drawing, box: inkBox(prims, face), hash } };
   } catch (error) {
