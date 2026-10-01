@@ -1,4 +1,5 @@
 """Vector helpers for extract-products.py: lift paths from a PDF view, drop dimension lines, scale to inches."""
+import json
 import re
 
 import pymupdf
@@ -176,3 +177,33 @@ def label_scale(page, dims):
             if v > 0:
                 ks.append(v / hi)
     return ks
+
+
+def propose(pdf, pageno):
+    """Print view clips for a page: parts below a 'Dimensions' heading, split by wide gaps."""
+    page = pymupdf.open(pdf)[pageno - 1]
+    region = pymupdf.Rect(page.rect)
+    heads = []
+    for b in page.get_text("dict")["blocks"]:
+        for ln in b.get("lines", []):
+            for s in ln["spans"]:
+                if s["size"] >= 11 and s["text"].strip():
+                    heads.append((s["bbox"][1], s["bbox"][3], s["text"].strip()))
+    heads.sort()
+    for i, (y0, y1, t) in enumerate(heads):
+        if t.lower().startswith(("dimension", "product dimension")):
+            region.y0 = y1
+            region.y1 = heads[i + 1][0] if i + 1 < len(heads) else page.rect.y1 - 30
+    comps = components(view_paths(page, region))
+    comps = [c for c in comps if c["rect"].width * c["rect"].height < 0.5 * region.width * region.height]
+    comps.sort(key=lambda c: c["rect"].x0)
+    groups = []
+    for c in comps:
+        if groups and c["rect"].x0 < groups[-1].x1 + 25:
+            groups[-1] = union(groups[-1], c["rect"])
+        else:
+            groups.append(pymupdf.Rect(c["rect"]))
+    names = ["front", "side", "top", "back", "view5", "view6"]
+    groups = [g for g in groups if g.width > 15 or g.height > 15]
+    out = {names[i]: [round(g.x0 - 3, 1), round(g.y0 - 3, 1), round(g.x1 + 3, 1), round(g.y1 + 3, 1)] for i, g in enumerate(groups[:6])}
+    print(json.dumps(out))
