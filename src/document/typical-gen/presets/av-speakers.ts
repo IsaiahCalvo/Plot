@@ -112,14 +112,15 @@ export const HORN_V3: TypicalSpec = {
     plenumIn: 24,
     views: [
       { mount: "wall", caption: "Surface Wall Mounted - Interior", widthIn: 48, parts: ["HRN", "BOX"] },
-      { mount: "outdoor", caption: "Surface Wall Mounted - Exterior", widthIn: 48, parts: ["HRN", "WPB"] },
+      { mount: "outdoor", caption: "Surface Wall Mounted - Exterior", widthIn: 48, parts: ["HRN", "TCS"] },
     ],
     cableCallout: ["16/2 Speaker Cable", "in 3/4\" conduit"],
   },
   parts: [
     HORN,
     { ...backBox("BOX", "4\" Square Box", 92), productId: "4 in square box with Bogen HSES10 strap" },
-    { ...backBox("WPB", "Weatherproof Box", 92, { w: 4.5, h: 4.5, d: 2.5 }, "weatherBox"), productId: "Weatherproof box with Bogen TCSPT1 terminal cover" },
+    // Exterior: Bogen's TCSPT1 is the horn's own terminal cover and conduit entry, so no box; the conduit lands on it.
+    { ...backBox("TCS", "Bogen TCSPT1 Terminal Cover", 92, { w: 3, h: 3, d: 2 }), art: "terminalCover", byOthers: false, productId: "Bogen TCSPT1" },
   ],
   cables: [speakerLine("U1", AMP_HOME, "HRN-xx-yy")],
   avLines: [{ cable: "U1", drops: [{ part: "HRN", lands: ["1", "2"] }], end: NEXT }],

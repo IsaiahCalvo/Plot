@@ -49,18 +49,21 @@ function stripNames(slot: AvSlot, top: number): Prim[] {
     let e = k;
     while (e + 1 < ts.length && !ts[e + 1]!.strip && !ts[e + 1]!.blockStart) e++;
     const x = (slot.pins.get(t.name)! + slot.pins.get(ts[e]!.name)!) / 2;
-    out.push({ t: "text", x, y: top + namesDepth(slot) + pt(6), s: t.strip, size: TEXT.body, anchor: "middle", font: "arial", tag: "stripName" });
+    // The AUX CONTACT name goes under the relay drawn below its screws, which are wired down to it.
+    const under = t.name === "NC" && hasRelay(slot) ? ART_GAP + RELAY_H : 0;
+    out.push({ t: "text", x, y: top + namesDepth(slot) + pt(6) + under, s: t.strip, size: TEXT.body, anchor: "middle", font: "arial", tag: "stripName" });
   });
   return out;
 }
 
 const STRIP_H = pt(8);
+const RELAY_H = pt(12);
+const hasRelay = (slot: AvSlot) => slot.pins.has("NC") && slot.pins.has("AUXCOM") && slot.pins.has("NO");
 const hasStrips = (slot: AvSlot) => named(slot).some((t) => !!t.strip);
 
 export function avBoxHeight(slot: AvSlot): number {
   const p = slot.part;
-  const relay = slot.pins.has("NC") && slot.pins.has("AUXCOM") && slot.pins.has("NO");
-  const art = hasCoil(p) ? COIL_H + pt(6) : p.kind === "attenuator" || isSpeaker(p) ? pt(26) : relay ? pt(12) : 0;
+  const art = hasCoil(p) ? COIL_H + pt(6) : p.kind === "attenuator" || isSpeaker(p) ? pt(26) : hasRelay(slot) ? RELAY_H + pt(4) : 0;
   const jacks = slot.jacks.size ? JACK_Y + JACK_S / 2 + pt(10) : 0;
   return Math.max(SE.deviceH, namesDepth(slot) + (hasStrips(slot) ? STRIP_H : 0) + (art ? ART_GAP + art : pt(1)), jacks);
 }
@@ -100,7 +103,15 @@ export function drawAvDevice(slot: AvSlot, top: number, nameTop?: number): Prim[
   }
   out.push(...stripNames(slot, top), ...art(slot, top));
   // A factory shorting clip ringing two screws (TPU60B COM and GND).
-  if (part.clip) out.push(clipArt(slot.pins.get(part.clip[0])!, slot.pins.get(part.clip[1])!, top + SE.pitch / 2));
+  if (part.clip) {
+    // Named on a short leader to its right, at the screw row.
+    const [a, c] = [slot.pins.get(part.clip[0])!, slot.pins.get(part.clip[1])!];
+    const cy = top + SE.pitch / 2;
+    const r = Math.max(a, c) + TERMINAL_R + pt(0.7);
+    out.push(clipArt(a, c, cy));
+    out.push({ t: "line", x1: r, y1: cy, x2: r + pt(3.5), y2: cy, w: WEIGHT.thin, tag: "clipLeader" });
+    out.push({ t: "text", x: r + pt(4.5), y: cy + pt(1.75), s: "Shorting Clip", size: TEXT.body, font: "arial", tag: "clipName" });
+  }
   const nt = nameTop ?? top + h;
   nameLines(slot).forEach((s, i) =>
     out.push({ t: "text", x: box.x + box.w / 2, y: nt + SE.nameGap + i * SE.nameLine, s, size: TEXT.name, anchor: "middle", tag: "deviceName" }),
@@ -111,7 +122,7 @@ export function drawAvDevice(slot: AvSlot, top: number, nameTop?: number): Prim[
 /** Bogen's art under the terminal names: transformer and speaker, a lone speaker, or the attenuator knob. */
 function art(slot: AvSlot, top: number): Prim[] {
   const { part, box } = slot;
-  const y = top + namesDepth(slot) + (hasStrips(slot) ? STRIP_H : 0) + ART_GAP;
+  const y = top + namesDepth(slot) + (hasStrips(slot) && !hasRelay(slot) ? STRIP_H : 0) + ART_GAP;
   const jackRight = Math.max(box.x, ...[...slot.jacks.values()].map((x) => x + pt(10)));
   const left = jackRight;
   const room = box.x + box.w - left;
@@ -138,7 +149,7 @@ function art(slot: AvSlot, top: number): Prim[] {
     return out;
   }
   const [nc, com, no] = [slot.pins.get("NC"), slot.pins.get("AUXCOM"), slot.pins.get("NO")];
-  if (nc !== undefined && com !== undefined && no !== undefined) return relayArt(nc, com, no, y);
+  if (nc !== undefined && com !== undefined && no !== undefined) return relayArt(nc, com, no, top + SE.pitch / 2, y);
   if (part.kind === "horn" && part.tapText) return hornArt(left + room / 2, y + pt(2));
   if (isSpeaker(part)) return placeSymbol("bogenSpeakerIcon", left + room / 2 + pt(5), y + pt(12), { tag: "art:speaker" });
   if (part.kind === "attenuator") return placeSymbol("bogenAttenuatorDial", left + room / 2, y + pt(12), { tag: "art:dial" });
@@ -163,15 +174,26 @@ function hornArt(cx: number, y: number): Prim[] {
   ];
 }
 
-/** The AUX relay under its N.C., COM and N.O. screws: the blade from COM rests on N.C. and lifts to N.O. on a page. */
-function relayArt(nc: number, com: number, no: number, y: number): Prim[] {
+/**
+ * The AUX relay under its N.C., COM and N.O. screws: the blade from COM rests
+ * on N.C. and lifts to N.O. on an event. Each contact is wired up to its own
+ * screw, in the lane left of that screw's name so no line runs through a word.
+ */
+function relayArt(nc: number, com: number, no: number, screwY: number, y: number): Prim[] {
   const line = (x1: number, y1: number, x2: number, y2: number): Prim => ({ t: "line", x1, y1, x2, y2, w: WEIGHT.wire, tag: "art:relay" });
+  const lane = pt(3.2);
   const pivot = y + pt(10);
+  const up = (x: number): Prim[] => {
+    const k = TERMINAL_R * 0.7071;
+    return [line(x - k, screwY + k, x - lane, screwY + lane), line(x - lane, screwY + lane, x - lane, y)];
+  };
+  const [c, n, o] = [com - lane, nc - lane, no - lane];
   return [
-    line(com, y, com, pivot),
-    line(nc, y, nc, y + pt(5)),
-    line(no, y, no, y + pt(5)),
-    line(com, pivot, nc + pt(0.8), y + pt(5.6)),
-    { t: "circle", cx: com, cy: pivot, r: pt(0.8), sw: WEIGHT.wire, fill: "#000", tag: "art:relay" },
+    ...up(nc), ...up(com), ...up(no),
+    line(c, y, c, pivot),
+    line(n, y, n, y + pt(5)),
+    line(o, y, o, y + pt(5)),
+    line(c, pivot, n + pt(0.8), y + pt(5.6)),
+    { t: "circle", cx: c, cy: pivot, r: pt(0.8), sw: WEIGHT.wire, fill: "#000", tag: "art:relay" },
   ];
 }

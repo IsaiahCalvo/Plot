@@ -76,7 +76,8 @@ export function ceilingView(view: AvView, ctx: AvContext, parts: PartSpec[], key
       const web = X(t + Math.sign(t) * 0.8125);
       const lip = X(t - Math.sign(t) * 0.8125);
       out.push({ t: "poly", pts: [[lip, lidTop - fh], [web, lidTop - fh], [web, lidTop], [lip, lidTop]], w: WEIGHT.box, tag: "framing" });
-      out.push({ t: "line", x1: X(t), y1: lidTop - fh, x2: X(t), y2: slabBottom, w: WEIGHT.thin, tag: "hangerWire" });
+      // Its hanger wire through the web, on the outer side, so the words' leaders pass inside it.
+      out.push({ t: "line", x1: web, y1: lidTop - fh, x2: web, y2: slabBottom, w: WEIGHT.thin, tag: "hangerWire" });
     }
     callouts.push({ lines: ["Ceiling Framing (by others)"], target: [X(12.8125), lidTop - fh / 2], side: 1, end: "arrow", dy: pt(4) });
     const rails = find((p) => p.art === "rails");
@@ -98,7 +99,8 @@ export function ceilingView(view: AvView, ctx: AvContext, parts: PartSpec[], key
     const wires = find((p) => p.art === "supportWire");
     if (wires) {
       for (const s of [-1, 1]) out.push({ t: "line", x1: X(s * 3), y1: canTop, x2: X(s * 3), y2: slabBottom, w: WEIGHT.thin, tag: "supportWire" });
-      keyed.push({ id: wires.id, x: X(3), y: slabBottom + (canTop - slabBottom) * 0.35 });
+      // Keyed beside the wire on a short leader, as Schneider keys a part, not on it.
+      keyed.push({ id: wires.id, x: X(3), y: slabBottom + (canTop - slabBottom) * 0.35, dx: pt(7), dy: -pt(3) });
     }
   }
   const spk = find((p) => p.kind === "speaker");
@@ -108,7 +110,7 @@ export function ceilingView(view: AvView, ctx: AvContext, parts: PartSpec[], key
     out.push(...placeSymbol("bogenSpeakerSide", cx, ceil, { rotate: 90, tag: "speakerArt" }));
     keyed.push({ id: spk.id, x: cx, y: ceil + 0.35 * S + pt(5) });
   }
-  cable(out, callouts, ctx, spk, can, X, slabBottom, canTop);
+  cable(out, callouts, ctx, spk, can, X, slabBottom, canTop, tile);
   out.push(...keyed.filter((k) => keys.has(k.id)).flatMap((k) => keyAt(k.x, k.y, keys.get(k.id)!, k.dx, k.dy)));
   // Words in a column each side, as N1 sets them, with leaders that reach their part without crossing another.
   const art = bounds(out);
@@ -125,7 +127,7 @@ export function ceilingView(view: AvView, ctx: AvContext, parts: PartSpec[], key
  * a cable connector to the speaker's terminal strip (analog), or onto a
  * Telecom Outlet on the can with a CAT6 patch cord into the can (IP, as N1).
  */
-function cable(out: Prim[], callouts: (Callout & { dy?: number })[], ctx: AvContext, spk: PartSpec | undefined, can: PartSpec | undefined, X: (n: number) => number, slabBottom: number, canTop: number) {
+function cable(out: Prim[], callouts: (Callout & { dy?: number })[], ctx: AvContext, spk: PartSpec | undefined, can: PartSpec | undefined, X: (n: number) => number, slabBottom: number, canTop: number, tile: boolean) {
   if (!can) return;
   const run = slabBottom + 4 * S;
   const ip = !!spk?.terminals.some((t) => t.jack);
@@ -134,15 +136,15 @@ function cable(out: Prim[], callouts: (Callout & { dy?: number })[], ctx: AvCont
   const x0 = X(-23);
   out.push({ t: "poly", pts: [[x0, run], [dropX, run], [dropX, ip ? oyTop : canTop - 0.5 * S]], w: WEIGHT.box, tag: "fieldCable" });
   for (const hx of [X(-11)]) out.push({ t: "poly", pts: [[hx, slabBottom], [hx, run + 0.6 * S], [hx - 0.8 * S, run + 0.6 * S], [hx - 0.8 * S, run - 0.2 * S]], w: WEIGHT.thin, tag: "jhook" });
-  // Cable words under the run, at the left, as on SEC-O01.
-  (ctx.cableCallout ?? []).forEach((t, i) => out.push({ t: "text", x: x0, y: run + pt(7) + i * pt(6), s: t, size: TEXT.body, tag: "callout" }));
+  // Cable words in the left column, on a leader to the cable with a tap, as N1 names its CAT6 Cable.
+  if (ctx.cableCallout?.length) callouts.push({ lines: ctx.cableCallout, target: [X(-10), run], side: -1, end: "tap", dy: pt(9) });
   if (ip) {
     // Telecom outlet in a box on the can's side, patch cord over into the can.
     const ox = X(-9.75);
     const oy = canTop - 4.5 * S;
     out.push(rect(ox, oy, 1.5 * S, 2.25 * S, "telecomOutlet", WEIGHT.box));
     out.push({ t: "path", segs: [["M", ox + 1.5 * S, oy + 0.6 * S], ["C", X(-6.5), oy - 1.5 * S, X(-5), canTop - 2.5 * S, X(-4.5), canTop]], w: WEIGHT.thin, tag: "patchCord" });
-    callouts.push({ lines: ["Telecom Outlet"], target: [ox, oy + 1.2 * S], side: -1, end: "arrow", dy: -pt(10) });
+    callouts.push({ lines: ["Telecom Outlet"], target: [ox, oy + 1.2 * S], side: -1, end: "arrow", dy: -pt(4) });
     callouts.push({ lines: ["CAT6 Patch Cord"], target: [X(-5.3), canTop - 1.4 * S], side: -1, end: "tap", dy: pt(4) });
     return;
   }
@@ -150,6 +152,7 @@ function cable(out: Prim[], callouts: (Callout & { dy?: number })[], ctx: AvCont
   out.push(rect(X(-5), canTop - 0.5 * S, 0.8 * S, 0.5 * S, "cableConnector", WEIGHT.thin));
   out.push(rect(X(-5.9), canTop + 1.4 * S, 1.6 * S, 0.9 * S, "terminalStrip", WEIGHT.thin));
   out.push({ t: "poly", pts: [[X(-4.6), canTop], [X(-4.6), canTop + 1.4 * S]], w: WEIGHT.thin, tag: "conductors" });
-  callouts.push({ lines: ["Cable Connector"], target: [X(-5), canTop - 0.25 * S], side: -1, end: "arrow", dy: -pt(9) });
-  callouts.push({ lines: ["Speaker Terminal Strip"], target: [X(-5.9), canTop + 1.85 * S], side: -1, end: "arrow", dy: pt(2) });
+  callouts.push({ lines: ["Cable Connector"], target: [X(-5), canTop - 0.25 * S], side: -1, end: "arrow", dy: -pt(10) });
+  // The strip is named in the lay-in view only: in the gypsum view the rails and framing lie between the words and the strip, and no leader may cross them.
+  if (tile) callouts.push({ lines: ["Speaker Terminal Strip"], target: [X(-5.9), canTop + 1.85 * S], side: -1, end: "arrow", dy: pt(2) });
 }

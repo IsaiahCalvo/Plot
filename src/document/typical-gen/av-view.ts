@@ -29,6 +29,8 @@ export function viewParts(spec: TypicalSpec, view: AvView): PartSpec[] {
 
 export function avViews(spec: TypicalSpec, ctx: AvContext, aff: Record<string, number>): AvViewsOut {
   const keys = keyNumbers(spec);
+  // A part keyed as another (the far-end MVP130BG and rack) shows that part's number.
+  for (const p of spec.parts) if (p.keyAs && keys.has(p.keyAs)) keys.set(p.id, keys.get(p.keyAs)!);
   const prims: Prim[] = [];
   let x = 0;
   let height = 0;

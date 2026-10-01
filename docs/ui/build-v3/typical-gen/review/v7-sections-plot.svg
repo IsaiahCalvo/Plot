@@ -62,9 +62,6 @@
 <path d="M1.7862 2.0846L1.7862 2.1385M1.7684 2.0846L1.6612 2.0846M1.6435 2.0846L1.6435 2.1385M1.7684 2.1208L1.6612 2.1208M1.7684 2.1031L1.6612 2.1031M1.7862 2.1385L1.6435 2.1385M1.7684 2.0846L1.7862 2.0846M1.6612 2.0846L1.6435 2.0846M1.6612 2.1031L1.6435 2.1031M1.6435 2.1208L1.6612 2.1208M1.7684 2.1208L1.7862 2.1208M1.7862 2.1031L1.7684 2.1031M1.7862 2.1385L1.9296 2.2812M1.6435 2.1385L1.5008 2.2812M1.9473 2.2812L1.4831 2.2812M1.9651 2.2989L1.4653 2.2989M1.9473 2.2812L1.9651 2.2989M1.4831 2.2812L1.4653 2.2989M1.8934 2.2457L1.8401 2.2457M1.8047 2.2457L1.6258 2.2457M1.5903 2.2457L1.5363 2.2457M1.8047 2.2457L1.7507 2.174M1.6258 2.2457L1.6797 2.174M1.7507 2.174L1.6797 2.174M1.8401 2.2457L1.8224 2.174M1.5903 2.2457L1.608 2.174" stroke-width="0.0035" fill="none"/>
 <polyline points="0.2778,1.0486 1.1528,1.0486 1.1528,1.6424" stroke-width="0.0069" fill="none"/>
 <polyline points="1.0278,0.7986 1.0278,1.0861 0.9778,1.0861 0.9778,1.0361" stroke-width="0.0035" fill="none"/>
-<text x="0.2778" y="1.1458" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">CAT6 Cable</text>
-<text x="0.2778" y="1.2292" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">thru J-hooks or</text>
-<text x="0.2778" y="1.3125" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">3/4&quot; conduit</text>
 <rect x="1.1059" y="1.6424" width="0.0938" height="0.1406" stroke-width="0.0069" fill="none"/>
 <path d="M1.1997 1.6799C1.309 1.5486 1.4028 1.7674 1.434 1.9236" stroke-width="0.0035" fill="none"/>
 <line x1="2.3224" y1="2.1335" x2="2.2778" y2="2.2049" stroke-width="0.0035"/>
@@ -72,13 +69,19 @@
 <text x="2.3472" y="2.115" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">3</text>
 <path d="M2.0683 2.0069C2.0683 1.9811 2.0474 1.9601 2.0215 1.9601C1.9957 1.9601 1.9746 1.9811 1.9746 2.0069C1.9746 2.0329 1.9957 2.0539 2.0215 2.0539C2.0474 2.0539 2.0683 2.0329 2.0683 2.0069" stroke-width="0.0069" fill="#ffffff"/>
 <text x="2.0215" y="2.0282" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">2</text>
-<path d="M1.9496 1.1924C1.9496 1.1665 1.9286 1.1456 1.9028 1.1456C1.8769 1.1456 1.8558 1.1665 1.8558 1.1924C1.8558 1.2183 1.8769 1.2393 1.9028 1.2393C1.9286 1.2393 1.9496 1.2183 1.9496 1.1924" stroke-width="0.0069" fill="#ffffff"/>
-<text x="1.9028" y="1.2136" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">5</text>
+<line x1="1.9569" y1="1.1692" x2="1.9028" y2="1.1924" stroke-width="0.0035"/>
+<path d="M2.0468 1.1507C2.0468 1.1249 2.0258 1.1039 2 1.1039C1.9742 1.1039 1.9531 1.1249 1.9531 1.1507C1.9531 1.1767 1.9742 1.1976 2 1.1976C2.0258 1.1976 2.0468 1.1767 2.0468 1.1507" stroke-width="0.0069" fill="#ffffff"/>
+<text x="2" y="1.1719" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">5</text>
 <path d="M1.7621 2.3899C1.7621 2.3641 1.7411 2.3431 1.7153 2.3431C1.6894 2.3431 1.6683 2.3641 1.6683 2.3899C1.6683 2.4159 1.6894 2.4369 1.7153 2.4369C1.7411 2.4369 1.7621 2.4159 1.7621 2.3899" stroke-width="0.0069" fill="#ffffff"/>
 <text x="1.7153" y="2.4111" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">1</text>
-<text x="0.8778" y="1.5958" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">Telecom Outlet</text>
-<polyline points="0.9249,1.5785 0.9874,1.5785 1.1059,1.7174" stroke-width="0.0035" fill="none"/>
-<path d="M1.0781 1.6486L1.1059 1.7174L1.0423 1.6791L1.0781 1.6486" stroke="none" fill="#000000"/>
+<text x="0.8778" y="1.1215" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">CAT6 Cable</text>
+<text x="0.8778" y="1.1911" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">thru J-hooks or</text>
+<text x="0.8778" y="1.2607" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">3/4&quot; conduit</text>
+<polyline points="0.9249,1.1736 0.9874,1.1736 1.0903,1.0486" stroke-width="0.0035" fill="none"/>
+<path d="M1.1064 1.0417C1.1026 1.0328 1.0922 1.0286 1.0833 1.0324C1.0744 1.0363 1.0703 1.0467 1.074 1.0556C1.0779 1.0644 1.0883 1.0686 1.0972 1.0649C1.1061 1.061 1.1103 1.0506 1.1064 1.0417" stroke-width="0.0035" fill="none"/>
+<text x="0.8778" y="1.6792" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">Telecom Outlet</text>
+<polyline points="0.9249,1.6618 0.9874,1.6618 1.1059,1.7174" stroke-width="0.0035" fill="none"/>
+<path d="M1.0521 1.6662L1.1059 1.7174L1.0322 1.7088L1.0521 1.6662" stroke="none" fill="#000000"/>
 <text x="0.8778" y="1.909" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">CAT6 Patch Cord</text>
 <polyline points="0.9249,1.8917 0.9874,1.8917 1.384,1.8361" stroke-width="0.0035" fill="none"/>
 <path d="M1.4001 1.8292C1.3964 1.8203 1.386 1.8161 1.3771 1.8199C1.3682 1.8238 1.364 1.8342 1.3678 1.8431C1.3717 1.8519 1.3821 1.8561 1.391 1.8524C1.3999 1.8485 1.404 1.8381 1.4001 1.8292" stroke-width="0.0035" fill="none"/>
@@ -129,9 +132,9 @@
 <rect x="5.6059" y="2.2595" width="1.4219" height="0.0391" stroke-width="0.0035" fill="#f2f2f2"/>
 <text x="3.7778" y="2.2248" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold" font-style="italic">Finished Ceiling</text>
 <polyline points="4.5161,2.033 4.4145,2.033 4.4145,2.2595 4.5161,2.2595" stroke-width="0.0069" fill="none"/>
-<line x1="4.4653" y1="2.033" x2="4.4653" y2="0.7986" stroke-width="0.0035"/>
+<line x1="4.4145" y1="2.033" x2="4.4145" y2="0.7986" stroke-width="0.0035"/>
 <polyline points="5.9145,2.033 6.0161,2.033 6.0161,2.2595 5.9145,2.2595" stroke-width="0.0069" fill="none"/>
-<line x1="5.9653" y1="2.033" x2="5.9653" y2="0.7986" stroke-width="0.0035"/>
+<line x1="6.0161" y1="2.033" x2="6.0161" y2="0.7986" stroke-width="0.0035"/>
 <rect x="4.4028" y="1.9861" width="0.4297" height="0.0469" stroke-width="0.0035" fill="none"/>
 <rect x="5.5981" y="1.9861" width="0.4297" height="0.0469" stroke-width="0.0035" fill="none"/>
 <rect x="4.8325" y="1.9783" width="0.7656" height="0.2813" stroke-width="0.0069" fill="none"/>
@@ -141,9 +144,6 @@
 <path d="M5.2862 2.0846L5.2862 2.1385M5.2684 2.0846L5.1612 2.0846M5.1435 2.0846L5.1435 2.1385M5.2684 2.1208L5.1612 2.1208M5.2684 2.1031L5.1612 2.1031M5.2862 2.1385L5.1435 2.1385M5.2684 2.0846L5.2862 2.0846M5.1612 2.0846L5.1435 2.0846M5.1612 2.1031L5.1435 2.1031M5.1435 2.1208L5.1612 2.1208M5.2684 2.1208L5.2862 2.1208M5.2862 2.1031L5.2684 2.1031M5.2862 2.1385L5.4296 2.2812M5.1435 2.1385L5.0008 2.2812M5.4473 2.2812L4.9831 2.2812M5.4651 2.2989L4.9653 2.2989M5.4473 2.2812L5.4651 2.2989M4.9831 2.2812L4.9653 2.2989M5.3934 2.2457L5.3401 2.2457M5.3047 2.2457L5.1258 2.2457M5.0903 2.2457L5.0363 2.2457M5.3047 2.2457L5.2507 2.174M5.1258 2.2457L5.1797 2.174M5.2507 2.174L5.1797 2.174M5.3401 2.2457L5.3224 2.174M5.0903 2.2457L5.108 2.174" stroke-width="0.0035" fill="none"/>
 <polyline points="3.7778,1.0486 4.6528,1.0486 4.6528,1.697" stroke-width="0.0069" fill="none"/>
 <polyline points="4.5278,0.7986 4.5278,1.0861 4.4778,1.0861 4.4778,1.0361" stroke-width="0.0035" fill="none"/>
-<text x="3.7778" y="1.1458" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">CAT6 Cable</text>
-<text x="3.7778" y="1.2292" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">thru J-hooks or</text>
-<text x="3.7778" y="1.3125" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">3/4&quot; conduit</text>
 <rect x="4.6059" y="1.697" width="0.0938" height="0.1406" stroke-width="0.0069" fill="none"/>
 <path d="M4.6997 1.7345C4.809 1.6033 4.9028 1.822 4.934 1.9783" stroke-width="0.0035" fill="none"/>
 <line x1="5.8849" y1="1.9147" x2="5.8403" y2="1.9861" stroke-width="0.0035"/>
@@ -151,16 +151,22 @@
 <text x="5.9097" y="1.8962" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">4</text>
 <path d="M5.5683 2.0616C5.5683 2.0358 5.5474 2.0148 5.5215 2.0148C5.4957 2.0148 5.4746 2.0358 5.4746 2.0616C5.4746 2.0876 5.4957 2.1086 5.5215 2.1086C5.5474 2.1086 5.5683 2.0876 5.5683 2.0616" stroke-width="0.0069" fill="#ffffff"/>
 <text x="5.5215" y="2.0828" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">2</text>
-<path d="M5.4496 1.2115C5.4496 1.1857 5.4286 1.1647 5.4028 1.1647C5.3769 1.1647 5.3558 1.1857 5.3558 1.2115C5.3558 1.2375 5.3769 1.2584 5.4028 1.2584C5.4286 1.2584 5.4496 1.2375 5.4496 1.2115" stroke-width="0.0069" fill="#ffffff"/>
-<text x="5.4028" y="1.2327" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">5</text>
+<line x1="5.4569" y1="1.1883" x2="5.4028" y2="1.2115" stroke-width="0.0035"/>
+<path d="M5.5468 1.1698C5.5468 1.144 5.5258 1.123 5.5 1.123C5.4742 1.123 5.4531 1.144 5.4531 1.1698C5.4531 1.1958 5.4742 1.2168 5.5 1.2168C5.5258 1.2168 5.5468 1.1958 5.5468 1.1698" stroke-width="0.0069" fill="#ffffff"/>
+<text x="5.5" y="1.191" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">5</text>
 <path d="M5.2621 2.3899C5.2621 2.3641 5.2411 2.3431 5.2153 2.3431C5.1894 2.3431 5.1683 2.3641 5.1683 2.3899C5.1683 2.4159 5.1894 2.4369 5.2153 2.4369C5.2411 2.4369 5.2621 2.4159 5.2621 2.3899" stroke-width="0.0069" fill="#ffffff"/>
 <text x="5.2153" y="2.4111" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">1</text>
 <text x="7.2222" y="2.2192" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Ceiling Framing (by others)</text>
 <polyline points="7.194,2.2018 7.1315,2.2018 6.0161,2.1463" stroke-width="0.0035" fill="none"/>
 <path d="M6.0852 2.1732L6.0161 2.1463L6.0875 2.1263L6.0852 2.1732" stroke="none" fill="#000000"/>
-<text x="4.3778" y="1.6505" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">Telecom Outlet</text>
-<polyline points="4.4249,1.6332 4.4874,1.6332 4.6059,1.772" stroke-width="0.0035" fill="none"/>
-<path d="M4.5781 1.7033L4.6059 1.772L4.5423 1.7338L4.5781 1.7033" stroke="none" fill="#000000"/>
+<text x="4.3778" y="1.1215" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">CAT6 Cable</text>
+<text x="4.3778" y="1.1911" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">thru J-hooks or</text>
+<text x="4.3778" y="1.2607" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">3/4&quot; conduit</text>
+<polyline points="4.4249,1.1736 4.4874,1.1736 4.5903,1.0486" stroke-width="0.0035" fill="none"/>
+<path d="M4.6064 1.0417C4.6026 1.0328 4.5922 1.0286 4.5833 1.0324C4.5744 1.0363 4.5703 1.0467 4.574 1.0556C4.5779 1.0644 4.5883 1.0686 4.5972 1.0649C4.6061 1.061 4.6103 1.0506 4.6064 1.0417" stroke-width="0.0035" fill="none"/>
+<text x="4.3778" y="1.7339" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">Telecom Outlet</text>
+<polyline points="4.4249,1.7165 4.4874,1.7165 4.6059,1.772" stroke-width="0.0035" fill="none"/>
+<path d="M4.5521 1.7209L4.6059 1.772L4.5322 1.7635L4.5521 1.7209" stroke="none" fill="#000000"/>
 <text x="4.3778" y="1.9637" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">CAT6 Patch Cord</text>
 <polyline points="4.4249,1.9464 4.4874,1.9464 4.884,1.8908" stroke-width="0.0035" fill="none"/>
 <path d="M4.9001 1.8839C4.8964 1.875 4.886 1.8708 4.8771 1.8745C4.8682 1.8784 4.864 1.8889 4.8678 1.8977C4.8717 1.9066 4.8821 1.9108 4.891 1.907C4.8999 1.9032 4.904 1.8927 4.9001 1.8839" stroke-width="0.0035" fill="none"/>

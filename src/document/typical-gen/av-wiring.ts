@@ -16,8 +16,9 @@ import type { TypicalSpec } from "./types.ts";
  * Telecom Outlet in it, or splices to a device's flying leads in it) and
  * comes out of the bottom with its code tag again, then opens into
  * conductors on the device's terminals. Speaker lines loop in and out on each
- * speaker's own screws (Bogen's parallel drawing); the in and out conductors
- * cross plainly where they must, as Schneider's do. Head-end equipment sits
+ * speaker's own screws (Bogen's parallel drawing); such cables open in the
+ * Junction Box, where the in and out conductors cross once on straight runs
+ * (SE-011 SEC-M01 M3), and drop clean onto the screws. Head-end equipment sits
  * inside its dashed Equipment Rack. Open ends carry SE-011's words, label box
  * and code tag at the top.
  */
@@ -46,6 +47,9 @@ export function avWiringDiagram(spec: TypicalSpec): WiringOut {
   const group = new Map(plan.devices.map((d) => [d.part.id, groupOf(spec, d)]));
   const isJb = (id: string) => !!group.get(id)?.includes("@");
   const leadDevice = (id: string) => isJb(id) && partById(spec, id).terminals.some((t) => !!t.lead && !t.jack);
+  // A device whose cables open in its Junction Box: flying leads spliced there, or a line looped in and out on its screws (the crossing then sits in the box, M3).
+  const looped = (id: string) => [...ports].some(([k, p]) => k.endsWith(`:${id}`) && p.xIn !== p.xOut);
+  const opens = (id: string) => isJb(id) && (leadDevice(id) || looped(id));
   const inside = (s: Span) => s.kind === "link" && !!group.get(s.from!.part) && group.get(s.from!.part) === group.get(s.to!.part) && !isJb(s.from!.part);
   const stub = (s: Span) => !!s.cable.inRack && (s.kind === "home" || s.kind === "open");
   const tops = spans.filter((s) => (s.kind === "home" || s.kind === "open") && !stub(s));
@@ -64,9 +68,10 @@ export function avWiringDiagram(spec: TypicalSpec): WiringOut {
   const inner = spans.filter(inside);
   const encTop = labelTop + labelH + pt(18) + outer.length * LEVEL + pt(6);
   const poe = lines.some((l) => l.outlet);
-  const outletTop = encTop + pt(24);
+  // Links inside a rack run across above the patch panels, never along their tops.
+  const outletTop = encTop + pt(24) + inner.length * LEVEL;
   const anyJb = plan.devices.some((d) => isJb(d.part.id));
-  const leads = plan.devices.some((d) => leadDevice(d.part.id));
+  const leads = plan.devices.some((d) => opens(d.part.id));
   const jbBottom = Math.max(encTop + pt(40) + inner.length * LEVEL + (leads ? FAN + pt(14) : 0), poe ? outletTop + OUTLET.h + pt(31.5) : 0);
   // Cords that stay in the rack write their words inside it, above their own short run.
   const stubRoom = Math.max(0, ...spans.filter(stub).map((s) => textWidth(s.words ?? "", TEXT.body) + pt(16)));
@@ -90,7 +95,7 @@ export function avWiringDiagram(spec: TypicalSpec): WiringOut {
   const labelXs = [...tops.filter((s) => s.cable.label).map(topX), ...spans.filter(labeled).map((s) => port(s, s.to!.part).xIn)];
   const plugTop = devTop - pt(4.5) - PLUG.h;
   /** Where a cable meets a device: the fan's start, the plug's top, or the box top for a fixed cord. */
-  const meet = (s: Span, p: Port, part: string) => (p.jack ? (p.jack === "cord" ? devTop : plugTop) : leadDevice(part) ? b.leadCab : b.cab);
+  const meet = (s: Span, p: Port, part: string) => (p.jack ? (p.jack === "cord" ? devTop : plugTop) : opens(part) ? b.leadCab : b.cab);
   const columns = [...ports.values()].flatMap((p) => [p.xIn, p.xOut]);
   const side = (x: number, s: string): -1 | 1 => (columns.some((o) => o < x - 1e-6 && x - o < textWidth(s, TEXT.body) + pt(14)) ? 1 : -1);
   const tick = (x: number, y: number, s: Span) => {
@@ -100,7 +105,7 @@ export function avWiringDiagram(spec: TypicalSpec): WiringOut {
   /** Code tags where a cable crosses a box: in the top of a Junction Box and again under it (not where it splices inside), or in a rack's top. */
   const tags = (x: number, s: Span, part: string, patched = false) => {
     tick(x, b.tickY, s);
-    if (isJb(part) && !patched && !leadDevice(part) && s.cable.conductors.length) tick(x, b.lowTick, s);
+    if (isJb(part) && !patched && !opens(part) && s.cable.conductors.length) tick(x, b.lowTick, s);
   };
   const labelPrims: Prim[] = [];
   for (const s of spans) {
@@ -136,7 +141,15 @@ export function avWiringDiagram(spec: TypicalSpec): WiringOut {
     const y0 = meet(s, a, s.from!.part);
     const y1 = meet(s, c, s.to!.part);
     const L = level.get(s)!;
-    pen.path(s.id, [[a.xOut, y0], [a.xOut, L], [c.xIn, L], [c.xIn, y1]], w);
+    const pts: [number, number][] = [[a.xOut, y0], [a.xOut, L], [c.xIn, L], [c.xIn, y1]];
+    if (inside(s)) {
+      // A cord between two units in one rack runs inside the rack's dashed box; where it must cross another run it crosses plainly there (SE-011 M3's crossings inside its box).
+      for (let i = 1; i < pts.length; i++) {
+        const [[x1, ya], [x2, yb]] = [pts[i - 1]!, pts[i]!];
+        pen.prims.push({ t: "line", x1, y1: ya, x2, y2: yb, w, tag: `fan:${s.id}` });
+        pen.segments.push({ net: s.id, x1, y1: ya, x2, y2: yb });
+      }
+    } else pen.path(s.id, pts, w);
     if (labeled(s)) labelPrims.push(...labelBox(c.xIn, b.labelTop, s.cable.label!, labelH).prims);
     if (inside(s)) tick(c.xIn, (L + y1) / 2, s);
     else {
@@ -144,6 +157,6 @@ export function avWiringDiagram(spec: TypicalSpec): WiringOut {
       tags(c.xIn, s, s.to!.part);
     }
   }
-  drawEnds(spec, plan, spans, ports, b, pen, plugTop, leadDevice);
+  drawEnds(spec, plan, spans, ports, b, pen, plugTop, opens, leadDevice);
   return finish(spec, plan, spans, ports, b, pen, labelPrims, labelTop + labelH, labelXs, group);
 }
