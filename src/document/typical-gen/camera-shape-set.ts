@@ -1,4 +1,6 @@
-import { backBox, bracket, bullet, cornerWedge, dome, fisheye, multiSensor, pendantCap, recessedCan, sensorHead, wallArm } from "./camera-shapes.ts";
+import { backBox, bracket, bullet, cornerWedge, dome, fisheye, multiSensor, pendantCap, recessedCan, sensorHead, mountArt, sideArt, wallArm } from "./camera-shapes.ts";
+import { VERKADA_MOUNT_ART } from "./symbols/verkada-mount-art.ts";
+import { VERKADA_SIDE_ART } from "./symbols/verkada-side-art.ts";
 import type { SymbolAsset } from "./symbols/types.ts";
 
 /**
@@ -20,8 +22,8 @@ export const CAMERA_SHAPES: Record<string, SymbolAsset> = {
   vkCM42: dome(`${VK}: CM42 mini dome (size not published on the datasheet; drawn at the CD43's proportions, Ø 4.3 in)`, 4.3, 2.6),
   vkCF83E: fisheye(`${VK}: CF83-E fisheye, Ø 6.10 in, H 3.00 in with mount plate`, 6.1, 3.0),
   vkCB53E: bullet(`${VK}: CB53-E bullet, L 11.85 in, Ø 3.94 in`, 11.85, 3.94, 4.6),
-  vkCH53E: multiSensor(`${VK}: CH53-E four-head multisensor, Ø 10.32 in, H 4.61 in with mount plate (three heads show in a side view)`, 10.32, 4.61, 3),
-  vkCY53E: multiSensor(`${VK}: CY53-E two-camera multisensor, 9.96 x 5.63 in, H 4.53 in with mount plate`, 9.96, 4.53, 2),
+  vkCH53E: sideArt(`${VK}: CH53-E four-head multisensor, Ø 10.32 in, H 4.61 in with mount plate; traced from Verkada's side-view mechanical drawing`, VERKADA_SIDE_ART.ch53, 10.32, 4.61),
+  vkCY53E: sideArt(`${VK}: CY53-E two-camera multisensor, 9.96 x 5.63 in, H 4.53 in with mount plate; Verkada's own side-view line drawing`, VERKADA_SIDE_ART.cy53, 9.96, 4.53),
   vkCM42Ssensor: sensorHead(`${VK}: CM42-S sensor unit, 1.43 x 1.87 x 1.58 in`, 1.43, 1.87),
   vkPend: pendantCap(`${VK_MNT} (ACC-MNT-PEND-1)`, 6.1, 3.2),
   vkArm: wallArm(`${VK_MNT} (ACC-MNT-ARM-1)`, 9.5, 3.2, 5.5),
@@ -45,11 +47,11 @@ export const CAMERA_SHAPES: Record<string, SymbolAsset> = {
   iproJbQJB: backBox(`${IPRO}: WV-QJB500-W junction box adapter (drawn to the camera's size)`, 6.0, 1.4),
   // Hanwha Vision.
   hwXNDC6083RV: dome(`${HW} XND-C6083RV datasheet: Ø 160 x 118 mm`, 6.3, 4.65),
-  hwPNM9080VQ: multiSensor(`${HW} PNM-9080VQ: 12.4 in across, the size Schneider prints on 550 Madison SEC-O05; height from the same drawing`, 12.4, 4.6, 3),
-  hwPNM7000VD: multiSensor(`${HW} PNM-7000VD: 6.3 in across, the size Schneider prints on 550 Madison SEC-O04; height from the same drawing`, 6.3, 3.2, 2),
-  hwCapSBP329HM: pendantCap(`${HW} SBP-329HM outdoor mounting cap (drawn to the camera's size)`, 8.6, 2.4),
-  hwPendSBP300HM6: pendantCap(`${HW} SBP-300HM6 pendant kit (drawn to the camera's size)`, 5.0, 4.0),
-  hwWallSBP300WM: wallArm(`${HW} SBP-300WM / WM1 wall mount (16.8 in reach as Schneider dimensions it on 550 Madison SEC-O04)`, 13.0, 3.6, 7.0),
+  hwPNM9080VQ: sideArt(`${HW} PNM-9080VQ: 12.4 in across, the size Schneider prints on 550 Madison SEC-O05; height from the same drawing. Drawn with Verkada's CH53-E side view (same look), fitted to that size`, VERKADA_SIDE_ART.ch53, 12.4, 4.6),
+  hwPNM7000VD: sideArt(`${HW} PNM-7000VD: 6.3 in across, the size Schneider prints on 550 Madison SEC-O04; height from the same drawing. Drawn with Verkada's CY53-E two-lens side view, fitted to that size`, VERKADA_SIDE_ART.cy53, 6.3, 3.2),
+  hwCapSBP329HM: mountArt(`${HW} SBP-329HM outdoor mounting cap, drawn with Verkada's ACC-MNT-HPEND-1 cap side view (accessories catalog p. 24) at the PNM-9080VQ's size`, VERKADA_MOUNT_ART.hpend, 12.4 / 10.32),
+  hwPendSBP300HM6: mountArt(`${HW} SBP-300HM6 pendant kit, drawn with Verkada's ACC-MNT-YPEND-1 cap side view (accessories catalog p. 23) at the PNM-7000VD's size`, VERKADA_MOUNT_ART.ypend, 6.3 / 9.96),
+  hwWallSBP300WM: mountArt(`${HW} SBP-300WM / WM1 wall mount, drawn with Verkada's ACC-MNT-ARM-1 side view (accessories catalog p. 6) at 13 in reach`, VERKADA_MOUNT_ART.arm, 13.0 / 9.252),
   hwCornerSBP300KM: bracket(`${HW} SBP-300KM corner mount (drawn to the arm's size)`, 3.4, 9.0, "corner"),
   hwHangSBP167HMW: pendantCap(`${HW} SBP-167HMW hanging mount (drawn to the camera's size)`, 5.6, 3.6),
   // Axis parts not yet lifted from a dimension drawing.
