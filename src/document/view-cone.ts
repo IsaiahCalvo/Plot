@@ -1,0 +1,96 @@
+import { lensRange, type CameraLens } from "./typical-gen/camera-lens.ts";
+
+/**
+ * A camera's view cone on the plan (docs/spec/v2/view-cones.md). Pure
+ * geometry: lens + the Device's view settings + the plan's scale give a
+ * polygon in the Viewport's paper inches, apex at the Device.
+ *
+ * The cone's length is how far the camera still puts enough pixels on a
+ * target for the chosen purpose (i-PRO's and every planner's rule):
+ * reach = horizontal pixels / (pixels per metre x 2 x tan(angle / 2)).
+ */
+
+/**
+ * IEC 62676-4 DORI pixel densities, pixels per metre at the target. The one
+ * table to change if EDC wants other numbers.
+ */
+export const DORI_PURPOSES = [
+  { id: "detect", label: "Detect", pxPerM: 25 },
+  { id: "observe", label: "Observe", pxPerM: 62 },
+  { id: "recognize", label: "Recognize", pxPerM: 125 },
+  { id: "identify", label: "Identify", pxPerM: 250 },
+] as const;
+
+export type ViewPurpose = (typeof DORI_PURPOSES)[number]["id"];
+export const DEFAULT_PURPOSE: ViewPurpose = "observe";
+/** Compass degrees on the sheet: 0 points up the page, 90 right, clockwise. */
+export const DEFAULT_HEADING_DEG = 0;
+
+/** What one camera Device keeps, all optional. Absent means the defaults. */
+export type DeviceView = {
+  readonly headingDeg?: number;
+  /** Horizontal angle within the lens range. Absent means the widest. */
+  readonly zoomDeg?: number;
+  readonly purpose?: ViewPurpose;
+};
+
+export type DeviceViewPatch = {
+  readonly headingDeg?: number | null;
+  readonly zoomDeg?: number | null;
+  readonly purpose?: ViewPurpose | null;
+};
+
+export function isViewPurpose(value: unknown): value is ViewPurpose {
+  return typeof value === "string" && DORI_PURPOSES.some((item) => item.id === value);
+}
+
+export function purposeOf(id: ViewPurpose | undefined): (typeof DORI_PURPOSES)[number] {
+  return DORI_PURPOSES.find((item) => item.id === (id ?? DEFAULT_PURPOSE)) ?? DORI_PURPOSES[1];
+}
+
+/** Any angle into 0 up to 360. */
+export function normalizeHeading(deg: number): number {
+  const out = ((deg % 360) + 360) % 360;
+  return Math.abs(out - 360) < 1e-9 ? 0 : out;
+}
+
+/** A stored view, read leniently: bad values drop out so an old or hand-edited PLT still opens. */
+export function parseDeviceView(value: unknown): DeviceView | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const raw = value as Record<string, unknown>;
+  const out: { headingDeg?: number; zoomDeg?: number; purpose?: ViewPurpose } = {};
+  if (typeof raw.headingDeg === "number" && Number.isFinite(raw.headingDeg)) out.headingDeg = normalizeHeading(raw.headingDeg);
+  if (typeof raw.zoomDeg === "number" && Number.isFinite(raw.zoomDeg) && raw.zoomDeg > 0 && raw.zoomDeg <= 360) out.zoomDeg = raw.zoomDeg;
+  if (isViewPurpose(raw.purpose)) out.purpose = raw.purpose;
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** A view with a patch applied; a null clears that setting. Undefined when nothing is left. */
+export function patchDeviceView(view: DeviceView | undefined, patch: DeviceViewPatch): DeviceView | undefined {
+  const next: { headingDeg?: number; zoomDeg?: number; purpose?: ViewPurpose } = { ...(view ?? {}) };
+  if (patch.headingDeg === null) delete next.headingDeg;
+  else if (patch.headingDeg !== undefined) {
+    if (!Number.isFinite(patch.headingDeg)) throw new Error("Type a heading in degrees");
+    next.headingDeg = Math.round(normalizeHeading(patch.headingDeg) * 100) / 100;
+  }
+  if (patch.zoomDeg === null) delete next.zoomDeg;
+  else if (patch.zoomDeg !== undefined) {
+    if (!(patch.zoomDeg > 0 && patch.zoomDeg <= 360)) throw new Error("Type a zoom angle in degrees");
+    next.zoomDeg = patch.zoomDeg;
+  }
+  if (patch.purpose === null) delete next.purpose;
+  else if (patch.purpose !== undefined) {
+    if (!isViewPurpose(patch.purpose)) throw new Error("Pick Detect, Observe, Recognize or Identify");
+    next.purpose = patch.purpose;
+  }
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
+/** The angle the camera is set to: the stored zoom held inside the lens range, else the widest. */
+export function viewAngleDeg(lens: CameraLens, view: DeviceView | undefined): number {
+  const { wide, tele } = lensRange(lens);
+  if (lens.layout === "panorama" || lens.layout === "fisheye") return wide;
+  const want = view?.zoomDeg ?? wide;
+  return Math.min(wide, Math.max(tele, want));
+}
+

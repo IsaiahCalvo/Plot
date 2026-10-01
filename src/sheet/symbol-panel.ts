@@ -4,7 +4,7 @@ import type { Shape } from "../document/shapes.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { symbolFlipped, symbolRotation, symbolSize, type SymbolGeom } from "../document/symbols.ts";
 import { sheetScale } from "../document/wall-scene.ts";
-import { layerColor } from "../document/layers.ts";
+import { isDisplayOnlyLayer, layerColor } from "../document/layers.ts";
 import { librarySet } from "../library/catalog.ts";
 import { icon } from "../shell/icons.ts";
 import { ppKit } from "../shell/selection-panel.ts";
@@ -31,7 +31,7 @@ function field(edit: string, value: string, label: string, unit: string, who: st
 }
 
 function layerSelect(document: PlotDocument, shape: Shape, who: string): string {
-  const options = document.layers.map((layer) => ({ value: layer.id, label: layer.name, on: layer.id === shape.layerId }));
+  const options = document.layers.filter((layer) => !isDisplayOnlyLayer(layer.id)).map((layer) => ({ value: layer.id, label: layer.name, on: layer.id === shape.layerId }));
   const pill = `<i class="pp-pill" style="background:${layerColor(shape.layerId, document.layers)}" aria-hidden="true"></i>`;
   const off = ppKit.canEdit() ? "" : "disabled";
   return `<div class="symbol-layer">${pill}${ppKit.selectBox(`data-symbol-select="layer" ${who} ${off}`, options, "Layer")}</div>`;

@@ -29,6 +29,19 @@ export const LAYER_DIMENSIONS = "layer-dimensions";
 export const LAYER_WALLS = "layer-walls";
 export const LAYER_OPENINGS = "layer-openings";
 export const LAYER_ZONES = "layer-zones";
+/**
+ * Camera view cones (view-cone.ts). Nothing sits on it: it only says whether
+ * the cones show and print. Off on every Sheet until he turns it on.
+ */
+export const LAYER_VIEW_CONES = "layer-view-cones";
+
+/** Layers that start hidden on a Sheet, so a new feature changes no drawing until asked for. */
+const HIDDEN_BY_DEFAULT: ReadonlySet<string> = new Set([LAYER_VIEW_CONES]);
+
+/** Layers that hold no items, so nothing can be moved onto them. */
+export function isDisplayOnlyLayer(layerId: string): boolean {
+  return layerId === LAYER_VIEW_CONES;
+}
 
 const CATEGORY_LAYER: { readonly [categoryId: string]: string } = {
   cameras: LAYER_CAMERAS,
@@ -61,6 +74,7 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_WALLS, name: "Walls" },
     { id: LAYER_OPENINGS, name: "Openings" },
     { id: LAYER_ZONES, name: "Zones" },
+    { id: LAYER_VIEW_CONES, name: "View cones" },
   ];
 }
 
@@ -86,6 +100,7 @@ const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_WALLS]: "#3f3f46",
   [LAYER_OPENINGS]: "#0f766e",
   [LAYER_ZONES]: "#a16207",
+  [LAYER_VIEW_CONES]: "#0891b2",
 };
 
 export function layerColor(layerId: string, layers?: readonly Layer[]): string {
@@ -139,7 +154,7 @@ export function layerStateOf(
 ): SheetLayerState {
   return states?.find((state) => state.layerId === layerId) ?? {
     layerId,
-    hidden: false,
+    hidden: HIDDEN_BY_DEFAULT.has(layerId),
     locked: false,
   };
 }
@@ -164,7 +179,7 @@ export function setLayerStateOn(
     locked: patch.locked ?? current.locked,
   };
   const others = (states ?? []).filter((state) => state.layerId !== layerId);
-  if (!next.hidden && !next.locked) {
+  if (next.hidden === HIDDEN_BY_DEFAULT.has(layerId) && !next.locked) {
     return others;
   }
   return [...others, next];
