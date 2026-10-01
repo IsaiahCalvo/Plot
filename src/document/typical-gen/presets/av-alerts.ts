@@ -119,7 +119,7 @@ export const SPEAKER_STROBE_S6: TypicalSpec = {
   notes: {
     heading: "Notes:",
     paragraphs: [
-      "Horn above, strobe below on one centre line: the strobe lens 80–96 in AFF (NFPA 72); the horn sticks out 10 1/2 in, so its bottom stays at or above 80 in (ADA 307.2).",
+      "Horn above, strobe below on one center line: the strobe lens 80–96 in AFF (NFPA 72); the horn sticks out 10 1/2 in, so its bottom stays at or above 80 in (ADA 307.2).",
       "Two PoE 802.3af Class 0 ports: 15.4 W each at the switch. Each device registers to the paging system on its own.",
     ],
   },

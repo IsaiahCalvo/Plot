@@ -21,7 +21,7 @@ const JACK_W = pt(27);
 const ART_W = pt(40);
 
 export interface AvSlot extends DeviceSlot {
-  /** Jack centre x when the part has an RJ45 jack. */
+  /** Jack center x when the part has an RJ45 jack. */
   jackX?: number;
 }
 

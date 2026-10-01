@@ -115,7 +115,7 @@ export const CALL_SWITCH_S8: TypicalSpec = {
     paragraphs: [
       "CAN_H to CH and CAN_L to CL on one twisted pair of the Cat5e (P2); 5V and GND on another pair. 24 AWG solid copper, never copper-clad aluminum; length per Bogen's voltage drop chart.",
       "Termination: the last call switch on the bus has its termination switch ON (Bogen's end-of-line; no resistor to fit). Switches between have it OFF.",
-      "Call switch: top of the plate 48 in AFF max (ADA 308); 44 in to centre shown. Speaker: 5.2 in deep, bottom at or above 80 in AFF in a corridor (ADA 307.2).",
+      "Call switch: top of the plate 48 in AFF max (ADA 308); 44 in to center shown. Speaker: 5.2 in deep, bottom at or above 80 in AFF in a corridor (ADA 307.2).",
       "The speaker takes PoE 802.3af Class 3 and powers the call switch (5 VDC, 15 mA) over the CAN bus.",
     ],
   },

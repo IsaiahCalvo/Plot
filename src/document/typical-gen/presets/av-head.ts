@@ -46,7 +46,7 @@ export const ATTENUATOR_S9: TypicalSpec = {
     paragraphs: [
       "Line in: Red lead to the zone's 70 V, Black lead to COM. Line out: Green lead to the speakers' taps; their COM stays on the zone COM. The speakers after it stay in parallel.",
       "Load on the attenuator 35 W max: add the speakers' taps. Ten 3 dB steps (6 dB at the two lowest) and off (Bogen).",
-      "Operable part: 44 in AFF to centre, inside the 15–48 in reach range (ADA 308). Where pages must play at full level, use Bogen's attenuator with override (relay from the paging interface).",
+      "Operable part: 44 in AFF to center, inside the 15–48 in reach range (ADA 308). Where pages must play at full level, use Bogen's attenuator with override (relay from the paging interface).",
     ],
   },
 };

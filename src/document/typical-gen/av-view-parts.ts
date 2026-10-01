@@ -42,7 +42,7 @@ export function keyColumn(items: Keyed[], keys: Map<string, number>, x: number):
   return out;
 }
 
-/** Front-elevation picture of a wall part, centred at (cx, cy), `s` paper inches per real inch. */
+/** Front-elevation picture of a wall part, centered at (cx, cy), `s` paper inches per real inch. */
 export function partFront(p: PartSpec, cx: number, cy: number, s: number): Prim[] {
   const w = p.size.w * s;
   const h = p.size.h * s;
@@ -71,7 +71,7 @@ export function partFront(p: PartSpec, cx: number, cy: number, s: number): Prim[
 }
 
 /**
- * Floor-to-part dimension on the left of the part at `dx`: to the centre, or
+ * Floor-to-part dimension on the left of the part at `dx`: to the center, or
  * to the bottom for a part that sticks out more than 4 in (ADA 307.2 measures
  * its leading edge). Returns the height written.
  */

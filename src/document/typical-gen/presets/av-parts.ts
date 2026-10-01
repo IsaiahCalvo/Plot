@@ -88,8 +88,8 @@ export const SUPPORT_RAILS: PartSpec = {
   terminals: [],
 };
 
-/** An electrical box behind a wall device, centred on it. */
-export function backBox(id: string, label: string, centreIn: number, size = { w: 4, h: 4, d: 2.125 }, art: "backBox" | "weatherBox" = "backBox"): PartSpec {
+/** An electrical box behind a wall device, centered on it. */
+export function backBox(id: string, label: string, centerIn: number, size = { w: 4, h: 4, d: 2.125 }, art: "backBox" | "weatherBox" = "backBox"): PartSpec {
   return {
     id,
     kind: "mountKit",
@@ -98,7 +98,7 @@ export function backBox(id: string, label: string, centreIn: number, size = { w:
     productId: label,
     byOthers: true,
     size,
-    mount: { heightIn: centreIn, ref: "floor" },
+    mount: { heightIn: centerIn, ref: "floor" },
     slot: "wall",
     face: "both",
     terminals: [],

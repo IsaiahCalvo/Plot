@@ -6,8 +6,8 @@ import type { AvContext, AvView, PartSpec } from "./types.ts";
 /**
  * Wall elevations for AV parts (wall speakers, horns, strobes, call switches,
  * attenuators) and the head-end backboard: floor, ceiling, each part drawn
- * face-on at its resolved height on one centre line with its back box dashed
- * behind it, a floor dimension to each dimensioned part (to the centre, or
+ * face-on at its resolved height on one center line with its back box dashed
+ * behind it, a floor dimension to each dimensioned part (to the center, or
  * to the bottom of a part deeper than 4 in, which ADA 307.2 measures), key
  * numbers on the right, and the field cable rising to the ceiling.
  */
