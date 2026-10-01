@@ -26,3 +26,15 @@ Agreed with Isaiah on 2026-09-30, from `docs/reference/schneider/study/typicals.
 - **Generated wiring must look like Schneider's:** square routing, no line crossing a door or a device, lines kept apart, series and parallel drawn correctly, end-of-line and other resistors placed where the product calls for them.
 - **Cable label rule** lives on the Typical (Schneider: `CR-D-xx-yy`, xx floor, yy device number); schedules fill the real label per Device.
 - **Prove it first:** one door typical (A1: single door, reader, contact, REX, strike) and one camera typical built end to end and compared with Rock Center's pages before the rest of the library.
+
+## Library scope round (2026-10-01)
+
+- Generated typicals print on the detail sheets (screen and PDF), not a placeholder.
+- A Device whose kind has no typical form yet shows `TBD` in the bubble, and its detail column is a titled placeholder ("Typical to be issued") so the set still issues.
+- Device boxes grow and shrink with their terminal count; the wiring column reflows so no box, label or wire collides with its neighbour.
+- Combined and separate hardware are both first-class: an electrified lock with built-in REX, or a maglock with a separate REX motion sensor, push button, strike, exit device (crash bar), glass-break, turnstile.
+- Door contexts: single, double, glass sliding, cage/gate, overhead/garage door.
+- Camera typicals: interior and exterior; recessed, surface, pendant, wall, pole, corner, elevator; dome, bullet, mini, fisheye, multi-sensor, dual-lens.
+- AV typicals next: Bogen ceiling and wall speakers, horns, sirens, strobes, paging amplifiers (25/70 V taps).
+- Not a phone feature: typicals are built at a desk with a mouse; phone layouts get no further work here.
+- Spelling: American English everywhere in the UI ("color", not "colour").
