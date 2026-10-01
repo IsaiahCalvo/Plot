@@ -601,7 +601,7 @@ function menuRows(items: readonly MenuLike[]): Row[] {
 
 /**
  * While a Schedule cell has the keys, the root carries `is-grid-keys` and the
- * plan greys its found Device (draw.css). This was `body:has(.sc-grid-sink:focus)`,
+ * plan grays its found Device (draw.css). This was `body:has(.sc-grid-sink:focus)`,
  * which made every DOM change on the page restyle every picked Device: 1,800
  * elements a frame in a 500-Device drag (critique 5, finding 3).
  */

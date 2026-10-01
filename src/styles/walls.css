@@ -65,13 +65,13 @@
   stroke-dasharray: 4 3;
 }
 
-/* Review 8, finding 1: the fill is the Zone's colour at 12% (wall-svg.ts),
+/* Review 8, finding 1: the fill is the Zone's color at 12% (wall-svg.ts),
    so the architect's rooms, labels and walls read through a Zone. */
 .zone-fill {
   opacity: 1;
 }
 
-/* Rayon's Zone divider: a thin grey dashed guide, one screen pixel at every
+/* Rayon's Zone divider: a thin gray dashed guide, one screen pixel at every
    zoom, as Rayon draws it. It is not ink: print skips it (print-shapes.ts). */
 .zone-divider {
   fill: none;

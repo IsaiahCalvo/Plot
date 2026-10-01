@@ -15,7 +15,7 @@ export type PrintPath = {
   readonly start: PathPointIn;
   readonly segments: readonly PathSegmentIn[];
   readonly closed: boolean;
-  /** stroke: the Shape's stroke; fill: a solid head in the stroke colour. */
+  /** stroke: the Shape's stroke; fill: a solid head in the stroke color. */
   readonly paint: "stroke" | "fill";
   /** Heads are their own marks on screen and never take the dash. */
   readonly undashed?: true;

@@ -4693,7 +4693,7 @@ function followSheet(before: PlotDocument, after: PlotDocument, id: string | nul
  * The Sheet edits (add, delete, move, rename, floor) from the Sheets panel,
  * the tabs and their menu: all the actions as one undo step, the desk kept on
  * the Sheet it was on (or `open`) through any renumbering, or on its
- * neighbour when that Sheet is gone.
+ * neighbor when that Sheet is gone.
  */
 function runSheetEdit(actions: readonly PlotAction[], label: string, done: string, open?: string | null): boolean {
   if (!state.document || state.busy) return false;

@@ -1,5 +1,5 @@
 /**
- * A double-click or double-tap, recognised from two `pointerup` events.
+ * A double-click or double-tap, recognized from two `pointerup` events.
  *
  * Ported from Survey's `src/utils/doubleTapEditEntry.js`. The desk calls
  * `preventDefault()` on `pointerdown`, and by the Pointer Events spec that

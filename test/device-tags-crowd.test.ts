@@ -13,7 +13,7 @@ describe("hideCrowdedTags (screen only)", () => {
     expect(hideCrowdedTags([{ rect: box(0, 0), first: false }, { rect: box(30, 0), first: false }])).toEqual([false, true]);
   });
 
-  it("keeps the selected Device's tag and hides the neighbour instead", () => {
+  it("keeps the selected Device's tag and hides the neighbor instead", () => {
     expect(hideCrowdedTags([{ rect: box(0, 0), first: false }, { rect: box(10, 4), first: true }])).toEqual([true, false]);
   });
 

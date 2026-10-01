@@ -27,7 +27,7 @@ function apply(document: PlotDocument, ...actions: Action[]): PlotDocument {
 }
 const sheetOf = (doc: PlotDocument): Sheet => doc.sections.find((section) => section.letter === "B")!.sheets[0]!;
 
-/** The demo plan, with a walled room drawn round its "OPEN OFFICE" label (centre 16.38, 9.35 in the Viewport). */
+/** The demo plan, with a walled room drawn round its "OPEN OFFICE" label (center 16.38, 9.35 in the Viewport). */
 function roomOverLabel(name: string): PlotDocument {
   const doc = apply(
     createProject({ name: "Zone tags" }),
@@ -98,14 +98,14 @@ describe("the same spot on the desk and on the issued page", () => {
     const svg = wallSceneAboveSvg(wallScene(sheet, planTextNow(sheet)), sheet, 96);
     const x = Number(/class="zone-name" x="([\d.]+)"/.exec(svg)![1]);
     expect(x / 96).toBeCloseTo(zone.at.xIn, 2);
-    // Paper: pdf.js finds the name once, centred on the same anchor.
+    // Paper: pdf.js finds the name once, centered on the same anchor.
     const pdfjs = (await import(/* @vite-ignore */ "pdfjs-dist/legacy/build/pdf.mjs" as string)) as typeof import("pdfjs-dist");
     const pdf = await pdfjs.getDocument({ data: await renderIssuePdf(doc), verbosity: 0 }).promise;
     const items = (await (await pdf.getPage(1)).getTextContent()).items.filter((item) => "str" in item && item.str === "Staff Area") as { transform: number[]; width: number }[];
     expect(items).toHaveLength(1);
     const view = viewportBoxInches(sheet);
-    const centreIn = (items[0]!.transform[4]! + items[0]!.width / 2) / 72 - view.x;
-    expect(centreIn).toBeCloseTo(zone.at.xIn, 1);
+    const centerIn = (items[0]!.transform[4]! + items[0]!.width / 2) / 72 - view.x;
+    expect(centerIn).toBeCloseTo(zone.at.xIn, 1);
     await pdf.destroy();
   });
 

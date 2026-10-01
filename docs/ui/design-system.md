@@ -1,12 +1,12 @@
 # Plot design system
 
-Plot's chrome is Rayon's chrome, measured in the live app (`docs/research/rayon-live-study.md`). This page is the contract: which token or class each thing uses, and which Rayon measurement it copies. A new panel, card or control is built from these pieces. It does not restyle its own button, tab, scrollbar or colour.
+Plot's chrome is Rayon's chrome, measured in the live app (`docs/research/rayon-live-study.md`). This page is the contract: which token or class each thing uses, and which Rayon measurement it copies. A new panel, card or control is built from these pieces. It does not restyle its own button, tab, scrollbar or color.
 
 Three files hold the system:
 
 | File | Holds |
 |---|---|
-| `src/styles/tokens.css` | Every colour, font, size, radius, shadow, duration and z-index. The only stylesheet allowed a raw hex, `rgb()` or a font family name. |
+| `src/styles/tokens.css` | Every color, font, size, radius, shadow, duration and z-index. The only stylesheet allowed a raw hex, `rgb()` or a font family name. |
 | `src/styles/scroll.css` + `src/shell/scroll-area.ts` | The one scroll area. The only stylesheet allowed a scrollbar rule. The desk's pair (`src/sheet/scrollbars.ts`) uses its classes and numbers. |
 | `src/styles/components.css` | The shared button, segmented toggle and tab rules, with their aliases in the same selectors. |
 
@@ -16,12 +16,12 @@ The other components below live in `chrome.css` and `panels.css` under the class
 
 `test/design-system.test.ts` fails when a stylesheet under `src/`:
 
-- writes a raw colour (`#hex`, `rgb()`, `rgba()`, `hsl()`) anywhere but `tokens.css`;
+- writes a raw color (`#hex`, `rgb()`, `rgba()`, `hsl()`) anywhere but `tokens.css`;
 - names a font family (`font-family: Arial`, or a family inside a `font:` shorthand) instead of a `--font-*` token;
 - writes a scrollbar rule (`scrollbar-width`, `::-webkit-scrollbar`, `.scroll-rail`, `.scroll-thumb`) anywhere but `scroll.css`;
 - moves a scroll token off Rayon's measured number.
 
-Quoted strings do not count, so an attribute selector such as `[stroke="#1f4e79"]` (matching a colour a Block's SVG was drawn with) is fine. On the tree before this pass it found 80 raw colours, 22 raw font families and 21 scrollbar-rule lines; all are now tokens or the scroll component.
+Quoted strings do not count, so an attribute selector such as `[stroke="#1f4e79"]` (matching a color a Block's SVG was drawn with) is fine. On the tree before this pass it found 80 raw colors, 22 raw font families and 21 scrollbar-rule lines; all are now tokens or the scroll component.
 
 ## Tokens
 
@@ -31,11 +31,11 @@ All in `src/styles/tokens.css`. Names are kept from version 2; values are Rayon'
 |---|---|---|
 | Surfaces | `--chrome`, `--panel` (white), `--fill` (#f5f5f5), `--fill-soft` (#f9f9f9), `--desk` (#f4f4f6) | `neutral-00`, `neutral-100`, `hover-on-bg-elevated` |
 | Lines | `--hairline` (#f0f0f0 divider), `--hairline-mid` (#ececec), `--hairline-strong` (#d4d4d4) | `divider`, `neutral-200`, `neutral-300` |
-| Ink | `--ink` #131313, `--ink-strong` #363636, `--ink-body` #4b4b4b, `--ink-muted` #737373, `--ink-faint` #999, `--ink-inverse` white | measured text colours, study §2 |
+| Ink | `--ink` #131313, `--ink-strong` #363636, `--ink-body` #4b4b4b, `--ink-muted` #737373, `--ink-faint` #999, `--ink-inverse` white | measured text colors, study §2 |
 | Accent | `--accent` #0066ff, `--accent-hover` #0a50ba, `--accent-wash` #f0f5fc, `--accent-soft`, `--accent-mid`, `--focus-ring` | study §3 |
 | Semantic | `--ok`, `--warn`, `--error` | one set |
 | On-canvas feedback | `--select`, `--snap-mark`, `--guide`, `--marquee-*` | pixel samples, study §6 |
-| Paper (prints) | `--paper`, `--paper-ink`, `--record`, `--underlay-grey`, `--sheet-ink`, `--sheet-text`, `--sheet-device`, `--sheet-markup`, `--sheet-notes-fill`, `--sheet-table-head`, `--sheet-table-rule` | Plot's own; not Rayon |
+| Paper (prints) | `--paper`, `--paper-ink`, `--record`, `--underlay-gray`, `--sheet-ink`, `--sheet-text`, `--sheet-device`, `--sheet-markup`, `--sheet-notes-fill`, `--sheet-table-head`, `--sheet-table-rule` | Plot's own; not Rayon |
 | Type | `--font-ui` (Geist), `--font-mono` (Geist Mono); paper faces `--font-paper`, `--font-paper-text`, `--font-notes`, `--font-marker`; sizes `--text-*` 12/16, badge 9 | 12/400/16, tracking 0.1px, study §2 |
 | Space | `--sp-05` 2 … `--sp-8` 32 | 2px steps, 4px rhythm |
 | Size | `--h-control` 28, `--h-icon-button` 20, `--h-bar` 38 | study §3 |
@@ -67,7 +67,7 @@ All in `src/styles/tokens.css`. Names are kept from version 2; values are Rayon'
 | List row | `.sl-row` (Sheets), `.layer-row` (Layers), `.hl-row` (History), Notes and Markups rows | panels.css, sheets-history.css | 28 tall, radius 7, padding 0 12 0 8; hover `#f5f5f5`; current row `#f5f5f5` 12/500 |
 | Property row | `.pp-row` (label, value), `.p-row` (in dialogs and cards) | panels.css | 28 tall rows, 76px label column `#737373`, value column 65%, 6px gap, 34px pitch |
 | Panel header | `.panel-head` > `h2` + `.icon-btn` | chrome.css | 48 tall, title 12/600, 10px inset |
-| Toast | `.toast-stack` > `.toast` | chrome.css | top centre 8px down, radius 11, padding 5 5 5 8, gap 6, 12/500 `#4b4b4b`; slides down 3px in 75ms |
+| Toast | `.toast-stack` > `.toast` | chrome.css | top center 8px down, radius 11, padding 5 5 5 8, gap 6, 12/500 `#4b4b4b`; slides down 3px in 75ms |
 | Badge | `.ip-badge`, `.renumber-badge` | chrome.css, workflow.css | 9/600 uppercase, radius 9, padding 0 5 |
 | Scroll area | automatic on every scroller; `.scroll-rail` > `.scroll-thumb` | scroll.css, scroll-area.ts | see below |
 
@@ -78,7 +78,7 @@ Rayon uses one component for every scroller: Radix ScrollArea with `type="scroll
 - **Overlay.** The browser's bar is hidden everywhere in the chrome (`scrollbar-width: none`), so content never reflows for a bar. What is drawn on the Sheet (a Notes list, a table on the paper) keeps the browser's bar and its width, so no paper geometry moves.
 - **At rest:** nothing.
 - **Scrolling:** an 8px track appears at once, flush to the scroller's right (or bottom) edge, full length. Inside it, 2px from every side, a 4px `#d4d4d4` pill, radius 8. Length is `viewport / content x (track - 4)`, never under 18px. Its hit area is at least 22px.
-- **Hover or drag:** the whole track tints `rgba(0, 0, 0, 0.1)` over 160ms ease-out. The thumb does not grow or darken. Pressing the track jumps the thumb's centre there and keeps dragging.
+- **Hover or drag:** the whole track tints `rgba(0, 0, 0, 0.1)` over 160ms ease-out. The thumb does not grow or darken. Pressing the track jumps the thumb's center there and keeps dragging.
 - **Hide:** about 700ms after the last scroll, with no fade, unless the pointer is on the track or dragging.
 
 How it is built: `bindScrollAreas()` (called once from `main.ts`) listens for `scroll` on the document in the capture phase. Whatever scrolled gets two `.scroll-rail.is-floating` elements appended inside it, `position: fixed` and placed from the scroller's box, so they hold still on the compositor while the content moves, and a menu's "press outside closes me" check still counts a press on its own bar as inside. They are removed when the bar hides. The desk keeps its own pair (`bindScrollbars` in `src/sheet/scrollbars.ts`, which also shows them when the pointer nears the edge) with the same classes and numbers; there only the thumb takes a press and it has no enlarged hit area, so a click on the title block at the paper's edge is never eaten. The 30px Sheet tab strip opts out (`[data-scroll='none']` does the same for anything else).
@@ -86,6 +86,6 @@ How it is built: `bindScrollAreas()` (called once from `main.ts`) listens for `s
 ## Adding something
 
 1. Use a class from the table. If the thing is new, measure it in Rayon first and add the number to the study.
-2. New colour, size or duration: add a token to `tokens.css` with the Rayon value in a comment, then use `var()`.
+2. New color, size or duration: add a token to `tokens.css` with the Rayon value in a comment, then use `var()`.
 3. A second copy of a component is a bug. Put the new selector into the existing rule in `components.css` instead.
 4. `npx vitest run test/design-system.test.ts` must stay green.

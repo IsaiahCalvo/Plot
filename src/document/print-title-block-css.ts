@@ -74,7 +74,7 @@ export function widthIn(text: string, style: TextStyle): number {
  * Lines as `white-space: pre-wrap; overflow-wrap: normal` breaks them: at the
  * author's line breaks, then at spaces when a line would pass `maxIn`. A word
  * wider than the box stays whole and runs past it, as on screen. Trailing
- * spaces hang, so they are dropped from the line that is measured and centred.
+ * spaces hang, so they are dropped from the line that is measured and centered.
  */
 export function wrapLines(text: string, maxIn: number, style: TextStyle): string[] {
   if (text === "") {

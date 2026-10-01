@@ -1,6 +1,6 @@
 // Example 1 of the terminal editor walk: the Wiegand reader of A2 edited into
 // an OSDP reader (no OSDP part in the library), with undo and redo after each kind of step.
-import { addAndEdit, centreOf, dragTo, editorFacts, focusClose, settle, undoRedo } from "./terminal-walk-kit.mjs";
+import { addAndEdit, centerOf, dragTo, editorFacts, focusClose, settle, undoRedo } from "./terminal-walk-kit.mjs";
 
 const OSDP = ["RS-485 A", "RS-485 B", "+12 VDC", "GND"];
 
@@ -54,10 +54,10 @@ export async function checkOsdp(ctx, page) {
   await undoRedo(page, ctx, "osdp-rename", async () => (await facts()).names);
 
   // Reorder: RS-485 A dragged along the box in the picture, RS-485 B by its row grip.
-  const a = await centreOf(page, '[data-te-term="RS-485 A"]');
-  const first = await centreOf(page, '[data-te-term="+12 VDC"]');
+  const a = await centerOf(page, '[data-te-term="RS-485 A"]');
+  const first = await centerOf(page, '[data-te-term="+12 VDC"]');
   await dragTo(page, a, { x: first.x - 4, y: first.y });
-  const grip = await centreOf(page, '[data-te-grip="RS-485 B"]');
+  const grip = await centerOf(page, '[data-te-grip="RS-485 B"]');
   const row1 = await page.locator("[data-terminal-editor] tr[data-te-index='1']").boundingBox();
   await dragTo(page, grip, { x: grip.x, y: row1.y + 4 });
   now = await facts();
@@ -78,7 +78,7 @@ export async function checkOsdp(ctx, page) {
   now = await facts();
   ctx.report("osdp-two-on-one-warns", now.warnings.some((w) => /RS-485 B on the Card Reader has 2 wires: White of L1 and Green of L1/.test(w)), { warnings: now.warnings });
   await ctx.shot(page, "osdp-4-two-wires-warning");
-  await dragTo(page, await centreOf(page, '[data-te-wire="L1#2"]'), await centreOf(page, '[data-te-term="RS-485 A"]'));
+  await dragTo(page, await centerOf(page, '[data-te-wire="L1#2"]'), await centerOf(page, '[data-te-term="RS-485 A"]'));
   now = await facts();
   ctx.report("osdp-landed-by-drag", now.ok && now.landings.join("|") === "Red>+12 VDC|Black>GND|White>RS-485 A|Green>RS-485 B", { landings: now.landings, warnings: now.warnings });
   await focusClose(page);
@@ -93,7 +93,7 @@ export async function checkOsdp(ctx, page) {
   const lib = await page.evaluate(async () => (await (await fetch("/api/typicals-library")).json()).library);
   const saved = (lib.parts ?? []).find((p) => p.name === "OSDP reader, 4 terminals");
   ctx.report("osdp-saved-to-library", saved?.part.terminals.map((t) => t.text ?? t.name).join("|") === OSDP.join("|"), { saved: saved?.id });
-  await page.click("[data-terminal-editor] details[data-te-whole] > summary");
+  await page.click("[data-terminal-editor] [data-te-view=whole]");
   await settle(page, 300);
   await ctx.shot(page, "osdp-5-done-whole-diagram");
 }

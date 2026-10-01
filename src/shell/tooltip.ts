@@ -1,7 +1,7 @@
 /**
  * Rayon's tooltip, measured: white, 1px `#ececec` border, radius 8, padding
  * 5 x 9, no shadow, no fade. Label 12/500, shortcut in Geist Mono. It waits
- * about 700 ms on the first hover, then swaps instantly between neighbours.
+ * about 700 ms on the first hover, then swaps instantly between neighbors.
  *
  * Any element with `data-tip` gets one. `data-tip-key` adds the shortcut and
  * `data-tip-side` picks the side (top by default, right for the icon rail).
@@ -11,7 +11,7 @@
 import { placeFloating } from "./float.ts";
 
 const OPEN_DELAY_MS = 700;
-/** Moving to a neighbour inside this window shows its tip at once. */
+/** Moving to a neighbor inside this window shows its tip at once. */
 const SKIP_WINDOW_MS = 400;
 const GAP_PX = 6;
 
@@ -39,7 +39,7 @@ function tipNode(): HTMLElement {
 
 const SIDES = new Set(["top", "right", "bottom", "left"]);
 
-/** Centred on the chosen side; Floating UI flips it when that side has no room and keeps it in the window. */
+/** Centered on the chosen side; Floating UI flips it when that side has no room and keeps it in the window. */
 function place(tip: HTMLElement, anchor: HTMLElement): void {
   const asked = anchor.dataset.tipSide ?? "top";
   const side = (SIDES.has(asked) ? asked : "top") as "top" | "right" | "bottom" | "left";
@@ -74,7 +74,7 @@ export function hideTooltip(): void {
 
 /**
  * Critique 6, finding 8: some controls still carry a plain `title`, which
- * shows the browser's own grey box after a second. The first time the pointer
+ * shows the browser's own gray box after a second. The first time the pointer
  * reaches one, its title becomes Plot's tip, so the whole window has one
  * tooltip. "Find (Ctrl+F)" splits into the label and the key, as `data-tip-key`.
  */

@@ -5,7 +5,7 @@
  * (W2's request 4) along with `--card`, `--sheet`, `--desk-deep`, `--hud*`,
  * `--danger-bg`, `--ok-bg` and `--sheet-line`, which nothing read any more.
  * What is left is what the paper and the dialogs still stand on, and it reads
- * `tokens.css` for colour.
+ * `tokens.css` for color.
  */
 
 :root {

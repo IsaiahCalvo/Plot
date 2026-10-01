@@ -16,7 +16,7 @@ import type { Sheet } from "./sheet.ts";
 /**
  * Rayon's Layers panel, in Plot's words: add a Layer, rename it (model.ts),
  * delete it with a choice of where its things go, drag it up or down the
- * list, give it a colour, and move picked things onto it. A Layer is the
+ * list, give it a color, and move picked things onto it. A Layer is the
  * Project's, so every Sheet sees the same list; hide and lock stay per Sheet.
  */
 export type LayerAction =
@@ -78,7 +78,7 @@ function moveLayer(host: LayerHost, layerId: string, toIndex: number): Partial<L
 
 function setColor(host: LayerHost, layerId: string, color: string): Partial<LayerHost> {
   requireLayerIn(host.layers, layerId);
-  if (!isLayerColor(color)) throw new Error("Pick a colour for the Layer");
+  if (!isLayerColor(color)) throw new Error("Pick a color for the Layer");
   return { layers: host.layers.map((layer) => (layer.id === layerId ? { ...layer, color: color.toLowerCase() } : layer)) };
 }
 

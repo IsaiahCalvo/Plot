@@ -41,7 +41,7 @@ function paintMark(page: PdfPageBuilder, mark: SymbolMark, weightIn: number, o: 
 }
 
 /**
- * Over a Colour Underlay: the white casing under the Zones' edges, the wall
+ * Over a Color Underlay: the white casing under the Zones' edges, the wall
  * outlines and the door and window marks, PLAN_CASING_IN each side, as the
  * desk draws it (wall-svg.ts `wallSceneCasingSvg`).
  */
@@ -73,7 +73,7 @@ export function drawWallScene(page: PdfPageBuilder, sheet: Sheet, scene: WallSce
   page.save();
   page.dashIn([]);
   if (scene.zones.length > 0) {
-    // The Zone's colour at 12% over the plan, as the screen draws it, so the
+    // The Zone's color at 12% over the plan, as the screen draws it, so the
     // architect's rooms, labels and walls read through (review 8).
     page.save().fillAlpha(ZONE_TINT_ALPHA);
     for (const zone of scene.zones) {

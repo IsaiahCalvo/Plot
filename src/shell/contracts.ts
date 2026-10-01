@@ -12,7 +12,7 @@ import { createSlot, createStore, type Slot, type Store } from "./store.ts";
  * once, in the foundation, so four builders call the same names instead of
  * inventing four of them.
  *
- * A `Store` is state one side owns and the others watch. A `Slot` is behaviour
+ * A `Store` is state one side owns and the others watch. A `Slot` is behavior
  * one side implements and the others call.
  */
 
@@ -86,9 +86,9 @@ export const camera: Store<CameraReading> = createStore<CameraReading>(
 );
 
 export type CameraApi = {
-  /** Zoom about a client point when one exists, else about the desk centre. */
+  /** Zoom about a client point when one exists, else about the desk center. */
   setZoom(zoom: number, about?: { clientX: number; clientY: number }): void;
-  /** Zoom to selection: fill the view with a client-space box, centred. */
+  /** Zoom to selection: fill the view with a client-space box, centered. */
   zoomToClientBox(box: { left: number; top: number; right: number; bottom: number }): void;
   step(direction: 1 | -1): void;
   apply(choice: ZoomChoice): void;

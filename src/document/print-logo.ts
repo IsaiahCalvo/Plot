@@ -4,7 +4,7 @@ import { parseSvgPath, type FigSegment } from "./print-svg-path.ts";
 /**
  * The Eastern DataComm logo the title block shows (src/assets/edc-logo.svg),
  * read from a checked copy of the file the screen's `<img>` loads, so the printed mark is
- * the same vector outline in the same two colours.
+ * the same vector outline in the same two colors.
  */
 export type LogoPath = { readonly fill: string; readonly segments: readonly FigSegment[] };
 

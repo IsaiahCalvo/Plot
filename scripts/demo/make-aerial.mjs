@@ -32,11 +32,11 @@ const shade = (x, y, [r, g, b], k) => {
   const i = (y * W + x) * 3;
   return [px[i] * (1 - k) + r * k, px[i + 1] * (1 - k) + g * k, px[i + 2] * (1 - k) + b * k];
 };
-const fill = (x0, y0, w, h, colour, grain = 0) => {
+const fill = (x0, y0, w, h, color, grain = 0) => {
   for (let y = Math.max(0, y0); y < Math.min(H, y0 + h); y += 1) {
     for (let x = Math.max(0, x0); x < Math.min(W, x0 + w); x += 1) {
       const n = grain ? (smooth(x, y, 6) - 0.5) * grain : 0;
-      set(x, y, [colour[0] + n, colour[1] + n, colour[2] + n]);
+      set(x, y, [color[0] + n, color[1] + n, color[2] + n]);
     }
   }
 };
@@ -54,7 +54,7 @@ for (let y = 0; y < H; y += 1) {
   }
 }
 
-// The road along the bottom, its kerbs, the yellow centre line.
+// The road along the bottom, its curbs, the yellow center line.
 fill(0, 700, W, 70, [62, 64, 66], 10);
 fill(0, 698, W, 3, [196, 192, 182]);
 fill(0, 770, W, 3, [196, 192, 182]);
@@ -74,9 +74,9 @@ fill(900, 352, 90, 18, [92, 124, 66], 16);
 
 // A few cars parked in the stalls, each with a darker windscreen.
 const cars = [[639, 272, [150, 24, 30]], [707, 272, [220, 220, 216]], [809, 272, [34, 52, 96]], [945, 408, [40, 40, 44]], [1013, 408, [196, 196, 190]], [673, 408, [120, 128, 136]], [1081, 272, [228, 226, 220]]];
-for (const [x, y, colour] of cars) {
+for (const [x, y, color] of cars) {
   darken(x + 3, y + 4, 22, 46, 0.35);
-  fill(x, y, 22, 46, colour, 8);
+  fill(x, y, 22, 46, color, 8);
   fill(x + 3, y + 10, 16, 9, [36, 44, 54]);
 }
 

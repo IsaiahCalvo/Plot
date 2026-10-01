@@ -28,11 +28,11 @@
   /* Each field paints on its own layer in BOTH states. Chrome gives the focused
      editing host a layer of its own and then re-rasterizes the rest of the strip
      without subpixel antialiasing: measured at Fit sheet, taking the caret moved
-     4,015 pixels, greying the revision rules and the neighbouring values the
+     4,015 pixels, graying the revision rules and the neighboring values the
      instant he double-clicked. That is the "reformatted" he reported, even though
      every box stayed put. Promoting all of them up front makes the double-click
      cost 358 pixels, all of them the ring on the field he is in. The price is
-     that field text is grey-antialiased at all times rather than subpixel-
+     that field text is gray-antialiased at all times rather than subpixel-
      antialiased — a fixed appearance, not something a double-click does to him.
      Removing this line trades the two back. */
   will-change: transform;
@@ -89,7 +89,7 @@
 
 /* Transparent rather than `opacity: 0`. Opacity would make these a composited
    layer, and Chrome then re-rasterizes the printed text they sit over without
-   subpixel antialiasing: the revision table went visibly grey and fuzzy the
+   subpixel antialiasing: the revision table went visibly gray and fuzzy the
    moment the mode opened, which is the "reformatted and ugly" he reported. */
 .tb-commit {
   position: absolute;

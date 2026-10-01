@@ -9,7 +9,7 @@ import type { LibrarySymbol, SymbolPart } from "../library/types.ts";
  * Library symbols on screen: the same paths the issued PDF prints
  * (src/document/print-symbols.ts), mapped to paper inches here so the line
  * keeps its paper weight at any size or turn. Paper fills are the paper's
- * white; ink fills are the stroke colour.
+ * white; ink fills are the stroke color.
  */
 
 function n(value: number): string {
@@ -59,7 +59,7 @@ export function symbolShapeParts(shape: Shape, px: number, zoom: number, selecte
   };
 }
 
-/** A library symbol's white casing over a Colour Underlay: every part outlined `width` wide in white. */
+/** A library symbol's white casing over a Color Underlay: every part outlined `width` wide in white. */
 export function symbolCasingSvg(shape: Shape, px: number, width: number): string {
   const geom = shape.geom as SymbolGeom;
   const map = symbolMapper(geom);

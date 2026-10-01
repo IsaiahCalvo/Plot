@@ -1,59 +1,101 @@
-/* The terminal editor (src/sheet/terminal-editor.ts): a wide dialog, the pin
-   table and conductors on the left, the generator's live picture on the
-   right. Tokens only; the table borrows the Schedule grid's cell look. */
+/* The terminal editor (src/sheet/terminal-editor.ts): a wide dialog of fixed
+   height. A head with the title and close; the pin table and conductors on the
+   left, scrolling on their own; the generator's live picture on the right,
+   filling its pane, zoomed and panned like the desk; a footer with the
+   library tools (secondary) and Done (the one primary). Tokens only; the
+   tables read as Rayon's table panel: plain cells that become fields on hover. */
 
 .dialog-backdrop.te-backdrop {
-  place-items: start center;
-  padding: 6vh var(--sp-4) var(--sp-4);
+  place-items: center;
+  padding: var(--sp-4);
 }
 
 .dialog.te-dialog {
-  width: min(1080px, 96vw);
-  max-width: min(1080px, 96vw);
-  max-height: 88vh;
+  width: min(1180px, calc(100vw - 2 * var(--sp-4)));
+  max-width: none;
+  height: min(820px, calc(100vh - 2 * var(--sp-4)));
+  max-height: none;
+  gap: 0;
+  padding: 0;
   overflow: hidden;
 }
 
 .te-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-2);
+  flex: none;
+  margin: 0;
+  padding: var(--sp-25) var(--sp-25) var(--sp-25) var(--sp-4);
+  border-bottom: var(--bd-hairline);
 }
 
 .te-code {
+  margin-left: var(--sp-1);
   color: var(--ink-muted);
   font-weight: var(--weight-regular);
 }
 
 .te-note {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-15);
   margin: 0;
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: var(--bd-hairline);
+  background: var(--error-wash);
 }
 
 .te-body {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: var(--sp-4);
+  flex: 1 1 auto;
+  grid-template-columns: minmax(560px, 50%) minmax(0, 1fr);
   min-height: 0;
   overflow: hidden;
 }
 
-.te-left > *,
-.te-right > * {
-  flex: none;
+.te-left {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  min-height: 0;
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  border-right: var(--bd-hairline);
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
-.te-left,
 .te-right {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
+  min-width: 0;
   min-height: 0;
-  max-height: calc(88vh - 120px);
-  /* Room on the right for the scroll rail, so it never sits over a delete button. */
-  padding-right: var(--sp-4);
-  overflow-x: hidden;
-  overflow-y: auto;
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.te-section {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.te-section-head,
+.te-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-height: var(--h-control);
+}
+
+.te-count {
+  margin-left: var(--sp-15);
+  color: var(--ink-muted);
+  font-weight: var(--weight-regular);
+}
+
+.te-head-btn {
+  margin-right: calc(var(--sp-2) * -1);
 }
 
 .te-dialog label.pp-input {
@@ -61,23 +103,61 @@
   gap: 0;
 }
 
-.te-tools,
-.te-save-as,
-.te-add-conductor {
+/* --- footer -------------------------------------------------------------- */
+
+.te-foot {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-25) var(--sp-4);
+  border-top: var(--bd-hairline);
+}
+
+.te-foot-gap {
+  flex: 1 1 auto;
+}
+
+.te-tools,
+.te-save-as {
+  display: flex;
   align-items: center;
   gap: var(--sp-2);
 }
 
-.te-save-as .pp-input,
-.te-add-conductor .pp-input {
-  flex: 1 1 140px;
+.te-tools .pp-select {
+  width: 220px;
 }
 
-.te-add-conductor .pp-select {
-  flex: 0 0 72px;
+.te-save-as .pp-input {
+  width: 260px;
 }
+
+.te-status {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  min-width: 0;
+  margin: 0 0 0 var(--sp-2);
+  color: var(--ok);
+}
+
+.te-status span {
+  overflow: hidden;
+  color: var(--ink-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.te-foot-note {
+  padding: 0;
+}
+
+.te-done {
+  min-width: 72px;
+}
+
+/* --- tables -------------------------------------------------------------- */
 
 .te-grid {
   width: 100%;
@@ -88,75 +168,192 @@
   table-layout: fixed;
 }
 
+/* A header's words start where its cells' text starts: 2 of cell plus 6 of field. */
 .te-grid th {
   height: var(--h-control);
-  padding: 0 var(--sp-15);
+  padding: 0 var(--sp-2);
   border-bottom: var(--bd-frame);
   background: var(--fill-soft);
   color: var(--ink-muted);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-regular);
   text-align: left;
+  white-space: nowrap;
+}
+
+.te-grid th:first-child {
+  border-top-left-radius: var(--r-control);
+}
+
+.te-grid th:last-child {
+  border-top-right-radius: var(--r-control);
 }
 
 .te-grid td {
-  padding: var(--sp-05) var(--sp-1);
+  height: 32px;
+  padding: var(--sp-05);
   border-bottom: var(--bd-hairline);
-  vertical-align: top;
-}
-
-.te-grid tr:last-child td {
-  border-bottom: 0;
-}
-
-.te-terminals th:nth-child(1),
-.te-terminals th:nth-child(6) {
-  width: 28px;
-}
-
-.te-terminals th:nth-child(2) {
-  width: 52px;
-}
-
-.te-terminals th:nth-child(4) {
-  width: 84px;
-}
-
-.te-terminals th:nth-child(5) {
-  width: 72px;
-}
-
-.te-conductors th:nth-child(1) {
-  width: 52px;
-}
-
-.te-conductors th:nth-child(2) {
-  width: 64px;
-}
-
-.te-conductors th:nth-child(4) {
-  width: 32px;
-}
-
-.te-conductors td {
   vertical-align: middle;
 }
 
-.te-grid .pp-input input,
+.te-grid tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.te-grid tfoot td {
+  border-top: var(--bd-frame);
+  border-bottom: 0;
+}
+
+.te-grid tbody tr:hover td,
+.te-grid tbody tr:focus-within td {
+  background: var(--fill-soft);
+}
+
+.te-c-grip { width: 24px; }
+.te-c-pin { width: 48px; }
+.te-c-wire { width: 112px; }
+.te-c-kind { width: 80px; }
+.te-c-lead { width: 68px; }
+.te-c-del { width: 32px; }
+.te-c-cable { width: 72px; }
+.te-c-color { width: 136px; }
+
+/* Fields in a cell: plain text at rest, a field's edge on hover, accent on focus. */
+.te-grid .pp-input,
 .te-grid .pp-select,
+.te-grid .pp-input input,
 .te-grid .pp-select select {
   width: 100%;
   min-width: 0;
 }
 
-.te-grip {
+/* Two classes over the generic dialog field (panels.css), which fills every input. */
+.te-dialog .te-grid .pp-input input[type="text"],
+.te-dialog .te-grid .pp-select select {
+  padding: var(--sp-1) 22px var(--sp-1) var(--sp-15);
+  background: transparent;
+}
+
+.te-dialog .te-grid .pp-input input[type="text"] {
+  padding-right: var(--sp-15);
+}
+
+.te-dialog .te-grid .pp-input input[type="text"]:focus,
+.te-dialog .te-grid .pp-select select:focus {
+  background: var(--chrome);
+}
+
+.te-grid .pp-caret {
+  visibility: hidden;
+}
+
+.te-grid tr:hover .pp-caret,
+.te-grid tr:focus-within .pp-caret,
+.te-grid tfoot .pp-caret {
+  visibility: visible;
+}
+
+.te-dialog .te-grid tfoot .pp-input input[type="text"],
+.te-dialog .te-grid tfoot .pp-select select {
+  background: var(--fill);
+}
+
+.te-pin input {
+  font-variant-numeric: tabular-nums;
+}
+
+.te-grip-cell,
+.te-del-cell {
+  text-align: center;
+}
+
+.te-grip.p-btn {
+  width: 20px;
+  color: var(--ink-faint);
   cursor: grab;
   touch-action: none;
 }
 
-.te-wires {
-  display: block;
-  padding: var(--sp-05) var(--sp-15) 0;
+.te-del.p-btn {
+  color: var(--ink-faint);
+  opacity: 0;
+}
+
+.te-grid tr:hover .te-grip.p-btn,
+.te-grid tr:focus-within .te-grip.p-btn {
   color: var(--ink-muted);
+}
+
+.te-grid tr:hover .te-del.p-btn,
+.te-grid tr:focus-within .te-del.p-btn,
+.te-del.p-btn:focus-visible {
+  opacity: 1;
+}
+
+.te-del.p-btn:hover {
+  background: var(--error-wash);
+  color: var(--error);
+}
+
+.te-grid .p-btn:disabled {
+  visibility: hidden;
+}
+
+.te-wire {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  min-width: 0;
+  padding: 0 var(--sp-15);
+  color: var(--ink-body);
+  white-space: nowrap;
+}
+
+.te-wire > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.te-wire.is-none {
+  color: var(--ink-faint);
+}
+
+.te-wire.is-twice {
+  color: var(--error);
+}
+
+.te-swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--r-thumb);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+.te-swatch.is-unknown {
+  box-shadow: inset 0 0 0 1px var(--ink-faint);
+}
+
+.te-land .pp-select.is-none select {
+  color: var(--warn);
+}
+
+.te-land .pp-select.is-gone select {
+  color: var(--error);
+}
+
+.te-land .pp-select.is-spare select {
+  color: var(--ink-muted);
+}
+
+.te-add-btn.p-btn {
+  margin-left: var(--sp-1);
+}
+
+.te-empty {
+  padding: var(--sp-3);
+  color: var(--ink-muted);
+  text-align: center;
 }
 
 .te-row.is-dragging td {
@@ -167,14 +364,35 @@
   box-shadow: inset 0 2px 0 var(--accent);
 }
 
-.te-confirm td {
+.te-grid .te-confirm td {
+  padding: var(--sp-15) var(--sp-2);
   background: var(--warn-wash);
 }
 
-.te-confirm p {
-  margin: 0 0 var(--sp-1);
+.te-confirm-box {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--warn);
+}
+
+.te-confirm-box p {
+  flex: 1 1 auto;
+  margin: 0;
   color: var(--ink-strong);
 }
+
+.te-dialog .p-btn.is-danger {
+  background: var(--error);
+  color: var(--ink-inverse);
+}
+
+.te-dialog .p-btn.is-danger:hover {
+  background: var(--error);
+  filter: brightness(0.92);
+}
+
+/* --- warnings ------------------------------------------------------------ */
 
 .te-warnings {
   display: flex;
@@ -190,7 +408,8 @@
   display: flex;
   align-items: center;
   gap: var(--sp-15);
-  padding: var(--sp-1) var(--sp-2);
+  min-height: var(--h-control);
+  padding: var(--sp-05) var(--sp-05) var(--sp-05) var(--sp-2);
   border-radius: var(--r-control);
 }
 
@@ -205,31 +424,103 @@
 }
 
 .te-ok {
+  padding-left: var(--sp-05);
   color: var(--ok);
 }
 
-.te-preview {
-  padding: var(--sp-2);
+.te-ok span {
+  color: var(--ink-muted);
+}
+
+/* --- the picture --------------------------------------------------------- */
+
+.te-views.p-seg {
+  display: inline-flex;
+  max-width: 100%;
+}
+
+.te-views .p-seg-btn {
+  flex: 0 1 auto;
+  max-width: 240px;
+  padding: 0 var(--sp-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.te-views .p-seg-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.te-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
   border: var(--bd-frame);
   border-radius: var(--r-control);
   background: var(--paper);
-  overflow-x: auto;
+  overflow: hidden;
+  outline: none;
+  cursor: grab;
+  touch-action: none;
 }
 
-.te-svg {
+.te-stage:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.te-stage.is-panning {
+  cursor: grabbing;
+}
+
+.te-stage > svg {
   display: block;
-  max-width: 100%;
-  height: auto;
-  margin: 0 auto;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  margin: 0;
 }
 
-[data-te-preview] .te-svg {
-  width: auto;
-  max-height: 440px;
+.te-stage > .ty-hint {
+  padding: var(--sp-4);
 }
 
-.te-whole {
-  min-width: 480px;
+.te-zoom {
+  position: absolute;
+  right: var(--sp-2);
+  bottom: var(--sp-2);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-05);
+  padding: var(--sp-05);
+  border-radius: var(--r-edit-bar);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  cursor: default;
+}
+
+.te-zoom .p-btn {
+  height: 24px;
+  min-height: 24px;
+}
+
+.te-zoom .p-btn.is-icon {
+  width: 24px;
+}
+
+.te-zoom-fit.p-btn {
+  min-width: 48px;
+  padding: 0 var(--sp-15);
+  color: var(--ink-body);
+}
+
+.te-hint {
+  flex: none;
+  padding: 0;
+}
+
+.te-keys {
+  color: var(--ink-faint);
 }
 
 .te-ink {
@@ -252,14 +543,21 @@
   fill: var(--accent-wash);
   fill-opacity: 0.6;
   stroke: var(--accent);
-  stroke-width: 0.006;
+  stroke-width: 1.5px;
+}
+
+/* Hit outlines and drag lines stay one screen weight at any zoom. */
+.te-hits rect,
+.te-drag-wire,
+.te-drop {
+  vector-effect: non-scaling-stroke;
 }
 
 .te-hits rect.te-end {
   cursor: crosshair;
   fill: var(--accent-soft);
   stroke: var(--accent);
-  stroke-width: 0.006;
+  stroke-width: 1px;
 }
 
 .te-hits rect.te-end.is-twice {
@@ -275,13 +573,11 @@
 .te-drag-wire,
 .te-drop {
   stroke: var(--accent);
-  stroke-width: 0.012;
+  stroke-width: 2px;
   pointer-events: none;
 }
 
-.te-whole-wrap summary {
-  cursor: pointer;
-}
+/* --- phone: one column, the picture on top at a fixed height -------------- */
 
 @media (max-width: 860px) {
   .dialog-backdrop.te-backdrop {
@@ -290,44 +586,39 @@
 
   .dialog.te-dialog {
     width: 100vw;
-    max-width: 100vw;
     height: 100dvh;
-    max-height: 100dvh;
     border-radius: 0;
   }
 
   .te-body {
-    flex: 1;
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
+    display: flex;
+    flex-direction: column;
     overflow-y: auto;
   }
 
   .te-left,
   .te-right {
-    min-height: auto;
-    max-height: none;
-    padding-right: 0;
+    flex: none;
+    border-right: 0;
     overflow: visible;
-  }
-
-  .te-terminals th:nth-child(2) {
-    width: 44px;
-  }
-
-  .te-terminals th:nth-child(4) {
-    width: 76px;
-  }
-
-  .te-terminals th:nth-child(5) {
-    width: 52px;
   }
 
   .te-right {
     order: -1;
   }
 
-  [data-te-preview] .te-svg {
-    max-height: 300px;
+  .te-stage {
+    flex: none;
+    height: 300px;
+  }
+
+  .te-c-wire { width: 0; }
+  .te-wire-cell > * { display: none; }
+  .te-c-pin { width: 44px; }
+  .te-c-kind { width: 76px; }
+  .te-c-lead { width: 56px; }
+
+  .te-foot {
+    flex-wrap: wrap;
   }
 }

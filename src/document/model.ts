@@ -484,7 +484,7 @@ export type PlotAction =
   | { readonly type: "scaleShape"; readonly sheetId: string; readonly shapeId: string; readonly ratio: number; readonly origin: DrawPoint }
   | { readonly type: "mirrorShape"; readonly sheetId: string; readonly shapeId: string; readonly a: DrawPoint; readonly b: DrawPoint }
   | { readonly type: "resizeShape"; readonly sheetId: string; readonly shapeId: string; readonly box: Box }
-  | { readonly type: "rotateShape"; readonly sheetId: string; readonly shapeId: string; readonly deg: number; readonly centre?: DrawPoint }
+  | { readonly type: "rotateShape"; readonly sheetId: string; readonly shapeId: string; readonly deg: number; readonly center?: DrawPoint }
   | { readonly type: "filletLines"; readonly sheetId: string; readonly firstId: string; readonly secondId: string; readonly radiusIn: number }
   | { readonly type: "chamferLines"; readonly sheetId: string; readonly firstId: string; readonly secondId: string; readonly distanceIn: number }
   | { readonly type: "setShapeEnd"; readonly sheetId: string; readonly shapeId: string; readonly end: ShapeEnd; readonly point: DrawPoint }
@@ -2028,7 +2028,7 @@ function applyActionCore(input: {
       }));
     case "rotateShape":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => rotateShapeOn(sheet, action.shapeId, action.deg, action.centre)),
+        sheet: wrapDrawError(() => rotateShapeOn(sheet, action.shapeId, action.deg, action.center)),
       }));
     case "editShapeVertex":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({

@@ -24,7 +24,7 @@ export type BubbleHost = {
 
 /** The lower halves' type, a step smaller than the name. */
 export const BUBBLE_LOWER_RATIO = 0.85;
-/** Where each word's centre sits, as a share of the radius from the circle's centre. */
+/** Where each word's center sits, as a share of the radius from the circle's center. */
 export const BUBBLE_ROW = 0.44;
 export const BUBBLE_COL = 0.44;
 /** The bubble's line weight on paper, in inches (about 0.6 pt). */
@@ -77,7 +77,7 @@ export function bubbleDiameterIn(texts: readonly BubbleText[], sizePt: number): 
 
 export type BubbleLayout = {
   readonly diameterIn: number;
-  /** Word centres from the bubble's centre, in inches, and each word's size. */
+  /** Word centers from the bubble's center, in inches, and each word's size. */
   readonly name: { readonly dx: number; readonly dy: number; readonly sizePt: number };
   readonly cable: { readonly dx: number; readonly dy: number; readonly sizePt: number };
   readonly typical: { readonly dx: number; readonly dy: number; readonly sizePt: number };
@@ -96,7 +96,7 @@ export function bubbleLayout(diameterIn: number, sizePt: number): BubbleLayout {
 
 /**
  * The bubble as SVG for the desk, in a viewBox of layout px where the tag's
- * type is 10 px (the unit `.device-label` scales). Colours come from
+ * type is 10 px (the unit `.device-label` scales). Colors come from
  * `currentColor` and the paper token, so a pick turns it blue like a plain tag.
  */
 export function bubbleSvg(text: BubbleText, diameterIn: number, sizePt: number): { svg: string; px: number } {

@@ -197,7 +197,7 @@ describe("angles and nudges", () => {
     expect(softSnapAngleDeg(-1)).toBe(0);
   });
 
-  it("measures a rotate drag from the centre of the box", () => {
+  it("measures a rotate drag from the center of the box", () => {
     expect(rotationDeg({ xIn: 2, yIn: 2 }, { xIn: 4, yIn: 2 })).toBeCloseTo(0, 6);
     expect(rotationDeg({ xIn: 2, yIn: 2 }, { xIn: 2, yIn: 4 })).toBeCloseTo(90, 6);
   });

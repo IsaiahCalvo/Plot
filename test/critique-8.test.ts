@@ -37,7 +37,7 @@ function zoned(): PlotDocument {
 const patchingSheets = (doc: PlotDocument) => doc.sections.flatMap((s) => s.sheets).filter((s) => /^PS/.test(s.id));
 
 describe("a Zone lets the plan under it read (P1)", () => {
-  it("fills with its colour at 12% on screen, not an opaque pale solid", () => {
+  it("fills with its color at 12% on screen, not an opaque pale solid", () => {
     const sheet = findSheet(zoned(), S)!;
     const svg = wallSceneBelowSvg(wallScene(sheet), 96);
     expect(svg).toContain(`fill-opacity="${ZONE_TINT_ALPHA}"`);

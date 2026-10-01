@@ -8,9 +8,9 @@ import { keyText } from "../shell/keymap.ts";
 /**
  * The History panel, Photoshop's History and Bluebeam's undo list: every
  * step he can take back, by name and time, oldest first. The current step is
- * marked; the steps he undid stay below it, greyed, until he does something
+ * marked; the steps he undid stay below it, grayed, until he does something
  * new. Clicking a row goes to that step in one move (and saves once);
- * clicking a greyed row goes forward to it. Undo and Redo sit in the head.
+ * clicking a grayed row goes forward to it. Undo and Redo sit in the head.
  */
 
 /** `main.ts` provides this: go `offset` steps back (negative) or forward. */

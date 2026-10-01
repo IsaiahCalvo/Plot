@@ -10,14 +10,14 @@ import { openLayerMenu, openDeleteLayer, runLayer } from "./layers-menu.ts";
 /**
  * §2.5's Layers tab, grown to Rayon's Layers panel (workflow audit 8): a "+"
  * in the head adds a Layer and opens its name, a row drags up or down the
- * list, the colour pill picks a colour, and right-click or "…" offers
- * Rename, Colour, Move up, Move down and Delete (with a choice of where its
+ * list, the color pill picks a color, and right-click or "…" offers
+ * Rename, Color, Move up, Move down and Delete (with a choice of where its
  * things go).
  *
- * Rows are Rayon's 28 px tree rows: a colour pill, the name, then eye and lock
+ * Rows are Rayon's 28 px tree rows: a color pill, the name, then eye and lock
  * as 20 px icon buttons that show on hover and stay shown while they are on.
  * Visibility and lock each carry two signals: the icon swaps and the name
- * fades (hidden) or the lock stays visible (locked). Colour is never the only
+ * fades (hidden) or the lock stays visible (locked). Color is never the only
  * carrier.
  */
 
@@ -51,7 +51,7 @@ function layerRowHtml(layer: Layer, sheet: Sheet, layers: readonly Layer[], pick
   const focus = picked || layerFocus.id === layer.id ? "is-focus" : "";
   return `
     <div class="rail-row layer-row ${hidden ? "is-hidden" : ""} ${locked ? "is-locked" : ""} ${focus}" role="listitem" draggable="true" data-layer-id="${escapeAttr(layer.id)}" data-builtin="${isBuiltinLayer(layer.id)}">
-      <button type="button" class="layer-pill" data-layer-color="${escapeAttr(layer.id)}" aria-label="Colour of ${escapeAttr(layer.name)}" title="Colour"><i class="pp-pill" style="background:${layerColor(layer.id, layers)}" aria-hidden="true"></i></button>
+      <button type="button" class="layer-pill" data-layer-color="${escapeAttr(layer.id)}" aria-label="Color of ${escapeAttr(layer.name)}" title="Color"><i class="pp-pill" style="background:${layerColor(layer.id, layers)}" aria-hidden="true"></i></button>
       <span class="layer-name">${escapeAttr(layer.name)}</span>
       <button type="button" class="row-toggle layer-toggle" data-layer-hide="${escapeAttr(layer.id)}" aria-pressed="${hidden ? "true" : "false"}" aria-label="${escapeAttr(hideLabel)}" title="${escapeAttr(hideLabel)}">${icon(hidden ? "eyeoff" : "eye", 14)}</button>
       <button type="button" class="row-toggle layer-toggle" data-layer-lock="${escapeAttr(layer.id)}" aria-pressed="${locked ? "true" : "false"}" aria-label="${escapeAttr(lockLabel)}" title="${escapeAttr(lockLabel)}">${icon(locked ? "lock" : "unlock", 14)}</button>
@@ -168,7 +168,7 @@ export function bindLayersPanel(input: {
       const row = button.closest<HTMLElement>(".layer-row");
       if (!layerId || !row) return;
       const box = button.getBoundingClientRect();
-      openLayerMenu({ layerId, x: box.left, y: box.bottom + 4, rename: () => startRename(row, rename), coloursOnly: button.dataset.layerColor !== undefined });
+      openLayerMenu({ layerId, x: box.left, y: box.bottom + 4, rename: () => startRename(row, rename), colorsOnly: button.dataset.layerColor !== undefined });
     });
   });
   input.root.querySelectorAll<HTMLButtonElement>("[data-layer-hide]").forEach((button) => {

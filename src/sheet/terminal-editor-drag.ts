@@ -24,7 +24,7 @@ function svgPoint(svg: SVGSVGElement, event: PointerEvent): { x: number; y: numb
   return { x: p.x, y: p.y };
 }
 
-/** Terminal hit boxes, left to right, with their centre x. */
+/** Terminal hit boxes, left to right, with their center x. */
 function pins(svg: SVGSVGElement): { name: string; x: number; el: SVGRectElement }[] {
   return [...svg.querySelectorAll<SVGRectElement>("[data-te-term]")].map((el) => ({ name: el.dataset.teTerm ?? "", x: el.x.baseVal.value + el.width.baseVal.value / 2, el }));
 }

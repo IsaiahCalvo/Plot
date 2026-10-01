@@ -74,8 +74,8 @@ describe("the rotate handle stands off the body in screen pixels", () => {
     const box = shapeBox(shape);
     for (const zoom of ZOOMS) {
       const rotate = boxHandles({ box, zoom }).find((handle) => handle.id === "mtr")!;
-      const topCentre = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + 0.01 };
-      expect(grabForPress({ handle: "mtr", box, point: topCentre })).toBe("move");
+      const topCenter = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + 0.01 };
+      expect(grabForPress({ handle: "mtr", box, point: topCenter })).toBe("move");
       expect(grabForPress({ handle: "mtr", box, point: { xIn: rotate.xIn, yIn: rotate.yIn } })).toBe("handle");
     }
   });

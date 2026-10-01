@@ -144,7 +144,7 @@ describe("Issue one Arch D PDF", () => {
     expect(inspection.text[0]).toContain("Arch D");
     expect(inspection.text[0]).toContain("C-1-01");
     expect(inspection.hasImage[0]).toBe(true);
-    // The Underlay prints in Underlay Grey: black lands on #7B8290 at 55%.
+    // The Underlay prints in Underlay Gray: black lands on #7B8290 at 55%.
     const decode = await imageDecodes(readFileSync(filePath), 0);
     expect(decode).toHaveLength(1);
     expect(decode[0]).toHaveLength(6);

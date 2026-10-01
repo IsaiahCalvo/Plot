@@ -105,7 +105,7 @@ export function duplicateSelection(): void {
   sendVerb({ verb: "paste", clip: copy, dxIn: stepIn(d), dyIn: stepIn(d), duplicate: true }, "Duplicated", false);
 }
 
-/** Zoom so the pick fills most of the desk, centred. Uses the drawn marks on screen. */
+/** Zoom so the pick fills most of the desk, centered. Uses the drawn marks on screen. */
 export function zoomToSelection(): void {
   const d = editDesk();
   const api = cameraApi.peek();

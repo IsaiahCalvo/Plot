@@ -1,9 +1,9 @@
 /**
- * The design system's guard (docs/ui/design-system.md). Plot's colours, fonts
+ * The design system's guard (docs/ui/design-system.md). Plot's colors, fonts
  * and scrollbars come from one place each, so a component styled on its own
  * cannot drift from Rayon's measurements:
  *
- * - a colour is a token from src/styles/tokens.css, never a raw hex, rgb() or hsl();
+ * - a color is a token from src/styles/tokens.css, never a raw hex, rgb() or hsl();
  * - a font family is a `--font-*` token, never a family name;
  * - a scrollbar is src/styles/scroll.css, and nowhere else.
  */
@@ -28,7 +28,7 @@ const sheets = cssFiles(SRC).map((file) => ({
   text: readFileSync(file, "utf8"),
 }));
 
-/** Comments out; quoted strings emptied (so `[stroke="#1f4e79"]` is a selector, not a colour). */
+/** Comments out; quoted strings emptied (so `[stroke="#1f4e79"]` is a selector, not a color). */
 function clean(css: string): string {
   return css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " ")).replace(/"[^"\n]*"|'[^'\n]*'/g, '""');
 }
@@ -54,7 +54,7 @@ describe("design system guard", () => {
     expect(sheets.map((s) => s.name)).toEqual(expect.arrayContaining([TOKENS, SCROLL, "styles/components.css", "styles/chrome.css"]));
   });
 
-  it("takes every colour from tokens.css", () => {
+  it("takes every color from tokens.css", () => {
     const raw = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(/i;
     expect(report(hits((line) => raw.test(line), (name) => name !== TOKENS))).toEqual([]);
   });

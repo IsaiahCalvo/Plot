@@ -246,7 +246,7 @@ export function stretchJoinedWalls(before: Sheet, after: Sheet, movedIds: readon
 
 /**
  * Rayon's Zone: one click inside a closed loop of Walls. The outline is the
- * loop's inside faces, so the area is the floor, not the wall centre lines.
+ * loop's inside faces, so the area is the floor, not the wall center lines.
  */
 export function drawZoneOn(sheet: Sheet, input: { at: Point; name?: string; id?: string }): Sheet {
   refuseLocked(sheet, LAYER_ZONES, "Zones");

@@ -32,7 +32,7 @@ export function wallPoint(geom: WallGeom, s: number, t: number): Point {
   return { xIn: geom.a.xIn + f.d.xIn * s + f.n.xIn * t, yIn: geom.a.yIn + f.d.yIn * s + f.n.yIn * t };
 }
 
-/** Where a point lands on a wall: how far along, how far off the centre line, and on which side. */
+/** Where a point lands on a wall: how far along, how far off the center line, and on which side. */
 export function projectOnWall(geom: WallGeom, point: Point): { s: number; offset: number; side: 1 | -1 } {
   const f = wallFrame(geom);
   const dx = point.xIn - geom.a.xIn;

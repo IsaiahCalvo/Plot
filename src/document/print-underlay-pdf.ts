@@ -7,8 +7,8 @@ import { FADED_DISPLAY, type UnderlayDisplay } from "./underlay-display.ts";
  * A PDF Underlay printed as vector artwork. pdf-lib (MIT) copies the placed
  * page into a Form XObject; the Issue page draws it with `Do` under the
  * Shapes, Devices and Notes, clipped to the Viewport, then, when the Underlay
- * is Faded, tones it to Underlay Grey with two blend fills (see
- * `drawPdfUnderlay`). Colour prints the page as drawn.
+ * is Faded, tones it to Underlay Gray with two blend fills (see
+ * `drawPdfUnderlay`). Color prints the page as drawn.
  */
 
 export type PdfUnderlaySource = {
@@ -31,8 +31,8 @@ const SCREEN_GS = "ULscr";
 const RESET_GS = "ULreset";
 
 /**
- * Screen blend with colour S maps a channel c to `1 - (1 - S)(1 - c)`. With
- * `S = 1 - 0.55 * (1 - grey)` that is the screen's Underlay tone exactly:
+ * Screen blend with color S maps a channel c to `1 - (1 - S)(1 - c)`. With
+ * `S = 1 - 0.55 * (1 - gray)` that is the screen's Underlay tone exactly:
  * black lands on #7B8290 at 55% over the paper, white stays white.
  */
 const UNDERLAY_SCREEN_RGB = [0x7b, 0x82, 0x90].map((value) => 1 - 0.55 * (1 - value / 255));
@@ -55,7 +55,7 @@ function boxOf(array: { asArray(): unknown[] } | undefined, doc: PDFDocument): n
 
 /**
  * Loads the Underlay's source PDF and finds the placed page. Returns null for
- * an encrypted, broken or empty file so Issue falls back to the labelled box.
+ * an encrypted, broken or empty file so Issue falls back to the labeled box.
  */
 export async function loadPdfUnderlay(underlay: Underlay): Promise<PdfUnderlaySource | null> {
   if (underlay.source.kind !== "pdf") {
@@ -89,7 +89,7 @@ export async function loadPdfUnderlay(underlay: Underlay): Promise<PdfUnderlaySo
       return null;
     }
     // Copy the page into a scratch file now, so a page pdf-lib cannot embed
-    // (no content, an unknown stream filter) prints the labelled box instead.
+    // (no content, an unknown stream filter) prints the labeled box instead.
     const scratch = await PDFDocument.create({ updateMetadata: false });
     await (await scratch.embedPage(page, { ...box })).embed();
     const angle = ((Math.round(page.getRotation().angle / 90) * 90) % 360 + 360) % 360;
@@ -112,7 +112,7 @@ function rePt(rect: RectIn): string {
   return `${n(x)} ${n(y)} ${n(rect.w * PT_PER_IN)} ${n(rect.h * PT_PER_IN)} re`;
 }
 
-/** Form space (the view box at the origin) onto the placed box, honouring /Rotate. */
+/** Form space (the view box at the origin) onto the placed box, honoring /Rotate. */
 export function underlayFormMatrix(source: PdfUnderlaySource, place: RectIn): number[] {
   const w = source.box.right - source.box.left;
   const h = source.box.top - source.box.bottom;
@@ -133,8 +133,8 @@ export function underlayFormMatrix(source: PdfUnderlaySource, place: RectIn): nu
 
 /**
  * Draws the placed page clipped to the Viewport, then tones it: a Saturation
- * blend with grey drops colour (the screen's matrix works on darkness only)
- * and a Screen blend lifts black to Underlay Grey. Both only touch the page
+ * blend with gray drops color (the screen's matrix works on darkness only)
+ * and a Screen blend lifts black to Underlay Gray. Both only touch the page
  * box inside the Viewport, where the paper under the plan is white.
  */
 export function drawPdfUnderlay(
@@ -154,13 +154,13 @@ export function drawPdfUnderlay(
       `${rePt(view)} W n`,
       `${matrix} cm`,
       // A page's content starts from the default graphics state; the title
-      // block's colours, line style and text state must not leak into it.
+      // block's colors, line style and text state must not leak into it.
       `/${RESET_GS} gs 0 g 0 G 1 w 0 J 0 j 10 M [] 0 d`,
       "0 Tc 0 Tw 100 Tz 0 TL 0 Tr 0 Ts",
       `/${UNDERLAY_FORM_NAME} Do`,
       "Q",
-      // Colour shows the page as drawn; Faded tones it to Underlay Grey.
-      ...(display.tone === "colour"
+      // Color shows the page as drawn; Faded tones it to Underlay Gray.
+      ...(display.tone === "color"
         ? []
         : [
             "q",

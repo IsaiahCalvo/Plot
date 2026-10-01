@@ -126,7 +126,7 @@
   display: none;
 }
 
-/* About Plot (src/shell/about.ts): the licence credits, from the main menu. */
+/* About Plot (src/shell/about.ts): the license credits, from the main menu. */
 .about-dialog {
   width: min(420px, 92vw);
 }
@@ -137,7 +137,7 @@
   justify-content: space-between;
 }
 
-/* Rayon's dialog close: 28 x 28 on the grey fill. */
+/* Rayon's dialog close: 28 x 28 on the gray fill. */
 .about-close {
   display: grid;
   place-items: center;
@@ -182,7 +182,7 @@
   color: var(--ink-muted);
 }
 
-.about-credit .about-licence {
+.about-credit .about-license {
   color: var(--ink);
 }
 

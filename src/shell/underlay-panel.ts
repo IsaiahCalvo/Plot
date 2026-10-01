@@ -11,14 +11,14 @@ import { icon } from "./icons.ts";
 
 /**
  * The right panel's Underlay section (nothing picked) and the Background row on
- * a Text box or Callout. Display is two words, Faded and Colour, on Rayon's
+ * a Text box or Callout. Display is two words, Faded and Color, on Rayon's
  * segmented toggle; Opacity is a slider with its percent beside it. The slider
  * previews on the desk while it moves and writes one undo step when let go.
  */
 
 const TONES: readonly { value: UnderlayTone; label: string; tip: string }[] = [
-  { value: "faded", label: "Faded", tip: "Grey, for line drawings, so your work reads in front" },
-  { value: "colour", label: "Colour", tip: "True colour, for an aerial or a coloured plan" },
+  { value: "faded", label: "Faded", tip: "Gray, for line drawings, so your work reads in front" },
+  { value: "color", label: "Color", tip: "True color, for an aerial or a colored plan" },
 ];
 
 function percent(opacity: number): string {
@@ -122,10 +122,10 @@ function onClick(event: MouseEvent): void {
   }
   const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-underlay-tone]") : null;
   const tone = button?.dataset.underlayTone;
-  if (!button || button.disabled || (tone !== "faded" && tone !== "colour") || button.getAttribute("aria-pressed") === "true") {
+  if (!button || button.disabled || (tone !== "faded" && tone !== "color") || button.getAttribute("aria-pressed") === "true") {
     return;
   }
-  send({ type: "setUnderlayDisplay", sheetId: sheetId(), display: { tone } }, tone === "colour" ? "Underlay in colour" : "Underlay faded");
+  send({ type: "setUnderlayDisplay", sheetId: sheetId(), display: { tone } }, tone === "color" ? "Underlay in color" : "Underlay faded");
 }
 
 /** While the slider moves, the desk shows the new opacity without a repaint. */

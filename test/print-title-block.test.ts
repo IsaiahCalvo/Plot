@@ -8,7 +8,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const css = readFileSync(path.join(root, "src/styles/title-block.css"), "utf8");
 const tokens = readFileSync(path.join(root, "src/styles/tokens.css"), "utf8");
 
-/** title-block.css names its colours and font by token; read them back as tokens.css sets them. */
+/** title-block.css names its colors and font by token; read them back as tokens.css sets them. */
 function resolved(text: string): string {
   return text.replace(/var\((--[\w-]+)\)/g, (whole, name: string) => new RegExp(`${name}:\\s*([^;]+);`).exec(tokens)?.[1]?.trim() ?? whole);
 }

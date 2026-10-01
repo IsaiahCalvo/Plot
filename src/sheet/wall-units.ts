@@ -3,7 +3,7 @@ import { parseTypedLength } from "./canvas-feedback.ts";
 /**
  * Lengths for Walls and Openings, said the way the Sheet measures them. With a
  * Drawing Scale it is the building: feet and inches to the eighth, as a plan is
- * dimensioned. Without one it is paper inches, labelled so.
+ * dimensioned. Without one it is paper inches, labeled so.
  */
 
 function eighths(inches: number): string {

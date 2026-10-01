@@ -115,7 +115,7 @@ export function renderPhoneFileDrawerHtml(input: { document: PlotDocument }): st
         <button type="button" class="phone-row" data-show-pane="markups">${icon("list", 20)}<span class="phone-row-text"><b>Markups</b><span>Everything drawn on this Sheet</span></span></button>
         ${row("New Project", "file", "[data-empty-create]", "Start a new job folder")}
         ${row("Open another job", "folder", "[data-open-another]", "Any job file in the jobs folder")}
-        ${row("About Plot", "info", "[data-open-about]", "Credits and licences")}
+        ${row("About Plot", "info", "[data-open-about]", "Credits and licenses")}
       </div>
     </aside>`;
 }

@@ -18,7 +18,7 @@ export type FitField = "systemsDescription" | "projectName" | "site" | "address"
 type FitSpec = {
   readonly style: TextStyle;
   readonly widthIn: number;
-  /** True where the box is one line tall and a second line prints over its neighbour. */
+  /** True where the box is one line tall and a second line prints over its neighbor. */
   readonly fixed: boolean;
   /**
    * Review 8: a fixed box with this much height (paper inches) under its label

@@ -106,7 +106,7 @@ function filterHtml(): string {
       return `<label class="lib-check"><input type="checkbox" data-library-cat="${esc(cat)}" ${on ? "checked" : ""} /><span class="lib-check-name">${esc(cat)}</span><span class="lib-check-count num">${counts.get(cat)}</span></label>`;
     })
     .join("");
-  // The licence credits live in About Plot, in the main menu.
+  // The license credits live in About Plot, in the main menu.
   return `<div class="lib-filters" data-library-filters>
       <p class="lib-filter-head">Category</p>
       <div class="lib-checks">${boxes}</div>

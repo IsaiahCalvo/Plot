@@ -47,7 +47,7 @@ export function deviceCardHtml(document: PlotDocument, device: Device): string {
   const sheet = device.placement.kind === "placed" ? drawingNumber(device.placement.sheetId) : "Unplaced";
   const room = deviceField(device, "location");
   // A blank Location shows the room the schedule shows (the plan's own label),
-  // greyed as a suggestion, not a card that says "Room" (critique 6).
+  // grayed as a suggestion, not a card that says "Room" (critique 6).
   const suggested = derivedRooms().get(device.id) ?? "Room";
   const kind = block ? `${tileWords(document, block).name} (${block.name})` : "";
   const sub = [kind, sheet, room].filter(Boolean).join(" · ");

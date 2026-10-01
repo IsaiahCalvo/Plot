@@ -31,6 +31,6 @@ export type LibrarySet = {
   readonly id: string;
   readonly name: string;
   readonly author: string;
-  readonly licence: string;
+  readonly license: string;
   readonly source: string;
 };
