@@ -4,72 +4,72 @@
 <g stroke="#000" stroke-linecap="round" stroke-linejoin="round" fill="#000">
 <text x="2.7895" y="0.1747" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.1383" text-anchor="middle" stroke="none" font-weight="bold">Camera Type N6: Interior Fixed Dome Network Camera – Slab Ceiling Surface</text>
 <text x="2.7895" y="0.3407" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.1383" text-anchor="middle" stroke="none" font-weight="bold">Mount</text>
-<rect x="1.6544" y="0.7324" width="3" height="0.0625" stroke-width="0.0035" fill="none"/>
-<line x1="1.6544" y1="0.774" x2="1.6961" y2="0.7324" stroke-width="0.0076"/>
-<line x1="1.7169" y1="0.7949" x2="1.7794" y2="0.7324" stroke-width="0.0076"/>
-<line x1="1.8002" y1="0.7949" x2="1.8627" y2="0.7324" stroke-width="0.0076"/>
-<line x1="1.8836" y1="0.7949" x2="1.9461" y2="0.7324" stroke-width="0.0076"/>
-<line x1="1.9669" y1="0.7949" x2="2.0294" y2="0.7324" stroke-width="0.0076"/>
-<line x1="2.0502" y1="0.7949" x2="2.1127" y2="0.7324" stroke-width="0.0076"/>
-<line x1="2.1336" y1="0.7949" x2="2.1961" y2="0.7324" stroke-width="0.0076"/>
-<line x1="2.2169" y1="0.7949" x2="2.2794" y2="0.7324" stroke-width="0.0076"/>
-<line x1="2.3002" y1="0.7949" x2="2.3627" y2="0.7324" stroke-width="0.0076"/>
-<line x1="2.3836" y1="0.7949" x2="2.4461" y2="0.7324" stroke-width="0.0076"/>
-<line x1="2.4669" y1="0.7949" x2="2.5294" y2="0.7324" stroke-width="0.0076"/>
-<line x1="2.5502" y1="0.7949" x2="2.6127" y2="0.7324" stroke-width="0.0076"/>
-<line x1="2.6336" y1="0.7949" x2="2.6961" y2="0.7324" stroke-width="0.0076"/>
-<line x1="2.7169" y1="0.7949" x2="2.7794" y2="0.7324" stroke-width="0.0076"/>
-<line x1="2.8002" y1="0.7949" x2="2.8627" y2="0.7324" stroke-width="0.0076"/>
-<line x1="2.8836" y1="0.7949" x2="2.9461" y2="0.7324" stroke-width="0.0076"/>
-<line x1="2.9669" y1="0.7949" x2="3.0294" y2="0.7324" stroke-width="0.0076"/>
-<line x1="3.0502" y1="0.7949" x2="3.1127" y2="0.7324" stroke-width="0.0076"/>
-<line x1="3.1336" y1="0.7949" x2="3.1961" y2="0.7324" stroke-width="0.0076"/>
-<line x1="3.2169" y1="0.7949" x2="3.2794" y2="0.7324" stroke-width="0.0076"/>
-<line x1="3.3002" y1="0.7949" x2="3.3627" y2="0.7324" stroke-width="0.0076"/>
-<line x1="3.3836" y1="0.7949" x2="3.4461" y2="0.7324" stroke-width="0.0076"/>
-<line x1="3.4669" y1="0.7949" x2="3.5294" y2="0.7324" stroke-width="0.0076"/>
-<line x1="3.5502" y1="0.7949" x2="3.6127" y2="0.7324" stroke-width="0.0076"/>
-<line x1="3.6336" y1="0.7949" x2="3.6961" y2="0.7324" stroke-width="0.0076"/>
-<line x1="3.7169" y1="0.7949" x2="3.7794" y2="0.7324" stroke-width="0.0076"/>
-<line x1="3.8002" y1="0.7949" x2="3.8627" y2="0.7324" stroke-width="0.0076"/>
-<line x1="3.8836" y1="0.7949" x2="3.9461" y2="0.7324" stroke-width="0.0076"/>
-<line x1="3.9669" y1="0.7949" x2="4.0294" y2="0.7324" stroke-width="0.0076"/>
-<line x1="4.0502" y1="0.7949" x2="4.1127" y2="0.7324" stroke-width="0.0076"/>
-<line x1="4.1336" y1="0.7949" x2="4.1961" y2="0.7324" stroke-width="0.0076"/>
-<line x1="4.2169" y1="0.7949" x2="4.2794" y2="0.7324" stroke-width="0.0076"/>
-<line x1="4.3002" y1="0.7949" x2="4.3627" y2="0.7324" stroke-width="0.0076"/>
-<line x1="4.3836" y1="0.7949" x2="4.4461" y2="0.7324" stroke-width="0.0076"/>
-<line x1="4.4669" y1="0.7949" x2="4.5294" y2="0.7324" stroke-width="0.0076"/>
-<line x1="4.5502" y1="0.7949" x2="4.6127" y2="0.7324" stroke-width="0.0076"/>
-<line x1="4.6336" y1="0.7949" x2="4.6544" y2="0.774" stroke-width="0.0076"/>
-<text x="1.6544" y="0.6858" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold" font-style="italic">Ceiling Slab</text>
-<rect x="2.9877" y="0.7949" width="0.3333" height="0.125" stroke-width="0.0069" fill="none"/>
-<path d="M2.9096 0.922L2.9096 0.927M2.9059 0.927L2.9121 0.9965M2.9163 0.9199L2.9166 0.922M3.0179 1.062L3.0184 1.0677M2.9891 1.047L2.9959 1.059M3.3925 0.9199L2.9163 0.9199M3.3991 0.922L2.9096 0.922M3.4029 0.927L2.9059 0.927M2.9734 1.0357L2.9725 1.0352L2.9716 1.0345L2.9704 1.034L2.9688 1.0327L2.9671 1.032L2.965 1.0307L2.9625 1.0295L2.96 1.0277L2.9575 1.0261L2.9546 1.0249L2.9521 1.0232L2.9491 1.0215L2.9466 1.0202L2.9446 1.019L2.9425 1.0177L2.9404 1.0165L2.9388 1.0157L2.9375 1.0149L2.9366 1.0145M2.93 0.9861L3.3788 0.9861M2.9366 1.0145L2.935 1.0136M2.9121 0.9965L2.9275 0.9965M3.3816 0.9965L3.3971 0.9965M3.3791 1.0011L3.3941 1.0011M2.9146 1.0011L2.93 1.0011M2.9629 1.0132L3.3459 1.0132M3.3259 1.0411L2.9834 1.0411M3.32 1.047L2.9891 1.047M2.9959 1.059L3.3129 1.059M3.295 1.062L3.0141 1.062M3.2909 1.0677L3.0184 1.0677M3.29 1.0686L3.0188 1.0686M3.3734 1.014L3.3725 1.0145L3.3716 1.0149L3.37 1.0157L3.3688 1.0165L3.3666 1.0177L3.3646 1.0186L3.3625 1.0202L3.36 1.0215L3.3571 1.0232L3.3546 1.0245L3.3516 1.0261L3.3488 1.0277L3.3463 1.0295L3.3441 1.0307L3.3421 1.032L3.3404 1.0327L3.3388 1.034L3.3375 1.0345L3.3363 1.0352L3.3359 1.0357L3.3354 1.0361M3.2909 1.062L3.2909 1.0677M3.32 1.047L3.3129 1.059M3.3925 0.9199L3.3925 0.922M3.4029 0.927L3.3971 0.9965M3.3991 0.922L3.3996 0.927M3.3738 1.0136L3.3941 1.0011M2.9146 1.0011L2.935 1.0136M2.9741 1.0361L2.9834 1.0411M3.3259 1.0411L3.335 1.0361M2.9341 1.0024L2.9521 1.0102M3.3571 1.0102L3.375 1.0024M3.2946 1.062L3.3109 1.0599M2.9979 1.0599L3.0141 1.062M3.0191 1.0686L3.0204 1.0802L3.0229 1.092L3.0263 1.1036L3.0309 1.1149L3.0363 1.1252L3.0425 1.1357L3.0496 1.1452L3.0575 1.154L3.0663 1.1624L3.0759 1.1699L3.0859 1.1761L3.0966 1.182L3.1075 1.1865L3.1191 1.1902L3.1309 1.1927L3.1425 1.1945L3.1546 1.1949L3.1666 1.1945L3.1784 1.1927L3.19 1.1902L3.2016 1.1865L3.2125 1.182L3.2234 1.1761L3.2334 1.1699L3.2429 1.1624L3.2516 1.154L3.2596 1.1452L3.2666 1.1357L3.2729 1.1252L3.2784 1.1149L3.2829 1.1036L3.2863 1.092L3.2888 1.0802L3.29 1.0686M3.3259 1.0411L3.3229 1.0436L3.3204 1.0465M2.9888 1.0465L2.9863 1.0436L2.9834 1.0411M2.9121 0.9965L2.9129 0.999L2.915 1.0011M3.3941 1.0011L3.3963 0.999L3.3971 0.9965M2.9966 1.0586L2.9979 1.0599M3.3113 1.0599L3.3125 1.0586M3.0184 1.0677L3.0188 1.0682M3.2904 1.0682L3.2909 1.0677M3.2909 1.0682L3.2904 1.0686M3.0188 1.0686L3.0184 1.0682M2.93 1.0011L2.9313 1.0015L2.9321 1.0015L2.9341 1.0024M2.9741 1.0361L2.9738 1.0361L2.9734 1.0357L2.9721 1.0349M2.9366 1.0145L2.935 1.0136M3.3791 1.0011L3.38 1.0002L3.3809 0.999L3.3813 0.9982L3.3816 0.9965M2.93 1.0011L2.9291 1.0002L2.9284 0.999L2.9275 0.9982L2.9275 0.9895L2.9279 0.9882L2.9284 0.9874L2.9291 0.9865L2.9296 0.9865L2.93 0.9861M3.3788 0.9861L3.3796 0.9865L3.38 0.9865L3.3809 0.9874L3.3813 0.9882L3.3816 0.9895M3.3738 1.0136L3.3734 1.014L3.3725 1.0145M3.3371 1.0349L3.335 1.0361M3.3816 0.9965L3.3816 0.9895M3.375 1.0024L3.3771 1.0015L3.3779 1.0015L3.3791 1.0011M3.3459 1.0132L3.3475 1.0132L3.3488 1.0127L3.3516 1.0124L3.3546 1.0111L3.3571 1.0102M2.9516 1.0102L2.9546 1.0111L2.9575 1.0124L2.96 1.0127L2.9616 1.0132L2.9629 1.0132" stroke-width="0.0035" fill="none"/>
-<rect x="3.1861" y="0.8296" width="0.0833" height="0.0556" stroke-width="0.0069" fill="none"/>
-<path d="M3.1861 0.8574C3.1536 0.8574 3.1536 0.8921 3.1211 0.8921" stroke-width="0.0069" fill="none"/>
-<path d="M3.3211 0.8365C3.6266 0.8365 3.6266 0.906 3.9322 0.906C4.2377 0.906 4.2377 0.7949 4.5433 0.7949" stroke-width="0.0069" fill="none"/>
-<path d="M3.2012 1.0904C3.2012 1.0645 3.1802 1.0436 3.1544 1.0436C3.1286 1.0436 3.1075 1.0645 3.1075 1.0904C3.1075 1.1163 3.1286 1.1373 3.1544 1.1373C3.1802 1.1373 3.2012 1.1163 3.2012 1.0904" stroke-width="0.0069" fill="#ffffff"/>
-<text x="3.1544" y="1.1116" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">1</text>
-<text x="3.6252" y="0.9719" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">8-pin Modular Jack</text>
-<polyline points="3.597,0.9546 3.5345,0.9546 3.2694,0.8296" stroke-width="0.0035" fill="none"/>
-<path d="M3.323 0.8808L3.2694 0.8296L3.3431 0.8383L3.323 0.8808" stroke="none" fill="#000000"/>
-<text x="2.6836" y="0.8872" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">Double Gang Junction Box (By Others)</text>
-<polyline points="2.7307,0.8699 2.7932,0.8699 2.9877,0.8699" stroke-width="0.0035" fill="none"/>
-<path d="M2.9174 0.8464L2.9877 0.8699L2.9173 0.8934L2.9174 0.8464" stroke="none" fill="#000000"/>
-<text x="2.6836" y="0.9719" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">CAT6 Patch Cable</text>
-<polyline points="2.7307,0.9546 2.7932,0.9546 3.1211,0.8921" stroke-width="0.0035" fill="none"/>
-<path d="M3.1372 0.8851C3.1334 0.8763 3.123 0.8721 3.1141 0.8758C3.1052 0.8797 3.1011 0.8901 3.1048 0.899C3.1087 0.9079 3.1191 0.9121 3.128 0.9083C3.1369 0.9044 3.1411 0.894 3.1372 0.8851" stroke-width="0.0035" fill="none"/>
-<text x="4.3683" y="0.9122" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">To Network Switch</text>
-<polyline points="4.3401,0.8949 4.2776,0.8949 4.1461,0.8949" stroke-width="0.0035" fill="none"/>
-<path d="M4.1622 0.8879C4.1584 0.879 4.148 0.8749 4.1391 0.8786C4.1302 0.8825 4.1261 0.8929 4.1298 0.9018C4.1337 0.9107 4.1441 0.9149 4.153 0.9111C4.1619 0.9072 4.1661 0.8968 4.1622 0.8879" stroke-width="0.0035" fill="none"/>
-<text x="3.4778" y="0.4444" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" font-weight="bold">Slab Ceiling Surface Mount</text>
-<path d="M1.3663 2.1561C1.3663 2.1303 1.3453 2.1093 1.3194 2.1093C1.2936 2.1093 1.2725 2.1303 1.2725 2.1561C1.2725 2.1821 1.2936 2.2031 1.3194 2.2031C1.3453 2.2031 1.3663 2.1821 1.3663 2.1561" stroke-width="0.0069" fill="#ffffff"/>
-<text x="1.3194" y="2.1773" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">1</text>
-<text x="1.4135" y="2.1773" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Axis, M3045-V, Fixed Dome Network Camera</text>
-<text x="0.5228" y="2.5737" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold">Mounting Details:</text>
-<text x="0.5228" y="2.7404" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Refer to camera mounting instructions for additional information</text>
-<text x="0.5228" y="2.9071" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Final camera location to be coordinated with Schneider Electric and the G.C. All views to be free of</text>
-<text x="0.5228" y="2.9904" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">obstructions.</text>
+<rect x="1.6544" y="0.8983" width="3" height="0.0625" stroke-width="0.0035" fill="none"/>
+<line x1="1.6544" y1="0.94" x2="1.6961" y2="0.8983" stroke-width="0.0076"/>
+<line x1="1.7169" y1="0.9608" x2="1.7794" y2="0.8983" stroke-width="0.0076"/>
+<line x1="1.8002" y1="0.9608" x2="1.8627" y2="0.8983" stroke-width="0.0076"/>
+<line x1="1.8836" y1="0.9608" x2="1.9461" y2="0.8983" stroke-width="0.0076"/>
+<line x1="1.9669" y1="0.9608" x2="2.0294" y2="0.8983" stroke-width="0.0076"/>
+<line x1="2.0502" y1="0.9608" x2="2.1127" y2="0.8983" stroke-width="0.0076"/>
+<line x1="2.1336" y1="0.9608" x2="2.1961" y2="0.8983" stroke-width="0.0076"/>
+<line x1="2.2169" y1="0.9608" x2="2.2794" y2="0.8983" stroke-width="0.0076"/>
+<line x1="2.3002" y1="0.9608" x2="2.3627" y2="0.8983" stroke-width="0.0076"/>
+<line x1="2.3836" y1="0.9608" x2="2.4461" y2="0.8983" stroke-width="0.0076"/>
+<line x1="2.4669" y1="0.9608" x2="2.5294" y2="0.8983" stroke-width="0.0076"/>
+<line x1="2.5502" y1="0.9608" x2="2.6127" y2="0.8983" stroke-width="0.0076"/>
+<line x1="2.6336" y1="0.9608" x2="2.6961" y2="0.8983" stroke-width="0.0076"/>
+<line x1="2.7169" y1="0.9608" x2="2.7794" y2="0.8983" stroke-width="0.0076"/>
+<line x1="2.8002" y1="0.9608" x2="2.8627" y2="0.8983" stroke-width="0.0076"/>
+<line x1="2.8836" y1="0.9608" x2="2.9461" y2="0.8983" stroke-width="0.0076"/>
+<line x1="2.9669" y1="0.9608" x2="3.0294" y2="0.8983" stroke-width="0.0076"/>
+<line x1="3.0502" y1="0.9608" x2="3.1127" y2="0.8983" stroke-width="0.0076"/>
+<line x1="3.1336" y1="0.9608" x2="3.1961" y2="0.8983" stroke-width="0.0076"/>
+<line x1="3.2169" y1="0.9608" x2="3.2794" y2="0.8983" stroke-width="0.0076"/>
+<line x1="3.3002" y1="0.9608" x2="3.3627" y2="0.8983" stroke-width="0.0076"/>
+<line x1="3.3836" y1="0.9608" x2="3.4461" y2="0.8983" stroke-width="0.0076"/>
+<line x1="3.4669" y1="0.9608" x2="3.5294" y2="0.8983" stroke-width="0.0076"/>
+<line x1="3.5502" y1="0.9608" x2="3.6127" y2="0.8983" stroke-width="0.0076"/>
+<line x1="3.6336" y1="0.9608" x2="3.6961" y2="0.8983" stroke-width="0.0076"/>
+<line x1="3.7169" y1="0.9608" x2="3.7794" y2="0.8983" stroke-width="0.0076"/>
+<line x1="3.8002" y1="0.9608" x2="3.8627" y2="0.8983" stroke-width="0.0076"/>
+<line x1="3.8836" y1="0.9608" x2="3.9461" y2="0.8983" stroke-width="0.0076"/>
+<line x1="3.9669" y1="0.9608" x2="4.0294" y2="0.8983" stroke-width="0.0076"/>
+<line x1="4.0502" y1="0.9608" x2="4.1127" y2="0.8983" stroke-width="0.0076"/>
+<line x1="4.1336" y1="0.9608" x2="4.1961" y2="0.8983" stroke-width="0.0076"/>
+<line x1="4.2169" y1="0.9608" x2="4.2794" y2="0.8983" stroke-width="0.0076"/>
+<line x1="4.3002" y1="0.9608" x2="4.3627" y2="0.8983" stroke-width="0.0076"/>
+<line x1="4.3836" y1="0.9608" x2="4.4461" y2="0.8983" stroke-width="0.0076"/>
+<line x1="4.4669" y1="0.9608" x2="4.5294" y2="0.8983" stroke-width="0.0076"/>
+<line x1="4.5502" y1="0.9608" x2="4.6127" y2="0.8983" stroke-width="0.0076"/>
+<line x1="4.6336" y1="0.9608" x2="4.6544" y2="0.94" stroke-width="0.0076"/>
+<text x="1.6544" y="0.8518" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold" font-style="italic">Ceiling Slab</text>
+<rect x="2.9877" y="0.9608" width="0.3333" height="0.125" stroke-width="0.0069" fill="none"/>
+<path d="M2.9096 1.088L2.9096 1.093M2.9059 1.093L2.9121 1.1625M2.9163 1.0858L2.9166 1.088M3.0179 1.228L3.0184 1.2337M2.9891 1.213L2.9959 1.225M3.3925 1.0858L2.9163 1.0858M3.3991 1.088L2.9096 1.088M3.4029 1.093L2.9059 1.093M2.9734 1.2017L2.9725 1.2012L2.9716 1.2005L2.9704 1.2L2.9688 1.1987L2.9671 1.198L2.965 1.1967L2.9625 1.1955L2.96 1.1937L2.9575 1.1921L2.9546 1.1908L2.9521 1.1892L2.9491 1.1875L2.9466 1.1862L2.9446 1.185L2.9425 1.1837L2.9404 1.1825L2.9388 1.1817L2.9375 1.1808L2.9366 1.1805M2.93 1.1521L3.3788 1.1521M2.9366 1.1805L2.935 1.1796M2.9121 1.1625L2.9275 1.1625M3.3816 1.1625L3.3971 1.1625M3.3791 1.1671L3.3941 1.1671M2.9146 1.1671L2.93 1.1671M2.9629 1.1792L3.3459 1.1792M3.3259 1.2071L2.9834 1.2071M3.32 1.213L2.9891 1.213M2.9959 1.225L3.3129 1.225M3.295 1.228L3.0141 1.228M3.2909 1.2337L3.0184 1.2337M3.29 1.2346L3.0188 1.2346M3.3734 1.18L3.3725 1.1805L3.3716 1.1808L3.37 1.1817L3.3688 1.1825L3.3666 1.1837L3.3646 1.1846L3.3625 1.1862L3.36 1.1875L3.3571 1.1892L3.3546 1.1905L3.3516 1.1921L3.3488 1.1937L3.3463 1.1955L3.3441 1.1967L3.3421 1.198L3.3404 1.1987L3.3388 1.2L3.3375 1.2005L3.3363 1.2012L3.3359 1.2017L3.3354 1.2021M3.2909 1.228L3.2909 1.2337M3.32 1.213L3.3129 1.225M3.3925 1.0858L3.3925 1.088M3.4029 1.093L3.3971 1.1625M3.3991 1.088L3.3996 1.093M3.3738 1.1796L3.3941 1.1671M2.9146 1.1671L2.935 1.1796M2.9741 1.2021L2.9834 1.2071M3.3259 1.2071L3.335 1.2021M2.9341 1.1683L2.9521 1.1762M3.3571 1.1762L3.375 1.1683M3.2946 1.228L3.3109 1.2258M2.9979 1.2258L3.0141 1.228M3.0191 1.2346L3.0204 1.2462L3.0229 1.258L3.0263 1.2696L3.0309 1.2808L3.0363 1.2912L3.0425 1.3017L3.0496 1.3112L3.0575 1.32L3.0663 1.3283L3.0759 1.3358L3.0859 1.3421L3.0966 1.348L3.1075 1.3525L3.1191 1.3562L3.1309 1.3587L3.1425 1.3605L3.1546 1.3608L3.1666 1.3605L3.1784 1.3587L3.19 1.3562L3.2016 1.3525L3.2125 1.348L3.2234 1.3421L3.2334 1.3358L3.2429 1.3283L3.2516 1.32L3.2596 1.3112L3.2666 1.3017L3.2729 1.2912L3.2784 1.2808L3.2829 1.2696L3.2863 1.258L3.2888 1.2462L3.29 1.2346M3.3259 1.2071L3.3229 1.2096L3.3204 1.2125M2.9888 1.2125L2.9863 1.2096L2.9834 1.2071M2.9121 1.1625L2.9129 1.165L2.915 1.1671M3.3941 1.1671L3.3963 1.165L3.3971 1.1625M2.9966 1.2246L2.9979 1.2258M3.3113 1.2258L3.3125 1.2246M3.0184 1.2337L3.0188 1.2342M3.2904 1.2342L3.2909 1.2337M3.2909 1.2342L3.2904 1.2346M3.0188 1.2346L3.0184 1.2342M2.93 1.1671L2.9313 1.1675L2.9321 1.1675L2.9341 1.1683M2.9741 1.2021L2.9738 1.2021L2.9734 1.2017L2.9721 1.2008M2.9366 1.1805L2.935 1.1796M3.3791 1.1671L3.38 1.1662L3.3809 1.165L3.3813 1.1642L3.3816 1.1625M2.93 1.1671L2.9291 1.1662L2.9284 1.165L2.9275 1.1642L2.9275 1.1555L2.9279 1.1542L2.9284 1.1533L2.9291 1.1525L2.9296 1.1525L2.93 1.1521M3.3788 1.1521L3.3796 1.1525L3.38 1.1525L3.3809 1.1533L3.3813 1.1542L3.3816 1.1555M3.3738 1.1796L3.3734 1.18L3.3725 1.1805M3.3371 1.2008L3.335 1.2021M3.3816 1.1625L3.3816 1.1555M3.375 1.1683L3.3771 1.1675L3.3779 1.1675L3.3791 1.1671M3.3459 1.1792L3.3475 1.1792L3.3488 1.1787L3.3516 1.1783L3.3546 1.1771L3.3571 1.1762M2.9516 1.1762L2.9546 1.1771L2.9575 1.1783L2.96 1.1787L2.9616 1.1792L2.9629 1.1792" stroke-width="0.0035" fill="none"/>
+<rect x="3.1861" y="0.9956" width="0.0833" height="0.0556" stroke-width="0.0069" fill="none"/>
+<path d="M3.1861 1.0233C3.1536 1.0233 3.1536 1.0581 3.1211 1.0581" stroke-width="0.0069" fill="none"/>
+<path d="M3.3211 1.0025C3.6266 1.0025 3.6266 1.0719 3.9322 1.0719C4.2377 1.0719 4.2377 0.9608 4.5433 0.9608" stroke-width="0.0069" fill="none"/>
+<path d="M3.2012 1.2563C3.2012 1.2305 3.1802 1.2095 3.1544 1.2095C3.1286 1.2095 3.1075 1.2305 3.1075 1.2563C3.1075 1.2823 3.1286 1.3033 3.1544 1.3033C3.1802 1.3033 3.2012 1.2823 3.2012 1.2563" stroke-width="0.0069" fill="#ffffff"/>
+<text x="3.1544" y="1.2775" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">1</text>
+<text x="3.6252" y="1.1379" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">8-pin Modular Jack</text>
+<polyline points="3.597,1.1206 3.5345,1.1206 3.2694,0.9956" stroke-width="0.0035" fill="none"/>
+<path d="M3.323 1.0468L3.2694 0.9956L3.3431 1.0043L3.323 1.0468" stroke="none" fill="#000000"/>
+<text x="2.6836" y="1.0532" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">Double Gang Junction Box (By Others)</text>
+<polyline points="2.7307,1.0358 2.7932,1.0358 2.9877,1.0358" stroke-width="0.0035" fill="none"/>
+<path d="M2.9174 1.0124L2.9877 1.0358L2.9173 1.0593L2.9174 1.0124" stroke="none" fill="#000000"/>
+<text x="2.6836" y="1.1379" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">CAT6 Patch Cable</text>
+<polyline points="2.7307,1.1206 2.7932,1.1206 3.1211,1.0581" stroke-width="0.0035" fill="none"/>
+<path d="M3.1372 1.0511C3.1334 1.0422 3.123 1.0381 3.1141 1.0418C3.1052 1.0457 3.1011 1.0561 3.1048 1.065C3.1087 1.0739 3.1191 1.0781 3.128 1.0743C3.1369 1.0704 3.1411 1.06 3.1372 1.0511" stroke-width="0.0035" fill="none"/>
+<text x="4.3683" y="1.0782" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">To Network Switch</text>
+<polyline points="4.3401,1.0608 4.2776,1.0608 4.1461,1.0608" stroke-width="0.0035" fill="none"/>
+<path d="M4.1622 1.0539C4.1584 1.045 4.148 1.0408 4.1391 1.0446C4.1302 1.0485 4.1261 1.0589 4.1298 1.0678C4.1337 1.0767 4.1441 1.0808 4.153 1.0771C4.1619 1.0732 4.1661 1.0628 4.1622 1.0539" stroke-width="0.0035" fill="none"/>
+<text x="3.4778" y="0.6104" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" font-weight="bold">Slab Ceiling Surface Mount</text>
+<path d="M1.3663 2.3221C1.3663 2.2963 1.3453 2.2753 1.3194 2.2753C1.2936 2.2753 1.2725 2.2963 1.2725 2.3221C1.2725 2.3481 1.2936 2.369 1.3194 2.369C1.3453 2.369 1.3663 2.3481 1.3663 2.3221" stroke-width="0.0069" fill="#ffffff"/>
+<text x="1.3194" y="2.3433" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">1</text>
+<text x="1.4135" y="2.3433" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Axis, M3045-V, Fixed Dome Network Camera</text>
+<text x="0.5228" y="2.7397" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold">Mounting Details:</text>
+<text x="0.5228" y="2.9064" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Refer to camera mounting instructions for additional information</text>
+<text x="0.5228" y="3.0731" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Final camera location to be coordinated with Schneider Electric and the G.C. All views to be free of</text>
+<text x="0.5228" y="3.1564" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">obstructions.</text>
 <text x="2.8176" y="3.9594" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.8176 3.9594)">To PoE</text>
 <text x="2.9009" y="3.9594" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.9009 3.9594)">Network</text>
 <text x="2.9842" y="3.9594" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.9842 3.9594)">Switch</text>

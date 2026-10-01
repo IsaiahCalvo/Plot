@@ -181,6 +181,34 @@ Source: Altronix AL600ULACM data sheet (https://www.altronix.com/library/pdf/dat
 
 Sources: Axis P3265-LV datasheet (https://www.axis.com/dam/public/22/3e/37/datasheet-axis-p3265-lv-dome-camera-en-US-506684.pdf); Axis P3265-LV and TP3202 dimension drawings (axis.com support pages, listed in `scripts/typical-gen/extract-axis.py`); SE-011 page 2 (type A1).
 
+## Camera kinds and their ports (camera typicals N to R)
+
+Every camera in the library is an IP camera on one Cat6 (or Cat6A) home run with PoE. The wiring diagram draws plugs and jacks, not conductors, because nothing is terminated in the field; only the ground wire of a surge protector and the power lead of a split camera's supply are wires. Extra I/O (alarm in/out, audio, 12 VDC) exists on many cameras but no Schneider typical wires it, so the library shows only the RJ45.
+
+| Kind | What it is | Ports the typical draws | Power | Library examples |
+|---|---|---|---|---|
+| Fixed dome | Lens in a clear bubble on a base; ceiling or wall | RJ45 (PoE). Axis adds a 4-pin I/O block, i-PRO prints `ALARM IN 1`–`3`, Hanwha "2 configurable I/O" (not wired) | 802.3af Class 3 (Axis P32, Hanwha XND-C6083RV 12.95 W), Verkada CD43 af / at with IR | Axis P3265-LV/LVE, P3245-LV/V/LVE, P3247-LVE; Verkada CD43, CD63-E; i-PRO WV-S22500-V3L, WV-S25500-V3LN; Hanwha XND-C6083RV |
+| Mini (compact) dome | The same, Ø 4 in or less | RJ45 (PoE) | Axis M3045-V Class 1, M3065-V/M3075-V Class 2; i-PRO WV-S35402-F2L 8.6 W | Axis M3045-V, M3065-V, M3075-V (elevator); Verkada CM42; i-PRO WV-S35402-F2L |
+| Bullet | Long body on a wall or ceiling plate, sun shield | RJ45 (PoE); i-PRO also 12 VDC and `ALARM IN 1`–`3` | Verkada CB53-E 802.3at; i-PRO 802.3af 11.5 W; Axis P1445-LE Class 3 | Axis P1445-LE (550 S1), Verkada CB53-E, i-PRO WV-S15500-V3LN |
+| Fisheye (360) | One fisheye lens, low disc | RJ45 (PoE) | Axis M3068-P Class 2; Verkada CF83-E 802.3at; i-PRO WV-S4556L 12.5 W | Axis M3068-P (Galaxy N3), Verkada CF83-E, i-PRO WV-S4556L |
+| Panoramic (180) | Several sensors behind one window, stitched | RJ45 (PoE) | Class 4 | Axis P3807-PVE, P3827-PVE |
+| Multi-sensor (multi-directional) | Three or four heads you aim one by one under one cover | RJ45 (PoE+ or PoE++) | Verkada CH53-E 802.3bt Type 3; i-PRO WV-S8544L 802.3at Class 4; Hanwha PNM-9080VQ PoE+ | Axis P3727-PLE, Verkada CH53-E, i-PRO WV-S8544L, Hanwha PNM-9080VQ |
+| Dual-lens (dual-sensor) | Two heads under one cover; Hanwha's PNM-7000VD takes separate lens modules (SLA-2M6000D, keyed on 550 P1) | RJ45 (PoE or PoE+) | Verkada CY53-E 802.3at | Axis P4705-PLVE (Rock Center R1), Verkada CY53-E, Hanwha PNM-7000VD |
+| Split (modular) | A small sensor head on a cable to a main unit that holds the network and power | Main unit: RJ45 network (PoE), sensor connector, power terminal. SE-011 O1 shows the T8007 supply on Axis's 3-pin connector `-` `+` `L` (TU6001) and the sensor on TU6005 plenum cable; 550 R1's FA54 main unit takes 12 VDC from its own supply | Main unit PoE, or the maker's supply | Axis F2105-RE + F9111, F1035-E + F41, FA1105 + FA54; Verkada CM42-S (USB-C sensor cable) |
+| Corner (elevator) | Wedge that fills a cab corner, vandal resistant | RJ45 (PoE), usually through a media converter on the travel cable | Class 3 | Axis Q8414-LVS (550 E2) |
+
+**In-line parts in the chain.**
+
+- **Surge protector.** Ditek DTK-MRJPOE (and the shielded DTK-MRJPOES): one RJ45 in, one RJ45 out, all 8 pins protected, an external ground screw; PoE 802.3af/at. Schneider grounds it with "Ground Wire (Min. 14AWG)" to "To Ground (Max Resistance 25 Ohms)" inside an indoor box (Rock Center Q2, Galaxy N6–N16, Columbia N3). Schneider labels the switch-side jack OUT and the camera-side jack IN; Ditek's own page read here does not print jack words, so the library keeps Schneider's.
+- **Media converter (Ethernet over coax).** Two ends of one link over the elevator travel cable's coax: a BNC on the coax side, an RJ45 on the network side. Comnet CLF1EOC (Rock Center O1, "Ethernet-over-Coax Extender"), Altronix eBridge100TM (550 E1/E2, "M/C Transceiver", RG59), Axis T8642 (Columbia O1, `R` in the machine room, `T` in the cab).
+- **Telecom outlet / data outlet.** As on N1. Columbia calls it "Data Outlet (by others)", Galaxy "Telecom Outlet (By others)" on a "Common Pathway (By Others)", 550 Madison "8-pin Modular Jack".
+
+**Mount accessories.** Each is the maker's own part: recessed kits (Axis TP3201, TP3202, TQ3201-E, T94B05L, T94M02L, TM3201; Verkada ACC-MNT-REC-2, -HREC-1; i-PRO WV-QEM500-W), pendant kits and caps (Axis TQ3101-E, TP3103-E, T94T01D, T94B02D, T94N01D, T94V02D, T94K01D; Verkada ACC-MNT-PEND-1, -HPEND-1; Hanwha SBP-300HM6, SBP-329HM, SBP-167HMW), wall arms (Axis T91E61, T91H61, T91D61, TQ5001-E; Verkada ACC-MNT-ARM-1; i-PRO WV-QWL500-W; Hanwha SBP-300WM/WM1), corner and pole brackets (Axis T91A64, T91B57; Verkada ACC-MNT-CORNER-1, -POLE-1; i-PRO WV-QCN500-W, WV-QPL500-W; Hanwha SBP-300KM), back boxes and box adapters (Axis T94B01P, T94S01P, TQ1601-E, T94B02M; Verkada ACC-MNT-SJBOX-1; i-PRO WV-QJB500-W), and the telescopic pipe (Axis T91B50).
+
+**Heights.** Wall, arm and corner cameras default to 8'-0" AFF to the camera centre under a 9'-0" ceiling; poles 12'-0" or higher. Every camera keeps its lowest point at 80 in AFF or higher (2010 ADA 307.4), and a wall part deeper than 4 in stays above 80 in (307.2); `camera-heights.ts` checks both and that a wall camera stays under the ceiling. Galaxy N17 sets its camera bottom to the 12'-4" light fixtures, as its note says.
+
+Sources: Axis dimension drawings and datasheets from each product's support page on axis.com (the PDFs and clips are listed in `scripts/typical-gen/extract-camera-art.py`); Verkada datasheets for CD43, CD63-E, CB53-E, CF83-E, CH53-E, CY53-E, CM42-S (https://docs.verkada.com/docs/video-security-cd43-datasheet.pdf and siblings, read 2026-10-01, including their accessory lists); i-PRO and Hanwha pages in `docs/reference/products/i-pro.md` and `hanwha-vision.md`; Ditek DTK-MRJPOE product overview (https://www.adiglobaldistribution.pr/Product/DK-MRJPOE); Schneider's camera sheets: SE-011 pages 95–99, 550 Madison Rev2 pages 66–72, Columbia Site O Rev4 pages 67–68, Galaxy Core and Shell Rev3 pages 146–151.
+
 ## Where Plot uses this page
 
 | Generator | Labels taken from here |
@@ -190,3 +218,4 @@ Sources: Axis P3265-LV datasheet (https://www.axis.com/dam/public/22/3e/37/datas
 | `presets/door-a1.ts` door contact, lock | form C contacts, lead colours (SE-011), lock power Red/Black |
 | `presets/door-strike.ts` | strike pigtails; REX sensor by function |
 | `presets/camera-n1.ts` | P3265-LV, TP3202, Cat6, outlet, patch cord |
+| `camera-catalog.ts`, `presets/camera-*.ts` | camera kinds, power, mount accessories, surge protector and media converter ports |

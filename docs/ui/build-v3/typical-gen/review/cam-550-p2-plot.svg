@@ -4,98 +4,98 @@
 <g stroke="#000" stroke-linecap="round" stroke-linejoin="round" fill="#000">
 <text x="2.3" y="0.1747" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.1383" text-anchor="middle" stroke="none" font-weight="bold">Camera Type P2: Interior Multi-Directional Fixed Dome Network</text>
 <text x="2.3" y="0.3407" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.1383" text-anchor="middle" stroke="none" font-weight="bold">Camera – Pendant Wall/Column Mount</text>
-<rect x="1.0279" y="1.0935" width="1.5633" height="0.0625" stroke-width="0.0035" fill="#f2f2f2"/>
-<text x="1.0279" y="1.0693" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold" font-style="italic">Finished Ceiling</text>
-<path d="M2.5615 1.5185L2.5912 1.5185L2.5912 2.1129L2.5615 2.1129ZM2.5615 1.6628L1.4873 1.6628L1.4873 1.9074L2.5615 1.9685M1.5298 1.9032L1.6487 1.9032L1.6487 1.9668L1.5298 1.9668Z" stroke-width="0.0035" fill="none"/>
-<path d="M1.5128 1.6628L1.5128 1.9074M1.5298 1.9201L1.6487 1.9201M1.5298 1.9329L1.6487 1.9329M1.5298 1.9456L1.6487 1.9456M1.5298 1.9584L1.6487 1.9584" stroke-width="0.0025" fill="none"/>
-<path d="M1.5298 1.9668L1.6487 1.9668L1.6487 2.0687L1.5298 2.0687ZM1.4576 2.0687L1.7208 2.0687L1.8015 2.3065L1.3769 2.3065Z" stroke-width="0.0035" fill="none"/>
-<path d="M1.3982 2.2454L1.7803 2.2454" stroke-width="0.0025" fill="none"/>
-<path d="M1.3217 2.3065L1.8567 2.3065L1.8433 2.456L1.3351 2.456ZM1.3825 2.456C1.3825 2.5235 1.4247 2.5782 1.4769 2.5782C1.529 2.5782 1.5712 2.5235 1.5712 2.456M1.6072 2.456C1.6072 2.5235 1.6494 2.5782 1.7016 2.5782C1.7537 2.5782 1.7959 2.5235 1.7959 2.456" stroke-width="0.0035" fill="none"/>
-<path d="M1.3324 2.3812L1.846 2.3812M1.4364 2.511L1.5173 2.511M1.6611 2.511L1.742 2.511" stroke-width="0.0025" fill="none"/>
-<rect x="2.5912" y="0.7879" width="0.1389" height="2.207" stroke-width="0.0035" fill="#f2f2f2"/>
-<text x="2.5635" y="2.9671" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold" font-style="italic" transform="rotate(-90 2.5635 2.9671)">Wall</text>
-<rect x="2.6051" y="1.6907" width="0.1111" height="0.25" stroke-width="0.0069" fill="none"/>
-<rect x="2.6294" y="1.7324" width="0.0625" height="0.0556" stroke-width="0.0069" fill="none"/>
-<path d="M2.6607 1.7879C2.6537 1.7879 2.6537 1.8296 2.6468 1.8296C2.619 1.8296 2.619 1.8435 2.5912 1.8435" stroke-width="0.0069" fill="none"/>
-<line x1="2.6398" y1="1.6907" x2="2.6398" y2="0.9546" stroke-width="0.0035"/>
-<line x1="2.6815" y1="1.6907" x2="2.6815" y2="0.9546" stroke-width="0.0035"/>
-<path d="M2.6607 0.9546C2.2733 0.9546 2.2733 0.7324 1.886 0.7324C1.4986 0.7324 1.4986 0.8157 1.1112 0.8157" stroke-width="0.0069" fill="none"/>
-<path d="M2.1413 1.6968C2.1413 1.671 2.1203 1.65 2.0945 1.65C2.0686 1.65 2.0475 1.671 2.0475 1.6968C2.0475 1.7228 2.0686 1.7438 2.0945 1.7438C2.1203 1.7438 2.1413 1.7228 2.1413 1.6968" stroke-width="0.0069" fill="#ffffff"/>
-<text x="2.0945" y="1.718" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">4</text>
-<path d="M1.636 2.4831C1.636 2.4573 1.615 2.4363 1.5892 2.4363C1.5634 2.4363 1.5423 2.4573 1.5423 2.4831C1.5423 2.5091 1.5634 2.5301 1.5892 2.5301C1.615 2.5301 1.636 2.5091 1.636 2.4831" stroke-width="0.0069" fill="#ffffff"/>
-<text x="1.5892" y="2.5043" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">1</text>
-<path d="M1.636 2.1537C1.636 2.1278 1.615 2.1069 1.5892 2.1069C1.5634 2.1069 1.5423 2.1278 1.5423 2.1537C1.5423 2.1796 1.5634 2.2006 1.5892 2.2006C1.615 2.2006 1.636 2.1796 1.636 2.1537" stroke-width="0.0069" fill="#ffffff"/>
-<text x="1.5892" y="2.1749" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">3</text>
-<text x="1.0995" y="0.7497" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">To Network Switch</text>
-<polyline points="1.1466,0.7324 1.2091,0.7324 1.886,0.7324" stroke-width="0.0035" fill="none"/>
-<path d="M1.9021 0.7254C1.8983 0.7165 1.8879 0.7124 1.879 0.7161C1.8701 0.72 1.866 0.7304 1.8697 0.7393C1.8736 0.7482 1.884 0.7524 1.8929 0.7486C1.9018 0.7447 1.906 0.7343 1.9021 0.7254" stroke-width="0.0035" fill="none"/>
-<text x="2.9037" y="1.3053" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Cable Patch Cord</text>
-<text x="2.9037" y="1.3749" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">in 3/4&quot; Conduit</text>
-<polyline points="2.8755,1.3226 2.813,1.3226 2.6815,1.3226" stroke-width="0.0035" fill="none"/>
-<path d="M2.7519 1.3461L2.6815 1.3226L2.7519 1.2991L2.7519 1.3461" stroke="none" fill="#000000"/>
-<text x="2.9141" y="1.7775" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">8-pin Modular Jack</text>
-<polyline points="2.886,1.7601 2.8235,1.7601 2.6919,1.7601" stroke-width="0.0035" fill="none"/>
-<path d="M2.7623 1.7836L2.6919 1.7601L2.7623 1.7366L2.7623 1.7836" stroke="none" fill="#000000"/>
-<text x="2.869" y="1.8678" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">CAT6 Patch Cable</text>
-<polyline points="2.8408,1.8504 2.7783,1.8504 2.6468,1.8296" stroke-width="0.0035" fill="none"/>
-<path d="M2.6629 1.8226C2.6591 1.8138 2.6487 1.8096 2.6398 1.8133C2.631 1.8172 2.6268 1.8276 2.6305 1.8365C2.6344 1.8454 2.6448 1.8496 2.6537 1.8458C2.6626 1.8419 2.6668 1.8315 2.6629 1.8226" stroke-width="0.0035" fill="none"/>
-<text x="2.9385" y="1.9581" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Double Gang Junction Box (By Others)</text>
-<polyline points="2.9103,1.9407 2.8478,1.9407 2.7162,1.8782" stroke-width="0.0035" fill="none"/>
-<path d="M2.7697 1.9296L2.7162 1.8782L2.7899 1.8872L2.7697 1.9296" stroke="none" fill="#000000"/>
-<text x="2.4076" y="0.4444" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" font-weight="bold">Pendant Wall/Column Mount</text>
-<path d="M1.3663 3.5882C1.3663 3.5624 1.3453 3.5414 1.3194 3.5414C1.2936 3.5414 1.2725 3.5624 1.2725 3.5882C1.2725 3.6142 1.2936 3.6352 1.3194 3.6352C1.3453 3.6352 1.3663 3.6142 1.3663 3.5882" stroke-width="0.0069" fill="#ffffff"/>
-<text x="1.3194" y="3.6095" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">1</text>
-<text x="1.4135" y="3.6095" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Hanwha, PNM-7000VD, Multi-Directional Fixed Dome Network Camera</text>
-<path d="M1.3663 3.7249C1.3663 3.6991 1.3453 3.6781 1.3194 3.6781C1.2936 3.6781 1.2725 3.6991 1.2725 3.7249C1.2725 3.7509 1.2936 3.7719 1.3194 3.7719C1.3453 3.7719 1.3663 3.7509 1.3663 3.7249" stroke-width="0.0069" fill="#ffffff"/>
-<text x="1.3194" y="3.7461" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">2</text>
-<text x="1.4135" y="3.7461" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Hanwha, SLA-2M6000D, Camera Lenses</text>
-<path d="M1.3663 3.8616C1.3663 3.8357 1.3453 3.8148 1.3194 3.8148C1.2936 3.8148 1.2725 3.8357 1.2725 3.8616C1.2725 3.8875 1.2936 3.9085 1.3194 3.9085C1.3453 3.9085 1.3663 3.8875 1.3663 3.8616" stroke-width="0.0069" fill="#ffffff"/>
-<text x="1.3194" y="3.8828" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">3</text>
-<text x="1.4135" y="3.8828" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Hanwha, SBP-300HM6, Pendant Kit</text>
-<path d="M1.3663 3.9982C1.3663 3.9724 1.3453 3.9514 1.3194 3.9514C1.2936 3.9514 1.2725 3.9724 1.2725 3.9982C1.2725 4.0242 1.2936 4.0452 1.3194 4.0452C1.3453 4.0452 1.3663 4.0242 1.3663 3.9982" stroke-width="0.0069" fill="#ffffff"/>
-<text x="1.3194" y="4.0195" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">4</text>
-<text x="1.4135" y="4.0195" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Hanwha, SBP-300WM1, Wall Mounting Hardware</text>
-<text x="0.5228" y="4.4159" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold">Mounting Details:</text>
-<text x="0.5228" y="4.5826" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Refer to camera mounting instructions for additional information</text>
-<text x="0.5228" y="4.7492" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Final camera location to be coordinated with Schneider Electric and the G.C. All views to be free of</text>
-<text x="0.5228" y="4.8326" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">obstructions.</text>
-<text x="2.3281" y="5.5192" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.3281 5.5192)">To PoE</text>
-<text x="2.4114" y="5.5192" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.4114 5.5192)">Network</text>
-<text x="2.4947" y="5.5192" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.4947 5.5192)">Switch</text>
-<line x1="2.3" y1="5.5667" x2="2.3" y2="7.0042" stroke-width="0.0139"/>
-<path d="M2.3468 6.348C2.3468 6.335 2.3258 6.3245 2.3 6.3245C2.2742 6.3245 2.2531 6.335 2.2531 6.348C2.2531 6.3609 2.2742 6.3714 2.3 6.3714C2.3258 6.3714 2.3468 6.3609 2.3468 6.348" stroke-width="0.0035" fill="none"/>
-<path d="M2.2531 6.3482L2.206 6.3012L2.175 6.3012" stroke-width="0.0035" fill="none"/>
-<text x="2.1708" y="6.3235" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">A1</text>
-<rect x="2.2063" y="8.0667" width="0.1875" height="0.25" stroke-width="0.0035" fill="#fff"/>
-<line x1="2.2453" y1="8.0667" x2="2.2453" y2="8.1298" stroke-width="0.0035"/>
-<line x1="2.2609" y1="8.0667" x2="2.2609" y2="8.1298" stroke-width="0.0035"/>
-<line x1="2.2765" y1="8.0667" x2="2.2765" y2="8.1298" stroke-width="0.0035"/>
-<line x1="2.2922" y1="8.0667" x2="2.2922" y2="8.1298" stroke-width="0.0035"/>
-<line x1="2.3078" y1="8.0667" x2="2.3078" y2="8.1298" stroke-width="0.0035"/>
-<line x1="2.3234" y1="8.0667" x2="2.3234" y2="8.1298" stroke-width="0.0035"/>
-<line x1="2.339" y1="8.0667" x2="2.339" y2="8.1298" stroke-width="0.0035"/>
-<line x1="2.3547" y1="8.0667" x2="2.3547" y2="8.1298" stroke-width="0.0035"/>
-<line x1="2.3" y1="8.3167" x2="2.3" y2="9.2542" stroke-width="0.0139"/>
-<rect x="2.2063" y="9.2542" width="0.1875" height="0.25" stroke-width="0.0035" fill="#fff"/>
-<line x1="2.2453" y1="9.4412" x2="2.2453" y2="9.5042" stroke-width="0.0035"/>
-<line x1="2.2609" y1="9.4412" x2="2.2609" y2="9.5042" stroke-width="0.0035"/>
-<line x1="2.2765" y1="9.4412" x2="2.2765" y2="9.5042" stroke-width="0.0035"/>
-<line x1="2.2922" y1="9.4412" x2="2.2922" y2="9.5042" stroke-width="0.0035"/>
-<line x1="2.3078" y1="9.4412" x2="2.3078" y2="9.5042" stroke-width="0.0035"/>
-<line x1="2.3234" y1="9.4412" x2="2.3234" y2="9.5042" stroke-width="0.0035"/>
-<line x1="2.339" y1="9.4412" x2="2.339" y2="9.5042" stroke-width="0.0035"/>
-<line x1="2.3547" y1="9.4412" x2="2.3547" y2="9.5042" stroke-width="0.0035"/>
-<path d="M2.3468 8.973C2.3468 8.96 2.3258 8.9495 2.3 8.9495C2.2742 8.9495 2.2531 8.96 2.2531 8.973C2.2531 8.9859 2.2742 8.9964 2.3 8.9964C2.3258 8.9964 2.3468 8.9859 2.3468 8.973" stroke-width="0.0035" fill="none"/>
-<path d="M2.2531 8.9732L2.206 8.9262L2.175 8.9262" stroke-width="0.0035" fill="none"/>
-<text x="2.1708" y="8.9485" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">CAT6 Patch Cable</text>
-<rect x="1.8938" y="7.0042" width="0.8125" height="1" stroke-width="0.0069" fill="none"/>
-<rect x="2.175" y="7.6917" width="0.25" height="0.25" stroke-width="0.0035" fill="none"/>
-<text x="1.8656" y="7.9501" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.8656 7.9501)">8-pin Modular Jack</text>
-<rect x="1.9875" y="9.5667" width="0.625" height="0.75" stroke-width="0.0069" fill="none"/>
-<rect x="2.175" y="9.6292" width="0.25" height="0.25" stroke-width="0.0035" fill="none"/>
-<text x="2.3" y="10.421" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">IP Camera</text>
-<rect x="0.7375" y="6.2542" width="3.125" height="2.5" stroke-width="0.0035" fill="none" stroke-dasharray="0.0243 0.0174"/>
-<text x="0.6958" y="8.7001" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 0.6958 8.7001)">Double Gang Junction Box (By Others)</text>
-<rect x="2.2531" y="5.6292" width="0.0938" height="0.5" stroke-width="0.0035" fill="#fff"/>
-<text x="2.3213" y="5.8792" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" transform="rotate(-90 2.3213 5.8792)">C-YY-ZZ</text>
+<rect x="1.0279" y="1.2594" width="1.5633" height="0.0625" stroke-width="0.0035" fill="#f2f2f2"/>
+<text x="1.0279" y="1.2353" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold" font-style="italic">Finished Ceiling</text>
+<path d="M2.5615 1.6845L2.5912 1.6845L2.5912 2.2789L2.5615 2.2789ZM2.5615 1.8288L1.4873 1.8288L1.4873 2.0734L2.5615 2.1345M1.5298 2.0691L1.6487 2.0691L1.6487 2.1328L1.5298 2.1328Z" stroke-width="0.0035" fill="none"/>
+<path d="M1.5128 1.8288L1.5128 2.0734M1.5298 2.0861L1.6487 2.0861M1.5298 2.0989L1.6487 2.0989M1.5298 2.1116L1.6487 2.1116M1.5298 2.1243L1.6487 2.1243" stroke-width="0.0025" fill="none"/>
+<path d="M1.5298 2.1328L1.6487 2.1328L1.6487 2.2347L1.5298 2.2347ZM1.4576 2.2347L1.7208 2.2347L1.8015 2.4725L1.3769 2.4725Z" stroke-width="0.0035" fill="none"/>
+<path d="M1.3982 2.4113L1.7803 2.4113" stroke-width="0.0025" fill="none"/>
+<path d="M1.3217 2.4725L1.8567 2.4725L1.8433 2.6219L1.3351 2.6219ZM1.3825 2.6219C1.3825 2.6895 1.4247 2.7442 1.4769 2.7442C1.529 2.7442 1.5712 2.6895 1.5712 2.6219M1.6072 2.6219C1.6072 2.6895 1.6494 2.7442 1.7016 2.7442C1.7537 2.7442 1.7959 2.6895 1.7959 2.6219" stroke-width="0.0035" fill="none"/>
+<path d="M1.3324 2.5472L1.846 2.5472M1.4364 2.677L1.5173 2.677M1.6611 2.677L1.742 2.677" stroke-width="0.0025" fill="none"/>
+<rect x="2.5912" y="0.9539" width="0.1389" height="2.207" stroke-width="0.0035" fill="#f2f2f2"/>
+<text x="2.5635" y="3.1331" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold" font-style="italic" transform="rotate(-90 2.5635 3.1331)">Wall</text>
+<rect x="2.6051" y="1.8567" width="0.1111" height="0.25" stroke-width="0.0069" fill="none"/>
+<rect x="2.6294" y="1.8983" width="0.0625" height="0.0556" stroke-width="0.0069" fill="none"/>
+<path d="M2.6607 1.9539C2.6537 1.9539 2.6537 1.9956 2.6468 1.9956C2.619 1.9956 2.619 2.0094 2.5912 2.0094" stroke-width="0.0069" fill="none"/>
+<line x1="2.6398" y1="1.8567" x2="2.6398" y2="1.1206" stroke-width="0.0035"/>
+<line x1="2.6815" y1="1.8567" x2="2.6815" y2="1.1206" stroke-width="0.0035"/>
+<path d="M2.6607 1.1206C2.2733 1.1206 2.2733 0.8983 1.886 0.8983C1.4986 0.8983 1.4986 0.9817 1.1112 0.9817" stroke-width="0.0069" fill="none"/>
+<path d="M2.1413 1.8628C2.1413 1.837 2.1203 1.816 2.0945 1.816C2.0686 1.816 2.0475 1.837 2.0475 1.8628C2.0475 1.8888 2.0686 1.9097 2.0945 1.9097C2.1203 1.9097 2.1413 1.8888 2.1413 1.8628" stroke-width="0.0069" fill="#ffffff"/>
+<text x="2.0945" y="1.884" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">4</text>
+<path d="M1.636 2.6491C1.636 2.6233 1.615 2.6023 1.5892 2.6023C1.5634 2.6023 1.5423 2.6233 1.5423 2.6491C1.5423 2.6751 1.5634 2.6961 1.5892 2.6961C1.615 2.6961 1.636 2.6751 1.636 2.6491" stroke-width="0.0069" fill="#ffffff"/>
+<text x="1.5892" y="2.6703" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">1</text>
+<path d="M1.636 2.3196C1.636 2.2938 1.615 2.2728 1.5892 2.2728C1.5634 2.2728 1.5423 2.2938 1.5423 2.3196C1.5423 2.3456 1.5634 2.3666 1.5892 2.3666C1.615 2.3666 1.636 2.3456 1.636 2.3196" stroke-width="0.0069" fill="#ffffff"/>
+<text x="1.5892" y="2.3408" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">3</text>
+<text x="1.0995" y="0.9157" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">To Network Switch</text>
+<polyline points="1.1466,0.8983 1.2091,0.8983 1.886,0.8983" stroke-width="0.0035" fill="none"/>
+<path d="M1.9021 0.8914C1.8983 0.8825 1.8879 0.8783 1.879 0.8821C1.8701 0.886 1.866 0.8964 1.8697 0.9053C1.8736 0.9142 1.884 0.9183 1.8929 0.9146C1.9018 0.9107 1.906 0.9003 1.9021 0.8914" stroke-width="0.0035" fill="none"/>
+<text x="2.9037" y="1.4713" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Cable Patch Cord</text>
+<text x="2.9037" y="1.5408" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">in 3/4&quot; Conduit</text>
+<polyline points="2.8755,1.4886 2.813,1.4886 2.6815,1.4886" stroke-width="0.0035" fill="none"/>
+<path d="M2.7519 1.5121L2.6815 1.4886L2.7519 1.4651L2.7519 1.5121" stroke="none" fill="#000000"/>
+<text x="2.9141" y="1.9435" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">8-pin Modular Jack</text>
+<polyline points="2.886,1.9261 2.8235,1.9261 2.6919,1.9261" stroke-width="0.0035" fill="none"/>
+<path d="M2.7623 1.9496L2.6919 1.9261L2.7623 1.9026L2.7623 1.9496" stroke="none" fill="#000000"/>
+<text x="2.869" y="2.0337" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">CAT6 Patch Cable</text>
+<polyline points="2.8408,2.0164 2.7783,2.0164 2.6468,1.9956" stroke-width="0.0035" fill="none"/>
+<path d="M2.6629 1.9886C2.6591 1.9797 2.6487 1.9756 2.6398 1.9793C2.631 1.9832 2.6268 1.9936 2.6305 2.0025C2.6344 2.0114 2.6448 2.0156 2.6537 2.0118C2.6626 2.0079 2.6668 1.9975 2.6629 1.9886" stroke-width="0.0035" fill="none"/>
+<text x="2.9385" y="2.124" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Double Gang Junction Box (By Others)</text>
+<polyline points="2.9103,2.1067 2.8478,2.1067 2.7162,2.0442" stroke-width="0.0035" fill="none"/>
+<path d="M2.7697 2.0956L2.7162 2.0442L2.7899 2.0531L2.7697 2.0956" stroke="none" fill="#000000"/>
+<text x="2.4076" y="0.6104" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" font-weight="bold">Pendant Wall/Column Mount</text>
+<path d="M1.3663 3.7542C1.3663 3.7284 1.3453 3.7074 1.3194 3.7074C1.2936 3.7074 1.2725 3.7284 1.2725 3.7542C1.2725 3.7802 1.2936 3.8012 1.3194 3.8012C1.3453 3.8012 1.3663 3.7802 1.3663 3.7542" stroke-width="0.0069" fill="#ffffff"/>
+<text x="1.3194" y="3.7754" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">1</text>
+<text x="1.4135" y="3.7754" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Hanwha, PNM-7000VD, Multi-Directional Fixed Dome Network Camera</text>
+<path d="M1.3663 3.8909C1.3663 3.8651 1.3453 3.8441 1.3194 3.8441C1.2936 3.8441 1.2725 3.8651 1.2725 3.8909C1.2725 3.9169 1.2936 3.9378 1.3194 3.9378C1.3453 3.9378 1.3663 3.9169 1.3663 3.8909" stroke-width="0.0069" fill="#ffffff"/>
+<text x="1.3194" y="3.9121" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">2</text>
+<text x="1.4135" y="3.9121" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Hanwha, SLA-2M6000D, Camera Lenses</text>
+<path d="M1.3663 4.0276C1.3663 4.0017 1.3453 3.9807 1.3194 3.9807C1.2936 3.9807 1.2725 4.0017 1.2725 4.0276C1.2725 4.0535 1.2936 4.0745 1.3194 4.0745C1.3453 4.0745 1.3663 4.0535 1.3663 4.0276" stroke-width="0.0069" fill="#ffffff"/>
+<text x="1.3194" y="4.0488" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">3</text>
+<text x="1.4135" y="4.0488" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Hanwha, SBP-300HM6, Pendant Kit</text>
+<path d="M1.3663 4.1642C1.3663 4.1384 1.3453 4.1174 1.3194 4.1174C1.2936 4.1174 1.2725 4.1384 1.2725 4.1642C1.2725 4.1902 1.2936 4.2112 1.3194 4.2112C1.3453 4.2112 1.3663 4.1902 1.3663 4.1642" stroke-width="0.0069" fill="#ffffff"/>
+<text x="1.3194" y="4.1854" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">4</text>
+<text x="1.4135" y="4.1854" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Hanwha, SBP-300WM1, Wall Mounting Hardware</text>
+<text x="0.5228" y="4.5819" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold">Mounting Details:</text>
+<text x="0.5228" y="4.7485" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Refer to camera mounting instructions for additional information</text>
+<text x="0.5228" y="4.9152" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Final camera location to be coordinated with Schneider Electric and the G.C. All views to be free of</text>
+<text x="0.5228" y="4.9985" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">obstructions.</text>
+<text x="2.3281" y="5.6852" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.3281 5.6852)">To PoE</text>
+<text x="2.4114" y="5.6852" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.4114 5.6852)">Network</text>
+<text x="2.4947" y="5.6852" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.4947 5.6852)">Switch</text>
+<line x1="2.3" y1="5.7327" x2="2.3" y2="7.1702" stroke-width="0.0139"/>
+<path d="M2.3468 6.5139C2.3468 6.501 2.3258 6.4905 2.3 6.4905C2.2742 6.4905 2.2531 6.501 2.2531 6.5139C2.2531 6.5269 2.2742 6.5374 2.3 6.5374C2.3258 6.5374 2.3468 6.5269 2.3468 6.5139" stroke-width="0.0035" fill="none"/>
+<path d="M2.2531 6.5142L2.206 6.4671L2.175 6.4671" stroke-width="0.0035" fill="none"/>
+<text x="2.1708" y="6.4895" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">A1</text>
+<rect x="2.2063" y="8.2327" width="0.1875" height="0.25" stroke-width="0.0035" fill="#fff"/>
+<line x1="2.2453" y1="8.2327" x2="2.2453" y2="8.2957" stroke-width="0.0035"/>
+<line x1="2.2609" y1="8.2327" x2="2.2609" y2="8.2957" stroke-width="0.0035"/>
+<line x1="2.2765" y1="8.2327" x2="2.2765" y2="8.2957" stroke-width="0.0035"/>
+<line x1="2.2922" y1="8.2327" x2="2.2922" y2="8.2957" stroke-width="0.0035"/>
+<line x1="2.3078" y1="8.2327" x2="2.3078" y2="8.2957" stroke-width="0.0035"/>
+<line x1="2.3234" y1="8.2327" x2="2.3234" y2="8.2957" stroke-width="0.0035"/>
+<line x1="2.339" y1="8.2327" x2="2.339" y2="8.2957" stroke-width="0.0035"/>
+<line x1="2.3547" y1="8.2327" x2="2.3547" y2="8.2957" stroke-width="0.0035"/>
+<line x1="2.3" y1="8.4827" x2="2.3" y2="9.4202" stroke-width="0.0139"/>
+<rect x="2.2063" y="9.4202" width="0.1875" height="0.25" stroke-width="0.0035" fill="#fff"/>
+<line x1="2.2453" y1="9.6071" x2="2.2453" y2="9.6702" stroke-width="0.0035"/>
+<line x1="2.2609" y1="9.6071" x2="2.2609" y2="9.6702" stroke-width="0.0035"/>
+<line x1="2.2765" y1="9.6071" x2="2.2765" y2="9.6702" stroke-width="0.0035"/>
+<line x1="2.2922" y1="9.6071" x2="2.2922" y2="9.6702" stroke-width="0.0035"/>
+<line x1="2.3078" y1="9.6071" x2="2.3078" y2="9.6702" stroke-width="0.0035"/>
+<line x1="2.3234" y1="9.6071" x2="2.3234" y2="9.6702" stroke-width="0.0035"/>
+<line x1="2.339" y1="9.6071" x2="2.339" y2="9.6702" stroke-width="0.0035"/>
+<line x1="2.3547" y1="9.6071" x2="2.3547" y2="9.6702" stroke-width="0.0035"/>
+<path d="M2.3468 9.1389C2.3468 9.126 2.3258 9.1155 2.3 9.1155C2.2742 9.1155 2.2531 9.126 2.2531 9.1389C2.2531 9.1519 2.2742 9.1624 2.3 9.1624C2.3258 9.1624 2.3468 9.1519 2.3468 9.1389" stroke-width="0.0035" fill="none"/>
+<path d="M2.2531 9.1392L2.206 9.0921L2.175 9.0921" stroke-width="0.0035" fill="none"/>
+<text x="2.1708" y="9.1145" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">CAT6 Patch Cable</text>
+<rect x="1.8938" y="7.1702" width="0.8125" height="1" stroke-width="0.0069" fill="none"/>
+<rect x="2.175" y="7.8577" width="0.25" height="0.25" stroke-width="0.0035" fill="none"/>
+<text x="1.8656" y="8.116" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.8656 8.116)">8-pin Modular Jack</text>
+<rect x="1.9875" y="9.7327" width="0.625" height="0.75" stroke-width="0.0069" fill="none"/>
+<rect x="2.175" y="9.7952" width="0.25" height="0.25" stroke-width="0.0035" fill="none"/>
+<text x="2.3" y="10.587" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">IP Camera</text>
+<rect x="0.7375" y="6.4202" width="3.125" height="2.5" stroke-width="0.0035" fill="none" stroke-dasharray="0.0243 0.0174"/>
+<text x="0.6958" y="8.866" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 0.6958 8.866)">Double Gang Junction Box (By Others)</text>
+<rect x="2.2531" y="5.7952" width="0.0938" height="0.5" stroke-width="0.0035" fill="#fff"/>
+<text x="2.3213" y="6.0452" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" transform="rotate(-90 2.3213 6.0452)">C-YY-ZZ</text>
 </g></svg>

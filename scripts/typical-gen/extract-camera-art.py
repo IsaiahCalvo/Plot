@@ -12,8 +12,17 @@ dimension lines that cross the clip edge are left out.
 Convention: after `turn`, the mounting face is at the top and the body hangs
 down (+y), so a ceiling view places it as is, a wall view turns it 90 degrees.
 
-Sources (public dimension drawings, axis.com product support pages, read
-2026-10-01). Isaiah approved manufacturer art in EDC's internal shop drawings.
+Sources (public dimension drawings, read 2026-10-01): each PDF is the
+dimension drawing linked from https://www.axis.com/en-us/products/<product>/support,
+saved under the name in the table (p3265-lv.pdf and tp3202.pdf are the
+P3265-LV and TP3202 drawings named in extract-axis.py). Products: P3265-LV,
+P3265-LVE, P3245-LV, P3245-V, P3245-LVE, P3247-LVE, P3807-PVE, P3827-PVE,
+P3727-PLE, P4705-PLVE, M3045-V, M3065-V, M3075-V, M3068-P, P1445-LE,
+Q8414-LVS, F2105-RE, F1035-E, FA1105, F9111, F41, FA54, and mounts T91E61,
+T91H61, T91A64, T91B57, T91B50, TQ3101-E, TP3103-E, T94T01D, T94B02D,
+T94N01D, T94V02D, TQ3201-E, TP3201, TP3202, T94B05L, T94M02L, TM3201,
+TQ1601-E, T94B01P, T94S01P. Isaiah approved manufacturer art in EDC's
+internal shop drawings.
 """
 import json
 import sys
@@ -30,6 +39,7 @@ OUT = ROOT / "src/document/typical-gen/symbols/camera-art.ts"
 A = {
     "axisP3265LV": ("p3265-lv.pdf", (54, 286, 172, 378), 4, "flip", (0.5, 0), {}, "AXIS P3265-LV dome, front view, hung from its base"),
     "axisP3265LVE": ("dimension-drawing-axis-p3265-lve-dome-camera-en-US-358423.pdf", (42, 250, 180, 378), 4, "flip", (0.5, 0), {}, "AXIS P3265-LVE dome with weathershield, front view, hung from its base"),
+    "axisP3245LVE": ("axis-p3245-lve-network-camera-en-US-114877.pdf", (470, 202, 612, 330), 4, "flip", (0.5, 0), {}, "AXIS P3245-LVE dome with weathershield, front view, hung from its base"),
     "axisP3245LVEwall": ("axis-p3245-lve-network-camera-en-US-114877.pdf", (290, 222, 410, 334), 4, "ccw", (0.5, 0), {}, "AXIS P3245-LVE dome with weathershield, side view: wall plate on top, dome out"),
     "axisP3807PVE": ("axis-p3807-pve-network-camera-en-US-110223.pdf", (110, 198, 240, 332), 5, "flip", (0.5, 0), {}, "AXIS P3807-PVE 180 degree panoramic, front view, hung from its base"),
     "axisP3827PVE": ("dimension-drawing-axis-p3827-pve-panoramic-camera-en-US-392503.pdf", (58, 216, 185, 358), 5, "flip", (0.5, 0), {}, "AXIS P3827-PVE 180 degree panoramic, front view, hung from its base"),

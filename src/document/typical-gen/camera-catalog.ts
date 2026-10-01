@@ -33,7 +33,7 @@ export const CAMERAS: Record<string, Product> = {
   "P3265-LVE": cam("Axis", "P3265-LVE", "Fixed Camera", "axisP3265LVE", 7.23, 6.14, "dome", "PoE Class 3", true),
   "P3245-LV": cam("Axis", "P3245-LV", "Fixed Camera", "axisP3245LV", 5.86, 4.06, "dome", "PoE Class 3"),
   "P3245-V": cam("Axis", "P3245-V", "Fixed Dome Network Camera", "axisP3245V", 5.86, 4.06, "dome", "PoE Class 3"),
-  "P3245-LVE": cam("Axis", "P3245-LVE", "Fixed Camera", "axisP3245LVEwall", 5.86, 6.14, "dome", "PoE Class 3", true),
+  "P3245-LVE": cam("Axis", "P3245-LVE", "Fixed Camera", "axisP3245LVE", 7.23, 6.14, "dome", "PoE Class 3", true),
   "P3247-LVE": cam("Axis", "P3247-LVE", "Fixed Camera", "axisP3247LVE", 7.24, 6.15, "dome", "PoE Class 3", true),
   "M3045-V": cam("Axis", "M3045-V", "Fixed Dome Network Camera", "axisM3045V", 3.98, 2.2, "miniDome", "PoE Class 1"),
   "M3065-V": cam("Axis", "M3065-V", "Fixed Dome Network Camera", "axisM3065V", 3.98, 2.2, "miniDome", "PoE Class 2"),

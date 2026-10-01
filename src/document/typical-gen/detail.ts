@@ -57,13 +57,14 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   if (sec && !options.width) W = Math.max(W, pt(32) + sec.width);
   // A title wider than the column wraps (550 Madison's "Camera Type N2: ... – Pendant Wall/Column Mount" runs two lines).
   const titleLines = wrap(spec.title, TEXT.title, W - pt(16), { font: "arial", bold: true });
+  const titleDrop = (titleLines.length - 1) * pt(11.95);
   const prims: Prim[] = titleLines.map((s, k) => ({ t: "text", x: W / 2, y: pt(12.58) + k * pt(11.95), s, size: TEXT.title, anchor: "middle", bold: true, font: "arial", tag: "title" }));
   let notesY: number;
   let notesX: number;
   if (spec.context.kind === "door") {
     const elev = doorElevations(spec, spec.context, heights.aff);
     const ex = pt(20.5);
-    const ey = pt(50) - elev.ceilingY; // ceiling line 50 pt under the column top
+    const ey = pt(50) - elev.ceilingY + titleDrop; // ceiling line 50 pt under the column top (lower under a two-line title)
     prims.push(...shift(elev.prims, ex, ey));
     const keys = keyList(spec, ex + elev.viewsRight + pt(4.5), ey + elev.ceilingY + pt(21.37));
     prims.push(...keys.prims);
@@ -71,7 +72,7 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
     notesX = pt(34.02);
   } else {
     if (!sec) throw new Error("unreachable");
-    const sy = pt(52.73) - sec.slabY; // slab top 52.73 pt under the column top
+    const sy = pt(52.73) - sec.slabY + titleDrop; // slab top 52.73 pt under the column top (lower under a two-line title)
     prims.push(...shift(sec.prims, pt(32), sy));
     const keys = keyList(spec, pt(95), sy + sec.tileBottom + pt(42.72), pt(200), pt(9.84));
     prims.push(...keys.prims);
