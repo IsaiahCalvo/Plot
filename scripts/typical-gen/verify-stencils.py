@@ -77,7 +77,7 @@ def source_image(src, m, w, h):
     box = pymupdf.Rect(m["box"])
     z = PX * m["k"]
     im = Image.fromarray(render_rgb(page, box, z))
-    if not m.get("ref"):  # a photo keeps its own proportions; lifted art is fitted to its box
+    if not m.get("ref") or m.get("stretch"):  # a photo keeps its proportions unless fitted to both sizes
         im = im.resize((max(1, round(m["size"][0] * PX)), max(1, round(m["size"][1] * PX))), Image.LANCZOS)
     if m.get("flipX"):
         im = im.transpose(Image.FLIP_LEFT_RIGHT)

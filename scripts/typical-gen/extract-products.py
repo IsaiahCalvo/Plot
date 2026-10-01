@@ -22,6 +22,9 @@ Each entry's art is one of:
   labels, a "fit" {view: ["w" | "h", inches]} or a fixed "scale".
 - traced: "method": "traced", the same clips over a raster drawing or photo
   in the maker's PDF, traced by products_trace.trace_view (needs "fit").
+- fitted: "method": "fitted", shapes in inches (lines, arcs, circles, splines)
+  measured off the maker's drawing or photo (named in "ref", which
+  verify-stencils.py overlays), for art a trace would leave wobbly or gapped.
 - drawn: "method": "drawn", shapes in inches from the published dimensions
   (products_drawn), for products with no usable maker drawing.
 
@@ -39,6 +42,7 @@ from pathlib import Path
 import pymupdf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from products_clean import close_gaps, drop_inside, merge_doubles  # noqa: E402
 from products_drawn import drawn_views  # noqa: E402
 from products_geom import bbox, round_segs, shape_segs  # noqa: E402
 from products_lib import propose  # noqa: E402
@@ -54,34 +58,40 @@ SRC = Path(".")
 
 
 def build_drawn(entry):
+    """Views drawn as shapes in inches. A view is a list (first shape heavy, the rest light) or
+    {"heavy": [...], "light": [...]}: line work fitted to the maker's drawing or photo."""
     views = {}
     for name, shapes in drawn_views(entry).items():
-        segs = [shape_segs(s) for s in shapes]
-        x0, y0, x1, y1 = bbox([s for g in segs for s in g])
+        if isinstance(shapes, dict):
+            heavy = [shape_segs(x) for x in shapes.get("heavy", [])]
+            light = [shape_segs(x) for x in shapes.get("light", [])]
+        else:
+            heavy, light = [shape_segs(shapes[0])], [shape_segs(x) for x in shapes[1:]]
+        x0, y0, x1, y1 = bbox([s for g in heavy + light for s in g])
 
         def shift(g):
             return [[s[0], *((v - x0) if i % 2 == 0 else (v - y0) for i, v in enumerate(s[1:]))] for s in g]
 
-        outline = shift(segs[0])
-        detail = [s for g in segs[1:] for s in shift(g)]
-        prims = [{"t": "path", "segs": round_segs(outline), "w": 0.35}]
-        if detail:
-            prims.append({"t": "path", "segs": round_segs(detail), "w": 0.18})
+        prims = [{"t": "path", "segs": round_segs([s for g in heavy for s in shift(g)]), "w": 0.35}]
+        if light:
+            prims.append({"t": "path", "segs": round_segs([s for g in light for s in shift(g)]), "w": 0.18})
         views[name] = {"size": [round(x1 - x0, 3), round(y1 - y0, 3)], "prims": prims}
         print(f"  {entry['id']:<16} {name:<8} drawn  {views[name]['size']}")
         ref = entry.get("ref", {}).get(name)
-        if ref:  # the maker's photo or picture this outline was checked against
-            box = ink_box(pymupdf.open(SRC / entry["_maker"] / ref["file"])[ref["page"] - 1], ref["clip"])
+        if ref:  # the maker's photo or drawing this line work was fitted to and checked against
+            page = pymupdf.open(SRC / entry["_maker"] / ref["file"])[ref["page"] - 1]
+            box = ref.get("box") or ink_box(page, ref["clip"])
             size = views[name]["size"]
-            k = size[0] / (box[2] - box[0]) if ref.get("fit", "w") == "w" else size[1] / (box[3] - box[1])
+            fit = ref.get("fit", "w")
+            k = size[0] / (box[2] - box[0]) if fit in ("w", "wh") else size[1] / (box[3] - box[1])
             MANIFEST[f"{entry['_maker']}/{entry['id']}/{name}"] = {
                 "file": ref["file"], "page": ref["page"], "clip": ref["clip"], "box": box, "k": k, "size": size,
-                "flipX": ref.get("flipX", False), "ref": True}
+                "flipX": ref.get("flipX", False), "ref": True, "stretch": fit == "wh"}
     return views
 
 
 def build(entry, src):
-    if entry.get("method") == "drawn":
+    if entry.get("method") in ("drawn", "fitted"):
         return build_drawn(entry)
     doc = pymupdf.open(src / entry["file"])
     views, ks = {}, []
@@ -98,13 +108,27 @@ def build(entry, src):
         extra = entry.get("extra", {}).get(name)
         if extra:  # inner detail a photo's edges cannot give cleanly (keypad buttons), placed by measuring the photo
             v["prims"].append({"t": "path", "segs": round_segs([s for sh in extra for s in shape_segs(sh)]), "w": 0.18})
+        drop = entry.get("dropIn", {}).get(name)
+        if drop:  # logos and labels, boxed in view inches
+            v, nd2 = drop_inside(v, drop)
+            print(f"  {entry['id']:<16} {name:<8} {nd2} logo/label pieces dropped")
+        merge = entry.get("merge")
+        merge = merge.get(name) if isinstance(merge, dict) else merge
+        nm = 0
+        if merge:  # thick lines drawn as two close strokes print once
+            v, nm = merge_doubles(v, *merge) if isinstance(merge, list) else merge_doubles(v, merge)
         v, nstray = clean_view(v)
+        gap = entry.get("closeGaps")
+        gap = gap.get(name) if isinstance(gap, dict) else gap
+        if gap:  # outline pieces cut away with an extension line they shared
+            v, ng = close_gaps(v, gap)
+            print(f"  {entry['id']:<16} {name:<8} {ng} gaps closed")
         views[name] = v
         MANIFEST[f"{entry['_maker']}/{entry['id']}/{name}"] = {
             "file": entry["file"], "page": pg, "clip": clip, "box": box, "k": k, "size": v["size"],
             "flipX": entry.get("flipX", {}).get(name, False), "flipY": entry.get("flipY", {}).get(name, False)}
         nseg = sum(len(p["segs"]) for p in v["prims"])
-        print(f"  {entry['id']:<16} {name:<8} {v['size']} in, {nseg} segs, {nd} dims, {nstray} stray dropped, {how}")
+        print(f"  {entry['id']:<16} {name:<8} {v['size']} in, {nseg} segs, {nd} dims, {nstray} stray dropped, {nm} doubles merged, {how}")
     if entry.get("drawnViews"):  # a view the maker shows nowhere (e.g. a side), drawn from the published depth
         views.update(build_drawn({"id": entry["id"], "_maker": entry["_maker"], "views": entry["drawnViews"]}))
     return views

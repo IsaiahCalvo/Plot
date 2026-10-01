@@ -40,8 +40,8 @@ function card(st, cx, cy) {
     g += `<text x="${f(x + (v.size[0] * s) / 2)}" y="${f(top + maxH * s + 11)}" font-size="9" text-anchor="middle" fill="#777">${esc(name)} ${f(v.size[0])}×${f(v.size[1])}</text>`;
     x += (v.size[0] + gap) * s;
   }
-  const color = { vector: "#1a56c4", traced: "#1a8a4a", drawn: "#c46a1a" }[st.method];
-  const how = { vector: "vector, lifted", traced: "traced from maker art", drawn: "drawn from dimensions" }[st.method];
+  const color = { vector: "#1a56c4", traced: "#1a8a4a", fitted: "#6a3ab0", drawn: "#c46a1a" }[st.method];
+  const how = { vector: "vector, lifted", traced: "traced from maker art", fitted: "fitted to maker art", drawn: "drawn from dimensions" }[st.method];
   const models = st.models.map((m) => m.model).join(" / ");
   g += `<text x="${cx + 6}" y="${cy + CARD_H - 30}" font-size="11" font-weight="600">${esc(st.maker)} · ${esc(st.id.split("/")[1])}</text>`;
   g += `<text x="${cx + 6}" y="${cy + CARD_H - 18}" font-size="9" fill="#333">${esc(models.slice(0, 62))}</text>`;

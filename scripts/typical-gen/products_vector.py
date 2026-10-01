@@ -4,7 +4,7 @@ import statistics
 
 import pymupdf
 
-from products_geom import round_segs, to_segs
+from products_geom import chain, round_segs, to_segs
 from products_lib import components, is_dimension, label_scale, union, view_paths
 
 TOL = 0.01  # inches: polyline thinning tolerance at full size
@@ -15,7 +15,8 @@ TOUCH = 0.03  # inches
 
 def place(page, clip, k_hint, entry, name):
     """Returns (view, inches per point, how scaled, dims dropped, art box in shown page points)."""
-    paths = view_paths(page, clip, entry.get("itemClip", False))
+    ic = entry.get("itemClip", False)
+    paths = view_paths(page, clip, ic.get(name, False) if isinstance(ic, dict) else ic)
     # Exclude boxes drop the pieces lying wholly inside them (thin boxes over center and
     # extension lines), or with "excludeMid" every piece whose midpoint falls inside.
     mid = entry.get("excludeMid", False)
@@ -71,10 +72,10 @@ def place(page, clip, k_hint, entry, name):
     min_pt = entry.get("minPart", MIN_PART) / k
     paths = [p for c in body if max(c["rect"].width, c["rect"].height) >= min_pt for p in c["paths"]]
     maxw = max((p["width"] for p in paths), default=0) or 1
-    by_w, seen = {}, set()
+    groups, seen = {}, set()
     for p in paths:
-        w = 0.35 if p["width"] >= 0.75 * maxw else 0.18
-        by_w.setdefault(w, []).extend(to_segs(p["items"], tx, TOL, seen, min_pt * k))
+        groups.setdefault(0.35 if p["width"] >= 0.75 * maxw else 0.18, []).extend(p["items"])
+    by_w = {w: to_segs(chain(items, tx), tx, TOL, seen, min_pt * k) for w, items in groups.items()}
     prims = [{"t": "path", "segs": round_segs(s), "w": w} for w, s in sorted(by_w.items(), reverse=True) if s]
     size = [round(bb.width * k, 3), round(bb.height * ky, 3)]
     return {"size": size, "prims": prims}, k, how, len(dims), [bb.x0, bb.y0, bb.x1, bb.y1]
@@ -143,7 +144,18 @@ def subpaths(segs):
 
 
 def _pts(sp):
-    return [(s[i], s[i + 1]) for s in sp for i in range(1, len(s) - 1, 2)]
+    """A subpath's points, curves sampled (their control points lie off the line work)."""
+    out = []
+    for s in sp:
+        if s[0] == "C" and out:
+            (x0, y0), (x1, y1, x2, y2, x3, y3) = out[-1], s[1:]
+            for t in (0.25, 0.5, 0.75, 1.0):
+                u = 1 - t
+                out.append((u**3 * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t**3 * x3,
+                            u**3 * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t**3 * y3))
+        else:
+            out += [(s[i], s[i + 1]) for i in range(1, len(s) - 1, 2)]
+    return out
 
 
 def _line(sp):

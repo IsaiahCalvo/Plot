@@ -106,7 +106,7 @@ describe("product stencils", () => {
 
   it("every stencil parses: views with positive size, line work inside its box", { timeout: 60_000 }, () => {
     for (const s of PRODUCT_STENCILS) {
-      expect(["vector", "traced", "drawn"], s.id).toContain(s.method);
+      expect(["vector", "traced", "fitted", "drawn"], s.id).toContain(s.method);
       expect(s.source.url.length, s.id).toBeGreaterThan(0);
       const views = Object.entries(s.views);
       expect(views.length, s.id).toBeGreaterThan(0);
