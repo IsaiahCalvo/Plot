@@ -44,7 +44,10 @@ export function drawDevice(slot: DeviceSlot, top: number): Prim[] {
         // printed block, in the middle of its strip); the wire runs on to it.
         const blocks = !!part.terminalBlocks;
         const cy = top + (blocks ? SE.blockPinY : part.pinY !== undefined ? pt(part.pinY) : SE.pitch / 2);
-        out.push({ t: "line", x1: x, y1: top, x2: x, y2: cy - TERMINAL_R, w: WEIGHT.wire, tag: "pinStub" });
+        // An unused terminal of a full strip shows no stub (SE-011's DS160 and reader blocks).
+        if (!slot.wired || slot.wired.has(t.name)) {
+          out.push({ t: "line", x1: x, y1: top, x2: x, y2: cy - TERMINAL_R, w: WEIGHT.wire, tag: "pinStub" });
+        }
         out.push(...openTerminal(x, cy));
         out.push({
           t: "text",

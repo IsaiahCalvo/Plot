@@ -108,7 +108,8 @@ export function drawAvDevice(slot: AvSlot, top: number, nameTop?: number): Prim[
     const x = slot.pins.get(t.name)!;
     if (!isLead(t)) {
       const cy = top + SE.pitch / 2;
-      out.push({ t: "line", x1: x, y1: top, x2: x, y2: cy - TERMINAL_R, w: WEIGHT.wire, tag: "pinStub" });
+      // An unused screw of a full strip shows no stub, as Bogen and SE-011 draw it.
+      if (!slot.wired || slot.wired.has(t.name)) out.push({ t: "line", x1: x, y1: top, x2: x, y2: cy - TERMINAL_R, w: WEIGHT.wire, tag: "pinStub" });
       out.push(...openTerminal(x, cy));
     }
     out.push({ t: "text", x: x + SE.termTextDx, y: top + textTop(slot), s: avTerminalText(t), size: TEXT.body, rot: -90, anchor: "end", font: "arial", tag: "terminalName" });

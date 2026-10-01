@@ -24,6 +24,11 @@ export interface DeviceSlot {
   box: Box;
   /** Terminal name → pin x (paper inches). */
   pins: Map<string, number>;
+  /**
+   * Terminals a conductor, jumper or resistor lands on, set only when the part
+   * shows every terminal: the unused ones get no wire stub, as SE-011 draws them.
+   */
+  wired?: Set<string>;
 }
 
 export interface WiringPlan {
@@ -169,7 +174,8 @@ function placeRow(spec: TypicalSpec, parts: PartSpec[], x0: number): DeviceSlot[
       const k = part.terminals.indexOf(t);
       pins.set(t.name, fixed && fixed.pins[k] !== undefined ? x + pt(fixed.pins[k]!) : start + offs[i]!);
     });
-    const slot = { part, terminals, box: { x, y: 0, w, h: 0 }, pins };
+    const slot: DeviceSlot = { part, terminals, box: { x, y: 0, w, h: 0 }, pins };
+    if (part.showAllTerminals) slot.wired = usedTerminals(spec, part);
     x += w;
     return slot;
   });

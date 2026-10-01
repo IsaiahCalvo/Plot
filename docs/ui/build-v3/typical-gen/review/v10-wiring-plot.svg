@@ -157,7 +157,6 @@
 <rect x="8.1042" y="1.5494" width="5.816" height="3.5278" stroke-width="0.0035" fill="none" stroke-dasharray="0.0243 0.0174"/>
 <text x="8.0625" y="5.023" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 8.0625 5.023)">Equipment Rack, Far End</text>
 <rect x="0.9722" y="4.2577" width="3.059" height="0.8264" stroke-width="0.0069" fill="none"/>
-<line x1="1.1944" y1="4.2577" x2="1.1944" y2="4.2733" stroke-width="0.0035"/>
 <path d="M1.2257 4.3046C1.2257 4.2873 1.2117 4.2733 1.1944 4.2733C1.1772 4.2733 1.1632 4.2873 1.1632 4.3046C1.1632 4.3218 1.1772 4.3358 1.1944 4.3358C1.2117 4.3358 1.2257 4.3218 1.2257 4.3046" stroke-width="0.0033" fill="#ffffff"/>
 <text x="1.2156" y="4.3374" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.2156 4.3374)">N.C.</text>
 <line x1="1.2882" y1="4.2577" x2="1.2882" y2="4.2733" stroke-width="0.0035"/>
@@ -166,10 +165,8 @@
 <line x1="1.3819" y1="4.2577" x2="1.3819" y2="4.2733" stroke-width="0.0035"/>
 <path d="M1.4132 4.3046C1.4132 4.2873 1.3992 4.2733 1.3819 4.2733C1.3647 4.2733 1.3507 4.2873 1.3507 4.3046C1.3507 4.3218 1.3647 4.3358 1.3819 4.3358C1.3992 4.3358 1.4132 4.3218 1.4132 4.3046" stroke-width="0.0033" fill="#ffffff"/>
 <text x="1.4031" y="4.3374" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.4031 4.3374)">N.O.</text>
-<line x1="1.4757" y1="4.2577" x2="1.4757" y2="4.2733" stroke-width="0.0035"/>
 <path d="M1.5069 4.3046C1.5069 4.2873 1.4929 4.2733 1.4757 4.2733C1.4585 4.2733 1.4444 4.2873 1.4444 4.3046C1.4444 4.3218 1.4585 4.3358 1.4757 4.3358C1.4929 4.3358 1.5069 4.3218 1.5069 4.3046" stroke-width="0.0033" fill="#ffffff"/>
 <text x="1.4968" y="4.3374" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.4968 4.3374)">GND STRT</text>
-<line x1="1.8507" y1="4.2577" x2="1.8507" y2="4.2733" stroke-width="0.0035"/>
 <path d="M1.8819 4.3046C1.8819 4.2873 1.8679 4.2733 1.8507 4.2733C1.8335 4.2733 1.8194 4.2873 1.8194 4.3046C1.8194 4.3218 1.8335 4.3358 1.8507 4.3358C1.8679 4.3358 1.8819 4.3218 1.8819 4.3046" stroke-width="0.0033" fill="#ffffff"/>
 <text x="1.8718" y="4.3374" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.8718 4.3374)">NTR</text>
 <line x1="1.9444" y1="4.2577" x2="1.9444" y2="4.2733" stroke-width="0.0035"/>
@@ -187,10 +184,8 @@
 <line x1="3.2049" y1="4.2577" x2="3.2049" y2="4.2733" stroke-width="0.0035"/>
 <path d="M3.2361 4.3046C3.2361 4.2873 3.2221 4.2733 3.2049 4.2733C3.1876 4.2733 3.1736 4.2873 3.1736 4.3046C3.1736 4.3218 3.1876 4.3358 3.2049 4.3358C3.2221 4.3358 3.2361 4.3218 3.2361 4.3046" stroke-width="0.0033" fill="#ffffff"/>
 <text x="3.226" y="4.3374" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 3.226 4.3374)">R</text>
-<line x1="3.2986" y1="4.2577" x2="3.2986" y2="4.2733" stroke-width="0.0035"/>
 <path d="M3.3299 4.3046C3.3299 4.2873 3.3158 4.2733 3.2986 4.2733C3.2814 4.2733 3.2674 4.2873 3.2674 4.3046C3.2674 4.3218 3.2814 4.3358 3.2986 4.3358C3.3158 4.3358 3.3299 4.3218 3.3299 4.3046" stroke-width="0.0033" fill="#ffffff"/>
 <text x="3.3197" y="4.3374" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 3.3197 4.3374)">+</text>
-<line x1="3.3924" y1="4.2577" x2="3.3924" y2="4.2733" stroke-width="0.0035"/>
 <path d="M3.4236 4.3046C3.4236 4.2873 3.4096 4.2733 3.3924 4.2733C3.3751 4.2733 3.3611 4.2873 3.3611 4.3046C3.3611 4.3218 3.3751 4.3358 3.3924 4.3358C3.4096 4.3358 3.4236 4.3218 3.4236 4.3046" stroke-width="0.0033" fill="#ffffff"/>
 <text x="3.4135" y="4.3374" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 3.4135 4.3374)">−</text>
 <text x="1.3351" y="5.0007" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">AUX CONTACT</text>

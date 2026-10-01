@@ -176,22 +176,16 @@
 <line x1="0.5386" y1="9.1944" x2="0.5386" y2="9.2101" stroke-width="0.0035"/>
 <path d="M0.5699 9.2413C0.5699 9.2241 0.5558 9.2101 0.5386 9.2101C0.5214 9.2101 0.5074 9.2241 0.5074 9.2413C0.5074 9.2585 0.5214 9.2726 0.5386 9.2726C0.5558 9.2726 0.5699 9.2585 0.5699 9.2413" stroke-width="0.0033" fill="#ffffff"/>
 <text x="0.5597" y="9.2742" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 0.5597 9.2742)">RS:485: B: 11</text>
-<line x1="0.6324" y1="9.1944" x2="0.6324" y2="9.2101" stroke-width="0.0035"/>
 <path d="M0.6636 9.2413C0.6636 9.2241 0.6496 9.2101 0.6324 9.2101C0.6151 9.2101 0.6011 9.2241 0.6011 9.2413C0.6011 9.2585 0.6151 9.2726 0.6324 9.2726C0.6496 9.2726 0.6636 9.2585 0.6636 9.2413" stroke-width="0.0033" fill="#ffffff"/>
 <text x="0.6535" y="9.2742" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 0.6535 9.2742)">Exit Button: 10</text>
-<line x1="0.7261" y1="9.1944" x2="0.7261" y2="9.2101" stroke-width="0.0035"/>
 <path d="M0.7574 9.2413C0.7574 9.2241 0.7433 9.2101 0.7261 9.2101C0.7089 9.2101 0.6949 9.2241 0.6949 9.2413C0.6949 9.2585 0.7089 9.2726 0.7261 9.2726C0.7433 9.2726 0.7574 9.2585 0.7574 9.2413" stroke-width="0.0033" fill="#ffffff"/>
 <text x="0.7472" y="9.2742" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 0.7472 9.2742)">Exit Button (GND): 9</text>
-<line x1="0.8199" y1="9.1944" x2="0.8199" y2="9.2101" stroke-width="0.0035"/>
 <path d="M0.8511 9.2413C0.8511 9.2241 0.8371 9.2101 0.8199 9.2101C0.8026 9.2101 0.7886 9.2241 0.7886 9.2413C0.7886 9.2585 0.8026 9.2726 0.8199 9.2726C0.8371 9.2726 0.8511 9.2585 0.8511 9.2413" stroke-width="0.0033" fill="#ffffff"/>
 <text x="0.841" y="9.2742" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 0.841 9.2742)">Door Switch: 8</text>
-<line x1="0.9136" y1="9.1944" x2="0.9136" y2="9.2101" stroke-width="0.0035"/>
 <path d="M0.9449 9.2413C0.9449 9.2241 0.9308 9.2101 0.9136 9.2101C0.8964 9.2101 0.8824 9.2241 0.8824 9.2413C0.8824 9.2585 0.8964 9.2726 0.9136 9.2726C0.9308 9.2726 0.9449 9.2585 0.9449 9.2413" stroke-width="0.0033" fill="#ffffff"/>
 <text x="0.9347" y="9.2742" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 0.9347 9.2742)">Door Switch (GND): 7</text>
-<line x1="1.0074" y1="9.1944" x2="1.0074" y2="9.2101" stroke-width="0.0035"/>
 <path d="M1.0386 9.2413C1.0386 9.2241 1.0246 9.2101 1.0074 9.2101C0.9901 9.2101 0.9761 9.2241 0.9761 9.2413C0.9761 9.2585 0.9901 9.2726 1.0074 9.2726C1.0246 9.2726 1.0386 9.2585 1.0386 9.2413" stroke-width="0.0033" fill="#ffffff"/>
 <text x="1.0285" y="9.2742" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.0285 9.2742)">Relay 1: 6</text>
-<line x1="1.1011" y1="9.1944" x2="1.1011" y2="9.2101" stroke-width="0.0035"/>
 <path d="M1.1324 9.2413C1.1324 9.2241 1.1183 9.2101 1.1011 9.2101C1.0839 9.2101 1.0699 9.2241 1.0699 9.2413C1.0699 9.2585 1.0839 9.2726 1.1011 9.2726C1.1183 9.2726 1.1324 9.2585 1.1324 9.2413" stroke-width="0.0033" fill="#ffffff"/>
 <text x="1.1222" y="9.2742" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.1222 9.2742)">Relay 1: 5</text>
 <line x1="1.1949" y1="9.1944" x2="1.1949" y2="9.2101" stroke-width="0.0035"/>
@@ -208,19 +202,14 @@
 <line x1="1.6414" y1="9.1944" x2="1.6414" y2="9.2569" stroke-width="0.0035"/>
 <path d="M1.6726 9.2882C1.6726 9.271 1.6586 9.2569 1.6414 9.2569C1.6242 9.2569 1.6101 9.271 1.6101 9.2882C1.6101 9.3054 1.6242 9.3194 1.6414 9.3194C1.6586 9.3194 1.6726 9.3054 1.6726 9.2882" stroke-width="0.0033" fill="#ffffff"/>
 <text x="1.6625" y="9.3483" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.6625 9.3483)">12-30VAC/VDC (+)</text>
-<line x1="1.7351" y1="9.1944" x2="1.7351" y2="9.2569" stroke-width="0.0035"/>
 <path d="M1.7664 9.2882C1.7664 9.271 1.7524 9.2569 1.7351 9.2569C1.7179 9.2569 1.7039 9.271 1.7039 9.2882C1.7039 9.3054 1.7179 9.3194 1.7351 9.3194C1.7524 9.3194 1.7664 9.3054 1.7664 9.2882" stroke-width="0.0033" fill="#ffffff"/>
 <text x="1.7563" y="9.3483" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.7563 9.3483)">R Terminal</text>
-<line x1="1.8289" y1="9.1944" x2="1.8289" y2="9.2569" stroke-width="0.0035"/>
 <path d="M1.8601 9.2882C1.8601 9.271 1.8461 9.2569 1.8289 9.2569C1.8117 9.2569 1.7976 9.271 1.7976 9.2882C1.7976 9.3054 1.8117 9.3194 1.8289 9.3194C1.8461 9.3194 1.8601 9.3054 1.8601 9.2882" stroke-width="0.0033" fill="#ffffff"/>
 <text x="1.85" y="9.3483" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.85 9.3483)">D Terminal</text>
-<line x1="1.9226" y1="9.1944" x2="1.9226" y2="9.2569" stroke-width="0.0035"/>
 <path d="M1.9539 9.2882C1.9539 9.271 1.9399 9.2569 1.9226 9.2569C1.9054 9.2569 1.8914 9.271 1.8914 9.2882C1.8914 9.3054 1.9054 9.3194 1.9226 9.3194C1.9399 9.3194 1.9539 9.3054 1.9539 9.2882" stroke-width="0.0033" fill="#ffffff"/>
 <text x="1.9438" y="9.3483" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.9438 9.3483)">Tamper Contact (T)</text>
-<line x1="2.0164" y1="9.1944" x2="2.0164" y2="9.2569" stroke-width="0.0035"/>
 <path d="M2.0476 9.2882C2.0476 9.271 2.0336 9.2569 2.0164 9.2569C1.9992 9.2569 1.9851 9.271 1.9851 9.2882C1.9851 9.3054 1.9992 9.3194 2.0164 9.3194C2.0336 9.3194 2.0476 9.3054 2.0476 9.2882" stroke-width="0.0033" fill="#ffffff"/>
 <text x="2.0375" y="9.3483" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 2.0375 9.3483)">Tamper Contact (T)</text>
-<line x1="2.2039" y1="9.1944" x2="2.2039" y2="9.2569" stroke-width="0.0035"/>
 <path d="M2.2351 9.2882C2.2351 9.271 2.2211 9.2569 2.2039 9.2569C2.1867 9.2569 2.1726 9.271 2.1726 9.2882C2.1726 9.3054 2.1867 9.3194 2.2039 9.3194C2.2211 9.3194 2.2351 9.3054 2.2351 9.2882" stroke-width="0.0033" fill="#ffffff"/>
 <text x="2.225" y="9.3483" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 2.225 9.3483)">Normal Closed (NC)</text>
 <line x1="2.2976" y1="9.1944" x2="2.2976" y2="9.2569" stroke-width="0.0035"/>
@@ -229,13 +218,10 @@
 <line x1="2.3914" y1="9.1944" x2="2.3914" y2="9.2569" stroke-width="0.0035"/>
 <path d="M2.4226 9.2882C2.4226 9.271 2.4086 9.2569 2.3914 9.2569C2.3742 9.2569 2.3601 9.271 2.3601 9.2882C2.3601 9.3054 2.3742 9.3194 2.3914 9.3194C2.4086 9.3194 2.4226 9.3054 2.4226 9.2882" stroke-width="0.0033" fill="#ffffff"/>
 <text x="2.4125" y="9.3483" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 2.4125 9.3483)">Normal Open (NO)</text>
-<line x1="2.4851" y1="9.1944" x2="2.4851" y2="9.2569" stroke-width="0.0035"/>
 <path d="M2.5164 9.2882C2.5164 9.271 2.5024 9.2569 2.4851 9.2569C2.4679 9.2569 2.4539 9.271 2.4539 9.2882C2.4539 9.3054 2.4679 9.3194 2.4851 9.3194C2.5024 9.3194 2.5164 9.3054 2.5164 9.2882" stroke-width="0.0033" fill="#ffffff"/>
 <text x="2.5063" y="9.3483" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 2.5063 9.3483)">Normal Closed (NC)</text>
-<line x1="2.5789" y1="9.1944" x2="2.5789" y2="9.2569" stroke-width="0.0035"/>
 <path d="M2.6101 9.2882C2.6101 9.271 2.5961 9.2569 2.5789 9.2569C2.5617 9.2569 2.5476 9.271 2.5476 9.2882C2.5476 9.3054 2.5617 9.3194 2.5789 9.3194C2.5961 9.3194 2.6101 9.3054 2.6101 9.2882" stroke-width="0.0033" fill="#ffffff"/>
 <text x="2.6" y="9.3483" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 2.6 9.3483)">COMMON (C)</text>
-<line x1="2.6726" y1="9.1944" x2="2.6726" y2="9.2569" stroke-width="0.0035"/>
 <path d="M2.7039 9.2882C2.7039 9.271 2.6899 9.2569 2.6726 9.2569C2.6554 9.2569 2.6414 9.271 2.6414 9.2882C2.6414 9.3054 2.6554 9.3194 2.6726 9.3194C2.6899 9.3194 2.7039 9.3054 2.7039 9.2882" stroke-width="0.0033" fill="#ffffff"/>
 <text x="2.6938" y="9.3483" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 2.6938 9.3483)">Normal Open (NO)</text>
 <rect x="1.5008" y="9.2414" width="0.5625" height="0.0938" stroke-width="0.0035" fill="none"/>

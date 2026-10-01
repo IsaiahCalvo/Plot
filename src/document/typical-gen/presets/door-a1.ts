@@ -83,7 +83,8 @@ export const L1_WIEGAND: CableSpec = {
 export function withWiegandReader(spec: TypicalSpec): TypicalSpec {
   return {
     ...spec,
-    parts: spec.parts.map((p) => (p.id === "CR" ? CARD_READER_WIEGAND : p)),
+    // Only the device swaps: the reader keeps the reproduction's place on the wall.
+    parts: spec.parts.map((p) => (p.id === "CR" ? { ...CARD_READER_WIEGAND, elevation: p.elevation } : p)),
     cables: spec.cables.map((c) => (c.id === "L1" ? L1_WIEGAND : c)),
   };
 }
@@ -163,7 +164,9 @@ export const DOOR_A1: TypicalSpec = {
   parts: [
     // SE-011 page 81: the contact's bubble is centred 9 in in from the latch jamb, 0.3 in under the head.
     { ...DOOR_CONTACT, mount: { heightIn: -0.3, ref: "frameTop" }, elevation: { fromLatchIn: 9 } },
-    CARD_READER_SE011,
+    // SE-011 page 81: the reader's bubble is centred 105.75 pt across, 12 in out from the latch edge
+    // (the frame plus 9 in of wall), not the default 7.875 in of wall.
+    { ...CARD_READER_SE011, elevation: { fromLatchIn: -12 } },
     {
       id: "LK",
       kind: "lock",
@@ -278,5 +281,5 @@ export const DOOR_A1_OSDP: TypicalSpec = {
   title: "Door Type A1-OSDP Layout and Wiring",
   titleAt: undefined,
   layout: undefined,
-  parts: DOOR_A1.parts.map((p) => (p.id === "CR" ? CARD_READER_OSDP : p)),
+  parts: DOOR_A1.parts.map((p) => (p.id === "CR" ? { ...CARD_READER_OSDP, elevation: p.elevation } : p)),
 };

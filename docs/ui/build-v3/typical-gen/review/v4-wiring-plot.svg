@@ -53,7 +53,6 @@
 <rect x="2.7882" y="1.4171" width="1.1736" height="0.9722" stroke-width="0.0035" fill="none" stroke-dasharray="0.0243 0.0174"/>
 <text x="2.7465" y="2.3352" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.7465 2.3352)">Signal Box</text>
 <rect x="0.9722" y="3.4171" width="1.0556" height="0.8264" stroke-width="0.0069" fill="none"/>
-<line x1="1.3594" y1="3.4171" x2="1.3594" y2="3.4327" stroke-width="0.0035"/>
 <path d="M1.3906 3.464C1.3906 3.4468 1.3766 3.4327 1.3594 3.4327C1.3422 3.4327 1.3281 3.4468 1.3281 3.464C1.3281 3.4812 1.3422 3.4952 1.3594 3.4952C1.3766 3.4952 1.3906 3.4812 1.3906 3.464" stroke-width="0.0033" fill="#ffffff"/>
 <text x="1.3805" y="3.4968" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.3805 3.4968)">N.C.</text>
 <line x1="1.4531" y1="3.4171" x2="1.4531" y2="3.4327" stroke-width="0.0035"/>
@@ -62,7 +61,6 @@
 <line x1="1.5469" y1="3.4171" x2="1.5469" y2="3.4327" stroke-width="0.0035"/>
 <path d="M1.5781 3.464C1.5781 3.4468 1.5641 3.4327 1.5469 3.4327C1.5297 3.4327 1.5156 3.4468 1.5156 3.464C1.5156 3.4812 1.5297 3.4952 1.5469 3.4952C1.5641 3.4952 1.5781 3.4812 1.5781 3.464" stroke-width="0.0033" fill="#ffffff"/>
 <text x="1.568" y="3.4968" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.568 3.4968)">N.O.</text>
-<line x1="1.6406" y1="3.4171" x2="1.6406" y2="3.4327" stroke-width="0.0035"/>
 <path d="M1.6719 3.464C1.6719 3.4468 1.6578 3.4327 1.6406 3.4327C1.6234 3.4327 1.6094 3.4468 1.6094 3.464C1.6094 3.4812 1.6234 3.4952 1.6406 3.4952C1.6578 3.4952 1.6719 3.4812 1.6719 3.464" stroke-width="0.0033" fill="#ffffff"/>
 <text x="1.6617" y="3.4968" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.6617 3.4968)">GND STRT</text>
 <text x="1.5" y="4.1602" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">AUX CONTACT</text>

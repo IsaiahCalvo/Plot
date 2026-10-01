@@ -107,6 +107,7 @@ export function planAvWiring(spec: TypicalSpec, left: number): AvPlan {
     const start = coil ? x + pt(10) : x + (w - span) / 2 + (first ? (wid(first) - SE.pitch) / 2 : 0);
     terminals.forEach((t, k) => (isJack(t) ? jacks : pins).set(t.name, start + offs[k]!));
     const slot: AvSlot = { part, terminals, box: { x, y: 0, w, h: SE.deviceH }, pins, jacks };
+    if (part.showAllTerminals) slot.wired = usedBy(spec, part.id);
     x += w;
     return slot;
   });

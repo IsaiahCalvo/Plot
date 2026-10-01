@@ -347,7 +347,6 @@
 <rect x="7.4405" y="8.8846" width="5.816" height="3.5278" stroke-width="0.0035" fill="none" stroke-dasharray="0.0243 0.0174"/>
 <text x="7.3989" y="12.3582" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 7.3989 12.3582)">Equipment Rack, Far End</text>
 <rect x="0.3086" y="11.593" width="3.059" height="0.8264" stroke-width="0.0069" fill="none"/>
-<line x1="0.5308" y1="11.593" x2="0.5308" y2="11.6086" stroke-width="0.0035"/>
 <path d="M0.562 11.6398C0.562 11.6226 0.548 11.6086 0.5308 11.6086C0.5136 11.6086 0.4995 11.6226 0.4995 11.6398C0.4995 11.6571 0.5136 11.6711 0.5308 11.6711C0.548 11.6711 0.562 11.6571 0.562 11.6398" stroke-width="0.0033" fill="#ffffff"/>
 <text x="0.5519" y="11.6727" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 0.5519 11.6727)">N.C.</text>
 <line x1="0.6245" y1="11.593" x2="0.6245" y2="11.6086" stroke-width="0.0035"/>
@@ -356,10 +355,8 @@
 <line x1="0.7183" y1="11.593" x2="0.7183" y2="11.6086" stroke-width="0.0035"/>
 <path d="M0.7495 11.6398C0.7495 11.6226 0.7355 11.6086 0.7183 11.6086C0.7011 11.6086 0.687 11.6226 0.687 11.6398C0.687 11.6571 0.7011 11.6711 0.7183 11.6711C0.7355 11.6711 0.7495 11.6571 0.7495 11.6398" stroke-width="0.0033" fill="#ffffff"/>
 <text x="0.7394" y="11.6727" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 0.7394 11.6727)">N.O.</text>
-<line x1="0.812" y1="11.593" x2="0.812" y2="11.6086" stroke-width="0.0035"/>
 <path d="M0.8433 11.6398C0.8433 11.6226 0.8293 11.6086 0.812 11.6086C0.7948 11.6086 0.7808 11.6226 0.7808 11.6398C0.7808 11.6571 0.7948 11.6711 0.812 11.6711C0.8293 11.6711 0.8433 11.6571 0.8433 11.6398" stroke-width="0.0033" fill="#ffffff"/>
 <text x="0.8332" y="11.6727" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 0.8332 11.6727)">GND STRT</text>
-<line x1="1.187" y1="11.593" x2="1.187" y2="11.6086" stroke-width="0.0035"/>
 <path d="M1.2183 11.6398C1.2183 11.6226 1.2043 11.6086 1.187 11.6086C1.1698 11.6086 1.1558 11.6226 1.1558 11.6398C1.1558 11.6571 1.1698 11.6711 1.187 11.6711C1.2043 11.6711 1.2183 11.6571 1.2183 11.6398" stroke-width="0.0033" fill="#ffffff"/>
 <text x="1.2082" y="11.6727" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.2082 11.6727)">NTR</text>
 <line x1="1.2808" y1="11.593" x2="1.2808" y2="11.6086" stroke-width="0.0035"/>
@@ -377,10 +374,8 @@
 <line x1="2.5412" y1="11.593" x2="2.5412" y2="11.6086" stroke-width="0.0035"/>
 <path d="M2.5725 11.6398C2.5725 11.6226 2.5584 11.6086 2.5412 11.6086C2.524 11.6086 2.51 11.6226 2.51 11.6398C2.51 11.6571 2.524 11.6711 2.5412 11.6711C2.5584 11.6711 2.5725 11.6571 2.5725 11.6398" stroke-width="0.0033" fill="#ffffff"/>
 <text x="2.5623" y="11.6727" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 2.5623 11.6727)">R</text>
-<line x1="2.635" y1="11.593" x2="2.635" y2="11.6086" stroke-width="0.0035"/>
 <path d="M2.6662 11.6398C2.6662 11.6226 2.6522 11.6086 2.635 11.6086C2.6177 11.6086 2.6037 11.6226 2.6037 11.6398C2.6037 11.6571 2.6177 11.6711 2.635 11.6711C2.6522 11.6711 2.6662 11.6571 2.6662 11.6398" stroke-width="0.0033" fill="#ffffff"/>
 <text x="2.6561" y="11.6727" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 2.6561 11.6727)">+</text>
-<line x1="2.7287" y1="11.593" x2="2.7287" y2="11.6086" stroke-width="0.0035"/>
 <path d="M2.76 11.6398C2.76 11.6226 2.7459 11.6086 2.7287 11.6086C2.7115 11.6086 2.6975 11.6226 2.6975 11.6398C2.6975 11.6571 2.7115 11.6711 2.7287 11.6711C2.7459 11.6711 2.76 11.6571 2.76 11.6398" stroke-width="0.0033" fill="#ffffff"/>
 <text x="2.7498" y="11.6727" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 2.7498 11.6727)">−</text>
 <text x="0.6714" y="12.336" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">AUX CONTACT</text>
