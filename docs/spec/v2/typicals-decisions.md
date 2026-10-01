@@ -38,3 +38,10 @@ Agreed with Isaiah on 2026-09-30, from `docs/reference/schneider/study/typicals.
 - AV typicals next: Bogen ceiling and wall speakers, horns, sirens, strobes, paging amplifiers (25/70 V taps).
 - Not a phone feature: typicals are built at a desk with a mouse; phone layouts get no further work here.
 - Spelling: American English everywhere in the UI ("color", not "colour").
+
+## Fidelity rule (2026-10-01)
+
+A Plot typical is one-to-one with Schneider's. The only allowed differences: the device itself (Verkada, i-PRO, Hanwha, Axis... in place of Schneider's), crisp vector art in place of his raster crops, and text formatting Isaiah approves (e.g. line breaks). Everything else — layout, wall and ceiling construction, how the ceiling dies into the wall, wiring, junction boxes, splices, callouts, notes — matches Schneider. No "justified" differences without Isaiah's sign-off.
+- Every wire goes through the junction box as Schneider draws it, so terminations can be tested there.
+- A DPDT push button: one pole breaks lock power, the other sends a REX.
+- Every typical is checked by an independent auditor (a model that did not build it), region by region, until it finds no unapproved difference.
