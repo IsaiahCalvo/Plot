@@ -31,7 +31,7 @@ export function screenPxToUserUnits(zoom: number, screenPx: number): number {
 
 // --- click versus drag, spec 4.3 ---------------------------------------------
 
-/** A marquee or lasso does not start until the pointer has travelled this far. */
+/** A marquee or lasso does not start until the pointer has traveled this far. */
 export const MARQUEE_DRAG_PX = 5;
 
 /** Below this, a pointerup on a Shape was a click, not a drag. */
@@ -46,16 +46,16 @@ export const LINE_GATE_PX = 3;
 /** Gate for rectangle and ellipse: more than 2 screen px on either axis. */
 export const BOX_GATE_PX = 2;
 
-export function travelledPx(zoom: number, from: Point, to: Point): number {
+export function traveledPx(zoom: number, from: Point, to: Point): number {
   return distance(from, to) / inchesPerScreenPx(zoom);
 }
 
 /** True once the pointer has moved far enough to be a drag rather than a click. */
 export function movedFarEnough(zoom: number, from: Point, to: Point, screenPx = CLICK_VS_DRAG_PX): boolean {
-  return travelledPx(zoom, from, to) > screenPx;
+  return traveledPx(zoom, from, to) > screenPx;
 }
 
-export type DragOutTool = "line" | "arrow" | "wall" | "rectangle" | "view" | "circle" | "cloud" | "text";
+export type DragOutTool = "line" | "divider" | "arrow" | "wall" | "rectangle" | "view" | "circle" | "cloud" | "text";
 
 /**
  * Spec 4.4.6 -- below the gate nothing happens: no Shape, no selection change,
@@ -84,18 +84,18 @@ export function softSnapAngleDeg(deg: number, stepDeg = SHIFT_STEP_DEG, threshol
   return deg;
 }
 
-/** The angle of a rotate drag, in degrees, measured from the box centre. */
-export function rotationDeg(centre: Point, pointer: Point): number {
-  return radToDeg(Math.atan2(pointer.yIn - centre.yIn, pointer.xIn - centre.xIn));
+/** The angle of a rotate drag, in degrees, measured from the box center. */
+export function rotationDeg(center: Point, pointer: Point): number {
+  return radToDeg(Math.atan2(pointer.yIn - center.yIn, pointer.xIn - center.xIn));
 }
 
-export function rotatePoint(point: Point, centre: Point, deg: number): Point {
+export function rotatePoint(point: Point, center: Point, deg: number): Point {
   const rad = degToRad(deg);
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
-  const dx = point.xIn - centre.xIn;
-  const dy = point.yIn - centre.yIn;
-  return { xIn: centre.xIn + dx * cos - dy * sin, yIn: centre.yIn + dx * sin + dy * cos };
+  const dx = point.xIn - center.xIn;
+  const dy = point.yIn - center.yIn;
+  return { xIn: center.xIn + dx * cos - dy * sin, yIn: center.yIn + dx * sin + dy * cos };
 }
 
 // --- arrowheads, spec 4.6 ----------------------------------------------------
@@ -115,7 +115,7 @@ export function headSizeIn(input: { weightIn: number; zoom: number; lengthIn: nu
 }
 
 /**
- * The head is centred on the endpoint -- tip 2/3 beyond it, base 1/3 behind --
+ * The head is centered on the endpoint -- tip 2/3 beyond it, base 1/3 behind --
  * rather than tipped at it, so its visual mass lands on the point. Spec 4.6.
  */
 export function solidHeadPoints(input: { at: Point; angleRad: number; sizeIn: number }): [Point, Point, Point] {

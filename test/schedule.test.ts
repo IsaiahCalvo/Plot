@@ -18,6 +18,7 @@ import {
   unplacedDevices,
 } from "../src/document/index.ts";
 import { writeXlsxSheet } from "../src/document/xlsx.ts";
+import { applyScheduleExcelOn } from "../src/document/schedule.ts";
 
 const temps: string[] = [];
 
@@ -78,14 +79,14 @@ describe("Camera and Door Schedules", () => {
     expect(devicesOnSchedule(document, "camera")).toHaveLength(2);
 
     document = applyAction({ document, action: { type: "openSchedule", kind: "door" } });
-    expect(scheduleRowsOf(document, "door").map((row) => row.tag)).toEqual(["CR-2-01", "D-2-01"]);
-    expect(scheduleRowsOf(document, "door").map((row) => row.type)).toEqual(["CR", "D"]);
+    expect(scheduleRowsOf(document, "door").map((row) => row.tag)).toEqual(["D-2-01", "CR-2-01"]);
+    expect(scheduleRowsOf(document, "door").map((row) => row.type)).toEqual(["D", "CR"]);
     expect(scheduleRowsOf(document, "camera").some((row) => row.tag.startsWith("D-"))).toBe(false);
   });
 });
 
 describe("Excel both ways", () => {
-  it("round-trips .xlsx and TSV by tag without moving a Device on the plan", () => {
+  it("round-trips .xlsx and TSV by tag without moving a Device on the plan", async () => {
     const folder = tempDir();
     let document = drop(withSheet(), "block-c", 5, 4);
     const placed = document.devices[0];
@@ -101,17 +102,17 @@ describe("Excel both ways", () => {
     expect(parseScheduleTsv(tsv)[0]).toMatchObject({
       tag: "C-2-01",
       type: "C",
-      sheet: "B1",
+      sheet: "B01",
       description: "Lobby",
     });
-    expect(parseScheduleXlsx(xlsx)[0]).toMatchObject({
+    expect((await parseScheduleXlsx(xlsx))[0]).toMatchObject({
       tag: "C-2-01",
       type: "C",
-      sheet: "B1",
+      sheet: "B01",
       description: "Lobby",
     });
 
-    const edited = parseScheduleXlsx(xlsx).map((row) =>
+    const edited = (await parseScheduleXlsx(xlsx)).map((row) =>
       row.tag === "C-2-01" ? { ...row, description: "Vestibule", sheet: "B9" } : row,
     );
     const applied = applyAction({
@@ -279,33 +280,38 @@ describe("save and edge cases", () => {
     expect(scheduleRowsOf(opened, "camera")).toHaveLength(2);
   });
 
-  it("rejects an empty Tag headerless paste, duplicate tags, and a door on Camera Schedule", () => {
-    const document = drop(withSheet(), "block-c");
+  it("keeps the first of two rows with one tag and lists a door row on the Camera Schedule, applying the rest", () => {
+    let document = drop(withSheet(), "block-c");
+    document = drop(document, "block-d", 8, 3);
     expect(parseScheduleTsv("")).toEqual([]);
     expect(() => parseScheduleTsv("Name\tNote\nC-2-01\tHi")).toThrow(/Tag column/);
-    expect(() =>
-      applyAction({
-        document,
-        action: {
-          type: "applyScheduleExcel",
-          kind: "camera",
-          rows: [
-            { tag: "C-2-01", type: "C", sheet: "B1", description: "" },
-            { tag: "C-2-01", type: "C", sheet: "B1", description: "dup" },
-          ],
-        },
-      }),
-    ).toThrow(/appears twice/);
-    expect(() =>
-      applyAction({
-        document,
-        action: {
-          type: "applyScheduleExcel",
-          kind: "camera",
-          rows: [{ tag: "D-2-01", type: "D", sheet: "B1", description: "Door" }],
-        },
-      }),
-    ).toThrow(/not a camera/);
+    const rows = [
+      { tag: "C-2-01", type: "C", sheet: "B1", description: "First", model: "P3265-LVE", mountHeight: "10'-0\"" },
+      { tag: "C-2-01", type: "C", sheet: "B1", description: "dup" },
+      { tag: "D-2-01", type: "D", sheet: "B1", description: "Door" },
+      { tag: "C-2-09", type: "Nope", sheet: "", description: "" },
+    ];
+    const result = applyScheduleExcelOn({ document, kind: "camera", rows });
+    expect(result.report.skipped.map((row) => [row.tag, row.reason])).toEqual([
+      ["C-2-01", "duplicate"],
+      ["D-2-01", "wrong-kind"],
+      ["C-2-09", "unknown-block"],
+    ]);
+    const applied = applyAction({ document, action: { type: "applyScheduleExcel", kind: "camera", rows } });
+    const camera = applied.devices.find((device) => device.name === "C-2-01")!;
+    expect(camera.description).toBe("First");
+    expect(camera.fields).toEqual({ model: "P3265-LVE", mountHeight: "10'-0\"" });
+    expect(applied.devices.find((device) => device.name === "D-2-01")?.description).toBe("");
+  });
+
+  it("round-trips the Camera and Door columns Isaiah's Excel keeps (workflow audit 13)", async () => {
+    let document = drop(withSheet(), "block-c");
+    const id = document.devices[0]!.id;
+    document = applyAction({ document, action: { type: "editScheduleField", deviceId: id, field: "location", value: "Lobby 101" } });
+    document = applyAction({ document, action: { type: "editScheduleField", deviceId: id, field: "model", value: "M3086" } });
+    const rows = await parseScheduleXlsx(serializeScheduleXlsx(document, "camera"));
+    expect(rows[0]).toMatchObject({ tag: "C-2-01", location: "Lobby 101", model: "M3086", mountHeight: "" });
+    expect(serializeScheduleTsv(document, "door").split("\n")[0]).toBe("Tag\tType\tSheet\tDoor\tHardware\tLocation\tDescription");
   });
 
   it("creates an Unplaced Device from an unknown camera tag and ignores blank cells on Type", () => {
@@ -342,8 +348,8 @@ describe("save and edge cases", () => {
     expect(document.devices[0]?.placement).toEqual(before);
   });
 
-  it("reads an empty worksheet as no rows", () => {
+  it("reads an empty worksheet as no rows", async () => {
     const bytes = writeXlsxSheet({ sheetName: "Camera Schedule", rows: [["Tag", "Type", "Sheet", "Description"]] });
-    expect(parseScheduleXlsx(bytes)).toEqual([]);
+    expect(await parseScheduleXlsx(bytes)).toEqual([]);
   });
 });

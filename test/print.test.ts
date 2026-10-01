@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber } from "pdf-lib";
 import {
   applyAction,
   ARCH_D_HEIGHT_IN,
@@ -20,6 +21,32 @@ import {
   savePlot,
   sheetsForIssue,
 } from "../src/document/index.ts";
+import { patchingLayoutFor } from "../src/document/patching.ts";
+import { viewportBoxInches } from "../src/document/sheet.ts";
+
+/** Each image's `/Decode` array on one page, read by parsing the file (pdf-lib), not by matching its bytes. */
+async function imageDecodes(bytes: Uint8Array, pageIndex: number): Promise<number[][]> {
+  const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+  const resources = pdf.getPage(pageIndex).node.Resources();
+  const xobjects = resources?.lookupMaybe(PDFName.of("XObject"), PDFDict);
+  const out: number[][] = [];
+  for (const [, ref] of xobjects?.entries() ?? []) {
+    const stream = pdf.context.lookup(ref);
+    const dict = (stream as { dict?: PDFDict }).dict;
+    const decode = dict?.lookupMaybe(PDFName.of("Decode"), PDFArray);
+    if (decode) out.push(decode.asArray().map((item) => (item as PDFNumber).asNumber()));
+  }
+  return out;
+}
+
+/** The type size the table on Patching Sheet PS1 prints at. */
+function ps1TypePt(document: ReturnType<typeof withIssuedSet>, rows: number): number {
+  const sheet = issuedSheets(document).find((item) => item.id === "PS1");
+  if (!sheet) {
+    throw new Error("Need PS1");
+  }
+  return patchingLayoutFor(sheet, rows, document.patchingTableStyle).typePt;
+}
 import { makePng } from "./underlay-fixtures.ts";
 
 const temps: string[] = [];
@@ -60,6 +87,7 @@ function withFloorSheet() {
       bytesBase64: encodeUnderlayBytes(png),
       sourceWidth: 48,
       sourceHeight: 32,
+      tone: "faded",
     },
   });
   document = applyAction({
@@ -87,7 +115,7 @@ function withIssuedSet(ipCount = 21) {
 }
 
 describe("Issue one Arch D PDF", () => {
-  it("writes one PDF of Arch D pages and keeps Patching Sheets in Sheet in Set", () => {
+  it("writes one PDF of Arch D pages and keeps Patching Sheets in Sheet in Set", async () => {
     const folder = tempDir();
     const document = withIssuedSet(21);
     expect(issuedSheets(document).map((sheet) => sheet.id)).toEqual(["B1", "PS1"]);
@@ -95,7 +123,7 @@ describe("Issue one Arch D PDF", () => {
     expect(formatSheetInSet(document, "PS1")).toBe("2 of 2");
 
     applyAction({ document, action: { type: "issueSet", scope: { kind: "all" } } });
-    const filePath = issuePlot({
+    const filePath = await issuePlot({
       document,
       path: path.join(folder, "Adelphi Site.plt"),
       scope: { kind: "all" },
@@ -116,21 +144,28 @@ describe("Issue one Arch D PDF", () => {
     expect(inspection.text[0]).toContain("Arch D");
     expect(inspection.text[0]).toContain("C-1-01");
     expect(inspection.hasImage[0]).toBe(true);
+    // The Underlay prints in Underlay Gray: black lands on #7B8290 at 55%.
+    const decode = await imageDecodes(readFileSync(filePath), 0);
+    expect(decode).toHaveLength(1);
+    expect(decode[0]).toHaveLength(6);
+    // Each channel's black maps to 0.7-something, its white to 1.
+    decode[0]!.forEach((value, index) => (index % 2 === 0 ? expect(Math.floor(value * 10)).toBe(7) : expect(value).toBe(1)));
     expect(inspection.text[0]).toMatch(/Viewport|earth\.png|Underlay|C-1-01/);
     expect(inspection.text[1]).toContain("Patching Schedule");
     expect(inspection.text[1]).toContain("2 of 2");
     expect(inspection.text[1]).toContain("Tag");
     expect(inspection.text[1]).toContain("C-1-01");
-    expect(inspection.text[1]).toMatch(/10(\.0)? pt Arial Narrow|10 pt Arial Narrow/);
+    // No builder's note on the issued page.
+    expect(inspection.text[1]).not.toMatch(/pt Arial Narrow|IP Devices/);
   });
 
-  it("prints a page range in issued-set order and leaves other Sheets out", () => {
+  it("prints a page range in issued-set order and leaves other Sheets out", async () => {
     const document = withIssuedSet(21);
     const range = applyAction({
       document,
       action: { type: "issueSet", scope: { kind: "range", from: 2, to: 2 } },
     });
-    const bytes = renderIssuePdf(range, { kind: "range", from: 2, to: 2 });
+    const bytes = await renderIssuePdf(range, { kind: "range", from: 2, to: 2 });
     const inspection = inspectIssuePdf(bytes);
     expect(sheetsForIssue(document, { kind: "range", from: 2, to: 2 }).map((sheet) => sheet.id)).toEqual(["PS1"]);
     expect(inspection.pageCount).toBe(1);
@@ -140,26 +175,42 @@ describe("Issue one Arch D PDF", () => {
     expect(inspection.text[0]).not.toContain("Level 1 Security Plan");
   });
 
-  it("keeps twenty-one items on one Patching Sheet at the default 10 pt table", () => {
+  it("keeps twenty-one items on one Patching Sheet at the default 10 pt table", async () => {
     const document = withIssuedSet(21);
     expect(document.patchingTableStyle.typePt).toBe(DEFAULT_PATCHING_TABLE_STYLE.typePt);
     expect(document.patchingTableStyle.typePt).toBe(10);
     const patching = issuedSheets(document).filter((sheet) => sheet.id.startsWith("PS"));
     expect(patching).toHaveLength(1);
-    const inspection = inspectIssuePdf(renderIssuePdf(document, { kind: "all" }));
+    const inspection = inspectIssuePdf(await renderIssuePdf(document, { kind: "all" }));
     expect(inspection.pageCount).toBe(2);
-    expect(inspection.text[1]).toContain("21 IP Devices");
-    expect(inspection.text[1]).toMatch(/10(\.0)? pt Arial Narrow/);
+    expect(inspection.text[1]).toContain("C-1-21");
+    // The set style is the floor; the page grows rows and type so the table
+    // uses the sheet (critique 3, finding 9), up to 14 pt.
+    expect(ps1TypePt(document, 21)).toBeGreaterThanOrEqual(10);
+    expect(ps1TypePt(document, 21)).toBeLessThanOrEqual(14);
+    const sheet = issuedSheets(document).find((item) => item.id === "PS1")!;
+    const layout = patchingLayoutFor(sheet, 21, document.patchingTableStyle);
+    expect(layout.rowHeightIn * 22).toBeGreaterThan(viewportBoxInches(sheet).h / 2);
   });
 
-  it("tightens leftover rows onto the previous Arch D Sheet instead of a lonely last page", () => {
+  it("grows a short Patching Sheet to use about half the page, not one corner", () => {
+    const document = withIssuedSet(14);
+    const sheet = issuedSheets(document).find((item) => item.id === "PS1")!;
+    const layout = patchingLayoutFor(sheet, 14, document.patchingTableStyle);
+    expect(layout.typePt).toBe(14);
+    expect((layout.rowHeightIn * 15) / viewportBoxInches(sheet).h).toBeGreaterThan(0.45);
+  });
+
+  it("tightens leftover rows onto the previous Arch D Sheet instead of a lonely last page", async () => {
     const twentyFive = withIssuedSet(25);
     expect(issuedSheets(twentyFive).filter((sheet) => sheet.id.startsWith("PS"))).toHaveLength(1);
-    const packed = inspectIssuePdf(renderIssuePdf(twentyFive, { kind: "all" }));
+    const packed = inspectIssuePdf(await renderIssuePdf(twentyFive, { kind: "all" }));
     expect(packed.pageCount).toBe(2);
-    expect(packed.text[1]).toContain("25 IP Devices");
-    expect(Number.parseFloat(/([0-9.]+) pt Arial Narrow/.exec(packed.text[1] ?? "")?.[1] ?? "10")).toBeLessThan(10);
-    expect(Number.parseFloat(/([0-9.]+) pt Arial Narrow/.exec(packed.text[1] ?? "")?.[1] ?? "10")).toBeGreaterThanOrEqual(
+    expect(packed.text[1]).toContain("C-1-25");
+    const ps1 = issuedSheets(twentyFive).find((item) => item.id === "PS1")!;
+    const packedLayout = patchingLayoutFor(ps1, 25, twentyFive.patchingTableStyle);
+    expect(packedLayout.rowHeightIn * 26 + packedLayout.headerIn + packedLayout.marginIn * 2).toBeLessThanOrEqual(viewportBoxInches(ps1).h);
+    expect(ps1TypePt(twentyFive, 25)).toBeGreaterThanOrEqual(
       PATCHING_TABLE_STYLE_FLOOR.typePt,
     );
 
@@ -168,12 +219,12 @@ describe("Issue one Arch D PDF", () => {
       "PS1",
       "PS2",
     ]);
-    const split = inspectIssuePdf(renderIssuePdf(twentySix, { kind: "all" }));
+    const split = inspectIssuePdf(await renderIssuePdf(twentySix, { kind: "all" }));
     expect(split.pageCount).toBe(3);
     expect(split.mediaBoxes.every((box) => box.widthIn === 36 && box.heightIn === 24)).toBe(true);
   });
 
-  it("adjusts type, row height, padding, margins, header, and footer and persists them", () => {
+  it("adjusts type, row height, padding, margins, header, and footer and persists them", async () => {
     const folder = tempDir();
     let document = withIssuedSet(21);
     document = applyAction({
@@ -201,21 +252,21 @@ describe("Issue one Arch D PDF", () => {
     const filePath = savePlot({ document, path: path.join(folder, "Adelphi Site.plt") });
     const opened = openPlot({ path: filePath });
     expect(opened.patchingTableStyle.typePt).toBe(12);
-    const inspection = inspectIssuePdf(renderIssuePdf(opened, { kind: "all" }));
-    expect(inspection.text[1]).toMatch(/12(\.0)? pt Arial Narrow/);
+    const inspection = inspectIssuePdf(await renderIssuePdf(opened, { kind: "all" }));
+    expect(ps1TypePt(opened, 21)).toBeGreaterThanOrEqual(12);
   });
 
-  it("Issues an unsaved Project from memory into a temp PDF", () => {
+  it("Issues an unsaved Project from memory into a temp PDF", async () => {
     const document = withIssuedSet(3);
-    const bytes = renderIssuePdf(document, { kind: "all" });
+    const bytes = await renderIssuePdf(document, { kind: "all" });
     const inspection = inspectIssuePdf(bytes);
     expect(inspection.pageCount).toBe(issuedSheets(document).length);
     expect(inspection.pageCount).toBe(2);
   });
 
-  it("Issues a one-Sheet Project as one Arch D page", () => {
+  it("Issues a one-Sheet Project as one Arch D page", async () => {
     const document = withFloorSheet();
-    const inspection = inspectIssuePdf(renderIssuePdf(document, { kind: "all" }));
+    const inspection = inspectIssuePdf(await renderIssuePdf(document, { kind: "all" }));
     expect(inspection.pageCount).toBe(1);
     expect(inspection.mediaBoxes[0]).toEqual({ widthIn: 36, heightIn: 24 });
     expect(inspection.text[0]).toContain("1 of 1");
@@ -224,12 +275,12 @@ describe("Issue one Arch D PDF", () => {
 });
 
 describe("Issue edge cases", () => {
-  it("rejects an empty Project", () => {
+  it("rejects an empty Project", async () => {
     const empty = createProject({ name: "Empty Job" });
     expect(() =>
       applyAction({ document: empty, action: { type: "issueSet", scope: { kind: "all" } } }),
     ).toThrow(PlotDocumentError);
-    expect(() => renderIssuePdf(empty, { kind: "all" })).toThrow("This Project has no Sheets to Issue");
+    await expect(renderIssuePdf(empty, { kind: "all" })).rejects.toThrow("This Project has no Sheets to Issue");
   });
 
   it("rejects a page range past the last Sheet and a reversed range", () => {

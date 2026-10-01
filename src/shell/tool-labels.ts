@@ -6,36 +6,65 @@ import type { IconName } from "./icons.ts";
  * the tool bar button, the flyout row, the status strip and the phone Tools
  * drawer cannot disagree about any of the three.
  */
-export type ToolFacts = { label: string; icon: IconName; key: string | null };
+/**
+ * `key` is the tool's one letter and `alias` its AutoCAD name (CO, RO, PL).
+ * Neither arms anything by itself: typing on the canvas opens the command line
+ * with the letters in it, and Space or Enter runs the match (Rayon's Command
+ * line mode, AutoCAD's command prompt). Either one is an exact match.
+ */
+export type ToolFacts = { label: string; icon: IconName; key: string | null; alias?: string };
 
 export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   select: { label: "Select", icon: "select", key: "V" },
   line: { label: "Line", icon: "line", key: "L" },
   wall: { label: "Wall", icon: "wall", key: "W" },
   arrow: { label: "Arrow", icon: "arrow", key: "A" },
-  polyline: { label: "Polyline", icon: "polyline", key: null },
+  polyline: { label: "Polyline", icon: "polyline", key: null, alias: "PL" },
   arc: { label: "Arc", icon: "arc", key: null },
-  rectangle: { label: "Rectangle", icon: "square", key: "R" },
+  rectangle: { label: "Rectangle", icon: "square", key: "R", alias: "REC" },
   circle: { label: "Circle", icon: "circle", key: "C" },
-  polygon: { label: "Polygon", icon: "polygon", key: null },
-  cloud: { label: "Cloud", icon: "cloud", key: "Q" },
+  polygon: { label: "Polygon", icon: "polygon", key: null, alias: "POL" },
+  cloud: { label: "Cloud", icon: "cloud", key: "G" },
   pen: { label: "Pen", icon: "pen", key: "P" },
   freehand: { label: "Freehand", icon: "freehand", key: null },
-  text: { label: "Text box", icon: "text", key: "T" },
+  text: { label: "Text box", icon: "text", key: "T", alias: "MT" },
   callout: { label: "Callout", icon: "callout", key: "K" },
+  dimension: { label: "Dimension", icon: "dimension", key: "D", alias: "DIM" },
+  measure: { label: "Measure", icon: "measure", key: null, alias: "DI" },
   erase: { label: "Erase", icon: "eraser", key: "E" },
-  trim: { label: "Trim", icon: "trim", key: "T" },
+  trim: { label: "Trim", icon: "trim", key: "X", alias: "TR" },
   offset: { label: "Offset", icon: "offset", key: "O" },
   fillet: { label: "Fillet", icon: "fillet", key: "F" },
-  chamfer: { label: "Chamfer", icon: "chamfer", key: null },
-  rotate: { label: "Rotate", icon: "rotate", key: null },
-  move: { label: "Move", icon: "move", key: null },
-  copy: { label: "Copy", icon: "copy", key: null },
-  scale: { label: "Scale", icon: "scale", key: null },
-  mirror: { label: "Mirror", icon: "mirror", key: null },
-  array: { label: "Array", icon: "array", key: null },
+  chamfer: { label: "Chamfer", icon: "chamfer", key: null, alias: "CHA" },
+  rotate: { label: "Rotate", icon: "rotate", key: null, alias: "RO" },
+  // AutoCAD's M. Marker moved to B (a balloon) so M is Move, as he expects.
+  move: { label: "Move", icon: "move", key: "M" },
+  copy: { label: "Copy", icon: "copy", key: null, alias: "CO" },
+  scale: { label: "Scale", icon: "scale", key: null, alias: "SC" },
+  mirror: { label: "Mirror", icon: "mirror", key: null, alias: "MI" },
+  array: { label: "Array", icon: "array", key: null, alias: "AR" },
+  polar: { label: "Polar array", icon: "polar", key: null },
+  align: { label: "Align", icon: "alignLeft", key: null },
+  extend: { label: "Extend", icon: "extend", key: null, alias: "EX" },
+  join: { label: "Join", icon: "join", key: null, alias: "J" },
+  explode: { label: "Explode", icon: "explode", key: null },
+  break: { label: "Break", icon: "breakAt", key: null, alias: "BR" },
+  divide: { label: "Divide", icon: "divide", key: null, alias: "DIV" },
   view: { label: "View", icon: "view", key: null },
+  // Rayon's Elements: Zone is Z there too. Rayon's Opening is OP, but O is
+  // Offset here, so Opening takes H (a hole in the wall), a free letter.
+  opening: { label: "Opening", icon: "opening", key: "H" },
+  zone: { label: "Zone", icon: "zone", key: "Z" },
+  // Rayon's Zone divider is DV in both its shortcut sets; typed, then Enter.
+  divider: { label: "Zone divider", icon: "divider", key: "DV" },
 };
+
+/** §11's letter map: the letter that, typed then Space, runs each tool. */
+export const TOOL_KEYS: Readonly<Record<string, DeskTool>> = Object.fromEntries(
+  (Object.keys(TOOL_FACTS) as DeskTool[])
+    .filter((tool) => TOOL_FACTS[tool].key !== null)
+    .map((tool) => [TOOL_FACTS[tool].key!.toLowerCase(), tool]),
+);
 
 export const SPLIT_FAMILIES = {
   line: ["line", "wall", "arrow", "polyline", "arc"],
@@ -62,3 +91,22 @@ export function toolTitle(tool: DeskTool): string {
   const facts = TOOL_FACTS[tool];
   return facts.key ? `${facts.label} — ${facts.key}` : facts.label;
 }
+
+/**
+ * A typed command's hint: letters open the command line and wait for Enter
+ * (Rayon's Command line mode, AutoCAD's prompt), so the hint says "W ↵", not a
+ * bare "W" that reads as a one-key shortcut (critique 3, finding 11).
+ */
+export function typedHint(key: string | null | undefined): string | null {
+  if (!key) return null;
+  return /^[A-Z]{1,4}$/.test(key) ? `${key} ↵` : key;
+}
+
+/** The hint a tooltip or menu row shows: the letter, else the typed alias, then Enter. */
+export function toolKeyHint(tool: DeskTool): string | null {
+  const facts = TOOL_FACTS[tool];
+  return typedHint(facts.key ?? facts.alias ?? null);
+}
+
+/** Marker's letter. M belongs to Move, as in AutoCAD. */
+export const MARKER_KEY = "B";

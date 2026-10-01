@@ -1,0 +1,129 @@
+import { isRedoKeyEvent, isUndoKeyEvent } from "../document/history.ts";
+
+/**
+ * The grid's keyboard sink. While a cell is selected (not being typed in),
+ * focus sits in a hidden textarea inside the grid. Plot's desk shortcuts all
+ * skip text fields, so Delete, arrows and letters reach the grid engine and
+ * never nudge or delete a Device on the plan. Copy and paste go through the
+ * browser's own clipboard events here, so they work with Excel both ways.
+ */
+export type GridKeyTarget = {
+  readonly host: HTMLElement;
+  readonly sink: HTMLTextAreaElement;
+  readonly editing: () => boolean;
+  /** True while this grid is the engine's current sheet. */
+  readonly active: () => boolean;
+  /** Drop the grid's selection so its document key handler goes quiet. */
+  readonly release: () => void;
+  readonly undo: () => void;
+  readonly redo: () => void;
+  readonly copyText: () => string | null;
+  readonly clear: () => void;
+  readonly fillDown: () => void;
+  readonly paste: (text: string) => void;
+};
+
+let current: GridKeyTarget | null = null;
+
+function ctrl(event: KeyboardEvent): boolean {
+  return (event.ctrlKey || event.metaKey) && !event.altKey;
+}
+
+function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
+  if (target.editing()) {
+    return;
+  }
+  if (event.key === "Escape") {
+    // Give the keyboard back to the plan (critique 3, finding 10): M then
+    // moves the Device, it does not type into the cell.
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    target.release();
+    target.sink.blur();
+    window.document.querySelector<HTMLElement>("[data-desk]")?.focus({ preventScroll: true });
+    return;
+  }
+  if (isUndoKeyEvent(event) || isRedoKeyEvent(event)) {
+    // Plot's history, not the grid's: stop the engine's own undo.
+    event.preventDefault();
+    event.stopPropagation();
+    if (isUndoKeyEvent(event)) {
+      target.undo();
+    } else {
+      target.redo();
+    }
+    return;
+  }
+  const key = event.key.toLowerCase();
+  if (ctrl(event) && (key === "c" || key === "x" || key === "v")) {
+    // Let the browser fire copy, cut or paste on the sink; the engine's own
+    // handler would read a stale or empty clipboard.
+    event.stopPropagation();
+    return;
+  }
+  if (ctrl(event) && key === "d") {
+    event.preventDefault();
+    event.stopPropagation();
+    target.fillDown();
+    return;
+  }
+  if (ctrl(event) && (key === "s" || key === "y" || key === "z")) {
+    // The engine would download a CSV or walk its own history.
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}
+
+function bindSink(target: GridKeyTarget): void {
+  const { sink } = target;
+  sink.addEventListener("keydown", (event) => onSinkKey(target, event));
+  sink.addEventListener("input", () => {
+    sink.value = "";
+  });
+  sink.addEventListener("copy", (event) => {
+    const text = target.copyText();
+    if (text !== null && event.clipboardData) {
+      event.clipboardData.setData("text/plain", text);
+      event.preventDefault();
+    }
+    event.stopPropagation();
+  });
+  sink.addEventListener("cut", (event) => {
+    const text = target.copyText();
+    if (text !== null && event.clipboardData) {
+      event.clipboardData.setData("text/plain", text);
+      event.preventDefault();
+      target.clear();
+    }
+    event.stopPropagation();
+  });
+  sink.addEventListener("paste", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const text = event.clipboardData?.getData("text/plain") ?? "";
+    if (text.length > 0) {
+      target.paste(text);
+    }
+  });
+}
+
+/**
+ * A press anywhere outside the grid releases it, so a Delete or a letter
+ * meant for the plan never lands in a cell. The engine only hears mousedown,
+ * which the desk's pointer handlers suppress.
+ */
+function onOutsidePointer(event: PointerEvent): void {
+  if (current && event.target instanceof Node && !current.host.contains(event.target) && current.active()) {
+    current.release();
+  }
+}
+
+export function installGridKeys(target: GridKeyTarget): void {
+  current = target;
+  bindSink(target);
+  const marks = globalThis as unknown as Record<string, boolean>;
+  if (!marks.__plotGridOutside) {
+    marks.__plotGridOutside = true;
+    window.document.addEventListener("pointerdown", onOutsidePointer, true);
+  }
+}

@@ -1,4 +1,8 @@
 import { unzlibSync, zlibSync } from "fflate";
+import { PDFDocument, PDFName } from "pdf-lib";
+import { haloWidthPt } from "./halo.ts";
+import { embedPaperFonts } from "./pdf-paper-fonts.ts";
+import { paperFontResource, type PaperFont } from "./paper-fonts/index.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts";
 
 export const PT_PER_IN = 72;
@@ -7,7 +11,16 @@ export const ARCH_D_HEIGHT_IN = 24;
 export const ARCH_D_WIDTH_PT = ARCH_D_WIDTH_IN * PT_PER_IN;
 export const ARCH_D_HEIGHT_PT = ARCH_D_HEIGHT_IN * PT_PER_IN;
 
+/** F1 Helvetica, F2 Helvetica-Bold, F3 Times-Roman, F4 Times-Bold, and the narrow Helvetica. */
+export type PdfFont = "F1" | "F2" | "F3" | "F4" | "ArialNarrow";
+
 export type PdfPoint = { readonly x: number; readonly y: number };
+
+export type PathPointIn = { readonly xIn: number; readonly yIn: number };
+
+export type PathSegmentIn =
+  | { readonly kind: "L"; readonly to: PathPointIn }
+  | { readonly kind: "C"; readonly c1: PathPointIn; readonly c2: PathPointIn; readonly to: PathPointIn };
 
 export type PdfImage = {
   readonly name: string;
@@ -15,12 +28,23 @@ export type PdfImage = {
   readonly height: number;
   readonly bytes: Uint8Array;
   readonly filter: "DCTDecode" | "FlateDecode";
+  /** A PDF `/Decode` array: per channel, the output at sample 0 and at sample 1. */
+  readonly decode?: readonly number[];
 };
 
 export type PdfPageContent = {
   readonly operators: string;
   readonly images: readonly PdfImage[];
+  /** Fill-alpha graphics states the page names, `/GA50` for 0.5. */
+  readonly alphas?: ReadonlyMap<string, number>;
+  /** Embedded faces the page names (generated typicals), `/PF0` and on. */
+  readonly paperFonts?: ReadonlySet<PaperFont>;
 };
+
+/** The graphics-state name for one fill alpha, so equal alphas share a state. */
+export function alphaStateName(alpha: number): string {
+  return `GA${Math.round(Math.min(1, Math.max(0, alpha)) * 1000)}`;
+}
 
 function ascii(text: string): Uint8Array {
   return new TextEncoder().encode(text);
@@ -47,6 +71,13 @@ export function pdfEscape(text: string): string {
     .replaceAll("‘", "'")
     .replaceAll("–", "-")
     .replaceAll("—", "-")
+    .replace(/[“”„]/g, '"')
+    // A line break in a one-line cell (a Description typed on two lines) prints
+    // as a space, the way the grid shows it, not as "?" (round 7 review).
+    .replace(/[\t\n\v\f\r\u2028\u2029]+/g, " ")
+    // The fonts are WinAnsi, which matches Latin-1 from 0xA0 up, so the middle
+    // dot between phone and site (and any accented letter) prints as itself.
+    .replace(/[\u00A0-\u00FF]/g, (ch) => `\\${ch.charCodeAt(0).toString(8)}`)
     .replace(/[^\x20-\x7E]/g, "?");
 }
 
@@ -88,6 +119,22 @@ export class PdfPageBuilder {
   private readonly chunks: string[] = [];
   private readonly images: PdfImage[] = [];
   private imageIndex = 0;
+  private readonly alphas = new Map<string, number>();
+  private readonly paperFonts = new Set<PaperFont>();
+
+  /** Name an embedded face on this page; the file carries it once. */
+  usePaperFont(font: PaperFont): string {
+    this.paperFonts.add(font);
+    return paperFontResource(font);
+  }
+
+  /** Fill alpha for what follows, until the matching `restore`. */
+  fillAlpha(alpha: number): this {
+    const name = alphaStateName(alpha);
+    this.alphas.set(name, Math.round(Math.min(1, Math.max(0, alpha)) * 1000) / 1000);
+    this.chunks.push(`/${name} gs`);
+    return this;
+  }
 
   fillRgb(color: string): this {
     const { r, g, b } = rgb(color);
@@ -119,6 +166,70 @@ export class PdfPageBuilder {
     return this;
   }
 
+  /** Push the graphics state, so a clip or dash ends at the matching `restore`. */
+  save(): this {
+    this.chunks.push("q");
+    return this;
+  }
+
+  restore(): this {
+    this.chunks.push("Q");
+    return this;
+  }
+
+  /** A dash pattern in inches; an empty list is a solid line. */
+  dashIn(dash: readonly number[]): this {
+    this.chunks.push(`[${dash.map((item) => n(item * PT_PER_IN)).join(" ")}] 0 d`);
+    return this;
+  }
+
+  /** Round caps and round joins, as the screen strokes every Shape. */
+  roundStroke(): this {
+    this.chunks.push("1 J", "1 j");
+    return this;
+  }
+
+  /**
+   * One path in page inches. Each segment is a straight run to a point or a
+   * cubic Bezier through two controls; `mode` paints it (S stroke, s close and
+   * stroke, f fill, b close fill and stroke, W n clip).
+   */
+  pathIn(
+    start: PathPointIn,
+    segments: readonly PathSegmentIn[],
+    mode: "S" | "s" | "f" | "b" | "B" | "W n",
+  ): this {
+    const p = (pt: PathPointIn): string => {
+      const out = pageToPdf(pt.xIn, pt.yIn);
+      return `${n(out.x)} ${n(out.y)}`;
+    };
+    const parts = [`${p(start)} m`];
+    for (const seg of segments) {
+      parts.push(seg.kind === "L" ? `${p(seg.to)} l` : `${p(seg.c1)} ${p(seg.c2)} ${p(seg.to)} c`);
+    }
+    this.chunks.push(`${parts.join(" ")} ${mode}`);
+    return this;
+  }
+
+  /**
+   * Several closed subpaths painted as one, so a wall outline with a room
+   * inside it fills by the even-odd rule (`f*` fill, `b*` fill and stroke) and
+   * the room stays open to the Underlay. Each subpath is closed with `h`.
+   */
+  ringsIn(rings: readonly (readonly PathPointIn[])[], mode: "f*" | "b*" | "s"): this {
+    const p = (pt: PathPointIn): string => {
+      const out = pageToPdf(pt.xIn, pt.yIn);
+      return `${n(out.x)} ${n(out.y)}`;
+    };
+    const parts = rings
+      .filter((ring) => ring.length >= 2)
+      .map((ring) => `${p(ring[0]!)} m ${ring.slice(1).map((pt) => `${p(pt)} l`).join(" ")} h`);
+    if (parts.length > 0) {
+      this.chunks.push(`${parts.join(" ")} ${mode}`);
+    }
+    return this;
+  }
+
   circleIn(cx: number, cy: number, r: number, mode: "s" | "f" | "b"): this {
     const k = 0.5522847498 * r;
     const p = (xIn: number, yIn: number): string => {
@@ -140,7 +251,7 @@ export class PdfPageBuilder {
     yIn: number;
     text: string;
     sizePt: number;
-    font?: "F1" | "F2" | "ArialNarrow";
+    font?: PdfFont;
     color?: string;
     widthScale?: number;
   }): this {
@@ -161,12 +272,61 @@ export class PdfPageBuilder {
     return this;
   }
 
+  /**
+   * Text with a paper halo, as `.device-label` wears a white text-shadow so a
+   * tag reads over Underlay walls: a white outline first (render mode 1),
+   * then the ink on top.
+   */
+  haloTextIn(input: {
+    xIn: number;
+    yIn: number;
+    text: string;
+    sizePt: number;
+    color: string;
+    halo: string;
+    font?: "F1" | "F2";
+    /** Extra space after every letter, in points (`Tc`), reset after the run. */
+    charSpacingPt?: number;
+  }): this {
+    const pt = pageToPdf(input.xIn, input.yIn);
+    const { r, g, b } = rgb(input.halo);
+    const run = (font: string): string[] => [
+      `/${font} ${n(input.sizePt)} Tf`,
+      "100 Tz",
+      `${n(input.charSpacingPt ?? 0)} Tc`,
+      `${n(pt.x)} ${n(pt.y)} Td`,
+      `(${pdfEscape(input.text)}) Tj`,
+      "0 Tc",
+    ];
+    const body = run(input.font ?? "F1");
+    this.chunks.push(
+      // The halo is decoration: an Artifact in a face whose text reads as
+      // nothing, so the words are found once, in the ink run.
+      "/Artifact BMC",
+      "q",
+      `${n(r)} ${n(g)} ${n(b)} RG`,
+      // A stroke under the fill, 40% of the size and never under 2 pt:
+      // about a fifth of the size shows white each side (halo.ts).
+      `${n(haloWidthPt(input.sizePt))} w`,
+      "1 j",
+      "BT",
+      "1 Tr",
+      ...run(haloFontOf(input.font ?? "F1")),
+      "ET",
+      "Q",
+      "EMC",
+    );
+    this.fillRgb(input.color);
+    this.chunks.push("BT", "0 Tr", ...body, "ET");
+    return this;
+  }
+
   stripText(input: {
     sxIn: number;
     syIn: number;
     text: string;
     sizePt: number;
-    font?: "F1" | "F2" | "ArialNarrow";
+    font?: PdfFont;
     color?: string;
     widthScale?: number;
   }): this {
@@ -177,9 +337,14 @@ export class PdfPageBuilder {
     const scale = input.widthScale ?? (font === "ArialNarrow" ? 82 : 100);
     const e = (ARCH_D_WIDTH_IN - STRIP_RIGHT_IN - STRIP_HEIGHT_IN + input.syIn) * PT_PER_IN;
     const f = (STRIP_INSET_Y_IN + input.sxIn) * PT_PER_IN;
+    // The strip is stood up along the right edge, turned a quarter turn
+    // counterclockwise (`rotate(-90deg)` in title-block.css): its run goes up
+    // the page and its top faces the page's left. That is a rotation, never a
+    // flip, so the text matrix is [0 1 -1 0]: glyph x runs up the page and
+    // glyph up points left, and the words read bottom to top as on screen.
     this.chunks.push(
       "q",
-      `0 1 1 0 ${n(e)} ${n(f)} cm`,
+      `0 1 -1 0 ${n(e)} ${n(f)} cm`,
       "BT",
       `/${font} ${n(input.sizePt)} Tf`,
       `${n(scale)} Tz`,
@@ -191,11 +356,19 @@ export class PdfPageBuilder {
     return this;
   }
 
+  /** Operators written by a caller that builds its own path, such as a Block figure. */
+  raw(operators: string): this {
+    this.chunks.push(operators);
+    return this;
+  }
+
   stripRect(sxIn: number, syIn: number, wIn: number, hIn: number, mode: "s" | "f" | "b"): this {
     const e = (ARCH_D_WIDTH_IN - STRIP_RIGHT_IN - STRIP_HEIGHT_IN) * PT_PER_IN;
     const f = STRIP_INSET_Y_IN * PT_PER_IN;
     this.chunks.push(
       "q",
+      // A swap of axes (strip x up the page, strip y to the right) places a
+      // plain rectangle exactly; only text needs the true rotation above.
       `0 1 1 0 ${n(e)} ${n(f)} cm`,
       `${n(sxIn * PT_PER_IN)} ${n(syIn * PT_PER_IN)} ${n(wIn * PT_PER_IN)} ${n(hIn * PT_PER_IN)} re ${mode}`,
       "Q",
@@ -212,6 +385,7 @@ export class PdfPageBuilder {
     heightPx: number;
     bytes: Uint8Array;
     filter: "DCTDecode" | "FlateDecode";
+    decode?: readonly number[];
   }): this {
     this.imageIndex += 1;
     const name = `Im${this.imageIndex}`;
@@ -221,6 +395,7 @@ export class PdfPageBuilder {
       height: input.heightPx,
       bytes: input.bytes,
       filter: input.filter,
+      ...(input.decode ? { decode: input.decode } : {}),
     });
     const origin = pageToPdf(input.xIn, input.yIn + input.hIn);
     this.chunks.push(
@@ -236,6 +411,8 @@ export class PdfPageBuilder {
     return {
       operators: `${this.chunks.join("\n")}\n`,
       images: this.images,
+      ...(this.alphas.size > 0 ? { alphas: new Map(this.alphas) } : {}),
+      ...(this.paperFonts.size > 0 ? { paperFonts: new Set(this.paperFonts) } : {}),
     };
   }
 }
@@ -397,71 +574,108 @@ export function imageFromBytes(input: { mimeType: string; bytes: Uint8Array }): 
   };
 }
 
-export function writeArchDPdf(pages: readonly PdfPageContent[]): Uint8Array {
+/** The fonts every page names, as the standard-14 faces with WinAnsi (no embedding). */
+const PAGE_FONTS: readonly (readonly [PdfFont, string, boolean])[] = [
+  ["F1", "Helvetica", false],
+  ["F2", "Helvetica-Bold", false],
+  ["ArialNarrow", "Helvetica", true],
+  ["F3", "Times-Roman", false],
+  ["F4", "Times-Bold", false],
+];
+
+/**
+ * The halo faces: the same Helvetica, with a ToUnicode map that reads every
+ * code as U+200B, a zero-width format mark. The white halo is a second text
+ * run under the ink; without this, Find in a PDF viewer met every tag and Zone
+ * name twice (critique 8). pdf.js drops format marks from its text; Acrobat
+ * also skips the run, which is marked an Artifact (`haloTextIn`).
+ */
+const HALO_FONTS: readonly (readonly [string, string])[] = [
+  ["H1", "Helvetica"],
+  ["H2", "Helvetica-Bold"],
+];
+
+/** The halo face for an ink face. */
+export function haloFontOf(font: "F1" | "F2"): "H1" | "H2" {
+  return font === "F2" ? "H2" : "H1";
+}
+
+function silentToUnicode(): string {
+  const marks = Array.from({ length: 256 }, () => "<200B>").join(" ");
+  return [
+    "/CIDInit /ProcSet findresource begin",
+    "12 dict begin",
+    "begincmap",
+    "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def",
+    "/CMapName /Plot-Halo-UCS def",
+    "/CMapType 2 def",
+    "1 begincodespacerange",
+    "<00> <FF>",
+    "endcodespacerange",
+    "1 beginbfrange",
+    `<00> <FF> [${marks}]`,
+    "endbfrange",
+    "endcmap",
+    "CMapName currentdict /CMap defineresource pop",
+    "end",
+    "end",
+  ].join("\n");
+}
+
+/**
+ * The Issue PDF's file: pages, fonts, images, graphics states, cross-reference
+ * table and trailer. pdf-lib (MIT) owns the file format now, as it already did
+ * for a set with a PDF Underlay; Plot keeps what is drawn. Each page's content
+ * stream is `PdfPageBuilder`'s operators, stored exactly as built and not
+ * compressed, so what prints is unchanged and `inspectIssuePdf` still reads
+ * it. No object streams, for the same reason and for older PDF readers.
+ */
+export async function writeArchDPdf(pages: readonly PdfPageContent[]): Promise<Uint8Array> {
   if (pages.length === 0) {
     throw new Error("This Project has no Sheets to Issue");
   }
-  const objects: Uint8Array[] = [];
-  const add = (body: Uint8Array | string): number => {
-    objects.push(typeof body === "string" ? ascii(body) : body);
-    return objects.length;
-  };
-
-  const pageObjectNumbers: number[] = [];
-  const catalogId = add("%placeholder");
-  const pagesId = add("%placeholder");
-  const fontRegular = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
-  const fontBold = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
-  const fontNarrow = add(
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding /Name /ArialNarrow >>",
-  );
-
-  for (const page of pages) {
-    const imageIds = page.images.map((image) => {
-      const stream = `\nstream\n`;
-      const end = `\nendstream`;
-      const dict = ascii(
-        `<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /${image.filter} /Length ${image.bytes.length} >>${stream}`,
-      );
-      return add(concat([dict, image.bytes, ascii(end)]));
-    });
-    const contentBytes = ascii(page.operators);
-    const contentId = add(
-      concat([ascii(`<< /Length ${contentBytes.length} >>\nstream\n`), contentBytes, ascii("\nendstream")]),
-    );
-    const xobjects =
-      page.images.length === 0
-        ? ""
-        : ` /XObject << ${page.images.map((image, index) => `/${image.name} ${imageIds[index]} 0 R`).join(" ")} >>`;
-    pageObjectNumbers.push(
-      add(
-        `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${ARCH_D_WIDTH_PT} ${ARCH_D_HEIGHT_PT}] /Contents ${contentId} 0 R /Resources << /Font << /F1 ${fontRegular} 0 R /F2 ${fontBold} 0 R /ArialNarrow ${fontNarrow} 0 R >>${xobjects} >> >>`,
-      ),
-    );
+  const doc = await PDFDocument.create({ updateMetadata: false });
+  const context = doc.context;
+  const fonts = context.obj({});
+  for (const [name, face, narrow] of PAGE_FONTS) {
+    const font = context.obj({ Type: "Font", Subtype: "Type1", BaseFont: face, Encoding: "WinAnsiEncoding", ...(narrow ? { Name: name } : {}) });
+    fonts.set(PDFName.of(name), context.register(font));
   }
-
-  objects[catalogId - 1] = ascii(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`);
-  objects[pagesId - 1] = ascii(
-    `<< /Type /Pages /Kids [${pageObjectNumbers.map((id) => `${id} 0 R`).join(" ")}] /Count ${pages.length} >>`,
-  );
-
-  const header = ascii("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
-  const chunks: Uint8Array[] = [header];
-  const offsets = [0];
-  let offset = header.length;
-  objects.forEach((body, index) => {
-    const object = concat([ascii(`${index + 1} 0 obj\n`), body, ascii("\nendobj\n")]);
-    offsets.push(offset);
-    chunks.push(object);
-    offset += object.length;
-  });
-  let xref = `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  for (let i = 1; i <= objects.length; i += 1) {
-    xref += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
+  const silent = context.register(context.stream(ascii(silentToUnicode()), {}));
+  for (const [name, face] of HALO_FONTS) {
+    const font = context.obj({ Type: "Font", Subtype: "Type1", BaseFont: face, Encoding: "WinAnsiEncoding", ToUnicode: silent });
+    fonts.set(PDFName.of(name), context.register(font));
   }
-  const trailer = `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${offset}\n%%EOF\n`;
-  chunks.push(ascii(xref), ascii(trailer));
-  return concat(chunks);
+  await embedPaperFonts(context, fonts, pages, silent);
+  for (const content of pages) {
+    const page = doc.addPage([ARCH_D_WIDTH_PT, ARCH_D_HEIGHT_PT]);
+    const resources = context.obj({ Font: fonts });
+    if (content.images.length > 0) {
+      const xobjects = context.obj({});
+      for (const image of content.images) {
+        const dict = {
+          Type: "XObject",
+          Subtype: "Image",
+          Width: image.width,
+          Height: image.height,
+          ColorSpace: "DeviceRGB",
+          BitsPerComponent: 8,
+          ...(image.decode ? { Decode: image.decode.map((value) => Number(n(value))) } : {}),
+          Filter: image.filter,
+        };
+        xobjects.set(PDFName.of(image.name), context.register(context.stream(image.bytes, dict)));
+      }
+      resources.set(PDFName.of("XObject"), xobjects);
+    }
+    if (content.alphas && content.alphas.size > 0) {
+      const states = context.obj({});
+      for (const [name, alpha] of content.alphas) states.set(PDFName.of(name), context.obj({ Type: "ExtGState", ca: Number(n(alpha)) }));
+      resources.set(PDFName.of("ExtGState"), states);
+    }
+    page.node.set(PDFName.of("Resources"), resources);
+    page.node.set(PDFName.of("Contents"), context.register(context.stream(ascii(content.operators), {})));
+  }
+  return doc.save({ useObjectStreams: false, addDefaultPage: false });
 }
 
 export type IssuePdfInspection = {

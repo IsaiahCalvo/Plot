@@ -1,4 +1,6 @@
-import { copyPlacedDevicesToSheet, type Device, type Stencil } from "./device.ts";
+import { copyPlacedDevicesToSheet, emptyDevicePatch, withDeviceField, type Device, type Stencil } from "./device.ts";
+import { drawingNumber, emptyRevisionRow } from "./sheet.ts";
+import type { DimensionLink } from "./dimension.ts";
 import type { Marker, NotesFrame } from "./notes.ts";
 import type { Shape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
@@ -39,25 +41,113 @@ function cloneMarkers(markers: readonly Marker[], noteIds: Map<string, string>):
   });
 }
 
+/**
+ * Every Shape gets a new id. A Dimension tied to a Shape on the source Sheet
+ * is tied to that Shape's copy, so it still follows the Wall or corner it
+ * measures. A tie to a Device is left for `relinkDuplicatedDevices`.
+ */
 function cloneShapes(shapes: readonly Shape[]): Shape[] {
-  return shapes.map((shape) => ({
-    ...cloneValue(shape),
-    id: newId(),
-  }));
+  const ids = new Map(shapes.map((shape) => [shape.id, newId()] as const));
+  const relink = (link: DimensionLink | null): DimensionLink | null => {
+    if (!link || link.kind === "device") return link;
+    const shapeId = ids.get(link.shapeId);
+    return shapeId ? { ...link, shapeId } : null;
+  };
+  return shapes.map((shape) => {
+    const copy = cloneValue(shape);
+    const geom = copy.geom.kind === "dimension" ? { ...copy.geom, aLink: relink(copy.geom.aLink), bLink: relink(copy.geom.bLink) } : copy.geom;
+    return { ...copy, geom, id: ids.get(shape.id)! };
+  });
+}
+
+/**
+ * After Devices came along to the new Sheet, a Dimension tied to a source
+ * Device is tied to its copy (same Block, same spot). Without the Devices the
+ * tie is dropped and the Dimension keeps its measured points.
+ */
+export function relinkDuplicatedDevices(sheet: Sheet, source: readonly Device[], copies: readonly Device[]): Sheet {
+  if (!sheet.shapes.some((shape) => shape.geom.kind === "dimension")) {
+    return sheet;
+  }
+  const copyOf = (deviceId: string): string | null => {
+    const from = source.find((device) => device.id === deviceId);
+    if (!from || from.placement.kind !== "placed") return null;
+    const at = from.placement;
+    const match = copies.find((device) => device.blockId === from.blockId && device.placement.kind === "placed" && device.placement.xIn === at.xIn && device.placement.yIn === at.yIn);
+    return match?.id ?? null;
+  };
+  const relink = (link: DimensionLink | null): DimensionLink | null => {
+    if (!link || link.kind !== "device") return link;
+    const deviceId = copyOf(link.deviceId);
+    return deviceId ? { kind: "device", deviceId } : null;
+  };
+  return {
+    ...sheet,
+    shapes: sheet.shapes.map((shape) =>
+      shape.geom.kind === "dimension" ? { ...shape, geom: { ...shape.geom, aLink: relink(shape.geom.aLink), bLink: relink(shape.geom.bLink) } } : shape,
+    ),
+  };
+}
+
+const ORDINALS = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth"];
+
+function suffixed(n: number): string {
+  const tens = n % 100;
+  const end = tens >= 11 && tens <= 13 ? "th" : n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th";
+  return `${n}${end}`;
+}
+
+/**
+ * The copy's drawing title, with the floor word swapped the way a set is
+ * titled: "First Floor Security Plan" on floor 2 reads "Second Floor Security
+ * Plan", and "Level 1" or "Floor 1" or "1st Floor" take the new number.
+ * A title with no floor in it comes back unchanged (workflow audit 5).
+ */
+export function retitleForFloor(title: string, from: number, to: number): string {
+  const fromWord = ORDINALS[from - 1];
+  const toWord = ORDINALS[to - 1] ?? suffixed(to);
+  let next = title;
+  if (fromWord) {
+    next = next.replace(new RegExp(`\\b${fromWord}(\\s+(Floor|Level))`, "i"), (_all, rest: string) => `${matchCase(fromWord, _all, toWord)}${rest}`);
+  }
+  next = next.replace(new RegExp(`\\b${suffixed(from)}(\\s+(Floor|Level))`, "i"), (_all, rest: string) => `${suffixed(to)}${rest}`);
+  next = next.replace(new RegExp(`\\b(Floor|Level|Flr\\.?|L)(\\s*)${from}\\b`, "i"), (_all, word: string, gap: string) => `${word}${gap}${to}`);
+  return next;
+}
+
+function matchCase(word: string, found: string, next: string): string {
+  if (found.startsWith(word.toUpperCase())) return next.toUpperCase();
+  if (found.startsWith(word.toLowerCase())) return next.toLowerCase();
+  return next;
 }
 
 export function cloneSheetForDuplicate(input: {
   source: Sheet;
   id: string;
   buildingFloor: number;
+  /** The copy's drawing title. Absent keeps the source's. */
+  title?: string;
+  /** Carry the revision table over. The copy starts clean by default. */
+  keepRevisions?: boolean;
 }): Sheet {
   const clonedNotes = cloneNotes(input.source.notes);
+  // A name he typed comes along; the default one follows the new id, so B2
+  // is not called "Sheet B1".
+  const stock = [`Sheet ${input.source.id}`, `Sheet ${drawingNumber(input.source.id)}`];
+  const own = (value: string): string => (stock.includes(value) ? `Sheet ${drawingNumber(input.id)}` : value);
+  const titleBlock = cloneValue(input.source.titleBlock);
   return {
     id: input.id,
-    name: input.source.name,
+    // A Sheet named after its drawing title takes the new title with it.
+    name: input.title !== undefined && input.title.trim() && input.source.name === input.source.titleBlock.drawingTitle ? input.title : own(input.source.name),
     kind: input.source.kind,
     template: cloneValue(input.source.template),
-    titleBlock: cloneValue(input.source.titleBlock),
+    titleBlock: {
+      ...titleBlock,
+      drawingTitle: input.title !== undefined ? input.title : own(titleBlock.drawingTitle),
+      revisions: input.keepRevisions ? titleBlock.revisions : titleBlock.revisions.map(() => emptyRevisionRow()),
+      forRecord: input.keepRevisions ? titleBlock.forRecord : false,
+    },
     viewport: cloneValue(input.source.viewport),
     buildingFloor: input.buildingFloor,
     notes: clonedNotes.notes,
@@ -76,9 +166,19 @@ export function devicesAfterDuplicate(input: {
   targetSheetId: string;
   buildingFloor: number;
   bringDevices: boolean;
+  /** Carry IP, switch port, MAC and the rest onto the copies. Off by default: floor 2 is not wired like floor 1. */
+  keepPatch?: boolean;
 }): Device[] {
   if (input.bringDevices !== true) {
     return [...input.devices];
   }
-  return copyPlacedDevicesToSheet(input);
+  const before = new Set(input.devices.map((device) => device.id));
+  // A typed Location is a room on the source floor ("Server Room"); the copy
+  // takes its room from the Zones on its own Sheet instead, which stays
+  // automatic (critique 8). Model, mount height, door and hardware carry over.
+  const copied = copyPlacedDevicesToSheet(input).map((device) => (before.has(device.id) ? device : withDeviceField(device, "location", "")));
+  if (input.keepPatch) {
+    return copied;
+  }
+  return copied.map((device) => (before.has(device.id) ? device : { ...device, patch: emptyDevicePatch() }));
 }

@@ -1,15 +1,14 @@
 /**
- * The application frame. Five regions plus the desk, per
- * `docs/ui/design-spec-v2.md` §2.1: a 44px title bar, a 48px tool bar, then a
- * row of left rail / desk / right rail, then a 28px status strip.
+ * The application frame, version 3: Rayon's layout. A 44px icon rail and one
+ * 264px left panel, the canvas, and the 264px properties panel. The dock, the
+ * sheet tabs and the toast float over the canvas in regions of their own, so
+ * each can be laid out without touching the desk.
  *
- * Right now each region is `display: contents`, so the flattened child order of
- * `.desk-stack` is byte-identical to what version 1 emitted and the visuals do
- * not move. W1 turns them into the real fixed frame in `chrome.css` and fills
- * them from `src/shell/`, without editing `main.ts` or `desk.ts`.
+ * Region order is the reading and tab order: rail and panel, the tabs over the
+ * canvas, the canvas, the dock, the properties panel, then the phone's bar.
  */
 
-export const REGIONS = ["title-bar", "tool-bar", "left-rail", "desk", "right-rail", "status-strip"] as const;
+export const REGIONS = ["left-rail", "canvas-top", "desk", "tool-bar", "right-rail", "phone"] as const;
 
 export type RegionName = (typeof REGIONS)[number];
 
@@ -22,7 +21,7 @@ export type RegionHtml = Partial<Record<RegionName, string>>;
  * no `click` at all. `main.ts` and `desk.ts` both bail on this list.
  */
 export const CHROME_SURFACES =
-  ".title-bar, .tool-bar, .rail, .status-strip, .phone-bottom, .phone-drawer, .popover, .flyout, .dialog, .toast";
+  ".icon-rail, .left-panel, .props-panel, .dock-slot, .sheet-tabs, .canvas-readout, .toast-stack, .rail, .phone-bottom, .phone-drawer, .phone-chip, .popover, .flyout, .dialog, .toast, .tooltip";
 
 /** §2.8. `phone` is below 768; the desk never goes under 320px wide. */
 export const BREAKPOINTS = [
@@ -63,14 +62,10 @@ export function regionElement(name: RegionName, root: ParentNode = document): HT
   return root.querySelector<HTMLElement>(`[data-region="${name}"]`);
 }
 
-/**
- * The frame. Regions come out in the order of `REGIONS`, so while they are
- * `display: contents` the flattened child order is the same one version 1 had:
- * chrome, desk, tabs.
- */
-export function renderFrameHtml(regions: RegionHtml): string {
+/** The frame. Regions come out in the order of `REGIONS`. */
+export function renderFrameHtml(regions: RegionHtml, frameClass = ""): string {
   return `
-    <div class="desk-stack" data-app-frame>
+    <div class="desk-stack ${frameClass}" data-app-frame>
     ${REGIONS.map((name) => region(name, regions[name])).join("\n    ")}
     </div>`;
 }

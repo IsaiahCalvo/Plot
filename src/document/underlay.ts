@@ -1,5 +1,6 @@
 import { LAYER_UNDERLAY } from "./layers.ts";
 import type { Sheet } from "./sheet.ts";
+import { suggestUnderlayTone, type UnderlayDisplay, type UnderlayTone } from "./underlay-display.ts";
 
 /** pdf.js `AnnotationMode.DISABLE`. Kept here so Node tests never load pdf.js. */
 export const UNDERLAY_PDF_ANNOTATION_MODE = 0;
@@ -58,6 +59,8 @@ export type Underlay = {
   readonly placement: UnderlayPlacement;
   readonly pageScales: readonly UnderlayPageScale[];
   readonly layerId: string;
+  /** Faded or Color, and opacity. Missing means Faded, as every v1 job was. */
+  readonly display?: UnderlayDisplay;
 };
 
 export type PlaceUnderlayInput = {
@@ -68,6 +71,15 @@ export type PlaceUnderlayInput = {
   readonly pageCount?: number;
   readonly sourceWidth: number;
   readonly sourceHeight: number;
+  /** The tone the picker suggested from the pixels; missing picks by kind. */
+  readonly tone?: UnderlayTone;
+  /** Replacing an Underlay with a page of another size: keep the old Drawing Scale. */
+  readonly keepScale?: boolean;
+  /**
+   * Place the page at a standard scale, off the scale its architect printed on
+   * it (`native`, paper in per real in). Missing fits the page to the Viewport.
+   */
+  readonly placeAt?: { readonly native: number; readonly target: number; readonly label: string };
 };
 
 export function emptyUnderlay(): null {
@@ -153,6 +165,32 @@ export function fitUnderlayInViewport(input: {
   };
 }
 
+/** PDF user units are points: 72 to the inch on the architect's paper. */
+const PDF_UNITS_PER_IN = 72;
+
+/** The page at `target` paper in per real in, centered in the Viewport. */
+export function placeAtScale(input: {
+  viewport: { w: number; h: number };
+  sourceWidth: number;
+  sourceHeight: number;
+  native: number;
+  target: number;
+}): UnderlayPlacement {
+  if (!(input.native > 0) || !(input.target > 0)) {
+    throw new Error("Underlay scale is invalid");
+  }
+  const k = input.target / input.native / PDF_UNITS_PER_IN;
+  const widthIn = input.sourceWidth * k;
+  const heightIn = input.sourceHeight * k;
+  return { xIn: (input.viewport.w - widthIn) / 2, yIn: (input.viewport.h - heightIn) / 2, widthIn, heightIn };
+}
+
+/** The Drawing Scale a page placed at a standard scale carries: across the full page width. */
+function placedPageScale(page: number, sourceWidth: number, at: { native: number; target: number; label: string }): UnderlayPageScale {
+  const worldInches = sourceWidth / PDF_UNITS_PER_IN / at.native;
+  return { page, label: at.label, paperInPerWorldIn: at.target, worldInches, a: { u: 0, v: 0 }, b: { u: 1, v: 0 } };
+}
+
 export function sourceUnitFor(kind: UnderlayKind): UnderlaySourceUnit {
   return kind === "pdf" ? "pdfUser" : "px";
 }
@@ -186,13 +224,16 @@ export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: numbe
       height: requireFiniteInches(input.sourceHeight, "Underlay source height"),
       unit: sourceUnitFor(kind),
     },
-    placement: fitUnderlayInViewport({
-      viewport: input.viewport,
-      sourceWidth: input.sourceWidth,
-      sourceHeight: input.sourceHeight,
-    }),
-    pageScales: [],
+    placement: input.placeAt && kind === "pdf"
+      ? placeAtScale({ viewport: input.viewport, sourceWidth: input.sourceWidth, sourceHeight: input.sourceHeight, ...input.placeAt })
+      : fitUnderlayInViewport({
+          viewport: input.viewport,
+          sourceWidth: input.sourceWidth,
+          sourceHeight: input.sourceHeight,
+        }),
+    pageScales: input.placeAt && kind === "pdf" ? [placedPageScale(page, input.sourceWidth, input.placeAt)] : [],
     layerId: LAYER_UNDERLAY,
+    display: { tone: input.tone === "faded" || input.tone === "color" ? input.tone : suggestUnderlayTone(kind), opacity: 1 },
   };
 }
 

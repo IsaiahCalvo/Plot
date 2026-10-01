@@ -195,6 +195,8 @@ function lineLikeFromPoints(source: Shape, points: readonly Point[]): ShapeGeom 
           start: keepStart && source.geom.heads.start,
           end: keepEnd && source.geom.heads.end,
           sizeIn: source.geom.heads.sizeIn,
+          startStyle: source.geom.heads.startStyle,
+          endStyle: source.geom.heads.endStyle,
         }),
       };
     }

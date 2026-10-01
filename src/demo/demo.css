@@ -1,0 +1,60 @@
+/* The issued-PDF preview the demo shows instead of a download. */
+.demo-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: var(--desk);
+  animation: plot-pop-up var(--dur-fade) var(--ease);
+}
+
+.demo-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-25) var(--sp-4);
+  padding-top: calc(var(--sp-25) + env(safe-area-inset-top, 0px));
+  background: var(--chrome);
+  border-bottom: var(--bd-hairline);
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  color: var(--ink);
+}
+
+.demo-preview-title {
+  font-weight: var(--weight-strong);
+}
+
+.demo-preview-note {
+  flex: 1;
+  color: var(--ink-muted);
+  font-weight: var(--weight-regular);
+}
+
+.demo-preview-pages {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+}
+
+.demo-preview-pages canvas {
+  max-width: 100%;
+  height: auto;
+  background: var(--paper);
+  box-shadow: var(--shadow-paper);
+}
+
+.demo-preview-wait {
+  color: var(--ink-muted);
+  font: var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+@media (max-width: 640px) {
+  .demo-preview-note {
+    display: none;
+  }
+}

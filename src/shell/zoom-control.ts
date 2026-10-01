@@ -1,11 +1,18 @@
-import { camera, cameraApi, ZOOM_CHOICES, type ZoomChoice } from "./contracts.ts";
+import { snapGlyphSvg } from "../sheet/canvas-feedback.ts";
+import { slot } from "./paint-slots.ts";
+import type { SnapKind } from "../document/snap.ts";
+import { camera, cameraApi, historyFacts, statusFacts, ZOOM_CHOICES, type ZoomChoice } from "./contracts.ts";
 import { chromeState } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
+import { tipAttrs } from "./tooltip.ts";
+import { minimapOn } from "../sheet/minimap.ts";
+import { keyText } from "./keymap.ts";
 
 /**
- * §2.3 and §7.5 — the zoom stepper and its menu. Version 1 shipped no zoom
- * control at all (SC-1). W1 draws it; W2 implements the camera behind
- * `cameraApi`, so this file never touches `desk.ts`.
+ * Rayon's bottom-right strip, measured: a 28px snap toggle (blue tint when on)
+ * with a 20px caret, and a scale button with its own menu. Plot adds Undo and
+ * Redo at the left of the strip, since the dock no longer carries them. Both
+ * menus open above and fade in with the 3px slide.
  */
 
 const CHOICE_LABEL: Readonly<Record<string, string>> = {
@@ -15,18 +22,15 @@ const CHOICE_LABEL: Readonly<Record<string, string>> = {
 };
 
 const CHOICE_KEY: Readonly<Record<string, string>> = {
-  "fit-sheet": "Ctrl+0",
-  actual: "Ctrl+1",
+  "fit-sheet": keyText("fit-sheet"),
+  actual: keyText("zoom-actual"),
 };
 
 export function choiceLabel(choice: ZoomChoice): string {
   return typeof choice === "number" ? `${Math.round(choice * 100)}%` : CHOICE_LABEL[choice] ?? String(choice);
 }
 
-/**
- * The truth about zoom is W2's. Until `camera` is published, read what the desk
- * has already written onto itself, so the readout is never a comfortable lie.
- */
+/** The truth about zoom is W2's; until it is published, read what the desk painted. */
 export function currentZoom(): number {
   const reading = camera.get();
   if (reading.fitted || reading.zoom !== 1) {
@@ -44,28 +48,98 @@ export function zoomPercent(): string {
   return `${Math.round(currentZoom() * 100)}%`;
 }
 
-export function renderZoomControlHtml(): string {
+function escapeHtml(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+function historyHtml(): string {
+  const facts = historyFacts.peek();
+  const canUndo = facts?.canUndo() ?? false;
+  const canRedo = facts?.canRedo() ?? false;
+  const undoWhy = canUndo ? `Undo ${facts?.undoLabel() ?? ""}`.trim() : "Nothing to undo yet";
+  const redoWhy = canRedo ? `Redo ${facts?.redoLabel() ?? ""}`.trim() : "Nothing to redo";
+  return `
+    <button type="button" class="strip-btn" data-history="undo" ${canUndo ? "" : "disabled"} ${tipAttrs(undoWhy, keyText("undo"))}>${icon("undo")}</button>
+    <button type="button" class="strip-btn" data-history="redo" ${canRedo ? "" : "disabled"} ${tipAttrs(redoWhy, keyText("redo"))}>${icon("redo")}</button>`;
+}
+
+/** The canvas's own snap glyphs, drawn at 16 px, so the menu explains them. */
+const SNAP_LEGEND: readonly (readonly [SnapKind, string])[] = [
+  ["endpoint", "Endpoint"],
+  ["midpoint", "Midpoint"],
+  ["center", "Center"],
+  ["intersection", "Intersection"],
+  ["perpendicular", "Perpendicular"],
+  ["nearest", "Nearest"],
+];
+
+function legendGlyph(kind: SnapKind): string {
+  const hit = { kind, point: { xIn: 8 / 96, yIn: 8 / 96 }, distance: 0 };
+  return `<svg class="snap-legend-glyph" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">${snapGlyphSvg(hit, 1)}</svg>`;
+}
+
+function snapHtml(): string {
+  const on = statusFacts.get().snapOn;
+  const open = chromeState().flyout === "snap";
+  return `
+    <span class="strip-anchor">
+      <button type="button" class="strip-btn" data-snap-toggle aria-pressed="${on}" ${tipAttrs(on ? "Snap is on" : "Snap is off")}>${icon("magnet")}</button>
+      <button type="button" class="strip-caret" data-flyout="snap" aria-expanded="${open}" aria-haspopup="menu" ${tipAttrs("Snap settings")}>${icon("caret", 12)}</button>
+      <div class="popover flyout strip-menu snap-menu" role="menu" aria-label="Snap" ${open ? "" : "hidden"}>
+        <p class="menu-group">Snap to</p>
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-snap-toggle aria-checked="${on}">${on ? icon("check", 14) : ""}<span>Snapping</span><kbd>${keyText("snap")}</kbd></button>
+        <div class="menu-rule"></div>
+        <p class="menu-group">What the marks mean</p>
+        ${SNAP_LEGEND.map(([kind, label]) => `<div class="menu-item snap-legend" role="presentation">${legendGlyph(kind)}<span>${label}</span></div>`).join("")}
+        <div class="menu-rule"></div>
+        <p class="menu-note">Hold Shift while drawing to lock the angle to 15° steps.</p>
+      </div>
+    </span>`;
+}
+
+export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?: boolean } = {}): string {
   const open = chromeState().flyout === "zoom";
   const rows = ZOOM_CHOICES.map((choice) => {
     const key = typeof choice === "string" ? CHOICE_KEY[choice] : undefined;
     const value = typeof choice === "number" ? String(choice) : choice;
-    return `<button type="button" class="menu-item" role="menuitem" data-zoom-choice="${value}"><span>${choiceLabel(choice)}</span>${key ? `<kbd>${key}</kbd>` : ""}</button>`;
+    return `<button type="button" class="menu-item" role="menuitem" data-zoom-choice="${value}"><span>${choice === "actual" ? "Zoom to 100%" : typeof choice === "number" ? `Zoom to ${choiceLabel(choice)}` : choiceLabel(choice)}</span>${key ? `<kbd>${key}</kbd>` : ""}</button>`;
   }).join("");
+  const scale = input.scaleLabel && input.scaleLabel !== "None" ? input.scaleLabel : "No scale";
   return `
-    <div class="zoom" data-zoom>
-      <button type="button" class="zbtn" data-zoom-step="-1" aria-label="Zoom out" title="Zoom out — Ctrl+−">${icon("minus", 12)}</button>
-      <button type="button" class="zbtn-read num" data-zoom-readout data-flyout="zoom" aria-expanded="${open}" title="Fit sheet, Fit width, 100% and the preset steps"><span data-zoom-value>${zoomPercent()}</span>${icon("chev", 10)}</button>
-      <button type="button" class="zbtn" data-zoom-step="1" aria-label="Zoom in" title="Zoom in — Ctrl++">${icon("plus", 12)}</button>
-      <div class="popover flyout zoom-menu" role="menu" aria-label="Zoom" ${open ? "" : "hidden"}>${rows}</div>
+    <span class="strip-anchor strip-scale" data-zoom>
+      <button type="button" class="scale-btn" data-zoom-readout data-flyout="zoom" aria-expanded="${open}" aria-haspopup="menu" ${tipAttrs("Zoom and Drawing Scale")}>
+        <span class="scale-word" data-scale-word>${escapeHtml(scale.replace(" = ", "\u2009=\u2009"))}</span>${slot("zoom", `<span class="scale-zoom num" data-zoom-value>${zoomPercent()}</span>`)}${icon("caret", 12)}
+      </button>
+      <div class="popover flyout strip-menu zoom-menu" role="menu" aria-label="Zoom" ${open ? "" : "hidden"}>
+        <p class="menu-group">Zoom</p>
+        <button type="button" class="menu-item" role="menuitem" data-zoom-step="1"><span>Zoom in</span><kbd>${keyText("zoom-in")}</kbd></button>
+        <button type="button" class="menu-item" role="menuitem" data-zoom-step="-1"><span>Zoom out</span><kbd>${keyText("zoom-out")}</kbd></button>
+        <button type="button" class="menu-item" role="menuitem" data-zoom-selection><span>Zoom to selection</span><kbd>${keyText("zoom-selection")}</kbd></button>
+        ${rows}
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-minimap-toggle aria-checked="${minimapOn()}">${minimapOn() ? icon("check", 14) : ""}<span>Minimap</span><kbd>${keyText("minimap")}</kbd></button>
+        <div class="menu-rule"></div>
+        <p class="menu-group">Drawing Scale · ${escapeHtml(scale)}</p>
+        <button type="button" class="menu-item" role="menuitem" data-forward="[data-calibrate-start]" ${input.hasUnderlay ? "" : "disabled"}>${icon("ruler")}<span>Calibrate Drawing Scale…</span></button>
+      </div>
+    </span>`;
+}
+
+/** The whole strip, at the foot of the properties panel. */
+export function renderBottomStripHtml(input: { scaleLabel?: string; hasUnderlay?: boolean }): string {
+  return `
+    <div class="bottom-strip" data-bottom-strip>
+      ${slot("history", historyHtml())}
+      <span class="strip-sep" aria-hidden="true"></span>
+      ${snapHtml()}
+      ${renderZoomControlHtml(input)}
     </div>`;
 }
 
 /** Called after every paint and whenever the camera moves. */
 export function refreshZoomReadout(root: ParentNode = document): void {
-  const value = root.querySelector<HTMLElement>("[data-zoom-value]");
-  if (value) {
+  root.querySelectorAll<HTMLElement>("[data-zoom-value]").forEach((value) => {
     value.textContent = zoomPercent();
-  }
+  });
 }
 
 export function applyZoomChoice(raw: string): void {

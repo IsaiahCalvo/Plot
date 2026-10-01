@@ -1,3 +1,4 @@
+import { FIT_SPECS, fittedFontCss, type FitField } from "../document/title-block-fit.ts";
 import { cameraApi, deskFocus, statusFacts } from "../shell/contracts.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { STRIP_FIELD_ORDER, fieldSpec, parseRevisionFieldName } from "./title-block-layout.ts";
@@ -53,6 +54,8 @@ function install(): void {
   installed = true;
   document.addEventListener("dblclick", onDblclick, true);
   document.addEventListener("pointerdown", onPointerDown, true);
+  document.addEventListener("pointerup", onPointerUp, true);
+  document.addEventListener("pointercancel", onPointerCancel, true);
   document.addEventListener("keydown", onKeyDown, true);
   document.addEventListener("click", onClick, true);
   document.addEventListener("input", onFieldInput, true);
@@ -126,16 +129,29 @@ function activate(): void {
   }
   liftCommitBridge(root);
   for (const el of fieldsOf(root)) {
-    el.setAttribute("tabindex", "0");
+    el.setAttribute("tabindex", specOf(el)?.kind === "text" ? "0" : "-1");
     el.setAttribute("spellcheck", "false");
     if (specOf(el)?.kind === "text") {
       el.setAttribute("contenteditable", "plaintext-only");
     }
   }
-  if (!root.contains(document.activeElement)) {
+  // Critique 6, finding 1: every commit from the right panel repaints the strip.
+  // Taking the caret then threw Tab out of the panel and onto the paper, where
+  // the next words replaced another field. The strip only takes the caret when
+  // he is not already typing somewhere else.
+  if (!root.contains(document.activeElement) && !typingElsewhere(root)) {
     focusEntryField(root);
   }
   reportOverflow(root);
+}
+
+/** True while a text field outside the strip (the right panel's list) has the caret. */
+export function typingElsewhere(root: HTMLElement, active: Element | null = document.activeElement): boolean {
+  if (!(active instanceof HTMLElement) || root.contains(active)) {
+    return false;
+  }
+  // The panel's revision rows are buttons; an undo there must not throw the caret onto the paper.
+  return active.matches("input:not([type=button]):not([type=checkbox]):not([type=radio]), textarea, select") || active.isContentEditable || active.closest("[data-rev-section]") !== null;
 }
 
 /**
@@ -207,7 +223,7 @@ function placeCaret(el: HTMLElement, caret: number | null): void {
  * route knocks on that same door. `docs/ui/integration-requests/w4.md` asks the
  * integrator for a `deskFocusApi` slot so this becomes a plain call.
  */
-function leaveTitleBlockMode(): void {
+export function leaveTitleBlockMode(): void {
   if (document.activeElement instanceof HTMLElement) {
     document.activeElement.blur();
   }
@@ -253,15 +269,30 @@ function stepField(from: HTMLElement, direction: 1 | -1): void {
   if (!root) {
     return;
   }
-  const all = fieldsOf(root);
+  // Tab stops only where he types: Sheet in Set, Drawing Number, Size, Scale
+  // and For Record are computed, as an AutoCAD attribute editor skips constants.
+  const all = fieldsOf(root).filter((el) => el === from || specOf(el)?.kind === "text");
   const index = all.indexOf(from);
   const next = all[(index + direction + all.length) % all.length];
   if (!next) {
     return;
   }
   next.focus({ preventScroll: true });
-  placeCaret(next, null);
+  // Critique 4, finding 8: Tab into a filled field selects its words, as in
+  // every form and in Excel, so typing replaces them. A click keeps a caret.
+  selectContents(next);
   reveal(next);
+}
+
+function selectContents(el: HTMLElement): void {
+  const selection = window.getSelection();
+  if (!selection || !el.isContentEditable) {
+    return;
+  }
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  selection.removeAllRanges();
+  selection.addRange(range);
 }
 
 function onPointerDown(event: PointerEvent): void {
@@ -273,14 +304,72 @@ function onPointerDown(event: PointerEvent): void {
     // A click inside the strip moves the caret. It must not start the desk's
     // touch pan, which would swallow the tap on a phone.
     event.stopPropagation();
+    // Turned 90 degrees, a field is 9 px across at Fit sheet (feel audit 19).
+    // A press that just misses one lands in the nearest field within reach,
+    // the way a hit pad works for a grip. Nothing on the strip moves.
+    if (!event.target.closest("[data-field]")) {
+      const near = nearestField(root, event.clientX, event.clientY, event.pointerType === "touch" ? 16 : 8);
+      if (near && specOf(near)?.kind !== "flag") {
+        event.preventDefault();
+        near.focus({ preventScroll: true });
+        placeCaret(near, null);
+      }
+    }
     return;
   }
-  // §6.3 — paper or desk leaves. The chrome and the dialogs do not.
-  if (!event.target.closest(".desk")) {
+  // §6.3 — a click on the paper or desk leaves. The chrome, the dialogs and the
+  // scrollbars do not. It is a click, as Survey ends an edit on a click on empty
+  // space: a press that travels (a pan, a pinch) is not a leave, and a drag that
+  // started inside the strip never gets here.
+  if (!event.target.closest(".desk") || event.target.closest("[data-scroll-rails], .scroll-thumb")) {
     return;
   }
-  event.stopPropagation();
+  if (event.button !== 0) {
+    return;
+  }
+  // A finger may be starting a pan, so let the desk see it; a mouse press is
+  // only ever the leave.
+  if (event.pointerType !== "touch" && !event.target.closest(".desk.space-pan, [data-desk].space-pan")) {
+    event.stopPropagation();
+  }
+  leavePress = { id: event.pointerId, x: event.clientX, y: event.clientY };
+}
+
+let leavePress: { id: number; x: number; y: number } | null = null;
+
+/** The editable field whose painted box is nearest a screen point, within `reach` px. */
+function nearestField(root: HTMLElement, x: number, y: number, reach: number): HTMLElement | null {
+  let best: HTMLElement | null = null;
+  let bestGap = reach;
+  for (const field of fieldsOf(root)) {
+    if (!field.isContentEditable) continue;
+    const box = field.getBoundingClientRect();
+    const gap = Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom));
+    if (gap <= bestGap) {
+      best = field;
+      bestGap = gap;
+    }
+  }
+  return best;
+}
+
+/** Survey's click-versus-drag slop, in screen pixels. */
+const LEAVE_SLOP_PX = 5;
+
+function onPointerUp(event: PointerEvent): void {
+  const press = leavePress;
+  if (!press || press.id !== event.pointerId) {
+    return;
+  }
+  leavePress = null;
+  if (!stripElement() || Math.hypot(event.clientX - press.x, event.clientY - press.y) > LEAVE_SLOP_PX) {
+    return;
+  }
   leaveTitleBlockMode();
+}
+
+function onPointerCancel(): void {
+  leavePress = null;
 }
 
 function onDblclick(event: MouseEvent): void {
@@ -355,7 +444,69 @@ function onFieldInput(event: Event): void {
     input.dispatchEvent(new Event("input", { bubbles: true }));
     syncing = false;
   }
+  fillRevisionRow(el);
+  refit(el);
   reportOverflow(stripElement());
+}
+
+/** Shrink to fit as he types, the size the PDF will print (critique 4, finding 3). */
+function refit(el: HTMLElement): void {
+  const name = el.dataset.field ?? "";
+  if (!(name in FIT_SPECS)) {
+    return;
+  }
+  el.style.fontSize = fittedFontCss(name as FitField, fieldText(el)).replace("font-size:", "");
+}
+
+/** Write one field on the paper and carry it to the model, as typing would. */
+function writeField(name: string, text: string): void {
+  const painted = document.querySelector<HTMLElement>(`${STRIP_SELECTOR} [data-field="${name}"]`);
+  const input = commitInput(name);
+  if (!painted || !input) {
+    return;
+  }
+  syncing = true;
+  painted.textContent = text;
+  input.value = text;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  syncing = false;
+}
+
+function cellText(row: number, column: string): string {
+  const el = document.querySelector<HTMLElement>(`${STRIP_SELECTOR} [data-field="revision-${row}-${column}"]`);
+  return el ? fieldText(el).trim() : "";
+}
+
+/** 09/28/26: the date as the revision rows are written by hand. */
+export function revisionDate(now: Date): string {
+  const two = (n: number): string => String(n).padStart(2, "0");
+  return `${two(now.getMonth() + 1)}/${two(now.getDate())}/${two(now.getFullYear() % 100)}`;
+}
+
+/**
+ * The first keystroke in an empty revision row fills the rest of it: the next
+ * number, today's date and the last initials used, the way Bluebeam's
+ * revision stamp dates itself. Tabbing through an empty row writes nothing.
+ */
+function fillRevisionRow(el: HTMLElement): void {
+  const at = parseRevisionFieldName(el.dataset.field ?? "");
+  if (!at || fieldText(el).trim() === "") {
+    return;
+  }
+  const others = ["number", "date", "description", "by"].filter((column) => column !== at.column);
+  if (others.some((column) => cellText(at.row, column) !== "")) {
+    return;
+  }
+  let lastNumber: number | null = null;
+  let lastBy = "";
+  for (let row = at.row - 1; row >= 0; row -= 1) {
+    const n = Number.parseInt(cellText(row, "number"), 10);
+    if (lastNumber === null && Number.isFinite(n)) lastNumber = n;
+    if (!lastBy) lastBy = cellText(row, "by");
+  }
+  if (at.column !== "number") writeField(`revision-${at.row}-number`, String(lastNumber === null ? 0 : lastNumber + 1));
+  if (at.column !== "date") writeField(`revision-${at.row}-date`, revisionDate(new Date()));
+  if (at.column !== "by" && lastBy) writeField(`revision-${at.row}-by`, lastBy);
 }
 
 /** The other direction: anything that writes a commit input paints the strip. */
@@ -405,17 +556,41 @@ function reportOverflow(root: HTMLElement | null): void {
   statusFacts.set({ ...statusFacts.get(), warning: warnings[0] ?? null });
 }
 
+/** Layout pixels from the page top, before any transform: the strip is turned 90°. */
+function layoutTop(el: HTMLElement): number {
+  let top = 0;
+  for (let node: HTMLElement | null = el; node; node = node.offsetParent as HTMLElement | null) {
+    top += node.offsetTop;
+  }
+  return top;
+}
+
+/**
+ * Measured in the strip's own layout, not on screen. The strip is rotated, so
+ * screen boxes swap height for width; that is how a revision `#` of `0` read
+ * as 20 lines over while Systems Description spilled into Drawing Size
+ * unflagged (workflow audit 11).
+ */
 function measureOverflow(el: HTMLElement): { over: number; lineHeight: number } {
   const style = getComputedStyle(el);
   const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2 || 0;
-  const range = document.createRange();
-  range.selectNodeContents(el);
-  const ink = range.getBoundingClientRect();
-  range.detach();
-  const own = el.getBoundingClientRect();
-  const parent = el.parentElement?.getBoundingClientRect();
-  const limit = Math.min(own.bottom, parent ? parent.bottom : own.bottom);
-  return { over: ink.height > 0 ? ink.bottom - limit : 0, lineHeight };
+  if (fieldText(el).trim() === "" || lineHeight <= 0) {
+    return { over: 0, lineHeight };
+  }
+  // A revision cell is one line tall; the table grows a row instead of clipping it.
+  if (el.tagName === "TD") {
+    const pad = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
+    const lines = Math.round((el.scrollHeight - pad) / lineHeight);
+    return { over: Math.max(0, lines - 1) * lineHeight, lineHeight };
+  }
+  const cell = el.parentElement;
+  if (!cell || cell.clientHeight === 0) {
+    return { over: 0, lineHeight };
+  }
+  const slop = 2;
+  const bottom = layoutTop(el) + el.scrollHeight;
+  const limit = layoutTop(cell) + cell.clientHeight;
+  return { over: Math.max(0, bottom - limit - slop), lineHeight };
 }
 
 /**

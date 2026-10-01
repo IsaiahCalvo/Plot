@@ -1,24 +1,58 @@
-import { mkdirSync, readdirSync, statSync } from "node:fs";
+import { mkdirSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import type { Plugin } from "vite";
 import { existsSync, readFileSync } from "node:fs";
 import {
   listPlotsInJobFolder,
-  openPlot,
   parsePlot,
   patchingXlsxPathFor,
   plotFileName,
   preparePlotForSave,
   resolveJobsRoot,
   resolveUnderRoot,
-  saveNewPlot,
-  savePlot,
   issuePlot,
   inspectIssuePdf,
   assertSafeRelativeName,
   type PrintScope,
 } from "../document/index.ts";
+import {
+  inspectPlot,
+  listBackups,
+  PlotDamaged,
+  PlotSaveRefused,
+  readPlot,
+  renamePlot,
+  restoreBackup,
+  writePlot,
+} from "../document/plot-store.ts";
+import {
+  emptyTypicalsLibrary,
+  parseTypicalsLibrary,
+  savePartToLibrary,
+  saveTypicalToLibrary,
+  TYPICALS_LIBRARY_FILE,
+  type TypicalsLibrary,
+} from "../document/typicals-library.ts";
+import { parseTypical } from "../document/typicals-parse.ts";
+import { parseWiring } from "../document/typical-wiring-parse.ts";
+import { parseCableTypes } from "../document/cable-types.ts";
+
+/**
+ * The EDC Typicals library file sits in the jobs root beside the job folders
+ * (a file, so it is never listed as a job). Missing means nothing saved yet.
+ */
+function readTypicalsLibrary(root: string): TypicalsLibrary {
+  const file = path.join(root, TYPICALS_LIBRARY_FILE);
+  return existsSync(file) ? parseTypicalsLibrary(readFileSync(file, "utf8")) : emptyTypicalsLibrary();
+}
+
+function writeTypicalsLibrary(root: string, library: TypicalsLibrary): void {
+  const file = path.join(root, TYPICALS_LIBRARY_FILE);
+  const temp = `${file}.${process.pid}.tmp`;
+  writeFileSync(temp, `${JSON.stringify(library, null, 2)}\n`);
+  renameSync(temp, file);
+}
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status;
@@ -89,6 +123,36 @@ export function plotLocalApi(): Plugin {
             return;
           }
 
+          if (req.method === "GET" && url === "/api/typicals-library") {
+            sendJson(res, 200, { library: readTypicalsLibrary(root) });
+            return;
+          }
+
+          if (req.method === "POST" && url === "/api/typicals-library/save") {
+            const body = await readJson(req);
+            if (!isRecord(body) || !isRecord(body.typical)) {
+              sendJson(res, 400, { error: "typical is required" });
+              return;
+            }
+            const library = saveTypicalToLibrary(readTypicalsLibrary(root), parseTypical(body.typical), parseCableTypes(body.cableTypes ?? []));
+            writeTypicalsLibrary(root, library);
+            sendJson(res, 200, { library });
+            return;
+          }
+
+          if (req.method === "POST" && url === "/api/typicals-library/save-part") {
+            const body = await readJson(req);
+            const part = isRecord(body) ? parseWiring({ context: {}, parts: [body.part] })?.parts[0] : undefined;
+            if (!isRecord(body) || typeof body.name !== "string" || !body.name.trim() || !part) {
+              sendJson(res, 400, { error: "A part and a name are required" });
+              return;
+            }
+            const library = savePartToLibrary(readTypicalsLibrary(root), body.name, part);
+            writeTypicalsLibrary(root, library);
+            sendJson(res, 200, { library });
+            return;
+          }
+
           if (req.method === "GET" && url === "/api/jobs") {
             sendJson(res, 200, { jobFolders: listJobFolders(root) });
             return;
@@ -98,10 +162,13 @@ export function plotLocalApi(): Plugin {
             const plots = listJobFolders(root).flatMap((jobFolder) => {
               try {
                 const folder = resolveUnderRoot(root, assertSafeRelativeName(jobFolder, "Job folder"));
+                // A damaged file is listed with its reason, not hidden and not
+                // left to fail after he picks it (critique 6, leftover a).
                 return listPlotsInJobFolder({ folder }).map((filePath) => ({
                   name: path.basename(filePath),
                   path: path.relative(root, filePath),
                   jobFolder,
+                  ...inspectPlot(filePath),
                 }));
               } catch {
                 return [];
@@ -133,21 +200,60 @@ export function plotLocalApi(): Plugin {
             }
             const document = preparePlotForSave(parsePlot(JSON.stringify(body.document)));
             const jobFolder = assertSafeRelativeName(body.jobFolder, "Job folder");
-            const fileName =
-              typeof body.fileName === "string" && body.fileName.trim().length > 0
-                ? assertSafeRelativeName(body.fileName, "File name")
-                : plotFileName(document.project.name);
+            const named = typeof body.fileName === "string" && body.fileName.trim().length > 0;
+            const fileName = named ? assertSafeRelativeName(String(body.fileName), "File name") : plotFileName(document.project.name);
             const filePath = resolveUnderRoot(root, path.join(jobFolder, fileName));
-            const creating = typeof body.fileName !== "string" || body.fileName.trim().length === 0;
-            if (creating) {
-              saveNewPlot({ document, path: filePath });
-            } else {
-              savePlot({ document, path: filePath });
-            }
-            sendJson(res, 200, {
+            // No file name, or `create`, is a new job file: never written over one.
+            const saved = writePlot({
               document,
-              path: path.relative(root, filePath),
+              path: filePath,
+              create: !named || body.create === true,
+              baseRevision: typeof body.baseRevision === "string" ? body.baseRevision : null,
             });
+            // A lean save (the desk's autosave) keeps the document it sent.
+            const reply = { path: path.relative(root, filePath), revision: saved.revision, modifiedAt: saved.modifiedAt };
+            sendJson(res, 200, body.lean === true ? reply : { ...reply, document });
+            return;
+          }
+
+          if (req.method === "POST" && url === "/api/plots/rename") {
+            const body = await readJson(req);
+            if (!isRecord(body) || typeof body.path !== "string" || typeof body.name !== "string" || !("document" in body)) {
+              sendJson(res, 400, { error: "path, name and document are required" });
+              return;
+            }
+            const from = resolveUnderRoot(root, body.path);
+            const document = preparePlotForSave(parsePlot(JSON.stringify(body.document)));
+            const to = resolveUnderRoot(root, path.join(path.dirname(path.relative(root, from)), plotFileName(body.name)));
+            const saved = renamePlot({
+              document,
+              from,
+              to,
+              baseRevision: typeof body.baseRevision === "string" ? body.baseRevision : null,
+            });
+            sendJson(res, 200, { document, path: path.relative(root, to), revision: saved.revision, modifiedAt: saved.modifiedAt });
+            return;
+          }
+
+          if (req.method === "POST" && url === "/api/plots/backups") {
+            const body = await readJson(req);
+            if (!isRecord(body) || typeof body.path !== "string") {
+              sendJson(res, 400, { error: "path is required" });
+              return;
+            }
+            sendJson(res, 200, { backups: listBackups(resolveUnderRoot(root, body.path)) });
+            return;
+          }
+
+          if (req.method === "POST" && url === "/api/plots/restore-backup") {
+            const body = await readJson(req);
+            if (!isRecord(body) || typeof body.path !== "string" || typeof body.backup !== "string") {
+              sendJson(res, 400, { error: "path and backup are required" });
+              return;
+            }
+            const filePath = resolveUnderRoot(root, body.path);
+            const restored = restoreBackup({ path: filePath, backup: body.backup });
+            sendJson(res, 200, { ...restored, path: path.relative(root, filePath) });
             return;
           }
 
@@ -168,6 +274,22 @@ export function plotLocalApi(): Plugin {
             return;
           }
 
+          // The issued set, shown in the browser's own PDF viewer from the
+          // Issue toast's Open PDF (critique 6, finding 9). Only a .pdf under the root.
+          const issuedPdf = /^\/api\/plots\/pdf\?path=(.+)$/.exec(url);
+          if (req.method === "GET" && issuedPdf) {
+            const filePath = resolveUnderRoot(root, decodeURIComponent(issuedPdf[1] ?? ""));
+            if (!filePath.toLowerCase().endsWith(".pdf") || !existsSync(filePath)) {
+              sendJson(res, 404, { error: "That PDF is not in the job folder" });
+              return;
+            }
+            res.statusCode = 200;
+            res.setHeader("Content-Type", "application/pdf");
+            res.setHeader("Content-Disposition", `inline; filename="${path.basename(filePath).replace(/"/g, "")}"`);
+            res.end(readFileSync(filePath));
+            return;
+          }
+
           if (req.method === "POST" && url === "/api/plots/issue") {
             const body = await readJson(req);
             if (!isRecord(body) || typeof body.jobFolder !== "string" || !("document" in body)) {
@@ -182,7 +304,7 @@ export function plotLocalApi(): Plugin {
                 : plotFileName(document.project.name).replace(/\.plt$/i, ".pdf");
             const filePath = resolveUnderRoot(root, path.join(jobFolder, fileName.endsWith(".pdf") ? fileName : `${fileName}.pdf`));
             const scope = isRecord(body.scope) ? (body.scope as PrintScope) : { kind: "all" as const };
-            const issuedPath = issuePlot({ document, path: filePath, scope });
+            const issuedPath = await issuePlot({ document, path: filePath, scope });
             const inspection = inspectIssuePdf(readFileSync(issuedPath));
             sendJson(res, 200, {
               path: path.relative(root, issuedPath),
@@ -199,15 +321,21 @@ export function plotLocalApi(): Plugin {
               return;
             }
             const filePath = resolveUnderRoot(root, body.path);
-            sendJson(res, 200, {
-              document: openPlot({ path: filePath }),
-              path: path.relative(root, filePath),
-            });
+            const opened = readPlot(filePath);
+            sendJson(res, 200, { ...opened, path: path.relative(root, filePath) });
             return;
           }
 
           sendJson(res, 404, { error: "Not found" });
         } catch (error) {
+          if (error instanceof PlotSaveRefused) {
+            sendJson(res, 409, { error: error.message, code: error.code, current: error.current });
+            return;
+          }
+          if (error instanceof PlotDamaged) {
+            sendJson(res, 422, { error: error.message, code: error.code, fileName: error.fileName, backup: error.backup });
+            return;
+          }
           const message = error instanceof Error ? error.message : "Request failed";
           const missing = message.includes("ENOENT");
           sendJson(res, missing ? 404 : 400, {

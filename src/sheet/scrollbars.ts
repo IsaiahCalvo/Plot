@@ -8,14 +8,22 @@
  * bars exist — they are derived state, re-read on scroll and on resize.
  */
 
-/** §7.2's constants. They carry the feel, so they are named, not inlined. */
-export const RAIL = 12;
-export const THUMB_REST = 3;
-export const THUMB_HOVER = 6;
-export const MIN_THUMB = 36;
-export const EDGE_INSET = 6;
+/**
+ * Rayon's ScrollArea, measured live (docs/research/rayon-live-study.md §11):
+ * an 8px track with 2px padding holding a 4px pill, an 18px minimum thumb,
+ * shown the moment a scroll starts and gone with no fade about 700ms after the
+ * last scroll (Radix's 100ms scroll-end debounce plus its 600ms hide delay).
+ * Hover tints the whole track; the thumb does not thicken. The CSS twins are
+ * the `--scroll-*` tokens in tokens.css, painted by src/styles/scroll.css. Every
+ * other scroller in the app gets the same bar from src/shell/scroll-area.ts.
+ */
+export const RAIL = 8;
+export const THUMB_REST = 4;
+export const THUMB_HOVER = 4;
+export const MIN_THUMB = 18;
+export const EDGE_INSET = 2;
 export const HOLD_MS = 700;
-export const FADE_MS = 200;
+export const FADE_MS = 0;
 
 export type AxisMetrics = {
   /** Offset of the thumb's near end from the rail's near end, in px. */
@@ -32,9 +40,9 @@ export type AxisMetrics = {
  * The one piece of arithmetic in the whole feature. Pure, so it is tested
  * without a browser.
  *
- * `ratio = viewport / content`, `size = clamp(track × ratio, 36, usableTrack)`,
+ * `ratio = viewport / content`, `size = clamp(usableTrack × ratio, 18, usableTrack)`,
  * `travel = max(0, usableTrack − size)`,
- * `start = 6 + travel × (scrollOffset / maxScroll)`.
+ * `start = 2 + travel × (scrollOffset / maxScroll)`, as Radix's ScrollArea does.
  */
 export function scrollbarAxis(input: {
   viewportSize: number;
@@ -52,7 +60,7 @@ export function scrollbarAxis(input: {
     return { start: edgeInset, size: 0, travel: 0, maxScroll };
   }
   const ratio = input.viewportSize / input.contentSize;
-  const rawSize = input.trackSize * ratio;
+  const rawSize = usableTrack * ratio;
   const size = Math.min(usableTrack, Math.max(Math.min(minimumThumbSize, usableTrack), rawSize));
   const travel = Math.max(0, usableTrack - size);
   const progress = maxScroll > 0 ? clamp01(input.scrollOffset / maxScroll) : 0;
@@ -192,6 +200,10 @@ export function createFadeClock(
       apply({ visible: true, painted: true });
       hold = setTimeout(() => {
         hold = null;
+        if (fadeMs <= 0) {
+          apply({ visible: false, painted: false });
+          return;
+        }
         apply({ visible: false, painted: true });
         fade = setTimeout(() => {
           fade = null;
@@ -280,7 +292,16 @@ export function bindScrollbars(input: {
 
   const onScroll = (): void => show();
   desk.addEventListener("scroll", onScroll, { passive: true });
-  desk.addEventListener("pointerenter", onScroll);
+  // Rayon paints no scrollbar at rest. They show on scroll, wheel, zoom and
+  // pan, and when the pointer comes to the edge where their track is; merely
+  // entering the canvas (which every repaint looks like) does not show them.
+  const nearTrack = (event: PointerEvent): void => {
+    const box = desk.getBoundingClientRect();
+    if (box.right - event.clientX <= 14 || box.bottom - event.clientY <= 14) {
+      show();
+    }
+  };
+  desk.addEventListener("pointermove", nearTrack, { passive: true });
   desk.addEventListener("wheel", onScroll, { passive: true });
 
   for (const axis of ["horizontal", "vertical"] as const) {
@@ -338,7 +359,7 @@ export function bindScrollbars(input: {
     refresh,
     destroy(): void {
       desk.removeEventListener("scroll", onScroll);
-      desk.removeEventListener("pointerenter", onScroll);
+      desk.removeEventListener("pointermove", nearTrack);
       desk.removeEventListener("wheel", onScroll);
       observer?.disconnect();
       clock.cancel();

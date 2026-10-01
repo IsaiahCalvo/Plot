@@ -1,13 +1,18 @@
+import { planTextNow } from "../document/plan-text-read.ts";
+import { editPromptText, isEditTool, type EditTool, type NewEditTool } from "./edit-spec.ts";
+import { editSession, promptNow } from "./edit-state.ts";
 import type { Device } from "../document/device.ts";
-import { constrainSegmentTo15, distance, samePoint, wallEdges, MIN_SEGMENT_IN, type Point } from "../document/geom.ts";
+import { constrainSegmentTo15, distance, samePoint, MIN_SEGMENT_IN, type Point } from "../document/geom.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import type { PlotSelection, Sheet } from "../document/model.ts";
 import { selectionItems } from "../document/select.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
-import { snapPoint, type SnapHit } from "../document/snap.ts";
+import { apertureInches, snapPoint, type SnapAxis, type SnapHit } from "../document/snap.ts";
 import { calloutAnchor, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom } from "../document/shapes.ts";
 import { arcFromConstruction, circleFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { cloudOutline } from "../document/cloud.ts";
+import { PLAN_CASING_IN, planNeedsCasing } from "../document/underlay-display.ts";
+import { textBackgroundOf } from "../document/text-background.ts";
 import {
   bodyInsetIn,
   dragOutPassesGate,
@@ -17,24 +22,35 @@ import {
   solidHeadPoints,
   type DragOutTool,
 } from "../document/drawing-geometry.ts";
-import { shapeBox, type Box } from "../document/shapes.ts";
+import { shapeBox, type Box, type HeadStyle } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
+import { isEditingText } from "./text-edit.ts";
 import {
   EDGE_BAR_PX,
   ENDPOINT_PX,
+  GHOST_PX,
   HANDLE_PX,
   handleSize,
   handlesForShape,
-  rotateGrabUnits,
-  ROTATE_R_PX,
+  RING_PX,
+  ROTATE_ZONE_R_PX,
   SECONDARY_PX,
   type Handle,
 } from "./handles.ts";
 import { hitStrokeUnits } from "./hit.ts";
+import { isBoxMode, pickedVertex, syncGripState } from "./grip-state.ts";
+import { pageScaleOf } from "../document/scale.ts";
+import { boxPillsSvg, crossSvg, segmentPillsSvg, snapGlyphSvg } from "./canvas-feedback.ts";
+import { svgForDimension } from "./dimension-svg.ts";
+import { annotatePrompt, isAnnotateTool } from "./annotate-state.ts";
+import { symbolCasingSvg, symbolShapeParts } from "./symbol-svg.ts";
+import { wallDraftSvg, wallScene, wallSceneAboveSvg, wallSceneBelowSvg, wallSceneCasingSvg, wallShapeParts } from "./wall-svg.ts";
+import { draftThicknessIn, syncOpeningFocus, wallDraft } from "./wall-focus.ts";
 
 export type DrawTool =
   | "line"
   | "wall"
+  | "divider"
   | "arrow"
   | "polyline"
   | "polygon"
@@ -47,11 +63,12 @@ export type DrawTool =
   | "text"
   | "callout"
   | "view";
-export type DeskTool = "select" | "erase" | "trim" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | DrawTool;
+export type DeskTool = "select" | "erase" | "trim" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | "dimension" | "measure" | "opening" | "zone" | NewEditTool | DrawTool;
 
 export const DRAW_TOOLS: readonly DrawTool[] = [
   "line",
   "wall",
+  "divider",
   "arrow",
   "polyline",
   "polygon",
@@ -70,6 +87,7 @@ export const STREAM_TOOLS: readonly DrawTool[] = ["pen", "freehand"];
 export const CLICK_DRAW_TOOLS: readonly DrawTool[] = [
   "line",
   "wall",
+  "divider",
   "arrow",
   "polyline",
   "polygon",
@@ -85,6 +103,8 @@ export const CLICK_DRAW_TOOLS: readonly DrawTool[] = [
 export type DrawCommit =
   | { readonly type: "drawLine"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
   | { readonly type: "drawWall"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
+  | { readonly type: "drawZoneDivider"; readonly a: Point; readonly b: Point }
+  | { readonly type: "drawWalls"; readonly points: readonly Point[]; readonly closed: boolean; readonly thicknessIn: number | null }
   | { readonly type: "drawArrow"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
   | { readonly type: "drawPolyline"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
   | { readonly type: "drawPolygon"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
@@ -141,6 +161,7 @@ function escapeAttr(value: string): string {
 const DRAW_LABEL: { readonly [Tool in DrawTool]: string } = {
   line: "Line",
   wall: "Wall",
+  divider: "Zone divider",
   arrow: "Arrow",
   polyline: "Polyline",
   polygon: "Polygon",
@@ -239,11 +260,23 @@ function circleLabel(kind: CircleConstruction): string {
 
 /** The short line Rayon puts in the bar above the dock. */
 export function commandPrompt(tool: DeskTool, pending: number): string {
+  if (isAnnotateTool(tool)) {
+    return annotatePrompt(tool);
+  }
   if (tool === "select") {
     return "";
   }
+  if (isEditTool(tool)) {
+    return editSession()?.tool === tool ? promptNow(0) : editPromptText(tool as EditTool, { picking: false, step: 0, picked: 0 });
+  }
   if (tool === "erase") {
     return "Click what to erase";
+  }
+  if (tool === "opening") {
+    return "Click a wall to place the opening, then the side it swings to";
+  }
+  if (tool === "zone") {
+    return "Click inside a room closed by walls";
   }
   if (tool === "trim") {
     return "Click the piece to trim";
@@ -282,13 +315,33 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   if (tool === "circle") {
     return pending ? "Set the radius" : "Set the center";
   }
-  if (tool === "rectangle" || tool === "view" || tool === "cloud" || tool === "text") {
+  // A text box opens on one click; while he types, the prompt says so (critique 5).
+  if (tool === "text" && isEditingText()) {
+    return "Type the text · Enter for a new line · Esc or a click away keeps it";
+  }
+  if (tool === "text") {
+    return pending ? "Set the other corner" : "Click where the text goes, or drag its box";
+  }
+  if (tool === "rectangle" || tool === "view" || tool === "cloud") {
     return pending ? "Set the other corner" : "Set the first point";
   }
-  if (pending > 0 && (tool === "line" || tool === "wall" || tool === "arrow" || tool === "polyline")) {
-    return "Set another point or type a distance";
+  if (tool === "divider") {
+    return pending ? "Set the end, on the far wall" : "Set the first point, on a wall";
   }
-  if (tool === "line" || tool === "wall" || tool === "arrow" || tool === "polyline" || tool === "arc" || tool === "polygon" || tool === "pen" || tool === "freehand" || tool === "callout") {
+  if (pending > 0 && (tool === "line" || tool === "wall" || tool === "arrow" || tool === "polyline")) {
+    return tool === "polyline" ? "Set another point or type a distance, double-click to finish" : "Set another point or type a distance";
+  }
+  // Rayon's prompts move on with each press: start, end, place.
+  if (tool === "callout") {
+    return pending === 0 ? "Set the arrow point" : pending === 1 ? "Set the first corner of the text" : "Set the other corner of the text";
+  }
+  if (tool === "arc" && pending > 0) {
+    return pending === 1 ? "Set the second point" : "Set the end point";
+  }
+  if (tool === "polygon" && pending > 0) {
+    return pending < 3 ? "Set another point" : "Set another point, or the first point to close";
+  }
+  if (tool === "line" || tool === "wall" || tool === "arrow" || tool === "polyline" || tool === "arc" || tool === "polygon" || tool === "pen" || tool === "freehand") {
     return "Set the first point";
   }
   return "";
@@ -301,6 +354,9 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
 export function commitTypedSpan(distanceIn: number, angleDeg: number | null): DrawCommit | null {
   if (!session || session.points.length < 1 || !(distanceIn > 0)) {
     return null;
+  }
+  if (session.tool === "wall") {
+    return typedWallCorner(session, distanceIn, angleDeg);
   }
   const origin = session.points[0];
   if (!origin) {
@@ -322,12 +378,52 @@ export function commitTypedSpan(distanceIn: number, angleDeg: number | null): Dr
   return finishDraw();
 }
 
+/**
+ * A Wall run keeps going: a typed length adds the next corner from the last
+ * one, the way Rayon's Wall does, and the run stays open for the next length.
+ * With no typed angle the direction is the pointer's: square when it is within
+ * 15 degrees of square, else the nearest 15 degrees, because walls meet square
+ * far more often than not. Typing the
+ * run back onto its first corner closes the room.
+ */
+function typedWallCorner(live: DrawSession, distanceIn: number, angleDeg: number | null): DrawCommit | null {
+  const origin = live.points[live.points.length - 1]!;
+  const cursor = live.cursor;
+  let rad: number;
+  if (angleDeg != null && !Number.isNaN(angleDeg)) {
+    rad = (angleDeg * Math.PI) / 180;
+  } else if (cursor && !samePoint(cursor, origin)) {
+    const raw = Math.atan2(-(cursor.yIn - origin.yIn), cursor.xIn - origin.xIn);
+    const square = Math.round(raw / (Math.PI / 2)) * (Math.PI / 2);
+    const step = (15 * Math.PI) / 180;
+    rad = Math.abs(raw - square) <= step ? square : Math.round(raw / step) * step;
+  } else {
+    rad = 0;
+  }
+  const next = { xIn: origin.xIn + Math.cos(rad) * distanceIn, yIn: origin.yIn - Math.sin(rad) * distanceIn };
+  const first = live.points[0]!;
+  if (live.points.length >= 3 && samePoint(first, next, 1e-3)) {
+    live.points = [...live.points, first];
+    return finishDraw();
+  }
+  live.points = [...live.points, next];
+  live.cursor = next;
+  return null;
+}
+
 export function drawHint(tool: DeskTool, pending: number): string {
+  if (tool === "divider") {
+    return pending
+      ? "Zone divider · Click on the far wall · Shift 15° · Esc cancels"
+      : "Zone divider · Click on a wall, then across the room to another wall";
+  }
   if (tool === "line") {
     return pending ? "Line · Click the other end · Shift 15° · Esc cancels" : "Line · Click two points · Shift locks 15° · Esc cancels";
   }
   if (tool === "wall") {
-    return pending ? "Wall · Click the other end · Shift 15° · Esc cancels" : "Wall · Click two points · two parallel lines · Shift 15°";
+    return pending
+      ? "Wall · Click the next corner or type a length · back on the first corner closes the room · Enter finishes"
+      : "Wall · Click each corner · Shift 15° · Esc cancels";
   }
   if (tool === "offset") {
     return "Offset · click a Line, then click the side the copy sits on";
@@ -364,10 +460,14 @@ export function drawHint(tool: DeskTool, pending: number): string {
     return pending ? "Cloud · Click the opposite corner · Esc cancels" : "Cloud · Click two corners for a revision cloud";
   }
   if (tool === "text") {
-    return pending ? "Text · Click the opposite corner · Esc cancels" : "Text · Click two corners, then type · Not a Note";
+    return pending ? "Text · Type now, or click the opposite corner for a width · Esc cancels" : "Text · Click, then type · Not a Note";
   }
   if (tool === "callout") {
-    return pending ? "Callout · Next click · Esc cancels" : "Callout · Tip, then the text box · Not a Note";
+    return pending === 1
+      ? "Callout · Click the first corner of the text · Esc cancels"
+      : pending === 2
+        ? "Callout · Type now, or click the other corner · Esc cancels"
+        : "Callout · Tip, then the text box · Not a Note";
   }
   if (tool === "view") {
     return pending ? "View · drag the other corner · Esc cancels" : "View · drag a window on the Sheet";
@@ -379,37 +479,47 @@ function screenFloor(zoom: number, screenPx: number): number {
   return screenPxToUserUnits(zoom, screenPx);
 }
 
-function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number): string {
+function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number, selected = false): string {
   const dash = stroke.dash.map((item) => item * px).join(" ");
-  const width = Math.max(stroke.weightIn * px, screenFloor(zoom, 1.35));
+  // Rayon's selected stroke is about 2 px on screen, so a hairline thickens
+  // while it is picked; a heavy line keeps its own weight.
+  const width = Math.max(stroke.weightIn * px, screenFloor(zoom, selected ? 2 : 1.35));
   return `fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ""}`;
 }
 
 /**
  * Spec 4.6. The head is `max(3 x weight, 8 screen px)`, never longer than the
- * line itself, and it is centred on the endpoint rather than tipped at it.
+ * line itself, and it is centered on the endpoint rather than tipped at it.
  */
 function headSizeFor(from: Point, to: Point, weightIn: number, zoom: number): number {
   const lengthIn = Math.hypot(to.xIn - from.xIn, to.yIn - from.yIn);
   return headSizeIn({ weightIn, zoom, lengthIn });
 }
 
-function arrowHead(from: Point, to: Point, weightIn: number, px: number, color: string, zoom: number): string {
+function arrowHead(from: Point, to: Point, weightIn: number, px: number, color: string, zoom: number, style: HeadStyle = "solid"): string {
   const angle = Math.atan2(to.yIn - from.yIn, to.xIn - from.xIn);
   const size = headSizeFor(from, to, weightIn, zoom);
+  if (style === "openCircle") {
+    const width = Math.max(weightIn * px, screenFloor(zoom, 1));
+    return `<circle class="shape-head" cx="${to.xIn * px}" cy="${to.yIn * px}" r="${(size / 2) * px}" fill="none" stroke="${escapeAttr(color)}" stroke-width="${width}" />`;
+  }
   const points = solidHeadPoints({ at: to, angleRad: angle, sizeIn: size })
     .map((point) => `${point.xIn * px},${point.yIn * px}`)
     .join(" ");
+  if (style === "openTriangle") {
+    const width = Math.max(weightIn * px, screenFloor(zoom, 1));
+    return `<polygon class="shape-head" points="${points}" fill="none" stroke="${escapeAttr(color)}" stroke-width="${width}" stroke-linejoin="round" />`;
+  }
   return `<polygon class="shape-head" points="${points}" fill="${escapeAttr(color)}" />`;
 }
 
 /** Where the shaft stops so it does not stab through the head. Spec 4.6. */
-function shaftEnd(from: Point, to: Point, weightIn: number, zoom: number, headed: boolean): Point {
+function shaftEnd(from: Point, to: Point, weightIn: number, zoom: number, headed: boolean, style: HeadStyle = "solid"): Point {
   if (!headed) {
     return to;
   }
   const size = headSizeFor(from, to, weightIn, zoom);
-  return insetEnd(from, to, bodyInsetIn("solid", weightIn, size));
+  return insetEnd(from, to, bodyInsetIn(style, weightIn, size));
 }
 
 function pathFromPoints(points: readonly Point[], px: number, closed: boolean): string {
@@ -422,32 +532,33 @@ function pathFromPoints(points: readonly Point[], px: number, closed: boolean): 
   return closed ? `${d} Z` : d;
 }
 
-export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 1): string {
+export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 1, withHandles = selected): string {
   const geom = shape.geom;
-  const attrs = `${strokeAttrs(shape.stroke, px, zoom)} class="shape-stroke" data-paper-weight="${shape.stroke.weightIn}"`;
+  const attrs = `${strokeAttrs(shape.stroke, px, zoom, selected)} class="shape-stroke" data-paper-weight="${shape.stroke.weightIn}"`;
   const fillHit = isClosedGeom(geom) ? `fill="transparent"` : `fill="none"`;
   const hit = `${fillHit} stroke="transparent" stroke-width="${hitStrokeUnits(zoom, shape.stroke.weightIn)}" stroke-linecap="round" stroke-linejoin="round"`;
   let visible = "";
   let extras = "";
   if (geom.kind === "line" || geom.kind === "arrow") {
     const pts = geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b];
-    const headed = geom.kind === "arrow" ? geom.heads : { start: false, end: false };
+    const headed: { start: boolean; end: boolean; startStyle?: HeadStyle; endStyle?: HeadStyle } =
+      geom.kind === "arrow" ? geom.heads : { start: false, end: false };
     // The shaft stops short of a head, so the head reads as an end and not as a
     // triangle with a line through it. Spec 4.6.
     const drawn = [...pts];
     const beforeEnd = drawn[drawn.length - 2]!;
-    drawn[drawn.length - 1] = shaftEnd(beforeEnd, drawn[drawn.length - 1]!, shape.stroke.weightIn, zoom, headed.end);
-    drawn[0] = shaftEnd(drawn[1]!, drawn[0]!, shape.stroke.weightIn, zoom, headed.start);
+    drawn[drawn.length - 1] = shaftEnd(beforeEnd, drawn[drawn.length - 1]!, shape.stroke.weightIn, zoom, headed.end, headed.endStyle);
+    drawn[0] = shaftEnd(drawn[1]!, drawn[0]!, shape.stroke.weightIn, zoom, headed.start, headed.startStyle);
     visible = `<path ${attrs} d="${pathFromPoints(drawn, px, false)}" />`;
     extras = `<path ${hit} d="${pathFromPoints(pts, px, false)}" />`;
     if (geom.kind === "arrow") {
       const last = pts[pts.length - 2];
       if (last && geom.heads.end) {
-        extras += arrowHead(last, geom.b, shape.stroke.weightIn, px, shape.stroke.color, zoom);
+        extras += arrowHead(last, geom.b, shape.stroke.weightIn, px, shape.stroke.color, zoom, geom.heads.endStyle);
       }
       if (geom.heads.start) {
         const next = pts[1] ?? geom.b;
-        extras += arrowHead(next, geom.a, shape.stroke.weightIn, px, shape.stroke.color, zoom);
+        extras += arrowHead(next, geom.a, shape.stroke.weightIn, px, shape.stroke.color, zoom, geom.heads.startStyle);
       }
     }
   } else if (geom.kind === "polyline") {
@@ -484,7 +595,7 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     visible = `<path ${attrs} d="${d}" />`;
     extras = `<path ${hit} d="${d}" />`;
   } else if (geom.kind === "cloud") {
-    const d = pathFromPoints(cloudOutline(geom.a, geom.b), px, true);
+    const d = pathFromPoints(cloudOutline(geom.a, geom.b, geom.points), px, true);
     visible = `<path ${attrs} d="${d}" />`;
     extras = `<path ${hit} d="${d}" />`;
   } else if (geom.kind === "text" || geom.kind === "callout") {
@@ -492,7 +603,8 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     const y = geom.origin.yIn * px;
     const w = geom.widthIn * px;
     const h = geom.heightIn * px;
-    visible = `<rect ${attrs} x="${x}" y="${y}" width="${w}" height="${h}" />`;
+    // The box's outline is the "White with border" background; None and White draw none.
+    visible = textBackgroundOf(geom) === "border" ? `<rect ${attrs} x="${x}" y="${y}" width="${w}" height="${h}" />` : "";
     extras = `<rect ${hit} x="${x}" y="${y}" width="${w}" height="${h}" />`;
     if (geom.kind === "callout") {
       const anchor = calloutAnchor(geom);
@@ -502,7 +614,19 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
       extras += arrowHead(anchor, geom.tip, DEFAULT_ARROW_IN, px, shape.stroke.color, zoom);
     }
   }
-  const handles = selected ? svgForHandles(shape, px, zoom) : "";
+  if (geom.kind === "wall" || geom.kind === "zone") {
+    ({ visible, extras } = wallShapeParts(shape, px, hitStrokeUnits(zoom, shape.stroke.weightIn)));
+  }
+  if (geom.kind === "symbol") {
+    ({ visible, extras } = symbolShapeParts(shape, px, zoom, selected));
+  }
+  if (geom.kind === "divider") {
+    // Rayon's Zone divider: a thin dashed guide, a hairline at every zoom. It never prints.
+    const d = `M${geom.a.xIn * px} ${geom.a.yIn * px} L${geom.b.xIn * px} ${geom.b.yIn * px}`;
+    extras = `<path ${hit} d="${d}" />`;
+    visible = `<path class="zone-divider" d="${d}" />`;
+  }
+  const handles = selected && withHandles ? svgForHandles(shape, px, zoom) : "";
   return `<g class="shape-mark ${selected ? "is-selected" : ""}" data-shape-id="${escapeAttr(shape.id)}">${extras}${visible}${handles}</g>`;
 }
 
@@ -514,37 +638,42 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
  */
 export function svgForHandles(shape: Shape, px: number, zoom: number): string {
   const box = shapeBox(shape);
-  const handles = handlesForShape({ shape, box, zoom });
-  const marks = handles.map((handle) => svgForHandle(shape.id, handle, px, zoom)).join("");
+  const handles = handlesForShape({ shape, box, zoom, boxMode: isBoxMode(shape.id) });
+  const picked = pickedVertex();
+  const pickedId = picked?.shapeId === shape.id ? `v${picked.index}` : null;
+  const padPx = gripPadPx(handles, zoom);
+  const marks = handles.map((handle) => svgForHandle(shape.id, handle, px, zoom, handle.id === pickedId, padPx)).join("");
   const frame =
-    handles.some((handle) => handle.id === "tl")
-      ? `<rect class="select-frame" x="${box.xIn * px}" y="${box.yIn * px}" width="${box.widthIn * px}" height="${box.heightIn * px}" />`
+    handles.some((handle) => handle.id === "tl") && shape.geom.kind !== "rectangle"
+      ? selectFrameSvg(box, px, zoom)
       : "";
-  return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}">${frame}${rotateStem(handles, box, px)}${marks}</g>`;
+  return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}">${frame}${marks}</g>`;
 }
 
-/**
- * The line from the top-centre handle out to the rotate dot. Without it the dot
- * is a mark floating off the paper with nothing saying which Shape it turns.
- */
-function rotateStem(handles: readonly Handle[], box: Box, px: number): string {
-  const rotate = handles.find((handle) => handle.id === "mtr");
-  if (!rotate) {
-    return "";
-  }
-  const cx = rotate.xIn * px;
-  return `<line class="handle-stem" x1="${cx}" y1="${box.yIn * px}" x2="${cx}" y2="${rotate.yIn * px}" />`;
+/** Rayon's 1 px blue bounding box, held at one screen pixel. */
+export function selectFrameSvg(box: Box, px: number, zoom: number): string {
+  return `<rect class="select-frame" x="${box.xIn * px}" y="${box.yIn * px}" width="${box.widthIn * px}" height="${box.heightIn * px}" stroke-width="${handleSize(1, zoom)}" />`;
 }
 
-function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number): string {
+function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number, picked = false, padPx = 16): string {
   const cx = handle.xIn * px;
   const cy = handle.yIn * px;
   const own = `data-handle="${handle.id}" data-handle-shape="${escapeAttr(shapeId)}"`;
+  if (handle.shape === "vertex" || handle.shape === "ghost") {
+    // Draw.io's grips: a square on every vertex, a paler one on each side's
+    // middle. A clear pad under each keeps a finger's 44 px target (Survey
+    // handleHitPad) without painting a bigger square.
+    const size = handleSize(handle.shape === "vertex" ? HANDLE_PX : GHOST_PX, zoom);
+    // A ghost keeps a small pad: the stroke around it is where a drag moves the
+    // Shape, and a 32 px ghost pad on a Line's middle stole that (feel audit 4).
+    const pad = handleSize(handle.shape === "ghost" ? Math.min(padPx, 14) : padPx, zoom);
+    const cls = handle.shape === "vertex" ? `handle handle-vertex${picked ? " is-picked" : ""}` : "handle handle-ghost";
+    return `<rect class="handle-grab handle-pad" ${own} x="${cx - pad / 2}" y="${cy - pad / 2}" width="${pad}" height="${pad}" />` +
+      `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${handleSize(RING_PX, zoom)}" />`;
+  }
   if (handle.shape === "rotate") {
-    const r = handleSize(ROTATE_R_PX, zoom);
-    // The dot he sees, and under it the circle he can actually hit. The grab has a
-    // screen-pixel floor; the dot keeps Survey's sqrt scaling.
-    return `<circle class="handle-grab" ${own} cx="${cx}" cy="${cy}" r="${rotateGrabUnits(zoom)}" /><circle class="handle handle-rotate" ${own} cx="${cx}" cy="${cy}" r="${r}" />`;
+    // A turn zone off the corner: nothing painted, only a target and a cursor.
+    return `<circle class="handle-grab handle-rotate-zone" ${own} cx="${cx}" cy="${cy}" r="${handleSize(ROTATE_ZONE_R_PX, zoom)}" />`;
   }
   if (handle.shape === "bar-h" || handle.shape === "bar-v") {
     const long = handleSize(EDGE_BAR_PX.length, zoom);
@@ -562,7 +691,7 @@ function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number)
   }
   const size = handleSize(handle.shape === "endpoint" ? ENDPOINT_PX : HANDLE_PX, zoom);
   const cls = handle.shape === "endpoint" ? "handle handle-endpoint" : "handle handle-square";
-  return `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" rx="${handleSize(1, zoom)}" />`;
+  return `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${handleSize(RING_PX, zoom)}" />`;
 }
 
 function cubicPath(cubics: readonly { p0: Point; c1: Point; c2: Point; p1: Point }[], px: number): string {
@@ -579,6 +708,38 @@ function cubicPath(cubics: readonly { p0: Point; c1: Point; c2: Point; p1: Point
   return parts.join(" ");
 }
 
+/**
+ * Over a Color Underlay every drawn line wears a white casing, all casings
+ * under all ink, so a dark line reads on a roof or on asphalt the way a road
+ * reads on a map. Paper-true like the PDF (print-shapes.ts), with a floor of
+ * 1.5 screen px each side so it still shows when zoomed out. Library symbols
+ * are cased here too; Walls, openings and Zone edges are cased by the wall
+ * scene (wall-svg.ts); Dimensions keep their haloed text.
+ */
+function casingWidth(weightIn: number, px: number, zoom: number): number {
+  const ink = Math.max(weightIn * px, screenFloor(zoom, 1.35));
+  return Math.max((weightIn + 2 * PLAN_CASING_IN) * px, ink + screenFloor(zoom, 3));
+}
+
+function shapeCasingsSvg(sheet: Sheet, px: number, zoom: number): string {
+  return sheet.shapes
+    .filter((shape) => !isLayerHidden(sheet.layerStates, shape.layerId) && casedShape(shape))
+    .map((shape) => {
+      const width = casingWidth(shape.stroke.weightIn, px, zoom);
+      if (shape.geom.kind === "symbol") {
+        return symbolCasingSvg(shape, px, width);
+      }
+      const mark = svgForShape(shape, px, false, zoom, false).replace(/^<g class="shape-mark\s*" data-shape-id="[^"]*">/, "<g>");
+      return `<g class="plan-casing" style="--cw:${width}px">${mark}</g>`;
+    })
+    .join("");
+}
+
+function casedShape(shape: Shape): boolean {
+  const kind = shape.geom.kind;
+  return kind !== "wall" && kind !== "zone" && kind !== "dimension" && kind !== "divider";
+}
+
 export function renderShapeLayerHtml(input: {
   sheet: Sheet;
   selection: PlotSelection;
@@ -592,11 +753,26 @@ export function renderShapeLayerHtml(input: {
   );
   const view = viewportBoxInches(input.sheet);
   const zoom = input.zoom ?? 1;
+  // Rayon: one Shape shows its own handles; a multi-selection shows one box
+  // around everything (drawn by the resize layer) and blue strokes, no handles.
+  const single = selectionItems(input.selection).length === 1;
+  syncOpeningFocus([...selected]);
+  syncGripState(single ? [...selected] : []);
+  // The plan's words once read, so a Zone tag steps off the architect's label as it will on paper.
+  const scene = wallScene(input.sheet, planTextNow(input.sheet));
+  const cased = planNeedsCasing(input.sheet);
+  const casing = cased ? shapeCasingsSvg(input.sheet, input.pxPerIn, zoom) : "";
+  const sceneCasing = cased ? wallSceneCasingSvg(scene, input.sheet, input.pxPerIn, (weightIn) => casingWidth(weightIn, input.pxPerIn, zoom)) : "";
   const marks = input.sheet.shapes
     .filter((shape) => !isLayerHidden(input.sheet.layerStates, shape.layerId))
-    .map((shape) => svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom))
+    .map((shape) =>
+      shape.geom.kind === "dimension"
+        ? svgForDimension({ shape, sheet: input.sheet, selected: selected.has(shape.id), zoom }) +
+          (single && selected.has(shape.id) ? svgForHandles(shape, input.pxPerIn, zoom) : "")
+        : svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, single),
+    )
     .join("");
-  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${marks}</svg>`;
+  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${wallSceneBelowSvg(scene, input.pxPerIn, sceneCasing)}${casing}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn)}</svg>`;
 }
 
 export function renderTextLayerHtml(input: {
@@ -616,7 +792,7 @@ export function renderTextLayerHtml(input: {
         return "";
       }
       const geom = shape.geom;
-      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}" data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px"><div class="shape-text-body">${escapeHtml(geom.text)}</div></div>`;
+      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}" data-bg="${textBackgroundOf(geom)}" data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px"><div class="shape-text-body">${escapeHtml(geom.text)}</div></div>`;
     })
     .join("");
   return `<div class="text-layer" data-text-layer>${boxes}</div>`;
@@ -631,7 +807,7 @@ export function renderDrawOverlayHtml(): string {
 }
 
 function neededPoints(session: DrawSession): number {
-  if (session.tool === "polyline" || session.tool === "polygon" || session.tool === "pen" || session.tool === "freehand") {
+  if (session.tool === "polyline" || session.tool === "polygon" || session.tool === "pen" || session.tool === "freehand" || session.tool === "wall") {
     return Number.POSITIVE_INFINITY;
   }
   if (session.tool === "circle") {
@@ -651,10 +827,15 @@ function previewPoints(session: DrawSession): Point[] {
   const next =
     last &&
     !session.snap &&
-    (session.tool === "line" || session.tool === "wall" || session.tool === "arrow" || session.tool === "polyline" || session.tool === "polygon")
+    (session.tool === "line" || session.tool === "divider" || session.tool === "wall" || session.tool === "arrow" || session.tool === "polyline" || session.tool === "polygon")
       ? constrainSegmentTo15(last, session.cursor, session.shift)
       : session.cursor;
   return [...session.points, next];
+}
+
+function sheetScaleOf(sheet: Sheet): number | null {
+  const underlay = sheet.viewport.underlay;
+  return underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
 }
 
 export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: DrawSession | null, zoom = 1): void {
@@ -666,11 +847,11 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
   }
   const pts = previewPoints(live);
   const stroke = defaultStroke(live.stroke);
-  if (live.tool === "wall" && pts.length >= 2 && distance(pts[0]!, pts[pts.length - 1]!) >= MIN_SEGMENT_IN) {
-    const edges = wallEdges(pts[0]!, pts[pts.length - 1]!);
-    overlay.insertAdjacentHTML("beforeend", previewSegmentSvg([edges.left.a, edges.left.b], stroke, PX_PER_IN, zoom));
-    overlay.insertAdjacentHTML("beforeend", previewSegmentSvg([edges.right.a, edges.right.b], stroke, PX_PER_IN, zoom));
-  } else if ((live.tool === "line" || live.tool === "arrow") && pts.length >= 2) {
+  if (live.tool === "wall") {
+    // Rayon's wall draft: the whole run so far, joined, in selection blue.
+    const closes = pts.length >= 4 && samePoint(pts[0]!, pts[pts.length - 1]!, 1e-6);
+    overlay.insertAdjacentHTML("beforeend", wallDraftSvg(closes ? pts.slice(0, -1) : pts, draftThicknessIn(sheetScaleOf(sheet)), PX_PER_IN, closes));
+  } else if ((live.tool === "line" || live.tool === "arrow" || live.tool === "divider") && pts.length >= 2) {
     // Spec 4.5 -- a line preview is deliberately provisional: dashed, half
     // opaque, and with no arrowhead. The head appears only at commit.
     overlay.insertAdjacentHTML("beforeend", previewSegmentSvg(pts, stroke, PX_PER_IN, zoom));
@@ -713,31 +894,46 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
                   : { kind: "polyline", points: pts, closed: false },
     };
     overlay.insertAdjacentHTML("beforeend", svgForShape(draft, PX_PER_IN, false, zoom));
-  } else if (pts.length === 1) {
-    overlay.insertAdjacentHTML(
-      "beforeend",
-      `<circle class="draw-start" cx="${pts[0]!.xIn * PX_PER_IN}" cy="${pts[0]!.yIn * PX_PER_IN}" r="${Math.max(4, 6 / Math.max(zoom, 0.04))}" />`,
-    );
   }
-  if (live.snap) {
-    const x = live.snap.point.xIn * PX_PER_IN;
-    const y = live.snap.point.yIn * PX_PER_IN;
-    const size = Math.max(12, 14 / Math.max(zoom, 0.04));
-    overlay.insertAdjacentHTML(
-      "beforeend",
-      `<g class="snap-mark" data-snap-kind="${live.snap.kind}">
-        <rect x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}" transform="rotate(45 ${x} ${y})" />
-        <text x="${x + size}" y="${y - size / 2}" font-size="${Math.max(11, 12 / Math.max(zoom, 0.04))}">${snapLabel(live.snap.kind)}</text>
-      </g>`,
-    );
-  }
+  overlay.insertAdjacentHTML("beforeend", draftFeedbackSvg(sheet, live, pts, zoom));
 }
 
-/** Spec 4.5 -- the provisional line and arrow preview. Dashed 5,5 at 0.6. */
+/**
+ * Rayon's draft feedback on top of the preview: a blue `+` on every placed
+ * point and under the cursor, the live length and angle pills, and the violet
+ * snap glyph. Section 6 of docs/research/rayon-live-study.md.
+ */
+function draftFeedbackSvg(sheet: Sheet, live: DrawSession, pts: readonly Point[], zoom: number): string {
+  const underlay = sheet.viewport.underlay;
+  const scale = underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
+  const parts: string[] = live.points.map((point) => crossSvg(point, zoom));
+  const last = pts[pts.length - 1];
+  const before = pts[pts.length - 2];
+  if (last && before && pts.length >= 2 && live.tool !== "pen" && live.tool !== "freehand") {
+    if (live.tool === "rectangle" || live.tool === "view" || live.tool === "cloud" || live.tool === "text") {
+      parts.push(boxPillsSvg(pts[0]!, last, zoom, scale));
+    } else if (live.tool === "circle" && live.circle === "radius") {
+      parts.push(segmentPillsSvg(pts[0]!, last, zoom, scale));
+    } else if (live.tool !== "circle" && live.tool !== "arc") {
+      parts.push(segmentPillsSvg(before, last, zoom, scale));
+    }
+  }
+  // The pointer is already the blue crosshair (draw.css). When a snap pulls the
+  // point off the pointer, a second crosshair shows where the point really is.
+  if (live.snap) {
+    parts.push(crossSvg(live.snap.point, zoom, 15));
+    parts.push(snapGlyphSvg(live.snap, zoom));
+  }
+  return parts.join("");
+}
+
+/**
+ * The line and arrow preview. Rayon draws the draft as a plain solid line; the
+ * head of an arrow still appears only at commit, spec 4.5.
+ */
 function previewSegmentSvg(points: readonly Point[], stroke: StrokeStyle, px: number, zoom: number): string {
-  const width = Math.max(stroke.weightIn * px, screenFloor(zoom, 1.35));
-  const dash = `${screenFloor(zoom, 5)} ${screenFloor(zoom, 5)}`;
-  return `<path class="shape-creation-preview" d="${pathFromPoints(points, px, false)}" fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${dash}" opacity="0.6" />`;
+  const width = Math.max(stroke.weightIn * px, screenFloor(zoom, 1));
+  return `<path class="shape-creation-preview" d="${pathFromPoints(points, px, false)}" fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" />`;
 }
 
 function circlePreview(live: DrawSession, pts: Point[]): Shape["geom"] {
@@ -754,25 +950,6 @@ function arcPreview(live: DrawSession, pts: Point[]): Shape["geom"] {
   } catch {
     return { kind: "polyline", points: pts, closed: false };
   }
-}
-
-function snapLabel(kind: SnapHit["kind"]): string {
-  if (kind === "endpoint") {
-    return "END";
-  }
-  if (kind === "midpoint") {
-    return "MID";
-  }
-  if (kind === "center") {
-    return "CEN";
-  }
-  if (kind === "intersection") {
-    return "INT";
-  }
-  if (kind === "perpendicular") {
-    return "PER";
-  }
-  return "NEA";
 }
 
 export function ensureDrawSession(input: {
@@ -817,6 +994,31 @@ export function isSnapping(): boolean {
   return snapping;
 }
 
+/** Degrees off square a segment may lean and still lock square (Rayon's ortho feel). */
+export const SQUARE_LOCK_DEG = 5;
+
+/** The axis a new segment from `from` locks to, or null when it is free. */
+export function segmentAxis(from: Point, cursor: Point, shift: boolean): SnapAxis | null {
+  if (distance(from, cursor) < MIN_SEGMENT_IN) {
+    return null;
+  }
+  const angle = Math.atan2(cursor.yIn - from.yIn, cursor.xIn - from.xIn);
+  const step = ((shift ? 15 : 90) * Math.PI) / 180;
+  const locked = Math.round(angle / step) * step;
+  if (!shift && Math.abs(angle - locked) > (SQUARE_LOCK_DEG * Math.PI) / 180) {
+    return null;
+  }
+  return { from, angleRad: locked };
+}
+
+/** The cursor dropped onto the axis line. */
+export function onAxis(axis: SnapAxis, cursor: Point): Point {
+  const dx = Math.cos(axis.angleRad);
+  const dy = Math.sin(axis.angleRad);
+  const t = (cursor.xIn - axis.from.xIn) * dx + (cursor.yIn - axis.from.yIn) * dy;
+  return { xIn: axis.from.xIn + dx * t, yIn: axis.from.yIn + dy * t };
+}
+
 export function resolveDrawPoint(input: {
   cursor: Point;
   sheet: Sheet;
@@ -826,23 +1028,70 @@ export function resolveDrawPoint(input: {
 }): { point: Point; snap: SnapHit | null } {
   const live = session;
   const from = live?.points[live.points.length - 1] ?? null;
+  const segmentTool =
+    live?.tool === "line" || live?.tool === "divider" || live?.tool === "wall" || live?.tool === "arrow" || live?.tool === "polyline" || live?.tool === "polygon";
+  // Axis first: Shift locks to 15° steps; without it, a segment within 5° of
+  // square locks square. Only snaps on that axis count, so a room stays square.
+  const axis = segmentTool && from ? segmentAxis(from, input.cursor, input.shift) : null;
   const snap = snapping
-    ? snapPoint({ cursor: input.cursor, sheet: input.sheet, devices: input.devices, from, zoom: input.zoom })
+    ? snapPoint({
+        cursor: input.cursor,
+        sheet: input.sheet,
+        devices: input.devices,
+        from,
+        zoom: input.zoom,
+        axis,
+        // Drafting prefers drawn geometry; a Wall never bends toward a Device.
+        deviceSnap: live?.tool === "wall" || live?.tool === "divider" ? "none" : "last",
+      })
     : null;
   let point = snap?.point ?? input.cursor;
-  if (
-    !snap &&
-    from &&
-    (live?.tool === "line" || live?.tool === "wall" || live?.tool === "arrow" || live?.tool === "polyline" || live?.tool === "polygon")
-  ) {
-    point = constrainSegmentTo15(from, point, input.shift);
+  let hit = snap;
+  if (!snap && axis) {
+    point = onAxis(axis, input.cursor);
+    // AutoCAD's object tracking: line up square with a corner already placed,
+    // so the last Wall of a room comes back to the first corner exactly.
+    const track = snapping ? trackOnAxis(axis, live?.points ?? [], input.cursor, input.zoom) : null;
+    if (track) {
+      point = track;
+      // Landing on a corner of this run (closing the room) is an endpoint.
+      const corner = (live?.points ?? []).some((p) => samePoint(p, track, 1e-6));
+      hit = { kind: corner ? "endpoint" : "perpendicular", point: track, distance: distance(track, input.cursor) };
+    }
+  } else if (!snap && snapping && live && live.points.length >= 2) {
+    // Off-axis, the corners already placed in this run still pull like endpoints.
+    const aperture = apertureInches(input.zoom);
+    const corner = live.points.slice(0, -1).find((p) => distance(p, input.cursor) <= aperture);
+    if (corner) {
+      point = corner;
+      hit = { kind: "endpoint", point: corner, distance: distance(corner, input.cursor) };
+    }
   }
   if (live) {
     live.cursor = point;
     live.shift = input.shift;
-    live.snap = snap;
+    live.snap = hit;
   }
-  return { point, snap };
+  return { point, snap: hit };
+}
+
+/**
+ * The point on the axis square with one of `points` (the foot of the
+ * perpendicular from it), when that is within the snap aperture of the cursor.
+ */
+function trackOnAxis(axis: SnapAxis, points: readonly Point[], cursor: Point, zoom: number): Point | null {
+  const aperture = apertureInches(zoom);
+  let best: Point | null = null;
+  let bestDistance = Infinity;
+  for (const corner of points.slice(0, -1)) {
+    const foot = onAxis(axis, corner);
+    const d = distance(foot, cursor);
+    if (d <= aperture && d < bestDistance && distance(foot, axis.from) >= MIN_SEGMENT_IN) {
+      best = foot;
+      bestDistance = d;
+    }
+  }
+  return best;
 }
 
 export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-polygon" | null {
@@ -852,6 +1101,11 @@ export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-poly
   const last = session.points[session.points.length - 1];
   if (last && samePoint(last, point)) {
     return "pending";
+  }
+  if (session.tool === "wall" && session.points.length >= 3 && samePoint(session.points[0]!, point, 1e-6)) {
+    // Back on the first corner closes the room, the way Polygon closes.
+    session.points = [...session.points, point];
+    return finishDraw() ?? "pending";
   }
   if (session.tool === "polygon" && session.points.length >= 3 && samePoint(session.points[0]!, point, 0.12)) {
     const commit = finishDraw();
@@ -872,13 +1126,20 @@ export function finishDraw(): DrawCommit | null {
   const pts = session.points;
   const stroke = session.stroke;
   const tool = session.tool;
+  if (tool === "divider" && pts[0] && pts[1]) {
+    const commit = { type: "drawZoneDivider" as const, a: pts[0], b: pts[1] };
+    resetDrawSession();
+    return commit;
+  }
   if (tool === "line" && pts[0] && pts[1]) {
     const commit = { type: "drawLine" as const, a: pts[0], b: pts[1], stroke };
     resetDrawSession();
     return commit;
   }
-  if (tool === "wall" && pts[0] && pts[1]) {
-    const commit = { type: "drawWall" as const, a: pts[0], b: pts[1], stroke };
+  if (tool === "wall" && pts.length >= 2) {
+    const closed = pts.length >= 4 && samePoint(pts[0]!, pts[pts.length - 1]!, 1e-6);
+    // Null thickness is the default for the Sheet's scale; main.ts knows the Sheet.
+    const commit = { type: "drawWalls" as const, points: closed ? pts.slice(0, -1) : pts, closed, thicknessIn: wallDraft.thicknessIn };
     resetDrawSession();
     return commit;
   }
@@ -955,7 +1216,8 @@ export function finishDraw(): DrawCommit | null {
  * viewport. Click-click still works: it is the path that never opens a drag.
  */
 export function isDragOutTool(tool: DeskTool): tool is DragOutTool {
-  return tool === "line" || tool === "wall" || tool === "arrow" || tool === "rectangle" || tool === "view" || tool === "cloud" || tool === "text" || tool === "circle";
+  // Wall is not one: Rayon's Wall keeps going, corner after corner, like Polyline.
+  return tool === "line" || tool === "divider" || tool === "arrow" || tool === "rectangle" || tool === "view" || tool === "cloud" || tool === "text" || tool === "circle";
 }
 
 /**
@@ -976,10 +1238,19 @@ export function beginDragOut(input: { pointerId: number; point: Point }): boolea
   if (!session || !isDragOutTool(session.tool) || neededPoints(session) !== 2) {
     return false;
   }
-  session.drag = { pointerId: input.pointerId, start: input.point, current: input.point };
-  session.points = [input.point];
+  // A click already left the first point waiting (Rayon's click, click): this
+  // press is the second point, so the span runs from the waiting point.
+  const waiting = session.points.length === 1 ? session.points[0]! : null;
+  const start = waiting ?? input.point;
+  session.drag = { pointerId: input.pointerId, start, current: input.point };
+  session.points = [start];
   session.cursor = input.point;
   return true;
+}
+
+/** True when a click has set the first point and the second is still to come. */
+export function hasWaitingPoint(): boolean {
+  return Boolean(session && !session.drag && session.points.length === 1 && isDragOutTool(session.tool));
 }
 
 export function updateDragOut(input: { pointerId: number; point: Point }): boolean {
@@ -992,9 +1263,9 @@ export function updateDragOut(input: { pointerId: number; point: Point }): boole
   return true;
 }
 
-/** Spec 4.4.4 -- a cancelled gesture never commits. */
+/** Spec 4.4.4 -- a canceled gesture never commits. */
 export function cancelDragOut(): boolean {
-  if (!session?.drag) {
+  if (!session || (!session.drag && session.points.length === 0)) {
     return false;
   }
   session.drag = null;
@@ -1022,9 +1293,10 @@ export function commitDragOut(input: { pointerId: number; point: Point; zoom: nu
   }
   const passes = dragOutPassesGate({ tool: live.tool, zoom: input.zoom, start: drag.start, current: input.point });
   if (!passes) {
-    live.points = [];
-    live.cursor = null;
-    live.snap = null;
+    // Rayon draws by click, click: a press with no drag sets the first point and
+    // waits, so the next click, or a typed distance, finishes the span.
+    live.points = [drag.start];
+    live.cursor = input.point;
     return null;
   }
   live.points = [drag.start, input.point];
@@ -1073,3 +1345,27 @@ export function appendStreamPoint(point: Point): void {
 }
 
 export { geomSegments, DEFAULT_WEIGHT_IN };
+
+function isCoarse(): boolean {
+  return typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+}
+
+/**
+ * The invisible grab pad under each vertex and ghost grip, in screen px: 44 on
+ * a finger, 16 on a mouse, shrunk to the gap between the two nearest grips so
+ * the nearer grip always wins and the pads never swallow the Shape's own body
+ * (Survey handleHitPad `neighborSpacingPageUnits`).
+ */
+function gripPadPx(handles: readonly Handle[], zoom: number): number {
+  const want = isCoarse() ? 44 : 16;
+  const grips = handles.filter((handle) => handle.shape === "vertex" || handle.shape === "ghost");
+  let gap = Infinity;
+  for (let i = 0; i < grips.length; i += 1) {
+    for (let j = i + 1; j < grips.length; j += 1) {
+      const d = Math.hypot(grips[i]!.xIn - grips[j]!.xIn, grips[i]!.yIn - grips[j]!.yIn) * 96 * Math.max(zoom, 0.04);
+      if (d > 0 && d < gap) gap = d;
+    }
+  }
+  // Leave a stretch of bare stroke between neighboring pads for a press on the body.
+  return Math.max(HANDLE_PX, Math.min(want, gap * 0.6));
+}

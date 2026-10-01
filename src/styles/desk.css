@@ -46,21 +46,9 @@
   outline: none;
 }
 
-/* §7.1 — suppress the native paint, keep the native scroll. Scoped to the desk:
-   a list is still right to give a native bar. */
-.desk {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-.desk::-webkit-scrollbar,
-.desk::-webkit-scrollbar-track,
-.desk::-webkit-scrollbar-thumb,
-.desk::-webkit-scrollbar-corner {
-  display: none;
-  width: 0;
-  height: 0;
-  background: transparent;
+/* Viewport mode: one camera moves, the plan's, so the graphite takes no native pan. */
+.desk.is-plan-camera {
+  touch-action: none;
 }
 
 .desk[data-desk="empty"] {
@@ -89,12 +77,6 @@
   gap: var(--sp-3);
 }
 
-.desk-empty-mark {
-  margin: 0;
-  font: 600 28px / 32px var(--font-ui);
-  color: var(--ink);
-}
-
 .desk-empty-note {
   margin: 0;
   font: 400 var(--text-md) / var(--lh-md) var(--font-ui);
@@ -109,51 +91,15 @@
   margin-top: var(--sp-1);
 }
 
-.landing-recent-head {
-  margin: var(--sp-2) 0 0;
-  font: 600 var(--text-xs) / var(--lh-xs) var(--font-ui);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-}
-
-.landing-recent {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 2px;
-  max-height: 220px;
-  overflow: auto;
-}
-
-.landing-recent-item {
-  width: 100%;
-  text-align: left;
-  height: 32px;
-  padding: 0 var(--sp-2);
-  border: 0;
-  border-radius: var(--r-control);
-  background: transparent;
-  color: var(--ink);
-  font: 400 var(--text-sm) / var(--lh-sm) var(--font-ui);
-}
-
-.landing-recent-item:hover {
-  background: var(--accent-wash);
-}
-
-.landing-recent-empty {
-  margin: var(--sp-1) 0 0;
-  font: 400 var(--text-sm) / var(--lh-sm) var(--font-ui);
-  color: var(--ink-muted);
-}
-
 .viewport-world {
   position: absolute;
   inset: 0;
   z-index: 1;
   transform-origin: 0 0;
+  /* A marquee is a drag across the plan; it must not paint the browser's text
+     selection over the Device tags it passes. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .viewport-empty {
@@ -176,7 +122,7 @@
   background: var(--chrome);
   border: 1px solid var(--hairline);
   border-radius: var(--r-panel);
-  box-shadow: 0 8px 24px rgb(27 30 34 / 18%);
+  box-shadow: var(--shadow-float);
   transform: scale(calc(1 / var(--desk-zoom, 1)));
   transform-origin: center center;
 }
@@ -187,25 +133,37 @@
   color: var(--ink);
 }
 
-.viewport-hit.is-live {
-  outline: calc(3px / var(--desk-zoom, 1)) solid var(--accent);
-  outline-offset: calc(-3px / var(--desk-zoom, 1));
+/* The Viewport's border (src/document/viewport-frame.ts). One width,
+   --vp-edge, drives both the stroke and the clip under it: the stroke is
+   centered on the Viewport box, and everything inside the Viewport is cut at
+   the stroke's inner edge, so the Underlay, Shapes and Devices never paint on
+   the border at any zoom or while dragging. The border sits above them.
+   Sheet: the printed 0.012 in hairline in ink. Viewport mode: the border
+   alone turns blue and holds 2 screen px. */
+.paper {
+  --vp-edge: 0.012in;
 }
 
-.viewport-mode-hud {
+.desk[data-focus="viewport"] .paper {
+  --vp-edge: max(0.012in, calc(2px / var(--desk-zoom, 1)));
+}
+
+.viewport-edge {
   position: absolute;
-  top: 8px;
-  left: 8px;
-  z-index: 8;
-  margin: 0;
-  padding: 4px 8px;
-  border-radius: var(--r-control);
-  background: var(--accent);
-  color: var(--ink-inverse);
-  font: 600 var(--text-xs) / var(--lh-xs) var(--font-ui);
+  z-index: 2;
+  display: block;
+  overflow: visible;
   pointer-events: none;
-  transform: scale(calc(1 / var(--desk-zoom, 1)));
-  transform-origin: top left;
+}
+
+.viewport-edge rect {
+  fill: none;
+  stroke: var(--paper-ink);
+  stroke-width: var(--vp-edge);
+}
+
+.viewport-edge.is-live rect {
+  stroke: var(--accent);
 }
 
 .desk-pad,
@@ -216,10 +174,12 @@
 
 /* §7.3 — the overscroll margin. `--desk-overscroll` is
    max(48px, 0.5 × min(deskWidth, deskHeight)), set by the camera, so any corner
-   of the sheet can be brought to the centre of the desk. AUDIT SC-3 replaced
-   40vmin, which was dead space rather than a working margin. */
+   of the sheet can be brought to the center of the desk. AUDIT SC-3 replaced
+   40vmin, which was dead space rather than a working margin. Sideways the
+   margin is half the desk's own width, so Zoom to selection can center a pick
+   at the paper's left or right edge on a wide desk too. */
 .desk-space {
-  padding: var(--desk-overscroll, 48px);
+  padding: var(--desk-overscroll, 48px) var(--desk-overscroll-x, var(--desk-overscroll, 48px));
   width: max-content;
   height: max-content;
   pointer-events: none;
@@ -261,6 +221,7 @@
   z-index: 2;
   overflow: hidden;
   border-radius: 0.42in;
+  clip-path: inset(calc(var(--vp-edge) / 2) round calc(0.42in - var(--vp-edge) / 2));
 }
 
 .viewport-hit.is-patching {
@@ -274,12 +235,60 @@
   pointer-events: none;
 }
 
+/* A detail Sheet (detail-sheet-view.ts): the Typicals' columns in paper ink,
+   the same items the Issue prints. Only the column hits take a pointer. */
+.detail-sheet {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.detail-sheet .ds-paper {
+  fill: var(--paper);
+}
+
+.detail-sheet .ds-rule,
+.detail-sheet .ds-box {
+  fill: none;
+  stroke: var(--paper-ink);
+  stroke-width: 0.01;
+}
+
+.detail-sheet .ds-box.is-dashed {
+  stroke-dasharray: 0.08 0.06;
+  stroke: var(--ink-faint);
+}
+
+.detail-sheet .ds-text {
+  fill: var(--paper-ink);
+  font-family: var(--font-paper);
+}
+
+.detail-sheet .ds-text.is-bold {
+  font-weight: 700;
+}
+
+.detail-sheet .ds-hit {
+  fill: transparent;
+  pointer-events: all;
+  cursor: pointer;
+}
+
+.detail-sheet .ds-hit:hover {
+  fill: var(--accent-wash);
+  fill-opacity: 0.35;
+}
+
 .underlay-host {
   position: absolute;
   inset: 0;
   z-index: 1;
 }
 
+/* DESIGN.md: a line-drawing Underlay draws in Underlay Gray at 55% so the
+   Devices and Shapes read in front of it (Faded). A photo shows in Color.
+   The filter lives in desk.ts; the tone and opacity in desk-underlay.ts. */
 .underlay-graphic {
   position: absolute;
   display: block;
@@ -287,14 +296,24 @@
   pointer-events: auto;
   user-select: none;
   cursor: grab;
+  filter: url(#underlay-tone);
+}
+
+.underlay-graphic[data-tone="color"],
+.underlay-graphic[data-baked] {
+  filter: none;
+}
+
+.underlay-tone-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .underlay-graphic.is-nudging {
   cursor: grabbing;
-}
-
-.underlay-graphic.is-calibrated {
-  outline: 0.03in solid var(--accent);
 }
 
 .desk[data-focus="sheet"] .underlay-graphic,
@@ -344,15 +363,20 @@
   stroke-width: 3px;
 }
 
-/* The Drawing Scale card floats bottom-left of the desk, clear of the status
-   strip and the right rail. §2.7. */
+/* The Drawing Scale card floats bottom-left of the desk, clear of the right
+   rail and standing above the dock, so the dock never covers Set scale. §2.7. */
 .calibrate-card {
   position: absolute;
   left: var(--sp-3);
-  bottom: var(--sp-3);
+  bottom: calc(var(--dock-gap) + var(--h-dock) + var(--sp-2));
   z-index: 6;
   width: min(22rem, calc(100% - var(--sp-6)));
   box-shadow: var(--shadow-popover);
+}
+
+/* 768-1023: the dock folds to one 38px row. */
+.is-narrow .calibrate-card {
+  bottom: calc(var(--dock-gap) + var(--h-bar) + var(--sp-2));
 }
 
 .calibrate-form {
@@ -443,82 +467,19 @@
   cursor: grabbing;
 }
 
-/* --- Overlay scrollbars, §7.1–§7.2 ---------------------------------------- */
+/* The desk's overlay scrollbars are the shared scroll area: scroll.css. */
 
-/* A 12px rail you cannot see holding a 3px thumb you can barely see. The rail
-   never takes a pointer event; the thumb takes one only while it is painted, so
-   a faded thumb cannot eat a click meant for the paper. */
-.scroll-rails {
-  position: absolute;
-  inset: 0;
-  z-index: var(--z-scrollbar);
+/* A phone drawer stands over the bottom of the desk. The desk grows by the
+   drawer's height underneath, so Fit sheet can bring the paper up into what he
+   can still see instead of leaving it half under the drawer. */
+.is-phone .desk-space {
+  /* A whole desk of room under the paper, so its fit can sit it just under
+     the Sheet pill instead of centered with a gray band above (critique 7). */
+  padding-bottom: calc(max(var(--desk-overscroll, 48px), var(--desk-phone-slack, 0px)) + var(--desk-inset-bottom, 0px));
+}
+
+/* The sharp redraw of the part of a PDF plan on screen (underlay-detail.ts):
+   it only shows; presses reach the plan under it. */
+.underlay-graphic.underlay-detail {
   pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--dur-fade) var(--ease);
-}
-
-.scroll-rails.is-visible {
-  opacity: 1;
-}
-
-.scroll-rail {
-  position: absolute;
-  pointer-events: none;
-}
-
-.scroll-rail.is-off {
-  display: none;
-}
-
-.scroll-rail[data-scroll-rail="horizontal"] {
-  left: 0;
-  bottom: 0;
-  height: var(--scroll-rail);
-}
-
-.scroll-rail[data-scroll-rail="vertical"] {
-  right: 0;
-  top: 0;
-  width: var(--scroll-rail);
-}
-
-.scroll-thumb {
-  position: absolute;
-  background: var(--scroll-thumb);
-  border-radius: var(--r-thumb);
-  cursor: grab;
-  touch-action: none;
-  pointer-events: none;
-  transition:
-    width var(--dur-fast) var(--ease),
-    height var(--dur-fast) var(--ease);
-}
-
-.scroll-rails.is-painted .scroll-thumb {
-  pointer-events: auto;
-}
-
-/* Hover thickens the thumb, not the rail. That is the whole feel. */
-.scroll-thumb[data-scroll-thumb="horizontal"] {
-  height: var(--scroll-thumb-rest);
-  bottom: calc((var(--scroll-rail) - var(--scroll-thumb-rest)) / 2);
-}
-
-.scroll-thumb[data-scroll-thumb="horizontal"].is-hover {
-  height: var(--scroll-thumb-hover);
-  bottom: calc((var(--scroll-rail) - var(--scroll-thumb-hover)) / 2);
-}
-
-.scroll-thumb[data-scroll-thumb="vertical"] {
-  width: var(--scroll-thumb-rest);
-  right: calc((var(--scroll-rail) - var(--scroll-thumb-rest)) / 2);
-}
-
-.scroll-thumb[data-scroll-thumb="vertical"].is-hover {
-  width: var(--scroll-thumb-hover);
-  right: calc((var(--scroll-rail) - var(--scroll-thumb-hover)) / 2);
-}
-
-.scroll-thumb.is-dragging {
-  cursor: grabbing;
 }

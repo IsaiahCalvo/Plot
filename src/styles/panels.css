@@ -1,0 +1,2260 @@
+/* W3 (v3): Rayon-style panel contents, floating cards and dialogs.
+   Numbers from docs/research/rayon-live-study.md sections 2 to 4. Tokens only.
+   Hover is instant everywhere (Rayon sets transition: unset); only popovers
+   and dialogs move, 75 ms fade plus a short slide. */
+
+/* --- shared controls ---------------------------------------------------- */
+
+/* Two short verbs on one panel row: the Underlay's Replace and Remove. */
+/* Two buttons share the value column and shrink to it: with a scrollbar the
+   column is 7 px narrower than Replace… and Remove, and the panel used to
+   scroll sideways in Title block mode (critique 5, finding 11). */
+.pp-inline-actions {
+  display: flex;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.pp-inline-actions > .pp-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- right panel property grid ------------------------------------------ */
+
+.pp {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  color: var(--ink);
+}
+
+.pp-sect {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+  padding: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-3);
+  border-bottom: var(--bd-hairline);
+}
+
+.pp-sect.is-folded .pp-body {
+  display: none;
+}
+
+.pp-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-05);
+  height: 16px;
+  min-height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-small);
+  background: none;
+  color: var(--ink);
+  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pp-chev {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pp-sect.is-folded .pp-chev {
+  transform: rotate(-90deg);
+}
+
+.pp-kind {
+  margin-left: auto;
+  padding-right: var(--sp-1);
+  color: var(--ink-faint);
+  font-weight: var(--weight-regular);
+}
+
+.pp-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+  padding-left: var(--sp-2);
+}
+
+.pp-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--sp-15);
+  min-height: var(--h-control);
+}
+
+/* Why a field refused an edit, under its value column, in plain words. */
+.pp-error {
+  margin: calc(var(--sp-05) * -1) 0 0 calc(76px + var(--sp-15));
+  color: var(--error);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  overflow-wrap: anywhere;
+}
+
+.pp-label {
+  overflow: hidden;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pp-val {
+  min-width: 0;
+}
+
+.pp-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-15);
+}
+
+/* Inputs: fill, no border until hover (strong hairline) or focus (accent). */
+.pp-input,
+.pp-select,
+.pp-static,
+.p-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: var(--h-control);
+  border-radius: var(--r-control);
+}
+
+.pp-input input,
+.pp-select select,
+.p-input,
+.p-select {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--h-control);
+  min-height: var(--h-control);
+  margin: 0;
+  padding: var(--sp-1) var(--sp-15);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  outline: none;
+  background: var(--fill);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  font-variant-numeric: tabular-nums;
+  box-shadow: none;
+  transition: none;
+}
+
+.pp-input.has-unit input {
+  padding-right: 22px;
+}
+
+/* Critique 3 item 11, still open in 4: a long name at rest ends in an
+   ellipsis, not a cut letter; the tooltip and a click show all of it. */
+.pp-input input:not(:focus) {
+  text-overflow: ellipsis;
+}
+
+.pp-input input:hover,
+.pp-select select:hover,
+.p-input:hover,
+.p-select:hover {
+  border-color: var(--hairline-strong);
+}
+
+.pp-input input:focus,
+.pp-select select:focus,
+.p-input:focus,
+.p-select:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: none;
+}
+
+/* Read-only (a value Plot owns, or a tab that only reads the job): Rayon's
+   static value. No fill, no border, no hover or focus edge, no caret, and
+   the hint that invites typing is gone, so it never reads as a field. */
+.pp-input input[readonly],
+.pp-input.pp-text textarea[readonly],
+.p-input[readonly],
+.nl-text[readonly] {
+  border-color: transparent;
+  background: transparent;
+  cursor: default;
+  caret-color: transparent;
+  resize: none;
+}
+
+.pp-input input[readonly]::placeholder,
+.pp-input.pp-text textarea[readonly]::placeholder,
+.p-input[readonly]::placeholder,
+.nl-text[readonly]::placeholder {
+  color: transparent;
+}
+
+.pp-input input[readonly] + .pp-unit {
+  color: var(--ink-muted);
+}
+
+.pp-input input::placeholder,
+.p-input::placeholder {
+  color: var(--ink-faint);
+}
+
+.pp-input input.is-invalid,
+.p-input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+/* A Text box's words: the same filled field, three lines tall. */
+.pp-input.pp-text {
+  height: auto;
+  padding: var(--sp-1) 0;
+}
+
+.pp-input.pp-text textarea {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: var(--sp-1) var(--sp-15);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  outline: none;
+  resize: vertical;
+  background: var(--fill);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.pp-input.pp-text textarea:hover {
+  border-color: var(--hairline-strong);
+}
+
+.pp-input.pp-text textarea:focus {
+  border-color: var(--accent);
+}
+
+.pp-input.pp-text textarea[readonly]:hover,
+.pp-input.pp-text textarea[readonly]:focus {
+  border-color: transparent;
+}
+
+/* A field that keeps its lines (a Device's Description): one control tall
+   when it holds one line, like the inputs around it, growing a line at a time
+   to eight, then scrolling. No resize grip; it sizes itself. */
+.pp-input.pp-grow {
+  padding: 0;
+}
+
+.pp-input.pp-grow textarea {
+  min-height: var(--h-control);
+  max-height: calc(var(--lh-sm) * 8 + var(--sp-1) * 2 + 2px);
+  field-sizing: content;
+  overflow-y: auto;
+  resize: none;
+}
+
+.pp-row[data-tall] {
+  align-items: start;
+}
+
+.pp-row[data-tall] .pp-label {
+  line-height: var(--h-control);
+}
+
+.pp-unit {
+  position: absolute;
+  right: var(--sp-15);
+  color: var(--ink-faint);
+  pointer-events: none;
+}
+
+.pp-select select,
+.p-select {
+  appearance: none;
+  padding: var(--sp-05) 22px var(--sp-05) var(--sp-2);
+  cursor: pointer;
+}
+
+.pp-select select:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.pp-caret,
+.p-caret {
+  position: absolute;
+  right: var(--sp-15);
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.pp-static {
+  padding: 0 var(--sp-15);
+  overflow: hidden;
+  color: var(--ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A flex box never draws an ellipsis; a long file name needs a block (critique 6). */
+.pp-static.pp-ellipsis {
+  display: block;
+  line-height: var(--h-control);
+}
+
+.pp-strong {
+  font-weight: var(--weight-medium);
+}
+
+.pp-layer {
+  gap: var(--sp-2);
+}
+
+.pp-pill {
+  flex: none;
+  width: 5px;
+  height: 14px;
+  border: 1px solid var(--paper);
+  border-radius: 2px;
+  background: var(--ink-faint);
+  box-shadow: 0 0 0 1px var(--hairline-mid);
+}
+
+.pp-joined {
+  display: flex;
+  min-width: 0;
+}
+
+.pp-joined .pp-static {
+  flex: 1 1 auto;
+  border-radius: var(--r-control) 0 0 var(--r-control);
+  background: var(--fill);
+}
+
+/* Underlay Display: the segmented toggle fills the value column, two equal
+   halves, so Faded and Color read as the two answers to one question. */
+.pp-seg {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  width: 100%;
+}
+
+#app .pp-seg .seg-item {
+  justify-content: center;
+}
+
+/* Underlay Opacity: Rayon's thin track, the filled part in accent, a white
+   14 px thumb with a hairline and the float shadow; the percent to its right
+   in tabular figures so it does not jitter while it moves. */
+.pp-slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: var(--sp-15);
+  height: var(--h-control);
+}
+
+#app .pp-slider input[type="range"],
+#app .pp-slider input[type="range"]:hover,
+#app .pp-slider input[type="range"]:focus,
+#app .pp-slider input[type="range"]:focus-visible {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+}
+
+.pp-slider input[type="range"] {
+  width: 100%;
+  height: var(--h-control);
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+
+.pp-slider input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--fill-pct, 100%), var(--hairline-mid) var(--fill-pct, 100%));
+}
+
+.pp-slider input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--fill-pct, 100%), var(--hairline-mid) var(--fill-pct, 100%));
+}
+
+.pp-slider input[type="range"]::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 50%;
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  appearance: none;
+}
+
+.pp-slider input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 50%;
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+}
+
+.pp-slider input[type="range"]:focus-visible {
+  outline: none;
+}
+
+.pp-slider input[type="range"]:focus-visible::-webkit-slider-thumb {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.pp-slider input[type="range"]:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* On the phone a thumb has to find it in the sun: a 44 px row, a 22 px thumb. */
+.is-phone .pp-slider,
+.is-phone .pp-slider input[type="range"] {
+  height: 44px;
+}
+
+.is-phone .pp-slider input[type="range"]::-webkit-slider-thumb {
+  width: 22px;
+  height: 22px;
+  margin-top: -9px;
+}
+
+.pp-slider-value {
+  color: var(--ink);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pp-join {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--h-control);
+  height: var(--h-control);
+  min-height: var(--h-control);
+  margin: 0 0 0 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 0 var(--r-control) var(--r-control) 0;
+  background: var(--fill);
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.pp-join:hover {
+  background: var(--hairline-mid);
+  color: var(--ink);
+}
+
+.pp-actions {
+  display: flex;
+  gap: var(--sp-15);
+  padding: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-5);
+}
+
+.pp-empty {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-5);
+  color: var(--ink-muted);
+}
+
+.pp-input {
+  margin: 0;
+}
+
+/* --- Stencil: search, folding categories, white tiles -------------------- */
+
+[data-stencil] .search-row {
+  padding: 0 var(--sp-25) var(--sp-2);
+}
+
+.p-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  height: var(--h-control);
+  margin: 0;
+  padding: 0 var(--sp-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: var(--fill);
+  color: var(--ink-muted);
+}
+
+.p-search:hover {
+  border-color: var(--hairline-strong);
+}
+
+.p-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: none;
+}
+
+.p-search input,
+.p-search input:focus,
+.p-search input:focus-visible {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  box-shadow: none;
+}
+
+.p-search input::placeholder {
+  color: var(--ink-faint);
+}
+
+[data-stencil] .rail-scroll {
+  padding: 0 var(--sp-25) var(--sp-25);
+}
+
+[data-stencil] .cat {
+  padding: var(--sp-15) 0 var(--sp-2);
+}
+
+[data-stencil] .cat[hidden],
+[data-stencil] .tile[hidden],
+.stencil-none[hidden] {
+  display: none;
+}
+
+[data-stencil] .cat-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  height: var(--h-control);
+  margin: 0;
+  padding: 0 var(--sp-1) 0 0;
+  border: 0;
+  color: var(--ink);
+  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  text-transform: none;
+}
+
+.cat-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-05);
+  height: var(--h-control);
+  min-height: var(--h-control);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+span.cat-fold {
+  cursor: default;
+}
+
+/* Single-tile categories flow side by side, on the same grid as the tiles, each under a small label. */
+[data-stencil] .cat-flow {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 0 var(--sp-15);
+  padding: var(--sp-15) 0 var(--sp-2);
+}
+
+[data-stencil] .cat-flow .cat {
+  min-width: 0;
+  padding: 0 0 var(--sp-15);
+}
+
+[data-stencil] .cat-flow .cat-head {
+  gap: var(--sp-1);
+  height: var(--h-control);
+  padding: 0;
+}
+
+[data-stencil] .cat-flow .cat-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* In the side-by-side flow the IP badge sits on its tile's corner, so the
+   heading keeps the column's whole width: "Cameras", not "Camer…" (critique 5). */
+[data-stencil] .cat-flow .cat {
+  position: relative;
+}
+
+[data-stencil] .cat-flow .cat-head .ip-badge {
+  position: absolute;
+  top: calc(var(--h-control) + var(--sp-1));
+  right: var(--sp-1);
+  z-index: 1;
+  pointer-events: none;
+}
+
+[data-stencil] .cat-flow .tiles {
+  display: block;
+  padding: 0;
+}
+
+[data-stencil] .cat.is-folded .tiles {
+  display: none;
+}
+
+[data-stencil] .cat.is-folded .pp-chev {
+  transform: rotate(-90deg);
+}
+
+.cat-count {
+  margin-left: auto;
+  color: var(--ink-faint);
+  font-weight: var(--weight-regular);
+}
+
+[data-stencil] .ip-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: var(--r-card);
+  background: var(--accent-wash);
+  box-shadow: inset 0 0 0 1px var(--accent-soft);
+  color: var(--accent);
+  font: var(--weight-strong) var(--text-badge) / 1 var(--font-ui);
+  letter-spacing: 0.2px;
+}
+
+[data-stencil] .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: var(--sp-15);
+  padding: 0;
+}
+
+[data-stencil] .tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: var(--sp-2) var(--sp-05) var(--sp-15);
+  border: 1px solid var(--hairline-mid);
+  border-radius: var(--r-card);
+  background: var(--paper);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  cursor: grab;
+  transition: none;
+}
+
+[data-stencil] .tile:hover {
+  border-color: var(--hairline-strong);
+  background: var(--paper);
+}
+
+[data-stencil] .tile[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+[data-stencil] .tile:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+[data-stencil] .tile-fig {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0 0 var(--sp-15);
+  overflow: visible;
+  color: var(--paper-ink);
+}
+
+[data-stencil] .tile-fig svg {
+  width: 40px;
+  height: 40px;
+  overflow: visible;
+}
+
+[data-stencil] .tile-name,
+[data-stencil] .tile-series {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+[data-stencil] .tile-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: var(--weight-medium);
+}
+
+[data-stencil] .tile-series {
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  letter-spacing: var(--tracking-mono);
+}
+
+.stencil-none,
+.unplaced-hint {
+  margin: 0;
+  padding: var(--sp-2) 0;
+  color: var(--ink-muted);
+}
+
+/* The list scrolls; the Unplaced foot never shrinks under its own words. */
+[data-stencil] .rail-foot {
+  flex: 0 0 auto;
+  padding: var(--sp-15) var(--sp-25) var(--sp-25);
+  border-top: var(--bd-hairline);
+}
+
+[data-stencil] .rail-foot.is-drop {
+  background: var(--accent-wash);
+}
+
+/* --- Layers: 28 px tree rows -------------------------------------------- */
+
+.layer-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  padding: var(--sp-1) 0;
+}
+
+.layer-row.rail-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: var(--h-control);
+  min-height: var(--h-control);
+  padding: 0 var(--sp-1) 0 var(--sp-2);
+  border: 1px solid transparent;
+  border-bottom: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-body);
+  transition: none;
+}
+
+.layer-row.rail-row:hover {
+  background: var(--fill);
+}
+
+.layer-row .layer-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-body);
+  font-style: normal;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Rename in place: the name becomes a field the same size. */
+.layer-row .layer-name-edit {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  font: inherit;
+  color: var(--ink-body);
+  background: var(--paper);
+  outline: none;
+}
+
+.layer-row.is-hidden .layer-name {
+  color: var(--ink-faint);
+  font-style: normal;
+}
+
+.layer-row.is-hidden .pp-pill {
+  opacity: 0.4;
+}
+
+.layer-toggle.row-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--h-icon-button);
+  height: var(--h-icon-button);
+  min-height: var(--h-icon-button);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-small);
+  background: transparent;
+  color: var(--ink-faint);
+  visibility: hidden;
+}
+
+.layer-row:hover .layer-toggle,
+.layer-row:focus-within .layer-toggle,
+.layer-toggle[aria-pressed="true"] {
+  visibility: visible;
+}
+
+.layer-toggle.row-toggle:hover {
+  background: var(--hairline-mid);
+  color: var(--ink);
+}
+
+.layer-toggle[aria-pressed="true"] {
+  color: var(--ink-body);
+}
+
+@media (hover: none) {
+  .layer-toggle.row-toggle {
+    visibility: visible;
+    width: var(--h-control);
+    height: var(--h-control);
+  }
+}
+
+/* --- Schedules: a floating table card over the canvas (Rayon 792 px) ---- */
+
+/* It opens under the Sheet tabs, never over them: he switches Sheets while
+   the Schedule is up. */
+.schedule-dock {
+  position: fixed;
+  top: calc(var(--sp-2) + var(--h-sheet-tabs) + var(--sp-2));
+  left: calc(var(--w-rail-strip) + var(--sp-3));
+  right: calc(var(--w-right-rail) + var(--sp-3));
+  bottom: auto;
+  z-index: var(--z-drawer);
+  display: flex;
+  justify-content: center;
+  height: auto;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+  pointer-events: none;
+}
+
+:where(.app.stencil-open, .app.left-open, .app.has-left-panel) .schedule-dock {
+  left: calc(var(--w-rail-strip) + var(--w-left-rail) + var(--sp-3));
+}
+
+.schedule-card {
+  display: flex;
+  flex-direction: column;
+  width: min(792px, 100%);
+  max-height: calc(100vh - var(--h-dock) - var(--dock-gap) - var(--sp-6));
+  margin: 0;
+  padding: 0 var(--sp-25) var(--sp-25);
+  border: 0;
+  border-radius: var(--r-side);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  pointer-events: auto;
+  animation: plot-pop-down var(--dur-fade) var(--ease);
+}
+
+.sc-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 48px;
+  padding: 0 0 0 var(--sp-05);
+}
+
+/* The card measures itself: at 1024 with a panel open it is about 430 wide,
+   too narrow for every header button. */
+.schedule-card {
+  container: sc-card / inline-size;
+}
+
+/* Two classes, so the plain .sc-menu-item rule further down cannot show them
+   at full width, where the header already does (critique 6, finding 7). */
+.sc-menu .sc-menu-narrow {
+  display: none;
+}
+
+@container sc-card (max-width: 700px) {
+  .sc-actions [data-open-find],
+  .sc-actions [data-schedule-wide],
+  .sc-actions .sc-place,
+  .sc-actions [data-import-pick] {
+    display: none;
+  }
+
+  .sc-menu .sc-menu-narrow {
+    display: flex;
+  }
+
+  .sc-title {
+    overflow: hidden;
+  }
+
+  .sc-title > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sc-title > .sc-count {
+    flex: none;
+  }
+}
+
+.sc-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin: 0 auto 0 0;
+  color: var(--ink);
+  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  white-space: nowrap;
+}
+
+.sc-title .ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.sc-count {
+  color: var(--ink-faint);
+  font-weight: var(--weight-regular);
+}
+
+.sc-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  flex: none;
+}
+
+.sc-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--sp-05);
+  background: var(--hairline-mid);
+}
+
+.sc-more {
+  position: relative;
+}
+
+.sc-more > summary {
+  list-style: none;
+}
+
+.sc-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sc-more[open] > summary {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.sc-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  /* Over the grid's sticky header (jspreadsheet stacks it at 20 to 40). */
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  width: 180px;
+  padding: var(--sp-1);
+  border-radius: var(--r-menu);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  animation: plot-pop-down var(--dur-fade) var(--ease);
+}
+
+.sc-menu-item {
+  display: flex;
+  align-items: center;
+  height: var(--h-control);
+  min-height: var(--h-control);
+  margin: 0;
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sc-menu-item:hover,
+.sc-menu-item:focus-visible {
+  outline: none;
+  background: var(--fill);
+}
+
+.sc-wrap {
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--hairline-mid);
+  border-radius: var(--r-card);
+  overscroll-behavior: contain;
+}
+
+.sc-empty-row .empty-note {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.sc-empty-row {
+  padding: var(--sp-6) var(--sp-3);
+  text-align: center;
+}
+
+/* --- The Schedule grid: Jspreadsheet CE dressed in Plot's tokens --------- */
+
+.sc-grid {
+  position: relative;
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-ui);
+  color: var(--ink);
+}
+
+.sc-grid .jss_container,
+.sc-grid .jss_content {
+  display: block;
+  padding: 0;
+}
+
+/* The keyboard sink: focused while a cell is selected, never seen. */
+.sc-grid .sc-grid-sink {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  resize: none;
+  pointer-events: none;
+}
+
+.sc-grid .jss_worksheet {
+  border: 0;
+  background: var(--chrome);
+  font: inherit;
+}
+
+.sc-grid .jss_worksheet > thead > tr > td {
+  height: 36px;
+  padding: 0 var(--sp-2);
+  border-top: 0;
+  border-left: 0;
+  border-right: 1px solid var(--hairline-mid);
+  border-bottom: 1px solid var(--hairline-mid);
+  background-color: var(--fill-soft);
+  color: var(--ink);
+  font-weight: var(--weight-regular);
+  text-align: left !important;
+  text-decoration: none;
+}
+
+.sc-grid .jss_worksheet > thead > tr > td.selected {
+  background-color: var(--accent-wash);
+  color: var(--accent);
+}
+
+.sc-grid .jss_worksheet > tbody > tr > td {
+  height: 32px;
+  padding: 0 var(--sp-2);
+  border-top: 0;
+  border-left: 0;
+  border-right: 1px solid var(--hairline-mid);
+  border-bottom: 1px solid var(--hairline-mid);
+  line-height: var(--lh-sm);
+  text-align: left !important;
+}
+
+.sc-grid .jss_worksheet > thead > tr > td:last-child,
+.sc-grid .jss_worksheet > tbody > tr > td:last-child {
+  border-right: 0;
+}
+
+.sc-grid .jss_worksheet > tbody > tr:last-child > td {
+  border-bottom: 0;
+}
+
+/* Row numbers: Excel's row header, quiet. */
+.sc-grid .jss_worksheet > thead > tr > td:first-child,
+.sc-grid .jss_worksheet > tbody > tr > td:first-child {
+  padding: 0;
+  background-color: var(--fill-soft);
+  color: var(--ink-faint);
+  text-align: center !important;
+}
+
+.sc-grid .jss_worksheet > tbody > tr.selected > td:first-child {
+  background-color: var(--accent-wash);
+  color: var(--accent);
+}
+
+/* Tag is the Device's name on the plan. It and the row numbers stay put
+   while the wide Patching Schedule scrolls sideways. */
+.sc-grid .jss_worksheet > tbody > tr > td[data-x="0"] {
+  font-weight: var(--weight-medium);
+}
+
+.sc-grid .jss_worksheet > * > tr > td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+
+.sc-grid .jss_worksheet > * > tr > td[data-x="0"] {
+  position: sticky;
+  left: 50px;
+  z-index: 1;
+  background-color: var(--chrome);
+}
+
+.sc-grid .jss_worksheet > thead > tr > td:first-child,
+.sc-grid .jss_worksheet > thead > tr > td[data-x="0"] {
+  z-index: 3;
+  background-color: var(--fill-soft);
+}
+
+.sc-grid .jss_worksheet > tbody > tr > td.highlight[data-x="0"] {
+  background-color: var(--accent-wash);
+}
+
+.sc-grid .jss_worksheet > tbody > tr > td.highlight-selected[data-x="0"] {
+  background-color: var(--chrome);
+}
+
+/* The Type pick opens as a fixed popup in Plot's menu dress. */
+.jss_worksheet .jdropdown-container {
+  border: 0;
+  border-radius: var(--r-menu);
+  box-shadow: var(--shadow-popover);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  overflow: hidden;
+}
+
+.jss_worksheet .jdropdown-item {
+  padding: var(--sp-15) var(--sp-3);
+  color: var(--ink);
+  text-transform: none;
+}
+
+.jss_worksheet .jdropdown-cursor,
+.jss_worksheet .jdropdown-item:hover {
+  background-color: var(--fill);
+}
+
+.jss_worksheet .jdropdown-selected {
+  background-color: var(--accent-wash);
+  color: var(--accent);
+}
+
+.sc-grid .jss_worksheet > tbody > tr > td.readonly {
+  color: var(--ink-muted);
+  background-color: var(--fill-soft);
+}
+
+.sc-grid .jss_worksheet .highlight {
+  background-color: var(--accent-wash);
+}
+
+.sc-grid .jss_worksheet .highlight-selected {
+  background-color: var(--chrome);
+}
+
+.sc-grid .jss_worksheet .highlight-top {
+  border-top: 1px solid var(--accent);
+  box-shadow: 0 -1px var(--accent);
+}
+
+.sc-grid .jss_worksheet .highlight-left {
+  border-left: 1px solid var(--accent);
+  box-shadow: -1px 0 var(--accent);
+}
+
+.sc-grid .jss_worksheet .highlight-top.highlight-left {
+  box-shadow: -1px -1px var(--accent);
+}
+
+.sc-grid .jss_worksheet .highlight-right {
+  border-right: 1px solid var(--accent);
+}
+
+.sc-grid .jss_worksheet .highlight-bottom {
+  border-bottom: 1px solid var(--accent);
+}
+
+.sc-grid .jss_corner {
+  background-color: var(--accent);
+  border-color: var(--chrome);
+}
+
+.sc-grid .jss_worksheet .editor {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  background: var(--chrome);
+  text-shadow: none;
+}
+
+.sc-grid .jss_worksheet > tbody > tr > td > input {
+  height: 30px;
+  font: inherit;
+  color: var(--ink);
+}
+
+.sc-grid .jss_worksheet .copying-top,
+.sc-grid .jss_worksheet .selection-top {
+  border-top: 1px dashed var(--accent);
+}
+
+.sc-grid .jss_worksheet .copying-bottom,
+.sc-grid .jss_worksheet .selection-bottom {
+  border-bottom: 1px dashed var(--accent);
+}
+
+.sc-grid .jss_worksheet .copying-left,
+.sc-grid .jss_worksheet .selection-left {
+  border-left: 1px dashed var(--accent);
+}
+
+.sc-grid .jss_worksheet .copying-right,
+.sc-grid .jss_worksheet .selection-right {
+  border-right: 1px dashed var(--accent);
+}
+
+.sc-grid-hint {
+  margin: var(--sp-2) var(--sp-05) 0;
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+}
+
+@media (max-width: 767px) {
+  .sc-grid-hint {
+    display: none;
+  }
+}
+
+/* The Schedules panel list: Rayon's table template cards. */
+.sc-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+}
+
+.sc-card {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-25);
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: var(--sp-25) var(--sp-25) var(--sp-25) var(--sp-3);
+  border: 1px solid var(--fill);
+  border-radius: var(--r-card);
+  background: var(--fill-soft);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: none;
+}
+
+.sc-card:hover {
+  border-color: var(--hairline-mid);
+  background: var(--fill);
+}
+
+.sc-card[aria-pressed="true"] {
+  border-color: var(--accent-soft);
+  background: var(--accent-wash);
+}
+
+.sc-card-ic .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--ink-muted);
+}
+
+.sc-card-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sc-card-title {
+  font-weight: var(--weight-medium);
+}
+
+.sc-card-sub {
+  color: var(--ink-muted);
+}
+
+@media (max-width: 767px) {
+  .schedule-dock {
+    top: calc(var(--h-phone-top-bar) + var(--sp-2));
+    left: var(--sp-2);
+    right: var(--sp-2);
+    bottom: calc(var(--h-phone-bottom-bar) + var(--sp-2));
+  }
+
+  .schedule-card {
+    width: 100%;
+    max-height: 100%;
+    padding: 0 var(--sp-2) var(--sp-2);
+  }
+
+  .sc-head {
+    flex-wrap: wrap;
+    row-gap: var(--sp-1);
+    padding: var(--sp-2) 0;
+  }
+
+  .sc-actions {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .sc-actions [data-place-sheet-table] {
+    display: none;
+  }
+
+  /* The close button stays in reach at the card's top-right, not scrolled
+     off the end of the action row. */
+  .schedule-card {
+    position: relative;
+  }
+
+  .sc-head {
+    padding-right: 36px;
+  }
+
+  .sc-actions [data-close-schedule] {
+    position: absolute;
+    top: var(--sp-2);
+    right: var(--sp-2);
+  }
+
+  .sc-actions .sc-sep {
+    display: none;
+  }
+}
+
+/* --- Dialogs: one pattern for every modal ------------------------------- */
+
+@keyframes plot-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes plot-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-popover);
+  display: grid;
+  place-items: center;
+  padding: var(--sp-4);
+  background: var(--overlay);
+  animation: plot-overlay-in var(--dur-fade) var(--ease);
+}
+
+.dialog-backdrop .dialog {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  width: min(400px, calc(100vw - var(--sp-8)));
+  min-width: 0;
+  max-width: none;
+  max-height: calc(100vh - var(--sp-8));
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  overflow-y: auto;
+  border: 0;
+  border-radius: var(--r-side);
+  outline: none;
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  animation: plot-dialog-in var(--dur-fade) var(--ease);
+}
+
+.dialog-backdrop .dialog h2 {
+  margin: 0;
+  color: var(--ink);
+  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.dialog-backdrop .dialog > p,
+.dialog-backdrop .dialog .dialog-sub {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--h-control);
+  margin: 0 calc(var(--sp-2) * -1) calc(var(--sp-2) * -1) 0;
+}
+
+.dialog-head h2 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dialog-backdrop .dialog-x.p-btn {
+  background: var(--fill);
+  color: var(--ink-muted);
+}
+
+.dialog-backdrop .dialog-x.p-btn:hover {
+  background: var(--hairline-mid);
+  color: var(--ink);
+}
+
+.dialog-backdrop .dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+  margin: 0;
+}
+
+/* Generic fields for dialogs other workstreams render: label above, fill input. */
+.dialog-backdrop .dialog label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.dialog-backdrop .dialog input:not([type="checkbox"], [type="radio"]),
+.dialog-backdrop .dialog select,
+.dialog-backdrop .dialog textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--h-control);
+  margin: 0;
+  padding: var(--sp-1) var(--sp-15);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  outline: none;
+  background: var(--fill);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  box-shadow: none;
+}
+
+.dialog-backdrop .dialog input:not([type="checkbox"], [type="radio"]):hover,
+.dialog-backdrop .dialog select:hover,
+.dialog-backdrop .dialog textarea:hover {
+  border-color: var(--hairline-strong);
+}
+
+.dialog-backdrop .dialog input:not([type="checkbox"], [type="radio"]):focus,
+.dialog-backdrop .dialog select:focus,
+.dialog-backdrop .dialog textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.dialog-backdrop .dialog input[aria-invalid="true"],
+.dialog-backdrop .dialog input[aria-invalid="true"]:focus {
+  border-color: var(--error);
+}
+
+.dialog-backdrop .field-error {
+  margin: 0;
+  color: var(--error);
+  font-size: var(--text-sm);
+}
+
+/* Buttons in any dialog or card footer: 28 px, primary accent, secondary fill.
+   Primary comes first in the markup and sits last on the right. */
+.dialog-actions {
+  display: flex;
+  flex-direction: row-reverse;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: var(--sp-15);
+  margin: 0;
+}
+
+.dialog-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+}
+
+.dialog-foot .dialog-actions {
+  margin-left: auto;
+}
+
+.p-foot-note {
+  min-width: 0;
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+/* Label-left rows inside dialogs and cards, on the panel grid. */
+.dialog-backdrop .dialog label.p-row,
+.p-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  flex-direction: row;
+  align-items: center;
+  column-gap: var(--sp-15);
+  min-height: var(--h-control);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+}
+
+.p-row[hidden] {
+  display: none;
+}
+
+.p-label {
+  float: left;
+  padding: 0;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.p-field.has-unit input {
+  padding-right: 24px;
+}
+
+/* Checkbox: 16 px, fill, strong hairline, radius 4. */
+.dialog-backdrop .dialog label.p-check,
+.p-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--h-control);
+  margin: 0;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.p-check input {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-small);
+  background: var(--fill);
+  cursor: pointer;
+}
+
+.p-check input:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.p-check input:checked::after {
+  content: "";
+  width: 8px;
+  height: 4px;
+  margin-top: -2px;
+  border-bottom: 1.5px solid var(--ink-inverse);
+  border-left: 1.5px solid var(--ink-inverse);
+  transform: rotate(-45deg);
+}
+
+/* Issue */
+.print-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+}
+
+.p-disclosure {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.p-disclosure > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: var(--h-control);
+  padding: 0 var(--sp-2) 0 var(--sp-1);
+  border-radius: var(--r-control);
+  color: var(--ink-body);
+  font-weight: var(--weight-medium);
+  list-style: none;
+  cursor: pointer;
+}
+
+.p-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.p-disclosure > summary::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin: 0 var(--sp-1) 0 var(--sp-05);
+  border-right: 1.3px solid var(--ink-muted);
+  border-bottom: 1.3px solid var(--ink-muted);
+  transform: rotate(-45deg);
+}
+
+.p-disclosure[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.p-disclosure > summary:hover {
+  background: var(--fill);
+}
+
+.p-disclosure > summary:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Critique 4, finding 3: a title block field that still will not fit, named
+   before he issues, with a way straight to it. */
+.print-warn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: var(--sp-2) 0;
+  padding: var(--sp-2);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--warn) 9%, var(--chrome));
+  color: var(--warn);
+}
+
+.print-warn ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.print-warn li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.print-warn .p-group {
+  color: var(--warn);
+}
+
+.print-warn .p-link {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.print-warn .p-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Every TBD is listed (typicals decisions); a long list scrolls in place
+   with the one scroll component instead of pushing Issue off the dialog. */
+.print-warn .print-tbd-list {
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.print-style {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+  padding: var(--sp-1) 0 0;
+}
+
+.p-group {
+  margin: 0;
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+/* Schedule clash */
+.clash-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.clash-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-25) var(--sp-3);
+  border: 1px solid var(--fill);
+  border-radius: var(--r-card);
+  background: var(--fill-soft);
+}
+
+.clash-card h3 {
+  margin: 0;
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.clash-field {
+  color: var(--ink-muted);
+  font-weight: var(--weight-regular);
+}
+
+.clash-values {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: var(--sp-1) var(--sp-15);
+  margin: 0;
+}
+
+.clash-values dt {
+  color: var(--ink-muted);
+}
+
+.clash-values dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.clash-choice {
+  background: var(--fill);
+}
+
+.clash-all {
+  align-self: flex-start;
+  background: var(--fill);
+}
+
+.clash-also {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+/* Paste from Excel */
+.dialog-backdrop .dialog textarea.p-textarea {
+  min-height: 140px;
+  padding: var(--sp-2);
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  resize: vertical;
+}
+
+/* Calibrate: a floating card, like Rayon's side popovers. */
+.calibrate-card {
+  box-shadow: none;
+}
+
+.calibrate-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+  width: 100%;
+  margin: 0;
+  padding: var(--sp-25) var(--sp-3) var(--sp-3);
+  border: 0;
+  border-radius: var(--r-side);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  animation: plot-pop-up var(--dur-fade) var(--ease);
+}
+
+.calibrate-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--h-control);
+}
+
+.calibrate-ic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--h-control);
+  height: var(--h-control);
+  border-radius: var(--r-control);
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.calibrate-ic .ic {
+  width: 16px;
+  height: 16px;
+}
+
+.calibrate-form .calibrate-step {
+  margin: 0;
+  color: var(--ink-body);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.calibrate-step b {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.calibrate-form .calibrate-apply {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.calibrate-form .calibrate-apply[hidden],
+.calibrate-form .calibrate-range[hidden],
+.calibrate-form:not(:has([data-calibrate-apply][value="range"]:checked)) .calibrate-range {
+  display: none;
+}
+
+.calibrate-form .calibrate-preview {
+  padding: 0 var(--sp-15);
+  color: var(--ink);
+}
+
+.calibrate-form .calibrate-error {
+  margin: 0;
+  color: var(--error);
+}
+
+.calibrate-form .calibrate-actions {
+  margin-top: var(--sp-05);
+}
+
+/* Calibrate always runs in Viewport mode, so the blue "Editing Viewport" bar
+   sits over the dock. The card clears it instead of hiding its own buttons. */
+.calibrate-card {
+  bottom: calc(var(--dock-gap) + var(--h-dock) + var(--h-edit-crumbs, 46px) + var(--sp-2));
+}
+
+.is-narrow .calibrate-card {
+  bottom: calc(var(--dock-gap) + var(--h-bar) + var(--h-edit-crumbs, 46px) + var(--sp-2));
+}
+
+.calibrate-snap-row:not(:has(.calibrate-snap)) {
+  display: none;
+}
+
+/* The one-click standard scale: a quiet accent chip under the computed one. */
+.calibrate-snap {
+  height: var(--h-control);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
+  background: var(--accent-wash);
+  color: var(--accent);
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.calibrate-snap:hover {
+  background: var(--accent);
+  color: var(--ink-inverse);
+}
+
+.calibrate-snap:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Number fields: no browser spinners; the unit sits where they were. */
+.p-input[type="number"],
+.pp-input input[type="number"],
+.dialog-backdrop .dialog input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.p-input[type="number"]::-webkit-inner-spin-button,
+.p-input[type="number"]::-webkit-outer-spin-button,
+.dialog-backdrop .dialog input[type="number"]::-webkit-inner-spin-button,
+.dialog-backdrop .dialog input[type="number"]::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.dialog-backdrop .dialog .p-check input,
+.p-check input {
+  flex: none;
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  min-height: 16px;
+  padding: 0;
+}
+
+.calibrate-form .calibrate-preview {
+  height: auto;
+  min-height: var(--h-control);
+  white-space: normal;
+}
+
+/* --- Sheets list: Rayon's canvas rows ------------------------------------ */
+
+.sl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.sl-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+}
+
+.sl-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  height: var(--h-control);
+  padding: 0 0 0 var(--sp-2);
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+
+.sl-letter {
+  color: var(--ink-faint);
+  font-weight: var(--weight-regular);
+}
+
+.sl-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sl-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-25);
+  width: 100%;
+  height: var(--h-control);
+  min-height: var(--h-control);
+  margin: 0;
+  padding: 0 var(--sp-3) 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-body);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: none;
+}
+
+.sl-row:hover {
+  background: var(--fill);
+}
+
+.sl-row[aria-current="true"] {
+  background: var(--fill);
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.sl-id {
+  flex: none;
+  min-width: 28px;
+}
+
+.sl-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-weight: var(--weight-regular);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+
+/* The Title block panel's revision rows: the Sheets list's row, the
+   description in ink; the date and initials are in its fields and its tip. */
+.rev-list .sl-title {
+  color: var(--ink-body);
+  text-align: left;
+}
+
+/* A revision number is a digit or two: the Sheet id's 28 px column is too wide. */
+.rev-list .sl-id {
+  min-width: var(--sp-4);
+}
+
+.rev-list .sl-row[aria-current="true"] .sl-title {
+  color: var(--ink);
+}
+
+.rev-fields {
+  padding: var(--sp-1) 0 var(--sp-2);
+}
+
+.sl-empty,
+.nl-empty {
+  margin: 0;
+  padding: var(--sp-2);
+  color: var(--ink-muted);
+}
+
+/* --- Notes list ---------------------------------------------------------- */
+
+.nl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.nl-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+}
+
+/* Each row is its note, typed in place: a borderless field that wraps and
+   grows with the text, the way Survey's side lists and Word's numbered list read. */
+.nl-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  min-height: var(--h-control);
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-control);
+  color: var(--ink-body);
+  cursor: text;
+}
+
+.nl-row:hover {
+  background: var(--fill);
+}
+
+.nl-row.is-picked,
+.nl-row:focus-within {
+  background: var(--accent-wash);
+}
+
+.nl-num,
+.nl-count {
+  flex: none;
+  line-height: var(--h-control);
+}
+
+.nl-num {
+  min-width: 16px;
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.nl-text {
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--h-control);
+  margin: 0;
+  padding: calc((var(--h-control) - var(--lh-sm)) / 2) 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+  background: transparent;
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  caret-color: var(--accent);
+}
+
+.nl-text::placeholder {
+  color: var(--ink-faint);
+}
+
+/* The row's wash and the caret mark the note being typed; a ring inside the
+   row would box one cell of it. */
+.nl-text:focus-visible {
+  box-shadow: none;
+}
+
+.nl-count {
+  color: var(--ink-faint);
+}
+
+.nl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-15);
+}
+
+/* Panel lists carry Rayon's 10 px panel inset themselves, so a host pane can
+   mount them with no padding of its own. */
+.layer-list,
+.sl,
+.nl,
+.sc-list {
+  padding: var(--sp-15) var(--sp-25);
+}
+
+.p-search input::-webkit-search-cancel-button {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  opacity: 0.5;
+  cursor: pointer;
+}
+
+.schedule-dock {
+  align-items: flex-start;
+}
+
+.schedule-card {
+  max-height: 100%;
+}
+
+@media (min-width: 768px) {
+  .schedule-dock {
+    bottom: calc(var(--h-dock) + var(--dock-gap) + var(--sp-25));
+  }
+}
+
+.dialog-foot {
+  flex-wrap: wrap;
+  row-gap: var(--sp-2);
+}
+
+.dialog-foot .dialog-actions {
+  flex-wrap: nowrap;
+}
+
+/* Phone: the card sits over the bottom bar, and the edit bar sits over the
+   card's foot; lift it clear the same way. Thumb-height note rows keep their
+   text centered on one line and top-aligned when it wraps. */
+.is-phone .calibrate-card {
+  bottom: calc(var(--sp-2) + var(--h-edit-crumbs, 46px));
+}
+
+.is-phone .nl-num,
+.is-phone .nl-count {
+  line-height: 44px;
+}
+
+.is-phone .nl-text {
+  min-height: 44px;
+  padding-block: 14px;
+}
+
+/* A Device's Typical or Cable set by hand, not taken from the Block or the
+   Typical (typicals decision 4): the field wears the "on" tint and a badge
+   says so, with the way back beside it. */
+.pp-row[data-override] .pp-select select,
+.pp-row[data-override] .pp-input input {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.pp-row[data-override-note] .pp-val {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}

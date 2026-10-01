@@ -1,0 +1,84 @@
+import type { DoorContext, TypicalSpec } from "../types.ts";
+import { CARD_READER_SE011, DOOR_A1, DOOR_CONTACT, junctionBox } from "./door-a1.ts";
+import { rexMotion } from "./hardware-devices.ts";
+
+const lands = (part: string, ...terms: string[]) => terms.map((terminal) => ({ part, terminal }));
+
+/**
+ * Door Type G1 as SE-011 SEC-L07 (page 87) draws it: storefront glass door,
+ * card reader, door contact, electric strike (by others, its power by others:
+ * the leads only rise to an open peak), REX motion sensor, junction box.
+ * Elevations, words and spacing measured on Schneider's page; the Door
+ * Operation text is A1's, word for word, as Schneider wrote it.
+ */
+export const DOOR_STRIKE_MOTION: TypicalSpec = {
+  code: "G1",
+  title: "Door Type G1 Layout and Wiring",
+  titleAt: 115.1,
+  context: {
+    ...(DOOR_A1.context as DoorContext),
+    hingeSide: "left",
+    glass: true,
+    trim: { entry: "pull", exit: "bar" },
+    callout: { one: { below: 11.3, dx: 4.84 } },
+    homeRunFrom: "side",
+    captionDrop: 13.3,
+  },
+  parts: [
+    { ...DOOR_CONTACT, keyText: "Door Contact", mount: { heightIn: -0.75, ref: "frameTop" }, elevation: { fromCenterIn: -9, lane: 4.5 } },
+    { ...CARD_READER_SE011, elevation: { fromCenterIn: 33, lane: 4.5 } },
+    {
+      id: "ES",
+      kind: "strike",
+      label: "Electric Lock",
+      keyText: "Electric Strike (by others)",
+      productId: "Electric strike (by others)",
+      size: { w: 1.4, h: 9, d: 1.5 },
+      mount: { heightIn: -0.75, ref: "frameTop" },
+      slot: "latchJamb",
+      face: "exit",
+      elevation: { fromCenterIn: -18.2, conduit: false },
+      terminals: [
+        { name: "+", lead: "Red" },
+        { name: "-", lead: "Black" },
+      ],
+      internals: [{ kind: "coil", terminals: ["+", "-"] }],
+    },
+    {
+      ...rexMotion("REX"),
+      keyText: "Motion Sensor",
+      dipSwitch: [1, 3, 7],
+      mount: { heightIn: -0.75, ref: "frameTop" },
+      elevation: { fromCenterIn: 0.3, conduit: false },
+    },
+    junctionBox(),
+  ],
+  cables: [
+    DOOR_A1.cables[0]!,
+    {
+      id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel",
+      // SE-011: the column over the power pins plus a pitch; Green and White fan to the next slots, then slant into relay 1.
+      columnOver: lands("REX", "Power -", "Power +"),
+      columnShift: 6.75,
+      fanSlots: true,
+      conductors: [
+        { color: "Black", to: lands("REX", "Power -") },
+        { color: "Red", to: lands("REX", "Power +") },
+        { color: "Green", to: lands("REX", "Relay 1 C") },
+        { color: "White", to: lands("REX", "Relay 1 NO") },
+      ],
+    },
+    {
+      id: "ES-leads", code: "", peakOnly: true,
+      conductors: [
+        { color: "Red", to: lands("ES", "+") },
+        { color: "Black", to: lands("ES", "-") },
+      ],
+    },
+    DOOR_A1.cables[1]!,
+  ],
+  deviceOrder: ["CR", "REX", "ES", "DC"],
+  layout: { deviceGaps: [9.65, 6.19, 16.24], jbPad: [-7.47, 0], jbLeft: 35, legendLeft: 18.4, keysAt: [213.2, 63.5], notesAt: [28.4, 166.5], notesWidth: 330, notesHeadingFont: "arial" },
+  labelLegend: DOOR_A1.labelLegend,
+  notes: DOOR_A1.notes,
+};

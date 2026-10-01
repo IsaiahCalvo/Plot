@@ -38,7 +38,7 @@ export function zoomPercent(zoom: number): number {
 /**
  * §7.3 — the graphite margin on all four sides of the paper. It is part of the
  * scrollable content, so the bars cover it and any corner of the sheet can be
- * brought to the centre of the desk.
+ * brought to the center of the desk.
  */
 export function overscrollMargin(viewWidth: number, viewHeight: number): number {
   const half = 0.5 * Math.min(Math.max(0, viewWidth), Math.max(0, viewHeight));

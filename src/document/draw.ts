@@ -1,4 +1,5 @@
 import { requireCloudSize } from "./cloud.ts";
+import { fitTextGeom } from "./print-text.ts";
 import { carvePolyline, ERASE_RADIUS_IN, fitCubics, requireInkPoints } from "./ink.ts";
 import { isLayerLocked, LAYER_SHAPES } from "./layers.ts";
 import {
@@ -328,7 +329,7 @@ export function drawTextOn(
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
     stroke: strokeOf(input.stroke),
-    geom: { kind: "text", ...box, text: requireShapeText(input.text) },
+    geom: fitTextGeom({ kind: "text" as const, ...box, text: requireShapeText(input.text) }),
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }
@@ -345,7 +346,7 @@ export function drawCalloutOn(
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
     stroke: strokeOf(input.stroke),
-    geom: { kind: "callout", tip, ...box, text: requireShapeText(input.text) },
+    geom: fitTextGeom({ kind: "callout" as const, tip, ...box, text: requireShapeText(input.text) }),
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }
@@ -359,7 +360,7 @@ export function editShapeTextOn(sheet: Sheet, input: { shapeId: string; text: st
   if (current.geom.kind !== "text" && current.geom.kind !== "callout") {
     throw new Error("Edit a text box or Callout");
   }
-  const geom = { ...current.geom, text: requireShapeText(input.text) };
+  const geom = fitTextGeom({ ...current.geom, text: requireShapeText(input.text) });
   return { ...sheet, shapes: sheet.shapes.map((shape) => (shape.id === current.id ? { ...shape, geom } : shape)) };
 }
 

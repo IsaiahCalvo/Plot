@@ -1,0 +1,223 @@
+import type { ArrangeTo } from "../document/edit-arrange.ts";
+import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
+import { icon, type IconName } from "../shell/icons.ts";
+import { armTool } from "../shell/contracts.ts";
+import type { DeskTool } from "./draw-ui.ts";
+import { currentItems, editDesk, send, sendVerb } from "./edit-command.ts";
+import { copySelection, cutSelection, duplicateSelection, hasClip, pasteClip, zoomToSelection } from "./edit-clipboard.ts";
+import type { Point } from "../document/geom.ts";
+import type { PickItem } from "../document/model.ts";
+import { openResizeDialog } from "./desk-tools.ts";
+import { editShapeTextInPlace } from "./text-edit.ts";
+import { moveToLayer } from "./layer-move.ts";
+import { startRenumber } from "./renumber-ui.ts";
+import { armPhoneMove, isPhone, showDeviceCard } from "./device-card.ts";
+import { isPlanLocked, movePlanBlocked, startMovePlan, togglePlanLock } from "./move-plan.ts";
+import { focusedOpening } from "./wall-focus.ts";
+import { deleteOpening } from "./wall-gestures.ts";
+import { keyText } from "../shell/keymap.ts";
+import { canClearVertices, vertexSpec, type VertexOp } from "../document/vertex-edit.ts";
+import { pickVertex } from "./grip-state.ts";
+
+/**
+ * Rayon's right-click menu on the canvas (live study section 7), in Plot's
+ * words. Empty desk: Copy and Cut (off), Paste, Paste in place, Delete (off),
+ * Show all Layers, Unlock all Layers. With a pick it adds Select similar,
+ * Transform, Group, Arrange, Hide and Lock of the pick's Layer, and Plot's
+ * own Resize of a Block. 180 wide, radius 11, 28 px rows, opens at the
+ * cursor + 2 px and flips to fit.
+ */
+
+/** A right-click on a picked Shape's point, or on one of its sides at `point`. */
+type VertexAt =
+  | { kind: "point"; shapeId: string; index: number }
+  | { kind: "side"; shapeId: string; after: number; point: Point };
+
+type Row =
+  | { kind: "item"; id: string; label: string; key?: string; icon?: IconName; off?: boolean; run: () => void }
+  | { kind: "sub"; id: string; label: string; rows: Row[] }
+  | { kind: "rule" };
+
+const item = (id: string, label: string, run: () => void, extra: { key?: string; icon?: IconName; off?: boolean } = {}): Row => ({ kind: "item", id, label, run, ...extra });
+const rule: Row = { kind: "rule" };
+
+function escapeHtml(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+function click(selector: string): void {
+  document.querySelector<HTMLElement>(selector)?.click();
+}
+
+function layerIdsOfPick(pick: readonly PickItem[] = currentItems()): string[] {
+  const d = editDesk();
+  if (!d) return [];
+  const ids = pick.map((pick) =>
+    pick.kind === "shape" ? d.sheet.shapes.find((s) => s.id === pick.id)?.layerId : d.document.devices.find((x) => x.id === pick.id)?.layerId,
+  );
+  return [...new Set(ids.filter((id): id is string => Boolean(id)))];
+}
+
+function setLayers(ids: readonly string[], field: "hidden" | "locked", value: boolean, word: string): void {
+  const d = editDesk();
+  if (!d || ids.length === 0) return;
+  ids.forEach((layerId, index) => {
+    const action = field === "hidden"
+      ? { type: "setSheetLayerHidden" as const, sheetId: d.sheet.id, layerId, hidden: value }
+      : { type: "setSheetLayerLocked" as const, sheetId: d.sheet.id, layerId, locked: value };
+    send(action, index === ids.length - 1 ? word : "", false);
+  });
+}
+
+function similar(by: "kind" | "layer"): void {
+  const d = editDesk();
+  const picks = currentItems();
+  if (!d || picks.length === 0) return;
+  const kinds = new Set(picks.map((p) => (p.kind === "shape" ? `shape:${d.sheet.shapes.find((s) => s.id === p.id)?.geom.kind}` : `device:${d.document.devices.find((x) => x.id === p.id)?.blockId}`)));
+  const layers = new Set(layerIdsOfPick());
+  const out = [
+    ...d.sheet.shapes.filter((s) => !isLayerHidden(d.sheet.layerStates, s.layerId) && (by === "kind" ? kinds.has(`shape:${s.geom.kind}`) : layers.has(s.layerId))).map((s) => ({ kind: "shape" as const, id: s.id })),
+    ...d.document.devices
+      .filter((x) => x.placement.kind === "placed" && x.placement.sheetId === d.sheet.id && !isLayerHidden(d.sheet.layerStates, x.layerId))
+      .filter((x) => (by === "kind" ? kinds.has(`device:${x.blockId}`) : layers.has(x.layerId)))
+      .map((x) => ({ kind: "device" as const, id: x.id })),
+  ];
+  send({ type: "selectItems", sheetId: d.sheet.id, items: out }, `Picked ${out.length}`, false);
+}
+
+/**
+ * `pick` is what is picked as the menu opens. A long press picks the item
+ * under the finger while the gesture still holds the paint back, so the
+ * caller passes it rather than letting the rows read a stale desk.
+ */
+function rowsFor(at: Point | null, deviceId: string | null, pick: readonly PickItem[] = currentItems(), vertex: VertexAt | null = null): Row[] {
+  const lead = vertex ? vertexRows(vertex) : [];
+  const rest = pickRows(at, deviceId, pick);
+  return lead.length > 0 ? [...lead, rule, ...rest] : rest;
+}
+
+/**
+ * draw.io's waypoint menu, on a picked Shape's points (critique 6 and 7): a
+ * right-click on a point offers Delete point, one on a side (or its ghost grip)
+ * offers Add point right there, and an open run with bends offers Straighten
+ * (draw.io's Clear waypoints). Each row is one undo step.
+ */
+function vertexRows(vertex: VertexAt): Row[] {
+  const d = editDesk();
+  const shape = d?.sheet.shapes.find((s) => s.id === vertex.shapeId);
+  const spec = shape ? vertexSpec(shape.geom) : null;
+  if (!d || !shape || !spec || shape.geom.kind === "zone" || shape.geom.kind === "wall" || shape.geom.kind === "dimension" || shape.geom.kind === "callout") return [];
+  const locked = isLayerLocked(d.sheet.layerStates, shape.layerId);
+  const edit = (op: VertexOp, word: string) => () => {
+    pickVertex(null);
+    send({ type: "editShapeVertex", sheetId: d.sheet.id, shapeId: shape.id, op }, word, false);
+  };
+  const rows: Row[] = [];
+  if (vertex.kind === "point") {
+    const few = spec.points.length <= spec.min;
+    rows.push(item("delete-point", "Delete point", edit({ op: "remove", index: vertex.index }, "Point deleted"), { key: keyText("delete"), off: locked || few }));
+  } else if (spec.canInsert) {
+    rows.push(item("add-point", "Add point", edit({ op: "insert", after: vertex.after, point: vertex.point }, "Point added"), { off: locked }));
+  }
+  if (canClearVertices(spec)) rows.push(item("straighten", "Straighten", edit({ op: "clear" }, "Straightened"), { off: locked }));
+  return rows;
+}
+
+function pickRows(at: Point | null, deviceId: string | null, pick: readonly PickItem[]): Row[] {
+  const d = editDesk();
+  const picked = pick.length > 0;
+  const arm = (tool: DeskTool) => () => armTool.peek()?.(tool);
+  const arrange = (to: ArrangeTo, word: string) => () => sendVerb({ verb: "arrange", items: currentItems(), to }, word, false);
+  const states = d?.sheet.layerStates ?? [];
+  const anyHidden = states.some((s) => s.hidden);
+  const anyLocked = states.some((s) => s.locked);
+  if (picked && isPhone()) {
+    // On site the long press is Info, Move, Delete (workflow audit 9); the
+    // desk's full menu is a pointer's menu.
+    const infoId = deviceId ?? pick.find((p) => p.kind === "device")?.id ?? null;
+    const phoneDoor = focusedOpening();
+    return [
+      ...(infoId ? [item("info", "Info", () => showDeviceCard(infoId))] : []),
+      item("move", "Move", () => armPhoneMove(pick)),
+      item("duplicate", "Duplicate", duplicateSelection),
+      rule,
+      item("delete", "Delete", () => (phoneDoor ? deleteOpening(phoneDoor) : click("[data-delete-selected]"))),
+    ];
+  }
+  // A picked door or window goes on its own, as the Del key takes it (wall-gestures.ts); its Wall stays.
+  const door = focusedOpening();
+  const rows: Row[] = [
+    item("copy", "Copy", copySelection, { key: keyText("copy"), off: !picked }),
+    item("cut", "Cut", cutSelection, { key: keyText("cut"), off: !picked }),
+    item("paste", "Paste", () => pasteClip(false, at), { key: keyText("paste"), off: !hasClip() }),
+    item("paste-in-place", "Paste in place", () => pasteClip(true), { key: keyText("paste-in-place"), off: !hasClip() }),
+    item("duplicate", "Duplicate", duplicateSelection, { key: keyText("duplicate"), off: !picked }),
+    item("delete", door ? "Delete the opening" : "Delete", () => (door ? deleteOpening(door) : click("[data-delete-selected]")), { key: keyText("delete"), off: !picked }),
+    rule,
+  ];
+  if (!picked) {
+    rows.push(
+      item("select-all", "Select all", () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true })), { key: keyText("select-all") }),
+      item("show-all", "Show all Layers", () => setLayers(states.filter((s) => s.hidden).map((s) => s.layerId), "hidden", false, "Every Layer shows"), { off: !anyHidden }),
+      item("unlock-all", "Unlock all Layers", () => setLayers(states.filter((s) => s.locked).map((s) => s.layerId), "locked", false, "Every Layer unlocked"), { off: !anyLocked }),
+      rule,
+      item("resize-ratio", "Resize everything by ratio…", () => openResizeDialog("ratio")),
+      // Critique 4, finding 1: moving the architect's plan is its own act.
+      ...(d?.sheet.viewport.underlay
+        ? [
+            item("move-plan", "Move plan", startMovePlan, { off: movePlanBlocked() !== null }),
+            // The owner's "freeze that layer": the Underlay's own lock, as the Layers panel shows it.
+            item("plan-lock", isPlanLocked() ? "Unlock plan" : "Lock plan", togglePlanLock),
+          ]
+        : []),
+    );
+    return rows;
+  }
+  const one = pick.length === 1 && pick[0]!.kind === "shape" ? d?.sheet.shapes.find((s) => s.id === pick[0]!.id) : undefined;
+  if (one && (one.geom.kind === "text" || one.geom.kind === "callout")) {
+    // draw.io and Visio: Edit text sits at the top of a text shape's menu.
+    const id = one.id;
+    rows.unshift(item("edit-text", "Edit text", () => editShapeTextInPlace(id), { key: keyText("edit-text") }), rule);
+  }
+  const layers = layerIdsOfPick(pick);
+  const locked = d ? layers.some((id) => isLayerLocked(d.sheet.layerStates, id)) : false;
+  rows.push(
+    { kind: "sub", id: "similar", label: "Select similar", rows: [item("same-kind", "Same kind", () => similar("kind")), item("same-layer", "Same Layer", () => similar("layer"))] },
+    { kind: "sub", id: "transform", label: "Transform", rows: [
+      item("move", "Move", arm("move"), { icon: "move" }), item("copy-tool", "Copy", arm("copy"), { icon: "copy" }), item("rotate", "Rotate", arm("rotate"), { icon: "rotate" }),
+      item("scale", "Scale", arm("scale"), { icon: "scale" }), item("mirror", "Mirror", arm("mirror"), { icon: "mirror" }), item("array", "Array", arm("array"), { icon: "array" }),
+      item("polar", "Polar array", arm("polar"), { icon: "polar" }), item("align", "Align", arm("align"), { icon: "alignLeft" }),
+    ] },
+    item("group", "Group", () => click("[data-group-pick]"), { key: keyText("group") }),
+    item("ungroup", "Ungroup", () => click("[data-ungroup-pick]"), { key: keyText("ungroup") }),
+    rule,
+    { kind: "sub", id: "arrange", label: "Arrange", rows: [
+      item("front", "Bring to front", arrange("front", "Brought to front")), item("forward", "Bring forward", arrange("forward", "Brought forward")),
+      item("backward", "Send backward", arrange("backward", "Sent backward")), item("back", "Send to back", arrange("back", "Sent to back")),
+    ] },
+    item("hide", layers.length > 1 ? "Hide their Layers" : "Hide its Layer", () => setLayers(layers, "hidden", true, "Layer hidden on this Sheet")),
+    item("lock", locked ? (layers.length > 1 ? "Unlock their Layers" : "Unlock its Layer") : layers.length > 1 ? "Lock their Layers" : "Lock its Layer", () => setLayers(layers, "locked", !locked, locked ? "Layer unlocked" : "Layer locked on this Sheet")),
+    // Visio's Assign to Layer, Rayon's Layer select: every Layer, the current one ticked.
+    { kind: "sub", id: "move-layer", label: "Move to Layer", rows: (d?.document.layers ?? []).map((layer) =>
+      item(`to-layer:${layer.id}`, layer.name, () => moveToLayer(pick, layer.id), { icon: layers.length === 1 && layers[0] === layer.id ? "check" : undefined, off: layers.length === 1 && layers[0] === layer.id })) },
+    rule,
+    // Text rows only, like the rest of the menu (critique 3): no row carries an icon.
+    item("zoom-selection", "Zoom to selection", zoomToSelection, { key: keyText("zoom-selection") }),
+  );
+  if (deviceId) rows.push(item("resize-block", "Resize this Block…", () => openResizeDialog("block", deviceId)));
+  // Visio's Number Shapes: tags in walking order, with a preview.
+  if (pick.some((p) => p.kind === "device")) rows.push(item("renumber", "Renumber…", () => startRenumber()));
+  return rows;
+}
+
+function rowsHtml(rows: readonly Row[]): string {
+  return rows
+    .map((row) => {
+      if (row.kind === "rule") return `<div class="menu-rule" role="separator"></div>`;
+      if (row.kind === "sub") return `<button type="button" class="menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-canvas-sub="${row.id}"><span>${escapeHtml(row.label)}</span>${icon("chev", 12)}</button>`;
+      return `<button type="button" class="menu-item" role="menuitem" data-canvas-item="${row.id}" ${row.off ? "disabled" : ""}>${row.icon ? icon(row.icon) : ""}<span>${escapeHtml(row.label)}</span>${row.key ? `<kbd>${escapeHtml(row.key)}</kbd>` : ""}</button>`;
+    })
+    .join("");
+}
+
+export { rowsFor, rowsHtml, type Row, type VertexAt };

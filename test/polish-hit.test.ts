@@ -5,6 +5,7 @@ import {
   boxHandles,
   HANDLE_GAP_PX,
   ROTATE_ARM_PX,
+  ROTATE_ZONE_OFFSET_PX,
   ROTATE_GRAB_R_PX,
   rotateGrabUnits,
 } from "../src/sheet/handles.ts";
@@ -49,14 +50,14 @@ function line(ax: number, ay: number, bx: number, by: number, id = "l1"): Shape 
 const screenPx = (units: number, zoom: number): number => units * zoom;
 
 describe("the rotate handle stands off the body in screen pixels", () => {
-  it("keeps its stem the same length on screen at every zoom", () => {
+  it("keeps its turn zone the same distance off the corner on screen at every zoom", () => {
     const shape = rect(1, 1, 4, 3);
     const box = shapeBox(shape);
     for (const zoom of ZOOMS) {
       const rotate = boxHandles({ box, zoom }).find((handle) => handle.id === "mtr");
       expect(rotate).toBeDefined();
-      const armUnits = (box.yIn - rotate!.yIn) * PX_PER_IN;
-      expect(screenPx(armUnits, zoom)).toBeCloseTo(ROTATE_ARM_PX, 6);
+      const off = Math.hypot(box.xIn - rotate!.xIn, box.yIn - rotate!.yIn) * PX_PER_IN;
+      expect(screenPx(off, zoom)).toBeCloseTo(ROTATE_ZONE_OFFSET_PX, 6);
     }
   });
 
@@ -73,8 +74,8 @@ describe("the rotate handle stands off the body in screen pixels", () => {
     const box = shapeBox(shape);
     for (const zoom of ZOOMS) {
       const rotate = boxHandles({ box, zoom }).find((handle) => handle.id === "mtr")!;
-      const topCentre = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + 0.01 };
-      expect(grabForPress({ handle: "mtr", box, point: topCentre })).toBe("move");
+      const topCenter = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + 0.01 };
+      expect(grabForPress({ handle: "mtr", box, point: topCenter })).toBe("move");
       expect(grabForPress({ handle: "mtr", box, point: { xIn: rotate.xIn, yIn: rotate.yIn } })).toBe("handle");
     }
   });

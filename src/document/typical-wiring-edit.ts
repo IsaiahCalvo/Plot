@@ -1,0 +1,125 @@
+import type { Conductor, PartSpec, Terminal, TypicalSpec } from "./typical-gen/types.ts";
+import {
+  findCable,
+  findPart,
+  findTerminal,
+  nameFor,
+  rewriteRefs,
+  terminalText,
+  WiringError,
+  wiresOn,
+  wireWords,
+  withPart,
+  type Landing,
+  type WiringEdit,
+} from "./typical-wiring.ts";
+
+/** One wiring edit. The same spec back when nothing changed. */
+export function applyWiringEdit(spec: TypicalSpec, edit: WiringEdit): TypicalSpec {
+  switch (edit.op) {
+    case "addTerminal": {
+      const part = findPart(spec, edit.part);
+      const label = edit.label?.trim() || `Terminal ${part.terminals.length + 1}`;
+      const terminal: Terminal = { ...nameFor(label, part), kind: edit.kind ?? "screw" };
+      const at = Math.max(0, Math.min(part.terminals.length, edit.at ?? part.terminals.length));
+      return withPart(spec, { ...part, terminals: [...part.terminals.slice(0, at), terminal, ...part.terminals.slice(at)] });
+    }
+    case "deleteTerminal": {
+      const part = findPart(spec, edit.part);
+      const terminal = findTerminal(part, edit.terminal);
+      const wires = wiresOn(spec, part.id, terminal.name);
+      if (wires.length > 0 && !edit.unland) {
+        throw new WiringError(`${wires.map(wireWords).join(" and ")} ${wires.length === 1 ? "is" : "are"} landed on ${terminalText(terminal)}; unland ${wires.length === 1 ? "it" : "them"} first`);
+      }
+      const cleared = rewriteRefs(spec, part.id, terminal.name, null);
+      const after = findPart(cleared, part.id);
+      return withPart(cleared, { ...after, terminals: after.terminals.filter((t) => t.name !== terminal.name) });
+    }
+    case "renameTerminal": {
+      const part = findPart(spec, edit.part);
+      const terminal = findTerminal(part, edit.terminal);
+      const label = edit.label.trim();
+      if (!label) throw new WiringError("A terminal needs a name");
+      if (label === terminalText(terminal)) return spec;
+      const named = nameFor(label, part, terminal.name);
+      const moved = named.name === terminal.name ? spec : rewriteRefs(spec, part.id, terminal.name, named.name);
+      const after = findPart(moved, part.id);
+      const { text: _old, ...rest } = terminal;
+      const next: Terminal = { ...rest, ...named };
+      return withPart(moved, { ...after, terminals: after.terminals.map((t) => (t.name === terminal.name ? next : t)) });
+    }
+    case "setTerminal": {
+      const part = findPart(spec, edit.part);
+      const terminal = findTerminal(part, edit.terminal);
+      const next: Terminal = { ...terminal };
+      if (edit.pin !== undefined) {
+        if (edit.pin.trim()) next.pin = edit.pin.trim();
+        else delete next.pin;
+      }
+      if (edit.lead !== undefined) {
+        if (edit.lead.trim()) next.lead = edit.lead.trim();
+        else delete next.lead;
+      }
+      if (edit.kind !== undefined) next.kind = edit.kind;
+      if (JSON.stringify(next) === JSON.stringify(terminal)) return spec;
+      return withPart(spec, { ...part, terminals: part.terminals.map((t) => (t.name === terminal.name ? next : t)) });
+    }
+    case "moveTerminal": {
+      const part = findPart(spec, edit.part);
+      const from = part.terminals.findIndex((t) => t.name === edit.terminal);
+      if (from < 0) throw new WiringError(`${part.label} has no terminal ${edit.terminal}`);
+      const to = Math.max(0, Math.min(part.terminals.length - 1, edit.to));
+      if (to === from) return spec;
+      const rest = part.terminals.filter((_t, i) => i !== from);
+      return withPart(spec, { ...part, terminals: [...rest.slice(0, to), part.terminals[from]!, ...rest.slice(to)] });
+    }
+    default:
+      return applyCableEdit(spec, edit);
+  }
+}
+
+function landed(conductor: Conductor, to: Landing, spec: TypicalSpec): Conductor {
+  const { spare: _s, ...rest } = conductor;
+  if (to === "spare" || to === "none") {
+    const { resistor: _r, ...bare } = rest;
+    return { ...bare, to: [], spare: to === "spare" };
+  }
+  findTerminal(findPart(spec, to.part), to.terminal);
+  // A resistor across two terminals stays only on the same part.
+  const keep = !rest.resistor || rest.resistor.mode === "series" || rest.to[0]?.part === to.part;
+  const { resistor, ...plain } = rest;
+  return { ...plain, ...(keep && resistor ? { resistor } : {}), to: [{ part: to.part, terminal: to.terminal }] };
+}
+
+function applyCableEdit(spec: TypicalSpec, edit: WiringEdit): TypicalSpec {
+  const withCable = (id: string, conductors: Conductor[]): TypicalSpec => ({ ...spec, cables: spec.cables.map((c) => (c.id === id ? { ...c, conductors } : c)) });
+  switch (edit.op) {
+    case "land": {
+      const cable = findCable(spec, edit.cable);
+      const conductor = cable.conductors[edit.conductor];
+      if (!conductor) throw new WiringError(`${cable.code} has no conductor ${edit.conductor + 1}`);
+      const next = landed(conductor, edit.to, spec);
+      if (JSON.stringify(next) === JSON.stringify(conductor)) return spec;
+      return withCable(cable.id, cable.conductors.map((c, i) => (i === edit.conductor ? next : c)));
+    }
+    case "addConductor": {
+      const cable = findCable(spec, edit.cable);
+      const color = edit.color.trim();
+      if (!color) throw new WiringError("A conductor needs a color");
+      return withCable(cable.id, [...cable.conductors, { color, to: [], spare: false }]);
+    }
+    case "deleteConductor": {
+      const cable = findCable(spec, edit.cable);
+      if (!cable.conductors[edit.conductor]) throw new WiringError(`${cable.code} has no conductor ${edit.conductor + 1}`);
+      return withCable(cable.id, cable.conductors.filter((_c, i) => i !== edit.conductor));
+    }
+    case "replacePart": {
+      const part = findPart(spec, edit.part);
+      // The library product's terminals and words; this Typical's place for it.
+      const next: PartSpec = { ...structuredClone(edit.with), id: part.id, mount: part.mount, slot: part.slot, face: part.face };
+      return withPart(spec, next);
+    }
+    default:
+      throw new WiringError(`Unknown wiring edit ${(edit as { op: string }).op}`);
+  }
+}

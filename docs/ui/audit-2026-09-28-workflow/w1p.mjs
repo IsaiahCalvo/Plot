@@ -1,0 +1,20 @@
+// W1 alt path b: where is keyboard focus after a Stencil drop, and does Ctrl+D then copy the Device?
+import { open, log, wait, drag } from "./lib.mjs";
+const { browser, page, errors } = await open();
+await page.click('[data-open-path*="Maple"]'); await wait(page, 2000);
+await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+await page.click('[aria-label="Stencil"]'); await wait(page, 300);
+const tags = () => page.evaluate(() => [...document.querySelectorAll("[data-device-id]")].map((e) => e.textContent.trim()).filter((t) => t.startsWith("C-")));
+const t = await page.evaluate(() => { const e = [...document.querySelectorAll(".tile[data-block-id]")].find((x) => x.innerText.startsWith("Camera")); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+await drag(page, t, { x: 800, y: 420 }, 12); await wait(page, 500);
+log("focus after drop", await page.evaluate(() => document.activeElement?.tagName + "." + document.activeElement?.className.slice(0, 40)));
+const n = (await tags()).length;
+await page.keyboard.press("Control+d"); await wait(page, 500);
+log("Ctrl+D right after drop added", (await tags()).length - n);
+await page.mouse.click(800, 423); await wait(page, 300);
+log("focus after clicking the Device", await page.evaluate(() => document.activeElement?.tagName + "." + document.activeElement?.className.slice(0, 40)));
+const n2 = (await tags()).length;
+await page.keyboard.press("Control+d"); await wait(page, 500);
+log("Ctrl+D after clicking it added", (await tags()).length - n2, (await tags()).slice(-2));
+log("errors", errors);
+await browser.close();

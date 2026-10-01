@@ -1,0 +1,138 @@
+import type { CableSpec, DoorContext, TypicalSpec } from "../types.ts";
+import { CARD_READER, DOOR_A1, junctionBox } from "./door-a1.ts";
+import { DOOR_CTX } from "./door-separate.ts";
+import { doorContact, glassBreak, rexPushButton } from "./hardware-devices.ts";
+import { ELECTRIC_STRIKE } from "./hardware-locks.ts";
+import { doorOperator, overheadContact } from "./hardware-more.ts";
+
+/** Openings that are not a swing door: overhead, cage gate, sliding glass, turnstile lane. */
+
+const L1 = DOOR_A1.cables[0]!;
+const L3: CableSpec = DOOR_A1.cables[1]!;
+const out = (part: string): CableSpec => ({
+  id: "D1", code: "D1", label: "OUT-D-xx-yy", home: "To Access Control Panel",
+  conductors: [
+    { color: "Red", to: [{ part, terminal: "Open" }] },
+    { color: "Black", to: [{ part, terminal: "Open Com" }] },
+  ],
+});
+/** L2 to a form C push button: Red on NO (White lead), Black on C, as Galaxy SEC-L05 D2. */
+const L2_BUTTON: CableSpec = {
+  id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel",
+  conductors: [
+    { color: "Red", to: [{ part: "PB", terminal: "NO" }] },
+    { color: "Black", to: [{ part: "PB", terminal: "C" }] },
+  ],
+};
+
+/** Door Type D2 reproduces Galaxy SEC-L05 one to one (door-galaxy-d2.ts). */
+export { DOOR_OVERHEAD } from "./door-galaxy-d2.ts";
+
+const lands = (part: string, ...terms: string[]) => terms.map((terminal) => ({ part, terminal }));
+
+/**
+ * A cage door or gate (the mesh door of SE-011 SEC-L03 B4): card reader,
+ * gate contact, fail-safe electric strike, push button inside. EDC's IT-cage
+ * door. The push button is a two-pole (form Z) button wired the way SE-011
+ * B4 wires one, every joint in the junction box (Isaiah's DPDT rule): its NC
+ * pole breaks the strike's power (L4 to D1 and back), its NO pole is spliced
+ * onto L2 and sends the request-to-exit.
+ */
+export const DOOR_CAGE: TypicalSpec = {
+  code: "D5",
+  title: "Door Type D5 Layout and Wiring",
+  context: { ...DOOR_CTX, opening: "gate" },
+  parts: [
+    { ...doorContact("DC"), label: "Gate Contact", keyText: "Gate Contact" },
+    { ...CARD_READER },
+    { ...ELECTRIC_STRIKE, productId: "Electric strike, fail-safe (by others)" },
+    { ...rexPushButton("PB"), slot: "wallLatch" },
+    junctionBox(),
+  ],
+  cables: [
+    L1,
+    {
+      id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel", topTickSide: "right", columnOver: lands("PB", "NO 1"), columnShift: -20,
+      conductors: [
+        { color: "Green", to: [] },
+        { color: "White", to: [] },
+        { color: "Red", to: [], spare: true },
+        { color: "Black", to: [], spare: true },
+      ],
+      boxConductors: ["Green", "White"],
+    },
+    {
+      id: "D1", code: "D1", inBox: true, boxConductors: ["White", "Green", "Red", "Black"],
+      conductors: [
+        { color: "White", to: lands("PB", "NO 1") },
+        { color: "Green", to: lands("PB", "NO 2") },
+        { color: "Red", to: lands("PB", "NC 1") },
+        { color: "Black", to: lands("PB", "NC 2") },
+      ],
+    },
+    {
+      id: "L4", code: "L4", label: "LU-D-xx-yy", home: "To Lock Power Supply",
+      conductors: [
+        { color: "Red", to: lands("ES", "+") },
+        { color: "Black", to: lands("ES", "-") },
+      ],
+    },
+    L3,
+  ],
+  boxSplices: [
+    { y: 121.22, ends: [{ cable: "D1", color: "Red" }, { cable: "L4", color: "Red", part: "stop" }] },
+    { y: 125.9, ends: [{ cable: "D1", color: "Black" }, { cable: "L4", color: "Red", part: "resume" }] },
+    { y: 131.13, ends: [{ cable: "L2", color: "White", part: "stop" }, { cable: "D1", color: "Green", dot: false }] },
+    { y: 131.7, jog: 4.42, ends: [{ cable: "L2", color: "Green", part: "stop" }, { cable: "D1", color: "White", dot: false }] },
+  ],
+  deviceOrder: ["CR", "PB", "ES", "DC"],
+  layout: { columnGap: 10 },
+  labelLegend: DOOR_A1.labelLegend,
+  notes: {
+    heading: "Door Operation",
+    paragraphs: [
+      "Ingress: Valid card read releases the electric strike and allows ingress.",
+      "Egress: Request-to-exit push button breaks power to the electric strike, provides request-to-exit signal to security system and allows egress.",
+      "Fire Alarm Condition: In the event of fire alarm, fail-safe strike allows free ingress and egress.",
+    ],
+  },
+};
+
+const SLIDER: DoorContext = { ...DOOR_CTX, opening: "slider", widthIn: 72, glass: true };
+
+/**
+ * An automatic bi-parting sliding glass door: card reader outside, door
+ * contact at the head where the panels meet, the operator (by others) opened
+ * by a panel output, a glass-break detector inside.
+ */
+export const DOOR_SLIDER: TypicalSpec = {
+  code: "G5",
+  title: "Door Type G5 Layout and Wiring",
+  context: SLIDER,
+  parts: [doorContact("DC"), { ...CARD_READER }, doorOperator("OP", "sliding"), glassBreak("GB"), junctionBox()],
+  cables: [
+    L1,
+    L3,
+    out("OP"),
+    {
+      // A four-conductor cable like the REX cable (power plus the alarm contact), so it takes that cable's code, L2, not the operator's D1.
+      id: "GB", code: "L2", label: "GB-D-xx-yy", home: "To Access Control Panel",
+      conductors: [
+        { color: "Red", to: [{ part: "GB", terminal: "V+" }] },
+        { color: "Black", to: [{ part: "GB", terminal: "V-" }] },
+        { color: "White", to: [{ part: "GB", terminal: "NC" }] },
+        { color: "Green", to: [{ part: "GB", terminal: "C" }] },
+      ],
+    },
+  ],
+  labelLegend: DOOR_A1.labelLegend,
+  notes: {
+    heading: "Door Operation",
+    paragraphs: [
+      "Ingress: Valid card read signals the sliding door operator to open and allows ingress.",
+      "Egress: The operator's activation sensor (by others) opens the door. Free egress at all times.",
+      "Fire Alarm Condition: The operator follows its own fire alarm interface (by others); breakout panels give egress.",
+      "Glass Break: The glass-break detector reports broken glass to the security system.",
+    ],
+  },
+};

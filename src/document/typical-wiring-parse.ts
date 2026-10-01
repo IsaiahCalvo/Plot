@@ -1,0 +1,89 @@
+import { TERMINAL_KINDS, type CableSpec, type Conductor, type PartSpec, type TermRef, type Terminal, type TypicalSpec } from "./typical-gen/types.ts";
+
+/**
+ * Reading a Typical's wiring (its parts, their terminals, and where each
+ * cable's conductors land) from a PLT or the library file. This is also the
+ * migration: older files wrote a terminal as a bare string ("1"), could repeat
+ * a terminal name, and wrote a spare conductor as a bare empty landing; all
+ * come back in today's shape. Anything
+ * that cannot be wiring is dropped (null), never guessed.
+ */
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function str(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() !== "" ? value : undefined;
+}
+
+/** A name no other terminal on the part has: "Relay 1", then "Relay 1 (2)". */
+export function uniqueName(wanted: string, taken: Iterable<string>): string {
+  const used = new Set(taken);
+  if (!used.has(wanted)) return wanted;
+  let n = 2;
+  while (used.has(`${wanted} (${n})`)) n += 1;
+  return `${wanted} (${n})`;
+}
+
+function parseTerminal(value: unknown, taken: string[]): Terminal | null {
+  if (typeof value === "string" || typeof value === "number") {
+    const name = uniqueName(String(value), taken);
+    return name === String(value) ? { name } : { name, text: String(value) };
+  }
+  if (!isRecord(value)) return null;
+  const raw = str(value.name) ?? (typeof value.name === "number" ? String(value.name) : undefined);
+  if (!raw) return null;
+  const name = uniqueName(raw, taken);
+  const text = str(value.text) ?? (name !== raw ? raw : undefined);
+  const kind = TERMINAL_KINDS.find((k) => k === value.kind);
+  return {
+    name,
+    ...(text && text !== name ? { text } : {}),
+    ...(kind ? { kind } : {}),
+    ...(str(value.pin) ? { pin: String(value.pin) } : {}),
+    ...(str(value.lead) ? { lead: String(value.lead) } : {}),
+  };
+}
+
+function parsePart(value: unknown): PartSpec | null {
+  if (!isRecord(value) || !str(value.id)) return null;
+  const terminals: Terminal[] = [];
+  for (const item of Array.isArray(value.terminals) ? value.terminals : []) {
+    const terminal = parseTerminal(item, terminals.map((t) => t.name));
+    if (terminal) terminals.push(terminal);
+  }
+  return { ...(value as unknown as PartSpec), label: str(value.label) ?? String(value.id), terminals };
+}
+
+function parseRef(value: unknown): TermRef | null {
+  if (!isRecord(value) || !str(value.part)) return null;
+  const terminal = str(value.terminal) ?? (typeof value.terminal === "number" ? String(value.terminal) : undefined);
+  return terminal ? { part: String(value.part), terminal } : null;
+}
+
+function parseConductor(value: unknown): Conductor | null {
+  if (!isRecord(value) || !str(value.color)) return null;
+  const to = (Array.isArray(value.to) ? value.to : []).map(parseRef).filter((ref): ref is TermRef => ref !== null);
+  const { spare: _spare, ...rest } = { ...(value as unknown as Conductor), color: String(value.color), to };
+  if (to.length > 0) return rest;
+  // Before the terminal editor an empty landing always meant a spare (SE-011's
+  // red and black in L2). Since then a conductor not landed yet says spare: false.
+  return { ...rest, spare: value.spare === undefined ? true : value.spare === true };
+}
+
+function parseCable(value: unknown): CableSpec | null {
+  if (!isRecord(value) || !str(value.id)) return null;
+  const conductors = (Array.isArray(value.conductors) ? value.conductors : []).map(parseConductor).filter((c): c is Conductor => c !== null);
+  return { ...(value as unknown as CableSpec), code: str(value.code) ?? String(value.id), conductors };
+}
+
+/** A Typical's wiring from a file, in today's shape; null when it is not wiring at all. */
+export function parseWiring(value: unknown): TypicalSpec | null {
+  if (!isRecord(value) || !isRecord(value.context) || !Array.isArray(value.parts)) return null;
+  const parts = value.parts.map(parsePart).filter((p): p is PartSpec => p !== null);
+  const ids = new Set<string>();
+  const unique = parts.filter((p) => (ids.has(p.id) ? false : (ids.add(p.id), true)));
+  const cables = (Array.isArray(value.cables) ? value.cables : []).map(parseCable).filter((c): c is CableSpec => c !== null);
+  return { ...(value as unknown as TypicalSpec), code: str(value.code) ?? "", title: str(value.title) ?? "", parts: unique, cables };
+}

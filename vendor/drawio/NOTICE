@@ -1,0 +1,21 @@
+Plot ships plan-view symbols converted from draw.io.
+
+draw.io
+Copyright (c) 2006-2024, JGraph Ltd
+Copyright (c) 2006-2024, draw.io AG
+Licensed under the Apache License, Version 2.0 (LICENSE in this folder).
+Source: https://github.com/jgraph/drawio (branch dev, fetched 2026-09-28)
+
+Files taken, unchanged, in this folder:
+  floorplan.xml     from src/main/webapp/stencils/floorplan.xml
+  rack-general.xml  from src/main/webapp/stencils/rack/general.xml
+  mxFloorplan.js    from src/main/webapp/shapes/mxFloorplan.js
+
+Changes (Apache 2.0, section 4(b)): scripts/build-symbol-library.mjs converts
+these shapes to plain line art (absolute M/L/C/Z paths, stencil units, fills
+reduced to paper or ink, text and colours dropped) and writes
+src/library/drawio-symbols.ts. Plot renames the shapes and sorts them into its
+own categories. No draw.io trademark or logo is used.
+
+draw.io's README adds one restriction beyond Apache 2.0: the code may not be
+used in an Atlassian product. Plot is not one.

@@ -1,0 +1,84 @@
+import type { Point } from "../document/geom.ts";
+import { ARGS, argsFor, editPromptText, MODES, type ArgKey, type EditTool } from "./edit-spec.ts";
+
+/**
+ * The one running edit command. It lives across repaints: `main.ts` rebuilds
+ * the desk after every write, and the command has to remember its points,
+ * its typed values and which pill is active.
+ */
+export type EditSession = {
+  tool: EditTool;
+  sheetId: string;
+  /** Waiting for a pick (command first, then select). */
+  picking: boolean;
+  points: Point[];
+  /** Shape ids clicked so far (Offset's line, Fillet's first line). */
+  shapes: string[];
+  cursor: Point | null;
+  values: Partial<Record<ArgKey, string>>;
+  active: ArgKey | null;
+};
+
+let session: EditSession | null = null;
+
+/** Typed values and modes he used last, per tool, so Space repeats them. */
+const remembered: Partial<Record<EditTool, Partial<Record<ArgKey, string>>>> = {};
+const modes: Record<string, string> = { mirror: "copy", array: "increment", polar: "rotate", break: "point", divide: "count" };
+
+export function editSession(): EditSession | null {
+  return session;
+}
+
+export function startEdit(tool: EditTool, sheetId: string, picking: boolean): EditSession {
+  session = { tool, sheetId, picking, points: [], shapes: [], cursor: null, values: { ...(remembered[tool] ?? {}) }, active: null };
+  session.active = argsFor(tool, 0, modes)[0] ?? null;
+  return session;
+}
+
+export function endEdit(): void {
+  if (session) {
+    remembered[session.tool] = { ...session.values };
+  }
+  session = null;
+}
+
+export function modeOf(key: string): string {
+  return modes[key] ?? "";
+}
+
+export function setMode(key: string, value: string): void {
+  modes[key] = value;
+}
+
+export function flipMode(tool: EditTool): void {
+  const group = MODES[tool];
+  if (!group) return;
+  const at = group.items.findIndex(([value]) => value === modes[group.key]);
+  modes[group.key] = group.items[(at + 1) % group.items.length]![0];
+}
+
+export function currentArgs(): ArgKey[] {
+  return session ? argsFor(session.tool, session.picking ? -1 : session.points.length, modes) : [];
+}
+
+/** The typed value, or the pill's fallback when he typed nothing. NaN when it does not read. */
+export function numberArg(key: ArgKey): number {
+  const raw = (session?.values[key] ?? "").trim();
+  return Number(raw === "" ? ARGS[key].fallback : raw);
+}
+
+export function rawArg(key: ArgKey): string {
+  return (session?.values[key] ?? "").trim();
+}
+
+export function setArg(key: ArgKey, value: string): void {
+  if (session) {
+    session.values[key] = value;
+    session.active = key;
+  }
+}
+
+export function promptNow(picked: number): string {
+  if (!session) return "";
+  return editPromptText(session.tool, { picking: session.picking, step: session.points.length || session.shapes.length, picked });
+}

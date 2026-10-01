@@ -51,6 +51,61 @@ Own SVG draw tools (Visio modes in `docs/research/visio-draw-tools.md`) stay our
 | **Collabora Online / CODE** | LibreOffice-in-the-browser | CODE is a [Docker/package server](https://www.collaboraonline.com/code/); production is a subscription. Embed is [WOPI + iframe](https://www.collaboraonline.com/integrate-collabora-online/) | **Sidecar server** | No. Needs `coolwsd` and a WOPI host. |
 | **SheetJS CE** | Read/write workbook bytes | [Apache-2.0](https://docs.sheetjs.com/docs/miscellany/license/). Pro is commercial. Install from [cdn.sheetjs.com](https://docs.sheetjs.com/docs/getting-started/installation/frameworks), not stale npm `0.18.5`. | **Yes** — parser, not a grid | **Yes.** Paste and `.xlsx` for the Patching Schedule. Own the grid (or pay Handsontable). Steal Survey’s disagreement rules. |
 
+## 4. Walls, openings, rooms (added 2026-09-28)
+
+| Tool | Job | License | Embed? | Use for Plot |
+|---|---|---|---|---|
+| **react-planner** (cvdlab) | Wall/hole/area floor-plan model | MIT | **Steal model only** (React) | A wall is a run between two points with a thickness; a door or window is a hole stored on its wall at a distance along it, so it follows the wall. `src/document/walls.ts`. |
+| **polygon-clipping** (mfogel) | Polygon union and difference (Martinez-Rueda, the one turf uses) | MIT | **Yes**, npm | Mitred wall pieces are unioned into one outline, then each hole is subtracted. Clean L, T and cross joins with no overlapping strokes. `src/document/wall-geometry.ts`. |
+| **polylabel** (Mapbox) | Pole of inaccessibility | ISC | **Yes**, npm | Where a Zone's name and area sit, clear of partitions. `src/document/zones.ts`. |
+| **draw.io floorplan stencils** | Door and window plan symbols | Apache 2.0 | Steal the drawing convention | Leaf plus quarter arc, pair, slider panels, sill and glass lines. `src/document/openings.ts`. |
+
+## 5. Inventory of home-made pieces (2026-09-29)
+
+Every hand-built piece in `src/` that a mature library already does well, checked against the code on `claude/gallant-brahmagupta-12ilw6` at `880ded6`. The model is the Schedule grid: Jspreadsheet CE owns the interaction and its edge cases, Plot keeps the data model and the one undo timeline, and the library is restyled with `src/styles/tokens.css`. Only MIT, BSD, ISC, Apache-2.0 or similar may ship. GPL tools (LibreCAD, QCAD CE, draw.io's GPL-era parts, LibreOffice) are studied for behaviour only. Sizes are minified and gzipped, as bundled here or as the package's own build reports.
+
+**Verdicts.** *Swap*: the library replaces our code now. *Swap next*: worth it, not done in this pass. *Steal model*: copy its rules, keep our code. *Keep ours*: no library fits, or ours is the domain.
+
+### Swapped in this pass
+
+| Job | What we had | Library | Licence, size, activity | What it bought |
+|---|---|---|---|---|
+| Tab and comma text (Excel clipboard, paste dialog, `.csv`) | Two copied `splitDelimited` quote splitters in `document/patching.ts` and `document/schedule.ts` that split lines *before* reading quotes, two copied escapers, and a grid `splitClipboardBlock` that ignored quotes (~90 lines) | **Papa Parse** `papaparse` | MIT; ~7 kB; releases through 2026 | A cell Excel quotes for its line break stays one cell on one row; an inch mark mid-cell (`Mount at 8" AFF`) is a character, not an open quote that swallowed the rest of the row; `""` inside quotes; CRLF and BOM. One `document/delimited.ts`. |
+| Reading `.xlsx` | Regex over the sheet XML in `document/xlsx.ts` (~70 lines) | **SheetJS CE** `xlsx` 0.20.3 from cdn.sheetjs.com | Apache-2.0; 160 kB in its own chunk, loaded on the first import only; maintained on git.sheetjs.com | Rows Excel leaves out of the XML no longer shift up; `&#10;` line breaks; rich and shared strings; formula results; formatted numbers (port `007`, dates) as Excel shows them; workbook sheet order; hidden sheets skipped; `.xls` and `.ods`; the first visible sheet with a Tag header, read from its header row, so a cover sheet or title line no longer fails with "Excel needs a Tag column". `.csv` goes to Papa so `01` stays `01`. |
+| Where menus, cards and tooltips float | Six hand-written clamps: tooltip, canvas menu, its submenu, Sheet menu, Layer menu, Add Sheet card, paper-item menu (~45 lines of arithmetic, each clamping differently) | **Floating UI** `@floating-ui/dom` | MIT; ~5 kB; very active (Radix, many design systems) | Flip to the side with room (a tooltip at the top edge no longer sits on its own button), slide along the edge, cap a tall menu to the room it has, stay above the phone's bottom bar, follow the anchor on scroll and resize. One `shell/float.ts`. |
+| Focus inside dialogs | Nothing. 17 dialogs said `aria-modal="true"` but Tab walked out to the desk and rail | **focus-trap** (+ tabbable) | MIT; ~5 kB; active | Tab and Shift Tab wrap; focus pulled outside comes back; a dialog over a dialog pauses the one under it; focus returns to the opener. One observer, `shell/modal-trap.ts`; no dialog opts in. |
+
+Found while walking: Jspreadsheet CE's document-wide paste listener cancelled a paste into any other field (the phone Device card, Find) while a cell was picked, and threw on an empty clipboard. `schedule-grid.ts` now keeps the engine off pastes that are not the grid's.
+
+Kept on purpose: Plot's `.xlsx` **writer**. SheetJS CE cannot write the bold, frozen header row, and the writer is a fixed template with nothing to parse. ExcelJS (MIT) can, at ~1 MB; not worth it for one header row.
+
+### The rest of the inventory
+
+| Job | What we have (lines) | Candidate | Licence, size, activity | Verdict and why |
+|---|---|---|---|---|
+| Other tables: `sheet/patching-table.ts` (89), `sheet/sheet-table-view.ts` (134) | Paper tables drawn as SVG and HTML at print geometry | Jspreadsheet CE | MIT; already bundled | **Keep ours.** They are paper, not editors: row heights, type size and rules must match the PDF to the point. Editing happens in the Schedule grid, which already is Jspreadsheet. |
+| Pan and zoom camera: `sheet/camera.ts` (205), `wheel.ts` (95), `viewport-camera.ts` (64), `zoom-control` | Two cameras (Sheet and Viewport), Survey's wheel and pinch constants, zoom ladder | d3-zoom; panzoom (anvaka) | ISC ~10 kB; MIT ~8 kB; both mature, slow-moving | **Keep ours.** Neither knows paper space vs a Viewport inside it; the wheel numbers are measured from Survey. Steal d3-zoom's `transform` + constrain model if the camera grows. |
+| Scrollbars: `shell/scroll-area.ts` (183), `sheet/scrollbars.ts` (369) | Rayon's ScrollArea, measured, on every scroller | OverlayScrollbars | MIT; ~15 kB; active | **Keep ours.** Already a skin over native scrolling with Rayon's exact numbers; a library would need the same restyling and a wrapper per scroller. |
+| Hit-testing: `sheet/hit.ts` (134), `edit-pick.ts`, `stack-pick.ts` | Linear scan per pick | rbush / flatbush (Agafonkin) | MIT / ISC; 2 to 6 kB; mature | **Swap next, if a job outgrows it.** The 500-Device pass is fast enough now (`docs/ui/build-v3/scale-perf`); an R-tree is the answer at thousands of shapes. |
+| Snapping and guides: `document/snap.ts` (295), `sheet/smart-guides.ts` (104) | Endpoint, midpoint, intersection, device rules | none that fits | n/a | **Keep ours**, steal LibreCAD's snap order for behaviour only (GPL). The rules (Devices last, never for Walls) are the product. |
+| Vertex editing and transforms: `document/vertex-edit.ts` (174), `sheet/handles.ts` (241), `handle-drag.ts` (139), `document/edit-transform.ts` (149) | Grips, rotate, scale, mirror | maxGraph handlers; transformation-matrix | Apache-2.0; MIT ~3 kB | **Keep ours.** maxGraph brings its own model; a matrix library would save ~20 lines. |
+| Selection marquee: `document/select.ts` (488), `sheet/select-ui.ts` (369) | Window vs crossing, AutoCAD's rule | none | n/a | **Keep ours.** The rule is AutoCAD's and is the product. |
+| Undo and redo: `document/history.ts` (432) | Survey's snapshot history, named steps, one timeline shared with the grid | none worth it (undo-manager-style libs are ~100 lines of stack) | n/a | **Keep ours.** Single timeline across paper, grid and file renames is the point. |
+| Menus and popovers still clamped by hand: `clampFlyouts` in `sheet/chrome-ui.ts` | Dock flyouts nudged in place after each paint | Floating UI | as above | **Swapped (round 7).** `shell/flyouts.ts` floats each open in-chrome menu against its button after each paint and chrome change: fixed, so a panel's clipping cannot cut it (the Zoom menu at 1024 did), its room the window less a properties panel beside it, followed on resize. |
+| Keyboard shortcuts: 62 `keydown` listeners, `shell/command-registry.ts` (177), `shell/shortcuts.ts` (136) | Per-feature listeners, layered by mode | tinykeys; hotkeys-js | MIT ~1 kB; MIT ~3 kB | **Model stolen (round 7).** `shell/keymap.ts` is the one table, in tinykeys' binding grammar; the chord handlers match against it and every tooltip, menu key and the shortcut sheet spell from it, and `test/keymap.test.ts` fails on a chord spelled by hand. The matcher stays ours (single presses only, reads the event's flags, so tests need no DOM). |
+| Drag to reorder: `sheet/sheet-drag.ts` (167), `manage-drag.ts` (138), `layer-move.ts` (85) | Sheets across Sections, tabs and rows, Esc to cancel, grip-only on touch | SortableJS | MIT; ~15 kB; active | **Keep ours.** Sortable has no Esc-cancel or keyboard move, and the Patching Sheet lock and cross-Section drop would be filters on top. |
+| Colour picking: Layer swatches in `sheet/layers-menu.ts` | A fixed swatch set | Pickr; vanilla-colorful | MIT | **Keep ours.** Swatches are the design; no free picker is wanted. |
+| Text measuring: `document/print-text.ts` (138), `title-block-fit.ts` (102), canvas `measureText` in `schedule-grid.ts` | Helvetica AFM widths for the PDF; canvas for the grid | fontkit; opentype.js | MIT | **Keep ours.** The PDF uses the standard-14 fonts, whose widths are a fixed table; a font parser is for embedded fonts. |
+| Geometry: `document/geom.ts` (305), `trim.ts` (447), `fillet.ts` (190), `edit-divide.ts`, `edit-extend.ts` | Intersections, trim, extend, fillet, offset | @flatten-js/core; Clipper2 | MIT; Boost | **Keep ours**, already on polygon-clipping (MIT) and polylabel (ISC) where they fit. Trim and fillet follow AutoCAD's picks, which no library models. |
+| Units and scale: `document/scale.ts` (387), `dimension-format.ts` (100), `field-math.ts` (101), `sheet/wall-units.ts` (83) | Feet-inches parsing and formatting, standard scales | js-quantities; mathjs | MIT; Apache-2.0, heavy | **Keep ours.** Neither reads `12'-6 1/2"`. |
+| Freehand ink: `document/ink.ts` (217) | Pen strokes | perfect-freehand | MIT; ~2 kB; active | **Steal model**, maybe swap later: its pressure-width outline would replace our smoothing if ink gets pressure. |
+| Search: `sheet/block-search.ts` (111), `find-search.ts` (92) | Word-prefix match with tag ranking | uFuzzy; Fuse.js | MIT; Apache-2.0 | **Keep ours.** Typo tolerance would match the wrong tag (C-1-01 vs C-1-10). |
+| PDF writing: `document/pdf-write.ts` (696) | Our own object and content-stream writer; pdf-lib (MIT) already embeds PDF Underlays | pdf-lib | MIT; already bundled | **Swapped (round 7), the file only.** pdf-lib writes objects, fonts, images, graphics states and the xref; `PdfPageBuilder`'s operators stay the drawing, stored uncompressed as built. The one test that matched bytes now parses the file. The demo office issued before and after: equal parsed pages and resources, and equal pdf.js renders at 1.5x, every pixel. |
+| Zip: `fflate` | Already a library | fflate | MIT | Done. |
+| Two-tab lock, save guard: `shell/job-lock.ts`, `shell/save-guard.ts` | Which tab edits a job; server revisions | **Web Locks API** (`navigator.locks`, the platform) | Web standard, every current browser | **Swapped (critique 7 leftovers).** The browser holds the lock for the tab's life with no timer to throttle; BroadcastChannel carries only "take over"; the localStorage heartbeat (`job-lock-heartbeat.ts`) is the fallback where `navigator.locks` is missing. The server revision check stays ours: it is the file contract. |
+
+What is left: an R-tree under hit-testing when a job outgrows the scan. The flyouts, the keymap and the PDF file writer were done in round 7 (`docs/ui/build-v3/round-7`).
+
 ## Recommended steal-first map
 
 No new engines until the job is named.
@@ -58,9 +113,9 @@ No new engines until the job is named.
 1. **Viewport camera.** Steal QCAD’s layout + viewport (and AutoCAD paperspace): paper stays put; the hole shows model space at a scale; the hole is not a copy of the geometry. Own that camera in Plot. LibreCAD cannot run in this Vite app and does not ship paperspace.
 2. **Draw tools.** Own SVG on our paper. Steal Visio tool modes and Survey pen/erase *patterns* only. Consider maxGraph later for stencil/glue. Do not iframe draw.io or tldraw as the Sheet.
 3. **Stencil import.** Keep the decided path: `.vssx` / `.vsdx` as OPC/XML; libvisio for old binary; Block = master + ports + props.
-4. **Schedules / tables.** SheetJS CE for file bytes. Own a thin grid that locksteps with Devices, using Survey’s keep-mine / take-theirs rules. Univer only after we accept React. Never stand up ONLYOFFICE or Collabora.
+4. **Schedules / tables.** Jspreadsheet CE is the grid (`src/sheet/schedule-grid.ts`); SheetJS CE reads workbooks, Papa Parse reads pasted and `.csv` text, and Plot writes its own `.xlsx` (section 5). The grid locksteps with Devices using Survey’s keep-mine / take-theirs rules. Univer only after we accept React. Never stand up ONLYOFFICE or Collabora.
 5. **PDF underlay.** pdf.js display layer, annotations off. Image underlays skip pdf.js. Overlay rides the Sheet, not the PDF page.
-6. **Print.** Compose our Arch D page (pdf-lib path in `docs/research/sheet-canvas.md`). Do not reprint the architect PDF. Do not print through LibreCAD or QCAD.
+6. **Print.** Compose our Arch D page (pdf-lib path in `docs/research/sheet-canvas.md`). Do not pass the architect PDF through as the output; place its page inside our Viewport as a greyed vector Underlay (`src/document/print-underlay-pdf.ts`). Do not print through LibreCAD or QCAD.
 
 ## Sources
 

@@ -1,0 +1,8 @@
+polyline after 2: {"prompt":"Set another point or type a distance, double-click to finish"}
+polyline double-click: {"added":1,"tool":"select","prompt":null,"undo":"Undo Draw Polyline","d":"M1988.0622702735818 1162.3205728566077 L2243.117620827087 1321.7301669525484 L2498.172971380593 1194.2024916757957"}
+callout prompts: ["Set the arrow point","Set the first corner of the text","Set the other corner of the text"]
+callout editor open: shape-text-edit
+callout placed: {"undo":"Undo Add Callout","tool":"select"}
+rectangle drawn, back to: select
+empty Enter: {"tool":"rectangle","prompt":"Set the first point"}
+errors: ["console: Failed to load resource: the server responded with a status of 404 (Not Found)"]

@@ -1,5 +1,6 @@
 import { MIN_ZOOM } from "../document/drawing-geometry.ts";
 import type { Box, Shape } from "../document/shapes.ts";
+import { vertexMidpoints, vertexSpec } from "../document/vertex-edit.ts";
 
 /**
  * Every draggable handle in one place, as pure geometry.
@@ -11,17 +12,26 @@ import type { Box, Shape } from "../document/shapes.ts";
  * applying it here as well shrank Fit-sheet corners to 3 px (audit A-1).
  */
 
-/** Screen-pixel sizes, spec 5.2. Squares, except the one circle that rotates. */
-export const HANDLE_PX = 7;
-export const ENDPOINT_PX = 11;
-export const SECONDARY_PX = 8;
+/**
+ * Screen-pixel sizes. Version 3 takes Rayon's measured handle: an 8 x 8 white
+ * square with a 1 px blue border at every corner of the box, and a line gets
+ * the same square on its two ends only (rayon-live-study.md section 6). Rayon
+ * has no edge bars and no rotate arm; turning is a zone just outside a corner.
+ */
+export const HANDLE_PX = 8;
+export const ENDPOINT_PX = 8;
+export const SECONDARY_PX = 7;
 export const EDGE_BAR_PX = { length: 24, thickness: 6 };
 export const ROTATE_R_PX = 5.5;
-export const RING_PX = 1.5;
+export const RING_PX = 1;
 export const HANDLE_GAP_PX = 4;
 
+/** The invisible turn zone off each corner: its radius and how far out it sits. */
+export const ROTATE_ZONE_R_PX = 9;
+export const ROTATE_ZONE_OFFSET_PX = 12;
+
 /**
- * The rotate handle's stem, in screen pixels, measured from the top-centre box
+ * The rotate handle's stem, in screen pixels, measured from the top-center box
  * handle. Survey's `Math.max(36, rotationR + topHandleHalfHeight + minGap)`.
  * Because it is a screen-pixel length divided by the zoom, the dot stays the
  * same distance off the paper at 4% and at 800%.
@@ -57,7 +67,7 @@ function unitsFor(screenPx: number, zoom: number): number {
   return screenPx / Math.max(zoom, MIN_ZOOM);
 }
 
-/** How far above the top-centre handle the rotate dot sits, in user units. */
+/** How far above the top-center handle the rotate dot sits, in user units. */
 export function rotateArmUnits(zoom: number): number {
   return unitsFor(Math.max(ROTATE_ARM_PX, ROTATE_R_PX + HANDLE_PX / 2 + HANDLE_GAP_PX), zoom);
 }
@@ -75,14 +85,26 @@ export function rotateGrabUnits(zoom: number): number {
   return unitsFor(px, zoom);
 }
 
-export type HandleId = "tl" | "mt" | "tr" | "mr" | "br" | "mb" | "bl" | "ml" | "mtr" | "p1" | "p2" | "bend" | `v${number}`;
+export type HandleId = "tl" | "mt" | "tr" | "mr" | "br" | "mb" | "bl" | "ml" | "mtr" | "p1" | "p2" | "bend" | `v${number}` | `m${number}`;
 
-export type HandleShape = "square" | "endpoint" | "diamond" | "bar-h" | "bar-v" | "rotate";
+/** `vertex` is a grip on a vertex; `ghost` sits on a side's middle and adds one. */
+export type HandleShape = "square" | "endpoint" | "diamond" | "bar-h" | "bar-v" | "rotate" | "vertex" | "ghost";
+
+/** The index a `v3` or `m3` handle names, or null for any other handle. */
+export function gripIndex(id: string | null, prefix: "v" | "m"): number | null {
+  if (!id || id[0] !== prefix || !/^[vm][0-9]+$/.test(id)) {
+    return null;
+  }
+  return Number(id.slice(1));
+}
+
+/** Draw.io's ghost grip is smaller than a vertex grip, so the two read apart. */
+export const GHOST_PX = 6;
 
 export type Handle = {
   readonly id: HandleId;
   readonly shape: HandleShape;
-  /** Centre, in inches. */
+  /** Center, in inches. */
   readonly xIn: number;
   readonly yIn: number;
 };
@@ -105,7 +127,7 @@ export function handleAxesOf(id: HandleId): { x: boolean; y: boolean } {
 export type HandleMode = "box" | "ends";
 
 export function handleModeFor(shape: Shape): HandleMode {
-  return shape.geom.kind === "line" || shape.geom.kind === "arrow" ? "ends" : "box";
+  return shape.geom.kind === "line" || shape.geom.kind === "arrow" || shape.geom.kind === "wall" || shape.geom.kind === "divider" ? "ends" : "box";
 }
 
 /** Spec 5.3 -- the set degrades rather than letting grabbers overlap. */
@@ -145,41 +167,74 @@ export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; 
     { id: "br", shape: "square", xIn: x1, yIn: y1 },
     { id: "bl", shape: "square", xIn: x0, yIn: y1 },
   ];
-  if (spec === "corners") {
+  if (spec === "corners" || input.rotation === false) {
     return corners;
   }
-  const edges: Handle[] = [
-    { id: "mt", shape: "bar-h", xIn: cx, yIn: y0 },
-    { id: "mb", shape: "bar-h", xIn: cx, yIn: y1 },
-    { id: "ml", shape: "bar-v", xIn: x0, yIn: cy },
-    { id: "mr", shape: "bar-v", xIn: x1, yIn: cy },
-  ];
-  const all = [...corners, ...edges];
-  if (input.rotation === false) {
-    return all;
-  }
-  const armIn = rotateArmUnits(input.zoom) / 96;
-  return [...all, { id: "mtr", shape: "rotate", xIn: cx, yIn: y0 - armIn }];
+  // Rayon draws no rotate arm. A turn starts from a zone just outside any
+  // corner, as in Figma; the zones paint nothing and only change the cursor.
+  const out = unitsFor(ROTATE_ZONE_OFFSET_PX, input.zoom) / 96 / Math.SQRT2;
+  const zones: Handle[] = corners.map((corner) => ({
+    id: "mtr",
+    shape: "rotate",
+    xIn: corner.xIn + (corner.xIn < cx ? -out : out),
+    yIn: corner.yIn + (corner.yIn < cy ? -out : out),
+  }));
+  return [...zones, ...corners];
 }
 
-/** Spec 5.3 -- the whole set for one Shape, in inches, ready to draw. */
-export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; vertexMode?: boolean }): Handle[] {
+/**
+ * Spec 5.3 -- the whole set for one Shape, in inches, ready to draw.
+ *
+ * A Shape made of points (polyline, polygon, Zone, Cloud, Callout tip,
+ * Dimension ends) shows a grip on every vertex and a ghost on every side that
+ * can take one (draw.io). `boxMode` swaps that for the box handles, Survey's
+ * double-click state. Line, Arrow and Wall keep their two ends and the bend.
+ */
+export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; boxMode?: boolean }): Handle[] {
   const geom = input.shape.geom;
   if (geom.kind === "line" || geom.kind === "arrow") {
-    const mid = geom.mid ?? { xIn: (geom.a.xIn + geom.b.xIn) / 2, yIn: (geom.a.yIn + geom.b.yIn) / 2 };
+    // draw.io's edge: its two ends, a grip on the bend point when there is one,
+    // and a pale ghost on the middle of each side that a drag turns into a new
+    // vertex. The rest of the stroke moves the Line (feel audit 4).
+    const spec = vertexSpec(geom)!;
+    const ghosts: Handle[] = vertexMidpoints(spec).map((mid) => ({
+      id: `m${mid.after}` as HandleId,
+      shape: "ghost" as HandleShape,
+      xIn: mid.point.xIn,
+      yIn: mid.point.yIn,
+    }));
+    const bend: Handle[] = geom.mid ? [{ id: "v1", shape: "vertex", xIn: geom.mid.xIn, yIn: geom.mid.yIn }] : [];
+    return [
+      ...ghosts,
+      { id: "p1", shape: "endpoint", xIn: geom.a.xIn, yIn: geom.a.yIn },
+      { id: "p2", shape: "endpoint", xIn: geom.b.xIn, yIn: geom.b.yIn },
+      ...bend,
+    ];
+  }
+  if (geom.kind === "wall" || geom.kind === "divider") {
+    // A Wall is edited by its two ends; its neighbors follow (wall-actions.ts).
     return [
       { id: "p1", shape: "endpoint", xIn: geom.a.xIn, yIn: geom.a.yIn },
       { id: "p2", shape: "endpoint", xIn: geom.b.xIn, yIn: geom.b.yIn },
-      { id: "bend", shape: "diamond", xIn: mid.xIn, yIn: mid.yIn },
     ];
   }
-  if (input.vertexMode === true && geom.kind === "polyline") {
-    return geom.points.map((point, index) => ({
+  const spec = vertexSpec(geom);
+  // A Dimension has no box to scale: its ends are the only grips it has.
+  if (spec && (input.boxMode !== true || geom.kind === "dimension")) {
+    const grips: Handle[] = spec.points.map((point, index) => ({
       id: `v${index}` as HandleId,
-      shape: "diamond" as HandleShape,
+      shape: "vertex" as HandleShape,
       xIn: point.xIn,
       yIn: point.yIn,
     }));
+    const ghosts: Handle[] = vertexMidpoints(spec).map((mid) => ({
+      id: `m${mid.after}` as HandleId,
+      shape: "ghost" as HandleShape,
+      xIn: mid.point.xIn,
+      yIn: mid.point.yIn,
+    }));
+    // Ghosts first, so a vertex grip paints on top and wins where they meet.
+    return [...ghosts, ...grips];
   }
   // A Cloud keeps every handle: losing an axis on a revision cloud is a bug.
   return boxHandles({ box: input.box, zoom: input.zoom, alwaysAll: geom.kind === "cloud" });

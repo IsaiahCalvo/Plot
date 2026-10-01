@@ -1,4 +1,16 @@
+import { applyEditVerb, type EditVerb } from "./edit-verbs.ts";
+import { parseUnderlayDisplay, withUnderlayDisplay, type UnderlayDisplay } from "./underlay-display.ts";
+import { withTextBackground, type TextBackground } from "./text-background.ts";
 import { validatePlotName } from "./names.ts";
+import { applyDimensionAction, type DimensionAction } from "./dimension-actions.ts";
+import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
+import { renumberDevicesOn, type RenumberAction } from "./renumber.ts";
+import { applySheetAction, nextFreeSheetId, type SheetAction } from "./sheet-actions.ts";
+import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from "./manage-actions.ts";
+import { carryUnderlayScale } from "./underlay-carry.ts";
+import { relinkDimensions } from "./dimension-links.ts";
+import { movePlanContents } from "./move-plan.ts";
+import { autoRoomsFor, type AutoRooms } from "./auto-location.ts";
 import {
   drawingScaleLabel,
   emptyTitleBlock,
@@ -14,6 +26,7 @@ import {
   type TitleBlockEdit,
   type Viewport,
   type RevisionRow,
+  drawingNumber,
 } from "./sheet.ts";
 import { ARCH_D_PAPER, EDC_ARCH_D_TEMPLATE, EDC_ARCH_D_TEMPLATE_ID } from "./template.ts";
 import {
@@ -34,14 +47,22 @@ import {
   createUnplacedDeviceOn,
   deleteDeviceOn,
   dropDeviceOn,
+  moveDevicesOn,
   emptyDeviceCatalog,
   isDeviceDeleteMode,
   parseDeviceCatalog,
   requireBuildingFloor,
   retagDevicesOnSheetFloor,
+  DEFAULT_SYMBOL_SIZE_IN,
+  DEFAULT_TAG_PT,
+  requireSymbolSize,
+  requireTagSize,
+  withProjectSymbolSize,
+  withTagCounters,
   type Device,
   type DeviceDeleteMode,
   type Stencil,
+  type TagCounters,
 } from "./device.ts";
 import {
   addMarkerOn,
@@ -126,7 +147,6 @@ import {
   drawCloudOn,
   drawFreehandOn,
   drawLineOn,
-  drawWallOn,
   offsetLineOn,
   drawPenOn,
   drawPolygonOn,
@@ -141,8 +161,16 @@ import {
 import type { ArcConstruction, Arrowheads, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "./shapes.ts";
 import type { Point as DrawPoint } from "./geom.ts";
 import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./resize.ts";
+import { editShapeVertexOn, type VertexOp } from "./vertex-edit.ts";
+import { holdTouched, pullInsideFrame, type HoldMode } from "./frame-keep.ts";
+import { drawZoneDividerOn } from "./zone-divide.ts";
+import { packRevisions } from "./revisions.ts";
+import { applyWallEdit, drawWallsOn, drawZoneOn, refitZones, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
+import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.ts";
 import { apertureInches } from "./snap.ts";
-import { cloneSheetForDuplicate, devicesAfterDuplicate } from "./duplicate.ts";
+import { parseTagCounters, raiseTagCounters } from "./tag-counters.ts";
+import { fitNotesFrame, wasAutoHeight } from "./notes-fit.ts";
+import { cloneSheetForDuplicate, devicesAfterDuplicate, relinkDuplicatedDevices } from "./duplicate.ts";
 import {
   applyScheduleExcelOn,
   editScheduleFieldOn,
@@ -176,6 +204,18 @@ import {
   type PatchingTableStyle,
 } from "./patching.ts";
 import { IssueError, validateIssueSet, type PrintScope } from "./print.ts";
+import { defaultCableTypes, parseCableTypes, type CableType } from "./cable-types.ts";
+import type { Typical } from "./typicals.ts";
+import { parseTypicals } from "./typicals-parse.ts";
+import {
+  applyTypicalAction,
+  isTypicalAction,
+  syncAllDeviceLinks,
+  TypicalActionError,
+  type TagStyle,
+  type TypicalAction,
+} from "./typical-actions.ts";
+import { withDetailSheets } from "./detail-sheets.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -326,22 +366,68 @@ export type PlotDocument = {
   readonly scheduleCopies: ScheduleCopies;
   readonly patchingTableStyle: PatchingTableStyle;
   readonly lastOpenSheetId: string | null;
+  /** Paper size of every Device symbol, in inches, on every Sheet (annotative). Missing reads as the default. */
+  readonly symbolSizeIn?: number;
+  /** Device tag type on paper, in points. Missing reads as the default. */
+  readonly tagSizePt?: number;
+  /** Highest tag number ever given per Series and floor (tag-counters.ts). Missing is seeded from the Devices. */
+  readonly tagCounters?: TagCounters;
+  /** The Project's cable codes (A1, L, E2), seeded from the EDC list; the Legend prints them. */
+  readonly cableTypes: readonly CableType[];
+  /** The job's Typicals, copied from the EDC library or made here. */
+  readonly typicals: readonly Typical[];
+  /** Plain name tags, the split bubble, or auto: the bubble once any Device has a Typical or Cable. */
+  readonly tagStyle?: TagStyle;
 };
+
+/** The Project's Device symbol size in paper inches. */
+export function projectSymbolSizeIn(document: Pick<PlotDocument, "symbolSizeIn">): number {
+  return document.symbolSizeIn ?? DEFAULT_SYMBOL_SIZE_IN;
+}
+
+/** The Project's printed tag size in points, never under 3/32 in. */
+export function projectTagPt(document: Pick<PlotDocument, "tagSizePt">): number {
+  return Math.max(6.75, document.tagSizePt ?? DEFAULT_TAG_PT);
+}
 
 export type PlotAction =
   | { readonly type: "renameProject"; readonly name: string }
+  | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number }
+  | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
-  | { readonly type: "duplicateSheet"; readonly sheetId: string; readonly buildingFloor: number; readonly bringDevices: boolean }
+  | {
+      readonly type: "duplicateSheet";
+      readonly sheetId: string;
+      readonly buildingFloor: number;
+      readonly bringDevices: boolean;
+      /** The copy's drawing title; absent keeps the source's. */
+      readonly title?: string;
+      /** Copy the Devices' network facts (IP, switch port, MAC). Default no. */
+      readonly copyPatch?: boolean;
+      /** Copy the revision table and For Record. Default no. */
+      readonly copyRevisions?: boolean;
+    }
   | { readonly type: "setSheetBuildingFloor"; readonly sheetId: string; readonly buildingFloor: number }
   | { readonly type: "setLastOpenSheet"; readonly sheetId: string | null }
   | { readonly type: "editTitleBlockField"; readonly sheetId: string; readonly edit: TitleBlockEdit }
   | ({ readonly type: "placeUnderlay"; readonly sheetId: string } & PlaceUnderlayInput)
-  | { readonly type: "nudgeUnderlay"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
+  | {
+      readonly type: "nudgeUnderlay";
+      readonly sheetId: string;
+      readonly xIn: number;
+      readonly yIn: number;
+    }
+  /** Move plan: every unlocked Layer in the Viewport slides together (move-plan.ts). */
+  | { readonly type: "movePlan"; readonly sheetId: string; readonly dxIn: number; readonly dyIn: number }
+  /** Pull everything the frame cuts back inside it (frame-keep.ts). */
+  | { readonly type: "pullIntoViewport"; readonly sheetId: string }
+  | { readonly type: "setUnderlayDisplay"; readonly sheetId: string; readonly display: Partial<UnderlayDisplay> }
+  | { readonly type: "setTextBackground"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly background: TextBackground }
   | ({ readonly type: "calibrateDrawingScale"; readonly sheetId: string } & CalibrateDrawingScaleInput)
   | { readonly type: "dropDevice"; readonly sheetId: string; readonly blockId: string; readonly xIn: number; readonly yIn: number }
   | { readonly type: "createUnplacedDevice"; readonly blockId: string; readonly buildingFloor?: number }
   | { readonly type: "deleteDevice"; readonly deviceId: string; readonly mode?: DeviceDeleteMode }
-  | { readonly type: "addNotes"; readonly sheetId: string }
+  | { readonly type: "addNotes"; readonly sheetId: string; readonly at?: { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number } }
   | { readonly type: "placeSheetTable"; readonly sheetId: string; readonly kind: OpenScheduleKind }
   | { readonly type: "moveSheetTable"; readonly sheetId: string; readonly xIn: number; readonly yIn: number; readonly widthIn?: number; readonly heightIn?: number }
   | { readonly type: "drawView"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint }
@@ -368,13 +454,22 @@ export type PlotAction =
   | { readonly type: "eraseAt"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
   | { readonly type: "deleteSelection"; readonly mode?: DeviceDeleteMode }
   | { readonly type: "resizeDevice"; readonly deviceId: string; readonly widthIn: number; readonly heightIn: number }
+  | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number }
   | { readonly type: "resizeBlockOnSheet"; readonly sheetId: string; readonly blockId: string; readonly widthIn: number; readonly heightIn: number }
   | { readonly type: "resizeSheetByRatio"; readonly sheetId: string; readonly ratio: number }
+  | { readonly type: "renameLayer"; readonly layerId: string; readonly name: string }
   | { readonly type: "setSheetLayerHidden"; readonly sheetId: string; readonly layerId: string; readonly hidden: boolean }
   | { readonly type: "setSheetLayerLocked"; readonly sheetId: string; readonly layerId: string; readonly locked: boolean }
   | { readonly type: "dropTestShape"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
   | { readonly type: "drawLine"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly mid?: DrawPoint | null }
   | { readonly type: "drawWall"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly thicknessIn?: number }
+  | { readonly type: "drawWalls"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly closed?: boolean; readonly thicknessIn?: number; readonly stroke?: Partial<StrokeStyle> }
+  | { readonly type: "editWalls"; readonly sheetId: string; readonly edit: WallEdit }
+  | { readonly type: "drawZone"; readonly sheetId: string; readonly at: DrawPoint; readonly name?: string; readonly id?: string }
+  /** Rayon's Zone divider: bounds Zones like a Wall's face, and splits a Zone it crosses (zone-divide.ts). */
+  | { readonly type: "drawZoneDivider"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly id?: string; readonly zoneIds?: readonly string[] }
+  | { readonly type: "placeSymbol"; readonly sheetId: string; readonly symbolId: string; readonly at: DrawPoint; readonly id?: string; readonly widthIn?: number; readonly heightIn?: number; readonly rotationDeg?: number }
+  | { readonly type: "editSymbol"; readonly sheetId: string; readonly shapeId: string; readonly patch: SymbolPatch }
   | { readonly type: "offsetLine"; readonly sheetId: string; readonly shapeId: string; readonly through: DrawPoint }
   | { readonly type: "drawArrow"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads>; readonly mid?: DrawPoint | null }
   | { readonly type: "drawPolyline"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
@@ -389,10 +484,11 @@ export type PlotAction =
   | { readonly type: "scaleShape"; readonly sheetId: string; readonly shapeId: string; readonly ratio: number; readonly origin: DrawPoint }
   | { readonly type: "mirrorShape"; readonly sheetId: string; readonly shapeId: string; readonly a: DrawPoint; readonly b: DrawPoint }
   | { readonly type: "resizeShape"; readonly sheetId: string; readonly shapeId: string; readonly box: Box }
-  | { readonly type: "rotateShape"; readonly sheetId: string; readonly shapeId: string; readonly deg: number; readonly centre?: DrawPoint }
+  | { readonly type: "rotateShape"; readonly sheetId: string; readonly shapeId: string; readonly deg: number; readonly center?: DrawPoint }
   | { readonly type: "filletLines"; readonly sheetId: string; readonly firstId: string; readonly secondId: string; readonly radiusIn: number }
   | { readonly type: "chamferLines"; readonly sheetId: string; readonly firstId: string; readonly secondId: string; readonly distanceIn: number }
   | { readonly type: "setShapeEnd"; readonly sheetId: string; readonly shapeId: string; readonly end: ShapeEnd; readonly point: DrawPoint }
+  | { readonly type: "editShapeVertex"; readonly sheetId: string; readonly shapeId: string; readonly op: VertexOp }
   | { readonly type: "setShapeStroke"; readonly sheetId: string; readonly shapeId: string; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads> }
   | { readonly type: "drawPen"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawFreehand"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
@@ -403,25 +499,42 @@ export type PlotAction =
   | { readonly type: "partialErase"; readonly sheetId: string; readonly path: readonly DrawPoint[] }
   | { readonly type: "trimAt"; readonly sheetId: string; readonly xIn: number; readonly yIn: number; readonly zoom?: number }
   | { readonly type: "trimShape"; readonly sheetId: string; readonly shapeId: string; readonly point: DrawPoint }
+  | { readonly type: "editVerb"; readonly sheetId: string; readonly edit: EditVerb }
   | { readonly type: "openSchedule"; readonly kind: OpenScheduleKind }
   | { readonly type: "closeSchedule" }
-  | { readonly type: "exportSchedule"; readonly kind: OpenScheduleKind }
+  | {
+      readonly type: "exportSchedule";
+      readonly kind: OpenScheduleKind;
+      /** Rooms read off the PDF plan, by Device id; Zones are read here (auto-location.ts). */
+      readonly rooms?: AutoRooms;
+    }
   | {
       readonly type: "applyScheduleExcel";
       readonly kind: ScheduleKind;
       readonly rows: readonly ScheduleExcelRow[];
       readonly resolutions?: readonly ScheduleClashResolution[];
+      /** Tag -> Block id picked in the import review for a new row. */
+      readonly blocks?: Readonly<Record<string, string>>;
+      readonly rooms?: AutoRooms;
     }
-  | { readonly type: "editScheduleField"; readonly deviceId: string; readonly field: ScheduleField; readonly value: string }
+  | { readonly type: "editScheduleField"; readonly deviceId: string; readonly field: ScheduleField | "tag"; readonly value: string }
   | { readonly type: "buildPatchingSchedule" }
   | {
       readonly type: "applyPatchingExcel";
       readonly rows: readonly PatchingExcelRow[];
       readonly resolutions?: readonly PatchingClashResolution[];
+      readonly blocks?: Readonly<Record<string, string>>;
+      readonly rooms?: AutoRooms;
     }
   | { readonly type: "editPatchingField"; readonly deviceId: string; readonly field: PatchingField; readonly value: string }
   | { readonly type: "setPatchingTableStyle"; readonly style: Partial<PatchingTableStyle> }
-  | { readonly type: "issueSet"; readonly scope?: PrintScope };
+  | { readonly type: "issueSet"; readonly scope?: PrintScope }
+  | DimensionAction
+  | TypicalAction
+  | LayerAction
+  | RenumberAction
+  | SheetAction
+  | ManageAction;
 
 export class PlotDocumentError extends Error {
   readonly name = "PlotDocumentError";
@@ -472,6 +585,12 @@ export function createProject(input: { name: string; now?: Date }): PlotDocument
     scheduleCopies: emptyScheduleCopies(),
     patchingTableStyle: DEFAULT_PATCHING_TABLE_STYLE,
     lastOpenSheetId: null,
+    symbolSizeIn: DEFAULT_SYMBOL_SIZE_IN,
+    tagSizePt: DEFAULT_TAG_PT,
+    tagCounters: {},
+    cableTypes: defaultCableTypes(),
+    typicals: [],
+    tagStyle: "auto",
   };
 }
 
@@ -491,19 +610,9 @@ function kindForSection(letter: SectionLetter): SheetKind {
   return letter === "A" ? "cover" : "plan";
 }
 
-function usedSheetIds(document: PlotDocument): Set<string> {
-  return new Set(document.sections.flatMap((section) => section.sheets.map((sheet) => sheet.id)));
-}
-
+/** A new or duplicated Sheet takes the Section's next free number; gaps stay gaps. */
 export function nextSheetId(document: PlotDocument, letter: SectionLetter): string {
-  const used = usedSheetIds(document);
-  let n = (document.sections.find((section) => section.letter === letter)?.sheets.length ?? 0) + 1;
-  let id = `${letter}${n}`;
-  while (used.has(id)) {
-    n += 1;
-    id = `${letter}${n}`;
-  }
-  return id;
+  return nextFreeSheetId(document.sections, letter);
 }
 
 function createSheetOn(input: {
@@ -524,7 +633,7 @@ function createSheetOn(input: {
     throw new PlotDocumentError(error instanceof Error ? error.message : "Building floor is invalid");
   }
   const id = nextSheetId(document, letter);
-  const drawingTitle = input.name?.trim() ? input.name.trim() : `Sheet ${id}`;
+  const drawingTitle = input.name?.trim() ? input.name.trim() : `Sheet ${drawingNumber(id)}`;
   const sheet: Sheet = {
     id,
     name: drawingTitle,
@@ -612,10 +721,12 @@ function placeUnderlayOn(input: {
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "Underlay could not be placed");
   }
+  // Replacing a plan with a page of the same size keeps its Drawing Scale (audit 6).
+  const carried = current.viewport.underlay ? carryUnderlayScale(current.viewport.underlay, underlay, input.source.keepScale) : null;
   return updateSheet(
     input.document,
     input.sheetId,
-    { ...current, viewport: { drawingScale: null, underlay } },
+    { ...current, viewport: carried ?? { drawingScale: underlay.pageScales[0]?.label ?? null, underlay } },
     input.now,
   );
 }
@@ -640,12 +751,19 @@ function nudgeUnderlayOn(input: {
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "Underlay could not be nudged");
   }
-  return updateSheet(
-    input.document,
-    input.sheetId,
-    { ...current, viewport: { ...current.viewport, underlay } },
-    input.now,
-  );
+  const moved = { ...current, viewport: { ...current.viewport, underlay } };
+  return updateSheet(input.document, input.sheetId, moved, input.now);
+}
+
+function movePlanOn(document: PlotDocument, sheetId: string, dxIn: number, dyIn: number, now?: Date): PlotDocument {
+  const current = requireSheet(document, sheetId);
+  let moved: { sheet: Sheet; devices: Device[] };
+  try {
+    moved = movePlanContents({ sheet: current, devices: document.devices, dxIn, dyIn });
+  } catch (error) {
+    throw new PlotDocumentError(error instanceof Error ? error.message : "The plan could not move");
+  }
+  return withDevices(updateSheet(document, sheetId, moved.sheet, now), moved.devices, now);
 }
 
 function calibrateDrawingScaleOn(input: {
@@ -747,8 +865,13 @@ function hasPatchingSheets(document: PlotDocument): boolean {
   return document.sections.some((section) => section.sheets.some((sheet) => isPatchingSheet(sheet)));
 }
 
+/**
+ * Keeps Patching Sheets in step with the Devices once he has put the schedule
+ * on Sheets. Looking at the schedule never adds a Sheet; only
+ * `buildPatchingSchedule` (Put on Sheets) does.
+ */
 function withPatchingSheets(document: PlotDocument): PlotDocument {
-  if (!hasPatchingSheets(document) && document.scheduleView !== "patching") {
+  if (!hasPatchingSheets(document)) {
     return document;
   }
   return {
@@ -1104,16 +1227,19 @@ function duplicateSheetOn(input: {
   sheetId: string;
   buildingFloor: number;
   bringDevices: boolean;
+  title?: string;
+  copyPatch?: boolean;
+  copyRevisions?: boolean;
   now?: Date;
 }): PlotDocument {
   const source = requireSheet(input.document, input.sheetId);
-  if (isPatchingSheet(source)) {
-    throw new PlotDocumentError("Duplicate a plan Sheet, not a Patching Schedule");
+  if (isPatchingSheet(source) || source.kind === "detail") {
+    throw new PlotDocumentError("Duplicate a plan Sheet, not a Patching Schedule or detail Sheet");
   }
   const buildingFloor = wrapDeviceError(() => requireBuildingFloor(input.buildingFloor));
   const letter = sectionLetterOf(input.document, input.sheetId);
   const id = nextSheetId(input.document, letter);
-  const sheet = cloneSheetForDuplicate({ source, id, buildingFloor });
+  const cloned = cloneSheetForDuplicate({ source, id, buildingFloor, title: input.title, keepRevisions: input.copyRevisions === true });
   const devices = wrapDeviceError(() =>
     devicesAfterDuplicate({
       stencil: input.document.stencil,
@@ -1122,8 +1248,11 @@ function duplicateSheetOn(input: {
       targetSheetId: id,
       buildingFloor,
       bringDevices: input.bringDevices,
+      keepPatch: input.copyPatch === true,
     }),
   );
+  const copies = devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === id);
+  const sheet = relinkDuplicatedDevices(cloned, input.document.devices, copies);
   return pruneDocument({
     ...input.document,
     project: { ...input.document.project, updatedAt: nowIso(input.now) },
@@ -1185,8 +1314,8 @@ function dropDeviceActionOn(input: {
   now?: Date;
 }): PlotDocument {
   const sheet = requireSheet(input.document, input.sheetId);
-  if (isPatchingSheet(sheet)) {
-    throw new PlotDocumentError("Drop a Device on a plan Sheet, not a Patching Schedule");
+  if (isPatchingSheet(sheet) || sheet.kind === "detail") {
+    throw new PlotDocumentError("Drop a Device on a plan Sheet, not a Patching Schedule or detail Sheet");
   }
   const devices = wrapDeviceError(() =>
     dropDeviceOn({
@@ -1196,6 +1325,7 @@ function dropDeviceActionOn(input: {
       blockId: input.blockId,
       xIn: input.xIn,
       yIn: input.yIn,
+      symbolSizeIn: projectSymbolSizeIn(input.document),
     }),
   );
   return withDevices(input.document, devices, input.now);
@@ -1306,21 +1436,172 @@ function applyTitleBlockEdit(titleBlock: TitleBlock, edit: TitleBlockEdit): Titl
         ),
       };
     }
+    case "revisions": {
+      const rows = edit.value.map((row) => {
+        if (!row || typeof row !== "object") throw new PlotDocumentError("PLT revision row is invalid");
+        const text = (value: unknown): string => (typeof value === "string" ? value : "");
+        return { number: text(row.number), date: text(row.date), description: text(row.description), by: text(row.by) };
+      });
+      try {
+        return { ...titleBlock, revisions: packRevisions(rows) };
+      } catch (error) {
+        throw new PlotDocumentError(error instanceof Error ? error.message : "Revision rows are invalid");
+      }
+    }
     default:
       return { ...titleBlock, [edit.field]: edit.value };
   }
 }
 
-export function applyAction(input: {
+/** Every edit, then associative Dimensions follow whatever they are tied to. */
+export function applyAction(input: { document: PlotDocument; action: PlotAction; now?: Date }): PlotDocument {
+  const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
+  const mode = holdModeFor(input.action);
+  const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
+  return detailsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held))))));
+}
+
+/**
+ * Every Device follows its Block's default Typical and that Typical's cable
+ * until he sets one by hand, in the same step as whatever changed them
+ * (device-links.ts): a new Device, a new Block default, a Typical's new cable.
+ */
+function linksInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.stencil === before.stencil)) return after;
+  const devices = syncAllDeviceLinks(after);
+  return devices === after.devices ? after : { ...after, devices };
+}
+
+/** The detail Sheets lay themselves out again whenever what they show may have changed (detail-sheets.ts). */
+function detailsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections)) return after;
+  const sections = withDetailSheets(after);
+  return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
+}
+
+/** The high-water tag counters rise with every Device the step leaves; never fall (tag-counters.ts). */
+function countersInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || (after.devices === before.devices && after.tagCounters !== undefined)) return after;
+  const counters = raiseTagCounters(after.stencil, after.devices, after.tagCounters ?? before.tagCounters);
+  return counters === after.tagCounters ? after : { ...after, tagCounters: counters };
+}
+
+/**
+ * Review 8: once the schedule is on Sheets, every edit that changes the
+ * Devices keeps its Patching Sheets in step, in the same step. Duplicate
+ * Sheet and an Excel import used to leave PS01 short until some unrelated
+ * edit (a Sheet moved) added PS03 inside its own undo step.
+ */
+function patchingInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || after.devices === before.devices || !hasPatchingSheets(after)) return after;
+  const synced = withPatchingSheets(after);
+  const shape = (doc: PlotDocument): string => JSON.stringify(doc.sections.map((section) => section.sheets.filter(isPatchingSheet).map((sheet) => [sheet.id, sheet.name, sheet.titleBlock.drawingTitle])));
+  return shape(synced) === shape(after) ? after : synced;
+}
+
+const HELD_VERBS: ReadonlySet<string> = new Set(["move", "copy", "rotate", "scale", "mirror", "array", "polar", "paste", "align"]);
+
+/**
+ * The edits that put a Device, Shape or Marker somewhere, and how the frame
+ * holds them (frame-keep.ts). Move plan is not one: it carries the plan's
+ * contents as they are, and what it pushes out shows in the Markups list.
+ */
+function holdModeFor(action: PlotAction): { sheetId: string; mode: HoldMode } | null {
+  switch (action.type) {
+    case "moveDevices":
+    case "moveShapes":
+    case "copyShape":
+    case "arrayShape":
+    case "rotateShape":
+    case "scaleShape":
+    case "mirrorShape":
+    case "moveMarker":
+    case "duplicateMarker":
+      return { sheetId: action.sheetId, mode: "together" };
+    case "editVerb":
+      return HELD_VERBS.has(action.edit.verb) ? { sheetId: action.sheetId, mode: "together" } : null;
+    case "dropDevice":
+    case "placeUnplacedDevice":
+    case "addMarker":
+    case "placeSymbol":
+    case "resizeBlockOnSheet":
+    case "resizeSheetByRatio":
+      return { sheetId: action.sheetId, mode: "each" };
+    default:
+      return null;
+  }
+}
+
+/** Zones take the new inside faces of Walls the edit moved. */
+function followWalls(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after.sections === before.sections) {
+    return after;
+  }
+  const old = new Map(before.sections.flatMap((section) => section.sheets.map((sheet) => [sheet.id, sheet] as const)));
+  let changed = false;
+  const sections = after.sections.map((section) => {
+    let touched = false;
+    const sheets = section.sheets.map((sheet) => {
+      const was = old.get(sheet.id);
+      const next = was === sheet ? sheet : refitZones(was, sheet);
+      touched ||= next !== sheet;
+      return next;
+    });
+    changed ||= touched;
+    return touched ? { ...section, sheets } : section;
+  });
+  return changed ? { ...after, sections } : after;
+}
+
+function applyActionCore(input: {
   document: PlotDocument;
   action: PlotAction;
   now?: Date;
 }): PlotDocument {
   const { document, action } = input;
+  if (isTypicalAction(action)) {
+    try {
+      const changed = applyTypicalAction(document, action);
+      return Object.keys(changed).length === 0 ? document : { ...document, ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof TypicalActionError ? error.message : "That Typical edit could not be made");
+    }
+  }
   switch (action.type) {
+    case "setSymbolStyle": {
+      const symbolSizeIn = action.symbolSizeIn === undefined ? projectSymbolSizeIn(document) : wrapDeviceError(() => requireSymbolSize(action.symbolSizeIn!));
+      const tagSizePt = action.tagSizePt === undefined ? projectTagPt(document) : wrapDeviceError(() => requireTagSize(action.tagSizePt!));
+      return withDevices(
+        { ...document, symbolSizeIn, tagSizePt },
+        withProjectSymbolSize(document.stencil, document.devices, symbolSizeIn),
+        input.now,
+      );
+    }
+    case "useProjectSymbolSize": {
+      const ids = new Set(action.deviceIds);
+      const freed = document.devices.map((device) => {
+        if (!ids.has(device.id) || !device.sizeOverride) return device;
+        const { sizeOverride: _drop, ...rest } = device;
+        return rest as Device;
+      });
+      return withDevices(document, withProjectSymbolSize(document.stencil, freed, projectSymbolSizeIn(document)), input.now);
+    }
     case "renameProject": {
+      const name = requireProjectName(action.name);
+      const was = document.project.name;
+      // A title block that printed the old Project name follows the rename; one
+      // he typed something else into keeps it (critique 5, finding 9).
+      const sections = document.sections.map((section) => ({
+        ...section,
+        sheets: section.sheets.map((sheet) =>
+          sheet.titleBlock.projectName === was || sheet.titleBlock.projectName.trim() === ""
+            ? { ...sheet, titleBlock: { ...sheet.titleBlock, projectName: name } }
+            : sheet,
+        ),
+      }));
       return {
         ...document,
+        sections,
         project: {
           ...document.project,
           name: requireProjectName(action.name),
@@ -1342,6 +1623,9 @@ export function applyAction(input: {
         sheetId: action.sheetId,
         buildingFloor: action.buildingFloor,
         bringDevices: action.bringDevices,
+        title: action.title,
+        copyPatch: action.copyPatch,
+        copyRevisions: action.copyRevisions,
         now: input.now,
       });
     case "setLastOpenSheet":
@@ -1392,6 +1676,18 @@ export function applyAction(input: {
         now: input.now,
       });
     }
+    case "setUnderlayDisplay": {
+      const current = requireSheet(document, action.sheetId);
+      if (!current.viewport.underlay) {
+        throw new PlotDocumentError(`Sheet ${action.sheetId} has no Underlay`);
+      }
+      const underlay = withUnderlayDisplay(current.viewport.underlay, action.display);
+      return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
+    }
+    case "setTextBackground": {
+      const current = requireSheet(document, action.sheetId);
+      return updateSheet(document, action.sheetId, withTextBackground(current, action.shapeIds, action.background), input.now);
+    }
     case "nudgeUnderlay":
       return nudgeUnderlayOn({
         document,
@@ -1400,6 +1696,17 @@ export function applyAction(input: {
         yIn: action.yIn,
         now: input.now,
       });
+    case "movePlan":
+      return movePlanOn(document, action.sheetId, action.dxIn, action.dyIn, input.now);
+    case "pullIntoViewport": {
+      let pulled: PlotDocument;
+      try {
+        pulled = pullInsideFrame(document, action.sheetId);
+      } catch (error) {
+        throw new PlotDocumentError(error instanceof Error ? error.message : "Nothing could be pulled inside");
+      }
+      return { ...pulled, project: { ...pulled.project, updatedAt: nowIso(input.now) } };
+    }
     case "calibrateDrawingScale": {
       const { type: _type, sheetId, ...calibration } = action;
       return calibrateDrawingScaleOn({
@@ -1410,7 +1717,7 @@ export function applyAction(input: {
       });
     }
     case "addNotes":
-      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: addNotesOn(sheet) }));
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: fitNotesFrame(addNotesOn(sheet, action.at)) }));
     case "placeSheetTable":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: placeSheetTable(sheet, action.kind),
@@ -1438,29 +1745,29 @@ export function applyAction(input: {
       }));
     case "addNoteItem":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: addNoteItemOn(sheet, action.text ?? ""),
+        sheet: fitNotesFrame(addNoteItemOn(sheet, action.text ?? "")),
       }));
     case "editNote":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: editNoteOn(sheet, { noteId: action.noteId, number: action.number, text: action.text }),
+        sheet: fitNotesFrame(editNoteOn(sheet, { noteId: action.noteId, number: action.number, text: action.text })),
       }));
     case "deleteNote":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: deleteNoteOn(sheet, action.noteId),
+        sheet: fitNotesFrame(deleteNoteOn(sheet, action.noteId)),
       }));
     case "moveNotes":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => {
         if (sheet.notes && isLayerLocked(sheet.layerStates, sheet.notes.layerId)) {
           throw new PlotDocumentError("Notes is locked on this Sheet");
         }
-        return { sheet: moveNotesOn(sheet, action.xIn, action.yIn) };
+        return { sheet: fitNotesFrame(moveNotesOn(sheet, action.xIn, action.yIn)) };
       });
     case "resizeNotes":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => {
         if (sheet.notes && isLayerLocked(sheet.layerStates, sheet.notes.layerId)) {
           throw new PlotDocumentError("Notes is locked on this Sheet");
         }
-        return { sheet: resizeNotesOn(sheet, action.widthIn, action.heightIn) };
+        return { sheet: fitNotesFrame(resizeNotesOn(sheet, action.widthIn, action.heightIn)) };
       });
     case "addMarker":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
@@ -1557,6 +1864,13 @@ export function applyAction(input: {
       return eraseAtOn({ document, sheetId: action.sheetId, xIn: action.xIn, yIn: action.yIn, now: input.now });
     case "deleteSelection":
       return deleteSelectionOn({ document, mode: action.mode, now: input.now });
+    case "moveDevices": {
+      const sheet = requireSheet(document, action.sheetId);
+      const devices = wrapSelectError(() =>
+        moveDevicesOn({ devices: document.devices, sheet, deviceIds: action.deviceIds, dxIn: action.dxIn, dyIn: action.dyIn }),
+      );
+      return withDevices(document, devices, input.now);
+    }
     case "resizeDevice":
       return resizeDeviceActionOn({
         document,
@@ -1576,6 +1890,28 @@ export function applyAction(input: {
       });
     case "resizeSheetByRatio":
       return resizeRatioActionOn({ document, sheetId: action.sheetId, ratio: action.ratio, now: input.now });
+    case "renameLayer": {
+      // Rayon renames a layer in place (feel audit 19). A Layer is the whole
+      // Project's, so every Sheet shows the new name.
+      const name = action.name.trim().replace(/\s+/g, " ");
+      if (!name) {
+        throw new Error("A Layer needs a name");
+      }
+      if (name.length > 60) {
+        throw new Error("Keep a Layer name under 60 letters");
+      }
+      if (!document.layers.some((layer) => layer.id === action.layerId)) {
+        throw new Error("That Layer is not in this Project");
+      }
+      if (document.layers.some((layer) => layer.id !== action.layerId && layer.name.toLowerCase() === name.toLowerCase())) {
+        throw new Error(`There is already a Layer named ${name}`);
+      }
+      return {
+        ...document,
+        project: { ...document.project, updatedAt: nowIso(input.now) },
+        layers: document.layers.map((layer) => (layer.id === action.layerId ? { ...layer, name } : layer)),
+      };
+    }
     case "setSheetLayerHidden":
       return setSheetLayerOn({
         document,
@@ -1602,8 +1938,30 @@ export function applyAction(input: {
       }));
     case "drawWall":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => drawWallOn(sheet, action)),
+        sheet: wrapDrawError(() => drawWallsOn(sheet, { points: [action.a, action.b], thicknessIn: action.thicknessIn, stroke: action.stroke })),
       }));
+    case "drawWalls":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawWallsOn(sheet, action)),
+      }));
+    case "editWalls":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => applyWallEdit(sheet, action.edit)),
+      }));
+    case "drawZone":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawZoneOn(sheet, action)),
+      }));
+    case "drawZoneDivider": {
+      const sheet = requireSheet(document, action.sheetId);
+      const out = wrapDrawError(() => drawZoneDividerOn(sheet, document.devices, action));
+      const next = updateSheet(document, action.sheetId, out.sheet, input.now);
+      return out.devices === document.devices ? next : withDevices(next, out.devices, input.now);
+    }
+    case "placeSymbol":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => placeSymbolOn(sheet, action)) }));
+    case "editSymbol":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => editSymbolOn(sheet, action)) }));
     case "offsetLine":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => offsetLineOn(sheet, action)),
@@ -1646,7 +2004,7 @@ export function applyAction(input: {
       }));
     case "moveShapes":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => moveShapesOn(sheet, action.shapeIds, action.dxIn, action.dyIn)),
+        sheet: wrapDrawError(() => stretchJoinedWalls(sheet, moveShapesOn(sheet, action.shapeIds, action.dxIn, action.dyIn), action.shapeIds)),
       }));
     case "copyShape":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
@@ -1670,11 +2028,15 @@ export function applyAction(input: {
       }));
     case "rotateShape":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => rotateShapeOn(sheet, action.shapeId, action.deg, action.centre)),
+        sheet: wrapDrawError(() => rotateShapeOn(sheet, action.shapeId, action.deg, action.center)),
+      }));
+    case "editShapeVertex":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => stretchJoinedWalls(sheet, editShapeVertexOn(sheet, action.shapeId, action.op), [action.shapeId])),
       }));
     case "setShapeEnd":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => setShapeEndOn(sheet, action.shapeId, action.end, action.point)),
+        sheet: wrapDrawError(() => stretchJoinedWalls(sheet, setShapeEndOn(sheet, action.shapeId, action.end, action.point), [action.shapeId])),
       }));
     case "setShapeStroke":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
@@ -1718,16 +2080,22 @@ export function applyAction(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => trimShapeOn(sheet, { shapeId: action.shapeId, point: action.point })),
       }));
+    case "editVerb": {
+      const sheet = requireSheet(document, action.sheetId);
+      const done = wrapDrawError(() =>
+        applyEditVerb({ sheet, devices: document.devices, stencil: document.stencil, layers: document.layers }, action.edit),
+      );
+      const moved = done.devices === document.devices ? document : withDevices(document, done.devices, input.now);
+      return withSheetSelection(moved, action.sheetId, input.now, () => ({
+        sheet: done.sheet,
+        selection: selectionOfItems(action.sheetId, done.items),
+      }));
+    }
     case "openSchedule":
       if (!isOpenScheduleKind(action.kind)) {
         throw new PlotDocumentError("Open Camera Schedule, Door Schedule, or Patching Schedule");
       }
-      if (action.kind === "patching") {
-        return {
-          ...buildPatchingOn(document, input.now),
-          scheduleView: "patching",
-        };
-      }
+      // Looking is not building: no schedule opens a Sheet of its own.
       return {
         ...document,
         project: { ...document.project, updatedAt: nowIso(input.now) },
@@ -1749,14 +2117,14 @@ export function applyAction(input: {
           project: { ...document.project, updatedAt: nowIso(input.now) },
           scheduleCopies: {
             ...document.scheduleCopies,
-            patching: snapshotPatching(document),
+            patching: snapshotPatching(document, autoRoomsFor(document, action.rooms)),
           },
         };
       }
       return {
         ...document,
         project: { ...document.project, updatedAt: nowIso(input.now) },
-        scheduleCopies: markScheduleCopiedOn(document, action.kind),
+        scheduleCopies: markScheduleCopiedOn(document, action.kind, autoRoomsFor(document, action.rooms)),
       };
     case "buildPatchingSchedule":
       return {
@@ -1769,6 +2137,8 @@ export function applyAction(input: {
           document,
           rows: action.rows,
           resolutions: action.resolutions,
+          blocks: action.blocks,
+          rooms: autoRoomsFor(document, action.rooms),
         });
         const next = pruneDocument({
           ...document,
@@ -1780,15 +2150,7 @@ export function applyAction(input: {
           },
           scheduleView: "patching",
         });
-        return withPatchingSheets({
-          ...next,
-          sections: buildPatchingScheduleOn({
-            sections: next.sections,
-            devices: next.devices,
-            stencil: next.stencil,
-            projectName: next.project.name,
-          }) as PlotDocument["sections"],
-        });
+        return withPatchingSheets(next);
       } catch (error) {
         if (error instanceof PatchingClashError) {
           throw error;
@@ -1837,6 +2199,8 @@ export function applyAction(input: {
           kind: action.kind,
           rows: action.rows,
           resolutions: action.resolutions,
+          blocks: action.blocks,
+          rooms: autoRoomsFor(document, action.rooms),
         });
         return pruneDocument({
           ...document,
@@ -1860,6 +2224,51 @@ export function applyAction(input: {
           field: action.field,
           value: action.value,
         }),
+      );
+      return withDevices(document, devices, input.now);
+    }
+    case "drawDimension":
+    case "setDimensionStyle":
+    case "unlinkDimension":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => applyDimensionAction(sheet, action)),
+      }));
+    case "addLayer":
+    case "deleteLayer":
+    case "moveLayer":
+    case "setLayerColor":
+    case "moveItemsToLayer": {
+      const changed = wrapSelectError(() => applyLayerAction(document, action));
+      const next = { ...document, ...changed } as PlotDocument;
+      return changed.devices || changed.sections ? withDevices(next, next.devices, input.now) : { ...next, project: { ...next.project, updatedAt: nowIso(input.now) } };
+    }
+    case "deleteSheet":
+    case "moveSheet":
+    case "renumberSheets": {
+      const changed = wrapDeviceError(() => applySheetAction(document, action));
+      return changed === document ? document : withDevices(changed, changed.devices, input.now);
+    }
+    case "renumberDevices":
+      return withDevices(
+        document,
+        wrapDeviceError(() => renumberDevicesOn({ stencil: document.stencil, devices: document.devices, deviceIds: action.deviceIds })),
+        input.now,
+      );
+    case "removeUnderlay":
+    case "deleteView":
+    case "removeSheetTable":
+    case "removeNotes":
+    case "moveMarker":
+    case "duplicateMarker":
+    case "deleteRevisionRow":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: applyManageSheetAction(sheet, action) }));
+    case "placeUnplacedDevice": {
+      const sheet = requireSheet(document, action.sheetId);
+      if (isPatchingSheet(sheet) || sheet.kind === "detail") {
+        throw new PlotDocumentError("Place a Device on a plan Sheet, not a Patching Schedule or detail Sheet");
+      }
+      const devices = wrapDeviceError(() =>
+        placeUnplacedDeviceOn({ stencil: document.stencil, devices: document.devices, sheet, deviceId: action.deviceId, xIn: action.xIn, yIn: action.yIn, symbolSizeIn: projectSymbolSizeIn(document) }),
       );
       return withDevices(document, devices, input.now);
     }
@@ -2046,11 +2455,13 @@ function parseUnderlay(value: unknown): Underlay | null {
     throw new PlotDocumentError("PLT Underlay is invalid");
   }
   const pageScales = Array.isArray(value.pageScales) ? value.pageScales.map(parsePageScale) : [];
+  const display = parseUnderlayDisplay(value.display);
   return {
     source: parseUnderlaySource(value.source),
     placement: parseUnderlayPlacement(value.placement),
     pageScales,
     layerId: typeof value.layerId === "string" ? value.layerId : LAYER_UNDERLAY,
+    ...(display ? { display } : {}),
   };
 }
 
@@ -2118,6 +2529,9 @@ function parseNotesFrame(value: unknown): NotesFrame | null {
     heightIn,
     layerId: typeof value.layerId === "string" ? value.layerId : LAYER_NOTES,
     notes: value.notes.map(parseNote),
+    // A height he dragged is kept. A frame from before fitting with a height
+    // Plot picked (7.6 in and the like) is fitted to its notes (notes-fit.ts).
+    manualHeight: typeof value.manualHeight === "boolean" ? value.manualHeight : !wasAutoHeight(heightIn),
   };
 }
 
@@ -2188,7 +2602,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     }
     buildingFloor = value.buildingFloor;
   }
-  return {
+  return fitNotesFrame({
     id: value.id,
     name: value.name,
     kind,
@@ -2202,7 +2616,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     markers: Array.isArray(value.markers) ? value.markers.map(parseMarker) : [],
     shapes: parseShapes(value.shapes),
     layerStates: parseSheetLayerStates(value.layerStates),
-  };
+  });
 }
 
 function parseSection(value: unknown, projectName: string): Section {
@@ -2278,7 +2692,6 @@ export function parsePlot(text: string): PlotDocument {
     project: { id, name, createdAt, updatedAt },
     sections: withEmptySlots(raw.sections.map((section) => parseSection(section, name))),
     stencil: catalog.stencil,
-    devices: catalog.devices,
     deviceDeleteMode: catalog.deviceDeleteMode,
     layers,
     groups,
@@ -2306,12 +2719,51 @@ export function parsePlot(text: string): PlotDocument {
       }
     })(),
     lastOpenSheetId: parseLastOpenSheetId(raw.lastOpenSheetId),
+    ...parseSymbolStyle(raw, catalog.stencil, catalog.devices),
+    // A PLT from before the counter seeds it from its highest tag; a saved one is never lowered.
+    tagCounters: raiseTagCounters(catalog.stencil, catalog.devices, parseTagCounters(raw.tagCounters)),
+    // A PLT from before Typicals: the EDC cable list, no Typicals, tags in auto style.
+    ...parseTypicalParts(raw),
   };
+  const linked = syncAllDeviceLinks(parsed);
+  if (linked !== parsed.devices) (parsed as { devices: readonly Device[] }).devices = linked;
   const incoming = parseSelection(raw.selection);
   const selectedSheet = incoming.kind === "none" ? undefined : findSheet(parsed, incoming.sheetId);
   const lastOpenSheetId =
     parsed.lastOpenSheetId && findSheet(parsed, parsed.lastOpenSheetId) ? parsed.lastOpenSheetId : null;
   return pruneDocument({ ...parsed, lastOpenSheetId, selection: pruneSelection(incoming, selectedSheet) });
+}
+
+/**
+ * The Project's symbol and tag size. A PLT from before symbols were annotative
+ * has neither, and its Devices carry sizes off each plan's scale: they all take
+ * the Project size, so every Sheet agrees.
+ */
+function parseSymbolStyle(
+  raw: Record<string, unknown>,
+  stencil: Stencil,
+  devices: readonly Device[],
+): { symbolSizeIn: number; tagSizePt: number; devices: readonly Device[] } {
+  const size = raw.symbolSizeIn;
+  const tag = raw.tagSizePt;
+  let symbolSizeIn = DEFAULT_SYMBOL_SIZE_IN;
+  let tagSizePt = DEFAULT_TAG_PT;
+  try {
+    if (size !== undefined) symbolSizeIn = requireSymbolSize(size as number);
+    if (tag !== undefined) tagSizePt = requireTagSize(tag as number);
+  } catch (error) {
+    throw new PlotDocumentError(error instanceof Error ? error.message : "PLT symbol size is invalid");
+  }
+  return { symbolSizeIn, tagSizePt, devices: withProjectSymbolSize(stencil, devices, symbolSizeIn) };
+}
+
+function parseTypicalParts(raw: Record<string, unknown>): { cableTypes: CableType[]; typicals: Typical[]; tagStyle: TagStyle } {
+  try {
+    const tagStyle = raw.tagStyle === "name" || raw.tagStyle === "bubble" ? raw.tagStyle : "auto";
+    return { cableTypes: parseCableTypes(raw.cableTypes), typicals: parseTypicals(raw.typicals), tagStyle };
+  } catch (error) {
+    throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Typicals are invalid");
+  }
 }
 
 export function serializePlot(document: PlotDocument): string {

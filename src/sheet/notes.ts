@@ -12,10 +12,69 @@ import {
   type Sheet,
 } from "../document/model.ts";
 import { MIN_NOTES_HEIGHT_IN, MIN_NOTES_WIDTH_IN } from "../document/notes.ts";
+import { viewportBoxInches } from "../document/sheet.ts";
 import { PX_PER_IN } from "./camera.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+/**
+ * The Notes panel list for W1's left panel: 28 px rows (number, first line,
+ * marker count), then the verbs as 28 px secondary buttons. It reuses the
+ * `data-*` names `desk.ts` binds (`data-add-notes` is forwarded to the one
+ * bound control, since the dock carries it too).
+ */
+export function renderNotesListHtml(input: {
+  sheet: Sheet;
+  pendingMarkerNoteId: string | null;
+  pendingMarkerPuff: boolean;
+  selectedNoteId?: string | null;
+}): string {
+  const frame = input.sheet.notes;
+  if (!frame) {
+    return `
+      <div class="nl" data-notes-list>
+        <p class="nl-empty">This Sheet has no Notes frame yet.</p>
+        <div class="nl-actions"><button type="button" class="p-btn" data-forward="[data-add-notes]">Place Notes frame</button></div>
+      </div>`;
+  }
+  const pickedId = input.selectedNoteId ?? null;
+  // Each row is the note itself, typed in place like a list in Word or Survey:
+  // Enter goes to the next note (a new one after the last), Backspace on an
+  // empty note removes it, the arrows walk the list. src/sheet/notes-list-bind.ts.
+  const rows = frame.notes
+    .map((note) => {
+      const markers = input.sheet.markers.filter((marker) => marker.noteId === note.id).length;
+      const picked = note.id === pickedId;
+      return `
+        <div class="nl-row ${picked ? "is-picked" : ""}" data-note-row="${escapeAttr(note.id)}">
+          <span class="nl-num num">${note.number}</span>
+          <textarea class="nl-text" data-nl-text="${escapeAttr(note.id)}" rows="1" spellcheck="true" placeholder="Type note ${note.number}" aria-label="Note ${note.number}">${escapeAttr(note.text)}</textarea>
+          <span class="nl-count num" title="${markers} marker${markers === 1 ? "" : "s"} point here">${markers}</span>
+        </div>`;
+    })
+    .join("");
+  const pending = input.pendingMarkerNoteId !== null;
+  const pendingNumber = frame.notes.find((note) => note.id === input.pendingMarkerNoteId)?.number ?? "";
+  const pickedNumber = frame.notes.find((note) => note.id === pickedId)?.number ?? null;
+  const options = frame.notes
+    .map((note) => `<option value="${escapeAttr(note.id)}">${note.number}. ${escapeAttr(note.text.slice(0, 40))}</option>`)
+    .join("");
+  const retarget =
+    input.sheet.markers.length > 0 && options
+      ? `<label class="p-row nl-retarget"><span class="p-label">Retarget</span><span class="pp-select"><select data-retarget-marker aria-label="Point the selected Marker at">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>`
+      : "";
+  return `
+    <div class="nl" data-notes-list>
+      <div class="nl-rows">${rows || `<p class="nl-empty">No notes yet.</p>`}</div>
+      <div class="nl-actions">
+        <button type="button" class="p-btn" data-nl-add>Add note</button>
+        <button type="button" class="p-btn ${pending ? "is-on" : ""}" data-forward="[data-place-marker]" aria-pressed="${pending}">${pending ? `Marking note ${pendingNumber} · Esc stops` : pickedNumber ? `Place marker for note ${pickedNumber}` : "Place marker"}</button>
+        <label class="p-check nl-puff"><input type="checkbox" data-pending-puff ${input.pendingMarkerPuff ? "checked" : ""} /><span>Puff</span></label>
+      </div>
+      ${retarget}
+    </div>`;
 }
 
 function firstLine(text: string): string {
@@ -196,7 +255,8 @@ export function bindNotesFrame(input: {
     }
     row.addEventListener("pointerdown", (event) => {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
-        input.onSelectNote(noteId);
+        // The field's own focus picks the note. Picking it here repainted the
+        // row before the caret landed, so the first click on a note typed nowhere.
         return;
       }
       input.onSelectNote(noteId);
@@ -231,11 +291,12 @@ export function bindNotesFrame(input: {
   };
 
   const applyBox = (xIn: number, yIn: number, widthIn: number, heightIn: number): void => {
-    const paper = input.sheet.template.paper;
-    const nextWidth = Math.min(Math.max(widthIn, MIN_NOTES_WIDTH_IN), paper.widthIn);
-    const nextHeight = Math.min(Math.max(heightIn, MIN_NOTES_HEIGHT_IN), paper.heightIn);
-    const nextX = Math.min(Math.max(xIn, 0), paper.widthIn - nextWidth);
-    const nextY = Math.min(Math.max(yIn, 0), paper.heightIn - nextHeight);
+    // Inside the drawing area, clear of the title block, as the document keeps it (notes-fit.ts).
+    const area = viewportBoxInches(input.sheet);
+    const nextWidth = Math.min(Math.max(widthIn, MIN_NOTES_WIDTH_IN), area.w);
+    const nextHeight = Math.min(Math.max(heightIn, MIN_NOTES_HEIGHT_IN), area.h);
+    const nextX = Math.min(Math.max(xIn, area.x), area.x + area.w - nextWidth);
+    const nextY = Math.min(Math.max(yIn, area.y), area.y + area.h - nextHeight);
     live = { xIn: nextX, yIn: nextY, widthIn: nextWidth, heightIn: nextHeight };
     frame.style.left = `${nextX * PX_PER_IN}px`;
     frame.style.top = `${nextY * PX_PER_IN}px`;

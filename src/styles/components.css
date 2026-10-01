@@ -1,0 +1,238 @@
+/* The shared components: one rule per component, copied from Rayon's
+   measurements (docs/research/rayon-live-study.md §3; docs/ui/design-system.md).
+   A new control uses these classes; it does not restyle a button, a tab or a
+   segmented toggle of its own. Loaded just before panels.css, so contextual
+   rules in panels.css and later still win where they must.
+
+   Aliases are listed in the same selector so they cannot drift: a dialog's
+   bare footer buttons, the Calibrate card's, the legacy `.pp-btn`. */
+
+/* --- button ------------------------------------------------------------- */
+
+/* Rayon's secondary, the default kind: 28 tall, #f5f5f5 fill, 12/500 ink,
+   radius 7, padding 0 12, gap 4, instant hover to #ececec. */
+.p-btn,
+.pp-btn,
+.dialog-actions button,
+.calibrate-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  height: var(--h-control);
+  min-height: var(--h-control);
+  margin: 0;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-control);
+  background: var(--fill);
+  color: var(--ink);
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: none;
+}
+
+.p-btn:hover,
+.pp-btn:hover,
+.dialog-actions button:hover,
+.calibrate-actions button:hover {
+  background: var(--hairline-mid);
+}
+
+/* Primary: #0066ff, white, hover #0a50ba. A dialog footer's bare buttons are
+   primary unless marked `.secondary`; a `.p-btn` there keeps its own kind. */
+.p-btn.is-primary,
+.dialog-actions button:not(.secondary, .p-btn),
+.calibrate-actions button:not(.secondary, .p-btn) {
+  background: var(--accent);
+  color: var(--ink-inverse);
+}
+
+.p-btn.is-primary:hover,
+.dialog-actions button:not(.secondary, .p-btn):hover,
+.calibrate-actions button:not(.secondary, .p-btn):hover {
+  background: var(--accent-hover);
+}
+
+/* Ghost: no fill until hover. */
+.p-btn.is-ghost {
+  background: transparent;
+  color: var(--ink-body);
+}
+
+.p-btn.is-ghost:hover {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+/* Ghost icon: 28 square, #737373 glyph, #f5f5f5 on hover. */
+.p-btn.is-icon {
+  width: var(--h-control);
+  padding: 0;
+  background: transparent;
+  color: var(--ink-muted);
+}
+
+.p-btn.is-icon:hover {
+  background: var(--fill);
+  color: var(--ink-body);
+}
+
+/* On (a toggle that is pressed): the accent tint. */
+.p-btn.is-on,
+.p-btn[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.pp-btn:focus-visible,
+.p-btn:focus-visible,
+.pp-title:focus-visible,
+.dialog-actions button:focus-visible,
+.calibrate-actions button:focus-visible,
+.p-seg-item input:focus-visible + span,
+.p-check input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.pp-btn:disabled,
+.p-btn:disabled,
+.dialog-actions button:disabled,
+.calibrate-actions button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pp-btn .ic,
+.p-btn .ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+/* --- segmented toggle ---------------------------------------------------- */
+
+/* Rayon's ToggleGroup: a #f5f5f5 track, radius 7, padding 1, gap 2; items 26
+   tall, radius 6, idle #737373 12/400, hover #4b4b4b; the chosen item white,
+   12/500, with the float shadow. `.seg` sits inline in a bar; `.p-seg` fills
+   a panel row and shares its width equally. */
+.seg,
+.p-seg {
+  gap: var(--sp-05);
+  padding: 1px;
+  border-radius: var(--r-control);
+  background: var(--fill);
+}
+
+.seg {
+  display: inline-flex;
+}
+
+.p-seg {
+  display: flex;
+  min-width: 0;
+}
+
+.seg-item {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+}
+
+#app .seg-item,
+.p-seg-item span,
+.p-seg-btn {
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-thumb-seg);
+  color: var(--ink-muted);
+}
+
+.p-seg-item span,
+.p-seg-btn {
+  display: grid;
+  flex: 1 1 auto;
+  place-items: center;
+  height: 26px;
+  min-height: 26px;
+  margin: 0;
+  background: transparent;
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dialog-backdrop .dialog label.p-seg-item,
+.p-seg-item {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: row;
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.p-seg-item input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#app .seg-item:hover,
+.p-seg-item:hover span,
+.p-seg-btn:hover {
+  color: var(--ink-body);
+}
+
+#app .seg-item[aria-pressed="true"],
+#app .seg-item[aria-selected="true"],
+.p-seg-item input:checked + span,
+.p-seg-btn[aria-pressed="true"] {
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+/* --- tabs ------------------------------------------------------------------ */
+
+/* Rayon's tabs (My blocks / Libraries, Actions / Blocks), measured: 28 tall,
+   padding 2 12, radius 7, 12/400 #737373; the open tab #f5f5f5 with an inset
+   1px #ececec ring and ink text. */
+#app .stencil-tab,
+#app .cl-tab {
+  height: var(--h-control);
+  min-height: var(--h-control);
+  margin: 0;
+  padding: 2px var(--sp-3);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  cursor: pointer;
+  transition: none;
+}
+
+#app .stencil-tab:hover,
+#app .cl-tab:hover {
+  color: var(--ink);
+}
+
+#app .stencil-tab[aria-selected="true"],
+#app .cl-tab[aria-selected="true"] {
+  background: var(--fill);
+  box-shadow: inset 0 0 0 1px var(--hairline-mid);
+  color: var(--ink);
+}
+
+#app .stencil-tab:focus-visible,
+#app .cl-tab:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}

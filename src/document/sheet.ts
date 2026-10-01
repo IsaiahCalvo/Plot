@@ -87,7 +87,9 @@ export type RevisionColumn = "number" | "date" | "description" | "by";
 export type TitleBlockEdit =
   | { readonly field: TitleBlockTextField; readonly value: string }
   | { readonly field: "forRecord"; readonly value: boolean }
-  | { readonly field: "revision"; readonly row: number; readonly column: RevisionColumn; readonly value: string };
+  | { readonly field: "revision"; readonly row: number; readonly column: RevisionColumn; readonly value: string }
+  /** The whole revision list at once: add, delete or reorder from the Title block panel. */
+  | { readonly field: "revisions"; readonly value: readonly RevisionRow[] };
 
 export const REVISION_ROW_COUNT = 5;
 
@@ -162,6 +164,23 @@ export function drawingScaleLabel(sheet: Sheet): string {
   return scale && scale.length > 0 ? scale : "None";
 }
 
+/**
+ * What the title block prints for Drawing Scale. Drafting says "NTS" (not to
+ * scale) for a plan with no scale, never "None"; a Schedule Sheet has no plan,
+ * so the box stays blank (critique 3, finding 5).
+ */
+export function titleBlockScaleLabel(sheet: Sheet): string {
+  if (sheet.kind === "schedule") {
+    return "";
+  }
+  // Schneider's detail Sheets print "None": their details have no scale (typicals study).
+  if (sheet.kind === "detail") {
+    return "None";
+  }
+  const label = drawingScaleLabel(sheet);
+  return label === "None" ? "NTS" : label;
+}
+
 export function drawingSizeLabel(sheet: Sheet): string {
   return sheet.template.paper.name;
 }
@@ -190,6 +209,17 @@ export function sheetInSet(document: PlotLike, sheetId: string): { index: number
 export function formatSheetInSet(document: PlotLike, sheetId: string): string {
   const info = sheetInSet(document, sheetId);
   return info ? `${info.index} of ${info.total}` : "";
+}
+
+/**
+ * The Drawing Number as the firm's sets print it: Section letter and a two
+ * digit number, B01, B02 (spec story 27, Schneider's sets). A Sheet's id is
+ * that number; ids written before it was padded ("B1") read B01 here, so the
+ * id itself never changes and every Device still finds its Sheet.
+ */
+export function drawingNumber(sheetId: string): string {
+  const match = /^([A-Z]+)(\d)$/.exec(sheetId);
+  return match ? `${match[1]}0${match[2]}` : sheetId;
 }
 
 export function findSheet(document: PlotLike, sheetId: string): Sheet | undefined {

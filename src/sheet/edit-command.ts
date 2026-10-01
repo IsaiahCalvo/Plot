@@ -1,0 +1,181 @@
+import type { EditVerb } from "../document/edit-verbs.ts";
+import { picksOn } from "../document/edit-shared.ts";
+import { constrainSegmentTo15, type Point } from "../document/geom.ts";
+import type { PlotAction, PlotDocument, PickItem } from "../document/model.ts";
+import { pageScaleOf } from "../document/scale.ts";
+import type { Sheet } from "../document/sheet.ts";
+import { snapPoint } from "../document/snap.ts";
+import { promptHtml } from "../shell/command-bar.ts";
+import { armTool, selectItems, statusFacts } from "../shell/contracts.ts";
+import { repaintEditBar } from "./edit-bar.ts";
+import { planFor, targetPoint } from "./edit-commit.ts";
+import { bandSvg, editOverlay, ghostSvg, guideSvg, paintEditOverlay } from "./edit-preview.ts";
+import { anyLocked, editableItems } from "./edit-pick.ts";
+import { editHost, isEditTool, PICK_TOOLS, type EditTool } from "./edit-spec.ts";
+import { editSession, endEdit, promptNow, startEdit } from "./edit-state.ts";
+
+/**
+ * The edit command flow, Rayon's way (live study section 7): select then
+ * command, or command then select; a prompt with bold nouns; typed values in
+ * the argument pills; Enter or Done commits, Esc throws it away; the result is
+ * left selected and the desk goes back to Select. Space brings the command
+ * back with its last values.
+ */
+
+export type EditDesk = {
+  root: HTMLElement;
+  desk: HTMLElement;
+  viewport: HTMLElement;
+  sheet: Sheet;
+  document: PlotDocument;
+  zoom: () => number;
+  pointFromEvent: (event: PointerEvent) => Point;
+};
+
+let desk: EditDesk | null = null;
+
+export function editDesk(): EditDesk | null {
+  return desk;
+}
+
+export function scaleOf(sheet: Sheet): number | null {
+  const underlay = sheet.viewport.underlay;
+  return underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
+}
+
+export function currentItems(): PickItem[] {
+  return desk ? editableItems(desk.document, desk.sheet) : [];
+}
+
+export function say(text: string, tone?: "error"): void {
+  editHost.peek()?.say(text, tone);
+  const hint = desk?.root.querySelector(".desk-hint");
+  if (hint) hint.textContent = text;
+}
+
+export function repaint(): void {
+  if (!desk) return;
+  repaintEditBar(desk.root, currentItems().length, scaleOf(desk.sheet) !== null, promptHtml);
+  paintPreview();
+}
+
+/** Snapped like a drawn point, and Shift holds 15° from the base. */
+export function snapped(raw: Point, shift: boolean): Point {
+  const s = editSession();
+  if (!desk || !s) return raw;
+  const from = s.points[s.points.length - 1] ?? null;
+  const hit = statusFacts.get().snapOn ? snapPoint({ cursor: raw, sheet: desk.sheet, devices: desk.document.devices, from, zoom: desk.zoom(), deviceSnap: "last" }) : null;
+  if (hit) return hit.point;
+  return from && shift ? constrainSegmentTo15(from, raw, true) : raw;
+}
+
+export function paintPreview(): void {
+  const s = editSession();
+  if (!desk || !s) return;
+  const overlay = editOverlay(desk.desk, desk.sheet);
+  const zoom = desk.zoom();
+  const base = s.points[0];
+  if (s.picking || !base) {
+    paintEditOverlay(overlay, "", "", zoom);
+    return;
+  }
+  const items = currentItems();
+  const picks = picksOn(desk.sheet, desk.document.devices, items);
+  const plan = planFor({ tool: s.tool, items, picks, base, cursor: s.cursor, scale: scaleOf(desk.sheet) });
+  let marks = "";
+  if (s.cursor && s.tool === "mirror") marks = guideSvg(base, s.cursor, zoom);
+  else if (s.cursor && s.tool !== "polar") {
+    const typed = s.tool === "move" || s.tool === "copy" || s.tool === "array" ? targetPoint(base, s.cursor, scaleOf(desk.sheet)) : null;
+    marks = bandSvg(base, typed ?? s.cursor, zoom, scaleOf(desk.sheet));
+  }
+  paintEditOverlay(overlay, plan ? ghostSvg(picks, plan.placements) : "", marks, zoom);
+}
+
+/** Sends one action; a once command then hands the desk back to Select with the result picked. */
+export function send(action: PlotAction, word: string, once: boolean): boolean {
+  const host = editHost.peek();
+  if (!host) return false;
+  const before = new Set(desk?.sheet.shapes.map((shape) => shape.id) ?? []);
+  const ok = host.run(action, word);
+  if (ok && (action.type === "offsetLine" || action.type === "filletLines" || action.type === "chamferLines") && desk) {
+    // The model leaves these picks alone; Rayon leaves the result picked.
+    const kept = action.type === "offsetLine" ? [] : [action.firstId, action.secondId];
+    const made = desk.sheet.shapes.filter((shape) => !before.has(shape.id) || kept.includes(shape.id));
+    if (made.length > 0) setPicks(made.map((shape) => ({ kind: "shape" as const, id: shape.id })));
+  }
+  if (ok && once) {
+    endEdit();
+    armTool.peek()?.("select");
+    return ok;
+  }
+  // A click tool stays armed for the next one; a refused step starts over, with the reason still showing.
+  const s = editSession();
+  if (s) {
+    s.points = [];
+    s.shapes = [];
+    s.cursor = null;
+  }
+  repaint();
+  return ok;
+}
+
+export function sendVerb(edit: EditVerb, word: string, once = true): boolean {
+  if (!desk) return false;
+  return send({ type: "editVerb", sheetId: desk.sheet.id, edit }, word, once);
+}
+
+/** Enter on a pick: the command moves on to its first point, or runs when it needs none. */
+export function finishPicking(): void {
+  const s = editSession();
+  if (!s || !s.picking) return;
+  const items = currentItems();
+  if (items.length === 0) {
+    say("Pick at least one Shape or Device first");
+    return;
+  }
+  s.picking = false;
+  if (s.tool === "join") {
+    sendVerb({ verb: "join", items }, "Joined");
+    return;
+  }
+  if (s.tool === "explode") {
+    sendVerb({ verb: "explode", items }, "Exploded");
+    return;
+  }
+  repaint();
+}
+
+/**
+ * Called on every paint of the desk. A new tool starts a fresh command:
+ * with a selection it skips the pick step, as Rayon does.
+ */
+export function syncEditCommand(next: EditDesk, tool: string): void {
+  desk = next;
+  const current = editSession();
+  if (!isEditTool(tool)) {
+    if (current) endEdit();
+    return;
+  }
+  if (!current || current.tool !== tool || current.sheetId !== next.sheet.id) {
+    const needsPick = (PICK_TOOLS as readonly string[]).includes(tool);
+    const preselected = currentItems().length > 0;
+    startEdit(tool as EditTool, next.sheet.id, needsPick && !preselected);
+    if (preselected && anyLocked(next.document, next.sheet, currentItems())) {
+      queueMicrotask(() => say("Part of the pick is on a locked Layer. Unlock it first.", "error"));
+    }
+    if (needsPick && preselected && (tool === "join" || tool === "explode")) {
+      const s = editSession()!;
+      s.picking = true;
+      queueMicrotask(finishPicking);
+    }
+  }
+  repaint();
+}
+
+export function setPicks(items: readonly PickItem[]): void {
+  selectItems.peek()?.(items);
+}
+
+export function promptWord(): string {
+  return promptNow(currentItems().length);
+}

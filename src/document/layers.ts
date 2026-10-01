@@ -1,6 +1,8 @@
 export type Layer = {
   readonly id: string;
   readonly name: string;
+  /** Rayon's layer color pill. Missing means the built-in color for the id. */
+  readonly color?: string;
 };
 
 export type SheetLayerState = {
@@ -22,6 +24,11 @@ export const LAYER_NOTES = "layer-notes";
 export const LAYER_MARKERS = "layer-markers";
 export const LAYER_UNDERLAY = "layer-underlay";
 export const LAYER_SHAPES = "layer-shapes";
+export const LAYER_DIMENSIONS = "layer-dimensions";
+// Rayon's Elements. walls.ts and zones.ts carry the same ids.
+export const LAYER_WALLS = "layer-walls";
+export const LAYER_OPENINGS = "layer-openings";
+export const LAYER_ZONES = "layer-zones";
 
 const CATEGORY_LAYER: { readonly [categoryId: string]: string } = {
   cameras: LAYER_CAMERAS,
@@ -50,7 +57,57 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_MARKERS, name: "Markers" },
     { id: LAYER_UNDERLAY, name: "Underlay" },
     { id: LAYER_SHAPES, name: "Shapes" },
+    { id: LAYER_DIMENSIONS, name: "Dimensions" },
+    { id: LAYER_WALLS, name: "Walls" },
+    { id: LAYER_OPENINGS, name: "Openings" },
+    { id: LAYER_ZONES, name: "Zones" },
   ];
+}
+
+/**
+ * Each Layer's color pill, as Rayon's layer rows carry one. Plot's Layers are
+ * a fixed set, so the color follows the id and needs nothing in the job file.
+ */
+const LAYER_COLORS: { readonly [layerId: string]: string } = {
+  [LAYER_CAMERAS]: "#2f6fde",
+  [LAYER_DOORS]: "#b7791f",
+  [LAYER_MOTIONS]: "#c2410c",
+  [LAYER_BUTTONS]: "#be185d",
+  [LAYER_ACP]: "#6d28d9",
+  [LAYER_INTERCOMS]: "#0e7490",
+  [LAYER_SWITCHES]: "#15803d",
+  [LAYER_WAPS]: "#0891b2",
+  [LAYER_FURNITURE]: "#8b6f47",
+  [LAYER_NOTES]: "#4b5563",
+  [LAYER_MARKERS]: "#dc2626",
+  [LAYER_UNDERLAY]: "#7b8290",
+  [LAYER_SHAPES]: "#131313",
+  [LAYER_DIMENSIONS]: "#7c3aed",
+  [LAYER_WALLS]: "#3f3f46",
+  [LAYER_OPENINGS]: "#0f766e",
+  [LAYER_ZONES]: "#a16207",
+};
+
+export function layerColor(layerId: string, layers?: readonly Layer[]): string {
+  const own = layers?.find((layer) => layer.id === layerId)?.color;
+  return own ?? LAYER_COLORS[layerId] ?? "#999999";
+}
+
+/** The swatches a Layer's color pill offers: the built-in pills, in order. */
+export const LAYER_SWATCHES: readonly string[] = [
+  "#2f6fde", "#0891b2", "#15803d", "#a16207", "#b7791f", "#c2410c",
+  "#dc2626", "#be185d", "#6d28d9", "#7c3aed", "#4b5563", "#131313",
+];
+
+export function isLayerColor(value: unknown): value is string {
+  return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+}
+
+const BUILTIN_IDS = new Set(defaultLayers().map((layer) => layer.id));
+
+/** Plot drops new Devices, Shapes, Notes and Underlays on these, so they stay. */
+export function isBuiltinLayer(layerId: string): boolean {
+  return BUILTIN_IDS.has(layerId);
 }
 
 export function layerIdForCategory(categoryId: string | null | undefined): string {
@@ -128,7 +185,9 @@ export function parseLayers(value: unknown): Layer[] {
     if (!isRecord(item) || typeof item.id !== "string" || typeof item.name !== "string" || item.name.trim().length === 0) {
       throw new Error("PLT Layer is invalid");
     }
-    return { id: item.id, name: item.name.trim() };
+    return isLayerColor(item.color)
+      ? { id: item.id, name: item.name.trim(), color: item.color.toLowerCase() }
+      : { id: item.id, name: item.name.trim() };
   });
   if (layers.length === 0) {
     return defaultLayers();

@@ -1,0 +1,110 @@
+/**
+ * What an Excel import did, row by row. Survey's sync rules, not a gate: every
+ * row that matches a Device is applied, a new tag whose Block Plot can tell
+ * becomes an Unplaced Device, and only the rows Plot cannot place are held
+ * back for Isaiah to review. One bad row never throws the whole file away
+ * (workflow audit 4).
+ */
+
+export type SkipReason =
+  /** A tag with no Device and no Block Plot can tell from its prefix or Type. */
+  | "unknown-block"
+  /** A tag that belongs to a Device of another kind (a door on the Camera Schedule). */
+  | "wrong-kind"
+  /** The same tag twice in one file. The first row was used. */
+  | "duplicate";
+
+export type SkippedRow = {
+  readonly tag: string;
+  readonly reason: SkipReason;
+  /** Plain words for the review list. */
+  readonly why: string;
+};
+
+export type ImportReport = {
+  /** Tags of existing Devices whose cells changed. */
+  readonly updated: readonly string[];
+  /** New Unplaced Devices, with the Block each became. */
+  readonly added: readonly { readonly tag: string; readonly block: string }[];
+  readonly skipped: readonly SkippedRow[];
+};
+
+export function emptyImportReport(): ImportReport {
+  return { updated: [], added: [], skipped: [] };
+}
+
+/** Tag → Block id picked in the review step for a row Plot could not place. */
+export type BlockChoices = Readonly<Record<string, string>>;
+
+/**
+ * The three-way rule on one cell: the value at the last export (`base`), the
+ * value in Plot now (`mine`) and the value in the file (`excel`). One side
+ * moved it: that side wins. Both moved it to different values: ask.
+ */
+export function decideField(base: string, mine: string, excel: string): "same" | "mine" | "excel" | "clash" {
+  if (mine === excel) {
+    return "same";
+  }
+  if (mine === base && excel !== base) {
+    return "excel";
+  }
+  if (excel === base && mine !== base) {
+    return "mine";
+  }
+  return "clash";
+}
+
+/** "Updated 9 Devices, added 1 Unplaced, 1 to review." */
+export function importSummary(report: ImportReport): string {
+  const parts: string[] = [];
+  const updated = report.updated.length;
+  parts.push(updated === 0 ? "No Device changed" : `Updated ${updated} Device${updated === 1 ? "" : "s"}`);
+  if (report.added.length > 0) {
+    parts.push(`added ${report.added.length} Unplaced`);
+  }
+  if (report.skipped.length > 0) {
+    parts.push(`${report.skipped.length} to review`);
+  }
+  return parts.join(", ");
+}
+
+/** Keep the first row for each tag; the rest are listed, not thrown. */
+/**
+ * Read a tag the way Excel does: "c-1-08" is C-1-08 when the job has that
+ * Device and no Device spelled exactly "c-1-08" (round 7 review: a lower-case
+ * tag was refused as a new row that "needs a Type"). Rows keep every other cell.
+ */
+export function matchTagCase<Row extends { readonly tag: string }>(rows: readonly Row[], names: readonly string[]): Row[] {
+  const exact = new Set(names);
+  const folded = new Map<string, string>();
+  for (const name of names) {
+    const key = name.toUpperCase();
+    // Two Devices that differ only by case: leave the row as typed.
+    folded.set(key, folded.has(key) ? "" : name);
+  }
+  return rows.map((row) => {
+    const tag = row.tag.trim();
+    if (!tag || exact.has(tag)) return row;
+    const name = folded.get(tag.toUpperCase());
+    return name ? { ...row, tag: name } : row;
+  });
+}
+
+export function firstRowPerTag<Row extends { readonly tag: string }>(rows: readonly Row[]): { rows: Row[]; skipped: SkippedRow[] } {
+  const seen = new Set<string>();
+  const kept: Row[] = [];
+  const skipped: SkippedRow[] = [];
+  for (const row of rows) {
+    const tag = row.tag.trim();
+    if (tag.length === 0) {
+      continue;
+    }
+    if (seen.has(tag)) {
+      skipped.push({ tag, reason: "duplicate", why: "This tag is in the file twice. The first row was used." });
+      continue;
+    }
+    seen.add(tag);
+    kept.push({ ...row, tag });
+  }
+  return { rows: kept, skipped };
+}
