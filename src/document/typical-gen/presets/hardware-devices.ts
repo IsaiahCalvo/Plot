@@ -22,7 +22,7 @@ export function doorContact(id = "DC", leaf?: "active" | "inactive"): PartSpec {
  */
 export function rexMotion(id = "REX"): PartSpec {
   const relay = (n: 1 | 2) => [
-    { name: `Relay ${n} NC`, text: "Normal Closed (NC)" },
+    { name: `Relay ${n} NC`, text: "Normal Closed (NC)", blockStart: n === 1 },
     { name: `Relay ${n} C`, text: "COMMON (C)" },
     { name: `Relay ${n} NO`, text: "Normal Open (NO)" },
   ];
@@ -37,6 +37,7 @@ export function rexMotion(id = "REX"): PartSpec {
     slot: "overDoor",
     face: "exit",
     showAllTerminals: true,
+    terminalBlocks: true,
     terminals: [
       { name: "Power -", text: "12-30VAC/VDC (-)" },
       { name: "Power +", text: "12-30VAC/VDC (+)" },

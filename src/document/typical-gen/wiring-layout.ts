@@ -42,9 +42,10 @@ export interface WiringPlan {
 const WORDS = { font: "arial" } as const;
 
 /** Terminal box depth needed for sideways terminal names (SE-011 sets them in Arial). */
-export function terminalTextDepth(terminals: Terminal[]): number {
+export function terminalTextDepth(terminals: Terminal[], blocks = false): number {
   const names = terminals.filter((t) => !t.lead).map((t) => terminalLabel(t.text ?? t.name, t.pin));
-  return names.length ? Math.max(...names.map((s) => textWidth(s, TEXT.body, WORDS))) + SE.termTextTop : 0;
+  const font = blocks ? ({ font: "calibri" } as const) : WORDS;
+  return names.length ? Math.max(...names.map((s) => textWidth(s, TEXT.body, font))) + (blocks ? SE.blockTextTop : SE.termTextTop) : 0;
 }
 
 export function terminalLabel(name: string, pin?: string): string {
@@ -96,6 +97,8 @@ export function pinOffsets(part: PartSpec, terminals: Terminal[] = part.terminal
       x += coil(t.name) && coil(prev) ? 2 * pitch : split ? 2 * pitch : pitch;
       // Contacts sharing a common terminal are one group for spacing.
       if (split && part.internals![group(t.name)]!.terminals.some((n) => part.internals![group(prev)]!.terminals.includes(n))) x -= pitch;
+      // A new printed terminal block starts two pitches on (SE-011 SEC-L07).
+      if (t.blockStart && !split) x += pitch;
     }
     out.push(x);
   });

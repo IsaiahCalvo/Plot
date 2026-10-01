@@ -78,6 +78,8 @@ export interface Terminal {
   pin?: string;
   /** Pigtail colour when the device has flying leads instead of screws. */
   lead?: string;
+  /** First terminal of a new terminal block on the product: a pitch of space before it (Bosch DS160: power/inputs, then relays). */
+  blockStart?: boolean;
 }
 
 export interface PartSpec {
@@ -86,6 +88,12 @@ export interface PartSpec {
   kind: PartKind;
   /** Words for the key and the wiring box, e.g. "Card Reader". */
   label: string;
+  /**
+   * Screw terminals drawn inside printed terminal blocks, as SE-011 SEC-L07
+   * draws the Bosch DS160: each block a 6.75 pt strip under the box top,
+   * terminals in it, words below it in Calibri.
+   */
+  terminalBlocks?: boolean;
   /**
    * The wiring-box name as set lines, when the drawing breaks it on purpose
    * (SE-011: "Electric Lock w/" / "Built-in REX Switch"). Without it the name
