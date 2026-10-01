@@ -1,16 +1,19 @@
 import type { PathSeg, Prim } from "../geometry.ts";
 import { SCHNEIDER_SYMBOLS } from "./schneider-symbols.ts";
 import { AXIS_SYMBOLS } from "./axis-symbols.ts";
+import { BOGEN_SYMBOLS } from "./bogen-symbols.ts";
 import type { SymbolAsset } from "./types.ts";
 
 /**
  * Symbols as data: Schneider's line work lifted from the SE-011 vector PDF
  * (scripts/typical-gen/extract-symbols.py) and Axis's camera and mount art
- * lifted from Axis's vector dimension drawings (extract-axis.py). The
+ * lifted from Axis's vector dimension drawings (extract-axis.py), and Bogen's
+ * speaker, transformer and attenuator art from its connectivity drawings
+ * (extract-bogen.py). The
  * generator places them instead of drawing its own guesses.
  */
 
-const ALL: Record<string, SymbolAsset> = { ...SCHNEIDER_SYMBOLS, ...AXIS_SYMBOLS };
+const ALL: Record<string, SymbolAsset> = { ...SCHNEIDER_SYMBOLS, ...AXIS_SYMBOLS, ...BOGEN_SYMBOLS };
 
 export interface Placement {
   /** Mirror left-right about the origin. */

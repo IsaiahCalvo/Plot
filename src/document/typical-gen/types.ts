@@ -30,7 +30,9 @@ export type Slot =
   | "latchJamb" // in the latch jamb of the frame (electric strikes)
   | "overDoor" // on the wall above the frame head (REX motion sensors)
   | "aboveCeiling" // junction boxes, outlets over the ceiling
-  | "ceiling"; // in the ceiling plane (dome cameras)
+  | "ceiling" // in the ceiling plane (dome cameras, ceiling speakers)
+  | "wall" // on a plain wall (AV: wall speakers, horns, strobes, call switches)
+  | "backboard"; // head-end equipment on the plywood backboard or in a rack
 
 /** Which face of the door the part shows on. */
 export type Face = "entry" | "exit" | "both";
@@ -47,6 +49,15 @@ export type PartKind =
   | "telecomOutlet"
   | "camera"
   | "intercom"
+  | "speaker"
+  | "horn"
+  | "strobe"
+  | "siren"
+  | "attenuator"
+  | "callSwitch"
+  | "amplifier"
+  | "pagingInterface"
+  | "powerSupply"
   | "other";
 
 /**
@@ -95,7 +106,8 @@ export interface PartSpec {
   /** Higher keeps its spot in a collision; the lower one moves. Default 0. */
   priority?: number;
   /** Parts that pass wires through (hinges) or hold jacks (outlets). */
-  role?: "device" | "passThrough" | "enclosure" | "inEnclosure";
+  /** remote: shown only in the wiring (the next speakers on a line); takes no room on the views. */
+  role?: "device" | "passThrough" | "enclosure" | "inEnclosure" | "remote";
   terminals: Terminal[];
   /** Inside the device box: switch or coil pictures, grouped by terminals. */
   internals?: Internal[];
@@ -112,6 +124,16 @@ export interface PartSpec {
    * only the terminals the typical uses (plus pigtails, which exist either way).
    */
   showAllTerminals?: boolean;
+  /**
+   * A code band the part's centre must stay in, beside ADA: NFPA 72 puts a
+   * wall strobe's lens 80–96 in AFF. Heights never leave it; an override
+   * outside it is a conflict.
+   */
+  codeBand?: { minIn: number; maxIn: number; rule: string };
+  /** On a 25 V or 70 V speaker line: the tap the installer sets, in watts. */
+  tapWatts?: number;
+  /** AV views: which mounting hardware picture this part is (back can, tile bridge, box...). */
+  art?: "backCan" | "tileBridge" | "rails" | "backBox" | "weatherBox" | "backboard";
 }
 
 /** A small picture inside a device box, drawn under the named terminals. */
@@ -224,7 +246,51 @@ export interface CeilingView {
   caption: string;
 }
 
-export type Context = DoorContext | CeilingContext;
+/**
+ * AV and paging views, side by side (Plot's S family): ceiling sections for
+ * ceiling speakers (lay-in tile, hard lid), wall elevations from floor to
+ * ceiling for wall devices (heights dimensioned), and the head-end backboard.
+ * Inches.
+ */
+export interface AvContext {
+  kind: "av";
+  /** Finished ceiling, inches above finished floor. */
+  ceilingIn: number;
+  /** Finished ceiling to the underside of the slab. */
+  plenumIn: number;
+  views: AvView[];
+  /** Callout on the field cable in the views, e.g. ["16/2 Speaker Cable", "thru J-hooks"]. */
+  cableCallout?: string[];
+}
+
+export interface AvView {
+  /** tile: lay-in ceiling with tile bridge; hardLid: drywall with back can on rails; wall / outdoor: wall elevation; backboard: head-end. */
+  mount: "tile" | "hardLid" | "wall" | "outdoor" | "backboard";
+  caption: string;
+  /** Parts drawn in this view, by id. Omitted: every part whose slot suits the view. */
+  parts?: string[];
+  /** Width of wall shown, inches (wall, outdoor and backboard views). */
+  widthIn?: number;
+}
+
+export type Context = DoorContext | CeilingContext | AvContext;
+
+/**
+ * A line drawn the way paging lines are wired: a trunk cable with a parallel
+ * drop to each device (Bogen's own parallel drawing), never a chain through
+ * the devices. Used for 25 V / 70 V speaker lines, CAN buses and head-end
+ * links instead of the Schneider fan-out.
+ */
+export interface AvLine {
+  /** The cable (in `cables`) whose code, label, home words and conductor colors the line uses. */
+  cable: string;
+  /** Where the line starts. Omitted: a home run from the top. Else a device's terminals, one per conductor. */
+  from?: { part: string; lands: (string | null)[] };
+  /** Devices fed in parallel, left to right; one terminal per conductor (null = not landed there). */
+  drops: { part: string; lands: (string | null)[] }[];
+  /** Words at the far end of the trunk, e.g. "To Next Speaker". */
+  end?: string;
+}
 
 export interface TypicalSpec {
   /** Family letter plus number, e.g. "A1". */
@@ -245,4 +311,6 @@ export interface TypicalSpec {
   font?: "calibri" | "arial";
   /** Minimum gap between parts on the elevation. Inches. Default 2. */
   clearanceIn?: number;
+  /** AV lines: when set, the wiring diagram draws these trunks and drops instead of the junction-box fan-out. */
+  avLines?: AvLine[];
 }

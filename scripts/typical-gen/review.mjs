@@ -3,6 +3,10 @@
 // up on one anchor both drawings share. Writes docs/ui/build-v3/typical-gen/review/.
 //
 //   SCHNEIDER_PDF=".../SE-011 ... 99 pages.pdf" node --experimental-strip-types scripts/typical-gen/review.mjs
+//
+// AV typicals (family S) have no SE-011 page; their references are Bogen's
+// connectivity drawings (BOGEN_DIR) and Elyon's Rock Center AV set (RCH_AV_PDF),
+// listed in review-av-regions.mjs. Both are needed for the AV regions.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
@@ -14,11 +18,16 @@ mkdirSync(out, { recursive: true });
 const gen = await import(pathToFileURL(join(root, "src/document/typical-gen/index.ts")).href);
 const { anchorOf } = await import(pathToFileURL(join(root, "scripts/typical-gen/regions.mjs")).href);
 const { REVIEW } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-regions.mjs")).href);
+const { AV_REVIEW } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-av-regions.mjs")).href);
+const { AV_TYPICALS } = await import(pathToFileURL(join(root, "src/document/typical-gen/presets/av-index.ts")).href);
 const { chromium } = await import("playwright");
 
 const DPI = 200;
 const pdf = process.env.SCHNEIDER_PDF;
 if (!pdf) throw new Error("Set SCHNEIDER_PDF to SE-011");
+const bogenDir = process.env.BOGEN_DIR;
+const rchPdf = process.env.RCH_AV_PDF;
+if (!bogenDir || !rchPdf) throw new Error("Set BOGEN_DIR (Bogen connectivity drawings) and RCH_AV_PDF (RCH AV shop drawings)");
 
 const jobs = {
   a1: gen.DOOR_A1,
@@ -63,6 +72,30 @@ try {
     crops.push({ page: r.page, rect: r.rect, dpi: DPI, png: join(out, `${r.name}-schneider.png`) });
     manifest.push({ region: r.name, title: r.title, typical: r.job, schneider: `${r.name}-schneider.png`, plotSvg: `${r.name}-plot.svg`, plotPng: `${r.name}-plot.png`, changed: r.changed, justified: r.justified ?? [] });
   }
+  // AV regions: Plot's views (down to the key list) or wiring alone, beside the drawing it was built from.
+  for (const r of AV_REVIEW) {
+    const spec = AV_TYPICALS.find((t) => t.code === r.job);
+    const t = gen.generateTypical(spec);
+    let d;
+    if (r.plot === "wiring") d = { width: t.wiring.width, height: t.wiring.height, prims: t.wiring.prims, face: t.drawing.face };
+    else {
+      const [, keyTop] = anchorOf(t.drawing.prims, { tag: "keyList", at: "topLeft" });
+      d = { ...t.drawing, height: keyTop - 0.1 };
+    }
+    let svg = gen.drawingToSvg(d, DPI, 0.1, { css });
+    if (r.device) {
+      const box = d.prims.find((p) => p.tag === `device:${r.device}`);
+      svg = windowSvg(svg, box.x - 0.35, box.y - 0.9, box.w + 0.7, box.h + 1.25);
+    }
+    writeFileSync(join(out, `${r.name}-plot.svg`), svg);
+    await page.setContent(`<html><body style="margin:0;background:#fff">${svg}</body></html>`);
+    await page.evaluate(() => document.fonts.ready);
+    await (await page.$("svg")).screenshot({ path: join(out, `${r.name}-plot.png`) });
+    const refPdf = r.ref.src === "bogen" ? join(bogenDir, r.ref.file) : rchPdf;
+    crops.push({ pdf: refPdf, page: r.ref.page, rect: r.ref.rect, dpi: DPI, png: join(out, `${r.name}-reference.png`) });
+    const reference = r.ref.src === "bogen" ? `Bogen, ${r.ref.file}` : `Elyon for Schneider, RCH AV System Shop Drawings Rev0, page ${r.ref.page}`;
+    manifest.push({ region: r.name, title: r.title, typical: r.job, reference, referencePng: `${r.name}-reference.png`, plotSvg: `${r.name}-plot.svg`, plotPng: `${r.name}-plot.png`, changed: r.changed, justified: r.justified ?? [] });
+  }
 } finally {
   await browser.close();
 }
@@ -70,5 +103,5 @@ const plan = join(out, ".crops.json");
 writeFileSync(plan, JSON.stringify(crops));
 const py = spawnSync("python3", [join(root, "scripts/typical-gen/review-crops.py"), pdf, plan], { stdio: "inherit" });
 if (py.status !== 0) throw new Error("review-crops.py failed");
-writeFileSync(join(out, "manifest.json"), JSON.stringify({ round: "2026-10-01", dpi: DPI, source: "SE-011 Rev2 (Rock Center), pages 81 and 95", regions: manifest }, null, 2) + "\n");
+writeFileSync(join(out, "manifest.json"), JSON.stringify({ round: "2026-10-01", dpi: DPI, source: "SE-011 Rev2 (Rock Center), pages 81 and 95; AV (S family): Bogen connectivity drawings and RCH AV shop drawings", regions: manifest }, null, 2) + "\n");
 console.log(`wrote ${manifest.length} regions to ${out}`);

@@ -12,8 +12,10 @@ import pymupdf
 
 
 def main() -> None:
-    doc = pymupdf.open(sys.argv[1])
+    docs = {}
     for c in json.load(open(sys.argv[2])):
+        path = c.get("pdf", sys.argv[1])  # AV regions name their own reference PDF (Bogen, RCH)
+        doc = docs.setdefault(path, pymupdf.open(path))
         pix = doc[c["page"] - 1].get_pixmap(dpi=c["dpi"], clip=pymupdf.Rect(*c["rect"]), alpha=False)
         pix.save(c["png"])
     os.remove(sys.argv[2])

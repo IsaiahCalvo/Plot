@@ -15,3 +15,18 @@ export { drawingToSvg } from "./svg.ts";
 export { CARD_READER, CARD_READER_OSDP, CARD_READER_WIEGAND, DOOR_A1, L1_WIEGAND, withDoorSize, withWiegandReader } from "./presets/door-a1.ts";
 export { DOOR_STRIKE } from "./presets/door-strike.ts";
 export { CAMERA_N1 } from "./presets/camera-n1.ts";
+export { avViews, viewParts } from "./av-view.ts";
+export { avWiringDiagram } from "./av-wiring.ts";
+export {
+  AV_TYPICALS,
+  ATTENUATOR_S9,
+  CALL_SWITCH_S8,
+  HEAD_END_S10,
+  HORN_S3,
+  IP_SPEAKER_S7,
+  SIREN_S4,
+  SPEAKER_S1,
+  SPEAKER_S2,
+  SPEAKER_STROBE_S6,
+  STROBE_S5,
+} from "./presets/av-index.ts";
