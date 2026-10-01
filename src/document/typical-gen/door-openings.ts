@@ -83,23 +83,29 @@ function lite(x0: number, x1: number, top: number, line: Pen): Prim[] {
   ];
 }
 
-/**
- * Cage door mesh inside a 1-1/2 in leaf frame. With the context's mesh, SE-011
- * SEC-L03 B4's heavy grid (6 x 11 cells, 1 pt lines); else sixteen rows of square cells.
- */
+/** SE-011 SEC-L03 B4's mesh: a pattern of bars filling the opening, cut at its edges, no leaf outline (page 83). */
+function patternMesh(v: DoorView, grid: { pitch: number; bar: number; dx: number }): Prim[] {
+  const x0 = px(v, v.openL);
+  const x1 = px(v, v.openR);
+  const y0 = py(v, v.ctx.heightIn);
+  const y1 = v.floorY;
+  const bar = (x: number, y: number, w: number, h: number): Prim => ({ t: "rect", x, y, w, h, sw: 0, fill: "#000", tag: "mesh" });
+  const out: Prim[] = [];
+  for (let x = x0 - pt(grid.dx); x < x1; x += pt(grid.pitch)) {
+    const a = Math.max(x, x0);
+    const b = Math.min(x + pt(grid.bar), x1);
+    if (b > a) out.push(bar(a, y0, b - a, y1 - y0));
+  }
+  for (let y = y0; y < y1; y += pt(grid.pitch)) out.push(bar(x0, y, x1 - x0, Math.min(pt(grid.bar), y1 - y)));
+  return out;
+}
+
+/** Cage door mesh: SE-011 B4's pattern when the context has one, else sixteen rows of square cells inside a 1-1/2 in leaf frame. */
 function mesh(v: DoorView, line: Pen): Prim[] {
+  if (v.ctx.mesh) return patternMesh(v, v.ctx.mesh);
   const top = v.ctx.heightIn;
   const f = 1.5;
-  const grid = v.ctx.mesh;
-  const heavy = (p: Prim): Prim => (grid && p.t === "line" ? { ...p, w: WEIGHT.cable } : p);
   const out: Prim[] = [line(v.openL + f, f, v.openR - f, f), line(v.openL + f, top - f, v.openR - f, top - f), line(v.openL + f, f, v.openL + f, top - f), line(v.openR - f, f, v.openR - f, top - f)];
-  if (grid) {
-    const cw = (v.openR - v.openL - 2 * f) / grid.cols;
-    const ch = (top - 2 * f) / grid.rows;
-    for (let i = 1; i < grid.cols; i++) out.push(line(v.openL + f + i * cw, f, v.openL + f + i * cw, top - f));
-    for (let j = 1; j < grid.rows; j++) out.push(line(v.openL + f, f + j * ch, v.openR - f, f + j * ch));
-    return out.map(heavy);
-  }
   const step = (top - 2 * f) / 16;
   for (let x = v.openL + f + step; x < v.openR - f - step / 4; x += step) out.push(line(x, f, x, top - f));
   for (let k = 1; k < 16; k++) out.push(line(v.openL + f, f + k * step, v.openR - f, f + k * step));

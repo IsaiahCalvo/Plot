@@ -22,11 +22,12 @@ export const DOOR_STRIKE_MOTION: TypicalSpec = {
     trim: { entry: "pull", exit: "bar" },
     callout: { one: { below: 11.3, dx: 4.84 } },
     homeRunFrom: "side",
+    homeRunLength: 39.37,
     captionDrop: 13.3,
   },
   parts: [
     { ...DOOR_CONTACT, keyText: "Door Contact", mount: { heightIn: -0.75, ref: "frameTop" }, elevation: { fromCenterIn: -9, lane: 4.5 } },
-    { ...CARD_READER_SE011, elevation: { fromCenterIn: 33, lane: 4.5 } },
+    { ...CARD_READER_SE011, elevation: { fromCenterIn: 33, lane: 4.5, dim: { dx: 16.88, floor: [-5, 13.25] } } },
     {
       id: "ES",
       kind: "strike",
@@ -78,7 +79,7 @@ export const DOOR_STRIKE_MOTION: TypicalSpec = {
     DOOR_A1.cables[1]!,
   ],
   deviceOrder: ["CR", "REX", "ES", "DC"],
-  layout: { deviceGaps: [9.65, 6.19, 16.24], jbPad: [-7.47, 0], jbLeft: 35, legendLeft: 18.4, keysAt: [213.2, 63.5], notesAt: [28.4, 166.5], notesWidth: 330, notesHeadingFont: "arial" },
+  layout: { deviceGaps: [9.65, 6.19, 16.24], jbPad: [-7.47, 0], jbLeft: 35, legendLeft: 18.4, legendAbove: 0.91, jbLabelGap: 5.65, keysAt: [213.2, 63.5], notesAt: [28.4, 166.5], notesWidth: 330, notesHeadingFont: "arial" },
   labelLegend: DOOR_A1.labelLegend,
   notes: DOOR_A1.notes,
 };

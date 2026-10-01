@@ -43,7 +43,7 @@ export function drawDevice(slot: DeviceSlot, top: number): Prim[] {
         // The same open circle as a pigtail's, just under the box top (in a
         // printed block, in the middle of its strip); the wire runs on to it.
         const blocks = !!part.terminalBlocks;
-        const cy = top + (blocks ? SE.blockPinY : SE.pitch / 2);
+        const cy = top + (blocks ? SE.blockPinY : part.pinY !== undefined ? pt(part.pinY) : SE.pitch / 2);
         out.push({ t: "line", x1: x, y1: top, x2: x, y2: cy - TERMINAL_R, w: WEIGHT.wire, tag: "pinStub" });
         out.push(...openTerminal(x, cy));
         out.push({
@@ -68,7 +68,7 @@ export function drawDevice(slot: DeviceSlot, top: number): Prim[] {
   );
   if (part.dipSwitch) out.push(...dipSwitch(box.x, top + h, part.dipSwitch));
   for (const inner of part.internals ?? []) if (inner.kind === "pushButtonZ") out.push(...pushButtonZ(slot, inner.terminals, top));
-  const compact = !!part.internals?.some((i) => i.kind === "coil");
+  const compact = !!part.compactContacts || !!part.internals?.some((i) => i.kind === "coil");
   for (const inner of part.internals ?? []) out.push(...drawInternal(slot, inner.kind, inner.terminals, inner.caption, top, compact));
   if (part.boxNote) {
     // SE-011: the note sits just outside the box, on its left, reading upward.

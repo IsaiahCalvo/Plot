@@ -65,6 +65,18 @@ export const SE = {
   breakout: pt(85.5),
   fan: pt(4.5),
   colorBelow: pt(18.1),
+  /**
+   * Colour words at a breakout are centred 13.6 pt under the fan's end: in the
+   * box (18.1 - 4.5), at a resistor assembly's breakout (Galaxy SEC-L03/L05)
+   * and at the door position cable's (L3) fan to its device (SE-011 pages 81,
+   * 83, 87). Other device fans centre theirs 15.8 pt down (`fanColor`).
+   */
+  breakWords: pt(13.6),
+  /**
+   * Galaxy B3 (page 127): a hinge cable that breaks out at the foot of the box,
+   * 20.25 pt over the strip's pin dots, centres its words 8.5 pt under the fan.
+   */
+  breakWordsTight: pt(8.5),
   /** Unused conductors stop 40.5 pt under the breakout. */
   spare: pt(40.5),
   /** Box height 180 pt; left/right 11.25 pt beyond the outermost device or strip. */

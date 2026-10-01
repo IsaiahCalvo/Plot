@@ -41,27 +41,39 @@ export const TURNSTILE: TypicalSpec = {
         { color: "Black", to: lands("TS", "Ground") },
       ],
     },
-    // Madison lands five conductors: one Black on Ground (the return the inputs share), Red on Enter, Exit
-    // and FACP, Black on General Alarm. The other conductor of each cable stops in the box.
+    // Madison brings the second conductor of OUT-VALID, FACP and TS-PED1-IN-Alarm to one point with
+    // IN-VALID's Black, which lands on Ground: every input has its return. Plot splices them in the box.
     {
       id: "L4X", code: "L4", label: "TS-PEDX-OUT-VALID", home: "To Access Control Panel",
       conductors: [
         { color: "Red", to: lands("TS", "Exit") },
-        { color: "Black", to: [], spare: true },
+        { color: "Black", to: [] },
       ],
     },
     {
       id: "FA", code: "2C#18AWG", label: "FACP", home: "To TS FA Interface Panel", tickSide: "right", topTickSide: "right",
       conductors: [
         { color: "Red", to: lands("TS", "FACP") },
-        { color: "Black", to: [], spare: true },
+        { color: "Black", to: [] },
       ],
     },
     {
       id: "D1", code: "D1", label: "TS-PED1-IN-Alarm", home: "To ACP I/O Module", tickSide: "right", topTickSide: "right",
       conductors: [
-        { color: "Red", to: [], spare: true },
+        { color: "Red", to: [] },
         { color: "Black", to: lands("TS", "General Alarm") },
+      ],
+    },
+  ],
+  // The returns: OUT-VALID Black, FACP Black and D1 Red spliced onto IN-VALID's Black, which lands on Ground.
+  boxSplices: [
+    {
+      y: 121.22,
+      ends: [
+        { cable: "L4", color: "Black" },
+        { cable: "L4X", color: "Black", part: "stop" },
+        { cable: "FA", color: "Black", part: "stop" },
+        { cable: "D1", color: "Red", part: "stop" },
       ],
     },
   ],

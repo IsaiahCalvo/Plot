@@ -110,7 +110,8 @@ function drawViewParts(spec: TypicalSpec, v: DoorView, aff: Record<string, numbe
     const y = py(v, aff[p.id]!);
     out.push({ t: "poly", pts: [[sx, sy], [sx, y], [x + (sx > x ? BUBBLE_R : -BUBBLE_R), y]], w: WEIGHT.box, tag: "conduit" });
     if (p.elevation?.callout) {
-      const ty = (sy + y) / 2;
+      // Galaxy D2: the tap sits 1.9 pt above the turn into the contact.
+      const ty = y - pt(1.9);
       out.push(...placeSymbol("conduitTap", sx, ty, { tag: "conduitTap" }));
       out.push({ t: "line", x1: sx + pt(9), y1: ty - pt(3.6), x2: sx + pt(0.84), y2: ty - pt(0.34), w: WEIGHT.thin });
       out.push({ t: "line", x1: sx + pt(9), y1: ty - pt(3.6), x2: sx + pt(13.5), y2: ty - pt(3.6), w: WEIGHT.thin });
@@ -130,9 +131,17 @@ function drawViewParts(spec: TypicalSpec, v: DoorView, aff: Record<string, numbe
       const s = x > fx ? 1 : -1;
       out.push({ t: "line", x1: fx + s * BUBBLE_R, y1: py(v, aff[from.id]!), x2: x - s * BUBBLE_R, y2: y, w: WEIGHT.box, tag: "inDoor" });
     }
+    const link = p.elevation?.linkTo ? shown.find((q) => q.id === p.elevation!.linkTo) : undefined;
+    if (link) {
+      // Galaxy B3: the conduit joining the pair's contacts, bubble edge to bubble edge, midway up the frame head.
+      const lx = px(v, partX(v, link));
+      const s = lx > x ? 1 : -1;
+      const ly = py(v, v.ctx.heightIn + v.ctx.frameIn / 2);
+      out.push({ t: "line", x1: x + s * BUBBLE_R, y1: ly, x2: lx - s * BUBBLE_R, y2: ly, w: WEIGHT.box, tag: "conduit" });
+    }
     if (keys.has(p.id)) out.push(...bubble(x, y, keys.get(p.id)!));
     else if (p.keyAs && keys.has(p.keyAs)) out.push(...bubble(x, y, keys.get(p.keyAs)!));
-    if (p.dimension) out.push(...heightDimension(v, x, y, aff[p.id]!));
+    if (p.dimension) out.push(...heightDimension(v, x, y, aff[p.id]!, p.elevation?.dim));
   }
   return out;
 }

@@ -225,7 +225,7 @@ export const DOOR_A1: TypicalSpec = {
       ],
     },
     {
-      id: "L4", code: "L4", label: "LU-D-xx-yy", home: "To Lock Power Supply", via: ["PTH"],
+      id: "L4", code: "L4", label: "LU-D-xx-yy", home: "To Lock Power Supply", via: ["PTH"], stripTagDx: 0.84,
       conductors: [
         { color: "Red", to: [{ part: "LK", terminal: "Lock +" }] },
         { color: "Black", to: [{ part: "LK", terminal: "Lock -" }] },

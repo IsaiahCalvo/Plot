@@ -51,7 +51,7 @@ const B4_BUTTON: PartSpec = {
   boxLayout: { w: 49.5, pins: [6.75, 13.5, 36, 42.75] },
   internals: [{ kind: "pushButtonZ", terminals: ["NO 1", "NO 2", "NC 1", "NC 2"] }],
   dimension: true,
-  elevation: { fromCenterIn: 33.2, lane: 2.25 },
+  elevation: { fromCenterIn: 33.2, lane: 2.25, dim: { dx: 13.5, floor: [-5.37, 5] } },
 };
 
 const lands = (part: string, ...terms: string[]) => terms.map((terminal) => ({ part, terminal }));
@@ -75,7 +75,7 @@ export const DOOR_MAGLOCK: TypicalSpec = {
   title: "Door Type B4 Layout and Wiring",
   titleFont: "calibri",
   titleAt: 85.4,
-  context: { ...SE011_DOOR, opening: "gate", mesh: { cols: 6, rows: 11 }, trim: { entry: "plate", exit: "plate" }, floorLabel: true, callout: { many: { below: 3 } } },
+  context: { ...SE011_DOOR, opening: "gate", mesh: { pitch: 6, bar: 0.75, dx: 0.37 }, trim: { entry: "plate", exit: "plate" }, floorLabel: true, callout: { many: { below: 3 } } },
   parts: [
     {
       id: "DC",
@@ -149,7 +149,7 @@ export const DOOR_MAGLOCK: TypicalSpec = {
     { y: 131.7, jog: 4.42, ends: [{ cable: "L2", color: "Green" }, { cable: "D1", color: "White", dot: false }] },
   ],
   deviceOrder: ["CR", "REX", "PB", "ML"],
-  layout: { deviceGaps: [11.53, 4.48, 12.38], jbPad: [5.68, 25.05], jbLeft: -13.01, columnGap: 10, legendRight: 24.5, keysAt: [211, 71.4], keysWidth: 160, notesAt: [21.7, 175.5], notesWidth: 222 },
+  layout: { deviceGaps: [11.53, 4.48, 12.38], jbPad: [5.68, 25.05], jbLeft: -13.01, columnGap: 10, legendRight: 24.5, jbLabelGap: 3.19, keysAt: [211, 71.4], keysWidth: 160, notesAt: [21.7, 175.5], notesWidth: 222 },
   labelLegend: ["Cable Label:", "yy-access control board", "zz-port number"],
   notes: {
     heading: "Door Operation",

@@ -84,7 +84,7 @@ export function drawAssemblyRun(spec: TypicalSpec, plan: WiringPlan, b: Bands, p
   xs.forEach((xi, k) => {
     pen.seg(nets[k]!, x, fanY, xi, fanY + SE.fan);
     pen.seg(nets[k]!, xi, fanY + SE.fan, xi, y(asm.dots));
-    colorText(pen, xi, (fanY + SE.fan + y(asm.dots)) / 2, c.conductors[k]!.color);
+    colorText(pen, xi, fanY + SE.fan + SE.breakWords, c.conductors[k]!.color);
   });
   const outs = drawAssembly(b, pen, asm, xs[0]!, xs[1]!, nets, colorText);
   c.conductors.slice(0, 2).forEach((k, i) => {

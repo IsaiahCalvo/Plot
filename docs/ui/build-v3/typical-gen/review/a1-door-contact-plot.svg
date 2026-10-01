@@ -80,8 +80,8 @@
 <path d="M0.9909 4.7882C0.9909 4.7753 0.9699 4.7647 0.9441 4.7647C0.9183 4.7647 0.8972 4.7753 0.8972 4.7882C0.8972 4.8011 0.9183 4.8117 0.9441 4.8117C0.9699 4.8117 0.9909 4.8011 0.9909 4.7882" stroke-width="0.0035" fill="none"/>
 <path d="M0.8972 4.7885L0.8501 4.7414L0.8191 4.7414" stroke-width="0.0035" fill="none"/>
 <text x="0.8149" y="4.7638" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L1</text>
-<text x="1.863" y="3.9594" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.863 3.9594)">To Access</text>
-<text x="1.9463" y="3.9594" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.9463 3.9594)">Control Panel</text>
+<text x="1.863" y="3.9797" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.863 3.9797)">To Access</text>
+<text x="1.9463" y="3.9797" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.9463 3.9797)">Control Panel</text>
 <path d="M1.8817 4.7882C1.8817 4.7753 1.8608 4.7647 1.8349 4.7647C1.8091 4.7647 1.788 4.7753 1.788 4.7882C1.788 4.8011 1.8091 4.8117 1.8349 4.8117C1.8608 4.8117 1.8817 4.8011 1.8817 4.7882" stroke-width="0.0035" fill="none"/>
 <path d="M1.788 4.7885L1.7409 4.7414L1.7099 4.7414" stroke-width="0.0035" fill="none"/>
 <text x="1.7058" y="4.7638" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L3</text>
@@ -164,9 +164,9 @@
 <line x1="2.7911" y1="7.8819" x2="2.7911" y2="8.1319" stroke-width="0.0035"/>
 <line x1="2.7911" y1="8.1319" x2="2.7442" y2="8.1944" stroke-width="0.0035"/>
 <line x1="2.7442" y1="8.1944" x2="2.7442" y2="8.2569" stroke-width="0.01"/>
-<path d="M2.791 8.2257C2.791 8.2128 2.7701 8.2022 2.7442 8.2022C2.7184 8.2022 2.6973 8.2128 2.6973 8.2257C2.6973 8.2386 2.7184 8.2492 2.7442 8.2492C2.7701 8.2492 2.791 8.2386 2.791 8.2257" stroke-width="0.0035" fill="none"/>
-<path d="M2.6973 8.226L2.6502 8.1789L2.6192 8.1789" stroke-width="0.0035" fill="none"/>
-<text x="2.6151" y="8.2013" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L4</text>
+<path d="M2.8027 8.2257C2.8027 8.2128 2.7817 8.2022 2.7559 8.2022C2.7301 8.2022 2.709 8.2128 2.709 8.2257C2.709 8.2386 2.7301 8.2492 2.7559 8.2492C2.7817 8.2492 2.8027 8.2386 2.8027 8.2257" stroke-width="0.0035" fill="none"/>
+<path d="M2.709 8.226L2.6619 8.1789L2.6309 8.1789" stroke-width="0.0035" fill="none"/>
+<text x="2.6267" y="8.2013" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L4</text>
 <line x1="2.7442" y1="8.2569" x2="2.6036" y2="8.3194" stroke-width="0.0035"/>
 <line x1="2.6036" y1="8.3194" x2="2.6036" y2="8.7569" stroke-width="0.0035"/>
 <circle cx="2.6036" cy="8.7569" r="0.0235" stroke-width="0.0033" fill="#000"/>
@@ -306,9 +306,9 @@
 <text x="0.6372" y="8.5389" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 0.6372 8.5389)">Green</text>
 <text x="1.2935" y="8.5389" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.2935 8.5389)">Red</text>
 <text x="1.3872" y="8.5389" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.3872 8.5389)">Black</text>
-<text x="1.8093" y="8.5389" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.8093 8.5389)">Red</text>
+<text x="1.8093" y="8.5083" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.8093 8.5083)">Red</text>
 <text x="1.8093" y="8.9764" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.8093 8.9764)">Red</text>
-<text x="1.9031" y="8.5389" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.9031 8.5389)">Black</text>
+<text x="1.9031" y="8.5083" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.9031 8.5083)">Black</text>
 <text x="1.9031" y="8.9764" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.9031 8.9764)">Brown</text>
 <text x="2.6405" y="6.1333" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.6405 6.1333)">Red</text>
 <text x="2.7186" y="8.0347" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.7186 8.0347)">Rd</text>

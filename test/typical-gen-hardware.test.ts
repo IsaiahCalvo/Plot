@@ -40,7 +40,8 @@ export const PRESETS: [string, TypicalSpec][] = [
  * in the junction box (SE-011 B4: five; Galaxy B3: one). The fidelity rule
  * keeps them; nothing else may cross.
  */
-const SPLICE_CROSSINGS: Record<string, number> = { B4: 5, B3: 1 };
+// T1: the returns link crosses OUT-VALID and FACP Red, as Madison's returns cross on page 76.
+const SPLICE_CROSSINGS: Record<string, number> = { B4: 5, B3: 1, T1: 2 };
 const notSpliceLink = (c: { kind: string; a: string; b: string }) => !(c.kind === "wire/wire" && (c.a.startsWith("splice#") || c.b.startsWith("splice#")));
 
 const leads = (p: { terminals: { name: string; lead?: string }[] }) => p.terminals.map((t) => `${t.name}=${t.lead ?? ""}`);
@@ -123,6 +124,12 @@ describe("wiring", () => {
   it("D5: the push button breaks the strike's power on its NC pole and sends REX on its NO pole, spliced in the box", () => {
     const joins = DOOR_CAGE.boxSplices!.map((s) => s.ends.map((e) => `${e.cable}.${e.color}${e.part ? `.${e.part}` : ""}`).join("+"));
     expect(joins).toEqual(["D1.Red+L4.Red.stop", "D1.Black+L4.Red.resume", "L2.White.stop+D1.Green", "L2.Green.stop+D1.White"]);
+  });
+  it("T1: as Madison, the Exit, FACP and General Alarm returns are spliced onto IN-VALID's Black, which lands on Ground", () => {
+    const joins = TURNSTILE.boxSplices!.map((s) => s.ends.map((e) => `${e.cable}.${e.color}${e.part ? `.${e.part}` : ""}`).join("+"));
+    expect(joins).toEqual(["L4.Black+L4X.Black.stop+FA.Black.stop+D1.Red.stop"]);
+    expect(TURNSTILE.cables.find((c) => c.id === "L4")!.conductors.find((k) => k.color === "Black")!.to).toEqual([{ part: "TS", terminal: "Ground" }]);
+    expect(TURNSTILE.cables.flatMap((c) => c.conductors).filter((k) => k.spare)).toEqual([]);
   });
   it("cable label boxes are unique on every preset", () => {
     for (const [, spec] of PRESETS) {

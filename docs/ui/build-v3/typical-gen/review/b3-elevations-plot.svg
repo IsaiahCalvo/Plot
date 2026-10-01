@@ -14,7 +14,7 @@
 <path d="M1.1944 1.5069C1.1944 1.494 1.1839 1.4835 1.171 1.4835C1.1581 1.4835 1.1476 1.494 1.1476 1.5069C1.1476 1.5199 1.1581 1.5304 1.171 1.5304C1.1839 1.5304 1.1944 1.5199 1.1944 1.5069" stroke-width="0.0035" fill="none"/>
 <path d="M1.1163 1.5147L1.171 1.5147C1.1753 1.5149 1.1788 1.5114 1.1789 1.5071C1.179 1.5028 1.1756 1.4993 1.1713 1.4992C1.1711 1.4992 1.171 1.4992 1.171 1.4992L1.1163 1.4992L1.1163 1.5147" stroke-width="0.0035" fill="#ffffff"/>
 <path d="M1.1632 0.4444L1.2882 0.4444L1.2882 0.5694L1.1632 0.5694Z" stroke-width="0.0035" fill="none" stroke-dasharray="0.0243 0.0174"/>
-<polyline points="1.2882,0.5382 1.7892,0.5382 1.7892,1.4601" stroke-width="0.0069" fill="none"/>
+<polyline points="1.2882,0.5069 1.7892,0.5069 1.7892,1.4601" stroke-width="0.0069" fill="none"/>
 <line x1="1.508" y1="0.7882" x2="1.5705" y2="0.7882" stroke-width="0.0035"/>
 <text x="1.4799" y="0.8056" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">3/4” Conduit</text>
 <line x1="1.5705" y1="0.7882" x2="1.7892" y2="0.8819" stroke-width="0.0035"/>
@@ -37,22 +37,23 @@
 <path d="M2.835 0.5069C2.835 0.4811 2.814 0.4601 2.7882 0.4601C2.7624 0.4601 2.7413 0.4811 2.7413 0.5069C2.7413 0.5329 2.7624 0.5539 2.7882 0.5539C2.814 0.5539 2.835 0.5329 2.835 0.5069" stroke-width="0.0069" fill="#ffffff"/>
 <text x="2.7882" y="0.5282" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">6</text>
 <path d="M3.0543 0.375C3.0506 0.3661 3.0401 0.3619 3.0313 0.3657C3.0224 0.3696 3.0182 0.38 3.0219 0.3889C3.0258 0.3978 3.0363 0.4019 3.0451 0.3982C3.054 0.3943 3.0582 0.3839 3.0543 0.375" stroke-width="0.0035" fill="none"/>
-<polyline points="3.0451,0.3658 3.0921,0.2569 3.1858,0.2569" stroke-width="0.0035" fill="none"/>
-<text x="3.2139" y="0.275" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none">1” Conduit</text>
-<polyline points="2.7882,0.4444 2.7882,0.3819 3.5069,0.3819" stroke-width="0.0069" fill="none"/>
-<line x1="3.5225" y1="0.3507" x2="3.4913" y2="0.4132" stroke-width="0.0069"/>
-<text x="3.5385" y="0.4135" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none">To Access Control Panel</text>
+<polyline points="3.0451,0.3659 3.0921,0.2569 3.1858,0.2569" stroke-width="0.0035" fill="none"/>
+<text x="3.2142" y="0.2747" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none">1” Conduit</text>
+<polyline points="2.7882,0.4444 2.7882,0.3819 3.2882,0.3819" stroke-width="0.0069" fill="none"/>
+<line x1="3.3038" y1="0.3507" x2="3.2725" y2="0.4132" stroke-width="0.0069"/>
+<text x="3.3197" y="0.4135" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none">To Access Control Panel</text>
 <polyline points="2.7257,0.5069 2.2257,0.5069 2.2257,1.5069 2.3038,1.5069" stroke-width="0.0069" fill="none"/>
 <polyline points="2.8507,0.5382 2.9132,0.5382 2.9132,0.8872" stroke-width="0.0069" fill="none"/>
 <polyline points="2.8507,0.4757 3.3507,0.4757 3.3507,1.5069 3.2726,1.5069" stroke-width="0.0069" fill="none"/>
-<line x1="3.7725" y1="0.5694" x2="3.71" y2="0.5694" stroke-width="0.0035"/>
-<text x="3.8006" y="0.5868" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none">1/2” Conduit</text>
-<line x1="3.71" y1="0.5694" x2="2.2257" y2="0.7569" stroke-width="0.0035"/>
+<line x1="3.6788" y1="0.5694" x2="3.585" y2="0.5694" stroke-width="0.0035"/>
+<text x="3.7075" y="0.5868" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none">1/2” Conduit</text>
+<line x1="3.585" y1="0.5694" x2="2.2257" y2="0.7569" stroke-width="0.0035"/>
 <path d="M2.2418 0.75C2.2381 0.7411 2.2276 0.7369 2.2188 0.7407C2.2099 0.7446 2.2057 0.755 2.2094 0.7639C2.2133 0.7728 2.2238 0.7769 2.2326 0.7732C2.2415 0.7693 2.2457 0.7589 2.2418 0.75" stroke-width="0.0035" fill="none"/>
-<line x1="3.71" y1="0.5694" x2="2.9132" y2="0.7569" stroke-width="0.0035"/>
+<line x1="3.585" y1="0.5694" x2="2.9132" y2="0.7569" stroke-width="0.0035"/>
 <path d="M2.9293 0.75C2.9256 0.7411 2.9151 0.7369 2.9063 0.7407C2.8974 0.7446 2.8932 0.755 2.8969 0.7639C2.9008 0.7728 2.9113 0.7769 2.9201 0.7732C2.929 0.7693 2.9332 0.7589 2.9293 0.75" stroke-width="0.0035" fill="none"/>
-<line x1="3.71" y1="0.5694" x2="3.3507" y2="0.7569" stroke-width="0.0035"/>
+<line x1="3.585" y1="0.5694" x2="3.3507" y2="0.7569" stroke-width="0.0035"/>
 <path d="M3.3668 0.75C3.3631 0.7411 3.3526 0.7369 3.3438 0.7407C3.3349 0.7446 3.3307 0.755 3.3344 0.7639C3.3383 0.7728 3.3488 0.7769 3.3576 0.7732C3.3665 0.7693 3.3707 0.7589 3.3668 0.75" stroke-width="0.0035" fill="none"/>
+<line x1="2.7101" y1="0.9288" x2="2.8663" y2="0.9288" stroke-width="0.0069"/>
 <path d="M2.71 0.934C2.71 0.9082 2.689 0.8872 2.6632 0.8872C2.6374 0.8872 2.6163 0.9082 2.6163 0.934C2.6163 0.96 2.6374 0.981 2.6632 0.981C2.689 0.981 2.71 0.96 2.71 0.934" stroke-width="0.0069" fill="#ffffff"/>
 <text x="2.6632" y="0.9552" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">1</text>
 <line x1="2.3976" y1="1.5069" x2="2.6642" y2="1.5069" stroke-width="0.0069"/>
@@ -111,8 +112,8 @@
 <path d="M1.9749 4.7882C1.9749 4.7753 1.954 4.7647 1.9281 4.7647C1.9023 4.7647 1.8812 4.7753 1.8812 4.7882C1.8812 4.8011 1.9023 4.8117 1.9281 4.8117C1.954 4.8117 1.9749 4.8011 1.9749 4.7882" stroke-width="0.0035" fill="none"/>
 <path d="M1.8812 4.7885L1.8341 4.7414L1.8031 4.7414" stroke-width="0.0035" fill="none"/>
 <text x="1.799" y="4.7638" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L2</text>
-<text x="4.0506" y="3.9594" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 4.0506 3.9594)">To Access</text>
-<text x="4.134" y="3.9594" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 4.134 3.9594)">Control Panel</text>
+<text x="4.0506" y="3.9797" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 4.0506 3.9797)">To Access</text>
+<text x="4.134" y="3.9797" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 4.134 3.9797)">Control Panel</text>
 <path d="M4.0694 4.7882C4.0694 4.7753 4.0484 4.7647 4.0226 4.7647C3.9967 4.7647 3.9756 4.7753 3.9756 4.7882C3.9756 4.8011 3.9967 4.8117 4.0226 4.8117C4.0484 4.8117 4.0694 4.8011 4.0694 4.7882" stroke-width="0.0035" fill="none"/>
 <path d="M3.9756 4.7885L3.9285 4.7414L3.8976 4.7414" stroke-width="0.0035" fill="none"/>
 <text x="3.8934" y="4.7638" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L3</text>
@@ -308,9 +309,9 @@
 <line x1="2.9757" y1="7.8819" x2="2.9757" y2="8.1319" stroke-width="0.0035"/>
 <line x1="2.9757" y1="8.1319" x2="2.9288" y2="8.1944" stroke-width="0.0035"/>
 <line x1="2.9288" y1="8.1944" x2="2.9288" y2="8.2569" stroke-width="0.01"/>
-<path d="M2.9756 8.2257C2.9756 8.2128 2.9546 8.2022 2.9288 8.2022C2.903 8.2022 2.8819 8.2128 2.8819 8.2257C2.8819 8.2386 2.903 8.2492 2.9288 8.2492C2.9546 8.2492 2.9756 8.2386 2.9756 8.2257" stroke-width="0.0035" fill="none"/>
-<path d="M2.8819 8.226L2.8348 8.1789L2.8038 8.1789" stroke-width="0.0035" fill="none"/>
-<text x="2.7996" y="8.2013" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L2</text>
+<path d="M2.8819 8.2257C2.8819 8.2128 2.9028 8.2022 2.9288 8.2022C2.9546 8.2022 2.9756 8.2128 2.9756 8.2257C2.9756 8.2386 2.9546 8.2492 2.9288 8.2492C2.9028 8.2492 2.8819 8.2386 2.8819 8.2257" stroke-width="0.0035" fill="none"/>
+<path d="M2.9756 8.226L3.0228 8.1788L3.0538 8.1788" stroke-width="0.0035" fill="none"/>
+<text x="3.0681" y="8.2018" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none">L2</text>
 <line x1="2.9288" y1="8.2569" x2="2.8819" y2="8.3194" stroke-width="0.0035"/>
 <line x1="2.8819" y1="8.3194" x2="2.8819" y2="8.7569" stroke-width="0.0035"/>
 <circle cx="2.8819" cy="8.7569" r="0.0235" stroke-width="0.0033" fill="#000"/>
@@ -447,19 +448,19 @@
 <path d="M3.0069 9.2882C3.0069 9.271 2.9929 9.2569 2.9757 9.2569C2.9585 9.2569 2.9444 9.271 2.9444 9.2882C2.9444 9.3054 2.9585 9.3194 2.9757 9.3194C2.9929 9.3194 3.0069 9.3054 3.0069 9.2882" stroke-width="0.0033" fill="#ffffff"/>
 <line x1="3.0694" y1="9.1944" x2="3.0694" y2="9.2569" stroke-width="0.0035"/>
 <path d="M3.1007 9.2882C3.1007 9.271 3.0867 9.2569 3.0694 9.2569C3.0522 9.2569 3.0382 9.271 3.0382 9.2882C3.0382 9.3054 3.0522 9.3194 3.0694 9.3194C3.0867 9.3194 3.1007 9.3054 3.1007 9.2882" stroke-width="0.0033" fill="#ffffff"/>
-<line x1="2.8819" y1="9.3194" x2="2.8819" y2="9.5382" stroke-width="0.0035"/>
-<path d="M2.835 9.5382L2.9288 9.5382" stroke-width="0.0035" fill="none"/>
-<path d="M2.835 9.6007L2.9288 9.6007" stroke-width="0.0035" fill="none"/>
-<line x1="2.8819" y1="9.6007" x2="2.8819" y2="9.8194" stroke-width="0.0035"/>
-<line x1="2.9757" y1="9.3194" x2="2.9757" y2="9.8194" stroke-width="0.0035"/>
-<line x1="2.8819" y1="9.8194" x2="2.9757" y2="9.8194" stroke-width="0.0035"/>
-<line x1="3.0694" y1="9.3194" x2="3.0694" y2="9.5382" stroke-width="0.0035"/>
-<path d="M3.1163 9.5069L3.0225 9.6319" stroke-width="0.0035" fill="none"/>
-<path d="M3.0225 9.5382L3.1163 9.5382" stroke-width="0.0035" fill="none"/>
-<path d="M3.0225 9.6007L3.1163 9.6007" stroke-width="0.0035" fill="none"/>
-<line x1="3.0694" y1="9.6007" x2="3.0694" y2="9.8194" stroke-width="0.0035"/>
-<line x1="2.9757" y1="9.3194" x2="2.9757" y2="9.8194" stroke-width="0.0035"/>
-<line x1="2.9757" y1="9.8194" x2="3.0694" y2="9.8194" stroke-width="0.0035"/>
+<line x1="2.8819" y1="9.3194" x2="2.8819" y2="9.4444" stroke-width="0.0035"/>
+<path d="M2.835 9.4444L2.9288 9.4444" stroke-width="0.0035" fill="none"/>
+<path d="M2.835 9.5069L2.9288 9.5069" stroke-width="0.0035" fill="none"/>
+<line x1="2.8819" y1="9.5069" x2="2.8819" y2="9.6319" stroke-width="0.0035"/>
+<line x1="2.9757" y1="9.3194" x2="2.9757" y2="9.6319" stroke-width="0.0035"/>
+<line x1="2.8819" y1="9.6319" x2="2.9757" y2="9.6319" stroke-width="0.0035"/>
+<line x1="3.0694" y1="9.3194" x2="3.0694" y2="9.4444" stroke-width="0.0035"/>
+<path d="M3.1163 9.4132L3.0225 9.5382" stroke-width="0.0035" fill="none"/>
+<path d="M3.0225 9.4444L3.1163 9.4444" stroke-width="0.0035" fill="none"/>
+<path d="M3.0225 9.5069L3.1163 9.5069" stroke-width="0.0035" fill="none"/>
+<line x1="3.0694" y1="9.5069" x2="3.0694" y2="9.6319" stroke-width="0.0035"/>
+<line x1="2.9757" y1="9.3194" x2="2.9757" y2="9.6319" stroke-width="0.0035"/>
+<line x1="2.9757" y1="9.6319" x2="3.0694" y2="9.6319" stroke-width="0.0035"/>
 <text x="2.9757" y="10.0488" font-family="Calibri, Carlito, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">Exit Device w/REX</text>
 <text x="2.9757" y="10.1488" font-family="Calibri, Carlito, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">Switch</text>
 <rect x="3.8819" y="9.1944" width="0.375" height="0.75" stroke-width="0.0069" fill="none"/>
@@ -533,9 +534,9 @@
 <text x="1.9025" y="6.6708" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.9025 6.6708)">Red</text>
 <text x="1.9963" y="5.1314" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.9963 5.1314)">Black</text>
 <text x="1.9963" y="6.6708" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.9963 6.6708)">Black</text>
-<text x="1.9025" y="7.3521" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.9025 7.3521)">Red</text>
+<text x="1.9025" y="7.2813" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.9025 7.2813)">Red</text>
 <text x="1.9025" y="8.0347" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.9025 8.0347)">Wt</text>
-<text x="1.9963" y="7.3521" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.9963 7.3521)">Black</text>
+<text x="1.9963" y="7.2813" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.9963 7.2813)">Black</text>
 <text x="1.9963" y="8.0347" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.9963 8.0347)">Gn</text>
 <text x="1.9969" y="8.5389" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.9969 8.5389)">Red</text>
 <text x="1.9969" y="8.9764" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.9969 8.9764)">White</text>
@@ -543,16 +544,16 @@
 <text x="2.0907" y="8.9764" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.0907 8.9764)">Black</text>
 <text x="2.9032" y="6.6708" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.9032 6.6708)">Red</text>
 <text x="2.9969" y="6.6708" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.9969 6.6708)">Black</text>
-<text x="2.9032" y="7.3521" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.9032 7.3521)">Red</text>
+<text x="2.9032" y="7.2813" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.9032 7.2813)">Red</text>
 <text x="2.9032" y="8.0347" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.9032 8.0347)">Wt</text>
-<text x="2.9969" y="7.3521" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.9969 7.3521)">Black</text>
+<text x="2.9969" y="7.2813" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.9969 7.2813)">Black</text>
 <text x="2.9969" y="8.0347" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.9969 8.0347)">Gn</text>
 <text x="2.9032" y="8.5389" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.9032 8.5389)">Red</text>
 <text x="2.9032" y="8.9764" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.9032 8.9764)">White</text>
 <text x="2.9969" y="8.5389" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.9969 8.5389)">Black</text>
 <text x="2.9969" y="8.9764" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.9969 8.9764)">Black</text>
-<text x="3.9969" y="7.4139" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 3.9969 7.4139)">Red</text>
-<text x="4.0907" y="7.4139" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 4.0907 7.4139)">Black</text>
+<text x="3.9969" y="7.3528" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 3.9969 7.3528)">Red</text>
+<text x="4.0907" y="7.3528" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 4.0907 7.3528)">Black</text>
 <text x="3.9969" y="7.8125" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 3.9969 7.8125)">Blue</text>
 <text x="4.0907" y="7.8125" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 4.0907 7.8125)">Blue</text>
 <text x="3.9969" y="8.5156" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 3.9969 8.5156)">Black</text>

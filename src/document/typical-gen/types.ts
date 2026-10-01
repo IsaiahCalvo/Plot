@@ -150,6 +150,10 @@ export interface PartSpec {
   terminals: Terminal[];
   /** Inside the device box: switch or coil pictures, grouped by terminals. */
   internals?: Internal[];
+  /** Screw terminal circles this far under the box top, points (Galaxy D2's operator: 6.75, where pigtail circles sit). Default 3.38. */
+  pinY?: number;
+  /** Contacts drawn high, plates 18 pt and the bus 31.5 pt under the box top, as beside a coil (Galaxy B3's exit device). */
+  compactContacts?: boolean;
   /** Words written sideways in the box, e.g. "When the door is open". */
   /** AV wiring: a factory shorting clip between two adjacent screws (Bogen TPU COM and GND), drawn round both, not as a wire. */
   clip?: [string, string];
@@ -225,6 +229,14 @@ export interface PartElevation {
   bar?: boolean;
   /** The conduit comes down beside the bubble to its centre height instead of onto its top (SE-011 B4's 1). */
   conduitTo?: "top" | "side";
+  /**
+   * Its height dimension as Schneider drafts it: the line `dx` points outboard of the bubble's centre (default 15.75;
+   * SE-011 G1: 16.88; B4's button: 13.5), and the floor extension from `floor[0]` to `floor[1]` points right of the
+   * line (default 5 outboard to 13.25 inboard; G1: -5 to 13.25; B4's button: -5.37 to 5).
+   */
+  dim?: { dx?: number; floor?: [number, number] };
+  /** A conduit from this bubble's edge to another part's bubble on the same view, midway up the frame head (Galaxy B3: the pair's two door contacts). */
+  linkTo?: string;
 }
 
 /** A small picture inside a device box, drawn under the named terminals. */
@@ -302,6 +314,8 @@ export interface CableSpec {
   tickSide?: "left" | "right";
   /** Side of the tag a hinge cable carries where it regroups in the box (Galaxy B3: left). Default: as tickSide. */
   boxTickSide?: "left" | "right";
+  /** The code tag under a pass-through strip sits this far right of the regroup, points (SE-011 A1's L4: 0.84, on every detail of page 81). */
+  stripTagDx?: number;
   /** Side of the top tag's leader, in the junction box (SE-011 B4: L2 on the right). Default left. */
   topTickSide?: "left" | "right";
   /**
@@ -398,6 +412,10 @@ export interface SchneiderLayout {
   notesHyphenate?: boolean;
   /** Door Operation paragraphs' typeface (Galaxy D2: Calibri). Default Arial. */
   notesFont?: "calibri" | "arial";
+  /** "Junction Box" baseline this far left of the box, points (default 1.86, SE-011 A1; B4: 3.19; G1: 5.65). */
+  jbLabelGap?: number;
+  /** Cable label legend's last line ends this far above the junction box top, points, instead of at the label box's bottom (SE-011 G1: 0.91). */
+  legendAbove?: number;
   /** Spliced cables regroup this far under the junction box top (SE-011 B4: 166.4; Galaxy B3: 151.9). */
   /** Their colour words sit this far above the regroup, points (SE-011 B4: 13; Galaxy B3: 9.6). */
   convergeWords?: number;
@@ -447,8 +465,12 @@ export interface DoorContext {
   conduit?: string;
   /** Door hardware drawn on each face at the lock height. Default: a lever on the entry face only (SE-011 A1). */
   trim?: { entry?: TrimKind; exit?: TrimKind };
-  /** Cage mesh: columns and rows of cells, heavy lines (SE-011 B4: 6 x 11). Default: sixteen rows of square cells. */
-  mesh?: { cols: number; rows: number };
+  /**
+   * Cage mesh as SE-011 B4 fills its leaf (a tiled pattern): bars `bar` points wide every `pitch` points,
+   * starting `dx` points left of the opening and at its head, cut at the opening; no leaf outline
+   * (B4: pitch 6, bar 0.75, dx 0.37). Default: sixteen rows of square cells inside a 1-1/2 in leaf frame.
+   */
+  mesh?: { pitch: number; bar: number; dx: number };
   /** "Floor" in italics at the floor line (SE-011 B4). */
   floorLabel?: boolean;
   /**
@@ -461,11 +483,18 @@ export interface DoorContext {
    */
   callout?: {
     one?: { below?: number; dx?: number; side?: "left" | "right" };
-    many?: { below?: number; above?: number; dx?: number };
-    home?: { text: string; at: number };
+    /** many.stub / many.text: the stub's length and the words' start right of where the leaders meet (default 4.5 and 6.52; Galaxy B3: 6.75 and 8.82). */
+    many?: { below?: number; above?: number; dx?: number; stub?: number; text?: number };
+    /**
+     * The leader rises `rise` to a knee `knee`
+     * right of the tap, then runs flat to `end` (Galaxy B3: 9, 3.88, 10.63; D2: 6.75, 4.5, 11.25).
+     */
+    home?: { text: string; at: number; rise?: number; knee?: number; end?: number };
   };
-  /** The home run leaves the junction box from its top (SE-011 A1, default) or its right side at mid height (G1). */
+  /** The home run leaves the junction box from its top (SE-011 A1, default) or its right side a quarter down (G1). */
   homeRunFrom?: "top" | "side";
+  /** The home run's slash this far right of the box centre, points, instead of at the view's edge (Galaxy B3 and D2: 36; SE-011 G1: 39.37). */
+  homeRunLength?: number;
   /** View captions' first baseline under the floor, points (SE-011 A1 and B4: 6.53; G1: 13.3). */
   captionDrop?: number;
   /** Conduit callout words per view when they differ (Galaxy B3: 3/4" entry, 1/2" exit), and their typeface (Galaxy: Calibri). */

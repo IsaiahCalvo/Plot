@@ -82,8 +82,10 @@ export function wiringDiagram(spec: TypicalSpec): WiringOut {
   // Home runs: destination words, label box, code tag, then into the junction box.
   homes.forEach((c, i) => {
     const x = colX(c);
+    // SE-011 (A1, B4, G1) and Galaxy (B3, D2) end the door position cable's (L3) words 1.46 pt nearer its run than the others.
+    const gap = spec.context.kind === "door" && c.code === "L3" ? SE.homeTextGap - pt(1.46) : SE.homeTextGap;
     homeLines[i]!.forEach((s, k) =>
-      pen.prims.push({ t: "text", x: x + SE.homeTextDx + k * SE.homeLine, y: b.cableTop - SE.homeTextGap, s, size: TEXT.body, rot: -90, tag: "home" }),
+      pen.prims.push({ t: "text", x: x + SE.homeTextDx + k * SE.homeLine, y: b.cableTop - gap, s, size: TEXT.body, rot: -90, tag: "home" }),
     );
     if (c.label) labels.push(...labelBox(x, b.labelTop, c.label, labelH, spec.context.kind === "door" ? "bottom" : "middle").prims);
     pen.prims.push(...cableTick(x, b.tagTop, c.code, c.topTickSide === "right" ? 1 : -1));
@@ -91,7 +93,7 @@ export function wiringDiagram(spec: TypicalSpec): WiringOut {
   if (spec.labelLegend && homes.length) {
     // SE-011: next to the label box on a one-cable typical, further out on the door (28.35 pt).
     const n = spec.labelLegend.length;
-    const bottom = b.labelTop + labelH;
+    const bottom = spec.layout?.legendAbove !== undefined ? b.jbTop - pt(spec.layout.legendAbove) : b.labelTop + labelH;
     // SE-011 B4 sets it right of the last home run, in Calibri italic; A1 and the rest on the left in Arial italic.
     const right = spec.layout?.legendRight;
     const leftGap = spec.layout?.legendLeft !== undefined ? pt(spec.layout.legendLeft) : homes.length > 1 ? SE.legendDx : SE.labelW / 2 + pt(3.72);
@@ -152,7 +154,7 @@ function drawJunctionBox(spec: TypicalSpec, plan: WiringPlan, b: Bands, pen: Pen
   const box = { x: (x0 + x1) / 2 - w / 2, y: b.jbTop, w, h: SE.jbH };
   pen.prims.push(dashedBox(box.x, box.y, box.w, box.h));
   const calibri = getBodyFace() === "calibri";
-  pen.prims.push({ t: "text", x: box.x - (calibri ? pt(1.86) : pt(3)), y: b.jbBottom - pt(3.9), s: jb.label, size: calibri ? TEXT.name : TEXT.body, rot: -90, tag: "jbLabel" });
+  pen.prims.push({ t: "text", x: box.x - (spec.layout?.jbLabelGap !== undefined ? pt(spec.layout.jbLabelGap) : calibri ? pt(1.86) : pt(3)), y: b.jbBottom - pt(3.9), s: jb.label, size: calibri ? TEXT.name : TEXT.body, rot: -90, tag: "jbLabel" });
   return box;
 }
 
