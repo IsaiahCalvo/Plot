@@ -47,7 +47,14 @@ export type PartKind =
   | "telecomOutlet"
   | "camera"
   | "intercom"
-  | "other";
+  | "other"
+  // Camera typicals (chain wiring): parts between the home run and the camera.
+  | "surgeProtector"
+  | "mediaConverter"
+  | "mainUnit"
+  | "sensorUnit"
+  | "powerSupply"
+  | "networkSwitch";
 
 /**
  * How the conductor is held. Data only: every terminal draws as the same open
@@ -112,6 +119,16 @@ export interface PartSpec {
    * only the terminals the typical uses (plus pigtails, which exist either way).
    */
   showAllTerminals?: boolean;
+  /**
+   * Camera typicals: the line art drawn for this part in the mounting views,
+   * by symbol id (Axis's vector art in symbols/camera-art.ts, or a shape from
+   * camera-shapes.ts drawn from the maker's published dimensions).
+   */
+  art?: string;
+  /** Chain wiring: the enclosure part (dashed box) this part sits in. */
+  within?: string;
+  /** Camera typicals: what a mount kit does in the mounting views. */
+  mountRole?: "recessed" | "pendant" | "arm" | "bracket" | "box" | "pipe" | "lens";
 }
 
 /** A small picture inside a device box, drawn under the named terminals. */
@@ -169,6 +186,8 @@ export interface CableSpec {
   tickText?: string;
   /** No conductors: the whole cable plugs into `plugTo` (RJ45 and similar). */
   plugTo?: string;
+  /** Chain wiring: the plug drawn at each end. Default RJ45; BNC for coax; none for fiber or a wire. */
+  connector?: "rj45" | "bnc" | "none";
   conductors: Conductor[];
 }
 
@@ -219,9 +238,43 @@ export interface CeilingContext {
   homeCallout?: string[];
 }
 
+/**
+ * How the camera is held in one mounting view. `recessed` and `surface` are
+ * ceiling mounts (SE-011 N1); the rest are drawn by camera-view.ts.
+ */
+export type MountKind =
+  | "recessed" // in a ceiling tile or hard ceiling, mount kit above
+  | "surface" // on a box under the slab or ceiling
+  | "pendant" // on a pipe hung from the slab (through the finished ceiling if any)
+  | "recessedWall" // box in the wall, camera on its face
+  | "surfaceWall" // conduit and box on the wall face
+  | "wallArm" // wall bracket, camera hung from its pendant kit
+  | "corner" // corner bracket on an outside corner, then the arm
+  | "pole" // pole bracket strapped to a pole, then the arm
+  | "soffit" // under a soffit or eave, at the head of a window wall
+  | "elevatorCab" // in the cab ceiling, main unit or converter on the cab roof
+  | "elevatorCorner" // corner camera in the cab ceiling corner
+  | "topSurface" // standing on a horizontal surface (door canopy, revolving door top)
+  | "pinhole"; // sensor head in the wall, main unit above the ceiling
+
+/** Where a callout in a mounting view points. */
+export type CalloutTarget = "camera" | "mount" | "box" | "outlet" | "patch" | "cable" | "conduit" | "surface" | "surge" | "unit";
+
 export interface CeilingView {
-  mount: "recessed" | "surface";
+  mount: MountKind;
   caption: string;
+  /** What the wall or ceiling is made of; sets its hatch. Default drywall (walls) or concrete slab. */
+  substrate?: "drywall" | "concrete" | "stone" | "glass" | "metal" | "panel";
+  /** Outdoor: weather-rated conduit, "Exterior | Interior" on a wall. */
+  exterior?: boolean;
+  /** A finished (drop) ceiling under the slab. Default: on for recessed and wall views. */
+  finishedCeiling?: boolean;
+  /** Words on the main surface, e.g. "Stone Wall", "Outdoor Panel", "Cab Roof". */
+  surfaceLabel?: string;
+  /** Conduit words, e.g. `3/4" Conduit to above finished ceiling`. Omitted: none drawn. */
+  conduit?: string[];
+  /** Extra or replacement callouts, e.g. { target: "surface", lines: ["See Note 1"] }. */
+  callouts?: { target: CalloutTarget; lines: string[] }[];
 }
 
 export type Context = DoorContext | CeilingContext;
@@ -245,4 +298,11 @@ export interface TypicalSpec {
   font?: "calibri" | "arial";
   /** Minimum gap between parts on the elevation. Inches. Default 2. */
   clearanceIn?: number;
+  /**
+   * Wiring diagram layout. `fanout` (default): home runs fan out to device
+   * terminals (doors, N1). `chain`: one cable passes from part to part down
+   * a column (outlet, surge protector, media converter, main unit, camera),
+   * as Schneider draws most camera typicals (camera-wiring.ts).
+   */
+  wiringLayout?: "fanout" | "chain";
 }

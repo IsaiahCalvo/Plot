@@ -4,6 +4,7 @@ import { doorElevations } from "./door-elevation.ts";
 import { ceilingSection } from "./ceiling-view.ts";
 import { keyList, notesBlock } from "./annotate.ts";
 import { wiringDiagram, type WiringOut } from "./wiring.ts";
+import { chainWiring } from "./camera-wiring.ts";
 import { findCrossings } from "./check.ts";
 import type { TypicalSpec } from "./types.ts";
 
@@ -47,8 +48,13 @@ export function generateTypical(spec: TypicalSpec, options: DetailOptions = {}):
 
 function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   // Column layout measured on SE-011 (A1: SEC-L01 left column, N1: SEC-O01 left half).
-  const W = options.width ?? (spec.context.kind === "door" ? 3.9 : 7.17);
+  // A camera typical with one view runs in a narrower column (SE-011 SEC-O02: three to a sheet).
+  const oneView = spec.context.kind === "ceiling" && (spec.context.views?.length ?? 1) === 1;
+  let W = options.width ?? (spec.context.kind === "door" ? 3.9 : oneView ? 4.6 : 7.17);
   const heights = resolveHeights(spec);
+  const sec = spec.context.kind === "ceiling" ? ceilingSection(spec, spec.context, heights.aff) : null;
+  // Views that draw wider than the column (arms, long callouts) widen it.
+  if (sec && !options.width) W = Math.max(W, pt(32) + sec.width);
   const prims: Prim[] = [{ t: "text", x: W / 2, y: pt(12.58), s: spec.title, size: TEXT.title, anchor: "middle", bold: true, font: "arial", tag: "title" }];
   let notesY: number;
   let notesX: number;
@@ -62,7 +68,7 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
     notesY = ey + elev.floorY + pt(26.52);
     notesX = pt(34.02);
   } else {
-    const sec = ceilingSection(spec, spec.context, heights.aff);
+    if (!sec) throw new Error("unreachable");
     const sy = pt(52.73) - sec.slabY; // slab top 52.73 pt under the column top
     prims.push(...shift(sec.prims, pt(32), sy));
     const keys = keyList(spec, pt(95), sy + sec.tileBottom + pt(42.72), pt(200), pt(9.84));
@@ -76,7 +82,7 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
     prims.push(...n.prims);
     y = n.lastBaseline;
   }
-  const wiring = wiringDiagram(spec);
+  const wiring = spec.wiringLayout === "chain" ? chainWiring(spec) : wiringDiagram(spec);
   const wb = bounds(wiring.prims);
   // SE-011 puts the junction box top on one sheet line, 338 pt under the column
   // top (360 pt on the page) on both A1 and N1, whatever the text above; Plot

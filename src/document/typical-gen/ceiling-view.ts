@@ -3,6 +3,12 @@ import { bubble } from "./door-view.ts";
 import { keyNumbers } from "./parts.ts";
 import { anchorAt, placeSymbol } from "./symbols/index.ts";
 import type { CeilingContext, CeilingView, PartSpec, TypicalSpec } from "./types.ts";
+import { drawCameraView } from "./camera-view.ts";
+import "./camera-view-ceiling.ts";
+import "./camera-view-pendant.ts";
+import "./camera-view-wall.ts";
+import "./camera-view-special.ts";
+import "./camera-view-other.ts";
 
 /**
  * Ceiling sections for ceiling devices, one per mounting view, side by side
@@ -68,21 +74,41 @@ export function ceilingSection(spec: TypicalSpec, ctx: CeilingContext, _aff: Rec
   const slabY = pt(28.73);
   const tileY = slabY + SLAB_H + ctx.plenumIn * SECTION_SCALE;
   const out: Prim[] = [];
-  views.forEach((view, i) => {
-    const vx = i * (VIEW_W + VIEW_GAP);
+  let vx = 0;
+  let bottom = tileY + TILE_H;
+  for (const view of views) {
+    if (!isSchneiderN1(spec, view)) {
+      // Every other mount, and any camera with its own art: camera-view.ts.
+      let x0 = vx;
+      let v = drawCameraView(spec, ctx, view, x0, slabY);
+      if (v.left < vx - 1e-9) {
+        x0 = vx + (vx - v.left);
+        v = drawCameraView(spec, ctx, view, x0, slabY);
+      }
+      out.push(...v.prims);
+      bottom = Math.max(bottom, v.bottom);
+      vx = x0 + v.width + VIEW_GAP;
+      continue;
+    }
     out.push({ t: "text", x: vx + VIEW_W / 2, y: slabY - pt(20.73), s: view.caption, size: TEXT.body, anchor: "middle", bold: true, tag: `view:${view.mount}` });
     out.push({ t: "text", x: vx, y: slabY - pt(3.35), s: "Ceiling Slab", size: TEXT.body, ...bi });
     out.push(...slab(vx, slabY));
     out.push(...(view.mount === "recessed" ? recessed(spec, ctx, vx, slabY, tileY) : surface(spec, ctx, vx, slabY)));
-  });
-  const n = views.length;
+    vx += VIEW_W + VIEW_GAP;
+  }
   return {
     prims: out,
-    width: n * VIEW_W + (n - 1) * VIEW_GAP + pt(20),
-    height: tileY + TILE_H + pt(20),
+    width: vx - VIEW_GAP + pt(20),
+    height: bottom + pt(20),
     slabY,
-    tileBottom: tileY + TILE_H,
+    tileBottom: bottom,
   };
+}
+
+/** SE-011 N1's own two pictures (Schneider's art and offsets), used when the camera carries no art of its own. */
+function isSchneiderN1(spec: TypicalSpec, view: CeilingView): boolean {
+  const cam = spec.parts.find((p) => p.kind === "camera");
+  return (view.mount === "recessed" || view.mount === "surface") && !cam?.art;
 }
 
 /** Recessed: tile broken round the mount kit, camera below it, cord up to the outlet, cable on "thru J-hooks". */
