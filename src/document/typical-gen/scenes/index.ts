@@ -16,6 +16,7 @@ import { SCENE_COL_N2 } from "./col-n2.ts";
 import { SCENE_COL_N3 } from "./col-n3.ts";
 import { SCENE_COL_O1 } from "./col-o1.ts";
 import { SCENE_COL_O2 } from "./col-o2.ts";
+import { SCENES_550 } from "./index-550.ts";
 
 /**
  * Every lifted Schneider scene, by id (<job>-<code>). Made by
@@ -26,6 +27,7 @@ export const SCENES: Record<string, Scene> = Object.fromEntries(
   [
     SCENE_RC_N1, SCENE_RC_N2, SCENE_RC_N3, SCENE_RC_P1, SCENE_RC_P2, SCENE_RC_P3, SCENE_RC_P4, SCENE_RC_Q1, SCENE_RC_Q2, SCENE_RC_O1, SCENE_RC_P5, SCENE_RC_R1,
     SCENE_COL_N1, SCENE_COL_N2, SCENE_COL_N3, SCENE_COL_O1, SCENE_COL_O2,
+    ...SCENES_550,
   ].map((s) => [s.id, s]),
 );
 

@@ -49,7 +49,7 @@ try {
     await page.evaluate(() => document.fonts.ready);
     await (await page.$("svg")).screenshot({ path: png });
     const c = cfg[spec.scene];
-    plan.push({ name: spec.scene, pdf: c.pdf, page: c.page, rect: c.rect, plot: png });
+    plan.push({ name: spec.scene, pdf: c.pdf, page: c.page, rect: c.rect, ...(c.notes ? { notes: c.notes } : {}), plot: png });
   }
 } finally {
   await browser.close();

@@ -87,8 +87,10 @@ def drawings(page, rect, eps=0.6):
                 q = it[1].quad * M
                 segs.append(("poly", [q.ul, q.ur, q.lr, q.ll]))
             elif op == "qu":
+                # The path's own corner order (ul, ll, lr, ur; checked on 550 Madison's dashed boxes), so a dash
+                # pattern starts where Schneider's does.
                 q = it[1] * M
-                segs.append(("poly", [q.ul, q.ur, q.lr, q.ll]))
+                segs.append(("poly", [q.ul, q.ll, q.lr, q.ur]))
         dash = None
         ds = d.get("dashes")
         if ds and ds.strip().startswith("[") and ds.strip()[1:].split("]")[0].strip():
@@ -129,6 +131,9 @@ def ink_box(doc, img, page):
         pix = pymupdf.Pixmap(pymupdf.csRGB, pix) if pix.colorspace and pix.colorspace.n != 3 else pix
     a = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
     gray = a[:, :, :3].mean(axis=2) if pix.n >= 3 else a[:, :, 0]
+    from scene_lift_trace import has_smask, raster
+    if has_smask(doc, img["xref"]):
+        gray = raster(doc, img["xref"])  # the shape is in the soft mask
     ys, xs = np.nonzero(gray < 235)
     if not len(xs):
         return img["bbox"]
