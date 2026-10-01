@@ -15,7 +15,7 @@ import { terminalLabel, terminalTextDepth, type DeviceSlot } from "./wiring-layo
 const NAME_OVERHANG = pt(1.5);
 
 export function deviceBoxHeight(slot: DeviceSlot): number {
-  const depth = terminalTextDepth(slot.terminals);
+  const depth = terminalTextDepth(slot.terminals, !!slot.part.terminalBlocks);
   return depth > SE.deviceH + pt(1) ? depth + pt(1) : SE.deviceH;
 }
 
@@ -38,24 +38,27 @@ export function drawDevice(slot: DeviceSlot, top: number): Prim[] {
         out.push({ t: "line", x1: x, y1: top, x2: x, y2: wy, w: WEIGHT.wire, tag: "pinStub" });
         out.push(...openTerminal(x, cy));
       } else {
-        // The same open circle as a pigtail's, just under the box top; the wire runs on to it.
-        const cy = top + SE.pitch / 2;
+        // The same open circle as a pigtail's, just under the box top (in a
+        // printed block, in the middle of its strip); the wire runs on to it.
+        const blocks = !!part.terminalBlocks;
+        const cy = top + (blocks ? SE.blockPinY : SE.pitch / 2);
         out.push({ t: "line", x1: x, y1: top, x2: x, y2: cy - TERMINAL_R, w: WEIGHT.wire, tag: "pinStub" });
         out.push(...openTerminal(x, cy));
         out.push({
           t: "text",
           x: x + SE.termTextDx,
-          y: top + SE.termTextTop,
+          y: top + (blocks ? SE.blockTextTop : SE.termTextTop),
           s: terminalLabel(t.text ?? t.name, t.pin),
           size: TEXT.body,
           rot: -90,
           anchor: "end",
-          font: "arial",
+          font: blocks ? "calibri" : "arial",
           tag: "terminalName",
         });
       }
     }
   }
+  if (part.terminalBlocks) out.push(...blockStrips(slot, top));
   const compact = !!part.internals?.some((i) => i.kind === "coil");
   for (const inner of part.internals ?? []) out.push(...drawInternal(slot, inner.kind, inner.terminals, inner.caption, top, compact));
   if (part.boxNote) {
@@ -96,9 +99,33 @@ function drawInternal(slot: DeviceSlot, kind: string, terms: string[], caption: 
   if (caption) {
     const group = slot.part.internals!.filter((i) => i.kind !== "coil" && i.terminals.some((t) => terms.includes(t))).flatMap((i) => i.terminals);
     const gx = group.map((t) => slot.pins.get(t)!).filter((x) => x !== undefined);
-    out.push(...captionLines(caption, (Math.min(...gx) + Math.max(...gx)) / 2, Math.max(...gx) - Math.min(...gx), top));
+    const cx = (Math.min(...gx) + Math.max(...gx)) / 2;
+    if (compact) out.push(...captionLines(caption, cx, Math.max(...gx) - Math.min(...gx), top));
+    else if (textWidth(caption, TEXT.name) <= slot.box.w - pt(2)) {
+      // Tall contacts leave 9 pt under the bus: room for one line, never two.
+      out.push({ t: "text", x: slot.box.x + slot.box.w / 2, y: top + pt(52), s: caption, size: TEXT.name, anchor: "middle", tag: "caption" });
+    }
   }
   return out;
+}
+
+/** The printed terminal blocks: one 0.25 pt strip per run of terminals, half a pitch past each end. */
+function blockStrips(slot: DeviceSlot, top: number): Prim[] {
+  const runs: number[][] = [];
+  for (const t of slot.terminals) {
+    if (t.lead) continue;
+    if (t.blockStart || !runs.length) runs.push([]);
+    runs[runs.length - 1]!.push(slot.pins.get(t.name)!);
+  }
+  return runs.map((xs) => ({
+    t: "rect",
+    x: Math.min(...xs) - SE.pitch / 2,
+    y: top + SE.blockTop,
+    w: Math.max(...xs) - Math.min(...xs) + SE.pitch,
+    h: SE.blockH,
+    sw: WEIGHT.thin,
+    tag: "terminalBlock",
+  }));
 }
 
 /** "Lock" on one line, "REX / Switch" on two: wrapped to the group's span plus a pitch (SE-011). */

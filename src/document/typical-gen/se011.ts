@@ -16,6 +16,16 @@ export const SE = {
   /** Screw-terminal words end 5.74 pt under the box top; baseline 1.52 pt right of the pin. */
   termTextTop: pt(5.74),
   termTextDx: pt(1.52),
+  /**
+   * Printed terminal blocks (SEC-L07 G1, Bosch DS160): a 0.25 pt strip 3.38 to
+   * 10.12 pt under the box top, half a pitch past the end terminals; terminal
+   * centres 6.75 pt down; words (Calibri) from 11.08 pt down; two pitches
+   * between blocks.
+   */
+  blockTop: pt(3.38),
+  blockH: pt(6.75),
+  blockPinY: pt(6.75),
+  blockTextTop: pt(11.08),
   /** Device name: first baseline 7.51 pt under the box, 7.2 pt line pitch. */
   nameGap: pt(7.51),
   nameLine: pt(7.2),

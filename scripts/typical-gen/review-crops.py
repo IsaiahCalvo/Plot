@@ -1,7 +1,8 @@
-"""Schneider crops for the review set: render each region of SE-011 at the plan's dpi.
+"""Schneider crops for the review set: render each region of its Schneider PDF at the plan's dpi.
 
-    python3 scripts/typical-gen/review-crops.py <SE-011.pdf> <crops.json>
+    python3 scripts/typical-gen/review-crops.py <crops.json>
 
+Each crop names its PDF, page, rect (points, as the page displays) and dpi.
 Called by review.mjs, which writes Plot's side of each region at the same scale and framing.
 """
 import json
@@ -12,11 +13,15 @@ import pymupdf
 
 
 def main() -> None:
-    doc = pymupdf.open(sys.argv[1])
-    for c in json.load(open(sys.argv[2])):
-        pix = doc[c["page"] - 1].get_pixmap(dpi=c["dpi"], clip=pymupdf.Rect(*c["rect"]), alpha=False)
+    docs = {}
+    for c in json.load(open(sys.argv[1])):
+        doc = docs.setdefault(c["pdf"], pymupdf.open(c["pdf"]))
+        page = doc[c["page"] - 1]
+        # 550 Madison and Columbia sheets are stored rotated 90 deg; rects are given as displayed.
+        clip = pymupdf.Rect(*c["rect"]) * page.derotation_matrix if page.rotation else pymupdf.Rect(*c["rect"])
+        pix = page.get_pixmap(dpi=c["dpi"], clip=clip, alpha=False)
         pix.save(c["png"])
-    os.remove(sys.argv[2])
+    os.remove(sys.argv[1])
 
 
 if __name__ == "__main__":
