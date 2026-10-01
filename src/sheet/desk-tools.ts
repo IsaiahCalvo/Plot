@@ -85,6 +85,7 @@ import { viewportInchesFromClient } from "./desk.ts";
 import { bindEditCommand } from "./edit-pointer.ts";
 import { editShapeTextInPlace, isEditingText, openTextEditor } from "./text-edit.ts";
 import { textTypeStart } from "./text-type-start.ts";
+import { bindViewConeDrag } from "./view-cone-drag.ts";
 import { createDoubleTapTracker, DOUBLE_TAP_MAX_DELAY_MS, DOUBLE_TAP_MOUSE_SLOP_PX, DOUBLE_TAP_TOUCH_SLOP_PX, type DoubleTapTracker } from "./double-tap.ts";
 
 /** The last press that placed a point, to read a double-click that finishes a Polyline. */
@@ -142,6 +143,8 @@ export function bindUnderlay(input: {
   onEditShapeText?: (shapeId: string, text: string) => void;
   onDropShape?: (xIn: number, yIn: number) => void;
   onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number) => void;
+  /** The view cone handle turned a camera (view-cone-drag.ts). */
+  onTurnCamera?: (deviceId: string, headingDeg: number) => void;
   onResizeBlock?: (blockId: string, widthIn: number, heightIn: number) => void;
   onResizeRatio?: (ratio: number) => void;
   pendingMarkerNoteId?: string | null;
@@ -422,6 +425,7 @@ export function bindUnderlay(input: {
     return true;
   };
   viewport.addEventListener("pointerdown", beginDeviceResize, true);
+  bindViewConeDrag({ viewport, desk: input.desk, onTurn: (deviceId, headingDeg) => input.onTurnCamera?.(deviceId, headingDeg) });
   viewport.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) {
       return;

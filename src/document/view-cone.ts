@@ -7,11 +7,11 @@ import { lensRange, type CameraLens } from "./typical-gen/camera-lens.ts";
  *
  * The cone's length is how far the camera still puts enough pixels on a
  * target for the chosen purpose (i-PRO's and every planner's rule):
- * reach = horizontal pixels / (pixels per metre x 2 x tan(angle / 2)).
+ * reach = horizontal pixels / (pixels per meter x 2 x tan(angle / 2)).
  */
 
 /**
- * IEC 62676-4 DORI pixel densities, pixels per metre at the target. The one
+ * IEC 62676-4 DORI pixel densities, pixels per meter at the target. The one
  * table to change if EDC wants other numbers.
  */
 export const DORI_PURPOSES = [

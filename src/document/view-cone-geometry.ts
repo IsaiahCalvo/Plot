@@ -4,7 +4,7 @@ import { DEFAULT_HEADING_DEG, purposeOf, viewAngleDeg, type DeviceView } from ".
 export type ConePoint = { readonly xIn: number; readonly yIn: number };
 
 export type ViewCone = {
-  /** Floor reach in metres (what the cone's arc stands for). */
+  /** Floor reach in meters (what the cone's arc stands for). */
   readonly reachM: number;
   /** The angle drawn per head, degrees. */
   readonly angleDeg: number;
@@ -37,7 +37,7 @@ export function slantReachM(lens: CameraLens, angleDeg: number, pxPerM: number):
  * its sight line at sqrt(d^2 - h^2) on the plan. No height known: d itself.
  *
  * A fisheye looks straight down: at plan distance r its picture holds
- * (circle px / lens angle) x atan(r / h) / r pixels per metre around the
+ * (circle px / lens angle) x atan(r / h) / r pixels per meter around the
  * circle (equidistant lens), which falls as r grows. Reach is where that
  * meets the purpose. With no height it is the h -> 0 limit.
  */

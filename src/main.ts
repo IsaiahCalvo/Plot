@@ -1206,6 +1206,17 @@ function bind(): void {
       onResizeDevice: (deviceId, widthIn, heightIn) => {
         void resizeDevice(deviceId, widthIn, heightIn);
       },
+      onTurnCamera: (deviceId, headingDeg) => {
+        if (!state.document) return;
+        try {
+          // Every frame of the turn writes; the release is the one undo step.
+          dragWrite(`drag:camera-turn:${deviceId}`, { type: "setDeviceView", deviceId, view: { headingDeg } }, "Turn camera");
+          saveSoon("Saved heading");
+          render();
+        } catch (error) {
+          setStatus(error instanceof Error ? error.message : "Could not turn that camera", "error");
+        }
+      },
       onMoveDevices: (deviceIds, dxIn, dyIn) => {
         void moveDevices(deviceIds, dxIn, dyIn);
       },
