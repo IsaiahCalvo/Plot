@@ -85,10 +85,10 @@ export function wiringDiagram(spec: TypicalSpec): WiringOut {
     // SE-011 (A1, B4, G1) and Galaxy (B3, D2) end the door position cable's (L3) words 1.46 pt nearer its run than the others.
     const gap = spec.context.kind === "door" && c.code === "L3" ? SE.homeTextGap - pt(1.46) : SE.homeTextGap;
     homeLines[i]!.forEach((s, k) =>
-      pen.prims.push({ t: "text", x: x + SE.homeTextDx + k * SE.homeLine, y: b.cableTop - gap, s, size: TEXT.body, rot: -90, tag: "home" }),
+      pen.prims.push({ t: "text", x: x + SE.homeTextDx + pt(c.homeDx ?? 0) + k * SE.homeLine, y: b.cableTop - gap, s, size: TEXT.body, rot: -90, tag: "home" }),
     );
     if (c.label) labels.push(...labelBox(x, b.labelTop, c.label, labelH, spec.context.kind === "door" ? "bottom" : "middle").prims);
-    pen.prims.push(...cableTick(x, b.tagTop, c.code, c.topTickSide === "right" ? 1 : -1));
+    pen.prims.push(...cableTick(x + pt(c.tagDx ?? 0), b.tagTop, c.code, c.topTickSide === "right" ? 1 : -1));
   });
   if (spec.labelLegend && homes.length) {
     // SE-011: next to the label box on a one-cable typical, further out on the door (28.35 pt).

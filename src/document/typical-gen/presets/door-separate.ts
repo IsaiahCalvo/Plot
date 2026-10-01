@@ -75,7 +75,7 @@ export const DOOR_MAGLOCK: TypicalSpec = {
   title: "Door Type B4 Layout and Wiring",
   titleFont: "calibri",
   titleAt: 85.4,
-  context: { ...SE011_DOOR, opening: "gate", mesh: { pitch: 6, bar: 0.75, dx: 0.37 }, trim: { entry: "plate", exit: "plate" }, floorLabel: true, callout: { many: { below: 3 } } },
+  context: { ...SE011_DOOR, opening: "gate", mesh: { pitch: 6, bar: 0.75, dx: 0.37, dxEntry: 3.43 }, trim: { entry: "plate", exit: "plate" }, floorLabel: true, callout: { many: { below: 3 } } },
   parts: [
     {
       id: "DC",
@@ -99,7 +99,7 @@ export const DOOR_MAGLOCK: TypicalSpec = {
   cables: [
     L1,
     {
-      id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel", tickSide: "left", topTickSide: "right",
+      id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel", tickSide: "left", topTickSide: "right", homeDx: -2.23,
       columnOver: lands("REX", "Relay 1 C", "Relay 1 NO"),
       boxConductors: ["Green", "White"],
       conductors: [

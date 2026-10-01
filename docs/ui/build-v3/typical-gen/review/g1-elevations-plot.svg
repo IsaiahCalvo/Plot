@@ -16,7 +16,7 @@
 <line x1="1.1476" y1="1.7804" x2="1.1007" y2="1.8194" stroke-width="0.0035"/>
 <line x1="1.1774" y1="1.8194" x2="1.1304" y2="1.8585" stroke-width="0.0035"/>
 <line x1="1.1789" y1="1.7882" x2="1.1007" y2="1.8499" stroke-width="0.0035"/>
-<rect x="1.1424" y="0.9601" width="0.0208" height="0.7969" stroke-width="0.0035" fill="none"/>
+<rect x="1.1632" y="0.9601" width="0.0156" height="0.7969" stroke-width="0.0035" fill="#fff"/>
 <path d="M0.9444 0.4444L1.0694 0.4444L1.0694 0.5694L0.9444 0.5694Z" stroke-width="0.0035" fill="none" stroke-dasharray="0.0243 0.0174"/>
 <polyline points="1.0694,0.5069 1.3507,0.5069 1.3507,1.4601" stroke-width="0.0069" fill="none"/>
 <line x1="1.4804" y1="0.7576" x2="1.4179" y2="0.7576" stroke-width="0.0035"/>
@@ -91,9 +91,14 @@
 <text x="0.7376" y="4.7638" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L1</text>
 <text x="1.7163" y="3.9594" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.7163 3.9594)">To Access</text>
 <text x="1.7997" y="3.9594" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.7997 3.9594)">Control Panel</text>
-<path d="M1.7351 4.7882C1.7351 4.7753 1.7141 4.7647 1.6883 4.7647C1.6624 4.7647 1.6413 4.7753 1.6413 4.7882C1.6413 4.8011 1.6624 4.8117 1.6883 4.8117C1.7141 4.8117 1.7351 4.8011 1.7351 4.7882" stroke-width="0.0035" fill="none"/>
-<path d="M1.6413 4.7885L1.5942 4.7414L1.5633 4.7414" stroke-width="0.0035" fill="none"/>
-<text x="1.5591" y="4.7638" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L2</text>
+<path d="M1.7249 4.7882C1.7249 4.7753 1.704 4.7647 1.6781 4.7647C1.6523 4.7647 1.6312 4.7753 1.6312 4.7882C1.6312 4.8011 1.6523 4.8117 1.6781 4.8117C1.704 4.8117 1.7249 4.8011 1.7249 4.7882" stroke-width="0.0035" fill="none"/>
+<path d="M1.6312 4.7885L1.5841 4.7414L1.5531 4.7414" stroke-width="0.0035" fill="none"/>
+<text x="1.549" y="4.7638" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L2</text>
+<text x="3.0367" y="3.9594" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 3.0367 3.9594)">To Lock Power</text>
+<text x="3.12" y="3.9594" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 3.12 3.9594)">Supply</text>
+<path d="M3.0554 4.7882C3.0554 4.7753 3.0344 4.7647 3.0086 4.7647C2.9828 4.7647 2.9617 4.7753 2.9617 4.7882C2.9617 4.8011 2.9828 4.8117 3.0086 4.8117C3.0344 4.8117 3.0554 4.8011 3.0554 4.7882" stroke-width="0.0035" fill="none"/>
+<path d="M2.9617 4.7885L2.9146 4.7414L2.8836 4.7414" stroke-width="0.0035" fill="none"/>
+<text x="2.8794" y="4.7638" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L4</text>
 <text x="3.5903" y="3.9797" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 3.5903 3.9797)">To Access</text>
 <text x="3.6737" y="3.9797" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 3.6737 3.9797)">Control Panel</text>
 <path d="M3.6091 4.7882C3.6091 4.7753 3.5881 4.7647 3.5623 4.7647C3.5365 4.7647 3.5154 4.7753 3.5154 4.7882C3.5154 4.8011 3.5365 4.8117 3.5623 4.8117C3.5881 4.8117 3.6091 4.8011 3.6091 4.7882" stroke-width="0.0035" fill="none"/>
@@ -117,9 +122,9 @@
 <line x1="0.8667" y1="8.2569" x2="1.2886" y2="8.3194" stroke-width="0.0035"/>
 <line x1="1.2886" y1="8.3194" x2="1.2886" y2="9.1944" stroke-width="0.0035"/>
 <line x1="1.6883" y1="4.0069" x2="1.6883" y2="8.2569" stroke-width="0.0139"/>
-<path d="M1.7351 8.1944C1.7351 8.1815 1.7141 8.171 1.6883 8.171C1.6624 8.171 1.6413 8.1815 1.6413 8.1944C1.6413 8.2074 1.6624 8.2179 1.6883 8.2179C1.7141 8.2179 1.7351 8.2074 1.7351 8.1944" stroke-width="0.0035" fill="none"/>
-<path d="M1.6413 8.1947L1.5942 8.1476L1.5633 8.1476" stroke-width="0.0035" fill="none"/>
-<text x="1.5591" y="8.17" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L2</text>
+<path d="M1.7249 8.1944C1.7249 8.1815 1.704 8.171 1.6781 8.171C1.6523 8.171 1.6312 8.1815 1.6312 8.1944C1.6312 8.2074 1.6523 8.2179 1.6781 8.2179C1.704 8.2179 1.7249 8.2074 1.7249 8.1944" stroke-width="0.0035" fill="none"/>
+<path d="M1.6312 8.1947L1.5841 8.1476L1.5531 8.1476" stroke-width="0.0035" fill="none"/>
+<text x="1.549" y="8.17" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L2</text>
 <line x1="1.6883" y1="8.2569" x2="1.5476" y2="8.3194" stroke-width="0.0035"/>
 <line x1="1.5476" y1="8.3194" x2="1.5476" y2="9.1944" stroke-width="0.0035"/>
 <line x1="1.6883" y1="8.2569" x2="1.6414" y2="8.3194" stroke-width="0.0035"/>
@@ -132,6 +137,10 @@
 <line x1="1.8289" y1="8.3194" x2="1.8289" y2="8.7569" stroke-width="0.0035"/>
 <line x1="1.8289" y1="8.7569" x2="2.3914" y2="8.9597" stroke-width="0.0035"/>
 <line x1="2.3914" y1="8.9597" x2="2.3914" y2="9.1944" stroke-width="0.0035"/>
+<line x1="3.0086" y1="4.0069" x2="3.0086" y2="8.2569" stroke-width="0.0139"/>
+<path d="M3.0554 8.1944C3.0554 8.1815 3.0344 8.171 3.0086 8.171C2.9828 8.171 2.9617 8.1815 2.9617 8.1944C2.9617 8.2074 2.9828 8.2179 3.0086 8.2179C3.0344 8.2179 3.0554 8.2074 3.0554 8.1944" stroke-width="0.0035" fill="none"/>
+<path d="M2.9617 8.1947L2.9146 8.1476L2.8836 8.1476" stroke-width="0.0035" fill="none"/>
+<text x="2.8794" y="8.17" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L4</text>
 <line x1="3.0086" y1="8.2569" x2="2.9149" y2="8.3194" stroke-width="0.0035"/>
 <line x1="2.9149" y1="8.3194" x2="2.9149" y2="8.7569" stroke-width="0.0035"/>
 <circle cx="2.9149" cy="8.7569" r="0.0235" stroke-width="0.0033" fill="#000"/>
@@ -157,6 +166,8 @@
 <text x="0.888" y="4.5764" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 0.888 4.5764)">CR-D-xx-yy</text>
 <path d="M1.6413 4.0694L1.7351 4.0694L1.7351 4.6319L1.6413 4.6319Z" stroke-width="0.0035" fill="#ffffff"/>
 <text x="1.7095" y="4.5764" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.7095 4.5764)">REX-D-xx-yy</text>
+<path d="M2.9617 4.0694L3.0554 4.0694L3.0554 4.6319L2.9617 4.6319Z" stroke-width="0.0035" fill="#ffffff"/>
+<text x="3.0299" y="4.5764" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 3.0299 4.5764)">LU-D-xx-yy</text>
 <path d="M3.5154 4.0694L3.6091 4.0694L3.6091 4.6319L3.5154 4.6319Z" stroke-width="0.0035" fill="#ffffff"/>
 <text x="3.5835" y="4.5764" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 3.5835 4.5764)">DC-D-xx-yy</text>
 <rect x="0.3824" y="9.1944" width="0.9688" height="0.75" stroke-width="0.0069" fill="none"/>

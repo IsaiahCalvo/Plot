@@ -63,7 +63,7 @@ export function drawConductors(spec: TypicalSpec, plan: WiringPlan, b: Bands, pe
       fanX = drawStripRun(spec, plan, b, pen, c, x, b.breakout, pinX);
     } else {
       pen.seg(c.id, x, b.cableTop, x, b.fanTop, weightOf(c));
-      pen.prims.push(...cableTick(x, b.fanTop - SE.stub, c.code, tickSide(plan.columns, c.id, c.tickSide)));
+      pen.prims.push(...cableTick(x + pt(c.tagDx ?? 0), b.fanTop - SE.stub, c.code, tickSide(plan.columns, c.id, c.tickSide)));
       spares.forEach((i, k) => {
         const sx = x + (k + 1) * SE.pitch;
         pen.path(`${c.id}#${i}`, [[x, b.breakout], [sx, b.breakout + SE.fan], [sx, b.breakout + SE.spare]]);
@@ -74,7 +74,7 @@ export function drawConductors(spec: TypicalSpec, plan: WiringPlan, b: Bands, pe
     used.forEach((i, k) => drawFan(spec, pen, c, i, fanX, b, pinX, c.fanSlots ? fanX + (k - (used.length - 1) / 2) * SE.pitch : undefined));
   }
   drawJumpers(spec, b, pen, pinX);
-  drawSpareLeads(plan, b, pen, landed);
+  drawSpareLeads(spec, plan, b, pen, landed);
 }
 
 /**
@@ -214,13 +214,20 @@ function drawJumpers(spec: TypicalSpec, b: Bands, pen: Pen, pinX: PinX) {
   });
 }
 
-/** Unused pigtails: a stub up to the splice row with its colour, as Schneider shows the spare white lead. */
-function drawSpareLeads(plan: WiringPlan, b: Bands, pen: Pen, landed: Set<string>) {
+/**
+ * Unused pigtails: a stub up to the splice row with its colour, as Schneider
+ * shows the spare white lead. Galaxy SEC-L03 stops the spare 4.5 pt short of
+ * the splice row on contacts whose series link runs along that row, so the
+ * lead stays clear of the link wire (no false T).
+ */
+function drawSpareLeads(spec: TypicalSpec, plan: WiringPlan, b: Bands, pen: Pen, landed: Set<string>) {
+  const linked = new Set((spec.jumpers ?? []).filter((j) => j.atSplice).flatMap((j) => [j.a.part, j.b.part]));
   for (const d of plan.devices) {
     for (const t of d.terminals) {
       if (!t.lead || landed.has(`${d.part.id}.${t.name}`)) continue;
       const x = d.pins.get(t.name)!;
-      pen.seg(`spare:${d.part.id}.${t.name}`, x, b.devTop, x, b.splice, WEIGHT.wire);
+      const top = linked.has(d.part.id) ? b.splice + SE.stub : b.splice;
+      pen.seg(`spare:${d.part.id}.${t.name}`, x, b.devTop, x, top, WEIGHT.wire);
       colorText(pen, x, b.splice + SE.fanColor, t.lead);
     }
   }

@@ -102,11 +102,11 @@
 <path d="M1.0847 4.7882C1.0847 4.7753 1.0637 4.7647 1.0378 4.7647C1.012 4.7647 0.9909 4.7753 0.9909 4.7882C0.9909 4.8011 1.012 4.8117 1.0378 4.8117C1.0637 4.8117 1.0847 4.8011 1.0847 4.7882" stroke-width="0.0035" fill="none"/>
 <path d="M0.9909 4.7885L0.9438 4.7414L0.9128 4.7414" stroke-width="0.0035" fill="none"/>
 <text x="0.9087" y="4.7638" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L1</text>
-<text x="1.6906" y="3.9594" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.6906 3.9594)">To Lock Power</text>
-<text x="1.7739" y="3.9594" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.7739 3.9594)">Supply</text>
-<path d="M1.7093 4.7882C1.7093 4.7753 1.6883 4.7647 1.6625 4.7647C1.6367 4.7647 1.6156 4.7753 1.6156 4.7882C1.6156 4.8011 1.6367 4.8117 1.6625 4.8117C1.6883 4.8117 1.7093 4.8011 1.7093 4.7882" stroke-width="0.0035" fill="none"/>
-<path d="M1.6156 4.7885L1.5685 4.7414L1.5375 4.7414" stroke-width="0.0035" fill="none"/>
-<text x="1.5333" y="4.7638" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L4</text>
+<text x="1.6756" y="3.9594" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.6756 3.9594)">To Lock Power</text>
+<text x="1.7589" y="3.9594" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.7589 3.9594)">Supply</text>
+<path d="M1.6943 4.7882C1.6943 4.7753 1.6733 4.7647 1.6475 4.7647C1.6217 4.7647 1.6006 4.7753 1.6006 4.7882C1.6006 4.8011 1.6217 4.8117 1.6475 4.8117C1.6733 4.8117 1.6943 4.8011 1.6943 4.7882" stroke-width="0.0035" fill="none"/>
+<path d="M1.6006 4.7885L1.5535 4.7414L1.5225 4.7414" stroke-width="0.0035" fill="none"/>
+<text x="1.5183" y="4.7638" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L4</text>
 <text x="1.9562" y="3.9594" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.9562 3.9594)">To Access</text>
 <text x="2.0395" y="3.9594" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.0395 3.9594)">Control Panel</text>
 <path d="M1.9749 4.7882C1.9749 4.7753 1.954 4.7647 1.9281 4.7647C1.9023 4.7647 1.8812 4.7753 1.8812 4.7882C1.8812 4.8011 1.9023 4.8117 1.9281 4.8117C1.954 4.8117 1.9749 4.8011 1.9749 4.7882" stroke-width="0.0035" fill="none"/>
@@ -212,15 +212,15 @@
 <line x1="1.2569" y1="8.3194" x2="1.2569" y2="8.7569" stroke-width="0.0035"/>
 <circle cx="1.2569" cy="8.7569" r="0.0235" stroke-width="0.0033" fill="#000"/>
 <line x1="1.3194" y1="8.7569" x2="1.3194" y2="9.1944" stroke-width="0.0035"/>
-<line x1="1.6625" y1="4.0069" x2="1.6625" y2="5.8819" stroke-width="0.0139"/>
-<line x1="1.6625" y1="5.8819" x2="1.6156" y2="5.9444" stroke-width="0.0035"/>
-<line x1="1.6156" y1="5.9444" x2="1.6156" y2="7.1944" stroke-width="0.0035"/>
-<line x1="1.6156" y1="7.1944" x2="1.6938" y2="7.4444" stroke-width="0.0035"/>
+<line x1="1.6475" y1="4.0069" x2="1.6475" y2="5.8819" stroke-width="0.0139"/>
+<line x1="1.6475" y1="5.8819" x2="1.6006" y2="5.9444" stroke-width="0.0035"/>
+<line x1="1.6006" y1="5.9444" x2="1.6006" y2="7.1944" stroke-width="0.0035"/>
+<line x1="1.6006" y1="7.1944" x2="1.6938" y2="7.4444" stroke-width="0.0035"/>
 <line x1="1.6938" y1="7.8819" x2="1.6938" y2="8.1319" stroke-width="0.0035"/>
 <line x1="1.6938" y1="8.1319" x2="1.7406" y2="8.1944" stroke-width="0.0035"/>
-<line x1="1.6625" y1="5.8819" x2="1.7094" y2="5.9444" stroke-width="0.0035"/>
-<line x1="1.7094" y1="5.9444" x2="1.7094" y2="7.1944" stroke-width="0.0035"/>
-<line x1="1.7094" y1="7.1944" x2="1.7875" y2="7.4444" stroke-width="0.0035"/>
+<line x1="1.6475" y1="5.8819" x2="1.6944" y2="5.9444" stroke-width="0.0035"/>
+<line x1="1.6944" y1="5.9444" x2="1.6944" y2="7.1944" stroke-width="0.0035"/>
+<line x1="1.6944" y1="7.1944" x2="1.7875" y2="7.4444" stroke-width="0.0035"/>
 <line x1="1.7875" y1="7.8819" x2="1.7875" y2="8.1319" stroke-width="0.0035"/>
 <line x1="1.7875" y1="8.1319" x2="1.7406" y2="8.1944" stroke-width="0.0035"/>
 <line x1="1.7406" y1="8.1944" x2="1.7406" y2="8.2569" stroke-width="0.01"/>
@@ -363,12 +363,12 @@
 <line x1="1.1319" y1="9.1944" x2="1.1319" y2="8.7569" stroke-width="0.0035"/>
 <line x1="2.1632" y1="9.1944" x2="2.1632" y2="8.7569" stroke-width="0.0035"/>
 <line x1="3.0694" y1="9.1944" x2="3.0694" y2="8.7569" stroke-width="0.0035"/>
-<line x1="4.1632" y1="9.1944" x2="4.1632" y2="8.7569" stroke-width="0.0035"/>
-<line x1="4.6632" y1="9.1944" x2="4.6632" y2="8.7569" stroke-width="0.0035"/>
+<line x1="4.1632" y1="9.1944" x2="4.1632" y2="8.8194" stroke-width="0.0035"/>
+<line x1="4.6632" y1="9.1944" x2="4.6632" y2="8.8194" stroke-width="0.0035"/>
 <path d="M0.9909 4.0694L1.0847 4.0694L1.0847 4.6319L0.9909 4.6319Z" stroke-width="0.0035" fill="#ffffff"/>
 <text x="1.0591" y="4.5764" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.0591 4.5764)">CR-310-Ryyzz</text>
-<path d="M1.6156 4.0694L1.7093 4.0694L1.7093 4.6319L1.6156 4.6319Z" stroke-width="0.0035" fill="#ffffff"/>
-<text x="1.6838" y="4.5764" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.6838 4.5764)">LU-310-Ryyzz</text>
+<path d="M1.6006 4.0694L1.6943 4.0694L1.6943 4.6319L1.6006 4.6319Z" stroke-width="0.0035" fill="#ffffff"/>
+<text x="1.6688" y="4.5764" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.6688 4.5764)">LU-310-Ryyzz</text>
 <path d="M1.8812 4.0694L1.9749 4.0694L1.9749 4.6319L1.8812 4.6319Z" stroke-width="0.0035" fill="#ffffff"/>
 <text x="1.9494" y="4.5764" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.9494 4.5764)">REX-310-Ryyzz</text>
 <path d="M3.9756 4.0694L4.0694 4.0694L4.0694 4.6319L3.9756 4.6319Z" stroke-width="0.0035" fill="#ffffff"/>
@@ -518,9 +518,9 @@
 <text x="1.2469" y="8.9764" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.2469 8.9764)">White</text>
 <text x="1.2782" y="8.5389" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.2782 8.5389)">Green</text>
 <text x="1.3407" y="8.9764" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.3407 8.9764)">Green</text>
-<text x="1.6369" y="6.1333" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.6369 6.1333)">Red</text>
+<text x="1.6219" y="6.1333" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.6219 6.1333)">Red</text>
 <text x="1.715" y="8.0347" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.715 8.0347)">Rd</text>
-<text x="1.7306" y="6.1333" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.7306 6.1333)">Black</text>
+<text x="1.7156" y="6.1333" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.7156 6.1333)">Black</text>
 <text x="1.8088" y="8.0347" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.8088 8.0347)">Bk</text>
 <text x="1.6219" y="8.5389" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.6219 8.5389)">Red</text>
 <text x="1.6219" y="8.9764" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.6219 8.9764)">Red</text>

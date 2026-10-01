@@ -75,7 +75,7 @@ export const DOOR_PAIR_EXIT: TypicalSpec = {
       ],
     },
     {
-      id: "L4", code: "L4", label: "LU-310-Ryyzz", home: "To Lock Power Supply", via: ["PT"],
+      id: "L4", code: "L4", label: "LU-310-Ryyzz", home: "To Lock Power Supply", via: ["PT"], columnShift: -1.08,
       conductors: [
         { color: "Red", to: lands("LK", "Lock +") },
         { color: "Black", to: lands("LK", "Lock -") },

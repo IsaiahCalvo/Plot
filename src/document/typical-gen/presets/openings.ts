@@ -43,10 +43,13 @@ export const DOOR_CAGE: TypicalSpec = {
   title: "Door Type D5 Layout and Wiring",
   context: { ...DOOR_CTX, opening: "gate" },
   parts: [
-    { ...doorContact("DC"), label: "Gate Contact", keyText: "Gate Contact" },
+    // Exit view, SE-011 B4's way: every run leaves the box's right edge, the farthest highest, so none crosses
+    // (push button top + 2.25 pt, strike at the centre line, contact 2.25 pt under it). The button sits a lane
+    // (6.75 pt) beyond the strike's jamb run so the two runs never share a line.
+    { ...doorContact("DC"), label: "Gate Contact", keyText: "Gate Contact", elevation: { lane: 6.75 } },
     { ...CARD_READER },
-    { ...ELECTRIC_STRIKE, productId: "Electric strike, fail-safe (by others)" },
-    { ...rexPushButton("PB"), slot: "wallLatch" },
+    { ...ELECTRIC_STRIKE, productId: "Electric strike, fail-safe (by others)", elevation: { lane: 4.5 } },
+    { ...rexPushButton("PB"), slot: "wallLatch", elevation: { fromCenterIn: 36.6, lane: 2.25 } },
     junctionBox(),
   ],
   cables: [
@@ -109,7 +112,8 @@ export const DOOR_SLIDER: TypicalSpec = {
   code: "G5",
   title: "Door Type G5 Layout and Wiring",
   context: SLIDER,
-  parts: [doorContact("DC"), { ...CARD_READER }, doorOperator("OP", "sliding"), glassBreak("GB"), junctionBox()],
+  // Exit view: the glass-break run leaves the box's left edge above the contact's, so the two never cross.
+  parts: [{ ...doorContact("DC"), elevation: { lane: 4.5 } }, { ...CARD_READER }, doorOperator("OP", "sliding"), { ...glassBreak("GB"), elevation: { lane: 2.25 } }, junctionBox()],
   cables: [
     L1,
     L3,
