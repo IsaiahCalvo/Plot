@@ -62,6 +62,7 @@ export const DOOR_STRIKE_MOTION: TypicalSpec = {
       // SE-011: the column over the power pins plus a pitch; Green and White fan to the next slots, then slant into relay 1.
       columnOver: lands("REX", "Power -", "Power +"),
       columnShift: 6.75,
+      tagDx: -0.73,
       fanSlots: true,
       conductors: [
         { color: "Black", to: lands("REX", "Power -") },

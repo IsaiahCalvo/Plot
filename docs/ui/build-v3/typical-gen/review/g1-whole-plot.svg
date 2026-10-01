@@ -16,7 +16,7 @@
 <line x1="1.1476" y1="1.7804" x2="1.1007" y2="1.8194" stroke-width="0.0035"/>
 <line x1="1.1774" y1="1.8194" x2="1.1304" y2="1.8585" stroke-width="0.0035"/>
 <line x1="1.1789" y1="1.7882" x2="1.1007" y2="1.8499" stroke-width="0.0035"/>
-<rect x="1.1424" y="0.9601" width="0.0208" height="0.7969" stroke-width="0.0035" fill="none"/>
+<rect x="1.1632" y="0.9601" width="0.0156" height="0.7969" stroke-width="0.0035" fill="#fff"/>
 <path d="M0.9444 0.4444L1.0694 0.4444L1.0694 0.5694L0.9444 0.5694Z" stroke-width="0.0035" fill="none" stroke-dasharray="0.0243 0.0174"/>
 <polyline points="1.0694,0.5069 1.3507,0.5069 1.3507,1.4601" stroke-width="0.0069" fill="none"/>
 <line x1="1.4804" y1="0.7576" x2="1.4179" y2="0.7576" stroke-width="0.0035"/>
@@ -91,9 +91,9 @@
 <text x="0.7376" y="4.7638" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L1</text>
 <text x="1.7163" y="3.9594" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.7163 3.9594)">To Access</text>
 <text x="1.7997" y="3.9594" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.7997 3.9594)">Control Panel</text>
-<path d="M1.7351 4.7882C1.7351 4.7753 1.7141 4.7647 1.6883 4.7647C1.6624 4.7647 1.6413 4.7753 1.6413 4.7882C1.6413 4.8011 1.6624 4.8117 1.6883 4.8117C1.7141 4.8117 1.7351 4.8011 1.7351 4.7882" stroke-width="0.0035" fill="none"/>
-<path d="M1.6413 4.7885L1.5942 4.7414L1.5633 4.7414" stroke-width="0.0035" fill="none"/>
-<text x="1.5591" y="4.7638" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L2</text>
+<path d="M1.7249 4.7882C1.7249 4.7753 1.704 4.7647 1.6781 4.7647C1.6523 4.7647 1.6312 4.7753 1.6312 4.7882C1.6312 4.8011 1.6523 4.8117 1.6781 4.8117C1.704 4.8117 1.7249 4.8011 1.7249 4.7882" stroke-width="0.0035" fill="none"/>
+<path d="M1.6312 4.7885L1.5841 4.7414L1.5531 4.7414" stroke-width="0.0035" fill="none"/>
+<text x="1.549" y="4.7638" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L2</text>
 <text x="3.0367" y="3.9594" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 3.0367 3.9594)">To Lock Power</text>
 <text x="3.12" y="3.9594" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 3.12 3.9594)">Supply</text>
 <path d="M3.0554 4.7882C3.0554 4.7753 3.0344 4.7647 3.0086 4.7647C2.9828 4.7647 2.9617 4.7753 2.9617 4.7882C2.9617 4.8011 2.9828 4.8117 3.0086 4.8117C3.0344 4.8117 3.0554 4.8011 3.0554 4.7882" stroke-width="0.0035" fill="none"/>
@@ -122,9 +122,9 @@
 <line x1="0.8667" y1="8.2569" x2="1.2886" y2="8.3194" stroke-width="0.0035"/>
 <line x1="1.2886" y1="8.3194" x2="1.2886" y2="9.1944" stroke-width="0.0035"/>
 <line x1="1.6883" y1="4.0069" x2="1.6883" y2="8.2569" stroke-width="0.0139"/>
-<path d="M1.7351 8.1944C1.7351 8.1815 1.7141 8.171 1.6883 8.171C1.6624 8.171 1.6413 8.1815 1.6413 8.1944C1.6413 8.2074 1.6624 8.2179 1.6883 8.2179C1.7141 8.2179 1.7351 8.2074 1.7351 8.1944" stroke-width="0.0035" fill="none"/>
-<path d="M1.6413 8.1947L1.5942 8.1476L1.5633 8.1476" stroke-width="0.0035" fill="none"/>
-<text x="1.5591" y="8.17" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L2</text>
+<path d="M1.7249 8.1944C1.7249 8.1815 1.704 8.171 1.6781 8.171C1.6523 8.171 1.6312 8.1815 1.6312 8.1944C1.6312 8.2074 1.6523 8.2179 1.6781 8.2179C1.704 8.2179 1.7249 8.2074 1.7249 8.1944" stroke-width="0.0035" fill="none"/>
+<path d="M1.6312 8.1947L1.5841 8.1476L1.5531 8.1476" stroke-width="0.0035" fill="none"/>
+<text x="1.549" y="8.17" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L2</text>
 <line x1="1.6883" y1="8.2569" x2="1.5476" y2="8.3194" stroke-width="0.0035"/>
 <line x1="1.5476" y1="8.3194" x2="1.5476" y2="9.1944" stroke-width="0.0035"/>
 <line x1="1.6883" y1="8.2569" x2="1.6414" y2="8.3194" stroke-width="0.0035"/>

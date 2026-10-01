@@ -318,6 +318,10 @@ export interface CableSpec {
   stripTagDx?: number;
   /** Side of the top tag's leader, in the junction box (SE-011 B4: L2 on the right). Default left. */
   topTickSide?: "left" | "right";
+  /** Home-run words this far right of the usual place, points (SE-011 B4's L2 words sit 2.23 pt further left). */
+  homeDx?: number;
+  /** Both code tags (box top and breakout) this far right of the cable, points (SE-011 G1: L2's tags 0.73 pt left). */
+  tagDx?: number;
   /**
    * Conductors fan to evenly spaced slots under the tag, then run down and
    * slant across to pins that are not under their slot (SE-011 G1's L2 into relay 1).
@@ -468,9 +472,11 @@ export interface DoorContext {
   /**
    * Cage mesh as SE-011 B4 fills its leaf (a tiled pattern): bars `bar` points wide every `pitch` points,
    * starting `dx` points left of the opening and at its head, cut at the opening; no leaf outline
-   * (B4: pitch 6, bar 0.75, dx 0.37). Default: sixteen rows of square cells inside a 1-1/2 in leaf frame.
+   * (B4: pitch 6, bar 0.75, dx 0.37). `dxEntry`: the entry view's own `dx` (SE-011's tile runs in page
+   * phase, so B4's entry view, 81 pt left of the exit view, is half a tile off: 3.43).
+   * Default: sixteen rows of square cells inside a 1-1/2 in leaf frame.
    */
-  mesh?: { pitch: number; bar: number; dx: number };
+  mesh?: { pitch: number; bar: number; dx: number; dxEntry?: number };
   /** "Floor" in italics at the floor line (SE-011 B4). */
   floorLabel?: boolean;
   /**

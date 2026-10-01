@@ -218,14 +218,15 @@ export function planWiring(spec: TypicalSpec, left = 0.35): WiringPlan {
     inside.push({ part: p, terminals: p.terminals, box: { x: cx - w / 2, y: 0, w, h: pt(72) }, pins: new Map() });
   }
   const { strips, stripPins } = planStrips(spec, columns, pinX);
-  // Cables into a strip ahead of the last one: column 2.25 pt left of their first pin (SE-011's L4).
+  // Cables into a strip ahead of the last one: column 2.25 pt left of their first pin (SE-011's L4),
+  // then the cable's columnShift (Galaxy B3's L4 sits 3.1 pt left of the pin).
   for (const s of strips) {
     const through = spec.cables.filter((c) => c.via?.includes(s.part.id)).sort((a, b) => columns.get(a.id)! - columns.get(b.id)!);
     const assign = stripPins.get(s.part.id)!;
     for (const c of through.slice(0, -1)) {
       const first = conductorOrder(c, pinX).find((i) => c.conductors[i]!.to.length);
       const pin = first === undefined ? undefined : s.pins.get(assign.get(`${c.id}#${first}`)!);
-      if (pin !== undefined) columns.set(c.id, pin - SE.stripLead);
+      if (pin !== undefined) columns.set(c.id, pin - SE.stripLead + pt(c.columnShift ?? 0));
     }
   }
   const all = [...devices, ...strips, ...inside].map((d) => d.box.x + d.box.w);

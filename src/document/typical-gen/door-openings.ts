@@ -84,14 +84,15 @@ function lite(x0: number, x1: number, top: number, line: Pen): Prim[] {
 }
 
 /** SE-011 SEC-L03 B4's mesh: a pattern of bars filling the opening, cut at its edges, no leaf outline (page 83). */
-function patternMesh(v: DoorView, grid: { pitch: number; bar: number; dx: number }): Prim[] {
+function patternMesh(v: DoorView, grid: { pitch: number; bar: number; dx: number; dxEntry?: number }): Prim[] {
   const x0 = px(v, v.openL);
   const x1 = px(v, v.openR);
   const y0 = py(v, v.ctx.heightIn);
   const y1 = v.floorY;
   const bar = (x: number, y: number, w: number, h: number): Prim => ({ t: "rect", x, y, w, h, sw: 0, fill: "#000", tag: "mesh" });
   const out: Prim[] = [];
-  for (let x = x0 - pt(grid.dx); x < x1; x += pt(grid.pitch)) {
+  const dx = v.face === "entry" ? (grid.dxEntry ?? grid.dx) : grid.dx;
+  for (let x = x0 - pt(dx); x < x1; x += pt(grid.pitch)) {
     const a = Math.max(x, x0);
     const b = Math.min(x + pt(grid.bar), x1);
     if (b > a) out.push(bar(a, y0, b - a, y1 - y0));
@@ -116,7 +117,7 @@ function mesh(v: DoorView, line: Pen): Prim[] {
  * Door hardware drawn at the lock height, as SE-011 draws it (points on its
  * 72 pt door, real inches here): plate (B4: a 3.38 x 6.75 pt trim plate
  * 1.68 pt in from the latch edge, cylinder near its top), pull (G1 entry: a
- * 1.12 pt bar 4.5 to 6 in off the latch edge, 18 to 94.5 in), bar (G1 exit:
+ * 1.12 pt bar 3.38 to 4.5 pt off the latch edge, 18 to 94.5 in), bar (G1 exit:
  * an L, down the hinge stile then across to the latch at the lock height).
  */
 export function drawTrim(v: DoorView, kind: string, lockIn: number): Prim[] {
@@ -133,9 +134,10 @@ export function drawTrim(v: DoorView, kind: string, lockIn: number): Prim[] {
     ];
   }
   if (kind === "pull") {
-    const a = px(v, latch - latchSign * 4.5 * k);
-    const b = px(v, latch - latchSign * 6 * k);
-    return [{ t: "rect", x: Math.min(a, b), y: py(v, 94.5), w: Math.abs(b - a), h: py(v, 18) - py(v, 94.5), sw: WEIGHT.thin, tag: "trim" }];
+    // SE-011 G1 (page 87): a white 1.12 pt bar, 3.38 to 4.5 pt off the latch edge (147.37-148.49 against 151.87).
+    const a = px(v, latch - latchSign * 3.38 * k);
+    const b = px(v, latch - latchSign * 4.5 * k);
+    return [{ t: "rect", x: Math.min(a, b), y: py(v, 94.5), w: Math.abs(b - a), h: py(v, 18) - py(v, 94.5), sw: WEIGHT.thin, fill: "#fff", tag: "trim" }];
   }
   // bar: two lines 1.12 pt apart, 3.23 pt in from the hinge edge, bending at the lock height to run to 3.5 pt short of the latch edge.
   const d = latchSign; // from the hinge edge into the leaf
