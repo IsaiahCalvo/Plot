@@ -1,13 +1,13 @@
 import { TEXT, WEIGHT, pt, textWidth, wrap, type Prim } from "./geometry.ts";
 import { SE } from "./se011.ts";
-import { coil, contact, jack, openTerminal, screwTerminal } from "./symbols.ts";
+import { coil, contact, jack, openTerminal, TERMINAL_R } from "./symbols.ts";
 import { anchorAt } from "./symbols/index.ts";
 import { terminalLabel, terminalTextDepth, type DeviceSlot } from "./wiring-layout.ts";
 
 /**
  * Device boxes along the bottom of a wiring diagram, laid out the way SE-011
- * draws them: 54 pt boxes, screw terminals on the top edge with their names in
- * Arial, pigtail circles 6.75 pt down, contact plates and the coil under them,
+ * draws them: 54 pt boxes, terminals on the top edge with their names in
+ * Arial (every terminal the same open circle), pigtail circles 6.75 pt down, contact plates and the coil under them,
  * the note ("When the door is open") outside the box on its left.
  */
 
@@ -38,7 +38,10 @@ export function drawDevice(slot: DeviceSlot, top: number): Prim[] {
         out.push({ t: "line", x1: x, y1: top, x2: x, y2: wy, w: WEIGHT.wire, tag: "pinStub" });
         out.push(...openTerminal(x, cy));
       } else {
-        out.push(...screwTerminal(x, top + SE.pitch / 2));
+        // The same open circle as a pigtail's, just under the box top; the wire runs on to it.
+        const cy = top + SE.pitch / 2;
+        out.push({ t: "line", x1: x, y1: top, x2: x, y2: cy - TERMINAL_R, w: WEIGHT.wire, tag: "pinStub" });
+        out.push(...openTerminal(x, cy));
         out.push({
           t: "text",
           x: x + SE.termTextDx,

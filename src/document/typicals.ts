@@ -1,4 +1,5 @@
 import type { CableSpec } from "./device-links.ts";
+import type { TypicalSpec } from "./typical-gen/types.ts";
 
 /**
  * A Typical: one numbered install detail (Door Type A1, Camera Type N1). The
@@ -94,6 +95,12 @@ export type Typical = {
   readonly pinned: boolean;
   /** The library Typical this one was copied from, and that copy's version. */
   readonly library?: { readonly id: string; readonly version: number };
+  /**
+   * Its wiring as data: the parts with their terminals and where each cable
+   * conductor lands (src/document/typical-gen/types.ts). Edited in the
+   * terminal editor; the generated drawing is built from it.
+   */
+  readonly wiring?: TypicalSpec;
 };
 
 export class TypicalError extends Error {

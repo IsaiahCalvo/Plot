@@ -1,4 +1,5 @@
 import { parseCableSpec } from "./device-links.ts";
+import { parseWiring } from "./typical-wiring-parse.ts";
 import {
   emptyOperation,
   isTypicalKind,
@@ -54,6 +55,7 @@ export function parseTypical(value: unknown): Typical {
   const library = isRecord(value.library) && typeof value.library.id === "string"
     ? { library: { id: value.library.id, version: Number(value.library.version) || 1 } }
     : {};
+  const wiring = value.wiring === undefined ? null : parseWiring(value.wiring);
   return {
     id,
     kind: value.kind,
@@ -69,6 +71,7 @@ export function parseTypical(value: unknown): Typical {
     cableLabelRule: text(value.cableLabelRule),
     pinned: value.pinned === true,
     ...library,
+    ...(wiring ? { wiring } : {}),
   };
 }
 

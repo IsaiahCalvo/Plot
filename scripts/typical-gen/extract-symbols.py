@@ -25,7 +25,6 @@ OUT = ROOT / "src/document/typical-gen/symbols/schneider-symbols.ts"
 
 # id: (page, clip x0 y0 x1 y1 in pt, origin pt, anchors pt (absolute), skip widths, note)
 SYMBOLS = {
-    "screwTerminal": (81, (92.8, 684.5, 98.5, 690.2), (95.63, 687.37), {"wire": (95.63, 684.0)}, (), "Card reader screw terminal, SEC-L01"),
     "openTerminal": (81, (184.0, 688.0, 189.5, 693.5), (186.75, 690.75), {"wire": (186.75, 688.5), "leg": (186.75, 693.0)}, (), "Pigtail terminal circle, door contact"),
     "spliceDot": (81, (184.5, 650.3, 189.0, 654.7), (186.75, 652.5), {}, (), "Splice dot, conductor to pigtail"),
     "contactNO": (81, (182.9, 708.0, 190.6, 713.6), (186.75, 708.75), {"top": (186.75, 708.75), "bottom": (186.75, 713.25)}, (), "Normally open contact plates"),

@@ -209,8 +209,8 @@ export const DOOR_A1: TypicalSpec = {
       conductors: [
         { color: "White", to: [{ part: "LK", terminal: "REX NO" }] },
         { color: "Green", to: [{ part: "LK", terminal: "REX C" }] },
-        { color: "Red", to: [] },
-        { color: "Black", to: [] },
+        { color: "Red", to: [], spare: true },
+        { color: "Black", to: [], spare: true },
       ],
     },
   ],

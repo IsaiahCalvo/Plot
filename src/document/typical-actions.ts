@@ -11,6 +11,8 @@ import {
 } from "./device-links.ts";
 import type { Device, Stencil } from "./device.ts";
 import { copyLibraryTypical } from "./typicals-library.ts";
+import { WiringError, type WiringEdit } from "./typical-wiring.ts";
+import { applyWiringEdit } from "./typical-wiring-edit.ts";
 import {
   emptyOperation,
   nextTypicalNumber,
@@ -53,6 +55,8 @@ export type TypicalAction =
   | { readonly type: "addTypical"; readonly kind: TypicalKind; readonly family?: string; readonly id?: string; readonly patch?: TypicalPatch }
   | { readonly type: "copyLibraryTypical"; readonly typical: Typical; readonly cableTypes: readonly CableType[]; readonly id?: string }
   | { readonly type: "editTypical"; readonly typicalId: string; readonly patch: TypicalPatch }
+  /** One terminal or landing edit in the terminal editor: one undo step. */
+  | { readonly type: "editTypicalWiring"; readonly typicalId: string; readonly edit: WiringEdit }
   | { readonly type: "setTypicalCode"; readonly typicalId: string; readonly family: string; readonly number: number }
   | { readonly type: "renumberTypicals"; readonly family: string }
   | { readonly type: "deleteTypical"; readonly typicalId: string }
@@ -63,7 +67,7 @@ export type TypicalAction =
   | { readonly type: "setTagStyle"; readonly style: TagStyle };
 
 export const TYPICAL_ACTION_TYPES: readonly TypicalAction["type"][] = [
-  "addCableType", "editCableType", "deleteCableType", "addTypical", "copyLibraryTypical", "editTypical", "setTypicalCode",
+  "addCableType", "editCableType", "deleteCableType", "addTypical", "copyLibraryTypical", "editTypical", "editTypicalWiring", "setTypicalCode",
   "renumberTypicals", "deleteTypical", "setDeviceTypical", "setDeviceCable", "setDeviceLinkText", "setBlockDefaultTypical", "setTagStyle",
 ];
 
@@ -85,7 +89,7 @@ export class TypicalActionError extends Error {
 
 function fail(error: unknown, fallback: string): never {
   if (error instanceof TypicalActionError) throw error;
-  if (error instanceof TypicalError || error instanceof CableTypeError || error instanceof DeviceLinkError) throw new TypicalActionError(error.message);
+  if (error instanceof TypicalError || error instanceof CableTypeError || error instanceof DeviceLinkError || error instanceof WiringError) throw new TypicalActionError(error.message);
   throw new TypicalActionError(error instanceof Error ? error.message : fallback);
 }
 
@@ -210,6 +214,13 @@ function applyTypicalCore(host: TypicalHost, action: TypicalAction): Partial<Typ
     case "editTypical": {
       const current = requireTypical(host, action.typicalId);
       return { typicals: host.typicals.map((item) => (item.id === current.id ? patched(item, action.patch) : item)) };
+    }
+    case "editTypicalWiring": {
+      const current = requireTypical(host, action.typicalId);
+      if (!current.wiring) throw new TypicalActionError(`${typicalCode(current)} has no wiring to edit`);
+      const wiring = applyWiringEdit(current.wiring, action.edit);
+      if (wiring === current.wiring) return {};
+      return { typicals: host.typicals.map((item) => (item.id === current.id ? { ...item, wiring } : item)) };
     }
     case "setTypicalCode": {
       const current = requireTypical(host, action.typicalId);

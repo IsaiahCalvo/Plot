@@ -1,0 +1,100 @@
+import { cableTypeIdFor } from "./cable-types.ts";
+import { CARD_READER_WIEGAND, DOOR_A1, DOOR_CONTACT, withWiegandReader } from "./typical-gen/presets/door-a1.ts";
+import { DOOR_STRIKE } from "./typical-gen/presets/door-strike.ts";
+import type { PartSpec, TypicalSpec } from "./typical-gen/types.ts";
+import type { LibraryPart } from "./typicals-library-parts.ts";
+import type { Typical, TypicalPart } from "./typicals.ts";
+
+/**
+ * Built-in Typicals that carry their wiring as data, and the built-in library
+ * parts. A2 is A1 with a Wiegand reader (HID Signo terminals 1 to 10) and a
+ * six-conductor L1; A5 is the strike door with a REX motion sensor wired by
+ * its relay only, its L2 red and black left spare. Both are starting points
+ * the terminal editor turns into what a job needs.
+ */
+
+function part(key: number, description: string, byOthers = false): TypicalPart {
+  return { key, description, maker: "", partNumber: "", byOthers };
+}
+
+/**
+ * A REX motion sensor wired by its relay only, the way SE-011 leaves L2's red
+ * and black spare. Its printed terminal words are not confirmed (component
+ * primer), so the terminals are named by function.
+ */
+export const REX_MOTION_RELAY: PartSpec = {
+  ...DOOR_STRIKE.parts.find((p) => p.id === "REX")!,
+  productId: "PIR request-to-exit sensor, relay only",
+  terminals: [{ name: "Relay 1 NO" }, { name: "Relay 1 C" }],
+};
+
+const A5_WIRING: TypicalSpec = {
+  ...DOOR_STRIKE,
+  parts: DOOR_STRIKE.parts.map((p) => (p.id === "REX" ? REX_MOTION_RELAY : p)),
+  cables: DOOR_STRIKE.cables.map((c) =>
+    c.id !== "L2" ? c : { ...c, conductors: c.conductors.map((k) => (k.color === "Red" || k.color === "Black" ? { color: k.color, to: [], spare: true } : k)) },
+  ),
+};
+
+const DOOR_OPERATION = {
+  ingress: "Valid card read releases electric lock and allows ingress.",
+  egress: "Free egress at all times. Request-to-exit switch in electric lock provides request-to-exit signal to security system.",
+  fireAlarm: "In the event of fire alarm, fail-safe lock allows free ingress and egress. Fail-secure lock allows free egress and no ingress.",
+};
+
+export const BUILTIN_A2: Typical = {
+  id: "lib-door-a2",
+  kind: "door",
+  family: "A",
+  number: 2,
+  title: "Layout and Wiring",
+  subtitle: "Card Reader Door, Wiegand Reader",
+  drawing: { kind: "none" },
+  parts: [
+    part(1, "Door Contact"),
+    part(2, "Card Reader, Wiegand"),
+    part(3, "Electrified Mortise Lock with REX Switch", true),
+    part(4, "Electrified Power Transfer Hinge", true),
+    part(5, "Junction Box", true),
+  ],
+  operation: DOOR_OPERATION,
+  notes: ["Cable Label: xx-Floor Number, yy-Device Number."],
+  defaultCable: { kind: "list", items: [{ cableTypeId: cableTypeIdFor("L"), count: 1 }] },
+  cableLabelRule: "CR-D-xx-yy",
+  pinned: false,
+  library: { id: "lib-door-a2", version: 1 },
+  wiring: { ...withWiegandReader(DOOR_A1), code: "A2", title: "Door Type A2 Layout and Wiring" },
+};
+
+export const BUILTIN_A5: Typical = {
+  id: "lib-door-a5",
+  kind: "door",
+  family: "A",
+  number: 5,
+  title: "Layout and Wiring",
+  subtitle: "Card Reader Door, Electric Strike, REX Motion Sensor",
+  drawing: { kind: "none" },
+  parts: [part(1, "Door Contact"), part(2, "Card Reader"), part(3, "REX Motion Sensor"), part(4, "Electric Strike", true), part(5, "Junction Box", true)],
+  operation: {
+    ingress: "Valid card read releases electric strike and allows ingress.",
+    egress: "Free egress at all times by mechanical hardware. REX motion sensor shunts the door contact.",
+    fireAlarm: "Fail-secure strike stays locked from the entry side; free egress is kept.",
+  },
+  notes: [],
+  defaultCable: { kind: "list", items: [{ cableTypeId: cableTypeIdFor("L"), count: 1 }] },
+  cableLabelRule: "CR-D-xx-yy",
+  pinned: false,
+  library: { id: "lib-door-a5", version: 1 },
+  wiring: A5_WIRING,
+};
+
+/** Library parts Plot ships. No OSDP reader: that one is made from the Wiegand reader. */
+export function builtinLibraryParts(): LibraryPart[] {
+  const strike = DOOR_STRIKE.parts.find((p) => p.id === "ES")!;
+  return [
+    { id: "wiegand-reader-hid-signo", name: "Wiegand reader, HID Signo terminal strip", part: CARD_READER_WIEGAND, version: 1 },
+    { id: "rex-motion-sensor-relay", name: "REX motion sensor, relay only", part: REX_MOTION_RELAY, version: 1 },
+    { id: "door-contact-form-c", name: "Door contact, form C leads", part: DOOR_CONTACT, version: 1 },
+    { id: "electric-strike", name: "Electric strike", part: strike, version: 1 },
+  ];
+}

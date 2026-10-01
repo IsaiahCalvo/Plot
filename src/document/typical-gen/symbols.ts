@@ -7,12 +7,16 @@ import { anchorAt, placeSymbol } from "./symbols/index.ts";
  * vector PDF (see symbols/schneider-symbols.ts); this file only places them.
  */
 
-/** Screw terminal (circle with a slash) centred at (x, y). Its wire lands on the box top. */
-export function screwTerminal(x: number, y: number): Prim[] {
-  return placeSymbol("screwTerminal", x, y);
-}
+/** Radius of the terminal circle: 2.25 pt, SE-011's pigtail circle. */
+export const TERMINAL_R = pt(2.25);
 
-/** Pigtail terminal circle centred at (x, y). */
+/**
+ * A terminal, centred at (x, y): one plain open circle, the IEEE 315 / ANSI
+ * terminal symbol. Screw, spring and pigtail terminals all draw this way, so
+ * the drawing reads one way everywhere. Filled dots mean splices and
+ * junctions only. (Schneider's slashed circle came from one pasted reader
+ * block and is not used.)
+ */
 export function openTerminal(x: number, y: number): Prim[] {
   return placeSymbol("openTerminal", x, y);
 }

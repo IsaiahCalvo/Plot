@@ -2,6 +2,7 @@ import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { MANAGE_ACTION_LABELS } from "./manage-actions.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
 import { usedRevisions } from "./revisions.ts";
+import { wiringStepName } from "./typical-wiring.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
 
 /**
@@ -329,6 +330,7 @@ const LABELS: Record<string, string | null> = {
   addTypical: "Add Typical",
   copyLibraryTypical: "Add Typical from the library",
   editTypical: "Edit Typical",
+  editTypicalWiring: "Edit terminals",
   setTypicalCode: "Renumber Typical",
   renumberTypicals: "Renumber Typicals",
   deleteTypical: "Delete Typical",
@@ -448,6 +450,10 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
   if (action.type === "setDeviceLinkText") {
     const device = before.devices.find((item) => item.id === action.deviceId);
     return device ? `Edit ${device.name}: ${action.field === "cable" ? "Cable" : "Typical"}` : label;
+  }
+  if (action.type === "editTypicalWiring") {
+    const wiring = before.typicals.find((item) => item.id === action.typicalId)?.wiring;
+    return wiring ? wiringStepName(wiring, action.edit) : label;
   }
   if (action.type === "addTypical" || action.type === "copyLibraryTypical" || action.type === "setTypicalCode" || action.type === "editTypical") {
     const id = action.type === "addTypical" || action.type === "copyLibraryTypical"

@@ -1,6 +1,8 @@
 import { cableTypeByCode, cableTypeIdFor, parseCableTypes, type CableType } from "./cable-types.ts";
 import type { CableSpec } from "./device-links.ts";
 import { parseTypicals } from "./typicals-parse.ts";
+import type { PartSpec } from "./typical-gen/types.ts";
+import { mergeParts, parseLibraryParts, savePartTo, type LibraryPart } from "./typicals-library-parts.ts";
 import { nextTypicalNumber, TypicalError, typicalCode, type Typical } from "./typicals.ts";
 
 /**
@@ -21,11 +23,18 @@ export type TypicalsLibrary = {
   readonly typicals: readonly Typical[];
   /** The Cable Types the library's Typicals name. */
   readonly cableTypes: readonly CableType[];
+  /** Products with their terminals, saved from the terminal editor. A file from before parts has none. */
+  readonly parts?: readonly LibraryPart[];
   readonly updatedAt: string;
 };
 
 export function emptyTypicalsLibrary(): TypicalsLibrary {
-  return { kind: TYPICALS_LIBRARY_KIND, version: 1, typicals: [], cableTypes: [], updatedAt: "" };
+  return { kind: TYPICALS_LIBRARY_KIND, version: 1, typicals: [], cableTypes: [], parts: [], updatedAt: "" };
+}
+
+/** "Save part to library as…": the library with that part saved under the name. */
+export function savePartToLibrary(library: TypicalsLibrary, name: string, part: PartSpec, now: Date = new Date()): TypicalsLibrary {
+  return { ...library, parts: savePartTo(library.parts ?? [], name, part), updatedAt: now.toISOString() };
 }
 
 export function parseTypicalsLibrary(text: string): TypicalsLibrary {
@@ -36,6 +45,7 @@ export function parseTypicalsLibrary(text: string): TypicalsLibrary {
     version: 1,
     typicals: parseTypicals(raw.typicals),
     cableTypes: parseCableTypes(raw.cableTypes ?? []),
+    parts: parseLibraryParts(raw.parts),
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : "",
   };
 }
@@ -119,7 +129,7 @@ export function mergeLibraries(builtin: TypicalsLibrary, saved: TypicalsLibrary)
   for (const type of builtin.cableTypes) {
     if (!cableTypeByCode(cableTypes, type.code)) cableTypes.push(type);
   }
-  return { ...saved, typicals: [...kept, ...saved.typicals], cableTypes };
+  return { ...saved, typicals: [...kept, ...saved.typicals], cableTypes, parts: mergeParts(builtin.parts ?? [], saved.parts ?? []) };
 }
 
 export { specCodes };

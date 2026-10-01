@@ -49,9 +49,19 @@ export type PartKind =
   | "intercom"
   | "other";
 
+/**
+ * How the conductor is held. Data only: every terminal draws as the same open
+ * circle (IEEE 315 / ANSI terminal), whatever holds the wire.
+ */
+export type TerminalKind = "screw" | "spring" | "plain";
+
+export const TERMINAL_KINDS: readonly TerminalKind[] = ["screw", "spring", "plain"];
+
 export interface Terminal {
   /** Unique id on the part, used by connections, e.g. "RS-485:A". */
   name: string;
+  /** Screw, spring or plain. Omitted: screw, or a flying lead when `lead` is set. */
+  kind?: TerminalKind;
   /** Words printed on the product when they differ from `name` (two "Relay 1" pins). */
   text?: string;
   /** Pin number as printed on the product, if any. */
@@ -135,6 +145,11 @@ export interface Conductor {
    * red and black in the REX cable).
    */
   to: TermRef[];
+  /**
+   * Meant to land nowhere: cut and left in the box. A conductor with no
+   * landing and no `spare` is a mistake the terminal editor warns about.
+   */
+  spare?: boolean;
   resistor?: Resistor;
 }
 
