@@ -60,7 +60,7 @@ export type PartKind =
   | "doorOperator"
   | "actuator"
   | "other"
-  // AV / paging typicals (family S).
+  // AV / paging typicals (family V).
   | "speaker"
   | "horn"
   | "strobe"
@@ -97,6 +97,12 @@ export interface Terminal {
   lead?: string;
   /** First terminal of a new terminal block on the product: a pitch of space before it (Bosch DS160: power/inputs, then relays). */
   blockStart?: boolean;
+  /**
+   * AV wiring: the terminal is a jack a cord plugs into (RJ45, an RJ11
+   * modular jack, a barrel power jack) or a cord wired into the chassis,
+   * not a screw. `text` is the word printed by it ("ETHERNET", "FXS/FXO").
+   */
+  jack?: "rj45" | "rj11" | "barrel" | "cord";
 }
 
 export interface PartSpec {
@@ -158,9 +164,13 @@ export interface PartSpec {
    * wall strobe's lens 80–96 in AFF. Heights never leave it; an override
    * outside it is a conflict.
    */
-  codeBand?: { minIn: number; maxIn: number; rule: string };
+  codeBand?: { minIn: number; maxIn: number; rule: string; /** Height of the part that must sit wholly inside the band (a strobe lens); omitted = the centre only. */ spanIn?: number };
   /** On a 25 V or 70 V speaker line: the tap the installer sets, in watts. */
   tapWatts?: number;
+  /** AV wiring: the tap as the box prints it under the name, e.g. "Tap: 1 W @ 70 V" or "Tap: Position 4 (7.5 W @ 70 V)". */
+  tapText?: string;
+  /** AV wiring: the strip terminal the line's hot lands on (the transformer art is wired from it). */
+  tapTerminal?: string;
   /**
    * The line art drawn for this part in the views. Camera typicals: a symbol
    * id (Axis's vector art in symbols/camera-art.ts, or a shape from
@@ -333,9 +343,9 @@ export interface CeilingView {
 }
 
 /**
- * AV and paging views, side by side (Plot's S family): ceiling sections for
- * ceiling speakers (lay-in tile, hard lid), wall elevations from floor to
- * ceiling for wall devices (heights dimensioned), and the head-end backboard.
+ * AV and paging views, side by side (Plot's V family): ceiling sections for
+ * ceiling speakers (lay-in tile, gypsum board), wall sections for wall
+ * devices (heights dimensioned to centre), and the head-end rack elevation.
  * Inches.
  */
 export interface AvContext {
@@ -351,7 +361,7 @@ export interface AvContext {
 
 export interface AvView {
   /** tile: lay-in ceiling with tile bridge; hardLid: drywall with back can on rails; wall / outdoor: wall elevation; backboard: head-end. */
-  mount: "tile" | "hardLid" | "wall" | "outdoor" | "backboard";
+  mount: "tile" | "hardLid" | "wall" | "outdoor" | "backboard" | "rack";
   caption: string;
   /** Parts drawn in this view, by id. Omitted: every part whose slot suits the view. */
   parts?: string[];
@@ -376,6 +386,11 @@ export interface AvLine {
   drops: { part: string; lands: (string | null)[] }[];
   /** Words at the far end of the trunk, e.g. "To Next Speaker". */
   end?: string;
+  /**
+   * PoE home run: the cable lands on a Telecom Outlet in the device's box and
+   * a CAT6 patch cord runs from the outlet to the device's jack (SE-011 N1).
+   */
+  outlet?: boolean;
 }
 
 export interface TypicalSpec {
@@ -391,6 +406,8 @@ export interface TypicalSpec {
   labelLegend?: string[];
   /** Door Operation or Note paragraphs: heading then paragraphs. */
   notes?: { heading: string; paragraphs: string[] };
+  /** AV: an Operation block above the notes, as SEC-M01 M3's "Local Alarm Operation" / "Activation: ...". */
+  operation?: { heading: string; paragraphs: string[] };
   /** Job overrides of mounting heights, by part id. */
   overrides?: Record<string, Mount>;
   /** Body typeface: SE-011 sets door details in Calibri, camera details in Arial. Default calibri. */

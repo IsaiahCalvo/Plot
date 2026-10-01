@@ -74,7 +74,7 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
     notesY = ey + elev.floorY + pt(26.52);
     notesX = pt(34.02);
   } else if (spec.context.kind === "av") {
-    // AV (S family): views side by side, centred; keys and notes under them, left aligned.
+    // AV (V family): views side by side, centred; keys and notes under them, left aligned.
     const av = avViews(spec, spec.context, heights.aff);
     const top = pt(24) + titleDrop;
     prims.push(...shift(av.prims, Math.max(pt(20), (W - av.width) / 2), top));
@@ -92,6 +92,13 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
     notesX = pt(37.64);
   }
   let y = notesY;
+  if (spec.operation) {
+    // SEC-M01 M3: "Local Alarm Operation" and its activation lines, then the note under it.
+    const o = notesBlock(spec.operation.heading, spec.operation.paragraphs, notesX, notesY, pt(420));
+    prims.push(...o.prims);
+    y = o.lastBaseline;
+    notesY = o.lastBaseline + pt(18);
+  }
   if (spec.notes) {
     const n = notesBlock(spec.notes.heading, spec.notes.paragraphs, notesX, notesY, spec.context.kind === "av" ? pt(420) : pt(245));
     prims.push(...n.prims);

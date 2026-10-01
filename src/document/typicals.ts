@@ -33,7 +33,7 @@ export const TYPICAL_KIND_INFO: { readonly [Kind in TypicalKind]: TypicalKindInf
   camera: { label: "Camera", section: "O", sheetTitle: "Camera Details", columns: 3, families: ["N", "O", "P", "Q", "R"], titleWord: "Detail" },
   intercom: { label: "Intercom", section: "K", sheetTitle: "Intercom System Details", columns: 3, families: ["K"], titleWord: "Installation and Wiring Detail" },
   misc: { label: "Miscellaneous", section: "M", sheetTitle: "Miscellaneous Device Details", columns: 2, families: ["M"], titleWord: "Layout and Wiring" },
-  av: { label: "Paging", section: "S", sheetTitle: "AV and Paging Details", columns: 2, families: ["S"], titleWord: "Detail" },
+  av: { label: "Paging", section: "V", sheetTitle: "AV and Paging Details", columns: 2, families: ["V"], titleWord: "Detail" },
 };
 
 export type TypicalImage = {
