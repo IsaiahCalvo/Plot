@@ -66,10 +66,14 @@ const RELAY_H = pt(12);
 const hasRelay = (slot: AvSlot) => slot.pins.has("NC") && slot.pins.has("AUXCOM") && slot.pins.has("NO");
 const hasStrips = (slot: AvSlot) => named(slot).some((t) => !!t.strip);
 
+/** Line pitch of a jack name, and the most lines any jack name on the box takes. */
+const JACK_LEAD = pt(6);
+const jackLines = (slot: AvSlot) => Math.max(1, ...slot.terminals.filter(isJack).map((t) => (t.text ?? t.name).split("\n").length));
+
 export function avBoxHeight(slot: AvSlot): number {
   const p = slot.part;
   const art = hasCoil(p) || (isLineHorn(p) && !slot.jacks.size) ? COIL_H + pt(6) : p.kind === "attenuator" || isSpeaker(p) ? pt(26) : hasRelay(slot) ? RELAY_H + pt(4) : 0;
-  const jacks = slot.jacks.size ? JACK_Y + JACK_S / 2 + pt(10) : 0;
+  const jacks = slot.jacks.size ? JACK_Y + JACK_S / 2 + pt(10) + (jackLines(slot) - 1) * JACK_LEAD : 0;
   return Math.max(SE.deviceH, namesDepth(slot) + (hasStrips(slot) ? STRIP_H : 0) + (art ? ART_GAP + art : pt(1)), jacks);
 }
 
@@ -95,7 +99,10 @@ export function drawAvDevice(slot: AvSlot, top: number, nameTop?: number): Prim[
       const x = slot.jacks.get(t.name)!;
       if (t.jack === "cord") continue;
       out.push({ ...jack(x, top + JACK_Y, JACK_S), tag: "jack" });
-      out.push({ t: "text", x, y: top + JACK_Y + JACK_S / 2 + pt(6), s: t.text ?? t.name, size: TEXT.body, anchor: "middle", font: "arial", tag: "jackName" });
+      // A jack name can break where the maker breaks it ("TRUNK/" over "PAGE PORT").
+      (t.text ?? t.name).split("\n").forEach((s, i) => {
+        out.push({ t: "text", x, y: top + JACK_Y + JACK_S / 2 + pt(6) + i * JACK_LEAD, s, size: TEXT.body, anchor: "middle", font: "arial", tag: "jackName" });
+      });
       continue;
     }
     const x = slot.pins.get(t.name)!;
@@ -182,16 +189,29 @@ function lineHornArt(slot: AvSlot, top: number, y: number): Prim[] {
   const ky = y + KNOB_DY;
   out.push(wire([[x2 + TERMINAL_R, cy], [kx, cy], [kx, ky - KNOB_R]]));
   out.push({ t: "circle", cx: kx, cy: ky, r: KNOB_R, sw: WEIGHT.wire, tag: "art:selector" });
-  // Primary taps are the coil's left stubs, 4.5 pt apart; position n is stub n - 1 from the top.
+  // Seven primary taps (Bogen's tap sheet: positions 1 to 7), evenly spaced down the primary from its
+  // top end; position 7 is nearest the common end. Each tap is a stub from the winding out to a dot on
+  // the coil's left line, and the wiper lands on the dot of the set position.
   const pos = Number(/Position (\d)/.exec(slot.part.tapText ?? "")?.[1] ?? 4);
-  const ty = y + (pos - 1) * 0.0625;
+  const TAPS = 7;
+  const pitch = COIL_H / TAPS;
+  const DOT = pt(0.7);
+  for (let k = 0; k < TAPS; k++) {
+    const yy = k * pitch;
+    const h = Math.min(5, Math.floor(yy / 0.0625));
+    const d = yy - (h * 0.0625 + 0.03125);
+    const wx = ox - 0.00868 + Math.sqrt(Math.max(0, 0.03125 ** 2 - d * d));
+    out.push({ t: "line", x1: lx, y1: y + yy, x2: wx, y2: y + yy, w: WEIGHT.wire, tag: "art:tap" });
+    out.push({ t: "circle", cx: lx, cy: y + yy, r: DOT, sw: WEIGHT.wire, fill: "#000", tag: "art:tap" });
+  }
+  const ty = y + (pos - 1) * pitch;
   const dx = lx - kx;
   const dy = ty - ky;
   const len = Math.hypot(dx, dy);
   const [ux, uy] = [dx / len, dy / len];
-  const [bx, by] = [lx - ux * pt(2.4), ty - uy * pt(2.4)];
+  const [bx, by] = [lx - ux * (DOT + pt(2.4)), ty - uy * (DOT + pt(2.4))];
   out.push(wire([[kx + ux * KNOB_R, ky + uy * KNOB_R], [bx, by]], "art:selector"));
-  out.push({ t: "path", segs: [["M", lx, ty], ["L", bx - uy * pt(1), by + ux * pt(1)], ["L", bx + uy * pt(1), by - ux * pt(1)], ["Z"]], w: WEIGHT.wire, fill: "#000", tag: "art:selector" });
+  out.push({ t: "path", segs: [["M", lx - ux * DOT, ty - uy * DOT], ["L", bx - uy * pt(1), by + ux * pt(1)], ["L", bx + uy * pt(1), by - ux * pt(1)], ["Z"]], w: WEIGHT.wire, fill: "#000", tag: "art:selector" });
   // Secondary to the driver.
   const qx = ox + 0.13194;
   const cx = qx + pt(20);

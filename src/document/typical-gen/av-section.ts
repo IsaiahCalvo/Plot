@@ -1,4 +1,4 @@
-import { TEXT, WEIGHT, bounds, pt, shift, type Prim } from "./geometry.ts";
+import { TEXT, WEIGHT, bounds, pt, shift, textWidth, type Prim } from "./geometry.ts";
 import { placeSymbol } from "./symbols/index.ts";
 import type { Callout } from "./camera-callouts.ts";
 import { keyAt, stackCallouts, type ViewOut, inkBounds } from "./av-view-parts.ts";
@@ -33,6 +33,9 @@ function slab(x: number, y: number): Prim[] {
   return out;
 }
 
+/** A callout; `bay` words sit inside the gypsum framing bay (see `ceilingView`). */
+type SectionCallout = Callout & { dy?: number; knee?: number; bay?: boolean };
+
 const rect = (x: number, y: number, w: number, h: number, tag: string, sw: number = WEIGHT.thin, fill?: string): Prim =>
   ({ t: "rect", x, y, w, h, sw, tag, ...(fill ? { fill } : {}) });
 
@@ -53,7 +56,7 @@ export function ceilingView(view: AvView, ctx: AvContext, parts: PartSpec[], key
   const fill = "#f2f2f2";
   const find = (f: (p: PartSpec) => boolean) => parts.find(f);
   const keyed: { id: string; x: number; y: number; dx?: number; dy?: number }[] = [];
-  const callouts: (Callout & { dy?: number })[] = [];
+  const callouts: SectionCallout[] = [];
   // Ceiling board, cut for the speaker; lay-in tile breaks at the T-bars 12 in each side.
   const cuts: [number, number][] = tile ? [[x0, X(-12.5)], [X(-11.5), X(-6.25)], [X(6.25), X(11.5)], [X(12.5), x0 + SECTION_W]] : [[x0, X(-6.25)], [X(6.25), x0 + SECTION_W]];
   for (const [a, b] of cuts) out.push(rect(a, lidTop, b - a, lidT, tile ? "tile" : "gypsum", WEIGHT.thin, fill));
@@ -117,7 +120,14 @@ export function ceilingView(view: AvView, ctx: AvContext, parts: PartSpec[], key
   out.push(...stackCallouts(callouts.filter((c) => c.side > 0), art.x + art.w + pt(14), pt(12)));
   // Gypsum: the left framing's hanger wire stands at X(-12.8), so the left words, their leaders and every
   // left target sit outside it (N1's leaders start clear of every line and cross nothing).
-  out.push(...stackCallouts(callouts.filter((c) => c.side < 0), tile ? X(-13.4) : X(-22), pt(12)));
+  out.push(...stackCallouts(callouts.filter((c) => c.side < 0 && !c.bay), tile ? X(-13.4) : X(-22), pt(12)));
+  // Gypsum: the hanger, the support wire and the rails close the cell round the can top, so the
+  // Cable Connector and Speaker Terminal Strip words sit inside it, flush right of the hanger, and
+  // their leaders run down to the parts without crossing a line (N1 names its outlet in both views).
+  // Each block is set flush left just inside the hanger, so its leader starts as far from the cable drop as it can.
+  for (const c of callouts.filter((k) => k.bay)) {
+    out.push(...stackCallouts([c], X(-12.2) + Math.max(...c.lines.map((l) => textWidth(l, TEXT.body))), 0));
+  }
   // Words left of the section push it right; words right of it widen it.
   const all = inkBounds(out);
   const dx = Math.max(0, x0 - all.x);
@@ -129,7 +139,7 @@ export function ceilingView(view: AvView, ctx: AvContext, parts: PartSpec[], key
  * a cable connector to the speaker's terminal strip (analog), or onto a
  * Telecom Outlet on the can with a CAT6 patch cord into the can (IP, as N1).
  */
-function cable(out: Prim[], callouts: (Callout & { dy?: number })[], ctx: AvContext, spk: PartSpec | undefined, can: PartSpec | undefined, X: (n: number) => number, slabBottom: number, canTop: number, tile: boolean) {
+function cable(out: Prim[], callouts: SectionCallout[], ctx: AvContext, spk: PartSpec | undefined, can: PartSpec | undefined, X: (n: number) => number, slabBottom: number, canTop: number, tile: boolean) {
   if (!can) return;
   const run = slabBottom + 4 * S;
   const ip = !!spk?.terminals.some((t) => t.jack);
@@ -163,8 +173,12 @@ function cable(out: Prim[], callouts: (Callout & { dy?: number })[], ctx: AvCont
   out.push(rect(X(-5), canTop - 0.5 * S, 0.8 * S, 0.5 * S, "cableConnector", WEIGHT.thin));
   out.push(rect(X(-5.9), canTop + 1.4 * S, 1.6 * S, 0.9 * S, "terminalStrip", WEIGHT.thin));
   out.push({ t: "poly", pts: [[X(-4.6), canTop], [X(-4.6), canTop + 1.4 * S]], w: WEIGHT.thin, tag: "conductors" });
-  // Named in the lay-in view only, as the strip: in the gypsum view the hanger stands between any word column and the can.
-  if (tile) callouts.push({ lines: ["Cable Connector"], target: [X(-5), canTop - 0.25 * S], side: -1, end: "arrow", dy: -pt(10) });
-  // The strip is named in the lay-in view only: in the gypsum view the rails and framing lie between the words and the strip, and no leader may cross them.
-  if (tile) callouts.push({ lines: ["Speaker Terminal Strip"], target: [X(-5.9), canTop + 1.85 * S], side: -1, end: "arrow", dy: pt(2) });
+  // Lay-in: from the left column. Gypsum: from inside the framing bay, the words broken to fit it,
+  // so no leader crosses the hanger, the rails or the framing.
+  callouts.push(tile
+    ? { lines: ["Cable Connector"], target: [X(-5), canTop - 0.25 * S], side: -1, end: "arrow", dy: -pt(10) }
+    : { lines: ["Cable", "Connector"], target: [X(-5), canTop - 0.25 * S], side: -1, end: "arrow", dy: -pt(26), knee: pt(1.5), bay: true });
+  callouts.push(tile
+    ? { lines: ["Speaker Terminal Strip"], target: [X(-5.9), canTop + 1.85 * S], side: -1, end: "arrow", dy: pt(2) }
+    : { lines: ["Speaker", "Terminal", "Strip"], target: [X(-5.2), canTop + 1.4 * S], side: -1, end: "arrow", dy: -pt(17), knee: pt(1.5), bay: true });
 }

@@ -45,7 +45,7 @@ export const UTI1: PartSpec = {
     { name: "NTR", text: "NTR", strip: "TONES" },
     { name: "C", text: "C" },
     { name: "TN", text: "TN" },
-    { name: "TP", text: "TRUNK/ PAGE PORT", jack: "rj11" },
+    { name: "TP", text: "TRUNK/\nPAGE PORT", jack: "rj11" },
     { name: "PM T", text: "T", strip: "PAGE & MUSIC" },
     { name: "PM R", text: "R" },
     { name: "PM+", text: "+" },

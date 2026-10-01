@@ -25,7 +25,7 @@ export const SPEAKER_V1: TypicalSpec = {
       { mount: "tile", caption: "Recessed Ceiling Mounted - Lay-In Tile", parts: ["SPK", "CAN", "TB", "WIRE"] },
       { mount: "hardLid", caption: "Recessed Ceiling Mounted - Gypsum Board", parts: ["SPK", "CAN", "RAIL", "WIRE"] },
     ],
-    cableCallout: ["16/2 Speaker Cable", "thru J-hooks"],
+    cableCallout: ["16/2 Speaker Cable", "thru J-hooks or 3/4\" conduit"],
   },
   parts: [SPK, BACK_CAN, TILE_BRIDGE, SUPPORT_RAILS, SUPPORT_WIRES, SPK2, SPK3],
   cables: [speakerLine("U1", AMP_HOME, "SPK-xx-yy")],
@@ -111,7 +111,7 @@ export const HORN_V3: TypicalSpec = {
     ceilingIn: 108,
     plenumIn: 24,
     views: [
-      { mount: "wall", caption: "Surface Wall Mounted - Interior", widthIn: 48, parts: ["HRN", "BOX"] },
+      { mount: "wall", caption: "Recessed Wall Mounted - Interior", widthIn: 48, parts: ["HRN", "BOX"] },
       { mount: "outdoor", caption: "Surface Wall Mounted - Exterior", widthIn: 48, parts: ["HRN", "TCS"] },
     ],
     cableCallout: ["16/2 Speaker Cable", "thru J-hooks or 3/4\" conduit"],

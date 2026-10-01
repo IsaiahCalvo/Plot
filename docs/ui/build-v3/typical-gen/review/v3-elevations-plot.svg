@@ -3,7 +3,7 @@
 <rect x="-0.1" y="-0.1" width="7.37" height="3.3966" fill="#fff"/>
 <g stroke="#000" stroke-linecap="round" stroke-linejoin="round" fill="#000">
 <text x="3.585" y="0.1747" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.1383" text-anchor="middle" stroke="none" font-weight="bold">Paging Type V3 Detail</text>
-<text x="2.1281" y="0.4444" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" font-weight="bold">Surface Wall Mounted - Interior</text>
+<text x="2.1281" y="0.4444" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" font-weight="bold">Recessed Wall Mounted - Interior</text>
 <rect x="2.0969" y="0.8156" width="0.0625" height="0.8751" stroke-width="0.0035" fill="#f2f2f2"/>
 <rect x="2.0969" y="2.1281" width="0.0625" height="0.9376" stroke-width="0.0035" fill="#f2f2f2"/>
 <text x="2.2229" y="3.0657" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold" font-style="italic" transform="rotate(-90 2.2229 3.0657)">Wall</text>
@@ -123,8 +123,22 @@
 <polyline points="3.3002,8.4733 3.2759,8.4733 3.2759,8.9756 3.6752,8.9756" stroke-width="0.0035" fill="none"/>
 <polyline points="3.4565,8.4733 3.5641,8.4733 3.5641,8.6145" stroke-width="0.0035" fill="none"/>
 <circle cx="3.5641" cy="8.6562" r="0.0417" stroke-width="0.0035" fill="none"/>
-<polyline points="3.591,8.688 3.6538,8.7626" stroke-width="0.0035" fill="none"/>
-<path d="M3.6752 8.7881L3.6431 8.7716L3.6644 8.7537Z" stroke-width="0.0035" fill="#000"/>
+<line x1="3.6752" y1="8.6006" x2="3.7065" y2="8.6006" stroke-width="0.0035"/>
+<circle cx="3.6752" cy="8.6006" r="0.0097" stroke-width="0.0035" fill="#000"/>
+<line x1="3.6752" y1="8.6542" x2="3.7284" y2="8.6542" stroke-width="0.0035"/>
+<circle cx="3.6752" cy="8.6542" r="0.0097" stroke-width="0.0035" fill="#000"/>
+<line x1="3.6752" y1="8.7078" x2="3.7347" y2="8.7078" stroke-width="0.0035"/>
+<circle cx="3.6752" cy="8.7078" r="0.0097" stroke-width="0.0035" fill="#000"/>
+<line x1="3.6752" y1="8.7613" x2="3.7374" y2="8.7613" stroke-width="0.0035"/>
+<circle cx="3.6752" cy="8.7613" r="0.0097" stroke-width="0.0035" fill="#000"/>
+<line x1="3.6752" y1="8.8149" x2="3.7374" y2="8.8149" stroke-width="0.0035"/>
+<circle cx="3.6752" cy="8.8149" r="0.0097" stroke-width="0.0035" fill="#000"/>
+<line x1="3.6752" y1="8.8685" x2="3.7347" y2="8.8685" stroke-width="0.0035"/>
+<circle cx="3.6752" cy="8.8685" r="0.0097" stroke-width="0.0035" fill="#000"/>
+<line x1="3.6752" y1="8.922" x2="3.7284" y2="8.922" stroke-width="0.0035"/>
+<circle cx="3.6752" cy="8.922" r="0.0097" stroke-width="0.0035" fill="#000"/>
+<polyline points="3.5944,8.6848 3.644,8.7317" stroke-width="0.0035" fill="none"/>
+<path d="M3.6682 8.7547L3.6344 8.7418L3.6535 8.7217Z" stroke-width="0.0035" fill="#000"/>
 <polyline points="3.8471,8.6006 3.8888,8.6006 3.8888,8.7603 3.9304,8.7603" stroke-width="0.0035" fill="none"/>
 <polyline points="3.8471,8.9756 3.8888,8.9756 3.8888,8.8159 3.9304,8.8159" stroke-width="0.0035" fill="none"/>
 <polyline points="3.9304,8.7326 4.0138,8.7326 4.0138,8.8437 3.9304,8.8437 3.9304,8.7326" stroke-width="0.0035" fill="none"/>

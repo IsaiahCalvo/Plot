@@ -41,7 +41,7 @@ export const IP_SPEAKER_V7: TypicalSpec = {
       { mount: "tile", caption: "Recessed Ceiling Mounted - Lay-In Tile", parts: ["SPK", "CAN", "TB", "WIRE"] },
       { mount: "hardLid", caption: "Recessed Ceiling Mounted - Gypsum Board", parts: ["SPK", "CAN", "RAIL", "WIRE"] },
     ],
-    cableCallout: ["CAT6 Cable", "thru J-hooks or", "3/4\" conduit"],
+    cableCallout: ["CAT6 Cable", "thru J-hooks or 3/4\" conduit"],
   },
   parts: [NQ_CEILING, BACK_CAN, TILE_BRIDGE, SUPPORT_RAILS, SUPPORT_WIRES, JB],
   cables: [cat6("A1", "To PoE Switch (By Others)", "SPK-xx-yy", "SPK")],

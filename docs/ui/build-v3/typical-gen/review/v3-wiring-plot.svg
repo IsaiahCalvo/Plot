@@ -45,8 +45,22 @@
 <polyline points="1.0799,3.6079 1.0556,3.6079 1.0556,4.1102 1.4549,4.1102" stroke-width="0.0035" fill="none"/>
 <polyline points="1.2361,3.6079 1.3438,3.6079 1.3438,3.7491" stroke-width="0.0035" fill="none"/>
 <circle cx="1.3438" cy="3.7908" r="0.0417" stroke-width="0.0035" fill="none"/>
-<polyline points="1.3706,3.8227 1.4334,3.8972" stroke-width="0.0035" fill="none"/>
-<path d="M1.4549 3.9227L1.4228 3.9062L1.444 3.8883Z" stroke-width="0.0035" fill="#000"/>
+<line x1="1.4549" y1="3.7352" x2="1.4861" y2="3.7352" stroke-width="0.0035"/>
+<circle cx="1.4549" cy="3.7352" r="0.0097" stroke-width="0.0035" fill="#000"/>
+<line x1="1.4549" y1="3.7888" x2="1.508" y2="3.7888" stroke-width="0.0035"/>
+<circle cx="1.4549" cy="3.7888" r="0.0097" stroke-width="0.0035" fill="#000"/>
+<line x1="1.4549" y1="3.8424" x2="1.5143" y2="3.8424" stroke-width="0.0035"/>
+<circle cx="1.4549" cy="3.8424" r="0.0097" stroke-width="0.0035" fill="#000"/>
+<line x1="1.4549" y1="3.896" x2="1.517" y2="3.896" stroke-width="0.0035"/>
+<circle cx="1.4549" cy="3.896" r="0.0097" stroke-width="0.0035" fill="#000"/>
+<line x1="1.4549" y1="3.9495" x2="1.517" y2="3.9495" stroke-width="0.0035"/>
+<circle cx="1.4549" cy="3.9495" r="0.0097" stroke-width="0.0035" fill="#000"/>
+<line x1="1.4549" y1="4.0031" x2="1.5143" y2="4.0031" stroke-width="0.0035"/>
+<circle cx="1.4549" cy="4.0031" r="0.0097" stroke-width="0.0035" fill="#000"/>
+<line x1="1.4549" y1="4.0567" x2="1.508" y2="4.0567" stroke-width="0.0035"/>
+<circle cx="1.4549" cy="4.0567" r="0.0097" stroke-width="0.0035" fill="#000"/>
+<polyline points="1.374,3.8194 1.4236,3.8664" stroke-width="0.0035" fill="none"/>
+<path d="M1.4478 3.8893L1.414 3.8764L1.4331 3.8563Z" stroke-width="0.0035" fill="#000"/>
 <polyline points="1.6267,3.7352 1.6684,3.7352 1.6684,3.895 1.7101,3.895" stroke-width="0.0035" fill="none"/>
 <polyline points="1.6267,4.1102 1.6684,4.1102 1.6684,3.9505 1.7101,3.9505" stroke-width="0.0035" fill="none"/>
 <polyline points="1.7101,3.8672 1.7934,3.8672 1.7934,3.9783 1.7101,3.9783 1.7101,3.8672" stroke-width="0.0035" fill="none"/>

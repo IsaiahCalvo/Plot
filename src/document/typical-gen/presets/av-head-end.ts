@@ -96,7 +96,7 @@ export const HEAD_END_V10: TypicalSpec = {
       "4. Leave the TPU60B's factory shorting clip between COM and GND in place: the 70 V line is grounded.",
       "5. UTI1: set the tone trigger to Tone Follow Contact (feature code 21). Enable the AUX contact for the tone trigger event only (override, page and night ring disabled), Event-Driven, No Delay.",
       "6. Plug the line cords and the MVP130BG supplies into the rack power strips. Do not use extension cords.",
-      "7. UTI1 interface: PBX loop start trunk port on the TRUNK/PAGE PORT jack. Slide switches: GS/LS to LS, TRUNK/STATION to TRUNK. Trunk disconnect (on by default) needs disconnect supervision on that port. GND STRT is used only with a ground start trunk: leave it unconnected.",
+      "7. UTI1 interface: PBX loop start trunk port on the TRUNK/PAGE PORT jack. Slide switches: GS/LS to LS, TRUNK/STATION to TRUNK. Trunk disconnect is off by default (feature code 14, UTI1 manual addendum). This typical leaves it off, because it works only if the PBX gives disconnect supervision on that trunk port. If the port has it, enable it (feature code 15) so the UTI1 releases the trunk when a caller leaves the page line open. GND STRT is used only with a ground start trunk: leave it unconnected.",
     ],
   },
 };

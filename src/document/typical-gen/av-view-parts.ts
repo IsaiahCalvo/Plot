@@ -94,9 +94,9 @@ export const dimWordsW = (aff: number) => textWidth(formatHeight(aff), TEXT.body
  * in a column beside the drawing, each block at least `gap` under the one
  * above (in target order, so no two leaders cross), a 4.5 pt stub, then a
  * straight angled leader to the part, ending in a tap circle or an arrowhead.
- * `dy` sets a block above (−) or below (+) its target.
+ * `dy` sets a block above (−) or below (+) its target; `knee` shortens the stub where room is tight.
  */
-export function stackCallouts(callouts: (Callout & { dy?: number })[], columnX: number, gap = pt(14)): Prim[] {
+export function stackCallouts(callouts: (Callout & { dy?: number; knee?: number })[], columnX: number, gap = pt(14)): Prim[] {
   const out: Prim[] = [];
   let next = -Infinity;
   for (const c of [...callouts].sort((a, b) => a.target[1] - b.target[1])) {
@@ -104,7 +104,7 @@ export function stackCallouts(callouts: (Callout & { dy?: number })[], columnX: 
     const y = Math.max(c.target[1] + (c.dy ?? 0), next);
     c.lines.forEach((s, i) => out.push({ t: "text", x: columnX, y: y + pt(1.25) - (n - 1) * pt(2.5) + i * pt(5.01), s, size: TEXT.body, anchor: c.side > 0 ? "start" : "end", tag: "callout" }));
     const stub: [number, number] = [columnX - c.side * (c.side > 0 ? pt(2.03) : pt(3.39)), y];
-    const knee: [number, number] = [stub[0] - c.side * pt(4.5), y];
+    const knee: [number, number] = [stub[0] - c.side * (c.knee ?? pt(4.5)), y];
     out.push({ t: "poly", pts: [stub, knee, c.target], w: WEIGHT.thin, tag: "leader" });
     if (c.end === "tap") out.push(...placeSymbol("conduitTap", c.target[0], c.target[1], { tag: "tap" }));
     else if (c.end === "arrow") {
