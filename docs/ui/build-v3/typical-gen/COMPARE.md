@@ -129,3 +129,35 @@ How it is built:
 - **Primer.** Camera kinds, their ports and power, the in-line parts and the mount accessories: `docs/reference/typicals/component-primer.md`.
 
 Differences that stay (in every camera region's `justified` list): the art is Axis's vector drawing, not Schneider's raster crop; callouts sit where the placer finds room, near but not on Schneider's spots; the wiring column uses SE-011's N1 boxes for all four jobs (550 Madison's "8-pin Modular Jack / RJ45 Connector" arrows are not drawn); Schneider's heavier screen render. Schneider's own slips are not copied: Rock Center P4 keys 1, 2, 4 (no 3), Plot keys 1, 2, 3; Columbia O2 puts a 2 on the surge protector though 2 is the pendant kit.
+
+## AV and paging library (family S, 2026-10-01)
+
+Ten generated typicals in Schneider's typical style (title, views with mounting heights, numbered key list, notes, wiring with cable codes and the label rule), from `presets/av-*.ts`. Family letter **S** (speakers and paging): clear of Schneider's door A–G, intercom K, misc M and camera N–R families, and the letter Elyon used for speaker types on Schneider's Rock Center AV set. Field cable codes: P1 speaker line (16/2), P2 CAN bus (Cat5e), P3 24 VDC (18/2), P4 telephone line cord, A1 CAT6. Every part, terminal and source is in `docs/reference/typicals/component-primer.md` ("AV and paging").
+
+| Code | Typical | Products | Views |
+|---|---|---|---|
+| S1 | Ceiling speaker, 70 V | Bogen S86T725PG8WBR, RE84 back can, TB8 tile bridge / support rails | lay-in tile and hard-lid sections |
+| S2 | Wall baffle speaker, 70 V | Bogen WBS8T725BR | wall elevation |
+| S3 | Horn, indoor and outdoor | Bogen SPT15A, HSES10 strap, TCSPT1 cover | two wall elevations |
+| S4 | Siren, 24 VDC | siren (placeholder), paging relay | wall elevation |
+| S5 | Strobe | Algo 8128 (PoE) | wall elevation, NFPA 72 lens 80–96 in |
+| S6 | Speaker-strobe | Algo 8186 over Algo 8128 (PoE) | wall elevation |
+| S7 | IP ceiling speaker | Bogen Nyquist NQ-S1810CT-G3 (PoE) | lay-in tile and hard-lid sections |
+| S8 | Call switch | Bogen NQ-E7020 on an NQ-S1810WT-G3's CAN bus | wall elevation |
+| S9 | Volume control | Bogen AT35A attenuator | wall elevation |
+| S10 | Head-end | Bogen MVP130BG into a TPU60B, on the backboard | backboard elevation |
+
+**How it is built.** `av-view.ts` sets the views side by side (`AvContext`): `av-section.ts` draws ceiling sections at 1:16 after SE-011's N1 (slab with its hatch, plenum, tile and grid or gypsum and framing, back can, bridge or rails, support wire, J-hooks); `av-wall.ts` draws wall elevations at 1:48 (floor, ceiling, each part face-on with its box dashed behind, floor dimensions, key column, cable riser). `av-wiring.ts` draws `avLines`: each line is one cable with a parallel drop to every device it feeds, as Bogen's parallel drawing, so a 70 V run reads as parallel, every speaker shows the tap it is set to, and no conductor crosses another; open ends carry SE-011's words, label box and code tag. Device boxes are SE-011's (terminals on top, names sideways in Arial) with Bogen's own art inside (T725 coils and cone in analog speakers, the knob in the attenuator), lifted by `scripts/typical-gen/extract-bogen.py`; network devices show an RJ45 jack and plug.
+
+**Heights.** Wall parts deeper than 4 in keep their bottom at or above 80 in and are dimensioned to the bottom (ADA 307.2); operable parts stay in 15–48 in (ADA 308); strobes carry a `codeBand` (NFPA 72 lens 80–96 in) that heights never leave, and an override outside it is reported as a conflict. `test/typical-gen-av.test.ts` checks all ten for zero collisions, zero crossings, legal heights, no raster, the parallel line and the review set.
+
+**End of line and power.** 70 V lines need no end-of-line part (the trunk ends "To Next Speaker"); the Nyquist CAN bus ends at the last call switch with its termination switch ON (written under the switch). Power: PoE class per device in the notes, 24 VDC for the siren through the paging relay, the MVP130BG's supplied 24 VDC supply and the TPU60B's cord at the head-end.
+
+**Review set.** `review/s*-plot.{svg,png}` beside `review/s*-reference.png`; SE-011 has no AV page, so each reference is the drawing the region was built from: Bogen's connectivity drawings (`BOGEN_DIR`) or Elyon's RCH AV set for Schneider (`RCH_AV_PDF`), listed with notes in `scripts/typical-gen/review-av-regions.mjs` and `review/manifest.json`.
+
+```
+SCHNEIDER_PDF=... BOGEN_DIR=.../bogen/connectivity-drawings RCH_AV_PDF=".../RCH - AV System Shop Drawings Rev0 - 2024-05-30 - 18 pages.pdf" \
+  node --experimental-strip-types scripts/typical-gen/review.mjs
+```
+
+**Not done here.** The S typicals are generator presets; they are not yet in the built-in Typicals library (`typicals-builtin.ts` has no AV kind). Valcom is not used (its terminals are not published).
