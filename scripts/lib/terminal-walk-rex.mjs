@@ -1,6 +1,6 @@
 // Example 2 of the terminal editor walk: A5's REX motion sensor gets two power
 // terminals and L2's red and black land on them; then reload, phone and keyboard-only.
-import { addAndEdit, centreOf, dragTo, editorFacts, focusClose, overflow, settle, undoRedo } from "./terminal-walk-kit.mjs";
+import { addAndEdit, centerOf, dragTo, editorFacts, focusClose, overflow, settle, undoRedo } from "./terminal-walk-kit.mjs";
 import { openJob } from "./oss-walk-kit.mjs";
 import { openPane } from "./typicals-walk-kit.mjs";
 
@@ -26,7 +26,7 @@ export async function checkRex(ctx, page) {
   await focusClose(page);
   await undoRedo(page, ctx, "rex-add", async () => (await facts()).names);
   // Red: drag its loose end onto Power +. Black: the dropdown.
-  await dragTo(page, await centreOf(page, '[data-te-wire="L2#2"]'), await centreOf(page, '[data-te-term="Power +"]'));
+  await dragTo(page, await centerOf(page, '[data-te-wire="L2#2"]'), await centerOf(page, '[data-te-term="Power +"]'));
   const black = page.locator('[data-terminal-editor] [data-te-land="L2#3"]');
   await black.selectOption(await black.evaluate((sel) => [...sel.options].find((o) => o.textContent === "Power −")?.value));
   await settle(page, 250);

@@ -80,7 +80,7 @@ export async function viewportMapper(page) {
   return { ...vp, at: (xIn, yIn) => ({ x: vp.l + xIn * vp.k, y: vp.t + yIn * vp.k }) };
 }
 
-/** The centre of a Device's mark on screen. */
+/** The center of a Device's mark on screen. */
 export function markAt(page, name) {
   return page.evaluate((n) => {
     // A split bubble holds its cable and typical too: match the tag by its name part.

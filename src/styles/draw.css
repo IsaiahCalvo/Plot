@@ -28,7 +28,7 @@
   pointer-events: none;
 }
 
-/* A Device sits on its centre (left, top) at its paper size (--w, --h), held
+/* A Device sits on its center (left, top) at its paper size (--w, --h), held
    at 11 screen px at any zoom so it never shrinks to a speck (critique 3). */
 .device-mark {
   --floor: calc(11px / var(--desk-zoom, 1) / var(--plan-zoom, 1));
@@ -49,7 +49,7 @@
   color: var(--accent);
 }
 
-/* Over a Colour Underlay each Device sits on a white plate a little larger
+/* Over a Color Underlay each Device sits on a white plate a little larger
    than its glyph (DEVICE_PLATE_PAD_IN), so a camera reads on a dark roof. The
    PDF prints the same plate (print-devices.ts). */
 .device-layer.is-cased .device-mark {
@@ -65,7 +65,7 @@
   background: var(--paper);
 }
 
-/* The white casing under every drawn line over a Colour Underlay
+/* The white casing under every drawn line over a Color Underlay
    (draw-ui.ts shapeCasingsSvg): solid, round, wider than the ink. */
 .plan-casing {
   pointer-events: none;
@@ -97,7 +97,7 @@
 /* The Device tag. Regular weight, smaller than the glyph, with a white halo so
    it reads over Underlay walls. Its screen size comes from --tag-px, which the
    desk's tag layout sets from the glyph's own size on screen, and its side
-   (below, right, above, left) from data-tag-side, chosen so neighbouring tags
+   (below, right, above, left) from data-tag-side, chosen so neighboring tags
    do not print over each other. */
 .device-label {
   --tag-scale: calc(var(--tag-px, 10) / 10 / var(--desk-zoom, 1) / var(--plan-zoom, 1));
@@ -120,7 +120,7 @@
 
 /* The split bubble (tag-bubble.ts): name on top, cable bottom left, typical
    bottom right. Its paper disc is its halo on a dark aerial, as the PDF
-   prints it; the ring and words take the tag's colour, so a pick turns it
+   prints it; the ring and words take the tag's color, so a pick turns it
    blue like a plain tag. */
 .device-label.is-bubble {
   -webkit-text-stroke: 0;
@@ -149,7 +149,7 @@
 }
 
 /* Once the desk has laid the tags out, each one sits at its own screen-px
-   offset from the glyph's centre (device-tags.ts), held there at every zoom. */
+   offset from the glyph's center (device-tags.ts), held there at every zoom. */
 .device-mark[data-tag-side] .device-label {
   left: 50%;
   top: 50%;
@@ -328,7 +328,7 @@
 .desk[data-tool="wall"],
 .desk[data-tool="view"] {
   /* Rayon's drawing cursor: a thin blue crosshair with 15 px arms and a small
-     open centre, haloed so it reads on the Underlay. */
+     open center, haloed so it reads on the Underlay. */
   cursor:
     url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="31" height="31" viewBox="0 0 31 31"><path d="M0 15.5h12.5M18.5 15.5H31M15.5 0v12.5M15.5 18.5V31" stroke="%23ffffff" stroke-width="3"/><path d="M0 15.5h12.5M18.5 15.5H31M15.5 0v12.5M15.5 18.5V31" stroke="%233b82f6" stroke-width="1"/></svg>')
       15 15,
@@ -337,7 +337,7 @@
 
 /*
  * Erase shows the size of its own bite. `ERASE_RADIUS_IN` is 0.16 in, which is a
- * 31 px circle at 100% zoom, so the ring is drawn at that size and centred on
+ * 31 px circle at 100% zoom, so the ring is drawn at that size and centered on
  * the hot spot. A cursor image cannot follow zoom; the `.erase-ring` overlay
  * below is the zoom-true version, and it lights up once the editing binder is
  * wired. Until then a fixed ring beats the `cell` crosshair, which said nothing
@@ -1007,7 +1007,7 @@
 }
 
 /* While a Schedule cell has the keyboard, the Device it found on the plan is a
-   grey "found here" mark with no handles, so it is plain which one his keys
+   gray "found here" mark with no handles, so it is plain which one his keys
    reach (critique 3, finding 10). A press on the plan or Esc gives them back. */
 :root.is-grid-keys .resize-layer .handle {
   display: none;

@@ -193,7 +193,7 @@ export function askPlaceAtScale(input: { printed: string; target: string }): Pro
 
 /**
  * The file he picked, ready to place: the page he chose, and whether the old
- * scale stays. Null when he cancelled one of the questions.
+ * scale stays. Null when he canceled one of the questions.
  */
 export async function prepareUnderlay(file: File, current: Underlay | null, view?: { w: number; h: number }): Promise<PlaceUnderlayInput | null> {
   let source = await inspectUnderlayFile(file);

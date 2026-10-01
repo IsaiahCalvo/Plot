@@ -15,7 +15,7 @@ function apply(document: Doc, ...actions: Action[]): Doc {
 }
 
 /** Walls round a room with a door, a Zone in it and a desk from the library, over an aerial in `tone`. */
-function roomOn(tone: "faded" | "colour"): Doc {
+function roomOn(tone: "faded" | "color"): Doc {
   let d = apply(
     createProject({ name: "Cased" }),
     { type: "createSheet", section: "B", buildingFloor: 1 },
@@ -42,25 +42,25 @@ async function content(d: Doc): Promise<string> {
 
 const html = (d: Doc) => renderShapeLayerHtml({ sheet: findSheet(d, "B1")!, selection: d.selection, pxPerIn: 96 });
 
-describe("white casing on Walls, Zones and library symbols over a Colour Underlay", () => {
+describe("white casing on Walls, Zones and library symbols over a Color Underlay", () => {
   it("draws the casing on the desk between the Zone fill and the wall bodies", () => {
-    const colour = html(roomOn("colour"));
-    const plain = colour.match(/<g class="plan-casing-plain"[^>]*>/g) ?? [];
+    const color = html(roomOn("color"));
+    const plain = color.match(/<g class="plan-casing-plain"[^>]*>/g) ?? [];
     // One for the wall scene (Zone edge, wall outline, door marks), one for the desk symbol.
     expect(plain.length).toBe(2);
-    expect(colour.indexOf("zone-fill")).toBeLessThan(colour.indexOf("plan-casing-plain"));
-    expect(colour.indexOf("plan-casing-plain")).toBeLessThan(colour.indexOf("wall-body"));
-    const symbolCasing = colour.lastIndexOf("plan-casing-plain");
-    expect(symbolCasing).toBeLessThan(colour.indexOf('data-symbol-id="drawio-floorplan/desk-corner"'));
+    expect(color.indexOf("zone-fill")).toBeLessThan(color.indexOf("plan-casing-plain"));
+    expect(color.indexOf("plan-casing-plain")).toBeLessThan(color.indexOf("wall-body"));
+    const symbolCasing = color.lastIndexOf("plan-casing-plain");
+    expect(symbolCasing).toBeLessThan(color.indexOf('data-symbol-id="drawio-floorplan/desk-corner"'));
     expect(html(roomOn("faded"))).not.toContain("plan-casing");
   });
 
   it("prints the same casing before the ink", async () => {
     const wide = ((WALL_STROKE_IN + 2 * PLAN_CASING_IN) * 72).toFixed(2).replace(/\.?0+$/, "");
-    const colour = await content(roomOn("colour"));
+    const color = await content(roomOn("color"));
     const faded = await content(roomOn("faded"));
     const white = (pdf: string) => (pdf.match(/1 1 1 RG/g) ?? []).length;
-    expect(white(colour)).toBeGreaterThan(white(faded));
-    expect(colour).toContain(`${wide} w`);
+    expect(white(color)).toBeGreaterThan(white(faded));
+    expect(color).toContain(`${wide} w`);
   });
 });

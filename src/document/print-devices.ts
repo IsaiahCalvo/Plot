@@ -42,7 +42,7 @@ export type PrintedTag = {
   readonly xIn: number;
   readonly baselineIn: number;
   readonly sizePt: number;
-  /** The tag's box and leader in paper inches from the Device's centre. */
+  /** The tag's box and leader in paper inches from the Device's center. */
   readonly box: { left: number; top: number; right: number; bottom: number };
   readonly leader?: { x1: number; y1: number; x2: number; y2: number };
 };
@@ -71,7 +71,7 @@ export function tagObstacles(sheet: Sheet): SnapSegment[] {
 
 /**
  * Where each tag prints: the screen's own side-picking (device-tags.ts), run in
- * paper inches instead of screen pixels, so neighbouring tags stand clear of
+ * paper inches instead of screen pixels, so neighboring tags stand clear of
  * each other and of every glyph, as on the desk at 100%.
  */
 export function printedTags(
@@ -177,7 +177,7 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
     (device): device is Placed => device.placement.kind === "placed" && !isLayerHidden(sheet.layerStates, device.layerId),
   );
   if (planNeedsCasing(sheet)) {
-    // `.device-layer.is-cased`: a white plate under each glyph over a Colour Underlay.
+    // `.device-layer.is-cased`: a white plate under each glyph over a Color Underlay.
     page.fillRgb("#ffffff");
     for (const device of devices) {
       const p = device.placement;
@@ -216,22 +216,22 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
 /**
  * One split bubble on paper: a white disc (it keeps the words legible on a
  * dark aerial, as the halo does for a plain tag), the ring, the cross line,
- * the half line, then the three words centred in their parts.
+ * the half line, then the three words centered in their parts.
  */
 function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag, diameterIn: number, originY: number): void {
   const r = diameterIn / 2;
   const cx = tag.xIn + r;
-  const centreY = originY + tag.device.placement.yIn + tag.box.top + r;
+  const centerY = originY + tag.device.placement.yIn + tag.box.top + r;
   const text = bubbleTextOf(document, tag.device);
   const layout = bubbleLayout(diameterIn, tag.sizePt);
-  page.fillRgb(TAG_HALO).strokeRgb(TAG_COLOR).lineWidthIn(BUBBLE_STROKE_IN).circleIn(cx, centreY, r - BUBBLE_STROKE_IN / 2, "b");
-  page.lineIn(cx - r + BUBBLE_STROKE_IN / 2, centreY, cx + r - BUBBLE_STROKE_IN / 2, centreY);
-  page.lineIn(cx, centreY, cx, centreY + r - BUBBLE_STROKE_IN / 2);
+  page.fillRgb(TAG_HALO).strokeRgb(TAG_COLOR).lineWidthIn(BUBBLE_STROKE_IN).circleIn(cx, centerY, r - BUBBLE_STROKE_IN / 2, "b");
+  page.lineIn(cx - r + BUBBLE_STROKE_IN / 2, centerY, cx + r - BUBBLE_STROKE_IN / 2, centerY);
+  page.lineIn(cx, centerY, cx, centerY + r - BUBBLE_STROKE_IN / 2);
   const word = (value: string, at: { dx: number; dy: number; sizePt: number }): void => {
     if (!value) return;
     page.haloTextIn({
       xIn: cx + at.dx - tagWidthIn(value, at.sizePt) / 2,
-      yIn: centreY + at.dy + (at.sizePt / 72) * 0.36,
+      yIn: centerY + at.dy + (at.sizePt / 72) * 0.36,
       text: value,
       sizePt: at.sizePt,
       color: TAG_COLOR,

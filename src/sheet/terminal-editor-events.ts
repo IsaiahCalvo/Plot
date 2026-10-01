@@ -51,7 +51,7 @@ function commit(field: HTMLInputElement | HTMLSelectElement): boolean {
   const kind = col(field);
   if (name && kind === "name") return sendWiring({ op: "renameTerminal", part, terminal: name, label: field.value }, "Terminal renamed");
   if (name && kind === "pin") return sendWiring({ op: "setTerminal", part, terminal: name, pin: field.value }, "Pin saved");
-  if (name && kind === "lead") return sendWiring({ op: "setTerminal", part, terminal: name, lead: field.value }, "Lead colour saved");
+  if (name && kind === "lead") return sendWiring({ op: "setTerminal", part, terminal: name, lead: field.value }, "Lead color saved");
   if (name && kind === "kind" && TERMINAL_KINDS.includes(field.value as TerminalKind)) return sendWiring({ op: "setTerminal", part, terminal: name, kind: field.value as TerminalKind }, "Kind saved");
   if (field.dataset.teLand) {
     const [cable, index] = splitWire(field.dataset.teLand);

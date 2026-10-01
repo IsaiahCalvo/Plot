@@ -389,12 +389,12 @@ function revisionStep(sheetId: string, edit: Extract<PlotAction, { type: "editTi
     const gone = was.findIndex((row) => !now.some((kept) => key(kept) === key(row)));
     return `Delete ${name(was[gone], gone)}`;
   }
-  // Two neighbours changing places cannot say which one he moved: name both.
+  // Two neighbors changing places cannot say which one he moved: name both.
   const changed = was.flatMap((row, index) => (key(row) !== key(now[index]!) ? [index] : []));
   if (changed.length === 2 && changed[1] === changed[0]! + 1) {
     return `Swap ${name(was[changed[0]!], changed[0]!)} and ${was[changed[1]!]!.number.trim() || changed[1]! + 1}`;
   }
-  // Otherwise the row that travelled furthest is the one he moved.
+  // Otherwise the row that traveled furthest is the one he moved.
   let moved = -1;
   let far = 0;
   was.forEach((row, index) => {

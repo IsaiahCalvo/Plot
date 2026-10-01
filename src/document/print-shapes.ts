@@ -98,7 +98,7 @@ function inkPaths(shape: Shape): PrintPath[] {
 }
 
 /**
- * Over a Colour Underlay: every drawn line first in white, solid and wider by
+ * Over a Color Underlay: every drawn line first in white, solid and wider by
  * PLAN_CASING_IN each side, all of them under all the ink, as the desk draws
  * `.plan-casing` (draw-ui.ts). Library symbols are outlined too. Walls and
  * Zones are cased with their scene (print-walls.ts); Dimensions are left out.

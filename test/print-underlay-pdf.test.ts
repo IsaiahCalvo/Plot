@@ -55,7 +55,7 @@ describe("a PDF Underlay prints as vector artwork", () => {
     expect(at).toBeGreaterThan(0);
     const before = page.slice(0, at);
     expect(before.slice(before.lastIndexOf("q\n"))).toContain(clip);
-    // Toned to Underlay Grey by a Screen blend after the plan, before anything Plot draws.
+    // Toned to Underlay Gray by a Screen blend after the plan, before anything Plot draws.
     expect(page.indexOf("/ULscr gs 0.715 0.73 0.761 rg")).toBeGreaterThan(at);
     expect(page).not.toContain("(Plan.pdf) Tj");
     const underlay = sheetOf(document).viewport.underlay!;
@@ -88,7 +88,7 @@ describe("a PDF Underlay prints as vector artwork", () => {
     expect(form).not.toContain("1 0 0 1 11 11 cm");
   });
 
-  it("falls back to the labelled box for broken or encrypted bytes, and Issue still succeeds", async () => {
+  it("falls back to the labeled box for broken or encrypted bytes, and Issue still succeeds", async () => {
     const broken = withPdfUnderlay(new TextEncoder().encode("%PDF-1.7 this is not really a PDF"));
     const locked = await PDFDocument.create();
     locked.addPage([600, 400]);

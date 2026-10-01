@@ -42,14 +42,14 @@ export type WallScene = {
 };
 
 /**
- * How much of its colour a Zone lays over the plan. Review 8: a pale solid
- * hid the architect's colour plan (room fills, labels, walls) on screen and on
- * the issued PDF; 12% of the colour over the plan tints it instead, and over
+ * How much of its color a Zone lays over the plan. Review 8: a pale solid
+ * hid the architect's color plan (room fills, labels, walls) on screen and on
+ * the issued PDF; 12% of the color over the plan tints it instead, and over
  * white paper it is the same pale tint as before.
  */
 export const ZONE_TINT_ALPHA = 0.12;
 
-/** A pale solid of the zone colour: 12% ink on white paper. */
+/** A pale solid of the zone color: 12% ink on white paper. */
 export function tintOf(color: string, amount = ZONE_TINT_ALPHA): string {
   const hex = /^#?([0-9a-f]{6})$/i.exec(color.trim())?.[1] ?? "a16207";
   const mix = (at: number): string => {

@@ -1,7 +1,7 @@
 /**
  * The one scroll area. Rayon's ScrollArea, measured live
  * (docs/research/rayon-live-study.md §11, docs/ui/design-system.md "Scroll area"):
- * no bar at rest; the first scroll paints an 8px track holding a 4px grey pill;
+ * no bar at rest; the first scroll paints an 8px track holding a 4px gray pill;
  * hovering the track tints it; the bar leaves, with no fade, about 700ms after
  * the scroll stops unless the pointer is on it or dragging it.
  *

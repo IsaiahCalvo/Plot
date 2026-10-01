@@ -18,7 +18,7 @@ function sheetOf(document: Doc): Sheet {
   return document.sections.find((section) => section.letter === "B")!.sheets[0]!;
 }
 
-function withImage(tone?: "faded" | "colour"): Doc {
+function withImage(tone?: "faded" | "color"): Doc {
   const document = applyAction({ document: createProject({ name: "Aerial Job" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
   return applyAction({
     document,
@@ -82,7 +82,7 @@ describe("the Viewport border and its clip", () => {
 
   it("keeps the border stroke and everything past it outside, the corners included", () => {
     const clip = viewportContentClip(view);
-    // On the border's centre line, and on its inner half.
+    // On the border's center line, and on its inner half.
     expect(insideViewportClip(clip, view.x + 5, view.y)).toBe(false);
     expect(insideViewportClip(clip, view.x + 5, view.y + VIEWPORT_EDGE_IN * 0.4)).toBe(false);
     expect(insideViewportClip(clip, view.x + 5, view.y + VIEWPORT_EDGE_IN * 0.6)).toBe(true);
@@ -98,20 +98,20 @@ describe("the Viewport border and its clip", () => {
 });
 
 describe("Underlay display", () => {
-  it("fades a v1 Underlay with no setting, and starts a PDF Faded and a picture in Colour", () => {
+  it("fades a v1 Underlay with no setting, and starts a PDF Faded and a picture in Color", () => {
     expect(underlayDisplayOf(null)).toEqual({ tone: "faded", opacity: 1 });
     expect(underlayDisplayOf(sheetOf(withPdf()).viewport.underlay)).toEqual({ tone: "faded", opacity: 1 });
-    expect(underlayDisplayOf(sheetOf(withImage()).viewport.underlay)).toEqual({ tone: "colour", opacity: 1 });
+    expect(underlayDisplayOf(sheetOf(withImage()).viewport.underlay)).toEqual({ tone: "color", opacity: 1 });
     expect(underlayDisplayOf(sheetOf(withImage("faded")).viewport.underlay).tone).toBe("faded");
   });
 
-  it("reads a scanned plan's pixels as Faded and a photo's as Colour", () => {
+  it("reads a scanned plan's pixels as Faded and a photo's as Color", () => {
     const paper = new Uint8Array(400).fill(250);
     for (let i = 0; i < 40; i += 4) paper.set([20, 20, 20, 255], i);
     const photo = new Uint8Array(400);
     for (let i = 0; i < 400; i += 4) photo.set([60, 100, 50, 255], i);
     expect(suggestUnderlayTone("image", paper)).toBe("faded");
-    expect(suggestUnderlayTone("image", photo)).toBe("colour");
+    expect(suggestUnderlayTone("image", photo)).toBe("color");
     expect(suggestUnderlayTone("pdf", photo)).toBe("faded");
   });
 
@@ -120,13 +120,23 @@ describe("Underlay display", () => {
     document = applyAction({ document, action: { type: "setUnderlayDisplay", sheetId: "B1", display: { tone: "faded" } } });
     document = applyAction({ document, action: { type: "setUnderlayDisplay", sheetId: "B1", display: { opacity: 0.02 } } });
     expect(underlayDisplayOf(sheetOf(document).viewport.underlay)).toEqual({ tone: "faded", opacity: 0.1 });
-    document = applyAction({ document, action: { type: "setUnderlayDisplay", sheetId: "B1", display: { tone: "colour", opacity: 0.55 } } });
+    document = applyAction({ document, action: { type: "setUnderlayDisplay", sheetId: "B1", display: { tone: "color", opacity: 0.55 } } });
     const reopened = parsePlot(serializePlot(document));
-    expect(underlayDisplayOf(sheetOf(reopened).viewport.underlay)).toEqual({ tone: "colour", opacity: 0.55 });
-    expect(underlayWashAlpha({ tone: "colour", opacity: 0.55 })).toBeCloseTo(0.45, 9);
+    expect(underlayDisplayOf(sheetOf(reopened).viewport.underlay)).toEqual({ tone: "color", opacity: 0.55 });
+    expect(underlayWashAlpha({ tone: "color", opacity: 0.55 })).toBeCloseTo(0.45, 9);
   });
 
-  it("puts white casing on the plan only over a visible Colour Underlay", () => {
+  it("reads a job saved with the old \"colour\" tone as Color, and saves it as \"color\"", () => {
+    const saved = serializePlot(applyAction({ document: withImage(), action: { type: "setUnderlayDisplay", sheetId: "B1", display: { tone: "color", opacity: 0.7 } } }));
+    const legacy = saved.replace(/"tone": ?"color"/, '"tone": "colour"');
+    expect(legacy).toMatch(/"tone": ?"colour"/);
+    const reopened = parsePlot(legacy);
+    expect(underlayDisplayOf(sheetOf(reopened).viewport.underlay)).toEqual({ tone: "color", opacity: 0.7 });
+    expect(serializePlot(reopened)).toMatch(/"tone": ?"color"/);
+    expect(serializePlot(reopened)).not.toContain("colour");
+  });
+
+  it("puts white casing on the plan only over a visible Color Underlay", () => {
     expect(planNeedsCasing(sheetOf(withImage()))).toBe(true);
     expect(planNeedsCasing(sheetOf(withImage("faded")))).toBe(false);
     expect(planNeedsCasing(sheetOf(withPdf()))).toBe(false);
@@ -139,7 +149,7 @@ describe("Underlay display", () => {
 });
 
 describe("the issued PDF matches the desk", () => {
-  it("prints a Colour picture as it is, and a Faded one toned to Underlay Grey", async () => {
+  it("prints a Color picture as it is, and a Faded one toned to Underlay Gray", async () => {
     expect((await pageResources(withImage())).decodes).toEqual([[]]);
     const [faded] = (await pageResources(withImage("faded"))).decodes;
     expect(faded).toHaveLength(6);
@@ -167,11 +177,11 @@ describe("the issued PDF matches the desk", () => {
     expect(text.slice(edge).split("\n")[0]).toMatch(/ s$/);
   });
 
-  it("tones a Faded PDF with the blend fills and leaves a Colour one as drawn", async () => {
+  it("tones a Faded PDF with the blend fills and leaves a Color one as drawn", async () => {
     const faded = await pdfText(withPdf());
-    const colour = await pdfText(applyAction({ document: withPdf(), action: { type: "setUnderlayDisplay", sheetId: "B1", display: { tone: "colour" } } }));
+    const color = await pdfText(applyAction({ document: withPdf(), action: { type: "setUnderlayDisplay", sheetId: "B1", display: { tone: "color" } } }));
     expect(faded).toMatch(/\/ULsat gs/);
-    expect(colour).not.toMatch(/\/ULsat gs/);
-    expect(colour).toMatch(/\/UL1 Do/);
+    expect(color).not.toMatch(/\/ULsat gs/);
+    expect(color).toMatch(/\/UL1 Do/);
   });
 });

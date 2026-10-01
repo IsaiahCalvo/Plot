@@ -30,7 +30,7 @@ function refuse(field: HTMLInputElement, why: string): void {
   window.setTimeout(() => field.classList.remove("is-invalid"), 2400);
 }
 
-/** The opening's width from its row's host, so "From start" can centre it. */
+/** The opening's width from its row's host, so "From start" can center it. */
 function widthOf(field: HTMLElement): number {
   const scope = field.closest("[data-selection-section]") ?? document;
   const width = scope.querySelector<HTMLInputElement>(`[data-wall-edit="width"]`);

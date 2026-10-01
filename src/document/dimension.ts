@@ -14,7 +14,7 @@ import { requireFinite, requirePoint, type Point } from "./geom.ts";
 
 export type DimensionEnds = "arrow" | "tick" | "dot";
 
-/** What an end is tied to: a Shape's vertex, a Shape segment's middle, or a Device's centre. */
+/** What an end is tied to: a Shape's vertex, a Shape segment's middle, or a Device's center. */
 export type DimensionLink =
   | { readonly kind: "vertex"; readonly shapeId: string; readonly index: number }
   | { readonly kind: "mid"; readonly shapeId: string; readonly index: number }
@@ -64,7 +64,7 @@ export type DimensionLayout = {
   readonly extB: readonly [Point, Point] | null;
   /** The measured length, paper inches. */
   readonly lengthIn: number;
-  /** Text baseline centre, and the turn in degrees (screen, y down) it reads at. */
+  /** Text baseline center, and the turn in degrees (screen, y down) it reads at. */
   readonly textAt: Point;
   readonly textDeg: number;
   readonly textSizeIn: number;

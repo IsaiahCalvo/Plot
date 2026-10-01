@@ -47,7 +47,7 @@ function terminalRow(v: EditorView, index: number): string {
       <td class="te-pin">${input(`pin:${t.name}`, t.pin ?? "", `${name} pin number`, ro, 'inputmode="numeric" placeholder="–"')}</td>
       <td class="te-name">${input(`name:${t.name}`, name, `Terminal ${index + 1} name`, ro)}${wires.length ? `<span class="te-wires">${esc(wires.join(", "))}</span>` : ""}</td>
       <td class="te-kind"><span class="pp-select"><select data-te-key="kind:${esc(t.name)}" aria-label="${esc(`${name} kind`)}" ${v.edit ? "" : "disabled"}>${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></td>
-      <td class="te-lead">${input(`lead:${t.name}`, t.lead ?? "", `${name} lead colour, for a pigtail`, ro, 'placeholder="–"')}</td>
+      <td class="te-lead">${input(`lead:${t.name}`, t.lead ?? "", `${name} lead color, for a pigtail`, ro, 'placeholder="–"')}</td>
       <td><button type="button" class="p-btn is-icon is-small" data-te-delete="${esc(t.name)}" data-te-key="delete:${esc(t.name)}" aria-label="${esc(`Delete terminal ${name}`)}" ${v.edit ? "" : "disabled"}>${icon("trash", 12)}</button></td>
     </tr>`;
   if (v.confirmDelete !== t.name) return row;
@@ -78,9 +78,9 @@ function conductorsHtml(v: EditorView): string {
   }));
   const add = v.edit
     ? `<div class="te-add-conductor"><span class="pp-select"><select data-te-key="addc-cable" aria-label="Cable for the new conductor">${cables.map((c) => `<option value="${esc(c.id)}">${esc(c.code)}</option>`).join("")}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
-       ${input("addc-color", "", "Colour of the new conductor", "", 'placeholder="Colour"')}<button type="button" class="p-btn" data-te-add-conductor data-te-key="addc">${icon("plus", 14)}Add conductor</button></div>`
+       ${input("addc-color", "", "Color of the new conductor", "", 'placeholder="Color"')}<button type="button" class="p-btn" data-te-add-conductor data-te-key="addc">${icon("plus", 14)}Add conductor</button></div>`
     : "";
-  return `<table class="te-grid te-conductors"><thead><tr><th>Cable</th><th>Colour</th><th>Lands on</th><th><span class="sr-only">Delete</span></th></tr></thead><tbody>${rows.join("")}</tbody></table>${add}`;
+  return `<table class="te-grid te-conductors"><thead><tr><th>Cable</th><th>Color</th><th>Lands on</th><th><span class="sr-only">Delete</span></th></tr></thead><tbody>${rows.join("")}</tbody></table>${add}`;
 }
 
 function warningHtml(w: WiringWarning, edit: boolean): string {

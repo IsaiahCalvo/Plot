@@ -7,7 +7,7 @@ import type { Sheet } from "./sheet.ts";
 
 /**
  * The Notes frame as src/styles/draw.css paints it at 100% (1 in = 96 px):
- * a paper-coloured #fbfaf7 box with a 0.03 in #17202a border and a 0.01 in
+ * a paper-colored #fbfaf7 box with a 0.03 in #17202a border and a 0.01 in
  * paper halo, the bold Times heading, then one row per note, its number
  * right-aligned in a 0.46 in column with a bold full stop, and its text in
  * Times beside it. The `clamp()` sizes land on their floors at 100%.

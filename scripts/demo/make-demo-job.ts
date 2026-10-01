@@ -2,7 +2,7 @@
 // as its Underlay, placed at the largest standard scale that fits (the plan says
 // 1/4" = 1'-0", so Plot offers 3/16" or 1/8" as Isaiah would take it), and a handful of
 // Devices so there is something to select straight away. Sheet B2 is a site
-// plan on a made-up aerial photo (make-aerial.mjs) shown in Colour, with
+// plan on a made-up aerial photo (make-aerial.mjs) shown in Color, with
 // cameras, a conduit run, a text box and a callout on the dark roof and asphalt.
 import { readFileSync, writeFileSync } from "node:fs";
 import { applyAction, createProject, preparePlotForSave } from "../../src/document/index.ts";
@@ -73,7 +73,7 @@ document = applyAction({
   document,
   action: {
     type: "placeUnderlay", sheetId: "B2", fileName: "Site aerial.png", mimeType: "image/png",
-    bytesBase64: aerial.toString("base64"), page: 1, pageCount: 1, sourceWidth: 1200, sourceHeight: 800, tone: "colour",
+    bytesBase64: aerial.toString("base64"), page: 1, pageCount: 1, sourceWidth: 1200, sourceHeight: 800, tone: "color",
   },
 });
 const sitePlace = () => document.sections.find((s) => s.letter === "B")!.sheets.find((s) => s.id === "B2")!.viewport.underlay!.placement;

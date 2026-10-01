@@ -29,11 +29,11 @@ import {
 export type EditVerb =
   | { readonly verb: "move"; readonly items: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number }
   | { readonly verb: "copy"; readonly items: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number }
-  | { readonly verb: "rotate"; readonly items: readonly PickItem[]; readonly deg: number; readonly centre: Point; readonly copy?: boolean }
+  | { readonly verb: "rotate"; readonly items: readonly PickItem[]; readonly deg: number; readonly center: Point; readonly copy?: boolean }
   | { readonly verb: "scale"; readonly items: readonly PickItem[]; readonly ratio: number; readonly origin: Point; readonly copy?: boolean }
   | { readonly verb: "mirror"; readonly items: readonly PickItem[]; readonly a: Point; readonly b: Point; readonly copy: boolean }
   | { readonly verb: "array"; readonly items: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number; readonly count: number }
-  | { readonly verb: "polar"; readonly items: readonly PickItem[]; readonly centre: Point; readonly count: number; readonly fillDeg: number; readonly turnItems: boolean }
+  | { readonly verb: "polar"; readonly items: readonly PickItem[]; readonly center: Point; readonly count: number; readonly fillDeg: number; readonly turnItems: boolean }
   | { readonly verb: "align"; readonly items: readonly PickItem[]; readonly to: AlignTo }
   | { readonly verb: "arrange"; readonly items: readonly PickItem[]; readonly to: ArrangeTo }
   | { readonly verb: "extend"; readonly shapeId: string; readonly point: Point }
@@ -105,7 +105,7 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
     case "copy":
       return outcome(copies([translation(edit.dxIn, edit.dyIn)]));
     case "rotate":
-      return outcome(edit.copy ? copies([rotation(edit.deg, edit.centre)]) : transformPicks({ ...base, placement: rotation(edit.deg, edit.centre) }));
+      return outcome(edit.copy ? copies([rotation(edit.deg, edit.center)]) : transformPicks({ ...base, placement: rotation(edit.deg, edit.center) }));
     case "scale":
       return outcome(edit.copy ? copies([scaling(edit.ratio, edit.origin)]) : transformPicks({ ...base, placement: scaling(edit.ratio, edit.origin) }));
     case "mirror":
@@ -113,7 +113,7 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
     case "array":
       return outcome(withOriginals(picks, copies(arrayPlacements(edit.dxIn, edit.dyIn, edit.count))));
     case "polar":
-      return outcome(withOriginals(picks, copies(polarPlacements(edit.centre, edit.count, edit.fillDeg, edit.turnItems))));
+      return outcome(withOriginals(picks, copies(polarPlacements(edit.center, edit.count, edit.fillDeg, edit.turnItems))));
     case "align":
       return outcome(alignPicks(ctx.sheet, ctx.devices, picks, edit.to));
     case "arrange":

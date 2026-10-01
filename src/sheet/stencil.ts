@@ -26,7 +26,7 @@ function escapeAttr(value: string): string {
  * plan it is meant to be dropped onto (CH-7). Every tile carried its own
  * `Unplaced` button, nine identical outline buttons in a 208px column (CH-13,
  * item 44) — creating one is now right-click a tile. And every non-IP category
- * printed a grey `Not IP` chip, a fact only interesting when true (CH-14).
+ * printed a gray `Not IP` chip, a fact only interesting when true (CH-14).
  */
 export function renderStencilHtml(input: {
   document: PlotDocument;

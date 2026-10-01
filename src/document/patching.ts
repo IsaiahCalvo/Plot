@@ -367,7 +367,7 @@ export function patchingRowHeights(
   return { headerH, dataH };
 }
 
-/** Baseline that centres one line of `typePt` text in a row `rowH` tall. */
+/** Baseline that centers one line of `typePt` text in a row `rowH` tall. */
 export function patchingBaselineIn(top: number, rowH: number, typePt: number): number {
   return top + rowH / 2 + (typePt / 72) * 0.35;
 }

@@ -55,7 +55,7 @@ describe("terminal editor markup", () => {
 
 describe("terminal editor styles", () => {
   const css = readFileSync(path.resolve(import.meta.dirname, "..", "src", "styles", "terminal-editor.css"), "utf8");
-  it("uses tokens only: no raw colour, no font family, no scrollbar rule", () => {
+  it("uses tokens only: no raw color, no font family, no scrollbar rule", () => {
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsl\(/i);
     expect(css).not.toMatch(/font-family|scrollbar/);
   });

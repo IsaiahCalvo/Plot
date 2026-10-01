@@ -1,7 +1,7 @@
 /**
  * The Viewport's border and the clip everything inside it obeys.
  *
- * The border is a stroke centred on the Viewport box, rounded at 0.42 in as
+ * The border is a stroke centered on the Viewport box, rounded at 0.42 in as
  * `prototype/sheet-sketch.html` draws it. Nothing inside the Viewport may paint
  * on that stroke: the Underlay, Shapes, Devices and Markers are all cut at the
  * stroke's inner edge, and the border is painted after them, on top. The desk

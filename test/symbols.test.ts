@@ -29,9 +29,9 @@ function placed(): Doc {
   return apply(base(), { type: "placeSymbol", sheetId: S, symbolId: DESK, at: P(5, 5), id: "desk" }, { type: "placeSymbol", sheetId: S, symbolId: RACK, at: P(10, 6), id: "rack" });
 }
 
-describe("Symbol library catalogue", () => {
-  it("ships only sets with a commercial licence, each symbol with a drawing and a real size", () => {
-    expect(LIBRARY_SETS.every((set) => set.licence === "Apache License 2.0" && set.author)).toBe(true);
+describe("Symbol library catalog", () => {
+  it("ships only sets with a commercial license, each symbol with a drawing and a real size", () => {
+    expect(LIBRARY_SETS.every((set) => set.license === "Apache License 2.0" && set.author)).toBe(true);
     expect(LIBRARY_SYMBOLS.length).toBeGreaterThan(60);
     for (const symbol of LIBRARY_SYMBOLS) {
       expect(symbol.parts.length).toBeGreaterThan(0);

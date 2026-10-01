@@ -60,7 +60,7 @@ function tagRank(tag: string, query: string): number | null {
 
 /**
  * `rooms` is the room the plan names for each Device whose Location is blank,
- * the same suggestion the Schedule grid shows in grey. A typed Location wins.
+ * the same suggestion the Schedule grid shows in gray. A typed Location wins.
  */
 export function findInProject(document: PlotDocument, raw: string, limit = 40, rooms: ReadonlyMap<string, string> = new Map()): FindHit[] {
   const query = norm(raw);

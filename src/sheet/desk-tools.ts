@@ -35,7 +35,7 @@ function normalDeg(deg: number): number {
   return Object.is(turn, -0) ? 0 : turn;
 }
 
-/** How close, in screen px, an edge or centre has to come before a guide pulls it. */
+/** How close, in screen px, an edge or center has to come before a guide pulls it. */
 const GUIDE_PULL_PX = 6;
 
 function commandReadout(start: { xIn: number; yIn: number }, end: { xIn: number; yIn: number }): string {
@@ -96,7 +96,7 @@ let lastDrawPress: { x: number; y: number; t: number; touch: boolean } | null = 
  * Device or a Marker, and the resize dialogs.
  *
  * This is a verbatim lift of `bindUnderlay` out of `src/sheet/desk.ts`, so W3
- * owns the editing gestures and W2 owns the camera. Behaviour is unchanged;
+ * owns the editing gestures and W2 owns the camera. Behavior is unchanged;
  * only the file it lives in moved.
  */
 
@@ -379,7 +379,7 @@ export function bindUnderlay(input: {
     const mark = input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(resizing.deviceId)}"]`);
     markSlotDirty("devices", "resize");
     if (mark) {
-      // The mark sits on its centre; draw.css sizes it off --w and --h.
+      // The mark sits on its center; draw.css sizes it off --w and --h.
       mark.style.setProperty("--w", `${widthIn * PX_PER_IN}px`);
       mark.style.setProperty("--h", `${heightIn * PX_PER_IN}px`);
       mark.dataset.widthIn = String(widthIn);
@@ -774,7 +774,7 @@ export function bindUnderlay(input: {
       const heightIn = Math.max(0.12, resizing.startH + dy * signY * 2);
       const mark = input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(resizing.deviceId)}"]`);
       if (mark) {
-        // The mark sits on its centre; draw.css sizes it off --w and --h.
+        // The mark sits on its center; draw.css sizes it off --w and --h.
         mark.style.setProperty("--w", `${widthIn * PX_PER_IN}px`);
         mark.style.setProperty("--h", `${heightIn * PX_PER_IN}px`);
         mark.dataset.widthIn = String(widthIn);
@@ -1072,7 +1072,7 @@ type EditDrag =
       held: boolean;
     }
   | { kind: "resize"; id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; press: ScalePoint; moved: boolean }
-  | { kind: "rotate"; id: string; centre: ScalePoint; from: number; press: ScalePoint; moved: boolean; applied: number }
+  | { kind: "rotate"; id: string; center: ScalePoint; from: number; press: ScalePoint; moved: boolean; applied: number }
   | { kind: "endpoint"; id: string; end: ShapeEnd; grab: ScalePoint; anchor: ScalePoint; press: ScalePoint; moved: boolean }
   | {
       /** A vertex grip, or a ghost grip that has just added one (draw.io). */
@@ -1090,7 +1090,7 @@ type EditDrag =
   | { kind: "bend"; id: string; press: ScalePoint; moved: boolean }
   /** The box around a multi-selection: a corner scales the pick, a turn zone turns it. */
   | { kind: "groupScale"; anchor: ScalePoint; corner: ScalePoint; press: ScalePoint; moved: boolean; last: number }
-  | { kind: "groupRotate"; centre: ScalePoint; from: number; press: ScalePoint; moved: boolean; last: number }
+  | { kind: "groupRotate"; center: ScalePoint; from: number; press: ScalePoint; moved: boolean; last: number }
   | { kind: "marquee"; start: ScalePoint; live: boolean; shiftKey: boolean; altKey: boolean; tap?: { x: number; y: number } };
 
 /**
@@ -1102,7 +1102,7 @@ type EditDrag =
  */
 export type PickTransform =
   | { readonly verb: "scale"; readonly ratio: number; readonly origin: ScalePoint }
-  | { readonly verb: "rotate"; readonly deg: number; readonly centre: ScalePoint };
+  | { readonly verb: "rotate"; readonly deg: number; readonly center: ScalePoint };
 
 export function bindShapeEditing(input: {
   viewport: HTMLElement;
@@ -1128,7 +1128,7 @@ export function bindShapeEditing(input: {
   /**
    * Spec 5.4 gives `Esc` an in-flight marquee to cancel, and a drag deserves the
    * same. Live frames are written to the document rather than transformed on
-   * screen, so putting a cancelled drag back means putting the document back:
+   * screen, so putting a canceled drag back means putting the document back:
    * `onEditStart` is where whoever owns it takes a copy, `onEditCancel` is where
    * that copy goes back, and `onEditEnd` says the pointer has let go, whichever
    * way the gesture ended.
@@ -1429,7 +1429,7 @@ export function bindShapeEditing(input: {
         paintGuides([], pillSvg(at, `${Math.round(drag.last * 100)}%`, 0, screenScale()));
       } else {
         drag.last = turnOf(drag, point, event.shiftKey);
-        input.onTransformPick?.({ verb: "rotate", deg: drag.last, centre: drag.centre }, "skip");
+        input.onTransformPick?.({ verb: "rotate", deg: drag.last, center: drag.center }, "skip");
         paintGuides([], pillSvg(at, `${Math.round(drag.last)}°`, 0, screenScale()));
       }
       return;
@@ -1444,7 +1444,7 @@ export function bindShapeEditing(input: {
       let dx = point.xIn - drag.origin.xIn;
       let dy = point.yIn - drag.origin.yIn;
       // draw.io and AutoCAD's ortho: Shift, pressed at any time in the drag,
-      // holds the move to the axis it has travelled furthest along (audit 16).
+      // holds the move to the axis it has traveled furthest along (audit 16).
       const locked = event.shiftKey;
       if (locked) {
         if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
@@ -1518,8 +1518,8 @@ export function bindShapeEditing(input: {
     input.onBendShape?.(drag.id, point, "skip");
   };
 
-  const turnOf = (state: { centre: ScalePoint; from: number }, point: ScalePoint, shiftKey: boolean): number => {
-    const raw = normalDeg(rotationDeg(state.centre, point) - state.from);
+  const turnOf = (state: { center: ScalePoint; from: number }, point: ScalePoint, shiftKey: boolean): number => {
+    const raw = normalDeg(rotationDeg(state.center, point) - state.from);
     return shiftKey ? Math.round(raw / 15) * 15 : raw;
   };
 
@@ -1591,7 +1591,7 @@ export function bindShapeEditing(input: {
       paintGuides([]);
       if (state.moved && Math.abs(state.kind === "groupScale" ? state.last - 1 : state.last) > 1e-9) {
         input.onTransformPick?.(
-          state.kind === "groupScale" ? { verb: "scale", ratio: state.last, origin: state.anchor } : { verb: "rotate", deg: state.last, centre: state.centre },
+          state.kind === "groupScale" ? { verb: "scale", ratio: state.last, origin: state.anchor } : { verb: "rotate", deg: state.last, center: state.center },
           "normal",
         );
       } else if (state.moved) {
@@ -1688,12 +1688,12 @@ export function bindShapeEditing(input: {
       const box = pickBox();
       const which = groupHandle.getAttribute("data-handle");
       if (box && which) {
-        const centre = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 };
+        const center = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 };
         if (which === "mtr") {
-          drag = { kind: "groupRotate", centre, from: rotationDeg(centre, point), press: point, moved: false, last: 0 };
+          drag = { kind: "groupRotate", center, from: rotationDeg(center, point), press: point, moved: false, last: 0 };
         } else {
           const corner = cornerOf(which as HandleId, box);
-          const anchor = { xIn: 2 * centre.xIn - corner.xIn, yIn: 2 * centre.yIn - corner.yIn };
+          const anchor = { xIn: 2 * center.xIn - corner.xIn, yIn: 2 * center.yIn - corner.yIn };
           drag = { kind: "groupScale", anchor, corner, press: point, moved: false, last: 1 };
         }
         pointerId = event.pointerId;
@@ -1822,8 +1822,8 @@ export function bindShapeEditing(input: {
     if (which === "mtr") {
       // The turn zones sit off every corner, so the turn is measured from where
       // the press landed, not from a fixed arm above the top edge.
-      const centre = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 };
-      return { kind: "rotate", id, centre, from: rotationDeg(centre, press), press, moved: false, applied: 0 };
+      const center = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 };
+      return { kind: "rotate", id, center, from: rotationDeg(center, press), press, moved: false, applied: 0 };
     }
     if ((which === "p1" || which === "p2") && "a" in shape.geom && "b" in shape.geom) {
       const geom = shape.geom as { a: ScalePoint; b: ScalePoint };
@@ -1955,7 +1955,7 @@ function isTouchPress(event: MouseEvent): boolean {
   return typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 }
 
-/** The Device whose centre is nearest the press, within `radius` screen px. */
+/** The Device whose center is nearest the press, within `radius` screen px. */
 function nearestDeviceMark(clientX: number, clientY: number, radius: number): HTMLElement | null {
   if (typeof document === "undefined") {
     return null;

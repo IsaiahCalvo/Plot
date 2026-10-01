@@ -30,7 +30,7 @@ colors:
   guide: "#E11D74"
   record-red: "#C41212"
   paper-ink: "#111111"
-  underlay-grey: "#7B8290"
+  underlay-gray: "#7B8290"
   scroll-thumb: "#D4D4D4"
 typography:
   body:
@@ -185,10 +185,10 @@ and the tokens disagree, the tokens win and this file is fixed.
 | Icon rail | 44px wide, full height, left | Menu, Sheets, Layers, Stencil, Schedules, Notes. Clicking the active icon closes its panel. 28 x 28 hover square, radius 7. |
 | Left panel | 264px, beside the rail | One pane at a time: Sheets, Layers, Stencil (Blocks and Libraries tabs), Schedules, Notes. Closed by default. Libraries widens the panel for its filter column. |
 | Sheet tabs | Top-left of the canvas, 30px | Section letter, then Sheet ids (`B` `B1`, `D` `PS1`), then `+`. |
-| Toast | Top-centre of the canvas, 8px down, max 434 x 38 | Radius 11, float shadow. Two lines at most. May carry one text action ("Go to PS1"). |
+| Toast | Top-center of the canvas, 8px down, max 434 x 38 | Radius 11, float shadow. Two lines at most. May carry one text action ("Go to PS1"). |
 | Canvas readout | Top-right of the canvas | Pointer position in paper or plan units. |
 | Properties panel | 264px, right, always open | 48px header: Project name, Saved state, the blue `Issue` button. Rows on a 28px grid, 34px pitch, label column 76px. |
-| Dock | 608 x 68, centred on the canvas, 16px above the bottom | White, radius 12, padding 5, float shadow. Groups of 2 x 2 28px buttons with a 16px caret column that opens the group's menu above it. |
+| Dock | 608 x 68, centered on the canvas, 16px above the bottom | White, radius 12, padding 5, float shadow. Groups of 2 x 2 28px buttons with a 16px caret column that opens the group's menu above it. |
 | Command bar | 578 x 38 in the dock's slot | Replaces the dock while a command runs: tool icon on accent wash, the prompt with bold nouns, blue `Done`. Argument pills card above-left, mode toggles (Once / Loop) above-right. |
 | Command line | 578 wide in the dock's slot, grows upward | Ctrl K or type-anywhere. Five results at most, shortcut in Geist Mono. |
 | Bottom-right strip | 28px tall | Undo, Redo, Snap toggle with its caret, the scale and zoom button. |
@@ -200,10 +200,10 @@ At 1024 the dock folds each group to its lead face plus caret. Nothing clips.
 Rayon has no phone layout; this one is Plot's own.
 
 - A top-left chip shows the Sheet id and Saved state. There is no rail and no panel.
-- A 56px bottom bar holds five labelled stops: Sheets, Stencil, Tools, Layers, File. Each opens a
+- A 56px bottom bar holds five labeled stops: Sheets, Stencil, Tools, Layers, File. Each opens a
   bottom drawer; Layers has Properties / Layers / Notes / Schedules tabs.
 - A Sheet opens on the plan, not the postcard of the whole sheet: the Viewport fills the screen
-  height, up to twice the width fit, centred across on the Devices. Fit sheet is still one tap away.
+  height, up to twice the width fit, centered across on the Devices. Fit sheet is still one tap away.
 - Touch targets are 44px. A tap picks the nearest Device within 22px, on release, so a finger that
   lands near a Device can still pan. The Device's drawn size does not change.
 
@@ -227,7 +227,7 @@ Rayon has no phone layout; this one is Plot's own.
 
 - `--select` `#3B82F6`: hover and selection. 1px box, 8px white corner squares, blue tag.
 - `--snap-mark` `#8B5CF6`: the snap marker. Square for an endpoint, triangle for a midpoint, circled
-  X for a centre, X for an intersection, a foot for a perpendicular, an hourglass for nearest. 12px,
+  X for a center, X for an intersection, a foot for a perpendicular, an hourglass for nearest. 12px,
   2px stroke on a white halo, so it reads over a Device. Nothing snaps without it.
 - `--guide` `#E11D74`: smart guides while dragging.
 - `--marquee-fill` / `--marquee-line`: window and crossing selection.
@@ -235,14 +235,14 @@ Rayon has no phone layout; this one is Plot's own.
 **Paper content** (prints; not interface tokens, never reachable from the chrome):
 
 - **Paper Ink** `#111111`: sheet border, title block rules, Viewport and Notes frames, Device tags.
-- **Underlay Grey** `#7B8290`: the floor plan, drawn at 55% so Devices and Walls read in front of it.
+- **Underlay Gray** `#7B8290`: the floor plan, drawn at 55% so Devices and Walls read in front of it.
 - **Record Red** `#C41212`: the "For Record" stamp. Never used for interface state.
 
 **Rules**
 
 - **One blue.** Count the filled `#0066FF` buttons on any surface: one. The frame's is `Issue`, the
   schedule card's is `Export .xlsx`, a dialog's is its confirm.
-- **Pair every colour with a second signal.** A word, a glyph or a position, so a black-and-white
+- **Pair every color with a second signal.** A word, a glyph or a position, so a black-and-white
   screenshot still reads.
 - **No gradients and no translucent surfaces** except Rayon's 9px badge.
 
@@ -275,7 +275,7 @@ Radius follows the surface, as measured in Rayon:
 | Radius | Token | Where |
 |---|---|---|
 | 1 | `--r-handle` | Selection handles |
-| 2 | | Layer colour pill, rail separators |
+| 2 | | Layer color pill, rail separators |
 | 4 | `--r-small` | 20px icon buttons (caret, toast close), checkbox |
 | 6 | `--r-thumb-seg` | Segmented-control thumb |
 | 7 | `--r-control` | Every 28px control: buttons, inputs, selects, tabs, menu rows, tree rows |
@@ -305,7 +305,7 @@ shadow.
 - Hovers on buttons, rows and menu items are instant.
 - Menus, the dock group menu and the context menu fade in and rise 3px in 75ms (`plot-pop-up`).
   Toasts and select popovers drop 3px (`plot-pop-down`).
-- Tooltips wait about 700ms, then swap instantly between neighbours, with no fade.
+- Tooltips wait about 700ms, then swap instantly between neighbors, with no fade.
 - Panels open, close and swap with no animation. The dock swaps to the command bar with no fade.
 - `prefers-reduced-motion` zeroes every duration.
 
@@ -356,4 +356,4 @@ shadow.
 - Don't let a look become a change: opening a schedule, a panel or a menu never edits the job.
 - Don't snap invisibly, and don't let a snap bend a Wall off square.
 - Don't reuse Record Red for interface state.
-- Don't add a second accent colour or a second float shadow.
+- Don't add a second accent color or a second float shadow.

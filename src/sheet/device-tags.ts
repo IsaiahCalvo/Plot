@@ -62,7 +62,7 @@ export function tagPxFor(glyphPx: number): number {
 }
 
 /**
- * The tag's top-left corner, as a screen-px offset from the glyph's centre,
+ * The tag's top-left corner, as a screen-px offset from the glyph's center,
  * for a glyph `gw` x `gh` and a tag `w` x `h`.
  */
 export function tagOffset(side: TagSide, gw: number, gh: number, w: number, h: number): { dx: number; dy: number } {
@@ -257,7 +257,7 @@ export function placeTags(
   });
 }
 
-/** One Device's tag as the paper lays it out (print-devices.ts), in inches from its centre. */
+/** One Device's tag as the paper lays it out (print-devices.ts), in inches from its center. */
 export type PaperTag = {
   readonly box: { left: number; top: number; right: number; bottom: number };
   /** The printed tag size in points; the screen shows it paper-true, never under 8 px. */

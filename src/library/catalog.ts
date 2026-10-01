@@ -4,8 +4,8 @@ import type { LibrarySet, LibrarySymbol } from "./types.ts";
 export type { LibrarySet, LibrarySymbol, SymbolFill, SymbolPart } from "./types.ts";
 
 /**
- * The Libraries tab's catalogue: Rayon's "Libraries" beside the Stencil's own
- * Blocks. Only sets whose licence allows a commercial app are here; the
+ * The Libraries tab's catalog: Rayon's "Libraries" beside the Stencil's own
+ * Blocks. Only sets whose license allows a commercial app are here; the
  * record is docs/research/symbol-library-sources.md and vendor/drawio/NOTICE.
  */
 export const LIBRARY_SETS: readonly LibrarySet[] = [
@@ -13,14 +13,14 @@ export const LIBRARY_SETS: readonly LibrarySet[] = [
     id: "drawio-floorplan",
     name: "draw.io Floorplan",
     author: "JGraph Ltd",
-    licence: "Apache License 2.0",
+    license: "Apache License 2.0",
     source: "https://github.com/jgraph/drawio (stencils/floorplan.xml, shapes/mxFloorplan.js)",
   },
   {
     id: "drawio-rack",
     name: "draw.io Rack",
     author: "JGraph Ltd",
-    licence: "Apache License 2.0",
+    license: "Apache License 2.0",
     source: "https://github.com/jgraph/drawio (stencils/rack/general.xml)",
   },
 ];

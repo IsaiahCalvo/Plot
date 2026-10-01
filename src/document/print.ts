@@ -152,13 +152,13 @@ function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sh
 }
 
 /**
- * The printed Underlay in Underlay Grey, as the screen draws it: black lands on
+ * The printed Underlay in Underlay Gray, as the screen draws it: black lands on
  * #7B8290 at 55% over the paper and white stays white. Per channel that is
- * `1 - 0.55 * (1 - grey) * (1 - sample)`, a straight line from sample 0 to 1,
+ * `1 - 0.55 * (1 - gray) * (1 - sample)`, a straight line from sample 0 to 1,
  * which a PDF `/Decode` array draws with no pixel work.
  */
-const UNDERLAY_GREY = [0x7b, 0x82, 0x90].map((value) => value / 255);
-export const UNDERLAY_GREY_DECODE: readonly number[] = UNDERLAY_GREY.flatMap((grey) => [1 - 0.55 * (1 - grey), 1]);
+const UNDERLAY_GRAY = [0x7b, 0x82, 0x90].map((value) => value / 255);
+export const UNDERLAY_GRAY_DECODE: readonly number[] = UNDERLAY_GRAY.flatMap((gray) => [1 - 0.55 * (1 - gray), 1]);
 
 /**
  * Opacity below 100%: a white wash over the Underlay at 1 - opacity, which is
@@ -209,7 +209,7 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
           heightPx: image.height,
           bytes: image.bytes,
           filter: image.filter,
-          ...(display.tone === "faded" ? { decode: UNDERLAY_GREY_DECODE } : {}),
+          ...(display.tone === "faded" ? { decode: UNDERLAY_GRAY_DECODE } : {}),
         });
         washUnderlay(page, box, display);
         return null;

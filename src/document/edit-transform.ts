@@ -21,13 +21,13 @@ export function translation(dxIn: number, dyIn: number): Placement {
 }
 
 /** Model degrees: positive turns clockwise on the page, as `rotateShapeAbout` does. */
-export function rotation(deg: number, centre: Point): Placement {
+export function rotation(deg: number, center: Point): Placement {
   const rad = (deg * Math.PI) / 180;
   const turn = (p: Point): Point => ({
-    xIn: centre.xIn + (p.xIn - centre.xIn) * Math.cos(rad) - (p.yIn - centre.yIn) * Math.sin(rad),
-    yIn: centre.yIn + (p.xIn - centre.xIn) * Math.sin(rad) + (p.yIn - centre.yIn) * Math.cos(rad),
+    xIn: center.xIn + (p.xIn - center.xIn) * Math.cos(rad) - (p.yIn - center.yIn) * Math.sin(rad),
+    yIn: center.yIn + (p.xIn - center.xIn) * Math.sin(rad) + (p.yIn - center.yIn) * Math.cos(rad),
   });
-  return { shape: (shape) => rotateShapeAbout(shape, deg, centre), point: turn };
+  return { shape: (shape) => rotateShapeAbout(shape, deg, center), point: turn };
 }
 
 export function scaling(ratio: number, origin: Point): Placement {
@@ -118,17 +118,17 @@ export function arrayPlacements(dxIn: number, dyIn: number, count: number): Plac
 }
 
 /**
- * The placements for a Polar array about `centre`. A full circle spaces
+ * The placements for a Polar array about `center`. A full circle spaces
  * `count` evenly; a part circle puts the first and last at its two ends.
  * `turnItems` false keeps each copy upright and only moves it round.
  */
-export function polarPlacements(centre: Point, count: number, fillDeg: number, turnItems: boolean): Placement[] {
+export function polarPlacements(center: Point, count: number, fillDeg: number, turnItems: boolean): Placement[] {
   const total = Math.round(count);
   if (!(total >= 2) || total > 100) throw new Error("Polar array makes 2 to 100 round the center");
   if (!Number.isFinite(fillDeg) || fillDeg === 0 || Math.abs(fillDeg) > 360) throw new Error("Fill angle runs from 1° to 360°");
   const step = Math.abs(Math.abs(fillDeg) - 360) < 1e-9 ? fillDeg / total : fillDeg / (total - 1);
   return Array.from({ length: total - 1 }, (_, i) => {
-    const turn = rotation(step * (i + 1), centre);
+    const turn = rotation(step * (i + 1), center);
     if (turnItems) return turn;
     return {
       shape: (shape: Shape) => {

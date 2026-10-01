@@ -59,7 +59,7 @@ export type Underlay = {
   readonly placement: UnderlayPlacement;
   readonly pageScales: readonly UnderlayPageScale[];
   readonly layerId: string;
-  /** Faded or Colour, and opacity. Missing means Faded, as every v1 job was. */
+  /** Faded or Color, and opacity. Missing means Faded, as every v1 job was. */
   readonly display?: UnderlayDisplay;
 };
 
@@ -168,7 +168,7 @@ export function fitUnderlayInViewport(input: {
 /** PDF user units are points: 72 to the inch on the architect's paper. */
 const PDF_UNITS_PER_IN = 72;
 
-/** The page at `target` paper in per real in, centred in the Viewport. */
+/** The page at `target` paper in per real in, centered in the Viewport. */
 export function placeAtScale(input: {
   viewport: { w: number; h: number };
   sourceWidth: number;
@@ -233,7 +233,7 @@ export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: numbe
         }),
     pageScales: input.placeAt && kind === "pdf" ? [placedPageScale(page, input.sourceWidth, input.placeAt)] : [],
     layerId: LAYER_UNDERLAY,
-    display: { tone: input.tone === "faded" || input.tone === "colour" ? input.tone : suggestUnderlayTone(kind), opacity: 1 },
+    display: { tone: input.tone === "faded" || input.tone === "color" ? input.tone : suggestUnderlayTone(kind), opacity: 1 },
   };
 }
 

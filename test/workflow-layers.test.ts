@@ -15,7 +15,7 @@ function job() {
 }
 
 describe("Layers he makes (audit 8, spec story 90)", () => {
-  it("adds a Layer at the top with the next free name and its own colour", () => {
+  it("adds a Layer at the top with the next free name and its own color", () => {
     const document = applyAction({ document: job(), action: { type: "addLayer", id: "layer-mine" } });
     expect(document.layers[0]).toMatchObject({ id: "layer-mine", name: "Layer 1" });
     expect(layerColor("layer-mine", document.layers)).toMatch(/^#[0-9a-f]{6}$/);
@@ -56,7 +56,7 @@ describe("Layers he makes (audit 8, spec story 90)", () => {
     expect(findSheet(gone, "B1")!.shapes).toHaveLength(0);
   });
 
-  it("keeps Plot's own Layers, reorders the list and recolours a pill", () => {
+  it("keeps Plot's own Layers, reorders the list and recolors a pill", () => {
     const document = job();
     expect(() => applyAction({ document, action: { type: "deleteLayer", layerId: LAYER_CAMERAS, moveTo: LAYER_SHAPES } })).toThrow(/stays/);
     const moved = applyAction({ document, action: { type: "moveLayer", layerId: LAYER_SHAPES, toIndex: 0 } });

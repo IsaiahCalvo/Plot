@@ -44,7 +44,7 @@ describe("transform verbs run on a mixed pick of Shapes and Devices", () => {
 
   it("rotates about a picked center, and a Device only travels round it", () => {
     const { doc, items } = start();
-    const out = edit(doc, { verb: "rotate", items, deg: 90, centre: P(2, 2) });
+    const out = edit(doc, { verb: "rotate", items, deg: 90, center: P(2, 2) });
     const turned = lines(out)[0]!;
     expect(turned.b.xIn).toBeCloseTo(2, 6);
     expect(turned.b.yIn).toBeCloseTo(4, 6);
@@ -68,11 +68,11 @@ describe("transform verbs run on a mixed pick of Shapes and Devices", () => {
     const row = edit(doc, { verb: "array", items: [items[0]!], dxIn: 0, dyIn: 1, count: 4 });
     expect(lines(row).map((l) => l.a.yIn)).toEqual([2, 3, 4, 5]);
     expect(pickCount(row)).toBe(4);
-    const round = edit(doc, { verb: "polar", items: [items[0]!], centre: P(3, 5), count: 4, fillDeg: 360, turnItems: true });
+    const round = edit(doc, { verb: "polar", items: [items[0]!], center: P(3, 5), count: 4, fillDeg: 360, turnItems: true });
     expect(lines(round)).toHaveLength(4);
     const opposite = lines(round)[2]!;
     expect(opposite.a.yIn).toBeCloseTo(8, 6);
-    const upright = edit(doc, { verb: "polar", items: [items[0]!], centre: P(3, 5), count: 2, fillDeg: 180, turnItems: false });
+    const upright = edit(doc, { verb: "polar", items: [items[0]!], center: P(3, 5), count: 2, fillDeg: 180, turnItems: false });
     const copy = lines(upright)[1]!;
     expect(copy.a.yIn).toBeCloseTo(copy.b.yIn, 6);
   });

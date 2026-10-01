@@ -353,7 +353,7 @@
 }
 
 /* Underlay Display: the segmented toggle fills the value column, two equal
-   halves, so Faded and Colour read as the two answers to one question. */
+   halves, so Faded and Color read as the two answers to one question. */
 .pp-seg {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
@@ -2229,7 +2229,7 @@ span.cat-fold {
 
 /* Phone: the card sits over the bottom bar, and the edit bar sits over the
    card's foot; lift it clear the same way. Thumb-height note rows keep their
-   text centred on one line and top-aligned when it wraps. */
+   text centered on one line and top-aligned when it wraps. */
 .is-phone .calibrate-card {
   bottom: calc(var(--sp-2) + var(--h-edit-crumbs, 46px));
 }
