@@ -87,7 +87,7 @@ export function wiringDiagram(spec: TypicalSpec): WiringOut {
     homeLines[i]!.forEach((s, k) =>
       pen.prims.push({ t: "text", x: x + SE.homeTextDx + pt(c.homeDx ?? 0) + k * SE.homeLine, y: b.cableTop - gap, s, size: TEXT.body, rot: -90, tag: "home" }),
     );
-    if (c.label) labels.push(...labelBox(x, b.labelTop, c.label, labelH, spec.context.kind === "door" ? "bottom" : "middle").prims);
+    if (c.label) labels.push(...labelBox(x, b.labelTop, c.label, c.labelH !== undefined ? pt(c.labelH) : labelH, spec.context.kind === "door" ? "bottom" : "middle").prims);
     pen.prims.push(...cableTick(x + pt(c.tagDx ?? 0), b.tagTop, c.code, c.topTickSide === "right" ? 1 : -1));
   });
   if (spec.labelLegend && homes.length) {

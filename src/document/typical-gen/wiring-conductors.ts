@@ -100,17 +100,19 @@ function drawStripRun(spec: TypicalSpec, plan: WiringPlan, b: Bands, pen: Pen, c
   // Breaking out just over the strip (Galaxy B3, at the foot of the box), the words sit nearer the fan, clear of the pin dots.
   const fanEnd = brk + SE.fan;
   const words = b.stripTop - fanEnd < 2 * SE.breakWords ? SE.breakWordsTight : SE.breakWords;
+  // SE-011 A1's L4: the breakout's peak sits a little left of the cable line, so each conductor slants one pitch onto its pin.
+  const peak = x + pt(c.breakoutDx ?? 0);
   order.forEach((i, k) => {
     const net = `${c.id}#${i}`;
-    const bx = x + (k - (n - 1) / 2) * SE.pitch;
+    const bx = peak + (k - (n - 1) / 2) * SE.pitch;
     const color = c.conductors[i]!.color;
     colorText(pen, bx, fanEnd + words, color);
     if (!c.conductors[i]!.to.length) {
-      pen.path(net, [[x, brk], [bx, brk + SE.fan], [bx, brk + SE.spare]]);
+      pen.path(net, [[peak, brk], [bx, brk + SE.fan], [bx, brk + SE.spare]]);
       return;
     }
     const px = strip.pins.get(assign.get(net)!)!;
-    pen.path(net, [[x, brk], [bx, brk + SE.fan], [bx, b.jbBottom], [px, b.stripTop]]);
+    pen.path(net, [[peak, brk], [bx, brk + SE.fan], [bx, b.jbBottom], [px, b.stripTop]]);
     pen.path(net, [[px, bottom], [px, regroupTop - converge], [fanX, regroupTop]]);
     const word = c.conductors[i]!.hingeColor ?? color;
     colorText(pen, px, bottom + SE.abbrBelow, ABBR[word] ?? word);

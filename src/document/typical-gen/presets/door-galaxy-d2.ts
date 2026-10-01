@@ -38,10 +38,11 @@ export const DOOR_OVERHEAD: TypicalSpec = {
   context: {
     ...GALAXY_DOOR,
     opening: "overhead",
-    widthIn: 85.5,
+    // Galaxy's frame: 84 in opening, 3 in jambs and head, 24 in of wall each side (801.00 and 803.25 pt on the exit view).
+    widthIn: 84,
     heightIn: 96,
-    frameIn: 2.5,
-    wallIn: 23.5,
+    frameIn: 3,
+    wallIn: 24,
     ceilingIn: 120,
     noCeiling: true,
     callout: { one: { below: 7.8 }, many: { below: 8.1, above: 7.15, dx: -4.4 }, home: { text: "1” Conduit", at: 20.25, rise: 6.75, knee: 4.5, end: 11.25 } },

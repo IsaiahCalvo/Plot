@@ -316,6 +316,10 @@ export interface CableSpec {
   boxTickSide?: "left" | "right";
   /** The code tag under a pass-through strip sits this far right of the regroup, points (SE-011 A1's L4: 0.84, on every detail of page 81). */
   stripTagDx?: number;
+  /** The breakout over a pass-through strip peaks this far right of the cable line, points (SE-011 A1's L4: -0.34). */
+  breakoutDx?: number;
+  /** This cable's label box this tall, points, instead of the typical's one height (SE-011 G1's "REX-D-xx-yy": 41.63). */
+  labelH?: number;
   /** Side of the top tag's leader, in the junction box (SE-011 B4: L2 on the right). Default left. */
   topTickSide?: "left" | "right";
   /** Home-run words this far right of the usual place, points (SE-011 B4's L2 words sit 2.23 pt further left). */
@@ -510,6 +514,8 @@ export interface DoorContext {
   astragal?: boolean;
   /** No ceiling drawn or labelled (Galaxy D2's overhead door). */
   noCeiling?: boolean;
+  /** The junction box on both elevations this far right of the view's middle, points (SE-011 G1: -1.1). */
+  jbDx?: number;
 }
 
 /**
