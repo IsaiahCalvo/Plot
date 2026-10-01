@@ -6,7 +6,7 @@ Date 2026-10-01. Input: [av-reaudit-5.md](av-reaudit-5.md) and its crop pairs. R
 
 | # | Region | Defect | Change |
 |---|---|---|---|
-| 1 | v4-wiring 1 | The N–GND jumper crossed the +VS lead plainly, which reads as a joint and would short the siren supply. | Where a jumper between a device's own screws passes a wire, it now draws a semicircular hop over it, as Edwards 5530M Fig. 6 does (`av-wiring-ends.ts`). The jumper hops +VS; nothing else changes. Cable conductors still cross plainly, as SE-011 M3 draws them. |
+| 1 | v4-wiring 1 | The N–GND jumper crossed the +VS lead plainly, which reads as a joint and would short the siren supply. | Where a jumper between a device's own screws passes a wire, it now draws a semicircular hop over it, as Edwards 5530M Fig. 7 does (Fig. 6 hops the +VS lead instead; corrected after re-audit 6) (`av-wiring-ends.ts`). The jumper hops +VS; nothing else changes. Cable conductors still cross plainly, as SE-011 M3 draws them. |
 | 2 | v3-elevations 1 | Exterior title "Surface Wall Mounted - Exterior". | "Concrete Surface Wall Mounted - Exterior", N2's wording (`presets/av-speakers.ts`). |
 | 3 | v4-elevation 1 | Title "Surface Wall Mounted - Interior". | "Concrete Surface Wall Mounted - Interior", N2's title (`presets/av-alerts.ts`). |
 | 4 | v1-transformer 1 | 1W landed on the bottom of the T725 primary and COM on the top, flipped against Bogen. | The tap (70 V) now lands on the top end and COM on the bottom end, as in Bogen's "Speaker with Recessed Volume Control Assembly" (`av-wiring-devices.ts`). |

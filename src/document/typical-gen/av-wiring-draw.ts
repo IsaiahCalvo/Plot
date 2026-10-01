@@ -12,7 +12,7 @@ import type { CableSpec, PartSpec, Terminal } from "./types.ts";
  * Junction Box, and a factory shorting clip. Cable conductors cross plainly,
  * as SE-011 SEC-M01 M3 draws its TRG lead over the 12V and GND leads (a dot
  * means a splice, nothing else). A jumper between a device's own screws hops
- * a wire it passes, as Edwards 5530M Fig. 6 draws (av-wiring-ends.ts).
+ * a wire it passes, as Edwards 5530M Fig. 7 draws (av-wiring-ends.ts).
  */
 
 /** Plug of a cord at a jack: RJ45 as SE-011 draws it, a narrower RJ11, or a barrel power plug. */

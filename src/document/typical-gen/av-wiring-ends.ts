@@ -68,7 +68,7 @@ export function drawEnds(spec: TypicalSpec, plan: AvPlan, spans: Span[], ports: 
     // A wire jumper between two screws of one device: up from one, across, down to the other.
     const y = b.devTop - pt(4);
     fanSeg(pen, `J${k}`, ax, b.devTop, ax, y);
-    // A wire crossing the jumper gets Edwards' hop (5530M Fig. 6), so the crossing never reads as a joint.
+    // A wire crossing the jumper gets Edwards' hop (5530M Fig. 7), so the crossing never reads as a joint.
     const [lo, hi] = [Math.min(ax, bx), Math.max(ax, bx)];
     const crossed = [...new Set(pen.segments.filter((g) => g.net !== `J${k}` && g.x1 === g.x2 && g.x1 > lo + HOP_R && g.x1 < hi - HOP_R && Math.min(g.y1, g.y2) < y && Math.max(g.y1, g.y2) > y).map((g) => g.x1))].sort((m, n) => m - n);
     let x = lo;
