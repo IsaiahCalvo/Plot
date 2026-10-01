@@ -17,8 +17,8 @@
 <line x1="1.1774" y1="1.8194" x2="1.1304" y2="1.8585" stroke-width="0.0035"/>
 <line x1="1.1789" y1="1.7882" x2="1.1007" y2="1.8499" stroke-width="0.0035"/>
 <rect x="1.1632" y="0.9601" width="0.0156" height="0.7969" stroke-width="0.0035" fill="#fff"/>
-<path d="M0.9444 0.4444L1.0694 0.4444L1.0694 0.5694L0.9444 0.5694Z" stroke-width="0.0035" fill="none" stroke-dasharray="0.0243 0.0174"/>
-<polyline points="1.0694,0.5069 1.3507,0.5069 1.3507,1.4601" stroke-width="0.0069" fill="none"/>
+<path d="M0.9292 0.4444L1.0542 0.4444L1.0542 0.5694L0.9292 0.5694Z" stroke-width="0.0035" fill="none" stroke-dasharray="0.0243 0.0174"/>
+<polyline points="1.0542,0.5069 1.3507,0.5069 1.3507,1.4601" stroke-width="0.0069" fill="none"/>
 <line x1="1.4804" y1="0.7576" x2="1.4179" y2="0.7576" stroke-width="0.0035"/>
 <text x="1.5085" y="0.775" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">3/4” Conduit</text>
 <line x1="1.4179" y1="0.7576" x2="1.3507" y2="0.8514" stroke-width="0.0035"/>
@@ -46,13 +46,13 @@
 <line x1="2.3039" y1="1.7882" x2="2.2257" y2="1.8499" stroke-width="0.0035"/>
 <polyline points="2.3058,0.9944 2.3058,1.4722 2.302,1.4915 2.2911,1.5078 2.2748,1.5187 2.2556,1.5225 1.9618,1.5225" stroke-width="0.0035" fill="none"/>
 <polyline points="2.2903,0.9944 2.2903,1.4722 2.2876,1.4855 2.2801,1.4968 2.2688,1.5043 2.2556,1.5069 1.9618,1.5069" stroke-width="0.0035" fill="none"/>
-<rect x="2.0694" y="0.4444" width="0.125" height="0.125" stroke-width="0.0035" fill="none"/>
-<path d="M2.1788 0.5069C2.1788 0.4811 2.1578 0.4601 2.1319 0.4601C2.1061 0.4601 2.085 0.4811 2.085 0.5069C2.085 0.5329 2.1061 0.5539 2.1319 0.5539C2.1578 0.5539 2.1788 0.5329 2.1788 0.5069" stroke-width="0.0069" fill="#ffffff"/>
-<text x="2.1319" y="0.5282" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">5</text>
-<polyline points="2.1944,0.4757 2.6788,0.4757" stroke-width="0.0069" fill="none"/>
-<line x1="2.6943" y1="0.4444" x2="2.6631" y2="0.5069" stroke-width="0.0069"/>
-<text x="2.7103" y="0.5072" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none">To Access Control Panel</text>
-<polyline points="2.1944,0.5069 2.2257,0.5069 2.2257,0.9054" stroke-width="0.0069" fill="none"/>
+<rect x="2.0542" y="0.4444" width="0.125" height="0.125" stroke-width="0.0035" fill="none"/>
+<path d="M2.1635 0.5069C2.1635 0.4811 2.1425 0.4601 2.1167 0.4601C2.0908 0.4601 2.0697 0.4811 2.0697 0.5069C2.0697 0.5329 2.0908 0.5539 2.1167 0.5539C2.1425 0.5539 2.1635 0.5329 2.1635 0.5069" stroke-width="0.0069" fill="#ffffff"/>
+<text x="2.1167" y="0.5282" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">5</text>
+<polyline points="2.1792,0.4757 2.6635,0.4757" stroke-width="0.0069" fill="none"/>
+<line x1="2.679" y1="0.4444" x2="2.6478" y2="0.5069" stroke-width="0.0069"/>
+<text x="2.695" y="0.5072" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none">To Access Control Panel</text>
+<polyline points="2.1792,0.5069 2.2257,0.5069 2.2257,0.9054" stroke-width="0.0069" fill="none"/>
 <line x1="2.3554" y1="0.7576" x2="2.2929" y2="0.7576" stroke-width="0.0035"/>
 <text x="2.3835" y="0.775" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">3/4” Conduit</text>
 <line x1="2.2929" y1="0.7576" x2="2.2257" y2="0.8514" stroke-width="0.0035"/>
@@ -164,8 +164,8 @@
 <line x1="3.7029" y1="9.1944" x2="3.7029" y2="8.7569" stroke-width="0.0035"/>
 <path d="M0.8198 4.0694L0.9135 4.0694L0.9135 4.6319L0.8198 4.6319Z" stroke-width="0.0035" fill="#ffffff"/>
 <text x="0.888" y="4.5764" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 0.888 4.5764)">CR-D-xx-yy</text>
-<path d="M1.6413 4.0694L1.7351 4.0694L1.7351 4.6319L1.6413 4.6319Z" stroke-width="0.0035" fill="#ffffff"/>
-<text x="1.7095" y="4.5764" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.7095 4.5764)">REX-D-xx-yy</text>
+<rect x="1.6414" y="4.0694" width="0.0938" height="0.5782" stroke-width="0.0035" fill="#fff"/>
+<text x="1.7095" y="4.5921" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.7095 4.5921)">REX-D-xx-yy</text>
 <path d="M2.9617 4.0694L3.0554 4.0694L3.0554 4.6319L2.9617 4.6319Z" stroke-width="0.0035" fill="#ffffff"/>
 <text x="3.0299" y="4.5764" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 3.0299 4.5764)">LU-D-xx-yy</text>
 <path d="M3.5154 4.0694L3.6091 4.0694L3.6091 4.6319L3.5154 4.6319Z" stroke-width="0.0035" fill="#ffffff"/>

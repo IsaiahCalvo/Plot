@@ -25,6 +25,8 @@ export const DOOR_STRIKE_MOTION: TypicalSpec = {
     homeRunFrom: "side",
     homeRunLength: 39.37,
     captionDrop: 13.3,
+    // SE-011 draws G1's junction box 1.1 pt left of the door's middle, on both faces.
+    jbDx: -1.1,
   },
   parts: [
     { ...DOOR_CONTACT, keyText: "Door Contact", mount: { heightIn: -0.75, ref: "frameTop" }, elevation: { fromCenterIn: -9, lane: 4.5 } },
@@ -63,6 +65,8 @@ export const DOOR_STRIKE_MOTION: TypicalSpec = {
       columnOver: lands("REX", "Power -", "Power +"),
       columnShift: 6.75,
       tagDx: -0.73,
+      // SE-011 G1: this box is 41.63 pt, longer than the other three, to fit "REX-D-xx-yy".
+      labelH: 41.63,
       fanSlots: true,
       conductors: [
         { color: "Black", to: lands("REX", "Power -") },

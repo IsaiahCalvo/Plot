@@ -75,8 +75,8 @@ function drawViewParts(spec: TypicalSpec, v: DoorView, aff: Record<string, numbe
   const jb = spec.parts.find((p) => p.role === "enclosure");
   const shown = spec.parts.filter((p) => onView(p, v) && p.role !== "enclosure");
   const wired = shown.filter((p) => p.elevation?.conduit ?? (isWired(spec, p.id) && !fedThrough(spec, p.id)));
-  // SE-011: the junction box sits over the middle of the door, a 9 pt square.
-  const jbX = px(v, v.totalIn / 2);
+  // SE-011: the junction box sits over the middle of the door, a 9 pt square (G1's 1.1 pt left of it).
+  const jbX = px(v, v.totalIn / 2) + pt(v.ctx.jbDx ?? 0);
   const jbY = jb ? py(v, aff[jb.id]!) : 0;
   if (jb) {
     if (onView(jb, v)) {
