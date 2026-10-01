@@ -6,8 +6,9 @@ const lands = (part: string, ...terms: string[]) => terms.map((terminal) => ({ p
 
 /**
  * Door Type G1 as SE-011 SEC-L07 (page 87) draws it: storefront glass door,
- * card reader, door contact, electric strike (by others, its power by others:
- * the leads only rise to an open peak), REX motion sensor, junction box.
+ * card reader, door contact, electric strike (by others), REX motion
+ * sensor, junction box. One approved difference: the strike gets A1's lock
+ * home run (L4), where Schneider's leads only rise to an open peak.
  * Elevations, words and spacing measured on Schneider's page; the Door
  * Operation text is A1's, word for word, as Schneider wrote it.
  */
@@ -70,7 +71,10 @@ export const DOOR_STRIKE_MOTION: TypicalSpec = {
       ],
     },
     {
-      id: "ES-leads", code: "", peakOnly: true,
+      // Approved difference (Isaiah, 2026-10-01): SE-011's G1 leaves the strike's
+      // leads ending in a peak, so nothing powers it. Plot gives it A1's lock
+      // home run, as SE-011 SEC-L01 draws it: L4, LU-D-xx-yy, to the lock power supply.
+      id: "L4", code: "L4", label: "LU-D-xx-yy", home: "To Lock Power Supply",
       conductors: [
         { color: "Red", to: lands("ES", "+") },
         { color: "Black", to: lands("ES", "-") },
