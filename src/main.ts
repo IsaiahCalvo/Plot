@@ -4413,9 +4413,13 @@ async function openExisting(relativePath: string): Promise<void> {
   }
 }
 
+let jobsAsked = 0;
+
+/** The job folders; like the PLT list, only the newest ask's answer is kept. */
 async function refreshJobs(): Promise<void> {
+  const ask = ++jobsAsked;
   const jobs = await api<JobsResponse>("/api/jobs");
-  state.jobFolders = jobs.jobFolders;
+  if (ask === jobsAsked) state.jobFolders = jobs.jobFolders;
 }
 
 /** True until he types a Project name of his own in the Create dialog. */
@@ -4445,9 +4449,19 @@ function closeFileDialog(): void {
   render();
 }
 
+/**
+ * Each listing asked for, numbered. Two can be out at once (the one a create
+ * starts, then Open another's own), and the older answer can come back last:
+ * it used to overwrite the newer list, so a file written between the two asks
+ * never showed in the Open dialog. Only the newest ask's answer is kept.
+ */
+let plotsAsked = 0;
+
 async function refreshAllPlots(input?: { quiet?: boolean }): Promise<void> {
+  const ask = ++plotsAsked;
   try {
     const listed = await api<PlotsResponse>("/api/plots");
+    if (ask !== plotsAsked) return;
     state.plots = listed.plots;
     if (!input?.quiet) {
       setStatus(
@@ -4457,6 +4471,7 @@ async function refreshAllPlots(input?: { quiet?: boolean }): Promise<void> {
       );
     }
   } catch (error) {
+    if (ask !== plotsAsked) return;
     state.plots = [];
     if (!input?.quiet) {
       setStatus(error instanceof Error ? error.message : "Could not list PLTs", "error");
