@@ -35,7 +35,9 @@ function drawingHtml(typical: Typical, edit: boolean): string {
   const seg = (value: string, label: string): string =>
     `<button type="button" class="seg-item" data-ty-drawing-kind="${value}" aria-pressed="${kind === value}" ${edit ? "" : "disabled"}>${label}</button>`;
   const generated = typical.wiring ? seg("generated", "Generated") : "";
-  const choose = row("Drawing", `<div class="seg pp-seg" role="group" aria-label="Drawing">${generated}${seg("image", "Picture")}${seg("reference", "Other firm")}</div>`);
+  const segs = `<div class="seg pp-seg" role="group" aria-label="Drawing">${generated}${seg("image", "Picture")}${seg("reference", "Other firm")}</div>`;
+  // Three answers need the panel's full width; two still fit the value column.
+  const choose = generated ? `<p class="p-group">Drawing</p>${segs}` : row("Drawing", segs);
   const drawing = typical.drawing;
   if (drawing.kind === "reference") {
     return `${choose}
