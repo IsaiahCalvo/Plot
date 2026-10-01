@@ -30,7 +30,9 @@ export type Slot =
   | "latchJamb" // in the latch jamb of the frame (electric strikes)
   | "overDoor" // on the wall above the frame head (REX motion sensors)
   | "aboveCeiling" // junction boxes, outlets over the ceiling
-  | "ceiling"; // in the ceiling plane (dome cameras)
+  | "ceiling" // in the ceiling plane (dome cameras)
+  | "operatorHead" // operator header over the opening (sliding door operator, roll-up operator)
+  | "floor"; // in the floor at the opening (overhead door contact on armored cable)
 
 /** Which face of the door the part shows on. */
 export type Face = "entry" | "exit" | "both";
@@ -47,6 +49,14 @@ export type PartKind =
   | "telecomOutlet"
   | "camera"
   | "intercom"
+  | "maglock"
+  | "pushButton"
+  | "exitDevice"
+  | "glassBreak"
+  | "turnstile"
+  | "powerSupply"
+  | "doorOperator"
+  | "actuator"
   | "other";
 
 /**
@@ -90,6 +100,11 @@ export interface PartSpec {
   mount: Mount;
   slot: Slot;
   face: Face;
+  /**
+   * Which leaf of a pair of doors the part is on. Active (default) is the
+   * leaf on the hinge side the context names; inactive is its mirror.
+   */
+  leaf?: "active" | "inactive";
   /** Operable parts must stay in the 15"–48" AFF reach range. */
   operable?: boolean;
   /** Higher keeps its spot in a collision; the lower one moves. Default 0. */
@@ -179,9 +194,21 @@ export interface Jumper {
   color?: string;
 }
 
+/**
+ * The opening a door typical shows. `pair`: two leaves meeting at an
+ * astragal, the active leaf on `hingeSide`. `slider`: an automatic sliding
+ * glass door with its operator header. `gate`: a mesh cage door or gate.
+ * `overhead`: an overhead or roll-up door. `turnstile`: a pedestal lane.
+ */
+export type Opening = "single" | "pair" | "slider" | "gate" | "overhead" | "turnstile";
+
 /** A door opening seen in elevation. Inches. */
 export interface DoorContext {
   kind: "door";
+  /** Default single. */
+  opening?: Opening;
+  /** Glass lite in each leaf (aluminum storefront), drawn with Schneider's hatch marks. */
+  glass?: boolean;
   /** Door leaf size, from the job's door schedule or the architect. Default 36 x 84 (3'-0" x 7'-0"). */
   widthIn: number;
   heightIn: number;
@@ -245,4 +272,10 @@ export interface TypicalSpec {
   font?: "calibri" | "arial";
   /** Minimum gap between parts on the elevation. Inches. Default 2. */
   clearanceIn?: number;
+  /**
+   * Device boxes left to right in the wiring diagram, by part id, when the
+   * cable order alone would not give it (a lock circuit through a sensor relay
+   * and a push button needs them side by side). Parts not named follow.
+   */
+  deviceOrder?: string[];
 }

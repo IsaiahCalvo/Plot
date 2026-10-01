@@ -1,4 +1,4 @@
-import { TEXT, WEIGHT } from "./geometry.ts";
+import { TEXT, WEIGHT, pt } from "./geometry.ts";
 import { SE } from "./se011.ts";
 import { cableTick, dot, resistor } from "./symbols.ts";
 import { conductorOrder, landings, tickSide, type WiringPlan } from "./wiring-layout.ts";
@@ -128,14 +128,28 @@ function leadOf(spec: TypicalSpec, t: TermRef): string | undefined {
   return spec.parts.find((p) => p.id === t.part)?.terminals.find((x) => x.name === t.terminal)?.lead;
 }
 
+/**
+ * Links between device terminals (two door contacts in series, a lock circuit
+ * through a sensor relay and a push button), drawn as SE-011 SEC-L02 draws
+ * the pair's contacts: a run 4.5 pt over the splice row, dropping onto each
+ * terminal; a pigtail gets its splice dot and lead colour like any conductor.
+ */
 function drawJumpers(spec: TypicalSpec, b: Bands, pen: Pen, pinX: PinX) {
   (spec.jumpers ?? []).forEach((j, i) => {
     const xa = pinX(j.a);
     const xb = pinX(j.b);
     if (xa === undefined || xb === undefined) return;
-    const y = b.devTop - 0.1;
-    pen.path(`jumper#${i}`, [[xa, b.devTop], [xa, y], [xb, y], [xb, b.devTop]]);
-    if (j.color) pen.prims.push({ t: "text", x: (xa + xb) / 2, y: y - 0.03, s: j.color, size: TEXT.body, anchor: "middle" });
+    const net = `jumper#${i}`;
+    const y = b.splice - SE.fan - i * SE.stub;
+    pen.seg(net, xa, y, xb, y);
+    for (const [x, t] of [[xa, j.a], [xb, j.b]] as const) {
+      pen.seg(net, x, y, x, b.devTop);
+      const lead = leadOf(spec, t);
+      if (!lead) continue;
+      pen.prims.push(dot(x, b.splice));
+      colorText(pen, x, b.splice + SE.fanColor, lead);
+    }
+    if (j.color) colorText(pen, (xa + xb) / 2, y - pt(6), j.color);
   });
 }
 

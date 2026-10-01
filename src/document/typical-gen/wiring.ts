@@ -131,7 +131,7 @@ function bands(spec: TypicalSpec, homeH: number, labelH: number): Bands {
   const fanEnd = fanTop + SE.fan;
   const splice = fanEnd + SE.splice;
   const resistors = spec.cables.some((c) => c.conductors.some((k) => k.resistor));
-  const devTop = splice + SE.devGap + (resistors ? 0.45 : 0) + (spec.jumpers?.length ? 0.1 : 0);
+  const devTop = splice + SE.devGap + (resistors ? 0.45 : 0);
   return { cableTop, labelTop, jbTop, tagTop: jbTop + SE.tagTop, jbBottom, breakout: jbTop + SE.breakout, stripTop: jbBottom + SE.stripDots, fanTop, fanEnd, splice, devTop };
 }
 

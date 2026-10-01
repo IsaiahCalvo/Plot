@@ -1,6 +1,7 @@
 import { TEXT, WEIGHT, digitBaseline, pt, type Box, type Prim } from "./geometry.ts";
 import { placeSymbol } from "./symbols/index.ts";
-import type { DoorContext, Face, PartSpec } from "./types.ts";
+import { drawOpening } from "./door-openings.ts";
+import type { DoorContext, Face, Opening, PartSpec } from "./types.ts";
 
 /**
  * One door elevation (entry or exit face): real-inch frame geometry and the
@@ -69,10 +70,22 @@ export const px = (v: DoorView, xIn: number) => v.x0 + xIn * v.scale;
 /** Paper y for a height above finished floor. */
 export const py = (v: DoorView, aff: number) => v.floorY - aff * v.scale;
 
-/** Latch and hinge opening edges, real x. */
-export function edges(v: DoorView): { hinge: number; latch: number; latchSign: number } {
-  return v.hingeLeft ? { hinge: v.openL, latch: v.openR, latchSign: 1 } : { hinge: v.openR, latch: v.openL, latchSign: -1 };
+export const openingOf = (v: { ctx: DoorContext }): Opening => v.ctx.opening ?? "single";
+
+/**
+ * Latch and hinge opening edges, real x. A pair latches at the meeting
+ * stiles; `inactive` gives the other leaf's edges (its hinge on the far jamb).
+ */
+export function edges(v: DoorView, leaf: "active" | "inactive" = "active"): { hinge: number; latch: number; latchSign: number } {
+  const e = v.hingeLeft ? { hinge: v.openL, latch: v.openR, latchSign: 1 } : { hinge: v.openR, latch: v.openL, latchSign: -1 };
+  if (openingOf(v) !== "pair") return e;
+  const mid = (v.openL + v.openR) / 2;
+  if (leaf === "active") return { ...e, latch: mid };
+  return { hinge: e.latch, latch: mid, latchSign: -e.latchSign };
 }
+
+/** The leaf a part is on (pairs only; every other opening has one). */
+export const leafOf = (v: DoorView, p: PartSpec): "active" | "inactive" => (openingOf(v) === "pair" && p.leaf === "inactive" ? "inactive" : "active");
 
 /** The door leaf in paper inches (conduits must stay out of it). */
 export function leafBox(v: DoorView): Box {
@@ -83,13 +96,25 @@ export function leafBox(v: DoorView): Box {
 
 /** Real x of a part's centre on this view. */
 export function partX(v: DoorView, p: PartSpec): number {
-  const { hinge, latch, latchSign } = edges(v);
+  const { hinge, latch, latchSign } = edges(v, leafOf(v, p));
   const outside = (edge: number, sign: number) => edge + sign * (v.ctx.frameIn + WALL_OFFSET_IN);
+  const turnstile = openingOf(v) === "turnstile";
+  const mid = (v.openL + v.openR) / 2;
   switch (p.slot) {
     case "wallLatch":
+      // A turnstile's readers sit on the pedestal top, the middle of the cabinet.
+      if (turnstile) return latch + latchSign * (v.ctx.frameIn / 2);
+      // A pair's wall is beyond the jamb on the active leaf's latch side.
+      if (openingOf(v) === "pair") return outside(v.hingeLeft ? v.openR : v.openL, latchSign);
       return outside(latch, latchSign);
     case "wallHinge":
+      if (turnstile) return hinge - latchSign * (v.ctx.frameIn / 2);
       return outside(hinge, -latchSign);
+    case "operatorHead":
+      return mid;
+    case "floor":
+      // Overhead door contact: in the floor just inside the jamb on the latch side.
+      return latch - latchSign * 6;
     case "frameHead":
       return latch - latchSign * 7.875;
     case "hingeJamb":
@@ -99,7 +124,8 @@ export function partX(v: DoorView, p: PartSpec): number {
     case "latchEdge":
       return latch - latchSign * 5.25;
     case "overDoor":
-      return (v.openL + v.openR) / 2 - latchSign * 6;
+      // Over the door, 6 in toward the hinge; over a pair, on the meeting stiles.
+      return openingOf(v) === "pair" ? mid : mid - latchSign * 6;
     default:
       return (v.openL + v.openR) / 2 + latchSign * 4;
   }
@@ -107,6 +133,7 @@ export function partX(v: DoorView, p: PartSpec): number {
 
 /** Walls, frame, leaf, floor and the entry-side lever. */
 export function drawDoor(v: DoorView, withLever: boolean, leverIn = 40): Prim[] {
+  if (openingOf(v) !== "single" || v.ctx.glass) return drawOpening(v, withLever, leverIn);
   const { ctx } = v;
   const out: Prim[] = [];
   const top = ctx.heightIn;

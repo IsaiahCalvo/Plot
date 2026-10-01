@@ -129,7 +129,14 @@ export function endDevices(spec: TypicalSpec): PartSpec[] {
     if (c.plugTo) add(c.plugTo);
   }
   for (const j of spec.jumpers ?? []) { add(j.a.part); add(j.b.part); }
-  return seen.map((id) => partById(spec, id));
+  const rank = (id: string) => {
+    const i = spec.deviceOrder?.indexOf(id) ?? -1;
+    return i < 0 ? Infinity : i;
+  };
+  return seen
+    .map((id, i) => ({ id, i }))
+    .sort((a, b) => rank(a.id) - rank(b.id) || a.i - b.i)
+    .map(({ id }) => partById(spec, id));
 }
 
 /** Parts with a resistor across two terminals get wider pins so the resistor fits. */
