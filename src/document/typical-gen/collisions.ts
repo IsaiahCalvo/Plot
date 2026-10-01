@@ -36,7 +36,7 @@ export function textBox(p: Extract<Prim, { t: "text" }>, face: "calibri" | "aria
   return { x: p.x + a, y: p.y - cap, w, h: cap + desc };
 }
 
-function segmentsOf(p: Prim): Seg[] {
+export function segmentsOf(p: Prim): Seg[] {
   const tag = p.tag ?? "";
   const out: Seg[] = [];
   const dashed = "dash" in p && !!p.dash;

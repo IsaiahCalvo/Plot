@@ -41,6 +41,11 @@ const SE011_CABLES: readonly Seed[] = [
   ["L2", "22AWG – 4C", "Request to Exit", "Remee", "725224"],
   ["L3", "22AWG – 2C", "Door Contact", "Remee", "725220"],
   ["L4", "18AWG – 4C", "Door Lock", "Remee", "725184"],
+  // Paging (AV typicals, family S): not on SE-011; maker left for the job to fill.
+  ["P1", "16AWG – 2C", "Speaker Line, 25 V / 70 V", "", ""],
+  ["P2", "24AWG – 4P (Cat5e)", "Call Switch CAN Bus", "", ""],
+  ["P3", "18AWG – 2C", "Low Voltage Power, 24 VDC", "", ""],
+  ["P4", "Line Cord", "Telephone Page Port (Tip, Ring)", "", ""],
 ];
 
 /** Stable ids, so a seeded code renamed in one job still matches the library's. */

@@ -27,6 +27,8 @@ export function anchorOf(prims, { tag, at, index = 0 }) {
   const hits = prims.filter((p) => p.tag === tag);
   const p = hits[index];
   if (!p) throw new Error(`No primitive tagged ${tag} #${index}`);
+  // Words: their anchor point (a title's centre on its baseline).
+  if (p.t === "text") return [p.x, p.y];
   if (p.t === "rect") return at === "center" ? [p.x + p.w / 2, p.y + p.h / 2] : [p.x, p.y];
   if (p.t === "line") return [Math.min(p.x1, p.x2), p.y1];
   if (p.t === "path") {

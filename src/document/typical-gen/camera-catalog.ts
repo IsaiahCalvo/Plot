@@ -1,0 +1,126 @@
+import type { PartSpec } from "./types.ts";
+
+/**
+ * Cameras, mounts and in-line parts the camera typicals use: Schneider's Axis
+ * and Hanwha parts from Rock Center, 550 Madison, Columbia and Galaxy, and
+ * EDC's lines (Verkada, i-PRO, Hanwha). `art` names the line art
+ * (symbols/camera-art.ts lifted from Axis's PDFs, or camera-shape-set.ts
+ * drawn from the published size). Sizes are inches (w x h x d, h = drop).
+ */
+
+export type CameraForm = "dome" | "miniDome" | "bullet" | "fisheye" | "multiSensor" | "dualLens" | "panoramic" | "corner" | "modular";
+
+export interface Product {
+  maker: string;
+  model: string;
+  /** Words between maker and model in a key line: "Axis, Fixed Camera, P3265-LV". */
+  what: string;
+  art?: string;
+  size: { w: number; h: number; d: number };
+  form?: CameraForm;
+  exterior?: boolean;
+  /** PoE class or power, from the maker's datasheet. */
+  power?: string;
+  role?: PartSpec["mountRole"];
+}
+
+const cam = (maker: string, model: string, what: string, art: string, w: number, h: number, form: CameraForm, power: string, exterior = false): Product => ({ maker, model, what, art, size: { w, h, d: w }, form, power, exterior });
+const mnt = (maker: string, model: string, what: string, art: string, role: PartSpec["mountRole"], w: number, h: number): Product => ({ maker, model, what, art, role, size: { w, h, d: w } });
+
+export const CAMERAS: Record<string, Product> = {
+  // Axis (Schneider's typicals). Power: Axis datasheets.
+  "P3265-LV": cam("Axis", "P3265-LV", "Fixed Camera", "axisP3265LV", 5.86, 4.07, "dome", "PoE Class 3"),
+  "P3265-LVE": cam("Axis", "P3265-LVE", "Fixed Camera", "axisP3265LVE", 7.23, 6.14, "dome", "PoE Class 3", true),
+  "P3245-LV": cam("Axis", "P3245-LV", "Fixed Camera", "axisP3245LV", 5.86, 4.06, "dome", "PoE Class 3"),
+  "P3245-V": cam("Axis", "P3245-V", "Fixed Dome Network Camera", "axisP3245V", 5.86, 4.06, "dome", "PoE Class 3"),
+  "P3245-LVE": cam("Axis", "P3245-LVE", "Fixed Camera", "axisP3245LVE", 7.23, 6.14, "dome", "PoE Class 3", true),
+  "P3247-LVE": cam("Axis", "P3247-LVE", "Fixed Camera", "axisP3247LVE", 7.24, 6.15, "dome", "PoE Class 3", true),
+  "M3045-V": cam("Axis", "M3045-V", "Fixed Dome Network Camera", "axisM3045V", 3.98, 2.2, "miniDome", "PoE Class 1"),
+  "M3065-V": cam("Axis", "M3065-V", "Fixed Dome Network Camera", "axisM3065V", 3.98, 2.2, "miniDome", "PoE Class 2"),
+  "M3075-V": cam("Axis", "M3075-V", "Elevator Camera", "axisM3075V", 3.98, 2.2, "miniDome", "PoE Class 2"),
+  "M3068-P": cam("Axis", "M3068-P", "Fixed 360 degree Camera", "axisM3068P", 3.98, 1.92, "fisheye", "PoE Class 2"),
+  "P3807-PVE": cam("Axis", "P3807-PVE", "180 degree Camera", "axisP3807PVE", 8.15, 8.59, "panoramic", "PoE Class 4", true),
+  "P3827-PVE": cam("Axis", "P3827-PVE", "180 degree Camera", "axisP3827PVE", 8.13, 8.7, "panoramic", "PoE Class 4", true),
+  "P3727-PLE": cam("Axis", "P3727-PLE", "Fixed Camera", "axisP3727PLE", 10.03, 3.61, "multiSensor", "PoE Class 4", true),
+  "P4705-PLVE": cam("Axis", "P4705-PLVE", "Fixed Camera", "axisP4705PLVE", 8.2, 4.98, "dualLens", "PoE Class 3", true),
+  "P1445-LE": cam("Axis", "P1445-LE", "Fixed Bullet Network Camera", "axisP1445LEstanding", 10.51, 5.94, "bullet", "PoE Class 3", true),
+  "Q8414-LVS": cam("Axis", "Q8414-LVS", "Vandal Resistant Fixed Dome Network Camera", "axisQ8414LVS", 8.56, 8.21, "corner", "PoE Class 3"),
+  // Axis split (modular) cameras: sensor, main unit.
+  "F2105-RE": cam("Axis", "F2105-RE", "Sensor Unit", "axisF2105RE", 1.17, 2.49, "modular", "from the main unit"),
+  "F1035-E": cam("Axis", "F1035-E", "Fisheye Sensor Unit", "axisF1035E", 1.17, 2.36, "modular", "from the main unit"),
+  "FA1105": cam("Axis", "FA1105", "Fixed Modular Sensor Network Camera", "axisFA1105", 0.79, 1.15, "modular", "from the main unit"),
+  // Verkada (EDC). Power: Verkada camera power requirements page.
+  CD43: cam("Verkada", "CD43", "Fixed Dome Camera", "vkCD43", 6.1, 4.29, "dome", "802.3af (802.3at with IR)"),
+  "CD63-E": cam("Verkada", "CD63-E", "Outdoor Dome Camera", "vkCD63E", 6.1, 4.39, "dome", "802.3at", true),
+  CM42: cam("Verkada", "CM42", "Mini Dome Camera", "vkCM42", 4.3, 2.6, "miniDome", "802.3af"),
+  "CM42-S": cam("Verkada", "CM42-S", "Split Camera Sensor", "vkCM42Ssensor", 1.43, 1.87, "modular", "802.3af at the main unit"),
+  "CF83-E": cam("Verkada", "CF83-E", "Fisheye Camera", "vkCF83E", 6.1, 3.0, "fisheye", "802.3at", true),
+  "CB53-E": cam("Verkada", "CB53-E", "Bullet Camera", "vkCB53E", 11.85, 3.94, "bullet", "802.3at", true),
+  "CH53-E": cam("Verkada", "CH53-E", "Multisensor Camera", "vkCH53E", 10.32, 4.61, "multiSensor", "802.3bt Type 3", true),
+  "CY53-E": cam("Verkada", "CY53-E", "Dual-Sensor Camera", "vkCY53E", 9.96, 4.53, "dualLens", "802.3at", true),
+  // i-PRO (EDC).
+  "WV-S22500-V3L": cam("i-PRO", "WV-S22500-V3L", "Indoor Dome Camera", "iproS22500", 5.1, 4.04, "dome", "802.3af Class 0, 11.5 W"),
+  "WV-S25500-V3LN": cam("i-PRO", "WV-S25500-V3LN", "Outdoor Dome Camera", "iproS25500", 6.06, 4.13, "dome", "802.3af Class 0, 11.5 W", true),
+  "WV-S35402-F2L": cam("i-PRO", "WV-S35402-F2L", "Compact Dome Camera", "iproS35402", 4.29, 2.09, "miniDome", "802.3af Class 0, 8.6 W", true),
+  "WV-S15500-V3LN": cam("i-PRO", "WV-S15500-V3LN", "Outdoor Bullet Camera", "iproS15500", 15.08, 5.24, "bullet", "802.3af Class 0, 11.5 W", true),
+  "WV-S4556L": cam("i-PRO", "WV-S4556L", "360 degree Fisheye Camera", "iproS4556", 6.06, 2.37, "fisheye", "802.3af Class 0, 12.5 W", true),
+  "WV-S8544L": cam("i-PRO", "WV-S8544L", "Multi-Sensor Camera", "iproS8544", 11.81, 3.54, "multiSensor", "802.3at Class 4, 25.4 W", true),
+  // Hanwha.
+  "XND-C6083RV": cam("Hanwha", "XND-C6083RV", "Indoor Dome Camera", "hwXNDC6083RV", 6.3, 4.65, "dome", "802.3af Class 3, 12.95 W"),
+  "PNM-9080VQ": cam("Hanwha", "PNM-9080VQ", "Multi-Sensor Fixed Dome Network Camera", "hwPNM9080VQ", 12.4, 4.6, "multiSensor", "PoE+ (802.3at)", true),
+  "PNM-7000VD": cam("Hanwha", "PNM-7000VD", "Multi-Directional Fixed Dome Network Camera", "hwPNM7000VD", 6.3, 3.2, "dualLens", "PoE (802.3af)"),
+};
+
+export const MOUNTS: Record<string, Product> = {
+  TP3202: mnt("Axis", "TP3202", "Recessed Mount Kit", "axisTP3202", "recessed", 9.93, 5.93),
+  TP3201: mnt("Axis", "TP3201", "Recessed Mount Kit", "axisTP3201", "recessed", 8.54, 5.43),
+  "TQ3201-E": mnt("Axis", "TQ3201-E", "Recessed Mount Kit", "axisTQ3201E", "recessed", 9.53, 6.68),
+  T94B05L: mnt("Axis", "T94B05L", "Recessed Mounting Hardware", "axisT94B05L", "recessed", 5.35, 5.33),
+  T94M02L: mnt("Axis", "T94M02L", "Recessed Mounting Hardware", "axisT94M02L", "recessed", 9.29, 6.34),
+  TM3201: mnt("Axis", "TM3201", "Recessed Mounting Hardware", "axisTM3201", "box", 5.11, 5.84),
+  "TQ3101-E": mnt("Axis", "TQ3101-E", "Pendant Kit", "axisTQ3101E", "pendant", 12.87, 4.48),
+  "TP3103-E": mnt("Axis", "TP3103-E", "Pendant Kit", "axisTP3103E", "pendant", 9.41, 3.12),
+  T94T01D: mnt("Axis", "T94T01D", "Pendant Kit", "axisT94T01D", "pendant", 7.19, 3.72),
+  T94B02D: mnt("Axis", "T94B02D", "Pendant Kit", "axisT94B02D", "pendant", 4.0, 1.86),
+  T94N01D: mnt("Axis", "T94N01D", "Pendant Kit", "axisT94N01D", "pendant", 9.6, 1.96),
+  T94V02D: mnt("Axis", "T94V02D", "Pendant Kit", "axisT94V02D", "pendant", 9.43, 5.41),
+  T94K01D: mnt("Axis", "T94K01D", "Pendant Kit", "axisT94K01D", "pendant", 5.9, 2.4),
+  T91E61: mnt("Axis", "T91E61", "Wall Mounting Hardware", "axisT91E61", "arm", 6.35, 4.72),
+  T91H61: mnt("Axis", "T91H61", "Wall Mounting Hardware", "axisT91H61", "arm", 15.93, 8.48),
+  T91D61: mnt("Axis", "T91D61", "Wall Mount", "axisT91D61", "arm", 6.3, 4.7),
+  "TQ5001-E": mnt("Axis", "TQ5001-E", "Wall Mount Kit", "axisTQ5001E", "arm", 9, 6.5),
+  T91A64: mnt("Axis", "T91A64", "Corner Kit", "axisT91A64", "bracket", 7.24, 7.48),
+  T91B57: mnt("Axis", "T91B57", "Pole Mount", "axisT91B57", "bracket", 2.64, 8.44),
+  T91B50: mnt("Axis", "T91B50", "Telescopic Ceiling Mount", "axisT91B50", "pipe", 6.15, 45.3),
+  T94B02M: mnt("Axis", "T94B02M", "J-Box Adapter Plate", "axisT94B02M", "box", 4.3, 0.4),
+  T94B01P: mnt("Axis", "T94B01P", "Conduit Back Box", "axisT94B01P", "box", 4.55, 1.34),
+  T94S01P: mnt("Axis", "T94S01P", "Conduit Back Box", "axisT94S01P", "box", 6.18, 2.13),
+  "TQ1601-E": mnt("Axis", "TQ1601-E", "Conduit Back Box", "axisTQ1601E", "box", 6.27, 1.97),
+  // Parts with no picture in the views (lenses, brackets that come with the camera).
+  "SLA-2M6000D": { maker: "Hanwha", model: "SLA-2M6000D", what: "Camera Lenses", role: "lens", size: { w: 1, h: 1, d: 1 } },
+  F8212: { maker: "Axis", model: "F8212", what: "Mounting Bracket", role: "lens", size: { w: 1, h: 1, d: 1 } },
+  F8235: { maker: "Axis", model: "F8235", what: "Fisheye Accessory", role: "lens", size: { w: 1, h: 1, d: 1 } },
+  "FA-BRACKET": { maker: "Axis", model: "", what: "Mounting Bracket (included with Camera)", role: "lens", size: { w: 1, h: 1, d: 1 } },
+  // Verkada.
+  "ACC-MNT-REC-2": mnt("Verkada", "ACC-MNT-REC-2", "Recessed Ceiling Mount", "vkRec", "recessed", 8.3, 4),
+  "ACC-MNT-PEND-1": mnt("Verkada", "ACC-MNT-PEND-1", "Pendant Cap Mount", "vkPend", "pendant", 6.1, 3.2),
+  "ACC-MNT-ARM-1": mnt("Verkada", "ACC-MNT-ARM-1", "Arm Mount", "vkArm", "arm", 9.5, 3.2),
+  "ACC-MNT-CORNER-1": mnt("Verkada", "ACC-MNT-CORNER-1", "Corner Mount", "vkCorner", "bracket", 3, 7),
+  "ACC-MNT-POLE-1": mnt("Verkada", "ACC-MNT-POLE-1", "Pole Mount", "vkPole", "bracket", 2.6, 8),
+  "ACC-MNT-HREC-1": mnt("Verkada", "ACC-MNT-HREC-1", "Four-Camera Multisensor Recessed Ceiling Mount", "vkHRec", "recessed", 12.8, 4.4),
+  "ACC-MNT-HPEND-1": mnt("Verkada", "ACC-MNT-HPEND-1", "Four-Camera Multisensor Pendant Cap Mount", "vkHPend", "pendant", 10.3, 3.6),
+  "ACC-MNT-SJBOX-1": mnt("Verkada", "ACC-MNT-SJBOX-1", "Square Junction Box Mount", "vkSJBox", "box", 5, 1.8),
+  // i-PRO.
+  "WV-QWL500-W": mnt("i-PRO", "WV-QWL500-W", "Wall Mount Bracket", "iproWallQWL", "arm", 8, 2.8),
+  "WV-QCN500-W": mnt("i-PRO", "WV-QCN500-W", "Corner Mount Bracket", "iproCornerQCN", "bracket", 3, 7),
+  "WV-QPL500-W": mnt("i-PRO", "WV-QPL500-W", "Pole Mount Bracket", "iproPoleQPL", "bracket", 2.6, 8),
+  "WV-QEM500-W": mnt("i-PRO", "WV-QEM500-W", "Embedded Mount Bracket", "iproEmbedQEM", "recessed", 8, 3.8),
+  "WV-QJB500-W": mnt("i-PRO", "WV-QJB500-W", "Junction Box Adapter", "iproJbQJB", "box", 6, 1.4),
+  // Hanwha.
+  "SBP-329HM": mnt("Hanwha", "SBP-329HM", "Outdoor Mounting Cap", "hwCapSBP329HM", "pendant", 8.6, 2.4),
+  "SBP-300HM6": mnt("Hanwha", "SBP-300HM6", "Pendant Kit", "hwPendSBP300HM6", "pendant", 5, 4),
+  "SBP-300WM": mnt("Hanwha", "SBP-300WM", "Wall Mounting Hardware", "hwWallSBP300WM", "arm", 13, 3.6),
+  "SBP-300WM1": mnt("Hanwha", "SBP-300WM1", "Wall Mounting Hardware", "hwWallSBP300WM", "arm", 13, 3.6),
+  "SBP-300KM": mnt("Hanwha", "SBP-300KM", "Corner Mounting Hardware", "hwCornerSBP300KM", "bracket", 3.4, 9),
+  "SBP-167HMW": mnt("Hanwha", "SBP-167HMW", "Hanging Mount", "hwHangSBP167HMW", "pendant", 5.6, 3.6),
+};

@@ -31,6 +31,8 @@ export type Slot =
   | "overDoor" // on the wall above the frame head (REX motion sensors)
   | "aboveCeiling" // junction boxes, outlets over the ceiling
   | "ceiling" // in the ceiling plane (dome cameras, ceiling speakers)
+  | "operatorHead" // operator header over the opening (sliding door operator, roll-up operator)
+  | "floor" // in the floor at the opening (overhead door contact on armored cable)
   | "wall" // on a plain wall (AV: wall speakers, horns, strobes, call switches)
   | "backboard"; // head-end equipment on the plywood backboard or in a rack
 
@@ -49,6 +51,16 @@ export type PartKind =
   | "telecomOutlet"
   | "camera"
   | "intercom"
+  | "maglock"
+  | "pushButton"
+  | "exitDevice"
+  | "glassBreak"
+  | "turnstile"
+  | "powerSupply"
+  | "doorOperator"
+  | "actuator"
+  | "other"
+  // AV / paging typicals (family S).
   | "speaker"
   | "horn"
   | "strobe"
@@ -57,8 +69,12 @@ export type PartKind =
   | "callSwitch"
   | "amplifier"
   | "pagingInterface"
-  | "powerSupply"
-  | "other";
+  // Camera typicals (chain wiring): parts between the home run and the camera.
+  | "surgeProtector"
+  | "mediaConverter"
+  | "mainUnit"
+  | "sensorUnit"
+  | "networkSwitch";
 
 /**
  * How the conductor is held. Data only: every terminal draws as the same open
@@ -79,6 +95,8 @@ export interface Terminal {
   pin?: string;
   /** Pigtail colour when the device has flying leads instead of screws. */
   lead?: string;
+  /** First terminal of a new terminal block on the product: a pitch of space before it (Bosch DS160: power/inputs, then relays). */
+  blockStart?: boolean;
 }
 
 export interface PartSpec {
@@ -87,6 +105,12 @@ export interface PartSpec {
   kind: PartKind;
   /** Words for the key and the wiring box, e.g. "Card Reader". */
   label: string;
+  /**
+   * Screw terminals drawn inside printed terminal blocks, as SE-011 SEC-L07
+   * draws the Bosch DS160: each block a 6.75 pt strip under the box top,
+   * terminals in it, words below it in Calibri.
+   */
+  terminalBlocks?: boolean;
   /**
    * The wiring-box name as set lines, when the drawing breaks it on purpose
    * (SE-011: "Electric Lock w/" / "Built-in REX Switch"). Without it the name
@@ -101,6 +125,11 @@ export interface PartSpec {
   mount: Mount;
   slot: Slot;
   face: Face;
+  /**
+   * Which leaf of a pair of doors the part is on. Active (default) is the
+   * leaf on the hinge side the context names; inactive is its mirror.
+   */
+  leaf?: "active" | "inactive";
   /** Operable parts must stay in the 15"–48" AFF reach range. */
   operable?: boolean;
   /** Higher keeps its spot in a collision; the lower one moves. Default 0. */
@@ -125,15 +154,24 @@ export interface PartSpec {
    */
   showAllTerminals?: boolean;
   /**
-   * A code band the part's centre must stay in, beside ADA: NFPA 72 puts a
+   * A code band the part's center must stay in, beside ADA: NFPA 72 puts a
    * wall strobe's lens 80–96 in AFF. Heights never leave it; an override
    * outside it is a conflict.
    */
   codeBand?: { minIn: number; maxIn: number; rule: string };
   /** On a 25 V or 70 V speaker line: the tap the installer sets, in watts. */
   tapWatts?: number;
-  /** AV views: which mounting hardware picture this part is (back can, tile bridge, box...). */
-  art?: "backCan" | "tileBridge" | "rails" | "backBox" | "weatherBox" | "backboard";
+  /**
+   * The line art drawn for this part in the views. Camera typicals: a symbol
+   * id (Axis's vector art in symbols/camera-art.ts, or a shape from
+   * camera-shapes.ts). AV typicals: the mounting hardware picture
+   * ("backCan", "tileBridge", "rails", "backBox", "weatherBox", "backboard").
+   */
+  art?: string;
+  /** Chain wiring: the enclosure part (dashed box) this part sits in. */
+  within?: string;
+  /** Camera typicals: what a mount kit does in the mounting views. */
+  mountRole?: "recessed" | "pendant" | "arm" | "bracket" | "box" | "pipe" | "lens";
 }
 
 /** A small picture inside a device box, drawn under the named terminals. */
@@ -191,6 +229,8 @@ export interface CableSpec {
   tickText?: string;
   /** No conductors: the whole cable plugs into `plugTo` (RJ45 and similar). */
   plugTo?: string;
+  /** Chain wiring: the plug drawn at each end. Default RJ45; BNC for coax; none for fiber or a wire. */
+  connector?: "rj45" | "bnc" | "none";
   conductors: Conductor[];
 }
 
@@ -201,9 +241,21 @@ export interface Jumper {
   color?: string;
 }
 
+/**
+ * The opening a door typical shows. `pair`: two leaves meeting at an
+ * astragal, the active leaf on `hingeSide`. `slider`: an automatic sliding
+ * glass door with its operator header. `gate`: a mesh cage door or gate.
+ * `overhead`: an overhead or roll-up door. `turnstile`: a pedestal lane.
+ */
+export type Opening = "single" | "pair" | "slider" | "gate" | "overhead" | "turnstile";
+
 /** A door opening seen in elevation. Inches. */
 export interface DoorContext {
   kind: "door";
+  /** Default single. */
+  opening?: Opening;
+  /** Glass lite in each leaf (aluminum storefront), drawn with Schneider's hatch marks. */
+  glass?: boolean;
   /** Door leaf size, from the job's door schedule or the architect. Default 36 x 84 (3'-0" x 7'-0"). */
   widthIn: number;
   heightIn: number;
@@ -241,9 +293,43 @@ export interface CeilingContext {
   homeCallout?: string[];
 }
 
+/**
+ * How the camera is held in one mounting view. `recessed` and `surface` are
+ * ceiling mounts (SE-011 N1); the rest are drawn by camera-view.ts.
+ */
+export type MountKind =
+  | "recessed" // in a ceiling tile or hard ceiling, mount kit above
+  | "surface" // on a box under the slab or ceiling
+  | "pendant" // on a pipe hung from the slab (through the finished ceiling if any)
+  | "recessedWall" // box in the wall, camera on its face
+  | "surfaceWall" // conduit and box on the wall face
+  | "wallArm" // wall bracket, camera hung from its pendant kit
+  | "corner" // corner bracket on an outside corner, then the arm
+  | "pole" // pole bracket strapped to a pole, then the arm
+  | "soffit" // under a soffit or eave, at the head of a window wall
+  | "elevatorCab" // in the cab ceiling, main unit or converter on the cab roof
+  | "elevatorCorner" // corner camera in the cab ceiling corner
+  | "topSurface" // standing on a horizontal surface (door canopy, revolving door top)
+  | "pinhole"; // sensor head in the wall, main unit above the ceiling
+
+/** Where a callout in a mounting view points. */
+export type CalloutTarget = "camera" | "mount" | "box" | "outlet" | "patch" | "cable" | "conduit" | "surface" | "surge" | "unit";
+
 export interface CeilingView {
-  mount: "recessed" | "surface";
+  mount: MountKind;
   caption: string;
+  /** What the wall or ceiling is made of; sets its hatch. Default drywall (walls) or concrete slab. */
+  substrate?: "drywall" | "concrete" | "stone" | "glass" | "metal" | "panel";
+  /** Outdoor: weather-rated conduit, "Exterior | Interior" on a wall. */
+  exterior?: boolean;
+  /** A finished (drop) ceiling under the slab. Default: on for recessed and wall views. */
+  finishedCeiling?: boolean;
+  /** Words on the main surface, e.g. "Stone Wall", "Outdoor Panel", "Cab Roof". */
+  surfaceLabel?: string;
+  /** Conduit words, e.g. `3/4" Conduit to above finished ceiling`. Omitted: none drawn. */
+  conduit?: string[];
+  /** Extra or replacement callouts, e.g. { target: "surface", lines: ["See Note 1"] }. */
+  callouts?: { target: CalloutTarget; lines: string[] }[];
 }
 
 /**
@@ -313,4 +399,17 @@ export interface TypicalSpec {
   clearanceIn?: number;
   /** AV lines: when set, the wiring diagram draws these trunks and drops instead of the junction-box fan-out. */
   avLines?: AvLine[];
+  /**
+   * Device boxes left to right in the wiring diagram, by part id, when the
+   * cable order alone would not give it (a lock circuit through a sensor relay
+   * and a push button needs them side by side). Parts not named follow.
+   */
+  deviceOrder?: string[];
+  /**
+   * Wiring diagram layout. `fanout` (default): home runs fan out to device
+   * terminals (doors, N1). `chain`: one cable passes from part to part down
+   * a column (outlet, surge protector, media converter, main unit, camera),
+   * as Schneider draws most camera typicals (camera-wiring.ts).
+   */
+  wiringLayout?: "fanout" | "chain";
 }

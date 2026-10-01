@@ -74,6 +74,22 @@ describe("NFPA 72 strobe band", () => {
   });
 });
 
+describe("AV in the built-in Typicals library", () => {
+  it("ships S1–S10 as kind av, section S, and each generates clean from the library form", async () => {
+    const { builtinTypicalsLibrary } = await import("../src/document/typicals-builtin.ts");
+    const { typicalGenInput } = await import("../src/document/typical-gen-input.ts");
+    const { TYPICAL_KIND_INFO } = await import("../src/document/typicals.ts");
+    const av = builtinTypicalsLibrary().typicals.filter((t) => t.kind === "av");
+    expect(av.map((t) => `${t.family}${t.number}`)).toEqual(AV_TYPICALS.map((t) => t.code));
+    expect(TYPICAL_KIND_INFO.av.section).toBe("S");
+    for (const t of av) {
+      const spec = typicalGenInput(t)!;
+      expect(spec.title).toMatch(/^Paging Type S\d+ /);
+      expect(findCollisions(generateTypical(spec).drawing)).toEqual([]);
+    }
+  });
+});
+
 describe("AV review set", () => {
   it("every region names an AV typical and a reference drawing", () => {
     const codes = AV_TYPICALS.map((t) => t.code);

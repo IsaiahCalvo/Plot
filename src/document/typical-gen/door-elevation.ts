@@ -1,7 +1,8 @@
 import { TEXT, WEIGHT, pt, type Box, type Prim } from "./geometry.ts";
-import { BUBBLE_R, JB_HALF, elevScale, bubble, doorView, drawCeiling, drawDoor, edges, hiddenBox, leafBox, partX, px, py, type DoorView } from "./door-view.ts";
+import { BUBBLE_R, JB_HALF, elevScale, bubble, doorView, drawCeiling, drawDoor, edges, hiddenBox, leafBox, leafOf, partX, px, py, type DoorView } from "./door-view.ts";
 import { fedThrough, isWired, keyNumbers } from "./parts.ts";
 import { conduitCallout, heightDimension, homeRun, viewCaption } from "./annotate.ts";
+import { crashBar } from "./door-openings.ts";
 import type { DoorContext, PartSpec, TypicalSpec } from "./types.ts";
 
 /**
@@ -90,6 +91,8 @@ function drawViewParts(spec: TypicalSpec, v: DoorView, aff: Record<string, numbe
     if (drop > 0) taps.push([route[drop]![0], 0]);
   }
   out.push(...conduitCallout(v, taps));
+  // Exit devices show their push bar across the leaf on the side people push.
+  for (const p of shown) if (p.kind === "exitDevice" && v.face === "exit") out.push(crashBar(v, leafOf(v, p), aff[p.id]!));
   for (const p of shown) {
     const x = px(v, partX(v, p));
     const y = py(v, aff[p.id]!);
@@ -121,11 +124,12 @@ export function conduitRoute(v: DoorView, p: PartSpec, affIn: number, jbX: numbe
   const side = x < jbX ? -1 : 1;
   const lane = jbY + (side > 0 ? pt(2.25) : 0) + k * pt(2.25);
   if (Math.abs(x - jbX) < JB_HALF) return [[x, jbY + JB_HALF], [x, y - r]];
-  if (p.slot === "hingeJamb" || p.slot === "latchJamb" || p.slot === "latchEdge") {
-    const { hinge, latch, latchSign } = edges(v);
+  if (p.slot === "hingeJamb" || p.slot === "latchJamb" || p.slot === "latchEdge" || p.slot === "floor") {
+    const { hinge, latch, latchSign } = edges(v, leafOf(v, p));
     const edge = p.slot === "hingeJamb" ? hinge : latch;
     const sign = p.slot === "hingeJamb" ? -latchSign : latchSign;
     const laneX = px(v, edge + sign * v.ctx.frameIn) + sign * pt(6.75);
+    // A floor contact sits inside the opening: its armored cable turns in along the floor.
     const end = p.slot === "latchEdge" ? px(v, edge) : x + sign * r;
     const s2 = laneX < jbX ? -1 : 1;
     return [[jbX + s2 * JB_HALF, lane], [laneX, lane], [laneX, y], [end, y]];

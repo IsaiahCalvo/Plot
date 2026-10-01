@@ -82,6 +82,8 @@ export function shareLane(a: PartSpec, b: PartSpec): boolean {
   // A box and what sits in it, or a camera and its mount kit, share space by design.
   const nests = (p: PartSpec) => p.role === "enclosure" || p.role === "inEnclosure" || p.kind === "mountKit" || p.role === "remote";
   if (nests(a) || nests(b)) return false;
+  // The two leaves of a pair are different places.
+  if ((a.leaf ?? "active") !== (b.leaf ?? "active")) return false;
   return a.face === "both" || b.face === "both" || a.face === b.face;
 }
 

@@ -1,4 +1,4 @@
-import { TEXT, bounds, pt, setBodyFace, shift, type Drawing, type Prim } from "./geometry.ts";
+import { TEXT, bounds, getBodyFace, pt, setBodyFace, shift, wrap, type Drawing, type Prim } from "./geometry.ts";
 import { resolveHeights, type Conflict, type Move } from "./heights.ts";
 import { doorElevations } from "./door-elevation.ts";
 import { ceilingSection } from "./ceiling-view.ts";
@@ -6,7 +6,9 @@ import { avViews } from "./av-view.ts";
 import { avWiringDiagram } from "./av-wiring.ts";
 import { keyList, notesBlock } from "./annotate.ts";
 import { wiringDiagram, type WiringOut } from "./wiring.ts";
+import { chainWiring } from "./camera-wiring.ts";
 import { findCrossings } from "./check.ts";
+import { textBox } from "./collisions.ts";
 import type { TypicalSpec } from "./types.ts";
 
 /**
@@ -49,15 +51,23 @@ export function generateTypical(spec: TypicalSpec, options: DetailOptions = {}):
 
 function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   // Column layout measured on SE-011 (A1: SEC-L01 left column, N1: SEC-O01 left half).
-  const W = options.width ?? (spec.context.kind === "door" ? 3.9 : 7.17);
+  // A camera typical with one view runs in a narrower column (SE-011 SEC-O02: three to a sheet).
+  const oneView = spec.context.kind === "ceiling" && (spec.context.views?.length ?? 1) === 1;
+  let W = options.width ?? (spec.context.kind === "door" ? 3.9 : oneView ? 4.6 : 7.17);
   const heights = resolveHeights(spec);
-  const prims: Prim[] = [{ t: "text", x: W / 2, y: pt(12.58), s: spec.title, size: TEXT.title, anchor: "middle", bold: true, font: "arial", tag: "title" }];
+  const sec = spec.context.kind === "ceiling" ? ceilingSection(spec, spec.context, heights.aff) : null;
+  // Views that draw wider than the column (arms, long callouts) widen it.
+  if (sec && !options.width) W = Math.max(W, pt(32) + sec.width);
+  // A title wider than the column wraps (550 Madison's "Camera Type N2: ... – Pendant Wall/Column Mount" runs two lines).
+  const titleLines = wrap(spec.title, TEXT.title, W - pt(16), { font: "arial", bold: true });
+  const titleDrop = (titleLines.length - 1) * pt(11.95);
+  const prims: Prim[] = titleLines.map((s, k) => ({ t: "text", x: W / 2, y: pt(12.58) + k * pt(11.95), s, size: TEXT.title, anchor: "middle", bold: true, font: "arial", tag: "title" }));
   let notesY: number;
   let notesX: number;
   if (spec.context.kind === "door") {
     const elev = doorElevations(spec, spec.context, heights.aff);
     const ex = pt(20.5);
-    const ey = pt(50) - elev.ceilingY; // ceiling line 50 pt under the column top
+    const ey = pt(50) - elev.ceilingY + titleDrop; // ceiling line 50 pt under the column top (lower under a two-line title)
     prims.push(...shift(elev.prims, ex, ey));
     const keys = keyList(spec, ex + elev.viewsRight + pt(4.5), ey + elev.ceilingY + pt(21.37));
     prims.push(...keys.prims);
@@ -66,15 +76,15 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   } else if (spec.context.kind === "av") {
     // AV (S family): views side by side, centred; keys and notes under them, left aligned.
     const av = avViews(spec, spec.context, heights.aff);
-    const top = pt(24);
+    const top = pt(24) + titleDrop;
     prims.push(...shift(av.prims, Math.max(pt(20), (W - av.width) / 2), top));
     const keys = keyList(spec, pt(40), top + av.height + pt(16), pt(300), pt(9.84));
     prims.push(...keys.prims);
     notesY = top + av.height + pt(16) + keys.height + pt(14);
     notesX = pt(34.02);
   } else {
-    const sec = ceilingSection(spec, spec.context, heights.aff);
-    const sy = pt(52.73) - sec.slabY; // slab top 52.73 pt under the column top
+    if (!sec) throw new Error("unreachable");
+    const sy = pt(52.73) - sec.slabY + titleDrop; // slab top 52.73 pt under the column top (lower under a two-line title)
     prims.push(...shift(sec.prims, pt(32), sy));
     const keys = keyList(spec, pt(95), sy + sec.tileBottom + pt(42.72), pt(200), pt(9.84));
     prims.push(...keys.prims);
@@ -87,7 +97,7 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
     prims.push(...n.prims);
     y = n.lastBaseline;
   }
-  const wiring = spec.avLines ? avWiringDiagram(spec) : wiringDiagram(spec);
+  const wiring = spec.avLines ? avWiringDiagram(spec) : spec.wiringLayout === "chain" ? chainWiring(spec) : wiringDiagram(spec);
   const wb = bounds(wiring.prims);
   // SE-011 puts the junction box top on one sheet line, 338 pt under the column
   // top (360 pt on the page) on both A1 and N1, whatever the text above; Plot
@@ -99,10 +109,27 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   const dy = jb ? Math.max(pt(338) - jb.y, byText) : byText + pt(9.9);
   prims.push(...shift(wiring.prims, dx, dy));
   const height = dy + wiring.height;
+  // A wiring diagram wider than the column (many devices, wide boxes) must not
+  // fall off its left edge: the column widens and everything moves right.
+  const { left, right } = inkSpan(prims, getBodyFace());
+  const pad = pt(4.5);
+  const move = left < 0 ? pad - left : 0;
   return {
-    drawing: { width: Math.max(W, wb.w), height, prims },
+    drawing: { width: Math.max(W, wb.w, right + move + pad), height, prims: move ? shift(prims, move, 0) : prims },
     report: { moves: heights.moves, conflicts: heights.conflicts, crossings: findCrossings(wiring.segments).length },
     wiring,
     aff: heights.aff,
   };
+}
+
+/** Left and right ink of a drawing, words measured with their real extent. */
+function inkSpan(prims: Prim[], face: "calibri" | "arial"): { left: number; right: number } {
+  let left = Infinity;
+  let right = -Infinity;
+  for (const p of prims) {
+    const b = p.t === "text" ? textBox(p, face) : bounds([p]);
+    left = Math.min(left, b.x);
+    right = Math.max(right, b.x + b.w);
+  }
+  return { left, right };
 }

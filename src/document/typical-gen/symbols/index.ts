@@ -2,6 +2,8 @@ import type { PathSeg, Prim } from "../geometry.ts";
 import { SCHNEIDER_SYMBOLS } from "./schneider-symbols.ts";
 import { AXIS_SYMBOLS } from "./axis-symbols.ts";
 import { BOGEN_SYMBOLS } from "./bogen-symbols.ts";
+import { CAMERA_ART } from "./camera-art.ts";
+import { CAMERA_SHAPES } from "../camera-shape-set.ts";
 import type { SymbolAsset } from "./types.ts";
 
 /**
@@ -13,7 +15,7 @@ import type { SymbolAsset } from "./types.ts";
  * generator places them instead of drawing its own guesses.
  */
 
-const ALL: Record<string, SymbolAsset> = { ...SCHNEIDER_SYMBOLS, ...AXIS_SYMBOLS, ...BOGEN_SYMBOLS };
+const ALL: Record<string, SymbolAsset> = { ...SCHNEIDER_SYMBOLS, ...AXIS_SYMBOLS, ...CAMERA_ART, ...CAMERA_SHAPES, ...BOGEN_SYMBOLS };
 
 export interface Placement {
   /** Mirror left-right about the origin. */
@@ -22,6 +24,8 @@ export interface Placement {
   rotate?: number;
   /** Stretch x only (a coil across a wider pin span). */
   scaleX?: number;
+  /** Uniform scale (camera art is stored at real size, inches; a view draws it at paper scale). */
+  scale?: number;
   tag?: string;
 }
 
@@ -35,10 +39,12 @@ function mapper(x: number, y: number, o: Placement) {
   const a = ((o.rotate ?? 0) * Math.PI) / 180;
   const c = Math.cos(a);
   const s = Math.sin(a);
-  const sx = (o.scaleX ?? 1) * (o.flipX ? -1 : 1);
+  const k = o.scale ?? 1;
+  const sx = (o.scaleX ?? 1) * (o.flipX ? -1 : 1) * k;
   return (px: number, py: number): [number, number] => {
     const u = px * sx;
-    return [x + u * c - py * s, y + u * s + py * c];
+    const v = py * k;
+    return [x + u * c - v * s, y + u * s + v * c];
   };
 }
 

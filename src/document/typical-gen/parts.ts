@@ -31,6 +31,7 @@ export function fedThrough(spec: TypicalSpec, partId: string): string | null {
 
 /** Does any cable or jumper reach this part? */
 export function isWired(spec: TypicalSpec, partId: string): boolean {
+  if ((spec.jumpers ?? []).some((j) => j.a.part === partId || j.b.part === partId)) return true;
   return spec.cables.some(
     (c) =>
       c.plugTo === partId ||
