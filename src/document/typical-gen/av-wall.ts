@@ -1,69 +1,95 @@
-import { TEXT, WEIGHT, pt, type Prim } from "./geometry.ts";
-import { ADA } from "./heights.ts";
-import { floorDim, keyColumn, partFront, type Keyed, type ViewOut } from "./av-view-parts.ts";
+import { TEXT, WEIGHT, pt, shift, type Prim } from "./geometry.ts";
+import type { Callout } from "./camera-callouts.ts";
+import { keyAt, stackCallouts, type ViewOut, inkBounds } from "./av-view-parts.ts";
+import { deviceArt } from "./av-wall-art.ts";
+import { N2, cableOverCeiling, conduit, grayWall, wallWord } from "./av-wall-n2.ts";
+import { surfaceView } from "./av-wall-surface.ts";
 import type { AvContext, AvView, PartSpec } from "./types.ts";
 
 /**
- * Wall elevations for AV parts (wall speakers, horns, strobes, call switches,
- * attenuators) and the head-end backboard: floor, ceiling, each part drawn
- * face-on at its resolved height on one center line with its back box dashed
- * behind it, a floor dimension to each dimensioned part (to the center, or
- * to the bottom of a part deeper than 4 in, which ADA 307.2 measures), key
- * numbers on the right, and the field cable rising to the ceiling.
+ * Wall sections for AV parts, built as SE-011 SEC-O01 N2's left view
+ * ("Recessed Wall Mounted - Interior"), at N2's paper sizes (av-wall-n2.ts):
+ * the thin gray wall with the finished ceiling capping its top; each device's
+ * box through the wall, its back in the cavity; the 3/4" conduit in the
+ * cavity on the top box, stopping under the ceiling with a break; the cable
+ * over the ceiling, down the conduit, onto the Telecom Outlet in the box
+ * (PoE) and out to the device as the patch cord, or straight out to the
+ * device's terminals (analog). Devices are drawn N2's size with the key
+ * bubble inside them. No floor and no dimension: heights are in the notes, as
+ * N2 and M3 put them. Surface-mounted exterior and siren views are in
+ * av-wall-surface.ts.
  */
 
-/** Paper inches per real inch: 1:48. */
-export const AV_WALL = 1 / 48;
-const S = AV_WALL;
-/** Wall shown above the ceiling line, inches. */
-const ABOVE = 14;
-const DIM_STEP = pt(17);
+type Co = Callout & { dy?: number };
+const bi = { bold: true, italic: true } as const;
+const GAP = 0.32;
 
-export function wallView(view: AvView, ctx: AvContext, parts: PartSpec[], aff: Record<string, number>, keys: Map<string, number>, x0: number, top: number): ViewOut {
+export function wallView(view: AvView, ctx: AvContext, parts: PartSpec[], _aff: Record<string, number>, keys: Map<string, number>, x0: number, top: number): ViewOut {
+  if (view.mount === "outdoor" || view.wall === "hatched") return surfaceView(view, ctx, parts, keys, x0, top);
   const out: Prim[] = [];
-  const outdoor = view.mount === "outdoor";
-  const widthIn = view.widthIn ?? 48;
-  const w = widthIn * S;
-  const dims = parts.filter((p) => p.dimension);
-  const left = x0 + Math.max(0, dims.length * DIM_STEP + pt(8) - w * 0.3);
-  const cx = left + w / 2;
-  const y0 = top + pt(14);
-  const floorY = y0 + (ctx.ceilingIn + ABOVE) * S;
-  const yAt = (inches: number) => floorY - inches * S;
-  out.push({ t: "text", x: cx, y: top + pt(8), s: view.caption, size: TEXT.body, anchor: "middle", bold: true, tag: `view:${view.mount}` });
-  out.push({ t: "line", x1: left, y1: floorY, x2: left + w, y2: floorY, w: WEIGHT.frame, tag: "floor" });
-  out.push({ t: "text", x: left + w, y: floorY + pt(7), s: outdoor ? "Finished Grade" : "Finished Floor", size: TEXT.body, anchor: "end", italic: true, tag: "floorLabel" });
-  const ceilY = yAt(ctx.ceilingIn);
-  if (!outdoor) {
-    out.push({ t: "line", x1: left, y1: ceilY, x2: left + w, y2: ceilY, w: WEIGHT.thin, tag: "ceiling" });
-    out.push({ t: "text", x: left + w, y: ceilY + pt(6.5), s: "Ceiling", size: TEXT.body, anchor: "end", italic: true, tag: "ceilingLabel" });
-  }
-  const keyed: Keyed[] = [];
-  // Hardware first (dashed, behind), then the devices over it.
-  const order = [...parts].sort((a, b) => Number(!a.art) - Number(!b.art));
-  for (const p of order) {
-    const y = yAt(aff[p.id] ?? 0);
-    out.push(...partFront(p, cx, y, S));
-    const right = cx + (p.size.w * S) / 2;
-    keyed.push({ id: p.id, x: p.art ? right : right, y: p.art ? y + (p.size.h * S) / 2 - pt(2) : y });
-  }
-  dims.forEach((p, i) => {
-    const deep = p.size.d > ADA.protrusionMaxIn;
-    const at = (aff[p.id] ?? 0) - (deep ? p.size.h / 2 : 0);
-    const dx = cx - (p.size.w * S) / 2 - pt(10) - i * DIM_STEP;
-    out.push(...floorDim(dx, cx - (p.size.w * S) / 2, yAt(at), floorY, at));
+  const callouts: Co[] = [];
+  const devices = parts.filter((p) => !p.art).sort((a, b) => b.mount.heightIn - a.mount.heightIn);
+  const boxOf = (d: PartSpec) => parts.find((p) => p.id === d.within && (p.art === "backBox" || p.art === "weatherBox"));
+  const wallL = x0 + N2.ceilingRun;
+  const ceilY = top + pt(16) + 0.26;
+  // Device centres down the wall: N2's first, then each next one clear of the one above.
+  const ys: number[] = [];
+  devices.forEach((d, i) => {
+    const art = deviceArt(d, wallL, 0);
+    if (!i) ys.push(ceilY + N2.firstDevice);
+    else ys.push(ys[i - 1]! + Math.max(N2.boxH + GAP, (deviceArt(devices[i - 1]!, wallL, 0).h + art.h) / 2 + GAP));
   });
-  // Field cable: up from the top box to the ceiling (outdoor: into the building).
-  const topPart = [...parts].sort((a, b) => (aff[b.id] ?? 0) + b.size.h / 2 - ((aff[a.id] ?? 0) + a.size.h / 2))[0];
-  if (topPart && view.mount !== "backboard") {
-    const yTop = yAt((aff[topPart.id] ?? 0) + topPart.size.h / 2);
-    const xr = cx + pt(1.5);
-    const yEnd = outdoor ? y0 + pt(4) : ceilY - (ABOVE - 4) * S;
-    out.push({ t: "line", x1: xr, y1: yTop, x2: xr, y2: yEnd, w: WEIGHT.box, tag: "fieldCable" });
-    out.push({ t: "line", x1: xr - pt(2.25), y1: yEnd + pt(1.12), x2: xr + pt(2.25), y2: yEnd - pt(1.13), w: WEIGHT.box });
-    (ctx.cableCallout ?? []).forEach((s, i) => out.push({ t: "text", x: xr + pt(4), y: yEnd + pt(2) + i * pt(6), s, size: TEXT.body, tag: "callout" }));
+  const yBot = (ys[ys.length - 1] ?? ceilY) + N2.below;
+  out.push({ t: "text", x: wallL + N2.wall / 2, y: top + pt(8), s: view.caption, size: TEXT.body, anchor: "middle", bold: true, tag: `view:${view.mount}` });
+  // The wall, broken where each box goes through it.
+  const cuts = devices.filter(boxOf).map((d, i) => [ys[devices.indexOf(d)]! - N2.boxH / 2, ys[devices.indexOf(d)]! + N2.boxH / 2] as const).sort((a, b) => a[0] - b[0]);
+  let from = ceilY;
+  for (const [a, b] of cuts) {
+    out.push(grayWall(wallL, from, a));
+    from = b;
   }
-  const keyX = Math.max(cx + w / 2 + pt(10), ...parts.map((p) => cx + (p.size.w * S) / 2 + pt(12)));
-  out.push(...keyColumn(keyed, keys, keyX));
-  return { prims: out, w: keyX + pt(8) - x0, h: floorY + pt(10) - top };
+  out.push(grayWall(wallL, from, yBot), wallWord(wallL, yBot));
+  // The finished ceiling runs over the wall's top and caps it.
+  out.push({ t: "rect", x: wallL - N2.ceilingRun, y: ceilY, w: N2.ceilingRun + N2.wall, h: N2.ceiling, sw: WEIGHT.thin, fill: N2.gray, tag: "ceiling" });
+  out.push({ t: "text", x: wallL - N2.ceilingRun + 0.046, y: ceilY + 0.1391, s: "Finished Ceiling", size: TEXT.body, ...bi, tag: "ceilingLabel" });
+  const cx = wallL + N2.conduitX;
+  const cableX = cx + 0.0313;
+  let above = ceilY + N2.conduitTop;
+  devices.forEach((d, i) => {
+    const cy = ys[i]!;
+    const box = boxOf(d);
+    const art = deviceArt(d, wallL, cy);
+    out.push(...art.prims);
+    const k = keys.get(d.id);
+    if (k) out.push(...keyAt(art.key[0], art.key[1], k));
+    if (!box) return;
+    const bt = cy - N2.boxH / 2;
+    const first = above === ceilY + N2.conduitTop;
+    // Conduit on the box top, in the cavity: to above the finished ceiling from the top box, or up to the box above.
+    if (first) {
+      out.push(conduit(cx, above, bt), cableOverCeiling(cableX, above));
+      callouts.push({ lines: ctx.cableCallout ?? [], target: [cableX - 0.0122, above - 0.255], side: 1, end: "tap", dy: -0.0994 });
+      callouts.push({ lines: ["3/4\" Conduit to", "above finished ceiling"], target: [cx + N2.conduitW, above + Math.min(0.347, (bt - above) * 0.6)], side: 1, end: "arrow", dy: -0.25 });
+    } else {
+      out.push({ t: "rect", x: cx, y: above, w: N2.conduitW, h: bt - above, sw: WEIGHT.frame, fill: "#fff", tag: "conduit" });
+      callouts.push({ lines: ["3/4\" Conduit"], target: [cx + N2.conduitW, (above + bt) / 2], side: 1, end: "arrow", dy: -0.08 });
+    }
+    out.push({ t: "line", x1: cableX, y1: above, x2: cableX - 0.009, y2: bt, w: WEIGHT.frame, tag: "fieldCable" });
+    out.push({ t: "rect", x: wallL + N2.boxIn, y: bt, w: N2.boxW, h: N2.boxH, sw: WEIGHT.frame, fill: "#fff", tag: `box:${box.id}` });
+    // In the box: the cable (or patch cord) on down and out to the device's back (N2's curve).
+    const X = (dx: number) => wallL + dx;
+    const Y = (dy: number) => bt + dy;
+    out.push({ t: "path", segs: [["M", X(0.0902), Y(0)], ["C", X(0.0856), Y(0.0543), X(0.0765), Y(0.1055), X(0.0745), Y(0.1635)], ["C", X(0.0717), Y(0.2418), X(0.0815), Y(0.3324), X(0.0068), Y(0.2968)]], w: WEIGHT.frame, tag: "fieldCable" });
+    if (d.terminals.some((t) => t.jack === "rj45")) {
+      out.push({ t: "rect", x: X(0.0445), y: Y(0.0332), w: 0.0546, h: 0.1211, sw: WEIGHT.frame, fill: "#fff", tag: "telecomOutlet" });
+      callouts.push({ lines: ["Telecom Outlet"], target: [X(0.0991), Y(0.0468)], side: 1, end: "arrow", dy: -0.1716 });
+      callouts.push({ lines: ["CAT6 Patch Cord"], target: [X(0.0797), Y(0.2076)], side: 1, end: "tap", dy: -0.176 });
+    }
+    callouts.push({ lines: [box.label], target: [X(N2.boxIn + N2.boxW), Y(0.361)], side: 1, end: "arrow", dy: -0.111 });
+    above = bt + N2.boxH;
+  });
+  out.push(...stackCallouts(callouts.filter((c) => c.lines.length), wallL + N2.column, pt(11.25)));
+  const all = inkBounds(out);
+  const dx = Math.max(0, x0 - all.x);
+  return { prims: dx ? shift(out, dx, 0) : out, w: all.x + all.w - x0 + dx + pt(4), h: all.y + all.h - top + pt(4) };
 }

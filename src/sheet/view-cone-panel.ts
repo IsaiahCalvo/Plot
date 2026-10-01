@@ -1,0 +1,93 @@
+import type { Device } from "../document/device.ts";
+import { isLayerHidden, LAYER_VIEW_CONES } from "../document/layers.ts";
+import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { allSheets } from "../document/sheet.ts";
+import { lensRange, lensZooms } from "../document/typical-gen/camera-lens.ts";
+import { DEFAULT_HEADING_DEG, DORI_PURPOSES, isViewPurpose, purposeOf, viewAngleDeg } from "../document/view-cone.ts";
+import { floorReachM } from "../document/view-cone-geometry.ts";
+import { cameraOptics, sheetPlanScale } from "../document/view-cone-resolve.ts";
+import { ppKit } from "../shell/selection-panel.ts";
+
+/**
+ * The right panel's View section for a camera Device (docs/spec/v2/view-cones.md):
+ * Heading, Zoom (varifocal only) and Purpose, and how far it reaches. Plain
+ * words when something is missing: no Typical, no lens figures, no scale.
+ */
+
+const FT_PER_M = 3.28084;
+
+function note(text: string): string {
+  return `<p class="pp-note">${ppKit.esc(text)}</p>`;
+}
+
+function isCameraBlock(document: PlotDocument, device: Device): boolean {
+  return document.stencil.blocks.find((block) => block.id === device.blockId)?.categoryId === "cameras";
+}
+
+export function viewConeSection(document: PlotDocument, device: Device): string {
+  const { esc, row, section, selectBox, input, stat, canEdit, num } = ppKit;
+  const optics = cameraOptics(document, device);
+  if (optics.kind === "none") {
+    return isCameraBlock(document, device) ? section("view", "View", note("Give this camera a Typical to see its view.")) : "";
+  }
+  if (optics.kind === "noLens") {
+    return section("view", "View", `${row("Camera", stat(optics.product))}${note("Plot has no lens figures for this camera yet.")}`);
+  }
+  const who = `data-device-id="${esc(device.id)}"`;
+  const lens = optics.lens;
+  const angle = viewAngleDeg(lens, device.view);
+  const purpose = purposeOf(device.view?.purpose);
+  const { wide, tele } = lensRange(lens);
+  const zoomRow = lensZooms(lens)
+    ? row("Zoom", input({ edit: "cone-zoom", value: num(angle), label: "Zoom angle", unit: "°", numeric: true, placeholder: `${num(tele)} to ${num(wide)}`, data: `${who} data-cone-wide="${wide}" data-cone-tele="${tele}" title="${num(tele)}° to ${num(wide)}°"` }))
+    : row("Angle", stat(lens.layout === "fisheye" ? "360° fisheye" : `${num(angle)}°`));
+  const options = DORI_PURPOSES.map((item) => ({ value: item.id, label: `${item.label} (${item.pxPerM} px/m)`, on: item.id === purpose.id }));
+  const purposeValue = canEdit() ? selectBox(`data-cone-purpose ${who}`, options, "Purpose") : stat(purpose.label);
+  const reach = floorReachM(lens, angle, purpose.pxPerM, optics.heightM);
+  const sheet = device.placement.kind === "placed" ? allSheets(document).find((item) => item.id === (device.placement as { sheetId: string }).sheetId) : undefined;
+  const scaled = sheet ? sheetPlanScale(sheet) !== null : false;
+  const coneOff = sheet ? isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES) : false;
+  const reachText = reach > 0 ? `${Math.round(reach * FT_PER_M)} ft` : "Out of reach from this height";
+  const height = optics.heightM ? `, mounted at ${Math.round(optics.heightM * FT_PER_M * 10) / 10} ft` : "";
+  const hints = [
+    sheet && !scaled ? note("Set the plan's scale to see this camera's view.") : "",
+    sheet && scaled && coneOff ? `<div class="pp-actions"><button type="button" class="pp-btn" data-cone-show="${esc(sheet.id)}">Show view cones</button></div>` : "",
+  ].join("");
+  const rows = `
+    ${row("Camera", stat(optics.product))}
+    ${row("Heading", input({ edit: "cone-heading", value: num(device.view?.headingDeg ?? DEFAULT_HEADING_DEG), label: "Heading", unit: "°", numeric: true, data: `${who} title="0 points up the sheet, 90 right"` }))}
+    ${zoomRow}
+    ${row("Purpose", purposeValue)}
+    ${row("Reach", stat(reachText, `Where the picture still holds ${purpose.pxPerM} px per meter${height}`))}
+    ${hints}`;
+  return section("view", "View", rows);
+}
+
+/** A typed Heading or Zoom into one action, or why it was refused. */
+export function viewConeFieldAction(field: HTMLInputElement): { action: PlotAction; done: string } | string | null {
+  const deviceId = field.dataset.deviceId ?? "";
+  const value = Number(field.value.replace(/°\s*$/, "").trim());
+  if (field.dataset.ppEdit === "cone-heading") {
+    if (!Number.isFinite(value)) return "Type a heading in degrees";
+    return { action: { type: "setDeviceView", deviceId, view: { headingDeg: value } }, done: "Camera turned" };
+  }
+  if (field.dataset.ppEdit === "cone-zoom") {
+    const wide = Number(field.dataset.coneWide);
+    const tele = Number(field.dataset.coneTele);
+    if (!Number.isFinite(value) || value < tele - 1e-6 || value > wide + 1e-6) return `Type ${tele}° to ${wide}°`;
+    return { action: { type: "setDeviceView", deviceId, view: { zoomDeg: Math.abs(value - wide) < 1e-6 ? null : value } }, done: "Zoom set" };
+  }
+  return null;
+}
+
+/** The Purpose select into one action. */
+export function viewConeSelectAction(field: HTMLSelectElement): { action: PlotAction; done: string } | null {
+  if (field.dataset.conePurpose === undefined || !field.dataset.deviceId || !isViewPurpose(field.value)) return null;
+  return { action: { type: "setDeviceView", deviceId: field.dataset.deviceId, view: { purpose: field.value } }, done: `Purpose: ${purposeOf(field.value).label}` };
+}
+
+/** The "Show view cones" button turns the Layer on for that Sheet. */
+export function viewConeClickAction(button: HTMLElement): { action: PlotAction; done: string } | null {
+  const sheetId = button.dataset.coneShow;
+  return sheetId ? { action: { type: "setSheetLayerHidden", sheetId, layerId: LAYER_VIEW_CONES, hidden: false }, done: "View cones on" } : null;
+}

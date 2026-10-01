@@ -44,7 +44,7 @@ export function paperHaloResource(font: PaperFont): string {
 }
 
 /** The face for a typical-gen text style. Carlito has no bold italic: bold stands in, as the metrics do. */
-export function paperFontFor(face: "calibri" | "arial", bold: boolean, italic: boolean): PaperFont {
+export function paperFontFor(face: "calibri" | "arial" | "verdana", bold: boolean, italic: boolean): PaperFont {
   if (face === "calibri") return bold ? "carlito-bold" : italic ? "carlito-italic" : "carlito";
   if (bold && italic) return "liberation-bold-italic";
   return bold ? "liberation-bold" : italic ? "liberation-italic" : "liberation";

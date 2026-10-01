@@ -130,34 +130,57 @@ How it is built:
 
 Differences that stay (in every camera region's `justified` list): the art is Axis's vector drawing, not Schneider's raster crop; callouts sit where the placer finds room, near but not on Schneider's spots; the wiring column uses SE-011's N1 boxes for all four jobs (550 Madison's "8-pin Modular Jack / RJ45 Connector" arrows are not drawn); Schneider's heavier screen render. Schneider's own slips are not copied: Rock Center P4 keys 1, 2, 4 (no 3), Plot keys 1, 2, 3; Columbia O2 puts a 2 on the surge protector though 2 is the pendant kit.
 
-## AV and paging library (family S, 2026-10-01)
+## AV and paging library (family V, 2026-10-01; reworked after the independent audit)
 
-Ten generated typicals in Schneider's typical style (title, views with mounting heights, numbered key list, notes, wiring with cable codes and the label rule), from `presets/av-*.ts`. Family letter **S** (speakers and paging): clear of Schneider's door A–G, intercom K, misc M and camera N–R families, and the letter Elyon used for speaker types on Schneider's Rock Center AV set. Field cable codes: P1 speaker line (16/2), P2 CAN bus (Cat5e), P3 24 VDC (18/2), P4 telephone line cord, A1 CAT6. Every part, terminal and source is in `docs/reference/typicals/component-primer.md` ("AV and paging").
+Ten generated typicals in Schneider's typical style, from `presets/av-*.ts`, titled the Rock Center way ("Paging Type V1 Detail"). Family letter **V** (voice and paging): no Schneider set uses V (they use A–I, K, L, M, N–R, S; 550 Madison already has a Camera Type S1) and neither does Elyon's Rock Center AV set (its "Speaker S7"). Field cable codes **U1** speaker line (16/2), **U2** CAN bus (Cat5e), **U3** 24 VDC (18/2), **U4** page audio pair (T, R), plus A1 CAT6: the letter U appears in no cable legend and no typical family of the four Schneider jobs or Elyon's set. Every part, terminal and source is in `docs/reference/typicals/component-primer.md` ("AV and paging"). Each audit defect and its fix: `audit/av-fixes.md`.
 
 | Code | Typical | Products | Views |
 |---|---|---|---|
-| S1 | Ceiling speaker, 70 V | Bogen S86T725PG8WBR, RE84 back can, TB8 tile bridge / support rails | lay-in tile and hard-lid sections |
-| S2 | Wall baffle speaker, 70 V | Bogen WBS8T725BR | wall elevation |
-| S3 | Horn, indoor and outdoor | Bogen SPT15A, HSES10 strap, TCSPT1 cover | two wall elevations |
-| S4 | Siren, 24 VDC | siren (placeholder), paging relay | wall elevation |
-| S5 | Strobe | Algo 8128 (PoE) | wall elevation, NFPA 72 lens 80–96 in |
-| S6 | Speaker-strobe | Algo 8186 over Algo 8128 (PoE) | wall elevation |
-| S7 | IP ceiling speaker | Bogen Nyquist NQ-S1810CT-G3 (PoE) | lay-in tile and hard-lid sections |
-| S8 | Call switch | Bogen NQ-E7020 on an NQ-S1810WT-G3's CAN bus | wall elevation |
-| S9 | Volume control | Bogen AT35A attenuator | wall elevation |
-| S10 | Head-end | Bogen MVP130BG into a TPU60B, on the backboard | backboard elevation |
+| V1 | Ceiling speaker, 70 V | Bogen S86T725PG8WBR, RE84 back can, TB8 tile bridge / support rails on the ceiling framing | lay-in tile and gypsum board sections |
+| V2 | Wall baffle speaker, 70 V | Bogen WBS8T725BR | wall section |
+| V3 | Horn, interior and exterior | Bogen SPT15A, HSES10 strap, TCSPT1 cover | two wall sections |
+| V4 | Siren, 24 VDC | siren (placeholder), the head-end UTI1's AUX contact and 24 VDC | wall section, SEC-M01 M3 height |
+| V5 | Strobe | Algo 8128 (PoE) | wall section, NFPA 72: whole lens 80–96 in |
+| V6 | Horn and strobe | Algo 8186 over Algo 8128 (PoE) | wall section |
+| V7 | IP ceiling speaker | Bogen Nyquist NQ-S1810CT-G3 (PoE) | lay-in tile and gypsum board sections |
+| V8 | Call switch | Bogen NQ-E7020 on an NQ-S1810WT-G3's CAN bus | wall section |
+| V9 | Volume control | Bogen AT35A attenuator | wall section |
+| V10 | Head-end | Bogen MVP130BG, UTI1 and TPU60B in a wall-mount rack | rack elevation |
 
-**How it is built.** `av-view.ts` sets the views side by side (`AvContext`): `av-section.ts` draws ceiling sections at 1:16 after SE-011's N1 (slab with its hatch, plenum, tile and grid or gypsum and framing, back can, bridge or rails, support wire, J-hooks); `av-wall.ts` draws wall elevations at 1:48 (floor, ceiling, each part face-on with its box dashed behind, floor dimensions, key column, cable riser). `av-wiring.ts` draws `avLines`: each line is one cable with a parallel drop to every device it feeds, as Bogen's parallel drawing, so a 70 V run reads as parallel, every speaker shows the tap it is set to, and no conductor crosses another; open ends carry SE-011's words, label box and code tag. Device boxes are SE-011's (terminals on top, names sideways in Arial) with Bogen's own art inside (T725 coils and cone in analog speakers, the knob in the attenuator), lifted by `scripts/typical-gen/extract-bogen.py`; network devices show an RJ45 jack and plug.
+**How it is built.** `av-view.ts` sets the views side by side: `av-section.ts` draws ceiling sections at 1:16 after SE-011's N1 (slab, plenum, tile and grid, or framing hung from the slab with the board under it and the support rails on the framing; key bubbles on the parts; cable connector and terminal strip, or telecom outlet and patch cord, named on leaders); `av-wall.ts` draws wall sections at 1:40 after SEC-M01 M2/M3 and SEC-O01 N2 (wall in section, box in the wall, conduit to above the finished ceiling, device standing off the wall, bubble on the device, words on leaders, floor-to-centre dimensions with the height beside the line); `av-rack.ts` draws the head-end rack after Elyon's rack elevations. `av-wiring.ts` draws `avLines` as chains: every device sits in its dashed box (back can, wall box, equipment rack), every cable enters through the box top with its code tag inside, a speaker line loops in and out on each speaker's own screws (Bogen's parallel drawing), flying leads are spliced inside the box, a PoE home run lands on a Telecom Outlet with a CAT6 patch cord to the device (N1), and cords plug into jacks (RJ45, RJ11 modular, barrel). Where the loop-in and loop-out conductors must pass each other, the later one hops the earlier (`av-hop.ts`).
 
-**Heights.** Wall parts deeper than 4 in keep their bottom at or above 80 in and are dimensioned to the bottom (ADA 307.2); operable parts stay in 15–48 in (ADA 308); strobes carry a `codeBand` (NFPA 72 lens 80–96 in) that heights never leave, and an override outside it is reported as a conflict. `test/typical-gen-av.test.ts` checks all ten for zero collisions, zero crossings, legal heights, no raster, the parallel line and the review set.
+**Heights.** Dimensions go to the device centre (SEC-L01, M3's note); ADA 307.2 protrusion and 308 reach are checked by `heights.ts`, not drawn. Strobes carry a `codeBand` with the lens height, so the whole lens stays inside NFPA 72's 80–96 in; an override outside is a conflict. `test/typical-gen-av.test.ts` checks all ten for zero collisions and crossings, legal heights, a dashed box round every device and every splice, numbered notes, codes, Bogen's terminal words, and the review set.
 
-**End of line and power.** 70 V lines need no end-of-line part (the trunk ends "To Next Speaker"); the Nyquist CAN bus ends at the last call switch with its termination switch ON (written under the switch). Power: PoE class per device in the notes, 24 VDC for the siren through the paging relay, the MVP130BG's supplied 24 VDC supply and the TPU60B's cord at the head-end.
-
-**Review set.** `review/s*-plot.{svg,png}` beside `review/s*-reference.png`; SE-011 has no AV page, so each reference is the drawing the region was built from: Bogen's connectivity drawings (`BOGEN_DIR`) or Elyon's RCH AV set for Schneider (`RCH_AV_PDF`), listed with notes in `scripts/typical-gen/review-av-regions.mjs` and `review/manifest.json`.
+**Review set.** `review/v*-plot.{svg,png}` beside `review/v*-reference.png`; the references are Bogen's connectivity drawings (`BOGEN_DIR`), Elyon's RCH AV set (`RCH_AV_PDF`) and SE-011 pages 89 and 95, listed in `scripts/typical-gen/review-av-regions.mjs`. `REVIEW_ONLY=av` redoes the AV regions alone.
 
 ```
-SCHNEIDER_PDF=... BOGEN_DIR=.../bogen/connectivity-drawings RCH_AV_PDF=".../RCH - AV System Shop Drawings Rev0 - 2024-05-30 - 18 pages.pdf" \
+SCHNEIDER_DIR=.../references/schneider BOGEN_DIR=.../bogen/connectivity-drawings REVIEW_ONLY=av \
   node --experimental-strip-types scripts/typical-gen/review.mjs
 ```
 
+**In the library.** `typicals-builtin-av.ts` ships V1–V10 as kind `av`, section V. Valcom is not used (its terminals are not published).
 **Not done here.** The S typicals are generator presets; they are not yet in the built-in Typicals library (`typicals-builtin.ts` has no AV kind). Valcom is not used (its terminals are not published).
+
+## Scene lift (2026-10-01): Schneider's camera columns by construction
+
+The audits found the camera typicals drawn from a few stock scenes. Rock Center (cam-rc-*, and N1) and Columbia (cam-col-*) are now **Schneider's own columns, lifted from the PDF**, with only the device art crisp and the revision marks left off. Fix record: `audit/cameras-rc-col-fixes.md` (with 300 dpi check sheets in `audit/cameras-rc-col-fixes/`).
+
+### Pipeline (general: any job, any column)
+1. **Regions**: `scripts/typical-gen/scene-regions/<job>.json`, one entry per typical: `pdf` (job key), `page`, `rect` (the column, points as the page *displays*; rotated sheets are mapped through `page.rotation_matrix`), optional `own` (a wider rect for what belongs to it: a last column on a page owns the margin to its right; a word or path belongs to the column holding its middle), `clouds: true` (drop revision clouds: chains of 16+ arcs), `drop` (rects whose paths and words are left off, e.g. the delta and its digit), and `art`.
+2. **Lift**: `SCHNEIDER_DIR=<references/schneider> python3 scripts/typical-gen/lift-scene.py [region ...]` writes `src/document/typical-gen/scenes/<region>.ts`: every path (PyMuPDF `get_drawings`, stacked copies dropped, page paint order from MuPDF's bbox log), every word run (`rawdict`: text, face, size, origin, turn, PDF advance), and every **pattern hatch**: Schneider's CAD export fills slabs and walls with a tiling pattern whose cell is a 16 px raster (`scene_lift_hatch.py` turns each cell's ink into vector slashes or stipple squares and repeats it over the outline at his pitch and phase).
+3. **Art** (`art` entries): `{ "img": k, "part": "CAM", "rot": 90, "hug": "right" }` maps image k (the lift lists unmapped images) to a part. The box is the ink bounds of his raster; an opaque white mask stands where his picture was; the part's catalog art (Axis dimension-drawing line work, `symbols/camera-art.ts`) is turned by `rot` (clockwise from its stored pose: cameras hang from their base, recessed mounts stand flange down) and fitted to the box. `"use": "<art id>"` picks another drawing of the same product in Schneider's pose (Q2: Axis's side view with the weathershield). `"trace": true, "inner": false` traces his picture's silhouette when the maker publishes no vector drawing (TQ5001-E). A vector device of his (Columbia cameras, RC O1 sensor) gets `{ "part", "rect" }` instead: his line work is kept and tagged, and is only replaced when a library typical swaps that device.
+4. **Binds**: `node --experimental-strip-types scripts/typical-gen/scene-binds.mjs` finds, for every preset with `scene`, the runs that say its title, key lines, box labels, terminal names, cable label / home / tag words and notes, and writes `scene-regions/binds.json`; run the lift again to mark them. A value it cannot find is printed: make the preset say what Schneider wrote.
+5. **Preset**: give the TypicalSpec `scene: "<region>"` (cameraTypical's `scene` input). `generateTypical` then draws `scene-typical.ts`: the scene, art in the boxes, bound words from data (his lines while the data agrees, set again in his face and size when it does not), and keeps the semantic wiring model for the terminal editor and schedules. Import the new scene files in `scenes/index.ts`.
+6. **Check**: `SCHNEIDER_DIR=... node --experimental-strip-types scripts/typical-gen/scene-check.mjs <out> [region ...]` renders both at 300 dpi and writes `-side`, `-overlay`, `-diff` PNGs and a mismatch figure per region. Then regenerate the review set (`review.mjs`) and add the region to `test/typical-gen-scenes.test.ts`'s list.
+
+### EDC library
+`presets/camera-library.ts` builds every EDC typical with `swapDevices(<closest Schneider preset>, code, title, { CAM: "<catalog key>", MK1: ... })`: same scene, same construction, notes and wiring; the swapped parts' art fills Schneider's boxes (kept in proportion against the mounting face), their key words and terminals change, and `sceneSwap` names them so his vector device line work for those parts is left out.
+
+### Fonts
+Calibri → Carlito and Arial → Liberation Sans (approved, metric-identical). **550 Madison sets its details in Verdana** (for the 550 fixer): the lift writes face `verdana`; Plot draws it in **DejaVu Sans** (the free descendant of Bitstream Vera, Verdana's closest metric relative), and every lifted Verdana run carries the advance Schneider's Verdana set (`len`), applied as SVG `textLength` with `lengthAdjust="spacingAndGlyphs"`, a per-run width scale, so each string is exactly as wide as his. **This substitution needs Isaiah's approval.** The PDF print path sets Verdana runs in Liberation Sans for now.
+
+### Collisions
+A lifted drawing carries `lifted` (the count of scene prims, art included). `findCollisions` checks only what Plot sets afterwards (re-set words) against everything; the scene against itself is Schneider's sheet and may touch.
+
+### Left off, for Isaiah
+Columbia's revision clouds and delta 4 (job revision marks).

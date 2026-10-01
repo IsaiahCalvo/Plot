@@ -16,10 +16,10 @@ export const REGIONS = [
   { job: "a1", name: "a1-lock-rex", item: "6, 2", page: 81, rect: [225, 600, 300, 765], s: [238.72, 684], ours: { tag: "device:LK", at: "topLeft" } },
   { job: "a1", name: "a1-wiring", item: "all", page: 81, rect: [58, 270, 336, 770], s: [79.36, 360], ours: { tag: "junctionBox", at: "topLeft" } },
   // Camera Type N1, SEC-O01 (page 95)
-  { job: "n1", name: "n1-recessed", item: "8", page: 95, rect: [80, 45, 322, 155], s: [90, 74.73], ours: { tag: "slab", at: "topLeft", index: 0 } },
-  { job: "n1", name: "n1-surface", item: "8", page: 95, rect: [318, 45, 560, 125], s: [324, 75.05], ours: { tag: "slab", at: "topLeft", index: 1 } },
-  { job: "n1", name: "n1-key-note", item: "1, 9", page: 95, rect: [140, 165, 360, 235], s: [153, 177.24], ours: { tag: "keyList", at: "center" } },
-  { job: "n1", name: "n1-wiring", item: "7, 9", page: 95, rect: [200, 265, 460, 760], s: [220.5, 360], ours: { tag: "junctionBox", at: "topLeft" } },
+  { job: "n1", name: "n1-recessed", item: "8", page: 95, rect: [80, 45, 322, 155], s: [314.99, 34.51], ours: { tag: "title", at: "anchor" } },
+  { job: "n1", name: "n1-surface", item: "8", page: 95, rect: [318, 45, 560, 125], s: [314.99, 34.51], ours: { tag: "title", at: "anchor" } },
+  { job: "n1", name: "n1-key-note", item: "1, 9", page: 95, rect: [140, 165, 360, 235], s: [314.99, 34.51], ours: { tag: "title", at: "anchor" } },
+  { job: "n1", name: "n1-wiring", item: "7, 9", page: 95, rect: [200, 265, 460, 760], s: [314.99, 34.51], ours: { tag: "title", at: "anchor" } },
 ];
 
 /** The anchor point of the `index`-th primitive with `tag`, paper inches. */

@@ -64,8 +64,11 @@ export function adaProblem(part: PartSpec, aff: number): string | null {
     return `${part.label} at ${fmt(aff)} AFF is outside the ${ADA.reachMinIn}"–${ADA.reachMaxIn}" reach range`;
   }
   const band = part.codeBand;
-  if (band && (aff < band.minIn - 1e-9 || aff > band.maxIn + 1e-9)) {
-    return `${part.label} at ${fmt(aff)} AFF is outside ${band.rule} (${band.minIn}"–${band.maxIn}")`;
+  // A span (NFPA 72: the whole strobe lens) must sit inside the band, not just its centre.
+  const half = (band?.spanIn ?? 0) / 2;
+  if (band && (aff - half < band.minIn - 1e-9 || aff + half > band.maxIn + 1e-9)) {
+    const what = half ? `${part.label} (${fmt(aff - half)} to ${fmt(aff + half)} AFF)` : `${part.label} at ${fmt(aff)} AFF`;
+    return `${what} is outside ${band.rule} (${band.minIn}"–${band.maxIn}")`;
   }
   const onWall = part.slot === "wallLatch" || part.slot === "wallHinge" || part.slot === "wall";
   const lo = aff - part.size.h / 2;

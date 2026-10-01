@@ -1,30 +1,36 @@
-import type { CableSpec, Conductor, PartSpec, Terminal, TermRef } from "../types.ts";
+import type { CableSpec, Conductor, PartSpec, Terminal } from "../types.ts";
 
 /**
- * Parts and cables shared by the AV / paging typicals (Plot's S family).
- * Products, sizes, taps and terminals come from the component primer
- * (docs/reference/typicals/component-primer.md, "AV and paging") and
- * docs/reference/products/bogen.md and algo.md.
+ * Parts and cables shared by the AV / paging typicals (Plot's V family).
+ * Products, sizes, taps and terminals come from docs/reference/products/bogen.md
+ * and algo.md, Bogen's connectivity drawings, and Bogen's NQ-S1810CT-T1 guide
+ * for the T725 leads.
  */
 
 /** Cable label legend, SE-011 style. */
 export const AV_LEGEND = ["Cable Label:", "xx-Floor Number", "yy-Device Number"];
 
-/** Bogen T725 transformer taps (S86T725PG8WBR, WBS8T725BR): COM plus six watt taps, the same at 25 V and 70 V. */
-export const T725_TAPS: Terminal[] = [
+/**
+ * The screw terminal strip of Bogen's BR assemblies (S86T725PG8WBR,
+ * WBS8T725BR). Bogen's A&E specification: "Terminals shall be labeled for 4,
+ * 2, 1, 1/2, 1/4, and 1/8 watt connection", plus the common. The wiring shows
+ * only the two screws in use (the tap and COM), named as Bogen labels them.
+ */
+export const BR_TAPS: Terminal[] = [
+  { name: "4W" },
+  { name: "2W" },
+  { name: "1W" },
+  { name: "1/2W" },
+  { name: "1/4W" },
+  { name: "1/8W" },
   { name: "COM" },
-  { name: "1/8 W" },
-  { name: "1/4 W" },
-  { name: "1/2 W" },
-  { name: "1 W" },
-  { name: "2 W" },
-  { name: "4 W" },
 ];
 
-const tapName = (w: number) => ({ 0.125: "1/8 W", 0.25: "1/4 W", 0.5: "1/2 W", 1: "1 W", 2: "2 W", 4: "4 W" })[w] ?? `${w} W`;
+/** "1W" -> "Tap: 1 W @ 70 V". */
+export const tapText = (tap: string) => `Tap: ${tap.replace("W", " W")} @ 70 V`;
 
-/** Bogen S86T725PG8WBR: 8 in cone on a 13 in grille, T725 transformer, rear screw terminal strip. */
-export function ceilingSpeaker(id: string, tapWatts: number, remote = false): PartSpec {
+/** Bogen S86T725PG8WBR: 8 in cone on a 13 in grille, T725 transformer, rear screw terminal strip, in its back can. */
+export function ceilingSpeaker(id: string, tap: string, remote = false): PartSpec {
   return {
     id,
     kind: "speaker",
@@ -36,14 +42,15 @@ export function ceilingSpeaker(id: string, tapWatts: number, remote = false): Pa
     slot: "ceiling",
     face: "both",
     ...(remote ? { keyed: false, role: "remote" as const } : {}),
-    terminals: T725_TAPS,
-    showAllTerminals: true,
-    tapWatts,
+    terminals: BR_TAPS,
+    tapTerminal: tap,
+    tapText: tapText(tap),
+    within: "CAN",
   };
 }
 
-/** Where a speaker's line lands: the tap for the hot, COM for the common. */
-export const tapLands = (p: PartSpec): (string | null)[] => [tapName(p.tapWatts ?? 1), "COM"];
+/** Where a speaker's line lands: Red on the tap, Black on COM (the tap screw left of COM, so the line in fans without crossing). */
+export const tapLands = (p: PartSpec): (string | null)[] => [p.tapTerminal ?? null, "COM"];
 
 export const BACK_CAN: PartSpec = {
   id: "CAN",
@@ -64,7 +71,7 @@ export const TILE_BRIDGE: PartSpec = {
   kind: "mountKit",
   art: "tileBridge",
   label: "Tile Bridge",
-  keyText: "Bogen, Tile Bridge, TB8 (lay-in tile)",
+  keyText: "Bogen, Tile Bridge, TB8",
   productId: "Bogen TB8",
   size: { w: 22.75, h: 0.75, d: 14.5 },
   mount: { heightIn: -1, ref: "ceiling" },
@@ -78,17 +85,32 @@ export const SUPPORT_RAILS: PartSpec = {
   kind: "mountKit",
   art: "rails",
   label: "Support Rails",
-  keyText: "Speaker support rails across the framing (hard lid)",
-  productId: "Support rails (placeholder)",
+  productId: "Support rails (by others)",
   byOthers: true,
   size: { w: 32, h: 0.75, d: 2 },
-  mount: { heightIn: -3, ref: "ceiling" },
+  mount: { heightIn: -4, ref: "ceiling" },
   slot: "ceiling",
   face: "both",
   terminals: [],
 };
 
-/** An electrical box behind a wall device, centered on it. */
+/** The back can's support wires from its attachment tabs to the structure, independent of the ceiling. */
+export const SUPPORT_WIRES: PartSpec = {
+  id: "WIRE",
+  kind: "mountKit",
+  art: "supportWire",
+  label: "Support Wires",
+  keyText: "Support Wires to Structure",
+  productId: "Support wires (by others)",
+  byOthers: true,
+  size: { w: 0.1, h: 24, d: 0.1 },
+  mount: { heightIn: -12, ref: "ceiling" },
+  slot: "ceiling",
+  face: "both",
+  terminals: [],
+};
+
+/** An electrical box behind a wall device, centred on it; named on a leader in the views, not keyed. In the wiring it is the device's dashed Junction Box. */
 export function backBox(id: string, label: string, centerIn: number, size = { w: 4, h: 4, d: 2.125 }, art: "backBox" | "weatherBox" = "backBox"): PartSpec {
   return {
     id,
@@ -97,6 +119,7 @@ export function backBox(id: string, label: string, centerIn: number, size = { w:
     label,
     productId: label,
     byOthers: true,
+    keyed: false,
     size,
     mount: { heightIn: centerIn, ref: "floor" },
     slot: "wall",
@@ -105,19 +128,17 @@ export function backBox(id: string, label: string, centerIn: number, size = { w:
   };
 }
 
-/** 16 AWG 2 conductor speaker cable, plenum: the 25 V / 70 V line. Red = line (hot), Black = COM. */
-export function speakerLine(id: string, home: string | undefined, label: string | undefined, hot: TermRef[], com: TermRef[]): CableSpec {
-  const conductors: Conductor[] = [
-    { color: "Red", to: hot },
-    { color: "Black", to: com },
-  ];
-  return { id, code: "P1", ...(label ? { label } : {}), ...(home ? { home } : {}), conductors };
+/** 16 AWG 2 conductor speaker cable: the 25 V / 70 V line. Red = the tap, Black = COM. */
+export function speakerLine(id: string, home: string | undefined, label: string | undefined, conductors: Conductor[] = [{ color: "Red", to: [] }, { color: "Black", to: [] }]): CableSpec {
+  return { id, code: "U1", ...(label ? { label } : {}), ...(home ? { home } : {}), conductors };
 }
 
-/** CAT6 to a PoE port, plugged into the device's RJ45 jack. */
+/** CAT6 to a PoE port: lands on a telecom outlet, then a patch cord to the device's jack. */
 export function cat6(id: string, home: string, label: string, plugTo: string): CableSpec {
   return { id, code: "A1", label, home, plugTo, conductors: [] };
 }
+
+export const RJ45: Terminal = { name: "ETHERNET", text: "RJ45", jack: "rj45" };
 
 export const AMP_HOME = "To Amplifier, 70 V Zone Output";
 export const NEXT = "To Next Speaker";

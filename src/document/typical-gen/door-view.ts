@@ -101,6 +101,10 @@ export function partX(v: DoorView, p: PartSpec): number {
   const outside = (edge: number, sign: number) => edge + sign * (v.ctx.frameIn + WALL_OFFSET_IN);
   const turnstile = openingOf(v) === "turnstile";
   const mid = (v.openL + v.openR) / 2;
+  // Where the Schneider page puts it, measured from the opening's centre toward the latch.
+  const fixed = p.elevation?.fromCenterIn;
+  if (fixed !== undefined) return mid + (v.hingeLeft ? 1 : -1) * fixed;
+  if (p.elevation?.fromLatchIn !== undefined) return latch - latchSign * p.elevation.fromLatchIn;
   switch (p.slot) {
     case "wallLatch":
       // A turnstile's readers sit on the pedestal top, the middle of the cabinet.

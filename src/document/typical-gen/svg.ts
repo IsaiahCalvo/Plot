@@ -33,8 +33,9 @@ export function primToSvg(p: Prim): string {
       return `<ellipse cx="${r4(p.cx)}" cy="${r4(p.cy)}" rx="${r4(p.rx)}" ry="${r4(p.ry)}" stroke-width="${IN(p.sw)}" fill="none"/>`;
     case "path": {
       const d = p.segs.map((sg) => sg[0] + (sg.length > 1 ? sg.slice(1).map((n) => r4(n as number)).join(" ") : "")).join("");
-      const stroke = p.w > 0 ? ` stroke-width="${IN(p.w)}"` : ` stroke="none"`;
-      return `<path d="${d}"${stroke} fill="${p.fill ?? "none"}"${dash(p.dash)}/>`;
+      const stroke = p.w > 0 ? ` stroke-width="${IN(p.w)}"${p.stroke ? ` stroke="${p.stroke}"` : ""}` : ` stroke="none"`;
+      const rule = p.evenOdd ? ` fill-rule="evenodd"` : "";
+      return `<path d="${d}"${stroke} fill="${p.fill ?? "none"}"${rule}${dash(p.dash)}/>`;
     }
     case "text": {
       const rot = p.rot ? ` transform="rotate(${p.rot} ${r4(p.x)} ${r4(p.y)})"` : "";
@@ -42,7 +43,9 @@ export function primToSvg(p: Prim): string {
       const it = p.italic ? ` font-style="italic"` : "";
       const face = FAMILY[p.font ?? getBodyFace()];
       const paint = p.halo ? ` stroke="#fff" stroke-width="${IN(1.2)}" paint-order="stroke"` : ` stroke="none"`;
-      return `<text x="${r4(p.x)}" y="${r4(p.y)}" font-family="${face}" font-size="${IN(p.size)}" text-anchor="${p.anchor ?? "start"}"${paint}${w}${it}${rot}>${esc(p.s)}</text>`;
+      // Verdana's free stand-in (DejaVu Sans) is fitted to the width Schneider's Verdana set.
+      const fit = p.len && (p.font ?? getBodyFace()) === "verdana" ? ` textLength="${r4(p.len)}" lengthAdjust="spacingAndGlyphs"` : "";
+      return `<text x="${r4(p.x)}" y="${r4(p.y)}" font-family="${face}" font-size="${IN(p.size)}" text-anchor="${p.anchor ?? "start"}"${paint}${w}${it}${rot}${fit}>${esc(p.s)}</text>`;
     }
   }
 }
@@ -51,6 +54,7 @@ export function primToSvg(p: Prim): string {
 export const FAMILY: Record<Face, string> = {
   calibri: "Calibri, Carlito, sans-serif",
   arial: "Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif",
+  verdana: "&apos;DejaVu Sans&apos;, &apos;Bitstream Vera Sans&apos;, Verdana, sans-serif",
 };
 
 /** A standalone SVG, `pxPerIn` wide per paper inch (96 = true size on screen). */

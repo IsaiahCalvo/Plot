@@ -53,3 +53,4 @@ A Plot typical is one-to-one with Schneider's. The only allowed differences: the
 - Revision clouds and deltas from a Schneider job are not carried into library typicals.
 - Every push button that releases a door breaks lock power on one pole; a DPDT button also sends REX on the other (applies to D5 and every other door with a button).
 - AV typicals use the family letter V, and cable codes that appear in no Schneider legend.
+- G1 strike gets a home run (Isaiah, 2026-10-01). Schneider's G1 sheet (SE-011 SEC-L07) omits it: the strike's Red/Black leads loop to an open peak and nothing powers it. Approved difference: Plot draws A1's lock cable (SEC-L01) in the free column over the strike, L4, LU-D-xx-yy, "To Lock Power Supply", with L4 tags at the junction box top and the breakout and Red/Black to the strike's two terminals. The elevation is unchanged; the strike was already on the junction box conduit.

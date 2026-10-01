@@ -206,6 +206,7 @@ import {
 import { IssueError, validateIssueSet, type PrintScope } from "./print.ts";
 import { defaultCableTypes, parseCableTypes, type CableType } from "./cable-types.ts";
 import type { Typical } from "./typicals.ts";
+import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import {
   applyTypicalAction,
@@ -454,6 +455,8 @@ export type PlotAction =
   | { readonly type: "eraseAt"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
   | { readonly type: "deleteSelection"; readonly mode?: DeviceDeleteMode }
   | { readonly type: "resizeDevice"; readonly deviceId: string; readonly widthIn: number; readonly heightIn: number }
+  /** A camera's view cone: heading, zoom, purpose (view-cone.ts). A null clears that setting. */
+  | { readonly type: "setDeviceView"; readonly deviceId: string; readonly view: DeviceViewPatch }
   | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number }
   | { readonly type: "resizeBlockOnSheet"; readonly sheetId: string; readonly blockId: string; readonly widthIn: number; readonly heightIn: number }
   | { readonly type: "resizeSheetByRatio"; readonly sheetId: string; readonly ratio: number }
@@ -1870,6 +1873,15 @@ function applyActionCore(input: {
         moveDevicesOn({ devices: document.devices, sheet, deviceIds: action.deviceIds, dxIn: action.dxIn, dyIn: action.dyIn }),
       );
       return withDevices(document, devices, input.now);
+    }
+    case "setDeviceView": {
+      const at = document.devices.findIndex((device) => device.id === action.deviceId);
+      if (at < 0) throw new Error("That Device is gone");
+      const device = document.devices[at]!;
+      const view = patchDeviceView(device.view, action.view);
+      const { view: _old, ...rest } = device;
+      const next: Device = view ? { ...rest, view } : rest;
+      return withDevices(document, document.devices.map((item, i) => (i === at ? next : item)), input.now);
     }
     case "resizeDevice":
       return resizeDeviceActionOn({

@@ -12,7 +12,7 @@ export { wiringDiagram, type Segment, type WiringOut } from "./wiring.ts";
 export { findCrossings, segmentEntersBox, segmentsCross } from "./check.ts";
 export { findCollisions, textBox, type Collision } from "./collisions.ts";
 export { drawingToSvg } from "./svg.ts";
-export { CARD_READER, CARD_READER_OSDP, CARD_READER_WIEGAND, DOOR_A1, L1_WIEGAND, withDoorSize, withWiegandReader } from "./presets/door-a1.ts";
+export { CARD_READER, CARD_READER_OSDP, CARD_READER_SE011, CARD_READER_WIEGAND, DOOR_A1, DOOR_A1_OSDP, L1_WIEGAND, withDoorSize, withWiegandReader } from "./presets/door-a1.ts";
 export { DOOR_STRIKE } from "./presets/door-strike.ts";
 export { CAMERA_N1 } from "./presets/camera-n1.ts";
 export { ELECTRIC_STRIKE, MORTISE_LOCK_REX, exitDevice, maglock, powerTransfer, type ExitDeviceOptions, type MaglockOptions } from "./presets/hardware-locks.ts";
@@ -33,16 +33,4 @@ export { GALAXY_CAMERAS } from "./presets/camera-galaxy.ts";
 export { EDC_CAMERAS } from "./presets/camera-library.ts";
 export { avViews, viewParts } from "./av-view.ts";
 export { avWiringDiagram } from "./av-wiring.ts";
-export {
-  AV_TYPICALS,
-  ATTENUATOR_S9,
-  CALL_SWITCH_S8,
-  HEAD_END_S10,
-  HORN_S3,
-  IP_SPEAKER_S7,
-  SIREN_S4,
-  SPEAKER_S1,
-  SPEAKER_S2,
-  SPEAKER_STROBE_S6,
-  STROBE_S5,
-} from "./presets/av-index.ts";
+export { AV_TYPICALS, V1, V2, V3, V4, V5, V6, V7, V8, V9, V10 } from "./presets/av-index.ts";
