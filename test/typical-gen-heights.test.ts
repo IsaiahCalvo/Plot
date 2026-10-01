@@ -34,7 +34,8 @@ describe("typical heights", () => {
   it("keeps Schneider's A1 as drawn: reader at 42 in, nothing moved", () => {
     const r = resolveHeights(DOOR_A1);
     expect(r.aff.CR).toBe(42);
-    expect(r.aff.DC).toBe(97);
+    // SE-011 page 81 centres the contact 0.3 in under the head (y 90.22 against 90.0).
+    expect(r.aff.DC).toBeCloseTo(95.7, 6);
     expect(r.moves).toEqual([]);
     expect(r.conflicts).toEqual([]);
   });

@@ -1,4 +1,4 @@
-import { WEIGHT, pt, type Prim } from "./geometry.ts";
+import { WEIGHT, pt, type PathSeg, type Prim } from "./geometry.ts";
 import { placeSymbol } from "./symbols/index.ts";
 import { edges, openingOf, px, py, type DoorView } from "./door-view.ts";
 
@@ -67,7 +67,7 @@ export function crashBar(v: DoorView, leaf: "active" | "inactive", affIn: number
 
 /**
  * A glass leaf as SE-011 SEC-L07 G1 draws it: no inner leaf outline, a top
- * rail 4.8 in under the head and a bottom rail 6.4 in off the floor, and
+ * rail 6 in under the head (y 94.5 on page 87) and a bottom rail 6.4 in off the floor, and
  * Schneider's three hatch strokes at the upper left and the lower right
  * (measured in points on the 72 pt door, here in real inches: x 4/3 of a point).
  */
@@ -76,7 +76,7 @@ function lite(x0: number, x1: number, top: number, line: Pen): Prim[] {
   const tl = (a: number, b: number, c: number, d: number) => line(x0 + a * k, top - b * k, x0 + c * k, top - d * k);
   const br = (a: number, b: number, c: number, d: number) => line(x1 + a * k, b * k, x1 + c * k, d * k);
   return [
-    line(x0, top - 4.8, x1, top - 4.8),
+    line(x0, top - 6, x1, top - 6),
     line(x0, 6.4, x1, 6.4),
     tl(5.07, 7.31, 1.69, 10.12), tl(7.21, 10.12, 3.83, 12.94), tl(7.32, 7.87, 1.69, 12.32),
     br(-5.62, 11.81, -9, 9), br(-3.48, 9, -6.86, 6.19), br(-3.37, 11.25, -9, 6.81),
@@ -118,7 +118,7 @@ function mesh(v: DoorView, line: Pen): Prim[] {
  * 72 pt door, real inches here): plate (B4: a 3.38 x 6.75 pt trim plate
  * 1.68 pt in from the latch edge, cylinder near its top), pull (G1 entry: a
  * 1.12 pt bar 3.38 to 4.5 pt off the latch edge, 18 to 94.5 in), bar (G1 exit:
- * an L, down the hinge stile then across to the latch at the lock height).
+ * a closed L, down the hinge stile then across to the latch at the lock height).
  */
 export function drawTrim(v: DoorView, kind: string, lockIn: number): Prim[] {
   if (kind === "none" || kind === "lever") return [];
@@ -139,23 +139,27 @@ export function drawTrim(v: DoorView, kind: string, lockIn: number): Prim[] {
     const b = px(v, latch - latchSign * 4.5 * k);
     return [{ t: "rect", x: Math.min(a, b), y: py(v, 94.5), w: Math.abs(b - a), h: py(v, 18) - py(v, 94.5), sw: WEIGHT.thin, fill: "#fff", tag: "trim" }];
   }
-  // bar: two lines 1.12 pt apart, 3.23 pt in from the hinge edge, bending at the lock height to run to 3.5 pt short of the latch edge.
+  // bar (SE-011 G1 exit, page 87): one closed outline 1.12 pt wide, 3.23 pt in from the hinge edge, from 1.97 pt under
+  // the head down to the lock height, bending (3.75 and 2.41 pt radii) to run to 3.24 pt short of the latch edge, where
+  // a cap closes it. White inside, so the glass rail breaks around it as on the page.
   const d = latchSign; // from the hinge edge into the leaf
   const xo = px(v, hinge) + d * pt(3.23);
   const xi = xo + d * pt(1.12);
-  const yTop = py(v, v.ctx.heightIn - 3.6 * k);
+  const yTop = py(v, v.ctx.heightIn) + pt(1.97);
   const yo = py(v, lockIn) + pt(1.12);
   const yi = py(v, lockIn);
-  const end = px(v, latch) - d * pt(3.5);
-  const bend = (x: number, y: number, r: number): [number, number][] =>
-    [0, 1, 2, 3, 4].map((i) => {
-      const t = (i / 4) * (Math.PI / 2);
-      return [x + d * r - d * r * Math.cos(t), y - r + r * Math.sin(t)];
-    });
-  return [
-    { t: "poly", pts: [[xo, yTop], ...bend(xo, yo, pt(3.62)), [end, yo]], w: WEIGHT.thin, tag: "trim" },
-    { t: "poly", pts: [[xi, yTop], ...bend(xi, yi, pt(2.5)), [end, yi]], w: WEIGHT.thin, tag: "trim" },
+  const end = px(v, latch) - d * pt(3.24);
+  const ro = pt(3.75);
+  const ri = pt(2.41);
+  const c = 0.5523;
+  const segs: PathSeg[] = [
+    ["M", xi, yTop], ["L", xo, yTop], ["L", xo, yo - ro],
+    ["C", xo, yo - ro + c * ro, xo + d * (ro - c * ro), yo, xo + d * ro, yo],
+    ["L", end, yo], ["L", end, yi], ["L", xi + d * ri, yi],
+    ["C", xi + d * (ri - c * ri), yi, xi, yi - ri + c * ri, xi, yi - ri],
+    ["Z"],
   ];
+  return [{ t: "path", segs, w: WEIGHT.thin, fill: "#fff", tag: "trim" }];
 }
 
 /** Two pedestal cabinets either side of the lane, glass barrier wings into it. */

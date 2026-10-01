@@ -216,6 +216,9 @@ export interface PartSpec {
 export interface PartElevation {
   /** Real inches from the opening's centre toward the latch side (+) or the hinge side (-). */
   fromCenterIn?: number;
+  /** Real inches in from the latch-side edge of the opening (SE-011 A1's door contact: 9), for a part that keeps its
+   * place by the latch whatever the door's width. */
+  fromLatchIn?: number;
   /** Conduit from the junction box: true forces one (an integrated door contact), false draws none. */
   conduit?: boolean;
   /** The conduit's run out of the junction box, points under the box top (SE-011 B4's run to 5: 2.25). */
@@ -232,9 +235,10 @@ export interface PartElevation {
   /**
    * Its height dimension as Schneider drafts it: the line `dx` points outboard of the bubble's centre (default 15.75;
    * SE-011 G1: 16.88; B4's button: 13.5), and the floor extension from `floor[0]` to `floor[1]` points right of the
-   * line (default 5 outboard to 13.25 inboard; G1: -5 to 13.25; B4's button: -5.37 to 5).
+   * line (default 5 outboard to 13.25 inboard; G1: -5 to 13.25; B4's button: -5.37 to 5). `gap`: points of white
+   * between the bubble's edge and the extension line (default 2.5; SE-011 G1 runs it from the bubble, 0.25).
    */
-  dim?: { dx?: number; floor?: [number, number] };
+  dim?: { dx?: number; floor?: [number, number]; gap?: number };
   /** A conduit from this bubble's edge to another part's bubble on the same view, midway up the frame head (Galaxy B3: the pair's two door contacts). */
   linkTo?: string;
 }
@@ -493,7 +497,7 @@ export interface DoorContext {
    */
   callout?: {
     one?: { below?: number; dx?: number; side?: "left" | "right" };
-    /** many.stub / many.text: the stub's length and the words' start right of where the leaders meet (default 4.5 and 6.52; Galaxy B3: 6.75 and 8.82). */
+    /** many.stub / many.text: the stub's length and the words' start right of where the leaders meet (default 4.5 and 6.52; Galaxy B3: 7.88 and 8.82). */
     many?: { below?: number; above?: number; dx?: number; stub?: number; text?: number };
     /**
      * The leader rises `rise` to a knee `knee`

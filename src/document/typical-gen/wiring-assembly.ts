@@ -27,7 +27,7 @@ function zig(x0: number, y0: number, x1: number, y1: number): Prim {
   const pts: [number, number][] = [[x0, y0]];
   for (let k = 0; k < 6; k++) {
     const s = (k + 0.5) * step;
-    const side = k % 2 ? -1 : 1;
+    const side = k % 2 ? 1 : -1;
     pts.push([x0 + ux * s - uy * side * pt(1.58), y0 + uy * s + ux * side * pt(1.58)]);
   }
   pts.push([x1, y1]);

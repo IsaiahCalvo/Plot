@@ -108,7 +108,16 @@ function drawViewParts(spec: TypicalSpec, v: DoorView, aff: Record<string, numbe
     const sy = py(v, aff[src.id]!) + BUBBLE_R;
     const x = px(v, partX(v, p));
     const y = py(v, aff[p.id]!);
-    out.push({ t: "poly", pts: [[sx, sy], [sx, y], [x + (sx > x ? BUBBLE_R : -BUBBLE_R), y]], w: WEIGHT.box, tag: "conduit" });
+    // Galaxy D2 bends it in a quarter arc of the bubble's radius (3.37 pt), not a square corner.
+    const s = sx > x ? -1 : 1;
+    const r = BUBBLE_R;
+    const k = r * 0.5523;
+    out.push({
+      t: "path",
+      segs: [["M", sx, sy], ["L", sx, y - r], ["C", sx, y - r + k, sx + s * (r - k), y, sx + s * r, y], ["L", x - s * BUBBLE_R, y]],
+      w: WEIGHT.box,
+      tag: "conduit",
+    });
     if (p.elevation?.callout) {
       // Galaxy D2: the tap sits 1.9 pt above the turn into the contact.
       const ty = y - pt(1.9);

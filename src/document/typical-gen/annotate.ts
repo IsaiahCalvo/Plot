@@ -19,7 +19,7 @@ export function arrowHead(x0: number, y0: number, x1: number, y1: number): Prim[
  * dimension line, the line 15.75 pt outboard of the part, arrowheads at both
  * ends, the height written across the line on a white knockout.
  */
-export function heightDimension(v: DoorView, x: number, y: number, aff: number, dim?: { dx?: number; floor?: [number, number] }): Prim[] {
+export function heightDimension(v: DoorView, x: number, y: number, aff: number, dim?: { dx?: number; floor?: [number, number]; gap?: number }): Prim[] {
   const mid = px(v, v.totalIn / 2);
   const side = x < mid ? -1 : 1;
   const dx = x + side * pt(dim?.dx ?? 15.75);
@@ -30,7 +30,7 @@ export function heightDimension(v: DoorView, x: number, y: number, aff: number, 
   const gapTop = base - pt(5);
   const gapBottom = base + pt(1.5);
   const out: Prim[] = [
-    { t: "line", x1: ext, y1: y, x2: x + side * (BUBBLE_R + pt(2.5)), y2: y, w: WEIGHT.thin },
+    { t: "line", x1: ext, y1: y, x2: x + side * (BUBBLE_R + pt(dim?.gap ?? 2.5)), y2: y, w: WEIGHT.thin },
     { t: "line", x1: f0, y1: v.floorY, x2: f1, y2: v.floorY, w: WEIGHT.thin },
     { t: "line", x1: dx, y1: y + pt(4.65), x2: dx, y2: Math.max(y + pt(4.65), gapTop), w: WEIGHT.thin },
     { t: "line", x1: dx, y1: Math.min(v.floorY - pt(4.65), gapBottom), x2: dx, y2: v.floorY - pt(4.65), w: WEIGHT.thin },
