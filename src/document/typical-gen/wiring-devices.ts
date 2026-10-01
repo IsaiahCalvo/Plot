@@ -31,6 +31,8 @@ export function drawDevice(slot: DeviceSlot, top: number): Prim[] {
   } else {
     for (const t of slot.terminals) {
       const x = slot.pins.get(t.name)!;
+      // Bare leads land straight on the picture inside the box: no terminal circle.
+      if (t.lead && part.bareLeads) continue;
       if (t.lead) {
         const cy = top + SE.pitch;
         const [, wy] = anchorAt("openTerminal", "wire", x, cy);
@@ -59,6 +61,13 @@ export function drawDevice(slot: DeviceSlot, top: number): Prim[] {
     }
   }
   if (part.terminalBlocks) out.push(...blockStrips(slot, top));
+  if (part.pinRow) out.push(...pinRowWords(slot, top, h));
+  // Galaxy D2's operator: its words centred in the box, 18.7 pt down, 7.2 pt apart.
+  (part.boxCaption ?? []).forEach((s, i) =>
+    out.push({ t: "text", x: box.x + box.w / 2, y: top + pt(18.7) + i * SE.nameLine, s, size: TEXT.name, anchor: "middle", tag: "caption" }),
+  );
+  if (part.dipSwitch) out.push(...dipSwitch(box.x, top + h, part.dipSwitch));
+  for (const inner of part.internals ?? []) if (inner.kind === "pushButtonZ") out.push(...pushButtonZ(slot, inner.terminals, top));
   const compact = !!part.internals?.some((i) => i.kind === "coil");
   for (const inner of part.internals ?? []) out.push(...drawInternal(slot, inner.kind, inner.terminals, inner.caption, top, compact));
   if (part.boxNote) {
@@ -68,17 +77,18 @@ export function drawDevice(slot: DeviceSlot, top: number): Prim[] {
   // A name may run 1.5 pt past each side of its box before it wraps: "Card Reader"
   // stays on one line under the narrow four-terminal reader, while "Door / Contact"
   // still wraps under its 27 pt box exactly as SE-011 does.
-  const words = part.nameLines ? [...part.nameLines] : wrap(part.label, TEXT.name, box.w + 2 * NAME_OVERHANG + 1e-6);
+  const font = part.nameFont;
+  const words = part.nameLines ? [...part.nameLines] : wrap(part.label, TEXT.name, box.w + 2 * NAME_OVERHANG + 1e-6, { font });
   if (part.byOthers) words.push("(by others)");
   words.forEach((s, i) =>
-    out.push({ t: "text", x: box.x + box.w / 2, y: top + h + SE.nameGap + i * SE.nameLine, s, size: TEXT.name, anchor: "middle", tag: "deviceName" }),
+    out.push({ t: "text", x: box.x + box.w / 2, y: top + h + SE.nameGap + i * SE.nameLine, s, size: TEXT.name, anchor: "middle", tag: "deviceName", ...(font ? { font } : {}) }),
   );
   return out;
 }
 
 function drawInternal(slot: DeviceSlot, kind: string, terms: string[], caption: string | undefined, top: number, compact: boolean): Prim[] {
   const xs = terms.map((t) => slot.pins.get(t));
-  if (kind === "jack" || !xs.length || xs.some((x) => x === undefined)) return [];
+  if (kind === "jack" || kind === "pushButtonZ" || !xs.length || xs.some((x) => x === undefined)) return [];
   const pins = xs as number[];
   const legTop = top + SE.pitch + (SE.pitch * 2) / 6; // bottom of the terminal circle (r 2.25 pt)
   const out: Prim[] = [];
@@ -133,4 +143,70 @@ function captionLines(caption: string, cx: number, span: number, top: number): P
   const lines = wrap(caption, TEXT.name, Math.max(span + SE.pitch, textWidth("Lock", TEXT.name)));
   const y0 = top + (lines.length > 1 ? SE.captionTwo : SE.captionOne);
   return lines.map((s, i) => ({ t: "text", x: cx, y: y0 + i * SE.nameLine, s, size: TEXT.name, anchor: "middle", tag: "caption" }) as Prim);
+}
+
+/**
+ * SE-011 B4's form Z push button (page 83, measured in points from the box
+ * top): the NO pair's leads turn in at 36 and 18 pt onto two plates, the NC
+ * pair's at 18 and 36 pt onto two slashed plates, one plunger between them,
+ * "NO" and "NC" in Calibri 6 pt. Terminals: NO lead, NO lead, NC lead, NC lead.
+ */
+function pushButtonZ(slot: DeviceSlot, terms: string[], top: number): Prim[] {
+  const [a, b, c, d] = terms.map((t) => slot.pins.get(t));
+  if (a === undefined || b === undefined || c === undefined || d === undefined) return [];
+  const y = (v: number) => top + pt(v);
+  const line = (x1: number, y1: number, x2: number, y2: number): Prim => ({ t: "line", x1, y1, x2, y2, w: WEIGHT.thin, tag: "pushButton" });
+  const pNO = b + pt(6.75);
+  const pNC = c - pt(6.75);
+  const act = (pNO + pNC) / 2;
+  const out: Prim[] = [
+    line(a, top, a, y(36)), line(a, y(36), pNO, y(36)), line(pNO, y(32.62), pNO, y(39.38)),
+    line(b, top, b, y(18)), line(b, y(18), pNO, y(18)), line(pNO, y(14.62), pNO, y(21.38)),
+    line(c, top, c, y(18)), line(c, y(18), pNC, y(18)), line(pNC, y(14.62), pNC, y(21.38)),
+    line(d, top, d, y(36)), line(d, y(36), pNC, y(36)), line(pNC, y(32.62), pNC, y(39.38)),
+    line(act, y(21.38), act + pt(6.75), y(14.62)), line(act, y(21.38), act, y(32.62)), line(act, y(32.62), act + pt(6.75), y(39.38)),
+  ];
+  // The words sit where SE-011 puts them in its four-lead box; a grown box keeps the picture only.
+  if (slot.part.terminals.length !== 4) return out;
+  const box = slot.box.x;
+  out.push({ t: "text", x: box + pt(9.6), y: y(28.9), s: "NO", size: TEXT.name, font: "calibri", tag: "caption" });
+  out.push({ t: "text", x: box + pt(32.5), y: y(28.9), s: "NC", size: TEXT.name, font: "calibri", tag: "caption" });
+  return out;
+}
+
+/**
+ * Galaxy's 8-pin reader block (SEC-L03, SEC-L05): each lead's word under its
+ * circle, ending 10.5 pt under the box top, and its pin number in a strip
+ * along the box bottom (a line 38.25 pt down; numbers end 1.9 pt above the bottom).
+ */
+function pinRowWords(slot: DeviceSlot, top: number, h: number): Prim[] {
+  const { box } = slot;
+  const out: Prim[] = [{ t: "line", x1: box.x, y1: top + pt(38.25), x2: box.x + box.w, y2: top + pt(38.25), w: WEIGHT.thin, tag: "pinRow" }];
+  for (const t of slot.terminals) {
+    if (!t.lead) continue; // a screw terminal added later is named the usual way
+    const x = slot.pins.get(t.name)! + SE.termTextDx;
+    out.push({ t: "text", x, y: top + pt(10.5), s: t.text ?? t.name, size: TEXT.body, rot: -90, anchor: "end", font: "calibri", tag: "terminalName" });
+    if (t.pin) out.push({ t: "text", x, y: top + h - pt(1.9), s: t.pin, size: TEXT.body, rot: -90, anchor: "start", font: "calibri", tag: "pinNumber" });
+  }
+  return out;
+}
+
+/**
+ * The DS160's 10-way DIP switch as SE-011 draws it under the motion detector
+ * (page 83): a 0.5 pt frame 18 pt under the box, ten 5.62 x 11.25 pt cells
+ * 6.75 pt apart, each with its slider filled at the top (ON) or the bottom
+ * (OFF), the number in the cell, ON / OFF on the right.
+ */
+function dipSwitch(x: number, bottom: number, on: number[]): Prim[] {
+  const out: Prim[] = [{ t: "rect", x: x + pt(5.06), y: bottom + pt(18), w: pt(78.19), h: pt(13.5), sw: WEIGHT.box, tag: "dipSwitch" }];
+  for (let i = 0; i < 10; i++) {
+    const cx = x + pt(6.19 + 6.75 * i);
+    const cy = bottom + pt(19.12);
+    out.push({ t: "rect", x: cx, y: cy, w: pt(5.62), h: pt(11.25), sw: WEIGHT.thin });
+    out.push({ t: "rect", x: cx, y: on.includes(i + 1) ? cy : cy + pt(9), w: pt(5.62), h: pt(2.25), sw: WEIGHT.thin, fill: "#000" });
+    out.push({ t: "text", x: cx + pt(2.81), y: bottom + pt(26.4), s: String(i + 1), size: TEXT.body, anchor: "middle", font: "calibri" });
+  }
+  out.push({ t: "text", x: x + pt(73.67), y: bottom + pt(22.7), s: "ON", size: TEXT.body, font: "calibri" });
+  out.push({ t: "text", x: x + pt(73.67), y: bottom + pt(30.3), s: "OFF", size: TEXT.body, font: "calibri" });
+  return out;
 }

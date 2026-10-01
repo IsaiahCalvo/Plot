@@ -4,6 +4,7 @@ import {
   CARD_READER_OSDP,
   CARD_READER_WIEGAND,
   DOOR_A1,
+  DOOR_A1_OSDP,
   drawingToSvg,
   generateTypical,
   wiringDiagram,
@@ -22,12 +23,31 @@ function pathBox(p: Extract<Prim, { t: "path" }>) {
 }
 
 describe("card reader terminals", () => {
-  it("the OSDP reader reads RS-485 A, RS-485 B, +12 VDC, GND (component primer)", () => {
+  it("the OSDP reader reads RS-485 A, RS-485 B, +12 VDC, GND (component primer), in EDC's A1-OSDP", () => {
     expect(CARD_READER_OSDP.terminals.map((t) => t.text)).toEqual(["RS-485 A", "RS-485 B", "+12 VDC", "GND"]);
-    const cr = planWiring(DOOR_A1).devices.find((d) => d.part.id === "CR")!;
+    const cr = planWiring(DOOR_A1_OSDP).devices.find((d) => d.part.id === "CR")!;
     expect(cr.terminals).toHaveLength(4);
-    const names = wiringDiagram(DOOR_A1).prims.filter((p) => p.t === "text" && p.tag === "terminalName");
+    const names = wiringDiagram(DOOR_A1_OSDP).prims.filter((p) => p.t === "text" && p.tag === "terminalName");
     expect(names.map((p) => (p.t === "text" ? p.s : ""))).toEqual(["RS-485 A", "RS-485 B", "+12 VDC", "GND"]);
+  });
+
+  it("A1 reproduces SE-011's ten-terminal reader word for word, typos and +24 VDC included", () => {
+    const names = wiringDiagram(DOOR_A1).prims.filter((p) => p.t === "text" && p.tag === "terminalName");
+    expect(names.map((p) => (p.t === "text" ? p.s : ""))).toEqual([
+      "RS-485:A: 12", "RS:485: B: 11", "Exit Button: 10", "Exit Button (GND): 9", "Door Switch: 8",
+      "Door Switch (GND): 7", "Relay 1: 6", "Relay 1: 5", "Power In +24DV: 2", "Power In -: 1",
+    ]);
+    const cr = planWiring(DOOR_A1).devices.find((d) => d.part.id === "CR")!;
+    expect(cr.box.w * 72).toBeCloseTo(69.75, 6);
+  });
+
+  it("A1 keeps Schneider's door, frame and heights; A1-OSDP is the same typical with only the reader and EDC's door changed", () => {
+    expect(DOOR_A1.context).toMatchObject({ widthIn: 42, heightIn: 96, frameIn: 3, ceilingIn: 120 });
+    expect(DOOR_A1.parts.find((p) => p.id === "LK")!.mount.heightIn).toBe(42);
+    expect(DOOR_A1.parts.find((p) => p.id === "PTH")!.mount.heightIn).toBe(42);
+    expect(DOOR_A1_OSDP.context).toMatchObject({ widthIn: 36, heightIn: 84 });
+    expect(DOOR_A1_OSDP.cables).toEqual(DOOR_A1.cables);
+    expect(DOOR_A1_OSDP.parts.filter((p) => p.id !== "CR")).toEqual(DOOR_A1.parts.filter((p) => p.id !== "CR"));
   });
 
   it("leaves unused screw terminals off, unless the part asks for all of them", () => {

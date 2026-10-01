@@ -17,7 +17,7 @@ describe("door contexts", () => {
     expect(all.filter((p) => p.tag === "operatorHeader" || p.tag === "pedestal" || p.tag === "crashBar")).toEqual([]);
   });
 
-  it("a pair: an astragal over the meeting stiles, contacts on both leaves, hardware mirrored", () => {
+  it("a pair: Galaxy's meeting stiles (one line, or an astragal when asked), contacts on both leaves, hardware mirrored", () => {
     const c = ctx(DOOR_PAIR_EXIT);
     const v = doorView(c, "exit", 0, 1);
     const mid = (v.openL + v.openR) / 2;
@@ -26,12 +26,16 @@ describe("door contexts", () => {
     expect(partX(v, dc) + partX(v, dc2)).toBeCloseTo(2 * mid, 9);
     expect(edges(v, "active").latch).toBe(mid);
     expect(edges(v, "inactive").hinge).not.toBe(edges(v, "active").hinge);
-    const astragal = prims(DOOR_PAIR_EXIT).filter((p) => vertical(p) && p.t === "line" && p.tag === undefined);
-    const xs = new Set(astragal.map((p) => (p.t === "line" ? p.x1.toFixed(4) : "")));
-    expect(xs.size).toBeGreaterThanOrEqual(4); // two lines per view
+    // Full-height lines in the leaf (SE-011's 72 pt door): the meeting stiles.
+    const stiles = (spec: TypicalSpec) => new Set(prims(spec).filter((p) => vertical(p) && p.t === "line" && p.tag === undefined && Math.abs(Math.abs(p.y2 - p.y1) - 1) < 1e-6).map((p) => (p.t === "line" ? p.x1.toFixed(4) : "")));
+    expect(stiles(DOOR_PAIR_EXIT).size).toBe(2); // Galaxy B3: one line per view
+    const withAstragal: TypicalSpec = { ...DOOR_PAIR_EXIT, context: { ...c, astragal: undefined } };
+    expect(stiles(withAstragal).size).toBeGreaterThanOrEqual(4); // two lines per view
     expect(ASTRAGAL_IN).toBe(1.5);
-    // Push bars on the exit face, one per leaf.
-    expect(prims(DOOR_PAIR_EXIT).filter((p) => p.tag === "crashBar")).toHaveLength(2);
+    // Galaxy draws no push bar; an exit device that asks for one gets it on the exit face.
+    expect(prims(DOOR_PAIR_EXIT).filter((p) => p.tag === "crashBar")).toHaveLength(0);
+    const barred: TypicalSpec = { ...DOOR_PAIR_EXIT, parts: DOOR_PAIR_EXIT.parts.map((p) => (p.id === "EX2" ? { ...p, elevation: { ...p.elevation, bar: true } } : p)) };
+    expect(prims(barred).filter((p) => p.tag === "crashBar")).toHaveLength(1);
   });
 
   it("a sliding door: the operator header over the frame, glass in both panels, no lever", () => {
@@ -47,7 +51,7 @@ describe("door contexts", () => {
     const width = c.widthIn * scale;
     const sections = t.drawing.prims.filter((p) => horizontal(p) && p.t === "line" && Math.abs(Math.abs(p.x2 - p.x1) - width) < 1e-6);
     expect(sections.length).toBe(2 * 15);
-    expect(t.aff.DC).toBeLessThan(2);
+    expect(t.aff.DC).toBeLessThan(6); // Galaxy D2 draws the floor contact's bubble just off the floor
   });
 
   it("a cage door: mesh in the leaf (SE-011 B4)", () => {

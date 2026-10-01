@@ -4,7 +4,7 @@ import type { PartSpec, TypicalSpec } from "./types.ts";
 export function keyNumbers(spec: TypicalSpec): Map<string, number> {
   const keys = new Map<string, number>();
   let n = 0;
-  for (const p of spec.parts) if (p.keyed !== false) keys.set(p.id, ++n);
+  for (const p of spec.parts) if (p.keyed !== false && !p.keyAs) keys.set(p.id, ++n);
   return keys;
 }
 

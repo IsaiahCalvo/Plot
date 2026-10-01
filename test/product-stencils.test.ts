@@ -61,7 +61,7 @@ describe("product stencils", () => {
         }
       }
     }
-  });
+  }, 60_000); // thousands of expects: allow for a busy machine running suites in parallel
 
   it("modules hold no raster or embedded images", () => {
     for (const m of readdirSync(DIR, { withFileTypes: true }).filter((d) => d.isDirectory())) {

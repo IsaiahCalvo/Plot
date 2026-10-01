@@ -61,7 +61,7 @@ describe("generated typicals on the detail Sheets", () => {
     expect(svg).not.toContain("<image");
     expect(svg).toContain(">Door Type A1 Layout and Wiring: Card Reader Door, Electrified Mortise Lock<");
     // Terminal words and cable labels from the wiring.
-    expect(svg).toContain(">RS-485 A<");
+    expect(svg).toContain(">RS-485:A: 12<");
     expect(svg).toContain(">CR-D-xx-yy<");
     expect(svg).toContain("Entry (Unsecured Side)");
     const camera = renderDetailSheetSvg({ document: doc, sheet: sheetOf(doc, "O") });
@@ -101,7 +101,7 @@ describe("generated typicals on the detail Sheets", () => {
     const pages = await pdfPages(bytes);
     const doors = pages.find((page) => page.text.includes("Door Type A1"))!;
     const cameras = pages.find((page) => page.text.includes("Camera Type N1"))!;
-    expect(doors.text).toContain("RS-485 A");
+    expect(doors.text).toContain("RS-485:A: 12");
     expect(doors.text).toContain("To Access Control Panel");
     expect(doors.text).toContain("Typical to be issued");
     expect(cameras.text).toContain("To PoE Switch");
@@ -124,7 +124,7 @@ describe("generated typicals on the detail Sheets", () => {
     doc = act(doc, { type: "editTypicalWiring", typicalId: "a1", edit: { op: "renameTerminal", part: "CR", terminal: "Power +", label: "VIN" } });
     let svg = renderDetailSheetSvg({ document: doc, sheet: sheetOf(doc, "L") });
     expect(generatedBuilds()).toBe(builds + 1);
-    expect(svg).toContain(">VIN<");
+    expect(svg).toContain(">VIN: 2<");
     const parts = doc.typicals.find((item) => item.id === "a1")!.parts;
     doc = act(doc, { type: "editTypical", typicalId: "a1", patch: { parts: parts.map((part) => (part.key === 1 ? { ...part, description: "Recessed Door Contact" } : part)) } });
     svg = renderDetailSheetSvg({ document: doc, sheet: sheetOf(doc, "L") });

@@ -62,8 +62,8 @@ describe("terminal symbols", () => {
         expect((p as { fill?: string }).fill).toBe("#ffffff");
       }
     }
-    // A1: four reader terminals, three contact leads, five lock leads.
-    expect(circles(wiringDiagram(DOOR_A1).prims)).toHaveLength(12);
+    // A1: SE-011's ten reader terminals, three contact leads, five lock leads.
+    expect(circles(wiringDiagram(DOOR_A1).prims)).toHaveLength(18);
   });
 
   it("filled dots stay for splices only", () => {

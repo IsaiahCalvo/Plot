@@ -51,11 +51,13 @@ export function labelBoxHeight(labels: string[]): number {
 }
 
 /** Label box: Schneider's 6.75 pt wide upright rectangle, the label written sideways, centred. */
-export function labelBox(x: number, yTop: number, label: string, h = labelBoxHeight([label])): { prims: Prim[]; height: number } {
+export function labelBox(x: number, yTop: number, label: string, h = labelBoxHeight([label]), textAt: "middle" | "bottom" = "middle"): { prims: Prim[]; height: number } {
   const prims: Prim[] = Math.abs(h - SE.labelH) > 1e-9
     ? [{ t: "rect", x: x - SE.labelW / 2, y: yTop, w: SE.labelW, h, sw: WEIGHT.thin, fill: "#fff", tag: "labelBox" }]
     : placeSymbol("labelBox", x, yTop, { tag: "labelBox" });
-  prims.push({ t: "text", x: x + SE.colorDx, y: yTop + h / 2, s: label, size: TEXT.body, anchor: "middle", rot: -90, tag: "labelText" });
+  // Door typicals (SE-011, Galaxy): the label starts 4 pt above the box end, so it sits low in the box.
+  const low = textAt === "bottom";
+  prims.push({ t: "text", x: x + SE.colorDx, y: low ? yTop + h - pt(4) : yTop + h / 2, s: label, size: TEXT.body, anchor: low ? "start" : "middle", rot: -90, tag: "labelText" });
   return { height: h, prims };
 }
 
