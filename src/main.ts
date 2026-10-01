@@ -1,7 +1,7 @@
 import { onPlanTextRead, usePdfjs, type PdfjsLike } from "./document/plan-text-read.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps } from "./shell/modal-trap.ts";
-import { placeFlyouts } from "./shell/flyouts.ts";
+import { holdOpenMenus, placeFlyouts } from "./shell/flyouts.ts";
 import { keyText, matchesShortcut } from "./shell/keymap.ts";
 import { installReadOnlyFields } from "./shell/read-only.ts";
 import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
@@ -704,7 +704,9 @@ function render(): void {
   clearPortaledPopovers();
   stashUnderlayGraphic(app);
   stashScheduleGrid();
+  const keepMenusStill = holdOpenMenus(app);
   app.innerHTML = fillSlots(paint);
+  keepMenusStill();
   adoptDeviceLayer(app);
   clearDirtySlots();
   lastPaint = { ...paint, key };
@@ -732,9 +734,11 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   const restoreDeviceFocus = keepDeviceFocus();
   // The Device layer is patched mark by mark, not swapped (sheet/device-layer.ts).
   const slotNames = names.includes("devices") && patchDeviceLayer(app) ? names.filter((name) => name !== "devices") : names;
+  const keepMenusStill = holdOpenMenus(app);
   if (!patchSlots(app, paint.slots, slotNames)) {
     return false;
   }
+  keepMenusStill();
   if (names.includes("devices")) {
     // New marks carry no tag layout yet; it is measured once, reads before writes.
     const desk = app.querySelector<HTMLElement>("[data-desk]");

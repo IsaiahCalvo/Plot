@@ -85,6 +85,39 @@ function shown(popover: HTMLElement): boolean {
   return !popover.hidden && popover.getClientRects().length > 0;
 }
 
+/** Which menu a popover is, the same from one paint to the next. */
+function menuKey(popover: HTMLElement): string {
+  const button = popover.parentElement?.querySelector<HTMLElement>(":scope > [data-flyout]");
+  return button?.dataset.flyout ?? popover.dataset.tabMenu ?? popover.className;
+}
+
+/**
+ * Call before a paint swaps out part of `root`; call what it returns right
+ * after. A menu that was open before the paint and is drawn again by it is the
+ * same menu to him, so its new node skips the pop-in: it used to replay the
+ * 3px rise each time a late paint (a save answering, the plan's rooms read)
+ * landed while the menu was open, so the menu twitched under the pointer.
+ */
+export function holdOpenMenus(root: ParentNode): () => void {
+  if (typeof window === "undefined") {
+    return () => {};
+  }
+  // Followed menus only: no layout read, so a patch per drag frame stays cheap.
+  const before = [...root.querySelectorAll<HTMLElement>(".popover")].filter((popover) => placed.has(popover) && !popover.hidden);
+  if (before.length === 0) {
+    return () => {};
+  }
+  const open = new Set(before.map(menuKey));
+  const old = new Set(before);
+  return () => {
+    root.querySelectorAll<HTMLElement>(".popover").forEach((popover) => {
+      if (!old.has(popover) && open.has(menuKey(popover))) {
+        popover.dataset.still = "";
+      }
+    });
+  };
+}
+
 /**
  * Place every open in-chrome menu under `root` and keep it placed until it
  * closes or is repainted away. Safe to call after every paint: a menu already
@@ -97,6 +130,8 @@ export function placeFlyouts(root: ParentNode = document): void {
   root.querySelectorAll<HTMLElement>(".popover").forEach((popover) => {
     const stop = placed.get(popover);
     if (!shown(popover)) {
+      // Closed: the next opening pops in again.
+      delete popover.dataset.still;
       if (stop) {
         // Closed without a repaint: hand it back to the stylesheet, so the
         // next opening is placed afresh against wherever its button is then.
