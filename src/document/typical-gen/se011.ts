@@ -65,6 +65,18 @@ export const SE = {
   breakout: pt(85.5),
   fan: pt(4.5),
   colorBelow: pt(18.1),
+  /**
+   * Colour words at a breakout are centred 13.6 pt under the fan's end: in the
+   * box (18.1 - 4.5), at a resistor assembly's breakout (Galaxy SEC-L03/L05)
+   * and at the door position cable's (L3) fan to its device (SE-011 pages 81,
+   * 83, 87). Other device fans centre theirs 15.8 pt down (`fanColor`).
+   */
+  breakWords: pt(13.6),
+  /**
+   * Galaxy B3 (page 127): a hinge cable that breaks out at the foot of the box,
+   * 20.25 pt over the strip's pin dots, centres its words 8.5 pt under the fan.
+   */
+  breakWordsTight: pt(8.5),
   /** Unused conductors stop 40.5 pt under the breakout. */
   spare: pt(40.5),
   /** Box height 180 pt; left/right 11.25 pt beyond the outermost device or strip. */
@@ -77,11 +89,11 @@ export const SE = {
   stripSpan: pt(31.5),
   stripPad: pt(4.5),
   /**
-   * A cable through the strip that is not the last one comes down 2.25 pt left
-   * of its first pin, so its conductors slant into the strip (SEC-L01: L4 at
-   * 249.75 pt, its pins at 252 and 258.75 pt). The last cable drops straight.
+   * A cable through the strip that is not the last one comes down 3.03 pt left
+   * of its first pin, so its conductors slant into the strip (SEC-L01: L4's
+   * line at 249.19 pt, its pins at 252.22 and 258.97 pt). The last cable drops straight.
    */
-  stripLead: pt(2.25),
+  stripLead: pt(3.03),
   /** Short names under the strip, centred 11 pt below the lower dots. */
   abbrBelow: pt(11),
   /** Strip bottom to the regroup: straight 18 pt, converge 4.5 pt. */

@@ -122,7 +122,8 @@ export function findCollisions(d: Drawing): Collision[] {
   for (const { p, box, scene } of texts) {
     if (p.halo) continue;
     if (covers.some((c) => inside(box, c))) continue;
-    const hit = segs.find((s) => !(scene && s.scene) && segmentEntersBox(s, shrink(box, pt(0.15))));
+    // A terminal's words may graze its own box edge by half a point, as SE-011's "Door Switch (GND): 7" does.
+    const hit = segs.find((s) => !(scene && s.scene) && segmentEntersBox(s, shrink(box, pt(p.tag === "terminalName" ? 0.5 : 0.15))));
     if (hit) hits.push({ kind: "text/line", a: name(p), b: hit.tag || "line", x: hit.x1, y: hit.y1 });
   }
 

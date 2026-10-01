@@ -27,6 +27,7 @@ From easterndatacomm.com (home page partner list and the solutions pages):
 | Firewalls, security | Sophos, Fortinet | not researched (rack gear, not on floor plans) |
 | School safety | ZeroNow (platform), EDC's own LENS and OPTICS | software, no devices |
 | Door hardware | EDC names no brand | `door-hardware-common.md` (HES, Securitron, Bosch, Interlogix picks for the A1 door) |
+| REX motion sensor | Bosch DS160 (SE-011, Galaxy) | `bosch-ds160.md` (every DIP switch, setting per wiring) |
 
 Cross-cutting: `ada-and-heights.md` (ADA 307/308/309 limits, NFPA 72 strobes, default heights per device).
 

@@ -53,6 +53,7 @@ const jobs = {
   a1: gen.DOOR_A1,
   "a1-42x96": gen.withDoorSize(gen.DOOR_A1, 42, 96, 120),
   a1w: gen.withWiegandReader(gen.DOOR_A1),
+  "a1-osdp": gen.DOOR_A1_OSDP,
   n1: gen.CAMERA_N1,
   a5: gen.DOOR_STRIKE,
   b4: gen.DOOR_MAGLOCK,
@@ -81,19 +82,20 @@ function windowSvg(svg, x, y, w, h) {
 }
 
 const avOnly = process.env.REVIEW_ONLY === "av";
-// REVIEW_ONLY=gx redoes the Galaxy camera regions alone (lifted scenes) and keeps every other region.
-const gxOnly = process.env.REVIEW_ONLY === "gx";
+// REVIEW_ONLY=<region>[,<region>...] (e.g. cam-550-p2) redoes those regions alone and keeps the rest of manifest.json.
+// REVIEW_ONLY=gx is short for every Galaxy camera region (cam-gx-*).
+const only = !avOnly && process.env.REVIEW_ONLY ? new Set(process.env.REVIEW_ONLY === "gx" ? REVIEW.filter((q) => q.name.startsWith("cam-gx-")).map((q) => q.name) : process.env.REVIEW_ONLY.split(",")) : null;
 const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
 const crops = [];
 const manifest = [];
 try {
   const page = await browser.newPage({ deviceScaleFactor: 1 });
   const svgs = {};
-  for (const [name, spec] of avOnly ? [] : Object.entries(jobs).filter(([n]) => !gxOnly || n.startsWith("gx-"))) {
+  for (const [name, spec] of avOnly ? [] : Object.entries(jobs)) {
     const t = gen.generateTypical(spec);
     svgs[name] = { svg: gen.drawingToSvg(t.drawing, DPI, 0.1, { css }), prims: t.drawing.prims };
   }
-  for (const r of avOnly ? [] : gxOnly ? REVIEW.filter((q) => q.name.startsWith("cam-gx-")) : REVIEW) {
+  for (const r of avOnly ? [] : REVIEW.filter((x) => !only || only.has(x.name))) {
     const job = svgs[r.job];
     const [ax, ay] = anchorOf(job.prims, r.ours);
     const [x0, y0, x1, y1] = r.rect;
@@ -111,7 +113,7 @@ try {
     manifest.push({ region: r.name, title: r.title, typical: r.job, source, schneider: `${r.name}-schneider.png`, plotSvg: `${r.name}-plot.svg`, plotPng: `${r.name}-plot.png`, changed: r.changed, justified: r.justified ?? [] });
   }
   // Presets with no Schneider counterpart: the whole detail, for review on its own.
-  for (const p of avOnly || gxOnly ? [] : PLOT_ONLY) {
+  for (const p of avOnly ? [] : PLOT_ONLY.filter((x) => !only || only.has(x.name))) {
     const t = gen.generateTypical(jobs[p.job]);
     const svg = gen.drawingToSvg(t.drawing, DPI, 0.1, { css });
     writeFileSync(join(out, `${p.name}-plot.svg`), svg);
@@ -121,7 +123,7 @@ try {
     manifest.push({ region: p.name, title: p.title, typical: p.job, source: "none: no Schneider counterpart in the four jobs", schneider: null, plotSvg: `${p.name}-plot.svg`, plotPng: `${p.name}-plot.png`, changed: p.changed, justified: p.justified ?? [] });
   }
   // AV regions: Plot's views (down to the key list) or wiring alone, beside the drawing it was built from.
-  for (const r of gxOnly ? [] : AV_REVIEW) {
+  for (const r of AV_REVIEW.filter((x) => !only || only.has(x.name))) {
     const spec = AV_TYPICALS.find((t) => t.code === r.job);
     const t = gen.generateTypical(spec);
     let d;
@@ -156,9 +158,13 @@ writeFileSync(plan, JSON.stringify(crops));
 const py = spawnSync("python3", [join(root, "scripts/typical-gen/review-crops.py"), plan], { stdio: "inherit" });
 if (py.status !== 0) throw new Error("review-crops.py failed");
 // AV only: keep the other regions from the last full run, drop the old AV ones (S or V family).
-const keep = (avOnly || gxOnly) && existsSync(join(out, "manifest.json")) ? JSON.parse(readFileSync(join(out, "manifest.json"), "utf8")).regions.filter((m) => (avOnly ? !/^[SV]\d+$/.test(m.typical) : !m.region.startsWith("cam-gx-"))) : [];
-// Galaxy only: each region keeps its place in the manifest.
-const old = gxOnly && existsSync(join(out, "manifest.json")) ? JSON.parse(readFileSync(join(out, "manifest.json"), "utf8")).regions : [];
-const regions = gxOnly && old.length ? old.map((m) => manifest.find((n) => n.region === m.region) ?? m) : [...keep, ...manifest];
+const keep = avOnly && existsSync(join(out, "manifest.json")) ? JSON.parse(readFileSync(join(out, "manifest.json"), "utf8")).regions.filter((m) => !/^[SV]\d+$/.test(m.typical)) : [];
+let regions = [...keep, ...manifest];
+if (only && existsSync(join(out, "manifest.json"))) {
+  // Swap the redone regions in place; every other region stays as the last run wrote it.
+  const old = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8")).regions;
+  const fresh = new Map(manifest.map((m) => [m.region, m]));
+  regions = [...old.map((m) => fresh.get(m.region) ?? m), ...manifest.filter((m) => !old.some((o) => o.region === m.region))];
+}
 writeFileSync(join(out, "manifest.json"), JSON.stringify({ round: "2026-10-01 hardware and cameras", dpi: DPI, source: "SE-011 Rev2 (Rock Center), Galaxy Core and Shell Rev3, 550 Madison submittal Rev2, Columbia Site O Rev4; AV (V family): Bogen connectivity drawings, RCH AV shop drawings and SE-011's PoE camera details; page per region", regions }, null, 2) + "\n");
 console.log(`wrote ${manifest.length} regions to ${out}${avOnly ? ` (AV only; ${regions.length} in the manifest)` : ""}`);

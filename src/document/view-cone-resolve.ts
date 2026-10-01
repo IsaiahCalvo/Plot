@@ -1,0 +1,87 @@
+import type { Block, Device } from "./device.ts";
+import { pageScaleOf } from "./scale.ts";
+import type { Sheet } from "./sheet.ts";
+import { findTypical, type Typical } from "./typicals.ts";
+import { lensForProduct, type CameraLens } from "./typical-gen/camera-lens.ts";
+import { resolveHeights } from "./typical-gen/heights.ts";
+import { viewCone, type ViewCone } from "./view-cone-geometry.ts";
+
+/**
+ * A camera Device's cone, found the way he already works: Device -> its
+ * Typical -> the camera part in that Typical -> the lens. No per-Device
+ * product picking. Height comes from the same part's mount height.
+ */
+
+export type CameraOptics =
+  /** No Typical, or a Typical with no camera in it. Not a camera to Plot. */
+  | { readonly kind: "none" }
+  /** A camera Plot has no lens figures for. */
+  | { readonly kind: "noLens"; readonly product: string }
+  | { readonly kind: "lens"; readonly product: string; readonly lens: CameraLens; readonly heightM: number | null };
+
+type Doc = {
+  readonly typicals?: readonly Typical[];
+  readonly stencil: { readonly blocks: readonly Block[] };
+};
+
+/** The Typical a Device follows: the one set on it, else its Block's default. */
+export function deviceTypical(document: Doc, device: Device): Typical | null {
+  const typicals = document.typicals ?? [];
+  const link = device.typical;
+  if (link && link.kind === "ref") return findTypical(typicals, link.typicalId) ?? null;
+  if (link) return null;
+  const block = document.stencil.blocks.find((item) => item.id === device.blockId);
+  return block?.defaultTypicalId ? (findTypical(typicals, block.defaultTypicalId) ?? null) : null;
+}
+
+const CAMERA_WORDS = /camera|dome|bullet|fisheye|sensor/i;
+
+/** The camera in a Typical: its wiring's camera part, else a key row that names a known camera. */
+export function typicalCamera(typical: Typical): { product: string; heightM: number | null } | null {
+  const spec = typical.wiring;
+  const part = spec?.parts.find((item) => item.kind === "camera" || item.kind === "sensorUnit");
+  if (spec && part) {
+    let heightM: number | null = null;
+    try {
+      const aff = resolveHeights(spec).aff[part.id];
+      heightM = aff !== undefined && aff > 0 ? aff * 0.0254 : null;
+    } catch {
+      heightM = null;
+    }
+    return { product: part.productId, heightM };
+  }
+  for (const row of typical.parts) {
+    const product = `${row.maker} ${row.partNumber}`.trim();
+    if (row.partNumber && lensForProduct(product)) return { product, heightM: null };
+  }
+  const named = typical.parts.find((row) => row.partNumber && CAMERA_WORDS.test(row.description));
+  return named ? { product: `${named.maker} ${named.partNumber}`.trim(), heightM: null } : null;
+}
+
+export function cameraOptics(document: Doc, device: Device): CameraOptics {
+  const typical = deviceTypical(document, device);
+  const camera = typical ? typicalCamera(typical) : null;
+  if (!camera) return { kind: "none" };
+  const lens = lensForProduct(camera.product);
+  return lens ? { kind: "lens", product: camera.product, lens, heightM: camera.heightM } : { kind: "noLens", product: camera.product };
+}
+
+/** The Sheet's plan scale (paper inches per real inch), or null when it has none. */
+export function sheetPlanScale(sheet: Sheet): number | null {
+  const underlay = sheet.viewport.underlay;
+  return underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
+}
+
+/** A placed Device's cone on its Sheet, or null (no lens, no scale, out of reach, not placed). */
+export function deviceViewCone(document: Doc, sheet: Sheet, device: Device): ViewCone | null {
+  if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) return null;
+  const optics = cameraOptics(document, device);
+  if (optics.kind !== "lens") return null;
+  return viewCone({
+    lens: optics.lens,
+    view: device.view,
+    heightM: optics.heightM,
+    paperInPerWorldIn: sheetPlanScale(sheet),
+    apex: { xIn: device.placement.xIn, yIn: device.placement.yIn },
+  });
+}

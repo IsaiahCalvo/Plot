@@ -61,13 +61,12 @@ export function doorOperator(id = "OP", kind: "sliding" | "rollUp" | "swing" = "
 }
 
 /**
- * Turnstile pedestal control I/O. Inputs and power as 550 Madison SEC-T04
- * prints the Gunnebo access card and DTC card: Enter, Exit and Ground (a
- * valid read closes Enter or Exit to Ground for one passage), FACP (fire alarm
- * free-wheel), General Alarm, 24VDC and Common. Passage outputs (one dry
- * contact per direction after a person passes) are the generic form every
- * maker offers (dormakaba Alvarado, Boon Edam, 2M "Pass out"); the job's
- * turnstile sheet gives their printed words.
+ * Turnstile pedestal control I/O, every terminal word as 550 Madison SEC-T04
+ * (page 76) prints it: the Gunnebo access card's Ground, Enter, Exit,
+ * Invalid, FACP, Enter Disable, Exit Disable and General Alarm (a valid read
+ * closes Enter or Exit to Ground for one passage; the fire alarm interface
+ * opens FACP; General Alarm reports to the access control I/O module), and
+ * the DTC card's 24VDC and Common.
  */
 export function turnstileController(id = "TS"): PartSpec {
   return {
@@ -75,21 +74,21 @@ export function turnstileController(id = "TS"): PartSpec {
     kind: "turnstile",
     label: "Turnstile Controller",
     keyText: "Turnstile Pedestal Controller",
-    productId: "Turnstile pedestal controller (by others)",
+    productId: "Gunnebo access card and DTC card (by others)",
     byOthers: true,
     size: { w: 10, h: 8, d: 3 },
     mount: { heightIn: 24, ref: "floor" },
     slot: "wallHinge",
     face: "exit",
+    showAllTerminals: true,
     terminals: [
+      { name: "Ground" },
       { name: "Enter" },
       { name: "Exit" },
-      { name: "Ground" },
-      { name: "Entry Pass NO", text: "Entry Passage NO" },
-      { name: "Entry Pass C", text: "Entry Passage C" },
-      { name: "Exit Pass NO", text: "Exit Passage NO" },
-      { name: "Exit Pass C", text: "Exit Passage C" },
+      { name: "Invalid" },
       { name: "FACP" },
+      { name: "Enter Disable" },
+      { name: "Exit Disable" },
       { name: "General Alarm" },
       { name: "24VDC" },
       { name: "Common" },

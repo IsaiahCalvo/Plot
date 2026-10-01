@@ -35,14 +35,23 @@ export const PRESETS: [string, TypicalSpec][] = [
   ["T1 turnstile", TURNSTILE],
 ];
 
+/**
+ * The splice links Schneider and Galaxy draw straight across other conductors
+ * in the junction box (SE-011 B4: five; Galaxy B3: one). The fidelity rule
+ * keeps them; nothing else may cross.
+ */
+// T1: the returns link crosses OUT-VALID and FACP Red, as Madison's returns cross on page 76.
+const SPLICE_CROSSINGS: Record<string, number> = { B4: 5, B3: 1, T1: 2 };
+const notSpliceLink = (c: { kind: string; a: string; b: string }) => !(c.kind === "wire/wire" && (c.a.startsWith("splice#") || c.b.startsWith("splice#")));
+
 const leads = (p: { terminals: { name: string; lead?: string }[] }) => p.terminals.map((t) => `${t.name}=${t.lead ?? ""}`);
 const texts = (p: { terminals: { name: string; text?: string }[] }) => p.terminals.map((t) => t.text ?? t.name);
 
 describe("every hardware preset", () => {
   it.each(PRESETS)("%s: no collisions, no crossings, no height conflicts, nothing off the page", (_, spec) => {
     const t = generateTypical(spec);
-    expect(findCollisions(t.drawing)).toEqual([]);
-    expect(t.report.crossings).toBe(0);
+    expect(findCollisions(t.drawing).filter(notSpliceLink)).toEqual([]);
+    expect(t.report.crossings).toBe(SPLICE_CROSSINGS[spec.code] ?? 0);
     expect(t.report.conflicts).toEqual([]);
     for (const p of t.drawing.prims) if (p.t === "text") expect(textBox(p, "calibri").x).toBeGreaterThanOrEqual(0);
   });
@@ -59,7 +68,7 @@ describe("every hardware preset", () => {
     for (const part of endDevices(spec).filter((p) => p.terminals.length < 10).slice(0, 2)) {
       let s = spec;
       while (s.parts.find((p) => p.id === part.id)!.terminals.length < 10) s = growPart(s, part.id, false);
-      expect(findCollisions(generateTypical(s).drawing), part.id).toEqual([]);
+      expect(findCollisions(generateTypical(s).drawing).filter(notSpliceLink), part.id).toEqual([]);
     }
   });
 });
@@ -87,8 +96,8 @@ describe("parts carry the terminals the primer gives", () => {
   });
   it("glass break, turnstile, PS914, overhead contact", () => {
     expect(texts(glassBreak())).toEqual(["V+", "V-", "NC", "EOL", "C", "NO", "TMPR"]);
-    expect(texts(turnstileController()).slice(0, 3)).toEqual(["Enter", "Exit", "Ground"]);
-    expect(texts(turnstileController())).toContain("FACP");
+    // 550 Madison SEC-T04's words: the Gunnebo access card, then the DTC card's power.
+    expect(texts(turnstileController())).toEqual(["Ground", "Enter", "Exit", "Invalid", "FACP", "Enter Disable", "Exit Disable", "General Alarm", "24VDC", "Common"]);
     expect(texts(powerSupplyPs914())).toEqual(["SC", "I1", "O1", "I2", "O2", "GND"]);
     expect(leads(overheadContact())).toEqual(["NO=Red", "C=Black", "NC=White"]);
     expect(glassBreak().mount.heightIn).toBeGreaterThanOrEqual(78);
@@ -96,11 +105,37 @@ describe("parts carry the terminals the primer gives", () => {
 });
 
 describe("wiring", () => {
-  it("B4: lock power runs L4 Red -> relay 2 -> push button NC -> maglock, side by side in that order", () => {
-    const l4 = DOOR_MAGLOCK.cables.find((c) => c.id === "L4")!;
-    expect(l4.conductors[0]!.to).toEqual([{ part: "REX", terminal: "Relay 2 NC" }]);
-    expect(DOOR_MAGLOCK.jumpers!.map((j) => `${j.a.part}.${j.a.terminal}>${j.b.part}.${j.b.terminal}`)).toEqual(["REX.Relay 2 C>PB.NC 1", "PB.NC 2>ML.Lock +"]);
+  it("B4: as SE-011, lock power L4 -> E1 -> relay 2 -> E1 -> D1 -> button NC -> D1 -> L4 -> maglock, every joint spliced in the box", () => {
+    const cable = (id: string) => DOOR_MAGLOCK.cables.find((c) => c.id === id)!;
+    const land = (id: string, color: string) => cable(id).conductors.find((k) => k.color === color)!.to.map((t) => `${t.part}.${t.terminal}`);
+    expect(land("E1", "Red")).toEqual(["REX.Relay 2 NC"]);
+    expect(land("E1", "Black")).toEqual(["REX.Relay 2 C"]);
+    expect(land("D1", "Red")).toEqual(["PB.NC 1"]);
+    expect(land("D1", "Black")).toEqual(["PB.NC 2"]);
+    expect(land("L4", "Red")).toEqual(["ML.Lock +"]);
+    const joins = DOOR_MAGLOCK.boxSplices!.map((s) => s.ends.map((e) => `${e.cable}.${e.color}${e.part ? `.${e.part}` : ""}`).join("+"));
+    expect(joins).toEqual(["E1.Red+L4.Red.stop", "E1.Black+D1.Black", "D1.Red+L4.Red.resume", "L2.White+D1.Green", "L2.Green+D1.White"]);
+    // The button's NO pole on the REX pair, in parallel with relay 1 (the DPDT rule); no jumpers outside the box.
+    expect(land("L2", "Green")).toEqual(["REX.Relay 1 C"]);
+    expect(land("D1", "White")).toEqual(["PB.NO 1"]);
+    expect(DOOR_MAGLOCK.jumpers ?? []).toEqual([]);
     expect(planWiring(DOOR_MAGLOCK).devices.map((d) => d.part.id)).toEqual(["CR", "REX", "PB", "ML"]);
+  });
+  it("D5: the push button breaks the strike's power on its NC pole and sends REX on its NO pole, spliced in the box", () => {
+    const joins = DOOR_CAGE.boxSplices!.map((s) => s.ends.map((e) => `${e.cable}.${e.color}${e.part ? `.${e.part}` : ""}`).join("+"));
+    expect(joins).toEqual(["D1.Red+L4.Red.stop", "D1.Black+L4.Red.resume", "L2.White.stop+D1.Green", "L2.Green.stop+D1.White"]);
+  });
+  it("T1: as Madison, the Exit, FACP and General Alarm returns are spliced onto IN-VALID's Black, which lands on Ground", () => {
+    const joins = TURNSTILE.boxSplices!.map((s) => s.ends.map((e) => `${e.cable}.${e.color}${e.part ? `.${e.part}` : ""}`).join("+"));
+    expect(joins).toEqual(["L4.Black+L4X.Black.stop+FA.Black.stop+D1.Red.stop"]);
+    expect(TURNSTILE.cables.find((c) => c.id === "L4")!.conductors.find((k) => k.color === "Black")!.to).toEqual([{ part: "TS", terminal: "Ground" }]);
+    expect(TURNSTILE.cables.flatMap((c) => c.conductors).filter((k) => k.spare)).toEqual([]);
+  });
+  it("cable label boxes are unique on every preset", () => {
+    for (const [, spec] of PRESETS) {
+      const labels = spec.cables.map((c) => c.label).filter(Boolean);
+      expect(new Set(labels).size, spec.code).toBe(labels.length);
+    }
   });
   it("B3: the two transfer strips and their names stay apart", () => {
     const strips = planWiring(DOOR_PAIR_EXIT).strips.sort((a, b) => a.box.x - b.box.x);
