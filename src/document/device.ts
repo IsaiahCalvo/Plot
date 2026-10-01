@@ -2,6 +2,7 @@ import { layerIdForCategory, LAYER_SHAPES } from "./layers.ts";
 import { pageScaleOf } from "./scale.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import { parseDeviceCable, parseDeviceTypical, type DeviceCableLink, type DeviceTypicalLink } from "./device-links.ts";
+import { parseDeviceView, type DeviceView } from "./view-cone.ts";
 
 export const DEVICE_DELETE_MODES = ["resequence", "gap"] as const;
 export type DeviceDeleteMode = (typeof DEVICE_DELETE_MODES)[number];
@@ -99,6 +100,11 @@ export type Device = {
    * alone. Absent means it follows the Project size.
    */
   readonly sizeOverride?: true;
+  /**
+   * A camera's view cone settings: heading, zoom and purpose
+   * (docs/spec/v2/view-cones.md). Absent means the defaults.
+   */
+  readonly view?: DeviceView;
 };
 
 /**
@@ -923,7 +929,13 @@ function parseDevice(value: unknown): Device {
     typical: parseDeviceTypical(value.typical),
     ...withParsedFields(value.fields),
     ...(value.sizeOverride === true ? { sizeOverride: true as const } : {}),
+    ...withParsedView(value.view),
   };
+}
+
+function withParsedView(value: unknown): { view?: DeviceView } {
+  const view = parseDeviceView(value);
+  return view ? { view } : {};
 }
 
 function withParsedFields(value: unknown): { fields?: DeviceFields } {

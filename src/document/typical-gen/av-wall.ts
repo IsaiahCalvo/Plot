@@ -1,114 +1,95 @@
-import { TEXT, WEIGHT, bounds, pt, type Prim } from "./geometry.ts";
-import { placeCallouts, type Callout } from "./camera-callouts.ts";
-import { dimWordsW, floorDim, keyAt, partSide, type ViewOut } from "./av-view-parts.ts";
+import { TEXT, WEIGHT, pt, shift, type Prim } from "./geometry.ts";
+import type { Callout } from "./camera-callouts.ts";
+import { keyAt, stackCallouts, type ViewOut, inkBounds } from "./av-view-parts.ts";
+import { deviceArt } from "./av-wall-art.ts";
+import { N2, cableOverCeiling, conduit, grayWall, wallWord } from "./av-wall-n2.ts";
+import { surfaceView } from "./av-wall-surface.ts";
 import type { AvContext, AvView, PartSpec } from "./types.ts";
 
 /**
- * Wall views for AV parts, drawn as SE-011 draws its wall devices (SEC-M01
- * M2 and M3, SEC-O01 N2): the wall in section, the box in the wall with its
- * conduit to above the finished ceiling, the device standing off the wall
- * face, a key bubble on the device only, and words on leaders for the box,
- * conduit, outlet and cable. The floor is drawn so each device carries one
- * floor-to-centre dimension, its height written beside the line. Outdoors the
- * wall is an exterior wall to finished grade; the conduit runs on its face
- * into the terminal cover and goes into the building through the wall.
+ * Wall sections for AV parts, built as SE-011 SEC-O01 N2's left view
+ * ("Recessed Wall Mounted - Interior"), at N2's paper sizes (av-wall-n2.ts):
+ * the thin gray wall with the finished ceiling capping its top; each device's
+ * box through the wall, its back in the cavity; the 3/4" conduit in the
+ * cavity on the top box, stopping under the ceiling with a break; the cable
+ * over the ceiling, down the conduit, onto the Telecom Outlet in the box
+ * (PoE) and out to the device as the patch cord, or straight out to the
+ * device's terminals (analog). Devices are drawn N2's size with the key
+ * bubble inside them. No floor and no dimension: heights are in the notes, as
+ * N2 and M3 put them. Surface-mounted exterior and siren views are in
+ * av-wall-surface.ts.
  */
 
-/** Paper inches per real inch: 1:40. */
-export const AV_WALL = 1 / 40;
-const S = AV_WALL;
-/** Wall shown above the ceiling line, inches. */
-const ABOVE = 14;
-const WALL_T = 5;
-const DIM_STEP = pt(22);
+type Co = Callout & { dy?: number };
 const bi = { bold: true, italic: true } as const;
+const GAP = 0.32;
 
-export function wallView(view: AvView, ctx: AvContext, parts: PartSpec[], aff: Record<string, number>, keys: Map<string, number>, x0: number, top: number): ViewOut {
+export function wallView(view: AvView, ctx: AvContext, parts: PartSpec[], _aff: Record<string, number>, keys: Map<string, number>, x0: number, top: number): ViewOut {
+  if (view.mount === "outdoor" || view.wall === "hatched") return surfaceView(view, ctx, parts, keys, x0, top);
   const out: Prim[] = [];
-  const callouts: Callout[] = [];
-  const outdoor = view.mount === "outdoor";
-  const devices = parts.filter((p) => !p.art);
-  const boxes = parts.filter((p) => p.art === "backBox" || p.art === "weatherBox");
-  // The lowest device dimensions closest to the wall, so a taller one's words never sit on a lower one's extension line.
-  const dims = devices.filter((p) => p.dimension).sort((a, b) => (aff[a.id] ?? 0) - (aff[b.id] ?? 0));
-  const deep = Math.max(4, ...devices.map((p) => p.size.d + (outdoor ? 3 : 0))) * S;
-  const words = Math.max(0, ...dims.map((p) => dimWordsW(aff[p.id] ?? 0)));
-  const wallX = x0 + words + pt(14) + dims.length * DIM_STEP + deep;
-  const y0 = top + pt(16);
-  const floorY = y0 + (ctx.ceilingIn + ABOVE) * S;
-  const yAt = (inches: number) => floorY - inches * S;
-  const ceilY = yAt(ctx.ceilingIn);
-  const T = WALL_T * S;
-  const roomL = x0;
-  out.push({ t: "text", x: wallX, y: top + pt(8), s: view.caption, size: TEXT.body, anchor: "middle", bold: true, tag: `view:${view.mount}` });
-  // The wall in section: plain faces indoors, hatched masonry outdoors.
-  out.push({ t: "line", x1: wallX, y1: y0, x2: wallX, y2: floorY, w: WEIGHT.box, tag: "wall" }, { t: "line", x1: wallX + T, y1: y0, x2: wallX + T, y2: floorY, w: WEIGHT.box, tag: "wall" });
-  if (outdoor) for (let y = y0 + pt(4); y < floorY - pt(44); y += pt(5)) out.push({ t: "line", x1: wallX, y1: y + T, x2: wallX + T, y2: y, w: WEIGHT.thin, tag: "hatch" });
-  out.push({ t: "text", x: wallX + T / 2 + pt(1.8), y: floorY - pt(3), s: outdoor ? "Exterior Wall" : "Wall", size: TEXT.body, rot: -90, ...bi, tag: "wallLabel" });
-  out.push({ t: "line", x1: roomL, y1: floorY, x2: wallX, y2: floorY, w: WEIGHT.frame, tag: "floor" });
-  out.push({ t: "text", x: roomL, y: floorY + pt(7), s: outdoor ? "Finished Grade" : "Finished Floor", size: TEXT.body, ...bi, tag: "floorLabel" });
-  if (!outdoor) {
-    out.push({ t: "rect", x: roomL, y: ceilY - 0.625 * S, w: wallX - roomL, h: 0.625 * S, sw: WEIGHT.thin, fill: "#f2f2f2", tag: "ceiling" });
-    out.push({ t: "text", x: roomL, y: ceilY - 0.625 * S - pt(2.5), s: "Finished Ceiling", size: TEXT.body, ...bi, tag: "ceilingLabel" });
+  const callouts: Co[] = [];
+  const devices = parts.filter((p) => !p.art).sort((a, b) => b.mount.heightIn - a.mount.heightIn);
+  const boxOf = (d: PartSpec) => parts.find((p) => p.id === d.within && (p.art === "backBox" || p.art === "weatherBox"));
+  const wallL = x0 + N2.ceilingRun;
+  const ceilY = top + pt(16) + 0.26;
+  // Device centres down the wall: N2's first, then each next one clear of the one above.
+  const ys: number[] = [];
+  devices.forEach((d, i) => {
+    const art = deviceArt(d, wallL, 0);
+    if (!i) ys.push(ceilY + N2.firstDevice);
+    else ys.push(ys[i - 1]! + Math.max(N2.boxH + GAP, (deviceArt(devices[i - 1]!, wallL, 0).h + art.h) / 2 + GAP));
+  });
+  const yBot = (ys[ys.length - 1] ?? ceilY) + N2.below;
+  out.push({ t: "text", x: wallL + N2.wall / 2, y: top + pt(8), s: view.caption, size: TEXT.body, anchor: "middle", bold: true, tag: `view:${view.mount}` });
+  // The wall, broken where each box goes through it.
+  const cuts = devices.filter(boxOf).map((d, i) => [ys[devices.indexOf(d)]! - N2.boxH / 2, ys[devices.indexOf(d)]! + N2.boxH / 2] as const).sort((a, b) => a[0] - b[0]);
+  let from = ceilY;
+  for (const [a, b] of cuts) {
+    out.push(grayWall(wallL, from, a));
+    from = b;
   }
-  // Boxes in the wall (indoors) or on its face (outdoors), conduit from each box up to the next and from the top one to above the ceiling.
-  const sorted = [...boxes].sort((a, b) => (aff[a.id] ?? 0) - (aff[b.id] ?? 0));
-  const cx = wallX + (outdoor ? -0.5 * S : T / 2);
-  sorted.forEach((b, i) => {
-    const h = b.size.h * S;
-    const d = b.size.d * S;
-    const y = yAt(aff[b.id] ?? 0) - h / 2;
-    const bx = outdoor ? wallX - d : wallX;
-    out.push({ t: "rect", x: bx, y, w: d, h, sw: WEIGHT.box, fill: "#fff", tag: `box:${b.id}` });
-    callouts.push({ lines: [b.label], target: [bx + d, y + h * 0.7], side: 1, end: "arrow", what: b.id });
-    const next = sorted[i + 1];
-    const yEnd = next ? yAt(aff[next.id] ?? 0) + (next.size.h * S) / 2 : outdoor ? y0 + pt(6) : ceilY - 6 * S;
-    const xc = outdoor ? wallX - 0.6 * S : wallX + d * 0.5;
-    for (const o of [-0.5, 0.5]) out.push({ t: "line", x1: xc + o * S, y1: y, x2: xc + o * S, y2: yEnd, w: WEIGHT.thin, tag: "conduit" });
-    if (!next) {
-      const conduitWords = outdoor ? ["3/4\" Conduit, wet location", "fittings, into the building"] : ["3/4\" Conduit to", "above finished ceiling"];
-      callouts.push({ lines: conduitWords, target: [xc + 0.5 * S, (y + yEnd) / 2], side: 1, end: "arrow" });
-      if (outdoor) out.push({ t: "line", x1: xc - 0.5 * S, y1: yEnd, x2: wallX + T + 2 * S, y2: yEnd, w: WEIGHT.thin, tag: "conduit" }, { t: "line", x1: xc + 0.5 * S, y1: yEnd + 1 * S, x2: wallX + T + 2 * S, y2: yEnd + 1 * S, w: WEIGHT.thin, tag: "conduit" });
-      else {
-        const cyTop = yEnd - 4 * S;
-        out.push({ t: "path", segs: [["M", xc, yEnd], ["C", xc, cyTop, xc - 6 * S, cyTop + 2 * S, xc - 12 * S, cyTop]], w: WEIGHT.box, tag: "fieldCable" });
-        callouts.push({ lines: ctx.cableCallout ?? [], target: [xc - 3.2 * S, cyTop + 1.1 * S], side: 1, end: "tap" });
-      }
-    } else callouts.push({ lines: ["3/4\" Conduit"], target: [xc + 0.5 * S, (y + yEnd) / 2], side: 1, end: "arrow" });
-  });
-  devices.forEach((p) => {
-    const y = yAt(aff[p.id] ?? 0);
-    const face = outdoor ? wallX - (boxes[0]?.size.d ?? 0) * S : wallX;
-    out.push(...partSide(p, face, y, S));
-    if (p.terminals.some((t) => t.jack)) {
-      // PoE: telecom outlet in the box, patch cord out to the device (N2).
-      callouts.push({ lines: ["Telecom Outlet"], target: [wallX + 0.4 * S, y - 0.8 * S], side: 1, end: "arrow" });
-      callouts.push({ lines: ["CAT6 Patch Cord"], target: [wallX - 0.2 * S, y + 0.6 * S], side: 1, end: "tap" });
+  out.push(grayWall(wallL, from, yBot), wallWord(wallL, yBot));
+  // The finished ceiling runs over the wall's top and caps it.
+  out.push({ t: "rect", x: wallL - N2.ceilingRun, y: ceilY, w: N2.ceilingRun + N2.wall, h: N2.ceiling, sw: WEIGHT.thin, fill: N2.gray, tag: "ceiling" });
+  out.push({ t: "text", x: wallL - N2.ceilingRun + 0.046, y: ceilY + 0.1391, s: "Finished Ceiling", size: TEXT.body, ...bi, tag: "ceilingLabel" });
+  const cx = wallL + N2.conduitX;
+  const cableX = cx + 0.0313;
+  let above = ceilY + N2.conduitTop;
+  devices.forEach((d, i) => {
+    const cy = ys[i]!;
+    const box = boxOf(d);
+    const art = deviceArt(d, wallL, cy);
+    out.push(...art.prims);
+    const k = keys.get(d.id);
+    if (k) out.push(...keyAt(art.key[0], art.key[1], k));
+    if (!box) return;
+    const bt = cy - N2.boxH / 2;
+    const first = above === ceilY + N2.conduitTop;
+    // Conduit on the box top, in the cavity: to above the finished ceiling from the top box, or up to the box above.
+    if (first) {
+      out.push(conduit(cx, above, bt), cableOverCeiling(cableX, above));
+      callouts.push({ lines: ctx.cableCallout ?? [], target: [cableX - 0.0122, above - 0.255], side: 1, end: "tap", dy: -0.0994 });
+      callouts.push({ lines: ["3/4\" Conduit to", "above finished ceiling"], target: [cx + N2.conduitW, above + Math.min(0.347, (bt - above) * 0.6)], side: 1, end: "arrow", dy: -0.25 });
+    } else {
+      out.push({ t: "rect", x: cx, y: above, w: N2.conduitW, h: bt - above, sw: WEIGHT.frame, fill: "#fff", tag: "conduit" });
+      callouts.push({ lines: ["3/4\" Conduit"], target: [cx + N2.conduitW, (above + bt) / 2], side: 1, end: "arrow", dy: -0.08 });
     }
-    if (outdoor && p.kind === "horn") {
-      // The TCSPT1 cover on the horn's terminals, against the weatherproof box; the conduit lands on it through the box.
-      const cy = y + p.size.h * S * 0.3;
-      out.push({ t: "rect", x: face - 1.5 * S, y: cy - 1.5 * S, w: 1.5 * S, h: 3 * S, sw: WEIGHT.box, fill: "#fff", tag: "terminalCover" });
-      callouts.push({ lines: ["Bogen TCSPT1 Terminal Cover"], target: [face - 0.75 * S, cy + 1.5 * S], side: 1, end: "arrow" });
+    out.push({ t: "line", x1: cableX, y1: above, x2: cableX - 0.009, y2: bt, w: WEIGHT.frame, tag: "fieldCable" });
+    out.push({ t: "rect", x: wallL + N2.boxIn, y: bt, w: N2.boxW, h: N2.boxH, sw: WEIGHT.frame, fill: "#fff", tag: `box:${box.id}` });
+    // In the box: the cable (or patch cord) on down and out to the device's back (N2's curve).
+    const X = (dx: number) => wallL + dx;
+    const Y = (dy: number) => bt + dy;
+    out.push({ t: "path", segs: [["M", X(0.0902), Y(0)], ["C", X(0.0856), Y(0.0543), X(0.0765), Y(0.1055), X(0.0745), Y(0.1635)], ["C", X(0.0717), Y(0.2418), X(0.0815), Y(0.3324), X(0.0068), Y(0.2968)]], w: WEIGHT.frame, tag: "fieldCable" });
+    if (d.terminals.some((t) => t.jack === "rj45")) {
+      out.push({ t: "rect", x: X(0.0445), y: Y(0.0332), w: 0.0546, h: 0.1211, sw: WEIGHT.frame, fill: "#fff", tag: "telecomOutlet" });
+      callouts.push({ lines: ["Telecom Outlet"], target: [X(0.0991), Y(0.0468)], side: 1, end: "arrow", dy: -0.1716 });
+      callouts.push({ lines: ["CAT6 Patch Cord"], target: [X(0.0797), Y(0.2076)], side: 1, end: "tap", dy: -0.176 });
     }
+    callouts.push({ lines: [box.label], target: [X(N2.boxIn + N2.boxW), Y(0.361)], side: 1, end: "arrow", dy: -0.111 });
+    above = bt + N2.boxH;
   });
-  dims.forEach((p, i) => {
-    const at = aff[p.id] ?? 0;
-    const face = outdoor ? wallX - (boxes[0]?.size.d ?? 0) * S : wallX;
-    const dx = wallX - deep - pt(10) - i * DIM_STEP;
-    out.push(...floorDim(dx, face - p.size.d * S, yAt(at), floorY, at));
-  });
-  for (const p of devices) {
-    const k = keys.get(p.id);
-    if (!k) continue;
-    const face = outdoor ? wallX - (boxes[0]?.size.d ?? 0) * S : wallX;
-    const y = yAt(aff[p.id] ?? 0);
-    const small = p.size.h * S < pt(8) || p.size.d * S < pt(7);
-    out.push(...(small ? keyAt(face - p.size.d * S, y, k, -pt(7), -pt(6)) : keyAt(face - (p.size.d * S) / 2, y, k)));
-  }
-  const art = bounds(out);
-  out.push(...placeCallouts(out, { ...art, x: wallX - deep, w: T + deep + pt(2) }, callouts, { top: y0, bottom: floorY - pt(4) }));
-  const all = bounds(out);
-  return { prims: out, w: all.x + all.w - x0 + pt(4), h: floorY + pt(10) - top };
+  out.push(...stackCallouts(callouts.filter((c) => c.lines.length), wallL + N2.column, pt(11.25)));
+  const all = inkBounds(out);
+  const dx = Math.max(0, x0 - all.x);
+  return { prims: dx ? shift(out, dx, 0) : out, w: all.x + all.w - x0 + dx + pt(4), h: all.y + all.h - top + pt(4) };
 }
-

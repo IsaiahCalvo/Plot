@@ -5,32 +5,28 @@
   "regions": [
     {
       "region": "a1-elevations",
-      "title": "A1 elevations (3'-0\" x 7'-0\" default door)",
+      "title": "A1 elevations (SE-011's 3'-6\" x 8'-0\" door, 10'-0\" ceiling)",
       "typical": "a1",
       "source": "SE-011 Rev2 (Rock Center), page 81",
       "schneider": "a1-elevations-schneider.png",
       "plotSvg": "a1-elevations-plot.svg",
       "plotPng": "a1-elevations-plot.png",
-      "changed": "Captions on one line each: \"Entry (Unsecured Side)\", \"Exit (Secured Side)\". Door size is now an input (default 36 x 84). Junction box 18\" over the ceiling as SE-011. Lock 38\".",
+      "changed": "Rebuilt one to one with SE-011 after the independent door audit (audit/doors.md); every change is listed in audit/doors-fixes.md. Schneider's door, 3\" frame face, lock and hinge at 42\", curly quotes, the 42\" dimension broken around its words.",
       "justified": [
-        "Default door is 3'-0\" x 7'-0\" (36 x 84 in), the most common commercial single door; Schneider drew 3'-6\" x 8'-0\". Every door is drawn with Schneider's 72 pt leaf, so 7'-0\" is 1:84 and the door reads a little narrower, and the 9'-0\" ceiling sits 20.6 pt over the head (Schneider: 18 pt), putting the floor 2.6 pt lower. Door size is an input from the door schedule; see the 42 x 96 crop, which lands on Schneider's lines.",
-        "Frame face is 2\" (the usual hollow-metal frame face); Schneider's is 3\". The job's frame schedule sets it.",
-        "Lock and hinge bubbles sit at 38\" (strike centreline of a standard hollow-metal frame prep, Black Mountain Door tech data), not level with the reader at 42\" as Schneider drew them.",
+        "Captions on one line each, \"Entry (Unsecured Side)\" and \"Exit (Secured Side)\" (Isaiah's approved formatting).",
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
       ]
     },
     {
       "region": "a1-elevations-42x96",
-      "title": "A1 elevations with Schneider's 3'-6\" x 8'-0\" door and 10'-0\" ceiling",
+      "title": "A1 elevations, door size given as 42 x 96 (now A1's own)",
       "typical": "a1-42x96",
       "source": "SE-011 Rev2 (Rock Center), page 81",
       "schneider": "a1-elevations-42x96-schneider.png",
       "plotSvg": "a1-elevations-42x96-plot.svg",
       "plotPng": "a1-elevations-42x96-plot.png",
-      "changed": "New: the same typical with door size 42 x 96 and ceiling 120 in. Leaf, reader, dimension, junction box, conduits and callouts land on Schneider's.",
+      "changed": "Rebuilt one to one with SE-011 after the independent door audit (audit/doors.md); every change is listed in audit/doors-fixes.md. The same as A1: Schneider's door is A1's default now.",
       "justified": [
-        "Frame face is 2\" (the usual hollow-metal frame face); Schneider's is 3\". The job's frame schedule sets it.",
-        "Lock and hinge bubbles sit at 38\" (strike centreline of a standard hollow-metal frame prep, Black Mountain Door tech data), not level with the reader at 42\" as Schneider drew them.",
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
       ]
     },
@@ -55,38 +51,36 @@
       "schneider": "a1-home-runs-label-boxes-schneider.png",
       "plotSvg": "a1-home-runs-label-boxes-plot.svg",
       "plotPng": "a1-home-runs-label-boxes-plot.png",
-      "changed": "All four label boxes are one size (40.5 pt, set by the longest label, REX-D-xx-yy, plus 8 pt each end) and end 4.5 pt above the junction box; the REX box no longer runs into the dashed line. L4 comes down where Schneider's does (2.25 pt left of its first hinge pin).",
+      "changed": "Rebuilt one to one with SE-011 after the independent door audit (audit/doors.md); every change is listed in audit/doors-fixes.md. Columns back at Schneider's x with his reader; label words start 4 pt above the box end, as his.",
       "justified": [
-        "A1's reader is the 4-terminal OSDP reader SE-011's own cable legend calls for (L1 = Card Reader (OSDP), 22 AWG 1 pair + 18 AWG 2 C), so its box is narrower than Schneider's 10-terminal block, and L1, L3, the junction box and the legend shift with it.",
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
       ]
     },
     {
       "region": "a1-card-reader",
-      "title": "A1 wiring: card reader (OSDP)",
+      "title": "A1 wiring: card reader (SE-011's block)",
       "typical": "a1",
       "source": "SE-011 Rev2 (Rock Center), page 81",
       "schneider": "a1-card-reader-schneider.png",
       "plotSvg": "a1-card-reader-plot.svg",
       "plotPng": "a1-card-reader-plot.png",
-      "changed": "Terminals read RS-485 A, RS-485 B, +12 VDC, GND (component primer: HID Signo, Verkada AD34, Brivo). \"Card Reader\" stays on one line.",
+      "changed": "Rebuilt one to one with SE-011 after the independent door audit (audit/doors.md); every change is listed in audit/doors-fixes.md. SE-011's ten-terminal block word for word (+24 VDC, typos kept), 69.75 pt box, White and Green to the far left, Red and Black to the far right, \"Card Reader\" in Arial.",
       "justified": [
-        "A1's reader is the 4-terminal OSDP reader SE-011's own cable legend calls for (L1 = Card Reader (OSDP), 22 AWG 1 pair + 18 AWG 2 C), so its box is narrower than Schneider's 10-terminal block, and L1, L3, the junction box and the legend shift with it.",
-        "Schneider sets \"Card Reader\" in Arial (his reader block is pasted in, terminal names and all); the other three device names are Calibri, and Plot sets all four in Calibri.",
+        "Every terminal is the plain open circle (Isaiah's ruling, 2026-10-01); Schneider's screw terminals are slashed circles.",
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
       ]
     },
     {
       "region": "a1w-card-reader",
-      "title": "A1 Wiegand variant: card reader (HID Signo terminals)",
+      "title": "A1 Wiegand variant (library A2): card reader (HID Signo terminals)",
       "typical": "a1w",
       "source": "SE-011 Rev2 (Rock Center), page 81",
       "schneider": "a1w-card-reader-schneider.png",
       "plotSvg": "a1w-card-reader-plot.svg",
       "plotPng": "a1w-card-reader-plot.png",
-      "changed": "The Wiegand reader is now HID Signo's real terminal strip (1 +VDC ... 10 Tamper 1) on a six-conductor L1 (Red, Black, White D1, Green D0, Orange green LED, Brown red LED). Schneider's 10-terminal block is not a Wiegand reader (it is RS-485) and is no longer copied.",
+      "changed": "EDC library variant with the device swapped: HID Signo's terminal strip on a six-conductor L1. \"Card Reader\" in Arial, as Schneider's.",
       "justified": [
-        "Not the same product as Schneider's block, on purpose: see the component primer."
+        "Device swap, allowed in an EDC library typical."
       ]
     },
     {
@@ -97,7 +91,7 @@
       "schneider": "a1-door-contact-schneider.png",
       "plotSvg": "a1-door-contact-plot.svg",
       "plotPng": "a1-door-contact-plot.png",
-      "changed": "No change; form C contact explained in the primer (C-NO closed with the door shut).",
+      "changed": "Rebuilt one to one with SE-011 after the independent door audit (audit/doors.md); every change is listed in audit/doors-fixes.md. The column follows Schneider's reader back to his x.",
       "justified": [
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
       ]
@@ -110,7 +104,7 @@
       "schneider": "a1-lock-rex-schneider.png",
       "plotSvg": "a1-lock-rex-plot.svg",
       "plotPng": "a1-lock-rex-plot.png",
-      "changed": "L4 and its tag follow the new column; under the hinge White is abbreviated \"W\" as SE-011 writes it.",
+      "changed": "Rebuilt one to one with SE-011 after the independent door audit (audit/doors.md); every change is listed in audit/doors-fixes.md. The column follows Schneider's reader back to his x.",
       "justified": [
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
       ]
@@ -123,9 +117,8 @@
       "schneider": "a1-hinge-schneider.png",
       "plotSvg": "a1-hinge-plot.svg",
       "plotPng": "a1-hinge-plot.png",
-      "changed": "L4 moved 2.25 pt left of hinge pin 1 (it was centred on the lock pins, about 2.5 pt right of Schneider's), so its Red and Black slant into the strip as SE-011 draws them. \"Wt\" is now \"W\".",
+      "changed": "Rebuilt one to one with SE-011 after the independent door audit (audit/doors.md); every change is listed in audit/doors-fixes.md. \"Wt\" under the hinge, as SE-011's text layer reads; the eight pass-through lines in the hinge box.",
       "justified": [
-        "The strip sits 0.22 pt right of Schneider's: Schneider's L2 conductors jog 0.225 pt onto their pins; Plot drops them exactly straight.",
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
       ]
     },
@@ -137,11 +130,10 @@
       "schneider": "a1-whole-schneider.png",
       "plotSvg": "a1-whole-plot.svg",
       "plotPng": "a1-whole-plot.png",
-      "changed": "Everything above; the junction box top now sits on SE-011's sheet line (338 pt under the column top), so the wiring lines up with Schneider's even though the 7'-0\" door ends 2.6 pt lower.",
+      "changed": "Rebuilt one to one with SE-011 after the independent door audit (audit/doors.md); every change is listed in audit/doors-fixes.md. Title in Calibri Bold and Arial Bold at Schneider's start.",
       "justified": [
-        "Default door is 3'-0\" x 7'-0\" (36 x 84 in), the most common commercial single door; Schneider drew 3'-6\" x 8'-0\". Every door is drawn with Schneider's 72 pt leaf, so 7'-0\" is 1:84 and the door reads a little narrower, and the 9'-0\" ceiling sits 20.6 pt over the head (Schneider: 18 pt), putting the floor 2.6 pt lower. Door size is an input from the door schedule; see the 42 x 96 crop, which lands on Schneider's lines.",
-        "A1's reader is the 4-terminal OSDP reader SE-011's own cable legend calls for (L1 = Card Reader (OSDP), 22 AWG 1 pair + 18 AWG 2 C), so its box is narrower than Schneider's 10-terminal block, and L1, L3, the junction box and the legend shift with it.",
-        "Title is all Arial bold; Schneider's mixes Calibri (\"Door Type A1\") and Arial (\"Layout and Wiring\"), which also pushes his title 4 pt right of centre. Plot matches the N1 title.",
+        "Captions on one line each (Isaiah's approved formatting).",
+        "Every terminal is the plain open circle (Isaiah's ruling, 2026-10-01); Schneider's screw terminals are slashed circles.",
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
       ]
     },
@@ -209,12 +201,10 @@
       "schneider": "b4-whole-schneider.png",
       "plotSvg": "b4-whole-plot.svg",
       "plotPng": "b4-whole-plot.png",
-      "changed": "New preset from SE-011 SEC-L03 B4: cage door, card reader, Securitron M62 class maglock with built-in door position switch, Bosch DS160 REX motion sensor, pneumatic push button, junction box.",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. Lock power and REX spliced in the junction box exactly as SE-011 (L4, E1, D1); SE-011's reader, door, heights, words and layout.",
       "justified": [
-        "Lock power: Schneider splices L4, E1 and D1 in the junction box. Plot draws the same circuit as two links at the devices (relay 2 of the motion sensor, then the button's NC contact, then the lock's red lead), the way SE-011 SEC-L02 links a pair's contacts, because each device keeps its own cable and nothing crosses.",
-        "Schneider ties the push button's NO pair into the REX cable. That tie has to cross the lock loop on paper (every route crosses it), so Plot leaves the NO pair as spare leads; the motion sensor's relay 1 gives the REX signal and the button drops lock power directly, which IBC 1010.2.11 requires anyway.",
-        "No separate D1/E1 cables: the motion sensor's relay 2 and the button sit on the L4 loop.",
-        "Plot's default door is 3'-0\" x 7'-0\" with a 2\" frame; Schneider's elevations are 3'-6\" x 8'-0\" with a 3\" frame. Both use the 72 pt leaf, so the view is a little narrower.",
+        "Flag for Isaiah: SE-011 labels the REX pair it splices to the button's NO pole Red / Black, the pair its own device end lands on the motion sensor's power. Spliced there the button would short the sensor's supply, so Plot splices the pair that lands on relay 1 (Green / White). Words differ only there.",
+        "Every terminal is the plain open circle (Isaiah's ruling, 2026-10-01); Schneider's screw terminals are slashed circles.",
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
       ]
     },
@@ -226,11 +216,9 @@
       "schneider": "b4-elevations-schneider.png",
       "plotSvg": "b4-elevations-plot.svg",
       "plotPng": "b4-elevations-plot.png",
-      "changed": "Cage (mesh) door drawn as SE-011 draws it: sixteen rows of square cells inside the leaf frame. Maglock at the head on the secure side, motion sensor over the door, push button 42\" beside the latch jamb.",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. Mesh of 6 x 11 heavy cells, trim plates at 42\", bubbles and conduits where SE-011 has them, Floor label, both 42\" dimensions, six-item key list.",
       "justified": [
-        "Schneider's mesh is a fill pattern; Plot draws the cells as 0.25 pt lines of the same pitch.",
-        "Push button at 42\" (ADA reach), where Schneider shows it level with the reader.",
-        "Plot's default door is 3'-0\" x 7'-0\" with a 2\" frame; Schneider's elevations are 3'-6\" x 8'-0\" with a 3\" frame. Both use the 72 pt leaf, so the view is a little narrower.",
+        "Schneider's mesh is a raster fill; Plot draws the same 6 x 11 cells as 1 pt lines.",
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
       ]
     },
@@ -242,10 +230,9 @@
       "schneider": "b4-motion-schneider.png",
       "plotSvg": "b4-motion-plot.svg",
       "plotPng": "b4-motion-plot.png",
-      "changed": "All twelve DS160 terminals in SE-011's two printed blocks (power, R, D, tamper; then the two relays), 6.75 pt pitch, two pitches between blocks, words in Calibri from 11.08 pt down, box 90 pt wide as Schneider's 90.56 pt.",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. E1 to relay 2, L2 over relay 1, the DIP switch strip under the box (1, 3, 7 on).",
       "justified": [
-        "Every terminal is the plain open circle (IEEE 315), as decided for A1; Schneider's screw terminals are slashed circles.",
-        "Schneider's L2 Green and White slant across the box to relay 1; Plot fans them above the box and drops them straight.",
+        "Every terminal is the plain open circle (Isaiah's ruling, 2026-10-01); Schneider's screw terminals are slashed circles.",
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
       ]
     },
@@ -257,9 +244,8 @@
       "schneider": "b4-push-maglock-schneider.png",
       "plotSvg": "b4-push-maglock-plot.svg",
       "plotPng": "b4-push-maglock-plot.png",
-      "changed": "Form Z button: White/White NO, Red/Red NC, as SE-011 and Columbia draw it. Maglock leads are Securitron's: Red +, Black 0 V, Blue/Yellow/Brown door switch.",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. Button drawn as SE-011's NO / NC plunger with bare leads on D1; maglock door contact on White, Black, Red as SE-011.",
       "justified": [
-        "Schneider's maglock box shows White/Black/Red door switch leads; Securitron's M62 instructions (PN 500-10420, 5.3.5) give Blue, Yellow (common), Brown, which Plot uses.",
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
       ]
     },
@@ -271,10 +257,9 @@
       "schneider": "g1-whole-schneider.png",
       "plotSvg": "g1-whole-plot.svg",
       "plotPng": "g1-whole-plot.png",
-      "changed": "New preset from SE-011 SEC-L07 G1: storefront glass door, card reader, door contact, electric strike, DS160 motion sensor, junction box. Cable and device order as Schneider's.",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. No L4 (the strike's leads rise to an open peak, power by others), A1's Door Operation text, Arial Bold heading.",
       "justified": [
-        "Schneider draws the strike's leads up to an open loop (power by others); Plot draws L4 from the lock power supply.",
-        "Plot's default door is 3'-0\" x 7'-0\" with a 2\" frame; Schneider's elevations are 3'-6\" x 8'-0\" with a 3\" frame. Both use the 72 pt leaf, so the view is a little narrower.",
+        "Every terminal is the plain open circle (Isaiah's ruling, 2026-10-01); Schneider's screw terminals are slashed circles.",
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
       ]
     },
@@ -286,10 +271,8 @@
       "schneider": "g1-elevations-schneider.png",
       "plotSvg": "g1-elevations-plot.svg",
       "plotPng": "g1-elevations-plot.png",
-      "changed": "Glass lite in the leaf with Schneider's two pairs of hatch strokes.",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. Narrow frame with rails, hatch upper left and lower right, pull and L bar, 4-1-3 on the head with one conduit, home run from the box's side.",
       "justified": [
-        "Schneider's exit view shows a pull handle; Plot draws hardware only as key bubbles, plus the lever on the entry face.",
-        "Plot's default door is 3'-0\" x 7'-0\" with a 2\" frame; Schneider's elevations are 3'-6\" x 8'-0\" with a 3\" frame. Both use the 72 pt leaf, so the view is a little narrower.",
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
       ]
     },
@@ -301,10 +284,9 @@
       "schneider": "g1-wiring-schneider.png",
       "plotSvg": "g1-wiring-plot.svg",
       "plotPng": "g1-wiring-plot.png",
-      "changed": "Reader, motion detector, strike, contact in Schneider's order; L1, L2, L4, L3 columns over their devices.",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. \"Cable Label:\" inside the column next to the CR tag, L2 Green and White slanting into relay 1, DIP switch strip, \"Electric Lock\".",
       "justified": [
-        "Every terminal is the plain open circle (IEEE 315), as decided for A1; Schneider's screw terminals are slashed circles.",
-        "L4 is drawn (Schneider leaves the strike's power to others).",
+        "Every terminal is the plain open circle (Isaiah's ruling, 2026-10-01); Schneider's screw terminals are slashed circles.",
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
       ]
     },
@@ -316,28 +298,22 @@
       "schneider": "b3-whole-schneider.png",
       "plotSvg": "b3-whole-plot.svg",
       "plotPng": "b3-whole-plot.png",
-      "changed": "New preset from Galaxy SEC-L03 B3: pair of doors under an astragal, a door contact and an exit device on each leaf, a power transfer at each hinge edge.",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. Galaxy's 8-pin reader, GRI 6644-1 assemblies on L2 (split to both leaves in the box) and on L3 (contacts in series), two 10-pin hinges, -310-Ryyzz labels.",
       "justified": [
-        "Galaxy uses electrified trim on one leaf; EDC's version retracts the active leaf's latch electrically (Von Duprin QEL), on L4 from its PS914 power supply.",
-        "Galaxy splices the two leaves' REX switches into one L2 through a resistor assembly; Plot gives each bar its own REX input (the panel has two per door) so nothing crosses.",
-        "The two contacts are in series, linked at the devices as SE-011 SEC-L02 B1 links them.",
-        "Inactive leaf: Von Duprin EPT-2 (two wires), as the Von Duprin booklet calls for; Galaxy draws a second 8-wire hinge.",
-        "Plot's default door is 3'-0\" x 7'-0\" with a 2\" frame; Schneider's elevations are 3'-6\" x 8'-0\" with a 3\" frame. Both use the 72 pt leaf, so the view is a little narrower.",
+        "Every terminal is the plain open circle (Isaiah's ruling, 2026-10-01); Schneider's screw terminals are slashed circles.",
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
       ]
     },
     {
       "region": "b3-elevations",
-      "title": "B3 elevations: pair with astragal",
+      "title": "B3 elevations: pair",
       "typical": "b3",
       "source": "Galaxy Core and Shell Rev3, page 127",
       "schneider": "b3-elevations-schneider.png",
       "plotSvg": "b3-elevations-plot.svg",
       "plotPng": "b3-elevations-plot.png",
-      "changed": "Pair drawn with the astragal (1-1/2 in flat bar over the meeting stiles), a lever on each leaf on the entry face, push bars on the exit face, hinges on both jambs.",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. Meeting stiles as one line (no astragal), reader on the right, 5-3-4-5 at 42\" and 1-1 at the head, 1\", 1/2\" and 3/4\" callouts.",
       "justified": [
-        "Galaxy draws the meeting stiles as one line; the task asks for the astragal.",
-        "Plot's default door is 3'-0\" x 7'-0\" with a 2\" frame; Schneider's elevations are 3'-6\" x 8'-0\" with a 3\" frame. Both use the 72 pt leaf, so the view is a little narrower.",
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
       ]
     },
@@ -349,10 +325,9 @@
       "schneider": "d2-whole-schneider.png",
       "plotSvg": "d2-whole-plot.svg",
       "plotPng": "d2-whole-plot.png",
-      "changed": "New preset from Galaxy SEC-L05 D2: roll-up door with sixteen sections, floor contact on armored cable, card reader outside, push button inside, roll-up operator open input.",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. No ceiling, no junction box in the wiring, Galaxy's Door Operation words, armored cable from the low box, title all Calibri Bold.",
       "justified": [
-        "Plot runs the cables through a junction box over the ceiling, as every other Schneider door does; Galaxy's D2 wiring shows the cables with no box.",
-        "Galaxy's resistor assembly (GRI 6644-1, 1 kΩ series and 1 kΩ across) is drawn with Plot's resistor symbols at the contact.",
+        "Galaxy's revision deltas (triangle 2) are job marks and are not carried into a library typical (Isaiah's ruling).",
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
       ]
     },
@@ -364,10 +339,9 @@
       "schneider": "d2-wiring-schneider.png",
       "plotSvg": "d2-wiring-plot.svg",
       "plotPng": "d2-wiring-plot.png",
-      "changed": "Reader, contact, push button, operator in Galaxy's order; contact Red NO / Black C / White NC; button White NO / Black C / Red NC; operator open input on D1.",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. GRI 6644-1 assembly on L3, \"Door Contact\", \"Push Button (by other)\", operator \"Open / Input\" in the box.",
       "justified": [
-        "Galaxy's reader is its 8-pin Wiegand block; Plot's D2 uses the OSDP reader of A1.",
-        "Every terminal is the plain open circle (IEEE 315), as decided for A1; Schneider's screw terminals are slashed circles.",
+        "Every terminal is the plain open circle (Isaiah's ruling, 2026-10-01); Schneider's screw terminals are slashed circles.",
         "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
       ]
     },
@@ -379,10 +353,10 @@
       "schneider": "t1-turnstile-io-schneider.png",
       "plotSvg": "t1-turnstile-io-plot.svg",
       "plotPng": "t1-turnstile-io-plot.png",
-      "changed": "New preset. Input words Enter, Exit, Ground, FACP, General Alarm, 24VDC, Common are the Gunnebo cards' (550 Madison SEC-T04).",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. Terminal words as Madison's Gunnebo access card and DTC card (Ground ... General Alarm, 24VDC, Common); FACP on 2C#18AWG, General Alarm on D1, Madison's labels.",
       "justified": [
-        "550 Madison draws the turnstile as a panel termination sheet, not a door column; Plot draws it as a typical (pedestal elevation, wiring box), so only the terminal words compare.",
-        "Passage outputs are the generic dry-contact form (dormakaba Alvarado, Boon Edam, 2M); the job's turnstile sheet supplies the printed words."
+        "550 Madison draws the turnstile as a panel termination sheet, not a door column; Plot draws it as an EDC typical, so only the terminal words, cables and landings compare.",
+        "Every terminal is the plain open circle (Isaiah's ruling, 2026-10-01); Schneider's screw terminals are slashed circles."
       ]
     },
     {
@@ -1202,6 +1176,17 @@
       ]
     },
     {
+      "region": "a1-osdp-whole",
+      "title": "Door Type A1-OSDP (EDC's copy of A1, OSDP reader)",
+      "typical": "a1-osdp",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "a1-osdp-whole-plot.svg",
+      "plotPng": "a1-osdp-whole-plot.png",
+      "changed": "EDC library typical (library A3): SE-011's A1 with only the reader swapped for the 4-wire OSDP reader, on EDC's 3'-0\" x 7'-0\" door.",
+      "justified": []
+    },
+    {
       "region": "d5-whole",
       "title": "Door Type D5 (cage gate: reader, strike, contact, push button)",
       "typical": "d5",
@@ -1209,7 +1194,7 @@
       "schneider": null,
       "plotSvg": "d5-whole-plot.svg",
       "plotPng": "d5-whole-plot.png",
-      "changed": "New EDC preset on the cage door context (SE-011 B4's mesh door).",
+      "changed": "EDC preset on the cage door context. The push button breaks the fail-safe strike's power on its NC pole and sends REX on its NO pole, spliced in the junction box as SE-011 B4.",
       "justified": []
     },
     {
@@ -1220,7 +1205,7 @@
       "schneider": null,
       "plotSvg": "g5-whole-plot.svg",
       "plotPng": "g5-whole-plot.png",
-      "changed": "New EDC preset: bi-parting glass slider with its operator header, operator open input, door contact where the panels meet, glass-break detector.",
+      "changed": "EDC preset: bi-parting glass slider, operator open input on D1, glass-break detector on its own L2 cable.",
       "justified": [
         "No sliding door typical in the four Schneider jobs (Galaxy G6 is a revolving door)."
       ]
@@ -1233,7 +1218,7 @@
       "schneider": null,
       "plotSvg": "t1-whole-plot.svg",
       "plotPng": "t1-whole-plot.png",
-      "changed": "New EDC preset: pedestal lane, entry and exit readers, controller I/O.",
+      "changed": "EDC preset: pedestal lane, entry and exit readers, controller I/O with 550 Madison's words and cables.",
       "justified": []
     },
     {
@@ -1244,31 +1229,31 @@
       "referencePng": "v1-sections-reference.png",
       "plotSvg": "v1-sections-plot.svg",
       "plotPng": "v1-sections-plot.png",
-      "changed": "Bogen S86T725PG8WBR on an RE84 back can: TB8 tile bridge (tile), or support rails resting on the ceiling framing above the board (gypsum). Key bubbles on the parts; cable connector and terminal strip named on leaders, N1's way.",
+      "changed": "Bogen S86T725PG8WBR on an RE84 back can hung from structure on support wires (keyed): TB8 tile bridge (tile), or support rails on the ceiling framing (gypsum). Key bubbles on the parts, the support wires' beside the wire on a leader; cable words, and in the lay-in view the cable connector and terminal strip, named on leaders from a column left of the can, N1's way. Gypsum view: the word column, every leader and every left target (the cable, tapped left of the J-hook) stand left of the left framing's hanger wire, so no leader starts on or crosses framing, rails or hanger.",
       "justified": []
     },
     {
       "region": "v1-wiring",
-      "title": "V1 wiring: 70 V line looped in and out of each speaker's back can",
+      "title": "V1 wiring: 70 V line looped in and out on each speaker's screws",
       "typical": "V1",
       "reference": "Bogen, Series_Parallel_Speaker_Wiring.pdf",
       "referencePng": "v1-wiring-reference.png",
       "plotSvg": "v1-wiring-plot.svg",
       "plotPng": "v1-wiring-plot.png",
-      "changed": "Each speaker in its dashed back can; the U1 line comes in, lands Red on the tap and Black on COM, and leaves from the same screws for the next speaker (Bogen's parallel drawing). No splice outside a can.",
+      "changed": "Each speaker hangs below its dashed Back Can (the can the sections show the cable entering by its Cable Connector); the U1 cables open into conductors in it, the in and out conductors cross once on straight runs there (SE-011 M3), and drop clean onto the tap and COM, in and out on the same screws (Bogen's parallel drawing). No hop, no splice.",
       "justified": [
         "Bogen's drawings are colored and partly raster (speaker pictures); Plot's are line work only, in Schneider's weights. The reference is shown for what is wired and how, not for a line-by-line overlay."
       ]
     },
     {
       "region": "v1-transformer",
-      "title": "V1 speaker box: T725 transformer and its 25 V and 70 V taps",
+      "title": "V1 speaker box: BR terminal strip and T725 transformer",
       "typical": "V1",
       "reference": "Bogen, Speaker_with_Recessed_Volume_Conttrol_Assembly.pdf",
       "referencePng": "v1-transformer-reference.png",
       "plotSvg": "v1-transformer-plot.svg",
       "plotPng": "v1-transformer-plot.png",
-      "changed": "The strip shows COM and all nine T725 taps (25 V 4, 2, 1 W; 70 V 4, 2, 1 W which are also 25 V 1/2, 1/4, 1/8 W; 70 V 1/2, 1/4, 1/8 W, per Bogen's T725 lead table). COM and the tap in use are wired to the primary, the secondary to the cone. Tap: 1 W @ 70 V.",
+      "changed": "The two screws in use, named as Bogen's A&E specification labels the BR strip (4, 2, 1, 1/2, 1/4, 1/8 W and COM): 1W and COM, each wired from its screw to the T725 primary, the secondary to the cone. Tap: 1 W @ 70 V.",
       "justified": []
     },
     {
@@ -1279,7 +1264,7 @@
       "referencePng": "v2-elevation-reference.png",
       "plotSvg": "v2-elevation-plot.svg",
       "plotPng": "v2-elevation-plot.png",
-      "changed": "Wall section as SE-011 M3 and N2: box in the wall, conduit to above the finished ceiling, speaker standing off the wall, bubble on the speaker, 7'-6\" to center as Elyon's Terrace Speaker Height.",
+      "changed": "SE-011 N2's construction at N2's sizes: thin gray wall capped by the finished ceiling, box through the wall, conduit in the cavity stopping under the ceiling with a break, cable over the ceiling and down to the speaker; speaker drawn N2's size with its bubble inside. Height in the notes (7'-6\" to center, Elyon's Terrace Speaker Height).",
       "justified": []
     },
     {
@@ -1290,7 +1275,7 @@
       "referencePng": "v3-elevations-reference.png",
       "plotSvg": "v3-elevations-plot.svg",
       "plotPng": "v3-elevations-plot.png",
-      "changed": "Interior: 4\" square box in the wall. Exterior: weatherproof box on the exterior wall, conduit with wet-location fittings into the TCSPT1 terminal cover. 7'-8\" to center.",
+      "changed": "Interior: N2's construction, 4\" square box through the wall. Exterior: N2's hatched surface view; the horn on the wall, the TCSPT1 terminal cover on its back, the wet-location conduit from the cover through the wall, cut with a break inside. 7'-8\" to center.",
       "justified": []
     },
     {
@@ -1301,18 +1286,18 @@
       "referencePng": "v3-wiring-reference.png",
       "plotSvg": "v3-wiring-plot.svg",
       "plotPng": "v3-wiring-plot.png",
-      "changed": "The SPT15A's screws 1 and 2 as Bogen prints them; Tap: Position 4 (7.5 W @ 70 V); horn and selector art; in its 4\" square box.",
+      "changed": "The SPT15A's screws 1 and 2 as Bogen prints them; Tap: Position 4 (7.5 W @ 70 V); the horn hangs below its Junction Box, the line looped in and out on its screws, every conductor named below the box. Inside the horn, screw 1 to the common end of the line transformer primary, screw 2 through the rotary tap selector (wiper on the position-4 tap) and the secondary to the driver (Bogen SPT15A tap sheet: selector picks the tap, screws 1 and 2).",
       "justified": []
     },
     {
       "region": "v4-wiring",
-      "title": "V4 siren: UTI1 AUX contact and 24 VDC in the head-end",
+      "title": "V4 siren: UTI1 AUX dry contact to an Edwards 5530M-24N5",
       "typical": "V4",
-      "reference": "Bogen, UTI1_to_MVP130BG.pdf",
+      "reference": "SE-011 Rev2 (Rock Center), page 89",
       "referencePng": "v4-wiring-reference.png",
       "plotSvg": "v4-wiring-plot.svg",
       "plotPng": "v4-wiring-plot.png",
-      "changed": "The UTI1 (head-end, Type V10) in the equipment rack: AUX CONTACT N.C., COM, N.O. with its relay, PAGE & MUSIC + jumpered to COM, U3 from N.O. and − to the siren in its 4\" square box.",
+      "changed": "The UTI1 (head-end, Type V10) in the source rack: its AUX CONTACT strip as Bogen prints it, the relay wired to its screws; COM and N.O. on U3 to the siren's 24 V input board IN4 and +VS, N jumpered to GND (Edwards installation sheet, Figure 6, method 2). The siren hangs below its Signal Box, where the 120 VAC (Black, White, Green) is spliced to its two black leads and green/yellow earth ground (Edwards Figure 4). Tone trigger set to Tone Follow Contact; AUX enabled for the tone trigger event only (UTI1 manual), so voice pages never sound it.",
       "justified": []
     },
     {
@@ -1323,7 +1308,7 @@
       "referencePng": "v4-elevation-reference.png",
       "plotSvg": "v4-elevation-plot.svg",
       "plotPng": "v4-elevation-plot.png",
-      "changed": "18\" below the 9'-0\" finished ceiling (7'-6\" to center), M3's note and an Operation block.",
+      "changed": "N2's hatched surface view; the Edwards 5530M-24N5 as Edwards' Figure 1 mounts it: signal box flat on the wall, horn on top, two raceways into the 1/2\" knockouts in the box bottom (signal, and 120 VAC with earth ground). M3's note (18\" below the finished ceiling) and an Operation block.",
       "justified": []
     },
     {
@@ -1334,7 +1319,7 @@
       "referencePng": "v5-elevation-reference.png",
       "plotSvg": "v5-elevation-plot.svg",
       "plotPng": "v5-elevation-plot.png",
-      "changed": "Algo 8128 at 86\" to center; the whole lens must stay within 80–96\" (checked, not just its center). Telecom outlet and patch cord in the double gang box, as N2.",
+      "changed": "Algo 8128 at 86\" to center (in the notes); its own 4.8 in lens (Algo's sheet) must stay wholly within 80–96\". N2's construction at N2's sizes: Telecom Outlet drawn in the box, patch cord out to the strobe, bubble inside the strobe.",
       "justified": []
     },
     {
@@ -1345,7 +1330,7 @@
       "referencePng": "v6-elevation-reference.png",
       "plotSvg": "v6-elevation-plot.svg",
       "plotPng": "v6-elevation-plot.png",
-      "changed": "Algo 8186 horn over an Algo 8128 strobe, each on its own double gang box, both dimensioned to center.",
+      "changed": "Algo 8186 horn over an Algo 8128 strobe, each on its own double gang box through N2's wall, conduit between the boxes, outlet and patch cord drawn in each; heights in the notes.",
       "justified": []
     },
     {
@@ -1356,7 +1341,7 @@
       "referencePng": "v6-wiring-reference.png",
       "plotSvg": "v6-wiring-plot.svg",
       "plotPng": "v6-wiring-plot.png",
-      "changed": "Each CAT6 (A1) lands on a Telecom Outlet in the device's double gang box; a CAT6 patch cord runs to the device, as SEC-O01 N1.",
+      "changed": "Each CAT6 (A1) lands on a Telecom Outlet in the device's Junction Box; a CAT6 patch cord runs down to the device below it, as SEC-O01 N1.",
       "justified": []
     },
     {
@@ -1367,7 +1352,7 @@
       "referencePng": "v7-sections-reference.png",
       "plotSvg": "v7-sections-plot.svg",
       "plotPng": "v7-sections-plot.png",
-      "changed": "Bogen NQ-S1810CT-G3 in the V1 sections; the CAT6 lands on a telecom outlet above the ceiling and a patch cord runs into the can, as N1.",
+      "changed": "Bogen NQ-S1810CT-T1 in the V1 sections; the CAT6 lands on a telecom outlet above the ceiling and a patch cord runs into the can, as N1; words left of the can on leaders that cross nothing, the cable words with a tap on the cable.",
       "justified": []
     },
     {
@@ -1378,7 +1363,7 @@
       "referencePng": "v8-wiring-reference.png",
       "plotSvg": "v8-wiring-plot.svg",
       "plotPng": "v8-wiring-plot.png",
-      "changed": "Speaker: CAT6 to a telecom outlet in its 4\" square box, patch cord to the speaker. CAN_H to CH, CAN_L to CL, 5V and GND (U2, labelled) to the call switch in its single gang box; termination ON.",
+      "changed": "Section: N2's construction, speaker box with Telecom Outlet and patch cord drawn, conduit down to the call switch's box, both devices N2's size with bubbles inside. Speaker: CAT6 to a telecom outlet in its Junction Box, patch cord to the speaker below. CANH to CH, CANL to CL, 5V and GND (U2, labelled, tagged at both boxes) to the call switch below its Junction Box; screws GND, CL, CH, 5V as Bogen's NQ-E7020 Application Manual names them.",
       "justified": []
     },
     {
@@ -1389,20 +1374,20 @@
       "referencePng": "v9-wiring-reference.png",
       "plotSvg": "v9-wiring-plot.svg",
       "plotPng": "v9-wiring-plot.png",
-      "changed": "The AT35A's leads 70V RED, COM BLACK and GREEN spliced in the double gang box; U1 in, U1 out (its own label) to the speakers' taps, looped through each can.",
+      "changed": "The AT35A's leads 70V RED, COM BLACK and GREEN spliced in its Junction Box, every conductor there named by color; U1 in, U1 out (its own label and code tag) to the V1 speakers' taps in their back cans, looped in and out on each speaker's screws, the crossing inside the can's box.",
       "justified": [
         "Bogen's drawings are colored and partly raster (speaker pictures); Plot's are line work only, in Schneider's weights. The reference is shown for what is wired and how, not for a line-by-line overlay."
       ]
     },
     {
       "region": "v10-wiring",
-      "title": "V10 head-end: MVP130BG, UTI1 and TPU60B",
+      "title": "V10 head-end: UTI1 and MVP130BG pair to the TPU60B",
       "typical": "V10",
       "reference": "Bogen, MVP130BG_to_TPU_Series_and_M-Class_Series_Amplifier.pdf",
       "referencePng": "v10-wiring-reference.png",
       "plotSvg": "v10-wiring-plot.svg",
       "plotPng": "v10-wiring-plot.png",
-      "changed": "LAN to a telecom outlet and patch cord into ETHERNET; POWER from its plug-in supply; FXS/FXO by modular cord to the UTI1's TRUNK/PAGE PORT; UTI1 PAGE ONLY T and R to the TPU60B's TEL (Bogen's UTI312 to TPU drawing); 70 V and COM to the zone; GND to equipment ground; sirens from the UTI1.",
+      "changed": "Bogen's MVP130BG pair (mvp130.pdf pages 3, 6, 10, 12). Source rack: telephone system loop start trunk port into the UTI1's TRUNK/PAGE PORT; PAGE ONLY T and R onto the source MVP130BG's FXS/FXO cord, Blue and Green (Bogen's UTI1 to MVP130BG); alert contact on TN (Red) and C (Black); AUX COM and N.O. to the siren. Interface: PBX loop start trunk port, slide switches LS and TRUNK (UTI1 manual p. 7; Bogen's UTI1 to MVP130BG and PBX to UTI1 switch set up), GND STRT left unconnected (ground start only), note 7. Far-end rack: the other MVP130BG's FXS/FXO cord, Blue and Green, onto the TPU60B's TEL T and R (Bogen's MVP130BG to TPU drawing); 70 V and COM to the zone; the shorting clip named and left in place (note 4); GND to the ground bar. Both MVP130BGs show POWER, ETHERNET, COMMAND, FXS/FXO; LAN on each rack's patch panel.",
       "justified": [
         "Bogen's drawings are colored and partly raster (speaker pictures); Plot's are line work only, in Schneider's weights. The reference is shown for what is wired and how, not for a line-by-line overlay."
       ]
@@ -1415,7 +1400,7 @@
       "referencePng": "v10-rack-reference.png",
       "plotSvg": "v10-rack-plot.svg",
       "plotPng": "v10-rack-plot.png",
-      "changed": "A rack elevation, as Elyon's: shelf with the MVP130BG and UTI1, TPU60B on its RPK82 kit, receptacle and line cord, field cables to the ceiling, rack and receptacle heights.",
+      "changed": "Two rack elevations, as Elyon's: source (patch panel, shelf with the UTI1 and MVP130BG, power strip) and far end (patch panel, shelf with the MVP130BG, TPU60B between the RPK82's two brackets, power strip, ground bar in its own space below it on the left rail); power strip cords to the receptacles, field cables to the ceiling, rack and receptacle heights. Bubbles for small equipment sit in a column beside the rack on leaders.",
       "justified": []
     }
   ]

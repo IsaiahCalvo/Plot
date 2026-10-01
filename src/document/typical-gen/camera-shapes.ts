@@ -149,3 +149,33 @@ export function cornerWedge(source: string, a: number): SymbolAsset {
   const t = new Pen().bowl(-a * 0.42, a * 0.42, a * 0.16, a * 0.16).M(-a * 0.58, a * 0.42).L(-a * 0.26, a * 0.42);
   return asset(source, o, t, { lens: [-a * 0.42, a * 0.5] });
 }
+
+/**
+ * A maker's own side-view line art (symbols/verkada-side-art.ts), fitted to a
+ * product's published width `d` and height `h`: centered on x = 0, mounting
+ * face at y = 0, body hanging down. Line weights stay as lifted.
+ */
+export function sideArt(source: string, art: SymbolPrim[], d: number, h: number): SymbolAsset {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const p of art) for (const s of p.segs) for (let i = 1; i + 1 < s.length; i += 2) xs.push(s[i] as number), ys.push(s[i + 1] as number);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const sx = d / (x1 - x0);
+  const sy = h / (y1 - y0);
+  const cx = (x0 + x1) / 2;
+  const r = (v: number) => Math.round(v * 1e4) / 1e4;
+  const prims = art.map((p) => ({ ...p, segs: p.segs.map((s) => s.map((v, i) => (i === 0 ? v : i % 2 ? r(((v as number) - cx) * sx) : r(((v as number) - y0) * sy))) as PathSeg) }));
+  return { source, anchors: { min: [-d / 2, 0], max: [d / 2, h], lens: [0, h * 0.82] }, prims };
+}
+
+/** A maker's mount side view (symbols/verkada-mount-art.ts) at `k` times its real size, anchors scaled with it. */
+export function mountArt(source: string, art: { prims: SymbolPrim[]; anchors: Record<string, [number, number]> }, k = 1): SymbolAsset {
+  const r = (v: number) => Math.round(v * k * 1e4) / 1e4;
+  const prims = art.prims.map((p) => ({ ...p, segs: p.segs.map((s) => s.map((v, i) => (i === 0 ? v : r(v as number))) as PathSeg) }));
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const p of prims) for (const s of p.segs) for (let i = 1; i + 1 < s.length; i += 2) xs.push(s[i] as number), ys.push(s[i + 1] as number);
+  const anchors: Record<string, [number, number]> = { min: [Math.min(...xs), Math.min(...ys)], max: [Math.max(...xs), Math.max(...ys)] };
+  for (const [n, [x, y]] of Object.entries(art.anchors)) anchors[n] = [r(x), r(y)];
+  return { source, anchors, prims };
+}

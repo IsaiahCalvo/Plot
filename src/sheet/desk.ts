@@ -73,6 +73,7 @@ import { bindSheetTable, renderSheetTableHtml } from "./sheet-table-view.ts";
 import { bindSheetViews, paintSheetViewCrops, renderSheetViewsHtml } from "./sheet-view-ui.ts";
 import { pickHint, renderPickOverlayHtml, renderResizeHandlesHtml, renderShapeLayerHtml } from "./select-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
+import { renderViewConeLayerHtml } from "./view-cone-layer.ts";
 import { renderPatchingTableSvg } from "./patching-table.ts";
 import { isPatchingSheet as isPatchingOnly } from "../document/patching.ts";
 import { isDetailSheet } from "../document/detail-sheets.ts";
@@ -270,6 +271,12 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
               ${isPatchingOnly(input.sheet) ? renderPatchingTableSvg({ document: input.document, sheet: input.sheet }) : ""}
               ${isDetailSheet(input.sheet) ? renderDetailSheetSvg({ document: input.document, sheet: input.sheet }) : ""}
               <div class="underlay-host" data-underlay-host="true"></div>
+              ${slot("cones", renderViewConeLayerHtml({
+                document: input.document,
+                sheet: input.sheet,
+                pxPerIn: PX_PER_IN,
+                zoom: layerZoomFor(input.sheet.id),
+              }))}
               ${slot("devices", renderDeviceLayerHtml({
                 document: input.document,
                 sheetId: input.sheet.id,
@@ -499,6 +506,8 @@ export function bindDesk(input: {
   onUngroup?: () => void;
   onMoveDevices?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => void;
   onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number) => void;
+  /** The view cone handle turned a camera (view-cone-drag.ts). */
+  onTurnCamera?: (deviceId: string, headingDeg: number) => void;
   onResizeBlock?: (blockId: string, widthIn: number, heightIn: number) => void;
   onResizeRatio?: (ratio: number) => void;
   onLayerHide?: (layerId: string, hidden: boolean) => void;
@@ -1302,7 +1311,7 @@ export function bindDesk(input: {
       event.target.closest(
         // A finger on a Device pans (critique 4, finding 4) unless Move armed
         // it; then it drags that Device and never the desk under it too.
-        `${event.pointerType === "touch" ? "" : "[data-underlay], "}[data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-sheet-table], [data-marker-id], [data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .canvas-menu, [data-viewport-empty], .viewport-file-btn, ${CHROME_SURFACES}`,
+        `${event.pointerType === "touch" ? "" : "[data-underlay], "}[data-device], [data-shape-id], [data-resize-handle], [data-cone-handle], [data-notes-frame], [data-sheet-table], [data-marker-id], [data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .canvas-menu, [data-viewport-empty], .viewport-file-btn, ${CHROME_SURFACES}`,
       )
     ) {
       return;
@@ -1667,6 +1676,7 @@ export function bindDesk(input: {
     onEditShapeText: input.onEditShapeText,
     onDropShape: input.onDropShape,
     onResizeDevice: input.onResizeDevice,
+    onTurnCamera: input.onTurnCamera,
     onResizeBlock: input.onResizeBlock,
     onResizeRatio: input.onResizeRatio,
     pendingMarkerNoteId: input.pendingMarkerNoteId ?? null,

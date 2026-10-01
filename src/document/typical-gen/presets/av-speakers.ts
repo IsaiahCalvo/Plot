@@ -1,5 +1,5 @@
 import type { PartSpec, TypicalSpec } from "../types.ts";
-import { AMP_HOME, AV_LEGEND, BACK_CAN, NEXT, SUPPORT_RAILS, T725_TAPS, TILE_BRIDGE, backBox, ceilingSpeaker, speakerLine, tapLands, tapText } from "./av-parts.ts";
+import { AMP_HOME, AV_LEGEND, BACK_CAN, NEXT, BR_TAPS, SUPPORT_RAILS, SUPPORT_WIRES, TILE_BRIDGE, backBox, ceilingSpeaker, speakerLine, tapLands, tapText } from "./av-parts.ts";
 
 /**
  * Analog 25 V / 70 V speakers: V1 ceiling speaker (lay-in tile and hard lid),
@@ -8,9 +8,9 @@ import { AMP_HOME, AV_LEGEND, BACK_CAN, NEXT, SUPPORT_RAILS, T725_TAPS, TILE_BRI
  * the way Bogen's parallel drawing does: Red on the tap, Black on COM.
  */
 
-const SPK = ceilingSpeaker("SPK", "70V 1W");
-const SPK2 = ceilingSpeaker("SPK2", "70V 2W", true);
-const SPK3 = ceilingSpeaker("SPK3", "70V 1/2W", true);
+const SPK = ceilingSpeaker("SPK", "1W");
+const SPK2 = ceilingSpeaker("SPK2", "2W", true);
+const SPK3 = ceilingSpeaker("SPK3", "1/2W", true);
 const drops = (ps: PartSpec[]) => ps.map((p) => ({ part: p.id, lands: tapLands(p) }));
 
 export const SPEAKER_V1: TypicalSpec = {
@@ -22,12 +22,12 @@ export const SPEAKER_V1: TypicalSpec = {
     ceilingIn: 108,
     plenumIn: 24,
     views: [
-      { mount: "tile", caption: "Recessed Ceiling Mounted - Lay-In Tile", parts: ["SPK", "CAN", "TB"] },
-      { mount: "hardLid", caption: "Recessed Ceiling Mounted - Gypsum Board", parts: ["SPK", "CAN", "RAIL"] },
+      { mount: "tile", caption: "Recessed Ceiling Mounted - Lay-In Tile", parts: ["SPK", "CAN", "TB", "WIRE"] },
+      { mount: "hardLid", caption: "Recessed Ceiling Mounted - Gypsum Board", parts: ["SPK", "CAN", "RAIL", "WIRE"] },
     ],
-    cableCallout: ["16/2 Speaker Cable", "thru J-hooks"],
+    cableCallout: ["16/2 Speaker Cable", "thru J-hooks or 3/4\" conduit"],
   },
-  parts: [SPK, BACK_CAN, TILE_BRIDGE, SUPPORT_RAILS, SPK2, SPK3],
+  parts: [SPK, BACK_CAN, TILE_BRIDGE, SUPPORT_RAILS, SUPPORT_WIRES, SPK2, SPK3],
   cables: [speakerLine("U1", AMP_HOME, "SPK-xx-yy")],
   avLines: [{ cable: "U1", drops: drops([SPK, SPK2, SPK3]), end: NEXT }],
   labelLegend: AV_LEGEND,
@@ -35,8 +35,8 @@ export const SPEAKER_V1: TypicalSpec = {
     heading: "Notes:",
     paragraphs: [
       "1. Set each speaker's tap as shown on the plan. Total taps on a zone shall not exceed 80% of the amplifier rating.",
-      "2. Loop the speaker line in and out on each speaker's terminals. No splices outside the back can.",
-      "3. Support the back can from structure, independent of the ceiling (by others).",
+      "2. Loop the speaker line in and out on each speaker's terminals.",
+      "3. Hang the back can from structure on its own support wires (by others), independent of the ceiling.",
     ],
   },
 };
@@ -52,10 +52,10 @@ const WALL_SPK: PartSpec = {
   slot: "wall",
   face: "both",
   dimension: true,
-  terminals: T725_TAPS,
-  showAllTerminals: true,
-  tapTerminal: "70V 2W",
-  tapText: tapText("70V 2W"),
+  // Bogen's A&E specification for the WBS8T725BR: terminals labeled for 4, 2, 1, 1/2, 1/4 and 1/8 watt.
+  terminals: BR_TAPS,
+  tapTerminal: "2W",
+  tapText: tapText("2W"),
   within: "BOX",
 };
 
@@ -78,7 +78,8 @@ export const SPEAKER_V2: TypicalSpec = {
     heading: "Notes:",
     paragraphs: [
       "1. Set the speaker's tap as shown on the plan.",
-      "2. Loop the speaker line in and out on the speaker's terminals. No splices outside the box.",
+      "2. Loop the speaker line in and out on the speaker's terminals.",
+      "3. Speaker shall be mounted {SPK} AFF to center of device, unless otherwise noted.",
     ],
   },
 };
@@ -110,15 +111,16 @@ export const HORN_V3: TypicalSpec = {
     ceilingIn: 108,
     plenumIn: 24,
     views: [
-      { mount: "wall", caption: "Surface Wall Mounted - Interior", widthIn: 48, parts: ["HRN", "BOX"] },
-      { mount: "outdoor", caption: "Surface Wall Mounted - Exterior", widthIn: 48, parts: ["HRN", "WPB"] },
+      { mount: "wall", caption: "Recessed Wall Mounted - Interior", widthIn: 48, parts: ["HRN", "BOX"] },
+      { mount: "outdoor", caption: "Concrete Surface Wall Mounted - Exterior", widthIn: 48, parts: ["HRN", "TCS"] },
     ],
-    cableCallout: ["16/2 Speaker Cable", "in 3/4\" conduit"],
+    cableCallout: ["16/2 Speaker Cable", "thru J-hooks or 3/4\" conduit"],
   },
   parts: [
     HORN,
     { ...backBox("BOX", "4\" Square Box", 92), productId: "4 in square box with Bogen HSES10 strap" },
-    { ...backBox("WPB", "Weatherproof Box", 92, { w: 4.5, h: 4.5, d: 2.5 }, "weatherBox"), productId: "Weatherproof box with Bogen TCSPT1 terminal cover" },
+    // Exterior: Bogen's TCSPT1 is the horn's own terminal cover and conduit entry, so no box; the conduit lands on it.
+    { ...backBox("TCS", "Bogen TCSPT1 Terminal Cover", 92, { w: 3, h: 3, d: 2 }), art: "terminalCover", byOthers: false, productId: "Bogen TCSPT1" },
   ],
   cables: [speakerLine("U1", AMP_HOME, "HRN-xx-yy")],
   avLines: [{ cable: "U1", drops: [{ part: "HRN", lands: ["1", "2"] }], end: NEXT }],
@@ -128,6 +130,8 @@ export const HORN_V3: TypicalSpec = {
     paragraphs: [
       "1. Set the horn's selector to the position on the plan. On a 70 V line use positions 1 to 5 only; positions 6 and 7 are for a 25 V line.",
       "2. Exterior: 3/4\" conduit and fittings rated for wet locations, into the TCSPT1 terminal cover.",
+      "3. Loop the speaker line in and out on the horn's terminals.",
+      "4. Horn shall be mounted {HRN} AFF to center of device, unless otherwise noted.",
     ],
   },
 };
