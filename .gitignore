@@ -18,3 +18,5 @@ prototype/ref/
 
 # Hosted demo build (npm run demo:build)
 dist-demo/
+__pycache__/
+*.pyc

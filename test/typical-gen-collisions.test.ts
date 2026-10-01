@@ -18,6 +18,7 @@ import { SE } from "../src/document/typical-gen/se011.ts";
 /** Isaiah's 2026-10-01 review round: collisions, label boxes, captions, camera art, door size, L4. */
 
 const PT = 1 / 72;
+const GENERIC_N1: TypicalSpec = { ...CAMERA_N1, scene: undefined };
 const TYPICALS: [string, TypicalSpec][] = [
   ["A1", DOOR_A1],
   ["A1 Wiegand", withWiegandReader(DOOR_A1)],
@@ -46,7 +47,8 @@ describe("collision checker", () => {
 });
 
 describe("cable label boxes", () => {
-  it.each([["A1", DOOR_A1], ["N1", CAMERA_N1]] as const)("%s: every box is the same size and 4.5 pt or more above the junction box", (_, spec) => {
+  // N1 through the generic generator (its sheet is a lifted scene now; 550 Madison and Galaxy still draw this way).
+  it.each([["A1", DOOR_A1], ["N1", GENERIC_N1]] as const)("%s: every box is the same size and 4.5 pt or more above the junction box", (_, spec) => {
     const t = generateTypical(spec);
     const boxes = t.drawing.prims.filter((p) => p.tag === "labelBox");
     const jb = t.drawing.prims.find((p) => p.tag === "junctionBox");
@@ -59,7 +61,7 @@ describe("cable label boxes", () => {
       expect(jb.y - Math.max(...ys)).toBeGreaterThanOrEqual(4.5 * PT - 1e-6);
     }
     expect(boxes.length).toBe(spec.cables.filter((c) => c.label).length);
-    expect([...heights]).toEqual([spec === CAMERA_N1 ? "36.00" : "40.50"]);
+    expect([...heights]).toEqual([spec === GENERIC_N1 ? "36.00" : "40.50"]);
   });
 });
 

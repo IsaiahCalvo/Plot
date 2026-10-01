@@ -1,4 +1,4 @@
-import { TEXT, bounds, getBodyFace, pt, setBodyFace, shift, textWidth, wrap, type Drawing, type Prim } from "./geometry.ts";
+import { TEXT, bounds, getBodyFace, pt, setBodyFace, shift, textWidth, wrap, type Drawing, type Face, type Prim } from "./geometry.ts";
 import { resolveHeights, type Conflict, type Move } from "./heights.ts";
 import { doorElevations } from "./door-elevation.ts";
 import { ceilingSection } from "./ceiling-view.ts";
@@ -8,6 +8,8 @@ import { keyList, notesBlock } from "./annotate.ts";
 import { wiringDiagram, type WiringOut } from "./wiring.ts";
 import { chainWiring } from "./camera-wiring.ts";
 import { findCrossings } from "./check.ts";
+import { sceneDrawing } from "./scene-typical.ts";
+import { SCENES } from "./scenes/index.ts";
 import { textBox } from "./collisions.ts";
 import type { TypicalSpec } from "./types.ts";
 
@@ -50,6 +52,17 @@ export function generateTypical(spec: TypicalSpec, options: DetailOptions = {}):
 }
 
 function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
+  if (spec.scene && SCENES[spec.scene]) {
+    // Schneider's column lifted by construction; the wiring model stays semantic (terminals, cables).
+    const heights = resolveHeights(spec);
+    const wiring = spec.wiringLayout === "chain" ? chainWiring(spec) : wiringDiagram(spec);
+    return {
+      drawing: sceneDrawing(spec),
+      report: { moves: heights.moves, conflicts: heights.conflicts, crossings: findCrossings(wiring.segments).length },
+      wiring,
+      aff: heights.aff,
+    };
+  }
   // Column layout measured on SE-011 (A1: SEC-L01 left column, N1: SEC-O01 left half).
   // A camera typical with one view runs in a narrower column (SE-011 SEC-O02: three to a sheet).
   const oneView = spec.context.kind === "ceiling" && (spec.context.views?.length ?? 1) === 1;
@@ -80,7 +93,7 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
     notesY = nat ? pt(nat[1]) + titleDrop : ey + elev.floorY + pt(26.52);
     notesX = nat ? pt(nat[0]) : pt(34.02);
   } else if (spec.context.kind === "av") {
-    // AV (S family): views side by side, centred; keys and notes under them, left aligned.
+    // AV (V family): views side by side, centred; keys and notes under them, left aligned.
     const av = avViews(spec, spec.context, heights.aff);
     const top = pt(24) + titleDrop;
     prims.push(...shift(av.prims, Math.max(pt(20), (W - av.width) / 2), top));
@@ -98,6 +111,13 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
     notesX = pt(37.64);
   }
   let y = notesY;
+  if (spec.operation) {
+    // SEC-M01 M3: "Local Alarm Operation" and its activation lines, then the note under it.
+    const o = notesBlock(spec.operation.heading, spec.operation.paragraphs, notesX, notesY, pt(420));
+    prims.push(...o.prims);
+    y = o.lastBaseline;
+    notesY = o.lastBaseline + pt(18);
+  }
   if (spec.notes) {
     const width = spec.layout?.notesWidth !== undefined ? pt(spec.layout.notesWidth) : spec.context.kind === "av" ? pt(420) : pt(245);
     const n = notesBlock(spec.notes.heading, spec.notes.paragraphs, notesX, notesY, width, spec.layout?.notesHeadingFont, spec.layout?.notesFont, spec.layout?.notesHyphenate);
@@ -154,7 +174,7 @@ function doorTitle(spec: TypicalSpec, W: number): Prim[] {
 }
 
 /** Left and right ink of a drawing, words measured with their real extent. */
-function inkSpan(prims: Prim[], face: "calibri" | "arial"): { left: number; right: number } {
+function inkSpan(prims: Prim[], face: Face): { left: number; right: number } {
   let left = Infinity;
   let right = -Infinity;
   for (const p of prims) {

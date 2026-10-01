@@ -17,6 +17,11 @@ const JOB = { rc: "Rock Center SE-011", "550": "550 Madison", col: "Columbia Sit
 const ART = "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.";
 const CALLOUTS = "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.";
 const WIRING = "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.";
+// Rock Center and Columbia are lifted scenes (scripts/typical-gen/lift-scene.py): only these stay different.
+const LIFTED = "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.";
+const LIFT_ART = "Device art: the maker's crisp vector drawing (Axis dimension drawings) fitted to the ink bounds of Schneider's raster, so outline box, size and position are his; the TQ5001-E wall mount has no maker drawing and is Schneider's picture traced to line work.";
+const LIFT_FONTS = "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.";
+const LIFT_CLOUDS = "Columbia's revision clouds and delta 4 are job revision marks and are left off (needs Isaiah's sign-off).";
 const RENDER = "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print.";
 
 const ROWS = [
@@ -85,6 +90,6 @@ export const CAMERA_REVIEW = ROWS.map(([job, page, code, s, rect]) => ({
   rect,
   s,
   ours: { tag: "title", at: "anchor" },
-  changed: "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
-  justified: [ART, CALLOUTS, WIRING, RENDER],
+  changed: job === "rc" || job === "col" ? LIFTED : "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+  justified: job === "rc" ? [LIFT_ART, LIFT_FONTS] : job === "col" ? [LIFT_FONTS, LIFT_CLOUDS] : [ART, CALLOUTS, WIRING, RENDER],
 }));

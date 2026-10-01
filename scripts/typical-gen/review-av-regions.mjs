@@ -1,55 +1,66 @@
-// AV / paging regions of the review set (family S). Schneider's SE-011 has no
-// AV typicals, so each region's reference is the drawing it was built from:
-// Bogen's own connectivity drawing (BOGEN_DIR) or, for wall heights and the
-// head-end, Elyon's AV set for Schneider at Rock Center (RCH_AV_PDF).
+// AV / paging regions of the review set (family V). Schneider drew no paging
+// typicals, so each region's reference is what it was built from: Bogen's own
+// connectivity drawing (BOGEN_DIR), Elyon's AV set for Schneider at Rock
+// Center (RCH_AV_PDF), or SE-011's PoE camera detail SEC-O01 N1 (page 95), whose
+// junction box, telecom outlet and patch cord every PoE device follows.
 // `plot` is the part of Plot's typical shown: "views" (sections and
 // elevations, down to the key list) or "wiring" (the diagram alone).
 
 const bogen = (file, rect) => ({ src: "bogen", file, page: 1, rect });
 const rch = (page, rect) => ({ src: "rch", page, rect });
+const se011 = (page, rect) => ({ src: "se011", page, rect });
 
 const SERIES_PARALLEL = bogen("Series_Parallel_Speaker_Wiring.pdf", [30, 0, 650, 520]);
 const SPEAKER_ART = bogen("24V_Self-Amplified_System.pdf", [40, 40, 760, 500]);
 const T725 = bogen("Speaker_with_Recessed_Volume_Conttrol_Assembly.pdf", [40, 160, 760, 520]);
+const SPT15A = bogen("SPT15A_&_5A_Tap_Settings.pdf", [0, 60, 792, 560]);
+const N1 = se011(95, [40, 20, 610, 760]);
+const M3 = se011(89, [575, 25, 860, 400]);
+const N1_SECTION = se011(95, [40, 20, 600, 200]);
+const N2_SECTION = se011(95, [600, 20, 1000, 300]);
 const TERRACE = rch(14, [410, 300, 740, 565]);
 const RENDER = "Bogen's drawings are colored and partly raster (speaker pictures); Plot's are line work only, in Schneider's weights. The reference is shown for what is wired and how, not for a line-by-line overlay.";
 
 export const AV_REVIEW = [
-  { job: "S1", plot: "views", name: "s1-sections", title: "S1 ceiling speaker: lay-in tile and hard-lid sections", ref: SPEAKER_ART,
-    changed: "New. Bogen S86T725PG8WBR on an RE84 back can, TB8 tile bridge (tile) or support rails (hard lid), hung on its own wire; the cone is Bogen's own line drawing (24 V system sheet), placed at 1:16.",
-    justified: ["No Schneider or Bogen ceiling-section drawing exists for this speaker; sizes are Bogen's (RE84 12-1/4 x 4-1/2 in, TB8 22-3/4 in, grille 13 in, depth 3-1/4 in).", RENDER] },
-  { job: "S1", plot: "wiring", name: "s1-wiring", title: "S1 wiring: 70 V line in parallel, tap per speaker", ref: SERIES_PARALLEL,
-    changed: "New. One P1 cable with a drop to each speaker: Red on the tap set on the plan (1 W, 2 W, 1/2 W shown), Black on COM, as Bogen's parallel drawing (bottom). Never the series drawing (top).",
-    justified: ["Bogen loops + over the top and - under the speakers; Plot draws the cable as one line with a drop per speaker so no conductor crosses another (collision checker).", RENDER] },
-  { job: "S1", plot: "wiring", device: "SPK", name: "s1-transformer", title: "S1 speaker box: T725 transformer and taps", ref: T725,
-    changed: "New. The speaker box carries Bogen's T725 coils and cone (lifted with PyMuPDF), the BR terminal strip COM, 1/8, 1/4, 1/2, 1, 2, 4 W, and the tap under the name.",
-    justified: ["The strip's printed words were not found; terminals are named by function (component primer)."] },
-  { job: "S2", plot: "views", name: "s2-elevation", title: "S2 wall baffle speaker elevation", ref: TERRACE,
-    changed: "New. Bogen WBS8T725BR at 90 in to centre; the dimension goes to the bottom (85 1/4 in) because the baffle is 5 1/4 in deep (ADA 307.2), like Elyon's Terrace Speaker Height elevation (7'-6\").",
-    justified: ["Elyon draws a figure and furniture for scale; Plot keeps to floor, ceiling, part, box and dimension, as Schneider's typicals do."] },
-  { job: "S3", plot: "views", name: "s3-elevations", title: "S3 horn: indoor and outdoor elevations", ref: bogen("Horn_Speaker_Mounting_Strap.pdf", [30, 100, 590, 700]),
-    changed: "New. Bogen SPT15A on a 4 in square box with the HSES10 strap (indoor) and on a weatherproof box with the TCSPT1 terminal cover (outdoor); bottom 87 1/2 in AFF.",
-    justified: ["Bogen's strap sheet is an exploded view; the elevation shows the horn face-on with the box dashed behind it."] },
-  { job: "S3", plot: "wiring", name: "s3-wiring", title: "S3 wiring: horn on the 70 V line, tap on the selector", ref: SERIES_PARALLEL, changed: "New. Parallel drop; the tap is the horn's rotary selector (7.5 W shown).", justified: [RENDER] },
-  { job: "S4", plot: "wiring", name: "s4-wiring", title: "S4 siren: 24 VDC switched by the paging relay", ref: bogen("UTI1_to_MVP130BG.pdf", [100, 60, 720, 560]),
-    changed: "New. 18/2 (P3) from the 24 VDC supply through the paging relay (UTI1 AUX contact, 2 A at 30 VDC) to the siren's + and −.",
-    justified: ["The siren is a placeholder product (by others); its terminals are named + and −."] },
-  { job: "S5", plot: "views", name: "s5-elevation", title: "S5 strobe elevation (NFPA 72 lens 80–96 in)", ref: TERRACE,
-    changed: "New. Algo 8128 at 86 in to the lens, inside NFPA 72's 80–96 in; a height outside that band is refused (codeBand).", justified: [] },
-  { job: "S6", plot: "views", name: "s6-elevation", title: "S6 speaker-strobe elevation", ref: TERRACE,
-    changed: "New. Algo 8186 horn over an Algo 8128 strobe on one centre line: strobe lens 84 in, horn bottom 94 3/4 in (ADA 307.2), 6 in clear between.", justified: [] },
-  { job: "S6", plot: "wiring", name: "s6-wiring", title: "S6 wiring: two PoE home runs", ref: rch(16, [120, 10, 700, 300]),
-    changed: "New. One CAT6 (A1) per device into its RJ45 jack, each a PoE 802.3af Class 0 port.", justified: [] },
-  { job: "S7", plot: "views", name: "s7-sections", title: "S7 IP ceiling speaker sections", ref: SPEAKER_ART,
-    changed: "New. Bogen NQ-S1810CT-G3 in the same RE84 / TB8 / rails sections as S1; one CAT6 instead of the 70 V line.", justified: [RENDER] },
-  { job: "S8", plot: "wiring", name: "s8-wiring", title: "S8 call switch on the speaker's CAN bus", ref: rch(16, [120, 10, 700, 300]),
-    changed: "New. CAN_H to CH, CAN_L to CL on one pair, 5V and GND on another (Bogen's NQ-E7020 terminals GND, CL, CH, 5V); termination switch ON at the last switch.",
-    justified: ["Bogen publishes no connectivity drawing for Nyquist; terminal words are from the NQ-E7020 spec sheet and application manual (bogen.md)."] },
-  { job: "S9", plot: "wiring", name: "s9-wiring", title: "S9 volume control (attenuator) on the 70 V line", ref: bogen("Speaker_Line_Attenuator.pdf", [60, 150, 750, 420]),
-    changed: "New. As Bogen's attenuator drawing: Red lead to the 70 V, Black to COM, Green out to the speakers' taps; the speakers stay in parallel after it.", justified: [RENDER] },
-  { job: "S10", plot: "wiring", name: "s10-wiring", title: "S10 head-end: MVP130BG into the TPU60B", ref: bogen("MVP130BG_to_TPU_Series_and_M-Class_Series_Amplifier.pdf", [40, 60, 792, 300]),
-    changed: "New. As Bogen's drawing: LAN into the MVP130BG, its FXS/FXO port to the TPU's TEL terminals; 70 V and COM out to the zone; power by the supplied 24 VDC supply and the amplifier's cord.",
-    justified: ["Bogen draws the equipment fronts; Plot draws terminal boxes in Schneider's style.", RENDER] },
-  { job: "S10", plot: "views", name: "s10-backboard", title: "S10 head-end backboard", ref: rch(15, [290, 170, 460, 745]),
-    changed: "New. TPU60B, MVP130BG and the receptacle on a 4 x 8 ft plywood backboard.", justified: ["EDC's head-ends are usually wall-mounted on the backboard (the TPU60B is made for the wall; rack kit RPK82 optional); Elyon's is a rack elevation."] },
+  { job: "V1", plot: "views", name: "v1-sections", title: "V1 ceiling speaker: lay-in tile and gypsum board sections", ref: N1_SECTION,
+    changed: "Bogen S86T725PG8WBR on an RE84 back can: TB8 tile bridge (tile), or support rails resting on the ceiling framing above the board (gypsum). Key bubbles on the parts; cable connector and terminal strip named on leaders, N1's way.",
+    justified: [] },
+  { job: "V1", plot: "wiring", name: "v1-wiring", title: "V1 wiring: 70 V line looped in and out of each speaker's back can", ref: SERIES_PARALLEL,
+    changed: "Each speaker in its dashed back can; the U1 line comes in, lands Red on the tap and Black on COM, and leaves from the same screws for the next speaker (Bogen's parallel drawing). No splice outside a can.",
+    justified: [RENDER] },
+  { job: "V1", plot: "wiring", device: "SPK", name: "v1-transformer", title: "V1 speaker box: T725 transformer and its 25 V and 70 V taps", ref: T725,
+    changed: "The strip shows COM and all nine T725 taps (25 V 4, 2, 1 W; 70 V 4, 2, 1 W which are also 25 V 1/2, 1/4, 1/8 W; 70 V 1/2, 1/4, 1/8 W, per Bogen's T725 lead table). COM and the tap in use are wired to the primary, the secondary to the cone. Tap: 1 W @ 70 V.",
+    justified: [] },
+  { job: "V2", plot: "views", name: "v2-elevation", title: "V2 wall baffle speaker: wall section", ref: TERRACE,
+    changed: "Wall section as SE-011 M3 and N2: box in the wall, conduit to above the finished ceiling, speaker standing off the wall, bubble on the speaker, 7'-6\" to center as Elyon's Terrace Speaker Height.",
+    justified: [] },
+  { job: "V3", plot: "views", name: "v3-elevations", title: "V3 horn: interior and exterior wall sections", ref: bogen("Horn_Speaker_Mounting_Strap.pdf", [30, 100, 590, 700]),
+    changed: "Interior: 4\" square box in the wall. Exterior: weatherproof box on the exterior wall, conduit with wet-location fittings into the TCSPT1 terminal cover. 7'-8\" to center.",
+    justified: [] },
+  { job: "V3", plot: "wiring", name: "v3-wiring", title: "V3 wiring: horn screws 1 and 2, tap at selector position 4", ref: SPT15A,
+    changed: "The SPT15A's screws 1 and 2 as Bogen prints them; Tap: Position 4 (7.5 W @ 70 V); horn and selector art; in its 4\" square box.",
+    justified: [] },
+  { job: "V4", plot: "wiring", name: "v4-wiring", title: "V4 siren: UTI1 AUX contact and 24 VDC in the head-end", ref: bogen("UTI1_to_MVP130BG.pdf", [100, 60, 720, 560]),
+    changed: "The UTI1 (head-end, Type V10) in the equipment rack: AUX CONTACT N.C., COM, N.O. with its relay, PAGE & MUSIC + jumpered to COM, U3 from N.O. and − to the siren in its 4\" square box.",
+    justified: [] },
+  { job: "V4", plot: "views", name: "v4-elevation", title: "V4 siren: wall section, SEC-M01 M3 height", ref: M3,
+    changed: "18\" below the 9'-0\" finished ceiling (7'-6\" to center), M3's note and an Operation block.", justified: [] },
+  { job: "V5", plot: "views", name: "v5-elevation", title: "V5 strobe: wall section (NFPA 72 lens 80–96 in)", ref: N2_SECTION,
+    changed: "Algo 8128 at 86\" to center; the whole lens must stay within 80–96\" (checked, not just its center). Telecom outlet and patch cord in the double gang box, as N2.", justified: [] },
+  { job: "V6", plot: "views", name: "v6-elevation", title: "V6 horn and strobe: wall section", ref: N2_SECTION,
+    changed: "Algo 8186 horn over an Algo 8128 strobe, each on its own double gang box, both dimensioned to center.", justified: [] },
+  { job: "V6", plot: "wiring", name: "v6-wiring", title: "V6 wiring: two PoE home runs, each to a telecom outlet and patch cord", ref: N1,
+    changed: "Each CAT6 (A1) lands on a Telecom Outlet in the device's double gang box; a CAT6 patch cord runs to the device, as SEC-O01 N1.", justified: [] },
+  { job: "V7", plot: "views", name: "v7-sections", title: "V7 IP ceiling speaker sections", ref: N1_SECTION,
+    changed: "Bogen NQ-S1810CT-G3 in the V1 sections; the CAT6 lands on a telecom outlet above the ceiling and a patch cord runs into the can, as N1.", justified: [] },
+  { job: "V8", plot: "wiring", name: "v8-wiring", title: "V8 call switch on the speaker's CAN bus", ref: N1,
+    changed: "Speaker: CAT6 to a telecom outlet in its 4\" square box, patch cord to the speaker. CAN_H to CH, CAN_L to CL, 5V and GND (U2, labelled) to the call switch in its single gang box; termination ON.",
+    justified: [] },
+  { job: "V9", plot: "wiring", name: "v9-wiring", title: "V9 volume control (attenuator) on the 70 V line", ref: bogen("Speaker_Line_Attenuator.pdf", [60, 150, 750, 420]),
+    changed: "The AT35A's leads 70V RED, COM BLACK and GREEN spliced in the double gang box; U1 in, U1 out (its own label) to the speakers' taps, looped through each can.", justified: [RENDER] },
+  { job: "V10", plot: "wiring", name: "v10-wiring", title: "V10 head-end: MVP130BG, UTI1 and TPU60B", ref: bogen("MVP130BG_to_TPU_Series_and_M-Class_Series_Amplifier.pdf", [40, 60, 792, 300]),
+    changed: "LAN to a telecom outlet and patch cord into ETHERNET; POWER from its plug-in supply; FXS/FXO by modular cord to the UTI1's TRUNK/PAGE PORT; UTI1 PAGE ONLY T and R to the TPU60B's TEL (Bogen's UTI312 to TPU drawing); 70 V and COM to the zone; GND to equipment ground; sirens from the UTI1.",
+    justified: [RENDER] },
+  { job: "V10", plot: "views", name: "v10-rack", title: "V10 head-end rack elevation", ref: rch(15, [290, 170, 460, 745]),
+    changed: "A rack elevation, as Elyon's: shelf with the MVP130BG and UTI1, TPU60B on its RPK82 kit, receptacle and line cord, field cables to the ceiling, rack and receptacle heights.", justified: [] },
 ];

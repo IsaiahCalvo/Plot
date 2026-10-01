@@ -2,6 +2,7 @@ import { pt, type Prim } from "./geometry.ts";
 import { keyNumbers } from "./parts.ts";
 import { ceilingView } from "./av-section.ts";
 import { wallView } from "./av-wall.ts";
+import { rackView } from "./av-rack.ts";
 import type { AvContext, AvView, PartSpec, TypicalSpec } from "./types.ts";
 
 /**
@@ -22,9 +23,8 @@ const GAP = pt(18);
 export function viewParts(spec: TypicalSpec, view: AvView): PartSpec[] {
   if (view.parts) return view.parts.map((id) => spec.parts.find((p) => p.id === id)).filter((p): p is PartSpec => !!p);
   const ceiling = view.mount === "tile" || view.mount === "hardLid";
-  return spec.parts.filter((p) => p.role !== "remote" && (
-    ceiling ? p.slot === "ceiling" : view.mount === "backboard" ? p.slot === "backboard" : p.slot === "wall"),
-  );
+  const head = view.mount === "backboard" || view.mount === "rack";
+  return spec.parts.filter((p) => p.role !== "remote" && (ceiling ? p.slot === "ceiling" : head ? p.slot === "backboard" : p.slot === "wall"));
 }
 
 export function avViews(spec: TypicalSpec, ctx: AvContext, aff: Record<string, number>): AvViewsOut {
@@ -36,7 +36,9 @@ export function avViews(spec: TypicalSpec, ctx: AvContext, aff: Record<string, n
     const parts = viewParts(spec, view);
     const v = view.mount === "tile" || view.mount === "hardLid"
       ? ceilingView(view, ctx, parts, keys, x, 0)
-      : wallView(view, ctx, parts, aff, keys, x, 0);
+      : view.mount === "rack"
+        ? rackView(view, parts, aff, keys, x, 0)
+        : wallView(view, ctx, parts, aff, keys, x, 0);
     prims.push(...v.prims);
     x += v.w + GAP;
     height = Math.max(height, v.h);

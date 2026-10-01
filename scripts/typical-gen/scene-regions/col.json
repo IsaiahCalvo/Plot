@@ -1,0 +1,15 @@
+{
+  "col-n1": { "pdf": "col", "page": 67, "rect": [58, 22, 320.5, 782], "clouds": true, "drop": [[286, 250, 322, 276]] },
+  "col-n2": { "pdf": "col", "page": 67, "rect": [320.5, 22, 586.8, 782], "clouds": true, "drop": [[558, 206, 590, 234]],
+    "art": [{ "part": "CAM", "rect": [378, 177, 440, 208], "hug": "top" }] },
+  "col-n3": { "pdf": "col", "page": 67, "rect": [586.8, 22, 854.0, 782], "clouds": true,
+    "art": [{ "part": "CAM", "rect": [808, 150, 842, 192], "rot": 90, "hug": "left" }] },
+  "col-o1": { "pdf": "col", "page": 67, "rect": [854.0, 22, 1112, 782], "clouds": true },
+  "col-o2": { "pdf": "col", "page": 68, "rect": [58, 22, 344.1, 782], "own": [58, 22, 1112, 782], "clouds": true, "drop": [[328, 734, 348, 762]],
+    "art": [
+      { "part": "CAM", "rect": [112, 160, 163, 194], "hug": "top" },
+      { "part": "MK1", "rect": [128, 146, 150, 162], "hug": "bottom" },
+      { "part": "MK2", "rect": [132, 128, 197, 154], "hug": "right" },
+      { "part": "MK3", "rect": [193, 128, 212, 166], "hug": "right" }
+    ] }
+}
