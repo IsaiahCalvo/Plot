@@ -3,7 +3,7 @@ import { SE } from "./se011.ts";
 import { PLUG, cableTick, dashedBox, jack, labelBox, labelBoxHeight, plug } from "./symbols.ts";
 import { placeSymbol } from "./symbols/index.ts";
 import { deviceBoxHeight, drawDevice } from "./wiring-devices.ts";
-import { planWiring, type DeviceSlot, type WiringPlan } from "./wiring-layout.ts";
+import { planWiring, stripNameLines, type DeviceSlot, type WiringPlan } from "./wiring-layout.ts";
 import { drawConductors } from "./wiring-conductors.ts";
 import type { CableSpec, TypicalSpec } from "./types.ts";
 
@@ -166,7 +166,7 @@ function drawStrip(pen: Pen, s: DeviceSlot, b: Bands) {
   const y = b.stripTop + SE.stripRectTop;
   pen.prims.push({ t: "rect", x: box.x, y, w: box.w, h: box.h, sw: SE.stripW, tag: `device:${s.part.id}` });
   for (const x of s.pins.values()) pen.prims.push(...placeSymbol("stripPin", x, b.stripTop, { tag: `strip:${s.part.id}` }));
-  const words = [s.part.label, ...(s.part.byOthers ? ["(by others)"] : [])].flatMap((w) => wrap(w, TEXT.body, pt(38)));
+  const words = stripNameLines(s.part);
   const lastX = box.x - pt(5.48);
   words.forEach((w, i) =>
     pen.prims.push({ t: "text", x: lastX - (words.length - 1 - i) * SE.homeLine, y: y + box.h / 2, s: w, size: TEXT.body, rot: -90, anchor: "middle" }),

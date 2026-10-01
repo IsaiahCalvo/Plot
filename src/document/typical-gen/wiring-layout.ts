@@ -1,4 +1,4 @@
-import { TEXT, pt, textWidth, type Box } from "./geometry.ts";
+import { TEXT, pt, textWidth, wrap, type Box } from "./geometry.ts";
 import { partById } from "./parts.ts";
 import { SE } from "./se011.ts";
 import type { CableSpec, PartSpec, TermRef, Terminal, TypicalSpec } from "./types.ts";
@@ -249,12 +249,26 @@ function planStrips(spec: TypicalSpec, columns: Map<string, number>, pinX: (t: T
       const pinIndex = names.indexOf(assign.get(`${last.id}#${order[firstUsed]}`)!);
       x = bx - pinIndex * PIN_PITCH - SE.stripPad;
     }
+    // Two leaves, two transfers: a strip and its sideways name stay clear of
+    // the strip before it; its conductors then slant in, as L4's do on SE-011.
+    const clear = Math.max(-Infinity, ...strips.map((s) => s.box.x + s.box.w)) + stripNameWidth(part) + SE.pitch;
+    x = Math.max(x, clear);
     const pins = new Map<string, number>();
     names.forEach((name, i) => pins.set(name, x + SE.stripPad + i * PIN_PITCH));
     strips.push({ part, terminals: names.map((name) => part.terminals.find((t) => t.name === name) ?? { name }), box: { x, y: 0, w, h: SE.stripRectH }, pins });
     stripPins.set(part.id, assign);
   }
   return { strips, stripPins };
+}
+
+/** Lines of a strip's sideways name (wrapped at 38 pt, "(by others)" last), as wiring.ts draws them. */
+export function stripNameLines(part: PartSpec): string[] {
+  return [part.label, ...(part.byOthers ? ["(by others)"] : [])].flatMap((w) => wrap(w, TEXT.body, pt(38)));
+}
+
+/** Room the sideways name takes left of the strip: 5.48 pt gap, 6 pt per extra line, a cap height. */
+function stripNameWidth(part: PartSpec): number {
+  return pt(5.48) + (stripNameLines(part).length - 1) * SE.homeLine + pt(4.5);
 }
 
 function stripPinName(part: PartSpec, i: number): string {

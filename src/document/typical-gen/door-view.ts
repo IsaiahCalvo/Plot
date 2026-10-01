@@ -78,7 +78,8 @@ export const openingOf = (v: { ctx: DoorContext }): Opening => v.ctx.opening ?? 
  */
 export function edges(v: DoorView, leaf: "active" | "inactive" = "active"): { hinge: number; latch: number; latchSign: number } {
   const e = v.hingeLeft ? { hinge: v.openL, latch: v.openR, latchSign: 1 } : { hinge: v.openR, latch: v.openL, latchSign: -1 };
-  if (openingOf(v) !== "pair") return e;
+  // Pairs and bi-parting sliders meet in the middle.
+  if (openingOf(v) !== "pair" && openingOf(v) !== "slider") return e;
   const mid = (v.openL + v.openR) / 2;
   if (leaf === "active") return { ...e, latch: mid };
   return { hinge: e.latch, latch: mid, latchSign: -e.latchSign };
@@ -104,8 +105,8 @@ export function partX(v: DoorView, p: PartSpec): number {
     case "wallLatch":
       // A turnstile's readers sit on the pedestal top, the middle of the cabinet.
       if (turnstile) return latch + latchSign * (v.ctx.frameIn / 2);
-      // A pair's wall is beyond the jamb on the active leaf's latch side.
-      if (openingOf(v) === "pair") return outside(v.hingeLeft ? v.openR : v.openL, latchSign);
+      // A pair or a bi-parting slider: the wall beyond the jamb on the latch side.
+      if (openingOf(v) === "pair" || openingOf(v) === "slider") return outside(v.hingeLeft ? v.openR : v.openL, latchSign);
       return outside(latch, latchSign);
     case "wallHinge":
       if (turnstile) return hinge - latchSign * (v.ctx.frameIn / 2);

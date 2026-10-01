@@ -74,7 +74,7 @@ export function turnstileController(id = "TS"): PartSpec {
     id,
     kind: "turnstile",
     label: "Turnstile Controller",
-    keyText: "Turnstile Pedestal Controller (by others)",
+    keyText: "Turnstile Pedestal Controller",
     productId: "Turnstile pedestal controller (by others)",
     byOthers: true,
     size: { w: 10, h: 8, d: 3 },

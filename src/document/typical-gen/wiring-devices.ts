@@ -96,7 +96,12 @@ function drawInternal(slot: DeviceSlot, kind: string, terms: string[], caption: 
   if (caption) {
     const group = slot.part.internals!.filter((i) => i.kind !== "coil" && i.terminals.some((t) => terms.includes(t))).flatMap((i) => i.terminals);
     const gx = group.map((t) => slot.pins.get(t)!).filter((x) => x !== undefined);
-    out.push(...captionLines(caption, (Math.min(...gx) + Math.max(...gx)) / 2, Math.max(...gx) - Math.min(...gx), top));
+    const cx = (Math.min(...gx) + Math.max(...gx)) / 2;
+    if (compact) out.push(...captionLines(caption, cx, Math.max(...gx) - Math.min(...gx), top));
+    else if (textWidth(caption, TEXT.name) <= slot.box.w - pt(2)) {
+      // Tall contacts leave 9 pt under the bus: room for one line, never two.
+      out.push({ t: "text", x: slot.box.x + slot.box.w / 2, y: top + pt(52), s: caption, size: TEXT.name, anchor: "middle", tag: "caption" });
+    }
   }
   return out;
 }

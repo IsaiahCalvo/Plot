@@ -19,3 +19,6 @@ export { ELECTRIC_STRIKE, MORTISE_LOCK_REX, exitDevice, maglock, powerTransfer, 
 export { adaActuator, doorContact, glassBreak, rexMotion, rexPushButton } from "./presets/hardware-devices.ts";
 export { doorOperator, overheadContact, powerSupplyPs914, turnstileController } from "./presets/hardware-more.ts";
 export { DOOR_MAGLOCK, DOOR_STRIKE_MOTION } from "./presets/door-separate.ts";
+export { DOOR_PAIR_EXIT } from "./presets/door-pair.ts";
+export { DOOR_CAGE, DOOR_OVERHEAD, DOOR_SLIDER } from "./presets/openings.ts";
+export { TURNSTILE } from "./presets/turnstile.ts";
