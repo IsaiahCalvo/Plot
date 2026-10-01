@@ -137,6 +137,7 @@ export const DOOR_A1: TypicalSpec = {
       id: "LK",
       kind: "lock",
       label: "Electric Lock w/ Built-in REX Switch",
+      nameLines: ["Electric Lock w/", "Built-in REX Switch"],
       keyText: "Electrified Mortise Lock with REX Switch",
       productId: "Electrified mortise lock (by others)",
       byOthers: true,

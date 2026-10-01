@@ -62,7 +62,7 @@ export function drawDevice(slot: DeviceSlot, top: number): Prim[] {
   // A name may run 1.5 pt past each side of its box before it wraps: "Card Reader"
   // stays on one line under the narrow four-terminal reader, while "Door / Contact"
   // still wraps under its 27 pt box exactly as SE-011 does.
-  const words = wrap(part.label, TEXT.name, box.w + 2 * NAME_OVERHANG + 1e-6);
+  const words = part.nameLines ? [...part.nameLines] : wrap(part.label, TEXT.name, box.w + 2 * NAME_OVERHANG + 1e-6);
   if (part.byOthers) words.push("(by others)");
   words.forEach((s, i) =>
     out.push({ t: "text", x: box.x + box.w / 2, y: top + h + SE.nameGap + i * SE.nameLine, s, size: TEXT.name, anchor: "middle", tag: "deviceName" }),

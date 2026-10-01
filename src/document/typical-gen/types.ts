@@ -66,6 +66,12 @@ export interface PartSpec {
   kind: PartKind;
   /** Words for the key and the wiring box, e.g. "Card Reader". */
   label: string;
+  /**
+   * The wiring-box name as set lines, when the drawing breaks it on purpose
+   * (SE-011: "Electric Lock w/" / "Built-in REX Switch"). Without it the name
+   * wraps to its box.
+   */
+  nameLines?: readonly string[];
   /** Maker and model, e.g. "HID, RP40". Placeholder until the library fills it. */
   productId: string;
   byOthers?: boolean;

@@ -118,3 +118,12 @@ describe("drawing details", () => {
     for (const d of digits) if (d.t === "text") expect(d.size).toBeCloseTo(5.04, 6);
   });
 });
+
+describe("set line breaks", () => {
+  it("breaks the A1 lock name where SE-011 does", async () => {
+    const { generateTypical } = await import("../src/document/typical-gen/index.ts");
+    const { DOOR_A1 } = await import("../src/document/typical-gen/presets/door-a1.ts");
+    const names = generateTypical(DOOR_A1).drawing.prims.filter((p) => p.t === "text" && p.tag === "deviceName").map((p) => (p as { s: string }).s);
+    expect(names).toEqual(expect.arrayContaining(["Electric Lock w/", "Built-in REX Switch", "(by others)"]));
+  });
+});
