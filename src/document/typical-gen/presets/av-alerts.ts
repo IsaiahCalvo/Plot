@@ -1,15 +1,18 @@
 import type { PartSpec, TypicalSpec } from "../types.ts";
-import { AV_LEGEND, backBox, cat6 } from "./av-parts.ts";
+import { AV_LEGEND, RJ45, backBox, cat6 } from "./av-parts.ts";
+import { HEAD_RACK, UTI1, UTI1_SIREN_JUMPER } from "./av-head-parts.ts";
 
 /**
- * Alerting devices: S4 siren (24 VDC, switched by a paging relay), S5 strobe
- * (Algo 8128, PoE) and S6 speaker-strobe (Algo 8186 horn over an Algo 8128).
- * Strobe lens heights follow NFPA 72 (80–96 in AFF); horns keep their bottom
- * at 80 in or more (ADA 307.2).
+ * Alerting devices: V4 siren (24 VDC from the UTI1 in the head-end, switched
+ * by its AUX contact), V5 strobe (Algo 8128, PoE) and V6 horn and strobe
+ * (Algo 8186 over an Algo 8128). Mounting follows Schneider's SEC-M01 M3
+ * rule for local alarm devices; strobe lenses stay inside NFPA 72's 80–96 in.
  */
 
-/** NFPA 72 18.5.5: wall strobe lens 80–96 in AFF (ada-and-heights.md). */
-export const NFPA_STROBE = { minIn: 80, maxIn: 96, rule: "NFPA 72 wall strobe lens height" };
+/** NFPA 72 18.5.5: the whole wall strobe lens 80–96 in AFF. */
+export const NFPA_STROBE = { minIn: 80, maxIn: 96, rule: "NFPA 72 wall strobe lens height", spanIn: 4.8 };
+
+const PAGING = { ceilingIn: 108, plenumIn: 24 } as const;
 
 const SIREN: PartSpec = {
   id: "SIR",
@@ -18,38 +21,50 @@ const SIREN: PartSpec = {
   productId: "24 VDC electronic siren (placeholder, by others)",
   byOthers: true,
   size: { w: 5, h: 5, d: 3.5 },
-  mount: { heightIn: 96, ref: "floor" },
+  // SEC-M01 M3: 18" below finished ceiling (9'-0" here), so 7'-6" to center.
+  mount: { heightIn: 90, ref: "floor" },
   slot: "wall",
   face: "both",
   dimension: true,
   terminals: [{ name: "+" }, { name: "-", text: "−" }],
+  within: "BOX",
 };
 
-const PAGING = { ceilingIn: 108, plenumIn: 24 } as const;
+/** The head-end's UTI1 as V4 needs it: the whole AUX CONTACT relay and the PAGE & MUSIC 24 VDC. */
+const UTI1_V4: PartSpec = {
+  ...UTI1,
+  keyed: false,
+  role: "remote",
+  nameLines: ["Universal Telephone", "Interface (Type V10)"],
+  boxNote: "AUX CONTACT; 24 VDC on PAGE & MUSIC + and −",
+  terminals: UTI1.terminals.filter((t) => ["NC", "AUXCOM", "NO", "PM+", "PM-"].includes(t.name)),
+  showAllTerminals: true,
+};
 
-export const SIREN_S4: TypicalSpec = {
-  code: "S4",
-  title: "Paging Type S4 Siren Detail",
+export const SIREN_V4: TypicalSpec = {
+  code: "V4",
+  title: "Paging Type V4 Detail",
   font: "arial",
   context: {
     kind: "av",
     ...PAGING,
-    views: [{ mount: "wall", caption: "Wall Mounted", widthIn: 48 }],
-    cableCallout: ["18/2 Cable", "to ceiling"],
+    views: [{ mount: "wall", caption: "Recessed Wall Mounted - Interior", widthIn: 48 }],
+    cableCallout: ["18/2 Cable", "thru J-hooks or 3/4\" conduit"],
   },
-  parts: [SIREN, backBox("BOX", "4 in Square Box", 96)],
-  cables: [{
-    id: "P3", code: "P3", label: "SIR-xx-yy", home: "To 24 VDC Supply thru Paging Relay",
-    conductors: [{ color: "Red", to: [{ part: "SIR", terminal: "+" }] }, { color: "Black", to: [{ part: "SIR", terminal: "-" }] }],
-  }],
-  avLines: [{ cable: "P3", drops: [{ part: "SIR", lands: ["+", "-"] }] }],
-  labelLegend: AV_LEGEND,
+  // The UTI1 is the head-end's (Type V10): drawn in the wiring, not keyed here.
+  parts: [SIREN, backBox("BOX", "4\" Square Box", 90), UTI1_V4, HEAD_RACK],
+  cables: [{ id: "U3", code: "U3", label: "SIR-yy-zz", conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] }],
+  avLines: [{ cable: "U3", from: { part: "UTI1", lands: ["NO", "PM-"] }, drops: [{ part: "SIR", lands: ["+", "-"] }] }],
+  jumpers: [UTI1_SIREN_JUMPER],
+  // The siren cable starts in the head-end rack: labelled by rack and port, as Schneider labels panel cables.
+  labelLegend: ["Cable Label:", "yy-Rack Number", "zz-Port Number"],
+  operation: {
+    heading: "Siren Operation",
+    paragraphs: ["Activation: Siren will sound while a page is active (UTI1 AUX contact programmed for paging)."],
+  },
   notes: {
-    heading: "Notes:",
-    paragraphs: [
-      "The paging relay switches +24 VDC to the siren: the supply's + goes to the relay common, the relay's normally open contact to Red. Bogen's UTI1 AUX contact and the Nyquist speaker relay are each rated 2 A at 30 VDC; keep the siren's current under the relay rating.",
-      "Size the 18/2 run for voltage drop at the siren's current. The siren is a paging alert, not a fire alarm appliance.",
-    ],
+    heading: "Note:",
+    paragraphs: ["Sirens shall be mounted 18\" below finished ceiling, or 7'-0\" AFF to center of device, unless otherwise noted."],
   },
 };
 
@@ -65,25 +80,26 @@ const STROBE: PartSpec = {
   face: "both",
   dimension: true,
   codeBand: NFPA_STROBE,
-  terminals: [],
-  internals: [{ kind: "jack", terminals: [] }],
+  terminals: [RJ45],
+  within: "BOX",
 };
 
-export const STROBE_S5: TypicalSpec = {
-  code: "S5",
-  title: "Paging Type S5 Strobe Detail",
+export const STROBE_V5: TypicalSpec = {
+  code: "V5",
+  title: "Paging Type V5 Detail",
   font: "arial",
-  context: { kind: "av", ...PAGING, views: [{ mount: "wall", caption: "Wall Mounted", widthIn: 48 }], cableCallout: ["CAT6 Cable", "to ceiling"] },
-  parts: [STROBE, backBox("BOX", "Double-Gang Box", 86, { w: 4, h: 4, d: 2.5 })],
+  context: { kind: "av", ...PAGING, views: [{ mount: "wall", caption: "Recessed Wall Mounted - Interior", widthIn: 48 }], cableCallout: ["CAT6 Cable", "thru J-hooks or 3/4\" conduit"] },
+  parts: [STROBE, backBox("BOX", "Double Gang Box", 86, { w: 4, h: 4, d: 2.5 })],
   cables: [cat6("A1", "To PoE Switch (By Others)", "STB-xx-yy", "STB")],
-  avLines: [{ cable: "A1", drops: [{ part: "STB", lands: [] }] }],
+  avLines: [{ cable: "A1", drops: [{ part: "STB", lands: ["ETHERNET"] }], outlet: true }],
   labelLegend: AV_LEGEND,
+  operation: {
+    heading: "Strobe Operation",
+    paragraphs: ["Activation: Strobe will flash on the alert pages set in the paging system. Not a fire alarm notification appliance."],
+  },
   notes: {
-    heading: "Notes:",
-    paragraphs: [
-      "Lens 80 in to 96 in AFF (NFPA 72 wall strobe height). Algo's bracket fits a single or double gang box.",
-      "PoE 802.3af Class 0: budget 15.4 W at the switch port. The strobe flashes on the alert pages set in the paging system; it does not replace a fire alarm strobe.",
-    ],
+    heading: "Note:",
+    paragraphs: ["Strobe lens shall be wholly between 80\" and 96\" AFF."],
   },
 };
 
@@ -98,29 +114,33 @@ const HORN_8186: PartSpec = {
   slot: "wall",
   face: "both",
   dimension: true,
-  terminals: [],
-  internals: [{ kind: "jack", terminals: [] }],
+  terminals: [RJ45],
+  within: "HBOX",
 };
 
-export const SPEAKER_STROBE_S6: TypicalSpec = {
-  code: "S6",
-  title: "Paging Type S6 Speaker-Strobe Detail",
+export const SPEAKER_STROBE_V6: TypicalSpec = {
+  code: "V6",
+  title: "Paging Type V6 Detail",
   font: "arial",
-  context: { kind: "av", ...PAGING, views: [{ mount: "wall", caption: "Wall Mounted", widthIn: 48 }], cableCallout: ["CAT6 Cables (2)", "to ceiling"] },
+  context: { kind: "av", ...PAGING, views: [{ mount: "wall", caption: "Recessed Wall Mounted - Interior", widthIn: 48 }], cableCallout: ["CAT6 Cables (2)", "thru J-hooks or 3/4\" conduit"] },
   parts: [
     HORN_8186,
-    { ...STROBE, mount: { heightIn: 84, ref: "floor" } },
-    backBox("HBOX", "Double-Gang Box", 98, { w: 4, h: 4, d: 2.5 }),
-    backBox("SBOX", "Double-Gang Box", 84, { w: 4, h: 4, d: 2.5 }),
+    { ...STROBE, mount: { heightIn: 84, ref: "floor" }, within: "SBOX" },
+    backBox("HBOX", "Double Gang Box", 98, { w: 4, h: 4, d: 2.5 }),
+    backBox("SBOX", "Double Gang Box", 84, { w: 4, h: 4, d: 2.5 }),
   ],
   cables: [cat6("A1", "To PoE Switch (By Others)", "HRN-xx-yy", "HRN"), cat6("A2", "To PoE Switch (By Others)", "STB-xx-yy", "STB")],
-  avLines: [{ cable: "A1", drops: [{ part: "HRN", lands: [] }] }, { cable: "A2", drops: [{ part: "STB", lands: [] }] }],
+  avLines: [
+    { cable: "A1", drops: [{ part: "HRN", lands: ["ETHERNET"] }], outlet: true },
+    { cable: "A2", drops: [{ part: "STB", lands: ["ETHERNET"] }], outlet: true },
+  ],
   labelLegend: AV_LEGEND,
+  operation: {
+    heading: "Horn and Strobe Operation",
+    paragraphs: ["Activation: Horn will sound pages and the strobe will flash on the alert pages set in the paging system."],
+  },
   notes: {
-    heading: "Notes:",
-    paragraphs: [
-      "Horn above, strobe below on one center line: the strobe lens 80–96 in AFF (NFPA 72); the horn sticks out 10 1/2 in, so its bottom stays at or above 80 in (ADA 307.2).",
-      "Two PoE 802.3af Class 0 ports: 15.4 W each at the switch. Each device registers to the paging system on its own.",
-    ],
+    heading: "Note:",
+    paragraphs: ["Strobe lens shall be wholly between 80\" and 96\" AFF."],
   },
 };

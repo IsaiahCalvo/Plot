@@ -33,16 +33,4 @@ export { GALAXY_CAMERAS } from "./presets/camera-galaxy.ts";
 export { EDC_CAMERAS } from "./presets/camera-library.ts";
 export { avViews, viewParts } from "./av-view.ts";
 export { avWiringDiagram } from "./av-wiring.ts";
-export {
-  AV_TYPICALS,
-  ATTENUATOR_S9,
-  CALL_SWITCH_S8,
-  HEAD_END_S10,
-  HORN_S3,
-  IP_SPEAKER_S7,
-  SIREN_S4,
-  SPEAKER_S1,
-  SPEAKER_S2,
-  SPEAKER_STROBE_S6,
-  STROBE_S5,
-} from "./presets/av-index.ts";
+export { AV_TYPICALS, V1, V2, V3, V4, V5, V6, V7, V8, V9, V10 } from "./presets/av-index.ts";

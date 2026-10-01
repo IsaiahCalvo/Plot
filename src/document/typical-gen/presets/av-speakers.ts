@@ -1,44 +1,42 @@
 import type { PartSpec, TypicalSpec } from "../types.ts";
-import { AMP_HOME, AV_LEGEND, BACK_CAN, NEXT, SUPPORT_RAILS, T725_TAPS, TILE_BRIDGE, backBox, ceilingSpeaker, speakerLine, tapLands } from "./av-parts.ts";
+import { AMP_HOME, AV_LEGEND, BACK_CAN, NEXT, SUPPORT_RAILS, T725_TAPS, TILE_BRIDGE, backBox, ceilingSpeaker, speakerLine, tapLands, tapText } from "./av-parts.ts";
 
 /**
- * Analog 25 V / 70 V speakers: S1 ceiling speaker (lay-in tile and hard lid),
- * S2 wall baffle, S3 horn (indoor and outdoor). Each wiring diagram draws the
- * line the way Bogen draws a parallel run: one cable, a drop to every
- * speaker, the hot on the speaker's tap and the common on COM.
+ * Analog 25 V / 70 V speakers: V1 ceiling speaker (lay-in tile and hard lid),
+ * V2 wall baffle, V3 horn (indoor and outdoor). Each wiring diagram loops the
+ * line in and out on every speaker's own screws, inside its back can or box,
+ * the way Bogen's parallel drawing does: Red on the tap, Black on COM.
  */
 
-const SPK = ceilingSpeaker("SPK", 1);
-const SPK2 = ceilingSpeaker("SPK2", 2, true);
-const SPK3 = ceilingSpeaker("SPK3", 0.5, true);
-const at = (p: PartSpec, i: number) => ({ part: p.id, terminal: tapLands(p)[i]! });
+const SPK = ceilingSpeaker("SPK", "70V 1W");
+const SPK2 = ceilingSpeaker("SPK2", "70V 2W", true);
+const SPK3 = ceilingSpeaker("SPK3", "70V 1/2W", true);
+const drops = (ps: PartSpec[]) => ps.map((p) => ({ part: p.id, lands: tapLands(p) }));
 
-export const SPEAKER_S1: TypicalSpec = {
-  code: "S1",
-  title: "Speaker Type S1 Ceiling Speaker Detail",
+export const SPEAKER_V1: TypicalSpec = {
+  code: "V1",
+  title: "Paging Type V1 Detail",
   font: "arial",
   context: {
     kind: "av",
     ceilingIn: 108,
     plenumIn: 24,
     views: [
-      { mount: "tile", caption: "Lay-In Tile Ceiling", parts: ["SPK", "CAN", "TB"] },
-      { mount: "hardLid", caption: "Hard-Lid (Gypsum Board) Ceiling", parts: ["SPK", "CAN", "RAIL"] },
+      { mount: "tile", caption: "Recessed Ceiling Mounted - Lay-In Tile", parts: ["SPK", "CAN", "TB"] },
+      { mount: "hardLid", caption: "Recessed Ceiling Mounted - Gypsum Board", parts: ["SPK", "CAN", "RAIL"] },
     ],
     cableCallout: ["16/2 Speaker Cable", "thru J-hooks"],
   },
   parts: [SPK, BACK_CAN, TILE_BRIDGE, SUPPORT_RAILS, SPK2, SPK3],
-  cables: [speakerLine("P1", AMP_HOME, "SPK-xx-yy", [SPK, SPK2, SPK3].map((p) => at(p, 0)), [SPK, SPK2, SPK3].map((p) => at(p, 1)))],
-  avLines: [{ cable: "P1", drops: [SPK, SPK2, SPK3].map((p) => ({ part: p.id, lands: tapLands(p) })), end: NEXT }],
+  cables: [speakerLine("U1", AMP_HOME, "SPK-xx-yy")],
+  avLines: [{ cable: "U1", drops: drops([SPK, SPK2, SPK3]), end: NEXT }],
   labelLegend: AV_LEGEND,
   notes: {
     heading: "Notes:",
     paragraphs: [
-      "Speakers connect in parallel across the 70 V line: Red to the tap, Black to COM, at every speaker. Never wire speakers in series (Bogen, Series/Parallel Speaker Wiring).",
-      "Set each speaker's tap to the watts on the plan (Bogen T725: 4, 2, 1, 1/2, 1/4 or 1/8 W). The same taps serve a 25 V line.",
-      "Add up the taps on each zone: keep the total at or under 80% of the amplifier's rated watts, and keep each run inside Bogen's wire loss chart for its length and gauge.",
-      "Hang the back can from the structure on its own support wire (by others); the tile and grid do not carry the speaker.",
-      "Keep polarity the same at every speaker. Do not ground speaker lines (Bogen).",
+      "1. Set each speaker's tap as shown on the plan. Total taps on a zone shall not exceed 80% of the amplifier rating.",
+      "2. Loop the speaker line in and out on each speaker's terminals. No splices outside the back can.",
+      "3. Support the back can from structure, independent of the ceiling (by others).",
     ],
   },
 };
@@ -56,29 +54,31 @@ const WALL_SPK: PartSpec = {
   dimension: true,
   terminals: T725_TAPS,
   showAllTerminals: true,
-  tapWatts: 2,
+  tapTerminal: "70V 2W",
+  tapText: tapText("70V 2W"),
+  within: "BOX",
 };
 
-export const SPEAKER_S2: TypicalSpec = {
-  code: "S2",
-  title: "Speaker Type S2 Wall Speaker Detail",
+export const SPEAKER_V2: TypicalSpec = {
+  code: "V2",
+  title: "Paging Type V2 Detail",
   font: "arial",
   context: {
     kind: "av",
     ceilingIn: 108,
     plenumIn: 24,
-    views: [{ mount: "wall", caption: "Wall Mounted - Interior", widthIn: 48 }],
-    cableCallout: ["16/2 Speaker Cable", "in wall to ceiling"],
+    views: [{ mount: "wall", caption: "Recessed Wall Mounted - Interior", widthIn: 48 }],
+    cableCallout: ["16/2 Speaker Cable", "thru J-hooks or 3/4\" conduit"],
   },
-  parts: [WALL_SPK, backBox("BOX", "Single-Gang Box", 90, { w: 2, h: 3, d: 2.5 })],
-  cables: [speakerLine("P1", AMP_HOME, "SPK-xx-yy", [at(WALL_SPK, 0)], [at(WALL_SPK, 1)])],
-  avLines: [{ cable: "P1", drops: [{ part: "SPK", lands: tapLands(WALL_SPK) }], end: NEXT }],
+  parts: [WALL_SPK, backBox("BOX", "Single Gang Box", 90, { w: 2, h: 3, d: 2.5 })],
+  cables: [speakerLine("U1", AMP_HOME, "SPK-xx-yy")],
+  avLines: [{ cable: "U1", drops: drops([WALL_SPK]), end: NEXT }],
   labelLegend: AV_LEGEND,
   notes: {
     heading: "Notes:",
     paragraphs: [
-      "The baffle sticks out 5 1/4 in, so in a corridor its bottom stays at or above 80 in AFF (ADA 307.2). Aim every baffle in a hall the same way; about one every 20 ft (Bogen).",
-      "Parallel on the 70 V line: Red to the tap set on the plan, Black to COM. Pass the line on to the next speaker; never in series.",
+      "1. Set the speaker's tap as shown on the plan.",
+      "2. Loop the speaker line in and out on the speaker's terminals. No splices outside the box.",
     ],
   },
 };
@@ -94,39 +94,40 @@ const HORN: PartSpec = {
   slot: "wall",
   face: "both",
   dimension: true,
-  terminals: [{ name: "+" }, { name: "-", text: "−" }],
+  // The two screws on the SPT15A's terminal plate, as Bogen's tap sheet prints them.
+  terminals: [{ name: "1" }, { name: "2" }],
   tapWatts: 7.5,
+  tapText: "Tap: Position 4 (7.5 W @ 70 V)",
+  within: "BOX",
 };
 
-export const HORN_S3: TypicalSpec = {
-  code: "S3",
-  title: "Speaker Type S3 Horn Detail",
+export const HORN_V3: TypicalSpec = {
+  code: "V3",
+  title: "Paging Type V3 Detail",
   font: "arial",
   context: {
     kind: "av",
     ceilingIn: 108,
     plenumIn: 24,
     views: [
-      { mount: "wall", caption: "Indoor - Wall Mounted", widthIn: 48, parts: ["HRN", "BOX"] },
-      { mount: "outdoor", caption: "Outdoor - Exterior Wall", widthIn: 48, parts: ["HRN", "WPB"] },
+      { mount: "wall", caption: "Surface Wall Mounted - Interior", widthIn: 48, parts: ["HRN", "BOX"] },
+      { mount: "outdoor", caption: "Surface Wall Mounted - Exterior", widthIn: 48, parts: ["HRN", "WPB"] },
     ],
     cableCallout: ["16/2 Speaker Cable", "in 3/4\" conduit"],
   },
   parts: [
     HORN,
-    { ...backBox("BOX", "4 in Square Box", 92), keyText: "4 in Square Box with Bogen HSES10 Mounting Strap" },
-    { ...backBox("WPB", "Weatherproof Box", 92, { w: 4.5, h: 4.5, d: 2.5 }, "weatherBox"), keyText: "Weatherproof Box with Bogen TCSPT1 Terminal Cover" },
+    { ...backBox("BOX", "4\" Square Box", 92), productId: "4 in square box with Bogen HSES10 strap" },
+    { ...backBox("WPB", "Weatherproof Box", 92, { w: 4.5, h: 4.5, d: 2.5 }, "weatherBox"), productId: "Weatherproof box with Bogen TCSPT1 terminal cover" },
   ],
-  cables: [speakerLine("P1", AMP_HOME, "HRN-xx-yy", [{ part: "HRN", terminal: "+" }], [{ part: "HRN", terminal: "-" }])],
-  avLines: [{ cable: "P1", drops: [{ part: "HRN", lands: ["+", "-"] }], end: NEXT }],
+  cables: [speakerLine("U1", AMP_HOME, "HRN-xx-yy")],
+  avLines: [{ cable: "U1", drops: [{ part: "HRN", lands: ["1", "2"] }], end: NEXT }],
   labelLegend: AV_LEGEND,
   notes: {
     heading: "Notes:",
     paragraphs: [
-      "Set the rotary selector to the watts on the plan (SPT15A at 70 V: 15, 7.5, 3.8, 1.8 or 0.9 W; at 25 V: 15, 7.5, 1.8, 0.94 or 0.46 W). Do not use the settings Bogen marks with an asterisk.",
-      "The horn sticks out 9 1/4 in: its bottom stays at or above 80 in AFF wherever people walk under it (ADA 307.2).",
-      "Outdoors: the SPT15A is weatherproof and all metal; land the conduit on the TCSPT1 terminal cover and leave a drip loop.",
-      "Parallel on the 70 V line, the same as every speaker on the zone.",
+      "1. Set the horn's selector to the position on the plan. On a 70 V line use positions 1 to 5 only; positions 6 and 7 are for a 25 V line.",
+      "2. Exterior: 3/4\" conduit and fittings rated for wet locations, into the TCSPT1 terminal cover.",
     ],
   },
 };

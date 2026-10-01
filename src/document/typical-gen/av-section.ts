@@ -1,23 +1,23 @@
-import { TEXT, WEIGHT, pt, type Prim } from "./geometry.ts";
-import { formatHeight } from "./parts.ts";
+import { TEXT, WEIGHT, bounds, pt, type Prim } from "./geometry.ts";
 import { placeSymbol } from "./symbols/index.ts";
-import { keyColumn, type Keyed, type ViewOut } from "./av-view-parts.ts";
+import { placeCallouts, type Callout } from "./camera-callouts.ts";
+import { keyAt, type ViewOut } from "./av-view-parts.ts";
 import type { AvContext, AvView, PartSpec } from "./types.ts";
 
 /**
- * Ceiling sections for ceiling speakers, after SE-011's N1 sections: slab
- * with its hatch, plenum, and the finished ceiling, at 1:16 so a 13 in grille
+ * Ceiling sections for ceiling speakers, after SE-011's N1 sections: slab with
+ * its hatch, plenum, and the finished ceiling, at 1:16 so a 13 in grille
  * reads. Lay-in tile: T-bar grid, tile cut for the speaker, Bogen TB8 tile
- * bridge on the tile, RE84 back can on the bridge. Hard lid: gypsum board,
- * framing, support rails across the framing, the can on the rails. The
- * speaker is Bogen's own cone drawing, cone down, flange on the ceiling.
- * Key numbers stand in a column on the right with leaders, as on SEC-O01.
+ * bridge on the tile, RE84 back can on the bridge. Gypsum board: ceiling
+ * framing hung from the slab, the board under it, support rails resting on
+ * the framing above the ceiling, the can hung between them. Key bubbles sit
+ * on the parts (N1); cables, boxes and framing are named by words on leaders.
  */
 
 /** Paper inches per real inch: 1:16. */
 export const AV_SECTION = 1 / 16;
 const S = AV_SECTION;
-export const SECTION_W = 44 * S;
+export const SECTION_W = 52 * S;
 const SLAB_H = pt(4.5);
 const bi = { bold: true, italic: true } as const;
 
@@ -45,39 +45,45 @@ export function ceilingView(view: AvView, ctx: AvContext, parts: PartSpec[], key
   out.push(...slab(x0, y0));
   const slabBottom = y0 + SLAB_H;
   const ceil = slabBottom + ctx.plenumIn * S;
-  const cx = x0 + 18.5 * S;
+  const cx = x0 + 23 * S;
   const X = (inches: number) => cx + inches * S;
   const tile = view.mount === "tile";
   const lidT = (tile ? 0.75 : 0.625) * S;
   const lidTop = ceil - lidT;
   const fill = "#f2f2f2";
+  const find = (f: (p: PartSpec) => boolean) => parts.find(f);
+  const keyed: { id: string; x: number; y: number; dx?: number; dy?: number }[] = [];
+  const callouts: Callout[] = [];
   // Ceiling board, cut for the speaker; lay-in tile breaks at the T-bars 12 in each side.
   const cuts: [number, number][] = tile ? [[x0, X(-12.5)], [X(-11.5), X(-6.25)], [X(6.25), X(11.5)], [X(12.5), x0 + SECTION_W]] : [[x0, X(-6.25)], [X(6.25), x0 + SECTION_W]];
   for (const [a, b] of cuts) out.push(rect(a, lidTop, b - a, lidT, tile ? "tile" : "gypsum", WEIGHT.thin, fill));
-  // Under the ceiling on the left, clear of the grid, the bridge and the grille.
-  const words = ["Finished Ceiling", `${formatHeight(ctx.ceilingIn)} AFF`, ...(tile ? [] : ["Gypsum Board"])];
-  words.forEach((s, i) => out.push({ t: "text", x: x0, y: ceil + pt(7) + i * pt(6), s, size: TEXT.body, ...bi, tag: "ceilingLabel" }));
-  let seat = lidTop; // top of whatever the can sits on
-  const keyed: Keyed[] = [];
-  const find = (f: (p: PartSpec) => boolean) => parts.find(f);
+  out.push({ t: "text", x: x0, y: lidTop - pt(2.5), s: "Finished Ceiling", size: TEXT.body, ...bi, tag: "ceilingLabel" });
+  let seat = lidTop; // what the can's bottom sits on
   if (tile) {
     for (const t of [-12, 12]) out.push({ t: "poly", pts: [[X(t - 0.6), ceil], [X(t + 0.6), ceil], [X(t), ceil], [X(t), ceil - 1.6 * S]], w: WEIGHT.thin, tag: "tbar" });
     const bridge = find((p) => p.art === "tileBridge");
     if (bridge) {
       const h = 0.75 * S;
       out.push(rect(X(-11.375), lidTop - h, 5.25 * S, h, "tileBridge"), rect(X(6.125), lidTop - h, 5.25 * S, h, "tileBridge"));
-      keyed.push({ id: bridge.id, x: X(11.375), y: lidTop - h / 2 });
+      keyed.push({ id: bridge.id, x: X(9), y: lidTop - h, dx: pt(5), dy: -pt(8) });
       seat = lidTop - h;
     }
   } else {
-    for (const t of [-16, 16]) out.push(rect(X(t - 0.8), lidTop - 2.5 * S, 1.6 * S, 2.5 * S, "framing"));
+    // Ceiling framing, 24 in on centre, hung from the slab; the board is screwed to its underside.
+    const fh = 3.625 * S;
+    for (const t of [-12, 12]) {
+      const fx = X(t - 0.8125);
+      out.push({ t: "poly", pts: [[fx + 1.625 * S, lidTop - fh], [fx, lidTop - fh], [fx, lidTop], [fx + 1.625 * S, lidTop]], w: WEIGHT.box, tag: "framing" });
+      out.push({ t: "line", x1: X(t), y1: lidTop - fh, x2: X(t), y2: slabBottom, w: WEIGHT.thin, tag: "hangerWire" });
+    }
+    callouts.push({ lines: ["Ceiling Framing (by others)"], target: [X(12.8125), lidTop - fh / 2], side: 1, end: "arrow" });
     const rails = find((p) => p.art === "rails");
     if (rails) {
+      // Rails rest on the framing, above the ceiling, and carry the can by its sides.
       const h = 0.75 * S;
-      // Rails rest on the framing and hold the can at its sides; the can's ring sits on the board.
-      const ry = lidTop - 2.5 * S - h;
-      out.push(rect(X(-16.8), ry, 10.675 * S, h, "rails"), rect(X(6.125), ry, 10.675 * S, h, "rails"));
-      keyed.push({ id: rails.id, x: X(16.8), y: ry + h / 2 });
+      const ry = lidTop - fh - h;
+      out.push(rect(X(-13), ry, 6.875 * S, h, "rails"), rect(X(6.125), ry, 6.875 * S, h, "rails"));
+      keyed.push({ id: rails.id, x: X(10), y: ry, dx: pt(5), dy: -pt(8) });
     }
   }
   const can = find((p) => p.art === "backCan");
@@ -85,7 +91,7 @@ export function ceilingView(view: AvView, ctx: AvContext, parts: PartSpec[], key
   if (can) {
     canTop = seat - can.size.h * S;
     out.push(rect(X(-can.size.w / 2), canTop, can.size.w * S, can.size.h * S, "backCan", WEIGHT.box));
-    keyed.push({ id: can.id, x: X(can.size.w / 2), y: canTop + (can.size.h * S) / 3 });
+    keyed.push({ id: can.id, x: X(4.9), y: canTop + pt(6) });
     // Support wires from the can to the structure (independent support, by others).
     for (const s of [-1, 1]) out.push({ t: "line", x1: X(s * (can.size.w / 2 - 0.5)), y1: canTop, x2: X(s * (can.size.w / 2 - 0.5)), y2: slabBottom, w: WEIGHT.thin, dash: [1.75, 1.25], tag: "supportWire" });
   }
@@ -94,15 +100,46 @@ export function ceilingView(view: AvView, ctx: AvContext, parts: PartSpec[], key
     const gw = spk.size.w;
     out.push(rect(X(-gw / 2), ceil, gw * S, 0.35 * S, "grille", WEIGHT.box));
     out.push(...placeSymbol("bogenSpeakerSide", cx, ceil, { rotate: 90, tag: "speakerArt" }));
-    keyed.push({ id: spk.id, x: X(gw / 2), y: ceil + 0.175 * S });
+    keyed.push({ id: spk.id, x: cx, y: ceil + 0.35 * S + pt(5) });
   }
-  // Field cable: out of the can's top, up to the J-hooks, then away to the left.
+  cable(out, callouts, ctx, spk, can, X, slabBottom, canTop);
+  out.push(...keyed.filter((k) => keys.has(k.id)).flatMap((k) => keyAt(k.x, k.y, keys.get(k.id)!, k.dx, k.dy)));
+  const art = bounds(out);
+  // Words stand right of the can, as N1's do, with leaders back to what they name.
+  out.push(...placeCallouts(out, { ...art, x: X(-7), w: X(7) - X(-7) }, callouts, { top: slabBottom + pt(4), bottom: ceil + pt(12) }));
+  return { prims: out, w: SECTION_W, h: ceil + pt(18) - top };
+}
+
+/**
+ * The field cable: in from the left on J-hooks, then into the back can through
+ * a cable connector to the speaker's terminal strip (analog), or onto a
+ * Telecom Outlet on the can with a CAT6 patch cord into the can (IP, as N1).
+ */
+function cable(out: Prim[], callouts: Callout[], ctx: AvContext, spk: PartSpec | undefined, can: PartSpec | undefined, X: (n: number) => number, slabBottom: number, canTop: number) {
+  if (!can) return;
   const run = slabBottom + 4 * S;
-  if (can) {
-    out.push({ t: "poly", pts: [[X(-3), canTop], [X(-3), run], [x0, run]], w: WEIGHT.box, tag: "fieldCable" });
-    for (const hx of [X(-3) - 8 * S]) out.push({ t: "poly", pts: [[hx, slabBottom], [hx, run + 0.6 * S], [hx - 0.8 * S, run + 0.6 * S], [hx - 0.8 * S, run - 0.2 * S]], w: WEIGHT.thin, tag: "jhook" });
-    (ctx.cableCallout ?? []).forEach((s, i) => out.push({ t: "text", x: x0, y: run + pt(7) + i * pt(6), s, size: TEXT.body, tag: "callout" }));
+  const ip = !!spk?.terminals.some((t) => t.jack);
+  const dropX = ip ? X(-9) : X(-3);
+  const oyTop = canTop - 4.5 * S;
+  const x0 = X(-23);
+  out.push({ t: "poly", pts: [[x0, run], [dropX, run], [dropX, ip ? oyTop : canTop - 0.5 * S]], w: WEIGHT.box, tag: "fieldCable" });
+  for (const hx of [X(-11)]) out.push({ t: "poly", pts: [[hx, slabBottom], [hx, run + 0.6 * S], [hx - 0.8 * S, run + 0.6 * S], [hx - 0.8 * S, run - 0.2 * S]], w: WEIGHT.thin, tag: "jhook" });
+  // Cable words under the run, at the left, as on SEC-O01.
+  (ctx.cableCallout ?? []).forEach((t, i) => out.push({ t: "text", x: x0, y: run + pt(7) + i * pt(6), s: t, size: TEXT.body, tag: "callout" }));
+  if (ip) {
+    // Telecom outlet in a box on the can's side, patch cord over into the can.
+    const ox = X(-9.75);
+    const oy = canTop - 4.5 * S;
+    out.push(rect(ox, oy, 1.5 * S, 2.25 * S, "telecomOutlet", WEIGHT.box));
+    out.push({ t: "path", segs: [["M", ox + 1.5 * S, oy + 0.6 * S], ["C", X(-6), oy - 1.5 * S, X(-3), canTop - 2.5 * S, X(-2), canTop]], w: WEIGHT.thin, tag: "patchCord" });
+    callouts.push({ lines: ["Telecom Outlet"], target: [ox + 1.5 * S, oy + 1.6 * S], side: 1, end: "arrow" });
+    callouts.push({ lines: ["CAT6 Patch Cord"], target: [X(-5.2), canTop - 1.9 * S], side: 1, end: "tap" });
+    return;
   }
-  out.push(...keyColumn(keyed, keys, x0 + SECTION_W - pt(6)));
-  return { prims: out, w: SECTION_W, h: ceil + pt(7) + words.length * pt(6) - top };
+  // Cable connector on the can top, the conductors on to the speaker's terminal strip inside the can.
+  out.push(rect(X(-3.4), canTop - 0.5 * S, 0.8 * S, 0.5 * S, "cableConnector", WEIGHT.thin));
+  out.push(rect(X(-5.5), canTop + 0.6 * S, 1.6 * S, 0.9 * S, "terminalStrip", WEIGHT.thin));
+  out.push({ t: "poly", pts: [[X(-3), canTop], [X(-3), canTop + 1.05 * S], [X(-3.9), canTop + 1.05 * S]], w: WEIGHT.thin, tag: "conductors" });
+  callouts.push({ lines: ["Cable Connector"], target: [X(-2.6), canTop - 0.25 * S], side: 1, end: "arrow" });
+  callouts.push({ lines: ["Speaker Terminal Strip"], target: [X(-3.9), canTop + 0.6 * S], side: 1, end: "arrow" });
 }

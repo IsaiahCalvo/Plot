@@ -1,25 +1,51 @@
 import type { TypicalSpec } from "../types.ts";
-import { HORN_S3, SPEAKER_S1, SPEAKER_S2 } from "./av-speakers.ts";
-import { SIREN_S4, SPEAKER_STROBE_S6, STROBE_S5 } from "./av-alerts.ts";
-import { CALL_SWITCH_S8, IP_SPEAKER_S7 } from "./av-ip.ts";
-import { ATTENUATOR_S9, HEAD_END_S10 } from "./av-head.ts";
+import { HORN_V3, SPEAKER_V1, SPEAKER_V2 } from "./av-speakers.ts";
+import { SIREN_V4, SPEAKER_STROBE_V6, STROBE_V5 } from "./av-alerts.ts";
+import { CALL_SWITCH_V8, IP_SPEAKER_V7 } from "./av-ip.ts";
+import { ATTENUATOR_V9, HEAD_END_V10 } from "./av-head.ts";
 
 /**
- * The AV / paging typicals, family S (speakers and paging), in code order.
- * S keeps clear of Schneider's door (A–G), intercom (K), misc (M) and camera
- * (N–R) families; their field cables use codes P1–P4 (paging) and A1 (CAT6).
+ * The AV / paging typicals, family V (voice and paging), in code order. No
+ * Schneider set (A–I, K, L, M, N–R, S) and not Elyon's Rock Center AV set
+ * ("Speaker S7") uses V, so a V tag reads as paging only. Their field cables
+ * use codes U1–U4, which appear in no Schneider or Elyon legend, and A1 (CAT6).
  */
-export const AV_TYPICALS: readonly TypicalSpec[] = [
-  SPEAKER_S1,
-  SPEAKER_S2,
-  HORN_S3,
-  SIREN_S4,
-  STROBE_S5,
-  SPEAKER_STROBE_S6,
-  IP_SPEAKER_S7,
-  CALL_SWITCH_S8,
-  ATTENUATOR_S9,
-  HEAD_END_S10,
-];
 
-export { ATTENUATOR_S9, CALL_SWITCH_S8, HEAD_END_S10, HORN_S3, IP_SPEAKER_S7, SIREN_S4, SPEAKER_S1, SPEAKER_S2, SPEAKER_STROBE_S6, STROBE_S5 };
+/** Fill each conductor's landings from the lines that draw it, so the library and terminal editor see them. */
+function withLandings(spec: TypicalSpec): TypicalSpec {
+  const cables = spec.cables.map((c) => {
+    const lines = (spec.avLines ?? []).filter((l) => l.cable === c.id);
+    if (!lines.length || !c.conductors.length) return c;
+    const conductors = c.conductors.map((k, i) => ({
+      ...k,
+      to: lines.flatMap((l) => [...(l.from ? [l.from] : []), ...l.drops].filter((st) => st.lands[i]).map((st) => ({ part: st.part, terminal: st.lands[i]! }))),
+    }));
+    return { ...c, conductors };
+  });
+  return { ...spec, cables };
+}
+
+export const AV_TYPICALS: readonly TypicalSpec[] = [
+  SPEAKER_V1,
+  SPEAKER_V2,
+  HORN_V3,
+  SIREN_V4,
+  STROBE_V5,
+  SPEAKER_STROBE_V6,
+  IP_SPEAKER_V7,
+  CALL_SWITCH_V8,
+  ATTENUATOR_V9,
+  HEAD_END_V10,
+].map(withLandings);
+
+const byCode = (code: string) => AV_TYPICALS.find((t) => t.code === code)!;
+export const V1 = byCode("V1");
+export const V2 = byCode("V2");
+export const V3 = byCode("V3");
+export const V4 = byCode("V4");
+export const V5 = byCode("V5");
+export const V6 = byCode("V6");
+export const V7 = byCode("V7");
+export const V8 = byCode("V8");
+export const V9 = byCode("V9");
+export const V10 = byCode("V10");

@@ -5,8 +5,8 @@ import type { PartSpec, TypicalSpec } from "./typical-gen/types.ts";
 import { emptyOperation, type Typical, type TypicalPart } from "./typicals.ts";
 
 /**
- * The AV / paging Typicals Plot ships (family S, section S): one per
- * generator preset S1–S10, with its keyed parts, notes, cable label rule and
+ * The AV / paging Typicals Plot ships (family V, section V): one per
+ * generator preset V1–V10, with its keyed parts, notes, cable label rule and
  * default cables taken from the preset, so they drop into a job like A1.
  */
 
@@ -21,18 +21,18 @@ function keyedPart(key: number, p: PartSpec): TypicalPart {
   return { key, description, maker, partNumber, byOthers: !!p.byOthers };
 }
 
-/** "Speaker Type S1 Ceiling Speaker Detail" -> "Ceiling Speaker Detail". */
-const titleOf = (spec: TypicalSpec) => spec.title.replace(/^.*?Type S\d+\s+/, "");
+/** "Paging Type V1 Detail" -> "Detail". */
+const titleOf = (spec: TypicalSpec) => spec.title.replace(/^.*?Type V\d+:?\s+/, "");
 
 function avTypical(spec: TypicalSpec): Typical {
   const keys = keyNumbers(spec);
   const number = Number(spec.code.slice(1));
-  const codes = [...new Set(spec.cables.map((c) => c.code).filter((c) => /^(P\d|A1)$/.test(c)))];
+  const codes = [...new Set(spec.cables.map((c) => c.code).filter((c) => /^(U\d|A1)$/.test(c)))];
   const rule = spec.cables.find((c) => c.label)?.label ?? "";
   return {
     id: `lib-av-${spec.code.toLowerCase()}`,
     kind: "av",
-    family: "S",
+    family: "V",
     number,
     title: titleOf(spec),
     subtitle: spec.parts.find((p) => keys.get(p.id) === 1)?.label ?? "",

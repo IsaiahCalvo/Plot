@@ -27,7 +27,7 @@ BR suffix models (e.g. S86T725PG8WBR) have a rear screw terminal strip for the t
 
 - **Network:** RJ45, Cat5 or better, PoE.
 - **Relay:** one Form C SPDT, 2 A @ 30 VDC. The A&E spec names the connections: `NC`, `Common`, `NO`, and `G` (ground). The install guide says `NO`/`COM` for a normally open device and `NC`/`COM` for normally closed. Use only on 12 V / 24 V circuits. Meant to mute the room's A/V.
-- **CAN bus** (pluggable, for call switches): `CAN_H`, `CAN_L` on a Cat5 twisted pair, plus `5V` and ground.
+- **CAN bus** (pluggable, for call switches): `CAN_H`, `CAN_L` on a Cat5 twisted pair, plus `5V` and ground. The module prints the block "CAN 2.0" as `5V`, `CANH`, `CANL`, `GND`, then the relay's `NC`, `COM`, `NO` (NQ-S1810CT-T1 installation guide, Figure 3).
 - **Aux speaker out** (NQ-S1810CT-T1 only): feeds up to four passive 25 V or 70 V speakers. 4 W total (four at 1 W or two at 2 W). All aux speakers on the same tap voltage.
 
 ### NQ-E7020 digital call switch
@@ -40,6 +40,7 @@ BR suffix models (e.g. S86T725PG8WBR) have a rear screw terminal strip for the t
 ### Analog speakers
 
 - Two wire leads (or BR screw terminals): the common and the tap for the chosen watts. Parallel on a 25 V or 70 V line.
+- T725 primary: COM (Black) and nine taps. 25 V only: 4 W Brown, 2 W Red, 1 W Orange. Shared: Yellow 70 V 4 W / 25 V 1/2 W, Green 70 V 2 W / 25 V 1/4 W, Blue 70 V 1 W / 25 V 1/8 W. 70 V only: 1/2 W Violet, 1/4 W Gray, 1/8 W White. Bogen's NQ-S1810CT-T1 guide (Figure 5) prints "70V/4W yellow wire, 25V/4W brown wire, COM black wire" on the same transformer.
 - Cable: common practice is 18/2 or 16/2 speaker cable, not given by Bogen on the sheets read.
 
 ## Mounting height and spacing

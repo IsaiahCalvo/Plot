@@ -2,93 +2,152 @@ import { TEXT, WEIGHT, pt, textWidth, wrap, type Prim } from "./geometry.ts";
 import { SE } from "./se011.ts";
 import { jack, openTerminal, TERMINAL_R } from "./symbols.ts";
 import { placeSymbol } from "./symbols/index.ts";
-import { avTerminalText, type AvSlot } from "./av-wiring-layout.ts";
-import type { PartSpec } from "./types.ts";
+import { avTerminalText, isJack, type AvSlot } from "./av-wiring-layout.ts";
+import type { PartSpec, Terminal } from "./types.ts";
 
 /**
- * AV device boxes, drawn the way SE-011 draws a device (0.5 pt box, terminals
- * as open circles on the top edge, names sideways in Arial, the device name
- * under the box) plus Bogen's own art inside: the T725 transformer and the
- * cone speaker in speakers and horns, the attenuator knob in attenuators,
- * and an RJ45 jack for network devices.
+ * AV device boxes, drawn the way SE-011 draws a device (0.5 pt box, screw
+ * terminals as open circles on the top edge, names sideways in Arial, the
+ * device name under the box). Flying leads (AT35A) have no screw: the lead
+ * leaves the box and is spliced, so only its words are printed. Jacks are
+ * squares with the word the product prints under them (ETHERNET, FXS/FXO,
+ * POWER). Bogen's art sits under the names: the T725 transformer wired from
+ * COM and the tap to its primary and from its secondary to the cone, and the
+ * attenuator knob.
  */
 
 const WORDS = { font: "arial" } as const;
-/** Art sits this far under the deepest terminal name. */
 const ART_GAP = pt(4);
 const COIL_H = pt(27);
+/** Jack square side and its centre under the box top. */
+const JACK_S = pt(13.5);
+const JACK_Y = pt(12);
+
+const isLead = (t: Terminal) => !!t.lead && !t.jack;
+const named = (slot: AvSlot) => slot.terminals.filter((t) => !isJack(t));
 
 /** Depth taken by the sideways terminal names, from the box top. */
 export function namesDepth(slot: AvSlot): number {
-  const widths = slot.terminals.map((t) => textWidth(avTerminalText(t), TEXT.body, WORDS));
+  const widths = named(slot).map((t) => textWidth(avTerminalText(t), TEXT.body, WORDS));
   return widths.length ? Math.max(...widths) + SE.termTextTop : 0;
 }
 
 /** Analog speakers and horns carry a line transformer (they have a tap); IP speakers have their own amplifier. */
-const hasCoil = (p: PartSpec) => (p.kind === "speaker" || p.kind === "horn") && p.tapWatts !== undefined;
+const hasCoil = (p: PartSpec) => p.kind === "speaker" && p.tapTerminal !== undefined;
 const isSpeaker = (p: PartSpec) => p.kind === "speaker" || p.kind === "horn";
 
 export function avBoxHeight(slot: AvSlot): number {
   const p = slot.part;
-  const art = hasCoil(p) ? COIL_H + pt(6) : p.kind === "attenuator" || isSpeaker(p) ? pt(26) : 0;
-  return Math.max(SE.deviceH, namesDepth(slot) + (art ? ART_GAP + art : pt(1)));
+  const relay = slot.pins.has("NC") && slot.pins.has("AUXCOM") && slot.pins.has("NO");
+  const art = hasCoil(p) ? COIL_H + pt(6) : p.kind === "attenuator" || isSpeaker(p) ? pt(26) : relay ? pt(12) : 0;
+  const jacks = slot.jacks.size ? JACK_Y + JACK_S / 2 + pt(10) : 0;
+  return Math.max(SE.deviceH, namesDepth(slot) + (art ? ART_GAP + art : pt(1)), jacks);
 }
 
-/** The words under a box: its name (wrapped to the box), "(by others)", and the tap a speaker is set to. */
+/** The words under a box: its name (wrapped to the box), "(by others)", the tap and the box note. */
 export function nameLines(slot: AvSlot): string[] {
   const p = slot.part;
   const words = p.nameLines ? [...p.nameLines] : wrap(p.label, TEXT.name, slot.box.w + pt(3) + 1e-6);
   if (p.byOthers) words.push("(by others)");
-  if (p.tapWatts !== undefined) words.push(`Tap: ${wattText(p.tapWatts)}`);
-  // The box note (an end-of-line setting, say) goes under the name.
+  if (p.tapText) words.push(p.tapText);
   if (p.boxNote) words.push(...wrap(p.boxNote, TEXT.name, slot.box.w + pt(24)));
   return words;
 }
 
-/** 0.5 -> "1/2 W", 0.125 -> "1/8 W", 7.5 -> "7.5 W". */
-export function wattText(w: number): string {
-  const frac: Record<string, string> = { "0.125": "1/8", "0.25": "1/4", "0.5": "1/2" };
-  return `${frac[String(w)] ?? String(w)} W`;
-}
+/** Plug end of a cord above a jack: the top of the plug, where the cord comes in. */
+export const plugTop = (devTop: number) => devTop - pt(4.5) - pt(18);
 
-export function drawAvDevice(slot: AvSlot, top: number): Prim[] {
+export function drawAvDevice(slot: AvSlot, top: number, nameTop?: number): Prim[] {
   const { part, box } = slot;
   const h = avBoxHeight(slot);
   const out: Prim[] = [{ t: "rect", x: box.x, y: top, w: box.w, h, sw: WEIGHT.box, tag: `device:${part.id}` }];
   for (const t of slot.terminals) {
+    if (isJack(t)) {
+      const x = slot.jacks.get(t.name)!;
+      if (t.jack === "cord") continue;
+      out.push({ ...jack(x, top + JACK_Y, JACK_S), tag: "jack" });
+      out.push({ t: "text", x, y: top + JACK_Y + JACK_S / 2 + pt(6), s: t.text ?? t.name, size: TEXT.body, anchor: "middle", font: "arial", tag: "jackName" });
+      continue;
+    }
     const x = slot.pins.get(t.name)!;
-    const cy = top + SE.pitch / 2;
-    out.push({ t: "line", x1: x, y1: top, x2: x, y2: cy - TERMINAL_R, w: WEIGHT.wire, tag: "pinStub" });
-    out.push(...openTerminal(x, cy));
+    if (!isLead(t)) {
+      const cy = top + SE.pitch / 2;
+      out.push({ t: "line", x1: x, y1: top, x2: x, y2: cy - TERMINAL_R, w: WEIGHT.wire, tag: "pinStub" });
+      out.push(...openTerminal(x, cy));
+    }
     out.push({ t: "text", x: x + SE.termTextDx, y: top + SE.termTextTop, s: avTerminalText(t), size: TEXT.body, rot: -90, anchor: "end", font: "arial", tag: "terminalName" });
   }
-  if (slot.jackX !== undefined) {
-    const jy = top + pt(20);
-    out.push({ ...jack(slot.jackX, jy), tag: "jack" });
-    out.push({ t: "text", x: slot.jackX, y: jy + pt(15), s: "RJ45", size: TEXT.body, anchor: "middle", font: "arial", tag: "jackName" });
-  }
   out.push(...art(slot, top));
+  const nt = nameTop ?? top + h;
   nameLines(slot).forEach((s, i) =>
-    out.push({ t: "text", x: box.x + box.w / 2, y: top + h + SE.nameGap + i * SE.nameLine, s, size: TEXT.name, anchor: "middle", tag: "deviceName" }),
+    out.push({ t: "text", x: box.x + box.w / 2, y: nt + SE.nameGap + i * SE.nameLine, s, size: TEXT.name, anchor: "middle", tag: "deviceName" }),
   );
   return out;
 }
 
-/** Bogen's art under the terminal names: transformer and speaker, or the attenuator knob. */
+/** Bogen's art under the terminal names: transformer and speaker, a lone speaker, or the attenuator knob. */
 function art(slot: AvSlot, top: number): Prim[] {
   const { part, box } = slot;
   const y = top + namesDepth(slot) + ART_GAP;
-  const left = slot.jackX !== undefined ? slot.jackX + pt(13.5) : box.x;
+  const jackRight = Math.max(box.x, ...[...slot.jacks.values()].map((x) => x + pt(10)));
+  const left = jackRight;
   const room = box.x + box.w - left;
   if (hasCoil(part)) {
-    // T725 origin sits 4 pt right of the primary coil's left edge; the speaker's origin is its front flange.
     const cx = left + room / 2;
-    return [
-      ...placeSymbol("bogenT725", cx - pt(10), y, { tag: "art:transformer" }),
-      ...placeSymbol("bogenSpeakerIcon", cx + pt(15), y + COIL_H / 2, { tag: "art:speaker" }),
-    ];
+    const ox = cx - pt(10);
+    const sx = cx + pt(15);
+    const sy = y + COIL_H / 2;
+    const wire = (pts: [number, number][]): Prim => ({ t: "poly", pts, w: WEIGHT.wire, tag: "art:lead" });
+    const out = [...placeSymbol("bogenT725", ox, y, { tag: "art:transformer" }), ...placeSymbol("bogenSpeakerIcon", sx, sy, { tag: "art:speaker" })];
+    // Line side: COM to the primary's bottom lead, the tap in use to its top lead (Bogen's T725 drawing).
+    const lx = ox - 0.03993;
+    const from = y - pt(1.5);
+    const com = slot.pins.get("COM");
+    const tap = part.tapTerminal ? slot.pins.get(part.tapTerminal) : undefined;
+    if (com !== undefined) out.push(wire([[com, from], [com, y + COIL_H], [lx, y + COIL_H]]));
+    if (tap !== undefined) out.push(wire([[tap, from], [lx - pt(1.5), from], [lx - pt(1.5), y], [lx, y]]));
+    // Secondary to the voice coil.
+    const qx = ox + 0.13194;
+    const mx = sx - 0.13082;
+    out.push(wire([[qx, y], [qx + pt(3), y], [qx + pt(3), sy - pt(2.3)], [mx, sy - pt(2.3)]]));
+    out.push(wire([[qx, y + COIL_H], [qx + pt(3), y + COIL_H], [qx + pt(3), sy + pt(2.3)], [mx, sy + pt(2.3)]]));
+    return out;
   }
+  const [nc, com, no] = [slot.pins.get("NC"), slot.pins.get("AUXCOM"), slot.pins.get("NO")];
+  if (nc !== undefined && com !== undefined && no !== undefined) return relayArt(nc, com, no, y);
+  if (part.kind === "horn" && part.tapText) return hornArt(left + room / 2, y + pt(2));
   if (isSpeaker(part)) return placeSymbol("bogenSpeakerIcon", left + room / 2 + pt(5), y + pt(12), { tag: "art:speaker" });
   if (part.kind === "attenuator") return placeSymbol("bogenAttenuatorDial", left + room / 2, y + pt(12), { tag: "art:dial" });
   return [];
+}
+
+/**
+ * A re-entrant horn seen from the side (driver, folded throat, bell) with its
+ * rotary tap selector beside it, after Bogen's SPT15A tap sheet.
+ */
+function hornArt(cx: number, y: number): Prim[] {
+  const P = (dx: number, dy: number): [number, number] => [cx + pt(dx), y + pt(dy)];
+  const line = (pts: [number, number][], tag = "art:horn"): Prim => ({ t: "poly", pts, w: WEIGHT.wire, tag });
+  return [
+    // Driver can, throat and bell, mouth to the right.
+    line([P(-14, 7), P(-8, 7), P(-8, 15), P(-14, 15)]),
+    line([P(-8, 9), P(-2, 9), P(10, 1), P(10, 21), P(-2, 13), P(-8, 13)]),
+    line([P(4, 5), P(4, 17)]),
+    // Selector: knob with its pointer.
+    { t: "circle", cx: cx - pt(11), cy: y + pt(24), r: pt(3), sw: WEIGHT.wire, tag: "art:selector" },
+    line([P(-11, 24), P(-13, 22)], "art:selector"),
+  ];
+}
+
+/** The AUX relay under its N.C., COM and N.O. screws: the blade from COM rests on N.C. and lifts to N.O. on a page. */
+function relayArt(nc: number, com: number, no: number, y: number): Prim[] {
+  const line = (x1: number, y1: number, x2: number, y2: number): Prim => ({ t: "line", x1, y1, x2, y2, w: WEIGHT.wire, tag: "art:relay" });
+  const pivot = y + pt(10);
+  return [
+    line(com, y, com, pivot),
+    line(nc, y, nc, y + pt(5)),
+    line(no, y, no, y + pt(5)),
+    line(com, pivot, nc + pt(0.8), y + pt(5.6)),
+    { t: "circle", cx: com, cy: pivot, r: pt(0.8), sw: WEIGHT.wire, fill: "#000", tag: "art:relay" },
+  ];
 }
