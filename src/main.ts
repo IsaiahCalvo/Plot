@@ -4290,6 +4290,12 @@ async function createAndSave(): Promise<void> {
     closeChromeMenus();
     state.fileDialog = null;
     setStatus(state.selectedSheetId ? `Created ${saved.document.project.name} · place the floor plan on ${drawingNumber(state.selectedSheetId)}` : "Saved");
+    // The job is made and on screen: it is his now. The job lists below are
+    // only bookkeeping; held busy through them, Add Sheet and Rename did
+    // nothing for a second or more, and the busy flag's end repainted the
+    // whole desk under his next click.
+    state.busy = false;
+    render();
     await refreshJobs();
     await refreshAllPlots({ quiet: true });
   } catch (error) {
