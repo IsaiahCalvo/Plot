@@ -22,6 +22,23 @@ def tile_marks(doc, xref, data=None):
     ink = gray < 230
     W, H = pix.width, pix.height
     marks = []
+    # Grid cells (Galaxy's mullion and spandrel fills): a row or column inked edge to edge is a rule line across the cell.
+    full_r, full_c = ink.all(axis=1), ink.all(axis=0)
+    for full, horiz in ((full_r, True), (full_c, False)):
+        k = 0
+        while k < len(full):
+            if not full[k]:
+                k += 1
+                continue
+            e = k
+            while e + 1 < len(full) and full[e + 1]:
+                e += 1
+            band = gray[k:e + 1, :] if horiz else gray[:, k:e + 1]
+            g, mid, n = int(round(band.mean())), (k + e + 1) / 2, e - k + 1
+            marks.append(("line", 0.0, mid / H, 1.0, mid / H, n / W, g) if horiz else ("line", mid / W, 0.0, mid / W, 1.0, n / W, g))
+            k = e + 1
+    if full_r.any() or full_c.any():
+        ink = ink & ~full_r[:, None] & ~full_c[None, :]
     for rg in regionprops(label(ink, connectivity=2)):
         ys, xs = rg.coords[:, 0] + 0.5, rg.coords[:, 1] + 0.5
         vals = gray[rg.coords[:, 0], rg.coords[:, 1]]

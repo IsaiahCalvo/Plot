@@ -17,6 +17,7 @@ const COLOR = ["1. Finish color to match AL06 [Chocolate Bronze], (Duranar XL, 3
 function gx(code: string, camera: string, views: CeilingView[], more: Partial<CameraInput> = {}): TypicalSpec {
   return cameraTypical({
     code,
+    scene: `gx-${code.toLowerCase()}`,
     title: `Camera Type ${code} Detail`,
     camera,
     views,
@@ -88,7 +89,7 @@ export const GX_O1 = gx("O1", "F1035-E", [{ mount: "elevatorCab", caption: "Elev
   cameraKey: "Axis, Fisheye Sensor Unit, F1035-E",
   mounts: [{ id: "F8235", key: "Axis, Fisheye Accessory, F8235" }],
   enclosures: [],
-  chain: [{ kind: "switch", label: "Ethernet Switch (By Others)" }, { kind: "unit", label: "Main unit", feed: "CAT6A Patch Cord", key: "Axis, Main Unit, F41", art: "axisF41" }],
+  chain: [{ kind: "switch", label: "Ethernet Switch (By Others)" }, { kind: "unit", label: "Main unit", feed: "CAT6A Patch Cord", key: "Axis, Main Unit, F41", art: "axisF41", ports: ["Network", "Cam"] }],
   sensorOnUnit: { cable: "Prefabricated Cable", label: "Sensor Unit" },
   cableCode: "Fibers in Travel Cable (By Others)",
   label: "",
