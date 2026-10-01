@@ -1,9 +1,10 @@
 import type { CableType } from "./cable-types.ts";
-import { cableSpecText, typicalSlotText } from "./device-links.ts";
+import { cableSpecText, TBD_TEXT, typicalSlotText, type TypicalSlot } from "./device-links.ts";
 import type { Device } from "./device.ts";
 import { tagWidthIn } from "./print-tag-font.ts";
 import type { TagStyle } from "./typical-actions.ts";
-import type { Typical } from "./typicals.ts";
+import { typicalHasForm } from "./typical-drawing.ts";
+import { findTypical, type Typical } from "./typicals.ts";
 
 /**
  * The split bubble (Schneider's "Device Labeling"): a circle cut across the
@@ -33,8 +34,19 @@ export function bubbleTextOf(host: BubbleHost, device: Device): BubbleText {
   return {
     name: device.name,
     cable: cableSpecText(device.cable, host.cableTypes ?? []),
-    typical: typicalSlotText(device.typical, host.typicals ?? []),
+    typical: bubbleTypicalText(device.typical, host.typicals ?? []),
   };
+}
+
+/**
+ * The typical half: its code, or TBD while that Typical has no drawing to
+ * issue yet (a kind with no typical form); its column prints "Typical to be issued".
+ */
+export function bubbleTypicalText(slot: TypicalSlot | null | undefined, typicals: readonly Typical[]): string {
+  const text = typicalSlotText(slot, typicals);
+  if (slot?.kind !== "ref") return text;
+  const typical = findTypical(typicals, slot.typicalId);
+  return typical && !typicalHasForm(typical) ? TBD_TEXT : text;
 }
 
 /** Auto turns the bubble on once any Device has a Typical or a Cable (typicals decision 8). */

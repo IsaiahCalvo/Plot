@@ -31,10 +31,11 @@ function area(key: string, value: string, label: string, edit: boolean, placehol
 }
 
 function drawingHtml(typical: Typical, edit: boolean): string {
-  const kind = typical.drawing.kind === "reference" ? "reference" : "image";
+  const kind = typical.drawing.kind === "reference" ? "reference" : typical.drawing.kind === "generated" ? "generated" : "image";
   const seg = (value: string, label: string): string =>
     `<button type="button" class="seg-item" data-ty-drawing-kind="${value}" aria-pressed="${kind === value}" ${edit ? "" : "disabled"}>${label}</button>`;
-  const choose = row("Drawing", `<div class="seg pp-seg" role="group" aria-label="Drawing">${seg("image", "Picture")}${seg("reference", "Other firm")}</div>`);
+  const generated = typical.wiring ? seg("generated", "Generated") : "";
+  const choose = row("Drawing", `<div class="seg pp-seg" role="group" aria-label="Drawing">${generated}${seg("image", "Picture")}${seg("reference", "Other firm")}</div>`);
   const drawing = typical.drawing;
   if (drawing.kind === "reference") {
     return `${choose}
@@ -45,7 +46,7 @@ function drawingHtml(typical: Typical, edit: boolean): string {
     ? `<img class="ty-thumb" src="data:${drawing.mimeType};base64,${drawing.bytesBase64}" alt="${esc(`${typicalCode(typical)} drawing`)}" />
        <p class="ty-hint">${esc(drawing.source ? `Interim picture from ${drawing.source}` : `${drawing.widthPx} by ${drawing.heightPx} px`)}</p>`
     : drawing.kind === "generated"
-      ? `<p class="ty-hint">Generated drawing.</p>`
+      ? `<p class="ty-hint">${typical.wiring ? "Drawn from its parts and wiring. Edit terminals below and the detail Sheet redraws." : "No wiring to draw from yet, so the detail Sheet prints Typical to be issued."}</p>`
       : `<p class="ty-hint">No drawing yet. Import a PNG, JPG or a PDF page and crop it.</p>`;
   const importer = edit
     ? `<label class="p-btn ty-file">${icon("image", 14)}Import picture<input type="file" accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf" data-ty-import aria-label="Import a picture or PDF page for this Typical's drawing" /></label>

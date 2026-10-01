@@ -4,7 +4,7 @@ import { titleBlockOverflows, type TitleOverflow } from "../document/title-block
 import { createSlot } from "../shell/store.ts";
 import { ipDevicesOf, isPatchingSheet } from "../document/patching.ts";
 import { networkCellProblem } from "./schedule-link.ts";
-import { tbdWarnings, tbdWarningText, type TbdWarning } from "../document/typical-issue.ts";
+import { tbdTypicals, tbdTypicalText, tbdWarnings, tbdWarningText, type TbdTypical, type TbdWarning } from "../document/typical-issue.ts";
 
 /** main.ts fills this: close Issue, open the Device's Sheet with it picked. */
 export const showTbdDevice = createSlot<(deviceId: string) => void>("showTbdDevice");
@@ -67,6 +67,8 @@ export type PrintPrompt = {
   readonly network?: readonly NetworkWarning[];
   /** Every Device whose Typical or Cable is still TBD (typicals decisions). */
   readonly tbd?: readonly TbdWarning[];
+  /** Typicals in the set with no drawing yet: their columns print "Typical to be issued". */
+  readonly tbdTypicals?: readonly TbdTypical[];
 };
 
 export function printPromptFrom(document: PlotDocument): PrintPrompt {
@@ -87,6 +89,7 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     overflows: titleBlockOverflows(issuedSheets(document)),
     network: networkWarnings(document),
     tbd: tbdWarnings(document),
+    tbdTypicals: tbdTypicals(document),
   };
 }
 
@@ -116,11 +119,15 @@ function networkHtml(prompt: PrintPrompt): string {
 /** Every TBD, listed before the set goes out; a long list scrolls in the scroll component. */
 function tbdHtml(prompt: PrintPrompt): string {
   const list = prompt.tbd ?? [];
-  if (list.length === 0) return "";
-  const rows = list
-    .map((item) => `<li><span>${escapeAttr(tbdWarningText(item))}</span> <button type="button" class="p-link" data-print-tbd="${escapeAttr(item.deviceId)}">Show me</button></li>`)
+  const typicals = prompt.tbdTypicals ?? [];
+  if (list.length === 0 && typicals.length === 0) return "";
+  const rows = typicals
+    .map((item) => `<li data-print-tbd-typical="${escapeAttr(item.typicalId)}"><span>${escapeAttr(tbdTypicalText(item))}</span></li>`)
+    .concat(list.map((item) => `<li><span>${escapeAttr(tbdWarningText(item))}</span> <button type="button" class="p-link" data-print-tbd="${escapeAttr(item.deviceId)}">Show me</button></li>`))
     .join("");
-  const count = `${list.length} Device${list.length === 1 ? "" : "s"} still say TBD`;
+  const devices = `${list.length} Device${list.length === 1 ? "" : "s"} still say TBD`;
+  const pending = `${typicals.length} Typical${typicals.length === 1 ? "" : "s"} to be issued`;
+  const count = list.length === 0 ? pending : typicals.length === 0 ? devices : `${devices}; ${pending}`;
   return `<div class="print-warn is-tbd" role="alert" data-print-tbd-list><p class="p-group">${count}</p><ul class="print-tbd-list">${rows}</ul></div>`;
 }
 

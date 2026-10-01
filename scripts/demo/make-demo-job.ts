@@ -30,12 +30,13 @@ document = applyAction({
   },
 });
 
-// Typicals: door A1 and dome N1 from the EDC library (interim pictures cropped
-// from Schneider's SE-011, pages 81 and 95). Card readers give A1 and cameras
-// N1 by default, so every one dropped below fills its bubble: L,A1 and A1,N1.
+// Typicals: door A1 and dome N1 from the EDC library, drawn by the typical
+// generator from their wiring (no SE-011 picture crops). Card readers give A1
+// and cameras N1 by default, so every one dropped below fills its bubble: L,A1 and A1,N1.
 const library = builtinTypicalsLibrary();
 for (const [typical, id] of [[BUILTIN_A1, "demo-typical-a1"], [BUILTIN_N1, "demo-typical-n1"]] as const) {
-  document = applyAction({ document, action: { type: "copyLibraryTypical", typical, cableTypes: library.cableTypes, id } });
+  const generated = { ...typical, drawing: { kind: "generated", generator: "typical-gen", spec: null } } as const;
+  document = applyAction({ document, action: { type: "copyLibraryTypical", typical: generated, cableTypes: library.cableTypes, id } });
 }
 document = applyAction({ document, action: { type: "setBlockDefaultTypical", blockId: "block-cr", typicalId: "demo-typical-a1" } });
 document = applyAction({ document, action: { type: "setBlockDefaultTypical", blockId: "block-c", typicalId: "demo-typical-n1" } });

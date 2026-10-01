@@ -1,6 +1,7 @@
 import type { CableType } from "./cable-types.ts";
 import { cableSpecText } from "./device-links.ts";
 import { boldWidthIn, wrapRegularText } from "./print-text.ts";
+import { generatedColumn, type GeneratedColumn } from "./typical-drawing.ts";
 import { typicalHeading, TYPICAL_KIND_INFO, type Typical, type TypicalImage } from "./typicals.ts";
 
 /**
@@ -15,7 +16,12 @@ export type DetailItem =
   | { readonly kind: "rule"; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number }
   | { readonly kind: "text"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly bold: boolean; readonly anchor: "start" | "middle" }
   | { readonly kind: "image"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly image: TypicalImage; readonly typicalId: string }
-  | { readonly kind: "box"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly dashed: boolean };
+  | { readonly kind: "box"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly dashed: boolean }
+  /** A generated drawing: paper = (x, y) + (drawing point - column.box corner) * scale. Vector, never a picture. */
+  | { readonly kind: "generated"; readonly x: number; readonly y: number; readonly scale: number; readonly column: GeneratedColumn; readonly typicalId: string };
+
+/** The words a column prints when its Typical has no drawing yet, so the set still issues. */
+export const TO_BE_ISSUED = "Typical to be issued";
 
 export const DETAIL_TITLE_PT = 18;
 export const DETAIL_HEAD_PT = 11;
@@ -89,6 +95,14 @@ export function detailItems(input: {
       items.push({ kind: "text", x: left + inner / 2, y, text: line, sizePt: DETAIL_TITLE_PT, bold: true, anchor: "middle" });
     }
     y += 0.25;
+    const generated = generatedColumn(typical);
+    if (generated?.ok) {
+      // The generated column already carries its keyed list, operation and wiring.
+      const box = generated.column.box;
+      const scale = Math.min(inner / box.w, Math.max(0.5, input.h - PAD_IN - y) / box.h);
+      items.push({ kind: "generated", x: left + (inner - box.w * scale) / 2, y, scale, column: generated.column, typicalId: typical.id });
+      return;
+    }
     const block = textBlock(typical, input.cableTypes, inner);
     const blockH = block.reduce((sum, line) => sum + line.gap + lineIn(line.sizePt), 0);
     const drawBox = { x: left, y, w: inner, h: Math.max(1, input.h - PAD_IN - blockH - 0.3 - y) };
@@ -100,7 +114,7 @@ export function detailItems(input: {
     } else {
       const words = drawing.kind === "reference"
         ? [`See ${drawing.sheet || "the architect's sheet"}`, [drawing.detail && `Detail ${drawing.detail}`, drawing.subDetail && `sub-detail ${drawing.subDetail}`].filter(Boolean).join(", ")].filter(Boolean)
-        : [drawing.kind === "generated" ? "Generated drawing" : "No drawing yet", "Import a picture in the Typicals panel"];
+        : [TO_BE_ISSUED, ...wrapRegularText(heading, drawBox.w * 0.85, DETAIL_BODY_PT)];
       const boxH = Math.min(drawBox.h, 3);
       items.push({ kind: "box", x: drawBox.x, y: drawBox.y, w: drawBox.w, h: boxH, dashed: drawing.kind !== "reference" });
       words.forEach((word, line) => {

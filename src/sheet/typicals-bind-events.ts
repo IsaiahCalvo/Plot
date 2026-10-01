@@ -118,7 +118,8 @@ function onEditorClick(hit: (selector: string) => HTMLElement | null, typicalId:
   if (kind) {
     const want = kind.dataset.tyDrawingKind;
     if (want === "reference" && typical.drawing.kind !== "reference") editTypical(kind, { drawing: { kind: "reference", sheet: "", detail: "", subDetail: "" } }, "Points at another firm's drawing");
-    if (want === "image" && typical.drawing.kind === "reference") editTypical(kind, { drawing: { kind: "none" } }, "Ready for a picture");
+    if (want === "image" && (typical.drawing.kind === "reference" || typical.drawing.kind === "generated")) editTypical(kind, { drawing: { kind: "none" } }, "Ready for a picture");
+    if (want === "generated" && typical.drawing.kind !== "generated") editTypical(kind, { drawing: { kind: "generated", generator: "typical-gen", spec: null } }, "Drawn from its wiring");
     return;
   }
   const clear = hit("[data-ty-clear-picture]");

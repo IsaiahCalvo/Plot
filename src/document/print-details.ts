@@ -4,6 +4,7 @@ import { detailColumnsOf, isDetailSheet, typicalsOnDetailSheet, type DetailHost 
 import type { Device } from "./device.ts";
 import { imageFromBytes, type PdfPageBuilder } from "./pdf-write.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
+import { drawGeneratedColumn } from "./print-typical-gen.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { Typical } from "./typicals.ts";
 import { decodeUnderlayBytes } from "./underlay.ts";
@@ -41,6 +42,8 @@ export function drawDetailSheet(page: PdfPageBuilder, document: DetailPrintHost,
       if (item.dashed) page.dashIn([0.08, 0.06]);
       page.strokeRgb(item.dashed ? "#999999" : INK).lineWidthIn(0.01).rectIn(view.x + item.x, view.y + item.y, item.w, item.h, "s");
       page.restore();
+    } else if (item.kind === "generated") {
+      drawGeneratedColumn(page, item, view);
     } else if (item.kind === "image") {
       const image = imageFromBytes({ mimeType: item.image.mimeType, bytes: decodeUnderlayBytes(item.image.bytesBase64) });
       if (image) {
