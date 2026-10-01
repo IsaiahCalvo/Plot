@@ -20,6 +20,9 @@ type PinX = (t: TermRef) => number | undefined;
 /** SE-011 G1: a conductor slanting from its slot to its pin drops 14.6 pt. */
 const SLANT = pt(14.6);
 
+/** Colour words under a device fan: the door position cable (L3) at the breakout spacing, the rest midway to the splice. */
+const fanWords = (c: CableSpec) => (c.code === "L3" ? SE.breakWords : SE.fanColor);
+
 function colorText(pen: Pen, x: number, yMid: number, s: string) {
   pen.prims.push({ t: "text", x: x + SE.colorDx, y: yMid, s, size: TEXT.body, rot: -90, anchor: "middle", halo: true, tag: "color" });
 }
@@ -94,11 +97,14 @@ function drawStripRun(spec: TypicalSpec, plan: WiringPlan, b: Bands, pen: Pen, c
   // more steeply so its slant stays clear of the cable tag beside the stub.
   const reach = Math.max(0, ...pins.map((p) => Math.abs(p - fanX)));
   const converge = Math.max(SE.fan, Math.min(reach * 0.7, regroupTop - bottom - SE.fan));
+  // Breaking out just over the strip (Galaxy B3, at the foot of the box), the words sit nearer the fan, clear of the pin dots.
+  const fanEnd = brk + SE.fan;
+  const words = b.stripTop - fanEnd < 2 * SE.breakWords ? SE.breakWordsTight : SE.breakWords;
   order.forEach((i, k) => {
     const net = `${c.id}#${i}`;
     const bx = x + (k - (n - 1) / 2) * SE.pitch;
     const color = c.conductors[i]!.color;
-    colorText(pen, bx, brk + SE.colorBelow, color);
+    colorText(pen, bx, fanEnd + words, color);
     if (!c.conductors[i]!.to.length) {
       pen.path(net, [[x, brk], [bx, brk + SE.fan], [bx, brk + SE.spare]]);
       return;
@@ -110,7 +116,7 @@ function drawStripRun(spec: TypicalSpec, plan: WiringPlan, b: Bands, pen: Pen, c
     colorText(pen, px, bottom + SE.abbrBelow, ABBR[word] ?? word);
   });
   pen.seg(c.id, fanX, regroupTop, fanX, b.fanTop, SE.stubW);
-  pen.prims.push(...cableTick(fanX, b.fanTop - SE.stub / 2, c.code, tickSide(plan.columns, c.id, c.tickSide)));
+  pen.prims.push(...cableTick(fanX + pt(c.stripTagDx ?? 0), b.fanTop - SE.stub / 2, c.code, tickSide(plan.columns, c.id, c.tickSide)));
   return fanX;
 }
 
@@ -126,7 +132,7 @@ function drawFan(spec: TypicalSpec, pen: Pen, c: CableSpec, i: number, x: number
   if (slot !== undefined && Math.abs(slot - p0) > 1e-6) {
     // SE-011 G1: fan to the slot, down to the splice row, then slant 14.6 pt across to the pin.
     pen.path(net, [[x, b.fanTop], [slot, b.fanEnd], [slot, b.splice], [p0, b.splice + SLANT]]);
-    colorText(pen, slot, b.fanEnd + SE.fanColor, k.color);
+    colorText(pen, slot, b.fanEnd + fanWords(c), k.color);
     pen.seg(net, p0, b.splice + SLANT, p0, end);
     return;
   }
@@ -135,14 +141,14 @@ function drawFan(spec: TypicalSpec, pen: Pen, c: CableSpec, i: number, x: number
     const s = pt(c.fanShift);
     pen.path(net, [[x + s, b.fanTop], [p0 + s, b.fanEnd], [p0 + s, b.splice]]);
     pen.prims.push(dot(p0 + s, b.splice));
-    colorText(pen, p0 + s, b.fanEnd + SE.fanColor, k.color);
+    colorText(pen, p0 + s, b.fanEnd + fanWords(c), k.color);
     const lead = leadOf(spec, first.t);
     pen.seg(`${net}~lead`, p0, b.splice, p0, end);
     if (lead) colorText(pen, p0, b.splice + SE.fanColor, lead);
     return;
   }
   pen.path(net, [[x, b.fanTop], [p0, b.fanEnd]]);
-  colorText(pen, p0, (c.fanWordsLow ? b.splice : b.fanEnd) + SE.fanColor, k.color);
+  colorText(pen, p0, c.fanWordsLow ? b.splice + SE.fanColor : b.fanEnd + fanWords(c), k.color);
   const lead = leadOf(spec, first.t);
   if (lead) {
     pen.seg(net, p0, y, p0, b.splice);

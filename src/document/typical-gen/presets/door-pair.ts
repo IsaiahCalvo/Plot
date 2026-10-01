@@ -31,8 +31,8 @@ export const DOOR_PAIR_EXIT: TypicalSpec = {
   titleAt: 98.6,
   context: { ...GALAXY_DOOR, opening: "pair", widthIn: 84, wallIn: 24, astragal: false },
   parts: [
-    { ...doorContact("DC", "active"), keyText: "Door Contact", elevation: { fromCenterIn: -12, conduit: false } },
-    { ...GALAXY_READER, elevation: { fromCenterIn: -54.1 } },
+    { ...doorContact("DC", "active"), keyText: "Door Contact", elevation: { fromCenterIn: -12, conduit: false, linkTo: "DC2" } },
+    { ...GALAXY_READER, elevation: { fromCenterIn: -54.1, lane: 4.5 } },
     {
       ...MORTISE_LOCK_REX,
       label: "Electrified Trim w/ Built-in REX Switch",
@@ -57,6 +57,7 @@ export const DOOR_PAIR_EXIT: TypicalSpec = {
       elevation: { fromCenterIn: 7.7, bar: false },
       terminals: [{ name: "RX NO", lead: "White" }, { name: "RX C", lead: "Black" }, { name: "RX NC", lead: "Red" }],
       internals: [{ kind: "contactNO", terminals: ["RX NO", "RX C"] }, { kind: "contactNC", terminals: ["RX NC", "RX C"] }],
+      compactContacts: true,
     },
     hinge("PT", "active", {}),
     { ...doorContact("DC2", "inactive"), keyAs: "DC", elevation: { fromCenterIn: 12 } },
@@ -89,7 +90,7 @@ export const DOOR_PAIR_EXIT: TypicalSpec = {
       ],
     },
     {
-      id: "L2b", code: "L2", inBox: true, via: ["PT2"], boxTickSide: "left",
+      id: "L2b", code: "L2", inBox: true, via: ["PT2"], boxTickSide: "left", tickSide: "right",
       conductors: [
         { color: "Red", to: lands("EX2", "RX NO"), hingeColor: "White" },
         { color: "Black", to: lands("EX2", "RX C"), hingeColor: "Green" },

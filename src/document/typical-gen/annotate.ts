@@ -19,10 +19,11 @@ export function arrowHead(x0: number, y0: number, x1: number, y1: number): Prim[
  * dimension line, the line 15.75 pt outboard of the part, arrowheads at both
  * ends, the height written across the line on a white knockout.
  */
-export function heightDimension(v: DoorView, x: number, y: number, aff: number): Prim[] {
+export function heightDimension(v: DoorView, x: number, y: number, aff: number, dim?: { dx?: number; floor?: [number, number] }): Prim[] {
   const mid = px(v, v.totalIn / 2);
   const side = x < mid ? -1 : 1;
-  const dx = x + side * pt(15.75);
+  const dx = x + side * pt(dim?.dx ?? 15.75);
+  const [f0, f1] = dim?.floor ? [dx + pt(dim.floor[0]), dx + pt(dim.floor[1])] : [dx + side * pt(5), dx - side * pt(13.25)];
   const ext = dx + side * pt(5);
   const base = (y + v.floorY) / 2 + pt(2.21);
   // SE-011 breaks the dimension line around its words: 1.5 pt clear above the cap height and below the baseline.
@@ -30,7 +31,7 @@ export function heightDimension(v: DoorView, x: number, y: number, aff: number):
   const gapBottom = base + pt(1.5);
   const out: Prim[] = [
     { t: "line", x1: ext, y1: y, x2: x + side * (BUBBLE_R + pt(2.5)), y2: y, w: WEIGHT.thin },
-    { t: "line", x1: ext, y1: v.floorY, x2: dx - side * pt(13.25), y2: v.floorY, w: WEIGHT.thin },
+    { t: "line", x1: f0, y1: v.floorY, x2: f1, y2: v.floorY, w: WEIGHT.thin },
     { t: "line", x1: dx, y1: y + pt(4.65), x2: dx, y2: Math.max(y + pt(4.65), gapTop), w: WEIGHT.thin },
     { t: "line", x1: dx, y1: Math.min(v.floorY - pt(4.65), gapBottom), x2: dx, y2: v.floorY - pt(4.65), w: WEIGHT.thin },
     ...arrowHead(dx, v.floorY - 0.1, dx, y),
@@ -57,9 +58,11 @@ export function conduitCallout(v: DoorView, taps: [number, number][]): Prim[] {
   const sy = one ? tapY - pt(6.75) : ceil - pt(m?.above ?? 6.75);
   const left = one && o?.side === "left" ? -1 : 1;
   const s0 = one ? taps[0]![0] + left * pt(o?.dx ?? 15.75) : px(v, v.totalIn) + pt(m?.dx ?? 0);
+  const stub = pt((!one && m?.stub) || 4.5);
+  const words = pt((!one && m?.text) || 6.52);
   const out: Prim[] = [
-    { t: "line", x1: s0 + left * pt(4.5), y1: sy, x2: s0, y2: sy, w: WEIGHT.thin },
-    { t: "text", x: s0 + left * pt(6.52), y: sy + pt(1.25), s: label, size: TEXT.body, font: v.ctx.calloutFont ?? "arial", anchor: left < 0 ? "end" : "start", tag: "conduitCallout" },
+    { t: "line", x1: s0 + left * stub, y1: sy, x2: s0, y2: sy, w: WEIGHT.thin },
+    { t: "text", x: s0 + left * words, y: sy + pt(1.25), s: label, size: TEXT.body, font: v.ctx.calloutFont ?? "arial", anchor: left < 0 ? "end" : "start", tag: "conduitCallout" },
   ];
   for (const [x] of taps) {
     out.push({ t: "line", x1: s0, y1: sy, x2: x, y2: tapY, w: WEIGHT.thin });
@@ -75,18 +78,25 @@ export function homeRun(spec: TypicalSpec, jbX: number, jbTop: number, xEnd: num
   const count = new Map<string, number>();
   for (const h of homes) count.set(h, (count.get(h) ?? 0) + 1);
   const home = [...count.entries()].sort((a, b) => b[1] - a[1])[0]![0];
-  // SE-011 G1: straight out of the box's right side at mid height.
-  const top = fromSide ? jbTop + pt(4.5) : jbTop - pt(4.5);
+  const ctx = spec.context.kind === "door" ? spec.context : undefined;
+  const homeTap = ctx?.callout?.home;
+  if (ctx?.homeRunLength !== undefined) xEnd = jbX + pt(ctx.homeRunLength);
+  // SE-011 G1: straight out of the box's right side, a quarter of the way down (the conduit to the door leaves at mid height).
+  const top = fromSide ? jbTop + pt(2.25) : jbTop - pt(4.5);
   const run: [number, number][] = fromSide ? [[jbX + pt(4.5), top], [xEnd, top]] : [[jbX, jbTop], [jbX, top], [xEnd, top]];
-  const homeTap = spec.context.kind === "door" ? spec.context.callout?.home : undefined;
   const extra: Prim[] = [];
   if (homeTap) {
-    // Galaxy: `1” Conduit` on the home run, a tap and a leader up to the right.
+    // Galaxy: `1” Conduit` on the home run, a tap and a leader up to the right, from the tap's edge.
     const tx = jbX + pt(homeTap.at);
+    const rise = pt(homeTap.rise ?? 9);
+    const knee = pt(homeTap.knee ?? 3.88);
+    const end = pt(homeTap.end ?? 10.63);
+    const len = Math.hypot(knee, rise);
+    const r = pt(1.26);
     extra.push(
       ...placeSymbol("conduitTap", tx, top, { tag: "conduitTap" }),
-      { t: "poly", pts: [[tx + pt(0.5), top - pt(1.16)], [tx + pt(3.88), top - pt(9)], [tx + pt(10.63), top - pt(9)]], w: WEIGHT.thin },
-      { t: "text", x: tx + pt(12.65), y: top - pt(7.7), s: homeTap.text, size: TEXT.body, font: "calibri", tag: "conduitCallout" },
+      { t: "poly", pts: [[tx + (r * knee) / len, top - (r * rise) / len], [tx + knee, top - rise], [tx + end, top - rise]], w: WEIGHT.thin },
+      { t: "text", x: tx + end + pt(2.04), y: top - rise + pt(1.28), s: homeTap.text, size: TEXT.body, font: "calibri", tag: "conduitCallout" },
     );
   }
   return [

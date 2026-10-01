@@ -44,7 +44,7 @@ export const DOOR_OVERHEAD: TypicalSpec = {
     wallIn: 23.5,
     ceilingIn: 120,
     noCeiling: true,
-    callout: { one: { below: 7.8 }, many: { below: 8.1, above: 7.15, dx: -4.4 }, home: { text: "1” Conduit", at: 20.45 } },
+    callout: { one: { below: 7.8 }, many: { below: 8.1, above: 7.15, dx: -4.4 }, home: { text: "1” Conduit", at: 20.25, rise: 6.75, knee: 4.5, end: 11.25 } },
   },
   parts: [
     { ...overheadContact("DC"), label: "Door Contact", keyText: "Gate Contact", mount: { heightIn: 4.9, ref: "floor" }, elevation: { fromCenterIn: 37.3, conduit: false, from: "JB2", callout: "Armored Cable" } },
@@ -59,6 +59,7 @@ export const DOOR_OVERHEAD: TypicalSpec = {
       mount: { heightIn: 98, ref: "floor" },
       elevation: { fromCenterIn: 43.2 },
       terminals: [{ name: "Open", text: "" }, { name: "Open Com", text: "" }],
+      pinY: 6.75,
     },
     { ...GALAXY_READER, elevation: { fromCenterIn: 57.1 } },
     {

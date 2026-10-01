@@ -112,7 +112,9 @@ describe("drawing details", () => {
       const b = pathBox(e);
       const cx = (b.x0 + b.x1) / 2;
       const cy = (b.y0 + b.y1) / 2;
-      const through = w.segments.some((s) => !s.net.includes("#") && Math.abs(s.x1 - cx) < 0.002 && Math.abs(s.x2 - cx) < 0.002 && Math.min(s.y1, s.y2) < cy - 0.01 && Math.max(s.y1, s.y2) > cy + 0.01);
+      // Through the ellipse, within its middle third (SE-011 A1 sets the L4 tag under the hinge 0.84 pt right of its cable).
+      const inside = (x: number) => Math.abs(x - cx) < (b.x1 - b.x0) / 6;
+      const through = w.segments.some((s) => !s.net.includes("#") && inside(s.x1) && inside(s.x2) && Math.min(s.y1, s.y2) < cy - 0.01 && Math.max(s.y1, s.y2) > cy + 0.01);
       expect(through, `tag at ${cx.toFixed(3)}, ${cy.toFixed(3)}`).toBe(true);
     }
     expect(drawingToSvg({ width: 1, height: 1, prims: w.prims })).not.toMatch(/<ellipse[^>]*fill="#fff"/);
