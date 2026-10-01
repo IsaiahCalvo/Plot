@@ -15,6 +15,7 @@ import {
   sendWiring,
 } from "./terminal-editor.ts";
 import { bindTerminalDrags } from "./terminal-editor-drag.ts";
+import { bindStageGestures, stageKey } from "./terminal-editor-gestures.ts";
 import { currentLibrary, savePartToLibraryFile } from "./typicals-library-client.ts";
 
 /**
@@ -123,6 +124,7 @@ function onKey(event: KeyboardEvent): void {
     } else closeTerminalEditor();
     return;
   }
+  if (stageKey(event)) return;
   if (isUndoKeyEvent(event) || isRedoKeyEvent(event)) {
     if (text && text.value !== (text.dataset.was ?? "")) return; // the field's own text undo first
     event.preventDefault();
@@ -176,7 +178,7 @@ function onKey(event: KeyboardEvent): void {
 
 /** The editor is modal: Tab off the last control comes back to the first, and Shift+Tab the other way. */
 function focusables(root: HTMLElement): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>("input, select, button, summary, [tabindex]:not([tabindex='-1'])")].filter(
+  return [...root.querySelectorAll<HTMLElement>("input, select, button, [tabindex]:not([tabindex='-1'])")].filter(
     (el) => !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0,
   );
 }
@@ -249,4 +251,5 @@ export { addConductor, onKey, saveAs };
 
 export function bindTerminalEditor(): void {
   bindTerminalDrags();
+  bindStageGestures();
 }

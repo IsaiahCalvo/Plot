@@ -24,6 +24,12 @@ function onClick(event: MouseEvent): void {
   if (!root || !state || !target || !root.contains(target)) return;
   const hit = (selector: string): HTMLElement | null => target.closest<HTMLElement>(selector);
   if (hit("[data-te-close]")) return closeTerminalEditor();
+  const view = hit("[data-te-view]");
+  if (view) {
+    state.wholeOpen = view.dataset.teView === "whole";
+    state.focus = { key: `view-${view.dataset.teView}` };
+    return renderNow();
+  }
   if (!canEditWiring() || !editorTarget()) return;
   const del = hit("[data-te-delete]");
   if (del) return deleteTerminal(del.dataset.teDelete ?? "");
@@ -77,12 +83,6 @@ function onChange(event: Event): void {
   commit(field);
 }
 
-function onToggle(event: Event): void {
-  const details = event.target instanceof HTMLDetailsElement ? event.target : null;
-  const state = editorState();
-  if (details?.dataset.teWhole !== undefined && state) state.wholeOpen = details.open;
-}
-
 let bound = false;
 
 /** Called once from the Typicals panel's binding. */
@@ -91,6 +91,5 @@ export function bindTerminalEditorEvents(): void {
   bound = true;
   document.addEventListener("click", onClick);
   document.addEventListener("change", onChange);
-  document.addEventListener("toggle", onToggle, true);
   bindTerminalEditor();
 }

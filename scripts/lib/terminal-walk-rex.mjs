@@ -34,7 +34,7 @@ export async function checkRex(ctx, page) {
   ctx.report("rex-power-landed", now.ok && now.landings.join("|") === LANDED, { landings: now.landings, warnings: now.warnings });
   await focusClose(page);
   await undoRedo(page, ctx, "rex-land", async () => (await facts()).landings);
-  await page.click("[data-terminal-editor] details[data-te-whole] > summary");
+  await page.click("[data-terminal-editor] [data-te-view=whole]");
   await settle(page, 300);
   await ctx.shot(page, "rex-2-powered");
   await page.click("[data-terminal-editor] [data-te-key='done']");

@@ -93,7 +93,7 @@ export async function checkOsdp(ctx, page) {
   const lib = await page.evaluate(async () => (await (await fetch("/api/typicals-library")).json()).library);
   const saved = (lib.parts ?? []).find((p) => p.name === "OSDP reader, 4 terminals");
   ctx.report("osdp-saved-to-library", saved?.part.terminals.map((t) => t.text ?? t.name).join("|") === OSDP.join("|"), { saved: saved?.id });
-  await page.click("[data-terminal-editor] details[data-te-whole] > summary");
+  await page.click("[data-terminal-editor] [data-te-view=whole]");
   await settle(page, 300);
   await ctx.shot(page, "osdp-5-done-whole-diagram");
 }

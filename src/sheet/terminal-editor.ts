@@ -5,6 +5,8 @@ import { typicalCode, type Typical } from "../document/typicals.ts";
 import { currentDocument, historyFacts, saveState } from "../shell/contracts.ts";
 import { icon } from "../shell/icons.ts";
 import { panelAction } from "../shell/selection-panel.ts";
+import { applyCameras } from "./terminal-editor-camera.ts";
+import { editorFootHtml } from "./terminal-editor-panes.ts";
 import { editorBodyHtml, esc } from "./terminal-editor-view.ts";
 import { currentLibrary } from "./typicals-library-client.ts";
 import "../styles/terminal-editor.css";
@@ -145,12 +147,13 @@ export function renderNow(): void {
   const view = { code: typicalCode(target.typical), spec: target.spec, part: target.part, edit, confirmDelete: state.confirmDelete, savingAs: state.savingAs, libraryParts: currentLibrary().parts ?? [], note: state.status, wholeOpen: state.wholeOpen };
   root.innerHTML = `<section class="dialog te-dialog" role="dialog" aria-modal="true" aria-labelledby="te-title">
       <div class="dialog-head te-head"><h2 id="te-title">${esc(`Terminals: ${target.part.label}`)} <span class="te-code num">${esc(view.code)}</span></h2>
-        <button type="button" class="p-btn is-icon" data-te-close data-te-key="close" aria-label="Close the terminal editor">${icon("x", 14)}</button></div>
-      ${state.note ? `<p class="pp-error te-note" role="alert">${esc(state.note)}</p>` : ""}
+        <button type="button" class="p-btn is-icon dialog-x" data-te-close data-te-key="close" aria-label="Close the terminal editor" data-tip="Close">${icon("x", 14)}</button></div>
+      ${state.note ? `<p class="pp-error te-note" role="alert">${icon("warn", 14)}<span>${esc(state.note)}</span></p>` : ""}
       <div class="te-body">${editorBodyHtml(view)}</div>
-      <div class="dialog-actions"><button type="button" class="p-btn is-primary" data-te-close data-te-key="done">Done</button></div>
+      ${editorFootHtml(view)}
     </section>`;
   const left = root.querySelector(".te-left");
   if (left) left.scrollTop = scroll;
+  applyCameras(root, `${state.typicalId}/${state.partId}`);
   restore(root, focus ?? { key: "close" });
 }
