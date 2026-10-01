@@ -1311,7 +1311,7 @@ export function bindDesk(input: {
       event.target.closest(
         // A finger on a Device pans (critique 4, finding 4) unless Move armed
         // it; then it drags that Device and never the desk under it too.
-        `${event.pointerType === "touch" ? "" : "[data-underlay], "}[data-device], [data-shape-id], [data-resize-handle], [data-notes-frame], [data-sheet-table], [data-marker-id], [data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .canvas-menu, [data-viewport-empty], .viewport-file-btn, ${CHROME_SURFACES}`,
+        `${event.pointerType === "touch" ? "" : "[data-underlay], "}[data-device], [data-shape-id], [data-resize-handle], [data-cone-handle], [data-notes-frame], [data-sheet-table], [data-marker-id], [data-scroll-rails], .scroll-thumb, .calibrate-form, .schedule-dock, .canvas-menu, [data-viewport-empty], .viewport-file-btn, ${CHROME_SURFACES}`,
       )
     ) {
       return;

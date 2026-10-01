@@ -59,7 +59,7 @@ export function bindViewConeDrag(input: {
       window.addEventListener("pointerup", end);
       window.addEventListener("pointercancel", end);
       event.preventDefault();
-      event.stopPropagation();
+      event.stopImmediatePropagation();
     },
     true,
   );

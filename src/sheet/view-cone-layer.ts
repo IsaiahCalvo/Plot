@@ -5,6 +5,7 @@ import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import type { ConePoint } from "../document/view-cone-geometry.ts";
 import { deviceViewCone } from "../document/view-cone-resolve.ts";
 import { handleSize, RING_PX, ROTATE_R_PX } from "./handles.ts";
+import { markSlotDirty } from "../shell/paint-slots.ts";
 
 /**
  * Camera view cones on the desk (docs/spec/v2/view-cones.md). Only when the
@@ -13,6 +14,9 @@ import { handleSize, RING_PX, ROTATE_R_PX } from "./handles.ts";
  * of the picked camera's cone. The cones sit over the Underlay and under the
  * walls, Shapes and Devices; the handle sits over everything.
  */
+
+/** The turn handle never sits further than this from the camera, in screen pixels. */
+export const HANDLE_REACH_PX = 96;
 
 function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -50,8 +54,13 @@ export function renderViewConeLayerHtml(input: { document: PlotDocument; sheet: 
       const ring = handleSize(RING_PX, zoom);
       const ax = device.placement.xIn * px;
       const ay = device.placement.yIn * px;
-      const tx = cone.tip.xIn * px;
-      const ty = cone.tip.yIn * px;
+      // At the tip, or HANDLE_REACH_PX out along the heading when the tip is
+      // farther: a 40 ft cone's tip is often off the screen, and a turn only
+      // needs the direction.
+      const far = Math.hypot(cone.tip.xIn * px - ax, cone.tip.yIn * px - ay);
+      const near = Math.min(1, handleSize(HANDLE_REACH_PX, zoom) / Math.max(far, 1e-9));
+      const tx = ax + (cone.tip.xIn * px - ax) * near;
+      const ty = ay + (cone.tip.yIn * px - ay) * near;
       handle =
         `<line class="view-cone-aim" x1="${ax}" y1="${ay}" x2="${tx}" y2="${ty}" />` +
         `<circle class="handle handle-endpoint view-cone-handle" data-cone-handle="${esc(device.id)}" cx="${tx}" cy="${ty}" r="${r}" stroke-width="${ring}"><title>Drag to turn the camera. Shift snaps to 15°.</title></circle>`;
@@ -62,4 +71,23 @@ export function renderViewConeLayerHtml(input: { document: PlotDocument; sheet: 
   const cones = `<svg class="view-cone-layer" data-view-cone-layer ${box} ${style} aria-hidden="true">${fans.join("")}</svg>`;
   const grips = handle ? `<svg class="view-cone-handles" ${box} ${style}>${handle}</svg>` : "";
   return cones + grips;
+}
+
+/**
+ * Repaint only the cones during a turn. A full paint would end the drag's
+ * one undo step (main.ts `render` closes the field session), so the frames
+ * swap these two layers in place and the release paints the rest.
+ */
+export function repaintViewCones(input: { document: PlotDocument; sheet: Sheet; pxPerIn: number; zoom: number }): void {
+  const layer = document.querySelector("[data-view-cone-layer]");
+  const host = layer?.parentElement;
+  if (!layer || !host) return;
+  const template = document.createElement("template");
+  template.innerHTML = renderViewConeLayerHtml(input);
+  // In the cones slot, where the old layer stood, never inside the next slot.
+  layer.before(template.content);
+  host.querySelectorAll(".view-cone-layer, .view-cone-handles").forEach((node) => {
+    if (node === layer || node === layer.nextElementSibling) node.remove();
+  });
+  markSlotDirty("cones");
 }

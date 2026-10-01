@@ -549,7 +549,7 @@ export function bindUnderlay(input: {
       !calibrate.session &&
       !input.pendingBlockId &&
       !input.pendingMarkerNoteId &&
-      !(event.target instanceof Element && event.target.closest("[data-resize-handle]"))
+      !(event.target instanceof Element && event.target.closest("[data-resize-handle], [data-cone-handle]"))
     ) {
       const point = pointFromEvent(event);
       eraseSwipe = [point];
@@ -1683,7 +1683,7 @@ export function bindShapeEditing(input: {
       return;
     }
     const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest("[data-resize-handle]")) {
+    if (target?.closest("[data-resize-handle], [data-cone-handle]")) {
       return;
     }
     const point = pointFrom(event);
