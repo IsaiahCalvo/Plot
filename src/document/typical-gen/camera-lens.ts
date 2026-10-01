@@ -1,0 +1,98 @@
+/**
+ * Lens facts for the cameras in `camera-catalog.ts`, vendor-neutral, for view
+ * cones (docs/spec/v2/view-cones.md). Keyed the way a camera typical part
+ * names its product (`productId`, "Maker Model"), so a Verkada camera and an
+ * i-PRO one with the same optics draw the same cone.
+ *
+ * Numbers are the makers' published horizontal angle of view and maximum
+ * horizontal resolution; each row's source is in view-cones.md. Verkada
+ * publishes two angles, before and after lens distortion correction (LDC);
+ * Plot keeps the lens angle (before LDC), the number every other maker
+ * prints. A model with no published figure is left out, never guessed.
+ */
+
+/**
+ * - `single`: one lens, one cone.
+ * - `heads`: `sensors` separate heads, one cone each, at `hfovDeg` per head.
+ * - `panorama`: one stitched image across `hfovDeg` (180 or 360), `hPixels` wide.
+ * - `fisheye`: a full circle; `hPixels` is the image circle's diameter, `hfovDeg` the lens angle (180 to 194).
+ */
+export type LensLayout = "single" | "heads" | "panorama" | "fisheye";
+
+export interface CameraLens {
+  /** Horizontal angle of view in degrees: one value for a fixed lens, [wide, tele] for a varifocal one. */
+  readonly hfovDeg: number | readonly [number, number];
+  /** Horizontal pixels: per head, the stitched width for a panorama, the image circle for a fisheye. */
+  readonly hPixels: number;
+  readonly layout: LensLayout;
+  /** Heads on a multi-sensor camera. One when absent. */
+  readonly sensors?: number;
+}
+
+const fixed = (hfovDeg: number, hPixels: number): CameraLens => ({ hfovDeg, hPixels, layout: "single" });
+const zoom = (wide: number, tele: number, hPixels: number): CameraLens => ({ hfovDeg: [wide, tele], hPixels, layout: "single" });
+const heads = (sensors: number, hfovDeg: CameraLens["hfovDeg"], hPixels: number): CameraLens => ({ hfovDeg, hPixels, layout: "heads", sensors });
+const panorama = (hfovDeg: number, hPixels: number, sensors = 1): CameraLens => ({ hfovDeg, hPixels, layout: "panorama", sensors });
+const fisheye = (hfovDeg: number, circlePx: number): CameraLens => ({ hfovDeg, hPixels: circlePx, layout: "fisheye" });
+
+export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
+  // Axis: axis.com product pages (technical specifications).
+  "Axis P3265-LV": zoom(100, 36, 1920),
+  "Axis P3265-LVE": zoom(100, 36, 1920),
+  "Axis P3245-LV": zoom(100, 36, 1920),
+  "Axis P3245-V": zoom(100, 36, 1920),
+  "Axis P3245-LVE": zoom(100, 36, 1920),
+  "Axis P3247-LVE": zoom(104, 40, 2592),
+  "Axis M3045-V": fixed(106, 1920),
+  "Axis M3065-V": fixed(102, 1920),
+  "Axis M3075-V": fixed(102, 1920),
+  "Axis M3068-P": fisheye(185, 2880),
+  "Axis P3807-PVE": panorama(180, 4320, 4),
+  "Axis P3827-PVE": panorama(180, 3712, 4),
+  "Axis P3727-PLE": panorama(360, 4 * 1920, 4),
+  "Axis P4705-PLVE": panorama(180, 1920, 2),
+  "Axis P1445-LE": zoom(110, 38, 1920),
+  "Axis Q8414-LVS": zoom(105, 49, 1280),
+  "Axis F2105-RE": fixed(108, 1920),
+  "Axis FA1105": fixed(111, 1920),
+  // Axis F1035-E: fisheye sensor unit; the image circle's size is not published. Left blank.
+  // Verkada: verkada.com camera pages, lens angle before LDC.
+  "Verkada CD43": fixed(101, 2688),
+  "Verkada CD63-E": zoom(109, 49, 3840),
+  "Verkada CM42": fixed(95, 2592),
+  "Verkada CM42-S": fixed(99, 2592),
+  "Verkada CF83-E": fisheye(180, 3520),
+  "Verkada CB53-E": zoom(109, 38, 2688),
+  "Verkada CH53-E": heads(4, [105, 39], 2592),
+  "Verkada CY53-E": heads(2, [103, 40], 2592),
+  // i-PRO: i-pro.com product pages, 16:9 mode; matches i-PRO's Visio stencil.
+  "i-PRO WV-S22500-V3L": zoom(105, 33, 3072),
+  "i-PRO WV-S25500-V3LN": zoom(103, 33, 3072),
+  "i-PRO WV-S35402-F2L": fixed(121, 2688),
+  "i-PRO WV-S15500-V3LN": zoom(106, 34, 3072),
+  "i-PRO WV-S4556L": fisheye(186, 2192),
+  "i-PRO WV-S8544L": heads(4, [100, 43], 2688),
+  // Hanwha: hanwhavision.com and its datasheets.
+  "Hanwha XND-C6083RV": zoom(119.5, 27.9, 1920),
+  "Hanwha PNM-9080VQ": heads(4, [119.5, 27.9], 1920),
+  // The PNM-7000VD takes a lens module per head; Schneider's typical fits the 6 mm SLA-2M6000D.
+  "Hanwha PNM-7000VD": heads(2, 50.4, 1920),
+};
+
+/** The lens for a typical part's `productId` ("Axis P3265-LV"), or null when Plot has none. */
+export function lensForProduct(productId: string | null | undefined): CameraLens | null {
+  if (!productId) return null;
+  return CAMERA_LENSES[productId.trim()] ?? null;
+}
+
+/** Widest and narrowest angle. A fixed lens gives the same number twice. */
+export function lensRange(lens: CameraLens): { wide: number; tele: number } {
+  if (typeof lens.hfovDeg === "number") return { wide: lens.hfovDeg, tele: lens.hfovDeg };
+  return { wide: Math.max(...lens.hfovDeg), tele: Math.min(...lens.hfovDeg) };
+}
+
+/** Only a single-lens or multi-head varifocal camera zooms; a panorama and a fisheye do not. */
+export function lensZooms(lens: CameraLens): boolean {
+  const { wide, tele } = lensRange(lens);
+  return (lens.layout === "single" || lens.layout === "heads") && wide - tele > 0.05;
+}

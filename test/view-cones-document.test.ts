@@ -1,0 +1,69 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { applyAction } from "../src/document/index.ts";
+import { isLayerHidden, LAYER_VIEW_CONES } from "../src/document/layers.ts";
+import { parsePlot, type PlotDocument } from "../src/document/model.ts";
+import type { PdfPageBuilder } from "../src/document/pdf-write.ts";
+import { drawViewCones } from "../src/document/print-view-cones.ts";
+import { allSheets } from "../src/document/sheet.ts";
+import { cameraOptics, deviceViewCone } from "../src/document/view-cone-resolve.ts";
+
+const demo = (): PlotDocument => parsePlot(readFileSync("src/demo/demo-job.json", "utf8"));
+const sheetOf = (document: PlotDocument, id: string) => allSheets(document).find((sheet) => sheet.id === id)!;
+const camera = (document: PlotDocument, name: string) => document.devices.find((device) => device.name === name)!;
+
+/** A page that only counts what it was asked to paint. */
+function countingPage(): { page: PdfPageBuilder; rings: number; alphas: number[] } {
+  const out = { rings: 0, alphas: [] as number[] };
+  const page = {
+    save: () => page,
+    restore: () => page,
+    fillAlpha: (a: number) => (out.alphas.push(a), page),
+    fillRgb: () => page,
+    strokeRgb: () => page,
+    lineWidthIn: () => page,
+    ringsIn: () => ((out.rings += 1), page),
+  };
+  return { page: page as unknown as PdfPageBuilder, ...out, get rings() { return out.rings; }, get alphas() { return out.alphas; } };
+}
+
+describe("view cones in a job", () => {
+  it("opens an old job unchanged: the View cones Layer exists and is off on every Sheet", () => {
+    const document = demo();
+    expect(document.layers.some((layer) => layer.id === LAYER_VIEW_CONES)).toBe(true);
+    for (const sheet of allSheets(document)) expect(isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES)).toBe(true);
+    expect(document.devices.every((device) => device.view === undefined)).toBe(true);
+  });
+
+  it("finds the camera through its Typical, with the Typical's mount height", () => {
+    const document = demo();
+    const optics = cameraOptics(document, camera(document, "C-1-01"));
+    expect(optics.kind).toBe("lens");
+    if (optics.kind === "lens") {
+      expect(optics.product).toBe("Axis P3265-LV");
+      expect(optics.heightM).toBeGreaterThan(2);
+    }
+    expect(deviceViewCone(document, sheetOf(document, "B1"), camera(document, "C-1-01"))).not.toBeNull();
+  });
+
+  it("saves heading, zoom and purpose in the PLT and reads them back", () => {
+    let document = demo();
+    const id = camera(document, "C-1-01").id;
+    document = applyAction({ document, action: { type: "setDeviceView", deviceId: id, view: { headingDeg: 135, zoomDeg: 50, purpose: "recognize" } } });
+    const again = parsePlot(JSON.stringify(document));
+    expect(again.devices.find((device) => device.id === id)!.view).toEqual({ headingDeg: 135, zoomDeg: 50, purpose: "recognize" });
+  });
+
+  it("prints cones only when the Layer is on for that Sheet", () => {
+    let document = demo();
+    const off = countingPage();
+    drawViewCones(off.page, document, sheetOf(document, "B1"));
+    expect(off.rings).toBe(0);
+    document = applyAction({ document, action: { type: "setSheetLayerHidden", sheetId: "B1", layerId: LAYER_VIEW_CONES, hidden: false } });
+    expect(isLayerHidden(sheetOf(document, "B1").layerStates, LAYER_VIEW_CONES)).toBe(false);
+    const on = countingPage();
+    drawViewCones(on.page, document, sheetOf(document, "B1"));
+    expect(on.rings).toBeGreaterThanOrEqual(8);
+    expect(on.alphas).toEqual([0.16]);
+  });
+});
