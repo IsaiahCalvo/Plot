@@ -30,7 +30,7 @@ export const DOOR_STRIKE_MOTION: TypicalSpec = {
   },
   parts: [
     { ...DOOR_CONTACT, keyText: "Door Contact", mount: { heightIn: -0.75, ref: "frameTop" }, elevation: { fromCenterIn: -9, lane: 4.5 } },
-    { ...CARD_READER_SE011, elevation: { fromCenterIn: 33, lane: 4.5, dim: { dx: 16.88, floor: [-5, 13.25] } } },
+    { ...CARD_READER_SE011, elevation: { fromCenterIn: 33, lane: 4.5, dim: { dx: 16.88, floor: [-5, 13.25], gap: 0.25 } } },
     {
       id: "ES",
       kind: "strike",

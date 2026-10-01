@@ -161,7 +161,8 @@ export const DOOR_A1: TypicalSpec = {
   // SE-011 page 81: the junction box starts 21.36 pt into the column.
   layout: { jbLeft: 21.36, jbPad: [11.74, 11.25] },
   parts: [
-    DOOR_CONTACT,
+    // SE-011 page 81: the contact's bubble is centred 9 in in from the latch jamb, 0.3 in under the head.
+    { ...DOOR_CONTACT, mount: { heightIn: -0.3, ref: "frameTop" }, elevation: { fromLatchIn: 9 } },
     CARD_READER_SE011,
     {
       id: "LK",

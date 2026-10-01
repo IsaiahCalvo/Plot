@@ -47,6 +47,6 @@ export const GALAXY_DOOR: DoorContext = {
   ...(DOOR_A1.context as DoorContext),
   conduitByFace: { entry: "3/4” Conduit", exit: "1/2” Conduit" },
   calloutFont: "calibri",
-  callout: { one: { side: "left" }, many: { below: 4.5, above: 9, dx: 5.62, stub: 6.75, text: 8.82 }, home: { text: "1” Conduit", at: 18 } },
+  callout: { one: { side: "left" }, many: { below: 4.5, above: 9, dx: 5.62, stub: 7.88, text: 8.82 }, home: { text: "1” Conduit", at: 18 } },
   homeRunLength: 36,
 };

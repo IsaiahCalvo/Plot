@@ -35,16 +35,16 @@
 <polyline points="2.1319,0.4177 2.1319,0.3552 2.6319,0.3552" stroke-width="0.0069" fill="none"/>
 <line x1="2.6475" y1="0.3239" x2="2.6163" y2="0.3864" stroke-width="0.0069"/>
 <text x="2.6635" y="0.3867" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none">To Access Control Panel</text>
-<polyline points="2.1944,0.5114 2.2525,0.5114 2.2525,0.9214" stroke-width="0.0069" fill="none"/>
+<polyline points="2.1944,0.5114 2.2391,0.5114 2.2391,0.9369" stroke-width="0.0069" fill="none"/>
 <polyline points="2.0694,0.4802 1.7882,0.4802 1.7882,1.4802 1.8708,1.4802" stroke-width="0.0069" fill="none"/>
 <line x1="2.6944" y1="0.6007" x2="2.6319" y2="0.6007" stroke-width="0.0035"/>
 <text x="2.7225" y="0.6181" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">3/4” Conduit</text>
-<line x1="2.6319" y1="0.6007" x2="2.2525" y2="0.8194" stroke-width="0.0035"/>
-<path d="M2.2686 0.8125C2.2648 0.8036 2.2544 0.7994 2.2455 0.8032C2.2367 0.8071 2.2325 0.8175 2.2362 0.8264C2.2401 0.8353 2.2505 0.8394 2.2594 0.8357C2.2683 0.8318 2.2725 0.8214 2.2686 0.8125" stroke-width="0.0035" fill="none"/>
+<line x1="2.6319" y1="0.6007" x2="2.2391" y2="0.8194" stroke-width="0.0035"/>
+<path d="M2.2552 0.8125C2.2514 0.8036 2.241 0.7994 2.2321 0.8032C2.2233 0.8071 2.2191 0.8175 2.2228 0.8264C2.2267 0.8353 2.2371 0.8394 2.246 0.8357C2.2549 0.8318 2.2591 0.8214 2.2552 0.8125" stroke-width="0.0035" fill="none"/>
 <line x1="2.6319" y1="0.6007" x2="1.7882" y2="0.8194" stroke-width="0.0035"/>
 <path d="M1.8043 0.8125C1.8006 0.8036 1.7901 0.7994 1.7813 0.8032C1.7724 0.8071 1.7682 0.8175 1.7719 0.8264C1.7758 0.8353 1.7863 0.8394 1.7951 0.8357C1.804 0.8318 1.8082 0.8214 1.8043 0.8125" stroke-width="0.0035" fill="none"/>
-<path d="M2.2993 0.9683C2.2993 0.9424 2.2783 0.9214 2.2525 0.9214C2.2267 0.9214 2.2055 0.9424 2.2055 0.9683C2.2055 0.9942 2.2267 1.0152 2.2525 1.0152C2.2783 1.0152 2.2993 0.9942 2.2993 0.9683" stroke-width="0.0069" fill="#ffffff"/>
-<text x="2.2525" y="0.9895" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">1</text>
+<path d="M2.2859 0.9837C2.2859 0.9579 2.2649 0.9369 2.2391 0.9369C2.2133 0.9369 2.1921 0.9579 2.1921 0.9837C2.1921 1.0097 2.2133 1.0307 2.2391 1.0307C2.2649 1.0307 2.2859 1.0097 2.2859 0.9837" stroke-width="0.0069" fill="#ffffff"/>
+<text x="2.2391" y="1.0049" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">1</text>
 <line x1="1.9645" y1="1.4802" x2="2.2369" y2="1.4802" stroke-width="0.0069"/>
 <path d="M2.3305 1.4802C2.3305 1.4543 2.3096 1.4333 2.2837 1.4333C2.2579 1.4333 2.2368 1.4543 2.2368 1.4802C2.2368 1.5061 2.2579 1.5271 2.2837 1.5271C2.3096 1.5271 2.3305 1.5061 2.3305 1.4802" stroke-width="0.0069" fill="#ffffff"/>
 <text x="2.2837" y="1.5014" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">3</text>
