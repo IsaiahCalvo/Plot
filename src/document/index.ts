@@ -64,6 +64,8 @@ export {
   type PatchingTableStyle,
   type PrintScope,
   IssueError,
+  projectSymbolSizeIn,
+  projectTagPt,
 } from "./model.ts";
 
 export {
@@ -77,6 +79,10 @@ export {
   placedDevicesOnSheet,
   unplacedDevices,
   UNSCALED_DROP_IN,
+  DEFAULT_SYMBOL_SIZE_IN,
+  DEFAULT_TAG_PT,
+  MIN_TAG_PT,
+  isAnnotativeBlock,
 } from "./device.ts";
 
 export {
@@ -138,6 +144,7 @@ export {
   authoredSheets,
   AUTHORED_SHEET_KINDS,
   drawingScaleLabel,
+  titleBlockScaleLabel,
   drawingSizeLabel,
   EXCLUDED_SHEET_KINDS,
   findSheet,

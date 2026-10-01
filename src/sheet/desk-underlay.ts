@@ -1,16 +1,19 @@
 import type { CalibrateDrawingScaleInput, Sheet, Underlay } from "../document/model.ts";
-import { pageScaleOf, paperDistanceInches, parseWorldInches, resolveScalePages } from "../document/scale.ts";
+import type { CalibrateSession } from "./calibrate-ui.ts";
+import { paperDistanceInches, parseWorldInches, resolveScalePages } from "../document/scale.ts";
 import { PX_PER_IN } from "./camera.ts";
-import { calibrate, clearCalibrate, readApplyScope, scalePreview, startCalibrate } from "./calibrate-ui.ts";
+import { calibrate, clearCalibrate, readApplyScope, scalePreview, snapButtonHtml, snapSuggestion, startCalibrate } from "./calibrate-ui.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
 import { imageUnderlaySrc, rasterPdfUnderlay } from "./underlay-raster.ts";
 import { underlayPaintKey } from "./underlay-paint-key.ts";
 import { isLayerHidden } from "../document/layers.ts";
+import { underlayDisplayOf } from "../document/underlay-display.ts";
+import { paintTone } from "./underlay-tone.ts";
 
 /**
  * Placing an Underlay and walking the Drawing Scale form. Moved out of
  * `desk-tools.ts` verbatim so W2 owns the Underlay and the calibrate chrome
- * while W3 keeps the drawing gestures. Behaviour is unchanged; only the file
+ * while W3 keeps the drawing gestures. Behavior is unchanged; only the file
  * these functions live in moved.
  *
  * The calibrate *pointer* steps and the Underlay nudge drag still live in
@@ -35,6 +38,33 @@ export function repaintCalibrateForm(input: CalibrateFormInput): void {
   }
 }
 
+let snapNext = false;
+/** The session whose Length field was already focused once, so a repaint never steals the caret back. */
+let focusedFor: CalibrateSession | null = null;
+
+/**
+ * Bluebeam's Calibrate: after the second point the caret waits in Length, so
+ * typing 120' and Enter is the whole step.
+ */
+function focusLength(root: HTMLElement): void {
+  const session = calibrate.session;
+  const field = root.querySelector<HTMLInputElement>("[data-calibrate-length]");
+  if (!session || session.step !== "length" || !field || focusedFor === session) {
+    return;
+  }
+  focusedFor = session;
+  const put = (): void => {
+    const live = root.querySelector<HTMLInputElement>("[data-calibrate-length]") ?? field;
+    if (live.isConnected && document.activeElement !== live) {
+      live.focus({ preventScroll: true });
+      live.setSelectionRange(live.value.length, live.value.length);
+    }
+  };
+  put();
+  // The press that set the second point ends after this paint; take focus back from it.
+  window.setTimeout(put, 0);
+}
+
 export function bindCalibrateForm(input: CalibrateFormInput): void {
   input.root.querySelector<HTMLInputElement>("[data-calibrate-length]")?.addEventListener("input", (event) => {
     const field = event.currentTarget;
@@ -47,8 +77,21 @@ export function bindCalibrateForm(input: CalibrateFormInput): void {
     if (preview) {
       preview.textContent = scalePreview(calibrate.session);
     }
+    const snapSlot = input.root.querySelector("[data-calibrate-snap-slot]");
+    if (snapSlot) {
+      snapSlot.innerHTML = snapButtonHtml(calibrate.session);
+    }
     input.root.querySelector("[data-calibrate-error]")?.remove();
   });
+  const form = input.root.querySelector<HTMLFormElement>("[data-calibrate-form]");
+  // One click: set the scale and snap the plan to the standard one offered.
+  form?.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("[data-calibrate-snap]")) {
+      snapNext = true;
+      form.requestSubmit();
+    }
+  });
+  focusLength(input.root);
   input.root.querySelectorAll<HTMLInputElement>("[data-calibrate-apply]").forEach((radio) => {
     radio.addEventListener("change", () => {
       if (!calibrate.session || calibrate.session.sheetId !== input.sheet.id) {
@@ -91,7 +134,9 @@ export function bindCalibrateForm(input: CalibrateFormInput): void {
         pageCount: underlay.source.pageCount,
         kind: underlay.source.kind,
       });
-      const payload = { a: session.a, b: session.b, length: session.length, apply };
+      const snap = snapNext ? snapSuggestion(session) : null;
+      snapNext = false;
+      const payload = { a: session.a, b: session.b, length: session.length, apply, ...(snap ? { snapTo: snap.paperInPerWorldIn } : {}) };
       clearCalibrate(input.sheet.id);
       input.onCalibrate?.(payload);
     } catch (error) {
@@ -195,7 +240,40 @@ function applyUnderlayPlacement(el: HTMLElement, underlay: Underlay): void {
   el.style.top = `${top}px`;
   el.style.width = `${width}px`;
   el.style.height = `${height}px`;
-  el.classList.toggle("is-calibrated", Boolean(pageScaleOf(underlay)));
+  // No frame marks a calibrated Underlay: it read as drawn ink that never
+  // printed. The Scale field in the right panel and the status strip say it.
+  applyUnderlayDisplay(el, underlay);
+}
+
+/**
+ * Faded or Color, and opacity (src/document/underlay-display.ts). The fade is
+ * the `#underlay-tone` filter; Color drops it. Opacity mixes toward the white
+ * paper under the Viewport, which the PDF matches with a white wash.
+ */
+/** Faded or Color and opacity onto the graphic already on the desk, if there is one. */
+export function syncUnderlayDisplay(sheet: Sheet): void {
+  const underlay = sheet.viewport.underlay;
+  const graphic = typeof document === "undefined" ? null : document.querySelector<HTMLElement>("[data-underlay]");
+  if (underlay && graphic) {
+    // Placement too: Move plan and its undo can land as a slot-only paint,
+    // and the plan stayed where it was until a reload (critique 4, finding 1).
+    applyUnderlayPlacement(graphic, underlay);
+  }
+}
+
+export function applyUnderlayDisplay(el: HTMLElement, underlay: Underlay): void {
+  const display = underlayDisplayOf(underlay);
+  el.dataset.tone = display.tone;
+  if (el instanceof HTMLCanvasElement) {
+    // A PDF's tone is in its pixels, not a filter (underlay-tone.ts).
+    paintTone(el, display.tone);
+    // The sharp detail over it follows its opacity; a new tone draws it again.
+    el.parentElement?.querySelectorAll<HTMLElement>(".underlay-detail").forEach((detail) => {
+      if (detail.dataset.baked !== display.tone) detail.remove();
+      else detail.style.opacity = display.opacity >= 1 ? "" : String(display.opacity);
+    });
+  }
+  el.style.opacity = display.opacity >= 1 ? "" : String(display.opacity);
 }
 
 export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null): Promise<void> {
@@ -246,6 +324,7 @@ export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null
       canvas,
       widthPx: Math.max(1, Math.round(width)),
       heightPx: Math.max(1, Math.round(height)),
+      tone: underlayDisplayOf(underlay).tone,
     });
   } catch (error) {
     canvas.replaceWith(Object.assign(document.createElement("p"), {

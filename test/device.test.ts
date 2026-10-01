@@ -9,6 +9,8 @@ import {
   findBlock,
   isIpBlock,
   openPlot,
+  parsePlot,
+  serializePlot,
   planLabelOf,
   placedDevicesOnSheet,
   savePlot,
@@ -181,7 +183,7 @@ describe("drop Device", () => {
     ).toThrow(/Viewport/);
   });
 
-  it("uses Block default times Drawing Scale on the first drop", () => {
+  it("keeps a symbol one paper size whatever the Drawing Scale", () => {
     let document = projectOnFloor(1);
     document = applyAction({
       document,
@@ -210,8 +212,9 @@ describe("drop Device", () => {
     const placed = scaled.devices[0]?.placement;
     expect(placed?.kind).toBe("placed");
     if (placed?.kind === "placed") {
-      expect(placed.widthIn).toBeCloseTo(1, 5);
-      expect(placed.heightIn).toBeCloseTo(1, 5);
+      // A symbol is annotation: the same 1/4 in on paper whatever the Drawing Scale.
+      expect(placed.widthIn).toBeCloseTo(0.25, 9);
+      expect(placed.heightIn).toBeCloseTo(0.25, 9);
       expect(placed.widthIn).not.toBe(UNSCALED_DROP_IN);
     }
   });
@@ -297,5 +300,53 @@ describe("save and open Devices", () => {
     expect(opened.devices[0]?.cable).toBeNull();
     expect(opened.devices[0]?.typical).toBeNull();
     expect(opened.sections[1]?.sheets[0]?.buildingFloor).toBe(2);
+  });
+});
+
+describe("Annotative symbols (critique 3, findings 1 and 2)", () => {
+  const twoSheets = () => {
+    let document = createProject({ name: "Scales" });
+    document = applyAction({ document, action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+    document = applyAction({ document, action: { type: "createSheet", section: "B", buildingFloor: 2 } });
+    return document;
+  };
+  const sizeOf = (document: ReturnType<typeof createProject>, index: number) =>
+    document.devices[index]!.placement as { widthIn: number; heightIn: number };
+
+  it("drops the same paper size on every Sheet and follows the Project size", () => {
+    let document = twoSheets();
+    document = applyAction({ document, action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 4, yIn: 4 } });
+    document = applyAction({ document, action: { type: "dropDevice", sheetId: "B2", blockId: "block-c", xIn: 4, yIn: 4 } });
+    expect(sizeOf(document, 0).widthIn).toBe(sizeOf(document, 1).widthIn);
+    document = applyAction({ document, action: { type: "setSymbolStyle", symbolSizeIn: 0.375 } });
+    expect(sizeOf(document, 0).widthIn).toBeCloseTo(0.375, 9);
+    expect(sizeOf(document, 1).heightIn).toBeCloseTo(0.375, 9);
+  });
+
+  it("keeps a hand-sized Device through a Project size change until he gives it back", () => {
+    let document = twoSheets();
+    document = applyAction({ document, action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 4, yIn: 4 } });
+    const id = document.devices[0]!.id;
+    document = applyAction({ document, action: { type: "resizeDevice", deviceId: id, widthIn: 0.6, heightIn: 0.6 } });
+    document = applyAction({ document, action: { type: "setSymbolStyle", symbolSizeIn: 0.3 } });
+    expect(sizeOf(document, 0).widthIn).toBeCloseTo(0.6, 9);
+    const reopened = parsePlot(serializePlot(document));
+    expect(sizeOf(reopened, 0).widthIn).toBeCloseTo(0.6, 9);
+    document = applyAction({ document, action: { type: "useProjectSymbolSize", deviceIds: [id] } });
+    expect(sizeOf(document, 0).widthIn).toBeCloseTo(0.3, 9);
+  });
+
+  it("refuses a tag under 3/32 in, and a PLT from before takes the Project size", () => {
+    const document = twoSheets();
+    expect(() => applyAction({ document, action: { type: "setSymbolStyle", tagSizePt: 6 } })).toThrow(/3\/32/);
+    const dropped = applyAction({ document, action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 4, yIn: 4 } });
+    const legacy = JSON.parse(serializePlot(dropped));
+    delete legacy.symbolSizeIn;
+    delete legacy.tagSizePt;
+    legacy.devices[0].placement.widthIn = 0.11;
+    legacy.devices[0].placement.heightIn = 0.11;
+    const reopened = parsePlot(JSON.stringify(legacy));
+    expect(sizeOf(reopened, 0).widthIn).toBeCloseTo(0.25, 9);
+    expect(reopened.tagSizePt).toBe(9);
   });
 });

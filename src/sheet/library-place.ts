@@ -1,0 +1,271 @@
+import type { PlotDocument } from "../document/model.ts";
+import { isTextEntryTarget } from "../document/history.ts";
+import { allSheets, viewportBoxInches, type Sheet } from "../document/sheet.ts";
+import { paperSizeOf } from "../document/symbol-actions.ts";
+import { librarySymbol, type LibrarySymbol } from "../library/catalog.ts";
+import { closePhoneDrawer } from "../shell/bind-chrome.ts";
+import { placeMode } from "../shell/place-bar.ts";
+import { selectItems } from "../shell/contracts.ts";
+import { panelAction } from "../shell/selection-panel.ts";
+import { PX_PER_IN } from "./camera.ts";
+import { clientRectOf, placeInchesFromClient, stencilDropTarget } from "./drop-hit.ts";
+import { applyLibraryFilter, libraryView } from "./library-panel.ts";
+import { symbolPreviewSvg } from "./symbol-svg.ts";
+import { isWallSymbol, openingFactFor, wallDropFor } from "./library-opening.ts";
+import { setFocusedOpening } from "./wall-focus.ts";
+
+/**
+ * Placing a library symbol, as Rayon places a block: drag a card onto the
+ * Viewport, or click a card and then click the Viewport. While one is armed a
+ * true-size ghost rides the pointer; R turns it a quarter, Esc puts it down.
+ * Once mode disarms after one drop; Loop keeps it for the next.
+ */
+
+export type PlaceCtx = {
+  document: PlotDocument;
+  getZoom: () => number;
+  onRejected: (message: string) => void;
+  onArmed: (message: string) => void;
+};
+
+let ctx: PlaceCtx | null = null;
+let ghost: HTMLElement | null = null;
+let turn = 0;
+
+export function setPlaceCtx(next: PlaceCtx): void {
+  ctx = next;
+  installArmedListeners();
+}
+
+function sheetOnDesk(document: PlotDocument): Sheet | undefined {
+  const desk = globalThis.document.querySelector("[data-desk]");
+  const id = desk instanceof HTMLElement ? desk.dataset.sheetId : undefined;
+  return id ? allSheets(document).find((item) => item.id === id) : undefined;
+}
+
+function makeGhost(symbol: LibrarySymbol, x: number, y: number): HTMLElement {
+  ghost?.remove();
+  const node = document.createElement("div");
+  node.className = "lib-ghost";
+  node.dataset.deviceGhost = "";
+  node.dataset.symbolId = symbol.id;
+  node.innerHTML = symbolPreviewSvg(symbol, "lib-ghost-svg", 0);
+  const sheet = ctx ? sheetOnDesk(ctx.document) : undefined;
+  const size = sheet ? paperSizeOf(symbol, sheet) : { widthIn: symbol.worldW / 72, heightIn: symbol.worldH / 72 };
+  const k = PX_PER_IN * (ctx?.getZoom() ?? 1);
+  // The drawing's own box fills the ghost, so the ghost is the drop at true size.
+  node.style.width = `${Math.max(12, size.widthIn * k)}px`;
+  node.style.height = `${Math.max(12, size.heightIn * k)}px`;
+  node.style.setProperty("--turn", `${turn}deg`);
+  document.body.append(node);
+  ghost = node;
+  moveGhost(x, y);
+  return node;
+}
+
+function moveGhost(x: number, y: number): void {
+  if (ghost) {
+    ghost.style.left = `${x}px`;
+    ghost.style.top = `${y}px`;
+    ghost.toggleAttribute("data-on-wall", ghostOnWall(x, y));
+  }
+}
+
+/** True while a door or window with an Opening kind is over a Wall: it will drop in. */
+function ghostOnWall(clientX: number, clientY: number): boolean {
+  const c = ctx;
+  const armed = ghost?.dataset.symbolId;
+  const symbol = armed ? librarySymbol(armed) : undefined;
+  const viewport = document.querySelector<HTMLElement>("[data-viewport]");
+  const sheet = c ? sheetOnDesk(c.document) : undefined;
+  if (!c || !symbol || !viewport || !sheet || !isWallSymbol(symbol) || !openingFactFor(symbol)) {
+    return false;
+  }
+  const at = placeInchesFromClient({ viewport: clientRectOf(viewport) ?? viewport.getBoundingClientRect(), zoom: c.getZoom(), clientX, clientY, box: viewportBoxInches(sheet) });
+  return wallDropFor({ symbol, sheet, at, zoom: c.getZoom() })?.type === "opening";
+}
+
+function dropGhost(): void {
+  ghost?.remove();
+  ghost = null;
+  document.querySelector("[data-viewport]")?.classList.remove("is-drop");
+}
+
+function target(clientX: number, clientY: number, startX: number, startY: number) {
+  return stencilDropTarget({
+    clientX,
+    clientY,
+    startX,
+    startY,
+    viewport: clientRectOf(document.querySelector("[data-viewport]")),
+    titleBlock: clientRectOf(document.querySelector("[data-title-block]")),
+    unplaced: null,
+    notes: clientRectOf(document.querySelector("[data-notes-frame]")),
+    covered: Boolean(
+      document
+        .elementsFromPoint(clientX, clientY)
+        .find((node) => !node.closest("[data-device-ghost]"))
+        ?.closest(".left-panel, .props-panel, .phone-drawer, .phone-bottom, .dock-slot, .lib-ghost"),
+    ),
+  });
+}
+
+/** Put the symbol down at a client point. True when it landed. */
+function place(symbolId: string, clientX: number, clientY: number): boolean {
+  const c = ctx;
+  const viewport = document.querySelector<HTMLElement>("[data-viewport]");
+  const sheet = c ? sheetOnDesk(c.document) : undefined;
+  const symbol = librarySymbol(symbolId);
+  if (!c || !viewport || !sheet || !symbol) {
+    c?.onRejected("Open a Sheet to place a symbol");
+    return false;
+  }
+  const at = placeInchesFromClient({
+    viewport: clientRectOf(viewport) ?? viewport.getBoundingClientRect(),
+    zoom: c.getZoom(),
+    clientX,
+    clientY,
+    box: viewportBoxInches(sheet),
+  });
+  // A door or window on a Wall becomes that Wall's Opening (library-opening.ts).
+  const wall = wallDropFor({ symbol, sheet, at, zoom: c.getZoom() });
+  if (wall?.type === "opening") {
+    panelAction.peek()?.(wall.action, wall.done);
+    setFocusedOpening({ wallId: wall.wallId, openingId: wall.id });
+    selectItems.peek()?.([{ kind: "shape", id: wall.wallId }]);
+    return true;
+  }
+  const id = crypto.randomUUID();
+  panelAction.peek()?.({ type: "placeSymbol", sheetId: sheet.id, symbolId, at, id, rotationDeg: turn }, `Placed ${symbol.name}`);
+  // main.ts repaints inside panelAction, which hands this file the new document.
+  if (ctx && sheetOnDesk(ctx.document)?.shapes.some((shape) => shape.id === id)) {
+    selectItems.peek()?.([{ kind: "shape", id }]);
+  }
+  if (wall?.type === "no-kind") {
+    c.onArmed(wall.note);
+  }
+  return true;
+}
+
+export function armSymbol(symbolId: string | null): void {
+  const wasArmed = libraryView.armed !== null;
+  libraryView.armed = symbolId;
+  if (!symbolId) {
+    turn = 0;
+    dropGhost();
+    // The dock comes back in place of the placing bar.
+    if (wasArmed) ctx?.onArmed("");
+  } else {
+    closePhoneDrawer();
+    const symbol = librarySymbol(symbolId);
+    if (symbol) {
+      ctx?.onArmed(`Placing ${symbol.name}. R turns it, Esc stops.`);
+    }
+  }
+  document.querySelectorAll<HTMLElement>(".lib-card").forEach((card) => {
+    card.setAttribute("aria-pressed", String(card.dataset.symbolId === symbolId));
+  });
+}
+
+/** A press on a card: a drag drops it where it lets go; a tap arms it. */
+export function startCardDrag(symbolId: string, event: PointerEvent): void {
+  const symbol = librarySymbol(symbolId);
+  if (!symbol) {
+    return;
+  }
+  const startX = event.clientX;
+  const startY = event.clientY;
+  let dragging = false;
+  const move = (e: PointerEvent): void => {
+    if (!dragging && Math.hypot(e.clientX - startX, e.clientY - startY) >= 8) {
+      dragging = true;
+      makeGhost(symbol, e.clientX, e.clientY);
+    }
+    moveGhost(e.clientX, e.clientY);
+    document.querySelector("[data-viewport]")?.classList.toggle("is-drop", dragging && target(e.clientX, e.clientY, startX, startY) === "viewport");
+  };
+  const finish = (e: PointerEvent): void => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", finish);
+    window.removeEventListener("pointercancel", finish);
+    const where = target(e.clientX, e.clientY, startX, startY);
+    dropGhost();
+    if (e.type === "pointercancel") {
+      return;
+    }
+    if (where === "pick") {
+      armSymbol(libraryView.armed === symbolId ? null : symbolId);
+      return;
+    }
+    if (where === "viewport") {
+      place(symbolId, e.clientX, e.clientY);
+      return;
+    }
+    // Let go over the panel or off the paper: nothing happens, as in Rayon.
+    if (where === "title-block" || where === "notes") {
+      ctx?.onRejected(where === "title-block" ? "Drop it in the Viewport, not on the title block" : "Drop it in the Viewport, not on Notes");
+    }
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", finish);
+  window.addEventListener("pointercancel", finish);
+}
+
+function onArmedMove(event: PointerEvent): void {
+  const armed = libraryView.armed;
+  if (!armed) {
+    return;
+  }
+  const over = target(event.clientX, event.clientY, Number.NaN, Number.NaN) === "viewport";
+  if (over && !ghost) {
+    const symbol = librarySymbol(armed);
+    if (symbol) {
+      makeGhost(symbol, event.clientX, event.clientY);
+    }
+  } else if (!over && ghost) {
+    dropGhost();
+  }
+  moveGhost(event.clientX, event.clientY);
+}
+
+function onArmedDown(event: PointerEvent): void {
+  const armed = libraryView.armed;
+  if (!armed || event.button !== 0 || target(event.clientX, event.clientY, Number.NaN, Number.NaN) !== "viewport") {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  const keep = placeMode.repeat !== "once";
+  place(armed, event.clientX, event.clientY);
+  if (!keep) {
+    armSymbol(null);
+  }
+}
+
+function onArmedKey(event: KeyboardEvent): void {
+  if (!libraryView.armed || isTextEntryTarget(event.target)) {
+    return;
+  }
+  if (event.key === "Escape") {
+    event.preventDefault();
+    event.stopPropagation();
+    armSymbol(null);
+    applyLibraryFilter();
+  } else if (event.key === "r" || event.key === "R") {
+    event.preventDefault();
+    event.stopPropagation();
+    turn = (turn + (event.shiftKey ? 270 : 90)) % 360;
+    ghost?.style.setProperty("--turn", `${turn}deg`);
+  }
+}
+
+function installArmedListeners(): void {
+  const marks = globalThis as unknown as Record<string, boolean>;
+  if (marks.__plotLibraryArm) {
+    return;
+  }
+  marks.__plotLibraryArm = true;
+  window.addEventListener("pointermove", onArmedMove, true);
+  window.addEventListener("pointerdown", onArmedDown, true);
+  window.addEventListener("keydown", onArmedKey, true);
+}

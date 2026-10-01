@@ -1,0 +1,111 @@
+import { categoryOfBlock, type Block, type FigureId } from "../document/device.ts";
+import type { PlotDocument } from "../document/model.ts";
+import { LIBRARY_SYMBOLS, type LibrarySymbol } from "../library/catalog.ts";
+
+/**
+ * One search across the Stencil's Blocks and the free Libraries (workflow
+ * audit 12), the way Visio's Search for Shapes covers every stencil. It
+ * matches names, series, categories and the words a field tech uses for the
+ * thing ("PTZ", "dome", "REX", "access point"). Every typed word has to
+ * match. Blocks rank before library symbols at the same strength, so Enter
+ * on "c" arms a camera, not a chair.
+ */
+
+/** The words each Block figure answers to, beside its own name. */
+export const FIGURE_WORDS: Readonly<Record<FigureId, string>> = {
+  camera: "camera cctv ptz dome bullet fisheye turret video surveillance",
+  cardReader: "card reader access control badge prox reader cr",
+  door: "door",
+  contact: "door contact position switch dps magnetic reed",
+  motion: "motion detector pir sensor occupancy",
+  button: "push button rex request to exit exit button pb",
+  acp: "access control panel controller acp",
+  intercom: "intercom call station door station entry",
+  switch: "switch network poe idf mdf",
+  wap: "wireless access point wap wifi ap",
+  chair: "chair seat",
+  table: "table desk",
+  sofa: "sofa couch lounge",
+};
+
+export type SearchHit =
+  | { readonly kind: "block"; readonly id: string; readonly name: string; readonly detail: string; readonly score: number }
+  | { readonly kind: "symbol"; readonly id: string; readonly name: string; readonly detail: string; readonly score: number };
+
+export function queryWords(query: string): string[] {
+  return query.toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+/** A typed word matches the start of a word in the haystack: "c" finds Camera, not Access panel. */
+export function hayHas(hay: string, word: string): boolean {
+  return hay.split(/[\s,()./-]+/).some((part) => part.startsWith(word));
+}
+
+export function hayMatches(hay: string, words: readonly string[]): boolean {
+  return words.every((word) => hayHas(hay, word));
+}
+
+function tileName(document: PlotDocument, block: Block): { name: string; series: string } {
+  const series = document.stencil.series.find((item) => item.id === block.seriesId)?.name ?? "";
+  return { name: block.name, series: series || block.name };
+}
+
+/** Everything a Block answers to, lower case. The Stencil tile carries it as `data-search`. */
+export function blockHaystack(document: PlotDocument, block: Block, shownName: string): string {
+  const words = tileName(document, block);
+  const category = categoryOfBlock(document.stencil, block)?.name ?? "";
+  return [block.name, shownName, words.series, category, FIGURE_WORDS[block.figure] ?? ""].join(" ").toLowerCase();
+}
+
+/**
+ * How well one thing matches: a name or tag prefix typed whole beats a name
+ * that starts with it, which beats a word inside a name, which beats a
+ * category or a trade word. Zero is no match.
+ */
+export function matchScore(words: readonly string[], names: readonly string[], hay: string): number {
+  if (words.length === 0) return 1;
+  if (!hayMatches(hay, words)) return 0;
+  const phrase = words.join(" ");
+  const lower = names.map((name) => name.toLowerCase());
+  if (lower.some((name) => name === phrase)) return 100;
+  if (lower.some((name) => name.startsWith(phrase))) return 60;
+  if (lower.some((name) => name.split(/[\s-]+/).some((part) => part.startsWith(words[0]!)))) return 40;
+  if (hay.split(/\s+/).some((part) => part === words[0])) return 25;
+  return 10;
+}
+
+export function symbolHaystack(symbol: LibrarySymbol): string {
+  return `${symbol.name} ${symbol.category} ${symbol.words}`.toLowerCase();
+}
+
+/** Ranked hits across both, best first. `shownName` gives each Block its tile name. */
+export function searchAll(input: {
+  document: PlotDocument;
+  query: string;
+  shownName: (block: Block) => string;
+  limit?: number;
+}): SearchHit[] {
+  const words = queryWords(input.query);
+  if (words.length === 0) return [];
+  const hits: SearchHit[] = [];
+  for (const block of input.document.stencil.blocks) {
+    const shown = input.shownName(block);
+    const series = tileName(input.document, block).series;
+    const score = matchScore(words, [block.name, shown, series], blockHaystack(input.document, block, shown));
+    const category = categoryOfBlock(input.document.stencil, block)?.name;
+    if (score > 0) hits.push({ kind: "block", id: block.id, name: shown, detail: [series, category].filter(Boolean).join(" · "), score: score + 5 });
+  }
+  for (const symbol of LIBRARY_SYMBOLS) {
+    const score = matchScore(words, [symbol.name], symbolHaystack(symbol));
+    if (score > 0) hits.push({ kind: "symbol", id: symbol.id, name: symbol.name, detail: `${symbol.category} · Libraries`, score });
+  }
+  hits.sort((a, b) => b.score - a.score);
+  return input.limit ? hits.slice(0, input.limit) : hits;
+}
+
+/** What the Ctrl+K Blocks tab and the Stencil's Enter reach: set on each paint by `bindStencil`. */
+export const searchHost = {
+  document: null as PlotDocument | null,
+  shownName: (block: Block): string => block.name,
+  pickBlock: null as ((blockId: string) => void) | null,
+};

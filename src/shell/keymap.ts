@@ -1,0 +1,153 @@
+/**
+ * Every keyboard shortcut in Plot, in one table. The key handlers match
+ * against it (`matchesShortcut`), and every tooltip, menu `<kbd>`, command-line
+ * row and the shortcut sheet spell it from it (`keyText`), so a key and its
+ * label cannot drift apart. `test/keymap.test.ts` fails when a chord is spelled
+ * by hand anywhere else.
+ *
+ * Bindings use tinykeys' grammar (MIT, jamiebuilds/tinykeys): `<mods>+<key>`,
+ * mods `$mod` (Ctrl, or ⌘ on a Mac), `Control`, `Shift`, `Alt`; the key is a
+ * `KeyboardEvent.key` (case-insensitive) or a `KeyboardEvent.code`. We match
+ * with our own dozen lines rather than ship the library: Plot binds single
+ * presses only (typed tool letters go through the command line), and ours
+ * reads the event's modifier flags, so a plain object works in the tests.
+ * Where Plot always took Ctrl or ⌘ for `$mod`, it still does on every system.
+ *
+ * Tool letters ("W ↵") are typed commands, not chords: `tool-labels.ts`.
+ */
+
+type Spec = {
+  readonly label: string;
+  /** Shown and matched; the first is the one a tooltip shows. */
+  readonly keys: readonly string[];
+  /** Matched but not shown: Backspace for Delete, Shift ? on a US board. */
+  readonly also?: readonly string[];
+};
+
+export const KEYMAP = {
+  "command-line": { label: "Search every action", keys: ["$mod+k"] },
+  undo: { label: "Undo", keys: ["$mod+z"] },
+  redo: { label: "Redo", keys: ["$mod+y", "$mod+Shift+z"] },
+  save: { label: "Save now", keys: ["$mod+s"] },
+  issue: { label: "Issue the set to PDF", keys: ["$mod+p"] },
+  "select-all": { label: "Select all", keys: ["$mod+a"] },
+  group: { label: "Group", keys: ["$mod+g"] },
+  ungroup: { label: "Ungroup", keys: ["$mod+Shift+g"] },
+  copy: { label: "Copy", keys: ["$mod+c"] },
+  cut: { label: "Cut", keys: ["$mod+x"] },
+  paste: { label: "Paste", keys: ["$mod+v"] },
+  "paste-in-place": { label: "Paste in place", keys: ["$mod+Shift+v"] },
+  duplicate: { label: "Duplicate", keys: ["$mod+d"] },
+  delete: { label: "Delete", keys: ["Delete"], also: ["Backspace"] },
+  "edit-text": { label: "Edit text", keys: ["Enter"], also: ["F2"] },
+  "fit-sheet": { label: "Fit sheet", keys: ["$mod+0"], also: ["$mod+Digit0", "$mod+Numpad0"] },
+  "zoom-actual": { label: "Zoom to 100%", keys: ["$mod+1"], also: ["$mod+Digit1", "$mod+Numpad1"] },
+  "zoom-in": { label: "Zoom in", keys: ["$mod+Equal"], also: ["$mod+Shift+Equal", "$mod+NumpadAdd"] },
+  "zoom-out": { label: "Zoom out", keys: ["$mod+Minus"], also: ["$mod+Shift+Minus", "$mod+NumpadSubtract"] },
+  "zoom-selection": { label: "Zoom to selection", keys: ["Shift+z"] },
+  minimap: { label: "Minimap", keys: ["Shift+m"] },
+  find: { label: "Find a Device", keys: ["$mod+f"] },
+  "next-sheet": { label: "Next Sheet", keys: ["Control+PageDown"] },
+  "prev-sheet": { label: "Previous Sheet", keys: ["Control+PageUp"] },
+  snap: { label: "Snap on or off", keys: ["F3"] },
+  "left-panel": { label: "Show or hide the panel", keys: ["F7"] },
+  "panel-layers": { label: "Layers", keys: ["F9"] },
+  "panel-notes": { label: "Notes", keys: ["F10"] },
+  "panel-schedules": { label: "Schedules", keys: ["F11"] },
+  "panel-stencil": { label: "Block from the Stencil", keys: ["/"], also: ["Shift+/"] },
+  shortcuts: { label: "Keyboard shortcuts", keys: ["Alt+KeyQ", "F1", "?"], also: ["Shift+?"] },
+  "rename-sheet": { label: "Rename", keys: ["F2"] },
+  "sheet-earlier": { label: "Move earlier", keys: ["Alt+ArrowUp"], also: ["Alt+ArrowLeft"] },
+  "sheet-later": { label: "Move later", keys: ["Alt+ArrowDown"], also: ["Alt+ArrowRight"] },
+  "row-add": { label: "Add a row below", keys: ["$mod+Enter"] },
+  "row-delete": { label: "Delete the row", keys: ["$mod+Delete"], also: ["$mod+Backspace"] },
+  "open-menu": { label: "Open the menu", keys: ["ContextMenu"], also: ["Shift+F10"] },
+  stop: { label: "Stop, or step back out of a mode", keys: ["Escape"] },
+  finish: { label: "Finish", keys: ["Space"], also: ["Enter"] },
+  "repeat-command": { label: "Repeat the last command", keys: ["Space"] },
+  "place-repeat": { label: "Once or loop", keys: ["l"], also: ["Shift+l"] },
+} as const satisfies Record<string, Spec>;
+
+export type ShortcutId = keyof typeof KEYMAP;
+
+/** The parts of a keyboard event matching reads. A real `KeyboardEvent` has them. */
+export type KeyLike = {
+  readonly key: string;
+  readonly code?: string;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly shiftKey: boolean;
+  readonly altKey: boolean;
+};
+
+type Press = { readonly mods: ReadonlySet<string>; readonly key: string };
+
+const APPLE = typeof navigator === "object" && /Mac|iPod|iPhone|iPad/.test(navigator.platform ?? "");
+
+/** How the platform's command key reads: "Ctrl", or "⌘" on a Mac ("Ctrl wheel" zooms). */
+export const MOD_TEXT = APPLE ? "⌘" : "Ctrl";
+
+/** tinykeys' `parseKeybinding`, one press: mods split on a `+` after a word, the key last. */
+function parse(binding: string): Press {
+  const mods = binding.trim().split(/\b\+/);
+  const key = mods.pop() ?? "";
+  return { mods: new Set(mods), key };
+}
+
+const parsed = new Map<string, Press>();
+
+function pressOf(binding: string): Press {
+  let press = parsed.get(binding);
+  if (!press) parsed.set(binding, (press = parse(binding)));
+  return press;
+}
+
+/** One press against one event: the key by name or code, and exactly its modifiers. */
+export function pressMatches(event: KeyLike, binding: string): boolean {
+  const { mods, key } = pressOf(binding);
+  const named = key.toUpperCase() === (event.key ?? "").toUpperCase() || key === event.code;
+  if (!named) return false;
+  const mod = mods.has("$mod");
+  const control = mods.has("Control");
+  // `$mod` takes Ctrl or ⌘, as Plot always has; `Control` takes Ctrl alone.
+  if (mod ? !(event.ctrlKey || event.metaKey) : control ? !event.ctrlKey || event.metaKey : event.ctrlKey || event.metaKey) return false;
+  return mods.has("Shift") === event.shiftKey && mods.has("Alt") === event.altKey;
+}
+
+/** True when `event` is one of this shortcut's presses. */
+export function matchesShortcut(event: KeyLike, id: ShortcutId): boolean {
+  const spec: Spec = KEYMAP[id];
+  return spec.keys.some((binding) => pressMatches(event, binding)) || (spec.also ?? []).some((binding) => pressMatches(event, binding));
+}
+
+const KEY_WORDS: Readonly<Record<string, string>> = {
+  Delete: "Del", Backspace: "⌫", Escape: "Esc", Enter: "↵", PageDown: "PgDn", PageUp: "PgUp",
+  Equal: "+", Minus: "−", ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→",
+};
+
+/** One binding as Plot writes it: "Ctrl ⇧ G", "⇧ Z", "Alt Q", "F3", "Del". */
+export function bindingText(binding: string): string {
+  const { mods, key } = pressOf(binding);
+  const words: string[] = [];
+  if (mods.has("$mod")) words.push(MOD_TEXT);
+  if (mods.has("Control")) words.push("Ctrl");
+  if (mods.has("Alt")) words.push(APPLE ? "⌥" : "Alt");
+  if (mods.has("Shift")) words.push("⇧");
+  const bare = key.replace(/^(Key|Digit|Numpad)(?=.)/, "");
+  words.push(KEY_WORDS[key] ?? (bare.length === 1 ? bare.toUpperCase() : bare));
+  return words.join(" ");
+}
+
+/** The shortcut as a tooltip or menu shows it: its first key. */
+export function keyText(id: ShortcutId): string {
+  return bindingText(KEYMAP[id].keys[0]);
+}
+
+/** Every shown key of a shortcut, for the shortcut sheet: "Ctrl Y, Ctrl ⇧ Z". */
+export function allKeysText(id: ShortcutId): string {
+  return (KEYMAP[id].keys as readonly string[]).map(bindingText).join(", ");
+}
+
+export function shortcutLabel(id: ShortcutId): string {
+  return KEYMAP[id].label;
+}

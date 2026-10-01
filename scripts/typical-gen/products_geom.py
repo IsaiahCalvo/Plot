@@ -1,0 +1,143 @@
+"""Segment building for extract-products.py: points to inch segments, polyline thinning, drawn shapes."""
+import math
+
+K = 0.5523  # cubic handle length for a quarter circle
+
+
+def _dp(pts, tol):
+    """Douglas-Peucker on a polyline (list of (x, y))."""
+    if len(pts) < 3:
+        return pts
+    keep = [False] * len(pts)
+    keep[0] = keep[-1] = True
+    stack = [(0, len(pts) - 1)]
+    while stack:
+        a, b = stack.pop()
+        (ax, ay), (bx, by) = pts[a], pts[b]
+        dx, dy = bx - ax, by - ay
+        L = math.hypot(dx, dy) or 1e-12
+        best, bi = -1.0, -1
+        for i in range(a + 1, b):
+            px, py = pts[i]
+            d = abs(dy * (px - ax) - dx * (py - ay)) / L if L > 1e-9 else math.hypot(px - ax, py - ay)
+            if d > best:
+                best, bi = d, i
+        if best > tol:
+            keep[bi] = True
+            stack += [(a, bi), (bi, b)]
+    return [p for p, k in zip(pts, keep) if k]
+
+
+def to_segs(items, tx, tol, seen, min_size=0.0):
+    """PDF path items to Plot segments (inches), chaining touching pieces and thinning straight runs."""
+    subs, run, last = [], [], None
+    tail = [None]  # end point of the last emitted piece
+
+    def emit(start, body):
+        """Add a piece; join it to the current subpath when it starts where that one ended."""
+        if subs and tail[0] == start:
+            subs[-1].extend(body)
+        else:
+            subs.append([["M", *start], *body])
+        tail[0] = tuple(body[-1][-2:])
+
+    def flush():
+        nonlocal run
+        if len(run) >= 2:
+            pts = _dp(run, tol)
+            emit(pts[0], [["L", *p] for p in pts[1:]])
+        run = []
+
+    for it in items:
+        a = tx(it[1])
+        end = tx(it[2] if it[0] == "l" else it[4])
+        key = (it[0], a, end)
+        if key in seen or (it[0] == "l" and ("l", end, a) in seen) or (it[0] == "l" and a == end):
+            flush()
+            last = None
+            continue
+        seen.add(key)
+        if it[0] == "l":
+            if last != a or not run:
+                flush()
+                run = [a]
+            run.append(end)
+        else:
+            flush()
+            emit(a, [["C", *tx(it[2]), *tx(it[3]), *end]])
+        last = end
+    flush()
+    out = []
+    for s in subs:
+        x0, y0, x1, y1 = bbox(s)
+        closed = s[0][1:3] == s[-1][-2:]
+        if not closed or max(x1 - x0, y1 - y0) >= min_size:  # small closed loops are specks
+            out.extend(s)
+    return out
+
+
+def _r(v):
+    return round(v, 4)
+
+
+def shape_segs(shape):
+    """A drawn-from-dimensions shape (inches) to segments."""
+    kind, a = shape[0], shape[1:]
+    if kind == "rect":
+        x, y, w, h = a
+        return [["M", x, y], ["L", x + w, y], ["L", x + w, y + h], ["L", x, y + h], ["Z"]]
+    if kind == "line":
+        return [["M", a[0], a[1]], ["L", a[2], a[3]]]
+    if kind == "poly":
+        pts = list(zip(a[0::2], a[1::2]))
+        return [["M", *pts[0]]] + [["L", *p] for p in pts[1:]] + [["Z"]]
+    if kind == "circle":
+        cx, cy, r = a
+        return ellipse_segs(cx, cy, r, r)
+    if kind == "ellipse":
+        return ellipse_segs(*a)
+    if kind == "halfdown":  # lower half of an ellipse: cx, cy, rx, ry (a dome hanging from y = cy)
+        return ellipse_segs(*a)[:3]
+    if kind == "rrect":
+        x, y, w, h, r = a
+        r = min(r, w / 2, h / 2)
+        k = r * K
+        s = [["M", x + r, y], ["L", x + w - r, y], ["C", x + w - r + k, y, x + w, y + r - k, x + w, y + r]]
+        s += [["L", x + w, y + h - r], ["C", x + w, y + h - r + k, x + w - r + k, y + h, x + w - r, y + h]]
+        s += [["L", x + r, y + h], ["C", x + r - k, y + h, x, y + h - r + k, x, y + h - r]]
+        s += [["L", x, y + r], ["C", x, y + r - k, x + r - k, y, x + r, y], ["Z"]]
+        return s
+    if kind == "arc":  # cx, cy, r, start deg, end deg (y down, clockwise positive)
+        cx, cy, r, a0, a1 = a
+        n = max(1, math.ceil(abs(a1 - a0) / 90))
+        step = math.radians(a1 - a0) / n
+        t = math.radians(a0)
+        segs = [["M", cx + r * math.cos(t), cy + r * math.sin(t)]]
+        h = 4 / 3 * math.tan(step / 4) * r
+        for _ in range(n):
+            t2 = t + step
+            p0 = (cx + r * math.cos(t), cy + r * math.sin(t))
+            p3 = (cx + r * math.cos(t2), cy + r * math.sin(t2))
+            c1 = (p0[0] - h * math.sin(t), p0[1] + h * math.cos(t))
+            c2 = (p3[0] + h * math.sin(t2), p3[1] - h * math.cos(t2))
+            segs.append(["C", *c1, *c2, *p3])
+            t = t2
+        return segs
+    raise ValueError(f"unknown shape {kind}")
+
+
+def ellipse_segs(cx, cy, rx, ry):
+    kx, ky = rx * K, ry * K
+    return [["M", cx + rx, cy], ["C", cx + rx, cy + ky, cx + kx, cy + ry, cx, cy + ry],
+            ["C", cx - kx, cy + ry, cx - rx, cy + ky, cx - rx, cy], ["C", cx - rx, cy - ky, cx - kx, cy - ry, cx, cy - ry],
+            ["C", cx + kx, cy - ry, cx + rx, cy - ky, cx + rx, cy], ["Z"]]
+
+
+def round_segs(segs):
+    return [[s[0], *(_r(v) for v in s[1:])] for s in segs]
+
+
+def bbox(segs):
+    xs = [v for s in segs for v in s[1::2]]
+    ys = [v for s in segs for v in s[2::2]]
+    return min(xs), min(ys), max(xs), max(ys)

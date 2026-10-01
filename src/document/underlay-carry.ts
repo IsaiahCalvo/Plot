@@ -1,0 +1,55 @@
+import type { Underlay, UnderlayPageScale } from "./underlay.ts";
+
+/**
+ * Replacing an Underlay, the way Bluebeam's Replace Page keeps a calibration:
+ * when the new page is the same size as the old one, it sits in the same
+ * place at the same size and keeps the Drawing Scale. A page of another size
+ * keeps it only when he says so (`keepScale`), or when the same PDF already
+ * carries a scale for that page (calibrated with "all pages").
+ *
+ * The scale holds because the paper inches per PDF unit stay the same: the
+ * new page is placed at the old page's inches-per-unit, from the old corner.
+ */
+
+const SAME_SIZE = 0.005;
+
+export function sameUnderlaySize(a: { width: number; height: number }, b: { width: number; height: number }): boolean {
+  return Math.abs(a.width - b.width) <= a.width * SAME_SIZE && Math.abs(a.height - b.height) <= a.height * SAME_SIZE;
+}
+
+function scaleFor(underlay: Underlay, page: number): UnderlayPageScale | null {
+  return underlay.pageScales.find((scale) => scale.page === page) ?? null;
+}
+
+/** The old page's scale, if replacing it with `next` could keep one. For the "keep it?" question. */
+export function carriedScaleLabel(old: Underlay, next: { width: number; height: number }): { label: string; sameSize: boolean } | null {
+  const scale = scaleFor(old, old.source.page);
+  return scale ? { label: scale.label, sameSize: sameUnderlaySize(old.source, next) } : null;
+}
+
+export function carryUnderlayScale(
+  old: Underlay,
+  next: Underlay,
+  keepScale?: boolean,
+): { drawingScale: string | null; underlay: Underlay } | null {
+  const sameFile = old.source.bytesBase64 === next.source.bytesBase64 && old.source.kind === next.source.kind;
+  const known = sameFile ? scaleFor(old, next.source.page) : null;
+  const current = scaleFor(old, old.source.page);
+  const sameSize = sameUnderlaySize(old.source, next.source);
+  if (keepScale === false || (!known && !current) || (!known && !sameSize && keepScale !== true)) {
+    return null;
+  }
+  const k = old.placement.widthIn / old.source.width;
+  const placement = {
+    xIn: old.placement.xIn,
+    yIn: old.placement.yIn,
+    widthIn: next.source.width * k,
+    heightIn: next.source.height * k,
+  };
+  const kept = sameFile ? old.pageScales.filter((scale) => scale.page !== next.source.page) : [];
+  const scale = known ?? { ...current!, page: next.source.page };
+  return {
+    drawingScale: scale.label,
+    underlay: { ...next, placement, pageScales: [...kept, scale], layerId: old.layerId },
+  };
+}

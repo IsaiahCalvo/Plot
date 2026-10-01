@@ -1,0 +1,177 @@
+import type { GridColumnKey, GridView } from "./schedule-grid-map.ts";
+import type { GridKeyTarget } from "./schedule-grid-keys.ts";
+import { keyText } from "../shell/keymap.ts";
+
+/**
+ * A Schedule row and its Device, linked both ways (workflow audit 3), the way
+ * Bluebeam's Markups List and the plan follow each other: a picked row shows
+ * its Device on the plan, a picked Device washes its row. This file holds the
+ * parts that are not the grid engine: which cells repeat, the row menu, and
+ * bringing a Device into the part of the desk nothing covers.
+ */
+
+const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+const MAC = /^[0-9a-f]{2}([:-]?[0-9a-f]{2}){5}$/i;
+const MAC_SAME_SEPARATOR = /^[0-9a-f]{12}$|^[0-9a-f]{2}(:[0-9a-f]{2}){5}$|^[0-9a-f]{2}(-[0-9a-f]{2}){5}$/i;
+
+/** What is wrong with a network cell, in words, or null when it reads right. */
+export function networkCellProblem(key: GridColumnKey, value: string): string | null {
+  const text = value.trim();
+  if (!text) return null;
+  if (key === "ip" || key === "gateway") return IPV4.test(text) ? null : "Not an IPv4 address, such as 10.20.1.11";
+  if (key === "subnetMask") return IPV4.test(text) ? null : "Not a subnet mask, such as 255.255.255.0";
+  if (key === "mac") return MAC.test(text) && MAC_SAME_SEPARATOR.test(text) ? null : "Not a MAC address, such as 00:40:8C:AA:BB:01";
+  return null;
+}
+
+/**
+ * Network cells that cannot be right: an IP with an octet over 255, a mask
+ * or MAC with the wrong shape (round 7 review: 10.20.1.300 printed on the
+ * installer's sheet unmarked). Marked the way a repeated IP is.
+ */
+export function invalidCells(keys: readonly GridColumnKey[], cells: readonly (readonly string[])[]): [number, number, string][] {
+  const out: [number, number, string][] = [];
+  cells.forEach((row, y) => {
+    keys.forEach((key, x) => {
+      const problem = networkCellProblem(key, row[x] ?? "");
+      if (problem) out.push([y, x, problem]);
+    });
+  });
+  return out;
+}
+
+/** Cells whose IP, or switch and port together, another row already uses. */
+export function duplicateCells(keys: readonly GridColumnKey[], cells: readonly (readonly string[])[]): [number, number][] {
+  const out: [number, number][] = [];
+  const ip = keys.indexOf("ip");
+  const sw = keys.indexOf("switch");
+  const port = keys.indexOf("switchPort");
+  const mark = (value: (row: readonly string[]) => string, x: number): void => {
+    const seen = new Map<string, number[]>();
+    cells.forEach((row, y) => {
+      const key = value(row);
+      if (key) seen.set(key, [...(seen.get(key) ?? []), y]);
+    });
+    for (const rows of seen.values()) {
+      if (rows.length > 1) rows.forEach((y) => out.push([y, x]));
+    }
+  };
+  if (ip >= 0) mark((row) => (row[ip] ?? "").trim(), ip);
+  if (sw >= 0 && port >= 0) mark((row) => ((row[sw] ?? "").trim() && (row[port] ?? "").trim() ? `${row[sw]!.trim()}\u0000${row[port]!.trim()}` : ""), port);
+  return out;
+}
+
+type MenuItem = { title: string; onclick?: () => void; shortcut?: string; type?: "line" | "divisor" | "default"; disabled?: boolean };
+
+/** The row menu: Show on plan first, then the clipboard verbs. Replaces the engine's stock menu. */
+export function scheduleContextItems(input: {
+  deviceId: string | null;
+  target: GridKeyTarget;
+  onShow: (deviceId: string) => void;
+  onDelete?: (deviceId: string) => void;
+}): MenuItem[] {
+  const { target } = input;
+  const items: MenuItem[] = [];
+  if (input.deviceId) {
+    const id = input.deviceId;
+    items.push({ title: "Show on plan", shortcut: keyText("zoom-selection"), onclick: () => input.onShow(id) });
+    // A row is a Device: deleting the row deletes the Device, on the plan too.
+    if (input.onDelete) items.push({ title: "Delete Device…", onclick: () => input.onDelete?.(id) });
+    items.push({ type: "line", title: "" });
+  }
+  items.push(
+    {
+      title: "Copy",
+      shortcut: keyText("copy"),
+      onclick: () => {
+        const text = target.copyText();
+        if (text !== null) void navigator.clipboard?.writeText(text).catch(() => undefined);
+      },
+    },
+    {
+      title: "Paste",
+      shortcut: keyText("paste"),
+      onclick: () => {
+        void navigator.clipboard?.readText().then((text) => target.paste(text)).catch(() => undefined);
+      },
+    },
+    { title: "Clear", shortcut: keyText("delete"), onclick: () => target.clear() },
+  );
+  return items;
+}
+
+let jumpInstalled = false;
+
+/**
+ * The Selection panel's "Edit in Patching Schedule". Delegated on the page,
+ * because the panel is repainted on its own without a full bind.
+ */
+export function installPatchingJump(open: () => void): void {
+  if (jumpInstalled) return;
+  jumpInstalled = true;
+  document.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("[data-jump-patching]")) {
+      open();
+    }
+  });
+}
+
+/** What of the desk is not under a floating card, the dock or a phone sheet. */
+function freeBox(desk: HTMLElement): { left: number; top: number; right: number; bottom: number } {
+  const box = desk.getBoundingClientRect();
+  let top = box.top;
+  let bottom = box.bottom - (document.querySelector(".desk-stack.is-phone") ? 0 : 84);
+  const card = document.querySelector(".schedule-card")?.getBoundingClientRect();
+  if (card && card.height > 0 && card.bottom < box.bottom - 120) {
+    top = Math.max(top, card.bottom + 8);
+  }
+  const sheet = document.querySelector("[data-device-card]")?.getBoundingClientRect();
+  if (sheet && sheet.height > 0) {
+    bottom = Math.min(bottom, sheet.top - 8);
+  }
+  return { left: box.left, top, right: box.right, bottom: Math.max(top + 40, bottom) };
+}
+
+/**
+ * Bring a Device into view by scrolling the desk, never zooming: it lands in
+ * the middle of what he can see, below the Schedule card, and pulses once so
+ * the eye finds it. A Device already in the clear stays put and still pulses.
+ */
+export function revealDevice(deviceId: string): boolean {
+  const desk = document.querySelector<HTMLElement>("[data-desk]");
+  const mark = desk?.querySelector<SVGGraphicsElement | HTMLElement>(`.device-mark[data-device-id="${CSS.escape(deviceId)}"]`);
+  if (!desk || !mark) {
+    return false;
+  }
+  const at = mark.getBoundingClientRect();
+  const free = freeBox(desk);
+  const cx = (at.left + at.right) / 2;
+  const cy = (at.top + at.bottom) / 2;
+  const pad = 32;
+  const inside = cx > free.left + pad && cx < free.right - pad && cy > free.top + pad && cy < free.bottom - pad;
+  if (!inside) {
+    desk.scrollBy({ left: cx - (free.left + free.right) / 2, top: cy - (free.top + free.bottom) / 2, behavior: "auto" });
+  }
+  mark.classList.remove("is-found");
+  void (mark as HTMLElement).getBoundingClientRect();
+  mark.classList.add("is-found");
+  window.setTimeout(() => mark.classList.remove("is-found"), 1400);
+  return true;
+}
+
+/** The rows in the order a header sort asks for; the Device ids follow their cells. */
+export function orderedRows(view: Pick<GridView, "ids" | "cells">, sort: { readonly col: number; readonly dir: 0 | 1 } | null): { ids: string[]; cells: string[][] } {
+  const rows = view.ids.map((id, index) => ({ id, cells: [...(view.cells[index] ?? [])] }));
+  if (sort) {
+    const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+    rows.sort((a, b) => {
+      const left = (a.cells[sort.col] ?? "").trim();
+      const right = (b.cells[sort.col] ?? "").trim();
+      // Blanks go last either way, as Excel's sort puts them (round 7 review).
+      if (!left || !right) return left ? -1 : right ? 1 : 0;
+      const order = collator.compare(left, right);
+      return sort.dir === 0 ? order : -order;
+    });
+  }
+  return { ids: rows.map((row) => row.id), cells: rows.map((row) => row.cells) };
+}

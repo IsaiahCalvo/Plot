@@ -1,0 +1,243 @@
+/* Rayon's edit mode (docs/research/rayon-live-study.md, "Edit bar"): a blue
+   518 x 36 bar reading "Editing Title block" with a white Done, 10px above the
+   dock. No frame round the whole desk: only the thing being edited turns blue,
+   the Viewport's own border (desk.css .viewport-edge) or a border round the
+   title strip with the rest of the page dimmed. src/sheet/edit-mode.ts. */
+
+.edit-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: min(518px, 100%);
+  height: 36px;
+  margin-bottom: 10px;
+  padding: 4px 4px 4px 12px;
+  border-radius: var(--r-edit-bar, 10px);
+  background: var(--accent);
+  box-shadow: var(--shadow-float);
+  color: var(--ink-inverse);
+  font: 500 12px / 16px var(--font-ui);
+  white-space: nowrap;
+}
+
+.edit-crumbs-lead {
+  opacity: 0.6;
+}
+
+/* Viewport mode says its rule in the bar: zoom here is a look-around. */
+.edit-crumbs-note {
+  margin-left: 6px;
+  overflow: hidden;
+  opacity: 0.75;
+  text-overflow: ellipsis;
+}
+
+/* Move plan (src/sheet/move-plan.ts): Lock plan sits in the bar, a ghost
+   button on the blue, so the PDF can be held still without leaving the move. */
+.edit-crumbs-toggle {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid currentColor;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-inverse);
+  font: 500 12px / 16px var(--font-ui);
+  cursor: pointer;
+}
+
+.edit-crumbs-toggle:hover,
+.edit-crumbs-toggle[aria-pressed="true"] {
+  background: var(--accent-hover);
+}
+
+.edit-crumbs-toggle:focus-visible {
+  outline: 2px solid var(--ink-inverse);
+  outline-offset: 2px;
+}
+
+.is-moving-plan [data-viewport],
+.is-moving-plan [data-viewport] * {
+  cursor: move !important;
+}
+
+.edit-crumbs .grow {
+  flex: 1 1 auto;
+}
+
+.edit-crumbs-done {
+  height: 28px;
+  min-width: 64px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--chrome);
+  color: var(--ink);
+  font: 500 12px / 16px var(--font-ui);
+  cursor: pointer;
+}
+
+.edit-crumbs-done:hover {
+  background: var(--fill);
+}
+
+.edit-crumbs-done:focus-visible {
+  outline: 2px solid var(--ink-inverse);
+  outline-offset: 2px;
+}
+
+/* The dock stays, as Rayon's does, but steps back: in Title block mode none of
+   its tools draw on the strip. */
+.dock-slot[data-edit-mode="titleBlock"] .dock {
+  opacity: 0.45;
+}
+
+.dock-slot[data-edit-mode="titleBlock"] .dock:hover {
+  opacity: 1;
+}
+
+.tb-dim {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 8;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.tb-dim-wash {
+  fill: var(--ink-inverse);
+  fill-opacity: 0.62;
+}
+
+/* The same 2 screen px blue as the Viewport's border in Viewport mode. */
+.tb-dim-edge {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: calc(2px / var(--desk-zoom, 1));
+}
+
+.is-phone .edit-crumbs {
+  width: min(358px, 100%);
+}
+
+.is-phone .edit-crumbs-note {
+  display: none;
+}
+
+/* About Plot (src/shell/about.ts): the license credits, from the main menu. */
+.about-dialog {
+  width: min(420px, 92vw);
+}
+
+.about-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Rayon's dialog close: 28 x 28 on the gray fill. */
+.about-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--fill);
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.about-close:hover {
+  color: var(--ink);
+}
+
+.about-lead {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.about-credits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.about-credit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-2);
+  border-radius: 9px;
+  background: var(--fill);
+}
+
+.about-credit span {
+  color: var(--ink-muted);
+}
+
+.about-credit .about-license {
+  color: var(--ink);
+}
+
+/* Keyboard shortcuts (src/shell/shortcuts.ts): Rayon's two-column sheet. Group
+   titles 12/600 ink, rows 12/400 muted, keys in Geist Mono 12/500 #999 as in
+   Rayon's menus and tooltips. */
+.dialog-backdrop .dialog.keys-dialog {
+  width: min(760px, 94vw);
+  max-width: min(760px, 94vw);
+  max-height: min(640px, 88vh);
+  padding: var(--sp-3) var(--sp-4);
+  overflow: auto;
+}
+
+.keys-grid {
+  columns: 2 300px;
+  column-gap: var(--sp-6, 24px);
+}
+
+.keys-group {
+  break-inside: avoid;
+  margin: 0 0 var(--sp-4, 16px);
+}
+
+.keys-group h3 {
+  margin: 0 0 var(--sp-1, 4px);
+  color: var(--ink);
+  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.keys-group dl {
+  margin: 0;
+}
+
+.keys-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3, 12px);
+  min-height: 26px;
+  border-bottom: var(--bd-hairline);
+}
+
+.keys-row dt {
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.keys-row dd {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.keys-row kbd {
+  color: var(--ink-faint);
+  font: 500 12px / 1 var(--font-mono, "Geist Mono", ui-monospace, monospace);
+  letter-spacing: 0.5px;
+}

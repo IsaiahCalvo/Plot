@@ -1,0 +1,146 @@
+/* Walls, Openings and Zones on the sheet (src/sheet/wall-svg.ts). The ink is
+   drawing content at paper weights; the blue is interface, held at a screen
+   width with non-scaling strokes, as every selection mark in draw.css is. */
+
+.wall-scene,
+.wall-scene * {
+  pointer-events: none;
+}
+
+.wall-body {
+  stroke-linejoin: miter;
+  stroke-miterlimit: 8;
+}
+
+.opening-ink path {
+  stroke-linecap: butt;
+  fill: none;
+}
+
+.opening-ink .opening-panel {
+  fill: var(--paper);
+}
+
+.opening-mark {
+  pointer-events: none;
+}
+
+.opening-hit {
+  fill: transparent;
+  stroke: none;
+  pointer-events: none;
+}
+
+.desk[data-tool="select"] .opening-hit {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.desk[data-tool="select"] .opening-mark:hover .opening-ink,
+.opening-mark.is-selected .opening-ink {
+  stroke: var(--select);
+}
+
+.opening-frame {
+  fill: color-mix(in srgb, var(--select) 8%, transparent);
+  stroke: var(--select);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.opening-mark.is-selected .opening-hit {
+  cursor: grab;
+}
+
+.wall-outline,
+.zone-outline {
+  stroke: transparent;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.zone-outline {
+  stroke-dasharray: 4 3;
+}
+
+/* Review 8, finding 1: the fill is the Zone's color at 12% (wall-svg.ts),
+   so the architect's rooms, labels and walls read through a Zone. */
+.zone-fill {
+  opacity: 1;
+}
+
+/* Rayon's Zone divider: a thin gray dashed guide, one screen pixel at every
+   zoom, as Rayon draws it. It is not ink: print skips it (print-shapes.ts). */
+.zone-divider {
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1px;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.shape-mark.is-selected .zone-divider,
+.desk[data-tool="select"] .shape-mark:hover .zone-divider {
+  stroke: var(--select);
+  stroke-width: 1.5px;
+}
+
+.zone-tag text {
+  font-family: var(--font-paper);
+  text-anchor: middle;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.zone-name {
+  font-weight: 700;
+}
+
+.wall-draft {
+  fill: color-mix(in srgb, var(--select) 14%, transparent);
+  stroke: var(--select);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: miter;
+  pointer-events: none;
+}
+
+.opening-ghost .opening-ink {
+  stroke: var(--select);
+}
+
+.opening-ghost .opening-ink path {
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.opening-ghost {
+  pointer-events: none;
+}
+
+.opening-ghost .opening-hole {
+  fill: color-mix(in srgb, var(--select) 18%, var(--paper));
+  stroke: var(--select);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.arg-run:not([hidden]) {
+  display: contents;
+}
+
+.arg-pill:has(> [data-wall-thickness]) {
+  width: 132px;
+}
+
+.arg-pill input.is-refused {
+  color: var(--error);
+}
+
+.desk[data-tool="opening"] .viewport-hit,
+.desk[data-tool="zone"] .viewport-hit {
+  cursor: crosshair;
+}

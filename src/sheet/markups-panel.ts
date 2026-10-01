@@ -1,0 +1,211 @@
+import type { PlotDocument } from "../document/model.ts";
+import type { Sheet } from "../document/sheet.ts";
+import type { Shape } from "../document/shapes.ts";
+import { selectionItems } from "../document/select.ts";
+import { historyFacts, selectItems } from "../shell/contracts.ts";
+import { icon, type IconName } from "../shell/icons.ts";
+import { zoomToSelection } from "./edit-clipboard.ts";
+import { clockTime, revealCurrentStep } from "./history-panel.ts";
+import { outsideFrame, type Stray } from "../document/frame-keep.ts";
+import { markerNumber } from "../document/notes.ts";
+import { panelAction } from "../shell/selection-panel.ts";
+
+/**
+ * The Markups list, Bluebeam's: every Shape on the open Sheet (lines, text,
+ * callouts, dimensions, symbols, walls, zones) with its type, what it says,
+ * its Layer, and when it was added this session. Type a word or pick a type to
+ * narrow it; click a row to pick that Shape and zoom to it.
+ */
+
+type Kind = { word: string; glyph: IconName; group: string };
+
+const KINDS: Readonly<Record<string, Kind>> = {
+  line: { word: "Line", glyph: "line", group: "lines" },
+  arrow: { word: "Arrow", glyph: "arrow", group: "lines" },
+  polyline: { word: "Polyline", glyph: "polyline", group: "lines" },
+  pen: { word: "Pen", glyph: "pen", group: "lines" },
+  curve: { word: "Freehand", glyph: "freehand", group: "lines" },
+  arc: { word: "Arc", glyph: "arc", group: "lines" },
+  rectangle: { word: "Rectangle", glyph: "square", group: "shapes" },
+  circle: { word: "Circle", glyph: "circle", group: "shapes" },
+  cloud: { word: "Cloud", glyph: "cloud", group: "shapes" },
+  text: { word: "Text", glyph: "text", group: "text" },
+  callout: { word: "Callout", glyph: "callout", group: "text" },
+  dimension: { word: "Dimension", glyph: "dimension", group: "dimensions" },
+  symbol: { word: "Symbol", glyph: "block", group: "symbols" },
+  wall: { word: "Wall", glyph: "wall", group: "walls" },
+  zone: { word: "Zone", glyph: "zone", group: "walls" },
+  divider: { word: "Zone divider", glyph: "divider", group: "walls" },
+};
+
+const GROUPS: readonly [string, string][] = [
+  ["all", "All types"], ["lines", "Lines"], ["shapes", "Shapes"], ["text", "Text and callouts"],
+  ["dimensions", "Dimensions"], ["symbols", "Symbols"], ["walls", "Walls and zones"],
+];
+
+const filter = { text: "", group: "all" };
+
+function esc(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+function kindOf(shape: Shape): Kind {
+  const geom = shape.geom as { kind: string; closed?: boolean };
+  if (geom.kind === "polyline" && geom.closed) return { word: "Polygon", glyph: "polygon", group: "shapes" };
+  return KINDS[geom.kind] ?? { word: geom.kind, glyph: "square", group: "shapes" };
+}
+
+function detailOf(shape: Shape): string {
+  const geom = shape.geom as { text?: unknown; name?: unknown };
+  const said = typeof geom.text === "string" ? geom.text : typeof geom.name === "string" ? geom.name : "";
+  return said.replace(/\s+/g, " ").trim().slice(0, 60);
+}
+
+/** When each Shape first appears in this session's history; "Earlier" when it was already there. */
+function addedTimes(sheet: Sheet): Map<string, string> {
+  const steps = (historyFacts.peek()?.timeline() ?? []).filter((entry) => entry.offset <= 0);
+  const seen = new Map<string, string>();
+  steps.forEach((entry, index) => {
+    const there = entry.document.sections.flatMap((section) => section.sheets).find((item) => item.id === sheet.id)
+      ?? entry.document.sections.flatMap((section) => section.sheets).find((item) => item.shapes === sheet.shapes);
+    for (const shape of there?.shapes ?? []) {
+      if (!seen.has(shape.id)) seen.set(shape.id, index === 0 ? "Earlier" : clockTime(entry.at));
+    }
+  });
+  return seen;
+}
+
+/**
+ * The owner's demo comment: what sits on the plan belongs inside the
+ * Viewport. An old file can still have a Device, Shape or Marker the frame
+ * cuts or hides; each is named here with a warning, and one button pulls
+ * them all back inside (frame-keep.ts).
+ */
+function strayName(document: PlotDocument, sheet: Sheet, stray: Stray): string {
+  if (stray.kind === "device") return `Device ${document.devices.find((d) => d.id === stray.id)?.name ?? ""}`.trim();
+  if (stray.kind === "marker") {
+    const marker = sheet.markers.find((m) => m.id === stray.id);
+    const n = marker ? markerNumber(sheet.notes, marker) : null;
+    return n === null ? "Marker" : `Marker ${n}`;
+  }
+  const shape = sheet.shapes.find((s) => s.id === stray.id);
+  return shape ? `${kindOf(shape).word} ${detailOf(shape)}`.trim() : "Shape";
+}
+
+function strayHtml(document: PlotDocument, sheet: Sheet, strays: readonly Stray[]): string {
+  if (strays.length === 0) return "";
+  const rows = strays
+    .map((stray) => {
+      const why = stray.gone ? "outside" : "cut off";
+      return `<li><button type="button" class="ml-row is-stray" data-stray-kind="${stray.kind}" data-stray="${esc(stray.id)}">${icon("warn", 14)}<span class="ml-type">${esc(strayName(document, sheet, stray))}</span><span class="ml-detail">${why}</span></button></li>`;
+    })
+    .join("");
+  const count = strays.length === 1 ? "1 thing sits outside the Viewport" : `${strays.length} things sit outside the Viewport`;
+  return `<div class="ml-stray" role="status" data-strays>
+      <p class="ml-stray-head">${icon("warn", 14)}<span>${count}. It will not print whole.</span></p>
+      <ol class="ml-list">${rows}</ol>
+      <button type="button" class="p-btn" data-pull-inside>Pull inside the Viewport</button>
+    </div>`;
+}
+
+export function renderMarkupsListHtml(input: { document: PlotDocument; sheet: Sheet | null }): string {
+  if (!input.sheet) return `<p class="empty-line">Open a Sheet to see its markups.</p>`;
+  const sheet = input.sheet;
+  const strays = outsideFrame(input.document, sheet);
+  const strayShapes = new Set(strays.filter((stray) => stray.kind === "shape").map((stray) => stray.id));
+  const picked = new Set(selectionItems(input.document.selection).filter((item) => item.kind === "shape").map((item) => item.id));
+  const layers = new Map(input.document.layers.map((layer) => [layer.id, layer.name]));
+  const added = addedTimes(sheet);
+  const rows = sheet.shapes.map((shape) => {
+    const kind = kindOf(shape);
+    const detail = detailOf(shape);
+    const layer = layers.get(shape.layerId) ?? "";
+    const hay = `${kind.word} ${detail} ${layer}`.toLowerCase();
+    return `<li data-markup-group="${kind.group}" data-markup-hay="${esc(hay)}"><button type="button" class="ml-row${strayShapes.has(shape.id) ? " is-stray" : ""}" data-markup="${esc(shape.id)}" aria-pressed="${picked.has(shape.id)}">
+      ${icon(strayShapes.has(shape.id) ? "warn" : kind.glyph, 14)}<span class="ml-type">${esc(kind.word)}</span><span class="ml-detail">${esc(detail)}</span>
+      <span class="ml-layer">${esc(layer)}</span><span class="ml-time num">${esc(added.get(shape.id) ?? "")}</span></button></li>`;
+  }).join("");
+  const options = GROUPS.map(([id, label]) => `<option value="${id}" ${id === filter.group ? "selected" : ""}>${label}</option>`).join("");
+  return `<div class="ml" data-markups>
+    <div class="ml-filter">
+      <input type="search" class="ml-search" data-markup-search placeholder="Filter by type, text or Layer" value="${esc(filter.text)}" aria-label="Filter markups" />
+      <span class="pp-select"><select data-markup-group-pick aria-label="Type">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
+    </div>
+    ${strayHtml(input.document, sheet, strays)}
+    <p class="ml-count" data-markup-count></p>
+    ${sheet.shapes.length ? `<ol class="ml-list">${rows}</ol>` : `<p class="empty-line">Nothing drawn on this Sheet yet.</p>`}
+  </div>`;
+}
+
+/** Show only the rows the filter keeps, in place, so typing never loses focus. */
+export function applyMarkupFilter(root: ParentNode = document): void {
+  const list = root.querySelector<HTMLElement>("[data-markups]");
+  if (!list) return;
+  const words = filter.text.toLowerCase().split(/\s+/).filter(Boolean);
+  let shown = 0;
+  const rows = list.querySelectorAll<HTMLElement>("[data-markup-group]");
+  rows.forEach((row) => {
+    const hay = row.dataset.markupHay ?? "";
+    const keep = (filter.group === "all" || row.dataset.markupGroup === filter.group) && words.every((word) => hay.includes(word));
+    row.hidden = !keep;
+    if (keep) shown += 1;
+  });
+  const count = list.querySelector<HTMLElement>("[data-markup-count]");
+  if (count) count.textContent = rows.length === 0 ? "" : shown === rows.length ? `${rows.length} on this Sheet` : `${shown} of ${rows.length} shown`;
+}
+
+let bound = false;
+
+export function bindMarkupsPanel(): void {
+  if (bound) return;
+  bound = true;
+  // A repaint writes the list fresh; put the filter back on it, and keep the
+  // History panel's current step in view. Once a frame at most.
+  let queued = false;
+  new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      applyMarkupFilter();
+      revealCurrentStep();
+    });
+  }).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener("input", (event) => {
+    const target = event.target;
+    if (target instanceof HTMLInputElement && target.matches("[data-markup-search]")) {
+      filter.text = target.value;
+      applyMarkupFilter();
+    } else if (target instanceof HTMLSelectElement && target.matches("[data-markup-group-pick]")) {
+      filter.group = target.value;
+      applyMarkupFilter();
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.target instanceof HTMLInputElement && event.target.matches("[data-markup-search]")) event.stopPropagation();
+  }, true);
+  document.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const sheetId = target?.closest("[data-markups]") ? document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId : undefined;
+    if (target?.closest("[data-pull-inside]") && sheetId) {
+      panelAction.peek()?.({ type: "pullIntoViewport", sheetId }, "Pulled inside the Viewport");
+      return;
+    }
+    const stray = target?.closest<HTMLElement>("[data-stray]");
+    if (stray?.dataset.stray) {
+      const kind = stray.dataset.strayKind;
+      if (kind === "device" || kind === "shape") {
+        selectItems.peek()?.([{ kind, id: stray.dataset.stray }]);
+        requestAnimationFrame(() => requestAnimationFrame(() => zoomToSelection()));
+      } else if (kind === "marker" && sheetId) {
+        panelAction.peek()?.({ type: "selectMarker", sheetId, markerId: stray.dataset.stray }, "");
+      }
+      return;
+    }
+    const row = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-markup]") : null;
+    const id = row?.dataset.markup;
+    if (!id) return;
+    selectItems.peek()?.([{ kind: "shape", id }]);
+    requestAnimationFrame(() => requestAnimationFrame(() => zoomToSelection()));
+  });
+}

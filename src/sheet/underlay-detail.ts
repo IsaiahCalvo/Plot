@@ -1,0 +1,142 @@
+import type { Underlay } from "../document/model.ts";
+import { decodeUnderlayBytes } from "../document/underlay.ts";
+import { underlayDisplayOf } from "../document/underlay-display.ts";
+import { pdfjs } from "./pdfjs.ts";
+import { pdfRenderOptions } from "./underlay-raster.ts";
+import { toneFadedPixels } from "./underlay-tone.ts";
+
+/**
+ * Zoomed in on a PDF plan, the one bitmap drawn at 96 px an inch goes soft.
+ * Once a zoom or pan rests, the part of the plan on screen is drawn again at
+ * the zoom step it needs (2x, 4x, 8x) and laid over the bitmap; while a
+ * gesture runs, both simply scale with the paper, so no frame waits on pdf.js
+ * (critique 5, finding 3 and regression 16). The last few steps are kept, so
+ * zooming back to one redraws nothing.
+ */
+
+type Detail = { key: string; band: number; x: number; y: number; w: number; h: number; tone: string; canvas: HTMLCanvasElement };
+
+const kept: Detail[] = [];
+const KEEP = 4;
+/** Device px in one detail bitmap, at most: about 32 MB. */
+const MAX_PX = 8_000_000;
+let doc: { key: string; pdf: Promise<Awaited<ReturnType<typeof pdfjs.getDocument>["promise"]>> } | null = null;
+let serial = 0;
+
+function pdfFor(key: string, underlay: Underlay) {
+  if (doc?.key !== key) {
+    void doc?.pdf.then((pdf) => pdf.destroy()).catch(() => undefined);
+    const data = decodeUnderlayBytes(underlay.source.bytesBase64).slice();
+    doc = { key, pdf: pdfjs.getDocument({ data, disableAutoFetch: true, disableStream: true }).promise };
+  }
+  return doc.pdf;
+}
+
+function place(canvas: HTMLCanvasElement, base: HTMLElement, d: Detail): void {
+  canvas.className = "underlay-graphic underlay-detail";
+  canvas.dataset.baked = d.tone;
+  canvas.style.left = `${(Number.parseFloat(base.style.left) || 0) + d.x}px`;
+  canvas.style.top = `${(Number.parseFloat(base.style.top) || 0) + d.y}px`;
+  canvas.style.width = `${d.w}px`;
+  canvas.style.height = `${d.h}px`;
+  canvas.style.opacity = base.style.opacity;
+}
+
+/** Take every detail off the plan (a hidden or replaced Underlay, or zoomed back out). */
+export function clearUnderlayDetail(host: ParentNode = document): void {
+  serial += 1;
+  host.querySelectorAll(".underlay-detail").forEach((node) => node.remove());
+}
+
+/** After a zoom or pan rests: draw the plan on screen sharply, or take the detail away. */
+export function refreshUnderlayDetail(desk: HTMLElement, underlay: Underlay | null | undefined): void {
+  const base = desk.querySelector<HTMLCanvasElement>('canvas[data-underlay="pdf"]');
+  const host = base?.parentElement;
+  // Not drawn yet (still the 300 x 150 blank canvas): the next rest does it.
+  if (base && !base.dataset.baked) return;
+  if (!underlay || underlay.source.kind !== "pdf" || !base || !host || !base.isConnected || base.width === 0) {
+    clearUnderlayDetail(desk);
+    return;
+  }
+  const cssW = Number.parseFloat(base.style.width) || base.width;
+  const cssH = Number.parseFloat(base.style.height) || base.height;
+  const box = base.getBoundingClientRect();
+  const view = desk.getBoundingClientRect();
+  // Device px on screen per bitmap px now.
+  const need = (box.width / base.width) * (window.devicePixelRatio || 1);
+  const band = need <= 1.25 ? 1 : Math.min(8, 2 ** Math.ceil(Math.log2(need)));
+  if (band === 1) {
+    clearUnderlayDetail(host);
+    return;
+  }
+  // What shows, in the bitmap's CSS px, with a margin so a short pan stays sharp.
+  const per = box.width / cssW;
+  const left = Math.max(0, (Math.max(view.left, box.left) - box.left) / per);
+  const top = Math.max(0, (Math.max(view.top, box.top) - box.top) / per);
+  const right = Math.min(cssW, (Math.min(view.right, box.right) - box.left) / per);
+  const bottom = Math.min(cssH, (Math.min(view.bottom, box.bottom) - box.top) / per);
+  if (right <= left || bottom <= top) return;
+  const padX = (right - left) * 0.25;
+  const padY = (bottom - top) * 0.25;
+  const scale = (base.width / cssW) * band;
+  let x = Math.max(0, Math.floor(left - padX));
+  let y = Math.max(0, Math.floor(top - padY));
+  let w = Math.min(cssW, Math.ceil(right + padX)) - x;
+  let h = Math.min(cssH, Math.ceil(bottom + padY)) - y;
+  // Too many pixels: keep the middle of what shows.
+  const over = Math.sqrt((w * h * scale * scale) / MAX_PX);
+  if (over > 1) {
+    const cx = (left + right) / 2;
+    const cy = (top + bottom) / 2;
+    w = Math.floor(w / over);
+    h = Math.floor(h / over);
+    x = Math.max(0, Math.floor(cx - w / 2));
+    y = Math.max(0, Math.floor(cy - h / 2));
+  }
+  const key = base.dataset.underlayKey ?? "";
+  const tone = underlayDisplayOf(underlay).tone;
+  const covers = (d: Detail): boolean => d.key === key && d.band === band && d.tone === tone && d.x <= left && d.y <= top && d.x + d.w >= right && d.y + d.h >= bottom;
+  const shown = [...host.querySelectorAll<HTMLCanvasElement>(".underlay-detail")];
+  const hit = kept.find(covers);
+  if (hit) {
+    shown.filter((node) => node !== hit.canvas).forEach((node) => node.remove());
+    place(hit.canvas, base, hit);
+    if (hit.canvas.parentElement !== host) host.append(hit.canvas);
+    return;
+  }
+  const mine = ++serial;
+  void drawDetail(underlay, key, { key, band, x, y, w, h, tone, canvas: document.createElement("canvas") }, scale, cssW).then((detail) => {
+    if (!detail || mine !== serial || !base.isConnected) return;
+    kept.unshift(detail);
+    kept.splice(KEEP);
+    host.querySelectorAll(".underlay-detail").forEach((node) => node.remove());
+    place(detail.canvas, base, detail);
+    host.append(detail.canvas);
+  });
+}
+
+async function drawDetail(underlay: Underlay, key: string, d: Detail, scale: number, cssW: number): Promise<Detail | null> {
+  try {
+    const pdf = await pdfFor(key, underlay);
+    const page = await pdf.getPage(underlay.source.page);
+    const unit = page.getViewport({ scale: 1 });
+    // The page's width spans the bitmap's CSS width, so detail px per PDF unit is:
+    const perUnit = (scale * cssW) / unit.width;
+    const viewport = page.getViewport({ scale: perUnit, offsetX: -d.x * scale, offsetY: -d.y * scale });
+    d.canvas.width = Math.max(1, Math.round(d.w * scale));
+    d.canvas.height = Math.max(1, Math.round(d.h * scale));
+    const context = d.canvas.getContext("2d", { alpha: false, willReadFrequently: d.tone === "faded" });
+    if (!context) return null;
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, d.canvas.width, d.canvas.height);
+    await page.render({ canvasContext: context, canvas: d.canvas, viewport, ...pdfRenderOptions() }).promise;
+    if (d.tone === "faded") {
+      const image = context.getImageData(0, 0, d.canvas.width, d.canvas.height);
+      toneFadedPixels(image.data);
+      context.putImageData(image, 0, 0);
+    }
+    return d;
+  } catch {
+    return null;
+  }
+}

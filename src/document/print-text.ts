@@ -1,0 +1,138 @@
+/**
+ * Line breaking for printed Text boxes and Callouts. The screen sets them in
+ * bold 13 paper px (9.75 pt) Arial, which has Helvetica's widths, with
+ * pre-wrap and overflow-wrap:anywhere (src/styles/draw.css `.shape-text`), so
+ * explicit line breaks stay, lines wrap at spaces, and a word longer than the
+ * box breaks mid-word. The PDF uses Helvetica-Bold; these are its standard
+ * advance widths per 1000 em for ASCII 32 to 126.
+ */
+const HELVETICA_BOLD_WIDTHS = [
+  278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278,
+  556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611,
+  975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778,
+  667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556,
+  333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611,
+  611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584,
+];
+
+/** The few Latin-1 signs the title block prints, the same in both weights. */
+const LATIN1_WIDTHS: Readonly<Record<number, number>> = { 0xa0: 278, 0xb7: 278 };
+
+/** 13 CSS px at 96 px per inch, in points. */
+export const SHAPE_TEXT_PT = 13 * 0.75;
+export const SHAPE_TEXT_LINE_IN = (13 * 1.25) / 96;
+export const SHAPE_TEXT_PAD_X_IN = 5 / 96;
+export const SHAPE_TEXT_PAD_Y_IN = 4 / 96;
+export const SHAPE_TEXT_COLOR = "#16324f";
+/** The knockout behind a Text box's words: white, on screen and on paper. */
+export const SHAPE_TEXT_FILL = "#ffffff";
+
+export function boldWidthIn(text: string, sizePt: number): number {
+  let units = 0;
+  for (const ch of text) {
+    const code = ch.charCodeAt(0);
+    units += HELVETICA_BOLD_WIDTHS[code - 32] ?? LATIN1_WIDTHS[code] ?? 556;
+  }
+  return (units / 1000) * (sizePt / 72);
+}
+
+function breakWord(word: string, maxIn: number, sizePt: number): string[] {
+  const pieces: string[] = [];
+  let current = "";
+  for (const ch of word) {
+    if (current && boldWidthIn(current + ch, sizePt) > maxIn) {
+      pieces.push(current);
+      current = ch;
+    } else {
+      current += ch;
+    }
+  }
+  if (current) {
+    pieces.push(current);
+  }
+  return pieces;
+}
+
+export function wrapShapeText(text: string, maxIn: number, sizePt = SHAPE_TEXT_PT): string[] {
+  const lines: string[] = [];
+  for (const paragraph of text.replaceAll("\r\n", "\n").split("\n")) {
+    let line = "";
+    for (const word of paragraph.split(/(?<= )/)) {
+      const candidate = line + word;
+      if (!line || boldWidthIn(candidate.trimEnd(), sizePt) <= maxIn) {
+        line = candidate;
+        if (boldWidthIn(line.trimEnd(), sizePt) > maxIn) {
+          const pieces = breakWord(line, maxIn, sizePt);
+          lines.push(...pieces.slice(0, -1));
+          line = pieces[pieces.length - 1] ?? "";
+        }
+        continue;
+      }
+      lines.push(line.trimEnd());
+      line = word;
+      if (boldWidthIn(line.trimEnd(), sizePt) > maxIn) {
+        const pieces = breakWord(line, maxIn, sizePt);
+        lines.push(...pieces.slice(0, -1));
+        line = pieces[pieces.length - 1] ?? "";
+      }
+    }
+    lines.push(line.trimEnd());
+  }
+  return lines;
+}
+
+/** Helvetica advance widths per 1000 em, ASCII 32 to 126. */
+const HELVETICA_WIDTHS = [
+  278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
+  556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+  1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778,
+  667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+  333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+  556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
+];
+
+export function regularWidthIn(text: string, sizePt: number): number {
+  let units = 0;
+  for (const ch of text) {
+    const code = ch.charCodeAt(0);
+    units += HELVETICA_WIDTHS[code - 32] ?? LATIN1_WIDTHS[code] ?? 556;
+  }
+  return (units / 1000) * (sizePt / 72);
+}
+
+/** Words wrapped to `maxIn` in regular Helvetica, at spaces only, for the title block's long lines. */
+export function wrapRegularText(text: string, maxIn: number, sizePt: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (line && regularWidthIn(candidate, sizePt) > maxIn) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
+  }
+  if (line) {
+    lines.push(line);
+  }
+  return lines;
+}
+
+/**
+ * The height a Text box or Callout needs for its words at its width: the
+ * padding plus one line pitch per wrapped line. Type is paper-sized (9.75 pt,
+ * the same on the desk and in the PDF), so the box grows to fit its words
+ * instead of cutting them. A box drawn taller than its words keeps its height.
+ */
+export function shapeTextHeightIn(text: string, widthIn: number): number {
+  const lines = wrapShapeText(text, Math.max(0, widthIn - SHAPE_TEXT_PAD_X_IN * 2));
+  const count = Math.max(1, lines.length);
+  return Math.round((SHAPE_TEXT_PAD_Y_IN * 2 + count * SHAPE_TEXT_LINE_IN) * 10000) / 10000;
+}
+
+/** A text geometry grown, never shrunk, to hold its words. */
+export function fitTextGeom<G extends { readonly text: string; readonly widthIn: number; readonly heightIn: number }>(geom: G): G {
+  const need = shapeTextHeightIn(geom.text, geom.widthIn);
+  return need > geom.heightIn + 1e-6 ? { ...geom, heightIn: need } : geom;
+}

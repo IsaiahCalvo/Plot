@@ -4,14 +4,16 @@ import { createSlot, createStore } from "../src/shell/store.ts";
 import { ZOOM_CHOICES, ZOOM_MAX, ZOOM_MIN } from "../src/shell/contracts.ts";
 
 describe("the frame", () => {
+  // Version 3 has no title bar or status strip (Rayon has neither); the dock,
+  // tabs and toast float over the canvas in regions of their own.
   it("names all six regions", () => {
-    expect(REGIONS).toEqual(["title-bar", "tool-bar", "left-rail", "desk", "right-rail", "status-strip"]);
+    expect(REGIONS).toEqual(["left-rail", "canvas-top", "desk", "tool-bar", "right-rail", "phone"]);
   });
 
-  it("keeps version 1's child order: chrome, then desk, then tabs", () => {
-    const html = renderFrameHtml({ "title-bar": "<b>bar</b>", desk: "<i>desk</i>", "status-strip": "<u>tabs</u>" });
-    expect(html.indexOf("<b>bar</b>")).toBeLessThan(html.indexOf("<i>desk</i>"));
-    expect(html.indexOf("<i>desk</i>")).toBeLessThan(html.indexOf("<u>tabs</u>"));
+  it("orders them for reading: rail, canvas, dock, properties, phone bar", () => {
+    const html = renderFrameHtml({ "left-rail": "<b>rail</b>", desk: "<i>desk</i>", "right-rail": "<u>props</u>" });
+    expect(html.indexOf("<b>rail</b>")).toBeLessThan(html.indexOf("<i>desk</i>"));
+    expect(html.indexOf("<i>desk</i>")).toBeLessThan(html.indexOf("<u>props</u>"));
   });
 
   it("still emits an empty region nobody filled", () => {

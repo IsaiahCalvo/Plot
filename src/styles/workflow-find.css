@@ -1,0 +1,298 @@
+/* Find (Ctrl+F) and the phone Device card. Workflow audit 3 and 9. */
+
+/* --- Find: a popover under the Sheet tabs, like the browser's find bar --- */
+
+.find-pop {
+  position: fixed;
+  top: calc(var(--sp-2) + var(--h-sheet-tabs) + var(--sp-2));
+  left: 50%;
+  z-index: var(--z-popover);
+  display: flex;
+  flex-direction: column;
+  width: min(440px, calc(100vw - 2 * var(--sp-2)));
+  translate: -50% 0;
+  border-radius: var(--r-side);
+  background: var(--chrome);
+  box-shadow: var(--shadow-popover);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  animation: plot-pop-down var(--dur-fade) var(--ease);
+}
+
+.find-field {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  padding: var(--sp-15) var(--sp-15) var(--sp-15) var(--sp-25);
+  border-bottom: 1px solid var(--hairline);
+  color: var(--ink-muted);
+}
+
+.find-pop .find-input,
+.find-pop .find-input:focus {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  height: var(--h-control);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  outline: none;
+  box-shadow: none;
+}
+
+.find-field:focus-within {
+  color: var(--accent);
+}
+
+.find-input::placeholder {
+  color: var(--ink-faint);
+}
+
+.find-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.find-list {
+  max-height: min(360px, 50vh);
+  margin: 0;
+  padding: var(--sp-1);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.find-hit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--sp-2);
+  padding: var(--sp-15) var(--sp-2);
+  border-radius: var(--r-control);
+  cursor: pointer;
+}
+
+.find-hit[aria-selected="true"],
+.find-hit:hover {
+  background: var(--accent-wash);
+}
+
+.find-tag {
+  font-weight: var(--weight-medium);
+}
+
+.find-where {
+  color: var(--ink-muted);
+}
+
+.find-line {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: var(--ink-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.find-empty {
+  padding: var(--sp-2);
+  color: var(--ink-muted);
+}
+
+/* On the phone Find sits at the top of the screen, clear of the chip. */
+@media (max-width: 599px) {
+  .find-pop {
+    top: var(--sp-2);
+  }
+
+  .find-input {
+    height: 40px;
+    font-size: 16px;
+  }
+
+  .find-hit {
+    min-height: 48px;
+    padding: var(--sp-2);
+  }
+}
+
+/* --- The phone Device card: a sheet above the bottom bar --------------- */
+
+.device-card {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--h-phone-bottom-bar) + env(safe-area-inset-bottom, 0px));
+  z-index: var(--z-drawer);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  max-height: 52vh;
+  padding: 0 var(--sp-3) var(--sp-3);
+  overflow-y: auto;
+  border-radius: var(--r-side) var(--r-side) 0 0;
+  background: var(--chrome);
+  box-shadow: var(--shadow-popover);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  animation: plot-pop-up var(--dur-fade) var(--ease);
+}
+
+.device-card .phone-grab {
+  display: block;
+  width: 32px;
+  height: 4px;
+  margin: var(--sp-2) auto 0;
+  border-radius: var(--r-thumb);
+  background: var(--hairline-strong);
+}
+
+.dc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.dc-head h2 {
+  margin: 0;
+  color: var(--ink-strong);
+  font: var(--weight-strong) var(--text-lg) / var(--lh-lg) var(--font-ui);
+}
+
+.dc-sub {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.dc-head .p-btn.is-icon {
+  width: 44px;
+  height: 44px;
+}
+
+/* Move sits beside Close, a 44 px finger target (critique 4, finding 4). */
+.dc-head .dc-move {
+  flex: none;
+  height: 44px;
+  margin-left: auto;
+  padding: 0 var(--sp-3);
+}
+
+.dc-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  color: var(--ink-muted);
+}
+
+.dc-field .p-input {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--sp-15) var(--sp-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: var(--fill);
+  color: var(--ink);
+  font: var(--weight-regular) 16px / 1.35 var(--font-ui);
+  resize: none;
+}
+
+/* The Description keeps its lines: the box grows with them to six, then
+   scrolls, so a pasted second line is never cut in half. */
+.dc-field textarea.p-input {
+  height: auto;
+  max-height: calc(16px * 1.35 * 6 + var(--sp-15) * 2 + 2px);
+  field-sizing: content;
+  overflow-y: auto;
+}
+
+.dc-field .p-input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+/* Typical and Cable side by side on the phone card; one set by hand wears
+   the "on" tint, as in the right panel. */
+.dc-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-2);
+}
+
+.dc-field.is-override .p-input {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.dc-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0;
+}
+
+.dc-facts dt {
+  color: var(--ink-muted);
+}
+
+.dc-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dc-blank {
+  color: var(--ink-faint);
+}
+
+.dc-note {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+/* --- The Schedule row menu, in the canvas menu's dress (edit.css) ------- */
+
+.jcontextmenu {
+  width: 200px;
+  padding: 4px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font: 400 12px/16px var(--font-ui);
+}
+
+.jcontextmenu > div {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font: inherit;
+}
+
+.jcontextmenu > div::before {
+  content: none;
+}
+
+.jcontextmenu > div a {
+  color: var(--ink);
+}
+
+.jcontextmenu > div span {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 11px;
+}
+
+.jcontextmenu > div:hover {
+  background: var(--accent-wash);
+}
+
+.jcontextmenu hr {
+  margin: 3px 4px;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+}

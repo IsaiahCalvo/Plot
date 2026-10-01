@@ -1,3 +1,5 @@
+import { retitleForFloor } from "../document/duplicate.ts";
+
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
@@ -8,8 +10,34 @@ export type DuplicatePrompt = {
   readonly buildingFloor: string;
   readonly bringDevices: boolean;
   readonly error: string;
+  /** The source's drawing title, to re-derive the copy's when the floor changes. */
+  readonly sourceTitle?: string;
+  /** The copy's drawing title. Prefilled with the floor word swapped. */
+  readonly title?: string;
+  /** True once he typed in Title: a floor change no longer rewrites it. */
+  readonly titleEdited?: boolean;
+  /** Copy IP, switch port, MAC onto the copied Devices. Default no. */
+  readonly copyPatch?: boolean;
+  /** Copy the revision table. Default no: a new Sheet starts at no revisions. */
+  readonly copyRevisions?: boolean;
 };
 
+/** The title the copy suggests for a floor typed in the dialog. */
+export function suggestedDuplicateTitle(prompt: DuplicatePrompt, floorText: string): string {
+  const floor = Number(floorText);
+  const source = prompt.sourceTitle ?? "";
+  if (!Number.isInteger(floor) || floor < 1) {
+    return source;
+  }
+  return retitleForFloor(source, prompt.sourceFloor, floor);
+}
+
+/**
+ * Duplicate Sheet asks what a new floor needs (workflow audit 5): the floor,
+ * the drawing title with the floor word already swapped, whether Devices come
+ * along, and, only if they do, whether their network facts come too. The
+ * revision history starts empty unless he asks for it.
+ */
 export function renderDuplicateDialogHtml(prompt: DuplicatePrompt, busy = false): string {
   const checked = prompt.bringDevices ? "checked" : "";
   const error = prompt.error
@@ -17,17 +45,34 @@ export function renderDuplicateDialogHtml(prompt: DuplicatePrompt, busy = false)
     : "";
   return `
     <div class="dialog-backdrop" data-duplicate-dialog>
-      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="duplicate-sheet-title">
-        <h2 id="duplicate-sheet-title">Duplicate Sheet</h2>
-        <p>Copy ${escapeAttr(prompt.sheetId)} onto a new Sheet. Tags on the copy use the new building floor. Plot remembers Bring Devices.</p>
-        <form id="duplicate-sheet-form">
-          <label class="floor-field">Building floor
-            <input data-duplicate-floor type="number" min="1" step="1" inputmode="numeric" value="${escapeAttr(prompt.buildingFloor)}" />
+      <div class="dialog duplicate-dialog" role="dialog" aria-modal="true" aria-labelledby="duplicate-sheet-title">
+        <div class="dialog-head">
+          <h2 id="duplicate-sheet-title">Duplicate Sheet</h2>
+          <button type="button" class="p-btn is-icon dialog-x" data-forward="[data-duplicate-cancel]" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        </div>
+        <p class="dialog-sub">Copy this Sheet onto a new one. Tags on the copy use the new floor.</p>
+        <form id="duplicate-sheet-form" class="dup-form" novalidate>
+          <label class="p-row floor-field"><span class="p-label">Floor</span>
+            <input class="p-input" data-duplicate-floor type="number" min="1" step="1" inputmode="numeric" value="${escapeAttr(prompt.buildingFloor)}" ${prompt.error ? `aria-invalid="true"` : ""} />
           </label>
-          <label class="bring-devices">
-            <input data-duplicate-bring type="checkbox" ${checked} />
-            Bring Devices
+          <label class="p-row dup-title"><span class="p-label">Title</span>
+            <input class="p-input" data-duplicate-title type="text" value="${escapeAttr(prompt.title ?? "")}" placeholder="Drawing title on the copy" />
           </label>
+          <fieldset class="dup-carry">
+            <legend class="p-label">Copy onto the new Sheet</legend>
+            <label class="p-check bring-devices">
+              <input data-duplicate-bring type="checkbox" ${checked} />
+              <span>Devices, renumbered for the new floor</span>
+            </label>
+            <label class="p-check dup-sub" ${prompt.bringDevices ? "" : "hidden"}>
+              <input data-duplicate-patch type="checkbox" ${prompt.copyPatch ? "checked" : ""} />
+              <span>Their network facts: IP, switch port, MAC</span>
+            </label>
+            <label class="p-check">
+              <input data-duplicate-revisions type="checkbox" ${prompt.copyRevisions ? "checked" : ""} />
+              <span>The revision history</span>
+            </label>
+          </fieldset>
           ${error}
           <div class="dialog-actions">
             <button type="submit" data-duplicate-confirm ${busy ? "disabled" : ""}>Duplicate</button>
@@ -40,4 +85,43 @@ export function renderDuplicateDialogHtml(prompt: DuplicatePrompt, busy = false)
 
 export function nextDuplicateFloor(sourceFloor: number): number {
   return sourceFloor + 1;
+}
+
+/**
+ * The dialog's inputs write back into the prompt without a repaint, so the
+ * caret stays where he is typing. Floor re-suggests the title until he edits
+ * the title himself.
+ */
+export function bindDuplicateExtras(input: {
+  root: ParentNode;
+  get: () => DuplicatePrompt | null;
+  set: (next: DuplicatePrompt) => void;
+}): void {
+  const title = input.root.querySelector<HTMLInputElement>("[data-duplicate-title]");
+  const floor = input.root.querySelector<HTMLInputElement>("[data-duplicate-floor]");
+  floor?.addEventListener("input", () => {
+    const prompt = input.get();
+    if (!prompt || prompt.titleEdited || !title) return;
+    const next = suggestedDuplicateTitle(prompt, floor.value);
+    title.value = next;
+    input.set({ ...prompt, title: next });
+  });
+  title?.addEventListener("input", () => {
+    const prompt = input.get();
+    if (prompt) input.set({ ...prompt, title: title.value, titleEdited: true });
+  });
+  const flag = (selector: string, key: "copyPatch" | "copyRevisions"): void => {
+    const box = input.root.querySelector<HTMLInputElement>(selector);
+    box?.addEventListener("change", () => {
+      const prompt = input.get();
+      if (prompt) input.set({ ...prompt, [key]: box.checked });
+    });
+  };
+  flag("[data-duplicate-patch]", "copyPatch");
+  flag("[data-duplicate-revisions]", "copyRevisions");
+  const bring = input.root.querySelector<HTMLInputElement>("[data-duplicate-bring]");
+  const sub = input.root.querySelector<HTMLElement>(".dup-sub");
+  bring?.addEventListener("change", () => {
+    if (sub) sub.hidden = !bring.checked;
+  });
 }

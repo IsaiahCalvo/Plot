@@ -1,0 +1,156 @@
+/* The scroll area: the one place in Plot that styles a scrollbar.
+   Rayon's Radix ScrollArea, measured live (docs/research/rayon-live-study.md
+   §11; docs/ui/design-system.md "Scroll area"):
+
+   - no bar at rest; the browser's own bar never paints, anywhere;
+   - a scroll paints an 8px track, flush to the scroller's edge, with 2px
+     padding round a 4px #d4d4d4 pill (radius 8, so fully round);
+   - the thumb is never shorter than 18px and its hit area is at least 22px;
+   - hovering or dragging tints the whole track rgba(0,0,0,.1) over 160ms
+     ease-out; the thumb itself does not grow or darken;
+   - the bar leaves with no fade about 700ms after the scroll stops.
+
+   Two scripts paint it with these classes: src/shell/scroll-area.ts for every
+   scroller in the app (the rails are fixed children of the scroller, class
+   `is-floating`), and src/sheet/scrollbars.ts for the desk (the rails sit in
+   the desk's `.scroll-rails` overlay). A guard test (test/design-system.test.ts)
+   fails if any other stylesheet writes a scrollbar rule. */
+
+/* The browser's bar: gone everywhere in the chrome. Scrolling itself is
+   untouched. What sits on the Sheet (a Notes list, a table on the paper) is
+   drawing, not chrome, and keeps the browser's bar and the width it takes, so
+   no paper geometry moves. */
+:not([data-desk="sheet"] *) {
+  scrollbar-width: none;
+}
+
+:not([data-desk="sheet"] *)::-webkit-scrollbar {
+  display: none;
+}
+
+/* The Sheet tab strip scrolls sideways with the wheel and shows fades at a
+   cut edge (chrome.css); it never shows a bar, even inside the desk. */
+.sheet-tab-strip {
+  scrollbar-width: none;
+}
+
+.sheet-tab-strip::-webkit-scrollbar {
+  display: none;
+}
+
+/* --- the track --------------------------------------------------------- */
+
+.scroll-rail {
+  position: absolute;
+  z-index: var(--z-scrollbar);
+  box-sizing: border-box;
+  border-radius: var(--scroll-rail);
+  background: transparent;
+  transition: background var(--dur-scroll-track) ease-out;
+  touch-action: none;
+  pointer-events: auto;
+  user-select: none;
+}
+
+.scroll-rail:hover,
+.scroll-rail.is-dragging,
+.scroll-rail:has(.scroll-thumb.is-dragging) {
+  background: var(--scroll-track-hover);
+}
+
+.scroll-rail.is-off {
+  display: none;
+}
+
+.scroll-rail[data-scroll-rail="vertical"] {
+  width: var(--scroll-rail);
+}
+
+.scroll-rail[data-scroll-rail="horizontal"] {
+  height: var(--scroll-rail);
+}
+
+/* Every scroller but the desk: fixed, placed by scroll-area.ts. */
+.scroll-rail.is-floating {
+  position: fixed;
+}
+
+/* --- the thumb --------------------------------------------------------- */
+
+.scroll-thumb {
+  position: absolute;
+  background: var(--scroll-thumb);
+  border-radius: var(--scroll-rail);
+}
+
+/* Rayon's thumb is 4px to see and at least 22px to hit. */
+.scroll-thumb::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: 100%;
+  min-width: var(--scroll-hit);
+  min-height: var(--scroll-hit);
+  transform: translate(-50%, -50%);
+}
+
+.scroll-thumb[data-scroll-thumb="vertical"] {
+  left: var(--scroll-inset);
+  width: var(--scroll-thumb-rest);
+}
+
+.scroll-thumb[data-scroll-thumb="horizontal"] {
+  top: var(--scroll-inset);
+  height: var(--scroll-thumb-rest);
+}
+
+/* --- the desk's pair (src/sheet/scrollbars.ts) -------------------------- */
+
+/* An overlay over the desk that never takes a press itself. Rayon shows and
+   hides the bar in one frame, so there is no opacity transition. */
+.scroll-rails {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-scrollbar);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.scroll-rails.is-visible {
+  visibility: visible;
+}
+
+/* On the desk only the thumb takes a press: the paper runs to the edge, and a
+   click on the title block there must not land on an empty track. Hovering
+   the thumb still tints the whole track, as Rayon's does. */
+.scroll-rails .scroll-rail {
+  pointer-events: none;
+}
+
+.scroll-rails.is-painted .scroll-thumb {
+  pointer-events: auto;
+}
+
+.scroll-rails .scroll-thumb::before {
+  content: none;
+}
+
+.scroll-rails .scroll-rail:has(.scroll-thumb:hover) {
+  background: var(--scroll-track-hover);
+}
+
+.scroll-rails .scroll-rail[data-scroll-rail="horizontal"] {
+  left: 0;
+  bottom: 0;
+}
+
+.scroll-rails .scroll-rail[data-scroll-rail="vertical"] {
+  right: 0;
+  top: 0;
+}
+
+.scroll-rails .scroll-thumb {
+  cursor: default;
+}

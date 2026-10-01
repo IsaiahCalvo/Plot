@@ -1,0 +1,95 @@
+/*
+ * One wheel rule for every mode, taken from Survey's PDF viewer
+ * (survey/src/components/PdfjsViewerContainer.jsx `onWheel`, and
+ * survey/src/utils/pdfZoomMath.js `getWheelZoomScale`).
+ *
+ * A plain wheel or a two-finger trackpad scroll pans. A pinch (the browser
+ * reports it as Ctrl + wheel) or Ctrl/Cmd + mouse wheel zooms about the cursor.
+ * Which camera moves depends on the mode (the sheet in Sheet and Title block
+ * mode, the plan in Viewport mode); what the gesture means never changes.
+ */
+
+const WHEEL_LINE_PX = 16;
+const WHEEL_NOTCH_PX = 100;
+/** Survey: a trackpad pinch stream zooms by exp(-delta * 0.0029). */
+const TRACKPAD_EXPONENT = 0.0029;
+/** Survey: one mouse-wheel notch is x1.3. */
+export const WHEEL_NOTCH_STEP_FACTOR = 1.3;
+const WHEEL_NOTCH_EXPONENT = Math.log(WHEEL_NOTCH_STEP_FACTOR) / WHEEL_NOTCH_PX;
+/** Survey: under 50 px in pixel mode is a trackpad stream, not a notch. */
+const TRACKPAD_THRESHOLD_PX = 50;
+/** Survey caps one event at ten notches. */
+const MAX_WHEEL_DELTA_PX = 1000;
+/** Survey settles a zoom gesture 110 ms after the last tick; the regime holds until then. */
+export const WHEEL_SETTLE_MS = 110;
+
+export type WheelRegime = "trackpad" | "notch";
+
+export type WheelLike = {
+  readonly deltaX: number;
+  readonly deltaY: number;
+  readonly deltaMode: number;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly shiftKey: boolean;
+};
+
+export type WheelIntent =
+  | { readonly kind: "pan"; readonly dxPx: number; readonly dyPx: number }
+  | { readonly kind: "zoom"; readonly factor: number; readonly regime: WheelRegime };
+
+export function normalizeWheelDelta(delta: number, deltaMode: number, viewHeightPx = 800): number {
+  const raw = Number(delta) || 0;
+  if (deltaMode === 1) return raw * WHEEL_LINE_PX;
+  if (deltaMode === 2) return raw * Math.max(1, viewHeightPx);
+  return raw;
+}
+
+export function wheelRegimeOf(event: Pick<WheelLike, "deltaY" | "deltaMode">, viewHeightPx = 800): WheelRegime {
+  const d = normalizeWheelDelta(event.deltaY, event.deltaMode, viewHeightPx);
+  return event.deltaMode === 0 && Math.abs(d) < TRACKPAD_THRESHOLD_PX ? "trackpad" : "notch";
+}
+
+/** Survey's `getWheelZoomScale`, as a factor on the current zoom. */
+export function wheelZoomFactor(deltaY: number, deltaMode: number, regime: WheelRegime, viewHeightPx = 800): number {
+  const d = normalizeWheelDelta(deltaY, deltaMode, viewHeightPx);
+  const capped = Math.max(-MAX_WHEEL_DELTA_PX, Math.min(MAX_WHEEL_DELTA_PX, d));
+  const exponent = regime === "trackpad" ? TRACKPAD_EXPONENT : WHEEL_NOTCH_EXPONENT;
+  return Math.exp(-capped * exponent);
+}
+
+/**
+ * What one wheel event asks for. Ctrl or Cmd means zoom (a pinch arrives that
+ * way); anything else is a pan in screen pixels on both axes, and Shift turns a
+ * vertical mouse wheel sideways as a native scroller does.
+ */
+export function wheelIntent(event: WheelLike, viewHeightPx = 800, regime?: WheelRegime): WheelIntent {
+  if (event.ctrlKey || event.metaKey) {
+    const use = regime ?? wheelRegimeOf(event, viewHeightPx);
+    return { kind: "zoom", factor: wheelZoomFactor(event.deltaY, event.deltaMode, use, viewHeightPx), regime: use };
+  }
+  let dxPx = normalizeWheelDelta(event.deltaX, event.deltaMode, viewHeightPx);
+  let dyPx = normalizeWheelDelta(event.deltaY, event.deltaMode, viewHeightPx);
+  if (event.shiftKey && dxPx === 0) {
+    dxPx = dyPx;
+    dyPx = 0;
+  }
+  return { kind: "pan", dxPx, dyPx };
+}
+
+/**
+ * Survey locks the regime for one gesture: the first tick decides trackpad or
+ * notch, and the lock lasts until the wheel has been quiet for the settle time.
+ */
+export function createWheelRegimeLock(now: () => number = () => performance.now()): (event: WheelLike, viewHeightPx: number) => WheelRegime {
+  let regime: WheelRegime | null = null;
+  let last = -Infinity;
+  return (event, viewHeightPx) => {
+    const t = now();
+    if (regime === null || t - last > WHEEL_SETTLE_MS) {
+      regime = wheelRegimeOf(event, viewHeightPx);
+    }
+    last = t;
+    return regime;
+  };
+}

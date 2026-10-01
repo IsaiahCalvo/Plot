@@ -1,0 +1,17 @@
+import { openJob, log, wait, state, rect } from "./lib.mjs";
+const { browser, page } = await openJob();
+const ids = () => page.evaluate(() => [...document.querySelectorAll("[data-shape-id]")].map(e => e.dataset.shapeId));
+const b = await ids();
+await page.keyboard.press("r"); await page.mouse.click(820, 520); await page.mouse.click(960, 640); await wait(page, 500);
+const A = (await ids()).filter(x => !b.includes(x))[0];
+const loc = page.locator("[data-props-body] input:visible");
+const act = () => page.evaluate(() => { const a = document.activeElement; return a.tagName + ":" + (a.value ?? "") + ":" + (a.getAttribute("aria-label") || a.className); });
+await loc.nth(2).click(); await page.keyboard.press("Control+a"); await page.keyboard.type("6"); await page.keyboard.press("Tab"); await wait(page, 400);
+log("W=6 Tab", { a: await act(), box: await rect(page, `[data-shape-id="${A}"]`), undo: (await state(page)).undo });
+await loc.nth(3).click(); await page.keyboard.press("Control+a"); await page.keyboard.type("5"); await page.keyboard.press("Enter"); await wait(page, 400);
+log("H=5 Enter", { a: await act(), box: await rect(page, `[data-shape-id="${A}"]`), undo: (await state(page)).undo });
+await loc.nth(0).click(); await page.keyboard.press("Control+a"); await page.keyboard.type("20+2"); await page.keyboard.press("Enter"); await wait(page, 400);
+log("X=20+2", { v: await loc.nth(0).inputValue(), undo: (await state(page)).undo, toast: (await state(page)).toast });
+await loc.nth(0).click(); await page.keyboard.press("Control+a"); await page.keyboard.type("2'"); await page.keyboard.press("Enter"); await wait(page, 400);
+log("X=2'", { v: await loc.nth(0).inputValue(), undo: (await state(page)).undo, toast: (await state(page)).toast });
+await browser.close();

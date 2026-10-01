@@ -1,0 +1,11 @@
+after paste at Switch, row 2: {"rows":["C-1-01||B1||||","C-1-02||B1|SW-1A|12|PP-A-12|20","C-1-03||B1|SW-1A|13|PP-A-13|20","C-1-04||B1|SW-1B|1|PP-B-01|30"],"st":{"undo":null,"toast":"Applied Patching Excel","card":true}}
+after Ctrl+Z: {"rows":["C-1-01||B1||||","C-1-02||B1||||","C-1-03||B1||||","C-1-04||B1||||"],"st":{"undo":null,"toast":"Undo Import Patching rows","card":true}}
+after Ctrl+Y: {"rows":["C-1-01||B1||||","C-1-02||B1|SW-1A|12|PP-A-12|20","C-1-03||B1|SW-1A|13|PP-A-13|20","C-1-04||B1|SW-1B|1|PP-B-01|30"]}
+paste over Location: {"rows":["C-1-01|Front desk|B1|SW-9|||"]}
+header paste: ["C-1-05||B1||||99","C-1-06||B1||||"]
+plan has C-1-02 before: 1
+after rename: {"rows":["C-1-01","C-LOBBY","C-1-03"],"planOld":0,"planNew":1,"st":{"undo":null,"toast":"Applied Patching Excel","card":true}}
+duplicate rename: {"tag":"C-LOBBY","st":{"undo":null,"toast":"C-1-03 is already a Device in this Project","card":true}}
+click plan + Delete: {"card":true,"row1":"C-1-01|Front desk|B1|SW-9|||"}
+Esc closes: false
+errors: ["console: Failed to load resource: the server responded with a status of 404 (Not Found)"]

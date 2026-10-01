@@ -1,0 +1,342 @@
+[
+ {
+  "job": "a1",
+  "name": "a1-elevations",
+  "item": "3, 1, 9",
+  "page": 81,
+  "rect": [
+   70,
+   40,
+   345,
+   180
+  ],
+  "s": [
+   94.5,
+   72
+  ],
+  "ours": {
+   "tag": "ceiling",
+   "at": "start"
+  },
+  "png": "docs/ui/build-v3/typical-gen/a1.png",
+  "ourAnchorPx": [
+   121.38888888888889,
+   158.88888888888889
+  ],
+  "dpi": 200
+ },
+ {
+  "job": "a1",
+  "name": "a1-key-list",
+  "item": "1",
+  "page": 81,
+  "rect": [
+   244,
+   84,
+   345,
+   142
+  ],
+  "s": [
+   252,
+   93.37
+  ],
+  "ours": {
+   "tag": "keyList",
+   "at": "center"
+  },
+  "png": "docs/ui/build-v3/typical-gen/a1.png",
+  "ourAnchorPx": [
+   558.8758888888889,
+   218.263
+  ],
+  "dpi": 200
+ },
+ {
+  "job": "a1",
+  "name": "a1-home-runs-and-tags",
+  "item": "7, 9",
+  "page": 81,
+  "rect": [
+   75,
+   272,
+   300,
+   380
+  ],
+  "s": [
+   79.36,
+   360
+  ],
+  "ours": {
+   "tag": "junctionBox",
+   "at": "topLeft"
+  },
+  "png": "docs/ui/build-v3/typical-gen/a1.png",
+  "ourAnchorPx": [
+   97.49999999999999,
+   958.8888888888889
+  ],
+  "dpi": 200
+ },
+ {
+  "job": "a1",
+  "name": "a1-rex-breakout",
+  "item": "2",
+  "page": 81,
+  "rect": [
+   228,
+   435,
+   300,
+   500
+  ],
+  "s": [
+   79.36,
+   360
+  ],
+  "ours": {
+   "tag": "junctionBox",
+   "at": "topLeft"
+  },
+  "png": "docs/ui/build-v3/typical-gen/a1.png",
+  "ourAnchorPx": [
+   97.49999999999999,
+   958.8888888888889
+  ],
+  "dpi": 200
+ },
+ {
+  "job": "a1",
+  "name": "a1-hinge-and-regroup",
+  "item": "2, 7",
+  "page": 81,
+  "rect": [
+   215,
+   535,
+   305,
+   625
+  ],
+  "s": [
+   247.5,
+   562.5
+  ],
+  "ours": {
+   "tag": "device:PTH",
+   "at": "topLeft"
+  },
+  "png": "docs/ui/build-v3/typical-gen/a1.png",
+  "ourAnchorPx": [
+   493.13888888888886,
+   1521.388888888889
+  ],
+  "dpi": 200
+ },
+ {
+  "job": "a1",
+  "name": "a1-card-reader",
+  "item": "4",
+  "page": 81,
+  "rect": [
+   80,
+   600,
+   172,
+   762
+  ],
+  "s": [
+   91.13,
+   684
+  ],
+  "ours": {
+   "tag": "device:CR",
+   "at": "topLeft"
+  },
+  "png": "docs/ui/build-v3/typical-gen/a1.png",
+  "ourAnchorPx": [
+   170.61111111111106,
+   1858.888888888889
+  ],
+  "dpi": 200
+ },
+ {
+  "job": "a1",
+  "name": "a1-door-contact",
+  "item": "5",
+  "page": 81,
+  "rect": [
+   165,
+   600,
+   215,
+   762
+  ],
+  "s": [
+   180,
+   684
+  ],
+  "ours": {
+   "tag": "device:DC",
+   "at": "topLeft"
+  },
+  "png": "docs/ui/build-v3/typical-gen/a1.png",
+  "ourAnchorPx": [
+   305.02777777777777,
+   1858.888888888889
+  ],
+  "dpi": 200
+ },
+ {
+  "job": "a1",
+  "name": "a1-lock-rex",
+  "item": "6, 2",
+  "page": 81,
+  "rect": [
+   225,
+   600,
+   300,
+   765
+  ],
+  "s": [
+   238.72,
+   684
+  ],
+  "ours": {
+   "tag": "device:LK",
+   "at": "topLeft"
+  },
+  "png": "docs/ui/build-v3/typical-gen/a1.png",
+  "ourAnchorPx": [
+   468.13888888888886,
+   1858.888888888889
+  ],
+  "dpi": 200
+ },
+ {
+  "job": "a1",
+  "name": "a1-wiring",
+  "item": "all",
+  "page": 81,
+  "rect": [
+   58,
+   270,
+   336,
+   770
+  ],
+  "s": [
+   79.36,
+   360
+  ],
+  "ours": {
+   "tag": "junctionBox",
+   "at": "topLeft"
+  },
+  "png": "docs/ui/build-v3/typical-gen/a1.png",
+  "ourAnchorPx": [
+   97.49999999999999,
+   958.8888888888889
+  ],
+  "dpi": 200
+ },
+ {
+  "job": "n1",
+  "name": "n1-recessed",
+  "item": "8",
+  "page": 95,
+  "rect": [
+   80,
+   45,
+   322,
+   155
+  ],
+  "s": [
+   90,
+   74.73
+  ],
+  "ours": {
+   "tag": "slab",
+   "at": "topLeft",
+   "index": 0
+  },
+  "png": "docs/ui/build-v3/typical-gen/n1.png",
+  "ourAnchorPx": [
+   108.88888888888889,
+   166.4722222222222
+  ],
+  "dpi": 200
+ },
+ {
+  "job": "n1",
+  "name": "n1-surface",
+  "item": "8",
+  "page": 95,
+  "rect": [
+   318,
+   45,
+   560,
+   125
+  ],
+  "s": [
+   324,
+   75.05
+  ],
+  "ours": {
+   "tag": "slab",
+   "at": "topLeft",
+   "index": 1
+  },
+  "png": "docs/ui/build-v3/typical-gen/n1.png",
+  "ourAnchorPx": [
+   758.8888888888889,
+   166.4722222222222
+  ],
+  "dpi": 200
+ },
+ {
+  "job": "n1",
+  "name": "n1-key-note",
+  "item": "1, 9",
+  "page": 95,
+  "rect": [
+   140,
+   165,
+   360,
+   235
+  ],
+  "s": [
+   153,
+   177.24
+  ],
+  "ours": {
+   "tag": "keyList",
+   "at": "center"
+  },
+  "png": "docs/ui/build-v3/typical-gen/n1.png",
+  "ourAnchorPx": [
+   283.8758888888889,
+   451.2352222222222
+  ],
+  "dpi": 200
+ },
+ {
+  "job": "n1",
+  "name": "n1-wiring",
+  "item": "7, 9",
+  "page": 95,
+  "rect": [
+   200,
+   265,
+   460,
+   760
+  ],
+  "s": [
+   220.5,
+   360
+  ],
+  "ours": {
+   "tag": "junctionBox",
+   "at": "topLeft"
+  },
+  "png": "docs/ui/build-v3/typical-gen/n1.png",
+  "ourAnchorPx": [
+   424.5,
+   958.8888888888889
+  ],
+  "dpi": 200
+ }
+]

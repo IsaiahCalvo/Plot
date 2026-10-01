@@ -1,0 +1,155 @@
+import { highlightedNoteId, type PlotDocument } from "../document/model.ts";
+import type { Sheet } from "../document/sheet.ts";
+import { layersAddButtonHtml, renderLayersPanelHtml } from "../sheet/layers-panel.ts";
+import { chromeState, type LeftPane } from "./chrome-state.ts";
+import { icon, type IconName } from "./icons.ts";
+import { tipAttrs } from "./tooltip.ts";
+import { slot } from "./paint-slots.ts";
+import { renderSheetsListHtml } from "../sheet/sheets-panel.ts";
+import { renderSchedulesListHtml } from "../sheet/schedule-ui.ts";
+import { renderNotesListHtml } from "../sheet/notes.ts";
+import { historyHeadHtml, renderHistoryListHtml } from "../sheet/history-panel.ts";
+import { renderMarkupsListHtml } from "../sheet/markups-panel.ts";
+import { keyText } from "./keymap.ts";
+import { renderTypicalsPaneHtml } from "../sheet/typicals-pane.ts";
+import { rememberTypicalsDocument } from "../sheet/typicals-bind.ts";
+import { saveState } from "./contracts.ts";
+
+/**
+ * Rayon's left side, measured: a 44px icon rail (43px buttons, 20px glyphs, a
+ * 28px highlight square), and one 264px panel at a time beside it. Clicking the
+ * active icon closes the panel; another icon swaps it, with no animation.
+ *
+ * The rail is Plot's own list: Menu, then Sheets and Layers, then Stencil and
+ * Schedules, then Notes. W3 owns what goes inside Stencil and Layers; this
+ * file owns the rail and the panel that holds them.
+ */
+
+function escapeAttr(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+const RAIL: readonly (readonly { pane: LeftPane; label: string; glyph: IconName; key?: string }[])[] = [
+  [
+    { pane: "sheets", label: "Sheets", glyph: "sheet" },
+    { pane: "layers", label: "Layers", glyph: "layers", key: keyText("panel-layers") },
+  ],
+  [
+    { pane: "stencil", label: "Stencil", glyph: "block", key: keyText("panel-stencil") },
+    { pane: "schedules", label: "Schedules", glyph: "table", key: keyText("panel-schedules") },
+    { pane: "typicals", label: "Typicals", glyph: "typical" },
+  ],
+  [
+    { pane: "notes", label: "Notes", glyph: "notes", key: keyText("panel-notes") },
+    { pane: "markups", label: "Markups", glyph: "list" },
+    { pane: "history", label: "History", glyph: "history" },
+  ],
+];
+
+function railHtml(fileHtml: string, menuOpen: boolean): string {
+  const open = chromeState().leftPanel;
+  const groups = RAIL.map((group) =>
+    group
+      .map(
+        (item) =>
+          `<button type="button" class="rail-btn" data-left-panel="${item.pane}" aria-pressed="${open === item.pane}" ${tipAttrs(item.label, item.key, "right")}>${icon(item.glyph, 20)}</button>`,
+      )
+      .join(""),
+  ).join(`<span class="rail-sep" aria-hidden="true"></span>`);
+  return `
+    <nav class="icon-rail" aria-label="Panels">
+      <div class="rail-menu">
+        <button type="button" class="rail-btn" data-toggle-chrome="file" data-rail-file aria-haspopup="menu" aria-expanded="${menuOpen}" ${tipAttrs("Menu", null, "right")}>${icon("menu", 20)}</button>
+        ${fileHtml}
+      </div>
+      <span class="rail-sep" aria-hidden="true"></span>
+      ${groups}
+      <div class="rail-foot">
+        <button type="button" class="rail-btn" data-open-shortcuts ${tipAttrs("Keyboard shortcuts", keyText("shortcuts"), "right")}>${icon("keyboard", 20)}</button>
+      </div>
+    </nav>`;
+}
+
+/** On the phone the Layers drawer holds four panes; these tabs pick one. */
+export function phonePaneTabsHtml(): string {
+  const stop = chromeState().phoneStop;
+  const pane = chromeState().leftPanel;
+  const tabs: readonly [string, string][] = [["props", "Properties"], ["layers", "Layers"], ["notes", "Notes"], ["schedules", "Schedules"]];
+  return `<div class="phone-pane-tabs seg" role="tablist" aria-label="Show">${tabs
+    .map(([id, label]) => {
+      const on = id === "props" ? stop === "props" : stop === "layers" && pane === id;
+      return `<button type="button" class="seg-item" role="tab" data-phone-pane="${id}" aria-selected="${on}">${label}</button>`;
+    })
+    .join("")}</div>`;
+}
+
+export type LeftPanelInput = {
+  document: PlotDocument;
+  sheet: Sheet | null;
+  busy: boolean;
+  stencilHtml: string;
+  fileHtml: string;
+  fileOpen: boolean;
+  pendingMarkerNoteId: string | null;
+  pendingMarkerPuff: boolean;
+};
+
+/** The Typicals pane; the rail shows and hides panes without a repaint, so it is always built. */
+function typicalsPane(input: LeftPanelInput): string {
+  rememberTypicalsDocument(input.document);
+  return renderTypicalsPaneHtml(input.document, !input.busy && saveState.get() !== "readonly");
+}
+
+export function renderLeftSideHtml(input: LeftPanelInput): string {
+  const open = chromeState().leftPanel;
+  const noSheet = `<p class="empty-line">Open a Sheet to see what is on it.</p>`;
+  const head = (title: string, extra = ""): string =>
+    `<div class="panel-head"><h2>${escapeAttr(title)}</h2><span class="grow"></span>${extra}</div>`;
+  const firstTitled = input.document.sections.find((section) => section.letter === "B" && section.title.length > 0)
+    ?? input.document.sections.find((section) => section.title.length > 0);
+  const addSheet = firstTitled
+    ? `<button type="button" class="icon-btn" data-add-sheet-menu ${input.busy ? "disabled" : ""} ${tipAttrs("Add a Sheet")}>${icon("plus")}</button>`
+    : "";
+  // W3's lists carry their own 10px inset, so they mount with no pane padding.
+  const panes: readonly { name: LeftPane; html: string }[] = [
+    {
+      name: "sheets",
+      html: `${head("Sheets", addSheet)}<div class="pane-body is-flush">${renderSheetsListHtml({ document: input.document, selectedSheetId: input.sheet?.id ?? null, busy: input.busy })}</div>`,
+    },
+    {
+      name: "layers",
+      html: `${head("Layers", input.sheet ? layersAddButtonHtml() : "")}<div class="pane-body">${slot("layers-list", input.sheet ? renderLayersPanelHtml({ document: input.document, sheet: input.sheet }) : noSheet)}</div>`,
+    },
+    { name: "stencil", html: input.stencilHtml },
+    {
+      name: "schedules",
+      html: `${head("Schedules")}<div class="pane-body is-flush">${slot("schedules-list", renderSchedulesListHtml({ document: input.document, open: input.document.scheduleView ?? null }))}</div>`,
+    },
+    {
+      name: "typicals",
+      html: `${head("Typicals")}<div class="pane-body is-flush">${slot("typicals-pane", typicalsPane(input))}</div>`,
+    },
+    {
+      name: "notes",
+      html: `${head("Notes")}<div class="pane-body is-flush">${input.sheet ? renderNotesListHtml({ sheet: input.sheet, pendingMarkerNoteId: input.pendingMarkerNoteId, pendingMarkerPuff: input.pendingMarkerPuff, selectedNoteId: highlightedNoteId(input.document.selection, input.sheet.markers) }) : noSheet}</div>`,
+    },
+    {
+      name: "markups",
+      html: `${head("Markups")}<div class="pane-body is-flush">${slot("markups-list", renderMarkupsListHtml({ document: input.document, sheet: input.sheet }))}</div>`,
+    },
+    {
+      name: "history",
+      html: `${head("History", slot("history-head", historyHeadHtml()))}<div class="pane-body is-flush">${slot("history-list", renderHistoryListHtml())}</div>`,
+    },
+  ];
+  const body = panes
+    .map((pane) => `<section class="left-pane" data-left-pane="${pane.name}" aria-label="${pane.name}" ${pane.name === open ? "" : "hidden"}>${pane.html}</section>`)
+    .join("");
+  return `
+    ${railHtml(input.fileHtml, input.fileOpen)}
+    <div class="left-panel" data-left-panel-host ${open ? "" : "hidden"}>
+      <span class="phone-grab" aria-hidden="true"></span>
+      ${phonePaneTabsHtml()}
+      ${body}
+    </div>`;
+}

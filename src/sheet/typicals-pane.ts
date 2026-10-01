@@ -1,0 +1,121 @@
+import "../styles/typicals.css";
+import type { PlotDocument } from "../document/model.ts";
+import { typicalSheetOf } from "../document/detail-sheets.ts";
+import { libraryIdOf } from "../document/typicals-library.ts";
+import { compareTypicals, typicalCode, TYPICAL_KIND_INFO, TYPICAL_KINDS, type Typical } from "../document/typicals.ts";
+import { bubblesOn } from "../document/tag-bubble.ts";
+import { icon } from "../shell/icons.ts";
+import { currentLibrary } from "./typicals-library-client.ts";
+import { typicalEditorHtml } from "./typical-editor.ts";
+
+/**
+ * The Typicals panel (left rail): the job's Typicals by kind with how many
+ * Devices use each, the one open for editing, the EDC library to copy from,
+ * the Project's Cable Types, and the tag style. Every write is one Plot
+ * action through the panel sender, so each is one undo step.
+ */
+
+export const typicalsPaneState = { openId: null as string | null, libraryOpen: false, cablesOpen: false };
+
+export function esc(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+export function usedCount(document: PlotDocument, typicalId: string): number {
+  return document.devices.filter((device) => device.typical?.kind === "ref" && device.typical.typicalId === typicalId).length;
+}
+
+function typicalRow(document: PlotDocument, typical: Typical): string {
+  const count = usedCount(document, typical.id);
+  const sheet = typicalSheetOf(document, typical.id);
+  const open = typicalsPaneState.openId === typical.id;
+  const facts = [count ? `${count} Device${count === 1 ? "" : "s"}` : typical.pinned ? "Pinned" : "Not used", sheet].filter(Boolean).join(" · ");
+  return `<button type="button" class="sl-row ty-row" data-ty-open="${esc(typical.id)}" aria-pressed="${open}" aria-label="${esc(`${typicalCode(typical)} ${typical.subtitle || TYPICAL_KIND_INFO[typical.kind].label}, ${facts}`)}">
+      <span class="ty-code num">${esc(typicalCode(typical))}</span>
+      <span class="ty-name">${esc(typical.subtitle || typical.title || TYPICAL_KIND_INFO[typical.kind].label)}</span>
+      <span class="ty-facts">${esc(facts)}</span>
+    </button>`;
+}
+
+function listHtml(document: PlotDocument): string {
+  if (document.typicals.length === 0) {
+    return `<p class="empty-line">No Typicals in this job yet. Add one from the EDC library below, or make a new one with +.</p>`;
+  }
+  return TYPICAL_KINDS.map((kind) => {
+    const rows = document.typicals.filter((typical) => typical.kind === kind).sort(compareTypicals);
+    if (rows.length === 0) return "";
+    const info = TYPICAL_KIND_INFO[kind];
+    return `<div class="ty-group" role="group" aria-label="${esc(info.label)}"><p class="p-group">${esc(info.label)} · Section ${esc(info.section)}</p>${rows.map((typical) => typicalRow(document, typical)).join("")}</div>`;
+  }).join("");
+}
+
+function libraryHtml(document: PlotDocument, edit: boolean): string {
+  const library = currentLibrary();
+  const inJob = new Set(document.typicals.map(libraryIdOf));
+  const rows = [...library.typicals].sort(compareTypicals).map((typical) => {
+    const have = inJob.has(libraryIdOf(typical));
+    const picture = typical.drawing.kind === "image" ? " · picture" : "";
+    return `<div class="ty-lib-row">
+        <span class="ty-code num">${esc(typicalCode(typical))}</span>
+        <span class="ty-name">${esc(typical.subtitle || TYPICAL_KIND_INFO[typical.kind].label)}<span class="ty-facts">${esc(`${TYPICAL_KIND_INFO[typical.kind].label}${picture}`)}</span></span>
+        <button type="button" class="p-btn is-ghost" data-ty-copy="${esc(libraryIdOf(typical))}" ${have || !edit ? "disabled" : ""}>${have ? "In job" : "Add"}</button>
+      </div>`;
+  });
+  return `<details class="ty-section p-disclosure" data-ty-fold="library" ${typicalsPaneState.libraryOpen ? "open" : ""}>
+      <summary>EDC library (${library.typicals.length})</summary>
+      <div class="ty-lib">${rows.join("")}</div>
+    </details>`;
+}
+
+function cablesHtml(document: PlotDocument, edit: boolean): string {
+  const ro = edit ? "" : "readonly";
+  const rows = document.cableTypes.map((type) => {
+    const who = `data-ty-cable="${esc(type.id)}"`;
+    const cell = (key: string, value: string, label: string, wide = false): string =>
+      `<label class="pp-input${wide ? " ty-wide" : ""}"><input type="text" ${ro} ${who} data-ty-key="cable-${esc(type.id)}-${key}" data-ty-cable-field="${key}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(`${type.code} ${label}`)}" spellcheck="false" autocomplete="off" /></label>`;
+    return `<div class="ty-cable-row">
+        ${cell("code", type.code, "code")}${cell("description", type.description, "conductors", true)}
+        <button type="button" class="p-btn is-icon" data-ty-cable-delete="${esc(type.id)}" aria-label="${esc(`Delete cable ${type.code}`)}" ${edit ? "" : "disabled"}>${icon("trash", 14)}</button>
+        ${cell("application", type.application, "application", true)}${cell("maker", type.maker, "maker")}${cell("partNumber", type.partNumber, "part number")}
+      </div>`;
+  });
+  return `<details class="ty-section p-disclosure" data-ty-fold="cables" ${typicalsPaneState.cablesOpen ? "open" : ""}>
+      <summary>Cable Types (${document.cableTypes.length})</summary>
+      <div class="ty-cables">${rows.join("")}
+        <div class="pp-actions"><button type="button" class="p-btn" data-ty-cable-add ${edit ? "" : "disabled"}>${icon("plus", 14)}Add Cable Type</button></div>
+      </div>
+    </details>`;
+}
+
+function tagStyleHtml(document: PlotDocument, edit: boolean): string {
+  const style = document.tagStyle ?? "auto";
+  const shown = bubblesOn(document) ? "split bubbles" : "names";
+  const item = (value: string, label: string): string =>
+    `<button type="button" class="seg-item" data-ty-tag-style="${value}" aria-pressed="${style === value}" ${edit ? "" : "disabled"}>${label}</button>`;
+  return `<div class="pp-row"><span class="pp-label">Tags</span><div class="pp-val"><div class="seg pp-seg" role="group" aria-label="Tag style">${item("auto", "Auto")}${item("name", "Name")}${item("bubble", "Bubble")}</div></div></div>
+    <p class="ty-hint">Plans show ${shown}. Auto shows split bubbles once any Device has a Typical or Cable.</p>`;
+}
+
+/** The pane body: tag style, the job's Typicals, the open one's editor, the library, the Cable Types. */
+export function renderTypicalsPaneHtml(document: PlotDocument, edit: boolean): string {
+  const open = document.typicals.find((typical) => typical.id === typicalsPaneState.openId) ?? null;
+  return `<div class="ty-pane" data-typicals-pane>
+      ${tagStyleHtml(document, edit)}
+      ${newRowHtml(edit)}
+      <div class="ty-list">${listHtml(document)}</div>
+      ${open ? typicalEditorHtml(document, open, edit) : ""}
+      ${libraryHtml(document, edit)}
+      ${cablesHtml(document, edit)}
+    </div>`;
+}
+
+/** New Typical: pick a kind, and Plot numbers it next in that kind's first family. */
+function newRowHtml(edit: boolean): string {
+  const options = TYPICAL_KINDS.map((kind) => `<option value="${kind}">${esc(TYPICAL_KIND_INFO[kind].label)}</option>`).join("");
+  return `<div class="pp-row ty-new"><span class="pp-label">New</span><div class="pp-val ty-new-val">
+      <span class="pp-select"><select data-ty-new-kind aria-label="Kind of the new Typical" ${edit ? "" : "disabled"}>${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
+      <button type="button" class="p-btn" data-ty-add ${edit ? "" : "disabled"}>${icon("plus", 14)}Add</button>
+    </div></div>`;
+}
+
+export { newRowHtml };

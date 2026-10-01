@@ -1,11 +1,11 @@
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { Group, PickItem, PlotDocument, PlotSelection, Sheet } from "../document/model.ts";
-import { deviceBox } from "../document/shapes.ts";
+import { deviceBox, shapeBox, type Box } from "../document/shapes.ts";
 import { selectedDeviceIds, selectionItems } from "../document/select.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { PX_PER_IN } from "./camera.ts";
-import { commandPrompt, drawHint, isDrawTool, type DeskTool } from "./draw-ui.ts";
-import { boxHandles, CORNER_IDS, HANDLE_PX, handleSize } from "./handles.ts";
+import { commandPrompt, drawHint, isDrawTool, selectFrameSvg, type DeskTool } from "./draw-ui.ts";
+import { boxHandles, CORNER_IDS, HANDLE_PX, handleSize, RING_PX, ROTATE_ZONE_R_PX } from "./handles.ts";
 
 export type { DeskTool } from "./draw-ui.ts";
 
@@ -30,12 +30,20 @@ export function renderPickOverlayHtml(): string {
 
 const DEVICE_RESIZE: Readonly<Record<string, string>> = { tl: "nw", tr: "ne", br: "se", bl: "sw" };
 
+/**
+ * The resize layer: a lone Device's frame and four corner handles, or, when
+ * more than one thing is picked, Rayon's single box around all of it.
+ */
 export function renderResizeHandlesHtml(input: {
   document: PlotDocument;
   sheet: Sheet;
   pxPerIn: number;
   zoom?: number;
 }): string {
+  const items = selectionItems(input.document.selection);
+  if (items.length > 1) {
+    return renderSelectionBoxHtml({ ...input, items });
+  }
   const ids = selectedDeviceIds(input.document.selection);
   if (ids.length !== 1) {
     return "";
@@ -48,20 +56,157 @@ export function renderResizeHandlesHtml(input: {
     return "";
   }
   const zoom = input.zoom ?? 1;
-  const box = deviceBox(device.placement);
-  const size = handleSize(HANDLE_PX, zoom);
-  const rx = handleSize(1, zoom);
+  const glyph = paintedDeviceBox(device.placement, zoom);
   const view = viewportBoxInches(input.sheet);
+  const svg = (body: string): string =>
+    `<svg class="resize-layer" data-resize-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${body}</svg>`;
+  // The frame stands clear of the glyph (critique 3, finding 3): handles sit
+  // outside the symbol, never on it, so a small Device stays in sight.
+  const touch = isCoarsePointer();
+  const box = deviceFrameBox(glyph, zoom, touch);
+  const glyphPx = Math.min(glyph.widthIn, glyph.heightIn) * PX_PER_IN * zoom;
+  if (glyphPx < (touch ? SMALL_DEVICE_TOUCH_PX : SMALL_DEVICE_PX)) {
+    // Too small for resize squares: four blue corner ticks. W,H in the panel still resizes.
+    return svg(cornerTicksSvg(box, input.pxPerIn, zoom));
+  }
+  const size = handleSize(HANDLE_PX, zoom);
+  const ring = handleSize(RING_PX, zoom);
   const marks = boxHandles({ box, zoom, rotation: false, alwaysAll: true })
     .filter((handle) => (CORNER_IDS as readonly string[]).includes(handle.id))
     .map((handle) => {
       const cx = handle.xIn * input.pxPerIn;
       const cy = handle.yIn * input.pxPerIn;
       const key = DEVICE_RESIZE[handle.id] ?? "se";
-      return `<rect class="handle handle-square" data-handle="${handle.id}" data-resize-handle="${key}" data-device-id="${escapeAttr(device.id)}" x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" rx="${rx}" />`;
+      return `<rect class="handle handle-square" data-handle="${handle.id}" data-resize-handle="${key}" data-device-id="${escapeAttr(device.id)}" x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${ring}" />`;
     })
     .join("");
-  return `<svg class="resize-layer" data-resize-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${marks}</svg>`;
+  return svg(`${selectFrameSvg(box, input.pxPerIn, zoom)}${marks}`);
+}
+
+/** A glyph under this many screen px gets corner ticks, not resize squares. */
+export const SMALL_DEVICE_PX = 20;
+export const SMALL_DEVICE_TOUCH_PX = 24;
+
+function isCoarsePointer(): boolean {
+  return typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+}
+
+/**
+ * A Device's selection frame: its painted glyph grown so a corner handle (or
+ * tick) sits wholly outside the symbol, and at least 20 px (24 on touch) across.
+ */
+export function deviceFrameBox(glyph: Box, zoom: number, touch = false): Box {
+  const perPx = 1 / (PX_PER_IN * Math.max(zoom, 0.01));
+  const pad = (HANDLE_PX / 2 + 3) * perPx;
+  const min = (touch ? SMALL_DEVICE_TOUCH_PX : SMALL_DEVICE_PX) * perPx;
+  const w = Math.max(glyph.widthIn + pad * 2, min);
+  const h = Math.max(glyph.heightIn + pad * 2, min);
+  const cx = glyph.xIn + glyph.widthIn / 2;
+  const cy = glyph.yIn + glyph.heightIn / 2;
+  return { xIn: cx - w / 2, yIn: cy - h / 2, widthIn: w, heightIn: h };
+}
+
+/** Four L-shaped blue ticks on the frame's corners, 2 px, pointing at the glyph. */
+function cornerTicksSvg(box: Box, px: number, zoom: number): string {
+  const arm = handleSize(5, zoom);
+  const x0 = box.xIn * px;
+  const y0 = box.yIn * px;
+  const x1 = (box.xIn + box.widthIn) * px;
+  const y1 = (box.yIn + box.heightIn) * px;
+  const d = [
+    `M${x0} ${y0 + arm}V${y0}H${x0 + arm}`,
+    `M${x1 - arm} ${y0}H${x1}V${y0 + arm}`,
+    `M${x1} ${y1 - arm}V${y1}H${x1 - arm}`,
+    `M${x0 + arm} ${y1}H${x0}V${y1 - arm}`,
+  ].join("");
+  return `<path class="select-ticks" data-select-ticks d="${d}" stroke-width="${handleSize(2, zoom)}" />`;
+}
+
+/**
+ * The box a Device paints, in inches. The Device layer floors a mark at 11
+ * screen px so it never vanishes at Fit sheet, and the frame has to hug what
+ * he sees, not the placement's true size.
+ */
+export function paintedDeviceBox(placement: { xIn: number; yIn: number; widthIn: number; heightIn: number }, zoom: number): Box {
+  const floorIn = 11 / Math.max(zoom, 0.04) / PX_PER_IN;
+  const w = Math.max(placement.widthIn, floorIn);
+  const h = Math.max(placement.heightIn, floorIn);
+  return deviceBox({ xIn: placement.xIn, yIn: placement.yIn, widthIn: w, heightIn: h });
+}
+
+function renderSelectionBoxHtml(input: {
+  document: PlotDocument;
+  sheet: Sheet;
+  pxPerIn: number;
+  zoom?: number;
+  items: readonly PickItem[];
+}): string {
+  const zoom = input.zoom ?? 1;
+  const boxes: Box[] = [];
+  for (const item of input.items) {
+    if (item.kind === "shape") {
+      const shape = input.sheet.shapes.find((entry) => entry.id === item.id);
+      if (shape && !isLayerHidden(input.sheet.layerStates, shape.layerId)) {
+        boxes.push(shapeBox(shape));
+      }
+    } else if (item.kind === "device") {
+      const device = input.document.devices.find((entry) => entry.id === item.id);
+      if (device?.placement.kind === "placed" && device.placement.sheetId === input.sheet.id) {
+        boxes.push(paintedDeviceBox(device.placement, zoom));
+      }
+    }
+  }
+  if (boxes.length === 0) {
+    return "";
+  }
+  const x0 = Math.min(...boxes.map((box) => box.xIn));
+  const y0 = Math.min(...boxes.map((box) => box.yIn));
+  const x1 = Math.max(...boxes.map((box) => box.xIn + box.widthIn));
+  const y1 = Math.max(...boxes.map((box) => box.yIn + box.heightIn));
+  const view = viewportBoxInches(input.sheet);
+  const box = { xIn: x0, yIn: y0, widthIn: x1 - x0, heightIn: y1 - y0 };
+  const frame = selectFrameSvg(box, input.pxPerIn, zoom);
+  // Rayon and draw.io: the box around a multi-selection has the same corner
+  // handles and turn zones as one Shape, and they act on the whole pick
+  // (feel audit 9). A locked Shape in the pick leaves the box bare.
+  const locked = input.items.some((item) => {
+    if (item.kind !== "shape") return false;
+    const shape = input.sheet.shapes.find((entry) => entry.id === item.id);
+    return !shape || isLayerLocked(input.sheet.layerStates, shape.layerId);
+  });
+  const size = handleSize(HANDLE_PX, zoom);
+  const ring = handleSize(RING_PX, zoom);
+  const marks = locked
+    ? ""
+    : boxHandles({ box, zoom, alwaysAll: true })
+        .map((handle) => {
+          const cx = handle.xIn * input.pxPerIn;
+          const cy = handle.yIn * input.pxPerIn;
+          return handle.shape === "rotate"
+            ? `<circle class="handle-grab handle-rotate-zone" data-handle="mtr" data-handle-group cx="${cx}" cy="${cy}" r="${handleSize(ROTATE_ZONE_R_PX, zoom)}" />`
+            : `<rect class="handle handle-square" data-handle="${handle.id}" data-handle-group x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${ring}" />`;
+        })
+        .join("");
+  return `<svg class="resize-layer" data-resize-layer data-selection-box viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${frame}${marks}</svg>`;
+}
+
+/**
+ * Rayon's live pre-highlight: while a window or crossing is being dragged,
+ * everything it would pick turns blue before he lets go.
+ */
+export function markPrehighlight(root: ParentNode, items: readonly PickItem[] | null): void {
+  root.querySelectorAll(".is-prehover").forEach((node) => node.classList.remove("is-prehover"));
+  for (const item of items ?? []) {
+    const selector =
+      item.kind === "shape"
+        ? `[data-shape-layer] [data-shape-id="${CSS.escape(item.id)}"], [data-text-shape="${CSS.escape(item.id)}"]`
+        : item.kind === "device"
+          ? `.device-mark[data-device-id="${CSS.escape(item.id)}"]`
+          : "";
+    if (selector) {
+      root.querySelectorAll(selector).forEach((node) => node.classList.add("is-prehover"));
+    }
+  }
 }
 
 export function renderDeskToolsHtml(input: {
@@ -133,14 +278,6 @@ export function renderResizeDialogHtml(input: {
     </div>`;
 }
 
-export function renderContextMenuHtml(input: { x: number; y: number; hasBlock: boolean }): string {
-  return `
-    <div class="context-menu" data-context-menu style="left:${input.x}px;top:${input.y}px">
-      ${input.hasBlock ? `<button type="button" data-context-action="block">Resize this Block on this Sheet</button>` : ""}
-      <button type="button" data-context-action="ratio">Resize everything on this Sheet by ratio</button>
-    </div>`;
-}
-
 export function selectionLabel(document: PlotDocument): string | null {
   const items = selectionItems(document.selection);
   if (items.length === 0) {
@@ -164,6 +301,7 @@ export function paintPickOverlay(
     | { kind: "rect"; x0: number; y0: number; x1: number; y1: number }
     | { kind: "lasso"; points: { xIn: number; yIn: number }[] }
     | null,
+  zoom = 1,
 ): void {
   const view = viewportBoxInches(sheet);
   overlay.setAttribute("viewBox", `0 0 ${view.w * PX_PER_IN} ${view.h * PX_PER_IN}`);
@@ -172,16 +310,24 @@ export function paintPickOverlay(
     return;
   }
   if (draft.kind === "rect") {
+    // Rayon: left to right is a window with a solid 1 px border, right to left
+    // is a crossing with a dotted one. Same pale blue fill for both. The line
+    // and its dots are screen pixels, whatever the zoom.
     const x = Math.min(draft.x0, draft.x1) * PX_PER_IN;
     const y = Math.min(draft.y0, draft.y1) * PX_PER_IN;
     const w = Math.abs(draft.x1 - draft.x0) * PX_PER_IN;
     const h = Math.abs(draft.y1 - draft.y0) * PX_PER_IN;
     const crossing = draft.x1 < draft.x0;
+    const one = handleSize(1, zoom);
     const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
     rect.setAttribute("x", String(x));
     rect.setAttribute("y", String(y));
-    rect.setAttribute("width", String(Math.max(w, 1)));
-    rect.setAttribute("height", String(Math.max(h, 1)));
+    rect.setAttribute("width", String(Math.max(w, one)));
+    rect.setAttribute("height", String(Math.max(h, one)));
+    rect.setAttribute("stroke-width", String(one));
+    if (crossing) {
+      rect.setAttribute("stroke-dasharray", `${one * 2} ${one * 2}`);
+    }
     rect.setAttribute("class", crossing ? "pick-rect is-crossing" : "pick-rect is-window");
     overlay.append(rect);
     return;

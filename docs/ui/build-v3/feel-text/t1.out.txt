@@ -1,0 +1,18 @@
+after 2 clicks: {"dialog":false,"editor":{"value":"","focused":true},"st":{"focus":"sheet","tool":"text","mode":"Sheet","selDev":[],"selShape":[],"handles":0,"active":"TEXTAREA.shape-text-edit","undo":"Nothing to undo yet","redo":"Nothing to redo"}}
+Tab x3 stays out of the page: {"active":"BUTTON.device-mark ","editor":null}
+placed after Tab: {"nid":"f053847d-d7ef-4f1e-9c59-51e7502aae2c","text":"MDF ROOM\nLEVEL 1","undo":"Undo Add Text box"}
+dblclick unselected: {"editor":{"value":"MDF ROOM\nLEVEL 1","focused":true}}
+Esc keeps: {"text":"MDF ROOM\nLEVEL 1 A","undo":"Undo Edit text","tool":"select"}
+Enter on selected: {"editor":{"value":"MDF ROOM\nLEVEL 1 A","focused":true}}
+click outside commits: {"text":"MDF ROOM\nLEVEL 1 AB","undo":"Undo Edit text"}
+menu rows: ["Edit text\nEnter","Copy\nCtrl C","Cut\nCtrl X"]
+menu Edit text: {"editor":{"value":"MDF ROOM\nLEVEL 1 AB","focused":true}}
+panel field: MDF ROOM
+LEVEL 1 AB
+panel edit: {"text":"MDF ROOM 101","undo":"Undo Edit text"}
+undo 0: {"text":"MDF ROOM\nLEVEL 1 AB","next":"Undo Edit text"}
+undo 1: {"text":"MDF ROOM\nLEVEL 1 A","next":"Undo Edit text"}
+undo 2: {"text":"MDF ROOM\nLEVEL 1","next":"Undo Add Text box"}
+undo 3: {"next":"Nothing to undo yet"}
+empty new box: {"added":0,"tool":"text"}
+errors: ["console: Failed to load resource: the server responded with a status of 404 (Not Found)"]

@@ -1,0 +1,180 @@
+import type { DeskTool } from "../sheet/draw-ui.ts";
+import { armTool, cameraApi, setSnap, statusFacts } from "./contracts.ts";
+import { openLeftPanel, setChromeState, type LeftPane } from "./chrome-state.ts";
+import type { IconName } from "./icons.ts";
+import { MARKER_KEY, TOOL_FACTS } from "./tool-labels.ts";
+import { keyText } from "./keymap.ts";
+
+/**
+ * Every action the command line can run. Tools arm through the `armTool` slot;
+ * verbs click the one bound element `main.ts` or `desk.ts` already listens to,
+ * so the command line never grows a second copy of any behavior.
+ */
+export type Command = {
+  id: string;
+  label: string;
+  icon: IconName;
+  key?: string | null;
+  /** AutoCAD's typed name, an exact match like the key: RO, CO, PL, DIM. */
+  alias?: string | null;
+  /** Extra words that should find it: "rec" finds Rectangle anyway; "pdf" finds Issue. */
+  words?: string;
+  run: () => void;
+  enabled?: () => boolean;
+};
+
+function clickable(selector: string): HTMLElement | null {
+  if (typeof document === "undefined") {
+    return null;
+  }
+  const node = document.querySelector<HTMLElement>(selector);
+  return node && !(node as HTMLButtonElement).disabled ? node : null;
+}
+
+function forward(id: string, label: string, icon: IconName, selector: string, extra: Partial<Command> = {}): Command {
+  return {
+    id,
+    label,
+    icon,
+    run: () => clickable(selector)?.click(),
+    enabled: () => clickable(selector) !== null,
+    ...extra,
+  };
+}
+
+function panel(pane: LeftPane, label: string, icon: IconName, key?: string): Command {
+  return { id: `panel:${pane}`, label: `${label} panel`, icon, key, words: "show open panel", run: () => openLeftPanel(pane) };
+}
+
+function toolCommands(): Command[] {
+  return (Object.keys(TOOL_FACTS) as DeskTool[]).map((tool) => ({
+    id: `tool:${tool}`,
+    label: TOOL_FACTS[tool].label,
+    icon: TOOL_FACTS[tool].icon,
+    key: TOOL_FACTS[tool].key ?? TOOL_FACTS[tool].alias ?? null,
+    alias: TOOL_FACTS[tool].alias ?? null,
+    words: tool === "cloud" ? "revision markup" : tool === "text" ? "note label" : tool === "rectangle" ? "box rec" : tool === "opening" ? "op door window" : tool === "zone" ? "z room area" : tool === "divider" ? "dv split room open office zone" : tool === "wall" ? "w partition" : "",
+    run: () => armTool.peek()?.(tool),
+    enabled: () => armTool.peek() !== null,
+  }));
+}
+
+const extra: Command[] = [];
+
+/** `main.ts` adds the few verbs only it can run (title block, select all). */
+export function registerCommand(command: Command): void {
+  const at = extra.findIndex((item) => item.id === command.id);
+  if (at >= 0) {
+    extra.splice(at, 1, command);
+  } else {
+    extra.push(command);
+  }
+}
+
+export function allCommands(): Command[] {
+  const zoom = (label: string, run: () => void, key?: string): Command => ({
+    id: `zoom:${label}`,
+    label,
+    icon: "search",
+    key,
+    words: "zoom view",
+    run,
+    enabled: () => cameraApi.peek() !== null,
+  });
+  return [
+    ...toolCommands(),
+    forward("place-floor-plan", "Place floor plan", "image", "[data-underlay-proxy]", { words: "underlay pdf image import" }),
+    forward("calibrate", "Calibrate Drawing Scale", "ruler", "[data-calibrate-start]", { words: "scale measure" }),
+    forward("notes-frame", "Notes frame", "notes", "[data-add-notes]", { key: "N" }),
+    forward("marker", "Marker", "marker", "[data-place-marker]", { key: MARKER_KEY, words: "mk balloon bubble" }),
+    forward("group", "Group", "group", "[data-group-pick]", { key: keyText("group") }),
+    forward("ungroup", "Ungroup", "ungroup", "[data-ungroup-pick]", { key: keyText("ungroup") }),
+    forward("delete", "Delete selection", "trash", "[data-delete-selected]", { key: keyText("delete"), words: "remove erase" }),
+    forward("issue", "Issue", "print", "#print-set", { key: keyText("issue"), words: "print pdf set export" }),
+    forward("save", "Save now", "save", "#save-plot", { key: keyText("save") }),
+    forward("new-project", "New Project", "file", "[data-empty-create]", { words: "create job" }),
+    forward("open-plt", "Open another PLT", "folder", "[data-open-another]", { words: "open job file" }),
+    forward("add-sheet", "Add a Sheet", "plus", "[data-add-sheet]", { words: "new page" }),
+    forward("duplicate-sheet", "Duplicate this Sheet", "sheet", "[data-duplicate-sheet]", { words: "copy floor" }),
+    forward("camera-schedule", "Camera Schedule", "table", `[data-open-schedule="camera"]`, { words: "excel xlsx" }),
+    forward("door-schedule", "Door Schedule", "table", `[data-open-schedule="door"]`, { words: "excel xlsx" }),
+    forward("patching-schedule", "Patching Schedule", "table", `[data-open-schedule="patching"]`, { words: "excel xlsx" }),
+    {
+      id: "shortcuts",
+      label: "Keyboard shortcuts",
+      icon: "keyboard",
+      key: keyText("shortcuts"),
+      alias: "?",
+      words: "help keys hotkeys shortcut sheet f1",
+      run: () => document.querySelector<HTMLElement>("[data-open-shortcuts]")?.click(),
+    },
+    panel("sheets", "Sheets", "sheet"),
+    panel("layers", "Layers", "layers", keyText("panel-layers")),
+    panel("stencil", "Stencil", "block", keyText("panel-stencil")),
+    panel("schedules", "Schedules", "table", keyText("panel-schedules")),
+    panel("typicals", "Typicals", "typical"),
+    panel("notes", "Notes", "notes", keyText("panel-notes")),
+    panel("markups", "Markups", "list"),
+    panel("history", "History", "history"),
+    zoom("Fit sheet", () => cameraApi.peek()?.apply("fit-sheet"), keyText("fit-sheet")),
+    zoom("Fit width", () => cameraApi.peek()?.apply("fit-width")),
+    zoom("Zoom to 100%", () => cameraApi.peek()?.apply("actual"), keyText("zoom-actual")),
+    zoom("Zoom in", () => cameraApi.peek()?.step(1), keyText("zoom-in")),
+    zoom("Zoom out", () => cameraApi.peek()?.step(-1), keyText("zoom-out")),
+    {
+      id: "snap",
+      label: "Snap on or off",
+      icon: "magnet",
+      words: "snapping toggle",
+      run: () => {
+        const next = !statusFacts.get().snapOn;
+        const slot = setSnap.peek();
+        if (slot) slot(next);
+        else statusFacts.set({ ...statusFacts.get(), snapOn: next });
+      },
+    },
+    ...extra,
+  ];
+}
+
+/**
+ * Rayon's ranking, close enough: the exact shortcut first ("l" is Line), then
+ * names that start with what he typed, then words inside names, then anything
+ * that contains it. Disabled actions sink to the bottom but stay findable.
+ */
+export function searchCommands(query: string, limit = 5): Command[] {
+  const q = query.trim().toLowerCase();
+  if (!q) {
+    return [];
+  }
+  const scored = allCommands()
+    .map((command) => {
+      const label = command.label.toLowerCase();
+      const key = (command.key ?? "").toLowerCase();
+      const words = `${label} ${command.words ?? ""}`.split(/\s+/);
+      let score = 0;
+      if (key === q || (command.alias ?? "").toLowerCase() === q) score = 100;
+      else if (label.startsWith(q)) score = 80 - label.length / 100;
+      else if (words.some((word) => word.startsWith(q))) score = 60 - label.length / 100;
+      else if (label.includes(q)) score = 40;
+      if (score > 0 && command.enabled && !command.enabled()) score -= 30;
+      return { command, score };
+    })
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score);
+  return scored.slice(0, limit).map((item) => item.command);
+}
+
+export function commandById(id: string): Command | undefined {
+  return allCommands().find((command) => command.id === id);
+}
+
+/** Runs a command and remembers it for Space. Returns false when it cannot run now. */
+export function runCommand(command: Command): boolean {
+  if (command.enabled && !command.enabled()) {
+    return false;
+  }
+  setChromeState({ commandLine: { open: false, query: "", active: 0 }, lastCommand: command.id.startsWith("panel:") ? null : command.id });
+  command.run();
+  return true;
+}
