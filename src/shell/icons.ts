@@ -15,7 +15,7 @@ export type IconName =
   | "image" | "block" | "notes" | "marker" | "view" | "eraser" | "trim" | "group" | "ungroup"
   | "layers" | "table" | "magnet" | "eye" | "eyeoff" | "lock" | "unlock" | "print"
   | "search" | "chev" | "chevs" | "plus" | "minus" | "more" | "ruler" | "file" | "sheet"
-  | "save" | "warn" | "trash" | "folder" | "menu" | "x" | "check" | "enter" | "caret" | "keyboard" | "info"
+  | "save" | "warn" | "trash" | "folder" | "menu" | "x" | "check" | "enter" | "caret" | "keyboard" | "info" | "grip"
   | EditIconName
   | "opening" | "zone" | "divider" | "flip" | "renumber" | "history" | "list" | "typical";
 
@@ -92,6 +92,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   save: `<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/>`,
   warn: `<path d="M12 3 2 20h20z"/><path d="M12 9v5"/><path d="M12 17h.01"/>`,
   trash: `<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 15h10l1-15"/>`,
+  // Lucide grip-vertical: the handle a row or a terminal is dragged by.
+  grip: `<circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/>`,
   menu: `<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>`,
   x: `<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`,
   check: `<path d="M20 6 9 17l-5-5"/>`,

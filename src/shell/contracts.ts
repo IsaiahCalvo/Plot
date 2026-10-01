@@ -1,4 +1,5 @@
 import type { HistoryEntry } from "../document/history.ts";
+import type { PlotDocument } from "../document/model.ts";
 import type { PlotSelection } from "../document/notes.ts";
 import type { PickItem } from "../document/select.ts";
 import type { HeadStyle } from "../document/shapes.ts";
@@ -169,6 +170,12 @@ export type HistoryFacts = {
 };
 
 export const historyFacts: Slot<HistoryFacts> = createSlot<HistoryFacts>("historyFacts");
+
+/** Undo or redo one step of the one history, for surfaces that own their keys (the terminal editor). */
+export const historyStep: Slot<(direction: "undo" | "redo") => void> = createSlot("historyStep");
+
+/** The open job as it is now, for a modal that outlives the app's repaints. */
+export const currentDocument: Slot<() => PlotDocument | null> = createSlot("currentDocument");
 
 // --- overlay scrollbars ------------------------------------------------------
 // §7.2 — W2 owns the bars. Anything that moves the desk calls this so they flash.

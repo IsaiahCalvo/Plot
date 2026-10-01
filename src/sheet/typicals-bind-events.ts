@@ -16,6 +16,8 @@ import {
 } from "./typicals-bind.ts";
 import { typicalsPaneState } from "./typicals-pane.ts";
 import { readTypicalPicture } from "./typical-picture.ts";
+import { openTerminalEditor } from "./terminal-editor.ts";
+import { bindTerminalEditorEvents } from "./terminal-editor-bind.ts";
 
 /** Clicks, changes and keys in the Typicals panel. */
 
@@ -107,6 +109,11 @@ function onClick(event: MouseEvent): void {
 
 function onEditorClick(hit: (selector: string) => HTMLElement | null, typicalId: string): void {
   const typical = openTypical()!;
+  const terminals = hit("[data-ty-terminals]");
+  if (terminals) {
+    openTerminalEditor(typicalId, terminals.dataset.tyTerminals ?? "");
+    return;
+  }
   const kind = hit("[data-ty-drawing-kind]");
   if (kind) {
     const want = kind.dataset.tyDrawingKind;
@@ -198,6 +205,7 @@ function onKey(event: KeyboardEvent): void {
 }
 
 export function bindTypicalsEvents(): void {
+  bindTerminalEditorEvents();
   document.addEventListener("click", onClick);
   document.addEventListener("change", onChange);
   document.addEventListener("keydown", onKey, true);

@@ -59,6 +59,8 @@ export const KEYMAP = {
   "rename-sheet": { label: "Rename", keys: ["F2"] },
   "sheet-earlier": { label: "Move earlier", keys: ["Alt+ArrowUp"], also: ["Alt+ArrowLeft"] },
   "sheet-later": { label: "Move later", keys: ["Alt+ArrowDown"], also: ["Alt+ArrowRight"] },
+  "row-add": { label: "Add a row below", keys: ["$mod+Enter"] },
+  "row-delete": { label: "Delete the row", keys: ["$mod+Delete"], also: ["$mod+Backspace"] },
   "open-menu": { label: "Open the menu", keys: ["ContextMenu"], also: ["Shift+F10"] },
   stop: { label: "Stop, or step back out of a mode", keys: ["Escape"] },
   finish: { label: "Finish", keys: ["Space"], also: ["Enter"] },

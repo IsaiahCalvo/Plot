@@ -31,6 +31,8 @@ import {
   deskFocus,
   historyFacts,
   repaintApp,
+  currentDocument,
+  historyStep,
   saveState,
   selection,
   selectItems as selectItemsSlot,
@@ -4526,6 +4528,8 @@ function provideSlots(): void {
   repaintApp.provide(() => {
     render();
   });
+  currentDocument.provide(() => state.document);
+  historyStep.provide((direction) => void (direction === "undo" ? undoStep() : redoStep()));
   registerCommand({
     id: "select-all",
     label: "Select all on this Sheet",

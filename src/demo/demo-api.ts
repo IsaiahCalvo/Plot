@@ -9,8 +9,9 @@ import { renderIssuePdf, type PrintScope } from "../document/print.ts";
 import { inspectIssuePdf } from "../document/pdf-write.ts";
 import seed from "./demo-job.json";
 import { showIssuedPdf } from "./demo-preview.ts";
-import { emptyTypicalsLibrary, parseTypicalsLibrary, saveTypicalToLibrary, type TypicalsLibrary } from "../document/typicals-library.ts";
+import { emptyTypicalsLibrary, parseTypicalsLibrary, savePartToLibrary, saveTypicalToLibrary, type TypicalsLibrary } from "../document/typicals-library.ts";
 import { parseTypical } from "../document/typicals-parse.ts";
+import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { parseCableTypes } from "../document/cable-types.ts";
 
 const LIBRARY_KEY = "plot.demo.typicals-library.v1";
@@ -161,9 +162,11 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   if (method === "GET" && url === "/api/jobs-root") return json(200, { jobsRoot: "Demo (saved in this browser)" });
   if (method === "GET" && url === "/api/jobs") return json(200, { jobFolders: folders(store) });
   if (method === "GET" && url === "/api/typicals-library") return json(200, { library: readLibrary() });
-  if (method === "POST" && url === "/api/typicals-library/save") {
+  if (method === "POST" && (url === "/api/typicals-library/save" || url === "/api/typicals-library/save-part")) {
     const b = await body(init);
-    const library = saveTypicalToLibrary(readLibrary(), parseTypical(b.typical), parseCableTypes(b.cableTypes ?? []));
+    const part = url.endsWith("save-part") ? parseWiring({ context: {}, parts: [b.part] })?.parts[0] : undefined;
+    if (url.endsWith("save-part") && (!part || typeof b.name !== "string" || !b.name.trim())) return json(400, { error: "A part and a name are required" });
+    const library = part ? savePartToLibrary(readLibrary(), String(b.name), part) : saveTypicalToLibrary(readLibrary(), parseTypical(b.typical), parseCableTypes(b.cableTypes ?? []));
     try {
       localStorage.setItem(LIBRARY_KEY, JSON.stringify(library));
     } catch {

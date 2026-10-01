@@ -51,9 +51,9 @@ export function wiringWarnings(spec: TypicalSpec, onlyPart?: string): WiringWarn
     out.push({ kind: "twice", text: `${refWords(spec, { part, terminal })} has ${wires.length} wires: ${wires.join(" and ")}.`, part, terminal });
   }
   if (!onlyPart) return out;
-  // For one part: its own doubled terminals, and any cable that lands on it (or nowhere).
-  const touches = new Set(spec.cables.filter((c) => c.conductors.some((k) => k.to.some((r) => r.part === onlyPart))).map((c) => c.id));
-  return out.filter((w) => (w.kind === "twice" ? w.part === onlyPart : touches.has(w.cable) || w.kind === "unlanded"));
+  // For one part: its own doubled terminals, and the cables that land on it (or that land nowhere yet).
+  const touches = new Set(spec.cables.filter((c) => c.conductors.some((k) => k.to.some((r) => r.part === onlyPart)) || c.conductors.every((k) => k.to.length === 0)).map((c) => c.id));
+  return out.filter((w) => (w.kind === "twice" ? w.part === onlyPart : touches.has(w.cable)));
 }
 
 /** A conductor's landing as the dropdown reads it. */

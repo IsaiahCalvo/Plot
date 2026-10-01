@@ -29,11 +29,13 @@ import {
 import {
   emptyTypicalsLibrary,
   parseTypicalsLibrary,
+  savePartToLibrary,
   saveTypicalToLibrary,
   TYPICALS_LIBRARY_FILE,
   type TypicalsLibrary,
 } from "../document/typicals-library.ts";
 import { parseTypical } from "../document/typicals-parse.ts";
+import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { parseCableTypes } from "../document/cable-types.ts";
 
 /**
@@ -133,6 +135,19 @@ export function plotLocalApi(): Plugin {
               return;
             }
             const library = saveTypicalToLibrary(readTypicalsLibrary(root), parseTypical(body.typical), parseCableTypes(body.cableTypes ?? []));
+            writeTypicalsLibrary(root, library);
+            sendJson(res, 200, { library });
+            return;
+          }
+
+          if (req.method === "POST" && url === "/api/typicals-library/save-part") {
+            const body = await readJson(req);
+            const part = isRecord(body) ? parseWiring({ context: {}, parts: [body.part] })?.parts[0] : undefined;
+            if (!isRecord(body) || typeof body.name !== "string" || !body.name.trim() || !part) {
+              sendJson(res, 400, { error: "A part and a name are required" });
+              return;
+            }
+            const library = savePartToLibrary(readTypicalsLibrary(root), body.name, part);
             writeTypicalsLibrary(root, library);
             sendJson(res, 200, { library });
             return;
