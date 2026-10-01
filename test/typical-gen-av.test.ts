@@ -170,6 +170,29 @@ describe("AV in the built-in Typicals library", () => {
   });
 });
 
+describe("AV re-audit 3 fixes", () => {
+  it("V1, V2, V3, V9: every conductor fanned onto a looped device is named (four words per device)", () => {
+    for (const spec of [V1, V3, V9, AV_TYPICALS.find((t) => t.code === "V2")!]) {
+      const t = generateTypical(spec);
+      const words = t.wiring.prims.filter((p) => p.t === "text" && p.tag === "color").map((p) => (p.t === "text" ? p.s : ""));
+      expect(words.filter((w) => w === "Red").length).toBeGreaterThanOrEqual(2);
+      expect(words.filter((w) => w === "Black").length).toBeGreaterThanOrEqual(2);
+    }
+  });
+  it("V3: the horn's screws reach its transformer through the tap selector, and the secondary its driver", () => {
+    const prims = generateTypical(V3).wiring.prims;
+    expect(prims.filter((p) => p.tag === "art:lead").length).toBe(4);
+    expect(prims.some((p) => p.tag === "art:transformer")).toBe(true);
+    expect(prims.filter((p) => p.tag === "art:selector").length).toBeGreaterThanOrEqual(2);
+  });
+  it("V10: the UTI1 interface, its switches and GND STRT are stated", () => {
+    const n = V10.notes!.paragraphs.join(" ");
+    expect(n).toMatch(/loop start trunk port/);
+    expect(n).toMatch(/GS\/LS to LS, TRUNK\/STATION to TRUNK/);
+    expect(n).toMatch(/GND STRT .* leave it unconnected/);
+  });
+});
+
 describe("AV review set", () => {
   it("every region names an AV typical and a reference drawing", () => {
     const codes = AV_TYPICALS.map((t) => t.code);

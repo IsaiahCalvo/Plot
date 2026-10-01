@@ -9,10 +9,10 @@
 <text x="3.4138" y="3.0657" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold" font-style="italic" transform="rotate(-90 3.4138 3.0657)">Wall</text>
 <rect x="2.5849" y="0.8156" width="0.7654" height="0.0625" stroke-width="0.0035" fill="#f2f2f2"/>
 <text x="2.6309" y="0.9547" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold" font-style="italic">Finished Ceiling</text>
-<rect x="2.9673" y="1.6194" width="0.3205" height="0.58" stroke-width="0.0069" fill="#fff"/>
-<line x1="2.9793" y1="1.6194" x2="2.9793" y2="2.1994" stroke-width="0.0035"/>
-<path d="M3.1803 1.9094C3.1803 1.8835 3.1593 1.8625 3.1335 1.8625C3.1077 1.8625 3.0866 1.8835 3.0866 1.9094C3.0866 1.9353 3.1077 1.9563 3.1335 1.9563C3.1593 1.9563 3.1803 1.9353 3.1803 1.9094" stroke-width="0.0069" fill="#ffffff"/>
-<text x="3.1335" y="1.9306" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">1</text>
+<polygon points="3.2878,1.6194 2.9673,1.6194 3.0894,2.1994 3.2878,2.1994" stroke-width="0.0069" fill="#fff"/>
+<line x1="2.9793" y1="1.6194" x2="3.1014" y2="2.1994" stroke-width="0.0035"/>
+<path d="M3.2109 1.9094C3.2109 1.8835 3.1899 1.8625 3.164 1.8625C3.1382 1.8625 3.1171 1.8835 3.1171 1.9094C3.1171 1.9353 3.1382 1.9563 3.164 1.9563C3.1899 1.9563 3.2109 1.9353 3.2109 1.9094" stroke-width="0.0069" fill="#ffffff"/>
+<text x="3.164" y="1.9306" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">1</text>
 <path d="M3.4182 1.6906L3.4182 0.9829C3.4118 0.9707 3.3995 0.9683 3.3909 0.9773C3.3895 0.9789 3.3881 0.9808 3.387 0.9829C3.3806 0.995 3.3682 0.9975 3.3596 0.9885C3.3582 0.9868 3.3568 0.985 3.3557 0.9829L3.3557 1.6906Z" stroke-width="0.01" fill="#fff"/>
 <path d="M2.7099 0.723C2.7774 0.7874 2.8746 0.788 2.9521 0.7621C3.0288 0.7364 3.086 0.6847 3.1748 0.6644C3.2318 0.6514 3.302 0.6514 3.3349 0.684C3.3973 0.7457 3.3263 0.9243 3.387 0.9829" stroke-width="0.0069" fill="none"/>
 <line x1="3.387" y1="0.9829" x2="3.378" y2="1.6906" stroke-width="0.01"/>
@@ -92,4 +92,6 @@
 <text x="3.7607" y="5.6452" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" transform="rotate(-90 3.7607 5.6452)">SPK-xx-yy</text>
 <text x="3.5264" y="7.8375" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 3.5264 7.8375)">Red</text>
 <text x="3.6201" y="7.8375" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 3.6201 7.8375)">Black</text>
+<text x="3.5736" y="7.4598" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 3.5736 7.4598)">Red</text>
+<text x="3.6673" y="7.4598" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 3.6673 7.4598)">Black</text>
 </g></svg>

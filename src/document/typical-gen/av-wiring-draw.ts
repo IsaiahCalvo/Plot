@@ -86,6 +86,7 @@ export function drawFan(pen: Pen, f: Fan, landed: Set<string>, key: (i: number) 
       seg(net, f.x, f.cab, sx, f.fanEnd);
       seg(net, sx, f.fanEnd, sx, f.devTop - pt(3));
       seg(net, sx, f.devTop - pt(3), px + pt(0.6), f.devTop);
+      pen.prims.push({ t: "text", x: sx + SE.colorDx, y: f.fanEnd + (f.devTop - f.fanEnd) * 0.25, s: k.color, size: TEXT.body, rot: -90, anchor: "middle", halo: true, tag: "color" });
       return;
     }
     landed.add(id);

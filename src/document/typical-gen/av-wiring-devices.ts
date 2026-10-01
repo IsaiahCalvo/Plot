@@ -38,6 +38,11 @@ export function namesDepth(slot: AvSlot): number {
 
 /** Analog speakers and horns carry a line transformer (they have a tap); IP speakers have their own amplifier. */
 const hasCoil = (p: PartSpec) => p.kind === "speaker" && p.tapTerminal !== undefined;
+/** A 25/70 V horn (SPT15A): its line goes through the tap selector and transformer to the driver. */
+const isLineHorn = (p: PartSpec) => p.kind === "horn" && !!p.tapText;
+/** The selector knob's centre under the top of the coil. */
+const KNOB_DY = pt(4);
+const KNOB_R = pt(3);
 const isSpeaker = (p: PartSpec) => p.kind === "speaker" || p.kind === "horn";
 
 /** Printed strip names under the terminal names (UTI1 "AUX CONTACT", "TONES"): each strip's name centred under its screws. */
@@ -63,7 +68,7 @@ const hasStrips = (slot: AvSlot) => named(slot).some((t) => !!t.strip);
 
 export function avBoxHeight(slot: AvSlot): number {
   const p = slot.part;
-  const art = hasCoil(p) ? COIL_H + pt(6) : p.kind === "attenuator" || isSpeaker(p) ? pt(26) : hasRelay(slot) ? RELAY_H + pt(4) : 0;
+  const art = hasCoil(p) || (isLineHorn(p) && !slot.jacks.size) ? COIL_H + pt(6) : p.kind === "attenuator" || isSpeaker(p) ? pt(26) : hasRelay(slot) ? RELAY_H + pt(4) : 0;
   const jacks = slot.jacks.size ? JACK_Y + JACK_S / 2 + pt(10) : 0;
   return Math.max(SE.deviceH, namesDepth(slot) + (hasStrips(slot) ? STRIP_H : 0) + (art ? ART_GAP + art : pt(1)), jacks);
 }
@@ -150,28 +155,57 @@ function art(slot: AvSlot, top: number): Prim[] {
   }
   const [nc, com, no] = [slot.pins.get("NC"), slot.pins.get("AUXCOM"), slot.pins.get("NO")];
   if (nc !== undefined && com !== undefined && no !== undefined) return relayArt(nc, com, no, top + SE.pitch / 2, y);
-  if (part.kind === "horn" && part.tapText) return hornArt(left + room / 2, y + pt(2));
+  if (isLineHorn(part) && !slot.jacks.size) return lineHornArt(slot, top, y);
   if (isSpeaker(part)) return placeSymbol("bogenSpeakerIcon", left + room / 2 + pt(5), y + pt(12), { tag: "art:speaker" });
   if (part.kind === "attenuator") return placeSymbol("bogenAttenuatorDial", left + room / 2, y + pt(12), { tag: "art:dial" });
   return [];
 }
 
 /**
- * A re-entrant horn seen from the side (driver, folded throat, bell) with its
- * rotary tap selector beside it, after Bogen's SPT15A tap sheet.
+ * Bogen SPT15A: screw 1 to the common end of the line transformer's primary,
+ * screw 2 through the rotary tap selector (Bogen's tap sheet: the selector
+ * picks the primary tap, positions 1 to 7) to the tap in use, and the
+ * secondary to the driver of the re-entrant horn (driver, folded throat, bell).
  */
-function hornArt(cx: number, y: number): Prim[] {
-  const P = (dx: number, dy: number): [number, number] => [cx + pt(dx), y + pt(dy)];
-  const line = (pts: [number, number][], tag = "art:horn"): Prim => ({ t: "poly", pts, w: WEIGHT.wire, tag });
-  return [
-    // Driver can, throat and bell, mouth to the right.
-    line([P(-14, 7), P(-8, 7), P(-8, 15), P(-14, 15)]),
+function lineHornArt(slot: AvSlot, top: number, y: number): Prim[] {
+  const x1 = slot.pins.get("1")!;
+  const x2 = slot.pins.get("2")!;
+  const cy = top + SE.pitch / 2;
+  const lx = x2 + pt(18);
+  const ox = lx + 0.03993;
+  const wire = (pts: [number, number][], tag = "art:lead"): Prim => ({ t: "poly", pts, w: WEIGHT.wire, tag });
+  const out: Prim[] = [...placeSymbol("bogenT725", ox, y, { tag: "art:transformer" })];
+  // Screw 1 to the common (bottom) end of the primary.
+  out.push(wire([[x1 - TERMINAL_R, cy], [x1 - pt(4), cy], [x1 - pt(4), y + COIL_H], [lx, y + COIL_H]]));
+  // Screw 2 to the selector knob; its wiper rests on the tap of the set position.
+  const kx = lx - pt(8);
+  const ky = y + KNOB_DY;
+  out.push(wire([[x2 + TERMINAL_R, cy], [kx, cy], [kx, ky - KNOB_R]]));
+  out.push({ t: "circle", cx: kx, cy: ky, r: KNOB_R, sw: WEIGHT.wire, tag: "art:selector" });
+  // Primary taps are the coil's left stubs, 4.5 pt apart; position n is stub n - 1 from the top.
+  const pos = Number(/Position (\d)/.exec(slot.part.tapText ?? "")?.[1] ?? 4);
+  const ty = y + (pos - 1) * 0.0625;
+  const dx = lx - kx;
+  const dy = ty - ky;
+  const len = Math.hypot(dx, dy);
+  const [ux, uy] = [dx / len, dy / len];
+  const [bx, by] = [lx - ux * pt(2.4), ty - uy * pt(2.4)];
+  out.push(wire([[kx + ux * KNOB_R, ky + uy * KNOB_R], [bx, by]], "art:selector"));
+  out.push({ t: "path", segs: [["M", lx, ty], ["L", bx - uy * pt(1), by + ux * pt(1)], ["L", bx + uy * pt(1), by - ux * pt(1)], ["Z"]], w: WEIGHT.wire, fill: "#000", tag: "art:selector" });
+  // Secondary to the driver.
+  const qx = ox + 0.13194;
+  const cx = qx + pt(20);
+  const hy = y + COIL_H / 2 - pt(11);
+  const P = (ddx: number, ddy: number): [number, number] => [cx + pt(ddx), hy + pt(ddy)];
+  out.push(wire([[qx, y], [qx + pt(3), y], [qx + pt(3), hy + pt(9)], P(-14, 9)]));
+  out.push(wire([[qx, y + COIL_H], [qx + pt(3), y + COIL_H], [qx + pt(3), hy + pt(13)], P(-14, 13)]));
+  const line = (pts: [number, number][]): Prim => ({ t: "poly", pts, w: WEIGHT.wire, tag: "art:horn" });
+  out.push(
+    line([P(-14, 7), P(-8, 7), P(-8, 15), P(-14, 15), P(-14, 7)]),
     line([P(-8, 9), P(-2, 9), P(10, 1), P(10, 21), P(-2, 13), P(-8, 13)]),
     line([P(4, 5), P(4, 17)]),
-    // Selector: knob with its pointer.
-    { t: "circle", cx: cx - pt(11), cy: y + pt(24), r: pt(3), sw: WEIGHT.wire, tag: "art:selector" },
-    line([P(-11, 24), P(-13, 22)], "art:selector"),
-  ];
+  );
+  return out;
 }
 
 /**

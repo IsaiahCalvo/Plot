@@ -63,6 +63,21 @@ export function deviceArt(p: PartSpec, face: number, cy: number): DeviceArt {
       return { prims: [rect(face - d * 0.4, y, d * 0.4, h), rect(face - d, y + h * 0.15, d * 0.6, h * 0.4)], key: [face - d * 0.2, y + h * 0.76], w: d, h };
     case "speaker": {
       const grille = Math.min(0.012, d * 0.1);
+      if (p.productId?.startsWith("Bogen WBS8")) {
+        // Bogen WB8: "surface mounts at an angle ... the sloping front provides extra downward sound
+        // dispersion", 9-1/2" H, 5-1/4" D at the top, 3-1/4" D at the bottom: a wedge from the side.
+        const db = d * (3.25 / 5.25);
+        const fx = (yy: number) => face - d + ((yy - y) / h) * (d - db);
+        return {
+          prims: [
+            { t: "poly", pts: [[face, y], [face - d, y], [face - db, y + h], [face, y + h]], closed: true, fill: "#fff", w: WEIGHT.box, tag },
+            { t: "line", x1: fx(y) + grille, y1: y, x2: fx(y + h) + grille, y2: y + h, w: WEIGHT.thin, tag },
+          ],
+          key: [(face + fx(cy) + grille) / 2, cy],
+          w: d,
+          h,
+        };
+      }
       return { prims: [rect(face - d, y, d, h), { t: "line", x1: face - d + grille, y1: y, x2: face - d + grille, y2: y + h, w: WEIGHT.thin, tag }], key: [face - d / 2 + grille / 2, cy], w: d, h };
     }
     default:

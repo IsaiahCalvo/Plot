@@ -115,7 +115,9 @@ export function ceilingView(view: AvView, ctx: AvContext, parts: PartSpec[], key
   // Words in a column each side, as N1 sets them, with leaders that reach their part without crossing another.
   const art = bounds(out);
   out.push(...stackCallouts(callouts.filter((c) => c.side > 0), art.x + art.w + pt(14), pt(12)));
-  out.push(...stackCallouts(callouts.filter((c) => c.side < 0), X(-13.4), pt(12)));
+  // Gypsum: the left framing's hanger wire stands at X(-12.8), so the left words, their leaders and every
+  // left target sit outside it (N1's leaders start clear of every line and cross nothing).
+  out.push(...stackCallouts(callouts.filter((c) => c.side < 0), tile ? X(-13.4) : X(-22), pt(12)));
   // Words left of the section push it right; words right of it widen it.
   const all = inkBounds(out);
   const dx = Math.max(0, x0 - all.x);
@@ -131,28 +133,38 @@ function cable(out: Prim[], callouts: (Callout & { dy?: number })[], ctx: AvCont
   if (!can) return;
   const run = slabBottom + 4 * S;
   const ip = !!spk?.terminals.some((t) => t.jack);
-  const dropX = ip ? X(-9) : X(-4.6);
+  // Gypsum IP: the outlet sits out on the cable left of the framing hanger (as N1 sets it away from the mount).
+  const ox = tile ? X(-9.75) : X(-16.5);
+  const dropX = ip ? ox + 0.75 * S : X(-4.6);
   const oyTop = canTop - 4.5 * S;
   const x0 = X(-23);
   out.push({ t: "poly", pts: [[x0, run], [dropX, run], [dropX, ip ? oyTop : canTop - 0.5 * S]], w: WEIGHT.box, tag: "fieldCable" });
-  for (const hx of [X(-11)]) out.push({ t: "poly", pts: [[hx, slabBottom], [hx, run + 0.6 * S], [hx - 0.8 * S, run + 0.6 * S], [hx - 0.8 * S, run - 0.2 * S]], w: WEIGHT.thin, tag: "jhook" });
+  for (const hx of [ip && !tile ? X(-17) : X(-11)]) out.push({ t: "poly", pts: [[hx, slabBottom], [hx, run + 0.6 * S], [hx - 0.8 * S, run + 0.6 * S], [hx - 0.8 * S, run - 0.2 * S]], w: WEIGHT.thin, tag: "jhook" });
   // Cable words in the left column, on a leader to the cable with a tap, as N1 names its CAT6 Cable.
-  if (ctx.cableCallout?.length) callouts.push({ lines: ctx.cableCallout, target: [X(-10), run], side: -1, end: "tap", dy: pt(9) });
+  if (ctx.cableCallout?.length) callouts.push({ lines: ctx.cableCallout, target: [tile ? X(-10) : X(-19), run], side: -1, end: "tap", dy: pt(9) });
   if (ip) {
-    // Telecom outlet in a box on the can's side, patch cord over into the can.
-    const ox = X(-9.75);
+    // Telecom outlet in a box, patch cord over into the can.
     const oy = canTop - 4.5 * S;
     out.push(rect(ox, oy, 1.5 * S, 2.25 * S, "telecomOutlet", WEIGHT.box));
-    out.push({ t: "path", segs: [["M", ox + 1.5 * S, oy + 0.6 * S], ["C", X(-6.5), oy - 1.5 * S, X(-5), canTop - 2.5 * S, X(-4.5), canTop]], w: WEIGHT.thin, tag: "patchCord" });
-    callouts.push({ lines: ["Telecom Outlet"], target: [ox, oy + 1.2 * S], side: -1, end: "arrow", dy: -pt(4) });
-    callouts.push({ lines: ["CAT6 Patch Cord"], target: [X(-5.3), canTop - 1.4 * S], side: -1, end: "tap", dy: pt(4) });
+    // Gypsum: the cord leaves the outlet's bottom (the cable takes its top), so its words reach it from below the outlet.
+    const c0: [number, number] = tile ? [ox + 1.5 * S, oy + 0.6 * S] : [ox + 0.75 * S, oy + 2.25 * S];
+    const c1: [number, number] = tile ? [X(-6.5), oy - 1.5 * S] : [ox + 0.75 * S, canTop - 0.4 * S];
+    const c2: [number, number] = tile ? [X(-5), canTop - 2.5 * S] : [X(-8), canTop - 2 * S];
+    const c3: [number, number] = [X(-4.5), canTop];
+    out.push({ t: "path", segs: [["M", ...c0], ["C", ...c1, ...c2, ...c3]], w: WEIGHT.thin, tag: "patchCord" });
+    callouts.push({ lines: ["Telecom Outlet"], target: [ox, oy + 1.2 * S], side: -1, end: "arrow", dy: tile ? -pt(4) : pt(2) });
+    // Gypsum: tapped on the cord under the outlet, before it passes the hanger.
+    const t = 0.2;
+    const bz = (k: 0 | 1) => (1 - t) ** 3 * c0[k] + 3 * (1 - t) ** 2 * t * c1[k] + 3 * (1 - t) * t * t * c2[k] + t ** 3 * c3[k];
+    callouts.push({ lines: ["CAT6 Patch Cord"], target: tile ? [X(-5.3), canTop - 1.4 * S] : [bz(0), bz(1)], side: -1, end: "tap", dy: pt(4) });
     return;
   }
   // Cable connector on the can top, the conductors on to the speaker's terminal strip inside the can.
   out.push(rect(X(-5), canTop - 0.5 * S, 0.8 * S, 0.5 * S, "cableConnector", WEIGHT.thin));
   out.push(rect(X(-5.9), canTop + 1.4 * S, 1.6 * S, 0.9 * S, "terminalStrip", WEIGHT.thin));
   out.push({ t: "poly", pts: [[X(-4.6), canTop], [X(-4.6), canTop + 1.4 * S]], w: WEIGHT.thin, tag: "conductors" });
-  callouts.push({ lines: ["Cable Connector"], target: [X(-5), canTop - 0.25 * S], side: -1, end: "arrow", dy: -pt(10) });
+  // Named in the lay-in view only, as the strip: in the gypsum view the hanger stands between any word column and the can.
+  if (tile) callouts.push({ lines: ["Cable Connector"], target: [X(-5), canTop - 0.25 * S], side: -1, end: "arrow", dy: -pt(10) });
   // The strip is named in the lay-in view only: in the gypsum view the rails and framing lie between the words and the strip, and no leader may cross them.
   if (tile) callouts.push({ lines: ["Speaker Terminal Strip"], target: [X(-5.9), canTop + 1.85 * S], side: -1, end: "arrow", dy: pt(2) });
 }

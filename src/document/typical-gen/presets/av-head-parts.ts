@@ -8,8 +8,8 @@ import type { PartSpec } from "../types.ts";
  *   strip TONES (NTR, C, TN; the tone trigger is a contact closure on TN and C),
  *   strips PAGE & MUSIC and PAGE ONLY (T, R, +, −), and a 120 VAC line cord
  *   with a grounding plug ("DO NOT use extension cords").
- *   The TRUNK/PAGE PORT modular jack takes the telephone system's trunk or
- *   page port (UTI1 manual, "Telephone System Connections", pages 7 to 9).
+ *   The TRUNK/PAGE PORT modular jack takes the telephone system's loop start trunk
+ *   port, switches LS and TRUNK (UTI1 manual p. 7; GND STRT unused, ground start only).
  * - MVP130BG: POWER, ETHERNET, COMMAND and FXS/FXO jacks (both Bogen drawings).
  * - TPU60B: TEL (T, R), 70 V, COM, GND, with the factory COM–GND shorting clip.
  * The audio path is the MVP130BG pair Bogen documents (mvp130.pdf, "Bogen

@@ -1229,7 +1229,7 @@
       "referencePng": "v1-sections-reference.png",
       "plotSvg": "v1-sections-plot.svg",
       "plotPng": "v1-sections-plot.png",
-      "changed": "Bogen S86T725PG8WBR on an RE84 back can hung from structure on support wires (keyed): TB8 tile bridge (tile), or support rails on the ceiling framing (gypsum). Key bubbles on the parts, the support wires' beside the wire on a leader; cable words, cable connector and (lay-in view) terminal strip named on leaders from a column left of the can, N1's way; framing hangers through the channel web, so no leader crosses framing, rails or hanger.",
+      "changed": "Bogen S86T725PG8WBR on an RE84 back can hung from structure on support wires (keyed): TB8 tile bridge (tile), or support rails on the ceiling framing (gypsum). Key bubbles on the parts, the support wires' beside the wire on a leader; cable words, and in the lay-in view the cable connector and terminal strip, named on leaders from a column left of the can, N1's way. Gypsum view: the word column, every leader and every left target (the cable, tapped left of the J-hook) stand left of the left framing's hanger wire, so no leader starts on or crosses framing, rails or hanger.",
       "justified": []
     },
     {
@@ -1286,7 +1286,7 @@
       "referencePng": "v3-wiring-reference.png",
       "plotSvg": "v3-wiring-plot.svg",
       "plotPng": "v3-wiring-plot.png",
-      "changed": "The SPT15A's screws 1 and 2 as Bogen prints them; Tap: Position 4 (7.5 W @ 70 V); the horn hangs below its Junction Box, the line looped in and out on its screws.",
+      "changed": "The SPT15A's screws 1 and 2 as Bogen prints them; Tap: Position 4 (7.5 W @ 70 V); the horn hangs below its Junction Box, the line looped in and out on its screws, every conductor named below the box. Inside the horn, screw 1 to the common end of the line transformer primary, screw 2 through the rotary tap selector (wiper on the position-4 tap) and the secondary to the driver (Bogen SPT15A tap sheet: selector picks the tap, screws 1 and 2).",
       "justified": []
     },
     {
@@ -1387,7 +1387,7 @@
       "referencePng": "v10-wiring-reference.png",
       "plotSvg": "v10-wiring-plot.svg",
       "plotPng": "v10-wiring-plot.png",
-      "changed": "Bogen's MVP130BG pair (mvp130.pdf pages 3, 6, 10, 12). Source rack: telephone system trunk or page port into the UTI1's TRUNK/PAGE PORT; PAGE ONLY T and R onto the source MVP130BG's FXS/FXO cord, Blue and Green (Bogen's UTI1 to MVP130BG); alert contact on TN (Red) and C (Black); AUX COM and N.O. to the siren. Far-end rack: the other MVP130BG's FXS/FXO cord, Blue and Green, onto the TPU60B's TEL T and R (Bogen's MVP130BG to TPU drawing); 70 V and COM to the zone; the shorting clip named and left in place (note 4); GND to the ground bar. Both MVP130BGs show POWER, ETHERNET, COMMAND, FXS/FXO; LAN on each rack's patch panel.",
+      "changed": "Bogen's MVP130BG pair (mvp130.pdf pages 3, 6, 10, 12). Source rack: telephone system loop start trunk port into the UTI1's TRUNK/PAGE PORT; PAGE ONLY T and R onto the source MVP130BG's FXS/FXO cord, Blue and Green (Bogen's UTI1 to MVP130BG); alert contact on TN (Red) and C (Black); AUX COM and N.O. to the siren. Interface: PBX loop start trunk port, slide switches LS and TRUNK (UTI1 manual p. 7; Bogen's UTI1 to MVP130BG and PBX to UTI1 switch set up), GND STRT left unconnected (ground start only), note 7. Far-end rack: the other MVP130BG's FXS/FXO cord, Blue and Green, onto the TPU60B's TEL T and R (Bogen's MVP130BG to TPU drawing); 70 V and COM to the zone; the shorting clip named and left in place (note 4); GND to the ground bar. Both MVP130BGs show POWER, ETHERNET, COMMAND, FXS/FXO; LAN on each rack's patch panel.",
       "justified": [
         "Bogen's drawings are colored and partly raster (speaker pictures); Plot's are line work only, in Schneider's weights. The reference is shown for what is wired and how, not for a line-by-line overlay."
       ]
@@ -1400,7 +1400,7 @@
       "referencePng": "v10-rack-reference.png",
       "plotSvg": "v10-rack-plot.svg",
       "plotPng": "v10-rack-plot.png",
-      "changed": "Two rack elevations, as Elyon's: source (patch panel, shelf with the UTI1 and MVP130BG, power strip) and far end (patch panel, shelf with the MVP130BG, TPU60B between the RPK82's two brackets, ground bar, power strip); power strip cords to the receptacles, field cables to the ceiling, rack and receptacle heights. Bubbles for small equipment sit in a column beside the rack on leaders.",
+      "changed": "Two rack elevations, as Elyon's: source (patch panel, shelf with the UTI1 and MVP130BG, power strip) and far end (patch panel, shelf with the MVP130BG, TPU60B between the RPK82's two brackets, power strip, ground bar in its own space below it on the left rail); power strip cords to the receptacles, field cables to the ceiling, rack and receptacle heights. Bubbles for small equipment sit in a column beside the rack on leaders.",
       "justified": []
     }
   ]

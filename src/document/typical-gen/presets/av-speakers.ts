@@ -114,7 +114,7 @@ export const HORN_V3: TypicalSpec = {
       { mount: "wall", caption: "Surface Wall Mounted - Interior", widthIn: 48, parts: ["HRN", "BOX"] },
       { mount: "outdoor", caption: "Surface Wall Mounted - Exterior", widthIn: 48, parts: ["HRN", "TCS"] },
     ],
-    cableCallout: ["16/2 Speaker Cable", "in 3/4\" conduit"],
+    cableCallout: ["16/2 Speaker Cable", "thru J-hooks or 3/4\" conduit"],
   },
   parts: [
     HORN,

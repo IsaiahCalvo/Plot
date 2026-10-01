@@ -2,6 +2,7 @@ import { TEXT, WEIGHT, bounds, pt, type Prim } from "./geometry.ts";
 import { placeCallouts, type Callout } from "./camera-callouts.ts";
 import { dimWordsW, floorDim, keyAt, type ViewOut, inkBounds } from "./av-view-parts.ts";
 import { BUBBLE_R } from "./door-view.ts";
+import { keyBubbleScale } from "./annotate.ts";
 import type { AvView, PartSpec } from "./types.ts";
 
 /**
@@ -101,12 +102,15 @@ export function rackView(view: AvView, parts: PartSpec[], aff: Record<string, nu
     for (let i = 0; i < 6; i++) out.push({ t: "circle", cx: rx + rail + 2.5 * S + i * 2 * S, cy: py + U * S / 2, r: 0.35 * S, sw: WEIGHT.thin, tag: "outlet" });
     keyLeft(strip, rx + rail, py + U * S / 2);
   }
-  // The ground bar on the right rail, below the shelf.
+  // The ground bar in its own space under the power strip, laid along the bottom on the left rail
+  // (Elyon draws no unit over another), keyed from the left column.
   const bar = parts.find((p) => p.art === "groundBar");
   if (bar) {
-    const bh = bar.size.h * S;
-    out.push({ t: "rect", x: rx + rw - rail - 0.75 * S, y: ky + 0.5 * S, w: 0.5 * S, h: bh, sw: WEIGHT.box, tag: `part:${bar.id}` });
-    key(bar, rx + rw - rail - 0.5 * S, ky + 0.5 * S + bh / 2, pt(12), pt(4));
+    const bl = bar.size.h * S;
+    const bt = bar.size.w * S * (2 / 3);
+    const by = py + U * S + 1 * S;
+    out.push({ t: "rect", x: rx + rail, y: by, w: bl, h: bt, sw: WEIGHT.box, tag: `part:${bar.id}` });
+    keyLeft(bar, rx + rail, by + bt / 2);
   }
   if (rec && strip) {
     const recX = rx + rw + 6 * S;
@@ -129,10 +133,11 @@ export function rackView(view: AvView, parts: PartSpec[], aff: Record<string, nu
   const dimY = yAt(rackAff);
   let next = -Infinity;
   for (const c of column.sort((a, b) => a.y - b.y)) {
-    let y = Math.max(c.y, next);
-    if (Math.abs(y - dimY) < BUBBLE_R + pt(1.5)) y = dimY + BUBBLE_R + pt(1.5);
+    const r = BUBBLE_R * keyBubbleScale(c.k);
+    let y = Math.max(c.y, next + r);
+    if (Math.abs(y - dimY) < r + pt(1.5)) y = dimY + r + pt(1.5);
     out.push(...keyAt(c.x, c.y, c.k, bx - c.x, y - c.y));
-    next = y + 2 * BUBBLE_R + pt(1.5);
+    next = y + r + pt(1.5);
   }
   for (const c of right) out.push(...keyAt(c.x, c.y, c.k, rx + rw + pt(13) - c.x, 0));
   const art = bounds(out);

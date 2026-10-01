@@ -31,7 +31,9 @@ const SIREN: PartSpec = {
   id: "SIR",
   kind: "siren",
   label: "Siren",
-  nameLines: ["Siren (Edwards 5530M-24N5)", "24 V Input Board"],
+  // The box is the whole siren; its IN4, N, +VS, GND screws are the 24 V input board's (named under them),
+  // its BLACK, BLACK, GRN/YEL leads the main unit's power leads (Edwards Wiring step 2c, Figure 4).
+  nameLines: ["Siren (Edwards 5530M-24N5)"],
   keyText: "Edwards Signaling, Adaptatone Multi-Tone Signal, 5530M-24N5",
   productId: "Edwards 5530M-24N5",
   size: { w: 8.875, h: 13, d: 8.25 },
@@ -41,8 +43,8 @@ const SIREN: PartSpec = {
   face: "both",
   dimension: true,
   terminals: [
-    { name: "IN4" }, { name: "N" }, { name: "+VS" }, { name: "GND" },
-    { name: "L1", text: "", lead: "BLACK" }, { name: "L2", text: "", lead: "BLACK" }, { name: "EG", text: "", lead: "GRN/YEL" },
+    { name: "IN4", strip: "24 V INPUT BOARD" }, { name: "N" }, { name: "+VS" }, { name: "GND" },
+    { name: "L1", text: "", lead: "BLACK", blockStart: true }, { name: "L2", text: "", lead: "BLACK" }, { name: "EG", text: "", lead: "GRN/YEL" },
   ],
   showAllTerminals: true,
   within: "SBX",

@@ -119,6 +119,12 @@ export function viewCaption(v: DoorView): Prim[] {
   return lines.map((s, i) => ({ t: "text", x: cx, y: v.floorY + pt(v.ctx.captionDrop ?? 6.53) + i * LINE, s, size: TEXT.body, anchor: "middle", tag: "caption" }) as Prim);
 }
 
+/** A key circle grows past Schneider's 6.75 pt only when its number would touch it (two digits): clear by 0.8 pt at the corners. */
+export function keyBubbleScale(n: number): number {
+  const half = textWidth(String(n), TEXT.body) / 2;
+  return Math.max(1, (Math.hypot(half, (0.36 * TEXT.body) / 72) + pt(0.8)) / BUBBLE_R);
+}
+
 /**
  * The keyed list: Schneider's circled number, words 6.77 pt right of its
  * centre, wrapped at 78 pt; rows 7.875 pt apart plus 5.625 pt per extra line.
@@ -134,7 +140,7 @@ export function keyList(spec: TypicalSpec, x: number, y: number, width = pt(78),
     const words = [p.keyText ?? p.label, p.byOthers ? "(by others)" : ""].filter(Boolean).join(" ");
     // A "\n" in the words is a break the drawing makes on purpose (Galaxy B3: "...REX Switch" / "(by others)").
     const lines = words.includes("\n") ? words.split("\n").flatMap((w) => wrap(w.trim(), TEXT.body, width)) : wrap(words, TEXT.body, width);
-    out.push(...placeSymbol("keyBubble", x, cy, { tag: "keyList" }));
+    out.push(...placeSymbol("keyBubble", x, cy, { tag: "keyList", scale: keyBubbleScale(n) }));
     out.push({ t: "text", x, y: cy + digitBaseline(TEXT.body), s: String(n), size: TEXT.body, anchor: "middle", tag: "keyDigit" });
     lines.forEach((s, i) => out.push({ t: "text", x: x + pt(6.77), y: cy + digitBaseline(TEXT.body) + i * LINE, s, size: TEXT.body }));
     cy += row + (lines.length - 1) * extra;
