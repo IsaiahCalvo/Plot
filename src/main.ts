@@ -14,7 +14,7 @@ import { selectionSheetId } from "./document/select.ts";
 import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
 import { frameOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
 import { jsonBody } from "./document/save-body.ts";
-import { blocksEdits, configureSaveGuard, guardedRename, guardedSave, opened as guardOpened, reportOpenError } from "./shell/save-guard.ts";
+import { blocksEdits, configureSaveGuard, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError } from "./shell/save-guard.ts";
 import {
   createHistory,
   historyLabel,
@@ -1499,7 +1499,8 @@ function readField(id: string): string {
 }
 
 async function persistOpen(okPrefix: string): Promise<PlotResponse | null> {
-  const run = persistChain.then(() => writeOpen(okPrefix));
+  const release = holdSaving();
+  const run = persistChain.then(() => writeOpen(okPrefix)).finally(release);
   persistChain = run.then(
     () => undefined,
     () => undefined,
@@ -1516,7 +1517,8 @@ async function persistOpen(okPrefix: string): Promise<PlotResponse | null> {
 async function persistStep(before: PlotDocument | null, okPrefix: string): Promise<void> {
   // Queued behind any save or rename in flight, so a quick redo after an undo
   // reads the file name the undo left, not the one it was moving away from.
-  const run = persistChain.then(() => writeStep(before, okPrefix));
+  const release = holdSaving();
+  const run = persistChain.then(() => writeStep(before, okPrefix)).finally(release);
   persistChain = run.then(
     () => undefined,
     () => undefined,

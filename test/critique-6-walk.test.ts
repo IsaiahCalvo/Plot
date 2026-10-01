@@ -143,8 +143,10 @@ describe("the sixth review's fixes, in the browser", () => {
     // Undo then redo with no pause: the redo waits for the undo's rename, so the file ends under the new name.
     await page.keyboard.press("Control+z");
     await page.keyboard.press("Control+Shift+z");
-    await expect.poll(() => existsSync(path.join(folder, "New Name.plt")) && !existsSync(path.join(folder, "Old Name.plt")), { timeout: 10_000 }).toBe(true);
-    await page.waitForTimeout(500);
+    // Both steps are queued the moment the keys land; Saved means the queue
+    // has drained, the redo's rename included. (The file still reads New Name
+    // before the undo has gone out, so polling the folder passed too soon.)
+    await expect.poll(() => page.evaluate(() => document.querySelector("[data-save-state]")?.textContent?.includes("Saved") ?? false), { timeout: 10_000 }).toBe(true);
     expect(existsSync(path.join(folder, "New Name.plt"))).toBe(true);
     expect(existsSync(path.join(folder, "Old Name.plt"))).toBe(false);
     await page.close();
