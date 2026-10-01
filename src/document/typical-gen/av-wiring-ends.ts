@@ -1,4 +1,4 @@
-import { TEXT, pt, type Box, type Prim } from "./geometry.ts";
+import { TEXT, WEIGHT, pt, type Box, type Prim } from "./geometry.ts";
 import { SE } from "./se011.ts";
 import { PLUG } from "./symbols.ts";
 import type { Pen, WiringOut } from "./wiring.ts";
@@ -68,10 +68,27 @@ export function drawEnds(spec: TypicalSpec, plan: AvPlan, spans: Span[], ports: 
     // A wire jumper between two screws of one device: up from one, across, down to the other.
     const y = b.devTop - pt(4);
     fanSeg(pen, `J${k}`, ax, b.devTop, ax, y);
-    fanSeg(pen, `J${k}`, ax, y, bx, y);
+    // A wire crossing the jumper gets Edwards' hop (5530M Fig. 6), so the crossing never reads as a joint.
+    const [lo, hi] = [Math.min(ax, bx), Math.max(ax, bx)];
+    const crossed = [...new Set(pen.segments.filter((g) => g.net !== `J${k}` && g.x1 === g.x2 && g.x1 > lo + HOP_R && g.x1 < hi - HOP_R && Math.min(g.y1, g.y2) < y && Math.max(g.y1, g.y2) > y).map((g) => g.x1))].sort((m, n) => m - n);
+    let x = lo;
+    for (const cx of crossed) {
+      fanSeg(pen, `J${k}`, x, y, cx - HOP_R, y);
+      pen.prims.push(hop(cx, y, `fan:J${k}`));
+      x = cx + HOP_R;
+    }
+    fanSeg(pen, `J${k}`, x, y, hi, y);
     fanSeg(pen, `J${k}`, bx, y, bx, b.devTop);
     if (j.color) pen.prims.push({ t: "text", x: (ax + bx) / 2, y: y - pt(1.5), s: j.color, size: TEXT.body, anchor: "middle", tag: "jumper" });
   });
+}
+
+const HOP_R = pt(2.4);
+
+/** A semicircular hop over a vertical wire at (cx, y), bulging up. */
+function hop(cx: number, y: number, tag: string): Prim {
+  const r = HOP_R, k = r * 0.5523;
+  return { t: "path", segs: [["M", cx - r, y], ["C", cx - r, y - k, cx - k, y - r, cx, y - r], ["C", cx + k, y - r, cx + r, y - k, cx + r, y]], w: WEIGHT.wire, tag };
 }
 
 /** Device boxes, the dashed box over each device (or round a rack of them), the legend and the label boxes on top. */

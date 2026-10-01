@@ -29,7 +29,7 @@
 <text x="2.4851" y="1.958" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">4&quot; Square Box</text>
 <polyline points="2.4569,1.9406 2.3944,1.9406 2.2221,2.0516" stroke-width="0.0035" fill="none"/>
 <path d="M2.294 2.0332L2.2221 2.0516L2.2685 1.9937L2.294 2.0332" stroke="none" fill="#000000"/>
-<text x="4.3755" y="0.4444" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" font-weight="bold">Surface Wall Mounted - Exterior</text>
+<text x="4.3755" y="0.4444" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" font-weight="bold">Concrete Surface Wall Mounted - Exterior</text>
 <rect x="4.3442" y="0.5556" width="0.0625" height="2.2563" stroke-width="0.0035" fill="none"/>
 <line x1="4.4067" y1="0.621" x2="4.3494" y2="0.6783" stroke-width="0.0092"/>
 <line x1="4.4067" y1="0.7043" x2="4.3494" y2="0.7616" stroke-width="0.0092"/>

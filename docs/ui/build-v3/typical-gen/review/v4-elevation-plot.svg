@@ -3,7 +3,7 @@
 <rect x="-0.1" y="-0.1" width="7.37" height="3.1428" fill="#fff"/>
 <g stroke="#000" stroke-linecap="round" stroke-linejoin="round" fill="#000">
 <text x="3.585" y="0.1747" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.1383" text-anchor="middle" stroke="none" font-weight="bold">Paging Type V4 Detail</text>
-<text x="3.2074" y="0.4444" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" font-weight="bold">Surface Wall Mounted - Interior</text>
+<text x="3.2074" y="0.4444" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" font-weight="bold">Concrete Surface Wall Mounted - Interior</text>
 <rect x="3.1762" y="0.5556" width="0.0625" height="2.2563" stroke-width="0.0035" fill="none"/>
 <line x1="3.2387" y1="0.621" x2="3.1814" y2="0.6783" stroke-width="0.0092"/>
 <line x1="3.2387" y1="0.7043" x2="3.1814" y2="0.7616" stroke-width="0.0092"/>
@@ -106,7 +106,9 @@
 <circle cx="5.0364" cy="7.4593" r="0.0235" stroke-width="0.0033" fill="#000"/>
 <line x1="5.0364" y1="7.4593" x2="5.0364" y2="8.612" stroke-width="0.0035"/>
 <line x1="4.2864" y1="8.612" x2="4.2864" y2="8.5565" stroke-width="0.0035"/>
-<line x1="4.2864" y1="8.5565" x2="4.4739" y2="8.5565" stroke-width="0.0035"/>
+<line x1="4.2864" y1="8.5565" x2="4.3468" y2="8.5565" stroke-width="0.0035"/>
+<path d="M4.3468 8.5565C4.3468 8.5381 4.3617 8.5231 4.3801 8.5231C4.3985 8.5231 4.4135 8.5381 4.4135 8.5565" stroke-width="0.0035" fill="none"/>
+<line x1="4.4135" y1="8.5565" x2="4.4739" y2="8.5565" stroke-width="0.0035"/>
 <line x1="4.4739" y1="8.5565" x2="4.4739" y2="8.612" stroke-width="0.0035"/>
 <rect x="1.9531" y="6.612" width="1.3681" height="2.8958" stroke-width="0.0035" fill="none" stroke-dasharray="0.0243 0.0174"/>
 <text x="1.9114" y="9.4537" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.9114 9.4537)">Equipment Rack, Source End</text>
