@@ -8,8 +8,9 @@ import { AMP, HEAD_RACK, MVP, MVP_FAR, uti1With } from "./av-head-parts.ts";
  * mvp130.pdf, "Bogen paging example using FXS Pass Through feature", page 3,
  * Figure 1; channel set to FXS Loop Start and Pass Through, page 6, step 3;
  * Auto Call to the other MultiVOIP, page 10, step 7; cords, page 12, steps
- * 9 and 10). Source end, in the source rack: the telephone system's trunk or
- * page port on the UTI1 (UTI1 manual, pages 7 to 9), the UTI1's PAGE ONLY T
+ * 9 and 10). Source end, in the source rack: the telephone system's loop
+ * start trunk port on the UTI1 (UTI1 manual, page 7; switches LS and TRUNK,
+ * as Bogen's "UTI1 to MVP130BG" and "PBX to UTI1 switch set up" show them), the UTI1's PAGE ONLY T
  * and R onto the source MVP130BG's FXS/FXO cord, Blue and Green (Bogen's
  * "UTI1 to MVP130BG"). Far end, in the amplifier's rack: the other
  * MVP130BG's FXS/FXO cord, Blue and Green, onto the TPU60B's TEL T and R
@@ -55,7 +56,7 @@ export const HEAD_END_V10: TypicalSpec = {
   deviceOrder: ["UTI1", "MVP", "MVP2", "AMP"],
   parts: [UTI1, MVP, MVP_FAR, AMP, RACK, RACK2, PATCH, SHELF, KIT, STRIP, GBAR, RECEPTACLE],
   cables: [
-    { id: "TEL", code: "", home: "From Telephone System Trunk or Page Port (By Others)", plugTo: "UTI1", conductors: [] },
+    { id: "TEL", code: "", home: "From Telephone System Loop Start Trunk Port (By Others)", plugTo: "UTI1", conductors: [] },
     { id: "PO", code: "", tickText: "Modular Cord", conductors: [{ color: "Blue", to: [] }, { color: "Green", to: [] }] },
     { ...cat6("A1", `${LINK} Far End)`, "PG-yy-zz", "MVP") },
     { ...cat6("A2", `${LINK} Source End)`, "PG-yy-zz", "MVP2") },
@@ -95,6 +96,7 @@ export const HEAD_END_V10: TypicalSpec = {
       "4. Leave the TPU60B's factory shorting clip between COM and GND in place: the 70 V line is grounded.",
       "5. UTI1: set the tone trigger to Tone Follow Contact (feature code 21). Enable the AUX contact for the tone trigger event only (override, page and night ring disabled), Event-Driven, No Delay.",
       "6. Plug the line cords and the MVP130BG supplies into the rack power strips. Do not use extension cords.",
+      "7. UTI1 interface: PBX loop start trunk port on the TRUNK/PAGE PORT jack. Slide switches: GS/LS to LS, TRUNK/STATION to TRUNK. Trunk disconnect (on by default) needs disconnect supervision on that port. GND STRT is used only with a ground start trunk: leave it unconnected.",
     ],
   },
 };

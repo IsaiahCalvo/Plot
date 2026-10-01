@@ -97,8 +97,10 @@ export function planAvWiring(spec: TypicalSpec, left: number): AvPlan {
     const termW = terminals.length ? span + 2 * (terminals.some((t) => t.strip) ? pt(16) : SE.padScrew) : 0;
     const nameW = Math.min(textWidth(part.label, TEXT.name), pt(76));
     // A speaker with a line transformer: its screws at the left, Bogen's T725 and cone to their right.
-    const coil = part.kind === "speaker" && part.tapTerminal !== undefined;
-    const coilW = pt(10) + span + pt(8) + 0.04 + pt(25) + pt(8);
+    // A line horn (SPT15A) the same way: screws, tap selector, transformer, driver.
+    const lineHorn = part.kind === "horn" && !!part.tapText && !hasJack(part);
+    const coil = (part.kind === "speaker" && part.tapTerminal !== undefined) || lineHorn;
+    const coilW = lineHorn ? pt(10) + span + pt(18) + 0.04 + pt(40) + pt(8) : pt(10) + span + pt(8) + 0.04 + pt(25) + pt(8);
     const w = Math.max(pt(40), termW, isSpeakerArt(part) && !hasJack(part) ? ART_W : 0, nameW, coil ? coilW : 0);
     const pins = new Map<string, number>();
     const jacks = new Map<string, number>();

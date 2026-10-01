@@ -33,8 +33,8 @@
 <circle cx="4.8095" cy="1.7274" r="0.0146" stroke-width="0.0035" fill="none"/>
 <circle cx="4.8928" cy="1.7274" r="0.0146" stroke-width="0.0035" fill="none"/>
 <rect x="5.4449" y="2.6285" width="0.1146" height="0.1875" stroke-width="0.0069" fill="none"/>
-<line x1="5.6395" y1="2.8122" x2="5.5595" y2="2.7222" stroke-width="0.0035"/>
-<path d="M5.7174 2.8472C5.7174 2.8214 5.6965 2.8004 5.6706 2.8004C5.6448 2.8004 5.6237 2.8214 5.6237 2.8472C5.6237 2.8732 5.6448 2.8942 5.6706 2.8942C5.6965 2.8942 5.7174 2.8732 5.7174 2.8472" stroke-width="0.0069" fill="#ffffff"/>
+<line x1="5.6324" y1="2.8043" x2="5.5595" y2="2.7222" stroke-width="0.0035"/>
+<path d="M5.728 2.8472C5.728 2.8156 5.7023 2.7898 5.6706 2.7898C5.639 2.7898 5.6131 2.8156 5.6131 2.8472C5.6131 2.8791 5.639 2.9048 5.6706 2.9048C5.7023 2.9048 5.728 2.8791 5.728 2.8472" stroke-width="0.0069" fill="#ffffff"/>
 <text x="5.6706" y="2.8684" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">10</text>
 <polyline points="5.1637,1.7274 5.3199,1.7274 5.3199,2.7222 5.4449,2.7222" stroke-width="0.0035" fill="none"/>
 <line x1="5.7386" y1="2.7222" x2="5.5595" y2="2.7222" stroke-width="0.0035"/>
@@ -106,13 +106,10 @@
 <circle cx="7.8036" cy="1.7274" r="0.0146" stroke-width="0.0035" fill="none"/>
 <circle cx="7.887" cy="1.7274" r="0.0146" stroke-width="0.0035" fill="none"/>
 <circle cx="7.9703" cy="1.7274" r="0.0146" stroke-width="0.0035" fill="none"/>
-<rect x="8.2099" y="1.3264" width="0.0208" height="0.2083" stroke-width="0.0069" fill="none"/>
-<line x1="8.3425" y1="1.4713" x2="8.2203" y2="1.4306" stroke-width="0.0035"/>
-<path d="M8.4338 1.4861C8.4338 1.4603 8.4128 1.4393 8.387 1.4393C8.3611 1.4393 8.34 1.4603 8.34 1.4861C8.34 1.5121 8.3611 1.5331 8.387 1.5331C8.4128 1.5331 8.4338 1.5121 8.4338 1.4861" stroke-width="0.0069" fill="#ffffff"/>
-<text x="8.387" y="1.5073" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">9</text>
+<rect x="7.4495" y="1.8056" width="0.2083" height="0.0208" stroke-width="0.0069" fill="none"/>
 <rect x="8.5224" y="2.6285" width="0.1146" height="0.1875" stroke-width="0.0069" fill="none"/>
-<line x1="8.7169" y1="2.8122" x2="8.637" y2="2.7222" stroke-width="0.0035"/>
-<path d="M8.7949 2.8472C8.7949 2.8214 8.7739 2.8004 8.7481 2.8004C8.7222 2.8004 8.7011 2.8214 8.7011 2.8472C8.7011 2.8732 8.7222 2.8942 8.7481 2.8942C8.7739 2.8942 8.7949 2.8732 8.7949 2.8472" stroke-width="0.0069" fill="#ffffff"/>
+<line x1="8.7099" y1="2.8043" x2="8.637" y2="2.7222" stroke-width="0.0035"/>
+<path d="M8.8055 2.8472C8.8055 2.8156 8.7797 2.7898 8.7481 2.7898C8.7164 2.7898 8.6905 2.8156 8.6905 2.8472C8.6905 2.8791 8.7164 2.9048 8.7481 2.9048C8.7797 2.9048 8.8055 2.8791 8.8055 2.8472" stroke-width="0.0069" fill="#ffffff"/>
 <text x="8.7481" y="2.8684" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">10</text>
 <polyline points="8.2411,1.7274 8.3974,1.7274 8.3974,2.7222 8.5224,2.7222" stroke-width="0.0035" fill="none"/>
 <line x1="8.816" y1="2.7222" x2="8.637" y2="2.7222" stroke-width="0.0035"/>
@@ -141,9 +138,12 @@
 <line x1="7.2845" y1="1.7274" x2="7.4495" y2="1.7274" stroke-width="0.0035"/>
 <path d="M7.2845 1.7274C7.2845 1.7016 7.2635 1.6806 7.2377 1.6806C7.2118 1.6806 7.1907 1.7016 7.1907 1.7274C7.1907 1.7534 7.2118 1.7744 7.2377 1.7744C7.2635 1.7744 7.2845 1.7534 7.2845 1.7274" stroke-width="0.0069" fill="#ffffff"/>
 <text x="7.2377" y="1.7486" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">8</text>
-<line x1="7.2845" y1="1.8681" x2="7.4182" y2="1.8681" stroke-width="0.0035"/>
-<path d="M7.2845 1.8681C7.2845 1.8422 7.2635 1.8212 7.2377 1.8212C7.2118 1.8212 7.1907 1.8422 7.1907 1.8681C7.1907 1.894 7.2118 1.915 7.2377 1.915C7.2635 1.915 7.2845 1.894 7.2845 1.8681" stroke-width="0.0069" fill="#ffffff"/>
-<text x="7.2377" y="1.8893" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">4</text>
+<line x1="7.2842" y1="1.8363" x2="7.4495" y2="1.816" stroke-width="0.0035"/>
+<path d="M7.2845 1.842C7.2845 1.8162 7.2635 1.7952 7.2377 1.7952C7.2118 1.7952 7.1907 1.8162 7.1907 1.842C7.1907 1.868 7.2118 1.889 7.2377 1.889C7.2635 1.889 7.2845 1.868 7.2845 1.842" stroke-width="0.0069" fill="#ffffff"/>
+<text x="7.2377" y="1.8632" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">9</text>
+<line x1="7.2797" y1="1.936" x2="7.4182" y2="1.8681" stroke-width="0.0035"/>
+<path d="M7.2845 1.9566C7.2845 1.9308 7.2635 1.9098 7.2377 1.9098C7.2118 1.9098 7.1907 1.9308 7.1907 1.9566C7.1907 1.9826 7.2118 2.0035 7.2377 2.0035C7.2635 2.0035 7.2845 1.9826 7.2845 1.9566" stroke-width="0.0069" fill="#ffffff"/>
+<text x="7.2377" y="1.9778" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">4</text>
 <text x="8.9113" y="0.7778" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Field Cables to</text>
 <text x="8.9113" y="0.8474" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">above finished ceiling</text>
 <polyline points="8.8831,0.7951 8.8206,0.7951 7.8453,0.7951" stroke-width="0.0035" fill="none"/>
@@ -178,7 +178,7 @@
 <path d="M3.7009 4.9267C3.7009 4.9008 3.68 4.8799 3.6541 4.8799C3.6283 4.8799 3.6072 4.9008 3.6072 4.9267C3.6072 4.9526 3.6283 4.9736 3.6541 4.9736C3.68 4.9736 3.7009 4.9526 3.7009 4.9267" stroke-width="0.0069" fill="#ffffff"/>
 <text x="3.6541" y="4.9479" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">9</text>
 <text x="3.7482" y="4.9479" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Rack Ground Bar (by others)</text>
-<path d="M3.7009 5.0633C3.7009 5.0375 3.68 5.0165 3.6541 5.0165C3.6283 5.0165 3.6072 5.0375 3.6072 5.0633C3.6072 5.0893 3.6283 5.1103 3.6541 5.1103C3.68 5.1103 3.7009 5.0893 3.7009 5.0633" stroke-width="0.0069" fill="#ffffff"/>
+<path d="M3.7115 5.0633C3.7115 5.0317 3.6858 5.0059 3.6541 5.0059C3.6225 5.0059 3.5966 5.0317 3.5966 5.0633C3.5966 5.0952 3.6225 5.1209 3.6541 5.1209C3.6858 5.1209 3.7115 5.0952 3.7115 5.0633" stroke-width="0.0069" fill="#ffffff"/>
 <text x="3.6541" y="5.0845" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">10</text>
 <text x="3.7482" y="5.0845" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Duplex Receptacle, 120 VAC, 20 A (by others)</text>
 <text x="3.5711" y="5.3944" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold">Notes:</text>
@@ -189,278 +189,280 @@
 <text x="3.5711" y="6.2278" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">5. UTI1: set the tone trigger to Tone Follow Contact (feature code 21). Enable the AUX contact for the tone trigger event only (override, page and night ring disabled), Event-Driven, No</text>
 <text x="3.5711" y="6.3111" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Delay.</text>
 <text x="3.5711" y="6.4778" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">6. Plug the line cords and the MVP130BG supplies into the rack power strips. Do not use extension cords.</text>
-<line x1="2.9839" y1="9.8683" x2="2.9839" y2="11.2596" stroke-width="0.0069"/>
-<text x="3.012" y="9.8267" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 3.012 9.8267)">To Power Strip</text>
-<text x="0.6995" y="7.5455" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 0.6995 7.5455)">To Siren</text>
-<text x="0.7828" y="7.5455" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 0.7828 7.5455)">(Type V4)</text>
-<line x1="0.6714" y1="7.593" x2="0.6714" y2="10.0628" stroke-width="0.0139"/>
-<path d="M0.7182 8.7319C0.7182 8.7189 0.6973 8.7084 0.6714 8.7084C0.6456 8.7084 0.6245 8.7189 0.6245 8.7319C0.6245 8.7448 0.6456 8.7553 0.6714 8.7553C0.6973 8.7553 0.7182 8.7448 0.7182 8.7319" stroke-width="0.0035" fill="none"/>
-<path d="M0.6245 8.7321L0.5774 8.685L0.5464 8.685" stroke-width="0.0035" fill="none"/>
-<text x="0.5423" y="8.7074" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">U3</text>
-<text x="1.3557" y="7.5455" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.3557 7.5455)">From Alert</text>
-<text x="1.4391" y="7.5455" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.4391 7.5455)">Contact (By</text>
-<text x="1.5224" y="7.5455" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.5224 7.5455)">Others)</text>
-<line x1="1.3277" y1="7.593" x2="1.3277" y2="10.0628" stroke-width="0.0139"/>
-<path d="M1.3745 8.7319C1.3745 8.7189 1.3535 8.7084 1.3277 8.7084C1.3018 8.7084 1.2807 8.7189 1.2807 8.7319C1.2807 8.7448 1.3018 8.7553 1.3277 8.7553C1.3535 8.7553 1.3745 8.7448 1.3745 8.7319" stroke-width="0.0035" fill="none"/>
-<path d="M1.2807 8.7321L1.2336 8.685L1.2027 8.685" stroke-width="0.0035" fill="none"/>
-<text x="1.1985" y="8.7074" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">U3</text>
-<text x="1.9391" y="7.5455" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.9391 7.5455)">From Telephone</text>
-<text x="2.0224" y="7.5455" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.0224 7.5455)">System Trunk or</text>
-<text x="2.1057" y="7.5455" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.1057 7.5455)">Page Port (By</text>
-<text x="2.1891" y="7.5455" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.1891 7.5455)">Others)</text>
-<line x1="1.911" y1="7.593" x2="1.911" y2="10.9471" stroke-width="0.0139"/>
-<line x1="2.4943" y1="10.0628" x2="2.4943" y2="8.8846" stroke-width="0.0139"/>
-<line x1="2.4943" y1="8.8846" x2="6.5673" y2="8.8846" stroke-width="0.0139"/>
-<line x1="6.5673" y1="8.8846" x2="6.5673" y2="10.9471" stroke-width="0.0139"/>
-<path d="M6.6141 9.9159C6.6141 9.903 6.5931 9.8924 6.5673 9.8924C6.5414 9.8924 6.5203 9.903 6.5203 9.9159C6.5203 9.9288 6.5414 9.9394 6.5673 9.9394C6.5931 9.9394 6.6141 9.9288 6.6141 9.9159" stroke-width="0.0035" fill="none"/>
-<path d="M6.5203 9.9162L6.4732 9.8691L6.4423 9.8691" stroke-width="0.0035" fill="none"/>
-<text x="6.4381" y="9.8914" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">Modular Cord</text>
-<line x1="4.3971" y1="9.8683" x2="4.3971" y2="10.9471" stroke-width="0.0139"/>
-<text x="4.4252" y="9.8267" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 4.4252 9.8267)">Plug-In Supply to Power Strip</text>
-<text x="5.4425" y="7.5455" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 5.4425 7.5455)">To LAN</text>
-<text x="5.5259" y="7.5455" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 5.5259 7.5455)">(Pass-Through</text>
-<text x="5.6092" y="7.5455" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 5.6092 7.5455)">Link to Far End)</text>
-<line x1="5.4145" y1="7.593" x2="5.4145" y2="9.1346" stroke-width="0.0139"/>
-<rect x="5.0082" y="9.1346" width="0.8125" height="1" stroke-width="0.0069" fill="none"/>
-<rect x="5.2895" y="9.8221" width="0.25" height="0.25" stroke-width="0.0035" fill="none"/>
-<text x="4.98" y="10.0805" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 4.98 10.0805)">Patch Panel</text>
-<rect x="5.3207" y="10.1971" width="0.1875" height="0.25" stroke-width="0.0035" fill="#fff"/>
-<line x1="5.3598" y1="10.1971" x2="5.3598" y2="10.2602" stroke-width="0.0035"/>
-<line x1="5.3754" y1="10.1971" x2="5.3754" y2="10.2602" stroke-width="0.0035"/>
-<line x1="5.391" y1="10.1971" x2="5.391" y2="10.2602" stroke-width="0.0035"/>
-<line x1="5.4066" y1="10.1971" x2="5.4066" y2="10.2602" stroke-width="0.0035"/>
-<line x1="5.4223" y1="10.1971" x2="5.4223" y2="10.2602" stroke-width="0.0035"/>
-<line x1="5.4379" y1="10.1971" x2="5.4379" y2="10.2602" stroke-width="0.0035"/>
-<line x1="5.4535" y1="10.1971" x2="5.4535" y2="10.2602" stroke-width="0.0035"/>
-<line x1="5.4691" y1="10.1971" x2="5.4691" y2="10.2602" stroke-width="0.0035"/>
-<line x1="5.4145" y1="10.4471" x2="5.4145" y2="10.9471" stroke-width="0.0139"/>
-<path d="M5.4613 10.6659C5.4613 10.653 5.4403 10.6424 5.4145 10.6424C5.3886 10.6424 5.3675 10.653 5.3675 10.6659C5.3675 10.6788 5.3886 10.6894 5.4145 10.6894C5.4403 10.6894 5.4613 10.6788 5.4613 10.6659" stroke-width="0.0035" fill="none"/>
-<path d="M5.3675 10.6662L5.3204 10.6191L5.2895 10.6191" stroke-width="0.0035" fill="none"/>
-<text x="5.2853" y="10.6414" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">CAT6 Patch Cord</text>
-<path d="M5.4613 8.7319C5.4613 8.7189 5.4403 8.7084 5.4145 8.7084C5.3886 8.7084 5.3675 8.7189 5.3675 8.7319C5.3675 8.7448 5.3886 8.7553 5.4145 8.7553C5.4403 8.7553 5.4613 8.7448 5.4613 8.7319" stroke-width="0.0035" fill="none"/>
-<path d="M5.3675 8.7321L5.3204 8.685L5.2895 8.685" stroke-width="0.0035" fill="none"/>
-<text x="5.2853" y="8.7074" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">A1</text>
-<line x1="7.8207" y1="9.8683" x2="7.8207" y2="10.9471" stroke-width="0.0139"/>
-<text x="7.8488" y="9.8267" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 7.8488 9.8267)">Plug-In Supply to Power Strip</text>
-<text x="8.8661" y="7.5455" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 8.8661 7.5455)">To LAN</text>
-<text x="8.9495" y="7.5455" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 8.9495 7.5455)">(Pass-Through</text>
-<text x="9.0328" y="7.5455" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 9.0328 7.5455)">Link to Source</text>
-<text x="9.1161" y="7.5455" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 9.1161 7.5455)">End)</text>
-<line x1="8.8381" y1="7.593" x2="8.8381" y2="9.1346" stroke-width="0.0139"/>
-<rect x="8.4318" y="9.1346" width="0.8125" height="1" stroke-width="0.0069" fill="none"/>
-<rect x="8.7131" y="9.8221" width="0.25" height="0.25" stroke-width="0.0035" fill="none"/>
-<text x="8.4036" y="10.0805" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 8.4036 10.0805)">Patch Panel</text>
-<rect x="8.7443" y="10.1971" width="0.1875" height="0.25" stroke-width="0.0035" fill="#fff"/>
-<line x1="8.7834" y1="10.1971" x2="8.7834" y2="10.2602" stroke-width="0.0035"/>
-<line x1="8.799" y1="10.1971" x2="8.799" y2="10.2602" stroke-width="0.0035"/>
-<line x1="8.8146" y1="10.1971" x2="8.8146" y2="10.2602" stroke-width="0.0035"/>
-<line x1="8.8302" y1="10.1971" x2="8.8302" y2="10.2602" stroke-width="0.0035"/>
-<line x1="8.8459" y1="10.1971" x2="8.8459" y2="10.2602" stroke-width="0.0035"/>
-<line x1="8.8615" y1="10.1971" x2="8.8615" y2="10.2602" stroke-width="0.0035"/>
-<line x1="8.8771" y1="10.1971" x2="8.8771" y2="10.2602" stroke-width="0.0035"/>
-<line x1="8.8927" y1="10.1971" x2="8.8927" y2="10.2602" stroke-width="0.0035"/>
-<line x1="8.8381" y1="10.4471" x2="8.8381" y2="10.9471" stroke-width="0.0139"/>
-<path d="M8.8849 10.6659C8.8849 10.653 8.8639 10.6424 8.8381 10.6424C8.8123 10.6424 8.7912 10.653 8.7912 10.6659C8.7912 10.6788 8.8123 10.6894 8.8381 10.6894C8.8639 10.6894 8.8849 10.6788 8.8849 10.6659" stroke-width="0.0035" fill="none"/>
-<path d="M8.7912 10.6662L8.7441 10.6191L8.7131 10.6191" stroke-width="0.0035" fill="none"/>
-<text x="8.7089" y="10.6414" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">CAT6 Patch Cord</text>
-<path d="M8.8849 8.7319C8.8849 8.7189 8.8639 8.7084 8.8381 8.7084C8.8123 8.7084 8.7912 8.7189 8.7912 8.7319C8.7912 8.7448 8.8123 8.7553 8.8381 8.7553C8.8639 8.7553 8.8849 8.7448 8.8849 8.7319" stroke-width="0.0035" fill="none"/>
-<path d="M8.7912 8.7321L8.7441 8.685L8.7131 8.685" stroke-width="0.0035" fill="none"/>
-<text x="8.7089" y="8.7074" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">A1</text>
-<line x1="9.9909" y1="10.9471" x2="9.9909" y2="9.0096" stroke-width="0.0139"/>
-<line x1="9.9909" y1="9.0096" x2="11.2895" y2="9.0096" stroke-width="0.0139"/>
-<line x1="11.2895" y1="9.0096" x2="11.2895" y2="10.0628" stroke-width="0.0139"/>
-<path d="M11.3363 9.5362C11.3363 9.5233 11.3153 9.5127 11.2895 9.5127C11.2636 9.5127 11.2425 9.5233 11.2425 9.5362C11.2425 9.5491 11.2636 9.5597 11.2895 9.5597C11.3153 9.5597 11.3363 9.5491 11.3363 9.5362" stroke-width="0.0035" fill="none"/>
-<path d="M11.2425 9.5365L11.1954 9.4894L11.1645 9.4894" stroke-width="0.0035" fill="none"/>
-<text x="11.1603" y="9.5118" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">Modular Cord</text>
-<text x="11.7863" y="7.5455" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 11.7863 7.5455)">To Zone</text>
-<text x="11.8696" y="7.5455" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 11.8696 7.5455)">Speakers</text>
-<line x1="11.7582" y1="7.593" x2="11.7582" y2="10.0628" stroke-width="0.0139"/>
-<path d="M11.805 8.7319C11.805 8.7189 11.7841 8.7084 11.7582 8.7084C11.7324 8.7084 11.7113 8.7189 11.7113 8.7319C11.7113 8.7448 11.7324 8.7553 11.7582 8.7553C11.7841 8.7553 11.805 8.7448 11.805 8.7319" stroke-width="0.0035" fill="none"/>
-<path d="M11.7113 8.7321L11.6642 8.685L11.6332 8.685" stroke-width="0.0035" fill="none"/>
-<text x="11.6291" y="8.7074" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">U1</text>
-<line x1="12.1801" y1="9.8683" x2="12.1801" y2="10.0628" stroke-width="0.0139"/>
-<text x="12.2082" y="9.8267" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 12.2082 9.8267)">To Ground Bar</text>
-<line x1="12.7166" y1="9.8683" x2="12.7166" y2="11.2596" stroke-width="0.0069"/>
-<text x="12.7446" y="9.8267" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 12.7446 9.8267)">To Power Strip</text>
-<line x1="1.3277" y1="10.0628" x2="1.3745" y2="10.7596" stroke-width="0.0035"/>
-<line x1="1.3745" y1="10.7596" x2="1.3745" y2="11.2596" stroke-width="0.0035"/>
-<line x1="1.3277" y1="10.0628" x2="1.2808" y2="10.7596" stroke-width="0.0035"/>
-<line x1="1.2808" y1="10.7596" x2="1.2808" y2="11.2596" stroke-width="0.0035"/>
-<rect x="1.8416" y="10.9471" width="0.1389" height="0.25" stroke-width="0.0035" fill="#fff"/>
-<line x1="1.8874" y1="11.1341" x2="1.8874" y2="11.1971" stroke-width="0.0035"/>
-<line x1="1.903" y1="11.1341" x2="1.903" y2="11.1971" stroke-width="0.0035"/>
-<line x1="1.9186" y1="11.1341" x2="1.9186" y2="11.1971" stroke-width="0.0035"/>
-<line x1="1.9343" y1="11.1341" x2="1.9343" y2="11.1971" stroke-width="0.0035"/>
-<rect x="6.4978" y="10.9471" width="0.1389" height="0.25" stroke-width="0.0035" fill="#fff"/>
-<line x1="6.5436" y1="11.1341" x2="6.5436" y2="11.1971" stroke-width="0.0035"/>
-<line x1="6.5593" y1="11.1341" x2="6.5593" y2="11.1971" stroke-width="0.0035"/>
-<line x1="6.5749" y1="11.1341" x2="6.5749" y2="11.1971" stroke-width="0.0035"/>
-<line x1="6.5905" y1="11.1341" x2="6.5905" y2="11.1971" stroke-width="0.0035"/>
-<rect x="4.3555" y="10.9471" width="0.0833" height="0.25" stroke-width="0.0035" fill="#fff"/>
-<rect x="5.3207" y="10.9471" width="0.1875" height="0.25" stroke-width="0.0035" fill="#fff"/>
-<line x1="5.3598" y1="11.1341" x2="5.3598" y2="11.1971" stroke-width="0.0035"/>
-<line x1="5.3754" y1="11.1341" x2="5.3754" y2="11.1971" stroke-width="0.0035"/>
-<line x1="5.391" y1="11.1341" x2="5.391" y2="11.1971" stroke-width="0.0035"/>
-<line x1="5.4066" y1="11.1341" x2="5.4066" y2="11.1971" stroke-width="0.0035"/>
-<line x1="5.4223" y1="11.1341" x2="5.4223" y2="11.1971" stroke-width="0.0035"/>
-<line x1="5.4379" y1="11.1341" x2="5.4379" y2="11.1971" stroke-width="0.0035"/>
-<line x1="5.4535" y1="11.1341" x2="5.4535" y2="11.1971" stroke-width="0.0035"/>
-<line x1="5.4691" y1="11.1341" x2="5.4691" y2="11.1971" stroke-width="0.0035"/>
-<rect x="7.7791" y="10.9471" width="0.0833" height="0.25" stroke-width="0.0035" fill="#fff"/>
-<rect x="8.7443" y="10.9471" width="0.1875" height="0.25" stroke-width="0.0035" fill="#fff"/>
-<line x1="8.7834" y1="11.1341" x2="8.7834" y2="11.1971" stroke-width="0.0035"/>
-<line x1="8.799" y1="11.1341" x2="8.799" y2="11.1971" stroke-width="0.0035"/>
-<line x1="8.8146" y1="11.1341" x2="8.8146" y2="11.1971" stroke-width="0.0035"/>
-<line x1="8.8302" y1="11.1341" x2="8.8302" y2="11.1971" stroke-width="0.0035"/>
-<line x1="8.8459" y1="11.1341" x2="8.8459" y2="11.1971" stroke-width="0.0035"/>
-<line x1="8.8615" y1="11.1341" x2="8.8615" y2="11.1971" stroke-width="0.0035"/>
-<line x1="8.8771" y1="11.1341" x2="8.8771" y2="11.1971" stroke-width="0.0035"/>
-<line x1="8.8927" y1="11.1341" x2="8.8927" y2="11.1971" stroke-width="0.0035"/>
-<line x1="11.2895" y1="10.0628" x2="11.2426" y2="10.7596" stroke-width="0.0035"/>
-<line x1="11.2426" y1="10.7596" x2="11.2426" y2="11.2596" stroke-width="0.0035"/>
-<line x1="11.2895" y1="10.0628" x2="11.3364" y2="10.7596" stroke-width="0.0035"/>
-<line x1="11.3364" y1="10.7596" x2="11.3364" y2="11.2596" stroke-width="0.0035"/>
-<line x1="0.6714" y1="10.0628" x2="0.6245" y2="10.7596" stroke-width="0.0035"/>
-<line x1="0.6245" y1="10.7596" x2="0.6245" y2="11.2596" stroke-width="0.0035"/>
-<line x1="0.6714" y1="10.0628" x2="0.7183" y2="10.7596" stroke-width="0.0035"/>
-<line x1="0.7183" y1="10.7596" x2="0.7183" y2="11.2596" stroke-width="0.0035"/>
-<line x1="2.4943" y1="10.0628" x2="2.4475" y2="10.7596" stroke-width="0.0035"/>
-<line x1="2.4475" y1="10.7596" x2="2.4475" y2="11.2596" stroke-width="0.0035"/>
-<line x1="2.4943" y1="10.0628" x2="2.5412" y2="10.7596" stroke-width="0.0035"/>
-<line x1="2.5412" y1="10.7596" x2="2.5412" y2="11.2596" stroke-width="0.0035"/>
-<rect x="9.9214" y="10.9471" width="0.1389" height="0.25" stroke-width="0.0035" fill="#fff"/>
-<line x1="9.9673" y1="11.1341" x2="9.9673" y2="11.1971" stroke-width="0.0035"/>
-<line x1="9.9829" y1="11.1341" x2="9.9829" y2="11.1971" stroke-width="0.0035"/>
-<line x1="9.9985" y1="11.1341" x2="9.9985" y2="11.1971" stroke-width="0.0035"/>
-<line x1="10.0141" y1="11.1341" x2="10.0141" y2="11.1971" stroke-width="0.0035"/>
-<line x1="11.7582" y1="10.0628" x2="11.7114" y2="10.7596" stroke-width="0.0035"/>
-<line x1="11.7114" y1="10.7596" x2="11.7114" y2="11.2596" stroke-width="0.0035"/>
-<line x1="11.7582" y1="10.0628" x2="11.8051" y2="10.7596" stroke-width="0.0035"/>
-<line x1="11.8051" y1="10.7596" x2="11.8051" y2="11.2596" stroke-width="0.0035"/>
-<line x1="12.1801" y1="10.0628" x2="12.1801" y2="10.7596" stroke-width="0.0035"/>
-<line x1="12.1801" y1="10.7596" x2="12.1801" y2="11.2596" stroke-width="0.0035"/>
-<rect x="0.1523" y="8.5513" width="6.7951" height="3.6042" stroke-width="0.0035" fill="none" stroke-dasharray="0.0243 0.0174"/>
-<text x="0.1107" y="12.1013" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 0.1107 12.1013)">Equipment Rack, Source End</text>
-<rect x="7.4405" y="8.5513" width="5.816" height="3.5278" stroke-width="0.0035" fill="none" stroke-dasharray="0.0243 0.0174"/>
-<text x="7.3989" y="12.0249" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 7.3989 12.0249)">Equipment Rack, Far End</text>
-<rect x="0.3086" y="11.2596" width="3.059" height="0.8264" stroke-width="0.0069" fill="none"/>
-<line x1="0.5308" y1="11.2596" x2="0.5308" y2="11.2753" stroke-width="0.0035"/>
-<path d="M0.562 11.3065C0.562 11.2893 0.548 11.2753 0.5308 11.2753C0.5136 11.2753 0.4995 11.2893 0.4995 11.3065C0.4995 11.3237 0.5136 11.3378 0.5308 11.3378C0.548 11.3378 0.562 11.3237 0.562 11.3065" stroke-width="0.0033" fill="#ffffff"/>
-<text x="0.5519" y="11.3394" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 0.5519 11.3394)">N.C.</text>
-<line x1="0.6245" y1="11.2596" x2="0.6245" y2="11.2753" stroke-width="0.0035"/>
-<path d="M0.6558 11.3065C0.6558 11.2893 0.6418 11.2753 0.6245 11.2753C0.6073 11.2753 0.5933 11.2893 0.5933 11.3065C0.5933 11.3237 0.6073 11.3378 0.6245 11.3378C0.6418 11.3378 0.6558 11.3237 0.6558 11.3065" stroke-width="0.0033" fill="#ffffff"/>
-<text x="0.6457" y="11.3394" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 0.6457 11.3394)">COM</text>
-<line x1="0.7183" y1="11.2596" x2="0.7183" y2="11.2753" stroke-width="0.0035"/>
-<path d="M0.7495 11.3065C0.7495 11.2893 0.7355 11.2753 0.7183 11.2753C0.7011 11.2753 0.687 11.2893 0.687 11.3065C0.687 11.3237 0.7011 11.3378 0.7183 11.3378C0.7355 11.3378 0.7495 11.3237 0.7495 11.3065" stroke-width="0.0033" fill="#ffffff"/>
-<text x="0.7394" y="11.3394" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 0.7394 11.3394)">N.O.</text>
-<line x1="0.812" y1="11.2596" x2="0.812" y2="11.2753" stroke-width="0.0035"/>
-<path d="M0.8433 11.3065C0.8433 11.2893 0.8293 11.2753 0.812 11.2753C0.7948 11.2753 0.7808 11.2893 0.7808 11.3065C0.7808 11.3237 0.7948 11.3378 0.812 11.3378C0.8293 11.3378 0.8433 11.3237 0.8433 11.3065" stroke-width="0.0033" fill="#ffffff"/>
-<text x="0.8332" y="11.3394" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 0.8332 11.3394)">GND STRT</text>
-<line x1="1.187" y1="11.2596" x2="1.187" y2="11.2753" stroke-width="0.0035"/>
-<path d="M1.2183 11.3065C1.2183 11.2893 1.2043 11.2753 1.187 11.2753C1.1698 11.2753 1.1558 11.2893 1.1558 11.3065C1.1558 11.3237 1.1698 11.3378 1.187 11.3378C1.2043 11.3378 1.2183 11.3237 1.2183 11.3065" stroke-width="0.0033" fill="#ffffff"/>
-<text x="1.2082" y="11.3394" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.2082 11.3394)">NTR</text>
-<line x1="1.2808" y1="11.2596" x2="1.2808" y2="11.2753" stroke-width="0.0035"/>
-<path d="M1.312 11.3065C1.312 11.2893 1.298 11.2753 1.2808 11.2753C1.2636 11.2753 1.2495 11.2893 1.2495 11.3065C1.2495 11.3237 1.2636 11.3378 1.2808 11.3378C1.298 11.3378 1.312 11.3237 1.312 11.3065" stroke-width="0.0033" fill="#ffffff"/>
-<text x="1.3019" y="11.3394" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.3019 11.3394)">C</text>
-<line x1="1.3745" y1="11.2596" x2="1.3745" y2="11.2753" stroke-width="0.0035"/>
-<path d="M1.4058 11.3065C1.4058 11.2893 1.3918 11.2753 1.3745 11.2753C1.3573 11.2753 1.3433 11.2893 1.3433 11.3065C1.3433 11.3237 1.3573 11.3378 1.3745 11.3378C1.3918 11.3378 1.4058 11.3237 1.4058 11.3065" stroke-width="0.0033" fill="#ffffff"/>
-<text x="1.3957" y="11.3394" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.3957 11.3394)">TN</text>
-<rect x="1.8173" y="11.3325" width="0.1875" height="0.1875" stroke-width="0.0035" fill="none"/>
-<text x="1.911" y="11.6034" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">TRUNK/ PAGE PORT</text>
-<line x1="2.4475" y1="11.2596" x2="2.4475" y2="11.2753" stroke-width="0.0035"/>
-<path d="M2.4787 11.3065C2.4787 11.2893 2.4647 11.2753 2.4475 11.2753C2.4302 11.2753 2.4162 11.2893 2.4162 11.3065C2.4162 11.3237 2.4302 11.3378 2.4475 11.3378C2.4647 11.3378 2.4787 11.3237 2.4787 11.3065" stroke-width="0.0033" fill="#ffffff"/>
-<text x="2.4686" y="11.3394" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 2.4686 11.3394)">T</text>
-<line x1="2.5412" y1="11.2596" x2="2.5412" y2="11.2753" stroke-width="0.0035"/>
-<path d="M2.5725 11.3065C2.5725 11.2893 2.5584 11.2753 2.5412 11.2753C2.524 11.2753 2.51 11.2893 2.51 11.3065C2.51 11.3237 2.524 11.3378 2.5412 11.3378C2.5584 11.3378 2.5725 11.3237 2.5725 11.3065" stroke-width="0.0033" fill="#ffffff"/>
-<text x="2.5623" y="11.3394" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 2.5623 11.3394)">R</text>
-<line x1="2.635" y1="11.2596" x2="2.635" y2="11.2753" stroke-width="0.0035"/>
-<path d="M2.6662 11.3065C2.6662 11.2893 2.6522 11.2753 2.635 11.2753C2.6177 11.2753 2.6037 11.2893 2.6037 11.3065C2.6037 11.3237 2.6177 11.3378 2.635 11.3378C2.6522 11.3378 2.6662 11.3237 2.6662 11.3065" stroke-width="0.0033" fill="#ffffff"/>
-<text x="2.6561" y="11.3394" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 2.6561 11.3394)">+</text>
-<line x1="2.7287" y1="11.2596" x2="2.7287" y2="11.2753" stroke-width="0.0035"/>
-<path d="M2.76 11.3065C2.76 11.2893 2.7459 11.2753 2.7287 11.2753C2.7115 11.2753 2.6975 11.2893 2.6975 11.3065C2.6975 11.3237 2.7115 11.3378 2.7287 11.3378C2.7459 11.3378 2.76 11.3237 2.76 11.3065" stroke-width="0.0033" fill="#ffffff"/>
-<text x="2.7498" y="11.3394" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 2.7498 11.3394)">−</text>
-<text x="0.6714" y="12.0027" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">AUX CONTACT</text>
-<text x="1.2808" y="11.7805" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">TONES</text>
-<text x="2.5881" y="11.7805" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">PAGE ONLY</text>
-<line x1="0.5087" y1="11.3286" x2="0.4864" y2="11.351" stroke-width="0.0035"/>
-<line x1="0.4864" y1="11.351" x2="0.4864" y2="11.7527" stroke-width="0.0035"/>
-<line x1="0.6025" y1="11.3286" x2="0.5801" y2="11.351" stroke-width="0.0035"/>
-<line x1="0.5801" y1="11.351" x2="0.5801" y2="11.7527" stroke-width="0.0035"/>
-<line x1="0.6962" y1="11.3286" x2="0.6739" y2="11.351" stroke-width="0.0035"/>
-<line x1="0.6739" y1="11.351" x2="0.6739" y2="11.7527" stroke-width="0.0035"/>
-<line x1="0.5801" y1="11.7527" x2="0.5801" y2="11.8916" stroke-width="0.0035"/>
-<line x1="0.4864" y1="11.7527" x2="0.4864" y2="11.8221" stroke-width="0.0035"/>
-<line x1="0.6739" y1="11.7527" x2="0.6739" y2="11.8221" stroke-width="0.0035"/>
-<line x1="0.5801" y1="11.8916" x2="0.4975" y2="11.8305" stroke-width="0.0035"/>
-<circle cx="0.5801" cy="11.8916" r="0.0111" stroke-width="0.0035" fill="#000"/>
-<text x="1.8381" y="12.2598" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">Universal Telephone Interface</text>
-<text x="1.8381" y="12.3598" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">(Bogen UTI1)</text>
-<rect x="4.1732" y="11.2596" width="2.6181" height="0.75" stroke-width="0.0069" fill="none"/>
-<rect x="4.3034" y="11.3325" width="0.1875" height="0.1875" stroke-width="0.0035" fill="none"/>
-<text x="4.3971" y="11.6034" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">POWER</text>
-<rect x="5.3207" y="11.3325" width="0.1875" height="0.1875" stroke-width="0.0035" fill="none"/>
-<text x="5.4145" y="11.6034" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">ETHERNET</text>
-<rect x="6.0568" y="11.3325" width="0.1875" height="0.1875" stroke-width="0.0035" fill="none"/>
-<text x="6.1506" y="11.6034" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">COMMAND</text>
-<rect x="6.4735" y="11.3325" width="0.1875" height="0.1875" stroke-width="0.0035" fill="none"/>
-<text x="6.5673" y="11.6034" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">FXS/FXO</text>
-<text x="5.4822" y="12.2598" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">VoIP Gateway, Source End</text>
-<text x="5.4822" y="12.3598" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">(Bogen MVP130BG)</text>
-<rect x="7.5968" y="11.2596" width="2.6181" height="0.75" stroke-width="0.0069" fill="none"/>
-<rect x="7.727" y="11.3325" width="0.1875" height="0.1875" stroke-width="0.0035" fill="none"/>
-<text x="7.8207" y="11.6034" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">POWER</text>
-<rect x="8.7443" y="11.3325" width="0.1875" height="0.1875" stroke-width="0.0035" fill="none"/>
-<text x="8.8381" y="11.6034" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">ETHERNET</text>
-<rect x="9.4805" y="11.3325" width="0.1875" height="0.1875" stroke-width="0.0035" fill="none"/>
-<text x="9.5742" y="11.6034" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">COMMAND</text>
-<rect x="9.8971" y="11.3325" width="0.1875" height="0.1875" stroke-width="0.0035" fill="none"/>
-<text x="9.9909" y="11.6034" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">FXS/FXO</text>
-<text x="8.9058" y="12.1834" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">VoIP Gateway, Far End</text>
-<text x="8.9058" y="12.2834" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">(Bogen MVP130BG)</text>
-<rect x="11.0204" y="11.2596" width="2.0799" height="0.75" stroke-width="0.0069" fill="none"/>
-<line x1="11.2426" y1="11.2596" x2="11.2426" y2="11.2753" stroke-width="0.0035"/>
-<path d="M11.2739 11.3065C11.2739 11.2893 11.2598 11.2753 11.2426 11.2753C11.2254 11.2753 11.2114 11.2893 11.2114 11.3065C11.2114 11.3237 11.2254 11.3378 11.2426 11.3378C11.2598 11.3378 11.2739 11.3237 11.2739 11.3065" stroke-width="0.0033" fill="#ffffff"/>
-<text x="11.2637" y="11.356" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 11.2637 11.356)">T</text>
-<line x1="11.3364" y1="11.2596" x2="11.3364" y2="11.2753" stroke-width="0.0035"/>
-<path d="M11.3676 11.3065C11.3676 11.2893 11.3536 11.2753 11.3364 11.2753C11.3191 11.2753 11.3051 11.2893 11.3051 11.3065C11.3051 11.3237 11.3191 11.3378 11.3364 11.3378C11.3536 11.3378 11.3676 11.3237 11.3676 11.3065" stroke-width="0.0033" fill="#ffffff"/>
-<text x="11.3575" y="11.356" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 11.3575 11.356)">R</text>
-<line x1="11.7114" y1="11.2596" x2="11.7114" y2="11.2753" stroke-width="0.0035"/>
-<path d="M11.7426 11.3065C11.7426 11.2893 11.7286 11.2753 11.7114 11.2753C11.6941 11.2753 11.6801 11.2893 11.6801 11.3065C11.6801 11.3237 11.6941 11.3378 11.7114 11.3378C11.7286 11.3378 11.7426 11.3237 11.7426 11.3065" stroke-width="0.0033" fill="#ffffff"/>
-<text x="11.7325" y="11.356" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 11.7325 11.356)">70 V</text>
-<line x1="11.8051" y1="11.2596" x2="11.8051" y2="11.2753" stroke-width="0.0035"/>
-<path d="M11.8364 11.3065C11.8364 11.2893 11.8223 11.2753 11.8051 11.2753C11.7879 11.2753 11.7739 11.2893 11.7739 11.3065C11.7739 11.3237 11.7879 11.3378 11.8051 11.3378C11.8223 11.3378 11.8364 11.3237 11.8364 11.3065" stroke-width="0.0033" fill="#ffffff"/>
-<text x="11.8262" y="11.356" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 11.8262 11.356)">COM</text>
-<line x1="12.1801" y1="11.2596" x2="12.1801" y2="11.2753" stroke-width="0.0035"/>
-<path d="M12.2114 11.3065C12.2114 11.2893 12.1973 11.2753 12.1801 11.2753C12.1629 11.2753 12.1489 11.2893 12.1489 11.3065C12.1489 11.3237 12.1629 11.3378 12.1801 11.3378C12.1973 11.3378 12.2114 11.3237 12.2114 11.3065" stroke-width="0.0033" fill="#ffffff"/>
-<text x="12.2012" y="11.356" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 12.2012 11.356)">GND</text>
-<text x="11.2895" y="11.6027" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">TEL</text>
-<path d="M11.8051 11.2655L12.1801 11.2655C12.2027 11.2655 12.2211 11.2839 12.2211 11.3065C12.2211 11.3291 12.2027 11.3475 12.1801 11.3475L11.8051 11.3475C11.7825 11.3475 11.7641 11.3291 11.7641 11.3065C11.7641 11.2839 11.7825 11.2655 11.8051 11.2655" stroke-width="0.0035" fill="none"/>
-<line x1="12.2211" y1="11.3065" x2="12.2697" y2="11.3065" stroke-width="0.0035"/>
-<text x="12.2836" y="11.3308" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Shorting Clip</text>
-<text x="12.0603" y="12.1834" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">Paging Amplifier</text>
-<text x="12.0603" y="12.2834" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">(Bogen TPU60B)</text>
-<text x="0.4062" y="8.218" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-style="italic" transform="rotate(-90 0.4062 8.218)">Cable Label:</text>
-<text x="0.4895" y="8.218" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-style="italic" transform="rotate(-90 0.4895 8.218)">yy-Rack Number</text>
-<text x="0.5729" y="8.218" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-style="italic" transform="rotate(-90 0.5729 8.218)">zz-Port Number</text>
-<path d="M0.6245 7.6555L0.7182 7.6555L0.7182 8.218L0.6245 8.218Z" stroke-width="0.0035" fill="#ffffff"/>
-<text x="0.6927" y="7.9367" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" transform="rotate(-90 0.6927 7.9367)">SIR-yy-zz</text>
-<path d="M1.2807 7.6555L1.3745 7.6555L1.3745 8.218L1.2807 8.218Z" stroke-width="0.0035" fill="#ffffff"/>
-<text x="1.3489" y="7.9367" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" transform="rotate(-90 1.3489 7.9367)">AL-yy-zz</text>
-<path d="M5.3675 7.6555L5.4613 7.6555L5.4613 8.218L5.3675 8.218Z" stroke-width="0.0035" fill="#ffffff"/>
-<text x="5.4357" y="7.9367" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" transform="rotate(-90 5.4357 7.9367)">PG-yy-zz</text>
-<path d="M8.7912 7.6555L8.8849 7.6555L8.8849 8.218L8.7912 8.218Z" stroke-width="0.0035" fill="#ffffff"/>
-<text x="8.8593" y="7.9367" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" transform="rotate(-90 8.8593 7.9367)">PG-yy-zz</text>
-<path d="M11.7113 7.6555L11.805 7.6555L11.805 8.218L11.7113 8.218Z" stroke-width="0.0035" fill="#ffffff"/>
-<text x="11.7795" y="7.9367" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" transform="rotate(-90 11.7795 7.9367)">ZN-yy-zz</text>
-<text x="1.3958" y="10.9819" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.3958 10.9819)">Red</text>
-<text x="1.302" y="10.9819" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.302 10.9819)">Black</text>
-<text x="11.2639" y="10.9819" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 11.2639 10.9819)">Blue</text>
-<text x="11.3576" y="10.9819" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 11.3576 10.9819)">Green</text>
-<text x="0.6458" y="10.9819" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 0.6458 10.9819)">Red</text>
-<text x="0.7395" y="10.9819" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 0.7395 10.9819)">Black</text>
-<text x="2.4687" y="10.9819" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.4687 10.9819)">Blue</text>
-<text x="2.5625" y="10.9819" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.5625 10.9819)">Green</text>
-<text x="11.7326" y="10.9819" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 11.7326 10.9819)">Red</text>
-<text x="11.8264" y="10.9819" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 11.8264 10.9819)">Black</text>
-<text x="12.2014" y="10.9819" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 12.2014 10.9819)">Green</text>
+<text x="3.5711" y="6.6444" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">7. UTI1 interface: PBX loop start trunk port on the TRUNK/PAGE PORT jack. Slide switches: GS/LS to LS, TRUNK/STATION to TRUNK. Trunk disconnect (on by default) needs disconnect</text>
+<text x="3.5711" y="6.7278" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">supervision on that port. GND STRT is used only with a ground start trunk: leave it unconnected.</text>
+<line x1="2.9839" y1="10.1183" x2="2.9839" y2="11.5096" stroke-width="0.0069"/>
+<text x="3.012" y="10.0767" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 3.012 10.0767)">To Power Strip</text>
+<text x="0.6995" y="7.7955" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 0.6995 7.7955)">To Siren</text>
+<text x="0.7828" y="7.7955" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 0.7828 7.7955)">(Type V4)</text>
+<line x1="0.6714" y1="7.843" x2="0.6714" y2="10.3128" stroke-width="0.0139"/>
+<path d="M0.7182 8.9819C0.7182 8.9689 0.6973 8.9584 0.6714 8.9584C0.6456 8.9584 0.6245 8.9689 0.6245 8.9819C0.6245 8.9948 0.6456 9.0053 0.6714 9.0053C0.6973 9.0053 0.7182 8.9948 0.7182 8.9819" stroke-width="0.0035" fill="none"/>
+<path d="M0.6245 8.9821L0.5774 8.935L0.5464 8.935" stroke-width="0.0035" fill="none"/>
+<text x="0.5423" y="8.9574" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">U3</text>
+<text x="1.3557" y="7.7955" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.3557 7.7955)">From Alert</text>
+<text x="1.4391" y="7.7955" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.4391 7.7955)">Contact (By</text>
+<text x="1.5224" y="7.7955" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.5224 7.7955)">Others)</text>
+<line x1="1.3277" y1="7.843" x2="1.3277" y2="10.3128" stroke-width="0.0139"/>
+<path d="M1.3745 8.9819C1.3745 8.9689 1.3535 8.9584 1.3277 8.9584C1.3018 8.9584 1.2807 8.9689 1.2807 8.9819C1.2807 8.9948 1.3018 9.0053 1.3277 9.0053C1.3535 9.0053 1.3745 8.9948 1.3745 8.9819" stroke-width="0.0035" fill="none"/>
+<path d="M1.2807 8.9821L1.2336 8.935L1.2027 8.935" stroke-width="0.0035" fill="none"/>
+<text x="1.1985" y="8.9574" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">U3</text>
+<text x="1.9391" y="7.7955" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.9391 7.7955)">From Telephone</text>
+<text x="2.0224" y="7.7955" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.0224 7.7955)">System Loop</text>
+<text x="2.1057" y="7.7955" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.1057 7.7955)">Start Trunk Port</text>
+<text x="2.1891" y="7.7955" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.1891 7.7955)">(By Others)</text>
+<line x1="1.911" y1="7.843" x2="1.911" y2="11.1971" stroke-width="0.0139"/>
+<line x1="2.4943" y1="10.3128" x2="2.4943" y2="9.1346" stroke-width="0.0139"/>
+<line x1="2.4943" y1="9.1346" x2="6.5673" y2="9.1346" stroke-width="0.0139"/>
+<line x1="6.5673" y1="9.1346" x2="6.5673" y2="11.1971" stroke-width="0.0139"/>
+<path d="M6.6141 10.1659C6.6141 10.153 6.5931 10.1424 6.5673 10.1424C6.5414 10.1424 6.5203 10.153 6.5203 10.1659C6.5203 10.1788 6.5414 10.1894 6.5673 10.1894C6.5931 10.1894 6.6141 10.1788 6.6141 10.1659" stroke-width="0.0035" fill="none"/>
+<path d="M6.5203 10.1662L6.4732 10.1191L6.4423 10.1191" stroke-width="0.0035" fill="none"/>
+<text x="6.4381" y="10.1414" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">Modular Cord</text>
+<line x1="4.3971" y1="10.1183" x2="4.3971" y2="11.1971" stroke-width="0.0139"/>
+<text x="4.4252" y="10.0767" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 4.4252 10.0767)">Plug-In Supply to Power Strip</text>
+<text x="5.4425" y="7.7955" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 5.4425 7.7955)">To LAN</text>
+<text x="5.5259" y="7.7955" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 5.5259 7.7955)">(Pass-Through</text>
+<text x="5.6092" y="7.7955" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 5.6092 7.7955)">Link to Far End)</text>
+<line x1="5.4145" y1="7.843" x2="5.4145" y2="9.3846" stroke-width="0.0139"/>
+<rect x="5.0082" y="9.3846" width="0.8125" height="1" stroke-width="0.0069" fill="none"/>
+<rect x="5.2895" y="10.0721" width="0.25" height="0.25" stroke-width="0.0035" fill="none"/>
+<text x="4.98" y="10.3305" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 4.98 10.3305)">Patch Panel</text>
+<rect x="5.3207" y="10.4471" width="0.1875" height="0.25" stroke-width="0.0035" fill="#fff"/>
+<line x1="5.3598" y1="10.4471" x2="5.3598" y2="10.5102" stroke-width="0.0035"/>
+<line x1="5.3754" y1="10.4471" x2="5.3754" y2="10.5102" stroke-width="0.0035"/>
+<line x1="5.391" y1="10.4471" x2="5.391" y2="10.5102" stroke-width="0.0035"/>
+<line x1="5.4066" y1="10.4471" x2="5.4066" y2="10.5102" stroke-width="0.0035"/>
+<line x1="5.4223" y1="10.4471" x2="5.4223" y2="10.5102" stroke-width="0.0035"/>
+<line x1="5.4379" y1="10.4471" x2="5.4379" y2="10.5102" stroke-width="0.0035"/>
+<line x1="5.4535" y1="10.4471" x2="5.4535" y2="10.5102" stroke-width="0.0035"/>
+<line x1="5.4691" y1="10.4471" x2="5.4691" y2="10.5102" stroke-width="0.0035"/>
+<line x1="5.4145" y1="10.6971" x2="5.4145" y2="11.1971" stroke-width="0.0139"/>
+<path d="M5.4613 10.9159C5.4613 10.903 5.4403 10.8924 5.4145 10.8924C5.3886 10.8924 5.3675 10.903 5.3675 10.9159C5.3675 10.9288 5.3886 10.9394 5.4145 10.9394C5.4403 10.9394 5.4613 10.9288 5.4613 10.9159" stroke-width="0.0035" fill="none"/>
+<path d="M5.3675 10.9162L5.3204 10.8691L5.2895 10.8691" stroke-width="0.0035" fill="none"/>
+<text x="5.2853" y="10.8914" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">CAT6 Patch Cord</text>
+<path d="M5.4613 8.9819C5.4613 8.9689 5.4403 8.9584 5.4145 8.9584C5.3886 8.9584 5.3675 8.9689 5.3675 8.9819C5.3675 8.9948 5.3886 9.0053 5.4145 9.0053C5.4403 9.0053 5.4613 8.9948 5.4613 8.9819" stroke-width="0.0035" fill="none"/>
+<path d="M5.3675 8.9821L5.3204 8.935L5.2895 8.935" stroke-width="0.0035" fill="none"/>
+<text x="5.2853" y="8.9574" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">A1</text>
+<line x1="7.8207" y1="10.1183" x2="7.8207" y2="11.1971" stroke-width="0.0139"/>
+<text x="7.8488" y="10.0767" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 7.8488 10.0767)">Plug-In Supply to Power Strip</text>
+<text x="8.8661" y="7.7955" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 8.8661 7.7955)">To LAN</text>
+<text x="8.9495" y="7.7955" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 8.9495 7.7955)">(Pass-Through</text>
+<text x="9.0328" y="7.7955" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 9.0328 7.7955)">Link to Source</text>
+<text x="9.1161" y="7.7955" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 9.1161 7.7955)">End)</text>
+<line x1="8.8381" y1="7.843" x2="8.8381" y2="9.3846" stroke-width="0.0139"/>
+<rect x="8.4318" y="9.3846" width="0.8125" height="1" stroke-width="0.0069" fill="none"/>
+<rect x="8.7131" y="10.0721" width="0.25" height="0.25" stroke-width="0.0035" fill="none"/>
+<text x="8.4036" y="10.3305" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 8.4036 10.3305)">Patch Panel</text>
+<rect x="8.7443" y="10.4471" width="0.1875" height="0.25" stroke-width="0.0035" fill="#fff"/>
+<line x1="8.7834" y1="10.4471" x2="8.7834" y2="10.5102" stroke-width="0.0035"/>
+<line x1="8.799" y1="10.4471" x2="8.799" y2="10.5102" stroke-width="0.0035"/>
+<line x1="8.8146" y1="10.4471" x2="8.8146" y2="10.5102" stroke-width="0.0035"/>
+<line x1="8.8302" y1="10.4471" x2="8.8302" y2="10.5102" stroke-width="0.0035"/>
+<line x1="8.8459" y1="10.4471" x2="8.8459" y2="10.5102" stroke-width="0.0035"/>
+<line x1="8.8615" y1="10.4471" x2="8.8615" y2="10.5102" stroke-width="0.0035"/>
+<line x1="8.8771" y1="10.4471" x2="8.8771" y2="10.5102" stroke-width="0.0035"/>
+<line x1="8.8927" y1="10.4471" x2="8.8927" y2="10.5102" stroke-width="0.0035"/>
+<line x1="8.8381" y1="10.6971" x2="8.8381" y2="11.1971" stroke-width="0.0139"/>
+<path d="M8.8849 10.9159C8.8849 10.903 8.8639 10.8924 8.8381 10.8924C8.8123 10.8924 8.7912 10.903 8.7912 10.9159C8.7912 10.9288 8.8123 10.9394 8.8381 10.9394C8.8639 10.9394 8.8849 10.9288 8.8849 10.9159" stroke-width="0.0035" fill="none"/>
+<path d="M8.7912 10.9162L8.7441 10.8691L8.7131 10.8691" stroke-width="0.0035" fill="none"/>
+<text x="8.7089" y="10.8914" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">CAT6 Patch Cord</text>
+<path d="M8.8849 8.9819C8.8849 8.9689 8.8639 8.9584 8.8381 8.9584C8.8123 8.9584 8.7912 8.9689 8.7912 8.9819C8.7912 8.9948 8.8123 9.0053 8.8381 9.0053C8.8639 9.0053 8.8849 8.9948 8.8849 8.9819" stroke-width="0.0035" fill="none"/>
+<path d="M8.7912 8.9821L8.7441 8.935L8.7131 8.935" stroke-width="0.0035" fill="none"/>
+<text x="8.7089" y="8.9574" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">A1</text>
+<line x1="9.9909" y1="11.1971" x2="9.9909" y2="9.2596" stroke-width="0.0139"/>
+<line x1="9.9909" y1="9.2596" x2="11.2895" y2="9.2596" stroke-width="0.0139"/>
+<line x1="11.2895" y1="9.2596" x2="11.2895" y2="10.3128" stroke-width="0.0139"/>
+<path d="M11.3363 9.7862C11.3363 9.7733 11.3153 9.7627 11.2895 9.7627C11.2636 9.7627 11.2425 9.7733 11.2425 9.7862C11.2425 9.7991 11.2636 9.8097 11.2895 9.8097C11.3153 9.8097 11.3363 9.7991 11.3363 9.7862" stroke-width="0.0035" fill="none"/>
+<path d="M11.2425 9.7865L11.1954 9.7394L11.1645 9.7394" stroke-width="0.0035" fill="none"/>
+<text x="11.1603" y="9.7618" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">Modular Cord</text>
+<text x="11.7863" y="7.7955" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 11.7863 7.7955)">To Zone</text>
+<text x="11.8696" y="7.7955" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 11.8696 7.7955)">Speakers</text>
+<line x1="11.7582" y1="7.843" x2="11.7582" y2="10.3128" stroke-width="0.0139"/>
+<path d="M11.805 8.9819C11.805 8.9689 11.7841 8.9584 11.7582 8.9584C11.7324 8.9584 11.7113 8.9689 11.7113 8.9819C11.7113 8.9948 11.7324 9.0053 11.7582 9.0053C11.7841 9.0053 11.805 8.9948 11.805 8.9819" stroke-width="0.0035" fill="none"/>
+<path d="M11.7113 8.9821L11.6642 8.935L11.6332 8.935" stroke-width="0.0035" fill="none"/>
+<text x="11.6291" y="8.9574" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">U1</text>
+<line x1="12.1801" y1="10.1183" x2="12.1801" y2="10.3128" stroke-width="0.0139"/>
+<text x="12.2082" y="10.0767" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 12.2082 10.0767)">To Ground Bar</text>
+<line x1="12.7166" y1="10.1183" x2="12.7166" y2="11.5096" stroke-width="0.0069"/>
+<text x="12.7446" y="10.0767" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 12.7446 10.0767)">To Power Strip</text>
+<line x1="1.3277" y1="10.3128" x2="1.3745" y2="11.0096" stroke-width="0.0035"/>
+<line x1="1.3745" y1="11.0096" x2="1.3745" y2="11.5096" stroke-width="0.0035"/>
+<line x1="1.3277" y1="10.3128" x2="1.2808" y2="11.0096" stroke-width="0.0035"/>
+<line x1="1.2808" y1="11.0096" x2="1.2808" y2="11.5096" stroke-width="0.0035"/>
+<rect x="1.8416" y="11.1971" width="0.1389" height="0.25" stroke-width="0.0035" fill="#fff"/>
+<line x1="1.8874" y1="11.3841" x2="1.8874" y2="11.4471" stroke-width="0.0035"/>
+<line x1="1.903" y1="11.3841" x2="1.903" y2="11.4471" stroke-width="0.0035"/>
+<line x1="1.9186" y1="11.3841" x2="1.9186" y2="11.4471" stroke-width="0.0035"/>
+<line x1="1.9343" y1="11.3841" x2="1.9343" y2="11.4471" stroke-width="0.0035"/>
+<rect x="6.4978" y="11.1971" width="0.1389" height="0.25" stroke-width="0.0035" fill="#fff"/>
+<line x1="6.5436" y1="11.3841" x2="6.5436" y2="11.4471" stroke-width="0.0035"/>
+<line x1="6.5593" y1="11.3841" x2="6.5593" y2="11.4471" stroke-width="0.0035"/>
+<line x1="6.5749" y1="11.3841" x2="6.5749" y2="11.4471" stroke-width="0.0035"/>
+<line x1="6.5905" y1="11.3841" x2="6.5905" y2="11.4471" stroke-width="0.0035"/>
+<rect x="4.3555" y="11.1971" width="0.0833" height="0.25" stroke-width="0.0035" fill="#fff"/>
+<rect x="5.3207" y="11.1971" width="0.1875" height="0.25" stroke-width="0.0035" fill="#fff"/>
+<line x1="5.3598" y1="11.3841" x2="5.3598" y2="11.4471" stroke-width="0.0035"/>
+<line x1="5.3754" y1="11.3841" x2="5.3754" y2="11.4471" stroke-width="0.0035"/>
+<line x1="5.391" y1="11.3841" x2="5.391" y2="11.4471" stroke-width="0.0035"/>
+<line x1="5.4066" y1="11.3841" x2="5.4066" y2="11.4471" stroke-width="0.0035"/>
+<line x1="5.4223" y1="11.3841" x2="5.4223" y2="11.4471" stroke-width="0.0035"/>
+<line x1="5.4379" y1="11.3841" x2="5.4379" y2="11.4471" stroke-width="0.0035"/>
+<line x1="5.4535" y1="11.3841" x2="5.4535" y2="11.4471" stroke-width="0.0035"/>
+<line x1="5.4691" y1="11.3841" x2="5.4691" y2="11.4471" stroke-width="0.0035"/>
+<rect x="7.7791" y="11.1971" width="0.0833" height="0.25" stroke-width="0.0035" fill="#fff"/>
+<rect x="8.7443" y="11.1971" width="0.1875" height="0.25" stroke-width="0.0035" fill="#fff"/>
+<line x1="8.7834" y1="11.3841" x2="8.7834" y2="11.4471" stroke-width="0.0035"/>
+<line x1="8.799" y1="11.3841" x2="8.799" y2="11.4471" stroke-width="0.0035"/>
+<line x1="8.8146" y1="11.3841" x2="8.8146" y2="11.4471" stroke-width="0.0035"/>
+<line x1="8.8302" y1="11.3841" x2="8.8302" y2="11.4471" stroke-width="0.0035"/>
+<line x1="8.8459" y1="11.3841" x2="8.8459" y2="11.4471" stroke-width="0.0035"/>
+<line x1="8.8615" y1="11.3841" x2="8.8615" y2="11.4471" stroke-width="0.0035"/>
+<line x1="8.8771" y1="11.3841" x2="8.8771" y2="11.4471" stroke-width="0.0035"/>
+<line x1="8.8927" y1="11.3841" x2="8.8927" y2="11.4471" stroke-width="0.0035"/>
+<line x1="11.2895" y1="10.3128" x2="11.2426" y2="11.0096" stroke-width="0.0035"/>
+<line x1="11.2426" y1="11.0096" x2="11.2426" y2="11.5096" stroke-width="0.0035"/>
+<line x1="11.2895" y1="10.3128" x2="11.3364" y2="11.0096" stroke-width="0.0035"/>
+<line x1="11.3364" y1="11.0096" x2="11.3364" y2="11.5096" stroke-width="0.0035"/>
+<line x1="0.6714" y1="10.3128" x2="0.6245" y2="11.0096" stroke-width="0.0035"/>
+<line x1="0.6245" y1="11.0096" x2="0.6245" y2="11.5096" stroke-width="0.0035"/>
+<line x1="0.6714" y1="10.3128" x2="0.7183" y2="11.0096" stroke-width="0.0035"/>
+<line x1="0.7183" y1="11.0096" x2="0.7183" y2="11.5096" stroke-width="0.0035"/>
+<line x1="2.4943" y1="10.3128" x2="2.4475" y2="11.0096" stroke-width="0.0035"/>
+<line x1="2.4475" y1="11.0096" x2="2.4475" y2="11.5096" stroke-width="0.0035"/>
+<line x1="2.4943" y1="10.3128" x2="2.5412" y2="11.0096" stroke-width="0.0035"/>
+<line x1="2.5412" y1="11.0096" x2="2.5412" y2="11.5096" stroke-width="0.0035"/>
+<rect x="9.9214" y="11.1971" width="0.1389" height="0.25" stroke-width="0.0035" fill="#fff"/>
+<line x1="9.9673" y1="11.3841" x2="9.9673" y2="11.4471" stroke-width="0.0035"/>
+<line x1="9.9829" y1="11.3841" x2="9.9829" y2="11.4471" stroke-width="0.0035"/>
+<line x1="9.9985" y1="11.3841" x2="9.9985" y2="11.4471" stroke-width="0.0035"/>
+<line x1="10.0141" y1="11.3841" x2="10.0141" y2="11.4471" stroke-width="0.0035"/>
+<line x1="11.7582" y1="10.3128" x2="11.7114" y2="11.0096" stroke-width="0.0035"/>
+<line x1="11.7114" y1="11.0096" x2="11.7114" y2="11.5096" stroke-width="0.0035"/>
+<line x1="11.7582" y1="10.3128" x2="11.8051" y2="11.0096" stroke-width="0.0035"/>
+<line x1="11.8051" y1="11.0096" x2="11.8051" y2="11.5096" stroke-width="0.0035"/>
+<line x1="12.1801" y1="10.3128" x2="12.1801" y2="11.0096" stroke-width="0.0035"/>
+<line x1="12.1801" y1="11.0096" x2="12.1801" y2="11.5096" stroke-width="0.0035"/>
+<rect x="0.1523" y="8.8013" width="6.7951" height="3.6042" stroke-width="0.0035" fill="none" stroke-dasharray="0.0243 0.0174"/>
+<text x="0.1107" y="12.3513" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 0.1107 12.3513)">Equipment Rack, Source End</text>
+<rect x="7.4405" y="8.8013" width="5.816" height="3.5278" stroke-width="0.0035" fill="none" stroke-dasharray="0.0243 0.0174"/>
+<text x="7.3989" y="12.2749" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 7.3989 12.2749)">Equipment Rack, Far End</text>
+<rect x="0.3086" y="11.5096" width="3.059" height="0.8264" stroke-width="0.0069" fill="none"/>
+<line x1="0.5308" y1="11.5096" x2="0.5308" y2="11.5253" stroke-width="0.0035"/>
+<path d="M0.562 11.5565C0.562 11.5393 0.548 11.5253 0.5308 11.5253C0.5136 11.5253 0.4995 11.5393 0.4995 11.5565C0.4995 11.5737 0.5136 11.5878 0.5308 11.5878C0.548 11.5878 0.562 11.5737 0.562 11.5565" stroke-width="0.0033" fill="#ffffff"/>
+<text x="0.5519" y="11.5894" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 0.5519 11.5894)">N.C.</text>
+<line x1="0.6245" y1="11.5096" x2="0.6245" y2="11.5253" stroke-width="0.0035"/>
+<path d="M0.6558 11.5565C0.6558 11.5393 0.6418 11.5253 0.6245 11.5253C0.6073 11.5253 0.5933 11.5393 0.5933 11.5565C0.5933 11.5737 0.6073 11.5878 0.6245 11.5878C0.6418 11.5878 0.6558 11.5737 0.6558 11.5565" stroke-width="0.0033" fill="#ffffff"/>
+<text x="0.6457" y="11.5894" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 0.6457 11.5894)">COM</text>
+<line x1="0.7183" y1="11.5096" x2="0.7183" y2="11.5253" stroke-width="0.0035"/>
+<path d="M0.7495 11.5565C0.7495 11.5393 0.7355 11.5253 0.7183 11.5253C0.7011 11.5253 0.687 11.5393 0.687 11.5565C0.687 11.5737 0.7011 11.5878 0.7183 11.5878C0.7355 11.5878 0.7495 11.5737 0.7495 11.5565" stroke-width="0.0033" fill="#ffffff"/>
+<text x="0.7394" y="11.5894" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 0.7394 11.5894)">N.O.</text>
+<line x1="0.812" y1="11.5096" x2="0.812" y2="11.5253" stroke-width="0.0035"/>
+<path d="M0.8433 11.5565C0.8433 11.5393 0.8293 11.5253 0.812 11.5253C0.7948 11.5253 0.7808 11.5393 0.7808 11.5565C0.7808 11.5737 0.7948 11.5878 0.812 11.5878C0.8293 11.5878 0.8433 11.5737 0.8433 11.5565" stroke-width="0.0033" fill="#ffffff"/>
+<text x="0.8332" y="11.5894" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 0.8332 11.5894)">GND STRT</text>
+<line x1="1.187" y1="11.5096" x2="1.187" y2="11.5253" stroke-width="0.0035"/>
+<path d="M1.2183 11.5565C1.2183 11.5393 1.2043 11.5253 1.187 11.5253C1.1698 11.5253 1.1558 11.5393 1.1558 11.5565C1.1558 11.5737 1.1698 11.5878 1.187 11.5878C1.2043 11.5878 1.2183 11.5737 1.2183 11.5565" stroke-width="0.0033" fill="#ffffff"/>
+<text x="1.2082" y="11.5894" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.2082 11.5894)">NTR</text>
+<line x1="1.2808" y1="11.5096" x2="1.2808" y2="11.5253" stroke-width="0.0035"/>
+<path d="M1.312 11.5565C1.312 11.5393 1.298 11.5253 1.2808 11.5253C1.2636 11.5253 1.2495 11.5393 1.2495 11.5565C1.2495 11.5737 1.2636 11.5878 1.2808 11.5878C1.298 11.5878 1.312 11.5737 1.312 11.5565" stroke-width="0.0033" fill="#ffffff"/>
+<text x="1.3019" y="11.5894" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.3019 11.5894)">C</text>
+<line x1="1.3745" y1="11.5096" x2="1.3745" y2="11.5253" stroke-width="0.0035"/>
+<path d="M1.4058 11.5565C1.4058 11.5393 1.3918 11.5253 1.3745 11.5253C1.3573 11.5253 1.3433 11.5393 1.3433 11.5565C1.3433 11.5737 1.3573 11.5878 1.3745 11.5878C1.3918 11.5878 1.4058 11.5737 1.4058 11.5565" stroke-width="0.0033" fill="#ffffff"/>
+<text x="1.3957" y="11.5894" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 1.3957 11.5894)">TN</text>
+<rect x="1.8173" y="11.5825" width="0.1875" height="0.1875" stroke-width="0.0035" fill="none"/>
+<text x="1.911" y="11.8534" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">TRUNK/ PAGE PORT</text>
+<line x1="2.4475" y1="11.5096" x2="2.4475" y2="11.5253" stroke-width="0.0035"/>
+<path d="M2.4787 11.5565C2.4787 11.5393 2.4647 11.5253 2.4475 11.5253C2.4302 11.5253 2.4162 11.5393 2.4162 11.5565C2.4162 11.5737 2.4302 11.5878 2.4475 11.5878C2.4647 11.5878 2.4787 11.5737 2.4787 11.5565" stroke-width="0.0033" fill="#ffffff"/>
+<text x="2.4686" y="11.5894" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 2.4686 11.5894)">T</text>
+<line x1="2.5412" y1="11.5096" x2="2.5412" y2="11.5253" stroke-width="0.0035"/>
+<path d="M2.5725 11.5565C2.5725 11.5393 2.5584 11.5253 2.5412 11.5253C2.524 11.5253 2.51 11.5393 2.51 11.5565C2.51 11.5737 2.524 11.5878 2.5412 11.5878C2.5584 11.5878 2.5725 11.5737 2.5725 11.5565" stroke-width="0.0033" fill="#ffffff"/>
+<text x="2.5623" y="11.5894" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 2.5623 11.5894)">R</text>
+<line x1="2.635" y1="11.5096" x2="2.635" y2="11.5253" stroke-width="0.0035"/>
+<path d="M2.6662 11.5565C2.6662 11.5393 2.6522 11.5253 2.635 11.5253C2.6177 11.5253 2.6037 11.5393 2.6037 11.5565C2.6037 11.5737 2.6177 11.5878 2.635 11.5878C2.6522 11.5878 2.6662 11.5737 2.6662 11.5565" stroke-width="0.0033" fill="#ffffff"/>
+<text x="2.6561" y="11.5894" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 2.6561 11.5894)">+</text>
+<line x1="2.7287" y1="11.5096" x2="2.7287" y2="11.5253" stroke-width="0.0035"/>
+<path d="M2.76 11.5565C2.76 11.5393 2.7459 11.5253 2.7287 11.5253C2.7115 11.5253 2.6975 11.5393 2.6975 11.5565C2.6975 11.5737 2.7115 11.5878 2.7287 11.5878C2.7459 11.5878 2.76 11.5737 2.76 11.5565" stroke-width="0.0033" fill="#ffffff"/>
+<text x="2.7498" y="11.5894" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 2.7498 11.5894)">−</text>
+<text x="0.6714" y="12.2527" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">AUX CONTACT</text>
+<text x="1.2808" y="12.0305" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">TONES</text>
+<text x="2.5881" y="12.0305" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">PAGE ONLY</text>
+<line x1="0.5087" y1="11.5786" x2="0.4864" y2="11.601" stroke-width="0.0035"/>
+<line x1="0.4864" y1="11.601" x2="0.4864" y2="12.0027" stroke-width="0.0035"/>
+<line x1="0.6025" y1="11.5786" x2="0.5801" y2="11.601" stroke-width="0.0035"/>
+<line x1="0.5801" y1="11.601" x2="0.5801" y2="12.0027" stroke-width="0.0035"/>
+<line x1="0.6962" y1="11.5786" x2="0.6739" y2="11.601" stroke-width="0.0035"/>
+<line x1="0.6739" y1="11.601" x2="0.6739" y2="12.0027" stroke-width="0.0035"/>
+<line x1="0.5801" y1="12.0027" x2="0.5801" y2="12.1416" stroke-width="0.0035"/>
+<line x1="0.4864" y1="12.0027" x2="0.4864" y2="12.0721" stroke-width="0.0035"/>
+<line x1="0.6739" y1="12.0027" x2="0.6739" y2="12.0721" stroke-width="0.0035"/>
+<line x1="0.5801" y1="12.1416" x2="0.4975" y2="12.0805" stroke-width="0.0035"/>
+<circle cx="0.5801" cy="12.1416" r="0.0111" stroke-width="0.0035" fill="#000"/>
+<text x="1.8381" y="12.5098" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">Universal Telephone Interface</text>
+<text x="1.8381" y="12.6098" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">(Bogen UTI1)</text>
+<rect x="4.1732" y="11.5096" width="2.6181" height="0.75" stroke-width="0.0069" fill="none"/>
+<rect x="4.3034" y="11.5825" width="0.1875" height="0.1875" stroke-width="0.0035" fill="none"/>
+<text x="4.3971" y="11.8534" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">POWER</text>
+<rect x="5.3207" y="11.5825" width="0.1875" height="0.1875" stroke-width="0.0035" fill="none"/>
+<text x="5.4145" y="11.8534" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">ETHERNET</text>
+<rect x="6.0568" y="11.5825" width="0.1875" height="0.1875" stroke-width="0.0035" fill="none"/>
+<text x="6.1506" y="11.8534" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">COMMAND</text>
+<rect x="6.4735" y="11.5825" width="0.1875" height="0.1875" stroke-width="0.0035" fill="none"/>
+<text x="6.5673" y="11.8534" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">FXS/FXO</text>
+<text x="5.4822" y="12.5098" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">VoIP Gateway, Source End</text>
+<text x="5.4822" y="12.6098" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">(Bogen MVP130BG)</text>
+<rect x="7.5968" y="11.5096" width="2.6181" height="0.75" stroke-width="0.0069" fill="none"/>
+<rect x="7.727" y="11.5825" width="0.1875" height="0.1875" stroke-width="0.0035" fill="none"/>
+<text x="7.8207" y="11.8534" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">POWER</text>
+<rect x="8.7443" y="11.5825" width="0.1875" height="0.1875" stroke-width="0.0035" fill="none"/>
+<text x="8.8381" y="11.8534" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">ETHERNET</text>
+<rect x="9.4805" y="11.5825" width="0.1875" height="0.1875" stroke-width="0.0035" fill="none"/>
+<text x="9.5742" y="11.8534" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">COMMAND</text>
+<rect x="9.8971" y="11.5825" width="0.1875" height="0.1875" stroke-width="0.0035" fill="none"/>
+<text x="9.9909" y="11.8534" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">FXS/FXO</text>
+<text x="8.9058" y="12.4334" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">VoIP Gateway, Far End</text>
+<text x="8.9058" y="12.5334" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">(Bogen MVP130BG)</text>
+<rect x="11.0204" y="11.5096" width="2.0799" height="0.75" stroke-width="0.0069" fill="none"/>
+<line x1="11.2426" y1="11.5096" x2="11.2426" y2="11.5253" stroke-width="0.0035"/>
+<path d="M11.2739 11.5565C11.2739 11.5393 11.2598 11.5253 11.2426 11.5253C11.2254 11.5253 11.2114 11.5393 11.2114 11.5565C11.2114 11.5737 11.2254 11.5878 11.2426 11.5878C11.2598 11.5878 11.2739 11.5737 11.2739 11.5565" stroke-width="0.0033" fill="#ffffff"/>
+<text x="11.2637" y="11.606" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 11.2637 11.606)">T</text>
+<line x1="11.3364" y1="11.5096" x2="11.3364" y2="11.5253" stroke-width="0.0035"/>
+<path d="M11.3676 11.5565C11.3676 11.5393 11.3536 11.5253 11.3364 11.5253C11.3191 11.5253 11.3051 11.5393 11.3051 11.5565C11.3051 11.5737 11.3191 11.5878 11.3364 11.5878C11.3536 11.5878 11.3676 11.5737 11.3676 11.5565" stroke-width="0.0033" fill="#ffffff"/>
+<text x="11.3575" y="11.606" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 11.3575 11.606)">R</text>
+<line x1="11.7114" y1="11.5096" x2="11.7114" y2="11.5253" stroke-width="0.0035"/>
+<path d="M11.7426 11.5565C11.7426 11.5393 11.7286 11.5253 11.7114 11.5253C11.6941 11.5253 11.6801 11.5393 11.6801 11.5565C11.6801 11.5737 11.6941 11.5878 11.7114 11.5878C11.7286 11.5878 11.7426 11.5737 11.7426 11.5565" stroke-width="0.0033" fill="#ffffff"/>
+<text x="11.7325" y="11.606" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 11.7325 11.606)">70 V</text>
+<line x1="11.8051" y1="11.5096" x2="11.8051" y2="11.5253" stroke-width="0.0035"/>
+<path d="M11.8364 11.5565C11.8364 11.5393 11.8223 11.5253 11.8051 11.5253C11.7879 11.5253 11.7739 11.5393 11.7739 11.5565C11.7739 11.5737 11.7879 11.5878 11.8051 11.5878C11.8223 11.5878 11.8364 11.5737 11.8364 11.5565" stroke-width="0.0033" fill="#ffffff"/>
+<text x="11.8262" y="11.606" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 11.8262 11.606)">COM</text>
+<line x1="12.1801" y1="11.5096" x2="12.1801" y2="11.5253" stroke-width="0.0035"/>
+<path d="M12.2114 11.5565C12.2114 11.5393 12.1973 11.5253 12.1801 11.5253C12.1629 11.5253 12.1489 11.5393 12.1489 11.5565C12.1489 11.5737 12.1629 11.5878 12.1801 11.5878C12.1973 11.5878 12.2114 11.5737 12.2114 11.5565" stroke-width="0.0033" fill="#ffffff"/>
+<text x="12.2012" y="11.606" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none" transform="rotate(-90 12.2012 11.606)">GND</text>
+<text x="11.2895" y="11.8527" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">TEL</text>
+<path d="M11.8051 11.5155L12.1801 11.5155C12.2027 11.5155 12.2211 11.5339 12.2211 11.5565C12.2211 11.5791 12.2027 11.5975 12.1801 11.5975L11.8051 11.5975C11.7825 11.5975 11.7641 11.5791 11.7641 11.5565C11.7641 11.5339 11.7825 11.5155 11.8051 11.5155" stroke-width="0.0035" fill="none"/>
+<line x1="12.2211" y1="11.5565" x2="12.2697" y2="11.5565" stroke-width="0.0035"/>
+<text x="12.2836" y="11.5808" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Shorting Clip</text>
+<text x="12.0603" y="12.4334" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">Paging Amplifier</text>
+<text x="12.0603" y="12.5334" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">(Bogen TPU60B)</text>
+<text x="0.4062" y="8.468" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-style="italic" transform="rotate(-90 0.4062 8.468)">Cable Label:</text>
+<text x="0.4895" y="8.468" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-style="italic" transform="rotate(-90 0.4895 8.468)">yy-Rack Number</text>
+<text x="0.5729" y="8.468" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-style="italic" transform="rotate(-90 0.5729 8.468)">zz-Port Number</text>
+<path d="M0.6245 7.9055L0.7182 7.9055L0.7182 8.468L0.6245 8.468Z" stroke-width="0.0035" fill="#ffffff"/>
+<text x="0.6927" y="8.1867" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" transform="rotate(-90 0.6927 8.1867)">SIR-yy-zz</text>
+<path d="M1.2807 7.9055L1.3745 7.9055L1.3745 8.468L1.2807 8.468Z" stroke-width="0.0035" fill="#ffffff"/>
+<text x="1.3489" y="8.1867" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" transform="rotate(-90 1.3489 8.1867)">AL-yy-zz</text>
+<path d="M5.3675 7.9055L5.4613 7.9055L5.4613 8.468L5.3675 8.468Z" stroke-width="0.0035" fill="#ffffff"/>
+<text x="5.4357" y="8.1867" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" transform="rotate(-90 5.4357 8.1867)">PG-yy-zz</text>
+<path d="M8.7912 7.9055L8.8849 7.9055L8.8849 8.468L8.7912 8.468Z" stroke-width="0.0035" fill="#ffffff"/>
+<text x="8.8593" y="8.1867" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" transform="rotate(-90 8.8593 8.1867)">PG-yy-zz</text>
+<path d="M11.7113 7.9055L11.805 7.9055L11.805 8.468L11.7113 8.468Z" stroke-width="0.0035" fill="#ffffff"/>
+<text x="11.7795" y="8.1867" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none" transform="rotate(-90 11.7795 8.1867)">ZN-yy-zz</text>
+<text x="1.3958" y="11.2319" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.3958 11.2319)">Red</text>
+<text x="1.302" y="11.2319" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.302 11.2319)">Black</text>
+<text x="11.2639" y="11.2319" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 11.2639 11.2319)">Blue</text>
+<text x="11.3576" y="11.2319" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 11.3576 11.2319)">Green</text>
+<text x="0.6458" y="11.2319" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 0.6458 11.2319)">Red</text>
+<text x="0.7395" y="11.2319" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 0.7395 11.2319)">Black</text>
+<text x="2.4687" y="11.2319" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.4687 11.2319)">Blue</text>
+<text x="2.5625" y="11.2319" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.5625 11.2319)">Green</text>
+<text x="11.7326" y="11.2319" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 11.7326 11.2319)">Red</text>
+<text x="11.8264" y="11.2319" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 11.8264 11.2319)">Black</text>
+<text x="12.2014" y="11.2319" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 12.2014 11.2319)">Green</text>
 </g></svg>

@@ -1,6 +1,6 @@
 import { TEXT, WEIGHT, bounds, pt, textWidth, type Box, type Prim } from "./geometry.ts";
 import { textBox } from "./collisions.ts";
-import { arrowHead } from "./annotate.ts";
+import { arrowHead, keyBubbleScale } from "./annotate.ts";
 import { BUBBLE_R, bubble } from "./door-view.ts";
 import { formatHeight } from "./parts.ts";
 import { placeSymbol } from "./symbols/index.ts";
@@ -22,11 +22,19 @@ export interface ViewOut {
 
 /** Key bubble on the part at (x, y), or set off by (dx, dy) with a leader that leaves at an angle and ends on the part. */
 export function keyAt(x: number, y: number, key: number, dx = 0, dy = 0): Prim[] {
-  if (!dx && !dy) return bubble(x, y, key);
+  if (!dx && !dy) return avBubble(x, y, key);
   const bx = x + dx;
   const by = y + dy;
   const d = Math.hypot(dx, dy);
-  return [{ t: "line", x1: bx - (dx / d) * BUBBLE_R, y1: by - (dy / d) * BUBBLE_R, x2: x, y2: y, w: WEIGHT.thin, tag: "keyLeader" }, ...bubble(bx, by, key)];
+  const r = BUBBLE_R * keyBubbleScale(key);
+  return [{ t: "line", x1: bx - (dx / d) * r, y1: by - (dy / d) * r, x2: x, y2: y, w: WEIGHT.thin, tag: "keyLeader" }, ...avBubble(bx, by, key)];
+}
+
+/** Schneider's bubble, grown to its number when it has two digits (keyBubbleScale). */
+function avBubble(x: number, y: number, key: number): Prim[] {
+  const k = keyBubbleScale(key);
+  if (k === 1) return bubble(x, y, key);
+  return [...placeSymbol("keyBubble", x, y, { tag: "bubble", scale: k }), ...bubble(x, y, key).filter((p) => p.t === "text")];
 }
 
 /**

@@ -18,9 +18,9 @@
 <path d="M1.9444 1.7302L1.8973 1.6831L1.8663 1.6831" stroke-width="0.0035" fill="none"/>
 <text x="1.8621" y="1.7055" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="end" stroke="none">U3</text>
 <text x="2.6027" y="0.5435" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.6027 0.5435)">From Telephone</text>
-<text x="2.686" y="0.5435" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.686 0.5435)">System Trunk or</text>
-<text x="2.7694" y="0.5435" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.7694 0.5435)">Page Port (By</text>
-<text x="2.8527" y="0.5435" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.8527 0.5435)">Others)</text>
+<text x="2.686" y="0.5435" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.686 0.5435)">System Loop</text>
+<text x="2.7694" y="0.5435" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.7694 0.5435)">Start Trunk Port</text>
+<text x="2.8527" y="0.5435" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.8527 0.5435)">(By Others)</text>
 <line x1="2.5747" y1="0.591" x2="2.5747" y2="3.9452" stroke-width="0.0139"/>
 <line x1="3.158" y1="3.0608" x2="3.158" y2="1.8827" stroke-width="0.0139"/>
 <line x1="3.158" y1="1.8827" x2="7.2309" y2="1.8827" stroke-width="0.0139"/>

@@ -140,6 +140,8 @@ export function routeInBox(pen: Pen, ends: BoxEnd[], b: BoxBands, landed: Set<st
     }
     if (r.second) {
       fanSeg(pen, r.net, r.tx, b.devTop - pt(3), r.px + pt(0.6), b.devTop);
+      // The out-cable's conductor is named too (M3 names every fanned conductor), higher on its drop than the in-cable's word.
+      pen.prims.push({ t: "text", x: r.tx + SE.colorDx, y: b.levelMax + (b.devTop - b.levelMax) * 0.28, s: r.color, size: TEXT.body, rot: -90, anchor: "middle", halo: true, tag: "color" });
       return;
     }
     // Color word on the drop below the box, as on a plain fan.
