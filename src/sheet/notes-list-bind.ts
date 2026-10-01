@@ -227,6 +227,42 @@ async function onKeyDown(event: KeyboardEvent): Promise<void> {
   }
 }
 
+/**
+ * A repaint rebuilds the Notes list and the paper's Notes frame. The note he
+ * is typing in, and its caret, come back afterwards, as `keepPanelFocus` does
+ * for the properties panel. The list sits outside the paint's slots and
+ * carries the typed text, so the paint after a keystroke (the save answering,
+ * a toast) is a full one: it used to drop the caret on the desk mid word, and
+ * the next letters opened the command line instead of reaching the note.
+ * `main.ts` calls this around each paint.
+ */
+export function keepNoteFocus(): () => void {
+  const active = typeof document === "undefined" ? null : document.activeElement;
+  if (!(active instanceof HTMLTextAreaElement)) {
+    return () => {};
+  }
+  const on: "list" | "paper" | null = active.dataset.nlText !== undefined ? "list" : active.matches(PAPER_FIELD) ? "paper" : null;
+  const id = on ? noteIdOf(active) : "";
+  if (!on || !id) {
+    return () => {};
+  }
+  const [start, end] = [active.selectionStart, active.selectionEnd];
+  return () => {
+    const field =
+      on === "paper"
+        ? document.querySelector<HTMLTextAreaElement>(`[data-notes-frame] [data-note-id="${CSS.escape(id)}"] [data-note-text]`)
+        : document.querySelector<HTMLTextAreaElement>(`${FIELD}[data-nl-text="${CSS.escape(id)}"]`);
+    if (!field || field === document.activeElement || field.disabled) {
+      return;
+    }
+    field.focus({ preventScroll: true });
+    field.setSelectionRange(Math.min(start, field.value.length), Math.min(end, field.value.length));
+    if (on === "list") {
+      fitRow(field);
+    }
+  };
+}
+
 /** Size every row to its text after a repaint. */
 export function fitNoteRows(root: ParentNode = document): void {
   root.querySelectorAll<HTMLTextAreaElement>(FIELD).forEach(fitRow);

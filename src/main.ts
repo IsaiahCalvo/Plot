@@ -95,7 +95,7 @@ import { CHROME_SURFACES } from "./shell/layout.ts";
 import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
-import { focusNoteRow, installNotesList, notesListActions } from "./sheet/notes-list-bind.ts";
+import { focusNoteRow, installNotesList, keepNoteFocus, notesListActions } from "./sheet/notes-list-bind.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml, tileWords } from "./sheet/stencil.ts";
 import { bindDuplicateExtras, nextDuplicateFloor, renderDuplicateDialogHtml, suggestedDuplicateTitle, type DuplicatePrompt } from "./sheet/duplicate-ui.ts";
 import {
@@ -700,6 +700,7 @@ function render(): void {
   }
   paintCounts.full += 1;
   const restorePanelFocus = keepPanelFocus();
+  const restoreNoteFocus = keepNoteFocus();
   const restoreDeviceFocus = keepDeviceFocus();
   clearPortaledPopovers();
   stashUnderlayGraphic(app);
@@ -716,6 +717,7 @@ function render(): void {
   placeFlyouts();
   reattachTextEditor();
   restorePanelFocus();
+  restoreNoteFocus();
   restoreDeviceFocus();
   followDerivedRooms();
   syncSheetStrip();
@@ -731,6 +733,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
     return false;
   }
   const restorePanelFocus = names.includes("props") ? keepPanelFocus() : () => {};
+  const restoreNoteFocus = keepNoteFocus();
   const restoreDeviceFocus = keepDeviceFocus();
   // The Device layer is patched mark by mark, not swapped (sheet/device-layer.ts).
   const slotNames = names.includes("devices") && patchDeviceLayer(app) ? names.filter((name) => name !== "devices") : names;
@@ -751,6 +754,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   applyChromeState();
   reattachTextEditor();
   restorePanelFocus();
+  restoreNoteFocus();
   restoreDeviceFocus();
   // A patch can take the focused node with it (a picked Device's mark). The
   // desk takes the keys back, as a full paint's bind does, so Esc, Ctrl+0 and
