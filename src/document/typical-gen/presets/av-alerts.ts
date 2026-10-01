@@ -66,7 +66,7 @@ export const SIREN_V4: TypicalSpec = {
   context: {
     kind: "av",
     ...PAGING,
-    views: [{ mount: "wall", caption: "Surface Wall Mounted - Interior", widthIn: 48, wall: "hatched" }],
+    views: [{ mount: "wall", caption: "Concrete Surface Wall Mounted - Interior", widthIn: 48, wall: "hatched" }],
   },
   // The UTI1 is the head-end's (Type V10): drawn in the wiring, not keyed here.
   parts: [SIREN, SIGNAL_BOX, UTI1_V4, { ...HEAD_RACK, label: "Equipment Rack, Source End" }],

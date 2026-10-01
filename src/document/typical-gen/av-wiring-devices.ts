@@ -139,8 +139,11 @@ function art(slot: AvSlot, top: number): Prim[] {
   const left = jackRight;
   const room = box.x + box.w - left;
   if (hasCoil(part)) {
-    // Bogen's T725 right of the two screws in use: the tap (left) to the primary's bottom lead,
-    // COM (right) to its top lead, each leaving its screw sideways so no wire runs through a name.
+    // Bogen's T725 right of the two screws in use, wired as Bogen's "Speaker with Recessed Volume
+    // Control Assembly": the tap (70 V) to the primary's top end, COM to its bottom end. The tap
+    // leaves its screw to the left and drops to the top end; COM leaves to the right, passes over
+    // the transformer and the speaker, down their right side and under them to the bottom end, so
+    // the two leads never cross (the strip puts the tap left of COM, Bogen's order).
     const com = slot.pins.get("COM")!;
     const tap = slot.pins.get(part.tapTerminal!)!;
     const lx = Math.max(com, tap) + pt(8);
@@ -150,9 +153,10 @@ function art(slot: AvSlot, top: number): Prim[] {
     const cy = top + SE.pitch / 2;
     const wire = (pts: [number, number][]): Prim => ({ t: "poly", pts, w: WEIGHT.wire, tag: "art:lead" });
     const out = [...placeSymbol("bogenT725", ox, y, { tag: "art:transformer" }), ...placeSymbol("bogenSpeakerIcon", sx, sy, { tag: "art:speaker" })];
-    const [l, r] = tap < com ? [tap, com] : [com, tap];
-    out.push(wire([[r + TERMINAL_R, cy], [r + pt(4), cy], [r + pt(4), y], [lx, y]]));
-    out.push(wire([[l - TERMINAL_R, cy], [l - pt(4), cy], [l - pt(4), y + COIL_H], [lx, y + COIL_H]]));
+    out.push(wire([[tap - TERMINAL_R, cy], [tap - pt(4), cy], [tap - pt(4), y], [lx, y]]));
+    const ex = sx + pt(5);
+    const by = y + COIL_H + pt(4);
+    out.push(wire([[com + TERMINAL_R, cy], [ex, cy], [ex, by], [lx - pt(4), by], [lx - pt(4), y + COIL_H], [lx, y + COIL_H]]));
     // Secondary to the voice coil.
     const qx = ox + 0.13194;
     const mx = sx - 0.13082;

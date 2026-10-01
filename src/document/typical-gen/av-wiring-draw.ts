@@ -9,9 +9,10 @@ import type { CableSpec, PartSpec, Terminal } from "./types.ts";
  * Pieces of the AV wiring diagram (av-wiring.ts lays them out): the plug on a
  * cord, SE-011's telecom outlet with the patch cord down to the device, the
  * fan of a cable's conductors onto a device's screws or leads, the dashed
- * Junction Box, and a factory shorting clip. Wires never hop: where two must
- * cross they cross plainly, as SE-011 SEC-M01 M3 draws its TRG lead over the
- * 12V and GND leads (a dot means a splice, nothing else).
+ * Junction Box, and a factory shorting clip. Cable conductors cross plainly,
+ * as SE-011 SEC-M01 M3 draws its TRG lead over the 12V and GND leads (a dot
+ * means a splice, nothing else). A jumper between a device's own screws hops
+ * a wire it passes, as Edwards 5530M Fig. 6 draws (av-wiring-ends.ts).
  */
 
 /** Plug of a cord at a jack: RJ45 as SE-011 draws it, a narrower RJ11, or a barrel power plug. */
