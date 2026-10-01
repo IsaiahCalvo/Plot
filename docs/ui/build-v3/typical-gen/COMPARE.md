@@ -159,3 +159,28 @@ SCHNEIDER_DIR=.../references/schneider BOGEN_DIR=.../bogen/connectivity-drawings
 ```
 
 **In the library.** `typicals-builtin-av.ts` ships V1–V10 as kind `av`, section V. Valcom is not used (its terminals are not published).
+**Not done here.** The S typicals are generator presets; they are not yet in the built-in Typicals library (`typicals-builtin.ts` has no AV kind). Valcom is not used (its terminals are not published).
+
+## Scene lift (2026-10-01): Schneider's camera columns by construction
+
+The audits found the camera typicals drawn from a few stock scenes. Rock Center (cam-rc-*, and N1) and Columbia (cam-col-*) are now **Schneider's own columns, lifted from the PDF**, with only the device art crisp and the revision marks left off. Fix record: `audit/cameras-rc-col-fixes.md` (with 300 dpi check sheets in `audit/cameras-rc-col-fixes/`).
+
+### Pipeline (general: any job, any column)
+1. **Regions**: `scripts/typical-gen/scene-regions/<job>.json`, one entry per typical: `pdf` (job key), `page`, `rect` (the column, points as the page *displays*; rotated sheets are mapped through `page.rotation_matrix`), optional `own` (a wider rect for what belongs to it: a last column on a page owns the margin to its right; a word or path belongs to the column holding its middle), `clouds: true` (drop revision clouds: chains of 16+ arcs), `drop` (rects whose paths and words are left off, e.g. the delta and its digit), and `art`.
+2. **Lift**: `SCHNEIDER_DIR=<references/schneider> python3 scripts/typical-gen/lift-scene.py [region ...]` writes `src/document/typical-gen/scenes/<region>.ts`: every path (PyMuPDF `get_drawings`, stacked copies dropped, page paint order from MuPDF's bbox log), every word run (`rawdict`: text, face, size, origin, turn, PDF advance), and every **pattern hatch**: Schneider's CAD export fills slabs and walls with a tiling pattern whose cell is a 16 px raster (`scene_lift_hatch.py` turns each cell's ink into vector slashes or stipple squares and repeats it over the outline at his pitch and phase).
+3. **Art** (`art` entries): `{ "img": k, "part": "CAM", "rot": 90, "hug": "right" }` maps image k (the lift lists unmapped images) to a part. The box is the ink bounds of his raster; an opaque white mask stands where his picture was; the part's catalog art (Axis dimension-drawing line work, `symbols/camera-art.ts`) is turned by `rot` (clockwise from its stored pose: cameras hang from their base, recessed mounts stand flange down) and fitted to the box. `"use": "<art id>"` picks another drawing of the same product in Schneider's pose (Q2: Axis's side view with the weathershield). `"trace": true, "inner": false` traces his picture's silhouette when the maker publishes no vector drawing (TQ5001-E). A vector device of his (Columbia cameras, RC O1 sensor) gets `{ "part", "rect" }` instead: his line work is kept and tagged, and is only replaced when a library typical swaps that device.
+4. **Binds**: `node --experimental-strip-types scripts/typical-gen/scene-binds.mjs` finds, for every preset with `scene`, the runs that say its title, key lines, box labels, terminal names, cable label / home / tag words and notes, and writes `scene-regions/binds.json`; run the lift again to mark them. A value it cannot find is printed: make the preset say what Schneider wrote.
+5. **Preset**: give the TypicalSpec `scene: "<region>"` (cameraTypical's `scene` input). `generateTypical` then draws `scene-typical.ts`: the scene, art in the boxes, bound words from data (his lines while the data agrees, set again in his face and size when it does not), and keeps the semantic wiring model for the terminal editor and schedules. Import the new scene files in `scenes/index.ts`.
+6. **Check**: `SCHNEIDER_DIR=... node --experimental-strip-types scripts/typical-gen/scene-check.mjs <out> [region ...]` renders both at 300 dpi and writes `-side`, `-overlay`, `-diff` PNGs and a mismatch figure per region. Then regenerate the review set (`review.mjs`) and add the region to `test/typical-gen-scenes.test.ts`'s list.
+
+### EDC library
+`presets/camera-library.ts` builds every EDC typical with `swapDevices(<closest Schneider preset>, code, title, { CAM: "<catalog key>", MK1: ... })`: same scene, same construction, notes and wiring; the swapped parts' art fills Schneider's boxes (kept in proportion against the mounting face), their key words and terminals change, and `sceneSwap` names them so his vector device line work for those parts is left out.
+
+### Fonts
+Calibri → Carlito and Arial → Liberation Sans (approved, metric-identical). **550 Madison sets its details in Verdana** (for the 550 fixer): the lift writes face `verdana`; Plot draws it in **DejaVu Sans** (the free descendant of Bitstream Vera, Verdana's closest metric relative), and every lifted Verdana run carries the advance Schneider's Verdana set (`len`), applied as SVG `textLength` with `lengthAdjust="spacingAndGlyphs"`, a per-run width scale, so each string is exactly as wide as his. **This substitution needs Isaiah's approval.** The PDF print path sets Verdana runs in Liberation Sans for now.
+
+### Collisions
+A lifted drawing carries `lifted` (the count of scene prims, art included). `findCollisions` checks only what Plot sets afterwards (re-set words) against everything; the scene against itself is Schneider's sheet and may touch.
+
+### Left off, for Isaiah
+Columbia's revision clouds and delta 4 (job revision marks).

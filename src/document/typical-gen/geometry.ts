@@ -21,7 +21,7 @@ export const TEXT = { body: 5.04, name: 6, title: 9.96 } as const;
  * (paragraphs, terminal names, callouts; the whole camera sheet). Plot ships
  * Carlito and uses Liberation Sans, metric-compatible with each.
  */
-export type Face = "calibri" | "arial";
+export type Face = "calibri" | "arial" | "verdana";
 
 let bodyFace: Face = "calibri";
 /** The face for text that does not name one. Set per typical while it is generated. */
@@ -55,9 +55,11 @@ export type Prim =
       halo?: boolean;
       /** Typeface; omitted = the typical's body face. */
       font?: Face;
+      /** Advance width measured on Schneider's PDF, inches (lifted scene words). Verdana words are fitted to it. */
+      len?: number;
       tag?: string;
     }
-  | { t: "path"; segs: PathSeg[]; w: number; fill?: string; dash?: number[]; tag?: string };
+  | { t: "path"; segs: PathSeg[]; w: number; fill?: string; dash?: number[]; tag?: string; /** Even-odd fill (lifted scene paths). */ evenOdd?: boolean; /** Stroke colour when not black. */ stroke?: string };
 
 export interface Drawing {
   width: number;
@@ -65,6 +67,8 @@ export interface Drawing {
   prims: Prim[];
   /** Body typeface of text that does not name one. */
   face?: Face;
+  /** The first `lifted` prims are Schneider's scene (scene-typical.ts): the collision checker compares only later prims with them. */
+  lifted?: number;
 }
 
 export interface Box {
@@ -87,7 +91,8 @@ function metricsFor(style: TextStyle = {}) {
   const f = style.font ?? bodyFace;
   const full = `${f}${style.bold ? "-bold" : ""}${style.italic ? "-italic" : ""}`;
   const one = `${f}${style.bold ? "-bold" : style.italic ? "-italic" : ""}`;
-  return FONT_METRICS[full] ?? FONT_METRICS[one] ?? FONT_METRICS[f]!;
+  // Verdana (550 Madison) has no metrics here: scene words carry their PDF advance (`len`); else Arial stands in.
+  return FONT_METRICS[full] ?? FONT_METRICS[one] ?? FONT_METRICS[f] ?? FONT_METRICS[full.replace(f, "arial")] ?? FONT_METRICS.arial!;
 }
 
 /** Text width in inches, from the real advance widths of Carlito / Liberation Sans. */

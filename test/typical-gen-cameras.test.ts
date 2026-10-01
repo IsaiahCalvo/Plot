@@ -108,5 +108,5 @@ describe("camera typicals", () => {
       expect(r.s[0]).toBeGreaterThan(r.rect[0]!);
       expect(r.s[0]).toBeLessThan(r.rect[2]!);
     }
-  });
+  }, 30_000); // generates all 53 camera typicals
 });

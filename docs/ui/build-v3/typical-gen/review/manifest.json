@@ -153,10 +153,10 @@
       "schneider": "n1-recessed-schneider.png",
       "plotSvg": "n1-recessed-plot.svg",
       "plotPng": "n1-recessed-plot.png",
-      "changed": "The mount is Axis's own vector drawing (TP3202 dimension drawing, side view, upside down), crisp, no white background, at Schneider's size and place. Slab hatch redrawn from Schneider's pattern tile: 45 deg, 6 pt pitch.",
+      "changed": "Lifted from SE-011 by construction (scripts/typical-gen/lift-scene.py): every path and word of SEC-O01 in place, the slab hatch as vector line work at Schneider's pitch and phase; Axis's vector art (TP3202, P3265-LV) fitted to the ink bounds of his two rasters.",
       "justified": [
-        "The threaded rod reads solid black: Axis draws its thread with many short lines.",
-        "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
+        "Fonts: Liberation Sans for Arial (metric twin), so glyph edges differ by under a pixel at 300 dpi.",
+        "Device art is Axis's line drawing in Schneider's box, not his raster."
       ]
     },
     {
@@ -167,10 +167,10 @@
       "schneider": "n1-surface-schneider.png",
       "plotSvg": "n1-surface-plot.svg",
       "plotPng": "n1-surface-plot.png",
-      "changed": "The camera is Axis's own vector P3265-LV side view, upside down, at Schneider's size; no raster, no background. Hatch as recessed.",
+      "changed": "Lifted from SE-011 by construction (scripts/typical-gen/lift-scene.py): every path and word of SEC-O01 in place, the slab hatch as vector line work at Schneider's pitch and phase; Axis's vector art (TP3202, P3265-LV) fitted to the ink bounds of his two rasters.",
       "justified": [
-        "The body's band line sits near the dome, where Axis's drawing has it; Schneider's blurred raster shows it near the base and thick black bands that are scaling artefacts.",
-        "Surface camera is drawn larger than the recessed one (1:10 vs 1:14) because Schneider placed his two pictures at those sizes; Plot keeps his placement so the box, outlet and leaders still meet the camera."
+        "Fonts: Liberation Sans for Arial (metric twin), so glyph edges differ by under a pixel at 300 dpi.",
+        "Device art is Axis's line drawing in Schneider's box, not his raster."
       ]
     },
     {
@@ -181,10 +181,10 @@
       "schneider": "n1-wiring-schneider.png",
       "plotSvg": "n1-wiring-plot.svg",
       "plotPng": "n1-wiring-plot.png",
-      "changed": "Telecom outlet box is Schneider's 58.5 x 72 pt (was 55.5 x 68.25); junction box top on SE-011's sheet line.",
+      "changed": "Lifted from SE-011 by construction (scripts/typical-gen/lift-scene.py): every path and word of SEC-O01 in place, the slab hatch as vector line work at Schneider's pitch and phase; Axis's vector art (TP3202, P3265-LV) fitted to the ink bounds of his two rasters.",
       "justified": [
-        "The cable runs on the junction box's centre line; Schneider's runs 4.5 pt left of it, with no rule behind it.",
-        "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
+        "Fonts: Liberation Sans for Arial (metric twin), so glyph edges differ by under a pixel at 300 dpi.",
+        "Device art is Axis's line drawing in Schneider's box, not his raster."
       ]
     },
     {
@@ -195,10 +195,10 @@
       "schneider": "n1-whole-schneider.png",
       "plotSvg": "n1-whole-plot.svg",
       "plotPng": "n1-whole-plot.png",
-      "changed": "Everything above. No raster anywhere in the output (a test checks the SVG).",
+      "changed": "Lifted from SE-011 by construction (scripts/typical-gen/lift-scene.py): every path and word of SEC-O01 in place, the slab hatch as vector line work at Schneider's pitch and phase; Axis's vector art (TP3202, P3265-LV) fitted to the ink bounds of his two rasters.",
       "justified": [
-        "Wiring is centred under the column; Schneider's sits 17 pt right of centre.",
-        "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
+        "Fonts: Liberation Sans for Arial (metric twin), so glyph edges differ by under a pixel at 300 dpi.",
+        "Device art is Axis's line drawing in Schneider's box, not his raster."
       ]
     },
     {
@@ -393,12 +393,10 @@
       "schneider": "cam-rc-n2-schneider.png",
       "plotSvg": "cam-rc-n2-plot.svg",
       "plotPng": "cam-rc-n2-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: the maker's crisp vector drawing (Axis dimension drawings) fitted to the ink bounds of Schneider's raster, so outline box, size and position are his; the TQ5001-E wall mount has no maker drawing and is Schneider's picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
       ]
     },
     {
@@ -409,12 +407,10 @@
       "schneider": "cam-rc-n3-schneider.png",
       "plotSvg": "cam-rc-n3-plot.svg",
       "plotPng": "cam-rc-n3-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: the maker's crisp vector drawing (Axis dimension drawings) fitted to the ink bounds of Schneider's raster, so outline box, size and position are his; the TQ5001-E wall mount has no maker drawing and is Schneider's picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
       ]
     },
     {
@@ -425,12 +421,10 @@
       "schneider": "cam-rc-p1-schneider.png",
       "plotSvg": "cam-rc-p1-plot.svg",
       "plotPng": "cam-rc-p1-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: the maker's crisp vector drawing (Axis dimension drawings) fitted to the ink bounds of Schneider's raster, so outline box, size and position are his; the TQ5001-E wall mount has no maker drawing and is Schneider's picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
       ]
     },
     {
@@ -441,12 +435,10 @@
       "schneider": "cam-rc-p2-schneider.png",
       "plotSvg": "cam-rc-p2-plot.svg",
       "plotPng": "cam-rc-p2-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: the maker's crisp vector drawing (Axis dimension drawings) fitted to the ink bounds of Schneider's raster, so outline box, size and position are his; the TQ5001-E wall mount has no maker drawing and is Schneider's picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
       ]
     },
     {
@@ -457,12 +449,10 @@
       "schneider": "cam-rc-p3-schneider.png",
       "plotSvg": "cam-rc-p3-plot.svg",
       "plotPng": "cam-rc-p3-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: the maker's crisp vector drawing (Axis dimension drawings) fitted to the ink bounds of Schneider's raster, so outline box, size and position are his; the TQ5001-E wall mount has no maker drawing and is Schneider's picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
       ]
     },
     {
@@ -473,12 +463,10 @@
       "schneider": "cam-rc-p4-schneider.png",
       "plotSvg": "cam-rc-p4-plot.svg",
       "plotPng": "cam-rc-p4-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: the maker's crisp vector drawing (Axis dimension drawings) fitted to the ink bounds of Schneider's raster, so outline box, size and position are his; the TQ5001-E wall mount has no maker drawing and is Schneider's picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
       ]
     },
     {
@@ -489,12 +477,10 @@
       "schneider": "cam-rc-q1-schneider.png",
       "plotSvg": "cam-rc-q1-plot.svg",
       "plotPng": "cam-rc-q1-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: the maker's crisp vector drawing (Axis dimension drawings) fitted to the ink bounds of Schneider's raster, so outline box, size and position are his; the TQ5001-E wall mount has no maker drawing and is Schneider's picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
       ]
     },
     {
@@ -505,12 +491,10 @@
       "schneider": "cam-rc-q2-schneider.png",
       "plotSvg": "cam-rc-q2-plot.svg",
       "plotPng": "cam-rc-q2-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: the maker's crisp vector drawing (Axis dimension drawings) fitted to the ink bounds of Schneider's raster, so outline box, size and position are his; the TQ5001-E wall mount has no maker drawing and is Schneider's picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
       ]
     },
     {
@@ -521,12 +505,10 @@
       "schneider": "cam-rc-o1-schneider.png",
       "plotSvg": "cam-rc-o1-plot.svg",
       "plotPng": "cam-rc-o1-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: the maker's crisp vector drawing (Axis dimension drawings) fitted to the ink bounds of Schneider's raster, so outline box, size and position are his; the TQ5001-E wall mount has no maker drawing and is Schneider's picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
       ]
     },
     {
@@ -537,12 +519,10 @@
       "schneider": "cam-rc-p5-schneider.png",
       "plotSvg": "cam-rc-p5-plot.svg",
       "plotPng": "cam-rc-p5-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: the maker's crisp vector drawing (Axis dimension drawings) fitted to the ink bounds of Schneider's raster, so outline box, size and position are his; the TQ5001-E wall mount has no maker drawing and is Schneider's picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
       ]
     },
     {
@@ -553,12 +533,10 @@
       "schneider": "cam-rc-r1-schneider.png",
       "plotSvg": "cam-rc-r1-plot.svg",
       "plotPng": "cam-rc-r1-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: the maker's crisp vector drawing (Axis dimension drawings) fitted to the ink bounds of Schneider's raster, so outline box, size and position are his; the TQ5001-E wall mount has no maker drawing and is Schneider's picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
       ]
     },
     {
@@ -889,12 +867,10 @@
       "schneider": "cam-col-n1-schneider.png",
       "plotSvg": "cam-col-n1-plot.svg",
       "plotPng": "cam-col-n1-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Columbia's revision clouds and delta 4 are job revision marks and are left off (needs Isaiah's sign-off)."
       ]
     },
     {
@@ -905,12 +881,10 @@
       "schneider": "cam-col-n2-schneider.png",
       "plotSvg": "cam-col-n2-plot.svg",
       "plotPng": "cam-col-n2-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Columbia's revision clouds and delta 4 are job revision marks and are left off (needs Isaiah's sign-off)."
       ]
     },
     {
@@ -921,12 +895,10 @@
       "schneider": "cam-col-n3-schneider.png",
       "plotSvg": "cam-col-n3-plot.svg",
       "plotPng": "cam-col-n3-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Columbia's revision clouds and delta 4 are job revision marks and are left off (needs Isaiah's sign-off)."
       ]
     },
     {
@@ -937,12 +909,10 @@
       "schneider": "cam-col-o1-schneider.png",
       "plotSvg": "cam-col-o1-plot.svg",
       "plotPng": "cam-col-o1-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Columbia's revision clouds and delta 4 are job revision marks and are left off (needs Isaiah's sign-off)."
       ]
     },
     {
@@ -953,12 +923,10 @@
       "schneider": "cam-col-o2-schneider.png",
       "plotSvg": "cam-col-o2-plot.svg",
       "plotPng": "cam-col-o2-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Columbia's revision clouds and delta 4 are job revision marks and are left off (needs Isaiah's sign-off)."
       ]
     },
     {

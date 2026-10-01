@@ -1,5 +1,5 @@
 import { generateTypical, type Drawing, type Prim, type TypicalSpec } from "./typical-gen/index.ts";
-import { textWidth } from "./typical-gen/geometry.ts";
+import { textWidth, type Face } from "./typical-gen/geometry.ts";
 import { typicalGenInput } from "./typical-gen-input.ts";
 import type { Typical } from "./typicals.ts";
 
@@ -47,7 +47,7 @@ function drawable(spec: TypicalSpec): TypicalSpec {
   return { ...spec, cables: spec.cables.map((c) => ({ ...c, conductors: c.conductors.map((k) => ({ ...k, to: k.to.filter((r) => ids.has(r.part)) })) })) };
 }
 
-function inkBox(prims: readonly Prim[], face: "calibri" | "arial"): GeneratedColumn["box"] {
+function inkBox(prims: readonly Prim[], face: Face): GeneratedColumn["box"] {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const add = (x: number, y: number): void => {
     x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
@@ -60,7 +60,7 @@ function inkBox(prims: readonly Prim[], face: "calibri" | "arial"): GeneratedCol
     else if (p.t === "ellipse") { add(p.cx - p.rx, p.cy - p.ry); add(p.cx + p.rx, p.cy + p.ry); }
     else if (p.t === "path") for (const sg of p.segs) for (let i = 1; i + 1 < sg.length; i += 2) add(sg[i] as number, sg[i + 1] as number);
     else if (p.t === "text") {
-      const w = textWidth(p.s, p.size, { font: p.font ?? face, bold: p.bold, italic: p.italic });
+      const w = p.len ?? textWidth(p.s, p.size, { font: p.font ?? face, bold: p.bold, italic: p.italic });
       const size = p.size / 72;
       const start = p.anchor === "middle" ? -w / 2 : p.anchor === "end" ? -w : 0;
       if (p.rot === -90 || p.rot === 270) { add(p.x - size, p.y - start - w); add(p.x + size * 0.25, p.y - start); }
@@ -76,7 +76,8 @@ function build(spec: TypicalSpec, hash: string): GeneratedResult {
   try {
     const out = generateTypical(drawable(spec));
     const face = out.drawing.face ?? spec.font ?? "calibri";
-    const prims = out.drawing.prims.filter((p) => p.tag !== "title");
+    // The sheet prints the title itself; a lifted scene's sheet border and column rules (tag "frame") are the sheet's too.
+    const prims = out.drawing.prims.filter((p) => p.tag !== "title" && p.tag !== "frame");
     const drawing: Drawing = { ...out.drawing, prims, face };
     return { ok: true, column: { drawing, box: inkBox(prims, face), hash } };
   } catch (error) {
