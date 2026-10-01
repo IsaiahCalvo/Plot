@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { editorBodyHtml, type EditorView } from "../src/sheet/terminal-editor-view.ts";
+import { editorFootHtml } from "../src/sheet/terminal-editor-panes.ts";
+import { editorBodyHtml, swatch, type EditorView } from "../src/sheet/terminal-editor-view.ts";
 import { devicePreviewSvg } from "../src/sheet/terminal-preview.ts";
 import { BUILTIN_A2, BUILTIN_A5 } from "../src/document/typicals-builtin-wiring.ts";
 import { builtinLibraryParts } from "../src/document/typicals-builtin-wiring.ts";
@@ -53,9 +54,41 @@ describe("terminal editor markup", () => {
   });
 });
 
+describe("terminal editor polish", () => {
+  it("has one row height: the wire sits in its own column, not under the name", () => {
+    const html = editorBodyHtml(view());
+    expect(html).not.toContain("te-wires");
+    expect(html.match(/<td class="te-wire-cell">/g)).toHaveLength(10);
+    expect(html).toContain("<th>Pin</th><th>Name</th><th>Wire</th><th>Kind</th><th>Lead</th>");
+  });
+
+  it("shows one picture stage with a keyed zoom bar, and switches to the whole diagram", () => {
+    const part = editorBodyHtml(view());
+    expect(part.match(/data-te-stage="part"/g)).toHaveLength(1);
+    expect(part).toMatch(/data-te-zoom="in"[^>]*data-te-key="zoom-in"/);
+    expect(part).toContain('data-te-view="part" data-te-key="view-part" aria-pressed="true"');
+    const whole = editorBodyHtml({ ...view(), wholeOpen: true });
+    expect(whole).toContain('data-te-stage="whole"');
+    expect(whole).toContain('data-te-view="whole" data-te-key="view-whole" aria-pressed="true"');
+  });
+
+  it("keeps Done the one primary button, the library tools secondary on its left", () => {
+    const foot = editorFootHtml(view());
+    expect(foot.match(/is-primary/g)).toHaveLength(1);
+    expect(foot.indexOf("data-te-use-part")).toBeLessThan(foot.indexOf('data-te-key="done"'));
+    expect(editorFootHtml({ ...view(), savingAs: true }).match(/is-primary/g)).toHaveLength(1);
+  });
+
+  it("draws a swatch for a wire color, both halves for a striped one, an outline when unknown", () => {
+    expect(swatch("Red")).toContain("background:red");
+    expect(swatch("White/Orange")).toContain("linear-gradient(135deg, white 50%, darkorange 50%)");
+    expect(swatch("Chartreuse")).toContain("is-unknown");
+  });
+});
+
 describe("terminal editor styles", () => {
   const css = readFileSync(path.resolve(import.meta.dirname, "..", "src", "styles", "terminal-editor.css"), "utf8");
-  it("uses tokens only: no raw colour, no font family, no scrollbar rule", () => {
+  it("uses tokens only: no raw color, no font family, no scrollbar rule", () => {
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsl\(/i);
     expect(css).not.toMatch(/font-family|scrollbar/);
   });

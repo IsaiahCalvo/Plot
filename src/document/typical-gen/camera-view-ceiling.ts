@@ -26,7 +26,7 @@ export function tile(x0: number, x1: number, y: number, tag = "tile"): Prim {
   return { t: "rect", x: x0, y, w: x1 - x0, h: TILE_H, sw: WEIGHT.thin, fill: "#f2f2f2", tag };
 }
 
-/** Telecom outlet as a small box with the cords at each side; returns its centre. */
+/** Telecom outlet as a small box with the cords at each side; returns its center. */
 export function outletBox(cx: number, cy: number): Prim {
   return boxRect(cx - pt(4.5), cy - pt(2.25), pt(9), pt(4.5), "outletBox");
 }

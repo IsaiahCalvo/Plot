@@ -7,7 +7,7 @@ import { icon } from "../shell/icons.ts";
 /**
  * Rayon's minimap (study section 4): 180 x 120 at the top-right of the
  * canvas, 8 px in, radius 9, off until Shift M. It shows the whole Sheet with
- * its Shapes and Devices in grey and the part on screen as a blue frame. A
+ * its Shapes and Devices in gray and the part on screen as a blue frame. A
  * click or drag on it moves the desk there.
  */
 
@@ -110,7 +110,7 @@ function visibleRect(desk: HTMLElement, fit: Fit): { x: number; y: number; w: nu
   return { x: fit.ox + x0 * fit.scale, y: fit.oy + y0 * fit.scale, w: (x1 - x0) * fit.scale, h: (y1 - y0) * fit.scale };
 }
 
-/** Centre the desk on the paper point under a minimap press. */
+/** Center the desk on the paper point under a minimap press. */
 function moveTo(box: HTMLElement, event: PointerEvent): void {
   const d = editDesk();
   if (!d) return;

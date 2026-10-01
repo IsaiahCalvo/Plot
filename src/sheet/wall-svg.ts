@@ -50,7 +50,7 @@ function markSvg(mark: SymbolMark, px: number, weightIn: number): string {
 }
 
 /**
- * Over a Colour Underlay the Walls, their doors and windows, and the Zones'
+ * Over a Color Underlay the Walls, their doors and windows, and the Zones'
  * edges wear the same white casing drawn lines do: one white stroke `width`
  * wide under each outline, painted after the Zone fills and before the wall
  * bodies, so a wall reads on a dark roof the way a road reads on a map.

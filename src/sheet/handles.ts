@@ -31,7 +31,7 @@ export const ROTATE_ZONE_R_PX = 9;
 export const ROTATE_ZONE_OFFSET_PX = 12;
 
 /**
- * The rotate handle's stem, in screen pixels, measured from the top-centre box
+ * The rotate handle's stem, in screen pixels, measured from the top-center box
  * handle. Survey's `Math.max(36, rotationR + topHandleHalfHeight + minGap)`.
  * Because it is a screen-pixel length divided by the zoom, the dot stays the
  * same distance off the paper at 4% and at 800%.
@@ -67,7 +67,7 @@ function unitsFor(screenPx: number, zoom: number): number {
   return screenPx / Math.max(zoom, MIN_ZOOM);
 }
 
-/** How far above the top-centre handle the rotate dot sits, in user units. */
+/** How far above the top-center handle the rotate dot sits, in user units. */
 export function rotateArmUnits(zoom: number): number {
   return unitsFor(Math.max(ROTATE_ARM_PX, ROTATE_R_PX + HANDLE_PX / 2 + HANDLE_GAP_PX), zoom);
 }
@@ -104,7 +104,7 @@ export const GHOST_PX = 6;
 export type Handle = {
   readonly id: HandleId;
   readonly shape: HandleShape;
-  /** Centre, in inches. */
+  /** Center, in inches. */
   readonly xIn: number;
   readonly yIn: number;
 };
@@ -212,7 +212,7 @@ export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; b
     ];
   }
   if (geom.kind === "wall" || geom.kind === "divider") {
-    // A Wall is edited by its two ends; its neighbours follow (wall-actions.ts).
+    // A Wall is edited by its two ends; its neighbors follow (wall-actions.ts).
     return [
       { id: "p1", shape: "endpoint", xIn: geom.a.xIn, yIn: geom.a.yIn },
       { id: "p2", shape: "endpoint", xIn: geom.b.xIn, yIn: geom.b.yIn },

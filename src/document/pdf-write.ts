@@ -1,6 +1,8 @@
 import { unzlibSync, zlibSync } from "fflate";
 import { PDFDocument, PDFName } from "pdf-lib";
 import { haloWidthPt } from "./halo.ts";
+import { embedPaperFonts } from "./pdf-paper-fonts.ts";
+import { paperFontResource, type PaperFont } from "./paper-fonts/index.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts";
 
 export const PT_PER_IN = 72;
@@ -35,6 +37,8 @@ export type PdfPageContent = {
   readonly images: readonly PdfImage[];
   /** Fill-alpha graphics states the page names, `/GA50` for 0.5. */
   readonly alphas?: ReadonlyMap<string, number>;
+  /** Embedded faces the page names (generated typicals), `/PF0` and on. */
+  readonly paperFonts?: ReadonlySet<PaperFont>;
 };
 
 /** The graphics-state name for one fill alpha, so equal alphas share a state. */
@@ -116,6 +120,13 @@ export class PdfPageBuilder {
   private readonly images: PdfImage[] = [];
   private imageIndex = 0;
   private readonly alphas = new Map<string, number>();
+  private readonly paperFonts = new Set<PaperFont>();
+
+  /** Name an embedded face on this page; the file carries it once. */
+  usePaperFont(font: PaperFont): string {
+    this.paperFonts.add(font);
+    return paperFontResource(font);
+  }
 
   /** Fill alpha for what follows, until the matching `restore`. */
   fillAlpha(alpha: number): this {
@@ -401,6 +412,7 @@ export class PdfPageBuilder {
       operators: `${this.chunks.join("\n")}\n`,
       images: this.images,
       ...(this.alphas.size > 0 ? { alphas: new Map(this.alphas) } : {}),
+      ...(this.paperFonts.size > 0 ? { paperFonts: new Set(this.paperFonts) } : {}),
     };
   }
 }
@@ -634,6 +646,7 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[]): Promise<U
     const font = context.obj({ Type: "Font", Subtype: "Type1", BaseFont: face, Encoding: "WinAnsiEncoding", ToUnicode: silent });
     fonts.set(PDFName.of(name), context.register(font));
   }
+  await embedPaperFonts(context, fonts, pages, silent);
   for (const content of pages) {
     const page = doc.addPage([ARCH_D_WIDTH_PT, ARCH_D_HEIGHT_PT]);
     const resources = context.obj({ Font: fonts });

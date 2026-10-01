@@ -17,7 +17,7 @@ const KEYS = ["number", "date", "description", "by"] as const;
 /**
  * `.tb-rev`: the REVISION head with the For Record stamp beside it on a shared
  * baseline, then a grid of a header row and five equal rows. Columns are the
- * CSS grid's 8/20/60/12 percent; text sits at the top of each cell, centred
+ * CSS grid's 8/20/60/12 percent; text sits at the top of each cell, centered
  * except the description, which reads from the left.
  */
 export function layoutRevision(
@@ -77,7 +77,7 @@ export function layoutRevision(
 
 /**
  * `.tb-brand`: the logo, the contact lines and the legal line stacked in a
- * column, `gap: 0.07in`, centred both ways in the rounded box.
+ * column, `gap: 0.07in`, centered both ways in the rounded box.
  */
 export function layoutBrand(values: Values, texts: TbText[], box: TbRect): TbRect {
   const pad = TB_CSS.brandPad;

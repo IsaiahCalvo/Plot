@@ -119,7 +119,7 @@ export function renderDeviceLayerHtml(input: {
       top: device.placement.yIn * input.pxPerIn,
       chosen: selected.has(device.id),
     }));
-  // Over a Colour Underlay each Device sits on a white plate (print-devices.ts).
+  // Over a Color Underlay each Device sits on a white plate (print-devices.ts).
   const cased = Boolean(sheet && planNeedsCasing(sheet));
   const className = `device-layer${cased ? " is-cased" : ""}`;
   const style = cased ? `--plate-pad:${DEVICE_PLATE_PAD_IN * input.pxPerIn}px` : "";

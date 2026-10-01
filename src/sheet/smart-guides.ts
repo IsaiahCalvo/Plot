@@ -2,7 +2,7 @@ import type { Box } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
 
 /**
- * Rayon's smart guides: while a pick is dragged, its left, centre and right
+ * Rayon's smart guides: while a pick is dragged, its left, center and right
  * (and top, middle and bottom) pull onto the same lines of the other work on
  * the Sheet, and a magenta line with tick marks shows each alignment.
  * Pure geometry in inches; the pull distance comes in already in inches.

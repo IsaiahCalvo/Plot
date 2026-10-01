@@ -1,4 +1,4 @@
-import { TEXT, bounds, pt, setBodyFace, shift, wrap, type Drawing, type Prim } from "./geometry.ts";
+import { TEXT, bounds, getBodyFace, pt, setBodyFace, shift, wrap, type Drawing, type Prim } from "./geometry.ts";
 import { resolveHeights, type Conflict, type Move } from "./heights.ts";
 import { doorElevations } from "./door-elevation.ts";
 import { ceilingSection } from "./ceiling-view.ts";
@@ -6,6 +6,7 @@ import { keyList, notesBlock } from "./annotate.ts";
 import { wiringDiagram, type WiringOut } from "./wiring.ts";
 import { chainWiring } from "./camera-wiring.ts";
 import { findCrossings } from "./check.ts";
+import { textBox } from "./collisions.ts";
 import type { TypicalSpec } from "./types.ts";
 
 /**
@@ -97,10 +98,27 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   const dy = jb ? Math.max(pt(338) - jb.y, byText) : byText + pt(9.9);
   prims.push(...shift(wiring.prims, dx, dy));
   const height = dy + wiring.height;
+  // A wiring diagram wider than the column (many devices, wide boxes) must not
+  // fall off its left edge: the column widens and everything moves right.
+  const { left, right } = inkSpan(prims, getBodyFace());
+  const pad = pt(4.5);
+  const move = left < 0 ? pad - left : 0;
   return {
-    drawing: { width: Math.max(W, wb.w), height, prims },
+    drawing: { width: Math.max(W, wb.w, right + move + pad), height, prims: move ? shift(prims, move, 0) : prims },
     report: { moves: heights.moves, conflicts: heights.conflicts, crossings: findCrossings(wiring.segments).length },
     wiring,
     aff: heights.aff,
   };
+}
+
+/** Left and right ink of a drawing, words measured with their real extent. */
+function inkSpan(prims: Prim[], face: "calibri" | "arial"): { left: number; right: number } {
+  let left = Infinity;
+  let right = -Infinity;
+  for (const p of prims) {
+    const b = p.t === "text" ? textBox(p, face) : bounds([p]);
+    left = Math.min(left, b.x);
+    right = Math.max(right, b.x + b.w);
+  }
+  return { left, right };
 }

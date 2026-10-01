@@ -66,7 +66,7 @@ export function insideRing(point: Point, ring: readonly Point[]): boolean {
   return inside;
 }
 
-const centre = (box: PlanTextBox): Point => ({ xIn: (box.x0 + box.x1) / 2, yIn: (box.y0 + box.y1) / 2 });
+const center = (box: PlanTextBox): Point => ({ xIn: (box.x0 + box.x1) / 2, yIn: (box.y0 + box.y1) / 2 });
 
 /**
  * The architect already names this room: one run inside it reads the Zone's
@@ -74,13 +74,13 @@ const centre = (box: PlanTextBox): Point => ({ xIn: (box.x0 + box.x1) / 2, yIn: 
  */
 export function planNamesRoom(name: string, ring: readonly Point[], boxes: readonly PlanTextBox[]): boolean {
   if (!name.trim()) return false;
-  const inside = boxes.filter((box) => insideRing(centre(box), ring));
+  const inside = boxes.filter((box) => insideRing(center(box), ring));
   if (inside.some((box) => sameRoomName(box.text, name))) return true;
   for (const first of inside) {
     for (const second of inside) {
       if (first === second) continue;
       const line = Math.max(first.y1 - first.y0, second.y1 - second.y0, 1e-6);
-      const near = Math.abs(centre(first).yIn - centre(second).yIn) <= line * 2.2 && Math.abs(centre(first).xIn - centre(second).xIn) <= Math.max(first.x1 - first.x0, second.x1 - second.x0) * 1.6;
+      const near = Math.abs(center(first).yIn - center(second).yIn) <= line * 2.2 && Math.abs(center(first).xIn - center(second).xIn) <= Math.max(first.x1 - first.x0, second.x1 - second.x0) * 1.6;
       if (near && sameRoomName(`${first.text} ${second.text}`, name)) return true;
     }
   }

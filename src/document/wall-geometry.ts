@@ -7,7 +7,7 @@ import type { WallGeom } from "./walls.ts";
  *
  * - Corners are mitred the way every plan tool joins walls (react-planner,
  *   Blender Archipack, FreeCAD Arch): at a node the walls are sorted by angle
- *   and each neighbouring pair meets where one wall's face line crosses the
+ *   and each neighboring pair meets where one wall's face line crosses the
  *   next wall's opposite face line. A node of three or more gets a hub polygon
  *   through those corners.
  * - The pieces are merged with polygon-clipping (MIT, mfogel/polygon-clipping,
@@ -139,7 +139,7 @@ function fromRing(ring: Ring): Point[] {
   return points;
 }
 
-/** Each wall's own outline with its corners mitred into its neighbours, plus the hubs. */
+/** Each wall's own outline with its corners mitred into its neighbors, plus the hubs. */
 export function wallPieces(walls: readonly WallInput[]): { pieces: Map<string, Point[]>; hubs: Point[][] } {
   const caps = new Map<string, Cap>();
   const hubs: Point[][] = [];

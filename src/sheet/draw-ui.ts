@@ -489,7 +489,7 @@ function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number, selected = f
 
 /**
  * Spec 4.6. The head is `max(3 x weight, 8 screen px)`, never longer than the
- * line itself, and it is centred on the endpoint rather than tipped at it.
+ * line itself, and it is centered on the endpoint rather than tipped at it.
  */
 function headSizeFor(from: Point, to: Point, weightIn: number, zoom: number): number {
   const lengthIn = Math.hypot(to.xIn - from.xIn, to.yIn - from.yIn);
@@ -709,7 +709,7 @@ function cubicPath(cubics: readonly { p0: Point; c1: Point; c2: Point; p1: Point
 }
 
 /**
- * Over a Colour Underlay every drawn line wears a white casing, all casings
+ * Over a Color Underlay every drawn line wears a white casing, all casings
  * under all ink, so a dark line reads on a roof or on asphalt the way a road
  * reads on a map. Paper-true like the PDF (print-shapes.ts), with a floor of
  * 1.5 screen px each side so it still shows when zoomed out. Library symbols
@@ -1263,7 +1263,7 @@ export function updateDragOut(input: { pointerId: number; point: Point }): boole
   return true;
 }
 
-/** Spec 4.4.4 -- a cancelled gesture never commits. */
+/** Spec 4.4.4 -- a canceled gesture never commits. */
 export function cancelDragOut(): boolean {
   if (!session || (!session.drag && session.points.length === 0)) {
     return false;
@@ -1354,7 +1354,7 @@ function isCoarse(): boolean {
  * The invisible grab pad under each vertex and ghost grip, in screen px: 44 on
  * a finger, 16 on a mouse, shrunk to the gap between the two nearest grips so
  * the nearer grip always wins and the pads never swallow the Shape's own body
- * (Survey handleHitPad `neighbourSpacingPageUnits`).
+ * (Survey handleHitPad `neighborSpacingPageUnits`).
  */
 function gripPadPx(handles: readonly Handle[], zoom: number): number {
   const want = isCoarse() ? 44 : 16;
@@ -1366,6 +1366,6 @@ function gripPadPx(handles: readonly Handle[], zoom: number): number {
       if (d > 0 && d < gap) gap = d;
     }
   }
-  // Leave a stretch of bare stroke between neighbouring pads for a press on the body.
+  // Leave a stretch of bare stroke between neighboring pads for a press on the body.
   return Math.max(HANDLE_PX, Math.min(want, gap * 0.6));
 }

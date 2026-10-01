@@ -4,7 +4,7 @@ import { icon } from "./icons.ts";
 
 /**
  * Version 3 has no status strip; Rayon has none. What it said went to three
- * places: the last action is a Rayon toast at the top centre of the canvas
+ * places: the last action is a Rayon toast at the top center of the canvas
  * (434 wide at most, radius 11, slides down 3px), the pointer and the mode are
  * a quiet readout at the canvas's bottom-left, and the Drawing Scale and zoom
  * are the scale button in the bottom-right strip.

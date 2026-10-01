@@ -15,6 +15,7 @@ import {
   sendWiring,
 } from "./terminal-editor.ts";
 import { bindTerminalDrags } from "./terminal-editor-drag.ts";
+import { bindStageGestures, stageKey } from "./terminal-editor-gestures.ts";
 import { currentLibrary, savePartToLibraryFile } from "./typicals-library-client.ts";
 
 /**
@@ -51,7 +52,7 @@ function commit(field: HTMLInputElement | HTMLSelectElement): boolean {
   const kind = col(field);
   if (name && kind === "name") return sendWiring({ op: "renameTerminal", part, terminal: name, label: field.value }, "Terminal renamed");
   if (name && kind === "pin") return sendWiring({ op: "setTerminal", part, terminal: name, pin: field.value }, "Pin saved");
-  if (name && kind === "lead") return sendWiring({ op: "setTerminal", part, terminal: name, lead: field.value }, "Lead colour saved");
+  if (name && kind === "lead") return sendWiring({ op: "setTerminal", part, terminal: name, lead: field.value }, "Lead color saved");
   if (name && kind === "kind" && TERMINAL_KINDS.includes(field.value as TerminalKind)) return sendWiring({ op: "setTerminal", part, terminal: name, kind: field.value as TerminalKind }, "Kind saved");
   if (field.dataset.teLand) {
     const [cable, index] = splitWire(field.dataset.teLand);
@@ -123,6 +124,7 @@ function onKey(event: KeyboardEvent): void {
     } else closeTerminalEditor();
     return;
   }
+  if (stageKey(event)) return;
   if (isUndoKeyEvent(event) || isRedoKeyEvent(event)) {
     if (text && text.value !== (text.dataset.was ?? "")) return; // the field's own text undo first
     event.preventDefault();
@@ -176,7 +178,7 @@ function onKey(event: KeyboardEvent): void {
 
 /** The editor is modal: Tab off the last control comes back to the first, and Shift+Tab the other way. */
 function focusables(root: HTMLElement): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>("input, select, button, summary, [tabindex]:not([tabindex='-1'])")].filter(
+  return [...root.querySelectorAll<HTMLElement>("input, select, button, [tabindex]:not([tabindex='-1'])")].filter(
     (el) => !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0,
   );
 }
@@ -249,4 +251,5 @@ export { addConductor, onKey, saveAs };
 
 export function bindTerminalEditor(): void {
   bindTerminalDrags();
+  bindStageGestures();
 }

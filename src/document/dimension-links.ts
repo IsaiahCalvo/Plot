@@ -7,7 +7,7 @@ import { geomPoints, geomSegments, type Shape } from "./shapes.ts";
 
 /**
  * Associative Dimensions, Rayon's "Auto-link annotations": an end that snapped
- * to a Shape's corner, a segment's middle, or a Device's centre stays tied to
+ * to a Shape's corner, a segment's middle, or a Device's center stays tied to
  * it. Move the Shape and the Dimension follows. The tie is saved in the PLT as
  * the Shape id and which point, so it survives a reopen.
  */

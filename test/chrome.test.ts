@@ -269,8 +269,8 @@ describe("over the canvas", () => {
   });
 
   // Version 2 banned toasts. Version 3 copies Rayon, whose last-action notice is
-  // a small toast at the top centre of the canvas.
-  it("says the last action as a Rayon toast, and an error in the error colour", () => {
+  // a small toast at the top center of the canvas.
+  it("says the last action as a Rayon toast, and an error in the error color", () => {
     const html = renderToastHtml(noteFromToastHtml(`<p class="toast" data-kind="ok">Saved Sheet B1</p>`));
     expect(html).toContain("data-status-note");
     expect(html).toContain("Saved Sheet B1");
@@ -471,7 +471,7 @@ describe("File and the dialogs", () => {
 });
 
 describe("chrome styles", () => {
-  it("takes its colour and its geometry from tokens.css, never a raw value", () => {
+  it("takes its color and its geometry from tokens.css, never a raw value", () => {
     const css = readStyle("chrome");
     const hex = css.match(/#[0-9a-fA-F]{3,8}/g) ?? [];
     expect(hex, hex.join(" ")).toHaveLength(0);

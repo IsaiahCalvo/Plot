@@ -63,7 +63,7 @@ export function symbolPanelBody(document: PlotDocument, sheet: Sheet, items: rea
   const selection = `
     ${ppKit.row("Name", ppKit.stat(geom.name))}
     ${ppKit.row("Layer", layerSelect(document, shape, who))}
-    ${ppKit.row("Library", ppKit.stat(set ? set.name : "Saved with this Project", set ? `${set.author}, ${set.licence}` : ""))}`;
+    ${ppKit.row("Library", ppKit.stat(set ? set.name : "Saved with this Project", set ? `${set.author}, ${set.license}` : ""))}`;
   const modify = `
     ${ppKit.row("Rotate", turnButtons(who))}
     ${ppKit.row("X,Y", `<div class="pp-pair">${field("x", ppKit.num(geom.at.xIn), "Middle X", "in", who)}${field("y", ppKit.num(geom.at.yIn), "Middle Y", "in", who)}</div>`)}

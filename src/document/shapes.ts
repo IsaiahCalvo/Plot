@@ -530,7 +530,7 @@ export function distanceToShape(point: Point, shape: Shape): number {
     return projectDistance(point, geom.a, geom.b);
   }
   if (geom.kind === "wall") {
-    // The whole thickness is the wall, not only its centre line.
+    // The whole thickness is the wall, not only its center line.
     return Math.max(0, projectDistance(point, geom.a, geom.b) - geom.thicknessIn / 2);
   }
   if (geom.kind === "curve") {
@@ -704,8 +704,8 @@ function mapGeom(geom: ShapeGeom, map: (point: Point) => Point, scaleLength: (le
     return { ...geom, a: map(geom.a), b: map(geom.b) };
   }
   if (geom.kind === "circle" || geom.kind === "arc") {
-    const centre = map({ xIn: geom.cx, yIn: geom.cy });
-    return { ...geom, cx: centre.xIn, cy: centre.yIn, r: Math.max(MIN_SEGMENT_IN, scaleLength(geom.r)) };
+    const center = map({ xIn: geom.cx, yIn: geom.cy });
+    return { ...geom, cx: center.xIn, cy: center.yIn, r: Math.max(MIN_SEGMENT_IN, scaleLength(geom.r)) };
   }
   if (geom.kind === "curve") {
     return {
@@ -800,11 +800,11 @@ export function mirrorShapeAbout(shape: Shape, a: Point, b: Point): Shape {
     };
   }
   if (shape.geom.kind === "arc") {
-    const centre = reflectPoint({ xIn: shape.geom.cx, yIn: shape.geom.cy }, a, b);
+    const center = reflectPoint({ xIn: shape.geom.cx, yIn: shape.geom.cy }, a, b);
     const start = reflectPoint(pointOnCircle(shape.geom.cx, shape.geom.cy, shape.geom.r, shape.geom.startRad), a, b);
     const end = reflectPoint(pointOnCircle(shape.geom.cx, shape.geom.cy, shape.geom.r, shape.geom.endRad), a, b);
-    let startRad = Math.atan2(start.yIn - centre.yIn, start.xIn - centre.xIn);
-    let endRad = Math.atan2(end.yIn - centre.yIn, end.xIn - centre.xIn);
+    let startRad = Math.atan2(start.yIn - center.yIn, start.xIn - center.xIn);
+    let endRad = Math.atan2(end.yIn - center.yIn, end.xIn - center.xIn);
     if (sweepCcw(startRad, endRad) > Math.PI) {
       const swap = startRad;
       startRad = endRad;
@@ -812,7 +812,7 @@ export function mirrorShapeAbout(shape: Shape, a: Point, b: Point): Shape {
     }
     return {
       ...shape,
-      geom: { ...shape.geom, cx: centre.xIn, cy: centre.yIn, startRad: normalizeAngle(startRad), endRad: normalizeAngle(endRad) },
+      geom: { ...shape.geom, cx: center.xIn, cy: center.yIn, startRad: normalizeAngle(startRad), endRad: normalizeAngle(endRad) },
     };
   }
   return { ...shape, geom: mapGeom(shape.geom, (point) => reflectPoint(point, a, b), (length) => length) };
@@ -839,7 +839,7 @@ export function fitShapeToBox(shape: Shape, box: Box): Shape {
  * horizontal Line's box is padded to a hundredth of a thou tall, and turning it
  * about that padded middle walks it off its own axis a little each time.
  */
-function geomCentre(geom: ShapeGeom): Point {
+function geomCenter(geom: ShapeGeom): Point {
   if (geom.kind === "circle" || geom.kind === "arc") {
     return { xIn: geom.cx, yIn: geom.cy };
   }
@@ -853,14 +853,14 @@ function geomCentre(geom: ShapeGeom): Point {
 }
 
 /**
- * Rotate about the Shape's own centre. The model has no angle field, so a
+ * Rotate about the Shape's own center. The model has no angle field, so a
  * Rectangle becomes the closed Polyline of its rotated corners rather than
  * pretending an axis-aligned box turned. A Text box and a Callout box stay
  * axis-aligned in printed space and are left alone.
  */
-export function rotateShapeAbout(shape: Shape, deg: number, centre?: Point): Shape {
+export function rotateShapeAbout(shape: Shape, deg: number, center?: Point): Shape {
   requireFinite(deg, "Rotation");
-  const about = centre ?? geomCentre(shape.geom);
+  const about = center ?? geomCenter(shape.geom);
   const rad = (deg * Math.PI) / 180;
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
@@ -918,8 +918,8 @@ export function resizeShapeOn(sheet: Sheet, shapeId: string, box: Box): Sheet {
   return replaceShape(sheet, shapeId, (shape) => fitShapeToBox(shape, box));
 }
 
-export function rotateShapeOn(sheet: Sheet, shapeId: string, deg: number, centre?: Point): Sheet {
-  return replaceShape(sheet, shapeId, (shape) => rotateShapeAbout(shape, deg, centre));
+export function rotateShapeOn(sheet: Sheet, shapeId: string, deg: number, center?: Point): Sheet {
+  return replaceShape(sheet, shapeId, (shape) => rotateShapeAbout(shape, deg, center));
 }
 
 export function scaleShapeOn(sheet: Sheet, shapeId: string, ratio: number, origin: Point): Sheet {

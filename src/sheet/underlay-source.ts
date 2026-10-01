@@ -96,7 +96,7 @@ export async function inspectImageBytes(input: {
 
 /**
  * A 48 px thumbnail's pixels, so a scanned plan starts Faded and a photo starts
- * in Colour. Undefined where no canvas is available; the tone then goes by kind.
+ * in Color. Undefined where no canvas is available; the tone then goes by kind.
  */
 function samplePixels(bitmap: ImageBitmap): Uint8ClampedArray | undefined {
   try {

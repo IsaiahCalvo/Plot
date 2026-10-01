@@ -63,7 +63,7 @@ describe("Issue prints drawn Shapes", () => {
   });
 
   for (const kind of KINDS) {
-    it(`prints a ${kind.label} in its own colour with its drawing operators`, async () => {
+    it(`prints a ${kind.label} in its own color with its drawing operators`, async () => {
       const doc = apply(floorDoc(), [kind.action]);
       const stream = await content(doc);
       const added = stream.slice(stream.indexOf(strokeOp(kind.color)));

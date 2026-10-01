@@ -46,7 +46,7 @@ export function drawBox(p: PartSpec, kind: BoxKind, b: Box, last = true): { prim
   let bottom = b.y + b.h;
   const sideways = (s: string) => out.push({ t: "text", x: b.x - pt(2.03), y: b.y + b.h - pt(3.9), s, size: TEXT.body, rot: -90, tag: "boxName" });
   const below = (s: string) => {
-    // A cable leaves a mid-chain box downward through its centre: its name goes beside it instead.
+    // A cable leaves a mid-chain box downward through its center: its name goes beside it instead.
     if (!last) return sideways(s);
     const lines = wrap(s, TEXT.name, Math.max(b.w + pt(14), pt(60)));
     lines.forEach((l, i) => out.push({ t: "text", x: cx, y: b.y + b.h + pt(7.51) + i * pt(7.2), s: l, size: TEXT.name, anchor: "middle", tag: "deviceName" }));

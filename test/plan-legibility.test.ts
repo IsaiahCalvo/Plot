@@ -11,7 +11,7 @@ type Doc = ReturnType<typeof createProject>;
 const P = (xIn: number, yIn: number) => ({ xIn, yIn });
 
 /** A Sheet with a Text box, a Callout, a dashed line and a camera, on an Underlay in `tone`. */
-function planOn(tone: "faded" | "colour"): Doc {
+function planOn(tone: "faded" | "color"): Doc {
   let d = applyAction({ document: createProject({ name: "Legible" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
   d = applyAction({
     document: d,
@@ -42,7 +42,7 @@ async function content(d: Doc): Promise<string> {
 
 describe("Text box and Callout Background", () => {
   it("keeps White with border as the default, and each choice prints as the desk draws it", async () => {
-    const base = planOn("colour");
+    const base = planOn("color");
     const sheet = (d: Doc) => findSheet(d, "B1")!;
     const layer = (d: Doc) => renderTextLayerHtml({ sheet: sheet(d), selection: d.selection, pxPerIn: 96 });
     const strokes = (d: Doc) => renderShapeLayerHtml({ sheet: sheet(d), selection: d.selection, pxPerIn: 96 });
@@ -69,17 +69,17 @@ describe("Text box and Callout Background", () => {
   });
 });
 
-describe("casing over a Colour Underlay", () => {
+describe("casing over a Color Underlay", () => {
   it("draws every line's white casing under the ink, on the desk and in the PDF", async () => {
-    const colour = planOn("colour");
+    const color = planOn("color");
     const faded = planOn("faded");
     const html = (d: Doc) => renderShapeLayerHtml({ sheet: findSheet(d, "B1")!, selection: d.selection, pxPerIn: 96 });
-    expect(html(colour)).toContain('class="plan-casing"');
+    expect(html(color)).toContain('class="plan-casing"');
     expect(html(faded)).not.toContain("plan-casing");
     // Casing first, then the ink: the casing group comes before the first shape mark.
-    expect(html(colour).indexOf("plan-casing")).toBeLessThan(html(colour).indexOf('class="shape-mark'));
+    expect(html(color).indexOf("plan-casing")).toBeLessThan(html(color).indexOf('class="shape-mark'));
     const casingPt = ((0.02 + 2 * PLAN_CASING_IN) * 72).toFixed(2).replace(/\.?0+$/, "");
-    const pdf = await content(colour);
+    const pdf = await content(color);
     const cased = pdf.indexOf(`${casingPt} w`);
     expect(cased).toBeGreaterThan(-1);
     expect(pdf.indexOf("0.086 0.196 0.31 RG", cased)).toBeGreaterThan(cased);
@@ -87,12 +87,12 @@ describe("casing over a Colour Underlay", () => {
   });
 
   it("sets each Device on a white plate, on the desk and in the PDF", async () => {
-    const colour = planOn("colour");
-    const layer = renderDeviceLayerHtml({ document: colour, sheetId: "B1", selectedDeviceId: null, pxPerIn: 96 });
+    const color = planOn("color");
+    const layer = renderDeviceLayerHtml({ document: color, sheetId: "B1", selectedDeviceId: null, pxPerIn: 96 });
     expect(layer).toContain("device-layer is-cased");
     expect(renderDeviceLayerHtml({ document: planOn("faded"), sheetId: "B1", selectedDeviceId: null, pxPerIn: 96 })).not.toContain("is-cased");
     const plates = (pdf: string) => (pdf.match(/1 1 1 rg\n[^\n]* c f\n/g) ?? []).length;
-    expect(plates(await content(colour))).toBeGreaterThan(plates(await content(planOn("faded"))));
+    expect(plates(await content(color))).toBeGreaterThan(plates(await content(planOn("faded"))));
   });
 });
 

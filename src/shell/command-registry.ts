@@ -8,7 +8,7 @@ import { keyText } from "./keymap.ts";
 /**
  * Every action the command line can run. Tools arm through the `armTool` slot;
  * verbs click the one bound element `main.ts` or `desk.ts` already listens to,
- * so the command line never grows a second copy of any behaviour.
+ * so the command line never grows a second copy of any behavior.
  */
 export type Command = {
   id: string;

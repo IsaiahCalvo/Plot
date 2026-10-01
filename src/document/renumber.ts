@@ -17,7 +17,7 @@ type Spot = { readonly id: string; readonly xIn: number; readonly yIn: number };
 /**
  * Reading order. Rows: top to bottom, and left to right along each row.
  * Columns: left to right, and top to bottom down each column. Two Devices
- * whose centres sit within `bandIn` of each other share a row (or column).
+ * whose centers sit within `bandIn` of each other share a row (or column).
  */
 export function orderByPosition(spots: readonly Spot[], order: "rows" | "columns", bandIn: number): string[] {
   const across = (spot: Spot): number => (order === "rows" ? spot.xIn : spot.yIn);

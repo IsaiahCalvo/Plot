@@ -13,7 +13,7 @@ import { paintTone } from "./underlay-tone.ts";
 /**
  * Placing an Underlay and walking the Drawing Scale form. Moved out of
  * `desk-tools.ts` verbatim so W2 owns the Underlay and the calibrate chrome
- * while W3 keeps the drawing gestures. Behaviour is unchanged; only the file
+ * while W3 keeps the drawing gestures. Behavior is unchanged; only the file
  * these functions live in moved.
  *
  * The calibrate *pointer* steps and the Underlay nudge drag still live in
@@ -246,11 +246,11 @@ function applyUnderlayPlacement(el: HTMLElement, underlay: Underlay): void {
 }
 
 /**
- * Faded or Colour, and opacity (src/document/underlay-display.ts). The fade is
- * the `#underlay-tone` filter; Colour drops it. Opacity mixes toward the white
+ * Faded or Color, and opacity (src/document/underlay-display.ts). The fade is
+ * the `#underlay-tone` filter; Color drops it. Opacity mixes toward the white
  * paper under the Viewport, which the PDF matches with a white wash.
  */
-/** Faded or Colour and opacity onto the graphic already on the desk, if there is one. */
+/** Faded or Color and opacity onto the graphic already on the desk, if there is one. */
 export function syncUnderlayDisplay(sheet: Sheet): void {
   const underlay = sheet.viewport.underlay;
   const graphic = typeof document === "undefined" ? null : document.querySelector<HTMLElement>("[data-underlay]");

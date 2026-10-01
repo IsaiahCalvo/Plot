@@ -7,7 +7,7 @@ import { formatFeetInches, PX_PER_IN } from "./camera.ts";
  * section 6: blue crosshairs on the draft ends, blue length and angle pills
  * along the segment, violet snap glyphs. Everything here is interface, not
  * drawing: sizes are screen pixels turned into the paper's user units, so the
- * camera paints them the same size at every zoom. Colours live in draw.css.
+ * camera paints them the same size at every zoom. Colors live in draw.css.
  */
 
 const FLOOR_ZOOM = 0.02;
@@ -35,7 +35,7 @@ export function crossSvg(point: Point, zoom: number, armPx = 7): string {
 
 /**
  * The snap glyph, about 10 screen px, drawn as an outline. Rayon's legend:
- * endpoint square, midpoint triangle, centre circled X, intersection X,
+ * endpoint square, midpoint triangle, center circled X, intersection X,
  * perpendicular foot, nearest hourglass.
  */
 export function snapGlyphSvg(hit: SnapHit, zoom: number): string {
@@ -119,10 +119,10 @@ export function parseTypedLength(text: string, paperInPerWorldIn: number | null)
 }
 
 /**
- * One blue pill, centred on `centre`, turned to `turnDeg` (screen degrees, y
+ * One blue pill, centered on `center`, turned to `turnDeg` (screen degrees, y
  * down) but never upside down. White 10.5 px text, 16 px tall.
  */
-export function pillSvg(centre: { x: number; y: number }, text: string, turnDeg: number, zoom: number): string {
+export function pillSvg(center: { x: number; y: number }, text: string, turnDeg: number, zoom: number): string {
   let turn = turnDeg;
   if (turn > 90) {
     turn -= 180;
@@ -132,7 +132,7 @@ export function pillSvg(centre: { x: number; y: number }, text: string, turnDeg:
   const h = px(16, zoom);
   const w = px(Math.max(28, text.length * 6.2 + 14), zoom);
   const font = px(10.5, zoom);
-  return `<g class="draft-pill" transform="translate(${n(centre.x)} ${n(centre.y)}) rotate(${n(turn)})"><rect x="${n(-w / 2)}" y="${n(-h / 2)}" width="${n(w)}" height="${n(h)}" rx="${n(h / 2)}" /><text x="0" y="${n(font * 0.36)}" font-size="${n(font)}" text-anchor="middle">${text}</text></g>`;
+  return `<g class="draft-pill" transform="translate(${n(center.x)} ${n(center.y)}) rotate(${n(turn)})"><rect x="${n(-w / 2)}" y="${n(-h / 2)}" width="${n(w)}" height="${n(h)}" rx="${n(h / 2)}" /><text x="0" y="${n(font * 0.36)}" font-size="${n(font)}" text-anchor="middle">${text}</text></g>`;
 }
 
 /**

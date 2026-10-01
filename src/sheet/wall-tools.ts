@@ -47,7 +47,7 @@ export function nearestWall(sheet: Sheet, point: Point, zoom: number, exceptLock
   return best;
 }
 
-/** Where the hole goes: centred on the pointer, kept whole on its Wall. */
+/** Where the hole goes: centered on the pointer, kept whole on its Wall. */
 export function placeOn(hit: Hit, kind: OpeningKind, widthIn: number): Opening {
   const width = Math.min(widthIn, wallLength(hit.wall.geom));
   return clampOpening(

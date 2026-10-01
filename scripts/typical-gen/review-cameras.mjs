@@ -1,6 +1,6 @@
 // Camera typicals in the review set (review.mjs): one whole-column region per
 // Schneider camera typical in the four jobs, Schneider's crop beside Plot's,
-// lined up on the title (its centre and baseline). Rows: job, PDF page,
+// lined up on the title (its center and baseline). Rows: job, PDF page,
 // typical code, title anchor on the page (pt), column crop (pt). Measured
 // with PyMuPDF from each job's camera detail sheets.
 
@@ -77,7 +77,7 @@ const ROWS = [
 ];
 
 export const CAMERA_REVIEW = ROWS.map(([job, page, code, s, rect]) => ({
-  pdf: job,
+  pdf: { rc: "se011", "550": "madison", col: "columbia", gx: "galaxy" }[job],
   page,
   job: `${job}-${code}`,
   name: `cam-${job}-${code.toLowerCase()}`,

@@ -1,8 +1,11 @@
 import type { CableType } from "./cable-types.ts";
-import { cableSpecText, typicalSlotText } from "./device-links.ts";
+import { cableSpecText } from "./device-links.ts";
 import type { Device } from "./device.ts";
 import { drawingNumber } from "./sheet.ts";
-import type { Typical } from "./typicals.ts";
+import { typicalSheetOf, typicalsInSet, type DetailHost } from "./detail-sheets.ts";
+import { bubbleTypicalText } from "./tag-bubble.ts";
+import { typicalHasForm } from "./typical-drawing.ts";
+import { typicalCode, type Typical } from "./typicals.ts";
 
 /**
  * Issue warns about every TBD before a set goes out (typicals decisions,
@@ -29,7 +32,8 @@ export function tbdWarnings(host: Host): TbdWarning[] {
   const out: TbdWarning[] = [];
   for (const device of host.devices) {
     const fields: ("Typical" | "Cable")[] = [];
-    if (typicalSlotText(device.typical, host.typicals) === "TBD") fields.push("Typical");
+    // TBD typed by hand, or a Typical with no drawing to issue yet: the bubble says TBD either way.
+    if (bubbleTypicalText(device.typical, host.typicals) === "TBD") fields.push("Typical");
     if (cableSpecText(device.cable, host.cableTypes) === "TBD") fields.push("Cable");
     if (fields.length === 0) continue;
     out.push({
@@ -40,6 +44,19 @@ export function tbdWarnings(host: Host): TbdWarning[] {
     });
   }
   return out.sort((a, b) => a.sheet.localeCompare(b.sheet) || a.tag.localeCompare(b.tag, undefined, { numeric: true }));
+}
+
+/** A Typical in the set whose column prints "Typical to be issued": no drawing yet, or nothing to generate from. */
+export type TbdTypical = { readonly typicalId: string; readonly code: string; readonly sheet: string };
+
+export function tbdTypicals(host: Host & { readonly sections: DetailHost["sections"] }): TbdTypical[] {
+  return typicalsInSet(host)
+    .filter((typical) => !typicalHasForm(typical))
+    .map((typical) => ({ typicalId: typical.id, code: typicalCode(typical), sheet: typicalSheetOf(host, typical.id) ?? "no Sheet" }));
+}
+
+export function tbdTypicalText(item: TbdTypical): string {
+  return `${item.code} on ${item.sheet}: Typical to be issued.`;
 }
 
 /** One line for the Issue dialog: "C-1-02 on B01: Typical and Cable are TBD." */

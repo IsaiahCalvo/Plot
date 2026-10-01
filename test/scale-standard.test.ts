@@ -31,7 +31,7 @@ describe("the scale an architect printed", () => {
 });
 
 describe("placing a PDF at a standard scale", () => {
-  it("sizes the page to the scale, centres it, and the title block prints the scale", () => {
+  it("sizes the page to the scale, centers it, and the title block prints the scale", () => {
     const pdf = btoa("%PDF-1.4 stub");
     const document = applyAction({
       document: withSheet(),

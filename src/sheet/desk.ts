@@ -122,7 +122,7 @@ type CalibrateSession = {
 const cameras = new Map<string, DeskCamera>();
 const viewportCams = new Map<string, ViewportCam>();
 /** Per Sheet: the paper point in the middle of the view, and the view it was measured in. */
-const viewCentres = new Map<string, { xIn: number; yIn: number; size: string; zoom: number }>();
+const viewCenters = new Map<string, { xIn: number; yIn: number; size: string; zoom: number }>();
 let calibrateSession: CalibrateSession | null = null;
 /** Touch double-tap into a mode. Kept across paints: the first tap may select and repaint. */
 const modeTaps = createDoubleTapTracker();
@@ -187,9 +187,9 @@ export function layerZoomFor(sheetId: string): number {
 }
 
 /**
- * The Underlay tone. DESIGN.md: Underlay Grey #7B8290 at 55%, so the plan sits
- * behind Isaiah's Devices the way an xref fade does in CAD. A colour matrix maps
- * each pixel's darkness onto that grey over white; white stays white.
+ * The Underlay tone. DESIGN.md: Underlay Gray #7B8290 at 55%, so the plan sits
+ * behind Isaiah's Devices the way an xref fade does in CAD. A color matrix maps
+ * each pixel's darkness onto that gray over white; white stays white.
  */
 const UNDERLAY_TONE_MATRIX = UNDERLAY_FADED_MATRIX;
 
@@ -673,29 +673,29 @@ export function bindDesk(input: {
   };
 
   /** The middle of the part of the desk he can see, in desk pixels. */
-  const visibleCentre = () => ({
+  const visibleCenter = () => ({
     x: deskInset.left + (desk.clientWidth - deskInset.left - deskInset.right) / 2,
     y: (desk.clientHeight - deskInset.bottom) / 2,
   });
   const visibleSize = () => `${desk.clientWidth - deskInset.left - deskInset.right}x${desk.clientHeight - deskInset.bottom}`;
-  /** Remember which paper point sits in the middle of the view, for `recentre`. */
-  const noteCentre = (): void => {
+  /** Remember which paper point sits in the middle of the view, for `recenter`. */
+  const noteCenter = (): void => {
     if (!started || !desk.isConnected || input.focus === "viewport" || desk.clientWidth <= 0) {
       return;
     }
     const d = desk.getBoundingClientRect();
     const p = paperSlot.getBoundingClientRect();
-    const c = visibleCentre();
+    const c = visibleCenter();
     const per = camera.zoom * PX_PER_IN;
-    viewCentres.set(sheet.id, { xIn: (d.left + c.x - p.left) / per, yIn: (d.top + c.y - p.top) / per, size: visibleSize(), zoom: camera.zoom });
+    viewCenters.set(sheet.id, { xIn: (d.left + c.x - p.left) / per, yIn: (d.top + c.y - p.top) / per, size: visibleSize(), zoom: camera.zoom });
   };
   /**
    * The desk changed size under the paper (a panel, a drawer, a new paint of a
    * narrower desk). Put the paper point that was in the middle back in the
    * middle, at the same zoom. False when there is nothing to keep.
    */
-  const recentre = (): boolean => {
-    const saved = viewCentres.get(sheet.id);
+  const recenter = (): boolean => {
+    const saved = viewCenters.get(sheet.id);
     if (!saved || Math.abs(saved.zoom - camera.zoom) > 1e-9) {
       return false;
     }
@@ -707,7 +707,7 @@ export function bindDesk(input: {
     }
     const d = desk.getBoundingClientRect();
     const p = paperSlot.getBoundingClientRect();
-    const c = visibleCentre();
+    const c = visibleCenter();
     const per = camera.zoom * PX_PER_IN;
     desk.scrollLeft = camera.scrollLeft + (p.left + saved.xIn * per - (d.left + c.x));
     desk.scrollTop = camera.scrollTop + (p.top + saved.yIn * per - (d.top + c.y));
@@ -718,7 +718,7 @@ export function bindDesk(input: {
   };
 
   const publish = (): void => {
-    noteCentre();
+    noteCenter();
     cameraStore.set({
       zoom: input.focus === "viewport" ? vpCam.zoom : camera.zoom,
       scrollLeft: desk.scrollLeft,
@@ -775,7 +775,7 @@ export function bindDesk(input: {
 
   /**
    * Zoom about a client point, so the thing under the cursor stays under the
-   * cursor (§7.5). No `about` means the centre of the desk.
+   * cursor (§7.5). No `about` means the center of the desk.
    */
   let pointerOnDesk: { clientX: number; clientY: number } | null = null;
   desk.addEventListener("pointermove", (event) => {
@@ -852,7 +852,7 @@ export function bindDesk(input: {
       originY: placed.y + (box ? box.y * PX_PER_IN * zoom : 0),
     });
     // A phone's paper is wider than tall: the fit is by width, and centring it
-    // left a grey band above the paper (critique 7). It sits under the Sheet
+    // left a gray band above the paper (critique 7). It sits under the Sheet
     // pill instead, so a drawer rising from the bottom bar covers only desk.
     const shownH = box ? box.h * PX_PER_IN * zoom : slotH;
     const top = phone ? phoneTopInset() : 0;
@@ -1031,12 +1031,12 @@ export function bindDesk(input: {
       // At Fit, a panel opening or closing fits again to the canvas that is
       // left, so the title block never slides under a panel (critique 3,
       // finding 7). At a zoom he chose, the zoom stays, and so does the point
-      // at the centre of what he can see (Rayon, feel audit 13).
+      // at the center of what he can see (Rayon, feel audit 13).
       if (camera.fitted) {
         if (!fitPlanForPhone()) fitSheet();
         return;
       }
-      if (!recentre()) {
+      if (!recenter()) {
         applyCamera();
       }
     },
@@ -1087,11 +1087,11 @@ export function bindDesk(input: {
       camera = cameraFor(sheet.id);
       applyCamera();
       // A paint that opened or closed a panel hands us a desk of another width:
-      // at Fit it fits again, otherwise the centre point holds.
+      // at Fit it fits again, otherwise the center point holds.
       if (camera.fitted) {
         if (!fitPlanForPhone()) fitSheet();
       } else {
-        recentre();
+        recenter();
       }
     }
     // Every re-render hands us a fresh, unscrolled `.desk`. His camera is back on
@@ -1207,9 +1207,9 @@ export function bindDesk(input: {
     { passive: false },
   );
 
-  // §7.5 — pinch zooms about the pinch centre.
+  // §7.5 — pinch zooms about the pinch center.
   const pinch = new Map<number, { x: number; y: number }>();
-  let pinchStart: { gap: number; zoom: number; centre: { x: number; y: number } } | null = null;
+  let pinchStart: { gap: number; zoom: number; center: { x: number; y: number } } | null = null;
   desk.addEventListener("pointerdown", (event) => {
     if (event.pointerType !== "touch") {
       return;
@@ -1219,7 +1219,7 @@ export function bindDesk(input: {
       // A second finger turns a one-finger pan into a pinch, as in Survey.
       panning = false;
       panningPlan = false;
-      pinchStart = { gap: pinchGap(pinch), zoom: input.focus === "viewport" ? vpCam.zoom : camera.zoom, centre: pinchCentre(pinch) };
+      pinchStart = { gap: pinchGap(pinch), zoom: input.focus === "viewport" ? vpCam.zoom : camera.zoom, center: pinchCenter(pinch) };
     }
   });
   desk.addEventListener("pointermove", (event) => {
@@ -1231,13 +1231,13 @@ export function bindDesk(input: {
       return;
     }
     event.preventDefault();
-    const centre = pinchCentre(pinch);
+    const center = pinchCenter(pinch);
     const pinchZoom = (pinchGap(pinch) / pinchStart.gap) * pinchStart.zoom;
-    asGesture(() => zoomAbout(pinchZoom, { clientX: centre.x, clientY: centre.y }));
+    asGesture(() => zoomAbout(pinchZoom, { clientX: center.x, clientY: center.y }));
     // Two fingers that travel together pan with the zoom.
-    const dx = centre.x - pinchStart.centre.x;
-    const dy = centre.y - pinchStart.centre.y;
-    pinchStart = { ...pinchStart, centre };
+    const dx = center.x - pinchStart.center.x;
+    const dy = center.y - pinchStart.center.y;
+    pinchStart = { ...pinchStart, center };
     if (input.focus === "viewport") {
       const perIn = PX_PER_IN * camera.zoom;
       vpCam = panViewport(vpCam, dx / perIn, dy / perIn);
@@ -1465,7 +1465,7 @@ export function bindDesk(input: {
     true,
   );
 
-  // Rayon, draw.io, Survey: any click on empty canvas clears the pick, the grey
+  // Rayon, draw.io, Survey: any click on empty canvas clears the pick, the gray
   // desk off the paper included (feel audit 18). A click, not a press: a pan
   // or a marquee that starts there travels and keeps it.
   let clearPress: { id: number; x: number; y: number } | null = null;
@@ -1961,7 +1961,7 @@ function pinchGap(points: PinchPoints): number {
   return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
-function pinchCentre(points: PinchPoints): { x: number; y: number } {
+function pinchCenter(points: PinchPoints): { x: number; y: number } {
   const [a, b] = [...points.values()];
   if (!a || !b) {
     return { x: 0, y: 0 };

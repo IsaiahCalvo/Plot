@@ -74,7 +74,7 @@ describe("fillet and chamfer", () => {
         sheetId: "B1",
         shapeId: shape!.id,
         deg: -90,
-        centre: { xIn: 6, yIn: 4 },
+        center: { xIn: 6, yIn: 4 },
       },
     });
     const turned = findSheet(document, "B1")?.shapes[0];

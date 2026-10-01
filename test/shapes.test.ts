@@ -123,7 +123,7 @@ describe("resizing a Shape", () => {
 });
 
 describe("rotating a Shape", () => {
-  it("turns a line a quarter turn about its own centre", () => {
+  it("turns a line a quarter turn about its own center", () => {
     const turned = rotateShapeAbout(line({ xIn: 2, yIn: 4 }, { xIn: 6, yIn: 4 }), 90);
     expect(turned.geom).toMatchObject({ a: { xIn: 4, yIn: 2 }, b: { xIn: 4, yIn: 6 } });
   });

@@ -3,7 +3,7 @@ import { closePhoneDrawer } from "./bind-chrome.ts";
 import { icon } from "./icons.ts";
 
 /**
- * About Plot: the credits the licences ask for, in one place he can find from
+ * About Plot: the credits the licenses ask for, in one place he can find from
  * the main menu (and the phone's File drawer), instead of the Libraries panel.
  *
  * It lives outside `#app`, on `document.body`, so the app's repaints do not
@@ -14,7 +14,7 @@ function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-type Credit = { what: string; who: string; licence: string; note?: string };
+type Credit = { what: string; who: string; license: string; note?: string };
 
 function credits(): Credit[] {
   const drawio = LIBRARY_SETS.map((set) => set.name).join(" and ");
@@ -22,16 +22,16 @@ function credits(): Credit[] {
     {
       what: `${drawio} symbols`,
       who: "Copyright JGraph Ltd and draw.io AG",
-      licence: "Apache License 2.0",
-      note: "Converted from the draw.io stencils. Licence and notice ship in vendor/drawio.",
+      license: "Apache License 2.0",
+      note: "Converted from the draw.io stencils. License and notice ship in vendor/drawio.",
     },
     {
       what: "Geist and Geist Mono fonts",
       who: "Copyright Vercel, in collaboration with basement.studio",
-      licence: "SIL Open Font License 1.1",
+      license: "SIL Open Font License 1.1",
     },
-    { what: "Lucide icons", who: "Copyright Lucide contributors", licence: "ISC License" },
-    { what: "PDF.js", who: "Copyright Mozilla Foundation", licence: "Apache License 2.0" },
+    { what: "Lucide icons", who: "Copyright Lucide contributors", license: "ISC License" },
+    { what: "PDF.js", who: "Copyright Mozilla Foundation", license: "Apache License 2.0" },
   ];
 }
 
@@ -41,7 +41,7 @@ export function renderAboutDialogHtml(): string {
       (item) => `<li class="about-credit">
           <b>${esc(item.what)}</b>
           <span>${esc(item.who)}</span>
-          <span class="about-licence">${esc(item.licence)}</span>
+          <span class="about-license">${esc(item.license)}</span>
           ${item.note ? `<span class="about-note">${esc(item.note)}</span>` : ""}
         </li>`,
     )

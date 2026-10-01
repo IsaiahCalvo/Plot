@@ -14,9 +14,9 @@ import type { CeilingView, TypicalSpec } from "../types.ts";
  * Heights: 2010 ADA 307.2 / 307.4 (docs/reference/products/ada-and-heights.md).
  */
 
-const WALL_NOTE = "Mount the camera centre at 8'-0\" AFF unless the camera schedule says otherwise. Keep its lowest point at 80\" AFF or higher (2010 ADA 307.4); anything that sticks out more than 4\" from the wall stays above 80\" (307.2).";
+const WALL_NOTE = "Mount the camera center at 8'-0\" AFF unless the camera schedule says otherwise. Keep its lowest point at 80\" AFF or higher (2010 ADA 307.4); anything that sticks out more than 4\" from the wall stays above 80\" (307.2).";
 const CEIL_NOTE = "Keep the bottom of the camera at 80\" AFF or higher (2010 ADA 307.4). Coordinate the location with lights, sprinklers and diffusers.";
-const POLE_NOTE = "Mount the camera centre at 12'-0\" above grade unless the camera schedule says otherwise. Bond the pole and ground the surge protector at the building entry.";
+const POLE_NOTE = "Mount the camera center at 12'-0\" above grade unless the camera schedule says otherwise. Bond the pole and ground the surge protector at the building entry.";
 
 function edc(code: string, title: string, camera: string, views: CeilingView[], more: Partial<CameraInput> = {}): TypicalSpec {
   const wall = views.every((v) => !["recessed", "surface", "pendant", "elevatorCab", "elevatorCorner"].includes(v.mount));

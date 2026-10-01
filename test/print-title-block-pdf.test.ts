@@ -92,7 +92,7 @@ describe("the Eastern DataComm logo prints as vector", () => {
     expect(EDC_LOGO_ASPECT).toBeCloseTo(202 / 43, 9);
   });
 
-  it("fills every path of the mark in its two colours, at the screen's 0.68 in", () => {
+  it("fills every path of the mark in its two colors, at the screen's 0.68 in", () => {
     expect(EDC_LOGO_PATHS).toHaveLength(18);
     const text = ops(VALUES);
     expect(text.match(/0\.2275 0\.3176 0\.6 rg/g)).toHaveLength(10);
@@ -104,11 +104,11 @@ describe("the Eastern DataComm logo prints as vector", () => {
   });
 });
 
-describe("values print centred and regular, at the screen's sizes", () => {
+describe("values print centered and regular, at the screen's sizes", () => {
   const { texts } = titleBlockPrintLayout(VALUES);
   const find = (value: string) => texts.find((t) => t.text === value)!;
 
-  it("centres each metadata value in its cell", () => {
+  it("centers each metadata value in its cell", () => {
     const colW = (META_WIDTH_IN - PX) / 2;
     const sheetInSet = find("1 of 1");
     const mid = PX + colW / 2 - PX / 2;
@@ -132,7 +132,7 @@ describe("values print centred and regular, at the screen's sizes", () => {
     expect(ops(VALUES)).not.toContain("/F2 17.2 Tf");
   });
 
-  it("centres the project title block's left edge on the screen's padding", () => {
+  it("centers the project title block's left edge on the screen's padding", () => {
     expect(find("Woodland Park Public Library").x).toBeCloseTo(PX + META_WIDTH_IN + 0.22, 9);
   });
 });

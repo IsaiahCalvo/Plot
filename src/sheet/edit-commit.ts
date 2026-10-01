@@ -70,7 +70,7 @@ export function planFor(input: {
     try {
       // Rayon's angle runs up the page; the model turns clockwise, so it flips.
       const placements = polarPlacements(base, count, -fillDeg, turnItems);
-      return { placements, verb: { verb: "polar", items, centre: base, count, fillDeg: -fillDeg, turnItems } };
+      return { placements, verb: { verb: "polar", items, center: base, count, fillDeg: -fillDeg, turnItems } };
     } catch {
       return null;
     }
@@ -79,7 +79,7 @@ export function planFor(input: {
     const typed = rawArg("angle");
     const deg = typed !== "" ? Number(typed) : input.cursor ? bearing(base, input.cursor) : NaN;
     if (!Number.isFinite(deg)) return null;
-    return { placements: [rotation(-deg, base)], verb: { verb: "rotate", items, deg: -deg, centre: base } };
+    return { placements: [rotation(-deg, base)], verb: { verb: "rotate", items, deg: -deg, center: base } };
   }
   if (tool === "scale") {
     const typed = rawArg("factor");

@@ -1,6 +1,6 @@
 /**
  * Which room label a Device can "see". The nearest label is often the room
- * next door: a camera by a partition is closer to the neighbour's name than
+ * next door: a camera by a partition is closer to the neighbor's name than
  * to its own room's name in the middle of a big space (workflow-b walk: C-1-05
  * read Restroom from the Break Room, DC-1-03 read Workroom from Conference).
  * A person reading the plan looks for the name inside the same walls. So a

@@ -1,9 +1,10 @@
 import type { CableType } from "./cable-types.ts";
-import { cableSpecText, typicalSlotText } from "./device-links.ts";
+import { cableSpecText, TBD_TEXT, typicalSlotText, type TypicalSlot } from "./device-links.ts";
 import type { Device } from "./device.ts";
 import { tagWidthIn } from "./print-tag-font.ts";
 import type { TagStyle } from "./typical-actions.ts";
-import type { Typical } from "./typicals.ts";
+import { typicalHasForm } from "./typical-drawing.ts";
+import { findTypical, type Typical } from "./typicals.ts";
 
 /**
  * The split bubble (Schneider's "Device Labeling"): a circle cut across the
@@ -23,7 +24,7 @@ export type BubbleHost = {
 
 /** The lower halves' type, a step smaller than the name. */
 export const BUBBLE_LOWER_RATIO = 0.85;
-/** Where each word's centre sits, as a share of the radius from the circle's centre. */
+/** Where each word's center sits, as a share of the radius from the circle's center. */
 export const BUBBLE_ROW = 0.44;
 export const BUBBLE_COL = 0.44;
 /** The bubble's line weight on paper, in inches (about 0.6 pt). */
@@ -33,8 +34,19 @@ export function bubbleTextOf(host: BubbleHost, device: Device): BubbleText {
   return {
     name: device.name,
     cable: cableSpecText(device.cable, host.cableTypes ?? []),
-    typical: typicalSlotText(device.typical, host.typicals ?? []),
+    typical: bubbleTypicalText(device.typical, host.typicals ?? []),
   };
+}
+
+/**
+ * The typical half: its code, or TBD while that Typical has no drawing to
+ * issue yet (a kind with no typical form); its column prints "Typical to be issued".
+ */
+export function bubbleTypicalText(slot: TypicalSlot | null | undefined, typicals: readonly Typical[]): string {
+  const text = typicalSlotText(slot, typicals);
+  if (slot?.kind !== "ref") return text;
+  const typical = findTypical(typicals, slot.typicalId);
+  return typical && !typicalHasForm(typical) ? TBD_TEXT : text;
 }
 
 /** Auto turns the bubble on once any Device has a Typical or a Cable (typicals decision 8). */
@@ -65,7 +77,7 @@ export function bubbleDiameterIn(texts: readonly BubbleText[], sizePt: number): 
 
 export type BubbleLayout = {
   readonly diameterIn: number;
-  /** Word centres from the bubble's centre, in inches, and each word's size. */
+  /** Word centers from the bubble's center, in inches, and each word's size. */
   readonly name: { readonly dx: number; readonly dy: number; readonly sizePt: number };
   readonly cable: { readonly dx: number; readonly dy: number; readonly sizePt: number };
   readonly typical: { readonly dx: number; readonly dy: number; readonly sizePt: number };
@@ -84,7 +96,7 @@ export function bubbleLayout(diameterIn: number, sizePt: number): BubbleLayout {
 
 /**
  * The bubble as SVG for the desk, in a viewBox of layout px where the tag's
- * type is 10 px (the unit `.device-label` scales). Colours come from
+ * type is 10 px (the unit `.device-label` scales). Colors come from
  * `currentColor` and the paper token, so a pick turns it blue like a plain tag.
  */
 export function bubbleSvg(text: BubbleText, diameterIn: number, sizePt: number): { svg: string; px: number } {

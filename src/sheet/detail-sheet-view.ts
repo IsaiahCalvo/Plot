@@ -2,6 +2,8 @@ import type { PlotDocument, Sheet } from "../document/model.ts";
 import { detailColumnsOf, isDetailSheet, typicalsOnDetailSheet } from "../document/detail-sheets.ts";
 import { detailItems, type DetailItem } from "../document/detail-layout.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
+import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
+import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
 
 /**
  * A detail Sheet on the desk: the same items the Issue prints
@@ -23,6 +25,9 @@ function itemSvg(item: DetailItem): string {
       return `<rect class="ds-box${item.dashed ? " is-dashed" : ""}" x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}"/>`;
     case "image":
       return `<image data-typical-picture="${esc(item.typicalId)}" x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" preserveAspectRatio="xMidYMin meet" href="data:${item.image.mimeType};base64,${item.image.bytesBase64}"/>`;
+    case "generated":
+      ensurePaperFontsOnScreen();
+      return generatedColumnSvg(item);
     case "text":
       return `<text class="ds-text${item.bold ? " is-bold" : ""}" x="${r(item.x)}" y="${r(item.y)}" font-size="${r(item.sizePt / 72)}" text-anchor="${item.anchor}">${esc(item.text)}</text>`;
   }

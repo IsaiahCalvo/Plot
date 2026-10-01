@@ -105,7 +105,7 @@ function applyCableEdit(spec: TypicalSpec, edit: WiringEdit): TypicalSpec {
     case "addConductor": {
       const cable = findCable(spec, edit.cable);
       const color = edit.color.trim();
-      if (!color) throw new WiringError("A conductor needs a colour");
+      if (!color) throw new WiringError("A conductor needs a color");
       return withCable(cable.id, [...cable.conductors, { color, to: [], spare: false }]);
     }
     case "deleteConductor": {

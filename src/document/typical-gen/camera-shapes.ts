@@ -27,7 +27,7 @@ class Pen {
       .C(cx - rx, y + s * K * ry, cx - K * rx, y + s * ry, cx, y + s * ry)
       .C(cx + K * rx, y + s * ry, cx + rx, y + s * K * ry, cx + rx, y);
   }
-  /** Trapezoid band from y0 (width w0) to y1 (width w1), centred on x = 0. */
+  /** Trapezoid band from y0 (width w0) to y1 (width w1), centerd on x = 0. */
   band(y0: number, w0: number, y1: number, w1: number) { return this.M(-w0 / 2, y0).L(w0 / 2, y0).L(w1 / 2, y1).L(-w1 / 2, y1).Z(); }
 }
 
@@ -49,7 +49,7 @@ export function dome(source: string, d: number, h: number, domeD = d * 0.62): Sy
   return asset(source, o, t, { lens: [0, h * 0.8] });
 }
 
-/** Fisheye: a low disc with a small lens at its centre. */
+/** Fisheye: a low disc with a small lens at its center. */
 export function fisheye(source: string, d: number, h: number): SymbolAsset {
   const body = h * 0.82;
   const o = new Pen().band(0, d, body, d * 0.82).bowl(0, body, d * 0.13, h - body);

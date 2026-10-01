@@ -49,8 +49,8 @@ export function placedDeviceBox(device: Device): Box | null {
 
 /**
  * How far a box must shift so all of it sits inside the frame, round corners
- * included. A box wider or taller than the frame is centred on that axis.
- * The centre's allowed region is the frame shrunk by half the box, with the
+ * included. A box wider or taller than the frame is centered on that axis.
+ * The center's allowed region is the frame shrunk by half the box, with the
  * same corner radius: a corner of the box must sit inside the frame's arc.
  */
 export function holdShift(box: Box, frame: Frame): { dxIn: number; dyIn: number } {

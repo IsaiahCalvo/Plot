@@ -31,7 +31,7 @@ export function hitStrokeUnits(zoom: number, weightIn: number): number {
 
 /**
  * How close, in inches, a pointer has to be to this Shape at this zoom: half the
- * fat stroke, because a stroke straddles its centreline.
+ * fat stroke, because a stroke straddles its centerline.
  */
 export function pickToleranceIn(zoom: number, weightIn: number): number {
   return hitStrokeUnits(zoom, weightIn) / (2 * PX_PER_IN);
@@ -105,7 +105,7 @@ export function handleToleranceIn(zoom: number, handleScreenPx: number): number 
 /**
  * What a press means when the DOM reports a handle under the pointer.
  *
- * The rotate handle stands on a stem 36 screen px above the top-centre box
+ * The rotate handle stands on a stem 36 screen px above the top-center box
  * handle, and its grab circle has a screen-pixel floor so it is reachable at Fit
  * sheet. Both of those make it easier to hit, which is exactly the risk: a press
  * aimed at the top edge of a rectangle used to turn the rectangle instead of

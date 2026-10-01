@@ -64,7 +64,7 @@ export interface CameraInput {
   notes?: string[];
   noteHeading?: string;
   labelLegend?: string[] | false;
-  /** Camera centre above finished floor for wall, arm, corner and pole views. Default 8'-0" (under a 9'-0" ceiling). */
+  /** Camera center above finished floor for wall, arm, corner and pole views. Default 8'-0" (under a 9'-0" ceiling). */
   mountHeightIn?: number;
   ceilingIn?: number;
   /** Pendant drop below the ceiling to the camera top. */

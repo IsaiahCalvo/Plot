@@ -1,4 +1,4 @@
-# Component primer: the parts in Door Type A1 and Camera Type N1
+# Component primer: the parts in Plot's door, camera and turnstile typicals
 
 What each part does, what every terminal or conductor carries, the words the real products print, and how it reaches the panel. The typical generator (`src/document/typical-gen/`) labels terminals from this page, not from guesses. Researched 2026-10-01. Sources are listed under each part; "SE-011" is Schneider's Rock Center shop drawing set (SEC-L01 page 81, SEC-O01 page 95, cable legend page 2).
 
@@ -127,9 +127,67 @@ A solenoid keeper in the latch jamb that frees the latch. HES 9600: 12 VDC 500 m
 
 **Plot labels:** pigtails Red (+), Black (−).
 
-## REX motion sensor (A5, not on A1)
+## REX motion sensor (Bosch DS160)
 
-A PIR over the door on the secure side. Bosch DS160: 12–30 V AC/DC, two form C relays (1 A at 30 V). Relay 1 goes to the panel's REX input (the panel wants NO + C); relay 2 can cut maglock power. Its printed terminal words were not found in the documents read (the Bosch install manual link returned 404), so Plot names its terminals by function (`Relay 1 NO`, `Relay 1 C`, `Power +`, `Power −`) without pin numbers until the product page is confirmed. Source: Bosch DS160 product page (`door-hardware-common.md`).
+**What it does.** A PIR on the wall or ceiling over the door, on the secure side. When a person walks up to leave, it closes a relay so the panel knows the exit is legitimate (no "forced door"), and its second relay can break maglock power so the door opens with no help from the panel.
+
+**Terminals** (updated 2026-10-01, hardware round). SE-011 prints the DS160's whole strip on SEC-L03 B4 and SEC-L07 G1, in two printed blocks, and the DS160/DS161 installation manual gives the functions:
+
+| Block | Printed word (SE-011) | What it is (Bosch manual) |
+|---|---|---|
+| 1 | `12-30VAC/VDC (-)`, `12-30VAC/VDC (+)` | Power, 12–30 V AC or DC; 39 mA at 12 VDC in alarm |
+| 1 | `R Terminal` | Sequential-logic / keycard input, or remote control of the sounder; needs a normally closed contact |
+| 1 | `D Terminal` | Door contact monitor input; normally closed door contact |
+| 1 | `Tamper Contact (T)` ×2 | Cover tamper, normally closed |
+| 2 | `Normal Closed (NC)`, `COMMON (C)`, `Normal Open (NO)` | Relay 1, form C, 1 A at 30 V; latch time 0.5–64 s |
+| 2 | `Normal Closed (NC)`, `COMMON (C)`, `Normal Open (NO)` | Relay 2, the same |
+
+SE-011 wires it on L2 (22 AWG 4C): Black to (−), Red to (+), Green to relay 1 COMMON, White to relay 1 NO. Plot's G1 and B4 draw all twelve terminals in Schneider's two blocks (6.75 pt pitch, two pitches between blocks, words in Calibri). Plot's older A5 keeps its four function-named terminals.
+
+**For a maglock** relay 2's C and NC sit in series in the lock power, so detection drops the lock directly (IBC 1010.2.11, sensor release of electrically locked egress doors).
+
+Sources: SE-011 SEC-L03 (page 83) and SEC-L07 (page 87); Bosch DS160/DS161 installation manual (https://cdn.commerce.boschsecurity.com/public/documents/Installation_manual_Installation_Manual_enUS_91122114699.pdf; terminal R, D, T functions as quoted by Bosch's manual); Bosch DS160 product page (`door-hardware-common.md`).
+
+## REX push button
+
+**What it does.** A button inside the door. Pressed, it drops maglock power directly and, in some buttons, also signals the panel.
+
+- **Pneumatic, form Z** (SE-011 SEC-L03 B4 "Pneumatic Push Button (Form Z Contact)"; Columbia SEC-L04 A9 the same): a separate normally open and normally closed contact, four leads: White/White NO, Red/Red NC. The pneumatic dashpot holds the contacts for a set time after release.
+- **Form C** (Galaxy SEC-L05 D2 "Push Button (by others)"): White NO, Black C, Red NC.
+- **Securitron EEB2 / EEB3N** (timer button for maglocks): Red +12/24 V, Black 0 V, White "to +V", Green "to lock + wire". The button contact and the 30 s timer relay are both in series between White and Green ("double break"), so it must sit in the lock's + lead, powered from the lock's own supply.
+
+**Plot:** `rexPushButton()`; B4 puts the form Z NC pair in the lock's + lead between the motion sensor's relay 2 and the maglock. Mounted 42" (inside the 15–48" ADA reach range).
+
+Sources: SE-011 SEC-L03; Columbia SEC-L04; Galaxy SEC-L05; Securitron EEB2/EEB3N installation instructions PN 500-12600 Rev. C (https://accesshardware.com/wp-content/uploads/2014/08/Securitron-EEB-Series-is.pdf).
+
+## Electromagnetic lock (Securitron M62)
+
+**What it does.** An electromagnet on the head stop and an armature plate on the door; powered, it holds the door closed with 1,200 lb. Always fail safe: no power, no hold. Because it holds the door with no mechanical latch, the code requires a motion sensor and a button (or a panic device switch) that drop its power directly.
+
+| Lead | What it is (Securitron PN 500-10420, section 5.3) |
+|---|---|
+| Red, Black | +12 or +24 VDC (auto sensing), 0 V. 250 mA at 12 V, 150 mA at 24 V. Reverse polarity: will not operate |
+| Yellow, Blue, Brown | Door position switch (`D` models): Blue–Yellow closed when the door is closed, Brown–Yellow closed when open. 30 VDC, 125 mA max |
+| White, Green, Orange | BondSTAT bond sensor (`B` models): Green–White closed when the lock is on and secure, Orange–White when off or not secure. 30 VDC, 1 A max |
+
+On a pair, both locks' DPS contacts go in series (blue of one to yellow of the other), and the same for BondSTAT.
+
+**Plot:** `maglock({ dps, bond })`; B4 uses the DPS version ("Magnetic Lock w/ Built-in Door Contact", as SE-011 names it). Leads drawn by Securitron's colours; SE-011's box shows White/Black/Red for its (unnamed) lock's contact.
+
+Source: Securitron Magnalock M32/M62/M82B installation instructions PN 500-10420 Rev. F (https://static-mpc-spear-production.assaabloy.com/asfe//Fetchfile.aspx?id=45247).
+
+## Exit device (crash bar) with REX and electric latch retraction
+
+**What it does.** A push bar across the door; pushing it retracts the latch, so egress is always free. Two electric options matter to security:
+
+- **RX switch** (Von Duprin): a form C switch that operates when the bar is pushed: the panel's REX signal. RX-LC (low current, 50 mA, for panel inputs): Blue NO, Green C, Yellow NC (RX, 2 A: Red common). Switch shown with the latchbolt extended and the bar not pushed.
+- **QEL** (quiet electric latch retraction): a motor that pulls the latch back on command, so a valid card read opens the door with no strike or lock. 24 VDC only, 1.0 A inrush (0.5 s), 0.14 A holding; two wires, not polarized; powered by a Von Duprin PS900-series supply with a 900-2RS (or 2Q, 4R, 4RL) board, whose input takes the panel's dry contact. 18 AWG to 200 ft one way.
+
+Wires cross to the frame through an electric power transfer: EPT-2 for two wires, EPT-10 for three or more, or an electrified hinge or door loop.
+
+**Plot:** `exitDevice({ qel })`; B3 puts a QEL device with RX on the active leaf and an RX device on the inactive leaf. QEL lead colours are not printed in the booklet; Plot draws Red and Black until the job names the device.
+
+Source: Von Duprin Electrical Options Booklet (QEL pages 2–4, RX page 12, LX page 15), copy at https://s3.amazonaws.com/s3-absupply-net/pdf/Von_Duprin_Electrical_Options_Booklet.pdf; Allegion knowledge base "EL/QEL power requirements".
 
 ## Electrified power transfer hinge
 
@@ -205,9 +263,55 @@ Every camera in the library is an IP camera on one Cat6 (or Cat6A) home run with
 
 **Mount accessories.** Each is the maker's own part: recessed kits (Axis TP3201, TP3202, TQ3201-E, T94B05L, T94M02L, TM3201; Verkada ACC-MNT-REC-2, -HREC-1; i-PRO WV-QEM500-W), pendant kits and caps (Axis TQ3101-E, TP3103-E, T94T01D, T94B02D, T94N01D, T94V02D, T94K01D; Verkada ACC-MNT-PEND-1, -HPEND-1; Hanwha SBP-300HM6, SBP-329HM, SBP-167HMW), wall arms (Axis T91E61, T91H61, T91D61, TQ5001-E; Verkada ACC-MNT-ARM-1; i-PRO WV-QWL500-W; Hanwha SBP-300WM/WM1), corner and pole brackets (Axis T91A64, T91B57; Verkada ACC-MNT-CORNER-1, -POLE-1; i-PRO WV-QCN500-W, WV-QPL500-W; Hanwha SBP-300KM), back boxes and box adapters (Axis T94B01P, T94S01P, TQ1601-E, T94B02M; Verkada ACC-MNT-SJBOX-1; i-PRO WV-QJB500-W), and the telescopic pipe (Axis T91B50).
 
-**Heights.** Wall, arm and corner cameras default to 8'-0" AFF to the camera centre under a 9'-0" ceiling; poles 12'-0" or higher. Every camera keeps its lowest point at 80 in AFF or higher (2010 ADA 307.4), and a wall part deeper than 4 in stays above 80 in (307.2); `camera-heights.ts` checks both and that a wall camera stays under the ceiling. Galaxy N17 sets its camera bottom to the 12'-4" light fixtures, as its note says.
+**Heights.** Wall, arm and corner cameras default to 8'-0" AFF to the camera center under a 9'-0" ceiling; poles 12'-0" or higher. Every camera keeps its lowest point at 80 in AFF or higher (2010 ADA 307.4), and a wall part deeper than 4 in stays above 80 in (307.2); `camera-heights.ts` checks both and that a wall camera stays under the ceiling. Galaxy N17 sets its camera bottom to the 12'-4" light fixtures, as its note says.
 
 Sources: Axis dimension drawings and datasheets from each product's support page on axis.com (the PDFs and clips are listed in `scripts/typical-gen/extract-camera-art.py`); Verkada datasheets for CD43, CD63-E, CB53-E, CF83-E, CH53-E, CY53-E, CM42-S (https://docs.verkada.com/docs/video-security-cd43-datasheet.pdf and siblings, read 2026-10-01, including their accessory lists); i-PRO and Hanwha pages in `docs/reference/products/i-pro.md` and `hanwha-vision.md`; Ditek DTK-MRJPOE product overview (https://www.adiglobaldistribution.pr/Product/DK-MRJPOE); Schneider's camera sheets: SE-011 pages 95–99, 550 Madison Rev2 pages 66–72, Columbia Site O Rev4 pages 67–68, Galaxy Core and Shell Rev3 pages 146–151.
+
+## Glass-break detector (Honeywell FG-1625T)
+
+**What it does.** A microphone that listens for the two sounds of breaking glass (the thud, then the shatter) and opens its alarm relay. Used on glass doors and storefronts.
+
+**Terminals** (installation manual): `V+`, `V-` (6–18 VDC, 12 mA typical, 22 mA max), `NC`, `EOL`, `C`, `NO` (form C alarm relay on the T model, 100 mA at 25 VDC), `TMPR` (cover and wall tamper, T model). The EOL terminal parks the end-of-line resistor at the detector.
+
+**Mounting.** At least 6.5 ft (78") off the floor, within 25 ft of the protected glass, 3.3 ft from air ducts and sounders. Plot mounts it at 90" on the wall on the secure side.
+
+**Plot:** `glassBreak()`; G5 wires V+/V- for power and C + NC as a closed loop to a panel input.
+
+Sources: Honeywell FG-1625 / FG-1625T installation guide and data sheet (https://alarmgrid.com/documents/honeywell-fg-1625-and-fg-1625t-install-guide).
+
+## Overhead door contact
+
+A heavy-duty magnetic contact for overhead and roll-up doors: the switch is set in or on the floor at the jamb, the magnet on the door's bottom bar, the lead runs in armored cable. Galaxy SEC-L05 D1 and D2 draw it as a form C contact with Red, Black, White leads ("When the door is open"), supervised with GRI's 6644-1 resistor assembly (1 kΩ series, 1 kΩ across). **Plot:** `overheadContact()`: Red NO, Black C, White NC, slot `floor`. Sources: Galaxy SEC-L05 (page 129).
+
+## Door operators (sliding, roll-up, swing)
+
+The operator is furnished and wired by the door installer. The security side sees one dry-contact input that opens the door: Galaxy SEC-L05 D2 labels it "Roll-Up Door Operator: Open Input"; SEC-L08 G5 shows the swing operator's input the same way, driven from a panel output (cable D1, `OUT-…`). A sliding operator also has its own lock, mode switch and activation sensors, all by others. ADA wall actuators (Galaxy SEC-L08: `12-24 VAC/VDC` ×2, `COM`, `N.O.`, `N.C.`) trigger the operator, not the panel. **Plot:** `doorOperator(id, "sliding" | "rollUp" | "swing")` with `Open Input` and `Common`; `adaActuator()`.
+
+## Turnstile control I/O
+
+A turnstile controller has its own logic; the access panel only grants passages and listens.
+
+| Point | Direction | What it does | Source |
+|---|---|---|---|
+| `Enter`, `Exit` with `Ground` | in | A panel relay closes Enter (or Exit) to Ground: one passage that way | 550 Madison SEC-T04, Gunnebo access card |
+| `FACP` | in | Fire alarm: the lane frees in both directions | same |
+| `General Alarm` | out | Forced passage, tamper | same |
+| `24VDC`, `Common` | power | The card's DC supply terminals | 550 Madison SEC-T04, Gunnebo DTC card |
+| Entry / Exit passage `NO`, `C` | out | Dry contact pulsed after each passage, so a grant is used once and tailgating can be flagged | generic: dormakaba Alvarado, Boon Edam, 2M ("Pass out") |
+
+**Plot:** `turnstileController()`; T1 lands the panel's two relays on Enter, Exit and Ground (one cable) and the passage outputs on a second cable. The FACP input is wired by the fire alarm contractor. The passage terminal words are generic until the job's turnstile sheet names them.
+
+## Local power supply for latch retraction (Von Duprin PS914, 900-2RS)
+
+24 VDC supply with option boards. The 900-2RS board's terminals: `SC` (switch common) with inputs `I1`, `I2` (dry contacts from the panel), outputs `O1`, `O2` to the devices, `GND`. Individual mode: I1 drives O1, I2 drives O2; sequential mode: I1 drives both. Fail secure output only if the AHJ approves. **Plot:** `powerSupplyPs914()`; B3's L4 home-runs "To Exit Device Power Supply". Source: Von Duprin Electrical Options Booklet page 4.
+
+## Combined or separate hardware
+
+| Job | Combined part | Separate parts |
+|---|---|---|
+| REX | Mortise lock with built-in REX (A1); exit device with RX (B3) | Motion sensor (G1, B4); push button (B4, D2, D5) |
+| Door position | Maglock with built-in DPS (B4) | Door contact (A1, G1, B3, G5); overhead contact (D2) |
+| Locking | Mortise lock; exit device with QEL | Strike (G1, D5); maglock (B4) |
 
 ## Where Plot uses this page
 
@@ -219,3 +323,7 @@ Sources: Axis dimension drawings and datasheets from each product's support page
 | `presets/door-strike.ts` | strike pigtails; REX sensor by function |
 | `presets/camera-n1.ts` | P3265-LV, TP3202, Cat6, outlet, patch cord |
 | `camera-catalog.ts`, `presets/camera-*.ts` | camera kinds, power, mount accessories, surge protector and media converter ports |
+| `presets/hardware-locks.ts` | mortise lock, strike, maglock (M62), exit device (QEL, RX-LC), power transfers (QC8, EPT-2, EPT-10) |
+| `presets/hardware-devices.ts` | door contact per leaf, DS160 strip, push buttons (form Z, form C), ADA actuator, FG-1625T |
+| `presets/hardware-more.ts` | overhead contact, door operators, turnstile I/O, PS914 |
+| `presets/door-separate.ts`, `door-pair.ts`, `openings.ts`, `turnstile.ts` | presets B4, G1, B3, D2, D5, G5, T1 |

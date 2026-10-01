@@ -9,7 +9,7 @@ import { parseSvgPath, type FigPoint, type FigSegment } from "./print-svg-path.t
  * and a new figure prints with no second drawing to keep in step.
  *
  * The figure lives in a 24 x 24 box. The screen fits that box into the
- * Device's width x height with `meet` (uniform scale, centred), and so does
+ * Device's width x height with `meet` (uniform scale, centered), and so does
  * the print.
  */
 export const FIGURE_BOX = 24;
@@ -119,7 +119,7 @@ function color(hex: string, op: "rg" | "RG"): string {
 }
 
 /**
- * PDF operators that paint `figure` into a Device box centred at (cx, cy) page
+ * PDF operators that paint `figure` into a Device box centered at (cx, cy) page
  * inches, `wIn` x `hIn`. One `cm` maps the 24-unit box (y down) onto the page
  * (y up), so every stroke width scales with the figure, as on screen.
  */

@@ -6,13 +6,13 @@ import type { Underlay, UnderlayKind } from "./underlay.ts";
  * How the Underlay is shown under Isaiah's work, on the desk and on the issued
  * PDF alike.
  *
- * Faded is the xref fade every line drawing gets: black lands on Underlay Grey
- * #7B8290 at 55% over the paper and white stays white. Colour shows the file as
- * it is, for a Google Earth view of the building or a coloured site plan.
- * Opacity then mixes either one toward the white paper, so "Colour, faded" is
- * Colour at a lower opacity.
+ * Faded is the xref fade every line drawing gets: black lands on Underlay Gray
+ * #7B8290 at 55% over the paper and white stays white. Color shows the file as
+ * it is, for a Google Earth view of the building or a colored site plan.
+ * Opacity then mixes either one toward the white paper, so "Color, faded" is
+ * Color at a lower opacity.
  */
-export type UnderlayTone = "faded" | "colour";
+export type UnderlayTone = "faded" | "color";
 
 export type UnderlayDisplay = {
   readonly tone: UnderlayTone;
@@ -37,7 +37,8 @@ export function parseUnderlayDisplay(value: unknown): UnderlayDisplay | undefine
     return undefined;
   }
   const record = value as { tone?: unknown; opacity?: unknown };
-  const tone: UnderlayTone = record.tone === "colour" ? "colour" : "faded";
+  // Jobs saved before the American spelling stored "colour"; read it as Color and save "color".
+  const tone: UnderlayTone = record.tone === "color" || record.tone === "colour" ? "color" : "faded";
   const opacity = typeof record.opacity === "number" ? clampUnderlayOpacity(record.opacity) : 1;
   return { tone, opacity };
 }
@@ -48,7 +49,7 @@ export function underlayDisplayOf(underlay: Underlay | null | undefined): Underl
 
 export function withUnderlayDisplay(underlay: Underlay, patch: Partial<UnderlayDisplay>): Underlay {
   const was = underlayDisplayOf(underlay);
-  const tone = patch.tone === "colour" || patch.tone === "faded" ? patch.tone : was.tone;
+  const tone = patch.tone === "color" || patch.tone === "faded" ? patch.tone : was.tone;
   const opacity = patch.opacity === undefined ? was.opacity : clampUnderlayOpacity(patch.opacity);
   return { ...underlay, display: { tone, opacity } };
 }
@@ -56,19 +57,19 @@ export function withUnderlayDisplay(underlay: Underlay, patch: Partial<UnderlayD
 /**
  * The tone a new Underlay starts in. A PDF is a line drawing and fades. A
  * picture fades too when its pixels read as a scanned plan (nearly all white
- * paper, no colour), and shows in Colour when they read as a photo: an aerial
- * is mostly mid and dark tones, often with colour in it.
+ * paper, no color), and shows in Color when they read as a photo: an aerial
+ * is mostly mid and dark tones, often with color in it.
  */
 export function suggestUnderlayTone(kind: UnderlayKind, rgba?: ArrayLike<number>): UnderlayTone {
   if (kind === "pdf") {
     return "faded";
   }
   if (!rgba || rgba.length < 4) {
-    return "colour";
+    return "color";
   }
   let count = 0;
   let paper = 0;
-  let coloured = 0;
+  let colored = 0;
   for (let i = 0; i + 3 < rgba.length; i += 4) {
     const r = rgba[i]!;
     const g = rgba[i + 1]!;
@@ -84,23 +85,23 @@ export function suggestUnderlayTone(kind: UnderlayKind, rgba?: ArrayLike<number>
       paper += 1;
     }
     if (max - min > 40) {
-      coloured += 1;
+      colored += 1;
     }
   }
   if (count === 0) {
-    return "colour";
+    return "color";
   }
-  return paper / count > 0.6 && coloured / count < 0.05 ? "faded" : "colour";
+  return paper / count > 0.6 && colored / count < 0.05 ? "faded" : "color";
 }
 
-/** The white casing each side of a drawn line over a Colour Underlay, paper inches. */
+/** The white casing each side of a drawn line over a Color Underlay, paper inches. */
 export const PLAN_CASING_IN = 0.02;
 
-/** The white plate's margin round a Device's glyph over a Colour Underlay, paper inches. */
+/** The white plate's margin round a Device's glyph over a Color Underlay, paper inches. */
 export const DEVICE_PLATE_PAD_IN = 0.03;
 
 /**
- * True when the Sheet shows a visible Underlay in Colour. Then drawn lines,
+ * True when the Sheet shows a visible Underlay in Color. Then drawn lines,
  * Devices and Markers put on a white casing, so they read over dark roofs and
  * asphalt as well as over paper.
  */
@@ -109,13 +110,13 @@ export function planNeedsCasing(sheet: Sheet): boolean {
   if (!underlay || isLayerHidden(sheet.layerStates, underlay.layerId)) {
     return false;
   }
-  return underlayDisplayOf(underlay).tone === "colour";
+  return underlayDisplayOf(underlay).tone === "color";
 }
 
 /**
- * The Faded tone as a colour matrix over sRGB: each pixel's darkness onto
- * Underlay Grey at 55% over white; white stays white. The desk's SVG filter
- * uses it; the PDF reaches the same colours with a /Decode array or two blend
+ * The Faded tone as a color matrix over sRGB: each pixel's darkness onto
+ * Underlay Gray at 55% over white; white stays white. The desk's SVG filter
+ * uses it; the PDF reaches the same colors with a /Decode array or two blend
  * fills (print.ts, print-underlay-pdf.ts).
  */
 export const UNDERLAY_FADED_MATRIX = [

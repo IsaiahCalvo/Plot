@@ -46,8 +46,8 @@ export async function undoRedo(page, ctx, name, read) {
   ctx.report(`${name}-undo-redo`, undone !== before && redone === before, { before, undone });
 }
 
-/** The centre of an SVG hit target in the live picture, in page pixels. */
-export async function centreOf(page, selector) {
+/** The center of an SVG hit target in the live picture, in page pixels. */
+export async function centerOf(page, selector) {
   const box = await page.locator(`[data-terminal-editor] ${selector}`).first().boundingBox();
   return box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null;
 }

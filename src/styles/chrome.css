@@ -1,7 +1,7 @@
 /* W1 — the chrome, version 3: Rayon's frame, measured (docs/research/rayon-live-study.md).
    A 44px icon rail and one 264px left panel, the canvas, a 264px properties panel.
    The dock, the sheet tabs, the toast and the readout float over the canvas.
-   Every colour, size, radius and duration here is a token from tokens.css.
+   Every color, size, radius and duration here is a token from tokens.css.
    Hover fills are instant (Rayon sets `transition: unset`); only popovers move,
    75ms fade plus a 3px slide. */
 
@@ -110,7 +110,7 @@ button:disabled,
   cursor: default;
 }
 
-/* Rayon's ghost icon button: 28 square, grey glyph, grey fill on hover. */
+/* Rayon's ghost icon button: 28 square, gray glyph, gray fill on hover. */
 .icon-btn {
   display: inline-grid;
   place-items: center;
@@ -828,7 +828,7 @@ button:disabled,
   white-space: nowrap;
 }
 
-/* Argument pills: 28 tall, grey, radius 7, label then value then unit.
+/* Argument pills: 28 tall, gray, radius 7, label then value then unit.
    The one he is typing into gets the blue border. */
 .arg-pill {
   display: flex;
@@ -1349,7 +1349,7 @@ label.dock-btn {
   width: 220px;
 }
 
-/* Rayon's toast: top centre, 8px down, radius 11, slides down 3px. */
+/* Rayon's toast: top center, 8px down, radius 11, slides down 3px. */
 .toast-stack {
   position: absolute;
   top: var(--sp-2);
@@ -2064,7 +2064,7 @@ label.dock-btn {
 }
 
 /* The Schedule card's look is W3's (panels.css). The frame only says where the
-   left panel ends, so the card centres on the canvas that is left. */
+   left panel ends, so the card centers on the canvas that is left. */
 .app:has([data-app-frame].is-left-open) .schedule-dock {
   left: calc(var(--w-rail-strip) + var(--w-left-rail) + var(--sp-3));
 }
@@ -2143,7 +2143,7 @@ label.dock-btn {
   bottom: calc(var(--dock-gap) + var(--h-bar) * 2 + 10px + var(--sp-2));
 }
 
-/* The Sheet tabs step out from under the open panel, and the toast centres
+/* The Sheet tabs step out from under the open panel, and the toast centers
    on the canvas that is left, so it never lands on the tabs. */
 .is-medium.is-left-open .sheet-tabs,
 .is-narrow.is-left-open .sheet-tabs {

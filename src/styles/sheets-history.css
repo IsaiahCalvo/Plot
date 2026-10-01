@@ -329,7 +329,7 @@ body.is-sheet-dragging * {
   background: var(--accent);
 }
 
-/* Undone steps stay until he does something new: greyed, italic-free, redoable. */
+/* Undone steps stay until he does something new: grayed, italic-free, redoable. */
 .hl-row.is-undone {
   color: var(--ink-faint);
 }

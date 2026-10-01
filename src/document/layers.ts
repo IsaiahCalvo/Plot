@@ -1,7 +1,7 @@
 export type Layer = {
   readonly id: string;
   readonly name: string;
-  /** Rayon's layer colour pill. Missing means the built-in colour for the id. */
+  /** Rayon's layer color pill. Missing means the built-in color for the id. */
   readonly color?: string;
 };
 
@@ -65,8 +65,8 @@ export function defaultLayers(): Layer[] {
 }
 
 /**
- * Each Layer's colour pill, as Rayon's layer rows carry one. Plot's Layers are
- * a fixed set, so the colour follows the id and needs nothing in the job file.
+ * Each Layer's color pill, as Rayon's layer rows carry one. Plot's Layers are
+ * a fixed set, so the color follows the id and needs nothing in the job file.
  */
 const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_CAMERAS]: "#2f6fde",
@@ -93,7 +93,7 @@ export function layerColor(layerId: string, layers?: readonly Layer[]): string {
   return own ?? LAYER_COLORS[layerId] ?? "#999999";
 }
 
-/** The swatches a Layer's colour pill offers: the built-in pills, in order. */
+/** The swatches a Layer's color pill offers: the built-in pills, in order. */
 export const LAYER_SWATCHES: readonly string[] = [
   "#2f6fde", "#0891b2", "#15803d", "#a16207", "#b7791f", "#c2410c",
   "#dc2626", "#be185d", "#6d28d9", "#7c3aed", "#4b5563", "#131313",

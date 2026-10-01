@@ -1,4 +1,4 @@
-import { TEXT, pt, textWidth, type Box } from "./geometry.ts";
+import { TEXT, pt, textWidth, wrap, type Box } from "./geometry.ts";
 import { partById } from "./parts.ts";
 import { SE } from "./se011.ts";
 import type { CableSpec, PartSpec, TermRef, Terminal, TypicalSpec } from "./types.ts";
@@ -42,9 +42,10 @@ export interface WiringPlan {
 const WORDS = { font: "arial" } as const;
 
 /** Terminal box depth needed for sideways terminal names (SE-011 sets them in Arial). */
-export function terminalTextDepth(terminals: Terminal[]): number {
+export function terminalTextDepth(terminals: Terminal[], blocks = false): number {
   const names = terminals.filter((t) => !t.lead).map((t) => terminalLabel(t.text ?? t.name, t.pin));
-  return names.length ? Math.max(...names.map((s) => textWidth(s, TEXT.body, WORDS))) + SE.termTextTop : 0;
+  const font = blocks ? ({ font: "calibri" } as const) : WORDS;
+  return names.length ? Math.max(...names.map((s) => textWidth(s, TEXT.body, font))) + (blocks ? SE.blockTextTop : SE.termTextTop) : 0;
 }
 
 export function terminalLabel(name: string, pin?: string): string {
@@ -96,6 +97,8 @@ export function pinOffsets(part: PartSpec, terminals: Terminal[] = part.terminal
       x += coil(t.name) && coil(prev) ? 2 * pitch : split ? 2 * pitch : pitch;
       // Contacts sharing a common terminal are one group for spacing.
       if (split && part.internals![group(t.name)]!.terminals.some((n) => part.internals![group(prev)]!.terminals.includes(n))) x -= pitch;
+      // A new printed terminal block starts two pitches on (SE-011 SEC-L07).
+      if (t.blockStart && !split) x += pitch;
     }
     out.push(x);
   });
@@ -129,7 +132,14 @@ export function endDevices(spec: TypicalSpec): PartSpec[] {
     if (c.plugTo) add(c.plugTo);
   }
   for (const j of spec.jumpers ?? []) { add(j.a.part); add(j.b.part); }
-  return seen.map((id) => partById(spec, id));
+  const rank = (id: string) => {
+    const i = spec.deviceOrder?.indexOf(id) ?? -1;
+    return i < 0 ? Infinity : i;
+  };
+  return seen
+    .map((id, i) => ({ id, i }))
+    .sort((a, b) => rank(a.id) - rank(b.id) || a.i - b.i)
+    .map(({ id }) => partById(spec, id));
 }
 
 /** Parts with a resistor across two terminals get wider pins so the resistor fits. */
@@ -225,9 +235,12 @@ function planStrips(spec: TypicalSpec, columns: Map<string, number>, pinX: (t: T
     const assign = new Map<string, string>();
     let k = 0;
     for (const c of through) {
-      for (const i of conductorOrder(c, pinX)) if (c.conductors[i]!.to.length) assign.set(`${c.id}#${i}`, part.terminals[k++]?.name ?? `P${k}`);
+      for (const i of conductorOrder(c, pinX)) if (c.conductors[i]!.to.length) assign.set(`${c.id}#${i}`, stripPinName(part, k++));
     }
+    // More conductors than the hinge has wires: the strip grows (and the
+    // terminal editor warns), rather than dropping a conductor.
     const n = Math.max(part.terminals.length, k);
+    const names = Array.from({ length: n }, (_, i) => stripPinName(part, i));
     const w = (n - 1) * PIN_PITCH + 2 * SE.stripPad;
     // SE-011: the last cable's conductors drop straight onto their pins; the ones to its left jog over.
     const last = through[through.length - 1];
@@ -236,15 +249,33 @@ function planStrips(spec: TypicalSpec, columns: Map<string, number>, pinX: (t: T
       const order = conductorOrder(last, pinX);
       const firstUsed = order.findIndex((i) => last.conductors[i]!.to.length);
       const bx = columns.get(last.id)! + (firstUsed - (order.length - 1) / 2) * PIN_PITCH;
-      const pinIndex = part.terminals.findIndex((t) => t.name === assign.get(`${last.id}#${order[firstUsed]}`));
+      const pinIndex = names.indexOf(assign.get(`${last.id}#${order[firstUsed]}`)!);
       x = bx - pinIndex * PIN_PITCH - SE.stripPad;
     }
+    // Two leaves, two transfers: a strip and its sideways name stay clear of
+    // the strip before it; its conductors then slant in, as L4's do on SE-011.
+    const clear = Math.max(-Infinity, ...strips.map((s) => s.box.x + s.box.w)) + stripNameWidth(part) + SE.pitch;
+    x = Math.max(x, clear);
     const pins = new Map<string, number>();
-    part.terminals.forEach((t, i) => pins.set(t.name, x + SE.stripPad + i * PIN_PITCH));
-    strips.push({ part, terminals: part.terminals, box: { x, y: 0, w, h: SE.stripRectH }, pins });
+    names.forEach((name, i) => pins.set(name, x + SE.stripPad + i * PIN_PITCH));
+    strips.push({ part, terminals: names.map((name) => part.terminals.find((t) => t.name === name) ?? { name }), box: { x, y: 0, w, h: SE.stripRectH }, pins });
     stripPins.set(part.id, assign);
   }
   return { strips, stripPins };
+}
+
+/** Lines of a strip's sideways name (wrapped at 38 pt, "(by others)" last), as wiring.ts draws them. */
+export function stripNameLines(part: PartSpec): string[] {
+  return [part.label, ...(part.byOthers ? ["(by others)"] : [])].flatMap((w) => wrap(w, TEXT.body, pt(38)));
+}
+
+/** Room the sideways name takes left of the strip: 5.48 pt gap, 6 pt per extra line, a cap height. */
+function stripNameWidth(part: PartSpec): number {
+  return pt(5.48) + (stripNameLines(part).length - 1) * SE.homeLine + pt(4.5);
+}
+
+function stripPinName(part: PartSpec, i: number): string {
+  return part.terminals[i]?.name ?? `P${i + 1}`;
 }
 
 /**

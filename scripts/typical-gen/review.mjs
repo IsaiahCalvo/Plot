@@ -2,11 +2,16 @@
 // Plot's output at the same scale and framing (SVG, vector, plus PNG), lined
 // up on one anchor both drawings share. Writes docs/ui/build-v3/typical-gen/review/.
 //
-//   SCHNEIDER_PDF=".../SE-011 ... 99 pages.pdf" node --experimental-strip-types scripts/typical-gen/review.mjs
+//   SCHNEIDER_PDF=".../SE-011 ... 99 pages.pdf" \
+//   GALAXY_PDF=".../Galaxy Core and Shell - Combined Rev3 ... 158 pages.pdf" \
+//   MADISON_PDF=".../550 Madison - Security Shop Drawing Submittal Rev2 ... 77 pages.pdf" \
+//   COLUMBIA_PDF=".../Columbia Site O ... 68 pages.pdf" \
+//     node --experimental-strip-types scripts/typical-gen/review.mjs
 //
-// With SCHNEIDER_DIR set too (the references/schneider folder), the camera
-// typicals of all four jobs join the set (review-cameras.mjs).
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// Or SCHNEIDER_DIR=<the references/schneider folder> finds all four by name.
+// The camera typicals of all four jobs (review-cameras.mjs) join the set too.
+// A region whose PDF is not given keeps its Plot side and says so.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -16,15 +21,23 @@ const out = join(root, "docs/ui/build-v3/typical-gen/review");
 mkdirSync(out, { recursive: true });
 const gen = await import(pathToFileURL(join(root, "src/document/typical-gen/index.ts")).href);
 const { anchorOf } = await import(pathToFileURL(join(root, "scripts/typical-gen/regions.mjs")).href);
-const { REVIEW: DOOR_AND_N1 } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-regions.mjs")).href);
-const { CAMERA_REVIEW, CAMERA_PDFS } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-cameras.mjs")).href);
-const dir = process.env.SCHNEIDER_DIR;
-const REVIEW = dir ? [...DOOR_AND_N1, ...CAMERA_REVIEW] : DOOR_AND_N1;
+const { REVIEW: SE011_REGIONS } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-regions.mjs")).href);
+const { HARDWARE_REVIEW, PLOT_ONLY } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-regions-hardware.mjs")).href);
+const { CAMERA_REVIEW } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-cameras.mjs")).href);
+const REVIEW = [...SE011_REGIONS, ...HARDWARE_REVIEW, ...CAMERA_REVIEW];
 const { chromium } = await import("playwright");
 
 const DPI = 200;
-const pdf = process.env.SCHNEIDER_PDF;
-if (!pdf) throw new Error("Set SCHNEIDER_PDF to SE-011");
+const dir = process.env.SCHNEIDER_DIR;
+const inDir = (sub, file) => (dir ? join(dir, sub, file) : undefined);
+const PDFS = {
+  se011: process.env.SCHNEIDER_PDF ?? inDir("Rockefeller Center Hotel", "SE-011 Security Shop Drawing Rev2 - 05.06.25 - 99 pages.pdf"),
+  galaxy: process.env.GALAXY_PDF ?? inDir("Project Galaxy - 310 Hudson", "Galaxy Core and Shell - Combined Rev3 - 2023-04-26 - 158 pages.pdf"),
+  madison: process.env.MADISON_PDF ?? inDir("550 Madison", "550 Madison - Security Shop Drawing Submittal Rev2 - 2021-04-28 - 77 pages.pdf"),
+  columbia: process.env.COLUMBIA_PDF ?? inDir("Columbia University", "Columbia Site O - Security Shop Drawings Rev4 - 2024-03-01 - 68 pages.pdf"),
+};
+if (!PDFS.se011 || !existsSync(PDFS.se011)) throw new Error("Set SCHNEIDER_PDF to SE-011 (or SCHNEIDER_DIR)");
+const SOURCES = { se011: "SE-011 Rev2 (Rock Center)", galaxy: "Galaxy Core and Shell Rev3", madison: "550 Madison submittal Rev2", columbia: "Columbia Site O Rev4" };
 
 const jobs = {
   a1: gen.DOOR_A1,
@@ -32,6 +45,13 @@ const jobs = {
   a1w: gen.withWiegandReader(gen.DOOR_A1),
   n1: gen.CAMERA_N1,
   a5: gen.DOOR_STRIKE,
+  b4: gen.DOOR_MAGLOCK,
+  g1: gen.DOOR_STRIKE_MOTION,
+  b3: gen.DOOR_PAIR_EXIT,
+  d2: gen.DOOR_OVERHEAD,
+  d5: gen.DOOR_CAGE,
+  g5: gen.DOOR_SLIDER,
+  t1: gen.TURNSTILE,
 };
 // Camera typicals by job and code, the keys review-cameras.mjs uses.
 for (const [job, list] of [["rc", gen.ROCK_CENTER_CAMERAS], ["550", gen.MADISON_550_CAMERAS], ["col", gen.COLUMBIA_CAMERAS], ["gx", gen.GALAXY_CAMERAS]]) {
@@ -70,15 +90,29 @@ try {
     await page.setContent(`<html><body style="margin:0;background:#fff">${svg}</body></html>`);
     await page.evaluate(() => document.fonts.ready);
     await (await page.$("svg")).screenshot({ path: join(out, `${r.name}-plot.png`) });
-    crops.push({ pdf: r.pdf ? join(dir, CAMERA_PDFS[r.pdf]) : pdf, page: r.page, rect: r.rect, dpi: DPI, png: join(out, `${r.name}-schneider.png`) });
-    manifest.push({ region: r.name, title: r.title, typical: r.job, schneider: `${r.name}-schneider.png`, plotSvg: `${r.name}-plot.svg`, plotPng: `${r.name}-plot.png`, changed: r.changed, justified: r.justified ?? [] });
+    const src = PDFS[r.pdf ?? "se011"];
+    const have = !!src && existsSync(src);
+    if (have) crops.push({ pdf: src, page: r.page, rect: r.rect, dpi: DPI, png: join(out, `${r.name}-schneider.png`) });
+    else console.warn(`${r.name}: no ${r.pdf} PDF given, Schneider side not cropped`);
+    const source = `${SOURCES[r.pdf ?? "se011"]}, page ${r.page}`;
+    manifest.push({ region: r.name, title: r.title, typical: r.job, source, schneider: `${r.name}-schneider.png`, plotSvg: `${r.name}-plot.svg`, plotPng: `${r.name}-plot.png`, changed: r.changed, justified: r.justified ?? [] });
+  }
+  // Presets with no Schneider counterpart: the whole detail, for review on its own.
+  for (const p of PLOT_ONLY) {
+    const t = gen.generateTypical(jobs[p.job]);
+    const svg = gen.drawingToSvg(t.drawing, DPI, 0.1, { css });
+    writeFileSync(join(out, `${p.name}-plot.svg`), svg);
+    await page.setContent(`<html><body style="margin:0;background:#fff">${svg}</body></html>`);
+    await page.evaluate(() => document.fonts.ready);
+    await (await page.$("svg")).screenshot({ path: join(out, `${p.name}-plot.png`) });
+    manifest.push({ region: p.name, title: p.title, typical: p.job, source: "none: no Schneider counterpart in the four jobs", schneider: null, plotSvg: `${p.name}-plot.svg`, plotPng: `${p.name}-plot.png`, changed: p.changed, justified: p.justified ?? [] });
   }
 } finally {
   await browser.close();
 }
 const plan = join(out, ".crops.json");
 writeFileSync(plan, JSON.stringify(crops));
-const py = spawnSync("python3", [join(root, "scripts/typical-gen/review-crops.py"), pdf, plan], { stdio: "inherit" });
+const py = spawnSync("python3", [join(root, "scripts/typical-gen/review-crops.py"), plan], { stdio: "inherit" });
 if (py.status !== 0) throw new Error("review-crops.py failed");
-writeFileSync(join(out, "manifest.json"), JSON.stringify({ round: "2026-10-01", dpi: DPI, source: dir ? "SE-011 Rev2 (Rock Center) pages 81, 95-99; 550 Madison Rev2 pages 66-72; Columbia Site O Rev4 pages 67-68; Galaxy Core and Shell Rev3 pages 146-151" : "SE-011 Rev2 (Rock Center), pages 81 and 95", regions: manifest }, null, 2) + "\n");
+writeFileSync(join(out, "manifest.json"), JSON.stringify({ round: "2026-10-01 hardware and cameras", dpi: DPI, source: "SE-011 Rev2 (Rock Center), Galaxy Core and Shell Rev3, 550 Madison submittal Rev2, Columbia Site O Rev4; page per region", regions: manifest }, null, 2) + "\n");
 console.log(`wrote ${manifest.length} regions to ${out}`);

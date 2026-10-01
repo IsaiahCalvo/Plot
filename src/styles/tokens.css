@@ -1,6 +1,6 @@
 /* Version 3 design tokens: Rayon's measured chrome, meshed with Plot's paper.
    Source: docs/research/rayon-live-study.md (measured in Rayon 4.283.0).
-   This file is the single source of truth for colour, type, spacing, radius,
+   This file is the single source of truth for color, type, spacing, radius,
    border, shadow and motion in the chrome. Token names are kept from version 2
    so every stylesheet picks up the new values; new names are added below them.
    The paper tokens (--paper, --font-paper, --record, --paper-ink) print and do
@@ -69,7 +69,7 @@
   /* Drawing content. These print; they are not interface tokens. */
   --record: #c41212;
   --paper-ink: #111111;
-  --underlay-grey: #7b8290;
+  --underlay-gray: #7b8290;
   --sheet-ink: #17202a;
   --sheet-text: #16324f;
   --sheet-device: #1f4e79;

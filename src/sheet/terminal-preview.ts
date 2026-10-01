@@ -53,7 +53,7 @@ function slotOf(part: PartSpec, left: number): DeviceSlot {
   return { part, terminals: part.terminals, box: { x: left, y: 0, w, h: 0 }, pins };
 }
 
-/** Words up the wire, starting just over its end handle (reads bottom to top, as SE-011's colours do). */
+/** Words up the wire, starting just over its end handle (reads bottom to top, as SE-011's colors do). */
 function sideways(x: number, y: number, s: string): Prim {
   return { t: "text", x: x - pt(1.2), y, s, size: TEXT.body, rot: -90, anchor: "start", font: "arial", halo: true };
 }

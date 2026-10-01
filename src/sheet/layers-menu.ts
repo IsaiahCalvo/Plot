@@ -8,7 +8,7 @@ import { editHost } from "./edit-spec.ts";
 
 /**
  * The Layers panel's row menu and its delete question. Rayon's layer row menu
- * holds Rename, the colour, the order and Delete; Plot asks, as AutoCAD's
+ * holds Rename, the color, the order and Delete; Plot asks, as AutoCAD's
  * LAYDEL and Visio's Delete Layer do, what happens to the things on it.
  */
 
@@ -50,7 +50,7 @@ function place(menu: HTMLElement, x: number, y: number): void {
   floatBeside(menu, { x, y }, { placement: "bottom-start", fitHeight: true });
 }
 
-export function openLayerMenu(input: { layerId: string; x: number; y: number; rename: () => void; coloursOnly?: boolean }): void {
+export function openLayerMenu(input: { layerId: string; x: number; y: number; rename: () => void; colorsOnly?: boolean }): void {
   closeMenus();
   const desk = editDesk();
   const layers = desk?.document.layers ?? [];
@@ -58,7 +58,7 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
   const layer = layers[index];
   if (!desk || !layer) return;
   const current = layerColor(layer.id, layers);
-  const swatches = LAYER_SWATCHES.map((color) => `<button type="button" class="layer-swatch" data-swatch="${color}" style="background:${color}" aria-pressed="${color === current}" aria-label="Colour ${color}"></button>`).join("");
+  const swatches = LAYER_SWATCHES.map((color) => `<button type="button" class="layer-swatch" data-swatch="${color}" style="background:${color}" aria-pressed="${color === current}" aria-label="Color ${color}"></button>`).join("");
   const item = (id: string, label: string, glyph: string, off = false): string =>
     `<button type="button" class="menu-item" role="menuitem" data-layer-item="${id}" ${off ? "disabled" : ""}>${glyph}<span>${esc(label)}</span></button>`;
   // AutoCAD's LAYISO pick, Visio's Select Layer: everything on it on this Sheet, ready for Delete or Move.
@@ -68,7 +68,7 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
       .filter((device) => device.layerId === layer.id && device.placement.kind === "placed" && device.placement.sheetId === desk.sheet.id)
       .map((device) => ({ kind: "device" as const, id: device.id })),
   ];
-  const rows = input.coloursOnly
+  const rows = input.colorsOnly
     ? ""
     : `${item("rename", "Rename", icon("text", 14))}
       ${item("select", onIt.length > 0 ? `Select everything on it (${onIt.length})` : "Nothing on it on this Sheet", "", onIt.length === 0)}
@@ -81,7 +81,7 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
   menu.dataset.layerMenu = "";
   menu.setAttribute("role", "menu");
   menu.setAttribute("aria-label", `${layer.name} Layer`);
-  menu.innerHTML = `<p class="popover-head">${esc(layer.name)}</p><div class="layer-swatches" role="group" aria-label="Colour">${swatches}</div>${rows}`;
+  menu.innerHTML = `<p class="popover-head">${esc(layer.name)}</p><div class="layer-swatches" role="group" aria-label="Color">${swatches}</div>${rows}`;
   document.body.append(menu);
   place(menu, input.x, input.y);
   menu.querySelector<HTMLElement>("[aria-pressed='true'], .layer-swatch")?.focus();
@@ -108,7 +108,7 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
     done();
     const swatch = target.dataset.swatch;
     if (swatch) {
-      runLayer({ type: "setLayerColor", layerId: layer.id, color: swatch }, `${layer.name} recoloured`);
+      runLayer({ type: "setLayerColor", layerId: layer.id, color: swatch }, `${layer.name} recolored`);
       return;
     }
     const what = target.dataset.layerItem;
