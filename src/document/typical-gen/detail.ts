@@ -9,6 +9,7 @@ import { wiringDiagram, type WiringOut } from "./wiring.ts";
 import { chainWiring } from "./camera-wiring.ts";
 import { findCrossings } from "./check.ts";
 import { sceneDrawing } from "./scene-typical.ts";
+import { SCENES } from "./scenes/index.ts";
 import { textBox } from "./collisions.ts";
 import type { TypicalSpec } from "./types.ts";
 
@@ -51,7 +52,7 @@ export function generateTypical(spec: TypicalSpec, options: DetailOptions = {}):
 }
 
 function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
-  if (spec.scene) {
+  if (spec.scene && SCENES[spec.scene]) {
     // Schneider's column lifted by construction; the wiring model stays semantic (terminals, cables).
     const heights = resolveHeights(spec);
     const wiring = spec.wiringLayout === "chain" ? chainWiring(spec) : wiringDiagram(spec);
