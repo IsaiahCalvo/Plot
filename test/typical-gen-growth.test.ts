@@ -20,7 +20,7 @@ const CASES: [string, TypicalSpec, boolean][] = [
 
 describe("device boxes grow with their terminals", () => {
   for (const [name, base, wire] of CASES) {
-    for (const part of endDevices(base)) {
+    for (const part of endDevices(base).filter((p) => p.terminals.length < 10)) {
       it(`${name}: ${part.label} up to 10 terminals, no collisions, box only widens`, () => {
         let spec = base;
         let w = width(spec, part.id);

@@ -39,6 +39,8 @@ import type { PlanTextBox } from "./plan-text.ts";
 import { loadPlanText } from "./plan-text-read.ts";
 import { underlayDisplayOf, underlayWashAlpha, type UnderlayDisplay } from "./underlay-display.ts";
 import { drawDevices } from "./print-devices.ts";
+import { drawViewCones } from "./print-view-cones.ts";
+import type { Layer } from "./layers.ts";
 import { drawDetailSheet } from "./print-details.ts";
 import { isDetailSheet } from "./detail-sheets.ts";
 import type { CableType } from "./cable-types.ts";
@@ -67,6 +69,8 @@ export type PrintDocument = {
   readonly typicals?: readonly Typical[];
   readonly cableTypes?: readonly CableType[];
   readonly tagStyle?: TagStyle;
+  /** For the View cones Layer's color; the built-in color when absent. */
+  readonly layers?: readonly Layer[];
 };
 
 export class IssueError extends Error {
@@ -339,6 +343,8 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     page.save();
     clipToViewport(page, sheet);
     use = drawUnderlay(page, sheet, pdfSource);
+    // Camera view cones sit on the plan, under walls, Shapes and Devices, as on the desk.
+    drawViewCones(page, document, sheet);
     drawShapes(page, sheet, "strokes", planText);
     drawShapes(page, sheet, "text");
     // Devices and their tags are the top annotation layer: no arrow or callout prints over a tag.

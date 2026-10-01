@@ -24,6 +24,11 @@ export interface DeviceSlot {
   box: Box;
   /** Terminal name → pin x (paper inches). */
   pins: Map<string, number>;
+  /**
+   * Terminals a conductor, jumper or resistor lands on, set only when the part
+   * shows every terminal: the unused ones get no wire stub, as SE-011 draws them.
+   */
+  wired?: Set<string>;
 }
 
 export interface WiringPlan {
@@ -151,18 +156,26 @@ function pitchFor(spec: TypicalSpec, part: PartSpec): number {
 function placeRow(spec: TypicalSpec, parts: PartSpec[], x0: number): DeviceSlot[] {
   let x = x0;
   const leads = (p: PartSpec) => p.terminals.length > 0 && p.terminals.every((t) => t.lead);
+  const gaps = spec.layout?.deviceGaps;
   return parts.map((part, i) => {
     const prev = parts[i - 1];
-    if (prev) x += leads(prev) && leads(part) ? LEAD_GAP : DEVICE_GAP;
+    if (prev) x += gaps?.[i - 1] !== undefined ? pt(gaps[i - 1]!) : leads(prev) && leads(part) ? LEAD_GAP : DEVICE_GAP;
     const pitch = pitchFor(spec, part);
     const terminals = shownTerminals(spec, part);
-    const w = deviceWidth(part, terminals, pitch);
+    // A measured box holds only the terminals it was measured with; a grown part falls back to the generator's pitch.
+    const fixed = part.boxLayout && part.boxLayout.pins.length >= part.terminals.length ? part.boxLayout : undefined;
+    const w = fixed ? pt(fixed.w) : deviceWidth(part, terminals, pitch);
     const pins = new Map<string, number>();
     const offs = pinOffsets(part, terminals, pitch);
     const span = offs.length ? offs[offs.length - 1]! : 0;
     const start = x + w / 2 - span / 2;
-    terminals.forEach((t, i) => pins.set(t.name, start + offs[i]!));
-    const slot = { part, terminals, box: { x, y: 0, w, h: 0 }, pins };
+    // A measured box puts each terminal where Schneider does (in the part's own terminal order).
+    terminals.forEach((t, i) => {
+      const k = part.terminals.indexOf(t);
+      pins.set(t.name, fixed && fixed.pins[k] !== undefined ? x + pt(fixed.pins[k]!) : start + offs[i]!);
+    });
+    const slot: DeviceSlot = { part, terminals, box: { x, y: 0, w, h: 0 }, pins };
+    if (part.showAllTerminals) slot.wired = usedTerminals(spec, part);
     x += w;
     return slot;
   });
@@ -192,12 +205,12 @@ export function planWiring(spec: TypicalSpec, left = 0.35): WiringPlan {
   const chained = (c: CableSpec) => !!c.from && insideParts.some((p) => p.id === c.from);
   for (const c of spec.cables) {
     if (chained(c)) continue;
-    const xs = landings(c).map(pinX).filter((x): x is number => x !== undefined);
+    const xs = (c.columnOver ?? landings(c)).map(pinX).filter((x): x is number => x !== undefined);
     const plug = plugX(c.plugTo) ?? plugX(spec.cables.find((d) => d.from === c.plugTo)?.plugTo);
     if (plug !== undefined) xs.push(plug);
-    if (xs.length) wish.push({ id: c.id, x: xs.reduce((a, b) => a + b, 0) / xs.length });
+    if (xs.length) wish.push({ id: c.id, x: xs.reduce((a, b) => a + b, 0) / xs.length + pt(c.columnShift ?? 0) });
   }
-  const columns = spreadColumns(wish);
+  const columns = spreadColumns(wish, spec.layout?.columnGap !== undefined ? pt(spec.layout.columnGap) : MIN_COLUMN_GAP);
   // A patch cord out of an outlet runs straight on in the outlet's column.
   for (const c of spec.cables.filter(chained)) {
     const feed = spec.cables.find((f) => f.plugTo === c.from);
@@ -211,14 +224,15 @@ export function planWiring(spec: TypicalSpec, left = 0.35): WiringPlan {
     inside.push({ part: p, terminals: p.terminals, box: { x: cx - w / 2, y: 0, w, h: pt(72) }, pins: new Map() });
   }
   const { strips, stripPins } = planStrips(spec, columns, pinX);
-  // Cables into a strip ahead of the last one: column 2.25 pt left of their first pin (SE-011's L4).
+  // Cables into a strip ahead of the last one: column 2.25 pt left of their first pin (SE-011's L4),
+  // then the cable's columnShift (Galaxy B3's L4 sits 3.1 pt left of the pin).
   for (const s of strips) {
     const through = spec.cables.filter((c) => c.via?.includes(s.part.id)).sort((a, b) => columns.get(a.id)! - columns.get(b.id)!);
     const assign = stripPins.get(s.part.id)!;
     for (const c of through.slice(0, -1)) {
       const first = conductorOrder(c, pinX).find((i) => c.conductors[i]!.to.length);
       const pin = first === undefined ? undefined : s.pins.get(assign.get(`${c.id}#${first}`)!);
-      if (pin !== undefined) columns.set(c.id, pin - SE.stripLead);
+      if (pin !== undefined) columns.set(c.id, pin - SE.stripLead + pt(c.columnShift ?? 0));
     }
   }
   const all = [...devices, ...strips, ...inside].map((d) => d.box.x + d.box.w);
@@ -254,7 +268,7 @@ function planStrips(spec: TypicalSpec, columns: Map<string, number>, pinX: (t: T
     }
     // Two leaves, two transfers: a strip and its sideways name stay clear of
     // the strip before it; its conductors then slant in, as L4's do on SE-011.
-    const clear = Math.max(-Infinity, ...strips.map((s) => s.box.x + s.box.w)) + stripNameWidth(part) + SE.pitch;
+    const clear = Math.max(-Infinity, ...strips.map((s) => s.box.x + s.box.w)) + stripNameWidth(part, spec.layout?.stripNameGap) + pt(spec.layout?.stripClear ?? 6.75);
     x = Math.max(x, clear);
     const pins = new Map<string, number>();
     names.forEach((name, i) => pins.set(name, x + SE.stripPad + i * PIN_PITCH));
@@ -270,8 +284,8 @@ export function stripNameLines(part: PartSpec): string[] {
 }
 
 /** Room the sideways name takes left of the strip: 5.48 pt gap, 6 pt per extra line, a cap height. */
-function stripNameWidth(part: PartSpec): number {
-  return pt(5.48) + (stripNameLines(part).length - 1) * SE.homeLine + pt(4.5);
+function stripNameWidth(part: PartSpec, gap = 5.48): number {
+  return pt(gap) + (stripNameLines(part).length - 1) * SE.homeLine + pt(4.5);
 }
 
 function stripPinName(part: PartSpec, i: number): string {
@@ -291,7 +305,8 @@ export function conductorOrder(c: CableSpec, pinX: (t: TermRef) => number | unde
 }
 
 /** Tick label side: right when a neighbour column sits close on the left (Schneider's L4 / L2 pair). */
-export function tickSide(columns: Map<string, number>, id: string): -1 | 1 {
+export function tickSide(columns: Map<string, number>, id: string, forced?: "left" | "right"): -1 | 1 {
+  if (forced) return forced === "right" ? 1 : -1;
   const x = columns.get(id)!;
   const close = [...columns.entries()].some(([other, ox]) => other !== id && ox < x && x - ox < 0.45);
   return close ? 1 : -1;

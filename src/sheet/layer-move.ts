@@ -1,4 +1,4 @@
-import { isLayerHidden, isLayerLocked, layerColor } from "../document/layers.ts";
+import { isDisplayOnlyLayer, isLayerHidden, isLayerLocked, layerColor } from "../document/layers.ts";
 import type { PickItem, PlotDocument } from "../document/model.ts";
 import { openLeftPanel } from "../shell/chrome-state.ts";
 import { icon } from "../shell/icons.ts";
@@ -31,6 +31,7 @@ function readItems(value: string | undefined): PickItem[] {
 export function layerSelectHtml(document: PlotDocument, layerId: string | null, items: readonly PickItem[], editable: boolean): string {
   const mixed = layerId === null ? `<option value="" selected disabled>Mixed</option>` : "";
   const options = document.layers
+    .filter((layer) => !isDisplayOnlyLayer(layer.id))
     .map((layer) => `<option value="${esc(layer.id)}" ${layer.id === layerId ? "selected" : ""}>${esc(layer.name)}</option>`)
     .join("");
   const pill = layerId ? `<i class="pp-pill" style="background:${layerColor(layerId, document.layers)}" aria-hidden="true"></i>` : "";

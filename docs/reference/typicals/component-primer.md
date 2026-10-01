@@ -313,68 +313,71 @@ A turnstile controller has its own logic; the access panel only grants passages 
 | Door position | Maglock with built-in DPS (B4) | Door contact (A1, G1, B3, G5); overhead contact (D2) |
 | Locking | Mortise lock; exit device with QEL | Strike (G1, D5); maglock (B4) |
 
-## AV and paging (family S)
+## AV and paging (family V)
 
-Researched 2026-10-01 for the S family (`presets/av-*.ts`). Plot's AV typicals are **S1–S10** (S = speakers and paging). S is clear of Schneider's door (A–G), intercom (K), misc (M) and camera (N–R) families, and matches the "S1, S2 ..." speaker types Elyon used on Schneider's Rock Center AV set. Field cables: **P1** 16 AWG 2 C speaker cable (the 25 V / 70 V line), **P2** Cat5e for a Nyquist CAN bus, **P3** 18 AWG 2 C (24 VDC), **P4** telephone line cord (tip and ring), **A1** CAT6 to a PoE port (Schneider's camera code), plus **DC** / **AC** supply cords at the head-end.
+Researched 2026-10-01 for the V family (`presets/av-*.ts`). Plot's AV typicals are **V1–V10** (V = voice and paging). No Schneider set uses V (they use A–I, K, L, M, N–R and S; 550 Madison has a Camera Type S1) and Elyon's Rock Center AV set tags a "Speaker S7", so S was dropped. Field cables: **U1** 16 AWG 2 C speaker cable (the 25 V / 70 V line), **U2** Cat5e for a Nyquist CAN bus, **U3** 18 AWG 2 C (a dry contact pair: alert contact to the UTI1 tone trigger, UTI1 AUX contact to the siren), **A1** CAT6 to a PoE port (Schneider's camera code). U is in no cable legend of the four Schneider jobs or Elyon's set. Cords (the MVP130BG's plug-in supply, its modular cord, the TPU60B's line cord) are cords, not field cables, and carry no code.
 
 ### How a 70 V paging line works, in one paragraph
 
 A paging amplifier's 70 V output is a constant-voltage line: full power is 70.7 V on the line, whatever the load. Every speaker carries a small step-down transformer; its primary taps (4, 2, 1, 1/2, 1/4, 1/8 W on a Bogen T725) set how many watts that speaker draws. Speakers connect **in parallel** across the two wires (hot to the chosen tap, common to COM), never in series: in series, one open speaker silences the rest and the taps no longer mean anything. The amplifier must cover the sum of the taps; common practice keeps the sum at or under 80% of its rating. A 25 V line works the same way with the same tap labels. Bogen: "Do not ground speaker lines." Sources: Bogen, Series/Parallel Speaker Wiring (connectivity drawing, 2012); Bogen S86/S810 specification sheet 54-7777-06R2 (T725 taps); Bogen M-Class Connectivity drawing ("Do not ground speaker lines!"); Bogen Wire Loss Chart.
 
-### Analog ceiling speaker: Bogen S86T725PG8WBR (S1)
+### Analog ceiling speaker: Bogen S86T725PG8WBR (V1)
 
 **What it is.** 8 in cone (6 oz magnet) on a 13 in steel grille, 3-1/4 in deep, with the T725 transformer; the BR model adds a rear screw terminal strip for the taps (VR / VK add a volume control). 95 dB at 1 W / 4 ft.
 
 | Terminal (as Plot names it) | Carries |
 |---|---|
-| COM | line common (P1 Black) |
-| 1/8 W, 1/4 W, 1/2 W, 1 W, 2 W, 4 W | line hot, on the one tap the plan calls for (P1 Red) |
+| COM | line common (U1 Black); T725 lead Black |
+| 25V 4W, 25V 2W, 25V 1W | 25 V only; leads Brown, Red, Orange |
+| 70V 4W, 70V 2W, 70V 1W | also 25 V 1/2, 1/4, 1/8 W (the same impedance); leads Yellow, Green, Blue |
+| 70V 1/2W, 70V 1/4W, 70V 1/8W | 70 V only; leads Violet, Gray, White |
 
-The words printed on the BR strip were not found; terminals are named by function (as A5's REX sensor). **Mounting:** Bogen RE84 recessed enclosure (back can), 12-1/4 in dia x 4-1/2 in deep, with a mounting ring and foam liner; Bogen TB8 tile bridge, 22-3/4 x 3/4 x 14-1/2 in, carries speaker, grille and can onto the ceiling grid in 2 x 2 and 2 x 4 tile. In a hard lid the RE84 sits on support rails across the framing (by others). Both hang from the structure on their own support wire (by others).
+The T725 has one common and nine taps, because the same watts at 25 V and 70 V need different impedances (Z = V²/P: 1 W is 5,000 Ω at 70.7 V and 625 Ω at 25 V). Bogen's NQ-S1810CT-T1 guide prints "70V/4W yellow wire, 25V/4W brown wire, COM black wire" on the same T725; the full lead table above is the T725 chart. The words printed on the BR screw strip are not legible in Bogen's photo, so the strip is drawn with the tap each screw carries. The line hot (U1 Red) goes on the one tap the plan calls for, written under the speaker as "Tap: 1 W @ 70 V". **Mounting:** Bogen RE84 recessed enclosure (back can), 12-1/4 in dia x 4-1/2 in deep, with a mounting ring and foam liner; Bogen TB8 tile bridge, 22-3/4 x 3/4 x 14-1/2 in, carries speaker, grille and can onto the ceiling grid in 2 x 2 and 2 x 4 tile. In a hard lid the RE84 sits on support rails across the framing (by others). Both hang from the structure on their own support wire (by others).
 
 Sources: Bogen S810 specification sheet 54-7777-08A (https://www.fullcompass.com/common/files/19452-S810Specifications.pdf); Bogen S86/S810 sheet (https://cdn.shopify.com/s/files/1/2470/6910/files/WBS8T725.pdf); RE84 (https://www.123securityproducts.com/re84.html, Rexel listing); TB8 data sheet (https://www.ipphone-warehouse.com/content/pdf/bogen/Bogen-TB8-Datasheet.pdf).
 
-### Wall baffle speaker: Bogen WBS8T725BR (S2)
+### Wall baffle speaker: Bogen WBS8T725BR (V2)
 
-S86 speaker and T725 transformer in a wall baffle angled 13.5 degrees down: 9-1/2 W x 9-1/2 H x 5-1/4 D (top), 3-1/4 D (bottom). BR = terminal strip, same taps as S1. Because it is 5-1/4 in deep, ADA 307.2 puts its bottom at or above 80 in in a path of travel; S2 uses 90 in to centre (bottom 85-1/4 in), close to Elyon's 7'-6" terrace speakers. Bogen: aim baffles in a hall the same way, about one every 20 ft. Sources: Bogen WBS8 / WBS810 spec sheet (https://www.bogen.com/sites/default/files/2021-01/wbs8_810_specsheet.pdf); `bogen.md`; `ada-and-heights.md`.
+S86 speaker and T725 transformer in a wall baffle angled 13.5 degrees down: 9-1/2 W x 9-1/2 H x 5-1/4 D (top), 3-1/4 D (bottom). BR = terminal strip, same taps as V1. Because it is 5-1/4 in deep, ADA 307.2 puts its bottom at or above 80 in in a path of travel; V2 uses 90 in to centre (bottom 85-1/4 in), close to Elyon's 7'-6" terrace speakers. Bogen: aim baffles in a hall the same way, about one every 20 ft. Sources: Bogen WBS8 / WBS810 spec sheet (https://www.bogen.com/sites/default/files/2021-01/wbs8_810_specsheet.pdf); `bogen.md`; `ada-and-heights.md`.
 
-### Horn: Bogen SPT15A (S3)
+### Horn: Bogen SPT15A (V3)
 
-Reentrant horn, 15 W continuous, 9 in dia x 9-1/4 in deep, weatherproof all-metal, indoor or outdoor. A seven-position rotary selector sets the tap: 70 V at 15, 7.5, 3.8, 1.8, 0.9 W; 25 V at 15, 7.5, 1.8, 0.94, 0.46 W (settings Bogen marks with an asterisk must not be used). Screw terminals for the line (Plot names them + and −). Mounts to a 4 in square electrical box with the Bogen HSES10 strap, to an I-beam with the BC1 clamp; the TCSPT1 terminal cover takes a conduit fitting outdoors. Sources: Bogen SPT15A data sheet 54-7612-05D (https://ipphone-warehouse.com/content/pdf/bogen/Bogen-SPT15A-Datasheet.pdf); Bogen Horn Speaker Mounting Strap and SPT15A tap-setting drawings (connectivity drawings).
+Reentrant horn, 15 W continuous, 9 in dia x 9-1/4 in deep, weatherproof all-metal, indoor or outdoor. A seven-position rotary selector sets the tap: 70 V at 15, 7.5, 3.8, 1.8, 0.9 W; 25 V at 15, 7.5, 1.8, .94, .48 W (settings Bogen marks with an asterisk must not be used). Two screws on the terminal plate, printed **1** and **2** on Bogen's tap sheet. Positions 1–5 are the 70 V taps (0.9, 1.8, 3.8, 7.5, 15 W) and 3–7 the 25 V taps (.48, .94, 1.8, 7.5, 15 W); Bogen marks 6 and 7 at 70 V and 1 and 2 at 25 V with an asterisk (must not be used), so the tap is written as a position: "Tap: Position 4 (7.5 W @ 70 V)". Mounts to a 4 in square electrical box with the Bogen HSES10 strap, to an I-beam with the BC1 clamp; the TCSPT1 terminal cover takes a conduit fitting outdoors. Sources: Bogen SPT15A data sheet 54-7612-05D (https://ipphone-warehouse.com/content/pdf/bogen/Bogen-SPT15A-Datasheet.pdf); Bogen Horn Speaker Mounting Strap and SPT15A tap-setting drawings (connectivity drawings).
 
-### Siren (S4)
+### Siren: Edwards 5530M-24N5 (V4)
 
-A 24 VDC electronic siren (placeholder product, by others): two terminals, + and −, on 18/2 (P3). The paging system switches it with a dry relay contact at the head-end: Bogen's UTI1 AUX contact and the Nyquist speaker relay are each rated 2 A at 30 VDC (the Nyquist relay is for 12 / 24 V circuits only). The supply's + goes to the relay common, the normally open contact to the siren's +. Sources: Bogen UTI1 manual (https://www.bogen.com/sites/default/files/2021-01/uti1_manual.pdf, specifications: contact closure 2 A at 30 VDC); `bogen.md` (Nyquist relay).
+Edwards Adaptatone multi-tone signal with the 24 V input board, on its own 120 VAC (0.10 A standby, 0.36 A tone on, Table 3). The input board's screws are **IN4**, **N**, **+VS**, **GND**. V4 wires it as Edwards' **Figure 6 (dry relay contact, method 2)**: the UTI1's AUX COM and N.O. (U3, Red and Black) on IN4 and +VS, N jumpered to GND. Mounting is Edwards' Figure 1: the signal box screwed flat to the wall, the horn on top of it, wires brought in by raceway through the 1/2" knockouts in the box bottom (Wiring step 1). The incoming 120 VAC is butt-spliced to the two black leads and earth ground to the green/yellow lead inside the signal box, tie-wrapped apart from the signal leads (Wiring step 2, Figure 4), so V4 draws two raceways and splices the power in the signal box. The UTI1's tone trigger is set to **Tone Follow Contact** (UTI1 manual, Tones and Feature Codes, code 21; the default 23 is a 3 second burst), so the tone and the AUX event last as long as the alert contact is closed. Height per Schneider's SEC-M01 M3 note: 18" below finished ceiling, or 7'-0" AFF to center. Sources: Edwards 5530M/5530MHV installation sheet P/N 3100006 rev 4; Bogen UTI1 manual (https://www.bogen.com/sites/default/files/2021-01/uti1_manual.pdf).
 
-### Strobe: Algo 8128 (S5, S6)
+### Strobe: Algo 8128 (V5, V6)
 
-SIP strobe, 4.8 x 4.8 x 3 in, PoE 802.3af Class 0 (15.4 W budget at the switch), one RJ45; plastic bracket for single or double gang boxes, wall or ceiling. Relay input and output exist but S5 and S6 do not use them. **Height:** NFPA 72 puts a wall strobe's lens 80–96 in AFF; Plot keeps the strobe's centre in that band (`codeBand`) and refuses an override outside it. It is a paging alert, not a listed fire alarm appliance. Sources: Algo 8128 product sheet (https://www.algosolutions.com/resources/product-sheets/8128); `ada-and-heights.md` (NFPA 72).
+SIP strobe, 4.8 x 4.8 x 3 in, PoE 802.3af Class 0 (15.4 W budget at the switch), one RJ45; plastic bracket for single or double gang boxes, wall or ceiling. Relay input and output exist but V5 and V6 do not use them. **Height:** NFPA 72 puts the whole wall strobe lens 80–96 in AFF; Plot keeps the whole 4.8 in face in that band (`codeBand` with `spanIn`), so the centre stays 82.4–93.6 in, and refuses an override outside it. It is a paging alert, not a listed fire alarm appliance. Sources: Algo 8128 product sheet (https://www.algosolutions.com/resources/product-sheets/8128); `ada-and-heights.md` (NFPA 72).
 
-### IP horn: Algo 8186 (S6)
+### IP horn: Algo 8186 (V6)
 
-SIP horn, 116 dB, 11 x 6.6 x 10.5 in, PoE 802.3af Class 0, one RJ45, mounts on a wall, ceiling or double gang box, IP65. 10-1/2 in deep, so its bottom stays at or above 80 in (ADA 307.2). On S6 it sits over the 8128 on one centre line (strobe lens 84 in, horn bottom 94-3/4 in). Source: Algo 8186 product sheet (https://www.algosolutions.com/resources/product-sheets/8186).
+SIP horn, 116 dB, 11 x 6.6 x 10.5 in, PoE 802.3af Class 0, one RJ45, mounts on a wall, ceiling or double gang box, IP65. 10-1/2 in deep, so its bottom stays at or above 80 in (ADA 307.2). On V6 it sits over the 8128 on one centre line (strobe lens 84 in, horn bottom 94-3/4 in). Source: Algo 8186 product sheet (https://www.algosolutions.com/resources/product-sheets/8186).
 
-### IP speakers: Bogen Nyquist NQ-S1810CT-G3 and NQ-S1810WT-G3 (S7, S8)
+### IP speakers: Bogen Nyquist NQ-S1810CT-G3 and NQ-S1810WT-G3 (V7, V8)
 
 Each Nyquist speaker is a PoE 802.3af Class 3 device with its own 10 W amplifier: one CAT6, no 70 V line, no tap. Ceiling model: 13 in grille, 3-1/4 in deep, RE84 back can with TB8 (tile) or MR8 ring. Wall baffle: 9.2 W x 10 H x 5.2 D in, on a gang box. Terminals besides the RJ45: Form C relay (`NC`, `Common`, `NO`, `G`; 2 A at 30 VDC) and a pluggable CAN block (`CAN_H`, `CAN_L`, `5V`, ground) for call switches. Source: `bogen.md` (NQ-S1810CT-T1 data sheet, NQ-S1810WT-G3 install guide).
 
-### Call switch: Bogen NQ-E7020 (S8)
+### Call switch: Bogen NQ-E7020 (V8)
 
-Digital call switch on a single gang box (decora plate), 1.54 x 4.2 x 1.15 in, powered by the speaker's CAN bus (5 VDC, 15 mA). Back screw terminals as printed: **GND, CL, CH, 5V**, wired to the speaker's ground, CAN_L, CAN_H, 5V. CAN_H and CAN_L on one twisted pair of Cat5 (24 AWG solid copper, never copper-clad aluminum); 5V and ground on any pair. **End of line:** the last switch on the bus has its termination switch ON (no resistor to fit). Operable part: 48 in AFF max to the top (ADA 308); S8 uses 44 in to centre. Sources: NQ-E7020 spec sheet and application manual (links in `bogen.md`).
+Digital call switch on a single gang box (decora plate), 1.54 x 4.2 x 1.15 in, powered by the speaker's CAN bus (5 VDC, 15 mA). Back screw terminals as printed: **GND, CL, CH, 5V**, wired to the speaker's ground, CAN_L, CAN_H, 5V. CAN_H and CAN_L on one twisted pair of Cat5 (24 AWG solid copper, never copper-clad aluminum); 5V and ground on any pair. **End of line:** the last switch on the bus has its termination switch ON (no resistor to fit). Operable part: 48 in AFF max to the top (ADA 308); V8 uses 44 in to centre. Sources: NQ-E7020 spec sheet and application manual (links in `bogen.md`).
 
-### Volume attenuator: Bogen AT35A (S9)
+### Volume attenuator: Bogen AT35A (V9)
 
-A wall volume control for a group of 25 V / 70 V speakers: 35 W max load (AT10A: 10 W), ten levels in 3 dB steps (6 dB at the two lowest) plus off, dual gang. Wired as Bogen's Speaker Line Attenuator drawing: **Red** lead to the line's 70 V, **Black** to COM, **Green** out to the speakers' taps; the speakers' COM stays on the line COM, and the speakers after it stay in parallel. Where pages must override the volume setting, Bogen's override version adds a relay driven by the paging interface (PCMZPM, UTI1 AUX contact, UTI312). Sources: Bogen AT35A / AT10A product page (https://www.bogen.com/product/specialty-electronics/attenuators-at35a-at10aatp35-atp10); Bogen Speaker Line Attenuator and Speaker Line Attenuator with Override drawings.
+A wall volume control for a group of 25 V / 70 V speakers: 35 W max load (AT10A: 10 W), ten levels in 3 dB steps (6 dB at the two lowest) plus off, dual gang. Wired as Bogen's Speaker Line Attenuator drawing, whose leads read **70V RED**, **COM BLACK** and **GREEN**: 70V RED to the line's 70 V, COM BLACK to COM, GREEN out to the speakers' taps, spliced in the double gang box; V9 mounts it 48 in AFF to centre, as Elyon's Rock Center volume controls; the speakers' COM stays on the line COM, and the speakers after it stay in parallel. Where pages must override the volume setting, Bogen's override version adds a relay driven by the paging interface (PCMZPM, UTI1 AUX contact, UTI312). Sources: Bogen AT35A / AT10A product page (https://www.bogen.com/product/specialty-electronics/attenuators-at35a-at10aatp35-atp10); Bogen Speaker Line Attenuator and Speaker Line Attenuator with Override drawings.
 
-### Head-end: Bogen MVP130BG and TPU60B (S10)
+### Head-end: Bogen MVP130BG, UTI1 and TPU60B (V10)
 
-**MVP130BG** SIP paging interface: one RJ45 (10/100) to the LAN, an FXS/FXO port (RJ11) to Bogen paging equipment, powered by its supplied 24 VDC supply (200 mA min). Registers to the phone system as an extension; pages on ring or DTMF. Size not published on the pages read (Plot draws 6 x 1.5 x 4 in, approximate). **TPU60B** telephone paging amplifier, 60 W, 14-3/16 W x 8-3/8 H x 3-5/8 D in, wall mount (RPK82 rack kit optional); outputs 16 Ω, 25 V, 25 V CT, 70 V. Bogen's drawing "Typical Amplifier Wiring from MVP130BG" runs the MVP130BG's FXS/FXO cord to the amplifier's **TEL** screw terminals; the zone leaves on **70 V** and **COM**. The amplifier plugs into a 120 VAC receptacle by its cord. Zone budget: 80% of 60 W = 48 W of taps. Sources: Bogen MVP130BG listing (ADI) and MVP130BG connectivity drawings; TPU60B listing (https://www.fullcompass.com/prod/022970-bogen-tpu60b-telephone-paging-amplifier-60w-with-alc).
+**MVP130BG** VoIP gateway (a Multi-Tech MultiVOIP sold by Bogen): POWER, ETHERNET, COMMAND and FXS/FXO jacks (both Bogen drawings), a plug-in supply. Bogen's guide (mvp130.pdf, https://www.bogen.com/sites/default/files/2021-01/mvp130.pdf) documents one use: **a pair on an always-on pass-through link** ("Bogen paging example using FXS Pass Through feature", page 3, Figure 1). Each paging channel is set to FXS Loop Start with Pass Through (page 6, step 3) and Auto Call to the other MultiVOIP's channel (page 10, step 7). At the source end the FXS/FXO cord goes onto a zone output (page 12, step 9); at the far end onto the amplifier's TIP/RING (page 12, step 10). Bogen's two connectivity drawings are those two ends: "UTI1 to MVP130BG" (the cord, Blue and Green, on the UTI1's **PAGE ONLY T** and **R**) and "Typical Amplifier Wiring from MVP130BG" (the cord, Blue and Green, on the TPU's **TEL** screws).
 
-### Bogen art Plot uses
+**UTI1** universal telephone interface, at the source end: the telephone system's loop start trunk port plugs into its **TRUNK/PAGE PORT** jack by modular cord, slide switches at **LS** and **TRUNK** (UTI1 manual, PBX Loop Start Trunk Port, page 7; Bogen's "UTI1 to MVP130BG" and "PBX to UTI1 switch set up"); **GND STRT** is left unconnected, being used only with a ground start trunk (V10 note 7); its **PAGE ONLY** T and R are transformer-isolated audio outputs ("compatible with amplifier inputs", page 12) and feed the source MVP130BG. Its tone trigger (**TN**, **C**) takes the alert contact, and the tone goes out on PAGE ONLY with the pages; its **AUX CONTACT** (N.C., COM, N.O., GND STRT; dual form, 2 A at 30 VDC) starts the siren (V4).
 
-`scripts/typical-gen/extract-bogen.py` lifts line work only (PyMuPDF `get_drawings()`, item by item inside a clip, no raster, no text) into `symbols/bogen-symbols.ts`: the 8 in cone speaker side view (24 V Self-Amplified System sheet; section and wiring sizes), the T725 transformer coils (Speaker with Recessed Volume Control sheet) and the attenuator knob with its detents (Speaker Line Attenuator sheet). Isaiah approved manufacturer drawings in EDC's internal shop drawings.
+**TPU60B** telephone paging amplifier, 60 W, 14-3/16 W x 8-3/8 H x 3-5/8 D in (RPK82 rack kit, 5U), at the far end: the far MVP130BG's cord on **TEL** T and R, the zone out on **70 V** and **COM**, **GND** to the rack ground bar. It ships with a shorting clip between COM and GND; V10 leaves it in place (a grounded 70 V line) and says so in its note. Zone budget: 80% of 60 W = 48 W of taps.
 
-## Where Plot uses this page
+V10 draws two racks, each a 19 in wall-mount rack with a patch panel (the LAN), a shelf, a power strip on a duplex receptacle: the source rack holds the UTI1 and one MVP130BG, the far-end rack the other MVP130BG and the TPU60B on its RPK82. Sources: Bogen MVP130BG guide (mvp130.pdf); UTI1 manual; Bogen "UTI1 to MVP130BG" and "Typical Amplifier Wiring from MVP130BG" drawings; TPU60B listing (https://www.fullcompass.com/prod/022970-bogen-tpu60b-telephone-paging-amplifier-60w-with-alc); RPK82 listing (https://www.fullcompass.com/prod/045601-bogen-rpk82-rack-mount-kit-for-tpu25b-60b-100b).
+
 
 | Generator | Labels taken from here |
 |---|---|
@@ -388,7 +391,7 @@ A wall volume control for a group of 25 V / 70 V speakers: 35 W max load (AT10A:
 | `presets/hardware-devices.ts` | door contact per leaf, DS160 strip, push buttons (form Z, form C), ADA actuator, FG-1625T |
 | `presets/hardware-more.ts` | overhead contact, door operators, turnstile I/O, PS914 |
 | `presets/door-separate.ts`, `door-pair.ts`, `openings.ts`, `turnstile.ts` | presets B4, G1, B3, D2, D5, G5, T1 |
-| `presets/av-speakers.ts` S1–S3 | T725 taps (COM, 1/8–4 W), SPT15A + / −, RE84, TB8, HSES10, TCSPT1 |
-| `presets/av-alerts.ts` S4–S6 | siren + / −, Algo 8128 / 8186 RJ45, NFPA 72 lens band |
-| `presets/av-ip.ts` S7–S8 | Nyquist RJ45, CAN_H / CAN_L / 5V / GND, NQ-E7020 GND / CL / CH / 5V |
-| `presets/av-head.ts` S9–S10 | AT35A Red / Black / Green leads, MVP130BG FXS/FXO, TPU60B TEL / 70 V / COM |
+| `presets/av-speakers.ts` V1–V3 | T725 COM and nine 25 V / 70 V taps, SPT15A 1 / 2 and selector positions, RE84, TB8, HSES10, TCSPT1 |
+| `presets/av-alerts.ts` V4–V6 | Edwards 5530M-24N5 IN4 / N / +VS / GND and its power leads, UTI1 AUX CONTACT, Algo 8128 / 8186 RJ45, NFPA 72 lens band |
+| `presets/av-ip.ts` V7–V8 | Nyquist RJ45, CAN_H / CAN_L / 5V / GND, NQ-E7020 GND / CL / CH / 5V |
+| `presets/av-head.ts`, `av-head-parts.ts` V9–V10 | AT35A 70V RED / COM BLACK / GREEN leads, MVP130BG POWER / ETHERNET / COMMAND / FXS/FXO (a pair), UTI1 strips and TRUNK/PAGE PORT, TPU60B TEL / 70 V / COM / GND |

@@ -1,50 +1,57 @@
 import type { PartSpec, TypicalSpec } from "../types.ts";
-import { AV_LEGEND, BACK_CAN, SUPPORT_RAILS, TILE_BRIDGE, backBox, cat6 } from "./av-parts.ts";
+import { AV_LEGEND, BACK_CAN, RJ45, SUPPORT_RAILS, SUPPORT_WIRES, TILE_BRIDGE, backBox, cat6 } from "./av-parts.ts";
 
 /**
- * Bogen Nyquist IP paging: S7 IP ceiling speaker (PoE, its own amplifier, no
- * 70 V line) and S8 call switch (NQ-E7020) on the CAN bus of a Nyquist wall
- * speaker. Terminal words are Bogen's (bogen.md).
+ * Bogen Nyquist IP paging: V7 IP ceiling speaker (PoE, its own amplifier, no
+ * 70 V line) and V8 call switch (NQ-E7020) on the CAN bus of a Nyquist wall
+ * speaker. Each PoE home run lands on a Telecom Outlet in the device's box
+ * and a CAT6 patch cord runs to the device (SE-011 N1). Terminal words are
+ * Bogen's (bogen.md).
  */
 
 const NQ_CEILING: PartSpec = {
   id: "SPK",
   kind: "speaker",
   label: "IP Ceiling Speaker",
-  keyText: "Bogen Nyquist, IP Ceiling Speaker with Talkback, NQ-S1810CT-G3",
-  productId: "Bogen NQ-S1810CT-G3",
+  keyText: "Bogen Nyquist, IP Ceiling Speaker with Talkback, NQ-S1810CT-T1",
+  productId: "Bogen NQ-S1810CT-T1",
   size: { w: 13, h: 3.25, d: 13 },
   mount: { heightIn: 0, ref: "ceiling" },
   slot: "ceiling",
   face: "both",
-  terminals: [],
-  internals: [{ kind: "jack", terminals: [] }],
+  terminals: [RJ45],
+  within: "JB",
 };
 
-export const IP_SPEAKER_S7: TypicalSpec = {
-  code: "S7",
-  title: "Speaker Type S7 IP Ceiling Speaker Detail",
+/** The box above the ceiling that holds the telecom outlet (SEC-O01 N1's "Junction Box"); not drawn in the sections. */
+const JB: PartSpec = {
+  id: "JB", kind: "mountKit", label: "Junction Box", productId: "Junction box (by others)", byOthers: true, keyed: false, role: "remote",
+  size: { w: 4, h: 2.125, d: 4 }, mount: { heightIn: -6, ref: "ceiling" }, slot: "ceiling", face: "both", terminals: [],
+};
+
+export const IP_SPEAKER_V7: TypicalSpec = {
+  code: "V7",
+  title: "Paging Type V7 Detail",
   font: "arial",
   context: {
     kind: "av",
     ceilingIn: 108,
     plenumIn: 24,
     views: [
-      { mount: "tile", caption: "Lay-In Tile Ceiling", parts: ["SPK", "CAN", "TB"] },
-      { mount: "hardLid", caption: "Hard-Lid (Gypsum Board) Ceiling", parts: ["SPK", "CAN", "RAIL"] },
+      { mount: "tile", caption: "Recessed Ceiling Mounted - Lay-In Tile", parts: ["SPK", "CAN", "TB", "WIRE"] },
+      { mount: "hardLid", caption: "Recessed Ceiling Mounted - Gypsum Board", parts: ["SPK", "CAN", "RAIL", "WIRE"] },
     ],
-    cableCallout: ["CAT6 Cable", "thru J-hooks"],
+    cableCallout: ["CAT6 Cable", "thru J-hooks or 3/4\" conduit"],
   },
-  parts: [NQ_CEILING, BACK_CAN, TILE_BRIDGE, SUPPORT_RAILS],
+  parts: [NQ_CEILING, BACK_CAN, TILE_BRIDGE, SUPPORT_RAILS, SUPPORT_WIRES, JB],
   cables: [cat6("A1", "To PoE Switch (By Others)", "SPK-xx-yy", "SPK")],
-  avLines: [{ cable: "A1", drops: [{ part: "SPK", lands: [] }] }],
+  avLines: [{ cable: "A1", drops: [{ part: "SPK", lands: ["ETHERNET"] }], outlet: true }],
   labelLegend: AV_LEGEND,
   notes: {
     heading: "Notes:",
     paragraphs: [
-      "One CAT6 to a PoE 802.3af Class 3 switch port: the speaker has its own 10 W amplifier, so no 70 V line and no tap to set.",
-      "Back can RE84 with the TB8 tile bridge in a lay-in ceiling; in a hard lid, the RE84 on support rails. Hang the can from the structure on its own wire (by others).",
-      "The Nyquist server (C4000 or E7000) pages, rings bells and runs talkback; set the speaker's zone there.",
+      "1. Set the speaker's zone in the Nyquist server. No 70 V line and no tap.",
+      "2. Hang the back can from structure on its own support wires (by others), independent of the ceiling.",
     ],
   },
 };
@@ -60,9 +67,9 @@ const NQ_WALL: PartSpec = {
   slot: "wall",
   face: "both",
   dimension: true,
-  // The pluggable CAN block (bogen.md). Order on the drawing, not a pin order.
-  terminals: [{ name: "CAN_H" }, { name: "CAN_L" }, { name: "5V" }, { name: "GND" }],
-  internals: [{ kind: "jack", terminals: [] }],
+  // The network jack, then the pluggable CAN block as the Nyquist module prints it (NQ-S1810CT-T1 guide, Figure 3: "CAN 2.0  5V CANH CANL GND").
+  terminals: [RJ45, { name: "5V" }, { name: "CANH" }, { name: "CANL" }, { name: "GND" }],
+  within: "SBOX",
 };
 
 const CALL_SWITCH: PartSpec = {
@@ -77,46 +84,45 @@ const CALL_SWITCH: PartSpec = {
   face: "both",
   operable: true,
   dimension: true,
-  boxNote: "Termination ON (last switch on the bus)",
-  // Back screw terminals as Bogen prints them.
+  // Back screw terminals as Bogen prints them (NQ-E7020 Application Manual, 740-00075B: "four screw-terminal connections (GND, CL, CH, 5V)").
   terminals: [{ name: "GND" }, { name: "CL" }, { name: "CH" }, { name: "5V" }],
+  within: "CBOX",
 };
 
-export const CALL_SWITCH_S8: TypicalSpec = {
-  code: "S8",
-  title: "Paging Type S8 Call Switch Detail",
+export const CALL_SWITCH_V8: TypicalSpec = {
+  code: "V8",
+  title: "Paging Type V8 Detail",
   font: "arial",
-  context: { kind: "av", ceilingIn: 108, plenumIn: 24, views: [{ mount: "wall", caption: "Classroom Wall", widthIn: 60 }], cableCallout: ["CAT6 Cable", "to ceiling"] },
+  context: { kind: "av", ceilingIn: 108, plenumIn: 24, views: [{ mount: "wall", caption: "Recessed Wall Mounted - Interior", widthIn: 60 }], cableCallout: ["CAT6 Cable", "thru J-hooks or 3/4\" conduit"] },
   parts: [
     NQ_WALL,
     CALL_SWITCH,
-    backBox("SBOX", "4 in Square Box", 90),
-    backBox("CBOX", "Single-Gang Box", 44, { w: 2, h: 3, d: 2.5 }),
+    backBox("SBOX", "4\" Square Box", 90),
+    backBox("CBOX", "Single Gang Box", 44, { w: 2, h: 3, d: 2.5 }),
   ],
   cables: [
     cat6("A1", "To PoE Switch (By Others)", "SPK-xx-yy", "SPK"),
     {
-      id: "P2", code: "P2",
+      id: "U2", code: "U2", label: "CS-xx-yy",
       conductors: [
-        { color: "Blue", to: [{ part: "SPK", terminal: "CAN_H" }, { part: "CS", terminal: "CH" }] },
-        { color: "White/Blue", to: [{ part: "SPK", terminal: "CAN_L" }, { part: "CS", terminal: "CL" }] },
-        { color: "Orange", to: [{ part: "SPK", terminal: "5V" }, { part: "CS", terminal: "5V" }] },
-        { color: "White/Orange", to: [{ part: "SPK", terminal: "GND" }, { part: "CS", terminal: "GND" }] },
+        { color: "Blue", to: [] },
+        { color: "White/Blue", to: [] },
+        { color: "Orange", to: [] },
+        { color: "White/Orange", to: [] },
       ],
     },
   ],
   avLines: [
-    { cable: "A1", drops: [{ part: "SPK", lands: [] }] },
-    { cable: "P2", from: { part: "SPK", lands: ["CAN_H", "CAN_L", "5V", "GND"] }, drops: [{ part: "CS", lands: ["CH", "CL", "5V", "GND"] }] },
+    { cable: "A1", drops: [{ part: "SPK", lands: ["ETHERNET"] }], outlet: true },
+    { cable: "U2", from: { part: "SPK", lands: ["CANH", "CANL", "5V", "GND"] }, drops: [{ part: "CS", lands: ["CH", "CL", "5V", "GND"] }] },
   ],
   labelLegend: AV_LEGEND,
   notes: {
     heading: "Notes:",
     paragraphs: [
-      "CAN_H to CH and CAN_L to CL on one twisted pair of the Cat5e (P2); 5V and GND on another pair. 24 AWG solid copper, never copper-clad aluminum; length per Bogen's voltage drop chart.",
-      "Termination: the last call switch on the bus has its termination switch ON (Bogen's end-of-line; no resistor to fit). Switches between have it OFF.",
-      "Call switch: top of the plate 48 in AFF max (ADA 308); 44 in to center shown. Speaker: 5.2 in deep, bottom at or above 80 in AFF in a corridor (ADA 307.2).",
-      "The speaker takes PoE 802.3af Class 3 and powers the call switch (5 VDC, 15 mA) over the CAN bus.",
+      "1. CANH to CH and CANL to CL on one twisted pair; 5V and GND on another. 24 AWG solid copper.",
+      "2. Termination switch ON at the last call switch on the bus, OFF at the others.",
+      "3. Speaker shall be mounted {SPK} and call switch {CS} AFF to center of device, unless otherwise noted.",
     ],
   },
 };

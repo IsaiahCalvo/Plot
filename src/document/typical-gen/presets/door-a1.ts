@@ -19,6 +19,8 @@ const READER_BASE = {
   operable: true,
   priority: 10,
   dimension: true,
+  // SE-011 and Galaxy caption every reader block in Arial.
+  nameFont: "arial",
 } as const satisfies Partial<PartSpec>;
 
 /**
@@ -81,12 +83,37 @@ export const L1_WIEGAND: CableSpec = {
 export function withWiegandReader(spec: TypicalSpec): TypicalSpec {
   return {
     ...spec,
-    parts: spec.parts.map((p) => (p.id === "CR" ? CARD_READER_WIEGAND : p)),
+    // Only the device swaps: the reader keeps the reproduction's place on the wall.
+    parts: spec.parts.map((p) => (p.id === "CR" ? { ...CARD_READER_WIEGAND, elevation: p.elevation } : p)),
     cables: spec.cables.map((c) => (c.id === "L1" ? L1_WIEGAND : c)),
   };
 }
 
-/** A1's reader: OSDP, only the four terminals the typical wires. */
+/**
+ * SE-011's own reader block (SEC-L01 A1, SEC-L03 B4, SEC-L07 G1), word for word
+ * with Schneider's typos ("RS:485: B", "+24DV"): ten terminals, the OSDP pair
+ * on 12 and 11, +24 VDC power on 2 and 1. L1 lands the same four conductors
+ * as on the OSDP reader, so the two swap freely. Caption in Arial, as SE-011.
+ */
+export const CARD_READER_SE011: PartSpec = {
+  ...READER_BASE,
+  productId: "Card reader, SE-011 terminal strip (OSDP, +24 VDC)",
+  showAllTerminals: true,
+  terminals: [
+    { name: "RS-485:A", pin: "12" },
+    { name: "RS-485:B", text: "RS:485: B", pin: "11" },
+    { name: "Exit Button", pin: "10" },
+    { name: "Exit Button (GND)", pin: "9" },
+    { name: "Door Switch", pin: "8" },
+    { name: "Door Switch (GND)", pin: "7" },
+    { name: "Relay 1 A", text: "Relay 1", pin: "6" },
+    { name: "Relay 1 B", text: "Relay 1", pin: "5" },
+    { name: "Power +", text: "Power In +24DV", pin: "2" },
+    { name: "Power -", text: "Power In -", pin: "1" },
+  ],
+};
+
+/** The reader EDC library typicals use: OSDP, only the four terminals the typical wires. */
 export const CARD_READER = CARD_READER_OSDP;
 
 export const DOOR_CONTACT: PartSpec = {
@@ -128,11 +155,18 @@ export const junctionBox = (key = "Junction Box"): PartSpec => ({
 export const DOOR_A1: TypicalSpec = {
   code: "A1",
   title: "Door Type A1 Layout and Wiring",
-  // 3'-0" x 7'-0", the most common commercial single door, until the job's door schedule says otherwise (withDoorSize).
-  context: { kind: "door", widthIn: 36, heightIn: 84, frameIn: 2, hingeSide: "right", ceilingIn: 108, conduit: `3/4" Conduit` },
+  // Schneider's door, as the reproduction rule says: 3'-6" x 8'-0" under a
+  // 10'-0" ceiling, 3" frame face. EDC's 3'-0" x 7'-0" lives in A1-OSDP.
+  context: { kind: "door", widthIn: 42, heightIn: 96, frameIn: 3, hingeSide: "right", ceilingIn: 120, conduit: "3/4” Conduit" },
+  titleAt: 71.3,
+  // SE-011 page 81: the junction box starts 21.36 pt into the column.
+  layout: { jbLeft: 21.36, jbPad: [11.74, 11.25] },
   parts: [
-    DOOR_CONTACT,
-    CARD_READER,
+    // SE-011 page 81: the contact's bubble is centred 9 in in from the latch jamb, 0.3 in under the head.
+    { ...DOOR_CONTACT, mount: { heightIn: -0.3, ref: "frameTop" }, elevation: { fromLatchIn: 9 } },
+    // SE-011 page 81: the reader's bubble is centred 105.75 pt across, 12 in out from the latch edge
+    // (the frame plus 9 in of wall), not the default 7.875 in of wall.
+    { ...CARD_READER_SE011, elevation: { fromLatchIn: -12 } },
     {
       id: "LK",
       kind: "lock",
@@ -142,9 +176,8 @@ export const DOOR_A1: TypicalSpec = {
       productId: "Electrified mortise lock (by others)",
       byOthers: true,
       size: { w: 1, h: 8, d: 1 },
-      // Strike centreline 38" above the floor: the standard hollow-metal frame prep
-      // (Black Mountain Door tech data: "38" to center of lock or latch strike").
-      mount: { heightIn: 38, ref: "floor" },
+      // SE-011 draws the lock level with the reader, 42" above the floor.
+      mount: { heightIn: 42, ref: "floor" },
       slot: "latchEdge",
       face: "exit",
       // Built-in REX is a form C (SPDT) switch. SE-011: white = normally open,
@@ -171,7 +204,7 @@ export const DOOR_A1: TypicalSpec = {
       role: "passThrough",
       size: { w: 4.5, h: 4.5, d: 0.2 },
       // Drawn level with the lock, as SE-011 does, so the wire through the leaf reads straight.
-      mount: { heightIn: 38, ref: "floor" },
+      mount: { heightIn: 42, ref: "floor" },
       slot: "hingeJamb",
       face: "exit",
       terminals: ["1", "2", "3", "4", "5", "6", "7", "8"].map((n) => ({ name: n })),
@@ -196,7 +229,7 @@ export const DOOR_A1: TypicalSpec = {
       ],
     },
     {
-      id: "L4", code: "L4", label: "LU-D-xx-yy", home: "To Lock Power Supply", via: ["PTH"],
+      id: "L4", code: "L4", label: "LU-D-xx-yy", home: "To Lock Power Supply", via: ["PTH"], stripTagDx: 0.84, breakoutDx: -0.34,
       conductors: [
         { color: "Red", to: [{ part: "LK", terminal: "Lock +" }] },
         { color: "Black", to: [{ part: "LK", terminal: "Lock -" }] },
@@ -235,3 +268,18 @@ export function withDoorSize(spec: TypicalSpec, widthIn: number, heightIn: numbe
   const ctx = spec.context;
   return { ...spec, context: { ...ctx, widthIn, heightIn, ceilingIn: ceilingIn ?? Math.max(ctx.ceilingIn, heightIn + 24) } };
 }
+
+/**
+ * EDC's library copy of A1 (A1-OSDP): the SE-011 reproduction with only the
+ * device swapped, the 4-wire OSDP reader (HID Signo, Verkada AD34) in place
+ * of Schneider's 10-terminal block, on EDC's 3'-0" x 7'-0" door under a
+ * 9'-0" ceiling until the job's door schedule says otherwise.
+ */
+export const DOOR_A1_OSDP: TypicalSpec = {
+  ...withDoorSize(DOOR_A1, 36, 84, 108),
+  code: "A1-OSDP",
+  title: "Door Type A1-OSDP Layout and Wiring",
+  titleAt: undefined,
+  layout: undefined,
+  parts: DOOR_A1.parts.map((p) => (p.id === "CR" ? { ...CARD_READER_OSDP, elevation: p.elevation } : p)),
+};

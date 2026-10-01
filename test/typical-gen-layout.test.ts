@@ -122,6 +122,7 @@ describe("typical output", () => {
     const svg = drawingToSvg(t.drawing);
     expect(svg.startsWith("<svg")).toBe(true);
     expect(svg).not.toMatch(/NaN|undefined|Infinity/);
-    expect(svg).toContain(spec.title);
+    // Door titles are set in two runs, "Door Type A1" (Calibri Bold) and "Layout and Wiring" (Arial Bold), as Schneider does.
+    for (const run of spec.context.kind === "door" ? [spec.title.replace(/ Layout and Wiring$/, ""), "Layout and Wiring"] : [spec.title]) expect(svg).toContain(run);
   });
 });

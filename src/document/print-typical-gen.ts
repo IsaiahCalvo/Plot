@@ -69,7 +69,11 @@ function shapeOps(p: Exclude<Prim, { t: "text" }>): string {
     case "ellipse":
       return `${IN(p.sw)} w [] 0 d ${ellipseOps(p.cx, p.cy, p.rx, p.ry)} S`;
     case "path":
-      return `${fill}${IN(p.w)} w ${dash} ${segsOps(p.segs)} ${paint(p.fill, p.w > 0, false)}`;
+    {
+      // Lifted scene paths may fill even-odd and stroke gray (Schneider's stipple and hatch).
+      const op = `${fill}${IN(p.w)} w ${dash} ${segsOps(p.segs)} ${paint(p.fill, p.w > 0, false)}${p.evenOdd && p.fill && p.fill !== "none" ? "*" : ""}`;
+      return p.stroke ? `q ${color(p.stroke, "RG")} ${op} Q` : op;
+    }
   }
 }
 

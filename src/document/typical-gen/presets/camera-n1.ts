@@ -10,6 +10,7 @@ export const CAMERA_N1: TypicalSpec = {
   code: "N1",
   title: "Camera Type N1 Detail",
   font: "arial",
+  scene: "rc-n1",
   context: {
     kind: "ceiling",
     ceilingIn: 108,

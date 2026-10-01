@@ -1,158 +1,162 @@
-import { TEXT, WEIGHT, pt, textWidth, wrap, type Box, type Prim } from "./geometry.ts";
+import { TEXT, WEIGHT, pt, textWidth, wrap, type Prim } from "./geometry.ts";
 import { SE } from "./se011.ts";
-import { PLUG, cableTick, dot, labelBox, labelBoxHeight, plug } from "./symbols.ts";
+import { PLUG, cableTick, labelBox, labelBoxHeight } from "./symbols.ts";
 import { Pen, type WiringOut } from "./wiring.ts";
-import { pinOf, planAvWiring, type AvPlan } from "./av-wiring-layout.ts";
-import { avBoxHeight, drawAvDevice, nameLines } from "./av-wiring-devices.ts";
-import type { AvLine, CableSpec, TypicalSpec } from "./types.ts";
+import { partById } from "./parts.ts";
+import { planAvWiring, type AvSlot } from "./av-wiring-layout.ts";
+import { OUTLET, outletAndPatch } from "./av-wiring-draw.ts";
+import { drawEnds, finish, type Bands } from "./av-wiring-ends.ts";
+import { portKey, portsOf, spansOf, type Port, type Span } from "./av-wiring-spans.ts";
+import type { TypicalSpec } from "./types.ts";
 
 /**
- * AV wiring diagram: every line is a cable with a parallel drop to each
- * device it feeds, the way Bogen draws speakers in parallel, so a 70 V line
- * reads as parallel and no conductor ever crosses another. Open ends (home
- * runs, "To Zone Speakers") carry SE-011's words, label box and code tag;
- * each drop carries its code tag and fans out to the terminals with the
- * conductor colors written on the wires.
+ * AV wiring diagram, Schneider's way (SE-011 SEC-M01 M3, SEC-O01 N1). Each
+ * field device hangs below its dashed Junction Box: every cable goes into the
+ * box through its top with its code tag, passes through it (or lands on a
+ * Telecom Outlet in it, or splices to a device's flying leads in it) and
+ * comes out of the bottom with its code tag again, then opens into
+ * conductors on the device's terminals. Speaker lines loop in and out on each
+ * speaker's own screws (Bogen's parallel drawing); such cables open in the
+ * Junction Box, where the in and out conductors cross once on straight runs
+ * (SE-011 SEC-M01 M3), and drop clean onto the screws. Head-end equipment sits
+ * inside its dashed Equipment Rack. Open ends carry SE-011's words, label box
+ * and code tag at the top.
  */
 
-const HOME_WRAP = pt(34);
-const LEVEL = pt(13.5);
-const FAN = pt(4.5);
-const RISER = pt(36);
+const HOME_WRAP = pt(40);
+const LEVEL = pt(9);
+export const FAN = pt(16);
+export const RISER = pt(36);
 const LEFT = pt(70);
+const PATCH = pt(81);
 
-interface Bands { cableTop: number; labelTop: number; tagY: number; levels: number[]; cab: number; fanEnd: number; devTop: number }
-
-const cableOf = (spec: TypicalSpec, l: AvLine): CableSpec => {
-  const c = spec.cables.find((k) => k.id === l.cable);
-  if (!c) throw new Error(`Typical ${spec.code}: no cable "${l.cable}"`);
-  return c;
-};
-/** An open end at the top: a home run in, or a device's line out to words. */
-const openTop = (l: AvLine) => !l.from || l.drops.length === 0;
-const needsTrunk = (l: AvLine) => (l.from ? l.drops.length > 0 : l.drops.length > 1 || !!l.end);
+/** Enclosure of a device: shared (one rack round several) or its own Junction Box. */
+function groupOf(spec: TypicalSpec, d: AvSlot): string | null {
+  const w = d.part.within;
+  if (!w) return null;
+  return partById(spec, w).role === "enclosure" ? w : `${w}@${d.part.id}`;
+}
 
 export function avWiringDiagram(spec: TypicalSpec): WiringOut {
-  const lines = spec.avLines ?? [];
   const plan = planAvWiring(spec, LEFT);
+  const spans = spansOf(spec);
+  const ports = portsOf(spec, plan, spans);
+  const lines = spec.avLines ?? [];
   const pen = new Pen();
-  const words = (l: AvLine) => wrap(cableOf(spec, l).home ?? "", TEXT.body, HOME_WRAP);
-  const homeH = Math.max(0.3, ...lines.filter(openTop).flatMap(words).map((s) => textWidth(s, TEXT.body) + 0.03));
-  const labels = lines.filter(openTop).map((l) => cableOf(spec, l).label ?? "").filter(Boolean);
-  const labelH = labelBoxHeight(labels);
-  const col = (e: { part: string; lands: (string | null)[] }) => {
-    const xs = (e.lands.length ? e.lands : [null]).map((t) => pinOf(plan, e.part, t)).filter((x): x is number => x !== undefined);
-    return xs.reduce((a, b) => a + b, 0) / Math.max(xs.length, 1);
-  };
-  // Trunks: the narrowest span sits lowest, so a wider line passes over it.
-  const spans = lines.filter(needsTrunk).map((l) => {
-    const xs = [...(l.from ? [col(l.from)] : []), ...l.drops.map(col)];
-    return { l, w: Math.max(...xs) - Math.min(...xs) + (l.end ? 1 : 0) };
-  }).sort((a, b) => a.w - b.w);
+  const port = (s: Span, part: string): Port => ports.get(portKey(s, part))!;
+  const group = new Map(plan.devices.map((d) => [d.part.id, groupOf(spec, d)]));
+  const isJb = (id: string) => !!group.get(id)?.includes("@");
+  const leadDevice = (id: string) => isJb(id) && partById(spec, id).terminals.some((t) => !!t.lead && !t.jack);
+  // A device whose cables open in its Junction Box: flying leads spliced there, or a line looped in and out on its screws (the crossing then sits in the box, M3).
+  const looped = (id: string) => [...ports].some(([k, p]) => k.endsWith(`:${id}`) && p.xIn !== p.xOut);
+  const opens = (id: string) => isJb(id) && (leadDevice(id) || looped(id));
+  const inside = (s: Span) => s.kind === "link" && !!group.get(s.from!.part) && group.get(s.from!.part) === group.get(s.to!.part) && !isJb(s.from!.part);
+  const stub = (s: Span) => !!s.cable.inRack && (s.kind === "home" || s.kind === "open");
+  const tops = spans.filter((s) => (s.kind === "home" || s.kind === "open") && !stub(s));
+  const endOf = (s: Span) => (s.kind === "home" ? s.to! : s.from!);
+  const topX = (s: Span) => (s.kind === "home" ? port(s, s.to!.part).xIn : port(s, s.from!.part).xOut);
+  // A number keeps its unit on its line ("70 V", "24 VDC", "120 VAC").
+  const words = (s: Span) => wrap((s.words ?? "").replace(/(\d) (V|VDC|VAC|W)\b/g, "$1_$2").replace(/Type (V\d+)/g, "Type_$1"), TEXT.body, HOME_WRAP).map((t) => t.replace(/_/g, " "));
+  const homeH = Math.max(0.3, ...tops.flatMap(words).map((w) => textWidth(w, TEXT.body) + 0.03));
+  const labeled = (s: Span) => s.kind === "link" && !!s.cable.label && !inside(s);
+  const labels = [...tops, ...spans.filter(labeled)].map((s) => s.cable.label ?? "").filter(Boolean);
+  const labelH = labels.length ? labelBoxHeight(labels) : 0;
+  // Bands, top down: words, label boxes, links between boxes, the boxes.
   const cableTop = homeH + SE.homeTextGap;
   const labelTop = cableTop + SE.labelGap;
-  const tagY = labelTop + labelH + pt(11);
-  const deepest = tagY + pt(18) + (spans.length - 1) * LEVEL;
-  const levels = spans.map((_, k) => deepest - k * LEVEL);
-  const cab = deepest + pt(30);
-  const b: Bands = { cableTop, labelTop, tagY, levels, cab, fanEnd: cab + FAN, devTop: cab + FAN + RISER };
-  const trunkY = new Map(spans.map((s, k) => [s.l, levels[k]!]));
-  const labelPrims: Prim[] = [];
-  const pinned = new Set<string>();
-  const columns = lines.flatMap((l) => [...(l.from ? [col(l.from)] : []), ...l.drops.map(col)]);
-  lines.forEach((l) => drawLine(spec, l, plan, b, pen, col, trunkY.get(l), labelPrims, words(l), labelH, pinned, columns));
-  if (spec.labelLegend && lines.some((l) => !l.from)) {
-    const first = Math.min(...lines.filter((l) => !l.from).map((l) => col(l.drops[0]!)));
-    const n = spec.labelLegend.length;
-    spec.labelLegend.forEach((s, i) =>
-      pen.prims.push({ t: "text", x: first - SE.labelW / 2 - pt(3.72) - (n - 1 - i) * SE.legendLine, y: labelTop + labelH, s, size: TEXT.body, rot: -90, italic: true, font: "arial", tag: "legend" }),
-    );
+  const outer = spans.filter((s) => s.kind === "link" && !inside(s) && !labeled(s));
+  const inner = spans.filter(inside);
+  const encTop = labelTop + labelH + pt(18) + outer.length * LEVEL + pt(6);
+  const poe = lines.some((l) => l.outlet);
+  // Links inside a rack run across above the patch panels, never along their tops.
+  const outletTop = encTop + pt(24) + inner.length * LEVEL;
+  const anyJb = plan.devices.some((d) => isJb(d.part.id));
+  const leads = plan.devices.some((d) => opens(d.part.id));
+  const jbBottom = Math.max(encTop + pt(40) + inner.length * LEVEL + (leads ? FAN + pt(14) : 0), poe ? outletTop + OUTLET.h + pt(31.5) : 0);
+  // Cords that stay in the rack write their words inside it, above their own short run.
+  const stubRoom = Math.max(0, ...spans.filter(stub).map((s) => textWidth(s.words ?? "", TEXT.body) + pt(16)));
+  const cab = Math.max(anyJb ? jbBottom + pt(22) : encTop + pt(28) + inner.length * LEVEL, stubRoom ? encTop + pt(13) + stubRoom + pt(14) : 0);
+  const devTop = Math.max(cab + FAN + RISER, poe ? outletTop + OUTLET.h + PATCH : 0);
+  const b: Bands = { cableTop, labelTop, encTop, tickY: encTop + pt(13), lowTick: jbBottom + pt(11), jbBottom, cab, fanEnd: devTop - RISER, devTop, outletTop, leadCab: encTop + pt(24), leadFanEnd: jbBottom - pt(9) };
+  const width = (s: Span) => Math.abs(port(s, s.from!.part).xOut - port(s, s.to!.part).xIn);
+  const level = new Map<Span, number>();
+  [...outer].sort((a, c) => width(a) - width(c)).forEach((s, k) => level.set(s, encTop - pt(8) - k * LEVEL));
+  [...inner].sort((a, c) => width(a) - width(c)).forEach((s, k) => level.set(s, encTop + pt(24) + (inner.length - 1 - k) * LEVEL));
+  // Labelled links share the level over the labels unless two would overlap.
+  const used: [number, number, number][] = [];
+  for (const s of spans.filter(labeled)) {
+    const lo = Math.min(port(s, s.from!.part).xOut, port(s, s.to!.part).xIn);
+    const hi = Math.max(port(s, s.from!.part).xOut, port(s, s.to!.part).xIn);
+    let k = 0;
+    while (used.some(([a, c, j]) => j === k && a < hi + pt(4) && lo < c + pt(4))) k++;
+    used.push([lo, hi, k]);
+    level.set(s, labelTop - pt(3) - k * LEVEL);
   }
-  pen.prims.push(...labelPrims);
-  const deviceBoxes: { id: string; box: Box }[] = [];
-  let bottom = b.devTop;
-  for (const d of plan.devices) {
-    pen.prims.push(...drawAvDevice(d, b.devTop));
-    const h = avBoxHeight(d);
-    deviceBoxes.push({ id: d.part.id, box: { ...d.box, y: b.devTop, h } });
-    bottom = Math.max(bottom, b.devTop + h + SE.nameGap + nameLines(d).length * SE.nameLine);
-  }
-  return { prims: pen.prims, width: planWidth(plan, lines, spec), height: bottom, segments: pen.segments, deviceBoxes, junctionBox: null, resistors: [] };
-}
-
-function planWidth(plan: AvPlan, lines: AvLine[], spec: TypicalSpec): number {
-  const ends = lines.filter((l) => l.end).map((l) => textWidth(l.end!, TEXT.body) + pt(40));
-  return plan.width + Math.max(0, ...ends) * (spec.avLines?.length ? 1 : 0);
-}
-
-type Col = (e: { part: string; lands: (string | null)[] }) => number;
-
-function drawLine(spec: TypicalSpec, l: AvLine, plan: AvPlan, b: Bands, pen: Pen, col: Col, trunk: number | undefined, labels: Prim[], words: string[], labelH: number, pinned: Set<string>, columns: number[]) {
-  const c = cableOf(spec, l);
-  // Code words go left of the cable unless another cable runs within their reach there.
+  const labelXs = [...tops.filter((s) => s.cable.label).map(topX), ...spans.filter(labeled).map((s) => port(s, s.to!.part).xIn)];
+  const plugTop = devTop - pt(4.5) - PLUG.h;
+  /** Where a cable meets a device: the fan's start, the plug's top, or the box top for a fixed cord. */
+  const meet = (s: Span, p: Port, part: string) => (p.jack ? (p.jack === "cord" ? devTop : plugTop) : opens(part) ? b.leadCab : b.cab);
+  const columns = [...ports.values()].flatMap((p) => [p.xIn, p.xOut]);
   const side = (x: number, s: string): -1 | 1 => (columns.some((o) => o < x - 1e-6 && x - o < textWidth(s, TEXT.body) + pt(14)) ? 1 : -1);
-  const w = c.conductors.length || c.plugTo !== undefined ? WEIGHT.cable : WEIGHT.box;
-  const net = c.id;
-  const code = c.tickText ?? c.code;
-  const drops = l.drops.map((d) => ({ d, x: col(d) }));
-  const src = l.from ? col(l.from) : drops[0]!.x;
-  if (openTop(l)) {
-    // Words, label box and code tag on the open end, SE-011 style.
-    words.forEach((s, k) => pen.prims.push({ t: "text", x: src + SE.homeTextDx + k * SE.homeLine, y: b.cableTop - SE.homeTextGap, s, size: TEXT.body, rot: -90, tag: "home" }));
-    if (c.label) labels.push(...labelBox(src, b.labelTop, c.label, labelH).prims);
-    pen.prims.push(...cableTick(src, b.tagY, code, side(src, code)));
-    // A home run comes straight down to its first device; a device's open line rises straight to its words.
-    pen.seg(net, src, b.cableTop, src, b.cab, w);
-  }
-  if (l.from) {
-    if (!openTop(l)) {
-      pen.seg(net, src, b.cab, src, trunk!, w);
-      pen.prims.push(...cableTick(src, b.cab - pt(11), code, side(src, code)));
+  const tick = (x: number, y: number, s: Span) => {
+    const code = s.cable.tickText ?? s.cable.code;
+    if (code) pen.prims.push(...cableTick(x, y, code, side(x, code)));
+  };
+  /** Code tags where a cable crosses a box: in the top of a Junction Box and again under it (not where it splices inside), or in a rack's top. */
+  const tags = (x: number, s: Span, part: string, patched = false) => {
+    tick(x, b.tickY, s);
+    if (isJb(part) && !patched && !opens(part) && s.cable.conductors.length) tick(x, b.lowTick, s);
+  };
+  const labelPrims: Prim[] = [];
+  for (const s of spans) {
+    const w = s.cable.conductors.length || s.cable.plugTo || s.cable.code ? WEIGHT.cable : WEIGHT.box;
+    if (stub(s)) {
+      // A cord to the rack power strip: it rises a little inside the rack, its words above it.
+      const x = topX(s);
+      const p = port(s, endOf(s).part);
+      const y0 = meet(s, p, endOf(s).part);
+      const top = b.tickY + stubRoom;
+      pen.seg(s.id, x, top, x, y0, w);
+      pen.prims.push({ t: "text", x: x + SE.homeTextDx, y: top - pt(3), s: s.words ?? "", size: TEXT.body, rot: -90, tag: "home" });
+      continue;
     }
-    fan(spec, l.from, src, c, b, pen, plan, pinned);
-  }
-  if (trunk !== undefined) {
-    const xs = [src, ...drops.map((q) => q.x)];
-    const xEnd = l.end ? Math.max(...xs) + pt(24) : Math.max(...xs);
-    pen.seg(net, Math.min(...xs), trunk, xEnd, trunk, w);
-    for (const x of xs) if (x !== xEnd && (x !== src || !l.from)) pen.prims.push(dot(x, trunk, pt(2)));
-    if (l.end) {
-      pen.prims.push({ t: "line", x1: xEnd + pt(1.12), y1: trunk - pt(2.25), x2: xEnd - pt(1.13), y2: trunk + pt(2.25), w: WEIGHT.box });
-      pen.prims.push({ t: "text", x: xEnd + pt(3.5), y: trunk + pt(1.8), s: l.end, size: TEXT.body, tag: "lineEnd" });
+    if (s.kind === "home" || s.kind === "open") {
+      const x = topX(s);
+      const st = endOf(s);
+      const p = port(s, st.part);
+      words(s).forEach((t, k) => pen.prims.push({ t: "text", x: x + SE.homeTextDx + k * SE.homeLine, y: b.cableTop - SE.homeTextGap, s: t, size: TEXT.body, rot: -90, tag: "home" }));
+      if (s.cable.label) labelPrims.push(...labelBox(x, b.labelTop, s.cable.label, labelH).prims);
+      const line = lines[s.line]!;
+      const outlet = s.kind === "home" && !!line.outlet;
+      pen.seg(s.id, x, b.cableTop, x, outlet ? outletTop : meet(s, p, st.part), w);
+      if (outlet) {
+        outletAndPatch(pen, s.id, x, outletTop, plugTop, line.outletLabel);
+        pen.prims.push(...cableTick(x, devTop - pt(42.75), "CAT6 Patch Cord", side(x, "CAT6 Patch Cord")));
+      }
+      tags(x, s, st.part, outlet);
+      continue;
+    }
+    const a = port(s, s.from!.part);
+    const c = port(s, s.to!.part);
+    const y0 = meet(s, a, s.from!.part);
+    const y1 = meet(s, c, s.to!.part);
+    const L = level.get(s)!;
+    const pts: [number, number][] = [[a.xOut, y0], [a.xOut, L], [c.xIn, L], [c.xIn, y1]];
+    if (inside(s)) {
+      // A cord between two units in one rack runs inside the rack's dashed box; where it must cross another run it crosses plainly there (SE-011 M3's crossings inside its box).
+      for (let i = 1; i < pts.length; i++) {
+        const [[x1, ya], [x2, yb]] = [pts[i - 1]!, pts[i]!];
+        pen.prims.push({ t: "line", x1, y1: ya, x2, y2: yb, w, tag: `fan:${s.id}` });
+        pen.segments.push({ net: s.id, x1, y1: ya, x2, y2: yb });
+      }
+    } else pen.path(s.id, pts, w);
+    if (labeled(s)) labelPrims.push(...labelBox(c.xIn, b.labelTop, s.cable.label!, labelH).prims);
+    if (inside(s)) tick(c.xIn, (L + y1) / 2, s);
+    else {
+      tags(a.xOut, s, s.from!.part);
+      tags(c.xIn, s, s.to!.part);
     }
   }
-  for (const { d, x } of drops) {
-    if (trunk !== undefined && !(x === src && !l.from)) {
-      pen.seg(net, x, trunk, x, b.cab, w);
-      pen.prims.push(...cableTick(x, b.cab - pt(11), code, side(x, code)));
-    }
-    fan(spec, d, x, c, b, pen, plan, pinned);
-  }
-}
-
-/** One end of a cable: conductors fan from the cable end to the pins, or a plug into the jack. */
-function fan(spec: TypicalSpec, e: { part: string; lands: (string | null)[] }, x: number, c: CableSpec, b: Bands, pen: Pen, plan: AvPlan, pinned: Set<string>) {
-  if (!c.conductors.length) {
-    const jx = pinOf(plan, e.part, null)!;
-    const top = b.devTop - pt(4.5) - PLUG.h;
-    pen.seg(c.id, jx, b.cab, jx, top, WEIGHT.cable);
-    pen.prims.push(...plug(jx, top + PLUG.h / 2, true));
-    return;
-  }
-  c.conductors.forEach((k, i) => {
-    const t = e.lands[i];
-    if (!t) return;
-    const px = pinOf(plan, e.part, t);
-    if (px === undefined) throw new Error(`Typical ${spec.code}: ${e.part} has no terminal "${t}"`);
-    const netI = `${c.id}#${i}`;
-    pen.seg(netI, x, b.cab, px, b.fanEnd);
-    const key = `${e.part}.${t}`;
-    if (pinned.has(key)) {
-      pen.prims.push(dot(px, b.fanEnd));
-      return;
-    }
-    pinned.add(key);
-    pen.seg(netI, px, b.fanEnd, px, b.devTop);
-    pen.prims.push({ t: "text", x: px + SE.colorDx, y: (b.fanEnd + b.devTop) / 2, s: k.color, size: TEXT.body, rot: -90, anchor: "middle", halo: true, tag: "color" });
-  });
+  drawEnds(spec, plan, spans, ports, b, pen, plugTop, opens, leadDevice);
+  return finish(spec, plan, spans, ports, b, pen, labelPrims, labelTop + labelH, labelXs, group);
 }

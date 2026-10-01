@@ -75,6 +75,10 @@ export interface CameraInput {
    * words `sensorCable`.
    */
   sensorOnUnit?: { cable: string; label?: string };
+  /** Lifted Schneider scene the column is drawn from (TypicalSpec.scene). */
+  scene?: string;
+  /** Parts swapped for another product on that scene (TypicalSpec.sceneSwap). */
+  sceneSwap?: string[];
 }
 
 const WALL: CeilingView["mount"][] = ["recessedWall", "surfaceWall", "wallArm", "corner", "pole", "soffit", "pinhole"];
@@ -157,6 +161,8 @@ export function cameraTypical(i: CameraInput): TypicalSpec {
     title: i.title,
     font: "arial",
     wiringLayout: "chain",
+    ...(i.scene ? { scene: i.scene } : {}),
+    ...(i.sceneSwap?.length ? { sceneSwap: i.sceneSwap } : {}),
     context: { kind: "ceiling", ceilingIn: i.ceilingIn ?? (views.some((v) => v.mount === "pole") ? 240 : 108), plenumIn: 20, tileIn: 0.75, spanIn: 72, caption: views[0]!.caption, views, homeCallout: i.homeCallout ?? ["CAT6 Cable", `thru J-hooks or 3/4" conduit`] },
     parts,
     cables,
