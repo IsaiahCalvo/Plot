@@ -27,6 +27,12 @@ export type BubbleInput = {
    * the cone's width. Its bubble keeps off the view and the turn handle.
    */
   readonly aim?: { readonly headingDeg: number; readonly spreadDeg: number };
+  /**
+   * From the Device's center to its symbol's printed outline along (cos, sin):
+   * the leader starts there, touching the symbol (glyph-reach.ts). Without it,
+   * or where the ray meets no ink, the leader starts on the glyph's box.
+   */
+  readonly edge?: (cos: number, sin: number) => number | undefined;
 };
 
 export type BubblePlace = {
@@ -86,15 +92,20 @@ function segmentNear(seg: Segment, x: number, y: number): number {
   return Math.hypot(seg.a.x + dx * t - x, seg.a.y + dy * t - y);
 }
 
-/** The leader from the glyph's edge to the ring, or none when they touch. */
-export function bubbleLeader(w: number, h: number, dx: number, dy: number, r: number): BubblePlace["leader"] {
+/**
+ * The leader from the symbol's outline to the ring, or none when the bubble
+ * stands within LEADER_FROM_IN of the glyph's box. It touches both, with no
+ * air at either end, as Schneider draws it.
+ */
+export function bubbleLeader(w: number, h: number, dx: number, dy: number, r: number, edge?: BubbleInput["edge"]): BubblePlace["leader"] {
   const dist = Math.hypot(dx, dy);
   if (dist < 1e-9) return undefined;
   const cos = dx / dist;
   const sin = dy / dist;
-  const start = Math.min(edgeReach(w, h, cos, sin) + 0.01, dist);
+  const box = edgeReach(w, h, cos, sin);
   const end = dist - r;
-  if (end - start < LEADER_FROM_IN - 0.01) return undefined;
+  if (end - Math.min(box + 0.01, dist) < LEADER_FROM_IN - 0.01) return undefined;
+  const start = Math.min(edge?.(cos, sin) ?? box, end);
   return { x1: cos * start, y1: sin * start, x2: cos * end, y2: sin * end };
 }
 
@@ -143,7 +154,7 @@ export function placeBubbles(
     const consider = (dx: number, dy: number, base: number): void => {
       const x = item.cx + dx;
       const y = item.cy + dy;
-      const place: BubblePlace = { dx, dy, ...optionalLeader(bubbleLeader(item.w, item.h, dx, dy, r)) };
+      const place: BubblePlace = { dx, dy, ...optionalLeader(bubbleLeader(item.w, item.h, dx, dy, r, item.edge)) };
       let cost = base;
       if (bounds && (x - r < bounds.left || y - r < bounds.top || x + r > bounds.right || y + r > bounds.bottom)) cost += OUT_OF_BOUNDS;
       const disc = grow({ left: x, top: y, right: x, bottom: y }, r + BUBBLE_GAP_IN);

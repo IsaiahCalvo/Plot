@@ -55,3 +55,18 @@ export function tagCharSpacingPt(text: string, sizePt: number): number {
   const printed = TAG_FONT === "F2" ? boldWidthIn(text, sizePt) : regularWidthIn(text, sizePt);
   return ((tagWidthIn(text, sizePt) - printed) * 72) / count;
 }
+
+/**
+ * The face a split bubble's words print in: Schneider's Arial Narrow Regular,
+ * as Plot already prints it on the Schedules (pdf-write.ts "ArialNarrow":
+ * regular Helvetica at 82% width). The name and both codes share one size.
+ * The bubble's white disc keeps them legible, so they need no halo.
+ */
+export const BUBBLE_FONT = "ArialNarrow" as const;
+/** Arial Narrow runs 82% as wide as Arial (pdf-write.ts sets `82 Tz` for it). */
+export const BUBBLE_WIDTH_SCALE = 0.82;
+
+/** A bubble word's printed length in inches, at `sizePt`. The desk draws it to this length too. */
+export function bubbleWordWidthIn(text: string, sizePt: number): number {
+  return regularWidthIn(text, sizePt) * BUBBLE_WIDTH_SCALE;
+}
