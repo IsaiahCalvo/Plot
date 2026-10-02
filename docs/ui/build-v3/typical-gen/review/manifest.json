@@ -1416,15 +1416,16 @@
     },
     {
       "region": "a9-verkada-intercom-whole",
-      "title": "Door Type A9 (Verkada main-entrance intercom door: TD53 with built-in reader, electric strike, door contact, REX motion sensor)",
+      "title": "Door Type A9 (Verkada main-entrance intercom door: the TD53 with its built-in reader is the door's controller; electric strike, door contact, REX motion sensor)",
       "typical": "a9",
       "source": "none: no Schneider counterpart in the four jobs",
       "schneider": null,
       "plotSvg": "a9-verkada-intercom-whole-plot.svg",
       "plotPng": "a9-verkada-intercom-whole-plot.png",
-      "changed": "EDC library typical: A6 with a Verkada TD53 video intercom in place of the AD34. A1 home run plugged into the intercom (PoE). L1 White/Green from the intercom's RS-485 to the controller's reader block, Red/Black spare. No release wire leaves the intercom: it is paired to the door, so a call answered in Command unlocks through the controller (audit/edc-library-fixes.md). Top of the intercom no higher than 48 in.",
+      "changed": "Rewired per the 2026-10-02 ruling (typicals-decisions.md): the TD53 is the door's own controller, wired as its install guide p.20 shows. A1 PoE home run to the switch. L3 door contact on IN 1 and GND, L2 REX relay on IN 2 and GND (Red and Black spare). E1 from relay 1 NO and COM to the lock power supply's trigger input. L4 strike on the supply's output, fail secure on NO and COM. E2 brings the sensor's 12 VDC from the supply's AUX. No RS-485 to a panel. Top of the intercom no higher than 48 in.",
       "justified": [
-        "No Schneider counterpart: the intercom door is EDC's own (sources in intercom-door.md)."
+        "No Schneider counterpart: the intercom door is EDC's own.",
+        "The circuit checker flags relay 1 as an exposed release on the unsecured side. A9 keeps it as a written exception: it is Verkada's own wiring, and the supply sits on the secure side."
       ]
     },
     {

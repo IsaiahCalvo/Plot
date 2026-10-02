@@ -38,7 +38,8 @@ export async function showDevice(page, tag) {
 export async function pickDevice(page, tag) {
   const box = await showDevice(page, tag);
   if (!box) return false;
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  // A click on the Sheet picks the Viewport frame; a double-click goes in and picks the Device.
+  await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
   await page.waitForTimeout(300);
   return page.evaluate(() => Boolean(document.querySelector("[data-link-select]")));
 }
