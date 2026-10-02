@@ -44,12 +44,16 @@ const EDC_CABLES: readonly Seed[] = [
   ["D1", "18AWG – 4C", "Low Voltage Power, Discrete Wiring", "Remee", "725184"],
   ["D2", "22AWG – 8C", "Low Voltage Power, Discrete Wiring", "Belden", "6506UE"],
   ["D3", "18AWG – 4C, Shielded", "Alarm Bus (Keypad, Expander)", "", ""],
+  // Intrusion detectors (motion, glass break): 12 V power pair and the zone loop pair in one jacket.
+  ["D4", "22AWG – 4C", "Alarm Detector (Power and Zone)", "", ""],
   ["E1", "22AWG – 2C", "Low Voltage Power, Discrete Wiring", "Belden", "6500FE"],
   ["E2", "18AWG – 2C", "Low Voltage Power, Discrete Wiring", "Belden", "6300FE"],
   ["F1", "16AWG – 2C", "Low Voltage Power (Intercom, Devices)", "Belden", "6200UE"],
   ["G1", "22AWG – 1P", "RS-485/422 Data, Audio", "Belden", "82761"],
   ["G4", "22AWG – 1P, 18AWG – 2C", "Card Reader (OSDP)", "Remee", "725936"],
   ["J1", "18AWG – RG6/U", "Coax, Cellular Repeater / DAS", "", ""],
+  // WilsonPro boosters are 50 ohm with N connectors: 1/2 in plenum coax (heliax) for the donor and indoor runs.
+  ["J2", "1/2 in, 50 Ω, Plenum", "Coax, Cellular Booster (Donor and Indoor Runs)", "", ""],
   // Door composites: L with the 4-conductor RS-485 reader, LW with the 6-conductor Wiegand one.
   ["L", "L1, L2, L3, L4", "Access Control Card Reader Door (OSDP)", "", ""],
   ["LW", "L5, L2, L3, L4", "Access Control Card Reader Door (Wiegand)", "", ""],

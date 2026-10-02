@@ -36,10 +36,14 @@ const NAME: Partial<Record<PartKind, string>> = {
   surgeProtector: "surge protector",
   mediaConverter: "media converter",
   mainUnit: "main unit",
+  donorAntenna: "donor antenna",
+  serverAntenna: "dome antenna",
+  splitter: "splitter",
 };
 
 function kindName(p: PartSpec): string | undefined {
   if (p.kind === "rex" && /motion/i.test(p.label)) return "motion sensor";
+  if (p.kind === "glassBreak" && /detector/i.test(p.label)) return "glass break detector";
   return NAME[p.kind];
 }
 

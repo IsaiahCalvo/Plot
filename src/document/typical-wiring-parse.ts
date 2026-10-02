@@ -39,7 +39,15 @@ function parseTerminal(value: unknown, taken: string[]): Terminal | null {
   const kind = TERMINAL_KINDS.find((k) => k === value.kind);
   // The circuit checker's role (document/circuit): kept only when it is one Plot knows.
   const role = TERMINAL_ROLES.find((r) => r === value.role);
+  // A supervised loop (alarm zone, bell output) and a jack keep their meaning through the file.
+  const z = isRecord(value.zone) ? value.zone : null;
+  const zone = z && str(z.loop) && (z.end === "hi" || z.end === "lo") && typeof z.eolOhms === "number" && z.eolOhms > 0 ? { loop: String(z.loop), end: z.end as "hi" | "lo", eolOhms: z.eolOhms } : undefined;
+  const jack = (["rj45", "rj11", "barrel", "cord", "n"] as const).find((j) => j === value.jack);
   return {
+    ...(zone ? { zone } : {}),
+    ...(jack ? { jack } : {}),
+    ...(value.blockStart === true ? { blockStart: true } : {}),
+    ...(str(value.strip) ? { strip: String(value.strip) } : {}),
     name,
     ...(text && text !== name ? { text } : {}),
     ...(kind ? { kind } : {}),

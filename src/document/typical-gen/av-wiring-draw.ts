@@ -1,6 +1,6 @@
 import { TEXT, WEIGHT, pt, type Box, type Prim } from "./geometry.ts";
 import { SE } from "./se011.ts";
-import { PLUG, TERMINAL_R, dashedBox, dot, plug } from "./symbols.ts";
+import { PLUG, TERMINAL_R, dashedBox, dot, plug, resistor } from "./symbols.ts";
 import { drawBox } from "./camera-boxes.ts";
 import type { Pen } from "./wiring.ts";
 import type { CableSpec, PartSpec, Terminal } from "./types.ts";
@@ -55,10 +55,15 @@ export interface Fan {
   pins: (number | undefined)[];
   /** Pins that are flying leads: spliced at the fan end, the lead itself runs on down to the device. */
   leads: boolean[];
+  /** The device the fan lands on, and its other screws' x: where an end-of-line resistor goes. */
+  part?: string;
+  across?: (terminal: string) => number | undefined;
 }
 
 /** Offset of a second wire under one screw, clear of the first wire's color word. */
 const SECOND = pt(3.4);
+/** Each further wire under one screw. */
+export const MORE = pt(7);
 
 /**
  * A cable's conductors fan from its end to the pins, each with its color
@@ -80,10 +85,22 @@ export function drawFan(pen: Pen, f: Fan, landed: Set<string>, key: (i: number) 
       if (landed.has(id)) return;
       landed.add(id);
       pen.seg(`${net}~lead`, px, f.fanEnd, px, f.devTop);
+      // An end-of-line resistor across two flying leads (the 820 ohm bell resistor across a siren's leads).
+      const lx = k.resistor?.mode === "parallel" && k.resistor.across && f.part && k.to[0]?.part === f.part ? f.across?.(k.resistor.across) : undefined;
+      if (lx !== undefined) {
+        const ry = f.fanEnd + (f.devTop - f.fanEnd) * 0.55;
+        pen.prims.push(dot(px, ry), dot(lx, ry), ...resistor(Math.min(px, lx), ry, Math.max(px, lx), ry, k.resistor!.ohms, "resistor"));
+        pen.resistors.push({ part: f.part!, x: (px + lx) / 2, y: ry });
+      }
       return;
     }
     if (landed.has(id)) {
-      const sx = px + SECOND;
+      // The second, third ... wire under one screw (a panel's AUX + feeding a keypad and two detectors) each run beside the last.
+      let n = 1;
+      while (landed.has(`${id}~${n}`)) n++;
+      landed.add(`${id}~${n}`);
+      // Wide enough apart that each wire keeps its color word clear of the next.
+      const sx = px + SECOND + (n - 1) * MORE;
       seg(net, f.x, f.cab, sx, f.fanEnd);
       seg(net, sx, f.fanEnd, sx, f.devTop - pt(3));
       seg(net, sx, f.devTop - pt(3), px + pt(0.6), f.devTop);
@@ -92,8 +109,28 @@ export function drawFan(pen: Pen, f: Fan, landed: Set<string>, key: (i: number) 
     }
     landed.add(id);
     seg(net, f.x, f.cab, px, f.fanEnd);
+    // An end-of-line resistor sits at the device the conductor reaches first (its first landing), as the maker draws it.
+    const eol = k.resistor && f.part && k.to[0]?.part === f.part ? k.resistor : undefined;
+    if (eol?.mode === "series") {
+      const r0 = f.fanEnd + (f.devTop - f.fanEnd) * 0.62;
+      const r1 = Math.min(f.devTop - pt(2), r0 + pt(11));
+      seg(net, px, f.fanEnd, px, r0);
+      pen.prims.push(...resistor(px, r0, px, r1, eol.ohms, "resistor"));
+      pen.resistors.push({ part: f.part!, x: px, y: (r0 + r1) / 2 });
+      seg(net, px, r1, px, f.devTop);
+      pen.prims.push({ t: "text", x: px + SE.colorDx, y: f.fanEnd + (r0 - f.fanEnd) / 2, s: k.color, size: TEXT.body, rot: -90, anchor: "middle", halo: true, tag: "color" });
+      return;
+    }
     seg(net, px, f.fanEnd, px, f.devTop);
-    pen.prims.push({ t: "text", x: px + SE.colorDx, y: (f.fanEnd + f.devTop) / 2 - pt(2), s: k.color, size: TEXT.body, rot: -90, anchor: "middle", halo: true, tag: "color" });
+    const lift = eol?.mode === "parallel" ? pt(6) : 0;
+    pen.prims.push({ t: "text", x: px + SE.colorDx, y: (f.fanEnd + f.devTop) / 2 - pt(2) - lift, s: k.color, size: TEXT.body, rot: -90, anchor: "middle", halo: true, tag: "color" });
+    const ax = eol?.mode === "parallel" && eol.across ? f.across?.(eol.across) : undefined;
+    if (ax !== undefined) {
+      // Across two screws, low over the box: down from the wire to the far screw, the zigzag between.
+      const ry = f.devTop - pt(5);
+      pen.prims.push(dot(px, ry), ...resistor(px, ry, ax, ry, eol!.ohms, "resistor"), { t: "line", x1: ax, y1: ry, x2: ax, y2: f.devTop, w: WEIGHT.wire, tag: "resistor" });
+      pen.resistors.push({ part: f.part!, x: (px + ax) / 2, y: ry });
+    }
   });
 }
 

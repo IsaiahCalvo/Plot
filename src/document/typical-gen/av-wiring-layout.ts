@@ -48,6 +48,8 @@ function usedBy(spec: TypicalSpec, partId: string): Set<string> {
   const used = new Set<string>();
   for (const l of spec.avLines ?? []) for (const e of endsOf(l)) if (e.part === partId) for (const t of e.lands) if (t) used.add(t);
   for (const j of spec.jumpers ?? []) for (const r of [j.a, j.b]) if (r.part === partId) used.add(r.terminal);
+  // An end-of-line resistor across two screws lands on both (FG-1625: between NC and EOL).
+  for (const c of spec.cables) for (const k of c.conductors) if (k.resistor?.across && k.to[0]?.part === partId) used.add(k.resistor.across);
   return used;
 }
 
@@ -82,7 +84,11 @@ export function planAvWiring(spec: TypicalSpec, left: number): AvPlan {
     const terminals = shown(spec, part);
     const lineOf = (t: string) => lines.findIndex((l) => endsOf(l).some((e) => e.part === part.id && e.lands.includes(t)));
     // Centre offsets: screws a pitch apart, jacks a lane each, a lane gap between lines.
-    const wid = (t: Terminal) => (isJack(t) ? (outletJacks.has(`${part.id}.${t.name}`) ? OUTLET_LANE : JACK_W) : SE.pitch);
+    // A screw several lines land on (a panel's AUX + feeding a keypad and detectors) takes room for each extra wire beside it.
+    const wires = (t: string) => lines.filter((l) => endsOf(l).some((e) => e.part === part.id && e.lands.includes(t))).length;
+    // Two wires already fit (the second runs 3.4 pt beside the first); each one past that takes 7 pt (av-wiring-draw.ts MORE).
+    const extra = (t: Terminal) => (wires(t.name) > 2 ? 2 * (pt(3.4) + (wires(t.name) - 2) * pt(7)) : 0);
+    const wid = (t: Terminal) => (isJack(t) ? (outletJacks.has(`${part.id}.${t.name}`) ? OUTLET_LANE : JACK_W) : SE.pitch + extra(t));
     const offs: number[] = [];
     terminals.forEach((t, k) => {
       if (k === 0) return offs.push(0);
