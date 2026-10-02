@@ -110,14 +110,14 @@ def drawings(page, rect, eps=0.6):
     return out
 
 
-def images(page, rect):
+def images(page, rect, least=8):
     """Raster boxes in the column: displayed bbox, ink bbox (non-white pixels), angle."""
     M = page.rotation_matrix
     R = pymupdf.Rect(rect)
     out = []
     for k, info in enumerate(page.get_image_info(xrefs=True)):
         bb = pymupdf.Rect(info["bbox"]) * M
-        if not bb.intersects(R) or bb.width < 8 or bb.height < 8:
+        if not bb.intersects(R) or bb.width < least or bb.height < least:
             continue
         out.append({"k": k, "bbox": tuple(bb), "xref": info["xref"], "transform": tuple(info["transform"]), "size": (info["width"], info["height"])})
     return out

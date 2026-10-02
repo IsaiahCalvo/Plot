@@ -22,6 +22,9 @@ const LIFTED = "Lifted from Schneider's PDF by construction (scripts/typical-gen
 const LIFT_ART = "Device art: the maker's crisp vector drawing of the device and view Schneider pictured (Axis dimension drawings), fitted to the ink bounds of his raster, so outline, size and position are his. Where his picture is the P3265-LV dome (P1, P2, P3, P5, whatever the key names) the P3265-LV is drawn; R1 is the P4705-PLVE front view with both domes. The TQ5001-E wall mount (P3) and the Q2 P3265-LVE have no matching maker view and are his picture traced to line work.";
 const LIFT_FONTS = "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.";
 const LIFT_CLOUDS = "Columbia's revision clouds and delta 4 are job revision marks and are left off (needs Isaiah's sign-off).";
+// Galaxy: lifted too (scene-regions/gx.json); its columns run rule to rule.
+const GX_ART = "Device art: where Axis's own vector drawing matches Schneider's picture (N1 mount, the soffit and wall side views N6 to N9 and N16, the N12 to N14 pendant, arm and corner kits) it fills his ink box; where it does not (his generic dome picture on N1, N2, N4, N5, N10, N11, N12, N13, N17; the N3 dome and gang box plate; O1's sensor, accessory and main unit) his picture is redrawn as filled vector regions per gray band, so outline, size, shading and paint order are his.";
+const GX_MARKS = "Revision clouds and deltas (N5, N6, N8, N10, N12, N13, N14, O1, N16) are job revision marks and are left off, per the rulings.";
 const RENDER = "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print.";
 
 const ROWS = [
@@ -61,23 +64,23 @@ const ROWS = [
   ["col", 67, "N3", [720.04, 41.88], [590.4, 22, 853.2, 782]],
   ["col", 67, "O1", [987.9, 35.88], [853.2, 22, 1112, 782]],
   ["col", 68, "O2", [201.04, 41.88], [58, 22, 363.4, 782]],
-  ["gx", 146, "N1", [314.99, 34.51], [58, 22, 546.8, 782]],
-  ["gx", 146, "N2", [778.53, 34.51], [546.8, 22, 1010.3, 782]],
-  ["gx", 147, "N3", [205.02, 34.51], [58, 22, 347.8, 782]],
-  ["gx", 147, "N4", [490.5, 34.51], [347.8, 22, 632.3, 782]],
-  ["gx", 147, "N5", [774.04, 34.51], [632.3, 22, 915.8, 782]],
-  ["gx", 148, "N6", [196.07, 34.51], [58, 22, 324.3, 782]],
-  ["gx", 148, "N7", [452.58, 34.51], [324.3, 22, 589.9, 782]],
-  ["gx", 148, "N8", [727.12, 34.51], [589.9, 22, 854.1, 782]],
-  ["gx", 148, "N9", [981.06, 34.51], [854.1, 22, 1108.0, 782]],
-  ["gx", 149, "N10", [170.27, 34.51], [58, 22, 312.4, 782]],
-  ["gx", 149, "N11", [454.48, 34.78], [312.4, 22, 591.8, 782]],
-  ["gx", 149, "N12", [729.02, 34.78], [591.8, 22, 866.3, 782]],
-  ["gx", 150, "N13", [202.46, 34.51], [58, 22, 332.9, 782]],
-  ["gx", 150, "N14", [463.34, 34.51], [332.9, 22, 604.1, 782]],
-  ["gx", 150, "O1", [744.79, 34.51], [604.1, 22, 874.2, 782]],
-  ["gx", 150, "N16", [1003.53, 34.51], [874.2, 22, 1112, 782]],
-  ["gx", 151, "N17", [203.58, 34.51], [58, 22, 349.2, 782]],
+  ["gx", 146, "N1", [314.99, 34.51], [58, 22, 576.3, 782]],
+  ["gx", 146, "N2", [778.53, 34.51], [575.7, 22, 1112, 782]],
+  ["gx", 147, "N3", [205.02, 34.51], [58, 22, 360.3, 782]],
+  ["gx", 147, "N4", [490.5, 34.51], [359.7, 22, 630.5, 782]],
+  ["gx", 147, "N5", [774.04, 34.51], [629.9, 22, 918.3, 782]],
+  ["gx", 148, "N6", [196.07, 34.51], [58, 22, 322.4, 782]],
+  ["gx", 148, "N7", [452.58, 34.51], [321.8, 22, 596.9, 782]],
+  ["gx", 148, "N8", [727.12, 34.51], [596.3, 22, 857.5, 782]],
+  ["gx", 148, "N9", [981.06, 34.51], [856.9, 22, 1112, 782]],
+  ["gx", 149, "N10", [170.27, 34.51], [58, 22, 316.8, 782]],
+  ["gx", 149, "N11", [454.48, 34.78], [316.2, 22, 609.8, 782]],
+  ["gx", 149, "N12", [729.02, 34.78], [609.2, 22, 912.6, 782]],
+  ["gx", 150, "N13", [202.46, 34.51], [58, 22, 351.7, 782]],
+  ["gx", 150, "N14", [463.34, 34.51], [351.1, 22, 638.2, 782]],
+  ["gx", 150, "O1", [744.79, 34.51], [637.6, 22, 875.3, 782]],
+  ["gx", 150, "N16", [1003.53, 34.51], [874.7, 22, 1112, 782]],
+  ["gx", 151, "N17", [203.58, 34.51], [58, 22, 360.3, 782]],
 
 ];
 
@@ -90,8 +93,8 @@ export const CAMERA_REVIEW = ROWS.map(([job, page, code, s, rect]) => ({
   rect,
   s,
   ours: { tag: "title", at: "anchor" },
-  changed: job === "rc" || job === "col" ? LIFTED : "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
-  justified: job === "rc" ? [LIFT_ART, LIFT_FONTS] : job === "col" ? [LIFT_FONTS, LIFT_CLOUDS] : [ART, CALLOUTS, WIRING, RENDER],
+  changed: job === "rc" || job === "col" || job === "gx" ? LIFTED : "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+  justified: job === "rc" ? [LIFT_ART, LIFT_FONTS] : job === "col" ? [LIFT_FONTS, LIFT_CLOUDS] : job === "gx" ? [GX_ART, LIFT_FONTS, GX_MARKS] : [ART, CALLOUTS, WIRING, RENDER],
 }));
 
 // 550 Madison is lifted too (scene-regions/550.json): each column with its sheet's numbered "Notes:" column set

@@ -104,3 +104,39 @@ def trace(doc, xref, m, up=4, dark=150, tol=0.8, min_len=10, inner=True, filled=
         if len(line) >= min_len * up / 2:
             out.append(to_page(approximate_polygon(np.array(line, dtype=float), tolerance=tol * up)))
     return out
+
+
+# Gray bands for `posterize`: (darker than, fill). Each band's region includes the darker ones,
+# so the lighter fill sits under the darker and no seam shows between them.
+BANDS = ((246, "#cccccc"), (165, "#8c8c8c"), (128, "#000000"))
+
+
+def posterize(doc, xref, m, up=6, bands=BANDS, tol=0.35, min_area=1.0):
+    """Schneider's picture as filled vector regions, one even-odd path per gray band.
+
+    For his small device pictures (a few dozen pixels a side) that no maker
+    drawing matches: the regions keep his outline, size, position and shading
+    exactly, smoothed from his pixel steps. Returns [(polylines, fill)], lightest first.
+    """
+    from scipy.ndimage import gaussian_filter, zoom
+    from skimage.measure import approximate_polygon, find_contours
+    g = raster(doc, xref)
+    H, W = g.shape
+    # zoom() keeps the corner pixels' centers on the corners: big index b is source pixel b * (n - 1) / (n * up - 1).
+    sx, sy = (W - 1) / (W * up - 1), (H - 1) / (H * up - 1)
+    to_page = lambda c: [pymupdf.Point(((x - 2) * sx + 0.5) / W, ((y - 2) * sy + 0.5) / H) * m for y, x in c]
+    out = []
+    for level, fill in bands:
+        # Each band's own pixels, smoothed and cut at half coverage: a band keeps his pixel widths, with no halo round a darker band.
+        pad = np.pad(gaussian_filter(zoom((g < level).astype(float), up, order=1), sigma=up * 0.2), 2)
+        polys = []
+        for c in find_contours(pad, 0.5):
+            if len(c) < 3:
+                continue
+            area = 0.5 * abs(np.dot(c[:, 0], np.roll(c[:, 1], 1)) - np.dot(c[:, 1], np.roll(c[:, 0], 1)))
+            if area < min_area * up * up:
+                continue
+            polys.append(to_page(approximate_polygon(c, tolerance=tol * up)))
+        if polys:
+            out.append((polys, fill))
+    return out

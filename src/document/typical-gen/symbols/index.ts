@@ -3,6 +3,7 @@ import { SCHNEIDER_SYMBOLS } from "./schneider-symbols.ts";
 import { AXIS_SYMBOLS } from "./axis-symbols.ts";
 import { BOGEN_SYMBOLS } from "./bogen-symbols.ts";
 import { CAMERA_ART } from "./camera-art.ts";
+import { CAMERA_ART_GX } from "./camera-art-gx.ts";
 import { CAMERA_SHAPES } from "../camera-shape-set.ts";
 import type { SymbolAsset } from "./types.ts";
 
@@ -15,7 +16,7 @@ import type { SymbolAsset } from "./types.ts";
  * generator places them instead of drawing its own guesses.
  */
 
-const ALL: Record<string, SymbolAsset> = { ...SCHNEIDER_SYMBOLS, ...AXIS_SYMBOLS, ...CAMERA_ART, ...CAMERA_SHAPES, ...BOGEN_SYMBOLS };
+const ALL: Record<string, SymbolAsset> = { ...SCHNEIDER_SYMBOLS, ...AXIS_SYMBOLS, ...CAMERA_ART, ...CAMERA_ART_GX, ...CAMERA_SHAPES, ...BOGEN_SYMBOLS };
 
 export interface Placement {
   /** Mirror left-right about the origin. */

@@ -83,9 +83,9 @@ function windowSvg(svg, x, y, w, h) {
 
 const avOnly = process.env.REVIEW_ONLY === "av";
 // REVIEW_ONLY=<region>[,<region>...] (e.g. cam-550-p2) redoes those regions alone and keeps the rest of manifest.json.
-// REVIEW_ONLY=550 is shorthand for every 550 Madison camera region (cam-550-*).
+// REVIEW_ONLY=550 is shorthand for every 550 Madison camera region (cam-550-*); REVIEW_ONLY=gx for every Galaxy one (cam-gx-*).
 const onlyRaw = !avOnly && process.env.REVIEW_ONLY ? new Set(process.env.REVIEW_ONLY.split(",")) : null;
-const only = onlyRaw && { has: (name) => onlyRaw.has(name) || (onlyRaw.has("550") && String(name).startsWith("cam-550-")) };
+const only = onlyRaw && { has: (name) => onlyRaw.has(name) || (onlyRaw.has("550") && String(name).startsWith("cam-550-")) || (onlyRaw.has("gx") && String(name).startsWith("cam-gx-")) };
 const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
 const crops = [];
 const manifest = [];

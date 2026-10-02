@@ -20,7 +20,7 @@ import pymupdf
 sys.path.insert(0, os.path.dirname(__file__))
 from scene_lift_pdf import clip_line, drawings, fmt, images, ink_box, texts  # noqa: E402
 from scene_lift_hatch import flatten, hatch, tile_marks, to_cell  # noqa: E402
-from scene_lift_trace import has_smask, trace  # noqa: E402
+from scene_lift_trace import has_smask, posterize, trace  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 OUT = os.path.join(ROOT, "src/document/typical-gen/scenes")
@@ -43,6 +43,35 @@ def is_cloud(d):
     lines = sum(1 for op, _ in d["segs"] if op != "c")
     w, h = d["bbox"][2] - d["bbox"][0], d["bbox"][3] - d["bbox"][1]
     return curves >= 16 and lines <= 2 and max(w, h) > 40 and d["fill"] is None
+
+
+def cloud_arcs(ds):
+    """Revision clouds drawn piece by piece (Galaxy): curve-only strokes chained end to end, 3 or more pieces and 16 or more arcs in a chain."""
+    arcs = [d for d in ds if d["fill"] is None and d["stroke"] and d["w"] >= 0.5 and d["segs"] and all(op == "c" for op, _ in d["segs"]) and len(d["segs"]) <= 16
+            and max(d["bbox"][2] - d["bbox"][0], d["bbox"][3] - d["bbox"][1]) < 80]
+    key = lambda p: (round(p.x * 2), round(p.y * 2))
+    ends = {}
+    for k, d in enumerate(arcs):
+        a, b = d["segs"][0][1][0], d["segs"][-1][1][3]
+        if key(a) == key(b):
+            continue  # a closed circle (a key balloon), not an arc
+        for p in (a, b):
+            ends.setdefault(key(p), []).append(k)
+    parent = list(range(len(arcs)))
+    find = lambda k: k if parent[k] == k else find(parent[k])
+    for ks in ends.values():
+        for k in ks[1:]:
+            parent[find(k)] = find(ks[0])
+    size, curves, box = {}, {}, {}
+    for k in range(len(arcs)):
+        r, b = find(k), arcs[k]["bbox"]
+        size[r] = size.get(r, 0) + 1
+        curves[r] = curves.get(r, 0) + len(arcs[k]["segs"])
+        o = box.get(r, b)
+        box[r] = (min(o[0], b[0]), min(o[1], b[1]), max(o[2], b[2]), max(o[3], b[3]))
+    # A cloud rings a detail or a callout in a heavy pen: a long chain (a device's curved outline is short and fine).
+    big = lambda r: max(box[r][2] - box[r][0], box[r][3] - box[r][1]) > 60
+    return {arcs[k]["seq"] for k in range(len(arcs)) if size[find(k)] >= 3 and curves[find(k)] >= 16 and big(find(k))}
 
 
 def path_d(d, rect, conv):
@@ -112,8 +141,11 @@ def lift(name, cfg, pdf_dir, ox=0.0, raw_items=False):
     W, H = rect[2] - rect[0], rect[3] - rect[1]
     # Ownership: what lies (by its middle) in `own` belongs to this typical; `rect` is the frame. A last column on a page owns the margin to its right.
     own = cfg.get("own", rect)
-    for d in drawings(page, own):
-        if cfg.get("clouds", False) and is_cloud(d):
+    ds = drawings(page, own)
+    # Chains are found over the whole page: a cloud may cross into the next column.
+    arcs = cloud_arcs(drawings(page, (-1e4, -1e4, 1e4, 1e4))) if cfg.get("cloudArcs", False) else set()
+    for d in ds:
+        if cfg.get("clouds", False) and (is_cloud(d) or d["seq"] in arcs):
             report["clouds"] += 1
             continue
         if any(inside(d["bbox"], r) for r in drops):
@@ -222,6 +254,10 @@ def lift(name, cfg, pdf_dir, ox=0.0, raw_items=False):
         marks = to_cell(tile_marks(doc, info["xref"], data), m, tuple(disp))
         lines, dots = hatch(marks, (disp.x0, disp.y0, disp.width, disp.height), flatten(outline["segs"]))
         gray = lambda g: "#" + f"{g:02x}" * 3
+        if cfg.get("opaqueHatch"):
+            # His pattern cell is an opaque picture: its white hides what was drawn under the hatched area.
+            back = "".join("M" + "L".join(f"{fmt(px)} {fmt(py)}" for px, py in (conv(*q) for q in ring)) + "Z" for ring in flatten(outline["segs"]))
+            items.append((li - 0.01, ["p", back, 0, "#ffffff", {"eo": 1, "tag": "hatchBack"}]))
         by_w = {}
         for a, b2, w, g in lines:
             pa, pb = conv(*a), conv(*b2)
@@ -235,10 +271,12 @@ def lift(name, cfg, pdf_dir, ox=0.0, raw_items=False):
         for g, dd in by_g.items():
             items.append((li, ["p", "".join(dd), 0, gray(g), {"tag": "hatch"}]))
         report["patterns"] = report.get("patterns", 0) + 1
-    art, masks, traced = [], [], {}
+    art, masks, traced, fills = [], [], {}, {}
     imgs = {im["k"]: im for im in images(page, rect)}
+    # An `img` may be a raster under 8 pt (Galaxy's gang box plate, O1's sensor in its ceiling hole).
+    small = {im["k"]: im for im in images(page, rect, 0)}
     for a in cfg.get("art", []):
-        im = imgs.pop(a["img"]) if "img" in a else None
+        im = (imgs.pop(a["img"], None) or small[a["img"]]) if "img" in a else None
         # "rect" with "img": the art box is that rect, not the raster's ink bounds (one picture of several parts).
         box = tuple(a["rect"]) if "rect" in a else ink_box(doc, im, page)
         bx, by = conv(box[0], box[1])
@@ -253,7 +291,13 @@ def lift(name, cfg, pdf_dir, ox=0.0, raw_items=False):
             if not has_smask(doc, im["xref"]):  # a soft-masked picture hides nothing outside its shape
                 items.append((seq, ["p", mask, 0, "#ffffff", {"tag": "artMask"}]))
             masks.append((n, seq, (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))))
-            if a.get("trace"):
+            if a.get("trace") == "fill":
+                # His small picture as filled vector regions per gray band (same outline, size and shading).
+                art[-1]["from"] = "vector"
+                fills[n] = True
+                traced[n] = [["p", "".join("M" + "L".join(f"{fmt(x)} {fmt(y)}" for x, y in (conv(p.x, p.y) for p in poly)) + "Z" for poly in polys), 0, fill, {"eo": 1, "tag": f"device:{a['part']}"}]
+                             for polys, fill in posterize(doc, im["xref"], pymupdf.Matrix(*im["transform"]) * M)]
+            elif a.get("trace"):
                 # No maker vector drawing: Schneider's picture traced to line work, kept unless the part is swapped.
                 art[-1]["from"] = "vector"
                 solid = [] if a.get("fillDark") else None
@@ -270,8 +314,10 @@ def lift(name, cfg, pdf_dir, ox=0.0, raw_items=False):
     for n, seq, b in masks:
         top = seq if cfg["art"][n].get("under") else max(s2 for _, s2, c in masks if c[0] < b[2] and b[0] < c[2] and c[1] < b[3] and b[1] < c[3])
         items.append((max(seq, top) + 0.5, ["a", n]))
+        # A filled picture keeps his paint order: a later raster's white still hides it, as on his sheet.
+        at = seq if fills.get(n) else max(seq, top)
         for j, tp in enumerate(traced.get(n, [])):
-            items.append((max(seq, top) + 0.6 + j * 0.01, tp))
+            items.append((at + 0.6 + j * 0.01, tp))
     for k in imgs:
         print(f"  ! {name}: image {k} at {[round(v, 1) for v in imgs[k]['bbox']]} not mapped to art")
     if raw_items:
