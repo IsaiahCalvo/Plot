@@ -12,7 +12,7 @@ import { AMP, HEAD_RACK, uti1With } from "./av-head-parts.ts";
  * - UTI1 PAGE ONLY T and R onto the TPU60B's TEL T and R. The UTI1 manual,
  *   p. 11 "Paging Output Connections": the outputs "are also compatible with
  *   amplifier inputs"; p. 5: "also compatible with 70V amp inputs". The TPU
- *   manual (54-9000-01F) p. 6, Fig. 4: TEL T and R go "to PBX pageport or
+ *   manual (54-5900-01F) p. 6, Fig. 4: TEL T and R go "to PBX pageport or
  *   telephone paging access device". Bogen's "UTI312 to TPU Amplifiers" lands
  *   the interface's T and R on the TPU's TEL screws, Blue on T, Black on R;
  *   "Core 8X8 w/ UTI1 and M Class Amp" takes PAGE ONLY T and R as the feed.
@@ -29,16 +29,21 @@ const RECEPTACLE: PartSpec = {
   byOthers: true, size: { w: 2.75, h: 4.5, d: 0.5 }, mount: { heightIn: 18, ref: "floor" }, slot: "backboard", face: "both", terminals: [],
 };
 
-/** The rack, keyed once: 12U wall-mount, centre 48" AFF, holding the UTI1 on a shelf and the TPU60B on its RPK82. */
+/**
+ * The rack, keyed once: 12U wall-mount, center 48" AFF (top 58-1/2"). TPU manual 54-5900-01F p. 5 puts the
+ * amplifier at the top with nothing above it and 2" open below it, so from the top: the TPU60B on its RPK82
+ * (5U), 2" open, the UTI1 standing on a shelf, the power strip, the ground bar (av-rack.ts draws it so).
+ * The heights below are the centers of that layout.
+ */
 const RACK: PartSpec = { ...HEAD_RACK, keyed: true, keyText: "19\" Wall-Mount Equipment Rack, 12U", mount: { heightIn: 48, ref: "floor" } };
 const inRack = (p: Omit<PartSpec, "mount" | "slot" | "face" | "terminals" | "within" | "kind">, heightIn: number): PartSpec => ({
   kind: "mountKit", byOthers: true, mount: { heightIn, ref: "floor" }, slot: "backboard", face: "both", terminals: [], within: "RACK", ...p,
 });
-const SHELF = inRack({ id: "SHELF", art: "shelf", label: "Rack Shelf", keyText: "Rack Shelf, 2U", productId: "Rack shelf (by others)", size: { w: 19, h: 0.25, d: 12 } }, 54);
-const KIT: PartSpec = { ...inRack({ id: "RPK", art: "rackKit", label: "Rack Mount Kit", keyText: "Bogen, Rack Mount Kit for TPU60B, RPK82", productId: "Bogen RPK82", size: { w: 19, h: 8.75, d: 4 } }, 46), byOthers: false };
-const STRIP = inRack({ id: "PS", art: "powerStrip", label: "Rack Power Strip", keyText: "Rack Power Strip, 120 VAC, 1U", productId: "Rack power strip (by others)", size: { w: 19, h: 1.75, d: 6 } }, 40.5);
-const GBAR = inRack({ id: "GB", art: "groundBar", label: "Ground Bar", keyText: "Rack Ground Bar", productId: "Rack ground bar (by others)", size: { w: 0.75, h: 5, d: 0.25 } }, 48);
-const UTI1 = uti1With(["NC", "AUXCOM", "NO", "GS", "NTR", "C", "TN", "TP", "PO T", "PO R", "PO+", "PO-", "AC"]);
+const SHELF = inRack({ id: "SHELF", art: "shelf", label: "Rack Shelf", keyText: "Rack Shelf, 2U", productId: "Rack shelf (by others)", size: { w: 19, h: 0.25, d: 12 } }, 41.9);
+const KIT: PartSpec = { ...inRack({ id: "RPK", art: "rackKit", label: "Rack Mount Kit", keyText: "Bogen, Rack Mount Kit for TPU60B, RPK82", productId: "Bogen RPK82", size: { w: 19, h: 8.75, d: 4 } }, 53.6), byOthers: false };
+const STRIP = inRack({ id: "PS", art: "powerStrip", label: "Rack Power Strip", keyText: "Rack Power Strip, 120 VAC, 1U", productId: "Rack power strip (by others)", size: { w: 19, h: 1.75, d: 6 } }, 39.6);
+const GBAR = inRack({ id: "GB", art: "groundBar", label: "Ground Bar", keyText: "Rack Ground Bar", productId: "Rack ground bar (by others)", size: { w: 0.75, h: 5, d: 0.25 } }, 38.3);
+const UTI1: PartSpec = { ...uti1With(["NC", "AUXCOM", "NO", "GS", "NTR", "C", "TN", "TP", "PO T", "PO R", "PO+", "PO-", "AC"]), mount: { heightIn: 44.6, ref: "floor" } };
 const plain = (id: string, home: string) => ({ id, code: "", home, inRack: true, conductors: [] });
 
 export const HEAD_END_V10: TypicalSpec = {
@@ -83,7 +88,7 @@ export const HEAD_END_V10: TypicalSpec = {
       "4. Leave the TPU60B's factory shorting clip between COM and GND in place: the 70 V line is grounded.",
       "5. UTI1: set the tone trigger to Tone Follow Contact (feature code 21). Enable the AUX contact for the tone trigger event only (override, page and night ring disabled), Event-Driven, No Delay.",
       "6. Plug the line cords into the rack power strip. Do not use extension cords.",
-      "7. UTI1 interface: PBX loop start trunk port on the TRUNK/PAGE PORT jack. Slide switches: GS/LS to LS, TRUNK/STATION to TRUNK. Trunk disconnect is off by default (feature code 14, UTI1 manual addendum). This typical leaves it off, because it works only if the PBX gives disconnect supervision on that trunk port. If the port has it, enable it (feature code 15) so the UTI1 releases the trunk when a caller leaves the page line open. GND STRT is used only with a ground start trunk: leave it unconnected.",
+      "7. UTI1 interface: PBX loop start trunk port on the TRUNK/PAGE PORT jack. Slide switches: GS/LS to LS, TRUNK/STATION to TRUNK. Trunk disconnect is off by default (feature code 14, UTI1 manual addendum). This typical leaves it off, because it works only if the PBX gives disconnect supervision on that trunk port. If the port has it, enable it (feature code 15) so the UTI1 releases the trunk when a caller leaves the page line open. GND STRT is used only with a ground start trunk: leave it unconnected. The center two conductors of the TRUNK/PAGE PORT jack are Tip and Ring (24 VDC) and have a specific polarity: if the trunk port needs the opposite polarity, use a reversing modular cord or reverse Tip and Ring at a modular block (UTI1 manual p. 7).",
       "8. One building: the telephone system's trunk port and this rack are on the same premises. Paging a second building over the network needs a Bogen MVP130BG at each end between the UTI1 and that building's amplifier; that is a separate detail.",
     ],
   },

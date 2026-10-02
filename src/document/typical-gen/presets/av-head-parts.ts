@@ -29,7 +29,8 @@ export const UTI1: PartSpec = {
   nameLines: ["Universal Telephone Interface", "(Bogen UTI1)"],
   keyText: "Bogen, Universal Telephone Interface, UTI1",
   productId: "Bogen UTI1",
-  size: { w: 8.5, h: 1.75, d: 8 },
+  // UTI1 manual p. 18: 12-3/16" W x 5-1/4" H x 2-1/2" D. A wall-mount box (p. 6), so its face is 12-3/16 x 5-1/4.
+  size: { w: 12.19, h: 5.25, d: 2.5 },
   mount: { heightIn: 70, ref: "floor" },
   slot: "backboard",
   face: "both",

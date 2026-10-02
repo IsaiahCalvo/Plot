@@ -4,8 +4,8 @@ Date 2026-10-02. Settles the open ruling "V10's two racks" from av-fixes-3 throu
 
 ## For Isaiah (plain English)
 
-1. The phone system has a paging port. A cord from that port plugs into the **UTI1**.
-2. The **UTI1** is the go-between. It makes the phone port think it is talking to a phone, and passes the caller's voice out on two screws (PAGE ONLY). It also plays the alert tone and closes the relay that starts the siren.
+1. The phone system has a trunk port set aside for paging. A cord from that port plugs into the **UTI1**.
+2. The **UTI1** is the go-between. It supplies talk battery to the phone system's trunk port, the way a phone company line does, and passes the caller's voice out on two screws (PAGE ONLY). It also plays the alert tone and closes the relay that starts the siren.
 3. Two wires run from those screws to the **TPU60B**, the amplifier. It makes the voice loud enough to drive a 70 V speaker line.
 4. The 70 V line leaves the rack and runs to the ceiling speakers in the zone.
 5. All of this sits in one rack in one room. The **MVP130BG** is only needed to send a page to a second building over the network, so V10 no longer shows it.
@@ -20,7 +20,7 @@ Date 2026-10-02. Settles the open ruling "V10's two racks" from av-fixes-3 throu
 | Claim | Source |
 |---|---|
 | MVP130BG is a site-to-site link | MVP130BG guide (mvp130.pdf, Doc Bogen03), p. 3: "a Bogen PCM/ZPM Zone Paging unit at the Corporate site connected through MultiVOIPs to amplifiers and speakers at each of two branch sites". Fig. 1 is Corporate to Branch A and B. Every step (p. 4 IP plan, p. 6 FXS Pass Through, p. 10 Auto Call to the *remote* MultiVOIP, p. 12 cords at each site) assumes two units on two sites. No page shows one MVP130BG, or an MVP130BG and an amplifier in the same room as the source. |
-| The TPU's TEL input takes the phone side directly | TPU manual 54-9000-01F, p. 6: "The telephone input is a 600-ohm, dry-loop, balanced input available at the T and R terminals." Fig. 4 runs TEL T and R "TO PBX PAGEPORT OR TELEPHONE PAGING ACCESS DEVICE". |
+| The TPU's TEL input takes the phone side directly | TPU manual 54-5900-01F, p. 6: "The telephone input is a 600-ohm, dry-loop, balanced input available at the T and R terminals." Fig. 4 runs TEL T and R "TO PBX PAGEPORT OR TELEPHONE PAGING ACCESS DEVICE". |
 | The UTI1 is that access device, and its output feeds an amplifier | UTI1 manual p. 5: outputs "also compatible with 70V amp inputs". p. 11, "Paging Output Connections": "intended to connect to amplified speakers, but are also compatible with amplifier inputs as well. The Tip (T) and Ring (R) connections are transformer-isolated audio outputs." p. 18: output −10 dBm nominal; TPU TEL sensitivity is −20 dBm (TPU-B spec sheet), so the level is enough. |
 | Why the UTI1 is needed on a trunk port | UTI1 manual p. 7, "PBX Loop Start Trunk Port": "the unit supplies a 24V talk battery and loop current detection". The TPU's TEL input is "dry-loop" (supplies nothing), so it cannot answer a trunk port by itself. The UTI1 also carries V10's tone trigger and the siren's AUX contact (p. 11, p. 13). |
 | Bogen draws an interface straight onto TPU TEL | Bogen "UTI312 to TPU Amplifiers" (2012): each zone's T and R onto a TPU-60B's TEL screws, Blue on T, Black on R, COM and GND ringed (clip). Bogen "Core 8X8 w/ UTI1 and M Class Amp": UTI1 PAGE ONLY T and R as the feed to the amplifier chain, all in one room. |
@@ -35,7 +35,7 @@ Date 2026-10-02. Settles the open ruling "V10's two racks" from av-fixes-3 throu
 | Levels set with the UTI1 setup tone (dial 00 in programming mode) | UTI1 manual p. 14 ("Setup Tone") |
 | TPU60B 70 V and COM → zone speakers (U1), clip COM–GND left in, GND → ground bar | TPU manual p. 8 (shorting clip); Bogen "UTI312 to TPU Amplifiers" (COM, GND ringed) |
 | Alert contact → UTI1 TN and C; UTI1 AUX COM and N.O. → siren (V4) | UTI1 manual p. 11 (AUX contacts), p. 13 (tone trigger); unchanged from re-audit 6 |
-| Rack: shelf with the UTI1, TPU60B on the RPK82, power strip, ground bar, receptacle. Patch panel removed: nothing in the rack has a network port. | RPK82 listing; RCH p. 15 for the elevation form |
+| Rack: TPU60B on the RPK82 at the top, 2" open, the UTI1 (12-3/16 x 5-1/4 x 2-1/2 in) standing on a shelf, power strip, ground bar, receptacle. Patch panel removed: nothing in the rack has a network port. | TPU manual p. 5 (amplifier at the top, 2" below); UTI1 manual p. 18 (size); RPK82 listing; RCH p. 15 for the elevation form |
 
 ## Changed files
 
