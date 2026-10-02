@@ -2,27 +2,18 @@
 
 ## Audit rounds
 
-Four fresh auditors compared Plot's G and H sheets with Schneider's four sets at 400 dpi. Each round failed on fewer and smaller things:
-
-| Round | High | Medium |
-|---|---|---|
-| 1 | 7 | 14 |
-| 2 | 5 | 13 |
-| 3 | 2 | 11 |
-| 4 | 4 | 7 |
-
-All of round 4's highs are fixed or answered below. There is no fifth round, so no auditor has passed it.
+Four fresh auditors compared G and H with Schneider's four sets at 400 dpi. High and medium findings by round: 7 and 14, 5 and 13, 2 and 11, 4 and 7. I fixed or answered round 4's highs, but no round passed.
 
 ## What I fixed
 
-- **One equipment model.** The wall now hangs exactly what each panel sheet builds. Before, the test school's wall showed two AC42s where H showed one AC62.
+- **One equipment model.** The wall now hangs exactly what each panel sheet builds.
 - **G01 Enclosure Schedule**, with Schneider's columns.
 - **H01 is Schneider's three schedules**: boards, power supplies and distribution boards. It includes fire alarm tie-in, DIP switches, jumpers and addresses.
 - **AMAG layout**, copied from Columbia and 550 Madison. Galaxy uses Lenel, not AMAG.
 - **Paging and LENS head ends** are real boxes with their amps, not reserved rack space.
-- **Mercury, Altronix and LifeSafety numbers and terminal names** come from the makers' manuals, with page cites in `docs/reference/products/closet-gear-sources.md`. Eight old numbers were wrong.
+- **Makers' numbers and terminal names**, cited by page in `docs/reference/products/closet-gear-sources.md`. Eight old numbers were wrong.
 - **Wiring.** Mercury reader A and B now land the right way round, and ACM8 locks land on NC or NO with COM.
-- **Drawing fixes.** Boards no longer overlap. Wall text holds near 6.5 pt. Minus signs print, not "?". Hard-wired boxes get a junction box. A closet over 16 A asks for a second circuit.
+- **Drawings.** No overlaps, steady wall text, minus signs print, junction boxes, and a warning past 16 A.
 
 ## What is left
 
@@ -30,7 +21,7 @@ All of round 4's highs are fixed or answered below. There is no fifth round, so 
 - No terminal-block wiring picture.
 - No layout sheet for lock-power boxes.
 - No conduit drawn to the 120 VAC junction boxes.
-- AMAG publishes no board current draw or terminal names. Plot uses LifeSafety's AMAG wiring guide and marks those parts unconfirmed.
+- AMAG publishes no board draw or terminal names; those parts are marked unconfirmed.
 - Door-contact typicals disagree on NO and NC between brands.
 
 ## Questions for Isaiah
