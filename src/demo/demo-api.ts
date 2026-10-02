@@ -165,12 +165,12 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   if (method === "POST" && (url === "/api/typicals-library/save" || url === "/api/typicals-library/save-part")) {
     const b = await body(init);
     const part = url.endsWith("save-part") ? parseWiring({ context: {}, parts: [b.part] })?.parts[0] : undefined;
-    if (url.endsWith("save-part") && (!part || typeof b.name !== "string" || !b.name.trim())) return json(400, { error: "A part and a name are required" });
+    if (url.endsWith("save-part") && (!part || typeof b.name !== "string" || !b.name.trim())) return json(400, { error: "Plot needs a part and a name" });
     const library = part ? savePartToLibrary(readLibrary(), String(b.name), part) : saveTypicalToLibrary(readLibrary(), parseTypical(b.typical), parseCableTypes(b.cableTypes ?? []));
     try {
       localStorage.setItem(LIBRARY_KEY, JSON.stringify(library));
     } catch {
-      return json(400, { error: "This browser keeps no storage, so the library was not saved" });
+      return json(400, { error: "This browser keeps no storage, so Plot can't save the library" });
     }
     return json(200, { library });
   }
@@ -194,7 +194,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     const revs = readRevs();
     if ((!named || b.create === true) && store[path]) return json(409, { error: `A PLT named ${fileName} already exists in this job folder`, code: "exists" });
     if (named && b.create !== true && typeof b.baseRevision === "string") {
-      if (!store[path]) return json(409, { error: `${fileName} is no longer in the job folder. It was moved, renamed or deleted outside Plot.`, code: "missing" });
+      if (!store[path]) return json(409, { error: `${fileName} is no longer in the job folder. Someone moved, renamed or deleted it outside Plot.`, code: "missing" });
       if ((revs[path] ?? "seed") !== b.baseRevision) return json(409, { error: `${fileName} changed in another window since this one last saved.`, code: "stale" });
     }
     if (store[path]) keepBackup(path, store[path]!);
@@ -248,8 +248,8 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     void showIssuedPdf(bytes, `${document.project.name}.pdf`);
     return json(200, { path: `${document.project.name}.pdf (shown on screen)`, pageCount: inspection.pageCount, mediaBoxes: inspection.mediaBoxes });
   }
-  if (url.startsWith("/api/plots/patching-xlsx")) return json(404, { error: "Excel files are not written in the demo" });
-  return json(404, { error: "Not found" });
+  if (url.startsWith("/api/plots/patching-xlsx")) return json(404, { error: "The demo writes no Excel files" });
+  return json(404, { error: "Plot can't find that" });
 }
 
 export function installDemoApi(): void {
@@ -262,7 +262,7 @@ export function installDemoApi(): void {
       try {
         return await handle(path, init);
       } catch (error) {
-        return json(400, { error: error instanceof Error ? error.message : "Request failed" });
+        return json(400, { error: error instanceof Error ? error.message : "Plot's server hit a problem" });
       }
     }
     return real(input, init);
