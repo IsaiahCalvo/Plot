@@ -73,7 +73,7 @@ function libraryHtml(document: PlotDocument, edit: boolean): string {
 function maxRunCell(type: CableType, ro: string): string {
   const own = type.maxRunFt === undefined ? "" : String(type.maxRunFt);
   const follows = cableMaxRunFt({ ...type, maxRunFt: undefined });
-  const hint = follows === null ? "No limit" : String(follows);
+  const hint = follows === null ? "None" : String(follows);
   const label = `${type.code} longest run in feet. Blank follows the cable, 0 means no limit.`;
   return `<label class="pp-input has-unit ty-max-run" title="Longest run. Plot warns past it."><input type="text" inputmode="numeric" ${ro} data-ty-cable="${esc(type.id)}" data-ty-key="cable-${esc(type.id)}-maxRunFt" data-ty-cable-field="maxRunFt" value="${esc(own)}" data-was="${esc(own)}" placeholder="${esc(hint)}" aria-label="${esc(label)}" spellcheck="false" autocomplete="off" /><span class="pp-unit">ft</span></label>`;
 }

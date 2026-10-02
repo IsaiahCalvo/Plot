@@ -9,10 +9,11 @@ import { resetPathwaysJob } from "./lib/pathways-kit.mjs";
 import { checkPaint, checkPolar } from "./lib/tools-checks.mjs";
 import { checkToolSets, checkToolSetsPhone } from "./lib/tools-checks-sets.mjs";
 import { checkMaxRun } from "./lib/tools-checks-run.mjs";
+import { checkCurves } from "./lib/tools-checks-curves.mjs";
 
 const [baseUrl, outDir, only = "all"] = process.argv.slice(2);
 if (!baseUrl || !outDir) {
-  throw new Error("Usage: node scripts/tools-walk.mjs <base url> <out dir> [paint|sets|run|polar|all]");
+  throw new Error("Usage: node scripts/tools-walk.mjs <base url> <out dir> [paint|sets|run|polar|curves|all]");
 }
 
 const browser = await chromium.launch({ executablePath: process.env.PLOT_CHROMIUM ?? "/opt/pw-browsers/chromium" });
@@ -45,6 +46,7 @@ if (want("sets")) await pass("sets-1440", desk, checkToolSets);
 if (want("sets")) await pass("sets-390", { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, checkToolSetsPhone);
 if (want("run")) await pass("run-1440", desk, checkMaxRun);
 if (want("polar")) await pass("polar-1440", desk, checkPolar);
+if (want("curves")) await pass("curves-1440", desk, checkCurves);
 
 await browser.close();
 const failed = all.filter((line) => !line.ok);

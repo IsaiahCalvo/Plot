@@ -72,10 +72,32 @@ function pickedHtml(document: PlotDocument, sheet: Sheet, pathway: Pathway, px: 
   const ring = handleSize(RING_PX, zoom);
   const grips = free
     ? pathway.points
-        .map((p, i) => `<circle class="handle handle-endpoint pathway-grip" data-pathway-grip="${esc(pathway.id)}" data-index="${i}" cx="${f(p.xIn * px)}" cy="${f(p.yIn * px)}" r="${f(r)}" stroke-width="${f(ring)}"><title>Drag to move this point. Shift snaps to 15°.</title></circle>`)
+        .map((p, i) => (gripAt(pathway.points, i) ? p : null))
+        .map((p, i) =>
+          !p
+            ? ""
+            : `<circle class="handle handle-endpoint pathway-grip" data-pathway-grip="${esc(pathway.id)}" data-index="${i}" cx="${f(p.xIn * px)}" cy="${f(p.yIn * px)}" r="${f(r)}" stroke-width="${f(ring)}"><title>Drag to move this point. Shift snaps to 15°.</title></circle>`)
         .join("")
     : "";
   return { under: under + rings, grips };
+}
+
+/** Degrees a curved route may turn at a point and still read as one smooth curve. */
+const SMOOTH_TURN_DEG = 20;
+
+/**
+ * Whether a point gets a grip. A clicked route has few points and every one
+ * gets one. A freehand or arc route is laid down as many close points; a grip
+ * on each would bury the curve, so there only its ends and its real corners do.
+ */
+function gripAt(points: readonly Point[], i: number): boolean {
+  if (points.length <= 12 || i === 0 || i === points.length - 1) return true;
+  const a = points[i - 1]!;
+  const b = points[i]!;
+  const c = points[i + 1]!;
+  const turn = Math.abs(Math.atan2(c.yIn - b.yIn, c.xIn - b.xIn) - Math.atan2(b.yIn - a.yIn, b.xIn - a.xIn));
+  const deg = (Math.min(turn, Math.PI * 2 - turn) * 180) / Math.PI;
+  return deg > SMOOTH_TURN_DEG;
 }
 
 /**

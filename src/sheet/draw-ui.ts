@@ -47,7 +47,8 @@ import { symbolCasingSvg, symbolShapeParts } from "./symbol-svg.ts";
 import { wallDraftSvg, wallScene, wallSceneAboveSvg, wallSceneBelowSvg, wallSceneCasingSvg, wallShapeParts } from "./wall-svg.ts";
 import { wordsAndGlyphs } from "../document/wall-scene.ts";
 import { draftThicknessIn, syncOpeningFocus, wallDraft } from "./wall-focus.ts";
-import { draftPathway } from "./pathway-command.ts";
+import { draftPathway, pathwayDraft } from "./pathway-command.ts";
+import { arcRoute, freehandRoute } from "../document/pathway-curves.ts";
 import { pathwayDraftSvg } from "./pathway-layer.ts";
 import { layerColor, LAYER_PATHWAYS } from "../document/layers.ts";
 import { matchLineShapeParts } from "./match-line-svg.ts";
@@ -143,6 +144,8 @@ type DrawSession = {
   stroke: StrokeStyle;
   /** The in-flight drag-out gesture, spec 4.4, or null on the click-click path. */
   drag: { pointerId: number; start: Point; current: Point } | null;
+  /** A Pathway arc's middle click, waiting for the arc's end. */
+  arcThrough?: Point | null;
 };
 
 let session: DrawSession | null = null;
@@ -161,6 +164,11 @@ export function isDrawTool(tool: string): tool is DrawTool {
 
 export function isStreamTool(tool: string): tool is "pen" | "freehand" {
   return (STREAM_TOOLS as readonly string[]).includes(tool);
+}
+
+/** Pen and Freehand stream as he drags; so does a Pathway drawn Freehand. */
+export function streamsNow(tool: string): tool is "pen" | "freehand" | "pathway" {
+  return isStreamTool(tool) || (tool === "pathway" && pathwayDraft.shape === "freehand");
 }
 
 export function isClickDrawTool(tool: string): boolean {
@@ -344,6 +352,8 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
     return pending ? "Set the end, on the far wall" : "Set the first point, on a wall";
   }
   if (tool === "pathway") {
+    if (pathwayDraft.shape === "freehand") return "Drag the route by hand from the Device to the closet";
+    if (pathwayDraft.shape === "arc" && pending) return currentDrawSession()?.arcThrough ? "Set the end of the arc" : "Set a point the arc passes through, double-click to finish";
     return pending ? "Set the next point or click a Device, double-click to finish" : "Set the first point or click a Device";
   }
   if (tool === "matchline") {
@@ -864,6 +874,9 @@ function previewPoints(session: DrawSession): Point[] {
     return session.points;
   }
   const last = session.points[session.points.length - 1];
+  if (session.tool === "pathway" && session.arcThrough && last) {
+    return [...session.points, ...arcRoute(last, session.arcThrough, session.cursor).slice(1)];
+  }
   const next =
     last &&
     !session.snap &&
@@ -1187,6 +1200,19 @@ export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-poly
     const commit = finishDraw();
     return commit ?? "pending";
   }
+  if (session.tool === "pathway" && pathwayDraft.shape === "arc" && last) {
+    // AutoCAD's PLINE Arc: a point it passes through, then its end.
+    if (!session.arcThrough) {
+      session.arcThrough = point;
+      session.cursor = point;
+      return "pending";
+    }
+    const arc = arcRoute(last, session.arcThrough, point);
+    session.arcThrough = null;
+    session.points = [...session.points, ...arc.slice(1)];
+    session.cursor = point;
+    return "pending";
+  }
   session.points = [...session.points, point];
   session.cursor = point;
   if (session.points.length >= neededPoints(session) && session.tool !== "polyline" && session.tool !== "polygon") {
@@ -1230,7 +1256,8 @@ export function finishDraw(): DrawCommit | null {
     return commit;
   }
   if (tool === "pathway" && pts.length >= 2) {
-    const commit = { type: "drawPathway" as const, points: pts };
+    // A hand-drawn route is fit and smoothed (Takeoff's fitCurve) before it is kept.
+    const commit = { type: "drawPathway" as const, points: pathwayDraft.shape === "freehand" ? freehandRoute(pts) : pts };
     resetDrawSession();
     return commit;
   }
@@ -1425,7 +1452,7 @@ export function lineEndpoints(shape: Shape): { a: Point; b: Point } | null {
 }
 
 export function appendStreamPoint(point: Point): void {
-  if (!session || (session.tool !== "pen" && session.tool !== "freehand")) {
+  if (!session || (session.tool !== "pen" && session.tool !== "freehand" && !(session.tool === "pathway" && pathwayDraft.shape === "freehand"))) {
     return;
   }
   const last = session.points[session.points.length - 1];

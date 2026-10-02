@@ -22,7 +22,36 @@ async function drawHomeRun(page) {
   return vp;
 }
 
+/** The Cable Types table: A1's limit field hints 295, takes 500, refuses words. */
+export async function checkCableTable(ctx, page, file) {
+  await page.click('[data-left-panel="typicals"]');
+  await page.waitForTimeout(300);
+  await page.click('[data-ty-fold="cables"] > summary');
+  await page.waitForTimeout(300);
+  const field = page.locator('[data-ty-key="cable-cable-a1-maxRunFt"]');
+  const hint = await field.getAttribute("placeholder");
+  const e2 = await page.getAttribute('[data-ty-key="cable-cable-e2-maxRunFt"]', "placeholder");
+  ctx.report("cable-table-hints-limit", hint === "295" && e2 === "None", { hint, e2 });
+  await field.fill("far");
+  await field.press("Enter");
+  await page.waitForTimeout(300);
+  const refused = (await page.textContent(".ty-cables").catch(() => "")) ?? "";
+  ctx.report("cable-table-refuses-words", /Type the longest run in feet/.test(refused), {});
+  await field.fill("500");
+  await field.press("Enter");
+  const job = await waitForJob(file, (j) => j.cableTypes?.find((t) => t.code === "A1")?.maxRunFt === 500);
+  ctx.report("cable-table-saves-limit", job.cableTypes.find((t) => t.code === "A1")?.maxRunFt === 500, {});
+  await ctx.shot(page, "cable-table");
+  await field.fill("");
+  await field.press("Enter");
+  const back = await waitForJob(file, (j) => j.cableTypes?.find((t) => t.code === "A1")?.maxRunFt === undefined);
+  ctx.report("cable-table-blank-follows-cable", back.cableTypes.find((t) => t.code === "A1")?.maxRunFt === undefined, {});
+  await page.click('[data-left-panel="typicals"]');
+  await page.waitForTimeout(200);
+}
+
 export async function checkMaxRun(ctx, page, file) {
+  await checkCableTable(ctx, page, file);
   const vp = await drawHomeRun(page);
   const job = await waitForJob(file, (j) => pathwaysOf(j).length === 1);
   ctx.report("long-run-saved", pathwaysOf(job).length === 1, {});
