@@ -52,9 +52,14 @@ async function pass(label, view, run) {
 
 await pass("desk", { width: 1440, height: 900 }, async (ctx, page) => {
   const tabs = await page.evaluate(() => [...document.querySelectorAll("[data-sheet-tab]")].map((n) => n.getAttribute("data-sheet-tab")));
-  ctx.report("G1 exists", tabs.includes("G1"), { tabs });
+  ctx.report("G1 and G2 exist", tabs.includes("G1") && tabs.includes("G2"), { tabs });
+  // G01 is the Enclosure Schedule (Schneider SEC-G01); the wall layouts start on G02.
   await tab(page, "G1");
-  await ctx.shot(page, "g01");
+  await ctx.shot(page, "g01-enclosures");
+  const g1 = await sheetWords(page);
+  ctx.report("enclosure schedule lists the ACP's two AC42s", /Enclosure Schedule/.test(g1) && g1.includes("ACP-1-01-A") && g1.includes("ACP-1-01-B") && g1.includes("H02"), { g1: g1.slice(0, 300) });
+  await tab(page, "G2");
+  await ctx.shot(page, "g02");
   const cols = await columns(page);
   ctx.report("four columns, two closets", cols.length === 4 && cols[0] === "Wall Layout IDF 1-05" && cols[3] === "Rack Elevation IDF 2-05", { cols });
   ctx.report("incoming runs drawn", (await sheetWords(page)).includes("Incoming Cables: (30) A1, (2) A4, (6) L"));
@@ -86,7 +91,7 @@ await pass("desk", { width: 1440, height: 900 }, async (ctx, page) => {
   await ctx.shot(page, "camera-deleted");
   const dialog = await page.locator("[aria-modal='true']").count();
   if (dialog) { await page.getByRole("button", { name: "Renumber" }).click(); await settle(page, 500); }
-  await tab(page, "G1");
+  await tab(page, "G2");
   const words = await sheetWords(page);
   ctx.report("deleting a camera updates the wall field", words.includes("Incoming Cables: (29) A1, (2) A4, (6) L"), { incoming: words.split(" | ").filter((w) => w.startsWith("Incoming")), dialog });
   // Refresh: the setting was saved with the job.
@@ -94,16 +99,16 @@ await pass("desk", { width: 1440, height: 900 }, async (ctx, page) => {
   await page.reload({ waitUntil: "networkidle" });
   await settle(page, 800);
   if (await page.locator("[data-open-path]").count()) { await page.click("[data-open-path]"); await page.waitForSelector("[data-desk='sheet']"); }
-  await tab(page, "G1");
+  await tab(page, "G2");
   ctx.report("after refresh the closet is still existing", (await columns(page)).includes("Wall Layout IDF 2-05, Existing Conditions"), { cols: await columns(page) });
   await ctx.shot(page, "after-refresh");
 });
 
 await pass("phone", { width: 1280, height: 844, hasTouch: true, deviceScaleFactor: 2 }, async (ctx, page) => {
-  await tab(page, "G1");
+  await tab(page, "G2");
   await page.setViewportSize({ width: 390, height: 844 });
   await settle(page, 900);
-  await ctx.shot(page, "g01");
+  await ctx.shot(page, "g02");
   ctx.report("phone shows G01", (await columns(page)).length === 4, { cols: await columns(page) });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   ctx.report("no sideways scroll", !overflow);

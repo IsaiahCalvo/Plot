@@ -7,11 +7,12 @@
  * the report lists them for Isaiah to confirm.
  */
 
-export type PanelFamily = "verkada" | "mercury" | "ipro" | "lens";
+export type PanelFamily = "verkada" | "mercury" | "amag" | "ipro" | "lens";
 
 export const FAMILY_WORDS: Record<PanelFamily, string> = {
   verkada: "Verkada",
   mercury: "Mercury with Altronix power",
+  amag: "AMAG Symmetry M2150",
   ipro: "i-PRO MonitorCast",
   lens: "LENS",
 };
@@ -23,6 +24,12 @@ export interface Product {
   /** Real size, inches. */
   readonly h: number;
   readonly w: number;
+  /** Depth, inches, for the wall field and the enclosure schedule. */
+  readonly d?: number;
+  /** Most amps it takes at 120 VAC, from the maker's input rating. Absent: not on building power, or not published. */
+  readonly inputAmps?: number;
+  /** Words for the power column when there is no number ("PoE"). */
+  readonly inputWords?: string;
   /** True when a size or rating is not from a published sheet in the repo. */
   readonly check?: boolean;
 }
@@ -49,9 +56,30 @@ export interface Board extends Product {
   readonly builtInWatts?: number;
   /** Board sits in its own sealed box; nothing else goes inside. */
   readonly sealed?: boolean;
+  /** Address DIP switches, binary from switch 1 (MR52: S1 to S5). Absent: no address switches. */
+  readonly addressSwitches?: number;
+  /** Takes a fire alarm input itself (Verkada AC42 and AC62 FAI). */
+  readonly fai?: boolean;
+  /** Plugs onto another board rather than taking a slot (AMAG AC8/4). */
+  readonly module?: boolean;
+}
+
+/** A board that splits a supply into outputs: Altronix ACM8 or PD8UL, LifeSafety M8 or D8P. */
+export interface Distribution {
+  readonly model: string;
+  readonly description: string;
+  /** A fire alarm signal can drop its outputs. */
+  readonly fai: boolean;
 }
 
 export interface Supply extends Product {
+  /** The supply board's own part, when the model is a kit (AL600ULACM is an AL600ULXB plus an ACM8). */
+  readonly board?: string;
+  readonly distribution?: Distribution;
+  /** The supply itself takes the fire alarm input (LifeSafety FPO's FAI). */
+  readonly fai?: boolean;
+  /** The supply's own switch or jumper for 12 VDC, as printed. */
+  readonly voltageSetting?: string;
   /** Output, amps at 12 VDC. */
   readonly amps: number;
   /** Fused or managed outputs a lock or a board can land on. */
@@ -63,6 +91,8 @@ export interface Supply extends Product {
 }
 
 export interface Enclosure extends Product {
+  /** The part number ordered, when it is not the model (LifeSafety Power's built-up numbers). */
+  readonly partNumber?: string;
   /** Board slots on the main backplate; more boards go on the door backplate. */
   readonly slots: number;
   /** Door backplate slots (LifeSafety Power E8M2). 0: no door backplate. */
@@ -76,54 +106,74 @@ const VERKADA_PORT = ["A", "B", "+", "-", "D0", "D1", "LED", "BZR", "NC", "COM",
 const VERKADA_SHARED = ["12V+ (AUX)", "12V- (AUX)", "12V+ (AUX; AC12: 12V Out +)", "12V- (AUX; AC12: 12V Out -)", "AUX IN1", "AUX IN2", "FAI"];
 
 export const VERKADA_AC12: Board = {
-  maker: "Verkada", description: "1-Door Access Controller", model: "AC12", h: 6.9, w: 6.9,
+  maker: "Verkada", description: "1-Door Access Controller", model: "AC12", h: 6.9, w: 6.9, d: 2.2, inputWords: "PoE",
   doors: 1, portWord: "Door", port: VERKADA_PORT, shared: VERKADA_SHARED, readerMa: 250, auxMa: 100, sealed: true,
 };
 export const VERKADA_AC42: Board = {
-  maker: "Verkada", description: "4-Door Access Controller", model: "AC42", h: 16.4, w: 12.6,
-  doors: 4, portWord: "Door", port: VERKADA_PORT, shared: VERKADA_SHARED, readerMa: 250, auxMa: 250, wetLockMa: 700, builtInWatts: 60, sealed: true,
+  maker: "Verkada", description: "4-Door Access Controller", model: "AC42", h: 16.4, w: 12.6, d: 4.6, inputAmps: 1.5,
+  doors: 4, portWord: "Door", port: VERKADA_PORT, shared: VERKADA_SHARED, readerMa: 250, auxMa: 250, wetLockMa: 700, builtInWatts: 60, sealed: true, fai: true,
 };
 export const VERKADA_AC62: Board = {
-  maker: "Verkada", description: "16-Door Access Controller", model: "AC62", h: 31, w: 20,
-  doors: 16, portWord: "Door", port: VERKADA_PORT, shared: VERKADA_SHARED, readerMa: 250, auxMa: 1000, wetLockMa: 1000, builtInWatts: 350, sealed: true,
+  maker: "Verkada", description: "16-Door Access Controller", model: "AC62", h: 30, w: 20, d: 7, inputAmps: 2.92,
+  doors: 16, portWord: "Door", port: VERKADA_PORT, shared: VERKADA_SHARED, readerMa: 250, auxMa: 1000, wetLockMa: 1000, builtInWatts: 350, sealed: true, fai: true,
 };
 
-/** Mercury reader port and the inputs and relay each door takes (MR52 Series 3 manual; check). */
-const MERCURY_PORT = ["VO", "GND", "D0/TR+", "D1/TR-", "LED", "BZR", "IN DC", "IN DC RTN", "IN REX", "IN REX RTN", "K NO", "K C", "K NC"];
+/**
+ * Mercury reader port pins in printed order (LP1502 manual PLT-05244 p7, MR52-S3 manual PLT-05248 p4, p8),
+ * then the inputs and relay terminals a door uses. Mercury prints no door roles on inputs: each is two
+ * terminals of one name (TB4: IN2, IN2, IN1, IN1); Plot gives door n IN(2n-1) for the door contact and
+ * IN(2n) for the REX, as Schneider's IN# legend does. Relays print NO, C, NC.
+ */
+const MERCURY_PORT = ["GND", "D0/DAT/TR-", "D1/CLK/TR+", "BZR", "LED", "VO", "IN1", "IN2", "IN3", "IN4", "NO", "C", "NC"];
 
+/** PLT-05244 Rev A.7 p20-21: 8 x 6 x 1 in board, 500 mA at 12-24 VDC not counting readers, 300 mA a reader port. No FAI. */
 export const MERCURY_LP1502: Board = {
-  maker: "Mercury", description: "Intelligent Controller, 2 Readers", model: "LP1502", h: 8, w: 6,
-  doors: 2, portWord: "Reader", port: MERCURY_PORT, shared: [], readerMa: 150, selfMa: 300, check: true,
+  maker: "Mercury", description: "Intelligent Controller, 2 Readers", model: "LP1502", h: 8, w: 6, d: 1,
+  doors: 2, portWord: "Reader", port: MERCURY_PORT, shared: [], readerMa: 300, selfMa: 500,
 };
+/** PLT-05248 Rev A.6 p15: 6 x 8 x 1 in board, 550 mA at 12 VDC not counting readers, 300 mA a reader port. Address S1-S5 (p11). */
 export const MERCURY_MR52: Board = {
-  maker: "Mercury", description: "Dual Reader Interface Module", model: "MR52", h: 8, w: 6,
-  doors: 2, portWord: "Reader", port: MERCURY_PORT, shared: [], readerMa: 150, selfMa: 250, check: true,
+  maker: "Mercury", description: "Dual Reader Interface Module", model: "MR52", h: 8, w: 6, d: 1,
+  doors: 2, portWord: "Reader", port: MERCURY_PORT, shared: [], readerMa: 300, selfMa: 550, addressSwitches: 5,
 };
 /** i-PRO sells the same Mercury boards under MonitorCast part numbers. */
 export const IPRO_LP1502: Board = { ...MERCURY_LP1502, maker: "i-PRO", model: "MC-LP1502" };
 export const IPRO_MR52: Board = { ...MERCURY_MR52, maker: "i-PRO", model: "MC-MR52" };
 
+/** ACM Series install guide Rev. 050819 p. 2-7 and datasheet p. 1-2 (docs/reference/products/altronix.md). */
 export const ALTRONIX_LOCK: Supply = {
-  maker: "Altronix", description: "Lock Power Supply, 8 Fused Relay Outputs", model: "AL600ULACM", h: 15.5, w: 12,
-  amps: 6, outputs: 8, outputAmps: 2.5, outputWord: "Output", check: true,
+  maker: "Altronix", description: "Lock Power Supply, 8 Fused Relay Outputs, Fire Alarm Disconnect", model: "AL600ULACM", h: 15.5, w: 12.23, d: 4.5,
+  amps: 6, outputs: 8, outputAmps: 3.5, outputWord: "Output", inputAmps: 3.5,
+  board: "AL600ULXB", voltageSetting: "SW1 ON (12 VDC)",
+  distribution: { model: "ACM8", description: "Access Power Controller, 8 Outputs", fai: true },
 };
+/** AL400ULX datasheet Rev. 08062026 p. 1-2, guide Rev. 013019 p. 2-7: 13 x 12.5 x 3.25 in, 3.5 A in, 4 A at 12 VDC, no fire alarm input. */
 export const ALTRONIX_BOARD: Supply = {
-  maker: "Altronix", description: "Board Power Supply, 8 PTC Outputs", model: "AL400ULPD8", h: 13.5, w: 13, amps: 4, outputs: 8, outputAmps: 2, outputWord: "Output", check: true,
+  maker: "Altronix", description: "Board Power Supply, 8 Fused Outputs", model: "AL400ULPD8", h: 13, w: 12.5, d: 3.25,
+  amps: 4, outputs: 8, outputAmps: 3.5, outputWord: "Output", inputAmps: 3.5,
+  board: "AL400ULXB2", voltageSetting: "SW1 ON (12 VDC)",
+  distribution: { model: "PD8UL", description: "Power Distribution Board, 8 Fused Outputs", fai: false },
 };
+/** FlexPower Gen 2 manual P03-040 p. 22-23: 3.2 A in, 20 A at 12 VDC; FAI on the supply (TB2). M8 manual p. 2: 3 A an output. */
 export const LSP_FPO250: Supply = {
-  maker: "LifeSafety Power", description: "Lock Power Supply, 250 W, with M8 Managed Outputs", model: "FPO250-M8", h: 10, w: 7,
-  amps: 20, outputs: 16, outputAmps: 3, outputWord: "Output",
+  maker: "LifeSafety Power", description: "Lock Power Supply, 250 W, with M8 Managed Outputs", model: "FPO250-M8", h: 8.25, w: 5.5,
+  amps: 20, outputs: 16, outputAmps: 3, outputWord: "Output", inputAmps: 3.2,
+  board: "FPO250", fai: true, distribution: { model: "M8 (2)", description: "Managed Lock Module, 8 Outputs", fai: true },
 };
+/** FlexPower Gen 2 manual p. 22-23: 2.5 A in, 12 A at 12 VDC. D8 manual p. 2: D8P 2.5 A an output. */
 export const LSP_FPO150: Supply = {
-  maker: "LifeSafety Power", description: "Board Power Supply, 150 W, with D8P Outputs", model: "FPO150-D8P", h: 10, w: 7,
-  amps: 12, outputs: 8, outputAmps: 2.5, outputWord: "Output", check: true,
+  maker: "LifeSafety Power", description: "Board Power Supply, 150 W, with D8P Outputs", model: "FPO150-D8P", h: 8.25, w: 5.5,
+  amps: 12, outputs: 8, outputAmps: 2.5, outputWord: "Output", inputAmps: 2.5,
+  board: "FPO150", fai: true, distribution: { model: "D8P", description: "Distribution Module, 8 Outputs", fai: false },
 };
 
+/** Trove2M2 datasheet Rev. 05252023 p. 1-2: 27.25 x 21.5 x 6.5 in; TM2 backplane 3 Mercury positions, TMV2 door backplane 6 (ordered apart). */
 export const ALTRONIX_TROVE: Enclosure = {
-  maker: "Altronix", description: "Enclosure with Mercury Backplate", model: "Trove2M2", h: 36.25, w: 27.25, slots: 6, doorSlots: 0, check: true,
+  maker: "Altronix", description: "Enclosure with Mercury Backplate", model: "Trove2M2", h: 27.25, w: 21.5, d: 6.5, slots: 3, doorSlots: 6, inputWords: "From DPS1",
 };
+/** E8M2 sheet P01-819_2 p. 1-3: 36 x 30 x 6.5 in, 8 Mercury slots. */
 export const LSP_E8M: Enclosure = {
-  maker: "LifeSafety Power", description: "Unified Enclosure with Mercury Backplate", model: "E8M2", h: 36, w: 30, slots: 6, doorSlots: 6,
+  maker: "LifeSafety Power", description: "Unified Enclosure with Mercury Backplate", model: "E8M2", h: 36, w: 30, d: 6.5, slots: 8, doorSlots: 0,
 };
 export const LENS_CABINET: Enclosure = {
   maker: "EDC", description: "LENS Cabinet (to be confirmed)", model: "LENS", h: 30, w: 24, slots: 4, doorSlots: 0, check: true,
@@ -146,3 +196,43 @@ export const LENS_PARTS: readonly Product[] = [
   { maker: "", description: "Paging Audio Interface", model: "", h: 4, w: 6, check: true },
   { maker: "", description: "UHF Radio Transmitter (LENS III)", model: "", h: 4, w: 6, check: true },
 ];
+
+/**
+ * AMAG Symmetry M2150, as Schneider builds it at Columbia Site O and 550 Madison (SEC-H01 to H03; wallfield
+ * "ACP Enclosure Contents"). Sizes and enclosure ratings: AMAG "Symmetry MultiNODE M2150 Intelligent
+ * Controller vUS" datasheet, Feb 2026, p. 2-6. AMAG publishes no board current draw and no terminal names;
+ * the port words are LifeSafety Power's AMAG ProWire Product Companion (P03-063 Rev A06, p. 14-16), the
+ * only public drawing of the board, so they carry `check`.
+ */
+const AMAG_PORT = ["12V", "TX-", "TX+", "RX-", "RX+", "0V", "EX-", "EX+", "DR-", "DR+", "NO", "C", "NC"];
+const amagBoard = (model: string, description: string, doors: number, h: number, w: number): Board => ({
+  maker: "AMAG", description, model, h, w, doors, portWord: "Door", port: AMAG_PORT, shared: [], readerMa: 0, check: true,
+});
+export const AMAG_4DBC = amagBoard("M2150-4DBC", "Database Controller, 4 Doors", 4, 10.24, 11.03);
+export const AMAG_8DBC = amagBoard("M2150-8DBC", "Database Controller, 8 Doors", 8, 10.24, 11.03);
+export const AMAG_4DC = amagBoard("M2150-4DC", "Door Controller, 4 Doors", 4, 12.6, 6.89);
+export const AMAG_8DC = amagBoard("M2150-8DC", "Door Controller, 8 Doors", 8, 10.24, 11.03);
+/** Plugs onto the database controller; AMAG ProWire p. 16: supply fault reporting to the 8DBC needs one. */
+export const AMAG_AC84: Board = { ...amagBoard("M2150-AC8/4", "8-Input 4-Output Module", 0, 3.23, 4.53), port: [], portWord: "Input", module: true };
+
+/** AMAG datasheet p. 6: the enclosure with its PSU, 12 VDC from 20 VAC or 24 VDC. */
+export interface AmagCabinet extends Enclosure {
+  readonly psu: Supply;
+  readonly transformer: Product;
+}
+const amagPsu = (model: string, amps: number): Supply => ({
+  maker: "AMAG", description: "Power Supply", model, h: 6, w: 8, amps, outputs: 4, outputAmps: amps, outputWord: "Output", check: true,
+});
+const amagTransformer = (model: string): Product => ({ maker: "AMAG", description: "Transformer", model, h: 4, w: 4, check: true });
+export const AMAG_CAB3A: AmagCabinet = {
+  maker: "AMAG", description: "Access Control Enclosure", model: "MN-CAB3A", h: 21.7, w: 16.5, d: 3.7, slots: 1, doorSlots: 0,
+  psu: amagPsu("MN-PSU-KIT", 3.5), transformer: amagTransformer("MN-TRANS-75-UL"), inputWords: "Not published",
+};
+export const AMAG_CAB4A: AmagCabinet = {
+  maker: "AMAG", description: "Access Control Enclosure", model: "MN-CAB4A", h: 22, w: 19.7, d: 4.1, slots: 2, doorSlots: 0,
+  psu: amagPsu("MN-PSU-KIT", 3.5), transformer: amagTransformer("MN-TRANS-75-UL"), inputWords: "Not published",
+};
+export const AMAG_CAB5: AmagCabinet = {
+  maker: "AMAG", description: "Access Control Enclosure", model: "MN-CAB5", h: 26.2, w: 20.8, d: 4.1, slots: 2, doorSlots: 0,
+  psu: amagPsu("MN-PSU-6", 6), transformer: amagTransformer("MN-TRANS-150-UL"), inputWords: "Not published",
+};

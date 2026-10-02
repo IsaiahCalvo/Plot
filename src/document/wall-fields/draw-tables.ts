@@ -62,8 +62,13 @@ export function currentRows(gear: ClosetGear): { rows: [string, string][]; total
     else if (g.power) rows.push([name, g.power]);
   };
   for (const g of gear.wall) if (g.kind !== "rack") add(g, `${g.tag}, ${g.partNumber || g.label}`);
+  // The UPS takes what the rack behind it draws, not its own 16 A nameplate.
   const ups = gear.rack?.items.find((g) => g.kind === "ups");
-  if (ups) add(ups, `${ups.tag}, ${ups.partNumber} (feeds the rack)`);
+  if (ups) {
+    const load = gear.rack!.items.filter((g) => g.kind !== "ups").reduce((s, g) => s + (g.amps ?? 0), 0);
+    rows.push([`${ups.tag}, ${ups.partNumber} (feeds the rack)`, amps(load)]);
+    total += load;
+  }
   return { rows, total };
 }
 

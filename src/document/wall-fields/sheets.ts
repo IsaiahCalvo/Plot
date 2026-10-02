@@ -2,6 +2,12 @@ import { detailIds, makeDetailSheet, sameSheet, takenNumbers } from "../detail-s
 import { titleSourceSheet, type Sheet } from "../sheet.ts";
 import { wallFieldPlan, wallFieldSet, type WallColumn } from "./columns.ts";
 import type { WallFieldHost } from "./closets.ts";
+import { wallFieldItems } from "./layout.ts";
+import type { DetailItem } from "../detail-layout.ts";
+import { contentHash } from "../typical-drawing.ts";
+import { enclosureRows, enclosureScheduleDrawing, type EnclosureRow, type TypeOf } from "../gear-model/enclosure-schedule.ts";
+import { panelJob, panelTypeOf, type PanelHost } from "../panel-layout/index.ts";
+import { panelTypeSheet, type PanelSheetHost } from "../panel-sheets.ts";
 
 /**
  * Section G lays itself out from the job, the way the detail Sections do
@@ -22,12 +28,38 @@ export function isWallFieldSheet(sheet: Pick<Sheet, "kind" | "id">): boolean {
   return sheet.kind === "detail" && /^G\d+$/.test(sheet.id);
 }
 
-function title(index: number, count: number): string {
-  return count > 1 ? `${WALL_FIELD_TITLE} ${index + 1} of ${count}` : WALL_FIELD_TITLE;
+export const ENCLOSURE_TITLE = "Enclosure Schedule";
+
+function title(index: number, count: number, schedule: boolean): string {
+  if (schedule && index === 0) return ENCLOSURE_TITLE;
+  const at = index - (schedule ? 1 : 0);
+  const walls = count - (schedule ? 1 : 0);
+  return walls > 1 ? `${WALL_FIELD_TITLE} ${at + 1} of ${walls}` : WALL_FIELD_TITLE;
+}
+
+/** Panel Type and its H Sheet for a panel tag, from Section H. */
+function typeOfHost(host: unknown): TypeOf {
+  const job = panelJob(host as PanelHost);
+  return (tag) => {
+    const type = panelTypeOf(job, tag);
+    return type ? { letter: type.letter, sheet: panelTypeSheet(host as PanelSheetHost, type.letter, () => null) ?? "" } : null;
+  };
+}
+
+/** The Enclosure Schedule's rows (SEC-G01). */
+export function enclosureScheduleRows(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }): EnclosureRow[] {
+  return enclosureRows(wallFieldPlan(host).gear, typeOfHost(host));
+}
+
+/** Does Section G open with the Enclosure Schedule? Once any closet has an enclosure. */
+function hasSchedule(host: WallFieldHost): boolean {
+  return wallFieldPlan(host).gear.some((g) => g.wall.some((i) => i.panelTag !== undefined || i.kind === "alarmPanel" || i.kind === "lensHead"));
 }
 
 export function withWallFieldSheets<S extends SectionLike>(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly S[]; readonly project: { readonly name: string } }): readonly S[] {
-  const count = Math.ceil(wallFieldPlan(host).entries.length / WALL_FIELD_COLUMNS);
+  const schedule = hasSchedule(host);
+  const walls = Math.ceil(wallFieldPlan(host).entries.length / WALL_FIELD_COLUMNS);
+  const count = walls + (schedule && walls > 0 ? 1 : 0);
   let changed = false;
   const sections = host.sections.map((section): S => {
     if (section.letter !== WALL_FIELD_SECTION) return section;
@@ -37,7 +69,7 @@ export function withWallFieldSheets<S extends SectionLike>(host: Omit<WallFieldH
     const ids = detailIds(section.letter, count, takenNumbers(section));
     const byId = new Map(old.map((sheet) => [sheet.id, sheet]));
     const titleFrom = titleSourceSheet(host as unknown as Parameters<typeof titleSourceSheet>[0])?.titleBlock;
-    const made = ids.map((id, index) => makeDetailSheet(id, title(index, count), host.project.name, byId.get(id), titleFrom));
+    const made = ids.map((id, index) => makeDetailSheet(id, title(index, count, schedule && walls > 0), host.project.name, byId.get(id), titleFrom));
     if (made.length === old.length && made.every((sheet, index) => sameSheet(sheet, old[index]!))) return section;
     changed = true;
     return { ...section, title: count ? section.title || WALL_FIELD_TITLE : section.title === WALL_FIELD_TITLE ? "" : section.title, sheets: [...plain, ...made.map((sheet, index) => (old[index] && sameSheet(sheet, old[index]!) ? old[index]! : sheet))] } as unknown as S;
@@ -49,7 +81,24 @@ export function withWallFieldSheets<S extends SectionLike>(host: Omit<WallFieldH
 export function wallColumnsOnSheet(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }, sheet: Sheet): readonly WallColumn[] {
   if (!isWallFieldSheet(sheet)) return [];
   const section = host.sections.find((item) => item.letter === WALL_FIELD_SECTION);
-  const index = section?.sheets.filter(isWallFieldSheet).findIndex((one) => one.id === sheet.id) ?? -1;
+  let index = section?.sheets.filter(isWallFieldSheet).findIndex((one) => one.id === sheet.id) ?? -1;
+  if (hasSchedule(host)) index -= 1;
   if (index < 0) return [];
   return wallFieldSet(host).columns.slice(index * WALL_FIELD_COLUMNS, (index + 1) * WALL_FIELD_COLUMNS);
+}
+
+/** Is this G Sheet the Enclosure Schedule? */
+export function isEnclosureScheduleSheet(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }, sheet: Sheet): boolean {
+  if (!isWallFieldSheet(sheet) || !hasSchedule(host)) return false;
+  const section = host.sections.find((item) => item.letter === WALL_FIELD_SECTION);
+  return section?.sheets.filter(isWallFieldSheet)[0]?.id === sheet.id;
+}
+
+/** What a G Sheet paints, in Viewport inches: the Enclosure Schedule, or its closets' columns. */
+export function wallSheetItems(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }, sheet: Sheet, w: number, h: number): DetailItem[] {
+  if (isEnclosureScheduleSheet(host, sheet)) {
+    const drawing = enclosureScheduleDrawing(enclosureScheduleRows(host), w, h);
+    return [{ kind: "generated", x: 0, y: 0, scale: 1, typicalId: "", column: { drawing, box: { x: 0, y: 0, w, h }, hash: contentHash(JSON.stringify(drawing.prims)) } }];
+  }
+  return wallFieldItems(wallColumnsOnSheet(host, sheet), w, h);
 }

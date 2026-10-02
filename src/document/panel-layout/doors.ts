@@ -4,6 +4,7 @@ import type { Sheet } from "../sheet.ts";
 import type { TypicalSpec } from "../typical-gen/types.ts";
 import { findTypical, type Typical } from "../typicals.ts";
 import type { PanelFamily } from "./catalog.ts";
+import { zoneRoomsOf } from "../auto-location.ts";
 import { endEquipmentId, equipmentOf, runsOf, type LinkLists } from "../links/types.ts";
 
 /**
@@ -54,7 +55,8 @@ export function familyOfModel(model: string): PanelFamily | null {
   if (/LENS/.test(m)) return "lens";
   if (/AC\s?(12|42|62)|VERKADA/.test(m)) return "verkada";
   if (/I-?PRO|MONITORCAST|\bMC-/.test(m)) return "ipro";
-  if (/LP\s?15|MR\s?5|MERCURY|ALTRONIX|AMAG|LENEL/.test(m)) return "mercury";
+  if (/AMAG|M2150|SYMMETRY/.test(m)) return "amag";
+  if (/LP\s?15|MR\s?5|MERCURY|ALTRONIX|LENEL/.test(m)) return "mercury";
   return null;
 }
 
@@ -63,11 +65,12 @@ export function isPanelDevice(stencil: Stencil, device: Device): boolean {
 }
 
 export function jobPanels(host: PanelHost): JobPanel[] {
+  const zones = zoneRoomsOf(host as unknown as Parameters<typeof zoneRoomsOf>[0]);
   return host.devices
     .filter((device) => isPanelDevice(host.stencil, device))
     .map((device) => {
       const model = deviceField(device, "model").trim();
-      return { device, tag: device.name, model, family: familyOfModel(model), room: deviceField(device, "location").trim() };
+      return { device, tag: device.name, model, family: familyOfModel(model), room: deviceField(device, "location").trim() || zones[device.id] || "" };
     })
     .sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }));
 }
@@ -100,7 +103,12 @@ export function jobDoors(host: PanelHost): JobDoor[] {
   const sheets = host.sections.flatMap((section) => section.sheets);
   const attached = doorOfHardware(host.stencil, host.devices, sheets);
   const hardware = doorHardware(host.stencil, host.devices, sheets);
-  const leads = host.devices.filter((device) => doorRoleOf(host.stencil, device) !== null && isDoorScheduleRow(host.stencil, device, attached));
+  const notDoor = (device: Device) => {
+    const link = device.typical;
+    const typical = link?.kind === "ref" ? findTypical(host.typicals, link.typicalId) : undefined;
+    return typical !== undefined && typical.kind !== "door";
+  };
+  const leads = host.devices.filter((device) => doorRoleOf(host.stencil, device) !== null && !notDoor(device) && isDoorScheduleRow(host.stencil, device, attached));
   return leads
     .map((lead) => {
       const members = [lead, ...host.devices.filter((device) => attached.get(device.id)?.id === lead.id && device.id !== lead.id)];

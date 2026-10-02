@@ -5,6 +5,8 @@ import {
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
 import type { JobDoor, JobPanel } from "./doors.ts";
+import { boardCount, lockSupplyCount, verkadaControllers } from "../gear-model/rules.ts";
+import { AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, type AmagCabinet } from "./catalog.ts";
 
 /**
  * What goes in one panel, from its doors: the boards (each at a lettered
@@ -25,6 +27,10 @@ export interface PlacedSupply {
   readonly tag: string;
   readonly product: Supply;
   readonly role: "lock" | "board";
+  /** Hangs in its own box beside the enclosure, not inside it. */
+  readonly outside?: boolean;
+  /** The box's own name when it hangs outside: LPS-1-01 holds board LPS1-1-01 (SE-011 G01, Columbia J01 rule). */
+  readonly enclosureTag?: string;
 }
 
 export interface Landing {
@@ -56,10 +62,10 @@ export interface PanelBuild {
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
-/** Verkada when any door's typical is wired for a Verkada controller, else Mercury. */
+/** Verkada when any door's typical is wired for a Verkada controller, AMAG for an AMAG one, else Mercury. */
 export function familyOfDoors(doors: readonly JobDoor[]): PanelFamily {
-  const verkada = doors.some((door) => door.wiring?.parts.some((part) => /verkada/i.test(`${part.productId} ${part.keyText ?? ""}`)) || /verkada/i.test(door.typical?.subtitle ?? ""));
-  return verkada ? "verkada" : "mercury";
+  const says = (re: RegExp) => doors.some((door) => door.wiring?.parts.some((part) => re.test(`${part.productId} ${part.keyText ?? ""}`)) || re.test(door.typical?.subtitle ?? ""));
+  return says(/verkada/i) ? "verkada" : says(/\bamag\b|m2150/i) ? "amag" : "mercury";
 }
 
 /** The lock's home run goes to a lock power supply, not the board. */
@@ -73,37 +79,57 @@ function verkadaBoards(model: string, count: number): { boards: Board[]; fixed: 
   const m = model.toUpperCase();
   const typed = /AC\s?12/.test(m) ? VERKADA_AC12 : /AC\s?42/.test(m) ? VERKADA_AC42 : /AC\s?62/.test(m) ? VERKADA_AC62 : null;
   if (typed) return { boards: [typed], fixed: true };
-  if (count <= 4) return { boards: [VERKADA_AC42], fixed: false };
-  return { boards: Array.from({ length: Math.ceil(count / 16) }, () => VERKADA_AC62), fixed: false };
+  const byModel = { AC12: VERKADA_AC12, AC42: VERKADA_AC42, AC62: VERKADA_AC62 };
+  return { boards: verkadaControllers(count).map((m) => byModel[m]), fixed: false };
 }
 
 function mercuryBoards(family: PanelFamily, count: number): Board[] {
   const [first, more] = family === "ipro" ? [IPRO_LP1502, IPRO_MR52] : [MERCURY_LP1502, MERCURY_MR52];
-  const n = Math.max(1, Math.ceil(count / 2));
+  const n = boardCount(count);
   return [first, ...Array.from({ length: n - 1 }, () => more)];
 }
 
 function place(boards: readonly Board[], enclosure: Enclosure | null): PlacedBoard[] {
-  return boards.map((product, index) => ({
-    position: LETTERS[index % 26]!,
-    product,
-    where: enclosure && index >= enclosure.slots ? "door" : "main",
-  }));
+  let slot = -1;
+  return boards.map((product) => {
+    if (!product.module) slot += 1;
+    return { position: LETTERS[Math.max(0, slot) % 26]!, product, where: enclosure && slot >= enclosure.slots ? "door" : "main" };
+  });
 }
 
-function supplies(family: PanelFamily, tag: string, dryLocks: number): PlacedSupply[] {
+/** "1-01" from "ACP-1-01": the part of the tag Schneider repeats on every board and supply (LPS1-C-01, SC1-26-01). */
+export function tagSuffix(tag: string): string {
+  return tag.replace(/^ACP-?/i, "") || tag;
+}
+
+/**
+ * Lock and board power. Verkada: an Altronix lock supply beside the controller only for dry locks. Mercury:
+ * Altronix lock and board supplies in their own boxes beside the Trove, as 550 Madison hangs them. AMAG: the
+ * enclosure's own AMAG supply inside, an Altronix lock supply beside it (Columbia's LPS-YY-01). i-PRO: both
+ * LifeSafety supplies inside the E8M2.
+ */
+function supplies(family: PanelFamily, tag: string, dryLocks: number, cabinet: AmagCabinet | null): PlacedSupply[] {
   if (family === "lens") return [];
-  if (family === "verkada") {
-    const lock = Math.ceil(dryLocks / ALTRONIX_LOCK.outputs);
-    return Array.from({ length: lock }, (_, i) => ({ tag: `LPS${i + 1}-${tag}`, product: ALTRONIX_LOCK, role: "lock" as const }));
-  }
-  const lockProduct = family === "ipro" ? LSP_FPO250 : ALTRONIX_LOCK;
-  const boardProduct = family === "ipro" ? LSP_FPO150 : ALTRONIX_BOARD;
-  const locks = Math.max(1, Math.ceil(dryLocks / lockProduct.outputs));
-  return [
-    ...Array.from({ length: locks }, (_, i) => ({ tag: `LPS${i + 1}-${tag}`, product: lockProduct, role: "lock" as const })),
-    { tag: `DPS1-${tag}`, product: boardProduct, role: "board" as const },
-  ];
+  const sfx = tagSuffix(tag);
+  const locksOf = (product: Supply, min: number, outside: boolean): PlacedSupply[] =>
+    Array.from({ length: Math.max(min, lockSupplyCount(dryLocks, product.outputs)) }, (_, i) => ({ tag: `LPS${i + 1}-${sfx}`, product, role: "lock" as const, ...(outside ? { outside, enclosureTag: `LPS-${sfx}${i > 0 ? LETTERS[i] : ""}` } : {}) }));
+  if (family === "verkada") return locksOf(ALTRONIX_LOCK, 0, true);
+  if (family === "amag") return [{ tag: `CPS1a-${sfx}`, product: cabinet!.psu, role: "board" }, ...locksOf(ALTRONIX_LOCK, 1, true)];
+  if (family === "ipro") return [...locksOf(LSP_FPO250, 1, false), { tag: `DPS1-${sfx}`, product: LSP_FPO150, role: "board" }];
+  return [...locksOf(ALTRONIX_LOCK, 1, true), { tag: `DPS1-${sfx}`, product: ALTRONIX_BOARD, role: "board", outside: true, enclosureTag: `DPS-${sfx}` }];
+}
+
+/**
+ * AMAG boards for `count` doors (AMAG datasheet p. 6 enclosure mixes; Schneider 550 Madison and Columbia):
+ * a 4DBC up to four doors and an 8DBC up to eight in an MN-CAB3A, an 8DBC and a 4DC up to twelve in an
+ * MN-CAB4A, an 8DBC and an 8DC up to sixteen in an MN-CAB5. Each controller carries an AC8/4 for the
+ * supply's fault inputs. Past sixteen the panel runs out of ports: one controller takes sixteen readers.
+ */
+function amagBuild(count: number): { boards: Board[]; cabinet: AmagCabinet } {
+  if (count <= 4) return { boards: [AMAG_4DBC, AMAG_AC84], cabinet: AMAG_CAB3A };
+  if (count <= 8) return { boards: [AMAG_8DBC, AMAG_AC84], cabinet: AMAG_CAB3A };
+  if (count <= 12) return { boards: [AMAG_8DBC, AMAG_AC84, AMAG_4DC], cabinet: AMAG_CAB4A };
+  return { boards: [AMAG_8DBC, AMAG_AC84, AMAG_8DC], cabinet: AMAG_CAB5 };
 }
 
 function batteries(family: PanelFamily, boards: readonly PlacedBoard[], power: readonly PlacedSupply[]): Battery[] {
@@ -112,17 +138,19 @@ function batteries(family: PanelFamily, boards: readonly PlacedBoard[], power: r
     return [...own, ...power.flatMap(() => [BATTERY_7AH, BATTERY_7AH])];
   }
   if (family === "lens") return [BATTERY_7AH, BATTERY_7AH];
-  return power.flatMap(() => [BATTERY_7AH, BATTERY_7AH]);
+  // Columbia SEC-J07: one 12 V battery on each AMAG supply, two on each Altronix supply.
+  return power.flatMap((p) => (p.product.maker === "AMAG" ? [BATTERY_7AH] : [BATTERY_7AH, BATTERY_7AH]));
 }
 
 export function buildPanel(panel: JobPanel, doors: readonly JobDoor[]): PanelBuild {
   const family = panel.family ?? familyOfDoors(doors);
-  const enclosure = family === "verkada" ? null : family === "ipro" ? LSP_E8M : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE;
+  const amag = family === "amag" ? amagBuild(doors.length) : null;
+  const enclosure = family === "verkada" ? null : amag ? amag.cabinet : family === "ipro" ? LSP_E8M : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE;
   const access = family !== "lens";
-  const chosen = family === "verkada" ? verkadaBoards(panel.model, doors.length) : { boards: access ? mercuryBoards(family, doors.length) : [], fixed: false };
+  const chosen = family === "verkada" ? verkadaBoards(panel.model, doors.length) : { boards: amag ? amag.boards : access ? mercuryBoards(family, doors.length) : [], fixed: false };
   const boards = place(chosen.boards, enclosure);
   const dry = access ? doors.filter((door) => hasDryLock(door, family)) : [];
-  const power = supplies(family, panel.tag, dry.length);
+  const power = supplies(family, panel.tag, dry.length, amag?.cabinet ?? null);
   const lockSupplies = power.filter((s) => s.role === "lock");
   let dryIndex = 0;
   const landings: Landing[] = (access ? doors : []).map((door, index) => {
@@ -144,6 +172,6 @@ export function buildPanel(panel: JobPanel, doors: readonly JobDoor[]): PanelBui
   });
   return {
     panel, family, enclosure, boards, supplies: power, batteries: batteries(family, boards, power),
-    others: family === "lens" ? LENS_PARTS : [], landings, fixed: chosen.fixed,
+    others: family === "lens" ? LENS_PARTS : amag ? [amag.cabinet.transformer] : [], landings, fixed: chosen.fixed,
   };
 }

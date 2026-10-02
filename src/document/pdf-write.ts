@@ -72,6 +72,8 @@ export function pdfEscape(text: string): string {
     // WinAnsi has both dashes: "Bulletin 8 – 04/24/2025" keeps its en dash.
     .replaceAll("–", "\\226")
     .replaceAll("—", "\\227")
+    // The minus sign the panel terminals print (12V− (AUX)) is not in WinAnsi.
+    .replaceAll("−", "-")
     .replace(/[“”„]/g, '"')
     // A line break in a one-line cell (a Description typed on two lines) prints
     // as a space, the way the grid shows it, not as "?" (round 7 review).

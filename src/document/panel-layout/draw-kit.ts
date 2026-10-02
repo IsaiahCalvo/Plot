@@ -8,6 +8,8 @@ import { textWidth, wrap, type Prim } from "../typical-gen/geometry.ts";
 export const FACE = "arial" as const;
 export const PT = { title: 18, head: 11, body: 8.5, small: 7.5, part: 9 } as const;
 export const W = { thin: 0.35, box: 0.75, frame: 1.2 } as const;
+/** Schedule grid weights as Schneider's schedules measure: uniform 0.75 pt rules. */
+export const GRID = { inner: 0.75, outer: 0.75 } as const;
 
 export class Ink {
   readonly prims: Prim[] = [];
@@ -71,44 +73,61 @@ export interface Table {
   readonly foot?: string;
 }
 
-export const ROW_IN = 0.24;
+/** Schneider's schedule rows measure 11.25 pt; Plot's 8.5 pt words need 11.5 pt. */
+export const ROW_IN = 0.16;
+const HEAD_LINE_IN = 0.125;
 
-/** Column widths that fit the words, then stretched to `width` when given. */
+/** A header wrapped to its column, as Schneider stacks "Power / Supply / Board Name". */
+function headLines(head: string, width: number): string[] {
+  return wrap(head, PT.body, Math.max(0.3, width - 0.08), { font: FACE, bold: true });
+}
+
+/** Column widths that fit the words (a header only by its longest word), then stretched to `width` when given. */
 export function columnWidths(table: Table, width?: number): number[] {
   const pad = 0.16;
-  const ws = table.head.map((h, i) => Math.max(widthOf(h, PT.body, true), ...table.rows.map((r) => widthOf(r[i] ?? "", PT.body))) + pad);
+  const word = (h: string) => Math.max(...h.split(/\s+/).map((w) => widthOf(w, PT.body, true)));
+  const ws = table.head.map((h, i) => Math.max(word(h), ...table.rows.map((r) => widthOf(r[i] ?? "", PT.body))) + pad);
   const total = ws.reduce((s, w) => s + w, 0);
   return width && total < width ? ws.map((w) => (w * width) / total) : ws;
 }
 
-/** Height a table takes: title, header and rows. */
+/** Height a table takes: title, a three-line header and rows. */
 export function tableHeight(rows: number, foot = false): number {
-  return 0.32 + ROW_IN * (rows + 1) + (foot ? 0.3 : 0);
+  return 0.22 + HEAD_LINE_IN * 3 + 0.06 + ROW_IN * rows + (foot ? 0.3 : 0);
 }
 
-/** A ruled table with a bold title over it; returns the y under it. */
+/** A ruled table with a bold title over it, uniform 0.75 pt rules as Schneider's; returns the y under it. */
 export function drawTable(ink: Ink, x: number, y: number, table: Table, widths: readonly number[]): number {
-  ink.text(x, y + 0.2, table.title, PT.head, { bold: true });
-  let top = y + 0.32;
+  ink.text(x, y + 0.14, table.title, PT.body, { bold: true });
+  const start = y + 0.22;
+  let top = start;
   const total = widths.reduce((s, w) => s + w, 0);
-  const row = (cells: readonly string[], bold: boolean): void => {
-    let cx = x;
+  const heads = table.head.map((h, i) => headLines(h, widths[i] ?? 1));
+  const headH = Math.max(...heads.map((l) => l.length)) * HEAD_LINE_IN + 0.06;
+  let cx = x;
+  heads.forEach((lines, i) => {
+    const w = widths[i] ?? 1;
+    const y0 = top + headH / 2 - (lines.length * HEAD_LINE_IN) / 2 + HEAD_LINE_IN * 0.78;
+    lines.forEach((line, k) => ink.text(cx + w / 2, y0 + k * HEAD_LINE_IN, line, PT.body, { anchor: "middle", bold: true }));
+    cx += w;
+  });
+  ink.rect(x, top, total, headH, GRID.inner);
+  top += headH;
+  for (const cells of table.rows) {
+    cx = x;
     cells.forEach((cell, i) => {
       const w = widths[i] ?? 1;
-      ink.text(cx + w / 2, top + ROW_IN * 0.68, cell, PT.body, { anchor: "middle", bold });
+      ink.text(cx + w / 2, top + ROW_IN * 0.72, cell, PT.body, { anchor: "middle" });
       cx += w;
     });
-    ink.rect(x, top, total, ROW_IN, W.thin);
+    ink.rect(x, top, total, ROW_IN, GRID.inner);
     top += ROW_IN;
-  };
-  row(table.head, true);
-  table.rows.forEach((cells) => row(cells, false));
-  let cx = x;
+  }
+  cx = x;
   for (const w of widths.slice(0, -1)) {
     cx += w;
-    ink.line(cx, y + 0.32, cx, top, W.thin);
+    ink.line(cx, start, cx, top, GRID.inner);
   }
-  ink.rect(x, y + 0.32, total, top - y - 0.32, W.box);
   if (table.foot) top = ink.para(x, top + 0.04, table.foot, Math.max(total, 4), PT.small) + 0.08;
   return top;
 }

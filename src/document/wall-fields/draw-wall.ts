@@ -44,7 +44,8 @@ export function packWall(items: readonly GearItem[]): { sheets: number; placed: 
       if (x + w > right) { ok = false; break; }
       placed.push({ item, x, y, lane: 0 });
       colW = Math.max(colW, w);
-      y += h + GAP;
+      // A box too small for its words prints them under it: leave room so the next box clears them.
+      y += h + GAP + (wordsInside(item) ? 0 : 1.5);
     }
     closeColumn();
     last = placed;
@@ -60,6 +61,20 @@ function fits(s: string, w: number, size = TEXT.body, bold = false): boolean {
   return textWidth(s, size, { bold }) <= w - pt(3);
 }
 
+function wordsOf(g: GearItem): string[] {
+  return [g.tag, g.kind === "rack" ? g.label : g.partNumber, g.byOthers ? "(by others)" : ""].filter(Boolean);
+}
+
+function wordsInside(g: GearItem): boolean {
+  const w = g.size.w * R;
+  return wordsOf(g).every((s, k) => fits(s, w, TEXT.body, k === 0)) && g.size.h * R > pt(30);
+}
+
+/** Boxes the EC wires to 120 VAC: supplies, enclosures and powered controllers; not PoE boxes or line-cord gear. */
+export function hardWired(g: GearItem): boolean {
+  return g.kind === "unified" || g.kind === "lockPower" || (g.kind === "controller" && g.amps !== undefined);
+}
+
 function enclosure(p: Placed, x0: number, y0: number, key: number | undefined): Prim[] {
   const g = p.item;
   const x = x0 + p.x * R, y = y0 + p.y * R, w = g.size.w * R, h = g.size.h * R;
@@ -70,17 +85,23 @@ function enclosure(p: Placed, x0: number, y0: number, key: number | undefined): 
   const nx = first ? cx : x0 + p.lane * R; // a lower box runs up the gap right of its column
   for (const dx of [-R, R]) out.push({ t: "line", x1: nx + dx, y1: first ? y : y + pt(4), x2: nx + dx, y2: y0 + (MARGIN + TROUGH) * R, w: WEIGHT.thin, tag: "nipple" });
   if (!first) for (const dy of [pt(3), pt(5)]) out.push({ t: "line", x1: x + w, y1: y + dy, x2: nx + (dy === pt(3) ? R : -R), y2: y + dy, w: WEIGHT.thin, tag: "nipple" });
-  const words = [g.tag, g.kind === "rack" ? g.label : g.partNumber, g.byOthers ? "(by others)" : ""].filter(Boolean);
-  const inside = words.every((s, k) => fits(s, w, TEXT.body, k === 0)) && h > pt(30);
+  const words = wordsOf(g);
+  const inside = wordsInside(g);
   if (inside) {
     words.forEach((s, k) => out.push({ t: "text", x: cx, y: y + pt(7 + k * 6), s, size: TEXT.body, anchor: "middle", bold: k === 0, tag: "gearWords" }));
     if (fits(sizeText(g), w) && h > pt(44)) out.push({ t: "text", x: cx, y: y + h - pt(3), s: sizeText(g), size: TEXT.body * 0.8, anchor: "middle", tag: "gearSize" });
   } else {
     // Too small for its words (an AC12): they go beside it on the right.
-    words.forEach((s, k) => out.push({ t: "text", x: x + w + pt(3), y: y + pt(5 + k * 6), s, size: TEXT.body, bold: k === 0, tag: "gearWords" }));
+    words.forEach((s, k) => out.push({ t: "text", x, y: y + h + pt(6 + k * 6), s, size: TEXT.body, bold: k === 0, tag: "gearWords" }));
   }
   if (g.kind === "rack") out.push({ t: "text", x: cx, y: y + h / 2 + pt(8), s: "See rack elevation", size: TEXT.body, anchor: "middle", italic: true, tag: "gearWords" });
   if (key !== undefined) out.push(...keyAt(inside ? cx : x + w / 2, y + h / 2, key));
+  // Hard-wired boxes take 120 VAC from a junction box at their lower right, fed by the EC (SE-011 SEC-G02).
+  if (hardWired(g)) {
+    const j = 2 * R;
+    out.push(rect(x + w - j * 0.5, y + h - j * 1.5, j, j, "jbox", WEIGHT.thin, "#ffffff"));
+    out.push({ t: "text", x: x + w + j * 0.5 + pt(1), y: y + h - j * 0.5 + pt(1.5), s: "J", size: TEXT.body * 0.8, tag: "jbox" });
+  }
   return out;
 }
 
@@ -112,6 +133,7 @@ export function wallPrims(gear: ClosetGear, keyOf: (g: GearItem) => number | und
   const by = y0 + (PLY_H - 10) * R;
   const box = (bx: number, words: string, tag: string) => [rect(bx, by, 4 * R, 4 * R, tag, WEIGHT.thin), { t: "text" as const, x: bx + 6 * R, y: by + 2 * R + pt(1.8), s: words, size: TEXT.body, tag }];
   out.push(...box(x0 + MARGIN * R, "20A Dedicated Quad Receptacle (by EC)", "receptacle"));
+  if (gear.wall.some(hardWired)) out.push({ t: "text", x: x0 + MARGIN * R, y: by + 7 * R, s: "J: 120 VAC junction box, fed in 3/4\" EMT from a dedicated 20 A circuit (by EC)", size: TEXT.body, tag: "jboxNote" });
   if (gear.wall.some((g) => g.kind === "controller" || g.kind === "lockPower" || g.kind === "unified")) out.push(...box(x0 + MARGIN * R, "Fire Alarm Tie-In (by others)", "fireTie").map((p) => ({ ...p, y: (p as { y: number }).y - 6 * R })));
   // Floor, the plywood's height above it.
   out.push({ t: "line", x1: x0 - pt(20), y1: floorY, x2: x0 + plyW + pt(10), y2: floorY, w: WEIGHT.box, tag: "floor" });
