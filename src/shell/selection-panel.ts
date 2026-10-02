@@ -27,6 +27,9 @@ import { panelSection } from "../sheet/panel-fields.ts";
 import { hasLatchRetraction } from "../document/panel-layout/budget.ts";
 import { deviceLinksSection, linkResetAction, linkSelectAction } from "../sheet/typical-fields.ts";
 import { viewConeClickAction, viewConeFieldAction, viewConeSection, viewConeSelectAction } from "../sheet/view-cone-panel.ts";
+import { installToolPaintListeners, nextPaintRowsHtml } from "./tool-paint-panel.ts";
+import { toolSetsSectionHtml } from "./tool-sets-panel.ts";
+import { isPaintTool } from "../document/tool-settings.ts";
 import { deviceCableSection, pathwayClickAction, pathwayFieldAction, pathwayPanelBody, pathwaySelectAction } from "../sheet/pathway-panel.ts";
 
 /**
@@ -1013,9 +1016,13 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
   } else if (input.tool === "measure") {
     body = sheetSettingsBody(input.document, sheet);
   } else if (input.tool !== "select" && input.tool !== "erase" && input.tool !== "trim" && input.tool !== "lasso") {
-    body = wallToolBody(input.tool) ?? section("next", "Next shape", renderStrokeFieldsHtml(defaultStroke()));
+    installToolPaintListeners();
+    const next = isPaintTool(input.tool) ? nextPaintRowsHtml(input.tool) : renderStrokeFieldsHtml(defaultStroke());
+    body = wallToolBody(input.tool) ?? section("next", "Next shape", next);
+    if (isPaintTool(input.tool)) body += toolSetsSectionHtml(input.tool);
   } else {
     body = sheetSettingsBody(input.document, sheet);
+    if (input.tool === "select") body += toolSetsSectionHtml(input.tool);
   }
   return `<section class="rail-sect pp" data-selection-section aria-label="Properties">${body}</section>`;
 }

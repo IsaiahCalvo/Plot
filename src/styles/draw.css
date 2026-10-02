@@ -1162,6 +1162,30 @@
   stroke-dasharray: 3 2;
 }
 
+/* A run too long for its cable (max-run.ts): the part past the limit in the
+   error red, a dot where the cable runs out, a wide clear stroke to hover. */
+.pathway-over path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pathway-over .pathway-over-hit {
+  stroke: transparent;
+  pointer-events: stroke;
+}
+
+.pathway-over .pathway-over-line {
+  stroke: var(--error);
+  stroke-opacity: 0.85;
+}
+
+.pathway-over .pathway-over-stop {
+  fill: var(--paper);
+  stroke: var(--error);
+  stroke-width: 1.5px;
+}
+
 .pathway-grips .pathway-grip {
   pointer-events: auto;
   cursor: grab;

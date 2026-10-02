@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import {
+  defaultToolSettings,
+  paintForTool,
+  parseToolSettings,
+  withToolPaint,
+  type ToolPaint,
+} from "../src/document/tool-settings.ts";
+import { defaultStroke } from "../src/document/shapes.ts";
+import { paintAfterEdit } from "../src/shell/tool-paint-panel.ts";
+
+const red: ToolPaint = { stroke: { weightIn: 0.03, dash: [0.08, 0.05], color: "#d32f2f" } };
+
+describe("paint per tool (Survey's model)", () => {
+  it("starts every tool on Plot's default paint", () => {
+    const settings = defaultToolSettings();
+    expect(paintForTool(settings, "line").stroke).toEqual(defaultStroke());
+    expect(paintForTool(settings, "cloud").stroke).toEqual(defaultStroke());
+  });
+
+  it("keeps each tool's paint apart", () => {
+    const settings = withToolPaint(defaultToolSettings(), "cloud", red);
+    expect(paintForTool(settings, "cloud")).toEqual(red);
+    expect(paintForTool(settings, "line").stroke).toEqual(defaultStroke());
+  });
+
+  it("survives a save and a load", () => {
+    const settings = withToolPaint(defaultToolSettings(), "text", { ...red, background: "white" });
+    const back = parseToolSettings(JSON.parse(JSON.stringify(settings)));
+    expect(paintForTool(back, "text")).toEqual({ ...red, background: "white" });
+  });
+
+  it("drops bad records instead of failing the load", () => {
+    const back = parseToolSettings({
+      paint: {
+        line: { stroke: { weightIn: -1, dash: [], color: "#000000" } },
+        arrow: { stroke: { weightIn: 0.02, dash: [], color: "not a color" } },
+        wall: red,
+        cloud: "junk",
+      },
+      toolSets: "junk",
+    });
+    expect(back.paint.line).toBeUndefined();
+    expect(back.paint.arrow?.stroke.color).toBe(defaultStroke().color);
+    expect((back.paint as Record<string, unknown>).wall).toBeUndefined();
+    expect(back.paint.cloud).toBeUndefined();
+    expect(back.toolSets).toHaveLength(1);
+    expect(parseToolSettings(null)).toEqual(defaultToolSettings());
+  });
+});
+
+describe("Next shape fields", () => {
+  const base: ToolPaint = { stroke: defaultStroke() };
+
+  it("takes a color, a weight, a dash and a background", () => {
+    expect(paintAfterEdit(base, "color", "#D32F2F")?.stroke.color).toBe("#d32f2f");
+    expect(paintAfterEdit(base, "weight", "0.03")?.stroke.weightIn).toBe(0.03);
+    expect(paintAfterEdit(base, "dash", "dash")?.stroke.dash).toEqual([0.08, 0.05]);
+    expect(paintAfterEdit(base, "background", "none")?.background).toBe("none");
+  });
+
+  it("refuses values that make no sense", () => {
+    expect(paintAfterEdit(base, "color", "red")).toBeNull();
+    expect(paintAfterEdit(base, "weight", "0")).toBeNull();
+    expect(paintAfterEdit(base, "dash", "wiggle")).toBeNull();
+    expect(paintAfterEdit(base, "background", "pink")).toBeNull();
+  });
+});

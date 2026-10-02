@@ -1,3 +1,4 @@
+import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { requireCloudSize } from "./cloud.ts";
 import { fitTextGeom } from "./print-text.ts";
 import { carvePolyline, ERASE_RADIUS_IN, fitCubics, requireInkPoints } from "./ink.ts";
@@ -318,9 +319,15 @@ export function drawCloudOn(sheet: Sheet, input: { a: Point; b: Point; stroke?: 
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }
 
+/** A new box keeps the default (White with border) unless a known other background is asked for. */
+function backgroundOf(value: unknown): { background?: TextBackground } {
+  const background = parseTextBackground(value);
+  return background && background !== "border" ? { background } : {};
+}
+
 export function drawTextOn(
   sheet: Sheet,
-  input: { origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput },
+  input: { origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput; background?: TextBackground },
 ): Sheet {
   refuseLocked(sheet, "draw");
   const origin = requireViewportDrop(sheet, input.origin.xIn, input.origin.yIn, "Text box");
@@ -329,14 +336,14 @@ export function drawTextOn(
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
     stroke: strokeOf(input.stroke),
-    geom: fitTextGeom({ kind: "text" as const, ...box, text: requireShapeText(input.text) }),
+    geom: fitTextGeom({ kind: "text" as const, ...box, text: requireShapeText(input.text), ...backgroundOf(input.background) }),
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }
 
 export function drawCalloutOn(
   sheet: Sheet,
-  input: { tip: Point; origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput },
+  input: { tip: Point; origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput; background?: TextBackground },
 ): Sheet {
   refuseLocked(sheet, "draw");
   const tip = requireViewportPoint(sheet, input.tip, "Callout");
@@ -346,7 +353,7 @@ export function drawCalloutOn(
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
     stroke: strokeOf(input.stroke),
-    geom: fitTextGeom({ kind: "callout" as const, tip, ...box, text: requireShapeText(input.text) }),
+    geom: fitTextGeom({ kind: "callout" as const, tip, ...box, text: requireShapeText(input.text), ...backgroundOf(input.background) }),
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }

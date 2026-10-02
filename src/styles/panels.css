@@ -2378,3 +2378,9 @@ button.sc-sync:hover > span {
   margin: var(--sp-1) 0 0;
   color: var(--ink-faint);
 }
+
+/* A cable run longer than its cable allows (pathway-panel.ts). */
+.pp-static.is-over {
+  color: var(--error);
+  font-weight: var(--weight-medium);
+}

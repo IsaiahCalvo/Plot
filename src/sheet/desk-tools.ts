@@ -75,6 +75,7 @@ import {
   isDragOutTool,
   isDrawTool,
   isStreamTool,
+  streamsNow,
   paintDrawOverlay,
   resolveDrawPoint,
   updateDragOut,
@@ -488,7 +489,7 @@ export function bindUnderlay(input: {
       event.stopPropagation();
       return;
     }
-    if (isStreamTool(tool) && !calibrate.session && !input.pendingBlockId && !input.pendingMarkerNoteId) {
+    if (streamsNow(tool) && !calibrate.session && !input.pendingBlockId && !input.pendingMarkerNoteId) {
       const raw = pointFromEvent(event);
       const view = viewportBoxInches(input.sheet);
       if (raw.xIn < 0 || raw.yIn < 0 || raw.xIn > view.w || raw.yIn > view.h) {
@@ -784,7 +785,7 @@ export function bindUnderlay(input: {
       }
       return;
     }
-    if (streaming && isStreamTool(tool) && !calibrate.session) {
+    if (streaming && streamsNow(tool) && !calibrate.session) {
       appendStreamPoint(pointFromEvent(event));
       refreshDraw();
       return;
