@@ -49,6 +49,8 @@ export type ToolSettings = {
   readonly paint: Readonly<Partial<Record<PaintTool, ToolPaint>>>;
   readonly toolSets: readonly ToolSet[];
   readonly activeSetId: string;
+  /** Takeoff's polar lock: a segment within a few degrees of a 45° step locks to it. Absent is off. */
+  readonly polarLock?: boolean;
 };
 
 export const MAX_TOOL_SETS = 8;
@@ -137,7 +139,7 @@ export function parseToolSettings(raw: unknown): ToolSettings {
     .slice(0, MAX_TOOL_SETS);
   const toolSets = sets.length > 0 ? sets : base.toolSets;
   const activeSetId = toolSets.some((set) => set.id === raw.activeSetId) ? (raw.activeSetId as string) : toolSets[0]!.id;
-  return { version: 1, paint, toolSets, activeSetId };
+  return { version: 1, paint, toolSets, activeSetId, ...(raw.polarLock === true ? { polarLock: true } : {}) };
 }
 
 export function cleanName(raw: unknown): string | null {

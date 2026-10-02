@@ -6,13 +6,13 @@
 import { chromium } from "playwright";
 import { openJob, walkContext } from "./lib/oss-walk-kit.mjs";
 import { resetPathwaysJob } from "./lib/pathways-kit.mjs";
-import { checkPaint } from "./lib/tools-checks.mjs";
+import { checkPaint, checkPolar } from "./lib/tools-checks.mjs";
 import { checkToolSets, checkToolSetsPhone } from "./lib/tools-checks-sets.mjs";
 import { checkMaxRun } from "./lib/tools-checks-run.mjs";
 
 const [baseUrl, outDir, only = "all"] = process.argv.slice(2);
 if (!baseUrl || !outDir) {
-  throw new Error("Usage: node scripts/tools-walk.mjs <base url> <out dir> [paint|sets|run|all]");
+  throw new Error("Usage: node scripts/tools-walk.mjs <base url> <out dir> [paint|sets|run|polar|all]");
 }
 
 const browser = await chromium.launch({ executablePath: process.env.PLOT_CHROMIUM ?? "/opt/pw-browsers/chromium" });
@@ -44,6 +44,7 @@ if (want("paint")) await pass("paint-1440", desk, checkPaint);
 if (want("sets")) await pass("sets-1440", desk, checkToolSets);
 if (want("sets")) await pass("sets-390", { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, checkToolSetsPhone);
 if (want("run")) await pass("run-1440", desk, checkMaxRun);
+if (want("polar")) await pass("polar-1440", desk, checkPolar);
 
 await browser.close();
 const failed = all.filter((line) => !line.ok);

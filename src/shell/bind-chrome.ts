@@ -16,6 +16,7 @@ import { placeFlyouts } from "./flyouts.ts";
 import { matchesShortcut, type ShortcutId } from "./keymap.ts";
 import { bindTooltips, hideTooltip } from "./tooltip.ts";
 import { bindCommandLine, focusCommandLine, setCommandLineRepaint } from "./command-line.ts";
+import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
 
 /**
  * Everything the chrome listens to, plus the one function that puts W1's own
@@ -164,6 +165,13 @@ function onChromeClick(event: MouseEvent): void {
 
   if (hit("[data-snap-toggle]")) {
     toggleSnap();
+    return;
+  }
+
+  // Lock to 45° is his setting, kept with his tool paint (main.ts applies it).
+  if (hit("[data-polar-toggle]")) {
+    const settings = toolSettings();
+    setToolSettings({ ...settings, polarLock: !settings.polarLock });
     return;
   }
 

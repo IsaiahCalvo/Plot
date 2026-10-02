@@ -105,7 +105,7 @@ import { chromeState, openLeftPanel, setChromeState, toggleDrawRepeat, type Draw
 import { openCommandLine } from "./shell/command-line.ts";
 import { commandById, registerCommand, runCommand } from "./shell/command-registry.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
-import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
@@ -4833,6 +4833,7 @@ function provideSlots(): void {
   });
   // His paint per tool and Tool sets cross jobs: a user file, not the .plt.
   onToolSettingsChange(() => {
+    setPolarLock(toolSettings().polarLock === true);
     if (isPaintTool(state.tool)) {
       state.stroke = paintForTool(toolSettings(), state.tool).stroke;
     }

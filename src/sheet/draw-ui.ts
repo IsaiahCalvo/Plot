@@ -1040,13 +1040,27 @@ export function isSnapping(): boolean {
 /** Degrees off square a segment may lean and still lock square (Rayon's ortho feel). */
 export const SQUARE_LOCK_DEG = 5;
 
+/**
+ * Takeoff's polar lock (polar-lock.js): with it on, the 45° diagonals pull
+ * too, within the same few degrees. Shift still steps by 15°. A user setting.
+ */
+let polarLock = false;
+
+export function setPolarLock(on: boolean): void {
+  polarLock = on;
+}
+
+export function isPolarLock(): boolean {
+  return polarLock;
+}
+
 /** The axis a new segment from `from` locks to, or null when it is free. */
 export function segmentAxis(from: Point, cursor: Point, shift: boolean): SnapAxis | null {
   if (distance(from, cursor) < MIN_SEGMENT_IN) {
     return null;
   }
   const angle = Math.atan2(cursor.yIn - from.yIn, cursor.xIn - from.xIn);
-  const step = ((shift ? 15 : 90) * Math.PI) / 180;
+  const step = ((shift ? 15 : polarLock ? 45 : 90) * Math.PI) / 180;
   const locked = Math.round(angle / step) * step;
   if (!shift && Math.abs(angle - locked) > (SQUARE_LOCK_DEG * Math.PI) / 180) {
     return null;

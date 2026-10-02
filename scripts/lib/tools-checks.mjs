@@ -70,4 +70,39 @@ export async function checkPaint(ctx, page, file) {
   await page.keyboard.press("Escape");
 }
 
+/** Lock to 45° in the Snap menu: a near-diagonal Line lands on 45°, and the choice is kept. */
+export async function checkPolar(ctx, page, file) {
+  await page.click('[data-flyout="snap"]');
+  await page.waitForTimeout(200);
+  await ctx.shot(page, "snap-menu");
+  await page.click("[data-polar-toggle]");
+  const s = await waitSettings(ctx, (x) => x.polarLock === true);
+  ctx.report("polar-lock-saved", s.polarLock === true, {});
+  await page.keyboard.press("Escape");
+  await armTool(page, "line");
+  const before = shapesOf(file).length;
+  const vp = await viewportMapper(page);
+  await clickAt(page, vp, 10, 12);
+  await clickAt(page, vp, 12, 14.1);
+  const job = await waitForJob(file, (j) => (sheetOf(j)?.shapes ?? []).length > before);
+  const g = (sheetOf(job)?.shapes ?? []).at(-1)?.geom;
+  const angle = g ? (Math.atan2(g.b.yIn - g.a.yIn, g.b.xIn - g.a.xIn) * 180) / Math.PI : null;
+  ctx.report("near-diagonal-locks-45", angle !== null && Math.abs(angle - 45) < 0.01, { angle });
+  await ctx.shot(page, "diagonal-45");
+  // Off again: the same press stays where it was put.
+  await page.keyboard.press("Escape");
+  await page.click('[data-flyout="snap"]');
+  await page.click("[data-polar-toggle]");
+  const off = await waitSettings(ctx, (x) => !x.polarLock);
+  await page.keyboard.press("Escape");
+  await armTool(page, "line");
+  const count = shapesOf(file).length;
+  await clickAt(page, vp, 10, 9);
+  await clickAt(page, vp, 12, 11.1);
+  const job2 = await waitForJob(file, (j) => (sheetOf(j)?.shapes ?? []).length > count);
+  const g2 = (sheetOf(job2)?.shapes ?? []).at(-1)?.geom;
+  const free = g2 ? (Math.atan2(g2.b.yIn - g2.a.yIn, g2.b.xIn - g2.a.xIn) * 180) / Math.PI : null;
+  ctx.report("off-leaves-it-free", !off.polarLock && free !== null && Math.abs(free - 45) > 0.5, { free });
+}
+
 export { clickAt, dblAt, viewportMapper, waitForJob, readJob, sheetOf, settings, waitSettings };
