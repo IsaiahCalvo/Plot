@@ -131,8 +131,6 @@ export function saveDotClass(value: SaveState): string {
 // §2.7. Every one of these is a fact, not a message. The strip never toasts.
 
 export type StatusFacts = {
-  /** Feet and inches, or `—` when the pointer is off the sheet. */
-  cursor: string | null;
   scaleLabel: string;
   snapOn: boolean;
   paperSize: string | null;
@@ -144,9 +142,8 @@ export type StatusFacts = {
 };
 
 export const statusFacts: Store<StatusFacts> = createStore<StatusFacts>(
-  { cursor: null, scaleLabel: "None", snapOn: true, paperSize: null, sheetInSet: null, warning: null },
+  { scaleLabel: "None", snapOn: true, paperSize: null, sheetInSet: null, warning: null },
   (a, b) =>
-    a.cursor === b.cursor &&
     a.scaleLabel === b.scaleLabel &&
     a.snapOn === b.snapOn &&
     a.paperSize === b.paperSize &&

@@ -15,7 +15,6 @@ import {
   centerScroll,
   clampZoom,
   contentPointUnderPointer,
-  cursorReadout,
   fitWidthZoom,
   fitZoom,
   overscrollMargin,
@@ -1311,26 +1310,9 @@ export function bindDesk(input: {
   desk.addEventListener("pointerup", endPinch);
   desk.addEventListener("pointercancel", endPinch);
 
-  // §2.7 — the status strip states facts, so the desk fills in the two it owns.
-  const scale = sheet.viewport.underlay ? pageScaleOf(sheet.viewport.underlay) : null;
+  // The scale button names the Sheet's Drawing Scale. No cursor readout:
+  // Isaiah does not want the pointer's position shown (2026-10-02).
   statusFacts.set({ ...statusFacts.get(), scaleLabel: drawingScaleForSheet(sheet) ?? "None" });
-  desk.addEventListener("pointermove", (event) => {
-    if (pinch.size > 0) {
-      return;
-    }
-    const rect = paper.getBoundingClientRect();
-    const xIn = (event.clientX - rect.left) / (PX_PER_IN * camera.zoom);
-    const yIn = (event.clientY - rect.top) / (PX_PER_IN * camera.zoom);
-    const onPaper =
-      xIn >= 0 && yIn >= 0 && xIn <= sheet.template.paper.widthIn && yIn <= sheet.template.paper.heightIn;
-    statusFacts.set({
-      ...statusFacts.get(),
-      cursor: onPaper ? cursorReadout({ xIn, yIn, paperInPerWorldIn: scale?.paperInPerWorldIn ?? null }) : null,
-    });
-  });
-  desk.addEventListener("pointerleave", () => {
-    statusFacts.set({ ...statusFacts.get(), cursor: null });
-  });
 
   /** A finger that has already lifted cannot be captured; the pan still runs. */
   const capturePan = (pointerId: number): void => {
