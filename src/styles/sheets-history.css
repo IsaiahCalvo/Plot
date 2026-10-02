@@ -475,3 +475,23 @@ body.is-row-drag .sl-drop-hint {
     min-height: 44px;
   }
 }
+
+/* --- The closet card (Section G) ----------------------------------------- */
+
+.closet-card {
+  width: 300px;
+}
+
+.closet-card-sub {
+  margin: 0;
+  padding: 0 var(--sp-2);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.closet-card-checks {
+  margin: 0;
+  padding: 0 var(--sp-2) 0 calc(var(--sp-2) + 14px);
+  font-size: var(--text-sm);
+  color: var(--ink);
+}

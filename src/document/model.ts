@@ -222,6 +222,9 @@ import {
 import { withDetailSheets } from "./detail-sheets.ts";
 import { applyFrontAction, FrontActionError, isFrontAction, type FrontAction } from "./front-actions.ts";
 import { parseFrontMatter, parseSetIssues, type FrontMatter, type SetIssue } from "./front-matter.ts";
+import { applyClosetSettingAction, isClosetSettingAction, parseClosetSettings, type ClosetSettingAction } from "./wall-fields/actions.ts";
+import type { ClosetSetting } from "./wall-fields/closets.ts";
+import { withWallFieldSheets } from "./wall-fields/sheets.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -393,6 +396,8 @@ export type PlotDocument = {
   readonly front?: FrontMatter;
   /** The set's issues, oldest first: the Drawing List's X columns. Missing reads as none. */
   readonly issues?: readonly SetIssue[];
+  /** The wall fields' per-closet settings (wall-fields/closets.ts), keyed by closet id or room key. Absent: every closet on the defaults. */
+  readonly closetSettings?: readonly ClosetSetting[];
 };
 
 /** The Project's Device symbol size in paper inches. */
@@ -550,6 +555,7 @@ export type PlotAction =
   | DimensionAction
   | TypicalAction
   | FrontAction
+  | ClosetSettingAction
   | LayerAction
   | RenumberAction
   | SheetAction
@@ -1476,7 +1482,7 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  return detailsInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held)))))));
+  return wallsInStep(input.document, detailsInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held))))))));
 }
 
 /**
@@ -1489,6 +1495,13 @@ function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (same) return after;
   const changed = linksStep(after, before.devices);
   return Object.keys(changed).length === 0 ? after : { ...after, ...changed };
+}
+
+/** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
+function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.closetSettings === before.closetSettings && after.cableTypes === before.cableTypes)) return after;
+  const sections = withWallFieldSheets(after);
+  return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
 
 /**
@@ -1604,6 +1617,9 @@ function applyActionCore(input: {
     } catch (error) {
       throw new PlotDocumentError(error instanceof LinkError ? error.message : "That link edit could not be made");
     }
+  }
+  if (isClosetSettingAction(action)) {
+    return { ...document, closetSettings: applyClosetSettingAction(document.closetSettings, action), project: { ...document.project, updatedAt: nowIso(input.now) } };
   }
   if (isTypicalAction(action)) {
     try {
@@ -2781,6 +2797,10 @@ export function parsePlot(text: string): PlotDocument {
     ...parseTypicalParts(raw),
     // A PLT from before the front Sheets: default cover facts, no issues recorded.
     ...frontParts(raw),
+    ...(() => {
+      const closetSettings = parseClosetSettings(raw.closetSettings);
+      return closetSettings ? { closetSettings } : {};
+    })(),
   };
   const linked = syncAllDeviceLinks(parsed);
   if (linked !== parsed.devices) (parsed as { devices: readonly Device[] }).devices = linked;

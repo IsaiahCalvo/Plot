@@ -1,0 +1,89 @@
+import { TEXT, WEIGHT, pt, wrap, type Prim } from "../typical-gen/geometry.ts";
+import { keyAt } from "../typical-gen/av-view-parts.ts";
+import type { ClosetGear, GearItem } from "./gear.ts";
+
+/**
+ * The words under a wall layout: the key (bubble, maker, description, part
+ * number), the current table the electrician sizes the circuits from
+ * (decision 9, summed from the parts), and the terminations: which Devices
+ * land on which box, as tag ranges the way the riser writes them.
+ */
+
+const ROW = pt(8.5);
+
+export type Block = { prims: Prim[]; h: number };
+
+export function keyLine(g: GearItem): string {
+  return [g.maker, g.description, g.partNumber].filter(Boolean).join(", ") + (g.byOthers ? " (by others)" : "");
+}
+
+export function keyList(entries: readonly { key: number; text: string }[], x: number, y: number, w: number): Block {
+  const out: Prim[] = [{ t: "text", x, y: y + pt(6), s: "Key", size: TEXT.body, bold: true, tag: "keyHead" }];
+  let cy = y + pt(16);
+  for (const e of entries) {
+    out.push(...keyAt(x + pt(5), cy - pt(1.8), e.key));
+    const lines = wrap(e.text, TEXT.body, w - pt(16));
+    lines.forEach((s, k) => out.push({ t: "text", x: x + pt(13), y: cy + k * ROW, s, size: TEXT.body, tag: "keyText" }));
+    cy += Math.max(1, lines.length) * ROW + pt(3);
+  }
+  return { prims: out, h: cy - y };
+}
+
+/** Rows of two columns with rules, a bold header and a bold total. */
+export function table(title: string, head: [string, string], rows: readonly [string, string][], total: [string, string] | null, x: number, y: number, w: number): Block {
+  const w2 = pt(52);
+  const w1 = w - w2;
+  const out: Prim[] = [{ t: "text", x, y: y + pt(6), s: title, size: TEXT.body, bold: true, tag: "tableTitle" }];
+  let cy = y + pt(10);
+  const rule = (yy: number): Prim => ({ t: "line", x1: x, y1: yy, x2: x + w, y2: yy, w: WEIGHT.thin, tag: "tableRule" });
+  const cell = (s: string, yy: number, right: boolean, bold: boolean): Prim => ({ t: "text", x: right ? x + w - pt(3) : x + pt(3), y: yy, s, size: TEXT.body, anchor: right ? "end" : "start", ...(bold ? { bold: true } : {}), tag: "tableCell" });
+  const top = cy;
+  out.push(rule(cy));
+  const all: [string, string, boolean][] = [[head[0], head[1], true], ...rows.map(([a, b]) => [a, b, false] as [string, string, boolean]), ...(total ? [[total[0], total[1], true] as [string, string, boolean]] : [])];
+  for (const [a, b, bold] of all) {
+    const lines = wrap(a, TEXT.body, w1 - pt(6));
+    lines.forEach((s, k) => out.push(cell(s, cy + pt(6.3) + k * ROW, false, bold)));
+    out.push(cell(b, cy + pt(6.3), true, bold));
+    cy += Math.max(1, lines.length) * ROW;
+    out.push(rule(cy));
+  }
+  for (const xx of [x, x + w1, x + w]) out.push({ t: "line", x1: xx, y1: top, x2: xx, y2: cy, w: WEIGHT.thin, tag: "tableRule" });
+  return { prims: out, h: cy - y };
+}
+
+export const amps = (n: number) => `${n.toFixed(2)} A`;
+
+/** Every powered thing in the closet, the rack as its UPS. */
+export function currentRows(gear: ClosetGear): { rows: [string, string][]; total: number } {
+  const rows: [string, string][] = [];
+  let total = 0;
+  const add = (g: GearItem, name: string) => {
+    if (g.amps !== undefined) { rows.push([name, amps(g.amps)]); total += g.amps; }
+    else if (g.power) rows.push([name, g.power]);
+  };
+  for (const g of gear.wall) if (g.kind !== "rack") add(g, `${g.tag}, ${g.partNumber || g.label}`);
+  const ups = gear.rack?.items.find((g) => g.kind === "ups");
+  if (ups) add(ups, `${ups.tag}, ${ups.partNumber} (feeds the rack)`);
+  return { rows, total };
+}
+
+/** "C-1-01 thru C-1-04, C-1-07": consecutive tags of one series become a range. */
+export function tagRanges(tags: readonly string[]): string {
+  const parsed = tags.map((t) => { const m = /^(.*?)(\d+)$/.exec(t); return m ? { pre: m[1]!, n: Number(m[2]), t } : { pre: t, n: NaN, t }; });
+  const out: string[] = [];
+  for (let i = 0; i < parsed.length; ) {
+    let j = i;
+    while (j + 1 < parsed.length && parsed[j + 1]!.pre === parsed[i]!.pre && parsed[j + 1]!.n === parsed[j]!.n + 1) j += 1;
+    out.push(j - i >= 2 ? `${parsed[i]!.t} thru ${parsed[j]!.t}` : parsed.slice(i, j + 1).map((p) => p.t).join(", "));
+    i = j + 1;
+  }
+  return out.join(", ");
+}
+
+export function terminationRows(items: readonly GearItem[]): [string, string][] {
+  return items.filter((g) => g.lands.length > 0).map((g) => {
+    const names = [...new Set(g.lands.map((l) => l.tag))];
+    const name = g.tag ? `${g.tag} (${g.partNumber || g.label})` : g.label;
+    return [`${name}: ${tagRanges(names)}`, String(g.lands.length)];
+  });
+}

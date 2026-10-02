@@ -52,11 +52,11 @@ export function detailLayout(host: Pick<DetailHost, "typicals" | "devices">): De
 }
 
 /** The ids a Section's plain Sheets hold, so Plot's detail Sheets never take one. */
-function takenNumbers(section: SectionLike | undefined): Set<string> {
+export function takenNumbers(section: SectionLike | undefined): Set<string> {
   return new Set((section?.sheets ?? []).filter((sheet) => !isDetailSheet(sheet)).map((sheet) => drawingNumber(sheet.id)));
 }
 
-function detailIds(letter: string, count: number, taken: ReadonlySet<string>): string[] {
+export function detailIds(letter: string, count: number, taken: ReadonlySet<string>): string[] {
   const ids: string[] = [];
   for (let n = 1; ids.length < count; n += 1) {
     const id = `${letter}${n}`;
@@ -70,7 +70,7 @@ function detailTitle(kind: TypicalKind, index: number, count: number): string {
   return count > 1 ? `${base} ${index + 1} of ${count}` : base;
 }
 
-function makeDetailSheet(id: string, name: string, projectName: string, existing?: Sheet, titleFrom?: TitleBlock): Sheet {
+export function makeDetailSheet(id: string, name: string, projectName: string, existing?: Sheet, titleFrom?: TitleBlock): Sheet {
   const fresh: Sheet = {
     id,
     name,
@@ -103,6 +103,8 @@ export function withDetailSheets<S extends SectionLike>(host: Omit<DetailHost, "
   const titleFrom = titleSourceSheet(host)?.titleBlock;
   let changed = false;
   const sections = host.sections.map((section): S => {
+    // Section G's detail Sheets are the wall fields (wall-fields/sheets.ts).
+    if (section.letter === "G") return section;
     const wanted = layout.get(section.letter);
     const old = section.sheets.filter(isDetailSheet);
     if (!wanted && old.length === 0) return section;
@@ -120,7 +122,7 @@ export function withDetailSheets<S extends SectionLike>(host: Omit<DetailHost, "
   return changed ? sections : host.sections;
 }
 
-function sameSheet(a: Sheet, b: Sheet): boolean {
+export function sameSheet(a: Sheet, b: Sheet): boolean {
   return a.id === b.id && a.name === b.name && a.titleBlock.drawingTitle === b.titleBlock.drawingTitle && a.kind === b.kind;
 }
 
