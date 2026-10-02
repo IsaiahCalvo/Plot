@@ -6,7 +6,7 @@ export const SCENE_550_P2: Scene = {
   source: "550 Madison submittal Rev2, page 69, column [345.6, 18, 633.6, 774] pt",
   size: [6.75, 10.5],
   title: [0.2817, 0.1425],
-  art: [{"part": "MK3", "box": [0.7575, 1.4625, 0.8175, 0.7226], "rot": 0, "hug": "right", "from": "vector"}, {"part": "MK2", "box": [0.5, 1.7324, 0.7375, 0.2801], "rot": 0, "hug": "top", "from": "vector"}, {"part": "CAM", "box": [0.4911, 2.0083, 0.7472, 0.3384], "rot": 0, "hug": "top", "from": "vector"}],
+  art: [{"part": "MK3", "box": [0.766, 1.516, 0.809, 0.44], "rot": 0, "hug": "right", "from": "vector"}, {"part": "MK2", "box": [0.4969, 1.8419, 0.7361, 0.1361], "rot": 0, "hug": "top", "from": "vector"}, {"part": "CAM", "box": [0.4985, 1.9781, 0.7331, 0.3719], "rot": 0, "hug": "top", "from": "vector"}],
   items: [
     ["p", "M-0.0001 10.5L4.0001 10.5M4.0001 0L-0.0001 0", 1.2, "", {"tag": "frame"}],
     ["p", "M3.9999 10.5L6.625 10.5C6.6942 10.5 6.75 10.4417 6.75 10.3692L6.75 0.1317C6.75 0.0592 6.6942 0 6.625 0L3.9999 0", 1.2, "", {"tag": "frame"}],

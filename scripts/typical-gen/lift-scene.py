@@ -239,7 +239,8 @@ def lift(name, cfg, pdf_dir, ox=0.0, raw_items=False):
     imgs = {im["k"]: im for im in images(page, rect)}
     for a in cfg.get("art", []):
         im = imgs.pop(a["img"]) if "img" in a else None
-        box = ink_box(doc, im, page) if im else tuple(a["rect"])
+        # "rect" with "img": the art box is that rect, not the raster's ink bounds (one picture of several parts).
+        box = tuple(a["rect"]) if "rect" in a else ink_box(doc, im, page)
         bx, by = conv(box[0], box[1])
         n = len(art)
         art.append({"part": a["part"], "box": [bx, by, round((box[2] - box[0]) / 72, 4), round((box[3] - box[1]) / 72, 4)], "rot": a.get("rot", 0), "hug": a.get("hug", "center"), "from": "raster" if im else "vector", **({"tag": a["tag"]} if a.get("tag") else {}), **({"use": a["use"]} if a.get("use") else {})})
