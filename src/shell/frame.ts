@@ -19,6 +19,7 @@ import {
 import type { Sheet } from "../document/sheet.ts";
 import { pageScaleOf } from "../document/scale.ts";
 import type { PlotDocument } from "../document/model.ts";
+import { opensStencil } from "./stencil-open.ts";
 
 /**
  * W1 owns this file. It is the only place that decides what goes in which region
@@ -29,15 +30,9 @@ import type { PlotDocument } from "../document/model.ts";
  * into the left panel, so nothing moves an element after the paint.
  */
 
-/** A Sheet with nothing on it yet: no Devices, no Shapes. */
-function isFreshSheet(document: PlotDocument, sheet: Sheet): boolean {
-  const devices = document.devices.some((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id);
-  return !devices && sheet.shapes.length === 0;
-}
-
 /**
  * The left panel starts closed, as Rayon's does, except that a new, empty
- * Sheet opens the Stencil once: that Sheet's first job is Devices.
+ * plan Sheet opens the Stencil once: that Sheet's first job is Devices.
  */
 function autoOpenStencil(document: PlotDocument, sheet: Sheet | null): void {
   const state = chromeState();
@@ -45,7 +40,7 @@ function autoOpenStencil(document: PlotDocument, sheet: Sheet | null): void {
     return;
   }
   setChromeState({ autoOpenedFor: sheet.id });
-  if (isFreshSheet(document, sheet) && state.leftPanel === null) {
+  if (opensStencil(document, sheet) && state.leftPanel === null) {
     setChromeState({ leftPanel: "stencil", lastLeftPanel: "stencil" });
   }
 }

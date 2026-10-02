@@ -3143,6 +3143,8 @@ export function parsePlot(text: string): PlotDocument {
   const riser = parseRiserData(raw.riser, new Set((links.closets ?? []).map((closet) => closet.id)), new Set(parsed.cableTypes.map((type) => type.id)));
   if (riser) (parsed as { riser?: RiserData }).riser = riser;
   Object.assign(parsed, linksStep(parsed, links.cableRuns ? parsed.devices : null));
+  // A saved job lays its detail Sheets out by today's rules, so a wide Typical (V17) still gets its own Sheet.
+  Object.assign(parsed, { sections: withDetailSheets(parsed) });
   const incoming = parseSelection(raw.selection);
   const selectedSheet = incoming.kind === "none" ? undefined : findSheet(parsed, incoming.sheetId);
   const lastOpenSheetId =

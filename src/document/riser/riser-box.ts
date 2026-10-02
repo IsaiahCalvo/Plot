@@ -102,7 +102,8 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     // Every tick says its cable: the gear's own code, else the patch panel's field code (C01's "A1" to the NVR).
     const codes = head.codes || patch;
     if (codes) out.push(...codeLabel(u, tx, cy, codes, "left", trace));
-    if (index === 0) right = { x: hx + hw, y: cy };
+    // Access runs leave from the first ACP; a paging adapter or master clock (bughunt 2) feeds no door.
+    if (!head.system && heads.findIndex((h) => !h.system) === index) right = { x: hx + hw, y: cy };
   });
   return { items: out, anchors: { left: { x: pp.x, y: ppY }, right } };
 }

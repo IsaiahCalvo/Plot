@@ -78,7 +78,7 @@ function ft(n: number): string {
 export function coverageGapText(gap: CoverageGap): string {
   switch (gap.kind) {
     case "lockOut":
-      return `Lock ${gap.lock} is ${ft(gap.feet)} from the nearest gateway, ${gap.gateway}. Its reach is ${ft(gap.reachFt)}.`;
+      return `Lock ${gap.lock} is ${ft(gap.feet)} from its nearest gateway, ${gap.gateway}, which reaches only ${ft(gap.reachFt)}.`;
     case "radioFar":
       return `Radios ${gap.radio} and ${gap.other} are ${ft(gap.feet)} apart. ${gap.radio} reaches ${ft(gap.reachFt)}.`;
     case "radioOffBeam":

@@ -8,7 +8,7 @@
 
 Screenshots: `bughunt-2/`. Tests: `test/bughunt-2.test.ts` (one per fix), and `test/bughunt-1-left.test.ts` now holds both samples to zero set warnings.
 
-**Count:** 22 bugs. High 2, Medium 12, Low 8. Fixed 14 (finding 2 holds five); 8 left with a recommendation (findings 12 to 17). No console errors or page errors in any browser step.
+**Count:** 22 bugs. High 2, Medium 12, Low 8. All fixed: 14 in the hunt (finding 2 holds five), then the 8 it left (findings 12 to 17) on its recommendations. No console errors or page errors in any browser step.
 
 ## Fixed
 
@@ -76,37 +76,45 @@ Screenshots: `bughunt-2/`. Tests: `test/bughunt-2.test.ts` (one per fix), and `t
 - Line set to red stays red; Rectangle keeps navy; a saved "Line · Red" draws red; the same tool twice is refused ("… already has this tool").
 - Arc pathway lies on its circle (32 points); Freehand lands; Esc mid-route drops the route, as Line does; Enter, undo, redo work.
 
-## Left, with a recommendation
+## Left, then fixed the same day on the recommendations
+
+Each finding keeps what was seen; "Now" says what Plot does. Tests: `test/bughunt-2-left.test.ts` (15). The plan school was built again with `plot` and issued (17 pages), the pages read at 40 to 150 dpi.
 
 ### 12. The riser draws closet gear as field Devices (Medium)
 - Steps: the plan school. C01.
 - Seen: "To LENS IP (Typ. of 1): LENS-1-01 — Cable not set", "To Paging: AMP-1-01 — Cable not set", PA-1-01 and MC-1-01 as field branches. The LENS cabinet, amplifier, paging adapter and master clock sit in the MDF; the riser already draws a LENS IP and an AMP box there. Lockdown buttons group as "To LENS IP".
 - Recommendation: treat the LENS head end and expansion, AMP, PA and MC as head ends on the riser (`isHeadEnd` in `closet-homes.ts` or a riser-only list), and name the button group "To Lockdown Buttons".
 - Shot: `06-riser-head-ends-as-field.png`.
+- Now: the LENS head end and expansions, AMP, PA and MC are head ends in their closet (`systemHead`, `closet-homes.ts`). The strobes' box reads "LENS IP / LENS-1-01", the speakers' box "AMP-1-01"; PA-1-01 and MC-1-01 hang off the patch panel with their own codes; door runs still leave from the ACP, not from the PA. The buttons read "To Lockdown Buttons (Typ. of 2)", A1 (Typ.). IP buttons stay on their closet's switch: X1 says "To PoE Switch, Own Port", and EDC's rule is a dedicated PoE CAT6 (lens-design.md); wired Stoppers (S codes) run to the LENS cabinet, as strobes do. After: `12-after-riser-head-ends.png`.
 
 ### 13. Every closet with speakers gets its own amplifier (Medium)
 - Seen: IDF 2's wall layout adds AMP-2-01 (TPU60B) and UTI-2-01 for two speakers, though the plan's one AMP-1-01 in the MDF feeds the zone. Same shape as fix 1, for paging.
 - Recommendation: home a speaker line to the closet of the AMP whose Zone names the speaker's zone, as the LENS cabinet now does, and add a closet amplifier only for zones no AMP feeds.
+- Now: that is the rule (`gear-model/paging-feeds.ts`, `zoneFeeds` in `paging-zones.ts`). With the speakers in zone "1 Halls" and AMP-1-01's Zone "1", IDF 2 has no amplifier and no U1 runs; the MDF's AMP-1-01 lands all six speakers. Speakers no AMP feeds still get UTI and AMP in their closet. The riser's IDF box says "To AMP-1-01 (MDF)". The PA's own U1 is no speaker. After: `13-after-one-amp-uti-tag.png`.
 
 ### 14. One long cable list blows up every bubble on the Sheet (Medium)
 - Seen: A9's intercom takes "A1,L2,L3,L4,E1,E2". The bubble size is shared per Sheet, so every bubble on B01 grew to about 1.4 in, and the list still touches the circle.
 - Recommendation: print a door's cables as its composite code (L, as the readers do), or let one bubble shrink its words, not grow the whole Sheet.
 - Shot: `07-bubble-long-cable-list.png`.
+- Now: a bubble prints at most three codes, as the longest library defaults do ("A1,U1,U3", "L,D1,E1"). A longer list prints its door parts as the composite, so A9's intercom reads "A1,L" and B01's bubbles keep their size; anything still long keeps two codes and counts the rest ("N1,A1+2"). The Device Schedule and cable schedule keep every code (`compactCableText`, `tag-bubble.ts`). After: `14-after-bubble-compact.png`.
 
 ### 15. V17 prints at about half size (Medium)
 - Seen: the paging wall cabinet's head-end wiring is wide, so the whole column, key and notes shrink to about 5 pt on Arch D.
 - Recommendation: give V17 the full Sheet width (one detail per Sheet), as wide risers get.
 - Shot: `08-v17-small-print.png`.
+- Now: a generated Typical that would print under 70% of its whole-Sheet size in a column gets a Sheet of its own, one column wide (`needsFullSheet`, `detail-sheets.ts`). V17 prints on V02 at the size other paging details print; M6 and M7 follow the same rule. A saved job lays its detail Sheets out again on open, so V17 never drops off an old V01. After: `15-after-v17-full-sheet.png`.
 
 ### 16. The UTI's tag prints under its box (Low)
 - Seen: on the wall layouts the UTI box is too short for its tag, so "UTI-2-01 UTI1" sits below the box, near the AMP's.
 - Recommendation: draw a tag outside the box only when there is room; else above it.
 - Shot: `10-uti-tag-below-box.png`.
+- Now: a short box's words go beside it on the right when its column has the room, clear of the nipples; else under it, with the room packing leaves sized to the words (`draw-wall.ts`). A short box whose words fit inside (the AC12) puts its key under them, not on them. After: `13-after-one-amp-uti-tag.png`.
 
 ### 17. Small words (Low)
 - Verkada door terminations read "12V+ (AUX; AC12: 12V Out +)" on an AC43: the terminal name covers both boards. Recommendation: name the terminal per board when the panel is known.
 - The Blocks panel opens on a first visit to G and H Sheets, where nothing can be placed. Recommendation: open it only on plan Sheets.
 - Coverage: "Its reach is 60 ft." after naming a lock and a gateway; "WAP-1-01 reaches 60 ft." says whose.
+- Now: terminations name the board's own terminal once the panel is known: "12V+ (AUX)" on an AC42 or AC43, "12V+ (AUX1)" on an AC62, "12V Out +" on an AC12 (`onBoard`, `panel-layout/terminals.ts`). The Blocks open on their own only on a new, empty plan Sheet (`shell/stencil-open.ts`). Coverage reads "Lock CR-1-02 is 78 ft from its nearest gateway, WAP-1-01, which reaches only 60 ft."
 
 ## Tests
 
@@ -114,3 +122,4 @@ Screenshots: `bughunt-2/`. Tests: `test/bughunt-2.test.ts` (one per fix), and `t
 - `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`: 218 files passed, 3 skipped (env-gated); 2684 tests passed, 3 skipped, 0 failed. New: `test/bughunt-2.test.ts` (18 tests).
 - `npm run test:walk` (throwaway jobs root): 97 steps, 0 failures.
 - `npm run site:build`: builds (34 files, 12.9 MB); both seeds issue with no warning.
+- After findings 12 to 17: `npx tsc --noEmit` clean; vitest 219 files passed, 3 skipped; 2699 tests passed, 3 skipped, 0 failed (new: `test/bughunt-2-left.test.ts`, 15); `npm run test:walk` 97 steps, 0 failures; `npm run site:build` builds (34 files, 12.9 MB). No typical drawing changed, so the typical review images and manifest stand.

@@ -121,7 +121,7 @@ describe("strobe and speaker runs on the riser (ruling 4)", () => {
     const doc = lensSchool(3, 2, withSpeakers);
     const model = buildRiserModel(doc);
     const direct = (name: string) => model.closets.find((c) => c.closet.name === name)?.direct?.map((d) => `${d.code} -> ${d.lines.join(" ")}`);
-    expect(direct("MDF")).toEqual(["(3) S1 -> LENS IP"]);
+    expect(direct("MDF")).toEqual(["(3) S1 -> LENS IP LENS-1-01"]);
     expect(direct("IDF 2")).toEqual(["(2) S1 -> To LENS IP (MDF)", "(2) U1 -> AMP"]);
     const texts = riserSheets(doc).flatMap((sheet) => riserItemsForSheet(doc, sheet)).flatMap((i) => (i.kind === "text" ? [i.text] : []));
     expect(texts.filter((t) => /^[SU]\d+H? Patch$/.test(t))).toEqual([]);

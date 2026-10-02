@@ -6,7 +6,7 @@ import { rackFor } from "./rack-fill.ts";
 import { verkadaControllers } from "../gear-model/rules.ts";
 import { currentRows } from "./draw-tables.ts";
 import { closetAccess } from "../gear-model/closet-access.ts";
-import { headEnds } from "../gear-model/head-ends.ts";
+import { pagingPlan } from "../gear-model/paging-feeds.ts";
 import { lensWall } from "../gear-model/lens-head.ts";
 
 /**
@@ -105,12 +105,17 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
     wall.push({ ...item(box.equipment, `acp:${box.tag}`, box.tag, false, lands, box.deviceId), panelTag: box.panelTag });
   }
   const lensPanel = wall.some((g) => g.partNumber === "LENS");
-  const speakers = unique(paging).map((device) => ({ device, typical: typicalOf(host, device) }));
-  for (const box of headEnds({ floor: closet.floor, speakers }, warnings)) {
-    wall.push(item(box.equipment, `head:${box.tag}`, box.tag, false, box.lands.map((l) => ({ ...l, code: "U1" }))));
+  const all = closets ?? closetsOf(host);
+  // Paging: a speaker an AMP on the plan feeds runs to that AMP's closet (bughunt 2, finding 13).
+  const speakerPlan = pagingPlan(host, closet, all, unique(paging), (d) => typicalOf(host, d), warnings);
+  for (const box of speakerPlan.boxes) {
+    wall.push(item(box.equipment, `head:${box.tag}`, box.tag, false, box.lands.map((l) => ({ ...l, code: "U1" })), box.deviceId));
+  }
+  for (const [list, sign] of [[speakerPlan.leaving, -1], [speakerPlan.arriving, 1]] as const) {
+    for (const d of list) for (const run of homeRunsOf(host, d)) if (run.code === "U1") runs.set("U1", (runs.get("U1") ?? 0) + sign * run.count);
   }
   // LENS: the head end cabinet and its expansions, in the one closet that holds them (ruling 2026-10-02).
-  const lens = lensPanel ? null : lensWall(host, closets ?? closetsOf(host));
+  const lens = lensPanel ? null : lensWall(host, all);
   if (lens?.closetKey === closet.key) for (const box of lens.boxes) wall.push(item(box.equipment, `lens:${box.tag}`, box.tag, false, [...box.lands], box.deviceId));
   if (alarm.length > 0) wall.push(item(GEAR.BP52!, "alarm", `AP-${closet.floor}-01`, false, unique(alarm).map((d, n) => ({ deviceId: d.id, tag: d.name, code: "D3", at: `Zone ${n + 1}` }))));
   // Network: the drops, and the gear's own.

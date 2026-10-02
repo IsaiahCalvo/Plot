@@ -1,6 +1,7 @@
 import type { Device, Stencil } from "./device.ts";
 import { PANEL_SECTION, PANEL_SECTION_TITLE, panelSheetTitles, type PanelSheetHost } from "./panel-sheets.ts";
-import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, withSetWideTitle, type Sheet, type TitleBlock } from "./sheet.ts";
+import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "./sheet.ts";
+import { generatedColumn } from "./typical-drawing.ts";
 import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
 import { compareTypicals, TYPICAL_KIND_INFO, TYPICAL_KINDS, type Typical, type TypicalKind } from "./typicals.ts";
 
@@ -36,11 +37,50 @@ export function typicalsInSet(host: Pick<DetailHost, "typicals" | "devices">): T
   return host.typicals.filter((typical) => typical.pinned || used.has(typical.id)).sort(compareTypicals);
 }
 
-/** One kind's Typicals cut into Sheets of `columns` each. */
+/**
+ * One kind's Typicals cut into Sheets of `columns` each. A wide Typical
+ * (V17's head-end cabinet) takes a Sheet of its own, the full width, as a
+ * wide riser does (bughunt 2, finding 15).
+ */
 export function detailPages(typicals: readonly Typical[], columns: number): Typical[][] {
   const pages: Typical[][] = [];
-  for (let at = 0; at < typicals.length; at += columns) pages.push(typicals.slice(at, at + columns));
+  let page: Typical[] = [];
+  for (const typical of typicals) {
+    if (columns > 1 && needsFullSheet(typical, columns)) {
+      if (page.length > 0) pages.push(page);
+      pages.push([typical]);
+      page = [];
+      continue;
+    }
+    page.push(typical);
+    if (page.length === columns) {
+      pages.push(page);
+      page = [];
+    }
+  }
+  if (page.length > 0) pages.push(page);
   return pages;
+}
+
+/** Below this share of the size it would print across the whole Sheet, a column is too narrow for a drawing. */
+const FULL_SHEET_BELOW = 0.7;
+let detailView: { w: number; h: number } | null = null;
+
+/**
+ * True when a generated Typical's drawing, set in one of `columns` columns,
+ * prints at under 70% of the size the whole Sheet gives it: its column, key
+ * and notes would shrink to about 5 pt. The same column math detail-layout.ts uses.
+ */
+export function needsFullSheet(typical: Typical, columns: number): boolean {
+  const generated = generatedColumn(typical);
+  const view = (detailView ??= viewportBoxInches(makeDetailSheet("L1", "", "")));
+  if (!generated?.ok) return false;
+  const box = generated.column.box;
+  const pad = 0.7;
+  const tall = view.h - 1.5;
+  const inColumn = Math.min((view.w / columns - pad) / box.w, tall / box.h);
+  const full = Math.min((view.w - pad) / box.w, tall / box.h);
+  return inColumn < full * FULL_SHEET_BELOW;
 }
 
 export type DetailLayout = { readonly kind: TypicalKind; readonly letter: string; readonly pages: readonly (readonly Typical[])[] };
@@ -145,11 +185,13 @@ export function typicalsOnDetailSheet(host: Pick<DetailHost, "typicals" | "devic
   return entry && index >= 0 ? entry.pages[index] ?? [] : [];
 }
 
-/** Columns this detail Sheet is cut into (its kind's column count). */
-export function detailColumnsOf(host: Pick<DetailHost, "sections">, sheet: Sheet): number {
+/** Columns this detail Sheet is cut into: its kind's column count, or one for a wide Typical's own Sheet. */
+export function detailColumnsOf(host: Pick<DetailHost, "sections" | "typicals" | "devices">, sheet: Sheet): number {
   const section = host.sections.find((item) => item.sheets.some((one) => one.id === sheet.id));
   const kind = TYPICAL_KINDS.find((item) => TYPICAL_KIND_INFO[item].section === section?.letter);
-  return kind ? TYPICAL_KIND_INFO[kind].columns : 3;
+  const columns = kind ? TYPICAL_KIND_INFO[kind].columns : 3;
+  const shown = typicalsOnDetailSheet(host, sheet);
+  return columns > 1 && shown.length === 1 && needsFullSheet(shown[0]!, columns) ? 1 : columns;
 }
 
 /** "A1 (L01)": the Typical's code and the detail Sheet it prints on. */
