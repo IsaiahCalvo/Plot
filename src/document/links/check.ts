@@ -53,7 +53,8 @@ function checkRuns(host: CheckHost, devices: ReadonlyMap<string, Device>): Model
     for (const end of [run.a, run.b]) {
       const key = landedOn(end);
       if (key) onPort.set(key, [...(onPort.get(key) ?? []), run]);
-      if (end.kind === "port" && end.port === "" && findEquipment(host, end.equipmentId)) out.push(finding("Not landed", `noport:${run.id}`, `${name} reaches ${endText(host, end).replace(/, port not chosen$/, "")}, but no port is chosen.`, at));
+      const whose = device ? `${device.name}'s ${name}` : name.charAt(0).toUpperCase() + name.slice(1);
+      if (end.kind === "port" && end.port === "" && findEquipment(host, end.equipmentId)) out.push(finding("Not landed", `noport:${run.id}`, `${whose} reaches ${endText(host, end).replace(/, port not chosen$/, "")}, but no port is chosen.`, at));
     }
     if (run.b.kind === "open" || run.a.kind === "open") {
       const where = device ? `${device.name}'s ${name}` : name;
@@ -73,15 +74,19 @@ function checkRuns(host: CheckHost, devices: ReadonlyMap<string, Device>): Model
     }
   }
   for (const [key, runs] of onPort) {
-    const cables = runs.filter((run) => !run.cord);
-    const cords = runs.filter((run) => run.cord);
-    if (cables.length < 2 && cords.length < 2) continue;
     const [equipmentId, port] = key.split("\u0000") as [string, string];
+    // A patch panel port takes one cable behind and one cord in front; any other port is one jack.
+    const panel = findEquipment(host, equipmentId)?.kind === "patchPanel";
+    const cords = runs.filter((run) => run.cord).length;
+    if (panel ? runs.length - cords < 2 && cords < 2 : runs.length < 2) continue;
     const where = endText(host, { kind: "port", equipmentId, port });
-    const who = cables.length >= 2 ? cables.map((run) => (run.a.kind === "device" ? devices.get(run.a.deviceId)?.name : undefined) ?? cableName(host, run)) : [];
+    // Devices first, cords last: "C-1-02 and a patch cord".
+    const named = (panel && runs.length - cords >= 2 ? runs.filter((run) => !run.cord) : runs).slice().sort((x, y) => Number(Boolean(x.cord)) - Number(Boolean(y.cord)));
+    const who = named.map((run) => (run.cord ? "a patch cord" : (run.a.kind === "device" ? devices.get(run.a.deviceId)?.name : undefined) ?? cableName(host, run)));
     const list = who.length === 2 ? `${who[0]} and ${who[1]} both` : `${who.slice(0, -1).join(", ")} and ${who.at(-1)} all`;
-    const sentence = who.length >= 2 ? `${list} land on ${where}.` : `${cords.length} patch cords plug into ${where}.`;
-    out.push(finding("Port taken", `taken:${key}`, sentence, { equipmentId, ...(cables[0]?.a.kind === "device" ? { deviceId: cables[0].a.deviceId } : {}) }));
+    const sentence = `${list.charAt(0).toUpperCase()}${list.slice(1)} land on ${where}.`;
+    const first = runs.find((run) => run.a.kind === "device");
+    out.push(finding("Port taken", `taken:${key}`, sentence, { equipmentId, ...(first?.a.kind === "device" ? { deviceId: first.a.deviceId } : {}) }));
   }
   return out;
 }
@@ -110,7 +115,8 @@ function checkDevice(host: CheckHost, device: Device, typical: Typical | null, r
   }
   const series = findSeries(host.stencil, device.seriesId);
   const expected = series ? formatDeviceName(series, device.buildingFloor, device.sequence) : device.name;
-  if (expected !== device.name) out.push(finding("Tag", `series:${device.id}`, `${device.name} should read ${expected} by its Series and floor.`, at));
+  // A tag typed in a Schedule is allowed; worth knowing, since renumbering will not touch it the same way.
+  if (expected !== device.name) out.push({ ...finding("Tag", `series:${device.id}`, `${device.name} is typed by hand; its Series and floor would give ${expected}.`, at), level: "note" });
   return out;
 }
 
@@ -130,6 +136,17 @@ export function checkModel(host: CheckHost): ModelFinding[] {
     out.push(...checkDevice(host, device, deviceTypical(host, device), owned.get(device.id) ?? []));
     const key = device.name.trim().toUpperCase();
     seen.set(key, [...(seen.get(key) ?? []), device]);
+  }
+  const tags = new Map<string, CableRun[]>();
+  for (const run of runsOf(host)) {
+    if (run.cord) continue;
+    const tag = cableTag(host, run).trim().toUpperCase();
+    if (tag) tags.set(tag, [...(tags.get(tag) ?? []), run]);
+  }
+  for (const same of tags.values()) {
+    if (same.length < 2) continue;
+    const first = same[0]!;
+    out.push(finding("Tag", `ctag:${first.id}`, `${same.length} cables are tagged ${cableTag(host, first)}. Give each its own label.`, { runId: first.id, ...(first.a.kind === "device" ? { deviceId: first.a.deviceId } : {}) }));
   }
   for (const same of seen.values()) {
     if (same.length > 1) out.push(finding("Tag", `twice:${same[0]!.id}`, `${same.length} Devices are tagged ${same[0]!.name}.`, { deviceId: same[0]!.id }));

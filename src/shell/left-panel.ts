@@ -14,6 +14,7 @@ import { keyText } from "./keymap.ts";
 import { renderTypicalsPaneHtml } from "../sheet/typicals-pane.ts";
 import { rememberTypicalsDocument } from "../sheet/typicals-bind.ts";
 import { saveState } from "./contracts.ts";
+import { renderLinksListHtml } from "../sheet/links-panel.ts";
 
 /**
  * Rayon's left side, measured: a 44px icon rail (43px buttons, 20px glyphs, a
@@ -38,6 +39,7 @@ const RAIL: readonly (readonly { pane: LeftPane; label: string; glyph: IconName;
     { pane: "stencil", label: "Stencil", glyph: "block", key: keyText("panel-stencil") },
     { pane: "schedules", label: "Schedules", glyph: "table", key: keyText("panel-schedules") },
     { pane: "typicals", label: "Typicals", glyph: "typical" },
+    { pane: "links", label: "Links", glyph: "route" },
   ],
   [
     { pane: "notes", label: "Notes", glyph: "notes", key: keyText("panel-notes") },
@@ -70,11 +72,11 @@ function railHtml(fileHtml: string, menuOpen: boolean): string {
     </nav>`;
 }
 
-/** On the phone the Layers drawer holds four panes; these tabs pick one. */
+/** On the phone the Layers drawer holds five panes; these tabs pick one. */
 export function phonePaneTabsHtml(): string {
   const stop = chromeState().phoneStop;
   const pane = chromeState().leftPanel;
-  const tabs: readonly [string, string][] = [["props", "Properties"], ["layers", "Layers"], ["notes", "Notes"], ["schedules", "Schedules"]];
+  const tabs: readonly [string, string][] = [["props", "Properties"], ["layers", "Layers"], ["notes", "Notes"], ["schedules", "Schedules"], ["links", "Links"]];
   return `<div class="phone-pane-tabs seg" role="tablist" aria-label="Show">${tabs
     .map(([id, label]) => {
       const on = id === "props" ? stop === "props" : stop === "layers" && pane === id;
@@ -128,6 +130,10 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
     {
       name: "typicals",
       html: `${head("Typicals")}<div class="pane-body is-flush">${slot("typicals-pane", typicalsPane(input))}</div>`,
+    },
+    {
+      name: "links",
+      html: `${head("Links")}<div class="pane-body is-flush">${slot("links-list", renderLinksListHtml(input.document))}</div>`,
     },
     {
       name: "notes",

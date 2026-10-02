@@ -122,6 +122,6 @@ describe("the model checker", () => {
     raw.devices[1].name = "C-1-01";
     doc = parsePlot(JSON.stringify(raw));
     expect(texts(doc)).toContain("Tag: 2 Devices are tagged C-1-01.");
-    expect(texts(doc)).toContain("Tag: C-1-01 should read C-1-02 by its Series and floor.");
+    expect(texts(doc)).toContain("Tag: C-1-01 is typed by hand; its Series and floor would give C-1-02.");
   });
 });

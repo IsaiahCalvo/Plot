@@ -128,10 +128,16 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
       if (/rack|board|panel/.test(what)) return farEq || ph;
       return ph;
     };
-    return `${head}-${tail.replace(/\b([a-z])\1\b/gi, (ph) => fill(ph))}`;
+    return `${head}-${tail.replace(/\b([a-z])\1\b/gi, (ph) => fill(ph))}${second(run)}`;
   }
   const many = runsOfDevice(host, deviceId).length > 1;
-  return many && code ? `${device.name}-${code}` : device.name;
+  return `${many && code ? `${device.name}-${code}` : device.name}${second(run)}`;
+}
+
+/** A Device's second and later cable of one code: "-2", "-3", so no two cables share a tag. */
+function second(run: CableRun): string {
+  const n = slotIndex(run);
+  return n > 1 ? `-${n}` : "";
 }
 
 export type DeviceCable = {

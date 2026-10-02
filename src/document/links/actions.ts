@@ -30,6 +30,8 @@ export type LinkAction =
   | { readonly type: "addRun"; readonly run: Omit<CableRun, "id" | "slot" | "typed"> & { readonly id?: string } }
   | { readonly type: "deleteRun"; readonly runId: string }
   | { readonly type: "setRunEnd"; readonly runId: string; readonly end: "a" | "b"; readonly to: RunEnd }
+  /** Land a cable's far end on equipment, or on a placed panel Device (its equipment is made the first time). */
+  | { readonly type: "landRun"; readonly runId: string; readonly on: { readonly equipmentId: string } | { readonly deviceId: string }; readonly port?: string }
   | { readonly type: "setRunPathway"; readonly runId: string; readonly pathway: Pathway | null }
   | { readonly type: "setRunLabel"; readonly runId: string; readonly label: string }
   | { readonly type: "setHomeCloset"; readonly deviceIds: readonly string[]; readonly closetId: string | null }
@@ -37,7 +39,7 @@ export type LinkAction =
 
 export const LINK_ACTION_TYPES = [
   "addCloset", "editCloset", "deleteCloset", "addEquipment", "editEquipment", "deleteEquipment",
-  "addRun", "deleteRun", "setRunEnd", "setRunPathway", "setRunLabel", "setHomeCloset", "setFloorRule",
+  "addRun", "deleteRun", "setRunEnd", "landRun", "setRunPathway", "setRunLabel", "setHomeCloset", "setFloorRule",
 ] as const;
 
 export function isLinkAction(action: { readonly type: string }): action is LinkAction {
@@ -126,6 +128,24 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
     }
     case "setRunEnd":
       return editRun(host, action.runId, (run) => ({ ...run, [action.end]: checkEnd(host, action.to) }));
+    case "landRun": {
+      need(runsOf(host), action.runId, "cable");
+      let list = equipment;
+      let target: Equipment;
+      if ("deviceId" in action.on) {
+        const device = need(host.devices, action.on.deviceId, "Device");
+        const mine = equipment.find((item) => item.deviceId === device.id);
+        target = mine ?? { id: newId("eq"), kind: "panel", name: device.name, closetId: null, deviceId: device.id };
+        if (!mine) list = [...equipment, target];
+      } else {
+        target = need(equipment, action.on.equipmentId, "equipment");
+      }
+      const port = action.port?.trim();
+      // A switch or patch panel takes a port, chosen now or next; a panel takes its terminals.
+      const ported = target.kind === "switch" || target.kind === "patchPanel";
+      const to: RunEnd = ported || port ? { kind: "port", equipmentId: target.id, port: port ?? "" } : { kind: "equipment", equipmentId: target.id };
+      return { equipment: list, cableRuns: runsOf(host).map((run) => (run.id === action.runId ? { ...run, b: to } : run)) };
+    }
     case "setRunPathway":
       return editRun(host, action.runId, (run) => {
         if (action.pathway) return { ...run, pathway: action.pathway };
