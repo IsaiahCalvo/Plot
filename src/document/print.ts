@@ -43,6 +43,10 @@ import { drawViewCones } from "./print-view-cones.ts";
 import type { Layer } from "./layers.ts";
 import { drawDetailSheet } from "./print-details.ts";
 import { isDetailSheet } from "./detail-sheets.ts";
+import { drawFrontSheet } from "./print-front.ts";
+import { isFrontSheet } from "./front-sheets.ts";
+import type { FrontHost } from "./front-data.ts";
+import type { FrontMatter, SetIssue } from "./front-matter.ts";
 import type { CableType } from "./cable-types.ts";
 import type { Typical } from "./typicals.ts";
 import type { TagStyle } from "./typical-actions.ts";
@@ -71,6 +75,9 @@ export type PrintDocument = {
   readonly tagStyle?: TagStyle;
   /** For the View cones Layer's color; the built-in color when absent. */
   readonly layers?: readonly Layer[];
+  /** The cover's facts and the set's issue record, for the front Sheets. */
+  readonly front?: FrontMatter;
+  readonly issues?: readonly SetIssue[];
 };
 
 export class IssueError extends Error {
@@ -337,6 +344,13 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
   } else if (isDetailSheet(sheet)) {
     drawDetailSheet(page, document, sheet);
     drawViewportEdge(page, sheet);
+  } else if (isFrontSheet(sheet)) {
+    // The cover, Legend and Drawing List draw themselves from the job; the
+    // cover's numbered Notes print over the empty bottom of its frame.
+    drawFrontSheet(page, document as unknown as FrontHost, sheet);
+    drawShapes(page, sheet);
+    drawViewportEdge(page, sheet);
+    drawNotesFrame(page, sheet);
   } else {
     // Everything in the Viewport is cut at the border's inner edge, as the
     // desk cuts it, and the border prints on top.

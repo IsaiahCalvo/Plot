@@ -220,6 +220,8 @@ import {
   type TypicalAction,
 } from "./typical-actions.ts";
 import { withDetailSheets } from "./detail-sheets.ts";
+import { applyFrontAction, FrontActionError, isFrontAction, type FrontAction } from "./front-actions.ts";
+import { parseFrontMatter, parseSetIssues, type FrontMatter, type SetIssue } from "./front-matter.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -387,6 +389,10 @@ export type PlotDocument = {
   readonly equipment?: readonly Equipment[];
   readonly cableRuns?: readonly CableRun[];
   readonly closetFloorRules?: readonly FloorRule[];
+  /** The cover's own facts and his Legend edits (front-matter.ts). Missing reads as the defaults. */
+  readonly front?: FrontMatter;
+  /** The set's issues, oldest first: the Drawing List's X columns. Missing reads as none. */
+  readonly issues?: readonly SetIssue[];
 };
 
 /** The Project's Device symbol size in paper inches. */
@@ -543,6 +549,7 @@ export type PlotAction =
   | { readonly type: "issueSet"; readonly scope?: PrintScope }
   | DimensionAction
   | TypicalAction
+  | FrontAction
   | LayerAction
   | RenumberAction
   | SheetAction
@@ -1582,6 +1589,14 @@ function applyActionCore(input: {
   now?: Date;
 }): PlotDocument {
   const { document, action } = input;
+  if (isFrontAction(action)) {
+    try {
+      const changed = applyFrontAction(document, action, input.now);
+      return Object.keys(changed).length === 0 ? document : { ...document, ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof FrontActionError ? error.message : "That change to the front Sheets could not be made");
+    }
+  }
   if (isLinkAction(action)) {
     try {
       const changed = applyLinkAction(document, action);
@@ -2764,6 +2779,8 @@ export function parsePlot(text: string): PlotDocument {
     tagCounters: raiseTagCounters(catalog.stencil, catalog.devices, parseTagCounters(raw.tagCounters)),
     // A PLT from before Typicals: the EDC cable list, no Typicals, tags in auto style.
     ...parseTypicalParts(raw),
+    // A PLT from before the front Sheets: default cover facts, no issues recorded.
+    ...frontParts(raw),
   };
   const linked = syncAllDeviceLinks(parsed);
   if (linked !== parsed.devices) (parsed as { devices: readonly Device[] }).devices = linked;
@@ -2813,6 +2830,12 @@ function parseTypicalParts(raw: Record<string, unknown>): { cableTypes: CableTyp
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Typicals are invalid");
   }
+}
+
+function frontParts(raw: Record<string, unknown>): { front?: FrontMatter; issues?: SetIssue[] } {
+  const front = parseFrontMatter(raw.front);
+  const issues = parseSetIssues(raw.issues);
+  return { ...(front ? { front } : {}), ...(issues ? { issues } : {}) };
 }
 
 export function serializePlot(document: PlotDocument): string {

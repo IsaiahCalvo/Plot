@@ -483,3 +483,39 @@
 .underlay-graphic.underlay-detail {
   pointer-events: none;
 }
+
+/* A front Sheet (front-sheet-view.ts): cover, Legend or Drawing List in paper
+   ink, the same items the Issue prints. Hints say what fills an empty part
+   and never print. */
+.front-sheet {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.front-sheet .fs-paper {
+  fill: var(--paper);
+}
+
+.front-sheet .fs-rule,
+.front-sheet .fs-box {
+  fill: none;
+  stroke: var(--paper-ink);
+  stroke-width: 0.01;
+}
+
+.front-sheet .fs-text {
+  fill: var(--paper-ink);
+  font-family: var(--font-paper);
+}
+
+.front-sheet .fs-text.is-bold {
+  font-weight: 700;
+}
+
+.front-sheet .fs-hint {
+  fill: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-style: italic;
+}

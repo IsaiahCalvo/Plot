@@ -233,6 +233,10 @@ const LABELS: Record<string, string | null> = {
   setSheetBuildingFloor: "Change building floor",
   resizeSheetByRatio: "Resize everything by ratio",
   buildPatchingSchedule: "Build the Patching Schedule",
+  createFrontSheets: "Add the front Sheets",
+  setFrontCombine: "Change the Drawing List Sheet",
+  editFront: "Change the front Sheets",
+  recordIssue: "Record issue",
 
   // Devices and the Stencil.
   dropDevice: "Place Device",

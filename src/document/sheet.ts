@@ -10,6 +10,7 @@ export const AUTHORED_SHEET_KINDS = [
   "cover",
   "key",
   "legend",
+  "drawingList",
   "plan",
   "typical",
   "detail",
@@ -201,8 +202,8 @@ export function titleBlockScaleLabel(sheet: Sheet): string {
   if (sheet.kind === "schedule") {
     return "";
   }
-  // Schneider's detail Sheets print "None": their details have no scale (typicals study).
-  if (sheet.kind === "detail") {
+  // Schneider's detail and front Sheets print "None": they have no scale (typicals and cover studies).
+  if (sheet.kind === "detail" || ((sheet.kind === "cover" || sheet.kind === "legend" || sheet.kind === "drawingList") && !sheet.viewport.underlay)) {
     return "None";
   }
   const label = drawingScaleLabel(sheet);

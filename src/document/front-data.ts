@@ -1,0 +1,196 @@
+import { abbreviationMeaning, abbreviationsInSet } from "./abbreviations.ts";
+import type { CableType } from "./cable-types.ts";
+import { typicalSheetOf, typicalsInSet } from "./detail-sheets.ts";
+import type { Device, FigureId, Series, Stencil } from "./device.ts";
+import { frontOf, statusWord, type Abbreviation, type FrontMatter, type SetIssue } from "./front-matter.ts";
+import { frontSheetOf } from "./front-sheets.ts";
+import { usedRevisions } from "./revisions.ts";
+import { authoredSheets, drawingNumber, type Sheet } from "./sheet.ts";
+import { bubblesOn } from "./tag-bubble.ts";
+import { typicalCode, type Typical } from "./typicals.ts";
+
+/**
+ * What the front Sheets print, read from the job (front-of-set decisions 3,
+ * 5, 6, 11, 12). Nothing here is typed twice: the cover's project lines come
+ * from the title blocks, the Legend from the placed Devices, the Drawing List
+ * from the Sheets and the issue record. Change the job and these change.
+ */
+
+export type FrontHost = {
+  readonly project: { readonly name: string };
+  readonly sections: readonly { readonly letter: string; readonly title: string; readonly sheets: readonly Sheet[] }[];
+  readonly stencil: Stencil;
+  readonly devices: readonly Device[];
+  readonly cableTypes?: readonly CableType[];
+  readonly typicals?: readonly Typical[];
+  readonly tagStyle?: "auto" | "name" | "bubble";
+  readonly front?: FrontMatter;
+  readonly issues?: readonly SetIssue[];
+};
+
+export type CoverFacts = {
+  readonly projectName: string;
+  readonly site: string;
+  readonly address: string;
+  readonly submittal: string;
+  readonly systems: string;
+  readonly date: string;
+  readonly jobNumber: string;
+  readonly revision: string;
+  readonly basis: string;
+  readonly status: string;
+  readonly company: { readonly address: string; readonly phone: string; readonly site: string };
+};
+
+/** The cover Sheet's own value first, then the first Sheet in the set that has one. */
+function shared(host: FrontHost, pick: (sheet: Sheet) => string): string {
+  const cover = frontSheetOf(host.sections, "cover");
+  const order = cover ? [cover, ...authoredSheets(host)] : authoredSheets(host);
+  return order.map(pick).find((value) => value.trim())?.trim() ?? "";
+}
+
+export function newestIssue(host: Pick<FrontHost, "issues">): SetIssue | null {
+  return host.issues && host.issues.length > 0 ? host.issues[host.issues.length - 1]! : null;
+}
+
+export function coverFacts(host: FrontHost): CoverFacts {
+  const front = frontOf(host);
+  const issue = newestIssue(host);
+  // Before the first recorded issue, the newest title block row stands in.
+  const cover = frontSheetOf(host.sections, "cover");
+  const row = cover ? usedRevisions(cover.titleBlock.revisions).at(-1)?.row : undefined;
+  return {
+    projectName: shared(host, (sheet) => sheet.titleBlock.projectName) || host.project.name,
+    site: shared(host, (sheet) => sheet.titleBlock.site),
+    address: shared(host, (sheet) => sheet.titleBlock.address),
+    submittal: front.submittalNumber.trim(),
+    systems: shared(host, (sheet) => sheet.titleBlock.systemsDescription),
+    date: issue?.date ?? row?.date ?? "",
+    jobNumber: front.jobNumber.trim(),
+    revision: issue?.number ?? row?.number ?? "",
+    basis: front.basisLine.trim() || issue?.basis || "",
+    status: statusWord(front),
+    company: {
+      address: shared(host, (sheet) => sheet.titleBlock.companyAddress),
+      phone: shared(host, (sheet) => sheet.titleBlock.companyPhone),
+      site: shared(host, (sheet) => sheet.titleBlock.companySite),
+    },
+  };
+}
+
+export type LegendSymbol = { readonly blockId: string; readonly figure: FigureId; readonly code: string; readonly name: string; readonly hidden: boolean; readonly placed: number };
+
+/** Devices on Sheets of the set, per Block. */
+export function placedCounts(host: FrontHost): Map<string, number> {
+  const ids = new Set(authoredSheets(host).map((sheet) => sheet.id));
+  const counts = new Map<string, number>();
+  for (const device of host.devices) {
+    if (device.placement.kind === "placed" && ids.has(device.placement.sheetId)) counts.set(device.blockId, (counts.get(device.blockId) ?? 0) + 1);
+  }
+  return counts;
+}
+
+const isCode = (name: string): boolean => /^[A-Z][A-Z0-9/]{0,5}$/.test(name.trim());
+
+/**
+ * Every Block of the Stencil as a Legend row, in Stencil order. `hidden` rows
+ * are the ones the Legend leaves out: never placed and not added, or hidden by
+ * hand. The panel lists all of them so he can add or hide a row.
+ */
+export function legendRows(host: FrontHost): LegendSymbol[] {
+  const front = frontOf(host);
+  const counts = placedCounts(host);
+  return host.stencil.blocks.map((block) => {
+    const placed = counts.get(block.id) ?? 0;
+    const shown = (placed > 0 && !front.legendHidden.includes(block.id)) || front.legendAdded.includes(block.id);
+    const code = isCode(block.name) ? block.name.trim() : "";
+    const name = (code && abbreviationMeaning(code)) || block.name;
+    return { blockId: block.id, figure: block.figure, code, name, hidden: !shown, placed };
+  });
+}
+
+export function legendSymbols(host: FrontHost): LegendSymbol[] {
+  return legendRows(host).filter((row) => !row.hidden);
+}
+
+/** Cable codes the set uses: on its Devices and its printed Typicals, with a composite's members. */
+export function cablesInSet(host: FrontHost): CableType[] {
+  const types = host.cableTypes ?? [];
+  const ids = new Set<string>();
+  const add = (spec: Device["cable"] | Typical["defaultCable"] | null | undefined): void => {
+    if (spec?.kind === "list") spec.items.forEach((item) => ids.add(item.cableTypeId));
+  };
+  const placed = new Set(authoredSheets(host).map((sheet) => sheet.id));
+  host.devices.filter((device) => device.placement.kind !== "placed" || placed.has(device.placement.sheetId)).forEach((device) => add(device.cable));
+  typicalsInSet({ typicals: host.typicals ?? [], devices: host.devices }).forEach((typical) => add(typical.defaultCable));
+  const used = types.filter((type) => ids.has(type.id));
+  // A composite (L = L1, L2, L3, L4) brings the cables it names.
+  const named = new Set(used.flatMap((type) => [...type.description.matchAll(/\b[A-Z]{1,2}\d\b/g)].map((match) => match[0])));
+  return types.filter((type) => ids.has(type.id) || named.has(type.code));
+}
+
+export type TypicalIndexRow = { readonly code: string; readonly title: string; readonly sheet: string };
+
+export function typicalIndex(host: FrontHost): TypicalIndexRow[] {
+  const typicals = host.typicals ?? [];
+  return typicalsInSet({ typicals, devices: host.devices }).map((typical) => ({
+    code: typicalCode(typical),
+    title: [typical.title, typical.subtitle].filter(Boolean).join(", "),
+    sheet: typicalSheetOf({ typicals, devices: host.devices, sections: host.sections }, typical.id) ?? "",
+  }));
+}
+
+/** The tag grammar the Legend's Device Labeling box spells out. */
+export type Labeling = { readonly pattern: string; readonly types: readonly Abbreviation[]; readonly floor: boolean; readonly bubble: boolean };
+
+function patternOf(series: Series): string {
+  return series.pieces.map((piece) => (piece.kind === "text" ? "XX" : piece.kind === "floor" ? "YY" : "ZZ")).join("-");
+}
+
+export function labeling(host: FrontHost): Labeling | null {
+  const blocks = new Set(legendSymbols(host).map((row) => row.blockId));
+  const used = host.stencil.blocks.filter((block) => blocks.has(block.id));
+  const series = [...new Map(used.map((block) => [block.seriesId, host.stencil.series.find((item) => item.id === block.seriesId)])).values()].filter((item): item is Series => Boolean(item));
+  if (series.length === 0) return null;
+  const types = new Map<string, string>();
+  for (const block of used) {
+    const prefix = host.stencil.series.find((item) => item.id === block.seriesId)?.pieces.find((piece) => piece.kind === "text");
+    if (prefix?.kind === "text" && !types.has(prefix.value)) types.set(prefix.value, abbreviationMeaning(prefix.value) || block.name);
+  }
+  return {
+    pattern: patternOf(series[0]!),
+    types: [...types].map(([code, meaning]) => ({ code, meaning })),
+    floor: series.some((item) => item.pieces.some((piece) => piece.kind === "floor")),
+    bubble: bubblesOn({ devices: host.devices, typicals: host.typicals, cableTypes: host.cableTypes, tagStyle: host.tagStyle }),
+  };
+}
+
+/** The words the set prints, to find the abbreviations it uses. */
+function setTexts(host: FrontHost): string[] {
+  const sheets = authoredSheets(host);
+  return [
+    ...host.devices.map((device) => device.name),
+    ...legendSymbols(host).map((row) => row.code),
+    ...sheets.flatMap((sheet) => [sheet.titleBlock.drawingTitle, sheet.titleBlock.systemsDescription, ...(sheet.notes?.notes.map((note) => note.text) ?? [])]),
+    ...cablesInSet(host).flatMap((type) => [type.application, type.description]),
+    ...typicalIndex(host).map((row) => row.title),
+  ];
+}
+
+export function abbreviationsFor(host: FrontHost): Abbreviation[] {
+  return abbreviationsInSet(frontOf(host), setTexts(host));
+}
+
+export type ListRow = { readonly number: string; readonly title: string; readonly marks: readonly boolean[] };
+export type DrawingList = { readonly issues: readonly SetIssue[]; readonly rows: readonly ListRow[] };
+
+/** One row per Sheet of the set in order, one X column per issue (decision 6). */
+export function drawingList(host: FrontHost): DrawingList {
+  const issues = host.issues ?? [];
+  const rows = authoredSheets(host).map((sheet) => ({
+    number: drawingNumber(sheet.id),
+    title: sheet.titleBlock.drawingTitle || sheet.name,
+    marks: issues.map((issue) => issue.sheetIds.includes(sheet.id)),
+  }));
+  return { issues, rows };
+}

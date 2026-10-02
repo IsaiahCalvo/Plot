@@ -8,6 +8,7 @@ import { findingHtml } from "./links-panel.ts";
 import { ipDevicesOf, isPatchingSheet } from "../document/patching.ts";
 import { networkCellProblem } from "./schedule-link.ts";
 import { setWarnings, setWarningText, type SetWarning } from "../document/issue-checks.ts";
+import { bindRecordToggle, readRecordFields, recordDefaults, recordHtml, type RecordFields } from "./print-issue-record.ts";
 import { tbdTypicals, tbdTypicalText, tbdWarnings, tbdWarningText, type TbdTypical, type TbdWarning } from "../document/typical-issue.ts";
 
 /** main.ts fills this: close Issue, open the Device's Sheet with it picked. */
@@ -56,7 +57,7 @@ function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-export type PrintPrompt = {
+export type PrintPrompt = Partial<RecordFields> & {
   readonly kind: "all" | "range";
   readonly from: string;
   readonly to: string;
@@ -103,6 +104,7 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     tbdTypicals: tbdTypicals(document),
     links: modelProblems(document),
     sets: setWarnings(document),
+    ...recordDefaults(document),
   };
 }
 
@@ -265,6 +267,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
             </div>
           </div>
           ${setHtml(prompt)}
+          ${prompt.revNumber !== undefined ? recordHtml(prompt as RecordFields, disabled) : ""}
           ${overflowHtml(prompt)}
           ${networkHtml(prompt)}
           ${tbdHtml(prompt)}
@@ -299,7 +302,7 @@ function readFields(root: ParentNode): Partial<PrintPrompt> {
     const value = read(`[${field.attr}]`);
     if (value !== undefined) patch[field.key] = value;
   }
-  return patch as Partial<PrintPrompt>;
+  return { ...patch, ...readRecordFields(root) } as Partial<PrintPrompt>;
 }
 
 /**
@@ -350,6 +353,7 @@ export function bindPrintDialog(input: {
       showTbdDevice.peek()?.(button.dataset.printTbd ?? "");
     }),
   );
+  bindRecordToggle(dialog);
   const box = dialog.querySelector<HTMLElement>(".dialog");
   if (box && !box.contains(document.activeElement)) {
     box.focus({ preventScroll: true });

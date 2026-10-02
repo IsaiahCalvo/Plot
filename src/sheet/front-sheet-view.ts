@@ -1,0 +1,62 @@
+import type { PlotDocument, Sheet } from "../document/model.ts";
+import { frontItems } from "../document/front-layout.ts";
+import type { FrontItem } from "../document/front-layout-kit.ts";
+import { isFrontSheet } from "../document/front-sheets.ts";
+import { EDC_LOGO_SVG } from "../document/print-logo-svg.ts";
+import { viewportBoxInches } from "../document/sheet.ts";
+import { figureSvg } from "./figures.ts";
+import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
+
+/**
+ * A front Sheet on the desk (cover, Legend, Drawing List): the same items the
+ * Issue prints (front-layout.ts), as one SVG in Viewport inches. Hints show
+ * only here, in the muted ink, to say what fills an empty part.
+ */
+
+function esc(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+const r = (value: number): string => String(Math.round(value * 1000) / 1000);
+const LOGO_HREF = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(EDC_LOGO_SVG)}`;
+
+function itemSvg(item: FrontItem): string {
+  switch (item.kind) {
+    case "rule":
+      return `<line class="fs-rule" x1="${r(item.x1)}" y1="${r(item.y1)}" x2="${r(item.x2)}" y2="${r(item.y2)}" stroke-width="${r(item.weight)}"/>`;
+    case "box":
+      return `<rect class="fs-box" x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}"/>`;
+    case "circle":
+      return `<circle class="fs-box" cx="${r(item.cx)}" cy="${r(item.cy)}" r="${r(item.r)}"/>`;
+    case "figure": {
+      const half = item.size / 2;
+      return figureSvg(item.figure, `x="${r(item.cx - half)}" y="${r(item.cy - half)}" width="${r(item.size)}" height="${r(item.size)}"`);
+    }
+    case "logo":
+      return `<image x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" href="${LOGO_HREF}"/>`;
+    case "hint":
+      return `<text class="fs-hint" x="${r(item.x)}" y="${r(item.y)}" font-size="${r(item.sizePt / 72)}">${esc(item.text)}</text>`;
+    case "text":
+      return `<text class="fs-text${item.bold ? " is-bold" : ""}" x="${r(item.x)}" y="${r(item.y)}" font-size="${r(item.sizePt / 72)}" text-anchor="${item.anchor}">${esc(item.text)}</text>`;
+  }
+}
+
+/** Cached per Sheet object and what it shows; the Legend reads every Device. */
+const cache = new WeakMap<Sheet, { key: unknown[]; svg: string }>();
+
+export function renderFrontSheetSvg(input: { document: PlotDocument; sheet: Sheet }): string {
+  if (!isFrontSheet(input.sheet)) return "";
+  const doc = input.document;
+  const key = [doc.sections, doc.devices, doc.stencil, doc.typicals, doc.cableTypes, doc.front, doc.issues, doc.project.name, doc.tagStyle];
+  const hit = cache.get(input.sheet);
+  if (hit && hit.key.every((item, index) => item === key[index])) return hit.svg;
+  ensurePaperFontsOnScreen();
+  const box = viewportBoxInches(input.sheet);
+  const items = frontItems(doc, input.sheet);
+  const svg = `<svg class="front-sheet" data-front-sheet="${esc(input.sheet.kind)}" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
+      <rect class="fs-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
+      ${items.map(itemSvg).join("")}
+    </svg>`;
+  cache.set(input.sheet, { key, svg });
+  return svg;
+}
