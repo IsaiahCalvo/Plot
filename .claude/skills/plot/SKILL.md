@@ -16,7 +16,7 @@ alias plot="node bin/plot.mjs"        # or: npm run plot --
 plot jobs
 ```
 
-If the app is running and Isaiah has the job open, also `export PLOT_URL=http://127.0.0.1:5173`: commands then run in the app's server and the desk shows each step as "Outside edit: …" with Ctrl+Z.
+No app needs to be open: `plot` edits the job files headless. If the app has the job open, it shows each write live as "Outside edit: …". Optionally, if the app is running and Isaiah has the job open, also `export PLOT_URL=http://127.0.0.1:5173`: commands then run in the app's server and the desk shows each step as "Outside edit: …" with Ctrl+Z.
 
 ## The loop
 
