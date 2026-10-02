@@ -2,7 +2,7 @@ import { closetLabel, sameBuilding, type Backbone } from "../closets.ts";
 import type { BuildingPage, DrawInput, Placed } from "./riser-draw.ts";
 import { bottomEdgeU, pageOfFloor, TOP_EDGE_U } from "./riser-draw-links.ts";
 import { U } from "./riser-geom.ts";
-import { line, roundedPath, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
+import { line, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
 import { buildingName } from "./riser-pages.ts";
 import { addCables, cableCountText, floorName } from "./riser-words.ts";
 
@@ -38,7 +38,8 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     return lane;
   };
   const stubs = new Map<string, { backbones: Backbone[] }>();
-  const bridges = new Set<string>();
+  const far = new Map<string, string[]>();
+  const across = new Set<string>();
   const continuation = (floor: number): string[] => {
     const at = pageOfFloor(input.pages, page.building, floor);
     return at >= 0 ? [`To ${floorName(floor)}`, `(See ${input.numbers[at]}`, "for Continuation)"] : [`To ${floorName(floor)}`];
@@ -69,32 +70,29 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
       } else if (closet.buildingFloor > high) lane.top.push(...continuation(high + 1));
       else if (closet.buildingFloor < low) lane.bottom.push(...continuation(low - 1));
     });
+    // Between two columns no line is drawn along the floor: each end's label names the other closet.
     const [pa, pb] = boxes;
     if (pa && pb && pa.col !== pb.col) {
-      const key = [pa.col, pb.col].sort().join("|");
-      const foot = placed.bands.get(Math.min(a.buildingFloor, b.buildingFloor))!.bottom - 2.5;
-      const la = laneOf(pa.col);
-      const lb = laneOf(pb.col);
-      la.ys.push(foot);
-      lb.ys.push(foot);
-      lb.ids.add(backbone.id);
-      if (!bridges.has(key)) out.push(line(u.x(la.x), u.x(foot), u.x(lb.x), u.x(foot), u.pt(U.lineW), { kind: "backbone", id: backbone.id }));
-      bridges.add(key);
+      far.set(a.id, [...(far.get(a.id) ?? []), closetLabel(b)]);
+      far.set(b.id, [...(far.get(b.id) ?? []), closetLabel(a)]);
+      across.add(backbone.id);
     }
   }
   for (const [closetId, stub] of stubs) {
     const box = placed.boxes.get(closetId)!;
     const lane = laneOf(box.col);
     const y = box.y + box.h - 8;
-    lane.ys.push(y);
+    const alone = stub.backbones.every((backbone) => across.has(backbone.id));
+    if (!alone) lane.ys.push(y);
     const trace: RiserTrace = { kind: "backbone", id: stub.backbones[0]!.id };
     out.push(line(u.x(box.x + box.w), u.x(y), u.x(lane.x), u.x(y), u.pt(U.lineW), trace));
     const cables = stub.backbones.reduce((sum, backbone) => addCables(sum, backbone.cables), [] as Backbone["cables"][number][]);
-    const words = cables.length > 0 ? cableCountText(cables, input.cableTypes) : "Cable not set";
+    const to = far.get(closetId);
+    const words = `${cables.length > 0 ? cableCountText(cables, input.cableTypes) : "Cable not set"}${to && alone ? ` to ${[...new Set(to)].join(", ")}` : ""}`;
     const tx = box.x + box.w + LANE_GAP / 2;
     out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
-    out.push(roundedPath([[u.x(tx), u.x(y + U.tickRy)], [u.x(tx + U.hookUp), u.x(y + U.tickRy + U.hookUp)], [u.x(tx + U.hookUp + U.hookOver), u.x(y + U.tickRy + U.hookUp)]], 0, u.pt(U.lineW), trace));
-    out.push(text(u.x(tx + U.codeGap), u.x(y + U.tickRy + U.hookUp + 1.8), words, { size: u.pt(U.textPt), trace, bold: cables.length === 0 }));
+    // The words sit under the box at its right, level with the closet's name, clear of every trunk and lane.
+    out.push(text(u.x(box.x + box.w - 2), u.x(box.y + box.h + U.closetLabel), words, { size: u.pt(U.textPt), anchor: "end", trace, bold: cables.length === 0 }));
   }
   const notes: EdgeNote[] = [];
   const edgeBottom = bottomEdgeU(placed);

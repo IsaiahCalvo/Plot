@@ -41,15 +41,17 @@ export const U = {
   },
   /** A group: two lines of 5 pt, the branch 1 u above the first baseline. */
   rowGap: 8,
-  rowMaxPitch: 32,
+  rowMaxPitch: 22,
   rowFoot: 16,
   rowHead: 30,
   /** The code label's hook off the tick: up 3.4 u and over 2.2 u. */
   hookUp: 3.4,
   hookOver: 2.2,
   codeGap: 6.7,
-  /** A closet box: label 8.9 u under it, its bottom 14.4 u over the floor line. */
+  /** A closet box: its top 17 u under the band's top (C01's MDF and Tele Rooms alike), its name 8.9 u under it. */
+  closetTop: 17,
   closetFoot: 14.4,
+  closetMinH: 61,
   closetLabel: 8.9,
   closetPad: 10,
   stackX: 55.4,

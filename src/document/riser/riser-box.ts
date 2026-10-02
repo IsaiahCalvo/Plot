@@ -36,7 +36,7 @@ export function codeLabel(u: Units, tx: number, ty: number, value: string, side:
   ];
 }
 
-export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f: number): DrawnBox {
+export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f: number, patch = ""): DrawnBox {
   const trace: RiserTrace = { kind: "closet", id: box.info.closet.id };
   const lw = u.pt(U.lineW);
   const out: RiserItem[] = [
@@ -63,10 +63,10 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     const cy = (a.y + a.h + b.y) / 2;
     out.push(line(u.x(cx), u.x(a.y + a.h), u.x(cx), u.x(b.y), lw, trace));
     out.push(tick(u, cx, cy, true, trace));
-    const patch = box.stack.some((item) => /^(pp|patch)/i.test(item.lines[0] ?? ""));
-    if (patch) {
+    const isPatch = box.stack.some((item) => /^(pp|patch)/i.test(item.lines[0] ?? ""));
+    if (isPatch) {
       out.push(roundedPath([[u.x(cx - U.tickRy), u.x(cy)], [u.x(cx - U.tickRy - 2.2), u.x(cy - 2.2)], [u.x(cx - 9), u.x(cy - 2.2)]], 0, lw, trace));
-      out.push(text(u.x(cx - 9 - LABEL_GAP), u.x(cy - 2.2), "Patch", { size: u.pt(U.textPt), anchor: "end", trace }));
+      out.push(text(u.x(cx - 9 - LABEL_GAP), u.x(cy - 2.2), patch ? `${patch} Patch` : "Patch", { size: u.pt(U.textPt), anchor: "end", trace }));
       out.push(text(u.x(cx - 9 - LABEL_GAP), u.x(cy + 3.8), "Cords", { size: u.pt(U.textPt), anchor: "end", trace }));
     }
   }

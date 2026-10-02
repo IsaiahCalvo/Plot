@@ -45,7 +45,7 @@ export function stackItem(content: string): StackItem {
   const inner = match?.[2]?.trim() ?? "";
   const code = /^[A-Z]{1,2}\d{1,2}[A-Z]?$/.test(inner);
   const lines = inner && !code ? [name, `(${inner.toLowerCase() === "by others" ? "by others" : inner})`] : [name];
-  const w = Math.max(U.itemW, ...lines.map((one) => widthU(one) + 6));
+  const w = Math.max(U.itemW, ...lines.map((one) => widthU(one) + 2));
   return { lines, side: code ? inner : "", w, h: Math.max(U.itemH, lines.length * U.linePitch + 6) };
 }
 
@@ -66,7 +66,7 @@ export function closetBoxSize(info: RiserClosetInfo, f: number): { w: number; h:
   const headW = Math.max(U.itemW, ...info.headEnd.map((item) => widthU(item.name) + 6));
   const inner = heads > 0 ? headOffset(stack, f) + headW + 12 : U.stackX * f + stackWidth(stack) + 20;
   const h = Math.max(top + stackH, heads > 0 ? U.headTop + (heads - 1) * U.headPitch + U.headH : 0) + U.closetPad;
-  return { w: Math.max(U.boxW * f, inner), h: Math.max(h, 40), stack };
+  return { w: Math.max(U.boxW, inner), h: Math.max(h, U.closetMinH), stack };
 }
 
 /** Each closet's column: on its floor, closets take columns in the job's order, the main closet first. */
@@ -128,7 +128,7 @@ export function buildingLayout(model: RiserModel, building: string, widthUnits: 
   let x = 0;
   const columns = spans.map((span, col) => {
     const colW = (span / total) * widthUnits;
-    const boxW = Math.max(U.boxW * f, ...inCol(col).map((info) => closetBoxSize(info, f).w));
+    const boxW = Math.max(U.boxW, ...inCol(col).map((info) => closetBoxSize(info, f).w));
     const geom = columnGeom(x, colW, span, f, boxW);
     x += colW;
     return geom;
@@ -148,7 +148,7 @@ export function buildingLayout(model: RiserModel, building: string, widthUnits: 
       Math.max(
         U.rowHead + col.left.reduce((sum, row) => sum + row.h, 0) + U.rowFoot,
         U.rowHead + col.right.reduce((sum, row) => sum + row.h, 0) + U.rowFoot,
-        col.box ? 20 + col.box.h + U.closetFoot : 0,
+        col.box ? U.closetTop + col.box.h + 27 : 0,
       ),
     );
     return { building, floor, cols, h: Math.max(U.bandMin, ...need) };

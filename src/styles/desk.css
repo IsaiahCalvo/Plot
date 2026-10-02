@@ -347,8 +347,10 @@
   stroke: var(--accent);
 }
 
+/* Text takes the accent as fill only: a stroke on text would use SVG's 1-inch default here. */
 .riser-sheet text.is-traced {
   fill: var(--accent);
+  stroke: none;
 }
 
 .underlay-host {

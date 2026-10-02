@@ -104,7 +104,8 @@ function branchItems(input: DrawInput, page: BuildingPage, trunk: Trunk, row: Pl
   const target = trunk.feed ?? trunk.ends[0]!;
   const bend = Math.abs(target - row.y) > 0.5 ? Math.sign(target - row.y) * U.bend : 0;
   const points: [number, number][] = [[u.x(start), u.x(row.y)], [u.x(trunk.x), u.x(row.y)]];
-  if (bend) points.push([u.x(trunk.x), u.x(row.y + bend)]);
+  // Run on past the bend so the full 7.7 u radius fits; the trunk covers the rest.
+  if (bend) points.push([u.x(trunk.x), u.x(row.y + 2 * bend)]);
   const out: RiserItem[] = [roundedPath(points, u.x(U.bend), u.pt(U.lineW), trace), slash(u, start, row.y, trace)];
   if (Math.abs(dy) > 2) out.push(line(u.x(start), u.x(row.y), u.x(start + (left ? -3 : 3)), u.x(row.y + dy + 1), u.pt(U.lineW), trace));
   out.push({ kind: "tick", cx: u.x(tickX), cy: u.x(row.y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
@@ -124,7 +125,7 @@ function feedItems(input: DrawInput, page: BuildingPage, trunk: Trunk, where: Pl
   const turn = above && below ? 0 : above ? -U.bend : below ? U.bend : 0;
   const anchor = trunk.side === "left" ? box.anchors.left : box.anchors.right;
   const points: [number, number][] = [];
-  if (turn) points.push([u.x(trunk.x), u.x(y + turn)]);
+  if (turn) points.push([u.x(trunk.x), u.x(y + 2 * turn)]);
   points.push([u.x(trunk.x), u.x(y)], [u.x(anchor.x), u.x(y)]);
   const out: RiserItem[] = [roundedPath(points, u.x(U.bend), u.pt(U.lineW), trace)];
   const count = cableCountText(info.bundles[trunk.side], input.cableTypes);

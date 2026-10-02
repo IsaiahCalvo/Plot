@@ -4,7 +4,7 @@ import { drawClosetBox, type BoxAnchors } from "./riser-box.ts";
 import { drawLinks } from "./riser-draw-links.ts";
 import { U, type Units } from "./riser-geom.ts";
 import { line, text, type RiserItem } from "./riser-items.ts";
-import type { RiserGroup, RiserModel } from "./riser-model.ts";
+import type { RiserClosetInfo, RiserGroup, RiserModel } from "./riser-model.ts";
 import type { RiserPage } from "./riser-pages.ts";
 import { floorName } from "./riser-words.ts";
 
@@ -84,18 +84,39 @@ function lift(cols: readonly BandColumn[], h: number): number {
   return Math.max(0, (h - U.rowHead - U.rowFoot - content) / 2);
 }
 
-function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, index: number, top: number, bottom: number, placed: Placed): RiserItem[] {
+/**
+ * A closet's own floor's rows start level with its feed and step down, as
+ * C01's MDF runs its first camera group straight into the patch panel.
+ * Rows that would not fit fall back to the band's spread.
+ */
+function feedYs(rows: readonly GroupRow[], feed: number, top: number, bottom: number): number[] | null {
+  if (rows.length === 0) return [];
+  const ys: number[] = [];
+  let y = feed;
+  for (const row of rows) {
+    ys.push(y);
+    y += row.h + 4;
+  }
+  const over = ys[ys.length - 1]! - (bottom - U.rowFoot);
+  if (over <= 0) return ys;
+  return ys[0]! - over >= top + U.rowHead ? ys.map((one) => one - over) : null;
+}
+
+function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, index: number, top: number, bottom: number, placed: Placed, tall: boolean): RiserItem[] {
   const out: RiserItem[] = [];
   const geom = page.columns[index]!;
+  let feed: number | null = null;
   if (col.box) {
-    const y = bottom - U.closetFoot - col.box.h;
-    const drawn = drawClosetBox(input.u, col.box, geom.boxX, y, geom.f);
+    const y = tall ? bottom - U.closetFoot - col.box.h : top + U.closetTop;
+    const drawn = drawClosetBox(input.u, col.box, geom.boxX, y, geom.f, patchCode(input, col.box.info));
     out.push(...drawn.items);
     placed.boxes.set(col.box.info.closet.id, { col: index, x: geom.boxX, y, w: col.box.w, h: col.box.h, anchors: drawn.anchors });
+    feed = drawn.anchors.left.y;
   }
   for (const side of ["left", "right"] as const) {
     const rows = col[side];
-    const ys = rowYs(rows, top, bottom);
+    const own = side === "left" && feed !== null && rows.every((row) => row.group.closetId === col.box?.info.closet.id);
+    const ys = (own ? feedYs(rows, feed!, top, bottom) : null) ?? rowYs(rows, top, bottom);
     rows.forEach((row, at) => {
       const y = ys[at]!;
       out.push(...labelItems(input, row, side, side === "left" ? geom.labelRight : geom.labelLeft, y));
@@ -103,6 +124,12 @@ function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, inde
     });
   }
   return out;
+}
+
+/** The field cable the patch cords match: the closet's first left-side code, "A1". */
+function patchCode(input: DrawInput, info: RiserClosetInfo): string {
+  const first = info.bundles.left[0];
+  return first ? input.cableTypes.find((type) => type.id === first.cableTypeId)?.code ?? "" : "";
 }
 
 export function drawBuildingPage(input: DrawInput): RiserItem[] {
@@ -117,10 +144,17 @@ export function drawBuildingPage(input: DrawInput): RiserItem[] {
   for (const band of page.bands) {
     const bottom = top + band.h;
     placed.bands.set(band.floor, { top, bottom });
-    out.push(line(u.x(U.floorInset), u.x(bottom), u.x(W - U.floorInset), u.x(bottom), u.pt(U.boxW)));
-    out.push(floorText(u, W - U.floorInset - 2, bottom - U.floorText, band.floor));
+    // Galaxy's way when every column holds its own closet: each closet's floor gets its own line and name.
+    const split = band.cols.length > 1 && band.cols.every((col) => col.box && input.model.groups.every((group) => group.closetId !== col.box!.info.closet.id || group.floor === band.floor));
+    const spans = split
+      ? page.columns.map((geom, index) => [index === 0 ? 0 : page.columns[index - 1]!.end, geom.end] as const)
+      : [[0, W] as const];
+    for (const [from, to] of spans) {
+      out.push(line(u.x(from + U.floorInset), u.x(bottom), u.x(to - U.floorInset), u.x(bottom), u.pt(U.boxW)));
+      out.push(floorText(u, to - U.floorInset - 2, bottom - U.floorText, band.floor));
+    }
     const up = lift(band.cols, band.h);
-    band.cols.forEach((col, index) => out.push(...columnItems(input, page, col, index, top, bottom - up, placed)));
+    band.cols.forEach((col, index) => out.push(...columnItems(input, page, col, index, top, bottom - up, placed, up > 0)));
     top = bottom;
   }
   out.push(...drawLinks(input, page, placed));
