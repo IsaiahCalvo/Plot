@@ -2,7 +2,7 @@ import { placeTags, type PaperTag } from "../sheet/device-tags.ts";
 import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "./underlay-display.ts";
 import { roundedBoxPath } from "./print-shapes.ts";
 import { DEFAULT_TAG_PT, MIN_TAG_PT, findBlock, placedDevicesOnSheet, type Device, type Stencil } from "./device.ts";
-import { isLayerHidden, LAYER_VIEW_CONES } from "./layers.ts";
+import { isLayerHidden, LAYER_VIEW_CONES, LAYER_WALLS } from "./layers.ts";
 import { deviceViewCone } from "./view-cone-resolve.ts";
 import type { PlanTextBox } from "./plan-text.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
@@ -13,6 +13,7 @@ import { BUBBLE_FONT, bubbleWordWidthIn, TAG_FONT, tagCharSpacingPt, tagWidthIn 
 import { glyphReachIn } from "./glyph-reach.ts";
 import { shapePrintPaths } from "./print-shape-geometry.ts";
 import { frameOf } from "./frame-hold.ts";
+import { wallScene, zoneTagLines } from "./wall-scene.ts";
 import { drawnAt, fanShifts } from "./device-fan.ts";
 import { LEADER_FROM_IN, placeBubbles } from "./bubble-place.ts";
 import { BUBBLE_STROKE_IN, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleWordsOf, type BubbleHost } from "./tag-bubble.ts";
@@ -282,6 +283,32 @@ export function shownDevices(document: { readonly devices: readonly Device[] }, 
     .map((device) => drawnAt(device, shifts));
 }
 
+/**
+ * The words a bubble keeps off: the plan's own, plus the door numbers and
+ * room labels Plot prints there itself, so a bubble never sits on a door's
+ * pill (fidelity audit 2) or a room's name.
+ */
+export function wordsToKeepClear(sheet: Sheet, planText: readonly PlanTextBox[] = []): PlanTextBox[] {
+  if (!sheet.shapes.some((shape) => shape.geom.kind === "wall" || shape.geom.kind === "zone")) return [...planText];
+  const scene = wallScene(sheet, planText);
+  const out: PlanTextBox[] = [...planText];
+  for (const opening of scene.openings) {
+    const tag = opening.tag;
+    if (!tag || isLayerHidden(sheet.layerStates, LAYER_WALLS)) continue;
+    out.push({ text: tag.text, x0: tag.at.xIn - tag.widthIn / 2, y0: tag.at.yIn - tag.heightIn / 2, x1: tag.at.xIn + tag.widthIn / 2, y1: tag.at.yIn + tag.heightIn / 2 });
+  }
+  for (const zone of scene.zones) {
+    if (zone.hidden) continue;
+    for (const line of zoneTagLines(zone)) {
+      if (!line.text) continue;
+      const w = tagWidthIn(line.text, line.pt);
+      const h = line.pt / 72;
+      out.push({ text: line.text, x0: zone.at.xIn - w / 2, y0: zone.at.yIn + line.dyIn - h, x1: zone.at.xIn + w / 2, y1: zone.at.yIn + line.dyIn + h * 0.25 });
+    }
+  }
+  return out;
+}
+
 /** The shared diameter of this Sheet's bubbles, or undefined for plain name tags. */
 export function sheetBubbleIn(document: TagDocument, devices: readonly Device[]): number | undefined {
   if (!bubblesOn(document)) return undefined;
@@ -304,7 +331,7 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: rea
   const devices = shownDevices(document, sheet);
   const bubbleIn = sheetBubbleIn(document, devices);
   const tags = new Map<string, PaperTag>();
-  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), planText, document.stencil)) {
+  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), wordsToKeepClear(sheet, planText), document.stencil)) {
     tags.set(tag.device.id, { box: tag.box, sizePt: tag.sizePt, ...(bubbleIn ? { bubbleIn } : {}), ...(tag.leader ? { leader: tag.leader } : {}) });
   }
   tagCache.set(sheet, { devices: document.devices, pt, key, tags });
@@ -333,7 +360,7 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
     }
   }
   const bubbleIn = sheetBubbleIn(document, devices);
-  const tags = printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), planText, document.stencil);
+  const tags = printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), wordsToKeepClear(sheet, planText), document.stencil);
   drawLeaders(page, tags, view.x, view.y, bubbleIn ? BUBBLE_STROKE_IN : LEADER_STROKE_IN);
   if (bubbleIn) {
     for (const tag of tags) drawBubble(page, document, tag, bubbleIn, view.y);
