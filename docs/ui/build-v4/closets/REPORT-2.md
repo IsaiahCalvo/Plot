@@ -26,8 +26,6 @@ Four fresh auditors compared G and H with Schneider's four sets at 400 dpi. High
 
 ## Questions for Isaiah
 
-1. Should G and H print on ANSI B like Schneider? I recommend yes.
-2. Should 5 to 8 Verkada doors get two AC42s? Plot now does this; I recommend keeping it.
-3. Should Mercury supplies hang in their own boxes beside the Trove? 550 Madison does; I recommend yes.
-4. Should every AMAG panel carry an AC8/4 for supply fault reporting? I recommend yes.
-5. Should paging amplifiers be sized for 1 W taps when a typical gives none? I recommend yes.
+Built as I recommended, per the parent session: two AC42s for 5 to 8 Verkada doors, Mercury supplies in their own boxes, an AC8/4 on every AMAG panel, and 1 W speaker taps when a typical sets none. The Verkada termination table stays, as you ruled.
+
+1. Should G and H print on ANSI B like Schneider? I recommend yes; Plot has only Arch D, so the shared PDF writer needs it first.
