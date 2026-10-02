@@ -20,8 +20,8 @@ Shop drawing app for Eastern DataComm. You author contractor sheets. You import 
 
 **Template**: the recipe for a kind of Sheet: paper size, one title block, a Viewport, Categories, Blocks, and Series. It is the paper size and company chrome a Sheet is born from. Version 1 is Arch D landscape, 36 by 24 inches, and the Eastern DataComm title block. A Device is what you drop on a job, not what the Template stores.
 
-**Title block**: the company frame drawn as SVG on our paper, not on an architect PDF. Fields include Systems Description, Sheet in Set, Drawing Size, Drawing Number, Drawing Scale, project, site, address, drawing title, revisions, and company chrome.
-_Avoid_: job number, project number, proposal number, quote number, contract number, APP column.
+**Title block**: the company frame drawn as SVG on our paper, not on an architect PDF. Fields include Systems Description, Sheet in Set, Drawing Size, Drawing Number, Drawing Scale, project, site, address, drawing title, revisions, and company chrome. EDC's own **Job Number** is optional: typed once on the cover's panel, it prints as one line under the address on every title block and on the cover; left empty, neither shows a label or a blank line (decision 7, ruled again 2026-10-02).
+_Avoid_: project number, proposal number, quote number, contract number, APP column.
 
 **Page space**: inches on our paper. Title block, Notes, and paper live here.
 

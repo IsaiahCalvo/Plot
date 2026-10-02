@@ -29,6 +29,8 @@ export const TB_CSS = {
   projName: { sizePt: 19.5, line: 1.08 },
   projSite: { sizePt: 12.9, line: 1.12 },
   projAddr: { sizePt: 17.2, line: 1.08 },
+  /** `.proj-job`: the job number line, only when one is typed. */
+  projJob: { sizePt: 12.9, line: 1.12 },
   projGap: 0.04,
   titlePad: { top: 0.13, x: 0.18 },
   title: { sizePt: 21.6, line: 1.05 },
