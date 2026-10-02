@@ -86,6 +86,8 @@ export function boxText(product: Pick<DiagramProduct, "label" | "count">): strin
 }
 
 export const BOX_WIDTH_IN = 2.6;
+/** Tall enough to read as a box on Arch D, with room for a second line he types. */
+const BOX_MIN_HEIGHT_IN = 0.6;
 const SLOT_IN = 3.2;
 const BAR_WEIGHT_IN = 0.12;
 const LINK_WEIGHT_IN = 0.03;
@@ -134,7 +136,7 @@ export function seedSystemDiagram(sheet: Sheet, host: SystemDiagramHost): Sheet 
   next = withTextBackground(next, plain, "none");
   next = drawLineOn(next, { a: { xIn: barStart, yIn: barY }, b: { xIn: barEnd, yIn: barY }, stroke: { weightIn: BAR_WEIGHT_IN } });
   for (const box of placeBoxes(products, barStart, barEnd)) {
-    const height = shapeTextHeightIn(box.text, BOX_WIDTH_IN);
+    const height = Math.max(BOX_MIN_HEIGHT_IN, shapeTextHeightIn(box.text, BOX_WIDTH_IN));
     const reach = GAP_IN + box.row * ROW_STEP_IN;
     // A job with more products than rows fit stacks the last rows at the edge; he spreads them by hand.
     const want = box.side === "above" ? barY - reach - height : barY + reach;
