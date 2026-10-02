@@ -29,7 +29,7 @@ const ACCESS = new Set(["controller", "unified", "lockPower", "alarmPanel", "len
 function describe(g: GearItem): string {
   if (g.kind === "lockPower") return g.label === "Board Power" ? "Device Power Enclosure" : "Lock Power Enclosure";
   if (g.kind === "alarmPanel") return "Alarm Panel Enclosure";
-  if (g.kind === "lensHead") return "LENS Controller Enclosure";
+  if (g.kind === "lensHead") return g.label === "EXP" ? "LENS Expansion Enclosure" : g.description;
   if (g.kind === "unified") return /lifesafety/i.test(g.maker) ? "Unified Access Control Enclosure" : "Access Control Enclosure";
   return `Access Control Enclosure (${g.maker} ${g.description})`;
 }

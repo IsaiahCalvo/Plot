@@ -12,7 +12,7 @@ Version 1 is shipped and every v1 ticket is Done. Current work is the version 2 
 
 `main` is the only branch that matters. On 2026-09-15 every Cloud branch was consolidated into it. The ~50 stale `origin/cursor/*` branches (plus `empty-desk-create-open`, `docs/spec-and-prototype`, `integrate/main-2026-09-15`) are due for deletion on or after 2026-10-07; the GitHub issue "Delete the stale cursor/* remote branches" has the list and commands. If you are working here after that date and they still exist, delete them after re-checking `git merge-base --is-ancestor`. Bugs Isaiah reports get fixed directly, not deferred to a ticket.
 
-Build path is a Cloud chain, not `/implement`. One ticket per Cloud session. That session builds the slice, then uses the app the way Isaiah would, tries to break it, and looks at it on desktop and a phone-width viewport. When that ticket is proven, this chat starts the next unblocked ticket the same way. Isaiah tests the whole set at the end. Do not pause between tickets for him to click through localhost.
+Build path is a Cloud chain, not `/implement`. One ticket per Cloud session. That session builds the slice, then uses the app the way Isaiah would, tries to break it, and looks at it on a desktop window 1440 px wide. When that ticket is proven, this chat starts the next unblocked ticket the same way. Isaiah tests the whole set at the end. Do not pause between tickets for him to click through localhost.
 
 One ticket per session once tickets exist. Claim the ticket in Linear before any work. Grilling tickets need `grilling` plus `domain-modeling`. Keep that Matt Pocock order: numbered questions, a recommended answer, then wait.
 
@@ -28,7 +28,7 @@ The `install` in `.cursor/environment.json` only runs `.cursor/install-cloud-ski
 
 Cloud Linear is not the desktop Linear plugin. Add Linear MCP at [cursor.com/agents](https://cursor.com/agents) (`https://mcp.linear.app/mcp`). Keep `LINEAR_API_KEY` as a Cloud Runtime Secret for GraphQL fallback. A Cloud session must comment on the ticket itself. See `docs/agents/issue-tracker.md`.
 
-Cloud builds the ticket and also proves it. `npm test` is not enough. The Cloud VM must open the app the way Isaiah would, try to break it, and look at it. Desktop and a phone-width viewport. Empty fields, bad names, refresh, two PLTs in one job folder, rename then reopen. A screenshot of the happy path is not the pass. If browser-use is down, use the VM desktop browser. Do not hand visual QA back to the planning chat.
+Cloud builds the ticket and also proves it. `npm test` is not enough. The Cloud VM must open the app the way Isaiah would, try to break it, and look at it on a desktop window 1440 px wide. Empty fields, bad names, refresh, two PLTs in one job folder, rename then reopen. A screenshot of the happy path is not the pass. If browser-use is down, use the VM desktop browser. Do not hand visual QA back to the planning chat.
 
 ## Prototype sketch
 
@@ -53,7 +53,8 @@ Single-context repo. Glossary is `CONTEXT.md`. ADRs will live in `docs/adr/` whe
 ## Learned User Preferences
 
 - When a step does not need Isaiah, keep going. Put a short status in the same message as the next action. Stop only when you cannot continue without him, or before anything destructive: deleting data, force-pushing, or changing anything outside this repository.
-- Isaiah won't use Plot on a phone (2026-10-02). Build no new phone features. Still check a phone-width viewport so nothing breaks.
+- Plot is a desktop app, not a phone app (Isaiah, 2026-10-02). The check for every slice is a desktop window 1440 px wide. A phone-width check is not required; phone width only must not break (no sideways page scroll). Build no phone features.
+- Words on printed sheets: notes copied from a Schneider typical keep Schneider's wording (the fidelity rule). Every word the app itself shows (labels, hints, checker messages) follows `docs/ui/writing-rules.md` (ruling 2026-10-02).
 - Write to Isaiah in plain everyday English: short words, active voice, no jargon, and no metaphors. Cut extra words. Status replies are one or two sentences and lead with whether the work is done and whether anything is still running. He stops reading long reports.
 - Every word the app shows (labels, hints, warnings, checker messages) follows `docs/ui/writing-rules.md`: active voice, "you", present tense, short common words, answer first, bullets to scan, natural English above all.
 - Never show Isaiah a deliberately broken typical without saying so in the picture itself. Test mistakes must be ones an installer could really make.

@@ -20,7 +20,8 @@ export function backboneText(backbone: Backbone, input: Pick<DrawInput, "cableTy
   return backbone.cables.length > 0 ? cableCountText(backbone.cables, input.cableTypes) : "Cable not set";
 }
 
-type Lane = { x: number; ys: number[]; top: string[]; bottom: string[]; ids: Set<string> };
+/** `top`, `bottom`: one note per place the lane goes (a floor, another building), each its own lines. */
+type Lane = { x: number; ys: number[]; top: string[][]; bottom: string[][]; ids: Set<string> };
 export type EdgeNote = { readonly x: number; readonly top: boolean; readonly lines: readonly string[] };
 
 const LANE_GAP = 12;
@@ -67,9 +68,9 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
       }
       if (!sameBuilding(closet.building, page.building)) {
         const at = pageOfFloor(input.pages, closet.building, closet.buildingFloor);
-        lane.top.push(`To ${closetLabel(closet)}, ${floorName(closet.buildingFloor)}, ${buildingName(closet.building)}${at >= 0 ? ` (See ${input.numbers[at]})` : ""}`);
-      } else if (closet.buildingFloor > high) lane.top.push(...continuation(high + 1));
-      else if (closet.buildingFloor < low) lane.bottom.push(...continuation(low - 1));
+        lane.top.push([`To ${closetLabel(closet)}, ${floorName(closet.buildingFloor)}, ${buildingName(closet.building)}${at >= 0 ? ` (See ${input.numbers[at]})` : ""}`]);
+      } else if (closet.buildingFloor > high) lane.top.push(continuation(high + 1));
+      else if (closet.buildingFloor < low) lane.bottom.push(continuation(low - 1));
     });
     // Between two columns no line is drawn along the floor: each end's label names the other closet.
     const [pa, pb] = boxes;
@@ -125,8 +126,9 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
         from = cut + 2.5;
       }
     }
-    if (lane.top.length) notes.push({ x: lane.x, top: true, lines: [...new Set(lane.top)] });
-    if (lane.bottom.length) notes.push({ x: lane.x, top: false, lines: [...new Set(lane.bottom)] });
+    // One note per place; edgeNotes (riser-draw-links.ts) sets two that meet on one line each.
+    for (const lines of lane.top) notes.push({ x: lane.x, top: true, lines });
+    for (const lines of lane.bottom) notes.push({ x: lane.x, top: false, lines });
   }
   return { items: out, notes };
 }
