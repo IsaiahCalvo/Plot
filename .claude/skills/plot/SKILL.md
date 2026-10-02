@@ -29,6 +29,7 @@ If the app is running and Isaiah has the job open, also `export PLOT_URL=http://
 ## Which command
 
 - Place a Device: `plot device add <job> --block C --sheet B01 --at 12,8 [--location Lobby --typical A1 --cable A1]`. No `--sheet`: it goes on the Schedule only.
+- A new job (`plot job new`) has A01 Cover, A02 Legend, A03 Drawing List and B01, as the desk makes it. Its Blocks carry EDC defaults: a C gets N1 and A1, a CR (the door) A6 and L, an IC A9, a WAP W1. The library Typical comes into the job with its first Device.
 - Move: `plot device move <job> C-1-01 --by 2,0` or `--to 14,8`. Place an unplaced one: `--to x,y --sheet B01`.
 - Facts, Typical, cable, patching: `plot device set <job> C-1-01 [--description --location --model --mountHeight --door --hardware --tag --typical --cable --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac]`.
 - Typical from the EDC library: `plot typical new <job> --from-library A1`. From a wiring file: `--kind door --wiring file.json`.

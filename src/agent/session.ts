@@ -1,6 +1,7 @@
 import { mkdirSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { applyAction, createProject, PlotDocumentError, type PlotAction, type PlotDocument } from "../document/model.ts";
+import { applyAction, PlotDocumentError, type PlotAction, type PlotDocument } from "../document/model.ts";
+import { newProjectDocument } from "../document/new-project.ts";
 import { historyLabel, nameTheStep } from "../document/history.ts";
 import { assertSafeRelativeName, plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
 import { listPlotsInJobFolder } from "../document/files.ts";
@@ -51,7 +52,8 @@ export function newJob(root: string, input: { folder: string; name: string; now?
   const folder = assertSafeRelativeName(input.folder, "Job folder");
   let document: PlotDocument;
   try {
-    document = createProject({ name: input.name, now: input.now });
+    // The desk's New Project, word for word: front Sheets, B01, default Typicals.
+    document = newProjectDocument({ name: input.name, now: input.now });
   } catch (error) {
     throw new AgentError(error instanceof Error ? error.message : "That project name will not work");
   }

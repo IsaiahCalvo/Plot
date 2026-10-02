@@ -1,0 +1,71 @@
+import type { CableType } from "./cable-types.ts";
+import type { Stencil } from "./device.ts";
+import { builtinTypicalsLibrary } from "./typicals-builtin.ts";
+import { copyLibraryTypical, libraryIdOf, type TypicalsLibrary } from "./typicals-library.ts";
+import type { Typical } from "./typicals.ts";
+
+/**
+ * EDC's default Typical per Block (typicals decision 5): a dropped dome is an
+ * N1, a dropped door (the card reader stands for the door) is a Verkada A6,
+ * with no typing. EDC sells Verkada first (docs/reference/edc-project-types.md).
+ *
+ * A new job's Blocks point at the library Typical by its library id. Nothing
+ * is copied until a Device of that Block is made: then the library Typical
+ * comes into the job (or the job's own copy of it is used) and the Block
+ * points at that. So a job keeps only the Typicals it uses.
+ *
+ * Door parts (D, DC, MD, PB) sit inside the door Typical, so they get none.
+ * Panels, switches and furniture get none.
+ */
+export const EDC_BLOCK_DEFAULTS: Readonly<Record<string, string>> = {
+  "block-c": "lib-camera-n1",
+  "block-cr": "lib-door-a6",
+  "block-ic": "lib-door-a9",
+  "block-wap": "lib-net-w1",
+};
+
+let builtin: TypicalsLibrary | null = null;
+function library(): TypicalsLibrary {
+  builtin ??= builtinTypicalsLibrary();
+  return builtin;
+}
+
+/** A Stencil whose Blocks carry EDC's default Typicals (a new job's). A default he set stays. */
+export function withEdcBlockDefaults(stencil: Stencil): Stencil {
+  return {
+    ...stencil,
+    blocks: stencil.blocks.map((block) => {
+      const id = EDC_BLOCK_DEFAULTS[block.id];
+      return id && !block.defaultTypicalId ? { ...block, defaultTypicalId: id } : block;
+    }),
+  };
+}
+
+/** The library Typical a Block's default names while it waits to be copied in, if any. */
+export function pendingLibraryTypical(defaultTypicalId: string | null | undefined, typicals: readonly Typical[]): Typical | null {
+  if (!defaultTypicalId || typicals.some((item) => item.id === defaultTypicalId)) return null;
+  return library().typicals.find((item) => libraryIdOf(item) === defaultTypicalId) ?? null;
+}
+
+type Host = {
+  readonly stencil: Stencil;
+  readonly typicals: readonly Typical[];
+  readonly cableTypes: readonly CableType[];
+};
+
+/**
+ * Before a Device of this Block is made: bring the Block's library default
+ * into the job and point the Block at it. The same host comes back when there
+ * is nothing to do.
+ */
+export function readyBlockDefault<T extends Host>(host: T, blockId: string, newId: () => string = () => `typical-${crypto.randomUUID()}`): T {
+  const block = host.stencil.blocks.find((item) => item.id === blockId);
+  const source = pendingLibraryTypical(block?.defaultTypicalId, host.typicals);
+  if (!block || !source) return host;
+  const libraryId = libraryIdOf(source);
+  const own = host.typicals.find((item) => item.library?.id === libraryId);
+  const copied = own ? null : copyLibraryTypical(host, source, library().cableTypes, newId());
+  const typicalId = own?.id ?? copied!.typical.id;
+  const stencil = { ...host.stencil, blocks: host.stencil.blocks.map((item) => (item.id === blockId ? { ...item, defaultTypicalId: typicalId } : item)) };
+  return copied ? { ...host, stencil, typicals: [...host.typicals, copied.typical], cableTypes: copied.cableTypes } : { ...host, stencil };
+}

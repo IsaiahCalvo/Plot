@@ -1,4 +1,5 @@
 import { onPlanTextRead, usePdfjs, type PdfjsLike } from "./document/plan-text-read.ts";
+import { newProjectDocument } from "./document/new-project.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps } from "./shell/modal-trap.ts";
 import { holdOpenMenus, placeFlyouts } from "./shell/flyouts.ts";
@@ -42,7 +43,6 @@ import {
 } from "./shell/contracts.ts";
 import {
   applyAction,
-  createProject,
   PatchingClashError,
   ScheduleClashError,
   selectedDeviceIds,
@@ -4441,12 +4441,9 @@ async function createAndSave(): Promise<void> {
     await flushPendingFieldSave();
     // A new Project opens on its first Sheet with "Place floor plan" showing,
     // not on an empty desk that needs one more click (workflow audit 14).
-    // It also starts with the front of the set: A01 Cover, A02 Legend, A03
-    // Drawing List (front-of-set decision 1). Plot fills them from the job.
-    const document = applyAction({
-      document: applyAction({ document: createProject({ name: state.projectName }), action: { type: "createFrontSheets" } }),
-      action: { type: "createSheet", section: "B", buildingFloor: 1 },
-    });
+    // It also starts with the front of the set (A01 Cover, A02 Legend, A03
+    // Drawing List) and EDC's default Typicals: new-project.ts, as `plot job new`.
+    const document = newProjectDocument({ name: state.projectName });
     const saved = await api<PlotResponse>("/api/plots/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

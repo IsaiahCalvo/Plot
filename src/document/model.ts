@@ -216,6 +216,7 @@ import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
 import { parseTagAt } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
+import { readyBlockDefault } from "./block-defaults.ts";
 import {
   applyTypicalAction,
   isTypicalAction,
@@ -1777,7 +1778,7 @@ function applyActionCore(input: {
       });
     case "dropDevice":
       return dropDeviceActionOn({
-        document,
+        document: readyBlockDefault(document, action.blockId),
         sheetId: action.sheetId,
         blockId: action.blockId,
         xIn: action.xIn,
@@ -1786,7 +1787,7 @@ function applyActionCore(input: {
       });
     case "createUnplacedDevice":
       return createUnplacedDeviceActionOn({
-        document,
+        document: readyBlockDefault(document, action.blockId),
         blockId: action.blockId,
         buildingFloor: action.buildingFloor,
         now: input.now,
