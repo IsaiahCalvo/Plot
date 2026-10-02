@@ -23,6 +23,8 @@ async function pass(label, view, run) {
   const page = await context.newPage();
   page.on("pageerror", (error) => ctx.report("page-error", false, { error: error.message }));
   const file = await resetPathwaysJob(baseUrl);
+  // Each pass starts from blank tool settings: Plot's default paint and snaps.
+  await fetch(`${baseUrl}/api/tool-settings`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: null }) });
   await openJob(page, baseUrl);
   try {
     await run(ctx, page, file);

@@ -81,7 +81,8 @@ Tried to break: no scale, zero reach, words in number fields, zero beam width, a
 - `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`: 204 files passed, 3 skipped (env-gated); 2381 tests passed, 3 skipped, 0 failed. New: `range`, `range-document`, `cloud-border`. `print-shapes` now expects the Cloud tool's cubic scallops.
 - `npm run test:walk`: 97 steps, 0 failures (desktop and phone, throwaway jobs root).
 - The Tools 1 walk (`scripts/tools-walk.mjs`) still passes 38 of 38 with the new cloud engine.
-- `npm run site:build`: builds (34 files, 12.3 MB).
+- `npm run site:build`: builds (34 files, 12.6 MB after merging the branch's newer work).
+- All of the above re-run after merging the branch's newer Verkada work: same counts, 0 failures.
 
 ## Left for later
 
