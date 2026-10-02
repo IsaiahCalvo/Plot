@@ -103,7 +103,12 @@ export function jobDoors(host: PanelHost): JobDoor[] {
   const sheets = host.sections.flatMap((section) => section.sheets);
   const attached = doorOfHardware(host.stencil, host.devices, sheets);
   const hardware = doorHardware(host.stencil, host.devices, sheets);
-  const leads = host.devices.filter((device) => doorRoleOf(host.stencil, device) !== null && isDoorScheduleRow(host.stencil, device, attached));
+  const notDoor = (device: Device) => {
+    const link = device.typical;
+    const typical = link?.kind === "ref" ? findTypical(host.typicals, link.typicalId) : undefined;
+    return typical !== undefined && typical.kind !== "door";
+  };
+  const leads = host.devices.filter((device) => doorRoleOf(host.stencil, device) !== null && !notDoor(device) && isDoorScheduleRow(host.stencil, device, attached));
   return leads
     .map((lead) => {
       const members = [lead, ...host.devices.filter((device) => attached.get(device.id)?.id === lead.id && device.id !== lead.id)];

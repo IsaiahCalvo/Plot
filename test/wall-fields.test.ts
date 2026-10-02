@@ -43,7 +43,8 @@ describe("closets and their gear come from the job", () => {
     expect(gear.wall[1]!.lands.map((l) => l.at)).toEqual(["Door 1", "Door 2", "Door 3", "Door 4"]);
     // Section H puts all six doors on ACP-1-01 as two AC42s (Positions A and B); the wall shows the same two boxes.
     expect(gear.wall.slice(1).map((i) => [i.tag, i.lands.length])).toEqual([["ACP-1-01-A", 4], ["ACP-1-01-B", 2]]);
-    expect(gear.warnings).toEqual(["IDF 1-05 draws 19.00 A at 120 VAC. Ask the electrician for 2 dedicated 20 A circuits, 16 A each at most."]);
+    // Two AC42s plus the rack the UPS feeds stay under the 16 A a 20 A circuit carries.
+    expect(gear.warnings).toEqual([]);
   });
 
   it("moves to a floor rack when a wall rack is too small, and an AC62 past eight doors", () => {

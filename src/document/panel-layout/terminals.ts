@@ -41,6 +41,11 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   if (isLockCable(spec, cable) && landing.lockOutput) {
     const { supply, output } = landing.lockOutput;
     const plus = /red|white/i.test(k.color);
+    if (supply.product.distribution?.model === "ACM8") {
+      // ACM8 (install guide p4): fail-safe on NC and COM, fail-secure on NO and COM.
+      const failSafe = spec.parts.some((p) => p.kind === "maglock");
+      return `${supply.tag} ${supply.product.outputWord} ${output} ${plus ? (failSafe ? "NC" : "NO") : "COM"}`;
+    }
     return `${supply.tag} ${supply.product.outputWord} ${output} ${plus ? "+" : "−"}`;
   }
   const named = cable.homeTerminals?.[k.color];

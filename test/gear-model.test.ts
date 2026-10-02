@@ -70,8 +70,6 @@ describe("one equipment model for Sections G and H", () => {
     expect(gear.warnings).toEqual([
       "AC42 for 4 doors has no ACP on the plan. Put an ACP in IDF 1 to give it a tag.",
       "AC42 for 2 doors has no ACP on the plan. Put an ACP in IDF 1 to give it a tag.",
-      // Two AC42s and a 2000 VA UPS: past 16 A, so the closet needs a second circuit.
-      "IDF 1 draws 19.00 A at 120 VAC. Ask the electrician for 2 dedicated 20 A circuits, 16 A each at most.",
     ]);
   });
 });
@@ -98,5 +96,7 @@ describe("paging and LENS head ends are real gear", () => {
     expect(heads[1]!.lands[0]!.at).toBe("70 V (7.5 W)");
     expect(gear.warnings).toContain("2 speakers have no tap in its Typical. Plot sized the paging amplifiers for 1 W each.");
     expect(gear.rack?.items.some((i) => /Reserved/.test(i.label)) ?? false).toBe(false);
+    // A speaker Typical on a button Block is not a door: no AC42 port, no wet lock relay.
+    expect(panelJob(doc as unknown as PanelHost).doors.filter((d) => d.name.startsWith("PB"))).toEqual([]);
   });
 });

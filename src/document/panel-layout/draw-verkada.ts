@@ -16,7 +16,8 @@ export function supplyBox(ink: Ink, key: Key, build: PanelBuild, supply: PanelBu
   const sp = supply.product;
   ink.rect(x, y, w, h, W.frame);
   ink.rect(x + w * 0.15, y + h * 0.08, w * 0.7, h * 0.4, W.box);
-  ink.boxWords(x + w * 0.15, y + h * 0.08, w * 0.7, h * 0.3, [supply.tag, sp.model], PT.part);
+  ink.text(x + 0.08, y - 0.06, supply.enclosureTag ?? supply.tag, PT.part, { bold: true });
+  ink.boxWords(x + w * 0.15, y + h * 0.08, w * 0.7, h * 0.3, [supply.tag, sp.board ?? sp.model], PT.part);
   ink.balloon(x + w / 2, y + h * 0.4, key.of(sp));
   const bz = { x: x + w * 0.08, y: y + h * 0.62, w: w * 0.84, h: h * 0.3 };
   ink.hatch(bz.x, bz.y, bz.w, bz.h);

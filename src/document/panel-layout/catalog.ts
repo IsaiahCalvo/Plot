@@ -226,13 +226,13 @@ const amagPsu = (model: string, amps: number): Supply => ({
 const amagTransformer = (model: string): Product => ({ maker: "AMAG", description: "Transformer", model, h: 4, w: 4, check: true });
 export const AMAG_CAB3A: AmagCabinet = {
   maker: "AMAG", description: "Access Control Enclosure", model: "MN-CAB3A", h: 21.7, w: 16.5, d: 3.7, slots: 1, doorSlots: 0,
-  psu: amagPsu("MN-PSU-KIT", 3.5), transformer: amagTransformer("MN-TRANS-75-UL"), inputWords: "Transformer, 120 VAC",
+  psu: amagPsu("MN-PSU-KIT", 3.5), transformer: amagTransformer("MN-TRANS-75-UL"), inputWords: "Not published",
 };
 export const AMAG_CAB4A: AmagCabinet = {
   maker: "AMAG", description: "Access Control Enclosure", model: "MN-CAB4A", h: 22, w: 19.7, d: 4.1, slots: 2, doorSlots: 0,
-  psu: amagPsu("MN-PSU-KIT", 3.5), transformer: amagTransformer("MN-TRANS-75-UL"), inputWords: "Transformer, 120 VAC",
+  psu: amagPsu("MN-PSU-KIT", 3.5), transformer: amagTransformer("MN-TRANS-75-UL"), inputWords: "Not published",
 };
 export const AMAG_CAB5: AmagCabinet = {
   maker: "AMAG", description: "Access Control Enclosure", model: "MN-CAB5", h: 26.2, w: 20.8, d: 4.1, slots: 2, doorSlots: 0,
-  psu: amagPsu("MN-PSU-6", 6), transformer: amagTransformer("MN-TRANS-150-UL"), inputWords: "Transformer, 120 VAC",
+  psu: amagPsu("MN-PSU-6", 6), transformer: amagTransformer("MN-TRANS-150-UL"), inputWords: "Not published",
 };

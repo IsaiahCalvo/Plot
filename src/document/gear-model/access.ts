@@ -76,7 +76,7 @@ export function accessBoxes(build: PanelBuild, virtual: boolean): AccessBox[] {
   }
   for (const s of build.supplies.filter((x) => supplyOnWall(build, x))) {
     const lands = build.landings.filter((l) => l.lockOutput?.supply === s).map((l) => ({ ...doorAt(l), at: `${s.product.outputWord} ${l.lockOutput!.output}` }));
-    out.push({ equipment: supplyEquipment(s.product, s.role), tag: s.tag, lands, panelTag });
+    out.push({ equipment: supplyEquipment(s.product, s.role), tag: s.enclosureTag ?? s.tag, lands, panelTag });
   }
   return out;
 }

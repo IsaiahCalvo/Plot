@@ -29,6 +29,8 @@ export interface PlacedSupply {
   readonly role: "lock" | "board";
   /** Hangs in its own box beside the enclosure, not inside it. */
   readonly outside?: boolean;
+  /** The box's own name when it hangs outside: LPS-1-01 holds board LPS1-1-01 (SE-011 G01, Columbia J01 rule). */
+  readonly enclosureTag?: string;
 }
 
 export interface Landing {
@@ -110,11 +112,11 @@ function supplies(family: PanelFamily, tag: string, dryLocks: number, cabinet: A
   if (family === "lens") return [];
   const sfx = tagSuffix(tag);
   const locksOf = (product: Supply, min: number, outside: boolean): PlacedSupply[] =>
-    Array.from({ length: Math.max(min, lockSupplyCount(dryLocks, product.outputs)) }, (_, i) => ({ tag: `LPS${i + 1}-${sfx}`, product, role: "lock" as const, ...(outside ? { outside } : {}) }));
+    Array.from({ length: Math.max(min, lockSupplyCount(dryLocks, product.outputs)) }, (_, i) => ({ tag: `LPS${i + 1}-${sfx}`, product, role: "lock" as const, ...(outside ? { outside, enclosureTag: `LPS-${sfx}${i > 0 ? LETTERS[i] : ""}` } : {}) }));
   if (family === "verkada") return locksOf(ALTRONIX_LOCK, 0, true);
   if (family === "amag") return [{ tag: `CPS1a-${sfx}`, product: cabinet!.psu, role: "board" }, ...locksOf(ALTRONIX_LOCK, 1, true)];
   if (family === "ipro") return [...locksOf(LSP_FPO250, 1, false), { tag: `DPS1-${sfx}`, product: LSP_FPO150, role: "board" }];
-  return [...locksOf(ALTRONIX_LOCK, 1, true), { tag: `DPS1-${sfx}`, product: ALTRONIX_BOARD, role: "board", outside: true }];
+  return [...locksOf(ALTRONIX_LOCK, 1, true), { tag: `DPS1-${sfx}`, product: ALTRONIX_BOARD, role: "board", outside: true, enclosureTag: `DPS-${sfx}` }];
 }
 
 /**

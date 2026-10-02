@@ -23,7 +23,7 @@ describe("AMAG panels, copied from Columbia and 550 Madison", () => {
   it("names boards SC, IM and RM, lands doors on DR and EX, and draws the layout", () => {
     const job = panelJob(panelJobDoc(10, BUILTIN_A1, "AMAG"));
     const b = job.builds[0]!;
-    expect(boardRows([b], detail).map((r) => [r[2], r[5], r[6]])).toEqual([["SC1-1-01", "CPS1a-1-01-PDB1", "1"], ["IM1-1-01", "SC1-1-01", "N/A"], ["RM1-1-01", "CPS1a-1-01-PDB1", "2"]]);
+    expect(boardRows([b], detail).map((r) => [r[2], r[5], r[6], r[7]])).toEqual([["SC1-1-01", "CPS1a-1-01", "1", "N/A"], ["IM1-1-01", "SC1-1-01", "N/A", "N/A"], ["RM1-1-01", "CPS1a-1-01", "2", "5 (link center and right pins)"]]);
     expect(b.landings.map((l) => `${l.board!.position}${l.port}`).slice(7, 10)).toEqual(["A8", "B1", "B2"]);
     const rows = terminationRows(b.landings[0]!).map((r) => r.panel).join(" | ");
     expect(rows).toMatch(/Door 1 DR\+/);
@@ -45,8 +45,8 @@ describe("H01 is Schneider's three schedules, with fire alarm and DIP switches",
   it("marks the Altronix lock supply's fire alarm tie-in and sets the ACM8 switches for the outputs used", () => {
     const b = panelJob(panelJobDoc(5, BUILTIN_A1)).builds[0]!;
     expect(supplyRows([b], detail).map((r) => [r[1], r[2], r[3], r[6], r[7]])).toEqual([
-      ["LPS1-1-01", "LPS1-1-01", "Altronix AL600ULXB", "Yes", "SW1 ON (12 VDC)"],
-      ["DPS1-1-01", "DPS1-1-01", "Altronix AL400ULXB2", "No", "SW1 ON (12 VDC)"],
+      ["LPS-1-01", "LPS1-1-01", "Altronix AL600ULXB", "No (on ACM8)", "SW1 ON (12 VDC)"],
+      ["DPS-1-01", "DPS1-1-01", "Altronix AL400ULXB2", "No", "SW1 ON (12 VDC)"],
     ]);
     expect(distributionRows([b], detail).map((r) => [r[2], r[3], r[6], r[7]])).toEqual([
       ["LPS1-1-01-PDB1", "Altronix ACM8", "Yes", "SW1-SW5 OFF (drop on fire alarm), rest ON; FACP jumper intact (dry contact)"],

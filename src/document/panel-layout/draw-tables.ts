@@ -59,7 +59,7 @@ function feedsText(row: BudgetRow): string {
 
 export function budgetCells(row: BudgetRow, watts?: number): string[] {
   const estimate = row.loads.some((l) => l.estimate) ? "*" : "";
-  const gives = row.capacityMa === null ? "Not published" : `${mAText(row.capacityMa)}${watts ? ` (${watts} W)` : ""}`;
+  const gives = row.capacityMa === null ? (watts ? `Not published (${watts} W input)` : "Not published") : mAText(row.capacityMa);
   const spare = row.capacityMa === null ? "" : row.totalMa <= row.capacityMa ? mAText(row.capacityMa - row.totalMa) : `Over by ${mAText(row.totalMa - row.capacityMa)}`;
   return [row.supply, row.product, feedsText(row), `${mAText(row.totalMa)}${estimate}`, gives, spare];
 }

@@ -34,6 +34,7 @@ export function drawAmag(ink: Ink, build: PanelBuild, key: Key, zone: Zone): num
     const left = x + bx * s;
     const top = y + by * s;
     ink.rect(left, top, b.product.w * s, b.product.h * s, W.box);
+    ink.text(left + 0.08, top + 0.28, b.position, 13);
     ink.boxWords(left, top, b.product.w * s, 0.35, [boardName(build, b)], PT.part);
     ink.balloon(left + (b.product.w * s) / 2, top + b.product.h * s * 0.75, key.of(b.product));
     const mod = build.boards.find((m) => m.product.module && m.position === b.position);
