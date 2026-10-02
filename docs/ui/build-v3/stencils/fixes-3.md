@@ -28,6 +28,8 @@ Rerun: `python3 scripts/typical-gen/extract-products.py <downloads> --manifest m
 | `verkada/NS151` | Cap band and a full-width grille; side repeated the front | Front fitted to Verkada's line drawing (IoU 0.999): no cap band, rounded grille panel from the wrapped corner to half the face, full height, inset foot. Side: the adjacent face, which the datasheet photo shows fully grilled | Verkada `ns151-line` (product page), NS151 datasheet photo |
 | `verkada/NS261` | Chamfered can, carry handle, no channels, panel or base blocks | Fitted to Verkada's line drawing: flat-topped can with edge lines and channels, center panel with four screws, strip and window, clamp dogs in their slots with clamp feet, base blocks, slim bezel; bottom is the 13.1 in bezel with its rim line | Verkada `ns261-line` (product page) |
 
+> Reversed 2026-10-02: Isaiah wants CD43 to CD63-E on one stencil and does not want the CD63's vertical lines. `dome-cd63` is gone; CD63 and CD63-E use `dome-cd43` again, and the old id maps to it.
+
 ## Minor
 
 | Look | Before | After | Source |

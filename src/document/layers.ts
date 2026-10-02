@@ -198,11 +198,11 @@ export function parseLayers(value: unknown): Layer[] {
     return defaultLayers();
   }
   if (!Array.isArray(value)) {
-    throw new Error("PLT Layers are invalid");
+    throw new Error("The Layers are damaged.");
   }
   const layers = value.map((item) => {
     if (!isRecord(item) || typeof item.id !== "string" || typeof item.name !== "string" || item.name.trim().length === 0) {
-      throw new Error("PLT Layer is invalid");
+      throw new Error("A Layer is damaged.");
     }
     return isLayerColor(item.color)
       ? { id: item.id, name: item.name.trim(), color: item.color.toLowerCase() }
@@ -213,7 +213,7 @@ export function parseLayers(value: unknown): Layer[] {
   }
   const ids = new Set(layers.map((layer) => layer.id));
   if (ids.size !== layers.length) {
-    throw new Error("PLT has duplicate Layer ids");
+    throw new Error("The Layers are damaged: two share one id.");
   }
   for (const layer of defaultLayers()) {
     if (!ids.has(layer.id)) {
@@ -228,11 +228,11 @@ export function parseSheetLayerStates(value: unknown): SheetLayerState[] {
     return [];
   }
   if (!Array.isArray(value)) {
-    throw new Error("PLT Sheet Layer states are invalid");
+    throw new Error("The Layer settings on one Sheet are damaged.");
   }
   return value.map((item) => {
     if (!isRecord(item) || typeof item.layerId !== "string") {
-      throw new Error("PLT Sheet Layer state is invalid");
+      throw new Error("A Layer setting on one Sheet is damaged.");
     }
     return {
       layerId: item.layerId,

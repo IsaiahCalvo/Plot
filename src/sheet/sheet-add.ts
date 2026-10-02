@@ -2,6 +2,17 @@ import { nextSheetId, SECTION_LETTERS, type SectionLetter } from "../document/mo
 import { drawingNumber } from "../document/sheet.ts";
 import { addSheetAt, esc, nextFloor, sheetHost } from "./sheet-manage.ts";
 import { floatBeside } from "../shell/float.ts";
+import { SYSTEM_DIAGRAM_SECTION, SYSTEM_DIAGRAM_TITLE } from "../document/system-diagram.ts";
+import { systemDiagramSteps } from "../document/system-diagram-steps.ts";
+
+/** Add a system diagram Sheet, seeded from the job's products, and open it: one undo step. */
+export function addSystemDiagramAt(letter: SectionLetter, name?: string): void {
+  const host = sheetHost.peek();
+  const doc = host?.document();
+  if (!host || !doc) return;
+  const { id, actions } = systemDiagramSteps(doc, { section: letter, name });
+  host.run(actions, "Add system diagram", `Added system diagram ${drawingNumber(id)}`, id);
+}
 
 /**
  * The Sheets panel's `+`: a small card that asks the three things a new Sheet
@@ -36,6 +47,7 @@ export function openAddSheet(anchor: HTMLElement): void {
   card.setAttribute("aria-label", "Add a Sheet");
   card.innerHTML = `
     <p class="popover-head">Add a Sheet</p>
+    <label class="menu-field"><span>Start with</span><select data-add-kind aria-label="Start with"><option value="blank" selected>A blank Sheet</option><option value="diagram">A system diagram</option></select></label>
     <label class="menu-field"><span>Section</span><select data-add-section aria-label="Section">${options}</select></label>
     <label class="menu-field"><span>Floor in the building</span><input data-add-floor type="number" min="1" step="1" inputmode="numeric" value="${nextFloor(doc, start)}" /></label>
     <label class="menu-field"><span>Title</span><input data-add-name type="text" maxlength="120" placeholder="Sheet ${esc(drawingNumber(nextSheetId(doc, start)))}" /></label>
@@ -48,10 +60,21 @@ export function openAddSheet(anchor: HTMLElement): void {
   const floor = card.querySelector<HTMLInputElement>("[data-add-floor]")!;
   const name = card.querySelector<HTMLInputElement>("[data-add-name]")!;
   const error = card.querySelector<HTMLElement>("[data-add-error]")!;
+  const kind = card.querySelector<HTMLSelectElement>("[data-add-kind]")!;
+  const floorField = floor.closest<HTMLElement>(".menu-field")!;
+  const diagram = (): boolean => kind.value === "diagram";
+  const placeholder = (): void => {
+    name.placeholder = diagram() ? SYSTEM_DIAGRAM_TITLE : `Sheet ${drawingNumber(nextSheetId(doc, section.value as SectionLetter))}`;
+  };
   section.addEventListener("change", () => {
-    const letter = section.value as SectionLetter;
-    floor.value = String(nextFloor(doc, letter));
-    name.placeholder = `Sheet ${drawingNumber(nextSheetId(doc, letter))}`;
+    floor.value = String(nextFloor(doc, section.value as SectionLetter));
+    placeholder();
+  });
+  // A system diagram goes in Section C (Schneider's SEC-D01 sits with the risers) and has no floor.
+  kind.addEventListener("change", () => {
+    if (diagram()) section.value = SYSTEM_DIAGRAM_SECTION;
+    floorField.hidden = diagram();
+    placeholder();
   });
   const away = (event: Event): void => {
     if (event.target instanceof Node && (card.contains(event.target) || anchor.contains(event.target))) return;
@@ -75,6 +98,11 @@ export function openAddSheet(anchor: HTMLElement): void {
   card.querySelector("[data-add-cancel]")?.addEventListener("click", close);
   card.addEventListener("submit", (event) => {
     event.preventDefault();
+    if (diagram()) {
+      close();
+      addSystemDiagramAt(section.value as SectionLetter, name.value.trim() || undefined);
+      return;
+    }
     const value = Number(floor.value);
     if (!Number.isInteger(value) || value < 1) {
       error.textContent = "Type a floor number of 1 or more.";

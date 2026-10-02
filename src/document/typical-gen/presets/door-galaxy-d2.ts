@@ -102,10 +102,14 @@ export const DOOR_OVERHEAD: TypicalSpec = {
       ],
     },
     {
-      id: "D1", code: "D1", label: "OUT-310-Ryyzz", home: "To Access Control Panel", fanWordsLow: true,
+      // D1 is 18/4 (one cable table): the dry Open Input takes Red/Black; White/Green are spare and
+      // stop short under the tag, G5's way, marked as Galaxy marks spares.
+      id: "D1", code: "D1", label: "OUT-310-Ryyzz", home: "To Access Control Panel", fanWordsLow: true, spareLabel: "Spare",
       conductors: [
         { color: "Red", to: lands("OP", "Open") },
         { color: "Black", to: lands("OP", "Open Com") },
+        { color: "White", to: [], spare: true },
+        { color: "Green", to: [], spare: true },
       ],
     },
   ],

@@ -3,6 +3,7 @@ import type { Marker, NotesFrame } from "./notes.ts";
 import type { SheetTable } from "./sheet-table.ts";
 import type { SheetView } from "./sheet-view.ts";
 import type { Pathway } from "./pathways.ts";
+import type { EnlargedPlan } from "./enlarged-plans.ts";
 import type { Shape } from "./shapes.ts";
 import { EDC_ARCH_D_TEMPLATE, type PaperSize, type Template } from "./template.ts";
 import type { Underlay } from "./underlay.ts";
@@ -76,6 +77,8 @@ export type Sheet = {
   readonly layerStates: readonly SheetLayerState[];
   /** Cable pathways (pathways.ts). Absent on a Sheet that has none, so old jobs read and save unchanged. */
   readonly pathways?: readonly Pathway[];
+  /** Enlarged closet plans: zoomed frames on the same floor plan (enlarged-plans.ts). Absent when none. */
+  readonly enlargedPlans?: readonly EnlargedPlan[];
 };
 
 export const TITLE_BLOCK_TEXT_FIELDS = [

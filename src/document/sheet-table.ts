@@ -19,7 +19,7 @@ export class SheetTableError extends Error {
 
 function requireFinite(value: number, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new SheetTableError(`${label} is invalid`);
+    throw new SheetTableError(`${label} needs a number.`);
   }
   return value;
 }
@@ -65,11 +65,11 @@ export function parseSheetTable(value: unknown): SheetTable | null {
     return null;
   }
   if (typeof value !== "object") {
-    throw new SheetTableError("Sheet table is invalid");
+    throw new SheetTableError("The table on one Sheet is damaged.");
   }
   const raw = value as Record<string, unknown>;
   if (!isOpenScheduleKind(raw.kind)) {
-    throw new SheetTableError("Sheet table kind is invalid");
+    throw new SheetTableError("The table on one Sheet is damaged: Plot can't tell which Schedule it shows.");
   }
   const box = clampSheetTable(
     { widthIn: 36, heightIn: 24 },

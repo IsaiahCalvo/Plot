@@ -1,0 +1,173 @@
+/* Enlarged closet plans (enlarged-plan-ui.ts): a zoomed frame of the floor
+   plan on the paper, its caption under it, as print-enlarged.ts prints it. */
+
+.enlarged-plan {
+  position: absolute;
+  z-index: 6;
+  box-sizing: border-box;
+  border: 1.3px solid var(--paper-ink);
+  border-radius: 11px;
+  background: var(--paper);
+  cursor: grab;
+  touch-action: none;
+}
+
+.enlarged-plan.is-picked {
+  outline: calc(2px / var(--desk-zoom, 1)) solid var(--select);
+  outline-offset: calc(3px / var(--desk-zoom, 1));
+}
+
+.enlarged-plan-crop,
+.enlarged-plan-devices {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  pointer-events: none;
+}
+
+.enlarged-plan-crop .underlay-graphic {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+  cursor: inherit;
+}
+
+.enlarged-plan[data-tone="color"] .underlay-graphic {
+  filter: none;
+}
+
+.enlarged-plan-device {
+  position: absolute;
+  display: block;
+}
+
+.enlarged-plan-device .figure-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.enlarged-plan-tag {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: 700 9px var(--font-paper-text);
+  color: var(--sheet-device);
+  text-shadow: 0 0 2px var(--paper), 0 0 2px var(--paper);
+}
+
+.enlarged-plan-caption {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 10px);
+  margin: 0;
+  white-space: nowrap;
+  font: 700 14px var(--font-paper-text);
+  color: var(--paper-ink);
+  pointer-events: none;
+}
+
+.enlarged-plan-grip {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--select);
+  border-radius: 2px;
+  transform: scale(calc(1 / var(--desk-zoom, 1)));
+  transform-origin: 50% 50%;
+  background: var(--paper);
+  cursor: nwse-resize;
+  opacity: 0;
+}
+
+.enlarged-plan:hover .enlarged-plan-grip,
+.enlarged-plan.is-picked .enlarged-plan-grip {
+  opacity: 1;
+}
+
+.enlarged-plan-card {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 36px);
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: var(--shadow-popover);
+  cursor: default;
+  font: 12px var(--font-ui, system-ui);
+  color: var(--ink);
+  white-space: nowrap;
+  /* Screen chrome, not paper: the same size at any desk zoom. */
+  transform: scale(calc(1 / var(--desk-zoom, 1)));
+  transform-origin: 0 0;
+}
+
+.enlarged-plan-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ink-muted);
+}
+
+.enlarged-plan-card input,
+.enlarged-plan-card select {
+  font: inherit;
+  color: var(--ink);
+  height: 26px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  padding: 0 6px;
+  background: var(--paper);
+}
+
+.enlarged-plan-card input {
+  width: 140px;
+}
+
+.enlarged-plan-delete {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--error);
+  font: inherit;
+  cursor: pointer;
+}
+
+.enlarged-plan-picker {
+  position: fixed;
+  z-index: 1000;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.enlarged-plan-hint {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--ink-inverse);
+  font: 12px var(--font-ui, system-ui);
+  pointer-events: none;
+}
+
+.enlarged-plan-band {
+  position: absolute;
+  border: 1px dashed var(--marquee-line);
+  background: var(--marquee-fill);
+  pointer-events: none;
+}

@@ -48,6 +48,8 @@ export type TitleBlockPrintValues = {
   readonly companyPhone: string;
   readonly companySite: string;
   readonly legalLine: string;
+  /** "Job Number: 24-117" under the address; absent or "" prints nothing (decision 7). */
+  readonly jobNumber?: string;
 };
 
 function layoutMeta(values: TitleBlockPrintValues, rules: TbRect[], texts: TbText[]): void {
@@ -94,17 +96,20 @@ function layoutProject(values: TitleBlockPrintValues, rules: TbRect[], texts: Tb
   const pad = TB_CSS.projPad;
   const box = { x: x0 + pad.x, w: innerW - 2 * pad.x };
   const gap = TB_CSS.projGap;
+  const job = values.jobNumber?.trim() ?? "";
   const heights = [
     blockHeight(values.projectName, fittedStyle("projectName", values.projectName), box.w),
     blockHeight(values.site, fittedStyle("site", values.site), box.w),
     blockHeight(values.address, fittedStyle("address", values.address), box.w),
   ];
-  const total = heights.reduce((sum, h) => sum + h, 0) + 2 * gap;
+  if (job) heights.push(blockHeight(job, TB_CSS.projJob, box.w));
+  const total = heights.reduce((sum, h) => sum + h, 0) + (heights.length - 1) * gap;
   const content = titleTop - PX - pad.top - pad.bottom;
   let y = PX + pad.top + (content - total) / 2;
   y += block(texts, values.projectName, fittedStyle("projectName", values.projectName), box, y, "left") + gap;
   y += block(texts, values.site, fittedStyle("site", values.site), box, y, "left") + gap;
-  block(texts, values.address, fittedStyle("address", values.address), box, y, "left");
+  y += block(texts, values.address, fittedStyle("address", values.address), box, y, "left") + gap;
+  if (job) block(texts, job, TB_CSS.projJob, box, y, "left");
 
   const tp = TB_CSS.titlePad;
   block(texts, values.drawingTitle, fittedStyle("drawingTitle", values.drawingTitle), { x: x0 + tp.x, w: innerW - 2 * tp.x }, titleTop + PX + tp.top, "left");

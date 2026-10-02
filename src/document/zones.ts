@@ -146,7 +146,7 @@ export function zoneRoomLabel(zone: Pick<ZoneGeom, "name" | "number">): string {
 
 export function parseZoneGeom(value: Record<string, unknown>): ZoneGeom {
   if (!Array.isArray(value.points) || value.points.length < 3 || value.points.length > MAX_POLY_POINTS) {
-    throw new Error("PLT Zone is invalid");
+    throw new Error("A Zone is damaged.");
   }
   const number = cleanZoneNumber(value.number);
   return {

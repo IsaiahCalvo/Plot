@@ -15,6 +15,9 @@ import {
   typicalsDocument,
 } from "./typicals-bind.ts";
 import { typicalsPaneState } from "./typicals-pane.ts";
+import { heightsPaneState } from "./mounting-heights-pane.ts";
+import { setHeightDone } from "../document/mounting-heights-actions.ts";
+import type { PartKind } from "../document/typical-gen/types.ts";
 import { readTypicalPicture } from "./typical-picture.ts";
 import { openTerminalEditor } from "./terminal-editor.ts";
 import { bindTerminalEditorEvents } from "./terminal-editor-bind.ts";
@@ -51,8 +54,25 @@ function onClick(event: MouseEvent): void {
     repaintThenFocus(`[data-ty-open="${CSS.escape(id ?? "")}"]`);
     return;
   }
+  if (hit("[data-ty-heights-open]")) {
+    heightsPaneState.open = true;
+    repaintApp.peek()?.();
+    requestAnimationFrame(() => {
+      const fold = document.querySelector<HTMLElement>('[data-ty-fold="heights"]');
+      fold?.scrollIntoView({ block: "start" });
+      fold?.querySelector<HTMLElement>("[data-ty-height]")?.focus();
+    });
+    return;
+  }
   if (!canEdit()) return;
   const doc = typicalsDocument();
+  const reset = hit("[data-ty-height-reset]");
+  if (reset) {
+    const action = { type: "resetMountingHeight" as const, kind: reset.dataset.tyHeightReset as PartKind };
+    const refused = send(action, setHeightDone(action));
+    if (refused) showError(reset, refused);
+    return;
+  }
   const typical = openTypical();
   if (hit("[data-ty-add]")) {
     const kind = (document.querySelector<HTMLSelectElement>("[data-ty-new-kind]")?.value ?? "door") as TypicalKind;
@@ -215,5 +235,6 @@ export function bindTypicalsEvents(): void {
     const fold = details?.dataset.tyFold;
     if (fold === "library") typicalsPaneState.libraryOpen = details!.open;
     if (fold === "cables") typicalsPaneState.cablesOpen = details!.open;
+    if (fold === "heights") heightsPaneState.open = details!.open;
   }, true);
 }

@@ -10,6 +10,7 @@ import {
 import { drawingNumber, stampWord, TITLE_BLOCK_TEXT_FIELDS } from "../document/sheet.ts";
 import { REVISION_COLUMNS, STRIP_HEIGHT_IN, STRIP_WIDTH_IN, revisionFieldName } from "./title-block-layout.ts";
 import { ensureTitleBlockEditing } from "./title-block-fields.ts";
+import { jobNumberLine } from "../document/front-matter.ts";
 
 const EDC_LOGO_SRC = new URL("../assets/edc-logo.svg", import.meta.url).href;
 
@@ -52,6 +53,12 @@ function revisionRows(sheet: Sheet): string {
     .join("");
 }
 
+/** The job number under the address, only when one is typed (decision 7): no empty label otherwise. */
+function jobLine(document: PlotDocument): string {
+  const line = jobNumberLine(document);
+  return line ? `\n            <div class="proj-job">${esc(line)}</div>` : "";
+}
+
 export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }): string {
   const { sheet, document } = input;
   const tb = sheet.titleBlock;
@@ -90,7 +97,7 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
           <div class="proj-info">
             <div class="proj-name"${field("projectName")}${fit("projectName", tb.projectName)}>${esc(tb.projectName)}</div>
             <div class="proj-site"${field("site")}${fit("site", tb.site)}>${esc(tb.site)}</div>
-            <div class="proj-addr"${field("address")}${fit("address", tb.address)}>${esc(tb.address)}</div>
+            <div class="proj-addr"${field("address")}${fit("address", tb.address)}>${esc(tb.address)}</div>${jobLine(document)}
           </div>
           <div class="proj-title"${field("drawingTitle")}${fit("drawingTitle", tb.drawingTitle || sheet.name)}>${esc(tb.drawingTitle || sheet.name)}</div>
         </div>

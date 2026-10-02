@@ -30,8 +30,8 @@ async function fails(...argv: string[]): Promise<Extract<CommandReply, { ok: fal
 
 beforeEach(async () => {
   root = mkdtempSync(path.join(tmpdir(), "plot-agent-"));
+  // A new job is the desk's New Project: A01 to A03 and the floor plan B01.
   await ok("job", "new", JOB, "--name", "Maple Street School");
-  await ok("sheet", "add", JOB, "--section", "B", "--name", "First Floor", "--floor", "1");
 });
 
 afterEach(() => rmSync(root, { recursive: true, force: true }));
@@ -40,7 +40,8 @@ describe("plot command layer: job, sheets and devices", () => {
   it("adds a Device with its facts as one named step, and reads it back by tag", async () => {
     const step = await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "10,8", "--location", "Lobby", "--ip", "10.0.0.5");
     expect(step.label).toBe("Place Device C-1-01, then 2 more edits");
-    expect(step.changes.added).toEqual(["Device C-1-01"]);
+    // The camera's Block brings its default Typical N1 in, and its detail Sheet.
+    expect(step.changes.added).toEqual(["Device C-1-01", "Sheet O01", "Typical N1"]);
     const list = await ok("device", "list", JOB);
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ device: "C-1-01", sheet: "B01", at: [10, 8], fields: { location: "Lobby" }, patch: { ip: "10.0.0.5" } });
@@ -55,7 +56,7 @@ describe("plot command layer: job, sheets and devices", () => {
     expect((await ok("device", "list", JOB))[0].at).toEqual([10, 8]);
     await ok("redo", JOB);
     expect((await ok("device", "list", JOB))[0].at).toEqual([12, 9]);
-    expect((await ok("history", JOB)).undo.length).toBe(3);
+    expect((await ok("history", JOB)).undo.length).toBe(2);
   });
 
   it("refuses to undo over a save made elsewhere (the desk)", async () => {
@@ -71,7 +72,7 @@ describe("plot command layer: job, sheets and devices", () => {
     const before = readPlot(path.join(root, FILE)).revision;
     const reply = await fails("device", "add", JOB, "--block", "Nope", "--sheet", "B01", "--at", "1,1");
     expect(reply.error).toMatch(/There is no Block "Nope". This job has: C, CR/);
-    expect((await fails("sheet", "title", JOB, "B09", "--field", "site", "--value", "x")).error).toMatch(/There is no Sheet "B09". This job has: B01/);
+    expect((await fails("sheet", "title", JOB, "B09", "--field", "site", "--value", "x")).error).toMatch(/There is no Sheet "B09". This job has: A01, A02, A03, B01/);
     expect(readPlot(path.join(root, FILE)).revision).toBe(before);
   });
 

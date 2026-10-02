@@ -2,6 +2,7 @@ import { generateTypical, type Drawing, type Prim, type TypicalSpec } from "./ty
 import { textWidth, type Face } from "./typical-gen/geometry.ts";
 import { typicalGenInput } from "./typical-gen-input.ts";
 import type { Typical } from "./typicals.ts";
+import type { JobHeights } from "./mounting-heights.ts";
 import { vendorArtGeneration } from "./typical-gen/symbols/products/vendor.ts";
 
 /**
@@ -26,7 +27,7 @@ export type GeneratedResult = { readonly ok: true; readonly column: GeneratedCol
 
 const CACHE_MAX = 96;
 const cache = new Map<string, GeneratedResult>();
-const byTypical = new WeakMap<Typical, { gen: number; result: GeneratedResult }>();
+const byTypical = new WeakMap<Typical, { gen: number; heights: JobHeights | undefined; result: GeneratedResult }>();
 let builds = 0;
 
 /** How many times the generator ran (tests read it to prove the cache). */
@@ -98,16 +99,20 @@ export function typicalHasForm(typical: Typical): boolean {
   return generatedColumn(typical)?.ok === true;
 }
 
-/** The generated column for a Typical whose drawing is generated; null for any other drawing. */
-export function generatedColumn(typical: Typical): GeneratedResult | null {
+/**
+ * The generated column for a Typical whose drawing is generated; null for any
+ * other drawing. The job's mounting heights (T14) move its parts; a new set of
+ * heights is a new object, so it draws afresh.
+ */
+export function generatedColumn(typical: Typical, heights?: JobHeights): GeneratedResult | null {
   if (typical.drawing.kind !== "generated") return null;
   const gen = vendorArtGeneration();
   const seen = byTypical.get(typical);
-  if (seen !== undefined && seen.gen === gen) return seen.result;
-  const spec = typicalGenInput(typical);
+  if (seen !== undefined && seen.gen === gen && seen.heights === heights) return seen.result;
+  const spec = typicalGenInput(typical, heights);
   if (!spec) {
     const none: GeneratedResult = { ok: false, reason: "No wiring to draw from yet" };
-    byTypical.set(typical, { gen, result: none });
+    byTypical.set(typical, { gen, heights, result: none });
     return none;
   }
   const hash = `${contentHash(JSON.stringify(spec))}-v${gen}`;
@@ -117,6 +122,6 @@ export function generatedColumn(typical: Typical): GeneratedResult | null {
     cache.set(hash, hit);
     if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
   }
-  byTypical.set(typical, { gen, result: hit });
+  byTypical.set(typical, { gen, heights, result: hit });
   return hit;
 }

@@ -5,6 +5,7 @@ import { icon } from "../shell/icons.ts";
 import { landingParts, wiringWarnings } from "../document/typical-wiring-check.ts";
 import { cableDatalistHtml, CABLE_HINT } from "./typical-fields.ts";
 import { tileWords } from "./stencil.ts";
+import { typicalMovesHtml } from "./mounting-heights-pane.ts";
 
 /**
  * The open Typical's form in the Typicals panel, on the right panel's 28 px
@@ -118,6 +119,7 @@ export function typicalEditorHtml(document: PlotDocument, typical: Typical, edit
       <p class="p-group">Parts</p>
       ${partsHtml(typical, edit)}
       ${wiringHtml(typical, edit)}
+      ${typicalMovesHtml(document, typical)}
       <p class="p-group">${esc(info.label)} operation</p>
       ${row("Ingress", area("ingress", op.ingress, "Ingress", edit), "data-tall")}
       ${row("Egress", area("egress", op.egress, "Egress", edit), "data-tall")}

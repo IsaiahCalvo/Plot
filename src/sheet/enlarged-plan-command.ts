@@ -1,0 +1,120 @@
+import { closetLabel, riserCloset, sameBuilding } from "../document/closets.ts";
+import type { Closet } from "../document/links/types.ts";
+import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
+import { registerCommand } from "../shell/command-registry.ts";
+import { currentDocument } from "../shell/contracts.ts";
+import { enlargedPlanApply } from "./enlarged-plan-bind.ts";
+import { pickEnlargedPlan } from "./enlarged-plan-ui.ts";
+import { paperInchesFromClient } from "./notes.ts";
+import { viewportCamFor } from "./desk.ts";
+
+/**
+ * The way in: "Add an enlarged plan" on the command line. He drags a box
+ * around the closet on the floor plan; the enlarged plan lands at the top
+ * right of the Viewport at 1/2" = 1'-0", named for the closet on this floor,
+ * and picked, so its card shows to change the closet, name or scale.
+ */
+
+function openSheet(): { sheet: Sheet; paper: HTMLElement; viewport: HTMLElement } | null {
+  const desk = document.querySelector<HTMLElement>("[data-desk]");
+  const paper = desk?.querySelector<HTMLElement>("[data-paper]");
+  const viewport = desk?.querySelector<HTMLElement>("[data-viewport]");
+  const doc = currentDocument.peek()?.();
+  const sheetId = desk?.dataset.sheetId;
+  const sheet = doc?.sections.flatMap((section) => section.sheets).find((item) => item.id === sheetId);
+  if (!paper || !viewport || !sheet || sheet.kind !== "plan") return null;
+  return { sheet, paper, viewport };
+}
+
+/** The closet a new enlarged plan is named for: the first one on this Sheet's floor and building. */
+export function closetForSheet(closets: readonly Closet[], sheet: Sheet): Closet | undefined {
+  return closets.find((closet) => closet.buildingFloor === sheet.buildingFloor && sameBuilding(closet.building ?? "", sheet.building ?? ""));
+}
+
+/** A paper point to the floor plan's own inches, through the desk's Viewport camera. */
+function planPoint(sheet: Sheet, paperPoint: { xIn: number; yIn: number }): { xIn: number; yIn: number } {
+  const box = viewportBoxInches(sheet);
+  const cam = viewportCamFor(sheet.id);
+  return { xIn: (paperPoint.xIn - box.x - cam.xIn) / cam.zoom, yIn: (paperPoint.yIn - box.y - cam.yIn) / cam.zoom };
+}
+
+let active: HTMLElement | null = null;
+
+function stop(): void {
+  active?.remove();
+  active = null;
+}
+
+export function startEnlargedPlanBox(): void {
+  stop();
+  const open = openSheet();
+  if (!open) return;
+  const { sheet, paper, viewport } = open;
+  const layer = document.createElement("div");
+  layer.className = "enlarged-plan-picker";
+  layer.innerHTML = `<p class="enlarged-plan-hint">Drag a box around the closet. Esc cancels.</p><div class="enlarged-plan-band" hidden></div>`;
+  // On the page, not in the desk: a desk repaint (a save, the command line
+  // closing) must not drop the box he is dragging. It covers the Viewport.
+  const rect = viewport.getBoundingClientRect();
+  layer.style.cssText = `position:fixed;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px`;
+  document.body.append(layer);
+  active = layer;
+  const band = layer.querySelector<HTMLElement>(".enlarged-plan-band")!;
+  let start: { x: number; y: number } | null = null;
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    window.removeEventListener("keydown", onKey, true);
+    stop();
+  };
+  window.addEventListener("keydown", onKey, true);
+  const local = (event: PointerEvent) => {
+    const rect = layer.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  };
+  layer.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    layer.setPointerCapture(event.pointerId);
+    start = { x: event.clientX, y: event.clientY };
+    const at = local(event);
+    band.hidden = false;
+    band.style.cssText = `left:${at.x}px;top:${at.y}px;width:0;height:0`;
+  });
+  layer.addEventListener("pointermove", (event) => {
+    if (!start) return;
+    const rect = layer.getBoundingClientRect();
+    const a = { x: start.x - rect.left, y: start.y - rect.top };
+    const b = local(event);
+    band.style.cssText = `left:${Math.min(a.x, b.x)}px;top:${Math.min(a.y, b.y)}px;width:${Math.abs(b.x - a.x)}px;height:${Math.abs(b.y - a.y)}px`;
+  });
+  layer.addEventListener("pointerup", (event) => {
+    if (!start) return;
+    event.stopPropagation();
+    const a = planPoint(sheet, paperInchesFromClient(paper, sheet, start.x, start.y));
+    const b = planPoint(sheet, paperInchesFromClient(paper, sheet, event.clientX, event.clientY));
+    start = null;
+    window.removeEventListener("keydown", onKey, true);
+    stop();
+    const crop = { xIn: Math.min(a.xIn, b.xIn), yIn: Math.min(a.yIn, b.yIn), widthIn: Math.abs(b.xIn - a.xIn), heightIn: Math.abs(b.yIn - a.yIn) };
+    const closets = currentDocument.peek()?.()?.closets ?? [];
+    const closet = closetForSheet(closets, sheet);
+    const id = crypto.randomUUID();
+    pickEnlargedPlan(id);
+    enlargedPlanApply.peek()?.({ op: "add", id, title: closet ? closetLabel(riserCloset(closet)) : "Closet", ...(closet ? { closetId: closet.id } : {}), crop }, "Added an enlarged plan");
+  });
+}
+
+export function installEnlargedPlanCommand(): void {
+  registerCommand({
+    id: "enlarged-plan",
+    label: "Add an enlarged plan",
+    icon: "view",
+    words: "enlarged closet plan idf mdf zoom blow up detail 1/2 half inch second viewport",
+    // After the command line has closed and the desk has painted.
+    run: () => window.setTimeout(() => startEnlargedPlanBox(), 60),
+    enabled: () => openSheet() !== null,
+  });
+}

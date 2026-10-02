@@ -11,7 +11,7 @@ export type IssueStatus = (typeof ISSUE_STATUSES)[number];
 export type Abbreviation = { readonly code: string; readonly meaning: string };
 
 export type FrontMatter = {
-  /** EDC's own job number. Prints on the cover only when he types one (decision 7). */
+  /** EDC's own job number. Prints on the cover and every title block only when he types one (decision 7). */
   readonly jobNumber: string;
   /** The GC's submittal number, like SE-011. Blank does not print (decision 8). */
   readonly submittalNumber: string;
@@ -61,6 +61,17 @@ export function defaultFrontMatter(): FrontMatter {
 
 export function frontOf(document: { readonly front?: FrontMatter }): FrontMatter {
   return document.front ?? defaultFrontMatter();
+}
+
+/**
+ * The job number line the title block prints (decision 7, ruled again
+ * 2026-10-02): "Job Number: 24-117" when someone typed one, "" when not, so a
+ * job with no number shows no label and no blank line. The cover prints the
+ * same words.
+ */
+export function jobNumberLine(document: { readonly front?: FrontMatter }): string {
+  const value = frontOf(document).jobNumber.trim();
+  return value ? `Job Number: ${value}` : "";
 }
 
 /** The status word as it prints; "" for None. */

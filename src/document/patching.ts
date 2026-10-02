@@ -914,7 +914,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function parseCopyRow(value: unknown): PatchingCopyRow {
   if (!isRecord(value)) {
-    throw new Error("PLT Patching Schedule copy is invalid");
+    throw new Error("A saved Patching Schedule row is damaged.");
   }
   const patch = value.patch && isRecord(value.patch) ? value.patch : value;
   return {
@@ -938,7 +938,7 @@ export function parsePatchingTableStyle(value: unknown): PatchingTableStyle {
     return DEFAULT_PATCHING_TABLE_STYLE;
   }
   if (!isRecord(value)) {
-    throw new Error("PLT Patching table style is invalid");
+    throw new Error("The Patching Schedule's table style is damaged.");
   }
   return clampPatchingTableStyle({
     typePt: typeof value.typePt === "number" ? value.typePt : DEFAULT_PATCHING_TABLE_STYLE.typePt,
@@ -956,7 +956,7 @@ export function parsePatchingCopies(value: unknown): PatchingCopyRow[] {
     return [];
   }
   if (!Array.isArray(value)) {
-    throw new Error("PLT Patching Schedule copies are invalid");
+    throw new Error("The saved Patching Schedule rows are damaged.");
   }
   return value.map(parseCopyRow);
 }

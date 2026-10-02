@@ -73,6 +73,9 @@ import {
 import { bindNotesFrame, notesHint, renderMarkerLayerHtml, renderNotesFrameHtml } from "./notes.ts";
 import { bindSheetTable, renderSheetTableHtml } from "./sheet-table-view.ts";
 import { bindSheetViews, paintSheetViewCrops, renderSheetViewsHtml } from "./sheet-view-ui.ts";
+import { renderEnlargedPlansHtml } from "./enlarged-plan-ui.ts";
+import { bindEnlargedPlans } from "./enlarged-plan-bind.ts";
+import { paintEnlargedPlans } from "./enlarged-plan-paint.ts";
 import { pickHint, renderPickOverlayHtml, renderResizeHandlesHtml, renderShapeLayerHtml } from "./select-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { renderViewConeLayerHtml } from "./view-cone-layer.ts";
@@ -233,7 +236,8 @@ export type DeskRenderInput = {
 };
 
 function viewportEmptyHtml(input: DeskRenderInput): string {
-  if (!input.sheet || input.sheet.viewport.underlay || isPatchingSheet(input.sheet)) {
+  // A Sheet he already draws on (a system diagram, a hand sketch) keeps its middle clear.
+  if (!input.sheet || input.sheet.viewport.underlay || isPatchingSheet(input.sheet) || input.sheet.shapes.length > 0) {
     return "";
   }
   // A Sheet he has already drawn on is not empty: the card would cover his
@@ -363,6 +367,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
                 : ""
             }
             ${renderSheetViewsHtml({ sheet: input.sheet, pxPerIn: PX_PER_IN, liveViewId: input.liveViewId })}
+            ${renderEnlargedPlansHtml({ host: input.document, sheet: input.sheet, pxPerIn: PX_PER_IN })}
             ${editing ? titleBlockDimHtml(paper.widthIn, paper.heightIn) : ""}
             <div class="title-strip ${input.focus === "titleBlock" ? "is-editing" : ""}" data-title-block="true">
               ${titleStripHtml({ sheet: input.sheet, document: input.document })}
@@ -1836,6 +1841,9 @@ export function bindDesk(input: {
     onZoom: (viewId, zoom) => input.onZoomSheetView?.(viewId, zoom),
   });
   void paintSheetViewCrops(input.root, sheet);
+  // Enlarged closet plans (G14): zoomed frames of the same plan.
+  bindEnlargedPlans({ root: input.root, paper, sheet, closets: input.document?.closets ?? [] });
+  void paintEnlargedPlans(input.root, sheet);
 
   bindNotesFrame({
     root: input.root,

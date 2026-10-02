@@ -34,6 +34,7 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 | Devices | `device list`, `device add`, `device set`, `device move`, `device delete`, `device renumber` |
 | Cable Types | `cable list`, `cable add`, `cable edit`, `cable delete` |
 | Typicals | `typical list`, `typical show`, `typical new`, `typical edit`, `typical wiring`, `typical terminal`, `typical code`, `typical delete`, `typical render`, `typical save-to-library` |
+| Mounting heights | `heights list` (each kind of part, its height, the Typicals that use it, and what Plot moved to keep ADA), `heights set <job> "card reader" 44 [--from floor\|frame\|ceiling]`, `heights reset <job> "card reader"` |
 | Checks | `check` (every wired Typical in a job), `spec check` (a wiring file), `part check` |
 | Wiring files | `spec presets`, `spec preset`, `spec from`, `spec render` |
 | Library | `library list`, `part show`, `part save`, `stencil list` |
@@ -50,9 +51,9 @@ Every write goes through the desk's own action door (`applyAction`), so a comman
 ## Recipes
 
 ```sh
-plot job new "Maple School" --name "Maple Street School"
-plot sheet add "Maple School" --section B --name "First Floor" --floor 1
-plot device add "Maple School" --block C --sheet B01 --at 12,8 --location Lobby --model CD43
+plot job new "Maple School" --name "Maple Street School"   # A01-A03 front Sheets and B01, as the desk's New Project
+plot sheet add "Maple School" --section B --name "Second Floor" --floor 2
+plot device add "Maple School" --block C --sheet B01 --at 12,8 --location Lobby --model CD43   # gets N1 and A1 from its Block
 plot device move "Maple School" C-1-01 --by 2,0
 plot device set "Maple School" C-1-01 --ip 10.0.0.21 --switch IDF1-SW1 --switchPort 14
 plot typical new "Maple School" --from-library A1

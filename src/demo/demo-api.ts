@@ -7,6 +7,7 @@
 import { parsePlot, type PlotDocument } from "../document/model.ts";
 import { renderIssuePdf, type PrintScope } from "../document/print.ts";
 import { inspectIssuePdf } from "../document/pdf-write.ts";
+import { parsePrintPaper } from "../document/print-paper.ts";
 import seed from "./demo-job.json";
 import { showIssuedPdf } from "./demo-preview.ts";
 import { emptyTypicalsLibrary, parseTypicalsLibrary, savePartToLibrary, saveTypicalToLibrary, type TypicalsLibrary } from "../document/typicals-library.ts";
@@ -243,7 +244,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     const b = await body(init);
     const document = parsePlot(JSON.stringify(b.document));
     const scope = (b.scope as PrintScope | undefined) ?? { kind: "all" };
-    const bytes = await renderIssuePdf(document, scope);
+    const bytes = await renderIssuePdf(document, scope, parsePrintPaper(b.paper));
     const inspection = inspectIssuePdf(bytes);
     void showIssuedPdf(bytes, `${document.project.name}.pdf`);
     return json(200, { path: `${document.project.name}.pdf (shown on screen)`, pageCount: inspection.pageCount, mediaBoxes: inspection.mediaBoxes });

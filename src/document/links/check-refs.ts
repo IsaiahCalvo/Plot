@@ -1,3 +1,4 @@
+import { pendingLibraryTypical } from "../block-defaults.ts";
 import type { CableType } from "../cable-types.ts";
 import type { Device, Stencil } from "../device.ts";
 import type { CableSpec } from "../device-links.ts";
@@ -88,7 +89,8 @@ export function checkRefs(host: CheckHost, runName: (runId: string) => string): 
     if (unknown.length > 0) out.push(finding("Missing", `twiring:${t.id}`, `${name}'s wiring uses ${unknown.join(", ")}, which ${unknown.length === 1 ? "is" : "are"} not in Cable Types.`, at));
   }
   for (const block of host.stencil.blocks) {
-    if (block.defaultTypicalId && !typicalIds.has(block.defaultTypicalId)) out.push(finding("Missing", `bdefault:${block.id}`, `the ${block.name} symbol's default Typical is not in this job.`));
+    // A library default waiting for its first Device (block-defaults.ts) is not missing.
+    if (block.defaultTypicalId && !typicalIds.has(block.defaultTypicalId) && !pendingLibraryTypical(block.defaultTypicalId, host.typicals)) out.push(finding("Missing", `bdefault:${block.id}`, `the ${block.name} symbol's default Typical is not in this job.`));
   }
   for (const run of runsOf(host)) {
     const name = runName(run.id);

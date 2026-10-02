@@ -51,8 +51,8 @@ function patchFrom(args: Args, document: PlotDocument): TypicalPatch {
   return patch as TypicalPatch;
 }
 
-function specOf(typical: Typical): TypicalSpec {
-  const spec = typicalGenInput(typical);
+function specOf(typical: Typical, document?: PlotDocument): TypicalSpec {
+  const spec = typicalGenInput(typical, document?.mountingHeights);
   if (!spec) throw new Error(`${typicalCode(typical)} has no wiring yet. Give it one with: plot typical wiring <job> ${typicalCode(typical)} --wiring file.json`);
   return spec;
 }
@@ -131,7 +131,7 @@ export const TYPICAL_COMMANDS: Command[] = [
     usage: "plot typical render <job> <code> --out file.svg [--png file.png]",
     summary: "Draw a Typical's detail the way its Sheet prints it, as SVG and a PNG to look at.",
     run: async (ctx, args) => {
-      const spec = read(ctx, args, (doc) => specOf(findTypicalRef(doc, arg(args, 1, "the Typical code"))));
+      const spec = read(ctx, args, (doc) => specOf(findTypicalRef(doc, arg(args, 1, "the Typical code")), doc));
       return renderTypical(spec, { svg: path.resolve(need(args, "out", "the SVG file to write")), png: flag(args, "png") ? path.resolve(flag(args, "png")!) : undefined });
     },
   },
@@ -156,7 +156,7 @@ export const TYPICAL_COMMANDS: Command[] = [
       read(ctx, args, (doc) => {
         const wanted = flags(args, "typical").concat(args.positional.slice(1));
         const typicals = wanted.length ? wanted.map((ref) => findTypicalRef(doc, ref)) : doc.typicals.filter((t) => typicalGenInput(t));
-        const results = typicals.map((t) => checkTypicalSpec(specOf(t), typicalCode(t)));
+        const results = typicals.map((t) => checkTypicalSpec(specOf(t, doc), typicalCode(t)));
         // Quiet notes on the plans: they never fail the check.
         const notes = setWarnings(doc).filter((w) => w.kind === "sameSpot").map(setWarningText);
         return { pass: results.every((r) => r.pass), failing: results.filter((r) => !r.pass).map((r) => r.typical), results, ...(notes.length ? { notes } : {}) };
