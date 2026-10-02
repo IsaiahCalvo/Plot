@@ -1,5 +1,7 @@
 import "../styles/typicals.css";
 import type { PlotDocument } from "../document/model.ts";
+import type { CableType } from "../document/cable-types.ts";
+import { cableMaxRunFt } from "../document/max-run.ts";
 import { typicalSheetOf } from "../document/detail-sheets.ts";
 import { libraryIdOf } from "../document/typicals-library.ts";
 import { compareTypicals, typicalCode, TYPICAL_KIND_INFO, TYPICAL_KINDS, type Typical } from "../document/typicals.ts";
@@ -68,6 +70,15 @@ function libraryHtml(document: PlotDocument, edit: boolean): string {
     </details>`;
 }
 
+/** The longest run, in feet: blank follows the cable (CAT 6 stops at 295 ft), 0 means no limit. */
+function maxRunCell(type: CableType, ro: string): string {
+  const own = type.maxRunFt === undefined ? "" : String(type.maxRunFt);
+  const follows = cableMaxRunFt({ ...type, maxRunFt: undefined });
+  const hint = follows === null ? "None" : String(follows);
+  const label = `${type.code} longest run in feet. Blank follows the cable, 0 means no limit.`;
+  return `<label class="pp-input has-unit ty-max-run" title="Longest run. Plot warns past it."><input type="text" inputmode="numeric" ${ro} data-ty-cable="${esc(type.id)}" data-ty-key="cable-${esc(type.id)}-maxRunFt" data-ty-cable-field="maxRunFt" value="${esc(own)}" data-was="${esc(own)}" placeholder="${esc(hint)}" aria-label="${esc(label)}" spellcheck="false" autocomplete="off" /><span class="pp-unit">ft</span></label>`;
+}
+
 function cablesHtml(document: PlotDocument, edit: boolean): string {
   const ro = edit ? "" : "readonly";
   const rows = document.cableTypes.map((type) => {
@@ -77,7 +88,7 @@ function cablesHtml(document: PlotDocument, edit: boolean): string {
     return `<div class="ty-cable-row">
         ${cell("code", type.code, "code")}${cell("description", type.description, "conductors", true)}
         <button type="button" class="p-btn is-icon" data-ty-cable-delete="${esc(type.id)}" aria-label="${esc(`Delete cable ${type.code}`)}" ${edit ? "" : "disabled"}>${icon("trash", 14)}</button>
-        ${cell("application", type.application, "application", true)}${cell("maker", type.maker, "maker")}${cell("partNumber", type.partNumber, "part number")}
+        ${cell("application", type.application, "application", true)}${cell("maker", type.maker, "maker")}${cell("partNumber", type.partNumber, "part number")}${maxRunCell(type, ro)}
       </div>`;
   });
   return `<details class="ty-section p-disclosure" data-ty-fold="cables" ${typicalsPaneState.cablesOpen ? "open" : ""}>

@@ -22,13 +22,25 @@ import type { DeskTool } from "./draw-ui.ts";
  * spacing, or the tray width. They are the next Pathway's, kept here.
  */
 
+/** How the next route is drawn: clicked points, arcs through a point, or by hand (Takeoff's line, arc and freehand). */
+export type PathwayShape = "line" | "arc" | "freehand";
+export const PATHWAY_SHAPES: readonly PathwayShape[] = ["line", "arc", "freehand"];
+const SHAPE_WORD: Readonly<Record<PathwayShape, string>> = { line: "Line", arc: "Arc", freehand: "Freehand" };
+const SHAPE_TIP: Readonly<Record<PathwayShape, string>> = {
+  line: "Click each point",
+  arc: "After the first point, click a point the arc passes through, then its end",
+  freehand: "Drag the route by hand; Plot smooths it",
+};
+
 export const pathwayDraft: {
+  shape: PathwayShape;
   kind: PathwayKind;
   closet: string;
   conduitSize: string;
   traySize: string;
   spacingFt: number;
 } = {
+  shape: "line",
   kind: "homeRun",
   /** Blank: each home run goes to its Devices' home closet (IDF-1 on a job with no closets). */
   closet: "",
@@ -99,7 +111,11 @@ export function pathwayModesHtml(tool: DeskTool): string {
     (kind) =>
       `<button type="button" class="seg-item" data-pathway-kind="${kind}" aria-pressed="${pathwayDraft.kind === kind}" data-tip="${esc(PATHWAY_WORD[kind])}" aria-label="${esc(PATHWAY_WORD[kind])}">${SHORT[kind]}</button>`,
   ).join("");
-  return `<div class="seg" role="group" aria-label="Pathway kind">${items}</div>`;
+  const shapes = PATHWAY_SHAPES.map(
+    (shape) =>
+      `<button type="button" class="seg-item" data-pathway-shape="${shape}" aria-pressed="${pathwayDraft.shape === shape}" data-tip="${esc(SHAPE_TIP[shape])}" aria-label="${esc(`${SHAPE_WORD[shape]}: ${SHAPE_TIP[shape]}`)}">${SHAPE_WORD[shape]}</button>`,
+  ).join("");
+  return `<div class="seg" role="group" aria-label="Pathway shape">${shapes}</div><div class="seg" role="group" aria-label="Pathway kind">${items}</div>`;
 }
 
 function refuse(field: HTMLInputElement): void {
@@ -160,6 +176,11 @@ export function installPathwayCommandListeners(): void {
     const kind = button?.dataset.pathwayKind as PathwayKind | undefined;
     if (kind && PATHWAY_KINDS.includes(kind)) {
       pathwayDraft.kind = kind;
+      repaintApp.peek()?.();
+    }
+    const shape = (event.target instanceof Element ? event.target.closest<HTMLElement>("[data-pathway-shape]") : null)?.dataset.pathwayShape as PathwayShape | undefined;
+    if (shape && PATHWAY_SHAPES.includes(shape)) {
+      pathwayDraft.shape = shape;
       repaintApp.peek()?.();
     }
   });

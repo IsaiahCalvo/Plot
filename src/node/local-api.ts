@@ -35,6 +35,7 @@ import {
   type TypicalsLibrary,
 } from "../document/typicals-library.ts";
 import { parseTypical } from "../document/typicals-parse.ts";
+import { parseToolSettings, TOOL_SETTINGS_FILE, type ToolSettings } from "../document/tool-settings.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { parseCableTypes } from "../document/cable-types.ts";
 import { readVendorArt, vendorArtDir } from "./vendor-art.ts";
@@ -73,6 +74,23 @@ function writeTypicalsLibrary(root: string, library: TypicalsLibrary): void {
   const file = path.join(root, TYPICALS_LIBRARY_FILE);
   const temp = `${file}.${process.pid}.tmp`;
   writeFileSync(temp, `${JSON.stringify(library, null, 2)}\n`);
+  renameSync(temp, file);
+}
+
+/** His paint per tool and Tool sets: a file beside the job folders, like the Typicals library. */
+function readToolSettings(root: string): ToolSettings {
+  const file = path.join(root, TOOL_SETTINGS_FILE);
+  try {
+    return parseToolSettings(existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null);
+  } catch {
+    return parseToolSettings(null);
+  }
+}
+
+function writeToolSettings(root: string, settings: ToolSettings): void {
+  const file = path.join(root, TOOL_SETTINGS_FILE);
+  const temp = `${file}.${process.pid}.tmp`;
+  writeFileSync(temp, `${JSON.stringify(settings, null, 2)}\n`);
   renameSync(temp, file);
 }
 
@@ -175,6 +193,19 @@ export function plotLocalApi(): Plugin {
           if (req.method === "GET" && url === "/api/vendor-art") {
             // Makers' stencil art from the repo's vendor-art/ folder (or PLOT_VENDOR_ART); empty when there is none.
             sendJson(res, 200, { dir: vendorArtDir(), ...readVendorArt() });
+            return;
+          }
+
+          if (req.method === "GET" && url === "/api/tool-settings") {
+            sendJson(res, 200, { settings: readToolSettings(root) });
+            return;
+          }
+
+          if (req.method === "POST" && url === "/api/tool-settings") {
+            const body = await readJson(req);
+            const settings = parseToolSettings(isRecord(body) ? body.settings : null);
+            writeToolSettings(root, settings);
+            sendJson(res, 200, { settings });
             return;
           }
 

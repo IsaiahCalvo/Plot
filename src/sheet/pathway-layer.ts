@@ -7,6 +7,7 @@ import { selectionItems } from "../document/select.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import type { Point } from "../document/geom.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
+import { overSection, runOverText, runsOverOn } from "../document/max-run.ts";
 import { ENDPOINT_PX, handleSize, RING_PX } from "./handles.ts";
 import { paintLiveLengths, routeDragPillSvg } from "./cable-length-live.ts";
 
@@ -72,11 +73,62 @@ function pickedHtml(document: PlotDocument, sheet: Sheet, pathway: Pathway, px: 
   const ring = handleSize(RING_PX, zoom);
   const grips = free
     ? pathway.points
-        .map((p, i) => `<circle class="handle handle-endpoint pathway-grip" data-pathway-grip="${esc(pathway.id)}" data-index="${i}" cx="${f(p.xIn * px)}" cy="${f(p.yIn * px)}" r="${f(r)}" stroke-width="${f(ring)}"><title>Drag to move this point. Shift snaps to 15°.</title></circle>`)
+        .map((p, i) => (gripAt(pathway.points, i) ? p : null))
+        .map((p, i) =>
+          !p
+            ? ""
+            : `<circle class="handle handle-endpoint pathway-grip" data-pathway-grip="${esc(pathway.id)}" data-index="${i}" cx="${f(p.xIn * px)}" cy="${f(p.yIn * px)}" r="${f(r)}" stroke-width="${f(ring)}"><title>Drag to move this point. Shift snaps to 15°.</title></circle>`)
         .join("")
     : "";
   // While a point is dragged, its route's length rides beside it (cable-length-live.ts).
   return { under: under + rings, grips: grips + routeDragPillSvg(pathway.id, pathway.points, sheet, px, zoom) };
+}
+
+/** Degrees a curved route may turn at a point and still read as one smooth curve. */
+const SMOOTH_TURN_DEG = 20;
+
+/**
+ * Whether a point gets a grip. A clicked route has few points and every one
+ * gets one. A freehand or arc route is laid down as many close points; a grip
+ * on each would bury the curve, so there only its ends and its real corners do.
+ */
+function gripAt(points: readonly Point[], i: number): boolean {
+  if (points.length <= 12 || i === 0 || i === points.length - 1) return true;
+  const a = points[i - 1]!;
+  const b = points[i]!;
+  const c = points[i + 1]!;
+  const turn = Math.abs(Math.atan2(c.yIn - b.yIn, c.xIn - b.xIn) - Math.atan2(b.yIn - a.yIn, b.xIn - a.xIn));
+  const deg = (Math.min(turn, Math.PI * 2 - turn) * 180) / Math.PI;
+  return deg > SMOOTH_TURN_DEG;
+}
+
+/**
+ * Runs too long for their cable: the route past the limit in red, a dot where
+ * the cable runs out, and on hover how far over it is (max-run.ts). No scale,
+ * no lengths, so nothing shows.
+ */
+function overRunsSvg(document: PlotDocument, sheet: Sheet, px: number, zoom: number): string {
+  const scale = planScaleOf(sheet);
+  if (!scale) return "";
+  return runsOverOn(document, sheet)
+    .flatMap((over) => {
+      const pathway = sheet.pathways?.find((item) => item.id === over.pathwayId);
+      const device = document.devices.find((item) => item.id === over.deviceId);
+      if (!pathway || !device || device.placement.kind !== "placed") return [];
+      const section = overSection(pathway, device.placement, over.maxFt, scale);
+      if (section.length < 2) return [];
+      const d = pathD(section, px);
+      const tip = esc(runOverText(over));
+      const start = section[0]!;
+      return [
+        `<g class="pathway-over" data-run-over="${esc(over.deviceId)}" data-tip="${tip}" aria-label="${tip}">` +
+          `<path class="pathway-over-hit" d="${d}" stroke-width="${f(handleSize(10, zoom))}" />` +
+          `<path class="pathway-over-line" d="${d}" stroke-width="${f(Math.max(0.03 * px, handleSize(2.5, zoom)))}" />` +
+          `<circle class="pathway-over-stop" cx="${f(start.xIn * px)}" cy="${f(start.yIn * px)}" r="${f(handleSize(4, zoom))}" />` +
+          `</g>`,
+      ];
+    })
+    .join("");
 }
 
 export function renderPathwayLayerHtml(input: { document: PlotDocument; sheet: Sheet; pxPerIn: number; zoom?: number }): string {
@@ -89,7 +141,8 @@ export function renderPathwayLayerHtml(input: { document: PlotDocument; sheet: S
   const picked = pickedPathway(document, sheet);
   const extra = picked ? pickedHtml(document, sheet, picked, px, zoom) : { under: "", grips: "" };
   const body = pathwayScene(sheet, document.devices).map((drawing) => pathwaySvg(drawing, px, zoom)).join("");
-  const layer = `<svg class="pathway-layer" data-pathway-layer ${box} ${style} aria-hidden="true">${extra.under}${body}</svg>`;
+  const over = overRunsSvg(document, sheet, px, zoom);
+  const layer = `<svg class="pathway-layer" data-pathway-layer ${box} ${style} aria-hidden="true">${extra.under}${body}${over}</svg>`;
   const grips = extra.grips ? `<svg class="pathway-grips" data-pathway-grips ${box}>${extra.grips}</svg>` : "";
   return layer + grips;
 }

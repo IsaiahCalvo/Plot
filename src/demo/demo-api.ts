@@ -14,6 +14,7 @@ import { emptyTypicalsLibrary, parseTypicalsLibrary, savePartToLibrary, saveTypi
 import { parseTypical } from "../document/typicals-parse.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { parseCableTypes } from "../document/cable-types.ts";
+import { parseToolSettings } from "../document/tool-settings.ts";
 
 /** What a build seeds: each sample job by its `<job folder>/<file>.plt` path, and where the first visit opens. */
 export type DemoOptions = {
@@ -35,6 +36,18 @@ function readLibrary(): TypicalsLibrary {
     return raw ? parseTypicalsLibrary(raw) : emptyTypicalsLibrary();
   } catch {
     return emptyTypicalsLibrary();
+  }
+}
+
+let TOOLS_KEY = "plot.demo.tool-settings.v1";
+
+/** His paint per tool and Tool sets, kept in this browser as the demo's jobs are. */
+function readToolSettings(): unknown {
+  try {
+    const raw = localStorage.getItem(TOOLS_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
   }
 }
 
@@ -178,6 +191,16 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   const store = load();
   if (method === "GET" && url === "/api/jobs-root") return json(200, { jobsRoot: options.jobsRoot ?? "Demo (saved in this browser)" });
   if (method === "GET" && url === "/api/jobs") return json(200, { jobFolders: folders(store) });
+  if (method === "GET" && url === "/api/tool-settings") return json(200, { settings: parseToolSettings(readToolSettings()) });
+  if (method === "POST" && url === "/api/tool-settings") {
+    const settings = parseToolSettings((await body(init)).settings);
+    try {
+      localStorage.setItem(TOOLS_KEY, JSON.stringify(settings));
+    } catch {
+      return json(400, { error: "This browser keeps no storage, so Plot can't save your tool settings" });
+    }
+    return json(200, { settings });
+  }
   if (method === "GET" && url === "/api/typicals-library") return json(200, { library: readLibrary() });
   if (method === "POST" && (url === "/api/typicals-library/save" || url === "/api/typicals-library/save-part")) {
     const b = await body(init);
@@ -306,7 +329,7 @@ function resetIfAsked(): void {
   const params = new URLSearchParams(window.location.search);
   if (!params.has("reset")) return;
   try {
-    for (const name of [STORE_KEY, REVS_KEY, BACKUPS_KEY, LIBRARY_KEY]) localStorage.removeItem(name);
+    for (const name of [STORE_KEY, REVS_KEY, BACKUPS_KEY, LIBRARY_KEY, TOOLS_KEY]) localStorage.removeItem(name);
     sessionStorage.removeItem(SESSION_KEY);
   } catch {
     // Nothing kept, nothing to clear.
@@ -323,6 +346,7 @@ export function installDemoApi(next: DemoOptions): void {
     REVS_KEY = key("revisions.v1");
     BACKUPS_KEY = key("backups.v1");
     LIBRARY_KEY = key("typicals-library.v1");
+    TOOLS_KEY = key("tool-settings.v1");
   }
   resetIfAsked();
   seedSession();
