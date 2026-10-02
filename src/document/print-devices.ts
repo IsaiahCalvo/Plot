@@ -13,10 +13,10 @@ import { BUBBLE_FONT, bubbleWordWidthIn, TAG_FONT, tagCharSpacingPt, tagWidthIn 
 import { glyphReachIn } from "./glyph-reach.ts";
 import { shapePrintPaths } from "./print-shape-geometry.ts";
 import { frameOf } from "./frame-hold.ts";
-import { wallScene, zoneTagLines } from "./wall-scene.ts";
-import { markerNumber } from "./notes.ts";
+import { wallScene, wordsAndGlyphs, zoneTagLines } from "./wall-scene.ts";
+import { printedMarkerNumber } from "./notes.ts";
 import { MARKER_TEXT_PT, markerText, markerTextBox } from "./print-markers.ts";
-import { MATCH_LINE_PRINT_PT, printedMatchLabel } from "./print-match-lines.ts";
+import { deviceBlocks, matchLabelBox, printedMatchLabel } from "./print-match-lines.ts";
 import { matchLineText } from "./match-lines.ts";
 import { pathwayScene } from "./pathway-scene.ts";
 import { drawnAt, fanShifts } from "./device-fan.ts";
@@ -296,7 +296,7 @@ export function shownDevices(document: { readonly devices: readonly Device[] }, 
 export function wordsToKeepClear(sheet: Sheet, planText: readonly PlanTextBox[] = [], devices: readonly Device[] = []): PlanTextBox[] {
   const out: PlanTextBox[] = [...planText, ...annotationWords(sheet, devices)];
   if (!sheet.shapes.some((shape) => shape.geom.kind === "wall" || shape.geom.kind === "zone")) return out;
-  const scene = wallScene(sheet, planText);
+  const scene = wallScene(sheet, wordsAndGlyphs(sheet, planText, devices));
   for (const opening of scene.openings) {
     const tag = opening.tag;
     if (!tag || isLayerHidden(sheet.layerStates, LAYER_WALLS)) continue;
@@ -324,7 +324,7 @@ function annotationWords(sheet: Sheet, devices: readonly Device[]): PlanTextBox[
   const em = MARKER_TEXT_PT / 72;
   for (const marker of sheet.markers) {
     if (isLayerHidden(sheet.layerStates, marker.layerId)) continue;
-    const text = markerText(markerNumber(sheet.notes, marker));
+    const text = markerText(printedMarkerNumber(sheet.notes, marker));
     const box = markerTextBox(marker.xIn, marker.yIn, text);
     out.push({ text, own: true, x0: box.xIn, y0: box.yIn - em, x1: box.xIn + box.widthIn, y1: box.yIn + em * 0.25 });
   }
@@ -339,15 +339,10 @@ function annotationWords(sheet: Sheet, devices: readonly Device[]): PlanTextBox[
   for (const shape of sheet.shapes) {
     if (shape.geom.kind !== "matchline" || isLayerHidden(sheet.layerStates, shape.layerId)) continue;
     const text = matchLineText(shape.geom.targetSheetId, () => true);
-    const label = printedMatchLabel(shape.geom.a, shape.geom.b, shape.stroke.weightIn, text);
+    const label = printedMatchLabel(shape.geom.a, shape.geom.b, shape.stroke.weightIn, text, deviceBlocks(shownDevices({ devices }, sheet), sheet.id));
     if (!label) continue;
-    // The turned label's box: half its length along the line, its height across.
-    const half = tagWidthIn(text, MATCH_LINE_PRINT_PT) / 2;
-    const tall = MATCH_LINE_PRINT_PT / 72;
-    const rad = (label.angleDeg * Math.PI) / 180;
-    const dx = Math.abs(Math.cos(rad)) * half + Math.abs(Math.sin(rad)) * tall;
-    const dy = Math.abs(Math.sin(rad)) * half + Math.abs(Math.cos(rad)) * tall;
-    out.push({ text, own: true, x0: label.at.xIn - dx, y0: label.at.yIn - dy, x1: label.at.xIn + dx, y1: label.at.yIn + dy });
+    const box = matchLabelBox(label);
+    out.push({ text, own: true, x0: box.left, y0: box.top, x1: box.right, y1: box.bottom });
   }
   return out;
 }

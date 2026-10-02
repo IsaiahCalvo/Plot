@@ -147,6 +147,44 @@ export function sheetScale(sheet: Sheet): number | null {
  * with them, a Zone tag steps off the architect's labels. The desk and the
  * issued PDF pass the same words, so the tag lands in one spot on both.
  */
+type GlyphLike = { readonly placement: { readonly kind: string; readonly sheetId?: string; readonly xIn?: number; readonly yIn?: number; readonly widthIn?: number; readonly heightIn?: number } };
+
+const NO_WORDS: readonly PlanTextBox[] = [];
+const withGlyphs = new WeakMap<readonly GlyphLike[], WeakMap<readonly PlanTextBox[], Map<string, readonly PlanTextBox[]>>>();
+
+/**
+ * What a room label steps off: the plan's own words and every Device symbol
+ * on the Sheet, so a WAP at a room's middle never prints on its number
+ * (fidelity audit 4). The same array comes back for the same inputs, so the
+ * label's spot is worked out once and the desk and the PDF agree.
+ */
+export function wordsAndGlyphs(sheet: Pick<Sheet, "id">, planText: readonly PlanTextBox[] | undefined, devices: readonly GlyphLike[] | undefined): readonly PlanTextBox[] | undefined {
+  if (!devices?.length) return planText;
+  const words = planText ?? NO_WORDS;
+  let byWords = withGlyphs.get(devices);
+  if (!byWords) {
+    byWords = new WeakMap();
+    withGlyphs.set(devices, byWords);
+  }
+  let bySheet = byWords.get(words);
+  if (!bySheet) {
+    bySheet = new Map();
+    byWords.set(words, bySheet);
+  }
+  const hit = bySheet.get(sheet.id);
+  if (hit) return hit;
+  const glyphs = devices.flatMap((device): PlanTextBox[] => {
+    const p = device.placement;
+    if (p.kind !== "placed" || p.sheetId !== sheet.id || p.xIn === undefined || p.yIn === undefined) return [];
+    const w = (p.widthIn ?? 0) / 2;
+    const h = (p.heightIn ?? 0) / 2;
+    return [{ text: "", x0: p.xIn - w, y0: p.yIn - h, x1: p.xIn + w, y1: p.yIn + h }];
+  });
+  const out = glyphs.length ? [...words, ...glyphs] : words;
+  bySheet.set(sheet.id, out);
+  return out;
+}
+
 export function wallScene(sheet: Sheet, planText?: readonly PlanTextBox[]): WallScene {
   const walls = sheet.shapes.filter((shape) => isWall(shape) && !isLayerHidden(sheet.layerStates, shape.layerId)).filter(isWall);
   const outline = wallOutline(walls.map((shape) => ({ id: shape.id, geom: shape.geom })));

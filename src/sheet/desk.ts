@@ -315,6 +315,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
               ${slot("shapes", renderShapeLayerHtml({
                 sheet: input.sheet,
                 selection: input.document.selection,
+                devices: input.document.devices,
                 pxPerIn: PX_PER_IN,
                 zoom: layerZoomFor(input.sheet.id),
               }))}

@@ -1,6 +1,6 @@
 import { isLayerHidden } from "./layers.ts";
 import { HALO_COLOR } from "./halo.ts";
-import { markerNumber } from "./model.ts";
+import { printedMarkerNumber } from "./notes.ts";
 import type { PathPointIn, PathSegmentIn, PdfPageBuilder } from "./pdf-write.ts";
 import { regularWidthIn } from "./print-text.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
@@ -55,7 +55,7 @@ export function drawMarkers(page: PdfPageBuilder, sheet: Sheet): void {
     if (isLayerHidden(sheet.layerStates, marker.layerId)) {
       continue;
     }
-    const text = markerText(markerNumber(sheet.notes, marker));
+    const text = markerText(printedMarkerNumber(sheet.notes, marker));
     const box = markerTextBox(view.x + marker.xIn, view.y + marker.yIn, text);
     if (marker.puff) {
       const top = box.yIn - CAP * em;

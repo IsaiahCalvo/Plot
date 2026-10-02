@@ -19,7 +19,7 @@ import {
 } from "./print-text.ts";
 import type { Shape } from "./shapes.ts";
 import { drawWallScene } from "./print-walls.ts";
-import { wallScene } from "./wall-scene.ts";
+import { wallScene, wordsAndGlyphs } from "./wall-scene.ts";
 import { casingSymbol, drawSymbol } from "./print-symbols.ts";
 import { VIEWPORT_EDGE_IN, VIEWPORT_RADIUS_IN, viewportContentClip } from "./viewport-frame.ts";
 
@@ -173,7 +173,7 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
  * the screen stacks it: shape layer, Devices (z-index 3), text layer (z-index
  * 5) in src/styles/draw.css.
  */
-export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "strokes" | "text" = "all", planText?: readonly PlanTextBox[]): void {
+export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "strokes" | "text" = "all", planText?: readonly PlanTextBox[], devices?: Parameters<typeof wordsAndGlyphs>[2]): void {
   // A Zone divider is an editing guide, as in Rayon: the Zones it splits print, it does not.
   const shapes = sheet.shapes.filter((shape) => shape.geom.kind !== "divider" && !isLayerHidden(sheet.layerStates, shape.layerId));
   if (shapes.length === 0) {
@@ -185,7 +185,7 @@ export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "st
   clipToViewport(page, sheet);
   if (part !== "text") {
     // Walls, doors, windows and Zones are drawn as one scene: joined outlines, not per Shape.
-    drawWallScene(page, sheet, wallScene(sheet, planText));
+    drawWallScene(page, sheet, wallScene(sheet, wordsAndGlyphs(sheet, planText, devices)));
     page.roundStroke();
     if (planNeedsCasing(sheet)) {
       paintCasings(page, shapes, o);

@@ -1,6 +1,6 @@
 import { isLayerHidden } from "./layers.ts";
 import type { NotesFrame } from "./notes.ts";
-import { NOTES_HEADING } from "./notes.ts";
+import { NOTES_HEADING, printedNoteNumbers } from "./notes.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { regularWidthIn, wrapRegularText } from "./print-text.ts";
 import { wrapTimes } from "./print-times.ts";
@@ -126,12 +126,13 @@ export function drawNotesFrame(page: PdfPageBuilder, sheet: Sheet): void {
   const lineIn = (textPt * pitch) / 72;
   baseline += (textPt * pitch) / 72;
   // The hanging indent: every note's words line up past the widest number.
-  // A note left blank does not print as a bare number; the rest keep their numbers, so every SEE NOTE still points right.
-  const written = frame.notes.filter((note) => note.text.trim());
-  const widest = Math.max(0, ...written.map((note) => regularWidthIn(`${note.number}.`, textPt)));
+  // A note left blank does not print; the rest count 1, 2, 3 on paper, and every SEE NOTE reads the same numbers.
+  const numbers = printedNoteNumbers(frame);
+  const written = frame.notes.filter((note) => numbers.has(note.id)).sort((a, b) => numbers.get(a.id)! - numbers.get(b.id)!);
+  const widest = Math.max(0, ...written.map((note) => regularWidthIn(`${numbers.get(note.id)}.`, textPt)));
   const textX = left + widest + NUMBER_GAP_IN;
   for (const note of written) {
-    const label = `${note.number}.`;
+    const label = `${numbers.get(note.id)}.`;
     page.textIn({ xIn: textX - NUMBER_GAP_IN - regularWidthIn(label, textPt), yIn: baseline, text: label, sizePt: textPt, font: "F1", color });
     // A line break he typed stays a line break.
     const lines = note.text.trim() ? note.text.split("\n").flatMap((part) => (part.trim() ? wrapRegularText(part, right - textX, textPt) : [""])) : [];

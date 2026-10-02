@@ -1,3 +1,5 @@
+import type { Device } from "./device.ts";
+import { shownDevices } from "./print-devices.ts";
 import { HALO_COLOR, haloWidthPt } from "./halo.ts";
 import { isLayerHidden } from "./layers.ts";
 import { matchLineText, uprightAngleDeg } from "./match-lines.ts";
@@ -28,16 +30,62 @@ function pdfText(text: string): string {
 
 export type PrintedMatchLabel = { readonly at: Point; readonly angleDeg: number; readonly text: string };
 
-/** The one printed label: its baseline's middle, lifted off a line `weightIn` thick. */
-export function printedMatchLabel(a: Point, b: Point, weightIn: number, text: string): PrintedMatchLabel | null {
+export type LabelBlock = { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
+
+/** The label's box on paper, turned with the line: half its length along it, its height across. */
+export function matchLabelBox(label: PrintedMatchLabel): LabelBlock {
+  const half = regularWidthIn(label.text, MATCH_LINE_PRINT_PT) / 2;
+  const tall = MATCH_LINE_PRINT_PT / 72;
+  const rad = (label.angleDeg * Math.PI) / 180;
+  const dx = Math.abs(Math.cos(rad)) * half + Math.abs(Math.sin(rad)) * tall;
+  const dy = Math.abs(Math.sin(rad)) * half + Math.abs(Math.cos(rad)) * tall;
+  return { left: label.at.xIn - dx, top: label.at.yIn - dy, right: label.at.xIn + dx, bottom: label.at.yIn + dy };
+}
+
+/** Where along the line the label may sit, middle first, then stepping out each way. */
+const ALONG = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82];
+
+/**
+ * The one printed label: its baseline's middle, lifted off a line `weightIn`
+ * thick. It sits at the line's middle unless that covers a Device's symbol
+ * (`avoid`, same inches): then it slides along the line to the first clear
+ * stretch, on either side, as a drafter sets it clear of the work.
+ */
+export function printedMatchLabel(a: Point, b: Point, weightIn: number, text: string, avoid: readonly LabelBlock[] = []): PrintedMatchLabel | null {
   if (distance(a, b) < MIN_SEGMENT_IN) return null;
   const angleDeg = uprightAngleDeg(a, b);
   const rad = (angleDeg * Math.PI) / 180;
   // The reader's up: -y turned by the angle.
   const up = { xIn: Math.sin(rad), yIn: -Math.cos(rad) };
   const lift = weightIn / 2 + (MATCH_LINE_PRINT_CLEAR_PT + DESCENT * MATCH_LINE_PRINT_PT) / 72;
-  const mid = { xIn: (a.xIn + b.xIn) / 2, yIn: (a.yIn + b.yIn) / 2 };
-  return { at: { xIn: mid.xIn + up.xIn * lift, yIn: mid.yIn + up.yIn * lift }, angleDeg, text };
+  const at = (t: number, side: number): PrintedMatchLabel => {
+    const on = { xIn: a.xIn + (b.xIn - a.xIn) * t, yIn: a.yIn + (b.yIn - a.yIn) * t };
+    // Below the line the words' height is added, so their top stands as clear as their foot does above.
+    const off = side > 0 ? lift : -(lift + (MATCH_LINE_PRINT_PT / 72) * 0.75);
+    return { at: { xIn: on.xIn + up.xIn * off, yIn: on.yIn + up.yIn * off }, angleDeg, text };
+  };
+  const clear = (label: PrintedMatchLabel): boolean => {
+    const box = matchLabelBox(label);
+    return !avoid.some((o) => o.left < box.right && o.right > box.left && o.top < box.bottom && o.bottom > box.top);
+  };
+  for (const t of ALONG) {
+    for (const side of [1, -1]) {
+      const label = at(t, side);
+      if (clear(label)) return label;
+    }
+  }
+  return at(0.5, 1);
+}
+
+/** The symbols a match line label keeps off, in the Sheet's Viewport inches. */
+export function deviceBlocks(devices: readonly { readonly placement: { readonly kind: string; readonly sheetId?: string; readonly xIn?: number; readonly yIn?: number; readonly widthIn?: number; readonly heightIn?: number } }[], sheetId: string): LabelBlock[] {
+  return devices.flatMap((device) => {
+    const p = device.placement;
+    if (p.kind !== "placed" || p.sheetId !== sheetId || p.xIn === undefined || p.yIn === undefined) return [];
+    const w = (p.widthIn ?? 0) / 2;
+    const h = (p.heightIn ?? 0) / 2;
+    return [{ left: p.xIn - w, top: p.yIn - h, right: p.xIn + w, bottom: p.yIn + h }];
+  });
 }
 
 function paintLabel(page: PdfPageBuilder, label: PrintedMatchLabel, color: string): void {
@@ -73,7 +121,7 @@ function paintLabel(page: PdfPageBuilder, label: PrintedMatchLabel, color: strin
 }
 
 /** Every match line's label on a Sheet, naming its target's Drawing Number as the Project has it now. */
-export function drawMatchLineLabels(page: PdfPageBuilder, document: PlotLike, sheet: Sheet): void {
+export function drawMatchLineLabels(page: PdfPageBuilder, document: PlotLike & { readonly devices?: readonly Device[] }, sheet: Sheet): void {
   const lines = sheet.shapes.filter((shape) => shape.geom.kind === "matchline" && !isLayerHidden(sheet.layerStates, shape.layerId));
   if (lines.length === 0) return;
   const ids = new Set(allSheets(document).map((item) => item.id));
@@ -84,7 +132,8 @@ export function drawMatchLineLabels(page: PdfPageBuilder, document: PlotLike, sh
     const text = matchLineText(shape.geom.targetSheetId, (id) => ids.has(id));
     const a = { xIn: shape.geom.a.xIn + view.x, yIn: shape.geom.a.yIn + view.y };
     const b = { xIn: shape.geom.b.xIn + view.x, yIn: shape.geom.b.yIn + view.y };
-    const label = printedMatchLabel(a, b, shape.stroke.weightIn, text);
+    const avoid = deviceBlocks(shownDevices({ devices: document.devices ?? [] }, sheet), sheet.id).map((o) => ({ left: o.left + view.x, top: o.top + view.y, right: o.right + view.x, bottom: o.bottom + view.y }));
+    const label = printedMatchLabel(a, b, shape.stroke.weightIn, text, avoid);
     if (label) paintLabel(page, label, shape.stroke.color);
   }
   page.restore();

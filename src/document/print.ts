@@ -373,7 +373,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     use = drawUnderlay(page, sheet, pdfSource);
     // Camera view cones sit on the plan, under walls, Shapes and Devices, as on the desk.
     drawViewCones(page, document, sheet);
-    drawShapes(page, sheet, "strokes", planText);
+    drawShapes(page, sheet, "strokes", planText, document.devices);
     drawShapes(page, sheet, "text");
     // Cable pathways run over the plan and its walls, under the Devices they serve.
     drawPathways(page, document, sheet);
