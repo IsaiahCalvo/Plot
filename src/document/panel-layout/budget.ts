@@ -32,7 +32,7 @@ export interface Load {
 }
 
 export interface BudgetRow {
-  /** "AC42 (Position A)", "LPS1-ACP-1-01". */
+  /** "AC42 (Position A)", "LPS1-1-01". */
   readonly supply: string;
   readonly product: string;
   readonly loads: readonly Load[];

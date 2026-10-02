@@ -52,7 +52,7 @@ describe("the set's schedules, read off the demo job", () => {
     expect(runs.map((run) => run.code).sort()).toEqual(["L1", "L2", "L3", "L4"]);
     expect(runs.find((run) => run.code === "L1")).toMatchObject({ tag: "CR-D-01-01", composite: "L" });
     expect(runs.find((run) => run.code === "L1")?.to).toMatch(/^ACP-1-01, board [A-Z]$/);
-    expect(runs.find((run) => run.code === "L4")?.to).toBe("LPS1-ACP-1-01");
+    expect(runs.find((run) => run.code === "L4")?.to).toBe("LPS1-1-01");
   });
 
   it("gives a second run of one cable its own tag", () => {
@@ -70,7 +70,7 @@ describe("the set's schedules, read off the demo job", () => {
     expect(door[rows[0]!.indexOf("Device List")]).toBe("CR(T1),DC(T1),REX(T1),LU(T1)");
     expect(door[1]).toBe("ACP-1-01");
     // The port and inputs Section H lands the door on.
-    expect(door[rows[0]!.indexOf("Access Control Board Terminations")]).toBe("CR(L1)-Reader 1 / DC(L3)-Reader 1 IN DC / REX(L2)-Reader 1 IN REX");
+    expect(door[rows[0]!.indexOf("Access Control Board Terminations")]).toBe("CR(L1)-Reader 1 / DC(L3)-Reader 1 IN1 / REX(L2)-Reader 1 IN2");
     expect(door[rows[0]!.indexOf("Access Control Board")]).toMatch(/^A \(/);
     expect(door[rows[0]!.indexOf("Point Name")]).toBe("D-1-01");
     expect(door[rows[0]!.indexOf("Unlock on FA")]).toBe("Yes");
