@@ -6,6 +6,9 @@ import { chromeState, type PhoneStop } from "./chrome-state.ts";
 import { SAVE_WORD, saveDotClass, saveState } from "./contracts.ts";
 import { icon, type IconName } from "./icons.ts";
 import { TOOL_FACTS } from "./tool-labels.ts";
+import { activeToolSet } from "../document/tool-settings.ts";
+import { toolSettings } from "../sheet/tool-settings-client.ts";
+import { installToolSetListeners } from "./tool-sets-bind.ts";
 
 /**
  * The phone, 390 x 844. Rayon has no layout here, so this is Plot's own: the
@@ -78,7 +81,15 @@ export function renderPhoneToolsHtml(armed: DeskTool): string {
     const facts = TOOL_FACTS[tool];
     return `<button type="button" class="phone-tile" data-desk-tool="${tool}" aria-pressed="${armed === tool}">${icon(facts.icon, 20)}<span>${facts.label}</span></button>`;
   };
-  const tiles = `${PHONE_TOOLS.map(tile).join("")}<p class="phone-group">Elements</p>${PHONE_ELEMENTS.map(tile).join("")}<p class="phone-group">View</p>`;
+  // His Tool sets travel to the phone: the active set's saved tools, one tap each.
+  installToolSetListeners();
+  const set = activeToolSet(toolSettings());
+  const saved = set.presets.length
+    ? `<p class="phone-group">${escapeAttr(set.name)}</p>${set.presets
+        .map((p) => `<button type="button" class="phone-tile" data-toolset-use="${escapeAttr(p.id)}">${icon(TOOL_FACTS[p.tool].icon, 20)}<span>${escapeAttr(p.label)}</span></button>`)
+        .join("")}`
+    : "";
+  const tiles = `${PHONE_TOOLS.map(tile).join("")}${saved}<p class="phone-group">Elements</p>${PHONE_ELEMENTS.map(tile).join("")}<p class="phone-group">View</p>`;
   return `
     <aside class="phone-drawer phone-tools" data-phone-drawer="tools" aria-label="Tools">
       <span class="phone-grab" aria-hidden="true"></span>

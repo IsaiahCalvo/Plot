@@ -188,7 +188,7 @@ function onChromeClick(event: MouseEvent): void {
   // On a phone the tools are a drawer standing on the desk. Once he has a tool
   // in his hand the desk is where he needs to be, so the drawer gets out of the
   // way. `desk.ts` arms the tool from its own listener on the button.
-  if (hit("[data-desk-tool]") && chromeState().phoneStop !== null) {
+  if ((hit("[data-desk-tool]") || hit("[data-toolset-use]")) && chromeState().phoneStop !== null) {
     closePhoneDrawer();
   }
 
