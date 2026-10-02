@@ -2,7 +2,7 @@
 
 Vector stencils (front, side and sometimes back, top or bottom views) of the products EDC installs, for elevations and typical details. Rebuilt 2026-10-01 after Isaiah's review of the first contact sheet. Isaiah approved using manufacturer drawings in EDC's internal shop drawings (these stencils are for EDC's own drawings, not for redistribution).
 
-**One stencil per look, not per model.** Models that look the same share one stencil, sized per model from the maker's published dimensions: 53 stencils cover 76 current models (the first build had 76 stencils, one per model, including discontinued ones).
+**One stencil per look, not per model.** Models that look the same share one stencil, sized per model from the maker's published dimensions: 55 stencils cover 76 current models (the first build had 76 stencils, one per model, including discontinued ones). AX11 and CR63-TE got their own stencils in the second fix round, since Verkada draws them differently from AC43 and CR63-E. The catalog below dates from the first build; for what changed per stencil since, see `docs/ui/build-v3/stencils/fixes-2.md`.
 
 ## Where things are
 
@@ -35,6 +35,7 @@ The source PDFs are **not** in the repo. Every stencil links its public URL; dow
 
 - **vector**: paths lifted from the maker's vector PDF with PyMuPDF `get_drawings()`, scaled from the drawing's own inch labels or fitted to the published size. Dimension, extension, leader, door-edge and center lines are removed: long thin straight parts are dropped; for data sheets that draw the product inside door and extension lines, `prune` peels off every straight piece with a free end (the product's outline closes on itself, the leader and door lines run into empty paper); thin `exclude` boxes take out center lines and labels; `minWidth` keeps only the heavy line work of a template.
 - **traced**: for makers who publish their drawing as a picture (Verkada multisensor, fisheye, split and PTZ cameras, the BZ11 horn; the HES 1006 dimension sheet) or only a product photo (AD64, AD34, AW33), the view is rendered from the PDF and traced: the outline is the contour of the filled silhouette (heavy), inner lines are the center lines of the ink (light), short scraps dropped. Gray dimension lines fall below the ink threshold. Photo traces keep the silhouette plus strong edges; keypad buttons and vent slots a photo cannot give cleanly are placed by measuring the photo.
+- **fitted**: clean shapes in inches (lines, arcs, circles, splines) measured off the maker's drawing or photo, for art that a trace would leave wobbly or gapped (Verkada multisensor, fisheye, split, PTZ, controllers, readers, BZ11; Von Duprin EPT-10; HES 9600; Securitron M62). The source picture is named in `ref` and overlaid by `verify-stencils.py`.
 - **drawn**: where the maker publishes neither, a clean outline from the published dimensions (`products_drawn.py`); the outer size is the maker's number, inner detail is schematic.
 
 Every lifted or traced view is then cleaned of stray marks (`products_vector.clean_view`): lone strokes under 1/4 in that touch nothing, crosshairs (two short strokes crossing square at their middles) and center marks (a stroke through a hole's middle). The test fails if any are left.
