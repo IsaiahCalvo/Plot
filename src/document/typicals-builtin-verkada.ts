@@ -100,7 +100,7 @@ export const BUILTIN_C2: Typical = {
       part(2, "Wireless Lock with Card Reader, REX and Door Position Switch", "Schlage", "AD-400-CY-70-MT"),
       part(3, "Wireless Panel Interface Module", "Schlage", "PIM400-485"),
     ],
-    DOOR_WIRELESS_PIM, cables("G2", "E2"),
+    DOOR_WIRELESS_PIM, cables("L1"),
   ),
   notes: ["Cable Label: xx-Floor Number, yy-PIM Number.", ...(DOOR_WIRELESS_PIM.notes?.paragraphs.slice(3) ?? [])],
   cableLabelRule: "PIM-xx-yy",

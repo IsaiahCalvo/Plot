@@ -1,3 +1,4 @@
+import { findCableType } from "../cable-types.ts";
 import { closetLabel, sameBuilding, type Backbone } from "../closets.ts";
 import type { BuildingPage, DrawInput, Placed } from "./riser-draw.ts";
 import { bottomEdgeU, pageOfFloor, TOP_EDGE_U } from "./riser-draw-links.ts";
@@ -90,7 +91,9 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     if (alone) out.push(line(u.x(lane.x - 1.15), u.x(y + 2.25), u.x(lane.x + 1.15), u.x(y - 2.25), u.pt(U.lineW), trace));
     const cables = stub.backbones.reduce((sum, backbone) => addCables(sum, backbone.cables), [] as Backbone["cables"][number][]);
     const to = far.get(closetId);
-    const words = `${cables.length > 0 ? cableCountText(cables, input.cableTypes) : "Cable not set"}${to && alone ? ` to ${[...new Set(to)].join(", ")}` : ""}`;
+    // A copper uplink lands on the owner's existing switch: the owner's IT gives the port (Isaiah, 2026-10-02).
+    const copper = cables.length > 0 && cables.every((item) => /^A\d$/i.test(findCableType(input.cableTypes, item.cableTypeId)?.code ?? ""));
+    const words = `${cables.length > 0 ? cableCountText(cables, input.cableTypes) : "Cable not set"}${to && alone ? ` to ${[...new Set(to)].join(", ")}` : ""}${copper ? ", port by owner IT" : ""}`;
     const tx = box.x + box.w + LANE_GAP / 2;
     // One tick per run, at its far end from the main closet (the IDF), as Schneider ticks each run once.
     const sends = stub.backbones.some((backbone) => backbone.fromClosetId === closetId);

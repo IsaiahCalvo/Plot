@@ -132,12 +132,20 @@ function inBlack(hex: string): string {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b >= 0.8 ? "#ffffff" : "#000000";
 }
 
-export function figureOperators(figure: FigureId, cxIn: number, cyIn: number, wIn: number, hIn: number, ink: "own" | "black" = "own"): string {
+export function figureOperators(figure: FigureId, cxIn: number, cyIn: number, wIn: number, hIn: number, ink: "own" | "black" = "own", turnDeg = 0): string {
   const scaleIn = Math.min(wIn, hIn) / FIGURE_BOX;
   const s = scaleIn * PT_PER_IN;
   const left = (cxIn - (FIGURE_BOX / 2) * scaleIn) * PT_PER_IN;
   const top = (ARCH_D_HEIGHT_IN - (cyIn - (FIGURE_BOX / 2) * scaleIn)) * PT_PER_IN;
-  const ops = ["q", `${n(s)} 0 0 ${n(-s)} ${n(left)} ${n(top)} cm`];
+  const ops = ["q"];
+  if (turnDeg % 360 !== 0) {
+    // Clockwise on paper about the symbol's center: PDF y runs up, so the angle is negative.
+    const a = (-turnDeg * Math.PI) / 180;
+    const cx = cxIn * PT_PER_IN;
+    const cy = (ARCH_D_HEIGHT_IN - cyIn) * PT_PER_IN;
+    ops.push(`1 0 0 1 ${n(cx)} ${n(cy)} cm`, `${Math.cos(a).toFixed(6)} ${Math.sin(a).toFixed(6)} ${(-Math.sin(a)).toFixed(6)} ${Math.cos(a).toFixed(6)} 0 0 cm`, `1 0 0 1 ${n(-cx)} ${n(-cy)} cm`);
+  }
+  ops.push(`${n(s)} 0 0 ${n(-s)} ${n(left)} ${n(top)} cm`);
   for (const element of figureElements(figure)) {
     const { fill, stroke, width, cap, join } = element.paint;
     if (!fill && !stroke) {

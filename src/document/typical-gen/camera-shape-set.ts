@@ -20,7 +20,7 @@ export const CAMERA_SHAPES: Record<string, SymbolAsset> = {
   // Verkada (EDC Diamond Partner).
   vkCD43: dome(`${VK}: CD43 dome, Ø 6.10 in, H 4.29 in with mount plate`, 6.1, 4.29),
   vkCD63E: dome(`${VK}: CD63-E dome, Ø 6.10 in, H 4.39 in with mount plate`, 6.1, 4.39),
-  vkCM42: dome(`${VK}: CM42 mini dome (size not published on the datasheet; drawn at the CD43's proportions, Ø 4.3 in)`, 4.3, 2.6),
+  vkCM42: dome(`${VK}: CM42 mini dome, Ø 4.90 in, H 2.80 in (CM42 datasheet drawing)`, 4.9, 2.8),
   vkCF83E: fisheye(`${VK}: CF83-E fisheye, Ø 6.10 in, H 3.00 in with mount plate`, 6.1, 3.0),
   vkCB53E: bullet(`${VK}: CB53-E bullet, L 11.85 in, Ø 3.94 in`, 11.85, 3.94, 4.6),
   vkCH53E: sideArt(`${VK}: CH53-E four-head multisensor, Ø 10.32 in, H 4.61 in with mount plate; traced from Verkada's side-view mechanical drawing`, VERKADA_SIDE_ART.ch53, 10.32, 4.61),
@@ -37,10 +37,10 @@ export const CAMERA_SHAPES: Record<string, SymbolAsset> = {
   vkArm: wallArm("Verkada ACC-MNT-ARM-1 side view (accessories catalog p.6): 235 mm reach, 128 mm plate, 1.5 in female NPT down at the arm's end", 9.25, 3.2, 5.04),
   vkCorner: bracket("Verkada ACC-MNT-CORNER-1 (accessories catalog p.14): face plate 190 mm tall, 201 mm out from the corner", 7.9, 7.5, "corner"),
   vkPole: poleMount("Verkada ACC-MNT-POLE-1 side view, traced from Verkada's dimension drawing (accessories catalog p.15): 195 x 79.9 mm"),
-  vkRec: recessedCan(`${VK_MNT} (ACC-MNT-REC-2)`, 6.5, 4.0, 8.3),
+  vkRec: recessedCan("Verkada ACC-MNT-REC-2 (A&E mechanical drawing): Ø 211.9 mm trim, 93.7 mm deep", 6.5, 3.69, 8.3),
   vkHRec: recessedCan(`${VK_MNT} (ACC-MNT-HREC-1)`, 10.6, 4.4, 12.8),
   vkHPend: pendantCap(`${VK_MNT} (ACC-MNT-HPEND-1)`, 10.3, 3.6),
-  vkSJBox: backBox(`${VK_MNT} (ACC-MNT-SJBOX-1)`, 5.0, 1.8),
+  vkSJBox: backBox("Verkada ACC-MNT-SJBOX-1 (A&E mechanical drawing): 128 mm square, 40 mm deep", 5.04, 1.57),
   // i-PRO (EDC Sakura Elite Partner).
   iproS22500: dome(`${IPRO}: WV-S22500-V3L dome, Ø 129.5 x 102.5 mm`, 5.1, 4.04),
   iproS25500: dome(`${IPRO}: WV-S25500-V3LN dome, Ø 154 x 105 mm`, 6.06, 4.13),

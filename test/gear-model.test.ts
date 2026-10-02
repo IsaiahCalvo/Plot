@@ -22,9 +22,12 @@ function gView(doc: PlotDocument): string[][] {
 describe("one equipment model for Sections G and H", () => {
   it("keeps the shared rules", () => {
     expect([1, 2, 4, 5, 8, 9, 16, 17, 20, 33].map((n) => verkadaControllers(n).join("+"))).toEqual([
-      "AC12", "AC42", "AC42", "AC42+AC42", "AC42+AC42", "AC62", "AC62", "AC62+AC12", "AC62+AC42", "AC62+AC62+AC12",
+      "AC12", "AC43", "AC43", "AC43+AC43", "AC43+AC43", "AC62", "AC62", "AC62+AC12", "AC62+AC43", "AC62+AC62+AC12",
     ]);
-    expect(verkadaControllers(0)).toEqual(["AC42"]);
+    expect(verkadaControllers(0)).toEqual(["AC43"]);
+    // A TD53 intercom door is its own controller, an AC12 each (Isaiah, 2026-10-02).
+    expect(verkadaControllers(7, 2).join("+")).toBe("AC43+AC43+AC12+AC12");
+    expect(verkadaControllers(1, 1)).toEqual(["AC12"]);
     expect([0, 1, 8, 9, 17].map((n) => lockSupplyCount(n))).toEqual([0, 1, 1, 2, 3]);
     expect([switchCount(49), switchCount(10, 2)]).toEqual([2, 2]);
   });
@@ -66,10 +69,10 @@ describe("one equipment model for Sections G and H", () => {
       doc = act(doc, { type: "setDeviceTypical", deviceIds: [doc.devices.at(-1)!.id], value: { kind: "ref", typicalId: door.id } });
     }
     const gear = closetGear(doc, closetsOf(doc)[0]!, 1);
-    expect(gear.wall.filter((g) => g.kind === "controller").map((g) => [g.tag, g.partNumber])).toEqual([["ACP 1-A", "AC42"], ["ACP 1-B", "AC42"]]);
+    expect(gear.wall.filter((g) => g.kind === "controller").map((g) => [g.tag, g.partNumber])).toEqual([["ACP 1-A", "AC43"], ["ACP 1-B", "AC43"]]);
     expect(gear.warnings).toEqual([
-      "AC42 for 4 doors has no ACP on the plan. Put an ACP in IDF 1 to give it a tag.",
-      "AC42 for 2 doors has no ACP on the plan. Put an ACP in IDF 1 to give it a tag.",
+      "AC43 for 4 doors has no ACP on the plan. Put an ACP in IDF 1 to give it a tag.",
+      "AC43 for 2 doors has no ACP on the plan. Put an ACP in IDF 1 to give it a tag.",
     ]);
   });
 });

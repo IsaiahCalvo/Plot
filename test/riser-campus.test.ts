@@ -20,7 +20,7 @@ function campus() {
   ]);
   // EDC installs this campus's backbone, so the gym takes the fiber option.
   const gym = closetPlanOf(doc).backbones.find((item) => item.fromClosetId === "gym")!;
-  return act(doc, { type: "editBackbone", backboneId: gym.id, cables: fiberBackboneCables(doc.cableTypes, false) });
+  return act(doc, { type: "editBackbone", backboneId: gym.id, cables: fiberBackboneCables(doc.cableTypes, true) });
 }
 
 describe("a campus linked by fiber", () => {

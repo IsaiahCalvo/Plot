@@ -72,14 +72,14 @@ const ROOM_LINE_IN = 0.13;
 
 /**
  * A room tag as Schneider prints it: the name, the number under it, both
- * regular, and the square feet only when the plan has a scale. Paper inches
- * of area never print. The stack centers on the tag's spot.
+ * regular. The area never prints, scaled plan or not (Isaiah, 2026-10-02).
+ * The stack centers on the tag's spot.
  */
 export function printRoomTagLines(zone: Pick<SceneZone, "name" | "number" | "area" | "areaMeasured">): PrintRoomLine[] {
   const lines: Omit<PrintRoomLine, "dyIn">[] = [];
   if (zone.name) lines.push({ text: zone.name, pt: ARCH_ROOM_PT });
   if (zone.number) lines.push({ text: zone.number, pt: ARCH_ROOM_PT });
-  if (zone.areaMeasured) lines.push({ text: zone.area, pt: ARCH_AREA_PT });
+  // A room's area never prints (Isaiah, 2026-10-02); the desk's Area row still reads it.
   // Capitals sit about 0.36 of the size above the baseline: center the stack on the spot.
   const first = -((lines.length - 1) * ROOM_LINE_IN) / 2 + (ARCH_ROOM_PT / 72) * 0.36;
   return lines.map((line, index) => ({ ...line, dyIn: first + index * ROOM_LINE_IN }));

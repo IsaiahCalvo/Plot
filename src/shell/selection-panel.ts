@@ -24,6 +24,7 @@ import { symbolPanelBody } from "../sheet/symbol-panel.ts";
 import { matchLinePanelBody, matchLineToolBody } from "../sheet/match-line-panel.ts";
 import { textBackgroundRowHtml, underlaySectionHtml } from "./underlay-panel.ts";
 import { panelSection } from "../sheet/panel-fields.ts";
+import { hasLatchRetraction } from "../document/panel-layout/budget.ts";
 import { deviceLinksSection, linkResetAction, linkSelectAction } from "../sheet/typical-fields.ts";
 import { viewConeClickAction, viewConeFieldAction, viewConeSection, viewConeSelectAction } from "../sheet/view-cone-panel.ts";
 import { installToolPaintListeners, nextPaintRowsHtml } from "./tool-paint-panel.ts";
@@ -243,6 +244,7 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
       { edit: "device-w", value: num(placed.widthIn), label: "Width", unit: "in", numeric: true, data: who },
       { edit: "device-h", value: num(placed.heightIn), label: "Height", unit: "in", numeric: true, data: who },
     ))}
+    ${row("Rotation", input({ edit: "device-turn", value: String(device.rotationDeg ?? 0), label: "Rotation, degrees clockwise", unit: "°", numeric: true, data: who }))}
     ${device.sizeOverride ? row("Size", `<button type="button" class="pp-btn pp-btn-inline" data-pp-project-size ${who} title="Give this Device the Project symbol size again">Use Project size</button>`) : ""}`
     : row("Placement", `<button type="button" class="pp-btn pp-btn-inline" data-place-unplaced="${esc(device.id)}" title="Or drag it from the Unplaced list onto the plan">Place on this Sheet</button>`);
   // Location fills itself from the room (Zone) the Device sits in, shown gray;
@@ -252,7 +254,8 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
   const propertyRows = `
     ${row("Category", stat(category?.name ?? "None"))}
     ${row("Series", stat(series?.name ?? "None"))}
-    ${row("Location", input({ edit: "device-location", value: room, label: "Location", placeholder: auto || "Type the room", data: who }))}`;
+    ${row("Location", input({ edit: "device-location", value: room, label: "Location", placeholder: auto || "Type the room", data: who }))}
+    ${exitSupplyRow(document, device)}`;
   return `
     ${section("selection", "Selection", selectionRows, `<span class="pp-kind">Device</span>`)}
     ${section("modify", "Modify", modifyRows)}
@@ -270,6 +273,23 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
  * audit 3). The Patching Schedule is where it is typed; the jump opens it on
  * this Device's row.
  */
+/**
+ * A latch-retraction exit door's own supply (Von Duprin PS914), per door
+ * (Isaiah, 2026-10-02): drawn by default; Off when the main supply is big
+ * enough. Shown only on a Device whose door Typical has that exit device.
+ */
+function exitSupplyRow(document: PlotDocument, device: Device): string {
+  const link = device.typical;
+  const typical = link?.kind === "ref" ? document.typicals.find((t) => t.id === link.typicalId) : undefined;
+  if (!hasLatchRetraction(typical?.wiring)) return "";
+  const off = /^(off|no|none|main)/i.test(deviceField(device, "exitSupply").trim());
+  return `${row("Exit supply", selectBox(`data-pp-exit-supply data-device-id="${esc(device.id)}" ${canEdit() ? "" : "disabled"}`, [
+    { value: "", label: "Own supply at the door", on: !off },
+    { value: "Off", label: "Main lock supply", on: off },
+  ], "Exit device power supply"))}
+    <p class="pp-note">Pick the main lock supply when it has room for this exit device.</p>`;
+}
+
 function networkSection(document: PlotDocument, device: Device): string {
   if (!isIpDevice(document.stencil, device)) return "";
   const p = device.patch;
@@ -740,6 +760,12 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
   } else if (field.dataset.ppBlackSymbols !== undefined) {
     const black = field.value === "black";
     send({ type: "setSymbolStyle", blackSymbols: black }, black ? "Symbols print in black" : "Symbols print in color");
+  } else if (field.dataset.ppExitSupply !== undefined && field.dataset.deviceId) {
+    const off = field.value === "Off";
+    send({ type: "editScheduleField", deviceId: field.dataset.deviceId, field: "exitSupply", value: off ? "Off" : "" }, off ? "The exit device runs on the main lock supply" : "The exit device has its own supply");
+  } else if (field.dataset.ppPaper !== undefined) {
+    const small = field.value === "ansiB";
+    send({ type: "setPrintPaper", paper: small ? "ansiB" : "archD" }, small ? "The set prints on 11x17" : "The set prints on Arch D");
   } else if (field.dataset.tbpOwnSite !== undefined) {
     const edit = ownSiteSelectAction(field);
     if (edit) send(edit.action, edit.done);
@@ -843,6 +869,12 @@ function actionFor(field: PanelField): Edit | string | null {
       if (typeof heightIn === "string") return heightIn;
       return { action: { type: "resizeDevice", deviceId, widthIn, heightIn }, done: "Device resized" };
     }
+    case "device-turn": {
+      const value = finite(field);
+      if (typeof value === "string") return "Type the turn in degrees, like 90";
+      const rotationDeg = ((Math.round(value) % 360) + 360) % 360;
+      return { action: { type: "setDeviceRotation", deviceIds: [deviceId], rotationDeg }, done: rotationDeg ? `Device turned to ${rotationDeg}°` : "Device upright" };
+    }
     case "device-x":
     case "device-y": {
       const value = finite(field);
@@ -899,7 +931,12 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
       { value: "color", label: "Color", on: !document.blackSymbols },
       { value: "black", label: "Black", on: Boolean(document.blackSymbols) },
     ], "Symbol ink on the PDF"))}
-    <p class="pp-note">Color reads best on an aerial. Pick Black for a black-and-white plan.</p>`;
+    <p class="pp-note">Color reads best on an aerial. Pick Black for a black-and-white plan.</p>
+    ${row("Paper", selectBox(`data-pp-paper ${canEdit() ? "" : "disabled"}`, [
+      { value: "archD", label: "Arch D (36 x 24)", on: document.printPaper !== "ansiB" },
+      { value: "ansiB", label: "11x17", on: document.printPaper === "ansiB" },
+    ], "Paper size for the whole set"))}
+    <p class="pp-note">One size for the whole set. On 11x17 each Sheet shrinks to fit, so a printed scale no longer measures true.</p>`;
   const project = section("project", "Project", projectRows + addFrontHtml(document));
   if (!sheet) {
     return `${project}<p class="pp-empty">Open a Sheet to see its settings.</p>`;
@@ -913,7 +950,7 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
   const sheetRows = `
     ${row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Sheet name", data: `data-sheet-id="${esc(sheet.id)}"` }))}
     ${row("Floor", input(floor))}
-    ${row("Paper", stat(drawingSizeLabel(sheet)))}
+    ${row("Paper", stat(drawingSizeLabel(sheet, document.printPaper), "Change it for the whole set with the Project's Paper pick"))}
     ${row("Scale", scale)}
     ${row("For Record", forRecordSeg(sheet))}
     ${underlay ? "" : row("Underlay", stat("None", "Place floor plan puts a PDF or a picture here"))}`;

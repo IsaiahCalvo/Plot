@@ -115,7 +115,20 @@ export type Device = {
    * Device's center. Absent means Plot places it (bubble-place.ts).
    */
   readonly tagAt?: DeviceTagAt;
+  /**
+   * The symbol's turn, degrees clockwise, 0 to 359 (Isaiah, 2026-10-02:
+   * Devices rotate, with a Rotation field). Absent means upright. The tag
+   * does not turn.
+   */
+  readonly rotationDeg?: number;
 };
+
+/** A turn in whole degrees, 0 to 359; null when it is not a number. */
+export function normalRotation(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  const deg = Math.round(value) % 360;
+  return deg < 0 ? deg + 360 : deg;
+}
 
 export type DeviceTagAt = { readonly dxIn: number; readonly dyIn: number };
 
@@ -142,8 +155,11 @@ export function parseTagAt(value: unknown): DeviceTagAt | undefined {
  * Facts typed per Device. The last four feed the set's schedules (Isaiah,
  * 2026-10-02): a door's "Unlock on FA" (Yes or No; blank follows its
  * Typical), and a camera's Surface, Ceiling Type and Wall Type (SE-011 N01).
+ * `exitSupply` is a latch-retraction exit door's own power supply (Von Duprin
+ * PS914): "Off" when the main lock supply is big enough; blank or anything
+ * else keeps it (Isaiah, 2026-10-02: per door, drawn by default).
  */
-export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType"] as const;
+export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType", "exitSupply"] as const;
 export type DeviceFieldKey = (typeof DEVICE_FIELD_KEYS)[number];
 export type DeviceFields = { readonly [Key in DeviceFieldKey]?: string };
 
@@ -970,6 +986,7 @@ function parseDevice(value: unknown): Device {
     ...withParsedView(value.view),
     ...(typeof value.homeClosetId === "string" && value.homeClosetId ? { homeClosetId: value.homeClosetId } : {}),
     ...withParsedTagAt(value.tagAt),
+    ...(normalRotation(value.rotationDeg) ? { rotationDeg: normalRotation(value.rotationDeg)! } : {}),
   };
 }
 

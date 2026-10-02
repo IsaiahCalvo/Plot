@@ -1,5 +1,5 @@
 import type { PlotDocument, PatchingTableStyle, PrintScope } from "../document/model.ts";
-import { issuedSheets } from "../document/print.ts";
+import { issuedSheets, setPaper } from "../document/print.ts";
 import { titleBlockOverflows, type TitleOverflow } from "../document/title-block-fit.ts";
 import { createSlot } from "../shell/store.ts";
 import { modelProblems } from "../document/links/document.ts";
@@ -104,6 +104,8 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     footerIn: String(style.footerIn),
     error: "",
     pageCount: count,
+    // Starts on the set's paper, the Project panel's Paper pick.
+    paper: setPaper(document),
     overflows: titleBlockOverflows(issuedSheets(document)),
     network: networkWarnings(document),
     tbd: tbdWarnings(document),

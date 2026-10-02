@@ -104,3 +104,15 @@ describe("plot job issue --paper", () => {
     }
   });
 });
+
+describe("one paper size for the whole set, picked on the Project (Isaiah, 2026-10-02)", () => {
+  it("prints every Sheet on the set's paper when the Issue names none, and starts the dialog on it", async () => {
+    const doc = applyAction({ document: twoSheetJob(), action: { type: "setPrintPaper", paper: "ansiB" } });
+    expect(doc.printPaper).toBe("ansiB");
+    expect(inspectIssuePdf(await renderIssuePdf(doc)).mediaBoxes.every((box) => box.widthIn === 17 && box.heightIn === 11)).toBe(true);
+    expect(printPromptFrom(doc).paper).toBe("half");
+    const back = applyAction({ document: doc, action: { type: "setPrintPaper", paper: "archD" } });
+    expect(back).not.toHaveProperty("printPaper");
+    expect(printPromptFrom(back).paper).toBe("arch-d");
+  });
+});

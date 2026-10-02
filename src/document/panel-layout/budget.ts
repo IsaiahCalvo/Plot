@@ -1,5 +1,7 @@
 import { withCatalogRoles } from "../circuit/catalog.ts";
-import type { PartKind, PartSpec } from "../typical-gen/types.ts";
+import type { PartKind, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
+import { deviceField } from "../device.ts";
+import type { JobDoor } from "./doors.ts";
 import type { Landing, PanelBuild, PlacedBoard, PlacedSupply } from "./build.ts";
 
 /**
@@ -54,6 +56,20 @@ function loadOf(door: string, part: PartSpec): Load | null {
   return { door, what: part.label, mA, estimate: known === undefined, kind };
 }
 
+/** The door's typical has an exit device with electric latch retraction (Von Duprin QEL). */
+export function hasLatchRetraction(spec: Pick<TypicalSpec, "parts"> | undefined): boolean {
+  return !!spec?.parts.some((p) => p.kind === "exitDevice" && p.terminals.some((t) => /^QEL\b/i.test(t.name)));
+}
+
+/**
+ * The latch retraction runs on its own supply at the door (Von Duprin PS914),
+ * as 550 Madison draws it: per door, on unless his Exit Device Supply field
+ * says Off, when the main lock supply is big enough (Isaiah, 2026-10-02).
+ */
+export function localExitSupply(door: Pick<JobDoor, "wiring" | "members">): boolean {
+  return hasLatchRetraction(door.wiring) && !door.members.some((m) => /^(off|no|none|main)/i.test(deviceField(m, "exitSupply").trim()));
+}
+
 /** Every powered part at one door, from its typical; a door with no wiring gets a reader, a REX and a strike, estimated. */
 export function doorLoads(landing: Landing): Load[] {
   const name = landing.door.name;
@@ -65,7 +81,9 @@ export function doorLoads(landing: Landing): Load[] {
       { door: name, what: "Lock", mA: ESTIMATE_MA.strike!, estimate: true, kind: "lock" },
     ];
   }
-  return spec.parts.filter((p) => !p.byOthers || LOCKS.has(p.kind)).filter(powered).map((p) => loadOf(name, p)).filter((l): l is Load => l !== null);
+  // An exit device on its own local supply draws nothing from the panel's supplies.
+  const local = localExitSupply(landing.door);
+  return spec.parts.filter((p) => !p.byOthers || LOCKS.has(p.kind)).filter((p) => !(local && p.kind === "exitDevice")).filter(powered).map((p) => loadOf(name, p)).filter((l): l is Load => l !== null);
 }
 
 const sum = (loads: readonly Load[]): number => loads.reduce((s, l) => s + l.mA, 0);
