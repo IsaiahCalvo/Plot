@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
+import { openApp, reloadApp, warmApp } from "./walk-page.ts";
 
 /**
  * The sixth review, in the browser: the fixes a model test cannot see.
@@ -55,9 +56,9 @@ async function startServer(): Promise<Server> {
 
 /** A new job in its own folder, open on the desk. */
 async function createJob(page: Page, baseUrl: string, folder: string, name: string): Promise<void> {
-  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  await openApp(page, baseUrl);
   await page.evaluate(() => sessionStorage.clear());
-  await page.reload({ waitUntil: "networkidle" });
+  await reloadApp(page);
   await page.click("[data-empty-create]");
   await page.fill("#job-folder", folder);
   await page.fill("#project-name", name);
@@ -76,7 +77,8 @@ describe("the sixth review's fixes, in the browser", () => {
   beforeAll(async () => {
     server = await startServer();
     browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
-  }, 90_000);
+    await warmApp(browser, server.baseUrl);
+  }, 240_000);
 
   afterAll(async () => {
     await browser?.close();

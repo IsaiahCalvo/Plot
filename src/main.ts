@@ -4516,7 +4516,19 @@ function escapeAttr(value: string): string {
   return escapeHtml(value);
 }
 
+/**
+ * Boot, then mark the page booted: the jobs, the PLT list and any reopened
+ * job are in. The browser walks wait on this mark, not on a quiet network.
+ */
 async function boot(): Promise<void> {
+  try {
+    await bootSteps();
+  } finally {
+    document.documentElement.dataset.booted = "true";
+  }
+}
+
+async function bootSteps(): Promise<void> {
   const saved = readSession();
   if (saved.jobFolder) {
     state.jobFolder = saved.jobFolder;
