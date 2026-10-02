@@ -1,6 +1,6 @@
 import { isLayerHidden } from "./layers.ts";
 import { doorTag, openingMarks, type DoorTag, type SymbolMark } from "./openings.ts";
-import { pageScaleOf } from "./scale.ts";
+import { pageScaleOf, scaleOfLabel } from "./scale.ts";
 import type { Shape, StrokeStyle } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 import type { Point } from "./geom.ts";
@@ -39,6 +39,8 @@ export type SceneZone = {
   /** The room number; "" when he set none. */
   readonly number: string;
   readonly area: string;
+  /** The area is square feet, read at the plan's scale; false when it is paper inches. */
+  readonly areaMeasured: boolean;
   readonly at: Point;
   /** The plan's own label already names the room: the tag is not drawn (plan-text.ts). */
   readonly hidden?: true;
@@ -103,6 +105,7 @@ function zoneOf(shape: Shape & { readonly geom: ZoneGeom }, scale: number | null
     name: shape.geom.name,
     number: shape.geom.number ?? "",
     area,
+    areaMeasured: scale !== null && scale > 0,
     at: spot.at,
     ...(spot.hidden ? { hidden: true as const } : {}),
   };
@@ -128,9 +131,15 @@ export function zoneTagLines(zone: Pick<SceneZone, "name" | "number" | "area">):
   return lines.map((line, index) => ({ ...line, dyIn: first + index * ZONE_LINE_IN }));
 }
 
+/**
+ * Paper inches per real inch: the Underlay page's calibrated scale, else the
+ * Sheet's own Drawing Scale, so a room on a plan with no Underlay still reads
+ * square feet. Null when the plan has no scale at all.
+ */
 export function sheetScale(sheet: Sheet): number | null {
   const underlay = sheet.viewport.underlay;
-  return underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
+  const calibrated = underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
+  return calibrated ?? scaleOfLabel(sheet.viewport.drawingScale);
 }
 
 /**
