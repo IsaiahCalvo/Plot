@@ -92,8 +92,8 @@ PS p2 prints a nominal 12 V source, 40 mA limit; UG says 13 V. Typical supervisi
 
 | 8301 | Bogen TPU | Notes |
 |---|---|---|
-| Line Out 3, 4 | TEL BAL R, T (AIG draws 3 to R and 4 to T) | Dry page audio, not polarity sensitive (UG), so Plot's V1 lands 3 on T and 4 on R to keep the wires from crossing. Set Line Out Analog Output Level to 0 dBm 600 Ω (0.775 V rms) |
-| Relay Out 7, 8 | MUSIC MUTE (AIG draws 7 to the right screw, 8 to the left) | Mutes background music during a page. A dry contact, so either screw works; V1 lands 7 left, 8 right |
+| Line Out 3, 4 | TEL BAL R, T (AIG draws 3 to R and 4 to T) | Dry page audio, not polarity sensitive (UG), so Plot's V11 lands 3 on T and 4 on R to keep the wires from crossing. Set Line Out Analog Output Level to 0 dBm 600 Ω (0.775 V rms) |
+| Relay Out 7, 8 | MUSIC MUTE (AIG draws 7 to the right screw, 8 to the left) | Mutes background music during a page. A dry contact, so either screw works; V11 lands 7 left, 8 right |
 
 Set the TPU DIP switches: CC down, P/P in the middle (AIG). The UG "Algo 8301 - Wiring Diagram" shows the same two pairs (Line Out 3, 4 as "Dry Page"; Relay Out 7, 8 as "Dry Contact") to a generic amplifier. Amplifier input impedance must be 600 Ω to 10 kΩ (UG). Line Out levels: 0, −10, −20 dBm into 600 Ω (UG Features).
 
