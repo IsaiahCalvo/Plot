@@ -1,0 +1,50 @@
+import type { FrontHost } from "./front-data.ts";
+import { frontItems } from "./front-layout.ts";
+import { isFrontSheet } from "./front-sheets.ts";
+import { PT_PER_IN, ARCH_D_HEIGHT_IN, type PdfPageBuilder } from "./pdf-write.ts";
+import { figureOperators } from "./print-figures.ts";
+import { logoOperators } from "./print-logo.ts";
+import { boldWidthIn, regularWidthIn } from "./print-text.ts";
+import { viewportBoxInches, type Sheet } from "./sheet.ts";
+
+/**
+ * A front Sheet in the issued PDF: the items the desk paints (front-layout.ts),
+ * in the same inches. Hints are screen-only and never print.
+ */
+
+const INK = "#111111";
+
+export function drawFrontSheet(page: PdfPageBuilder, host: FrontHost, sheet: Sheet): void {
+  if (!isFrontSheet(sheet)) return;
+  const view = viewportBoxInches(sheet);
+  for (const item of frontItems(host, sheet)) {
+    switch (item.kind) {
+      case "rule":
+        page.strokeRgb(INK).lineWidthIn(item.weight).lineIn(view.x + item.x1, view.y + item.y1, view.x + item.x2, view.y + item.y2);
+        break;
+      case "box":
+        page.strokeRgb(INK).lineWidthIn(0.01).rectIn(view.x + item.x, view.y + item.y, item.w, item.h, "s");
+        break;
+      case "circle":
+        page.strokeRgb(INK).lineWidthIn(0.012).circleIn(view.x + item.cx, view.y + item.cy, item.r, "s");
+        break;
+      case "figure":
+        page.raw(figureOperators(item.figure, view.x + item.cx, view.y + item.cy, item.size, item.size));
+        break;
+      case "logo": {
+        // The logo's paths are y-down; flip the page once around them.
+        const box = { x: (view.x + item.x) * PT_PER_IN, y: (view.y + item.y) * PT_PER_IN, w: item.w * PT_PER_IN, h: item.h * PT_PER_IN };
+        page.raw(`q 1 0 0 -1 0 ${ARCH_D_HEIGHT_IN * PT_PER_IN} cm\n${logoOperators(box)}\nQ`);
+        break;
+      }
+      case "hint":
+        break;
+      case "text": {
+        const width = item.bold ? boldWidthIn(item.text, item.sizePt) : regularWidthIn(item.text, item.sizePt);
+        const x = item.anchor === "middle" ? item.x - width / 2 : item.anchor === "end" ? item.x - width : item.x;
+        page.textIn({ xIn: view.x + x, yIn: view.y + item.y, text: item.text, sizePt: item.sizePt, font: item.bold ? "F2" : "F1", color: INK });
+        break;
+      }
+    }
+  }
+}

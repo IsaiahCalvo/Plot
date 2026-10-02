@@ -64,7 +64,8 @@ import {
   type TitleBlockEdit,
   type PrintScope,
 } from "./document/model.ts";
-import { inspectIssuePdf, issueFileName, renderIssuePdf } from "./document/print.ts";
+import { inspectIssuePdf, issueFileName, renderIssuePdf, sheetsForIssue as issuedSheetsInScope } from "./document/print.ts";
+import { issueRecordOf, type RecordFields } from "./sheet/print-issue-record.ts";
 import { isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
 import {
   isPatchingSheet,
@@ -1639,6 +1640,15 @@ async function confirmPrint(): Promise<void> {
       document: state.document,
       action: { type: "issueSet", scope },
     });
+    // Recording the issue gives the Drawing List its X column and every title
+    // block its revision row before the pages are drawn (front-of-set decision 5).
+    if (prompt.record && prompt.revNumber !== undefined) {
+      const inScope = issuedSheetsInScope(state.document, scope).map((sheet) => sheet.id);
+      state.document = applyTracked({
+        document: state.document,
+        action: { type: "recordIssue", issue: { ...issueRecordOf(prompt as RecordFields), sheetIds: inScope } },
+      });
+    }
     // The paper says what the Schedule shows: a blank Location prints the room
     // the plan names, not the Sheet number (round 7 review).
     const printed = withRoomsFilled(state.document, await roomsForBlankLocations(state.document).catch(() => []));
@@ -1646,6 +1656,11 @@ async function confirmPrint(): Promise<void> {
     const inspection = inspectIssuePdf(bytes);
     const fileName = issueFileName(state.document.project.name);
     downloadBytes(bytes, fileName, "application/pdf");
+    // The recorded issue is part of the job: save it with the PLT now, so a
+    // refresh or a reopen still shows its Drawing List column.
+    if (state.openPath && prompt.record) {
+      await persistOpen("Saved the issue");
+    }
     if (state.openPath) {
       try {
         const issued = await api<{ path: string; pageCount: number }>("/api/plots/issue", {
@@ -4285,8 +4300,10 @@ async function createAndSave(): Promise<void> {
     await flushPendingFieldSave();
     // A new Project opens on its first Sheet with "Place floor plan" showing,
     // not on an empty desk that needs one more click (workflow audit 14).
+    // It also starts with the front of the set: A01 Cover, A02 Legend, A03
+    // Drawing List (front-of-set decision 1). Plot fills them from the job.
     const document = applyAction({
-      document: createProject({ name: state.projectName }),
+      document: applyAction({ document: createProject({ name: state.projectName }), action: { type: "createFrontSheets" } }),
       action: { type: "createSheet", section: "B", buildingFloor: 1 },
     });
     const saved = await api<PlotResponse>("/api/plots/save", {
@@ -4298,7 +4315,8 @@ async function createAndSave(): Promise<void> {
     history.reset(saved.document);
     state.openPath = saved.path;
     guardOpened(saved.path, saved.revision ?? null);
-    state.selectedSheetId = allSheets(saved.document)[0]?.id ?? null;
+    // Open on the first floor plan, where the work starts, not on the cover.
+    state.selectedSheetId = allSheets(saved.document).find((sheet) => sheet.kind === "plan")?.id ?? allSheets(saved.document)[0]?.id ?? null;
     state.selectedDeviceId = null;
     state.pendingBlockId = null;
     state.pendingMarkerNoteId = null;
