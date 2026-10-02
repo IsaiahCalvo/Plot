@@ -51,7 +51,7 @@ export function lensChecks(host: SystemHost): SystemFinding[] {
 function policePath(out: SystemFinding[], heads: readonly LensDevice[], buttons: readonly Device[]): void {
   if (!buttons.length) return;
   if (!heads.length) {
-    out.push(finding(L, "fail", "police", `Add a LENS head end: ${tagList(buttons)} reach no police call. Alyssa's Law needs every lockdown button linked to police.`, buttons));
+    out.push(finding(L, "fail", "police", `Add a LENS head end: ${tagList(buttons)} ${buttons.length === 1 ? "reaches" : "reach"} no police call. Alyssa's Law needs every lockdown button linked to police.`, buttons));
     return;
   }
   if (heads.every((h) => h.role === "head2")) {

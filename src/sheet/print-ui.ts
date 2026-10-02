@@ -170,7 +170,7 @@ function tbdHtml(prompt: PrintPrompt): string {
     .map((item) => `<li data-print-tbd-typical="${escapeAttr(item.typicalId)}"><span>${escapeAttr(tbdTypicalText(item))}</span></li>`)
     .concat(list.map((item) => `<li><span>${escapeAttr(tbdWarningText(item))}</span> <button type="button" class="p-link" data-print-tbd="${escapeAttr(item.deviceId)}">Show me</button></li>`))
     .join("");
-  const devices = `${list.length} Device${list.length === 1 ? "" : "s"} still say TBD`;
+  const devices = `${list.length} Device${list.length === 1 ? " still says" : "s still say"} TBD`;
   const pending = `${typicals.length} Typical${typicals.length === 1 ? "" : "s"} to be issued`;
   const count = list.length === 0 ? pending : typicals.length === 0 ? devices : `${devices}; ${pending}`;
   return `<div class="print-warn is-tbd" role="alert" data-print-tbd-list><p class="p-group">${count}</p><ul class="print-tbd-list">${rows}</ul></div>`;

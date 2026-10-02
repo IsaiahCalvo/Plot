@@ -27,7 +27,7 @@ export function clockChecks(host: SystemHost): SystemFinding[] {
   if (radio.length && masters.length !== 1) {
     out.push(masters.length
       ? finding(C, "fail", "masters", `Keep one master clock per system: this job has ${masters.length} (${tagList(masters.map((m) => m.device))}). Use a network repeater for another building.`, masters.map((m) => m.device))
-      : finding(C, "fail", "master", `Add a master clock (MC): ${tagList(radio.map((r) => r.device))} take their time from one.`, radio.map((r) => r.device)));
+      : finding(C, "fail", "master", `Add a master clock (MC): ${tagList(radio.map((r) => r.device))} ${radio.length === 1 ? "takes its" : "take their"} time from one.`, radio.map((r) => r.device)));
   }
   for (const m of masters) {
     if (/SMA-3R|rack/i.test(deviceField(m.device, "model"))) out.push(finding(C, "warn", "antenna", `Use the remote antenna on ${m.device.name}: a master in a rack or cabinet needs its antenna outside the metal.`, [m.device]));
