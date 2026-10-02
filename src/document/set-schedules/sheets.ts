@@ -7,8 +7,8 @@ import type { SetScheduleHost } from "./table.ts";
 
 /**
  * The set's schedule Sheets (Schneider's I point schedules, N camera
- * schedules, K intercom and paging, and the cable and material lists in D
- * with the Patching Schedule). Like the Patching Sheets, he puts a schedule on
+ * schedules, K intercom and paging, and the cable and material lists in G
+ * beside Schneider's enclosure schedule). Like the Patching Sheets, he puts a schedule on
  * Sheets once; after that every edit lays its Sheets out again, a new Sheet
  * when the rows run over, one fewer when they shrink. A Sheet Plot made keeps
  * his title block edits by its id. Each Sheet names its schedule in its
@@ -84,7 +84,7 @@ function makeSheet(kind: SetScheduleKind, id: string, name: string, projectName:
   const table = { kind, xIn: 0, yIn: 0, widthIn: box.w, heightIn: box.h };
   if (existing) {
     // A title Plot wrote follows the count; one he typed stays.
-    const ours = existing.titleBlock.drawingTitle === existing.name || existing.titleBlock.drawingTitle.startsWith(SET_SCHEDULE_INFO[kind].title);
+    const ours = existing.titleBlock.drawingTitle.startsWith(SET_SCHEDULE_INFO[kind].title);
     return { ...existing, name: ours ? name : existing.name, sheetTable: table, titleBlock: ours ? { ...existing.titleBlock, drawingTitle: name } : existing.titleBlock };
   }
   return {

@@ -2,10 +2,11 @@ import { deleteDeviceOn, type Device, type DeviceDeleteMode, type Stencil } from
 import { isPatchingSheet, PATCHING_SECTION } from "./patching.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
 import { isDetailSheet } from "./detail-sheets.ts";
+import { isSetScheduleSheet, setScheduleKindOfSheet } from "./set-schedules/sheets.ts";
 
-/** Sheets Plot lays out itself: the Patching Schedule's and the Typicals' detail Sheets. */
+/** Sheets Plot lays out itself: the Patching Schedule's, the set schedules' and the Typicals' detail Sheets. */
 function isGeneratedSheet(sheet: Sheet): boolean {
-  return isPatchingSheet(sheet) || isDetailSheet(sheet);
+  return isPatchingSheet(sheet) || isDetailSheet(sheet) || isSetScheduleSheet(sheet);
 }
 
 /**
@@ -168,9 +169,13 @@ function deleteSheet<H extends SheetHost>(host: H, sheetId: string, fate: SheetD
   if (isDetailSheet(sheet)) {
     throw new SheetActionError("Plot lays out Detail Sheets from the Typicals in use. To drop one, unpin its Typical or take it off its Devices.");
   }
+  // A schedule's pages are one table: deleting one takes that schedule off the Sheets.
+  const schedule = setScheduleKindOfSheet(sheet);
   const gone = new Set(isPatchingSheet(sheet)
     ? host.sections.flatMap((item) => item.sheets).filter((item) => isPatchingSheet(item)).map((item) => item.id)
-    : [sheetId]);
+    : schedule
+      ? host.sections.flatMap((item) => item.sheets).filter((item) => setScheduleKindOfSheet(item) === schedule).map((item) => item.id)
+      : [sheetId]);
   const onIt = (device: Device): boolean => device.placement.kind === "placed" && gone.has(device.placement.sheetId);
   let devices: Device[] = [...host.devices];
   if (fate === "delete") {
@@ -206,6 +211,9 @@ function moveSheet<H extends SheetHost>(host: H, sheetId: string, letter: string
   }
   if (isDetailSheet(sheet)) {
     throw new SheetActionError("Detail Sheets stay in code order at the end of their Section");
+  }
+  if (isSetScheduleSheet(sheet)) {
+    throw new SheetActionError("A schedule's Sheets stay together in their Section, ahead of the detail Sheets");
   }
   if (!host.sections.some((item) => item.letter === letter)) throw new SheetActionError(`There is no Section ${letter}`);
   const at = clampMoveIndex(host, sheetId, letter, index);

@@ -31,7 +31,7 @@ export type SetScheduleInfo = {
 };
 
 export const SET_SCHEDULE_INFO: { readonly [Kind in SetScheduleKind]: SetScheduleInfo } = {
-  access: { title: "Door Hardware and Access Schedule", section: "I", unit: "door" },
+  access: { title: "Access Point Schedule", section: "I", unit: "door" },
   camera: { title: "Camera Schedule", section: "N", unit: "camera" },
   cable: { title: "Cable Schedule", section: "G", unit: "cable" },
   av: { title: "AV and Paging Schedule", section: "K", unit: "device" },

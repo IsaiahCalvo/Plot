@@ -15,7 +15,7 @@ import {
 } from "./table.ts";
 
 /**
- * The Door Hardware and Access Schedule, Schneider's "Access Control System
+ * The Access Point Schedule (the door hardware and access schedule), Schneider's "Access Control System
  * Point Schedule" (SE-011 SEC-I02, Columbia SEC-I01): one row per door,
  * grouped by where it terminates. The door and its reader, contact and REX
  * come from the plan, grouped as the Door Schedule groups them; the panel is

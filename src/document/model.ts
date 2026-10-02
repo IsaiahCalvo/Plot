@@ -219,7 +219,7 @@ import {
 } from "./typical-actions.ts";
 import { withDetailSheets } from "./detail-sheets.ts";
 import { isSetScheduleKind, type SetScheduleKind } from "./set-schedules/index.ts";
-import { setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
+import { isSetScheduleSheet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -1241,8 +1241,8 @@ function duplicateSheetOn(input: {
   now?: Date;
 }): PlotDocument {
   const source = requireSheet(input.document, input.sheetId);
-  if (isPatchingSheet(source) || source.kind === "detail") {
-    throw new PlotDocumentError("You can duplicate a plan Sheet, not a Patching Schedule or detail Sheet");
+  if (isPatchingSheet(source) || source.kind === "detail" || isSetScheduleSheet(source)) {
+    throw new PlotDocumentError("You can duplicate a plan Sheet, not a schedule or detail Sheet");
   }
   const buildingFloor = wrapDeviceError(() => requireBuildingFloor(input.buildingFloor));
   const letter = sectionLetterOf(input.document, input.sheetId);

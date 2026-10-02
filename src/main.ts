@@ -2202,7 +2202,7 @@ async function showPatchingSheet(): Promise<void> {
 
 /**
  * Put on Sheets for the set's printed schedules (camera N, access I, AV K,
- * cable and materials D): the one step that adds them to the set. After it
+ * cable and materials G): the one step that adds them to the set. After it
  * they update with every edit, so the button turns into Go to Sheets.
  */
 async function putScheduleOnSheets(): Promise<void> {

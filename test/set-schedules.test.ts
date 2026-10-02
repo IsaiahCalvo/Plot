@@ -155,4 +155,15 @@ describe("schedule Sheets", () => {
     expect(rowCount(setScheduleOf(demo(), "access"))).toBe(layout.pages[0]!.lines.length);
     expect(wrapCell("CR(L1) / DC(L3) / REX(L2)", 0.6, 10).length).toBeGreaterThan(1);
   });
+
+  it("keeps a title he typed, refuses a duplicate, and drops the whole schedule on delete", () => {
+    let document = demo();
+    document = applyAction({ document, action: { type: "putScheduleOnSheets", kind: "access" } });
+    document = applyAction({ document, action: { type: "editTitleBlockField", sheetId: "I1", edit: { field: "drawingTitle", value: "Points, Level 1" } } });
+    document = applyAction({ document, action: { type: "renameProject", name: "Renamed" } });
+    expect(allSheets(document).find((sheet) => sheet.id === "I1")?.titleBlock.drawingTitle).toBe("Points, Level 1");
+    expect(() => applyAction({ document, action: { type: "duplicateSheet", sheetId: "I1", buildingFloor: 1, bringDevices: false } })).toThrow(/not a schedule or detail Sheet/);
+    document = applyAction({ document, action: { type: "deleteSheet", sheetId: "I1" } });
+    expect(allSheets(document).some((sheet) => setScheduleKindOfSheet(sheet) === "access")).toBe(false);
+  });
 });
