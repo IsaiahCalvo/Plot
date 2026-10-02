@@ -91,7 +91,7 @@ function metricsFor(style: TextStyle = {}) {
   const f = style.font ?? bodyFace;
   const full = `${f}${style.bold ? "-bold" : ""}${style.italic ? "-italic" : ""}`;
   const one = `${f}${style.bold ? "-bold" : style.italic ? "-italic" : ""}`;
-  // Verdana (550 Madison) has no metrics here: scene words carry their PDF advance (`len`); else Arial stands in.
+  // Verdana (550 Madison) measures as DejaVu Sans, the face it is drawn and printed in; scene words also carry his advance (`len`).
   return FONT_METRICS[full] ?? FONT_METRICS[one] ?? FONT_METRICS[f] ?? FONT_METRICS[full.replace(f, "arial")] ?? FONT_METRICS.arial!;
 }
 

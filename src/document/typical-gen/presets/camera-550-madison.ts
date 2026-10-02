@@ -11,12 +11,13 @@ import type { CeilingView, TypicalSpec } from "../types.ts";
  * E elevator.
  */
 
-const NOTES = ["Refer to camera mounting instructions for additional information", "Final camera location to be coordinated with Schneider Electric and the G.C. All views to be free of obstructions."];
+const NOTES = ["Refer to camera mounting instructions for additional information", "1. Final camera location to be coordinated with Schneider Electric and the G.C. All views to be free of obstructions."];
 const k = (maker: string, model: string, what: string) => `${maker}, ${model}, ${what}`;
 
 function t550(code: string, what: string, mountWords: string, camera: string, key: string, mounts: CameraInput["mounts"], view: CeilingView, more: Partial<CameraInput> = {}): TypicalSpec {
   return cameraTypical({
     code,
+    scene: `550-${code.toLowerCase()}`,
     title: `Camera Type ${code}: ${what} – ${mountWords}`,
     camera,
     cameraKey: key,
@@ -50,29 +51,31 @@ export const M550_O1 = t550("O1", "Interior Varifocal Fixed Dome Network Camera"
 export const M550_O2 = t550("O2", "Interior Varifocal Fixed Dome Network Camera", "Surface Wall/Column Back Box Mount", "P3245-LVE", P3245, [{ id: "T94S01P", key: AX("T94S01P", "Conduit Back Box") }], { mount: "surfaceWall", caption: "Surface Wall/Column Back Box Mount", substrate: "concrete", conduit: ["3/4\" Conduit"] }, JB("Junction Box"));
 export const M550_O3 = t550("O3", "Exterior Varifocal Fixed Dome Network Camera", "Pendant Wall Mount", "P3245-LVE", P3245, [{ id: "T94T01D", key: AX("T94T01D", "Pendant Kit") }, { id: "T91H61", key: AX("T91H61", "Wall Mounting Hardware") }], { mount: "wallArm", caption: "Pendant Wall Mount", exterior: true, conduit: ["3/4\" Conduit"] }, JB());
 export const M550_O4 = t550("O4", "Interior Varifocal Fixed Dome Network Camera", "Pendant Wall/Column Mount", "P3245-LVE", P3245, [{ id: "T94T01D", key: AX("T94T01D", "Pendant Kit") }, { id: "T91H61", key: AX("T91H61", "Wall Mounting Hardware") }], { mount: "wallArm", caption: "Pendant Wall/Column Mount", conduit: ["Cable Patch Cord", "in 3/4\" Conduit"] }, JB());
+// P2, Q1 and Q3 (Q1's camera, cap and arm) draw with Verkada's CY53-E / CH53-E side views on Verkada's arm and caps (Isaiah, 2026-10-01): the swap
+// drops Schneider's traced pictures and fits that art to his outline boxes.
 const PNM7 = HW("PNM-7000VD", "Multi-Directional Fixed Dome Network Camera");
 const LENS = { id: "SLA-2M6000D", key: HW("SLA-2M6000D", "Camera Lenses") };
 export const M550_P1 = t550("P1", "Interior Multi-Directional Fixed Dome Network Camera", "Surface Ceiling Mount", "PNM-7000VD", PNM7, [LENS], { mount: "surface", caption: "Surface Ceiling Mount" }, {
   ...JB("Double Gang Junction Box (By Others)"),
-  notes: [...NOTES, "The consultant drawings indicate a recessed ceiling mount application. However, Hanwha does not offer a recessed mounting kit for this camera part."],
+  notes: [...NOTES, "Note: The consultant drawings indicate a recessed ceiling mount application. However, Hanwha does not offer a recessed mounting kit for this camera part."],
 });
-export const M550_P2 = t550("P2", "Interior Multi-Directional Fixed Dome Network Camera", "Pendant Wall/Column Mount", "PNM-7000VD", PNM7, [LENS, { id: "SBP-300HM6", key: HW("SBP-300HM6", "Pendant Kit") }, { id: "SBP-300WM1", key: HW("SBP-300WM1", "Wall Mounting Hardware") }], { mount: "wallArm", caption: "Pendant Wall/Column Mount", conduit: ["Cable Patch Cord", "in 3/4\" Conduit"] }, JB("Double Gang Junction Box (By Others)"));
+export const M550_P2 = t550("P2", "Interior Multi-Directional Fixed Dome Network Camera", "Pendant Wall/Column Mount", "PNM-7000VD", PNM7, [LENS, { id: "SBP-300HM6", key: HW("SBP-300HM6", "Pendant Kit") }, { id: "SBP-300WM1", key: HW("SBP-300WM1", "Wall Mounting Hardware") }], { mount: "wallArm", caption: "Pendant Wall/Column Mount", conduit: ["Cable Patch Cord", "in 3/4\" Conduit"] }, { ...JB("Double Gang Junction Box (By Others)"), sceneSwap: ["CAM", "MK2", "MK3"] });
 const PNM9 = HW("PNM-9080VQ", "Multi-Sensor Fixed Dome Network Camera");
-export const M550_Q1 = t550("Q1", "Exterior Multi-Sensor Fixed Dome Network Camera", "Pendant Wall Mount", "PNM-9080VQ", PNM9, [{ id: "SBP-329HM", key: HW("SBP-329HM", "Outdoor Mounting Cap") }, { id: "SBP-300WM", key: HW("SBP-300WM", "Wall Mounting Hardware") }], { mount: "wallArm", caption: "Pendant Wall Mount", exterior: true, conduit: ["3/4\" Conduit", "(By Others)"] }, JB("Double Gang Junction Box (By Others)"));
+export const M550_Q1 = t550("Q1", "Exterior Multi-Sensor Fixed Dome Network Camera", "Pendant Wall Mount", "PNM-9080VQ", PNM9, [{ id: "SBP-329HM", key: HW("SBP-329HM", "Outdoor Mounting Cap") }, { id: "SBP-300WM", key: HW("SBP-300WM", "Wall Mounting Hardware") }], { mount: "wallArm", caption: "Pendant Wall Mount", exterior: true, conduit: ["3/4\" Conduit", "(By Others)"] }, { ...JB("Double Gang Junction Box (By Others)"), sceneSwap: ["CAM", "MK1", "MK2"] });
 export const M550_Q2 = t550("Q2", "Interior Multi-Sensor Fixed Dome Network Camera", "Slab Ceiling Surface Mount", "PNM-9080VQ", PNM9, [], { mount: "surface", caption: "Slab Ceiling Surface Mount" }, JB("Double Gang Junction Box (By Others)"));
-export const M550_Q3 = t550("Q3", "Exterior Multi-Sensor Fixed Dome Network Camera", "Pendant Corner Mount", "PNM-9080VQ", PNM9, [{ id: "SBP-329HM", key: HW("SBP-329HM", "Outdoor Mounting Cap") }, { id: "SBP-300WM", key: HW("SBP-300WM", "Wall Mounting Hardware") }, { id: "SBP-300KM", key: HW("SBP-300KM", "Corner Mounting Hardware") }], { mount: "corner", caption: "Pendant Corner Mount", exterior: true, conduit: ["3/4\" Conduit", "(By Others)"] }, JB("Double Gang Junction Box (By Others)"));
-export const M550_R1 = t550("R1", "Interior Fixed Modular Network Camera", "Pinhole Wall Mount", "FA1105", AX("FA1105", "Fixed Modular Sensor Network Camera"), ["FA-BRACKET"], { mount: "pinhole", caption: "Pinhole Wall Mount", callouts: [{ target: "camera", lines: ["See Note 3"] }] }, {
+export const M550_Q3 = t550("Q3", "Exterior Multi-Sensor Fixed Dome Network Camera", "Pendant Corner Mount", "PNM-9080VQ", PNM9, [{ id: "SBP-329HM", key: HW("SBP-329HM", "Outdoor Mounting Cap") }, { id: "SBP-300WM", key: HW("SBP-300WM", "Wall Mounting Hardware") }, { id: "SBP-300KM", key: HW("SBP-300KM", "Corner Mounting Hardware") }], { mount: "corner", caption: "Pendant Corner Mount", exterior: true, conduit: ["3/4\" Conduit", "(By Others)"] }, { ...JB("Double Gang Junction Box (By Others)"), sceneSwap: ["CAM", "MK1", "MK2"] });
+export const M550_R1 = t550("R1", "Interior Fixed Modular Network Camera", "Pinhole Wall Mount", "FA1105", AX("FA1105", "Fixed Modular Sensor Network Camera"), [{ id: "FA-BRACKET", key: "Axis, Mounting Bracket (included with Camera)" }], { mount: "pinhole", caption: "Pinhole Wall Mount", callouts: [{ target: "camera", lines: ["See Note 3"] }] }, {
   chain: [{ kind: "unit", label: "Main Unit", key: AX("FA54", "Network Camera Main Unit"), art: "axisFA54", rank: 5 }, { kind: "camera", feed: "CAT6 Patch Cable" }],
   sides: [{ kind: "psu", label: "12VDC Power Supply Unit", cable: "Manufactured Cable", home: "Incoming 12VDC (By Others)" }],
-  notes: [...NOTES, "Main camera unit requires 12VDC for power. Power circuit to be supplied and coordinated By Others. Power supply unit and cable included with camera.", "Exact mounting location of camera main unit and power supply unit to be field coordinated with Schneider Electric and the G.C."],
+  notes: [...NOTES, "2. Main camera unit requires 12VDC for power. Power circuit to be supplied and coordinated By Others. Power supply unit and cable included with camera.", "3. Exact mounting location of camera main unit and power supply unit to be field coordinated with Schneider Electric and the G.C."],
 });
 export const M550_S1 = t550("S1", "Interior Fixed Bullet Network Camera", "Door Top Surface Mount", "P1445-LE", AX("P1445-LE", "Fixed Bullet Network Camera"), [], { mount: "topSurface", caption: "Door Top Surface Mount", surfaceLabel: "Revolving Door", conduit: ["3/4\" Conduit"] });
-const ALTRONIX = k("Altronix", "eBridge100TM", "Media Converter (IP over Travel Transceiver)");
+const ALTRONIX = "Altronix Media Converter (IP over Travel Transceiver), eBridge100TM";
 export const M550_E1 = t550("E1", "Elevator Fixed Modular Network Camera", "Recessed Door Mount", "F1035-E", AX("F1035-E", "Fixed Modular Sensor Network Camera"), [{ id: "F8212", key: AX("F8212", "Mounting Bracket") }], { mount: "pinhole", caption: "Recessed Door Mount", surfaceLabel: "Elevator Cab Maintenance Access Door" }, {
   enclosures: [{ id: "DOOR", label: "Elevator Cab Maintenance Access Door (By Others)" }],
   chain: [
-    { kind: "converter", label: "M/C Transceiver", within: "DOOR", key: ALTRONIX, connector: "bnc", ports: ["RG59"], rank: 30 },
-    { kind: "unit", label: "Main Unit", within: "DOOR", key: AX("F41", "Network Camera Main Unit"), art: "axisF41", rank: 5 },
+    { kind: "converter", label: "M/C", within: "DOOR", key: ALTRONIX, connector: "bnc", ports: ["RG59"], rank: 30 },
+    { kind: "unit", label: "Main Unit", within: "DOOR", feed: "CAT6 Patch Cable", key: AX("F41", "Network Camera Main Unit"), art: "axisF41", rank: 5 },
     { kind: "camera", feed: "CAT6 Patch Cable" },
   ],
   home: "To Elevator Panel in EMR",
@@ -81,7 +84,7 @@ export const M550_E1 = t550("E1", "Elevator Fixed Modular Network Camera", "Rece
 });
 export const M550_E2 = t550("E2", "Elevator Fixed Vandal Resistant Network Camera", "Corner Mount", "Q8414-LVS", AX("Q8414-LVS", "Vandal Resistant Fixed Dome Network Camera"), [], { mount: "elevatorCorner", caption: "Corner Mount" }, {
   ...JB(),
-  chain: [{ kind: "converter", label: "M/C Transceiver", within: "JB", key: ALTRONIX, connector: "bnc", ports: ["RG59"] }, { kind: "camera", feed: "CAT6 Patch Cable" }],
+  chain: [{ kind: "converter", label: "M/C", within: "JB", key: ALTRONIX, connector: "bnc", ports: ["RG59"] }, { kind: "camera", feed: "CAT6 Patch Cable" }],
   home: "To Elevator Panel in EMR",
   cableCode: "Travel Cable (By Others)",
   homeCallout: ["Travel Cable (By Others)", "To Elevator Panel"],

@@ -22,6 +22,11 @@ export const PAPER_FONTS = [
   "liberation-bold",
   "liberation-italic",
   "liberation-bold-italic",
+  // Verdana's stand-in (550 Madison), each run scaled to the width his Verdana set.
+  "dejavu",
+  "dejavu-bold",
+  "dejavu-italic",
+  "dejavu-bold-italic",
 ] as const;
 
 export type PaperFont = (typeof PAPER_FONTS)[number];

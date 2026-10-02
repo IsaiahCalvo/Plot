@@ -521,12 +521,11 @@
       "schneider": "cam-550-n1-schneider.png",
       "plotSvg": "cam-550-n1-plot.svg",
       "plotPng": "cam-550-n1-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
       ]
     },
     {
@@ -537,12 +536,11 @@
       "schneider": "cam-550-n2-schneider.png",
       "plotSvg": "cam-550-n2-plot.svg",
       "plotPng": "cam-550-n2-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
       ]
     },
     {
@@ -553,12 +551,11 @@
       "schneider": "cam-550-n3-schneider.png",
       "plotSvg": "cam-550-n3-plot.svg",
       "plotPng": "cam-550-n3-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
       ]
     },
     {
@@ -569,12 +566,11 @@
       "schneider": "cam-550-n4-schneider.png",
       "plotSvg": "cam-550-n4-plot.svg",
       "plotPng": "cam-550-n4-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
       ]
     },
     {
@@ -585,12 +581,11 @@
       "schneider": "cam-550-n5-schneider.png",
       "plotSvg": "cam-550-n5-plot.svg",
       "plotPng": "cam-550-n5-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
       ]
     },
     {
@@ -601,12 +596,11 @@
       "schneider": "cam-550-o1-schneider.png",
       "plotSvg": "cam-550-o1-plot.svg",
       "plotPng": "cam-550-o1-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
       ]
     },
     {
@@ -617,12 +611,11 @@
       "schneider": "cam-550-o2-schneider.png",
       "plotSvg": "cam-550-o2-plot.svg",
       "plotPng": "cam-550-o2-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
       ]
     },
     {
@@ -633,12 +626,11 @@
       "schneider": "cam-550-o3-schneider.png",
       "plotSvg": "cam-550-o3-plot.svg",
       "plotPng": "cam-550-o3-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
       ]
     },
     {
@@ -649,12 +641,11 @@
       "schneider": "cam-550-o4-schneider.png",
       "plotSvg": "cam-550-o4-plot.svg",
       "plotPng": "cam-550-o4-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
       ]
     },
     {
@@ -665,12 +656,11 @@
       "schneider": "cam-550-p1-schneider.png",
       "plotSvg": "cam-550-p1-plot.svg",
       "plotPng": "cam-550-p1-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
       ]
     },
     {
@@ -681,12 +671,11 @@
       "schneider": "cam-550-p2-schneider.png",
       "plotSvg": "cam-550-p2-plot.svg",
       "plotPng": "cam-550-p2-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
       ]
     },
     {
@@ -697,12 +686,11 @@
       "schneider": "cam-550-q1-schneider.png",
       "plotSvg": "cam-550-q1-plot.svg",
       "plotPng": "cam-550-q1-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
       ]
     },
     {
@@ -713,12 +701,11 @@
       "schneider": "cam-550-q2-schneider.png",
       "plotSvg": "cam-550-q2-plot.svg",
       "plotPng": "cam-550-q2-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
       ]
     },
     {
@@ -729,12 +716,11 @@
       "schneider": "cam-550-r1-schneider.png",
       "plotSvg": "cam-550-r1-plot.svg",
       "plotPng": "cam-550-r1-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
       ]
     },
     {
@@ -745,12 +731,11 @@
       "schneider": "cam-550-s1-schneider.png",
       "plotSvg": "cam-550-s1-plot.svg",
       "plotPng": "cam-550-s1-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
       ]
     },
     {
@@ -761,12 +746,11 @@
       "schneider": "cam-550-e1-schneider.png",
       "plotSvg": "cam-550-e1-plot.svg",
       "plotPng": "cam-550-e1-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
       ]
     },
     {
@@ -777,12 +761,11 @@
       "schneider": "cam-550-e2-schneider.png",
       "plotSvg": "cam-550-e2-plot.svg",
       "plotPng": "cam-550-e2-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
       ]
     },
     {
@@ -793,12 +776,11 @@
       "schneider": "cam-550-q3-schneider.png",
       "plotSvg": "cam-550-q3-plot.svg",
       "plotPng": "cam-550-q3-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
       ]
     },
     {
@@ -809,12 +791,11 @@
       "schneider": "cam-550-n6-schneider.png",
       "plotSvg": "cam-550-n6-plot.svg",
       "plotPng": "cam-550-n6-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
       ]
     },
     {
@@ -825,12 +806,11 @@
       "schneider": "cam-550-n7-schneider.png",
       "plotSvg": "cam-550-n7-plot.svg",
       "plotPng": "cam-550-n7-plot.png",
-      "changed": "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
       "justified": [
-        "Camera and mount art is the maker's own vector line work: Axis parts lifted from Axis's public dimension-drawing PDFs (scripts/typical-gen/extract-camera-art.py), Hanwha parts drawn from the size Schneider prints; Schneider pasted raster crops. So the shapes differ in detail and the scale is one per view.",
-        "Callout words are Schneider's; their spots are chosen by the collision-free placer (words beside the drawing, leaders that cross no words), so they sit a little off Schneider's.",
-        "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.",
-        "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print."
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
       ]
     },
     {
