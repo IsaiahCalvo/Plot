@@ -4,6 +4,8 @@ import { EDC_LOGO_ASPECT } from "./print-logo.ts";
 
 type Values = {
   readonly forRecord: boolean;
+  /** The status word the stamp prints; blank prints "For Record". */
+  readonly stamp?: string;
   readonly revisions: readonly { readonly number: string; readonly date: string; readonly description: string; readonly by: string }[];
   readonly companyAddress: string;
   readonly companyPhone: string;
@@ -36,15 +38,16 @@ export function layoutRevision(
   // empty stamp has no text, so its baseline is its top and REVISION leads.
   const headTop = PX + TB_CSS.revHeadPad.top;
   const revBase = baselineIn(TB_CSS.revision);
-  const recBase = values.forRecord ? baselineIn(TB_CSS.record) : 0;
+  const stamp = values.forRecord ? values.stamp?.trim() || "For Record" : "";
+  const recBase = stamp ? baselineIn(TB_CSS.record) : 0;
   const baseline = headTop + Math.max(revBase, recBase);
   const revX = x0 + PX + TB_CSS.revHeadPad.x;
   texts.push({ x: revX, baseline, text: "REVISION", sizePt: TB_CSS.revision.sizePt, bold: false, color: TB_CSS.ink });
-  if (values.forRecord) {
+  if (stamp) {
     texts.push({
       x: revX + widthIn("REVISION", TB_CSS.revision) + TB_CSS.revHeadGap,
       baseline,
-      text: "For Record",
+      text: stamp,
       sizePt: TB_CSS.record.sizePt,
       bold: false,
       color: TB_CSS.recordColor,

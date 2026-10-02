@@ -57,7 +57,9 @@ export function recordHtml(fields: RecordFields, disabled: string): string {
   return `
     <div class="print-record">
       <label class="p-row p-check"><input type="checkbox" data-print-record ${fields.record ? "checked" : ""} ${disabled} /><span>Record this issue in the Drawing List and title blocks</span></label>
-      <div class="print-record-fields" ${fields.record ? "" : "hidden"}>${rows}</div>
+      <div class="print-record-fields" ${fields.record ? "" : "hidden"}>${rows}
+        <p class="p-note">The PDF takes the revision in its name, like "Job Rev ${esc(fields.revNumber || "0")}.pdf". Older ones stay in the job folder.</p>
+      </div>
     </div>`;
 }
 

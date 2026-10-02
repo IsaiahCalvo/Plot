@@ -43,6 +43,8 @@ export type TitleBlock = {
   readonly companySite: string;
   readonly legalLine: string;
   readonly forRecord: boolean;
+  /** The word the stamp prints while `forRecord` is on: the set's status ("Submitted", "As Built"). Absent prints "For Record". */
+  readonly stamp?: string;
   readonly revisions: readonly RevisionRow[];
 };
 
@@ -162,7 +164,18 @@ export function withSetWideTitle(fresh: TitleBlock, from: TitleBlock | undefined
   if (!from) return fresh;
   const copied: Partial<Record<TitleBlockTextField, string>> = {};
   for (const field of SET_WIDE_TITLE_FIELDS) copied[field] = from[field];
-  return { ...fresh, ...copied };
+  // The status stamp is the set's too, so a new Sheet stamps like the rest.
+  return { ...fresh, ...copied, forRecord: from.forRecord, ...(from.stamp ? { stamp: from.stamp } : {}) };
+}
+
+/** The status word the strip prints in red beside REVISION; "" when the stamp is off. */
+export function stampWord(titleBlock: Pick<TitleBlock, "forRecord" | "stamp">): string {
+  return titleBlock.forRecord ? titleBlock.stamp?.trim() || "For Record" : "";
+}
+
+/** True for a title-block line he types once for the whole set (projectName rides along). */
+export function isSetWideField(field: string): field is TitleBlockTextField {
+  return field === "projectName" || (SET_WIDE_TITLE_FIELDS as readonly string[]).includes(field);
 }
 
 export function emptyViewport(): Viewport {

@@ -1,6 +1,6 @@
 import { placedCounts, type FrontHost } from "./front-data.ts";
-import { applyFrontEdit, frontOf, type FrontEdit, type FrontMatter, type SetIssue } from "./front-matter.ts";
-import { withCombinedFront, withFrontSheets } from "./front-sheets.ts";
+import { applyFrontEdit, frontOf, statusWord, type FrontEdit, type FrontMatter, type SetIssue } from "./front-matter.ts";
+import { withCombinedFront, withFrontSheets, withListSheet } from "./front-sheets.ts";
 import { isBlankRevision, revisionDate, usedRevisions } from "./revisions.ts";
 import { authoredSheets, emptyRevisionRow, REVISION_ROW_COUNT, type RevisionRow, type Sheet } from "./sheet.ts";
 
@@ -22,14 +22,18 @@ export type IssueRecord = {
 export type FrontAction =
   | { readonly type: "createFrontSheets" }
   | { readonly type: "setFrontCombine"; readonly combine: boolean }
+  | { readonly type: "addListSheet" }
   | { readonly type: "editFront"; readonly edit: FrontEdit }
   | { readonly type: "recordIssue"; readonly issue: IssueRecord; readonly id?: string };
+
+/** The longest status word the strip has room for beside REVISION. */
+export const STAMP_MAX = 18;
 
 export class FrontActionError extends Error {
   readonly name = "FrontActionError";
 }
 
-const TYPES = new Set(["createFrontSheets", "setFrontCombine", "editFront", "recordIssue"]);
+const TYPES = new Set(["createFrontSheets", "setFrontCombine", "addListSheet", "editFront", "recordIssue"]);
 
 export function isFrontAction(action: { readonly type: string }): action is FrontAction {
   return TYPES.has(action.type);
@@ -63,6 +67,9 @@ export function applyFrontAction<S extends Section>(document: Host & { readonly 
   switch (action.type) {
     case "createFrontSheets":
       return { sections: withFrontSheets(document.sections, document.project.name, front.combineLegendAndList) };
+    case "addListSheet":
+      if (front.combineLegendAndList) throw new FrontActionError("The Drawing List is on the Legend. Give it its own Sheet first");
+      return { sections: withListSheet(document.sections, document.project.name) };
     case "setFrontCombine": {
       if (action.combine === front.combineLegendAndList) return {};
       const next: FrontMatter = { ...front, combineLegendAndList: action.combine };
@@ -75,10 +82,20 @@ export function applyFrontAction<S extends Section>(document: Host & { readonly 
       } catch (error) {
         throw new FrontActionError(error instanceof Error ? error.message : "That change could not be made");
       }
-      if (action.edit.field !== "status") return { front: next };
-      // The status is the set's: the For Record stamp follows it on every Sheet.
-      const on = next.status === "For Record";
-      return { front: next, sections: mapSheets(document.sections, (sheet) => (sheet.titleBlock.forRecord === on ? sheet : { ...sheet, titleBlock: { ...sheet.titleBlock, forRecord: on } })) };
+      if (action.edit.field !== "status" && !(action.edit.field === "customStatus" && next.status === "Custom")) return { front: next };
+      // The status is the set's: every Sheet's strip prints its word in red, or nothing for None.
+      const word = statusWord(next).slice(0, STAMP_MAX);
+      const on = word !== "";
+      const stamp = on ? word : undefined;
+      return {
+        front: next,
+        sections: mapSheets(document.sections, (sheet) => {
+          const tb = sheet.titleBlock;
+          if (tb.forRecord === on && tb.stamp === stamp) return sheet;
+          const { stamp: _old, ...rest } = tb;
+          return { ...sheet, titleBlock: { ...rest, forRecord: on, ...(stamp ? { stamp } : {}) } };
+        }),
+      };
     }
     case "recordIssue": {
       const record = action.issue;

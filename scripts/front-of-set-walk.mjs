@@ -35,6 +35,14 @@ async function walk(ctx, page) {
   await panelField(page, "front-submittalNumber", "SE-004");
   await panelField(page, "front-basisLine", "Up to Addendum 2");
   facts = await frontFacts(page);
+  // Typed once on B01, the site reaches every title block, the cover's too.
+  const coverSite = await page.evaluate(() => document.querySelector(".proj-site")?.textContent?.trim() ?? "");
+  ctx.report("site-typed-once", coverSite === "1000 Main Street", { coverSite });
+  // The set's status prints in the strip of every Sheet.
+  await page.selectOption("[data-front-status]", "Submitted");
+  await settle(page);
+  const stamp = await page.evaluate(() => document.querySelector(".rev-head .record")?.textContent?.trim() ?? "");
+  ctx.report("status-in-strip", stamp === "Submitted", { stamp });
   ctx.report("cover-follows-job", ["1000 Main Street", "Clifton, NJ 07011", "Video Surveillance System", "Submittal Number: SE-004", "(Up to Addendum 2)"].every((w) => facts.words.includes(w)) && facts.hints.length === 0, facts);
   await ctx.shot(page, "cover-filled");
 
@@ -80,9 +88,12 @@ async function issue(ctx, page) {
   await page.click("[data-print-confirm]");
   await download;
   await settle(page, 1200);
+  const toast = await page.evaluate(() => document.body.innerText.match(/[^\n·]*Rev 0\.pdf/)?.[0] ?? "");
+  ctx.report("pdf-named-by-revision", /Lincoln Elementary Rev 0\.pdf/.test(toast), { toast });
   await openTab(page, "A3");
   const facts = await frontFacts(page);
-  ctx.report("list-has-issue-column", facts.words.includes("Revision") && facts.words.filter((w) => w === "X").length >= 4 && facts.words.includes("Submittal"), { xs: facts.words.filter((w) => w === "X").length });
+  const ring = await page.evaluate(() => document.querySelectorAll(".front-sheet .fs-ring").length);
+  ctx.report("list-has-issue-column", ring >= 2 && facts.words.includes("Revision Number") && facts.words.filter((w) => w === "X").length >= 4 && facts.words.includes("Submittal"), { xs: facts.words.filter((w) => w === "X").length });
   await ctx.shot(page, "drawing-list-issued");
   // Refresh: the record is saved in the PLT.
   await page.reload({ waitUntil: "networkidle" });
@@ -90,9 +101,19 @@ async function issue(ctx, page) {
   await openTab(page, "A3").catch(() => {});
   const after = await frontFacts(page);
   ctx.report("refresh-keeps-issue", after.words.filter((w) => w === "X").length === facts.words.filter((w) => w === "X").length, { open: after.kind, before: facts.words.filter((w) => w === "X").length, after: after.words.filter((w) => w === "X").length });
+  // A second issue keeps the first PDF beside it in the job folder.
+  await page.click("#print-set");
+  await page.waitForSelector("[data-print-dialog]");
+  const again = page.waitForEvent("download", { timeout: 60000 }).catch(() => null);
+  await page.click("[data-print-confirm]");
+  await again;
+  await settle(page, 1500);
+  const root = process.env.PLOT_JOBS_ROOT;
+  const pdfs = root ? (await import("node:fs")).readdirSync(`${root}/Lincoln Elementary`).filter((name) => name.endsWith(".pdf")).sort() : [];
+  ctx.report("older-pdf-kept", pdfs.includes("Lincoln Elementary Rev 0.pdf") && pdfs.includes("Lincoln Elementary Rev 1.pdf"), { pdfs });
   await openTab(page, "A1");
   const cover = await frontFacts(page);
-  ctx.report("cover-shows-revision", cover.words.includes("Revision 0"), {});
+  ctx.report("cover-shows-revision", cover.words.includes("Revision 1"), {});
   await ctx.shot(page, "cover-issued");
 }
 

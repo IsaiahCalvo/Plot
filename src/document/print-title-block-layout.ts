@@ -42,6 +42,7 @@ export type TitleBlockPrintValues = {
   readonly address: string;
   readonly drawingTitle: string;
   readonly forRecord: boolean;
+  readonly stamp?: string;
   readonly revisions: readonly { readonly number: string; readonly date: string; readonly description: string; readonly by: string }[];
   readonly companyAddress: string;
   readonly companyPhone: string;
