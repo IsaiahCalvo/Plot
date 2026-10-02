@@ -27,7 +27,9 @@ export type RiserPage =
 
 /** The u under the last floor line, as C01 leaves under its Sub Cellar. */
 export const FOOT_U = 11;
-export const BELOW_NOTE_U = 22;
+export const BELOW_NOTE_U = 28;
+/** No band runs taller than 550 Madison's tallest (252 u); a Sheet of few floors keeps the rest blank above. */
+export const BAND_MAX_U = 252;
 
 export function buildingName(name: string): string {
   return name || "Main Building";
@@ -68,7 +70,7 @@ export function shareHeight(bands: readonly Band[], budget: number): Band[] {
     free = free.filter((band) => band.h <= share);
   }
   const share = left / Math.max(free.length, 1);
-  return bands.map((band) => (free.includes(band) ? { ...band, h: Math.max(band.h, share) } : band));
+  return bands.map((band) => (free.includes(band) ? { ...band, h: Math.max(band.h, Math.min(share, BAND_MAX_U)) } : band));
 }
 
 export function riserPages(model: RiserModel, units: Units): RiserPage[] {

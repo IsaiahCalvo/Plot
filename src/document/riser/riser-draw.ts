@@ -5,7 +5,7 @@ import { drawLinks } from "./riser-draw-links.ts";
 import { U, type Units } from "./riser-geom.ts";
 import { line, text, type RiserItem } from "./riser-items.ts";
 import type { RiserClosetInfo, RiserGroup, RiserModel } from "./riser-model.ts";
-import type { RiserPage } from "./riser-pages.ts";
+import { BELOW_NOTE_U, FOOT_U, type RiserPage } from "./riser-pages.ts";
 import { floorName } from "./riser-words.ts";
 
 /** One building riser Sheet as items: floor bands, closet boxes, group labels, then the cables that tie them. */
@@ -95,7 +95,7 @@ function feedYs(rows: readonly GroupRow[], feed: number, top: number, bottom: nu
   let y = feed;
   for (const row of rows) {
     ys.push(y);
-    y += row.h + 4;
+    y += row.h + 6;
   }
   const over = ys[ys.length - 1]! - (bottom - U.rowFoot);
   if (over <= 0) return ys;
@@ -106,17 +106,21 @@ function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, inde
   const out: RiserItem[] = [];
   const geom = page.columns[index]!;
   let feed: number | null = null;
+  let rightFeed: number | null = null;
   if (col.box) {
     const y = tall ? bottom - U.closetFoot - col.box.h : top + U.closetTop;
     const drawn = drawClosetBox(input.u, col.box, geom.boxX, y, geom.f, patchCode(input, col.box.info));
     out.push(...drawn.items);
     placed.boxes.set(col.box.info.closet.id, { col: index, x: geom.boxX, y, w: col.box.w, h: col.box.h, anchors: drawn.anchors });
     feed = drawn.anchors.left.y;
+    rightFeed = col.box.info.headEnd.length > 0 ? drawn.anchors.right.y : null;
   }
   for (const side of ["left", "right"] as const) {
     const rows = col[side];
-    const own = side === "left" && feed !== null && rows.every((row) => row.group.closetId === col.box?.info.closet.id);
-    const ys = (own ? feedYs(rows, feed!, top, bottom) : null) ?? rowYs(rows, top, bottom);
+    // A closet's own rows start level with its feed on that side: cameras with the patch panel, doors with the ACP.
+    const start = side === "left" ? feed : rightFeed;
+    const own = start !== null && rows.every((row) => row.group.closetId === col.box?.info.closet.id);
+    const ys = (own ? feedYs(rows, start!, top, bottom) : null) ?? rowYs(rows, top, bottom);
     rows.forEach((row, at) => {
       const y = ys[at]!;
       out.push(...labelItems(input, row, side, side === "left" ? geom.labelRight : geom.labelLeft, y));
@@ -140,7 +144,9 @@ export function drawBuildingPage(input: DrawInput): RiserItem[] {
   const H = u.h / u.k;
   const out: RiserItem[] = [];
   const placed: Placed = { boxes: new Map(), rows: [], floors: page.bands.map((band) => band.floor), bands: new Map(), W, H };
-  let top = 0;
+  // Bands that do not fill the Sheet sit at its foot, the room above left blank (550 Madison's way).
+  const used = page.bands.reduce((sum, band) => sum + band.h, 0);
+  let top = Math.max(0, H - FOOT_U - (page.index > 0 ? BELOW_NOTE_U : 0) - used);
   for (const band of page.bands) {
     const bottom = top + band.h;
     placed.bands.set(band.floor, { top, bottom });

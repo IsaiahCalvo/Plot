@@ -85,14 +85,15 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     const alone = stub.backbones.every((backbone) => across.has(backbone.id));
     if (!alone) lane.ys.push(y);
     const trace: RiserTrace = { kind: "backbone", id: stub.backbones[0]!.id };
-    out.push(line(u.x(box.x + box.w), u.x(y), u.x(lane.x), u.x(y), u.pt(U.lineW), trace));
+    // A run only to another column draws no stub into blank space: the words under the box say where it goes.
+    if (!alone) out.push(line(u.x(box.x + box.w), u.x(y), u.x(lane.x), u.x(y), u.pt(U.lineW), trace));
     const cables = stub.backbones.reduce((sum, backbone) => addCables(sum, backbone.cables), [] as Backbone["cables"][number][]);
     const to = far.get(closetId);
     const words = `${cables.length > 0 ? cableCountText(cables, input.cableTypes) : "Cable not set"}${to && alone ? ` to ${[...new Set(to)].join(", ")}` : ""}`;
     const tx = box.x + box.w + LANE_GAP / 2;
-    out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
-    // The words sit under the box at its right, level with the closet's name, clear of every trunk and lane.
-    out.push(text(u.x(box.x + box.w - 2), u.x(box.y + box.h + U.closetLabel), words, { size: u.pt(U.textPt), anchor: "end", trace, bold: cables.length === 0 }));
+    if (!alone) out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
+    // The words take a second line under the closet's name, so the two never meet.
+    out.push(text(u.x(box.x + 6), u.x(box.y + box.h + U.closetLabel + U.linePitch), `Backbone: ${words}`, { size: u.pt(U.textPt), trace, bold: cables.length === 0 }));
   }
   const notes: EdgeNote[] = [];
   const edgeBottom = bottomEdgeU(placed);

@@ -23,7 +23,7 @@ export function pageOfFloor(pages: readonly RiserPage[], building: string, floor
   return pages.findIndex((page) => page.kind === "building" && sameBuilding(page.building, building) && page.bands.some((band) => band.floor === floor));
 }
 
-export const bottomEdgeU = (placed: Pick<Placed, "bands" | "floors">): number => placed.bands.get(placed.floors[placed.floors.length - 1]!)!.bottom + 3;
+export const bottomEdgeU = (placed: Pick<Placed, "bands" | "floors">): number => placed.bands.get(placed.floors[placed.floors.length - 1]!)!.bottom + 5;
 
 type Trunk = { col: number; side: "left" | "right"; closetId: string; rows: PlacedRow[]; feed: number | null; ends: number[]; x: number; lo: number; hi: number };
 
@@ -33,7 +33,8 @@ function slash(u: Units, x: number, y: number, trace?: RiserTrace): RiserItem {
 
 /** A continuation note over (or under) a trunk's end: three lines, centered on it. */
 export function continuation(u: Units, x: number, top: boolean, y: number, lines: readonly string[]): RiserItem[] {
-  const first = top ? Math.max(U.noteTop + 1.5, TOP_EDGE_U - 3.7 - (lines.length - 1) * U.linePitch) : y + 6;
+  // Under the last floor line the words start clear of the slash: 8.5 u down, as Columbia's C02 sets its note.
+  const first = top ? Math.max(U.noteTop + 1.5, TOP_EDGE_U - 3.7 - (lines.length - 1) * U.linePitch) : y + 8.5;
   const out: RiserItem[] = lines.map((value, index) => {
     const sup = index === 0 ? /^To (\d+)(st|nd|rd|th) Floor/.exec(value) : null;
     return text(u.x(x), u.x(first + index * U.linePitch), value, { size: u.pt(U.textPt), anchor: "middle", ...(sup ? { sup: [3 + sup[1]!.length, 5 + sup[1]!.length] as const } : {}) });
@@ -130,7 +131,7 @@ function feedItems(input: DrawInput, page: BuildingPage, trunk: Trunk, where: Pl
   const out: RiserItem[] = [roundedPath(points, u.x(U.bend), u.pt(U.lineW), trace)];
   const count = cableCountText(info.bundles[trunk.side], input.cableTypes);
   // Room for "(15) A1" between the box's edge and the tick, as C01 leaves room for "(8) A1".
-  const tx = trunk.side === "left" ? Math.min(box.x + Math.max(U.feedTick * page.columns[trunk.col]!.f, widthU(count) + U.codeGap + 4), anchor.x - 5) : box.x + box.w + 20;
+  const tx = trunk.side === "left" ? Math.min(box.x + Math.max(U.feedTick * page.columns[trunk.col]!.f, widthU(count) + U.codeGap + 4), anchor.x - 5) : page.columns[trunk.col]!.trunkRight - 12;
   if (count) {
     out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
     out.push(...codeLabel(u, tx, y, count, trunk.side === "left" ? "left" : "right", trace));

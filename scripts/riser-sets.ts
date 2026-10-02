@@ -71,8 +71,8 @@ function rch(): PlotDocument {
     if (floor === 2 && block === "block-c") fb.push(...made.ids.slice(6));
   }
   doc = closet(doc, "mdf", "MDF", "4-03", 4);
-  doc = closet(doc, "oo", "Tele. Room", "O&O 2-11", 2);
-  doc = closet(doc, "fb", "Tele. Room F&B", "F&B 2-11", 2);
+  doc = closet(doc, "oo", "Tele. Room O&O", "2-11", 2);
+  doc = closet(doc, "fb", "Tele. Room F&B", "2-12", 2);
   doc = closet(doc, "it", "IT Room", "1-10", 1);
   doc = act(doc, { type: "setMainCloset", closetId: "mdf" });
   return act(doc, { type: "setHomeCloset", deviceIds: fb, closetId: "fb" });
