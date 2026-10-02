@@ -43,7 +43,7 @@ Then `node $S/check_bundle.ts $PLOT_VENDOR_ART/<maker>.json` and `plot stencil l
 ## 3. Define the parts
 
 1. Start from `$S/part-template.json` or a close library part (`plot library list`, `plot part show <id> --out p.json`).
-2. One terminal per printed terminal, `name` as printed (`text` when the printed words repeat), and a `role` from the manual: `source+`/`source-` a supply's outputs, `power+`/`power-`/`power~` a device's inputs, `mains`, `signal`, `data`, `relayC`/`relayNO`/`relayNC` with `contact` naming the set, `ground`. Give `drawMa` for anything powered.
+2. One terminal per printed terminal, `name` as printed (`text` when the printed words repeat), and a `role` from the manual: `source+`/`source-` a supply's outputs, `power+`/`power-`/`power~` a device's inputs, `mains`, `signal`, `data`, `relayC`/`relayNO`/`relayNC` with `contact` naming the set, `ground`, `battery+`/`battery-` a supply's BAT terminals and the battery's own, `audioOut`/`audioIn` which way audio flows (line out and 70 V output drive; line in, TEL BAL and a speaker tap listen; a mute input stays `signal`). Wiring the maker does inside the box goes in `factoryWiring` (`[{ "from": "<terminal>", "to": "<terminal>" }]`), never in spec `jumpers`. Give `drawMa` for anything powered.
 3. `plot part check p.json` until it passes, then `plot part save p.json --name "<Maker> <Model>"`.
 
 ## 4. Generate the typical

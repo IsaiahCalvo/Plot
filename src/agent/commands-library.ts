@@ -106,7 +106,7 @@ export const LIBRARY_COMMANDS: Command[] = [
   {
     name: "part show",
     usage: "plot part show <library part id or name> [--out file.json]",
-    summary: "A library part's full definition (terminals with roles), to copy into a wiring.",
+    summary: "A library part's full definition (terminals with roles, factoryWiring inside the box), to copy into a wiring.",
     run: (ctx, args) => {
       const want = arg(args, 0, "the part id or name").toLowerCase();
       const hit = (shownLibrary(ctx.root).parts ?? []).find((p) => p.id === want || p.name.toLowerCase() === want);
@@ -119,8 +119,11 @@ export const LIBRARY_COMMANDS: Command[] = [
     usage: "plot part check <part.json>",
     summary: "Check one part against the fidelity rules: real size, terminals with roles, contact sets, current draw.",
     run: (_ctx, args) => {
-      const lint = lintPart(partFile(args));
-      return { pass: lint.errors.length === 0, problems: lint.errors, advice: lint.advice };
+      const part = partFile(args);
+      const lint = lintPart(part);
+      // The links the maker wires inside the part, as the checker will trace them.
+      const factory = (part.factoryWiring ?? []).map((f) => `${f.from} to ${f.to}${f.note ? ` (${f.note})` : ""}`);
+      return { pass: lint.errors.length === 0, problems: lint.errors, advice: lint.advice, ...(factory.length ? { factoryWiring: factory } : {}) };
     },
   },
   {

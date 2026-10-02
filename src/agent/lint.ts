@@ -41,8 +41,23 @@ export function lintPart(part: PartSpec, where = part.id): Lint {
   const contacts = new Map<string, Set<string>>();
   for (const t of part.terminals ?? []) if (t.contact && t.role) contacts.set(t.contact, (contacts.get(t.contact) ?? new Set()).add(t.role));
   for (const [set, roles] of contacts) if (!roles.has("relayC")) at(`contact set ${set} has no common (relayC) terminal`);
+  out.push(...factoryWiringErrors(part, where));
+  const bat = (role: string) => (part.terminals ?? []).filter((t) => t.role === role).length;
+  if (bat("battery+") !== bat("battery-")) at("battery terminals come in pairs: give each battery+ terminal a battery- terminal");
   if (powered && part.drawMa === undefined && part.role !== "remote") advice.push(`${where}: it takes power; give drawMa, its most current in mA from the datasheet, so Plot can add up the supply`);
   return { errors: out, advice };
+}
+
+/** Each factory link joins two different terminals the part has. */
+export function factoryWiringErrors(part: PartSpec, where = part.id): string[] {
+  const out: string[] = [];
+  const has = (name: unknown) => typeof name === "string" && (part.terminals ?? []).some((t) => t.name === name);
+  for (const link of part.factoryWiring ?? []) {
+    const what = `factory wiring from ${link?.from ?? "?"} to ${link?.to ?? "?"}`;
+    for (const end of [link?.from, link?.to]) if (!has(end)) out.push(`${where}: ${what} ends at ${end ?? "nothing"}, which the part does not have; name a terminal the part has`);
+    if (link?.from === link?.to && has(link?.from)) out.push(`${where}: ${what} joins a terminal to itself; name two terminals`);
+  }
+  return out;
 }
 
 export function lintSpec(spec: TypicalSpec): Lint {
@@ -55,7 +70,10 @@ export function lintSpec(spec: TypicalSpec): Lint {
   for (const part of spec.parts ?? []) {
     if (ids.has(part.id)) out.push(`two parts have the id ${part.id}`);
     ids.add(part.id);
-    if (part.role && part.role !== "device") continue;
+    if (part.role && part.role !== "device") {
+      out.push(...factoryWiringErrors(part));
+      continue;
+    }
     const one = lintPart(part);
     out.push(...one.errors);
     advice.push(...one.advice);

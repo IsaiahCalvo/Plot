@@ -55,6 +55,24 @@ part definition. It never guesses from the terminal's words.
 | `data` | a jack a cord plugs into | RJ45, camera PoE port, BNC |
 | `relayC` / `relayNO` / `relayNC` | a dry contact | door contacts, REX switches, DS160 relays, push buttons |
 | `ground` | earth | surge protector GND, TPU60B GND, siren EG |
+| `audioOut` / `audioIn` | which way audio flows: an output drives, an input listens | Algo 8301 line out (out), amplifier TEL BAL (in), amplifier 70 V output (out), speaker tap (in) |
+| `battery+` / `battery-` | a standby battery's terminals: the supply charges it and runs the load from it on mains loss | Altronix BAT + and −, the battery's own + and − |
+
+Battery terminals pair only with each other. Left spare they pass; landed,
+both must reach the battery the right way round. The checker reports a short
+across BAT, a battery landed backwards, one side left off, and a device or
+supply output wired to BAT (check-battery.ts).
+
+Audio roles are read at rest. The checker reports an output into another
+output, an output landed on a terminal that is not an audio input (a MUSIC
+MUTE input stays `signal`, so audio landed there is caught), and inputs on two
+parts tied together with no output or home run feeding them (check-audio.ts).
+
+**Factory wiring.** A part's `factoryWiring` lists links the maker wires
+inside the box (`{ from, to, note? }`, terminal names on that part). Each is a
+`factory` edge with no resistance, so the Altronix ACM8's Power and Control
+inputs reach the supply board's output. The wiring diagram draws it dashed
+inside the box with "Factory wired", never as a jumper.
 
 A pass-through part such as a hinge needs no roles. Its pins are the hinge's
 pass-through nodes.

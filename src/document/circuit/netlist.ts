@@ -28,12 +28,13 @@ export interface NetNode {
 }
 
 /**
- * conductor, splice, via, jumper, clip, plug and a closed contact join two
+ * conductor, splice, via, jumper, clip, factory, plug and a closed contact join two
  * points with no resistance between them. resistor: an end-of-line resistor
  * in series. load: a coil or a resistor across two terminals; it carries
- * current but never shorts a supply.
+ * current but never shorts a supply. factory: wiring the maker puts inside
+ * a part (PartSpec.factoryWiring).
  */
-export type EdgeKind = "conductor" | "splice" | "via" | "contact" | "jumper" | "clip" | "resistor" | "load" | "plug";
+export type EdgeKind = "conductor" | "splice" | "via" | "contact" | "jumper" | "clip" | "factory" | "resistor" | "load" | "plug";
 
 export interface NetEdge {
   readonly id: number;
@@ -185,6 +186,7 @@ export function buildNetlist(spec: TypicalSpec): Netlist {
   });
   for (const p of spec.parts) {
     if (p.clip) b.edge({ a: b.terminal(p.id, p.clip[0]), b: b.terminal(p.id, p.clip[1]), kind: "clip", words: "shorting clip" });
+    for (const f of p.factoryWiring ?? []) b.edge({ a: b.terminal(p.id, f.from), b: b.terminal(p.id, f.to), kind: "factory", words: f.note ?? "factory wiring" });
     addContacts(b, p);
   }
   const adjacent = new Map<string, NetEdge[]>();
