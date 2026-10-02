@@ -90,16 +90,16 @@ describe("snag 11: the render follows the Typical's heading", () => {
     const spec = path.join(root, "v10.json");
     await ok("spec", "preset", "AV V10", "--out", spec);
     await ok("typical", "new", JOB, "--kind", "av", "--wiring", spec, "--subtitle", "IP Paging Adapter to Paging Amplifier");
-    const out = await ok("typical", "render", JOB, "V1", "--out", path.join(root, "v1.svg"));
-    expect(readFileSync(out.svg, "utf8")).toContain("Paging Type V1 Detail: IP Paging Adapter to Paging Amplifier");
+    const out = await ok("typical", "render", JOB, "V10", "--out", path.join(root, "v1.svg"));
+    expect(readFileSync(out.svg, "utf8")).toContain("Paging Type V10 Detail: IP Paging Adapter to Paging Amplifier");
   });
 
   it("numbers AV notes typed without numbers", async () => {
     const spec = path.join(root, "v10.json");
     await ok("spec", "preset", "AV V10", "--out", spec);
     await ok("typical", "new", JOB, "--kind", "av", "--wiring", spec);
-    await ok("typical", "edit", JOB, "V1", "--note", "Plug the amplifier into the rack power strip.", "--note", "Keep the shorting clip in place.");
-    const out = await ok("typical", "render", JOB, "V1", "--out", path.join(root, "v1.svg"));
+    await ok("typical", "edit", JOB, "V10", "--note", "Plug the amplifier into the rack power strip.", "--note", "Keep the shorting clip in place.");
+    const out = await ok("typical", "render", JOB, "V10", "--out", path.join(root, "v1.svg"));
     const svg = readFileSync(out.svg, "utf8");
     expect(svg).toContain("1. Plug the amplifier");
     expect(svg).toContain("2. Keep the shorting clip");

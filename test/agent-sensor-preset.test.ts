@@ -37,7 +37,7 @@ describe("plot command layer: ceiling sensors", () => {
     const raw = JSON.parse(readFileSync(spec, "utf8"));
     writeFileSync(spec, JSON.stringify(raw));
     await ok("typical", "new", JOB, "--kind", "misc", "--wiring", spec);
-    const shown = await ok("typical", "show", JOB, "M1");
+    const shown = await ok("typical", "show", JOB, "M5");
     expect(shown.notes).toEqual(raw.notes.paragraphs);
     expect(shown.notes[0]).toMatch(/^1\. /);
     expect(shown.defaultCable).toBe("A1");
@@ -48,6 +48,6 @@ describe("plot command layer: ceiling sensors", () => {
     const spec = path.join(root, "m5.json");
     await ok("spec", "preset", "Sensor M5", "--out", spec);
     await ok("typical", "new", JOB, "--kind", "misc", "--wiring", spec, "--note", "Only this.");
-    expect((await ok("typical", "show", JOB, "M1")).notes).toEqual(["Only this."]);
+    expect((await ok("typical", "show", JOB, "M5")).notes).toEqual(["Only this."]);
   });
 });
