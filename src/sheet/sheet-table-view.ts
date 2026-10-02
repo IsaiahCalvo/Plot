@@ -1,4 +1,4 @@
-import { PATCHING_HEADERS, patchingRowsOf, type PatchingRowView } from "../document/patching.ts";
+import { PATCHING_HEADERS, patchingLinesOf, type PatchingRowView } from "../document/patching.ts";
 import { isReadOnlyScheduleKind, scheduleRowsOf, scheduleTitle, type OpenScheduleKind, type ScheduleRowView } from "../document/schedule.ts";
 import { SET_SCHEDULE_INFO, setScheduleOf, tableRows } from "../document/set-schedules/index.ts";
 import type { PlotDocument, Sheet } from "../document/model.ts";
@@ -13,10 +13,11 @@ function escapeAttr(value: string): string {
 
 function cellsOf(kind: OpenScheduleKind, document: PlotDocument): { headers: readonly string[]; rows: readonly (readonly string[])[] } {
   if (kind === "patching") {
-    const rows = patchingRowsOf(document);
+    // A closet heading is a row of its own, as the set schedules print a group.
+    const blank = PATCHING_HEADERS.slice(1).map(() => "");
     return {
       headers: PATCHING_HEADERS,
-      rows: rows.map((row) => patchingCells(row)),
+      rows: patchingLinesOf(document).map((line) => (line.kind === "band" ? [line.heading, ...blank] : patchingCells(line.row))),
     };
   }
   if (isReadOnlyScheduleKind(kind)) {
