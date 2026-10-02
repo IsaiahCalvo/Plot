@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, type PlotAction, type PlotDocument } from "../src/document/model.ts";
+import { applyAction, createProject, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { wallFieldPlan } from "../src/document/wall-fields/columns.ts";
+import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
+import { specGaps } from "../src/document/spec-facts.ts";
+import { panelJob } from "../src/document/panel-layout/index.ts";
+import { modelProblems } from "../src/document/links/document.ts";
+import { cableTag } from "../src/document/links/resolve.ts";
 import { withClosets } from "./riser-helpers.ts";
 
 /** Bughunt 2 (docs/ui/build-v4/BUGHUNT-2.md): one test per fix. */
@@ -26,5 +31,56 @@ describe("wall layout Incoming Cables and the LENS cabinet", () => {
   it("counts every strobe run at the LENS cabinet's closet and none at the IDF it passes", () => {
     const runs = Object.fromEntries(wallFieldPlan(lensSchool(3, 2)).gear.map((g) => [g.closet.name, g.runs.filter((r) => /^S/.test(r.code)).map((r) => `(${r.count}) ${r.code}`)]));
     expect(runs).toEqual({ MDF: ["(5) S1"], "IDF 2": [] });
+  });
+});
+
+/** One Mercury A1 door (reader + contact), an ACP, a switch, an access point, and an A9 intercom door. */
+function mixedJob(): PlotDocument {
+  const library = builtinTypicalsLibrary();
+  const copy = (doc: PlotDocument, libId: string, id: string, blockId: string) => {
+    const typical = library.typicals.find((t) => t.id === libId)!;
+    const next = act(doc, { type: "copyLibraryTypical", typical, cableTypes: library.cableTypes, id } as PlotAction);
+    return act(next, { type: "setBlockDefaultTypical", blockId, typicalId: id } as PlotAction);
+  };
+  let doc = act(createProject({ name: "Mixed" }), { type: "createSheet", section: "B", buildingFloor: 1 });
+  doc = copy(doc, "lib-door-a1", "t-a1", "block-cr");
+  doc = copy(doc, "lib-door-a9", "t-a9", "block-ic");
+  doc = copy(doc, "lib-net-w1", "t-w1", "block-wap");
+  const drop = (blockId: string, xIn: number, yIn: number) => (doc = act(doc, { type: "dropDevice", sheetId: "B1", blockId, xIn, yIn }));
+  drop("block-cr", 4, 4);
+  drop("block-dc", 4.1, 4.1);
+  drop("block-acp", 8, 4);
+  drop("block-sw", 8.5, 4);
+  drop("block-wap", 6, 8);
+  drop("block-ic", 12, 4);
+  return doc;
+}
+
+describe("spec facts read where the facts are", () => {
+  const doc = mixedJob();
+  it("skips the ACP and switch, the contact A1 draws, and reads PoE and 24 VDC from the parts", () => {
+    expect(specGaps(doc)).toEqual([]);
+  });
+  it("still lists a contact whose door's Typical draws none", () => {
+    const bare = act(doc, { type: "dropDevice", sheetId: "B1", blockId: "block-dc", xIn: 20, yIn: 20 });
+    const lone = bare.devices.at(-1)!;
+    expect(specGaps(bare).find((gap) => gap.fact === "cable")?.tags).toEqual([lone.name]);
+  });
+});
+
+describe("a Verkada intercom door beside a Mercury panel", () => {
+  const doc = mixedJob();
+  it("is its own controller and leaves the panel Mercury", () => {
+    const build = panelJob(doc).builds[0]!;
+    expect(build.family).toBe("mercury");
+    expect(build.ownController.map((door) => door.lead.name)).toEqual(["IC-1-01"]);
+    expect(modelProblems(doc).filter((f) => /IC-1-01/.test(f.text)).map((f) => f.text)).toEqual([]);
+  });
+  it("tags each intercom cable by its own label, so data and lock power differ", () => {
+    const ic = doc.devices.find((d) => d.name === "IC-1-01")!;
+    const tags = (doc.cableRuns ?? []).filter((run) => run.a.kind === "device" && run.a.deviceId === ic.id).map((run) => cableTag(doc, run));
+    expect(tags).toContain("IC-01-01");
+    expect(tags).toContain("IC-D-01-01");
+    expect(new Set(tags).size).toBe(tags.length);
   });
 });

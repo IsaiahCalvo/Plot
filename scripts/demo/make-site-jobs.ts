@@ -16,12 +16,15 @@ import { act, dropAll, planToSheet, placeSchoolPlan, type Drop } from "./site-jo
 import { addSitePlan } from "./site-plan-sheet.ts";
 import { homeClosetOf } from "../../src/document/links/closets.ts";
 import { panelLanded } from "../../src/document/links/document.ts";
+import { findCableType } from "../../src/document/cable-types.ts";
 
 
 const library = builtinTypicalsLibrary();
-const TYPICALS = [["lib-door-a1", "block-cr"], ["lib-camera-n1", "block-c"], ["lib-net-w1", "block-wap"]] as const;
+const TYPICALS = [["lib-door-a1", "block-cr"], ["lib-camera-n1", "block-c"], ["lib-net-w1", "block-wap"], ["lib-door-a9", "block-ic"], ["lib-door-a5", null]] as const;
+/** The main entry's Typical: a strike and a REX motion sensor, so its motion Device is drawn on a detail. */
+const MAIN_ENTRY = "sample-door-a5";
 
-/** A1 doors, N1 cameras, W1 access points: each new Device of that Block takes its Typical. */
+/** A1 doors, N1 cameras, W1 access points, A9 intercoms: each new Device of that Block takes its Typical. A5 is the main entry's. */
 function withTypicals(document: PlotDocument): PlotDocument {
   let doc = document;
   for (const [libId, blockId] of TYPICALS) {
@@ -29,7 +32,7 @@ function withTypicals(document: PlotDocument): PlotDocument {
     const typical = { ...library.typicals.find((t) => t.id === libId)!, drawing: { kind: "generated", generator: "typical-gen", spec: null } } as const;
     const id = `sample-${libId.replace(/^lib-/, "")}`;
     doc = act(doc, { type: "copyLibraryTypical", typical, cableTypes: library.cableTypes, id });
-    doc = act(doc, { type: "setBlockDefaultTypical", blockId, typicalId: id });
+    if (blockId) doc = act(doc, { type: "setBlockDefaultTypical", blockId, typicalId: id });
   }
   return doc;
 }
@@ -62,7 +65,7 @@ const APS_1: Drop[] = [
   ...[15, 45, 75, 105].map((x): Drop => ["block-wap", x, 50]),
   ["block-wap", 185, 24], ["block-wap", 172, 52], ["block-wap", 217, 92], ["block-wap", 162, 100],
 ];
-const OTHER_1: Drop[] = [["block-acp", 236, 3], ["block-sw", 229, 3], ["block-sw", 126, 52], ["block-md", 212, 28], ["block-pb", 190, 3], ["block-ic", 211, -2.5]];
+const OTHER_1: Drop[] = [["block-acp", 236, 3], ["block-sw", 229, 3], ["block-sw", 126, 52], ["block-md", 199.5, 3.5], ["block-ic", 211, -2.5]];
 
 const DOORS_2: Drop[] = [["block-cr", 2.5, 44], ["block-dc", 1.4, 39], ["block-cr", 120.5, 40.3], ["block-dc", 123.5, 43.6]];
 const CAMERAS_2: Drop[] = [["block-c", 10, 37], ["block-c", 45, 37], ["block-c", 80, 37], ["block-c", 115, 37], ["block-c", 145, 37]];
@@ -104,6 +107,8 @@ function landOnSwitches(document: PlotDocument): PlotDocument {
   let doc = document;
   for (const run of document.cableRuns ?? []) {
     if (run.a.kind !== "device" || run.b.kind !== "open" || doors.has(run.a.deviceId)) continue;
+    // Only data cables (the A family) land on a switch port; lock and REX cables never do.
+    if (!/^A\d/.test(findCableType(doc.cableTypes, run.cableTypeId ?? "")?.code ?? "")) continue;
     const deviceId = run.a.deviceId;
     const device = doc.devices.find((d) => d.id === deviceId)!;
     const closet = homeClosetOf(doc, device)?.closet;
@@ -141,11 +146,12 @@ function groundFloor(doc0: PlotDocument, plan1: Buffer): { doc: PlotDocument; wi
   const dropped = dropAll(doc, "B1", 1, all);
   doc = dropped.doc;
   const wing = dropped.ids.filter((_, i) => all[i]![1] < 150 && all[i]![1] > 0);
-  // The front office's push button releases the main entry: one door with the entry's reader and contact.
-  const button = all.findIndex(([block]) => block === "block-pb");
-  for (const id of [dropped.ids[0]!, dropped.ids[1]!, dropped.ids[button]!]) {
+  // The main entry: reader, contact and the REX motion inside it are one door on A5, which draws all three.
+  const motion = all.findIndex(([block]) => block === "block-md");
+  for (const id of [dropped.ids[0]!, dropped.ids[1]!, dropped.ids[motion]!]) {
     doc = act(doc, { type: "editScheduleField", deviceId: id, field: "door", value: "Main Entry" });
   }
+  doc = act(doc, { type: "setDeviceTypical", deviceIds: [dropped.ids[0]!], value: { kind: "ref", typicalId: MAIN_ENTRY } } as PlotAction);
   return { doc, wing };
 }
 

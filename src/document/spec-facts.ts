@@ -2,10 +2,12 @@ import { findBlock, deviceField, type Device, type Stencil } from "./device.ts";
 import type { CableSpec as DeviceCableSpec } from "./device-links.ts";
 import { deviceTypical } from "./view-cone-resolve.ts";
 import type { Typical } from "./typicals.ts";
-import { authoredSheets, type PlotLike } from "./sheet.ts";
+import { authoredSheets, type PlotLike, type Sheet } from "./sheet.ts";
 import { resolveHeights } from "./typical-gen/heights.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
 import { CAMERAS } from "./typical-gen/camera-catalog.ts";
+import { doorOfHardware } from "./door-schedule.ts";
+import { isHeadEnd } from "./wall-fields/closets.ts";
 
 /** A camera's power from the catalog ("802.3at"): PoE is its voltage. */
 const POWERED = new Set(Object.values(CAMERAS).filter((item) => item.power).map((item) => `${item.maker} ${item.model}`));
@@ -39,7 +41,8 @@ type Host = PlotLike & { readonly devices: readonly Device[]; readonly stencil?:
 function partWords(typical: Typical | null): string {
   if (!typical) return "";
   const keys = typical.parts.map((row) => `${row.description} ${row.partNumber}`);
-  const wired = (typical.wiring?.parts ?? []).map((part) => `${part.label} ${part.keyText ?? ""}`);
+  // The product name and terminal words often carry the voltage: "OSDP, +24 VDC", "E0 (PoE)".
+  const wired = (typical.wiring?.parts ?? []).map((part) => [part.label, part.keyText ?? "", part.productId, ...part.terminals.map((t) => t.text ?? "")].join(" "));
   return [...keys, ...wired].join(" | ");
 }
 
@@ -76,16 +79,50 @@ export function missingFacts(host: Host & { readonly stencil: Stencil }, device:
   return SPEC_FACTS.filter((fact) => !has[fact]);
 }
 
+/** The wiring part kinds that stand for a piece of door hardware on its door's Typical. */
+const DOOR_PART: Readonly<Record<string, readonly string[]>> = {
+  cardReader: ["cardReader", "intercom"],
+  contact: ["doorContact"],
+  motion: ["rex"],
+  button: ["pushButton"],
+};
+
+/**
+ * Door hardware with no Typical of its own whose door's Typical draws it: a
+ * door contact beside a reader on A1 is A1's door contact, and its facts are
+ * on that door's row and detail (door-schedule.ts groups the door).
+ */
+function coveredByDoor(host: Host & { readonly stencil: Stencil }, sheets: readonly Sheet[]): Set<string> {
+  const byId = new Map(host.devices.map((d) => [d.id, d]));
+  const groups = new Map<string, Device[]>();
+  for (const [id, door] of doorOfHardware(host.stencil, host.devices, sheets)) groups.set(door.id, [...(groups.get(door.id) ?? [door]), byId.get(id)!]);
+  const typicals = { stencil: host.stencil, typicals: host.typicals ?? [] };
+  const out = new Set<string>();
+  for (const group of groups.values()) {
+    const kinds = new Set<string>(group.flatMap((d) => deviceTypical(typicals, d)?.wiring?.parts.map((part) => part.kind) ?? []));
+    for (const device of group) {
+      if (deviceTypical(typicals, device)) continue;
+      const wants = DOOR_PART[findBlock(host.stencil, device.blockId)?.figure ?? ""] ?? [];
+      if (wants.some((kind) => kinds.has(kind))) out.add(device.id);
+    }
+  }
+  return out;
+}
+
 /** Per fact, the tags of the placed Devices missing it, in tag order. */
 export function specGaps(host: Host): { fact: SpecFact; tags: string[] }[] {
   const stencil = host.stencil;
   if (!stencil) return [];
-  const sheets = new Set(authoredSheets(host).map((sheet) => sheet.id));
+  const authored = authoredSheets(host);
+  const sheets = new Set(authored.map((sheet) => sheet.id));
+  const covered = coveredByDoor({ ...host, stencil }, authored);
   const gaps = new Map<SpecFact, string[]>();
   for (const device of host.devices) {
     if (device.placement.kind !== "placed" || !sheets.has(device.placement.sheetId)) continue;
     const figure = findBlock(stencil, device.blockId)?.figure;
     if (!figure || NOT_DEVICES.has(figure)) continue;
+    // An ACP or a switch prints on its panel layout or rack elevation (Sections H and G), not on a device row.
+    if (isHeadEnd(stencil, device) || covered.has(device.id)) continue;
     for (const fact of missingFacts({ ...host, stencil }, device)) gaps.set(fact, [...(gaps.get(fact) ?? []), device.name]);
   }
   return SPEC_FACTS.filter((fact) => gaps.has(fact)).map((fact) => ({ fact, tags: gaps.get(fact)!.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) }));

@@ -108,7 +108,13 @@ export function jobDoors(host: PanelHost): JobDoor[] {
     const typical = link?.kind === "ref" ? findTypical(host.typicals, link.typicalId) : undefined;
     return typical !== undefined && typical.kind !== "door";
   };
-  const leads = host.devices.filter((device) => doorRoleOf(host.stencil, device) !== null && !notDoor(device) && isDoorScheduleRow(host.stencil, device, attached));
+  // An intercom on a door Typical (A9: the TD53 is the door's reader and controller) is a door too.
+  const onDoorTypical = (device: Device) => {
+    const link = device.typical;
+    return link?.kind === "ref" && findTypical(host.typicals, link.typicalId)?.kind === "door";
+  };
+  const isLead = (device: Device) => (doorRoleOf(host.stencil, device) !== null ? isDoorScheduleRow(host.stencil, device, attached) : onDoorTypical(device) && !attached.has(device.id));
+  const leads = host.devices.filter((device) => !notDoor(device) && isLead(device));
   return leads
     .map((lead) => {
       const members = [lead, ...host.devices.filter((device) => attached.get(device.id)?.id === lead.id && device.id !== lead.id)];

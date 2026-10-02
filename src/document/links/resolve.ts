@@ -115,9 +115,12 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
   const device = host.devices.find((item) => item.id === deviceId);
   if (!device) return code;
   const typical = deviceTypical(host, device);
-  const rule = typical?.cableLabelRule.trim() ?? "";
+  const own = wiringCablesOf(host, run, typical)?.find((cable) => cable.label)?.label?.trim();
+  // A wiring cable's own label with blanks to fill (A9's "IC-xx-yy" beside its "IC-D-xx-yy") is the pattern the detail prints; else the rule's.
+  const whole = own && /-/.test(own) && /\b([a-z])\1\b/i.test(own) ? own : undefined;
+  const rule = whole ?? typical?.cableLabelRule.trim() ?? "";
   const tail = /^[^-]+-(.+)$/.exec(rule)?.[1];
-  const head = wiringCablesOf(host, run, typical)?.find((cable) => cable.label)?.label?.split("-")[0] ?? rule.split("-")[0];
+  const head = whole ? rule.split("-")[0] : own?.split("-")[0] ?? rule.split("-")[0];
   if (tail && head) {
     const meaning = placeholders(typical ? typicalWiring(typical)?.labelLegend : undefined);
     const far = portViewOfEnd(host, run.b);

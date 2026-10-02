@@ -161,9 +161,11 @@ function batteries(family: PanelFamily, boards: readonly PlacedBoard[], power: r
 }
 
 export function buildPanel(panel: JobPanel, given: readonly JobDoor[]): PanelBuild {
-  const family = panel.family ?? familyOfDoors(given);
-  // A Verkada intercom door is its own controller: it takes no port on this panel.
-  const intercoms = family === "verkada" ? given.filter(isIntercomDoor) : [];
+  // A Verkada intercom door is its own controller: it takes no port on this panel, whatever
+  // its boards are, so it never turns a Mercury panel into a Verkada one. Alone, it still says Verkada.
+  const intercoms = given.filter(isIntercomDoor);
+  const rest = given.filter((door) => !intercoms.includes(door));
+  const family = panel.family ?? familyOfDoors(rest.length > 0 ? rest : given);
   const doors = intercoms.length > 0 ? given.filter((door) => !intercoms.includes(door)) : given;
   const amag = family === "amag" ? amagBuild(doors.length) : null;
   const lsp = (family === "mercury" || family === "amag") && lifeSafetyPower(panel.model);
