@@ -3,6 +3,7 @@ import { SE } from "./se011.ts";
 import { coil, contact, jack, openTerminal, TERMINAL_R } from "./symbols.ts";
 import { anchorAt } from "./symbols/index.ts";
 import { terminalLabel, terminalTextDepth, type DeviceSlot } from "./wiring-layout.ts";
+import { drawPortPanel, isPortPanel, portPanelHeight } from "./port-panel.ts";
 
 /**
  * Device boxes along the bottom of a wiring diagram, laid out the way SE-011
@@ -15,6 +16,7 @@ import { terminalLabel, terminalTextDepth, type DeviceSlot } from "./wiring-layo
 const NAME_OVERHANG = pt(1.5);
 
 export function deviceBoxHeight(slot: DeviceSlot): number {
+  if (isPortPanel(slot.part)) return portPanelHeight(slot.part);
   const depth = terminalTextDepth(slot.terminals, !!slot.part.terminalBlocks);
   return depth > SE.deviceH + pt(1) ? depth + pt(1) : SE.deviceH;
 }
@@ -26,7 +28,10 @@ export function drawDevice(slot: DeviceSlot, top: number): Prim[] {
   const { part, box } = slot;
   const h = deviceBoxHeight(slot);
   const out: Prim[] = [{ t: "rect", x: box.x, y: top, w: box.w, h, sw: WEIGHT.box, tag: `device:${part.id}` }];
-  if (isJack(slot)) {
+  const panel = isPortPanel(part);
+  if (panel) {
+    out.push(...drawPortPanel(part, slot.pins, slot.wired, top));
+  } else if (isJack(slot)) {
     out.push(jack(box.x + box.w / 2, top + SE.pitch * 2));
   } else {
     for (const t of slot.terminals) {
@@ -63,7 +68,7 @@ export function drawDevice(slot: DeviceSlot, top: number): Prim[] {
       }
     }
   }
-  if (part.terminalBlocks) out.push(...blockStrips(slot, top));
+  if (part.terminalBlocks && !panel) out.push(...blockStrips(slot, top));
   if (part.pinRow) out.push(...pinRowWords(slot, top, h));
   // Galaxy D2's operator: its words centred in the box, 18.7 pt down, 7.2 pt apart.
   (part.boxCaption ?? []).forEach((s, i) =>

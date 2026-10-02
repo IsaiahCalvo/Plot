@@ -66,7 +66,7 @@ Change a Typical's wiring: `plot spec from <job> A1 --out a1.json`, edit the JSO
 ## Fidelity rules (`docs/spec/v2/typicals-decisions.md`)
 
 - A typical matches Schneider one to one. Allowed differences: the device itself, vector art for raster, and formatting Isaiah approves. Nothing else without his sign-off.
-- Every terminal is named as the product prints it, with its **role** from the maker's sheet (`source+`, `power+`, `relayNO`…). Never guess a role from the words. Give `drawMa` from the datasheet for anything that takes power.
+- Every terminal is named as the product prints it, with its **role** from the maker's sheet (`source+`, `power+`, `relayNO`…). Never guess a role from the words. Give `drawMa` from the datasheet for anything that takes DC power, and `poe { class, watts }` for anything powered over its RJ45; a home run may give `homePoeW`, the switch port's watts.
 - Real sizes and heights from the maker; ADA reach ranges hold. Cite the source page in a comment or note.
 - Every wire runs through the junction box, so each joint can be tested there.
 - A typical is done when `plot check` passes **and** an independent reviewer (a model that did not build it) has looked at the render beside the maker's drawing.

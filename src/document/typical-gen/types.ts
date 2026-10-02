@@ -195,6 +195,13 @@ export interface PartSpec {
    * against the rating of the port that feeds it (CableSpec.homeRatings).
    */
   drawMa?: number;
+  /**
+   * Power over Ethernet the part takes through its data jack, from its
+   * datasheet: the 802.3 class (0-8) and the most watts it draws (HALO 3C:
+   * class 3, 11 W, datasheet p.2). Plot checks the watts fit the class and,
+   * when the home run names one, the switch port (CableSpec.homePoeW).
+   */
+  poe?: { class: number; watts: number };
   /** Real size in inches: width, height, depth (depth is the protrusion). */
   size: { w: number; h: number; d: number };
   mount: Mount;
@@ -426,6 +433,14 @@ export interface CableSpec {
   tickText?: string;
   /** No conductors: the whole cable plugs into `plugTo` (RJ45 and similar). */
   plugTo?: string;
+  /**
+   * The jack on `plugTo` the cord plugs into, by terminal name, when the part
+   * has more than one (HALO 3C: "IN", not "OUT"). A file may also write
+   * `plugTo: "SNS:IN"` or `plugTo: { part: "SNS", terminal: "IN" }`.
+   */
+  plugJack?: string;
+  /** The most PoE watts the home end's switch port gives (802.3af 15.4, at 30, bt 60 or 90). Plot checks the PoE parts behind it. */
+  homePoeW?: number;
   /** Chain wiring: the plug drawn at each end. Default RJ45; BNC for coax; LC (duplex fiber) into a media converter's SFP; none for a wire. */
   connector?: "rj45" | "bnc" | "lc" | "none";
   /** AV wiring: a cord that stays inside its rack (to the rack power strip): its words sit inside the rack, not at the top. */
@@ -792,6 +807,12 @@ export interface SensorContext {
   cableCallout?: string[];
   /** Callout on the finished ceiling, e.g. the maker's highest mounting height. */
   ceilingCallout?: string[];
+  /** Callout on the sensor and its plate, in the maker's words (Verkada: "Mount Plate (with sensor)"). Omitted: none, the key number names it. */
+  sensorCallout?: string[];
+  /** Cable hole through the tile or board under the plate, inches (HALO 3C: 0.75). Default 1. */
+  holeIn?: number;
+  /** Callout on that hole in the grid view, e.g. ["3/4\" Hole in Tile"]. Omitted: none. */
+  holeCallout?: string[];
 }
 
 export interface SensorView {
@@ -799,6 +820,8 @@ export interface SensorView {
   caption: string;
   /** Parts drawn in this view, by id. Omitted: every part. */
   parts?: string[];
+  /** This view's own sensor callout, when it differs from the context's. */
+  sensorCallout?: string[];
 }
 
 /**

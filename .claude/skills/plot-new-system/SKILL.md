@@ -43,19 +43,22 @@ Then `node $S/check_bundle.ts $PLOT_VENDOR_ART/<maker>.json` and `plot stencil l
 ## 3. Define the parts
 
 1. Start from `$S/part-template.json` or a close library part (`plot library list`, `plot part show <id> --out p.json`).
-2. One terminal per printed terminal, `name` as printed (`text` when the printed words repeat), and a `role` from the manual: `source+`/`source-` a supply's outputs, `power+`/`power-`/`power~` a device's inputs, `mains`, `signal`, `data`, `relayC`/`relayNO`/`relayNC` with `contact` naming the set, `ground`. Give `drawMa` for anything powered.
+2. One terminal per printed terminal, `name` as printed (`text` when the printed words repeat), and a `role` from the manual: `source+`/`source-` a supply's outputs, `power+`/`power-`/`power~` a device's inputs, `mains`, `signal`, `data`, `relayC`/`relayNO`/`relayNC` with `contact` naming the set, `ground`. Give `drawMa` for anything powered from DC, and `poe: { "class": 3, "watts": 11 }` for anything powered over its RJ45 (from the datasheet). A plug-in device with more than one jack, or a printed screw block (`terminalBlocks: true`), prints every jack and screw by name in its wiring box.
 3. `plot part check p.json` until it passes, then `plot part save p.json --name "<Maker> <Model>"`.
 
 ## 4. Generate the typical
 
 1. Start from the closest shipped wiring, then `plot spec preset "<name>" --out spec.json`. `plot spec presets <word>` lists only the wirings whose name or parts have the word (the full list is 140+ rows, mostly cameras).
 
-   | Door | Start from |
+   | What | Start from |
    |---|---|
    | Strike | `Door A5` |
    | Maglock | `Door B4` |
    | Verkada intercom at the door | `Library lib-door-a9` |
    | Electrified lock through a hinge | `Door A1` |
+   | Ceiling PoE sensor (vape, air quality) | `Sensor M5` (`--kind misc`, context `sensor`) |
+
+   Each entry's `kind` is the `--kind` for `plot typical new`. A cord into one jack of several names it: `"plugTo": "SNS:IN"`. A sensor's words on the views come from the context: `sensorCallout`, `holeIn`, `holeCallout`, `ceilingCallout`, `cableCallout`.
 2. A lock power supply on the backboard is drawn as a box at the top of L4, not at the door. Add it as a part with `role: "remote"`, `slot: "backboard"`, and only the output terminals L4 lands on (names as printed, roles `source+`/`source-`). On L4 set `homePart` to its id, `homeTerminals` to those names by colour (`{"Red": "OUTPUT 1 NC", "Black": "OUTPUT 1 COM"}`), `homeRatings` to the output's rating. The box prints the terminals, the product and the rating; the elevation and the key list leave it out. Other head-end gear (a panel) stays the home end of its cable: its `homeTerminals` print beside the home words. Devices at the door go in as parts.
 3. Put the new parts in, wire them as the maker's diagram shows and as Isaiah's cabling rules say (`docs/agents/plot-for-agents.md`): cable codes from `docs/spec/v2/cable-codes.md`, `homeRoles` on every home run that carries power, `homeRatings` where a supply port is rated, `fireRelease` when the lock drops on a fire alarm.
 4. `plot spec check spec.json`: fix every `lint` error and every circuit finding. Read the finding's `steps`. Do not except a finding unless the maker's manual says the circuit is meant that way; then put the reason in `circuitExceptions`.

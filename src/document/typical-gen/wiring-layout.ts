@@ -2,6 +2,7 @@ import { TEXT, pt, textWidth, wrap, type Box } from "./geometry.ts";
 import { partById } from "./parts.ts";
 import { SE } from "./se011.ts";
 import type { CableSpec, PartSpec, TermRef, Terminal, TypicalSpec } from "./types.ts";
+import { isPortPanel, portPanelLayout } from "./port-panel.ts";
 
 /**
  * Where everything in a wiring diagram goes, before any line is drawn.
@@ -190,13 +191,15 @@ function placeRow(spec: TypicalSpec, parts: PartSpec[], x0: number): DeviceSlot[
     const prev = parts[i - 1];
     if (prev) x += gaps?.[i - 1] !== undefined ? pt(gaps[i - 1]!) : leads(prev) && leads(part) ? LEAD_GAP : DEVICE_GAP;
     const pitch = pitchFor(spec, part);
-    const terminals = shownTerminals(spec, part);
+    // A jack device that prints its ports (port-panel.ts): every jack and screw, at its own spacing.
+    const panel = isPortPanel(part) ? portPanelLayout(part) : undefined;
+    const terminals = panel ? part.terminals : shownTerminals(spec, part);
     // A measured box holds only the terminals it was measured with; a grown part falls back to the generator's pitch.
     const fixed = part.boxLayout && part.boxLayout.pins.length >= part.terminals.length && fitsBox(part, terminals, part.boxLayout) ? part.boxLayout : undefined;
-    const pinW = fixed ? pt(fixed.w) : deviceWidth(part, terminals, pitch);
+    const pinW = panel ? panel.w : fixed ? pt(fixed.w) : deviceWidth(part, terminals, pitch);
     // A screw-terminal box with an RJ45 as well (Verkada TD63): the jack gets its own room on the right, clear of the pins.
     const jackT = part.terminals.find((t) => t.jack);
-    const jackRoom = jackT && !isJack(part) && terminals.length && !fixed ? JACK_ROOM : 0;
+    const jackRoom = jackT && !panel && !isJack(part) && terminals.length && !fixed ? JACK_ROOM : 0;
     const w = pinW + jackRoom;
     const pins = new Map<string, number>();
     const offs = pinOffsets(part, terminals, pitch);
@@ -205,12 +208,12 @@ function placeRow(spec: TypicalSpec, parts: PartSpec[], x0: number): DeviceSlot[
     // A measured box puts each terminal where Schneider does (in the part's own terminal order).
     terminals.forEach((t, i) => {
       const k = part.terminals.indexOf(t);
-      pins.set(t.name, fixed && fixed.pins[k] !== undefined ? x + pt(fixed.pins[k]!) : start + offs[i]!);
+      pins.set(t.name, panel ? x + panel.pins.get(t.name)! : fixed && fixed.pins[k] !== undefined ? x + pt(fixed.pins[k]!) : start + offs[i]!);
     });
     const slot: DeviceSlot = { part, terminals, box: { x, y: 0, w, h: 0 }, pins };
     if (jackRoom) slot.jackX = x + pinW + jackRoom / 2;
     else if (jackT && fixed && fixed.pins[part.terminals.indexOf(jackT)] !== undefined) slot.jackX = x + pt(fixed.pins[part.terminals.indexOf(jackT)]!);
-    if (showsAll(part)) slot.wired = usedTerminals(spec, part);
+    if (showsAll(part) || panel) slot.wired = usedTerminals(spec, part);
     x += w;
     return slot;
   });
@@ -230,9 +233,10 @@ export function spreadColumns(wish: { id: string; x: number }[], gap = MIN_COLUM
 export function planWiring(spec: TypicalSpec, left = 0.35): WiringPlan {
   const devices = placeRow(spec, endDevices(spec), left);
   const pinX = (t: TermRef) => devices.find((d) => d.part.id === t.part)?.pins.get(t.terminal);
-  const plugX = (id?: string) => {
+  // A cord into a named jack (CableSpec.plugJack) runs to that jack; else to the box's middle.
+  const plugX = (id?: string, jack?: string) => {
     const d = devices.find((s) => s.part.id === id);
-    return d ? (d.jackX ?? d.box.x + d.box.w / 2) : undefined;
+    return d ? ((jack && d.pins.get(jack)) || (d.jackX ?? d.box.x + d.box.w / 2)) : undefined;
   };
   const wish: { id: string; x: number }[] = [];
   const insideParts = spec.parts.filter((p) => p.role === "inEnclosure");
@@ -242,7 +246,8 @@ export function planWiring(spec: TypicalSpec, left = 0.35): WiringPlan {
     if (chained(c)) continue;
     const xs = (c.columnOver ?? landings(c)).map(pinX).filter((x): x is number => x !== undefined);
     // A cord plugs into its device; a cord into a part that feeds another (an outlet) follows that one. A cable with no plug pulls nowhere.
-    const plug = c.plugTo ? (plugX(c.plugTo) ?? plugX(spec.cables.find((d) => d.from === c.plugTo)?.plugTo)) : undefined;
+    const cord = spec.cables.find((d) => d.from === c.plugTo);
+    const plug = c.plugTo ? (plugX(c.plugTo, c.plugJack) ?? plugX(cord?.plugTo, cord?.plugJack)) : undefined;
     if (plug !== undefined) xs.push(plug);
     if (xs.length) wish.push({ id: c.id, x: xs.reduce((a, b) => a + b, 0) / xs.length + pt(c.columnShift ?? 0) });
   }
