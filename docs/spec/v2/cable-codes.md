@@ -24,13 +24,12 @@ Every row is plenum, indoor unless it says otherwise (the L and LW composites ar
 | E2 | Low voltage power, discrete wiring | 18AWG, 2 conductors | General, fire alarm interface (T1 FACP) | Schneider (SE-011) |
 | F1 | Low voltage power (intercom, devices) | 16AWG, 2 conductors | Intercom power, device power | Schneider (550 Madison F1) |
 | G1 | RS-485/422 data, audio | 22AWG, 1 pair | Panel and bus wiring | Schneider (SE-011) |
-| G2 | RS-485 data, wireless lock PIM, shielded. Any twisted pair, no part number: prints "22/2 twisted pair, shielded" | 22AWG, 1 pair, shielded | Wireless lock PIM (C2) | New (2026-10-02) |
 | G4 | Card reader (OSDP) | 22AWG 1 pair + 18AWG 2 conductors | Access control (SE-011's second reader row) | Schneider (SE-011) |
 | J1 | Coax, RG6/U | 18AWG center, RG6 | Cellular repeater, DAS (75 Ω kits) | Schneider (550 Madison J1, CCTV) |
 | J2 | Coax, 1/2 in plenum (heliax), 50 Ω | N connectors | Cellular booster donor and indoor runs (M7, WilsonPro) | New (2026-10-02) |
 | L | Composite door cable ("banana"): L1, L2, L3, L4. Prysmian CAROL 4ERS1S, riser; 4EPL1S plenum as the alternative | 12 conductors | Card reader door, RS-485 reader | Schneider (SE-011), lock row fixed |
 | LW | Composite door cable ("banana"): L5, L2, L3, L4. Prysmian CAROL 4ERS1S, riser; 4EPL1S plenum as the alternative | 14 conductors | Card reader door, Wiegand reader | New |
-| L1 | Card reader (OSDP, RS-485) | 22AWG 1 pair + 18AWG 2 conductors (4) | Access control | Schneider (SE-011) |
+| L1 | Card reader (OSDP, RS-485) and wireless lock PIM. One composite cable, no part number: prints "18/2 + 22/2 twisted pair, shielded" (Isaiah, 2026-10-02) | 18AWG 2 conductors + 22AWG 1 pair, shielded (4) | Access control, wireless lock PIM (C2) | Schneider (SE-011) |
 | L2 | Request to exit | 22AWG, 4 conductors | Access control | Schneider (SE-011) |
 | L3 | Door contact | 22AWG, 2 conductors | Access control | Schneider (SE-011) |
 | L4 | Door lock | 18AWG, 2 conductors | Access control | Schneider (SE-011 had 4 conductors; Galaxy draws 2) |
