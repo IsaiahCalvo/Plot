@@ -3,7 +3,7 @@ import { DOOR_A1, junctionBox } from "./door-a1.ts";
 import { DOOR_CTX, DOOR_MAGLOCK } from "./door-separate.ts";
 import { maglock } from "./hardware-locks.ts";
 import { rexPushButton } from "./hardware-devices.ts";
-import { controllerTerminations, SHIELD_NOTE, VERKADA_DOOR_CONTACT, VERKADA_READER, verkadaDs160, VK_FIRE_RELEASE, VK_L1, VK_L3, vkLock, vkRex } from "./door-verkada-parts.ts";
+import { controllerTerminations, sensorPowerNote, SHIELD_NOTE, VERKADA_DOOR_CONTACT, VERKADA_READER, verkadaDs160, VK_FIRE_RELEASE, VK_L1, VK_L3, vkLock, vkRex } from "./door-verkada-parts.ts";
 
 /**
  * B5: a Verkada maglock door, wired the safe way, as B4 is. The maglock is
@@ -83,6 +83,7 @@ export const DOOR_VERKADA_MAGLOCK: TypicalSpec = {
       "Egress: Request-to-exit motion sensor and/or request-to-exit push button break power to the magnetic lock directly, provide request-to-exit signal to the controller's REX1 input and allow egress.",
       "Fire Alarm Condition: The fire alarm cuts the magnetic lock's power, so the door is free both ways. " + VK_FIRE_RELEASE,
       controllerTerminations(B5_CABLES),
+      sensorPowerNote("With no power, the sensor reads as motion all the time, so the magnetic lock stays released."),
       SHIELD_NOTE,
     ],
   },

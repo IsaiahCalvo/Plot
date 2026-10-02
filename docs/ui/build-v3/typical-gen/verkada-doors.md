@@ -40,8 +40,8 @@ Controller side. The words are as Verkada prints them on the door port. The far 
 | L4 | Black | `COM` | source- | AC12 guide p.19 ("LOCK (-) negative and ground wire goes into COM") |
 | L2 | White | `REX1` | signal (REX expected normally open) | AC12 guide p.7 and p.21; AC42 guide p.16 |
 | L2 | Green | `GND` beside REX1 | signal return | AC12 guide p.3 |
-| L2 | Red | `12V+ (AUX)`, the controller's 12V AUX output (A6, A9, B5) | source+ (100 mA on the AC12) | help page step 4, "Powered REX"; AC12 guide p.4; AC42 guide p.7; AC62 guide p.8 |
-| L2 | Black | `12V- (AUX)` | source- | same |
+| L2 | Red | `12V+` in the AUX block (AC42, AC62); `Out +` on the AC12's top `12V` header (A6, A9, B5) | source+ (100 mA on the AC12, off on plain 802.3af PoE) | help page step 4, "Powered REX"; AC42 guide p.18; AC62 guide p.20; AC12 guide p.4, p.5, p.7 |
+| L2 | Black | `12V-` in the AUX block; AC12 `Out -` | source- | same |
 
 Device side.
 
@@ -64,7 +64,7 @@ The AD34 also has a Silver drain lead. Verkada says to join it to the cable's sh
 
 - **Cable codes** follow `docs/spec/v2/cable-codes.md` and Isaiah's rules: L1 four-conductor RS-485 reader (the AD34 is RS-485, never Wiegand); L2 four-conductor REX; L3 two-conductor contact; L4 two-conductor lock. A6, A7 and B5 default to the composite L; B5 adds D1 and E1 in the box; A8 lists L1, L3 and L4 because it has no REX.
 - **Lock home.** Verkada's controller powers the lock (wet), so every L4 says "To Access Control Panel" (Isaiah, 2026-10-01). The lock lands on the door relay: NO and COM for fail secure, NC and COM for fail safe.
-- **REX power.** A6, A9 and B5 power the DS160 from the controller's 12V AUX output (Verkada's "Powered REX"), never the reader's own port, which the AD34 can use up alone (changed after `audit/edc-library-audit.md`; see `audit/edc-library-fixes.md`). In A7 the lock's own switch needs no power, so L2 Red/Black are cut and capped in the box (Isaiah's four-conductor rule).
+- **REX power.** A6, A9 and B5 power the DS160 from the controller's 12 V output (Verkada's "Powered REX"): 12V+ and 12V− in the AUX block on the AC42 and AC62, the top header's 12V Out on the AC12, which is live only on PoE+, PoE++ or 12 VDC input (AC12 guide p.5; `audit/edc-library-fixes-2.md`), never the reader's own port, which the AD34 can use up alone (changed after `audit/edc-library-audit.md`; see `audit/edc-library-fixes.md`). In A7 the lock's own switch needs no power, so L2 Red/Black are cut and capped in the box (Isaiah's four-conductor rule).
 - **A6 REX is a signal only.** Free egress is mechanical; relay 1 tells REX1 (DIP 1, 3, 7 ON, as G1).
 - **B5 is B4's safe wiring.** The maglock's + runs through the motion sensor's relay 2 (NC) and the button's NC pole in the junction box, so either one drops the lock. That is Verkada's "wire the REX directly to the maglock" (AC12 guide p.23; AC42 guide p.17; AC62 guide p.19). The button's NO pole joins the REX pair (Green/White), never the sensor's power (Red/Black). The test proves that splicing it onto Red/Black, as SE-011 drew B4, is caught as a short. B5 keeps B4's DIP setting (1, 2, 3, 5, 6, 7 ON).
 - **New data field.** `CableSpec.homeTerminals` names the panel terminal each conductor lands on, by colour. The circuit trace reads it, and `controllerTerminations()` writes the notes line from it. Saved jobs keep it (the wiring reader keeps unknown cable fields).

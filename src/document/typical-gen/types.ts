@@ -370,8 +370,8 @@ export interface CableSpec {
   homeTerminals?: Record<string, string>;
   /**
    * The supply rating of each home end that powers something, by colour:
-   * which output it is ("reader port", "12V AUX output") and the most it
-   * gives, in mA (Verkada AC12 guide p.4: reader port 250 mA, 12V AUX 100 mA).
+   * which output it is ("reader port", "12V output") and the most it
+   * gives, in mA (Verkada AC12 guide p.4: reader port 250 mA, 12V Out 100 mA).
    * Two home ends that name the same port share its rating.
    */
   homeRatings?: Record<string, { port: string; mA: number }>;
@@ -872,6 +872,12 @@ export interface TypicalSpec {
   scenePaths?: Record<number, string>;
   /** Scene items (by index) to move, in inches: a bubble that follows its swapped device. */
   sceneMove?: { items: number[]; by: [number, number] }[];
+  /**
+   * Scene items (by index) drawn again, moved by `by` inches: a key line and
+   * a bubble for a part the Schneider page did not have (N5's corner mount).
+   * `text` gives a copied word run new words; `bind` binds it to new data.
+   */
+  sceneCopy?: { items: number[]; by: [number, number]; text?: Record<number, string>; bind?: Record<number, string> }[];
   /**
    * Circuit check findings this typical keeps on purpose, each with its reason
    * (document/circuit/check.ts). `key` is the finding's key. A built-in may

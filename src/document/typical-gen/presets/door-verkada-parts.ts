@@ -119,17 +119,33 @@ export function vkLock(part: string, plus: string, minus: string, failSafe: bool
 
 /**
  * REX home ends: the REX pair on REX1 and its GND; Red/Black from the
- * controller's 12V AUX output, never the reader's own port, which the AD34
- * can use up alone. Verkada, "Wire a Door to a Verkada Access Controller",
- * Powered REX: "You can utilize the 12V port for any unused reader or the AUX
- * to power the REX device". The AUX output gives 100 mA on the AC12 (guide
- * p.4), 250 mA on the AC42 (guide p.7) and 1 A on the AC62 (guide p.8); the
- * DS160 draws 65 mA at most.
+ * controller's 12 V output, never the reader's own port, which the AD34 can
+ * use up alone (Verkada, "Wire a Door to a Verkada Access Controller",
+ * Powered REX). The words are Verkada's printed ones, and they differ:
+ * - AC42: "12V+" and "12V-" in the AUX block (guide p.18), 250 mA (p.7).
+ * - AC62: "12V+" and "12V-" in the AUX1 block (guide p.20), 1 A (p.8).
+ * - AC12: no 12 V in its AUX block (NC COM NO REX2 AUX). Its output is the
+ *   "12V" header's "Out + -" at the top of the board (guide p.7), 100 mA
+ *   (p.4), and it is off on plain 802.3af PoE (p.5, "DC Power Out: No").
+ * The DS160 draws 65 mA at most.
  */
-export const REX_HOME = { White: "REX1", Green: "GND (REX1)", Red: "12V+ (AUX)", Black: "12V- (AUX)" } as const;
+export const REX_HOME = {
+  White: "REX1", Green: "GND (REX1)",
+  Red: "12V+ (AUX; AC12: 12V Out +)", Black: "12V- (AUX; AC12: 12V Out -)",
+} as const;
 
-/** The AC12's 12V AUX output, the smallest of the three controllers'. */
-const AUX_OUT = { port: "12V AUX output", mA: 100 };
+/** The AC12's 12V Out, the smallest of the three controllers' 12 V outputs (guide p.4). */
+const AUX_OUT = { port: "12V output (AUX on the AC42 and AC62, 12V Out on the AC12)", mA: 100 };
+
+/**
+ * Where the motion sensor's Red and Black land on each controller, and when
+ * the AC12's output is live (AC12 guide p.5: PoE+, PoE++ or DC, not 802.3af).
+ * `withoutPower` says what the door does with a dead sensor: the DS160 in
+ * fail safe (DIP 3 ON) reads as motion with no power (Bosch Fig. 8).
+ */
+export function sensorPowerNote(withoutPower: string): string {
+  return `Motion Sensor Power: On an AC42 or AC62, land L2 Red on 12V+ and Black on 12V− in the AUX block (AC42 guide p.18, AC62 guide p.20). On an AC12, land them on Out + and − of the 12V header at the top of the board (AC12 guide p.7). The AC12's 12V Out is off on plain 802.3af PoE (guide p.5). Power the AC12 from a PoE+ (802.3at) or PoE++ switch port, or from a 12 VDC supply. ${withoutPower}`;
+}
 
 /** REX cable L2, four conductors (Isaiah's rule): Green/White the REX pair, Red/Black power or spare. */
 export function vkRex(conductors: Conductor[], extra: Partial<CableSpec> = {}): CableSpec {
@@ -156,7 +172,7 @@ export function controllerTerminations(cables: readonly CableSpec[]): string {
   const runs = cables
     .filter((c) => c.homeTerminals)
     .map((c) => {
-      const lands = c.conductors.filter((k) => !k.spare && c.homeTerminals![k.color]).map((k) => `${k.color} ${c.homeTerminals![k.color]!.replace(/-(?=$| \()/, "−")}`);
+      const lands = c.conductors.filter((k) => !k.spare && c.homeTerminals![k.color]).map((k) => `${k.color} ${c.homeTerminals![k.color]!.replace(/-(?=$| \(|\))/g, "−")}`);
       const spares = c.conductors.filter((k) => k.spare).map((k) => k.color);
       return `${c.code} ${lands.join(", ")}${spares.length ? `; ${spares.join(" and ")} spare` : ""}`;
     });
