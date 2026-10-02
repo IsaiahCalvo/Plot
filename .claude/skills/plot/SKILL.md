@@ -42,7 +42,7 @@ No app needs to be open: `plot` edits the job files headless. If the app has the
 - Front of the set: `plot front add <job>`, `front show`, `front set <job> --jobNumber … --submittalNumber … --status "For Record"`, `front legend <job> C hide`, `front abbreviation <job> PTZ --meaning "Pan Tilt Zoom"`, `front combine <job> on`, `front revision <job> --description "Issued for Submittal" --by IC`.
 - Panels: `plot panel list|show <job> [ACP-1-01]`, `panel set <job> ACP-1-01 --model AC42`, `panel assign <job> D-1-02 --panel ACP-1-02` (or `device set D-1-02 --panel ACP-1-02`).
 - Anything the desk does that has no command: `plot actions <word>` to find it, then `plot act <job> --action '<json>'` (ids, not tags).
-- Print the set: `plot job issue <job>`.
+- Print the set: `plot job issue <job>`. Every page prints on the set's paper (Arch D unless the Project picks 11x17); `--paper 11x17` or `--paper arch-d` changes that pick for the whole set, as one undo step, then prints.
 
 ## Rules you must keep
 

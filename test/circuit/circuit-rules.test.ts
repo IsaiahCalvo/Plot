@@ -81,21 +81,19 @@ describe("checks from the EDC library audit", () => {
     expect(texts(bad, "unwired")).toContain("Not wired: the door operation says the REX breaks the maglock's power, but no REX contact is in its power.");
   });
 
-  it("catches a door release relay on the unsecured side (A9 as first built)", () => {
-    // The intercom's Relay 1 to the controller's AUX input, set to unlock the door.
-    const e1: CableSpec = {
-      id: "E1", code: "E1", label: "IC-D-xx-yy", home: "To Access Control Panel", homeTerminals: { Red: "AUX", Black: "GND (AUX)" },
-      conductors: [{ color: "Red", to: [{ part: "IC", terminal: "Relay 1 NO" }] }, { color: "Black", to: [{ part: "IC", terminal: "Relay 1 COM" }] }],
-    };
-    const bad = { ...DOOR_VERKADA_INTERCOM, cables: [...DOOR_VERKADA_INTERCOM.cables, e1] };
+  it("catches a door release relay on the unsecured side (A9 without its 2026-10-02 ruling)", () => {
+    // A9's TD53 is the door's own controller: its relay 1 triggers the lock power supply, kept by a written exception.
+    const bad = { ...DOOR_VERKADA_INTERCOM, circuitExceptions: undefined };
     expect(texts(bad, "exposed")).toEqual([
       "Exposed release: the intercom's relay 1 is on the unsecured side and wired to open the door. Anyone who takes the intercom off the wall can short its wires and get in. Move the release relay to the secure side.",
     ]);
+    expect(checkCircuit(DOOR_VERKADA_INTERCOM).problems.find((p) => p.kind === "exposed")?.excepted).toMatch(/Ruled 2026-10-02/);
   });
 
   it("finds none of these in any built-in typical", () => {
     for (const { name, spec } of builtinWirings()) {
-      const found = checkCircuit(spec).problems.filter((p) => ["wires", "overload", "unwired", "exposed"].includes(p.kind));
+      // A finding a typical keeps on purpose carries its written reason (A9's ruled intercom relay).
+      const found = checkCircuit(spec).problems.filter((p) => ["wires", "overload", "unwired", "exposed"].includes(p.kind) && !p.excepted);
       expect(found, name).toEqual([]);
     }
   });

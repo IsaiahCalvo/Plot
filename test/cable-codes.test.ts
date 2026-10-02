@@ -20,7 +20,8 @@ describe("EDC cable codes", () => {
     expect(row("L4").description).toBe("18AWG – 2C");
     expect(row("L3").description).toBe("22AWG – 2C");
     expect(row("L2").description).toBe("22AWG – 4C");
-    expect(row("L1").description).toBe("18AWG – 2C, 22AWG – 1P, Shielded");
+    expect(row("L1").description).toBe("22AWG – 1P, 18AWG – 2C");
+    expect(row("L6").description).toBe("18AWG – 2C, 22AWG – 1P, Shielded");
     expect(row("L5").description).toBe("22AWG – 3P");
   });
 
@@ -68,7 +69,10 @@ describe("Isaiah's 2026-10-02 cable rulings", () => {
   it("prints gauge and conductors where a cable has no part number", () => {
     expect(cablePartText(row("D3"))).toBe("18/4, shielded");
     expect(cablePartText(row("D4"))).toBe("22/4");
-    expect(cablePartText(row("L1"))).toBe("18/2 + 22/2 twisted pair, shielded");
+    expect(cablePartText(row("L6"))).toBe("18/2 + 22/2 twisted pair, shielded");
+    // Card readers keep L1 with its Remee part number; the PIM has its own L6.
+    expect(cablePartText(row("L1"))).toBe("725936");
+    expect([row("L1").maker, row("L6").maker, row("L6").partNumber]).toEqual(["Remee", "", ""]);
     expect(cablePartText(row("A4"))).toBe("CAT 6A");
     // A part number still wins; fiber names no gauge.
     expect(cablePartText(row("E2"))).toBe("6300FE");

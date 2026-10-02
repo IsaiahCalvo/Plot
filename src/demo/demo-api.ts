@@ -8,7 +8,6 @@
 import { parsePlot, type PlotDocument } from "../document/model.ts";
 import { renderIssuePdf, type PrintScope } from "../document/print.ts";
 import { inspectIssuePdf } from "../document/pdf-write.ts";
-import { parsePrintPaper } from "../document/print-paper.ts";
 import { showIssuedPdf } from "./demo-preview.ts";
 import { emptyTypicalsLibrary, parseTypicalsLibrary, savePartToLibrary, saveTypicalToLibrary, type TypicalsLibrary } from "../document/typicals-library.ts";
 import { parseTypical } from "../document/typicals-parse.ts";
@@ -284,7 +283,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     const document = parsePlot(JSON.stringify(b.document));
     const scope = (b.scope as PrintScope | undefined) ?? { kind: "all" };
     // The desk has just drawn this PDF and handed it to the browser as a download: show those bytes, not a second render.
-    const bytes = lastPdf && Date.now() - lastPdf.at < 60_000 ? lastPdf.bytes : await renderIssuePdf(document, scope, parsePrintPaper(b.paper));
+    const bytes = lastPdf && Date.now() - lastPdf.at < 60_000 ? lastPdf.bytes : await renderIssuePdf(document, scope);
     lastPdf = null;
     const inspection = inspectIssuePdf(bytes);
     const name = typeof b.fileName === "string" && b.fileName ? b.fileName : `${document.project.name}.pdf`;

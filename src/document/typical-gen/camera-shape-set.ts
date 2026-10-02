@@ -1,8 +1,18 @@
 import { backBox, bracket, bullet, cornerWedge, dome, fisheye, multiSensor, pendantCap, poleMount, ptz, recessedCan, sensorHead, mountArt, sideArt, wallArm, xlArm } from "./camera-shapes.ts";
 import { VERKADA_MOUNT_ART } from "./symbols/verkada-mount-art.ts";
+import { VERKADA_AE_MOUNT_ART as AE_MNT } from "./symbols/verkada-ae-mount-art.ts";
 import { VERKADA_SIDE_ART } from "./symbols/verkada-side-art.ts";
 import { VERKADA_CB63TE_SIDE } from "./symbols/verkada-cb63-art.ts";
-import type { SymbolAsset } from "./symbols/types.ts";
+import type { SymbolAsset, SymbolPrim } from "./symbols/types.ts";
+import CH53 from "./symbols/products/verkada/multi-ch53.ts";
+import CF83 from "./symbols/products/verkada/fisheye-cf83.ts";
+import CP63 from "./symbols/products/verkada/ptz-cp63.ts";
+
+/** Verkada's A&E view (a stencil view, base up as mounted) for sideArt: `h` tall, `d` across or its own proportions. */
+function ae(view: { size: [number, number]; prims: SymbolPrim[] } | undefined, h: number, d?: number): [SymbolPrim[], number, number] {
+  if (!view) throw new Error("Verkada A&E stencil view missing");
+  return [view.prims, d ?? (view.size[0] * h) / view.size[1], h];
+}
 
 /**
  * Line art for the products whose maker publishes no vector dimension drawing
@@ -21,26 +31,30 @@ export const CAMERA_SHAPES: Record<string, SymbolAsset> = {
   vkCD43: dome(`${VK}: CD43 dome, Ø 6.10 in, H 4.29 in with mount plate`, 6.1, 4.29),
   vkCD63E: dome(`${VK}: CD63-E dome, Ø 6.10 in, H 4.39 in with mount plate`, 6.1, 4.39),
   vkCM42: dome(`${VK}: CM42 mini dome, Ø 4.90 in, H 2.80 in (CM42 datasheet drawing)`, 4.9, 2.8),
-  vkCF83E: fisheye(`${VK}: CF83-E fisheye, Ø 6.10 in, H 3.00 in with mount plate`, 6.1, 3.0),
+  vkCF83E: sideArt(`${VK}: CF83-E fisheye, Ø 6.10 in, H 3.00 in with mount plate; Verkada's A&E side view (vector, 1:4)`, ...ae(CF83.views.side, 3.0, 6.1)),
   vkCB53E: bullet(`${VK}: CB53-E bullet, L 11.85 in, Ø 3.94 in`, 11.85, 3.94, 4.6),
-  vkCH53E: sideArt(`${VK}: CH53-E four-head multisensor, Ø 10.32 in, H 4.61 in with mount plate; traced from Verkada's side-view mechanical drawing`, VERKADA_SIDE_ART.ch53, 10.32, 4.61),
+  vkCH53E: sideArt(`${VK}: CH53-E four-head multisensor, Ø 10.32 in, H 4.61 in with mount plate; Verkada's A&E side view (vector, 2:3)`, ...ae(CH53.views.side, 4.61, 10.32)),
   vkCY53E: sideArt(`${VK}: CY53-E two-camera multisensor, 9.96 x 5.63 in, H 4.53 in with mount plate; Verkada's own side-view line drawing`, VERKADA_SIDE_ART.cy53, 9.96, 4.53),
   // Verkada's own side view: the built-in visor is the body's top line and slanted front, not a loose line (edc-library-reaudit, Q3).
   vkCB63TE: mountArt(`${VK}: CB63-TE telephoto bullet, L 11.85 in, Ø 3.94 in, Verkada's side view with its built-in visor (CB63-TE datasheet p.3)`, { prims: VERKADA_CB63TE_SIDE, anchors: { lens: [0, 11.74] } }),
-  vkCP63E: ptz(`${VK}: CP63-E PTZ, Ø 10.08 in, H 13.23 in without its pendant cap, 15.98 in with it (CP63-E datasheet p.3)`, 10.08, 13.23),
+  // The A&E sheet draws the housing 9.54 in across where the datasheet prints Ø 10.08 (its widest point): the art keeps its own proportions at the published 13.23 in.
+  vkCP63E: sideArt(`${VK}: CP63-E PTZ, H 13.23 in without its pendant cap, 15.98 in with it (CP63-E datasheet p.3); Verkada's A&E front view from CP63E.dxf (1:2)`, ...ae(CP63.views.front, 13.23)),
   vkCP63Cap: pendantCap(`${VK}: CP63-E pendant cap, included with the camera; 2.75 in tall (15.98 in with the cap less 13.23 in without, datasheet p.3); width not published, drawn at 6.0 in`, 6.0, 2.75),
   vkXLArm: xlArm("Verkada ACC-MNT-XLARM-1 side view, traced from Verkada's dimension drawing (accessories catalog p.13): 215.9 mm reach, 183.4 mm plate; 1.5 in NPT hub for the pendant cap (XLARM install guide p.5)"),
   vkCM42Ssensor: sensorHead(`${VK}: CM42-S sensor unit, 1.43 x 1.87 x 1.58 in`, 1.43, 1.87),
   // Verkada accessories catalog (docs.verkada.com/docs/accessories-overview.pdf), read 2026-10-02.
-  vkPend: pendantCap("Verkada ACC-MNT-PEND-1 side view (accessories catalog p.16): Ø 155 mm, 35.9 mm tall with its male 1.5 in NPT neck", 6.1, 1.41, 1.9),
+  // Verkada's A&E mechanical drawings (Cameras_Accessories_AutoCad.zip), vector, at the scale each sheet prints (extract-verkada-ae-mounts.py).
+  vkPend: mountArt("Verkada ACC-MNT-PEND-1 A&E drawing (1:2): Ø 155 mm, 36.4 mm tall with its male 1.5 in NPT neck", AE_MNT.pend),
+  vkUPend: mountArt("Verkada ACC-MNT-UPEND-1 umbrella pendant cap, A&E drawing (1:2): Ø 171.9 mm, 67.4 mm tall with its male 1.5 in NPT neck", AE_MNT.upend),
   vkYPend: pendantCap("Verkada ACC-MNT-YPEND-1 side view (accessories catalog p.23): 254 x 140 mm, 1.4 in body under a 0.43 in male 1.5 in NPT neck", 10.0, 1.83, 1.9),
   vkArm: wallArm("Verkada ACC-MNT-ARM-1 side view (accessories catalog p.6): 235 mm reach, 128 mm plate, 1.5 in female NPT down at the arm's end", 9.25, 3.2, 5.04),
-  vkCorner: bracket("Verkada ACC-MNT-CORNER-1 (accessories catalog p.14): face plate 190 mm tall, 201 mm out from the corner", 7.9, 7.5, "corner"),
+  vkCorner: mountArt("Verkada ACC-MNT-CORNER-1 side view, A&E drawing (1:4): face plate 190 mm tall, 200.8 mm out from the corner", AE_MNT.corner),
   vkPole: poleMount("Verkada ACC-MNT-POLE-1 side view, traced from Verkada's dimension drawing (accessories catalog p.15): 195 x 79.9 mm"),
-  vkRec: recessedCan("Verkada ACC-MNT-REC-2 (A&E mechanical drawing): Ø 211.9 mm trim, 93.7 mm deep", 6.5, 3.69, 8.3),
+  vkRec: mountArt("Verkada ACC-MNT-REC-2 recessed mount, A&E drawing (1:2): Ø 211.9 mm trim, 93.7 mm deep", AE_MNT.rec),
   vkHRec: recessedCan(`${VK_MNT} (ACC-MNT-HREC-1)`, 10.6, 4.4, 12.8),
   vkHPend: pendantCap(`${VK_MNT} (ACC-MNT-HPEND-1)`, 10.3, 3.6),
-  vkSJBox: backBox("Verkada ACC-MNT-SJBOX-1 (A&E mechanical drawing): 128 mm square, 40 mm deep", 5.04, 1.57),
+  vkSJBox: mountArt("Verkada ACC-MNT-SJBOX-1 square junction box, A&E drawing (1:1): 128 mm square, 40 mm deep, four 3/4 in NPT entries", AE_MNT.sjbox),
+  vkCJBox: mountArt("Verkada ACC-MNT-CJBOX-1 circle junction box, A&E drawing (1:1): Ø 155 mm, 44.7 mm deep, four 3/4 in NPT entries", AE_MNT.cjbox),
   // i-PRO (EDC Sakura Elite Partner).
   iproS22500: dome(`${IPRO}: WV-S22500-V3L dome, Ø 129.5 x 102.5 mm`, 5.1, 4.04),
   iproS25500: dome(`${IPRO}: WV-S25500-V3LN dome, Ø 154 x 105 mm`, 6.06, 4.13),

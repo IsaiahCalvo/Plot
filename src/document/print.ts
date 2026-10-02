@@ -447,7 +447,8 @@ export function setPaper(document: Pick<PrintDocument, "printPaper">): PrintPape
   return document.printPaper === "ansiB" ? "half" : "arch-d";
 }
 
-export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope, paper?: PrintPaper): Promise<Uint8Array> {
+/** Every page of a set prints on one paper, the Project's Paper pick: an Issue picks no paper of its own (Isaiah, 2026-10-02). */
+export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope): Promise<Uint8Array> {
   const sheets = sheetsForIssue(document, scope);
   const sources = await loadPdfUnderlays(sheets);
   // The plan's words, read as the desk reads them, so each Zone tag steps off the architect's label in the same spot.
@@ -455,7 +456,7 @@ export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope
   const built = sheets.map((sheet, index) => renderSheetPage(document, sheet, sources.get(sheet.id) ?? null, words[index] ?? []));
   const bytes = await writeArchDPdf(built.map((item) => item.page));
   // Half size (11x17) is one transform per page at write time (riser decision 11).
-  return onPaper(await attachPdfUnderlays(bytes, built.map((item) => item.use)), paper ?? setPaper(document));
+  return onPaper(await attachPdfUnderlays(bytes, built.map((item) => item.use)), setPaper(document));
 }
 
 export function validateIssueSet(document: PrintDocument, scope?: PrintScope): PrintScope {
