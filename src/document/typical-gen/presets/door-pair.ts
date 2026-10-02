@@ -87,7 +87,9 @@ export const DOOR_PAIR_EXIT: TypicalSpec = {
       // Galaxy draws a two-conductor REX (Red/Black). Isaiah's rule: four conductors; the built-in REX
       // switches take no power, so White/Green carry REX and Red/Black are spare, marked as Galaxy marks spares.
       spareLabel: "Spare",
+      // White/Green where Galaxy draws its REX pair, so the assembly, hinge and L4 stay at Galaxy's x.
       boxConductors: ["White", "Green", "Red", "Black"],
+      boxCenter: ["White", "Green"],
       conductors: [
         { color: "White", to: lands("LK", "REX NO") },
         { color: "Green", to: lands("LK", "REX C") },
