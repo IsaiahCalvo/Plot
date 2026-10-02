@@ -65,7 +65,11 @@ import {
   type PrintScope,
 } from "./document/model.ts";
 import { inspectIssuePdf, issueFileName, renderIssuePdf } from "./document/print.ts";
-import { isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
+import { isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
+import { SET_SCHEDULE_INFO } from "./document/set-schedules/index.ts";
+import { setScheduleKindOfSheet } from "./document/set-schedules/sheets.ts";
+import { printedKindOf } from "./sheet/schedule-sync.ts";
+import { serializeSetScheduleTsv, serializeSetScheduleXlsx, setScheduleFileName } from "./document/set-schedules/excel.ts";
 import {
   isPatchingSheet,
   parsePatchingTsv,
@@ -1395,6 +1399,12 @@ function bind(): void {
       onFillRooms: () => {
         void fillRoomsFromPlan();
       },
+      onPutOnSheets: () => {
+        void putScheduleOnSheets();
+      },
+      onSyncPick: (deviceId: string) => {
+        showDevice(deviceId);
+      },
     };
     bindScheduleView(scheduleViewInput);
     // The Schedules list is a paint slot; a patch that swaps it binds its cards again.
@@ -2063,6 +2073,9 @@ function scheduleStatusName(kind: OpenScheduleKind): string {
   if (kind === "door") {
     return "Door Schedule";
   }
+  if (isReadOnlyScheduleKind(kind)) {
+    return SET_SCHEDULE_INFO[kind].title;
+  }
   return "Patching Schedule";
 }
 
@@ -2187,6 +2200,42 @@ async function showPatchingSheet(): Promise<void> {
   render();
 }
 
+/**
+ * Put on Sheets for the set's printed schedules (camera N, access I, AV K,
+ * cable and materials D): the one step that adds them to the set. After it
+ * they update with every edit, so the button turns into Go to Sheets.
+ */
+async function putScheduleOnSheets(): Promise<void> {
+  const kind = currentScheduleKind();
+  const printed = kind ? printedKindOf(kind) : null;
+  if (!state.document || !kind || !printed) {
+    return;
+  }
+  const idsOf = (): string[] => allSheets(state.document!).filter((sheet) => setScheduleKindOfSheet(sheet) === printed).map((sheet) => sheet.id);
+  try {
+    const before = idsOf();
+    if (before.length === 0) {
+      state.document = applyTracked({ document: state.document, action: { type: "putScheduleOnSheets", kind: printed } });
+      await persistOpen("Saved");
+    }
+    const after = idsOf();
+    const first = after[0] ?? null;
+    if (first) openSheet(first);
+    const list = after.map(drawingNumber).join(", ");
+    const section = SET_SCHEDULE_INFO[printed].section;
+    setStatus(
+      before.length === 0
+        ? `Added ${after.length === 1 ? "Sheet" : "Sheets"} ${list} in Section ${section}. ${after.length === 1 ? "It prints" : "They print"} with the set and update with every edit.`
+        : `${SET_SCHEDULE_INFO[printed].title}: ${after.length === 1 ? "Sheet" : "Sheets"} ${list}`,
+      "ok",
+      first,
+    );
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't put that schedule on Sheets", "error");
+  }
+  render();
+}
+
 async function closeSchedule(): Promise<void> {
   if (!state.document) {
     return;
@@ -2228,6 +2277,13 @@ async function exportScheduleXlsx(): Promise<void> {
     // (owner's decision 2026-09-29), and the copy remembers it was automatic.
     const rooms = await planRoomsOf(state.document);
     const shown = withAutoLocations(state.document, autoRoomsFor(state.document, rooms));
+    if (isReadOnlyScheduleKind(kind)) {
+      // Read off the model: the file goes out, nothing to remember for an import.
+      downloadBytes(serializeSetScheduleXlsx(shown, kind), setScheduleFileName(state.document.project.name, kind), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      setStatus(`Exported ${scheduleStatusName(kind)}`);
+      render();
+      return;
+    }
     const bytes = kind === "patching" ? serializePatchingXlsx(shown) : serializeScheduleXlsx(shown, kind);
     state.document = applyTracked({
       document: state.document,
@@ -2255,6 +2311,12 @@ async function copySchedule(): Promise<void> {
   try {
     const rooms = await planRoomsOf(state.document);
     const shown = withAutoLocations(state.document, autoRoomsFor(state.document, rooms));
+    if (isReadOnlyScheduleKind(kind)) {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(serializeSetScheduleTsv(shown, kind));
+      setStatus("Copied Schedule");
+      render();
+      return;
+    }
     const tsv = kind === "patching" ? serializePatchingTsv(shown) : serializeScheduleTsv(shown, kind);
     state.document = applyTracked({
       document: state.document,

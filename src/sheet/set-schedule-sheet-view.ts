@@ -1,0 +1,55 @@
+import type { PlotDocument, Sheet } from "../document/model.ts";
+import { SET_SCHEDULE_INFO } from "../document/set-schedules/index.ts";
+import { schedulePageItems, type ScheduleItem } from "../document/set-schedules/layout.ts";
+import { setScheduleKindOfSheet, setScheduleLayout, setSchedulePageOf } from "../document/set-schedules/sheets.ts";
+import { viewportBoxInches } from "../document/sheet.ts";
+
+/**
+ * A schedule Sheet on the desk: the same items the Issue prints
+ * (set-schedules/layout.ts), as one SVG in Viewport inches. The body type is
+ * Helvetica squeezed to 82 %, as the PDF sets Arial Narrow, so a row wraps on
+ * screen exactly where it wraps on paper.
+ */
+
+function esc(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+const r = (value: number): string => String(Math.round(value * 1000) / 1000);
+
+function itemSvg(item: ScheduleItem): string {
+  switch (item.kind) {
+    case "fill":
+      return `<rect class="ss-fill" x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" fill="${item.color}"/>`;
+    case "rule":
+      return `<line class="ds-rule${item.heavy ? " is-heavy" : ""}" x1="${r(item.x1)}" y1="${r(item.y1)}" x2="${r(item.x2)}" y2="${r(item.y2)}"/>`;
+    case "text": {
+      const size = r(item.sizePt / 72);
+      // Body rows print in Arial Narrow (82 % wide); headers and the title in bold Arial.
+      const squeeze = item.bold ? "" : ` transform="translate(${r(item.x)} ${r(item.y)}) scale(0.82 1)"`;
+      const at = item.bold ? ` x="${r(item.x)}" y="${r(item.y)}"` : ` x="0" y="0"`;
+      return `<text class="ds-text${item.bold ? " is-bold" : ""}"${at}${squeeze} font-size="${size}">${esc(item.text)}</text>`;
+    }
+  }
+}
+
+/** Cached per Sheet object and model state: a long schedule is many items to rebuild on every paint. */
+const cache = new WeakMap<Sheet, { key: unknown[]; svg: string }>();
+
+export function renderSetScheduleSheetSvg(input: { document: PlotDocument; sheet: Sheet }): string {
+  const kind = setScheduleKindOfSheet(input.sheet);
+  if (!kind) return "";
+  const key = [input.document.devices, input.document.typicals, input.document.cableTypes, input.document.stencil, input.document.sections];
+  const hit = cache.get(input.sheet);
+  if (hit && hit.key.every((item, index) => item === key[index])) return hit.svg;
+  const box = viewportBoxInches(input.sheet);
+  const layout = setScheduleLayout(input.document, kind);
+  const page = Math.max(0, setSchedulePageOf(input.document.sections, input.sheet));
+  const items = schedulePageItems(layout, page, SET_SCHEDULE_INFO[kind].title);
+  const svg = `<svg class="detail-sheet schedule-sheet" data-schedule-sheet="${kind}" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
+      <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
+      ${items.map(itemSvg).join("")}
+    </svg>`;
+  cache.set(input.sheet, { key, svg });
+  return svg;
+}

@@ -72,22 +72,55 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 /** A frozen header row, the way a schedule reads in Excel. */
 const FROZEN_HEADER = `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft"/></sheetView></sheetViews>`;
 
-export function writeXlsxSheet(input: { sheetName: string; rows: readonly (readonly string[])[] }): Uint8Array {
-  const name = input.sheetName.replace(/[\\/*?:[\]]/g, " ").slice(0, 31) || "Schedule";
-  const sheetRows = input.rows
+export type XlsxTab = { readonly sheetName: string; readonly rows: readonly (readonly string[])[] };
+
+export function writeXlsxSheet(input: XlsxTab): Uint8Array {
+  return writeXlsxBook([input]);
+}
+
+/** A tab name Excel accepts: no \\ / * ? : [ ], at most 31 characters, unique in the book. */
+function tabNames(tabs: readonly XlsxTab[]): string[] {
+  const used = new Set<string>();
+  return tabs.map((tab) => {
+    const base = tab.sheetName.replace(/[\\/*?:[\]]/g, " ").slice(0, 31).trim() || "Schedule";
+    let name = base;
+    for (let n = 2; used.has(name.toLowerCase()); n += 1) name = `${base.slice(0, 27)} (${n})`;
+    used.add(name.toLowerCase());
+    return name;
+  });
+}
+
+function sheetXml(rows: readonly (readonly string[])[]): string {
+  const sheetRows = rows
     .map((row, rowIndex) => {
       const cells = row.map((value, colIndex) => cellXml(value, rowIndex, colIndex)).join("");
       return `<row r="${rowIndex + 1}">${cells}</row>`;
     })
     .join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+${FROZEN_HEADER}${colsXml(rows)}<sheetData>${sheetRows}</sheetData>
+</worksheet>`;
+}
 
+/** One workbook, one tab per schedule, each with its bold frozen header row. */
+export function writeXlsxBook(tabs: readonly XlsxTab[]): Uint8Array {
+  const list = tabs.length > 0 ? tabs : [{ sheetName: "Schedule", rows: [] }];
+  const names = tabNames(list);
+  const overrides = list
+    .map((_, index) => `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`)
+    .join("\n");
+  const sheets = names.map((name, index) => `<sheet name="${xmlEscape(name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join("");
+  const rels = list
+    .map((_, index) => `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`)
+    .join("\n");
   const files: Record<string, Uint8Array> = {
     "[Content_Types].xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
 <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
 <Default Extension="xml" ContentType="application/xml"/>
 <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+${overrides}
 <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
 </Types>`),
     "_rels/.rels": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -96,19 +129,18 @@ export function writeXlsxSheet(input: { sheetName: string; rows: readonly (reado
 </Relationships>`),
     "xl/workbook.xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheets><sheet name="${xmlEscape(name)}" sheetId="1" r:id="rId1"/></sheets>
+<sheets>${sheets}</sheets>
 </workbook>`),
     "xl/_rels/workbook.xml.rels": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+${rels}
+<Relationship Id="rId${list.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
 </Relationships>`),
     "xl/styles.xml": strToU8(STYLES_XML),
-    "xl/worksheets/sheet1.xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-${FROZEN_HEADER}${colsXml(input.rows)}<sheetData>${sheetRows}</sheetData>
-</worksheet>`),
   };
+  list.forEach((tab, index) => {
+    files[`xl/worksheets/sheet${index + 1}.xml`] = strToU8(sheetXml(tab.rows));
+  });
   return zipSync(files);
 }
 

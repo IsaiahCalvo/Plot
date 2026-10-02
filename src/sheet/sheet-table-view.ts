@@ -1,5 +1,6 @@
 import { PATCHING_HEADERS, patchingRowsOf, type PatchingRowView } from "../document/patching.ts";
-import { scheduleRowsOf, scheduleTitle, type OpenScheduleKind, type ScheduleRowView } from "../document/schedule.ts";
+import { isReadOnlyScheduleKind, scheduleRowsOf, scheduleTitle, type OpenScheduleKind, type ScheduleRowView } from "../document/schedule.ts";
+import { SET_SCHEDULE_INFO, setScheduleOf, tableRows } from "../document/set-schedules/index.ts";
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import type { SheetTable } from "../document/sheet-table.ts";
 import { MIN_SHEET_TABLE_HEIGHT_IN, MIN_SHEET_TABLE_WIDTH_IN } from "../document/sheet-table.ts";
@@ -17,6 +18,10 @@ function cellsOf(kind: OpenScheduleKind, document: PlotDocument): { headers: rea
       headers: PATCHING_HEADERS,
       rows: rows.map((row) => patchingCells(row)),
     };
+  }
+  if (isReadOnlyScheduleKind(kind)) {
+    const [headers = [], ...rows] = tableRows(setScheduleOf(document, kind));
+    return { headers, rows };
   }
   const rows = scheduleRowsOf(document, kind);
   return {
@@ -46,6 +51,7 @@ function patchingCells(row: PatchingRowView): readonly string[] {
 }
 
 function titleOf(kind: OpenScheduleKind): string {
+  if (isReadOnlyScheduleKind(kind)) return SET_SCHEDULE_INFO[kind].title;
   return kind === "patching" ? "Patching Schedule" : scheduleTitle(kind);
 }
 
