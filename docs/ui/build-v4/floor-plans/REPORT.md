@@ -16,7 +16,7 @@ Built 2026-10-02 on `plot-v4/floor-plans`.
 ## Proof
 
 - `npx tsc --noEmit` is clean.
-- Vitest: 1,906 pass. Five browser-test files cannot start here because this machine lacks the browser they ask for.
+- Vitest: 1,903 pass, none fail. Five browser-test files cannot start here because this machine lacks the browser they ask for.
 - Three walks each pass every check, on desktop and on a phone:
   - `scripts/floor-plans-walk.mjs`: 14 checks
   - `pathways-walk.mjs`: 30 checks
