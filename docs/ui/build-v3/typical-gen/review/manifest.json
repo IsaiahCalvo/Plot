@@ -1365,6 +1365,54 @@
       "plotPng": "v10-rack-plot.png",
       "changed": "One rack elevation, as Elyon's: shelf with the UTI1, TPU60B between the RPK82's two brackets, power strip, ground bar in its own space below it on the left rail; power strip cord to the receptacle, field cables to the ceiling, rack and receptacle heights. No patch panel: nothing in the rack has a network port. Bubbles for small equipment sit in a column beside the rack on leaders.",
       "justified": []
+    },
+    {
+      "region": "a6-verkada-whole",
+      "title": "Door Type A6 (Verkada: AD34 reader, electric strike, door contact, REX motion sensor)",
+      "typical": "a6",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "a6-verkada-whole-plot.svg",
+      "plotPng": "a6-verkada-whole-plot.png",
+      "changed": "EDC library typical: Verkada AD34 on an AC12, AC42 or AC62. Lock wet on the door relay NO and COM, To Access Control Panel. REX motion sensor's relay 1 to REX1 and GND, its power from an unused reader port. Every controller landing listed under Door Operation (Verkada's printed words).",
+      "justified": [
+        "No Schneider counterpart: Verkada doors are EDC's own (sources in verkada-doors.md)."
+      ]
+    },
+    {
+      "region": "a7-verkada-whole",
+      "title": "Door Type A7 (Verkada: AD34 reader, electrified mortise lock with built-in REX)",
+      "typical": "a7",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "a7-verkada-whole-plot.svg",
+      "plotPng": "a7-verkada-whole-plot.png",
+      "changed": "A1-OSDP with the Verkada AD34 and the controller's words. No REX device: L2 Green/White to the lock's REX switch through the hinge, Red/Black cut in the box. Lock on NO and COM, To Access Control Panel.",
+      "justified": []
+    },
+    {
+      "region": "a8-verkada-whole",
+      "title": "Door Type A8 (Verkada: AD34 reader, electric strike, door contact, no REX)",
+      "typical": "a8",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "a8-verkada-whole-plot.svg",
+      "plotPng": "a8-verkada-whole-plot.png",
+      "changed": "A6 without the REX motion sensor and without L2: mechanical free egress, the K-12 add-on door EDC's jobs call 'no REX'.",
+      "justified": []
+    },
+    {
+      "region": "b5-verkada-whole",
+      "title": "Door Type B5 (Verkada: maglock, REX motion sensor and push button, wired as B4)",
+      "typical": "b5",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "b5-verkada-whole-plot.svg",
+      "plotPng": "b5-verkada-whole-plot.png",
+      "changed": "B4's safe wiring on a Verkada controller: the fail-safe maglock wet on NC and COM; motion relay 2 and the button's NC pole break lock power in the box; relay 1 and the button's NO pole on the REX pair (Green/White) to REX1.",
+      "justified": [
+        "Five crossings where the splice rows run across the in-box cables, the same five B4 has as SE-011 draws it."
+      ]
     }
   ]
 }

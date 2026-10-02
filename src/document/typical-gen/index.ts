@@ -35,3 +35,6 @@ export { EDC_CAMERAS } from "./presets/camera-library.ts";
 export { avViews, viewParts } from "./av-view.ts";
 export { avWiringDiagram } from "./av-wiring.ts";
 export { AV_TYPICALS, V1, V2, V3, V4, V5, V6, V7, V8, V9, V10 } from "./presets/av-index.ts";
+export { DOOR_VERKADA_MORTISE, DOOR_VERKADA_NO_REX, DOOR_VERKADA_STRIKE } from "./presets/door-verkada.ts";
+export { DOOR_VERKADA_MAGLOCK } from "./presets/door-verkada-maglock.ts";
+export { VERKADA_READER, controllerTerminations } from "./presets/door-verkada-parts.ts";

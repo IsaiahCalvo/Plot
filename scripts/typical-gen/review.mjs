@@ -44,7 +44,9 @@ const PDFS = {
   madison: process.env.MADISON_PDF ?? inDir("550 Madison", "550 Madison - Security Shop Drawing Submittal Rev2 - 2021-04-28 - 77 pages.pdf"),
   columbia: process.env.COLUMBIA_PDF ?? inDir("Columbia University", "Columbia Site O - Security Shop Drawings Rev4 - 2024-03-01 - 68 pages.pdf"),
 };
-if (!PDFS.se011 || !existsSync(PDFS.se011)) throw new Error("Set SCHNEIDER_PDF to SE-011 (or SCHNEIDER_DIR)");
+// REVIEW_ONLY naming only Plot-only regions (no Schneider side) needs no PDF.
+const plotOnlyRun = !!process.env.REVIEW_ONLY && process.env.REVIEW_ONLY.split(",").every((n) => PLOT_ONLY.some((p) => p.name === n));
+if (!plotOnlyRun && (!PDFS.se011 || !existsSync(PDFS.se011))) throw new Error("Set SCHNEIDER_PDF to SE-011 (or SCHNEIDER_DIR)");
 const SOURCES = { se011: "SE-011 Rev2 (Rock Center)", galaxy: "Galaxy Core and Shell Rev3", madison: "550 Madison submittal Rev2", columbia: "Columbia Site O Rev4" };
 const bogenDir = process.env.BOGEN_DIR;
 const rchPdf = process.env.RCH_AV_PDF ?? inDir("Rockefeller Center Hotel", "RCH - AV System Shop Drawings Rev0 - 2024-05-30 - 18 pages.pdf");
@@ -63,6 +65,11 @@ const jobs = {
   d5: gen.DOOR_CAGE,
   g5: gen.DOOR_SLIDER,
   t1: gen.TURNSTILE,
+  // EDC's Verkada doors (docs/ui/build-v3/typical-gen/verkada-doors.md): no Schneider page, reviewed whole (PLOT_ONLY).
+  a6: gen.DOOR_VERKADA_STRIKE,
+  a7: gen.DOOR_VERKADA_MORTISE,
+  a8: gen.DOOR_VERKADA_NO_REX,
+  b5: gen.DOOR_VERKADA_MAGLOCK,
 };
 // Camera typicals by job and code, the keys review-cameras.mjs uses.
 for (const [job, list] of [["rc", gen.ROCK_CENTER_CAMERAS], ["550", gen.MADISON_550_CAMERAS], ["col", gen.COLUMBIA_CAMERAS], ["gx", gen.GALAXY_CAMERAS]]) {

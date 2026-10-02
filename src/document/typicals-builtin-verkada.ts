@@ -1,0 +1,77 @@
+import { cableTypeIdFor } from "./cable-types.ts";
+import type { CableSpec } from "./device-links.ts";
+import { DOOR_VERKADA_MORTISE, DOOR_VERKADA_NO_REX, DOOR_VERKADA_STRIKE } from "./typical-gen/presets/door-verkada.ts";
+import { DOOR_VERKADA_MAGLOCK } from "./typical-gen/presets/door-verkada-maglock.ts";
+import type { TypicalSpec } from "./typical-gen/types.ts";
+import type { Typical, TypicalPart } from "./typicals.ts";
+
+/**
+ * EDC's Verkada door typicals in the built-in library: a Verkada AD34 reader
+ * on an AC12, AC42 or AC62, every lock powered wet by the controller's door
+ * relay. Sources: docs/ui/build-v3/typical-gen/verkada-doors.md.
+ */
+
+function part(key: number, description: string, maker = "", partNumber = "", byOthers = false): TypicalPart {
+  return { key, description, maker, partNumber, byOthers };
+}
+
+const cables = (...codes: string[]): CableSpec => ({ kind: "list", items: codes.map((code) => ({ cableTypeId: cableTypeIdFor(code), count: 1 })) });
+
+const READER = (key: number) => part(key, "Card Reader", "Verkada", "AD34");
+
+function verkadaDoor(id: string, family: string, number: number, subtitle: string, parts: TypicalPart[], wiring: TypicalSpec, cable: CableSpec): Typical {
+  const [ingress, egress, fireAlarm] = (wiring.notes?.paragraphs ?? []).map((p) => p.replace(/^[^:]+:\s*/, ""));
+  const terminations = wiring.notes?.paragraphs[3];
+  return {
+    id,
+    kind: "door",
+    family,
+    number,
+    title: "Layout and Wiring",
+    subtitle,
+    // Drawn from its wiring, so it prints on the detail sheet and its bubble shows its code.
+    drawing: { kind: "generated", generator: "typical-gen", spec: null },
+    parts,
+    operation: { ingress: ingress ?? "", egress: egress ?? "", fireAlarm: fireAlarm ?? "" },
+    notes: ["Cable Label: xx-Floor Number, yy-Device Number.", ...(terminations ? [terminations] : [])],
+    defaultCable: cable,
+    cableLabelRule: "CR-D-xx-yy",
+    pinned: false,
+    library: { id, version: 1 },
+    wiring,
+  };
+}
+
+export const BUILTIN_A6 = verkadaDoor(
+  "lib-door-a6", "A", 6, "Verkada Door, Electric Strike, REX Motion Sensor",
+  [part(1, "Door Contact"), READER(2), part(3, "Request-to-exit Motion Sensor", "Bosch", "DS160"), part(4, "Electric Strike, fail-secure", "", "", true), part(5, "Junction Box", "", "", true)],
+  DOOR_VERKADA_STRIKE, cables("L"),
+);
+
+export const BUILTIN_A7 = verkadaDoor(
+  "lib-door-a7", "A", 7, "Verkada Door, Electrified Mortise Lock with REX Switch",
+  [part(1, "Door Contact"), READER(2), part(3, "Electrified Mortise Lock with REX Switch", "", "", true), part(4, "Electrified Power Transfer Hinge", "", "", true), part(5, "Junction Box", "", "", true)],
+  DOOR_VERKADA_MORTISE, cables("L"),
+);
+
+export const BUILTIN_A8 = verkadaDoor(
+  "lib-door-a8", "A", 8, "Verkada Door, Electric Strike, No REX",
+  [part(1, "Door Contact"), READER(2), part(3, "Electric Strike, fail-secure", "", "", true), part(4, "Junction Box", "", "", true)],
+  // No REX, so no composite: the three cables the drawing shows.
+  DOOR_VERKADA_NO_REX, cables("L1", "L3", "L4"),
+);
+
+export const BUILTIN_B5 = verkadaDoor(
+  "lib-door-b5", "B", 5, "Verkada Door, Maglock, REX Motion Sensor and Push Button",
+  [
+    part(1, "Door Contact"),
+    READER(2),
+    part(3, "Electromagnetic Lock, fail-safe", "Securitron", "M62", true),
+    part(4, "Request-to-exit Motion Sensor", "Bosch", "DS160"),
+    part(5, "Request-to-exit Push Button, form Z"),
+    part(6, "Junction Box", "", "", true),
+  ],
+  DOOR_VERKADA_MAGLOCK, cables("L", "D1", "E1"),
+);
+
+export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5];

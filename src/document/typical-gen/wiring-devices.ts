@@ -184,7 +184,9 @@ function pushButtonZ(slot: DeviceSlot, terms: string[], top: number): Prim[] {
  */
 function pinRowWords(slot: DeviceSlot, top: number, h: number): Prim[] {
   const { box } = slot;
-  const out: Prim[] = [{ t: "line", x1: box.x, y1: top + pt(38.25), x2: box.x + box.w, y2: top + pt(38.25), w: WEIGHT.thin, tag: "pinRow" }];
+  // The pin strip only when the leads carry pin numbers (Galaxy's reader); a Verkada AD34's leads have none.
+  const strip = slot.terminals.some((t) => t.lead && t.pin);
+  const out: Prim[] = strip ? [{ t: "line", x1: box.x, y1: top + pt(38.25), x2: box.x + box.w, y2: top + pt(38.25), w: WEIGHT.thin, tag: "pinRow" }] : [];
   for (const t of slot.terminals) {
     if (!t.lead) continue; // a screw terminal added later is named the usual way
     const x = slot.pins.get(t.name)! + SE.termTextDx;
