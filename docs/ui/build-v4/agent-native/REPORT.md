@@ -2,10 +2,10 @@
 
 ## What I built
 
-- **`plot` command line** (`node bin/plot.mjs`): jobs, Sheets, Devices, Cable Types, Typicals, wiring, checks, library parts and stencils. `plot act` applies any of the 136 desk actions. Every write goes through the desk's own `applyAction` as one undo step, named as History names it. Replies are JSON, and a mistake writes nothing. `plot undo` and `plot redo` work too.
+- **`plot` command line** (`node bin/plot.mjs`): jobs, Sheets, Devices, Cable Types, Typicals, wiring, checks, library parts and stencils. `plot act` applies any of the 136 desk actions. Every write goes through the desk's own `applyAction` as one undo step, named as History names it. Replies are JSON; a mistake writes nothing.
 - **The same commands in the local API** (`POST /api/agent/run`).
 - **The open desk follows an agent.** It shows "Outside edit: …", and Ctrl+Z in the desk undoes it. If you have an edit waiting, your save stops and asks first.
-- **Guide and skills:** `docs/agents/plot-for-agents.md`, `.claude/skills/plot/` and `.claude/skills/plot-new-system/`. The second one runs from the maker's PDF through the stencil, parts and typical to the checker and an independent review.
+- **Guide and skills:** `docs/agents/plot-for-agents.md`, `.claude/skills/plot/` and `.claude/skills/plot-new-system/`..
 
 ## How I proved it
 
