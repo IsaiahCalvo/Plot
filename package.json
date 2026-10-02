@@ -14,7 +14,8 @@
     "test:watch": "vitest",
     "test:audit": "node scripts/desk-audit.mjs",
     "test:walk": "node scripts/job-walk.mjs",
-    "demo:build": "node scripts/demo/make-floor-plan.mjs scripts/demo/demo-floor-plan.pdf && node scripts/demo/make-aerial.mjs scripts/demo/demo-aerial.png && node scripts/demo/make-demo-job.ts scripts/demo/demo-floor-plan.pdf src/demo/demo-job.json && vite build -c vite.demo.config.ts && node scripts/demo/escape-control.mjs dist-demo/assets"
+    "demo:build": "node scripts/demo/make-floor-plan.mjs scripts/demo/demo-floor-plan.pdf && node scripts/demo/make-aerial.mjs scripts/demo/demo-aerial.png && node scripts/demo/make-demo-job.ts scripts/demo/demo-floor-plan.pdf src/demo/demo-job.json && vite build -c vite.demo.config.ts && node scripts/demo/escape-control.mjs dist-demo/assets",
+    "plot": "node bin/plot.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.3.0",
@@ -35,5 +36,8 @@
     "polygon-clipping": "^0.15.7",
     "polylabel": "^2.1.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "bin": {
+    "plot": "bin/plot.mjs"
   }
 }
