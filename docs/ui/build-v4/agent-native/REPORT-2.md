@@ -8,7 +8,7 @@ Three fresh agents each added a product with only the `plot` command line and th
 |---|---|---|---|
 | Algo 8301 paging adapter | V11 | 4 | Pass |
 | HALO 3C vape sensor | M1 | 3 | Pass |
-| Verkada TD63 keypad intercom | A10 (and the shipped A9 fixed to match) | VERKADA_ROUNDS | VERKADA_RESULT |
+| Verkada TD63 keypad intercom | A10 (and the shipped A9 fixed to match) | 5 | Pass |
 | Lock power supply box (Schneider fidelity audit) | B4 + Altronix | SUPPLY_ROUNDS | SUPPLY_RESULT |
 
 ## What I fixed
