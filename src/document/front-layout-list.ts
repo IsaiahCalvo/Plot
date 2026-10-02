@@ -1,5 +1,5 @@
 import type { DrawingList } from "./front-data.ts";
-import { clip, cloud, delta, HEAVY, lineIn, rule, table, text, wrap, type FrontItem } from "./front-layout-kit.ts";
+import { clip, cloud, delta, HEAVY, lineIn, rule, table, text, widthOf, wrap, type FrontItem } from "./front-layout-kit.ts";
 
 /**
  * The Drawing List, after SE-011's SEC-A04: Drawing Number, Drawing
@@ -11,15 +11,14 @@ import { clip, cloud, delta, HEAVY, lineIn, rule, table, text, wrap, type FrontI
  * last table. Rows never run past the frame: what does not fit is counted.
  */
 
-const NUMBER_W = 2.3;
-const DESC_W = 8.6;
-const ISSUE_W = 0.8;
+const NUMBER_W = 1.7;
+const ISSUE_W = 0.55;
 const GAP = 0.6;
-const TOP = 0.75;
-const HEAD_H = 0.72;
+const TOP = 0.9;
+const HEAD_H = 0.82;
 const PAD = 0.08;
-/** Type sizes tried largest first, each with its one-line row height. */
-const SIZES: readonly { pt: number; rowH: number }[] = [{ pt: 20, rowH: 0.42 }, { pt: 17, rowH: 0.36 }, { pt: 14, rowH: 0.31 }, { pt: 12, rowH: 0.27 }];
+/** SE-011's list type, scaled; it never shrinks, so a long list runs on to another Sheet as Galaxy's does. */
+const SIZES: readonly { pt: number; rowH: number }[] = [{ pt: 17, rowH: 0.34 }];
 
 type Size = (typeof SIZES)[number];
 export type ListTable = { readonly x: number; readonly from: number; readonly to: number };
@@ -27,15 +26,20 @@ export type ListPage = { readonly tables: readonly ListTable[]; readonly log: { 
 export type ListPlan = { readonly size: Size; readonly pages: readonly ListPage[]; readonly unplaced: number; readonly logPlaced: boolean };
 
 const issueCols = (list: DrawingList): number => Math.max(1, list.issues.length);
-export const listTableWidth = (list: DrawingList): number => NUMBER_W + DESC_W + issueCols(list) * ISSUE_W;
+/** The Description column fits its longest title, as SE-011's does, between 4.6 and 7.4 inches. */
+function descW(list: DrawingList): number {
+  const longest = Math.max(0, ...list.rows.map((row) => widthOf(row.title, SIZES[0]!.pt, false)));
+  return Math.min(7.4, Math.max(4.6, longest + PAD * 2 + 0.05));
+}
+export const listTableWidth = (list: DrawingList): number => NUMBER_W + descW(list) + issueCols(list) * ISSUE_W;
 
 function rowHeights(list: DrawingList, size: Size): number[] {
   const step = lineIn(size.pt, 1.2);
-  return list.rows.map((row) => size.rowH + (wrap(row.title, DESC_W - PAD * 2, size.pt).length - 1) * step);
+  return list.rows.map((row) => size.rowH + (wrap(row.title, descW(list) - PAD * 2, size.pt).length - 1) * step);
 }
 
 function logHeight(list: DrawingList): number {
-  return list.issues.length === 0 ? 0 : 0.75 + (list.issues.length + 1) * 0.44;
+  return list.issues.length === 0 ? 0 : 0.75 + (list.issues.length + 1) * 0.64;
 }
 
 /** Rows into tables, tables into pages; then where the Revision Log goes. */
@@ -84,18 +88,21 @@ export function planList(list: DrawingList, w: number, h: number, pages: number)
 function header(out: FrontItem[], list: DrawingList, x: number, size: Size): void {
   const y = TOP;
   const pt = size.pt;
-  out.push({ kind: "box", x, y, w: NUMBER_W, h: HEAD_H }, { kind: "box", x: x + NUMBER_W, y, w: DESC_W, h: HEAD_H });
-  out.push(text(x + NUMBER_W / 2, y + HEAD_H / 2 - 0.03, "Drawing", pt, true, "middle"), text(x + NUMBER_W / 2, y + HEAD_H / 2 + lineIn(pt) - 0.03, "Number", pt, true, "middle"));
-  out.push(text(x + NUMBER_W + DESC_W / 2, y + HEAD_H / 2 + (pt / 72) * 0.35, "Drawing Description", pt, true, "middle"));
+  out.push({ kind: "box", x, y, w: NUMBER_W, h: HEAD_H }, { kind: "box", x: x + NUMBER_W, y, w: descW(list), h: HEAD_H });
+  // The two header lines centered as one block, clear of both rules.
+  const cap = (pt / 72) * 0.72;
+  const step = lineIn(pt, 1.2);
+  out.push(text(x + NUMBER_W / 2, y + HEAD_H / 2 - step / 2 + cap / 2, "Drawing", pt, true, "middle"), text(x + NUMBER_W / 2, y + HEAD_H / 2 + step / 2 + cap / 2, "Number", pt, true, "middle"));
+  out.push(text(x + NUMBER_W + descW(list) / 2, y + HEAD_H / 2 + (pt / 72) * 0.35, "Drawing Description", pt, true, "middle"));
   for (let i = 0; i < issueCols(list); i += 1) {
-    const left = x + NUMBER_W + DESC_W + i * ISSUE_W;
+    const left = x + NUMBER_W + descW(list) + i * ISSUE_W;
     out.push({ kind: "box", x: left, y, w: ISSUE_W, h: HEAD_H });
     const issue = list.issues[i];
     if (issue) out.push(text(left + ISSUE_W / 2, y + HEAD_H / 2 + (pt / 72) * 0.35, clip(issue.number, ISSUE_W - 0.08, pt, true), pt, true, "middle"));
   }
 }
 
-/** A heavy rule where one Section's Sheets end and the next begin, as SE-011 draws it. */
+/** A heavy rule where one Section's Sheets end and the next begin, as SE-011 draws one under A04. */
 function sectionRules(out: FrontItem[], list: DrawingList, table: ListTable, size: Size, x: number, w: number): void {
   const heights = rowHeights(list, size);
   let y = TOP + HEAD_H;
@@ -107,17 +114,18 @@ function sectionRules(out: FrontItem[], list: DrawingList, table: ListTable, siz
 
 function tableItems(out: FrontItem[], list: DrawingList, part: ListTable, size: Size): number {
   const tw = listTableWidth(list);
-  out.push(text(part.x, 0.55, "Drawing List", size.pt, true));
-  if (list.issues.length > 0) out.push(text(part.x + tw, 0.55, "Revision Number", size.pt, true, "end"));
+  out.push(text(part.x, 0.45, "Drawing List", size.pt, true));
+  if (list.issues.length > 0) out.push(text(part.x + tw, 0.45, "Revision Number", size.pt, true, "end"));
   header(out, list, part.x, size);
   const rows = list.rows.slice(part.from, part.to).map((row) => [row.number, row.title, ...(list.issues.length === 0 ? [""] : row.marks.map((mark) => (mark ? "X" : "")))]);
-  const columns = [{ label: "", w: NUMBER_W, align: "middle" as const }, { label: "", w: DESC_W }, ...Array.from({ length: issueCols(list) }, () => ({ label: "", w: ISSUE_W, align: "middle" as const }))];
+  const columns = [{ label: "", w: NUMBER_W, align: "middle" as const }, { label: "", w: descW(list) }, ...Array.from({ length: issueCols(list) }, () => ({ label: "", w: ISSUE_W, align: "middle" as const }))];
   const bottom = table(out, { x: part.x, y: TOP + HEAD_H, columns, rows, sizePt: size.pt, rowH: size.rowH, headH: 0 });
   sectionRules(out, list, part, size, part.x, tw);
   if (list.issues.length > 0) {
     // The cloud hugs the newest column; its delta sits off the bottom right corner.
-    const left = part.x + NUMBER_W + DESC_W + (list.issues.length - 1) * ISSUE_W;
-    out.push(cloud(left - 0.05, TOP - 0.05, ISSUE_W + 0.1, bottom - TOP + 0.1));
+    const left = part.x + NUMBER_W + descW(list) + (list.issues.length - 1) * ISSUE_W;
+    // Small scallops so the cloud stays clear of the next column's X marks.
+    out.push(cloud(left - 0.02, TOP - 0.02, ISSUE_W + 0.04, bottom - TOP + 0.04, undefined, 0.1));
     delta(out, left + ISSUE_W + 0.4, bottom + 0.1, 0.4, list.issues.at(-1)!.number);
   }
   return bottom;
@@ -125,10 +133,10 @@ function tableItems(out: FrontItem[], list: DrawingList, part: ListTable, size: 
 
 function logItems(out: FrontItem[], list: DrawingList, at: { x: number; y: number }, w: number): void {
   // SE-011's log: a plain bold title at the list's own size, no rule.
-  out.push(text(at.x, at.y + 0.3, "Revision Log", 17, true));
+  out.push(text(at.x, at.y + 0.3, "Revision Log", SIZES[0]!.pt, true));
   let y = at.y + 0.5;
   const columns = [{ label: "Rev", w: w * 0.08, align: "middle" as const }, { label: "Date", w: w * 0.14, align: "middle" as const }, { label: "Description", w: w * 0.38 }, { label: "Reflects Changes Up To", w: w * 0.4 }];
-  y = table(out, { x: at.x, y, columns, rows: list.issues.map((issue) => [issue.number, issue.date, issue.description, issue.basis]), sizePt: 16, rowH: 0.4 });
+  y = table(out, { x: at.x, y, columns, rows: list.issues.map((issue) => [issue.number, issue.date, issue.description, issue.basis]), sizePt: SIZES[0]!.pt, rowH: SIZES[0]!.rowH });
   void y;
 }
 
@@ -146,7 +154,8 @@ export function drawingListItems(list: DrawingList, x0: number, w: number, h: nu
   if (list.issues.length === 0 && page === 0) {
     out.push({ kind: "hint", x: x0, y: bottom + 0.45, text: "No issue yet. Issue the set and it gets a revision column with an X for each Sheet.", sizePt: 18 });
   }
-  if (mine.log) logItems(out, list, { x: x0 + mine.log.x, y: mine.log.y }, listTableWidth(list));
+  // The log reads wider than a narrow list, up to the frame's edge.
+  if (mine.log) logItems(out, list, { x: x0 + mine.log.x, y: mine.log.y }, Math.min(Math.max(listTableWidth(list), 10), w - mine.log.x));
   const last = page === pages - 1;
   if (last && (plan.unplaced > 0 || !plan.logPlaced)) {
     const what = plan.unplaced > 0 ? `${plan.unplaced} more Sheet${plan.unplaced === 1 ? "" : "s"} and the Revision Log do not fit.` : "The Revision Log does not fit.";

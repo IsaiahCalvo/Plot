@@ -581,7 +581,7 @@
 
 /* Rules and rings carry their own weight; a CSS width would flatten the heavy ones. */
 .front-sheet .fs-box {
-  stroke-width: 0.01;
+  stroke-width: 0.022;
 }
 
 .front-sheet .fs-text {

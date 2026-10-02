@@ -62,9 +62,9 @@ describe("the Drawing List", () => {
   });
 
   it("keeps a long list inside the frame and runs it on to a second Drawing List Sheet", () => {
-    let doc = job(200);
+    let doc = job(400);
     doc = act(doc, { type: "recordIssue", issue: { number: "0", date: "10/02/26", description: "Submittal", basis: "", by: "IC" } });
-    expect(drawingList(doc).rows).toHaveLength(203);
+    expect(drawingList(doc).rows).toHaveLength(403);
     const short = listOverflow(doc);
     expect(short.sheets).toBeGreaterThan(0);
     expect(setWarnings(doc).some((item) => item.kind === "listShort")).toBe(true);
@@ -75,7 +75,7 @@ describe("the Drawing List", () => {
     expect(b!.titleBlock.drawingTitle).toBe("Drawing List (continued)");
     expect(listOverflow(doc)).toEqual({ sheets: 0, log: true });
     const numbers = [a!, b!].flatMap((sheet) => words(frontItems(doc, sheet)).filter((word) => /^B\d+$/.test(word)));
-    expect(new Set(numbers).size).toBe(200);
+    expect(new Set(numbers).size).toBe(400);
     expect(inside(frontItems(doc, b!), b!)).toBe(true);
     expect(setWarnings(doc).some((item) => item.kind === "listShort")).toBe(false);
   });

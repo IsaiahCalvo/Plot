@@ -21,8 +21,10 @@ export type LegendInput = {
 
 const HEAD_PT = 21;
 /** The Device Labeling box's own small bold headings. */
-const SUB_PT = 14;
+const SUB_PT = 16;
 const BODY_PT = 16;
+/** The bubble's and leaders' weight: SE-011's 0.75 pt, scaled. */
+const LEAD = 0.022;
 
 function symbolsColumn(out: FrontItem[], rows: readonly LegendSymbol[], x: number, w: number, h: number): void {
   let y = heading(out, x, 0.2, w, "Symbols", HEAD_PT);
@@ -31,14 +33,15 @@ function symbolsColumn(out: FrontItem[], rows: readonly LegendSymbol[], x: numbe
     return;
   }
   // SE-011's pitch is 0.21 in on ANSI B, 0.46 in here; a long list tightens to fit.
-  const rowH = Math.max(0.3, Math.min(0.46, (h - y - 0.2) / rows.length));
-  const size = Math.min(0.5, rowH * 0.8);
+  const rowH = Math.max(0.3, Math.min(0.55, (h - y - 0.2) / rows.length));
+  // SE-011's symbols stand about 80 percent of their row.
+  const size = Math.min(0.62, rowH * 1.15);
   const body = Math.min(BODY_PT, Math.max(9, rowH * 36));
   for (const row of rows) {
     const mid = y + rowH / 2;
     out.push({ kind: "figure", figure: row.figure, cx: x + 0.35, cy: mid, size });
     // The name only: the codes live in Abbreviations, as on every Schneider Legend.
-    out.push(text(x + 0.85, mid + (body / 72) * 0.35, clip(row.name, w - 0.95, body), body));
+    out.push(text(x + 0.95, mid + (body / 72) * 0.35, clip(row.name, w - 1.05, body), body));
     y += rowH;
   }
 }
@@ -78,10 +81,10 @@ function lead(out: FrontItem[], x: number, y: number, w: number, code: string, r
 /** A leader from the bubble to its heading: up or down, then across, with an open arrowhead on the bubble. */
 function leader(out: FrontItem[], from: { x: number; y: number }, toY: number, toX: number): void {
   const up = toY < from.y;
-  const head = 0.09;
-  out.push(rule(from.x, from.y, from.x, toY), rule(from.x, toY, toX, toY));
+  const head = 0.12;
+  out.push(rule(from.x, from.y, from.x, toY, LEAD), rule(from.x, toY, toX, toY, LEAD));
   const tip = up ? -1 : 1;
-  out.push(rule(from.x, from.y, from.x - head * 0.6, from.y + tip * head), rule(from.x, from.y, from.x + head * 0.6, from.y + tip * head));
+  out.push(rule(from.x, from.y, from.x - head * 0.6, from.y + tip * head, LEAD), rule(from.x, from.y, from.x + head * 0.6, from.y + tip * head, LEAD));
 }
 
 /** SE-011's Device Labeling: the bubble on the left, each part's meaning to its right, tied by leaders. */
@@ -93,7 +96,7 @@ function labelingBlock(out: FrontItem[], labeling: Labeling, x: number, y0: numb
   out.push({ kind: "circle", cx, cy, r });
   out.push(text(cx, cy - (labeling.bubble ? 0.1 : -0.06), labeling.pattern, 11, false, "middle"));
   if (labeling.bubble) {
-    out.push(rule(cx - r, cy, cx + r, cy), rule(cx, cy, cx, cy + r));
+    out.push(rule(cx - r, cy, cx + r, cy, LEAD), rule(cx, cy, cx, cy + r, LEAD));
     out.push(text(cx - r * 0.45, cy + 0.27, "AA", 11, false, "middle"), text(cx + r * 0.45, cy + 0.27, "BB", 11, false, "middle"));
   }
   const tx = cx + r + 0.75;
@@ -127,7 +130,7 @@ function labelingBlock(out: FrontItem[], labeling: Labeling, x: number, y0: numb
   lead(out, tx, y + lineIn(BODY_PT, 1.5), tw, "AA", "refers to the cable the device takes.");
 }
 
-const CABLE_COLUMNS: readonly [string, number][] = [["Type", 0.08], ["Description", 0.18], ["Applications", 0.29], ["Installation", 0.15], ["Manufacturer", 0.13], ["Part No.", 0.17]];
+const CABLE_COLUMNS: readonly [string, number][] = [["Type", 0.07], ["Description", 0.17], ["Applications", 0.34], ["Installation", 0.15], ["Manufacturer", 0.13], ["Part No.", 0.14]];
 
 /**
  * SE-011's open table: underlined plain headers, no rules, cells wrapped to

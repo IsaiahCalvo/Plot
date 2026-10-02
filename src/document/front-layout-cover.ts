@@ -13,6 +13,10 @@ import { EDC_LOGO_ASPECT } from "./print-logo.ts";
 
 const BIG = 78;
 const BODY = 52;
+/** The company block's type: SE-011's, scaled. */
+const COMPANY = 26;
+/** SE-011 packs Submittal, Systems and date closer than its other lines. */
+const TIGHT = 0.89;
 /** SE-011's line pitch: 1.65 times the type size. */
 const PITCH = 1.65;
 const SHEET_W = 36;
@@ -31,11 +35,11 @@ export function coverLines(facts: CoverFacts): Line[] {
     { value: facts.site, sizePt: BODY, pitchIn: 2.54 },
     { value: facts.address, sizePt: BODY },
     { value: facts.submittal ? `Submittal Number: ${facts.submittal}` : "", sizePt: BODY },
-    { value: facts.systems, sizePt: BODY },
-    { value: longDate(facts.date), sizePt: BODY },
+    { value: facts.systems, sizePt: BODY, pitchIn: TIGHT },
+    { value: longDate(facts.date), sizePt: BODY, pitchIn: TIGHT },
     { value: facts.jobNumber ? `Project Number: ${facts.jobNumber}` : "", sizePt: BIG, pitchIn: 1.5 },
     { value: facts.revision ? `Revision ${facts.revision}` : "", sizePt: BIG, pitchIn: 2.6 },
-    { value: facts.basis ? `(${facts.basis})` : "", sizePt: BIG },
+    { value: facts.basis ? `(${facts.basis})` : "", sizePt: BIG, pitchIn: 1.1 },
   ];
   return lines.filter((line) => line.value.trim());
 }
@@ -51,8 +55,8 @@ function companyItems(facts: CoverFacts, x: number, y: number, w: number): Front
   const words = [...address, facts.company.phone, facts.company.site].filter((item) => item.trim());
   let line = y + logoH + 0.55;
   for (const word of words) {
-    out.push(text(x + 0.1, line, word, 24));
-    line += lineIn(24, 1.25);
+    out.push(text(x + 0.1, line, word, COMPANY));
+    line += lineIn(COMPANY, 1.25);
   }
   return out;
 }
