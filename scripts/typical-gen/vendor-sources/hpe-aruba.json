@@ -13,6 +13,59 @@
    "spread": 0.15
   }
  },
+ "logos": [
+  {
+   "name": "aruba-wordmark",
+   "glyphs": [
+    "201acd8aea",
+    "e051223f7b"
+   ],
+   "min": 1,
+   "aspect": [
+    2.5,
+    6.0
+   ]
+  },
+  {
+   "name": "instant-on-wordmark",
+   "glyphs": [
+    "c23b304eea",
+    "66c1e01c79",
+    "b37218068a",
+    "e4080224ef"
+   ],
+   "min": 1,
+   "aspect": [
+    4.0,
+    9.0
+   ]
+  },
+  {
+   "name": "instant-on-letters",
+   "glyphs": [
+    "784e159d9e",
+    "94a1cc46ea",
+    "2fe64a58f1",
+    "a22e2b58aa",
+    "00445195d7",
+    "999b44598b",
+    "b7907ff71a"
+   ],
+   "min": 4,
+   "chain": 1.0
+  },
+  {
+   "name": "hpe-element",
+   "fills": [
+    "#01a982"
+   ],
+   "min": 1,
+   "aspect": [
+    2.0,
+    3.2
+   ]
+  }
+ ],
  "looks": [
   {
    "id": "2930f-24g-4sfp",

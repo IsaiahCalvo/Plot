@@ -9,6 +9,23 @@
    "spread": 0.15
   }
  },
+ "logos": [
+  {
+   "name": "leviton-wordmark",
+   "glyphs": [
+    "0694cfccb4",
+    "213a48ff9a",
+    "4b3e98dc05",
+    "6454bdc374",
+    "71ea0edb1a",
+    "a4a2649b06",
+    "f8416e0ff3"
+   ],
+   "min": 4,
+   "chain": 1.0,
+   "pad": 1.2
+  }
+ ],
  "looks": [
   {
    "id": "5g596-u12",

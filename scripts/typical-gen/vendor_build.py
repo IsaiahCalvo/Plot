@@ -18,6 +18,7 @@ from products_vector import clean_view
 from vendor_clip import silhouette, visible
 from vendor_contrast import render, seen
 from vendor_emf import XLINK, emf_to_svg, svg_items
+from vendor_logos import drop_logos
 from vendor_seams import cut, seams
 from vendor_text import text_boxes
 
@@ -56,7 +57,7 @@ def _is_frame(ln, fw, fh, tol):
     return a < tol and b < tol and abs(c - fw) < tol * 4 and abs(d - fh) < tol * 4
 
 
-def emf_image(cache: Path, stats, k=1.0, contrast=True, rel=None, boxes=None):
+def emf_image(cache: Path, stats, k=1.0, contrast=True, rel=None, boxes=None, logos=None, found=None, held=None):
     """on_image for svg_items: an EMF picture's visible lines, its art box fitted to the image box."""
     def on_image(el, m):
         data = base64.b64decode(el.get(XLINK).split(",", 1)[1])
@@ -69,12 +70,17 @@ def emf_image(cache: Path, stats, k=1.0, contrast=True, rel=None, boxes=None):
         root = ET.parse(svg).getroot()
         fw, fh = _frame(root)
         items, clips = svg_items(root)
+        gone = []
+        items = drop_logos(items, logos, found, gone=gone)  # makers' logos and wordmarks (vendor_logos.py)
         painted = []
         lines = visible(items, clips, 0.0008 * max(fw, fh), (fw, fh), painted)
         lines = [ln for ln in lines if not _is_frame(ln, fw, fh, 0.01 * max(fw, fh))]
         if not lines:
             return []
         a0, b0, a1, b1 = _bbox([p for ln in lines for p in ln])
+        if gone:  # the art box is fitted as if the logo were still there, so nothing shifts
+            a0, b0 = min(a0, min(g[0] for g in gone)), min(b0, min(g[1] for g in gone))
+            a1, b1 = max(a1, max(g[2] for g in gone)), max(b1, max(g[3] for g in gone))
         x, y, w, hh = (float(el.get(a) or 0) for a in ("x", "y", "width", "height"))
         if contrast:  # keep what shows on Inkscape's render of the same picture
             pad = 0.01 * max(a1 - a0, b1 - b0)
@@ -98,6 +104,10 @@ def emf_image(cache: Path, stats, k=1.0, contrast=True, rel=None, boxes=None):
         for ln in lines:
             pts = [(x + (p[0] - a0) * sx, y + (p[1] - b0) * sy) for p in ln]
             out.append([(m.a * px + m.c * py + m.e, m.b * px + m.d * py + m.f) for px, py in pts])
+        if held is not None:  # page points where a dropped logo was, so the view keeps its extent
+            for g in gone:
+                for px, py in ((x + (g[0] - a0) * sx, y + (g[1] - b0) * sy), (x + (g[2] - a0) * sx, y + (g[3] - b0) * sy)):
+                    held.append((m.a * px + m.c * py + m.e, m.b * px + m.d * py + m.f))
         return out
     return on_image
 
@@ -111,17 +121,19 @@ def _segs(lines):
 
 
 def master_view(root, cache: Path, scale=10.0, drop=None, speck=SPECK, merge=0.015, contrast=True, rel=None,
-                text=True):
+                text=True, logos=None, found=None):
     """A Plot view {size, prims} at full size (inches) from one vss2xhtml master page."""
     k = page_units(root) * scale
-    stats, boxes = [], []
-    items, clips = svg_items(root, emf_image(cache, stats, k, contrast, rel, boxes))
+    stats, boxes, held, gone = [], [], [], []
+    items, clips = svg_items(root, emf_image(cache, stats, k, contrast, rel, boxes, logos, found, held))
+    items = drop_logos(items, logos, found, gone=gone)  # a logo drawn as Visio geometry on the page itself
+    held += [(g[0], g[1]) for g in gone] + [(g[2], g[3]) for g in gone]
     lines = visible(items, clips, 0.002 / k)
     lines = cut(lines, seams(boxes, 0.03 / k), 0.03 / k)
     lines = [[(p[0] * k, p[1] * k) for p in ln] for ln in lines]
     if not lines:
         return None, stats
-    x0, y0, x1, y1 = _bbox([p for ln in lines for p in ln])
+    x0, y0, x1, y1 = _bbox([p for ln in lines for p in ln] + [(p[0] * k, p[1] * k) for p in held])
     W, H = x1 - x0, y1 - y0
     heavy, light = [], []
     for ln in lines:

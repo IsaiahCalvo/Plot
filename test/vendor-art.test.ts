@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  markPrints,
   PRODUCT_MODELS,
+  PRODUCT_STENCILS,
   parseVendorArt,
   productModel,
   productStencil,
@@ -12,11 +14,14 @@ import {
   vendorBundles,
   VENDOR_ART_FORMAT,
 } from "../src/document/typical-gen/symbols/products/index.ts";
+import type { ProductStencil } from "../src/document/typical-gen/symbols/products/index.ts";
 import { readVendorArt, vendorArtDir } from "../src/node/vendor-art.ts";
 
 /** Vendor stencil art (scripts/typical-gen/extract-vendor.py, docs/ui/build-v3/stencils/vendor-import.md). */
 
 const ROOT = join(import.meta.dirname, "..");
+/** Prints (markPrints) of logo marks the first vendor build let through: hashes, never the art. */
+const KNOWN_MARKS = JSON.parse(readFileSync(join(import.meta.dirname, "vendor-logo-marks.json"), "utf8")) as { marks: Record<string, string> };
 
 function bundle(maker = "acme", extra: Record<string, unknown> = {}) {
   const view = { size: [19, 1.75], prims: [{ t: "path", w: 0.35, segs: [["M", 0, 0], ["L", 19, 0], ["L", 19, 1.75], ["L", 0, 1.75], ["Z"]] }] };
@@ -116,4 +121,43 @@ describe("vendor art", () => {
       }
     }
   }, 120_000);
+
+  it("finds a known logo mark or a wordmark text in a look", () => {
+    const looks = bundle().stencils as unknown as ProductStencil[];
+    const mark = markPrints(looks[0]!.views.front!)[0]!;
+    expect(mark).toMatch(/^1900x175\/4\/[0-9a-f]+$/);
+    expect(logoFindings(looks, new Map())).toEqual([]);
+    expect(logoFindings(looks, new Map([[mark, "test mark"]]))).toHaveLength(2); // front and rear
+    const text = bundle();
+    (text.stencils[0]!.views.rear as { prims: unknown[] }).prims.push({ t: "text", text: "PANDUIT", w: 0, segs: [] });
+    expect(logoFindings(text.stencils as unknown as ProductStencil[], new Map()).join()).toMatch(/PANDUIT/);
+  });
+
+  it("no maker logo or wordmark in any look: built-in, and every bundle in PLOT_VENDOR_ART (when set)", () => {
+    const known = new Map(Object.entries(KNOWN_MARKS.marks));
+    expect(known.size).toBeGreaterThan(10);
+    const { bundles } = readVendorArt(vendorArtDir());
+    const looks = [...PRODUCT_STENCILS, ...bundles.flatMap((b) => b.stencils)];
+    expect(logoFindings(looks, known)).toEqual([]);
+  }, 120_000);
 });
+
+/** Wordmarks of the makers whose art Plot draws. A prim carrying one of these as text is a logo. */
+const WORDMARK = /\b(aruba|hpe|hewlett|fortinet|forti\w+|leviton|panduit|apc|schneider|instant\s*on|verkada|axis|schlage|allegion|bogen|algo)\b/i;
+
+/** Every logo mark or wordmark text in these looks, as "<look> <view>: what". */
+function logoFindings(looks: ProductStencil[], known: Map<string, string>): string[] {
+  const out: string[] = [];
+  for (const s of looks) {
+    for (const [name, v] of Object.entries(s.views)) {
+      for (const p of v.prims as unknown as Record<string, unknown>[]) {
+        if (p.t !== "path") out.push(`${s.id} ${name}: a ${String(p.t)} prim`);
+        for (const [k, val] of Object.entries(p)) {
+          if (k !== "t" && typeof val === "string" && WORDMARK.test(val)) out.push(`${s.id} ${name}: text "${val}"`);
+        }
+      }
+      for (const m of markPrints(v)) if (known.has(m)) out.push(`${s.id} ${name}: ${known.get(m)} (${m})`);
+    }
+  }
+  return out;
+}

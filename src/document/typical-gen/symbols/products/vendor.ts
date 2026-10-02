@@ -160,3 +160,36 @@ export async function fetchVendorArt(fetcher: typeof fetch = fetch): Promise<num
   };
   return n;
 }
+
+/**
+ * A print of every subpath in a view: its size (to 0.01 in), point count, and a
+ * hash of its shape. Used to spot known maker logos and wordmarks in loaded
+ * looks (test/vendor-art.test.ts) without keeping the art itself in the repo.
+ */
+export function markPrints(view: StencilView): string[] {
+  const out: string[] = [];
+  let pts: [number, number][] = [];
+  const r = (v: number) => Math.round(v * 100);
+  const flush = () => {
+    if (pts.length > 1) {
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+      const x0 = Math.min(...xs), y0 = Math.min(...ys);
+      const key = pts.map((p) => `${r(p[0] - x0)},${r(p[1] - y0)}`).join(";");
+      let h = 0x811c9dc5;
+      for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193) >>> 0;
+      out.push(`${r(Math.max(...xs) - x0)}x${r(Math.max(...ys) - y0)}/${pts.length}/${h.toString(16)}`);
+    }
+    pts = [];
+  };
+  for (const p of view.prims) {
+    for (const sg of p.segs) {
+      if (sg[0] === "M") {
+        flush();
+        pts.push([sg[1], sg[2]]);
+      } else if (sg[0] === "L") pts.push([sg[1], sg[2]]);
+      else if (sg[0] === "C") pts.push([sg[1], sg[2]], [sg[3], sg[4]], [sg[5], sg[6]]);
+    }
+    flush();
+  }
+  return out;
+}

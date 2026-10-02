@@ -13,6 +13,57 @@
    "spread": 0.15
   }
  },
+ "logos": [
+  {
+   "name": "fortinet-bars",
+   "fills": [
+    "#7bbf44",
+    "#cbea8c",
+    "#7dc15b",
+    "#3b9945"
+   ],
+   "bars": true,
+   "min": 3,
+   "aspect": [
+    0.3,
+    2.5
+   ]
+  },
+  {
+   "name": "fortinet-wordmark",
+   "glyphs": [
+    "2d4e9e5070",
+    "373711425f",
+    "4cde11d562",
+    "508c0aa19d",
+    "53aeb24e9d",
+    "5d5d96d2ec",
+    "6c81df4d38",
+    "7a7bd7c5d0",
+    "7bfb74e165",
+    "7ff273cf61",
+    "834e8a22b6",
+    "9e81b9c2bd",
+    "a848c02b44",
+    "c0c8b34874",
+    "c1c0e28e40",
+    "c329eec317",
+    "c6b52b5f6c",
+    "c97229a4bc",
+    "d481d4150d",
+    "e04f586e54",
+    "e3a9d6bedc",
+    "e7d88b4e51",
+    "ed74876478",
+    "f3103290c3",
+    "f98a495ecb",
+    "ff45754a24",
+    "ff98a07ac8"
+   ],
+   "min": 4,
+   "chain": 1.0
+  }
+ ],
  "looks": [
   {
    "id": "fsw-108f",

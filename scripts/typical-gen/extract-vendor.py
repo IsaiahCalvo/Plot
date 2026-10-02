@@ -12,7 +12,9 @@ run time from the folder named by PLOT_VENDOR_ART (src/document/vendor-art.ts). 
 repo keeps only this script and the source lists: which master is which view, which
 models share a look. Each look is the maker's drawing at the maker's true scale (the
 masters are drawn 1 in = `scale` in on the page); see vendor_build.py for how EMF art
-becomes line work, and docs/ui/build-v3/stencils/vendor-import.md.
+becomes line work, and docs/ui/build-v3/stencils/vendor-import.md. Makers' logos and
+wordmarks are removed on the way (vendor_logos.py, the "logos" list in each source file;
+per-look "dropIn" boxes for the rest).
 
 With --check <dir>, a side-by-side PNG per look (maker's picture above or left, line
 work below or right, same scale) is written there for review.
@@ -58,14 +60,14 @@ def stencil_pages(src: Path, cfg, stencil: str):
     return dict(zip(names, pages))
 
 
-def build_look(maker, cfg, look, pages, cache, check):
+def build_look(maker, cfg, look, pages, cache, check, logos_found=None):
     views = {}
     for vname, master in look["views"].items():
         if master not in pages:
             raise SystemExit(f"{maker}/{look['id']}: no master {master!r}")
         v, stats = master_view(pages[master], cache, scale=look.get("scale", cfg.get("scale", 10)),
                                drop=(look.get("dropIn") or {}).get(vname), rel=look.get("rel"),
-                               speck=look.get("speck", 0.09),
+                               speck=look.get("speck", 0.09), logos=cfg.get("logos"), found=logos_found,
                                text=look.get("text", cfg.get("text", {}).get(look["kind"], cfg.get("text", {}).get("*", False))))
         if v is None:
             raise SystemExit(f"{maker}/{look['id']} {vname}: no line work")
@@ -127,8 +129,10 @@ def main():
             st = look["stencil"]
             if st not in pages_by:
                 pages_by[st] = stencil_pages(src / maker, cfg, st)
-            stencils.append(build_look(maker, cfg, look, pages_by[st], cache, check))
-            print(f"  {stencils[-1]['id']:<58} {len(stencils[-1]['views'])} views, {len(look['models'])} models")
+            found = []
+            stencils.append(build_look(maker, cfg, look, pages_by[st], cache, check, found))
+            print(f"  {stencils[-1]['id']:<58} {len(stencils[-1]['views'])} views, {len(look['models'])} models"
+                  + (f", logos dropped: {', '.join(sorted(set(found)))}" if found else ""))
         if only:
             continue
         bundle = {"format": FORMAT, "maker": maker, "makerName": cfg["makerName"], "license": cfg["license"],
