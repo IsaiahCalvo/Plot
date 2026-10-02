@@ -34,6 +34,7 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 | Devices | `device list`, `device add`, `device set`, `device move`, `device delete`, `device renumber` |
 | Cable Types | `cable list`, `cable add`, `cable edit`, `cable delete` |
 | Typicals | `typical list`, `typical show`, `typical new`, `typical edit`, `typical wiring`, `typical terminal`, `typical code`, `typical delete`, `typical render`, `typical save-to-library` |
+| Mounting heights | `heights list` (each kind of part, its height, the Typicals that use it, and what Plot moved to keep ADA), `heights set <job> "card reader" 44 [--from floor\|frame\|ceiling]`, `heights reset <job> "card reader"` |
 | Checks | `check` (every wired Typical in a job), `spec check` (a wiring file), `part check` |
 | Wiring files | `spec presets`, `spec preset`, `spec from`, `spec render` |
 | Library | `library list`, `part show`, `part save`, `stencil list` |
