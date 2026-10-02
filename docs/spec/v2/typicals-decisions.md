@@ -77,3 +77,18 @@ Cable-code fixes (2026-10-02, after `audit/doors-v10-final-2.md`; renders and cr
 - Maglock position (2026-10-02): maglocks sit on the header by default; a typical can move one to latch height when the job needs it.
 - Composite door cable (2026-10-02): Prysmian CAROL "banana" cable, 4ERS1S riser by default, 4EPL1S plenum as the alternative. See `docs/reference/edc-standard-parts.md`.
 - Pole cameras (2026-10-02): poles get an Altronix NetWaySP4BTWPX outdoor PoE switch with the PMK2 pole kit, fed by fiber. PhyBridge (EC10, CLEER24) is for reusing coax only.
+
+Isaiah's answers, round 1 (2026-10-02). What changed: `docs/ui/build-v4/ANSWERS-ROUND-1.md`.
+
+- 2026-10-02: A door with no access control panel on its floor is not flagged; doors often home-run to a panel on another floor.
+- 2026-10-02: The camera schedule prints no IP column (EDC never assigns IPs); the Patching Schedule keeps the IP field.
+- 2026-10-02: A second cable of one code gets no "-2" tag; the Device's tag shows the count, Schneider's way: "(2)A1", or "L,A1" for two codes.
+- 2026-10-02: Site and address are typed once and shared by every Sheet, and any Sheet can keep its own (one set, several schools); Systems stays shared.
+- 2026-10-02: The nurse call / call-switch bus cable (U2) is CAT 6, not Cat5e.
+- 2026-10-02: A Device's Location fills from the room (Zone) it sits in; typed text wins when present.
+- 2026-10-02: A cable with no part number prints its gauge and conductors ("18/4", "22/2 shielded"); the PIM data cable is any shielded twisted pair, "22/2 twisted pair, shielded" (G2), no part number.
+- 2026-10-02: Agents edit jobs headless through `plot`; no app needs to be open, and an open job shows each change live.
+- 2026-10-02: N13 draws no NEMA pole box round the Altronix NetWaySP4BTWPX, which is its own outdoor box; the surge protector stays inside it.
+- 2026-10-02: The lock cable label stays "To Lock Power Supply".
+- 2026-10-02: Plan symbols print in color by default (EDC draws on colored aerials); black symbols are an option, off by default, for black-and-white plans.
+- 2026-10-02: An IDF's uplink defaults to one CAT6 to the school's existing switch; fiber only when EDC installs or replaces the backbone.
