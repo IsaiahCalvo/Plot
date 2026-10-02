@@ -1,0 +1,173 @@
+/**
+ * Where each split bubble sits, the way Schneider sets them: touching its
+ * Device when there is room, else a ring or two out with a leader back to the
+ * glyph. A bubble may sit over the plan's lines (Schneider's often cross a
+ * wall); it never sits on another bubble, another glyph, or a leader, and never
+ * past the Viewport's edge. A bubble he dragged by hand stays where he put it,
+ * and the rest flow round it.
+ *
+ * Paper inches throughout, with each answer measured from its Device's center.
+ */
+
+type Rect = { left: number; top: number; right: number; bottom: number };
+type Segment = { a: { x: number; y: number }; b: { x: number; y: number } };
+
+export type BubbleInput = {
+  /** The Device's center and glyph size. */
+  readonly cx: number;
+  readonly cy: number;
+  readonly w: number;
+  readonly h: number;
+  /** His hand-set bubble center, from the Device's center. */
+  readonly pinned?: { readonly dxIn: number; readonly dyIn: number };
+  /**
+   * A camera whose view cone shows: its compass heading (0 up, clockwise) and
+   * the cone's width. Its bubble keeps off the view and the turn handle.
+   */
+  readonly aim?: { readonly headingDeg: number; readonly spreadDeg: number };
+};
+
+export type BubblePlace = {
+  /** The bubble's center from the Device's center. */
+  readonly dx: number;
+  readonly dy: number;
+  /** Glyph edge to the bubble's ring, from the Device's center; absent when they touch. */
+  readonly leader?: { x1: number; y1: number; x2: number; y2: number };
+};
+
+/** The air between a bubble and the glyph it touches, and between two bubbles. */
+export const BUBBLE_GAP_IN = 0.03;
+/** Past this much air a bubble draws a leader back to its glyph. */
+export const LEADER_FROM_IN = 0.06;
+
+/** Up first, as Schneider sets most, then round the compass. Degrees, y down. */
+const DIRECTIONS = [270, 0, 90, 180, 315, 45, 135, 225, 292.5, 337.5, 22.5, 67.5, 112.5, 157.5, 202.5, 247.5];
+const RINGS = 8;
+
+const HARD = 1000;
+const OUT_OF_BOUNDS = 5000;
+const LEADER_CROSS = 200;
+const RING_COST = 30;
+/** A bubble over a plan line costs less than one ring out. */
+const LINE_COST = 8;
+/** A bubble in a camera's view costs more than a ring out. */
+const IN_VIEW_COST = RING_COST * 1.5;
+
+/** Does a bubble out along `degrees` (screen, y down) sit in the camera's view? */
+function inView(aim: BubbleInput["aim"], degrees: number): boolean {
+  if (!aim || aim.spreadDeg >= 300) return false;
+  const heading = aim.headingDeg - 90;
+  const off = Math.abs((((degrees - heading) % 360) + 540) % 360 - 180);
+  return off < aim.spreadDeg / 2 + 20;
+}
+
+/** From the glyph's center to its edge along a direction. */
+function edgeReach(w: number, h: number, cos: number, sin: number): number {
+  const x = Math.abs(cos) > 1e-9 ? w / 2 / Math.abs(cos) : Infinity;
+  const y = Math.abs(sin) > 1e-9 ? h / 2 / Math.abs(sin) : Infinity;
+  return Math.min(x, y);
+}
+
+function circleHitsRect(x: number, y: number, r: number, rect: Rect): boolean {
+  const nx = Math.min(Math.max(x, rect.left), rect.right) - x;
+  const ny = Math.min(Math.max(y, rect.top), rect.bottom) - y;
+  return nx * nx + ny * ny < r * r;
+}
+
+function segmentNear(seg: Segment, x: number, y: number): number {
+  const dx = seg.b.x - seg.a.x;
+  const dy = seg.b.y - seg.a.y;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 > 0 ? Math.min(1, Math.max(0, ((x - seg.a.x) * dx + (y - seg.a.y) * dy) / len2)) : 0;
+  return Math.hypot(seg.a.x + dx * t - x, seg.a.y + dy * t - y);
+}
+
+/** The leader from the glyph's edge to the ring, or none when they touch. */
+export function bubbleLeader(w: number, h: number, dx: number, dy: number, r: number): BubblePlace["leader"] {
+  const dist = Math.hypot(dx, dy);
+  if (dist < 1e-9) return undefined;
+  const cos = dx / dist;
+  const sin = dy / dist;
+  const start = Math.min(edgeReach(w, h, cos, sin) + 0.01, dist);
+  const end = dist - r;
+  if (end - start < LEADER_FROM_IN - 0.01) return undefined;
+  return { x1: cos * start, y1: sin * start, x2: cos * end, y2: sin * end };
+}
+
+function leaderSegment(item: BubbleInput, place: BubblePlace): Segment | null {
+  const l = place.leader;
+  return l ? { a: { x: item.cx + l.x1, y: item.cy + l.y1 }, b: { x: item.cx + l.x2, y: item.cy + l.y2 } } : null;
+}
+
+/** How many other glyphs sit within reach: the crowded place first, while room is left. */
+function crowdOrder(items: readonly BubbleInput[], r: number): number[] {
+  const reach = (r * 2 + BUBBLE_GAP_IN) * 2;
+  const crowd = items.map((a) => items.filter((b) => b !== a && Math.hypot(a.cx - b.cx, a.cy - b.cy) < reach).length);
+  return items
+    .map((_, index) => index)
+    .sort((a, b) => Number(Boolean(items[b]!.pinned)) - Number(Boolean(items[a]!.pinned)) || crowd[b]! - crowd[a]! || items[a]!.cy - items[b]!.cy || items[a]!.cx - items[b]!.cx || a - b);
+}
+
+/**
+ * Every bubble on one Sheet, all of diameter `diameterIn`. `lines` are the
+ * plan's drawn lines (Walls, Shapes) in the same inches; `bounds` the
+ * Viewport's clear box.
+ */
+export function placeBubbles(items: readonly BubbleInput[], diameterIn: number, lines: readonly Segment[] = [], bounds?: Rect): BubblePlace[] {
+  const r = diameterIn / 2;
+  const glyphs = items.map((item): Rect => ({ left: item.cx - item.w / 2, top: item.cy - item.h / 2, right: item.cx + item.w / 2, bottom: item.cy + item.h / 2 }));
+  const circles: { x: number; y: number }[] = [];
+  const leaders: Segment[] = [];
+  const out: BubblePlace[] = items.map(() => ({ dx: 0, dy: 0 }));
+  for (const index of crowdOrder(items, r)) {
+    const item = items[index]!;
+    const pick: { best: { place: BubblePlace; cost: number } | null } = { best: null };
+    const consider = (dx: number, dy: number, base: number): void => {
+      const x = item.cx + dx;
+      const y = item.cy + dy;
+      const place: BubblePlace = { dx, dy, ...optionalLeader(bubbleLeader(item.w, item.h, dx, dy, r)) };
+      let cost = base;
+      if (bounds && (x - r < bounds.left || y - r < bounds.top || x + r > bounds.right || y + r > bounds.bottom)) cost += OUT_OF_BOUNDS;
+      glyphs.forEach((glyph, other) => {
+        if (circleHitsRect(x, y, r + BUBBLE_GAP_IN / 2, glyph)) cost += other === index ? HARD * 2 : HARD;
+      });
+      for (const c of circles) if (Math.hypot(c.x - x, c.y - y) < r * 2 + BUBBLE_GAP_IN) cost += HARD;
+      for (const seg of leaders) if (segmentNear(seg, x, y) < r) cost += LEADER_CROSS;
+      const mine = leaderSegment(item, place);
+      if (mine) {
+        for (const c of circles) if (segmentNear(mine, c.x, c.y) < r) cost += LEADER_CROSS;
+        glyphs.forEach((glyph, other) => {
+          const half = Math.max(glyph.right - glyph.left, glyph.bottom - glyph.top) / 2;
+          if (other !== index && segmentNear(mine, (glyph.left + glyph.right) / 2, (glyph.top + glyph.bottom) / 2) < half) cost += LEADER_CROSS / 2;
+        });
+      }
+      for (const line of lines) if (segmentNear(line, x, y) < r) cost += LINE_COST;
+      if (!pick.best || cost < pick.best.cost) pick.best = { place, cost };
+    };
+    if (item.pinned) {
+      consider(item.pinned.dxIn, item.pinned.dyIn, -Infinity);
+    } else {
+      for (let ring = 0; ring < RINGS && !(pick.best && pick.best.cost < RING_COST * ring); ring += 1) {
+        DIRECTIONS.forEach((degrees, order) => {
+          const angle = (degrees * Math.PI) / 180;
+          const cos = Math.cos(angle);
+          const sin = Math.sin(angle);
+          const dist = edgeReach(item.w, item.h, cos, sin) + r + BUBBLE_GAP_IN + ring * r * 0.7;
+          consider(round(cos * dist), round(sin * dist), ring * RING_COST + order * 0.5 + (inView(item.aim, degrees) ? IN_VIEW_COST : 0));
+        });
+      }
+    }
+    const chosen = pick.best!.place;
+    out[index] = chosen;
+    circles.push({ x: item.cx + chosen.dx, y: item.cy + chosen.dy });
+    const seg = leaderSegment(item, chosen);
+    if (seg) leaders.push(seg);
+  }
+  return out;
+}
+
+function optionalLeader(leader: BubblePlace["leader"]): { leader?: NonNullable<BubblePlace["leader"]> } {
+  return leader ? { leader } : {};
+}
+
+const round = (value: number): number => Math.round(value * 10000) / 10000;

@@ -207,6 +207,7 @@ import { IssueError, validateIssueSet, type PrintScope } from "./print.ts";
 import { defaultCableTypes, parseCableTypes, type CableType } from "./cable-types.ts";
 import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
+import { parseTagAt } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import {
   applyTypicalAction,
@@ -457,6 +458,8 @@ export type PlotAction =
   | { readonly type: "resizeDevice"; readonly deviceId: string; readonly widthIn: number; readonly heightIn: number }
   /** A camera's view cone: heading, zoom, purpose (view-cone.ts). A null clears that setting. */
   | { readonly type: "setDeviceView"; readonly deviceId: string; readonly view: DeviceViewPatch }
+  /** Pin a Device's tag where he dragged it, or null to let Plot place it again. */
+  | { readonly type: "setDeviceTag"; readonly deviceIds: readonly string[]; readonly at: { readonly dxIn: number; readonly dyIn: number } | null }
   | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number }
   | { readonly type: "resizeBlockOnSheet"; readonly sheetId: string; readonly blockId: string; readonly widthIn: number; readonly heightIn: number }
   | { readonly type: "resizeSheetByRatio"; readonly sheetId: string; readonly ratio: number }
@@ -1882,6 +1885,20 @@ function applyActionCore(input: {
       const { view: _old, ...rest } = device;
       const next: Device = view ? { ...rest, view } : rest;
       return withDevices(document, document.devices.map((item, i) => (i === at ? next : item)), input.now);
+    }
+    case "setDeviceTag": {
+      const ids = new Set(action.deviceIds);
+      const at = action.at ? parseTagAt(action.at) : undefined;
+      if (action.at && !at) throw new Error("Keep the tag within 6 in of its Device");
+      let changed = false;
+      const devices = document.devices.map((device) => {
+        if (!ids.has(device.id)) return device;
+        const { tagAt: _old, ...rest } = device;
+        if (!at && !device.tagAt) return device;
+        changed = true;
+        return at ? { ...rest, tagAt: at } : rest;
+      });
+      return changed ? withDevices(document, devices, input.now) : document;
     }
     case "resizeDevice":
       return resizeDeviceActionOn({

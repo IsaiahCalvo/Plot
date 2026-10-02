@@ -505,6 +505,8 @@ export function bindDesk(input: {
   onGroup?: () => void;
   onUngroup?: () => void;
   onMoveDevices?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => void;
+  /** A Device's tag dragged by this much, paper inches (device-drag.ts). */
+  onMoveTag?: (deviceId: string, dxIn: number, dyIn: number) => void;
   onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number) => void;
   /** The view cone handle turned a camera (view-cone-drag.ts). */
   onTurnCamera?: (deviceId: string, headingDeg: number) => void;
@@ -1719,6 +1721,7 @@ export function bindDesk(input: {
         zoom: () => camera.zoom * vpCam.zoom,
         enabled: () => (input.tool ?? "select") === "select" && !input.pendingBlockId && !input.pendingMarkerNoteId,
         onMoveDevices: input.onMoveDevices,
+        onMoveTag: input.onMoveTag,
         // The marks stop at the frame's edge while he drags, as the drop will (frame-hold.ts).
         hold: (ids, dxIn, dyIn) => {
           const boxes = (live.document ?? input.document)?.devices.filter((device) => ids.includes(device.id)).flatMap((device) => placedDeviceBox(device) ?? []);

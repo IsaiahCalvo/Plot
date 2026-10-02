@@ -2,7 +2,8 @@ import { placeTags, type PaperTag } from "../sheet/device-tags.ts";
 import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "./underlay-display.ts";
 import { roundedBoxPath } from "./print-shapes.ts";
 import { DEFAULT_TAG_PT, MIN_TAG_PT, findBlock, placedDevicesOnSheet, type Device, type Stencil } from "./device.ts";
-import { isLayerHidden } from "./layers.ts";
+import { isLayerHidden, LAYER_VIEW_CONES } from "./layers.ts";
+import { deviceViewCone } from "./view-cone-resolve.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { figureOperators } from "./print-figures.ts";
@@ -10,6 +11,7 @@ import { geometryForSnap, type SnapSegment } from "./snap.ts";
 import { TAG_FONT, tagCharSpacingPt, tagWidthIn } from "./print-tag-font.ts";
 import { shapePrintPaths } from "./print-shape-geometry.ts";
 import { frameOf } from "./frame-hold.ts";
+import { LEADER_FROM_IN, placeBubbles } from "./bubble-place.ts";
 import { BUBBLE_STROKE_IN, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleTextOf, type BubbleHost } from "./tag-bubble.ts";
 
 /**
@@ -33,7 +35,25 @@ export function tagSizePt(projectPt: number = DEFAULT_TAG_PT): number {
   return Math.max(MIN_TAG_PT, Number.isFinite(projectPt) ? projectPt : DEFAULT_TAG_PT);
 }
 
-type TagDocument = BubbleHost & { readonly tagSizePt?: number };
+type TagDocument = BubbleHost & { readonly tagSizePt?: number; readonly stencil?: Stencil; readonly layers?: readonly unknown[] };
+
+export type ConeAim = { readonly headingDeg: number; readonly spreadDeg: number };
+
+/**
+ * The cameras whose cones show on this Sheet, by Device id: a bubble keeps
+ * off its camera's view. Nothing while the View cones Layer is off.
+ */
+export function coneAims(document: TagDocument, sheet: Sheet): ReadonlyMap<string, ConeAim> {
+  const aims = new Map<string, ConeAim>();
+  if (!document.stencil || isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES)) return aims;
+  const doc = { typicals: document.typicals, stencil: document.stencil };
+  for (const device of placedDevicesOnSheet(document.devices, sheet.id)) {
+    const cone = deviceViewCone(doc, sheet, device);
+    // A multi-head camera looks every way: no side is clear of it.
+    if (cone && cone.polygons.length === 1) aims.set(device.id, { headingDeg: cone.headingDeg, spreadDeg: cone.angleDeg });
+  }
+  return aims;
+}
 
 type Placed = Device & { placement: Extract<Device["placement"], { kind: "placed" }> };
 
@@ -84,6 +104,8 @@ export function printedTags(
   bounds?: { left: number; top: number; right: number; bottom: number },
   /** Split bubbles of this diameter instead of name tags (tag-bubble.ts). */
   bubbleIn?: number,
+  /** Cameras whose cones show (coneAims): their bubbles keep off the view. */
+  aims?: ReadonlyMap<string, ConeAim>,
 ): PrintedTag[] {
   const sizePt = tagSizePt(projectPt);
   const items = devices.map((device) => {
@@ -96,6 +118,7 @@ export function printedTags(
     return { device, cx, cy, sizePt, w, h, glyph };
   });
   items.sort((a, b) => a.glyph.top - b.glyph.top || a.glyph.left - b.glyph.left);
+  if (bubbleIn) return printedBubbles(items, obstacles, originX, originY, bubbleIn, bounds, aims);
   // The screen's 1-2 px gaps are in screen px; at 100% they are 1/96 in each,
   // which placeTags adds in its own units, so scale in and out of px.
   const px = PRINT_PX_PER_IN;
@@ -114,6 +137,7 @@ export function printedTags(
     bounds ? { left: bounds.left * px, top: bounds.top * px, right: bounds.right * px, bottom: bounds.bottom * px } : undefined,
   );
   return items.map((item, index) => {
+    if (item.device.tagAt) return pinnedTag(item);
     const place = places[index] ?? { dx: -item.w * px / 2, dy: (item.glyph.bottom - item.cy) * px + 1 };
     const sizeIn = item.sizePt / 72;
     const top = item.cy + place.dy / px;
@@ -130,6 +154,69 @@ export function printedTags(
       ...(leader ? { leader } : {}),
     };
   });
+}
+
+type TagItem = { device: Placed; cx: number; cy: number; sizePt: number; w: number; h: number };
+
+/**
+ * A name tag he dragged: centered where he left it, with a leader from the
+ * glyph's edge to the tag's nearest point once it stands clear of the glyph.
+ */
+function pinnedTag(item: TagItem): PrintedTag {
+  const at = item.device.tagAt!;
+  const p = item.device.placement;
+  const box = { left: at.dxIn - item.w / 2, top: at.dyIn - item.h / 2, right: at.dxIn + item.w / 2, bottom: at.dyIn + item.h / 2 };
+  const sizeIn = item.sizePt / 72;
+  const nx = Math.min(Math.max(0, box.left), box.right);
+  const ny = Math.min(Math.max(0, box.top), box.bottom);
+  const away = Math.max(Math.abs(nx) - p.widthIn / 2, Math.abs(ny) - p.heightIn / 2);
+  const len = Math.hypot(nx, ny) || 1;
+  const reach = Math.min(p.widthIn, p.heightIn) / 2 + 0.01;
+  const leader = away > LEADER_FROM_IN ? { x1: (nx / len) * reach, y1: (ny / len) * reach, x2: nx, y2: ny } : undefined;
+  return {
+    device: item.device,
+    xIn: item.cx + box.left,
+    baselineIn: item.cy + box.top + (item.h - sizeIn) / 2 + sizeIn * 0.8,
+    sizePt: item.sizePt,
+    box,
+    ...(leader ? { leader } : {}),
+  };
+}
+
+/** Split bubbles, set Schneider's way (bubble-place.ts). */
+function printedBubbles(
+  items: readonly TagItem[],
+  obstacles: readonly SnapSegment[],
+  originX: number,
+  originY: number,
+  diameterIn: number,
+  bounds?: { left: number; top: number; right: number; bottom: number },
+  aims?: ReadonlyMap<string, ConeAim>,
+): PrintedTag[] {
+  const r = diameterIn / 2;
+  const places = placeBubbles(
+    items.map((item) => ({ cx: item.cx, cy: item.cy, w: item.device.placement.widthIn, h: item.device.placement.heightIn, ...(item.device.tagAt ? { pinned: item.device.tagAt } : {}), ...aimOf(aims, item.device.id) })),
+    diameterIn,
+    obstacles.map((seg) => ({ a: { x: originX + seg.a.xIn, y: originY + seg.a.yIn }, b: { x: originX + seg.b.xIn, y: originY + seg.b.yIn } })),
+    bounds,
+  );
+  return items.map((item, index) => {
+    const place = places[index]!;
+    const sizeIn = item.sizePt / 72;
+    return {
+      device: item.device,
+      xIn: item.cx + place.dx - r,
+      baselineIn: item.cy + place.dy + sizeIn * 0.3,
+      sizePt: item.sizePt,
+      box: { left: place.dx - r, top: place.dy - r, right: place.dx + r, bottom: place.dy + r },
+      ...(place.leader ? { leader: place.leader } : {}),
+    };
+  });
+}
+
+function aimOf(aims: ReadonlyMap<string, ConeAim> | undefined, id: string): { aim?: ConeAim } {
+  const aim = aims?.get(id);
+  return aim ? { aim } : {};
 }
 
 /** The frame's clear box a tag must print inside, offset like the tags. */
@@ -163,7 +250,7 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet): ReadonlyMap<s
   );
   const bubbleIn = sheetBubbleIn(document, devices);
   const tags = new Map<string, PaperTag>();
-  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn)) {
+  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet))) {
     tags.set(tag.device.id, { box: tag.box, sizePt: tag.sizePt, ...(bubbleIn ? { bubbleIn } : {}), ...(tag.leader ? { leader: tag.leader } : {}) });
   }
   tagCache.set(sheet, { devices: document.devices, pt, key, tags });
@@ -194,7 +281,8 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
     }
   }
   const bubbleIn = sheetBubbleIn(document, devices);
-  const tags = printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn);
+  const tags = printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet));
+  drawLeaders(page, tags, view.x, view.y);
   if (bubbleIn) {
     for (const tag of tags) drawBubble(page, document, tag, bubbleIn, view.y);
     return;
@@ -210,6 +298,20 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
       font: TAG_FONT,
       charSpacingPt: tagCharSpacingPt(tag.device.name, tag.sizePt),
     });
+  }
+}
+
+/** A tag's leader on paper: the line Schneider runs from a glyph to its moved bubble. */
+export const LEADER_STROKE_IN = 0.006;
+
+function drawLeaders(page: PdfPageBuilder, tags: readonly PrintedTag[], originX: number, originY: number): void {
+  const led = tags.filter((tag) => tag.leader);
+  if (led.length === 0) return;
+  page.strokeRgb(TAG_COLOR).lineWidthIn(LEADER_STROKE_IN);
+  for (const tag of led) {
+    const p = tag.device.placement;
+    const l = tag.leader!;
+    page.lineIn(originX + p.xIn + l.x1, originY + p.yIn + l.y1, originX + p.xIn + l.x2, originY + p.yIn + l.y2);
   }
 }
 

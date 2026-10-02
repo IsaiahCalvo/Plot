@@ -182,6 +182,17 @@
   pointer-events: none;
 }
 
+/* Rayon moves what you press and drag: in Select, a tag takes the press and
+   drags alone (device-drag.ts); a click on it still picks its Device. */
+.desk[data-tool="select"] .device-mark:not([data-tag-hidden]) .device-label {
+  pointer-events: auto;
+  cursor: move;
+}
+
+.device-mark[data-tag-dragging] .device-leader {
+  visibility: hidden;
+}
+
 /* A tag with no room at this zoom (device-tags.ts `hideCrowdedTags`) waits
    until he zooms in, or until he points at or picks its Device. Screen only. */
 .device-mark[data-tag-hidden] .device-label,

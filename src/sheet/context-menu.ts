@@ -207,6 +207,11 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
   if (deviceId) rows.push(item("resize-block", "Resize this Block…", () => openResizeDialog("block", deviceId)));
   // Visio's Number Shapes: tags in walking order, with a preview.
   if (pick.some((p) => p.kind === "device")) rows.push(item("renumber", "Renumber…", () => startRenumber()));
+  // A tag he dragged stays put until he hands it back to Plot's layout.
+  const pinned = pick.filter((p) => p.kind === "device" && d?.document.devices.find((x) => x.id === p.id)?.tagAt).map((p) => p.id);
+  if (pinned.length > 0) {
+    rows.push(item("tag-back", pinned.length > 1 ? "Put tags back" : "Put tag back", () => send({ type: "setDeviceTag", deviceIds: pinned, at: null }, pinned.length > 1 ? "Tags put back" : "Tag put back", false)));
+  }
   return rows;
 }
 

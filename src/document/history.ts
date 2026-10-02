@@ -240,6 +240,7 @@ const LABELS: Record<string, string | null> = {
   deleteDevice: "Delete Device",
   resizeDevice: "Resize Device",
   setDeviceView: "Change camera view",
+  setDeviceTag: "Move tag",
   moveDevices: "Move Devices",
   resizeBlockOnSheet: "Resize Block on this Sheet",
 

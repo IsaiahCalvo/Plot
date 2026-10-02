@@ -41,10 +41,15 @@ export function bindDeviceDrag(input: {
   zoom: () => number;
   enabled: () => boolean;
   onMoveDevices?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => void;
+  /**
+   * A press on a Device's tag drags the tag alone, as Visio's text handle and
+   * Schneider's moved bubbles: the Device stays, a leader follows.
+   */
+  onMoveTag?: (deviceId: string, dxIn: number, dyIn: number) => void;
   /** Hold the dragged marks inside the Viewport's frame: the delta that keeps them in. */
   hold?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => { dxIn: number; dyIn: number };
 }): () => void {
-  let press: { pointerId: number; x: number; y: number; ids: string[]; live: boolean } | null = null;
+  let press: { pointerId: number; x: number; y: number; ids: string[]; live: boolean; tag?: HTMLElement } | null = null;
 
   /**
    * The held marks ride in one wrapper and only the wrapper moves: one
@@ -91,7 +96,7 @@ export function bindDeviceDrag(input: {
       else dx = 0;
     }
     const free = { dxIn: dx / scale, dyIn: dy / scale };
-    if (!input.hold) return free;
+    if (!input.hold || press!.tag) return free;
     const held = input.hold(press!.ids, free.dxIn, free.dyIn);
     lastHeld = Math.hypot(held.dxIn - free.dxIn, held.dyIn - free.dyIn) > 1e-6;
     return held;
@@ -100,6 +105,10 @@ export function bindDeviceDrag(input: {
 
   const paint = (dxIn: number, dyIn: number): void => {
     markSlotDirty("devices");
+    if (press?.tag) {
+      paintTag(press.tag, dxIn, dyIn);
+      return;
+    }
     const moving = Boolean(dxIn || dyIn);
     const transform = moving ? `translate(${dxIn * PX_PER_IN}px, ${dyIn * PX_PER_IN}px)` : "";
     if (moving) {
@@ -153,6 +162,11 @@ export function bindDeviceDrag(input: {
     // The click that follows a drag would pick again; the release already did.
     window.addEventListener("click", swallowClick, { capture: true, once: true });
     window.setTimeout(() => window.removeEventListener("click", swallowClick, { capture: true }), 60);
+    if (done.tag) {
+      paintTag(done.tag, 0, 0);
+      input.onMoveTag?.(done.ids[0]!, dxIn, dyIn);
+      return;
+    }
     if (lastHeld) noteDragHeld();
     input.onMoveDevices?.(done.ids, dxIn, dyIn);
   };
@@ -215,6 +229,12 @@ export function bindDeviceDrag(input: {
       attach();
       return;
     }
+    const tag = hit && input.onMoveTag && event.target instanceof Element ? event.target.closest<HTMLElement>(".device-label") : null;
+    if (tag) {
+      press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, ids: [id], live: false, tag };
+      attach();
+      return;
+    }
     const picked = input.selection ? selectedDeviceIds(input.selection) : [];
     // In a stack, the picked Device under the press is the one that moves,
     // even when another is drawn on top of it (feel audit 10).
@@ -233,6 +253,17 @@ export function bindDeviceDrag(input: {
       detach();
     }
   };
+}
+
+/**
+ * The tag slides by the CSS `translate` property, which applies before the
+ * label's own offset-and-scale transform, so the move is in the mark's layout
+ * px. Its old leader hides until the release lays out the new one.
+ */
+function paintTag(label: HTMLElement, dxIn: number, dyIn: number): void {
+  const moving = Boolean(dxIn || dyIn);
+  label.style.translate = moving ? `${dxIn * PX_PER_IN}px ${dyIn * PX_PER_IN}px` : "";
+  label.closest(".device-mark")?.toggleAttribute("data-tag-dragging", moving);
 }
 
 function swallowClick(event: MouseEvent): void {

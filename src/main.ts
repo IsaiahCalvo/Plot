@@ -86,6 +86,7 @@ import { changedSlots, clearDirtySlots, onSlotPatched, patchSlots, splitSlots, t
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
 import { paperTagsFor } from "./document/print-devices.ts";
+import { TAG_AT_MAX_IN } from "./document/device.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
 import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
 import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
@@ -1230,6 +1231,9 @@ function bind(): void {
       },
       onMoveDevices: (deviceIds, dxIn, dyIn) => {
         void moveDevices(deviceIds, dxIn, dyIn);
+      },
+      onMoveTag: (deviceId, dxIn, dyIn) => {
+        moveTag(deviceId, dxIn, dyIn);
       },
       onResizeBlock: (deviceId, widthIn, heightIn) => {
         void resizeBlock(deviceId, widthIn, heightIn);
@@ -3265,6 +3269,31 @@ async function moveDevices(deviceIds: readonly string[], dxIn: number, dyIn: num
     setStatus(error instanceof Error ? error.message : "Plot can't move that", "error");
   }
   // Paint first, then write: the drop shows at once, not after the save.
+  render();
+  saveSoon("Saved");
+}
+
+/**
+ * Pin a Device's tag where he dropped it: its laid-out center plus the drag.
+ * The tag stays within 6 in of its Device, so a slip never loses it.
+ */
+function moveTag(deviceId: string, dxIn: number, dyIn: number): void {
+  if (!state.document || !state.selectedSheetId) return;
+  const sheet = findSheet(state.document, state.selectedSheetId);
+  const box = sheet ? paperTagsFor(state.document, sheet).get(deviceId)?.box : undefined;
+  if (!box) return;
+  const hold = (value: number): number => Math.round(Math.min(TAG_AT_MAX_IN, Math.max(-TAG_AT_MAX_IN, value)) * 1000) / 1000;
+  const at = { dxIn: hold((box.left + box.right) / 2 + dxIn), dyIn: hold((box.top + box.bottom) / 2 + dyIn) };
+  try {
+    state.document = applyTracked({ document: state.document, action: { type: "setDeviceTag", deviceIds: [deviceId], at } });
+    state.document = applyTracked({
+      document: state.document,
+      action: { type: "selectItems", sheetId: state.selectedSheetId, items: [{ kind: "device" as const, id: deviceId }] },
+    });
+    syncSelectedDevice();
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't move that tag", "error");
+  }
   render();
   saveSoon("Saved");
 }
