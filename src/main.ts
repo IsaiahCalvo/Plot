@@ -1714,7 +1714,7 @@ async function confirmPrint(): Promise<void> {
     // the plan names, not the Sheet number (round 7 review).
     const printed = withRoomsFilled(state.document, await roomsForBlankLocations(state.document).catch(() => []));
     await vendorArtReady();
-    const bytes = await renderIssuePdf(printed, scope, prompt.paper);
+    const bytes = await renderIssuePdf(printed, scope);
     const inspection = inspectIssuePdf(bytes);
     const revision = prompt.record ? (prompt.revNumber ?? "").trim() || null : null;
     const fileName = issuedPdfName(state.openPath ? fileNameFromRelativePath(state.openPath) : state.document.project.name, revision);
@@ -1734,7 +1734,6 @@ async function confirmPrint(): Promise<void> {
             fileName,
             document: printed,
             scope,
-            paper: prompt.paper ?? "arch-d",
           }),
         });
         // The copy in the job folder is the one that counts: Open PDF shows that

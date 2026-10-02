@@ -63,6 +63,7 @@ Single-context repo. Glossary is `CONTEXT.md`. ADRs will live in `docs/adr/` whe
 - Rayon is the visual contract for chrome (bottom dock, command bar, 12px type, page tabs). Lucide stays the icon set. Product features stay Plot. Audit: `docs/ui/rayon-parity-audit.md`.
 - Match Rayon’s feature set, including walls, doors, windows, and furniture. Fill those from free libraries we can ship, not from hand-drawn art or Rayon’s paid kits. Map: `docs/research/free-symbol-libraries.md`.
 - Do not call a slice done until you have used it and compared that feature to Rayon and to the open-source tool standing in for it. Keep iterating until the UI is as fluid as Rayon.
+- Isaiah does not know how LENS, paging, intercom, Bogen or clock systems work inside. Never ask him technical questions about them; research makers' manuals, best practice and ClickUp, choose a well-sourced default, and show him the result.
 
 ## Learned Workspace Facts
 

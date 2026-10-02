@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { panelJob, powerBudget, landingWords } from "../src/document/panel-layout/index.ts";
+import { checkPanel } from "../src/document/panel-layout/check.ts";
 import { BUILTIN_A1 } from "../src/document/typicals-builtin.ts";
 import { BUILTIN_A6, BUILTIN_A9 } from "../src/document/typicals-builtin-verkada.ts";
 import { panelJobDoc } from "./panel-job.ts";
@@ -102,10 +103,15 @@ describe("panel layouts hold up to mistakes", () => {
     expect(doc.sections.find((s) => s.letter === "H")!.sheets).toEqual([]);
   });
 
-  it("gives each Verkada intercom door its own AC12, after the shared controllers (Isaiah, 2026-10-02)", () => {
-    const build = panelJob(panelJobDoc(3, BUILTIN_A9)).builds[0]!;
-    expect(build.boards.map((b) => b.product.model)).toEqual(["AC12", "AC12", "AC12"]);
-    expect(build.landings.every((l) => l.port === 1)).toBe(true);
+  it("counts a TD53 intercom door as its own controller: no AC12, no AC43 or AC62 port (EDC's ClickUp jobs, 2026-10-02)", () => {
+    const doc = panelJobDoc(3, BUILTIN_A9);
+    const job = panelJob(doc);
+    const build = job.builds[0]!;
+    expect(build.boards).toEqual([]);
+    expect(build.landings).toEqual([]);
+    expect(build.ownController).toHaveLength(3);
+    expect(checkPanel(build).filter((f) => f.kind === "port")).toEqual([]);
+    expect(landingWords(job, job.doors[0]!.id)).toBe(`${build.panel.tag}, the intercom is its own controller`);
   });
 
   it("defaults lock power to the Altronix AL600ULACM and takes LifeSafety Power when the Model names it", () => {

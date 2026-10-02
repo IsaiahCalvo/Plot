@@ -29,11 +29,12 @@ Every row is plenum, indoor unless it says otherwise (the L and LW composites ar
 | J2 | Coax, 1/2 in plenum (heliax), 50 Ω | N connectors | Cellular booster donor and indoor runs (M7, WilsonPro) | New (2026-10-02) |
 | L | Composite door cable ("banana"): L1, L2, L3, L4. Prysmian CAROL 4ERS1S, riser; 4EPL1S plenum as the alternative | 12 conductors | Card reader door, RS-485 reader | Schneider (SE-011), lock row fixed |
 | LW | Composite door cable ("banana"): L5, L2, L3, L4. Prysmian CAROL 4ERS1S, riser; 4EPL1S plenum as the alternative | 14 conductors | Card reader door, Wiegand reader | New |
-| L1 | Card reader (OSDP, RS-485) and wireless lock PIM. One composite cable, no part number: prints "18/2 + 22/2 twisted pair, shielded" (Isaiah, 2026-10-02) | 18AWG 2 conductors + 22AWG 1 pair, shielded (4) | Access control, wireless lock PIM (C2) | Schneider (SE-011) |
+| L1 | Card reader (OSDP, RS-485). Remee 725936 | 22AWG 1 pair + 18AWG 2 conductors (4) | Access control | Schneider (SE-011) |
 | L2 | Request to exit | 22AWG, 4 conductors | Access control | Schneider (SE-011) |
 | L3 | Door contact | 22AWG, 2 conductors | Access control | Schneider (SE-011) |
 | L4 | Door lock | 18AWG, 2 conductors | Access control | Schneider (SE-011 had 4 conductors; Galaxy draws 2) |
 | L5 | Card reader (Wiegand) | 22AWG, 3 pair (6) | Access control | New code; cable is Schneider's L1 on 550 Madison and Columbia |
+| L6 | Wireless lock PIM. One composite cable per hub run, no part number: prints "18/2 + 22/2 twisted pair, shielded". The pair goes to the hub's RS-485, the 18/2 to its power | 18AWG 2 conductors + 22AWG 1 pair, shielded (4) | Wireless lock PIM (C2) | New (2026-10-02; L1 stays the card reader's cable) |
 | N1 | Fiber optic backbone, OM3 multimode, armored. The default uplink between buildings or past 300 ft (Isaiah, 2026-10-02) | 6 strand, indoor / outdoor | Building to building, riser | Schneider (550 Madison N1, 12 strand) |
 | N2 | Fiber optic backbone, single mode | 6 strand, indoor / outdoor | Building to building, riser | Schneider (550 Madison N2, 12 strand) |
 | U1 | Speaker line, 25 V / 70 V | 16AWG, 2 conductors | Paging | New (Plot AV) |

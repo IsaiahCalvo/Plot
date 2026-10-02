@@ -113,3 +113,6 @@ Isaiah's answers, round 2 (2026-10-02). What changed: `docs/ui/build-v4/ANSWERS-
 - 2026-10-02: An IDF's uplink is one CAT6 to the existing switch, port by owner IT, inside one building; between buildings or past 300 ft it is 6-strand OM3 armored multimode fiber (N1).
 - 2026-10-02: The wireless lock hub (PIM) takes one cable, not two: L1, an 18/2 for power and a 22/2 shielded twisted pair for data in one jacket, no part number ("18/2 + 22/2 twisted pair, shielded"); the G2 and E2 split is undone.
 - 2026-10-02: In the parts list, a cable with no part number leaves the maker blank, not "Any".
+- 2026-10-02: Card readers keep L1 (22/1P + 18/2, Remee 725936). The wireless lock hub (PIM) gets its own code, L6: one "18/2 + 22/2 twisted pair, shielded" cable per hub run, no part number, the pair to the hub's RS-485 and the 18/2 to its power.
+- 2026-10-02: A TD53 intercom door needs no AC12: the TD53 is the door's own controller (EDC's ClickUp jobs, so the door is not licensed twice), and it takes no AC43 or AC62 port.
+- 2026-10-02: Every page of a set prints on one paper, the Project panel's Paper pick. The Issue dialog shows that paper and has no pick of its own; `plot job issue --paper` changes the set-wide pick.
