@@ -3,16 +3,18 @@ import { withCatalogRoles } from "./catalog.ts";
 import { deriveHomeRoles } from "./homes.ts";
 import { buildNetlist, type NetEdge, type Netlist, type NodeRole } from "./netlist.ts";
 import { conductorChecks } from "./check-conductors.ts";
-import { nodeWords, pathWords, stateWords } from "./words.ts";
+import { homePhrase, partName, pathSteps, terminalPhrase, whenWords, wireOf } from "./plain.ts";
 import { pathTo, spread, switchStates, type Moved } from "./walk.ts";
 
 /**
  * The circuit checker. Every contact is tried in each of its states (all at
- * rest, then each switch moved, and combinations for small circuits), and
- * each finding is one plain line with the path it follows:
+ * rest, then each switch moved, and combinations for small circuits). Each
+ * finding is one plain headline ("Short: the motion sensor's + and − connect
+ * when you press the push button.") and the path it follows as steps:
  *
  * - short: a supply's + and − joined with nothing in between;
- * - unpowered: a device's power input that no state joins to a matching supply;
+ * - unpowered: a device's power input that no state joins to a matching supply,
+ *   or that only a moved switch on the sheet joins to one (off at rest);
  * - floating / open: a conductor that ends nowhere or reaches no device
  *   (a spare cut in the box is meant to);
  * - polarity: a supply's + reaching a device's − (or − reaching +).
@@ -24,8 +26,10 @@ export interface CircuitProblem {
   readonly kind: ProblemKind;
   /** Stable key for `TypicalSpec.circuitExceptions`. */
   readonly key: string;
-  /** One plain line, with the traced path. */
+  /** One plain headline: "Short: …", "Wrong polarity: …". The words before the colon are its label. */
   readonly text: string;
+  /** The path, one hop per line, shown behind Show. */
+  readonly steps: readonly string[];
   /** Where the path starts and the edges it follows, for the trace view. */
   readonly start?: string;
   readonly edges: readonly NetEdge[];
@@ -43,6 +47,30 @@ const MINUS = new Set<NodeRole>(["source-", "ground"]);
 const roleOf = (net: Netlist, id: string) => net.nodes.get(id)?.role;
 const sources = (net: Netlist, set: Set<NodeRole>) => [...net.nodes.values()].filter((n) => n.role && set.has(n.role)).map((n) => n.id);
 
+/** "the access control panel" for a home end, "the power supply" for a device's own output. */
+function sourcePhrase(net: Netlist, id: string): string {
+  const n = net.nodes.get(id)!;
+  return n.kind === "home" ? homePhrase(net.spec, n) : `the ${partName(net.spec, n.part)}`;
+}
+
+/**
+ * Whose + and − a short joins: "the motion sensor's + and −" when one
+ * supply's two sides meet (named for the one device it powers, if just one),
+ * or "the access control panel's + and the lock power supply's −" when two
+ * supplies meet.
+ */
+function shortWhat(net: Netlist, plus: string, minus: string): string {
+  const a = sourcePhrase(net, plus);
+  const b = sourcePhrase(net, minus);
+  if (a !== b) return `${a}'s + and ${b}'s −`;
+  const fed = new Set<string>();
+  for (const id of spread(net, plus, new Set(), "power").keys()) {
+    const n = net.nodes.get(id)!;
+    if (n.kind === "terminal" && n.role === "power+" && n.part) fed.add(n.part);
+  }
+  return `${fed.size === 1 ? `the ${partName(net.spec, [...fed][0])}` : a}'s + and −`;
+}
+
 function shorts(net: Netlist, states: Moved[], out: Map<string, CircuitProblem>): void {
   for (const moved of states) {
     for (const plus of sources(net, PLUS)) {
@@ -52,7 +80,9 @@ function shorts(net: Netlist, states: Moved[], out: Map<string, CircuitProblem>)
         const key = `short:${plus}|${id}`;
         if (out.has(key)) continue;
         const edges = pathTo(seen, plus, id);
-        out.set(key, { kind: "short", key, start: plus, edges, text: `Short. ${stateWords(net, moved)}${pathWords(net, plus, edges, moved)}.` });
+        const what = shortWhat(net, plus, id);
+        const text = moved.size ? `Short: ${what} connect ${whenWords(net, moved)}.` : `Short: ${what} are connected all the time.`;
+        out.set(key, { kind: "short", key, start: plus, edges, steps: pathSteps(net, plus, edges), text });
       }
     }
   }
@@ -72,7 +102,10 @@ function polarity(net: Netlist, states: Moved[], out: Map<string, CircuitProblem
           const key = `polarity:${src}|${id}`;
           if (out.has(key)) continue;
           const edges = pathTo(seen, src, id);
-          out.set(key, { kind: "polarity", key, start: src, edges, text: `Wrong polarity. ${stateWords(net, moved)}${pathWords(net, src, edges, moved)}.` });
+          const wire = edges.find((e) => e.kind === "conductor")?.words;
+          const when = moved.size ? ` ${whenWords(net, moved)}` : "";
+          const text = `Wrong polarity: ${terminalPhrase(net.spec, net.nodes.get(id)!)} gets ${wrong === "power-" ? "+" : "−"} from ${sourcePhrase(net, src)}${wire ? ` on ${wire}` : ""}${when}.`;
+          out.set(key, { kind: "polarity", key, start: src, edges, steps: pathSteps(net, src, edges), text });
         }
       }
     }
@@ -89,11 +122,27 @@ function unpowered(net: Netlist, states: Moved[], out: Map<string, CircuitProble
   for (const n of net.nodes.values()) {
     const want = n.kind === "terminal" && n.role ? MATCH[n.role] : undefined;
     if (!want) continue;
-    const fed = states.some((moved) => [...spread(net, n.id, moved, "power").keys()].some((id) => want.has(roleOf(net, id)!)));
-    if (fed) continue;
+    // A reversed device is already told as wrong polarity; "no power" would say it twice.
+    if ([...out.keys()].some((k) => k.startsWith("polarity:") && k.endsWith(`|${n.id}`))) continue;
+    const feeds = (moved: Moved) => [...spread(net, n.id, moved, "power").keys()].some((id) => want.has(roleOf(net, id)!));
+    const side = n.role === "power+" ? " +" : n.role === "power-" ? " −" : "";
+    const first = states.find(feeds);
+    if (first && first.size > 0 && !states.some((moved) => moved.size === 0 && feeds(moved))) {
+      // Fed only when a switch on this sheet moves, so the device is off at rest:
+      // a lock's power landed on a sensor relay's NO instead of its NC.
+      const key = `unpowered-at-rest:${n.id}`;
+      const seen = spread(net, n.id, first, "power");
+      const supply = [...seen.keys()].find((id) => want.has(roleOf(net, id)!))!;
+      // Show lights the path the power takes once the switch moves, read from the supply.
+      const edges = pathTo(seen, n.id, supply).reverse();
+      const device = partName(net.spec, n.part);
+      const text = `No power at rest: ${terminalPhrase(net.spec, n)} gets power only ${whenWords(net, first)}, so the ${device} is off the rest of the time.`;
+      out.set(key, { kind: "unpowered", key, start: supply, edges, steps: pathSteps(net, supply, edges), text });
+      continue;
+    }
+    if (first) continue;
     const key = `unpowered:${n.id}`;
-    const side = n.role === "power+" ? "+" : n.role === "power-" ? "−" : "";
-    out.set(key, { kind: "unpowered", key, start: n.id, edges: [], text: `Unpowered. ${nodeWords(n)} has no path to a power supply${side ? ` ${side}` : ""} in any state.` });
+    out.set(key, { kind: "unpowered", key, start: n.id, edges: [], steps: [], text: `No power: nothing connects ${terminalPhrase(net.spec, n)} to a power supply${side ? `'s${side}` : ""}.` });
   }
 }
 
@@ -105,9 +154,9 @@ export function checkCircuit(spec: TypicalSpec): CircuitReport {
     const edges = pathTo(seen, c.plus, c.minus);
     const key = `polarity:${c.home}`;
     const home = net.nodes.get(c.home)!;
-    const wire = net.spec.cables.find((x) => x.id === home.cable);
-    const who = `${wire?.code ?? ""} ${wire?.conductors[home.conductor ?? 0]?.color ?? ""}`.trim();
-    out.set(key, { kind: "polarity", key, start: c.plus, edges, text: `Wrong polarity. ${stateWords(net, c.moved)}${who} from the ${nodeWords(home)} feeds a + and a −: ${pathWords(net, c.plus, edges, c.moved)}.` });
+    const when = c.moved.size ? ` ${whenWords(net, c.moved)}` : "";
+    const text = `Wrong polarity: ${wireOf(spec, home)} from ${homePhrase(spec, home)} feeds both ${terminalPhrase(spec, net.nodes.get(c.plus)!)} and ${terminalPhrase(spec, net.nodes.get(c.minus)!)}${when}.`;
+    out.set(key, { kind: "polarity", key, start: c.plus, edges, steps: pathSteps(net, c.plus, edges), text });
   }
   const states = switchStates(net);
   shorts(net, states, out);

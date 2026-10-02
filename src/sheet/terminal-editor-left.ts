@@ -6,7 +6,7 @@ import { keyText } from "../shell/keymap.ts";
 import { previewPaneHtml } from "./terminal-editor-panes.ts";
 import { esc, input, landingSelect, select, swatch, terminalRow, type EditorView } from "./terminal-editor-view.ts";
 import { cablesFor } from "./terminal-preview.ts";
-import { circuitSectionHtml, conductorNode } from "./terminal-trace.ts";
+import { circuitSectionHtml, conductorNode, headlineHtml } from "./terminal-trace.ts";
 
 /**
  * The left pane of the terminal editor (the pin table, the conductors and
@@ -52,12 +52,12 @@ function conductorsHtml(v: EditorView): string {
 }
 
 function warningHtml(w: WiringWarning, edit: boolean): string {
-  if (!edit || w.kind === "twice") return `<li class="te-warning">${icon("warn", 14)}<span>${esc(w.text)}</span></li>`;
+  if (!edit || w.kind === "twice") return `<li class="te-warning">${icon("warn", 14)}<span>${headlineHtml(w.text)}</span></li>`;
   const target = `${w.cable}#${w.conductor}`;
   const fix = w.kind === "unlanded"
       ? `<button type="button" class="p-btn is-ghost" data-te-fix="spare" data-te-target="${esc(target)}" data-te-key="fix:${esc(target)}">Mark spare</button>`
       : `<button type="button" class="p-btn is-ghost" data-te-fix="none" data-te-target="${esc(target)}" data-te-key="fix:${esc(target)}">Unland</button>`;
-  return `<li class="te-warning">${icon("warn", 14)}<span>${esc(w.text)}</span>${fix}</li>`;
+  return `<li class="te-warning">${icon("warn", 14)}<span>${headlineHtml(w.text)}</span>${fix}</li>`;
 }
 
 export function editorBodyHtml(v: EditorView): string {

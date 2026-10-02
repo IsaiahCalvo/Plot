@@ -662,6 +662,16 @@
   color: var(--error);
 }
 
+.te-trace-bar.is-problem:has(.te-trace-steps) {
+  align-items: flex-start;
+}
+
+.te-trace-steps {
+  margin: var(--sp-05) 0 0;
+  padding-left: var(--sp-3);
+  color: var(--ink);
+}
+
 .te-warning.is-kept {
   background: var(--accent-wash);
   color: var(--ink-muted);

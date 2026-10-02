@@ -51,7 +51,7 @@ describe("Example 1: the Wiegand reader edited into an OSDP reader", () => {
   it("refuses to delete a wired terminal unless asked to unland it", () => {
     expect(() => applyWiringEdit(BUILTIN_A2.wiring!, { op: "deleteTerminal", part: "CR", terminal: "Data 1" })).toThrow("White of L5 is landed on Data 1; unland it first");
     const out = applyWiringEdit(BUILTIN_A2.wiring!, { op: "deleteTerminal", part: "CR", terminal: "Data 1", unland: true });
-    expect(wiringWarnings(out).map((w) => w.text)).toEqual(["White of L5 is landed nowhere. Land it on a terminal or mark it spare."]);
+    expect(wiringWarnings(out).map((w) => w.text)).toEqual(["Loose wire: L5 White is not landed. Land it on a terminal or mark it spare."]);
     // The reader's problem, not the door contact's.
     expect(wiringWarnings(out, "CR")).toHaveLength(1);
     expect(wiringWarnings(out, "DC")).toHaveLength(0);

@@ -77,7 +77,7 @@ export async function checkKeyboard(ctx, page) {
   await page.keyboard.press("Enter"); // "Delete and unland" has the caret
   await settle(page, 250);
   now = await editorFacts(page);
-  ctx.report("keys-delete-unland", !now.names.includes("Power −") && now.warnings.some((w) => /Black of L2 is landed nowhere/.test(w)), { names: now.names, warnings: now.warnings });
+  ctx.report("keys-delete-unland", !now.names.includes("Power −") && now.warnings.some((w) => /L2 Black is not landed/.test(w)), { names: now.names, warnings: now.warnings });
   await ctx.shot(page, "keys-2-deleted-warning");
   await page.keyboard.press("Escape");
   await settle(page, 250);

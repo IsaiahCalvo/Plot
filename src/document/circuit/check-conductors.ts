@@ -1,5 +1,6 @@
 import type { CircuitProblem } from "./check.ts";
 import { conductorId, terminalId, type Netlist } from "./netlist.ts";
+import { terminalPhrase } from "./plain.ts";
 import { spread, type Moved } from "./walk.ts";
 
 /**
@@ -20,24 +21,25 @@ export function conductorChecks(net: Netlist, states: Moved[]): CircuitProblem[]
       const id = conductorId(c.id, i);
       const ends = splices.filter((e) => e.cable === c.id && e.color === k.color);
       const problem = (kind: "floating" | "open", text: string) =>
-        out.push({ kind, key: `${kind}:${c.id}#${i}`, start: id, edges: [], text });
+        out.push({ kind, key: `${kind}:${c.id}#${i}`, start: id, edges: [], steps: [], text });
       if (k.to.length === 0 && ends.length === 0) {
-        problem("floating", `Floating conductor. ${who} ends nowhere: land it on a terminal, splice it, or mark it spare.`);
+        problem("floating", `Loose wire: ${who} ends nowhere. Land it on a terminal, splice it, or mark it spare.`);
         return;
       }
       const stop = ends.some((e) => e.part === "stop");
       const resume = ends.some((e) => e.part === "resume");
       if (stop && !resume && k.to.length > 0) {
-        problem("open", `Open conductor. ${who} stops at a splice, so its run to ${k.to.map((r) => net.nodes.get(terminalId(r.part, r.terminal))?.words ?? r.terminal).join(" and ")} starts nowhere.`);
+        const to = k.to.map((r) => net.nodes.get(terminalId(r.part, r.terminal))).map((n, j) => (n ? terminalPhrase(net.spec, n) : k.to[j]!.terminal));
+        problem("open", `Open wire: ${who} stops at a splice, so nothing feeds its run to ${to.join(" and ")}.`);
         return;
       }
       if (!c.home && !c.from && k.to.length + ends.length < 2) {
-        const at = k.to[0] ? net.nodes.get(terminalId(k.to[0].part, k.to[0].terminal))?.words : "a splice";
-        problem("open", `Open conductor. ${who} runs from ${at} and stops in the box.`);
+        const n = k.to[0] ? net.nodes.get(terminalId(k.to[0].part, k.to[0].terminal)) : undefined;
+        problem("open", `Open wire: ${who} runs from ${n ? terminalPhrase(net.spec, n) : "a splice"} and stops in the junction box.`);
         return;
       }
       const reaches = states.some((moved) => [...spread(net, id, moved, "power").keys()].some((n) => net.nodes.get(n)?.kind === "terminal"));
-      if (!reaches) problem("open", `Open conductor. ${who} reaches no device terminal.`);
+      if (!reaches) problem("open", `Open wire: ${who} reaches no device.`);
     });
   }
   return out;

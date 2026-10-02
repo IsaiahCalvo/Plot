@@ -10,8 +10,8 @@ import { icon } from "../shell/icons.ts";
  * Circuit tracing in the terminal editor. On the whole wiring diagram a click
  * on any wire lights its circuit through splices, the hinge and closed
  * contacts, and one line under the picture reads it end to end. The
- * checker's findings sit in the left pane, one plain line each; Show lights
- * that finding's path on the diagram.
+ * checker's findings sit in the left pane, one plain headline each; Show
+ * lights that finding's path on the diagram and lists it one hop per line.
  */
 
 /** What is lit: a wire's circuit (a netlist node) or one finding's path. */
@@ -32,12 +32,20 @@ export function conductorNode(cable: string, index: number): string {
   return conductorId(cable, index);
 }
 
-function lit(spec: TypicalSpec, target: TraceTarget): { nets: Set<string>; problem: boolean; words: string } | null {
+type Lit = { nets: Set<string>; problem: boolean; words: string; steps?: readonly string[] };
+
+/** "Short: the maglock's + and − connect …" with its label in bold. */
+export function headlineHtml(text: string): string {
+  const at = text.indexOf(": ");
+  return at > 0 && at < 40 ? `<strong>${esc(text.slice(0, at + 1))}</strong> ${esc(text.slice(at + 2))}` : esc(text);
+}
+
+function lit(spec: TypicalSpec, target: TraceTarget): Lit | null {
   if (!target) return null;
   const report = reportFor(spec);
   if ("problem" in target) {
     const p = report.problems.find((x) => x.key === target.problem);
-    return p ? { nets: netsOfPath(report.net, p.start, p.edges), problem: true, words: p.text } : null;
+    return p ? { nets: netsOfPath(report.net, p.start, p.edges), problem: true, words: p.text, steps: p.steps } : null;
   }
   if (!report.net.nodes.has(target.node)) return null;
   const t = traceFrom(report.net, target.node);
@@ -65,13 +73,16 @@ export function traceLayers(spec: TypicalSpec, out: WiringOut, target: TraceTarg
 export function traceBarHtml(spec: TypicalSpec, target: TraceTarget): string {
   const on = lit(spec, target);
   if (!on) return `<p class="ty-hint te-trace-bar">${icon("route", 14)}<span>Click a wire to trace its circuit, through splices and the hinge to each device.</span></p>`;
-  return `<p class="te-trace-bar is-on${on.problem ? " is-problem" : ""}" role="status">${icon(on.problem ? "warn" : "route", 14)}<span>${esc(on.words)}</span>
-    <button type="button" class="p-btn is-icon is-ghost" data-te-trace-clear data-te-key="trace-clear" aria-label="Clear the trace" data-tip="Clear">${icon("x", 14)}</button></p>`;
+  // A finding: its headline, then its path one hop per line.
+  const steps = on.steps?.length ? `<ol class="te-trace-steps">${on.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : "";
+  const words = on.problem ? `${headlineHtml(on.words)}${steps}` : esc(on.words);
+  return `<div class="te-trace-bar is-on${on.problem ? " is-problem" : ""}" role="status">${icon(on.problem ? "warn" : "route", 14)}<span>${words}</span>
+    <button type="button" class="p-btn is-icon is-ghost" data-te-trace-clear data-te-key="trace-clear" aria-label="Clear the trace" data-tip="Clear">${icon("x", 14)}</button></div>`;
 }
 
 function problemHtml(p: CircuitProblem, shown: boolean): string {
   const kept = p.excepted ? `<span class="te-kept">Kept on purpose: ${esc(p.excepted)}</span>` : "";
-  return `<li class="te-warning${p.excepted ? " is-kept" : ""}">${icon(p.excepted ? "info" : "warn", 14)}<span>${esc(p.text)}${kept}</span>
+  return `<li class="te-warning${p.excepted ? " is-kept" : ""}">${icon(p.excepted ? "info" : "warn", 14)}<span>${headlineHtml(p.text)}${kept}</span>
     <button type="button" class="p-btn is-ghost" data-te-show-problem="${esc(p.key)}" data-te-key="${esc(`problem:${p.key}`)}" aria-pressed="${shown}">${icon("route", 14)}Show</button></li>`;
 }
 
@@ -80,7 +91,7 @@ export function circuitSectionHtml(spec: TypicalSpec, target: TraceTarget, head:
   const { problems, net } = reportFor(spec);
   const shown = target && "problem" in target ? target.problem : null;
   const states = switchStates(net).length;
-  const ok = `<li class="te-ok">${icon("check", 14)}<span>No shorts, unpowered devices, open conductors or wrong polarity, with every contact tried in ${states === 1 ? "its one state" : `all ${states} states`}.</span></li>`;
+  const ok = `<li class="te-ok">${icon("check", 14)}<span>No shorts, unpowered devices, open wires or wrong polarity in ${states === 1 ? "the one switch position" : `any of the ${states} switch positions`}.</span></li>`;
   return `<section class="te-section" aria-label="Circuit">
       ${head("Circuit", problems.filter((p) => !p.excepted).length)}
       <ul class="te-warnings te-circuit" aria-live="polite">${problems.length ? problems.map((p) => problemHtml(p, p.key === shown)).join("") : ok}</ul>

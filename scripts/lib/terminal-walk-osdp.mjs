@@ -35,7 +35,7 @@ export async function checkOsdp(ctx, page) {
   for (const name of ["Beeper", "Hold", "LED (RED)", "Tamper 2", "Tamper 1"]) asked2.push(await deleteRow(page, name));
   let now = await facts();
   ctx.report("osdp-deleted-six", now.names.join("|") === "+VDC|Ground (RTN)|Data 1|Data 0" && asked2.join() === "false,false,true,false,false", { names: now.names, asked: asked2 });
-  ctx.report("osdp-warns-landed-nowhere", now.warnings.some((w) => /Orange of L1 is landed nowhere/.test(w)) && now.warnings.some((w) => /Brown of L1/.test(w)), { warnings: now.warnings });
+  ctx.report("osdp-warns-landed-nowhere", now.warnings.some((w) => /L1 Orange is not landed/.test(w)) && now.warnings.some((w) => /L1 Brown/.test(w)), { warnings: now.warnings });
   await focusClose(page);
   await undoRedo(page, ctx, "osdp-delete", async () => (await facts()).names);
 
@@ -76,7 +76,7 @@ export async function checkOsdp(ctx, page) {
   await white.selectOption(bKey);
   await settle(page, 250);
   now = await facts();
-  ctx.report("osdp-two-on-one-warns", now.warnings.some((w) => /RS-485 B on the Card Reader has 2 wires: White of L1 and Green of L1/.test(w)), { warnings: now.warnings });
+  ctx.report("osdp-two-on-one-warns", now.warnings.some((w) => /Two wires on one terminal: the card reader.s RS-485 B has L1 White and L1 Green/.test(w)), { warnings: now.warnings });
   await ctx.shot(page, "osdp-4-two-wires-warning");
   await dragTo(page, await centerOf(page, '[data-te-wire="L1#2"]'), await centerOf(page, '[data-te-term="RS-485 A"]'));
   now = await facts();
