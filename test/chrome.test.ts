@@ -25,7 +25,7 @@ import { renderSheetTabsHtml } from "../src/shell/title-bar.ts";
 import { renderToolBarHtml } from "../src/shell/tool-bar.ts";
 import { promptHtml } from "../src/shell/command-bar.ts";
 import { searchCommands } from "../src/shell/command-registry.ts";
-import { renderCanvasReadoutHtml, cursorReadout, noteFromToastHtml, renderToastHtml } from "../src/shell/status-strip.ts";
+import { renderCanvasReadoutHtml, noteFromToastHtml, renderToastHtml } from "../src/shell/status-strip.ts";
 import { renderContextRailHtml } from "../src/shell/context-rail.ts";
 import { renderLeftSideHtml } from "../src/shell/left-panel.ts";
 import { renderPhoneBottomBarHtml, renderPhoneFileDrawerHtml, renderPhoneToolsHtml } from "../src/shell/phone-bar.ts";
@@ -255,17 +255,12 @@ describe("the bottom-right strip", () => {
 });
 
 describe("over the canvas", () => {
-  it("names the units it is talking in, and only claims plan units once a Scale exists", () => {
-    expect(cursorReadout("12 3/8\" × 4\"", "None")).toBe("Paper 12 3/8\" × 4\"");
-    expect(cursorReadout("34' 6\" × 12' 0\"", "1/8\" = 1'-0\"")).toBe("Plan 34' 6\" × 12' 0\"");
-    expect(cursorReadout(null, "None")).toBe("—");
-  });
-
-  it("hides the readout's mode on the Sheet and its pointer when there is none", () => {
-    statusFacts.set({ cursor: null, scaleLabel: "None", snapOn: true, paperSize: null, sheetInSet: null, warning: null });
+  it("hides the readout's mode on the Sheet, and never shows the pointer's position", () => {
+    // Isaiah, 2026-10-02: "I don't need to see where my mouse is at all times."
+    statusFacts.set({ scaleLabel: "None", snapOn: true, paperSize: null, sheetInSet: null, warning: null });
     const html = renderCanvasReadoutHtml();
     expect(html).toMatch(/data-status-mode hidden/);
-    expect(html).toMatch(/data-status-cursor hidden/);
+    expect(html).not.toContain("data-status-cursor");
   });
 
   // Version 2 banned toasts. Version 3 copies Rayon, whose last-action notice is

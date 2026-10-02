@@ -476,6 +476,15 @@ function dragWrite(key: string, action: PlotAction, label: string, end: "release
     window.addEventListener("pointerup", close, { once: true });
   }
 }
+/** Bring an open schedule grid up to date on the next frame: a drag writes many frames. */
+let scheduleGridFrame = 0;
+function scheduleGridSoon(): void {
+  if (scheduleGridFrame) return;
+  scheduleGridFrame = window.requestAnimationFrame(() => {
+    scheduleGridFrame = 0;
+    if (state.document) refreshScheduleGrid(state.document);
+  });
+}
 let statusClearTimer: number | undefined;
 let persistChain: Promise<unknown> = Promise.resolve();
 /** The document as it was when a handle drag started, for `Esc` to put back. */
@@ -1254,6 +1263,8 @@ function bind(): void {
           saveSoon("Saved pathway");
           const now = findSheet(state.document, sheet.id);
           if (now) repaintPathways({ document: state.document, sheet: now, pxPerIn: PX_PER_IN, zoom: layerZoomFor(now.id) });
+          // An open schedule's Cable length cells follow the drag too, once a frame.
+          scheduleGridSoon();
         } catch (error) {
           setStatus(error instanceof Error ? error.message : "Plot can't move that point", "error");
         }

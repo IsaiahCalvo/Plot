@@ -116,7 +116,7 @@ function tagOrChipAt(x: number, y: number): string | undefined {
   };
   const chip = [...document.querySelectorAll<HTMLElement>("[data-renumber-id]")].find(inside);
   if (chip) return chip.dataset.renumberId;
-  const label = [...document.querySelectorAll<HTMLElement>("[data-device-layer] .device-mark:not([data-tag-hidden]) .device-label")].find(inside);
+  const label = [...document.querySelectorAll<HTMLElement>("[data-device-layer] .device-mark .device-label")].find(inside);
   return label?.closest<HTMLElement>("[data-device-id]")?.dataset.deviceId;
 }
 

@@ -5,9 +5,9 @@
  * and takes the first side that clears every glyph and every tag already
  * placed. If none is clear it takes the side that overlaps least.
  *
- * The work is in screen pixels, because tags are held at a screen size while
- * the paper zooms, so the answer changes with zoom and the desk reruns this
- * after every zoom.
+ * The side is worked out in paper inches (print-devices.ts). On the desk a tag
+ * is its paper size in layout px, so it zooms with the paper and its symbol,
+ * as a printed drawing does (Isaiah, 2026-10-02).
  */
 
 export type TagSide = "below" | "right" | "above" | "left" | "below-right" | "above-right" | "below-left" | "above-left" | "below-2" | "above-2";
@@ -34,26 +34,9 @@ const PICKED_FRAME_PX = 12;
 /** Layout px per paper inch on the desk (PX_PER_IN): the tag layout's unit. */
 export const TAG_LAYOUT_PX_PER_IN = 96;
 
-/**
- * A tag on screen is its paper size at the current zoom, so the desk shows what
- * prints; zoomed far out it holds at 8 px so it still reads.
- */
-export function screenTagPx(sizePt: number, screenPxPerIn: number): number {
-  return Math.round(Math.max(8, (sizePt / 72) * screenPxPerIn) * 10) / 10;
-}
-
-/**
- * Critique 4, finding 6: below this many screen px a paper-size tag cannot be
- * read. There the desk draws the symbols only, as a page view does, instead
- * of blowing tags up past their paper size so they pile on each other and on
- * the symbols. Hover and a pick still show one Device's tag.
- */
-export const TAG_READABLE_PX = 6;
-
-/** The tag's screen size: paper-true once it can be read, else the floor for hover and pick. */
-export function shownTagPx(sizePt: number, screenPxPerIn: number): { px: number; readable: boolean } {
-  const paper = (sizePt / 72) * screenPxPerIn;
-  return paper >= TAG_READABLE_PX ? { px: Math.round(paper * 10) / 10, readable: true } : { px: screenTagPx(sizePt, screenPxPerIn), readable: false };
+/** A tag's paper size in layout px (TAG_LAYOUT_PX_PER_IN per inch): zoom never changes it. */
+export function paperTagPx(sizePt: number): number {
+  return Math.round((sizePt / 72) * TAG_LAYOUT_PX_PER_IN * 100) / 100;
 }
 
 /** The tag's screen size from the glyph's: about 40%, held between 8 and 11 px. */
@@ -275,19 +258,11 @@ export type PaperTag = {
  * at its point nearest the Device and grows away from it.
  */
 export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, PaperTag>): void {
-  const shown: ScreenTag[] = [];
+  // Every tag shows at every zoom (Isaiah, 2026-10-02): the paper layout
+  // already keeps tags off each other, so nothing is hidden for room.
   for (const layer of root.querySelectorAll<HTMLElement>(".device-layer")) {
-    layoutLayer(layer, tags, shown);
-  }
-  // Too small to read: symbols only (no half-hidden tags). Readable: the paper
-  // layout, which never overlaps, with the crowd check kept as a safety net.
-  const crowded = hideCrowdedTags(shown.filter((item) => item.readable).map((item) => ({ rect: item.rect, first: item.first })));
-  let next = 0;
-  for (const item of shown) {
-    const hidden = item.readable ? crowded[next++]! : true;
-    if (hidden !== item.mark.hasAttribute("data-tag-hidden")) {
-      item.mark.toggleAttribute("data-tag-hidden", hidden);
-    }
+    layoutLayer(layer, tags);
+    for (const mark of layer.querySelectorAll<HTMLElement>(":scope > [data-tag-hidden]")) mark.removeAttribute("data-tag-hidden");
   }
 }
 
@@ -313,11 +288,13 @@ function zoomVar(el: Element, selector: string, name: string): number {
 }
 
 /**
- * One layer's tags. Every Device in a layer shares one camera, so the screen
- * scale comes from the camera and the rest is arithmetic from each mark's
- * paper position: 500 Devices used to force 500 box reads (critique 5, finding 3).
+ * One layer's tags, in layout px (TAG_LAYOUT_PX_PER_IN per paper inch), the
+ * unit the marks are drawn in. The camera scales the whole layer, so a tag
+ * keeps its paper size and spot at every zoom and never jumps when a zoom
+ * settles. Every mark is arithmetic from its paper position: 500 Devices used
+ * to force 500 box reads (critique 5, finding 3).
  */
-function layoutLayer(layer: HTMLElement, tags: ReadonlyMap<string, PaperTag>, shown: ScreenTag[]): void {
+function layoutLayer(layer: HTMLElement, tags: ReadonlyMap<string, PaperTag>): void {
   const marks = [...layer.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el.classList.contains("device-mark"));
   if (marks.length === 0) return;
   // Only a tag's words are read from the page, and only the first time they
@@ -329,37 +306,29 @@ function layoutLayer(layer: HTMLElement, tags: ReadonlyMap<string, PaperTag>, sh
       labelSizes.set(text, { w: label.offsetWidth, h: label.offsetHeight });
     }
   }
-  // Screen px per layout px: the paper's zoom times the plan's, as the desk
-  // paints them (--desk-zoom, --plan-zoom). The glyph floor is 11 screen px (draw.css --floor).
+  // Screen px per layout px, only to keep a picked frame's handles (drawn at a
+  // screen size) off the tag: the paper's zoom times the plan's.
   const s = zoomVar(layer, "[data-desk]", "--desk-zoom") * zoomVar(layer, "[data-viewport-world]", "--plan-zoom");
-  const floor = 11;
-  const k = s * TAG_LAYOUT_PX_PER_IN;
+  const k = TAG_LAYOUT_PX_PER_IN;
   for (const mark of marks) {
     const label = labelOf(mark);
     const tag = tags.get(mark.dataset.deviceId ?? "");
     const widthIn = Number(mark.dataset.widthIn);
     const heightIn = Number(mark.dataset.heightIn) || widthIn;
-    // A tag hidden at this zoom has no size to read yet. Lay it out from an
-    // estimate anyway, so when a pick or hover shows it, it stands on its
-    // paper side (inside the frame at the Viewport's edge), not the default.
     const words = label?.textContent ?? "";
     // A bubble's layout size is written on it; it is never measured (tag-bubble.ts).
     const bubblePx = Number(label?.dataset.bubblePx);
     const size = bubblePx > 0 ? { w: bubblePx, h: bubblePx } : labelSizes.get(words) ?? { w: words.length * 6.4 + 2, h: 12 };
     if (!label || !tag || !(widthIn > 0)) continue;
-    const gw = Math.max(widthIn * k, floor);
-    const gh = Math.max(heightIn * k, floor);
-    const shownPx = tag.sizePt ? shownTagPx(tag.sizePt, k) : { px: tagPxFor(Math.min(gw, gh)), readable: true };
-    const px = shownPx.px;
-    // Where the glyph paints bigger than paper (the floor), push the tag out by the difference.
+    const gw = widthIn * k;
+    const gh = heightIn * k;
+    const px = tag.sizePt ? paperTagPx(tag.sizePt) : tagPxFor(Math.min(gw, gh));
     // A picked Device's frame and handles stand outside its glyph (select-ui.ts
     // deviceFrameBox), so its tag steps out past them instead of under them.
-    const first = mark.classList.contains("is-selected");
-    const picked = first ? PICKED_FRAME_PX + Math.max(0, (20 - Math.min(gw, gh)) / 2) : 0;
     // A tag out on a leader already stands clear of the frame: it stays on its paper spot.
-    const growX = tag.leader ? 0 : Math.max(picked, gw / 2 - (widthIn / 2) * k);
-    const growY = tag.leader ? 0 : Math.max(picked, gh / 2 - (heightIn / 2) * k);
-    // The 10 px layout size, before the scale that sets the tag's screen size.
+    const first = mark.classList.contains("is-selected");
+    const grow = first && !tag.leader ? (PICKED_FRAME_PX + Math.max(0, (20 - Math.min(gw, gh) * s) / 2)) / s : 0;
+    // The 10 px layout size, before the scale that sets the tag's paper size.
     const w = (size.w * px) / 10;
     const h = (size.h * px) / 10;
     const b = tag.box;
@@ -367,10 +336,10 @@ function layoutLayer(layer: HTMLElement, tags: ReadonlyMap<string, PaperTag>, sh
     const ay = Math.min(Math.max(0, b.top), b.bottom);
     const fx = b.right > b.left ? (ax - b.left) / (b.right - b.left) : 0.5;
     const fy = b.bottom > b.top ? (ay - b.top) / (b.bottom - b.top) : 0.5;
-    const sx = ax * k + (Math.abs(ax) >= widthIn / 2 - 1e-6 ? Math.sign(ax) * growX : 0);
-    const sy = ay * k + (Math.abs(ay) >= heightIn / 2 - 1e-6 ? Math.sign(ay) * growY : 0);
-    const dx = Math.round((sx - fx * w) * 10) / 10;
-    const dy = Math.round((sy - fy * h) * 10) / 10;
+    const sx = ax * k + (Math.abs(ax) >= widthIn / 2 - 1e-6 ? Math.sign(ax) * grow : 0);
+    const sy = ay * k + (Math.abs(ay) >= heightIn / 2 - 1e-6 ? Math.sign(ay) * grow : 0);
+    const dx = Math.round((sx - fx * w) * 100) / 100;
+    const dy = Math.round((sy - fy * h) * 100) / 100;
     // On the label, not the mark: a mark's custom property restyles its whole figure too.
     setVar(label, "--tag-px", String(px));
     setVar(label, "--tag-dx", String(dx));
@@ -380,43 +349,12 @@ function layoutLayer(layer: HTMLElement, tags: ReadonlyMap<string, PaperTag>, sh
     // A bubble's leader stops at its ring, not at its box's corner.
     const end = tag.leader && tag.bubbleIn ? { x2: tag.leader.x2 * k, y2: tag.leader.y2 * k } : { x2: sx, y2: sy };
     drawLeader(mark, tag.leader ? { x1: tag.leader.x1 * k, y1: tag.leader.y1 * k, ...end } : undefined);
-    // In the layer's own screen-px frame: the crowd check only compares tags with each other.
-    const left = (Number.parseFloat(mark.style.left) || 0) * s + dx;
-    const top = (Number.parseFloat(mark.style.top) || 0) * s + dy;
-    shown.push({ mark, rect: { left, top, right: left + w, bottom: top + h }, first, readable: shownPx.readable });
   }
-}
-
-type ScreenTag = { mark: HTMLElement; rect: Rect; first: boolean; readable: boolean };
-
-/**
- * On screen only. The paper lays tags out at print size, but the screen holds
- * them at 8 to 11 px, so zoomed far out a stack of Cameras prints its tags over
- * each other. Here a tag that would land on a tag already shown is hidden until
- * the zoom gives it room; the selected Device's tag is placed first, so it always
- * shows. Hover and selection bring a hidden tag back (draw.css). The PDF does
- * not run this.
- */
-export function hideCrowdedTags(tags: readonly { rect: Rect; first: boolean }[]): boolean[] {
-  const order = tags.map((_, index) => index).sort((a, b) => Number(tags[b]!.first) - Number(tags[a]!.first));
-  const kept: Rect[] = [];
-  const hidden = tags.map(() => false);
-  for (const index of order) {
-    const rect = tags[index]!.rect;
-    // One pixel of air: two tags that touch read as one word.
-    const padded = { left: rect.left - 1, top: rect.top - 1, right: rect.right + 1, bottom: rect.bottom + 1 };
-    if (kept.some((other) => overlap(padded, other) > 0)) {
-      hidden[index] = true;
-    } else {
-      kept.push(rect);
-    }
-  }
-  return hidden;
 }
 
 const round = (value: number): string => String(Math.round(value * 10) / 10);
 
-/** A 1 px screen line from the glyph's edge to its pushed-away tag, or none. */
+/** A thin line from the glyph's edge to its pushed-away tag, or none. */
 function drawLeader(mark: HTMLElement, leader: TagLeader | undefined): void {
   let line = mark.querySelector<HTMLElement>(":scope > .device-leader");
   if (!leader) {

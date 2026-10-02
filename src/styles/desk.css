@@ -166,6 +166,13 @@
   stroke: var(--accent);
 }
 
+/* Sheet mode: a click on the plan picks the Viewport as one object
+   (frame-pick.ts). Its border shows the pick color, 2 screen px. */
+.viewport-edge.is-picked rect {
+  stroke: var(--select);
+  stroke-width: max(0.012in, calc(2px / var(--desk-zoom, 1)));
+}
+
 .desk-pad,
 .desk-space {
   min-width: 100%;

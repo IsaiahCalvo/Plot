@@ -710,15 +710,30 @@ async function walkViewport(browser, viewport) {
   });
 
   // At fit zoom a Device is too small for resize squares and gets corner ticks
-  // instead (02bf0d1), so he leaves Viewport mode, selects it and zooms to the
-  // selection (Shift Z) before he drags a corner. Ctrl 0 fits the Sheet again.
+  // instead (02bf0d1), so he picks it and zooms to the selection (Shift Z)
+  // before he drags a corner. Ctrl 0 fits the Sheet again. A Device is picked
+  // in Viewport mode only (Isaiah, 2026-10-02): from the Sheet, a double-click
+  // on it enters Viewport mode with it picked.
   await leaveViewport(page);
   const device = page.locator("[data-device-id][data-block-id]").first();
   if (desk && (await device.count()) > 0) {
-    await device.click({ force: true });
-    await page.waitForTimeout(160);
+    // He zooms the Sheet in over the Device first: the plan's own zoom in
+    // Viewport mode stops at 320%, too little for squares on an Arch D Sheet.
+    const spot = await device.boundingBox();
+    if (spot) {
+      await page.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2);
+      await page.keyboard.down("Control");
+      for (let i = 0; i < 6; i += 1) {
+        await page.mouse.wheel(0, -100);
+        await page.waitForTimeout(40);
+      }
+      await page.keyboard.up("Control");
+      await page.waitForTimeout(500);
+    }
+    await device.dblclick({ force: true });
+    await page.waitForTimeout(700);
     await page.keyboard.press("Shift+Z");
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(700);
     const handle = page.locator("[data-resize-handle='se'] >> visible=true").first();
     const frame = () => page.locator("[data-resize-layer] rect").first().boundingBox().catch(() => null);
     const box = (await handle.count()) > 0 ? await handle.boundingBox() : null;
@@ -746,6 +761,7 @@ async function walkViewport(browser, viewport) {
       happened: note,
     });
     await page.keyboard.press("Escape");
+    await leaveViewport(page);
     await page.keyboard.press("Control+0");
     await page.waitForTimeout(250);
   }
@@ -837,8 +853,12 @@ async function walkViewport(browser, viewport) {
 
   await clickFirst(page, '[data-desk-tool="select"]');
   if ((await page.locator("[data-device-id]").count()) > 0) {
-    await page.locator("[data-device-id]").first().click({ force: true, timeout: 5000 });
-    await page.waitForTimeout(120);
+    // A Device is picked in Viewport mode; from the Sheet a double-click enters it with the Device picked.
+    const inViewport = (await page.locator("[data-desk]").getAttribute("data-focus").catch(() => "sheet")) === "viewport";
+    const mark = page.locator("[data-device-id][data-block-id]").first();
+    if (inViewport) await mark.click({ force: true, timeout: 5000 });
+    else await mark.dblclick({ force: true, timeout: 5000 });
+    await page.waitForTimeout(inViewport ? 120 : 400);
     const del = await clickFirst(page, "[data-delete-selected]");
     await page.waitForTimeout(160);
     const prompt = await page.locator("[data-delete-dialog]").count();
@@ -874,6 +894,12 @@ async function walkViewport(browser, viewport) {
         ok: (await page.locator("[data-delete-dialog]").count()) === 0,
         happened: (await toastText(page)) || "dialog closed",
       });
+    }
+    // Back to the Sheet if the double-click took him into Viewport mode.
+    if (!inViewport) {
+      await leaveViewport(page);
+      await page.keyboard.press("Control+0");
+      await page.waitForTimeout(250);
     }
   }
 

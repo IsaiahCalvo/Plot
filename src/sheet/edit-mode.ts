@@ -55,9 +55,9 @@ export function editBarHtml(focus: DeskFocus | undefined): string {
  * it come from one CSS variable, `--vp-edge` (desk.css), so the clip always
  * stops at the stroke's inner edge (src/document/viewport-frame.ts).
  */
-export function viewportEdgeHtml(view: { x: number; y: number; w: number; h: number }, focus: DeskFocus | undefined): string {
+export function viewportEdgeHtml(view: { x: number; y: number; w: number; h: number }, focus: DeskFocus | undefined, picked = false): string {
   const k = PX_PER_IN;
-  const live = focus === "viewport" ? " is-live" : "";
+  const live = focus === "viewport" ? " is-live" : picked && focus === "sheet" ? " is-picked" : "";
   const w = view.w * k;
   const h = view.h * k;
   // An SVG stroke, not a CSS border: a border's width snaps to whole pixels

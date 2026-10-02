@@ -1,7 +1,6 @@
 import type { Device } from "../document/device.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import {
-  cableLengthText,
   deviceRunOn,
   PATHWAY_KINDS,
   PATHWAY_WORD,
@@ -15,6 +14,7 @@ import {
 import { allSheets, type Sheet } from "../document/sheet.ts";
 import { runOverText, runsOverOn, type RunOver } from "../document/max-run.ts";
 import { ppKit } from "../shell/selection-panel.ts";
+import { deviceRunText, liveLengthAttr } from "./cable-length-live.ts";
 
 /**
  * The right panel for cable pathways: the picked Pathway (kind, size, closet,
@@ -28,11 +28,11 @@ function note(text: string): string {
   return `<p class="pp-note">${ppKit.esc(text)}</p>`;
 }
 
-/** The length, in red with how far over when the cable is too long for its run. */
-function lengthValue(length: string, over: RunOver | undefined): string {
+/** The length, in red with how far over when the cable is too long for its run. A drag updates the plain one live. */
+function lengthValue(length: string | null, over: RunOver | undefined, deviceId: string): string {
   const { esc, stat } = ppKit;
-  if (!over) return stat(length || "No length", `Cable to the closet end, with ${SLACK_FT} ft of slack`);
-  return `<span class="pp-static is-over" title="${esc(runOverText(over))}" data-run-over="${esc(over.deviceId)}">${esc(`${length} · ${over.overFt} ft over`)}</span>`;
+  if (!over) return stat(length || "No length", `Cable to the closet end, with ${SLACK_FT} ft of slack`, liveLengthAttr("run", deviceId));
+  return `<span class="pp-static is-over" title="${esc(runOverText(over))}" data-run-over="${esc(over.deviceId)}">${esc(`${length ?? `${over.lengthFt} ft`} · ${over.overFt} ft over`)}</span>`;
 }
 
 function overNotes(overs: readonly RunOver[]): string {
@@ -41,11 +41,11 @@ function overNotes(overs: readonly RunOver[]): string {
 
 function deviceRow(sheet: Sheet, pathway: Pathway, device: Device, over?: RunOver): string {
   const { esc, row, canEdit } = ppKit;
-  const length = cableLengthText(deviceRunOn(sheet, device));
+  const length = deviceRunText(sheet, device);
   const remove = canEdit()
     ? `<button type="button" class="pp-btn pp-btn-inline" data-pathway-unlink="${esc(device.id)}" data-pathway-id="${esc(pathway.id)}" data-pathway-keep="${esc(pathway.deviceIds.filter((id) => id !== device.id).join(","))}" title="This pathway stops serving ${esc(device.name)}">Remove</button>`
     : "";
-  return row(device.name, `<div class="pp-pair">${lengthValue(length, over)}${remove}</div>`, `data-pathway-served="${esc(device.id)}"`);
+  return row(device.name, `<div class="pp-pair">${lengthValue(length, over, device.id)}${remove}</div>`, `data-pathway-served="${esc(device.id)}"`);
 }
 
 function kindValue(pathway: Pathway): string {
@@ -79,7 +79,7 @@ export function pathwayPanelBody(document: PlotDocument, sheet: Sheet, items: re
     ${row("Kind", kindValue(pathway))}
     ${detailRow(pathway)}
     ${row("Layer", layerValue(document, pathway.layerId))}
-    ${row("Length", stat(feet === null ? "No scale" : `${feet} ft`, "Along the route, end to end"))}
+    ${row("Length", stat(feet === null ? "No scale" : `${feet} ft`, "Along the route, end to end", liveLengthAttr("pathway", pathway.id)))}
     ${row("Points", stat(String(pathway.points.length)))}
     ${feet === null ? note(NO_SCALE) : ""}`;
   const served = pathway.deviceIds
@@ -107,7 +107,7 @@ export function deviceCableSection(document: PlotDocument, device: Device): stri
   const pick = `<button type="button" class="pp-btn pp-btn-inline" data-pathway-pick="${esc(run.pathwayId)}" title="Pick this pathway">${esc(run.label)}</button>`;
   const rows = `
     ${row("Pathway", pick)}
-    ${row("Length", over ? lengthValue(`${run.lengthFt} ft`, over) : stat(run.lengthFt === null ? "No scale" : `${run.lengthFt} ft`, `To the closet end, with ${SLACK_FT} ft of slack`))}
+    ${row("Length", over ? lengthValue(`${run.lengthFt} ft`, over, device.id) : stat(run.lengthFt === null ? "No scale" : `${run.lengthFt} ft`, `To the closet end, with ${SLACK_FT} ft of slack`, liveLengthAttr("run", device.id)))}
     ${run.lengthFt === null ? note(NO_SCALE) : ""}${over ? overNotes([over]) : ""}`;
   return section("cable-run", "Cable run", rows);
 }

@@ -83,9 +83,9 @@ function row(label: string, value: string, attrs = ""): string {
 }
 
 /** A read-only value: same box as an input, no fill, so it never reads as editable. */
-function stat(value: string, why = ""): string {
+function stat(value: string, why = "", attrs = ""): string {
   const title = why ? ` title="${esc(why)}"` : "";
-  return `<span class="pp-static"${title}>${esc(value)}</span>`;
+  return `<span class="pp-static"${title}${attrs ? ` ${attrs}` : ""}>${esc(value)}</span>`;
 }
 
 type InputSpec = {
