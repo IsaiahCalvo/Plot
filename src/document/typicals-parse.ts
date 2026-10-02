@@ -26,7 +26,7 @@ export function parseTypicalDrawing(value: unknown): TypicalDrawing {
     const mimeType = value.mimeType === "image/png" ? "image/png" : "image/jpeg";
     const widthPx = Number(value.widthPx);
     const heightPx = Number(value.heightPx);
-    if (typeof value.bytesBase64 !== "string" || !(widthPx > 0) || !(heightPx > 0)) throw new TypicalError("PLT Typical picture is invalid");
+    if (typeof value.bytesBase64 !== "string" || !(widthPx > 0) || !(heightPx > 0)) throw new TypicalError("A Typical's picture is damaged.");
     return { kind: "image", mimeType, bytesBase64: value.bytesBase64, widthPx, heightPx, source: text(value.source) };
   }
   if (value.kind === "generated") return { kind: "generated", generator: text(value.generator), spec: value.spec ?? null };
@@ -35,7 +35,7 @@ export function parseTypicalDrawing(value: unknown): TypicalDrawing {
 }
 
 function parsePart(value: unknown, index: number): TypicalPart {
-  if (!isRecord(value)) throw new TypicalError("PLT Typical part is invalid");
+  if (!isRecord(value)) throw new TypicalError("A part in a Typical is damaged.");
   const key = typeof value.key === "number" && Number.isInteger(value.key) && value.key >= 1 ? value.key : index + 1;
   return { key, description: text(value.description), maker: text(value.maker), partNumber: text(value.partNumber), byOthers: value.byOthers === true };
 }
@@ -46,12 +46,12 @@ function parseOperation(value: unknown): TypicalOperation {
 }
 
 export function parseTypical(value: unknown): Typical {
-  if (!isRecord(value)) throw new TypicalError("PLT Typical is invalid");
+  if (!isRecord(value)) throw new TypicalError("A Typical is damaged.");
   const id = text(value.id);
   const family = text(value.family).toUpperCase();
   const number = Number(value.number);
-  if (!id || !/^[A-Z]$/.test(family) || !Number.isInteger(number) || number < 1) throw new TypicalError("PLT Typical needs an id, a family letter and a number");
-  if (!isTypicalKind(value.kind)) throw new TypicalError("PLT Typical kind is invalid");
+  if (!id || !/^[A-Z]$/.test(family) || !Number.isInteger(number) || number < 1) throw new TypicalError("A Typical is damaged: it needs an id, a family letter and a number.");
+  if (!isTypicalKind(value.kind)) throw new TypicalError("A Typical's kind is damaged.");
   const library = isRecord(value.library) && typeof value.library.id === "string"
     ? { library: { id: value.library.id, version: Number(value.library.version) || 1 } }
     : {};
@@ -78,10 +78,10 @@ export function parseTypical(value: unknown): Typical {
 /** A PLT from before Typicals has none. Two with one code cannot both stand. */
 export function parseTypicals(value: unknown): Typical[] {
   if (value === undefined) return [];
-  if (!Array.isArray(value)) throw new TypicalError("PLT Typicals are invalid");
+  if (!Array.isArray(value)) throw new TypicalError("The Typicals are damaged.");
   const list = value.map(parseTypical);
   const codes = new Set(list.map((item) => `${item.family}${item.number}`));
   const ids = new Set(list.map((item) => item.id));
-  if (codes.size !== list.length || ids.size !== list.length) throw new TypicalError("PLT has two Typicals with one code");
+  if (codes.size !== list.length || ids.size !== list.length) throw new TypicalError("The Typicals are damaged: two share one code.");
   return list;
 }

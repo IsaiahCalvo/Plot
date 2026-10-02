@@ -980,7 +980,7 @@ function bind(): void {
           } catch (error) {
             state.printPrompt = {
               ...state.printPrompt,
-              error: error instanceof Error ? error.message : "That Patching table style is invalid",
+              error: error instanceof Error ? error.message : "Plot can't use that table style.",
             };
           }
         }

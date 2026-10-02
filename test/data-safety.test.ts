@@ -149,7 +149,7 @@ describe("damaged job file", () => {
       damaged = error;
     }
     expect(damaged).toBeInstanceOf(PlotDamaged);
-    expect((damaged as PlotDamaged).message).toBe("Plot can't open Truncated.plt. The file is damaged or incomplete.");
+    expect((damaged as PlotDamaged).message).toBe("Plot can't open Truncated.plt. The file is damaged: its text is garbled or cut short.");
     const backup = (damaged as PlotDamaged).backup;
     expect(backup?.savedAt).toBe("2026-09-29T10:00:00.000Z");
     const restored = restoreBackup({ path: file, backup: backup!.file, now: new Date("2026-09-29T11:00:00Z") });
@@ -162,7 +162,7 @@ describe("damaged job file", () => {
   it("says a newer Plot saved it", () => {
     const file = path.join(job(), "Future.plt");
     writeFileSync(file, serializePlot(doc()).replace(/"version":\s*\d+/, '"version": 99'));
-    expect(() => readPlot(file)).toThrow("Plot can't open Future.plt. A newer Plot saved it (file version 99).");
+    expect(() => readPlot(file)).toThrow("Plot can't open Future.plt. A newer Plot saved this file (file version 99).");
   });
 
   it("refuses a backup name that is not one of the job's backups", () => {

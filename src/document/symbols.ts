@@ -156,7 +156,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function parsePart(value: unknown): SymbolPart {
   if (!isRecord(value) || typeof value.d !== "string") {
-    throw new Error("PLT symbol drawing is invalid");
+    throw new Error("A symbol's drawing is damaged.");
   }
   parseSymbolPath(value.d);
   const fill: SymbolFill = value.fill === "paper" || value.fill === "ink" ? value.fill : null;
@@ -168,10 +168,10 @@ export function parseSymbolGeom(value: Record<string, unknown>): SymbolGeom {
   const w = requireFinite(value.w as number, "Symbol width");
   const h = requireFinite(value.h as number, "Symbol height");
   if (w <= 0 || h <= 0) {
-    throw new Error("PLT symbol box is invalid");
+    throw new Error("A symbol's size is damaged.");
   }
   if (!Array.isArray(value.parts) || value.parts.length === 0) {
-    throw new Error("PLT symbol has no drawing");
+    throw new Error("A symbol is damaged: it has no drawing.");
   }
   return {
     kind: "symbol",

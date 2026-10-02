@@ -137,7 +137,7 @@ export function encodeUnderlayBytes(bytes: Uint8Array): string {
 
 export function requireFiniteInches(value: number, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new Error(`${label} is invalid`);
+    throw new Error(`${label} needs a number.`);
   }
   return value;
 }
@@ -150,7 +150,7 @@ export function fitUnderlayInViewport(input: {
   const sourceWidth = requireFiniteInches(input.sourceWidth, "Underlay source width");
   const sourceHeight = requireFiniteInches(input.sourceHeight, "Underlay source height");
   if (sourceWidth <= 0 || sourceHeight <= 0) {
-    throw new Error("Underlay source size is invalid");
+    throw new Error("Plot can't read the size of that floor plan file.");
   }
   const viewW = Math.max(input.viewport.w, 0.5);
   const viewH = Math.max(input.viewport.h, 0.5);
@@ -177,7 +177,7 @@ export function placeAtScale(input: {
   target: number;
 }): UnderlayPlacement {
   if (!(input.native > 0) || !(input.target > 0)) {
-    throw new Error("Underlay scale is invalid");
+    throw new Error("The floor plan scale needs a number above 0.");
   }
   const k = input.target / input.native / PDF_UNITS_PER_IN;
   const widthIn = input.sourceWidth * k;
@@ -200,14 +200,14 @@ export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: numbe
   const bytes = decodeUnderlayBytes(input.bytesBase64);
   const page = input.page ?? 1;
   if (!Number.isInteger(page) || page < 1) {
-    throw new Error("Underlay page must be 1 or later");
+    throw new Error("Pick page 1 or later.");
   }
   if (kind === "image" && page !== 1) {
     throw new Error("An image has no pages");
   }
   const pageCount = kind === "image" ? 1 : (input.pageCount ?? 1);
   if (!Number.isInteger(pageCount) || pageCount < 1) {
-    throw new Error("Underlay page count is invalid");
+    throw new Error("Plot can't read how many pages that PDF has.");
   }
   if (page > pageCount) {
     throw new Error("Underlay page is past the end of that PDF");

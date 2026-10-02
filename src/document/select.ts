@@ -449,21 +449,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function parsePickItem(value: unknown): PickItem {
   if (!isRecord(value) || typeof value.id !== "string") {
-    throw new Error("PLT pick is invalid");
+    throw new Error("An item in a Group is damaged.");
   }
   if (value.kind !== "device" && value.kind !== "shape" && value.kind !== "note" && value.kind !== "marker" && value.kind !== "pathway") {
-    throw new Error("PLT pick is invalid");
+    throw new Error("An item in a Group is damaged.");
   }
   return { kind: value.kind, id: value.id };
 }
 
 export function parseGroup(value: unknown): Group {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value.sheetId !== "string" || !Array.isArray(value.members)) {
-    throw new Error("PLT Group is invalid");
+    throw new Error("A Group is damaged.");
   }
   const members = value.members.map(parsePickItem);
   if (members.length === 0) {
-    throw new Error("PLT Group is empty");
+    throw new Error("A Group is damaged: it holds nothing.");
   }
   return { id: value.id, sheetId: value.sheetId, members };
 }
@@ -473,14 +473,14 @@ export function parseGroups(value: unknown): Group[] {
     return [];
   }
   if (!Array.isArray(value)) {
-    throw new Error("PLT Groups are invalid");
+    throw new Error("The Groups are damaged.");
   }
   return value.map(parseGroup);
 }
 
 export function parsePickItems(value: unknown): PickItem[] {
   if (!Array.isArray(value)) {
-    throw new Error("PLT pick list is invalid");
+    throw new Error("A list of picked items is damaged.");
   }
   return value.map(parsePickItem);
 }

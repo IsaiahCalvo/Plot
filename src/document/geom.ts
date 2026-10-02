@@ -11,14 +11,14 @@ export const MAX_POLY_POINTS = 2000;
 
 export function requireFinite(value: number, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new Error(`${label} is invalid`);
+    throw new Error(`${label} needs a number.`);
   }
   return value;
 }
 
 export function requirePoint(value: unknown, label: string): Point {
   if (typeof value !== "object" || value === null) {
-    throw new Error(`${label} is invalid`);
+    throw new Error(`Plot can't read the ${label}.`);
   }
   const record = value as { xIn?: unknown; yIn?: unknown };
   return {

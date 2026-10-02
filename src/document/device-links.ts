@@ -169,9 +169,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function parseCableSpec(value: unknown): CableSpec {
   if (!isRecord(value)) return BLANK_CABLE;
   if (value.kind === "none" || value.kind === "tbd" || value.kind === "blank") return { kind: value.kind };
-  if (value.kind !== "list" || !Array.isArray(value.items)) throw new DeviceLinkError("PLT cable is invalid");
+  if (value.kind !== "list" || !Array.isArray(value.items)) throw new DeviceLinkError("A Device's cable list is damaged.");
   const items = value.items.map((item) => {
-    if (!isRecord(item) || typeof item.cableTypeId !== "string") throw new DeviceLinkError("PLT cable is invalid");
+    if (!isRecord(item) || typeof item.cableTypeId !== "string") throw new DeviceLinkError("A Device's cable list is damaged.");
     const count = typeof item.count === "number" && Number.isInteger(item.count) && item.count >= 1 ? item.count : 1;
     return { cableTypeId: item.cableTypeId, count };
   });
@@ -187,9 +187,9 @@ export function parseDeviceCable(value: unknown): DeviceCableLink | null {
 
 export function parseDeviceTypical(value: unknown): DeviceTypicalLink | null {
   if (value === null || value === undefined) return null;
-  if (!isRecord(value)) throw new DeviceLinkError("PLT Device Typical is invalid");
+  if (!isRecord(value)) throw new DeviceLinkError("A Device's Typical is damaged.");
   const override = value.override === true;
   if (value.kind === "tbd" || value.kind === "blank") return stored({ kind: value.kind }, override);
   if (value.kind === "ref" && typeof value.typicalId === "string") return stored({ kind: "ref", typicalId: value.typicalId }, override);
-  throw new DeviceLinkError("PLT Device Typical is invalid");
+  throw new DeviceLinkError("A Device's Typical is damaged.");
 }

@@ -387,7 +387,7 @@ export function plotLocalApi(): Plugin {
             return;
           }
           if (error instanceof PlotDamaged) {
-            sendJson(res, 422, { error: error.message, code: error.code, fileName: error.fileName, backup: error.backup });
+            sendJson(res, 422, { error: error.message, code: error.code, fileName: error.fileName, backup: error.backup, detail: error.detail });
             return;
           }
           const message = error instanceof Error ? error.message : "Plot's server hit a problem";

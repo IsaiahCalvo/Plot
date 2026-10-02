@@ -15,7 +15,7 @@ import type { Command } from "./command-types.ts";
 
 export const COMMANDS: readonly Command[] = [...JOB_COMMANDS, ...DEVICE_COMMANDS, ...TYPICAL_COMMANDS, ...LIBRARY_COMMANDS];
 
-export type CommandReply = { ok: true; command: string; result: unknown } | { ok: false; command?: string; error: string; usage?: string };
+export type CommandReply = { ok: true; command: string; result: unknown } | { ok: false; command?: string; error: string; usage?: string; detail?: string };
 
 /** The command the words name: the longest name that starts them ("typical new" before "typical"). */
 export function findCommand(words: readonly string[]): { command: Command; rest: string[] } | null {
@@ -60,6 +60,8 @@ export async function runCommand(root: string, argv: readonly string[]): Promise
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const usage = error instanceof ArgsError || error instanceof AgentRefError || error instanceof AgentError ? command.usage : undefined;
-    return { ok: false, command: command.name, error: message, ...(usage ? { usage } : {}) };
+    // A damaged job file keeps the file check's own words for the agent.
+    const detail = (error as { detail?: unknown } | null)?.detail;
+    return { ok: false, command: command.name, error: message, ...(usage ? { usage } : {}), ...(typeof detail === "string" && detail !== message ? { detail } : {}) };
   }
 }

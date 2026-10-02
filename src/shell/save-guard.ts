@@ -17,6 +17,7 @@ import { SAVE_WORD, saveDotClass, saveState } from "./contracts.ts";
 import { renderSaveStateHtml } from "./title-bar.ts";
 import { jobLock } from "./job-lock.ts";
 import { hideBanner, pulseBanner, showBanner } from "./save-banner.ts";
+import { NO_BACKUP_ADVICE, UPDATE_ADVICE, newerVersionIn } from "../document/file-errors.ts";
 
 export type SaveInput = { jobFolder: string; fileName: string; document: PlotDocument };
 export type SaveReply = { path: string; revision: string; document?: PlotDocument };
@@ -349,7 +350,7 @@ export function reportOpenError(error: unknown, path: string): boolean {
   showBanner({
     kind: "damaged",
     tone: "error",
-    text: `${String(body.error)}${backup ? "" : " There is no backup of it yet."}`,
+    text: `${String(body.error)} ${newerVersionIn(String(body.error)) ? UPDATE_ADVICE : backup ? "" : NO_BACKUP_ADVICE}`.trim(),
     actions: [
       ...(backup ? [{ label: `Open the latest backup (${when})`, primary: true, run: () => void restore(path, backup.file) }] : []),
       { label: "Close", run: () => hideBanner("damaged") },
