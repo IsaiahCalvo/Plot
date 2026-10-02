@@ -1374,7 +1374,7 @@
       "schneider": null,
       "plotSvg": "a6-verkada-whole-plot.svg",
       "plotPng": "a6-verkada-whole-plot.png",
-      "changed": "EDC library typical: Verkada AD34 on an AC12, AC42 or AC62. Lock wet on the door relay NO and COM, To Access Control Panel. REX motion sensor's relay 1 to REX1 and GND, its power from an unused reader port. Every controller landing listed under Door Operation (Verkada's printed words).",
+      "changed": "EDC library typical: Verkada AD34 on an AC12, AC42 or AC62. Lock wet on the door relay NO and COM, To Access Control Panel. REX motion sensor's relay 1 to REX1 and GND, its power from the controller's 12V AUX output (audit/edc-library-fixes.md). Bosch's DS160 strip order, the reader shield note. Every controller landing listed under Door Operation (Verkada's printed words).",
       "justified": [
         "No Schneider counterpart: Verkada doors are EDC's own (sources in verkada-doors.md)."
       ]
@@ -1411,7 +1411,7 @@
       "plotPng": "b5-verkada-whole-plot.png",
       "changed": "B4's safe wiring on a Verkada controller: the fail-safe maglock wet on NC and COM; motion relay 2 and the button's NC pole break lock power in the box; relay 1 and the button's NO pole on the REX pair (Green/White) to REX1.",
       "justified": [
-        "Five crossings where the splice rows run across the in-box cables, the same five B4 has as SE-011 draws it."
+        "Five crossings where the splice rows run across the in-box cables, as B4 has them; the REX-pair jumpers splice like color to like color, so they no longer cross each other."
       ]
     },
     {
@@ -1422,7 +1422,7 @@
       "schneider": null,
       "plotSvg": "a9-verkada-intercom-whole-plot.svg",
       "plotPng": "a9-verkada-intercom-whole-plot.png",
-      "changed": "EDC library typical: A6 with a Verkada TD53 video intercom in place of the AD34. A1 home run plugged into the intercom (PoE). L1 White/Green from the intercom's RS-485 to the controller's reader block, Red/Black spare. E1 from the intercom's Relay 1 NO and COM to the controller's AUX input and GND (door release). Top of the intercom at 48 in AFF.",
+      "changed": "EDC library typical: A6 with a Verkada TD53 video intercom in place of the AD34. A1 home run plugged into the intercom (PoE). L1 White/Green from the intercom's RS-485 to the controller's reader block, Red/Black spare. No release wire leaves the intercom: it is paired to the door, so a call answered in Command unlocks through the controller (audit/edc-library-fixes.md). Top of the intercom no higher than 48 in.",
       "justified": [
         "No Schneider counterpart: the intercom door is EDC's own (sources in intercom-door.md)."
       ]

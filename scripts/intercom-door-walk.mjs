@@ -67,7 +67,6 @@ await pass("desk-1440", { width: 1440, height: 900 }, async (ctx, page) => {
   await settle(page, 300);
   await ctx.shot(page, "a9-1-whole");
   const checks = [
-    ["W:E1#0", "a9-trace-release", (b) => b === "Access Control Panel AUX IN 1 → E1 Red → Video Intercom Relay 1 NO"],
     ["W:L1#0", "a9-trace-reader-a", (b) => b === "Access Control Panel A → L1 White → Video Intercom RS-485 A-"],
     ["W:L4#0", "a9-trace-lock", (b) => b === "Access Control Panel NO + → L4 Red → Electric Strike +"],
     ["W:L2#0", "a9-trace-rex", (b) => /^Access Control Panel REX1 → L2 White → Request-to-Exit Motion Detector/.test(b ?? "")],
@@ -106,10 +105,11 @@ await pass("phone-390", { width: 1280, height: 844, hasTouch: true, deviceScaleF
   await page.waitForTimeout(400);
   await page.tap("[data-terminal-editor] [data-te-view=whole]");
   await settle(page, 300);
-  await page.tap("[data-terminal-editor] [data-te-trace='W:E1#1']");
+  // The motion sensor's power from the controller's 12V AUX output, not the reader port (audit/edc-library-fixes.md).
+  await page.tap("[data-terminal-editor] [data-te-trace='W:L2#2']");
   await settle(page, 300);
   const now = await facts(page);
-  ctx.report("a9-phone-trace-release", (now.bar ?? "").startsWith("Access Control Panel GND (AUX IN 1) → E1 Black → Video Intercom Relay 1 COM"), now);
+  ctx.report("a9-phone-trace-sensor-power", /^Access Control Panel 12V\+ \(AUX\) → L2 Red → Request-to-Exit Motion Detector/.test(now.bar ?? ""), now);
   const o = await overflow(page);
   ctx.report("phone-fits", o.page <= 0 && (o.dialogRight ?? 1) <= 0, o);
   await ctx.shot(page, "a9-phone-trace");

@@ -117,7 +117,8 @@ export const digitBaseline = (sizePt: number) => (0.303 * sizePt) / 72;
 export function wrap(text: string, sizePt: number, maxIn: number, style: TextStyle = {}): string[] {
   const lines: string[] = [];
   let cur = "";
-  for (const word of text.split(/\s+/)) {
+  // "(by others)" stays on one line: a lone "others)" under a cut-off "(by" reads badly.
+  for (const word of text.split(/\s+/).reduce<string[]>((out, w) => (/^others\)/i.test(w) && /^\(by$/i.test(out[out.length - 1] ?? "") ? [...out.slice(0, -1), `${out[out.length - 1]} ${w}`] : [...out, w]), [])) {
     const next = cur ? `${cur} ${word}` : word;
     if (cur && textWidth(next, sizePt, style) > maxIn) {
       lines.push(cur);

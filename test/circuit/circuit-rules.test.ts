@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { builtinWirings, checkCircuit } from "../../src/document/circuit/index.ts";
+import { generateTypical } from "../../src/document/typical-gen/index.ts";
+import { undrawnConductors } from "../../src/document/typical-gen/detail.ts";
+import { DOOR_VERKADA_STRIKE } from "../../src/document/typical-gen/presets/door-verkada.ts";
+import { DOOR_VERKADA_MAGLOCK } from "../../src/document/typical-gen/presets/door-verkada-maglock.ts";
+import { DOOR_VERKADA_INTERCOM } from "../../src/document/typical-gen/presets/door-verkada-intercom.ts";
+import { EDC_N13 } from "../../src/document/typical-gen/presets/camera-pole-ptz-lpr.ts";
+import type { CableSpec, TypicalSpec } from "../../src/document/typical-gen/types.ts";
+
+/**
+ * The checks added after the EDC library audit (audit/edc-library-audit.md,
+ * audit/edc-library-fixes.md). Each broken example is a mistake the audit
+ * found in a built typical, or one an installer could make the same way.
+ */
+
+const texts = (spec: TypicalSpec, kind: string) => checkCircuit(spec).problems.filter((p) => p.kind === kind).map((p) => p.text);
+const withCable = (spec: TypicalSpec, id: string, f: (c: CableSpec) => CableSpec): TypicalSpec => ({ ...spec, cables: spec.cables.map((c) => (c.id === id ? f(c) : c)) });
+
+describe("checks from the EDC library audit", () => {
+  it("catches a power cable drawn with no conductors (N13's F1 as first built)", () => {
+    const bad = withCable(EDC_N13, "P1", (c) => ({ ...c, conductors: [] }));
+    expect(texts(bad, "wires")).toEqual(["No wires: F1 runs from the power supply with no conductors. Add each conductor the cable has, so you can land it."]);
+  });
+
+  it("catches a cable that has conductors but leaves them off the drawing", () => {
+    // N13 as first built: F1 drawn as one bold line between the converter and its supply.
+    const segments = generateTypical(EDC_N13).wiring.segments.map((s) => (s.net.startsWith("P1") ? { ...s, net: "P1" } : s));
+    expect(undrawnConductors(EDC_N13, segments)).toEqual(["F1 Red", "F1 Black"]);
+    for (const { name, spec } of builtinWirings()) {
+      const out = generateTypical(spec);
+      expect(out.report.undrawn, name).toEqual([]);
+    }
+  });
+
+  it("catches the motion sensor powered from the reader's own port (A6 as first built)", () => {
+    // The note said "L2 Red +, Black −" beside "L1 Red +, Black −": an installer lands both on the one reader port.
+    const bad = withCable(DOOR_VERKADA_STRIKE, "L2", (c) => ({ ...c, homeTerminals: { ...c.homeTerminals, Red: "+", Black: "-" }, homeRatings: { Red: { port: "reader port", mA: 250 } } }));
+    expect(texts(bad, "overload")).toEqual([
+      "Overload: the access control panel's reader port feeds the card reader (250 mA) and the motion sensor (65 mA), 315 mA in all. It gives 250 mA at most. Power one of them from another output.",
+    ]);
+    expect(texts(DOOR_VERKADA_STRIKE, "overload")).toEqual([]);
+  });
+
+  it("catches a fire alarm release the door operation promises but nothing wires (B5 as first built)", () => {
+    const bad = withCable(DOOR_VERKADA_MAGLOCK, "L4", ({ fireRelease: _, ...c }) => c);
+    expect(texts(bad, "unwired")).toEqual([
+      "Not wired: the door operation says the maglock releases on a fire alarm, but nothing cuts its power when the alarm goes off. Wire a fire alarm relay into its power, or change the words.",
+    ]);
+  });
+
+  it("catches a REX signal the door operation promises with no REX contact wired (L2 left in the box)", () => {
+    const bad = withCable(DOOR_VERKADA_STRIKE, "L2", (c) => ({ ...c, conductors: c.conductors.map((k) => (k.color === "White" || k.color === "Green" ? { ...k, to: [], spare: true } : k)) }));
+    expect(texts(bad, "unwired")).toEqual(["Not wired: the door operation says a request-to-exit device signals the panel, but no REX contact is wired to the panel."]);
+  });
+
+  it("catches a maglock wired straight to the panel when the REX should break its power", () => {
+    // L4 Red landed on the lock's + with no splice through the sensor relay and the button.
+    const direct = withCable(DOOR_VERKADA_MAGLOCK, "L4", (c) => ({ ...c }));
+    const bad: TypicalSpec = { ...direct, boxSplices: (direct.boxSplices ?? []).filter((s) => !s.ends.some((e) => e.cable === "L4")) };
+    bad.cables = bad.cables.map((c) => (c.id === "E1" || c.id === "D1" ? { ...c, conductors: c.conductors.map((k) => ({ ...k, spare: true, to: [] })) } : c));
+    expect(texts(bad, "unwired")).toContain("Not wired: the door operation says the REX breaks the maglock's power, but no REX contact is in its power.");
+  });
+
+  it("catches a door release relay on the unsecured side (A9 as first built)", () => {
+    // The intercom's Relay 1 to the controller's AUX input, set to unlock the door.
+    const e1: CableSpec = {
+      id: "E1", code: "E1", label: "IC-D-xx-yy", home: "To Access Control Panel", homeTerminals: { Red: "AUX", Black: "GND (AUX)" },
+      conductors: [{ color: "Red", to: [{ part: "IC", terminal: "Relay 1 NO" }] }, { color: "Black", to: [{ part: "IC", terminal: "Relay 1 COM" }] }],
+    };
+    const bad = { ...DOOR_VERKADA_INTERCOM, cables: [...DOOR_VERKADA_INTERCOM.cables, e1] };
+    expect(texts(bad, "exposed")).toEqual([
+      "Exposed release: the intercom's relay 1 is on the unsecured side and wired to open the door. Anyone who takes the intercom off the wall can short its wires and get in. Move the release relay to the secure side.",
+    ]);
+  });
+
+  it("finds none of these in any built-in typical", () => {
+    for (const { name, spec } of builtinWirings()) {
+      const found = checkCircuit(spec).problems.filter((p) => ["wires", "overload", "unwired", "exposed"].includes(p.kind));
+      expect(found, name).toEqual([]);
+    }
+  });
+});

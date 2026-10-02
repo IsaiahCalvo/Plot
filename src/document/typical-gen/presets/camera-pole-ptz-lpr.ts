@@ -1,5 +1,5 @@
 import { cameraTypical, type CameraInput, type Step } from "../camera-typical.ts";
-import type { TypicalSpec } from "../types.ts";
+import type { CeilingView, TypicalSpec } from "../types.ts";
 import { COL_O2 } from "./camera-columbia.ts";
 import { RC_P3 } from "./camera-rock-center.ts";
 import { swapDevices } from "./camera-swap.ts";
@@ -33,13 +33,15 @@ const surgeToCamera = (rank: number): Step[] => [
   { kind: "camera", feed: "Outdoor Patch Cable (3' Length Minimum, by Others)" },
 ];
 
+const POLE_VIEW: CeilingView = { mount: "pole", caption: "Pole Mounted - Exterior", exterior: true, conduit: ["Network Cable", "In Conduit Up The Pole"] };
+
 /** Columbia O2's inputs: its words, its label, its pole view. */
 function pole(code: string, title: string, more: Partial<CameraInput> & Pick<CameraInput, "camera" | "chain">): TypicalSpec {
   return cameraTypical({
     code,
     title: `Camera Type ${code}: ${title}`,
     cameraLabel: "Camera",
-    views: [{ mount: "pole", caption: "Pole Mounted - Exterior", exterior: true, conduit: ["Network Cable", "In Conduit Up The Pole"] }],
+    views: [POLE_VIEW],
     enclosures: [BOX],
     home: "To PoE Network Switch",
     label: "C-YY-ZZ",
@@ -83,6 +85,8 @@ export const EDC_Q3 = pole("Q3", "Verkada License Plate Camera – Pole", {
   camera: "CB63-TE",
   mounts: ["ACC-MNT-POLE-1"],
   mountHeightIn: 108,
+  // The height is part of the LPR rule (8 to 10 ft), so the view dimensions it.
+  views: [{ ...POLE_VIEW, heightDim: true }],
   cableCode: "A7",
   homeCallout: ["Outdoor CAT6 (A7)", "In Conduit, 328 ft Max."],
   chain: [{ kind: "outlet", label: "Data Outlet (by others)", within: "JB" }, ...surgeToCamera(20)],
@@ -98,12 +102,60 @@ export const EDC_Q3 = pole("Q3", "Verkada License Plate Camera – Pole", {
 
 const PTZ = { CAM: "CP63-E", MK1: "CP63-CAP", MK2: "ACC-MNT-XLARM-1" };
 const PTZ_KEYS = { MK1: "Verkada, Pendant Cap (included with Camera)" };
+/** CP63-E datasheet p.2: 802.3bt Type 3, 48 W with IR, 51 W extended temperature; p.6: ACC-POE-90W-NA injector. */
+const PTZ_POE =
+  "The camera needs 802.3bt power: a 60 W PoE switch port or Verkada's ACC-POE-90W-NA injector. Any surge protector on its cable must be rated for 802.3bt.";
 
-/** S1: PTZ on a pole, Columbia O2 with only the devices swapped. */
-export const EDC_S1 = swapDevices(COL_O2, "S1", "Verkada PTZ – Pole", { ...PTZ, MK3: "ACC-MNT-POLE-1" }, PTZ_KEYS);
+/**
+ * S1: PTZ on a pole, Columbia O2 with only the devices swapped. The pole mount
+ * ends at the pole's face; the large arm fixes to it (XLARM guide p.4), the
+ * pendant cap screws onto the arm's 1.5 in NPT thread (XLARM guide p.5) and
+ * the camera hangs from the cap, all at Verkada's sizes. The stack sits a
+ * little higher than O2's dome so the taller PTZ clears the key list; the
+ * bubbles follow their parts. O2's own pendant canopy and arm underside
+ * lines go with the parts they drew.
+ */
+const S1_BASE = swapDevices(COL_O2, "S1", "Verkada PTZ – Pole", { ...PTZ, MK3: "ACC-MNT-POLE-1" }, PTZ_KEYS);
+export const EDC_S1: TypicalSpec = {
+  ...S1_BASE,
+  sceneStack: { parts: ["MK3", "MK2", "MK1", "CAM"], box: [1.82, 1.28, 0.2644, 0.5278] },
+  // O2's arm underside (135, 139) and pendant canopy (427 to 445); the surge protector's bubble "2" (50, 51) named the
+  // pendant kit on O2 and would name the pendant cap here, so it goes (Isaiah to confirm).
+  sceneDrop: [135, 139, 427, 430, 431, 432, 442, 443, 444, 445, 50, 51],
+  sceneMove: [
+    { items: [245, 246], by: [-0.05, -0.18] },
+    { items: [243, 244], by: [0.05, -0.28] },
+    { items: [448, 449], by: [0.221, -0.235] },
+    { items: [241, 242], by: [0.221, -0.014] },
+  ],
+  notes: { heading: S1_BASE.notes!.heading, paragraphs: [...S1_BASE.notes!.paragraphs, PTZ_POE] },
+  // Under the key list, clear of the elevation (O2's one note line has no room under it).
+  sceneNotesAt: [0.4286, 3.75],
+};
 
-/** S2: PTZ on a wall arm, Rock Center P3 with only the devices swapped. */
-export const EDC_S2 = swapDevices(RC_P3, "S2", "Verkada PTZ – Wall Arm", PTZ, PTZ_KEYS);
+/**
+ * S2: PTZ on a wall arm, Rock Center P3 with only the devices swapped. The
+ * large arm's plate sits on the stone wall's outer face (x 1.8125 in), the
+ * cap on its thread and the camera on the cap, at Verkada's sizes. P3's
+ * white masks behind his rasters (54, 55, 59) would hide them, so they go.
+ * The patch cord enters the plate's back through the wall (XLARM guide p.3)
+ * instead of dropping to P3's camera top; the bubbles follow their parts.
+ */
+const S2_BASE = swapDevices(RC_P3, "S2", "Verkada PTZ – Wall Arm", PTZ, PTZ_KEYS);
+export const EDC_S2: TypicalSpec = {
+  ...S2_BASE,
+  sceneStack: { parts: ["MK2", "MK1", "CAM"], rot: 0, box: [0.85, 0.9807, 0.9625, 0.5837] },
+  sceneDrop: [54, 55, 59],
+  scenePaths: {
+    99: "M1.8125 1.2045C1.8864 1.2089 1.9879 1.2486 2.0446 1.2219C2.121 1.186 2.116 1.0294 2.1075 0.8975C2.1029 0.8276 2.0974 0.7647 2.1207 0.725C2.1539 0.6689 2.2447 0.659 2.3322 0.6558C2.494 0.6499 2.6439 0.6665 2.8047 0.6593C2.8939 0.6554 2.9864 0.6442 3.0703 0.6554C3.1288 0.6632 3.1831 0.6819 3.2383 0.6867C3.3549 0.6964 3.4761 0.6435 3.5938 0.6632",
+  },
+  sceneMove: [
+    { items: [83, 84], by: [0.044, -0.162] },
+    { items: [81, 82], by: [0.1575, -0.222] },
+    { items: [57, 58], by: [0.1575, -0.232] },
+  ],
+  notes: { heading: S2_BASE.notes!.heading, paragraphs: [...S2_BASE.notes!.paragraphs, `3. ${PTZ_POE}`] },
+};
 
 /** Pole, PTZ and LPR typicals in library order. */
 export const EDC_POLE_PTZ_LPR: TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2];

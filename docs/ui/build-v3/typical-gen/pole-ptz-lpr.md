@@ -12,6 +12,8 @@ Built 2026-10-02. The ClickUp survey ranks outdoor pole, PTZ and license-plate c
 
 Code: `src/document/typical-gen/presets/camera-pole-ptz-lpr.ts` (`swapDevices` moved to `presets/camera-swap.ts`). Tests: `test/pole-ptz-lpr.test.ts`; the circuit test (`test/circuit/builtin-circuits.test.ts`) runs all five. Review: `review/lib-*-plot.png`, listed in `review/manifest.json` from `scripts/typical-gen/review-pole-ptz-lpr.mjs`; S1 and S2 stand beside the Schneider page they copy.
 
+**Changed after the EDC library audit (2026-10-02, `audit/edc-library-fixes.md`):** S1 and S2 draw the PTZ stack joined at Verkada's sizes (pole mount and XLARM traced from Verkada's accessories catalog, pp.13 and 15), with a PoE note. N12, N13 and Q3 draw the NEMA 4X pole box with its bubble, Columbia O2's pole break and bubbles on the keyed wiring parts. N13's F1 shows both conductors. Q3 dimensions its 9'-0" height.
+
 ## The Schneider check
 
 All four Schneider sets were searched for pole, PTZ and LPR details (PyMuPDF text search of every page). Only **Columbia Site O, page 68, Camera Type O2 "Exterior Fixed Dome Pole Camera"** is a pole detail. No set has a PTZ or LPR detail; the PTZ appears only as a legend symbol ("PTZ Dome Camera") on Galaxy and 550 Madison. So:

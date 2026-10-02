@@ -4,7 +4,9 @@ Built 2026-10-02. The ClickUp survey ranked the main-entrance video intercom doo
 
 | Code | Library id | Door | Code file |
 |---|---|---|---|
-| A9 | `lib-door-a9` | Verkada TD53 intercom with built-in reader, electric strike (fail secure), door contact, REX motion sensor, intercom door release to the controller | `presets/door-verkada-intercom.ts` |
+| A9 | `lib-door-a9` | Verkada TD53 intercom with built-in reader, electric strike (fail secure), door contact, REX motion sensor; the intercom paired to the door, no release wire | `presets/door-verkada-intercom.ts` |
+
+**Changed after the EDC library audit (2026-10-02, `audit/edc-library-fixes.md`):** E1 and the AUX-input release are gone, because a relay pair on the unsecured side lets anyone who takes the intercom off the wall open the door. The intercom's door mode is "Paired to a Verkada door", so a call answered in Command unlocks through the controller (help page "Configure Second-Generation Video Intercoms", Unlock). The REX sensor runs on the 12V AUX output. The default cables are L and A1. The rows about E1 below are history.
 
 Library row: `src/document/typicals-builtin-verkada.ts`. Test: `test/intercom-door.test.ts`. App walk: `scripts/intercom-door-walk.mjs`, screenshots in `intercom-walk/`. Review render: `review/a9-verkada-intercom-whole-plot.png`, listed in `review/manifest.json`.
 

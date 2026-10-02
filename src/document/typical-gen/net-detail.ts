@@ -8,6 +8,7 @@ import { netViews } from "./net-view.ts";
 import { rackCurrent } from "./net-current.ts";
 import type { NetContext, TypicalSpec } from "./types.ts";
 import type { TypicalOut } from "./detail.ts";
+import { undrawnConductors } from "./detail.ts";
 
 /**
  * One network typical column (data outlets, access points, racks), stacked as
@@ -18,6 +19,7 @@ import type { TypicalOut } from "./detail.ts";
  * Schedule; it carries the current table instead.
  */
 
+// A rack elevation draws its cords in the rack itself, not on a wiring diagram, so it leaves no conductor "undrawn".
 const NO_WIRING: WiringOut = { prims: [], width: 0, height: 0, segments: [], deviceBoxes: [], junctionBox: null, resistors: [] };
 
 export function netTypical(spec: TypicalSpec, ctx: NetContext): TypicalOut {
@@ -58,7 +60,7 @@ export function netTypical(spec: TypicalSpec, ctx: NetContext): TypicalOut {
   const all = bounds(prims);
   return {
     drawing: { width: Math.max(W, all.x + all.w + pt(4.5)), height, prims },
-    report: { moves: heights.moves, conflicts: heights.conflicts, crossings: findCrossings(wiring.segments).length },
+    report: { moves: heights.moves, conflicts: heights.conflicts, crossings: findCrossings(wiring.segments).length, undrawn: wiring === NO_WIRING ? [] : undrawnConductors(spec, wiring.segments) },
     wiring,
     aff: heights.aff,
   };

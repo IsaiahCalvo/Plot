@@ -68,10 +68,17 @@ export function drawBox(p: PartSpec, kind: BoxKind, b: Box, last = true): { prim
     out.push({ t: "line", x1: gx - r * 0.7, y1: gy - r * 0.7, x2: gx + r * 0.7, y2: gy + r * 0.7, w: WEIGHT.thin, tag: "groundLug" });
     out.push({ t: "line", x1: gx - r * 0.7, y1: gy + r * 0.7, x2: gx + r * 0.7, y2: gy - r * 0.7, w: WEIGHT.thin, tag: "groundLug" });
     sideways(p.label);
-  } else if (kind === "converter") {
+  } else if (kind === "converter" && p.label === "M/C") {
+    // Schneider's own converters (550 Madison E1, Columbia O1): "M/C" in the box, the port word under it.
     out.push({ t: "text", x: cx, y: b.y + pt(24), s: "M/C", size: TEXT.name, anchor: "middle", tag: "boxWord" });
     const [top] = portWords(p);
     if (top) out.push({ t: "text", x: cx, y: b.y + pt(33), s: top, size: TEXT.body, anchor: "middle", tag: "portName" });
+    below(p.label);
+  } else if (kind === "converter") {
+    // A converter with its name spelled out: no "M/C" word, each port named at its plug (top in, bottom out).
+    const [top, bot] = portWords(p);
+    if (top) out.push({ t: "text", x: cx, y: b.y + pt(9), s: top, size: TEXT.body, anchor: "middle", tag: "portName" });
+    if (bot) out.push({ t: "text", x: cx, y: b.y + b.h - pt(4), s: bot, size: TEXT.body, anchor: "middle", tag: "portName" });
     below(p.label);
   } else if (kind === "unit") {
     out.push(jack(cx, b.y + pt(13.5)));

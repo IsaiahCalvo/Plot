@@ -2,8 +2,7 @@ import type { TypicalSpec } from "../types.ts";
 import { DOOR_A1, DOOR_A1_OSDP, junctionBox } from "./door-a1.ts";
 import { DOOR_CTX } from "./door-separate.ts";
 import { ELECTRIC_STRIKE, MORTISE_LOCK_REX } from "./hardware-locks.ts";
-import { rexMotion } from "./hardware-devices.ts";
-import { controllerTerminations, REX_HOME, VERKADA_DOOR_CONTACT, VERKADA_READER, VK_L1, VK_L3, vkLock, vkRex } from "./door-verkada-parts.ts";
+import { controllerTerminations, REX_HOME, SHIELD_NOTE, VERKADA_DOOR_CONTACT, VERKADA_READER, verkadaDs160, VK_L1, VK_L3, vkLock, vkRex } from "./door-verkada-parts.ts";
 
 /**
  * EDC's Verkada door typicals: a Verkada AD34 reader on a Verkada AC12, AC42
@@ -25,7 +24,7 @@ const A6_CABLES = [
   VK_L1,
   VK_L3,
   vkLock("ES", "+", "-", false),
-  // DS160 relay 1 (NO and C) to REX1 and its GND; Red/Black power the sensor from an unused reader port's + and -.
+  // DS160 relay 1 (NO and C) to REX1 and its GND; Red/Black power the sensor from the controller's 12V AUX output.
   vkRex([
     { color: "White", to: [{ part: "REX", terminal: "Relay 1 NO" }] },
     { color: "Green", to: [{ part: "REX", terminal: "Relay 1 C" }] },
@@ -42,8 +41,7 @@ export const DOOR_VERKADA_STRIKE: TypicalSpec = {
     VERKADA_DOOR_CONTACT,
     VERKADA_READER,
     {
-      ...rexMotion("REX"),
-      keyText: "Request-to-exit Motion Sensor",
+      ...verkadaDs160("REX"),
       // REX signal only, as G1 (Bosch DS160 guide F01U252567-01 §4.1-4.5): relay 1 tells REX1, the strike is not broken.
       dipSwitch: [1, 3, 7],
       dipNote: "DIP 1, 3, 7 ON: LED on, fail safe, 0.5 sec, high sensitivity",
@@ -61,6 +59,7 @@ export const DOOR_VERKADA_STRIKE: TypicalSpec = {
       "Egress: Free egress at all times by mechanical hardware. REX motion sensor provides request-to-exit signal to the controller's REX1 input.",
       "Fire Alarm Condition: Fail-secure strike stays locked from the entry side; free egress is kept.",
       controllerTerminations(A6_CABLES),
+      SHIELD_NOTE,
     ],
   },
 };
@@ -95,8 +94,9 @@ export const DOOR_VERKADA_MORTISE: TypicalSpec = {
     paragraphs: [
       "Ingress: Valid card read on the Verkada reader energizes the controller's door relay and releases the electric lock.",
       "Egress: Free egress at all times. Request-to-exit switch in electric lock provides request-to-exit signal to the controller's REX1 input.",
-      "Fire Alarm Condition: Fail-secure lock allows free egress and no ingress. A fail-safe lock moves L4 Red from NO to NC and allows free ingress and egress.",
+      "Fire Alarm Condition: Fail-secure lock stays locked from the entry side; free egress is kept. For a fail-safe lock, land L4 Red on NC, and wire the fire alarm relay (by others) to the controller's FAI (AC42, AC62) or in series with L4 Red (AC12).",
       controllerTerminations(A7_CABLES),
+      SHIELD_NOTE,
     ],
   },
 };
@@ -122,6 +122,8 @@ export const DOOR_VERKADA_NO_REX: TypicalSpec = {
       "Egress: Free egress at all times by mechanical hardware. No request-to-exit device.",
       "Fire Alarm Condition: Fail-secure strike stays locked from the entry side; free egress is kept.",
       controllerTerminations(A8_CABLES),
+      SHIELD_NOTE,
+      "No REX: Turn off door-forced-open alerts for this door in Command. Without a REX, every free exit opens the door contact with no REX first, and Verkada logs it as forced open.",
     ],
   },
 };
