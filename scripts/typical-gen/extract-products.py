@@ -105,13 +105,13 @@ def build(entry, src):
         else:
             v, k, how, nd, box = place(page, clip, ks, entry, name)
             ks.append(k)
-        extra = entry.get("extra", {}).get(name)
-        if extra:  # inner detail a photo's edges cannot give cleanly (keypad buttons), placed by measuring the photo
-            v["prims"].append({"t": "path", "segs": round_segs([s for sh in extra for s in shape_segs(sh)]), "w": 0.18})
         drop = entry.get("dropIn", {}).get(name)
         if drop:  # logos and labels, boxed in view inches
             v, nd2 = drop_inside(v, drop)
             print(f"  {entry['id']:<16} {name:<8} {nd2} logo/label pieces dropped")
+        extra = entry.get("extra", {}).get(name)
+        if extra:  # inner detail a photo's edges cannot give cleanly (keypad buttons), placed by measuring the photo
+            v["prims"].append({"t": "path", "segs": round_segs([s for sh in extra for s in shape_segs(sh)]), "w": 0.18})
         merge = entry.get("merge")
         merge = merge.get(name) if isinstance(merge, dict) else merge
         nm = 0
@@ -131,6 +131,8 @@ def build(entry, src):
         print(f"  {entry['id']:<16} {name:<8} {v['size']} in, {nseg} segs, {nd} dims, {nstray} stray dropped, {nm} doubles merged, {how}")
     if entry.get("drawnViews"):  # a view the maker shows nowhere (e.g. a side), drawn from the published depth
         views.update(build_drawn({"id": entry["id"], "_maker": entry["_maker"], "views": entry["drawnViews"]}))
+    if entry.get("viewOrder"):  # lifted and drawn views mixed: keep the stencil's own view order
+        views = {k: views[k] for k in entry["viewOrder"]}
     return views
 
 

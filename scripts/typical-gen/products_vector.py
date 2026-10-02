@@ -76,9 +76,30 @@ def place(page, clip, k_hint, entry, name):
     for p in paths:
         groups.setdefault(0.35 if p["width"] >= 0.75 * maxw else 0.18, []).extend(p["items"])
     by_w = {w: to_segs(chain(items, tx), tx, TOL, seen, min_pt * k) for w, items in groups.items()}
+    by_w = {w: true_circles(s) for w, s in by_w.items()}
     prims = [{"t": "path", "segs": round_segs(s), "w": w} for w, s in sorted(by_w.items(), reverse=True) if s]
     size = [round(bb.width * k, 3), round(bb.height * ky, 3)]
     return {"size": size, "prims": prims}, k, how, len(dims), [bb.x0, bb.y0, bb.x1, bb.y1]
+
+
+def true_circles(segs, tol=0.004):
+    """A closed subpath whose points all sit on one circle (a CAD ring written as many short
+    chords) becomes that circle as four cubic arcs, so it prints round instead of faceted."""
+    import numpy as np
+    from products_fit import arc_segs, circle_fit
+    out = []
+    for sp in subpaths(segs):
+        pts = np.array(_pts(sp))
+        closed = len(pts) >= 8 and math.dist(pts[0], pts[-1]) < 1e-4
+        c = circle_fit(pts) if closed else None
+        if c and c[2] > 0.05 and np.abs(np.hypot(pts[:, 0] - c[0], pts[:, 1] - c[1]) - c[2]).max() <= tol:
+            ang = np.unwrap(np.arctan2(pts[:, 1] - c[1], pts[:, 0] - c[0]))
+            if abs(ang[-1] - ang[0]) > 6 and np.abs(np.diff(ang)).max() < math.radians(30):  # no long chords
+                cx, cy, r = c
+                out += [["M", cx + r, cy]] + arc_segs(cx, cy, r, 0.0, 2 * math.pi)
+                continue
+        out += sp
+    return out
 
 
 def _item_pts(it):
@@ -238,7 +259,22 @@ def stray_marks(view):
 
 
 def clean_view(view):
+    """Drop stray marks until none are left (dropping one can leave a neighbour lone)."""
+    total = 0
+    while True:
+        view, n = _clean_once(view)
+        total += n
+        if not n:
+            return view, total
+
+
+def _clean_once(view):
     bad = stray_marks(view)
+    for pi, p in enumerate(view["prims"]):  # crumbs: pieces too small to print (left when a ring is cut)
+        for si, sp in enumerate(subpaths(p["segs"])):
+            b = _bbox(_pts(sp)) if _pts(sp) else None
+            if b and max(b[2] - b[0], b[3] - b[1]) < 0.02:
+                bad.add((pi, si))
     prims = []
     for pi, p in enumerate(view["prims"]):
         segs = [s for si, sp in enumerate(subpaths(p["segs"])) if (pi, si) not in bad for s in sp]

@@ -46,7 +46,12 @@ def _line_ok(p, tol):
     if L < 1e-9:
         return False
     dist = np.abs(d[1] * (p[:, 0] - a[0]) - d[0] * (p[:, 1] - a[1])) / L
-    return dist.max() <= tol
+    if dist.max() > tol:
+        return False
+    # A run that doubles back along itself (drawn there and back) is not one line: every
+    # point must project between the ends, or the overshoot is lost.
+    t = (d[0] * (p[:, 0] - a[0]) + d[1] * (p[:, 1] - a[1])) / L
+    return t.min() >= -tol and t.max() <= L + tol and np.all(np.diff(t) >= -tol)
 
 
 def _sweep(p, cx, cy):
@@ -74,6 +79,10 @@ def _arc_ok(p, tol):
         return None
     if abs(d.sum()) < 4 * slack:  # no real sweep: a short straight piece
         return None
+    # The drawing's chord between two points must also lie on the arc: a long straight
+    # edge between two fillets has only its end points, which a big circle can pass through.
+    if np.any(r * (1 - np.cos(np.minimum(np.abs(d), math.pi) / 2)) > tol) or np.abs(d).max() > math.radians(3 * MAX_TURN):
+        return None
     return c
 
 
@@ -94,10 +103,16 @@ def arc_segs(cx, cy, r, a0, sweep):
     return out
 
 
-def _longest(p, i, ok):
-    """Largest j so that ok(p[i:j+1]) holds, by doubling then bisection (ok is near-monotone)."""
+def _longest(p, i, ok, first=1):
+    """Largest j so that ok(p[i:j+1]) holds, by doubling then bisection (ok is near-monotone
+    from `first` points on: an arc needs MIN_PTS before it can hold at all)."""
     n = len(p)
     lo, step = i + 1, 1
+    if first > 1:  # short prefixes of a small circle fit badly: take the first length that holds
+        k = next((k for k in range(first, min(n - i, first + 12) + 1) if ok(p[i:i + k])), None)
+        if k is None:
+            return i
+        lo = i + k - 1
     while lo + step < n and ok(p[i:lo + step + 1]):
         lo += step
         step *= 2
@@ -129,7 +144,7 @@ def fit_polyline(pts, tol=0.004):
     out, i = [], 0
     while i < len(p) - 1:
         jl = _longest(p, i, lambda q: _line_ok(q, tol))
-        ja = _longest(p, i, lambda q: _arc_ok(q, tol) is not None) if len(p) - i >= MIN_PTS else i
+        ja = _longest(p, i, lambda q: _arc_ok(q, tol) is not None, MIN_PTS) if len(p) - i >= MIN_PTS else i
         if ja > jl and ja - i + 1 >= MIN_PTS:
             q = p[i:ja + 1]
             cx, cy, r = _arc_ok(q, tol)

@@ -23,11 +23,23 @@ function box(segs: Seg[]) {
   return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
 }
 
+/** Points along each subpath; curves are sampled, since their control points lie off the line work. */
 function subpaths(segs: Seg[]): Pt[][] {
   const out: Pt[][] = [];
   for (const sg of segs) {
     if (sg[0] === "M" || !out.length) out.push([]);
-    for (let i = 1; i + 1 < sg.length; i += 2) out[out.length - 1]!.push([sg[i] as number, sg[i + 1] as number]);
+    const cur = out[out.length - 1]!;
+    const last = cur[cur.length - 1];
+    if (sg[0] === "C" && last) {
+      const [x1, y1, x2, y2, x3, y3] = sg.slice(1) as number[];
+      for (const t of [0.25, 0.5, 0.75, 1]) {
+        const u = 1 - t;
+        cur.push([u ** 3 * last[0] + 3 * u * u * t * x1! + 3 * u * t * t * x2! + t ** 3 * x3!,
+          u ** 3 * last[1] + 3 * u * u * t * y1! + 3 * u * t * t * y2! + t ** 3 * y3!]);
+      }
+      continue;
+    }
+    for (let i = 1; i + 1 < sg.length; i += 2) cur.push([sg[i] as number, sg[i + 1] as number]);
   }
   return out;
 }
@@ -166,7 +178,9 @@ describe("product stencils", () => {
     const cd43 = productStencil("verkada/dome-cd43").views.front!.size;
     const cd63 = productModel("verkada/CD63").views.front!.size;
     expect(cd63[1] / cd43[1]).toBeCloseTo(4.39 / 4.29, 3);
-    expect(productModel("verkada/CR63-TE").views.side!.size[0]).toBeCloseTo(productModel("verkada/CR63-E").views.side!.size[0] * 1.2, 3);
+    // CR63-TE has its own drawing (longer housing, same arm), so it is its own look at its published 12 in length.
+    expect(productModel("verkada/CR63-TE").stencil.id).not.toBe(productModel("verkada/CR63-E").stencil.id);
+    expect(productModel("verkada/CR63-TE").views.side!.size[0]).toBeCloseTo(12, 1);
   });
 
   it("only current products: discontinued models are gone", () => {

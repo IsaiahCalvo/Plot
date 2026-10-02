@@ -105,8 +105,9 @@ def to_segs(items, tx, tol, seen, min_size=0.0):
     for it in items:
         a = tx(it[1])
         end = tx(it[2] if it[0] == "l" else it[4])
-        key = (it[0], a, end)
-        if key in seen or (it[0] == "l" and ("l", end, a) in seen) or (it[0] == "l" and a == end):
+        mid = () if it[0] == "l" else (tx(it[2]), tx(it[3]))
+        key = (it[0], a, *mid, end)
+        if key in seen or (it[0], end, *mid[::-1], a) in seen or (it[0] == "l" and a == end):
             flush()
             last = None
             continue

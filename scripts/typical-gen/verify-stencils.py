@@ -51,7 +51,9 @@ def flatten(segs, s, ox=0, oy=0):
         elif g[0] == "C":
             p0 = cur[-1]
             p1, p2, p3 = [(ox + g[i] * s, oy + g[i + 1] * s) for i in (1, 3, 5)]
-            for t in np.linspace(0.1, 1, 10):
+            n = max(10, int((abs(p1[0] - p0[0]) + abs(p2[0] - p1[0]) + abs(p3[0] - p2[0])
+                             + abs(p1[1] - p0[1]) + abs(p2[1] - p1[1]) + abs(p3[1] - p2[1])) / 3))
+            for t in np.linspace(1 / n, 1, n):  # fine enough that a big arc does not show chords
                 u = 1 - t
                 cur.append((u**3 * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t**3 * p3[0],
                             u**3 * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t**3 * p3[1]))
