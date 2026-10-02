@@ -1435,7 +1435,7 @@
       "schneider": "lib-s1-ptz-pole-schneider.png",
       "plotSvg": "lib-s1-ptz-pole-plot.svg",
       "plotPng": "lib-s1-ptz-pole-plot.png",
-      "changed": "EDC library typical: the Schneider page with only the devices swapped (Verkada CP63-E PTZ on its own pendant cap, ACC-MNT-XLARM-1 large arm, ACC-MNT-POLE-1 pole mount) on Columbia Site O SEC-O02's pole, box, surge protector and ground.",
+      "changed": "EDC library typical: the Schneider page with only the devices swapped (Verkada CP63-E PTZ on its own pendant cap, ACC-MNT-XLARM-1 large arm, ACC-MNT-POLE-1 pole mount) on Columbia Site O SEC-O02's pole, box, surge protector and ground. The CP63-E is Verkada's own front view from its A&E CP63E.dxf (docs/ui/build-v4/VERKADA-AE.md).",
       "justified": [
         "Device art: the CP63-E, its cap and the large arm are drawn from Verkada's published sizes (no vector drawing), fitted to Schneider's device boxes, so the PTZ reads small in his dome's box."
       ]
@@ -1448,7 +1448,7 @@
       "schneider": "lib-s2-ptz-wall-schneider.png",
       "plotSvg": "lib-s2-ptz-wall-plot.svg",
       "plotPng": "lib-s2-ptz-wall-plot.png",
-      "changed": "EDC library typical: the Schneider page with only the devices swapped (Verkada CP63-E PTZ on its own pendant cap, ACC-MNT-XLARM-1 large arm) on SE-011 P3's stone wall, junction box and notes.",
+      "changed": "EDC library typical: the Schneider page with only the devices swapped (Verkada CP63-E PTZ on its own pendant cap, ACC-MNT-XLARM-1 large arm) on SE-011 P3's stone wall, junction box and notes. The CP63-E is Verkada's own front view from its A&E CP63E.dxf (docs/ui/build-v4/VERKADA-AE.md).",
       "justified": [
         "Device art: the CP63-E, its cap and the large arm are drawn from Verkada's published sizes (no vector drawing), fitted to Schneider's device boxes, so the PTZ reads small in his dome's box."
       ]
