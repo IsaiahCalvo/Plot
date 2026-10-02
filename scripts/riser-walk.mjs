@@ -85,6 +85,20 @@ await shot(page, "03-panel-filled");
 await page.click('[data-sheet-tab="C1"]');
 await page.waitForTimeout(600);
 await shot(page, "04-riser-c01");
+// Drag a group's label: it moves, the branch follows, and it stays after a reload.
+const label = page.locator(".riser-sheet text[data-riser-label]").first();
+const key = await label.getAttribute("data-riser-label");
+const startBox = await label.boundingBox();
+if (startBox) {
+  await page.mouse.move(startBox.x + 4, startBox.y + startBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(startBox.x - 30, startBox.y + 20, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+}
+const movedBox = await page.locator(`.riser-sheet text[data-riser-label="${key}"]`).first().boundingBox();
+report("label-dragged", !!startBox && !!movedBox && movedBox.x < startBox.x - 15 && movedBox.y > startBox.y + 8, { startBox, movedBox });
+await shot(page, "04b-label-dragged");
 const branch = page.locator(".riser-sheet text[data-riser-group]").first();
 await branch.hover();
 await page.waitForTimeout(150);
@@ -103,6 +117,10 @@ await page.waitForSelector("[data-desk='sheet']");
 await pane(page);
 const saved = await page.locator('[data-cl-field="name"]').evaluateAll((els) => els.map((el) => el.value));
 report("saved-after-reload", saved.join() === "MDF,IDF 2", { saved });
+report("label-kept-after-reload", (await page.locator("[data-cl-labels-reset]").count()) === 1);
+await page.click("[data-cl-labels-reset]").catch(() => {});
+await page.waitForTimeout(400);
+report("labels-put-back", (await page.locator("[data-cl-labels-reset]").count()) === 0);
 
 const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 phone.on("pageerror", (error) => report("phone-page-error", false, { error: error.message }));

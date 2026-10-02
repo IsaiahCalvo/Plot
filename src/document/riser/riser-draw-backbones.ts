@@ -1,77 +1,129 @@
-import { closetLabel, sameBuilding, type Backbone, type Closet } from "../closets.ts";
-import { cableRun, RISER_SMALL_PT, text, type RiserItem } from "./riser-items.ts";
-import { closetSlots } from "./riser-bands.ts";
-import { bottomEdge, pageOfFloor, topEdge, type Placed } from "./riser-draw-links.ts";
-import type { DrawInput } from "./riser-draw.ts";
-import { buildingName, type RiserPage } from "./riser-pages.ts";
-import { cableCountText, floorName } from "./riser-words.ts";
+import { closetLabel, sameBuilding, type Backbone } from "../closets.ts";
+import type { BuildingPage, DrawInput, Placed } from "./riser-draw.ts";
+import { bottomEdgeU, pageOfFloor, TOP_EDGE_U } from "./riser-draw-links.ts";
+import { U } from "./riser-geom.ts";
+import { line, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
+import { buildingName } from "./riser-pages.ts";
+import { addCables, cableCountText, floorName } from "./riser-words.ts";
 
 /**
- * Backbone cables on a building Sheet. Each runs in a lane in the gap
- * between Closet slots: out of the Closet's side, along the lane, into the
- * other Closet's side. An end on another Sheet, or in another building,
- * stops at the Sheet's edge with a note saying where it goes.
+ * Backbone cables between closets (IDF to MDF fiber), drawn as Schneider
+ * draws a riser trunk: one shared lane per column, just right of the boxes,
+ * where no other box sits. Each closet steps into the lane once, and its tick
+ * counts every backbone cable it sends: "(1) N1" at an IDF, "(6) N1" at the
+ * MDF. Between columns the lanes meet at the foot of the lower band, under
+ * every box. A lane that goes on to another Sheet says where, once per edge.
  */
-
-type End = { readonly closet: Closet; readonly x?: number; readonly y: number; readonly here: boolean };
 
 export function backboneText(backbone: Backbone, input: Pick<DrawInput, "cableTypes">): string {
   return backbone.cables.length > 0 ? cableCountText(backbone.cables, input.cableTypes) : "Cable not set";
 }
 
-export function drawBackbones(input: DrawInput, page: Extract<RiserPage, { kind: "building" }>, placed: Placed): { items: RiserItem[]; codes: Set<string> } {
-  const { model, g, h } = input;
+type Lane = { x: number; ys: number[]; top: string[]; bottom: string[]; ids: Set<string> };
+export type EdgeNote = { readonly x: number; readonly top: boolean; readonly lines: readonly string[] };
+
+const LANE_GAP = 12;
+
+export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Placed): { items: RiserItem[]; notes: EdgeNote[] } {
+  const { u, model } = input;
   const out: RiserItem[] = [];
-  const codes = new Set<string>();
-  const slots = closetSlots(model, page.building);
   const high = Math.max(...placed.floors);
-  const lanes = [0, 0];
+  const low = Math.min(...placed.floors);
   const byId = new Map(model.closets.map((info) => [info.closet.id, info.closet]));
+  const lanes = new Map<number, Lane>();
+  const laneOf = (col: number): Lane => {
+    const geom = page.columns[col]!;
+    const lane = lanes.get(col) ?? { x: geom.boxX + geom.boxW + LANE_GAP, ys: [], top: [], bottom: [], ids: new Set() };
+    lanes.set(col, lane);
+    return lane;
+  };
+  const stubs = new Map<string, { backbones: Backbone[] }>();
+  const far = new Map<string, string[]>();
+  const across = new Set<string>();
+  const continuation = (floor: number): string[] => {
+    const at = pageOfFloor(input.pages, page.building, floor);
+    return at >= 0 ? [`To ${floorName(floor)}`, `(See ${input.numbers[at]}`, "for Continuation)"] : [`To ${floorName(floor)}`];
+  };
   for (const backbone of model.backbones) {
     const a = byId.get(backbone.fromClosetId);
     const b = byId.get(backbone.toClosetId);
     if (!a || !b) continue;
-    const inA = sameBuilding(a.building, page.building);
-    const inB = sameBuilding(b.building, page.building);
-    if (!inA && !inB) continue;
-    const spotA = placed.closets.get(a.id);
-    const spotB = placed.closets.get(b.id);
-    const edgeY = (closet: Closet, inBuilding: boolean): number => (!inBuilding || closet.buildingFloor > high ? topEdge() : bottomEdge(h));
-    // A run through this Sheet with neither end on it: only when it crosses its floors.
-    if (!spotA && !spotB) {
-      if (!inA || !inB || edgeY(a, true) === edgeY(b, true)) continue;
-    }
-    const slotA = slots.get(a.id);
-    const slotB = slots.get(b.id);
-    const pair = [slotA, slotB].filter((slot): slot is 0 | 1 | 2 => slot !== undefined);
-    const gap = pair.length === 2 && pair[0] !== pair[1] ? (Math.min(...pair) === 1 ? 1 : 0) : (pair[0] ?? 0) === 0 ? 0 : 1;
-    const gapStart = g.slotX[gap as 0 | 1] + g.boxW;
-    const k = lanes[gap]!++;
-    const laneX = gapStart + 0.18 + (k % 4) * 0.18;
-    const end = (closet: Closet, spot: typeof spotA, inBuilding: boolean): End => {
-      if (!spot) return { closet, y: edgeY(closet, inBuilding), here: false };
-      const x = laneX > spot.x + spot.w / 2 ? spot.x + spot.w : spot.x;
-      return { closet, x, y: spot.y + spot.h - 0.1 - (k % 3) * 0.08, here: true };
-    };
-    const ea = end(a, spotA, inA);
-    const eb = end(b, spotB, inB);
-    const [first, second] = ea.here ? [ea, eb] : [eb, ea];
-    const points: [number, number][] = [];
-    if (first.here) points.push([first.x!, first.y]);
-    points.push([laneX, first.y], [laneX, second.y]);
-    if (second.here) points.push([second.x!, second.y]);
-    const trace = { kind: "backbone", id: backbone.id } as const;
-    const label = backboneText(backbone, input);
-    out.push(...cableRun(points, label, trace, "start"));
-    backbone.cables.forEach((item) => codes.add(item.cableTypeId));
-    for (const far of [ea, eb]) {
-      if (far.here) continue;
-      const building = sameBuilding(far.closet.building, page.building) ? "" : `, ${buildingName(far.closet.building)}`;
-      const at = pageOfFloor(input.pages, far.closet.building, far.closet.buildingFloor);
-      const see = at >= 0 ? ` (See ${input.numbers[at]})` : "";
-      const y = far.y === topEdge() ? far.y + 0.38 + (k % 3) * 0.16 : far.y - 0.1 - (k % 3) * 0.16;
-      out.push(text(laneX + 0.08, y, `To ${closetLabel(far.closet)}, ${floorName(far.closet.buildingFloor)}${building}${see}`, { size: RISER_SMALL_PT, trace }));
+    const ends = [a, b].filter((closet) => sameBuilding(closet.building, page.building));
+    if (ends.length === 0) continue;
+    const boxes = [a, b].map((closet) => placed.boxes.get(closet.id));
+    // Neither end here: draw it only when it runs through this Sheet's floors.
+    if (!boxes[0] && !boxes[1] && !(ends.length === 2 && Math.max(a.buildingFloor, b.buildingFloor) > high && Math.min(a.buildingFloor, b.buildingFloor) < low)) continue;
+    const col = page.columnOf.get((boxes[0] ? a : b).id) ?? 0;
+    const lane = laneOf(boxes[0]?.col ?? boxes[1]?.col ?? col);
+    lane.ids.add(backbone.id);
+    [a, b].forEach((closet, index) => {
+      const box = boxes[index];
+      if (box) {
+        const stub = stubs.get(closet.id) ?? { backbones: [] };
+        stub.backbones.push(backbone);
+        stubs.set(closet.id, stub);
+        return;
+      }
+      if (!sameBuilding(closet.building, page.building)) {
+        const at = pageOfFloor(input.pages, closet.building, closet.buildingFloor);
+        lane.top.push(`To ${closetLabel(closet)}, ${floorName(closet.buildingFloor)}, ${buildingName(closet.building)}${at >= 0 ? ` (See ${input.numbers[at]})` : ""}`);
+      } else if (closet.buildingFloor > high) lane.top.push(...continuation(high + 1));
+      else if (closet.buildingFloor < low) lane.bottom.push(...continuation(low - 1));
+    });
+    // Between two columns no line is drawn along the floor: each end's label names the other closet.
+    const [pa, pb] = boxes;
+    if (pa && pb && pa.col !== pb.col) {
+      far.set(a.id, [...(far.get(a.id) ?? []), closetLabel(b)]);
+      far.set(b.id, [...(far.get(b.id) ?? []), closetLabel(a)]);
+      across.add(backbone.id);
     }
   }
-  return { items: out, codes };
+  for (const [closetId, stub] of stubs) {
+    const box = placed.boxes.get(closetId)!;
+    const lane = laneOf(box.col);
+    const y = box.y + box.h - 8;
+    const alone = stub.backbones.every((backbone) => across.has(backbone.id));
+    if (!alone) lane.ys.push(y);
+    const trace: RiserTrace = { kind: "backbone", id: stub.backbones[0]!.id };
+    out.push(line(u.x(box.x + box.w), u.x(y), u.x(lane.x), u.x(y), u.pt(U.lineW), trace));
+    // A run only to another column stops at a break mark; the words under the box say where it goes.
+    if (alone) out.push(line(u.x(lane.x - 1.15), u.x(y + 2.25), u.x(lane.x + 1.15), u.x(y - 2.25), u.pt(U.lineW), trace));
+    const cables = stub.backbones.reduce((sum, backbone) => addCables(sum, backbone.cables), [] as Backbone["cables"][number][]);
+    const to = far.get(closetId);
+    const words = `${cables.length > 0 ? cableCountText(cables, input.cableTypes) : "Cable not set"}${to && alone ? ` to ${[...new Set(to)].join(", ")}` : ""}`;
+    const tx = box.x + box.w + LANE_GAP / 2;
+    // One tick per run, at its far end from the main closet (the IDF), as Schneider ticks each run once.
+    const sends = stub.backbones.some((backbone) => backbone.fromClosetId === closetId);
+    // Its count beside the lane, just over the stub, as every other tick has its words.
+    if (sends) out.push(text(u.x(lane.x + 4), u.x(y - 2.5), cables.length > 0 ? cableCountText(cables, input.cableTypes) : "Cable not set", { size: u.pt(U.textPt), trace, bold: cables.length === 0 }));
+    if (sends) out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
+    // The words take a second line under the closet's name, so the two never meet.
+    out.push(text(u.x(box.x + 6), u.x(box.y + box.h + U.closetLabel + U.linePitch), `Backbone: ${words}`, { size: u.pt(U.textPt), trace, bold: cables.length === 0 }));
+  }
+  const notes: EdgeNote[] = [];
+  const edgeBottom = bottomEdgeU(placed);
+  for (const [col, lane] of lanes) {
+    const ys = [...lane.ys, ...(lane.top.length ? [TOP_EDGE_U] : []), ...(lane.bottom.length ? [edgeBottom] : [])];
+    const trace: RiserTrace = { kind: "backbone", id: [...lane.ids][0]! };
+    if (ys.length > 1) {
+      // Where a copper feed crosses the lane, the fiber breaks 2.5 u each side: crossed, not joined.
+      const lo = Math.min(...ys);
+      const hi = Math.max(...ys);
+      const feeds = new Set(model.closets.filter((info) => info.bundles.right.length > 0).map((info) => info.closet.id));
+      const cuts = [...placed.boxes.entries()]
+        .filter(([id, box]) => feeds.has(id) && box.col === col && box.anchors.right.x < lane.x)
+        .map(([, box]) => box.anchors.right.y)
+        .filter((y) => y > lo + 3 && y < hi - 3 && !lane.ys.some((one) => Math.abs(one - y) < 3))
+        .sort((a, b) => a - b);
+      let from = lo;
+      for (const cut of [...cuts, hi + 2.5]) {
+        const to = Math.min(cut - 2.5, hi);
+        if (to > from) out.push(line(u.x(lane.x), u.x(from), u.x(lane.x), u.x(to), u.pt(U.lineW), trace));
+        from = cut + 2.5;
+      }
+    }
+    if (lane.top.length) notes.push({ x: lane.x, top: true, lines: [...new Set(lane.top)] });
+    if (lane.bottom.length) notes.push({ x: lane.x, top: false, lines: [...new Set(lane.bottom)] });
+  }
+  return { items: out, notes };
 }

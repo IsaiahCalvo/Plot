@@ -8,8 +8,7 @@ import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
 import { vendorArtGeneration, vendorArtStatus } from "../document/typical-gen/symbols/products/vendor.ts";
 import { typicalWiring } from "../document/typical-gen-input.ts";
 import type { Typical } from "../document/typicals.ts";
-import { isWallFieldSheet, wallColumnsOnSheet, WALL_FIELD_COLUMNS } from "../document/wall-fields/sheets.ts";
-import { wallFieldItems } from "../document/wall-fields/layout.ts";
+import { isEnclosureScheduleSheet, isWallFieldSheet, wallColumnsOnSheet, wallSheetItems, WALL_FIELD_COLUMNS } from "../document/wall-fields/sheets.ts";
 
 /**
  * A detail Sheet on the desk: the same items the Issue prints
@@ -98,8 +97,8 @@ export function renderDetailSheetSvg(input: { document: PlotDocument; sheet: She
 
 /** A G Sheet: its closets' columns, and a hit per column so a click opens that closet's settings. */
 function wallSheetSvg(document: PlotDocument, sheet: Sheet, box: { w: number; h: number }): string {
-  const columns = wallColumnsOnSheet(document, sheet);
-  const items = wallFieldItems(columns, box.w, box.h);
+  const columns = isEnclosureScheduleSheet(document, sheet) ? [] : wallColumnsOnSheet(document, sheet);
+  const items = wallSheetItems(document, sheet, box.w, box.h);
   const colW = box.w / WALL_FIELD_COLUMNS;
   const hits = columns.map((c, index) => `<rect class="ds-hit" data-open-closet="${esc(c.closetKey)}" x="${r(index * colW)}" y="0" width="${r(colW)}" height="${r(box.h)}"><title>${esc(`${c.title}: double-click for closet settings`)}</title></rect>`).join("");
   return `<svg class="detail-sheet wall-field-sheet" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(sheet.titleBlock.drawingTitle || sheet.name)}">

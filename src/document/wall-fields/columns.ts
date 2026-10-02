@@ -64,7 +64,7 @@ function wallColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
   const { rows, total } = currentRows(gear);
   return stack(wallPrims(gear, keyOf), [
     keyBlock(gear.wall, keys),
-    (y, w) => (rows.length ? table("Current (120 VAC)", ["Equipment", "Max. Amps"], rows, ["Total", amps(total)], 0, y, w) : null),
+    (y, w) => (rows.length ? table("Current (120 VAC)", ["Equipment", "Max. Amps"], rows, [rows.some((r) => !/ A$/.test(r[1])) ? "Total of published currents" : "Total", amps(total)], 0, y, w) : null),
     termBlock(gear.wall),
   ]);
 }
@@ -96,7 +96,7 @@ function existingColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
   const { rows, total } = currentRows(gear);
   return stack(box, [
     (y) => (fit.length ? table("EDC equipment to fit", ["Equipment and size", "Max. Amps"], fit, null, 0, y, w) : null),
-    (y) => (rows.length ? table("Current (120 VAC)", ["Equipment", "Max. Amps"], rows, ["Total", amps(total)], 0, y, w) : null),
+    (y) => (rows.length ? table("Current (120 VAC)", ["Equipment", "Max. Amps"], rows, [rows.some((r) => !/ A$/.test(r[1])) ? "Total of published currents" : "Total", amps(total)], 0, y, w) : null),
     keyBlock([...gear.wall, ...rackItems], keys),
     termBlock([...gear.wall, ...rackItems]),
   ]);

@@ -5,7 +5,7 @@ Built 2026-10-02. The ClickUp survey ranks outdoor pole, PTZ and license-plate c
 | Code | Title | How it is built |
 |---|---|---|
 | N12 | Verkada Outdoor Dome – Pole, Outdoor CAT6 | Generated from Columbia O2's inputs: CD63-E, pendant cap, arm, pole mount; data outlet, Ditek surge protector and ground in a NEMA 4X weatherproof box; home run A7 |
-| N13 | Verkada Outdoor Dome – Pole, Fiber | N12 on a long run: fiber N1 (LC into the SFP) to a hardened media converter with PoE out; its power supply on F1 (Red +V to DC+, Black -V to DC-) from 120VAC by others; surge and ground; all in the pole box |
+| N13 | Verkada Outdoor Dome – Pole, Fiber | N12 on a long run: fiber N1 (LC into the SFP) to an Altronix NetWaySP4BTWPX outdoor PoE switch on the PMK2 pole kit (Isaiah, 2026-10-02; it has its own power supply, 120VAC by the electrician); surge and ground; all in the pole box |
 | Q3 | Verkada License Plate Camera – Pole | CB63-TE on the pole mount at 9'-0"; A7, surge and ground as N12; Verkada's LPR aiming rules as notes |
 | S1 | Verkada PTZ – Pole | Columbia O2 (SEC-O02, page 68) with only the devices swapped: CP63-E on its own pendant cap, ACC-MNT-XLARM-1 large arm, ACC-MNT-POLE-1 |
 | S2 | Verkada PTZ – Wall Arm | Rock Center P3 (SE-011, page 97) with only the devices swapped: CP63-E, its pendant cap, the large arm |

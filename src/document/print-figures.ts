@@ -123,7 +123,16 @@ function color(hex: string, op: "rg" | "RG"): string {
  * inches, `wIn` x `hIn`. One `cm` maps the 24-unit box (y down) onto the page
  * (y up), so every stroke width scales with the figure, as on screen.
  */
-export function figureOperators(figure: FigureId, cxIn: number, cyIn: number, wIn: number, hIn: number): string {
+/**
+ * Issued sets print symbols in black, as Schneider's do: a dark ink turns
+ * black and a pale fill turns white, so the glyph still reads over the plan.
+ */
+function inBlack(hex: string): string {
+  const { r, g, b } = rgb(hex);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b >= 0.8 ? "#ffffff" : "#000000";
+}
+
+export function figureOperators(figure: FigureId, cxIn: number, cyIn: number, wIn: number, hIn: number, ink: "own" | "black" = "own"): string {
   const scaleIn = Math.min(wIn, hIn) / FIGURE_BOX;
   const s = scaleIn * PT_PER_IN;
   const left = (cxIn - (FIGURE_BOX / 2) * scaleIn) * PT_PER_IN;
@@ -135,10 +144,10 @@ export function figureOperators(figure: FigureId, cxIn: number, cyIn: number, wI
       continue;
     }
     if (fill) {
-      ops.push(color(fill, "rg"));
+      ops.push(color(ink === "black" ? inBlack(fill) : fill, "rg"));
     }
     if (stroke) {
-      ops.push(color(stroke, "RG"), `${n(width)} w`, `${cap} J`, `${join} j`);
+      ops.push(color(ink === "black" ? inBlack(stroke) : stroke, "RG"), `${n(width)} w`, `${cap} J`, `${join} j`);
     }
     ops.push(`${pathOps(element.segments)} ${fill && stroke ? "B" : fill ? "f" : "S"}`);
   }

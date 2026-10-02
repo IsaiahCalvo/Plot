@@ -1,0 +1,96 @@
+import { closetLabel } from "../closets.ts";
+import { headOffset, widthU, type ClosetBox } from "./riser-bands.ts";
+import { U, type Units } from "./riser-geom.ts";
+import { line, roundedPath, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
+
+/**
+ * A closet as Schneider draws it (C01's MDF): a dashed box, its name in bold
+ * under it, the patch panel and switch stacked inside with the patch cords
+ * between them, and the head-end gear (ACPs, NVRs) in a column to the right,
+ * each fed from the patch panel by its own coded run.
+ */
+
+export type BoxAnchors = {
+  /** Where field runs from the left trunk land: the patch panel's left edge. */
+  readonly left: { readonly x: number; readonly y: number };
+  /** Where access runs leave for the right trunk: the first ACP's right edge, or the box's. */
+  readonly right: { readonly x: number; readonly y: number };
+};
+
+export type DrawnBox = { readonly items: RiserItem[]; readonly anchors: BoxAnchors };
+
+const LABEL_GAP = 2;
+
+function tick(u: Units, cx: number, cy: number, vertical: boolean, trace: RiserTrace): RiserItem {
+  return { kind: "tick", cx: u.x(cx), cy: u.x(cy), rx: u.x(vertical ? U.tickRy : U.tickRx), ry: u.x(vertical ? U.tickRx : U.tickRy), widthPt: u.pt(U.lineW), trace };
+}
+
+/** A code label off a tick on a level run: up and to the left, Schneider's hook. */
+export function codeLabel(u: Units, tx: number, ty: number, value: string, side: "left" | "right", trace: RiserTrace, bold = false): RiserItem[] {
+  const s = side === "left" ? -1 : 1;
+  const top = ty - U.tickRy;
+  const hy = top - U.hookUp;
+  return [
+    roundedPath([[u.x(tx), u.x(top)], [u.x(tx + s * U.hookUp), u.x(hy)], [u.x(tx + s * (U.hookUp + U.hookOver)), u.x(hy)]], 0, u.pt(U.lineW), trace),
+    text(u.x(tx + s * U.codeGap), u.x(ty - 5.1), value, { size: u.pt(U.textPt), anchor: side === "left" ? "end" : "start", trace, bold }),
+  ];
+}
+
+export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f: number, patch = ""): DrawnBox {
+  const trace: RiserTrace = { kind: "closet", id: box.info.closet.id };
+  const lw = u.pt(U.lineW);
+  const out: RiserItem[] = [
+    { kind: "box", x: u.x(x), y: u.x(y), w: u.x(box.w), h: u.x(box.h), widthPt: u.pt(U.closetW), dash: [u.x(U.closetDash[0]), u.x(U.closetDash[1])], trace },
+    text(u.x(x + 6), u.x(y + box.h + U.closetLabel), closetLabel(box.info.closet), { size: u.pt(U.textPt), bold: true, trace }),
+  ];
+  const heads = box.info.headEnd;
+  const sx = x + U.stackX * f;
+  let sy = y + (heads.length > 0 ? U.stackTopHead : U.stackTop);
+  const centers: { x: number; y: number; w: number; h: number }[] = [];
+  box.stack.forEach((item, index) => {
+    if (index > 0) sy += U.stackGap;
+    out.push({ kind: "box", x: u.x(sx), y: u.x(sy), w: u.x(item.w), h: u.x(item.h), widthPt: u.pt(U.boxW), trace });
+    const first = sy + item.h / 2 - ((item.lines.length - 1) * U.linePitch) / 2 + 1.8;
+    item.lines.forEach((one, at) => out.push(text(u.x(sx + item.w / 2), u.x(first + at * U.linePitch), one, { size: u.pt(U.textPt), anchor: "middle", trace })));
+    if (item.side) out.push(text(u.x(sx + item.w + 1), u.x(sy + item.h - 2), item.side, { size: u.pt(U.textPt), trace }));
+    centers.push({ x: sx, y: sy, w: item.w, h: item.h });
+    sy += item.h;
+  });
+  // The patch cords between the first two parts, as C01 runs them from PP to SW.
+  const [a, b] = centers;
+  if (a && b) {
+    const cx = a.x + a.w / 2;
+    const cy = (a.y + a.h + b.y) / 2;
+    out.push(line(u.x(cx), u.x(a.y + a.h), u.x(cx), u.x(b.y), lw, trace));
+    out.push(tick(u, cx, cy, true, trace));
+    const isPatch = box.stack.some((item) => /^(pp|patch)/i.test(item.lines[0] ?? ""));
+    if (isPatch) {
+      out.push(roundedPath([[u.x(cx - U.tickRy), u.x(cy)], [u.x(cx - U.tickRy - 2.2), u.x(cy - 2.2)], [u.x(cx - 9), u.x(cy - 2.2)]], 0, lw, trace));
+      out.push(text(u.x(cx - 9 - LABEL_GAP), u.x(cy - 2.2), patch ? `${patch} Patch` : "Patch", { size: u.pt(U.textPt), anchor: "end", trace }));
+      out.push(text(u.x(cx - 9 - LABEL_GAP), u.x(cy + 3.8), "Cords", { size: u.pt(U.textPt), anchor: "end", trace }));
+    }
+  }
+  const pp = centers[0] ?? { x: sx, y: y + U.stackTop, w: U.itemW, h: U.itemH };
+  const ppY = pp.y + pp.h / 2;
+  const hx = x + headOffset(box.stack, f);
+  let right = { x: x + box.w, y: ppY };
+  heads.forEach((head, index) => {
+    const hw = Math.max(U.itemW, widthU(head.name) + 6);
+    const hy = y + U.headTop + index * U.headPitch;
+    const cy = hy + U.headH / 2;
+    out.push({ kind: "box", x: u.x(hx), y: u.x(hy), w: u.x(hw), h: u.x(U.headH), widthPt: u.pt(U.boxW), trace });
+    out.push(text(u.x(hx + hw / 2), u.x(cy + 1.8), head.name, { size: u.pt(U.textPt), anchor: "middle", trace }));
+    const tx = hx - (U.headX - U.headTick);
+    // The first runs up off the patch panel's top; the rest bend off its right side.
+    const run: [number, number][] = index === 0
+      ? [[pp.x + pp.w / 2, pp.y], [pp.x + pp.w / 2, cy], [hx, cy]]
+      : [[pp.x + pp.w, ppY], [x + U.headBend * f, ppY], [x + U.headBend * f, cy], [hx, cy]];
+    out.push(roundedPath(run.map(([px, py]) => [u.x(px), u.x(py)] as [number, number]), u.x(U.bend), lw, trace));
+    out.push(tick(u, tx, cy, false, trace));
+    // Every tick says its cable: the gear's own code, else the patch panel's field code (C01's "A1" to the NVR).
+    const codes = head.codes || patch;
+    if (codes) out.push(...codeLabel(u, tx, cy, codes, "left", trace));
+    if (index === 0) right = { x: hx + hw, y: cy };
+  });
+  return { items: out, anchors: { left: { x: pp.x, y: ppY }, right } };
+}

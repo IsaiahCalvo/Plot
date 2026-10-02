@@ -6,6 +6,7 @@ import { decideField, firstRowPerTag, matchTagCase, type BlockChoices, type Impo
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
 import { parseDelimited, toTsv } from "./delimited.ts";
 import { autoLocationOf, excelLocation, type AutoRooms } from "./auto-location.ts";
+import { patchingClosetGroups, type PatchingGroupHost } from "./patching-groups.ts";
 
 export const PATCHING_SECTION = "D";
 export const PATCHING_SECTION_TITLE = "Schedules";
@@ -185,7 +186,17 @@ export type PatchingRowView = {
   readonly gateway: string;
   readonly mac: string;
   readonly unplaced: boolean;
+  /** The closet heading this row sits under; absent when the job has one closet or none. */
+  readonly closet?: string;
 };
+
+/** A printed line: a closet heading across the table, or a Device's row. */
+export type PatchingLine =
+  | { readonly kind: "band"; readonly heading: string }
+  | { readonly kind: "row"; readonly row: PatchingRowView };
+
+/** What the rows read: the Devices, plus the closets and Sheets that group them. */
+export type PatchingRowsHost = Pick<PatchingHost, "stencil" | "devices"> & PatchingGroupHost;
 
 export type PatchingClash = {
   readonly tag: string;
@@ -266,7 +277,7 @@ export function locationOfDevice(device: Device): string {
   return device.placement.kind === "unplaced" ? "Unplaced" : drawingNumber(device.placement.sheetId);
 }
 
-export function ipDevicesOf(document: Pick<PatchingHost, "stencil" | "devices">): Device[] {
+function sortedIpDevices(document: Pick<PatchingHost, "stencil" | "devices">): Device[] {
   return document.devices
     .filter((device) => isIpDevice(document.stencil, device))
     .slice()
@@ -281,8 +292,18 @@ export function ipDevicesOf(document: Pick<PatchingHost, "stencil" | "devices">)
     });
 }
 
-export function patchingRowsOf(document: Pick<PatchingHost, "stencil" | "devices">): PatchingRowView[] {
-  return ipDevicesOf(document).map((device) => ({
+/** IP Devices in schedule order: by floor, Series and number, under their closet when the job has two or more. */
+export function ipDevicesOf(document: PatchingRowsHost): Device[] {
+  return patchingDeviceGroups(document).flatMap((group) => group.devices);
+}
+
+function patchingDeviceGroups(document: PatchingRowsHost): { heading: string; devices: readonly Device[] }[] {
+  const sorted = sortedIpDevices(document);
+  return patchingClosetGroups(document, sorted) ?? [{ heading: "", devices: sorted }];
+}
+
+function rowViewOf(device: Device, closet: string): PatchingRowView {
+  return {
     deviceId: device.id,
     tag: device.name,
     description: device.description,
@@ -298,10 +319,23 @@ export function patchingRowsOf(document: Pick<PatchingHost, "stencil" | "devices
     gateway: device.patch.gateway,
     mac: device.patch.mac,
     unplaced: device.placement.kind === "unplaced",
-  }));
+    ...(closet ? { closet } : {}),
+  };
 }
 
-export function snapshotPatching(document: Pick<PatchingHost, "stencil" | "devices">, rooms?: AutoRooms): PatchingCopyRow[] {
+export function patchingRowsOf(document: PatchingRowsHost): PatchingRowView[] {
+  return patchingDeviceGroups(document).flatMap((group) => group.devices.map((device) => rowViewOf(device, group.heading)));
+}
+
+/** Every printed line: each closet's heading then its rows, or just the rows with one closet or none. */
+export function patchingLinesOf(document: PatchingRowsHost): PatchingLine[] {
+  return patchingDeviceGroups(document).flatMap((group) => [
+    ...(group.heading ? [{ kind: "band" as const, heading: group.heading }] : []),
+    ...group.devices.map((device) => ({ kind: "row" as const, row: rowViewOf(device, group.heading) })),
+  ]);
+}
+
+export function snapshotPatching(document: PatchingRowsHost, rooms?: AutoRooms): PatchingCopyRow[] {
   const byId = new Map(document.devices.map((device) => [device.id, device]));
   return patchingRowsOf(document).map((row) => ({
     ...autoLocationOf(byId.get(row.deviceId)!, rooms),
@@ -403,18 +437,34 @@ export function patchingLayoutFor(
   };
 }
 
-export function rowsOnPatchingSheet(
-  document: Pick<PatchingHost, "stencil" | "devices">,
-  sheetIndex: number,
-): PatchingRowView[] {
-  const rows = patchingRowsOf(document);
-  const sizes = patchingSheetSizes(rows.length);
+/**
+ * The lines each Patching Sheet prints. A heading counts as a line. A
+ * heading never ends a page alone, and a page that opens partway through a
+ * closet repeats that closet's heading first.
+ */
+export function patchingPagesOf(document: PatchingRowsHost): PatchingLine[][] {
+  const lines = patchingLinesOf(document);
+  const sizes = patchingSheetSizes(lines.length);
+  const pages: PatchingLine[][] = [];
   let start = 0;
-  for (let i = 0; i < sheetIndex; i += 1) {
-    start += sizes[i] ?? 0;
-  }
-  const take = sizes[sheetIndex] ?? 0;
-  return rows.slice(start, start + take);
+  let heading = "";
+  sizes.forEach((size, index) => {
+    let page = lines.slice(start, start + size);
+    start += size;
+    if (heading && page[0]?.kind === "row") page = [{ kind: "band", heading }, ...page];
+    for (const line of page) if (line.kind === "band") heading = line.heading;
+    if (page.at(-1)?.kind === "band" && index < sizes.length - 1) page = page.slice(0, -1);
+    pages.push(page);
+  });
+  return pages;
+}
+
+export function linesOnPatchingSheet(document: PatchingRowsHost, sheetIndex: number): PatchingLine[] {
+  return patchingPagesOf(document)[sheetIndex] ?? [];
+}
+
+export function rowsOnPatchingSheet(document: PatchingRowsHost, sheetIndex: number): PatchingRowView[] {
+  return linesOnPatchingSheet(document, sheetIndex).flatMap((line) => (line.kind === "row" ? [line.row] : []));
 }
 
 function makePatchingSheet(input: { id: string; name: string; projectName: string; existing?: Sheet; titleFrom?: TitleBlock }): Sheet {
@@ -470,13 +520,13 @@ function existingPatchingSheets(sections: readonly PatchingSection[]): Map<strin
   return found;
 }
 
-export function buildPatchingScheduleOn(input: {
+export function buildPatchingScheduleOn(input: Omit<PatchingGroupHost, "sections"> & {
   sections: readonly PatchingSection[];
   devices: readonly Device[];
   stencil: Stencil;
   projectName: string;
 }): PatchingSection[] {
-  const sizes = patchingSheetSizes(ipDevicesOf(input).length);
+  const sizes = patchingSheetSizes(patchingLinesOf(input).length);
   const existing = existingPatchingSheets(input.sections);
   const titleFrom = titleSourceSheet(input)?.titleBlock;
   const generated = sizes.map((_size, index) => {
@@ -567,7 +617,11 @@ export function parsePatchingTable(rows: readonly (readonly string[])[]): Patchi
     vlan: "VLAN", ip: "IP", subnetMask: "Subnet mask", gateway: "Gateway", mac: "MAC",
   };
   const missing = PATCHING_FIELDS.filter((field) => headerIndex(headers, FIELD_HEADERS[field]) < 0);
+  // Plot's own export (it has a Sheet column) heads each closet's rows with a
+  // row that fills only Tag; that row is not a Device.
+  const exported = headerIndex(headers, "Sheet") >= 0;
   for (const cells of rows.slice(1)) {
+    if (exported && isHeadingRow(cells, tagAt)) continue;
     parsed.push({
       ...(missing.length > 0 ? { missing } : {}),
       tag: cellOf(cells, tagAt),
@@ -597,31 +651,42 @@ export function parsePatchingTsv(text: string): PatchingExcelRow[] {
 /** Excel's columns: the printed ones plus the Sheet, so Location can be the room. */
 export const PATCHING_XLSX_HEADERS = ["Tag", "Description", "Sheet", "Location", ...PATCHING_HEADERS.slice(3)] as const;
 
-function tableOf(document: Pick<PatchingHost, "stencil" | "devices">): string[][] {
+/** A closet heading in Excel: its own row, the label under Tag and every other cell blank. */
+function isHeadingRow(cells: readonly string[], tagAt: number): boolean {
+  return cells.every((cell, index) => (index === tagAt ? cell.trim() !== "" : cell.trim() === ""));
+}
+
+/** Excel's rows: the header, then each closet's heading on a row of its own and its rows. */
+function tableOf(document: PatchingRowsHost): string[][] {
+  const blank = PATCHING_XLSX_HEADERS.slice(1).map(() => "");
   return [
     [...PATCHING_XLSX_HEADERS],
-    ...patchingRowsOf(document).map((row) => [
-      row.tag,
-      row.description,
-      row.sheet,
-      row.room,
-      row.switch,
-      row.switchPort,
-      row.patchPanelPort,
-      row.vlan,
-      row.ip,
-      row.subnetMask,
-      row.gateway,
-      row.mac,
-    ]),
+    ...patchingLinesOf(document).map((line) => (line.kind === "band" ? [line.heading, ...blank] : xlsxCells(line.row))),
   ];
 }
 
-export function serializePatchingTsv(document: Pick<PatchingHost, "stencil" | "devices">): string {
+function xlsxCells(row: PatchingRowView): string[] {
+  return [
+    row.tag,
+    row.description,
+    row.sheet,
+    row.room,
+    row.switch,
+    row.switchPort,
+    row.patchPanelPort,
+    row.vlan,
+    row.ip,
+    row.subnetMask,
+    row.gateway,
+    row.mac,
+  ];
+}
+
+export function serializePatchingTsv(document: PatchingRowsHost): string {
   return toTsv(tableOf(document));
 }
 
-export function serializePatchingXlsx(document: Pick<PatchingHost, "stencil" | "devices">): Uint8Array {
+export function serializePatchingXlsx(document: PatchingRowsHost): Uint8Array {
   return writeXlsxSheet({ sheetName: PATCHING_TITLE, rows: tableOf(document) });
 }
 

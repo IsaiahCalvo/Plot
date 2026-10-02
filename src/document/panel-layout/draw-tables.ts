@@ -1,6 +1,7 @@
 import { mAText, powerBudget, type BudgetRow } from "./budget.ts";
 import type { Landing, PanelBuild } from "./build.ts";
 import type { Table } from "./draw-kit.ts";
+import { distributionName } from "./names.ts";
 
 /**
  * The tables a panel sheet carries: the Termination Schedule (which board and
@@ -18,8 +19,15 @@ function typicalText(landing: Landing, sheetOf: SheetOf): string {
 }
 
 function lockText(landing: Landing): string {
-  if (landing.lockOutput) return `${landing.lockOutput.supply.tag} ${landing.lockOutput.supply.product.outputWord} ${landing.lockOutput.output}`;
+  if (landing.lockOutput) {
+    const { supply, output } = landing.lockOutput;
+    const on = supply.product.distribution ? distributionName(supply.tag) : supply.tag;
+    return `${on} ${supply.product.outputWord} ${output}`;
+  }
   if (!landing.board) return "";
+  const spec = landing.door.wiring;
+  const lock = !spec || spec.parts.some((p) => ["strike", "lock", "maglock", "exitDevice"].includes(p.kind));
+  if (!lock) return "No lock";
   return landing.board.product.maker === "Verkada" ? `${landing.board.product.portWord} ${landing.port} relay (wet)` : "None";
 }
 
@@ -56,8 +64,8 @@ function feedsText(row: BudgetRow): string {
 
 export function budgetCells(row: BudgetRow, watts?: number): string[] {
   const estimate = row.loads.some((l) => l.estimate) ? "*" : "";
-  const gives = row.capacityMa === null ? "Not published" : `${mAText(row.capacityMa)}${watts ? ` (${watts} W)` : ""}`;
-  const spare = row.capacityMa === null ? "" : row.totalMa <= row.capacityMa ? mAText(row.capacityMa - row.totalMa) : `Over by ${mAText(row.totalMa - row.capacityMa)}`;
+  const gives = row.capacityMa === null ? (watts ? `Not published (${watts} W input)` : "Not published") : mAText(row.capacityMa);
+  const spare = row.capacityMa === null ? "" : /^AMAG/.test(row.product) ? "Unknown: AMAG publishes no board draw" : row.totalMa <= row.capacityMa ? mAText(row.capacityMa - row.totalMa) : `Over by ${mAText(row.totalMa - row.capacityMa)}`;
   return [row.supply, row.product, feedsText(row), `${mAText(row.totalMa)}${estimate}`, gives, spare];
 }
 
@@ -68,31 +76,4 @@ export function budgetTable(build: PanelBuild): Table {
   const watts = new Map(build.boards.map((b) => [`${b.product.model} (Position ${b.position})`, b.product.builtInWatts]));
   const rows = powerBudget(build).map((row) => budgetCells(row, watts.get(row.supply)));
   return { title: "Power Budget", head: [...BUDGET_HEAD], rows: rows.length > 0 ? rows : [["", "", "Nothing to power yet", "", "", ""]], foot: ESTIMATE_FOOT };
-}
-
-/** SEC-H01: one row per door across every panel. */
-export function boardScheduleRows(builds: readonly PanelBuild[], sheetOf: SheetOf, typeOf: (tag: string) => string): string[][] {
-  return builds.flatMap((b) =>
-    b.landings.map((l) => [
-      b.panel.room || "",
-      b.panel.tag,
-      typeOf(b.panel.tag),
-      l.board ? `${l.board.position}` : "",
-      l.board ? `${l.board.product.maker} ${l.board.product.model}` : "No port",
-      l.door.name,
-      l.board ? `${l.board.product.portWord} ${l.port}` : "",
-      typicalText(l, sheetOf),
-      lockText(l),
-    ]),
-  );
-}
-
-export const BOARD_HEAD = ["Location", "Enclosure", "Panel Type", "Position", "Board", "Door", "Port", "Typical", "Lock Power"] as const;
-
-/** SEC-H02: every supply in every panel, with its budget. */
-export function supplyScheduleRows(builds: readonly PanelBuild[]): string[][] {
-  return builds.flatMap((b) => {
-    const watts = new Map(b.boards.map((x) => [`${x.product.model} (Position ${x.position})`, x.product.builtInWatts]));
-    return powerBudget(b).map((row) => [b.panel.tag, ...budgetCells(row, watts.get(row.supply))]);
-  });
 }

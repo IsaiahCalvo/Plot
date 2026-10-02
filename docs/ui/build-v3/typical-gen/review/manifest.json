@@ -1474,10 +1474,9 @@
       "schneider": null,
       "plotSvg": "lib-n13-pole-fiber-plot.svg",
       "plotPng": "lib-n13-pole-fiber-plot.png",
-      "changed": "N12 on a long run: fiber (N1, LC into the SFP) to a hardened media converter with PoE out, its power supply on F1 (Red +V to DC+, Black -V to DC-) from 120VAC by others, then the surge protector and ground, all in the pole's weatherproof box. Each color word stands one text height clear of the boxes.",
+      "changed": "N12 on a long run: fiber (N1, LC into the SFP) to an Altronix NetWaySP4BTWPX outdoor PoE switch on its PMK2 pole kit (Isaiah, 2026-10-02), which has its own power supply on 120VAC by the electrician, then the surge protector and ground, all in the pole's weatherproof box.",
       "justified": [
-        "No fiber pole in the four Schneider sets; Verkada's 'Use Verkada Cameras over Fiber' page gives the parts.",
-        "F1 has no label box: it is a local cable inside the pole box, and Schneider labels only the runs that leave a box (Columbia O2's in-box patch cables carry a tag, no label box)."
+        "No fiber pole in the four Schneider sets; Verkada's 'Use Verkada Cameras over Fiber' page gives the parts."
       ]
     },
     {
@@ -1501,7 +1500,7 @@
       "schneider": "lib-w2-ap-wall-schneider.png",
       "plotSvg": "lib-w2-ap-wall-plot.svg",
       "plotPng": "lib-w2-ap-wall-plot.png",
-      "changed": "EDC library typical: SE-011 SEC-K02 K2A with only the device swapped. The Aiphone IX-DV substation becomes the HPE Aruba AP-635 (front and side, on its AP-220-MNT-W1 flat mount, named in the key line); its words (key, wiring box, label W-yy-zz) follow. Wall, 4\" junction box, 3/4\" conduit, 4'-11\" dimension, telecom outlet, A1 home run and CAT6 patch cord are Schneider's.",
+      "changed": "EDC library typical: SE-011 SEC-K02 K2A with only the device swapped. The Aiphone IX-DV substation becomes the HPE Aruba AP-635 (front and side, on its AP-220-MNT-W1 flat mount, named in the key line); its words (key, wiring box, label W-yy-zz) follow. Wall, 4\" junction box, 3/4\" conduit, telecom outlet, A1 home run and CAT6 patch cord are Schneider's. The dimension reads 10'-0\", the wall AP's default height (Isaiah, 2026-10-02), in place of his 4'-11\".",
       "justified": [
         "The AP's art is HPE's own Visio look when the vendor art is loaded, else an outline drawn from HPE's published 8.66 x 8.66 x 2.01 in.",
         "The note points at the Patching Schedule, not the Intercom Schedule (SEC-K01)."

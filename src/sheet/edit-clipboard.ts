@@ -16,7 +16,7 @@ let clip: Clip | null = null;
 let pointer: Point | null = null;
 
 export function hasClip(): boolean {
-  return Boolean(clip && (clip.shapes.length > 0 || clip.devices.length > 0));
+  return Boolean(clip && (clip.shapes.length > 0 || clip.devices.length > 0 || (clip.pathways?.length ?? 0) > 0));
 }
 
 /** The last place the pointer was over the Viewport, for Paste. */
@@ -38,7 +38,7 @@ export function copySelection(): boolean {
     return false;
   }
   clip = clipOf(picksOn(d.sheet, d.document.devices, items));
-  const count = clip.shapes.length + clip.devices.length;
+  const count = clip.shapes.length + clip.devices.length + (clip.pathways?.length ?? 0);
   say(count === 1 ? "Copied 1" : `Copied ${count}`);
   return true;
 }
@@ -67,7 +67,7 @@ export function pasteClip(inPlace: boolean, at: Point | null = pointer): void {
   let dxIn = 0;
   let dyIn = 0;
   if (!inPlace) {
-    const middle = middleOf({ shapes: [...clip.shapes], devices: [...clip.devices] });
+    const middle = middleOf({ shapes: [...clip.shapes], devices: [...clip.devices], pathways: [...(clip.pathways ?? [])] });
     if (at) {
       dxIn = at.xIn - middle.xIn;
       dyIn = at.yIn - middle.yIn;

@@ -23,8 +23,9 @@ describe("panel layouts come from the job's doors", () => {
     expect(texts.some((t) => /^Overload: .*12V AUX output feeds 4 devices, 260 mA in all/.test(t))).toBe(true);
   });
 
-  it("moves to an AC62 past four doors, and a typed AC42 runs out of ports", () => {
-    expect(panelJob(panelJobDoc(6)).builds[0]!.boards.map((b) => b.product.model)).toEqual(["AC62"]);
+  it("moves to two AC42s past four doors, an AC62 past eight, and a typed AC42 runs out of ports", () => {
+    expect(panelJob(panelJobDoc(6)).builds[0]!.boards.map((b) => `${b.product.model} ${b.position}`)).toEqual(["AC42 A", "AC42 B"]);
+    expect(panelJob(panelJobDoc(9)).builds[0]!.boards.map((b) => b.product.model)).toEqual(["AC62"]);
     const fixed = panelJob(panelJobDoc(6, BUILTIN_A6, "AC42"));
     expect(fixed.findings.some((f) => /^No port: 2 doors/.test(f.text))).toBe(true);
   });
@@ -37,7 +38,9 @@ describe("panel layouts come from the job's doors", () => {
     expect(build.supplies.map((s) => s.product.model)).toEqual(["AL600ULACM", "AL400ULPD8"]);
     expect(build.landings.every((l) => l.lockOutput !== null)).toBe(true);
     const rows = powerBudget(build);
-    expect(rows.map((r) => r.supply)).toEqual([`LPS1-${build.panel.tag}`, `DPS1-${build.panel.tag}`]);
+    // Schneider's names: LPS1-1-01 for ACP-1-01's lock supply (Columbia SEC-J01 rule XX#-YY-ZZ).
+    const sfx = build.panel.tag.replace(/^ACP-/, "");
+    expect(rows.map((r) => r.supply)).toEqual([`LPS1-${sfx}`, `DPS1-${sfx}`]);
     expect(rows[1]!.totalMa).toBeGreaterThan(0);
   });
 

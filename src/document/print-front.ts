@@ -13,6 +13,8 @@ import { viewportBoxInches, type Sheet } from "./sheet.ts";
  */
 
 const INK = "#111111";
+/** Schneider's 0.75 pt grid on ANSI B, scaled to Arch D. */
+const GRID = 0.022;
 
 export function drawFrontSheet(page: PdfPageBuilder, host: FrontHost, sheet: Sheet): void {
   if (!isFrontSheet(sheet)) return;
@@ -23,10 +25,13 @@ export function drawFrontSheet(page: PdfPageBuilder, host: FrontHost, sheet: She
         page.strokeRgb(INK).lineWidthIn(item.weight).lineIn(view.x + item.x1, view.y + item.y1, view.x + item.x2, view.y + item.y2);
         break;
       case "box":
-        page.strokeRgb(INK).lineWidthIn(0.01).rectIn(view.x + item.x, view.y + item.y, item.w, item.h, "s");
+        page.strokeRgb(INK).lineWidthIn(GRID).rectIn(view.x + item.x, view.y + item.y, item.w, item.h, "s");
         break;
       case "circle":
-        page.strokeRgb(INK).lineWidthIn(0.012).circleIn(view.x + item.cx, view.y + item.cy, item.r, "s");
+        page.strokeRgb(INK).lineWidthIn(GRID).circleIn(view.x + item.cx, view.y + item.cy, item.r, "s");
+        break;
+      case "ring":
+        page.strokeRgb(INK).lineWidthIn(item.weight).ringsIn([item.points.map((point) => ({ xIn: view.x + point.x, yIn: view.y + point.y }))], "s");
         break;
       case "figure":
         page.raw(figureOperators(item.figure, view.x + item.cx, view.y + item.cy, item.size, item.size));

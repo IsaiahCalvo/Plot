@@ -54,6 +54,10 @@ export function ghostSvg(picks: EditPicks, placements: readonly Placement[]): st
       const box = deviceBox({ ...device.placement, ...at });
       parts.push(`<rect x="${n(box.xIn * PX_PER_IN)}" y="${n(box.yIn * PX_PER_IN)}" width="${n(box.widthIn * PX_PER_IN)}" height="${n(box.heightIn * PX_PER_IN)}" rx="${n(box.widthIn * PX_PER_IN * 0.2)}" />`);
     }
+    for (const pathway of picks.pathways ?? []) {
+      const pts = pathway.points.map((p) => placement.point(p));
+      parts.push(`<path d="${pts.map((p, i) => `${i ? "L" : "M"}${n(p.xIn * PX_PER_IN)} ${n(p.yIn * PX_PER_IN)}`).join("")}" fill="none" />`);
+    }
   }
   return parts.join("");
 }

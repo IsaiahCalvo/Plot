@@ -13,6 +13,8 @@ export type FrontItem =
   | { readonly kind: "rule"; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly weight: number }
   | { readonly kind: "box"; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
   | { readonly kind: "circle"; readonly cx: number; readonly cy: number; readonly r: number }
+  /** A closed outline: a revision cloud's scallops or a delta's triangle. */
+  | { readonly kind: "ring"; readonly points: readonly { readonly x: number; readonly y: number }[]; readonly weight: number }
   | { readonly kind: "figure"; readonly figure: FigureId; readonly cx: number; readonly cy: number; readonly size: number }
   | { readonly kind: "logo"; readonly x: number; readonly y: number; readonly w: number; readonly h: number };
 
@@ -101,4 +103,43 @@ export function table(out: FrontItem[], input: { x: number; y: number; columns: 
   if (headH > 0) cells(columns.map((column) => column.label), headH, true);
   input.rows.forEach((row) => cells(row, rowH, false));
   return y;
+}
+
+/**
+ * A revision cloud round a box: half-circle scallops about `chord` inches
+ * across, bulging out, meeting in cusps on the box's edge, as a hand-drawn
+ * AutoCAD REVCLOUD does.
+ */
+export function cloud(x: number, y: number, w: number, h: number, weight = THIN * 1.6, chord = 0.22): FrontItem {
+  const corners = [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
+  const points: { x: number; y: number }[] = [];
+  corners.forEach((from, side) => {
+    const to = corners[(side + 1) % 4]!;
+    const len = Math.hypot(to.x - from.x, to.y - from.y);
+    const count = Math.max(1, Math.round(len / chord));
+    const ux = (to.x - from.x) / len;
+    const uy = (to.y - from.y) / len;
+    // Clockwise in y-down screen space, so the outward normal is (uy, -ux).
+    const nx = uy;
+    const ny = -ux;
+    const r = len / count / 2;
+    for (let i = 0; i < count; i += 1) {
+      const mid = (i + 0.5) * 2 * r;
+      for (let step = 0; step < 8; step += 1) {
+        const angle = Math.PI - (Math.PI * step) / 8;
+        const along = mid + r * Math.cos(angle);
+        const out = r * Math.sin(angle);
+        points.push({ x: from.x + ux * along + nx * out, y: from.y + uy * along + ny * out });
+      }
+    }
+  });
+  return { kind: "ring", points, weight };
+}
+
+/** The revision delta: a triangle `size` tall with the number inside, as Schneider tags a cloud. */
+export function delta(out: FrontItem[], cx: number, bottom: number, size: number, label: string): void {
+  const half = size / Math.sqrt(3);
+  out.push({ kind: "ring", points: [{ x: cx, y: bottom - size }, { x: cx + half, y: bottom }, { x: cx - half, y: bottom }], weight: THIN * 1.4 });
+  const pt = Math.max(6, size * 72 * 0.42);
+  out.push(text(cx, bottom - size * 0.18, label, pt, false, "middle"));
 }

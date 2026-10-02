@@ -1,7 +1,7 @@
 import type { CableType } from "./cable-types.ts";
 import { cableSpecText, TBD_TEXT, typicalSlotText, type TypicalSlot } from "./device-links.ts";
 import type { Device } from "./device.ts";
-import { tagWidthIn } from "./print-tag-font.ts";
+import { bubbleWordWidthIn } from "./print-tag-font.ts";
 import type { TagStyle } from "./typical-actions.ts";
 import { typicalHasForm } from "./typical-drawing.ts";
 import { findTypical, type Typical } from "./typicals.ts";
@@ -9,8 +9,9 @@ import { findTypical, type Typical } from "./typicals.ts";
 /**
  * The split bubble (Schneider's "Device Labeling"): a circle cut across the
  * middle, its lower half cut again. Name on top, cable bottom-left, typical
- * bottom-right. Every bubble on a Sheet is one size, the size the longest
- * words need. The desk and the issued PDF read the same numbers from here.
+ * bottom-right, all three one size in Arial Narrow. Every bubble on a Sheet is
+ * one size, the size the longest words need. The desk and the issued PDF read
+ * the same numbers from here.
  */
 
 export type BubbleText = { readonly name: string; readonly cable: string; readonly typical: string };
@@ -22,13 +23,19 @@ export type BubbleHost = {
   readonly tagStyle?: TagStyle;
 };
 
-/** The lower halves' type, a step smaller than the name. */
-export const BUBBLE_LOWER_RATIO = 0.85;
-/** Where each word's center sits, as a share of the radius from the circle's center. */
-export const BUBBLE_ROW = 0.44;
-export const BUBBLE_COL = 0.44;
-/** The bubble's line weight on paper, in inches (about 0.6 pt). */
-export const BUBBLE_STROKE_IN = 0.008;
+/**
+ * The ring and cut lines on paper, in inches: 1.15 pt, as heavy as the
+ * heaviest symbol line, as Schneider's are (1/40 of a 41 pt bubble).
+ * A bubble's leader prints at the same weight.
+ */
+export const BUBBLE_STROKE_IN = 0.016;
+/** The smallest bubble as a multiple of its type: 9 pt words in a 41 pt circle (Schneider's 0.2 to 0.23). */
+export const BUBBLE_MIN_DIAMETER_RATIO = 4.6;
+/** Helvetica's cap height, the share of the size a word stands above its baseline. */
+const CAP = 0.72;
+/** The name's center above the cross line and the codes' below it, as a share of the radius. */
+const NAME_ROW = 0.42;
+const CODE_ROW = 0.36;
 
 export function bubbleTextOf(host: BubbleHost, device: Device): BubbleText {
   return {
@@ -36,6 +43,15 @@ export function bubbleTextOf(host: BubbleHost, device: Device): BubbleText {
     cable: cableSpecText(device.cable, host.cableTypes ?? []),
     typical: bubbleTypicalText(device.typical, host.typicals ?? []),
   };
+}
+
+/** What an empty half of a bubble prints, as Schneider's do ("D-2-03 | -- | C2"). */
+export const EMPTY_HALF_TEXT = "--";
+
+/** The words a bubble draws: a half with nothing in it says "--", never blank. */
+export function bubbleWordsOf(host: BubbleHost, device: Device): BubbleText {
+  const text = bubbleTextOf(host, device);
+  return { name: text.name, cable: text.cable || EMPTY_HALF_TEXT, typical: text.typical || EMPTY_HALF_TEXT };
 }
 
 /**
@@ -59,19 +75,42 @@ export function bubblesOn(host: BubbleHost): boolean {
   });
 }
 
+/** The air a word keeps from the ring and the cut lines, in inches. */
+function airIn(sizePt: number): number {
+  return (sizePt / 72) * 0.12;
+}
+
+/** How far right of the half line a code may run at radius `r`: the ring's chord at its row's bottom. */
+function codeReachIn(r: number, sizePt: number): number {
+  const bottom = r * CODE_ROW + ((sizePt / 72) * CAP) / 2;
+  const inner = r - airIn(sizePt);
+  return bottom < inner ? Math.sqrt(inner * inner - bottom * bottom) : 0;
+}
+
+/** Whether every word fits its part of a bubble of radius `r` inches, all at `sizePt`. */
+export function bubbleWordsFit(text: BubbleText, r: number, sizePt: number): boolean {
+  const air = airIn(sizePt);
+  const inner = r - air;
+  const half = ((sizePt / 72) * CAP) / 2;
+  // The name above the cross line: clear of it, its top corners inside the ring.
+  if (r * NAME_ROW - half < air || r * CODE_ROW - half < air) return false;
+  const top = r * NAME_ROW + half;
+  const nameHalf = bubbleWordWidthIn(text.name, sizePt) / 2;
+  if (top >= inner || nameHalf * nameHalf + top * top > inner * inner) return false;
+  // Each code in its quarter: clear of the half line and inside the ring.
+  const room = codeReachIn(r, sizePt) - air;
+  return bubbleWordWidthIn(text.cable, sizePt) <= room && bubbleWordWidthIn(text.typical, sizePt) <= room;
+}
+
 /**
- * The diameter every bubble on a Sheet shares, in paper inches, for tags of
- * `sizePt`: the name must fit the upper half's chord, each lower word its
- * quarter, and the circle never gets smaller than three lines of type.
+ * The diameter every bubble on a Sheet shares, in paper inches, for words of
+ * `sizePt`: the smallest circle, never under BUBBLE_MIN_DIAMETER_RATIO times
+ * the type, where the name fits above the cross line and each code its quarter.
  */
 export function bubbleDiameterIn(texts: readonly BubbleText[], sizePt: number): number {
-  const sizeIn = sizePt / 72;
-  const lowerPt = sizePt * BUBBLE_LOWER_RATIO;
-  let radius = sizeIn * 1.35;
+  let radius = (sizePt / 72) * (BUBBLE_MIN_DIAMETER_RATIO / 2);
   for (const text of texts) {
-    // The name sits above the cross line, where the chord is narrower than the circle.
-    radius = Math.max(radius, tagWidthIn(text.name, sizePt) / 1.45);
-    radius = Math.max(radius, tagWidthIn(text.cable, lowerPt) / 0.8, tagWidthIn(text.typical, lowerPt) / 0.8);
+    while (!bubbleWordsFit(text, radius, sizePt)) radius += 0.0025;
   }
   return Math.round(radius * 2 * 1000) / 1000;
 }
@@ -84,14 +123,15 @@ export type BubbleLayout = {
   readonly typical: { readonly dx: number; readonly dy: number; readonly sizePt: number };
 };
 
+/** All three words one size, as Schneider sets them; each code centered in its quarter's room. */
 export function bubbleLayout(diameterIn: number, sizePt: number): BubbleLayout {
   const r = diameterIn / 2;
-  const lowerPt = sizePt * BUBBLE_LOWER_RATIO;
+  const col = (airIn(sizePt) + codeReachIn(r, sizePt)) / 2;
   return {
     diameterIn,
-    name: { dx: 0, dy: -r * BUBBLE_ROW, sizePt },
-    cable: { dx: -r * BUBBLE_COL, dy: r * BUBBLE_ROW, sizePt: lowerPt },
-    typical: { dx: r * BUBBLE_COL, dy: r * BUBBLE_ROW, sizePt: lowerPt },
+    name: { dx: 0, dy: -r * NAME_ROW, sizePt },
+    cable: { dx: -col, dy: r * CODE_ROW, sizePt },
+    typical: { dx: col, dy: r * CODE_ROW, sizePt },
   };
 }
 
@@ -99,24 +139,28 @@ export function bubbleLayout(diameterIn: number, sizePt: number): BubbleLayout {
  * The bubble as SVG for the desk, in a viewBox of layout px where the tag's
  * type is 10 px (the unit `.device-label` scales). Colors come from
  * `currentColor` and the paper token, so a pick turns it blue like a plain tag.
+ * Each word is held to its printed length (`textLength`), so the desk shows
+ * the narrow face the PDF prints whatever fonts the browser has.
  */
 export function bubbleSvg(text: BubbleText, diameterIn: number, sizePt: number): { svg: string; px: number } {
   const unit = 10 / (sizePt / 72);
-  const px = Math.round(diameterIn * unit * 100) / 100;
+  const r2 = (value: number): number => Math.round(value * 100) / 100;
+  const px = r2(diameterIn * unit);
   const layout = bubbleLayout(diameterIn, sizePt);
   const c = px / 2;
   const r = c - (BUBBLE_STROKE_IN * unit) / 2;
   const word = (value: string, at: BubbleLayout["name"], cls: string): string => {
     if (!value) return "";
-    const size = Math.round((at.sizePt / sizePt) * 10 * 100) / 100;
-    const x = Math.round((c + at.dx * unit) * 100) / 100;
-    const y = Math.round((c + at.dy * unit + size * 0.36) * 100) / 100;
-    return `<text class="${cls}" x="${x}" y="${y}" font-size="${size}" text-anchor="middle">${escapeXml(value)}</text>`;
+    const size = r2((at.sizePt / sizePt) * 10);
+    const x = r2(c + at.dx * unit);
+    const y = r2(c + at.dy * unit + size * 0.36);
+    const length = r2(bubbleWordWidthIn(value, at.sizePt) * unit);
+    return `<text class="${cls}" x="${x}" y="${y}" font-size="${size}" text-anchor="middle" textLength="${length}" lengthAdjust="spacingAndGlyphs">${escapeXml(value)}</text>`;
   };
-  const w = Math.round(BUBBLE_STROKE_IN * unit * 100) / 100;
+  const w = r2(BUBBLE_STROKE_IN * unit);
   const svg =
     `<svg class="tag-bubble" viewBox="0 0 ${px} ${px}" width="${px}" height="${px}" aria-hidden="true">` +
-    `<circle cx="${c}" cy="${c}" r="${Math.round(r * 100) / 100}" stroke-width="${w}"/>` +
+    `<circle cx="${c}" cy="${c}" r="${r2(r)}" stroke-width="${w}"/>` +
     `<path d="M${c - r} ${c}H${c + r}M${c} ${c}V${c + r}" stroke-width="${w}"/>` +
     word(text.name, layout.name, "tb-name") +
     word(text.cable, layout.cable, "tb-cable") +

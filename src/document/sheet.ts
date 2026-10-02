@@ -44,6 +44,8 @@ export type TitleBlock = {
   readonly companySite: string;
   readonly legalLine: string;
   readonly forRecord: boolean;
+  /** The word the stamp prints while `forRecord` is on: the set's status ("Submitted", "As Built"). Absent prints "For Record". */
+  readonly stamp?: string;
   readonly revisions: readonly RevisionRow[];
 };
 
@@ -165,7 +167,18 @@ export function withSetWideTitle(fresh: TitleBlock, from: TitleBlock | undefined
   if (!from) return fresh;
   const copied: Partial<Record<TitleBlockTextField, string>> = {};
   for (const field of SET_WIDE_TITLE_FIELDS) copied[field] = from[field];
-  return { ...fresh, ...copied };
+  // The status stamp is the set's too, so a new Sheet stamps like the rest.
+  return { ...fresh, ...copied, forRecord: from.forRecord, ...(from.stamp ? { stamp: from.stamp } : {}) };
+}
+
+/** The status word the strip prints in red beside REVISION; "" when the stamp is off. */
+export function stampWord(titleBlock: Pick<TitleBlock, "forRecord" | "stamp">): string {
+  return titleBlock.forRecord ? titleBlock.stamp?.trim() || "For Record" : "";
+}
+
+/** True for a title-block line he types once for the whole set (projectName rides along). */
+export function isSetWideField(field: string): field is TitleBlockTextField {
+  return field === "projectName" || (SET_WIDE_TITLE_FIELDS as readonly string[]).includes(field);
 }
 
 export function emptyViewport(): Viewport {
@@ -189,12 +202,15 @@ export function sheetTemplateOf(template: Template = EDC_ARCH_D_TEMPLATE): Sheet
   return { id: template.id, paper: template.paper };
 }
 
+/**
+ * The plan's scale: the Underlay page's calibrated scale first, else the
+ * Sheet's own Drawing Scale. A plan he drew with walls and no Underlay still
+ * has a scale, and the title block prints it, not NTS.
+ */
 export function drawingScaleLabel(sheet: Sheet): string {
-  if (!sheet.viewport.underlay) {
-    return "None";
-  }
-  const page = sheet.viewport.underlay.source.page;
-  const stored = sheet.viewport.underlay.pageScales.find((scale) => scale.page === page)?.label.trim();
+  const underlay = sheet.viewport.underlay;
+  const page = underlay?.source.page;
+  const stored = underlay?.pageScales.find((scale) => scale.page === page)?.label.trim();
   if (stored) {
     return stored;
   }

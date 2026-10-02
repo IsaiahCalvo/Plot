@@ -1,15 +1,35 @@
-import type { PdfPageBuilder } from "../pdf-write.ts";
+import type { PdfFont, PdfPageBuilder } from "../pdf-write.ts";
 import { viewportBoxInches, type Sheet } from "../sheet.ts";
-import { textWidth } from "./riser-items.ts";
+import { textWidth, type RiserItem } from "./riser-items.ts";
 import type { RiserHost } from "./riser-model.ts";
 import { isRiserSheet, riserItemsForSheet } from "./riser-sheets.ts";
 
 /**
  * A riser Sheet in the issued PDF: the items the desk paints, in the same
- * inches, so screen and paper agree line for line.
+ * inches and the same pen widths, so screen and paper agree line for line.
  */
 
 const INK = "#111111";
+/** Schneider sets "th" at 3.24 pt against 5.04 pt, raised about a third of the size. */
+export const SUP_SCALE = 3.24 / 5.04;
+export const SUP_RISE = 0.33;
+
+type Run = { readonly text: string; readonly sizePt: number; readonly rise: number };
+
+/** A text item as runs: the plain text, or its parts with the raised ordinal. */
+export function textRuns(item: Extract<RiserItem, { kind: "text" }>): Run[] {
+  if (!item.sup) return [{ text: item.text, sizePt: item.sizePt, rise: 0 }];
+  const [from, to] = item.sup;
+  return [
+    { text: item.text.slice(0, from), sizePt: item.sizePt, rise: 0 },
+    { text: item.text.slice(from, to), sizePt: item.sizePt * SUP_SCALE, rise: item.sizePt * SUP_RISE },
+    { text: item.text.slice(to), sizePt: item.sizePt, rise: 0 },
+  ].filter((run) => run.text.length > 0);
+}
+
+export function runsWidth(runs: readonly Run[], bold: boolean): number {
+  return runs.reduce((sum, run) => sum + textWidth(run.text, run.sizePt, bold), 0);
+}
 
 export function drawRiserSheet(page: PdfPageBuilder, document: RiserHost, sheet: Sheet): void {
   if (!isRiserSheet(sheet)) return;
@@ -18,19 +38,38 @@ export function drawRiserSheet(page: PdfPageBuilder, document: RiserHost, sheet:
   const y = (value: number): number => view.y + value;
   for (const item of riserItemsForSheet(document, sheet)) {
     if (item.kind === "line") {
-      page.strokeRgb(INK).lineWidthIn(item.weight === "heavy" ? 0.025 : 0.012).lineIn(x(item.x1), y(item.y1), x(item.x2), y(item.y2));
+      page.strokeRgb(INK).lineWidthIn(item.widthPt / 72).lineIn(x(item.x1), y(item.y1), x(item.x2), y(item.y2));
+    } else if (item.kind === "path") {
+      page.strokeRgb(INK).lineWidthIn(item.widthPt / 72).pathIn(
+        { xIn: x(item.x), yIn: y(item.y) },
+        item.segments.map((seg) => (seg.kind === "L"
+          ? { kind: "L" as const, to: { xIn: x(seg.x), yIn: y(seg.y) } }
+          : { kind: "C" as const, c1: { xIn: x(seg.x1), yIn: y(seg.y1) }, c2: { xIn: x(seg.x2), yIn: y(seg.y2) }, to: { xIn: x(seg.x), yIn: y(seg.y) } })),
+        "S",
+      );
     } else if (item.kind === "box") {
       page.save();
-      if (item.dashed) page.dashIn([0.08, 0.06]);
-      page.fillRgb("#ffffff").strokeRgb(INK).lineWidthIn(0.012).rectIn(x(item.x), y(item.y), item.w, item.h, "b");
+      if (item.dash) page.dashIn(item.dash);
+      page.fillRgb("#ffffff").strokeRgb(INK).lineWidthIn(item.widthPt / 72).rectIn(x(item.x), y(item.y), item.w, item.h, "b");
       page.restore();
     } else if (item.kind === "tick") {
-      // An ellipse drawn as a circle squashed to Schneider's tick: two arcs are enough at this size.
-      page.fillRgb("#ffffff").strokeRgb(INK).lineWidthIn(0.012).circleIn(x(item.cx), y(item.cy), 0.05, "b");
+      const k = 0.5523;
+      const { cx, cy, rx, ry } = item;
+      page.strokeRgb(INK).lineWidthIn(item.widthPt / 72).pathIn({ xIn: x(cx + rx), yIn: y(cy) }, [
+        { kind: "C", c1: { xIn: x(cx + rx), yIn: y(cy - ry * k) }, c2: { xIn: x(cx + rx * k), yIn: y(cy - ry) }, to: { xIn: x(cx), yIn: y(cy - ry) } },
+        { kind: "C", c1: { xIn: x(cx - rx * k), yIn: y(cy - ry) }, c2: { xIn: x(cx - rx), yIn: y(cy - ry * k) }, to: { xIn: x(cx - rx), yIn: y(cy) } },
+        { kind: "C", c1: { xIn: x(cx - rx), yIn: y(cy + ry * k) }, c2: { xIn: x(cx - rx * k), yIn: y(cy + ry) }, to: { xIn: x(cx), yIn: y(cy + ry) } },
+        { kind: "C", c1: { xIn: x(cx + rx * k), yIn: y(cy + ry) }, c2: { xIn: x(cx + rx), yIn: y(cy + ry * k) }, to: { xIn: x(cx + rx), yIn: y(cy) } },
+      ], "s");
     } else {
-      const width = textWidth(item.text, item.sizePt, item.bold);
-      const left = item.anchor === "middle" ? item.x - width / 2 : item.anchor === "end" ? item.x - width : item.x;
-      page.textIn({ xIn: x(left), yIn: y(item.y), text: item.text, sizePt: item.sizePt, font: item.bold ? "F2" : "F1", color: INK });
+      const runs = textRuns(item);
+      const width = runsWidth(runs, item.bold);
+      let left = item.anchor === "middle" ? item.x - width / 2 : item.anchor === "end" ? item.x - width : item.x;
+      const font: PdfFont = item.bold ? "F2" : item.italic ? "F5" : "F1";
+      for (const run of runs) {
+        page.textIn({ xIn: x(left), yIn: y(item.y) - run.rise / 72, text: run.text, sizePt: run.sizePt, font, color: INK });
+        left += textWidth(run.text, run.sizePt, item.bold);
+      }
     }
   }
 }

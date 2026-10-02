@@ -21,7 +21,8 @@ export function wallFieldItems(columns: readonly WallColumn[], w: number, h: num
   const room = (c: WallColumn) => {
     const inner = colW - PAD_IN * 2;
     const titleH = (boldWidthIn(c.title, DETAIL_TITLE_PT) <= inner ? 1 : 2) * lineIn(DETAIL_TITLE_PT) + 0.25;
-    return Math.min(inner / c.column.box.w, Math.max(0.5, h - 2 * PAD_IN - titleH) / c.column.box.h, 2.2);
+    // At most 1.3x: body words print near 6.5 pt, as Schneider's 6 to 7 pt wall labels, not larger on a light sheet.
+    return Math.min(inner / c.column.box.w, Math.max(0.5, h - 2 * PAD_IN - titleH) / c.column.box.h, 1.3);
   };
   const shared = Math.min(...columns.map(room));
   columns.forEach((c, index) => {

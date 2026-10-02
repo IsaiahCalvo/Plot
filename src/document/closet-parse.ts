@@ -38,5 +38,18 @@ export function parseRiserData(value: unknown, closetIds: ReadonlySet<string>, c
     return [{ id: text(item.id), fromClosetId: from, toClosetId: to, cables: parseCables(item.cables, cableIds) }];
   });
   const hiddenSystems = [...new Set(list(value.hiddenSystems).filter(isRiserSystem))];
-  return { ...(mainClosetId ? { mainClosetId } : {}), backbones, hiddenSystems };
+  const labelOffsets = parseOffsets(value.labelOffsets);
+  return { ...(mainClosetId ? { mainClosetId } : {}), backbones, hiddenSystems, ...(labelOffsets ? { labelOffsets } : {}) };
+}
+
+/** Dragged riser labels: a finite inch offset per group key; anything else is dropped. */
+function parseOffsets(value: unknown): RiserData["labelOffsets"] | undefined {
+  if (!isRecord(value)) return undefined;
+  const out: Record<string, { dxIn: number; dyIn: number }> = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (!isRecord(item) || typeof item.dxIn !== "number" || typeof item.dyIn !== "number") continue;
+    if (!Number.isFinite(item.dxIn) || !Number.isFinite(item.dyIn) || Math.abs(item.dxIn) > 12 || Math.abs(item.dyIn) > 12) continue;
+    out[key] = { dxIn: item.dxIn, dyIn: item.dyIn };
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }

@@ -4,6 +4,7 @@ import { MASTER_ABBREVIATIONS } from "../document/abbreviations.ts";
 import { abbreviationsFor, legendRows } from "../document/front-data.ts";
 import { frontOf, ISSUE_STATUSES, isIssueStatus, type FrontEdit } from "../document/front-matter.ts";
 import { frontSheetOf, isFrontSheet } from "../document/front-sheets.ts";
+import { listOverflow } from "../document/front-layout.ts";
 import { ppKit } from "./selection-panel.ts";
 
 /**
@@ -33,12 +34,13 @@ function coverRows(document: PlotDocument): string {
   const front = frontOf(document);
   const status = selectBox(`data-front-status ${canEdit() ? "" : "disabled"}`, ISSUE_STATUSES.map((value) => ({ value, label: value, on: front.status === value })), "Status");
   return [
-    row("Job no.", input({ edit: "front-jobNumber", value: front.jobNumber, label: "Job number. Prints only when you type one", placeholder: "None" })),
+    row("Job no.", input({ edit: "front-jobNumber", value: front.jobNumber, label: "Job number. Prints as Project Number only when you type one", placeholder: "None" })),
     row("Submittal", input({ edit: "front-submittalNumber", value: front.submittalNumber, label: "Submittal number, like SE-011. Blank does not print", placeholder: "None" })),
     row("Reflects", input({ edit: "front-basisLine", value: front.basisLine, label: "What the set reflects, like Up to Bulletin 8", placeholder: "Up to Bulletin 8" })),
     row("Status", status),
     front.status === "Custom" ? row("Custom", input({ edit: "front-customStatus", value: front.customStatus, label: "Status word", placeholder: "For Review" })) : "",
-    `<p class="pp-note">The project name, site, address and Systems come from the title block. The date and revision come from the newest issue.</p>`,
+    `<p class="pp-note">The project name, site, address and Systems come from the title block. Type them once and every Sheet gets them. The date and revision come from the newest issue.</p>`,
+    `<p class="pp-note">The status prints in red on every Sheet's title block.</p>`,
   ].join("");
 }
 
@@ -72,7 +74,13 @@ function listRows(document: PlotDocument): string {
   const issues = document.issues ?? [];
   const front = frontOf(document);
   const list = issues.length === 0 ? `<p class="pp-note">No issue yet. Issue the set and the Drawing List gets a column for it.</p>` : issues.map((issue) => row(`Rev ${issue.number}`, stat(`${issue.date} ${issue.description}`.trim()))).join("");
-  return `${list}${row("List", seg("data-front-combine", front.combineLegendAndList, ["Own Sheet", "On Legend"], "Where the Drawing List prints"))}`;
+  const over = listOverflow(document);
+  const short = over.sheets > 0 || !over.log;
+  const left = over.sheets > 0 ? `${over.sheets} Sheet${over.sheets === 1 ? "" : "s"} do not fit on the list.` : "The Revision Log does not fit.";
+  const fix = !short ? "" : front.combineLegendAndList
+    ? `<p class="pp-note is-warn">${left} Pick Own Sheet to give the list more room.</p>`
+    : `<p class="pp-note is-warn">${left} Add a Sheet and the list runs on to it.</p><div class="pp-actions"><button type="button" class="pp-btn" data-front-add-list ${canEdit() ? "" : "disabled"}>Add a Drawing List Sheet</button></div>`;
+  return `${list}${row("List", seg("data-front-combine", front.combineLegendAndList, ["Own Sheet", "On Legend"], "Where the Drawing List prints"))}${fix}`;
 }
 
 export function frontPanelHtml(document: PlotDocument, sheet: Sheet): string {
@@ -93,10 +101,11 @@ const edit = (value: FrontEdit, done: string): Edit => ({ action: { type: "editF
 
 /** A click in the panel into one action, or null when it was not one of these. */
 export function frontClickAction(target: Element): Edit | null {
-  const el = target.closest<HTMLElement>("[data-front-create], [data-front-combine], [data-front-legend], [data-front-abbr-show], [data-front-abbr-hide], [data-front-abbr-remove]");
+  const el = target.closest<HTMLElement>("[data-front-create], [data-front-add-list], [data-front-combine], [data-front-legend], [data-front-abbr-show], [data-front-abbr-hide], [data-front-abbr-remove]");
   if (!el) return null;
   const data = el.dataset;
   if (data.frontCreate !== undefined) return { action: { type: "createFrontSheets" }, done: "Added the Cover, Legend and Drawing List" };
+  if (data.frontAddList !== undefined) return { action: { type: "addListSheet" }, done: "Added a Drawing List Sheet" };
   if (data.frontCombine) return { action: { type: "setFrontCombine", combine: data.frontCombine === "on" }, done: data.frontCombine === "on" ? "The Drawing List prints on the Legend Sheet" : "The Drawing List has its own Sheet" };
   if (data.frontLegend) return edit({ field: "legendRow", blockId: data.frontLegend, shown: data.show === "on" }, data.show === "on" ? "Row shows on the Legend" : "Row hidden on the Legend");
   if (data.frontAbbrShow) return edit({ field: "abbreviationShown", code: data.frontAbbrShow, shown: true }, `${data.frontAbbrShow} prints again`);

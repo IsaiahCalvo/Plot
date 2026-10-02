@@ -130,7 +130,7 @@ export type DoorTag = { readonly at: Point; readonly widthIn: number; readonly h
 
 /**
  * Where a door's number sits, as an architect tags a door: in a small rounded
- * box just off the leaf on the side it swings to, inside the swing, held
+ * box on the side it swings to, just past the swing, held
  * upright at a fixed paper size whatever the wall's angle. A door with no
  * number, or a window, has no tag.
  */
@@ -140,10 +140,11 @@ export function doorTag(geom: WallGeom, opening: Opening): DoorTag | null {
   const f = wallFrame(geom);
   const o = clampOpening(opening, f.lengthIn);
   const widthIn = Math.max(DOOR_TAG_H_IN, regularWidthIn(text, DOOR_TAG_PT) + DOOR_TAG_PAD_IN * 2);
-  // How far the tag's center stands off the wall face: inside a single leaf's
-  // quarter circle, between a pair's two leaves, or just off a slider's face.
+  // How far the tag's center stands off the wall face: just past a leaf's
+  // swing, as Schneider's sets tag a door (fidelity audit 4: inside the
+  // quarter circle the arc ran through the pill), or just off a slider's face.
   const clear = DOOR_TAG_H_IN / 2 + DOOR_TAG_GAP_IN;
-  const off = o.kind === "door" ? Math.max(o.widthIn * 0.45, clear) : o.kind === "double" ? Math.max(o.widthIn * 0.3, clear) : clear;
+  const off = o.kind === "door" ? o.widthIn + clear : o.kind === "double" ? o.widthIn / 2 + clear : clear;
   const at = wallPoint(geom, o.offsetIn, o.side * (f.h + off));
   return { at, widthIn, heightIn: DOOR_TAG_H_IN, text };
 }

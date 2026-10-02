@@ -26,7 +26,10 @@ export const PATHWAY_WORD: Readonly<Record<PathwayKind, string>> = {
   tray: "Cable tray",
 };
 
-/** Feet of cable left coiled at each end, added to every run. One number for the whole job. */
+/**
+ * Feet of slack added to every cable run: the coil left at the ends. This is
+ * the one place it is set; the Schedules, the panel and the PDF all read it.
+ */
 export const SLACK_FT = 10;
 export const DEFAULT_JHOOK_SPACING_FT = 4;
 export const DEFAULT_CONDUIT_SIZE = '3/4"';
@@ -315,6 +318,70 @@ export function prunePathwayLinks<S extends SheetLike>(sheets: readonly S[], dev
       if (kept.length === pathway.deviceIds.length) return pathway;
       touched = true;
       return { ...pathway, deviceIds: kept };
+    });
+    if (!touched) return sheet;
+    changed = true;
+    return { ...sheet, pathways };
+  });
+  return changed ? next : null;
+}
+
+type Moved = { readonly from: Box; readonly dxIn: number; readonly dyIn: number };
+
+/** Whether a route point sits on this glyph: inside it, or within reach of its edge. */
+function onGlyph(point: Point, box: Box, reachIn = LINK_REACH_IN): boolean {
+  return (
+    point.xIn >= box.xIn - reachIn &&
+    point.xIn <= box.xIn + box.widthIn + reachIn &&
+    point.yIn >= box.yIn - reachIn &&
+    point.yIn <= box.yIn + box.heightIn + reachIn
+  );
+}
+
+/**
+ * A route point follows its Device. When a Device moves on its Sheet, every
+ * point of a Pathway that sat on its glyph moves with it: a point at a
+ * Device it serves, or a home run's closet end at the panel. A route that
+ * only passes a Device it does not serve stays put. A Pathway the same step
+ * already changed (it moved with the pick, or he reshaped it) is left as is.
+ * The same Sheets come back when nothing changed.
+ */
+export function followMovedDevices<S extends SheetLike>(sheets: readonly S[], beforeSheets: ReadonlyMap<string, SheetLike>, before: readonly PlacedLike[], after: readonly PlacedLike[]): S[] | null {
+  const was = new Map(before.map((device) => [device.id, device]));
+  const moved = new Map<string, Map<string, Moved>>();
+  for (const device of after) {
+    const old = was.get(device.id);
+    if (!old || old === device || device.placement.kind !== "placed" || old.placement.kind !== "placed") continue;
+    const a = old.placement;
+    const b = device.placement;
+    if (a.sheetId !== b.sheetId || (a.xIn === b.xIn && a.yIn === b.yIn)) continue;
+    const bySheet = moved.get(b.sheetId) ?? new Map<string, Moved>();
+    bySheet.set(device.id, { from: { xIn: a.xIn - a.widthIn / 2, yIn: a.yIn - a.heightIn / 2, widthIn: a.widthIn, heightIn: a.heightIn }, dxIn: b.xIn - a.xIn, dyIn: b.yIn - a.yIn });
+    moved.set(b.sheetId, bySheet);
+  }
+  if (moved.size === 0) return null;
+  let changed = false;
+  const next = sheets.map((sheet) => {
+    const here = moved.get(sheet.id);
+    if (!here || !sheet.pathways?.length) return sheet;
+    const old = new Map((beforeSheets.get(sheet.id)?.pathways ?? []).map((pathway) => [pathway.id, pathway]));
+    let touched = false;
+    const pathways = sheet.pathways.map((pathway) => {
+      if (old.get(pathway.id) !== pathway) return pathway;
+      const last = pathway.points.length - 1;
+      let bent = false;
+      const points = pathway.points.map((point, index) => {
+        for (const [id, move] of here) {
+          const follows = pathway.deviceIds.includes(id) || (pathway.kind === "homeRun" && index === last);
+          if (!follows || !onGlyph(point, move.from)) continue;
+          bent = true;
+          return { xIn: point.xIn + move.dxIn, yIn: point.yIn + move.dyIn };
+        }
+        return point;
+      });
+      if (!bent) return pathway;
+      touched = true;
+      return { ...pathway, points };
     });
     if (!touched) return sheet;
     changed = true;

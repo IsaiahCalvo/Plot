@@ -4,7 +4,7 @@ import { drawingNumber } from "./sheet.ts";
 
 /**
  * A match line: where one floor plan Sheet stops and the next picks up, as
- * every CAD set draws it. A heavy long-dash short-dash line with a label at
+ * every CAD set draws it. A thin long-dash short-dash line with a label at
  * each end, "MATCH LINE — SEE B02", naming the Sheet that carries on.
  *
  * It is a Shape (`geom.kind === "matchline"`), so move, turn, copy, mirror,
@@ -13,8 +13,8 @@ import { drawingNumber } from "./sheet.ts";
  * `targetSheetId`), and a deleted target leaves the label as "MATCH LINE".
  */
 
-/** Paper inches: heavy, as a match line prints on a CAD set. */
-export const MATCH_LINE_WEIGHT_IN = 0.03;
+/** Paper inches: 1 pt, as Schneider Electric's sets print a match line (about 1.0 pt at Arch D). */
+export const MATCH_LINE_WEIGHT_IN = 1 / 72;
 /** Long dash, gap, short dash, gap, paper inches: the phantom line pattern. */
 export const MATCH_LINE_DASH: readonly number[] = [0.5, 0.08, 0.12, 0.08];
 export const MATCH_LINE_COLOR = "#111111";

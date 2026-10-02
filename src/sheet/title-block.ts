@@ -7,7 +7,7 @@ import {
   viewportBoxInches,
   type TitleBlockTextField,
 } from "../document/sheet.ts";
-import { drawingNumber, TITLE_BLOCK_TEXT_FIELDS } from "../document/sheet.ts";
+import { drawingNumber, stampWord, TITLE_BLOCK_TEXT_FIELDS } from "../document/sheet.ts";
 import { REVISION_COLUMNS, STRIP_HEIGHT_IN, STRIP_WIDTH_IN, revisionFieldName } from "./title-block-layout.ts";
 import { ensureTitleBlockEditing } from "./title-block-fields.ts";
 import { jobNumberLine } from "../document/front-matter.ts";
@@ -105,7 +105,7 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
         <div class="tb-rev">
           <div class="rev-head">
             <span class="revision">REVISION</span>
-            <span class="record"${field("forRecord")}>${tb.forRecord ? "For Record" : ""}</span>
+            <span class="record"${field("forRecord")}>${esc(stampWord(tb))}</span>
           </div>
           <table>
             <thead>

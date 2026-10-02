@@ -11,8 +11,8 @@ export const ARCH_D_HEIGHT_IN = 24;
 export const ARCH_D_WIDTH_PT = ARCH_D_WIDTH_IN * PT_PER_IN;
 export const ARCH_D_HEIGHT_PT = ARCH_D_HEIGHT_IN * PT_PER_IN;
 
-/** F1 Helvetica, F2 Helvetica-Bold, F3 Times-Roman, F4 Times-Bold, and the narrow Helvetica. */
-export type PdfFont = "F1" | "F2" | "F3" | "F4" | "ArialNarrow";
+/** F1 Helvetica, F2 Helvetica-Bold, F3 Times-Roman, F4 Times-Bold, F5 Helvetica-Oblique, and the narrow Helvetica. */
+export type PdfFont = "F1" | "F2" | "F3" | "F4" | "F5" | "ArialNarrow";
 
 export type PdfPoint = { readonly x: number; readonly y: number };
 
@@ -69,8 +69,11 @@ export function pdfEscape(text: string): string {
     .replaceAll("…", "...")
     .replaceAll("’", "'")
     .replaceAll("‘", "'")
-    .replaceAll("–", "-")
-    .replaceAll("—", "-")
+    // WinAnsi has both dashes: "Bulletin 8 – 04/24/2025" keeps its en dash.
+    .replaceAll("–", "\\226")
+    .replaceAll("—", "\\227")
+    // The minus sign the panel terminals print (12V− (AUX)) is not in WinAnsi.
+    .replaceAll("−", "-")
     .replace(/[“”„]/g, '"')
     // A line break in a one-line cell (a Description typed on two lines) prints
     // as a space, the way the grid shows it, not as "?" (round 7 review).
@@ -581,6 +584,7 @@ const PAGE_FONTS: readonly (readonly [PdfFont, string, boolean])[] = [
   ["ArialNarrow", "Helvetica", true],
   ["F3", "Times-Roman", false],
   ["F4", "Times-Bold", false],
+  ["F5", "Helvetica-Oblique", false],
 ];
 
 /**

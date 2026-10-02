@@ -135,7 +135,12 @@ export function parseTagAt(value: unknown): DeviceTagAt | undefined {
  * access control panel a door lands on (its ACP tag); an ACP's Model says
  * what the panel is (panel-layout/doors.ts).
  */
-export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel"] as const;
+/**
+ * Facts typed per Device. The last four feed the set's schedules (Isaiah,
+ * 2026-10-02): a door's "Unlock on FA" (Yes or No; blank follows its
+ * Typical), and a camera's Surface, Ceiling Type and Wall Type (SE-011 N01).
+ */
+export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType"] as const;
 export type DeviceFieldKey = (typeof DEVICE_FIELD_KEYS)[number];
 export type DeviceFields = { readonly [Key in DeviceFieldKey]?: string };
 

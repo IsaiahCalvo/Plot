@@ -3,6 +3,7 @@ import type { Point } from "./geom.ts";
 import { geomBox, mirrorShapeAbout, rotateShapeAbout, scaleShapeAbout, translateShape, type Shape } from "./shapes.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import { newShapeId, type EditPicks } from "./edit-shared.ts";
+import { carryPathwaysOn, copyPathwaysOn } from "./pathway-actions.ts";
 
 /**
  * Move, Copy, Rotate, Scale, Mirror, Array and Polar array on a whole pick:
@@ -14,7 +15,7 @@ import { newShapeId, type EditPicks } from "./edit-shared.ts";
 
 export type Placement = { readonly shape: (shape: Shape) => Shape; readonly point: (point: Point) => Point };
 
-export type EditResult = { readonly sheet: Sheet; readonly devices: Device[]; readonly picked: { shapes: string[]; devices: string[] } };
+export type EditResult = { readonly sheet: Sheet; readonly devices: Device[]; readonly picked: { shapes: string[]; devices: string[]; pathways?: string[] } };
 
 export function translation(dxIn: number, dyIn: number): Placement {
   return { shape: (shape) => translateShape(shape, dxIn, dyIn), point: (p) => ({ xIn: p.xIn + dxIn, yIn: p.yIn + dyIn }) };
@@ -69,10 +70,30 @@ function placeDevice(sheet: Sheet, device: Device, point: (p: Point) => Point): 
 export function transformPicks(input: { sheet: Sheet; devices: readonly Device[]; picks: EditPicks; placement: Placement }): EditResult {
   const shapeIds = new Set(input.picks.shapes.map((shape) => shape.id));
   const deviceIds = new Set(input.picks.devices.map((device) => device.id));
+  const pathwayIds = (input.picks.pathways ?? []).map((pathway) => pathway.id);
+  const shaped = { ...input.sheet, shapes: input.sheet.shapes.map((shape) => (shapeIds.has(shape.id) ? input.placement.shape(shape) : shape)) };
   return {
-    sheet: { ...input.sheet, shapes: input.sheet.shapes.map((shape) => (shapeIds.has(shape.id) ? input.placement.shape(shape) : shape)) },
+    sheet: carryPathwaysOn(shaped, pathwayIds, input.placement.point),
     devices: input.devices.map((device) => (deviceIds.has(device.id) ? placeDevice(input.sheet, device, input.placement.point) : device)),
-    picked: { shapes: [...shapeIds], devices: [...deviceIds] },
+    picked: { shapes: [...shapeIds], devices: [...deviceIds], pathways: pathwayIds },
+  };
+}
+
+/**
+ * What a copy keeps from its original, as Rayon's copy keeps every property:
+ * the Typical, the cable, the Schedule facts, the camera view, the closet and
+ * the network settings. The port, address and MAC are one Device's own, so
+ * the copy starts with them blank.
+ */
+function carriedFields(device: Device): Partial<Device> {
+  return {
+    typical: device.typical,
+    cable: device.cable,
+    patch: { ...device.patch, switchPort: "", patchPanelPort: "", ip: "", mac: "" },
+    ...(device.sizeOverride ? { sizeOverride: true as const } : {}),
+    ...(device.fields ? { fields: structuredClone(device.fields) } : {}),
+    ...(device.view ? { view: structuredClone(device.view) } : {}),
+    ...(device.homeClosetId ? { homeClosetId: device.homeClosetId } : {}),
   };
 }
 
@@ -87,7 +108,10 @@ export function copyPicks(input: {
   const made: Shape[] = [];
   let devices = [...input.devices];
   const madeDevices: string[] = [];
+  let sheet = input.sheet;
+  const madePathways: string[] = [];
   for (const placement of input.placements) {
+    const copyOf = new Map<string, string>();
     for (const shape of input.picks.shapes) {
       made.push(placement.shape({ ...shape, id: newShapeId() }));
     }
@@ -98,15 +122,20 @@ export function copyPicks(input: {
       devices = dropDeviceOn({ stencil: input.stencil, devices, sheet: input.sheet, blockId: device.blockId, xIn: at.xIn, yIn: at.yIn });
       const added = devices[before];
       if (added && added.placement.kind === "placed") {
-        devices[before] = { ...added, ...(device.sizeOverride ? { sizeOverride: true as const } : {}), layerId: device.layerId, description: device.description, placement: { ...added.placement, widthIn: device.placement.widthIn, heightIn: device.placement.heightIn } };
+        devices[before] = { ...added, ...carriedFields(device), layerId: device.layerId, description: device.description, placement: { ...added.placement, widthIn: device.placement.widthIn, heightIn: device.placement.heightIn } };
         madeDevices.push(added.id);
+        copyOf.set(device.id, added.id);
       }
     }
+    // A route copies with the pick and serves the copies of its Devices.
+    const routes = copyPathwaysOn(sheet, input.picks.pathways ?? [], placement.point, copyOf);
+    sheet = routes.sheet;
+    madePathways.push(...routes.made);
   }
   return {
-    sheet: { ...input.sheet, shapes: [...input.sheet.shapes, ...made] },
+    sheet: { ...sheet, shapes: [...input.sheet.shapes, ...made] },
     devices,
-    picked: { shapes: made.map((shape) => shape.id), devices: madeDevices },
+    picked: { shapes: made.map((shape) => shape.id), devices: madeDevices, pathways: madePathways },
   };
 }
 

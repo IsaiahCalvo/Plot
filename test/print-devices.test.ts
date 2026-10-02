@@ -40,10 +40,10 @@ describe("a Device prints its Block figure", () => {
     const cm = `${n(scale * PT_PER_IN)} 0 0 ${n(-scale * PT_PER_IN)} ${n(left)} ${n(top)} cm`;
     expect(pdf).toContain(cm);
     const figure = pdf.slice(pdf.indexOf(cm), pdf.indexOf("Q", pdf.indexOf(cm)));
-    // Ring: paper fill, Rayon-blue 1.6 stroke, filled and stroked.
-    expect(figure).toMatch(/0\.957 0\.969 0\.984 rg\n0\.122 0\.306 0\.475 RG\n1\.6 w\n0 J\n0 j\n20\.2 12 m [\d. c]+ h B/);
-    // Lens: solid blue dot, radius 3.4.
-    expect(figure).toMatch(/0\.122 0\.306 0\.475 rg\n15\.4 12 m [\d. c]+ h f/);
+    // Ring: white fill, black 1.6 stroke, filled and stroked: issued sets print symbols black.
+    expect(figure).toMatch(/1 1 1 rg\n0 0 0 RG\n1\.6 w\n0 J\n0 j\n20\.2 12 m [\d. c]+ h B/);
+    // Lens: solid black dot, radius 3.4.
+    expect(figure).toMatch(/0 0 0 rg\n15\.4 12 m [\d. c]+ h f/);
     // Lens hood: a round-capped stroke from (4.2, 8.2) to (7, 10.1).
     expect(figure).toMatch(/1\.4 w\n1 J\n0 j\n4\.2 8\.2 m 7 10\.1 l S/);
     // The old placeholder's figure-name caption is gone; the tag prints once

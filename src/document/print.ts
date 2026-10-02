@@ -1,4 +1,5 @@
 import { drawSetScheduleSheet } from "./print-set-schedule.ts";
+import { BAND_FILL } from "./set-schedules/layout.ts";
 import { isSetScheduleSheet } from "./set-schedules/sheets.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
 import { decodeUnderlayBytes } from "./underlay.ts";
@@ -22,7 +23,7 @@ import {
   patchingBaselineIn,
   patchingRowHeights,
   patchingSheetIndex,
-  rowsOnPatchingSheet,
+  linesOnPatchingSheet,
   type PatchingTableStyle,
 } from "./patching.ts";
 import { drawTitleBlockStrip } from "./print-title-block.ts";
@@ -144,6 +145,17 @@ export function issueFileName(projectName: string): string {
   return `${validatePlotName(projectName, "File name")}.pdf`;
 }
 
+/**
+ * The issued PDF's name, by revision: "Lincoln MS Rev B.pdf". Each revision
+ * gets its own file, so older issues stay in the job folder. An issue he does
+ * not record is a check print and has its own name, which a later one replaces.
+ */
+export function issuedPdfName(base: string, revision: string | null): string {
+  const stem = validatePlotName(base.replace(/\.(plt|pdf)$/i, ""), "File name");
+  const rev = (revision ?? "").trim().replace(/[<>:"/\\|?*]/g, "-");
+  return `${stem} ${rev ? `Rev ${rev}` : "Check Print"}.pdf`;
+}
+
 function clip(value: string, max: number): string {
   if (value.length <= max) {
     return value;
@@ -168,6 +180,7 @@ function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sh
     address: tb.address,
     drawingTitle: tb.drawingTitle || sheet.name,
     forRecord: tb.forRecord,
+    stamp: tb.stamp,
     revisions: tb.revisions,
     companyAddress: tb.companyAddress,
     companyPhone: tb.companyPhone,
@@ -200,14 +213,8 @@ function washUnderlay(page: PdfPageBuilder, box: { x: number; y: number; w: numb
 
 function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlaySource | null): PdfUnderlayUse | null {
   const underlay = sheet.viewport.underlay;
+  // An empty Viewport prints blank paper: the word "Viewport" is a screen hint only.
   if (!underlay || isLayerHidden(sheet.layerStates, underlay.layerId)) {
-    page.textIn({
-      xIn: viewportBoxInches(sheet).x + 0.35,
-      yIn: viewportBoxInches(sheet).y + 0.55,
-      text: "Viewport",
-      sizePt: 16,
-      color: "#8a8f96",
-    });
     return null;
   }
   const place = underlay.placement;
@@ -265,9 +272,9 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
 
 function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet: Sheet, style: PatchingTableStyle): void {
   const index = patchingSheetIndex(sheet.id) ?? 0;
-  const rows = rowsOnPatchingSheet(document, index);
+  const lines = linesOnPatchingSheet(document, index);
   const box = viewportBoxInches(sheet);
-  const layout = patchingLayoutFor(sheet, rows.length, style);
+  const layout = patchingLayoutFor(sheet, lines.length, style);
   const pad = layout.marginIn;
   const titleH = layout.headerIn;
   const x = box.x + pad;
@@ -275,7 +282,7 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
   const width = box.w - pad * 2;
   const weightSum = COL_WEIGHTS.reduce((sum, weight) => sum + weight, 0);
   const widths = COL_WEIGHTS.map((weight) => (weight / weightSum) * width);
-  const { headerH, dataH } = patchingRowHeights(layout, rows.length, box.h);
+  const { headerH, dataH } = patchingRowHeights(layout, lines.length, box.h);
 
   page.fillRgb("#fff").rectIn(box.x, box.y, box.w, box.h, "f");
   // The heading speaks the title block's language: black Arial bold, not navy.
@@ -301,7 +308,7 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
     });
   });
 
-  if (rows.length === 0) {
+  if (lines.length === 0) {
     page.fillRgb("#fff").strokeRgb("#111").rectIn(x, y + headerH, width, dataH, "b");
     page.textIn({
       xIn: x + layout.cellPaddingIn,
@@ -312,8 +319,17 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
       color: "#444444",
     });
   } else {
-    rows.forEach((row, rowIndex) => {
-      const top = y + headerH + rowIndex * dataH;
+    let rowIndex = -1;
+    lines.forEach((line, lineIndex) => {
+      const top = y + headerH + lineIndex * dataH;
+      if (line.kind === "band") {
+        // A closet heading across the whole table, as the set schedules band a group.
+        page.fillRgb(BAND_FILL).strokeRgb("#111").lineWidthIn(0.01).rectIn(x, top, width, dataH, "b");
+        page.textIn({ xIn: x + layout.cellPaddingIn, yIn: patchingBaselineIn(top, dataH, layout.typePt), text: line.heading, sizePt: layout.typePt, font: "F2", color: "#111111" });
+        return;
+      }
+      const row = line.row;
+      rowIndex += 1;
       const fill = rowIndex % 2 === 0 ? "#ffffff" : "#f7f9fb";
       const values = [
         row.tag,
@@ -382,7 +398,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     use = drawUnderlay(page, sheet, pdfSource);
     // Camera view cones sit on the plan, under walls, Shapes and Devices, as on the desk.
     drawViewCones(page, document, sheet);
-    drawShapes(page, sheet, "strokes", planText);
+    drawShapes(page, sheet, "strokes", planText, document.devices);
     drawShapes(page, sheet, "text");
     // Cable pathways run over the plan and its walls, under the Devices they serve.
     drawPathways(page, document, sheet);

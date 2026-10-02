@@ -69,15 +69,16 @@ describe("door numbers", () => {
     expect(doorTag(door(window).wall, door(window).opening)).toBeNull();
   });
 
-  it("sits just off the leaf on the swing side, inside the swing", () => {
+  it("sits on the swing side, just past the swing, as Schneider's sets tag a door", () => {
     const { wall, opening } = door(numberDoor(room(), "104A"));
     const tag = doorTag(wall, opening)!;
     const f = wallFrame(wall);
     // How far the tag stands off the wall's center line, toward the side it swings to.
     const across = (tag.at.xIn - wall.a.xIn) * f.n.xIn + (tag.at.yIn - wall.a.yIn) * f.n.yIn;
     expect(Math.sign(across)).toBe(opening.side);
-    expect(Math.abs(across)).toBeGreaterThan(f.h + DOOR_TAG_H_IN / 2);
-    expect(Math.abs(across)).toBeLessThan(f.h + opening.widthIn);
+    // The pill's near edge clears the leaf's full swing, so the arc never runs through it.
+    expect(Math.abs(across) - DOOR_TAG_H_IN / 2).toBeGreaterThan(f.h + opening.widthIn);
+    expect(Math.abs(across)).toBeLessThan(f.h + opening.widthIn + DOOR_TAG_H_IN * 2);
     const along = (tag.at.xIn - wall.a.xIn) * f.d.xIn + (tag.at.yIn - wall.a.yIn) * f.d.yIn;
     expect(along).toBeCloseTo(opening.offsetIn, 6);
     // Flip the swing and the tag follows it to the other face.

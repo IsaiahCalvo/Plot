@@ -9,6 +9,7 @@ import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
 import { installRevisionList } from "./shell/revisions-list.ts";
 import { findNotesSpot } from "./sheet/notes-spot.ts";
 import { isLayerHidden, isLayerLocked } from "./document/layers.ts";
+import { fanShifts } from "./document/device-fan.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
 import type { PickTransform } from "./sheet/desk-tools.ts";
 import { selectionSheetId } from "./document/select.ts";
@@ -64,7 +65,7 @@ import {
   type TitleBlockEdit,
   type PrintScope,
 } from "./document/model.ts";
-import { inspectIssuePdf, issueFileName, renderIssuePdf, sheetsForIssue as issuedSheetsInScope } from "./document/print.ts";
+import { inspectIssuePdf, issuedPdfName, renderIssuePdf, sheetsForIssue as issuedSheetsInScope } from "./document/print.ts";
 import { sheetCountOnPaper } from "./document/print-paper.ts";
 import { loadVendorArt, vendorArtReady } from "./shell/vendor-art-boot.ts";
 import { issueRecordOf, type RecordFields } from "./sheet/print-issue-record.ts";
@@ -313,7 +314,8 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
     return shape ? !isLayerLocked(sheet.layerStates, shape.layerId) : false;
   });
   const deviceIds = items.filter((item) => item.kind === "device").map((item) => item.id);
-  if (shapeIds.length + deviceIds.length === 0) {
+  const pathwayIds = pickedPathwayIds();
+  if (shapeIds.length + deviceIds.length + pathwayIds.length === 0) {
     return;
   }
   const key = "nudge";
@@ -335,17 +337,19 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
   dxIn = hold.dxIn;
   dyIn = hold.dyIn;
   try {
-    if (shapeIds.length > 0) {
-      state.document = applyTracked({ document: state.document, action: { type: "moveShapes", sheetId: sheet.id, shapeIds, dxIn, dyIn }, policy: "skip", fieldSession: key });
+    // Picked routes ride the last write, so the Devices they serve do not bend them a second time.
+    const routes = pathwayIds.length ? { pathwayIds } : {};
+    if (shapeIds.length > 0 || deviceIds.length === 0) {
+      state.document = applyTracked({ document: state.document, action: { type: "moveShapes", sheetId: sheet.id, shapeIds, dxIn, dyIn, ...(deviceIds.length ? {} : routes) }, policy: "skip", fieldSession: key });
     }
     if (deviceIds.length > 0) {
-      state.document = applyTracked({ document: state.document, action: { type: "moveDevices", sheetId: sheet.id, deviceIds, dxIn, dyIn }, policy: "skip", fieldSession: key });
+      state.document = applyTracked({ document: state.document, action: { type: "moveDevices", sheetId: sheet.id, deviceIds, dxIn, dyIn, ...routes }, policy: "skip", fieldSession: key });
     }
     if (hold.held) sayHeld();
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't nudge that", "error");
   }
-  fieldSession = { key, label: shapeIds.length + deviceIds.length === 1 ? "Nudge" : `Nudge ${shapeIds.length + deviceIds.length}` };
+  fieldSession = { key, label: shapeIds.length + deviceIds.length + pathwayIds.length === 1 ? "Nudge" : `Nudge ${shapeIds.length + deviceIds.length + pathwayIds.length}` };
   window.clearTimeout(nudgeTimer);
   nudgeTimer = window.setTimeout(() => {
     if (fieldSession?.key === key) {
@@ -1147,7 +1151,8 @@ function bind(): void {
         void bendShape(shapeId, mid, policy);
       },
       onMoveShapes: (ids, dxIn, dyIn, policy) => {
-        editShapes({ type: "moveShapes", sheetId: state.selectedSheetId!, shapeIds: [...ids], dxIn, dyIn }, policy);
+        const pathwayIds = pickedPathwayIds();
+        editShapes({ type: "moveShapes", sheetId: state.selectedSheetId!, shapeIds: [...ids], dxIn, dyIn, ...(pathwayIds.length ? { pathwayIds } : {}) }, policy);
       },
       onResizeShape: (id, box, policy) => {
         editShapes({ type: "resizeShape", sheetId: state.selectedSheetId!, shapeId: id, box }, policy);
@@ -1693,7 +1698,8 @@ async function confirmPrint(): Promise<void> {
     await vendorArtReady();
     const bytes = await renderIssuePdf(printed, scope, prompt.paper);
     const inspection = inspectIssuePdf(bytes);
-    const fileName = issueFileName(state.document.project.name);
+    const revision = prompt.record ? (prompt.revNumber ?? "").trim() || null : null;
+    const fileName = issuedPdfName(state.openPath ? fileNameFromRelativePath(state.openPath) : state.document.project.name, revision);
     downloadBytes(bytes, fileName, "application/pdf");
     // The recorded issue is part of the job: save it with the PLT now, so a
     // refresh or a reopen still shows its Drawing List column.
@@ -1707,7 +1713,7 @@ async function confirmPrint(): Promise<void> {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             jobFolder: state.jobFolder,
-            fileName: fileNameFromRelativePath(state.openPath).replace(/\.plt$/i, ".pdf"),
+            fileName,
             document: printed,
             scope,
             paper: prompt.paper ?? "arch-d",
@@ -3350,7 +3356,20 @@ function selectAllOnSheet(): void {
       items.push({ kind: "shape", id: shape.id });
     }
   }
+  for (const pathway of sheet.pathways ?? []) {
+    if (!isLayerHidden(sheet.layerStates, pathway.layerId)) {
+      items.push({ kind: "pathway", id: pathway.id });
+    }
+  }
   void selectItems(items);
+}
+
+/** The routes in the pick on the open Sheet, unlocked: they ride a drag or a nudge. */
+function pickedPathwayIds(): string[] {
+  const sheet = selectedSheet();
+  if (!state.document || !sheet?.pathways?.length) return [];
+  const ids = new Set(selectionItems(state.document.selection).filter((item) => item.kind === "pathway").map((item) => item.id));
+  return sheet.pathways.filter((pathway) => ids.has(pathway.id) && !isLayerLocked(sheet.layerStates, pathway.layerId)).map((pathway) => pathway.id);
 }
 
 /** A drag on placed Devices: one write, one undo step, and they stay picked. */
@@ -3359,13 +3378,25 @@ async function moveDevices(deviceIds: readonly string[], dxIn: number, dyIn: num
     return;
   }
   try {
+    // A Device dragged out of a stack lands where its glyph showed, not
+    // where its point was (device-fan.ts): one off the spot keeps no shift.
+    if (deviceIds.length === 1) {
+      const shift = fanShifts(state.document.devices, state.selectedSheetId).get(deviceIds[0]!);
+      const device = state.document.devices.find((item) => item.id === deviceIds[0]);
+      if (shift && device?.placement.kind === "placed" && Math.hypot(dxIn, dyIn) > device.placement.widthIn) {
+        dxIn += shift.dxIn;
+        dyIn += shift.dyIn;
+      }
+    }
+    // Routes picked with the Devices ride the drag; they stay picked too.
+    const pathwayIds = pickedPathwayIds();
     state.document = applyTracked({
       document: state.document,
-      action: { type: "moveDevices", sheetId: state.selectedSheetId, deviceIds, dxIn, dyIn },
+      action: { type: "moveDevices", sheetId: state.selectedSheetId, deviceIds, dxIn, dyIn, ...(pathwayIds.length ? { pathwayIds } : {}) },
     });
     state.document = applyTracked({
       document: state.document,
-      action: { type: "selectItems", sheetId: state.selectedSheetId, items: deviceIds.map((id) => ({ kind: "device" as const, id })) },
+      action: { type: "selectItems", sheetId: state.selectedSheetId, items: [...deviceIds.map((id) => ({ kind: "device" as const, id })), ...pathwayIds.map((id) => ({ kind: "pathway" as const, id }))] },
     });
     syncSelectedDevice();
   } catch (error) {

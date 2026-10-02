@@ -11,6 +11,8 @@ import type { UnderlayPlacement } from "./underlay.ts";
  */
 export type PlanTextBox = {
   readonly text: string;
+  /** Words Plot prints itself (a door number, SEE NOTE, a match line label), not the architect's: bubbles keep firmly off them. */
+  readonly own?: boolean;
   readonly x0: number;
   readonly y0: number;
   readonly x1: number;

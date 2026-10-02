@@ -55,7 +55,8 @@ export function apWall(code: string, cat: Cat): TypicalSpec {
   ap.slot = "wall";
   // On a wall the AP's 2.01 in depth is what stands out into the room (ADA's 4 in limit), not its 8.66 in face.
   ap.size = { w: 8.66, h: 8.66, d: 2.01 };
-  ap.mount = { heightIn: 59 - 8.66 / 2, ref: "floor" };
+  // Wall APs mount at 10 ft by default (Isaiah, 2026-10-02, after Meraki's 10 to 15 ft); the scene's dimension prints it.
+  ap.mount = { heightIn: 120 - 8.66 / 2, ref: "floor" };
   ap.sceneArt = { apSide: "netApSide" };
   return {
     code,

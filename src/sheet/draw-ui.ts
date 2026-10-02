@@ -45,6 +45,7 @@ import { svgForDimension } from "./dimension-svg.ts";
 import { annotatePrompt, isAnnotateTool } from "./annotate-state.ts";
 import { symbolCasingSvg, symbolShapeParts } from "./symbol-svg.ts";
 import { wallDraftSvg, wallScene, wallSceneAboveSvg, wallSceneBelowSvg, wallSceneCasingSvg, wallShapeParts } from "./wall-svg.ts";
+import { wordsAndGlyphs } from "../document/wall-scene.ts";
 import { draftThicknessIn, syncOpeningFocus, wallDraft } from "./wall-focus.ts";
 import { draftPathway } from "./pathway-command.ts";
 import { pathwayDraftSvg } from "./pathway-layer.ts";
@@ -773,12 +774,18 @@ function casedShape(shape: Shape): boolean {
   return kind !== "wall" && kind !== "zone" && kind !== "dimension" && kind !== "divider";
 }
 
+/** The Devices the last full paint passed, so a drag's quick repaint sets room labels the same way. */
+let lastDevices: Parameters<typeof wordsAndGlyphs>[2];
+
 export function renderShapeLayerHtml(input: {
   sheet: Sheet;
   selection: PlotSelection;
   pxPerIn: number;
   zoom?: number;
+  /** Room labels step off their symbols, as they print. */
+  devices?: Parameters<typeof wordsAndGlyphs>[2];
 }): string {
+  if (input.devices) lastDevices = input.devices;
   const selected = new Set(
     selectionItems(input.selection)
       .filter((item) => item.kind === "shape")
@@ -792,7 +799,7 @@ export function renderShapeLayerHtml(input: {
   syncOpeningFocus([...selected]);
   syncGripState(single ? [...selected] : []);
   // The plan's words once read, so a Zone tag steps off the architect's label as it will on paper.
-  const scene = wallScene(input.sheet, planTextNow(input.sheet));
+  const scene = wallScene(input.sheet, wordsAndGlyphs(input.sheet, planTextNow(input.sheet), input.devices ?? lastDevices));
   const cased = planNeedsCasing(input.sheet);
   const casing = cased ? shapeCasingsSvg(input.sheet, input.pxPerIn, zoom) : "";
   const sceneCasing = cased ? wallSceneCasingSvg(scene, input.sheet, input.pxPerIn, (weightIn) => casingWidth(weightIn, input.pxPerIn, zoom)) : "";

@@ -2,18 +2,26 @@ import { placeTags, type PaperTag } from "../sheet/device-tags.ts";
 import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "./underlay-display.ts";
 import { roundedBoxPath } from "./print-shapes.ts";
 import { DEFAULT_TAG_PT, MIN_TAG_PT, findBlock, placedDevicesOnSheet, type Device, type Stencil } from "./device.ts";
-import { isLayerHidden, LAYER_VIEW_CONES } from "./layers.ts";
+import { isLayerHidden, LAYER_PATHWAYS, LAYER_VIEW_CONES, LAYER_WALLS } from "./layers.ts";
 import { deviceViewCone } from "./view-cone-resolve.ts";
 import type { PlanTextBox } from "./plan-text.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { figureOperators } from "./print-figures.ts";
 import { geometryForSnap, type SnapSegment } from "./snap.ts";
-import { TAG_FONT, tagCharSpacingPt, tagWidthIn } from "./print-tag-font.ts";
+import { BUBBLE_FONT, bubbleWordWidthIn, TAG_FONT, tagCharSpacingPt, tagWidthIn } from "./print-tag-font.ts";
+import { glyphReachIn } from "./glyph-reach.ts";
 import { shapePrintPaths } from "./print-shape-geometry.ts";
 import { frameOf } from "./frame-hold.ts";
+import { wallScene, wordsAndGlyphs, zoneTagLines } from "./wall-scene.ts";
+import { printedMarkerNumber } from "./notes.ts";
+import { MARKER_TEXT_PT, markerText, markerTextBox } from "./print-markers.ts";
+import { deviceBlocks, matchLabelBox, printedMatchLabel } from "./print-match-lines.ts";
+import { matchLineText } from "./match-lines.ts";
+import { pathwayScene } from "./pathway-scene.ts";
+import { drawnAt, fanShifts } from "./device-fan.ts";
 import { LEADER_FROM_IN, placeBubbles } from "./bubble-place.ts";
-import { BUBBLE_STROKE_IN, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleTextOf, type BubbleHost } from "./tag-bubble.ts";
+import { BUBBLE_STROKE_IN, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleWordsOf, type BubbleHost } from "./tag-bubble.ts";
 
 /**
  * Printed sizes that the screen holds in screen pixels are read at 100%, the
@@ -24,7 +32,7 @@ export const PRINT_PX_PER_IN = 96;
 
 /** `.device-label` is 10 px type on a 12 px line, scaled to the tag size. */
 const TAG_LINE_RATIO = 1.2;
-export const TAG_COLOR = "#111111";
+export const TAG_COLOR = "#000000";
 const TAG_HALO = "#ffffff";
 
 /**
@@ -135,6 +143,8 @@ export function printedTags(
   aims?: ReadonlyMap<string, ConeAim>,
   /** The plan's own words in the Viewport's inches (plan-text-read.ts). */
   planText?: readonly PlanTextBox[],
+  /** The Stencil the glyphs print from: a leader then ends on the symbol's outline. */
+  stencil?: Stencil,
 ): PrintedTag[] {
   const sizePt = tagSizePt(projectPt);
   const items = devices.map((device) => {
@@ -147,7 +157,7 @@ export function printedTags(
     return { device, cx, cy, sizePt, w, h, glyph };
   });
   items.sort((a, b) => a.glyph.top - b.glyph.top || a.glyph.left - b.glyph.left);
-  if (bubbleIn) return printedBubbles(items, obstacles, originX, originY, bubbleIn, bounds, aims, planText);
+  if (bubbleIn) return printedBubbles(items, obstacles, originX, originY, bubbleIn, bounds, aims, planText, stencil);
   // The screen's 1-2 px gaps are in screen px; at 100% they are 1/96 in each,
   // which placeTags adds in its own units, so scale in and out of px.
   const px = PRINT_PX_PER_IN;
@@ -222,14 +232,15 @@ function printedBubbles(
   bounds?: { left: number; top: number; right: number; bottom: number },
   aims?: ReadonlyMap<string, ConeAim>,
   planText: readonly PlanTextBox[] = [],
+  stencil?: Stencil,
 ): PrintedTag[] {
   const r = diameterIn / 2;
   const places = placeBubbles(
-    items.map((item) => ({ cx: item.cx, cy: item.cy, w: item.device.placement.widthIn, h: item.device.placement.heightIn, ...(item.device.tagAt ? { pinned: item.device.tagAt } : {}), ...aimOf(aims, item.device.id) })),
+    items.map((item) => ({ cx: item.cx, cy: item.cy, w: item.device.placement.widthIn, h: item.device.placement.heightIn, ...(item.device.tagAt ? { pinned: item.device.tagAt } : {}), ...aimOf(aims, item.device.id), ...edgeOf(stencil, item.device) })),
     diameterIn,
     obstacles.map((seg) => ({ a: { x: originX + seg.a.xIn, y: originY + seg.a.yIn }, b: { x: originX + seg.b.xIn, y: originY + seg.b.yIn } })),
     bounds,
-    planText.map((box) => ({ left: originX + box.x0, top: originY + box.y0, right: originX + box.x1, bottom: originY + box.y1 })),
+    planText.map((box) => ({ left: originX + box.x0, top: originY + box.y0, right: originX + box.x1, bottom: originY + box.y1, ...(box.own ? { own: true } : {}) })),
   );
   return items.map((item, index) => {
     const place = places[index]!;
@@ -245,6 +256,14 @@ function printedBubbles(
   });
 }
 
+/** The symbol's printed outline, for a leader to end on (glyph-reach.ts). */
+function edgeOf(stencil: Stencil | undefined, device: Placed): { edge?: (cos: number, sin: number) => number | undefined } {
+  const block = stencil ? findBlock(stencil, device.blockId) : undefined;
+  if (!block) return {};
+  const { widthIn, heightIn } = device.placement;
+  return { edge: (cos, sin) => glyphReachIn(block.figure, widthIn, heightIn, cos, sin) };
+}
+
 function aimOf(aims: ReadonlyMap<string, ConeAim> | undefined, id: string): { aim?: ConeAim } {
   const aim = aims?.get(id);
   return aim ? { aim } : {};
@@ -258,10 +277,80 @@ function tagBounds(sheet: Sheet, originX: number, originY: number): { left: numb
 
 const tagCache = new WeakMap<Sheet, { devices: readonly Device[]; pt: number; key: unknown[]; tags: Map<string, PaperTag> }>();
 
+/**
+ * The Devices this Sheet draws, on visible Layers, each where its glyph is
+ * drawn: two on one spot sit side by side, so both symbols show (device-fan.ts).
+ */
+export function shownDevices(document: { readonly devices: readonly Device[] }, sheet: Sheet): Placed[] {
+  const shifts = fanShifts(document.devices, sheet.id);
+  return placedDevicesOnSheet(document.devices, sheet.id)
+    .filter((device): device is Placed => device.placement.kind === "placed" && !isLayerHidden(sheet.layerStates, device.layerId))
+    .map((device) => drawnAt(device, shifts));
+}
+
+/**
+ * The words a bubble keeps off: the plan's own, plus the door numbers and
+ * room labels Plot prints there itself, so a bubble never sits on a door's
+ * pill (fidelity audit 2) or a room's name.
+ */
+export function wordsToKeepClear(sheet: Sheet, planText: readonly PlanTextBox[] = [], devices: readonly Device[] = []): PlanTextBox[] {
+  const out: PlanTextBox[] = [...planText, ...annotationWords(sheet, devices)];
+  if (!sheet.shapes.some((shape) => shape.geom.kind === "wall" || shape.geom.kind === "zone")) return out;
+  const scene = wallScene(sheet, wordsAndGlyphs(sheet, planText, devices));
+  for (const opening of scene.openings) {
+    const tag = opening.tag;
+    if (!tag || isLayerHidden(sheet.layerStates, LAYER_WALLS)) continue;
+    out.push({ text: tag.text, own: true, x0: tag.at.xIn - tag.widthIn / 2, y0: tag.at.yIn - tag.heightIn / 2, x1: tag.at.xIn + tag.widthIn / 2, y1: tag.at.yIn + tag.heightIn / 2 });
+  }
+  for (const zone of scene.zones) {
+    if (zone.hidden) continue;
+    for (const line of zoneTagLines(zone)) {
+      if (!line.text) continue;
+      const w = tagWidthIn(line.text, line.pt);
+      const h = line.pt / 72;
+      out.push({ text: line.text, own: true, x0: zone.at.xIn - w / 2, y0: zone.at.yIn + line.dyIn - h, x1: zone.at.xIn + w / 2, y1: zone.at.yIn + line.dyIn + h * 0.25 });
+    }
+  }
+  return out;
+}
+
+/**
+ * The words Plot prints over the plan on its own: SEE NOTE markers, a
+ * route's size and closet, and match line labels (fidelity audit 3: a
+ * bubble covered a conduit's size and a marker covered a bubble's codes).
+ */
+function annotationWords(sheet: Sheet, devices: readonly Device[]): PlanTextBox[] {
+  const out: PlanTextBox[] = [];
+  const em = MARKER_TEXT_PT / 72;
+  for (const marker of sheet.markers) {
+    if (isLayerHidden(sheet.layerStates, marker.layerId)) continue;
+    const text = markerText(printedMarkerNumber(sheet.notes, marker));
+    const box = markerTextBox(marker.xIn, marker.yIn, text);
+    out.push({ text, own: true, x0: box.xIn, y0: box.yIn - em, x1: box.xIn + box.widthIn, y1: box.yIn + em * 0.25 });
+  }
+  if (sheet.pathways?.length && !isLayerHidden(sheet.layerStates, LAYER_PATHWAYS)) {
+    for (const drawing of pathwayScene(sheet, devices)) {
+      for (const label of drawing.labels) {
+        const h = label.sizePt / 72;
+        out.push({ text: label.text, own: true, x0: label.xIn, y0: label.yIn - h, x1: label.xIn + tagWidthIn(label.text, label.sizePt), y1: label.yIn + h * 0.25 });
+      }
+    }
+  }
+  for (const shape of sheet.shapes) {
+    if (shape.geom.kind !== "matchline" || isLayerHidden(sheet.layerStates, shape.layerId)) continue;
+    const text = matchLineText(shape.geom.targetSheetId, () => true);
+    const label = printedMatchLabel(shape.geom.a, shape.geom.b, shape.stroke.weightIn, text, deviceBlocks(shownDevices({ devices }, sheet), sheet.id));
+    if (!label) continue;
+    const box = matchLabelBox(label);
+    out.push({ text, own: true, x0: box.left, y0: box.top, x1: box.right, y1: box.bottom });
+  }
+  return out;
+}
+
 /** The shared diameter of this Sheet's bubbles, or undefined for plain name tags. */
 export function sheetBubbleIn(document: TagDocument, devices: readonly Device[]): number | undefined {
   if (!bubblesOn(document)) return undefined;
-  return bubbleDiameterIn(devices.map((device) => bubbleTextOf(document, device)), tagSizePt(document.tagSizePt));
+  return bubbleDiameterIn(devices.map((device) => bubbleWordsOf(document, device)), tagSizePt(document.tagSizePt));
 }
 
 /**
@@ -273,16 +362,14 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: rea
   const pt = tagSizePt(document.tagSizePt);
   const cached = tagCache.get(sheet);
   // The plan's words land a moment after the Sheet opens; then the tags lay out again.
-  const key = [document.typicals, document.cableTypes, document.tagStyle, planText];
+  const key = [document.typicals, document.cableTypes, document.tagStyle, planText, document.stencil];
   if (cached && cached.devices === document.devices && cached.pt === pt && cached.key.every((item, index) => item === key[index])) {
     return cached.tags;
   }
-  const devices = placedDevicesOnSheet(document.devices, sheet.id).filter(
-    (device): device is Placed => device.placement.kind === "placed" && !isLayerHidden(sheet.layerStates, device.layerId),
-  );
+  const devices = shownDevices(document, sheet);
   const bubbleIn = sheetBubbleIn(document, devices);
   const tags = new Map<string, PaperTag>();
-  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), planText)) {
+  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), wordsToKeepClear(sheet, planText, document.devices), document.stencil)) {
     tags.set(tag.device.id, { box: tag.box, sizePt: tag.sizePt, ...(bubbleIn ? { bubbleIn } : {}), ...(tag.leader ? { leader: tag.leader } : {}) });
   }
   tagCache.set(sheet, { devices: document.devices, pt, key, tags });
@@ -292,9 +379,7 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: rea
 /** Every placed Device on a visible layer: its Block figure, then its tag. */
 export function drawDevices(page: PdfPageBuilder, document: TagDocument & { stencil: Stencil }, sheet: Sheet, planText?: readonly PlanTextBox[]): void {
   const view = viewportBoxInches(sheet);
-  const devices = placedDevicesOnSheet(document.devices, sheet.id).filter(
-    (device): device is Placed => device.placement.kind === "placed" && !isLayerHidden(sheet.layerStates, device.layerId),
-  );
+  const devices = shownDevices(document, sheet);
   if (planNeedsCasing(sheet)) {
     // `.device-layer.is-cased`: a white plate under each glyph over a Color Underlay.
     page.fillRgb("#ffffff");
@@ -309,12 +394,12 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
     const block = findBlock(document.stencil, device.blockId);
     const p = device.placement;
     if (block) {
-      page.raw(figureOperators(block.figure, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn));
+      page.raw(figureOperators(block.figure, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, "black"));
     }
   }
   const bubbleIn = sheetBubbleIn(document, devices);
-  const tags = printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), planText);
-  drawLeaders(page, tags, view.x, view.y);
+  const tags = printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), wordsToKeepClear(sheet, planText, document.devices), document.stencil);
+  drawLeaders(page, tags, view.x, view.y, bubbleIn ? BUBBLE_STROKE_IN : LEADER_STROKE_IN);
   if (bubbleIn) {
     for (const tag of tags) drawBubble(page, document, tag, bubbleIn, view.y);
     return;
@@ -333,13 +418,16 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
   }
 }
 
-/** A tag's leader on paper: the line Schneider runs from a glyph to its moved bubble. */
+/**
+ * A name tag's leader on paper. A bubble's leader, the line Schneider runs
+ * from a symbol to its moved bubble, prints at the ring's weight (BUBBLE_STROKE_IN).
+ */
 export const LEADER_STROKE_IN = 0.006;
 
-function drawLeaders(page: PdfPageBuilder, tags: readonly PrintedTag[], originX: number, originY: number): void {
+function drawLeaders(page: PdfPageBuilder, tags: readonly PrintedTag[], originX: number, originY: number, widthIn: number): void {
   const led = tags.filter((tag) => tag.leader);
   if (led.length === 0) return;
-  page.strokeRgb(TAG_COLOR).lineWidthIn(LEADER_STROKE_IN);
+  page.strokeRgb(TAG_COLOR).lineWidthIn(widthIn);
   for (const tag of led) {
     const p = tag.device.placement;
     const l = tag.leader!;
@@ -350,28 +438,27 @@ function drawLeaders(page: PdfPageBuilder, tags: readonly PrintedTag[], originX:
 /**
  * One split bubble on paper: a white disc (it keeps the words legible on a
  * dark aerial, as the halo does for a plain tag), the ring, the cross line,
- * the half line, then the three words centered in their parts.
+ * the half line, then the three words centered in their parts, in Arial
+ * Narrow. The disc is their halo, so they print as plain text.
  */
 function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag, diameterIn: number, originY: number): void {
   const r = diameterIn / 2;
   const cx = tag.xIn + r;
   const centerY = originY + tag.device.placement.yIn + tag.box.top + r;
-  const text = bubbleTextOf(document, tag.device);
+  const text = bubbleWordsOf(document, tag.device);
   const layout = bubbleLayout(diameterIn, tag.sizePt);
   page.fillRgb(TAG_HALO).strokeRgb(TAG_COLOR).lineWidthIn(BUBBLE_STROKE_IN).circleIn(cx, centerY, r - BUBBLE_STROKE_IN / 2, "b");
   page.lineIn(cx - r + BUBBLE_STROKE_IN / 2, centerY, cx + r - BUBBLE_STROKE_IN / 2, centerY);
   page.lineIn(cx, centerY, cx, centerY + r - BUBBLE_STROKE_IN / 2);
   const word = (value: string, at: { dx: number; dy: number; sizePt: number }): void => {
     if (!value) return;
-    page.haloTextIn({
-      xIn: cx + at.dx - tagWidthIn(value, at.sizePt) / 2,
+    page.textIn({
+      xIn: cx + at.dx - bubbleWordWidthIn(value, at.sizePt) / 2,
       yIn: centerY + at.dy + (at.sizePt / 72) * 0.36,
       text: value,
       sizePt: at.sizePt,
       color: TAG_COLOR,
-      halo: TAG_HALO,
-      font: TAG_FONT,
-      charSpacingPt: tagCharSpacingPt(value, at.sizePt),
+      font: BUBBLE_FONT,
     });
   };
   word(text.name, layout.name);

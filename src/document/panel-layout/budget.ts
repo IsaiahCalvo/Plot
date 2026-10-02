@@ -32,7 +32,7 @@ export interface Load {
 }
 
 export interface BudgetRow {
-  /** "AC42 (Position A)", "LPS1-ACP-1-01". */
+  /** "AC42 (Position A)", "LPS1-1-01". */
   readonly supply: string;
   readonly product: string;
   readonly loads: readonly Load[];
@@ -74,7 +74,8 @@ function boardRow(board: PlacedBoard, landings: readonly Landing[]): BudgetRow {
   const mine = landings.filter((l) => l.board === board);
   const loads = mine.flatMap((l) => doorLoads(l).filter((load) => load.kind !== "lock" || !l.dryLock));
   const p = board.product;
-  const capacityMa = p.builtInWatts ? Math.round((p.builtInWatts / 12) * 1000) : null;
+  // Verkada prints the box's AC input (60 W, 350 W), not a DC total; each door relay is rated on its own (check.ts).
+  const capacityMa = null;
   return { supply: `${p.model} (Position ${board.position})`, product: `${p.maker} ${p.model}`, loads, totalMa: sum(loads), capacityMa };
 }
 

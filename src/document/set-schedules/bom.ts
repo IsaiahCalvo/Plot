@@ -1,6 +1,10 @@
 import type { Device } from "../device.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf } from "./cable.ts";
+import { accessDoors } from "./access.ts";
+import { panelJob, type PanelHost } from "../panel-layout/index.ts";
+import type { Product } from "../panel-layout/catalog.ts";
+import { closetsOf, equipmentOf } from "../links/types.ts";
 import { blockOf, categoryNameOf, typicalOf, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -16,12 +20,32 @@ const COLUMNS = [
   { key: "description", header: "Description", weight: 3 },
   { key: "maker", header: "Manufacturer", weight: 1.3 },
   { key: "part", header: "Part Number", weight: 1.5 },
-  { key: "qty", header: "Qty", weight: 0.6 },
+  { key: "qty", header: "Qty", weight: 0.6, align: "center" },
   { key: "where", header: "Where", weight: 2.2 },
 ] as const;
 
+/** "TBD" for a maker or part number still to choose; a part by others needs neither. */
+function tbd(value: string, byOthers: boolean): string {
+  return value.trim() || (byOthers ? "" : "TBD");
+}
+
 function counted(host: SetScheduleHost): Device[] {
   return host.devices.filter((device) => blockOf(host, device)?.categoryId !== "furniture");
+}
+
+/**
+ * A contact or REX on the plan that rides a door whose Typical already lists
+ * that hardware is bought as the Typical's part, not again as a Device: the
+ * Parts group counts it once (round 1 audit: five contacts for three doors).
+ */
+function doorHardwareIds(host: SetScheduleHost): Set<string> {
+  const out = new Set<string>();
+  for (const door of accessDoors(host)) {
+    const lead = typicalOf(host, door.lead);
+    if (!lead || lead.parts.length === 0) continue;
+    for (const member of door.members) if (member.id !== door.lead.id && !member.typical) out.add(member.id);
+  }
+  return out;
 }
 
 function floorsText(devices: readonly Device[]): string {
@@ -50,7 +74,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const what = typical ? `${typicalCode(typical)} ${typical.subtitle || typical.title}`.trim() : `${bucket.category}, no Typical yet`;
       return {
         deviceIds: bucket.devices.map((device) => device.id),
-        cells: [bucket.block, what, first?.maker ?? "", first?.partNumber ?? "", String(bucket.devices.length), floorsText(bucket.devices)],
+        cells: [typical ? typicalCode(typical) : bucket.block, what, typical ? tbd(first?.maker ?? "", false) : "", typical ? tbd(first?.partNumber ?? "", false) : "", String(bucket.devices.length), floorsText(bucket.devices)],
       };
     });
   return { heading: "Devices", rows };
@@ -80,18 +104,23 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     .sort((a, b) => Number(a.byOthers) - Number(b.byOthers) || a.maker.localeCompare(b.maker) || a.part.localeCompare(b.part) || a.description.localeCompare(b.description))
     .map((entry): SetRow => ({
       deviceIds: [...entry.ids],
-      cells: ["", entry.byOthers ? `${entry.description} (by others)` : entry.description, entry.maker, entry.part, String(entry.qty), `Typical ${[...entry.codes].sort().join(", ")}`],
+      // A part we buy with no maker or part number says TBD, not a blank (Isaiah, 2026-10-02).
+      cells: [[...entry.codes].sort().join(", "), entry.byOthers ? `${entry.description} (by others)` : entry.description, tbd(entry.maker, entry.byOthers), tbd(entry.part, entry.byOthers), String(entry.qty), `${entry.ids.size} Device${entry.ids.size === 1 ? "" : "s"}`],
     }));
   return { heading: "Parts", rows };
 }
 
 function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   const ids = new Set(devices.map((device) => device.id));
-  const codes = new Map<string, { runs: number; ids: Set<string> }>();
+  const codes = new Map<string, { runs: number; ids: Set<string>; feet: number; measured: number }>();
   for (const run of cableRunsOf(host)) {
     if (!ids.has(run.deviceId) || !run.code) continue;
-    const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>() };
+    const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0 };
     entry.runs += 1;
+    if (run.feet !== null) {
+      entry.feet += run.feet;
+      entry.measured += 1;
+    }
     entry.ids.add(run.deviceId);
     codes.set(run.code, entry);
   }
@@ -99,10 +128,58 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
     .map(([code, entry]): SetRow => {
       const type = host.cableTypes.find((item) => item.code.toUpperCase() === code.toUpperCase());
-      const what = type ? `${type.application}, ${type.description}` : "Not in this job's Cable Types";
-      return { deviceIds: [...entry.ids], cells: [code, what, type?.maker ?? "", type?.partNumber ?? "", String(entry.runs), `${entry.runs} run${entry.runs === 1 ? "" : "s"}`] };
+      const what = type ? `${type.application}, ${type.description}` : code === "TBD" ? "Cable not chosen yet" : "Not in this job's Cable Types";
+      // Cable is bought by the foot: the Qty is feet once every run is measured.
+      const qty = String(entry.runs);
+      return { deviceIds: [...entry.ids], cells: [code, what, type ? tbd(type.maker, false) : "", type ? tbd(type.partNumber, false) : "", qty, runsText(entry)] };
     });
   return { heading: "Cables", rows };
+}
+
+/** "12 runs, 840 ft": Qty stays in runs; the feet off the drawn routes, and how many they measure when not all. */
+function runsText(entry: { runs: number; feet: number; measured: number }): string {
+  const runs = `${entry.runs} run${entry.runs === 1 ? "" : "s"}`;
+  if (entry.measured === 0) return runs;
+  const feet = `${entry.feet.toLocaleString("en-US")} ft`;
+  return entry.measured === entry.runs ? `${runs}, ${feet}` : `${runs}, ${entry.measured} measured: ${feet}`;
+}
+
+/**
+ * What the head end needs, read off Section H and the closets: each panel's
+ * enclosure, boards, supplies and batteries, and every switch or panel the
+ * closets hold that no plan Device stands for. Counted across the job.
+ */
+function headEndGroup(host: SetScheduleHost): SetGroup {
+  const items = new Map<string, { item: string; description: string; maker: string; part: string; qty: number; where: Set<string>; ids: Set<string> }>();
+  const add = (item: string, product: Pick<Product, "maker" | "model" | "description">, where: string, deviceId?: string): void => {
+    const key = `${product.maker}\u0000${product.model || product.description}`.toLowerCase();
+    const entry = items.get(key) ?? { item, description: product.description, maker: product.maker, part: product.model, qty: 0, where: new Set<string>(), ids: new Set<string>() };
+    entry.qty += 1;
+    entry.where.add(where);
+    if (deviceId) entry.ids.add(deviceId);
+    items.set(key, entry);
+  };
+  for (const build of panelJob(host as unknown as PanelHost).builds) {
+    const tag = build.panel.tag;
+    const id = build.panel.device.id;
+    if (build.enclosure) add("Enclosure", build.enclosure, tag, id);
+    for (const board of build.boards) add("Board", board.product, tag, id);
+    for (const supply of build.supplies) add("Supply", supply.product, tag, id);
+    for (const battery of build.batteries) add("Battery", battery, tag, id);
+    for (const other of build.others) add("Part", other, tag, id);
+  }
+  const words: Record<string, string> = { switch: "Network Switch", patchPanel: "Patch Panel", power: "Power Supply", amplifier: "Amplifier", other: "Equipment" };
+  for (const record of equipmentOf(host)) {
+    if (record.deviceId || record.kind === "panel" || record.typed) continue;
+    const ports = record.portCount ? `, ${record.portCount} ports` : "";
+    const closet = closetsOf(host).find((item) => item.id === record.closetId)?.name;
+    add(record.name || (words[record.kind] ?? "Equipment"), { maker: record.maker ?? "", model: record.model ?? "", description: `${words[record.kind] ?? "Equipment"}${ports}${record.byOthers ? " (by others)" : ""}` }, closet ? `${record.name} in ${closet}` : record.name);
+  }
+  const rows = [...items.values()].map((entry): SetRow => ({
+    deviceIds: [...entry.ids],
+    cells: [entry.item, entry.description, tbd(entry.maker, /by others/i.test(entry.description)), tbd(entry.part, /by others/i.test(entry.description)), String(entry.qty), [...entry.where].join(", ")],
+  }));
+  return { heading: "Head End", rows };
 }
 
 export function bomDevices(host: SetScheduleHost): Device[] {
@@ -111,11 +188,13 @@ export function bomDevices(host: SetScheduleHost): Device[] {
 
 export function bomSchedule(host: SetScheduleHost): SetTable {
   const devices = counted(host);
-  const groups = [deviceGroup(host, devices), partGroup(host, devices), cableGroup(host, devices)].filter((group) => group.rows.length > 0);
+  const riding = doorHardwareIds(host);
+  const own = devices.filter((device) => !riding.has(device.id));
+  const groups = [deviceGroup(host, own), partGroup(host, devices), headEndGroup(host), cableGroup(host, devices)].filter((group) => group.rows.length > 0);
   return {
     title: "Device Count and Bill of Materials",
     columns: COLUMNS,
     groups,
-    ...(devices.length > 0 ? { total: ["Total", "Devices", "", "", String(devices.length), ""] } : {}),
+    ...(own.length > 0 ? { total: ["Total", "Devices", "", "", String(own.length), ""] } : {}),
   };
 }

@@ -7,6 +7,7 @@ import {
   PATHWAY_WORD,
   pathwayFeet,
   planScaleOf,
+  SLACK_FT,
   spacingOf,
   type Pathway,
   type PathwayKind,
@@ -32,7 +33,7 @@ function deviceRow(sheet: Sheet, pathway: Pathway, device: Device): string {
   const remove = canEdit()
     ? `<button type="button" class="pp-btn pp-btn-inline" data-pathway-unlink="${esc(device.id)}" data-pathway-id="${esc(pathway.id)}" data-pathway-keep="${esc(pathway.deviceIds.filter((id) => id !== device.id).join(","))}" title="This pathway stops serving ${esc(device.name)}">Remove</button>`
     : "";
-  return row(device.name, `<div class="pp-pair">${stat(length || "No length", "Cable to the closet end, with 10 ft of slack")}${remove}</div>`, `data-pathway-served="${esc(device.id)}"`);
+  return row(device.name, `<div class="pp-pair">${stat(length || "No length", `Cable to the closet end, with ${SLACK_FT} ft of slack`)}${remove}</div>`, `data-pathway-served="${esc(device.id)}"`);
 }
 
 function kindValue(pathway: Pathway): string {
@@ -92,7 +93,7 @@ export function deviceCableSection(document: PlotDocument, device: Device): stri
   const pick = `<button type="button" class="pp-btn pp-btn-inline" data-pathway-pick="${esc(run.pathwayId)}" title="Pick this pathway">${esc(run.label)}</button>`;
   const rows = `
     ${row("Pathway", pick)}
-    ${row("Length", stat(run.lengthFt === null ? "No scale" : `${run.lengthFt} ft`, "To the closet end, with 10 ft of slack"))}
+    ${row("Length", stat(run.lengthFt === null ? "No scale" : `${run.lengthFt} ft`, `To the closet end, with ${SLACK_FT} ft of slack`))}
     ${run.lengthFt === null ? note(NO_SCALE) : ""}`;
   return section("cable-run", "Cable run", rows);
 }

@@ -127,9 +127,30 @@ export function applyClosetAction<H extends ClosetHost>(host: H, action: ClosetA
       return withRiser(host, { ...riser, mainClosetId: action.closetId });
     case "setRiserSystems":
       return withRiser(host, { ...riser, hiddenSystems: [...new Set(action.hidden.filter(isRiserSystem))] });
+    case "moveRiserLabel":
+      return withRiser(host, { ...riser, labelOffsets: movedLabel(riser.labelOffsets ?? {}, action) });
+    case "resetRiserLabels": {
+      const { labelOffsets: _gone, ...rest } = riser;
+      return withRiser(host, rest);
+    }
     default:
       return applyBackboneAction(host, action);
   }
 }
 
 import { applyBackboneAction } from "./closet-backbone.ts";
+
+/** A label can move up to a foot from home; beyond that it is a typo, not a drag. */
+const MAX_LABEL_MOVE_IN = 12;
+
+function movedLabel(offsets: NonNullable<RiserData["labelOffsets"]>, action: Extract<ClosetAction, { type: "moveRiserLabel" }>): NonNullable<RiserData["labelOffsets"]> {
+  const key = action.key.trim();
+  if (!key) throw new ClosetError("Pick a label on the riser to move");
+  if (![action.dxIn, action.dyIn].every((value) => Number.isFinite(value) && Math.abs(value) <= MAX_LABEL_MOVE_IN)) {
+    throw new ClosetError("Move a riser label less than a foot");
+  }
+  const next = { ...offsets };
+  if (Math.abs(action.dxIn) < 0.005 && Math.abs(action.dyIn) < 0.005) delete next[key];
+  else next[key] = { dxIn: Math.round(action.dxIn * 1000) / 1000, dyIn: Math.round(action.dyIn * 1000) / 1000 };
+  return next;
+}

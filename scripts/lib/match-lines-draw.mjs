@@ -30,7 +30,7 @@ export async function checkDraw(ctx, page, file) {
   await page.mouse.click(b.x, b.y);
   const job = await waitForJob(file, (j) => matchLines(j).length === 1);
   const line = matchLines(job)[0];
-  ctx.report("draws-on-b01-pointing-at-b02", line?.geom.targetSheetId === "B2" && line.stroke.weightIn === 0.03, { geom: line?.geom, stroke: line?.stroke });
+  ctx.report("draws-on-b01-pointing-at-b02", line?.geom.targetSheetId === "B2" && Math.abs(line.stroke.weightIn - 1 / 72) < 1e-9, { geom: line?.geom, stroke: line?.stroke });
   const labels = await labelTexts(page);
   ctx.report("label-at-each-end", labels.length === 2 && labels.every((t) => t === "MATCH LINE — SEE B02"), { labels });
   ctx.report("panel-picks-b02", /^B02 · /.test((await panelTarget(page)) ?? ""), { target: await panelTarget(page) });

@@ -29,7 +29,11 @@ function focusPill(key: ArgKey | null, append?: string): boolean {
   if (!field) return false;
   field.focus();
   if (append !== undefined) {
-    field.value += append;
+    // The last run's number shows as a hint; the first key typed replaces it, never joins it ("2" then "1" is 1, not 21).
+    const s = editSession();
+    const fresh = Boolean(s && !(s.typed ?? []).includes(key!));
+    if (s && fresh) s.typed = [...(s.typed ?? []), key!];
+    field.value = fresh ? append : field.value + append;
     setArg(key!, field.value);
     paintPreview();
   }
@@ -79,6 +83,9 @@ function onKey(event: KeyboardEvent): void {
 function onInput(event: Event): void {
   const field = event.target;
   if (!(field instanceof HTMLInputElement) || !field.dataset.editArg) return;
+  const s = editSession();
+  const key = field.dataset.editArg as ArgKey;
+  if (s && !(s.typed ?? []).includes(key)) s.typed = [...(s.typed ?? []), key];
   setArg(field.dataset.editArg as ArgKey, field.value);
   field.closest("[data-edit-args]")?.querySelectorAll(".arg-pill").forEach((pill) => pill.classList.toggle("is-active", pill.contains(field)));
   paintPreview();

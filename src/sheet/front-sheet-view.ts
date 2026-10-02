@@ -28,6 +28,8 @@ function itemSvg(item: FrontItem): string {
       return `<rect class="fs-box" x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}"/>`;
     case "circle":
       return `<circle class="fs-box" cx="${r(item.cx)}" cy="${r(item.cy)}" r="${r(item.r)}"/>`;
+    case "ring":
+      return `<polygon class="fs-ring" points="${item.points.map((point) => `${r(point.x)},${r(point.y)}`).join(" ")}" stroke-width="${r(item.weight)}"/>`;
     case "figure": {
       const half = item.size / 2;
       return figureSvg(item.figure, `x="${r(item.cx - half)}" y="${r(item.cy - half)}" width="${r(item.size)}" height="${r(item.size)}"`);

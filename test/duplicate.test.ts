@@ -165,7 +165,8 @@ describe("Duplicate Sheet", () => {
     document = applyAction({ document, action: { type: "nudgeUnderlay", sheetId: "B2", xIn: 1.5, yIn: 0.5 } });
     document = applyAction({
       document,
-      action: { type: "editTitleBlockField", sheetId: "B2", edit: { field: "site", value: "Copy site" } },
+      // The site is typed once for the set now, so the copy's own field is its drawing title.
+      action: { type: "editTitleBlockField", sheetId: "B2", edit: { field: "drawingTitle", value: "Copy title" } },
     });
     const sourceDeviceBefore = placedDevicesOnSheet(document.devices, "B1")[0]!;
     const copiedDevice = placedDevicesOnSheet(document.devices, "B2")[0]!;
@@ -181,6 +182,7 @@ describe("Duplicate Sheet", () => {
     const source = findSheet(document, "B1")!;
     expect(source.notes?.notes[0]?.text).toBe("Mount at 9 ft");
     expect(source.titleBlock.site).toBe("Adelphi");
+    expect(source.titleBlock.drawingTitle).not.toBe("Copy title");
     expect(source.viewport.underlay?.placement).toEqual(sourceBefore.viewport.underlay?.placement);
     expect(source.shapes[0]?.stroke.color).not.toBe("#c00");
     const sourceDevice = placedDevicesOnSheet(document.devices, "B1")[0]!;

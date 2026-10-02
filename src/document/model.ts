@@ -5,8 +5,9 @@ import { withTextBackground, type TextBackground } from "./text-background.ts";
 import { validatePlotName } from "./names.ts";
 import { applyDimensionAction, type DimensionAction } from "./dimension-actions.ts";
 import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
-import { applyPathwayAction, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
-import { pathwaysField, prunePathwayLinks } from "./pathways.ts";
+import { applyPathwayAction, carryPathwaysOn, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
+import { followMovedDevices, pathwaysField, prunePathwayLinks } from "./pathways.ts";
+import { withHomeRunCloset } from "./home-run-closet.ts";
 import { applyEnlargedPlanAction, type EnlargedPlanAction } from "./enlarged-plan-actions.ts";
 import { enlargedPlansField } from "./enlarged-plans.ts";
 import { renumberDevicesOn, type RenumberAction } from "./renumber.ts";
@@ -22,6 +23,7 @@ import {
   emptyTitleBlock,
   titleSourceSheet,
   withSetWideTitle,
+  isSetWideField,
   emptyViewport,
   findSheet,
   isSheetKind,
@@ -502,7 +504,7 @@ export type PlotAction =
   | { readonly type: "setDeviceView"; readonly deviceId: string; readonly view: DeviceViewPatch }
   /** Pin a Device's tag where he dragged it, or null to let Plot place it again. */
   | { readonly type: "setDeviceTag"; readonly deviceIds: readonly string[]; readonly at: { readonly dxIn: number; readonly dyIn: number } | null }
-  | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number }
+  | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number; readonly pathwayIds?: readonly string[] }
   | { readonly type: "resizeBlockOnSheet"; readonly sheetId: string; readonly blockId: string; readonly widthIn: number; readonly heightIn: number }
   | { readonly type: "resizeSheetByRatio"; readonly sheetId: string; readonly ratio: number }
   | { readonly type: "renameLayer"; readonly layerId: string; readonly name: string }
@@ -529,7 +531,7 @@ export type PlotAction =
   | { readonly type: "drawCircle"; readonly sheetId: string; readonly construction: CircleConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawArc"; readonly sheetId: string; readonly construction: ArcConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "bendShape"; readonly sheetId: string; readonly shapeId: string; readonly mid: DrawPoint | null; readonly zoom?: number }
-  | { readonly type: "moveShapes"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly dxIn: number; readonly dyIn: number }
+  | { readonly type: "moveShapes"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly dxIn: number; readonly dyIn: number; readonly pathwayIds?: readonly string[] }
   | { readonly type: "copyShape"; readonly sheetId: string; readonly shapeId: string; readonly dxIn: number; readonly dyIn: number }
   | { readonly type: "arrayShape"; readonly sheetId: string; readonly shapeId: string; readonly dxIn: number; readonly dyIn: number; readonly count: number }
   | { readonly type: "scaleShape"; readonly sheetId: string; readonly shapeId: string; readonly ratio: number; readonly origin: DrawPoint }
@@ -732,13 +734,28 @@ function editTitleBlockOn(input: {
   }
   const titleBlock = applyTitleBlockEdit(current.titleBlock, input.edit);
   const name = input.edit.field === "drawingTitle" ? titleBlock.drawingTitle || current.name : current.name;
+  // Site, address, Systems and the like are typed once for the set: a blank
+  // Sheet takes the value, and every Sheet of the same building that read the
+  // same as this one follows. A campus job's other building, or a Sheet he
+  // typed differently, keeps its own.
+  const field = input.edit.field;
+  const wide = isSetWideField(field) ? field : null;
+  const was = wide ? current.titleBlock[wide] : "";
+  const building = current.building ?? "";
+  const follow = (sheet: Sheet): Sheet => {
+    if (!wide) return sheet;
+    const own = sheet.titleBlock[wide];
+    const same = own === was && (sheet.building ?? "") === building;
+    if (!same && own.trim() !== "") return sheet;
+    return { ...sheet, titleBlock: { ...sheet.titleBlock, [wide]: titleBlock[wide] } };
+  };
   return {
     ...input.document,
     project: { ...input.document.project, updatedAt: nowIso(input.now) },
     sections: input.document.sections.map((section) => ({
       ...section,
       sheets: section.sheets.map((sheet) =>
-        sheet.id === input.sheetId ? { ...sheet, name, titleBlock } : sheet,
+        sheet.id === input.sheetId ? { ...sheet, name, titleBlock } : follow(sheet),
       ),
     })),
   };
@@ -939,6 +956,9 @@ function withPatchingSheets(document: PlotDocument): PlotDocument {
       devices: document.devices,
       stencil: document.stencil,
       projectName: document.project.name,
+      closets: document.closets,
+      closetFloorRules: document.closetFloorRules,
+      riser: document.riser,
     }) as PlotDocument["sections"],
   };
 }
@@ -952,6 +972,9 @@ function buildPatchingOn(document: PlotDocument, now?: Date): PlotDocument {
       devices: document.devices,
       stencil: document.stencil,
       projectName: document.project.name,
+      closets: document.closets,
+      closetFloorRules: document.closetFloorRules,
+      riser: document.riser,
     }) as PlotDocument["sections"],
   });
 }
@@ -1571,12 +1594,18 @@ function setSchedulesInStep(before: PlotDocument, after: PlotDocument): PlotDocu
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
 
-/** A Device deleted, unplaced or moved to another Sheet drops off every Pathway, in the same step (pathways.ts). */
+/**
+ * A Device deleted, unplaced or moved to another Sheet drops off every
+ * Pathway, and a Device moved on its Sheet takes its route points with it,
+ * in the same step (pathways.ts).
+ */
 function pathwaysInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (after === before || after.devices === before.devices) return after;
   let changed = false;
+  const beforeSheets = new Map(before.sections.flatMap((section) => section.sheets.map((sheet) => [sheet.id, sheet] as const)));
   const sections = after.sections.map((section) => {
-    const sheets = prunePathwayLinks(section.sheets, after.devices);
+    const followed = followMovedDevices(section.sheets, beforeSheets, before.devices, after.devices);
+    const sheets = prunePathwayLinks(followed ?? section.sheets, after.devices) ?? followed;
     if (!sheets) return section;
     changed = true;
     return { ...section, sheets };
@@ -1616,7 +1645,13 @@ function countersInStep(before: PlotDocument, after: PlotDocument): PlotDocument
  * edit (a Sheet moved) added PS03 inside its own undo step.
  */
 function patchingInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || after.devices === before.devices || !hasPatchingSheets(after)) return after;
+  // Closet headings are lines too: a new closet, rule or building can add a Patching Sheet.
+  const regrouped =
+    after.closets !== before.closets ||
+    after.closetFloorRules !== before.closetFloorRules ||
+    after.riser !== before.riser ||
+    ((after.closets?.length ?? 0) > 1 && after.sections !== before.sections);
+  if (after === before || (after.devices === before.devices && !regrouped) || !hasPatchingSheets(after)) return after;
   const synced = withPatchingSheets(after);
   const shape = (doc: PlotDocument): string => JSON.stringify(doc.sections.map((section) => section.sheets.filter(isPatchingSheet).map((sheet) => [sheet.id, sheet.name, sheet.titleBlock.drawingTitle])));
   return shape(synced) === shape(after) ? after : synced;
@@ -2028,7 +2063,10 @@ function applyActionCore(input: {
       const devices = wrapSelectError(() =>
         moveDevicesOn({ devices: document.devices, sheet, deviceIds: action.deviceIds, dxIn: action.dxIn, dyIn: action.dyIn }),
       );
-      return withDevices(document, devices, input.now);
+      // Picked routes ride the same move, so they are not bent a second time by the Devices they serve.
+      const moved = withDevices(document, devices, input.now);
+      if (!action.pathwayIds?.length) return moved;
+      return updateSheet(moved, sheet.id, wrapDrawError(() => carryPathwaysOn(sheet, action.pathwayIds!, (p) => ({ xIn: p.xIn + action.dxIn, yIn: p.yIn + action.dyIn }))), input.now);
     }
     case "setDeviceView": {
       const at = document.devices.findIndex((device) => device.id === action.deviceId);
@@ -2196,7 +2234,9 @@ function applyActionCore(input: {
       }));
     case "moveShapes":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => stretchJoinedWalls(sheet, moveShapesOn(sheet, action.shapeIds, action.dxIn, action.dyIn), action.shapeIds)),
+        sheet: wrapDrawError(() =>
+          carryPathwaysOn(stretchJoinedWalls(sheet, action.shapeIds.length ? moveShapesOn(sheet, action.shapeIds, action.dxIn, action.dyIn) : sheet, action.shapeIds), action.pathwayIds ?? [], (p) => ({ xIn: p.xIn + action.dxIn, yIn: p.yIn + action.dyIn })),
+        ),
       }));
     case "copyShape":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
@@ -2444,7 +2484,7 @@ function applyActionCore(input: {
     case "drawPathway":
     case "editPathway":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => applyPathwayAction(sheet, document.devices, action)),
+        sheet: wrapDrawError(() => withHomeRunCloset(document, sheet, applyPathwayAction(sheet, document.devices, action), action)),
       }));
     case "enlargedPlan":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
@@ -2563,6 +2603,7 @@ function parseTitleBlock(value: unknown, fallback: { projectName: string; drawin
     companySite: requireString(value.companySite, "The title block's company website"),
     legalLine: requireString(value.legalLine, "The title block's legal line"),
     forRecord: typeof value.forRecord === "boolean" ? value.forRecord : false,
+    ...(typeof value.stamp === "string" && value.stamp.trim() ? { stamp: value.stamp.trim().slice(0, 40) } : {}),
     revisions: Array.isArray(value.revisions) ? value.revisions.map(parseRevisionRow) : emptyTitleBlock(fallback).revisions,
   };
 }

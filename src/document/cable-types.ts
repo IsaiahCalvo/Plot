@@ -55,8 +55,9 @@ const EDC_CABLES: readonly Seed[] = [
   // WilsonPro boosters are 50 ohm with N connectors: 1/2 in plenum coax (heliax) for the donor and indoor runs.
   ["J2", "1/2 in, 50 Ω, Plenum", "Coax, Cellular Booster (Donor and Indoor Runs)", "", ""],
   // Door composites: L with the 4-conductor RS-485 reader, LW with the 6-conductor Wiegand one.
-  ["L", "L1, L2, L3, L4", "Access Control Card Reader Door (OSDP)", "", ""],
-  ["LW", "L5, L2, L3, L4", "Access Control Card Reader Door (Wiegand)", "", ""],
+  // EDC's "banana" cable (Isaiah, 2026-10-02): Prysmian CAROL, riser 4ERS1S by default, plenum 4EPL1S as the alternative.
+  ["L", "L1, L2, L3, L4", "Access Control Card Reader Door (OSDP)", "Prysmian", "CAROL 4ERS1S (plenum: 4EPL1S)", "Riser, Indoor"],
+  ["LW", "L5, L2, L3, L4", "Access Control Card Reader Door (Wiegand)", "Prysmian", "CAROL 4ERS1S (plenum: 4EPL1S)", "Riser, Indoor"],
   ["L1", "22AWG – 1P, 18AWG – 2C", "Card Reader (OSDP, RS-485)", "Remee", "725936"],
   ["L2", "22AWG – 4C", "Request to Exit", "Remee", "725224"],
   ["L3", "22AWG – 2C", "Door Contact", "Remee", "725220"],

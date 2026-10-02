@@ -133,6 +133,18 @@ function markRows(state: Live): void {
     cell.removeAttribute("title");
   });
   const keys = state.view.columns.map((column) => column.key);
+  // A cell whose column takes typing but whose row cannot (a composite
+  // cable's part, a total) reads like the gray read-only cells.
+  if (state.view.locked?.size) {
+    rows.forEach((row, y) => {
+      keys.forEach((key, x) => {
+        if (!state.view.locked?.has(`${state.ids[y]}:${key}`)) return;
+        const cell = row.querySelector(`td[data-x="${x}"]`);
+        cell?.classList.add("is-auto");
+        cell?.setAttribute("title", "Plot fills this from the plan.");
+      });
+    });
+  }
   // A Location the plan gives (a Zone, a room label) reads muted, so it is
   // not mistaken for one he typed; typing over it sets it.
   const at = keys.indexOf("location");

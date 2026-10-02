@@ -4,6 +4,7 @@ import type { Sheet } from "./sheet.ts";
 import { newShapeId, type EditPicks } from "./edit-shared.ts";
 import { copyPicks, translation, type EditResult } from "./edit-transform.ts";
 import type { Stencil } from "./device.ts";
+import type { Pathway } from "./pathways.ts";
 
 /**
  * Align and Distribute (Rayon's multi-select Align row), Arrange (draw order),
@@ -100,20 +101,27 @@ export function arrangeShapes(sheet: Sheet, shapeIds: readonly string[], to: Arr
 export type Clip = {
   readonly shapes: readonly Shape[];
   readonly devices: readonly Device[];
+  /** Cable routes, with the Devices they serve by their original ids. */
+  readonly pathways?: readonly Pathway[];
 };
 
 export function clipOf(picks: EditPicks): Clip {
-  return { shapes: picks.shapes.map((shape) => structuredClone(shape)), devices: picks.devices.map((device) => structuredClone(device)) };
+  return {
+    shapes: picks.shapes.map((shape) => structuredClone(shape)),
+    devices: picks.devices.map((device) => structuredClone(device)),
+    pathways: (picks.pathways ?? []).map((pathway) => structuredClone(pathway)),
+  };
 }
 
 /** Paste: fresh copies of the clip moved by (dx, dy). Paste in place is (0, 0). */
 export function pasteClip(input: { sheet: Sheet; devices: readonly Device[]; stencil: Stencil; clip: Clip; dxIn: number; dyIn: number }): EditResult {
-  if (input.clip.shapes.length === 0 && input.clip.devices.length === 0) {
+  if (input.clip.shapes.length === 0 && input.clip.devices.length === 0 && (input.clip.pathways?.length ?? 0) === 0) {
     throw new Error("Nothing to paste. Copy something first.");
   }
   const picks: EditPicks = {
     shapes: input.clip.shapes.map((shape) => ({ ...shape, id: newShapeId() })),
     devices: input.clip.devices.filter((device) => input.stencil.blocks.some((block) => block.id === device.blockId)),
+    pathways: [...(input.clip.pathways ?? [])],
   };
   return copyPicks({ sheet: input.sheet, devices: input.devices, stencil: input.stencil, picks, placements: [translation(input.dxIn, input.dyIn)] });
 }

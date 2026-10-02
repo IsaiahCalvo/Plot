@@ -16,14 +16,16 @@ import { swapDevices } from "./camera-swap.ts";
  * three-piece stack. The PTZ on a wall is Rock Center P3 (pendant kit on a
  * wall arm) swapped the same way.
  *
- * The pole cameras with their cable runs (outdoor CAT6 A7, or fiber with a
- * media converter and its power) and the LPR bullet have no Schneider page:
+ * The pole cameras with their cable runs (outdoor CAT6 A7, or fiber to an
+ * outdoor PoE switch) and the LPR bullet have no Schneider page:
  * they are generated from Columbia O2's own inputs (words, boxes, surge and
  * ground) with EDC's parts in the chain.
  */
 
 const MOUNTING = "Refer to camera mounting instructions for additional information";
 const DITEK = "Ditek, PoE Surge Protector, DTK-MRJPOE";
+/** Pole switch (Isaiah, 2026-10-02): hardened outdoor PoE switch with an SFP uplink, on its pole mount kit. */
+const NETWAY = "Altronix, Outdoor PoE Switch, NetWaySP4BTWPX, with PMK2 Pole Mount Kit";
 const BOX = { id: "JB", label: "Weatherproof Junction Box (by others)", key: "Weatherproof Junction Box, NEMA 4X (by others)" };
 const GROUND = { wire: "Ground Wire 14 AWG Min, Max. 25 Ohms", to: "To Pole Ground (by others)" };
 
@@ -65,7 +67,12 @@ export const EDC_N12 = pole("N12", "Verkada Outdoor Dome – Pole, Outdoor CAT6"
   notes: [MOUNTING, "Run over 328 ft (100 m): use the fiber pole camera, N13."],
 });
 
-/** N13: the same pole camera on a long run: fiber to a media converter with PoE out, its power supply, surge and ground. */
+/**
+ * N13: the same pole camera on a long run, fed by fiber. Isaiah's ruling
+ * (2026-10-02): poles get an Altronix NetWaySP4BTWPX outdoor PoE switch on the
+ * PMK2 pole kit, not a generic media converter. The NetWay has its own power
+ * supply, so 120VAC lands on the switch and no separate supply is drawn.
+ */
 export const EDC_N13 = pole("N13", "Verkada Outdoor Dome – Pole, Fiber", {
   camera: "CD63-E",
   mounts: DOME_MOUNTS,
@@ -73,11 +80,10 @@ export const EDC_N13 = pole("N13", "Verkada Outdoor Dome – Pole, Fiber", {
   home: "To Fiber Switch SFP Port",
   homeCallout: ["Fiber (N1 or N2)", "In Conduit"],
   chain: [
-    { kind: "converter", label: "Media Converter", within: "JB", key: "Media Converter, Hardened, SFP to PoE+ (by others)", connector: "lc", ports: ["SFP", "PoE Out"], rank: 20 },
+    { kind: "converter", label: "Outdoor PoE Switch", within: "JB", key: NETWAY, connector: "lc", ports: ["SFP", "PoE Out"], rank: 20 },
     ...surgeToCamera(21),
   ],
-  sides: [{ kind: "psu", label: "Power Supply", feeds: 0, code: "F1", cable: "F1", within: "JB", key: "Power Supply for Media Converter (by others)", home: "120VAC (by others)", rank: 22 }],
-  notes: [MOUNTING, "Use fiber where the run is over 328 ft (100 m). 120VAC to the pole box by the electrician."],
+  notes: [MOUNTING, "Use fiber where the run is over 328 ft (100 m).", "120VAC to the NetWay switch by the electrician. The switch has its own power supply."],
 });
 
 /** Q3: Verkada telephoto bullet for license plates on a pole, at Verkada's 8 to 10 ft. */

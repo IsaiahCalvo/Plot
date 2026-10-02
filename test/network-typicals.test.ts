@@ -38,7 +38,9 @@ describe("network typicals", () => {
     const w = words(generateTypical(NET_W2).drawing.prims);
     expect(w).toContain("Front View");
     expect(w).toContain("Side View");
-    expect(w).toContain("4'-11\"");
+    // Wall APs mount at 10 ft by default (Isaiah, 2026-10-02); K2A's 4'-11" dimension follows the AP's height.
+    expect(w).toContain("10'-0\"");
+    expect(w).not.toContain("4'-11\"");
     expect(w.join(" ")).toContain("HPE Aruba, Wi-Fi 6E Access Point, AP-635");
     expect(w.join(" ")).not.toContain("Aiphone");
     expect(w.join(" ")).not.toContain("Video Substation");

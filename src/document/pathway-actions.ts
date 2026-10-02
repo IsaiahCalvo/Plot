@@ -170,3 +170,36 @@ export function deletePathwayOn(sheet: Sheet, pathwayId: string): Sheet {
 export function applyPathwayAction(sheet: Sheet, devices: readonly PlacedLike[], action: PathwayAction): Sheet {
   return action.type === "drawPathway" ? drawPathwayOn(sheet, devices, action) : editPathwayOn(sheet, devices, action);
 }
+
+/**
+ * The picked Pathways with every point carried by `to`, kept inside the
+ * Viewport: a Move, Rotate, Scale or Mirror on a pick that holds routes.
+ */
+export function carryPathwaysOn(sheet: Sheet, pathwayIds: readonly string[], to: (point: Point) => Point): Sheet {
+  const wanted = new Set(pathwayIds);
+  if (wanted.size === 0 || !sheet.pathways?.some((item) => wanted.has(item.id))) return sheet;
+  refuseLocked(sheet);
+  const view = viewportBoxInches(sheet);
+  const keep = (point: Point): Point => ({ xIn: Math.min(view.w, Math.max(0, point.xIn)), yIn: Math.min(view.h, Math.max(0, point.yIn)) });
+  return { ...sheet, pathways: sheet.pathways.map((item) => (wanted.has(item.id) ? { ...item, points: item.points.map((point) => keep(to(point))) } : item)) };
+}
+
+/**
+ * Copies of Pathways, each with a fresh id and its points carried by `to`.
+ * A copy serves the copies of its Devices made in the same step
+ * (`copyOf` maps an original Device id to its copy); a Device left behind is
+ * not served by the copy.
+ */
+export function copyPathwaysOn(sheet: Sheet, pathways: readonly Pathway[], to: (point: Point) => Point, copyOf: ReadonlyMap<string, string>): { sheet: Sheet; made: string[] } {
+  if (pathways.length === 0) return { sheet, made: [] };
+  refuseLocked(sheet);
+  const view = viewportBoxInches(sheet);
+  const keep = (point: Point): Point => ({ xIn: Math.min(view.w, Math.max(0, point.xIn)), yIn: Math.min(view.h, Math.max(0, point.yIn)) });
+  const made = pathways.map((pathway) => ({
+    ...structuredClone(pathway),
+    id: crypto.randomUUID(),
+    points: pathway.points.map((point) => keep(to(point))),
+    deviceIds: pathway.deviceIds.flatMap((id) => (copyOf.has(id) ? [copyOf.get(id)!] : [])),
+  }));
+  return { sheet: { ...sheet, pathways: [...(sheet.pathways ?? []), ...made] }, made: made.map((item) => item.id) };
+}

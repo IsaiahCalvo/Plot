@@ -126,6 +126,7 @@ function onClick(event: MouseEvent): void {
     made = { action: { type: "addCloset", closet: { buildingFloor: sheet?.buildingFloor ?? 1, building: sheet?.building ?? "" } }, done: "Closet added" };
   } else if (data.clMain) made = { action: { type: "setMainCloset", closetId: data.clMain }, done: "Main closet set" };
   else if (data.clDelete) made = { action: { type: "deleteCloset", closetId: data.clDelete }, done: "Closet deleted" };
+  else if (target.hasAttribute("data-cl-labels-reset")) made = { action: { type: "resetRiserLabels" }, done: "Riser labels put back" };
   else if (data.clBbDelete) made = { action: { type: "deleteBackbone", backboneId: data.clBbDelete }, done: "Backbone deleted" };
   else if (data.clBbAdd) {
     const to = plan.closets.find((closet) => closet.id === plan.mainId && closet.id !== data.clBbAdd) ?? plan.closets.find((closet) => closet.id !== data.clBbAdd);
