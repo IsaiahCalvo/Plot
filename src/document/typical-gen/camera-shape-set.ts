@@ -1,6 +1,7 @@
 import { backBox, bracket, bullet, cornerWedge, dome, fisheye, multiSensor, pendantCap, poleMount, ptz, recessedCan, sensorHead, mountArt, sideArt, wallArm, xlArm } from "./camera-shapes.ts";
 import { VERKADA_MOUNT_ART } from "./symbols/verkada-mount-art.ts";
 import { VERKADA_SIDE_ART } from "./symbols/verkada-side-art.ts";
+import { VERKADA_CB63TE_SIDE } from "./symbols/verkada-cb63-art.ts";
 import type { SymbolAsset } from "./symbols/types.ts";
 
 /**
@@ -24,14 +25,17 @@ export const CAMERA_SHAPES: Record<string, SymbolAsset> = {
   vkCB53E: bullet(`${VK}: CB53-E bullet, L 11.85 in, Ø 3.94 in`, 11.85, 3.94, 4.6),
   vkCH53E: sideArt(`${VK}: CH53-E four-head multisensor, Ø 10.32 in, H 4.61 in with mount plate; traced from Verkada's side-view mechanical drawing`, VERKADA_SIDE_ART.ch53, 10.32, 4.61),
   vkCY53E: sideArt(`${VK}: CY53-E two-camera multisensor, 9.96 x 5.63 in, H 4.53 in with mount plate; Verkada's own side-view line drawing`, VERKADA_SIDE_ART.cy53, 9.96, 4.53),
-  vkCB63TE: bullet(`${VK}: CB63-TE telephoto bullet, L 11.85 in, Ø 3.94 in (CB63-TE datasheet p.3)`, 11.85, 3.94, 4.6),
+  // Verkada's own side view: the built-in visor is the body's top line and slanted front, not a loose line (edc-library-reaudit, Q3).
+  vkCB63TE: mountArt(`${VK}: CB63-TE telephoto bullet, L 11.85 in, Ø 3.94 in, Verkada's side view with its built-in visor (CB63-TE datasheet p.3)`, { prims: VERKADA_CB63TE_SIDE, anchors: { lens: [0, 11.74] } }),
   vkCP63E: ptz(`${VK}: CP63-E PTZ, Ø 10.08 in, H 13.23 in without its pendant cap, 15.98 in with it (CP63-E datasheet p.3)`, 10.08, 13.23),
   vkCP63Cap: pendantCap(`${VK}: CP63-E pendant cap, included with the camera; 2.75 in tall (15.98 in with the cap less 13.23 in without, datasheet p.3); width not published, drawn at 6.0 in`, 6.0, 2.75),
   vkXLArm: xlArm("Verkada ACC-MNT-XLARM-1 side view, traced from Verkada's dimension drawing (accessories catalog p.13): 215.9 mm reach, 183.4 mm plate; 1.5 in NPT hub for the pendant cap (XLARM install guide p.5)"),
   vkCM42Ssensor: sensorHead(`${VK}: CM42-S sensor unit, 1.43 x 1.87 x 1.58 in`, 1.43, 1.87),
-  vkPend: pendantCap(`${VK_MNT} (ACC-MNT-PEND-1)`, 6.1, 3.2),
-  vkArm: wallArm(`${VK_MNT} (ACC-MNT-ARM-1)`, 9.5, 3.2, 5.5),
-  vkCorner: bracket(`${VK_MNT} (ACC-MNT-CORNER-1)`, 3.0, 7.0, "corner"),
+  // Verkada accessories catalog (docs.verkada.com/docs/accessories-overview.pdf), read 2026-10-02.
+  vkPend: pendantCap("Verkada ACC-MNT-PEND-1 side view (accessories catalog p.16): Ø 155 mm, 35.9 mm tall with its male 1.5 in NPT neck", 6.1, 1.41, 1.9),
+  vkYPend: pendantCap("Verkada ACC-MNT-YPEND-1 side view (accessories catalog p.23): 254 x 140 mm, 1.4 in body under a 0.43 in male 1.5 in NPT neck", 10.0, 1.83, 1.9),
+  vkArm: wallArm("Verkada ACC-MNT-ARM-1 side view (accessories catalog p.6): 235 mm reach, 128 mm plate, 1.5 in female NPT down at the arm's end", 9.25, 3.2, 5.04),
+  vkCorner: bracket("Verkada ACC-MNT-CORNER-1 (accessories catalog p.14): face plate 190 mm tall, 201 mm out from the corner", 7.9, 7.5, "corner"),
   vkPole: poleMount("Verkada ACC-MNT-POLE-1 side view, traced from Verkada's dimension drawing (accessories catalog p.15): 195 x 79.9 mm"),
   vkRec: recessedCan(`${VK_MNT} (ACC-MNT-REC-2)`, 6.5, 4.0, 8.3),
   vkHRec: recessedCan(`${VK_MNT} (ACC-MNT-HREC-1)`, 10.6, 4.4, 12.8),

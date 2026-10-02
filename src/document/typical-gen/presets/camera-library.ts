@@ -3,7 +3,7 @@ import { CAMERA_N1 } from "./camera-n1.ts";
 import { RC_N2, RC_N3, RC_O1, RC_P1, RC_P3, RC_P4, RC_Q2, RC_R1 } from "./camera-rock-center.ts";
 import { COL_N2, COL_N3, COL_O2 } from "./camera-columbia.ts";
 import { swapDevices } from "./camera-swap.ts";
-import { EDC_POLE_PTZ_LPR } from "./camera-pole-ptz-lpr.ts";
+import { EDC_POLE_PTZ_LPR, EDC_S2 } from "./camera-pole-ptz-lpr.ts";
 
 /**
  * EDC's camera typical library: the lines EDC sells (Verkada, i-PRO, Hanwha)
@@ -20,13 +20,68 @@ import { EDC_POLE_PTZ_LPR } from "./camera-pole-ptz-lpr.ts";
 
 export { swapDevices };
 
+/**
+ * Columbia O2 with its devices swapped, drawn as one joined stack (as S1):
+ * the pole mount ends at the pole's face, the arm fixes to it, and the cap
+ * (where there is one) and the camera hang from the arm's thread, all at the
+ * maker's sizes. O2's arm underside (135, 139) and pendant canopy (427 to
+ * 445) go with the Axis parts they drew; O2's surge protector bubble "2"
+ * (50, 51) named his pendant kit, so it goes, as on S1. `move`: bubbles
+ * that follow their new parts.
+ */
+const O2_DROP = [135, 139, 427, 430, 431, 432, 442, 443, 444, 445, 50, 51];
+
+function onO2Pole(spec: TypicalSpec, parts: string[], move: NonNullable<TypicalSpec["sceneMove"]>, more: Partial<TypicalSpec> = {}): TypicalSpec {
+  return { ...spec, sceneStack: { parts, box: [1.82, 1.4722, 0.2644, 0.5278] }, sceneDrop: O2_DROP, sceneMove: move, ...more };
+}
+
+/**
+ * Rock Center P3 with its devices swapped, drawn as one joined stack (as S2):
+ * the arm's plate on the stone wall's outer face (x 1.8125 in), the cap on
+ * the arm's 1.5 in NPT end and the camera on the cap, at Verkada's sizes and
+ * S2's scale. P3's white masks (54, 55, 59) would hide the new art; the patch
+ * cord (99) enters the plate's back through the wall, as on S2. `box`: the
+ * first part's box, its right edge on the wall face.
+ */
+function onP3Wall(spec: TypicalSpec, parts: string[], move: NonNullable<TypicalSpec["sceneMove"]>, box: [number, number, number, number] = [1.0707, 1.071, 0.7418, 0.3352], more: Partial<TypicalSpec> = {}): TypicalSpec {
+  return { ...spec, sceneStack: { parts, rot: 0, box }, sceneDrop: [54, 55, 59], scenePaths: { 99: EDC_S2.scenePaths![99]! }, sceneMove: move, ...more };
+}
+
 // N: domes.
 export const EDC_N1 = swapDevices(CAMERA_N1, "N1", "Verkada Fixed Dome – Recessed or Surface Ceiling", { CAM: "CD43", MK: "ACC-MNT-REC-2" });
 export const EDC_N2 = swapDevices(RC_N3, "N2", "Verkada Fixed Dome – Pendant", { CAM: "CD43" });
 export const EDC_N3 = swapDevices(RC_N2, "N3", "Verkada Fixed Dome – Wall", { CAM: "CD43" });
-export const EDC_N4 = swapDevices(RC_P3, "N4", "Verkada Outdoor Dome – Wall Arm", { CAM: "CD63-E", MK1: "ACC-MNT-PEND-1", MK2: "ACC-MNT-ARM-1" });
-export const EDC_N5 = swapDevices(RC_P3, "N5", "Verkada Outdoor Dome – Corner", { CAM: "CD63-E", MK1: "ACC-MNT-ARM-1", MK2: "ACC-MNT-CORNER-1" });
-export const EDC_N6 = swapDevices(COL_O2, "N6", "Verkada Outdoor Dome – Pole", { CAM: "CD63-E", MK1: "ACC-MNT-PEND-1", MK2: "ACC-MNT-ARM-1", MK3: "ACC-MNT-POLE-1" });
+export const EDC_N4 = onP3Wall(swapDevices(RC_P3, "N4", "Verkada Outdoor Dome – Wall Arm", { CAM: "CD63-E", MK1: "ACC-MNT-PEND-1", MK2: "ACC-MNT-ARM-1" }), ["MK2", "MK1", "CAM"], [
+  { items: [57, 58], by: [0.257, -0.45] },
+  { items: [81, 82], by: [0.257, -0.233] },
+  { items: [83, 84], by: [0.127, -0.09] },
+]);
+/**
+ * N5: Verkada's dome on an outside corner takes three mounts: the corner
+ * mount, the arm on its face plate, and the pendant cap on the arm (ARM-1
+ * lists CORNER-1 and PEND-1 as its mounts, accessories catalog p.6; CORNER-1
+ * p.14; PEND-1 p.16). P3 keys two, so the corner mount takes a fifth key line
+ * and bubble, copied from P3's own, and the notes move down one line.
+ */
+const P3_CORNER: TypicalSpec = { ...RC_P3, parts: [...RC_P3.parts, { ...RC_P3.parts.find((p) => p.id === "MK2")!, id: "MK3" }] };
+const KEY_STEP = 0.1327;
+export const EDC_N5 = onP3Wall(
+  swapDevices(P3_CORNER, "N5", "Verkada Outdoor Dome – Corner", { CAM: "CD63-E", MK1: "ACC-MNT-PEND-1", MK2: "ACC-MNT-ARM-1", MK3: "ACC-MNT-CORNER-1" }),
+  ["MK3", "MK2", "MK1", "CAM"],
+  [
+    { items: [91, 92, 93, 94], by: [0, KEY_STEP] },
+    { items: [57, 58], by: [-0.4845, -0.315] },
+    { items: [81, 82], by: [-0.4845, -0.132] },
+    { items: [83, 84], by: [-0.606, -0.05] },
+  ],
+  [1.1785, 0.972, 0.634, 0.6015],
+  { sceneCopy: [{ items: [88, 89, 90], by: [0, KEY_STEP], text: { 90: "5" }, bind: { 89: "key:MK3" } }, { items: [83, 84], by: [0, 0], text: { 84: "5" } }] },
+);
+export const EDC_N6 = onO2Pole(swapDevices(COL_O2, "N6", "Verkada Outdoor Dome – Pole", { CAM: "CD63-E", MK1: "ACC-MNT-PEND-1", MK2: "ACC-MNT-ARM-1", MK3: "ACC-MNT-POLE-1" }), ["MK3", "MK2", "MK1", "CAM"], [
+  { items: [241, 242], by: [0.176, 0.026] },
+  { items: [448, 449], by: [0.165, 0.118] },
+  { items: [245, 246], by: [-0.1, 0.15] },
+]);
 export const EDC_N7 = swapDevices(COL_N2, "N7", "Verkada Mini Dome – Surface Ceiling", { CAM: "CM42" });
 export const EDC_N8 = swapDevices(RC_P1, "N8", "i-PRO Indoor Dome – Recessed Ceiling", { CAM: "WV-S22500-V3L", MK1: "WV-QEM500-W" });
 export const EDC_N9 = swapDevices(RC_Q2, "N9", "i-PRO Outdoor Dome – Wall", { CAM: "WV-S25500-V3LN" });
@@ -46,8 +101,19 @@ export const EDC_Q2 = swapDevices(RC_Q2, "Q2", "i-PRO Outdoor Bullet – Exterio
 
 // R: multi-sensor and dual-lens.
 export const EDC_R1 = swapDevices(RC_N3, "R1", "Verkada Multisensor – Pendant", { CAM: "CH53-E" });
-export const EDC_R2 = swapDevices(RC_P3, "R2", "Verkada Dual-Sensor – Wall Arm", { CAM: "CY53-E", MK1: "ACC-MNT-PEND-1", MK2: "ACC-MNT-ARM-1" });
-export const EDC_R3 = swapDevices(COL_O2, "R3", "i-PRO Multi-Sensor – Pole", { CAM: "WV-S8544L", MK2: "WV-QWL500-W", MK3: "WV-QPL500-W" });
+// The CY53-E takes its own two-camera pendant cap on the arm (accessories catalog p.23); ACC-MNT-PEND-1 fits domes (p.16).
+export const EDC_R2 = onP3Wall(swapDevices(RC_P3, "R2", "Verkada Dual-Sensor – Wall Arm", { CAM: "CY53-E", MK1: "ACC-MNT-YPEND-1", MK2: "ACC-MNT-ARM-1" }, { MK1: "Verkada, Pendant Cap, ACC-MNT-YPEND-1" }), ["MK2", "MK1", "CAM"], [
+  { items: [57, 58], by: [0.257, -0.533] },
+  { items: [81, 82], by: [0.257, -0.213] },
+  { items: [83, 84], by: [0.127, -0.09] },
+]);
+// i-PRO's camera fixes to the bracket by its own attachment plate (WV-QWL500-W operating instructions, step 5), not a pendant kit;
+// the camera's published size includes that plate, so bubble 2 names the camera's top.
+export const EDC_R3 = onO2Pole(swapDevices(COL_O2, "R3", "i-PRO Multi-Sensor – Pole", { CAM: "WV-S8544L", MK2: "WV-QWL500-W", MK3: "WV-QPL500-W" }, { MK1: "i-PRO, Attachment Plate (included with Camera)" }), ["MK3", "MK2", "CAM"], [
+  { items: [241, 242], by: [0.56, -0.36] },
+  { items: [448, 449], by: [0.093, 0] },
+  { items: [245, 246], by: [-0.053, 0.213] },
+], { sceneSwap: ["CAM", "MK1", "MK2", "MK3"], sceneDrop: [...O2_DROP, 275] });
 export const EDC_R4 = swapDevices(RC_R1, "R4", "Hanwha Multi-Directional – Surface Ceiling", { CAM: "PNM-7000VD" });
 
 /** The EDC library camera typicals. */

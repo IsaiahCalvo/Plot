@@ -43,7 +43,9 @@ export function drawFeed(pen: Pen, c: CableSpec, supply: PartSpec, fed: PartSpec
   const out: Prim[] = [];
   const n = c.conductors.length;
   const pitch = pt(12);
-  const fan = pt(16);
+  // Long enough that each color word stands one text height clear of both box edges (edc-library-reaudit, N13).
+  const fan = pt(26);
+  const clear = pt(5);
   const x0 = b.x + b.w;
   const x1 = sb.x;
   const ys = c.conductors.map((_, i) => y + (i - (n - 1) / 2) * pitch);
@@ -63,8 +65,9 @@ export function drawFeed(pen: Pen, c: CableSpec, supply: PartSpec, fed: PartSpec
     out.push(...openTerminal(x0 - inset, cy), ...openTerminal(x1 + inset, cy));
     if (left) out.push({ t: "text", x: x0 - inset - pt(3.5), y: cy + pt(1.6), s: sign(left), size: TEXT.body, anchor: "end", tag: "terminalName" });
     if (right) out.push({ t: "text", x: x1 + inset + pt(3.5), y: cy + pt(1.6), s: sign(right), size: TEXT.body, anchor: "start", tag: "terminalName" });
-    // Color words over each conductor, both ends.
-    for (const wx of [x0 + fan / 2 - pt(1), x1 - fan / 2 + pt(1)]) out.push({ t: "text", x: wx, y: cy - pt(1.5), s: k.color, size: TEXT.body, anchor: "middle", tag: "conductorColor" });
+    // Color words over each conductor, both ends, one text height in from the box edge.
+    out.push({ t: "text", x: x0 + clear, y: cy - pt(1.5), s: k.color, size: TEXT.body, anchor: "start", tag: "conductorColor" });
+    out.push({ t: "text", x: x1 - clear, y: cy - pt(1.5), s: k.color, size: TEXT.body, anchor: "end", tag: "conductorColor" });
   });
   return out;
 }
