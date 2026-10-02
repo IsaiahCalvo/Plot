@@ -77,7 +77,7 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
             <div class="meta-col">
               <div class="meta-cell">
                 <div class="lab">Drawing Size</div>
-                <div class="val"${field("drawingSize", { readOnly: true })}>${esc(drawingSizeLabel(sheet))}</div>
+                <div class="val"${field("drawingSize", { readOnly: true })}>${esc(drawingSizeLabel(sheet, document.printPaper))}</div>
               </div>
               <div class="meta-cell">
                 <div class="lab">Drawing Scale</div>

@@ -172,7 +172,7 @@ function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sh
   drawTitleBlockStrip(page, {
     systemsDescription: tb.systemsDescription,
     sheetInSet: formatSheetInSet(document, sheet.id),
-    drawingSize: drawingSizeLabel(sheet),
+    drawingSize: drawingSizeLabel(sheet, document.printPaper),
     drawingNumber: drawingNumber(sheet.id),
     drawingScale: titleBlockScaleLabel(sheet),
     projectName: tb.projectName,

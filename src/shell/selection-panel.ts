@@ -947,7 +947,7 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
   const sheetRows = `
     ${row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Sheet name", data: `data-sheet-id="${esc(sheet.id)}"` }))}
     ${row("Floor", input(floor))}
-    ${row("Paper", stat(drawingSizeLabel(sheet)))}
+    ${row("Paper", stat(drawingSizeLabel(sheet, document.printPaper), "Change it for the whole set with the Project's Paper pick"))}
     ${row("Scale", scale)}
     ${row("For Record", forRecordSeg(sheet))}
     ${underlay ? "" : row("Underlay", stat("None", "Place floor plan puts a PDF or a picture here"))}`;

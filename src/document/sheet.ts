@@ -243,9 +243,12 @@ export function titleBlockScaleLabel(sheet: Sheet): string {
   return label === "None" ? "NTS" : label;
 }
 
-export function drawingSizeLabel(sheet: Sheet): string {
-  return sheet.template.paper.name;
+/** The Drawing Size the title block prints: the set's paper (11 x 17 when the set prints on it), else the template's, Arch D. */
+export function drawingSizeLabel(sheet: Sheet, printPaper?: "archD" | "ansiB"): string {
+  return printPaper === "ansiB" ? "11 x 17" : sheet.template.paper.name;
 }
+
+
 
 export type PlotLike = {
   readonly sections: readonly { readonly sheets: readonly Sheet[] }[];
