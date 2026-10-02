@@ -1,10 +1,11 @@
+import { launchChromium } from "./launch-chromium.ts";
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { type Browser, type BrowserContext, type Page } from "playwright";
 import { openApp, warmApp } from "./walk-page.ts";
 
 
@@ -92,7 +93,7 @@ describe("typing Notes", () => {
 
   beforeAll(async () => {
     server = await startServer();
-    browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
+    browser = await launchChromium();
     context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     await warmApp(context, server.baseUrl);
   }, 240_000);
