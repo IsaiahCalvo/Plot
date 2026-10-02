@@ -122,8 +122,9 @@ describe("job number on the title block", () => {
   });
 
   it("still hides the job number on the cover when it is empty", () => {
-    expect(coverLines(coverFacts(job())).map((l) => l.value).join(" ")).not.toContain("Job Number");
-    expect(coverLines(coverFacts(job("  "))).map((l) => l.value).join(" ")).not.toContain("Job Number");
-    expect(coverLines(coverFacts(job("EDC-2291"))).map((l) => l.value)).toContain("Job Number: EDC-2291");
+    expect(coverLines(coverFacts(job())).map((l) => l.value).join(" ")).not.toMatch(/(Job|Project) Number/);
+    expect(coverLines(coverFacts(job("  "))).map((l) => l.value).join(" ")).not.toMatch(/(Job|Project) Number/);
+    // The cover words are front-of-set's, after Schneider's covers: "Project Number".
+    expect(coverLines(coverFacts(job("EDC-2291"))).map((l) => l.value)).toContain("Project Number: EDC-2291");
   });
 });

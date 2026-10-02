@@ -90,10 +90,11 @@ describe("plot command layer: proof snags", () => {
     expect(help.usage).toMatch(/--typical A1 \([^)]*detail Sheet/);
     expect(help.summary).toMatch(/detail Sheet \(like L01\)/);
     await ok("typical", "new", JOB, "--kind", "door", "--wiring", await presetFile("Door B4"));
-    await ok("device", "add", JOB, "--block", "CR");
+    // The card reader's default typical (A6) comes in with the first one, so the detail Sheet may already arrive at add.
+    const added = await ok("device", "add", JOB, "--block", "CR");
     const tag = (await ok("device", "list", JOB))[0].device;
     const step = await ok("device", "set", JOB, tag, "--typical", "B4");
-    expect(JSON.stringify(step.changes)).toMatch(/L01/);
+    expect(JSON.stringify([added, step.changes])).toMatch(/L01/);
   });
 
   it("save-to-library --dry-run writes nothing, and a shipped code is not hidden without --replace", async () => {

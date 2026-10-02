@@ -43,7 +43,8 @@ describe("plot front", () => {
     await ok("front", "revision", JOB, "--description", "Revised per comments", "--sheets", "B01");
     const front = await ok("front", "show", JOB);
     expect(front.issues.map((i: any) => [i.revision, i.description, i.sheets])).toEqual([
-      ["0", "Issued for Submittal", ["A01", "A02", "A03", "B01", "B02"]],
+      // The camera takes its default typical, N1, so its detail Sheet O01 is in the set too.
+      ["0", "Issued for Submittal", ["A01", "A02", "A03", "B01", "B02", "O01"]],
       ["1", "Revised per comments", ["B01"]],
     ]);
     expect(front.drawingList.rows.find((r: any) => r.sheet === "B01").issued).toEqual(["0", "1"]);

@@ -41,7 +41,10 @@ export function useJob(setup: (cli: Cli) => Promise<void> = async () => {}): Cli
   beforeEach(async () => {
     root = mkdtempSync(path.join(tmpdir(), "plot-agent-v4-"));
     await cli.ok("job", "new", JOB, "--name", "Maple Street School");
-    await cli.ok("sheet", "add", JOB, "--section", "B", "--name", "First Floor", "--floor", "1");
+    // `job new` starts a job with A01 to A03 and B01 (decisions-fixes). These tests add the front
+    // themselves, so drop it, and make B01 the first floor.
+    for (const sheet of ["A01", "A02", "A03"]) await cli.ok("sheet", "delete", JOB, sheet);
+    await cli.ok("sheet", "floor", JOB, "B01", "--floor", "1");
     await cli.ok("sheet", "add", JOB, "--section", "B", "--name", "Second Floor", "--floor", "2");
     await setup(cli);
   });
