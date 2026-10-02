@@ -40,7 +40,7 @@ const block: Entry = { kind: "verb", label: "Block", icon: "block", key: keyText
 const notesFrame: Entry = { kind: "verb", label: "Notes frame", icon: "notes", key: "N", attrs: `data-forward="[data-add-notes]"` };
 const marker: Entry = { kind: "verb", label: "Marker", icon: "marker", key: MARKER_KEY, attrs: `data-forward="[data-place-marker]"` };
 const calibrate: Entry = { kind: "verb", label: "Calibrate Drawing Scale", icon: "ruler", attrs: `data-forward="[data-calibrate-start]"` };
-const mapBackground: Entry = { kind: "verb", label: "Map background", icon: "map", attrs: "data-map-open" };
+const mapBackground: Entry = { kind: "verb", label: "Map background…", icon: "map", attrs: "data-map-open" };
 const group: Entry = { kind: "verb", label: "Group", icon: "group", key: keyText("group"), attrs: `data-forward="[data-group-pick]"` };
 const ungroup: Entry = { kind: "verb", label: "Ungroup", icon: "ungroup", key: keyText("ungroup"), attrs: `data-forward="[data-ungroup-pick]"` };
 
