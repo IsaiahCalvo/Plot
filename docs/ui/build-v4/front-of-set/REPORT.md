@@ -2,8 +2,8 @@
 
 ## What I built
 
-- **New jobs start with A01 Cover, A02 Legend, A03 Drawing List.** Each has the normal title block, and Drawing Scale reads None. Older jobs get an "Add front Sheets" button.
-- **Cover**, like SE-011's Title Page. It reads project, site, address and Systems from the title blocks, and the date and revision from the newest issue. Submittal number, job number and "Reflects" print only when typed. Notes use the cover's Notes frame. A status pick list sets the For Record stamp on every Sheet.
+- **New jobs start with A01 Cover, A02 Legend, A03 Drawing List.** Older jobs get an "Add front Sheets" button.
+- **Cover**, like SE-011's Title Page. It reads project, site, address and Systems from the title blocks, and the date and revision from the newest issue. Submittal number, job number and "Reflects" print only when typed. A status pick list sets the For Record stamp on every Sheet.
 - **Legend**:
   - Symbols: only the kinds placed. You can add or hide a row.
   - Abbreviations: only codes the set uses, plus your own.
