@@ -2,7 +2,8 @@
 
 Everything here is in PDF points (page origin top left, y down) until to_view() turns
 pieces into inches. A piece is {"w": stroke width in points or None for a fill-only
-shape, "closed": bool, "segs": [("l", p0, p1) | ("c", p0, c1, c2, p1), ...]}.
+shape, "closed": bool, "segs": [("l", p0, p1) | ("c", p0, c1, c2, p1), ...],
+"dash": dash lengths or None, "fill": bool (painted inside, like an arrowhead)}.
 """
 import math
 
@@ -143,6 +144,12 @@ def _drawings(page):
         yield d, sc
 
 
+def _dash(s):
+    """A stroke's dash pattern as a tuple of lengths (points), or None for a solid line."""
+    nums = [float(v) for v in str(s or "").split("]")[0].strip("[ ").split() if v]
+    return tuple(round(v, 2) for v in nums) if any(nums) else None
+
+
 def lift(page, clip):
     """Every stroked or filled shape that shows inside clip, cut to it. Text is never read.
     Lines of one style are chained across drawings: some PDFs split one outline over many."""
@@ -163,23 +170,24 @@ def lift(page, clip):
         if (d.get("stroke_opacity") if stroked else d.get("fill_opacity")) == 0:
             continue  # invisible
         w = round(float(d.get("width") or 0), 3) if stroked else None
-        segs = groups.setdefault(w, [])
+        style = (w, _dash(d.get("dashes")) if stroked else None, "f" in (d.get("type") or ""))
+        segs = groups.setdefault(style, [])
         for it in _items(d):
             for c in _clip(it, r):
                 if c[0] == "l":
                     a_, b_ = sorted([(round(c[1][0], 2), round(c[1][1], 2)), (round(c[2][0], 2), round(c[2][1], 2))])
-                    key = (w, a_, b_)
+                    key = (style, a_, b_)
                 else:
-                    key = (w,) + tuple(round(v, 2) for p in c[1:] for v in p)
+                    key = (style,) + tuple(round(v, 2) for p in c[1:] for v in p)
                 if key in seen:
                     continue  # the same line drawn twice
                 seen.add(key)
                 if math.dist(c[1], c[-1]) > 1e-6 or c[0] == "c":
                     segs.append(c)
     pieces = []
-    for w, segs in groups.items():
-        for closed, run in _chain(segs, w is None, max(EPS, 0.75 * w) if w else EPS):
-            pieces.append({"w": w, "closed": closed, "segs": run})
+    for (w, dash, filled), segs in groups.items():
+        for closed, run in _chain(segs, filled or w is None, max(EPS, 0.75 * w) if w else EPS):
+            pieces.append({"w": w, "closed": closed, "segs": run, "dash": dash, "fill": filled})
     return pieces
 
 
