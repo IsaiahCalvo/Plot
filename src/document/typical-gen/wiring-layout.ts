@@ -16,6 +16,8 @@ export const MIN_COLUMN_GAP = 0.3;
 /** SE-011 device gaps: 19.14 pt next to a screw-terminal box, 31.72 pt between two pigtail devices (room for both lead colours). */
 const DEVICE_GAP = pt(19.14);
 const LEAD_GAP = pt(31.72);
+/** Room for an RJ45 jack beside a terminal strip: a jack-only box is 45 pt wide. */
+const JACK_ROOM = pt(45);
 
 export interface DeviceSlot {
   part: PartSpec;
@@ -29,6 +31,8 @@ export interface DeviceSlot {
    * shows every terminal: the unused ones get no wire stub, as SE-011 draws them.
    */
   wired?: Set<string>;
+  /** Where a cable plugs into the box's RJ45 when the box also has screw terminals. */
+  jackX?: number;
 }
 
 export interface WiringPlan {
@@ -76,12 +80,22 @@ export function usedTerminals(spec: TypicalSpec, part: PartSpec): Set<string> {
 }
 
 /**
+ * Readers and intercoms show their whole printed terminal block in maker
+ * order, used or not, as SE-011 G1 draws its card reader (SEC-L07, page 87);
+ * other parts when they ask (`showAllTerminals`).
+ */
+export function showsAll(part: PartSpec): boolean {
+  if (part.showAllTerminals !== undefined) return part.showAllTerminals;
+  return (part.kind === "cardReader" || part.kind === "intercom") && part.terminals.some((t) => !t.lead && !t.jack);
+}
+
+/**
  * The terminals a device box shows. Screw terminals the typical does not use
  * are left off; pigtails stay (the lead is there whether or not it is used,
  * as SE-011 shows the spare white contact lead).
  */
 export function shownTerminals(spec: TypicalSpec, part: PartSpec): Terminal[] {
-  if (part.showAllTerminals) return part.terminals;
+  if (showsAll(part)) return part.showAllTerminals ? part.terminals : part.terminals.filter((t) => !t.jack);
   const used = usedTerminals(spec, part);
   return part.terminals.filter((t) => t.lead || used.has(t.name));
 }
@@ -179,18 +193,24 @@ function placeRow(spec: TypicalSpec, parts: PartSpec[], x0: number): DeviceSlot[
     const terminals = shownTerminals(spec, part);
     // A measured box holds only the terminals it was measured with; a grown part falls back to the generator's pitch.
     const fixed = part.boxLayout && part.boxLayout.pins.length >= part.terminals.length && fitsBox(part, terminals, part.boxLayout) ? part.boxLayout : undefined;
-    const w = fixed ? pt(fixed.w) : deviceWidth(part, terminals, pitch);
+    const pinW = fixed ? pt(fixed.w) : deviceWidth(part, terminals, pitch);
+    // A screw-terminal box with an RJ45 as well (Verkada TD63): the jack gets its own room on the right, clear of the pins.
+    const jackT = part.terminals.find((t) => t.jack);
+    const jackRoom = jackT && !isJack(part) && terminals.length && !fixed ? JACK_ROOM : 0;
+    const w = pinW + jackRoom;
     const pins = new Map<string, number>();
     const offs = pinOffsets(part, terminals, pitch);
     const span = offs.length ? offs[offs.length - 1]! : 0;
-    const start = x + w / 2 - span / 2;
+    const start = x + pinW / 2 - span / 2;
     // A measured box puts each terminal where Schneider does (in the part's own terminal order).
     terminals.forEach((t, i) => {
       const k = part.terminals.indexOf(t);
       pins.set(t.name, fixed && fixed.pins[k] !== undefined ? x + pt(fixed.pins[k]!) : start + offs[i]!);
     });
     const slot: DeviceSlot = { part, terminals, box: { x, y: 0, w, h: 0 }, pins };
-    if (part.showAllTerminals) slot.wired = usedTerminals(spec, part);
+    if (jackRoom) slot.jackX = x + pinW + jackRoom / 2;
+    else if (jackT && fixed && fixed.pins[part.terminals.indexOf(jackT)] !== undefined) slot.jackX = x + pt(fixed.pins[part.terminals.indexOf(jackT)]!);
+    if (showsAll(part)) slot.wired = usedTerminals(spec, part);
     x += w;
     return slot;
   });
@@ -212,7 +232,7 @@ export function planWiring(spec: TypicalSpec, left = 0.35): WiringPlan {
   const pinX = (t: TermRef) => devices.find((d) => d.part.id === t.part)?.pins.get(t.terminal);
   const plugX = (id?: string) => {
     const d = devices.find((s) => s.part.id === id);
-    return d ? d.box.x + d.box.w / 2 : undefined;
+    return d ? (d.jackX ?? d.box.x + d.box.w / 2) : undefined;
   };
   const wish: { id: string; x: number }[] = [];
   const insideParts = spec.parts.filter((p) => p.role === "inEnclosure");
@@ -226,7 +246,14 @@ export function planWiring(spec: TypicalSpec, left = 0.35): WiringPlan {
     if (plug !== undefined) xs.push(plug);
     if (xs.length) wish.push({ id: c.id, x: xs.reduce((a, b) => a + b, 0) / xs.length + pt(c.columnShift ?? 0) });
   }
-  const columns = spreadColumns(wish, spec.layout?.columnGap !== undefined ? pt(spec.layout.columnGap) : MIN_COLUMN_GAP);
+  const gap = spec.layout?.columnGap !== undefined ? pt(spec.layout.columnGap) : MIN_COLUMN_GAP;
+  const columns = spreadColumns(wish, gap);
+  // A cable plugged into a box's own jack drops onto it when the spread moved it and nothing is too close.
+  for (const c of spec.cables) {
+    const jx = devices.find((d) => d.part.id === c.plugTo)?.jackX;
+    if (jx === undefined || !columns.has(c.id)) continue;
+    if ([...columns].every(([id, x]) => id === c.id || Math.abs(x - jx) >= gap - 1e-9)) columns.set(c.id, jx);
+  }
   // A patch cord out of an outlet runs straight on in the outlet's column.
   for (const c of spec.cables.filter(chained)) {
     const feed = spec.cables.find((f) => f.plugTo === c.from);

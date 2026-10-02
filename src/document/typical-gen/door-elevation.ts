@@ -91,6 +91,7 @@ function drawViewParts(spec: TypicalSpec, v: DoorView, aff: Record<string, numbe
     }
   }
   const taps: [number, number][] = [];
+  const routes: [number, number][][] = [];
   const perSide = new Map<number, number>();
   for (const p of wired) {
     if (!jb) break;
@@ -99,10 +100,11 @@ function drawViewParts(spec: TypicalSpec, v: DoorView, aff: Record<string, numbe
     perSide.set(side, k + 1);
     const route = conduitRoute(v, p, aff[p.id]!, jbX, jbY, k);
     out.push({ t: "poly", pts: route, w: WEIGHT.box, tag: "conduit" });
+    routes.push(route);
     const drop = route.findIndex(([vx], j) => j > 0 && Math.abs(vx - route[j - 1]![0]) < 1e-9);
     if (drop > 0 && p.elevation?.tap !== false) taps.push([route[drop]![0], 0]);
   }
-  out.push(...conduitCallout(v, taps));
+  out.push(...conduitCallout(v, taps, routes));
   // Galaxy D2: the floor contact's armored cable runs on from a low box, down and across to the contact, with its own callout.
   for (const p of shown) {
     const src = p.elevation?.from && shown.find((q) => q.id === p.elevation!.from);

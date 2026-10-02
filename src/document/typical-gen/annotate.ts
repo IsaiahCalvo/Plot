@@ -3,6 +3,7 @@ import { BUBBLE_R, px, py, type DoorView } from "./door-view.ts";
 import { formatHeight, keyNumbers } from "./parts.ts";
 import { placeSymbol } from "./symbols/index.ts";
 import type { TypicalSpec } from "./types.ts";
+import { segmentsCross } from "./check.ts";
 
 /** Notes on the elevations: dimensions, callouts, captions, the key list. Spacing from SE-011 SEC-L01. */
 
@@ -47,9 +48,10 @@ export function heightDimension(v: DoorView, x: number, y: number, aff: number, 
  * tap 13.5 pt under it. Several (exit side): stub 6.75 pt over the ceiling at
  * the view's right edge, taps 9 pt under it.
  */
-export function conduitCallout(v: DoorView, taps: [number, number][]): Prim[] {
+export function conduitCallout(v: DoorView, allTaps: [number, number][], routes: [number, number][][] = []): Prim[] {
   const label = v.ctx.conduitByFace?.[v.face] ?? v.ctx.conduit;
-  if (!label || taps.length === 0) return [];
+  if (!label || allTaps.length === 0) return [];
+  const taps = clearTaps(v, allTaps, routes);
   const ceil = py(v, v.ctx.ceilingIn);
   const one = taps.length === 1;
   const o = v.ctx.callout?.one;
@@ -65,10 +67,31 @@ export function conduitCallout(v: DoorView, taps: [number, number][]): Prim[] {
     { t: "text", x: s0 + left * words, y: sy + pt(1.25), s: label, size: TEXT.body, font: v.ctx.calloutFont ?? "arial", anchor: left < 0 ? "end" : "start", tag: "conduitCallout" },
   ];
   for (const [x] of taps) {
-    out.push({ t: "line", x1: s0, y1: sy, x2: x, y2: tapY, w: WEIGHT.thin });
+    out.push({ t: "line", x1: s0, y1: sy, x2: x, y2: tapY, w: WEIGHT.thin, tag: "conduitLeader" });
     out.push(...placeSymbol("conduitTap", x, tapY, { tag: "conduitTap" }));
   }
   return out;
+}
+
+/**
+ * The taps a fanned callout may point at: a leader that would cross another
+ * conduit on its way is dropped (SE-011 G1 points one leader per side, clear
+ * of every run). The tap nearest the words always keeps its leader.
+ */
+function clearTaps(v: DoorView, taps: [number, number][], routes: [number, number][][]): [number, number][] {
+  if (taps.length < 2 || !routes.length) return taps;
+  const ceil = py(v, v.ctx.ceilingIn);
+  const m = v.ctx.callout?.many;
+  const tapY = ceil + pt(m?.below ?? 9);
+  const sy = ceil - pt(m?.above ?? 6.75);
+  const s0 = px(v, v.totalIn) + pt(m?.dx ?? 0);
+  const segsOf = (r: [number, number][]) => r.slice(1).map((q, i) => ({ net: "", x1: r[i]![0], y1: r[i]![1], x2: q[0], y2: q[1] }));
+  // A tap sits on its own conduit's drop; only the other runs count.
+  const own = (r: [number, number][], x: number) => segsOf(r).some((s) => Math.abs(s.x1 - x) < 1e-9 && Math.abs(s.x2 - x) < 1e-9);
+  const clear = taps.filter(([x]) => !routes.some((r) => !own(r, x) && segsOf(r).some((s) => segmentsCross({ net: "", x1: s0, y1: sy, x2: x, y2: tapY }, s))));
+  if (clear.length) return clear;
+  const nearest = taps.reduce((a, b) => (Math.abs(b[0] - s0) < Math.abs(a[0] - s0) ? b : a));
+  return [nearest];
 }
 
 /** The home run out of the junction box: up 4.5 pt, across to the view edge, slash, destination. */

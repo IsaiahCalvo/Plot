@@ -1,6 +1,6 @@
 import { pt, textWidth, type Box, type Drawing, type Face, type Prim } from "./geometry.ts";
 import { FONT_METRICS } from "./fonts/metrics.ts";
-import { findCrossings, segmentEntersBox } from "./check.ts";
+import { findCrossings, segmentEntersBox, segmentsCross } from "./check.ts";
 import type { Segment } from "./wiring.ts";
 
 /**
@@ -11,11 +11,12 @@ import type { Segment } from "./wiring.ts";
  *    a wire with a white halo (colour names, the dimension), and words that sit
  *    on a white-filled shape covering the lines under it (key digits, labels);
  *  - no cable label box touches a dashed boundary, nor any wire but its own cable;
- *  - wires of different cables never cross or run on top of each other.
+ *  - wires of different cables never cross or run on top of each other;
+ *  - a callout leader never crosses a conduit (SE-011 G1: one leader per side, clear of every run).
  */
 
 export interface Collision {
-  kind: "text/text" | "text/line" | "label/boundary" | "label/wire" | "wire/wire";
+  kind: "text/text" | "text/line" | "label/boundary" | "label/wire" | "wire/wire" | "leader/conduit";
   a: string;
   b: string;
   /** Where, paper inches. */
@@ -28,7 +29,7 @@ type Seg = Segment & { tag: string; dashed: boolean };
 /** Text extent, paper inches: real advance widths, cap height above the baseline, 0.21 em below. */
 export function textBox(p: Extract<Prim, { t: "text" }>, face: Face): Box {
   const font = p.font ?? face;
-  const w = p.len ?? textWidth(p.s, p.size, { font, bold: p.bold, italic: p.italic });
+  const w = p.len ?? textWidth(p.s, p.size, { font, bold: p.bold, italic: p.italic }) + (p.tail ? textWidth(p.tail.s, p.size, { font: p.tail.font, bold: p.bold, italic: p.italic }) : 0);
   const cap = ((FONT_METRICS[font]?.cap ?? 700) / 1000) * pt(p.size);
   const desc = 0.21 * pt(p.size);
   const a = p.anchor === "middle" ? -w / 2 : p.anchor === "end" ? -w : 0;
@@ -140,5 +141,12 @@ export function findCollisions(d: Drawing): Collision[] {
   }
 
   for (const [a, b] of findCrossings(wires)) hits.push({ kind: "wire/wire", a: a.net, b: b.net, x: a.x1, y: a.y1 });
+
+  const leaders = segs.filter((s) => s.tag === "conduitLeader");
+  const conduits = segs.filter((s) => s.tag === "conduit");
+  for (const l of leaders) {
+    const c = conduits.find((s) => segmentsCross(l, s));
+    if (c) hits.push({ kind: "leader/conduit", a: "conduitLeader", b: "conduit", x: l.x1, y: l.y1 });
+  }
   return hits;
 }
