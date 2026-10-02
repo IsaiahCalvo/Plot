@@ -10,6 +10,8 @@ import { drawingNumber } from "../sheet.ts";
 import { typicalCode, type Typical } from "../typicals.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
 import { deviceTypical } from "../view-cone-resolve.ts";
+import type { RiserData } from "../closets.ts";
+import { homeClosetOf, panelsInCloset } from "./where.ts";
 
 /**
  * The shared shape of the set's schedules (door hardware and access, camera,
@@ -19,6 +21,8 @@ import { deviceTypical } from "../view-cone-resolve.ts";
  */
 
 export type SetScheduleHost = LinkLists & {
+  /** The riser's main Closet, so a Device with no closet rule still finds its home (closets.ts). */
+  readonly riser?: RiserData;
   readonly stencil: Stencil;
   readonly devices: readonly Device[];
   readonly typicals: readonly Typical[];
@@ -26,17 +30,33 @@ export type SetScheduleHost = LinkLists & {
   readonly sections: readonly { readonly letter: string; readonly title: string; readonly sheets: readonly Sheet[] }[];
 };
 
+/**
+ * What typing in a column changes, through the model: a Device field, its
+ * cable or Typical, a Patching field, or the run's own cable tag. Absent:
+ * the column is read off the model and takes no typing.
+ */
+export type SetCellEdit =
+  | { readonly kind: "field"; readonly field: "tag" | "location" | "description" | "door" | "panel" | "model" | "mountHeight" }
+  | { readonly kind: "link"; readonly field: "cable" | "typical" }
+  | { readonly kind: "patch"; readonly field: "ip" }
+  | { readonly kind: "runLabel" };
+
 export type SetColumn = {
   readonly key: string;
   readonly header: string;
   /** Share of the printed width; the cells wrap inside it. */
   readonly weight: number;
+  readonly edit?: SetCellEdit;
 };
 
 export type SetRow = {
   /** The Devices this row reads; picking the row finds the first on the plan. */
   readonly deviceIds: readonly string[];
   readonly cells: readonly string[];
+  /** The model-linking run a cable row stands for, so its tag can be typed. */
+  readonly runId?: string;
+  /** Columns this row cannot take typing in, though the column can (a composite part's tag). */
+  readonly locked?: readonly string[];
 };
 
 export type SetGroup = {
@@ -189,9 +209,11 @@ export function joinTags(tags: readonly string[]): string {
 }
 
 /**
- * The access control panel a door terminates in: an ACP Device on the same
- * floor, the nearest one on the same Sheet when there are several. Null when
- * the floor has none, which the sync check reports.
+ * The access control panel a door terminates in: the one its cable lands on
+ * or its Panel field names (the panel layouts), then an ACP in the door's
+ * closet, then an ACP Device on the same floor, the nearest one on the same
+ * Sheet when there are several. Null when none of those finds one, which the
+ * sync check reports.
  */
 export function panelFor(host: SetScheduleHost, device: Device): Device | null {
   // Integration: a door lands where the panel layouts land it (panel-layout/doors.ts:
@@ -201,6 +223,12 @@ export function panelFor(host: SetScheduleHost, device: Device): Device | null {
   const door = job.doors.find((item) => item.members.some((member) => member.id === device.id));
   const build = door ? job.builds.find((item) => item.landings.some((landing) => landing.door.id === door.id)) : undefined;
   if (door && build && (door.landedOnId || door.panelText || build.panel.device.buildingFloor === device.buildingFloor)) return build.panel.device;
+  // Next, a panel in the door's own closet (the closet and panel model): the
+  // ACP whose equipment record sits in the room the door's cables run to.
+  const closet = homeClosetOf(host, device);
+  const inCloset = closet ? panelsInCloset(host, closet, (item) => categoryIdOf(host, item) === "acp") : [];
+  const onFloor = inCloset.filter((item) => item.buildingFloor === device.buildingFloor);
+  if (inCloset.length > 0) return onFloor[0] ?? inCloset[0]!;
   const panels = host.devices.filter((item) => categoryIdOf(host, item) === "acp" && item.buildingFloor === device.buildingFloor);
   if (panels.length <= 1) return panels[0] ?? null;
   const here = device.placement;

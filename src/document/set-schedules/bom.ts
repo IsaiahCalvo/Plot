@@ -87,11 +87,15 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
 
 function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   const ids = new Set(devices.map((device) => device.id));
-  const codes = new Map<string, { runs: number; ids: Set<string> }>();
+  const codes = new Map<string, { runs: number; ids: Set<string>; feet: number; measured: number }>();
   for (const run of cableRunsOf(host)) {
     if (!ids.has(run.deviceId) || !run.code) continue;
-    const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>() };
+    const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0 };
     entry.runs += 1;
+    if (run.feet !== null) {
+      entry.feet += run.feet;
+      entry.measured += 1;
+    }
     entry.ids.add(run.deviceId);
     codes.set(run.code, entry);
   }
@@ -100,9 +104,17 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     .map(([code, entry]): SetRow => {
       const type = host.cableTypes.find((item) => item.code.toUpperCase() === code.toUpperCase());
       const what = type ? `${type.application}, ${type.description}` : "Not in this job's Cable Types";
-      return { deviceIds: [...entry.ids], cells: [code, what, type?.maker ?? "", type?.partNumber ?? "", String(entry.runs), `${entry.runs} run${entry.runs === 1 ? "" : "s"}`] };
+      return { deviceIds: [...entry.ids], cells: [code, what, type?.maker ?? "", type?.partNumber ?? "", String(entry.runs), runsText(entry)] };
     });
   return { heading: "Cables", rows };
+}
+
+/** "12 runs, 840 ft": the feet off the drawn routes, and how many runs they measure when not all. */
+function runsText(entry: { runs: number; feet: number; measured: number }): string {
+  const runs = `${entry.runs} run${entry.runs === 1 ? "" : "s"}`;
+  if (entry.measured === 0) return runs;
+  const feet = `${entry.feet.toLocaleString("en-US")} ft`;
+  return entry.measured === entry.runs ? `${runs}, ${feet}` : `${runs}, ${feet} on the ${entry.measured} measured`;
 }
 
 export function bomDevices(host: SetScheduleHost): Device[] {

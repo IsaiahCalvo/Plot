@@ -132,7 +132,7 @@ function staleCopies(host: SyncHost, kind: SyncKind): SyncIssue[] {
 function noPanel(host: SetScheduleHost): SyncIssue[] {
   return accessDoors(host)
     .filter((door) => !panelFor(host, door.lead))
-    .map((door) => ({ deviceId: door.lead.id, tag: door.door, text: `${door.door} has no access control panel on floor ${door.lead.buildingFloor}.` }));
+    .map((door) => ({ deviceId: door.lead.id, tag: door.door, text: `${door.door} has no access control panel on floor ${door.lead.buildingFloor}. Land its cable on one, or name one in its Panel field.` }));
 }
 
 function looseHardware(host: SetScheduleHost): SyncIssue[] {

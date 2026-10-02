@@ -287,8 +287,10 @@ export function renderScheduleNavHtml(input: { scheduleView: OpenScheduleKind | 
  */
 function gridSlotHtml(input: { kind: OpenScheduleKind; empty: string; rows: number }): string {
   const doors = input.kind === "door" ? " Plot makes one door from a Door Block, readers, contacts and REX that sit within 3 ft of each other or of a drawn door. A lone reader and contact within 6 ft also make one door (a pair of doors)." : "";
-  const hint = isReadOnlyScheduleKind(input.kind)
-    ? `<p class="sc-grid-hint" data-schedule-hint>Plot fills this table from the plan, the Typicals and the cables. To change a row, change those. Pick a row to find its Device on the plan.</p>`
+  const hint = input.kind === "bom"
+    ? `<p class="sc-grid-hint" data-schedule-hint>Plot counts this table from the plan, the Typicals and the cables. To change a count, change those. Pick a row to find its Devices on the plan.</p>`
+    : isReadOnlyScheduleKind(input.kind)
+    ? `<p class="sc-grid-hint" data-schedule-hint>Plot fills this table from the plan, the Typicals and the cables. Type in a white cell to change that Device; grey cells follow the plan. Ctrl+Z takes an edit back. Pick a row to find its Device on the plan.</p>`
     : `<p class="sc-grid-hint" data-schedule-hint>Arrows, Tab and Enter move. Type to replace, F2 to edit. Paste a block from Excel. Click a header arrow to sort. Pick a row to find its Device on the plan.${doors}</p>`;
   return `
       <div class="schedule-table-wrap sc-wrap" data-schedule-grid-wrap>
@@ -350,9 +352,9 @@ function putOnSheets(document: PlotDocument, kind: OpenScheduleKind): { attr: st
 
 /**
  * A schedule read off the model (access points, cables, AV and paging, the
- * bill of materials): the same card, every cell read-only, no Import. To
- * change a row, change the plan, the Typical or the Camera, Door or Patching
- * Schedule.
+ * bill of materials): the same card, no Import. The cells that name a Device
+ * fact (its tag, room, cable, Typical, IP, a run's tag) take typing and write
+ * it back through the model; the rest follow the plan.
  */
 function renderReadOnlyScheduleHtml(input: { document: PlotDocument; kind: ReadOnlyScheduleKind }): string {
   const info = SET_SCHEDULE_INFO[input.kind];

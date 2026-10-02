@@ -8,7 +8,7 @@ import {
   type PatchingField,
 } from "../document/patching.ts";
 import { isReadOnlyScheduleKind, parseScheduleTable, scheduleRowsOf, type ReadOnlyScheduleKind, type ScheduleExcelRow } from "../document/schedule.ts";
-import { cameraView, setScheduleOf } from "../document/set-schedules/index.ts";
+import { cameraView, setScheduleOf, type SetCellEdit } from "../document/set-schedules/index.ts";
 import { isDeviceFieldKey, type DeviceFieldKey } from "../document/device.ts";
 import { parseDelimited } from "../document/delimited.ts";
 import { cableSpecText, typicalSlotText } from "../document/device-links.ts";
@@ -62,6 +62,12 @@ export type GridView = {
   readonly overridden?: ReadonlySet<string>;
   /** The Typical column's picks: every code, then TBD and blank. */
   readonly typicalSource?: readonly string[];
+  /** A schedule read off the model: what typing in each column changes, by column. */
+  readonly setEdits?: readonly (SetCellEdit | undefined)[];
+  /** And which Device and cable run each row writes to, by row id. */
+  readonly targets?: ReadonlyMap<string, { readonly deviceId: string; readonly deviceIds: readonly string[]; readonly runId?: string }>;
+  /** Cells that take no typing though their column does: "rowId:column". */
+  readonly locked?: ReadonlySet<string>;
 };
 
 /** Schneider's schedules carry the bubble's two lower halves: Cables and Installation Detail. */
@@ -156,13 +162,18 @@ export function gridColumns(kind: OpenScheduleKind, document?: PlotDocument): re
  * "id", "id#2", so each row keeps its own number; the part before # finds
  * the Device on the plan.
  */
-function setGridOf(document: PlotDocument, kind: ReadOnlyScheduleKind): { columns: GridColumn[]; ids: string[]; cells: string[][] } {
+type SetGrid = Required<Pick<GridView, "setEdits" | "targets" | "locked">> & { columns: GridColumn[]; ids: string[]; cells: string[][] };
+
+function setGridOf(document: PlotDocument, kind: ReadOnlyScheduleKind): SetGrid {
   const table = setScheduleOf(document, kind);
   const grouped = table.groups.length > 1 && table.groups.some((group) => group.heading);
   const columns: GridColumn[] = [
     ...(grouped ? [{ key: "set-0" as const, title: kind === "cable" ? "Floor" : "Group", readOnly: true, width: 80 }] : []),
-    ...table.columns.map((column, index) => ({ key: `set-${index + 1}` as const, title: column.header, readOnly: true, width: Math.round(48 + column.weight * 56) })),
+    ...table.columns.map((column, index) => ({ key: `set-${index + 1}` as const, title: column.header, readOnly: !column.edit, width: Math.round(48 + column.weight * 56) })),
   ];
+  const setEdits = [...(grouped ? [undefined] : []), ...table.columns.map((column) => column.edit)];
+  const targets = new Map<string, { deviceId: string; deviceIds: readonly string[]; runId?: string }>();
+  const locked = new Set<string>();
   const seen = new Map<string, number>();
   const ids: string[] = [];
   const cells: string[][] = [];
@@ -171,15 +182,23 @@ function setGridOf(document: PlotDocument, kind: ReadOnlyScheduleKind): { column
       const first = row.deviceIds[0] ?? "";
       const count = (seen.get(first) ?? 0) + 1;
       seen.set(first, count);
-      ids.push(first ? (count > 1 ? `${first}#${count}` : first) : `#row-${ids.length + 1}`);
+      const id = first ? (count > 1 ? `${first}#${count}` : first) : `#row-${ids.length + 1}`;
+      ids.push(id);
       cells.push([...(grouped ? [group.heading] : []), ...row.cells]);
+      if (first) targets.set(id, { deviceId: first, deviceIds: row.deviceIds, ...(row.runId ? { runId: row.runId } : {}) });
+      for (const key of row.locked ?? []) {
+        const at = table.columns.findIndex((column) => column.key === key);
+        if (at >= 0) locked.add(`${id}:${columns[at + (grouped ? 1 : 0)]!.key}`);
+      }
     }
   });
   if (table.total) {
     ids.push("#total");
     cells.push([...(grouped ? [""] : []), ...table.total]);
   }
-  return { columns, ids, cells };
+  // A row with no Device (a total) takes no typing anywhere.
+  for (const id of ids) if (!targets.has(id)) columns.forEach((column) => !column.readOnly && locked.add(`${id}:${column.key}`));
+  return { columns, ids, cells, setEdits, targets, locked };
 }
 
 /** The Device a grid row stands for: the id before any "#". */
@@ -193,8 +212,7 @@ export function gridViewOf(shown: PlotDocument, kind: OpenScheduleKind): GridVie
   // Blank Locations show the plan's room, read on the fly (derived-rooms.ts).
   const document = withDerivedLocations(shown);
   if (isReadOnlyScheduleKind(kind)) {
-    const grid = setGridOf(document, kind);
-    return { kind, columns: grid.columns, ids: grid.ids, cells: grid.cells };
+    return { kind, ...setGridOf(document, kind) };
   }
   const columns = gridColumns(kind);
   const typed = new Map(shown.devices.map((device) => [device.id, Boolean(device.fields?.location)]));
@@ -246,7 +264,43 @@ export type GridEdit = {
 export type GridEditAction =
   | { readonly type: "editScheduleField"; readonly deviceId: string; readonly field: ScheduleField | "tag"; readonly value: string }
   | { readonly type: "editPatchingField"; readonly deviceId: string; readonly field: PatchingField; readonly value: string }
-  | { readonly type: "setDeviceLinkText"; readonly deviceId: string; readonly field: "cable" | "typical"; readonly text: string };
+  | { readonly type: "setDeviceLinkText"; readonly deviceId: string; readonly field: "cable" | "typical"; readonly text: string }
+  | { readonly type: "setRunLabel"; readonly runId: string; readonly label: string };
+
+/**
+ * A typed cell in a schedule read off the model, as the Plot action it
+ * becomes: the row's Device takes the field, cable or Typical, or its cable
+ * run takes the tag. A cell with no way back into the model is refused.
+ */
+function setActionsForEdit(view: GridView, edit: GridEdit): GridEditAction[] {
+  const at = view.columns.findIndex((column) => column.key === edit.key);
+  const how = view.setEdits?.[at];
+  const target = view.targets?.get(edit.deviceId);
+  const action = setActionForEdit(view, edit);
+  if (!action || action.type !== "editScheduleField" || !target || how?.kind !== "field") return action ? [action] : [];
+  // A door's name and panel belong to every Device on the door, so the door stays one door.
+  if (how.field !== "door" && how.field !== "panel") return [action];
+  return target.deviceIds.map((deviceId) => ({ ...action, deviceId }));
+}
+
+function setActionForEdit(view: GridView, edit: GridEdit): GridEditAction | null {
+  const at = view.columns.findIndex((column) => column.key === edit.key);
+  const how = view.setEdits?.[at];
+  const target = view.targets?.get(edit.deviceId);
+  if (!how || !target || view.locked?.has(`${edit.deviceId}:${edit.key}`)) return null;
+  const value = edit.value.trim();
+  switch (how.kind) {
+    case "field":
+      return { type: "editScheduleField", deviceId: target.deviceId, field: how.field, value };
+    case "link":
+      // The printed detail reads "A1 (L01)": the Typical is the code before the Sheet.
+      return { type: "setDeviceLinkText", deviceId: target.deviceId, field: how.field, text: how.field === "typical" ? value.replace(/\s*\([^)]*\)\s*$/, "") : value };
+    case "patch":
+      return { type: "editPatchingField", deviceId: target.deviceId, field: how.field, value };
+    case "runLabel":
+      return target.runId ? { type: "setRunLabel", runId: target.runId, label: value } : null;
+  }
+}
 
 export function actionForEdit(kind: OpenScheduleKind, edit: GridEdit): GridEditAction | null {
   const column = gridColumns(kind).find((item) => item.key === edit.key);
@@ -272,6 +326,10 @@ export function actionForEdit(kind: OpenScheduleKind, edit: GridEdit): GridEditA
   return null;
 }
 
+function actionValue(action: GridEditAction): string {
+  return action.type === "setDeviceLinkText" ? action.text : action.type === "setRunLabel" ? action.label : action.value;
+}
+
 /**
  * Edits that change nothing are dropped, so a clear over blank cells or a
  * fill that repeats the same value writes no undo step.
@@ -282,9 +340,11 @@ export function actionsForEdits(view: GridView, edits: readonly GridEdit[]): Gri
     const row = view.ids.indexOf(edit.deviceId);
     const col = view.columns.findIndex((item) => item.key === edit.key);
     const current = row >= 0 && col >= 0 ? (view.cells[row]?.[col] ?? "") : null;
-    const action = actionForEdit(view.kind, edit);
-    if (action && current !== (action.type === "setDeviceLinkText" ? action.text : action.value)) {
-      actions.push(action);
+    const list = isReadOnlyScheduleKind(view.kind) ? setActionsForEdit(view, edit) : [actionForEdit(view.kind, edit)].filter((item): item is GridEditAction => item !== null);
+    const action = list[0] ?? null;
+    const shown = action?.type === "setDeviceLinkText" && action.field === "typical" ? current?.replace(/\s*\([^)]*\)\s*$/, "") : current;
+    if (action && shown !== actionValue(action) && shown?.trim() !== actionValue(action)) {
+      actions.push(...list);
     }
   }
   return actions;
@@ -366,9 +426,23 @@ export function planGridPaste(input: {
 }): GridPastePlan {
   const { view } = input;
   const block = splitClipboardBlock(input.text);
-  // A schedule read off the model takes no typing: a paste changes nothing.
+  // A schedule read off the model takes a pasted block cell for cell over its
+  // own rows, in the columns that take typing; it never makes a row.
   if (isReadOnlyScheduleKind(view.kind)) {
-    return { header: false, renames: [], edits: [], scheduleRows: [], patchingRows: [], skipped: 0 };
+    const edits: GridEdit[] = [];
+    let skipped = 0;
+    block.forEach((pasted, offset) => {
+      const rowId = view.ids[input.anchor.row + offset];
+      if (!rowId || !view.targets?.has(rowId)) {
+        skipped += 1;
+        return;
+      }
+      pasted.forEach((value, index) => {
+        const column = view.columns[input.anchor.col + index];
+        if (column && !column.readOnly) edits.push({ deviceId: rowId, key: column.key, value });
+      });
+    });
+    return { header: false, renames: [], edits, scheduleRows: [], patchingRows: [], skipped };
   }
   const patching = view.kind === "patching";
   if (hasHeaderRow(block)) {

@@ -4,7 +4,9 @@ import { lensRange } from "../typical-gen/camera-lens.ts";
 import { DEFAULT_HEADING_DEG, purposeOf, viewAngleDeg } from "../view-cone.ts";
 import { floorReachM } from "../view-cone-geometry.ts";
 import { cameraOptics } from "../view-cone-resolve.ts";
-import { bubbleCableText, byFloorThenTag, categoryIdOf, homeRuns, homeText, locationOf, typicalDetailText, typicalOf, type SetScheduleHost, type SetTable } from "./table.ts";
+import { bubbleCableText, byFloorThenTag, categoryIdOf, homeRuns, homeText, locationOf, typicalDetailText, typicalOf, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
+import { closetText, homeClosetOf, runClosetOf } from "./where.ts";
+import { runsOfDevice as linkRunsOf } from "../links/resolve.ts";
 
 /**
  * The Camera Schedule as the set prints it: one row per camera, by floor.
@@ -21,29 +23,29 @@ const FT_PER_M = 3.28084;
  * for after them (view-cones.md). Surface, ceiling and wall type are left off:
  * nothing in the model knows them yet.
  */
-const COLUMNS = [
-  { key: "tag", header: "Device Name", weight: 0.9 },
+const COLUMNS: readonly SetColumn[] = [
+  { key: "tag", header: "Device Name", weight: 0.9, edit: { kind: "field", field: "tag" } },
   { key: "floor", header: "Floor", weight: 0.45 },
-  { key: "location", header: "Location", weight: 1.3 },
+  { key: "location", header: "Location", weight: 1.3, edit: { kind: "field", field: "location" } },
   { key: "type", header: "Camera Type", weight: 1.4 },
-  { key: "description", header: "Device Description", weight: 1.3 },
+  { key: "description", header: "Device Description", weight: 1.3, edit: { kind: "field", field: "description" } },
   { key: "inOut", header: "In/Out", weight: 0.5 },
   { key: "installation", header: "Installation", weight: 1.3 },
-  { key: "cables", header: "Cables", weight: 0.6 },
+  { key: "cables", header: "Cables", weight: 0.6, edit: { kind: "link", field: "cable" } },
   { key: "maker", header: "Manufacturer", weight: 0.9 },
   { key: "part", header: "Camera Part Number", weight: 1.1 },
   { key: "part1", header: "Part Number 1", weight: 0.9 },
   { key: "part2", header: "Part Number 2", weight: 0.9 },
-  { key: "detail", header: "Installation Detail", weight: 0.9 },
+  { key: "detail", header: "Installation Detail", weight: 0.9, edit: { kind: "link", field: "typical" } },
   { key: "termination", header: "Termination Location", weight: 1.4 },
-  { key: "mount", header: "Mount Height", weight: 0.7 },
+  { key: "mount", header: "Mount Height", weight: 0.7, edit: { kind: "field", field: "mountHeight" } },
   { key: "lens", header: "Lens (H)", weight: 0.9 },
   { key: "angle", header: "Set To", weight: 0.5 },
   { key: "heading", header: "Heading", weight: 0.6 },
   { key: "purpose", header: "Purpose", weight: 0.75 },
   { key: "reach", header: "Reach", weight: 0.55 },
-  { key: "ip", header: "IP Address", weight: 1 },
-] as const;
+  { key: "ip", header: "IP Address", weight: 1, edit: { kind: "patch", field: "ip" } },
+];
 
 export function isCamera(host: SetScheduleHost, device: Device): boolean {
   return categoryIdOf(host, device) === "cameras";
@@ -113,9 +115,15 @@ function hardwareOf(host: SetScheduleHost, device: Device): { type: string; inst
   };
 }
 
-/** Where the camera lands: its switch and port when patched, else where its Typical sends the cable. */
-function terminationText(device: Device, home: string): string {
-  return switchPortText(device) || home;
+/**
+ * Where the camera lands, as Schneider prints it: the closet ("IT Room
+ * (C-10)"). The closet its cable lands in, else the camera's home closet;
+ * with no closets yet, its switch and port, else where its Typical sends it.
+ */
+function terminationText(host: SetScheduleHost, device: Device, home: string): string {
+  const landed = linkRunsOf(host, device.id).map((run) => runClosetOf(host, run)).find(Boolean);
+  const closet = landed ?? homeClosetOf(host, device);
+  return closet ? closetText(closet) : switchPortText(device) || home;
 }
 
 export function cameraSchedule(host: SetScheduleHost): SetTable {
@@ -139,7 +147,7 @@ export function cameraSchedule(host: SetScheduleHost): SetTable {
         gear.part1,
         gear.part2,
         typicalDetailText(host, device),
-        terminationText(device, gear.home),
+        terminationText(host, device, gear.home),
         view.mount,
         view.lens,
         view.angle,

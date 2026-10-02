@@ -47,11 +47,11 @@ describe("the set's schedules, read off the demo job", () => {
     expect(row[rows[0]!.indexOf("Purpose")]).toBe("Identify");
   });
 
-  it("opens the door's composite L into L1 to L4, each with its tag and home", () => {
+  it("opens the door's composite L into L1 to L4, each with its tag and the panel it ends in", () => {
     const runs = cableRunsOf(demo()).filter((run) => run.device === "CR-1-01");
     expect(runs.map((run) => run.code).sort()).toEqual(["L1", "L2", "L3", "L4"]);
-    expect(runs.find((run) => run.code === "L1")).toMatchObject({ tag: "CR-D-01-01", composite: "L", to: "Access Control Panel" });
-    expect(runs.find((run) => run.code === "L4")?.to).toBe("Lock Power Supply");
+    expect(runs.find((run) => run.code === "L1")).toMatchObject({ tag: "CR-D-01-01", composite: "L", to: "ACP-1-01" });
+    expect(runs.find((run) => run.code === "L4")?.to).toBe("Lock Power Supply, ACP-1-01");
   });
 
   it("gives a second run of one cable its own tag", () => {
@@ -66,7 +66,10 @@ describe("the set's schedules, read off the demo job", () => {
     expect(rows[0]!.slice(0, 3)).toEqual(["Termination Location", "Termination Enclosure", "Point Name"]);
     const door = rows.find((row) => row.includes("CR-1-01, DC-1-01, Electric Lock w/ Built-in REX Switch (by others)"))!;
     expect(door[1]).toBe("ACP-1-01");
-    expect(door[rows[0]!.indexOf("Access Control Board Terminations")]).toBe("CR(L1) / DC(L3) / REX(L2)");
+    // The port and inputs Section H lands the door on.
+    expect(door[rows[0]!.indexOf("Access Control Board Terminations")]).toBe("CR(L1)-Reader 1 / DC(L3)-Reader 1 IN DC / REX(L2)-Reader 1 IN REX");
+    expect(door[rows[0]!.indexOf("Access Control Board")]).toMatch(/^A \(/);
+    expect(door[rows[0]!.indexOf("Point Name")]).toBe("D-1-01");
     expect(door[rows[0]!.indexOf("Unlock on FA")]).toBe("Yes");
   });
 

@@ -2,7 +2,8 @@ import type { Device } from "../device.ts";
 import type { PartKind } from "../typical-gen/types.ts";
 import { cableRunsOf } from "./cable.ts";
 import { switchPortText } from "./camera.ts";
-import { bubbleCableText, byFloorThenTag, categoryIdOf, locationOf, typicalOf, typicalText, type SetScheduleHost, type SetTable } from "./table.ts";
+import { bubbleCableText, byFloorThenTag, categoryIdOf, locationOf, typicalOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
+import { closetText, homeClosetOf } from "./where.ts";
 
 /**
  * The AV and Paging Schedule: every speaker, horn, strobe, call switch and
@@ -16,21 +17,21 @@ import { bubbleCableText, byFloorThenTag, categoryIdOf, locationOf, typicalOf, t
 const AV_PARTS: readonly PartKind[] = ["speaker", "horn", "strobe", "siren", "attenuator", "callSwitch", "amplifier", "pagingInterface", "intercom"];
 
 /** SE-011 SEC-K01's intercom columns, left to right, then the paging tap, the cable tag and IP. */
-const COLUMNS = [
-  { key: "location", header: "Location", weight: 1.4 },
+const COLUMNS: readonly SetColumn[] = [
+  { key: "location", header: "Location", weight: 1.4, edit: { kind: "field", field: "location" } },
   { key: "floor", header: "Floor", weight: 0.45 },
-  { key: "tag", header: "Device Name", weight: 0.9 },
-  { key: "description", header: "Description", weight: 1.9 },
+  { key: "tag", header: "Device Name", weight: 0.9, edit: { kind: "field", field: "tag" } },
+  { key: "description", header: "Description", weight: 1.9, edit: { kind: "field", field: "description" } },
   { key: "termination", header: "Termination Location", weight: 1.6 },
-  { key: "cable", header: "Cable", weight: 0.6 },
-  { key: "type", header: "Type", weight: 0.7 },
+  { key: "cable", header: "Cable", weight: 0.6, edit: { kind: "link", field: "cable" } },
+  { key: "type", header: "Type", weight: 0.7, edit: { kind: "link", field: "typical" } },
   { key: "maker", header: "Manufacturer", weight: 1 },
   { key: "model", header: "Model Number", weight: 1.3 },
   { key: "tap", header: "Tap", weight: 0.9 },
   { key: "line", header: "Cable Tag", weight: 1.1 },
-  { key: "ip", header: "IP Address", weight: 1 },
+  { key: "ip", header: "IP Address", weight: 1, edit: { kind: "patch", field: "ip" } },
   { key: "notes", header: "Notes", weight: 1.2 },
-] as const;
+];
 
 export function isAvDevice(host: SetScheduleHost, device: Device): boolean {
   const kind = typicalOf(host, device)?.kind;
@@ -75,6 +76,8 @@ export function avSchedule(host: SetScheduleHost): SetTable {
     const what = whatText(host, device);
     const own = runs.get(device.id) ?? [];
     const home = [...new Set(own.map((run) => run.to).filter(Boolean))].join(", ");
+    // The closet, as SE-011's intercom schedule prints it ("IT/FA 15-11"); else the switch, else the home.
+    const closet = own.map((run) => run.closet).find(Boolean) || (homeClosetOf(host, device) ? closetText(homeClosetOf(host, device)!) : "");
     return {
       deviceIds: [device.id],
       cells: [
@@ -82,7 +85,7 @@ export function avSchedule(host: SetScheduleHost): SetTable {
         String(device.buildingFloor),
         device.name,
         device.description || what.device,
-        switchPortText(device) || home,
+        closet || switchPortText(device) || home,
         bubbleCableText(host, device),
         typicalText(host, device),
         what.maker,
