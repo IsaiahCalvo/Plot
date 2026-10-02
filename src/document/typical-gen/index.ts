@@ -5,6 +5,7 @@
  */
 export type * from "./types.ts";
 export { TERMINAL_KINDS } from "./types.ts";
+export { LOCK_HOMES, isLockCable, isLockHome, type LockHome } from "./lock-home.ts";
 export { WEIGHT, TEXT, type Drawing, type Prim, type Box } from "./geometry.ts";
 export { ADA, adaProblem, mountToAff, resolveHeights, type Conflict, type HeightResult, type Move } from "./heights.ts";
 export { generateTypical, type TypicalOut, type TypicalReport } from "./detail.ts";

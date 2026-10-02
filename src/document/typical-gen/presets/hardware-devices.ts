@@ -79,7 +79,8 @@ export function rexPushButton(id = "PB", form: "Z" | "C" = "Z", face: Exclude<Fa
   }
   return {
     ...base,
-    nameLines: ["Pneumatic Push", "Button (Form Z", "Contact)"],
+    // Two lines (Isaiah, 2026-10-01); SE-011 B4 breaks it over three.
+    nameLines: ["Pneumatic Push Button", "(Form Z Contact)"],
     terminals: [
       { name: "NO 1", lead: "White" },
       { name: "NO 2", lead: "White" },

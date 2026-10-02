@@ -3,7 +3,7 @@ import { SE } from "./se011.ts";
 import { cableTick, dot, resistor } from "./symbols.ts";
 import { conductorOrder, landings, tickSide, type WiringPlan } from "./wiring-layout.ts";
 import { weightOf, type Bands, type Pen } from "./wiring.ts";
-import { drawBoxSplices, drawSpliced, splicedCables } from "./wiring-splices.ts";
+import { drawBoxSplices, drawSpliced, spareWord, splicedCables } from "./wiring-splices.ts";
 import { drawAssemblyRun } from "./wiring-assembly.ts";
 import type { CableSpec, Conductor, TermRef, TypicalSpec } from "./types.ts";
 
@@ -40,7 +40,7 @@ export function drawConductors(spec: TypicalSpec, plan: WiringPlan, b: Bands, pe
     if (c.plugTo || !c.conductors.length) continue;
     const x = plan.columns.get(c.id)!;
     if (spliced.has(c.id)) {
-      const fx = drawSpliced(spec, plan, b, pen, c, colorText, (brk) => drawStripRun(spec, plan, b, pen, c, x, brk, pinX));
+      const fx = drawSpliced(spec, plan, b, pen, c, colorText, (brk) => drawStripRun(spec, plan, b, pen, c, x, brk, pinX, true));
       for (const i of conductorOrder(c, pinX)) if (c.conductors[i]!.to.length) drawFan(spec, pen, c, i, fx, b, pinX);
       continue;
     }
@@ -69,6 +69,7 @@ export function drawConductors(spec: TypicalSpec, plan: WiringPlan, b: Bands, pe
         pen.path(`${c.id}#${i}`, [[x, b.breakout], [sx, b.breakout + SE.fan], [sx, b.breakout + SE.spare]]);
         colorText(pen, sx, b.breakout + SE.colorBelow, c.conductors[i]!.color);
       });
+      spareWord(pen, c, spares.map((_i, k) => x + (k + 1) * SE.pitch), b.breakout + SE.spare);
     }
     const used = order.filter((i) => c.conductors[i]!.to.length);
     used.forEach((i, k) => drawFan(spec, pen, c, i, fanX, b, pinX, c.fanSlots ? fanX + (k - (used.length - 1) / 2) * SE.pitch : undefined));
@@ -83,9 +84,10 @@ export function drawConductors(spec: TypicalSpec, plan: WiringPlan, b: Bands, pe
  * their pins, then regrouping at a code tag under the strip. Returns the
  * regroup x the device fan starts from.
  */
-function drawStripRun(spec: TypicalSpec, plan: WiringPlan, b: Bands, pen: Pen, c: CableSpec, x: number, brk: number, pinX: PinX): number {
+function drawStripRun(spec: TypicalSpec, plan: WiringPlan, b: Bands, pen: Pen, c: CableSpec, x: number, brk: number, pinX: PinX, splicedAbove = false): number {
   const strip = plan.strips.find((s) => s.part.id === c.via![c.via!.length - 1])!;
-  const order = conductorOrder(c, pinX);
+  // Spares of a spliced cable were already cut at the top of the box.
+  const order = conductorOrder(c, pinX).filter((i) => !(splicedAbove && c.conductors[i]!.spare));
   const assign = plan.stripPins.get(strip.part.id)!;
   const n = order.length;
   const bottom = b.stripTop + SE.stripSpan;

@@ -392,6 +392,32 @@
   filter: brightness(0.92);
 }
 
+/* --- lock home run: one labelled choice per lock cable, over the conductors */
+
+.te-homes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin-bottom: var(--sp-2);
+}
+
+.te-home {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.te-home-label {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.te-home .pp-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* --- warnings ------------------------------------------------------------ */
 
 .te-warnings {

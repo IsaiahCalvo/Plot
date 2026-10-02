@@ -202,6 +202,8 @@ export interface PartSpec {
   bareLeads?: boolean;
   /** A 10-way DIP switch drawn under the box, switches set ON by number (SE-011 B4 and G1 Bosch DS160: 1, 3 and 7). */
   dipSwitch?: number[];
+  /** One plain line under the DIP switch picture saying what the settings do (Isaiah, 2026-10-01). */
+  dipNote?: string;
   /** Galaxy's 8-pin reader: terminal words under the leads, pin numbers in a strip along the box bottom. */
   pinRow?: boolean;
   /** Words centred in the box (Galaxy D2's operator: "Open", "Input"). */
@@ -291,8 +293,17 @@ export interface CableSpec {
   code: string;
   /** Cable label pattern, e.g. "CR-D-xx-yy". Empty = no label box. */
   label?: string;
-  /** Home-run end words, e.g. "To Access Control Panel". Omit for local cables. */
+  /**
+   * Home-run end words, e.g. "To Access Control Panel". Omit for local cables.
+   * A lock cable's home is one of `LOCK_HOMES` (lock-home.ts), chosen per typical.
+   */
   home?: string;
+  /**
+   * Word printed under the cable's cut spare conductors in the junction box
+   * (Galaxy SEC-L03 pages 124 and 132: "Spare"). Omitted: SE-011's way, the
+   * spares stop short with their colour words only.
+   */
+  spareLabel?: string;
   /** Local cable start part (e.g. patch cord from the telecom outlet). */
   from?: string;
   /** Pass-through parts in order (e.g. the power transfer hinge). */

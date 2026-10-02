@@ -1,3 +1,5 @@
+import { LOCK_HOMES, isLockCable } from "../document/typical-gen/lock-home.ts";
+import type { CableSpec } from "../document/typical-gen/types.ts";
 import { wiringWarnings, type WiringWarning } from "../document/typical-wiring-check.ts";
 import { icon } from "../shell/icons.ts";
 import { keyText } from "../shell/keymap.ts";
@@ -15,6 +17,20 @@ function sectionHead(title: string, count: number, button = ""): string {
   return `<div class="te-section-head"><p class="p-group">${esc(title)}<span class="te-count num">${count}</span></p>${button}</div>`;
 }
 
+/**
+ * A lock cable's home run, one choice per cable: back to the access control
+ * panel (Verkada, board and power in one unit) or to the lock power supply
+ * (AMAG, Lenel, Genetec on Mercury boards, with an Altronix supply).
+ */
+function homeRunsHtml(v: EditorView, cables: readonly CableSpec[]): string {
+  const rows = cables.filter((c) => isLockCable(v.spec, c)).map((c) => {
+    const opts = LOCK_HOMES.map((h) => `<option value="${esc(h)}" ${h === c.home ? "selected" : ""}>${esc(h)}</option>`).join("");
+    const label = `${c.code} home run`;
+    return `<div class="te-home"><span class="te-home-label">${esc(label)}</span>${select(`home:${c.id}`, label, opts, `data-te-home="${esc(c.id)}" ${v.edit ? "" : "disabled"}`)}</div>`;
+  });
+  return rows.length ? `<div class="te-homes">${rows.join("")}</div>` : "";
+}
+
 function conductorsHtml(v: EditorView): string {
   const cables = cablesFor(v.spec, v.part.id);
   if (cables.length === 0) return `<p class="ty-hint te-empty">No cable lands on this part yet. Land one from the cable's own part.</p>`;
@@ -29,7 +45,7 @@ function conductorsHtml(v: EditorView): string {
        <td>${input("addc-color", "", "Color of the new conductor", "", 'placeholder="New color"')}</td>
        <td colspan="2"><button type="button" class="p-btn is-ghost te-add-btn" data-te-add-conductor data-te-key="addc">${icon("plus", 14)}Add conductor</button></td></tr></tfoot>`
     : "";
-  return `<table class="te-grid te-conductors"><colgroup><col class="te-c-cable"><col class="te-c-color"><col><col class="te-c-del"></colgroup>
+  return `${homeRunsHtml(v, cables)}<table class="te-grid te-conductors"><colgroup><col class="te-c-cable"><col class="te-c-color"><col><col class="te-c-del"></colgroup>
     <thead><tr><th>Cable</th><th>Color</th><th>Lands on</th><th><span class="sr-only">Delete</span></th></tr></thead><tbody>${rows.join("")}</tbody>${add}</table>`;
 }
 
