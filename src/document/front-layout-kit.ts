@@ -79,13 +79,21 @@ export function table(out: FrontItem[], input: { x: number; y: number; columns: 
   const headH = input.headH ?? rowH;
   const pad = 0.08;
   let y = input.y;
-  const cells = (values: readonly string[], h: number, bold: boolean): void => {
+  const cells = (values: readonly string[], minH: number, bold: boolean): void => {
+    // A long cell wraps onto more lines and the whole row grows with it, as Excel's wrap does.
+    const lines = columns.map((column, index) => wrap(values[index] ?? "", column.w - pad * 2, sizePt, bold));
+    const most = Math.max(1, ...lines.map((cell) => cell.length));
+    const step = lineIn(sizePt, 1.2);
+    const h = Math.max(minH, minH + (most - 1) * step);
     let left = x;
     columns.forEach((column, index) => {
       out.push({ kind: "box", x: left, y, w: column.w, h });
-      const value = clip(values[index] ?? "", column.w - pad * 2, sizePt, bold);
-      const base = y + h / 2 + (sizePt / 72) * 0.35;
-      out.push(column.align === "middle" ? text(left + column.w / 2, base, value, sizePt, bold, "middle") : text(left + pad, base, value, sizePt, bold));
+      const cell = lines[index]!;
+      const top = y + h / 2 - ((cell.length - 1) * step) / 2 + (sizePt / 72) * 0.35;
+      cell.forEach((value, line) => {
+        const base = top + line * step;
+        out.push(column.align === "middle" ? text(left + column.w / 2, base, value, sizePt, bold, "middle") : text(left + pad, base, value, sizePt, bold));
+      });
       left += column.w;
     });
     y += h;
