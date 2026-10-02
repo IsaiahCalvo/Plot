@@ -47,11 +47,16 @@ export const SYS_JOBS = Object.fromEntries([
   ...CLOCK.map(([key]) => [`lib-${key}`, ["CLOCK_TYPICALS", key.toUpperCase()]]),
 ]);
 
+/** The head-end cabinet drawn from the front with its boards (typical-gen/av-cabinet.ts). */
+const LENS2_BOARDS = "The LENS-2 cabinet is drawn from the front, door off, with its boards as EDC's demo wall has them (lens-demo-wall.md 1.1 and 4.3): AL1012ULXB, 66 block, DNA-510, K-202-DVA, LENS-2 Rev 3 with TDR1 and TDR2, fuse block; this detail's part bold.";
+const HEAD_BOARDS = "The LENS IP cabinet is drawn from the front, door off, with its boards (lens-demo-wall.md 1.3); this detail's parts bold.";
+const CABINET = { x7: HEAD_BOARDS, x8: HEAD_BOARDS, x9: HEAD_BOARDS, x10: LENS2_BOARDS, x11: LENS2_BOARDS, x12: LENS2_BOARDS };
+
 export const SYS_PLOT_ONLY = LENS.map(([key, what, t]) => ({
   job: `lib-${key}`,
   name: `lib-${key}-lens`,
   title: `LENS Type ${key.toUpperCase()} (${what})`,
-  changed: `EDC library typical built from lens-design.md section 7 (${t}): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short "In Cabinet" wires carry each conductor to its board.`,
+  changed: `EDC library typical built from lens-design.md section 7 (${t}): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short "In Cabinet" wires carry each conductor to its board.${CABINET[key] ? ` ${CABINET[key]}` : ""}`,
   justified: ["No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."],
 }));
 
