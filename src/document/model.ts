@@ -7,6 +7,7 @@ import { applyDimensionAction, type DimensionAction } from "./dimension-actions.
 import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
 import { applyPathwayAction, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
 import { pathwaysField, prunePathwayLinks } from "./pathways.ts";
+import { withHomeRunCloset } from "./home-run-closet.ts";
 import { renumberDevicesOn, type RenumberAction } from "./renumber.ts";
 import { applySheetAction, nextFreeSheetId, type SheetAction } from "./sheet-actions.ts";
 import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from "./manage-actions.ts";
@@ -927,6 +928,9 @@ function withPatchingSheets(document: PlotDocument): PlotDocument {
       devices: document.devices,
       stencil: document.stencil,
       projectName: document.project.name,
+      closets: document.closets,
+      closetFloorRules: document.closetFloorRules,
+      riser: document.riser,
     }) as PlotDocument["sections"],
   };
 }
@@ -940,6 +944,9 @@ function buildPatchingOn(document: PlotDocument, now?: Date): PlotDocument {
       devices: document.devices,
       stencil: document.stencil,
       projectName: document.project.name,
+      closets: document.closets,
+      closetFloorRules: document.closetFloorRules,
+      riser: document.riser,
     }) as PlotDocument["sections"],
   });
 }
@@ -1604,7 +1611,13 @@ function countersInStep(before: PlotDocument, after: PlotDocument): PlotDocument
  * edit (a Sheet moved) added PS03 inside its own undo step.
  */
 function patchingInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || after.devices === before.devices || !hasPatchingSheets(after)) return after;
+  // Closet headings are lines too: a new closet, rule or building can add a Patching Sheet.
+  const regrouped =
+    after.closets !== before.closets ||
+    after.closetFloorRules !== before.closetFloorRules ||
+    after.riser !== before.riser ||
+    ((after.closets?.length ?? 0) > 1 && after.sections !== before.sections);
+  if (after === before || (after.devices === before.devices && !regrouped) || !hasPatchingSheets(after)) return after;
   const synced = withPatchingSheets(after);
   const shape = (doc: PlotDocument): string => JSON.stringify(doc.sections.map((section) => section.sheets.filter(isPatchingSheet).map((sheet) => [sheet.id, sheet.name, sheet.titleBlock.drawingTitle])));
   return shape(synced) === shape(after) ? after : synced;
@@ -2423,7 +2436,7 @@ function applyActionCore(input: {
     case "drawPathway":
     case "editPathway":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => applyPathwayAction(sheet, document.devices, action)),
+        sheet: wrapDrawError(() => withHomeRunCloset(document, sheet, applyPathwayAction(sheet, document.devices, action), action)),
       }));
     case "addLayer":
     case "deleteLayer":

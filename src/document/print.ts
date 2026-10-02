@@ -1,4 +1,5 @@
 import { drawSetScheduleSheet } from "./print-set-schedule.ts";
+import { BAND_FILL } from "./set-schedules/layout.ts";
 import { isSetScheduleSheet } from "./set-schedules/sheets.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
 import { decodeUnderlayBytes } from "./underlay.ts";
@@ -22,7 +23,7 @@ import {
   patchingBaselineIn,
   patchingRowHeights,
   patchingSheetIndex,
-  rowsOnPatchingSheet,
+  linesOnPatchingSheet,
   type PatchingTableStyle,
 } from "./patching.ts";
 import { drawTitleBlockStrip } from "./print-title-block.ts";
@@ -262,9 +263,9 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
 
 function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet: Sheet, style: PatchingTableStyle): void {
   const index = patchingSheetIndex(sheet.id) ?? 0;
-  const rows = rowsOnPatchingSheet(document, index);
+  const lines = linesOnPatchingSheet(document, index);
   const box = viewportBoxInches(sheet);
-  const layout = patchingLayoutFor(sheet, rows.length, style);
+  const layout = patchingLayoutFor(sheet, lines.length, style);
   const pad = layout.marginIn;
   const titleH = layout.headerIn;
   const x = box.x + pad;
@@ -272,7 +273,7 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
   const width = box.w - pad * 2;
   const weightSum = COL_WEIGHTS.reduce((sum, weight) => sum + weight, 0);
   const widths = COL_WEIGHTS.map((weight) => (weight / weightSum) * width);
-  const { headerH, dataH } = patchingRowHeights(layout, rows.length, box.h);
+  const { headerH, dataH } = patchingRowHeights(layout, lines.length, box.h);
 
   page.fillRgb("#fff").rectIn(box.x, box.y, box.w, box.h, "f");
   // The heading speaks the title block's language: black Arial bold, not navy.
@@ -298,7 +299,7 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
     });
   });
 
-  if (rows.length === 0) {
+  if (lines.length === 0) {
     page.fillRgb("#fff").strokeRgb("#111").rectIn(x, y + headerH, width, dataH, "b");
     page.textIn({
       xIn: x + layout.cellPaddingIn,
@@ -309,8 +310,17 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
       color: "#444444",
     });
   } else {
-    rows.forEach((row, rowIndex) => {
-      const top = y + headerH + rowIndex * dataH;
+    let rowIndex = -1;
+    lines.forEach((line, lineIndex) => {
+      const top = y + headerH + lineIndex * dataH;
+      if (line.kind === "band") {
+        // A closet heading across the whole table, as the set schedules band a group.
+        page.fillRgb(BAND_FILL).strokeRgb("#111").lineWidthIn(0.01).rectIn(x, top, width, dataH, "b");
+        page.textIn({ xIn: x + layout.cellPaddingIn, yIn: patchingBaselineIn(top, dataH, layout.typePt), text: line.heading, sizePt: layout.typePt, font: "F2", color: "#111111" });
+        return;
+      }
+      const row = line.row;
+      rowIndex += 1;
       const fill = rowIndex % 2 === 0 ? "#ffffff" : "#f7f9fb";
       const values = [
         row.tag,
