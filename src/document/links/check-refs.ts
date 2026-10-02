@@ -48,6 +48,8 @@ export type CheckHost = LinkLists & {
   readonly layers: readonly Layer[];
   /** Every Sheet id in the job. */
   readonly sheetIds: ReadonlySet<string>;
+  /** Door hardware the panel layout lands on a board port (Section H): its cables are landed, not open. */
+  readonly panelLanded?: ReadonlySet<string>;
 };
 
 export function finding(label: FindingLabel, key: string, sentence: string, extra: Partial<ModelFinding> = {}): ModelFinding {

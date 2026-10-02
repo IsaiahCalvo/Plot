@@ -58,7 +58,9 @@ function checkRuns(host: CheckHost, devices: ReadonlyMap<string, Device>): Model
       const whose = device ? `${device.name}'s ${name}` : name.charAt(0).toUpperCase() + name.slice(1);
       if (end.kind === "port" && end.port === "" && findEquipment(host, end.equipmentId)) out.push(finding("Not landed", `noport:${run.id}`, `${whose} reaches ${endText(host, end).replace(/, port not chosen$/, "")}, but no port is chosen.`, at));
     }
-    if (run.b.kind === "open" || run.a.kind === "open") {
+    // A door's cables land where H02 and the right panel say: its ACP board port and lock output.
+    const panelLands = run.a.kind === "device" && host.panelLanded?.has(run.a.deviceId) === true;
+    if ((run.b.kind === "open" && !panelLands) || run.a.kind === "open") {
       const where = device ? `${device.name}'s ${name}` : name;
       out.push(finding("Not landed", `open:${run.id}`, `${where} has no far end. Land it on a port or a panel.`, at));
     }

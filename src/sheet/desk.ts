@@ -24,7 +24,7 @@ import {
 } from "./camera.ts";
 import { bindScrollbars, type ScrollbarHandle } from "./scrollbars.ts";
 import { createWheelRegimeLock, wheelIntent } from "./wheel.ts";
-import { CHROME_SURFACES } from "../shell/layout.ts";
+import { breakpointFor, CHROME_SURFACES, type BreakpointName } from "../shell/layout.ts";
 import { markSlotDirty, onSlotPatched, slot } from "../shell/paint-slots.ts";
 import {
   camera as cameraStore,
@@ -144,6 +144,23 @@ const cameras = new Map<string, DeskCamera>();
 const viewportCams = new Map<string, ViewportCam>();
 /** Per Sheet: the paper point in the middle of the view, and the view it was measured in. */
 const viewCenters = new Map<string, { xIn: number; yIn: number; size: string; zoom: number }>();
+/**
+ * The layout (wide, medium, narrow, phone) each Sheet's camera was set in. A
+ * zoom he chose on a 1440 desk means nothing on a phone: a camera from another
+ * layout fits again, as Fit sheet does after a panel opens (BUGHUNT-1, finding 14).
+ */
+const cameraLayouts = new Map<string, BreakpointName>();
+/** The blue Editing bar over the dock: 36 px tall and 10 px above the dock (edit-mode.css). */
+const EDIT_BAR_PX = 46;
+
+function layoutNow(): BreakpointName {
+  return breakpointFor(typeof window === "undefined" ? 1440 : window.innerWidth);
+}
+
+function layoutMoved(sheetId: string): boolean {
+  const was = cameraLayouts.get(sheetId);
+  return was !== undefined && was !== layoutNow();
+}
 let calibrateSession: CalibrateSession | null = null;
 /** Touch double-tap into a mode. Kept across paints: the first tap may select and repaint. */
 const modeTaps = createDoubleTapTracker();
@@ -482,6 +499,19 @@ export function repaintShapeLayers(sheet: Sheet, selection: PlotSelection, root:
 
 type DeskLive = { sheet: Sheet; document: PlotDocument | undefined };
 let currentLive: DeskLive | null = null;
+/** The bound desk's own Sheet/Viewport switch; null until a desk is bound. */
+let modeSwitch: ((focus: DeskFocus) => boolean) | null = null;
+
+/**
+ * Sheet mode to Viewport mode and back, on the desk that is on screen, with no
+ * repaint: the mode is a data attribute, two classes and which camera the
+ * gestures move (BUGHUNT-1, finding 11). False when this desk cannot switch in
+ * place (Title block mode, a placement, a plan zoomed inside the frame), and
+ * the caller paints in full as before.
+ */
+export function switchDeskMode(focus: DeskFocus): boolean {
+  return modeSwitch?.(focus) ?? false;
+}
 
 /**
  * A patch paint changed the document without binding the desk again. The bound
@@ -790,9 +820,12 @@ export function bindDesk(input: {
   const sizePaper = (zoom: number): void => {
     // Only on a change: a custom property written on the desk, even to the
     // same value, restyled every Device under it on every zoom notch.
-    setDeskVar(desk, "--desk-overscroll", `${overscrollMargin(desk.clientHeight, desk.clientHeight)}px`);
-    setDeskVar(desk, "--desk-overscroll-x", `${overscrollMargin(desk.clientWidth, desk.clientWidth)}px`);
-    setDeskVar(desk, "--desk-phone-slack", `${desk.clientHeight}px`);
+    // Both sizes read before any write: a read after a write restyles the whole desk again.
+    const height = desk.clientHeight;
+    const width = desk.clientWidth;
+    setDeskVar(desk, "--desk-overscroll", `${overscrollMargin(height, height)}px`);
+    setDeskVar(desk, "--desk-overscroll-x", `${overscrollMargin(width, width)}px`);
+    setDeskVar(desk, "--desk-phone-slack", `${height}px`);
     paper.style.transform = `scale(${zoom})`;
     paperSlot.style.width = `${sheet.template.paper.widthIn * PX_PER_IN * zoom}px`;
     paperSlot.style.height = `${sheet.template.paper.heightIn * PX_PER_IN * zoom}px`;
@@ -800,6 +833,7 @@ export function bindDesk(input: {
   };
 
   const applyCamera = (): void => {
+    cameraLayouts.set(sheet.id, layoutNow());
     sizePaper(camera.zoom);
     desk.scrollLeft = camera.scrollLeft;
     desk.scrollTop = camera.scrollTop;
@@ -890,14 +924,14 @@ export function bindDesk(input: {
     const viewH = desk.clientHeight - (phone ? 0 : deskInset.bottom);
     const contentW = (box ? box.w : sheet.template.paper.widthIn) * PX_PER_IN;
     const contentH = (box ? box.h : sheet.template.paper.heightIn) * PX_PER_IN;
-    const zoom = fitZoom({
-      contentWidth: contentW,
-      contentHeight: contentH,
-      viewWidth: viewW,
-      viewHeight: viewH,
-      // The phone gets the same Fit sheet as the desktop, just a tighter margin.
-      padding: padding ?? (box ? 32 : phone ? 24 : 48),
-    });
+    const pad = padding ?? (box ? 32 : phone ? 24 : 48);
+    const fit = (viewWidth: number, viewHeight: number, by: number): number =>
+      fitZoom({ contentWidth: contentW, contentHeight: contentH, viewWidth, viewHeight, padding: by });
+    // The phone gets the same Fit sheet as the desktop, just a tighter margin.
+    // On the desk, Fit sheet leaves the blue Editing bar's height free above and
+    // below the paper, so double-clicking into Viewport mode (which never moves
+    // the camera) puts the bar under the frame, not on it (BUGHUNT-1, finding 13).
+    const zoom = box || phone ? fit(viewW, viewH, pad) : Math.min(fit(viewW, Infinity, pad), fit(Infinity, viewH, Math.max(pad, 2 * EDIT_BAR_PX)));
     sizePaper(zoom);
     const slotW = sheet.template.paper.widthIn * PX_PER_IN * zoom;
     const slotH = sheet.template.paper.heightIn * PX_PER_IN * zoom;
@@ -1091,7 +1125,7 @@ export function bindDesk(input: {
       // left, so the title block never slides under a panel (critique 3,
       // finding 7). At a zoom he chose, the zoom stays, and so does the point
       // at the center of what he can see (Rayon, feel audit 13).
-      if (camera.fitted) {
+      if (camera.fitted || layoutMoved(sheet.id)) {
         if (!fitPlanForPhone()) fitSheet();
         return;
       }
@@ -1147,7 +1181,7 @@ export function bindDesk(input: {
       applyCamera();
       // A paint that opened or closed a panel hands us a desk of another width:
       // at Fit it fits again, otherwise the center point holds.
-      if (camera.fitted) {
+      if (camera.fitted || layoutMoved(sheet.id)) {
         if (!fitPlanForPhone()) fitSheet();
       } else {
         recenter();
@@ -1193,6 +1227,28 @@ export function bindDesk(input: {
       }
     });
   }
+
+  modeSwitch = (focus) => {
+    const from = input.focus;
+    if (!desk.isConnected || currentLive !== live) return false;
+    if (from === focus) return true;
+    const plain = (mode: DeskFocus): boolean => mode === "sheet" || mode === "viewport";
+    if (!plain(from) || !plain(focus) || input.pendingBlockId || input.pendingMarkerNoteId) return false;
+    // Leaving with the plan zoomed or panned inside the frame puts it back in its
+    // printed framing, and the screen-size layers follow the zoom: a full paint.
+    if (from === "viewport" && (vpCam.zoom !== 1 || vpCam.xIn !== 0 || vpCam.yIn !== 0)) return false;
+    // Every gesture bound here reads the mode at event time, so this is the switch.
+    input.focus = focus;
+    desk.dataset.focus = focus;
+    desk.classList.toggle("is-plan-camera", focus === "viewport");
+    viewportEl?.classList.toggle("is-live", focus === "viewport");
+    const edge = desk.querySelector("[data-viewport-edge]");
+    edge?.classList.toggle("is-live", focus === "viewport");
+    edge?.classList.remove("is-picked");
+    lastBoundFocus = { sheetId: sheet.id, focus, pendingMarker: false };
+    publish();
+    return true;
+  };
 
   // §2.8 — a rail or a drawer opening or closing changes how much desk he can
   // see. Fit sheet fits the smaller box; an explicit zoom is left alone, because
@@ -1705,7 +1761,10 @@ export function bindDesk(input: {
     get sheet() {
       return live.sheet;
     },
-    focus: input.focus,
+    // Read at event time: Viewport mode can switch on this same desk (switchDeskMode).
+    get focus() {
+      return input.focus;
+    },
     zoom: () => camera.zoom,
     onPlaceUnderlay: input.onPlaceUnderlay,
     onNudgeUnderlay: input.onNudgeUnderlay,
@@ -2027,7 +2086,7 @@ export function bindDesk(input: {
   };
   bindLayersPanel(layersInput);
   // The Layers list is a paint slot; a patch that swaps it binds its rows again.
-  onSlotPatched("layers-list", (root) => bindLayersPanel({ ...layersInput, root }));
+  onSlotPatched("layers-list", (root) => bindLayersPanel({ ...layersInput, root }), { desk: true });
 
   focusDeskForKeys(desk);
 }

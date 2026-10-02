@@ -14,9 +14,9 @@ import { builtinTypicalsLibrary } from "../../src/document/typicals-builtin.ts";
 import { SET_SCHEDULE_KINDS } from "../../src/document/set-schedules/index.ts";
 import { act, dropAll, planToSheet, placeSchoolPlan, type Drop } from "./site-job-kit.ts";
 import { addSitePlan } from "./site-plan-sheet.ts";
+import { homeClosetOf } from "../../src/document/links/closets.ts";
+import { panelLanded } from "../../src/document/links/document.ts";
 
-const [outDir, floor1Pdf = "scripts/demo/school-floor-1.pdf", floor2Pdf = "scripts/demo/school-floor-2.pdf"] = process.argv.slice(2);
-if (!outDir) throw new Error("usage: make-site-jobs.ts <out dir> [floor-1.pdf] [floor-2.pdf]");
 
 const library = builtinTypicalsLibrary();
 const TYPICALS = [["lib-door-a1", "block-cr"], ["lib-camera-n1", "block-c"], ["lib-net-w1", "block-wap"]] as const;
@@ -46,11 +46,11 @@ function titleBlock(document: PlotDocument, name: string): PlotDocument {
 
 // Ground floor, in plan feet (make-school-plan.mjs).
 const DOORS_1: Drop[] = [
-  ["block-cr", 199.5, -2.5], ["block-dc", 205, 1.4], // main entry
-  ["block-cr", -2.5, 30.5], ["block-dc", 1.4, 38], // west corridor exit
-  ["block-cr", 242.5, 43.5], ["block-dc", 238.6, 38], // east corridor exit
-  ["block-cr", 242.5, 78.5], ["block-dc", 238.6, 73], // gym exit
-  ["block-cr", 174, 112.5], ["block-dc", 178, 108.6], // kitchen service door
+  ["block-cr", 199.5, -2.5], ["block-dc", 201.5, 1.2], // main entry
+  ["block-cr", -2.5, 30.5], ["block-dc", 1.2, 32.5], // west corridor exit
+  ["block-cr", 242.5, 43.5], ["block-dc", 238.8, 42], // east corridor exit
+  ["block-cr", 242.5, 78.5], ["block-dc", 238.8, 77], // gym exit
+  ["block-cr", 174, 112.5], ["block-dc", 176, 108.8], // kitchen service door
   ["block-cr", 120.5, 40.3], ["block-dc", 123.5, 43.6], // IDF 110
 ];
 const CAMERAS_1: Drop[] = [
@@ -76,9 +76,10 @@ function closets(document: PlotDocument, floors: 1 | 2): PlotDocument {
   );
   if (floors === 2) doc = act(doc, { type: "addCloset", closet: { id: "closet-idf2", name: "IDF 2", room: "210", buildingFloor: 2 } } as PlotAction);
   doc = act(doc, { type: "setMainCloset", closetId: "closet-mdf" } as PlotAction);
-  const acp = doc.devices.find((d) => d.blockId === "block-acp");
+  // Each floor's ACP hangs in that floor's closet: the MDF on floor 1, IDF 2 upstairs.
+  const acps = doc.devices.filter((d) => d.blockId === "block-acp");
   const equipment = [
-    ...(acp ? [{ id: "eq-acp1", kind: "panel", name: acp.name, closetId: "closet-mdf", deviceId: acp.id }] : []),
+    ...acps.map((acp, i) => ({ id: `eq-acp${i + 1}`, kind: "panel", name: acp.name, closetId: acp.buildingFloor === 2 ? "closet-idf2" : "closet-mdf", deviceId: acp.id })),
     { id: "eq-sw-mdf", kind: "switch", name: "SW-MDF", closetId: "closet-mdf", portCount: 48 },
     { id: "eq-sw-idf1", kind: "switch", name: "SW-IDF1", closetId: "closet-idf1", portCount: 48 },
     ...(floors === 2 ? [{ id: "eq-sw-idf2", kind: "switch", name: "SW-IDF2", closetId: "closet-idf2", portCount: 24 }] : []),
@@ -90,6 +91,39 @@ function closets(document: PlotDocument, floors: 1 | 2): PlotDocument {
 /** Classroom-wing Devices on floor 1 run to IDF 1; the rest of floor 1 runs to the MDF. */
 function wingToIdf(document: PlotDocument, wingIds: string[]): PlotDocument {
   return act(document, { type: "setHomeCloset", deviceIds: wingIds, closetId: "closet-idf1" } as PlotAction);
+}
+
+/**
+ * Every camera and access point cable lands on a port of its home closet's
+ * switch, in Schedule order, so the Links check finds no open far end. Door
+ * hardware is left to the panel layout, which lands it on the ACP (H02).
+ */
+function landOnSwitches(document: PlotDocument): PlotDocument {
+  const doors = panelLanded(document);
+  const next = new Map<string, number>();
+  let doc = document;
+  for (const run of document.cableRuns ?? []) {
+    if (run.a.kind !== "device" || run.b.kind !== "open" || doors.has(run.a.deviceId)) continue;
+    const deviceId = run.a.deviceId;
+    const device = doc.devices.find((d) => d.id === deviceId)!;
+    const closet = homeClosetOf(doc, device)?.closet;
+    const sw = (doc.equipment ?? []).find((e) => e.kind === "switch" && e.closetId === closet?.id);
+    if (!sw) continue;
+    const port = (next.get(sw.id) ?? 0) + 1;
+    next.set(sw.id, port);
+    doc = act(doc, { type: "landRun", runId: run.id, on: { equipmentId: sw.id }, port: String(port) } as PlotAction);
+  }
+  return doc;
+}
+
+/** Every Sheet says what systems it shows, so Issue has no blank Systems Description to report. */
+function systemsEverywhere(document: PlotDocument): PlotDocument {
+  let doc = document;
+  for (const sheet of doc.sections.flatMap((section) => section.sheets)) {
+    if (sheet.titleBlock.systemsDescription.trim()) continue;
+    doc = act(doc, { type: "editTitleBlockField", sheetId: sheet.id, edit: { field: "systemsDescription", value: "Security and Network Systems" } });
+  }
+  return doc;
 }
 
 function homeRuns(document: PlotDocument): PlotDocument {
@@ -107,6 +141,11 @@ function groundFloor(doc0: PlotDocument, plan1: Buffer): { doc: PlotDocument; wi
   const dropped = dropAll(doc, "B1", 1, all);
   doc = dropped.doc;
   const wing = dropped.ids.filter((_, i) => all[i]![1] < 150 && all[i]![1] > 0);
+  // The front office's push button releases the main entry: one door with the entry's reader and contact.
+  const button = all.findIndex(([block]) => block === "block-pb");
+  for (const id of [dropped.ids[0]!, dropped.ids[1]!, dropped.ids[button]!]) {
+    doc = act(doc, { type: "editScheduleField", deviceId: id, field: "door", value: "Main Entry" });
+  }
   return { doc, wing };
 }
 
@@ -116,10 +155,10 @@ export function sampleSchool(plan1: Buffer, aerial: Buffer): PlotDocument {
   const ground = groundFloor(doc, plan1);
   doc = wingToIdf(closets(ground.doc, 1), ground.wing);
   doc = homeRuns(doc);
-  doc = addSitePlan(doc, aerial);
+  doc = landOnSwitches(addSitePlan(doc, aerial));
   for (const kind of SET_SCHEDULE_KINDS) doc = act(doc, { type: "putScheduleOnSheets", kind } as PlotAction);
   doc = act(doc, { type: "recordIssue", issue: { number: "0", date: "10/01/26", description: "Submittal", basis: "Sample drawings", by: "EDC" } } as PlotAction);
-  return act(doc, { type: "clearSelection" }, { type: "setLastOpenSheet", sheetId: "B1" });
+  return act(systemsEverywhere(doc), { type: "clearSelection" }, { type: "setLastOpenSheet", sheetId: "B1" });
 }
 
 export function sampleTwoStory(plan1: Buffer, plan2: Buffer): PlotDocument {
@@ -127,14 +166,16 @@ export function sampleTwoStory(plan1: Buffer, plan2: Buffer): PlotDocument {
   doc = titleBlock(withTypicals(doc), "Sample Two-Story School");
   const ground = groundFloor(doc, plan1);
   doc = placeSchoolPlan(ground.doc, "B2", plan2, "Sample School Floor 2.pdf");
-  doc = dropAll(doc, "B2", 2, [...DOORS_2, ...CAMERAS_2, ...APS_2, ["block-sw", 126, 52]]).doc;
-  doc = wingToIdf(closets(doc, 2), ground.wing);
+  doc = dropAll(doc, "B2", 2, [...DOORS_2, ...CAMERAS_2, ...APS_2, ["block-sw", 126, 52], ["block-acp", 124, 56]]).doc;
+  doc = landOnSwitches(wingToIdf(closets(doc, 2), ground.wing));
   doc = homeRuns(doc);
-  return act(doc, { type: "clearSelection" }, { type: "setLastOpenSheet", sheetId: "B1" });
+  return act(systemsEverywhere(doc), { type: "clearSelection" }, { type: "setLastOpenSheet", sheetId: "B1" });
 }
 
 const isMain = process.argv[1]?.endsWith("make-site-jobs.ts");
 if (isMain) {
+  const [outDir, floor1Pdf = "scripts/demo/school-floor-1.pdf", floor2Pdf = "scripts/demo/school-floor-2.pdf"] = process.argv.slice(2);
+  if (!outDir) throw new Error("usage: make-site-jobs.ts <out dir> [floor-1.pdf] [floor-2.pdf]");
   const plan1 = readFileSync(floor1Pdf);
   const plan2 = readFileSync(floor2Pdf);
   const aerial = readFileSync("scripts/demo/demo-aerial.png");

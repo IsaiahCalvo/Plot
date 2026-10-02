@@ -12,8 +12,13 @@ function escapeTagText(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** The floor and number a tag reads as in this Series ("C-2-07" is floor 2, 7), else null. */
-export function tagInSeries(name: string, series: Series): { floor: number; sequence: number } | null {
+type SeriesPattern = { readonly re: RegExp; readonly floorGroup: number; readonly sequenceGroup: number } | null;
+
+/** One compiled pattern per Series object: every edit reads every Device's tag against every Series. */
+const patterns = new WeakMap<Series, SeriesPattern>();
+
+function seriesPattern(series: Series): SeriesPattern {
+  if (patterns.has(series)) return patterns.get(series)!;
   let floorGroup = -1;
   let sequenceGroup = -1;
   let group = 0;
@@ -24,11 +29,19 @@ export function tagInSeries(name: string, series: Series): { floor: number; sequ
     else sequenceGroup = group;
     return "(\\d+)";
   });
-  if (sequenceGroup < 0 || floorGroup < 0) return null;
-  const match = new RegExp(`^${parts.join("-")}$`, "i").exec(name.trim());
+  const pattern = sequenceGroup < 0 || floorGroup < 0 ? null : { re: new RegExp(`^${parts.join("-")}$`, "i"), floorGroup, sequenceGroup };
+  patterns.set(series, pattern);
+  return pattern;
+}
+
+/** The floor and number a tag reads as in this Series ("C-2-07" is floor 2, 7), else null. */
+export function tagInSeries(name: string, series: Series): { floor: number; sequence: number } | null {
+  const pattern = seriesPattern(series);
+  if (!pattern) return null;
+  const match = pattern.re.exec(name.trim());
   if (!match) return null;
-  const floor = Number(match[floorGroup]);
-  const sequence = Number(match[sequenceGroup]);
+  const floor = Number(match[pattern.floorGroup]);
+  const sequence = Number(match[pattern.sequenceGroup]);
   if (!Number.isInteger(floor) || floor < 1 || !Number.isInteger(sequence) || sequence < 1) return null;
   return { floor, sequence };
 }

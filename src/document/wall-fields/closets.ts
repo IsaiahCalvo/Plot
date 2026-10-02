@@ -90,8 +90,11 @@ export function homeRunsOf(host: Pick<WallFieldHost, "stencil" | "cableTypes">, 
   return isIpDevice(host.stencil, device) ? [{ code: "A1", count: 1 }] : [];
 }
 
+/** One collator: localeCompare with options builds a new one on every call, and every edit sorts every Device. */
+const NUMERIC = new Intl.Collator(undefined, { numeric: true });
+
 function byTag(a: Device, b: Device): number {
-  return a.buildingFloor - b.buildingFloor || a.name.localeCompare(b.name, undefined, { numeric: true });
+  return a.buildingFloor - b.buildingFloor || NUMERIC.compare(a.name, b.name);
 }
 
 function roomOf(device: Device, zones: Readonly<Record<string, string>>): string {

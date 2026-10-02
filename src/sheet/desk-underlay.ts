@@ -217,18 +217,33 @@ export function bindUnderlayPlacement(input: {
   });
 }
 
-let stashedUnderlay: { key: string; el: HTMLElement } | null = null;
+/**
+ * Drawn plans kept off the page, by paint key, newest last. A PDF plan takes
+ * 150 ms and more to draw, so the last few Sheets' plans are kept: going back
+ * to a Sheet shows its plan at once (BUGHUNT-1, finding 11). The key holds the
+ * file, page, placement and scale, so an edit to any of them draws it again.
+ * Each is a canvas the size of the plan on paper, so only a few are kept.
+ */
+const STASH_LIMIT = 3;
+const stashedUnderlays = new Map<string, HTMLElement>();
+
+function takeStashed(key: string): HTMLElement | null {
+  const el = stashedUnderlays.get(key) ?? null;
+  stashedUnderlays.delete(key);
+  return el;
+}
 
 /** Call before wiping the desk HTML so the Underlay graphic survives the next paint. */
 export function stashUnderlayGraphic(root: ParentNode = document): void {
   const graphic = root.querySelector<HTMLElement>("[data-underlay]");
   const key = graphic?.dataset.underlayKey;
   if (!graphic || !key) {
-    stashedUnderlay = null;
     return;
   }
   graphic.remove();
-  stashedUnderlay = { key, el: graphic };
+  stashedUnderlays.delete(key);
+  stashedUnderlays.set(key, graphic);
+  while (stashedUnderlays.size > STASH_LIMIT) stashedUnderlays.delete(stashedUnderlays.keys().next().value!);
 }
 
 function applyUnderlayPlacement(el: HTMLElement, underlay: Underlay): void {
@@ -279,24 +294,20 @@ export function applyUnderlayDisplay(el: HTMLElement, underlay: Underlay): void 
 export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null): Promise<void> {
   if (!underlay) {
     host.replaceChildren();
-    stashedUnderlay = null;
     return;
   }
   const key = underlayPaintKey(underlay);
   const existing = host.querySelector<HTMLElement>("[data-underlay]");
   if (existing?.dataset.underlayKey === key) {
     applyUnderlayPlacement(existing, underlay);
-    stashedUnderlay = null;
     return;
   }
-  if (stashedUnderlay?.key === key) {
-    const kept = stashedUnderlay.el;
-    stashedUnderlay = null;
+  const kept = takeStashed(key);
+  if (kept) {
     applyUnderlayPlacement(kept, underlay);
     host.replaceChildren(kept);
     return;
   }
-  stashedUnderlay = null;
   host.replaceChildren();
   const width = underlay.placement.widthIn * PX_PER_IN;
   const height = underlay.placement.heightIn * PX_PER_IN;

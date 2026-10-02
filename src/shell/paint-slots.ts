@@ -1,3 +1,5 @@
+import { inDeskScope } from "./bind-scope.ts";
+
 /**
  * Patch painting. `main.ts` builds the whole app as one HTML string, and until
  * now it replaced all of `#app` with it on every write: 1,800 nodes parsed, laid
@@ -84,14 +86,19 @@ function findMarkers(root: Node): Map<string, Markers> {
  * binder here. After a patch swaps it, the binder runs on the slot's parent
  * element, which holds only that slot, so nothing is bound twice.
  */
-const binders = new Map<string, (root: HTMLElement) => void>();
+const binders = new Map<string, { readonly bind: (root: HTMLElement) => void; readonly desk: boolean }>();
 
-export function onSlotPatched(name: string, bind: (root: HTMLElement) => void): void {
-  binders.set(name, bind);
+/**
+ * `desk`: the desk's own bind registered it (the Layers list). Its listeners
+ * belong to that desk bind (bind-scope.ts), and a desk swap that binds the
+ * desk again skips it rather than bind the list twice.
+ */
+export function onSlotPatched(name: string, bind: (root: HTMLElement) => void, options: { readonly desk?: boolean } = {}): void {
+  binders.set(name, { bind, desk: options.desk === true });
 }
 
 /** Swap the named slots' contents under `root`. False when a slot is missing, so the caller paints in full. */
-export function patchSlots(root: HTMLElement, html: ReadonlyMap<string, string>, names: readonly string[]): boolean {
+export function patchSlots(root: HTMLElement, html: ReadonlyMap<string, string>, names: readonly string[], options: { readonly skipDeskBinders?: boolean } = {}): boolean {
   if (names.length === 0) {
     return true;
   }
@@ -111,9 +118,10 @@ export function patchSlots(root: HTMLElement, html: ReadonlyMap<string, string>,
     const range = root.ownerDocument.createRange();
     range.selectNode(start);
     parent.insertBefore(range.createContextualFragment(html.get(name) ?? ""), end);
-    const bind = binders.get(name);
-    if (bind && parent instanceof HTMLElement) {
-      bind(parent);
+    const binder = binders.get(name);
+    if (binder && parent instanceof HTMLElement && !(binder.desk && options.skipDeskBinders)) {
+      if (binder.desk) inDeskScope(root, () => binder.bind(parent));
+      else binder.bind(parent);
     }
   }
   return true;

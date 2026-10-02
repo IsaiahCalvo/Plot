@@ -88,7 +88,10 @@ import { installManage } from "./sheet/manage-ui.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
 import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { plotPathForBoot } from "./document/boot-plot.ts";
-import { cameraFor, bindDesk, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, updateDeskLive } from "./sheet/desk.ts";
+import { cameraFor, bindDesk, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive } from "./sheet/desk.ts";
+import { isPlainMode, setDockMode, skeletonInMode } from "./shell/mode-paint.ts";
+import { bindDeskScope } from "./shell/bind-scope.ts";
+import { applyChromeEdits, chromeEdits, splitDesk } from "./shell/sheet-paint.ts";
 import { repaintViewCones } from "./sheet/view-cone-layer.ts";
 import { repaintRanges } from "./sheet/range-layer.ts";
 import { pathwayDrawAction, pathwayDrawnStatus } from "./sheet/pathway-command.ts";
@@ -162,7 +165,7 @@ import { bindMinimap } from "./sheet/minimap.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
 import { installDockFit } from "./shell/dock-fit.ts";
 import { installSheetManage } from "./sheet/sheet-bind.ts";
-import { LEAVE_MODE_CODE } from "./sheet/edit-mode.ts";
+import { editBarHtml, LEAVE_MODE_CODE } from "./sheet/edit-mode.ts";
 import { sheetHost } from "./sheet/sheet-manage.ts";
 import { sheetIdAfter } from "./document/sheet-actions.ts";
 import { bindHistoryPanel, historyJump } from "./sheet/history-panel.ts";
@@ -683,12 +686,12 @@ function openSheet(id: string): void {
  * The last full paint: its skeleton, its slots, and the bind-time inputs it was
  * bound with. A paint whose skeleton and inputs match is a patch (finding 14).
  */
-let lastPaint: { skeleton: string; slots: Map<string, string>; key: string } | null = null;
+let lastPaint: { skeleton: string; slots: Map<string, string>; key: string; focus: DeskFocus; sheetId: string | null } | null = null;
 
 /** Everything `bind()` and `bindDesk` capture at bind time, other than the document. */
-function bindKey(): string {
+function bindKey(focus: DeskFocus = state.focus, sheetId: string | null = state.selectedSheetId): string {
   return JSON.stringify([
-    state.selectedSheetId, state.focus, state.tool, state.pendingBlockId, state.pendingMarkerNoteId,
+    sheetId, focus, state.tool, state.pendingBlockId, state.pendingMarkerNoteId,
     state.pendingMarkerPuff, state.liveViewId, state.circleConstruction, state.arcConstruction, state.stroke,
     state.document?.selection.kind === "note", state.busy, state.chrome, state.document?.scheduleView ?? null,
   ]);
@@ -732,7 +735,16 @@ function render(): void {
   const paint = splitSlots(appHtml());
   const key = bindKey();
   if (lastPaint && lastPaint.key === key && lastPaint.skeleton === paint.skeleton && state.tool === "select" && patchPaint(app, paint)) {
-    lastPaint = { ...paint, key };
+    lastPaint = { ...paint, key, focus: state.focus, sheetId: state.selectedSheetId };
+    paintCounts.patch += 1;
+    return;
+  }
+  if (lastPaint && lastPaint.key !== key && state.tool === "select" && modePaint(app, paint, key)) {
+    paintCounts.patch += 1;
+    return;
+  }
+  const sheetSwitch = Boolean(lastPaint && lastPaint.sheetId !== state.selectedSheetId && bindKey(state.focus, lastPaint.sheetId) === lastPaint.key);
+  if (sheetSwitch && state.tool === "select" && sheetPaint(app, paint, key)) {
     paintCounts.patch += 1;
     return;
   }
@@ -748,7 +760,7 @@ function render(): void {
   keepMenusStill();
   adoptDeviceLayer(app);
   clearDirtySlots();
-  lastPaint = { ...paint, key };
+  lastPaint = { ...paint, key, focus: state.focus, sheetId: state.selectedSheetId };
 
   bind();
   bindAppFrame();
@@ -761,6 +773,85 @@ function render(): void {
   syncSheetStrip();
   syncDeviceTabStop(app);
   syncKeyPlace();
+}
+
+/**
+ * Sheet mode to Viewport mode and back with nothing else changed: flip the
+ * mode on the desk and the dock in place, then patch the slots as any small
+ * edit does (src/shell/mode-paint.ts). False sends the caller to a full paint.
+ */
+function modePaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
+  const before = lastPaint!;
+  const from = before.focus;
+  const to = state.focus;
+  if (from === to || !isPlainMode(from) || !isPlainMode(to) || bindKey(from) !== before.key) return false;
+  if (skeletonInMode(before.skeleton, from, to, { from: editBarHtml(from), to: editBarHtml(to) }) !== paint.skeleton) return false;
+  if (!switchDeskMode(to)) return false;
+  if (!setDockMode(app, to, editBarHtml(to))) {
+    lastPaint = null;
+    return false;
+  }
+  lastPaint = { ...before, skeleton: paint.skeleton, key, focus: to };
+  if (!patchPaint(app, paint)) {
+    // Half switched: the full paint that follows rebuilds it all.
+    lastPaint = null;
+    return false;
+  }
+  lastPaint = { ...paint, key, focus: to, sheetId: before.sheetId };
+  return true;
+}
+
+/** The desk's half of `bind()`, kept so a Sheet switch can bind the desk alone. */
+let rebindDesk: { readonly stack: HTMLElement; readonly run: () => void } | null = null;
+
+/**
+ * Another Sheet, nothing else changed: write the few chrome attributes and
+ * words that differ onto the nodes on screen, build the desk new, patch the
+ * chrome slots, and bind the desk alone (src/shell/sheet-paint.ts). False,
+ * before anything is written when it can tell, sends the caller to a full paint.
+ */
+function sheetPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
+  const before = lastPaint!;
+  const stack = app.querySelector<HTMLElement>(".desk-stack");
+  const bindAgain = rebindDesk?.stack === stack ? rebindDesk.run : null;
+  const region = app.querySelector<HTMLElement>('[data-region="desk"]');
+  const was = splitDesk(before.skeleton);
+  const now = splitDesk(paint.skeleton);
+  const filled = splitDesk(fillSlots(paint));
+  if (!bindAgain || !state.document || !selectedSheet() || !stack || !region || !was || !now || !filled) return false;
+  const edits = chromeEdits(was.chrome, now.chrome);
+  if (!edits) return false;
+  const restorePanelFocus = keepPanelFocus();
+  const restoreNoteFocus = keepNoteFocus();
+  const restoreDeviceFocus = keepDeviceFocus();
+  clearPortaledPopovers();
+  if (!applyChromeEdits(app, was.chrome, edits)) return false;
+  // The desk's own slots come with it; the chrome's changed slots are patched.
+  const deskSlots = new Set(splitSlots(filled.desk).slots.keys());
+  const names = changedSlots(before.slots, paint.slots).filter((name) => !deskSlots.has(name));
+  stashUnderlayGraphic(app);
+  const keepMenusStill = holdOpenMenus(app);
+  region.innerHTML = filled.desk;
+  keepMenusStill();
+  adoptDeviceLayer(app);
+  clearDirtySlots();
+  lastPaint = null;
+  // The desk binds the Layers list itself, so its slot binder is skipped here.
+  if (!patchSlots(app, paint.slots, names, { skipDeskBinders: true })) return false;
+  lastPaint = { ...paint, key, focus: state.focus, sheetId: state.selectedSheetId };
+  bindDeskScope(stack, bindAgain);
+  bindAppFrame();
+  if (state.document) refreshScheduleGrid(state.document);
+  placeFlyouts();
+  reattachTextEditor();
+  restorePanelFocus();
+  restoreNoteFocus();
+  restoreDeviceFocus();
+  followDerivedRooms();
+  syncSheetStrip();
+  syncDeviceTabStop(app);
+  syncKeyPlace();
+  return true;
 }
 
 /** Swap only the slots that changed. False sends the caller to a full paint. */
@@ -1100,8 +1191,12 @@ function bind(): void {
   }
 
   const stack = document.querySelector<HTMLElement>(".desk-stack");
-  const sheet = selectedSheet();
+  rebindDesk = null;
   if (stack && state.document) {
+    // The desk's half of the bind: a Sheet switch keeps the chrome and runs only this (sheetPaint).
+    const deskBind = (): void => {
+    const sheet = selectedSheet();
+    if (!state.document) return;
     bindDesk({
       root: stack,
       sheet: sheet ?? null,
@@ -1386,6 +1481,9 @@ function bind(): void {
     });
     // Dimension and Measure: their own presses, overlay and command bar (src/sheet/annotate-wire.ts).
     bindAnnotate({ root: stack, sheet: sheet ?? null, document: state.document, tool: state.tool });
+    };
+    rebindDesk = { stack, run: deskBind };
+    bindDeskScope(stack, deskBind);
     bindStencil({
       root: document.querySelector(".app") ?? document.body,
       document: state.document,
