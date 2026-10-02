@@ -1,0 +1,127 @@
+import { withCatalogRoles } from "../circuit/catalog.ts";
+import { checkCircuit } from "../circuit/check.ts";
+import { portFeeds } from "../circuit/check-rules.ts";
+import { deriveHomeRoles } from "../circuit/homes.ts";
+import { buildNetlist } from "../circuit/netlist.ts";
+import { switchStates } from "../circuit/walk.ts";
+import { isLockCable } from "../typical-gen/lock-home.ts";
+import type { CableSpec, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
+import { ESTIMATE_MA, mAText, powerBudget } from "./budget.ts";
+import type { Landing, PanelBuild } from "./build.ts";
+
+/**
+ * The circuit checker run over the panel side. A door typical checks its own
+ * circuit against "To Access Control Panel"; here each home run lands on the
+ * real board port, lock output and supply the panel layout gave it, so Plot
+ * also finds what only the panel can show: a terminal the board does not
+ * have, a shared AUX output that four doors overload together, a lock
+ * output or supply asked for more than it gives, a door with no port left.
+ */
+
+export interface PanelFinding {
+  readonly panel: string;
+  readonly door?: string;
+  readonly kind: "port" | "landing" | "overload" | "budget" | "boards";
+  readonly text: string;
+}
+
+const LOCKS = new Set(["strike", "lock", "maglock", "exitDevice"]);
+const READER_POWER = new Set(["+", "VO"]);
+const AUX = /AUX/i;
+
+/** The door's typical with its home ends on this panel's real ports and ratings. */
+export function landedSpec(spec: TypicalSpec, landing: Landing, tag: string): TypicalSpec {
+  const board = landing.board?.product;
+  const port = `${board?.portWord ?? "Door"} ${landing.port}`;
+  const parts: PartSpec[] = spec.parts.map((p) => (LOCKS.has(p.kind) && p.drawMa === undefined && ESTIMATE_MA[p.kind] ? { ...p, drawMa: ESTIMATE_MA[p.kind] } : p));
+  const cables = spec.cables.map((c): CableSpec => {
+    if (!c.home || c.plugTo) return c;
+    const lock = isLockCable(spec, c);
+    if (lock && landing.lockOutput) {
+      const { supply, output } = landing.lockOutput;
+      const rating = { port: `${supply.product.outputWord} ${output}`, mA: supply.product.outputAmps * 1000 };
+      return { ...c, home: `To ${supply.tag}`, homeRatings: Object.fromEntries(c.conductors.filter((k) => /red/i.test(k.color)).map((k) => [k.color, rating])) };
+    }
+    if (!board || /lock power/i.test(c.home)) return c;
+    const ratings: NonNullable<CableSpec["homeRatings"]> = {};
+    for (const k of c.conductors) {
+      const at = c.homeTerminals?.[k.color];
+      if (at && READER_POWER.has(at)) ratings[k.color] = { port: `${port} reader port`, mA: board.readerMa };
+      else if (at && AUX.test(at) && /\+/.test(at) && board.auxMa) ratings[k.color] = { port: "12V AUX output", mA: board.auxMa };
+      else if (lock && board.wetLockMa && /red/i.test(k.color)) ratings[k.color] = { port: `${port} lock relay`, mA: board.wetLockMa };
+    }
+    return { ...c, home: `To ${tag}`, homeRatings: { ...c.homeRatings, ...ratings } };
+  });
+  return { ...spec, parts, cables };
+}
+
+/** Home-run landings the board does not have: a Verkada typical on a Mercury board says "A", and an MR52 has no A. */
+function landingFindings(landing: Landing, tag: string): PanelFinding[] {
+  const board = landing.board?.product;
+  const spec = landing.door.wiring;
+  if (!board || !spec) return [];
+  const known = new Set([...board.port, ...board.shared]);
+  for (const c of spec.cables) {
+    if (!c.homeTerminals || /lock power|poe|switch/i.test(c.home ?? "")) continue;
+    for (const k of c.conductors) {
+      const at = c.homeTerminals[k.color];
+      if (!at || known.has(at)) continue;
+      const text = `Wrong landing: ${landing.door.name}'s ${c.code} ${k.color} lands on ${at}, and the ${board.maker} ${board.model} ${board.portWord.toLowerCase()} port has no ${at}. Give the door a typical made for ${board.maker} boards.`;
+      return [{ panel: tag, door: landing.door.name, kind: "landing", text }];
+    }
+  }
+  return [];
+}
+
+const fixCase = (text: string, tag: string): string => text.replaceAll(tag.toLowerCase(), tag);
+
+/** Every finding for one panel. */
+export function checkPanel(build: PanelBuild): PanelFinding[] {
+  const tag = build.panel.tag;
+  const out: PanelFinding[] = [];
+  const lost = build.landings.filter((l) => !l.board);
+  if (lost.length > 0) {
+    const ports = build.boards.reduce((s, b) => s + b.product.doors, 0);
+    const model = build.boards.map((b) => b.product.model).join(" and ");
+    out.push({ panel: tag, kind: "port", text: `No port: ${lost.length} door${lost.length === 1 ? "" : "s"} land on ${tag}, and its ${model} has ${ports} door port${ports === 1 ? "" : "s"}, all taken (${lost.map((l) => l.door.name).join(", ")}). Use a bigger controller, or land them on another panel.` });
+  }
+  const enc = build.enclosure;
+  if (enc && build.boards.length > enc.slots + enc.doorSlots) {
+    out.push({ panel: tag, kind: "boards", text: `Too many boards: ${tag} needs ${build.boards.length} boards, and the ${enc.maker} ${enc.model} holds ${enc.slots + enc.doorSlots}. Split the doors over two panels.` });
+  }
+  const shared = new Map<string, { words: string; mA: number; fed: { door: string; part: PartSpec }[] }>();
+  for (const landing of build.landings) {
+    out.push(...landingFindings(landing, tag));
+    const spec = landing.door.wiring;
+    if (!spec || !landing.board) continue;
+    const landed = landedSpec(withCatalogRoles(spec), landing, tag);
+    // The typical's own overloads show in its editor; here only what the real port adds.
+    const portOf = (key: string): string => (key.split("|").pop() ?? "").replace(/^(Door|Reader) \d+ /, "");
+    const before = new Set(checkCircuit(spec).problems.filter((p) => p.kind === "overload").map((p) => portOf(p.key)));
+    for (const p of checkCircuit(landed).problems) {
+      const port = portOf(p.key);
+      if (p.kind !== "overload" || before.has(port) || port === "12V AUX output") continue;
+      out.push({ panel: tag, door: landing.door.name, kind: "overload", text: fixCase(p.text.replace(/^Overload: /, `Overload at ${landing.door.name}: `), tag) });
+    }
+    const net = buildNetlist(landed);
+    deriveHomeRoles(net);
+    for (const feed of portFeeds(net, switchStates(net))) {
+      if (feed.port !== "12V AUX output") continue;
+      const key = `${landing.board.position}|${feed.port}`;
+      const entry = shared.get(key) ?? { words: `${tag} ${landing.board.product.model} (Position ${landing.board.position})'s ${feed.port}`, mA: feed.mA, fed: [] };
+      entry.fed.push(...feed.fed.map((part) => ({ door: landing.door.name, part })));
+      shared.set(key, entry);
+    }
+  }
+  for (const entry of shared.values()) {
+    const total = entry.fed.reduce((s, f) => s + (f.part.drawMa ?? 0), 0);
+    if (total <= entry.mA) continue;
+    const who = entry.fed.map((f) => `${f.door}'s ${f.part.label.toLowerCase()} (${f.part.drawMa} mA)`);
+    out.push({ panel: tag, kind: "overload", text: `Overload: ${entry.words} feeds ${who.length} devices, ${mAText(total)} in all: ${who.join(", ")}. It gives ${mAText(entry.mA)} at most. Power some of them from an unused reader port or a separate supply.` });
+  }
+  for (const row of powerBudget(build)) {
+    if (row.capacityMa === null || row.totalMa <= row.capacityMa) continue;
+    out.push({ panel: tag, kind: "budget", text: `Over budget: ${row.supply} (${row.product}) feeds ${row.loads.length} loads, ${mAText(row.totalMa)} in all. It gives ${mAText(row.capacityMa)}. Add a supply or move doors to another panel.` });
+  }
+  return out;
+}

@@ -1,5 +1,6 @@
 import type { PlotDocument, Sheet } from "../document/model.ts";
-import { detailColumnsOf, isDetailSheet, typicalsOnDetailSheet } from "../document/detail-sheets.ts";
+import { detailColumnsOf, isDetailSheet, typicalSheetOf, typicalsOnDetailSheet } from "../document/detail-sheets.ts";
+import { panelSheetColumn } from "../document/panel-sheets.ts";
 import { detailItems, type DetailItem } from "../document/detail-layout.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
@@ -38,10 +39,20 @@ const cache = new WeakMap<Sheet, { key: unknown[]; svg: string }>();
 
 export function renderDetailSheetSvg(input: { document: PlotDocument; sheet: Sheet }): string {
   if (!isDetailSheet(input.sheet)) return "";
-  const key = [input.document.typicals, input.document.devices, input.document.cableTypes, input.document.sections];
+  const key = [input.document.typicals, input.document.devices, input.document.cableTypes, input.document.sections, input.document.stencil];
   const hit = cache.get(input.sheet);
   if (hit && hit.key.every((item, index) => item === key[index])) return hit.svg;
   const box = viewportBoxInches(input.sheet);
+  const panel = panelSheetColumn(input.document, input.sheet, (id) => typicalSheetOf(input.document, id));
+  if (panel) {
+    ensurePaperFontsOnScreen();
+    const svg = `<svg class="detail-sheet is-panel" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
+      <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
+      ${generatedColumnSvg({ x: 0, y: 0, scale: 1, column: panel, typicalId: "" })}
+    </svg>`;
+    cache.set(input.sheet, { key, svg });
+    return svg;
+  }
   const typicals = typicalsOnDetailSheet(input.document, input.sheet);
   const items = detailItems({ typicals, cableTypes: input.document.cableTypes, columns: detailColumnsOf(input.document, input.sheet), w: box.w, h: box.h });
   const columns = detailColumnsOf(input.document, input.sheet);

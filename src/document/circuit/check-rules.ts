@@ -40,20 +40,32 @@ function noConductors(net: Netlist, out: Out): void {
   }
 }
 
-function overload(net: Netlist, states: Moved[], out: Out): void {
-  const ports = new Map<string, { mA: number; homes: string[]; words: string }>();
+/** A supply port at a home end and every part it feeds in some state (the panel's 12V AUX output and the REX sensors on it). */
+export interface PortFeed {
+  /** "Access Control Panel|12V AUX output": two home ends naming the same port share it. */
+  readonly key: string;
+  readonly port: string;
+  readonly mA: number;
+  /** "the access control panel's 12V AUX output". */
+  readonly words: string;
+  readonly fed: readonly PartSpec[];
+}
+
+/** Each rated home port and the parts it powers, in any switch state. */
+function portFeeds(net: Netlist, states: Moved[]): PortFeed[] {
+  const ports = new Map<string, { port: string; mA: number; homes: string[]; words: string }>();
   for (const n of net.nodes.values()) {
     if (n.kind !== "home" || n.role !== "source+") continue;
     const c = net.spec.cables.find((x) => x.id === n.cable);
     const rating = c?.homeRatings?.[c.conductors[n.conductor ?? 0]?.color ?? ""];
     if (!c || !rating) continue;
     const key = `${homeName(c.home ?? "")}|${rating.port}`;
-    const p = ports.get(key) ?? { mA: rating.mA, homes: [], words: `${homePhrase(net.spec, n)}'s ${rating.port}` };
+    const p = ports.get(key) ?? { port: rating.port, mA: rating.mA, homes: [], words: `${homePhrase(net.spec, n)}'s ${rating.port}` };
     p.mA = Math.min(p.mA, rating.mA);
     p.homes.push(n.id);
     ports.set(key, p);
   }
-  for (const [key, p] of ports) {
+  return [...ports].map(([key, p]) => {
     const fed = new Map<string, PartSpec>();
     for (const moved of states) {
       for (const h of p.homes) {
@@ -64,12 +76,18 @@ function overload(net: Netlist, states: Moved[], out: Out): void {
         }
       }
     }
-    const total = [...fed.values()].reduce((s, q) => s + q.drawMa!, 0);
+    return { key, port: p.port, mA: p.mA, words: p.words, fed: [...fed.values()] };
+  });
+}
+
+function overload(net: Netlist, states: Moved[], out: Out): void {
+  for (const p of portFeeds(net, states)) {
+    const total = p.fed.reduce((s, q) => s + q.drawMa!, 0);
     if (total <= p.mA) continue;
-    const list = [...fed.values()].map((q) => `the ${partName(net.spec, q.id)} (${q.drawMa} mA)`);
+    const list = p.fed.map((q) => `the ${partName(net.spec, q.id)} (${q.drawMa} mA)`);
     const who = list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0];
-    out.push(problem("overload", `overload:${key}`, `Overload: ${p.words} feeds ${who}, ${total} mA in all. It gives ${p.mA} mA at most. Power one of them from another output.`));
+    out.push(problem("overload", `overload:${p.key}`, `Overload: ${p.words} feeds ${who}, ${total} mA in all. It gives ${p.mA} mA at most. Power one of them from another output.`));
   }
 }
 
-export { DISCRETE, noConductors, overload, endWords };
+export { DISCRETE, noConductors, overload, portFeeds, endWords };

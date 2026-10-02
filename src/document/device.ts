@@ -110,9 +110,11 @@ export type Device = {
 /**
  * Room, model and mounting facts a Schedule row carries (workflow audit 13).
  * Location is the room name, not the Sheet; Door and Hardware belong to the
- * Door Schedule, Model and Mount height to the Camera Schedule.
+ * Door Schedule, Model and Mount height to the Camera Schedule. Panel is the
+ * access control panel a door lands on (its ACP tag); an ACP's Model says
+ * what the panel is (panel-layout/doors.ts).
  */
-export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware"] as const;
+export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel"] as const;
 export type DeviceFieldKey = (typeof DEVICE_FIELD_KEYS)[number];
 export type DeviceFields = { readonly [Key in DeviceFieldKey]?: string };
 

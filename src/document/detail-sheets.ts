@@ -1,4 +1,5 @@
-import type { Device } from "./device.ts";
+import type { Device, Stencil } from "./device.ts";
+import { PANEL_SECTION, PANEL_SECTION_TITLE, panelSheetTitles, type PanelSheetHost } from "./panel-sheets.ts";
 import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, type Sheet } from "./sheet.ts";
 import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
 import { compareTypicals, TYPICAL_KIND_INFO, TYPICAL_KINDS, type Typical, type TypicalKind } from "./typicals.ts";
@@ -18,6 +19,8 @@ export type DetailHost = {
   readonly typicals: readonly Typical[];
   readonly devices: readonly Device[];
   readonly project: { readonly name: string };
+  /** With it, Section H lays out the panel layouts from the ACP Devices (panel-sheets.ts). */
+  readonly stencil?: Stencil;
 };
 
 export function isDetailSheet(sheet: Pick<Sheet, "kind">): boolean {
@@ -88,7 +91,7 @@ function makeDetailSheet(id: string, name: string, projectName: string, existing
   };
   if (!existing) return fresh;
   // A title Plot wrote follows the count; one he typed stays.
-  const ours = /^.+ Details( \d+ of \d+)?$/.test(existing.titleBlock.drawingTitle) || existing.titleBlock.drawingTitle === existing.name;
+  const ours = /^.+ (Details|Schedule)( \d+ of \d+)?$/.test(existing.titleBlock.drawingTitle) || existing.titleBlock.drawingTitle === existing.name;
   const titleBlock = ours ? { ...existing.titleBlock, drawingTitle: name } : existing.titleBlock;
   return { ...existing, name: ours ? name : existing.name, titleBlock };
 }
@@ -99,22 +102,29 @@ function makeDetailSheet(id: string, name: string, projectName: string, existing
  * does not touch Typicals costs no new Sheets.
  */
 export function withDetailSheets<S extends SectionLike>(host: Omit<DetailHost, "sections"> & { readonly sections: readonly S[] }): readonly S[] {
-  const layout = new Map(detailLayout(host).map((item) => [item.letter, item]));
+  const wanted = new Map<string, { titles: string[]; title: string }>();
+  for (const item of detailLayout(host)) {
+    wanted.set(item.letter, { titles: item.pages.map((_, index) => detailTitle(item.kind, index, item.pages.length)), title: TYPICAL_KIND_INFO[item.kind].sheetTitle });
+  }
+  if (host.stencil) {
+    const panelHost = host as unknown as PanelSheetHost;
+    const titles = panelSheetTitles(panelHost, (id) => typicalSheetOf(host, id));
+    if (titles.length > 0) wanted.set(PANEL_SECTION, { titles, title: PANEL_SECTION_TITLE });
+  }
   let changed = false;
   const sections = host.sections.map((section): S => {
-    const wanted = layout.get(section.letter);
+    const want = wanted.get(section.letter);
     const old = section.sheets.filter(isDetailSheet);
-    if (!wanted && old.length === 0) return section;
+    if (!want && old.length === 0) return section;
     const plain = section.sheets.filter((sheet) => !isDetailSheet(sheet));
-    const count = wanted?.pages.length ?? 0;
-    const ids = detailIds(section.letter, count, takenNumbers(section));
+    const titles = want?.titles ?? [];
+    const ids = detailIds(section.letter, titles.length, takenNumbers(section));
     const byId = new Map(old.map((sheet) => [sheet.id, sheet]));
-    const made = ids.map((id, index) => makeDetailSheet(id, detailTitle(wanted!.kind, index, count), host.project.name, byId.get(id)));
+    const made = ids.map((id, index) => makeDetailSheet(id, titles[index]!, host.project.name, byId.get(id)));
     const same = made.length === old.length && made.every((sheet, index) => sameSheet(sheet, old[index]!));
     if (same) return section;
     changed = true;
-    const title = wanted ? TYPICAL_KIND_INFO[wanted.kind].sheetTitle : section.title;
-    return { ...section, title: section.title || title, sheets: [...plain, ...made.map((sheet, index) => (old[index] && sameSheet(sheet, old[index]!) ? old[index]! : sheet))] } as unknown as S;
+    return { ...section, title: section.title || (want?.title ?? section.title), sheets: [...plain, ...made.map((sheet, index) => (old[index] && sameSheet(sheet, old[index]!) ? old[index]! : sheet))] } as unknown as S;
   });
   return changed ? sections : host.sections;
 }
