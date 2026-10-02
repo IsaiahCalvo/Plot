@@ -253,7 +253,7 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "code", header: "Cable", weight: 0.7, align: "center" },
   { key: "type", header: "Cable Type", weight: 2.2 },
   { key: "from", header: "From", weight: 0.9 },
-  { key: "location", header: "Location", weight: 1.2 },
+  { key: "location", header: "Location", weight: 1.2, align: "center" },
   { key: "closet", header: "Termination Location", weight: 1.2, align: "center" },
   { key: "to", header: "To", weight: 1.5 },
   { key: "terminations", header: "Terminations", weight: 2 },

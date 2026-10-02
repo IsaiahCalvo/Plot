@@ -21,7 +21,7 @@ const AV_PARTS: readonly PartKind[] = ["speaker", "horn", "strobe", "siren", "at
 
 /** SE-011 SEC-K01's intercom columns, left to right, then the paging tap, the cable tag and IP. */
 const COLUMNS: readonly SetColumn[] = [
-  { key: "location", header: "Location", weight: 1.4, edit: { kind: "field", field: "location" } },
+  { key: "location", header: "Location", weight: 1.4, edit: { kind: "field", field: "location" }, align: "center" },
   { key: "floor", header: "Floor", weight: 0.45, align: "center" },
   { key: "tag", header: "Device Name", weight: 0.9, edit: { kind: "field", field: "tag" }, align: "center" },
   { key: "description", header: "Description", weight: 1.9, edit: { kind: "field", field: "description" } },

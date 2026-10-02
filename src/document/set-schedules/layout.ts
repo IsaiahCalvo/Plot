@@ -155,8 +155,12 @@ export function schedulePageItems(layout: ScheduleLayout, pageIndex: number, tit
   // short codes are centered across the cell too.
   const words = (line: Line, top: number): void => {
     const count = Math.max(1, ...line.cells.map((cell) => cell.length));
+    const at = page.lines.indexOf(line);
     line.cells.forEach((cell, col) => {
-      const shift = ((count - cell.length) * layout.lineIn) / 2;
+      // A merged run (Termination Location down a panel's doors) sits in the middle of the whole run.
+      let span = line.h;
+      for (let next = at + 1; at >= 0 && next < page.lines.length && page.lines[next]!.merged[col]; next += 1) span += page.lines[next]!.h;
+      const shift = span > line.h ? (span - cell.length * layout.lineIn) / 2 - CELL_PAD_Y : ((count - cell.length) * layout.lineIn) / 2;
       const middle = line === layout.header || (line.kind === "row" && layout.centered[col]);
       cell.forEach((text, at) => {
         if (!text) return;

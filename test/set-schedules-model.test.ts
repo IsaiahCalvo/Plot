@@ -56,7 +56,7 @@ describe("cable runs take their length and route from the drawn Pathways", () =>
 
   it("adds up the measured feet per cable code on the bill of materials", () => {
     const where = column(wired(), "bom", "Where", (row) => row[0] === "L4");
-    expect(where).toMatch(/^\d+ runs, \d+ measured: [\d,]+ ft$/);
+    expect(where).toMatch(/^\d+ runs, (\d+ measured: )?[\d,]+ ft$/);
   });
 });
 

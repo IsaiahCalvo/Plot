@@ -124,17 +124,18 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       const type = host.cableTypes.find((item) => item.code.toUpperCase() === code.toUpperCase());
       const what = type ? `${type.application}, ${type.description}` : code === "TBD" ? "Cable not chosen yet" : "Not in this job's Cable Types";
       // Cable is bought by the foot: the Qty is feet once every run is measured.
-      const qty = entry.measured > 0 && entry.measured === entry.runs ? `${entry.feet.toLocaleString("en-US")} ft` : String(entry.runs);
+      const qty = String(entry.runs);
       return { deviceIds: [...entry.ids], cells: [code, what, type?.maker ?? "", type?.partNumber ?? "", qty, runsText(entry)] };
     });
   return { heading: "Cables", rows };
 }
 
-/** "12 runs", and the feet on the measured ones when the drawn routes do not reach them all. */
+/** "12 runs, 840 ft": Qty stays in runs; the feet off the drawn routes, and how many they measure when not all. */
 function runsText(entry: { runs: number; feet: number; measured: number }): string {
   const runs = `${entry.runs} run${entry.runs === 1 ? "" : "s"}`;
-  if (entry.measured === 0 || entry.measured === entry.runs) return runs;
-  return `${runs}, ${entry.measured} measured: ${entry.feet.toLocaleString("en-US")} ft`;
+  if (entry.measured === 0) return runs;
+  const feet = `${entry.feet.toLocaleString("en-US")} ft`;
+  return entry.measured === entry.runs ? `${runs}, ${feet}` : `${runs}, ${entry.measured} measured: ${feet}`;
 }
 
 /**
@@ -165,7 +166,8 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
   for (const record of equipmentOf(host)) {
     if (record.deviceId || record.kind === "panel" || record.typed) continue;
     const ports = record.portCount ? `, ${record.portCount} ports` : "";
-    add(words[record.kind] ?? "Equipment", { maker: record.maker ?? "", model: record.model ?? "", description: `${words[record.kind] ?? "Equipment"}${ports}${record.byOthers ? " (by others)" : ""} ${record.name}`.trim() }, closetsOf(host).find((closet) => closet.id === record.closetId)?.name ?? record.name);
+    const closet = closetsOf(host).find((item) => item.id === record.closetId)?.name;
+    add(record.name || (words[record.kind] ?? "Equipment"), { maker: record.maker ?? "", model: record.model ?? "", description: `${words[record.kind] ?? "Equipment"}${ports}${record.byOthers ? " (by others)" : ""}` }, closet ? `${record.name} in ${closet}` : record.name);
   }
   const rows = [...items.values()].map((entry): SetRow => ({
     deviceIds: [...entry.ids],
