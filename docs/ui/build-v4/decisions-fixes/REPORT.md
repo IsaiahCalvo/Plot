@@ -1,6 +1,6 @@
 # Decisions fixes: report
 
-All seven audit findings are fixed, the three unowned items are built, and Isaiah's 2026-10-02 answers are in.
+All seven audit findings are fixed, the three unowned items are built. Isaiah's answers are in.
 
 ## Fixed
 
@@ -26,7 +26,7 @@ All seven audit findings are fixed, the three unowned items are built, and Isaia
 
 ## Proof
 
-- `tsc` is clean. Full vitest: 2,133 pass. The browser tests ran against the older Chromium here.
+- `tsc` is clean. Full vitest: 2,133 pass. Browser tests used the older Chromium here.
 - Each slice was used at 1440 px on a scratch jobs root; screenshots are beside this file.
 - A separate auditor compared D2 and A5 with Schneider at 400 dpi and found no defects.
 
