@@ -86,6 +86,16 @@ describe("default Stencil", () => {
       "BB (4 Buttons)",
       "RSS",
       "ATS",
+      "CW",
+      "CWG",
+      "CW-2",
+      "DW",
+      "CL",
+      "CP",
+      "CP-2",
+      "MC",
+      "RPT",
+      "CB",
     ]);
   });
 
@@ -93,8 +103,8 @@ describe("default Stencil", () => {
     const created = createProject({ name: "Galaxy" });
     const ip = created.stencil.categories.filter((category) => category.ip).map((category) => category.name);
     const dry = created.stencil.categories.filter((category) => !category.ip).map((category) => category.name);
-    expect(ip).toEqual(["Cameras", "ACP", "Intercoms", "Switches", "WAPs", "LENS IP"]);
-    expect(dry).toEqual(["Doors", "Motions", "Buttons", "Furniture", "Paging", "LENS"]);
+    expect(ip).toEqual(["Cameras", "ACP", "Intercoms", "Switches", "WAPs", "LENS IP", "Clocks IP"]);
+    expect(dry).toEqual(["Doors", "Motions", "Buttons", "Furniture", "Paging", "LENS", "Clocks"]);
     for (const name of ["C", "IC", "Switch", "WAP", "ACP"]) {
       expect(isIpBlock(created.stencil, findBlock(created.stencil, blockId(created, name))!)).toBe(true);
     }

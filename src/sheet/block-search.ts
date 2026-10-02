@@ -33,6 +33,14 @@ export const FIGURE_WORDS: Readonly<Record<FigureId, string>> = {
   buttonBox: "button box strobes on reset evacuate shelter status station bb rss lens",
   lensPanel: "lens head end cabinet controller expansion exp informacast lens ip lens-2",
   sign: "sign signboard ats everalert display message board",
+  clock: "clock wireless clock analog clock sapling cw time",
+  clockIp: "clock ip clock poe clock network clock cp time",
+  clockWired: "clock wired clock 2-wire clock cl time",
+  clockTwo: "clock two-sided double clock corridor clock pole clock",
+  clockGuard: "clock guard gym clock wire guard cwg",
+  clockDigital: "clock digital clock dw time display",
+  clockMaster: "master clock mc bell controller sapling time server",
+  repeater: "repeater clock repeater rpt wireless",
 };
 
 export type SearchHit =

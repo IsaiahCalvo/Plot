@@ -12,7 +12,7 @@ const { ok, fails, revision } = useJob(async (cli) => {
 describe("plot schedule", () => {
   it("lists every schedule with its rows and sync line", async () => {
     const list = await ok("schedule", "list", JOB);
-    expect(list.map((s: any) => s.schedule)).toEqual(["access", "camera", "cable", "av", "bom", "lens", "zones", "amps", "stations", "door", "camera-grid"]);
+    expect(list.map((s: any) => s.schedule)).toEqual(["access", "camera", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "door", "camera-grid"]);
     expect(list.find((s: any) => s.schedule === "camera")).toMatchObject({ title: "Camera Schedule", section: "N", rows: 2, sheets: [], sync: "Matches the plan." });
   });
 
@@ -41,7 +41,7 @@ describe("plot schedule", () => {
 
   it("says which schedules exist when a name is wrong, and writes nothing", async () => {
     const before = revision();
-    expect((await fails("schedule", "show", JOB, "fire")).error).toBe('There is no schedule "fire". Plot has: access, camera, cable, av, bom, lens, zones, amps, stations, door, camera-grid.');
+    expect((await fails("schedule", "show", JOB, "fire")).error).toBe('There is no schedule "fire". Plot has: access, camera, cable, av, bom, lens, zones, amps, stations, clocks, door, camera-grid.');
     expect((await fails("schedule", "sheets", JOB, "door")).error).toMatch(/Use one of: access, camera, cable, av, bom/);
     expect(revision()).toBe(before);
   });

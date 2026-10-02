@@ -29,10 +29,22 @@ const PAGING = [
   ["v17", "Nyquist C4000 head end in a 10U wall cabinet (EDC's default)", "V17"],
 ];
 
+const CLOCK = [
+  ["z1", "Sapling SMA 3000 master clock on the MDF backboard, CAT6 and a UPS outlet"],
+  ["z2", "Classroom wireless clock, 16 in, 8'-0\" to center"],
+  ["z3", "Gym clock at 10'-0\" with the SAG-1200 wire guard"],
+  ["z4", "Two-sided corridor clock, lowest edge 7'-0\" (ADA)"],
+  ["z5", "IP clock on one CAT6 drop, PoE Class 1"],
+  ["z6", "Wireless repeater on its 120 VAC outlet"],
+  ["z7", "2-wire run from the converter box, clocks daisy-chained"],
+  ["z8", "Bell tie-in: master relay zone 1 to a PCM2000's EM/SC on 18/2"],
+];
+
 /** Review job key to [module export, code] in typical-gen/index.ts's system lists. */
 export const SYS_JOBS = Object.fromEntries([
   ...LENS.map(([key]) => [`lib-${key}`, ["LENS_TYPICALS", key.toUpperCase()]]),
   ...PAGING.map(([key]) => [`lib-${key}`, ["AV_TYPICALS", key.toUpperCase()]]),
+  ...CLOCK.map(([key]) => [`lib-${key}`, ["CLOCK_TYPICALS", key.toUpperCase()]]),
 ]);
 
 export const SYS_PLOT_ONLY = LENS.map(([key, what, t]) => ({
@@ -42,6 +54,14 @@ export const SYS_PLOT_ONLY = LENS.map(([key, what, t]) => ({
   changed: `EDC library typical built from lens-design.md section 7 (${t}): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short "In Cabinet" wires carry each conductor to its board.`,
   justified: ["No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."],
 }));
+
+SYS_PLOT_ONLY.push(...CLOCK.map(([key, what]) => ({
+  job: `lib-${key}`,
+  name: `lib-${key}-clock`,
+  title: `Clock Type ${key.toUpperCase()} (${what})`,
+  changed: "EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
+  justified: ["No Schneider counterpart: no clock system in the four Schneider sets. Sources in docs/reference/clock-design.md."],
+})));
 
 SYS_PLOT_ONLY.push(...PAGING.map(([key, what]) => ({
   job: `lib-${key}`,

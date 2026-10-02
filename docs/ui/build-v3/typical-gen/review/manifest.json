@@ -1716,6 +1716,357 @@
       "justified": [
         "No Schneider counterpart: no cellular booster in the four Schneider sets; Wilson sources in intrusion-cellular.md."
       ]
+    },
+    {
+      "region": "lib-x1-lens",
+      "title": "LENS Type X1 (IP lockdown button (CyberData 011049 under an STI cover), CAT6 on its own PoE port)",
+      "typical": "lib-x1",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x1-lens-plot.svg",
+      "plotPng": "lib-x1-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T1): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x2-lens",
+      "title": "LENS Type X2 (Wired STI Stopper on an IP-1522LR input, wetted from Vout; LED on strobe circuit A)",
+      "typical": "lib-x2",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x2-lens-plot.svg",
+      "plotPng": "lib-x2-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T2): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x3-lens",
+      "title": "LENS Type X3 (2-button box (Strobes On, Reset) on the \"Reset and Strobes\" IP-1522LR)",
+      "typical": "lib-x3",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x3-lens-plot.svg",
+      "plotPng": "lib-x3-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T3): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x4-lens",
+      "title": "LENS Type X4 (4-button box (Evacuate, Shelter, Strobes On, Reset) on two IP-1522LRs)",
+      "typical": "lib-x4",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x4-lens-plot.svg",
+      "plotPng": "lib-x4-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T4): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x5-lens",
+      "title": "LENS Type X5 (Interior strobe (Tomar RECT-37, blue) on a head-end relay and D-1384 fuse)",
+      "typical": "lib-x5",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x5-lens-plot.svg",
+      "plotPng": "lib-x5-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T5): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x6-lens",
+      "title": "LENS Type X6 (Exterior strobe on the LENS expansion's ACM8, triggered from the head end)",
+      "typical": "lib-x6",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x6-lens-plot.svg",
+      "plotPng": "lib-x6-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T6): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x7-lens",
+      "title": "LENS Type X7 (Backup police dialer (Viking K-202-DVA) on the \"AC Power and Battery\" relay 2)",
+      "typical": "lib-x7",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x7-lens-plot.svg",
+      "plotPng": "lib-x7-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T7): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x8-lens",
+      "title": "LENS Type X8 (ATS EverAlert Integrator on relay 1, 18/2 at 15 ft or less)",
+      "typical": "lib-x8",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x8-lens-plot.svg",
+      "plotPng": "lib-x8-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T8): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x9-lens",
+      "title": "LENS Type X9 (Power supervision: AL400ULXB2 AC fail and battery fail into the I/O module)",
+      "typical": "lib-x9",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x9-lens-plot.svg",
+      "plotPng": "lib-x9-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T9): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x10-lens",
+      "title": "LENS Type X10 (Wired Stopper on the LENS-2 66 block, pairs 26 and 27)",
+      "typical": "lib-x10",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x10-lens-plot.svg",
+      "plotPng": "lib-x10-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T10): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x11-lens",
+      "title": "LENS Type X11 (Strobe on the LENS-2 66 block, circuit A pair 37)",
+      "typical": "lib-x11",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x11-lens-plot.svg",
+      "plotPng": "lib-x11-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T11): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x12-lens",
+      "title": "LENS Type X12 (PA tie-in: Viking DNA-510 audio and page relay into the paging head end)",
+      "typical": "lib-x12",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x12-lens-plot.svg",
+      "plotPng": "lib-x12-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T12): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-z1-clock",
+      "title": "Clock Type Z1 (Sapling SMA 3000 master clock on the MDF backboard, CAT6 and a UPS outlet)",
+      "typical": "lib-z1",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-z1-clock-plot.svg",
+      "plotPng": "lib-z1-clock-plot.png",
+      "changed": "EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
+      "justified": [
+        "No Schneider counterpart: no clock system in the four Schneider sets. Sources in docs/reference/clock-design.md."
+      ]
+    },
+    {
+      "region": "lib-z2-clock",
+      "title": "Clock Type Z2 (Classroom wireless clock, 16 in, 8'-0\" to center)",
+      "typical": "lib-z2",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-z2-clock-plot.svg",
+      "plotPng": "lib-z2-clock-plot.png",
+      "changed": "EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
+      "justified": [
+        "No Schneider counterpart: no clock system in the four Schneider sets. Sources in docs/reference/clock-design.md."
+      ]
+    },
+    {
+      "region": "lib-z3-clock",
+      "title": "Clock Type Z3 (Gym clock at 10'-0\" with the SAG-1200 wire guard)",
+      "typical": "lib-z3",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-z3-clock-plot.svg",
+      "plotPng": "lib-z3-clock-plot.png",
+      "changed": "EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
+      "justified": [
+        "No Schneider counterpart: no clock system in the four Schneider sets. Sources in docs/reference/clock-design.md."
+      ]
+    },
+    {
+      "region": "lib-z4-clock",
+      "title": "Clock Type Z4 (Two-sided corridor clock, lowest edge 7'-0\" (ADA))",
+      "typical": "lib-z4",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-z4-clock-plot.svg",
+      "plotPng": "lib-z4-clock-plot.png",
+      "changed": "EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
+      "justified": [
+        "No Schneider counterpart: no clock system in the four Schneider sets. Sources in docs/reference/clock-design.md."
+      ]
+    },
+    {
+      "region": "lib-z5-clock",
+      "title": "Clock Type Z5 (IP clock on one CAT6 drop, PoE Class 1)",
+      "typical": "lib-z5",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-z5-clock-plot.svg",
+      "plotPng": "lib-z5-clock-plot.png",
+      "changed": "EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
+      "justified": [
+        "No Schneider counterpart: no clock system in the four Schneider sets. Sources in docs/reference/clock-design.md."
+      ]
+    },
+    {
+      "region": "lib-z6-clock",
+      "title": "Clock Type Z6 (Wireless repeater on its 120 VAC outlet)",
+      "typical": "lib-z6",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-z6-clock-plot.svg",
+      "plotPng": "lib-z6-clock-plot.png",
+      "changed": "EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
+      "justified": [
+        "No Schneider counterpart: no clock system in the four Schneider sets. Sources in docs/reference/clock-design.md."
+      ]
+    },
+    {
+      "region": "lib-z7-clock",
+      "title": "Clock Type Z7 (2-wire run from the converter box, clocks daisy-chained)",
+      "typical": "lib-z7",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-z7-clock-plot.svg",
+      "plotPng": "lib-z7-clock-plot.png",
+      "changed": "EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
+      "justified": [
+        "No Schneider counterpart: no clock system in the four Schneider sets. Sources in docs/reference/clock-design.md."
+      ]
+    },
+    {
+      "region": "lib-z8-clock",
+      "title": "Clock Type Z8 (Bell tie-in: master relay zone 1 to a PCM2000's EM/SC on 18/2)",
+      "typical": "lib-z8",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-z8-clock-plot.svg",
+      "plotPng": "lib-z8-clock-plot.png",
+      "changed": "EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
+      "justified": [
+        "No Schneider counterpart: no clock system in the four Schneider sets. Sources in docs/reference/clock-design.md."
+      ]
+    },
+    {
+      "region": "lib-v11-paging",
+      "title": "Paging Type V11 (Nyquist amplifier channel driving one existing 70 V zone)",
+      "typical": "lib-v11",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-v11-paging-plot.svg",
+      "plotPng": "lib-v11-paging-plot.png",
+      "changed": "EDC library typical built from paging-design.md 5e and paging-demo-wall.md: the view, the key list, operation and notes, and the wiring terminal to terminal with Bogen's, Algo's and Viking's printed terminal names. Terminal order is chosen so no two lines cross.",
+      "justified": [
+        "No Schneider or Bogen connectivity page for this exact hookup; sources in docs/reference/paging-design.md and paging-demo-wall.md."
+      ]
+    },
+    {
+      "region": "lib-v12-paging",
+      "title": "Paging Type V12 (Algo 8301 into a PCM2000's page port (contact start))",
+      "typical": "lib-v12",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-v12-paging-plot.svg",
+      "plotPng": "lib-v12-paging-plot.png",
+      "changed": "EDC library typical built from paging-design.md 5e and paging-demo-wall.md: the view, the key list, operation and notes, and the wiring terminal to terminal with Bogen's, Algo's and Viking's printed terminal names. Terminal order is chosen so no two lines cross.",
+      "justified": [
+        "No Schneider or Bogen connectivity page for this exact hookup; sources in docs/reference/paging-design.md and paging-demo-wall.md."
+      ]
+    },
+    {
+      "region": "lib-v13-paging",
+      "title": "Paging Type V13 (Algo 8373 switching one TPU into three zones)",
+      "typical": "lib-v13",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-v13-paging-plot.svg",
+      "plotPng": "lib-v13-paging-plot.png",
+      "changed": "EDC library typical built from paging-design.md 5e and paging-demo-wall.md: the view, the key list, operation and notes, and the wiring terminal to terminal with Bogen's, Algo's and Viking's printed terminal names. Terminal order is chosen so no two lines cross.",
+      "justified": [
+        "No Schneider or Bogen connectivity page for this exact hookup; sources in docs/reference/paging-design.md and paging-demo-wall.md."
+      ]
+    },
+    {
+      "region": "lib-v14-paging",
+      "title": "Paging Type V14 (Classroom station on an NQ-E7030: 25 V speaker and call switch on U5)",
+      "typical": "lib-v14",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-v14-paging-plot.svg",
+      "plotPng": "lib-v14-paging-plot.png",
+      "changed": "EDC library typical built from paging-design.md 5e and paging-demo-wall.md: the view, the key list, operation and notes, and the wiring terminal to terminal with Bogen's, Algo's and Viking's printed terminal names. Terminal order is chosen so no two lines cross.",
+      "justified": [
+        "No Schneider or Bogen connectivity page for this exact hookup; sources in docs/reference/paging-design.md and paging-demo-wall.md."
+      ]
+    },
+    {
+      "region": "lib-v15-paging",
+      "title": "Paging Type V15 (LENS relay into an NQ-E7010 input: emergency all-call routine)",
+      "typical": "lib-v15",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-v15-paging-plot.svg",
+      "plotPng": "lib-v15-paging-plot.png",
+      "changed": "EDC library typical built from paging-design.md 5e and paging-demo-wall.md: the view, the key list, operation and notes, and the wiring terminal to terminal with Bogen's, Algo's and Viking's printed terminal names. Terminal order is chosen so no two lines cross.",
+      "justified": [
+        "No Schneider or Bogen connectivity page for this exact hookup; sources in docs/reference/paging-design.md and paging-demo-wall.md."
+      ]
+    },
+    {
+      "region": "lib-v16-paging",
+      "title": "Paging Type V16 (LENS-2's DNA-510 into the PCM2000 OVERRIDE and EM/SC)",
+      "typical": "lib-v16",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-v16-paging-plot.svg",
+      "plotPng": "lib-v16-paging-plot.png",
+      "changed": "EDC library typical built from paging-design.md 5e and paging-demo-wall.md: the view, the key list, operation and notes, and the wiring terminal to terminal with Bogen's, Algo's and Viking's printed terminal names. Terminal order is chosen so no two lines cross.",
+      "justified": [
+        "No Schneider or Bogen connectivity page for this exact hookup; sources in docs/reference/paging-design.md and paging-demo-wall.md."
+      ]
+    },
+    {
+      "region": "lib-v17-paging",
+      "title": "Paging Type V17 (Nyquist C4000 head end in a 10U wall cabinet (EDC's default))",
+      "typical": "lib-v17",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-v17-paging-plot.svg",
+      "plotPng": "lib-v17-paging-plot.png",
+      "changed": "EDC library typical built from paging-design.md 5e and paging-demo-wall.md: the view, the key list, operation and notes, and the wiring terminal to terminal with Bogen's, Algo's and Viking's printed terminal names. Terminal order is chosen so no two lines cross.",
+      "justified": [
+        "No Schneider or Bogen connectivity page for this exact hookup; sources in docs/reference/paging-design.md and paging-demo-wall.md."
+      ]
     }
   ]
 }

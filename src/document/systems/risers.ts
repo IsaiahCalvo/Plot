@@ -2,11 +2,12 @@ import type { Sheet } from "../sheet.ts";
 import type { SystemHost } from "./host.ts";
 import { lensRiser } from "./lens-riser.ts";
 import { pagingRiser } from "./paging-riser.ts";
+import { clockRiser } from "./clock-riser.ts";
 import { seedSystemRiser, type SystemRiser } from "./riser-seed.ts";
 import type { SystemName } from "./products.ts";
 
 /** The school systems that seed their own riser Sheet. */
-export const RISER_SYSTEM_NAMES: readonly SystemName[] = ["lens", "paging"];
+export const RISER_SYSTEM_NAMES: readonly SystemName[] = ["lens", "paging", "clock"];
 
 export function isRiserSystem(value: unknown): value is SystemName {
   return typeof value === "string" && (RISER_SYSTEM_NAMES as readonly string[]).includes(value);
@@ -16,6 +17,8 @@ export function systemRiserOf(host: SystemHost, system: SystemName): SystemRiser
   switch (system) {
     case "paging":
       return pagingRiser(host);
+    case "clock":
+      return clockRiser(host);
     case "lens":
     default:
       return lensRiser(host);

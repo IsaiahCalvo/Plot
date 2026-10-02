@@ -1,0 +1,71 @@
+import { deviceField, type Device } from "../device.ts";
+import { formatHeight } from "../typical-gen/parts.ts";
+import { CLOCK_HEIGHTS } from "../systems/clock-products.ts";
+import { clockDevices, clockProduct, CLOCK_ROLE_WORDS, faces, isIpClock, type ClockRole } from "../systems/clock-roles.ts";
+import { poeWattsOf } from "../systems/poe-check.ts";
+import { bubbleCableText, byFloorThenTag, locationOf, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
+
+/**
+ * The Clock Schedule (docs/reference/clock-design.md 4c): one row per clock,
+ * master, repeater and converter box, then totals by model for the bill of
+ * materials (clocks by size, double mounts, guards, repeaters, converter
+ * boxes, CAT6 drops, PoE watts).
+ */
+
+const col = (key: string, header: string, weight: number): SetColumn => ({ key, header, weight, align: "center" });
+const COLUMNS: readonly SetColumn[] = [
+  { key: "tag", header: "Tag", weight: 0.8, edit: { kind: "field", field: "tag" }, align: "center" },
+  { key: "room", header: "Room", weight: 1.3, edit: { kind: "field", field: "location" } },
+  col("type", "Type", 1.4), { key: "model", header: "Model", weight: 1.2, edit: { kind: "field", field: "model" }, align: "center" },
+  col("size", "Size", 0.5), col("faces", "Faces", 0.45), col("mount", "Mounting", 0.7),
+  { key: "height", header: "Height AFF", weight: 0.7, edit: { kind: "field", field: "mountHeight" }, align: "center" },
+  col("guard", "Guard", 0.45), col("power", "Power", 0.8), col("cable", "Cable", 0.6), { key: "feeds", header: "Feeds From", weight: 0.9, edit: { kind: "field", field: "panel" }, align: "center" },
+];
+
+const SIZE: Partial<Record<ClockRole, string>> = { cw: "16 in", cwg: "16 in", cw2: "12 in", cp: "12 in", cp2: "12 in", cl: "12 in", dw: "4 in digits" };
+
+function height(role: ClockRole, typed: string): string {
+  if (typed) return typed;
+  if (role === "cwg") return formatHeight(CLOCK_HEIGHTS.gymCenterIn);
+  if (role === "cw2" || role === "cp2") return `${formatHeight(CLOCK_HEIGHTS.poleBottomIn)} to bottom`;
+  if (role === "mc") return "6'-0\" to top";
+  return role === "cb" ? "" : formatHeight(CLOCK_HEIGHTS.classroomCenterIn);
+}
+
+function power(host: SetScheduleHost, d: Device, role: ClockRole): string {
+  if (isIpClock(role)) return `PoE ${poeWattsOf(host, d) || 4} W`;
+  if (role === "dw" || role === "mc" || role === "rpt" || role === "cb") return "120 VAC";
+  return role === "cl" ? "2-wire, ±24 VDC" : "2 D cells";
+}
+
+export function clockScheduleDevices(host: SetScheduleHost): Device[] {
+  return clockDevices(host).map((x) => x.device);
+}
+
+export function clockSchedule(host: SetScheduleHost): SetTable {
+  const list = clockDevices(host).sort((a, b) => byFloorThenTag(a.device, b.device));
+  const master = list.find((x) => x.role === "mc")?.device.name ?? "MC";
+  const rows = list.map(({ device, role }) => {
+    const product = clockProduct(device, role);
+    const feeds = deviceField(device, "panel") || (isIpClock(role) ? device.patch.switch : role === "cl" ? "CB" : role === "mc" || role === "cb" ? "" : master);
+    return {
+      deviceIds: [device.id],
+      cells: [
+        device.name, locationOf(device, host), CLOCK_ROLE_WORDS[role], deviceField(device, "model") || product?.model || "", SIZE[role] ?? "", role === "mc" || role === "rpt" || role === "cb" ? "" : String(faces(role)),
+        role === "cw2" || role === "cp2" ? "Pole" : "Wall", height(role, deviceField(device, "mountHeight")), role === "cwg" ? "Y" : role === "mc" || role === "rpt" || role === "cb" ? "" : "N",
+        power(host, device, role), bubbleCableText(host, device) || "None", feeds,
+      ],
+    };
+  });
+  const count = (f: (r: ClockRole) => boolean) => list.filter((x) => f(x.role)).length;
+  const faceCount = (size: string) => list.filter((x) => SIZE[x.role] === size).reduce((s, x) => s + faces(x.role), 0);
+  const drops = list.filter((x) => isIpClock(x.role)).reduce((s, x) => s + faces(x.role), 0) + count((r) => r === "mc");
+  const poe = list.filter((x) => isIpClock(x.role)).reduce((s, x) => s + (poeWattsOf(host, x.device) || 4) * faces(x.role), 0);
+  const totals: [string, string][] = [
+    ["16 in clock faces", String(faceCount("16 in"))], ["12 in clock faces", String(faceCount("12 in"))], ["Digital clocks", String(count((r) => r === "dw"))],
+    ["Double mounts", String(count((r) => r === "cw2" || r === "cp2"))], ["Wire guards", String(count((r) => r === "cwg"))], ["Master clocks", String(count((r) => r === "mc"))],
+    ["Repeaters", String(count((r) => r === "rpt"))], ["Converter boxes", String(count((r) => r === "cb"))], ["CAT6 drops", String(drops)], ["PoE watts", String(Math.round(poe * 10) / 10)],
+  ];
+  const blank = (label: string, value: string) => ({ deviceIds: [], cells: ["", label, value, "", "", "", "", "", "", "", "", ""] });
+  return { title: "Clock Schedule", columns: COLUMNS, groups: [{ heading: "", rows }, ...(rows.length ? [{ heading: "Totals", rows: totals.filter(([, v]) => v !== "0").map(([l, v]) => blank(l, v)) }] : [])] };
+}

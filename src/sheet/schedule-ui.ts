@@ -170,7 +170,7 @@ export function renderSchedulesListHtml(input: { document: PlotDocument; open: O
  */
 let subsCache: { key: readonly unknown[]; subs: CardSubs } | null = null;
 
-const CARD_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations"] as const satisfies readonly OpenScheduleKind[];
+const CARD_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks"] as const satisfies readonly OpenScheduleKind[];
 
 const CARD_TITLES: { readonly [Kind in OpenScheduleKind]: string } = {
   camera: "Camera Schedule",
@@ -180,6 +180,7 @@ const CARD_TITLES: { readonly [Kind in OpenScheduleKind]: string } = {
   cable: "Cable Schedule",
   av: "AV and Paging Schedule",
   bom: "Device Count and BOM",
+  clocks: "Clock Schedule",
   stations: "Station Schedule",
   amps: "Amplifier Schedule",
   zones: "Paging Zone Schedule",
@@ -211,6 +212,7 @@ function countSubs(document: PlotDocument): CardSubs {
     cable: plural(rowCount(setScheduleOf(document, "cable")), "cable"),
     av: plural(rowCount(setScheduleOf(document, "av")), "device"),
     bom: plural(document.devices.length, "Device"),
+    clocks: plural(setScheduleOf(document, "clocks").groups[0]?.rows.length ?? 0, "clock"),
     stations: plural(rowCount(setScheduleOf(document, "stations")), "station"),
     amps: plural(rowCount(setScheduleOf(document, "amps")), "channel"),
     zones: plural(rowCount(setScheduleOf(document, "zones")), "zone"),
@@ -380,6 +382,7 @@ const READ_ONLY_EMPTY: { readonly [Kind in ReadOnlyScheduleKind]: string } = {
   cable: "No cables yet. Give a Device a Typical or a cable in its bubble.",
   av: "No AV, paging or intercom Devices yet. Give a Device a paging or intercom Typical.",
   bom: "No Devices yet. Drag a Block onto the Sheet.",
+  clocks: "No clocks yet. Drag a clock Block onto the Sheet.",
   stations: "No classroom stations yet. Give a speaker Type V14.",
   amps: "No amplifiers yet. Drag an AMP Block onto the Sheet.",
   zones: "No paging zones yet. Type a Zone on a speaker.",

@@ -1,6 +1,7 @@
 import { cableTypeIdFor } from "./cable-types.ts";
 import { keyNumbers } from "./typical-gen/parts.ts";
 import { LENS_TYPICALS } from "./typical-gen/presets/lens-index.ts";
+import { CLOCK_TYPICALS } from "./typical-gen/presets/clock.ts";
 import type { PartSpec, TypicalSpec } from "./typical-gen/types.ts";
 import { emptyOperation, type Typical, type TypicalKind, type TypicalPart } from "./typicals.ts";
 
@@ -26,6 +27,14 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   X10: "Wired Lockdown Station on LENS-2",
   X11: "Strobe on LENS-2",
   X12: "PA Tie-In (Viking DNA-510)",
+  Z1: "Master Clock Head End (Sapling SMA 3000, 900 MHz)",
+  Z2: "Classroom Wireless Clock, 16 in",
+  Z3: "Gym Clock with Wire Guard",
+  Z4: "Two-Sided Corridor Clock",
+  Z5: "IP Clock (PoE)",
+  Z6: "Wireless Repeater",
+  Z7: "2-Wire Clock Run (Converter Box)",
+  Z8: "Bell Tie-In to a PCM2000 (Master Relay)",
 };
 
 /** "Tomar, LED Strobe, Blue, with Bezel, LENSRECT37B" -> maker, description, part number. */
@@ -41,7 +50,9 @@ export function systemTypical(spec: TypicalSpec, kind: TypicalKind, subtitle: st
   const keys = keyNumbers(spec);
   const family = spec.code.replace(/\d+$/, "");
   const number = Number(spec.code.slice(family.length));
-  const field = spec.cables.filter((c) => c.label && c.code);
+  // The Device's own cables: those labeled like the first field cable (ST-E-xx-yy), not the head end's trigger (EXP-xx-yy).
+  const first = spec.cables.find((c) => c.label && c.code)?.label ?? "";
+  const field = spec.cables.filter((c) => c.code && c.label && c.label.split("-")[0] === first.split("-")[0]);
   const codes = [...new Set(field.map((c) => c.code))];
   const id = `lib-${kind}-${spec.code.toLowerCase()}`;
   return {
@@ -64,3 +75,4 @@ export function systemTypical(spec: TypicalSpec, kind: TypicalKind, subtitle: st
 }
 
 export const BUILTIN_LENS: readonly Typical[] = LENS_TYPICALS.map((spec) => systemTypical(spec, "lens", SUBTITLES[spec.code] ?? ""));
+export const BUILTIN_CLOCK: readonly Typical[] = CLOCK_TYPICALS.map((spec) => systemTypical(spec, "clock", SUBTITLES[spec.code] ?? ""));

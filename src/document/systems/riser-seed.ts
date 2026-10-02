@@ -83,8 +83,11 @@ export function seedSystemRiser(sheet: Sheet, riser: SystemRiser): Sheet {
       : drawPolylineOn(next, { points: [{ xIn: x1, yIn: y1 }, { xIn: elbow, yIn: y1 }, { xIn: elbow, yIn: y2 }, { xIn: x2, yIn: y2 }], stroke });
     if (link.label) {
       const h = shapeTextHeightIn(link.label, LABEL_W_IN);
-      const lx = rightward ? x1 + 0.08 : elbow + 0.08;
-      next = drawTextOn(next, { origin: { xIn: lx, yIn: Math.max(0.2, y1 - h - 0.02) }, widthIn: LABEL_W_IN, heightIn: h, text: link.label });
+      // A box with one line out labels it by the box; a box that fans out labels each line by its far end, so the words never stack.
+      const many = riser.links.filter((l) => l.from === link.from).length > 1;
+      const lx = many ? (rightward ? Math.max(elbow + 0.05, x2 - LABEL_W_IN - 0.05) : x2 + 0.05) : rightward ? x1 + 0.08 : elbow + 0.08;
+      const ly = many ? y2 - h - 0.02 : y1 - h - 0.02;
+      next = drawTextOn(next, { origin: { xIn: lx, yIn: Math.max(0.2, ly) }, widthIn: LABEL_W_IN, heightIn: h, text: link.label });
       next = withTextBackground(next, [next.shapes.at(-1)!.id], "none");
     }
   }

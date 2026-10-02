@@ -58,7 +58,7 @@ export type ScheduleKind = (typeof SCHEDULE_KINDS)[number];
  * edited in the grid and round-trip through Excel; Access, Cable, AV and BOM
  * are read off the model (set-schedules/) and only export.
  */
-export const OPEN_SCHEDULE_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations"] as const;
+export const OPEN_SCHEDULE_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks"] as const;
 export type OpenScheduleKind = (typeof OPEN_SCHEDULE_KINDS)[number];
 
 export const SCHEDULE_FIELDS = ["type", "description", ...DEVICE_FIELD_KEYS] as const;
@@ -188,7 +188,7 @@ export function isOpenScheduleKind(value: unknown): value is OpenScheduleKind {
 }
 
 /** The schedules Plot builds from the model alone: no typing, no Excel import. */
-export const READ_ONLY_SCHEDULE_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations"] as const;
+export const READ_ONLY_SCHEDULE_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks"] as const;
 export type ReadOnlyScheduleKind = (typeof READ_ONLY_SCHEDULE_KINDS)[number];
 
 export function isReadOnlyScheduleKind(value: unknown): value is ReadOnlyScheduleKind {

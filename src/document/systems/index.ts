@@ -2,6 +2,7 @@ import type { SystemFinding, SystemHost } from "./host.ts";
 import { lensChecks } from "./lens-check.ts";
 import { pagingChecks } from "./paging-check.ts";
 import { poeChecks } from "./poe-check.ts";
+import { clockChecks } from "./clock-check.ts";
 
 /**
  * Every school-system check on a job (LENS lockdown, paging, clocks): what
@@ -9,7 +10,7 @@ import { poeChecks } from "./poe-check.ts";
  * Never a stop: Issue warns, he decides.
  */
 export function systemChecks(host: SystemHost): SystemFinding[] {
-  return [...lensChecks(host), ...pagingChecks(host), ...poeChecks(host)];
+  return [...lensChecks(host), ...pagingChecks(host), ...clockChecks(host), ...poeChecks(host)];
 }
 
 export const SYSTEM_WORDS = { lens: "LENS", paging: "Paging", clock: "Clocks" } as const;

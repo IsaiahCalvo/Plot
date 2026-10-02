@@ -30,6 +30,15 @@ export const FIGURE_IDS = [
   "buttonBox",
   "lensPanel",
   "sign",
+  // Clocks (docs/reference/clock-design.md 4a): wireless, IP, wired, two-sided, guarded, digital, the master and a repeater.
+  "clock",
+  "clockIp",
+  "clockWired",
+  "clockTwo",
+  "clockGuard",
+  "clockDigital",
+  "clockMaster",
+  "repeater",
 ] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
 
@@ -375,6 +384,9 @@ export function defaultStencil(): Stencil {
       // its PoE lockdown buttons and the head end are IP Devices (Patching rows), the wired parts are not.
       defaultCategory({ id: "lens-ip", name: "LENS IP", ip: true, seriesIds: ["series-ldb", "series-lens"] }),
       defaultCategory({ id: "lens", name: "LENS", ip: false, seriesIds: ["series-st-e", "series-st-i", "series-exp", "series-bb", "series-lds", "series-rss", "series-ats"] }),
+      // Clocks (clock-design.md 4a). Sapling wireless is the default; the master and the PoE clocks are IP Devices.
+      defaultCategory({ id: "clocks", name: "Clocks", ip: false, seriesIds: ["series-cw", "series-cwg", "series-cw2", "series-dw", "series-cl", "series-rpt", "series-cb"] }),
+      defaultCategory({ id: "clocks-ip", name: "Clocks IP", ip: true, seriesIds: ["series-cp", "series-cp2", "series-mc"] }),
     ],
     series: [
       defaultSeries("series-c", "C"),
@@ -400,6 +412,16 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-rss", "RSS"),
       defaultSeries("series-ats", "ATS"),
       defaultSeries("series-lds", "LDS"),
+      defaultSeries("series-cw", "CW"),
+      defaultSeries("series-cwg", "CWG"),
+      defaultSeries("series-cw2", "CW-2"),
+      defaultSeries("series-dw", "DW"),
+      defaultSeries("series-cl", "CL"),
+      defaultSeries("series-rpt", "RPT"),
+      defaultSeries("series-cb", "CB"),
+      defaultSeries("series-cp", "CP"),
+      defaultSeries("series-cp2", "CP-2"),
+      defaultSeries("series-mc", "MC"),
     ],
     blocks: [
       defaultBlock({ id: "block-c", name: "C", categoryId: "cameras", seriesId: "series-c", figure: "camera" }),
@@ -435,6 +457,16 @@ export function defaultStencil(): Stencil {
       defaultBlock({ id: "block-bb4", name: "BB (4 Buttons)", categoryId: "lens", seriesId: "series-bb", figure: "buttonBox" }),
       defaultBlock({ id: "block-rss", name: "RSS", categoryId: "lens", seriesId: "series-rss", figure: "buttonBox" }),
       defaultBlock({ id: "block-ats", name: "ATS", categoryId: "lens", seriesId: "series-ats", figure: "sign" }),
+      defaultBlock({ id: "block-cw", name: "CW", categoryId: "clocks", seriesId: "series-cw", figure: "clock" }),
+      defaultBlock({ id: "block-cwg", name: "CWG", categoryId: "clocks", seriesId: "series-cwg", figure: "clockGuard" }),
+      defaultBlock({ id: "block-cw2", name: "CW-2", categoryId: "clocks", seriesId: "series-cw2", figure: "clockTwo" }),
+      defaultBlock({ id: "block-dw", name: "DW", categoryId: "clocks", seriesId: "series-dw", figure: "clockDigital" }),
+      defaultBlock({ id: "block-cl", name: "CL", categoryId: "clocks", seriesId: "series-cl", figure: "clockWired" }),
+      defaultBlock({ id: "block-cp", name: "CP", categoryId: "clocks-ip", seriesId: "series-cp", figure: "clockIp" }),
+      defaultBlock({ id: "block-cp2", name: "CP-2", categoryId: "clocks-ip", seriesId: "series-cp2", figure: "clockTwo" }),
+      defaultBlock({ id: "block-mc", name: "MC", categoryId: "clocks-ip", seriesId: "series-mc", figure: "clockMaster" }),
+      defaultBlock({ id: "block-rpt", name: "RPT", categoryId: "clocks", seriesId: "series-rpt", figure: "repeater" }),
+      defaultBlock({ id: "block-cb", name: "CB", categoryId: "clocks", seriesId: "series-cb", figure: "equipment" }),
     ],
   };
 }

@@ -122,6 +122,14 @@ const FIGURE_WORD: Readonly<Record<string, string>> = {
   buttonBox: "Button box",
   lensPanel: "LENS cabinet",
   sign: "Signboard",
+  clock: "Wireless clock",
+  clockIp: "IP clock",
+  clockWired: "Wired clock",
+  clockTwo: "Two-sided clock",
+  clockGuard: "Gym clock (guard)",
+  clockDigital: "Digital clock",
+  clockMaster: "Master clock",
+  repeater: "Clock repeater",
 };
 
 /** Blocks that share a figure but not a job: the two paging boxes both draw as "equipment". */
@@ -136,6 +144,8 @@ const SERIES_WORD: Readonly<Record<string, string>> = {
   LDS: "Lockdown station",
   RSS: "Status station",
   ATS: "ATS signboard",
+  "CP-2": "Two-sided IP clock",
+  CB: "Clock converter box",
 };
 
 /**

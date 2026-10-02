@@ -75,7 +75,7 @@ function supplyChecks(out: SystemFinding[], load: SupplyLoad, hasExp: boolean): 
   if (supply.role === "head2" && load.strobes.length > 14) out.push(finding(L, "warn", "positions", `${tag} has ${load.strobes.length} strobes; the punch block holds 7 per circuit (14). Put the rest on a LENS Exp-2.`, [supply.device]));
   if (model.batteryAh > 0) {
     const need = batteryNeedAh(load.baseA, load.totalA);
-    if (need > model.batteryAh) out.push(finding(L, "warn", "battery", `${tag} needs a ${fmt(need)} Ah battery for 4 hours standby and 15 minutes of strobes; the cabinet holds ${model.batteryAh} Ah. Use a bigger battery or move strobes.`, [supply.device]));
+    if (need > model.batteryAh) out.push(finding(L, "warn", "battery", `${tag} needs a ${fmt(need)} Ah battery for 4 hours standby and 15 minutes of strobes; the cabinet holds ${model.batteryAh} Ah. Use a bigger battery or move strobes.${est}`, [supply.device]));
   }
 }
 
