@@ -35,7 +35,7 @@ Every row is plenum, indoor unless it says otherwise (the L and LW composites ar
 | N1 | Fiber optic backbone, multimode | 6 strand, indoor / outdoor | Building to building, riser | Schneider (550 Madison N1, 12 strand) |
 | N2 | Fiber optic backbone, single mode | 6 strand, indoor / outdoor | Building to building, riser | Schneider (550 Madison N2, 12 strand) |
 | U1 | Speaker line, 25 V / 70 V | 16AWG, 2 conductors | Paging | New (Plot AV) |
-| U2 | Call switch CAN bus | 24AWG, 4 pair (Cat5e) | Paging | New (Plot AV) |
+| U2 | Call switch CAN bus | 23AWG, 4 pair (CAT 6) | Paging | New (Plot AV) |
 | U3 | Alert contact pair (dry contact) | 18AWG, 2 conductors | Paging, sirens | New (Plot AV) |
 | U4 | Page audio (tip, ring) | 22AWG, 1 pair | Paging | New (Plot AV) |
 
@@ -64,6 +64,6 @@ A `.plt` saved before this table keeps its own cable list, so it opens unchanged
 4. Answered (Isaiah, 2026-10-02): the composite L and LW rows are Prysmian CAROL 4ERS1S (riser) by default, with 4EPL1S (plenum) as the alternative. Both rows print as riser.
 5. Fiber rows say 6 strand; I recommend leaving the strand count editable per job, since Schneider used 12.
 6. Cellular jobs also run 1/2 inch heliax or 400-series coax: added as J2 with M7 (2026-10-02). J1 (RG6) is 75 Ω and stays for 75 Ω kits only.
-7. U2, the call-switch bus, is Cat5e; I recommend moving it to A1 if EDC pulls CAT 6 there too.
+7. U2, the call-switch bus, is CAT 6, not Cat5e (Isaiah, 2026-10-02).
 8. Old jobs keep their 4-conductor L4 row; I recommend leaving saved jobs alone rather than rewriting them on open.
 9. Outdoor and direct-burial CAT 6 for poles is A7 (added 2026-10-02 with the pole typicals N12 and Q3; its installation reads "Outdoor, Direct Burial").

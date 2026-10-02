@@ -69,7 +69,8 @@ const EDC_CABLES: readonly Seed[] = [
   // typical family of the four Schneider jobs or Elyon's AV set, so the codes
   // read as paging cables only. Maker left for the job to fill.
   ["U1", "16AWG – 2C", "Speaker Line, 25 V / 70 V", "", ""],
-  ["U2", "24AWG – 4P (Cat5e)", "Call Switch CAN Bus", "", ""],
+  // CAT6, not Cat5e (Isaiah, 2026-10-02).
+  ["U2", "23AWG – 4P (CAT 6)", "Call Switch CAN Bus", "", ""],
   ["U3", "18AWG – 2C", "Alert Contact Pair (Dry Contact)", "", ""],
   ["U4", "22AWG – 1P", "Page Audio (Tip, Ring)", "", ""],
 ];

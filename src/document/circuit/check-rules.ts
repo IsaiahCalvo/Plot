@@ -22,7 +22,7 @@ type Out = CircuitProblem[];
 const problem = (kind: CircuitProblem["kind"], key: string, text: string, start?: string): CircuitProblem => ({ kind, key, text, steps: [], edges: [], ...(start ? { start } : {}) });
 
 /** Codes in the cable table that are separate conductors (2C, 4C, a pair), not a cord, coax or fiber. */
-const DISCRETE = new Set(defaultCableTypes().filter((t) => /\d+[CP]\b/.test(t.description) && !/Ethernet|Coax|Fiber|Cat5e/i.test(`${t.application} ${t.description}`)).map((t) => t.code));
+const DISCRETE = new Set(defaultCableTypes().filter((t) => /\d+[CP]\b/.test(t.description) && !/Ethernet|Coax|Fiber|Cat5e|CAT ?6/i.test(`${t.application} ${t.description}`)).map((t) => t.code));
 
 /** "the power supply", "the access control panel": where a cable's ends are. */
 function endWords(net: Netlist, c: CableSpec): string {
