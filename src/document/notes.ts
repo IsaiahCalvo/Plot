@@ -138,6 +138,24 @@ export function markerNumber(frame: NotesFrame | null | undefined, marker: Marke
   return findNote(frame, marker.noteId)?.number ?? null;
 }
 
+/**
+ * The numbers the issued sheet prints, by note id: the notes with words, in
+ * list order, counted 1, 2, 3 with no gaps, as Schneider's lists run. A
+ * blank note prints nothing and takes no number. The list and every SEE
+ * NOTE marker read these, so they always agree on paper.
+ */
+export function printedNoteNumbers(frame: NotesFrame | null | undefined): ReadonlyMap<string, number> {
+  const out = new Map<string, number>();
+  const written = (frame?.notes ?? []).filter((note) => note.text.trim()).sort((a, b) => a.number - b.number);
+  written.forEach((note, index) => out.set(note.id, index + 1));
+  return out;
+}
+
+/** A Marker's number on paper (printedNoteNumbers); a blank or missing note reads as its own number, or null. */
+export function printedMarkerNumber(frame: NotesFrame | null | undefined, marker: Marker): number | null {
+  return printedNoteNumbers(frame).get(marker.noteId) ?? markerNumber(frame, marker);
+}
+
 export function highlightedNoteId(selection: PlotSelection, markers: readonly Marker[]): string | null {
   if (selection.kind === "note") {
     return selection.noteId;

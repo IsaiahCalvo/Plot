@@ -378,6 +378,35 @@ function snapPlacement(underlay: Underlay, input: CalibrateDrawingScaleInput, ta
   };
 }
 
+/**
+ * Paper inches per real inch for a Drawing Scale label, as the title block
+ * prints it: 1/8" = 1'-0", 1" = 20'-0", 1" = 5'-6". Null when it is not a scale.
+ */
+export function scaleOfLabel(label: string | null | undefined): number | null {
+  const text = label?.trim();
+  if (!text) {
+    return null;
+  }
+  const known = [...ARCH_SCALES, ...standardScales("engineering")].find((scale) => scale.label === text);
+  if (known) {
+    return known.paperInPerWorldIn;
+  }
+  const match = /^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)\s*"\s*=\s*(.+)$/.exec(text);
+  if (!match) {
+    return null;
+  }
+  const paper = match[1]!.split(/\s+/).reduce((sum, part) => {
+    const [num, den] = part.split("/");
+    return sum + (den ? Number(num) / Number(den) : Number(num));
+  }, 0);
+  try {
+    const world = parseWorldInches(match[2]!);
+    return paper > 0 && Number.isFinite(paper) ? paper / world : null;
+  } catch {
+    return null;
+  }
+}
+
 export function drawingScaleForSheet(sheet: Sheet): string | null {
   const underlay = sheet.viewport.underlay;
   if (!underlay) {

@@ -36,6 +36,18 @@ export function commitTyped(): boolean {
   }
   const base = s.points[0];
   if (base && TWO_POINT.includes(s.tool)) {
+    // A pill he typed in but Plot cannot read keeps the command open and says so, never moves by 0.
+    const distance = rawArg("distance");
+    const typedLength = distance === "" ? null : parseTypedLength(distance, scaleOf(d.sheet));
+    if (distance !== "" && (typedLength === null || !(typedLength > 0))) {
+      say("Type a distance above 0, like 2 or 1/2", "error");
+      return true;
+    }
+    const angle = rawArg("angle");
+    if (angle !== "" && !Number.isFinite(Number(angle))) {
+      say("Type an angle in degrees, like 90", "error");
+      return true;
+    }
     const items = currentItems();
     const plan = planFor({ tool: s.tool, items, picks: picksOn(d.sheet, d.document.devices, items), base, cursor: s.cursor, scale: scaleOf(d.sheet) });
     if (!plan) {
@@ -150,6 +162,7 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
     }
     if (!s.picking && s.points.length > 0) {
       s.cursor = snapped(raw, event.shiftKey);
+      s.aim = raw;
       paintPreview();
     }
   }, true);

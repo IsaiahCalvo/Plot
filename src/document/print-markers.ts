@@ -1,89 +1,72 @@
 import { isLayerHidden } from "./layers.ts";
 import { HALO_COLOR } from "./halo.ts";
-import { markerNumber } from "./model.ts";
+import { printedMarkerNumber } from "./notes.ts";
 import type { PathPointIn, PathSegmentIn, PdfPageBuilder } from "./pdf-write.ts";
+import { regularWidthIn } from "./print-text.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 
 /**
- * A Marker as src/sheet/notes.ts `markerSvg` draws it: a 40 x 32 SVG fitted
- * (meet) into a 0.55 x 0.42 in button that stands 0.22 in left of and 0.32 in
- * above the Marker's point (src/styles/draw.css `.marker-mark`). A filled
- * #16324f triangle, the note number in bold at (30, 22), and for a puff a
- * dashed #c23b22 ellipse round the triangle.
+ * A Marker on the issued PDF: plain black words, "SEE NOTE 3", where the
+ * desk shows its navy triangle. Schneider Electric's floor plan sets call
+ * out a note this way; a triangle on a CAD set means a revision, so paper
+ * does not use one. The words sit just above the Marker's point, centered on
+ * it, where the desk's triangle stands. A puff prints as a dashed red ring
+ * round the words.
  */
-const BOX = { w: 0.55, h: 0.42, dx: -0.22, dy: -0.32 };
-const VIEW = { w: 40, h: 32 };
-const UNIT = Math.min(BOX.w / VIEW.w, BOX.h / VIEW.h);
-const INSET = { x: (BOX.w - VIEW.w * UNIT) / 2, y: (BOX.h - VIEW.h * UNIT) / 2 };
-const TRIANGLE: readonly [number, number][] = [[6, 26], [16, 4], [26, 26]];
-const PUFF = { cx: 16, cy: 16, rx: 15, ry: 12, width: 1.4, dash: [2.4, 1.6] };
-/** `.marker-number`: 11 px in the SVG's own units, unscaled at 100%. */
-const NUMBER = { x: 30, y: 22, size: 11 };
-const MARK = "#16324f";
-/** `.marker-triangle` stroke-width, in the SVG's units. */
-const EDGE = 2.4;
-const PUFF_RED = "#c23b22";
+export const MARKER_TEXT_PT = 10;
+export const MARKER_COLOR = "#000000";
+/** Paper inches from the Marker's point up to the words' baseline. */
+const LIFT_IN = 0.03;
+/** Helvetica's cap height and descent, per em. */
+const CAP = 0.718;
+const DESCENT = 0.207;
+const PUFF = { color: "#c23b22", widthPt: 1, dashPt: [3, 2], padIn: 0.06 };
 const K = 0.5522847498;
 
-/** The marker's SVG units to paper inches, for a Marker at (xIn, yIn). */
-export function markerUnitToPaper(xIn: number, yIn: number): (u: number, v: number) => PathPointIn {
-  const ox = xIn + BOX.dx + INSET.x;
-  const oy = yIn + BOX.dy + INSET.y;
-  return (u, v) => ({ xIn: ox + u * UNIT, yIn: oy + v * UNIT });
+/** The words a Marker prints: its note's number, or "?" when the note is gone. */
+export function markerText(number: number | null): string {
+  return `SEE NOTE ${number === null ? "?" : String(number)}`;
 }
 
-export function markerNumberSizePt(): number {
-  return NUMBER.size * UNIT * 72;
+/** Where a Marker's words print: their baseline's left end, and their width. */
+export function markerTextBox(xIn: number, yIn: number, text: string): { xIn: number; yIn: number; widthIn: number } {
+  const widthIn = regularWidthIn(text, MARKER_TEXT_PT);
+  return { xIn: xIn - widthIn / 2, yIn: yIn - LIFT_IN, widthIn };
 }
 
-function ellipse(at: (u: number, v: number) => PathPointIn): { start: PathPointIn; segments: PathSegmentIn[] } {
-  const { cx, cy, rx, ry } = PUFF;
-  // SVG starts an ellipse's dashes at its right-hand point and runs clockwise.
-  const quarter = (sx: number, sy: number, ex: number, ey: number, c1: [number, number], c2: [number, number]): PathSegmentIn => ({
-    kind: "C",
-    c1: at(c1[0], c1[1]),
-    c2: at(c2[0], c2[1]),
-    to: at(ex, ey),
-  });
+function ellipse(cx: number, cy: number, rx: number, ry: number): { start: PathPointIn; segments: PathSegmentIn[] } {
+  const p = (x: number, y: number): PathPointIn => ({ xIn: x, yIn: y });
+  const c = (c1: PathPointIn, c2: PathPointIn, to: PathPointIn): PathSegmentIn => ({ kind: "C", c1, c2, to });
   return {
-    start: at(cx + rx, cy),
+    start: p(cx + rx, cy),
     segments: [
-      quarter(cx + rx, cy, cx, cy + ry, [cx + rx, cy + K * ry], [cx + K * rx, cy + ry]),
-      quarter(cx, cy + ry, cx - rx, cy, [cx - K * rx, cy + ry], [cx - rx, cy + K * ry]),
-      quarter(cx - rx, cy, cx, cy - ry, [cx - rx, cy - K * ry], [cx - K * rx, cy - ry]),
-      quarter(cx, cy - ry, cx + rx, cy, [cx + K * rx, cy - ry], [cx + rx, cy - K * ry]),
+      c(p(cx + rx, cy + K * ry), p(cx + K * rx, cy + ry), p(cx, cy + ry)),
+      c(p(cx - K * rx, cy + ry), p(cx - rx, cy + K * ry), p(cx - rx, cy)),
+      c(p(cx - rx, cy - K * ry), p(cx - K * rx, cy - ry), p(cx, cy - ry)),
+      c(p(cx + K * rx, cy - ry), p(cx + rx, cy - K * ry), p(cx + rx, cy)),
     ],
   };
 }
 
 export function drawMarkers(page: PdfPageBuilder, sheet: Sheet): void {
   const view = viewportBoxInches(sheet);
+  const em = MARKER_TEXT_PT / 72;
   for (const marker of sheet.markers) {
     if (isLayerHidden(sheet.layerStates, marker.layerId)) {
       continue;
     }
-    const at = markerUnitToPaper(view.x + marker.xIn, view.y + marker.yIn);
+    const text = markerText(printedMarkerNumber(sheet.notes, marker));
+    const box = markerTextBox(view.x + marker.xIn, view.y + marker.yIn, text);
     if (marker.puff) {
-      const path = ellipse(at);
-      page.save().strokeRgb(PUFF_RED).lineWidthIn(PUFF.width * UNIT).dashIn(PUFF.dash.map((d) => d * UNIT));
+      const top = box.yIn - CAP * em;
+      const bottom = box.yIn + DESCENT * em;
+      // An ellipse through the corners of the words' box, padded: sqrt(2) times the half sizes.
+      const rx = (box.widthIn / 2 + PUFF.padIn) * Math.SQRT2;
+      const ry = ((bottom - top) / 2 + PUFF.padIn) * Math.SQRT2;
+      const path = ellipse(box.xIn + box.widthIn / 2, (top + bottom) / 2, rx, ry);
+      page.save().strokeRgb(PUFF.color).lineWidthIn(PUFF.widthPt / 72).dashIn(PUFF.dashPt.map((d) => d / 72));
       page.pathIn(path.start, path.segments, "S").restore();
     }
-    const [first, ...rest] = TRIANGLE.map(([u, v]) => at(u, v));
-    const sides = rest.map((to) => ({ kind: "L" as const, to }));
-    // `.marker-triangle`: a white edge painted under the fill, then the fill.
-    page.save().strokeRgb(HALO_COLOR).lineWidthIn(EDGE * UNIT).dashIn([]).raw("1 j");
-    page.pathIn(first!, sides, "s").restore();
-    page.fillRgb(MARK).pathIn(first!, sides, "f");
-    const number = markerNumber(sheet.notes, marker);
-    const label = at(NUMBER.x, NUMBER.y);
-    page.haloTextIn({
-      xIn: label.xIn,
-      yIn: label.yIn,
-      text: number === null ? "?" : String(number),
-      sizePt: markerNumberSizePt(),
-      font: "F2",
-      color: MARK,
-      halo: HALO_COLOR,
-    });
+    page.haloTextIn({ xIn: box.xIn, yIn: box.yIn, text, sizePt: MARKER_TEXT_PT, font: "F1", color: MARKER_COLOR, halo: HALO_COLOR });
   }
 }

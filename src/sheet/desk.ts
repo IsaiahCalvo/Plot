@@ -38,6 +38,7 @@ import {
 import { drawingScaleForSheet, pageScaleOf } from "../document/scale.ts";
 import { parseTypedLength } from "./canvas-feedback.ts";
 import { bindDeviceDrag } from "./device-drag.ts";
+import { previewDeviceDrag } from "./pathway-layer.ts";
 import { calibrate, clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
 import { bindDrawGestures, bindShapeEditing, bindUnderlay, type EditPolicy, type PickTransform } from "./desk-tools.ts";
@@ -235,7 +236,11 @@ function viewportEmptyHtml(input: DeskRenderInput): string {
   if (!input.sheet || input.sheet.viewport.underlay || isPatchingSheet(input.sheet)) {
     return "";
   }
-  return renderViewportEmptyHtml();
+  // A Sheet he has already drawn on is not empty: the card would cover his
+  // walls and Devices and eat their clicks. Place Floor Plan stays in the menu.
+  const sheetId = input.sheet.id;
+  const drawnOn = input.sheet.shapes.length > 0 || Boolean(input.sheet.pathways?.length) || Boolean(input.document?.devices.some((device) => device.placement.kind === "placed" && device.placement.sheetId === sheetId));
+  return drawnOn ? "" : renderViewportEmptyHtml();
 }
 
 /**
@@ -310,6 +315,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
               ${slot("shapes", renderShapeLayerHtml({
                 sheet: input.sheet,
                 selection: input.document.selection,
+                devices: input.document.devices,
                 pxPerIn: PX_PER_IN,
                 zoom: layerZoomFor(input.sheet.id),
               }))}
@@ -1769,6 +1775,10 @@ export function bindDesk(input: {
         hold: (ids, dxIn, dyIn) => {
           const boxes = (live.document ?? input.document)?.devices.filter((device) => ids.includes(device.id)).flatMap((device) => placedDeviceBox(device) ?? []);
           return holdDelta(boxes ?? [], dxIn, dyIn, frameOf(sheet));
+        },
+        onDragFrame: (ids, dxIn, dyIn) => {
+          const doc = live.document ?? input.document;
+          if (doc && sheet.pathways?.length) previewDeviceDrag({ document: doc, sheet, ids, dxIn, dyIn, pxPerIn: PX_PER_IN, zoom: camera.zoom * vpCam.zoom });
         },
       }),
       bindShapeEditing({

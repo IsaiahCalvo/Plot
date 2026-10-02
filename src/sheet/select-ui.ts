@@ -3,6 +3,7 @@ import type { Group, PickItem, PlotDocument, PlotSelection, Sheet } from "../doc
 import { deviceBox, shapeBox, type Box } from "../document/shapes.ts";
 import { selectedDeviceIds, selectionItems } from "../document/select.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
+import { drawnAt, fanShifts } from "../document/device-fan.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { commandPrompt, drawHint, isDrawTool, selectFrameSvg, type DeskTool } from "./draw-ui.ts";
 import { boxHandles, CORNER_IDS, HANDLE_PX, handleSize, RING_PX, ROTATE_ZONE_R_PX } from "./handles.ts";
@@ -56,7 +57,9 @@ export function renderResizeHandlesHtml(input: {
     return "";
   }
   const zoom = input.zoom ?? 1;
-  const glyph = paintedDeviceBox(device.placement, zoom);
+  // A Device in a stack is framed where its glyph is drawn (device-fan.ts).
+  const shown = drawnAt(device, fanShifts(input.document.devices, input.sheet.id));
+  const glyph = paintedDeviceBox(shown.placement as typeof device.placement, zoom);
   const view = viewportBoxInches(input.sheet);
   const svg = (body: string): string =>
     `<svg class="resize-layer" data-resize-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${body}</svg>`;
@@ -143,6 +146,7 @@ function renderSelectionBoxHtml(input: {
 }): string {
   const zoom = input.zoom ?? 1;
   const boxes: Box[] = [];
+  const shifts = fanShifts(input.document.devices, input.sheet.id);
   for (const item of input.items) {
     if (item.kind === "shape") {
       const shape = input.sheet.shapes.find((entry) => entry.id === item.id);
@@ -151,8 +155,16 @@ function renderSelectionBoxHtml(input: {
       }
     } else if (item.kind === "device") {
       const device = input.document.devices.find((entry) => entry.id === item.id);
-      if (device?.placement.kind === "placed" && device.placement.sheetId === input.sheet.id) {
-        boxes.push(paintedDeviceBox(device.placement, zoom));
+      const shown = device ? drawnAt(device, shifts) : null;
+      if (shown?.placement.kind === "placed" && shown.placement.sheetId === input.sheet.id) {
+        boxes.push(paintedDeviceBox(shown.placement, zoom));
+      }
+    } else if (item.kind === "pathway") {
+      const pathway = input.sheet.pathways?.find((entry) => entry.id === item.id);
+      if (pathway && !isLayerHidden(input.sheet.layerStates, pathway.layerId)) {
+        const xs = pathway.points.map((p) => p.xIn);
+        const ys = pathway.points.map((p) => p.yIn);
+        boxes.push({ xIn: Math.min(...xs), yIn: Math.min(...ys), widthIn: Math.max(...xs) - Math.min(...xs), heightIn: Math.max(...ys) - Math.min(...ys) });
       }
     }
   }

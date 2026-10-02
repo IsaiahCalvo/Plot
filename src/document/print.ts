@@ -210,14 +210,8 @@ function washUnderlay(page: PdfPageBuilder, box: { x: number; y: number; w: numb
 
 function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlaySource | null): PdfUnderlayUse | null {
   const underlay = sheet.viewport.underlay;
+  // An empty Viewport prints blank paper: the word "Viewport" is a screen hint only.
   if (!underlay || isLayerHidden(sheet.layerStates, underlay.layerId)) {
-    page.textIn({
-      xIn: viewportBoxInches(sheet).x + 0.35,
-      yIn: viewportBoxInches(sheet).y + 0.55,
-      text: "Viewport",
-      sizePt: 16,
-      color: "#8a8f96",
-    });
     return null;
   }
   const place = underlay.placement;
@@ -401,7 +395,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     use = drawUnderlay(page, sheet, pdfSource);
     // Camera view cones sit on the plan, under walls, Shapes and Devices, as on the desk.
     drawViewCones(page, document, sheet);
-    drawShapes(page, sheet, "strokes", planText);
+    drawShapes(page, sheet, "strokes", planText, document.devices);
     drawShapes(page, sheet, "text");
     // Cable pathways run over the plan and its walls, under the Devices they serve.
     drawPathways(page, document, sheet);

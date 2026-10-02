@@ -142,10 +142,12 @@
   stroke: currentColor;
 }
 
+/* Regular weight, as the PDF prints it in Arial Narrow; each word carries its
+   printed length (textLength), so the face only sets the letter shapes. */
 .tag-bubble text {
   fill: currentColor;
-  font-family: var(--font-ui);
-  font-weight: 500;
+  font-family: var(--font-paper-narrow);
+  font-weight: 400;
 }
 
 /* Once the desk has laid the tags out, each one sits at its own screen-px
@@ -1192,4 +1194,23 @@
 
 .pathway-grips .pathway-grip:active {
   cursor: grabbing;
+}
+
+/* The armed Block riding the pointer (place-ghost.ts): the drop at its size, faded, never in the way. */
+.place-ghost {
+  --floor: calc(11px / var(--desk-zoom, 1) / var(--plan-zoom, 1));
+  position: absolute;
+  width: max(var(--w, 24px), var(--floor));
+  height: max(var(--h, 24px), var(--floor));
+  margin-left: calc(max(var(--w, 24px), var(--floor)) / -2);
+  margin-top: calc(max(var(--h, 24px), var(--floor)) / -2);
+  pointer-events: none;
+  opacity: 0.5;
+  color: var(--accent);
+}
+
+.place-ghost .figure-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }

@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { parseCableText } from "../document/device-links.ts";
+import { setWarnings, setWarningText } from "../document/issue-checks.ts";
 import { isTypicalKind, TYPICAL_KIND_INFO, TYPICAL_KINDS, typicalCode, type Typical, type TypicalPart } from "../document/typicals.ts";
 import { typicalGenInput } from "../document/typical-gen-input.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
@@ -150,13 +151,15 @@ export const TYPICAL_COMMANDS: Command[] = [
   {
     name: "check",
     usage: "plot check <job> [code...]",
-    summary: "Run the circuit checker and the drawing checks on every wired Typical (or the ones named). pass is true when nothing is open.",
+    summary: "Run the circuit checker and the drawing checks on every wired Typical (or the ones named). pass is true when nothing is open. notes lists Devices that sit on one spot; they never fail it.",
     run: (ctx, args) =>
       read(ctx, args, (doc) => {
         const wanted = flags(args, "typical").concat(args.positional.slice(1));
         const typicals = wanted.length ? wanted.map((ref) => findTypicalRef(doc, ref)) : doc.typicals.filter((t) => typicalGenInput(t));
         const results = typicals.map((t) => checkTypicalSpec(specOf(t), typicalCode(t)));
-        return { pass: results.every((r) => r.pass), failing: results.filter((r) => !r.pass).map((r) => r.typical), results };
+        // Quiet notes on the plans: they never fail the check.
+        const notes = setWarnings(doc).filter((w) => w.kind === "sameSpot").map(setWarningText);
+        return { pass: results.every((r) => r.pass), failing: results.filter((r) => !r.pass).map((r) => r.typical), results, ...(notes.length ? { notes } : {}) };
       }),
   },
 ];

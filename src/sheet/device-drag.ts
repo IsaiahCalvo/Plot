@@ -48,6 +48,8 @@ export function bindDeviceDrag(input: {
   onMoveTag?: (deviceId: string, dxIn: number, dyIn: number) => void;
   /** Hold the dragged marks inside the Viewport's frame: the delta that keeps them in. */
   hold?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => { dxIn: number; dyIn: number };
+  /** Each frame of a Device drag, and (0, 0) when it ends: the routes follow live. */
+  onDragFrame?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => void;
 }): () => void {
   let press: { pointerId: number; x: number; y: number; ids: string[]; live: boolean; tag?: HTMLElement } | null = null;
 
@@ -110,6 +112,7 @@ export function bindDeviceDrag(input: {
       return;
     }
     const moving = Boolean(dxIn || dyIn);
+    input.onDragFrame?.(press?.ids ?? [], dxIn, dyIn);
     const transform = moving ? `translate(${dxIn * PX_PER_IN}px, ${dyIn * PX_PER_IN}px)` : "";
     if (moving) {
       const wrap = lift(press?.ids ?? []);

@@ -15,8 +15,12 @@ export type EditSession = {
   /** Shape ids clicked so far (Offset's line, Fillet's first line). */
   shapes: string[];
   cursor: Point | null;
+  /** The pointer before snapping: a typed distance takes its direction from it. */
+  aim?: Point | null;
   values: Partial<Record<ArgKey, string>>;
   active: ArgKey | null;
+  /** Pills he has typed in this run. The first key in any other replaces the remembered value, as in Rayon. */
+  typed?: ArgKey[];
 };
 
 let session: EditSession | null = null;

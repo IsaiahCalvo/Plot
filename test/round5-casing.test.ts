@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyAction, createProject, findSheet, renderIssuePdf } from "../src/document/index.ts";
 import { encodeUnderlayBytes } from "../src/document/underlay.ts";
 import { PLAN_CASING_IN } from "../src/document/underlay-display.ts";
-import { WALL_STROKE_IN } from "../src/document/wall-actions.ts";
+import { ARCH_LINE_IN } from "../src/document/print-arch-ink.ts";
 import { renderShapeLayerHtml } from "../src/sheet/draw-ui.ts";
 import { makePng } from "./underlay-fixtures.ts";
 
@@ -55,8 +55,8 @@ describe("white casing on Walls, Zones and library symbols over a Color Underlay
     expect(html(roomOn("faded"))).not.toContain("plan-casing");
   });
 
-  it("prints the same casing before the ink", async () => {
-    const wide = ((WALL_STROKE_IN + 2 * PLAN_CASING_IN) * 72).toFixed(2).replace(/\.?0+$/, "");
+  it("prints the same casing before the ink, around the printed wall weight", async () => {
+    const wide = ((ARCH_LINE_IN + 2 * PLAN_CASING_IN) * 72).toFixed(2).replace(/\.?0+$/, "");
     const color = await content(roomOn("color"));
     const faded = await content(roomOn("faded"));
     const white = (pdf: string) => (pdf.match(/1 1 1 RG/g) ?? []).length;

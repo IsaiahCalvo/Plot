@@ -99,6 +99,7 @@
   --font-ui: "Geist", system-ui, "Segoe UI", Roboto, -apple-system, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, "SF Mono", Consolas, monospace;
   --font-paper: Arial, Helvetica, sans-serif;
+  --font-paper-narrow: "Arial Narrow", Arial, Helvetica, sans-serif;
   --tracking-ui: 0.1px;
   --tracking-mono: 0.5px;
   --text-badge: 9px;

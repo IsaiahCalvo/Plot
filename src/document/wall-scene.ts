@@ -1,6 +1,6 @@
 import { isLayerHidden } from "./layers.ts";
 import { doorTag, openingMarks, type DoorTag, type SymbolMark } from "./openings.ts";
-import { pageScaleOf } from "./scale.ts";
+import { pageScaleOf, scaleOfLabel } from "./scale.ts";
 import type { Shape, StrokeStyle } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 import type { Point } from "./geom.ts";
@@ -39,6 +39,8 @@ export type SceneZone = {
   /** The room number; "" when he set none. */
   readonly number: string;
   readonly area: string;
+  /** The area is square feet, read at the plan's scale; false when it is paper inches. */
+  readonly areaMeasured: boolean;
   readonly at: Point;
   /** The plan's own label already names the room: the tag is not drawn (plan-text.ts). */
   readonly hidden?: true;
@@ -103,6 +105,7 @@ function zoneOf(shape: Shape & { readonly geom: ZoneGeom }, scale: number | null
     name: shape.geom.name,
     number: shape.geom.number ?? "",
     area,
+    areaMeasured: scale !== null && scale > 0,
     at: spot.at,
     ...(spot.hidden ? { hidden: true as const } : {}),
   };
@@ -128,9 +131,15 @@ export function zoneTagLines(zone: Pick<SceneZone, "name" | "number" | "area">):
   return lines.map((line, index) => ({ ...line, dyIn: first + index * ZONE_LINE_IN }));
 }
 
+/**
+ * Paper inches per real inch: the Underlay page's calibrated scale, else the
+ * Sheet's own Drawing Scale, so a room on a plan with no Underlay still reads
+ * square feet. Null when the plan has no scale at all.
+ */
 export function sheetScale(sheet: Sheet): number | null {
   const underlay = sheet.viewport.underlay;
-  return underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
+  const calibrated = underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
+  return calibrated ?? scaleOfLabel(sheet.viewport.drawingScale);
 }
 
 /**
@@ -138,6 +147,44 @@ export function sheetScale(sheet: Sheet): number | null {
  * with them, a Zone tag steps off the architect's labels. The desk and the
  * issued PDF pass the same words, so the tag lands in one spot on both.
  */
+type GlyphLike = { readonly placement: { readonly kind: string; readonly sheetId?: string; readonly xIn?: number; readonly yIn?: number; readonly widthIn?: number; readonly heightIn?: number } };
+
+const NO_WORDS: readonly PlanTextBox[] = [];
+const withGlyphs = new WeakMap<readonly GlyphLike[], WeakMap<readonly PlanTextBox[], Map<string, readonly PlanTextBox[]>>>();
+
+/**
+ * What a room label steps off: the plan's own words and every Device symbol
+ * on the Sheet, so a WAP at a room's middle never prints on its number
+ * (fidelity audit 4). The same array comes back for the same inputs, so the
+ * label's spot is worked out once and the desk and the PDF agree.
+ */
+export function wordsAndGlyphs(sheet: Pick<Sheet, "id">, planText: readonly PlanTextBox[] | undefined, devices: readonly GlyphLike[] | undefined): readonly PlanTextBox[] | undefined {
+  if (!devices?.length) return planText;
+  const words = planText ?? NO_WORDS;
+  let byWords = withGlyphs.get(devices);
+  if (!byWords) {
+    byWords = new WeakMap();
+    withGlyphs.set(devices, byWords);
+  }
+  let bySheet = byWords.get(words);
+  if (!bySheet) {
+    bySheet = new Map();
+    byWords.set(words, bySheet);
+  }
+  const hit = bySheet.get(sheet.id);
+  if (hit) return hit;
+  const glyphs = devices.flatMap((device): PlanTextBox[] => {
+    const p = device.placement;
+    if (p.kind !== "placed" || p.sheetId !== sheet.id || p.xIn === undefined || p.yIn === undefined) return [];
+    const w = (p.widthIn ?? 0) / 2;
+    const h = (p.heightIn ?? 0) / 2;
+    return [{ text: "", x0: p.xIn - w, y0: p.yIn - h, x1: p.xIn + w, y1: p.yIn + h }];
+  });
+  const out = glyphs.length ? [...words, ...glyphs] : words;
+  bySheet.set(sheet.id, out);
+  return out;
+}
+
 export function wallScene(sheet: Sheet, planText?: readonly PlanTextBox[]): WallScene {
   const walls = sheet.shapes.filter((shape) => isWall(shape) && !isLayerHidden(sheet.layerStates, shape.layerId)).filter(isWall);
   const outline = wallOutline(walls.map((shape) => ({ id: shape.id, geom: shape.geom })));

@@ -1,6 +1,7 @@
 import type { Device } from "./device.ts";
 import { angleContains, normalizeAngle, type Point } from "./geom.ts";
 import type { Layer } from "./layers.ts";
+import type { Pathway } from "./pathways.ts";
 import { assertUnlocked, type PickItem } from "./select.ts";
 import { geomSegments, type Shape, type ShapeGeom } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
@@ -14,22 +15,26 @@ import type { Sheet } from "./sheet.ts";
 export type EditPicks = {
   readonly shapes: Shape[];
   readonly devices: Device[];
+  /** Cable routes in the pick: they move, turn and copy with it. */
+  readonly pathways?: Pathway[];
 };
 
-/** The Shapes and placed Devices a pick names on this Sheet. Notes and Markers are not edited here. */
+/** The Shapes, placed Devices and Pathways a pick names on this Sheet. Notes and Markers are not edited here. */
 export function picksOn(sheet: Sheet, devices: readonly Device[], items: readonly PickItem[]): EditPicks {
   const shapeIds = new Set(items.filter((item) => item.kind === "shape").map((item) => item.id));
   const deviceIds = new Set(items.filter((item) => item.kind === "device").map((item) => item.id));
+  const pathwayIds = new Set(items.filter((item) => item.kind === "pathway").map((item) => item.id));
   return {
     shapes: sheet.shapes.filter((shape) => shapeIds.has(shape.id)),
     devices: devices.filter(
       (device) => deviceIds.has(device.id) && device.placement.kind === "placed" && device.placement.sheetId === sheet.id,
     ),
+    pathways: (sheet.pathways ?? []).filter((pathway) => pathwayIds.has(pathway.id)),
   };
 }
 
 export function requirePicks(picks: EditPicks, verb: string): void {
-  if (picks.shapes.length === 0 && picks.devices.length === 0) {
+  if (picks.shapes.length === 0 && picks.devices.length === 0 && (picks.pathways?.length ?? 0) === 0) {
     throw new Error(`Pick something to ${verb}`);
   }
 }
@@ -41,6 +46,9 @@ export function refuseLockedPicks(sheet: Sheet, layers: readonly Layer[], picks:
   }
   for (const device of picks.devices) {
     assertUnlocked({ sheet, layers, layerId: device.layerId, verb });
+  }
+  for (const pathway of picks.pathways ?? []) {
+    assertUnlocked({ sheet, layers, layerId: pathway.layerId, verb });
   }
 }
 

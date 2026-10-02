@@ -13,8 +13,9 @@ import { interiorShapeUnderPointer, topShapeUnderPointer } from "./hit.ts";
 
 export function editableItems(document: PlotDocument | undefined, sheet: Sheet): PickItem[] {
   if (!document || document.selection.kind === "none" || document.selection.sheetId !== sheet.id) return [];
-  const items = selectionItems(document.selection).filter((item) => item.kind === "shape" || item.kind === "device");
-  return expandGroups(document.groups, items).filter((item) => item.kind === "shape" || item.kind === "device");
+  const editable = (item: PickItem): boolean => item.kind === "shape" || item.kind === "device" || item.kind === "pathway";
+  const items = selectionItems(document.selection).filter(editable);
+  return expandGroups(document.groups, items).filter(editable);
 }
 
 function visibleShapes(sheet: Sheet): Shape[] {

@@ -1,22 +1,20 @@
 import { isLayerHidden } from "./layers.ts";
 import type { NotesFrame } from "./notes.ts";
-import { NOTES_HEADING } from "./notes.ts";
+import { NOTES_HEADING, printedNoteNumbers } from "./notes.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
-import { timesWidthIn, wrapTimes } from "./print-times.ts";
+import { regularWidthIn, wrapRegularText } from "./print-text.ts";
+import { wrapTimes } from "./print-times.ts";
 import type { Sheet } from "./sheet.ts";
 
 /**
- * The Notes frame as src/styles/draw.css paints it at 100% (1 in = 96 px):
- * a paper-colored #fbfaf7 box with a 0.03 in #17202a border and a 0.01 in
- * paper halo, the bold Times heading, then one row per note, its number
- * right-aligned in a 0.46 in column with a bold full stop, and its text in
- * Times beside it. The `clamp()` sizes land on their floors at 100%.
+ * The Notes frame as src/styles/draw.css paints it on the desk at 100%
+ * (1 in = 96 px): a paper-colored #fbfaf7 box with a 0.03 in #17202a border,
+ * the bold Times heading, then one row per note, its number right-aligned in
+ * a 0.46 in column, and its text in Times beside it. notes-fit.ts sizes the
+ * frame by this layout. Paper prints the notes differently (`drawNotesFrame`).
  */
 const PX = 1 / 96;
-const INK = "#17202a";
-const PAPER = "#fbfaf7";
 const BORDER = 0.03;
-const HALO = 0.01;
 const HEADING_IN = 0.16;
 const NUMBER_IN = 0.14;
 const TEXT_IN = 0.13;
@@ -89,66 +87,61 @@ export function notesContentHeightIn(frame: Pick<NotesFrame, "widthIn" | "notes"
   return head + rows + 0.12 + BORDER;
 }
 
+/**
+ * The notes on the issued PDF, as Schneider Electric's floor plan sets print
+ * them: a "Note:" heading, then a numbered list with a hanging indent, in the
+ * sheet's sans face (Helvetica) at 1.2 times the type size, black, with no
+ * box and no fill. They start where the desk frame's words start, so the
+ * frame he placed stays put. The desk sizes the frame for larger type, so
+ * every note fits.
+ */
+export const PRINT_NOTES = { textPt: 12, pitch: 1.2, color: "#000000" } as const;
+/** Paper inches between a number's full stop and its note's words. */
+const NUMBER_GAP_IN = 0.08;
+/** Helvetica's cap height per em, to set the heading's baseline under the frame's top. */
+const SANS_CAP = 0.718;
+
 export function drawNotesFrame(page: PdfPageBuilder, sheet: Sheet): void {
   const frame: NotesFrame | null | undefined = sheet.notes;
   if (!frame || isLayerHidden(sheet.layerStates, frame.layerId)) {
     return;
   }
   const { xIn: x, yIn: y, widthIn: w, heightIn: h } = frame;
-  page.fillRgb(PAPER).rectIn(x - HALO, y - HALO, w + 2 * HALO, h + 2 * HALO, "f");
-  page.fillRgb(INK).rectIn(x, y, w, h, "f");
-  page.fillRgb(PAPER).rectIn(x + BORDER, y + BORDER, w - 2 * BORDER, h - 2 * BORDER, "f");
-
-  // `overflow: hidden`: nothing prints past the inside of the border.
-  const [x0, y0, x1, y1] = [x + BORDER, y + BORDER, x + w - BORDER, y + h - BORDER];
+  const { textPt, pitch, color } = PRINT_NOTES;
+  // Nothing prints past the frame he placed.
   page.save().pathIn(
-    { xIn: x0, yIn: y0 },
+    { xIn: x, yIn: y },
     [
-      { kind: "L", to: { xIn: x1, yIn: y0 } },
-      { kind: "L", to: { xIn: x1, yIn: y1 } },
-      { kind: "L", to: { xIn: x0, yIn: y1 } },
+      { kind: "L", to: { xIn: x + w, yIn: y } },
+      { kind: "L", to: { xIn: x + w, yIn: y + h } },
+      { kind: "L", to: { xIn: x, yIn: y + h } },
     ],
     "W n",
   );
-  const heading = serifNormal(HEADING_IN);
   const left = x + BORDER + PAD_X;
-  const headTop = y + BORDER + 0.08;
-  page.textIn({ xIn: left, yIn: headTop + heading.baseline, text: NOTES_HEADING, sizePt: pt(HEADING_IN), font: "F4", color: INK });
-
-  const number = serifNormal(NUMBER_IN);
-  const lineIn = TEXT_IN * TEXT_LINE;
-  const textX = left + INDEX_COL + COL_GAP;
-  const textW = x + w - BORDER - PAD_X - textX;
-  const dotW = timesWidthIn(".", pt(NUMBER_IN), true);
-  let top = headTop + heading.height + 0.02;
-  for (const note of frame.notes) {
-    const label = String(note.number);
-    const numberRight = left + INDEX_COL - dotW - DOT_GAP;
-    const baseline = top + number.baseline;
-    page.textIn({
-      xIn: numberRight - timesWidthIn(label, pt(NUMBER_IN), true),
-      yIn: baseline,
-      text: label,
-      sizePt: pt(NUMBER_IN),
-      font: "F4",
-      color: INK,
-    });
-    page.textIn({ xIn: left + INDEX_COL - dotW, yIn: baseline, text: ".", sizePt: pt(NUMBER_IN), font: "F4", color: INK });
-    const lines = note.text ? wrapTimes(note.text, textW - 2 * TEXT_PAD.x, pt(TEXT_IN)) : [];
+  const right = x + w - BORDER - PAD_X;
+  // Schneider's "Note:" is the list's own regular face and size, not a bold title.
+  let baseline = y + BORDER + 0.08 + (SANS_CAP * textPt) / 72;
+  page.textIn({ xIn: left, yIn: baseline, text: NOTES_HEADING, sizePt: textPt, font: "F1", color });
+  const lineIn = (textPt * pitch) / 72;
+  baseline += (textPt * pitch) / 72;
+  // The hanging indent: every note's words line up past the widest number.
+  // A note left blank does not print; the rest count 1, 2, 3 on paper, and every SEE NOTE reads the same numbers.
+  const numbers = printedNoteNumbers(frame);
+  const written = frame.notes.filter((note) => numbers.has(note.id)).sort((a, b) => numbers.get(a.id)! - numbers.get(b.id)!);
+  const widest = Math.max(0, ...written.map((note) => regularWidthIn(`${numbers.get(note.id)}.`, textPt)));
+  const textX = left + widest + NUMBER_GAP_IN;
+  for (const note of written) {
+    const label = `${numbers.get(note.id)}.`;
+    page.textIn({ xIn: textX - NUMBER_GAP_IN - regularWidthIn(label, textPt), yIn: baseline, text: label, sizePt: textPt, font: "F1", color });
+    // A line break he typed stays a line break.
+    const lines = note.text.trim() ? note.text.split("\n").flatMap((part) => (part.trim() ? wrapRegularText(part, right - textX, textPt) : [""])) : [];
     lines.forEach((line, index) => {
-      page.textIn({
-        xIn: textX + TEXT_PAD.x,
-        yIn: top + TEXT_PAD.y + index * lineIn + serifBaseline(TEXT_IN, lineIn),
-        text: line,
-        sizePt: pt(TEXT_IN),
-        font: "F3",
-        color: INK,
-      });
+      if (!line) return;
+      page.textIn({ xIn: textX, yIn: baseline + index * lineIn, text: line, sizePt: textPt, font: "F1", color });
     });
-    // The screen's box shows two lines and scrolls the rest; paper cannot
-    // scroll, so a longer note grows its row instead of losing words.
-    const textH = Math.max(TEXT_MIN_H, 2 * lineIn + 2 * TEXT_PAD.y, lines.length * lineIn + 2 * TEXT_PAD.y);
-    top += Math.max(textH, number.height) + ROW_GAP;
+    baseline += Math.max(1, lines.length) * lineIn;
   }
   page.restore();
 }
+
