@@ -61,7 +61,7 @@ export function dataOutlet(code: string, jacks: number, cat: Cat, where: "wall" 
   const ceiling = where === "ceiling";
   return {
     code,
-    title: `Network Type ${code} Detail`,
+    title: `Network Type ${code} Installation and Wiring Detail`,
     font: "arial",
     context: {
       kind: "net",

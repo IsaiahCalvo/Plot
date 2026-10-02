@@ -28,6 +28,13 @@ export interface VendorArtBundle {
 const STENCILS = new Map<string, ProductStencil>();
 const MODELS = new Map<string, ProductStencil>();
 const LOADED = new Map<string, VendorArtBundle>();
+/** Bumped on every register or unregister, so drawings cached before the art arrived redraw. */
+let generation = 0;
+
+/** Changes whenever the loaded vendor art changes; caches of generated drawings key on it. */
+export function vendorArtGeneration(): number {
+  return generation;
+}
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -76,6 +83,7 @@ export function registerVendorArt(raw: unknown): number {
   const b = parseVendorArt(raw);
   unregisterVendorArt(b.maker);
   LOADED.set(b.maker, b);
+  generation += 1;
   for (const s of b.stencils) {
     STENCILS.set(s.id, s);
     for (const m of s.models) MODELS.set(`${b.maker}/${m.model}`, s);
@@ -91,6 +99,7 @@ export function unregisterVendorArt(maker: string): void {
     for (const m of s.models) MODELS.delete(`${maker}/${m.model}`);
   }
   LOADED.delete(maker);
+  generation += 1;
 }
 
 export function vendorBundles(): VendorArtBundle[] {
@@ -106,12 +115,48 @@ export function vendorModelStencil(id: string): ProductStencil | undefined {
   return MODELS.get(id);
 }
 
+/** What the app knows about the vendor art: how many looks loaded, and why none did. */
+export interface VendorArtStatus {
+  looks: number;
+  /** Plain words for why the makers' faces are not drawn; empty when they are. */
+  why: string;
+}
+
+let status: VendorArtStatus = { looks: 0, why: "Plot has not loaded the makers' art yet." };
+
+export function vendorArtStatus(): VendorArtStatus {
+  return status;
+}
+
 /** In the app: load whatever bundles the local server found (GET /api/vendor-art). */
 export async function fetchVendorArt(fetcher: typeof fetch = fetch): Promise<number> {
-  const res = await fetcher("/api/vendor-art");
-  if (!res.ok) return 0;
-  const body = (await res.json()) as { bundles?: unknown[] };
+  let res: Response;
+  try {
+    res = await fetcher("/api/vendor-art");
+  } catch {
+    status = { looks: 0, why: "Plot could not reach its local server for the makers' art." };
+    return 0;
+  }
+  if (!res.ok) {
+    status = { looks: 0, why: "Plot's local server did not send the makers' art." };
+    return 0;
+  }
+  const body = (await res.json()) as { dir?: string | null; bundles?: unknown[]; errors?: string[] };
   let n = 0;
-  for (const b of body.bundles ?? []) n += registerVendorArt(b);
+  const bad: string[] = [...(body.errors ?? [])];
+  for (const b of body.bundles ?? []) {
+    try {
+      n += registerVendorArt(b);
+    } catch (e) {
+      bad.push(e instanceof Error ? e.message : String(e));
+    }
+  }
+  status = {
+    looks: n,
+    why: n > 0 ? ""
+      : !body.dir ? "No makers' art folder is set, so racks and devices show plain faces. Set PLOT_VENDOR_ART to the art folder and restart Plot."
+      : bad.length ? `The makers' art in ${body.dir} did not load (${bad[0]}), so racks and devices show plain faces.`
+      : `The makers' art folder ${body.dir} holds no art, so racks and devices show plain faces.`,
+  };
   return n;
 }

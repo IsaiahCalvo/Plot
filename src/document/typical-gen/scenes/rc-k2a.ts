@@ -6,7 +6,7 @@ export const SCENE_RC_K2A: Scene = {
   source: "SE-011 Rev2 (Rock Center), page 78, column [720, 22, 1062, 782] pt",
   size: [4.75, 10.5556],
   title: [0.771, 0.1721],
-  art: [{"part": "AP", "box": [1.4844, 0.9757, 0.2812, 0.501], "rot": 0, "hug": "top", "from": "vector", "use": "netApFront"}, {"part": "AP", "box": [2.7969, 0.9914, 0.0782, 0.4843], "rot": 0, "hug": "right", "from": "vector", "tag": "apSide", "use": "netApSide"}],
+  art: [{"part": "AP", "box": [1.4844, 0.9757, 0.2812, 0.501], "rot": 0, "hug": "top", "from": "vector", "use": "netApFront"}, {"part": "AP", "box": [2.8099, 0.9757, 0.0653, 0.2812], "rot": 0, "hug": "right", "from": "vector", "tag": "apSide", "use": "netApSide"}],
   items: [
     ["p", "M-0.0001 10.4444L4.7501 10.4444", 1.2, "", {"tag": "frame"}],
     ["p", "M0 0.0694L0 10.1944", 0.5, "", {"tag": "frame"}],
