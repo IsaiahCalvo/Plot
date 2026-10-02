@@ -1,0 +1,141 @@
+import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { closetPlanOf } from "../document/closets.ts";
+import { deviceHome, type HomeHost } from "../document/closet-homes.ts";
+import type { Closet } from "../document/links/types.ts";
+import type { NetworkBy, WallKind } from "../document/wall-fields/closets.ts";
+import { ArgsError, arg, bool, flag, flags, need, num, type Args } from "./args.ts";
+import { closetName, findClosetRef, findSheetRef } from "./refs.ts";
+import { read, write, type Command } from "./command-types.ts";
+
+/**
+ * Closets (MDF, IDF 2): the rooms a job's cables run home to. Named the way
+ * the riser prints them. Adding, changing and deleting go through
+ * model-linking's closet actions, so the riser's names, checks and default
+ * backbones apply (closet-apply.ts).
+ */
+
+export function closetList(document: PlotDocument) {
+  const plan = closetPlanOf(document);
+  const homed = new Map<string, number>();
+  for (const device of document.devices) {
+    const home = deviceHome(document as unknown as HomeHost, device);
+    if (home) homed.set(home.closet.id, (homed.get(home.closet.id) ?? 0) + 1);
+  }
+  const byId = new Map((document.closets ?? []).map((closet) => [closet.id, closet]));
+  const settings = new Map((document.closetSettings ?? []).map((setting) => [setting.key, setting]));
+  return {
+    closets: (document.closets ?? []).map((closet) => ({
+      closet: closetName(closet),
+      id: closet.id,
+      name: closet.name,
+      room: closet.room,
+      floor: closet.buildingFloor,
+      building: closet.building ?? "",
+      contents: plan.closets.find((item) => item.id === closet.id)?.contents ?? [],
+      main: plan.mainId === closet.id,
+      devices: homed.get(closet.id) ?? 0,
+      wall: settings.get(closet.id)?.wall ?? "new",
+      network: settings.get(closet.id)?.network ?? "edc",
+    })),
+    floorRules: plan.floorRules.map((rule) => ({ floor: rule.buildingFloor, building: rule.building, closet: byId.get(rule.closetId) ? closetName(byId.get(rule.closetId)!) : rule.closetId })),
+  };
+}
+
+function floorOf(args: Args, required: boolean): number | undefined {
+  const floor = num(args, "floor");
+  if (floor === undefined && required) throw new ArgsError("Give --floor (the building floor, like 2)");
+  return floor;
+}
+
+/** The facts `closet add` and `closet edit` write. */
+function closetPatch(args: Args): Partial<Omit<Closet, "id">> {
+  const patch: { -readonly [K in keyof Omit<Closet, "id">]?: Closet[K] } = {};
+  const name = flag(args, "name");
+  if (name !== undefined) patch.name = name;
+  const room = flag(args, "room");
+  if (room !== undefined) patch.room = room;
+  const floor = floorOf(args, false);
+  if (floor !== undefined) patch.buildingFloor = floor;
+  const building = flag(args, "building");
+  if (building !== undefined) patch.building = building;
+  if (flag(args, "contents") !== undefined) patch.contents = flags(args, "contents");
+  return patch;
+}
+
+const WALLS: readonly WallKind[] = ["new", "existing"];
+const NETWORKS: readonly NetworkBy[] = ["edc", "others"];
+
+export const CLOSET_COMMANDS: Command[] = [
+  { name: "closet list", usage: "plot closet list <job>", summary: "Every closet (MDF, IDF 2): room, floor, building, contents, main, how many Devices run there, and the floor rules.", run: (ctx, args) => read(ctx, args, closetList) },
+  {
+    name: "closet add",
+    usage: 'plot closet add <job> --floor 2 [--name "IDF 2"] [--room 2-14] [--building Gym] [--contents "PP (C6),SW (By Others)"]',
+    summary: "Add a closet. With no --name it takes the next: MDF first, then IDF 1, IDF 2. A new IDF gets a fiber backbone to the MDF.",
+    run: (ctx, args) => {
+      const patch = closetPatch(args);
+      return write(ctx, args, [{ type: "addCloset", closet: { ...patch, buildingFloor: floorOf(args, true)! } }]);
+    },
+  },
+  {
+    name: "closet edit",
+    usage: 'plot closet edit <job> <closet> [--name "IDF 3"] [--room 3-02] [--floor 3] [--building Gym] [--contents "PP (C6)"]',
+    summary: "Change a closet's name, room, floor, building or what the riser prints inside it.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const closet = findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"'));
+        const patch = closetPatch(args);
+        if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --name, --room, --floor, --building or --contents");
+        return [{ type: "editCloset", closetId: closet.id, patch }];
+      }),
+  },
+  {
+    name: "closet delete",
+    usage: "plot closet delete <job> <closet>",
+    summary: "Delete a closet. Its Devices run to the next closet by the floor rule; its backbones move to the main closet.",
+    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "deleteCloset", closetId: findClosetRef(doc, arg(args, 1, "the closet")).id }]),
+  },
+  {
+    name: "closet floor-rule",
+    usage: 'plot closet floor-rule <job> --floor 2 --closet "IDF 1"|none [--building Gym]',
+    summary: "Send every Device on a floor to one closet, or none to go back to the nearest closet.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const want = need(args, "closet", "the closet, or none");
+        const closetId = /^none$/i.test(want) ? null : findClosetRef(doc, want).id;
+        const building = flag(args, "building");
+        return [{ type: "setFloorRule", buildingFloor: floorOf(args, true)!, closetId, ...(building !== undefined ? { building } : {}) }];
+      }),
+  },
+  {
+    name: "closet wall",
+    usage: "plot closet wall <job> <closet> [--wall new|existing] [--network edc|others]",
+    summary: "For the wall field (Section G): a new plywood wall or an existing one, and who furnishes the network gear.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const ref = arg(args, 1, "the closet");
+        // With no closets yet, the wall fields key a closet by its room words.
+        const closetKey = (doc.closets ?? []).length ? findClosetRef(doc, ref).id : ref;
+        const wall = flag(args, "wall");
+        const network = flag(args, "network");
+        if (wall === undefined && network === undefined) throw new ArgsError("Say what to change: --wall new|existing or --network edc|others");
+        if (wall !== undefined && !WALLS.includes(wall as WallKind)) throw new ArgsError(`--wall is new or existing, not "${wall}"`);
+        if (network !== undefined && !NETWORKS.includes(network as NetworkBy)) throw new ArgsError(`--network is edc or others, not "${network}"`);
+        return [{ type: "setClosetSetting", closetKey, ...(wall ? { wall: wall as WallKind } : {}), ...(network ? { network: network as NetworkBy } : {}) }];
+      }),
+  },
+  {
+    name: "sheet building",
+    usage: 'plot sheet building <job> <sheet> --building "Gym"',
+    summary: "Name the building a plan Sheet shows, on a campus job. Blank for a one-building job.",
+    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setSheetBuilding", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, building: flag(args, "building") ?? "" }]),
+  },
+];
+
+/** `device set --closet IDF 1|none`: the Device's own closet, over the floor rule. */
+export function homeClosetActions(document: PlotDocument, deviceIds: readonly string[], args: Args): PlotAction[] {
+  const want = flag(args, "closet");
+  if (want === undefined) return [];
+  if (bool(args, "closet")) throw new ArgsError('Give --closet a closet, like "IDF 1", or none');
+  const closetId = /^none$/i.test(want) ? null : findClosetRef(document, want).id;
+  return [{ type: "setHomeCloset", deviceIds: [...deviceIds], closetId }];
+}

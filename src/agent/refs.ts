@@ -3,6 +3,8 @@ import type { PlotDocument } from "../document/model.ts";
 import { allSheets, drawingNumber, type Sheet } from "../document/sheet.ts";
 import { typicalCode, type Typical } from "../document/typicals.ts";
 import type { CableType } from "../document/cable-types.ts";
+import type { Closet } from "../document/links/types.ts";
+import type { Pathway } from "../document/pathways.ts";
 
 /**
  * How an agent names things in a job: the words a person reads on the
@@ -53,6 +55,31 @@ export function findCableTypeRef(document: PlotDocument, ref: string): CableType
   const want = norm(ref);
   const hit = document.cableTypes.find((type) => type.id === ref.trim() || norm(type.code) === want);
   return hit ?? miss("Cable Type", ref, document.cableTypes.map((type) => type.code));
+}
+
+/** "MDF", or "IDF 1, Gym" on a campus: the words the riser prints. */
+export function closetName(closet: Closet): string {
+  return closet.building?.trim() ? `${closet.name}, ${closet.building.trim()}` : closet.name;
+}
+
+/** A Closet by name (MDF, IDF 2), name and building ("IDF 1, Gym"), room, or id. */
+export function findClosetRef(document: PlotDocument, ref: string): Closet {
+  const want = norm(ref);
+  const closets = document.closets ?? [];
+  const byId = closets.find((closet) => closet.id === ref.trim());
+  if (byId) return byId;
+  const full = closets.filter((closet) => norm(closetName(closet)) === want);
+  const named = full.length ? full : closets.filter((closet) => norm(closet.name) === want || (closet.room !== "" && norm(closet.room) === want));
+  if (named.length === 1) return named[0]!;
+  if (named.length > 1) throw new AgentRefError(`More than one closet is named "${ref}". Name one: ${named.map(closetName).join("; ")}.`);
+  return miss("closet", ref, closets.map(closetName));
+}
+
+/** A Pathway by "B01/2" (its Sheet, then its number on that Sheet) or its id. */
+export function findPathwayRef(document: PlotDocument, ref: string): { sheet: Sheet; pathway: Pathway; name: string } {
+  const all = allSheets(document).flatMap((sheet) => (sheet.pathways ?? []).map((pathway, index) => ({ sheet, pathway, name: `${drawingNumber(sheet.id)}/${index + 1}` })));
+  const hit = all.find((item) => item.pathway.id === ref.trim() || norm(item.name) === norm(ref));
+  return hit ?? miss("pathway", ref, all.map((item) => item.name));
 }
 
 /** "10,8" or "10 8" as two numbers. */
