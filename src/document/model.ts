@@ -7,6 +7,8 @@ import { applyDimensionAction, type DimensionAction } from "./dimension-actions.
 import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
 import { applyPathwayAction, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
 import { pathwaysField, prunePathwayLinks } from "./pathways.ts";
+import { applyEnlargedPlanAction, type EnlargedPlanAction } from "./enlarged-plan-actions.ts";
+import { enlargedPlansField } from "./enlarged-plans.ts";
 import { renumberDevicesOn, type RenumberAction } from "./renumber.ts";
 import { applySheetAction, nextFreeSheetId, type SheetAction } from "./sheet-actions.ts";
 import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from "./manage-actions.ts";
@@ -577,6 +579,7 @@ export type PlotAction =
   | { readonly type: "issueSet"; readonly scope?: PrintScope }
   | DimensionAction
   | PathwayAction
+  | EnlargedPlanAction
   | TypicalAction
   | FrontAction
   | ClosetSettingAction
@@ -2428,6 +2431,10 @@ function applyActionCore(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => applyPathwayAction(sheet, document.devices, action)),
       }));
+    case "enlargedPlan":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => applyEnlargedPlanAction(sheet, action)),
+      }));
     case "addLayer":
     case "deleteLayer":
     case "moveLayer":
@@ -2818,6 +2825,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     shapes: parseShapes(value.shapes),
     layerStates: parseSheetLayerStates(value.layerStates),
     ...pathwaysField(value.pathways),
+    ...enlargedPlansField(value.enlargedPlans),
   });
 }
 

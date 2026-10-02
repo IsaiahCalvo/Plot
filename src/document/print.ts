@@ -42,6 +42,7 @@ import type { PlanTextBox } from "./plan-text.ts";
 import { loadPlanText } from "./plan-text-read.ts";
 import { underlayDisplayOf, underlayWashAlpha, type UnderlayDisplay } from "./underlay-display.ts";
 import { drawDevices } from "./print-devices.ts";
+import { drawEnlargedPlans } from "./print-enlarged.ts";
 import { drawViewCones } from "./print-view-cones.ts";
 import { drawPathways } from "./print-pathways.ts";
 import { drawMatchLineLabels } from "./print-match-lines.ts";
@@ -391,6 +392,8 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     drawMarkers(page, sheet);
     page.restore();
     drawViewportEdge(page, sheet);
+    // Enlarged closet plans (G14): zoomed frames of the same plan, over it.
+    drawEnlargedPlans(page, document, sheet, use ? pdfSource : null);
     drawNotesFrame(page, sheet);
   }
   return { page: page.build(), use };
