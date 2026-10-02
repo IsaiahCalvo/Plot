@@ -65,9 +65,10 @@ def build_drawn(entry):
         if isinstance(shapes, dict):
             heavy = [shape_segs(x) for x in shapes.get("heavy", [])]
             light = [shape_segs(x) for x in shapes.get("light", [])]
+            hidden = [shape_segs(x) for x in shapes.get("hidden", [])]
         else:
-            heavy, light = [shape_segs(shapes[0])], [shape_segs(x) for x in shapes[1:]]
-        x0, y0, x1, y1 = bbox([s for g in heavy + light for s in g])
+            heavy, light, hidden = [shape_segs(shapes[0])], [shape_segs(x) for x in shapes[1:]], []
+        x0, y0, x1, y1 = bbox([s for g in heavy + light + hidden for s in g])
 
         def shift(g):
             return [[s[0], *((v - x0) if i % 2 == 0 else (v - y0) for i, v in enumerate(s[1:]))] for s in g]
@@ -75,6 +76,9 @@ def build_drawn(entry):
         prims = [{"t": "path", "segs": round_segs([s for g in heavy for s in shift(g)]), "w": 0.35}]
         if light:
             prims.append({"t": "path", "segs": round_segs([s for g in light for s in shift(g)]), "w": 0.18})
+        if hidden:  # parts the maker draws dashed (hidden behind the face)
+            prims.append({"t": "path", "segs": round_segs([s for g in hidden for s in shift(g)]), "w": 0.18,
+                          "dash": [1.5, 1.0]})
         views[name] = {"size": [round(x1 - x0, 3), round(y1 - y0, 3)], "prims": prims}
         print(f"  {entry['id']:<16} {name:<8} drawn  {views[name]['size']}")
         ref = entry.get("ref", {}).get(name)
@@ -130,7 +134,8 @@ def build(entry, src):
         nseg = sum(len(p["segs"]) for p in v["prims"])
         print(f"  {entry['id']:<16} {name:<8} {v['size']} in, {nseg} segs, {nd} dims, {nstray} stray dropped, {nm} doubles merged, {how}")
     if entry.get("drawnViews"):  # a view the maker shows nowhere (e.g. a side), drawn from the published depth
-        views.update(build_drawn({"id": entry["id"], "_maker": entry["_maker"], "views": entry["drawnViews"]}))
+        views.update(build_drawn({"id": entry["id"], "_maker": entry["_maker"], "views": entry["drawnViews"],
+                                 "ref": entry.get("ref", {})}))
     if entry.get("viewOrder"):  # lifted and drawn views mixed: keep the stencil's own view order
         views = {k: views[k] for k in entry["viewOrder"]}
     return views

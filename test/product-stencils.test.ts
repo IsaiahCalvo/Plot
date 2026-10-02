@@ -172,12 +172,16 @@ describe("product stencils", () => {
         expect(v.size[1], `${id} ${name}`).toBeGreaterThan(0);
       }
     }
-    const domes = ["CD43", "CD43-E", "CD53", "CD53-E", "CD63", "CD63-E"].map((m) => productModel(`verkada/${m}`).stencil.id);
+    const domes = ["CD43", "CD43-E", "CD53", "CD53-E"].map((m) => productModel(`verkada/${m}`).stencil.id);
     expect(new Set(domes)).toEqual(new Set(["verkada/dome-cd43"]));
+    // Verkada draws CD63 / CD63-E with a taller, straight-sided dome: their own look.
+    const tall = ["CD63", "CD63-E"].map((m) => productModel(`verkada/${m}`).stencil.id);
+    expect(new Set(tall)).toEqual(new Set(["verkada/dome-cd63"]));
     expect(productModel("verkada/CM22").stencil.id).toBe(productModel("verkada/CM42").stencil.id);
     const cd43 = productStencil("verkada/dome-cd43").views.front!.size;
-    const cd63 = productModel("verkada/CD63").views.front!.size;
-    expect(cd63[1] / cd43[1]).toBeCloseTo(4.39 / 4.29, 3);
+    const cd43e = productModel("verkada/CD43-E").views.front!.size;
+    expect(cd43e[1] / cd43[1]).toBeCloseTo(4.39 / 4.29, 3);
+    expect(productStencil("verkada/dome-cd63").views.front!.size[1]).toBeCloseTo(4.39, 1);
     // CR63-TE has its own drawing (longer housing, same arm), so it is its own look at its published 12 in length.
     expect(productModel("verkada/CR63-TE").stencil.id).not.toBe(productModel("verkada/CR63-E").stencil.id);
     expect(productModel("verkada/CR63-TE").views.side!.size[0]).toBeCloseTo(12, 1);

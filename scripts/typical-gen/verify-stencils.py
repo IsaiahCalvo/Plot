@@ -63,13 +63,38 @@ def flatten(segs, s, ox=0, oy=0):
     return lines
 
 
+def dashed(ln, on=5.0, off=3.0):
+    """A polyline cut into dashes (pixels), so a hidden line reads dashed on the sheet."""
+    out, cur, pos = [], [ln[0]], 0.0
+    for a, b in zip(ln, ln[1:]):
+        seg = float(np.hypot(b[0] - a[0], b[1] - a[1]))
+        t = 0.0
+        while t < seg:
+            phase = pos % (on + off)
+            step = min(seg - t, (on - phase) if phase < on else (on + off - phase))
+            t += step
+            pos += step
+            q = (a[0] + (b[0] - a[0]) * t / seg, a[1] + (b[1] - a[1]) * t / seg)
+            if phase < on:
+                cur.append(q)
+                if pos % (on + off) >= on - 1e-9 or abs(pos % (on + off)) < 1e-9:
+                    out.append(cur)
+                    cur = []
+            else:
+                cur = [q]
+    if len(cur) > 1:
+        out.append(cur)
+    return [c for c in out if len(c) > 1]
+
+
 def draw_view(view, w, h, color=(0, 0, 0), base=None):
     im = base.copy() if base is not None else Image.new("RGB", (w, h), "white")
     d = ImageDraw.Draw(im)
     for p in view["prims"]:
         for ln in flatten(p["segs"], PX, 2, 2):
             if len(ln) > 1:
-                d.line(ln, fill=color, width=2 if p["w"] >= 0.3 else 1)
+                for piece in (dashed(ln) if p.get("dash") else [ln]):
+                    d.line(piece, fill=color, width=2 if p["w"] >= 0.3 else 1)
     return im
 
 
