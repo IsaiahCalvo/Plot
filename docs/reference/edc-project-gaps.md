@@ -35,6 +35,8 @@ Gap 7, built 2026-10-02: data outlets J1 to J3, HPE Aruba access points W1 to W4
 
 Gaps 8 and 10, built 2026-10-02: C2 (Schlage AD-400 wireless lock on a PIM400-485, the PIM on a Verkada AC12 or AC42 over RS-485) and M5 (Verkada SV23 vape sensor, ceiling grid and hard lid, A1 PoE). Sources and open questions: `docs/ui/build-v3/typical-gen/wireless-lock-vape.md`. Schlage LE / NDE on an ENGAGE gateway, the PoE splitter and a HALO 3C typical are still open.
 
+Gaps 6 and 9, built 2026-10-02: M6 (Honeywell VISTA-21iP intrusion alarm: keypad, door contact, motion, glass break on 2000 Ω end-of-line zones, siren on the 820 Ω bell output, battery, transformer, IP and LTE communicator) and M7 (WilsonPro Enterprise 1300 booster: donor on a roof mast, grounded surge protector, amplifier, tap, splitter, three domes on J2 coax). The circuit checker now checks end-of-line supervision and surge protection. Sources and open questions: `docs/ui/build-v3/typical-gen/intrusion-cellular.md`. Verkada BP52 / BP42 alarms and a split-mode booster are still open.
+
 Next after these: fiber between buildings (riser or site plan typical), clocks and bell controllers (Sapling), bus cameras with gateways, ATS signs on their own, stadium speakers.
 
 ## Cable types EDC uses that Plot has no code for

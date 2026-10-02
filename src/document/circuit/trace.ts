@@ -61,7 +61,12 @@ export function traceFrom(net: Netlist, start: string): Trace {
   const edges = net.edges.filter((e) => nodes.has(e.a) && nodes.has(e.b) && e.kind !== "load" && (!e.contact || e.contact.closedAtRest));
   const ends = [...nodes].filter((id) => ["terminal", "home"].includes(net.nodes.get(id)!.kind));
   // Read from a home end when there is one (the supply or the panel), out to the farthest device terminal.
-  const from = ends.find((id) => net.nodes.get(id)!.kind === "home") ?? ends[0] ?? start;
+  // An alarm zone reads round its loop, from the panel's return screw out through the device and back to its HI screw.
+  const zoneLo = ends.find((id) => {
+    const n = net.nodes.get(id)!;
+    return net.spec.parts.find((p) => p.id === n.part)?.terminals.find((t) => t.name === n.terminal)?.zone?.end === "lo";
+  });
+  const from = ends.find((id) => net.nodes.get(id)!.kind === "home") ?? zoneLo ?? ends[0] ?? start;
   const walk = spread(net, from, new Set(), "power");
   const far = ends.filter((id) => id !== from).sort((a, b) => pathTo(walk, from, b).length - pathTo(walk, from, a).length)[0];
   const words = far ? pathWords(net, from, pathTo(walk, from, far)) : nodeWords(net.nodes.get(from)!) || "Nothing else on this wire";

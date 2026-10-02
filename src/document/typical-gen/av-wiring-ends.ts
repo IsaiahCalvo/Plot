@@ -56,7 +56,7 @@ export function drawEnds(spec: TypicalSpec, plan: AvPlan, spans: Span[], ports: 
       return !!t?.lead && !t.jack;
     });
     const lead = leadDevice(st.part);
-    drawFan(pen, { cable: s.cable, net: s.id, x, cab: lead ? b.leadCab : b.cab, fanEnd: lead ? b.leadFanEnd : b.fanEnd, devTop: b.devTop, pins, leads }, landed, (i) => `${st.part}.${st.lands[i]}`);
+    drawFan(pen, { cable: s.cable, net: s.id, x, cab: lead ? b.leadCab : b.cab, fanEnd: lead ? b.leadFanEnd : b.fanEnd, devTop: b.devTop, pins, leads, part: st.part, across: (t) => pinOf(plan, st.part, t) }, landed, (i) => `${st.part}.${st.lands[i]}`);
   }
   for (const [part, list] of boxed) {
     const lead = leadDevice(part);
@@ -137,5 +137,5 @@ export function finish(spec: TypicalSpec, plan: AvPlan, spans: Span[], ports: Ma
   }
   pen.prims.push(...labels);
   right = Math.max(right, ...boxes.map((x) => x.box.x + x.box.w)) + pt(8);
-  return { prims: pen.prims, width: right, height: bottom, segments: pen.segments, deviceBoxes: boxes.map(({ id, box }) => ({ id, box })), junctionBox: null, resistors: [] };
+  return { prims: pen.prims, width: right, height: bottom, segments: pen.segments, deviceBoxes: boxes.map(({ id, box }) => ({ id, box })), junctionBox: null, resistors: pen.resistors };
 }

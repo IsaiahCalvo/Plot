@@ -82,7 +82,11 @@ export type PartKind =
   | "fiberEnclosure"
   | "ups"
   | "pdu"
-  | "rack";
+  | "rack"
+  // Cellular booster typicals: the outdoor (donor) antenna, the indoor (server) antennas, coax splitters and taps.
+  | "donorAntenna"
+  | "serverAntenna"
+  | "splitter";
 
 /**
  * How the conductor is held. Data only: every terminal draws as the same open
@@ -110,7 +114,7 @@ export interface Terminal {
    * modular jack, a barrel power jack) or a cord wired into the chassis,
    * not a screw. `text` is the word printed by it ("ETHERNET", "FXS/FXO").
    */
-  jack?: "rj45" | "rj11" | "barrel" | "cord";
+  jack?: "rj45" | "rj11" | "barrel" | "cord" | "n";
   /** AV wiring: name of the printed terminal strip this terminal starts (UTI1 "AUX CONTACT", "TONES"), printed under the strip. */
   strip?: string;
   /**
@@ -124,6 +128,16 @@ export interface Terminal {
    * C and NO of one set make a normally open contact, C and NC a normally closed one.
    */
   contact?: string;
+  /**
+   * A supervised loop input on a panel: an intrusion zone or a bell output.
+   * `loop` names it ("Zone 2", "Bell"); `end` is the side of the loop the
+   * terminal is on (hi: the zone's HI or + screw, lo: its return). The circuit
+   * checker reads the loop at rest through its end-of-line resistor of
+   * `eolOhms` and expects each device on it to open or short the loop when it
+   * trips (circuit/check-supervision.ts). VISTA-21iP: 2000 ohms on zones 1-8
+   * (installation guide 800-25358V1A p. 8), 820 ohms on the bell output (p. 6).
+   */
+  zone?: { loop: string; end: "hi" | "lo"; eolOhms: number };
 }
 
 /**
@@ -239,6 +253,11 @@ export interface PartSpec {
    * ("backCan", "tileBridge", "rails", "backBox", "weatherBox", "backboard").
    */
   art?: string;
+  /**
+   * Elevation views (ElevContext): the product stencil model (`honeywell/6160`)
+   * and its view drawn at the view's true scale. Omitted: an outline at `size`.
+   */
+  stencil?: { model: string; view: string };
   /** Chain wiring: the enclosure part (dashed box) this part sits in. */
   within?: string;
   /** Camera typicals: what a mount kit does in the mounting views. */
@@ -772,7 +791,41 @@ export interface SensorView {
   parts?: string[];
 }
 
-export type Context = DoorContext | CeilingContext | AvContext | NetContext | SensorContext;
+/**
+ * Front elevations and building sections drawn from the parts' own heights,
+ * each device as its maker's stencil at one true scale per view (intrusion
+ * alarm M6, cellular booster M7). Inches. elev-view.ts draws them.
+ */
+export interface ElevContext {
+  kind: "elev";
+  /** Finished ceiling above the floor, for parts mounted from the ceiling. */
+  ceilingIn: number;
+  views: ElevView[];
+}
+export interface ElevView {
+  caption: string;
+  /** wall: a wall from floor to ceiling, seen from the room. section: a building cut from the floor to a flat roof. */
+  mount: "wall" | "section";
+  /** Parts on this view, by id. */
+  parts: string[];
+  /** Wall shown, inches, left to right. */
+  widthIn: number;
+  /** Finished ceiling height above the floor. */
+  ceilingIn: number;
+  /** section: the roof deck's top above the floor. */
+  roofIn?: number;
+  /** Paper inches per real inch (1/24 is 1/2" = 1'-0"). */
+  scale: number;
+  /** A door opening in the wall: its left edge, width and height, inches. */
+  door?: { xIn: number; wIn: number; hIn: number };
+  /** Each part's centre, inches from the view's left edge, by id. */
+  at: Record<string, number>;
+  /** Parts joined by a run drawn in the view (coax, ground wire): square routed, with words on a callout. */
+  runs?: { from: string; to: string; words?: string[]; dash?: boolean; /** Across first, then down (a ground wire leaving a roof part sideways). Default: down first. */ across?: boolean }[];
+  /** Height dimensions, by part id: floor to the part's centre. */
+  dims?: string[];
+}
+export type Context = DoorContext | CeilingContext | AvContext | NetContext | SensorContext | ElevContext;
 
 /**
  * A line drawn the way paging lines are wired: a trunk cable with a parallel

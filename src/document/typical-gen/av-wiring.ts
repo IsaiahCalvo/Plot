@@ -63,7 +63,24 @@ export function avWiringDiagram(spec: TypicalSpec): WiringOut {
   const labelH = labels.length ? labelBoxHeight(labels) : 0;
   // Bands, top down: words, label boxes, links between boxes, the boxes.
   const cableTop = homeH + SE.homeTextGap;
-  const labelTop = cableTop + SE.labelGap;
+  // Labelled links share the level over the labels unless two would overlap (k levels up).
+  const spanOf = (s: Span): [number, number] => {
+    const a = port(s, s.from!.part).xOut;
+    const c = port(s, s.to!.part).xIn;
+    return [Math.min(a, c), Math.max(a, c)];
+  };
+  const kOf = new Map<Span, number>();
+  const used: [number, number, number][] = [];
+  for (const s of spans.filter(labeled)) {
+    const [lo, hi] = spanOf(s);
+    let k = 0;
+    while (used.some(([a, c, j]) => j === k && a < hi + pt(4) && lo < c + pt(4))) k++;
+    used.push([lo, hi, k]);
+    kOf.set(s, k);
+  }
+  // Stacked links that pass over a home run's words drop under them: the label boxes move down to make room (M6's panel links over its IP home run).
+  const over = tops.some((t) => [...kOf].some(([s, k]) => k > 0 && spanOf(s)[0] < topX(t) && topX(t) < spanOf(s)[1]));
+  const labelTop = cableTop + SE.labelGap + (over ? Math.max(0, ...kOf.values()) * LEVEL : 0);
   const outer = spans.filter((s) => s.kind === "link" && !inside(s) && !labeled(s));
   const inner = spans.filter(inside);
   const encTop = labelTop + labelH + pt(18) + outer.length * LEVEL + pt(6);
@@ -82,16 +99,7 @@ export function avWiringDiagram(spec: TypicalSpec): WiringOut {
   const level = new Map<Span, number>();
   [...outer].sort((a, c) => width(a) - width(c)).forEach((s, k) => level.set(s, encTop - pt(8) - k * LEVEL));
   [...inner].sort((a, c) => width(a) - width(c)).forEach((s, k) => level.set(s, encTop + pt(24) + (inner.length - 1 - k) * LEVEL));
-  // Labelled links share the level over the labels unless two would overlap.
-  const used: [number, number, number][] = [];
-  for (const s of spans.filter(labeled)) {
-    const lo = Math.min(port(s, s.from!.part).xOut, port(s, s.to!.part).xIn);
-    const hi = Math.max(port(s, s.from!.part).xOut, port(s, s.to!.part).xIn);
-    let k = 0;
-    while (used.some(([a, c, j]) => j === k && a < hi + pt(4) && lo < c + pt(4))) k++;
-    used.push([lo, hi, k]);
-    level.set(s, labelTop - pt(3) - k * LEVEL);
-  }
+  for (const [s, k] of kOf) level.set(s, labelTop - pt(3) - k * LEVEL);
   const labelXs = [...tops.filter((s) => s.cable.label).map(topX), ...spans.filter(labeled).map((s) => port(s, s.to!.part).xIn)];
   const plugTop = devTop - pt(4.5) - PLUG.h;
   /** Where a cable meets a device: the fan's start, the plug's top, or the box top for a fixed cord. */

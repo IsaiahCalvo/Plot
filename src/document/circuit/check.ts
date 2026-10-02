@@ -5,6 +5,8 @@ import { buildNetlist, type NetEdge, type Netlist, type NodeRole } from "./netli
 import { conductorChecks } from "./check-conductors.ts";
 import { noConductors, overload } from "./check-rules.ts";
 import { promiseChecks } from "./check-promises.ts";
+import { supervisionChecks } from "./check-supervision.ts";
+import { surgeChecks } from "./check-surge.ts";
 import { homePhrase, partName, pathSteps, terminalPhrase, whenWords, wireOf } from "./plain.ts";
 import { pathTo, spread, switchStates, type Moved } from "./walk.ts";
 
@@ -24,10 +26,15 @@ import { pathTo, spread, switchStates, type Moved } from "./walk.ts";
  * - overload: devices on one supply port draw more than it gives;
  * - unwired: the door operation promises a function nothing is wired to do
  *   (check-promises.ts);
- * - exposed: a release relay on the unsecured side, wired to open the door.
+ * - exposed: a release relay on the unsecured side, wired to open the door;
+ * - supervision: a supervised loop (alarm zone, bell output) that does not read
+ *   its end-of-line resistor at rest, has it at the panel, or has a device that
+ *   does not change it (check-supervision.ts);
+ * - unprotected: an outdoor antenna's coax that reaches the amplifier with no
+ *   grounded surge protector on it (check-surge.ts).
  */
 
-export type ProblemKind = "short" | "unpowered" | "floating" | "open" | "polarity" | "wires" | "overload" | "unwired" | "exposed";
+export type ProblemKind = "short" | "unpowered" | "floating" | "open" | "polarity" | "wires" | "overload" | "unwired" | "exposed" | "supervision" | "unprotected";
 
 export interface CircuitProblem {
   readonly kind: ProblemKind;
@@ -174,6 +181,8 @@ export function checkCircuit(spec: TypicalSpec): CircuitReport {
   noConductors(net, rules);
   overload(net, states, rules);
   rules.push(...promiseChecks(net, states));
+  rules.push(...supervisionChecks(net, states));
+  rules.push(...surgeChecks(net));
   for (const p of rules) if (!out.has(p.key)) out.set(p.key, p);
   const why = new Map((spec.circuitExceptions ?? []).map((x) => [x.key, x.why]));
   const problems = [...out.values()].map((p) => (why.has(p.key) ? { ...p, excepted: why.get(p.key) } : p));

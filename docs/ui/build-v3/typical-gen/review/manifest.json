@@ -1276,13 +1276,13 @@
     },
     {
       "region": "v5-elevation",
-      "title": "V5 strobe: wall section (NFPA 72 lens 80\u201396 in)",
+      "title": "V5 strobe: wall section (NFPA 72 lens 80–96 in)",
       "typical": "V5",
       "reference": "SE-011 Rev2 (Rock Center), page 95",
       "referencePng": "v5-elevation-reference.png",
       "plotSvg": "v5-elevation-plot.svg",
       "plotPng": "v5-elevation-plot.png",
-      "changed": "Algo 8128 at 86\" to center (in the notes); its own 4.8 in lens (Algo's sheet) must stay wholly within 80\u201396\". N2's construction at N2's sizes: Telecom Outlet drawn in the box, patch cord out to the strobe, bubble inside the strobe.",
+      "changed": "Algo 8128 at 86\" to center (in the notes); its own 4.8 in lens (Algo's sheet) must stay wholly within 80–96\". N2's construction at N2's sizes: Telecom Outlet drawn in the box, patch cord out to the strobe, bubble inside the strobe.",
       "justified": []
     },
     {
@@ -1374,7 +1374,7 @@
       "schneider": null,
       "plotSvg": "a6-verkada-whole-plot.svg",
       "plotPng": "a6-verkada-whole-plot.png",
-      "changed": "EDC library typical: Verkada AD34 on an AC12, AC42 or AC62. Lock wet on the door relay NO and COM, To Access Control Panel. REX motion sensor's relay 1 to REX1 and GND, its power from 12V+ and 12V\u2212 in the AUX block (AC42, AC62) or 12V Out on the AC12, which needs PoE+, PoE++ or DC (audit/edc-library-fixes-2.md). Bosch's DS160 strip order, the reader shield note. Every controller landing listed under Door Operation (Verkada's printed words).",
+      "changed": "EDC library typical: Verkada AD34 on an AC12, AC42 or AC62. Lock wet on the door relay NO and COM, To Access Control Panel. REX motion sensor's relay 1 to REX1 and GND, its power from 12V+ and 12V− in the AUX block (AC42, AC62) or 12V Out on the AC12, which needs PoE+, PoE++ or DC (audit/edc-library-fixes-2.md). Bosch's DS160 strip order, the reader shield note. Every controller landing listed under Door Operation (Verkada's printed words).",
       "justified": [
         "No Schneider counterpart: Verkada doors are EDC's own (sources in verkada-doors.md)."
       ]
@@ -1691,6 +1691,32 @@
       "plotPng": "lib-r3-multi-pole-plot.png",
       "changed": "EDC library typical: the Schneider page with only the devices swapped, the mounts joined part to part at the maker's sizes: WV-QPL500-W, WV-QWL500-W and the WV-S8544L on its own attachment plate (WV-QWL500-W instructions, step 5), no pendant kit.",
       "justified": []
+    },
+    {
+      "region": "lib-m6-intrusion",
+      "title": "Miscellaneous Type M6 (Honeywell VISTA-21iP intrusion alarm: keypad, door contact, motion, glass break, siren)",
+      "typical": "lib-m6",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-m6-intrusion-plot.svg",
+      "plotPng": "lib-m6-intrusion-plot.png",
+      "changed": "EDC library typical drawn from Honeywell's sheets: the room wall and the panel backboard at 1/2\" = 1'-0\" with each part's stencil at its published size; the wiring from the VISTA-21iP's numbered screws (quick install guide 800-25360V1A p. 2) to each device. Zones 2, 3 and 5 close through a 2000 ohm resistor at the device (guide 800-25358V1A p. 8); the bell output through 820 ohms across the siren (p. 6). Keypad on D3, detectors on D4, door contact on L3, transformer and siren on E2, IP on A1.",
+      "justified": [
+        "No Schneider counterpart: none of the four Schneider sets has a hardwired alarm panel; the Honeywell and Interlogix sources are in intrusion-cellular.md."
+      ]
+    },
+    {
+      "region": "lib-m7-cellular",
+      "title": "Miscellaneous Type M7 (WilsonPro Enterprise 1300 cellular booster, common mode, three domes)",
+      "typical": "lib-m7",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-m7-cellular-plot.svg",
+      "plotPng": "lib-m7-cellular-plot.png",
+      "changed": "EDC library typical: a building section at 1/4\" = 1'-0\" (donor on a roof mast, surge protector at the point of entry, amplifier on the IDF backboard, tap and splitter above the ceiling, three domes) and the RF wiring port to port on J2 (1/2\" 50 ohm), the surge protector's ground on #10 AWG to the telecom ground bar (Wilson guide GDE000151 p. 5).",
+      "justified": [
+        "No Schneider counterpart: no cellular booster in the four Schneider sets; Wilson sources in intrusion-cellular.md."
+      ]
     }
   ]
 }

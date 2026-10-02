@@ -34,7 +34,8 @@ const { POLE_JOBS, POLE_REVIEW, POLE_PLOT_ONLY } = await import(pathToFileURL(jo
 const { NET_JOBS, NET_REVIEW, NET_PLOT_ONLY } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-network.mjs")).href);
 const REVIEW = [...SE011_REGIONS, ...HARDWARE_REVIEW, ...CAMERA_REVIEW, ...POLE_REVIEW, ...NET_REVIEW];
 const { WV_JOBS, WV_PLOT_ONLY } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-wireless-vape.mjs")).href);
-const PLOT_ONLY = [...HARDWARE_PLOT_ONLY, ...POLE_PLOT_ONLY, ...NET_PLOT_ONLY, ...WV_PLOT_ONLY];
+const { IC_JOBS, IC_PLOT_ONLY } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-intrusion-cellular.mjs")).href);
+const PLOT_ONLY = [...HARDWARE_PLOT_ONLY, ...POLE_PLOT_ONLY, ...NET_PLOT_ONLY, ...WV_PLOT_ONLY, ...IC_PLOT_ONLY];
 const { AV_REVIEW } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-av-regions.mjs")).href);
 const { AV_TYPICALS } = await import(pathToFileURL(join(root, "src/document/typical-gen/presets/av-index.ts")).href);
 const { chromium } = await import("playwright");
@@ -87,6 +88,8 @@ for (const [key, code] of Object.entries(POLE_JOBS)) jobs[key] = gen.EDC_CAMERAS
 for (const [key, code] of Object.entries(NET_JOBS)) jobs[key] = gen.NET_TYPICALS.find((s) => s.code === code);
 // The wireless lock door and the vape sensor (review-wireless-vape.mjs).
 for (const [key, name] of Object.entries(WV_JOBS)) jobs[key] = gen[name];
+// The intrusion alarm and the cellular booster (review-intrusion-cellular.mjs).
+for (const [key, name] of Object.entries(IC_JOBS)) jobs[key] = gen[name];
 
 const fontDir = join(root, "src/document/typical-gen/fonts");
 const face = (file, weight, style) =>

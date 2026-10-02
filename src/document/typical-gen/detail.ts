@@ -13,6 +13,7 @@ import { sceneDrawing } from "./scene-typical.ts";
 import { SCENES } from "./scenes/index.ts";
 import { netTypical } from "./net-detail.ts";
 import { sensorTypical } from "./sensor-detail.ts";
+import { elevTypical } from "./elev-detail.ts";
 import { textBox } from "./collisions.ts";
 import type { TypicalSpec } from "./types.ts";
 
@@ -87,6 +88,8 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   if (spec.context.kind === "net") return netTypical(spec, spec.context);
   // Ceiling sensors (vape and air quality): sensor-detail.ts.
   if (spec.context.kind === "sensor") return sensorTypical(spec, spec.context);
+  // Elevations and sections from stencils (intrusion alarm, cellular booster): elev-detail.ts.
+  if (spec.context.kind === "elev") return elevTypical(spec, spec.context);
   // Column layout measured on SE-011 (A1: SEC-L01 left column, N1: SEC-O01 left half).
   // A camera typical with one view runs in a narrower column (SE-011 SEC-O02: three to a sheet).
   const oneView = spec.context.kind === "ceiling" && (spec.context.views?.length ?? 1) === 1;

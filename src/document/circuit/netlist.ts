@@ -47,6 +47,8 @@ export interface NetEdge {
   readonly conductor?: number;
   /** A contact: which switch moves it, and whether it is closed at rest. */
   readonly contact?: { readonly switch: string; readonly closedAtRest: boolean };
+  /** A resistor's value (series end-of-line, or across two terminals). */
+  readonly ohms?: number;
 }
 
 /** One thing that moves contacts together: a button's plunger, a relay, a door switch. */
@@ -131,11 +133,11 @@ function addConductor(b: NetBuilder, c: CableSpec, k: Conductor, i: number): voi
   k.to.forEach((ref, n) => {
     const t = b.terminal(ref.part, ref.terminal);
     const series = n === 0 && k.resistor?.mode === "series";
-    b.edge({ a: field, b: t, kind: series ? "resistor" : "conductor", words: series ? `${k.resistor!.ohms} Ω resistor` : words, net, ...base });
+    b.edge({ a: field, b: t, kind: series ? "resistor" : "conductor", words: series ? `${k.resistor!.ohms} Ω resistor` : words, net, ...base, ...(series ? { ohms: k.resistor!.ohms } : {}) });
   });
   const first = k.to[0];
   if (first && k.resistor?.mode === "parallel" && k.resistor.across) {
-    b.edge({ a: b.terminal(first.part, first.terminal), b: b.terminal(first.part, k.resistor.across), kind: "load", words: `${k.resistor.ohms} Ω resistor`, net: `${net}~r` });
+    b.edge({ a: b.terminal(first.part, first.terminal), b: b.terminal(first.part, k.resistor.across), kind: "load", words: `${k.resistor.ohms} Ω resistor`, net: `${net}~r`, ohms: k.resistor.ohms });
   }
 }
 
@@ -161,8 +163,12 @@ function addPlug(b: NetBuilder, c: CableSpec): void {
     return t ? b.terminal(part, t.name) : b.node({ id: `J:${part}`, kind: "jack", words: p?.label ?? part, part });
   };
   const words = c.tickText ?? `${c.code} cable`;
-  const end = jack(c.plugTo!);
-  const start = c.from ? jack(c.from) : c.home ? b.node({ id: `H:${c.id}`, kind: "home", words: homeName(c.home), cable: c.id }) : null;
+  // A drawn line names the jack at each end (an amplifier's inside port, a splitter's output); else the part's first jack.
+  const line = (b.spec.avLines ?? []).find((l) => l.cable === c.id);
+  const port = (part: string, land: string | null | undefined) => (land && b.part(part)?.terminals.some((t) => t.name === land) ? b.terminal(part, land) : jack(part));
+  const drop = line?.drops.find((d) => d.part === c.plugTo);
+  const end = port(c.plugTo!, drop?.lands[0]);
+  const start = c.from ? port(c.from, line?.from?.part === c.from ? line.from.lands[0] : undefined) : c.home ? b.node({ id: `H:${c.id}`, kind: "home", words: homeName(c.home), cable: c.id }) : null;
   if (start) b.edge({ a: start, b: end, kind: "plug", words, net: c.id, cable: c.id });
 }
 

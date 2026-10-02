@@ -16,13 +16,15 @@ Every row is plenum, indoor unless it says otherwise.
 | C1 | Low voltage power, discrete wiring | 18AWG, 6 conductors | Access control, general | Schneider (SE-011) |
 | D1 | Low voltage power, discrete wiring | 18AWG, 4 conductors | Door outputs (D2, D5, B4, G5, T1 alarm), general | Schneider (SE-011) |
 | D2 | Low voltage power, discrete wiring | 22AWG, 8 conductors | General | Schneider (SE-011) |
-| D3 | Alarm bus (keypad, expander), shielded | 18AWG, 4 conductors, shielded | Intrusion alarm | New |
+| D3 | Alarm bus (keypad, expander), shielded | 18AWG, 4 conductors, shielded | Intrusion alarm (M6 keypad) | New |
+| D4 | Alarm detector (power and zone) | 22AWG, 4 conductors | Intrusion alarm (M6 motion, glass break) | New (2026-10-02) |
 | E1 | Low voltage power, discrete wiring | 22AWG, 2 conductors | Door relays, dry outputs (T1 valid), general | Schneider (SE-011) |
 | E2 | Low voltage power, discrete wiring | 18AWG, 2 conductors | General, fire alarm interface (T1 FACP) | Schneider (SE-011) |
 | F1 | Low voltage power (intercom, devices) | 16AWG, 2 conductors | Intercom power, device power | Schneider (550 Madison F1) |
 | G1 | RS-485/422 data, audio | 22AWG, 1 pair | Panel and bus wiring | Schneider (SE-011) |
 | G4 | Card reader (OSDP) | 22AWG 1 pair + 18AWG 2 conductors | Access control (SE-011's second reader row) | Schneider (SE-011) |
-| J1 | Coax, RG6/U | 18AWG center, RG6 | Cellular repeater, DAS | Schneider (550 Madison J1, CCTV) |
+| J1 | Coax, RG6/U | 18AWG center, RG6 | Cellular repeater, DAS (75 Ω kits) | Schneider (550 Madison J1, CCTV) |
+| J2 | Coax, 1/2 in plenum (heliax), 50 Ω | N connectors | Cellular booster donor and indoor runs (M7, WilsonPro) | New (2026-10-02) |
 | L | Composite door cable: L1, L2, L3, L4 | 12 conductors | Card reader door, RS-485 reader | Schneider (SE-011), lock row fixed |
 | LW | Composite door cable: L5, L2, L3, L4 | 14 conductors | Card reader door, Wiegand reader | New |
 | L1 | Card reader (OSDP, RS-485) | 22AWG 1 pair + 18AWG 2 conductors (4) | Access control | Schneider (SE-011) |
@@ -61,7 +63,7 @@ A `.plt` saved before this table keeps its own cable list, so it opens unchanged
 3. The lock cable is 18 gauge, as SE-011 had it; I recommend 18 gauge, with 16 gauge (Galaxy) chosen per job for long runs.
 4. The composite L and LW rows have no part number yet; I recommend filling in the banana roll EDC actually stocks once Isaiah names it.
 5. Fiber rows say 6 strand; I recommend leaving the strand count editable per job, since Schneider used 12.
-6. Cellular jobs also run 1/2 inch heliax or 400-series coax; I recommend adding it as J2 when the first cellular typical is built.
+6. Cellular jobs also run 1/2 inch heliax or 400-series coax: added as J2 with M7 (2026-10-02). J1 (RG6) is 75 Ω and stays for 75 Ω kits only.
 7. U2, the call-switch bus, is Cat5e; I recommend moving it to A1 if EDC pulls CAT 6 there too.
 8. Old jobs keep their 4-conductor L4 row; I recommend leaving saved jobs alone rather than rewriting them on open.
 9. Outdoor and direct-burial CAT 6 for poles is A7 (added 2026-10-02 with the pole typicals N12 and Q3; its installation reads "Outdoor, Direct Burial").

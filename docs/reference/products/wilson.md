@@ -2,7 +2,7 @@
 
 EDC lists Wilson Connectivity as a partner, and its networks page mentions cellular repeaters. A booster job places a donor antenna on the roof, an amplifier in a closet, and dome or panel antennas on the ceilings, joined by coax.
 
-Researched 2026-09-30. Only reseller summaries were found. Treat this file as a placeholder.
+Researched 2026-09-30; Wilson's own installation guide and spec sheets read 2026-10-02 for the M7 typical (`docs/ui/build-v3/typical-gen/intrusion-cellular.md`): three outside ports (split mode) and one inside port, all N-female on top; 19 x 12 x 2.5 in; 110-240 VAC, 30 W; surge protector 859902 outside at the point of entry, grounded; donor no higher than 31'-9"; domes 6 ft from phones.
 
 ## Product
 

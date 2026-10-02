@@ -42,3 +42,5 @@ export { VERKADA_READER, controllerTerminations } from "./presets/door-verkada-p
 export { AD400_LOCK, DOOR_WIRELESS_PIM, PIM400 } from "./presets/door-wireless-pim.ts";
 export { SENSOR_VAPE_M5, VERKADA_SV23 } from "./presets/sensor-vape.ts";
 export { NET_TYPICALS, NET_J1, NET_J2, NET_J3, NET_W1, NET_W2, NET_W3, NET_W4, NET_U1, NET_U2 } from "./presets/net-index.ts";
+export { INTRUSION_M6 } from "./presets/intrusion.ts";
+export { CELLULAR_M7 } from "./presets/cellular.ts";
