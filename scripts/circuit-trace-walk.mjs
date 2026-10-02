@@ -1,7 +1,9 @@
 // The circuit tracing walk: open a door Typical's terminal editor, click wires
-// on the whole wiring diagram and read the trace, then break the typical on
-// purpose (the lock supply landed across the lock's REX switch, so pressing
-// it joins + to −), see the short with its path, and undo. Desk and phone.
+// on the whole wiring diagram and read the trace. Then make two mistakes an
+// installer really makes on a B5 door (maglock, REX motion sensor, push
+// button), see each finding with its path, and undo. Desk and phone.
+// The third realistic mistake, SE-011 B4's button NO spliced onto the sensor's
+// Red / Black, is a splice change the editor cannot make; test/circuit has it.
 // Point it at a dev server whose PLOT_JOBS_ROOT is a fresh temp folder:
 //   node scripts/circuit-trace-walk.mjs http://127.0.0.1:5893 <out dir>
 import { chromium } from "playwright";
@@ -22,6 +24,7 @@ const facts = (page) =>
       bar: root?.querySelector(".te-trace-bar")?.textContent?.trim().replace(/\s+/g, " ") ?? null,
       lit: root?.querySelectorAll(".te-trace-lit line").length ?? 0,
       problem: Boolean(root?.querySelector(".te-trace-lit.is-problem")),
+      steps: [...(root?.querySelectorAll(".te-trace-steps li") ?? [])].map((el) => el.textContent.trim()),
       circuit: [...(root?.querySelectorAll(".te-circuit li span:first-of-type") ?? [])].map((el) => el.textContent.trim()),
       hits: root?.querySelectorAll(".te-net-hits line").length ?? 0,
     };
@@ -41,11 +44,30 @@ async function clickWire(page, node) {
   return true;
 }
 
-async function land(page, wire, words) {
-  const sel = page.locator(`[data-terminal-editor] [data-te-land="${wire}"]`);
-  await sel.selectOption(await sel.evaluate((s, w) => [...s.options].find((o) => o.textContent === w)?.value, words));
+/** Land one conductor on a part's terminal, as picking it in the conductor's list does. */
+async function land(page, wire, part, terminal) {
+  await page.locator(`[data-terminal-editor] [data-te-land="${wire}"]`).selectOption(JSON.stringify([part, terminal]));
   await settle(page, 300);
 }
+
+/** Show the first finding whose key starts with `prefix`, then read the editor. */
+async function showProblem(page, prefix) {
+  await page.locator(`[data-terminal-editor] .te-circuit [data-te-show-problem^='${prefix}']`).first().click();
+  await settle(page, 300);
+  return facts(page);
+}
+
+/** Undo `times` edits, the way a hand does after closing the menu. */
+async function undo(page, times) {
+  await focusClose(page);
+  for (let i = 0; i < times; i++) {
+    await page.keyboard.press("Control+z");
+    await settle(page, 350);
+  }
+  return facts(page);
+}
+
+const clean = (now) => now.circuit.length === 1 && now.circuit[0].startsWith("No shorts");
 
 async function pass(label, view, run) {
   const ctx = walkContext({ baseUrl, outDir, label });
@@ -82,25 +104,37 @@ await pass("desk-1440", { width: 1440, height: 900 }, async (ctx, page) => {
   now = await facts(page);
   ctx.report("trace-rex", now.bar?.includes("L2 White") && now.bar?.includes("REX NO"), now);
   await ctx.shot(page, "3-trace-rex");
-  // Break it: the lock supply landed on the lock's REX switch, so the switch joins + to −.
-  await land(page, "L4#0", "REX NO");
-  await land(page, "L4#1", "REX C");
-  now = await facts(page);
-  const short = now.circuit.find((t) => t.startsWith("Short."));
-  ctx.report("short-reported", Boolean(short), { circuit: now.circuit });
-  await page.locator("[data-terminal-editor] .te-circuit [data-te-show-problem^='short:']").first().click();
+});
+
+// Every screenshot of a broken typical is named "deliberate-mistake-…", so no one takes it for Plot's wiring.
+await pass("deliberate-mistake", { width: 1440, height: 900 }, async (ctx, page) => {
+  await addAndEdit(page, "lib-door-b5", "REX");
+  let now = await facts(page);
+  ctx.report("b5-clean", clean(now), { circuit: now.circuit });
+  await page.click("[data-terminal-editor] [data-te-view=whole]");
   await settle(page, 300);
+  // Mistake: the motion sensor's power leads reversed, L2 Red on its − and L2 Black on its +.
+  await land(page, "L2#1", "REX", "Power -");
+  await land(page, "L2#0", "REX", "Power +");
   now = await facts(page);
-  ctx.report("short-shown", now.problem && now.bar?.startsWith("Short."), now);
-  await ctx.shot(page, "4-short");
-  await focusClose(page);
-  await page.keyboard.press("Control+z");
-  await settle(page, 300);
-  await page.keyboard.press("Control+z");
-  await settle(page, 400);
+  ctx.report("reversed-reported", now.circuit.includes("Wrong polarity: the motion sensor's − gets + from the access control panel on L2 Red."), { circuit: now.circuit });
+  now = await showProblem(page, "polarity:");
+  ctx.report("reversed-shown", now.problem && now.bar?.startsWith("Wrong polarity:") && now.steps.length === 2 && now.lit > 0, now);
+  await ctx.shot(page, "3-sensor-power-reversed");
+  now = await undo(page, 2);
+  ctx.report("reversed-undone", clean(now), { circuit: now.circuit });
+  // Mistake: the lock's power leg (E1 Red) landed on the sensor relay's NO instead of its NC.
+  await page.click("[data-terminal-editor] [data-te-view=whole]").catch(() => {});
+  await land(page, "E1#0", "REX", "Relay 2 NO");
   now = await facts(page);
-  ctx.report("undo-clears", now.circuit.length === 1 && now.circuit[0].startsWith("No shorts"), { circuit: now.circuit });
-  await ctx.shot(page, "5-undone");
+  ctx.report("no-short", !now.circuit.some((t) => t.startsWith("Short.")), { circuit: now.circuit });
+  ctx.report("off-at-rest-reported", now.circuit.some((t) => t.startsWith("No power at rest: the maglock's + gets power only when the motion sensor's relay 2 trips")), { circuit: now.circuit });
+  now = await showProblem(page, "unpowered-at-rest:");
+  ctx.report("off-at-rest-shown", now.problem && now.bar?.startsWith("No power at rest:") && now.steps.length > 5 && now.lit > 0, now);
+  await ctx.shot(page, "2-lock-on-relay-no");
+  now = await undo(page, 1);
+  ctx.report("undo-clears", clean(now), { circuit: now.circuit });
+  await ctx.shot(page, "undone");
 });
 
 await pass("phone-390", { width: 1280, height: 844, hasTouch: true, deviceScaleFactor: 2 }, async (ctx, page) => {

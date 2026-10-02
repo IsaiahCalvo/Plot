@@ -1,5 +1,6 @@
 import type { PartSpec, TermRef, TypicalSpec } from "./typical-gen/types.ts";
-import { terminalText, type Landing } from "./typical-wiring.ts";
+import { type Landing } from "./typical-wiring.ts";
+import { partName, terminalName } from "./circuit/plain.ts";
 
 /**
  * What the terminal editor warns about, in words for Isaiah: a conductor
@@ -18,11 +19,12 @@ export function landingParts(spec: TypicalSpec): PartSpec[] {
   return spec.parts.filter((p) => !p.role || p.role === "device");
 }
 
+/** "the lock's REX NO". */
 function refWords(spec: TypicalSpec, ref: TermRef): string {
-  const part = spec.parts.find((p) => p.id === ref.part);
-  const terminal = part?.terminals.find((t) => t.name === ref.terminal);
-  return `${terminal ? terminalText(terminal) : ref.terminal} on the ${part?.label ?? ref.part}`;
+  return `the ${partName(spec, ref.part)}'s ${terminalName(spec, ref.part, ref.terminal)}`;
 }
+
+const COUNT = ["No", "One", "Two", "Three", "Four", "Five"];
 
 export function wiringWarnings(spec: TypicalSpec, onlyPart?: string): WiringWarning[] {
   const out: WiringWarning[] = [];
@@ -30,16 +32,16 @@ export function wiringWarnings(spec: TypicalSpec, onlyPart?: string): WiringWarn
   for (const cable of spec.cables) {
     if (cable.plugTo) continue;
     cable.conductors.forEach((conductor, index) => {
-      const who = `${conductor.color} of ${cable.code}`;
+      const who = `${cable.code} ${conductor.color}`;
       // A conductor joined at a junction-box splice is landed there (SE-011 B4's L2 onto the button's D1).
       const spliced = (spec.boxSplices ?? []).some((s) => s.ends.some((e) => e.cable === cable.id && e.color === conductor.color));
       if (conductor.to.length === 0 && !conductor.spare && !spliced) {
-        out.push({ kind: "unlanded", text: `${who} is landed nowhere. Land it on a terminal or mark it spare.`, cable: cable.id, conductor: index });
+        out.push({ kind: "unlanded", text: `Loose wire: ${who} is not landed. Land it on a terminal or mark it spare.`, cable: cable.id, conductor: index });
       }
       for (const ref of conductor.to) {
         const part = spec.parts.find((p) => p.id === ref.part);
         if (!part?.terminals.some((t) => t.name === ref.terminal)) {
-          out.push({ kind: "missing", text: `${who} is landed on ${ref.terminal}, which the ${part?.label ?? ref.part} no longer has.`, cable: cable.id, conductor: index });
+          out.push({ kind: "missing", text: `Missing terminal: ${who} lands on ${ref.terminal}, which the ${partName(spec, ref.part)} no longer has.`, cable: cable.id, conductor: index });
           continue;
         }
         const key = `${ref.part}\u0000${ref.terminal}`;
@@ -50,7 +52,7 @@ export function wiringWarnings(spec: TypicalSpec, onlyPart?: string): WiringWarn
   for (const [key, wires] of seen) {
     if (wires.length < 2) continue;
     const [part, terminal] = key.split("\u0000") as [string, string];
-    out.push({ kind: "twice", text: `${refWords(spec, { part, terminal })} has ${wires.length} wires: ${wires.join(" and ")}.`, part, terminal });
+    out.push({ kind: "twice", text: `${COUNT[wires.length] ?? wires.length} wires on one terminal: ${refWords(spec, { part, terminal })} has ${wires.slice(0, -1).join(", ")} and ${wires[wires.length - 1]}.`, part, terminal });
   }
   if (!onlyPart) return out;
   // For one part: its own doubled terminals, and the cables that land on it (or that land nowhere yet).

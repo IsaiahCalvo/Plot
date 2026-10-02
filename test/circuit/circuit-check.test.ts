@@ -12,85 +12,127 @@ import { BUILTIN_A5 } from "../../src/document/typicals-builtin-wiring.ts";
 import { parseWiring } from "../../src/document/typical-wiring-parse.ts";
 import { wiringWarnings } from "../../src/document/typical-wiring-check.ts";
 
-/** SE-011 page 83 as Schneider drew it: the button's NO spliced onto L2 Red / Black, the sensor's power. */
+const withCable = (spec: TypicalSpec, id: string, change: (c: TypicalSpec["cables"][number]) => TypicalSpec["cables"][number]): TypicalSpec => ({
+  ...spec,
+  cables: spec.cables.map((c) => (c.id === id ? change(c) : c)),
+});
+
+/*
+ * Realistic installer mistakes, each one a thing a tech could do on a real B4
+ * door (maglock, REX motion sensor, push button, junction box).
+ */
+
+/**
+ * Mistake 1, SE-011 page 83 read as drawn: the push button's NO is spliced onto
+ * the REX cable's Red / Black, which power the motion sensor, instead of onto
+ * Green / White. Pressing the button shorts the sensor's supply.
+ */
 const B4_AS_DRAWN: TypicalSpec = {
   ...DOOR_MAGLOCK,
   boxSplices: DOOR_MAGLOCK.boxSplices!.map((s) => ({ ...s, ends: s.ends.map((e) => (e.cable === "L2" ? { ...e, color: e.color === "White" ? "Red" : "Black" } : e)) })),
 };
 
-const withCable = (spec: TypicalSpec, id: string, change: (c: TypicalSpec["cables"][number]) => TypicalSpec["cables"][number]): TypicalSpec => ({
-  ...spec,
-  cables: spec.cables.map((c) => (c.id === id ? change(c) : c)),
-});
+/**
+ * Mistake 2: the lock's power leg (E1 Red) is landed on the sensor relay's NO
+ * instead of its NC. Nothing shorts, but the maglock gets power only while
+ * the sensor sees someone, so the door is unlocked at rest.
+ */
+const B4_LOCK_ON_RELAY_NO = withCable(DOOR_MAGLOCK, "E1", (c) => ({
+  ...c,
+  conductors: c.conductors.map((k) => (k.color === "Red" ? { ...k, to: [{ part: "REX", terminal: "Relay 2 NO" }] } : k)),
+}));
+
+/** Mistake 3: the REX motion sensor's power leads are reversed, L2 Red on its − and L2 Black on its +. */
+const B4_SENSOR_REVERSED = withCable(DOOR_MAGLOCK, "L2", (c) => ({
+  ...c,
+  conductors: c.conductors.map((k) =>
+    k.color === "Red" ? { ...k, to: [{ part: "REX", terminal: "Power -" }] } : k.color === "Black" ? { ...k, to: [{ part: "REX", terminal: "Power +" }] } : k,
+  ),
+}));
 
 describe("circuit checker", () => {
   it("catches the SE-011 B4 short: pressing the button joins the sensor's + and −", () => {
     const { problems } = checkCircuit(B4_AS_DRAWN);
     const shorts = problems.filter((p) => p.kind === "short");
     expect(shorts).toHaveLength(1);
-    expect(shorts[0]!.text).toBe(
-      "Short. When the Pneumatic Push Button is pressed: Access Control Panel + → L2 Red → splice → D1 Green → Pneumatic Push Button NO 2 → NO contact, pressed → Pneumatic Push Button NO 1 → D1 White → splice → L2 Black → Access Control Panel −.",
-    );
+    expect(shorts[0]!.text).toBe("Short: the motion sensor's + and − connect when you press the push button.");
+    expect(shorts[0]!.steps).toEqual([
+      "Access Control Panel + (L2 Red)",
+      "Splice in the junction box (L2 Red to D1 Green)",
+      "Push button NO 2 (D1 Green)",
+      "Through the push button's NO contact",
+      "Push button NO 1 (D1 White)",
+      "Splice in the junction box (D1 White to L2 Black)",
+      "Access Control Panel − (L2 Black)",
+    ]);
   });
 
   it("passes Plot's B4, with the button's NO on Green / White", () => {
     expect(checkCircuit(DOOR_MAGLOCK).problems).toEqual([]);
   });
 
-  it("catches a push button spliced across the lock supply", () => {
-    // D5 with the button's NO pole landed on the strike's own pair instead of the REX pair.
-    const broken: TypicalSpec = {
-      ...DOOR_CAGE,
-      boxSplices: [
-        ...DOOR_CAGE.boxSplices!.slice(0, 2),
-        { y: 131.13, ends: [{ cable: "L4", color: "Black" }, { cable: "D1", color: "Green" }] },
-        { y: 131.7, ends: [{ cable: "L4", color: "Red", part: "resume" }, { cable: "D1", color: "White" }] },
-      ],
-    };
-    const short = checkCircuit(broken).problems.find((p) => p.kind === "short");
-    expect(short?.text).toMatch(/^Short\. When the Pneumatic Push Button is pressed: Lock Power Supply \+ → L4 Red → splice → D1 Red → Pneumatic Push Button NC 1/);
-    expect(short?.text).toMatch(/NO contact, pressed .* L4 Black → Lock Power Supply −\.$/);
+  it("catches a lock landed on the sensor relay's NO: nothing shorts, but the lock is off at rest", () => {
+    const { problems } = checkCircuit(B4_LOCK_ON_RELAY_NO);
+    expect(problems.filter((p) => p.kind === "short")).toEqual([]);
+    expect(problems.map((p) => p.text)).toEqual([
+      "No power at rest: the maglock's + gets power only when the motion sensor's relay 2 trips, so the maglock is off the rest of the time.",
+    ]);
+    expect(problems[0]!.steps).toContain("Through the motion sensor's relay 2 NO contact");
+  });
+
+  it("catches a REX motion sensor with its power leads reversed", () => {
+    const { problems } = checkCircuit(B4_SENSOR_REVERSED);
+    expect(problems.map((p) => p.text)).toEqual([
+      "Wrong polarity: the motion sensor's − gets + from the access control panel on L2 Red.",
+      "Wrong polarity: the motion sensor's + gets − from the access control panel on L2 Black.",
+    ]);
   });
 
   it("reports a lock with no supply on one side", () => {
+    // Mistake: the strike's Black lead is left capped in the box, never landed.
     const broken = withCable(DOOR_STRIKE, "L4", (c) => ({ ...c, conductors: [c.conductors[0]!, { ...c.conductors[1]!, to: [], spare: true }] }));
     const texts = checkCircuit(broken).problems.map((p) => p.text);
-    expect(texts).toContain("Unpowered. Electric Strike − has no path to a power supply − in any state.");
+    expect(texts).toContain("No power: nothing connects the strike's − to a power supply's −.");
   });
 
   it("reports a conductor that ends nowhere, but not a capped spare", () => {
+    // Mistake: an unused REX conductor left loose instead of marked spare.
     const broken = withCable(DOOR_A1, "L2", (c) => ({ ...c, conductors: c.conductors.map((k) => (k.color === "Red" ? { ...k, spare: false } : k)) }));
     const problems = checkCircuit(broken).problems;
-    expect(problems.map((p) => p.text)).toEqual(["Floating conductor. L2 Red ends nowhere: land it on a terminal, splice it, or mark it spare."]);
+    expect(problems.map((p) => p.text)).toEqual(["Loose wire: L2 Red ends nowhere. Land it on a terminal, splice it, or mark it spare."]);
   });
 
   it("reports an in-box conductor that stops in the box", () => {
+    // Mistake: the button's D1 Green is never spliced to the REX pair.
     const broken: TypicalSpec = { ...DOOR_CAGE, boxSplices: DOOR_CAGE.boxSplices!.filter((s) => !s.ends.some((e) => e.cable === "D1" && e.color === "Green")) };
     const texts = checkCircuit(broken).problems.map((p) => p.text);
-    expect(texts).toContain("Open conductor. D1 Green runs from Pneumatic Push Button NO 2 and stops in the box.");
+    expect(texts).toContain("Open wire: D1 Green runs from the push button's NO 2 and stops in the junction box.");
   });
 
   it("reports wrong polarity when the supply's sides are known", () => {
+    // Mistake: the strike's leads are landed reversed, L4 Red on − and L4 Black on +.
     const swapped = withCable(DOOR_STRIKE, "L4", (c) => ({
       ...c,
       homeRoles: { Red: "source+", Black: "source-" },
       conductors: [{ ...c.conductors[0]!, to: [{ part: "ES", terminal: "-" }] }, { ...c.conductors[1]!, to: [{ part: "ES", terminal: "+" }] }],
     }));
     const texts = checkCircuit(swapped).problems.filter((p) => p.kind === "polarity").map((p) => p.text);
-    expect(texts).toContain("Wrong polarity. Lock Power Supply + → L4 Red → Electric Strike −.");
+    expect(texts).toContain("Wrong polarity: the strike's − gets + from the lock power supply on L4 Red.");
   });
 
   it("reports the panel's + landed beside the lock supply's −", () => {
+    // Mistake: the REX cable's Red is doubled up under the strike's − screw.
     const crossed = withCable(DOOR_STRIKE, "L2", (c) => ({ ...c, conductors: c.conductors.map((k) => (k.color === "Red" ? { ...k, to: [...k.to, { part: "ES", terminal: "-" }] } : k)) }));
     const texts = checkCircuit(crossed).problems.map((p) => p.text);
-    expect(texts).toContain("Short. Access Control Panel + → L2 Red → Electric Strike − → L4 Black → Lock Power Supply −.");
+    expect(texts).toContain("Short: the access control panel's + and the lock power supply's − are connected all the time.");
   });
 
   it("reports one home-run conductor feeding a + and a −, when its supply's sides are not written down", () => {
+    // Same doubled-up Red, on an older job whose cables do not say which side of the supply they are.
     const loose = withCable(withCable(DOOR_STRIKE, "L4", (c) => ({ ...c, homeRoles: undefined })), "L2", (c) => ({ ...c, homeRoles: undefined }));
     const crossed = withCable(loose, "L2", (c) => ({ ...c, conductors: c.conductors.map((k) => (k.color === "Red" ? { ...k, to: [...k.to, { part: "ES", terminal: "-" }] } : k)) }));
     const polarity = checkCircuit(crossed).problems.filter((p) => p.kind === "polarity");
-    expect(polarity.map((p) => p.text)).toContain("Wrong polarity. L2 Red from the Access Control Panel feeds a + and a −: REX Motion Sensor Power + → L2 Red → Electric Strike −.");
+    expect(polarity.map((p) => p.text)).toContain("Wrong polarity: L2 Red from the access control panel feeds both the motion sensor's + and the strike's −.");
   });
 
   it("tries every combination of a few switches", () => {

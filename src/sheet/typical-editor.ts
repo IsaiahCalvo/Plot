@@ -87,7 +87,7 @@ function wiringHtml(typical: Typical, edit: boolean): string {
         <button type="button" class="p-btn" data-ty-terminals="${esc(part.id)}" ${edit ? "" : "disabled"} aria-label="${esc(`Edit terminals of the ${part.label}`)}">Edit terminals</button>
       </div>`;
   });
-  const summary = warnings.length ? `<p class="ty-hint ty-wire-warn">${icon("warn", 12)}${esc(`${warnings.length} wiring ${warnings.length === 1 ? "problem" : "problems"}: ${warnings[0]!.text}`)}</p>` : "";
+  const summary = warnings.length ? `<p class="ty-hint ty-wire-warn">${icon("warn", 12)}${esc(`${warnings.length} wiring ${warnings.length === 1 ? "problem" : "problems"}. ${warnings[0]!.text}`)}</p>` : "";
   return `<p class="p-group">Wiring</p><div class="ty-wiring">${rows.join("")}</div>${summary}`;
 }
 

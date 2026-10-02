@@ -77,26 +77,56 @@ catalog does not know stays without a role and is left out of the power checks.
 
 `checkCircuit(spec)` tries every switch state. It starts with everything at
 rest, then moves each switch alone. With six switches or fewer it tries every
-combination (up to 64 states). With more, it tries every pair. Each finding is
-one plain line with the path it follows.
+combination (up to 64 states). With more, it tries every pair.
+
+### How a finding reads
+
+Each finding follows Isaiah's writing rules (`docs/ui/writing-rules.md`):
+plain words, "you", present tense, the answer first.
+
+- **Headline** (`text`): one sentence that says what goes wrong and when. The
+  label before the colon shows in bold. Parts go by plain names ("the push
+  button", "the motion sensor", "the maglock"), not catalog labels. A part
+  keeps its label only when two parts would share a plain name.
+- **Steps** (`steps`): the path, one hop per line, such as "Access Control
+  Panel + (L2 Red)", "Splice in the junction box (L2 Red to D1 Green)", "Push
+  button NO 2 (D1 Green)", "Through the push button's NO contact". The steps
+  sit behind **Show**, so the headline stands alone in the list.
+
+Code: `src/document/circuit/plain.ts`.
+
+### What it finds
 
 - **Short**: a `source+` joined to a `source-` (or ground) with nothing in
   between. Only conductors, splices, the hinge, jumpers, clips and closed
-  contacts count. Example, SE-011 B4 as Schneider drew it: "Short. When the
-  Pneumatic Push Button is pressed: Access Control Panel + → L2 Red → splice
-  → D1 Green → Pneumatic Push Button NO 2 → NO contact, pressed → Pneumatic
-  Push Button NO 1 → D1 White → splice → L2 Black → Access Control Panel −."
-- **Unpowered**: a `power+`, `power-` or `power~` terminal that no state joins
-  to a matching supply. A series end-of-line resistor still passes. A lock that a
-  relay powers only when it closes is not unpowered.
-- **Floating or open conductor**: a conductor that is not spare and that has
-  no landing and no splice. Also an in-box conductor that touches only one end,
-  a conductor cut at a splice whose run to the device never resumes, or one
-  whose circuit reaches no device terminal in any state. A spare that is cut
-  in the box is exempt.
-- **Wrong polarity**: a supply's + reaching a device's − (or − reaching +),
-  or one home-run conductor feeding both a + and a −. Polarity is not
+  contacts count. "Short: the motion sensor's + and − connect when you press
+  the push button." When two supplies meet: "Short: the access control
+  panel's + and the lock power supply's − are connected all the time."
+- **No power**: a `power+`, `power-` or `power~` terminal that no state joins
+  to a matching supply. "No power: nothing connects the strike's − to a power
+  supply's −." A series end-of-line resistor still passes. A lock that a relay
+  at the panel (off the sheet) powers is not unpowered.
+- **No power at rest**: a power terminal that only a moved switch on the
+  sheet joins to its supply, such as a sensor relay or a push button. "No
+  power at rest: the maglock's + gets power only when the motion sensor's
+  relay 2 trips, so the maglock is off the rest of the time." **Show** lights
+  the path the power takes once the switch moves. A terminal already reported
+  as wrong polarity is not also reported as unpowered.
+- **Loose wire / open wire**: a conductor that is not spare and that has no
+  landing and no splice ("Loose wire: L2 Red ends nowhere. Land it on a
+  terminal, splice it, or mark it spare."). Also an in-box conductor that
+  touches only one end ("Open wire: D1 Green runs from the push button's NO 2
+  and stops in the junction box."), a conductor cut at a splice whose run to
+  the device never resumes, or one whose circuit reaches no device. A spare
+  that is cut in the box is exempt.
+- **Wrong polarity**: a supply's + reaching a device's − (or − reaching +):
+  "Wrong polarity: the strike's − gets + from the lock power supply on L4
+  Red." Or one home-run conductor feeding both a + and a −. Polarity is not
   reported when that supply is already shorted.
+
+The terminal editor's own warnings read the same way: "Two wires on one
+terminal: the lock's REX NO has L4 Red and L2 White.", "Loose wire: L2 Red is
+not landed. Land it on a terminal or mark it spare."
 
 A finding a typical keeps on purpose goes in `TypicalSpec.circuitExceptions`
 as `{ key, why }`. `test/circuit/builtin-circuits.test.ts` runs the checker
@@ -104,6 +134,42 @@ over every built-in typical: 11 door presets, 74 camera presets, AV V1 to V10,
 and the library's A1, A2, A3, A5, N1 and V1 to V10. Every one must pass. Every
 exception needs a reason and must still match a finding. Every device terminal
 must have a role. No built-in carries an exception today.
+
+## Installer mistakes the tests and the walk use
+
+Every broken example is a mistake a tech could really make on a door. Each
+one says in a comment what the mistake is. The first three are on B4 (maglock,
+REX motion sensor, push button, junction box) in
+`test/circuit/circuit-check.test.ts`:
+
+1. **Button NO on the sensor's power.** The push button's NO is spliced onto
+   the REX cable's Red / Black, which power the motion sensor, instead of onto
+   Green / White. This is SE-011 B4 page 83 read as drawn. The checker says:
+   "Short: the motion sensor's + and − connect when you press the push
+   button." Show lists the path from Access Control Panel + (L2 Red) through
+   both splices and the button's NO contact to Access Control Panel − (L2
+   Black).
+2. **Lock on the relay's NO.** The lock's power leg (E1 Red) is landed on the
+   sensor relay's NO instead of its NC. Nothing shorts, but the maglock is off
+   at rest, so the door is unlocked. The checker says: "No power at rest: the
+   maglock's + gets power only when the motion sensor's relay 2 trips, so the
+   maglock is off the rest of the time."
+3. **Sensor power reversed.** L2 Red is on the motion sensor's − and L2 Black
+   on its +. The checker says: "Wrong polarity: the motion sensor's − gets +
+   from the access control panel on L2 Red." and the same for Black.
+
+The other tests use a strike lead left capped, a REX conductor left loose
+instead of marked spare, a button conductor never spliced, strike leads
+landed reversed, and the REX Red doubled up under the strike's − screw.
+
+The walk (`scripts/circuit-trace-walk.mjs`) makes mistakes 2 and 3 in the
+terminal editor on the library's B5 door (B4's wiring on a Verkada
+controller), shows each finding with **Show**, and undoes it. Mistake 1 is a
+splice change, which the editor cannot make, so only the test has it. Every
+screenshot of a broken typical is named `deliberate-mistake-…`, so no one
+takes it for Plot's wiring. The earlier demo landed a lock's power across a
+mortise lock's built-in REX switch. No installer does that, and Isaiah took
+its screenshot for Plot's real wiring, so it was dropped.
 
 ## Trace view
 
@@ -116,8 +182,8 @@ for example "Lock Power Supply + → L4 Red → Electrified Power Transfer Hinge
 a trace button (Lucide `route`).
 
 The left pane has a **Circuit** section with the checker's findings for the
-whole typical, one line each. **Show** lights that finding's path in red on
-the diagram. Tracing only reads the wiring, so it also works on a read-only job.
+whole typical, one headline each. **Show** lights that finding's path in red
+on the diagram and lists its steps under the picture. Tracing only reads the wiring, so it also works on a read-only job.
 
 ## Bugs found
 
