@@ -7,6 +7,7 @@ import { selectionItems } from "../document/select.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import type { Point } from "../document/geom.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
+import { overSection, runOverText, runsOverOn } from "../document/max-run.ts";
 import { ENDPOINT_PX, handleSize, RING_PX } from "./handles.ts";
 
 /**
@@ -77,6 +78,35 @@ function pickedHtml(document: PlotDocument, sheet: Sheet, pathway: Pathway, px: 
   return { under: under + rings, grips };
 }
 
+/**
+ * Runs too long for their cable: the route past the limit in red, a dot where
+ * the cable runs out, and on hover how far over it is (max-run.ts). No scale,
+ * no lengths, so nothing shows.
+ */
+function overRunsSvg(document: PlotDocument, sheet: Sheet, px: number, zoom: number): string {
+  const scale = planScaleOf(sheet);
+  if (!scale) return "";
+  return runsOverOn(document, sheet)
+    .flatMap((over) => {
+      const pathway = sheet.pathways?.find((item) => item.id === over.pathwayId);
+      const device = document.devices.find((item) => item.id === over.deviceId);
+      if (!pathway || !device || device.placement.kind !== "placed") return [];
+      const section = overSection(pathway, device.placement, over.maxFt, scale);
+      if (section.length < 2) return [];
+      const d = pathD(section, px);
+      const tip = esc(runOverText(over));
+      const start = section[0]!;
+      return [
+        `<g class="pathway-over" data-run-over="${esc(over.deviceId)}" data-tip="${tip}" aria-label="${tip}">` +
+          `<path class="pathway-over-hit" d="${d}" stroke-width="${f(handleSize(10, zoom))}" />` +
+          `<path class="pathway-over-line" d="${d}" stroke-width="${f(Math.max(0.03 * px, handleSize(2.5, zoom)))}" />` +
+          `<circle class="pathway-over-stop" cx="${f(start.xIn * px)}" cy="${f(start.yIn * px)}" r="${f(handleSize(4, zoom))}" />` +
+          `</g>`,
+      ];
+    })
+    .join("");
+}
+
 export function renderPathwayLayerHtml(input: { document: PlotDocument; sheet: Sheet; pxPerIn: number; zoom?: number }): string {
   const { document, sheet, pxPerIn: px } = input;
   if (!sheet.pathways?.length || isLayerHidden(sheet.layerStates, LAYER_PATHWAYS)) return "";
@@ -87,7 +117,8 @@ export function renderPathwayLayerHtml(input: { document: PlotDocument; sheet: S
   const picked = pickedPathway(document, sheet);
   const extra = picked ? pickedHtml(document, sheet, picked, px, zoom) : { under: "", grips: "" };
   const body = pathwayScene(sheet, document.devices).map((drawing) => pathwaySvg(drawing, px, zoom)).join("");
-  const layer = `<svg class="pathway-layer" data-pathway-layer ${box} ${style} aria-hidden="true">${extra.under}${body}</svg>`;
+  const over = overRunsSvg(document, sheet, px, zoom);
+  const layer = `<svg class="pathway-layer" data-pathway-layer ${box} ${style} aria-hidden="true">${extra.under}${body}${over}</svg>`;
   const grips = extra.grips ? `<svg class="pathway-grips" data-pathway-grips ${box}>${extra.grips}</svg>` : "";
   return layer + grips;
 }

@@ -19,6 +19,12 @@ export type CableType = {
   readonly installation: string;
   readonly maker: string;
   readonly partNumber: string;
+  /**
+   * The longest run this cable may make, in feet, set by hand. Absent follows
+   * the cable: Ethernet (CAT 5e, 6, 6A) warns past 295 ft, others never
+   * (max-run.ts). 0 means no limit.
+   */
+  readonly maxRunFt?: number;
 };
 
 export class CableTypeError extends Error {
@@ -164,7 +170,13 @@ export function parseCableType(value: unknown): CableType {
     installation: text(raw.installation),
     maker: text(raw.maker),
     partNumber: text(raw.partNumber),
+    ...maxRunField(raw.maxRunFt),
   };
+}
+
+/** A hand-set run limit: a whole number of feet, 0 for none. Anything else is dropped. */
+export function maxRunField(value: unknown): { maxRunFt?: number } {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100_000 ? { maxRunFt: Math.round(value) } : {};
 }
 
 /** A PLT from before Cable Types is seeded from the EDC list. */

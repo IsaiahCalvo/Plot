@@ -151,14 +151,14 @@ export const TYPICAL_COMMANDS: Command[] = [
   {
     name: "check",
     usage: "plot check <job> [code...]",
-    summary: "Run the circuit checker and the drawing checks on every wired Typical (or the ones named). pass is true when nothing is open. notes lists Devices that sit on one spot; they never fail it.",
+    summary: "Run the circuit checker and the drawing checks on every wired Typical (or the ones named). pass is true when nothing is open. notes lists Devices that sit on one spot and cable runs past their limit; they never fail it.",
     run: (ctx, args) =>
       read(ctx, args, (doc) => {
         const wanted = flags(args, "typical").concat(args.positional.slice(1));
         const typicals = wanted.length ? wanted.map((ref) => findTypicalRef(doc, ref)) : doc.typicals.filter((t) => typicalGenInput(t));
         const results = typicals.map((t) => checkTypicalSpec(specOf(t), typicalCode(t)));
         // Quiet notes on the plans: they never fail the check.
-        const notes = setWarnings(doc).filter((w) => w.kind === "sameSpot").map(setWarningText);
+        const notes = setWarnings(doc).filter((w) => w.kind === "sameSpot" || w.kind === "runTooLong").map(setWarningText);
         return { pass: results.every((r) => r.pass), failing: results.filter((r) => !r.pass).map((r) => r.typical), results, ...(notes.length ? { notes } : {}) };
       }),
   },

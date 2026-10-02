@@ -274,3 +274,8 @@
   align-items: flex-start;
   color: var(--warn);
 }
+
+/* A Cable Type's longest run, beside its part number (max-run.ts). */
+.ty-cable-row > .ty-max-run {
+  width: 72px;
+}
