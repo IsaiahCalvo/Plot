@@ -54,7 +54,7 @@ describe("the Open list reads each file (leftover a)", () => {
     expect(fine.projectName).toBe("Riverside Clinic");
     expect(Number.isNaN(Date.parse(fine.modifiedAt))).toBe(false);
 
-    expect(inspectPlot(truncated).damage).toBe("Plot can't open Broken Copy.plt. The file is damaged or incomplete.");
+    expect(inspectPlot(truncated).damage).toBe("Plot can't open Broken Copy.plt. The file is damaged: its text is garbled or cut short. There is no backup of it yet. Open an older copy of the file if you have one.");
     expect(inspectPlot(empty).damage).toMatch(/^Plot can't open Empty\.plt\./);
     expect(inspectPlot(empty).projectName).toBeNull();
   });

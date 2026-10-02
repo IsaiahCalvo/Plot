@@ -5,6 +5,8 @@ import { placeSymbol } from "./symbols/index.ts";
 import { DIP_NOTE_Y, deviceBoxHeight, drawDevice } from "./wiring-devices.ts";
 import { planWiring, stripNameLines, type DeviceSlot, type WiringPlan } from "./wiring-layout.ts";
 import { drawConductors } from "./wiring-conductors.ts";
+import { drawSupply } from "./wiring-home.ts";
+import { planHomeTop } from "./wiring-home-plan.ts";
 import type { CableSpec, TypicalSpec } from "./types.ts";
 
 /**
@@ -32,6 +34,8 @@ export interface WiringOut {
   /** Top of the junction box band, paper inches, whether or not a box is drawn. */
   jbTop?: number;
   resistors: { part: string; x: number; y: number }[];
+  /** Head-end parts drawn at the top of their home run (a lock power supply). */
+  homeBoxes?: { id: string; box: Box }[];
 }
 
 /** Vertical bands of the diagram, paper inches from its top. */
@@ -64,31 +68,38 @@ export class Pen {
   }
 }
 
-/** Home words wrap at 34 pt: "To Access / Control Panel", "To PoE Switch / (By Others)". */
-const HOME_WRAP = pt(34);
-
 export function wiringDiagram(spec: TypicalSpec): WiringOut {
   const plan = planWiring(spec, spec.labelLegend ? 0.45 : 0.25);
   const pen = new Pen();
   const homes = spec.cables.filter((c) => c.home);
-  const homeLines = homes.map((c) => wrap(c.home!, TEXT.body, HOME_WRAP));
-  const homeH = Math.max(0.3, ...homeLines.flat().map((s) => textWidth(s, TEXT.body) + 0.03));
+  const top = planHomeTop(spec, plan.columns, homes);
   const labelH = spec.layout?.labelH !== undefined ? pt(spec.layout.labelH) : labelBoxHeight(homes.map((c) => c.label ?? "").filter(Boolean));
-  const b = bands(spec, homeH, labelH);
+  const b = bands(spec, top.homeH, labelH);
   const colX = (c: CableSpec) => plan.columns.get(c.id)!;
   // Label boxes are white-filled and sit on top of their cable, as on SE-011.
   const labels: Prim[] = [];
+  const homeBoxes: { id: string; box: Box }[] = [];
 
-  // Home runs: destination words, label box, code tag, then into the junction box.
-  homes.forEach((c, i) => {
+  // Home runs: destination words (or the head-end supply's box), label box, code tag, then into the junction box.
+  homes.forEach((c) => {
     const x = colX(c);
-    // SE-011 (A1, B4, G1) and Galaxy (B3, D2) end the door position cable's (L3) words 1.46 pt nearer its run than the others.
-    const gap = spec.context.kind === "door" && c.code === "L3" ? SE.homeTextGap - pt(1.46) : SE.homeTextGap;
-    homeLines[i]!.forEach((s, k) =>
-      pen.prims.push({ t: "text", x: x + SE.homeTextDx + pt(c.homeDx ?? 0) + k * SE.homeLine, y: b.cableTop - gap, s, size: TEXT.body, rot: -90, tag: "home" }),
-    );
+    const supply = top.supplies.get(c.id);
+    if (supply) {
+      const yc = b.cableTop - supply.lift;
+      homeBoxes.push({ id: supply.geo.part.id, box: drawSupply(pen, c, supply.geo, x, yc) });
+      pen.seg(c.id, x, yc, x, b.cableTop, weightOf(c));
+    } else {
+      // SE-011 (A1, B4, G1) and Galaxy (B3, D2) end the door position cable's (L3) words 1.46 pt nearer its run than the others.
+      const gap = spec.context.kind === "door" && c.code === "L3" ? SE.homeTextGap - pt(1.46) : SE.homeTextGap;
+      const { words, extra } = top.lines.get(c.id)!;
+      // Home landings printed after the words; the block shifts left by their lines so the words keep their room.
+      words.forEach((s, k) =>
+        pen.prims.push({ t: "text", x: x + SE.homeTextDx + pt(c.homeDx ?? 0) + (k - extra) * SE.homeLine, y: b.cableTop - gap, s, size: TEXT.body, rot: -90, tag: k < words.length - extra ? "home" : "homeTerminals" }),
+      );
+    }
     if (c.label) labels.push(...labelBox(x, b.labelTop, c.label, c.labelH !== undefined ? pt(c.labelH) : labelH, spec.context.kind === "door" ? "bottom" : "middle").prims);
-    pen.prims.push(...cableTick(x + pt(c.tagDx ?? 0), b.tagTop, c.code, c.topTickSide === "right" ? 1 : -1));
+    // A supply box's run is tagged where it leaves the box (Galaxy B5), so not again at the junction box top.
+    if (!supply) pen.prims.push(...cableTick(x + pt(c.tagDx ?? 0), b.tagTop, c.code, c.topTickSide === "right" ? 1 : -1));
   });
   if (spec.labelLegend && homes.length) {
     // SE-011: next to the label box on a one-cable typical, further out on the door (28.35 pt).
@@ -120,7 +131,7 @@ export function wiringDiagram(spec: TypicalSpec): WiringOut {
     bottom = Math.max(bottom, b.devTop + h + SE.nameGap + 3 * SE.nameLine, d.part.dipSwitch ? b.devTop + h + pt(d.part.dipNote ? DIP_NOTE_Y + 2 : 32) : 0);
   }
   const width = Math.max(plan.width, ...(jbBox ? [jbBox.x + jbBox.w + 0.1] : []));
-  return { prims: pen.prims, width, height: bottom, segments: pen.segments, deviceBoxes, junctionBox: jbBox, jbTop: b.jbTop, resistors: pen.resistors };
+  return { prims: pen.prims, width, height: bottom, segments: pen.segments, deviceBoxes, junctionBox: jbBox, jbTop: b.jbTop, resistors: pen.resistors, homeBoxes };
 }
 
 export function weightOf(c: CableSpec): number {

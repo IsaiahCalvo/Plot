@@ -1,6 +1,7 @@
 import { keyNumbers } from "./typical-gen/parts.ts";
 import type { CableSpec, PartSpec, TypicalSpec } from "./typical-gen/types.ts";
-import { typicalCode, TYPICAL_KIND_INFO, type Typical, type TypicalPart } from "./typicals.ts";
+import { typicalCode, typicalHeading, TYPICAL_KIND_INFO, type Typical, type TypicalPart } from "./typicals.ts";
+import { withJobHeights, type JobHeights } from "./mounting-heights.ts";
 
 /**
  * The typical generator's input, built from the Typical as he edits it: its
@@ -64,15 +65,20 @@ function notesOf(typical: Typical): TypicalSpec["notes"] {
   return undefined;
 }
 
-/** The generator input for a Typical, or null when it carries no wiring to draw from. */
-export function typicalGenInput(typical: Typical): TypicalSpec | null {
-  const base = typicalWiring(typical);
-  if (!base) return null;
+/**
+ * The generator input for a Typical, or null when it carries no wiring to draw
+ * from. The job's mounting heights, when given, move its parts (T14).
+ */
+export function typicalGenInput(typical: Typical, heights?: JobHeights): TypicalSpec | null {
+  const wiring = typicalWiring(typical);
+  if (!wiring) return null;
+  const base = withJobHeights(wiring, heights);
   const keys = keyNumbers(base);
   return {
     ...base,
     code: typicalCode(typical),
-    title: `${TYPICAL_KIND_INFO[typical.kind].label} Type ${typicalCode(typical)} ${typical.title.trim() || TYPICAL_KIND_INFO[typical.kind].titleWord}`,
+    // The heading the detail Sheet prints over the column, subtitle and all, so a lone render reads the same.
+    title: typicalHeading(typical),
     parts: withKeyedParts(base.parts, keys, typical),
     cables: withLabelRule(base.cables, typical.cableLabelRule),
     notes: notesOf(typical),

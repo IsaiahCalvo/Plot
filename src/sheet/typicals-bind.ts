@@ -1,6 +1,8 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { parseCableText } from "../document/device-links.ts";
 import type { Typical, TypicalPart } from "../document/typicals.ts";
+import type { PartKind } from "../document/typical-gen/types.ts";
+import { setHeightDone } from "../document/mounting-heights-actions.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { repaintApp, saveState } from "../shell/contracts.ts";
 import { openLeftPanel } from "../shell/chrome-state.ts";
@@ -49,7 +51,7 @@ function focusKey(key: string | null, step = 0): void {
 }
 
 function showError(field: HTMLElement, why: string): void {
-  const holder = field.closest(".pp-row, .ty-part, .ty-cable-row") ?? field.parentElement;
+  const holder = field.closest(".pp-row, .ty-part, .ty-cable-row, .ty-height-row") ?? field.parentElement;
   holder?.parentElement?.querySelectorAll(".pp-error[data-ty-error]").forEach((node) => node.remove());
   const note = document.createElement("p");
   note.className = "pp-error";
@@ -117,6 +119,10 @@ function commitField(field: HTMLInputElement | HTMLTextAreaElement, step = 0): v
   }
   field.dataset.was = value;
   const key = field.dataset.tyField ?? field.dataset.tyPartField ?? field.dataset.tyCableField;
+  if (field.dataset.tyHeight) {
+    commitHeight(field, was, step);
+    return;
+  }
   if (field.dataset.tyCable && key === "maxRunFt") {
     // Blank follows the cable; a number of feet sets it; 0 means no limit.
     const feet = value.trim() === "" ? undefined : Number(value.replace(/\s*(ft|feet|')\s*$/i, ""));
@@ -185,6 +191,20 @@ function commitField(field: HTMLInputElement | HTMLTextAreaElement, step = 0): v
 }
 
 export { commitField };
+
+/** A mounting height typed in the Mounting heights fold: one undo step, or the reason in words. */
+function commitHeight(field: HTMLInputElement | HTMLTextAreaElement, was: string, step: number): void {
+  const kind = field.dataset.tyHeight as PartKind;
+  const text = field.value.trim().replace(/\s*(in|inches|")$/i, "");
+  const heightIn = text === "" ? Number.NaN : Number(text);
+  if (!Number.isFinite(heightIn)) {
+    field.dataset.was = was;
+    showError(field, "Type the height in inches, like 42");
+    return;
+  }
+  const action = { type: "setMountingHeight" as const, kind, heightIn };
+  sendFrom(field, action, setHeightDone(action), step);
+}
 
 let bound = false;
 

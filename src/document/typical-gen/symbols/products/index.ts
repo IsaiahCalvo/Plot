@@ -30,9 +30,24 @@ export const PRODUCT_STENCILS: ProductStencil[] = [...VERKADA, ...AXIS, ...SCHLA
 
 const BY_ID = new Map(PRODUCT_STENCILS.map((s) => [s.id, s]));
 
+/**
+ * Looks that were merged into another look. An old job or typical that still
+ * names the old id resolves to the shared one. `verkada/dome-cd63` was split
+ * out in stencil fixes round 3 (with the CD63 lens bracket's vertical lines);
+ * Isaiah wants CD43 to CD63-E on one clean stencil, so it maps to `dome-cd43`.
+ */
+export const STENCIL_ALIASES: Readonly<Record<string, string>> = {
+  "verkada/dome-cd63": "verkada/dome-cd43",
+};
+
+/** A merged look's id, read as a model, means the model it was first drawn for. */
+const MODEL_ALIASES: Readonly<Record<string, string>> = {
+  "verkada/dome-cd63": "verkada/CD63",
+};
+
 /** A look by id: built in, or vendor art registered at run time (vendor.ts). */
 export function productStencil(id: string): ProductStencil {
-  const s = BY_ID.get(id) ?? vendorStencil(id);
+  const s = BY_ID.get(STENCIL_ALIASES[id] ?? id) ?? vendorStencil(id);
   if (!s) throw new Error(`No product stencil "${id}"`);
   return s;
 }
@@ -70,7 +85,8 @@ export function scaleStencilView(view: StencilView, sx: number, sy: number): Ste
 /** Resolve a model (`verkada/CD63-E`) to its shared stencil, sized to that model. */
 export function productModel(id: string): ProductModel {
   const vendor = vendorModelStencil(id);
-  const hit = PRODUCT_MODELS.get(id) ??
+  // An old look id named as a model (`verkada/dome-cd63`) draws as that look's first model, now on the shared look.
+  const hit = PRODUCT_MODELS.get(id) ?? (MODEL_ALIASES[id] ? PRODUCT_MODELS.get(MODEL_ALIASES[id]) : undefined) ??
     (vendor ? { stencil: vendor, model: vendor.models.find((m) => `${id.split("/")[0]}/${m.model}` === id)! } : undefined);
   if (!hit) throw new Error(`No product model "${id}"`);
   const views: Record<string, StencilView> = {};

@@ -195,6 +195,11 @@
   margin-top: 0.04in;
 }
 
+.proj-job {
+  font: 12.9pt/1.12 var(--font-paper);
+  margin-top: 0.04in;
+}
+
 .proj-title {
   flex: 0 0 0.7in;
   border-top: 1px solid var(--paper-ink);

@@ -130,7 +130,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function parseOpening(value: unknown, lengthIn: number): Opening {
   if (!isRecord(value) || typeof value.id !== "string" || !isOpeningKind(value.kind)) {
-    throw new Error("PLT Opening is invalid");
+    throw new Error("A door or window in a Wall is damaged.");
   }
   const number = isDoorKind(value.kind) ? cleanDoorNumber(value.number) : "";
   return clampOpening(

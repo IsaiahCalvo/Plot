@@ -275,6 +275,68 @@
   color: var(--warn);
 }
 
+/* Mounting heights (mounting-heights-pane.ts): one row per kind of part. */
+.ty-heights {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  padding: var(--sp-1) 0 var(--sp-2);
+}
+
+.ty-height-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 24px;
+  gap: var(--sp-05) var(--sp-1);
+  align-items: center;
+  padding-bottom: var(--sp-1);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.ty-height-row .ty-name {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: baseline;
+  min-width: 0;
+  color: var(--ink-body);
+}
+
+.ty-height-row .ty-height-name {
+  flex: none;
+}
+
+.ty-height-row .ty-facts {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ty-height-row.is-changed .ty-name {
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.ty-height-in input {
+  text-align: right;
+}
+
+.ty-height-ref {
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  white-space: nowrap;
+}
+
+.ty-moves {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+}
+
+.ty-moves .pp-btn-inline {
+  align-self: flex-start;
+}
+
 /* A Cable Type's longest run, beside its part number (max-run.ts). */
 .ty-cable-row > .ty-max-run {
   width: 72px;

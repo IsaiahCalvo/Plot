@@ -1,4 +1,4 @@
-import { TEXT, WEIGHT, pt, type Prim } from "./geometry.ts";
+import { TEXT, WEIGHT, pt, textWidth, type Prim } from "./geometry.ts";
 import { placeSymbol } from "./symbols/index.ts";
 import type { Callout } from "./camera-callouts.ts";
 import type { ViewOut } from "./av-view-parts.ts";
@@ -54,13 +54,15 @@ export function netSection(view: NetView, ctx: NetContext, parts: PartSpec[], ke
     for (const t of [-12, 0, 12]) out.push({ t: "poly", pts: [[X(t - 0.47), ceil], [X(t + 0.47), ceil], [X(t), ceil], [X(t), ceil - 1.6 * S]], w: WEIGHT.thin, tag: "tbar" });
     callouts.push({ lines: ["Ceiling Grid, T-Bar", "(by others)"], target: [X(12), ceil - 0.8 * S], side: 1, end: "arrow", dy: -pt(8) });
   } else {
-    for (const t of [-14, 14]) {
+    // The joists clear the "Finished Ceiling" words: no line runs through them.
+    const at = Math.max(-14, (textWidth("Finished Ceiling", TEXT.body, bi) + pt(3)) / S - 19 + 0.8125);
+    for (const t of [at, -at]) {
       const web = X(t + Math.sign(t) * 0.8125);
       const lip = X(t - Math.sign(t) * 0.8125);
       const fh = 3.625 * S;
       out.push({ t: "poly", pts: [[lip, lidTop - fh], [web, lidTop - fh], [web, lidTop], [lip, lidTop]], w: WEIGHT.box, tag: "framing" });
     }
-    callouts.push({ lines: ["Ceiling Framing (by others)"], target: [X(14.8), lidTop - 1.8 * S], side: 1, end: "arrow", dy: pt(10) });
+    callouts.push({ lines: ["Ceiling Framing (by others)"], target: [X(-at + 0.8), lidTop - 1.8 * S], side: 1, end: "arrow", dy: pt(10) });
   }
 
   // The outlet: a box above the tile beside the AP (grid), or the box over the ring with the plate under it.

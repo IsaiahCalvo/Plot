@@ -76,6 +76,7 @@ export const SENSOR_VAPE_M5: TypicalSpec = {
     ],
     cableCallout: ["CAT6 Cable (A1)", "thru J-hooks to IDF"],
     ceilingCallout: ["Ceiling 9'-0\" AFF or lower", "(8'-0\" best for vape)"],
+    sensorCallout: ["Mount Plate (with sensor)"],
   },
   parts: [VERKADA_SV23, SV_TILE_SCREWS, OUTLET, BOX],
   cables: SENSOR_CABLES,
@@ -90,3 +91,12 @@ export const SENSOR_VAPE_M5: TypicalSpec = {
     ],
   },
 };
+
+/**
+ * The ceiling sensor wirings, named for `plot spec presets`: start any
+ * ceiling-mounted PoE sensor (vape, air quality, people counting) here, as a
+ * Typical of kind "misc" (family M) with context kind "sensor".
+ */
+export const SENSOR_PRESETS: readonly { name: string; use: string; spec: TypicalSpec }[] = [
+  { name: "Sensor M5", use: "Ceiling PoE sensor (vape, air quality) on one CAT6 run, lay-in tile and hard lid views. Verkada SV23; swap the SNS part for another maker's.", spec: SENSOR_VAPE_M5 },
+];

@@ -21,6 +21,9 @@ export const FIGURE_IDS = [
   "chair",
   "table",
   "sofa",
+  // Paging and AV (family V typicals): a speaker or horn, and a head-end box (amplifier, paging adapter).
+  "speaker",
+  "equipment",
 ] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
 
@@ -343,6 +346,7 @@ export function defaultStencil(): Stencil {
       defaultCategory({ id: "switches", name: "Switches", ip: true, seriesIds: ["series-sw"] }),
       defaultCategory({ id: "waps", name: "WAPs", ip: true, seriesIds: ["series-wap"] }),
       defaultCategory({ id: "furniture", name: "Furniture", ip: false, seriesIds: ["series-fn"] }),
+      defaultCategory({ id: "paging", name: "Paging", ip: false, seriesIds: ["series-spk", "series-amp", "series-pa"] }),
     ],
     series: [
       defaultSeries("series-c", "C"),
@@ -356,6 +360,9 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-sw", "SW"),
       defaultSeries("series-wap", "WAP"),
       defaultSeries("series-fn", "FN"),
+      defaultSeries("series-spk", "SPK"),
+      defaultSeries("series-amp", "AMP"),
+      defaultSeries("series-pa", "PA"),
     ],
     blocks: [
       defaultBlock({ id: "block-c", name: "C", categoryId: "cameras", seriesId: "series-c", figure: "camera" }),
@@ -377,6 +384,9 @@ export function defaultStencil(): Stencil {
       defaultBlock({ id: "block-chair", name: "Chair", categoryId: "furniture", seriesId: "series-fn", figure: "chair" }),
       defaultBlock({ id: "block-table", name: "Table", categoryId: "furniture", seriesId: "series-fn", figure: "table" }),
       defaultBlock({ id: "block-sofa", name: "Sofa", categoryId: "furniture", seriesId: "series-fn", figure: "sofa" }),
+      defaultBlock({ id: "block-spk", name: "SPK", categoryId: "paging", seriesId: "series-spk", figure: "speaker" }),
+      defaultBlock({ id: "block-amp", name: "AMP", categoryId: "paging", seriesId: "series-amp", figure: "equipment" }),
+      defaultBlock({ id: "block-pa", name: "PA", categoryId: "paging", seriesId: "series-pa", figure: "equipment" }),
     ],
   };
 }
@@ -799,64 +809,64 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function requireString(value: unknown, label: string): string {
   if (typeof value !== "string" || value.length === 0) {
-    throw new Error(`${label} is invalid`);
+    throw new Error(`${label} is damaged.`);
   }
   return value;
 }
 
 function requireNumber(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new Error(`${label} is invalid`);
+    throw new Error(`${label} is damaged.`);
   }
   return value;
 }
 
 function parsePiece(value: unknown): SeriesPiece {
   if (!isRecord(value) || typeof value.kind !== "string") {
-    throw new Error("PLT Series piece is invalid");
+    throw new Error("A piece of a Series name is damaged.");
   }
   if (value.kind === "text") {
-    return { kind: "text", value: requireString(value.value, "Series text") };
+    return { kind: "text", value: requireString(value.value, "A Series's fixed text") };
   }
   if (value.kind === "floor") {
     return { kind: "floor" };
   }
   if (value.kind === "sequence") {
-    const width = requireNumber(value.width, "Series sequence width");
+    const width = requireNumber(value.width, "A Series's number width");
     if (!Number.isInteger(width) || width < 1 || width > 6) {
-      throw new Error("Series sequence width is invalid");
+      throw new Error("A Series's number width is damaged.");
     }
     return { kind: "sequence", width };
   }
-  throw new Error("PLT Series piece is invalid");
+  throw new Error("A piece of a Series name is damaged.");
 }
 
 function parseSeries(value: unknown): Series {
   if (!isRecord(value)) {
-    throw new Error("PLT Series is invalid");
+    throw new Error("A Series is damaged.");
   }
   if (!Array.isArray(value.pieces)) {
-    throw new Error("PLT Series is missing pieces");
+    throw new Error("A Series is damaged: its name pieces are missing.");
   }
   return {
-    id: requireString(value.id, "Series id"),
-    name: requireString(value.name, "Series name"),
+    id: requireString(value.id, "A Series's id"),
+    name: requireString(value.name, "A Series's name"),
     pieces: value.pieces.map(parsePiece),
   };
 }
 
 function parseCategory(value: unknown): Category {
   if (!isRecord(value)) {
-    throw new Error("PLT Category is invalid");
+    throw new Error("A Category is damaged.");
   }
   if (!Array.isArray(value.seriesIds) || value.seriesIds.some((id) => typeof id !== "string")) {
-    throw new Error("PLT Category Series list is invalid");
+    throw new Error("A Category's list of Series is damaged.");
   }
   return {
-    id: requireString(value.id, "Category id"),
-    name: requireString(value.name, "Category name"),
+    id: requireString(value.id, "A Category's id"),
+    name: requireString(value.name, "A Category's name"),
     ip: value.ip === true,
-    defaultSeriesId: requireString(value.defaultSeriesId, "Category default Series"),
+    defaultSeriesId: requireString(value.defaultSeriesId, "A Category's default Series"),
     seriesIds: value.seriesIds,
   };
 }
@@ -865,23 +875,23 @@ function parseFigure(value: unknown): FigureId {
   if (typeof value === "string" && (FIGURE_IDS as readonly string[]).includes(value)) {
     return value as FigureId;
   }
-  throw new Error("PLT Block Figure is invalid");
+  throw new Error("A Block's drawing is damaged.");
 }
 
 function parseBlock(value: unknown): Block {
   if (!isRecord(value)) {
-    throw new Error("PLT Block is invalid");
+    throw new Error("A Block is damaged.");
   }
-  const width = requireNumber(value.defaultWidthIn, "Block default width");
-  const height = requireNumber(value.defaultHeightIn, "Block default height");
+  const width = requireNumber(value.defaultWidthIn, "A Block's default width");
+  const height = requireNumber(value.defaultHeightIn, "A Block's default height");
   if (width <= 0 || height <= 0) {
-    throw new Error("Block default size must be above 0");
+    throw new Error("A Block's default size is damaged: it is 0 or less.");
   }
   return {
-    id: requireString(value.id, "Block id"),
-    name: requireString(value.name, "Block name"),
-    categoryId: value.categoryId === null || value.categoryId === undefined ? null : requireString(value.categoryId, "Block Category"),
-    seriesId: requireString(value.seriesId, "Block Series"),
+    id: requireString(value.id, "A Block's id"),
+    name: requireString(value.name, "A Block's name"),
+    categoryId: value.categoryId === null || value.categoryId === undefined ? null : requireString(value.categoryId, "A Block's Category"),
+    seriesId: requireString(value.seriesId, "A Block's Series"),
     ip: value.ip === true ? true : value.ip === false ? false : null,
     defaultWidthIn: width,
     defaultHeightIn: height,
@@ -892,24 +902,24 @@ function parseBlock(value: unknown): Block {
 
 function parsePlacement(value: unknown): DevicePlacement {
   if (!isRecord(value) || typeof value.kind !== "string") {
-    throw new Error("PLT Device placement is invalid");
+    throw new Error("A Device's place on the plan is damaged.");
   }
   if (value.kind === "unplaced") {
     return { kind: "unplaced" };
   }
   if (value.kind !== "placed") {
-    throw new Error("PLT Device placement is invalid");
+    throw new Error("A Device's place on the plan is damaged.");
   }
-  const widthIn = requireNumber(value.widthIn, "Device width");
-  const heightIn = requireNumber(value.heightIn, "Device height");
+  const widthIn = requireNumber(value.widthIn, "A Device's width");
+  const heightIn = requireNumber(value.heightIn, "A Device's height");
   if (widthIn <= 0 || heightIn <= 0) {
-    throw new Error("Device size must be above 0");
+    throw new Error("A Device's size is damaged: it is 0 or less.");
   }
   return {
     kind: "placed",
-    sheetId: requireString(value.sheetId, "Device Sheet"),
-    xIn: requireNumber(value.xIn, "Device X"),
-    yIn: requireNumber(value.yIn, "Device Y"),
+    sheetId: requireString(value.sheetId, "A Device's Sheet"),
+    xIn: requireNumber(value.xIn, "A Device's place"),
+    yIn: requireNumber(value.yIn, "A Device's place"),
     widthIn,
     heightIn,
   };
@@ -920,7 +930,7 @@ function parseDevicePatch(value: unknown): DevicePatch {
     return emptyDevicePatch();
   }
   if (!isRecord(value)) {
-    throw new Error("PLT Device patch is invalid");
+    throw new Error("A Device's patch details are damaged.");
   }
   return {
     switch: typeof value.switch === "string" ? value.switch : "",
@@ -936,19 +946,19 @@ function parseDevicePatch(value: unknown): DevicePatch {
 
 function parseDevice(value: unknown): Device {
   if (!isRecord(value)) {
-    throw new Error("PLT Device is invalid");
+    throw new Error("A Device is damaged.");
   }
-  const sequence = requireNumber(value.sequence, "Device sequence");
+  const sequence = requireNumber(value.sequence, "A Device's number");
   if (!Number.isInteger(sequence) || sequence < 1) {
-    throw new Error("Device sequence is invalid");
+    throw new Error("A Device's number is damaged.");
   }
   return {
-    id: requireString(value.id, "Device id"),
-    blockId: requireString(value.blockId, "Device Block"),
-    seriesId: requireString(value.seriesId, "Device Series"),
-    name: requireString(value.name, "Device name"),
+    id: requireString(value.id, "A Device's id"),
+    blockId: requireString(value.blockId, "A Device's Block"),
+    seriesId: requireString(value.seriesId, "A Device's Series"),
+    name: requireString(value.name, "A Device's name"),
     sequence,
-    buildingFloor: requireBuildingFloor(requireNumber(value.buildingFloor, "Device building floor")),
+    buildingFloor: requireBuildingFloor(requireNumber(value.buildingFloor, "A Device's building floor")),
     layerId: typeof value.layerId === "string" ? value.layerId : LAYER_SHAPES,
     placement: parsePlacement(value.placement),
     description: typeof value.description === "string" ? value.description : "",
@@ -1006,10 +1016,10 @@ function parseStencil(value: unknown): Stencil {
     return defaultStencil();
   }
   if (!isRecord(value)) {
-    throw new Error("PLT Stencil is invalid");
+    throw new Error("The Stencil is damaged.");
   }
   if (!Array.isArray(value.categories) || !Array.isArray(value.series) || !Array.isArray(value.blocks)) {
-    throw new Error("PLT Stencil is invalid");
+    throw new Error("The Stencil is damaged.");
   }
   return {
     categories: value.categories.map(parseCategory),
@@ -1022,7 +1032,7 @@ export function parseDeviceCatalog(raw: Record<string, unknown>): DeviceCatalog 
   const stencil = withBuiltinBlocks(parseStencil(raw.stencil));
   const devices = raw.devices === undefined ? [] : Array.isArray(raw.devices) ? raw.devices.map(parseDevice) : null;
   if (!devices) {
-    throw new Error("PLT Devices are invalid");
+    throw new Error("The Devices are damaged.");
   }
   const assigned = devices.map((device) => {
     if (device.layerId === LAYER_SHAPES) {
@@ -1038,7 +1048,7 @@ export function parseDeviceCatalog(raw: Record<string, unknown>): DeviceCatalog 
   });
   const mode = raw.deviceDeleteMode;
   if (mode !== undefined && mode !== "resequence" && mode !== "gap") {
-    throw new Error("Device delete choice is invalid");
+    throw new Error("The Device delete setting is damaged.");
   }
   return {
     stencil,

@@ -1,4 +1,4 @@
-import { TERMINAL_KINDS, TERMINAL_ROLES, type CableSpec, type Conductor, type PartSpec, type TermRef, type Terminal, type TypicalSpec } from "./typical-gen/types.ts";
+import { JACK_KINDS, TERMINAL_KINDS, TERMINAL_ROLES, type CableSpec, type Conductor, type PartSpec, type TermRef, type Terminal, type TypicalSpec } from "./typical-gen/types.ts";
 
 /**
  * Reading a Typical's wiring (its parts, their terminals, and where each
@@ -35,21 +35,24 @@ function parseTerminal(value: unknown, taken: string[]): Terminal | null {
   const raw = str(value.name) ?? (typeof value.name === "number" ? String(value.name) : undefined);
   if (!raw) return null;
   const name = uniqueName(raw, taken);
-  const text = str(value.text) ?? (name !== raw ? raw : undefined);
+  // An empty text is a deliberate blank: the screw prints no words (Bogen's two
+  // unmarked MUSIC MUTE screws under their strip name).
+  const blank = typeof value.text === "string" && value.text.trim() === "";
+  const text = blank ? "" : (str(value.text) ?? (name !== raw ? raw : undefined));
   const kind = TERMINAL_KINDS.find((k) => k === value.kind);
   // The circuit checker's role (document/circuit): kept only when it is one Plot knows.
   const role = TERMINAL_ROLES.find((r) => r === value.role);
   // A supervised loop (alarm zone, bell output) and a jack keep their meaning through the file.
   const z = isRecord(value.zone) ? value.zone : null;
   const zone = z && str(z.loop) && (z.end === "hi" || z.end === "lo") && typeof z.eolOhms === "number" && z.eolOhms > 0 ? { loop: String(z.loop), end: z.end as "hi" | "lo", eolOhms: z.eolOhms } : undefined;
-  const jack = (["rj45", "rj11", "barrel", "cord", "n"] as const).find((j) => j === value.jack);
+  const jack = JACK_KINDS.find((j) => j === value.jack);
   return {
     ...(zone ? { zone } : {}),
     ...(jack ? { jack } : {}),
     ...(value.blockStart === true ? { blockStart: true } : {}),
     ...(str(value.strip) ? { strip: String(value.strip) } : {}),
     name,
-    ...(text && text !== name ? { text } : {}),
+    ...(text !== undefined && text !== name ? { text } : {}),
     ...(kind ? { kind } : {}),
     ...(str(value.pin) ? { pin: String(value.pin) } : {}),
     ...(str(value.lead) ? { lead: String(value.lead) } : {}),
@@ -87,7 +90,24 @@ function parseConductor(value: unknown): Conductor | null {
 function parseCable(value: unknown): CableSpec | null {
   if (!isRecord(value) || !str(value.id)) return null;
   const conductors = (Array.isArray(value.conductors) ? value.conductors : []).map(parseConductor).filter((c): c is Conductor => c !== null);
-  return { ...(value as unknown as CableSpec), code: str(value.code) ?? String(value.id), conductors };
+  // An empty code is a cable with none (a cord in a rack): it stays empty, so no tick prints the id.
+  // A file with no code at all is an old one, whose code was its id.
+  const code = typeof value.code === "string" && value.code.trim() === "" ? "" : (str(value.code) ?? String(value.id));
+  return { ...(value as unknown as CableSpec), code, conductors, ...plugOf(value) };
+}
+
+/**
+ * A cord's plug end: `plugTo: "SNS"` (the part's first jack), `"SNS:IN"` or
+ * `{ part: "SNS", terminal: "IN" }` (that jack), or `plugTo` and `plugJack` apart.
+ */
+function plugOf(value: Record<string, unknown>): Partial<CableSpec> {
+  const raw = value.plugTo;
+  const jack = str(value.plugJack);
+  if (isRecord(raw) && str(raw.part)) return { plugTo: String(raw.part), ...(str(raw.terminal) ?? jack ? { plugJack: str(raw.terminal) ?? jack } : {}) };
+  if (typeof raw !== "string") return {};
+  const at = /^([A-Za-z0-9_-]+):(.+)$/.exec(raw);
+  if (at) return { plugTo: at[1]!, plugJack: at[2]!.trim() };
+  return jack ? { plugTo: raw, plugJack: jack } : { plugTo: raw };
 }
 
 /** A Typical's wiring from a file, in today's shape; null when it is not wiring at all. */

@@ -74,7 +74,9 @@ export function rackView(view: AvView, parts: PartSpec[], aff: Record<string, nu
   // Then 2" open under the amplifier, then the shelf with the interfaces standing on it (V10: the UTI1,
   // face out at Bogen's 12-3/16 W x 5-1/4 H, UTI1 manual p. 18, as it hangs on a wall).
   let y = ky + (amp ? 5 * U * S + AMP_CLEAR_IN * S : 0);
-  const tallest = Math.max(0, ...onShelf.map((p) => p.size.h));
+  // A unit lying flat on the shelf shows its depth as its height (onShelf: "flat").
+  const faceH = (p: PartSpec) => (p.onShelf === "flat" ? p.size.d : p.size.h);
+  const tallest = Math.max(0, ...onShelf.map(faceH));
   const shelfY = y + tallest * S;
   if (shelf) {
     out.push({ t: "rect", x: rx + rail, y: shelfY, w: rw - 2 * rail, h: 0.25 * S, sw: WEIGHT.thin, tag: "shelf" });
@@ -83,7 +85,7 @@ export function rackView(view: AvView, parts: PartSpec[], aff: Record<string, nu
   let sx = rx + rail + 1.5 * S;
   for (const [i, p] of onShelf.entries()) {
     const w = p.size.w * S;
-    const h = p.size.h * S;
+    const h = faceH(p) * S;
     out.push({ t: "rect", x: sx, y: shelfY - h, w, h, sw: WEIGHT.box, tag: `part:${p.id}` });
     // The first unit on the shelf is keyed from the left column, the last from the right, so no leader crosses a unit.
     if (i === onShelf.length - 1 && i > 0) keyRight(p, sx + w, shelfY - h / 2);

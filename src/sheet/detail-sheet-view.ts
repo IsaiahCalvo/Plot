@@ -80,7 +80,7 @@ export function renderDetailSheetSvg(input: { document: PlotDocument; sheet: She
     return svg;
   }
   const typicals = typicalsOnDetailSheet(input.document, input.sheet);
-  const items = detailItems({ typicals, cableTypes: input.document.cableTypes, columns: detailColumnsOf(input.document, input.sheet), w: box.w, h: box.h });
+  const items = detailItems({ typicals, cableTypes: input.document.cableTypes, heights: input.document.mountingHeights, columns: detailColumnsOf(input.document, input.sheet), w: box.w, h: box.h });
   const columns = detailColumnsOf(input.document, input.sheet);
   const colW = box.w / columns;
   // A transparent hit per column, so a double-click opens that Typical.

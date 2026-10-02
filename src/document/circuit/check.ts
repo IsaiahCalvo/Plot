@@ -7,6 +7,8 @@ import { noConductors, overload } from "./check-rules.ts";
 import { promiseChecks } from "./check-promises.ts";
 import { supervisionChecks } from "./check-supervision.ts";
 import { surgeChecks } from "./check-surge.ts";
+import { batteryChecks } from "./check-battery.ts";
+import { audioChecks } from "./check-audio.ts";
 import { homePhrase, partName, pathSteps, terminalPhrase, whenWords, wireOf } from "./plain.ts";
 import { pathTo, spread, switchStates, type Moved } from "./walk.ts";
 
@@ -31,10 +33,16 @@ import { pathTo, spread, switchStates, type Moved } from "./walk.ts";
  *   its end-of-line resistor at rest, has it at the panel, or has a device that
  *   does not change it (check-supervision.ts);
  * - unprotected: an outdoor antenna's coax that reaches the amplifier with no
- *   grounded surge protector on it (check-surge.ts).
+ *   grounded surge protector on it (check-surge.ts);
+ * - battery: a supply's BAT terminals wired to anything but a battery, or a
+ *   battery landed on one side only (check-battery.ts);
+ * - audio: an audio output into another output or into a terminal that is not
+ *   an audio input, or inputs joined with nothing feeding them (check-audio.ts).
+ *
+ * A part's factoryWiring joins its terminals inside the box like a conductor.
  */
 
-export type ProblemKind = "short" | "unpowered" | "floating" | "open" | "polarity" | "wires" | "overload" | "unwired" | "exposed" | "supervision" | "unprotected";
+export type ProblemKind = "short" | "unpowered" | "floating" | "open" | "polarity" | "wires" | "overload" | "unwired" | "exposed" | "supervision" | "unprotected" | "battery" | "audio";
 
 export interface CircuitProblem {
   readonly kind: ProblemKind;
@@ -177,6 +185,8 @@ export function checkCircuit(spec: TypicalSpec): CircuitReport {
   polarity(net, states, out);
   unpowered(net, states, out);
   for (const p of conductorChecks(net, states)) if (!out.has(p.key)) out.set(p.key, p);
+  for (const p of batteryChecks(net, states)) if (!out.has(p.key)) out.set(p.key, p);
+  for (const p of audioChecks(net)) if (!out.has(p.key)) out.set(p.key, p);
   const rules: CircuitProblem[] = [];
   noConductors(net, rules);
   overload(net, states, rules);

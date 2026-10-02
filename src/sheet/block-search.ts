@@ -26,6 +26,8 @@ export const FIGURE_WORDS: Readonly<Record<FigureId, string>> = {
   chair: "chair seat",
   table: "table desk",
   sofa: "sofa couch lounge",
+  speaker: "speaker horn paging siren strobe ceiling speaker wall speaker spk",
+  equipment: "equipment amplifier amp paging adapter interface head end rack box pa",
 };
 
 export type SearchHit =

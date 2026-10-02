@@ -2,6 +2,7 @@ import { TEXT, WEIGHT, pt, type Box, type Prim } from "./geometry.ts";
 import { placeSymbol } from "./symbols/index.ts";
 import { BUBBLE_R, JB_HALF, elevScale, bubble, doorView, drawCeiling, drawDoor, edges, hiddenBox, leafBox, leafOf, partX, px, py, type DoorView } from "./door-view.ts";
 import { fedThrough, isWired, keyNumbers } from "./parts.ts";
+import { homePartIds } from "./home-part.ts";
 import { conduitCallout, heightDimension, homeRun, viewCaption } from "./annotate.ts";
 import { crashBar, drawTrim } from "./door-openings.ts";
 import type { DoorContext, PartSpec, TypicalSpec } from "./types.ts";
@@ -73,8 +74,9 @@ function onView(p: PartSpec, v: DoorView): boolean {
 function drawViewParts(spec: TypicalSpec, v: DoorView, aff: Record<string, number>, keys: Map<string, number>): Prim[] {
   const out: Prim[] = [];
   const jb = spec.parts.find((p) => p.role === "enclosure");
-  // A remote part (C2's PIM, on the wall by the controller) shows only in the wiring.
-  const shown = spec.parts.filter((p) => onView(p, v) && p.role !== "enclosure" && p.role !== "remote");
+  // A remote part (C2's PIM, on the wall by the controller) and head-end gear a home run lands on (a lock power supply) show only in the wiring.
+  const home = homePartIds(spec);
+  const shown = spec.parts.filter((p) => onView(p, v) && p.role !== "enclosure" && p.role !== "remote" && !home.has(p.id));
   const wired = shown.filter((p) => p.elevation?.conduit ?? (isWired(spec, p.id) && !fedThrough(spec, p.id)));
   // SE-011: the junction box sits over the middle of the door, a 9 pt square (G1's 1.1 pt left of it).
   const jbX = px(v, v.totalIn / 2) + pt(v.ctx.jbDx ?? 0);
@@ -89,6 +91,7 @@ function drawViewParts(spec: TypicalSpec, v: DoorView, aff: Record<string, numbe
     }
   }
   const taps: [number, number][] = [];
+  const routes: [number, number][][] = [];
   const perSide = new Map<number, number>();
   for (const p of wired) {
     if (!jb) break;
@@ -97,10 +100,11 @@ function drawViewParts(spec: TypicalSpec, v: DoorView, aff: Record<string, numbe
     perSide.set(side, k + 1);
     const route = conduitRoute(v, p, aff[p.id]!, jbX, jbY, k);
     out.push({ t: "poly", pts: route, w: WEIGHT.box, tag: "conduit" });
+    routes.push(route);
     const drop = route.findIndex(([vx], j) => j > 0 && Math.abs(vx - route[j - 1]![0]) < 1e-9);
     if (drop > 0 && p.elevation?.tap !== false) taps.push([route[drop]![0], 0]);
   }
-  out.push(...conduitCallout(v, taps));
+  out.push(...conduitCallout(v, taps, routes));
   // Galaxy D2: the floor contact's armored cable runs on from a low box, down and across to the contact, with its own callout.
   for (const p of shown) {
     const src = p.elevation?.from && shown.find((q) => q.id === p.elevation!.from);

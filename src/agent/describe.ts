@@ -1,5 +1,7 @@
 import { cableSpecText, typicalSlotText } from "../document/device-links.ts";
 import type { PlotDocument } from "../document/model.ts";
+import type { Device } from "../document/device.ts";
+import { deviceHome, type HomeHost, type HomeReason } from "../document/closet-homes.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { frameOf } from "../document/frame-hold.ts";
 import { typicalHeading, typicalCode, type Typical } from "../document/typicals.ts";
@@ -71,7 +73,15 @@ export function deviceList(document: PlotDocument, sheetId?: string) {
       cable: cableSpecText(device.cable, document.cableTypes) || null,
       fields: device.fields ?? {},
       patch: Object.fromEntries(Object.entries(device.patch).filter(([, value]) => value)),
+      // The closet its cable runs home to, and why: its own (override), its floor's rule, or the nearest.
+      ...homeOf(document, device),
     }));
+}
+
+function homeOf(document: PlotDocument, device: Device): { closet?: string; closetWhy?: HomeReason } {
+  if (!(document.closets ?? []).length) return {};
+  const home = deviceHome(document as unknown as HomeHost, device);
+  return home ? { closet: home.closet.building ? `${home.closet.name}, ${home.closet.building}` : home.closet.name, closetWhy: home.reason } : {};
 }
 
 /** A wiring spec read back as the terminal editor shows it: parts with terminals, cables with landings. */
@@ -85,14 +95,15 @@ export function wiringView(spec: TypicalSpec) {
       product: part.productId,
       byOthers: part.byOthers ?? false,
       ...(part.drawMa ? { drawMa: part.drawMa } : {}),
+      ...(part.poe ? { poe: part.poe } : {}),
       terminals: part.terminals.map((t) => `${t.name}${t.role ? ` [${t.role}${t.contact ? ` ${t.contact}` : ""}]` : " [no role]"}${t.lead ? ` (${t.lead} lead)` : ""}`),
     })),
     cables: spec.cables.map((cable) => ({
       id: cable.id,
-      code: cable.code,
+      code: cable.code || "no code",
       home: cable.home ?? null,
       conductors: cable.conductors.map((c) => `${c.color} -> ${c.to.length ? c.to.map((r) => `${r.part}.${r.terminal}`).join(" + ") : c.spare ? "spare" : "nowhere"}`),
-      ...(cable.plugTo ? { plugTo: cable.plugTo } : {}),
+      ...(cable.plugTo ? { plugTo: cable.plugJack ? `${cable.plugTo}:${cable.plugJack}` : cable.plugTo } : {}),
     })),
     jumpers: (spec.jumpers ?? []).map((j) => `${j.a.part}.${j.a.terminal} = ${j.b.part}.${j.b.terminal}`),
   };

@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { actionCatalog } from "../src/agent/actions-catalog.ts";
+import { COMMANDS, runCommand } from "../src/agent/commands.ts";
+import type { PlotAction } from "../src/document/model.ts";
+import type { LinkAction } from "../src/document/links/actions.ts";
+import type { ClosetAction } from "../src/document/closet-actions.ts";
+import type { ClosetSettingAction } from "../src/document/wall-fields/actions.ts";
+import type { FrontAction } from "../src/document/front-actions.ts";
+import type { PathwayAction } from "../src/document/pathway-actions.ts";
+
+/**
+ * `plot actions` and `plot act` read the action list from source
+ * (src/agent/actions-catalog.ts). Two checks keep it whole:
+ *
+ * - ALL is every PlotAction type. `tsc` fails (below, `noneMissing`) when
+ *   the union gains a type ALL lacks, and `satisfies` fails on a stale one.
+ *   Vitest then fails if the catalog misses any type in ALL.
+ * - FIRST_WAVE says how an agent reaches each action the first v4 wave
+ *   added: a named command, or `plot act` with the JSON.
+ */
+
+// prettier-ignore
+const ALL = [
+  "addBackbone", "addBlock", "addCableType", "addCloset", "addEquipment", "addLayer", "addMarker", "addNoteItem", "addNotes", "addRun", "addTypical",
+  "applyPatchingExcel", "applyScheduleExcel", "arrayShape", "bendShape", "buildPatchingSchedule", "calibrateDrawingScale", "chamferLines",
+  "clearSelection", "closeSchedule", "copyLibraryTypical", "copyShape", "createFrontSheets", "createSheet", "createUnplacedDevice", "deleteBackbone",
+  "deleteCableType", "deleteCloset", "deleteDevice", "deleteEquipment", "deleteLayer", "deleteMarker", "deleteNote", "deleteRevisionRow",
+  "deleteRun", "deleteSelection", "deleteSheet", "deleteTypical", "deleteView", "drawArc", "drawArrow", "drawCallout", "drawCircle", "drawCloud",
+  "drawDimension", "drawFreehand", "drawLine", "drawMatchLine", "drawPathway", "drawPen", "drawPolygon", "drawPolyline", "drawRectangle", "drawText",
+  "drawView", "drawWall", "drawWalls", "drawZone", "drawZoneDivider", "dropDevice", "dropTestShape", "duplicateMarker", "duplicateSheet",
+  "editBackbone", "editCableType", "editCloset", "editEquipment", "editFront", "editNote", "editPatchingField", "editPathway", "editScheduleField",
+  "editShapeText", "editShapeVertex", "editSymbol", "editTitleBlockField", "editTypical", "editTypicalWiring", "editVerb", "editWalls", "eraseAt",
+  "exportSchedule", "filletLines", "groupSelection", "issueSet", "landRun", "mirrorShape", "moveDevices", "moveItemsToLayer", "moveLayer",
+  "moveMarker", "moveNotes", "movePlan", "moveShapes", "moveSheet", "moveSheetTable", "moveSheetView", "nudgeUnderlay", "offsetLine", "openSchedule",
+  "partialErase", "placeSheetTable", "placeSymbol", "placeUnderlay", "placeUnplacedDevice", "pullIntoViewport", "putScheduleOnSheets", "recordIssue",
+  "removeNotes", "removeSheetTable", "removeUnderlay", "renameLayer", "renameProject", "renumberDevices", "renumberSheets", "renumberTypicals",
+  "resizeBlockOnSheet", "resizeDevice", "resizeNotes", "resizeShape", "resizeSheetByRatio", "retargetMarker", "rotateShape", "scaleShape",
+  "selectCrossing", "selectItems", "selectLasso", "selectMarker", "selectNote", "selectWindow", "setBlockDefaultTypical", "setClosetSetting",
+  "setDeviceCable", "setDeviceLinkText", "setDeviceTag", "setDeviceTypical", "setDeviceView", "setDimensionStyle", "setFloorRule", "setFrontCombine",
+  "setHomeCloset", "setLastOpenSheet", "setLayerColor", "setMainCloset", "setMarkerPuff", "setMatchLineTarget", "setPatchingTableStyle",
+  "setRiserSystems", "setRunEnd", "setRunLabel", "setRunPathway", "setShapeEnd", "setShapeStroke", "setSheetBuilding", "setSheetBuildingFloor",
+  "setSheetLayerHidden", "setSheetLayerLocked", "setSheetViewZoom", "setSymbolStyle", "setTagStyle", "setTextBackground", "setTypicalCode",
+  "setTypicalWiring", "setUnderlayDisplay", "trimAt", "trimShape", "ungroupSelection", "unlinkDimension", "useProjectSymbolSize",
+  // Wave 2 and 2b: front list sheet, riser labels, system diagram, enlarged plans, job mounting heights.
+  "addListSheet", "addSystemDiagram", "enlargedPlan", "moveRiserLabel", "resetMountingHeight", "resetRiserLabels", "setMountingHeight", "setSheetOwnSite",
+] as const satisfies readonly PlotAction["type"][];
+
+// A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.
+type Missing = Exclude<PlotAction["type"], (typeof ALL)[number]>;
+const noneMissing: [Missing] extends [never] ? true : { addToAll: Missing } = true;
+
+type FirstWave = LinkAction["type"] | ClosetAction["type"] | ClosetSettingAction["type"] | FrontAction["type"] | PathwayAction["type"] | "setDeviceTag" | "drawMatchLine" | "setMatchLineTarget" | "putScheduleOnSheets";
+
+/** Each first-wave action and the command that applies it ("act" is `plot act --action '{...}'`). */
+export const FIRST_WAVE = {
+  addCloset: "closet add", editCloset: "closet edit", deleteCloset: "closet delete", setFloorRule: "closet floor-rule", setHomeCloset: "device set",
+  setClosetSetting: "closet wall", setSheetBuilding: "sheet building",
+  setMainCloset: "riser main", addBackbone: "riser backbone add", editBackbone: "riser backbone edit", deleteBackbone: "riser backbone remove", setRiserSystems: "riser systems",
+  addEquipment: "act", editEquipment: "act", deleteEquipment: "act", addRun: "act", deleteRun: "act", setRunEnd: "act", landRun: "act", setRunPathway: "act", setRunLabel: "act",
+  createFrontSheets: "front add", setFrontCombine: "front combine", editFront: "front set", recordIssue: "front revision",
+  drawPathway: "pathway add", editPathway: "pathway edit", setDeviceTag: "device tag", drawMatchLine: "matchline add", setMatchLineTarget: "matchline target",
+  putScheduleOnSheets: "schedule sheets",
+  addListSheet: "act", moveRiserLabel: "act", resetRiserLabels: "act",
+} as const satisfies Record<FirstWave, string>;
+
+describe("plot actions: every desk action is in the catalog", () => {
+  it("lists every PlotAction type, and nothing else", async () => {
+    expect(noneMissing).toBe(true);
+    const catalog = actionCatalog().map((entry) => entry.type);
+    expect([...ALL].filter((type) => !catalog.includes(type))).toEqual([]);
+    expect(catalog.filter((type) => !(ALL as readonly string[]).includes(type))).toEqual([]);
+    const listed = (await runCommand("/nowhere", ["actions"])) as { ok: true; result: { type: string }[] };
+    expect(listed.result.map((entry) => entry.type)).toEqual(catalog);
+  });
+
+  it("reaches every first-wave action by a named command or by plot act", () => {
+    const names = new Set(COMMANDS.map((command) => command.name));
+    const catalog = new Set(actionCatalog().map((entry) => entry.type));
+    for (const [type, command] of Object.entries(FIRST_WAVE)) {
+      expect(catalog.has(type), type).toBe(true);
+      expect(names.has(command), `${type} → ${command}`).toBe(true);
+    }
+  });
+});

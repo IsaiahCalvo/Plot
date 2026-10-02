@@ -115,7 +115,12 @@ const FIGURE_WORD: Readonly<Record<string, string>> = {
   chair: "Chair",
   table: "Table",
   sofa: "Sofa",
+  speaker: "Speaker",
+  equipment: "Equipment",
 };
+
+/** Blocks that share a figure but not a job: the two paging boxes both draw as "equipment". */
+const SERIES_WORD: Readonly<Record<string, string>> = { AMP: "Amplifier", PA: "Paging adapter" };
 
 /**
  * One name per tile. A Block named by its tag prefix ("C") reads as its
@@ -125,7 +130,7 @@ const FIGURE_WORD: Readonly<Record<string, string>> = {
 export function tileWords(document: PlotDocument, block: Block): { name: string; series: string } {
   const series = document.stencil.series.find((item) => item.id === block.seriesId)?.name ?? "";
   const byPrefix = block.name === series;
-  const name = byPrefix ? (FIGURE_WORD[block.figure] ?? block.name) : block.name;
+  const name = byPrefix ? (SERIES_WORD[series] ?? FIGURE_WORD[block.figure] ?? block.name) : block.name;
   return { name, series: series || block.name };
 }
 

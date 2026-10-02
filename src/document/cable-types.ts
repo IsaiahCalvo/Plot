@@ -156,12 +156,12 @@ function text(value: unknown): string {
 
 export function parseCableType(value: unknown): CableType {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new CableTypeError("PLT Cable Type is invalid");
+    throw new CableTypeError("A Cable Type is damaged.");
   }
   const raw = value as Record<string, unknown>;
   const id = text(raw.id);
   const code = text(raw.code).trim();
-  if (!id || !code) throw new CableTypeError("PLT Cable Type needs an id and a code");
+  if (!id || !code) throw new CableTypeError("A Cable Type is damaged: it has no id or no code.");
   return {
     id,
     code,
@@ -182,9 +182,9 @@ export function maxRunField(value: unknown): { maxRunFt?: number } {
 /** A PLT from before Cable Types is seeded from the EDC list. */
 export function parseCableTypes(value: unknown): CableType[] {
   if (value === undefined) return defaultCableTypes();
-  if (!Array.isArray(value)) throw new CableTypeError("PLT Cable Types are invalid");
+  if (!Array.isArray(value)) throw new CableTypeError("The Cable Types are damaged.");
   const list = value.map(parseCableType);
   const ids = new Set(list.map((item) => item.id));
-  if (ids.size !== list.length) throw new CableTypeError("PLT has two Cable Types with one id");
+  if (ids.size !== list.length) throw new CableTypeError("The Cable Types are damaged: two share one id.");
   return list;
 }

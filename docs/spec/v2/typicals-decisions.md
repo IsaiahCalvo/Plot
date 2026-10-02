@@ -78,6 +78,12 @@ Cable-code fixes (2026-10-02, after `audit/doors-v10-final-2.md`; renders and cr
 - Composite door cable (2026-10-02): Prysmian CAROL "banana" cable, 4ERS1S riser by default, 4EPL1S plenum as the alternative. See `docs/reference/edc-standard-parts.md`.
 - Pole cameras (2026-10-02): poles get an Altronix NetWaySP4BTWPX outdoor PoE switch with the PMK2 pole kit, fed by fiber. PhyBridge (EC10, CLEER24) is for reusing coax only.
 
+Isaiah's answers to the audit's open questions (2026-10-02, relayed by the coordinating session):
+
+- CD43 to CD63-E share one stencil, `dome-cd43`, without the CD63's vertical lens-bracket lines. This undoes the round-3 split of `dome-cd63`.
+- Verkada panel layouts keep the termination table (panel-layouts question 5 stands as built).
+- Typical floors (one plan for a group of floors, YY in tags) wait for a later grilling round.
+
 Isaiah's answers, round 1 (2026-10-02). What changed: `docs/ui/build-v4/ANSWERS-ROUND-1.md`.
 
 - 2026-10-02: A door with no access control panel on its floor is not flagged; doors often home-run to a panel on another floor.

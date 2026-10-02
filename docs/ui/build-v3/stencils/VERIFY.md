@@ -42,7 +42,7 @@ Summary: 53 stencils, 118 views. 41 stencils PASS against the maker's own drawin
 | `verkada/controller-ac43` | drawn | front – / 0, side – / 0 | NOT CHECKED: Verkada shows only 3/4 open-door photos. Outline is the published 12.6 × 16.4 × 4.6; door seam and latch schematic. |
 | `verkada/dome-cd22-e` | vector | front 0.991 / 0, side 0.988 / 0 | PASS |
 | `verkada/dome-cd22` | vector | front 0.992 / 0, side 0.99 / 0 | PASS |
-| `verkada/dome-cd43` | vector | front 0.991 / 0, side 0.992 / 0 | PASS. Clean CD43 drawing now used for all six CD43/53/63 models (the CD63 art with vertical lines is gone). |
+| `verkada/dome-cd43` | vector | front 0.991 / 0, side 0.992 / 0 | PASS. One clean CD43 drawing covers all six: CD43, CD43-E, CD53, CD53-E, CD63, CD63-E (CD63 sized to its 4.39 in height). No separate CD63 look and no vertical lines; the old `verkada/dome-cd63` id resolves here (2026-10-02, Isaiah's call). |
 | `verkada/dual-cy53` | traced | front 0.962 / 0, bottom 0.964 / 0, back 0.959 / 0 | PASS. Front, bottom and back match the datasheet drawing (two domes, slots, lens rings). Drawing is not to scale, so fitted to published L, W, H. |
 | `verkada/fisheye-cf83` | traced | bottom 0.98 / 0, side 0.975 / 0 | PASS. Outline, plate and dome match the datasheet drawing; the faint inner rings come through slightly broken, mount-hole dots dropped as specks. |
 | `verkada/horn-bz11` | traced | side 0.99 / 0, plan 0.961 / 0 | PASS. Side matches the install guide line drawing exactly. Plan (from the product photo): silhouette matches; the bracket's lower edge is not drawn. |

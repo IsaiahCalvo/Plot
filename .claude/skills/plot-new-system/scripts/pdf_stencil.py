@@ -20,7 +20,8 @@ views and published sizes are kept. A side/left/right view's width is stored as 
 published depth (d), as is a top view's height.
 """
 import signal
-signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # piped to head: stop quietly
+if hasattr(signal, "SIGPIPE"):  # piped to head: stop quietly (Windows has no SIGPIPE)
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
 import argparse
 import html
 import json
@@ -32,7 +33,8 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True  # keep the skill folder clean
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pdf_stencil_clean import drop_dims, drop_specks, drop_text_shapes, seg_count, to_prims  # noqa: E402
+from pdf_stencil_clean import drop_specks, drop_text_shapes, seg_count, to_prims  # noqa: E402
+from pdf_stencil_dims import dim_words, drop_dims  # noqa: E402
 from pdf_stencil_geom import bbox, lift  # noqa: E402
 from pdf_stencil_preview import preview_svg, write_preview  # noqa: E402
 
@@ -68,7 +70,8 @@ def args():
     a("--depth-in", type=float, help="published depth, stored only")
     a("--size-box", help="x0,y0,x1,y1 points: the part the published size covers (default: all line work)")
     a("--min-seg", type=float, default=0.03, help="inches at full size: drop shapes smaller than this")
-    a("--drop-dims", action="store_true", help="drop thin straight lines cut by the clip, and arrowheads")
+    a("--drop-dims", action="store_true", help="drop dimension marks: dimension, extension and leader lines, "
+      "arrowheads, centerlines, and small glyphs (a diameter sign) beside dimension numbers")
     a("--drop-text-shapes", action="store_true", help="drop rows of small closed shapes (lettering drawn as paths)")
     a("--text-max-h", type=float, default=0.25, help="inches at full size: taller shapes are never lettering")
     a("--note", default="", help="source note, e.g. 'Exterior view, page 2'")
@@ -103,7 +106,7 @@ def inside_git(p: Path):
         return None
 
 
-def scale(a, box):
+def scale(a, box, quiet=False):
     """Inches per point, from the published size and the drawing's box (points)."""
     bw, bh = box[2] - box[0], box[3] - box[1]
     ks = []
@@ -112,11 +115,15 @@ def scale(a, box):
     if a.height_in:
         ks.append(a.height_in / bh)
     if not ks:
-        print("warning: no --width-in or --height-in; taking the PDF at full size (1 pt = 1/72 in)")
+        if not quiet:
+            print("warning: no --width-in or --height-in; taking the PDF at full size (1 pt = 1/72 in)", file=sys.stderr)
         return 1 / 72
-    if len(ks) == 2 and abs(ks[0] - ks[1]) / max(ks) > 0.03:
-        print(f"warning: published width and height disagree with the drawing's shape by "
-              f"{abs(ks[0] - ks[1]) / max(ks):.1%}; check the clip or use --size-box (using their mean)")
+    off = abs(ks[0] - ks[1]) / max(ks) if len(ks) == 2 else 0
+    if off > 0.03 and not quiet:
+        sys.exit(f"The published width and height do not fit the drawn view: its shape is off by {off:.1%} "
+                 f"(drawn {bw:.1f} x {bh:.1f} pt). Pass only the size this view shows (--width-in for its "
+                 f"width or --height-in for its height), or set --size-box around the part that size covers. "
+                 f"Check the clip with pdf_pages.py --render --clip too: a dimension line left in it changes the shape.")
     return sum(ks) / len(ks)
 
 
@@ -133,6 +140,13 @@ def merge(out: Path, a, stencil):
     old = next((s for s in bundle["stencils"] if s["id"] == stencil["id"]), None)
     if old:
         stencil["views"] = {**old.get("views", {}), **stencil["views"]}
+        # Each view keeps its own source (page, clip, note); the look's note lists them all.
+        olds = old.get("source", {})
+        views = olds.get("views") or {v: {k: olds[k] for k in ("url", "page", "note") if k in olds}
+                                      for v in old.get("views", {}) if v != a.view}  # a bundle from before per-view notes
+        views = {**views, **stencil["source"]["views"]}
+        stencil["source"]["views"] = views
+        stencil["source"]["note"] = "; ".join(f"{v}: {s.get('note', '')}" for v, s in views.items()) if len(views) > 1 else views[a.view]["note"]
         stencil["published"] = {**old.get("published", {}), **stencil["published"]}
         olds = {m["model"]: m for m in old.get("models", [])}
         for m in stencil["models"]:
@@ -170,16 +184,20 @@ def main():
     maxw = max((pc["w"] for pc in pieces if pc["w"] is not None), default=0)
     n0 = len(pieces)
     if a.drop_dims:
-        pieces = drop_dims(pieces, clip, maxw)
-    box = bbox(pieces)
-    k = scale(a, bbox_of(a.size_box) if a.size_box else box)
+        pieces = drop_dims(pieces, clip, maxw, dim_words(page, clip))
+    if not pieces:
+        sys.exit("Every shape was dropped; leave off --drop-dims")
+    k = scale(a, bbox_of(a.size_box) if a.size_box else bbox(pieces), quiet=True)
     pieces = drop_specks(pieces, a.min_seg / k)
-    rows = 0
+    rows = []
     if a.drop_text_shapes:
         pieces, rows = drop_text_shapes(pieces, k, a.text_max_h)
+        if a.drop_dims and rows:  # lines and brackets that end at lettering drawn as shapes
+            pieces = drop_dims(pieces, clip, maxw, rows, glyphs="outside")
     if not pieces:
         sys.exit("Every shape was dropped; loosen --min-seg or leave off the drop options")
     box = bbox(pieces)
+    k = scale(a, bbox_of(a.size_box) if a.size_box else box)
     tx = lambda p: ((p[0] - box[0]) * k, (p[1] - box[1]) * k)  # noqa: E731
     prims = to_prims(pieces, tx, maxw)
     size = [round((box[2] - box[0]) * k, 3), round((box[3] - box[1]) * k, 3)]
@@ -190,11 +208,12 @@ def main():
     hk = "d" if a.view in ("top", "bottom", "plan") else "h"
     published = {key: v for key, v in ((wk, a.width_in), (hk, a.height_in), ("d", a.depth_in)) if v}
     sid = f"{a.maker}/{a.look}"
+    note = a.note or f"{a.view} view lifted from the maker's PDF, page {a.page}, clip {a.clip} pt"
     stencil = {
         "id": sid, "maker": a.maker, "model": " / ".join(models), "name": a.name, "kind": a.kind,
         "method": "vector",
-        "source": {"url": a.source, "page": a.page,
-                   "note": a.note or f"{a.view} view lifted from the maker's PDF, clip {a.clip} pt"},
+        "source": {"url": a.source, "page": a.page, "note": note,
+                   "views": {a.view: {"url": a.source, "page": a.page, "clip": a.clip, "note": note}}},
         "published": published, "views": {a.view: view},
         "models": [{"model": m, "name": a.name, "published": published} for m in models],
     }
@@ -207,7 +226,7 @@ def main():
     print(json.dumps({
         "bundle": str(path), "stencil": sid, "view": a.view, "replaced": replaced,
         "size_in": size, "size_box_in": sub, "published": published,
-        "shapes_in_clip": n0, "shapes_kept": len(pieces), "text_rows_dropped": rows,
+        "shapes_in_clip": n0, "shapes_kept": len(pieces), "text_rows_dropped": len(rows),
         "segments": seg_count(prims), "weights": [p["w"] for p in prims],
         "preview_svg": str(pv), "preview_png": str(png) if png else None,
     }, indent=1))

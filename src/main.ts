@@ -1,4 +1,5 @@
 import { onPlanTextRead, usePdfjs, type PdfjsLike } from "./document/plan-text-read.ts";
+import { newProjectDocument } from "./document/new-project.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps } from "./shell/modal-trap.ts";
 import { holdOpenMenus, placeFlyouts } from "./shell/flyouts.ts";
@@ -43,7 +44,6 @@ import {
 } from "./shell/contracts.ts";
 import {
   applyAction,
-  createProject,
   PatchingClashError,
   ScheduleClashError,
   selectedDeviceIds,
@@ -66,6 +66,7 @@ import {
   type PrintScope,
 } from "./document/model.ts";
 import { inspectIssuePdf, issuedPdfName, renderIssuePdf, sheetsForIssue as issuedSheetsInScope } from "./document/print.ts";
+import { sheetCountOnPaper } from "./document/print-paper.ts";
 import { loadVendorArt, vendorArtReady } from "./shell/vendor-art-boot.ts";
 import { issueRecordOf, type RecordFields } from "./sheet/print-issue-record.ts";
 import { isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
@@ -104,6 +105,8 @@ import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawe
 import { chromeState, openLeftPanel, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
 import { commandById, registerCommand, runCommand } from "./shell/command-registry.ts";
+import { enlargedPlanApply } from "./sheet/enlarged-plan-bind.ts";
+import { installEnlargedPlanCommand } from "./sheet/enlarged-plan-command.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
 import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
@@ -987,7 +990,7 @@ function bind(): void {
           } catch (error) {
             state.printPrompt = {
               ...state.printPrompt,
-              error: error instanceof Error ? error.message : "That Patching table style is invalid",
+              error: error instanceof Error ? error.message : "Plot can't use that table style.",
             };
           }
         }
@@ -1700,7 +1703,7 @@ async function confirmPrint(): Promise<void> {
     // the plan names, not the Sheet number (round 7 review).
     const printed = withRoomsFilled(state.document, await roomsForBlankLocations(state.document).catch(() => []));
     await vendorArtReady();
-    const bytes = await renderIssuePdf(printed, scope);
+    const bytes = await renderIssuePdf(printed, scope, prompt.paper);
     const inspection = inspectIssuePdf(bytes);
     const revision = prompt.record ? (prompt.revNumber ?? "").trim() || null : null;
     const fileName = issuedPdfName(state.openPath ? fileNameFromRelativePath(state.openPath) : state.document.project.name, revision);
@@ -1720,21 +1723,22 @@ async function confirmPrint(): Promise<void> {
             fileName,
             document: printed,
             scope,
+            paper: prompt.paper ?? "arch-d",
           }),
         });
         // The copy in the job folder is the one that counts: Open PDF shows that
         // file, and the toast stays long enough to press it (critique 6, finding 9).
         setStatus(
-          `Issued ${issued.pageCount} Arch D Sheet${issued.pageCount === 1 ? "" : "s"} · ${issued.path.split(/[\\/]/).pop() ?? issued.path}`,
+          `Issued ${sheetCountOnPaper(issued.pageCount, prompt.paper)} · ${issued.path.split(/[\\/]/).pop() ?? issued.path}`,
           "ok",
           null,
           { label: "Open PDF", run: () => window.open(`/api/plots/pdf?path=${encodeURIComponent(issued.path)}`, "_blank", "noopener") },
         );
       } catch {
-        setStatus(`Issued ${inspection.pageCount} Arch D Sheet${inspection.pageCount === 1 ? "" : "s"} (download)`);
+        setStatus(`Issued ${sheetCountOnPaper(inspection.pageCount, prompt.paper)} (download)`);
       }
     } else {
-      setStatus(`Issued ${inspection.pageCount} Arch D Sheet${inspection.pageCount === 1 ? "" : "s"} from the unsaved Project`);
+      setStatus(`Issued ${sheetCountOnPaper(inspection.pageCount, prompt.paper)} from the unsaved Project`);
     }
     state.printPrompt = null;
   } catch (error) {
@@ -4491,12 +4495,9 @@ async function createAndSave(): Promise<void> {
     await flushPendingFieldSave();
     // A new Project opens on its first Sheet with "Place floor plan" showing,
     // not on an empty desk that needs one more click (workflow audit 14).
-    // It also starts with the front of the set: A01 Cover, A02 Legend, A03
-    // Drawing List (front-of-set decision 1). Plot fills them from the job.
-    const document = applyAction({
-      document: applyAction({ document: createProject({ name: state.projectName }), action: { type: "createFrontSheets" } }),
-      action: { type: "createSheet", section: "B", buildingFloor: 1 },
-    });
+    // It also starts with the front of the set (A01 Cover, A02 Legend, A03
+    // Drawing List) and EDC's default Typicals: new-project.ts, as `plot job new`.
+    const document = newProjectDocument({ name: state.projectName });
     const saved = await api<PlotResponse>("/api/plots/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -4797,6 +4798,19 @@ function provideSlots(): void {
   });
   currentDocument.provide(() => state.document);
   historyStep.provide((direction) => void (direction === "undo" ? undoStep() : redoStep()));
+  // Enlarged closet plans (G14): the command, and each change as one undo step.
+  installEnlargedPlanCommand();
+  enlargedPlanApply.provide((op, done) => {
+    if (!state.document || !state.selectedSheetId) return;
+    try {
+      state.document = applyTracked({ document: state.document, action: { type: "enlargedPlan", sheetId: state.selectedSheetId, ...op } });
+      render();
+      void persistOpen(done);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Plot can't change that enlarged plan", "error");
+      render();
+    }
+  });
   registerCommand({
     id: "select-all",
     label: "Select all on this Sheet",

@@ -1,10 +1,11 @@
+import { launchChromium } from "./launch-chromium.ts";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { chromium, type Browser, type Page } from "playwright";
+import { type Browser, type Page } from "playwright";
 import { openApp, reloadApp, warmApp } from "./walk-page.ts";
 
 /**
@@ -76,7 +77,7 @@ describe("the sixth review's fixes, in the browser", () => {
 
   beforeAll(async () => {
     server = await startServer();
-    browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
+    browser = await launchChromium();
     await warmApp(browser, server.baseUrl);
   }, 240_000);
 
@@ -163,7 +164,7 @@ describe("the sixth review's fixes, in the browser", () => {
     const broken = page.locator(".open-dialog .landing-row", { hasText: "Broken Copy" });
     await broken.waitFor();
     expect(await broken.getAttribute("class")).toContain("is-damaged");
-    expect(await broken.getAttribute("data-tip")).toBe("Plot can't open Broken Copy.plt. The file is damaged or incomplete.");
+    expect(await broken.getAttribute("data-tip")).toBe("Plot can't open Broken Copy.plt. The file is damaged: its text is garbled or cut short. There is no backup of it yet. Open an older copy of the file if you have one.");
     const good = page.locator(".open-dialog .landing-row", { hasText: "Good One" });
     expect(await good.getAttribute("aria-current")).toBe("true");
     await broken.click();
