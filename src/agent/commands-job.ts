@@ -1,7 +1,10 @@
 import path from "node:path";
 import { readdirSync, statSync } from "node:fs";
 import { listPlotsInJobFolder } from "../document/files.ts";
-import { inspectPlot } from "../document/plot-store.ts";
+import { inspectPlot, renamePlot } from "../document/plot-store.ts";
+import { applyAction } from "../document/model.ts";
+import { existsSync, renameSync } from "node:fs";
+import { journalPathFor } from "./journal.ts";
 import { issuePlot, inspectIssuePdf } from "../document/index.ts";
 import { plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
 import { readFileSync } from "node:fs";
@@ -45,6 +48,22 @@ export const JOB_COMMANDS: Command[] = [
     run: (ctx, args) => {
       const job = openJob(ctx.root, jobArg(args));
       return { job: job.relative, revision: job.revision, ...jobSummary(job.document) };
+    },
+  },
+  {
+    name: "job rename",
+    usage: 'plot job rename <job> --name "New project name"',
+    summary: "Rename the project and its PLT together, as the desk does. Undo it by renaming back.",
+    run: (ctx, args) => {
+      const job = openJob(ctx.root, jobArg(args));
+      const document = applyAction({ document: job.document, action: { type: "renameProject", name: need(args, "name", "the new project name") } });
+      const to = resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), plotFileName(document.project.name)));
+      const saved = renamePlot({ document, from: job.path, to, baseRevision: job.revision });
+      // The command-line undo steps follow the file.
+      for (const [from, dest] of [[journalPathFor(job.path), journalPathFor(to)], [journalPathFor(job.path).replace(/\.json$/, ".last.json"), journalPathFor(to).replace(/\.json$/, ".last.json")]] as const) {
+        if (from !== dest && existsSync(from)) renameSync(from, dest);
+      }
+      return { job: path.relative(ctx.root, to), was: job.relative, label: `Rename Project to ${document.project.name}`, revision: saved.revision };
     },
   },
   {
