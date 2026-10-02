@@ -1,3 +1,4 @@
+import { MATCH_LINE_WEIGHT_IN } from "./match-lines.ts";
 import type { PlanTextBox } from "./plan-text.ts";
 import { isLayerHidden } from "./layers.ts";
 import { textBackgroundOf } from "./text-background.ts";
@@ -194,7 +195,9 @@ export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "st
         drawSymbol(page, shape, o);
         continue;
       }
-      page.strokeRgb(shape.stroke.color).lineWidthIn(shape.stroke.weightIn);
+      // A match line saved at the old 0.03 in weight prints at today's 1 pt, as Schneider's do.
+      const weightIn = shape.geom.kind === "matchline" ? Math.min(shape.stroke.weightIn, MATCH_LINE_WEIGHT_IN) : shape.stroke.weightIn;
+      page.strokeRgb(shape.stroke.color).lineWidthIn(weightIn);
       for (const path of inkPaths(shape)) {
         paintPath(page, path, shape, o);
       }
