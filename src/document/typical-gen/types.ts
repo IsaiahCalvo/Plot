@@ -86,7 +86,9 @@ export type PartKind =
   // Cellular booster typicals: the outdoor (donor) antenna, the indoor (server) antennas, coax splitters and taps.
   | "donorAntenna"
   | "serverAntenna"
-  | "splitter";
+  | "splitter"
+  // A standby battery a supply charges (Altronix BAT + and −).
+  | "battery";
 
 /**
  * How the conductor is held. Data only: every terminal draws as the same open
@@ -149,6 +151,12 @@ export interface Terminal {
  * lines, I/O commons. data: a jack or port a cord plugs into (RJ45, BNC).
  * relayC / relayNO / relayNC: a dry contact's common, normally open and
  * normally closed terminals. ground: earth (a surge protector's ground lug).
+ * battery+ / battery-: a standby battery's terminals, on the battery and on
+ * the supply's BAT screws that charge it and that feed the load from it when
+ * mains power fails. They pair with each other only, never with a device.
+ * audioOut / audioIn: which way audio flows. audioOut drives (a line out, an
+ * amplifier's 70 V output); audioIn listens (a line in, an amplifier's TEL
+ * BAL input, a speaker's tap). Control inputs such as MUSIC MUTE stay signal.
  */
 export type TerminalRole =
   | "source+"
@@ -162,9 +170,27 @@ export type TerminalRole =
   | "relayC"
   | "relayNO"
   | "relayNC"
-  | "ground";
+  | "ground"
+  | "battery+"
+  | "battery-"
+  | "audioOut"
+  | "audioIn";
 
-export const TERMINAL_ROLES: readonly TerminalRole[] = ["source+", "source-", "power+", "power-", "power~", "mains", "signal", "data", "relayC", "relayNO", "relayNC", "ground"];
+export const TERMINAL_ROLES: readonly TerminalRole[] = ["source+", "source-", "power+", "power-", "power~", "mains", "signal", "data", "relayC", "relayNO", "relayNC", "ground", "battery+", "battery-", "audioOut", "audioIn"];
+
+/**
+ * Wiring the maker puts inside a part at the factory: a link from one of its
+ * terminals to another (Altronix AL600ULACM: the supply board's DC output to
+ * the ACM8's Power and Control inputs). The circuit checker treats it as a
+ * real conductor; the wiring diagram draws it dashed inside the box, never as
+ * a jumper outside it. `from` and `to` are terminal names on the same part.
+ */
+export interface FactoryLink {
+  from: string;
+  to: string;
+  /** Words for the trace and the drawing when "Factory wired" is not enough. */
+  note?: string;
+}
 
 export interface PartSpec {
   /** Short id used by connections, e.g. "CR". */
@@ -222,6 +248,8 @@ export interface PartSpec {
   terminals: Terminal[];
   /** Inside the device box: switch or coil pictures, grouped by terminals. */
   internals?: Internal[];
+  /** Links the maker wires inside the part at the factory (FactoryLink). */
+  factoryWiring?: FactoryLink[];
   /** Screw terminal circles this far under the box top, points (Galaxy D2's operator: 6.75, where pigtail circles sit). Default 3.38. */
   pinY?: number;
   /** Contacts drawn high, plates 18 pt and the bus 31.5 pt under the box top, as beside a coil (Galaxy B3's exit device). */
