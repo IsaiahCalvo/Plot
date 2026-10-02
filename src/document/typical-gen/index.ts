@@ -13,7 +13,7 @@ export { wiringDiagram, type Segment, type WiringOut } from "./wiring.ts";
 export { findCrossings, segmentEntersBox, segmentsCross } from "./check.ts";
 export { findCollisions, textBox, type Collision } from "./collisions.ts";
 export { drawingToSvg } from "./svg.ts";
-export { CARD_READER, CARD_READER_OSDP, CARD_READER_SE011, CARD_READER_WIEGAND, DOOR_A1, DOOR_A1_OSDP, L1_WIEGAND, withDoorSize, withWiegandReader } from "./presets/door-a1.ts";
+export { CARD_READER, CARD_READER_OSDP, CARD_READER_SE011, CARD_READER_WIEGAND, DOOR_A1, DOOR_A1_OSDP, L5_WIEGAND, withDoorSize, withWiegandReader } from "./presets/door-a1.ts";
 export { DOOR_STRIKE } from "./presets/door-strike.ts";
 export { CAMERA_N1 } from "./presets/camera-n1.ts";
 export { ELECTRIC_STRIKE, MORTISE_LOCK_REX, exitDevice, maglock, powerTransfer, type ExitDeviceOptions, type MaglockOptions } from "./presets/hardware-locks.ts";

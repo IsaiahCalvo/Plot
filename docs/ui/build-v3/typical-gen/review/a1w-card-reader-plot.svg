@@ -79,7 +79,7 @@
 <text x="0.8992" y="3.9594" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 0.8992 3.9594)">Control Panel</text>
 <path d="M0.8347 4.7882C0.8347 4.7753 0.8137 4.7647 0.7878 4.7647C0.762 4.7647 0.7409 4.7753 0.7409 4.7882C0.7409 4.8011 0.762 4.8117 0.7878 4.8117C0.8137 4.8117 0.8347 4.8011 0.8347 4.7882" stroke-width="0.0035" fill="none"/>
 <path d="M0.7409 4.7885L0.6938 4.7414L0.6628 4.7414" stroke-width="0.0035" fill="none"/>
-<text x="0.6587" y="4.7638" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L1</text>
+<text x="0.6587" y="4.7638" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L5</text>
 <text x="1.863" y="3.9797" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.863 3.9797)">To Access</text>
 <text x="1.9463" y="3.9797" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.9463 3.9797)">Control Panel</text>
 <path d="M1.8817 4.7882C1.8817 4.7753 1.8608 4.7647 1.8349 4.7647C1.8091 4.7647 1.788 4.7753 1.788 4.7882C1.788 4.8011 1.8091 4.8117 1.8349 4.8117C1.8608 4.8117 1.8817 4.8011 1.8817 4.7882" stroke-width="0.0035" fill="none"/>
@@ -131,7 +131,7 @@
 <line x1="0.7878" y1="4.0069" x2="0.7878" y2="8.2569" stroke-width="0.0139"/>
 <path d="M0.8347 8.1944C0.8347 8.1815 0.8137 8.171 0.7878 8.171C0.762 8.171 0.7409 8.1815 0.7409 8.1944C0.7409 8.2074 0.762 8.2179 0.7878 8.2179C0.8137 8.2179 0.8347 8.2074 0.8347 8.1944" stroke-width="0.0035" fill="none"/>
 <path d="M0.7409 8.1947L0.6938 8.1476L0.6628 8.1476" stroke-width="0.0035" fill="none"/>
-<text x="0.6587" y="8.17" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L1</text>
+<text x="0.6587" y="8.17" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">L5</text>
 <line x1="0.7878" y1="8.2569" x2="0.5222" y2="8.3194" stroke-width="0.0035"/>
 <line x1="0.5222" y1="8.3194" x2="0.5222" y2="9.1944" stroke-width="0.0035"/>
 <line x1="0.7878" y1="8.2569" x2="0.616" y2="8.3194" stroke-width="0.0035"/>

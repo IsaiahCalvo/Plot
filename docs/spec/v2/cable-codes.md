@@ -1,0 +1,66 @@
+# Cable codes
+
+One table of cable codes for every system Plot draws. A new job is seeded from it (`src/document/cable-types.ts`); the typicals' default cables and the codes printed on their wiring use it. A saved `.plt` keeps the list it was saved with.
+
+Isaiah's rules (2026-10-01 and 2026-10-02): CAT6 is always A1. REX cable has four conductors (Red, Black, Green, White). Lock cable has two. Door contact has two. Card reader has six (Wiegand) or four (RS-485 / OSDP). Each cable variant a job can mix (CAT6 and CAT6A) has its own code.
+
+## The table
+
+Every row is plenum, indoor unless it says otherwise.
+
+| Code | Cable | Conductors and gauge | System(s) | Source |
+|---|---|---|---|---|
+| A1 | Ethernet, Data (CAT 6) | 23AWG, 4 pair | Every IP device: cameras, readers' controllers, speakers, APs, intercoms, sensors | Schneider (SE-011; Galaxy, 550 Madison and Columbia use A1 for CAT 6A) |
+| A4 | Ethernet, Data (CAT 6A) | 23AWG, 4 pair | Any device a job puts on CAT 6A (Wi-Fi APs, for example) | New |
+| C1 | Low voltage power, discrete wiring | 18AWG, 6 conductors | Access control, general | Schneider (SE-011) |
+| D1 | Low voltage power, discrete wiring | 18AWG, 4 conductors | Door outputs (D2, D5, B4), general | Schneider (SE-011) |
+| D2 | Low voltage power, discrete wiring | 22AWG, 8 conductors | General | Schneider (SE-011) |
+| D3 | Alarm bus (keypad, expander), shielded | 18AWG, 4 conductors, shielded | Intrusion alarm | New |
+| E1 | Low voltage power, discrete wiring | 22AWG, 2 conductors | Door relays, general | Schneider (SE-011) |
+| E2 | Low voltage power, discrete wiring | 18AWG, 2 conductors | General | Schneider (SE-011) |
+| F1 | Low voltage power (intercom, devices) | 16AWG, 2 conductors | Intercom power, device power | Schneider (550 Madison F1) |
+| G1 | RS-485/422 data, audio | 22AWG, 1 pair | Panel and bus wiring | Schneider (SE-011) |
+| G4 | Card reader (OSDP) | 22AWG 1 pair + 18AWG 2 conductors | Access control (SE-011's second reader row) | Schneider (SE-011) |
+| J1 | Coax, RG6/U | 18AWG center, RG6 | Cellular repeater, DAS | Schneider (550 Madison J1, CCTV) |
+| L | Composite door cable: L1, L2, L3, L4 | 12 conductors | Card reader door, RS-485 reader | Schneider (SE-011), lock row fixed |
+| LW | Composite door cable: L5, L2, L3, L4 | 14 conductors | Card reader door, Wiegand reader | New |
+| L1 | Card reader (OSDP, RS-485) | 22AWG 1 pair + 18AWG 2 conductors (4) | Access control | Schneider (SE-011) |
+| L2 | Request to exit | 22AWG, 4 conductors | Access control | Schneider (SE-011) |
+| L3 | Door contact | 22AWG, 2 conductors | Access control | Schneider (SE-011) |
+| L4 | Door lock | 18AWG, 2 conductors | Access control | Schneider (SE-011 had 4 conductors; Galaxy draws 2) |
+| L5 | Card reader (Wiegand) | 22AWG, 3 pair (6) | Access control | New code; cable is Schneider's L1 on 550 Madison and Columbia |
+| N1 | Fiber optic backbone, multimode | 6 strand, indoor / outdoor | Building to building, riser | Schneider (550 Madison N1, 12 strand) |
+| N2 | Fiber optic backbone, single mode | 6 strand, indoor / outdoor | Building to building, riser | Schneider (550 Madison N2, 12 strand) |
+| U1 | Speaker line, 25 V / 70 V | 16AWG, 2 conductors | Paging | New (Plot AV) |
+| U2 | Call switch CAN bus | 24AWG, 4 pair (Cat5e) | Paging | New (Plot AV) |
+| U3 | Alert contact pair (dry contact) | 18AWG, 2 conductors | Paging, sirens | New (Plot AV) |
+| U4 | Page audio (tip, ring) | 22AWG, 1 pair | Paging | New (Plot AV) |
+
+## How the letters work
+
+Schneider gives each kind of cable a letter and each variant a number: A data, B and G data buses, C to F power and discrete wiring, H and J coax, K video pair, L door cables, N fiber. A composite door cable is a bare letter (L on SE-011; L, M, N, O, P on Galaxy). New codes take the right letter and the next number no Schneider set uses for something else. A4 skips A2 and A3, which are CAT 5e 25-pair on 550 Madison.
+
+## Every code in the four Schneider sets
+
+- **SE-011 (Rock Center)**: A1 CAT 6; C1 18/6; D1 18/4; D2 22/8; E1 22/2; E2 18/2; G1 22/1P RS-485; G4 22/1P + 18/2 OSDP reader; L composite; L1 22/1P + 18/2 OSDP reader; L2 22/4 REX; L3 22/2 contact; L4 18/4 lock. Guest-room data set: A1 only.
+- **550 Madison**: A1 CAT 6A; A2 and A3 CAT 5e 25-pair (riser, plenum); B1 24/2P LON; B3 22/1P Infinet; C1 18/6 access reader; D1 18/4 audio; E1 18/2 audio; F1 16/2 power; G1 22/1P, G4 22/2P, G7 18/2P RS-485; H1 RG59 indoor; H4 RG59 outdoor; J1 RG6; K1 22/1P twisted-pair video; L1 22/3P reader; L2 22/4 REX; L3 22/2 contact; L4 18/4 lock or spare; N1 12-strand multimode fiber; N2 12-strand single-mode fiber.
+- **Columbia Site O**: A1 CAT 6A; C1 18/6 access reader; D1 18/4; E1 18/2; G4 22/2P RS-485; L1 22/3P reader; L2 22/4 REX; L3 22/2 contact; L4 18/4 lock.
+- **Galaxy (310 Hudson)**: A1 CAT 6A; B1 18/6 security and sound; D1 18/4 audio; E1 22/2 audio; F1 18/2 power; G1 22/1P RS-485; L1 22/2P OSDP reader (Windy City 415110-OSDP); L2 22/2 REX; L3 22/2 contact; L4 16/2 lock under 250 ft, 14/2 over; composites L, M, N, O, P per door type.
+
+Schneider has no separate CAT 6A code: on Galaxy, 550 Madison and Columbia, A1 is CAT 6A because the whole job was. Under Isaiah's rule A1 stays CAT 6, so CAT 6A needs A4.
+
+## Old jobs
+
+A `.plt` saved before this table keeps its own cable list, so it opens unchanged and its L4 row still says 4 conductors until someone edits it. Copying a library typical into an old job adds any code it is missing (A2 brings LW and L5).
+
+## Open choices
+
+1. CAT 6A takes A4, the first A number no Schneider set uses; I recommend A4 over A6, which reads too much like "CAT 6".
+2. The Wiegand door composite is LW; I recommend keeping it, because Schneider's other single letters (M, N, O, P) already mean other things on Galaxy or 550 Madison.
+3. The lock cable is 18 gauge, as SE-011 had it; I recommend 18 gauge, with 16 gauge (Galaxy) chosen per job for long runs.
+4. The composite L and LW rows have no part number yet; I recommend filling in the banana roll EDC actually stocks once Isaiah names it.
+5. Fiber rows say 6 strand; I recommend leaving the strand count editable per job, since Schneider used 12.
+6. Cellular jobs also run 1/2 inch heliax or 400-series coax; I recommend adding it as J2 when the first cellular typical is built.
+7. U2, the call-switch bus, is Cat5e; I recommend moving it to A1 if EDC pulls CAT 6 there too.
+8. Old jobs keep their 4-conductor L4 row; I recommend leaving saved jobs alone rather than rewriting them on open.
+9. Outdoor and direct-burial CAT 6 for poles has no code; I recommend A7 for it when a pole typical needs it.

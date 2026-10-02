@@ -7,8 +7,8 @@ import type { Typical, TypicalPart } from "./typicals.ts";
 
 /**
  * Built-in Typicals that carry their wiring as data, and the built-in library
- * parts. A2 is A1 with a Wiegand reader (HID Signo terminals 1 to 10) and a
- * six-conductor L1; A5 is the strike door with a REX motion sensor wired by
+ * parts. A2 is A1 with a Wiegand reader (HID Signo terminals 1 to 10) and the
+ * six-conductor L5 (its composite door cable is LW, not L); A5 is the strike door with a REX motion sensor wired by
  * its relay only, its L2 red and black left spare. Both are starting points
  * the terminal editor turns into what a job needs.
  */
@@ -59,7 +59,7 @@ export const BUILTIN_A2: Typical = {
   ],
   operation: DOOR_OPERATION,
   notes: ["Cable Label: xx-Floor Number, yy-Device Number."],
-  defaultCable: { kind: "list", items: [{ cableTypeId: cableTypeIdFor("L"), count: 1 }] },
+  defaultCable: { kind: "list", items: [{ cableTypeId: cableTypeIdFor("LW"), count: 1 }] },
   cableLabelRule: "CR-D-xx-yy",
   pinned: false,
   library: { id: "lib-door-a2", version: 1 },

@@ -43,6 +43,8 @@ Plot's list is Schneider's legend, all "Plenum, Indoor". EDC jobs also use:
 
 ## Conflicts with Isaiah's wiring rules
 
+Fixed 2026-10-02 in `docs/spec/v2/cable-codes.md`: L4 is two conductors, the Wiegand reader cable is L5 (composite LW), CAT 6A is A4, and fiber, coax, shielded 18/4 and 16/2 have codes.
+
 | Rule | Plot today | Conflict? |
 |---|---|---|
 | CAT6 is always A1 | A1 = 23AWG 4P Cat6, used by every camera and IP typical | No. One note: U2 (call-switch bus) is "24AWG 4P (Cat5e)"; if EDC pulls CAT6 everywhere, U2 should be A1 |

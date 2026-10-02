@@ -2,8 +2,9 @@
  * Cable Types: the Project's cable codes (A1 CAT6, L the composite reader
  * cable, E2 lock power ...). The Legend prints them as its Cable Types table
  * (front-of-set decision 12) and a Device's split bubble names them in its
- * bottom-left half. A new Project is seeded from the EDC list below, which is
- * Schneider's Rock Center legend (SE-011, SEC-A02) until EDC types its own.
+ * bottom-left half. A new Project is seeded from the EDC list below: Schneider's
+ * Rock Center legend (SE-011, SEC-A02) fixed to Isaiah's wiring rules, plus the
+ * cables EDC pulls that SE-011 lacks. A saved .plt keeps its own list.
  */
 
 export type CableType = {
@@ -24,23 +25,39 @@ export class CableTypeError extends Error {
   readonly name = "CableTypeError";
 }
 
-type Seed = readonly [code: string, description: string, application: string, maker: string, partNumber: string];
+type Seed = readonly [code: string, description: string, application: string, maker: string, partNumber: string, installation?: string];
 
-/** SE-011 Rev2, SEC-A02 "Cable Types". Every one is plenum, indoor. */
-const SE011_CABLES: readonly Seed[] = [
+/**
+ * EDC's cable codes, one table for every system: docs/spec/v2/cable-codes.md.
+ * Rows from SE-011 Rev2 (SEC-A02) keep Schneider's code and part, except where
+ * Isaiah's wiring rules change the conductors (L4 lock: 2C). Codes from the
+ * other Schneider sets (550 Madison, Columbia, Galaxy) are reused where EDC
+ * needs the same cable; the rest are new and marked so in the doc.
+ */
+const EDC_CABLES: readonly Seed[] = [
+  // CAT6 is always A1, in every system. CAT6A gets its own code so one job can mix them.
   ["A1", "23AWG – 4P", "Ethernet, Data (CAT 6)", "Belden", "24130091000"],
+  ["A4", "23AWG – 4P", "Ethernet, Data (CAT 6A)", "", ""],
   ["C1", "18AWG – 6C", "Low Voltage Power, Discrete Wiring", "Remee", "725228S"],
   ["D1", "18AWG – 4C", "Low Voltage Power, Discrete Wiring", "Remee", "725184"],
   ["D2", "22AWG – 8C", "Low Voltage Power, Discrete Wiring", "Belden", "6506UE"],
+  ["D3", "18AWG – 4C, Shielded", "Alarm Bus (Keypad, Expander)", "", ""],
   ["E1", "22AWG – 2C", "Low Voltage Power, Discrete Wiring", "Belden", "6500FE"],
   ["E2", "18AWG – 2C", "Low Voltage Power, Discrete Wiring", "Belden", "6300FE"],
+  ["F1", "16AWG – 2C", "Low Voltage Power (Intercom, Devices)", "Belden", "6200UE"],
   ["G1", "22AWG – 1P", "RS-485/422 Data, Audio", "Belden", "82761"],
   ["G4", "22AWG – 1P, 18AWG – 2C", "Card Reader (OSDP)", "Remee", "725936"],
-  ["L", "L1, L2, L3, L4", "Access Control Card Reader Door", "Remee", "725937"],
-  ["L1", "22AWG – 1P, 18AWG – 2C", "Card Reader (OSDP)", "Remee", "725936"],
+  ["J1", "18AWG – RG6/U", "Coax, Cellular Repeater / DAS", "", ""],
+  // Door composites: L with the 4-conductor RS-485 reader, LW with the 6-conductor Wiegand one.
+  ["L", "L1, L2, L3, L4", "Access Control Card Reader Door (OSDP)", "", ""],
+  ["LW", "L5, L2, L3, L4", "Access Control Card Reader Door (Wiegand)", "", ""],
+  ["L1", "22AWG – 1P, 18AWG – 2C", "Card Reader (OSDP, RS-485)", "Remee", "725936"],
   ["L2", "22AWG – 4C", "Request to Exit", "Remee", "725224"],
   ["L3", "22AWG – 2C", "Door Contact", "Remee", "725220"],
-  ["L4", "18AWG – 4C", "Door Lock", "Remee", "725184"],
+  ["L4", "18AWG – 2C", "Door Lock", "Belden", "6300FE"],
+  ["L5", "22AWG – 3P", "Card Reader (Wiegand)", "Belden", "6542FE"],
+  ["N1", "6 Strand, Multimode", "Fiber Optic Backbone", "", "", "Indoor / Outdoor"],
+  ["N2", "6 Strand, Single Mode", "Fiber Optic Backbone", "", "", "Indoor / Outdoor"],
   // Paging (AV typicals, family V): not on SE-011. U is in no cable legend or
   // typical family of the four Schneider jobs or Elyon's AV set, so the codes
   // read as paging cables only. Maker left for the job to fill.
@@ -56,12 +73,12 @@ export function cableTypeIdFor(code: string): string {
 }
 
 export function defaultCableTypes(): CableType[] {
-  return SE011_CABLES.map(([code, description, application, maker, partNumber]) => ({
+  return EDC_CABLES.map(([code, description, application, maker, partNumber, installation]) => ({
     id: cableTypeIdFor(code),
     code,
     description,
     application,
-    installation: "Plenum, Indoor",
+    installation: installation ?? "Plenum, Indoor",
     maker,
     partNumber,
   }));
