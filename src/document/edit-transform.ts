@@ -94,6 +94,7 @@ function carriedFields(device: Device): Partial<Device> {
     ...(device.fields ? { fields: structuredClone(device.fields) } : {}),
     ...(device.view ? { view: structuredClone(device.view) } : {}),
     ...(device.homeClosetId ? { homeClosetId: device.homeClosetId } : {}),
+    ...(device.rotationDeg ? { rotationDeg: device.rotationDeg } : {}),
   };
 }
 

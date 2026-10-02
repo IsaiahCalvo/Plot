@@ -217,7 +217,7 @@ import { IssueError, validateIssueSet, type PrintScope } from "./print.ts";
 import { defaultCableTypes, parseCableTypes, type CableType } from "./cable-types.ts";
 import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
-import { parseTagAt } from "./device.ts";
+import { normalRotation, parseTagAt } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import {
   applyTypicalAction,
@@ -506,6 +506,7 @@ export type PlotAction =
   | { readonly type: "setDeviceView"; readonly deviceId: string; readonly view: DeviceViewPatch }
   /** Pin a Device's tag where he dragged it, or null to let Plot place it again. */
   | { readonly type: "setDeviceTag"; readonly deviceIds: readonly string[]; readonly at: { readonly dxIn: number; readonly dyIn: number } | null }
+  | { readonly type: "setDeviceRotation"; readonly deviceIds: readonly string[]; readonly rotationDeg: number }
   | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number; readonly pathwayIds?: readonly string[] }
   | { readonly type: "resizeBlockOnSheet"; readonly sheetId: string; readonly blockId: string; readonly widthIn: number; readonly heightIn: number }
   | { readonly type: "resizeSheetByRatio"; readonly sheetId: string; readonly ratio: number }
@@ -2094,6 +2095,19 @@ function applyActionCore(input: {
       const { view: _old, ...rest } = device;
       const next: Device = view ? { ...rest, view } : rest;
       return withDevices(document, document.devices.map((item, i) => (i === at ? next : item)), input.now);
+    }
+    case "setDeviceRotation": {
+      const deg = normalRotation(action.rotationDeg);
+      if (deg === null) throw new PlotDocumentError("Type the turn in degrees, like 90");
+      const ids = new Set(action.deviceIds);
+      let changed = false;
+      const devices = document.devices.map((device) => {
+        if (!ids.has(device.id) || (device.rotationDeg ?? 0) === deg) return device;
+        changed = true;
+        const { rotationDeg: _old, ...rest } = device;
+        return deg ? { ...rest, rotationDeg: deg } : rest;
+      });
+      return changed ? withDevices(document, devices, input.now) : document;
     }
     case "setDeviceTag": {
       const ids = new Set(action.deviceIds);

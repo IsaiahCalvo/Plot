@@ -225,6 +225,7 @@ const LABELS: Record<string, string | null> = {
   // Sheets and the Project.
   renameProject: "Rename Project",
   setSymbolStyle: "Change symbol size",
+  setPrintPaper: "Change paper size",
   useProjectSymbolSize: "Use Project symbol size",
   renameLayer: "Rename Layer",
   createSheet: "Add Sheet",
@@ -249,6 +250,7 @@ const LABELS: Record<string, string | null> = {
   resizeDevice: "Resize Device",
   setDeviceView: "Change camera view",
   setDeviceTag: "Move tag",
+  setDeviceRotation: "Turn Device",
   moveDevices: "Move Devices",
   resizeBlockOnSheet: "Resize Block on this Sheet",
 

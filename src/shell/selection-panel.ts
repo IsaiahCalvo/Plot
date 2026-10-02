@@ -241,6 +241,7 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
       { edit: "device-w", value: num(placed.widthIn), label: "Width", unit: "in", numeric: true, data: who },
       { edit: "device-h", value: num(placed.heightIn), label: "Height", unit: "in", numeric: true, data: who },
     ))}
+    ${row("Rotation", input({ edit: "device-turn", value: String(device.rotationDeg ?? 0), label: "Rotation, degrees clockwise", unit: "°", numeric: true, data: who }))}
     ${device.sizeOverride ? row("Size", `<button type="button" class="pp-btn pp-btn-inline" data-pp-project-size ${who} title="Give this Device the Project symbol size again">Use Project size</button>`) : ""}`
     : row("Placement", `<button type="button" class="pp-btn pp-btn-inline" data-place-unplaced="${esc(device.id)}" title="Or drag it from the Unplaced list onto the plan">Place on this Sheet</button>`);
   // Location fills itself from the room (Zone) the Device sits in, shown gray;
@@ -864,6 +865,12 @@ function actionFor(field: PanelField): Edit | string | null {
       if (typeof widthIn === "string") return widthIn;
       if (typeof heightIn === "string") return heightIn;
       return { action: { type: "resizeDevice", deviceId, widthIn, heightIn }, done: "Device resized" };
+    }
+    case "device-turn": {
+      const value = finite(field);
+      if (typeof value === "string") return "Type the turn in degrees, like 90";
+      const rotationDeg = ((Math.round(value) % 360) + 360) % 360;
+      return { action: { type: "setDeviceRotation", deviceIds: [deviceId], rotationDeg }, done: rotationDeg ? `Device turned to ${rotationDeg}°` : "Device upright" };
     }
     case "device-x":
     case "device-y": {
