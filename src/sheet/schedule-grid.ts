@@ -134,7 +134,7 @@ function markRows(state: Live): void {
   });
   const keys = state.view.columns.map((column) => column.key);
   // A cell whose column takes typing but whose row cannot (a composite
-  // cable's part, a total) reads like the grey read-only cells.
+  // cable's part, a total) reads like the gray read-only cells.
   if (state.view.locked?.size) {
     rows.forEach((row, y) => {
       keys.forEach((key, x) => {

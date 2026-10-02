@@ -290,7 +290,7 @@ function gridSlotHtml(input: { kind: OpenScheduleKind; empty: string; rows: numb
   const hint = input.kind === "bom"
     ? `<p class="sc-grid-hint" data-schedule-hint>Plot counts this table from the plan, the Typicals and the cables. To change a count, change those. Pick a row to find its Devices on the plan.</p>`
     : isReadOnlyScheduleKind(input.kind)
-    ? `<p class="sc-grid-hint" data-schedule-hint>Plot fills this table from the plan, the Typicals and the cables. Type in a white cell to change that Device; grey cells follow the plan. Ctrl+Z takes an edit back. Pick a row to find its Device on the plan.</p>`
+    ? `<p class="sc-grid-hint" data-schedule-hint>Plot fills this table from the plan, the Typicals and the cables. Type in a white cell to change that Device; gray cells follow the plan. Ctrl+Z takes an edit back. Pick a row to find its Device on the plan.</p>`
     : `<p class="sc-grid-hint" data-schedule-hint>Arrows, Tab and Enter move. Type to replace, F2 to edit. Paste a block from Excel. Click a header arrow to sort. Pick a row to find its Device on the plan.${doors}</p>`;
   return `
       <div class="schedule-table-wrap sc-wrap" data-schedule-grid-wrap>
