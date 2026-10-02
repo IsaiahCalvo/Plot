@@ -5,6 +5,12 @@ import { JOB_COMMANDS } from "./commands-job.ts";
 import { DEVICE_COMMANDS } from "./commands-device.ts";
 import { TYPICAL_COMMANDS } from "./commands-typical.ts";
 import { LIBRARY_COMMANDS } from "./commands-library.ts";
+import { CLOSET_COMMANDS } from "./commands-closet.ts";
+import { RISER_COMMANDS } from "./commands-riser.ts";
+import { PATHWAY_COMMANDS } from "./commands-pathway.ts";
+import { SCHEDULE_COMMANDS } from "./commands-schedule.ts";
+import { FRONT_COMMANDS } from "./commands-front.ts";
+import { PANEL_COMMANDS } from "./commands-panel.ts";
 import type { Command } from "./command-types.ts";
 
 /**
@@ -13,13 +19,25 @@ import type { Command } from "./command-types.ts";
  * from tests. Docs: docs/agents/plot-for-agents.md.
  */
 
-export const COMMANDS: readonly Command[] = [...JOB_COMMANDS, ...DEVICE_COMMANDS, ...TYPICAL_COMMANDS, ...LIBRARY_COMMANDS];
+export const COMMANDS: readonly Command[] = [
+  ...JOB_COMMANDS,
+  ...DEVICE_COMMANDS,
+  ...TYPICAL_COMMANDS,
+  ...LIBRARY_COMMANDS,
+  // The first v4 wave: closets, riser, pathways and the plan, schedules, front of the set, panels.
+  ...CLOSET_COMMANDS,
+  ...RISER_COMMANDS,
+  ...PATHWAY_COMMANDS,
+  ...SCHEDULE_COMMANDS,
+  ...FRONT_COMMANDS,
+  ...PANEL_COMMANDS,
+];
 
 export type CommandReply = { ok: true; command: string; result: unknown } | { ok: false; command?: string; error: string; usage?: string };
 
-/** The command the words name: the longest name that starts them ("typical new" before "typical"). */
+/** The command the words name: the longest name that starts them ("riser backbone add" before "riser"). */
 export function findCommand(words: readonly string[]): { command: Command; rest: string[] } | null {
-  for (const size of [2, 1]) {
+  for (const size of [3, 2, 1]) {
     const name = words.slice(0, size).join(" ");
     const command = COMMANDS.find((c) => c.name === name);
     if (command) return { command, rest: words.slice(size) };

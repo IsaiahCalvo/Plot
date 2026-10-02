@@ -1,0 +1,179 @@
+import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { isPathwayKind, pathwayFeet, pathwayLabel, planScaleOf, PATHWAY_KINDS, type PathwayKind } from "../document/pathways.ts";
+import type { PathwayPatch } from "../document/pathway-actions.ts";
+import { allSheets, drawingNumber } from "../document/sheet.ts";
+import { ArgsError, arg, flag, flags, need, num, parsePairArg, type Args } from "./args.ts";
+import { findDeviceRef, findPathwayRef, findSheetRef } from "./refs.ts";
+import { read, write, type Command } from "./command-types.ts";
+
+/**
+ * Cable pathways on a plan Sheet (home run, conduit, J-hooks, cable tray),
+ * named "B01/2": the Sheet, then the pathway's number on it. Points are
+ * Viewport inches, like Device spots. Also the plan's tag and match-line
+ * edits the floor-plan work added.
+ */
+
+const round = (n: number) => Math.round(n * 1000) / 1000;
+
+export function pathwayList(document: PlotDocument, sheetId?: string) {
+  const tags = new Map(document.devices.map((device) => [device.id, device.name]));
+  return allSheets(document)
+    .filter((sheet) => !sheetId || sheet.id === sheetId)
+    .flatMap((sheet) =>
+      (sheet.pathways ?? []).map((pathway, index) => ({
+        pathway: `${drawingNumber(sheet.id)}/${index + 1}`,
+        id: pathway.id,
+        sheet: drawingNumber(sheet.id),
+        kind: pathway.kind,
+        label: pathwayLabel(pathway),
+        ...(pathway.size ? { size: pathway.size } : {}),
+        ...(pathway.toLabel ? { to: pathway.toLabel } : {}),
+        ...(pathway.spacingFt ? { spacingFt: pathway.spacingFt } : {}),
+        points: pathway.points.map((point) => [round(point.xIn), round(point.yIn)]),
+        devices: pathway.deviceIds.map((id) => tags.get(id) ?? id),
+        // Real feet along the route at the plan's scale; null with no scaled plan.
+        lengthFt: pathwayFeet(pathway.points, planScaleOf(sheet)),
+      })),
+    );
+}
+
+/** "1,1 5,1 5,4" (or "1,1;5,1;5,4") as Viewport points. */
+function pointsArg(text: string): { xIn: number; yIn: number }[] {
+  return text
+    .split(/[;\s]+/)
+    .filter(Boolean)
+    .map((pair) => {
+      const [x, y, extra] = pair.split(",").map(Number);
+      if (x === undefined || y === undefined || extra !== undefined || !Number.isFinite(x) || !Number.isFinite(y)) throw new ArgsError(`--points takes x,y pairs, like "1,1 5,1 5,4" (not "${pair}")`);
+      return { xIn: x, yIn: y };
+    });
+}
+
+function kindArg(args: Args): PathwayKind | undefined {
+  const kind = flag(args, "kind");
+  if (kind === undefined) return undefined;
+  if (!isPathwayKind(kind)) throw new ArgsError(`--kind is one of ${PATHWAY_KINDS.join(", ")}, not "${kind}"`);
+  return kind;
+}
+
+function patchArgs(document: PlotDocument, args: Args): PathwayPatch {
+  const patch: { -readonly [K in keyof PathwayPatch]: PathwayPatch[K] } = {};
+  const kind = kindArg(args);
+  if (kind) patch.kind = kind;
+  if (flag(args, "size") !== undefined) patch.size = flag(args, "size");
+  if (flag(args, "to") !== undefined) patch.toLabel = flag(args, "to");
+  const spacing = num(args, "spacing");
+  if (spacing !== undefined) patch.spacingFt = spacing;
+  if (flag(args, "points") !== undefined) patch.points = pointsArg(flag(args, "points")!);
+  if (flag(args, "devices") !== undefined) patch.deviceIds = flags(args, "devices").map((tag) => findDeviceRef(document, tag).id);
+  return patch;
+}
+
+const KINDS = PATHWAY_KINDS.join("|");
+
+export const PATHWAY_COMMANDS: Command[] = [
+  {
+    name: "pathway list",
+    usage: "plot pathway list <job> [--sheet B01]",
+    summary: "Every cable pathway: B01/1, kind, label, points, the Devices it serves, and its length in feet.",
+    run: (ctx, args) => read(ctx, args, (doc) => pathwayList(doc, flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined)),
+  },
+  {
+    name: "pathway add",
+    usage: `plot pathway add <job> --sheet B01 --kind ${KINDS} --points "1,1 5,1 5,4" [--size 3/4"] [--to IDF-1] [--spacing 4] [--devices C-1-01,C-1-02]`,
+    summary: "Draw a pathway on a plan Sheet. Devices the route passes join it; --devices adds others.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
+        const kind = kindArg(args);
+        if (!kind) throw new ArgsError(`Give --kind (${KINDS})`);
+        const patch = patchArgs(doc, args);
+        if (!patch.points) throw new ArgsError('Give --points, like "1,1 5,1 5,4"');
+        const action: PlotAction = { type: "drawPathway", sheetId: sheet.id, kind, points: patch.points, size: patch.size, toLabel: patch.toLabel, spacingFt: patch.spacingFt, deviceIds: patch.deviceIds };
+        return [action];
+      }),
+  },
+  {
+    name: "pathway edit",
+    usage: `plot pathway edit <job> <B01/1> [--kind ${KINDS}] [--size 1"] [--to IDF-2] [--spacing 5] [--points "..."] [--devices C-1-01,...]`,
+    summary: "Change a pathway: its kind, size, closet end, J-hook spacing, route or Devices.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const { sheet, pathway } = findPathwayRef(doc, arg(args, 1, "the pathway, like B01/1"));
+        const patch = patchArgs(doc, args);
+        if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --kind, --size, --to, --spacing, --points or --devices");
+        return [{ type: "editPathway", sheetId: sheet.id, pathwayId: pathway.id, patch }];
+      }),
+  },
+  {
+    name: "pathway delete",
+    usage: "plot pathway delete <job> <B01/1...>",
+    summary: "Delete pathways, as Delete does with them picked.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const refs = args.positional.slice(1);
+        if (!refs.length) throw new ArgsError("Name at least one pathway, like B01/1");
+        const found = refs.map((ref) => findPathwayRef(doc, ref));
+        const sheets = [...new Set(found.map((item) => item.sheet.id))];
+        return sheets.flatMap((sheetId): PlotAction[] => [
+          { type: "selectItems", sheetId, items: found.filter((item) => item.sheet.id === sheetId).map((item) => ({ kind: "pathway", id: item.pathway.id })) },
+          { type: "deleteSelection" },
+        ]);
+      }),
+  },
+  {
+    name: "device tag",
+    usage: "plot device tag <job> <device...> (--at dx,dy | --back)",
+    summary: "Pin a Device's tag bubble at an offset from it (paper inches, within 6 in), or --back to let Plot place it again.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const refs = args.positional.slice(1);
+        if (!refs.length) throw new ArgsError("Name at least one Device by its tag");
+        const at = flag(args, "back") !== undefined ? null : parsePairArg(args, "at", "the offset, like 0.4,-0.3, or --back");
+        return [{ type: "setDeviceTag", deviceIds: refs.map((ref) => findDeviceRef(doc, ref).id), at: at ? { dxIn: at.x, dyIn: at.y } : null }];
+      }),
+  },
+  {
+    name: "matchline add",
+    usage: "plot matchline add <job> --sheet B01 --from x,y --to x,y [--target B02]",
+    summary: "Draw a match line on a plan Sheet, pointed at the Sheet the plan carries on to.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet"));
+        const a = parsePairArg(args, "from", "one end");
+        const b = parsePairArg(args, "to", "the other end");
+        const target = flag(args, "target");
+        return [{ type: "drawMatchLine", sheetId: sheet.id, a: { xIn: a.x, yIn: a.y }, b: { xIn: b.x, yIn: b.y }, targetSheetId: target ? findSheetRef(doc, target).id : null }];
+      }),
+  },
+  {
+    name: "matchline list",
+    usage: "plot matchline list <job>",
+    summary: "Every match line: its Sheet, number there (B01/1), ends and target Sheet.",
+    run: (ctx, args) => read(ctx, args, matchLines),
+  },
+  {
+    name: "matchline target",
+    usage: "plot matchline target <job> <B01/1> --target B02|none",
+    summary: "Point a match line at another Sheet.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const ref = arg(args, 1, "the match line, like B01/1");
+        const hit = matchLines(doc).find((line) => line.matchline.toUpperCase() === ref.toUpperCase() || line.id === ref);
+        if (!hit) throw new ArgsError(`There is no match line "${ref}". This job has: ${matchLines(doc).map((line) => line.matchline).join(", ") || "none yet"}.`);
+        const want = need(args, "target", "the Sheet, or none");
+        return [{ type: "setMatchLineTarget", sheetId: findSheetRef(doc, hit.sheet).id, shapeId: hit.id, targetSheetId: /^none$/i.test(want) ? null : findSheetRef(doc, want).id }];
+      }),
+  },
+];
+
+export function matchLines(document: PlotDocument) {
+  return allSheets(document).flatMap((sheet) =>
+    sheet.shapes
+      .filter((shape) => shape.geom.kind === "matchline")
+      .map((shape, index) => {
+        const geom = shape.geom as { a: { xIn: number; yIn: number }; b: { xIn: number; yIn: number }; targetSheetId: string | null };
+        return { matchline: `${drawingNumber(sheet.id)}/${index + 1}`, id: shape.id, sheet: drawingNumber(sheet.id), from: [round(geom.a.xIn), round(geom.a.yIn)], to: [round(geom.b.xIn), round(geom.b.yIn)], target: geom.targetSheetId ? drawingNumber(geom.targetSheetId) : null };
+      }),
+  );
+}

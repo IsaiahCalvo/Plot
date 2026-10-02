@@ -1,5 +1,7 @@
 import { cableSpecText, typicalSlotText } from "../document/device-links.ts";
 import type { PlotDocument } from "../document/model.ts";
+import type { Device } from "../document/device.ts";
+import { deviceHome, type HomeHost, type HomeReason } from "../document/closet-homes.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { frameOf } from "../document/frame-hold.ts";
 import { typicalHeading, typicalCode, type Typical } from "../document/typicals.ts";
@@ -71,7 +73,15 @@ export function deviceList(document: PlotDocument, sheetId?: string) {
       cable: cableSpecText(device.cable, document.cableTypes) || null,
       fields: device.fields ?? {},
       patch: Object.fromEntries(Object.entries(device.patch).filter(([, value]) => value)),
+      // The closet its cable runs home to, and why: its own (override), its floor's rule, or the nearest.
+      ...homeOf(document, device),
     }));
+}
+
+function homeOf(document: PlotDocument, device: Device): { closet?: string; closetWhy?: HomeReason } {
+  if (!(document.closets ?? []).length) return {};
+  const home = deviceHome(document as unknown as HomeHost, device);
+  return home ? { closet: home.closet.building ? `${home.closet.name}, ${home.closet.building}` : home.closet.name, closetWhy: home.reason } : {};
 }
 
 /** A wiring spec read back as the terminal editor shows it: parts with terminals, cables with landings. */
