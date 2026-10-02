@@ -9,7 +9,7 @@
 import { chromium } from "playwright";
 import { openJob, walkContext } from "./lib/oss-walk-kit.mjs";
 import { readJob, resetPathwaysJob } from "./lib/pathways-kit.mjs";
-import { checkCopyPaste, checkFollow, checkRotate, checkSameSpot } from "./lib/floor-plans-v4b-checks.mjs";
+import { checkCopyPaste, checkFollow, checkRotate, checkSameSpot, checkTypedMove } from "./lib/floor-plans-v4b-checks.mjs";
 
 const [baseUrl, outDir] = process.argv.slice(2);
 if (!baseUrl || !outDir) throw new Error("Usage: node scripts/floor-plans-v4b-walk.mjs <base url> <out dir>");
@@ -39,6 +39,7 @@ await pass("desk-1440", { width: 1440, height: 900 }, async (ctx, page, file) =>
   await checkFollow(ctx, page, file);
   await checkCopyPaste(ctx, page, file);
   await checkRotate(ctx, page, file);
+  await checkTypedMove(ctx, page, file);
   await checkSameSpot(ctx, page, file);
   // Refresh: the stack still shows two symbols, from the saved job.
   await page.reload({ waitUntil: "networkidle" });

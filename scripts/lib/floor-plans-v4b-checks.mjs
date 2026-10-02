@@ -138,3 +138,44 @@ export async function checkSameSpot(ctx, page, file) {
   await page.keyboard.press("Escape");
   return deviceId(job, "C-1-02");
 }
+
+/**
+ * Move C-1-04 twice with typed distances (2 ft then 1 ft at the plan's
+ * 3/16" scale): the second is 1, not 21, and both run straight right. Then a
+ * bad value keeps Move open and says so.
+ */
+export async function checkTypedMove(ctx, page, file) {
+  const vp = await viewportMapper(page);
+  const first = readJob(file);
+  const start = placeOf(first, "C-1-04");
+  const sheet = first.sections.flatMap((section) => section.sheets).find((item) => item.id === "B1");
+  const perFt = sheet.viewport.underlay.pageScales[0].paperInPerWorldIn * 12;
+  const move = async (typed) => {
+    const at = await centerOf(page, "C-1-04");
+    await page.mouse.click(at.x, at.y);
+    await page.keyboard.press("m");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(150);
+    await page.mouse.click(at.x, at.y);
+    // A little off true right, as a hand is: the direction squares up.
+    await page.mouse.move(at.x + vp.k * 4, at.y + 3, { steps: 4 });
+    if (typed === "abc") {
+      // Letters are commands on the desk, so a bad value comes in through the pill itself.
+      await page.fill('[data-edit-arg="distance"]', typed);
+    } else {
+      await page.keyboard.type(typed);
+    }
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+  };
+  await move("2");
+  await move("1");
+  const job = await waitForJob(file, (j) => near(placeOf(j, "C-1-04").xIn, start.xIn + 3 * perFt, 0.01));
+  const end = placeOf(job, "C-1-04");
+  ctx.report("typed-move-replaces-last-value", near(end.xIn, start.xIn + 3 * perFt, 0.01) && near(end.yIn, start.yIn, 0.005), { dx: end.xIn - start.xIn, dy: end.yIn - start.yIn, want: 3 * perFt });
+  await move("abc");
+  const said = (await page.evaluate(() => document.body.innerText.match(/Type a distance above 0[^\n]*/)?.[0])) ?? "";
+  ctx.report("bad-distance-says-so", said.length > 0 && near(placeOf(readJob(file), "C-1-04").xIn, end.xIn, 0.01), { said });
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+}

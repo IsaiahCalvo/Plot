@@ -85,7 +85,7 @@ export function paintPreview(): void {
   let marks = "";
   if (s.cursor && s.tool === "mirror") marks = guideSvg(base, s.cursor, zoom);
   else if (s.cursor && s.tool !== "polar") {
-    const typed = s.tool === "move" || s.tool === "copy" || s.tool === "array" ? targetPoint(base, s.cursor, scaleOf(desk.sheet)) : null;
+    const typed = s.tool === "move" || s.tool === "copy" || s.tool === "array" ? targetPoint(base, s.cursor, scaleOf(desk.sheet), s.aim ?? s.cursor) : null;
     marks = bandSvg(base, typed ?? s.cursor, zoom, scaleOf(desk.sheet));
   }
   paintEditOverlay(overlay, plan ? ghostSvg(picks, plan.placements) : "", marks, zoom);
@@ -114,6 +114,7 @@ export function send(action: PlotAction, word: string, once: boolean): boolean {
     s.points = [];
     s.shapes = [];
     s.cursor = null;
+    s.typed = [];
   }
   repaint();
   return ok;

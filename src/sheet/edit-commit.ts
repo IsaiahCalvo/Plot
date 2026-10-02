@@ -14,7 +14,7 @@ import type { Point } from "../document/geom.ts";
 import type { PickItem } from "../document/select.ts";
 import { parseTypedLength } from "./canvas-feedback.ts";
 import type { EditTool } from "./edit-spec.ts";
-import { modeOf, numberArg, rawArg } from "./edit-state.ts";
+import { editSession, modeOf, numberArg, rawArg } from "./edit-state.ts";
 
 /**
  * Turns the running command into numbers: where the cursor or the typed
@@ -49,11 +49,19 @@ export function middleOf(picks: EditPicks): Point {
   return { xIn: (x0 + x1) / 2, yIn: (y0 + y1) / 2 };
 }
 
+/** Within this many degrees of a right angle, a pointed direction is that right angle (Rayon's ortho pull). */
+const SQUARE_PULL_DEG = 7.5;
+
+function squareUp(deg: number): number {
+  const right = Math.round(deg / 90) * 90;
+  return Math.abs(deg - right) <= SQUARE_PULL_DEG ? right : deg;
+}
+
 /** Where the second point lands: a typed distance and angle, else the cursor. */
-export function targetPoint(base: Point, cursor: Point | null, scale: number | null): Point | null {
+export function targetPoint(base: Point, cursor: Point | null, scale: number | null, aim: Point | null = cursor): Point | null {
   const typedDistance = parseTypedLength(rawArg("distance"), scale);
   const typedAngle = rawArg("angle") === "" ? null : Number(rawArg("angle"));
-  const angle = typedAngle !== null && Number.isFinite(typedAngle) ? typedAngle : cursor ? bearing(base, cursor) : 0;
+  const angle = typedAngle !== null && Number.isFinite(typedAngle) ? typedAngle : aim ? squareUp(bearing(base, aim)) : 0;
   const rad = (angle * Math.PI) / 180;
   const along = typedDistance ?? (typedAngle !== null && cursor ? Math.hypot(cursor.xIn - base.xIn, cursor.yIn - base.yIn) : null);
   if (along === null) return cursor;
@@ -97,7 +105,8 @@ export function planFor(input: {
     if (!(ratio > 0) || !Number.isFinite(ratio)) return null;
     return { placements: [scaling(ratio, base)], verb: { verb: "scale", items, ratio, origin: base } };
   }
-  const to = tool === "mirror" ? input.cursor : targetPoint(base, input.cursor, input.scale);
+  // A typed distance runs the way the pointer really points, not toward a point it snapped to.
+  const to = tool === "mirror" ? input.cursor : targetPoint(base, input.cursor, input.scale, editSession()?.aim ?? input.cursor);
   if (!to) return null;
   const dx = to.xIn - base.xIn;
   const dy = to.yIn - base.yIn;

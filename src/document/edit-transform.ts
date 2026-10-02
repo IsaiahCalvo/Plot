@@ -79,6 +79,24 @@ export function transformPicks(input: { sheet: Sheet; devices: readonly Device[]
   };
 }
 
+/**
+ * What a copy keeps from its original, as Rayon's copy keeps every property:
+ * the Typical, the cable, the Schedule facts, the camera view, the closet and
+ * the network settings. The port, address and MAC are one Device's own, so
+ * the copy starts with them blank.
+ */
+function carriedFields(device: Device): Partial<Device> {
+  return {
+    typical: device.typical,
+    cable: device.cable,
+    patch: { ...device.patch, switchPort: "", patchPanelPort: "", ip: "", mac: "" },
+    ...(device.sizeOverride ? { sizeOverride: true as const } : {}),
+    ...(device.fields ? { fields: structuredClone(device.fields) } : {}),
+    ...(device.view ? { view: structuredClone(device.view) } : {}),
+    ...(device.homeClosetId ? { homeClosetId: device.homeClosetId } : {}),
+  };
+}
+
 /** Adds one placed copy of each picked thing. Copied Devices take fresh tags. */
 export function copyPicks(input: {
   sheet: Sheet;
@@ -104,7 +122,7 @@ export function copyPicks(input: {
       devices = dropDeviceOn({ stencil: input.stencil, devices, sheet: input.sheet, blockId: device.blockId, xIn: at.xIn, yIn: at.yIn });
       const added = devices[before];
       if (added && added.placement.kind === "placed") {
-        devices[before] = { ...added, ...(device.sizeOverride ? { sizeOverride: true as const } : {}), layerId: device.layerId, description: device.description, placement: { ...added.placement, widthIn: device.placement.widthIn, heightIn: device.placement.heightIn } };
+        devices[before] = { ...added, ...carriedFields(device), layerId: device.layerId, description: device.description, placement: { ...added.placement, widthIn: device.placement.widthIn, heightIn: device.placement.heightIn } };
         madeDevices.push(added.id);
         copyOf.set(device.id, added.id);
       }

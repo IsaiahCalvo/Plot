@@ -236,7 +236,11 @@ function viewportEmptyHtml(input: DeskRenderInput): string {
   if (!input.sheet || input.sheet.viewport.underlay || isPatchingSheet(input.sheet)) {
     return "";
   }
-  return renderViewportEmptyHtml();
+  // A Sheet he has already drawn on is not empty: the card would cover his
+  // walls and Devices and eat their clicks. Place Floor Plan stays in the menu.
+  const sheetId = input.sheet.id;
+  const drawnOn = input.sheet.shapes.length > 0 || Boolean(input.sheet.pathways?.length) || Boolean(input.document?.devices.some((device) => device.placement.kind === "placed" && device.placement.sheetId === sheetId));
+  return drawnOn ? "" : renderViewportEmptyHtml();
 }
 
 /**
