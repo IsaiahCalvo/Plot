@@ -4,8 +4,12 @@ import { isStrobe, isSupply, strobeProduct, type LensDevice, type LensRole } fro
 
 /**
  * The LENS power model (docs/reference/lens-design.md 5 and 8): each head end
- * and expansion is a 12 VDC supply with fixed loads (server, I/O, dialer) and
- * a few fused strobe outputs. Strobes count at steady current. A strobe lands
+ * and expansion is a 12 VDC Altronix supply with the fixed loads it really
+ * feeds (I/O modules, dialer) and a few fused strobe outputs. Parts on their
+ * own AC adapters (the InformaCast Fusion server, the DNA-510, the ATS
+ * integrator) plug into the UPS and never count against the 12 V supply or
+ * its battery. Strobes count at the current Tomar gives with the lamp
+ * running its flash pattern. A strobe lands
  * on the supply its Panel field names; a blank Panel lands on the first
  * supply with room, head ends first (Plot's fill order), so a new job checks
  * before anyone types a Panel.
@@ -21,6 +25,8 @@ export type SupplyModel = {
   readonly outputWords: string;
   /** Battery amp-hours, or 0 when the cabinet has none. */
   readonly batteryAh: number;
+  /** What plugs into the 1500 VA UPS from this cabinet (its own AC adapter or line cord). */
+  readonly ups: readonly string[];
 };
 
 const P = systemProduct;
@@ -32,7 +38,6 @@ export function supplyModel(role: "headIp" | "head2" | "exp", evacuate: boolean)
       psu: "Altronix AL400ULXB2",
       ratingA: P("al400").rating!,
       base: [
-        { what: "InformaCast Fusion server", amps: P("fusion").steadyA!, estimate: P("fusion").estimate },
         { what: `${io} IP-1522LR modules`, amps: P("ip1522").steadyA! * io },
         { what: "K-202-DVA dialer", amps: P("k202").steadyA! },
       ],
@@ -40,6 +45,7 @@ export function supplyModel(role: "headIp" | "head2" | "exp", evacuate: boolean)
       outputA: 3,
       outputWords: "IP-1522LR relay (3 A) on a D-1384 3 A fuse",
       batteryAh: P("battery-9").rating!,
+      ups: ["InformaCast Fusion server (its own AC adapter)", "AL400ULXB2 (120 VAC in)"],
     };
   }
   if (role === "head2") {
@@ -54,9 +60,10 @@ export function supplyModel(role: "headIp" | "head2" | "exp", evacuate: boolean)
       outputA: 5,
       outputWords: "strobe circuit (A or B) on a 5 A fuse",
       batteryAh: P("battery-9").rating!,
+      ups: ["DNA-510 announcer (its own 13.8 VAC adapter)", "AL1012ULXB (120 VAC in)"],
     };
   }
-  return { psu: "Altronix AL1012ULXB", ratingA: P("al1012").rating!, base: [], outputs: 8, outputA: P("acm8").rating!, outputWords: "ACM8 output (2.5 A)", batteryAh: 0 };
+  return { psu: "Altronix AL1012ULXB", ratingA: P("al1012").rating!, base: [], outputs: 8, outputA: P("acm8").rating!, outputWords: "ACM8 output (2.5 A)", batteryAh: 0, ups: ["AL1012ULXB (120 VAC in)"] };
 }
 
 export type SupplyLoad = {

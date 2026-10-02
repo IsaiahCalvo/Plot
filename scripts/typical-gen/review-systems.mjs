@@ -70,3 +70,14 @@ SYS_PLOT_ONLY.push(...PAGING.map(([key, what]) => ({
   changed: "EDC library typical built from paging-design.md 5e and paging-demo-wall.md: the view, the key list, operation and notes, and the wiring terminal to terminal with Bogen's, Algo's and Viking's printed terminal names. Terminal order is chosen so no two lines cross.",
   justified: ["No Schneider or Bogen connectivity page for this exact hookup; sources in docs/reference/paging-design.md and paging-demo-wall.md."],
 })));
+
+// 2026-10-02 systems fixes: the head-end details draw the cabinet from the front with its boards
+// (av-cabinet.ts), and Z3 draws the SAG-1200 guard over the gym clock (av-wall.ts guardArt).
+const REDRAWN = {
+  "lib-x7-lens": "Head-end view redrawn 2026-10-02: the LENS IP cabinet from the front, door removed, with every board as EDC's demo wall has it (supply, fuse block, Fusion server, two I/O modules, dialer, battery); this detail's parts bold, the rest thin.",
+  "lib-x8-lens": "Head-end view redrawn 2026-10-02: the LENS IP cabinet from the front with its boards, this detail's I/O module bold, and the EverAlert Integrator beside the cabinet.",
+  "lib-x9-lens": "Head-end view redrawn 2026-10-02: the LENS IP cabinet from the front with its boards, the AL400ULXB2 and the I/O module it supervises bold.",
+  "lib-v17-paging": "Cabinet view redrawn 2026-10-02: the 10U wall cabinet from the front, door removed, rack space by rack space (switch, controller and preamp, I/O and ATA, vent, amplifier, room for a second), the UPS on its wall shelf under it.",
+  "lib-z3-clock": "Gym wall section redrawn 2026-10-02: the SAG-1200 wire guard drawn over the clock from the side (22.4 x 19.4 x 4.8 in, Sapling), keyed 2.",
+};
+for (const r of SYS_PLOT_ONLY) if (REDRAWN[r.name]) r.changed = `${REDRAWN[r.name]} ${r.changed}`;

@@ -14,14 +14,14 @@ Plot now draws EDC's three school systems end to end: parts, cable codes, plan s
 | Typicals | LENS X1–X12 `typical-gen/presets/lens-*.ts`; paging V11–V17 `av-nyquist*.ts`, `av-legacy.ts`; clocks Z1–Z8 `clock*.ts`; library `typicals-builtin-systems.ts`, `typicals-builtin-av.ts` |
 | Plan symbols and Blocks | `device.ts` (Categories LENS IP, LENS, Clocks IP, Clocks), `sheet/figures.ts` (lockdown, strobe, buttonBox, lensPanel, sign, eight clock figures) |
 | Cable codes | `cable-types.ts`, `docs/spec/v2/cable-codes.md`: S1–S4 (LENS), U1 18/2, U1H, U4 shielded, U5, Y1–Y2 (clocks) |
-| Review images | `docs/ui/build-v3/typical-gen/review/lib-x*-lens-plot.png`, `lib-v1[1-7]-paging-plot.png`, `lib-z*-clock-plot.png`; `scripts/typical-gen/review-systems.mjs` |
+| Review images | `docs/ui/build-v3/typical-gen/review/lib-x*-lens-plot.png`, `lib-v1[1-7]-paging-plot.png`, `lib-z*-clock-plot.png`; `scripts/typical-gen/review-systems.mjs`. X7–X9 and V17 draw the cabinet from the front with its boards (`typical-gen/av-cabinet.ts`); Z3 draws the SAG-1200 guard |
 
 ## LENS (family X, section X)
 
 - Blocks and tags: LENS IP (head end, IP), LENS-2, EXP, LDB (PoE button, IP), LDS (wired Stopper), ST-E, ST-I, BB (2 or 4 buttons), RSS (status and reset station), ATS. New jobs default to LENS IP and give each field Block its typical.
 - Typicals X1–X12 are the research's T1–T12. Field cables land on the cabinet's terminal strip; "In Cabinet" wires carry each conductor to its board. Every one passes the circuit checker; the LENS wiring rules (wetting voltage on every IP-1522LR input, LED never on an input) run on each.
 - Checks: police path (Alyssa's Law), supply at 80% (strobes at steady current), output and fuse ratings, battery (4 h + 15 min, 80%), strobe voltage drop (13.8 V supply, 10.5 V minimum), no daisy chain, no 22 AWG strobe run past 50 ft, never clear, never on an FACP, CAT6 at 328 ft, own switch port, reset path, TDR between controllers, LENS-2 phone trigger, unsupervised note, unique tags, wetting voltage, lamp on input.
-- Power model: a strobe lands on the supply its Panel names; else the first supply with room (marked "auto"). With the research's estimates the LENS IP head end holds about one RECT-37 at steady current, so six strobes need an expansion: the checker says so and names the estimate.
+- Power model: a strobe lands on the supply its Panel names; else the first supply with room (marked "auto"). The 12 V supplies count only what the Altronix feeds (I/O modules, dialer); the Fusion server, DNA-510 and ATS integrator run on their own adapters from the UPS. With Tomar's figures (RECT-37 0.79 A, RECT-16 0.76 A) the LENS IP head end holds two RECT-37 at 80%, the expansion ten, so six strobes need an expansion. Sources: `lens-design.md` section 8 (fixed 2026-10-02).
 
 ## Paging (family V, V11–V17)
 
@@ -41,7 +41,7 @@ Plot now draws EDC's three school systems end to end: parts, cable codes, plan s
 
 ## Open questions for Isaiah (one line each, recommendation built in)
 
-1. Plot counts strobes at steady current, so a LENS IP head end takes about one RECT-37 before an expansion; send Tomar's RECT-37 sheet and Plot will use its real current.
+1. Settled 2026-10-02 from Tomar's own figures: a LENS IP head end takes two RECT-37 before an expansion. Nothing needed from Isaiah.
 2. Wired Stoppers are tagged LDS so they never share LDB's numbers; say if you want them on LDB.
 3. New speakers default to V11 (Nyquist amp zone on existing wire); say if most jobs are new IP speakers (V7) instead.
 4. Clock wire takes Y1/Y2 because W and Z read as typical families; say if EDC has its own code.
@@ -50,7 +50,7 @@ Plot now draws EDC's three school systems end to end: parts, cable codes, plan s
 
 `scripts/systems-walk.mjs` on a throwaway jobs root: a school job with a LENS IP head end, 3 LDB buttons and 6 ST-E strobes, then an EXP and a 2-button box; a PA, an AMP feeding zones "1, 2" and six speakers in "1 Halls"; a master clock, three CW, a CWG in the gym and a CP. 16 checks, 0 failures. Screenshots: `docs/ui/build-v4/systems/`.
 
-- Before the expansion, `plot check` fails the job: "LENS-1-01 carries 8 A on its 4 A Altronix AL400ULXB2 (199%). Add a LENS expansion (EXP) for the extra strobes." plus the reset warning. With the EXP and a button box it passes; the battery warning stays, and names the estimates it rests on.
+- Before the expansion, `plot check` fails the job: "LENS-1-01 carries 5.7 A on its 4 A Altronix AL400ULXB2 (143%). Add a LENS expansion (EXP) for the extra strobes." plus the reset warning. With the EXP and a button box it passes with no battery warning (5.6 Ah needed of 9 Ah). (Figures as of the 2026-10-02 fix; the first run showed 8 A and a battery warning from two guesses.)
 - Dropping an exterior strobe from the Blocks panel (search "exterior strobe", arm the tile, click the plan) gives ST-E-1-07 with Type X6 and S1.
 - Issue lists the LENS, paging and clock lines beside the set's own warnings (`03-issue.png`). `plot job issue` prints the 12-sheet PDF: plan with the new symbols, the three risers, the X, V and Z detail sheets.
 - The Add a Sheet card seeds the LENS IP, paging and clock risers (`04-riser-*.png`); the Schedules panel opens the LENS, zone, amplifier and clock schedules (`05-schedule-*.png`). Phone width: no sideways scroll.

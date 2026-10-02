@@ -65,10 +65,24 @@ describe("LENS job checks", () => {
 
   it("six strobes on one LENS IP head end overload its 4 A supply; an expansion fixes it", () => {
     const one = texts(job([["block-lens-ip", 1], ["block-ldb", 3], ["block-st-i", 6], ["block-bb", 1]]));
-    expect(one.join("\n")).toMatch(/fail: LENS-1-01 carries [78](\.\d)? A on its 4 A Altronix AL400ULXB2 .*Add a LENS expansion/);
-    expect(one.join("\n")).toMatch(/RECT-37 1\.0 A steady is an estimate/);
+    expect(one.join("\n")).toMatch(/fail: LENS-1-01 carries 5\.7 A on its 4 A Altronix AL400ULXB2 \(143%\)\. Add a LENS expansion/);
+    expect(one.join("\n")).not.toMatch(/estimate/);
     const two = lensChecks(job([["block-lens-ip", 1], ["block-exp", 1], ["block-ldb", 3], ["block-st-i", 6], ["block-bb", 1]]));
     expect(two.filter((f) => f.level === "fail").map((f) => f.text)).toEqual([]);
+  });
+
+  it("Tomar's figures: the head end takes two RECT-37 at 80%, its battery holds, and the Fusion server is on the UPS", () => {
+    const loads = (n: number) => lensPower(lensDevices(job([["block-lens-ip", 1], ["block-exp", 1], ["block-ldb", 3], ["block-st-e", n]]))).loads;
+    const head = loads(6).find((l) => l.supply.role === "headIp")!;
+    expect(head.strobes).toHaveLength(2);
+    expect(head.model.base.map((b) => b.what).join(" ")).not.toMatch(/Fusion/);
+    expect(head.model.ups.join(" ")).toMatch(/Fusion server/);
+    expect(head.baseA).toBeCloseTo(0.966, 3);
+    expect(loads(6).find((l) => l.supply.role === "exp")!.strobes).toHaveLength(4);
+    expect(loads(12).find((l) => l.supply.role === "exp")!.strobes).toHaveLength(10);
+    const all = texts(job([["block-lens-ip", 1], ["block-exp", 1], ["block-ldb", 3], ["block-st-e", 6], ["block-bb", 1]])).join("\n");
+    expect(all).not.toMatch(/battery/);
+    expect(texts(job([["block-lens-ip", 1], ["block-ldb", 1], ["block-st-e", 3], ["block-bb", 1]])).join("\n")).toMatch(/warn: LENS-1-01 carries 3\.3 A .*\(83%\)\. Keep it at 80% or less/);
   });
 
   it("lands a strobe on the supply its Panel names, and calls a strobe-to-strobe Panel a daisy chain", () => {
@@ -100,7 +114,7 @@ describe("LENS job checks", () => {
     expect(strobe[6]).toBe("LENSRECT37B");
     expect(strobe[7]).toMatch(/\(auto\)$/);
     const supplies = Object.fromEntries(table.groups[0]!.rows.map((r) => [r.cells[0], r.cells[8]]));
-    expect(supplies).toEqual({ "EXP-1-01": "2 of 10", "LENS-1-01": "3 of 4" });
+    expect(supplies).toEqual({ "EXP-1-01": "0.8 of 10", "LENS-1-01": "2.5 of 4" });
   });
 
   it("seeds a LENS IP riser Sheet with the field, the head end and police", () => {

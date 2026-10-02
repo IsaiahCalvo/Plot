@@ -1804,7 +1804,7 @@
       "schneider": null,
       "plotSvg": "lib-x7-lens-plot.svg",
       "plotPng": "lib-x7-lens-plot.png",
-      "changed": "EDC library typical built from lens-design.md section 7 (T7): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "changed": "Head-end view redrawn 2026-10-02: the LENS IP cabinet from the front, door removed, with every board as EDC's demo wall has it (supply, fuse block, Fusion server, two I/O modules, dialer, battery); this detail's parts bold, the rest thin. EDC library typical built from lens-design.md section 7 (T7): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
       "justified": [
         "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
       ]
@@ -1817,7 +1817,7 @@
       "schneider": null,
       "plotSvg": "lib-x8-lens-plot.svg",
       "plotPng": "lib-x8-lens-plot.png",
-      "changed": "EDC library typical built from lens-design.md section 7 (T8): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "changed": "Head-end view redrawn 2026-10-02: the LENS IP cabinet from the front with its boards, this detail's I/O module bold, and the EverAlert Integrator beside the cabinet. EDC library typical built from lens-design.md section 7 (T8): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
       "justified": [
         "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
       ]
@@ -1830,7 +1830,7 @@
       "schneider": null,
       "plotSvg": "lib-x9-lens-plot.svg",
       "plotPng": "lib-x9-lens-plot.png",
-      "changed": "EDC library typical built from lens-design.md section 7 (T9): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "changed": "Head-end view redrawn 2026-10-02: the LENS IP cabinet from the front with its boards, the AL400ULXB2 and the I/O module it supervises bold. EDC library typical built from lens-design.md section 7 (T9): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
       "justified": [
         "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
       ]
@@ -1908,7 +1908,7 @@
       "schneider": null,
       "plotSvg": "lib-z3-clock-plot.svg",
       "plotPng": "lib-z3-clock-plot.png",
-      "changed": "EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
+      "changed": "Gym wall section redrawn 2026-10-02: the SAG-1200 wire guard drawn over the clock from the side (22.4 x 19.4 x 4.8 in, Sapling), keyed 2. EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
       "justified": [
         "No Schneider counterpart: no clock system in the four Schneider sets. Sources in docs/reference/clock-design.md."
       ]
@@ -2064,7 +2064,7 @@
       "schneider": null,
       "plotSvg": "lib-v17-paging-plot.svg",
       "plotPng": "lib-v17-paging-plot.png",
-      "changed": "EDC library typical built from paging-design.md 5e and paging-demo-wall.md: the view, the key list, operation and notes, and the wiring terminal to terminal with Bogen's, Algo's and Viking's printed terminal names. Terminal order is chosen so no two lines cross.",
+      "changed": "Cabinet view redrawn 2026-10-02: the 10U wall cabinet from the front, door removed, rack space by rack space (switch, controller and preamp, I/O and ATA, vent, amplifier, room for a second), the UPS on its wall shelf under it. EDC library typical built from paging-design.md 5e and paging-demo-wall.md: the view, the key list, operation and notes, and the wiring terminal to terminal with Bogen's, Algo's and Viking's printed terminal names. Terminal order is chosen so no two lines cross.",
       "justified": [
         "No Schneider or Bogen connectivity page for this exact hookup; sources in docs/reference/paging-design.md and paging-demo-wall.md."
       ]

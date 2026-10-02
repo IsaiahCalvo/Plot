@@ -37,11 +37,25 @@ const patch = (id: string, port: string, to: string): { cable: CableSpec; line: 
 const PATCHES = [patch("PC1", "P1", "CTRL"), patch("PC2", "P2", "PRE"), patch("PC3", "P3", "IO"), patch("PC4", "P4", "AMP"), patch("PC5", "P5", "ATA")];
 const zone = (n: 1 | 2): CableSpec => ({ id: `Z${n}`, code: "U1", label: `ZN-yy-0${n}`, home: `To Zone ${n} Speakers (Type V11)`, conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] });
 
+/**
+ * The 10U cabinet top to bottom, one rack space (1.75 in) per row: the switch,
+ * the controller and preamp on a 1U shelf, the I/O controller and the ATA on a
+ * 1U shelf, a 1U vent, the 2U amplifier, then room for a second amplifier.
+ */
+const RACK_LAYOUT = [
+  [{ part: "SW", words: "TL-SG1016PE", w: 19, h: 1.75 }],
+  [{ part: "CTRL", words: "NQ-SYSCTRL", w: 8.5, h: 1.75 }, { part: "PRE", words: "NQ-P0100", w: 8.5, h: 1.75 }],
+  [{ part: "IO", words: "NQ-E7010", w: 8.5, h: 1.75 }, { part: "ATA", words: "HT813", w: 5, h: 1.25 }],
+  [{ words: "1U Vent Panel", w: 19, h: 1.75 }],
+  [{ part: "AMP", words: "NQ-A4060-G2", w: 19, h: 3.5 }],
+  [{ words: "Space for a Second Amplifier", w: 19, h: 3.5 }],
+];
+
 export const NQ_HEAD_V17: TypicalSpec = {
   code: "V17",
   title: "Paging Type V17 Detail",
   font: "arial",
-  context: { kind: "av", ceilingIn: 108, plenumIn: 24, views: [{ mount: "backboard", caption: "Paging Wall Cabinet (10U) - Elevation", widthIn: 60, parts: ["RACK"] }] },
+  context: { kind: "av", ceilingIn: 108, plenumIn: 24, views: [{ mount: "cabinet", caption: "Paging Wall Cabinet (10U) - Front Elevation, Door Removed", widthIn: 60, parts: ["RACK"], layout: RACK_LAYOUT }] },
   deviceOrder: ["SW", "CTRL", "PRE", "IO", "AMP", "ATA"],
   parts: [NQ_RACK, SW, CTRL, PRE, ATA, IO, AMP, UPS],
   cables: [
