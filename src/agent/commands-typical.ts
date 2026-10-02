@@ -27,6 +27,24 @@ export function wiringArg(args: Args, name = "wiring"): TypicalSpec {
   return spec;
 }
 
+/** Door families by lock, as the EDC library numbers them: maglock doors are B (B4, B5), strike and lockset doors A. */
+const DOOR_LOCK_FAMILY: readonly (readonly [string, string])[] = [["maglock", "B"], ["strike", "A"], ["lock", "A"]];
+
+/**
+ * The family a new Typical joins when --family is not given: the wiring's own letter
+ * (a "B4" copy stays a B), else for a door the family of its lock (a maglock is B),
+ * else undefined (the kind's first family).
+ */
+export function wiringFamily(kind: Typical["kind"], wiring: TypicalSpec | null): string | undefined {
+  if (!wiring) return undefined;
+  const families = TYPICAL_KIND_INFO[kind].families;
+  const letter = /^[A-Z]/.exec(wiring.code ?? "")?.[0];
+  if (letter && families.includes(letter)) return letter;
+  if (kind !== "door") return undefined;
+  const hit = DOOR_LOCK_FAMILY.find(([lock, family]) => families.includes(family) && wiring.parts.some((p) => p.kind === lock));
+  return hit?.[1];
+}
+
 /** The keyed parts list (the Typicals panel's rows) from the wiring's keyed parts. */
 export function keyedParts(spec: TypicalSpec): TypicalPart[] {
   const keys = keyNumbers(spec);
@@ -62,7 +80,7 @@ export const TYPICAL_COMMANDS: Command[] = [
   {
     name: "typical new",
     usage: `plot typical new <job> --kind ${TYPICAL_KINDS.join("|")} [--family A] [--wiring spec.json | --from-library <code or id>] [--title --subtitle --ingress --egress --fireAlarm --note --cable-rule --default-cable]`,
-    summary: "Add a Typical: blank, drawn from a wiring spec, or copied from the EDC library. The next free number in the family (default: the wiring's own letter).",
+    summary: "Add a Typical: blank, drawn from a wiring spec, or copied from the EDC library. The next free number in the family. With no --family: the wiring code's letter, else the lock's family (a maglock door is B).",
     run: (ctx, args) => {
       const from = flag(args, "from-library");
       if (from) {
@@ -77,8 +95,7 @@ export const TYPICAL_COMMANDS: Command[] = [
       const id = `typical-${crypto.randomUUID()}`;
       return write(ctx, args, (doc) => {
         const patch: TypicalPatch = { ...(wiring ? { parts: keyedParts(wiring), drawing: { kind: "generated", generator: "typical-gen", spec: null } } : {}), ...patchFrom(args, doc) };
-        // No --family: the wiring's own letter (a "B4" maglock door stays a B), else the kind's first family.
-        const family = flag(args, "family") ?? (/^[A-Z]/.exec(wiring?.code ?? "")?.[0] && TYPICAL_KIND_INFO[kind].families.includes(wiring!.code[0]!) ? wiring!.code[0] : undefined);
+        const family = flag(args, "family") ?? wiringFamily(kind, wiring);
         const steps: PlotAction[] = [{ type: "addTypical", kind, family, id, patch }];
         if (wiring) steps.push({ type: "setTypicalWiring", typicalId: id, wiring });
         return steps;

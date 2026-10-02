@@ -34,7 +34,7 @@ function fieldActions(deviceId: string, args: Args): PlotAction[] {
   return out;
 }
 
-const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --tag, --typical A1, --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
+const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --tag, --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
 
 export const DEVICE_COMMANDS: Command[] = [
   { name: "device list", usage: "plot device list <job> [--sheet B01]", summary: "Every Device: tag, Block, Sheet and spot, Typical, cable, Schedule and Patching facts.", run: (ctx, args) => read(ctx, args, (doc) => deviceList(doc, flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined)) },
@@ -59,7 +59,7 @@ export const DEVICE_COMMANDS: Command[] = [
   {
     name: "device set",
     usage: `plot device set <job> <device...> [${FIELD_HELP}]`,
-    summary: "Change a Device's facts, Typical or cable: the same edits as the Schedule grid and the Device card.",
+    summary: "Change a Device's facts, Typical or cable: the same edits as the Schedule grid and the Device card. --typical also prints the Typical on its detail Sheet (like L01) and adds that Sheet when needed; the reply's changes list it.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const actions = deviceRefs(args).flatMap((ref) => fieldActions(findDeviceRef(doc, ref).id, args));

@@ -5,7 +5,7 @@ import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { savePartToLibrary } from "../document/typicals-library.ts";
 import { typicalCode, typicalHeading } from "../document/typicals.ts";
 import { typicalWiring } from "../document/typical-gen-input.ts";
-import type { PartSpec } from "../document/typical-gen/types.ts";
+import type { PartSpec, TypicalSpec } from "../document/typical-gen/types.ts";
 import { arg, flag, need, readJson, type Args } from "./args.ts";
 import { checkTypicalSpec } from "./check.ts";
 import { wiringView } from "./describe.ts";
@@ -16,13 +16,27 @@ import { renderTypical } from "./render.ts";
 import { read, type Command } from "./command-types.ts";
 import { readVendorArt, vendorArtDir } from "../node/vendor-art.ts";
 
-/** Shipped wirings with unique names: a second "Door A1" (A1 with a Wiegand reader) becomes "Door A1 #2". */
-function presets() {
-  const seen = new Map<string, number>();
-  return builtinWirings().map((w) => {
-    const n = (seen.get(w.name) ?? 0) + 1;
-    seen.set(w.name, n);
-    return { name: n === 1 ? w.name : `${w.name} #${n}`, spec: w.spec };
+/**
+ * Shipped wirings with unique names. A repeat (A1 again, with a Wiegand reader) is told
+ * apart by the first word of the part that differs from the first one's ("Door A1-Wiegand"),
+ * else by a number ("Door A1-2").
+ */
+export function presets(): { name: string; spec: TypicalSpec }[] {
+  const all = builtinWirings();
+  const first = new Map<string, TypicalSpec>();
+  const taken = new Set(all.map((w) => w.name.toLowerCase()));
+  return all.map((w) => {
+    const base = first.get(w.name);
+    if (!base) {
+      first.set(w.name, w.spec);
+      return { name: w.name, spec: w.spec };
+    }
+    const changed = w.spec.parts.find((p) => p.productId !== base.parts.find((b) => b.id === p.id)?.productId);
+    const word = changed?.productId?.match(/^[A-Za-z0-9]+/)?.[0];
+    let name = word ? `${w.name}-${word}` : "";
+    for (let n = 2; !name || taken.has(name.toLowerCase()); n++) name = `${w.name}-${n}`;
+    taken.add(name.toLowerCase());
+    return { name, spec: w.spec };
   });
 }
 
@@ -69,8 +83,8 @@ export const LIBRARY_COMMANDS: Command[] = [
         const typical = findTypicalRef(doc, arg(args, 1, "the Typical code"));
         const spec = typicalWiring(typical);
         if (!spec) throw new Error(`${typicalCode(typical)} has no wiring yet`);
-        // The job's code, not the preset's it was copied from.
-        return { ...spec, code: typicalCode(typical), title: typicalHeading(typical) };
+        // The job's code and title, not the preset's it was copied from ("Door Type B4 ..." becomes "Door Type B1 ...").
+        return { ...spec, code: typicalCode(typical), title: typicalHeading({ ...typical, subtitle: "" }) };
       })),
   },
   {
