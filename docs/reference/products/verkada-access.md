@@ -12,6 +12,11 @@ Researched 2026-09-30. Sources are listed under each table. "Not published" mean
   - **Lock relay block:** `NC`, `COM`, `NO` (Form C).
   - **Input block:** `REX1`, `REX2`, `DPI`, each with its own return next to it. The guide says "short each input to its adjacent GND port".
 - Voltage switch per door: `12VDC` / `None` / `24VDC`. `None` = dry relay (outside power supply). 12 or 24 = wet (controller powers the lock).
+- Wet relay ratings (researched 2026-10-02), each with that voltage switch:
+  - AC12: 12 VDC 700 mA or 24 VDC 350 mA; on plain 802.3af PoE only 12 VDC 500 mA or 24 VDC 250 mA (AC12 datasheet p.2 and the power table on p.4; the "Voltage selection switch" is on the p.3 board drawing).
+  - AC42: 12 VDC 700 mA or 24 VDC 350 mA (AC42 datasheet p.2; AC42 install guide p.13-14, "Set it to 12VDC ... 24VDC").
+  - AC62: 12 VDC 1 A or 24 VDC 0.5 A (AC62 datasheet p.1-2).
+  - Dry relay on all three: 24 VDC at 2 A pass-through, resistive load.
 - Fail secure lock (wet): LOCK (+) to `NO`, LOCK (-) to `COM`. Fail safe lock (wet): LOCK (+) to `NC`, LOCK (-) to `COM`.
 - A crash bar must use an outside power supply (dry). Maglocks should.
 - DPI is expected normally closed. REX is expected normally open.

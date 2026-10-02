@@ -51,7 +51,7 @@ export function homePartIds(spec: TypicalSpec): Set<string> {
 const norm = (s: string) => s.replace(/−/g, "-");
 
 /**
- * True when the typical's notes already name this cable's home landings (the
+ * True when the typical's notes already name this cable's home landings, or some of them (the
  * Verkada presets' "Controller Terminations" line), so the drawing need not
  * repeat them at the home end.
  */
@@ -62,7 +62,8 @@ export function notesListHomeTerminals(spec: TypicalSpec, cable: CableSpec): boo
   return (spec.notes?.paragraphs ?? []).some((p) => {
     const text = norm(p);
     // "L4 Red NO, Black COM" or, one line per cable, "L4: Red NO, Black COM".
-    return new RegExp(`(^|\\W)${cable.code.replace(/[^\w]/g, "\\$&")}\\b`).test(text) && pairs.every((s) => text.includes(s));
+    // A line may send part of a cable elsewhere ("L2: White REX1, Green GND (REX1). Red and Black power the sensor (see ...)").
+    return new RegExp(`(^|\\W)${cable.code.replace(/[^\w]/g, "\\$&")}\\b`).test(text) && pairs.some((s) => text.includes(s));
   });
 }
 

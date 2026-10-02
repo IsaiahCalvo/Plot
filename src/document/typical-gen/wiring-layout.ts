@@ -118,10 +118,21 @@ export function pinOffsets(part: PartSpec, terminals: Terminal[] = part.terminal
       if (split && part.internals![group(t.name)]!.terminals.some((n) => part.internals![group(prev)]!.terminals.includes(n))) x -= pitch;
       // A new printed terminal block starts two pitches on (SE-011 SEC-L07).
       if (t.blockStart && !split) x += pitch;
+      // Two contact sets with no picture (a TD63's Relay 1 and Relay 2) sit a pitch apart, as the datasheet groups them.
+      else if (!split && contactGroupChange(part, terminals[i - 1]!, t)) x += pitch;
     }
     out.push(x);
   });
   return out;
+}
+
+/** True between two printed contact sets of a reader or intercom that no picture groups (Relay 1 NO, then Relay 2 NC). */
+export function contactGroupChange(part: PartSpec, prev: Terminal, t: Terminal): boolean {
+  // Readers and intercoms only (their blocks print bare NC COM NO); a sensor's relays keep SE-011's spacing.
+  if (part.kind !== "intercom" && part.kind !== "cardReader") return false;
+  const pictured = (name: string) => !!part.internals?.some((i) => i.terminals.includes(name));
+  if (pictured(prev.name) || pictured(t.name)) return false;
+  return !!prev.contact && !!t.contact && prev.contact !== t.contact;
 }
 
 const isJack = (part: PartSpec) => !!part.internals?.some((i) => i.kind === "jack") || part.terminals.length === 0;

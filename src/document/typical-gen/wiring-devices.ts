@@ -64,6 +64,7 @@ export function drawDevice(slot: DeviceSlot, top: number): Prim[] {
     }
   }
   if (part.terminalBlocks) out.push(...blockStrips(slot, top));
+  out.push(...contactCaptions(slot, top, h));
   if (part.pinRow) out.push(...pinRowWords(slot, top, h));
   // Galaxy D2's operator: its words centred in the box, 18.7 pt down, 7.2 pt apart.
   (part.boxCaption ?? []).forEach((s, i) =>
@@ -139,6 +140,22 @@ function blockStrips(slot: DeviceSlot, top: number): Prim[] {
     sw: WEIGHT.thin,
     tag: "terminalBlock",
   }));
+}
+
+/**
+ * Contact sets with no picture, named under their pins along the box foot
+ * ("Relay 1", "Relay 2"), as the TD63 datasheet (p.4) labels its block.
+ */
+function contactCaptions(slot: DeviceSlot, top: number, h: number): Prim[] {
+  if (slot.part.kind !== "intercom" && slot.part.kind !== "cardReader") return [];
+  const pictured = (name: string) => !!slot.part.internals?.some((i) => i.terminals.includes(name));
+  const sets = new Map<string, number[]>();
+  for (const t of slot.terminals) {
+    if (!t.contact || t.lead || pictured(t.name)) continue;
+    sets.set(t.contact, [...(sets.get(t.contact) ?? []), slot.pins.get(t.name)!]);
+  }
+  if (sets.size < 2) return [];
+  return [...sets].map(([name, xs]) => ({ t: "text", x: (Math.min(...xs) + Math.max(...xs)) / 2, y: top + h - pt(3.4), s: name, size: TEXT.body, anchor: "middle", tag: "contactCaption" }) as Prim);
 }
 
 /** "Lock" on one line, "REX / Switch" on two: wrapped to the group's span plus a pitch (SE-011). */
