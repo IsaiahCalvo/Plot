@@ -235,7 +235,7 @@ function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
     // An extra run of a cable the wiring knows goes where that cable goes. A
     // second run under one tag gets -2, -3 after it, so every cable keeps its own label.
     const like = wiring.find((cable) => cable.code.toUpperCase() === item.code.toUpperCase());
-    const plain = like ? fromCable(like, item.composite).tag : item.code !== "TBD" && rule ? cableTag(rule, device) : "";
+    const plain = like ? fromCable(like, item.composite).tag : item.code !== "TBD" && rule ? cableTag(rule, device) : device.name;
     let tag = plain;
     for (let n = 2; tag && runs.some((run) => run.tag === tag); n += 1) tag = `${plain}-${n}`;
     runs.push(like ? { ...fromCable(like, item.composite), tag } : { ...base, code: item.code, composite: item.composite, tag, to: "", terminations: "", fromWiring: false });

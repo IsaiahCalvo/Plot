@@ -32,8 +32,8 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "type", header: "Type", weight: 0.7, edit: { kind: "link", field: "typical" }, align: "center" },
   { key: "maker", header: "Manufacturer", weight: 1, align: "center" },
   { key: "model", header: "Model Number", weight: 1.3, align: "center" },
-  { key: "tap", header: "Tap", weight: 0.9 },
-  { key: "line", header: "Cable Tag", weight: 1.1 },
+  { key: "tap", header: "Tap", weight: 0.9, align: "center" },
+  { key: "line", header: "Cable Tag", weight: 1.1, align: "center" },
   { key: "ip", header: "IP Address", weight: 1, edit: { kind: "patch", field: "ip" } },
   { key: "notes", header: "Notes", weight: 1.2 },
 ];
