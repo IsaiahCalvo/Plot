@@ -75,6 +75,13 @@ export function avDevices(spec: TypicalSpec): PartSpec[] {
 
 const isSpeakerArt = (p: PartSpec) => p.kind === "speaker" || p.kind === "horn" || p.kind === "attenuator";
 
+/** Width a cable's code tag takes beside its line: the tag's leader (10 pt), its words, 4 pt clear. */
+function tagRoom(spec: TypicalSpec, cableId: string): number {
+  const c = spec.cables.find((x) => x.id === cableId);
+  const words = c ? (c.tickText ?? c.code) : "";
+  return words ? pt(10.5) + textWidth(words, TEXT.body) + pt(4) : 0;
+}
+
 export function planAvWiring(spec: TypicalSpec, left: number): AvPlan {
   let x = left;
   const lines = spec.avLines ?? [];
@@ -93,8 +100,11 @@ export function planAvWiring(spec: TypicalSpec, left: number): AvPlan {
     terminals.forEach((t, k) => {
       if (k === 0) return offs.push(0);
       const prev = terminals[k - 1]!;
-      const apart = (lineOf(prev.name) !== lineOf(t.name) && lineOf(prev.name) >= 0 && lineOf(t.name) >= 0) || t.blockStart || !!t.strip;
-      offs.push(offs[k - 1]! + (wid(prev) + wid(t)) / 2 + (apart ? LANE_GAP - SE.pitch : 0));
+      const between = lineOf(prev.name) !== lineOf(t.name) && lineOf(prev.name) >= 0 && lineOf(t.name) >= 0;
+      const apart = between || t.blockStart || !!t.strip;
+      // Two lines side by side: room for the right one's code tag ("Audio Pair") to sit left of it, clear of the left one.
+      const gap = between ? Math.max(LANE_GAP, tagRoom(spec, lines[lineOf(t.name)]!.cable)) : LANE_GAP;
+      offs.push(offs[k - 1]! + (wid(prev) + wid(t)) / 2 + (apart ? gap - SE.pitch : 0));
     });
     const first = terminals[0];
     const last = terminals[terminals.length - 1];

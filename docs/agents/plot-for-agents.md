@@ -30,7 +30,7 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 | Jobs | `jobs`, `job new`, `job show`, `job issue` |
 | Undo | `undo`, `redo`, `history` (command-line steps, kept in `.plot-history/` beside the PLT) |
 | Sheets | `sheet list`, `sheet add`, `sheet duplicate`, `sheet delete`, `sheet title`, `sheet floor` |
-| Blocks | `block list`, `block typical` |
+| Blocks | `block list`, `block find`, `block add`, `block typical` |
 | Devices | `device list`, `device add`, `device set`, `device move`, `device delete`, `device renumber` |
 | Cable Types | `cable list`, `cable add`, `cable edit`, `cable delete` |
 | Typicals | `typical list`, `typical show`, `typical new`, `typical edit`, `typical wiring`, `typical terminal`, `typical code`, `typical delete`, `typical render`, `typical save-to-library` |

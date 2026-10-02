@@ -240,6 +240,12 @@ export interface PartSpec {
    */
   showAllTerminals?: boolean;
   /**
+   * How the part sits on a rack shelf. "upright" (default): it stands as it
+   * hangs on a wall, so the elevation shows w x h (Bogen's UTI1). "flat": it
+   * lies on its back, so the elevation shows w x d (Algo's 8301, 7.1 x 1.3 in).
+   */
+  onShelf?: "upright" | "flat";
+  /**
    * A code band the part's center must stay in, beside ADA: NFPA 72 puts a
    * wall strobe's lens 80–96 in AFF. Heights never leave it; an override
    * outside it is a conflict.

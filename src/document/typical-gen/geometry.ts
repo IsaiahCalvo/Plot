@@ -114,11 +114,15 @@ export function textWidth(s: string, sizePt: number, style: TextStyle = {}): num
 export const digitBaseline = (sizePt: number) => (0.303 * sizePt) / 72;
 
 /** Break a paragraph into lines no wider than `maxIn`. */
+/** A unit that stays on the line of the number before it ("30 V", "50 mA", "600 Ω", "104 °F"). */
+const UNIT = /^(V|W|A|mA|VA|VAC|VDC|Hz|kHz|dB|dBm|Ω|ohms?|°F|°C|AWG|ft|in|lb|mm|cm|U|RMS)[,.;:)]*$/;
+
 export function wrap(text: string, sizePt: number, maxIn: number, style: TextStyle = {}): string[] {
   const lines: string[] = [];
   let cur = "";
-  // "(by others)" stays on one line: a lone "others)" under a cut-off "(by" reads badly.
-  for (const word of text.split(/\s+/).reduce<string[]>((out, w) => (/^others\)/i.test(w) && /^\(by$/i.test(out[out.length - 1] ?? "") ? [...out.slice(0, -1), `${out[out.length - 1]} ${w}`] : [...out, w]), [])) {
+  // "(by others)" stays on one line: a lone "others)" under a cut-off "(by" reads badly. So does a number and its unit.
+  const glue = (prev: string, w: string) => (/^others\)/i.test(w) && /^\(by$/i.test(prev)) || (UNIT.test(w) && /\d$/.test(prev));
+  for (const word of text.split(/\s+/).reduce<string[]>((out, w) => (out.length && glue(out[out.length - 1]!, w) ? [...out.slice(0, -1), `${out[out.length - 1]} ${w}`] : [...out, w]), [])) {
     const next = cur ? `${cur} ${word}` : word;
     if (cur && textWidth(next, sizePt, style) > maxIn) {
       lines.push(cur);

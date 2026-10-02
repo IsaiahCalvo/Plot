@@ -43,8 +43,9 @@ Then `node $S/check_bundle.ts $PLOT_VENDOR_ART/<maker>.json` and `plot stencil l
 ## 3. Define the parts
 
 1. Start from `$S/part-template.json` or a close library part (`plot library list`, `plot part show <id> --out p.json`).
-2. One terminal per printed terminal, `name` as printed (`text` when the printed words repeat), and a `role` from the manual: `source+`/`source-` a supply's outputs, `power+`/`power-`/`power~` a device's inputs, `mains`, `signal`, `data`, `relayC`/`relayNO`/`relayNC` with `contact` naming the set, `ground`. Give `drawMa` for anything powered.
-3. `plot part check p.json` until it passes, then `plot part save p.json --name "<Maker> <Model>"`.
+2. One terminal per printed terminal, `name` as printed (`text` when the printed words repeat; `text: ""` when the screw is unmarked, like Bogen's two MUSIC MUTE screws, and `strip` on the first screw of a group prints the one label over them all), a `jack` for a socket (`rj45`, `rj11`, `barrel`, `xlr`, `3.5mm`, `n`, `cord`; `part check` stops any other value), and a `role` from the manual: `source+`/`source-` a supply's outputs, `power+`/`power-`/`power~` a device's inputs, `mains`, `signal`, `data`, `relayC`/`relayNO`/`relayNC` with `contact` naming the set, `ground`. Give `drawMa` for anything powered.
+3. A unit that lies flat on a rack shelf takes `"onShelf": "flat"`, so the rack elevation shows its w × d face.
+4. `plot part check p.json` until it passes, then `plot part save p.json --name "<Maker> <Model>"`.
 
 ## 4. Generate the typical
 
@@ -53,7 +54,9 @@ Then `node $S/check_bundle.ts $PLOT_VENDOR_ART/<maker>.json` and `plot stencil l
 3. Put the new parts in, wire them as the maker's diagram shows and as Isaiah's cabling rules say (`docs/agents/plot-for-agents.md`): cable codes from `docs/spec/v2/cable-codes.md`, `homeRoles` on every home run that carries power, `homeRatings` where a supply port is rated, `fireRelease` when the lock drops on a fire alarm.
 4. `plot spec check spec.json`: fix every `lint` error and every circuit finding. Read the finding's `steps`. Do not except a finding unless the maker's manual says the circuit is meant that way; then put the reason in `circuitExceptions`.
 5. `plot spec render spec.json --out t.svg --png t.png` and look at it.
-6. Into the job: `plot typical new <job> --kind <kind> --wiring spec.json --subtitle "…" --ingress "…" --egress "…" --fireAlarm "…"`, then `plot check <job> <code>` and `plot typical save-to-library <job> <code>`.
+6. Into the job: `plot typical new <job> --kind <kind> --wiring spec.json --subtitle "…" --ingress "…" --egress "…" --fireAlarm "…"`, then `plot check <job> <code>` and `plot typical save-to-library <job> <code>`. The subtitle prints on the render's title.
+7. A Block for the device, so it can go on a floor plan and the Schedule: `plot block find <job> "<what it is>"` (every job has SPK, AMP and PA for paging). None fits: `plot block add <job> --name PA --figure equipment --category Paging --typical <code>` (figures: speaker, equipment, camera, cardReader, door, contact, motion, button, acp, intercom, switch, wap). The name is the tag prefix, so Devices read PA-1-01. Then `plot device add <job> --block PA`.
+8. Every field cable (a home run EDC pulls) needs a code from `docs/spec/v2/cable-codes.md`; `spec check` stops one without. Cords in a rack take `inRack: true` and no code; `spec check` lists them as "no code".
 
 ## 5. Independent visual check
 

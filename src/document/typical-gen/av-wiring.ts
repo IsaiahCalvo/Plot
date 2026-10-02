@@ -105,7 +105,15 @@ export function avWiringDiagram(spec: TypicalSpec): WiringOut {
   /** Where a cable meets a device: the fan's start, the plug's top, or the box top for a fixed cord. */
   const meet = (s: Span, p: Port, part: string) => (p.jack ? (p.jack === "cord" ? devTop : plugTop) : opens(part) ? b.leadCab : b.cab);
   const columns = [...ports.values()].flatMap((p) => [p.xIn, p.xOut]);
-  const side = (x: number, s: string): -1 | 1 => (columns.some((o) => o < x - 1e-6 && x - o < textWidth(s, TEXT.body) + pt(14)) ? 1 : -1);
+  // A tag goes left of its line when the words fit there, else right when they fit there, else wherever has more room.
+  const side = (x: number, s: string): -1 | 1 => {
+    const need = textWidth(s, TEXT.body) + pt(14);
+    const left = Math.min(Infinity, ...columns.filter((o) => o < x - 1e-6).map((o) => x - o));
+    const right = Math.min(Infinity, ...columns.filter((o) => o > x + 1e-6).map((o) => o - x));
+    if (left >= need) return -1;
+    if (right >= need) return 1;
+    return right > left ? 1 : -1;
+  };
   const tick = (x: number, y: number, s: Span) => {
     const code = s.cable.tickText ?? s.cable.code;
     if (code) pen.prims.push(...cableTick(x, y, code, side(x, code)));

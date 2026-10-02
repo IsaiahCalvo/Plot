@@ -63,7 +63,9 @@ export function lintSpec(spec: TypicalSpec): Lint {
   for (const cable of spec.cables ?? []) {
     // A field cable: a home run EDC pulls (not a cord in the rack, not the electrician's 120 VAC feed).
     const roleAt = (r: { part: string; terminal: string }) => spec.parts.find((p) => p.id === r.part)?.terminals.find((t) => t.name === r.terminal)?.role;
-    const landed = cable.conductors.flatMap((c) => c.to);
+    // Landings in the conductors, or (AV wiring) in the lines that draw the cable.
+    const lineEnds = (spec.avLines ?? []).filter((l) => l.cable === cable.id).flatMap((l) => [...(l.from ? [l.from] : []), ...l.drops]).flatMap((e) => e.lands.filter((t): t is string => !!t).map((terminal) => ({ part: e.part, terminal })));
+    const landed = [...cable.conductors.flatMap((c) => c.to), ...lineEnds];
     const field = !!cable.home && !cable.inRack && !cable.inBox && !cable.plugTo && !cable.tickText && landed.length > 0 && !landed.some((r) => roleAt(r) === "mains");
     if (!cable.code && field) out.push(`cable ${cable.id} runs in the field but has no code; give it one from docs/spec/v2/cable-codes.md (like U4), or set inRack if it stays in the rack`);
     else if (!cable.code || (cable.code === cable.id && !/^[A-Z]\d+$/.test(cable.code))) advice.push(`cable ${cable.id} has no code from the cable legend (like L4); a patch cord or cord in a rack needs none`);
