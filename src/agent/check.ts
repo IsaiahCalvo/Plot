@@ -1,6 +1,6 @@
 import { checkCircuit } from "../document/circuit/index.ts";
 import { wiringWarnings } from "../document/typical-wiring-check.ts";
-import { findCollisions, generateTypical } from "../document/typical-gen/index.ts";
+import { findCollisions, generateTypical, leaderCrossings } from "../document/typical-gen/index.ts";
 import type { TypicalSpec } from "../document/typical-gen/types.ts";
 
 /**
@@ -58,7 +58,8 @@ function drawingCheck(spec: TypicalSpec): TypicalCheck["drawing"] {
       undrawn: r.undrawn,
       overlaps: findCollisions(out.drawing)
         .filter((c) => c.kind === "text/line" || c.kind === "text/text")
-        .map((c) => (c.kind === "text/text" ? `the words ${c.a} and ${c.b} overlap` : `a line (${c.b}) runs through the words ${c.a}`)),
+        .map((c) => (c.kind === "text/text" ? `the words ${c.a} and ${c.b} overlap` : `a line (${c.b}) runs through the words ${c.a}`))
+        .concat(leaderCrossings(out.drawing.prims)),
     };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error), moves: [], conflicts: [], crossings: 0, undrawn: [], overlaps: [] };

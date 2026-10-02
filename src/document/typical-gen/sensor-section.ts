@@ -70,8 +70,8 @@ export function sensorSection(view: SensorView, ctx: SensorContext, parts: PartS
   const bx = grid ? X(-9) : X(-2);
   // Grid: hung from structure at the box's mount height (8 in over the tile), never resting on a lay-in tile.
   const boxPart = parts.find((p) => p.kind === "junctionBox") ?? parts.find((p) => p.kind === "telecomOutlet");
-  const up = grid ? Math.max(boxH, -(boxPart?.mount.heightIn ?? -8)) : 0;
-  const by = grid ? Math.max(slabBottom + 6 * S, lidTop - up - boxH / 2) : lidTop - boxH;
+  const up = grid ? Math.max(2.125, -(boxPart?.mount.heightIn ?? -8)) : 0;
+  const by = grid ? Math.max(slabBottom + 6 * S, lidTop - up * S - boxH / 2) : lidTop - boxH;
   out.push(rect(bx, by, boxW, boxH, "outletBox", WEIGHT.box));
   let jackAt: [number, number];
   if (grid) {
@@ -109,7 +109,8 @@ export function sensorSection(view: SensorView, ctx: SensorContext, parts: PartS
     const words = view.sensorCallout ?? ctx.sensorCallout;
     if (words?.length) callouts.push({ lines: words, target: [X(w / 2 - 0.4), ceil + plateH / 2], side: 1, end: "arrow", dy: pt(4) });
   }
-  if (grid && ctx.holeCallout?.length) callouts.push({ lines: ctx.holeCallout, target: [X(hole), lidTop + lidT / 2], side: 1, end: "arrow", dy: -pt(22) });
+  // On the left, steeply down onto the hole's edge: clear of the right-hand leaders and out of the tile.
+  if (grid && ctx.holeCallout?.length) callouts.push({ lines: ctx.holeCallout, target: [X(-hole), lidTop], side: -1, end: "arrow", dy: -pt(26) });
   // Grid: the machine screws through plate and tile, washer and wing nut on top.
   const screws = parts.find((p) => p.kind === "mountKit");
   if (grid && screws) {

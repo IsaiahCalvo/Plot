@@ -150,3 +150,62 @@ export function findCollisions(d: Drawing): Collision[] {
   }
   return hits;
 }
+
+/**
+ * Callout leaders that cross each other or pass through another callout's
+ * arrowhead, and leaders that run along inside a drawn ceiling tile or board
+ * (Schneider's leaders never cross). Kept apart from findCollisions so the
+ * typicals that already pass it stay as they are; the sensor views and
+ * `plot check` read it.
+ */
+export function leaderCrossings(prims: Prim[]): string[] {
+  const leaders = prims.filter((p) => p.tag === "leader").map((p) => ({ p, segs: segmentsOf(p) }));
+  const out: string[] = [];
+  for (let i = 0; i < leaders.length; i++) {
+    for (let j = i + 1; j < leaders.length; j++) {
+      if (leaders[i]!.segs.some((s) => leaders[j]!.segs.some((t) => segmentsCross(s, t)))) out.push("two callout leaders cross");
+    }
+  }
+  const boxOf = (p: Prim): Box | null => {
+    const segs = segmentsOf({ ...p, ...(p.t === "path" ? { w: 1 } : {}) } as Prim);
+    if (!segs.length) return null;
+    const xs = segs.flatMap((s) => [s.x1, s.x2]);
+    const ys = segs.flatMap((s) => [s.y1, s.y2]);
+    return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  };
+  const arrows = prims.filter((p) => p.tag === "arrow").map(boxOf).filter((b): b is Box => !!b);
+  for (const { p, segs } of leaders) {
+    const tip = p.t === "poly" ? p.pts[p.pts.length - 1]! : [NaN, NaN];
+    for (const box of arrows) {
+      // Its own arrowhead sits on its tip.
+      if (Math.hypot(box.x + box.w / 2 - tip[0]!, box.y + box.h / 2 - tip[1]!) < Math.max(box.w, box.h)) continue;
+      if (segs.some((s) => segmentEntersBox(s, shrink(box, pt(0.2))))) out.push("a callout leader runs through another callout's arrowhead");
+    }
+  }
+  // A leader running along inside a tile or board for more than 6 pt.
+  const slabs = prims.flatMap((p) => (p.t === "rect" && (p.tag === "tile" || p.tag === "gypsum") ? [p] : []));
+  for (const { segs } of leaders) {
+    if (segs.some((s) => slabs.some((r) => clipLength(s, r) > pt(6)))) out.push("a callout leader runs inside the ceiling tile or board");
+  }
+  return [...new Set(out)];
+}
+
+/** Length of a segment inside a box. */
+function clipLength(s: Seg, b: Box): number {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = s.x2 - s.x1;
+  const dy = s.y2 - s.y1;
+  const p = [-dx, dx, -dy, dy];
+  const q = [s.x1 - b.x, b.x + b.w - s.x1, s.y1 - b.y, b.y + b.h - s.y1];
+  for (let i = 0; i < 4; i++) {
+    if (Math.abs(p[i]!) < 1e-12) {
+      if (q[i]! < 0) return 0;
+      continue;
+    }
+    const r = q[i]! / p[i]!;
+    if (p[i]! < 0) t0 = Math.max(t0, r);
+    else t1 = Math.min(t1, r);
+  }
+  return t1 > t0 ? (t1 - t0) * Math.hypot(dx, dy) : 0;
+}

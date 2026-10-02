@@ -4,7 +4,7 @@ import { keyList, notesBlock } from "./annotate.ts";
 import { keyNumbers } from "./parts.ts";
 import { wiringDiagram } from "./wiring.ts";
 import { findCrossings } from "./check.ts";
-import { findCollisions } from "./collisions.ts";
+import { findCollisions, leaderCrossings } from "./collisions.ts";
 import { sensorSection } from "./sensor-section.ts";
 import type { PartSpec, SensorContext, TypicalSpec } from "./types.ts";
 import type { TypicalOut } from "./detail.ts";
@@ -49,6 +49,7 @@ export function sensorTypical(spec: TypicalSpec, ctx: SensorContext): TypicalOut
   const clash = findCollisions({ width: W, height: top + vh, prims: placed, face: spec.font ?? "arial" })
     .filter((c) => c.kind === "text/line" || c.kind === "text/text")
     .map((c) => ({ part: "drawing", reason: c.kind === "text/text" ? `the words ${c.a} and ${c.b} overlap` : `a line (${c.b}) runs through the words ${c.a}` }));
+  for (const reason of leaderCrossings(placed)) clash.push({ part: "drawing", reason });
   let y = top + vh + pt(16);
   const list = keyList(spec, pt(40), y, pt(300), pt(9.84));
   prims.push(...list.prims);
