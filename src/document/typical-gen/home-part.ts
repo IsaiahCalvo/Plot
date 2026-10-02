@@ -61,7 +61,8 @@ export function notesListHomeTerminals(spec: TypicalSpec, cable: CableSpec): boo
   if (!pairs.length) return true;
   return (spec.notes?.paragraphs ?? []).some((p) => {
     const text = norm(p);
-    return text.includes(`${cable.code} `) && pairs.every((s) => text.includes(s));
+    // "L4 Red NO, Black COM" or, one line per cable, "L4: Red NO, Black COM".
+    return new RegExp(`(^|\\W)${cable.code.replace(/[^\w]/g, "\\$&")}\\b`).test(text) && pairs.every((s) => text.includes(s));
   });
 }
 

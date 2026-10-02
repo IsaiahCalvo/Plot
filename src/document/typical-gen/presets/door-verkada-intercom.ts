@@ -13,8 +13,10 @@ import { controllerTerminations, PANEL, sensorPowerNote, VERKADA_DOOR_CONTACT, v
  *   Second-Generation Video Intercom": a PoE or PoE+ switch port).
  * - Its built-in reader reaches the controller's RS-485 reader block on L1
  *   White/Green (TD53 datasheet p.2, "to standalone Verkada access controller
- *   via RS-485"; p.4 terminal block "RS-485 B+", "RS-485 A-"). The intercom is
- *   powered by PoE, so L1 Red/Black are spare, cut and capped in the box.
+ *   via RS-485"; p.4 terminal block "RS-485 B+", "RS-485 A-"), with the
+ *   intercom's GND on the reader port's - (TD53 install guide p.21, "Connect
+ *   as an external badge reader": A, B, GND to A, B, -). The intercom is
+ *   powered by PoE, so L1 Red is spare, cut back and taped in the box.
  * - No relay wire leaves the intercom. A call answered in Command unlocks the
  *   door through the controller, with the intercom's door mode set to
  *   "Paired to a Verkada door" (help page "Configure Second-Generation Video
@@ -44,9 +46,7 @@ export const VERKADA_TD53: PartSpec = {
   operable: true,
   priority: 10,
   dimension: true,
-  // The wiring box: the RS-485 pair on the left, and the PoE jack on the right under the A1 plug, so the A1 column runs
-  // right of L1 and crosses nothing. Points, in terminal order.
-  boxLayout: { w: 63, pins: [45, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 15.75] },
+  // The whole 12-way block in maker order, the PoE jack in its own room on the right (wiring-layout.ts).
   // The terminal block's words in the DS160's size and place.
   terminalBlocks: true,
   terminals: [
@@ -61,8 +61,8 @@ export const VERKADA_TD53: PartSpec = {
     { name: "IN3", role: "signal" },
     { name: "IN2", role: "signal" },
     { name: "IN1", role: "signal" },
-    { name: "GND", role: "signal" },
-    { name: "RS-485 B+", role: "signal", blockStart: true },
+    { name: "GND", role: "ground" },
+    { name: "RS-485 B+", role: "signal" },
     { name: "RS-485 A-", role: "signal" },
   ],
 };
@@ -70,19 +70,17 @@ export const VERKADA_TD53: PartSpec = {
 /** A1 (CAT 6) home run from the IDF PoE switch, plugged straight into the intercom's PoE port. */
 export const IC_A1: CableSpec = {
   id: "A1", code: "A1", label: "IC-xx-yy", home: "To PoE Switch (By Others)", plugTo: "IC", conductors: [],
-  // Over the PoE port (49.5 pt into the 63 pt box), not the box centre.
-  columnShift: 18,
 };
 
-/** L1 to the reader block: White A, Green B; Red/Black spare (the intercom is on PoE). */
+/** L1 to the reader block: White A, Green B, Black - to the intercom's GND (TD53 install guide p.21); Red spare (the intercom is on PoE). */
 export const IC_L1: CableSpec = {
   ...VK_L1,
-  homeTerminals: { White: "A", Green: "B" },
+  homeTerminals: { White: "A", Green: "B", Black: "-" },
   conductors: [
     { color: "White", to: [{ part: "IC", terminal: "RS-485 A-" }] },
     { color: "Green", to: [{ part: "IC", terminal: "RS-485 B+" }] },
+    { color: "Black", to: [{ part: "IC", terminal: "GND" }] },
     { color: "Red", to: [], spare: true },
-    { color: "Black", to: [], spare: true },
   ],
 };
 
@@ -122,12 +120,14 @@ export const DOOR_VERKADA_INTERCOM: TypicalSpec = {
     heading: "Door Operation",
     paragraphs: [
       "Ingress: Valid card read on the intercom's built-in reader, or someone answering the call in Command or the Verkada app and unlocking the door, energizes the controller's door relay and releases the electric strike. Set the intercom's door mode to Paired to a Verkada door; no relay wire leaves the intercom, so nothing on the unsecured side can open the door.",
-      "Egress: Free egress at all times by mechanical hardware. REX motion sensor provides request-to-exit signal to the controller's REX1 input.",
-      "Fire Alarm Condition: Fail-secure strike stays locked from the entry side; free egress is kept.",
+      "Egress: Free egress at all times by mechanical hardware. The REX motion sensor sends a request-to-exit signal to the controller's REX1 input.",
+      "Fire Alarm Condition: The fail-secure strike stays locked from the entry side. You can still exit freely.",
+      "Lock Power: Set this door's lock voltage switch on the controller to 12 VDC or 24 VDC to match the strike. Left at None, the relay is dry and the strike gets no power. Check the strike's current: the AC62 wet relay gives 1 A at 12 V or 0.5 A at 24 V.",
       controllerTerminations(A9_CABLES.filter((c) => c.home === PANEL)),
       sensorPowerNote("With no power, the sensor reads as motion all the time, so REX1 stays on and the REX stops working."),
-      // The TD53 has no drain lead, so only the controller end of the shield is named.
-      "Reader Cable Shield: Use shielded cable for L1, and land the shield on the controller's drain screw only (AC12 guide p.25, AC42 guide p.15).",
+      "Intercom Reader Wiring: Land the intercom's A, B and GND on the reader port's A, B and - (TD53 install guide p.21). The intercom runs on PoE, so cut back L1 Red and tape it in the junction box, at both ends.",
+      // Verkada, "Recommended Wires for Access Controllers" (docs/reference/products/verkada-access.md).
+      "Reader Cable Shield: Use shielded cable for L1. Ground the drain at one end only, near the intercom.",
       'Video Intercom: Verkada TD53 on PoE (A1). Top of the intercom no higher than 48" above the floor, so the call button and the reader stay within ADA reach. Flush on a double-gang back box, or on the surface box included with it.',
     ],
   },
