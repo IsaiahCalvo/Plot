@@ -44,16 +44,15 @@ describe("a Zone lets the plan under it read (P1)", () => {
     expect(ZONE_TINT_ALPHA).toBeLessThan(0.2);
   });
 
-  it("prints its fill through a fill-alpha graphics state", async () => {
+  it("prints no fill on paper: Schneider's rooms are plain paper, outlined in gray", async () => {
     const pdf = Buffer.from(await renderIssuePdf(zoned()));
     const text = pdf.toString("latin1");
-    expect(text).toMatch(/\/ca 0\.12/);
-    // The page's content names that state before painting the Zone.
+    expect(text).not.toMatch(/\/ca 0\.12/);
     const streams = [...text.matchAll(/stream\r?\n([\s\S]*?)endstream/g)].map((m) => {
       const raw = Buffer.from(m[1]!, "latin1");
       try { return inflateSync(raw).toString("latin1"); } catch { return raw.toString("latin1"); }
     });
-    expect(streams.some((s) => /\/GA120 gs/.test(s))).toBe(true);
+    expect(streams.some((s) => /\/GA120 gs/.test(s))).toBe(false);
   });
 });
 

@@ -186,12 +186,15 @@ export function sheetTemplateOf(template: Template = EDC_ARCH_D_TEMPLATE): Sheet
   return { id: template.id, paper: template.paper };
 }
 
+/**
+ * The plan's scale: the Underlay page's calibrated scale first, else the
+ * Sheet's own Drawing Scale. A plan he drew with walls and no Underlay still
+ * has a scale, and the title block prints it, not NTS.
+ */
 export function drawingScaleLabel(sheet: Sheet): string {
-  if (!sheet.viewport.underlay) {
-    return "None";
-  }
-  const page = sheet.viewport.underlay.source.page;
-  const stored = sheet.viewport.underlay.pageScales.find((scale) => scale.page === page)?.label.trim();
+  const underlay = sheet.viewport.underlay;
+  const page = underlay?.source.page;
+  const stored = underlay?.pageScales.find((scale) => scale.page === page)?.label.trim();
   if (stored) {
     return stored;
   }
