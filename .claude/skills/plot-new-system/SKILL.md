@@ -48,8 +48,15 @@ Then `node $S/check_bundle.ts $PLOT_VENDOR_ART/<maker>.json` and `plot stencil l
 
 ## 4. Generate the typical
 
-1. `plot spec presets` and pick the closest shipped wiring (a door with a maglock: "Door B4"; a strike: "Door A5"). `plot spec preset "<name>" --out spec.json`.
-2. Head-end gear (a lock power supply, a panel) is not drawn on a door typical yet: it is the home end of its cable. Put its output terminal words in the cable's `homeTerminals`, its rating in `homeRatings`, and say the settings in a `--note` (homeTerminals do not print yet). Devices at the door go in as parts.
+1. Start from the closest shipped wiring, then `plot spec preset "<name>" --out spec.json`. `plot spec presets <word>` lists only the wirings whose name or parts have the word (the full list is 140+ rows, mostly cameras).
+
+   | Door | Start from |
+   |---|---|
+   | Strike | `Door A5` |
+   | Maglock | `Door B4` |
+   | Verkada intercom at the door | `Library lib-door-a9` |
+   | Electrified lock through a hinge | `Door A1` |
+2. A lock power supply on the backboard is drawn as a box at the top of L4, not at the door. Add it as a part with `role: "remote"`, `slot: "backboard"`, and only the output terminals L4 lands on (names as printed, roles `source+`/`source-`). On L4 set `homePart` to its id, `homeTerminals` to those names by colour (`{"Red": "OUTPUT 1 NC", "Black": "OUTPUT 1 COM"}`), `homeRatings` to the output's rating. The box prints the terminals, the product and the rating; the elevation and the key list leave it out. Other head-end gear (a panel) stays the home end of its cable: its `homeTerminals` print beside the home words. Devices at the door go in as parts.
 3. Put the new parts in, wire them as the maker's diagram shows and as Isaiah's cabling rules say (`docs/agents/plot-for-agents.md`): cable codes from `docs/spec/v2/cable-codes.md`, `homeRoles` on every home run that carries power, `homeRatings` where a supply port is rated, `fireRelease` when the lock drops on a fire alarm.
 4. `plot spec check spec.json`: fix every `lint` error and every circuit finding. Read the finding's `steps`. Do not except a finding unless the maker's manual says the circuit is meant that way; then put the reason in `circuitExceptions`.
 5. `plot spec render spec.json --out t.svg --png t.png` and look at it.

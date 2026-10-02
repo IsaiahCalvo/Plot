@@ -55,6 +55,11 @@ export type Prim =
       halo?: boolean;
       /** Typeface; omitted = the typical's body face. */
       font?: Face;
+      /**
+       * Words that follow in another face on the same line ("Door Type A1" + " Layout and Wiring"): one
+       * text element, so a renderer that sets the first run wider still keeps the space between them.
+       */
+      tail?: { s: string; font: Face };
       /** Advance width measured on Schneider's PDF, inches (lifted scene words). Verdana words are fitted to it. */
       len?: number;
       tag?: string;

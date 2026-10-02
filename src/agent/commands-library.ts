@@ -48,7 +48,16 @@ function partFile(args: Args): PartSpec {
 }
 
 export const LIBRARY_COMMANDS: Command[] = [
-  { name: "spec presets", usage: "plot spec presets", summary: "Every wiring Plot ships, by name: start a new system from the closest one.", run: () => presets().map((w) => ({ name: w.name, context: w.spec.context.kind, parts: w.spec.parts.map((p) => p.label) })) },
+  {
+    name: "spec presets",
+    usage: "plot spec presets [word]",
+    summary: "Every wiring Plot ships, by name: start a new system from the closest one. A word (door, maglock, intercom) keeps only the wirings whose name, kind or parts have it.",
+    run: (_ctx, args) => {
+      const word = args.positional[0]?.toLowerCase();
+      const all = presets().map((w) => ({ name: w.name, context: w.spec.context.kind, parts: w.spec.parts.map((p) => p.label) }));
+      return word ? all.filter((w) => [w.name, w.context, ...w.parts].some((s) => s.toLowerCase().includes(word))) : all;
+    },
+  },
   {
     name: "spec preset",
     usage: 'plot spec preset "Door B4" [--out file.json]',
