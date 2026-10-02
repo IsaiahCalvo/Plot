@@ -21,7 +21,9 @@ import {
 } from "./table.ts";
 import { findCableType } from "../cable-types.ts";
 import type { CableRun as LinkRun } from "../links/types.ts";
-import { closetText, homeClosetOf, panelClosetOf, runClosetOf, runRoute } from "./where.ts";
+import { panelJob, type PanelHost } from "../panel-layout/index.ts";
+import { panelTerminal } from "../panel-layout/terminals.ts";
+import { closetText, homeClosetOf, panelClosetOf, runClosetOf, runRoute, switchOf, switchText } from "./where.ts";
 import { cableParts, cableTag as linkTag, deviceTypical, endText, runsOfDevice as linkRunsOf, wiringCablesOf, type ResolveHost } from "../links/resolve.ts";
 
 /**
@@ -105,6 +107,11 @@ const POWER_HOME = /power supply|\blps\b|power distribution/i;
  */
 function enclosureText(host: SetScheduleHost, device: Device, home: string | undefined): string {
   const words = homeText(home);
+  // A switch home: the switch the Patching Schedule or the closet names.
+  if (/switch|poe/i.test(words)) {
+    const found = switchOf(host, device);
+    return found ? switchText(found) : words;
+  }
   if (!PANEL_HOME.test(words) && !POWER_HOME.test(words)) return words;
   const panel = panelFor(host, device);
   if (!panel) return words;
@@ -148,7 +155,7 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
         composite: parts.length > 1 ? type.code : "",
         tag: partTag,
         to: landed ? endText(host, run.b) : enclosureText(host, device, cable?.home),
-        terminations: cable ? homeTerminalsText(cable) : "",
+        terminations: terminationsText(host, device, code, cable),
         fromWiring: !!cable,
         runId: run.id,
         ...(parts.length > 1 ? { part: true } : {}),
@@ -157,8 +164,39 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
   });
 }
 
+/**
+ * "White: Reader 1 D0/TR+, Green: Reader 1 D1/TR-": where each conductor
+ * lands at the panel. The Typical's own landings first; for a door, the
+ * board port and lock output Section H gives it (panel-layout/terminals.ts).
+ */
+function terminationsText(host: SetScheduleHost, device: Device, code: string, cable: WiringCable | undefined): string {
+  const own = cable ? homeTerminalsText(cable) : "";
+  if (own) return own;
+  const job = panelJob(host as unknown as PanelHost);
+  const landing = job.builds.flatMap((build) => build.landings).find((item) => item.door.members.some((member) => member.id === device.id));
+  const spec = landing?.door.wiring;
+  const wired = spec?.cables.find((item) => item.home && !item.plugTo && item.code.toUpperCase() === code.toUpperCase());
+  if (!landing || !spec || !wired) return "";
+  return wired.conductors
+    .flatMap((k) => {
+      const term = panelTerminal(spec, landing, wired, k);
+      return term ? [`${k.color}: ${term}`] : [];
+    })
+    .join(", ");
+}
+
+/** Devices whose cable is still to choose get a row that says so: cameras, Wi-Fi points, intercoms, anything with a Typical. */
+const CABLED = new Set(["cameras", "waps", "intercoms"]);
+
 function runsOfDevice(host: SetScheduleHost, device: Device): CableRun[] {
   if (blockOf(host, device)?.categoryId === "furniture") return [];
+  const runs = cabledRuns(host, device);
+  if (runs.length > 0 || device.cable?.kind === "none" || !(CABLED.has(blockOf(host, device)?.categoryId ?? "") || typicalOf(host, device))) return runs;
+  const base = { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: typicalText(host, device), ...whereOf(host, device, null) };
+  return [{ ...base, code: "TBD", composite: "", tag: "", to: "", terminations: "", fromWiring: false }];
+}
+
+function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
   const linked = linkedRows(host, device, { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: typicalText(host, device) }, typicalOf(host, device)?.cableLabelRule ?? "");
   if (linked) return linked;
   const typical = typicalOf(host, device);
@@ -172,7 +210,7 @@ function runsOfDevice(host: SetScheduleHost, device: Device): CableRun[] {
     composite,
     tag: labelOf(cable, rule) ? cableTag(labelOf(cable, rule), device) : "",
     to: enclosureText(host, device, cable.home),
-    terminations: homeTerminalsText(cable),
+    terminations: terminationsText(host, device, cable.code, cable),
     fromWiring: true,
   });
   const left = [...wiring];
@@ -203,7 +241,7 @@ export function cableRunsOf(host: SetScheduleHost): CableRun[] {
 
 const COLUMNS: readonly SetColumn[] = [
   { key: "tag", header: "Cable Tag", weight: 1.4, edit: { kind: "runLabel" } },
-  { key: "code", header: "Cable", weight: 0.7 },
+  { key: "code", header: "Cable", weight: 0.7, align: "center" },
   { key: "type", header: "Cable Type", weight: 2.2 },
   { key: "from", header: "From", weight: 0.9 },
   { key: "location", header: "Location", weight: 1.2 },
@@ -211,9 +249,9 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "to", header: "To", weight: 1.5 },
   { key: "terminations", header: "Terminations", weight: 2 },
   { key: "pathway", header: "Pathway", weight: 1.3 },
-  { key: "length", header: "Length", weight: 0.6 },
-  { key: "typical", header: "Typical", weight: 0.6 },
-  { key: "sheet", header: "Sheet", weight: 0.6 },
+  { key: "length", header: "Length", weight: 0.6, align: "center" },
+  { key: "typical", header: "Typical", weight: 0.6, align: "center" },
+  { key: "sheet", header: "Sheet", weight: 0.6, align: "center" },
 ];
 
 export function cableTypeText(host: SetScheduleHost, code: string): string {
@@ -228,7 +266,7 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
   const groups = groupByFloor(devices, (device) =>
     (byDevice.get(device.id) ?? []).map((run) => ({
       deviceIds: [device.id],
-      cells: [run.tag, run.composite ? `${run.code} (${run.composite})` : run.code, cableTypeText(host, run.code), device.name, locationOf(device), run.closet, run.to, run.terminations, run.pathway, run.length, run.typical, sheetOf(device)],
+      cells: [run.tag, run.composite ? `${run.code} (${run.composite})` : run.code, cableTypeText(host, run.code), device.name, locationOf(device, host), run.closet, run.to, run.terminations, run.pathway, run.length, run.typical, sheetOf(device)],
       ...(run.runId ? { runId: run.runId } : {}),
       // A composite's parts share one run and one typed tag: type it on a plain cable only.
       ...(run.part || !run.runId ? { locked: ["tag"] } : {}),

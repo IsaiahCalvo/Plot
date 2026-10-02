@@ -1,6 +1,7 @@
 import { deviceField, type Device } from "../device.ts";
 import { emptyScheduleCopies, scheduleRowsOf } from "../schedule.ts";
 import type { CableSpec as WiringCable, PartKind, PartSpec } from "../typical-gen/types.ts";
+import { compareTypicals, type Typical } from "../typicals.ts";
 import {
   bubbleCableText,
   homeRuns,
@@ -33,17 +34,18 @@ const LOCK_KINDS: readonly PartKind[] = ["lock", "strike", "maglock", "exitDevic
 const COLUMNS: readonly SetColumn[] = [
   { key: "where", header: "Termination Location", weight: 1.3 },
   { key: "enclosure", header: "Termination Enclosure", weight: 1.1, edit: { kind: "field", field: "panel" } },
-  { key: "point", header: "Point Name", weight: 1, edit: { kind: "field", field: "door" } },
-  { key: "floor", header: "Floor", weight: 0.5 },
+  { key: "point", header: "Point Name", weight: 1, edit: { kind: "field", field: "door" }, align: "center" },
+  { key: "floor", header: "Floor", weight: 0.5, align: "center" },
   { key: "description", header: "Point Description", weight: 1.5, edit: { kind: "field", field: "location" } },
-  { key: "boardName", header: "Access Control Board", weight: 1 },
+  { key: "boardName", header: "Access Control Board", weight: 1, align: "center" },
   { key: "devices", header: "Device List", weight: 1.6 },
-  { key: "cables", header: "Cables", weight: 0.7, edit: { kind: "link", field: "cable" } },
-  { key: "board", header: "Access Control Board Terminations", weight: 3 },
-  { key: "lockPower", header: "Lock Power Terminations", weight: 2 },
-  { key: "detail", header: "Typical Wiring Detail", weight: 1, edit: { kind: "link", field: "typical" } },
-  { key: "lockType", header: "Lock Type (Fail Safe/Secure)", weight: 1 },
-  { key: "fire", header: "Unlock on FA", weight: 0.6 },
+  { key: "cables", header: "Cables", weight: 0.7, edit: { kind: "link", field: "cable" }, align: "center" },
+  { key: "board", header: "Access Control Board Terminations", weight: 3, stack: true },
+  { key: "lockPower", header: "Lock Power Terminations", weight: 2, stack: true },
+  { key: "devicePower", header: "Device Power Terminations", weight: 1.6, stack: true },
+  { key: "detail", header: "Typical Wiring Detail", weight: 1, edit: { kind: "link", field: "typical" }, align: "center" },
+  { key: "lockType", header: "Lock Type (Fail Safe/Secure)", weight: 1, align: "center" },
+  { key: "fire", header: "Unlock on FA", weight: 0.6, align: "center" },
   { key: "notes", header: "Notes", weight: 1.6, edit: { kind: "field", field: "description" } },
 ];
 
@@ -160,6 +162,31 @@ function boardName(landing: Landing | null): string {
   return board ? `${board.position} (${board.product.model})` : landing ? "No free port" : "";
 }
 
+/**
+ * SE-011's Device Power Terminations: a field device powered from a supply,
+ * not its board port. On a Mercury panel that is the REX sensor's pair on the
+ * board supply ("REX(L2-RED/BLK)-DPS1 +12 VDC"); blank when nothing is.
+ */
+function devicePowerText(landing: Landing | null): string {
+  const spec = landing?.door.wiring;
+  if (!landing || !spec) return "";
+  const port = landing.board ? `${landing.board.product.portWord} ${landing.port}` : "\u0000";
+  return spec.cables
+    .filter((cable) => cable.home && !cable.plugTo && !cable.inBox && !isLockCable(spec, cable))
+    .flatMap((cable) => {
+      const fed = cable.conductors.filter((k) => {
+        const term = panelTerminal(spec, landing, cable, k);
+        return term && !term.startsWith(port) && /PS\d/.test(term);
+      });
+      if (fed.length === 0) return [];
+      const head = (cable.label ?? "").split("-")[0] || cable.code;
+      const colors = fed.map((k) => k.color.slice(0, 3).toUpperCase()).join("/");
+      const supply = panelTerminal(spec, landing, cable, fed[0]!)!.split(" ")[0];
+      return [`${head}(${cable.code}-${colors})-${supply}`];
+    })
+    .join(" / ");
+}
+
 /** "LPS1-ACP-1-01 / LU(L4)-Output 3": the lock supply, then the lock cable on its output. */
 function landedLockText(landing: Landing): string {
   const spec = landing.door.wiring;
@@ -199,10 +226,60 @@ function fireText(host: SetScheduleHost, door: AccessDoor, cables: readonly Wiri
   return parts.length > 0 ? "No" : "";
 }
 
-function deviceListText(host: SetScheduleHost, door: AccessDoor, parts: readonly PartSpec[]): string {
-  const tags = door.members.filter((device) => device.name !== door.door || door.members.length === 1).map((device) => device.name);
-  const locks = parts.map((part) => (part.byOthers ? `${part.label} (by others)` : part.label));
-  return [...tags, ...locks].join(", ");
+/** SE-011's hardware codes for what a door carries (SEC-A03): CR reader, DC contact, REX, LU lock, PB push button. */
+const HARDWARE_CODE: Partial<Record<PartKind, string>> = {
+  cardReader: "CR",
+  doorContact: "DC",
+  rex: "REX",
+  lock: "LU",
+  strike: "LU",
+  maglock: "LU",
+  exitDevice: "LU",
+  pushButton: "PB",
+  doorOperator: "DO",
+  turnstile: "TS",
+};
+
+/**
+ * The type number in "CR(T2)": each distinct product of one code, numbered
+ * across the job's door Typicals in Typical order, as SE-011 numbers its
+ * hardware types (CR(T1) the standard reader, CR(T2) the next).
+ */
+const typeCache = new WeakMap<readonly Typical[], Map<string, number>>();
+
+function typeNumber(host: SetScheduleHost, code: string, product: string): number {
+  let types = typeCache.get(host.typicals);
+  if (!types) {
+    types = new Map();
+    const counts = new Map<string, number>();
+    for (const typical of [...host.typicals].sort(compareTypicals)) {
+      for (const part of typical.wiring?.parts ?? []) {
+        const head = HARDWARE_CODE[part.kind];
+        const key = `${head}\u0000${part.productId}`;
+        if (!head || types.has(key)) continue;
+        counts.set(head, (counts.get(head) ?? 0) + 1);
+        types.set(key, counts.get(head)!);
+      }
+    }
+    typeCache.set(host.typicals, types);
+  }
+  return types.get(`${code}\u0000${product}`) ?? 1;
+}
+
+/** "CR(T1),DC(T1),REX(T1),LU(T1)": the door Typical's hardware, else the tags on the plan. */
+function deviceListText(host: SetScheduleHost, door: AccessDoor): string {
+  const wiring = firstOf(door, (device) => typicalOf(host, device)?.wiring ?? null) || null;
+  const codes = (wiring?.parts ?? []).flatMap((part) => {
+    const code = HARDWARE_CODE[part.kind];
+    if (!code) return [];
+    const own = `${code}(T${typeNumber(host, code, part.productId)})`;
+    // A lock with its own REX switch is a REX too, as its L2 cable shows.
+    return code === "LU" && /\bREX\b/.test(part.label) && !wiring!.parts.some((item: PartSpec) => item.kind === "rex") ? ["REX(T1)", own] : [own];
+  });
+  const order = ["CR", "DC", "REX", "LU", "PB", "DO", "TS"];
+  const rank = (code: string): number => order.indexOf(code.split("(")[0]!);
+  if (codes.length > 0) return [...new Set(codes)].sort((a, b) => rank(a) - rank(b)).join(",");
+  return door.members.map((device) => device.name).join(", ");
 }
 
 /**
@@ -213,7 +290,7 @@ function deviceListText(host: SetScheduleHost, door: AccessDoor, parts: readonly
 function terminationText(host: SetScheduleHost, door: AccessDoor, panel: Device | null): string {
   const closet = (panel ? panelClosetOf(host, panel) : null) ?? homeClosetOf(host, door.lead);
   if (closet) return closetText(closet);
-  return panel ? locationOf(panel) || `Floor ${panel.buildingFloor}` : "";
+  return panel ? locationOf(panel, host) || `Floor ${panel.buildingFloor}` : "";
 }
 
 /** The cells of one door's row; the first two name its panel. */
@@ -221,7 +298,7 @@ function doorRow(host: SetScheduleHost, door: AccessDoor): SetRow {
   const panel = panelFor(host, door.lead);
   const cables = doorCables(host, door);
   const parts = lockParts(host, door);
-  const room = firstOf(door, locationOf);
+  const room = firstOf(door, (device) => locationOf(device, host));
   return {
     deviceIds: door.members.map((device) => device.id),
     cells: [
@@ -231,10 +308,11 @@ function doorRow(host: SetScheduleHost, door: AccessDoor): SetRow {
       String(door.lead.buildingFloor),
       room,
       boardName(landingOf(host, door)),
-      deviceListText(host, door, parts),
+      deviceListText(host, door),
       firstOf(door, (device) => bubbleCableText(host, device)),
       boardText(cables, landingOf(host, door)),
       lockPowerText(cables, landingOf(host, door)),
+      devicePowerText(landingOf(host, door)),
       firstOf(door, (device) => (typicalOf(host, device) ? typicalDetailText(host, device) : "")),
       lockTypeText(parts),
       fireText(host, door, cables, parts),

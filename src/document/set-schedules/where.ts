@@ -84,3 +84,21 @@ export function runRoute(host: SetScheduleHost, device: Device, run?: LinkRun | 
     pathway: drawn?.label ?? (run?.pathway ? "Drawn route" : ""),
   };
 }
+
+/**
+ * The switch an IP Device's cable lands on, and its port, when Plot knows
+ * them: the Patching Schedule's Switch and Switch port, else the one switch
+ * in the Device's closet (port not chosen yet). Null when neither says.
+ */
+export function switchOf(host: SetScheduleHost, device: Device): { board: string; port: string } | null {
+  const typed = device.patch.switch.trim();
+  if (typed) return { board: typed, port: device.patch.switchPort.trim() };
+  const closet = homeClosetOf(host, device);
+  const switches = closet ? equipmentOf(host).filter((item) => item.kind === "switch" && item.closetId === closet.id && item.name) : [];
+  return switches.length === 1 ? { board: switches[0]!.name, port: device.patch.switchPort.trim() } : null;
+}
+
+/** "SW1 port 12", or "SW1" while no port is chosen. */
+export function switchText(found: { board: string; port: string }): string {
+  return found.port ? `${found.board} port ${found.port}` : found.board;
+}

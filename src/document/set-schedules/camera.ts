@@ -24,26 +24,26 @@ const FT_PER_M = 3.28084;
  * nothing in the model knows them yet.
  */
 const COLUMNS: readonly SetColumn[] = [
-  { key: "tag", header: "Device Name", weight: 0.9, edit: { kind: "field", field: "tag" } },
-  { key: "floor", header: "Floor", weight: 0.45 },
+  { key: "tag", header: "Device Name", weight: 0.9, edit: { kind: "field", field: "tag" }, align: "center" },
+  { key: "floor", header: "Floor", weight: 0.45, align: "center" },
   { key: "location", header: "Location", weight: 1.3, edit: { kind: "field", field: "location" } },
-  { key: "type", header: "Camera Type", weight: 1.4 },
+  { key: "type", header: "Camera Type", weight: 1.4, align: "center" },
   { key: "description", header: "Device Description", weight: 1.3, edit: { kind: "field", field: "description" } },
-  { key: "inOut", header: "In/Out", weight: 0.5 },
-  { key: "installation", header: "Installation", weight: 1.3 },
-  { key: "cables", header: "Cables", weight: 0.6, edit: { kind: "link", field: "cable" } },
+  { key: "inOut", header: "In/Out", weight: 0.5, align: "center" },
+  { key: "installation", header: "Installation", weight: 1.3, align: "center" },
+  { key: "cables", header: "Cables", weight: 0.6, edit: { kind: "link", field: "cable" }, align: "center" },
   { key: "maker", header: "Manufacturer", weight: 0.9 },
   { key: "part", header: "Camera Part Number", weight: 1.1 },
   { key: "part1", header: "Part Number 1", weight: 0.9 },
   { key: "part2", header: "Part Number 2", weight: 0.9 },
-  { key: "detail", header: "Installation Detail", weight: 0.9, edit: { kind: "link", field: "typical" } },
+  { key: "detail", header: "Installation Detail", weight: 0.9, edit: { kind: "link", field: "typical" }, align: "center" },
   { key: "termination", header: "Termination Location", weight: 1.4 },
-  { key: "mount", header: "Mount Height", weight: 0.7, edit: { kind: "field", field: "mountHeight" } },
+  { key: "mount", header: "Mount Height", weight: 0.7, edit: { kind: "field", field: "mountHeight" }, align: "center" },
   { key: "lens", header: "Lens (H)", weight: 0.9 },
-  { key: "angle", header: "Set To", weight: 0.5 },
-  { key: "heading", header: "Heading", weight: 0.6 },
+  { key: "angle", header: "Set To", weight: 0.5, align: "center" },
+  { key: "heading", header: "Heading", weight: 0.6, align: "center" },
   { key: "purpose", header: "Purpose", weight: 0.75 },
-  { key: "reach", header: "Reach", weight: 0.55 },
+  { key: "reach", header: "Reach", weight: 0.55, align: "center" },
   { key: "ip", header: "IP Address", weight: 1, edit: { kind: "patch", field: "ip" } },
 ];
 
@@ -95,7 +95,34 @@ export function switchPortText(device: Device): string {
 const OUTDOOR = /outdoor|exterior|pole|parking|weather/i;
 
 /** Camera type, installation and the parts, from the Typical's key list and wiring. */
-function hardwareOf(host: SetScheduleHost, device: Device): { type: string; installation: string; maker: string; part: string; part1: string; part2: string; inOut: string; home: string } {
+/** SE-011's Camera Type words: Fixed, Multisensor, PTZ, Fisheye, read off the Typical's own words. */
+export function cameraTypeWord(words: string): string {
+  if (/fish ?eye|360/i.test(words)) return "Fisheye";
+  if (/multi|180|panoram/i.test(words)) return "Multisensor";
+  if (/\bptz\b|pan[- ]tilt/i.test(words)) return "PTZ";
+  if (/fixed|dome|bullet|turret|box/i.test(words)) return "Fixed";
+  return "";
+}
+
+/** "Mini-Dome Camera": the camera's form, the words after its type, with "Camera" on. */
+function formWords(words: string): string {
+  const form = /(mini-?dome|dome|bullet|turret|box|fisheye|panoramic)/i.exec(words)?.[1];
+  if (!form) return "";
+  const word = form.replace(/^mini-?dome$/i, "Mini-Dome").replace(/^\w/, (c) => c.toUpperCase());
+  return /180/.test(words) ? `${word} 180° Camera` : `${word} Camera`;
+}
+
+/** SE-011's Installation: Surface, Recessed, Pendant or Wall, read off the mount. */
+function installationWord(words: string): string {
+  if (/recess|flush|in-?ceiling/i.test(words)) return "Recessed";
+  if (/pendant|pendent/i.test(words)) return "Pendant";
+  if (/pole/i.test(words)) return "Pole";
+  if (/wall|arm|bracket|corner/i.test(words)) return "Wall";
+  if (/surface|ceiling/i.test(words)) return "Surface";
+  return "";
+}
+
+function hardwareOf(host: SetScheduleHost, device: Device): { type: string; form: string; installation: string; maker: string; part: string; part1: string; part2: string; inOut: string; home: string } {
   const typical = typicalOf(host, device);
   const keyed = [...(typical?.parts ?? [])].sort((a, b) => a.key - b.key);
   const [first, second, third] = keyed;
@@ -104,13 +131,14 @@ function hardwareOf(host: SetScheduleHost, device: Device): { type: string; inst
   const outdoor = OUTDOOR.test(words) || (typical?.wiring?.cables ?? []).some((cable) => cable.code === "A7");
   const run = homeRuns(typical)[0];
   return {
-    type: typical?.subtitle || first?.description || "",
-    installation: mount?.label || second?.description || "",
+    type: cameraTypeWord(`${typical?.subtitle ?? ""} ${first?.description ?? ""}`) || typical?.subtitle || "",
+    form: formWords(`${typical?.subtitle ?? ""} ${first?.description ?? ""}`),
+    installation: installationWord(`${mount?.label ?? ""} ${second?.description ?? ""}`) || mount?.label || second?.description || "",
     maker: first?.maker ?? "",
     part: first?.partNumber ?? "",
     part1: second?.partNumber ?? "",
     part2: third?.partNumber ?? "",
-    inOut: typical ? (outdoor ? "Out" : "In") : "",
+    inOut: typical ? (outdoor ? "Outdoor" : "Indoor") : "",
     home: homeText(run?.home),
   };
 }
@@ -136,9 +164,9 @@ export function cameraSchedule(host: SetScheduleHost): SetTable {
       cells: [
         device.name,
         String(device.buildingFloor),
-        locationOf(device),
+        locationOf(device, host),
         gear.type,
-        device.description,
+        device.description || gear.form,
         gear.inOut,
         gear.installation,
         bubbleCableText(host, device),

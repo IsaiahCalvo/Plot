@@ -16,7 +16,8 @@ export type ScheduleItem =
 /** Arial Narrow is Helvetica at 82 % width, as pdf-write.ts sets it. */
 const NARROW = 0.82;
 export const PAGE_PAD_IN = 0.45;
-const TITLE_PT = 16;
+/** The table's title strip, a point over the header type, as SE-011 sets it just above the table. */
+const titlePt = (typePt: number): number => typePt + 1;
 const CELL_PAD_X = 0.05;
 const CELL_PAD_Y = 0.04;
 export const HEADER_FILL = "#e9e9e9";
@@ -71,11 +72,22 @@ export type ScheduleLayout = {
   readonly header: Line;
   readonly pages: readonly SchedulePage[];
   readonly top: number;
+  /** The table's own title, "Access Control System Point Schedule". */
+  readonly title: string;
+  /** Columns whose short codes sit centered (Point Name, Floor, Cable, Typical). */
+  readonly centered: readonly boolean[];
 };
+
+/** Columns that print one item per line: "CR(L1)-Reader 1 / DC(L3)-…" stacks as SE-011 stacks it. */
+let stackedNow: readonly boolean[] = [];
 
 function lineOf(kind: Line["kind"], cells: readonly string[], widths: readonly number[], typePt: number, lineIn: number, merged: readonly boolean[] = []): Line {
   const bold = kind !== "row";
-  const wrapped = kind === "band" ? [[cells[0] ?? ""]] : cells.map((cell, index) => (merged[index] ? [""] : wrapCell(cell, (widths[index] ?? 1) - CELL_PAD_X * 2, typePt, bold)));
+  const fit = (text: string, index: number): string[] => wrapCell(text, (widths[index] ?? 1) - CELL_PAD_X * 2, typePt, bold);
+  const wrapped =
+    kind === "band"
+      ? [[cells[0] ?? ""]]
+      : cells.map((cell, index) => (merged[index] ? [""] : kind === "row" && stackedNow[index] ? cell.split(" / ").flatMap((part) => fit(part, index)) : fit(cell, index)));
   const count = Math.max(1, ...wrapped.map((cell) => cell.length));
   return { kind, raw: cells, cells: wrapped, h: count * lineIn + CELL_PAD_Y * 2, merged };
 }
@@ -99,13 +111,15 @@ function linesOf(table: SetTable, widths: readonly number[], typePt: number, lin
 
 /** The whole schedule cut into pages that fit a `w` by `h` Viewport. */
 export function layoutSchedule(table: SetTable, box: { readonly w: number; readonly h: number }, empty = "No rows yet."): ScheduleLayout {
+  stackedNow = table.columns.map((column) => column.stack === true);
+  const centered = table.columns.map((column) => column.align === "center");
   const typePt = scheduleTypePt(table.columns.length);
   const lineIn = (typePt * 1.22) / 72;
   const inner = box.w - PAGE_PAD_IN * 2;
   const weight = table.columns.reduce((sum, column) => sum + column.weight, 0) || 1;
   const widths = table.columns.map((column) => (column.weight / weight) * inner);
   const header = lineOf("total", table.columns.map((column) => column.header), widths, typePt, lineIn);
-  const top = PAGE_PAD_IN + (TITLE_PT / 72) * 1.6;
+  const top = PAGE_PAD_IN + (titlePt(typePt) / 72) * 1.5;
   const room = box.h - top - PAGE_PAD_IN - header.h;
   const lines = linesOf(table, widths, typePt, lineIn);
   const all = lines.length > 0 ? lines : [lineOf("row", [empty, ...widths.slice(1).map(() => "")], widths, typePt, lineIn)];
@@ -124,21 +138,32 @@ export function layoutSchedule(table: SetTable, box: { readonly w: number; reado
     used += shown.h;
   }
   pages.push({ lines: page });
-  return { typePt, lineIn, widths, header, pages, top };
+  stackedNow = [];
+  return { typePt, lineIn, widths, header, pages, top, title: table.title, centered };
 }
 
 /** One page's items, in Viewport inches: the title, the header row, then the rows. */
-export function schedulePageItems(layout: ScheduleLayout, pageIndex: number, title: string): ScheduleItem[] {
+export function schedulePageItems(layout: ScheduleLayout, pageIndex: number, title = layout.title): ScheduleItem[] {
   const items: ScheduleItem[] = [];
   const page = layout.pages[pageIndex] ?? { lines: [] };
   const x0 = PAGE_PAD_IN;
   const right = x0 + layout.widths.reduce((sum, width) => sum + width, 0);
   const lefts = layout.widths.map((_, index) => x0 + layout.widths.slice(0, index).reduce((sum, width) => sum + width, 0));
-  items.push({ kind: "text", x: x0, y: PAGE_PAD_IN + TITLE_PT / 72, text: title, sizePt: TITLE_PT, bold: true });
+  const size = titlePt(layout.typePt);
+  items.push({ kind: "text", x: x0, y: layout.top - (size / 72) * 0.4, text: title, sizePt: size, bold: true });
+  // Every cell sits in the middle of its row, as SE-011's do; headers and
+  // short codes are centered across the cell too.
   const words = (line: Line, top: number): void => {
+    const count = Math.max(1, ...line.cells.map((cell) => cell.length));
     line.cells.forEach((cell, col) => {
+      const shift = ((count - cell.length) * layout.lineIn) / 2;
+      const middle = line === layout.header || (line.kind === "row" && layout.centered[col]);
       cell.forEach((text, at) => {
-        if (text) items.push({ kind: "text", x: (lefts[col] ?? x0) + CELL_PAD_X, y: top + CELL_PAD_Y + layout.lineIn * (at + 0.78), text, sizePt: layout.typePt, bold: line.kind !== "row" });
+        if (!text) return;
+        const bold = line.kind !== "row";
+        const left = lefts[col] ?? x0;
+        const x = middle ? left + Math.max(CELL_PAD_X, ((layout.widths[col] ?? 0) - widthIn(text, layout.typePt, bold)) / 2) : left + CELL_PAD_X;
+        items.push({ kind: "text", x, y: top + CELL_PAD_Y + shift + layout.lineIn * (at + 0.78), text, sizePt: layout.typePt, bold });
       });
     });
   };

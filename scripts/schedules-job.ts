@@ -66,6 +66,13 @@ export function schedulesJob(): PlotDocument {
     toLabel: "MDF",
     points: [P(14.4, 18.8), P(16, 15.1), P(16.3, 12), P(20.4, 14.7), P(23.8, 14), P(16.3, 8.7), P(10.7, 5), P(18.7, 5)],
   });
+  // Rooms as he would type them (the issued set also reads them off the plan PDF).
+  const rooms: Record<string, string> = {
+    "C-1-01": "Lobby (1-01)", "C-1-02": "Corridor (1-02)", "C-1-03": "Open Office (1-05)", "C-1-04": "Copy Room (1-07)",
+    "CR-1-01": "Main Entry (1-01)", "CR-1-02": "Stair A (1-12)", "CR-1-03": "Server Room (1-10)",
+    "IC-1-01": "Break Room (1-08)", "IC-1-02": "Conference (1-04)",
+  };
+  for (const [tag, room] of Object.entries(rooms)) doc = act(doc, { type: "editScheduleField", deviceId: named(tag).id, field: "location", value: room });
   for (const kind of SET_SCHEDULE_KINDS) doc = act(doc, { type: "putScheduleOnSheets", kind });
   return doc;
 }

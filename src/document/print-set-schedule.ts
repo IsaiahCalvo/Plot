@@ -20,7 +20,7 @@ export function drawSetScheduleSheet(page: PdfPageBuilder, document: SetSchedule
   const layout = setScheduleLayout(document, kind);
   const index = Math.max(0, setSchedulePageOf(document.sections, sheet));
   page.fillRgb("#ffffff").rectIn(view.x, view.y, view.w, view.h, "f");
-  for (const item of schedulePageItems(layout, index, SET_SCHEDULE_INFO[kind].title)) {
+  for (const item of schedulePageItems(layout, index)) {
     if (item.kind === "fill") {
       page.fillRgb(item.color).rectIn(view.x + item.x, view.y + item.y, item.w, item.h, "f");
     } else if (item.kind === "rule") {

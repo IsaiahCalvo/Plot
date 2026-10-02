@@ -56,7 +56,7 @@ describe("cable runs take their length and route from the drawn Pathways", () =>
 
   it("adds up the measured feet per cable code on the bill of materials", () => {
     const where = column(wired(), "bom", "Where", (row) => row[0] === "L4");
-    expect(where).toMatch(/^\d+ runs, [\d,]+ ft on the \d+ measured$/);
+    expect(where).toMatch(/^\d+ runs, \d+ measured: [\d,]+ ft$/);
   });
 });
 
@@ -98,7 +98,9 @@ describe("schedules take typing back through the model, with undo", () => {
     // Every Device on the door takes the name, so the door stays one door.
     expect(actions.length).toBeGreaterThan(1);
     const next = commitGridEdits({ document, actions, history });
-    expect(column(next, "access", "Point Name", (cells) => cells.some((cell) => cell.startsWith("CR-1-01, DC-1-01")))).toBe("Main Entry");
+    const names = tableRows(setScheduleOf(next, "access")).map((cells) => cells[2]);
+    expect(names).toContain("Main Entry");
+    expect(names).not.toContain("D-1-01");
     expect(history.undo()?.document).toBe(document);
   });
 

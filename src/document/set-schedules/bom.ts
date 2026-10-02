@@ -1,6 +1,7 @@
 import type { Device } from "../device.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf } from "./cable.ts";
+import { accessDoors } from "./access.ts";
 import { blockOf, categoryNameOf, typicalOf, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -16,12 +17,27 @@ const COLUMNS = [
   { key: "description", header: "Description", weight: 3 },
   { key: "maker", header: "Manufacturer", weight: 1.3 },
   { key: "part", header: "Part Number", weight: 1.5 },
-  { key: "qty", header: "Qty", weight: 0.6 },
+  { key: "qty", header: "Qty", weight: 0.6, align: "center" },
   { key: "where", header: "Where", weight: 2.2 },
 ] as const;
 
 function counted(host: SetScheduleHost): Device[] {
   return host.devices.filter((device) => blockOf(host, device)?.categoryId !== "furniture");
+}
+
+/**
+ * A contact or REX on the plan that rides a door whose Typical already lists
+ * that hardware is bought as the Typical's part, not again as a Device: the
+ * Parts group counts it once (round 1 audit: five contacts for three doors).
+ */
+function doorHardwareIds(host: SetScheduleHost): Set<string> {
+  const out = new Set<string>();
+  for (const door of accessDoors(host)) {
+    const lead = typicalOf(host, door.lead);
+    if (!lead || lead.parts.length === 0) continue;
+    for (const member of door.members) if (member.id !== door.lead.id && !member.typical) out.add(member.id);
+  }
+  return out;
 }
 
 function floorsText(devices: readonly Device[]): string {
@@ -50,7 +66,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const what = typical ? `${typicalCode(typical)} ${typical.subtitle || typical.title}`.trim() : `${bucket.category}, no Typical yet`;
       return {
         deviceIds: bucket.devices.map((device) => device.id),
-        cells: [bucket.block, what, first?.maker ?? "", first?.partNumber ?? "", String(bucket.devices.length), floorsText(bucket.devices)],
+        cells: [typical ? typicalCode(typical) : bucket.block, what, first?.maker ?? "", first?.partNumber ?? "", String(bucket.devices.length), floorsText(bucket.devices)],
       };
     });
   return { heading: "Devices", rows };
@@ -80,7 +96,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     .sort((a, b) => Number(a.byOthers) - Number(b.byOthers) || a.maker.localeCompare(b.maker) || a.part.localeCompare(b.part) || a.description.localeCompare(b.description))
     .map((entry): SetRow => ({
       deviceIds: [...entry.ids],
-      cells: ["", entry.byOthers ? `${entry.description} (by others)` : entry.description, entry.maker, entry.part, String(entry.qty), `Typical ${[...entry.codes].sort().join(", ")}`],
+      cells: [[...entry.codes].sort().join(", "), entry.byOthers ? `${entry.description} (by others)` : entry.description, entry.maker, entry.part, String(entry.qty), `${entry.ids.size} Device${entry.ids.size === 1 ? "" : "s"}`],
     }));
   return { heading: "Parts", rows };
 }
@@ -103,18 +119,19 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
     .map(([code, entry]): SetRow => {
       const type = host.cableTypes.find((item) => item.code.toUpperCase() === code.toUpperCase());
-      const what = type ? `${type.application}, ${type.description}` : "Not in this job's Cable Types";
-      return { deviceIds: [...entry.ids], cells: [code, what, type?.maker ?? "", type?.partNumber ?? "", String(entry.runs), runsText(entry)] };
+      const what = type ? `${type.application}, ${type.description}` : code === "TBD" ? "Cable not chosen yet" : "Not in this job's Cable Types";
+      // Cable is bought by the foot: the Qty is feet once every run is measured.
+      const qty = entry.measured > 0 && entry.measured === entry.runs ? `${entry.feet.toLocaleString("en-US")} ft` : String(entry.runs);
+      return { deviceIds: [...entry.ids], cells: [code, what, type?.maker ?? "", type?.partNumber ?? "", qty, runsText(entry)] };
     });
   return { heading: "Cables", rows };
 }
 
-/** "12 runs, 840 ft": the feet off the drawn routes, and how many runs they measure when not all. */
+/** "12 runs", and the feet on the measured ones when the drawn routes do not reach them all. */
 function runsText(entry: { runs: number; feet: number; measured: number }): string {
   const runs = `${entry.runs} run${entry.runs === 1 ? "" : "s"}`;
-  if (entry.measured === 0) return runs;
-  const feet = `${entry.feet.toLocaleString("en-US")} ft`;
-  return entry.measured === entry.runs ? `${runs}, ${feet}` : `${runs}, ${feet} on the ${entry.measured} measured`;
+  if (entry.measured === 0 || entry.measured === entry.runs) return runs;
+  return `${runs}, ${entry.measured} measured: ${entry.feet.toLocaleString("en-US")} ft`;
 }
 
 export function bomDevices(host: SetScheduleHost): Device[] {
@@ -123,11 +140,13 @@ export function bomDevices(host: SetScheduleHost): Device[] {
 
 export function bomSchedule(host: SetScheduleHost): SetTable {
   const devices = counted(host);
-  const groups = [deviceGroup(host, devices), partGroup(host, devices), cableGroup(host, devices)].filter((group) => group.rows.length > 0);
+  const riding = doorHardwareIds(host);
+  const own = devices.filter((device) => !riding.has(device.id));
+  const groups = [deviceGroup(host, own), partGroup(host, devices), cableGroup(host, devices)].filter((group) => group.rows.length > 0);
   return {
     title: "Device Count and Bill of Materials",
     columns: COLUMNS,
     groups,
-    ...(devices.length > 0 ? { total: ["Total", "Devices", "", "", String(devices.length), ""] } : {}),
+    ...(own.length > 0 ? { total: ["Total", "Devices", "", "", String(own.length), ""] } : {}),
   };
 }

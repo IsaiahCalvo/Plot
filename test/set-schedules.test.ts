@@ -64,7 +64,9 @@ describe("the set's schedules, read off the demo job", () => {
     expect(table.mergedColumns).toBe(2);
     const rows = tableRows(table);
     expect(rows[0]!.slice(0, 3)).toEqual(["Termination Location", "Termination Enclosure", "Point Name"]);
-    const door = rows.find((row) => row.includes("CR-1-01, DC-1-01, Electric Lock w/ Built-in REX Switch (by others)"))!;
+    const door = rows.find((row) => row.includes("D-1-01"))!;
+    // SE-011's hardware codes, in its order.
+    expect(door[rows[0]!.indexOf("Device List")]).toBe("CR(T1),DC(T1),REX(T1),LU(T1)");
     expect(door[1]).toBe("ACP-1-01");
     // The port and inputs Section H lands the door on.
     expect(door[rows[0]!.indexOf("Access Control Board Terminations")]).toBe("CR(L1)-Reader 1 / DC(L3)-Reader 1 IN DC / REX(L2)-Reader 1 IN REX");
@@ -78,7 +80,8 @@ describe("the set's schedules, read off the demo job", () => {
     expect(table.groups.map((group) => group.heading)).toEqual(["Devices", "Parts", "Cables"]);
     const camera = table.groups[1]!.rows.find((row) => row.cells[3] === "P3265-LV")!;
     expect(camera.cells[4]).toBe("11");
-    expect(table.total?.[4]).toBe(String(demo().devices.filter((item) => item.blockId !== "block-chair").length));
+    // The two contacts on doors whose Typical lists a contact count once, as parts.
+    expect(table.total?.[4]).toBe(String(demo().devices.filter((item) => item.blockId !== "block-chair").length - 2));
   });
 
   it("writes every schedule to one workbook, a tab each", async () => {

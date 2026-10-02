@@ -11,6 +11,7 @@ import { typicalCode, type Typical } from "../typicals.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
 import { deviceTypical } from "../view-cone-resolve.ts";
 import type { RiserData } from "../closets.ts";
+import { zoneRoomsOf } from "../auto-location.ts";
 import { homeClosetOf, panelsInCloset } from "./where.ts";
 
 /**
@@ -47,6 +48,10 @@ export type SetColumn = {
   /** Share of the printed width; the cells wrap inside it. */
   readonly weight: number;
   readonly edit?: SetCellEdit;
+  /** Short codes (Point Name, Floor, Cable, Typical) print centered, as Schneider's do. */
+  readonly align?: "center";
+  /** A cell of " / "-joined items prints one item per line. */
+  readonly stack?: true;
 };
 
 export type SetRow = {
@@ -127,8 +132,22 @@ export function sheetOf(device: Device): string {
   return device.placement.kind === "placed" ? drawingNumber(device.placement.sheetId) : "Unplaced";
 }
 
-export function locationOf(device: Device): string {
-  return deviceField(device, "location");
+/** The room each placed Device's Zone names, built once per model state. */
+const zoneCache = new WeakMap<readonly Device[], { sections: unknown; rooms: Record<string, string> }>();
+
+/**
+ * The Device's Location: what he typed, else the Zone it sits in. The issued
+ * set also fills a blank one from the plan PDF's room labels (main.ts).
+ */
+export function locationOf(device: Device, host?: Pick<SetScheduleHost, "devices" | "sections">): string {
+  const typed = deviceField(device, "location");
+  if (typed || !host) return typed;
+  let hit = zoneCache.get(host.devices);
+  if (!hit || hit.sections !== host.sections) {
+    hit = { sections: host.sections, rooms: zoneRoomsOf(host as Parameters<typeof zoneRoomsOf>[0]) };
+    zoneCache.set(host.devices, hit);
+  }
+  return hit.rooms[device.id] ?? "";
 }
 
 export function floorText(floor: number): string {
@@ -246,10 +265,10 @@ export function panelFor(host: SetScheduleHost, device: Device): Device | null {
   return best;
 }
 
-/** "A1 (L01)": the Typical's code and the detail Sheet it prints on, as Schneider writes "A1(SEC-L01)". */
+/** "A1(L01)": the Typical's code and the detail Sheet it prints on, as Schneider writes "A1(SEC-L01)". */
 export function typicalDetailText(host: SetScheduleHost, device: Device): string {
   const code = typicalText(host, device);
   const typical = typicalOf(host, device);
   const sheet = typical ? typicalSheetOf(host, typical.id) : null;
-  return sheet ? `${code} (${sheet})` : code;
+  return sheet ? `${code}(${sheet})` : code;
 }
