@@ -28,13 +28,16 @@ export function closetAccess(host: WallFieldHost, closet: Closet, doorDevices: r
   const out: AccessBox[] = [];
   for (const build of mine) {
     out.push(...accessBoxes(build, false));
-    if (build.landings.length === 0 && build.family !== "lens") warnings.push(`${build.panel.tag} has no doors landing on it.`);
+    if (build.landings.length === 0 && build.ownController.length === 0 && build.family !== "lens") warnings.push(`${build.panel.tag} has no doors landing on it.`);
   }
   // Doors homed here: where do they land?
   const here = new Set(doorDevices.map((d) => d.id));
   const ofCloset = job.doors.filter((door) => door.members.some((m) => here.has(m.id)));
   const landedOn = new Map<string, string>();
-  for (const build of job.builds) for (const l of build.landings) landedOn.set(l.door.id, build.panel.device.id);
+  for (const build of job.builds) {
+    for (const l of build.landings) landedOn.set(l.door.id, build.panel.device.id);
+    for (const door of build.ownController) landedOn.set(door.id, build.panel.device.id);
+  }
   const leftover: JobDoor[] = [];
   for (const door of ofCloset) {
     const at = landedOn.get(door.id);

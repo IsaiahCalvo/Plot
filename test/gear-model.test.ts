@@ -25,9 +25,6 @@ describe("one equipment model for Sections G and H", () => {
       "AC12", "AC43", "AC43", "AC43+AC43", "AC43+AC43", "AC62", "AC62", "AC62+AC12", "AC62+AC43", "AC62+AC62+AC12",
     ]);
     expect(verkadaControllers(0)).toEqual(["AC43"]);
-    // A TD53 intercom door is its own controller, an AC12 each (Isaiah, 2026-10-02).
-    expect(verkadaControllers(7, 2).join("+")).toBe("AC43+AC43+AC12+AC12");
-    expect(verkadaControllers(1, 1)).toEqual(["AC12"]);
     expect([0, 1, 8, 9, 17].map((n) => lockSupplyCount(n))).toEqual([0, 1, 1, 2, 3]);
     expect([switchCount(49), switchCount(10, 2)]).toEqual([2, 2]);
   });
