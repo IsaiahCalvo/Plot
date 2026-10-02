@@ -1500,7 +1500,7 @@
       "schneider": "lib-w2-ap-wall-schneider.png",
       "plotSvg": "lib-w2-ap-wall-plot.svg",
       "plotPng": "lib-w2-ap-wall-plot.png",
-      "changed": "EDC library typical: SE-011 SEC-K02 K2A with only the device swapped. The Aiphone IX-DV substation becomes the HPE Aruba AP-635 (front and side, on its AP-220-MNT-W1 flat mount, named in the key line); its words (key, wiring box, label W-yy-zz) follow. Wall, 4\" junction box, 3/4\" conduit, 4'-11\" dimension, telecom outlet, A1 home run and CAT6 patch cord are Schneider's.",
+      "changed": "EDC library typical: SE-011 SEC-K02 K2A with only the device swapped. The Aiphone IX-DV substation becomes the HPE Aruba AP-635 (front and side, on its AP-220-MNT-W1 flat mount, named in the key line); its words (key, wiring box, label W-yy-zz) follow. Wall, 4\" junction box, 3/4\" conduit, telecom outlet, A1 home run and CAT6 patch cord are Schneider's. The dimension reads 10'-0\", the wall AP's default height (Isaiah, 2026-10-02), in place of his 4'-11\".",
       "justified": [
         "The AP's art is HPE's own Visio look when the vendor art is loaded, else an outline drawn from HPE's published 8.66 x 8.66 x 2.01 in.",
         "The note points at the Patching Schedule, not the Intercom Schedule (SEC-K01)."

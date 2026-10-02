@@ -11,7 +11,7 @@ export const NET_REVIEW = [
   {
     pdf: "se011", page: 78, job: "lib-w2", name: "lib-w2-ap-wall", title: "Network Type W2 (HPE Aruba AP-635 on a wall) beside Rock Center K2A",
     rect: [720, 22, 1062, 782], s: [891.0, 34.39], ours: { tag: "title", at: "anchor" },
-    changed: "EDC library typical: SE-011 SEC-K02 K2A with only the device swapped. The Aiphone IX-DV substation becomes the HPE Aruba AP-635 (front and side, on its AP-MNT-E flat mount, named in the key line); its words (key, wiring box, label W-yy-zz) follow. Wall, 4\" junction box, 3/4\" conduit, 4'-11\" dimension, telecom outlet, A1 home run and CAT6 patch cord are Schneider's.",
+    changed: "EDC library typical: SE-011 SEC-K02 K2A with only the device swapped. The Aiphone IX-DV substation becomes the HPE Aruba AP-635 (front and side, on its AP-MNT-E flat mount, named in the key line); its words (key, wiring box, label W-yy-zz) follow. Wall, 4\" junction box, 3/4\" conduit, telecom outlet, A1 home run and CAT6 patch cord are Schneider's. The dimension reads 10'-0\", the wall AP's default height (Isaiah, 2026-10-02), in place of his 4'-11\".",
     justified: ["The AP's art is HPE's own Visio look when the vendor art is loaded, else an outline drawn from HPE's published 8.66 x 8.66 x 2.01 in.", "The note points at the Patching Schedule, not the Intercom Schedule (SEC-K01)."],
   },
 ];

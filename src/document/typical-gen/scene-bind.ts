@@ -1,5 +1,6 @@
 import { textWidth, wrap, type Face, type Prim } from "./geometry.ts";
 import type { TypicalSpec } from "./types.ts";
+import { formatFeetInchesFraction } from "../dimension-format.ts";
 
 /**
  * Words a lifted scene takes from the typical's data, so the Typical model,
@@ -10,6 +11,7 @@ import type { TypicalSpec } from "./types.ts";
  *   term:<part>:<k>     the part's k-th terminal (its printed text, else its name)
  *   note:<k>            the k-th note paragraph
  *   cable:<id>:<field>  a cable's label, home, tickText or code
+ *   height:<part>       the part's top above finished floor (4'-11"), from its floor mount
  * While the data says what Schneider wrote, his lines stay exactly as lifted.
  * When it says something else, the words are set again in the same face and
  * size, wrapped to the widest of his lines, from his first line's place.
@@ -26,6 +28,10 @@ export function boundValue(spec: TypicalSpec, src: string): string | null {
   if (kind === "term") {
     const t = part(a)?.terminals[Number(b)];
     return t ? (t.text ?? t.name) : null;
+  }
+  if (kind === "height") {
+    const p = part(a);
+    return p?.mount?.ref === "floor" ? formatFeetInchesFraction(p.mount.heightIn + p.size.h / 2, 1) : null;
   }
   if (kind === "note") return spec.notes?.paragraphs[Number(a)] ?? null;
   if (kind === "cable") {
