@@ -52,6 +52,8 @@ function abbreviationsBlock(out: FrontItem[], list: readonly Abbreviation[], x: 
     out.push({ kind: "hint", x, y: y + 0.3, text: "Codes your set uses list here.", sizePt: 18 });
     return y + 0.6;
   }
+  // The meaning column clears the longest code, never closer than SE-011's 1.64 inches.
+  const codeW = Math.max(1.64, Math.max(...list.map((item) => widthOf(item.code, BODY_PT, false))) + 0.3);
   // Two lists side by side when one would run past the room left.
   const rowH = lineIn(BODY_PT, 1.53);
   const fit = Math.max(1, Math.floor((maxY - y) / rowH));
@@ -64,7 +66,7 @@ function abbreviationsBlock(out: FrontItem[], list: readonly Abbreviation[], x: 
     const left = x + col * colW;
     const base = y + row * rowH + BODY_PT / 72;
     out.push(text(left, base, item.code, BODY_PT));
-    out.push(text(left + 1.25, base, clip(item.meaning, colW - 1.35, BODY_PT), BODY_PT));
+    out.push(text(left + codeW, base, clip(item.meaning, colW - codeW - 0.1, BODY_PT), BODY_PT));
   });
   return y + perCol * rowH + 0.4;
 }
@@ -91,7 +93,8 @@ function leader(out: FrontItem[], from: { x: number; y: number }, toY: number, t
 function labelingBlock(out: FrontItem[], labeling: Labeling, x: number, y0: number, w: number): void {
   let y = heading(out, x, y0, w, "Device Labeling", HEAD_PT);
   const r = 0.56;
-  const cx = x + 0.45 + r;
+  // The bubble sits flush with the heading, as SE-011's does.
+  const cx = x + r + 0.02;
   const cy = y + 0.75 + r;
   out.push({ kind: "circle", cx, cy, r });
   out.push(text(cx, cy - (labeling.bubble ? 0.1 : -0.06), labeling.pattern, 11, false, "middle"));
@@ -99,7 +102,7 @@ function labelingBlock(out: FrontItem[], labeling: Labeling, x: number, y0: numb
     out.push(rule(cx - r, cy, cx + r, cy, LEAD), rule(cx, cy, cx, cy + r, LEAD));
     out.push(text(cx - r * 0.45, cy + 0.27, "AA", 11, false, "middle"), text(cx + r * 0.45, cy + 0.27, "BB", 11, false, "middle"));
   }
-  const tx = cx + r + 0.75;
+  const tx = cx + r + 0.5;
   const tw = x + w - tx;
   const sub = (value: string): number => {
     y += lineIn(SUB_PT, 1.9);
@@ -140,6 +143,7 @@ function openTable(out: FrontItem[], at: { x: number; y: number; columns: readon
   const { x, columns, sizePt } = at;
   // SE-011's row pitch: 1.5 percent of the sheet's height.
   const step = lineIn(sizePt, 1.62);
+  const inner = lineIn(sizePt, 1.3);
   const mid = (column: Column): boolean => column.align === "middle";
   let left = x;
   for (const column of columns) {
@@ -161,12 +165,13 @@ function openTable(out: FrontItem[], at: { x: number; y: number; columns: readon
     left = x;
     cells.forEach((cell, col) => {
       // A shorter cell sits in the middle of a taller row, as Schneider's do.
-      const top = y + ((lines - cell.length) * step) / 2 + (sizePt / 72) * 0.8;
+      const top = y + ((lines - cell.length) * inner) / 2 + (sizePt / 72) * 0.8;
       const column = columns[col]!;
-      cell.forEach((value, line) => out.push(mid(column) ? text(left + column.w / 2, top + line * step, value, sizePt, false, "middle") : text(left, top + line * step, value, sizePt)));
+      cell.forEach((value, line) => out.push(mid(column) ? text(left + column.w / 2, top + line * inner, value, sizePt, false, "middle") : text(left, top + line * inner, value, sizePt)));
       left += columns[col]!.w;
     });
-    y += lines * step;
+    // A wrapped cell's lines sit closer than its rows do.
+    y += step + (lines - 1) * inner;
     shown += 1;
   }
   return { y, shown };
@@ -187,8 +192,9 @@ function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: r
     const done = openTable(out, { x, y, columns, rows, sizePt: size, maxY: h - 0.6 });
     y = done.y;
     const more = rows.length - done.shown;
-    out.push(text(x, y + 0.35, more > 0 ? `${more} more cable type${more === 1 ? "" : "s"} did not fit. Equivalent cable may be used with prior approval.` : "Equivalent cable may be used with prior approval.", size));
-    y += 0.9;
+    // Indented under the codes and a little clear of the last row, as SE-011 prints it.
+    out.push(text(x + 0.15, y + 0.5, more > 0 ? `${more} more cable type${more === 1 ? "" : "s"} did not fit. Equivalent cable may be used with prior approval.` : "Equivalent cable may be used with prior approval.", size));
+    y += 1.05;
   }
   if (typicals.length === 0 || y > h - 1.5) return;
   y = heading(out, x, y, w, "Typicals", HEAD_PT);

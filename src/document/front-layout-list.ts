@@ -116,8 +116,8 @@ function sectionRules(out: FrontItem[], list: DrawingList, table: ListTable, siz
 function tableItems(out: FrontItem[], list: DrawingList, part: ListTable, size: Size): number {
   const tw = listTableWidth(list);
   // The caption sits just over the table, as SE-011's does.
-  out.push(text(part.x, TOP - 0.12, "Drawing List", size.pt, true));
-  if (list.issues.length > 0) out.push(text(part.x + tw, TOP - 0.12, "Revision Number", size.pt, true, "end"));
+  out.push(text(part.x, TOP - 0.16, "Drawing List", size.pt, true));
+  if (list.issues.length > 0) out.push(text(part.x + tw, TOP - 0.16, "Revision Number", size.pt, true, "end"));
   header(out, list, part.x, size);
   const rows = list.rows.slice(part.from, part.to).map((row) => [row.number, row.title, ...(list.issues.length === 0 ? [""] : row.marks.map((mark) => (mark ? "X" : "")))]);
   const columns = [{ label: "", w: NUMBER_W, align: "middle" as const }, { label: "", w: descW(list) }, ...Array.from({ length: issueCols(list) }, () => ({ label: "", w: ISSUE_W, align: "middle" as const }))];
