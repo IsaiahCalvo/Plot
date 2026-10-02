@@ -2,7 +2,7 @@ import { haloWidthPt } from "../document/halo.ts";
 import { isLayerHidden, isLayerLocked, layerColor, LAYER_PATHWAYS } from "../document/layers.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { pathwayDrawing, pathwayScene, type PathwayDrawing } from "../document/pathway-scene.ts";
-import { planScaleOf, type Pathway } from "../document/pathways.ts";
+import { followMovedDevices, planScaleOf, type Pathway } from "../document/pathways.ts";
 import { selectionItems } from "../document/select.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import type { Point } from "../document/geom.ts";
@@ -113,4 +113,25 @@ export function repaintPathways(input: { document: PlotDocument; sheet: Sheet; p
   layer.remove();
   grips?.remove();
   markSlotDirty("pathways");
+}
+
+/**
+ * A Device drag's frame: the routes as they will be on release. A point on a
+ * served Device follows it, and a route picked with the Devices rides along,
+ * so the cable never lags the symbol (Rayon moves attached geometry live).
+ * A zero move paints the routes back as they are.
+ */
+export function previewDeviceDrag(input: { document: PlotDocument; sheet: Sheet; ids: readonly string[]; dxIn: number; dyIn: number; pxPerIn: number; zoom: number }): void {
+  const { document: doc, sheet } = input;
+  if (!sheet.pathways?.length) return;
+  const ids = new Set(input.ids);
+  const devices = doc.devices.map((device) =>
+    ids.has(device.id) && device.placement.kind === "placed" ? { ...device, placement: { ...device.placement, xIn: device.placement.xIn + input.dxIn, yIn: device.placement.yIn + input.dyIn } } : device,
+  );
+  const riding = new Set(selectionItems(doc.selection).filter((item) => item.kind === "pathway").map((item) => item.id));
+  const carried: Sheet = riding.size
+    ? { ...sheet, pathways: sheet.pathways.map((pathway) => (riding.has(pathway.id) ? { ...pathway, points: pathway.points.map((p) => ({ xIn: p.xIn + input.dxIn, yIn: p.yIn + input.dyIn })) } : pathway)) }
+    : sheet;
+  const followed = followMovedDevices([carried], new Map([[sheet.id, sheet]]), doc.devices, devices)?.[0] ?? carried;
+  repaintPathways({ document: { ...doc, devices }, sheet: followed, pxPerIn: input.pxPerIn, zoom: input.zoom });
 }

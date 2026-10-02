@@ -38,6 +38,7 @@ import {
 import { drawingScaleForSheet, pageScaleOf } from "../document/scale.ts";
 import { parseTypedLength } from "./canvas-feedback.ts";
 import { bindDeviceDrag } from "./device-drag.ts";
+import { previewDeviceDrag } from "./pathway-layer.ts";
 import { calibrate, clearCalibrate, isCalibrating, scaleOverlayHtml } from "./calibrate-ui.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
 import { bindDrawGestures, bindShapeEditing, bindUnderlay, type EditPolicy, type PickTransform } from "./desk-tools.ts";
@@ -1769,6 +1770,10 @@ export function bindDesk(input: {
         hold: (ids, dxIn, dyIn) => {
           const boxes = (live.document ?? input.document)?.devices.filter((device) => ids.includes(device.id)).flatMap((device) => placedDeviceBox(device) ?? []);
           return holdDelta(boxes ?? [], dxIn, dyIn, frameOf(sheet));
+        },
+        onDragFrame: (ids, dxIn, dyIn) => {
+          const doc = live.document ?? input.document;
+          if (doc && sheet.pathways?.length) previewDeviceDrag({ document: doc, sheet, ids, dxIn, dyIn, pxPerIn: PX_PER_IN, zoom: camera.zoom * vpCam.zoom });
         },
       }),
       bindShapeEditing({
