@@ -2,6 +2,7 @@ import { cableTypeIdFor } from "./cable-types.ts";
 import type { CableSpec } from "./device-links.ts";
 import { DOOR_VERKADA_MORTISE, DOOR_VERKADA_NO_REX, DOOR_VERKADA_STRIKE } from "./typical-gen/presets/door-verkada.ts";
 import { DOOR_VERKADA_MAGLOCK } from "./typical-gen/presets/door-verkada-maglock.ts";
+import { DOOR_VERKADA_INTERCOM } from "./typical-gen/presets/door-verkada-intercom.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
 import type { Typical, TypicalPart } from "./typicals.ts";
 
@@ -21,7 +22,8 @@ const READER = (key: number) => part(key, "Card Reader", "Verkada", "AD34");
 
 function verkadaDoor(id: string, family: string, number: number, subtitle: string, parts: TypicalPart[], wiring: TypicalSpec, cable: CableSpec): Typical {
   const [ingress, egress, fireAlarm] = (wiring.notes?.paragraphs ?? []).map((p) => p.replace(/^[^:]+:\s*/, ""));
-  const terminations = wiring.notes?.paragraphs[3];
+  // The controller terminations line, and any notes after it (A9: the intercom's power and height).
+  const more = wiring.notes?.paragraphs.slice(3) ?? [];
   return {
     id,
     kind: "door",
@@ -33,7 +35,7 @@ function verkadaDoor(id: string, family: string, number: number, subtitle: strin
     drawing: { kind: "generated", generator: "typical-gen", spec: null },
     parts,
     operation: { ingress: ingress ?? "", egress: egress ?? "", fireAlarm: fireAlarm ?? "" },
-    notes: ["Cable Label: xx-Floor Number, yy-Device Number.", ...(terminations ? [terminations] : [])],
+    notes: ["Cable Label: xx-Floor Number, yy-Device Number.", ...more],
     defaultCable: cable,
     cableLabelRule: "CR-D-xx-yy",
     pinned: false,
@@ -74,4 +76,18 @@ export const BUILTIN_B5 = verkadaDoor(
   DOOR_VERKADA_MAGLOCK, cables("L", "D1", "E1"),
 );
 
-export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5];
+/** EDC's main-entrance intercom door: TD53 with its built-in reader, A6's strike, contact and REX (intercom-door.md). */
+export const BUILTIN_A9 = verkadaDoor(
+  "lib-door-a9", "A", 9, "Verkada Main-Entrance Intercom Door, Electric Strike, REX Motion Sensor",
+  [
+    part(1, "Door Contact"),
+    part(2, "Video Intercom with Built-in Card Reader, flush on a double-gang back box", "Verkada", "TD53"),
+    part(3, "Request-to-exit Motion Sensor", "Bosch", "DS160"),
+    part(4, "Electric Strike, fail-secure", "", "", true),
+    part(5, "Junction Box", "", "", true),
+  ],
+  // The composite door cable, the intercom's PoE home run and its door release pair.
+  DOOR_VERKADA_INTERCOM, cables("L", "A1", "E1"),
+);
+
+export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9];

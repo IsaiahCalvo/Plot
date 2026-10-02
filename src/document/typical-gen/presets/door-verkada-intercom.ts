@@ -1,0 +1,137 @@
+import type { CableSpec, PartSpec, TypicalSpec } from "../types.ts";
+import { DOOR_A1, junctionBox } from "./door-a1.ts";
+import { DOOR_CTX } from "./door-separate.ts";
+import { ELECTRIC_STRIKE } from "./hardware-locks.ts";
+import { rexMotion } from "./hardware-devices.ts";
+import { controllerTerminations, PANEL, VERKADA_DOOR_CONTACT, VK_L1, VK_L3, vkLock, vkRex } from "./door-verkada-parts.ts";
+
+/**
+ * A9: EDC's main-entrance intercom door. A Verkada TD53 video intercom with
+ * its built-in reader beside a door on a Verkada AC12, AC42 or AC62. Sources
+ * and page numbers: docs/ui/build-v3/typical-gen/intercom-door.md.
+ *
+ * - The intercom runs on PoE over A1 (TD53 datasheet p.2; "Wire a
+ *   Second-Generation Video Intercom": a PoE or PoE+ switch port).
+ * - Its built-in reader reaches the controller's RS-485 reader block on L1
+ *   White/Green (TD53 datasheet p.2, "to standalone Verkada access controller
+ *   via RS-485"; p.4 terminal block "RS-485 B+", "RS-485 A-"). The intercom is
+ *   powered by PoE, so L1 Red/Black are spare, cut and capped in the box.
+ * - Its door release is Relay 1 NO and COM to the controller's AUX input and
+ *   the GND beside it on E1 (AC42 install guide p.18, "Example AUX 3rd Party
+ *   Intercom Wiring Diagram"; AC12 guide p.24). The relay is dry (30 VDC 1 A).
+ * - The door itself is A6: strike wet on the door relay, contact on DPI,
+ *   REX motion sensor on REX1.
+ */
+
+/** Verkada TD53 terminal block as printed on the datasheet (p.4): Relay 1 NC COM NO, Relay 2 NC COM NO, IN3 IN2 IN1 GND, RS-485 B+ A-. */
+export const VERKADA_TD53: PartSpec = {
+  id: "IC",
+  kind: "intercom",
+  label: "Video Intercom",
+  keyText: "Video Intercom with Built-in Card Reader, Verkada TD53, flush on a double-gang back box",
+  productId: "Verkada TD53",
+  // TD53 datasheet p.2: 4.7 x 9.0 x 1.3 in.
+  size: { w: 4.7, h: 9, d: 1.3 },
+  // Verkada publishes no height. The top of the unit at 48 in AFF keeps the call button and the reader
+  // inside the ADA forward reach (308.2.1, 309.3), so its centre sits at 43.5 in.
+  mount: { heightIn: 43.5, ref: "floor" },
+  slot: "wallLatch",
+  face: "entry",
+  operable: true,
+  priority: 10,
+  dimension: true,
+  // The wiring box: the terminal block on the left (Relay 1 COM, NO, then RS-485 B+, A- two pitches on), and room on the
+  // right for the A1 plug in the PoE port, so the A1 column runs right of L1 and crosses nothing. Points, in terminal order.
+  boxLayout: { w: 63, pins: [49.5, 0, 4.5, 11.25, 0, 0, 0, 0, 0, 0, 0, 24.75, 31.5] },
+  terminals: [
+    // Datasheet p.4: "PoE or PoE+ enable data connection", an RJ45 the A1 cable plugs into.
+    { name: "PoE", text: "RJ45", jack: "rj45", role: "data" },
+    { name: "Relay 1 NC", text: "NC", role: "relayNC", contact: "Relay 1" },
+    { name: "Relay 1 COM", text: "COM", role: "relayC", contact: "Relay 1" },
+    { name: "Relay 1 NO", text: "NO", role: "relayNO", contact: "Relay 1" },
+    { name: "Relay 2 NC", text: "NC", role: "relayNC", contact: "Relay 2" },
+    { name: "Relay 2 COM", text: "COM", role: "relayC", contact: "Relay 2" },
+    { name: "Relay 2 NO", text: "NO", role: "relayNO", contact: "Relay 2" },
+    { name: "IN3", role: "signal" },
+    { name: "IN2", role: "signal" },
+    { name: "IN1", role: "signal" },
+    { name: "GND", role: "signal" },
+    { name: "RS-485 B+", role: "signal", blockStart: true },
+    { name: "RS-485 A-", role: "signal" },
+  ],
+};
+
+/** A1 (CAT 6) home run from the IDF PoE switch, plugged straight into the intercom's PoE port. */
+export const IC_A1: CableSpec = {
+  id: "A1", code: "A1", label: "IC-xx-yy", home: "To PoE Switch (By Others)", plugTo: "IC", conductors: [],
+  // Over the PoE port (49.5 pt into the 63 pt box), not the box centre.
+  columnShift: 18,
+};
+
+/** L1 to the reader block: White A, Green B; Red/Black spare (the intercom is on PoE). */
+export const IC_L1: CableSpec = {
+  ...VK_L1,
+  homeTerminals: { White: "A", Green: "B" },
+  conductors: [
+    { color: "White", to: [{ part: "IC", terminal: "RS-485 A-" }] },
+    { color: "Green", to: [{ part: "IC", terminal: "RS-485 B+" }] },
+    { color: "Red", to: [], spare: true },
+    { color: "Black", to: [], spare: true },
+  ],
+};
+
+/** E1 (22/2) door release: intercom Relay 1 NO and COM to the controller's AUX input and its GND. */
+export const IC_E1: CableSpec = {
+  id: "E1", code: "E1", label: "IC-D-xx-yy", home: PANEL,
+  homeTerminals: { Red: "AUX IN 1", Black: "GND (AUX IN 1)" },
+  conductors: [
+    { color: "Red", to: [{ part: "IC", terminal: "Relay 1 NO" }] },
+    { color: "Black", to: [{ part: "IC", terminal: "Relay 1 COM" }] },
+  ],
+};
+
+const A9_CABLES: CableSpec[] = [
+  IC_A1,
+  IC_L1,
+  IC_E1,
+  VK_L3,
+  vkLock("ES", "+", "-", false),
+  vkRex([
+    { color: "White", to: [{ part: "REX", terminal: "Relay 1 NO" }] },
+    { color: "Green", to: [{ part: "REX", terminal: "Relay 1 C" }] },
+    { color: "Red", to: [{ part: "REX", terminal: "Power +" }] },
+    { color: "Black", to: [{ part: "REX", terminal: "Power -" }] },
+  ]),
+];
+
+export const DOOR_VERKADA_INTERCOM: TypicalSpec = {
+  code: "A9",
+  title: "Door Type A9 Layout and Wiring",
+  context: DOOR_CTX,
+  parts: [
+    VERKADA_DOOR_CONTACT,
+    VERKADA_TD53,
+    {
+      ...rexMotion("REX"),
+      keyText: "Request-to-exit Motion Sensor",
+      // As A6 and G1: relay 1 tells REX1, the strike is not broken.
+      dipSwitch: [1, 3, 7],
+      dipNote: "DIP 1, 3, 7 ON: LED on, fail safe, 0.5 sec, high sensitivity",
+    },
+    { ...ELECTRIC_STRIKE, keyText: "Electric Strike, fail-secure" },
+    junctionBox(),
+  ],
+  cables: A9_CABLES,
+  deviceOrder: ["IC", "REX", "ES", "DC"],
+  labelLegend: DOOR_A1.labelLegend,
+  notes: {
+    heading: "Door Operation",
+    paragraphs: [
+      "Ingress: Valid card read on the intercom's built-in reader, or a door release from the receiver during a call, energizes the controller's door relay and releases the electric strike. The intercom's Relay 1 closes the controller's AUX input, set in Command to unlock this door.",
+      "Egress: Free egress at all times by mechanical hardware. REX motion sensor provides request-to-exit signal to the controller's REX1 input.",
+      "Fire Alarm Condition: Fail-secure strike stays locked from the entry side; free egress is kept.",
+      controllerTerminations(A9_CABLES.filter((c) => c.home === PANEL)),
+      "Video Intercom: Verkada TD53 on PoE (A1). Top of the intercom 48 in AFF max, so the call button and the reader stay within ADA reach. Flush on a double-gang back box, or on the surface box included with it.",
+    ],
+  },
+};
