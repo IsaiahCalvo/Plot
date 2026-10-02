@@ -25,7 +25,9 @@ export type WiringEdit =
   | { readonly op: "land"; readonly cable: string; readonly conductor: number; readonly to: Landing }
   | { readonly op: "addConductor"; readonly cable: string; readonly color: string }
   | { readonly op: "deleteConductor"; readonly cable: string; readonly conductor: number }
-  | { readonly op: "replacePart"; readonly part: string; readonly with: PartSpec };
+  | { readonly op: "replacePart"; readonly part: string; readonly with: PartSpec }
+  /** Where a lock cable's home run goes: one of LOCK_HOMES (typical-gen/lock-home.ts). */
+  | { readonly op: "setHome"; readonly cable: string; readonly home: string };
 
 /** The words a terminal shows: its printed text, else its name. */
 export function terminalText(terminal: Terminal): string {
@@ -134,6 +136,7 @@ export function wiringStepName(spec: TypicalSpec, edit: WiringEdit): string {
     case "addConductor": return `Add ${edit.color.trim()} conductor`;
     case "deleteConductor": return `Delete ${wire(edit.cable, edit.conductor)}`;
     case "replacePart": return `Use ${edit.with.label} for ${part?.label ?? "the part"}`;
+    case "setHome": return `Run ${spec.cables.find((c) => c.id === edit.cable)?.code ?? "the cable"} ${edit.home.replace(/^To /, "to ")}`;
   }
 }
 

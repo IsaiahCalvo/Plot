@@ -339,7 +339,7 @@
 <rect x="1.4541" y="10.21" width="0.0781" height="0.0313" stroke-width="0.0035" fill="#000"/>
 <text x="1.4931" y="10.3111" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">1</text>
 <rect x="1.5478" y="10.21" width="0.0781" height="0.1563" stroke-width="0.0035" fill="none"/>
-<rect x="1.5478" y="10.335" width="0.0781" height="0.0313" stroke-width="0.0035" fill="#000"/>
+<rect x="1.5478" y="10.21" width="0.0781" height="0.0313" stroke-width="0.0035" fill="#000"/>
 <text x="1.5868" y="10.3111" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">2</text>
 <rect x="1.6416" y="10.21" width="0.0781" height="0.1563" stroke-width="0.0035" fill="none"/>
 <rect x="1.6416" y="10.21" width="0.0781" height="0.0313" stroke-width="0.0035" fill="#000"/>
@@ -348,10 +348,10 @@
 <rect x="1.7353" y="10.335" width="0.0781" height="0.0313" stroke-width="0.0035" fill="#000"/>
 <text x="1.7743" y="10.3111" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">4</text>
 <rect x="1.8291" y="10.21" width="0.0781" height="0.1563" stroke-width="0.0035" fill="none"/>
-<rect x="1.8291" y="10.335" width="0.0781" height="0.0313" stroke-width="0.0035" fill="#000"/>
+<rect x="1.8291" y="10.21" width="0.0781" height="0.0313" stroke-width="0.0035" fill="#000"/>
 <text x="1.8681" y="10.3111" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">5</text>
 <rect x="1.9228" y="10.21" width="0.0781" height="0.1563" stroke-width="0.0035" fill="none"/>
-<rect x="1.9228" y="10.335" width="0.0781" height="0.0313" stroke-width="0.0035" fill="#000"/>
+<rect x="1.9228" y="10.21" width="0.0781" height="0.0313" stroke-width="0.0035" fill="#000"/>
 <text x="1.9618" y="10.3111" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">6</text>
 <rect x="2.0166" y="10.21" width="0.0781" height="0.1563" stroke-width="0.0035" fill="none"/>
 <rect x="2.0166" y="10.21" width="0.0781" height="0.0313" stroke-width="0.0035" fill="#000"/>
@@ -367,6 +367,7 @@
 <text x="2.3368" y="10.3111" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">10</text>
 <text x="2.3913" y="10.2597" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none">ON</text>
 <text x="2.3913" y="10.3653" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none">OFF</text>
+<text x="1.9813" y="10.4722" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">DIP 1, 2, 3, 5, 6, 7 ON: LED on, timer restarts, fail safe, 4 sec, high sensitivity</text>
 <text x="1.9931" y="10.0488" font-family="Calibri, Carlito, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">Request-to-Exit Motion Detector</text>
 <rect x="2.6803" y="9.1944" width="0.6875" height="0.75" stroke-width="0.0069" fill="none"/>
 <line x1="2.7741" y1="9.1944" x2="2.7741" y2="9.6944" stroke-width="0.0035"/>
@@ -386,9 +387,8 @@
 <line x1="3.0241" y1="9.6475" x2="3.1178" y2="9.7414" stroke-width="0.0035"/>
 <text x="2.8136" y="9.5958" font-family="Calibri, Carlito, sans-serif" font-size="0.0833" text-anchor="start" stroke="none">NO</text>
 <text x="3.1317" y="9.5958" font-family="Calibri, Carlito, sans-serif" font-size="0.0833" text-anchor="start" stroke="none">NC</text>
-<text x="3.0241" y="10.0488" font-family="Calibri, Carlito, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">Pneumatic Push</text>
-<text x="3.0241" y="10.1488" font-family="Calibri, Carlito, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">Button (Form Z</text>
-<text x="3.0241" y="10.2488" font-family="Calibri, Carlito, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">Contact)</text>
+<text x="3.0241" y="10.0488" font-family="Calibri, Carlito, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">Pneumatic Push Button</text>
+<text x="3.0241" y="10.1488" font-family="Calibri, Carlito, sans-serif" font-size="0.0833" text-anchor="middle" stroke="none">(Form Z Contact)</text>
 <rect x="3.5398" y="9.1944" width="0.75" height="0.75" stroke-width="0.0069" fill="none"/>
 <line x1="3.6335" y1="9.1944" x2="3.6335" y2="9.2569" stroke-width="0.0035"/>
 <path d="M3.6648 9.2882C3.6648 9.271 3.6507 9.2569 3.6335 9.2569C3.6163 9.2569 3.6023 9.271 3.6023 9.2882C3.6023 9.3054 3.6163 9.3194 3.6335 9.3194C3.6507 9.3194 3.6648 9.3054 3.6648 9.2882" stroke-width="0.0033" fill="#ffffff"/>

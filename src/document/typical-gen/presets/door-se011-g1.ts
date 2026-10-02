@@ -52,6 +52,8 @@ export const DOOR_STRIKE_MOTION: TypicalSpec = {
       ...rexMotion("REX"),
       keyText: "Motion Sensor",
       dipSwitch: [1, 3, 7],
+      // Bosch DS160 guide F01U252567-01 §4.1-4.5: REX signal only, Schneider's own setting.
+      dipNote: "DIP 1, 3, 7 ON: LED on, fail safe, 0.5 sec, high sensitivity",
       mount: { heightIn: -0.75, ref: "frameTop" },
       elevation: { fromCenterIn: 0.3, conduit: false },
     },

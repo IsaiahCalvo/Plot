@@ -66,9 +66,11 @@ const lands = (part: string, ...terms: string[]) => terms.map((terminal) => ({ p
  * button also tells the panel (the DPDT rule). Every joint is in the box.
  *
  * SE-011 labels the REX pair it splices "Red / Black", the motion sensor's
- * power; spliced there the button would short the sensor's supply. Plot
- * splices the pair that lands on relay 1 (Green / White), as Schneider's own
- * device end shows, and flags the word change for Isaiah (audit/doors-fixes.md).
+ * power (its own device end lands L2 Red on + and Black on -); spliced there
+ * the button would join + to -. Under Isaiah's four-conductor REX rule
+ * Red/Black carry the sensor's power from the panel and Green/White the REX
+ * signal, so Plot splices the button onto Green / White
+ * (audit/doors-cabling-rules.md).
  */
 export const DOOR_MAGLOCK: TypicalSpec = {
   code: "B4",
@@ -92,7 +94,15 @@ export const DOOR_MAGLOCK: TypicalSpec = {
     },
     { ...CARD_READER_SE011, elevation: { fromCenterIn: 33.6 } },
     B4_MAGLOCK,
-    { ...rexMotion("REX"), dipSwitch: [1, 3, 7], mount: { heightIn: 11.7, ref: "ceiling" }, elevation: { fromCenterIn: 0 } },
+    {
+      ...rexMotion("REX"),
+      // Relay 2 breaks maglock power: 4 s hold (4 OFF, 5 and 6 ON) with timer restart (2 ON), so the lock stays
+      // released while someone is in view (docs/reference/products/bosch-ds160.md; Bosch guide §4.2-4.4).
+      dipSwitch: [1, 2, 3, 5, 6, 7],
+      dipNote: "DIP 1, 2, 3, 5, 6, 7 ON: LED on, timer restarts, fail safe, 4 sec, high sensitivity",
+      mount: { heightIn: 11.7, ref: "ceiling" },
+      elevation: { fromCenterIn: 0 },
+    },
     B4_BUTTON,
     { ...junctionBox(), byOthers: false },
   ],

@@ -84,16 +84,22 @@ export const DOOR_PAIR_EXIT: TypicalSpec = {
     {
       id: "L2", code: "L2", label: "REX-310-Ryyzz", home: "To Access Control Panel", via: ["PT"], columnShift: -6.8, boxTickSide: "left",
       assembly: { dots: 54, box: 75.37, out: [131.6, 126], outDots: false },
+      // Galaxy draws a two-conductor REX (Red/Black). Isaiah's rule: four conductors; the built-in REX
+      // switches take no power, so White/Green carry REX and Red/Black are spare, marked as Galaxy marks spares.
+      spareLabel: "Spare",
+      boxConductors: ["White", "Green", "Red", "Black"],
       conductors: [
-        { color: "Red", to: lands("LK", "REX NO"), hingeColor: "White" },
-        { color: "Black", to: lands("LK", "REX C"), hingeColor: "Green" },
+        { color: "White", to: lands("LK", "REX NO") },
+        { color: "Green", to: lands("LK", "REX C") },
+        { color: "Red", to: [], spare: true },
+        { color: "Black", to: [], spare: true },
       ],
     },
     {
       id: "L2b", code: "L2", inBox: true, via: ["PT2"], boxTickSide: "left", tickSide: "right",
       conductors: [
-        { color: "Red", to: lands("EX2", "RX NO"), hingeColor: "White" },
-        { color: "Black", to: lands("EX2", "RX C"), hingeColor: "Green" },
+        { color: "White", to: lands("EX2", "RX NO") },
+        { color: "Green", to: lands("EX2", "RX C") },
       ],
     },
     {
@@ -107,8 +113,8 @@ export const DOOR_PAIR_EXIT: TypicalSpec = {
     },
   ],
   boxSplices: [
-    { y: 126, ends: [{ cable: "L2", color: "Black" }, { cable: "L2b", color: "Black", dot: false }] },
-    { y: 131.6, ends: [{ cable: "L2", color: "Red" }, { cable: "L2b", color: "Red", dot: false }] },
+    { y: 126, ends: [{ cable: "L2", color: "Green" }, { cable: "L2b", color: "Green", dot: false }] },
+    { y: 131.6, ends: [{ cable: "L2", color: "White" }, { cable: "L2b", color: "White", dot: false }] },
   ],
   // The contacts in series, joined on the splice row with Galaxy's one dot.
   jumpers: [{ a: { part: "DC", terminal: "C" }, b: { part: "DC2", terminal: "NO" }, atSplice: true, dots: [true, false] }],
