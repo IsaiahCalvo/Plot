@@ -80,9 +80,10 @@ describe("terminations come from the closet and panel model", () => {
     // One closet serves both floors, and it holds ACP-1-01.
     expect(access(document)).toEqual([]);
     expect(column(document, "access", "Termination Enclosure", (row) => row.includes("D-2-01"))).toBe("ACP-1-01");
-    // With no closet to send it to, the door has no panel: out of step.
+    // With no closet to send it to, the door still is not flagged: doors
+    // often home-run to a panel on another floor.
     const bare = act(document, { type: "deleteCloset", closetId: "closet-mdf" });
-    expect(access(bare).map((issue) => issue.text)).toEqual([`D-2-01 has no access control panel on floor 2. Land its cable on one, or name one in its Panel field.`]);
+    expect(access(bare)).toEqual([]);
   });
 });
 
