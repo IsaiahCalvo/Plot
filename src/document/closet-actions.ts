@@ -92,8 +92,19 @@ function nextName(plan: ClosetPlan, building: string): string {
   }
 }
 
-/** A new IDF's backbone to the MDF: multimode fiber in the building, single mode between buildings. */
-export function defaultBackboneCables(types: readonly CableType[], sameBuildingRun: boolean): CableItem[] {
+/**
+ * A new IDF's uplink: one CAT6 (A1) to the school's existing switch (Isaiah,
+ * 2026-10-02). Fiber is the option, for a job where EDC installs or replaces
+ * the backbone: fiberBackboneCables, multimode in the building, single mode
+ * between buildings.
+ */
+export function defaultBackboneCables(types: readonly CableType[]): CableItem[] {
+  const type = cableTypeByCode(types, "A1");
+  return type ? [{ cableTypeId: type.id, count: 1 }] : [];
+}
+
+/** The fiber backbone, when EDC installs or replaces it: N1 in the building, N2 between buildings. */
+export function fiberBackboneCables(types: readonly CableType[], sameBuildingRun: boolean): CableItem[] {
   const type = cableTypeByCode(types, sameBuildingRun ? "N1" : "N2");
   return type ? [{ cableTypeId: type.id, count: 1 }] : [];
 }
