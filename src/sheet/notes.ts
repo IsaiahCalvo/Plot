@@ -370,7 +370,7 @@ export function notesHint(input: {
     return "Notes · Click the Viewport to drop a Marker · Esc cancels";
   }
   if (input.hasNotes && input.focus === "sheet") {
-    return "Sheet · Drag Note: to move the frame · Corner resizes · Place Marker in the Viewport";
+    return "Sheet · Drag “Note:” to move the frame · Drag a corner to resize · Place Markers in the Viewport";
   }
   return "";
 }

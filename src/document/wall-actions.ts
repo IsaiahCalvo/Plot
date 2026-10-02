@@ -52,7 +52,7 @@ export function wallsOf(sheet: Sheet): (Shape & { readonly geom: WallGeom })[] {
 
 function refuseLocked(sheet: Sheet, layerId: string, what: string): void {
   if (isLayerLocked(sheet.layerStates, layerId)) {
-    throw new Error(`${what} is locked on this Sheet`);
+    throw new Error(`The ${what} Layer is locked on this Sheet`);
   }
 }
 

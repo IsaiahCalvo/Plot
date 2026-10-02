@@ -85,25 +85,25 @@ export function annotateInProgress(): boolean {
 export function annotatePrompt(tool: AnnotateTool): string {
   if (tool === "dimension") {
     if (annotate.chainLine) {
-      return "Set next point or press Done";
+      return "Click the next point or press Done";
     }
     if (annotate.step === "end") {
-      return "Set end point or type distance";
+      return "Click the end point or type a distance";
     }
     if (annotate.step === "place") {
-      return "Place dimension or type offset";
+      return "Place the dimension or type an offset";
     }
-    return "Set start point";
+    return "Click the start point";
   }
   if (annotate.done) {
     return annotate.done.kind === "area" ? "Area measured. Keep as text or click to start again" : "Distance measured. Keep as text or click to start again";
   }
   if (annotateModes.measure === "area") {
     return annotate.points.length === 0
-      ? "Click inside a closed shape or set first point"
+      ? "Click inside a closed shape, or click the first point"
       : annotate.points.length < 3
-        ? "Set next point"
-        : "Set next point, or click the first point to close";
+        ? "Click the next point"
+        : "Click the next point, or click the first point to close";
   }
-  return annotate.points.length === 0 ? "Set first point" : "Set next point or press Done";
+  return annotate.points.length === 0 ? "Click the first point" : "Click the next point or press Done";
 }

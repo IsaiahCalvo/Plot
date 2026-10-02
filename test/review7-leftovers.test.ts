@@ -135,6 +135,6 @@ describe("the vertex menu (draw.io's waypoint menu)", () => {
     expect(step({ op: "insert", after: 0, point: { xIn: 1, yIn: 0 } })).toBe("Add point");
     expect(step({ op: "remove", index: 1 })).toBe("Delete point");
     expect(step({ op: "clear" })).toBe("Straighten");
-    expect(step({ op: "move", index: 1, point: { xIn: 1, yIn: 0 } })).toBe("Edit vertex");
+    expect(step({ op: "move", index: 1, point: { xIn: 1, yIn: 0 } })).toBe("Edit a point");
   });
 });

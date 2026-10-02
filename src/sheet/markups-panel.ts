@@ -102,7 +102,7 @@ function strayHtml(document: PlotDocument, sheet: Sheet, strays: readonly Stray[
     .join("");
   const count = strays.length === 1 ? "1 thing sits outside the Viewport" : `${strays.length} things sit outside the Viewport`;
   return `<div class="ml-stray" role="status" data-strays>
-      <p class="ml-stray-head">${icon("warn", 14)}<span>${count}. It will not print whole.</span></p>
+      <p class="ml-stray-head">${icon("warn", 14)}<span>${count}. It doesn't print whole.</span></p>
       <ol class="ml-list">${rows}</ol>
       <button type="button" class="p-btn" data-pull-inside>Pull inside the Viewport</button>
     </div>`;

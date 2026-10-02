@@ -363,7 +363,7 @@ export function pickHint(tool: DeskTool, pendingCorner: boolean): string {
   if (pendingCorner) {
     return "Select · Click the other corner · Left-to-right is Window · Right-to-left is Crossing · Drag is Lasso";
   }
-  return "Select · click-click Window or Crossing";
+  return "Select · click two corners for a Window or Crossing";
 }
 
 export type { Group, PickItem };

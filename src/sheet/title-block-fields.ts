@@ -33,7 +33,7 @@ export function overflowLineCount(input: { over: number; lineHeight: number }): 
 
 /** §6.5's exact sentence for W1's status strip. It states a fact and warns. */
 export function overflowSentence(label: string, lines: number): string {
-  return `${label} is ${lines} line${lines === 1 ? "" : "s"} over its box and will clip when issued.`;
+  return `${label} is ${lines} line${lines === 1 ? "" : "s"} over its box and gets cut off when issued.`;
 }
 
 /** §6.4 — paste is plain text, and a single-line field takes it as one line. */

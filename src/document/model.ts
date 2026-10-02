@@ -2167,7 +2167,7 @@ function applyActionCore(input: {
         if (error instanceof PatchingClashError) {
           throw error;
         }
-        throw new PlotDocumentError(error instanceof Error ? error.message : "Excel could not update that Patching Schedule");
+        throw new PlotDocumentError(error instanceof Error ? error.message : "Excel can't update that Patching Schedule");
       }
     }
     case "setPatchingTableStyle":
@@ -2225,7 +2225,7 @@ function applyActionCore(input: {
         if (error instanceof ScheduleClashError) {
           throw error;
         }
-        throw new PlotDocumentError(error instanceof Error ? error.message : "Excel could not update that Schedule");
+        throw new PlotDocumentError(error instanceof Error ? error.message : "Excel can't update that Schedule");
       }
     }
     case "editScheduleField": {

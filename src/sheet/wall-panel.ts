@@ -115,7 +115,7 @@ export function wallPanelBody(document: PlotDocument, sheet: Sheet, items: reado
     const divider = shapes[0];
     const rows = `
       ${ppKit.row("Layer", ppKit.layerValue(document, divider.layerId, [{ kind: "shape", id: divider.id }]))}
-      ${ppKit.row("Prints", ppKit.stat("No", "A guide for Zones. The Zones it splits print, it does not"))}`;
+      ${ppKit.row("Prints", ppKit.stat("No", "A guide for Zones. It doesn't print; the Zones it splits do."))}`;
     return `
       ${ppKit.section("selection", "Selection", rows, `<span class="pp-kind">Zone divider</span>`)}
       ${ppKit.deleteRow()}`;

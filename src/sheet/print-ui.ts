@@ -99,7 +99,7 @@ function overflowHtml(prompt: PrintPrompt): string {
     return "";
   }
   const rows = list
-    .map((item) => `<li><span>${escapeAttr(item.sheetNumber)} ${escapeAttr(item.label)} will print over the next box.</span> <button type="button" class="p-link" data-print-show="${escapeAttr(item.sheetId)}" data-print-field="${item.field}">Show me</button></li>`)
+    .map((item) => `<li><span>${escapeAttr(item.sheetNumber)} ${escapeAttr(item.label)} prints over the next box.</span> <button type="button" class="p-link" data-print-show="${escapeAttr(item.sheetId)}" data-print-field="${item.field}">Show me</button></li>`)
     .join("");
   return `<div class="print-warn" role="alert"><p class="p-group">Title block</p><ul>${rows}</ul></div>`;
 }

@@ -414,47 +414,47 @@ function typedWallCorner(live: DrawSession, distanceIn: number, angleDeg: number
 export function drawHint(tool: DeskTool, pending: number): string {
   if (tool === "divider") {
     return pending
-      ? "Zone divider · Click on the far wall · Shift 15° · Esc cancels"
+      ? "Zone divider · Click on the far wall · Shift locks 15° · Esc cancels"
       : "Zone divider · Click on a wall, then across the room to another wall";
   }
   if (tool === "line") {
-    return pending ? "Line · Click the other end · Shift 15° · Esc cancels" : "Line · Click two points · Shift locks 15° · Esc cancels";
+    return pending ? "Line · Click the other end · Shift locks 15° · Esc cancels" : "Line · Click two points · Shift locks 15° · Esc cancels";
   }
   if (tool === "wall") {
     return pending
-      ? "Wall · Click the next corner or type a length · back on the first corner closes the room · Enter finishes"
-      : "Wall · Click each corner · Shift 15° · Esc cancels";
+      ? "Wall · Click the next corner or type a length · Click the first corner to close the room · Enter finishes"
+      : "Wall · Click each corner · Shift locks 15° · Esc cancels";
   }
   if (tool === "offset") {
     return "Offset · click a Line, then click the side the copy sits on";
   }
   if (tool === "arrow") {
-    return pending ? "Arrow · Click the tip · Shift 15° · Esc cancels" : "Arrow · Click two points · Shift locks 15°";
+    return pending ? "Arrow · Click the tip · Shift locks 15° · Esc cancels" : "Arrow · Click two points · Shift locks 15°";
   }
   if (tool === "polyline") {
     return pending
-      ? "Polyline · Click next vertex · Enter or double-click finishes · Esc cancels"
-      : "Polyline · Click vertices · Enter finishes · Esc cancels";
+      ? "Polyline · Click the next point · Enter or double-click finishes · Esc cancels"
+      : "Polyline · Click points · Enter finishes · Esc cancels";
   }
   if (tool === "polygon") {
     return pending
-      ? "Polygon · Click next vertex · Click first point or Enter to close · Esc cancels"
-      : "Polygon · Closed polyline · Click vertices · Esc cancels";
+      ? "Polygon · Click the next point · Click the first point or press Enter to close · Esc cancels"
+      : "Polygon · Click points · Click the first point to close · Esc cancels";
   }
   if (tool === "rectangle") {
     return pending ? "Rectangle · Click the opposite corner · Esc cancels" : "Rectangle · Click two corners";
   }
   if (tool === "circle") {
-    return pending ? "Circle · Click the next construction point · Esc cancels" : "Circle · Pick a construction, then click in the Viewport";
+    return pending ? "Circle · Click the next point · Esc cancels" : "Circle · Pick a method, then click in the Viewport";
   }
   if (tool === "arc") {
-    return pending ? "Arc · Click the next construction point · Esc cancels" : "Arc · 3-point or center/start/end";
+    return pending ? "Arc · Click the next point · Esc cancels" : "Arc · Pick 3-point or center, start, end";
   }
   if (tool === "pen") {
     return pending ? "Pen · Drag to ink · Release finishes · Esc cancels" : "Pen · Press and drag to ink · Esc cancels";
   }
   if (tool === "freehand") {
-    return pending ? "Freehand · Drag · Release fits cubics · Esc cancels" : "Freehand · Press and drag · Release fits a curve";
+    return pending ? "Freehand · Drag to draw · Release finishes · Esc cancels" : "Freehand · Press and drag to draw a smooth curve";
   }
   if (tool === "cloud") {
     return pending ? "Cloud · Click the opposite corner · Esc cancels" : "Cloud · Click two corners for a revision cloud";
@@ -467,7 +467,7 @@ export function drawHint(tool: DeskTool, pending: number): string {
       ? "Callout · Click the first corner of the text · Esc cancels"
       : pending === 2
         ? "Callout · Type now, or click the other corner · Esc cancels"
-        : "Callout · Tip, then the text box · Not a Note";
+        : "Callout · Click the tip, then the text box · Not a Note";
   }
   if (tool === "view") {
     return pending ? "View · drag the other corner · Esc cancels" : "View · drag a window on the Sheet";

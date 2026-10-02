@@ -17,7 +17,7 @@ import { icon } from "./icons.ts";
  */
 
 const TONES: readonly { value: UnderlayTone; label: string; tip: string }[] = [
-  { value: "faded", label: "Faded", tip: "Gray, for line drawings, so your work reads in front" },
+  { value: "faded", label: "Faded", tip: "Gray, for line drawings, so your work stands out" },
   { value: "color", label: "Color", tip: "True color, for an aerial or a colored plan" },
 ];
 
@@ -63,7 +63,7 @@ export function underlaySectionHtml(sheet: Sheet): string {
 function planLockButton(sheet: Sheet, off: string): string {
   const underlay = sheet.viewport.underlay;
   const locked = Boolean(underlay && isLayerLocked(sheet.layerStates, underlay.layerId));
-  const tip = locked ? "Let the plan move again" : "Hold the PDF still; Move plan then moves only your work";
+  const tip = locked ? "Let the plan move again" : "Hold the PDF still. Move plan then moves only your work.";
   return `<button type="button" class="p-btn is-ghost ${locked ? "is-on" : ""}" data-plan-lock aria-pressed="${locked}" title="${tip}" ${off}>${icon(locked ? "lock" : "unlock", 14)}<span>${locked ? "Unlock plan" : "Lock plan"}</span></button>`;
 }
 
