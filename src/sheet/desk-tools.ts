@@ -9,6 +9,7 @@ import { snapStraight } from "../document/geom.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import { cycleStackPick, devicesAt } from "./stack-pick.ts";
+import { clearPlaceGhost, paintPlaceGhost } from "./place-ghost.ts";
 import { expandGroups, pickByMarquee, selectedDeviceIds, selectionItems, togglePick } from "../document/select.ts";
 import { deviceBox, shapeBox, type Box, type Shape, type ShapeEnd } from "../document/shapes.ts";
 import { frameOf, holdDelta, shapePaintBox } from "../document/frame-hold.ts";
@@ -744,7 +745,14 @@ export function bindUnderlay(input: {
     // carries the Devices and Shapes with it.
   });
 
+  viewport.addEventListener("pointerleave", () => clearPlaceGhost(viewport));
   viewport.addEventListener("pointermove", (event) => {
+    if (input.pendingBlockId && event.pointerType !== "touch") {
+      const at = viewportInchesFromClient(viewport, input.zoom(), event.clientX, event.clientY, viewportBoxInches(input.sheet));
+      paintPlaceGhost({ viewport, document: input.document, sheet: input.sheet, blockId: input.pendingBlockId, xIn: at.xIn, yIn: at.yIn });
+    } else {
+      clearPlaceGhost(viewport);
+    }
     if (bending) {
       const liveBend = bending;
       const point = pointFromEvent(event);

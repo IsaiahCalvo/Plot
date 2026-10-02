@@ -231,8 +231,8 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
   const modifyRows = placed
     ? `
     ${row("X,Y", pair(
-      { edit: "device-x", value: num(placed.xIn), label: "X", unit: "in", numeric: true, data: who },
-      { edit: "device-y", value: num(placed.yIn), label: "Y", unit: "in", numeric: true, data: who },
+      { edit: "device-x", value: num(placed.xIn), label: "X", unit: "in", numeric: true, data: `${who} data-pp-exact="${placed.xIn}"` },
+      { edit: "device-y", value: num(placed.yIn), label: "Y", unit: "in", numeric: true, data: `${who} data-pp-exact="${placed.yIn}"` },
     ))}
     ${row("W,H", pair(
       { edit: "device-w", value: num(placed.widthIn), label: "Width", unit: "in", numeric: true, data: who },
@@ -833,7 +833,8 @@ function actionFor(field: PanelField): Edit | string | null {
       if (typeof value === "string") {
         return value;
       }
-      const delta = value - Number(was);
+      // From the Device's true spot, not the rounded number shown: 12 typed lands on 12.
+      const delta = value - Number(field.dataset.ppExact ?? was);
       const dxIn = edit === "device-x" ? delta : 0;
       const dyIn = edit === "device-y" ? delta : 0;
       return { action: { type: "moveDevices", sheetId, deviceIds: [deviceId], dxIn, dyIn }, done: "Device moved" };
