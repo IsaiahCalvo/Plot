@@ -1,0 +1,126 @@
+import { constrainSegmentTo15, type Point } from "../document/geom.ts";
+import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
+import type { PlotDocument } from "../document/model.ts";
+import type { PathwayPatch } from "../document/pathway-actions.ts";
+import { nearestOnPolyline, type Pathway } from "../document/pathways.ts";
+import { HOME_RUN_IN } from "../document/pathway-scene.ts";
+import { selectionItems, togglePick, type PickItem } from "../document/select.ts";
+import type { Sheet } from "../document/sheet.ts";
+import { pickToleranceIn, topShapeUnderPointer } from "./hit.ts";
+import type { DeskTool } from "./draw-ui.ts";
+
+/**
+ * Picking and reshaping a Pathway on the desk. With Select armed, a press on
+ * a route picks it (Shift adds or drops it), unless a Device, a grip or a
+ * Shape is under the pointer: those keep their own press. A press on a grip of
+ * the picked route drags that point; Shift holds the leg to 15°, and a point
+ * let go on a Device lands on its middle and serves it. Each frame writes;
+ * the release is one undo step (main.ts `dragWrite`).
+ */
+
+type Live = {
+  readonly pathway: Pathway;
+  readonly index: number;
+  readonly grab: Point;
+  readonly from: Point;
+  last: string;
+};
+
+/** The topmost visible, unlocked route within pick reach of the point. */
+export function pathwayUnderPointer(sheet: Sheet, point: Point, zoom: number): Pathway | null {
+  const reach = pickToleranceIn(zoom, HOME_RUN_IN);
+  const routes = sheet.pathways ?? [];
+  for (let i = routes.length - 1; i >= 0; i -= 1) {
+    const pathway = routes[i]!;
+    if (isLayerHidden(sheet.layerStates, pathway.layerId) || isLayerLocked(sheet.layerStates, pathway.layerId)) continue;
+    if (nearestOnPolyline(pathway.points, point).distance <= reach) return pathway;
+  }
+  return null;
+}
+
+/** The middle of a Device glyph on this Sheet under the point, with its id. */
+function deviceAt(document: PlotDocument, sheet: Sheet, point: Point): { id: string; at: Point } | null {
+  for (let i = document.devices.length - 1; i >= 0; i -= 1) {
+    const device = document.devices[i]!;
+    const at = device.placement;
+    if (at.kind !== "placed" || at.sheetId !== sheet.id || isLayerHidden(sheet.layerStates, device.layerId)) continue;
+    if (Math.abs(point.xIn - at.xIn) <= at.widthIn / 2 && Math.abs(point.yIn - at.yIn) <= at.heightIn / 2) return { id: device.id, at: { xIn: at.xIn, yIn: at.yIn } };
+  }
+  return null;
+}
+
+export function bindPathwayEditing(input: {
+  viewport: HTMLElement;
+  readonly sheet: Sheet;
+  readonly document: PlotDocument | undefined;
+  tool: DeskTool;
+  zoom: () => number;
+  pointFrom: (event: PointerEvent) => Point;
+  onSelectItems?: (items: readonly PickItem[]) => void;
+  onEdit?: (pathwayId: string, patch: PathwayPatch) => void;
+}): void {
+  if (input.tool !== "select") return;
+  let live: Live | null = null;
+
+  const move = (event: PointerEvent): void => {
+    if (!live) return;
+    const raw = input.pointFrom(event);
+    let point = { xIn: live.from.xIn + raw.xIn - live.grab.xIn, yIn: live.from.yIn + raw.yIn - live.grab.yIn };
+    const document = input.document;
+    const device = document ? deviceAt(document, input.sheet, point) : null;
+    const before = live.pathway.points[live.index - 1] ?? live.pathway.points[live.index + 1];
+    if (device) point = device.at;
+    else if (before && event.shiftKey) point = constrainSegmentTo15(before, point, true);
+    const points = live.pathway.points.map((p, i) => (i === live!.index ? point : p));
+    // A home run's closet end lands on the panel there, but does not serve it.
+    const closetEnd = live.pathway.kind === "homeRun" && live.index === live.pathway.points.length - 1;
+    const deviceIds = device && !closetEnd && !live.pathway.deviceIds.includes(device.id) ? [...live.pathway.deviceIds, device.id] : undefined;
+    const key = `${point.xIn.toFixed(4)},${point.yIn.toFixed(4)},${deviceIds?.length ?? ""}`;
+    if (key === live.last) return;
+    live.last = key;
+    input.onEdit?.(live.pathway.id, deviceIds ? { points, deviceIds } : { points });
+  };
+
+  const end = (): void => {
+    live = null;
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", end);
+    window.removeEventListener("pointercancel", end);
+  };
+
+  input.viewport.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (event.button !== 0 || !input.document) return;
+      const target = event.target instanceof Element ? event.target : null;
+      const grip = target?.closest<SVGElement>("[data-pathway-grip]");
+      const sheet = input.sheet;
+      if (grip) {
+        const pathway = sheet.pathways?.find((item) => item.id === grip.getAttribute("data-pathway-grip"));
+        const index = Number(grip.getAttribute("data-index"));
+        const from = pathway?.points[index];
+        if (!pathway || !from) return;
+        live = { pathway, index, grab: input.pointFrom(event), from, last: "" };
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", end);
+        window.addEventListener("pointercancel", end);
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+      // A Device, a grip or a handle of something else keeps its own press.
+      if (target?.closest("[data-device-id], .handle, [data-cone-handle], [data-text-shape], .notes-frame, .marker")) return;
+      const point = input.pointFrom(event);
+      const pathway = pathwayUnderPointer(sheet, point, input.zoom());
+      if (!pathway) return;
+      const shapes = sheet.shapes.filter((shape) => !isLayerHidden(sheet.layerStates, shape.layerId));
+      if (topShapeUnderPointer({ shapes, point, zoom: input.zoom() })) return;
+      const item: PickItem = { kind: "pathway", id: pathway.id };
+      const now = selectionItems(input.document.selection);
+      input.onSelectItems?.(event.shiftKey ? togglePick(now, item) : [item]);
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },
+    true,
+  );
+}

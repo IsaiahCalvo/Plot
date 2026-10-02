@@ -74,6 +74,8 @@ import { bindSheetViews, paintSheetViewCrops, renderSheetViewsHtml } from "./she
 import { pickHint, renderPickOverlayHtml, renderResizeHandlesHtml, renderShapeLayerHtml } from "./select-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { renderViewConeLayerHtml } from "./view-cone-layer.ts";
+import { renderPathwayLayerHtml } from "./pathway-layer.ts";
+import type { PathwayPatch } from "../document/pathway-actions.ts";
 import { renderPatchingTableSvg } from "./patching-table.ts";
 import { isPatchingSheet as isPatchingOnly } from "../document/patching.ts";
 import { isDetailSheet } from "../document/detail-sheets.ts";
@@ -273,6 +275,12 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
               ${isDetailSheet(input.sheet) ? renderDetailSheetSvg({ document: input.document, sheet: input.sheet }) : ""}
               <div class="underlay-host" data-underlay-host="true"></div>
               ${slot("cones", renderViewConeLayerHtml({
+                document: input.document,
+                sheet: input.sheet,
+                pxPerIn: PX_PER_IN,
+                zoom: layerZoomFor(input.sheet.id),
+              }))}
+              ${slot("pathways", renderPathwayLayerHtml({
                 document: input.document,
                 sheet: input.sheet,
                 pxPerIn: PX_PER_IN,
@@ -511,6 +519,8 @@ export function bindDesk(input: {
   onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number) => void;
   /** The view cone handle turned a camera (view-cone-drag.ts). */
   onTurnCamera?: (deviceId: string, headingDeg: number) => void;
+  /** A Pathway grip moved a point (pathway-drag.ts). */
+  onEditPathway?: (pathwayId: string, patch: PathwayPatch) => void;
   onResizeBlock?: (blockId: string, widthIn: number, heightIn: number) => void;
   onResizeRatio?: (ratio: number) => void;
   onLayerHide?: (layerId: string, hidden: boolean) => void;
@@ -1576,6 +1586,10 @@ export function bindDesk(input: {
     }
     if (event.key === "Enter" && !isTextEntryTarget(event.target) && isDrawTool(input.tool ?? "select") && currentDrawSession()) {
       event.preventDefault();
+      // This Enter finishes the draw. Once is back on Select by now, and the
+      // window's Enter would read that as "run the last command again" and
+      // arm the tool he just finished with.
+      event.stopPropagation();
       const commit = finishDraw();
       if (commit) {
         input.onDraw?.(commit);
@@ -1680,6 +1694,7 @@ export function bindDesk(input: {
     onDropShape: input.onDropShape,
     onResizeDevice: input.onResizeDevice,
     onTurnCamera: input.onTurnCamera,
+    onEditPathway: input.onEditPathway,
     onResizeBlock: input.onResizeBlock,
     onResizeRatio: input.onResizeRatio,
     pendingMarkerNoteId: input.pendingMarkerNoteId ?? null,
@@ -1856,7 +1871,7 @@ export function bindDesk(input: {
     const underlay = input.sheet?.viewport.underlay ?? null;
     const span = parseTypedLength(distance.value, underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null);
     if (span === null) {
-      if (distance.value.trim() === "" && (input.tool === "wall" || input.tool === "polyline")) {
+      if (distance.value.trim() === "" && (input.tool === "wall" || input.tool === "polyline" || input.tool === "pathway")) {
         // Rayon: Enter with nothing typed validates the run so far.
         const done = finishDraw();
         if (done) {

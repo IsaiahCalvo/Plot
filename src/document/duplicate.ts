@@ -66,7 +66,8 @@ function cloneShapes(shapes: readonly Shape[]): Shape[] {
  * tie is dropped and the Dimension keeps its measured points.
  */
 export function relinkDuplicatedDevices(sheet: Sheet, source: readonly Device[], copies: readonly Device[]): Sheet {
-  if (!sheet.shapes.some((shape) => shape.geom.kind === "dimension")) {
+  const hasDimensions = sheet.shapes.some((shape) => shape.geom.kind === "dimension");
+  if (!hasDimensions && !sheet.pathways?.length) {
     return sheet;
   }
   const copyOf = (deviceId: string): string | null => {
@@ -81,11 +82,20 @@ export function relinkDuplicatedDevices(sheet: Sheet, source: readonly Device[],
     const deviceId = copyOf(link.deviceId);
     return deviceId ? { kind: "device", deviceId } : null;
   };
+  // A Pathway serves the copies of its Devices; without them it serves none.
+  const pathways = sheet.pathways?.map((pathway) => ({
+    ...pathway,
+    deviceIds: pathway.deviceIds.flatMap((deviceId) => {
+      const copy = copyOf(deviceId);
+      return copy ? [copy] : [];
+    }),
+  }));
   return {
     ...sheet,
     shapes: sheet.shapes.map((shape) =>
       shape.geom.kind === "dimension" ? { ...shape, geom: { ...shape.geom, aLink: relink(shape.geom.aLink), bLink: relink(shape.geom.bLink) } } : shape,
     ),
+    ...(pathways ? { pathways } : {}),
   };
 }
 
@@ -156,6 +166,8 @@ export function cloneSheetForDuplicate(input: {
     markers: cloneMarkers(input.source.markers, clonedNotes.noteIds),
     shapes: cloneShapes(input.source.shapes),
     layerStates: cloneValue(input.source.layerStates),
+    // The routes come along with fresh ids; relinkDuplicatedDevices points them at the copies.
+    ...(input.source.pathways?.length ? { pathways: input.source.pathways.map((pathway) => ({ ...cloneValue(pathway), id: newId() })) } : {}),
   };
 }
 

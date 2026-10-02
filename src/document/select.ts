@@ -16,7 +16,7 @@ import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { Device } from "./device.ts";
 import { emptySelection, findMarker, findNote, type Marker, type PlotSelection } from "./notes.ts";
 
-export type PickKind = "device" | "shape" | "note" | "marker";
+export type PickKind = "device" | "shape" | "note" | "marker" | "pathway";
 
 export type PickItem = {
   readonly kind: PickKind;
@@ -451,7 +451,7 @@ export function parsePickItem(value: unknown): PickItem {
   if (!isRecord(value) || typeof value.id !== "string") {
     throw new Error("PLT pick is invalid");
   }
-  if (value.kind !== "device" && value.kind !== "shape" && value.kind !== "note" && value.kind !== "marker") {
+  if (value.kind !== "device" && value.kind !== "shape" && value.kind !== "note" && value.kind !== "marker" && value.kind !== "pathway") {
     throw new Error("PLT pick is invalid");
   }
   return { kind: value.kind, id: value.id };

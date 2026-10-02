@@ -57,6 +57,8 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   zone: { label: "Zone", icon: "zone", key: "Z" },
   // Rayon's Zone divider is DV in both its shortcut sets; typed, then Enter.
   divider: { label: "Zone divider", icon: "divider", key: "DV" },
+  // A cable route: home run, conduit, J-hooks or tray. Typed PW, then Enter.
+  pathway: { label: "Pathway", icon: "route", key: "PW" },
 };
 
 /** §11's letter map: the letter that, typed then Space, runs each tool. */
