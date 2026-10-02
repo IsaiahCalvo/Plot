@@ -140,6 +140,7 @@
   display: inline-flex;
   align-items: center;
   height: 26px;
+  white-space: nowrap;
 }
 
 #app .seg-item,

@@ -1,0 +1,73 @@
+import type { Block } from "./device.ts";
+
+/**
+ * The plain name of a Block that is named by its tag prefix ("C" reads as
+ * "Camera"). The Blocks panel shows it on each tile; the Legend prints it when
+ * the master abbreviation list has no meaning for the code (bughunt 1: the
+ * Legend printed "SPK", "ST-I" and "CW" for a speaker, strobe and clock).
+ */
+const FIGURE_WORD: Readonly<Record<string, string>> = {
+  camera: "Camera",
+  cardReader: "Card reader",
+  door: "Door",
+  contact: "Door contact",
+  motion: "Motion",
+  button: "Push button",
+  acp: "Access panel",
+  intercom: "Intercom",
+  switch: "Switch",
+  wap: "Wireless AP",
+  chair: "Chair",
+  table: "Table",
+  sofa: "Sofa",
+  speaker: "Speaker",
+  equipment: "Equipment",
+  lockdown: "Lockdown button",
+  strobe: "Strobe",
+  buttonBox: "Button box",
+  lensPanel: "LENS cabinet",
+  sign: "Signboard",
+  clock: "Wireless clock",
+  clockIp: "IP clock",
+  clockWired: "Wired clock",
+  clockTwo: "Two-sided clock",
+  clockGuard: "Gym clock (guard)",
+  clockDigital: "Digital clock",
+  clockMaster: "Master clock",
+  repeater: "Clock repeater",
+  keypad: "Keypad",
+  rex: "Request to exit",
+  hub: "Alarm hub",
+  gateway: "Gateway",
+  airSensor: "Air sensor",
+};
+
+/** Blocks that share a figure but not a job: the two paging boxes both draw as "equipment". */
+const SERIES_WORD: Readonly<Record<string, string>> = {
+  AMP: "Amplifier",
+  PA: "Paging adapter",
+  // LENS: two strobes share one figure, so each reads by its job.
+  "ST-E": "Exterior strobe",
+  "ST-I": "Interior strobe",
+  EXP: "LENS expansion",
+  LDB: "Lockdown button",
+  LDS: "Lockdown station",
+  RSS: "Status station",
+  ATS: "ATS signboard",
+  "CP-2": "Two-sided IP clock",
+  CB: "Clock converter box",
+};
+
+/**
+ * One name per Block. A Block named by its tag prefix reads as its job or its
+ * figure; a Block with a real name ("Chair") keeps it.
+ */
+export function blockWord(block: Pick<Block, "name" | "figure">, seriesName: string): string {
+  if (block.name !== seriesName) return block.name;
+  return SERIES_WORD[seriesName] ?? FIGURE_WORD[block.figure] ?? block.name;
+}
+
+/** "Interior strobe" as a Legend row reads, "Interior Strobe"; capitals inside a word stay. */
+export function titleWords(text: string): string {
+  return text.replace(/(^|[\s(])([a-z])/g, (_, lead: string, letter: string) => `${lead}${letter.toUpperCase()}`);
+}
