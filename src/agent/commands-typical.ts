@@ -1,13 +1,14 @@
 import path from "node:path";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { parseCableText } from "../document/device-links.ts";
-import { isTypicalKind, TYPICAL_KIND_INFO, TYPICAL_KINDS, typicalCode, type Typical, type TypicalPart } from "../document/typicals.ts";
+import { isTypicalKind, nextTypicalNumber, TYPICAL_KIND_INFO, TYPICAL_KINDS, typicalCode, type Typical, type TypicalPart } from "../document/typicals.ts";
 import { typicalGenInput } from "../document/typical-gen-input.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { keyNumbers } from "../document/typical-gen/parts.ts";
 import type { TypicalSpec } from "../document/typical-gen/types.ts";
 import type { TypicalPatch } from "../document/typical-actions.ts";
-import { saveTypicalToLibrary } from "../document/typicals-library.ts";
+import { libraryIdOf, saveTypicalToLibrary } from "../document/typicals-library.ts";
+import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
 import { arg, bool, flag, flags, need, readJson, type Args } from "./args.ts";
 import { checkTypicalSpec } from "./check.ts";
 import { typicalList, typicalView } from "./describe.ts";
@@ -93,13 +94,23 @@ export const TYPICAL_COMMANDS: Command[] = [
       if (!isTypicalKind(kind)) throw new Error(`A Typical kind is one of ${TYPICAL_KINDS.join(", ")}`);
       const wiring = flag(args, "wiring") ? wiringArg(args) : null;
       const id = `typical-${crypto.randomUUID()}`;
-      return write(ctx, args, (doc) => {
+      let note: string | undefined;
+      const step = write(ctx, args, (doc) => {
         const patch: TypicalPatch = { ...(wiring ? { parts: keyedParts(wiring), drawing: { kind: "generated", generator: "typical-gen", spec: null } } : {}), ...patchFrom(args, doc) };
-        const family = flag(args, "family") ?? wiringFamily(kind, wiring);
+        const family = flag(args, "family") ?? wiringFamily(kind, wiring) ?? TYPICAL_KIND_INFO[kind].families[0]!;
         const steps: PlotAction[] = [{ type: "addTypical", kind, family, id, patch }];
+        // Keep the wiring's own code (A10) when it is in this family and free in the job; else say it was renumbered.
+        const own = /^([A-Z])(\d+)$/.exec(wiring?.code ?? "");
+        if (own && own[1] === family && Number(own[2]) > 0) {
+          if (!doc.typicals.some((t) => t.family === family && t.number === Number(own[2]))) steps.push({ type: "setTypicalCode", typicalId: id, family, number: Number(own[2]) });
+          else note = `${wiring!.code} is already a Typical in this job, so the new one is ${family}${nextTypicalNumber(doc.typicals, family)}. Renumber with plot typical code.`;
+        } else if (wiring?.code) {
+          note = `The wiring's code ${wiring.code} is not a ${family} code, so the new one is ${family}${nextTypicalNumber(doc.typicals, family)}.`;
+        }
         if (wiring) steps.push({ type: "setTypicalWiring", typicalId: id, wiring });
         return steps;
       });
+      return note ? { ...step, note } : step;
     },
   },
   {
@@ -137,9 +148,19 @@ export const TYPICAL_COMMANDS: Command[] = [
   },
   {
     name: "typical code",
-    usage: "plot typical code <job> <code> --family A --number 3",
+    usage: "plot typical code <job> <code> (--to A10 | --family A --number 3)",
     summary: "Renumber one Typical. Devices keep pointing at it.",
-    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setTypicalCode", typicalId: findTypicalRef(doc, arg(args, 1, "the Typical code")).id, family: need(args, "family", "the family letter"), number: Number(need(args, "number", "the number")) }]),
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const typicalId = findTypicalRef(doc, arg(args, 1, "the Typical code")).id;
+        const to = flag(args, "to");
+        if (to !== undefined) {
+          const m = /^\s*([A-Za-z])\s*(\d+)\s*$/.exec(to);
+          if (!m) throw new Error(`--to takes a code like A10: a family letter, then a number. "${to}" is not one.`);
+          return [{ type: "setTypicalCode", typicalId, family: m[1]!.toUpperCase(), number: Number(m[2]) }];
+        }
+        return [{ type: "setTypicalCode", typicalId, family: need(args, "family", "the family letter (or --to A10)"), number: Number(need(args, "number", "the number (or --to A10)")) }];
+      }),
   },
   { name: "typical delete", usage: "plot typical delete <job> <code>", summary: "Delete a Typical no Device is pinned to.", run: (ctx, args) => write(ctx, args, (doc) => [{ type: "deleteTypical", typicalId: findTypicalRef(doc, arg(args, 1, "the Typical code")).id }]) },
   {
@@ -153,15 +174,26 @@ export const TYPICAL_COMMANDS: Command[] = [
   },
   {
     name: "typical save-to-library",
-    usage: "plot typical save-to-library <job> <code>",
-    summary: "Save the job's Typical back to the EDC library, one version up, so other jobs can copy it.",
+    usage: "plot typical save-to-library <job> <code> [--replace] [--dry-run]",
+    summary: "Save the job's Typical back to the EDC library, one version up, so other jobs can copy it. It will not take the code of a different shipped library Typical unless you pass --replace. --dry-run writes nothing.",
     run: (ctx, args) => {
       const job = openJob(ctx.root, arg(args, 0, "the job"));
       const typical = findTypicalRef(job.document, arg(args, 1, "the Typical code"));
+      const code = typicalCode(typical);
+      // A shipped Typical with this code but another library id would drop out of the library list.
+      const hidden = builtinTypicalsLibrary().typicals.find((t) => typicalCode(t) === code && libraryIdOf(t) !== libraryIdOf(typical));
+      if (hidden && !bool(args, "replace")) {
+        throw new Error(
+          `Saving ${code} would hide the shipped library Typical ${code} (${hidden.id}${hidden.subtitle ? `: ${hidden.subtitle}` : ""}). ` +
+            `Give yours a free code first (plot typical code <job> ${code} --to <new code>), or pass --replace to put yours in its place.`,
+        );
+      }
       const library = saveTypicalToLibrary(readSavedLibrary(ctx.root), typical, job.document.cableTypes);
+      const saved = library.typicals.find((t) => typicalCode(t) === code);
+      const reply = { libraryId: saved?.id, version: saved?.library?.version, ...(hidden ? { hides: hidden.id } : {}) };
+      if (bool(args, "dry-run")) return { dryRun: true, wouldSave: code, ...reply };
       writeSavedLibrary(ctx.root, library);
-      const saved = library.typicals.find((t) => typicalCode(t) === typicalCode(typical));
-      return { saved: typicalCode(typical), libraryId: saved?.id, version: saved?.library?.version };
+      return { saved: code, ...reply };
     },
   },
   {

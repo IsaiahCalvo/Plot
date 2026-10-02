@@ -1,10 +1,11 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
 import { DEVICE_COMMANDS } from "../src/agent/commands-device.ts";
 import { presets } from "../src/agent/commands-library.ts";
+import { TYPICALS_LIBRARY_FILE } from "../src/document/typicals-library.ts";
 
 /**
  * Snags 7 to 10 from the Altronix proof (docs/ui/build-v4/agent-native/proof-log.md):
@@ -49,17 +50,35 @@ describe("plot command layer: proof snags", () => {
 
   it("puts a maglock door in family B when the code does not say", async () => {
     const maglock = await presetFile("Door B4", "Z9");
-    expect((await ok("typical", "new", JOB, "--kind", "door", "--wiring", maglock)).changes.added).toEqual(["Typical B1"]);
+    const first = await ok("typical", "new", JOB, "--kind", "door", "--wiring", maglock);
+    expect(first.changes.added).toEqual(["Typical B1"]);
+    expect(first.note).toMatch(/Z9 is not a B code/);
     const strike = await presetFile("Door A5", "");
     expect((await ok("typical", "new", JOB, "--kind", "door", "--wiring", strike)).changes.added).toEqual(["Typical A1"]);
-    // The code's own letter still wins, and so does --family.
-    expect((await ok("typical", "new", JOB, "--kind", "door", "--wiring", await presetFile("Door B4"))).changes.added).toEqual(["Typical B2"]);
+    // --family still wins.
     expect((await ok("typical", "new", JOB, "--kind", "door", "--family", "C", "--wiring", maglock)).changes.added).toEqual(["Typical C1"]);
+  });
+
+  it("keeps the wiring's own code when it is free, and says so when it renumbers", async () => {
+    const a10 = await presetFile("Door A5", "A10");
+    const kept = await ok("typical", "new", JOB, "--kind", "door", "--wiring", a10);
+    expect(kept.changes.added).toEqual(["Typical A10"]);
+    expect(kept.note).toBeUndefined();
+    const again = await ok("typical", "new", JOB, "--kind", "door", "--wiring", a10);
+    expect(again.changes.added).toEqual(["Typical A11"]);
+    expect(again.note).toMatch(/A10 is already a Typical in this job, so the new one is A11/);
+  });
+
+  it("renumbers with typical code --to", async () => {
+    await ok("typical", "new", JOB, "--kind", "door", "--wiring", await presetFile("Door B4"));
+    await ok("typical", "code", JOB, "B4", "--to", "b12");
+    expect((await ok("typical", "list", JOB)).map((t: { typical: string }) => t.typical)).toEqual(["B12"]);
+    expect(((await runCommand(root, ["typical", "code", JOB, "B12", "--to", "12B"])) as { error?: string }).error).toMatch(/--to takes a code like A10/);
   });
 
   it("gives spec from the Typical's current code and title", async () => {
     await ok("typical", "new", JOB, "--kind", "door", "--wiring", await presetFile("Door B4"), "--subtitle", "Maglock door");
-    await ok("typical", "code", JOB, "B1", "--family", "B", "--number", "7");
+    await ok("typical", "code", JOB, "B4", "--family", "B", "--number", "7");
     const spec = await ok("spec", "from", JOB, "B7");
     expect(spec.code).toBe("B7");
     expect(spec.title).toBe("Door Type B7 Layout and Wiring");
@@ -73,7 +92,25 @@ describe("plot command layer: proof snags", () => {
     await ok("typical", "new", JOB, "--kind", "door", "--wiring", await presetFile("Door B4"));
     await ok("device", "add", JOB, "--block", "CR");
     const tag = (await ok("device", "list", JOB))[0].device;
-    const step = await ok("device", "set", JOB, tag, "--typical", "B1");
+    const step = await ok("device", "set", JOB, tag, "--typical", "B4");
     expect(JSON.stringify(step.changes)).toMatch(/L01/);
   });
+
+  it("save-to-library --dry-run writes nothing, and a shipped code is not hidden without --replace", async () => {
+    const library = path.join(root, TYPICALS_LIBRARY_FILE);
+    await ok("typical", "new", JOB, "--kind", "door", "--wiring", await presetFile("Door A5", "A1"));
+    const shippedA1 = () => listed().then((codes) => codes.filter((c: string) => c === "A1").length);
+    const listed = async () => (await ok("library", "list")).typicals.map((t: { typical: string }) => t.typical);
+    expect(await shippedA1()).toBe(1);
+    const refused = (await runCommand(root, ["typical", "save-to-library", JOB, "A1"])) as { ok: boolean; error?: string };
+    expect(refused.ok).toBe(false);
+    expect(refused.error).toMatch(/would hide the shipped library Typical A1 \(lib-door-a1/);
+    expect(existsSync(library)).toBe(false);
+    const dry = await ok("typical", "save-to-library", JOB, "A1", "--replace", "--dry-run");
+    expect(dry).toMatchObject({ dryRun: true, wouldSave: "A1", hides: "lib-door-a1" });
+    expect(existsSync(library)).toBe(false);
+    expect(await ok("typical", "save-to-library", JOB, "A1", "--replace")).toMatchObject({ saved: "A1", hides: "lib-door-a1" });
+    expect(existsSync(library)).toBe(true);
+  });
+
 });
