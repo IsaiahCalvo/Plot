@@ -73,7 +73,9 @@ function trunks(input: DrawInput, page: BuildingPage, placed: Placed): Trunk[] {
   // Span of each trunk, then a lane per trunk so two never overlap (C01 runs two side by side).
   for (const trunk of out) {
     const target = trunk.feed ?? trunk.ends[0]!;
-    const ys = [...trunk.rows.map((row) => row.y + Math.sign(target - row.y) * U.bend), ...trunk.ends];
+    // A row level with the feed runs straight on through it and adds nothing to the trunk's span.
+    const bent = trunk.rows.filter((row) => trunk.feed === null || Math.abs(row.y - trunk.feed) > 0.5);
+    const ys = [...bent.map((row) => row.y + Math.sign(target - row.y) * U.bend), ...trunk.ends];
     // A feed at the trunk's end bends into it, so the trunk starts where that bend ends, not at the feed's level.
     if (trunk.feed !== null) {
       const above = ys.some((y) => y < trunk.feed! - 0.5);
