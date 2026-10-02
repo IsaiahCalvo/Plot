@@ -109,12 +109,12 @@ function onClick(event: MouseEvent): void {
   } else if (d.toolsetDelete !== undefined) {
     ui.confirmDelete = active.id;
     repaint();
+    focusSoon("[data-toolset-delete-no]");
   } else if (d.toolsetDeleteYes !== undefined) {
     ui.confirmDelete = null;
     step((s) => deleteToolSet(s, active.id));
   } else if (d.toolsetDeleteNo !== undefined) {
-    ui.confirmDelete = null;
-    repaint();
+    keepSet();
   } else if (d.toolsetUse) {
     const picked: { tool?: PaintTool } = {};
     const used = step((s) => {
@@ -135,6 +135,18 @@ function onClick(event: MouseEvent): void {
   }
 }
 
+/** After a repaint, the keyboard lands on the new row's button, as in a dialog. */
+function focusSoon(selector: string): void {
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true }));
+}
+
+/** "Keep it", or Esc on the confirm row: the set stays, focus goes back to Delete. */
+function keepSet(): void {
+  ui.confirmDelete = null;
+  repaint();
+  focusSoon("[data-toolset-delete]");
+}
+
 let installed = false;
 
 export function installToolSetListeners(): void {
@@ -151,6 +163,13 @@ export function installToolSetListeners(): void {
   document.addEventListener("input", (event) => {
     if (event.target instanceof HTMLInputElement && event.target.matches("[data-toolset-name]")) ui.draft = event.target.value;
   });
+  // On the window, ahead of the desk's own Esc, which would drop the armed tool instead.
+  window.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !ui.confirmDelete || !(event.target instanceof Element) || !event.target.closest(".tool-set-confirm")) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    keepSet();
+  }, true);
   document.addEventListener("keydown", (event) => {
     if (!(event.target instanceof HTMLInputElement) || !event.target.matches("[data-toolset-name]")) return;
     if (event.key === "Enter") {
