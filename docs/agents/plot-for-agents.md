@@ -18,7 +18,7 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 - **Sheet**: one page, named by drawing number (`B01`). Section B is floor plans; L, O, K, M, V and T hold the generated detail Sheets.
 - **Viewport**: the drawing area inside the title block. Device and Shape points are Viewport inches, y grows down. `plot sheet list` gives each Sheet's clear area.
 - **Block**: what you drop (C camera, CR card reader, D door, WAP…). `plot block list`. A **Device** is one dropped Block, named by its tag (`C-1-01`). A Device can be on the Schedule only (unplaced).
-- **Typical**: a numbered install detail (`A1`, `B4`, `N1`). It is drawn from its **wiring**: parts with terminals, cables with conductors landed on terminals. Devices point at a Typical; renumbering never loses them.
+- **Typical**: a numbered install detail (`A1`, `B4`, `N1`). It is drawn from its **wiring**: parts with terminals, cables with conductors landed on terminals. Devices point at a Typical; renumbering never loses them. Giving a Device its first Typical of a kind adds that kind's detail Sheet (L01 for doors); the step's `changes` say so.
 - **Cable Type**: a code from `docs/spec/v2/cable-codes.md` (A1 CAT 6, L1 OSDP reader, L4 lock…).
 - **EDC library**: Typicals and parts saved for every job, in `plot-typicals-library.json` in the jobs root, on top of the ones Plot ships.
 - **Stencil art**: makers' drawings turned into line work, kept outside the repo in `PLOT_VENDOR_ART` (licences forbid shipping it).

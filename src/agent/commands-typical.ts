@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { parseCableText } from "../document/device-links.ts";
-import { isTypicalKind, TYPICAL_KINDS, typicalCode, type Typical, type TypicalPart } from "../document/typicals.ts";
+import { isTypicalKind, TYPICAL_KIND_INFO, TYPICAL_KINDS, typicalCode, type Typical, type TypicalPart } from "../document/typicals.ts";
 import { typicalGenInput } from "../document/typical-gen-input.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { keyNumbers } from "../document/typical-gen/parts.ts";
@@ -62,7 +62,7 @@ export const TYPICAL_COMMANDS: Command[] = [
   {
     name: "typical new",
     usage: `plot typical new <job> --kind ${TYPICAL_KINDS.join("|")} [--family A] [--wiring spec.json | --from-library <code or id>] [--title --subtitle --ingress --egress --fireAlarm --note --cable-rule --default-cable]`,
-    summary: "Add a Typical: blank, drawn from a wiring spec, or copied from the EDC library. The next free number in the family.",
+    summary: "Add a Typical: blank, drawn from a wiring spec, or copied from the EDC library. The next free number in the family (default: the wiring's own letter).",
     run: (ctx, args) => {
       const from = flag(args, "from-library");
       if (from) {
@@ -77,7 +77,9 @@ export const TYPICAL_COMMANDS: Command[] = [
       const id = `typical-${crypto.randomUUID()}`;
       return write(ctx, args, (doc) => {
         const patch: TypicalPatch = { ...(wiring ? { parts: keyedParts(wiring), drawing: { kind: "generated", generator: "typical-gen", spec: null } } : {}), ...patchFrom(args, doc) };
-        const steps: PlotAction[] = [{ type: "addTypical", kind, family: flag(args, "family"), id, patch }];
+        // No --family: the wiring's own letter (a "B4" maglock door stays a B), else the kind's first family.
+        const family = flag(args, "family") ?? (/^[A-Z]/.exec(wiring?.code ?? "")?.[0] && TYPICAL_KIND_INFO[kind].families.includes(wiring!.code[0]!) ? wiring!.code[0] : undefined);
+        const steps: PlotAction[] = [{ type: "addTypical", kind, family, id, patch }];
         if (wiring) steps.push({ type: "setTypicalWiring", typicalId: id, wiring });
         return steps;
       });

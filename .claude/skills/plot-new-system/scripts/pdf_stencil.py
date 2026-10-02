@@ -19,6 +19,8 @@ Run it once per view with the same --look to build up a stencil's views; the oth
 views and published sizes are kept. A side/left/right view's width is stored as the
 published depth (d), as is a top view's height.
 """
+import signal
+signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # piped to head: stop quietly
 import argparse
 import html
 import json

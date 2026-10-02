@@ -49,10 +49,11 @@ Then `node $S/check_bundle.ts $PLOT_VENDOR_ART/<maker>.json` and `plot stencil l
 ## 4. Generate the typical
 
 1. `plot spec presets` and pick the closest shipped wiring (a door with a maglock: "Door B4"; a strike: "Door A5"). `plot spec preset "<name>" --out spec.json`.
-2. Put the new parts in, wire them as the maker's diagram shows and as Isaiah's cabling rules say (`docs/agents/plot-for-agents.md`): cable codes from `docs/spec/v2/cable-codes.md`, `homeRoles` on every home run that carries power, `homeRatings` where a supply port is rated, `fireRelease` when the lock drops on a fire alarm.
-3. `plot spec check spec.json`: fix every `lint` error and every circuit finding. Read the finding's `steps`. Do not except a finding unless the maker's manual says the circuit is meant that way; then put the reason in `circuitExceptions`.
-4. `plot spec render spec.json --out t.svg --png t.png` and look at it.
-5. Into the job: `plot typical new <job> --kind <kind> --wiring spec.json --subtitle "…" --ingress "…" --egress "…" --fireAlarm "…"`, then `plot check <job> <code>` and `plot typical save-to-library <job> <code>`.
+2. Head-end gear (a lock power supply, a panel) is not drawn on a door typical yet: it is the home end of its cable. Put its output terminal words in the cable's `homeTerminals`, its rating in `homeRatings`, and say the settings in a `--note` (homeTerminals do not print yet). Devices at the door go in as parts.
+3. Put the new parts in, wire them as the maker's diagram shows and as Isaiah's cabling rules say (`docs/agents/plot-for-agents.md`): cable codes from `docs/spec/v2/cable-codes.md`, `homeRoles` on every home run that carries power, `homeRatings` where a supply port is rated, `fireRelease` when the lock drops on a fire alarm.
+4. `plot spec check spec.json`: fix every `lint` error and every circuit finding. Read the finding's `steps`. Do not except a finding unless the maker's manual says the circuit is meant that way; then put the reason in `circuitExceptions`.
+5. `plot spec render spec.json --out t.svg --png t.png` and look at it.
+6. Into the job: `plot typical new <job> --kind <kind> --wiring spec.json --subtitle "…" --ingress "…" --egress "…" --fireAlarm "…"`, then `plot check <job> <code>` and `plot typical save-to-library <job> <code>`.
 
 ## 5. Independent visual check
 

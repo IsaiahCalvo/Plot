@@ -3,7 +3,7 @@ import path from "node:path";
 import { builtinWirings } from "../document/circuit/index.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { savePartToLibrary } from "../document/typicals-library.ts";
-import { typicalCode } from "../document/typicals.ts";
+import { typicalCode, typicalHeading } from "../document/typicals.ts";
 import { typicalWiring } from "../document/typical-gen-input.ts";
 import type { PartSpec } from "../document/typical-gen/types.ts";
 import { arg, flag, need, readJson, type Args } from "./args.ts";
@@ -15,6 +15,16 @@ import { findTypicalRef } from "./refs.ts";
 import { renderTypical } from "./render.ts";
 import { read, type Command } from "./command-types.ts";
 import { readVendorArt, vendorArtDir } from "../node/vendor-art.ts";
+
+/** Shipped wirings with unique names: a second "Door A1" (A1 with a Wiegand reader) becomes "Door A1 #2". */
+function presets() {
+  const seen = new Map<string, number>();
+  return builtinWirings().map((w) => {
+    const n = (seen.get(w.name) ?? 0) + 1;
+    seen.set(w.name, n);
+    return { name: n === 1 ? w.name : `${w.name} #${n}`, spec: w.spec };
+  });
+}
 
 /** Write JSON to --out when given, else hand it back to print. */
 function emit(args: Args, value: unknown): unknown {
@@ -38,14 +48,14 @@ function partFile(args: Args): PartSpec {
 }
 
 export const LIBRARY_COMMANDS: Command[] = [
-  { name: "spec presets", usage: "plot spec presets", summary: "Every wiring Plot ships, by name: start a new system from the closest one.", run: () => builtinWirings().map((w) => ({ name: w.name, context: w.spec.context.kind, parts: w.spec.parts.map((p) => p.label) })) },
+  { name: "spec presets", usage: "plot spec presets", summary: "Every wiring Plot ships, by name: start a new system from the closest one.", run: () => presets().map((w) => ({ name: w.name, context: w.spec.context.kind, parts: w.spec.parts.map((p) => p.label) })) },
   {
     name: "spec preset",
     usage: 'plot spec preset "Door B4" [--out file.json]',
     summary: "A shipped wiring as JSON, to copy and change.",
     run: (_ctx, args) => {
       const name = arg(args, 0, 'the preset name, like "Door B4" (see plot spec presets)');
-      const hit = builtinWirings().find((w) => w.name.toLowerCase() === name.toLowerCase());
+      const hit = presets().find((w) => w.name.toLowerCase() === name.toLowerCase());
       if (!hit) throw new Error(`There is no preset "${name}". Run plot spec presets.`);
       return emit(args, hit.spec);
     },
@@ -59,7 +69,8 @@ export const LIBRARY_COMMANDS: Command[] = [
         const typical = findTypicalRef(doc, arg(args, 1, "the Typical code"));
         const spec = typicalWiring(typical);
         if (!spec) throw new Error(`${typicalCode(typical)} has no wiring yet`);
-        return spec;
+        // The job's code, not the preset's it was copied from.
+        return { ...spec, code: typicalCode(typical), title: typicalHeading(typical) };
       })),
   },
   {
