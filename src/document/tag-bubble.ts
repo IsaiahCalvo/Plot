@@ -45,6 +45,15 @@ export function bubbleTextOf(host: BubbleHost, device: Device): BubbleText {
   };
 }
 
+/** What an empty half of a bubble prints, as Schneider's do ("D-2-03 | -- | C2"). */
+export const EMPTY_HALF_TEXT = "--";
+
+/** The words a bubble draws: a half with nothing in it says "--", never blank. */
+export function bubbleWordsOf(host: BubbleHost, device: Device): BubbleText {
+  const text = bubbleTextOf(host, device);
+  return { name: text.name, cable: text.cable || EMPTY_HALF_TEXT, typical: text.typical || EMPTY_HALF_TEXT };
+}
+
 /**
  * The typical half: its code, or TBD while that Typical has no drawing to
  * issue yet (a kind with no typical form); its column prints "Typical to be issued".

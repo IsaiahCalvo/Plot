@@ -146,7 +146,7 @@
    printed length (textLength), so the face only sets the letter shapes. */
 .tag-bubble text {
   fill: currentColor;
-  font-family: "Arial Narrow", Arial, Helvetica, sans-serif;
+  font-family: var(--font-paper-narrow);
   font-weight: 400;
 }
 

@@ -95,7 +95,7 @@ export function notesContentHeightIn(frame: Pick<NotesFrame, "widthIn" | "notes"
  * frame he placed stays put. The desk sizes the frame for larger type, so
  * every note fits.
  */
-export const PRINT_NOTES = { headingPt: 13, textPt: 12, pitch: 1.2, color: "#000000" } as const;
+export const PRINT_NOTES = { textPt: 12, pitch: 1.2, color: "#000000" } as const;
 /** Paper inches between a number's full stop and its note's words. */
 const NUMBER_GAP_IN = 0.08;
 /** Helvetica's cap height per em, to set the heading's baseline under the frame's top. */
@@ -107,7 +107,7 @@ export function drawNotesFrame(page: PdfPageBuilder, sheet: Sheet): void {
     return;
   }
   const { xIn: x, yIn: y, widthIn: w, heightIn: h } = frame;
-  const { headingPt, textPt, pitch, color } = PRINT_NOTES;
+  const { textPt, pitch, color } = PRINT_NOTES;
   // Nothing prints past the frame he placed.
   page.save().pathIn(
     { xIn: x, yIn: y },
@@ -120,14 +120,17 @@ export function drawNotesFrame(page: PdfPageBuilder, sheet: Sheet): void {
   );
   const left = x + BORDER + PAD_X;
   const right = x + w - BORDER - PAD_X;
-  let baseline = y + BORDER + 0.08 + (SANS_CAP * headingPt) / 72;
-  page.textIn({ xIn: left, yIn: baseline, text: NOTES_HEADING, sizePt: headingPt, font: "F2", color });
+  // Schneider's "Note:" is the list's own regular face and size, not a bold title.
+  let baseline = y + BORDER + 0.08 + (SANS_CAP * textPt) / 72;
+  page.textIn({ xIn: left, yIn: baseline, text: NOTES_HEADING, sizePt: textPt, font: "F1", color });
   const lineIn = (textPt * pitch) / 72;
-  baseline += (headingPt * pitch) / 72;
+  baseline += (textPt * pitch) / 72;
   // The hanging indent: every note's words line up past the widest number.
-  const widest = Math.max(0, ...frame.notes.map((note) => regularWidthIn(`${note.number}.`, textPt)));
+  // A note left blank does not print as a bare number; the rest keep their numbers, so every SEE NOTE still points right.
+  const written = frame.notes.filter((note) => note.text.trim());
+  const widest = Math.max(0, ...written.map((note) => regularWidthIn(`${note.number}.`, textPt)));
   const textX = left + widest + NUMBER_GAP_IN;
-  for (const note of frame.notes) {
+  for (const note of written) {
     const label = `${note.number}.`;
     page.textIn({ xIn: textX - NUMBER_GAP_IN - regularWidthIn(label, textPt), yIn: baseline, text: label, sizePt: textPt, font: "F1", color });
     // A line break he typed stays a line break.

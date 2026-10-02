@@ -15,7 +15,7 @@ import { shapePrintPaths } from "./print-shape-geometry.ts";
 import { frameOf } from "./frame-hold.ts";
 import { drawnAt, fanShifts } from "./device-fan.ts";
 import { LEADER_FROM_IN, placeBubbles } from "./bubble-place.ts";
-import { BUBBLE_STROKE_IN, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleTextOf, type BubbleHost } from "./tag-bubble.ts";
+import { BUBBLE_STROKE_IN, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleWordsOf, type BubbleHost } from "./tag-bubble.ts";
 
 /**
  * Printed sizes that the screen holds in screen pixels are read at 100%, the
@@ -285,7 +285,7 @@ export function shownDevices(document: { readonly devices: readonly Device[] }, 
 /** The shared diameter of this Sheet's bubbles, or undefined for plain name tags. */
 export function sheetBubbleIn(document: TagDocument, devices: readonly Device[]): number | undefined {
   if (!bubblesOn(document)) return undefined;
-  return bubbleDiameterIn(devices.map((device) => bubbleTextOf(document, device)), tagSizePt(document.tagSizePt));
+  return bubbleDiameterIn(devices.map((device) => bubbleWordsOf(document, device)), tagSizePt(document.tagSizePt));
 }
 
 /**
@@ -380,7 +380,7 @@ function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag
   const r = diameterIn / 2;
   const cx = tag.xIn + r;
   const centerY = originY + tag.device.placement.yIn + tag.box.top + r;
-  const text = bubbleTextOf(document, tag.device);
+  const text = bubbleWordsOf(document, tag.device);
   const layout = bubbleLayout(diameterIn, tag.sizePt);
   page.fillRgb(TAG_HALO).strokeRgb(TAG_COLOR).lineWidthIn(BUBBLE_STROKE_IN).circleIn(cx, centerY, r - BUBBLE_STROKE_IN / 2, "b");
   page.lineIn(cx - r + BUBBLE_STROKE_IN / 2, centerY, cx + r - BUBBLE_STROKE_IN / 2, centerY);

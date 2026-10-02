@@ -59,14 +59,15 @@ describe("the notes list prints like Schneider's", () => {
     const doc = notesDoc();
     const stream = ops((page) => drawNotesFrame(page, findSheet(doc, "B1")!));
     const all = runs(stream);
-    expect(all[0]).toMatchObject({ font: "F2", size: PRINT_NOTES.headingPt, text: "Note:" });
+    expect(all[0]).toMatchObject({ font: "F1", size: PRINT_NOTES.textPt, text: "Note:" });
     const body = all.slice(1);
     expect(new Set(body.map((run) => run.font))).toEqual(new Set(["F1"]));
-    expect(body.map((run) => run.text)).toEqual(["1.", "2.", "Verify mounting height.", "3.", "Run cable in conduit above the ceiling."]);
-    // The empty first note keeps one line; the rest follow at 1.2 times 12 pt.
-    expect(body[0]!.y - body[1]!.y).toBeCloseTo(PRINT_NOTES.textPt * PRINT_NOTES.pitch, 2);
-    expect(body[1]!.y - body[3]!.y).toBeCloseTo(PRINT_NOTES.textPt * PRINT_NOTES.pitch, 2);
-    expect(body[2]!.y).toBe(body[1]!.y);
+    // The blank note 1 Plot seeds prints nothing; the written ones keep their numbers.
+    expect(body.map((run) => run.text)).toEqual(["2.", "Verify mounting height.", "3.", "Run cable in conduit above the ceiling."]);
+    // Each note's number sits on its first line; notes follow at 1.2 times 12 pt.
+    expect(body[0]!.y).toBe(body[1]!.y);
+    expect(body[0]!.y - body[2]!.y).toBeCloseTo(PRINT_NOTES.textPt * PRINT_NOTES.pitch, 2);
+    expect(body[2]!.y).toBe(body[3]!.y);
     // No paper fill, no border: the only path is the clip.
     expect(stream).not.toMatch(/ re\nf/);
     expect(stream).not.toMatch(/\nf\n/);
@@ -106,13 +107,15 @@ describe("a match line prints thin, labeled once", () => {
   });
 });
 
-describe("pathways print black", () => {
-  it("strokes the home run and sets its label in regular black, not the Layer's orange", () => {
+describe("pathways print quiet", () => {
+  it("strokes the home run thin and dark gray, with a regular label, not the Layer's orange", () => {
     const demo = parsePlot(readFileSync("src/demo/demo-job.json", "utf8"));
     const route = [P(23.8, 13.97), P(23.8, 15.1), P(15.93, 15.1), P(15.93, 8.72), P(18.74, 8.72)];
     const doc = apply(demo, { type: "drawPathway", sheetId: "B1", id: "hr", kind: "homeRun", toLabel: "IDF-1", points: route });
     const stream = ops((page) => drawPathways(page, doc, findSheet(doc, "B1")!));
-    expect(stream).toContain("0 0 0 RG");
+    expect(stream).toContain("0.267 0.267 0.267 RG");
+    // 0.02 in on the desk, 0.504 pt on paper: lighter than the 1.15 pt bubble ring.
+    expect(stream).toContain("0.504 w");
     expect(stream).not.toContain("0.918 0.345 0.047");
     expect(stream).not.toMatch(/\/F2 [\d.]+ Tf/);
   });
