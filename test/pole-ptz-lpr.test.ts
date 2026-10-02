@@ -37,19 +37,17 @@ describe("pole, PTZ and LPR typicals", () => {
     }
   });
 
-  it("the fiber pole lands N1 on a media converter powered on F1, with surge and ground", () => {
+  it("the fiber pole lands N1 on an Altronix NetWay outdoor PoE switch on its pole kit, with surge and ground", () => {
     expect(home(EDC_N13).code).toBe("N1");
     expect(home(EDC_N13).connector).toBe("lc");
-    const mc = EDC_N13.parts.find((p) => p.kind === "mediaConverter")!;
-    const psu = EDC_N13.parts.find((p) => p.kind === "powerSupply")!;
-    expect(psu.within).toBe("JB");
-    const f1 = EDC_N13.cables.find((c) => c.code === "F1")!;
-    expect(f1.conductors.map((c) => [c.color, c.to.map((t) => `${t.part}:${t.terminal}`)])).toEqual([
-      ["Red", [`${psu.id}:+V`, `${mc.id}:DC+`]],
-      ["Black", [`${psu.id}:-V`, `${mc.id}:DC-`]],
-    ]);
+    const sw = EDC_N13.parts.find((p) => p.kind === "mediaConverter")!;
+    expect(sw.within).toBe("JB");
+    expect(sw.keyText).toBe("Altronix, Outdoor PoE Switch, NetWaySP4BTWPX, with PMK2 Pole Mount Kit");
+    // The NetWay has its own power supply (Isaiah, 2026-10-02): no separate supply, no F1.
+    expect(EDC_N13.parts.some((p) => p.kind === "powerSupply")).toBe(false);
+    expect(EDC_N13.cables.some((c) => c.code === "F1")).toBe(false);
     expect(EDC_N13.cables.some((c) => c.code === "GND" && c.home?.includes("Ground"))).toBe(true);
-    expect(texts(EDC_N13)).toEqual(expect.arrayContaining(["N1", "F1", "Power Supply", "SFP"]));
+    expect(texts(EDC_N13)).toEqual(expect.arrayContaining(["N1", "Outdoor PoE Switch", "SFP"]));
   });
 
   it("the PTZs are Schneider's pole and wall-arm pages with only the devices swapped", () => {

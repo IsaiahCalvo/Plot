@@ -5,7 +5,7 @@ import { undrawnConductors } from "../../src/document/typical-gen/detail.ts";
 import { DOOR_VERKADA_STRIKE } from "../../src/document/typical-gen/presets/door-verkada.ts";
 import { DOOR_VERKADA_MAGLOCK } from "../../src/document/typical-gen/presets/door-verkada-maglock.ts";
 import { DOOR_VERKADA_INTERCOM } from "../../src/document/typical-gen/presets/door-verkada-intercom.ts";
-import { EDC_N13 } from "../../src/document/typical-gen/presets/camera-pole-ptz-lpr.ts";
+import { cameraTypical } from "../../src/document/typical-gen/camera-typical.ts";
 import type { CableSpec, TypicalSpec } from "../../src/document/typical-gen/types.ts";
 
 /**
@@ -15,18 +15,37 @@ import type { CableSpec, TypicalSpec } from "../../src/document/typical-gen/type
  */
 
 const texts = (spec: TypicalSpec, kind: string) => checkCircuit(spec).problems.filter((p) => p.kind === kind).map((p) => p.text);
+/**
+ * A fiber pole with a media converter and its own supply on F1, the way N13 was
+ * first built. N13 now uses a NetWay switch with a built-in supply (Isaiah,
+ * 2026-10-02), but a job can still draw a converter fed by a supply.
+ */
+const CONVERTER_POLE = cameraTypical({
+  code: "N13",
+  title: "Camera Type N13: Pole, Fiber, Media Converter",
+  camera: "CD63-E",
+  views: [{ mount: "pole", caption: "Pole Mounted - Exterior", exterior: true }],
+  enclosures: [{ id: "JB", label: "Weatherproof Junction Box (by others)" }],
+  cableCode: "N1",
+  chain: [
+    { kind: "converter", label: "Media Converter", within: "JB", connector: "lc", ports: ["SFP", "PoE Out"] },
+    { kind: "camera", feed: "Outdoor Patch Cable" },
+  ],
+  sides: [{ kind: "psu", label: "Power Supply", feeds: 0, code: "F1", cable: "F1", within: "JB", home: "120VAC (by others)" }],
+});
+
 const withCable = (spec: TypicalSpec, id: string, f: (c: CableSpec) => CableSpec): TypicalSpec => ({ ...spec, cables: spec.cables.map((c) => (c.id === id ? f(c) : c)) });
 
 describe("checks from the EDC library audit", () => {
   it("catches a power cable drawn with no conductors (N13's F1 as first built)", () => {
-    const bad = withCable(EDC_N13, "P1", (c) => ({ ...c, conductors: [] }));
+    const bad = withCable(CONVERTER_POLE, "P1", (c) => ({ ...c, conductors: [] }));
     expect(texts(bad, "wires")).toEqual(["No wires: F1 runs from the power supply with no conductors. Add each conductor the cable has, so you can land it."]);
   });
 
   it("catches a cable that has conductors but leaves them off the drawing", () => {
     // N13 as first built: F1 drawn as one bold line between the converter and its supply.
-    const segments = generateTypical(EDC_N13).wiring.segments.map((s) => (s.net.startsWith("P1") ? { ...s, net: "P1" } : s));
-    expect(undrawnConductors(EDC_N13, segments)).toEqual(["F1 Red", "F1 Black"]);
+    const segments = generateTypical(CONVERTER_POLE).wiring.segments.map((s) => (s.net.startsWith("P1") ? { ...s, net: "P1" } : s));
+    expect(undrawnConductors(CONVERTER_POLE, segments)).toEqual(["F1 Red", "F1 Black"]);
     for (const { name, spec } of builtinWirings()) {
       const out = generateTypical(spec);
       expect(out.report.undrawn, name).toEqual([]);
