@@ -30,10 +30,10 @@ const G = {
   /** Terminal pitch 6.75 pt (the fan spreads 3.4 pt each side), block 4.5 pt past the end pins. */
   pitch: pt(6.75),
   pinPad: pt(4.5),
-  /** Block 15.75 pt tall: group words' baseline 5.1 pt down, terminal words' 10.4 pt (on the circle tops, as Galaxy's "+ -"; capitals need the extra 0.8 pt), circles 11.81 pt. */
+  /** Block 15.75 pt tall: group words' baseline 5.1 pt down, terminal words' 9.16 pt (just clear of the circle tops, as Galaxy's "+ -"), circles 11.81 pt. */
   blockH: pt(15.75),
   row1: pt(5.1),
-  row2: pt(10.4),
+  row2: pt(9.16),
   circleY: pt(11.81),
   /** Schneider's screw terminal: a 4.94 pt circle, 0.24 pt line, white inside, a 45° slash 3.2 pt long. */
   screwR: pt(2.47),
@@ -142,12 +142,13 @@ export function drawSupply(pen: Pen, cable: CableSpec, g: SupplyGeo, x: number, 
   if (g.header) pen.prims.push(text(g.header, x + (g.pins[0]!.dx + g.pins[g.pins.length - 1]!.dx) / 2, bTop + G.row1, "homeHeader"));
   const cy = bTop + G.circleY;
   const bBottom = bTop + g.blockH;
+  // Circles first, so their white fill never hides the bottom of a terminal word.
   for (const p of g.pins) {
     const px = x + p.dx;
-    pen.prims.push({ ...text(p.word, px + p.wordDx, bTop + (g.header ? G.row2 : G.row1), "homeTerminal"), anchor: p.anchor } as Prim);
     pen.prims.push({ t: "circle", cx: px, cy, r: G.screwR, sw: 0.24, fill: "#fff", tag: "screwTerminal" });
     pen.prims.push({ t: "line", x1: px - G.slash, y1: cy + G.slash, x2: px + G.slash, y2: cy - G.slash, w: WEIGHT.wire, tag: "screwTerminal" });
   }
+  for (const p of g.pins) pen.prims.push({ ...text(p.word, x + p.dx + p.wordDx, bTop + (g.header ? G.row2 : G.row1), "homeTerminal"), anchor: p.anchor } as Prim);
   // Conductors out of the block foot, straight through the dashed box, converging into the cable.
   const run = box.y + box.h + G.past;
   g.pins.forEach((p) => {

@@ -26,12 +26,13 @@ export interface Collision {
 
 type Seg = Segment & { tag: string; dashed: boolean };
 
-/** Text extent, paper inches: real advance widths, cap height above the baseline, 0.21 em below. */
+/** Text extent, paper inches: real advance widths, cap height above the baseline, 0.21 em below when a letter hangs below it (g, j, p, q, y, a comma or bracket). */
 export function textBox(p: Extract<Prim, { t: "text" }>, face: Face): Box {
   const font = p.font ?? face;
   const w = p.len ?? textWidth(p.s, p.size, { font, bold: p.bold, italic: p.italic }) + (p.tail ? textWidth(p.tail.s, p.size, { font: p.tail.font, bold: p.bold, italic: p.italic }) : 0);
   const cap = ((FONT_METRICS[font]?.cap ?? 700) / 1000) * pt(p.size);
-  const desc = 0.21 * pt(p.size);
+  const hangs = /[gjpqy,;()[\]{}|/_]/.test(p.s + (p.tail?.s ?? ""));
+  const desc = (hangs ? 0.21 : 0.02) * pt(p.size);
   const a = p.anchor === "middle" ? -w / 2 : p.anchor === "end" ? -w : 0;
   if (p.rot === -90) return { x: p.x - cap, y: p.y - a - w, w: cap + desc, h: w };
   if (p.rot && Math.abs(p.rot) > 0.01) {
