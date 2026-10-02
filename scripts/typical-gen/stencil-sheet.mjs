@@ -35,7 +35,7 @@ function card(st, cx, cy) {
   for (const [name, v] of views) {
     const oy = top + (maxH - v.size[1]) * s;
     for (const p of v.prims) {
-      g += `<path d="${pathD(p.segs, s, x, oy)}" fill="none" stroke="#111" stroke-width="${p.w >= 0.3 ? 0.9 : 0.5}"/>`;
+      g += `<path d="${pathD(p.segs, s, x, oy)}" fill="none" stroke="#111" stroke-width="${p.w >= 0.3 ? 0.9 : 0.5}"${p.dash ? ` stroke-dasharray="3 2"` : ""}/>`;
     }
     g += `<text x="${f(x + (v.size[0] * s) / 2)}" y="${f(top + maxH * s + 11)}" font-size="9" text-anchor="middle" fill="#777">${esc(name)} ${f(v.size[0])}×${f(v.size[1])}</text>`;
     x += (v.size[0] + gap) * s;

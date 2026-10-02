@@ -4,6 +4,6 @@ import s0 from "./hes-1006.ts";
 import s1 from "./m62.ts";
 import s2 from "./hes-9600.ts";
 import s3 from "./eeb2.ts";
-import s4 from "./pth-4.5.ts";
+import s4 from "./ta2714-qc.ts";
 
 export const STENCILS: ProductStencil[] = [s0, s1, s2, s3, s4];

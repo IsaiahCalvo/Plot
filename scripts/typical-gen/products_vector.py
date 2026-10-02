@@ -79,7 +79,24 @@ def place(page, clip, k_hint, entry, name):
     by_w = {w: true_circles(s) for w, s in by_w.items()}
     prims = [{"t": "path", "segs": round_segs(s), "w": w} for w, s in sorted(by_w.items(), reverse=True) if s]
     size = [round(bb.width * k, 3), round(bb.height * ky, 3)]
+    if entry.get("heavyOuter"):  # drawn at one stroke width: only the long outline runs print heavy, detail light
+        prims = heavy_outer(prims, size, entry["heavyOuter"])
     return {"size": size, "prims": prims}, k, how, len(dims), [bb.x0, bb.y0, bb.x1, bb.y1]
+
+
+def heavy_outer(prims, size, frac):
+    """Subpaths spanning at least `frac` of the view's width or height print heavy; the rest light."""
+    heavy, light = [], []
+    for p in prims:
+        for sp in subpaths(p["segs"]):
+            pts = _pts(sp)
+            if not pts:
+                continue
+            b = _bbox(pts)
+            big = (b[2] - b[0]) >= frac * size[0] or (b[3] - b[1]) >= frac * size[1]
+            (heavy if big else light).extend(sp)
+    out = [{"t": "path", "segs": heavy, "w": 0.35}] if heavy else []
+    return out + ([{"t": "path", "segs": light, "w": 0.18}] if light else [])
 
 
 def true_circles(segs, tol=0.004):
