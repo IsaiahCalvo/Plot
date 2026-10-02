@@ -105,6 +105,8 @@ import { paperSvg, titleBlockEditFields, titleStripHtml, viewportBoxInches, type
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
 import { titleBlockCameraPolicy } from "./title-block-camera.ts";
 import { titleBlockDimHtml, viewportEdgeHtml } from "./edit-mode.ts";
+import { clearFramePick, framePickedOn } from "./frame-pick.ts";
+import { devicesAt } from "./stack-pick.ts";
 import { UNDERLAY_FADED_MATRIX } from "../document/underlay-display.ts";
 import { layoutDeviceTags } from "./device-tags.ts";
 import { refreshUnderlayDetail } from "./underlay-detail.ts";
@@ -264,6 +266,8 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
       </div>`;
   }
 
+  // The Viewport frame's pick (frame-pick.ts) lives only in Sheet mode with nothing else picked.
+  if (input.focus !== "sheet" || (input.document?.selection.kind ?? "none") !== "none") clearFramePick();
   if (input.focus !== "viewport") {
     // Critique 4, finding 2: WYSIWYG. Zoom and scroll inside Viewport mode are
     // a look-around; leaving the mode (Done, Esc, a click outside) puts the
@@ -344,7 +348,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
               ${scaleOverlayHtml(input.sheet)}
               </div>
             </div>
-            ${viewportEdgeHtml(view, input.focus)}
+            ${viewportEdgeHtml(view, input.focus, framePickedOn(input.sheet.id))}
             ${
               input.sheet.notes
                 ? renderNotesFrameHtml({
@@ -1421,6 +1425,9 @@ export function bindDesk(input: {
   // A click, not a press: a drag that starts inside and ends outside, a pan and a
   // pinch all travel, and none of them leave. Title block mode has the same rule
   // in title-block-fields.ts, where its fields commit first.
+  // Any press on the desk drops the Viewport frame's pick; a press on a Device
+  // in Sheet mode picks it again (desk-tools.ts), so this runs first.
+  desk.addEventListener("pointerdown", () => clearFramePick(), true);
   let leavePress: { id: number; x: number; y: number } | null = null;
   const insideFrame = (clientX: number, clientY: number): boolean => clickHitsViewport(desk, clientX, clientY);
   desk.addEventListener(
@@ -1518,7 +1525,10 @@ export function bindDesk(input: {
         if (input.focus !== "viewport") {
           event.preventDefault();
           event.stopPropagation();
+          // A double-click on a Device enters Viewport mode with that Device picked.
+          const device = devicesAt(event.clientX, event.clientY)[0];
           input.onFocus("viewport");
+          if (device) input.onSelectItems?.([{ kind: "device", id: device }]);
         }
       }
     },
@@ -1578,7 +1588,9 @@ export function bindDesk(input: {
             : null;
       const pair = modeTaps.register({ key, x: event.clientX, y: event.clientY, t: event.timeStamp, pointerType: "touch" });
       if (pair.isDoubleTap && (pair.key === "viewport" || pair.key === "titleBlock") && input.focus !== pair.key) {
+        const device = pair.key === "viewport" ? devicesAt(event.clientX, event.clientY)[0] : undefined;
         input.onFocus(pair.key);
+        if (device) input.onSelectItems?.([{ kind: "device", id: device }]);
       }
     },
     true,
@@ -1773,7 +1785,8 @@ export function bindDesk(input: {
         sheetId: sheet.id,
         // Both cameras: in Viewport mode the plan may be zoomed inside the frame.
         zoom: () => camera.zoom * vpCam.zoom,
-        enabled: () => (input.tool ?? "select") === "select" && !input.pendingBlockId && !input.pendingMarkerNoteId,
+        // Devices move only in Viewport mode; in Sheet mode a press on one picks the frame.
+        enabled: () => input.focus === "viewport" && (input.tool ?? "select") === "select" && !input.pendingBlockId && !input.pendingMarkerNoteId,
         onMoveDevices: input.onMoveDevices,
         onMoveTag: input.onMoveTag,
         // The marks stop at the frame's edge while he drags, as the drop will (frame-hold.ts).

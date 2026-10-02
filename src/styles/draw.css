@@ -175,7 +175,7 @@
 
 /* Rayon moves what you press and drag: in Select, a tag takes the press and
    drags alone (device-drag.ts); a click on it still picks its Device. */
-.desk[data-tool="select"] .device-mark .device-label {
+.desk[data-focus="viewport"][data-tool="select"] .device-mark .device-label {
   pointer-events: auto;
   cursor: move;
 }
@@ -184,7 +184,7 @@
   visibility: hidden;
 }
 
-.desk[data-tool="select"] .device-mark:hover .device-leader,
+.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .device-leader,
 .device-mark.is-selected .device-leader,
 .device-mark.is-prehover .device-leader {
   background: var(--select);
@@ -193,19 +193,19 @@
 
 /* Hover and selection turn the glyph Rayon blue. The frame and the four
    corner handles of a picked Device are drawn by the resize layer. */
-.desk[data-tool="select"] .device-mark:hover .figure-svg [stroke="#1f4e79"],
+.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .figure-svg [stroke="#1f4e79"],
 .device-mark.is-selected .figure-svg [stroke="#1f4e79"],
 .device-mark.is-prehover .figure-svg [stroke="#1f4e79"] {
   stroke: var(--select);
 }
 
-.desk[data-tool="select"] .device-mark:hover .figure-svg [fill="#1f4e79"],
+.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .figure-svg [fill="#1f4e79"],
 .device-mark.is-selected .figure-svg [fill="#1f4e79"],
 .device-mark.is-prehover .figure-svg [fill="#1f4e79"] {
   fill: var(--select);
 }
 
-.desk[data-tool="select"] .device-mark:hover .device-label,
+.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .device-label,
 .device-mark.is-selected .device-label,
 .device-mark.is-prehover .device-label {
   color: var(--select);
