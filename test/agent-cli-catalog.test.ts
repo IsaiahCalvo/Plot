@@ -45,6 +45,8 @@ const ALL = [
   "addListSheet", "addSystemDiagram", "enlargedPlan", "moveRiserLabel", "resetMountingHeight", "resetRiserLabels", "setMountingHeight", "setSheetOwnSite",
   // Round 2: set-wide paper, Device rotation.
   "setPrintPaper", "setDeviceRotation",
+  // Trace: the building axis, the photo kept off the print, and fill on a traced outline.
+  "setUnderlayTrace", "setShapeFill",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

@@ -71,6 +71,7 @@ import {
   drawsByDragOut,
   ensureDrawSession,
   finishDraw,
+  isMatchMode,
   isClickDrawTool,
   isDragOutTool,
   isDrawTool,
@@ -531,7 +532,7 @@ export function bindUnderlay(input: {
       lastDrawPress = press;
       if (
         prior &&
-        (tool === "polyline" || tool === "polygon" || tool === "wall" || tool === "pathway") &&
+        (tool === "polyline" || tool === "polygon" || tool === "wall" || tool === "pathway") && !isMatchMode() &&
         press.t - prior.t <= DOUBLE_TAP_MAX_DELAY_MS &&
         Math.hypot(press.x - prior.x, press.y - prior.y) <= (press.touch ? DOUBLE_TAP_TOUCH_SLOP_PX : DOUBLE_TAP_MOUSE_SLOP_PX)
       ) {

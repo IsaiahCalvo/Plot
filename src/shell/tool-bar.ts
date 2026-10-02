@@ -40,6 +40,7 @@ const block: Entry = { kind: "verb", label: "Block", icon: "block", key: keyText
 const notesFrame: Entry = { kind: "verb", label: "Notes frame", icon: "notes", key: "N", attrs: `data-forward="[data-add-notes]"` };
 const marker: Entry = { kind: "verb", label: "Marker", icon: "marker", key: MARKER_KEY, attrs: `data-forward="[data-place-marker]"` };
 const calibrate: Entry = { kind: "verb", label: "Calibrate Drawing Scale", icon: "ruler", attrs: `data-forward="[data-calibrate-start]"` };
+const mapBackground: Entry = { kind: "verb", label: "Map background", icon: "map", attrs: "data-map-open" };
 const group: Entry = { kind: "verb", label: "Group", icon: "group", key: keyText("group"), attrs: `data-forward="[data-group-pick]"` };
 const ungroup: Entry = { kind: "verb", label: "Ungroup", icon: "ungroup", key: keyText("ungroup"), attrs: `data-forward="[data-ungroup-pick]"` };
 
@@ -50,7 +51,7 @@ export const DOCK_GROUPS: readonly Group[] = [
   { id: "g-lines", title: "Lines", faces: [t("line"), t("polyline"), t("arc"), t("arrow")], menu: [t("line"), t("polyline"), t("arc"), t("arrow")] },
   { id: "g-shapes", title: "Shapes", faces: [t("rectangle"), t("circle"), t("polygon"), t("cloud")], menu: [t("rectangle"), t("circle"), t("polygon"), t("cloud")] },
   { id: "g-annotate", title: "Annotate", faces: [t("dimension"), t("callout"), t("text"), t("measure")], menu: [t("dimension"), t("measure"), t("text"), t("callout"), t("matchline"), t("arrow"), t("pen"), t("freehand")] },
-  { id: "g-place", title: "Place", faces: [floorPlan, block, notesFrame, marker], menu: [floorPlan, calibrate, block, notesFrame, marker, t("view")] },
+  { id: "g-place", title: "Place", faces: [floorPlan, block, notesFrame, marker], menu: [floorPlan, mapBackground, calibrate, block, notesFrame, marker, t("view")] },
   { id: "g-modify", title: "Modify", faces: [t("move"), t("copy"), t("rotate"), t("erase")], menu: [t("move"), t("copy"), t("rotate"), t("scale"), t("mirror"), t("array"), t("polar"), t("align"), t("offset")] },
   { id: "g-edit", title: "Edit", faces: [t("trim"), t("fillet"), group, ungroup], menu: [t("trim"), t("extend"), t("erase"), t("fillet"), t("chamfer"), t("join"), t("explode"), t("break"), t("divide"), group, ungroup] },
 ];

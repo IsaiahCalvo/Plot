@@ -1,6 +1,6 @@
 import type { Device } from "./device.ts";
 import { enlargedCaption, enlargedCrop, enlargeFactor, insideCrop, planToFrame, type EnlargedPlan } from "./enlarged-plans.ts";
-import { isLayerHidden } from "./layers.ts";
+import { underlayPrints } from "./trace.ts";
 import { imageFromBytes, type PdfPageBuilder } from "./pdf-write.ts";
 import { drawDevices } from "./print-devices.ts";
 import { roundedBoxPath } from "./print-shapes.ts";
@@ -35,7 +35,7 @@ export function devicesInEnlargedPlan(devices: readonly Device[], sheet: Sheet, 
 
 function underlayInFrame(page: PdfPageBuilder, sheet: Sheet, plan: EnlargedPlan, frame: Box, pdfSource: PdfUnderlaySource | null): void {
   const underlay = sheet.viewport.underlay;
-  if (!underlay || isLayerHidden(sheet.layerStates, underlay.layerId)) return;
+  if (!underlay || !underlayPrints(sheet)) return;
   const k = enlargeFactor(sheet, plan);
   const corner = planToFrame(sheet, plan, underlay.placement);
   const place = { x: corner.xIn, y: corner.yIn, w: underlay.placement.widthIn * k, h: underlay.placement.heightIn * k };

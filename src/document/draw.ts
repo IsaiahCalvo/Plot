@@ -30,9 +30,13 @@ import {
   type ArcConstruction,
   type Arrowheads,
   type CircleConstruction,
+  parsePolylineFill,
+  type PolylineFill,
   type Shape,
   type StrokeStyle,
 } from "./shapes.ts";
+import { traceOf, withUnderlayTrace } from "./trace.ts";
+
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import { trimShapeOn } from "./trim.ts";
 
@@ -133,7 +137,7 @@ export function drawArrowOn(
 
 export function drawPolylineOn(
   sheet: Sheet,
-  input: { points: readonly Point[]; closed?: boolean; stroke?: DrawStrokeInput },
+  input: { points: readonly Point[]; closed?: boolean; stroke?: DrawStrokeInput; fill?: PolylineFill; source?: "osm" },
 ): Sheet {
   refuseLocked(sheet, "draw");
   if (!Array.isArray(input.points) || input.points.length < 2) {
@@ -153,13 +157,32 @@ export function drawPolylineOn(
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
     stroke: strokeOf(input.stroke),
-    geom: { kind: "polyline", points, closed: input.closed === true },
+    geom: {
+      kind: "polyline",
+      points,
+      closed: input.closed === true,
+      ...(input.closed && parsePolylineFill(input.fill) ? { fill: input.fill } : {}),
+      ...(input.closed && input.source === "osm" ? { source: "osm" as const } : {}),
+    },
+
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }
 
-export function drawPolygonOn(sheet: Sheet, input: { points: readonly Point[]; stroke?: DrawStrokeInput }): Sheet {
-  return drawPolylineOn(sheet, { ...input, closed: true });
+/**
+ * A Polygon. A traced one (trace.ts) may carry the building axis its first
+ * edge set; the Underlay keeps it when it had none, in the same undo step.
+ */
+export function drawPolygonOn(
+  sheet: Sheet,
+  input: { points: readonly Point[]; stroke?: DrawStrokeInput; fill?: PolylineFill; source?: "osm"; traceAxisDeg?: number },
+): Sheet {
+  const drawn = drawPolylineOn(sheet, { points: input.points, stroke: input.stroke, fill: input.fill, source: input.source, closed: true });
+  const underlay = drawn.viewport.underlay;
+  if (input.traceAxisDeg === undefined || !underlay || traceOf(underlay).axisDeg !== undefined) {
+    return drawn;
+  }
+  return { ...drawn, viewport: { ...drawn.viewport, underlay: withUnderlayTrace(underlay, { axisDeg: input.traceAxisDeg }) } };
 }
 
 export function drawRectangleOn(sheet: Sheet, input: { a: Point; b: Point; stroke?: DrawStrokeInput }): Sheet {
