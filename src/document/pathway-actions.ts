@@ -118,7 +118,11 @@ export function drawPathwayOn(sheet: Sheet, devices: readonly PlacedLike[], acti
   if (!isPathwayKind(action.kind)) throw new Error("Pick a pathway kind");
   const points = cleanPoints(sheet, action.points);
   const clicked = onlyHere(action.deviceIds ?? [], devices, sheet.id);
-  const passed = devicesNearRoute(points, devices, sheet.id);
+  // A home run ends in the closet: the panel or switch it lands on is where
+  // the cables go, not a Device the route serves.
+  const last = points[points.length - 1]!;
+  const closet = action.kind === "homeRun" ? new Set(devicesNearRoute([last, last], devices, sheet.id)) : new Set<string>();
+  const passed = devicesNearRoute(points, devices, sheet.id).filter((id) => !closet.has(id));
   const pathway = shaped({
     id: action.id ?? crypto.randomUUID(),
     kind: action.kind,

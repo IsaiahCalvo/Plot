@@ -1,0 +1,116 @@
+import { haloWidthPt } from "../document/halo.ts";
+import { isLayerHidden, isLayerLocked, layerColor, LAYER_PATHWAYS } from "../document/layers.ts";
+import type { PlotDocument } from "../document/model.ts";
+import { pathwayDrawing, pathwayScene, type PathwayDrawing } from "../document/pathway-scene.ts";
+import { planScaleOf, type Pathway } from "../document/pathways.ts";
+import { selectionItems } from "../document/select.ts";
+import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
+import type { Point } from "../document/geom.ts";
+import { markSlotDirty } from "../shell/paint-slots.ts";
+import { ENDPOINT_PX, handleSize, RING_PX } from "./handles.ts";
+
+/**
+ * Cable pathways on the desk, from the same scene the PDF prints
+ * (pathway-scene.ts), in the Pathways Layer's color. They sit over the
+ * Underlay and the walls and under the Devices. The picked Pathway gets a
+ * blue halo, a ring on each Device it serves, and a grip on every point.
+ */
+
+function esc(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+const f = (value: number): string => value.toFixed(2);
+
+function pathD(points: readonly Point[], px: number, close = false): string {
+  return `M${points.map((p) => `${f(p.xIn * px)} ${f(p.yIn * px)}`).join("L")}${close ? "Z" : ""}`;
+}
+
+/** One Pathway as SVG. The floor keeps a hairline visible when he zooms far out. */
+export function pathwaySvg(drawing: PathwayDrawing, px: number, zoom: number): string {
+  const floor = 0.75 / Math.max(zoom, 0.05);
+  const strokes = drawing.strokes
+    .map((stroke) => {
+      const dash = stroke.dash.length ? ` stroke-dasharray="${stroke.dash.map((d) => f(d * px)).join(" ")}"` : "";
+      return `<path d="${pathD(stroke.points, px)}" stroke-width="${f(Math.max(stroke.weightIn * px, floor))}"${dash} />`;
+    })
+    .join("");
+  const fills = drawing.fills.map((ring) => `<path class="pathway-fill" d="${pathD(ring, px, true)}" />`).join("");
+  const labels = drawing.labels
+    .map((label) => {
+      const size = (label.sizePt / 72) * px;
+      const halo = (haloWidthPt(label.sizePt) / 72) * px;
+      return `<text class="pathway-label${label.bold ? " is-bold" : ""}" x="${f(label.xIn * px)}" y="${f(label.yIn * px)}" font-size="${f(size)}" stroke-width="${f(halo)}">${esc(label.text)}</text>`;
+    })
+    .join("");
+  return `<g class="pathway" data-pathway="${esc(drawing.id)}">${strokes}${fills}${labels}</g>`;
+}
+
+/** The one Pathway picked on this Sheet, if exactly one is. */
+export function pickedPathway(document: PlotDocument, sheet: Sheet): Pathway | null {
+  const selection = document.selection;
+  if (selection.kind !== "pick" || selection.sheetId !== sheet.id) return null;
+  const items = selectionItems(selection);
+  if (items.length !== 1 || items[0]!.kind !== "pathway") return null;
+  return (sheet.pathways ?? []).find((pathway) => pathway.id === items[0]!.id) ?? null;
+}
+
+function pickedHtml(document: PlotDocument, sheet: Sheet, pathway: Pathway, px: number, zoom: number): { under: string; grips: string } {
+  const under = `<path class="pathway-pick" d="${pathD(pathway.points, px)}" stroke-width="${f(handleSize(7, zoom))}" />`;
+  const rings = pathway.deviceIds
+    .map((id) => document.devices.find((device) => device.id === id))
+    .flatMap((device) => {
+      if (!device || device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) return [];
+      const at = device.placement;
+      const r = Math.max(at.widthIn, at.heightIn) * 0.75 * px;
+      return [`<circle class="pathway-served" cx="${f(at.xIn * px)}" cy="${f(at.yIn * px)}" r="${f(r)}" stroke-width="${f(handleSize(1.5, zoom))}" />`];
+    })
+    .join("");
+  const free = !isLayerLocked(sheet.layerStates, pathway.layerId);
+  const r = handleSize(ENDPOINT_PX / 2, zoom);
+  const ring = handleSize(RING_PX, zoom);
+  const grips = free
+    ? pathway.points
+        .map((p, i) => `<circle class="handle handle-endpoint pathway-grip" data-pathway-grip="${esc(pathway.id)}" data-index="${i}" cx="${f(p.xIn * px)}" cy="${f(p.yIn * px)}" r="${f(r)}" stroke-width="${f(ring)}"><title>Drag to move this point. Shift snaps to 15°.</title></circle>`)
+        .join("")
+    : "";
+  return { under: under + rings, grips };
+}
+
+export function renderPathwayLayerHtml(input: { document: PlotDocument; sheet: Sheet; pxPerIn: number; zoom?: number }): string {
+  const { document, sheet, pxPerIn: px } = input;
+  if (!sheet.pathways?.length || isLayerHidden(sheet.layerStates, LAYER_PATHWAYS)) return "";
+  const zoom = input.zoom ?? 1;
+  const view = viewportBoxInches(sheet);
+  const box = `viewBox="0 0 ${view.w * px} ${view.h * px}"`;
+  const style = `style="--pathway:${esc(layerColor(LAYER_PATHWAYS, document.layers))}"`;
+  const picked = pickedPathway(document, sheet);
+  const extra = picked ? pickedHtml(document, sheet, picked, px, zoom) : { under: "", grips: "" };
+  const body = pathwayScene(sheet, document.devices).map((drawing) => pathwaySvg(drawing, px, zoom)).join("");
+  const layer = `<svg class="pathway-layer" data-pathway-layer ${box} ${style} aria-hidden="true">${extra.under}${body}</svg>`;
+  const grips = extra.grips ? `<svg class="pathway-grips" data-pathway-grips ${box}>${extra.grips}</svg>` : "";
+  return layer + grips;
+}
+
+/** The draft while he draws: the real look of the kind he picked, so the route reads before it is placed. */
+export function pathwayDraftSvg(draft: Pathway, sheet: Sheet, color: string, px: number, zoom: number): string {
+  return `<g class="pathway-draft" style="--pathway:${esc(color)}">${pathwaySvg(pathwayDrawing(draft, planScaleOf(sheet)), px, zoom)}</g>`;
+}
+
+/**
+ * Repaint only the Pathways during a point drag. A full paint would end the
+ * drag's one undo step, so the frames swap these layers in place and the
+ * release paints the rest (main.ts `dragWrite`).
+ */
+export function repaintPathways(input: { document: PlotDocument; sheet: Sheet; pxPerIn: number; zoom: number }): void {
+  const layer = document.querySelector("[data-pathway-layer]");
+  const host = layer?.parentElement;
+  if (!layer || !host) return;
+  const template = document.createElement("template");
+  template.innerHTML = renderPathwayLayerHtml(input);
+  const grips = host.querySelector("[data-pathway-grips]");
+  layer.before(template.content);
+  layer.remove();
+  grips?.remove();
+  markSlotDirty("pathways");
+}

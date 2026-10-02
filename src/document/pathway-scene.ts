@@ -1,0 +1,204 @@
+import { distance, type Point } from "./geom.ts";
+import { isLayerHidden } from "./layers.ts";
+import { planScaleOf, polylineLengthIn, spacingOf, type Pathway } from "./pathways.ts";
+import { boldWidthIn, regularWidthIn } from "./print-text.ts";
+import type { Device } from "./device.ts";
+import type { Sheet } from "./sheet.ts";
+
+/**
+ * What each Pathway paints, in paper inches inside the Viewport. The desk
+ * (src/sheet/pathway-layer.ts) and the issued PDF (print-pathways.ts) both
+ * draw exactly this, so print matches the screen:
+ *
+ * - Home run: a solid line with an arrowhead at the closet end and TO IDF-1 past it.
+ * - Conduit: a heavier solid line with its size along it, 3/4"C.
+ * - J-hooks: a dashed line with a small hook at every spacing.
+ * - Cable tray: two thin parallel lines, as wide as the tray at the plan's scale.
+ */
+
+export type PathwayStroke = { readonly points: readonly Point[]; readonly weightIn: number; readonly dash: readonly number[] };
+/** Left end of the baseline, as a PDF text run and an SVG `<text>` both place it. */
+export type PathwayLabel = { readonly text: string; readonly xIn: number; readonly yIn: number; readonly sizePt: number; readonly bold: boolean };
+export type PathwayDrawing = {
+  readonly id: string;
+  readonly strokes: readonly PathwayStroke[];
+  /** Solid shapes: the home run's arrowhead. */
+  readonly fills: readonly (readonly Point[])[];
+  readonly labels: readonly PathwayLabel[];
+};
+
+export const HOME_RUN_IN = 0.02;
+export const CONDUIT_IN = 0.035;
+export const JHOOK_IN = 0.015;
+export const JHOOK_DASH: readonly number[] = [0.1, 0.06];
+export const TRAY_RAIL_IN = 0.01;
+const ARROW_LONG_IN = 0.13;
+const ARROW_HALF_IN = 0.05;
+const HOOK_OUT_IN = 0.07;
+const HOOK_CURL_IN = 0.03;
+const LABEL_PT = 6;
+const CLOSET_PT = 7;
+/** Height of a label's capitals on paper, for placing it clear of the line. */
+const capIn = (pt: number): number => (pt / 72) * 0.72;
+
+type Unit = { readonly x: number; readonly y: number };
+
+function unit(a: Point, b: Point): Unit {
+  const length = distance(a, b) || 1;
+  return { x: (b.xIn - a.xIn) / length, y: (b.yIn - a.yIn) / length };
+}
+
+const at = (p: Point, u: Unit, d: number): Point => ({ xIn: p.xIn + u.x * d, yIn: p.yIn + u.y * d });
+
+/** A label's box centered so its near edge sits `gapIn` from `from`, out along `u`. */
+function labelOut(text: string, from: Point, u: Unit, gapIn: number, sizePt: number, bold: boolean): PathwayLabel {
+  const w = bold ? boldWidthIn(text, sizePt) : regularWidthIn(text, sizePt);
+  const h = capIn(sizePt);
+  const reach = gapIn + Math.abs(u.x) * (w / 2) + Math.abs(u.y) * (h / 2);
+  const c = at(from, u, reach);
+  return { text, xIn: c.xIn - w / 2, yIn: c.yIn + h / 2, sizePt, bold };
+}
+
+/** Real inches from a typed size: 12", 3/4", 1 1/2", or a bare number. Null when it is not one. */
+export function sizeInches(size: string | undefined): number | null {
+  const match = /^\s*(\d+(?:\.\d+)?)?(?:\s*(\d+)\/(\d+))?\s*(?:"|in)?\s*$/i.exec(size ?? "");
+  if (!match || (!match[1] && !match[2])) return null;
+  const whole = match[1] ? Number(match[1]) : 0;
+  const part = match[2] && match[3] && Number(match[3]) > 0 ? Number(match[2]) / Number(match[3]) : 0;
+  const value = whole + part;
+  return value > 0 ? value : null;
+}
+
+/** The point and direction `d` paper inches along the route. */
+function along(points: readonly Point[], d: number): { point: Point; u: Unit } | null {
+  let walked = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    const length = distance(a, b);
+    if (length > 0 && walked + length >= d) return { point: at(a, unit(a, b), d - walked), u: unit(a, b) };
+    walked += length;
+  }
+  return null;
+}
+
+/** The route moved `offsetIn` to its left, corners mitered (clamped so a sharp turn cannot spike). */
+export function offsetPolyline(points: readonly Point[], offsetIn: number): Point[] {
+  const normals = points.slice(1).map((b, i) => {
+    const u = unit(points[i]!, b);
+    return { x: u.y, y: -u.x };
+  });
+  return points.map((p, i) => {
+    const before = normals[i - 1] ?? normals[i]!;
+    const after = normals[i] ?? normals[i - 1]!;
+    const mx = before.x + after.x;
+    const my = before.y + after.y;
+    const ml = Math.hypot(mx, my) || 1;
+    const cos = Math.max(0.35, (mx / ml) * after.x + (my / ml) * after.y);
+    return { xIn: p.xIn + (mx / ml) * (offsetIn / cos), yIn: p.yIn + (my / ml) * (offsetIn / cos) };
+  });
+}
+
+function longestSegment(points: readonly Point[]): { a: Point; b: Point } {
+  let best = { a: points[0]!, b: points[1] ?? points[0]! };
+  for (let i = 1; i < points.length; i += 1) {
+    if (distance(points[i - 1]!, points[i]!) > distance(best.a, best.b)) best = { a: points[i - 1]!, b: points[i]! };
+  }
+  return best;
+}
+
+/** A label beside the middle of the longest run, on the side away from the page's bottom right. */
+function sideLabel(points: readonly Point[], text: string, gapIn: number): PathwayLabel {
+  const { a, b } = longestSegment(points);
+  const u = unit(a, b);
+  const left = { x: u.y, y: -u.x };
+  const side = left.y < 0 || (left.y === 0 && left.x < 0) ? left : { x: -left.x, y: -left.y };
+  return labelOut(text, { xIn: (a.xIn + b.xIn) / 2, yIn: (a.yIn + b.yIn) / 2 }, side, gapIn, LABEL_PT, false);
+}
+
+/**
+ * A home run that ends on the panel in the closet stops at the panel's
+ * glyph: the arrow touches it and TO IDF-1 sits past it, never under it.
+ */
+function homeRunDrawing(pathway: Pathway, clearIn: number): Omit<PathwayDrawing, "id"> {
+  const pts = pathway.points;
+  const end = pts[pts.length - 1]!;
+  const prev = pts[pts.length - 2]!;
+  const u = unit(prev, end);
+  const tip = at(end, u, -Math.min(clearIn, distance(prev, end) * 0.5));
+  const long = Math.min(ARROW_LONG_IN, distance(prev, tip) * 0.6);
+  const base = at(tip, u, -long);
+  const n = { x: u.y, y: -u.x };
+  const head = [tip, at(base, n, ARROW_HALF_IN), at(base, n, -ARROW_HALF_IN)];
+  // The line stops inside the head, so its square end never pokes past the point.
+  const line = [...pts.slice(0, -1), at(tip, u, -long * 0.5)];
+  const to = pathway.toLabel?.trim();
+  const labels = to ? [labelOut(`TO ${to.toUpperCase()}`, end, u, clearIn > 0 ? clearIn + 0.09 : 0.06, CLOSET_PT, true)] : [];
+  return { strokes: [{ points: line, weightIn: HOME_RUN_IN, dash: [] }], fills: [head], labels };
+}
+
+function jHookDrawing(pathway: Pathway, scale: number | null): Omit<PathwayDrawing, "id"> {
+  const pts = pathway.points;
+  // Real spacing at the plan's scale; an unscaled plan shows a hook every half inch.
+  const step = Math.max(0.12, scale ? spacingOf(pathway) * 12 * scale : 0.5);
+  const total = polylineLengthIn(pts);
+  const hooks: PathwayStroke[] = [];
+  for (let d = step / 2; d < total && hooks.length < 400; d += step) {
+    const spot = along(pts, d);
+    if (!spot) break;
+    const n = { x: spot.u.y, y: -spot.u.x };
+    const out = at(spot.point, n, HOOK_OUT_IN);
+    hooks.push({ points: [spot.point, out, at(out, spot.u, HOOK_CURL_IN)], weightIn: TRAY_RAIL_IN * 1.2, dash: [] });
+  }
+  return { strokes: [{ points: pts, weightIn: JHOOK_IN, dash: JHOOK_DASH }, ...hooks], fills: [], labels: [] };
+}
+
+function trayDrawing(pathway: Pathway, scale: number | null): Omit<PathwayDrawing, "id"> {
+  const real = sizeInches(pathway.size);
+  const width = Math.min(0.3, Math.max(0.06, real && scale ? real * scale : 0.08));
+  const rails = [offsetPolyline(pathway.points, width / 2), offsetPolyline(pathway.points, -width / 2)];
+  const size = pathway.size?.trim();
+  const labels = size ? [sideLabel(pathway.points, `${size} TRAY`, width / 2 + 0.05)] : [];
+  return { strokes: rails.map((points) => ({ points, weightIn: TRAY_RAIL_IN, dash: [] })), fills: [], labels };
+}
+
+function conduitDrawing(pathway: Pathway): Omit<PathwayDrawing, "id"> {
+  const size = pathway.size?.trim();
+  const labels = size ? [sideLabel(pathway.points, `${size}C`, 0.05)] : [];
+  return { strokes: [{ points: pathway.points, weightIn: CONDUIT_IN, dash: [] }], fills: [], labels };
+}
+
+/** Device glyphs on the Sheet, paper inches from their middles, for a home run's closet end. */
+export type GlyphBox = { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number };
+
+/** How far the closet end must stop short: the reach of a glyph it lands on, else nothing. */
+export function closetClearIn(end: Point, glyphs: readonly GlyphBox[]): number {
+  const hit = glyphs.find((g) => Math.abs(end.xIn - g.xIn) <= g.widthIn / 2 + 1e-6 && Math.abs(end.yIn - g.yIn) <= g.heightIn / 2 + 1e-6);
+  return hit ? Math.max(hit.widthIn, hit.heightIn) / 2 + 0.02 : 0;
+}
+
+export function pathwayDrawing(pathway: Pathway, scale: number | null, glyphs: readonly GlyphBox[] = []): PathwayDrawing {
+  const body =
+    pathway.kind === "homeRun"
+      ? homeRunDrawing(pathway, closetClearIn(pathway.points[pathway.points.length - 1]!, glyphs))
+      : pathway.kind === "jHooks"
+        ? jHookDrawing(pathway, scale)
+        : pathway.kind === "tray"
+          ? trayDrawing(pathway, scale)
+          : conduitDrawing(pathway);
+  return { id: pathway.id, ...body };
+}
+
+/** Every Pathway the Sheet shows, in drawing order; none while its Layer is off. */
+export function pathwayScene(
+  sheet: Pick<Sheet, "id" | "pathways" | "layerStates" | "viewport">,
+  devices: readonly { readonly layerId: string; readonly placement: Device["placement"] }[] = [],
+): PathwayDrawing[] {
+  const scale = planScaleOf(sheet);
+  const glyphs = devices.flatMap((device) =>
+    device.placement.kind === "placed" && device.placement.sheetId === sheet.id && !isLayerHidden(sheet.layerStates, device.layerId) ? [device.placement] : [],
+  );
+  return (sheet.pathways ?? [])
+    .filter((pathway) => !isLayerHidden(sheet.layerStates, pathway.layerId))
+    .map((pathway) => pathwayDrawing(pathway, scale, glyphs));
+}

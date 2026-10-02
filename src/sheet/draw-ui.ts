@@ -46,6 +46,9 @@ import { annotatePrompt, isAnnotateTool } from "./annotate-state.ts";
 import { symbolCasingSvg, symbolShapeParts } from "./symbol-svg.ts";
 import { wallDraftSvg, wallScene, wallSceneAboveSvg, wallSceneBelowSvg, wallSceneCasingSvg, wallShapeParts } from "./wall-svg.ts";
 import { draftThicknessIn, syncOpeningFocus, wallDraft } from "./wall-focus.ts";
+import { draftPathway } from "./pathway-command.ts";
+import { pathwayDraftSvg } from "./pathway-layer.ts";
+import { layerColor, LAYER_PATHWAYS } from "../document/layers.ts";
 
 export type DrawTool =
   | "line"
@@ -62,7 +65,8 @@ export type DrawTool =
   | "cloud"
   | "text"
   | "callout"
-  | "view";
+  | "view"
+  | "pathway";
 export type DeskTool = "select" | "erase" | "trim" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | "dimension" | "measure" | "opening" | "zone" | NewEditTool | DrawTool;
 
 export const DRAW_TOOLS: readonly DrawTool[] = [
@@ -81,6 +85,7 @@ export const DRAW_TOOLS: readonly DrawTool[] = [
   "text",
   "callout",
   "view",
+  "pathway",
 ];
 
 export const STREAM_TOOLS: readonly DrawTool[] = ["pen", "freehand"];
@@ -98,6 +103,7 @@ export const CLICK_DRAW_TOOLS: readonly DrawTool[] = [
   "text",
   "callout",
   "view",
+  "pathway",
 ];
 
 export type DrawCommit =
@@ -116,7 +122,8 @@ export type DrawCommit =
   | { readonly type: "drawCloud"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
   | { readonly type: "drawText"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly text?: string }
   | { readonly type: "drawCallout"; readonly tip: Point; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly text?: string }
-  | { readonly type: "drawView"; readonly a: Point; readonly b: Point };
+  | { readonly type: "drawView"; readonly a: Point; readonly b: Point }
+  | { readonly type: "drawPathway"; readonly points: readonly Point[] };
 
 type DrawSession = {
   sheetId: string;
@@ -174,6 +181,7 @@ const DRAW_LABEL: { readonly [Tool in DrawTool]: string } = {
   text: "Text",
   callout: "Callout",
   view: "View",
+  pathway: "Pathway",
 };
 
 export function drawToolLabel(tool: DeskTool): string {
@@ -328,6 +336,9 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   if (tool === "divider") {
     return pending ? "Set the end, on the far wall" : "Set the first point, on a wall";
   }
+  if (tool === "pathway") {
+    return pending ? "Set the next point or click a Device, double-click to finish" : "Set the first point or click a Device";
+  }
   if (pending > 0 && (tool === "line" || tool === "wall" || tool === "arrow" || tool === "polyline")) {
     return tool === "polyline" ? "Set another point or type a distance, double-click to finish" : "Set another point or type a distance";
   }
@@ -412,6 +423,11 @@ function typedWallCorner(live: DrawSession, distanceIn: number, angleDeg: number
 }
 
 export function drawHint(tool: DeskTool, pending: number): string {
+  if (tool === "pathway") {
+    return pending
+      ? "Pathway · Click the next point · Click a Device to link it · Enter or double-click finishes · Esc cancels"
+      : "Pathway · Click points from the Devices to the closet · Shift locks 15°";
+  }
   if (tool === "divider") {
     return pending
       ? "Zone divider · Click on the far wall · Shift locks 15° · Esc cancels"
@@ -807,7 +823,7 @@ export function renderDrawOverlayHtml(): string {
 }
 
 function neededPoints(session: DrawSession): number {
-  if (session.tool === "polyline" || session.tool === "polygon" || session.tool === "pen" || session.tool === "freehand" || session.tool === "wall") {
+  if (session.tool === "polyline" || session.tool === "polygon" || session.tool === "pen" || session.tool === "freehand" || session.tool === "wall" || session.tool === "pathway") {
     return Number.POSITIVE_INFINITY;
   }
   if (session.tool === "circle") {
@@ -827,7 +843,7 @@ function previewPoints(session: DrawSession): Point[] {
   const next =
     last &&
     !session.snap &&
-    (session.tool === "line" || session.tool === "divider" || session.tool === "wall" || session.tool === "arrow" || session.tool === "polyline" || session.tool === "polygon")
+    (session.tool === "line" || session.tool === "divider" || session.tool === "wall" || session.tool === "arrow" || session.tool === "polyline" || session.tool === "polygon" || session.tool === "pathway")
       ? constrainSegmentTo15(last, session.cursor, session.shift)
       : session.cursor;
   return [...session.points, next];
@@ -847,7 +863,10 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
   }
   const pts = previewPoints(live);
   const stroke = defaultStroke(live.stroke);
-  if (live.tool === "wall") {
+  if (live.tool === "pathway") {
+    // The kind's real look, so the route reads before it is placed.
+    if (pts.length >= 2) overlay.insertAdjacentHTML("beforeend", pathwayDraftSvg(draftPathway(pts), sheet, layerColor(LAYER_PATHWAYS), PX_PER_IN, zoom));
+  } else if (live.tool === "wall") {
     // Rayon's wall draft: the whole run so far, joined, in selection blue.
     const closes = pts.length >= 4 && samePoint(pts[0]!, pts[pts.length - 1]!, 1e-6);
     overlay.insertAdjacentHTML("beforeend", wallDraftSvg(closes ? pts.slice(0, -1) : pts, draftThicknessIn(sheetScaleOf(sheet)), PX_PER_IN, closes));
@@ -1029,10 +1048,18 @@ export function resolveDrawPoint(input: {
   const live = session;
   const from = live?.points[live.points.length - 1] ?? null;
   const segmentTool =
-    live?.tool === "line" || live?.tool === "divider" || live?.tool === "wall" || live?.tool === "arrow" || live?.tool === "polyline" || live?.tool === "polygon";
+    live?.tool === "line" || live?.tool === "divider" || live?.tool === "wall" || live?.tool === "arrow" || live?.tool === "polyline" || live?.tool === "polygon" || live?.tool === "pathway";
   // Axis first: Shift locks to 15° steps; without it, a segment within 5° of
   // square locks square. Only snaps on that axis count, so a room stays square.
   const axis = segmentTool && from ? segmentAxis(from, input.cursor, input.shift) : null;
+  // A Pathway point pressed on a Device lands on its middle, and the route serves it.
+  const device = live?.tool === "pathway" ? deviceUnder(input.sheet, input.devices, input.cursor) : null;
+  if (live && device) {
+    live.cursor = device;
+    live.shift = input.shift;
+    live.snap = { kind: "center", point: device, distance: distance(device, input.cursor) };
+    return { point: device, snap: live.snap };
+  }
   const snap = snapping
     ? snapPoint({
         cursor: input.cursor,
@@ -1073,6 +1100,17 @@ export function resolveDrawPoint(input: {
     live.snap = hit;
   }
   return { point, snap: hit };
+}
+
+/** The middle of the Device glyph under the pointer on this Sheet, if any. */
+function deviceUnder(sheet: Sheet, devices: readonly Device[], cursor: Point): Point | null {
+  for (let i = devices.length - 1; i >= 0; i -= 1) {
+    const device = devices[i]!;
+    const at = device.placement;
+    if (at.kind !== "placed" || at.sheetId !== sheet.id || isLayerHidden(sheet.layerStates, device.layerId)) continue;
+    if (Math.abs(cursor.xIn - at.xIn) <= at.widthIn / 2 && Math.abs(cursor.yIn - at.yIn) <= at.heightIn / 2) return { xIn: at.xIn, yIn: at.yIn };
+  }
+  return null;
 }
 
 /**
@@ -1145,6 +1183,11 @@ export function finishDraw(): DrawCommit | null {
   }
   if (tool === "arrow" && pts[0] && pts[1]) {
     const commit = { type: "drawArrow" as const, a: pts[0], b: pts[1], stroke };
+    resetDrawSession();
+    return commit;
+  }
+  if (tool === "pathway" && pts.length >= 2) {
+    const commit = { type: "drawPathway" as const, points: pts };
     resetDrawSession();
     return commit;
   }

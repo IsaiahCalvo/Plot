@@ -81,6 +81,8 @@ import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { plotPathForBoot } from "./document/boot-plot.ts";
 import { cameraFor, bindDesk, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, updateDeskLive } from "./sheet/desk.ts";
 import { repaintViewCones } from "./sheet/view-cone-layer.ts";
+import { pathwayDrawAction, pathwayDrawnStatus } from "./sheet/pathway-command.ts";
+import { repaintPathways } from "./sheet/pathway-layer.ts";
 import { PX_PER_IN } from "./sheet/camera.ts";
 import { changedSlots, clearDirtySlots, onSlotPatched, patchSlots, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
@@ -1215,6 +1217,19 @@ function bind(): void {
       },
       onResizeDevice: (deviceId, widthIn, heightIn) => {
         void resizeDevice(deviceId, widthIn, heightIn);
+      },
+      onEditPathway: (pathwayId, patch) => {
+        const sheet = selectedSheet();
+        if (!state.document || !sheet) return;
+        try {
+          // Every frame of the drag writes; the release is the one undo step.
+          dragWrite(`drag:pathway:${pathwayId}`, { type: "editPathway", sheetId: sheet.id, pathwayId, patch }, "Move pathway point");
+          saveSoon("Saved pathway");
+          const now = findSheet(state.document, sheet.id);
+          if (now) repaintPathways({ document: state.document, sheet: now, pxPerIn: PX_PER_IN, zoom: layerZoomFor(now.id) });
+        } catch (error) {
+          setStatus(error instanceof Error ? error.message : "Plot can't move that point", "error");
+        }
       },
       onTurnCamera: (deviceId, headingDeg) => {
         if (!state.document) return;
@@ -3450,11 +3465,19 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
     return;
   }
   try {
-    const action = drawAction(commit, state.selectedSheetId);
+    // A Pathway is not a Shape: it carries its own id, and is picked by it.
+    const pathwayId = commit.type === "drawPathway" ? crypto.randomUUID() : null;
+    const action = commit.type === "drawPathway" ? pathwayDrawAction(commit.points, state.selectedSheetId, pathwayId!) : drawAction(commit, state.selectedSheetId);
     state.document = applyTracked({ document: state.document, action });
     // Rayon leaves what it just drew selected, so the panel shows the new
     // Shape and a Device picked before the draw stops painting blue.
-    const created = findSheet(state.document, state.selectedSheetId)?.shapes.at(-1);
+    const created = pathwayId ? undefined : findSheet(state.document, state.selectedSheetId)?.shapes.at(-1);
+    if (pathwayId) {
+      state.document = applyTracked({
+        document: state.document,
+        action: { type: "selectItems", sheetId: state.selectedSheetId, items: [{ kind: "pathway", id: pathwayId }] },
+      });
+    }
     if (created) {
       state.document = applyTracked({
         document: state.document,
@@ -3471,11 +3494,17 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
       state.tool = "select";
       resetDrawSession();
     }
-    await persistOpen("Saved Shape");
+    await persistOpen(pathwayId ? "Saved pathway" : "Saved Shape");
     if (once && state.tool === "select") {
       resetDrawSession();
     }
-    setStatus(splitZone && splitZone.geom.kind === "zone" ? `Split the Zone. Type a name for ${splitZone.geom.name}` : savedShapeStatus(commit));
+    setStatus(
+      pathwayId
+        ? pathwayDrawnStatus(state.document, state.selectedSheetId, pathwayId)
+        : splitZone && splitZone.geom.kind === "zone"
+          ? `Split the Zone. Type a name for ${splitZone.geom.name}`
+          : savedShapeStatus(commit as ShapeCommit),
+    );
     render();
     if (splitZone) focusZoneName();
     return;
@@ -3495,7 +3524,10 @@ function focusZoneName(): void {
   });
 }
 
-function drawAction(commit: DrawCommit, sheetId: string): PlotAction {
+/** Every draw commit that makes a Shape: all but a Pathway. */
+type ShapeCommit = Exclude<DrawCommit, { readonly type: "drawPathway" }>;
+
+function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
   if (commit.type === "drawWalls") {
     return wallDrawAction(commit, sheetId, selectedSheet());
   }
@@ -3565,7 +3597,7 @@ function drawAction(commit: DrawCommit, sheetId: string): PlotAction {
   return { type: "drawArc", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke };
 }
 
-function savedShapeStatus(commit: DrawCommit): string {
+function savedShapeStatus(commit: ShapeCommit): string {
   if (commit.type === "drawWalls") {
     return wallDrawStatus(commit);
   }
