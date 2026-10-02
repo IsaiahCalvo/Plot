@@ -31,9 +31,13 @@ export type ClosetAction =
   | { readonly type: "editBackbone"; readonly backboneId: string; readonly fromClosetId?: string; readonly toClosetId?: string; readonly cables?: readonly CableItem[] }
   | { readonly type: "deleteBackbone"; readonly backboneId: string }
   | { readonly type: "setRiserSystems"; readonly hidden: readonly RiserSystem[] }
-  | { readonly type: "setSheetBuilding"; readonly sheetId: string; readonly building: string };
+  | { readonly type: "setSheetBuilding"; readonly sheetId: string; readonly building: string }
+  /** Move a group's label on the riser, in inches off where Plot puts it; 0, 0 puts it back. */
+  | { readonly type: "moveRiserLabel"; readonly key: string; readonly dxIn: number; readonly dyIn: number }
+  /** Put every dragged riser label back where Plot puts it. */
+  | { readonly type: "resetRiserLabels" };
 
-const TYPES = new Set<string>(["setMainCloset", "addBackbone", "editBackbone", "deleteBackbone", "setRiserSystems", "setSheetBuilding"]);
+const TYPES = new Set<string>(["setMainCloset", "addBackbone", "editBackbone", "deleteBackbone", "setRiserSystems", "setSheetBuilding", "moveRiserLabel", "resetRiserLabels"]);
 
 export function isClosetAction(action: { readonly type: string }): action is ClosetAction {
   return TYPES.has(action.type);
