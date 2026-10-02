@@ -166,7 +166,7 @@ function deleteSheet<H extends SheetHost>(host: H, sheetId: string, fate: SheetD
   const section = sectionOf(host, sheetId);
   const sheet = section.sheets.find((item) => item.id === sheetId)!;
   if (isDetailSheet(sheet)) {
-    throw new SheetActionError("Detail Sheets lay themselves out from the Typicals in use; unpin a Typical or take it off its Devices instead");
+    throw new SheetActionError("Plot lays out Detail Sheets from the Typicals in use. To drop one, unpin its Typical or take it off its Devices.");
   }
   const gone = new Set(isPatchingSheet(sheet)
     ? host.sections.flatMap((item) => item.sheets).filter((item) => isPatchingSheet(item)).map((item) => item.id)
@@ -207,7 +207,7 @@ function moveSheet<H extends SheetHost>(host: H, sheetId: string, letter: string
   if (isDetailSheet(sheet)) {
     throw new SheetActionError("Detail Sheets stay in code order at the end of their Section");
   }
-  if (!host.sections.some((item) => item.letter === letter)) throw new SheetActionError(`Unknown Section: ${letter}`);
+  if (!host.sections.some((item) => item.letter === letter)) throw new SheetActionError(`There is no Section ${letter}`);
   const at = clampMoveIndex(host, sheetId, letter, index);
   const sections = host.sections.map((item) => {
     const kept = item.sheets.filter((one) => one.id !== sheetId);
@@ -224,7 +224,7 @@ function moveSheet<H extends SheetHost>(host: H, sheetId: string, letter: string
 
 /** Renumber Sheets in this Section: B01, B02, B03 by position, one undo step. */
 function renumberSheets<H extends SheetHost>(host: H, letter: string): H {
-  if (!host.sections.some((item) => item.letter === letter)) throw new SheetActionError(`Unknown Section: ${letter}`);
+  if (!host.sections.some((item) => item.letter === letter)) throw new SheetActionError(`There is no Section ${letter}`);
   return applyRenumber(host, renumberPlan(host.sections, new Set([letter])));
 }
 

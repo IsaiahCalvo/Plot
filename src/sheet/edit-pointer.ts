@@ -39,7 +39,7 @@ export function commitTyped(): boolean {
     const items = currentItems();
     const plan = planFor({ tool: s.tool, items, picks: picksOn(d.sheet, d.document.devices, items), base, cursor: s.cursor, scale: scaleOf(d.sheet) });
     if (!plan) {
-      say(s.tool === "scale" ? "Scale needs a factor above zero" : s.tool === "array" || s.tool === "polar" ? "Count runs from 2 to 100" : "Type a value in the pill, or click a point", "error");
+      say(s.tool === "scale" ? "Type a scale factor above 0" : s.tool === "array" || s.tool === "polar" ? "Count runs from 2 to 100" : "Type a value in the pill, or click a point", "error");
       return true;
     }
     sendVerb(plan.verb, WORD[s.tool] ?? "Done");

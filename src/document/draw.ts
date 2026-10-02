@@ -43,7 +43,7 @@ export type DrawStrokeInput = Partial<StrokeStyle>;
 
 function refuseLocked(sheet: Sheet, verb: string): void {
   if (isLayerLocked(sheet.layerStates, LAYER_SHAPES)) {
-    throw new Error(`Shapes is locked on this Sheet. Cannot ${verb}.`);
+    throw new Error(`The Shapes Layer is locked on this Sheet. Unlock it in Layers to ${verb}.`);
   }
 }
 
@@ -53,7 +53,7 @@ function strokeOf(input?: DrawStrokeInput): StrokeStyle {
 
 function requireDistinct(a: Point, b: Point, label: string): void {
   if (samePoint(a, b) || distance(a, b) < MIN_SEGMENT_IN) {
-    throw new Error(`${label} needs two distinct points`);
+    throw new Error(`${label} needs two different points`);
   }
 }
 
@@ -216,7 +216,7 @@ export function bendShapeOn(sheet: Sheet, input: { shapeId: string; mid: Point |
     throw new Error("That Shape is not on this Sheet");
   }
   if (current.geom.kind !== "line" && current.geom.kind !== "arrow") {
-    throw new Error("Bend a Line or Arrow");
+    throw new Error("Only a Line or an Arrow bends");
   }
   let mid = input.mid;
   if (mid) {
@@ -358,7 +358,7 @@ export function editShapeTextOn(sheet: Sheet, input: { shapeId: string; text: st
     throw new Error("That Shape is not on this Sheet");
   }
   if (current.geom.kind !== "text" && current.geom.kind !== "callout") {
-    throw new Error("Edit a text box or Callout");
+    throw new Error("Only a text box or a Callout has text to edit");
   }
   const geom = fitTextGeom({ ...current.geom, text: requireShapeText(input.text) });
   return { ...sheet, shapes: sheet.shapes.map((shape) => (shape.id === current.id ? { ...shape, geom } : shape)) };

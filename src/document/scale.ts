@@ -157,11 +157,11 @@ function worldInchesFromParts(feet: number, inches: number): number {
     throw new Error("Type a length such as 20' or 10'-6\"");
   }
   if (feet < 0 || inches < 0) {
-    throw new Error("Length must be greater than zero");
+    throw new Error("Type a length above 0");
   }
   const world = feet * 12 + inches;
   if (world <= 0) {
-    throw new Error("Length must be greater than zero");
+    throw new Error("Type a length above 0");
   }
   if (world > 1e8) {
     throw new Error("That length is too large");
@@ -263,7 +263,7 @@ export function resolveScalePages(input: {
 
   if (input.kind === "image") {
     if (input.apply.kind === "range" && (input.apply.from !== 1 || input.apply.to !== 1)) {
-      throw new Error("Image Underlays have only page 1");
+      throw new Error("An image has only one page");
     }
     return [1];
   }
@@ -278,10 +278,10 @@ export function resolveScalePages(input: {
     throw new Error("Type a whole-number page range");
   }
   if (from < 1 || to < 1) {
-    throw new Error("Page range must start at 1");
+    throw new Error("Start the page range at 1");
   }
   if (to < from) {
-    throw new Error("Page range end must be at or after the start");
+    throw new Error("End the page range at or after its start");
   }
   if (from > pageCount) {
     throw new Error(`That PDF has ${pageCount} page${pageCount === 1 ? "" : "s"}`);

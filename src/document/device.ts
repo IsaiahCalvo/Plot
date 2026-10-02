@@ -216,7 +216,7 @@ export function requireSymbolSize(value: number): number {
 
 export function requireTagSize(value: number): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value < MIN_TAG_PT || value > MAX_TAG_PT) {
-    throw new Error(`Type a tag size from ${MIN_TAG_PT} to ${MAX_TAG_PT} pt: drafting standards print tags no smaller than 3/32 in`);
+    throw new Error(`Type a tag size from ${MIN_TAG_PT} to ${MAX_TAG_PT} pt. Tags print no smaller than 3/32 in.`);
   }
   return value;
 }
@@ -537,7 +537,7 @@ export function dropSizeInches(block: Block, sheet: Sheet, symbolSizeIn = DEFAUL
 
 export function requireBuildingFloor(value: number): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
-    throw new Error("Building floor must be a whole number of 1 or more");
+    throw new Error("Type a building floor of 1 or more");
   }
   return value;
 }
@@ -847,7 +847,7 @@ function parseBlock(value: unknown): Block {
   const width = requireNumber(value.defaultWidthIn, "Block default width");
   const height = requireNumber(value.defaultHeightIn, "Block default height");
   if (width <= 0 || height <= 0) {
-    throw new Error("Block default size must be greater than zero");
+    throw new Error("Block default size must be above 0");
   }
   return {
     id: requireString(value.id, "Block id"),
@@ -875,7 +875,7 @@ function parsePlacement(value: unknown): DevicePlacement {
   const widthIn = requireNumber(value.widthIn, "Device width");
   const heightIn = requireNumber(value.heightIn, "Device height");
   if (widthIn <= 0 || heightIn <= 0) {
-    throw new Error("Device size must be greater than zero");
+    throw new Error("Device size must be above 0");
   }
   return {
     kind: "placed",

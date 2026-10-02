@@ -119,7 +119,7 @@ describe("Line, Arrow, Polyline, and Polygon", () => {
         document,
         action: { type: "drawLine", sheetId: "B1", a: { xIn: 3, yIn: 3 }, b: { xIn: 3, yIn: 3 } },
       }),
-    ).toThrow(/distinct points/);
+    ).toThrow(/different points/);
     expect(() =>
       applyAction({
         document,

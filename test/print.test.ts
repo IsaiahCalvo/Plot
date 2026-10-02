@@ -290,7 +290,7 @@ describe("Issue edge cases", () => {
     ).toThrow("That page range is past the last Sheet");
     expect(() =>
       applyAction({ document, action: { type: "issueSet", scope: { kind: "range", from: 2, to: 1 } } }),
-    ).toThrow("Page range must run in issued-set order");
+    ).toThrow("Type the page range from low to high");
   });
 
   it("clamps Patching table style to the readable floor", () => {

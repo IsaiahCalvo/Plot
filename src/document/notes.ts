@@ -68,7 +68,7 @@ function requireFinite(value: number, label: string): number {
 
 export function requireNoteNumber(value: number): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
-    throw new NotesError("Note number must be a whole number of 1 or more");
+    throw new NotesError("Type a note number of 1 or more");
   }
   return value;
 }
@@ -78,7 +78,7 @@ export function requireNoteText(value: string): string {
     throw new NotesError("Note text is invalid");
   }
   if (value.length > NOTE_TEXT_MAX) {
-    throw new NotesError(`Note text is too long (${NOTE_TEXT_MAX} characters)`);
+    throw new NotesError(`That note is too long. Keep it to ${NOTE_TEXT_MAX} characters.`);
   }
   return value;
 }

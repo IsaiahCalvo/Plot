@@ -1897,7 +1897,7 @@ async function confirmDuplicate(): Promise<void> {
   if (buildingFloor === null) {
     state.duplicatePrompt = {
       ...prompt,
-      error: "Building floor must be a whole number of 1 or more",
+      error: "Type a building floor of 1 or more",
     };
     render();
     document.querySelector<HTMLInputElement>("[data-duplicate-floor]")?.focus();

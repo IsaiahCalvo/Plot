@@ -79,7 +79,7 @@ export function drawWallsOn(
     added.push({ id: crypto.randomUUID(), layerId: LAYER_WALLS, stroke, geom: { kind: "wall", a, b, thicknessIn, fill: "solid", openings: [] } });
   }
   if (added.length === 0) {
-    throw new Error("A Wall needs two distinct points");
+    throw new Error("A Wall needs two different points");
   }
   return { ...sheet, shapes: [...sheet.shapes, ...added] };
 }

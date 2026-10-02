@@ -137,7 +137,7 @@ export function perpendicularFoot(from: Point, a: Point, b: Point): Point | null
 export function circleFrom2Points(a: Point, b: Point): { cx: number; cy: number; r: number } {
   const r = distance(a, b) / 2;
   if (r < MIN_SEGMENT_IN) {
-    throw new Error("Circle needs two distinct points");
+    throw new Error("Circle needs two different points");
   }
   const mid = midpoint(a, b);
   return { cx: mid.xIn, cy: mid.yIn, r };
@@ -263,7 +263,7 @@ export const DEFAULT_WALL_THICKNESS_IN = 0.125;
 export function offsetSegment(a: Point, b: Point, distanceIn: number): { a: Point; b: Point } {
   const len = distance(a, b);
   if (len < MIN_SEGMENT_IN) {
-    throw new Error("Offset needs a real length");
+    throw new Error("Type an offset above 0");
   }
   const nx = -(b.yIn - a.yIn) / len;
   const ny = (b.xIn - a.xIn) / len;
@@ -287,7 +287,7 @@ export function wallEdges(
 export function signedOffset(a: Point, b: Point, point: Point): number {
   const len = distance(a, b);
   if (len < MIN_SEGMENT_IN) {
-    throw new Error("Offset needs a real length");
+    throw new Error("Type an offset above 0");
   }
   const nx = -(b.yIn - a.yIn) / len;
   const ny = (b.xIn - a.xIn) / len;

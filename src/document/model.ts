@@ -627,7 +627,7 @@ function createSheetOn(input: {
 }): PlotDocument {
   const { document, section: letter } = input;
   if (!isSectionLetter(letter)) {
-    throw new PlotDocumentError(`Unknown Section: ${letter}`);
+    throw new PlotDocumentError(`There is no Section ${letter}`);
   }
   let buildingFloor = 1;
   try {
@@ -722,7 +722,7 @@ function placeUnderlayOn(input: {
       viewport: viewportBoxInches(current),
     });
   } catch (error) {
-    throw new PlotDocumentError(error instanceof Error ? error.message : "Underlay could not be placed");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't place the Underlay");
   }
   // Replacing a plan with a page of the same size keeps its Drawing Scale (audit 6).
   const carried = current.viewport.underlay ? carryUnderlayScale(current.viewport.underlay, underlay, input.source.keepScale) : null;
@@ -746,13 +746,13 @@ function nudgeUnderlayOn(input: {
     throw new PlotDocumentError(`Sheet ${input.sheetId} has no Underlay to nudge`);
   }
   if (isLayerLocked(current.layerStates, current.viewport.underlay.layerId)) {
-    throw new PlotDocumentError("Underlay is locked on this Sheet");
+    throw new PlotDocumentError("The Underlay is locked on this Sheet");
   }
   let underlay: Underlay;
   try {
     underlay = nudgeUnderlayPlacement(current.viewport.underlay, input.xIn, input.yIn);
   } catch (error) {
-    throw new PlotDocumentError(error instanceof Error ? error.message : "Underlay could not be nudged");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't nudge the Underlay");
   }
   const moved = { ...current, viewport: { ...current.viewport, underlay } };
   return updateSheet(input.document, input.sheetId, moved, input.now);
@@ -764,7 +764,7 @@ function movePlanOn(document: PlotDocument, sheetId: string, dxIn: number, dyIn:
   try {
     moved = movePlanContents({ sheet: current, devices: document.devices, dxIn, dyIn });
   } catch (error) {
-    throw new PlotDocumentError(error instanceof Error ? error.message : "The plan could not move");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't move the plan");
   }
   return withDevices(updateSheet(document, sheetId, moved.sheet, now), moved.devices, now);
 }
@@ -785,7 +785,7 @@ function calibrateDrawingScaleOn(input: {
   try {
     calibrated = applyCalibrationToUnderlay(current.viewport.underlay, input.calibration);
   } catch (error) {
-    throw new PlotDocumentError(error instanceof Error ? error.message : "Drawing Scale could not be set");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't set the Drawing Scale");
   }
   if (current.template.paper.widthIn !== paper.widthIn || current.template.paper.heightIn !== paper.heightIn) {
     throw new PlotDocumentError("Drawing Scale must not change the paper");
@@ -1237,7 +1237,7 @@ function duplicateSheetOn(input: {
 }): PlotDocument {
   const source = requireSheet(input.document, input.sheetId);
   if (isPatchingSheet(source) || source.kind === "detail") {
-    throw new PlotDocumentError("Duplicate a plan Sheet, not a Patching Schedule or detail Sheet");
+    throw new PlotDocumentError("You can duplicate a plan Sheet, not a Patching Schedule or detail Sheet");
   }
   const buildingFloor = wrapDeviceError(() => requireBuildingFloor(input.buildingFloor));
   const letter = sectionLetterOf(input.document, input.sheetId);
@@ -1412,7 +1412,7 @@ function trimAtOn(input: { document: PlotDocument; sheet: Sheet; xIn: number; yI
     }),
   );
   if (deviceHit && !shapeHit) {
-    throw new PlotDocumentError("Trim a vector Shape, not a Device");
+    throw new PlotDocumentError("Trim cuts Shapes, not Devices");
   }
   if (!shapeHit) {
     throw new PlotDocumentError("Click the part of a Shape to throw away");
@@ -1706,7 +1706,7 @@ function applyActionCore(input: {
       try {
         pulled = pullInsideFrame(document, action.sheetId);
       } catch (error) {
-        throw new PlotDocumentError(error instanceof Error ? error.message : "Nothing could be pulled inside");
+        throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't pull anything inside");
       }
       return { ...pulled, project: { ...pulled.project, updatedAt: nowIso(input.now) } };
     }
@@ -1761,14 +1761,14 @@ function applyActionCore(input: {
     case "moveNotes":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => {
         if (sheet.notes && isLayerLocked(sheet.layerStates, sheet.notes.layerId)) {
-          throw new PlotDocumentError("Notes is locked on this Sheet");
+          throw new PlotDocumentError("The Notes Layer is locked on this Sheet");
         }
         return { sheet: fitNotesFrame(moveNotesOn(sheet, action.xIn, action.yIn)) };
       });
     case "resizeNotes":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => {
         if (sheet.notes && isLayerLocked(sheet.layerStates, sheet.notes.layerId)) {
-          throw new PlotDocumentError("Notes is locked on this Sheet");
+          throw new PlotDocumentError("The Notes Layer is locked on this Sheet");
         }
         return { sheet: fitNotesFrame(resizeNotesOn(sheet, action.widthIn, action.heightIn)) };
       });

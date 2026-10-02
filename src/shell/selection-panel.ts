@@ -780,7 +780,7 @@ function actionFor(field: PanelField): Edit | string | null {
       const id = field.dataset.sheetId ?? "";
       return Number.isInteger(floor) && floor >= 1 && floor <= 999
         ? { action: { type: "setSheetBuildingFloor", sheetId: id, buildingFloor: floor }, done: "Floor changed" }
-        : "Type a whole floor number from 1 up";
+        : "Type a floor number of 1 or more";
     }
     case "device-w":
     case "device-h": {

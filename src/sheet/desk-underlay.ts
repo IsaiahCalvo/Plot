@@ -140,7 +140,7 @@ export function bindCalibrateForm(input: CalibrateFormInput): void {
       clearCalibrate(input.sheet.id);
       input.onCalibrate?.(payload);
     } catch (error) {
-      session.error = error instanceof Error ? error.message : "Drawing Scale could not be set";
+      session.error = error instanceof Error ? error.message : "Plot can't set the Drawing Scale";
       repaintCalibrateForm(input);
     }
   });
@@ -329,7 +329,7 @@ export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null
   } catch (error) {
     canvas.replaceWith(Object.assign(document.createElement("p"), {
       className: "underlay-error",
-      textContent: error instanceof Error ? error.message : "That PDF could not be drawn",
+      textContent: error instanceof Error ? error.message : "Plot can't draw that PDF",
     }));
   }
 }

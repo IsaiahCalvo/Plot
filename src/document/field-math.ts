@@ -88,7 +88,7 @@ export function readFieldLength(raw: string, scale: number | null): FieldRead {
   plain = plain.replace(INCHES, (_m, whole?: string, fa?: string, fb?: string, ba?: string, bb?: string) => ` ${onPaper(Number(whole ?? 0) + frac(fa, fb) + frac(ba, bb))} `);
   plain = plain.replace(MIXED, (_m, whole: string, a: string, b: string) => ` ${Number(whole) + frac(a, b)} `);
   if (needsScale && !(scale && scale > 0)) {
-    return { ok: false, why: "This Sheet has no Drawing Scale yet, so feet can't be put on paper. Type paper inches" };
+    return { ok: false, why: "This Sheet has no Drawing Scale yet, so Plot can't turn feet into paper inches. Type paper inches" };
   }
   const value = evaluate(plain);
   if (value === null) {

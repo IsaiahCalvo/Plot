@@ -90,13 +90,13 @@ export function parsePrintScope(input: PrintScope | undefined, total: number): P
   const from = input.from;
   const to = input.to;
   if (!Number.isInteger(from) || !Number.isInteger(to)) {
-    throw new IssueError("Page range must be whole page numbers");
+    throw new IssueError("Type whole page numbers");
   }
   if (from < 1 || to < 1) {
     throw new IssueError("Page range starts at 1");
   }
   if (from > to) {
-    throw new IssueError("Page range must run in issued-set order");
+    throw new IssueError("Type the page range from low to high");
   }
   if (total === 0) {
     throw new IssueError("This Project has no Sheets to Issue");

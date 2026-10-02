@@ -178,7 +178,7 @@ export type Box = {
 export function defaultStroke(partial?: Partial<StrokeStyle>): StrokeStyle {
   const weightIn = partial?.weightIn ?? DEFAULT_WEIGHT_IN;
   if (typeof weightIn !== "number" || !Number.isFinite(weightIn) || weightIn <= 0) {
-    throw new Error("Line weight is invalid");
+    throw new Error("Type a line weight");
   }
   if (weightIn < MIN_WEIGHT_IN) {
     throw new Error("Line weight is too thin");
@@ -199,7 +199,7 @@ export function defaultStroke(partial?: Partial<StrokeStyle>): StrokeStyle {
 export function defaultHeads(partial?: Partial<Arrowheads>): Arrowheads {
   const sizeIn = partial?.sizeIn ?? DEFAULT_ARROW_IN;
   if (typeof sizeIn !== "number" || !Number.isFinite(sizeIn) || sizeIn <= 0) {
-    throw new Error("Arrowhead size is invalid");
+    throw new Error("Type an arrowhead size");
   }
   return {
     start: partial?.start === true,
@@ -481,7 +481,7 @@ export function requireSize(widthIn: number, heightIn: number, label: string): {
     throw new Error(`${label} size is invalid`);
   }
   if (widthIn <= 0 || heightIn <= 0) {
-    throw new Error(`${label} size must be greater than zero`);
+    throw new Error(`${label} size must be above 0`);
   }
   if (widthIn < MIN_SHAPE_IN || heightIn < MIN_SHAPE_IN) {
     throw new Error(`${label} is too small`);

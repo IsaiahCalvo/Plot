@@ -77,7 +77,7 @@ export function openAddSheet(anchor: HTMLElement): void {
     event.preventDefault();
     const value = Number(floor.value);
     if (!Number.isInteger(value) || value < 1) {
-      error.textContent = "Floor is a whole number, 1 or more.";
+      error.textContent = "Type a floor number of 1 or more.";
       error.hidden = false;
       floor.focus();
       return;

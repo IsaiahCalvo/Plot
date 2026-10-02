@@ -26,7 +26,7 @@ export function alignShifts(picks: EditPicks, to: AlignTo): Map<string, { dx: nu
   const items = itemsOf(picks);
   const spread = to === "spread-x" || to === "spread-y";
   if (items.length < (spread ? 3 : 2)) {
-    throw new Error(spread ? "Distribute needs three or more" : "Align needs two or more");
+    throw new Error(spread ? "Pick three or more to distribute" : "Pick two or more to align");
   }
   const x0 = Math.min(...items.map((i) => i.box.xIn));
   const y0 = Math.min(...items.map((i) => i.box.yIn));

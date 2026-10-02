@@ -46,7 +46,7 @@ export function drawZoneDividerOn(
   input: { a: Point; b: Point; id?: string; zoneIds?: readonly string[] },
 ): DividerResult {
   if (isLayerLocked(sheet.layerStates, LAYER_ZONES)) {
-    throw new Error("Zones is locked on this Sheet");
+    throw new Error("The Zones Layer is locked on this Sheet");
   }
   const a = requireViewportPoint(sheet, input.a, "Zone divider start");
   const b = requireViewportPoint(sheet, input.b, "Zone divider end");

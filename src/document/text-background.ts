@@ -36,7 +36,7 @@ function isTextShape(shape: Shape): boolean {
 /** Sets the background on each picked Text box and Callout; other Shapes are left alone. */
 export function withTextBackground(sheet: Sheet, shapeIds: readonly string[], background: TextBackground): Sheet {
   if (!parseTextBackground(background)) {
-    throw new Error("Text background must be None, White or White with border");
+    throw new Error("Pick None, White or White with border");
   }
   const ids = new Set(shapeIds);
   const shapes = sheet.shapes.map((shape) =>
