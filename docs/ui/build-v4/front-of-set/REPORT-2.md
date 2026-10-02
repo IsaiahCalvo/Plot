@@ -2,7 +2,7 @@
 
 ## Audit rounds
 
-Four fresh auditors compared the Cover, Legend and Drawing List with all four Schneider sets at 400 dpi. Rounds 1 to 3 failed. Round 4 passed with six low findings, and I fixed five.
+Four fresh auditors compared the Cover, Legend and Drawing List with all four Schneider sets at 400 dpi. Rounds 1 to 3 failed. Round 4 passed with six low findings; I fixed five.
 
 ## What I fixed
 
