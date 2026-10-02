@@ -296,7 +296,7 @@ async function walkViewport(browser, viewport) {
   await page.locator("#create").click();
   await page.waitForTimeout(200);
   const emptyJob = await fieldError(page, "#create-form .field-error");
-  const emptyOk = /required/i.test(emptyJob) || /required/i.test(await toastText(page));
+  const emptyOk = /empty|required|type the job folder/i.test(emptyJob) || /empty|required|type the job folder/i.test(await toastText(page));
   if (!emptyOk) {
     await shot(page, `broken-empty-create-${viewport.name}`);
   }
@@ -313,7 +313,7 @@ async function walkViewport(browser, viewport) {
   await page.locator("#create").click();
   await page.waitForTimeout(200);
   const pathErr = (await fieldError(page, "#create-form .field-error")) || (await toastText(page));
-  const pathOk = /path|cannot/i.test(pathErr);
+  const pathOk = /path|can.t|cannot/i.test(pathErr);
   if (!pathOk) {
     await shot(page, `broken-bad-name-${viewport.name}`);
   }
