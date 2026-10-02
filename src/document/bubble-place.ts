@@ -47,6 +47,8 @@ export type BubblePlace = {
 export const BUBBLE_GAP_IN = 0.03;
 /** Past this much air a bubble draws a leader back to its glyph. */
 export const LEADER_FROM_IN = 0.06;
+/** Clear paper between a bubble and its symbol's ink past which a leader is drawn: 6 pt. */
+const OUTLINE_LEADER_IN = 6 / 72;
 
 /** Up first, as Schneider sets most, then round the compass. Degrees, y down. */
 const DIRECTIONS = [270, 0, 90, 180, 315, 45, 135, 225, 292.5, 337.5, 22.5, 67.5, 112.5, 157.5, 202.5, 247.5];
@@ -62,6 +64,8 @@ const LINE_COST = 8;
 const IN_VIEW_COST = RING_COST * 1.5;
 /** A bubble on the architect's words (a room name) costs a bit more than on a line. */
 const TEXT_COST = 12;
+/** Plot's own words on the plan (a door number, SEE NOTE, a route's size, a match line label): a bubble covers one only when nothing else is left. */
+const OWN_TEXT_COST = 500;
 
 /** Does a bubble out along `degrees` (screen, y down) sit in the camera's view? */
 function inView(aim: BubbleInput["aim"], degrees: number): boolean {
@@ -102,10 +106,14 @@ export function bubbleLeader(w: number, h: number, dx: number, dy: number, r: nu
   if (dist < 1e-9) return undefined;
   const cos = dx / dist;
   const sin = dy / dist;
-  const box = edgeReach(w, h, cos, sin);
+  // Measured to the symbol as drawn, not its box: a reader is half as wide
+  // as its box, so a bubble off its corner stands clear and needs a leader.
+  const outline = edge?.(cos, sin) ?? edgeReach(w, h, cos, sin);
   const end = dist - r;
-  if (end - Math.min(box + 0.01, dist) < LEADER_FROM_IN - 0.01) return undefined;
-  const start = Math.min(edge?.(cos, sin) ?? box, end);
+  // Over 6 pt of paper between the ring and the ink, the eye cannot tell
+  // whose bubble it is; a bubble set against the box stays bare.
+  if (end - Math.min(outline, dist) < Math.max(LEADER_FROM_IN, edge ? OUTLINE_LEADER_IN : 0)) return undefined;
+  const start = Math.min(outline, end);
   return { x1: cos * start, y1: sin * start, x2: cos * end, y2: sin * end };
 }
 
@@ -134,7 +142,7 @@ export function placeBubbles(
   lines: readonly Segment[] = [],
   bounds?: Rect,
   /** The plan's own words (plan-text.ts), same inches: a bubble keeps off room names when it can. */
-  texts: readonly Rect[] = [],
+  texts: readonly (Rect & { readonly own?: boolean })[] = [],
 ): BubblePlace[] {
   const r = diameterIn / 2;
   const grow = (box: Rect, by: number): Rect => ({ left: box.left - by, top: box.top - by, right: box.right + by, bottom: box.bottom + by });
@@ -145,7 +153,7 @@ export function placeBubbles(
   const rects = items.map((item): Rect => ({ left: item.cx - item.w / 2, top: item.cy - item.h / 2, right: item.cx + item.w / 2, bottom: item.cy + item.h / 2 }));
   rects.forEach((rect, index) => glyphs.add(rect, index));
   for (const line of lines) walls.add(segmentBox(line), line);
-  const words = new BoxGrid<Rect>(Math.max(diameterIn * 2, 0.25));
+  const words = new BoxGrid<Rect & { readonly own?: boolean }>(Math.max(diameterIn * 2, 0.25));
   for (const text of texts) words.add(text, text);
   const out: BubblePlace[] = items.map(() => ({ dx: 0, dy: 0 }));
   for (const index of crowdOrder(items, r)) {
@@ -183,7 +191,7 @@ export function placeBubbles(
         if (segmentNear(line, x, y) < r) cost += LINE_COST;
       });
       words.near(disc, (text) => {
-        if (circleHitsRect(x, y, r, text)) cost += TEXT_COST;
+        if (circleHitsRect(x, y, r + (text.own ? BUBBLE_GAP_IN : 0), text)) cost += text.own ? OWN_TEXT_COST : TEXT_COST;
       });
       if (!pick.best || cost < pick.best.cost) pick.best = { place, cost };
     };

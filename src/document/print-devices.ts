@@ -2,7 +2,7 @@ import { placeTags, type PaperTag } from "../sheet/device-tags.ts";
 import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "./underlay-display.ts";
 import { roundedBoxPath } from "./print-shapes.ts";
 import { DEFAULT_TAG_PT, MIN_TAG_PT, findBlock, placedDevicesOnSheet, type Device, type Stencil } from "./device.ts";
-import { isLayerHidden, LAYER_VIEW_CONES, LAYER_WALLS } from "./layers.ts";
+import { isLayerHidden, LAYER_PATHWAYS, LAYER_VIEW_CONES, LAYER_WALLS } from "./layers.ts";
 import { deviceViewCone } from "./view-cone-resolve.ts";
 import type { PlanTextBox } from "./plan-text.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
@@ -14,6 +14,11 @@ import { glyphReachIn } from "./glyph-reach.ts";
 import { shapePrintPaths } from "./print-shape-geometry.ts";
 import { frameOf } from "./frame-hold.ts";
 import { wallScene, zoneTagLines } from "./wall-scene.ts";
+import { markerNumber } from "./notes.ts";
+import { MARKER_TEXT_PT, markerText, markerTextBox } from "./print-markers.ts";
+import { MATCH_LINE_PRINT_PT, printedMatchLabel } from "./print-match-lines.ts";
+import { matchLineText } from "./match-lines.ts";
+import { pathwayScene } from "./pathway-scene.ts";
 import { drawnAt, fanShifts } from "./device-fan.ts";
 import { LEADER_FROM_IN, placeBubbles } from "./bubble-place.ts";
 import { BUBBLE_STROKE_IN, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleWordsOf, type BubbleHost } from "./tag-bubble.ts";
@@ -27,7 +32,7 @@ export const PRINT_PX_PER_IN = 96;
 
 /** `.device-label` is 10 px type on a 12 px line, scaled to the tag size. */
 const TAG_LINE_RATIO = 1.2;
-export const TAG_COLOR = "#111111";
+export const TAG_COLOR = "#000000";
 const TAG_HALO = "#ffffff";
 
 /**
@@ -235,7 +240,7 @@ function printedBubbles(
     diameterIn,
     obstacles.map((seg) => ({ a: { x: originX + seg.a.xIn, y: originY + seg.a.yIn }, b: { x: originX + seg.b.xIn, y: originY + seg.b.yIn } })),
     bounds,
-    planText.map((box) => ({ left: originX + box.x0, top: originY + box.y0, right: originX + box.x1, bottom: originY + box.y1 })),
+    planText.map((box) => ({ left: originX + box.x0, top: originY + box.y0, right: originX + box.x1, bottom: originY + box.y1, ...(box.own ? { own: true } : {}) })),
   );
   return items.map((item, index) => {
     const place = places[index]!;
@@ -288,14 +293,14 @@ export function shownDevices(document: { readonly devices: readonly Device[] }, 
  * room labels Plot prints there itself, so a bubble never sits on a door's
  * pill (fidelity audit 2) or a room's name.
  */
-export function wordsToKeepClear(sheet: Sheet, planText: readonly PlanTextBox[] = []): PlanTextBox[] {
-  if (!sheet.shapes.some((shape) => shape.geom.kind === "wall" || shape.geom.kind === "zone")) return [...planText];
+export function wordsToKeepClear(sheet: Sheet, planText: readonly PlanTextBox[] = [], devices: readonly Device[] = []): PlanTextBox[] {
+  const out: PlanTextBox[] = [...planText, ...annotationWords(sheet, devices)];
+  if (!sheet.shapes.some((shape) => shape.geom.kind === "wall" || shape.geom.kind === "zone")) return out;
   const scene = wallScene(sheet, planText);
-  const out: PlanTextBox[] = [...planText];
   for (const opening of scene.openings) {
     const tag = opening.tag;
     if (!tag || isLayerHidden(sheet.layerStates, LAYER_WALLS)) continue;
-    out.push({ text: tag.text, x0: tag.at.xIn - tag.widthIn / 2, y0: tag.at.yIn - tag.heightIn / 2, x1: tag.at.xIn + tag.widthIn / 2, y1: tag.at.yIn + tag.heightIn / 2 });
+    out.push({ text: tag.text, own: true, x0: tag.at.xIn - tag.widthIn / 2, y0: tag.at.yIn - tag.heightIn / 2, x1: tag.at.xIn + tag.widthIn / 2, y1: tag.at.yIn + tag.heightIn / 2 });
   }
   for (const zone of scene.zones) {
     if (zone.hidden) continue;
@@ -303,8 +308,46 @@ export function wordsToKeepClear(sheet: Sheet, planText: readonly PlanTextBox[] 
       if (!line.text) continue;
       const w = tagWidthIn(line.text, line.pt);
       const h = line.pt / 72;
-      out.push({ text: line.text, x0: zone.at.xIn - w / 2, y0: zone.at.yIn + line.dyIn - h, x1: zone.at.xIn + w / 2, y1: zone.at.yIn + line.dyIn + h * 0.25 });
+      out.push({ text: line.text, own: true, x0: zone.at.xIn - w / 2, y0: zone.at.yIn + line.dyIn - h, x1: zone.at.xIn + w / 2, y1: zone.at.yIn + line.dyIn + h * 0.25 });
     }
+  }
+  return out;
+}
+
+/**
+ * The words Plot prints over the plan on its own: SEE NOTE markers, a
+ * route's size and closet, and match line labels (fidelity audit 3: a
+ * bubble covered a conduit's size and a marker covered a bubble's codes).
+ */
+function annotationWords(sheet: Sheet, devices: readonly Device[]): PlanTextBox[] {
+  const out: PlanTextBox[] = [];
+  const em = MARKER_TEXT_PT / 72;
+  for (const marker of sheet.markers) {
+    if (isLayerHidden(sheet.layerStates, marker.layerId)) continue;
+    const text = markerText(markerNumber(sheet.notes, marker));
+    const box = markerTextBox(marker.xIn, marker.yIn, text);
+    out.push({ text, own: true, x0: box.xIn, y0: box.yIn - em, x1: box.xIn + box.widthIn, y1: box.yIn + em * 0.25 });
+  }
+  if (sheet.pathways?.length && !isLayerHidden(sheet.layerStates, LAYER_PATHWAYS)) {
+    for (const drawing of pathwayScene(sheet, devices)) {
+      for (const label of drawing.labels) {
+        const h = label.sizePt / 72;
+        out.push({ text: label.text, own: true, x0: label.xIn, y0: label.yIn - h, x1: label.xIn + tagWidthIn(label.text, label.sizePt), y1: label.yIn + h * 0.25 });
+      }
+    }
+  }
+  for (const shape of sheet.shapes) {
+    if (shape.geom.kind !== "matchline" || isLayerHidden(sheet.layerStates, shape.layerId)) continue;
+    const text = matchLineText(shape.geom.targetSheetId, () => true);
+    const label = printedMatchLabel(shape.geom.a, shape.geom.b, shape.stroke.weightIn, text);
+    if (!label) continue;
+    // The turned label's box: half its length along the line, its height across.
+    const half = tagWidthIn(text, MATCH_LINE_PRINT_PT) / 2;
+    const tall = MATCH_LINE_PRINT_PT / 72;
+    const rad = (label.angleDeg * Math.PI) / 180;
+    const dx = Math.abs(Math.cos(rad)) * half + Math.abs(Math.sin(rad)) * tall;
+    const dy = Math.abs(Math.sin(rad)) * half + Math.abs(Math.cos(rad)) * tall;
+    out.push({ text, own: true, x0: label.at.xIn - dx, y0: label.at.yIn - dy, x1: label.at.xIn + dx, y1: label.at.yIn + dy });
   }
   return out;
 }
@@ -331,7 +374,7 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: rea
   const devices = shownDevices(document, sheet);
   const bubbleIn = sheetBubbleIn(document, devices);
   const tags = new Map<string, PaperTag>();
-  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), wordsToKeepClear(sheet, planText), document.stencil)) {
+  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), wordsToKeepClear(sheet, planText, document.devices), document.stencil)) {
     tags.set(tag.device.id, { box: tag.box, sizePt: tag.sizePt, ...(bubbleIn ? { bubbleIn } : {}), ...(tag.leader ? { leader: tag.leader } : {}) });
   }
   tagCache.set(sheet, { devices: document.devices, pt, key, tags });
@@ -360,7 +403,7 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
     }
   }
   const bubbleIn = sheetBubbleIn(document, devices);
-  const tags = printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), wordsToKeepClear(sheet, planText), document.stencil);
+  const tags = printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), wordsToKeepClear(sheet, planText, document.devices), document.stencil);
   drawLeaders(page, tags, view.x, view.y, bubbleIn ? BUBBLE_STROKE_IN : LEADER_STROKE_IN);
   if (bubbleIn) {
     for (const tag of tags) drawBubble(page, document, tag, bubbleIn, view.y);
