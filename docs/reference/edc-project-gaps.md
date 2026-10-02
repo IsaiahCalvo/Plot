@@ -33,6 +33,8 @@ Gap 3, built 2026-10-02: N12 (dome on a pole, outdoor CAT6 A7), N13 (dome on a p
 
 Gap 7, built 2026-10-02: data outlets J1 to J3, HPE Aruba access points W1 to W4 (ceiling grid and hard lid, wall; CAT6 or CAT6A), IDF racks U1 (two-post) and U2 (four-post). Sources and open questions: `docs/ui/build-v3/typical-gen/network-typicals.md`.
 
+Gaps 8 and 10, built 2026-10-02: C2 (Schlage AD-400 wireless lock on a PIM400-485, the PIM on a Verkada AC12 or AC42 over RS-485) and M5 (Verkada SV23 vape sensor, ceiling grid and hard lid, A1 PoE). Sources and open questions: `docs/ui/build-v3/typical-gen/wireless-lock-vape.md`. Schlage LE / NDE on an ENGAGE gateway, the PoE splitter and a HALO 3C typical are still open.
+
 Next after these: fiber between buildings (riser or site plan typical), clocks and bell controllers (Sapling), bus cameras with gateways, ATS signs on their own, stadium speakers.
 
 ## Cable types EDC uses that Plot has no code for

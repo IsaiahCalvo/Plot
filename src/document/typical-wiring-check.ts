@@ -16,7 +16,8 @@ export type WiringWarning =
 
 /** Parts a conductor can land on: devices, not the box, the hinge or a jack-only outlet. */
 export function landingParts(spec: TypicalSpec): PartSpec[] {
-  return spec.parts.filter((p) => !p.role || p.role === "device");
+  // A remote part with terminals (C2's PIM, drawn only in the wiring) is wired like any device.
+  return spec.parts.filter((p) => !p.role || p.role === "device" || (p.role === "remote" && p.terminals.length > 0));
 }
 
 /** "the lock's REX NO". */

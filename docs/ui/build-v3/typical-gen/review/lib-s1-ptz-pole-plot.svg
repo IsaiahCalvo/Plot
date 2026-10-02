@@ -51,8 +51,6 @@
 <path d="M1.9853 6.6936L1.9853 7.1219" stroke-width="0.01" fill="none"/>
 <path d="M2.0603 7.2303L2.0603 7.7353L1.7036 7.7353L1.7036 7.2303Z" stroke="none" fill="#ffffff"/>
 <path d="M2.0603 7.2303L2.0603 7.7353L1.7036 7.7353L1.7036 7.2303Z" stroke-width="0.01" fill="none"/>
-<path d="M1.9469 7.4828C1.9469 7.4469 1.9178 7.4186 1.8819 7.4186C1.8461 7.4186 1.8169 7.4469 1.8169 7.4828C1.8169 7.5186 1.8461 7.5478 1.8819 7.5478C1.9178 7.5478 1.9469 7.5186 1.9469 7.4828" stroke-width="0.01" fill="#ffffff" fill-rule="evenodd"/>
-<text x="1.8628" y="7.5044" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0692" text-anchor="start" stroke="none">2</text>
 <text x="2.0119" y="7.6861" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0692" text-anchor="start" stroke="none" transform="rotate(-90 2.0119 7.6861)">IN</text>
 <path d="M2.0144 7.1119L2.0144 7.1919L1.9544 7.1919L1.9544 7.1119Z" stroke="none" fill="#ffffff"/>
 <path d="M2.0144 7.1119L2.0144 7.1919L1.9544 7.1919L1.9544 7.1119Z" stroke-width="0.01" fill="none"/>
@@ -77,32 +75,22 @@
 <path d="M2.1936 2.0453C2.1894 2.0369 2.1786 2.0344 2.1703 2.0386C2.1611 2.0436 2.1586 2.0544 2.1636 2.0628C2.1678 2.0711 2.1786 2.0744 2.1869 2.0694C2.1961 2.0644 2.1986 2.0536 2.1936 2.0453" stroke-width="0.0035" fill="none"/>
 <path d="M3.1786 1.8236L3.1786 2.0336L2.5186 2.0336L2.5186 1.8236Z" stroke="none" fill="#ffffff"/>
 <text x="2.5194" y="1.8778" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0692" text-anchor="start" stroke="none">Network Cable</text>
-<path d="M1.9443 1.4722L2.1158 1.4722L2.1158 2L1.9443 2Z" stroke-width="0.0035" fill="none"/>
-<path d="M1.941 1.5613L2.1389 1.5613L2.1389 1.5943L1.941 1.5943ZM1.941 1.8779L2.1389 1.8779L2.1389 1.9109L1.941 1.9109Z" stroke-width="0.0025" fill="none"/>
-<path d="M1.9125 1.4722L1.9306 1.4722L1.9306 1.8333L1.9125 1.8333ZM1.9125 1.5496L1.3116 1.5496L1.3116 1.7147L1.9125 1.7559M1.3374 1.7121L1.4096 1.7121L1.4096 1.7508L1.3374 1.7508Z" stroke-width="0.0035" fill="none"/>
-<path d="M1.327 1.5496L1.327 1.7147M1.3374 1.7224L1.4096 1.7224M1.3374 1.7301L1.4096 1.7301M1.3374 1.7379L1.4096 1.7379M1.3374 1.7456L1.4096 1.7456" stroke-width="0.0025" fill="none"/>
-<path d="M1.8778 1.8419L1.1978 1.7353" stroke-width="0.0008" fill="none"/>
-<path d="M1.1978 1.7353L1.1969 1.7386L1.8761 1.8461" stroke-width="0.0008" fill="none"/>
-<path d="M1.0428 2.2636C1.0428 2.2278 1.0719 2.1986 1.1069 2.1986C1.1428 2.1986 1.1719 2.2278 1.1719 2.2636C1.1719 2.2994 1.1428 2.3286 1.1069 2.3286C1.0719 2.3286 1.0428 2.2994 1.0428 2.2636" stroke-width="0.01" fill="#ffffff" fill-rule="evenodd"/>
-<text x="1.0828" y="2.2928" font-family="Calibri, Carlito, sans-serif" font-size="0.0975" text-anchor="start" stroke="none">1</text>
-<path d="M1.4869 1.7219C1.4869 1.6861 1.5161 1.6569 1.5519 1.6569C1.5878 1.6569 1.6169 1.6861 1.6169 1.7219C1.6169 1.7578 1.5878 1.7861 1.5519 1.7861C1.5161 1.7861 1.4869 1.7578 1.4869 1.7219" stroke-width="0.01" fill="#ffffff" fill-rule="evenodd"/>
-<text x="1.5278" y="1.7511" font-family="Calibri, Carlito, sans-serif" font-size="0.0975" text-anchor="start" stroke="none">3</text>
-<path d="M1.9644 1.5853C1.9644 1.5494 1.9936 1.5203 2.0294 1.5203C2.0653 1.5203 2.0944 1.5494 2.0944 1.5853C2.0944 1.6211 2.0653 1.6503 2.0294 1.6503C1.9936 1.6503 1.9644 1.6211 1.9644 1.5853" stroke-width="0.01" fill="#ffffff" fill-rule="evenodd"/>
-<text x="2.0053" y="1.6153" font-family="Calibri, Carlito, sans-serif" font-size="0.0975" text-anchor="start" stroke="none">4</text>
-<path d="M1.0034 1.9167L1.2049 1.9167L1.2049 1.9639L1.0034 1.9639ZM0.9602 1.9639L1.2481 1.9639L1.284 2.2378L0.9243 2.2378ZM0.953 2.2378C0.953 2.3213 1.0207 2.3889 1.1042 2.3889C1.1876 2.3889 1.2553 2.3213 1.2553 2.2378" stroke-width="0.0035" fill="none"/>
-<path d="M0.9423 2.1146L1.266 2.1146M0.9387 2.2335L1.2696 2.2335L1.2696 2.2378L0.9387 2.2378ZM1.0718 2.2907L1.1365 2.2907L1.1365 2.336L1.0718 2.336Z" stroke-width="0.0025" fill="none"/>
-<path d="M1.0893 1.8043L1.1607 1.8043L1.1607 1.8464L1.0893 1.8464ZM1.0303 1.8464L1.2197 1.8464L1.2778 1.9444L0.9722 1.9444Z" stroke-width="0.0035" fill="none"/>
-<path d="M0.9875 1.9192L1.2625 1.9192" stroke-width="0.0025" fill="none"/>
-<path d="M1.4053 1.9511L1.4028 1.8953" stroke-width="0.0008" fill="none"/>
-<path d="M0.8128 1.8953L0.8111 1.9511" stroke-width="0.0008" fill="none"/>
-<path d="M0.8128 1.8953L1.4028 1.8953" stroke-width="0.0008" fill="none"/>
-<path d="M1.3961 1.8869L0.8203 1.8869" stroke-width="0.0008" fill="none"/>
-<path d="M1.4028 1.8953C1.4028 1.8911 1.4003 1.8878 1.3961 1.8869" stroke-width="0.0008" fill="none"/>
-<path d="M0.8203 1.8869C0.8161 1.8878 0.8128 1.8911 0.8128 1.8953" stroke-width="0.0008" fill="none"/>
-<path d="M1.3961 1.8869C1.3261 1.8744 1.2561 1.8628 1.1869 1.8519" stroke-width="0.0008" fill="none"/>
-<path d="M1.0294 1.8519C0.9594 1.8628 0.8903 1.8744 0.8203 1.8869" stroke-width="0.0008" fill="none"/>
-<path d="M1.0428 1.8753C1.0428 1.8394 1.0719 1.8103 1.1078 1.8103C1.1436 1.8103 1.1728 1.8394 1.1728 1.8753C1.1728 1.9111 1.1436 1.9394 1.1078 1.9394C1.0719 1.9394 1.0428 1.9111 1.0428 1.8753" stroke-width="0.01" fill="#ffffff" fill-rule="evenodd"/>
-<text x="1.0836" y="1.9044" font-family="Calibri, Carlito, sans-serif" font-size="0.0975" text-anchor="start" stroke="none">2</text>
+<path d="M1.8445 1.28L2.0261 1.28L2.057 1.3108L2.057 1.4102L2.0056 1.4445L2.0056 1.6433L2.057 1.6776L2.057 1.777L2.0261 1.8078L1.8445 1.8078Z" stroke-width="0.0035" fill="none"/>
+<path d="M1.8527 1.28L1.8527 1.8078M1.8651 1.3211L1.8788 1.3211L1.8788 1.3897L1.8651 1.3897ZM1.8651 1.6981L1.8788 1.6981L1.8788 1.7667L1.8651 1.7667ZM1.8651 1.3472L2.0844 1.3472L2.0844 1.3636L1.8651 1.3636ZM1.8651 1.7242L2.0844 1.7242L2.0844 1.7406L1.8651 1.7406Z" stroke-width="0.0025" fill="none"/>
+<path d="M1.8123 1.2944L1.8445 1.2944L1.8445 1.7934L1.8123 1.7934ZM1.8123 1.3047C1.802 1.3246 1.7951 1.3396 1.7807 1.3431L1.3311 1.3856C1.303 1.3883 1.2756 1.3917 1.2619 1.4041L1.2619 1.5357L1.412 1.5357L1.414 1.5124C1.4161 1.5014 1.4264 1.4959 1.4346 1.4966C1.5429 1.5014 1.6594 1.5302 1.6944 1.5679C1.7143 1.5987 1.7211 1.6536 1.7232 1.718L1.7293 1.7934L1.8123 1.7934" stroke-width="0.0035" fill="none"/>
+<path d="M1.8212 1.2944L1.8212 1.7934M1.3311 1.4041L1.3311 1.5357M1.7986 1.4815C1.7828 1.4582 1.7691 1.4479 1.752 1.4479L1.3599 1.4411L1.3311 1.4527" stroke-width="0.0025" fill="none"/>
+<path d="M1.2516 1.5357L1.3475 1.5357L1.3475 1.5922L1.2516 1.5922ZM1.1721 1.5922L1.427 1.5922L1.5052 1.7242L1.0939 1.7242Z" stroke-width="0.0035" fill="none"/>
+<path d="M1.1145 1.6902L1.4846 1.6902" stroke-width="0.0025" fill="none"/>
+<path d="M1.1061 1.7242L1.493 1.7242L1.493 1.8149L1.1061 1.8149ZM1.0232 1.8149L1.5759 1.8149L1.645 2.3408L0.9541 2.3408ZM1.0094 2.3408C1.0094 2.5011 1.1393 2.631 1.2996 2.631C1.4598 2.631 1.5897 2.5011 1.5897 2.3408" stroke-width="0.0035" fill="none"/>
+<path d="M0.9886 2.1041L1.6105 2.1041M0.9817 2.3326L1.6174 2.3326L1.6174 2.3408L0.9817 2.3408ZM1.2374 2.4424L1.3617 2.4424L1.3617 2.5295L1.2374 2.5295Z" stroke-width="0.0025" fill="none"/>
+<path d="M1.2638 2.2496C1.2638 2.2138 1.2929 2.1846 1.3279 2.1846C1.3638 2.1846 1.3929 2.2138 1.3929 2.2496C1.3929 2.2854 1.3638 2.3146 1.3279 2.3146C1.2929 2.3146 1.2638 2.2854 1.2638 2.2496" stroke-width="0.01" fill="#ffffff" fill-rule="evenodd"/>
+<text x="1.3038" y="2.2788" font-family="Calibri, Carlito, sans-serif" font-size="0.0975" text-anchor="start" stroke="none">1</text>
+<path d="M1.5369 1.4419C1.5369 1.4061 1.5661 1.3769 1.6019 1.3769C1.6378 1.3769 1.6669 1.4061 1.6669 1.4419C1.6669 1.4778 1.6378 1.5061 1.6019 1.5061C1.5661 1.5061 1.5369 1.4778 1.5369 1.4419" stroke-width="0.01" fill="#ffffff" fill-rule="evenodd"/>
+<text x="1.5778" y="1.4711" font-family="Calibri, Carlito, sans-serif" font-size="0.0975" text-anchor="start" stroke="none">3</text>
+<path d="M1.9144 1.4053C1.9144 1.3694 1.9436 1.3403 1.9794 1.3403C2.0153 1.3403 2.0444 1.3694 2.0444 1.4053C2.0444 1.4411 2.0153 1.4703 1.9794 1.4703C1.9436 1.4703 1.9144 1.4411 1.9144 1.4053" stroke-width="0.01" fill="#ffffff" fill-rule="evenodd"/>
+<text x="1.9553" y="1.4353" font-family="Calibri, Carlito, sans-serif" font-size="0.0975" text-anchor="start" stroke="none">4</text>
+<path d="M1.2638 1.6403C1.2638 1.6044 1.2929 1.5753 1.3288 1.5753C1.3646 1.5753 1.3938 1.6044 1.3938 1.6403C1.3938 1.6761 1.3646 1.7044 1.3288 1.7044C1.2929 1.7044 1.2638 1.6761 1.2638 1.6403" stroke-width="0.01" fill="#ffffff" fill-rule="evenodd"/>
+<text x="1.3046" y="1.6694" font-family="Calibri, Carlito, sans-serif" font-size="0.0975" text-anchor="start" stroke="none">2</text>
 <path d="M2.2603 2.2103L2.2603 2.3369L2.0728 2.3369L2.0728 2.2103Z" stroke="none" fill="#ffffff"/>
 <path d="M1.9636 2.1961L2.1511 2.2736L2.1511 2.1961L2.3311 2.2894" stroke-width="0.0069" fill="none"/>
 <path d="M1.9986 2.2561L2.1861 2.3344L2.1861 2.2561L2.3661 2.3503" stroke-width="0.0069" fill="none"/>
@@ -126,4 +114,6 @@
 <text x="0.5411" y="3.1636" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0692" text-anchor="start" stroke="none">Verkada, Pendant Cap (included with Camera)</text>
 <text x="0.5411" y="3.3178" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0692" text-anchor="start" stroke="none">Verkada, Large Arm Mount, ACC-MNT-XLARM-1</text>
 <text x="0.5411" y="3.5036" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0692" text-anchor="start" stroke="none">Verkada, Pole Mount, ACC-MNT-POLE-1</text>
+<text x="0.4286" y="3.75" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0692" text-anchor="start" stroke="none" font-style="italic">The camera needs 802.3bt power: a 60 W PoE switch port or Verkada's ACC-POE-90W-NA injector. Any surge</text>
+<text x="0.4286" y="3.833" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0692" text-anchor="start" stroke="none" font-style="italic">protector on its cable must be rated for 802.3bt.</text>
 </g></svg>
