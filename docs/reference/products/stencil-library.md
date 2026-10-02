@@ -2,7 +2,7 @@
 
 Vector stencils (front, side and sometimes back, top or bottom views) of the products EDC installs, for elevations and typical details. Rebuilt 2026-10-01 after Isaiah's review of the first contact sheet. Isaiah approved using manufacturer drawings in EDC's internal shop drawings (these stencils are for EDC's own drawings, not for redistribution).
 
-**One stencil per look, not per model.** Models that look the same share one stencil, sized per model from the maker's published dimensions: 56 stencils cover 78 current models (the first build had 76 stencils, one per model, including discontinued ones). AX11 and CR63-TE got their own stencils in the second fix round, since Verkada draws them differently from AC43 and CR63-E. The catalog below dates from the first build; for what changed per stencil since, see `docs/ui/build-v3/stencils/fixes-2.md`.
+**One stencil per look, not per model.** Models that look the same share one stencil, sized per model from the maker's published dimensions: 55 stencils cover 78 current models (the first build had 76 stencils, one per model, including discontinued ones). AX11 and CR63-TE got their own stencils in the second fix round, since Verkada draws them differently from AC43 and CR63-E. CD63 and CD63-E stay on the shared CD43 dome (`dome-cd43`) by Isaiah's call: he does not want the CD63 drawing's vertical lines. The short-lived `verkada/dome-cd63` id still resolves to `dome-cd43` (`STENCIL_ALIASES`). The catalog below dates from the first build; for what changed per stencil since, see `docs/ui/build-v3/stencils/fixes-2.md`.
 
 ## Where things are
 
@@ -119,7 +119,7 @@ Added current models that share an existing look: CD53-E, CD22-E, CD32-E (a new 
 | `schlage/XE360-exit` XE360 wireless exit trim (rim device inside) | vector | front 5.316×10, side 3.313×10, back 2.931×4.1, backSide 1.521×4.1 | **XE360 (exit trim)**: w 2.65 × h 10 × d 3.3; exterior 2.65 x 10.00; interior rim cover 3.00 x 4.10 x 1.53 | [source](https://www.allegion.ca/content/dam/allegion-us-2/web-files/schlage/information-documents/Schlage_XE360_Exit_Trim_Data_Sheet_115590.pdf) p2 |
 | `schlage/XE360-mortise` XE360 wireless mortise lock | vector | front 5.313×8.58, side 3.236×8.58, back 5.455×9.77, backSide 3.229×9.77 | **XE360 (mortise)**: w 2.65 × h 8.58 × d 3.25; exterior 2.65 x 8.58; interior 3.00 x 9.77; depth 3.25 | [source](https://commercial.schlage.com/content/dam/allegion-us-2/web-files/schlage/information-documents/Schlage_XE360_Mortise_Data_Sheet_115589.pdf) p2 |
 
-### verkada (32 stencils, 47 models)
+### verkada (31 stencils, 47 models)
 
 | Stencil (look) | Method | Views (in, W×H, at the first model's size) | Models → size (in) | Source |
 |---|---|---|---|---|
@@ -133,7 +133,7 @@ Added current models that share an existing look: CD53-E, CD22-E, CD32-E (a new 
 | `verkada/controller-ac43` Access / I/O controller enclosure | drawn | front 12.6×16.4, side 4.6×16.4 | **AC43**: w 12.6 × h 16.4 × d 4.6<br>**AX11**: w 12.6 × h 16.3 × d 4.4 | [source](https://docs.verkada.com/docs/ac43-door-controller-datasheet.pdf) |
 | `verkada/dome-cd22-e` Dome camera, outdoor (3 or 4 MP) | vector | front 6.06×4.693, side 6.309×4.885 | **CD22-E**: dia 6.1 × h 4.51; H with mount plate<br>**CD32-E**: dia 6.1 × h 4.51 | [source](https://docs.verkada.com/docs/video-security-cd22-e-datasheet.pdf) p3 |
 | `verkada/dome-cd22` Dome camera, indoor (3 or 4 MP) | vector | front 5.712×4.423, side 5.749×4.452 | **CD22**: dia 5.75 × h 4.11; H with mount plate<br>**CD32**: dia 5.75 × h 4.11 | [source](https://docs.verkada.com/docs/video-security-cd22-datasheet.pdf) p3 |
-| `verkada/dome-cd43` Dome camera (fixed or varifocal) | vector | front 6.235×4.374, side 6.174×4.332 | **CD43**: dia 6.1 × h 4.29; H with mount plate<br>**CD43-E**: dia 6.1 × h 4.39<br>**CD53**: dia 6.1 × h 4.29<br>**CD53-E**: dia 6.1 × h 4.39 | [source](https://docs.verkada.com/docs/video-security-cd43-datasheet.pdf) p3 |
+| `verkada/dome-cd43` Dome camera (fixed or varifocal) | vector | front 6.235×4.374, side 6.174×4.332 | **CD43**: dia 6.1 × h 4.29; H with mount plate<br>**CD43-E**: dia 6.1 × h 4.39<br>**CD53**: dia 6.1 × h 4.29<br>**CD53-E**: dia 6.1 × h 4.39<br>**CD63**: dia 6.1 × h 4.39<br>**CD63-E**: dia 6.1 × h 4.39 | [source](https://docs.verkada.com/docs/video-security-cd43-datasheet.pdf) p3 |
 | `verkada/dual-cy53` Dual-sensor (two-lens) camera | fitted | front 9.995×4.53, bottom 9.96×5.63 | **CY53-E**: l 9.96 × w 5.63 × h 4.53; H with mount plate<br>**CY63-E**: l 9.96 × w 5.63 × h 4.53 | [source](https://docs.verkada.com/docs/video-security-cy53-e-datasheet.pdf) |
 | `verkada/fisheye-cf83` Fisheye camera, 12 MP | traced | bottom 6.1×6.1, side 6.1×3.033 | **CF83-E**: dia 6.1 × h 3; H with mount plate | [source](https://docs.verkada.com/docs/video-security-cf83-e-datasheet.pdf) p3 |
 | `verkada/horn-bz11` Network horn speaker | traced | side 11.3×7.592, plan 10.8×11.608 | **BZ11**: w 10.8 × h 7.8 × l 11.3 | [source](https://docs.verkada.com/docs/bz11-quick-start-guide.pdf) p1 |
@@ -153,7 +153,6 @@ Added current models that share an existing look: CD53-E, CD22-E, CD32-E (a new 
 | `verkada/TK74` Touchscreen intercom | vector | front 4.797×13.216, side 1.795×13.216 | **TK74**: w 4.8 × h 13.5 × d 1.34 | [source](https://docs.verkada.com/docs/tk74-touchscreen-intercom-datasheet.pdf) p4 |
 | `verkada/TS12` Square audio intercom | traced | front 5×5, side 2.176×5 | **TS12**: w 5 × h 5 × d 2.2 | [source](https://docs.verkada.com/docs/ts12-square-audio-intercom-datasheet.pdf) p2 |
 | `verkada/AX11` I/O controller (elevators, auxiliary devices) | fitted | front 12.6×16.3, side 4.4×16.3 | **AX11**: w 12.6 × h 16.3 × d 4.4 | [source](https://docs.verkada.com/docs/access-control-ax11-quick-start-guide.pdf) |
-| `verkada/dome-cd63` Dome camera, 4K varifocal (taller straight-sided dome) | vector | front 6.1×4.388, side 6.1×4.388 | **CD63**: dia 6.1 × h 4.39<br>**CD63-E**: dia 6.1 × h 4.39 | [source](https://docs.verkada.com/docs/video-security-cd63-datasheet.pdf) p3 |
 | `verkada/remote-cr63-te` Remote / LPR camera with arm mount, telephoto (longer hood) | vector | side 12×11.876, front 4.328×12.5 | **CR63-TE**: l 12 × w 4 × h 12.5 | [source](https://docs.verkada.com/docs/video-security-cr63-te-datasheet.pdf) p5 |
 
 ## Bogen paging and LENS (2026-10-02)
