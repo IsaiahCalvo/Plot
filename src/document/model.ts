@@ -1,3 +1,4 @@
+import { applyLinkAction, isLinkAction, LinkError, linksStep, parseLinkLists, type CableRun, type Closet, type Equipment, type FloorRule, type LinkAction } from "./links/index.ts";
 import { applyEditVerb, type EditVerb } from "./edit-verbs.ts";
 import { parseUnderlayDisplay, withUnderlayDisplay, type UnderlayDisplay } from "./underlay-display.ts";
 import { withTextBackground, type TextBackground } from "./text-background.ts";
@@ -379,6 +380,11 @@ export type PlotDocument = {
   readonly typicals: readonly Typical[];
   /** Plain name tags, the split bubble, or auto: the bubble once any Device has a Typical or Cable. */
   readonly tagStyle?: TagStyle;
+  /** Closets, the equipment in them, and every cable run with both ends (links/, docs/spec/v2/model-linking.md). Absent in a PLT from before. */
+  readonly closets?: readonly Closet[];
+  readonly equipment?: readonly Equipment[];
+  readonly cableRuns?: readonly CableRun[];
+  readonly closetFloorRules?: readonly FloorRule[];
 };
 
 /** The Project's Device symbol size in paper inches. */
@@ -392,6 +398,7 @@ export function projectTagPt(document: Pick<PlotDocument, "tagSizePt">): number 
 }
 
 export type PlotAction =
+  | LinkAction
   | { readonly type: "renameProject"; readonly name: string }
   | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
@@ -1461,7 +1468,19 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  return detailsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held))))));
+  return detailsInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held)))))));
+}
+
+/**
+ * A Device's cable runs follow its cable list, patch text he typed lands on
+ * the runs, and every Device's patch text reads back from them (links/step.ts).
+ */
+function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before) return after;
+  const same = after.devices === before.devices && after.cableTypes === before.cableTypes && after.cableRuns === before.cableRuns && after.equipment === before.equipment && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules;
+  if (same) return after;
+  const changed = linksStep(after, before.devices);
+  return Object.keys(changed).length === 0 ? after : { ...after, ...changed };
 }
 
 /**
@@ -1562,6 +1581,14 @@ function applyActionCore(input: {
   now?: Date;
 }): PlotDocument {
   const { document, action } = input;
+  if (isLinkAction(action)) {
+    try {
+      const changed = applyLinkAction(document, action);
+      return Object.keys(changed).length === 0 ? document : { ...document, ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof LinkError ? error.message : "That link edit could not be made");
+    }
+  }
   if (isTypicalAction(action)) {
     try {
       const changed = applyTypicalAction(document, action);
@@ -2739,6 +2766,15 @@ export function parsePlot(text: string): PlotDocument {
   };
   const linked = syncAllDeviceLinks(parsed);
   if (linked !== parsed.devices) (parsed as { devices: readonly Device[] }).devices = linked;
+  // Closets, equipment and cable runs: a PLT from before has none, so its patch text builds them.
+  let links;
+  try {
+    links = parseLinkLists(raw);
+  } catch (error) {
+    throw new PlotDocumentError(error instanceof Error ? error.message : "PLT cables are invalid");
+  }
+  Object.assign(parsed, links);
+  Object.assign(parsed, linksStep(parsed, links.cableRuns ? parsed.devices : null));
   const incoming = parseSelection(raw.selection);
   const selectedSheet = incoming.kind === "none" ? undefined : findSheet(parsed, incoming.sheetId);
   const lastOpenSheetId =

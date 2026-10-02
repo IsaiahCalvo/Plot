@@ -105,6 +105,8 @@ export type Device = {
    * (docs/spec/v2/view-cones.md). Absent means the defaults.
    */
   readonly view?: DeviceView;
+  /** The closet he sent this one Device to, over the floor rule (riser decision 4; links/closets.ts). */
+  readonly homeClosetId?: string;
 };
 
 /**
@@ -930,6 +932,7 @@ function parseDevice(value: unknown): Device {
     ...withParsedFields(value.fields),
     ...(value.sizeOverride === true ? { sizeOverride: true as const } : {}),
     ...withParsedView(value.view),
+    ...(typeof value.homeClosetId === "string" && value.homeClosetId ? { homeClosetId: value.homeClosetId } : {}),
   };
 }
 
