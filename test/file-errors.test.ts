@@ -47,7 +47,7 @@ describe("file error words", () => {
     expect(openFailure("Lobby.plt", new TypeError("x.map is not a function"))).toBe("Plot can't open Lobby.plt. Part of the file is damaged or missing.");
   });
 
-  it("offers the backup when there is one, and Isaiah when there is not", () => {
+  it("offers the backup when there is one, and an older copy when there is not", () => {
     const reason = "Plot can't open Lobby.plt. A Zone is damaged.";
     expect(openFailureTip(reason, true)).toBe(`${reason} ${BACKUP_ADVICE}`);
     expect(openFailureTip(reason, false)).toBe(`${reason} ${NO_BACKUP_ADVICE}`);

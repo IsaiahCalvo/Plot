@@ -4,7 +4,7 @@
  * Each check that reads a .plt names the part that is wrong with `damaged()`:
  * "A Layer on one Sheet is damaged." Open then adds the file name and what
  * you can do: open the latest backup (the job's `.plot-backups` folder), or
- * send the file to Isaiah when there is none. The check's own words stay in
+ * open an older copy when there is none. The check's own words stay in
  * the error's `detail` for agents and the `plot` command line.
  */
 
@@ -43,7 +43,7 @@ export function newerVersionIn(message: string): string | null {
 export const BACKUP_ADVICE = "Open it, then choose Open the latest backup.";
 
 /** What you can do when there is no backup to fall back on. */
-export const NO_BACKUP_ADVICE = "There is no backup of it yet. Send the file to Isaiah.";
+export const NO_BACKUP_ADVICE = "There is no backup of it yet. Open an older copy of the file if you have one.";
 
 /** What you can do when a newer Plot saved it. */
 export const UPDATE_ADVICE = "Update Plot, then open it again.";
