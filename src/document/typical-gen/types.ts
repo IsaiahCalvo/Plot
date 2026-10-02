@@ -321,6 +321,13 @@ export interface CableSpec {
   inBox?: boolean;
   /** Conductors broken out inside the junction box, by colour, left to right. Default: every conductor. */
   boxConductors?: string[];
+  /**
+   * The box conductors the cable's column centres on (default: all of them).
+   * Galaxy B3: White/Green sit where Galaxy draws its REX pair, the cut spares
+   * fan to the right; SE-011 B4: Green/White stay put, the sensor's power pair
+   * runs through on their left.
+   */
+  boxCenter?: string[];
   /** Column over these terminals' pins (SE-011 B4: L2 over relay 1) instead of over all its landings. */
   columnOver?: TermRef[];
   /** Then this far right of them, points (SE-011 G1: a pitch past the motion sensor's power pins). */

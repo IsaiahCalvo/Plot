@@ -111,7 +111,10 @@ export const DOOR_MAGLOCK: TypicalSpec = {
     {
       id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel", tickSide: "left", topTickSide: "right", homeDx: -2.23,
       columnOver: lands("REX", "Relay 1 C", "Relay 1 NO"),
-      boxConductors: ["Green", "White"],
+      // Isaiah's four-conductor REX: Red/Black (sensor power) run through the box unspliced, left of the
+      // Green/White REX pair the button is spliced onto, so every conductor can be tested in the box.
+      boxConductors: ["Black", "Red", "Green", "White"],
+      boxCenter: ["Green", "White"],
       conductors: [
         { color: "Black", to: lands("REX", "Power -") },
         { color: "Red", to: lands("REX", "Power +") },

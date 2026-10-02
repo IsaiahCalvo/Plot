@@ -72,3 +72,15 @@ describe("DS160 DIP notes", () => {
     expect(gen.rexPushButton().nameLines).toEqual(["Pneumatic Push Button", "(Form Z Contact)"]);
   });
 });
+
+describe("B4's sensor power in the junction box (audit/doors-v10-fixes.md)", () => {
+  const l2 = gen.DOOR_MAGLOCK.cables.find((c) => c.id === "L2")!;
+  it("breaks out all four L2 conductors, Green/White where the splices are", () => {
+    expect(l2.boxConductors).toEqual(["Black", "Red", "Green", "White"]);
+    expect(l2.boxCenter).toEqual(["Green", "White"]);
+  });
+  it("splices nothing onto Red or Black", () => {
+    const ends = (gen.DOOR_MAGLOCK.boxSplices ?? []).flatMap((s) => s.ends.filter((e) => e.cable === "L2").map((e) => e.color));
+    expect(ends.sort()).toEqual(["Green", "White"]);
+  });
+});

@@ -260,7 +260,9 @@ function planStrips(spec: TypicalSpec, columns: Map<string, number>, pinX: (t: T
     const last = through[through.length - 1];
     let x = 1;
     if (last) {
-      const order = conductorOrder(last, pinX);
+      // A spliced cable's spares are cut in the box and never reach the strip (Galaxy B3's L2).
+      const cut = last.inBox || (spec.boxSplices ?? []).some((q) => q.ends.some((e) => e.cable === last.id));
+      const order = conductorOrder(last, pinX).filter((i) => !(cut && last.conductors[i]!.spare));
       const firstUsed = order.findIndex((i) => last.conductors[i]!.to.length);
       const bx = columns.get(last.id)! + (firstUsed - (order.length - 1) / 2) * PIN_PITCH;
       const pinIndex = names.indexOf(assign.get(`${last.id}#${order[firstUsed]}`)!);

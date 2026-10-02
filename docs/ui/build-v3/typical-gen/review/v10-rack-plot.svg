@@ -24,6 +24,9 @@
 <circle cx="3.2497" cy="1.7899" r="0.0146" stroke-width="0.0035" fill="none"/>
 <circle cx="3.333" cy="1.7899" r="0.0146" stroke-width="0.0035" fill="none"/>
 <rect x="2.8122" y="1.8681" width="0.2083" height="0.0208" stroke-width="0.0069" fill="none"/>
+<line x1="2.9163" y1="1.9653" x2="2.9163" y2="1.8889" stroke-width="0.0035"/>
+<path d="M2.9631 2.0122C2.9631 1.9863 2.9422 1.9653 2.9163 1.9653C2.8905 1.9653 2.8694 1.9863 2.8694 2.0122C2.8694 2.0381 2.8905 2.0591 2.9163 2.0591C2.9422 2.0591 2.9631 2.0381 2.9631 2.0122" stroke-width="0.0069" fill="#ffffff"/>
+<text x="2.9163" y="2.0334" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">7</text>
 <rect x="3.8851" y="2.6285" width="0.1146" height="0.1875" stroke-width="0.0069" fill="none"/>
 <line x1="4.0796" y1="2.8122" x2="3.9997" y2="2.7222" stroke-width="0.0035"/>
 <path d="M4.1576 2.8472C4.1576 2.8214 4.1366 2.8004 4.1108 2.8004C4.0849 2.8004 4.0638 2.8214 4.0638 2.8472C4.0638 2.8732 4.0849 2.8942 4.1108 2.8942C4.1366 2.8942 4.1576 2.8732 4.1576 2.8472" stroke-width="0.0069" fill="#ffffff"/>
@@ -55,9 +58,6 @@
 <line x1="2.6424" y1="1.936" x2="2.7809" y2="1.8681" stroke-width="0.0035"/>
 <path d="M2.6472 1.9566C2.6472 1.9308 2.6262 1.9098 2.6004 1.9098C2.5745 1.9098 2.5534 1.9308 2.5534 1.9566C2.5534 1.9826 2.5745 2.0035 2.6004 2.0035C2.6262 2.0035 2.6472 1.9826 2.6472 1.9566" stroke-width="0.0069" fill="#ffffff"/>
 <text x="2.6004" y="1.9778" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">3</text>
-<line x1="2.635" y1="2.0396" x2="2.8122" y2="1.8785" stroke-width="0.0035"/>
-<path d="M2.6472 2.0712C2.6472 2.0454 2.6262 2.0244 2.6004 2.0244C2.5745 2.0244 2.5534 2.0454 2.5534 2.0712C2.5534 2.0972 2.5745 2.1181 2.6004 2.1181C2.6262 2.1181 2.6472 2.0972 2.6472 2.0712" stroke-width="0.0069" fill="#ffffff"/>
-<text x="2.6004" y="2.0924" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">7</text>
 <text x="4.274" y="0.7778" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Field Cables to</text>
 <text x="4.274" y="0.8474" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">above finished ceiling</text>
 <polyline points="4.2458,0.7951 4.1833,0.7951 3.208,0.7951" stroke-width="0.0035" fill="none"/>
@@ -99,7 +99,7 @@
 <text x="0.4725" y="6.2044" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">6. Plug the line cords into the rack power strip. Do not use extension cords.</text>
 <text x="0.4725" y="6.3711" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">7. UTI1 interface: PBX loop start trunk port on the TRUNK/PAGE PORT jack. Slide switches: GS/LS to LS, TRUNK/STATION to TRUNK. Trunk disconnect is off by default (feature code 14,</text>
 <text x="0.4725" y="6.4544" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">UTI1 manual addendum). This typical leaves it off, because it works only if the PBX gives disconnect supervision on that trunk port. If the port has it, enable it (feature code 15) so the UTI1</text>
-<text x="0.4725" y="6.5378" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">releases the trunk when a caller leaves the page line open. GND STRT is used only with a ground start trunk: leave it unconnected. The centre two conductors of the TRUNK/PAGE PORT</text>
+<text x="0.4725" y="6.5378" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">releases the trunk when a caller leaves the page line open. GND STRT is used only with a ground start trunk: leave it unconnected. The center two conductors of the TRUNK/PAGE PORT</text>
 <text x="0.4725" y="6.6211" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">jack are Tip and Ring (24 VDC) and have a specific polarity: if the trunk port needs the opposite polarity, use a reversing modular cord or reverse Tip and Ring at a modular block (UTI1</text>
 <text x="0.4725" y="6.7044" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">manual p. 7).</text>
 <text x="0.4725" y="6.8711" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">8. One building: the telephone system's trunk port and this rack are on the same premises. Paging a second building over the network needs a Bogen MVP130BG at each end between the</text>

@@ -39,7 +39,8 @@ function conductorX(plan: WiringPlan, c: CableSpec, color: string): number {
   const shown = shownOf(c);
   const i = shown.indexOf(color);
   if (i < 0) throw new Error(`Cable ${c.id}: ${color} is not broken out in the junction box`);
-  return plan.columns.get(c.id)! + (i - (shown.length - 1) / 2) * SE.pitch;
+  const ends = (c.boxCenter ?? [shown[0]!, shown[shown.length - 1]!]).map((k) => shown.indexOf(k));
+  return plan.columns.get(c.id)! + (i - (Math.min(...ends) + Math.max(...ends)) / 2) * SE.pitch;
 }
 
 const netOf = (c: CableSpec, color: string) => `${c.id}#${c.conductors.findIndex((k) => k.color === color)}`;

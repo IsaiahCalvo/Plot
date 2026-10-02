@@ -117,7 +117,12 @@ export function rackView(view: AvView, parts: PartSpec[], aff: Record<string, nu
     const bt = bar.size.w * S * (2 / 3);
     const by = py + U * S + 1 * S;
     out.push({ t: "rect", x: rx + rail, y: by, w: bl, h: bt, sw: WEIGHT.box, tag: `part:${bar.id}` });
-    keyLeft(bar, rx + rail, by + bt / 2);
+    // Keyed from below: a short straight leader up into the bar's underside, so it passes no corner
+    // or rail and cannot read as a second pointer to the rack (keyed at that corner from the left).
+    if (keys.has(bar.id)) {
+      const r = BUBBLE_R * keyBubbleScale(keys.get(bar.id)!);
+      key(bar, rx + rail + bl / 2, by + bt, 0, rTop + rh - by - bt + pt(4) + r);
+    }
   }
   if (rec && strip) {
     const recX = rx + rw + 6 * S;
