@@ -49,14 +49,15 @@ export function matchLineText(targetSheetId: string | null, sheetExists: (sheetI
 }
 
 /**
- * The turn that runs text along a to b and keeps it upright: in (-90, 90]
- * degrees, clockwise on screen (y down). A line drawn right to left or
- * straight down reads the same as one drawn the other way.
+ * The turn that runs text along a to b and keeps it upright: in [-90, 90)
+ * degrees, clockwise on screen (y down). A line drawn right to left reads the
+ * same as one drawn the other way, and a vertical line's words read from the
+ * bottom up, from the sheet's right edge, as drafting sets them.
  */
 export function uprightAngleDeg(a: Point, b: Point): number {
   let deg = (Math.atan2(b.yIn - a.yIn, b.xIn - a.xIn) * 180) / Math.PI;
-  if (deg > 90 + 1e-9) deg -= 180;
-  else if (deg <= -90 + 1e-9) deg += 180;
+  if (deg >= 90 - 1e-9) deg -= 180;
+  else if (deg < -90 - 1e-9) deg += 180;
   return Math.abs(deg) < 1e-9 ? 0 : deg;
 }
 

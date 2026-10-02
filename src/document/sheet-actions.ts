@@ -157,6 +157,17 @@ export function applyRenumber<H extends SheetHost>(host: H, ids: ReadonlyMap<str
 }
 
 /**
+ * A match line that named a deleted Sheet names none, so its label reads
+ * MATCH LINE and a new Sheet later given that number is not named by mistake.
+ */
+function dropMatchTargets(sheet: Sheet, gone: ReadonlySet<string>): Sheet {
+  const named = (shape: Sheet["shapes"][number]): boolean =>
+    shape.geom.kind === "matchline" && shape.geom.targetSheetId !== null && gone.has(shape.geom.targetSheetId);
+  if (!sheet.shapes.some(named)) return sheet;
+  return { ...sheet, shapes: sheet.shapes.map((shape) => (named(shape) && shape.geom.kind === "matchline" ? { ...shape, geom: { ...shape.geom, targetSheetId: null } } : shape)) };
+}
+
+/**
  * Delete a Sheet. Its Devices become Unplaced (kept, back in the Unplaced
  * well) or are deleted with it, his choice. A Patching Schedule Sheet takes
  * the whole Patching Schedule off the Sheets, since its pages are one table;
@@ -180,7 +191,7 @@ function deleteSheet<H extends SheetHost>(host: H, sheetId: string, fate: SheetD
   } else {
     devices = devices.map((device) => (onIt(device) ? { ...device, placement: { kind: "unplaced" as const } } : device));
   }
-  const sections = host.sections.map((item) => ({ ...item, sheets: item.sheets.filter((one) => !gone.has(one.id)) }));
+  const sections = host.sections.map((item) => ({ ...item, sheets: item.sheets.filter((one) => !gone.has(one.id)).map((one) => dropMatchTargets(one, gone)) }));
   const lastOpenSheetId = host.lastOpenSheetId && gone.has(host.lastOpenSheetId) ? null : host.lastOpenSheetId;
   // The gap stays: B01, B03 is right after deleting B02 (spec story 27).
   return { ...host, sections, devices, lastOpenSheetId };

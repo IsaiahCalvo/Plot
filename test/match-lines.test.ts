@@ -55,15 +55,16 @@ describe("the text stays upright", () => {
   it("runs along the line, never upside down or reading downward", () => {
     expect(uprightAngleDeg(P(0, 0), P(5, 0))).toBe(0);
     expect(uprightAngleDeg(P(5, 0), P(0, 0))).toBe(0);
-    expect(uprightAngleDeg(P(0, 0), P(0, 5))).toBeCloseTo(-90 + 180, 6);
-    expect(uprightAngleDeg(P(0, 5), P(0, 0))).toBeCloseTo(90, 6);
+    // Vertical words read from the bottom up, whichever way the line was drawn.
+    expect(uprightAngleDeg(P(0, 0), P(0, 5))).toBeCloseTo(-90, 6);
+    expect(uprightAngleDeg(P(0, 5), P(0, 0))).toBeCloseTo(-90, 6);
     expect(uprightAngleDeg(P(0, 0), P(3, 3))).toBeCloseTo(45, 6);
     expect(uprightAngleDeg(P(3, 3), P(0, 0))).toBeCloseTo(45, 6);
     expect(uprightAngleDeg(P(0, 3), P(3, 0))).toBeCloseTo(-45, 6);
     for (const [a, b] of [[P(1, 1), P(-4, 2)], [P(0, 0), P(-1, -6)], [P(2, 2), P(2.1, 9)]] as const) {
       const deg = uprightAngleDeg(a, b);
-      expect(deg).toBeGreaterThan(-90);
-      expect(deg).toBeLessThanOrEqual(90);
+      expect(deg).toBeGreaterThanOrEqual(-90);
+      expect(deg).toBeLessThan(90);
     }
   });
 
@@ -147,5 +148,10 @@ describe("the issued PDF", () => {
     const streams = await pageStreams(doc);
     expect(streams).toContain("(MATCH LINE) Tj");
     expect(streams).not.toContain("SEE B02");
+    // It names no Sheet now, so a new Sheet that takes the number B02 is not named by mistake.
+    expect(lineOf(doc).targetSheetId).toBeNull();
+    const added = apply(doc, { type: "createSheet", section: "B", buildingFloor: 2 });
+    expect(findSheet(added, "B2")).toBeDefined();
+    expect(lineOf(added).targetSheetId).toBeNull();
   });
 });
