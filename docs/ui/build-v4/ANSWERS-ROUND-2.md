@@ -27,3 +27,10 @@ Built 2026-10-02 on `claude/gallant-brahmagupta-12ilw6`. Each ruling is also one
 - L1 no longer names Remee 725936 for card readers. Say if readers should keep it; the PIM then needs its own code.
 - 6U and 18U racks need part numbers (EWR is 8 to 16U).
 - An intercom door gets its own AC12. Say if the TD53 should need no controller at all.
+
+## Tests
+
+- `npx tsc --noEmit`: clean.
+- `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`: 167 files passed, 3 skipped (env-gated); 2163 tests passed, 3 skipped, 0 failed.
+- `npm run test:walk`: 97 steps, 0 failures (throwaway jobs root).
+- `scripts/answers-round2-look.mjs`: 6 of 6.
