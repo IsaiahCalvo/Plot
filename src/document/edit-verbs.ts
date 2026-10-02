@@ -61,6 +61,7 @@ function outcome(result: EditResult): EditOutcome {
     items: [
       ...result.picked.shapes.map((id) => ({ kind: "shape" as const, id })),
       ...result.picked.devices.map((id) => ({ kind: "device" as const, id })),
+      ...(result.picked.pathways ?? []).map((id) => ({ kind: "pathway" as const, id })),
     ],
   };
 }
@@ -75,6 +76,7 @@ function withOriginals(picks: EditPicks, copies: EditResult): EditResult {
     picked: {
       shapes: [...picks.shapes.map((s) => s.id), ...copies.picked.shapes],
       devices: [...picks.devices.map((d) => d.id), ...copies.picked.devices],
+      pathways: [...(picks.pathways ?? []).map((p) => p.id), ...(copies.picked.pathways ?? [])],
     },
   };
 }
@@ -91,7 +93,7 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
     return sheetOnly(ctx, done.sheet, done.made);
   }
   if (edit.verb === "paste") {
-    refuseLockedPicks(ctx.sheet, ctx.layers, { shapes: [...edit.clip.shapes], devices: [...edit.clip.devices] }, verb);
+    refuseLockedPicks(ctx.sheet, ctx.layers, { shapes: [...edit.clip.shapes], devices: [...edit.clip.devices], pathways: [...(edit.clip.pathways ?? [])] }, verb);
     return outcome(pasteClip({ sheet: ctx.sheet, devices: ctx.devices, stencil: ctx.stencil, clip: edit.clip, dxIn: edit.dxIn, dyIn: edit.dyIn }));
   }
   const picks = picksOn(ctx.sheet, ctx.devices, edit.items);

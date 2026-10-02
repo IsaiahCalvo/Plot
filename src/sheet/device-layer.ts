@@ -7,6 +7,7 @@ import { figureSvg } from "./figures.ts";
 import { tileWords } from "./stencil.ts";
 import { sheetBubbleIn, tagSizePt } from "../document/print-devices.ts";
 import { bubbleSvg, bubbleTextOf } from "../document/tag-bubble.ts";
+import { drawnAt, fanShifts } from "../document/device-fan.ts";
 
 /**
  * The Devices on the open Sheet. A Sheet can carry 500 of them, so the layer is
@@ -106,9 +107,12 @@ export function renderDeviceLayerHtml(input: {
     ...(input.selectedDeviceId ? [input.selectedDeviceId] : []),
   ]);
   const blocks = new Map(input.document.stencil.blocks.map((block) => [block.id, block]));
+  // Two on one spot draw side by side, as the PDF prints them (device-fan.ts).
+  const shifts = fanShifts(input.document.devices, input.sheetId);
   const shown = input.document.devices
     .filter((device): device is Placed => device.placement.kind === "placed" && device.placement.sheetId === input.sheetId)
-    .filter((device) => !sheet || !isLayerHidden(sheet.layerStates, device.layerId));
+    .filter((device) => !sheet || !isLayerHidden(sheet.layerStates, device.layerId))
+    .map((device) => drawnAt(device, shifts));
   const diameterIn = sheetBubbleIn(input.document, shown);
   const bubble: BubbleOn = diameterIn ? { diameterIn, sizePt: tagSizePt(input.document.tagSizePt) } : null;
   const marks: MarkPart[] = shown

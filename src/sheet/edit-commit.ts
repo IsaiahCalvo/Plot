@@ -27,10 +27,19 @@ export function bearing(from: Point, to: Point): number {
   return (Math.atan2(-(to.yIn - from.yIn), to.xIn - from.xIn) * 180) / Math.PI;
 }
 
+function pointsBox(points: readonly Point[]): { xIn: number; yIn: number; widthIn: number; heightIn: number } {
+  const xs = points.map((p) => p.xIn);
+  const ys = points.map((p) => p.yIn);
+  const x0 = Math.min(...xs);
+  const y0 = Math.min(...ys);
+  return { xIn: x0, yIn: y0, widthIn: Math.max(...xs) - x0, heightIn: Math.max(...ys) - y0 };
+}
+
 export function middleOf(picks: EditPicks): Point {
   const boxes = [
     ...picks.shapes.map((shape) => geomBox(shape.geom)),
     ...picks.devices.flatMap((device) => (device.placement.kind === "placed" ? [deviceBox(device.placement)] : [])),
+    ...(picks.pathways ?? []).map((pathway) => pointsBox(pathway.points)),
   ];
   if (boxes.length === 0) return { xIn: 0, yIn: 0 };
   const x0 = Math.min(...boxes.map((b) => b.xIn));

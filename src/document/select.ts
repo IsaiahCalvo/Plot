@@ -14,6 +14,7 @@ import {
 } from "./shapes.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { Device } from "./device.ts";
+import { polylineToBox } from "./pathways.ts";
 import { emptySelection, findMarker, findNote, type Marker, type PlotSelection } from "./notes.ts";
 
 export type PickKind = "device" | "shape" | "note" | "marker" | "pathway";
@@ -114,11 +115,22 @@ function noteLayerId(sheet: Sheet): string | null {
   return sheet.notes?.layerId ?? null;
 }
 
+/** One thing a window or crossing can pick; a route also carries its points. */
+type Pickable = { item: PickItem; box: Box; layerId: string; points?: readonly Point[] };
+
+function pointsBox(points: readonly Point[]): Box {
+  const xs = points.map((p) => p.xIn);
+  const ys = points.map((p) => p.yIn);
+  const x0 = Math.min(...xs);
+  const y0 = Math.min(...ys);
+  return { xIn: x0, yIn: y0, widthIn: Math.max(...xs) - x0, heightIn: Math.max(...ys) - y0 };
+}
+
 export function pickablesOnSheet(input: {
   sheet: Sheet;
   devices: readonly Device[];
-}): { item: PickItem; box: Box; layerId: string }[] {
-  const found: { item: PickItem; box: Box; layerId: string }[] = [];
+}): Pickable[] {
+  const found: Pickable[] = [];
   for (const device of input.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== input.sheet.id) {
       continue;
@@ -133,6 +145,12 @@ export function pickablesOnSheet(input: {
       continue;
     }
     found.push({ item: { kind: "shape", id: shape.id }, box: shapeBox(shape), layerId: shape.layerId });
+  }
+  for (const pathway of input.sheet.pathways ?? []) {
+    if (!visibleOnSheet(input.sheet, pathway.layerId)) {
+      continue;
+    }
+    found.push({ item: { kind: "pathway", id: pathway.id }, box: pointsBox(pathway.points), layerId: pathway.layerId, points: pathway.points });
   }
   for (const marker of input.sheet.markers) {
     if (!visibleOnSheet(input.sheet, marker.layerId)) {
@@ -188,8 +206,9 @@ export function pickByCrossing(input: {
   y1: number;
 }): PickItem[] {
   const outer = normalizeBox(input.x0, input.y0, input.x1, input.y1);
+  // A route is crossed when one of its legs enters the box, not its bounds.
   const hits = pickablesOnSheet(input)
-    .filter((entry) => boxesOverlap(entry.box, outer))
+    .filter((entry) => (entry.points ? polylineToBox(entry.points, outer) === 0 : boxesOverlap(entry.box, outer)))
     .map((entry) => entry.item);
   return expandGroups(groupsOfSheet(input.groups, input.sheet.id), uniquePicks(hits));
 }

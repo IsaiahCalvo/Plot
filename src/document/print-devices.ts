@@ -12,6 +12,7 @@ import { geometryForSnap, type SnapSegment } from "./snap.ts";
 import { TAG_FONT, tagCharSpacingPt, tagWidthIn } from "./print-tag-font.ts";
 import { shapePrintPaths } from "./print-shape-geometry.ts";
 import { frameOf } from "./frame-hold.ts";
+import { drawnAt, fanShifts } from "./device-fan.ts";
 import { LEADER_FROM_IN, placeBubbles } from "./bubble-place.ts";
 import { BUBBLE_STROKE_IN, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleTextOf, type BubbleHost } from "./tag-bubble.ts";
 
@@ -258,6 +259,17 @@ function tagBounds(sheet: Sheet, originX: number, originY: number): { left: numb
 
 const tagCache = new WeakMap<Sheet, { devices: readonly Device[]; pt: number; key: unknown[]; tags: Map<string, PaperTag> }>();
 
+/**
+ * The Devices this Sheet draws, on visible Layers, each where its glyph is
+ * drawn: two on one spot sit side by side, so both symbols show (device-fan.ts).
+ */
+export function shownDevices(document: { readonly devices: readonly Device[] }, sheet: Sheet): Placed[] {
+  const shifts = fanShifts(document.devices, sheet.id);
+  return placedDevicesOnSheet(document.devices, sheet.id)
+    .filter((device): device is Placed => device.placement.kind === "placed" && !isLayerHidden(sheet.layerStates, device.layerId))
+    .map((device) => drawnAt(device, shifts));
+}
+
 /** The shared diameter of this Sheet's bubbles, or undefined for plain name tags. */
 export function sheetBubbleIn(document: TagDocument, devices: readonly Device[]): number | undefined {
   if (!bubblesOn(document)) return undefined;
@@ -277,9 +289,7 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: rea
   if (cached && cached.devices === document.devices && cached.pt === pt && cached.key.every((item, index) => item === key[index])) {
     return cached.tags;
   }
-  const devices = placedDevicesOnSheet(document.devices, sheet.id).filter(
-    (device): device is Placed => device.placement.kind === "placed" && !isLayerHidden(sheet.layerStates, device.layerId),
-  );
+  const devices = shownDevices(document, sheet);
   const bubbleIn = sheetBubbleIn(document, devices);
   const tags = new Map<string, PaperTag>();
   for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), planText)) {
@@ -292,9 +302,7 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: rea
 /** Every placed Device on a visible layer: its Block figure, then its tag. */
 export function drawDevices(page: PdfPageBuilder, document: TagDocument & { stencil: Stencil }, sheet: Sheet, planText?: readonly PlanTextBox[]): void {
   const view = viewportBoxInches(sheet);
-  const devices = placedDevicesOnSheet(document.devices, sheet.id).filter(
-    (device): device is Placed => device.placement.kind === "placed" && !isLayerHidden(sheet.layerStates, device.layerId),
-  );
+  const devices = shownDevices(document, sheet);
   if (planNeedsCasing(sheet)) {
     // `.device-layer.is-cased`: a white plate under each glyph over a Color Underlay.
     page.fillRgb("#ffffff");
@@ -309,7 +317,7 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
     const block = findBlock(document.stencil, device.blockId);
     const p = device.placement;
     if (block) {
-      page.raw(figureOperators(block.figure, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn));
+      page.raw(figureOperators(block.figure, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, "black"));
     }
   }
   const bubbleIn = sheetBubbleIn(document, devices);

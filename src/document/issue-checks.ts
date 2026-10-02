@@ -1,4 +1,5 @@
 import type { Device } from "./device.ts";
+import { stacksOn } from "./device-fan.ts";
 import { drawingScaleForSheet } from "./scale.ts";
 import { authoredSheets, drawingNumber, type PlotLike } from "./sheet.ts";
 
@@ -10,7 +11,9 @@ import { authoredSheets, drawingNumber, type PlotLike } from "./sheet.ts";
 export type SetWarning =
   | { readonly kind: "unplaced"; readonly tags: readonly string[] }
   | { readonly kind: "noScale"; readonly sheetId: string; readonly number: string }
-  | { readonly kind: "noSystems"; readonly sheetId: string; readonly numbers: readonly string[] };
+  | { readonly kind: "noSystems"; readonly sheetId: string; readonly numbers: readonly string[] }
+  /** Devices on one spot: the plan draws them side by side, so a quiet note, not a stop. */
+  | { readonly kind: "sameSpot"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[] };
 
 type Host = PlotLike & { readonly devices: readonly Device[] };
 
@@ -27,6 +30,11 @@ export function setWarnings(host: Host): SetWarning[] {
   for (const sheet of sheets) {
     if (sheet.viewport.underlay && !drawingScaleForSheet(sheet)) {
       out.push({ kind: "noScale", sheetId: sheet.id, number: drawingNumber(sheet.id) });
+    }
+  }
+  for (const sheet of sheets) {
+    for (const stack of stacksOn(host.devices, sheet.id)) {
+      out.push({ kind: "sameSpot", sheetId: sheet.id, number: drawingNumber(sheet.id), tags: stack.map((device) => device.name) });
     }
   }
   const blank = sheets.filter((sheet) => !sheet.titleBlock.systemsDescription.trim());
@@ -52,5 +60,7 @@ export function setWarningText(warning: SetWarning): string {
       return `${warning.number} has a floor plan but no Drawing Scale, so it prints NTS.`;
     case "noSystems":
       return `Systems Description is blank on ${warning.numbers.length === 1 ? warning.numbers[0] : listed(warning.numbers)}.`;
+    case "sameSpot":
+      return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;
   }
 }

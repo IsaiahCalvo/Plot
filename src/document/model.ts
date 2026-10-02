@@ -5,8 +5,8 @@ import { withTextBackground, type TextBackground } from "./text-background.ts";
 import { validatePlotName } from "./names.ts";
 import { applyDimensionAction, type DimensionAction } from "./dimension-actions.ts";
 import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
-import { applyPathwayAction, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
-import { pathwaysField, prunePathwayLinks } from "./pathways.ts";
+import { applyPathwayAction, carryPathwaysOn, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
+import { followMovedDevices, pathwaysField, prunePathwayLinks } from "./pathways.ts";
 import { renumberDevicesOn, type RenumberAction } from "./renumber.ts";
 import { applySheetAction, nextFreeSheetId, type SheetAction } from "./sheet-actions.ts";
 import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from "./manage-actions.ts";
@@ -492,7 +492,7 @@ export type PlotAction =
   | { readonly type: "setDeviceView"; readonly deviceId: string; readonly view: DeviceViewPatch }
   /** Pin a Device's tag where he dragged it, or null to let Plot place it again. */
   | { readonly type: "setDeviceTag"; readonly deviceIds: readonly string[]; readonly at: { readonly dxIn: number; readonly dyIn: number } | null }
-  | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number }
+  | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number; readonly pathwayIds?: readonly string[] }
   | { readonly type: "resizeBlockOnSheet"; readonly sheetId: string; readonly blockId: string; readonly widthIn: number; readonly heightIn: number }
   | { readonly type: "resizeSheetByRatio"; readonly sheetId: string; readonly ratio: number }
   | { readonly type: "renameLayer"; readonly layerId: string; readonly name: string }
@@ -519,7 +519,7 @@ export type PlotAction =
   | { readonly type: "drawCircle"; readonly sheetId: string; readonly construction: CircleConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawArc"; readonly sheetId: string; readonly construction: ArcConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "bendShape"; readonly sheetId: string; readonly shapeId: string; readonly mid: DrawPoint | null; readonly zoom?: number }
-  | { readonly type: "moveShapes"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly dxIn: number; readonly dyIn: number }
+  | { readonly type: "moveShapes"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly dxIn: number; readonly dyIn: number; readonly pathwayIds?: readonly string[] }
   | { readonly type: "copyShape"; readonly sheetId: string; readonly shapeId: string; readonly dxIn: number; readonly dyIn: number }
   | { readonly type: "arrayShape"; readonly sheetId: string; readonly shapeId: string; readonly dxIn: number; readonly dyIn: number; readonly count: number }
   | { readonly type: "scaleShape"; readonly sheetId: string; readonly shapeId: string; readonly ratio: number; readonly origin: DrawPoint }
@@ -1559,12 +1559,18 @@ function setSchedulesInStep(before: PlotDocument, after: PlotDocument): PlotDocu
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
 
-/** A Device deleted, unplaced or moved to another Sheet drops off every Pathway, in the same step (pathways.ts). */
+/**
+ * A Device deleted, unplaced or moved to another Sheet drops off every
+ * Pathway, and a Device moved on its Sheet takes its route points with it,
+ * in the same step (pathways.ts).
+ */
 function pathwaysInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (after === before || after.devices === before.devices) return after;
   let changed = false;
+  const beforeSheets = new Map(before.sections.flatMap((section) => section.sheets.map((sheet) => [sheet.id, sheet] as const)));
   const sections = after.sections.map((section) => {
-    const sheets = prunePathwayLinks(section.sheets, after.devices);
+    const followed = followMovedDevices(section.sheets, beforeSheets, before.devices, after.devices);
+    const sheets = prunePathwayLinks(followed ?? section.sheets, after.devices) ?? followed;
     if (!sheets) return section;
     changed = true;
     return { ...section, sheets };
@@ -2007,7 +2013,10 @@ function applyActionCore(input: {
       const devices = wrapSelectError(() =>
         moveDevicesOn({ devices: document.devices, sheet, deviceIds: action.deviceIds, dxIn: action.dxIn, dyIn: action.dyIn }),
       );
-      return withDevices(document, devices, input.now);
+      // Picked routes ride the same move, so they are not bent a second time by the Devices they serve.
+      const moved = withDevices(document, devices, input.now);
+      if (!action.pathwayIds?.length) return moved;
+      return updateSheet(moved, sheet.id, wrapDrawError(() => carryPathwaysOn(sheet, action.pathwayIds!, (p) => ({ xIn: p.xIn + action.dxIn, yIn: p.yIn + action.dyIn }))), input.now);
     }
     case "setDeviceView": {
       const at = document.devices.findIndex((device) => device.id === action.deviceId);
@@ -2175,7 +2184,9 @@ function applyActionCore(input: {
       }));
     case "moveShapes":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => stretchJoinedWalls(sheet, moveShapesOn(sheet, action.shapeIds, action.dxIn, action.dyIn), action.shapeIds)),
+        sheet: wrapDrawError(() =>
+          carryPathwaysOn(stretchJoinedWalls(sheet, action.shapeIds.length ? moveShapesOn(sheet, action.shapeIds, action.dxIn, action.dyIn) : sheet, action.shapeIds), action.pathwayIds ?? [], (p) => ({ xIn: p.xIn + action.dxIn, yIn: p.yIn + action.dyIn })),
+        ),
       }));
     case "copyShape":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
