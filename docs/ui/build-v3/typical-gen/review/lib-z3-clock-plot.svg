@@ -11,6 +11,17 @@
 <rect x="3.6474" y="1.6194" width="0.0725" height="0.58" stroke-width="0.0069" fill="#fff"/>
 <path d="M3.7305 1.9094C3.7305 1.8835 3.7095 1.8625 3.6837 1.8625C3.6579 1.8625 3.6367 1.8835 3.6367 1.9094C3.6367 1.9353 3.6579 1.9563 3.6837 1.9563C3.7095 1.9563 3.7305 1.9353 3.7305 1.9094" stroke-width="0.0069" fill="#ffffff"/>
 <text x="3.6837" y="1.9306" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">1</text>
+<polyline points="3.7199,1.5577 3.5459,1.5577 3.5459,2.261 3.7199,2.261" stroke-width="0.0069" fill="none"/>
+<line x1="3.5459" y1="1.6749" x2="3.6335" y2="1.6749" stroke-width="0.0035"/>
+<line x1="3.5459" y1="1.7921" x2="3.6335" y2="1.7921" stroke-width="0.0035"/>
+<line x1="3.5459" y1="1.9094" x2="3.6335" y2="1.9094" stroke-width="0.0035"/>
+<line x1="3.5459" y1="2.0266" x2="3.6335" y2="2.0266" stroke-width="0.0035"/>
+<line x1="3.5459" y1="2.1438" x2="3.6335" y2="2.1438" stroke-width="0.0035"/>
+<line x1="3.5798" y1="1.5577" x2="3.5798" y2="2.261" stroke-width="0.0035"/>
+<line x1="3.6136" y1="1.5577" x2="3.6136" y2="2.261" stroke-width="0.0035"/>
+<line x1="3.3922" y1="1.5285" x2="3.5459" y2="1.6163" stroke-width="0.0035"/>
+<path d="M3.3983 1.5052C3.3983 1.4794 3.3773 1.4584 3.3515 1.4584C3.3257 1.4584 3.3046 1.4794 3.3046 1.5052C3.3046 1.5312 3.3257 1.5522 3.3515 1.5522C3.3773 1.5522 3.3983 1.5312 3.3983 1.5052" stroke-width="0.0069" fill="#ffffff"/>
+<text x="3.3515" y="1.5264" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">2</text>
 <path d="M0.6024 3.3434C0.6024 3.3176 0.5814 3.2966 0.5556 3.2966C0.5297 3.2966 0.5086 3.3176 0.5086 3.3434C0.5086 3.3694 0.5297 3.3904 0.5556 3.3904C0.5814 3.3904 0.6024 3.3694 0.6024 3.3434" stroke-width="0.0069" fill="#ffffff"/>
 <text x="0.5556" y="3.3646" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="middle" stroke="none">1</text>
 <text x="0.6496" y="3.3646" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Sapling, Wireless Analog Clock, 16 in, Battery, SAL-4BS-16R-0</text>

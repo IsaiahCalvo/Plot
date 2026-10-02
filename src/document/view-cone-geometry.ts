@@ -1,7 +1,8 @@
 import type { CameraLens } from "./typical-gen/camera-lens.ts";
+import { along, rangeShape, type RangePoint } from "./range-geometry.ts";
 import { DEFAULT_HEADING_DEG, purposeOf, viewAngleDeg, type DeviceView } from "./view-cone.ts";
 
-export type ConePoint = { readonly xIn: number; readonly yIn: number };
+export type ConePoint = RangePoint;
 
 export type ViewCone = {
   /** Floor reach in meters (what the cone's arc stands for). */
@@ -17,8 +18,6 @@ export type ViewCone = {
 
 const IN_PER_M = 1 / 0.0254;
 const RAD = Math.PI / 180;
-/** Arc points no further apart than this, in degrees. */
-const ARC_STEP_DEG = 3;
 
 /**
  * How far along its line of sight a lens still gives `pxPerM` across its
@@ -62,23 +61,8 @@ export function floorReachM(lens: CameraLens, angleDeg: number, pxPerM: number, 
   return d > h ? Math.sqrt(d * d - h * h) : 0;
 }
 
-/** A unit step along a compass heading on the page (y runs down). */
-function along(headingDeg: number): { dx: number; dy: number } {
-  return { dx: Math.sin(headingDeg * RAD), dy: -Math.cos(headingDeg * RAD) };
-}
-
 function fan(apex: ConePoint, headingDeg: number, angleDeg: number, r: number): ConePoint[] {
-  const steps = Math.max(2, Math.ceil(angleDeg / ARC_STEP_DEG));
-  const out: ConePoint[] = [];
-  const full = angleDeg >= 359.9;
-  if (!full) out.push(apex);
-  for (let i = 0; i <= steps; i += 1) {
-    if (full && i === steps) break;
-    const a = headingDeg - angleDeg / 2 + (angleDeg * i) / steps;
-    const { dx, dy } = along(a);
-    out.push({ xIn: apex.xIn + dx * r, yIn: apex.yIn + dy * r });
-  }
-  return out;
+  return rangeShape(apex, headingDeg, angleDeg, r);
 }
 
 /**

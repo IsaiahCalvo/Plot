@@ -1,0 +1,69 @@
+/**
+ * How far wireless gear reaches, one vendor-neutral row per product, like the
+ * camera lenses (typical-gen/camera-lens.ts). Keyed "Maker PartNumber" the way
+ * a Typical's key row names it. Each row says where its number came from
+ * (docs/ui/build-v4/TOOLS-2.md has the table).
+ *
+ * Isaiah: "I use it for wireless locks to see the range I have of the
+ * gateways in the ceiling to see if they connect. Same thing for
+ * point-to-point. Point-to-point usually has an arc or degree of what it can
+ * reach."
+ */
+
+export type RadioRole = "gateway" | "radio";
+
+export type RadioReach = {
+  readonly role: RadioRole;
+  /** A gateway reaches all round; a radio sends a narrow beam. */
+  readonly kind: "circle" | "beam";
+  /** Reach in a real building (gateway: through normal walls), feet. */
+  readonly reachFt: number;
+  /** Beam width, degrees (3 dB, side to side). Beams only. */
+  readonly angleDeg?: number;
+  /** Where the number came from, for the panel's hint. */
+  readonly source: string;
+};
+
+const FT_PER_M = 3.28084;
+
+export const RADIO_REACH: { readonly [product: string]: RadioReach } = {
+  // Schlage PIM400-485 and PIM400-TD2 data sheets 104447, 104441: 200 ft with
+  // obstructions (normal building construction), 1000 ft clear line of sight.
+  "Schlage PIM400-485": { role: "gateway", kind: "circle", reachFt: 200, source: "Schlage data sheet 104447: 200 ft through normal walls" },
+  "Schlage PIM400-TD2": { role: "gateway", kind: "circle", reachFt: 200, source: "Schlage data sheet 104441: 200 ft through normal walls" },
+  // ENGAGE GWE Gateway data sheet 110842: 30 ft with obstructions, 100 ft line of sight.
+  "Schlage GWE": { role: "gateway", kind: "circle", reachFt: 30, source: "Schlage ENGAGE GWE data sheet 110842: 30 ft through normal walls" },
+  "Allegion GWE": { role: "gateway", kind: "circle", reachFt: 30, source: "Schlage ENGAGE GWE data sheet 110842: 30 ft through normal walls" },
+  // Aperio AH30 communication hub: "max. 25 m" to the locks.
+  "Assa Abloy AH30": { role: "gateway", kind: "circle", reachFt: Math.round(25 * FT_PER_M), source: "Assa Abloy Aperio AH30 data sheet: 25 m" },
+  // airFiber 60 LR tech specs (techspecs.ui.com): 1.6° at 3 dB, 12+ km.
+  "Ubiquiti AF60-LR": { role: "radio", kind: "beam", reachFt: Math.round(12_000 * FT_PER_M), angleDeg: 1.6, source: "Ubiquiti tech specs: 1.6° beam, 12 km" },
+};
+
+/**
+ * Starting figures when a Typical names the kind of gear but no product Plot
+ * knows. Not a maker's number: the panel says so and asks for the real one.
+ * The gateway figure is the low end of the makers' through-wall numbers
+ * (ENGAGE 30 ft), so a lock is flagged too soon rather than too late.
+ */
+export const GENERIC_REACH: { readonly [role in RadioRole]: RadioReach } = {
+  gateway: { role: "gateway", kind: "circle", reachFt: 30, source: "Plot's starting figure. Type the maker's reach." },
+  radio: { role: "radio", kind: "beam", reachFt: 1000, angleDeg: 10, source: "Plot's starting figure. Type the maker's beam and reach." },
+};
+
+export function reachForProduct(product: string | null | undefined): RadioReach | null {
+  if (!product) return null;
+  return RADIO_REACH[product.trim()] ?? null;
+}
+
+const GATEWAY_WORDS = /\b(gateway|panel interface module|PIM|communication hub|hub)\b/i;
+const RADIO_WORDS = /\b(point[- ]to[- ]point|PTP|bridge radio|wireless bridge|radio link|radio)\b/i;
+const LOCK_WORDS = /\bwireless lock/i;
+
+/** What a key row is to coverage: a gateway, a radio, a wireless lock, or nothing. */
+export function partRole(description: string): RadioRole | "lock" | null {
+  if (LOCK_WORDS.test(description)) return "lock";
+  if (GATEWAY_WORDS.test(description)) return "gateway";
+  if (RADIO_WORDS.test(description)) return "radio";
+  return null;
+}

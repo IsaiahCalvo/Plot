@@ -1,4 +1,5 @@
-import { calloutAnchor, type HeadStyle, type Shape, DEFAULT_ARROW_IN } from "./shapes.ts";
+import { cloudBorderPaths, drawsCloud } from "./cloud-border.ts";
+import { calloutAnchor, calloutKnee, type HeadStyle, type Shape, DEFAULT_ARROW_IN } from "./shapes.ts";
 import { cloudOutline } from "./cloud.ts";
 import { bodyInsetIn, headSizeIn, insetEnd, solidHeadPoints } from "./drawing-geometry.ts";
 import type { PathPointIn, PathSegmentIn } from "./pdf-write.ts";
@@ -82,6 +83,10 @@ export function shapePrintPaths(shape: Shape): PrintPath[] {
   const geom = shape.geom;
   const weight = shape.stroke.weightIn;
   const out: (PrintPath | null)[] = [];
+  if (drawsCloud(shape)) {
+    // Survey's scallops, one open stroke each, the same outline the desk paints.
+    return cloudBorderPaths(shape).map((sub) => ({ start: sub.start, segments: sub.segments.map((s) => ({ kind: "C" as const, ...s })), closed: false, paint: "stroke" as const }));
+  }
   if (geom.kind === "line" || geom.kind === "arrow") {
     const pts = geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b];
     const heads = geom.kind === "arrow" ? geom.heads : null;
@@ -135,9 +140,10 @@ export function shapePrintPaths(shape: Shape): PrintPath[] {
     const { origin: o, widthIn: w, heightIn: h } = geom;
     if (geom.kind === "callout") {
       const anchor = calloutAnchor(geom);
-      out.push(polyPath([geom.tip, anchor], false));
+      const knee = calloutKnee(geom);
+      out.push(polyPath(knee ? [geom.tip, knee, anchor] : [geom.tip, anchor], false));
       // The screen sizes the callout head off the default arrow size, not the stroke.
-      out.push(headPath(anchor, geom.tip, DEFAULT_ARROW_IN));
+      out.push(headPath(knee ?? anchor, geom.tip, DEFAULT_ARROW_IN));
     }
     out.push(polyPath([o, { xIn: o.xIn + w, yIn: o.yIn }, { xIn: o.xIn + w, yIn: o.yIn + h }, { xIn: o.xIn, yIn: o.yIn + h }], true));
   }

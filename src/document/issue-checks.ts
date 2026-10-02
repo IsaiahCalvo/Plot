@@ -8,6 +8,7 @@ import { authoredSheets, drawingNumber, viewportBoxInches, type PlotLike, type S
 import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
 import { runOverText, runsOverOn, type RunOver } from "./max-run.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
+import { coverageGapsOn, coverageGapText, type CoverageGap } from "./range-checks.ts";
 
 /**
  * Gaps in the set that Issue lists before the PDF goes out, beside the title
@@ -26,7 +27,9 @@ export type SetWarning =
   /** A school-system check (LENS, paging, clocks): systems/index.ts. */
   | { readonly kind: "system"; readonly finding: SystemFinding }
   /** A routed cable longer than its cable allows (CAT 6 past 295 ft). Only on a scaled plan. */
-  | { readonly kind: "runTooLong"; readonly sheetId: string; readonly number: string; readonly over: RunOver };
+  | { readonly kind: "runTooLong"; readonly sheetId: string; readonly number: string; readonly over: RunOver }
+  /** A wireless lock past every gateway's reach, or two aimed radios that can't see each other. Scaled plans only. */
+  | { readonly kind: "coverage"; readonly sheetId: string; readonly number: string; readonly gap: CoverageGap };
 
 type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
 
@@ -58,6 +61,12 @@ export function setWarnings(host: Host): SetWarning[] {
       for (const over of runsOverOn(host as unknown as SetScheduleHost, sheet)) {
         out.push({ kind: "runTooLong", sheetId: sheet.id, number: drawingNumber(sheet.id), over });
       }
+    }
+  }
+  if (host.stencil) {
+    const doc = host as unknown as Parameters<typeof coverageGapsOn>[0];
+    for (const sheet of sheets) {
+      for (const gap of coverageGapsOn(doc, sheet)) out.push({ kind: "coverage", sheetId: sheet.id, number: drawingNumber(sheet.id), gap });
     }
   }
   const blank = sheets.filter((sheet) => !sheet.titleBlock.systemsDescription.trim());
@@ -98,6 +107,8 @@ export function setWarningText(warning: SetWarning): string {
       return systemFindingText(warning.finding);
     case "runTooLong":
       return `${runOverText(warning.over, true)} Move the closet end or pick a cable that goes farther.`;
+    case "coverage":
+      return `On ${warning.number}: ${coverageGapText(warning.gap)}`;
     case "sameSpot":
       return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;
   }

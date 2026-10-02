@@ -224,7 +224,7 @@ export const TYPICAL_COMMANDS: Command[] = [
         const results = typicals.map((t) => checkTypicalSpec(specOf(t, doc), typicalCode(t)));
         // Quiet notes on the plans: they never fail the check.
         const warnings = setWarnings(doc);
-        const notes = warnings.filter((w) => w.kind === "sameSpot" || w.kind === "runTooLong").map(setWarningText);
+        const notes = warnings.filter((w) => w.kind === "sameSpot" || w.kind === "runTooLong" || w.kind === "coverage").map(setWarningText);
         // LENS, paging and clock checks over the whole job (systems/): a "must fix" fails the check.
         const systems = warnings.flatMap((w) => (w.kind === "system" ? [{ level: w.finding.level, text: setWarningText(w) }] : []));
         const pass = results.every((r) => r.pass) && !systems.some((s) => s.level === "fail");

@@ -1,7 +1,7 @@
 import { cloudRing } from "./cloud.ts";
 import type { Point } from "./geom.ts";
 import type { Sheet } from "./sheet.ts";
-import { cloudFromRing, type Shape, type ShapeGeom } from "./shapes.ts";
+import { calloutAnchor, cloudFromRing, type Shape, type ShapeGeom } from "./shapes.ts";
 
 /**
  * Vertex editing, the model draw.io uses for its waypoints and LibreCAD for its
@@ -23,6 +23,8 @@ export type VertexSpec = {
   readonly min: number;
   /** True when a side's middle takes a new vertex. */
   readonly canInsert: boolean;
+  /** The last point follows the others and has no grip (a callout's box end). */
+  readonly fixedLast?: true;
 };
 
 export type VertexOp =
@@ -52,8 +54,11 @@ export function vertexSpec(geom: ShapeGeom): VertexSpec | null {
     case "matchline":
     case "dimension":
       return { points: [geom.a, geom.b], closed: false, min: 2, canInsert: false };
-    case "callout":
-      return { points: [geom.tip], closed: false, min: 1, canInsert: false };
+    // Survey's callout: the tip, one bend point, and the box end, which follows the box.
+    case "callout": {
+      const anchor = calloutAnchor(geom);
+      return { points: geom.knee ? [geom.tip, geom.knee, anchor] : [geom.tip, anchor], closed: false, min: 2, canInsert: !geom.knee, fixedLast: true };
+    }
     default:
       return null;
   }
@@ -156,8 +161,10 @@ function withPoints(geom: ShapeGeom, points: readonly Point[]): ShapeGeom {
       const bLink = points[1] === geom.b ? geom.bLink : null;
       return { ...geom, a: points[0]!, b: points[1]!, aLink, bLink };
     }
-    case "callout":
-      return { ...geom, tip: points[0]! };
+    case "callout": {
+      const { knee: _old, ...rest } = geom;
+      return points.length >= 3 ? { ...rest, tip: points[0]!, knee: points[1]! } : { ...rest, tip: points[0]! };
+    }
     default:
       return geom;
   }

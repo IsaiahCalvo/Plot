@@ -33,7 +33,7 @@ export function analogClock(id: string, inches: 12 | 16, heightIn: number, keyed
 }
 
 export const GUARD: PartSpec = {
-  id: "GRD", kind: "mountKit", role: "remote", label: "Wire Guard", keyText: "Sapling, Wire Guard for Analog Clocks, SAG-1200", productId: "Sapling SAG-1200",
+  id: "GRD", kind: "mountKit", art: "guard", within: "CLK", label: "Wire Guard", keyText: "Sapling, Wire Guard for Analog Clocks, SAG-1200", productId: "Sapling SAG-1200",
   size: { w: 22.4, h: 19.4, d: 4.8 }, mount: { heightIn: 120, ref: "floor" }, slot: "wall", face: "both", terminals: [],
 };
 

@@ -19,10 +19,12 @@ export type SystemProduct = {
   /** EDC's own part number, when it has one (LENSRECT37B). */
   readonly edcPart?: string;
   readonly description: string;
-  /** Current at 12 VDC with the device on (a strobe lit steady), amps. */
+  /** Current at 12 VDC with the device on (a strobe running its pattern), amps: what Plot loads a supply with. */
   readonly steadyA?: number;
   /** Average current while flashing, amps. */
   readonly flashA?: number;
+  /** Most current the maker states (LEDs lit), amps. */
+  readonly peakA?: number;
   /** PoE budget the switch must hold for it, watts (the class figure, not the typical draw). */
   readonly poeW?: number;
   /** A supply's or output's rating, amps (or watts for an amplifier channel). */

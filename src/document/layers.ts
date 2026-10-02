@@ -39,15 +39,20 @@ export const LAYER_ZONES = "layer-zones";
  * the cones show and print. Off on every Sheet until he turns it on.
  */
 export const LAYER_VIEW_CONES = "layer-view-cones";
+/**
+ * Coverage: gateway circles and radio beams (range.ts). Display only, like
+ * View cones, and off on every Sheet until he turns it on.
+ */
+export const LAYER_COVERAGE = "layer-coverage";
 /** Cable pathways: home runs, conduit, J-hooks and tray (pathways.ts). */
 export const LAYER_PATHWAYS = "layer-pathways";
 
 /** Layers that start hidden on a Sheet, so a new feature changes no drawing until asked for. */
-const HIDDEN_BY_DEFAULT: ReadonlySet<string> = new Set([LAYER_VIEW_CONES]);
+const HIDDEN_BY_DEFAULT: ReadonlySet<string> = new Set([LAYER_VIEW_CONES, LAYER_COVERAGE]);
 
 /** Layers that hold no items, so nothing can be moved onto them. */
 export function isDisplayOnlyLayer(layerId: string): boolean {
-  return layerId === LAYER_VIEW_CONES;
+  return layerId === LAYER_VIEW_CONES || layerId === LAYER_COVERAGE;
 }
 
 const CATEGORY_LAYER: { readonly [categoryId: string]: string } = {
@@ -90,6 +95,7 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_OPENINGS, name: "Openings" },
     { id: LAYER_ZONES, name: "Zones" },
     { id: LAYER_VIEW_CONES, name: "View cones" },
+    { id: LAYER_COVERAGE, name: "Coverage" },
     { id: LAYER_PATHWAYS, name: "Pathways" },
   ];
 }
@@ -120,6 +126,7 @@ const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_OPENINGS]: "#0f766e",
   [LAYER_ZONES]: "#a16207",
   [LAYER_VIEW_CONES]: "#0891b2",
+  [LAYER_COVERAGE]: "#15803d",
   [LAYER_PATHWAYS]: "#ea580c",
 };
 

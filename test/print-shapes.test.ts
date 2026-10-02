@@ -51,7 +51,7 @@ const KINDS: { label: string; color: string; action: Action; ops: RegExp[] }[] =
   { label: "arc", color: "#a1000b", action: { type: "drawArc", sheetId: S, construction: "3point", points: [P(12, 4), P(13, 3), P(14, 4)], stroke: { color: "#a1000b" } }, ops: [/ m [\d. ]+ c[\d. c]* S/] },
   { label: "pen", color: "#a1000c", action: { type: "drawPen", sheetId: S, points: [P(1, 8), P(1.5, 8.4), P(2, 8.1), P(2.5, 8.6)], stroke: { color: "#a1000c" } }, ops: [/ m [\d. ]+ l [\d. ]+ l [\d. ]+ l S/] },
   { label: "freehand", color: "#a1000d", action: { type: "drawFreehand", sheetId: S, points: [P(3, 8), P(3.5, 8.4), P(4, 8.1), P(4.5, 8.6), P(5, 8.2)], stroke: { color: "#a1000d" } }, ops: [/ m [\d. ]+ c/] },
-  { label: "cloud", color: "#a1000e", action: { type: "drawCloud", sheetId: S, a: P(6, 7), b: P(9, 9), stroke: { color: "#a1000e" } }, ops: [/( [\d. ]+ l){40,} s/] },
+  { label: "cloud", color: "#a1000e", action: { type: "drawCloud", sheetId: S, a: P(6, 7), b: P(9, 9), stroke: { color: "#a1000e" } }, ops: [/( c S\n\[\] 0 d\n[^S]+){10,}/] },
   { label: "text", color: "#a1000f", action: { type: "drawText", sheetId: S, origin: P(10, 7), widthIn: 2, heightIn: 0.6, text: "PULL CAT6 HERE", stroke: { color: "#a1000f" } }, ops: [/\(PULL CAT6 HERE\) Tj/, / l [\d. ]+ l [\d. ]+ l s/] },
   { label: "callout", color: "#a10010", action: { type: "drawCallout", sheetId: S, tip: P(12, 10), origin: P(13, 7), widthIn: 2, heightIn: 0.6, text: "SEE NOTE 4", stroke: { color: "#a10010" } }, ops: [/\(SEE NOTE 4\) Tj/, / l f/] },
 ];

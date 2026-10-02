@@ -60,7 +60,7 @@ export const LENS_X11: TypicalSpec = landed({
   notes: {
     heading: "Notes:",
     paragraphs: [
-      "1. One 18/2 (S1) home run per strobe: circuit A on right pairs 37 to 43, circuit B on 44 to 50, seven strobes each. More strobes go on a LENS Exp-2.",
+      "1. One 18/2 (S1) home run per strobe: circuit A on right pairs 37 to 43, circuit B on 44 to 50. Each circuit's 5 A fuse carries six RECT-37 (0.79 A each, Tomar); more strobes go on a LENS Exp-2.",
       "2. Never daisy-chain strobes. Cap the yellow and blue leads at the strobe.",
       "3. Blue lens; never on a fire alarm circuit.",
       "4. Strobe shall be mounted {STB} AFF to center of device, unless otherwise noted.",

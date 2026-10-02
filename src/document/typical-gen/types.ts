@@ -795,13 +795,15 @@ export interface AvContext {
 }
 
 export interface AvView {
-  /** tile: lay-in ceiling with tile bridge; hardLid: drywall with back can on rails; wall / outdoor: wall elevation; backboard: head-end. */
-  mount: "tile" | "hardLid" | "wall" | "outdoor" | "backboard" | "rack";
+  /** tile: lay-in ceiling with tile bridge; hardLid: drywall with back can on rails; wall / outdoor: wall elevation; backboard: head-end; cabinet: a head-end cabinet from the front with its boards (av-cabinet.ts). */
+  mount: "tile" | "hardLid" | "wall" | "outdoor" | "backboard" | "rack" | "cabinet";
   caption: string;
   /** Parts drawn in this view, by id. Omitted: every part whose slot suits the view. */
   parts?: string[];
   /** Width of wall shown, inches (wall, outdoor and backboard views). */
   widthIn?: number;
+  /** cabinet: every board in the cabinet, row by row from the top, inches; `part` names this typical's own part (drawn bold), the rest is the cabinet's other equipment. Omitted: the typical's parts, packed. */
+  layout?: { part?: string; words: string; w: number; h: number }[][];
   /** Wall section style: SEC-O01 N2's narrow gray wall (default) or SEC-M01 M3's hatched wall with "Wall" under it. */
   wall?: "gray" | "hatched";
 }
