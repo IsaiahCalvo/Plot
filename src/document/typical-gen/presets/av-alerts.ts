@@ -43,8 +43,9 @@ const SIREN: PartSpec = {
   face: "both",
   dimension: true,
   terminals: [
-    { name: "IN4", strip: "24 V INPUT BOARD" }, { name: "N" }, { name: "+VS" }, { name: "GND" },
-    { name: "L1", text: "", lead: "BLACK", blockStart: true }, { name: "L2", text: "", lead: "BLACK" }, { name: "EG", text: "", lead: "GRN/YEL" },
+    // +VS and GND: the input board's own supply, which the trigger contact closes onto IN4 (Edwards Figure 4).
+    { name: "IN4", strip: "24 V INPUT BOARD", role: "signal" }, { name: "N", role: "signal" }, { name: "+VS", role: "source+" }, { name: "GND", role: "source-" },
+    { name: "L1", text: "", lead: "BLACK", blockStart: true, role: "mains" }, { name: "L2", text: "", lead: "BLACK", role: "mains" }, { name: "EG", text: "", lead: "GRN/YEL", role: "ground" },
   ],
   showAllTerminals: true,
   within: "SBX",

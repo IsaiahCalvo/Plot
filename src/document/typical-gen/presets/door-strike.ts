@@ -1,5 +1,5 @@
 import type { TypicalSpec } from "../types.ts";
-import { CARD_READER, DOOR_A1, junctionBox } from "./door-a1.ts";
+import { CARD_READER, DOOR_A1, junctionBox, SUPPLY_PAIR } from "./door-a1.ts";
 
 /**
  * A strike door: card reader, supervised door contact (series and parallel
@@ -24,8 +24,8 @@ export const DOOR_STRIKE: TypicalSpec = {
       face: "exit",
       boxNote: "When the door is closed",
       terminals: [
-        { name: "C", lead: "Red" },
-        { name: "NC", lead: "Brown" },
+        { name: "C", lead: "Red", role: "relayC" },
+        { name: "NC", lead: "Brown", role: "relayNC" },
       ],
       internals: [{ kind: "contactNC", terminals: ["C", "NC"] }],
     },
@@ -42,10 +42,10 @@ export const DOOR_STRIKE: TypicalSpec = {
       slot: "overDoor",
       face: "exit",
       terminals: [
-        { name: "Relay 1 NO" },
-        { name: "Relay 1 C" },
-        { name: "Power +" },
-        { name: "Power -", text: "Power −" },
+        { name: "Relay 1 NO", role: "relayNO", contact: "Relay 1" },
+        { name: "Relay 1 C", role: "relayC", contact: "Relay 1" },
+        { name: "Power +", role: "power+" },
+        { name: "Power -", text: "Power −", role: "power-" },
       ],
     },
     {
@@ -59,8 +59,8 @@ export const DOOR_STRIKE: TypicalSpec = {
       slot: "latchJamb",
       face: "exit",
       terminals: [
-        { name: "+", lead: "Red" },
-        { name: "-", lead: "Black" },
+        { name: "+", lead: "Red", role: "power+" },
+        { name: "-", lead: "Black", role: "power-" },
       ],
       internals: [{ kind: "coil", terminals: ["+", "-"], caption: "Strike" }],
     },
@@ -76,14 +76,14 @@ export const DOOR_STRIKE: TypicalSpec = {
       ],
     },
     {
-      id: "L4", code: "L4", label: "LU-D-xx-yy", home: "To Lock Power Supply",
+      id: "L4", code: "L4", label: "LU-D-xx-yy", home: "To Lock Power Supply", homeRoles: SUPPLY_PAIR,
       conductors: [
         { color: "Red", to: [{ part: "ES", terminal: "+" }] },
         { color: "Black", to: [{ part: "ES", terminal: "-" }] },
       ],
     },
     {
-      id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel",
+      id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel", homeRoles: SUPPLY_PAIR,
       conductors: [
         { color: "White", to: [{ part: "REX", terminal: "Relay 1 NO" }] },
         { color: "Green", to: [{ part: "REX", terminal: "Relay 1 C" }] },

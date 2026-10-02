@@ -1,4 +1,4 @@
-import { TERMINAL_KINDS, type CableSpec, type Conductor, type PartSpec, type TermRef, type Terminal, type TypicalSpec } from "./typical-gen/types.ts";
+import { TERMINAL_KINDS, TERMINAL_ROLES, type CableSpec, type Conductor, type PartSpec, type TermRef, type Terminal, type TypicalSpec } from "./typical-gen/types.ts";
 
 /**
  * Reading a Typical's wiring (its parts, their terminals, and where each
@@ -37,12 +37,16 @@ function parseTerminal(value: unknown, taken: string[]): Terminal | null {
   const name = uniqueName(raw, taken);
   const text = str(value.text) ?? (name !== raw ? raw : undefined);
   const kind = TERMINAL_KINDS.find((k) => k === value.kind);
+  // The circuit checker's role (document/circuit): kept only when it is one Plot knows.
+  const role = TERMINAL_ROLES.find((r) => r === value.role);
   return {
     name,
     ...(text && text !== name ? { text } : {}),
     ...(kind ? { kind } : {}),
     ...(str(value.pin) ? { pin: String(value.pin) } : {}),
     ...(str(value.lead) ? { lead: String(value.lead) } : {}),
+    ...(role ? { role } : {}),
+    ...(role && str(value.contact) ? { contact: String(value.contact) } : {}),
   };
 }
 

@@ -17,13 +17,13 @@ export const AV_LEGEND = ["Cable Label:", "xx-Floor Number", "yy-Device Number"]
  * only the two screws in use (the tap and COM), named as Bogen labels them.
  */
 export const BR_TAPS: Terminal[] = [
-  { name: "4W" },
-  { name: "2W" },
-  { name: "1W" },
-  { name: "1/2W" },
-  { name: "1/4W" },
-  { name: "1/8W" },
-  { name: "COM" },
+  { name: "4W", role: "signal" },
+  { name: "2W", role: "signal" },
+  { name: "1W", role: "signal" },
+  { name: "1/2W", role: "signal" },
+  { name: "1/4W", role: "signal" },
+  { name: "1/8W", role: "signal" },
+  { name: "COM", role: "signal" },
 ];
 
 /** "1W" -> "Tap: 1 W @ 70 V". */
@@ -138,7 +138,7 @@ export function cat6(id: string, home: string, label: string, plugTo: string): C
   return { id, code: "A1", label, home, plugTo, conductors: [] };
 }
 
-export const RJ45: Terminal = { name: "ETHERNET", text: "RJ45", jack: "rj45" };
+export const RJ45: Terminal = { name: "ETHERNET", text: "RJ45", jack: "rj45", role: "data" };
 
 export const AMP_HOME = "To Amplifier, 70 V Zone Output";
 export const NEXT = "To Next Speaker";

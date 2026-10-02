@@ -25,7 +25,7 @@ function part(key: number, description: string, byOthers = false): TypicalPart {
 export const REX_MOTION_RELAY: PartSpec = {
   ...DOOR_STRIKE.parts.find((p) => p.id === "REX")!,
   productId: "PIR request-to-exit sensor, relay only",
-  terminals: [{ name: "Relay 1 NO" }, { name: "Relay 1 C" }],
+  terminals: [{ name: "Relay 1 NO", role: "relayNO", contact: "Relay 1" }, { name: "Relay 1 C", role: "relayC", contact: "Relay 1" }],
 };
 
 const A5_WIRING: TypicalSpec = {

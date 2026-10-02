@@ -96,7 +96,7 @@ const HORN: PartSpec = {
   face: "both",
   dimension: true,
   // The two screws on the SPT15A's terminal plate, as Bogen's tap sheet prints them.
-  terminals: [{ name: "1" }, { name: "2" }],
+  terminals: [{ name: "1", role: "signal" }, { name: "2", role: "signal" }],
   tapWatts: 7.5,
   tapText: "Tap: Position 4 (7.5 W @ 70 V)",
   within: "BOX",

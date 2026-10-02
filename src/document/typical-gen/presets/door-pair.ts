@@ -1,5 +1,5 @@
 import type { PartSpec, TypicalSpec } from "../types.ts";
-import { DOOR_A1, junctionBox } from "./door-a1.ts";
+import { DOOR_A1, junctionBox, SUPPLY_PAIR } from "./door-a1.ts";
 import { GALAXY_DOOR, GALAXY_LEGEND, GALAXY_READER } from "./door-galaxy.ts";
 import { doorContact } from "./hardware-devices.ts";
 import { MORTISE_LOCK_REX, powerTransfer } from "./hardware-locks.ts";
@@ -55,7 +55,7 @@ export const DOOR_PAIR_EXIT: TypicalSpec = {
       face: "exit",
       leaf: "inactive",
       elevation: { fromCenterIn: 7.7, bar: false },
-      terminals: [{ name: "RX NO", lead: "White" }, { name: "RX C", lead: "Black" }, { name: "RX NC", lead: "Red" }],
+      terminals: [{ name: "RX NO", lead: "White", role: "relayNO" }, { name: "RX C", lead: "Black", role: "relayC" }, { name: "RX NC", lead: "Red", role: "relayNC" }],
       internals: [{ kind: "contactNO", terminals: ["RX NO", "RX C"] }, { kind: "contactNC", terminals: ["RX NC", "RX C"] }],
       compactContacts: true,
     },
@@ -66,7 +66,7 @@ export const DOOR_PAIR_EXIT: TypicalSpec = {
   ],
   cables: [
     {
-      id: "L1", code: "L1", label: "CR-310-Ryyzz", home: "To Access Control Panel", fanShift: -4.5, columnShift: -3.4,
+      id: "L1", code: "L1", label: "CR-310-Ryyzz", home: "To Access Control Panel", homeRoles: SUPPLY_PAIR, fanShift: -4.5, columnShift: -3.4,
       conductors: [
         { color: "Black", to: lands("CR", "Ground") },
         { color: "Red", to: lands("CR", "+VDC") },
@@ -75,14 +75,14 @@ export const DOOR_PAIR_EXIT: TypicalSpec = {
       ],
     },
     {
-      id: "L4", code: "L4", label: "LU-310-Ryyzz", home: "To Lock Power Supply", via: ["PT"], columnShift: -0.3,
+      id: "L4", code: "L4", label: "LU-310-Ryyzz", home: "To Lock Power Supply", homeRoles: SUPPLY_PAIR, via: ["PT"], columnShift: -0.3,
       conductors: [
         { color: "Red", to: lands("LK", "Lock +") },
         { color: "Black", to: lands("LK", "Lock -") },
       ],
     },
     {
-      id: "L2", code: "L2", label: "REX-310-Ryyzz", home: "To Access Control Panel", via: ["PT"], columnShift: -6.8, boxTickSide: "left",
+      id: "L2", code: "L2", label: "REX-310-Ryyzz", home: "To Access Control Panel", homeRoles: SUPPLY_PAIR, via: ["PT"], columnShift: -6.8, boxTickSide: "left",
       assembly: { dots: 54, box: 75.37, out: [131.6, 126], outDots: false },
       // Galaxy draws a two-conductor REX (Red/Black). Isaiah's rule: four conductors; the built-in REX
       // switches take no power, so White/Green carry REX and Red/Black are spare, marked as Galaxy marks spares.

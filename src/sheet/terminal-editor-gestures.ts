@@ -7,7 +7,7 @@ import { wheelIntent } from "./wheel.ts";
  * once on the document; each one acts only inside the open editor's stage.
  */
 
-const NOT_PAPER = "[data-te-term], [data-te-wire], .te-zoom";
+const NOT_PAPER = "[data-te-term], [data-te-wire], [data-te-net], .te-zoom";
 /** Arrow keys pan this many screen pixels, as the desk's nudge of the view. */
 const ARROW_PX = 48;
 

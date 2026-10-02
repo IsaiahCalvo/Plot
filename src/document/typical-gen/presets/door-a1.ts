@@ -8,6 +8,13 @@ import type { CableSpec, PartSpec, TypicalSpec } from "../types.ts";
  * docs/reference/typicals/component-primer.md.
  */
 
+/**
+ * A home run's Red and Black from a supply: the lock power supply's output on
+ * L4, the panel's reader and REX power on L1 and L2 (Isaiah's four-conductor
+ * REX rule). The circuit checker reads it (document/circuit).
+ */
+export const SUPPLY_PAIR = { Red: "source+", Black: "source-" } as const satisfies CableSpec["homeRoles"];
+
 const READER_BASE = {
   id: "CR",
   kind: "cardReader",
@@ -33,10 +40,10 @@ export const CARD_READER_OSDP: PartSpec = {
   ...READER_BASE,
   productId: "OSDP card reader (e.g. HID Signo, Verkada AD34)",
   terminals: [
-    { name: "RS-485:A", text: "RS-485 A" },
-    { name: "RS-485:B", text: "RS-485 B" },
-    { name: "Power +", text: "+12 VDC" },
-    { name: "Power -", text: "GND" },
+    { name: "RS-485:A", text: "RS-485 A", role: "signal" },
+    { name: "RS-485:B", text: "RS-485 B", role: "signal" },
+    { name: "Power +", text: "+12 VDC", role: "power+" },
+    { name: "Power -", text: "GND", role: "power-" },
   ],
 };
 
@@ -50,16 +57,16 @@ export const CARD_READER_WIEGAND: PartSpec = {
   productId: "Wiegand card reader, terminal strip (e.g. HID Signo 20/40)",
   showAllTerminals: true,
   terminals: [
-    { name: "+VDC", pin: "1" },
-    { name: "Ground (RTN)", pin: "2" },
-    { name: "Data 1", pin: "3" },
-    { name: "Data 0", pin: "4" },
-    { name: "LED (GRN)", pin: "5" },
-    { name: "Beeper", pin: "6" },
-    { name: "Hold", pin: "7" },
-    { name: "LED (RED)", pin: "8" },
-    { name: "Tamper 2", pin: "9" },
-    { name: "Tamper 1", pin: "10" },
+    { name: "+VDC", pin: "1", role: "power+" },
+    { name: "Ground (RTN)", pin: "2", role: "power-" },
+    { name: "Data 1", pin: "3", role: "signal" },
+    { name: "Data 0", pin: "4", role: "signal" },
+    { name: "LED (GRN)", pin: "5", role: "signal" },
+    { name: "Beeper", pin: "6", role: "signal" },
+    { name: "Hold", pin: "7", role: "signal" },
+    { name: "LED (RED)", pin: "8", role: "signal" },
+    { name: "Tamper 2", pin: "9", role: "signal" },
+    { name: "Tamper 1", pin: "10", role: "signal" },
   ],
 };
 
@@ -71,7 +78,7 @@ export const CARD_READER_WIEGAND: PartSpec = {
  * keeps the net id "L1" so it takes the reader cable's place in the layout.
  */
 export const L5_WIEGAND: CableSpec = {
-  id: "L1", code: "L5", label: "CR-D-xx-yy", home: "To Access Control Panel",
+  id: "L1", code: "L5", label: "CR-D-xx-yy", home: "To Access Control Panel", homeRoles: SUPPLY_PAIR,
   conductors: [
     { color: "Red", to: [{ part: "CR", terminal: "+VDC" }] },
     { color: "Black", to: [{ part: "CR", terminal: "Ground (RTN)" }] },
@@ -103,16 +110,16 @@ export const CARD_READER_SE011: PartSpec = {
   productId: "Card reader, SE-011 terminal strip (OSDP, +24 VDC)",
   showAllTerminals: true,
   terminals: [
-    { name: "RS-485:A", pin: "12" },
-    { name: "RS-485:B", text: "RS:485: B", pin: "11" },
-    { name: "Exit Button", pin: "10" },
-    { name: "Exit Button (GND)", pin: "9" },
-    { name: "Door Switch", pin: "8" },
-    { name: "Door Switch (GND)", pin: "7" },
-    { name: "Relay 1 A", text: "Relay 1", pin: "6" },
-    { name: "Relay 1 B", text: "Relay 1", pin: "5" },
-    { name: "Power +", text: "Power In +24DV", pin: "2" },
-    { name: "Power -", text: "Power In -", pin: "1" },
+    { name: "RS-485:A", pin: "12", role: "signal" },
+    { name: "RS-485:B", text: "RS:485: B", pin: "11", role: "signal" },
+    { name: "Exit Button", pin: "10", role: "signal" },
+    { name: "Exit Button (GND)", pin: "9", role: "signal" },
+    { name: "Door Switch", pin: "8", role: "signal" },
+    { name: "Door Switch (GND)", pin: "7", role: "signal" },
+    { name: "Relay 1 A", text: "Relay 1", pin: "6", role: "signal" },
+    { name: "Relay 1 B", text: "Relay 1", pin: "5", role: "signal" },
+    { name: "Power +", text: "Power In +24DV", pin: "2", role: "power+" },
+    { name: "Power -", text: "Power In -", pin: "1", role: "power-" },
   ],
 };
 
@@ -130,9 +137,9 @@ export const DOOR_CONTACT: PartSpec = {
   face: "exit",
   boxNote: "When the door is open",
   terminals: [
-    { name: "NO", lead: "Red" },
-    { name: "C", lead: "Brown" },
-    { name: "NC", lead: "White" },
+    { name: "NO", lead: "Red", role: "relayNO" },
+    { name: "C", lead: "Brown", role: "relayC" },
+    { name: "NC", lead: "White", role: "relayNC" },
   ],
   internals: [
     { kind: "contactNO", terminals: ["NO", "C"] },
@@ -186,11 +193,11 @@ export const DOOR_A1: TypicalSpec = {
       // Built-in REX is a form C (SPDT) switch. SE-011: white = normally open,
       // black = common (middle), red = normally closed; the panel takes NO + C.
       terminals: [
-        { name: "Lock +", lead: "Red" },
-        { name: "Lock -", lead: "Black" },
-        { name: "REX NO", lead: "White" },
-        { name: "REX C", lead: "Black" },
-        { name: "REX NC", lead: "Red" },
+        { name: "Lock +", lead: "Red", role: "power+" },
+        { name: "Lock -", lead: "Black", role: "power-" },
+        { name: "REX NO", lead: "White", role: "relayNO" },
+        { name: "REX C", lead: "Black", role: "relayC" },
+        { name: "REX NC", lead: "Red", role: "relayNC" },
       ],
       internals: [
         { kind: "coil", terminals: ["Lock +", "Lock -"], caption: "Lock" },
@@ -216,7 +223,7 @@ export const DOOR_A1: TypicalSpec = {
   ],
   cables: [
     {
-      id: "L1", code: "L1", label: "CR-D-xx-yy", home: "To Access Control Panel",
+      id: "L1", code: "L1", label: "CR-D-xx-yy", home: "To Access Control Panel", homeRoles: SUPPLY_PAIR,
       conductors: [
         { color: "White", to: [{ part: "CR", terminal: "RS-485:A" }] },
         { color: "Green", to: [{ part: "CR", terminal: "RS-485:B" }] },
@@ -232,14 +239,14 @@ export const DOOR_A1: TypicalSpec = {
       ],
     },
     {
-      id: "L4", code: "L4", label: "LU-D-xx-yy", home: "To Lock Power Supply", via: ["PTH"], stripTagDx: 0.84, breakoutDx: -0.34,
+      id: "L4", code: "L4", label: "LU-D-xx-yy", home: "To Lock Power Supply", homeRoles: SUPPLY_PAIR, via: ["PTH"], stripTagDx: 0.84, breakoutDx: -0.34,
       conductors: [
         { color: "Red", to: [{ part: "LK", terminal: "Lock +" }] },
         { color: "Black", to: [{ part: "LK", terminal: "Lock -" }] },
       ],
     },
     {
-      id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel", via: ["PTH"],
+      id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel", homeRoles: SUPPLY_PAIR, via: ["PTH"],
       // Four conductors, as SE-011 draws it: white and green run through the
       // hinge to the REX switch; red and black are spares, cut in the box.
       conductors: [

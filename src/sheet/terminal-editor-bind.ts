@@ -30,6 +30,29 @@ function onClick(event: MouseEvent): void {
     state.focus = { key: `view-${view.dataset.teView}` };
     return renderNow();
   }
+  // Tracing reads the wiring and never edits it, so it works on a read-only job too.
+  const net = hit("[data-te-net]") ?? hit("[data-te-trace]");
+  if (net) {
+    const node = net.dataset.teNet ?? net.dataset.teTrace ?? "";
+    state.trace = { node };
+    state.wholeOpen = true;
+    state.focus = net.dataset.teKey ? { key: net.dataset.teKey } : { key: "trace-clear" };
+    return renderNow();
+  }
+  const show = hit("[data-te-show-problem]");
+  if (show) {
+    const key = show.dataset.teShowProblem ?? "";
+    const on = state.trace && "problem" in state.trace && state.trace.problem === key;
+    state.trace = on ? null : { problem: key };
+    state.wholeOpen = true;
+    state.focus = { key: `problem:${key}` };
+    return renderNow();
+  }
+  if (hit("[data-te-trace-clear]")) {
+    state.trace = null;
+    state.focus = { key: "view-whole" };
+    return renderNow();
+  }
   if (!canEditWiring() || !editorTarget()) return;
   const del = hit("[data-te-delete]");
   if (del) return deleteTerminal(del.dataset.teDelete ?? "");

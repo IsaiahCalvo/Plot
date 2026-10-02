@@ -24,9 +24,9 @@ export function overheadContact(id = "DC"): PartSpec {
     face: "exit",
     boxNote: "When the door is open",
     terminals: [
-      { name: "NO", lead: "Red" },
-      { name: "C", lead: "Black" },
-      { name: "NC", lead: "White" },
+      { name: "NO", lead: "Red", role: "relayNO" },
+      { name: "C", lead: "Black", role: "relayC" },
+      { name: "NC", lead: "White", role: "relayNC" },
     ],
     internals: [
       { kind: "contactNO", terminals: ["NO", "C"] },
@@ -54,8 +54,8 @@ export function doorOperator(id = "OP", kind: "sliding" | "rollUp" | "swing" = "
     slot: "operatorHead",
     face: "exit",
     terminals: [
-      { name: "Open", text: "Open Input" },
-      { name: "Open Com", text: "Common" },
+      { name: "Open", text: "Open Input", role: "signal" },
+      { name: "Open Com", text: "Common", role: "signal" },
     ],
   };
 }
@@ -82,16 +82,17 @@ export function turnstileController(id = "TS"): PartSpec {
     face: "exit",
     showAllTerminals: true,
     terminals: [
-      { name: "Ground" },
-      { name: "Enter" },
-      { name: "Exit" },
-      { name: "Invalid" },
-      { name: "FACP" },
-      { name: "Enter Disable" },
-      { name: "Exit Disable" },
-      { name: "General Alarm" },
-      { name: "24VDC" },
-      { name: "Common" },
+      { name: "Ground", role: "signal" },
+      { name: "Enter", role: "signal" },
+      { name: "Exit", role: "signal" },
+      { name: "Invalid", role: "signal" },
+      { name: "FACP", role: "signal" },
+      { name: "Enter Disable", role: "signal" },
+      { name: "Exit Disable", role: "signal" },
+      { name: "General Alarm", role: "signal" },
+      // The DTC card's 24 VDC output and its common (Madison SEC-T04 lands nothing on them).
+      { name: "24VDC", role: "source+" },
+      { name: "Common", role: "source-" },
     ],
   };
 }
@@ -114,6 +115,7 @@ export function powerSupplyPs914(id = "PS"): PartSpec {
     mount: { heightIn: -18, ref: "ceiling" },
     slot: "aboveCeiling",
     face: "exit",
-    terminals: [{ name: "SC" }, { name: "I1" }, { name: "O1" }, { name: "I2" }, { name: "O2" }, { name: "GND" }],
+    // SC and I1/I2: dry-contact inputs from the panel; O1/O2: switched 24 VDC to the devices; GND their return.
+    terminals: [{ name: "SC", role: "signal" }, { name: "I1", role: "signal" }, { name: "O1", role: "source+" }, { name: "I2", role: "signal" }, { name: "O2", role: "source+" }, { name: "GND", role: "source-" }],
   };
 }

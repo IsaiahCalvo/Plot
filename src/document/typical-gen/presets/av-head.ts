@@ -23,7 +23,7 @@ const ATTEN: PartSpec = {
   operable: true,
   dimension: true,
   // Flying leads, words as Bogen's attenuator drawing prints them.
-  terminals: [{ name: "70V", text: "70V", lead: "RED" }, { name: "COM", text: "COM", lead: "BLACK" }, { name: "OUT", text: "", lead: "GREEN" }],
+  terminals: [{ name: "70V", text: "70V", lead: "RED", role: "signal" }, { name: "COM", text: "COM", lead: "BLACK", role: "signal" }, { name: "OUT", text: "", lead: "GREEN", role: "signal" }],
   within: "BOX",
 };
 

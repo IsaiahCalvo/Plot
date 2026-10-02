@@ -22,9 +22,9 @@ export function doorContact(id = "DC", leaf?: "active" | "inactive"): PartSpec {
  */
 export function rexMotion(id = "REX"): PartSpec {
   const relay = (n: 1 | 2) => [
-    { name: `Relay ${n} NC`, text: "Normal Closed (NC)", blockStart: n === 1 },
-    { name: `Relay ${n} C`, text: "COMMON (C)" },
-    { name: `Relay ${n} NO`, text: "Normal Open (NO)" },
+    { name: `Relay ${n} NC`, text: "Normal Closed (NC)", blockStart: n === 1, role: "relayNC" as const, contact: `Relay ${n}` },
+    { name: `Relay ${n} C`, text: "COMMON (C)", role: "relayC" as const, contact: `Relay ${n}` },
+    { name: `Relay ${n} NO`, text: "Normal Open (NO)", role: "relayNO" as const, contact: `Relay ${n}` },
   ];
   return {
     id,
@@ -39,12 +39,12 @@ export function rexMotion(id = "REX"): PartSpec {
     showAllTerminals: true,
     terminalBlocks: true,
     terminals: [
-      { name: "Power -", text: "12-30VAC/VDC (-)" },
-      { name: "Power +", text: "12-30VAC/VDC (+)" },
-      { name: "R", text: "R Terminal" },
-      { name: "D", text: "D Terminal" },
-      { name: "Tamper 1", text: "Tamper Contact (T)" },
-      { name: "Tamper 2", text: "Tamper Contact (T)" },
+      { name: "Power -", text: "12-30VAC/VDC (-)", role: "power-" },
+      { name: "Power +", text: "12-30VAC/VDC (+)", role: "power+" },
+      { name: "R", text: "R Terminal", role: "signal" },
+      { name: "D", text: "D Terminal", role: "signal" },
+      { name: "Tamper 1", text: "Tamper Contact (T)", role: "signal" },
+      { name: "Tamper 2", text: "Tamper Contact (T)", role: "signal" },
       ...relay(1),
       ...relay(2),
     ],
@@ -73,7 +73,7 @@ export function rexPushButton(id = "PB", form: "Z" | "C" = "Z", face: Exclude<Fa
   if (form === "C") {
     return {
       ...base,
-      terminals: [{ name: "NO", lead: "White" }, { name: "C", lead: "Black" }, { name: "NC", lead: "Red" }],
+      terminals: [{ name: "NO", lead: "White", role: "relayNO" }, { name: "C", lead: "Black", role: "relayC" }, { name: "NC", lead: "Red", role: "relayNC" }],
       internals: [{ kind: "contactNO", terminals: ["NO", "C"] }, { kind: "contactNC", terminals: ["NC", "C"] }],
     };
   }
@@ -82,10 +82,10 @@ export function rexPushButton(id = "PB", form: "Z" | "C" = "Z", face: Exclude<Fa
     // Two lines (Isaiah, 2026-10-01); SE-011 B4 breaks it over three.
     nameLines: ["Pneumatic Push Button", "(Form Z Contact)"],
     terminals: [
-      { name: "NO 1", lead: "White" },
-      { name: "NO 2", lead: "White" },
-      { name: "NC 1", lead: "Red" },
-      { name: "NC 2", lead: "Red" },
+      { name: "NO 1", lead: "White", role: "relayNO" },
+      { name: "NO 2", lead: "White", role: "relayNO" },
+      { name: "NC 1", lead: "Red", role: "relayNC" },
+      { name: "NC 2", lead: "Red", role: "relayNC" },
     ],
     internals: [{ kind: "contactNO", terminals: ["NO 1", "NO 2"] }, { kind: "contactNC", terminals: ["NC 1", "NC 2"] }],
   };
@@ -106,11 +106,11 @@ export function adaActuator(id: string, face: Exclude<Face, "both">): PartSpec {
     face,
     operable: true,
     terminals: [
-      { name: "Power 1", text: "12-24 VAC/VDC" },
-      { name: "Power 2", text: "12-24 VAC/VDC" },
-      { name: "COM" },
-      { name: "N.O." },
-      { name: "N.C." },
+      { name: "Power 1", text: "12-24 VAC/VDC", role: "power~" },
+      { name: "Power 2", text: "12-24 VAC/VDC", role: "power~" },
+      { name: "COM", role: "relayC" },
+      { name: "N.O.", role: "relayNO" },
+      { name: "N.C.", role: "relayNC" },
     ],
   };
 }
@@ -130,6 +130,6 @@ export function glassBreak(id = "GB"): PartSpec {
     mount: { heightIn: 90, ref: "floor" },
     slot: "wallHinge",
     face: "exit",
-    terminals: [{ name: "V+" }, { name: "V-" }, { name: "NC" }, { name: "EOL" }, { name: "C" }, { name: "NO" }, { name: "TMPR" }],
+    terminals: [{ name: "V+", role: "power+" }, { name: "V-", role: "power-" }, { name: "NC", role: "relayNC" }, { name: "EOL", role: "signal" }, { name: "C", role: "relayC" }, { name: "NO", role: "relayNO" }, { name: "TMPR", role: "signal" }],
   };
 }

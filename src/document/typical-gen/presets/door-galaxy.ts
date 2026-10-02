@@ -28,14 +28,14 @@ export const GALAXY_READER: PartSpec = {
   pinRow: true,
   boxLayout: { w: 56.25, pins: [4.5, 11.25, 18, 24.75, 31.5, 38.25, 45, 51.75] },
   terminals: [
-    { name: "Beeper", pin: "P1-1", lead: "Yellow" },
-    { name: "Grn LED", pin: "P1-2", lead: "Orange" },
-    { name: "Ground", pin: "P1-3", lead: "Black" },
-    { name: "+VDC", pin: "P1-4", lead: "Red" },
-    { name: "Red LED", pin: "P1-6", lead: "Brown" },
-    { name: "Tamper", pin: "P2-5", lead: "Violet" },
-    { name: "Data 1/Clk", pin: "P2-4", lead: "White" },
-    { name: "Data 0", pin: "P2-3", lead: "Green" },
+    { name: "Beeper", pin: "P1-1", lead: "Yellow", role: "signal" },
+    { name: "Grn LED", pin: "P1-2", lead: "Orange", role: "signal" },
+    { name: "Ground", pin: "P1-3", lead: "Black", role: "power-" },
+    { name: "+VDC", pin: "P1-4", lead: "Red", role: "power+" },
+    { name: "Red LED", pin: "P1-6", lead: "Brown", role: "signal" },
+    { name: "Tamper", pin: "P2-5", lead: "Violet", role: "signal" },
+    { name: "Data 1/Clk", pin: "P2-4", lead: "White", role: "signal" },
+    { name: "Data 0", pin: "P2-3", lead: "Green", role: "signal" },
   ],
 };
 

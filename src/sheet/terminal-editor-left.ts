@@ -6,6 +6,7 @@ import { keyText } from "../shell/keymap.ts";
 import { previewPaneHtml } from "./terminal-editor-panes.ts";
 import { esc, input, landingSelect, select, swatch, terminalRow, type EditorView } from "./terminal-editor-view.ts";
 import { cablesFor } from "./terminal-preview.ts";
+import { circuitSectionHtml, conductorNode } from "./terminal-trace.ts";
 
 /**
  * The left pane of the terminal editor (the pin table, the conductors and
@@ -37,16 +38,17 @@ function conductorsHtml(v: EditorView): string {
   const rows = cables.flatMap((c) => c.conductors.map((k, i) => {
     const who = `${k.color} of ${c.code}`;
     return `<tr><td class="num te-cable">${esc(c.code)}</td><td class="te-color"><span class="te-wire">${swatch(k.color)}<span>${esc(k.color)}</span></span></td><td class="te-land">${landingSelect(v, c.id, i, who)}</td>
+      <td class="te-trace-cell"><button type="button" class="p-btn is-icon is-ghost te-trace-btn" data-te-trace="${esc(conductorNode(c.id, i))}" data-te-key="trace:${esc(`${c.id}#${i}`)}" aria-label="${esc(`Trace ${who} end to end`)}" data-tip="Trace its circuit">${icon("route", 14)}</button></td>
       <td class="te-del-cell"><button type="button" class="p-btn is-icon te-del" data-te-drop-conductor="${esc(`${c.id}#${i}`)}" data-te-key="dropc:${esc(`${c.id}#${i}`)}" aria-label="${esc(`Delete conductor ${who}`)}" ${v.edit ? "" : "disabled"}>${icon("trash", 14)}</button></td></tr>`;
   }));
   const cableOptions = cables.map((c) => `<option value="${esc(c.id)}">${esc(c.code)}</option>`).join("");
   const add = v.edit
     ? `<tfoot><tr class="te-add-row"><td>${select("addc-cable", "Cable for the new conductor", cableOptions)}</td>
        <td>${input("addc-color", "", "Color of the new conductor", "", 'placeholder="New color"')}</td>
-       <td colspan="2"><button type="button" class="p-btn is-ghost te-add-btn" data-te-add-conductor data-te-key="addc">${icon("plus", 14)}Add conductor</button></td></tr></tfoot>`
+       <td colspan="3"><button type="button" class="p-btn is-ghost te-add-btn" data-te-add-conductor data-te-key="addc">${icon("plus", 14)}Add conductor</button></td></tr></tfoot>`
     : "";
-  return `${homeRunsHtml(v, cables)}<table class="te-grid te-conductors"><colgroup><col class="te-c-cable"><col class="te-c-color"><col><col class="te-c-del"></colgroup>
-    <thead><tr><th>Cable</th><th>Color</th><th>Lands on</th><th><span class="sr-only">Delete</span></th></tr></thead><tbody>${rows.join("")}</tbody>${add}</table>`;
+  return `${homeRunsHtml(v, cables)}<table class="te-grid te-conductors"><colgroup><col class="te-c-cable"><col class="te-c-color"><col><col class="te-c-del"><col class="te-c-del"></colgroup>
+    <thead><tr><th>Cable</th><th>Color</th><th>Lands on</th><th><span class="sr-only">Trace</span></th><th><span class="sr-only">Delete</span></th></tr></thead><tbody>${rows.join("")}</tbody>${add}</table>`;
 }
 
 function warningHtml(w: WiringWarning, edit: boolean): string {
@@ -75,6 +77,7 @@ export function editorBodyHtml(v: EditorView): string {
         ${conductorsHtml(v)}
         <ul class="te-warnings" aria-live="polite">${warnings.length ? warnings.map((w) => warningHtml(w, v.edit)).join("") : `<li class="te-ok">${icon("check", 14)}<span>Every conductor is landed or spare.</span></li>`}</ul>
       </section>
+      ${circuitSectionHtml(v.spec, v.trace ?? null, sectionHead)}
     </div>
     ${previewPaneHtml(v)}`;
 }
