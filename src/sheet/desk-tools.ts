@@ -9,6 +9,7 @@ import { snapStraight } from "../document/geom.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import { cycleStackPick, devicesAt } from "./stack-pick.ts";
+import { pickFrame } from "./frame-pick.ts";
 import { clearPlaceGhost, paintPlaceGhost } from "./place-ghost.ts";
 import { expandGroups, pickByMarquee, selectedDeviceIds, selectionItems, togglePick } from "../document/select.ts";
 import { deviceBox, shapeBox, type Box, type Shape, type ShapeEnd } from "../document/shapes.ts";
@@ -441,6 +442,11 @@ export function bindUnderlay(input: {
     onSelectItems: input.onSelectItems,
     onEdit: (pathwayId, patch) => input.onEditPathway?.(pathwayId, patch),
   });
+  /** Sheet mode: a Device press picks the Viewport frame and drops any other pick (frame-pick.ts). */
+  const pickFrameNotDevice = (): void => {
+    if (input.document && input.document.selection.kind !== "none") input.onSelectItems?.([]);
+    pickFrame(input.sheet.id);
+  };
   viewport.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) {
       return;
@@ -629,7 +635,8 @@ export function bindUnderlay(input: {
         window.removeEventListener("pointerup", onUp, true);
         window.removeEventListener("pointerdown", onOther, true);
         if (!pinched && Math.hypot(up.clientX - start.x, up.clientY - start.y) < 10 && performance.now() - start.at < 600) {
-          input.onSelectItems?.([{ kind: "device", id }]);
+          if (input.focus !== "viewport") pickFrameNotDevice();
+          else input.onSelectItems?.([{ kind: "device", id }]);
         }
       };
       window.addEventListener("pointerdown", onOther, true);
@@ -666,6 +673,13 @@ export function bindUnderlay(input: {
     if (deviceHit instanceof HTMLElement && deviceHit.dataset.deviceId) {
       event.preventDefault();
       event.stopPropagation();
+      // Sheet mode: the Viewport is one object on the paper. A click on a
+      // Device picks its frame; a double-click enters Viewport mode and picks
+      // the Device there (desk.ts). Devices are picked only in Viewport mode.
+      if (input.focus !== "viewport") {
+        pickFrameNotDevice();
+        return;
+      }
       // Review 8: Shift and a click adds a Device to the pick or takes it out,
       // as Visio, AutoCAD and Rayon do; it never starts a drag (device-drag.ts).
       if (event.shiftKey && input.document) {

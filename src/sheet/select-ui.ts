@@ -126,15 +126,12 @@ function cornerTicksSvg(box: Box, px: number, zoom: number): string {
 }
 
 /**
- * The box a Device paints, in inches. The Device layer floors a mark at 11
- * screen px so it never vanishes at Fit sheet, and the frame has to hug what
- * he sees, not the placement's true size.
+ * The box a Device paints, in inches: its paper size at every zoom. A symbol
+ * zooms with the paper like a printed drawing, so the frame hugs its true size.
+ * `zoom` is kept for callers; it no longer changes the box.
  */
-export function paintedDeviceBox(placement: { xIn: number; yIn: number; widthIn: number; heightIn: number }, zoom: number): Box {
-  const floorIn = 11 / Math.max(zoom, 0.04) / PX_PER_IN;
-  const w = Math.max(placement.widthIn, floorIn);
-  const h = Math.max(placement.heightIn, floorIn);
-  return deviceBox({ xIn: placement.xIn, yIn: placement.yIn, widthIn: w, heightIn: h });
+export function paintedDeviceBox(placement: { xIn: number; yIn: number; widthIn: number; heightIn: number }, _zoom?: number): Box {
+  return deviceBox({ xIn: placement.xIn, yIn: placement.yIn, widthIn: placement.widthIn, heightIn: placement.heightIn });
 }
 
 function renderSelectionBoxHtml(input: {

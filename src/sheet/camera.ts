@@ -172,24 +172,6 @@ export function formatFeetInches(worldInches: number): string {
   return `${sign}${feet}'-${inches}"`;
 }
 
-/**
- * §2.7's cursor readout. With a Drawing Scale it is real-world feet and inches.
- * Without one the only true thing to say is the position on the paper, so it
- * says that and labels it. `null` means the pointer is off the sheet.
- */
-export function cursorReadout(input: {
-  xIn: number;
-  yIn: number;
-  paperInPerWorldIn: number | null;
-}): string {
-  if (input.paperInPerWorldIn && input.paperInPerWorldIn > 0) {
-    const x = formatFeetInches(input.xIn / input.paperInPerWorldIn);
-    const y = formatFeetInches(input.yIn / input.paperInPerWorldIn);
-    return `x ${x} y ${y}`;
-  }
-  return `x ${input.xIn.toFixed(2)}" y ${input.yIn.toFixed(2)}" paper`;
-}
-
 export function centerScroll(input: {
   contentWidth: number;
   contentHeight: number;
