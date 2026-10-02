@@ -161,7 +161,7 @@ export function schedulePageItems(layout: ScheduleLayout, pageIndex: number, tit
       let span = line.h;
       for (let next = at + 1; at >= 0 && next < page.lines.length && page.lines[next]!.merged[col]; next += 1) span += page.lines[next]!.h;
       const shift = span > line.h ? (span - cell.length * layout.lineIn) / 2 - CELL_PAD_Y : ((count - cell.length) * layout.lineIn) / 2;
-      const middle = line === layout.header || (line.kind === "row" && layout.centered[col]);
+      const middle = line === layout.header || ((line.kind === "row" || line.kind === "total") && layout.centered[col]);
       cell.forEach((text, at) => {
         if (!text) return;
         const bold = line.kind !== "row";

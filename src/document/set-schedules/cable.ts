@@ -201,8 +201,9 @@ function runsOfDevice(host: SetScheduleHost, device: Device): CableRun[] {
   if (blockOf(host, device)?.categoryId === "furniture") return [];
   const runs = cabledRuns(host, device);
   if (runs.length > 0 || device.cable?.kind === "none" || !(CABLED.has(blockOf(host, device)?.categoryId ?? "") || typicalOf(host, device))) return runs;
-  const base = { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: typicalText(host, device), ...whereOf(host, device, null) };
-  return [{ ...base, code: "TBD", composite: "", tag: "", to: "", terminations: "", fromWiring: false }];
+  // No cable and no Typical yet: the row carries the Device's own tag and says TBD for both.
+  const base = { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: typicalText(host, device) || "TBD", ...whereOf(host, device, null) };
+  return [{ ...base, code: "TBD", composite: "", tag: device.name, to: "", terminations: "", fromWiring: false }];
 }
 
 function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
