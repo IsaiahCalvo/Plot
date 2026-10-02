@@ -4,6 +4,7 @@ import { placeSymbol } from "./symbols/index.ts";
 import { vendorAsset } from "./symbols/network-art.ts";
 import { vendorModelStencil, vendorStencil } from "./symbols/products/vendor.ts";
 import { caption, rect } from "./net-draw.ts";
+import { rackCordLayout, rackCords, type ItemBox } from "./net-rack-cords.ts";
 import type { NetView, PartSpec, TypicalSpec } from "./types.ts";
 
 /**
@@ -47,7 +48,13 @@ export function netRack(spec: TypicalSpec, view: NetView, parts: PartSpec[], key
   const open = 19 * R;
   const heightIn = rack?.size.h ?? units * U + 6;
   const dimW = dimWordsW(heightIn) + pt(10);
-  const left = x0 + dimW + pt(14) + vcmW;
+  // Room left of the rack for the cords' names and lanes (net-rack-cords.ts), and
+  // on a four-post frame for the unit numbers outside the maker's frame.
+  const cords = rackCordLayout(spec);
+  const numW = twoPost ? 0 : pt(10);
+  const cordRoom = cords.cords.length ? cords.wordsW + cords.lanesW + pt(4) : 0;
+  const left = x0 + dimW + pt(14) + cordRoom + numW + vcmW;
+  const lanesLeft = left - vcmW - numW - pt(3) - cords.lanesW;
   const rackTop = top + pt(30);
   const floorY = rackTop + heightIn * R;
   const uTop = floorY - (heightIn - units * U) / 2 * R - units * U * R; // units centered in the frame
@@ -97,10 +104,12 @@ export function netRack(spec: TypicalSpec, view: NetView, parts: PartSpec[], key
   // Items as white bars; their words inside, or beside the rack when the maker's face is drawn.
   const labelX = inner + open + railW + vcmW + pt(14);
   let lastLabelY = -Infinity;
+  const items = new Map<string, ItemBox>();
   for (const p of parts.filter((q) => q.rackU).sort((a, b) => b.rackU!.at - a.rackU!.at)) {
     const { at, units: n } = p.rackU!;
     const y = unitY(at + n - 1) - U * R;
     const h = n * U * R;
+    items.set(p.id, { y, h });
     out.push(rect(inner, y, open, h, `item:${p.id}`, WEIGHT.box, "#ffffff"));
     const art = itemArt(p, inner, y, open, h);
     const k = keys.get(p.keyAs ?? p.id);
@@ -117,9 +126,10 @@ export function netRack(spec: TypicalSpec, view: NetView, parts: PartSpec[], key
       if (k) out.push(...keyAt(bubbleX, y + h / 2, k));
     }
   }
+  out.push(...rackCords(cords, items, lanesLeft, inner, floorY));
   if (rack && keys.has(rack.id)) out.push(...keyAt(inner + open / 2, floorY - R, keys.get(rack.id)!));
   // Floor and the rack's height.
-  out.push({ t: "line", x1: left - vcmW - pt(8), y1: floorY, x2: inner + open + railW + vcmW + pt(8), y2: floorY, w: WEIGHT.box, tag: "floor" });
+  out.push({ t: "line", x1: Math.min(left - vcmW, cords.cords.length ? lanesLeft : Infinity) - pt(8), y1: floorY, x2: inner + open + railW + vcmW + pt(8), y2: floorY, w: WEIGHT.box, tag: "floor" });
   out.push({ t: "text", x: left - vcmW - pt(6), y: floorY + pt(7), s: "Finished Floor", size: TEXT.body, bold: true, italic: true });
   out.push(...floorDim(x0 + dimW, left - vcmW, rackTop, floorY, heightIn));
   const right = Math.max(labelX + pt(100), inner + open + railW + vcmW + pt(8));

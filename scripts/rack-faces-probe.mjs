@@ -24,7 +24,7 @@ async function putOn(page, tag, code) {
   await page.keyboard.press("Escape");
 }
 
-for (const view of [{ name: "desk", width: 1440, height: 900 }, { name: "phone", width: 390, height: 844, hasTouch: true, deviceScaleFactor: 2 }]) {
+for (const view of [{ name: "desk", width: 1440, height: 900, deviceScaleFactor: 2 }, { name: "phone", width: 390, height: 844, hasTouch: true, deviceScaleFactor: 2 }]) {
   const { name, ...size } = view;
   const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, hasTouch: size.hasTouch, deviceScaleFactor: size.deviceScaleFactor });
   const page = await context.newPage();
@@ -49,12 +49,14 @@ for (const view of [{ name: "desk", width: 1440, height: 900 }, { name: "phone",
   const tabs = await page.evaluate(() => [...document.querySelectorAll("[data-sheet-tab]")].map((t) => t.getAttribute("data-sheet-tab")));
   const sheets = tabs.filter((t) => /^T/.test(t ?? ""));
   for (const sheet of sheets) {
-    await openSheetTab(page, sheet);
+    if (name === "desk") await openSheetTab(page, sheet);
+    else await page.evaluate((id) => document.querySelector(`[data-sheet-tab="${id}"]`)?.click(), sheet);
     await settle(page, 800);
-    const art = await page.evaluate(() => document.querySelectorAll(".detail-sheet [data-tag^='rackArt'], .detail-sheet .rackArt, .detail-sheet path").length);
+    const art = await page.evaluate(() => document.querySelectorAll(".detail-sheet path").length);
     const note = await page.evaluate(() => [...document.querySelectorAll("[data-vendor-art-note]")].map((n) => n.textContent));
     facts[`${name}-${sheet}`] = { columns: await detailColumns(page), paths: art, note };
     await shot(page, `${name}-${sheet}`);
+    if (name === "desk") await page.locator(".detail-sheet").first().screenshot({ path: path.join(outDir, `${label}-${name}-${sheet}-sheet.png`) });
   }
   facts[`${name}-errors`] = errors;
   if (name === "desk") {

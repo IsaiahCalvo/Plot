@@ -45,11 +45,11 @@ function vendorArtNote(typicals: readonly Typical[], w: number, h: number): stri
   if (!why) return "";
   const wants = typicals.some((t) => typicalWiring(t)?.parts.some((p) => p.art?.startsWith("vendor:")));
   if (!wants) return "";
-  const size = 0.12;
+  const size = 0.1;
   const width = Math.min(w - 0.2, why.length * size * 0.5);
   return `<g class="ds-art-note" data-vendor-art-note="">
-      <rect x="0.08" y="${r(h - 0.36)}" width="${r(width + 0.12)}" height="${r(size * 1.8)}" fill="#fff8e1" stroke="#c9a227" stroke-width="0.01"/>
-      <text x="0.14" y="${r(h - 0.36 + size * 1.25)}" font-size="${size}" font-family="Arial, sans-serif" fill="#5c4a00">${esc(why)}</text>
+      <rect x="0.08" y="${r(h - 0.2)}" width="${r(width + 0.12)}" height="${r(size * 1.8)}" fill="#fff8e1" stroke="#c9a227" stroke-width="0.01"/>
+      <text x="0.14" y="${r(h - 0.2 + size * 1.25)}" font-size="${size}" font-family="Arial, sans-serif" fill="#5c4a00">${esc(why)}</text>
     </g>`;
 }
 
