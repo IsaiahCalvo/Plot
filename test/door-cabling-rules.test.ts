@@ -4,6 +4,7 @@ import { wiringDiagram } from "../src/document/typical-gen/wiring.ts";
 import { applyWiringEdit } from "../src/document/typical-wiring-edit.ts";
 import { wiringStepName } from "../src/document/typical-wiring.ts";
 import type { TypicalSpec } from "../src/document/typical-gen/types.ts";
+import { cableTypeByCode, defaultCableTypes } from "../src/document/cable-types.ts";
 
 /** Isaiah's door cabling rules (2026-10-01): docs/ui/build-v3/typical-gen/audit/doors-cabling-rules.md. */
 const DOORS: Record<string, TypicalSpec> = {
@@ -82,5 +83,28 @@ describe("B4's sensor power in the junction box (audit/doors-v10-fixes.md)", () 
   it("splices nothing onto Red or Black", () => {
     const ends = (gen.DOOR_MAGLOCK.boxSplices ?? []).flatMap((s) => s.ends.filter((e) => e.cable === "L2").map((e) => e.color));
     expect(ends.sort()).toEqual(["Green", "White"]);
+  });
+});
+
+describe("every cable is in the one table and draws all its conductors", () => {
+  const types = defaultCableTypes();
+  /** "22AWG – 1P, 18AWG – 2C" → 4. */
+  const count = (description: string) => [...description.matchAll(/(\d+)([CP])\b/g)].reduce((n, m) => n + Number(m[1]) * (m[2] === "P" ? 2 : 1), 0);
+  for (const [code, spec] of Object.entries({ B3: gen.DOOR_PAIR_EXIT, G5: gen.DOOR_SLIDER, T1: gen.TURNSTILE })) {
+    it(`${code}: codes from the table, conductor counts as the table says`, () => {
+      for (const c of spec.cables) {
+        const row = cableTypeByCode(types, c.code);
+        expect(row, `${code} ${c.id} ${c.code}`).toBeDefined();
+        expect(c.conductors.length, `${code} ${c.id} ${c.code}`).toBe(count(row!.description));
+      }
+    });
+  }
+  it("T1's valid outputs are not on the lock cable", () => {
+    expect(gen.TURNSTILE.cables.filter((c) => c.code === "L4")).toEqual([]);
+  });
+  it("B3's lower REX cable cuts its Red/Black spare in the box", () => {
+    const l2b = gen.DOOR_PAIR_EXIT.cables.find((c) => c.id === "L2b")!;
+    expect(l2b.conductors.filter((k) => k.spare).map((k) => k.color)).toEqual(["Red", "Black"]);
+    expect(texts(gen.DOOR_PAIR_EXIT).filter((s) => s === "Spare")).toHaveLength(2);
   });
 });

@@ -353,7 +353,7 @@
       "schneider": "t1-turnstile-io-schneider.png",
       "plotSvg": "t1-turnstile-io-plot.svg",
       "plotPng": "t1-turnstile-io-plot.png",
-      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. Terminal words as Madison's Gunnebo access card and DTC card (Ground ... General Alarm, 24VDC, Common); FACP on 2C#18AWG, General Alarm on D1, Madison's labels.",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. Terminal words as Madison's Gunnebo access card and DTC card (Ground ... General Alarm, 24VDC, Common); FACP on E2 (Madison: 2C#18AWG), valid outputs on E1 (Madison: L4), General Alarm on D1 with its two spares, Madison's labels.",
       "justified": [
         "550 Madison draws the turnstile as a panel termination sheet, not a door column; Plot draws it as an EDC typical, so only the terminal words, cables and landings compare.",
         "Every terminal is the plain open circle (Isaiah's ruling, 2026-10-01); Schneider's screw terminals are slashed circles."
@@ -1168,7 +1168,7 @@
       "schneider": null,
       "plotSvg": "g5-whole-plot.svg",
       "plotPng": "g5-whole-plot.png",
-      "changed": "EDC preset: bi-parting glass slider, operator open input on D1, glass-break detector on its own L2 cable.",
+      "changed": "EDC preset: bi-parting glass slider, operator open input on D1 (Red/Black, White/Green spare), glass-break detector on its own L2 cable.",
       "justified": [
         "No sliding door typical in the four Schneider jobs (Galaxy G6 is a revolving door)."
       ]

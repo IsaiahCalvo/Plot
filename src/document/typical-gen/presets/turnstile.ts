@@ -7,11 +7,14 @@ const lands = (part: string, ...terms: string[]) => terms.map((terminal) => ({ p
 /**
  * Turnstile Type T1 after 550 Madison SEC-T04 (page 76): one lane between two
  * pedestal cabinets, an entry reader and an exit reader on the pedestal tops,
- * and the turnstile's control I/O, cables and words as Madison has them: the
- * two valid cables (L4, TS-PEDX-IN-VALID and TS-PEDX-OUT-VALID) close Enter or
- * Exit to Ground for one passage, the fire alarm interface panel opens FACP
- * on a 2C#18AWG, and General Alarm goes to the access control I/O module on
- * D1 (TS-PED1-IN-Alarm, typical for only lane 1). Every label box is its own.
+ * and the turnstile's control I/O and words as Madison has them: the two
+ * valid cables (TS-PEDX-IN-VALID and TS-PEDX-OUT-VALID) close Enter or Exit
+ * to Ground for one passage, the fire alarm interface panel opens FACP, and
+ * General Alarm goes to the access control I/O module on D1 (TS-PED1-IN-Alarm,
+ * typical for only lane 1). Every label box is its own. Codes follow the one
+ * cable table (cable-codes.md), not Madison's: the valid outputs are dry relay
+ * outputs on E1 (22/2), not L4 (now the lock cable); Madison's "2C#18AWG" FACP
+ * pair is E2 (18/2); D1 (18/4) shows its two spares.
  */
 export const TURNSTILE: TypicalSpec = {
   code: "T1",
@@ -35,7 +38,7 @@ export const TURNSTILE: TypicalSpec = {
       ],
     },
     {
-      id: "L4", code: "L4", label: "TS-PEDX-IN-VALID", home: "To Access Control Panel",
+      id: "VI", code: "E1", label: "TS-PEDX-IN-VALID", home: "To Access Control Panel",
       conductors: [
         { color: "Red", to: lands("TS", "Enter") },
         { color: "Black", to: lands("TS", "Ground") },
@@ -44,14 +47,14 @@ export const TURNSTILE: TypicalSpec = {
     // Madison brings the second conductor of OUT-VALID, FACP and TS-PED1-IN-Alarm to one point with
     // IN-VALID's Black, which lands on Ground: every input has its return. Plot splices them in the box.
     {
-      id: "L4X", code: "L4", label: "TS-PEDX-OUT-VALID", home: "To Access Control Panel",
+      id: "VO", code: "E1", label: "TS-PEDX-OUT-VALID", home: "To Access Control Panel",
       conductors: [
         { color: "Red", to: lands("TS", "Exit") },
         { color: "Black", to: [] },
       ],
     },
     {
-      id: "FA", code: "2C#18AWG", label: "FACP", home: "To TS FA Interface Panel", tickSide: "right", topTickSide: "right",
+      id: "FA", code: "E2", label: "FACP", home: "To TS FA Interface Panel", tickSide: "right", topTickSide: "right",
       conductors: [
         { color: "Red", to: lands("TS", "FACP") },
         { color: "Black", to: [] },
@@ -62,6 +65,9 @@ export const TURNSTILE: TypicalSpec = {
       conductors: [
         { color: "Red", to: [] },
         { color: "Black", to: lands("TS", "General Alarm") },
+        // D1 is 18/4: the alarm takes one pair, White/Green are spare and stop short in the box.
+        { color: "White", to: [], spare: true },
+        { color: "Green", to: [], spare: true },
       ],
     },
   ],
@@ -70,8 +76,8 @@ export const TURNSTILE: TypicalSpec = {
     {
       y: 121.22,
       ends: [
-        { cable: "L4", color: "Black" },
-        { cable: "L4X", color: "Black", part: "stop" },
+        { cable: "VI", color: "Black" },
+        { cable: "VO", color: "Black", part: "stop" },
         { cable: "FA", color: "Black", part: "stop" },
         { cable: "D1", color: "Red", part: "stop" },
       ],

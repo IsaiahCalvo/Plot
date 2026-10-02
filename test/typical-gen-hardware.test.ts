@@ -127,9 +127,11 @@ describe("wiring", () => {
   });
   it("T1: as Madison, the Exit, FACP and General Alarm returns are spliced onto IN-VALID's Black, which lands on Ground", () => {
     const joins = TURNSTILE.boxSplices!.map((s) => s.ends.map((e) => `${e.cable}.${e.color}${e.part ? `.${e.part}` : ""}`).join("+"));
-    expect(joins).toEqual(["L4.Black+L4X.Black.stop+FA.Black.stop+D1.Red.stop"]);
-    expect(TURNSTILE.cables.find((c) => c.id === "L4")!.conductors.find((k) => k.color === "Black")!.to).toEqual([{ part: "TS", terminal: "Ground" }]);
-    expect(TURNSTILE.cables.flatMap((c) => c.conductors).filter((k) => k.spare)).toEqual([]);
+    expect(joins).toEqual(["VI.Black+VO.Black.stop+FA.Black.stop+D1.Red.stop"]);
+    expect(TURNSTILE.cables.find((c) => c.id === "VI")!.conductors.find((k) => k.color === "Black")!.to).toEqual([{ part: "TS", terminal: "Ground" }]);
+    // Codes from the one cable table: valid outputs E1 (22/2), FACP E2 (18/2), alarm D1 (18/4) with two spares.
+    expect(TURNSTILE.cables.map((c) => `${c.id}:${c.code}:${c.conductors.length}`)).toEqual(["L1:L1:4", "L1X:L1:4", "VI:E1:2", "VO:E1:2", "FA:E2:2", "D1:D1:4"]);
+    expect(TURNSTILE.cables.find((c) => c.id === "D1")!.conductors.filter((k) => k.spare).map((k) => k.color)).toEqual(["White", "Green"]);
   });
   it("cable label boxes are unique on every preset", () => {
     for (const [, spec] of PRESETS) {

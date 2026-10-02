@@ -99,9 +99,16 @@ export const DOOR_PAIR_EXIT: TypicalSpec = {
     },
     {
       id: "L2b", code: "L2", inBox: true, via: ["PT2"], boxTickSide: "left", tickSide: "right",
+      // Four conductors like the upper L2 (Isaiah's REX rule): the exit device's switch takes no power, so
+      // Red/Black are cut in the box over Galaxy's "Spare"; White/Green stay on the hinge pins.
+      spareLabel: "Spare",
+      boxConductors: ["White", "Green", "Red", "Black"],
+      boxCenter: ["White", "Green"],
       conductors: [
         { color: "White", to: lands("EX2", "RX NO") },
         { color: "Green", to: lands("EX2", "RX C") },
+        { color: "Red", to: [], spare: true },
+        { color: "Black", to: [], spare: true },
       ],
     },
     {

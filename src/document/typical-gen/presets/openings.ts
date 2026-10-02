@@ -9,11 +9,14 @@ import { doorOperator, overheadContact } from "./hardware-more.ts";
 
 const L1 = DOOR_A1.cables[0]!;
 const L3: CableSpec = DOOR_A1.cables[1]!;
+/** D1 is 18/4: the dry Open Input takes Red/Black; White/Green are spare and stop short, SE-011's way (A1 L2). */
 const out = (part: string): CableSpec => ({
   id: "D1", code: "D1", label: "OUT-D-xx-yy", home: "To Access Control Panel",
   conductors: [
     { color: "Red", to: [{ part, terminal: "Open" }] },
     { color: "Black", to: [{ part, terminal: "Open Com" }] },
+    { color: "White", to: [], spare: true },
+    { color: "Green", to: [], spare: true },
   ],
 });
 /**

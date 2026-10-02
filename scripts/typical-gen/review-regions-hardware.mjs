@@ -53,13 +53,13 @@ export const HARDWARE_REVIEW = [
     changed: `${FIX} GRI 6644-1 assembly on L3, "Door Contact", "Push Button (by other)", operator "Open / Input" in the box.`,
     justified: [OPEN_CIRCLE, RENDER] },
   { pdf: "madison", page: 76, job: "t1", name: "t1-turnstile-io", title: "Turnstile T1: controller I/O against 550 Madison's Gunnebo access card", rect: [700, 330, 1010, 490], s: [900, 360], ours: { tag: "device:TS", at: "topLeft" },
-    changed: `${FIX} Terminal words as Madison's Gunnebo access card and DTC card (Ground ... General Alarm, 24VDC, Common); FACP on 2C#18AWG, General Alarm on D1, Madison's labels.`,
+    changed: `${FIX} Terminal words as Madison's Gunnebo access card and DTC card (Ground ... General Alarm, 24VDC, Common); FACP on E2 (Madison: 2C#18AWG), valid outputs on E1 (Madison: L4), General Alarm on D1 with its two spares, Madison's labels.`,
     justified: ["550 Madison draws the turnstile as a panel termination sheet, not a door column; Plot draws it as an EDC typical, so only the terminal words, cables and landings compare.", OPEN_CIRCLE] },
 ];
 
 export const PLOT_ONLY = [
   { job: "a1-osdp", name: "a1-osdp-whole", title: "Door Type A1-OSDP (EDC's copy of A1, OSDP reader)", changed: "EDC library typical (library A3): SE-011's A1 with only the reader swapped for the 4-wire OSDP reader, on EDC's 3'-0\" x 7'-0\" door.", justified: [] },
   { job: "d5", name: "d5-whole", title: "Door Type D5 (cage gate: reader, strike, contact, push button)", changed: "EDC preset on the cage door context. The push button breaks the fail-safe strike's power on its NC pole and sends REX on its NO pole, spliced in the junction box as SE-011 B4.", justified: [] },
-  { job: "g5", name: "g5-whole", title: "Door Type G5 (automatic sliding glass door)", changed: "EDC preset: bi-parting glass slider, operator open input on D1, glass-break detector on its own L2 cable.", justified: ["No sliding door typical in the four Schneider jobs (Galaxy G6 is a revolving door)."] },
+  { job: "g5", name: "g5-whole", title: "Door Type G5 (automatic sliding glass door)", changed: "EDC preset: bi-parting glass slider, operator open input on D1 (Red/Black, White/Green spare), glass-break detector on its own L2 cable.", justified: ["No sliding door typical in the four Schneider jobs (Galaxy G6 is a revolving door)."] },
   { job: "t1", name: "t1-whole", title: "Turnstile Type T1, whole detail", changed: "EDC preset: pedestal lane, entry and exit readers, controller I/O with 550 Madison's words and cables.", justified: [] },
 ];
