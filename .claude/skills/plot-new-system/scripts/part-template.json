@@ -1,0 +1,20 @@
+{
+  "id": "PS",
+  "kind": "powerSupply",
+  "label": "Power Supply",
+  "keyText": "Maker, Product Name, MODEL",
+  "productId": "Maker MODEL",
+  "size": { "w": 0, "h": 0, "d": 0 },
+  "mount": { "heightIn": 0, "ref": "floor" },
+  "slot": "backboard",
+  "face": "exit",
+  "role": "remote",
+  "drawMa": 0,
+  "terminals": [
+    { "name": "printed name", "role": "source+" },
+    { "name": "printed name", "role": "source-" },
+    { "name": "printed name", "role": "relayC", "contact": "Relay 1" },
+    { "name": "printed name", "role": "relayNO", "contact": "Relay 1" },
+    { "name": "printed name", "role": "relayNC", "contact": "Relay 1" }
+  ]
+}

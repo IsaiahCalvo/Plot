@@ -14,6 +14,7 @@ import { readSavedLibrary, shownLibrary, writeSavedLibrary } from "./library.ts"
 import { findTypicalRef } from "./refs.ts";
 import { renderTypical } from "./render.ts";
 import { read, type Command } from "./command-types.ts";
+import { readVendorArt, vendorArtDir } from "../node/vendor-art.ts";
 
 /** Write JSON to --out when given, else hand it back to print. */
 function emit(args: Args, value: unknown): unknown {
@@ -123,6 +124,21 @@ export const LIBRARY_COMMANDS: Command[] = [
       writeSavedLibrary(ctx.root, library);
       const saved = library.parts?.find((p) => p.name === flag(args, "name")!.trim());
       return { saved: saved?.id, name: saved?.name, version: saved?.version };
+    },
+  },
+  {
+    name: "stencil list",
+    usage: "plot stencil list [maker]",
+    summary: "The makers' art Plot has loaded from PLOT_VENDOR_ART (kept outside the repo): each look, its models and views with sizes.",
+    run: (_ctx, args) => {
+      const dir = vendorArtDir();
+      if (!dir) return { dir: null, looks: [], note: "PLOT_VENDOR_ART is not set, or is not a folder: Plot uses its built-in looks only" };
+      const { bundles, errors } = readVendorArt(dir);
+      const maker = args.positional[0];
+      const looks = bundles
+        .filter((b) => !maker || b.maker === maker)
+        .flatMap((b) => b.stencils.map((s) => ({ id: s.id, name: s.name, kind: s.kind, models: s.models.map((m) => m.model), views: Object.fromEntries(Object.entries(s.views).map(([v, view]) => [v, view.size])), art: `vendor:${s.id.split("/")[0]}/${s.models[0]?.model}:${Object.keys(s.views)[0]}` })));
+      return { dir, looks, errors };
     },
   },
 ];
