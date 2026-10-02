@@ -75,12 +75,17 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
     ink.balloon(inX(left + colW / 2), inY(sy + h * 0.75), key.of(supply.product));
     sy += h + 0.75;
   }
-  for (const part of build.others) {
+  // LENS: names only, two columns, dashed, until EDC sends a build (panel-layouts.md, question 3).
+  build.others.forEach((part, i) => {
     const h = Math.min(part.h, 6);
-    ink.rect(inX(left), inY(sy), colW * s, h * s, W.box, { dash: [3, 2] });
-    ink.boxWords(inX(left), inY(sy), colW * s, h * s * 0.6, [part.description], PT.small);
-    ink.balloon(inX(left + colW / 2), inY(sy + h * 0.78), key.of(part));
-    sy += h + 0.5;
+    const px = left + (i % 2) * (colW + 1);
+    const py = sy + Math.floor(i / 2) * 7;
+    ink.rect(inX(px), inY(py), colW * s, h * s, W.box, { dash: [3, 2] });
+    ink.boxWords(inX(px), inY(py), colW * s, h * s * 0.6, [part.description], PT.small);
+    ink.balloon(inX(px + colW / 2), inY(py + h * 0.78), key.of(part));
+  });
+  if (build.others.length > 0) {
+    ink.text(x + (enc.w * s) / 2, y - 0.08, "To be confirmed: names only, no LENS build photo yet", PT.body, { anchor: "middle", italic: true });
   }
   // Boards in two columns, then the terminal strip.
   const bx = left + colW + 1;

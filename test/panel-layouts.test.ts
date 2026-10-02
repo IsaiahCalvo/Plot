@@ -3,6 +3,7 @@ import { panelJob, powerBudget, landingWords } from "../src/document/panel-layou
 import { BUILTIN_A1 } from "../src/document/typicals-builtin.ts";
 import { BUILTIN_A6 } from "../src/document/typicals-builtin-verkada.ts";
 import { panelJobDoc } from "./panel-job.ts";
+import { applyAction } from "../src/document/model.ts";
 
 describe("panel layouts come from the job's doors", () => {
   it("lands four Verkada doors on one AC42, one door port each", () => {
@@ -58,5 +59,43 @@ describe("Section H lays itself out", () => {
       const column = panelSheetColumn(doc, sheet, (id) => typicalSheetOf(doc, id));
       expect(column?.drawing.prims.length).toBeGreaterThan(20);
     }
+  });
+});
+
+describe("panel layouts hold up to mistakes", () => {
+  const act = (document: Parameters<typeof applyAction>[0]["document"], action: Parameters<typeof applyAction>[0]["action"]) => applyAction({ document, action });
+
+  it("says so when a door's Panel field names no ACP", () => {
+    let doc = panelJobDoc(2);
+    const reader = doc.devices.find((d) => d.name.startsWith("CR"))!;
+    doc = act(doc, { type: "editScheduleField", deviceId: reader.id, field: "panel", value: "ACP-9-99" });
+    const job = panelJob(doc);
+    expect(job.findings[0]!.text).toBe(`No panel: ${reader.name}'s Panel field says ACP-9-99, and no ACP has that tag. Fix the tag, or clear the field to use the nearest ACP.`);
+    expect(job.builds[0]!.landings).toHaveLength(1);
+  });
+
+  it("gives two panels with the same parts one Panel Type, typical for both", () => {
+    let doc = panelJobDoc(2);
+    doc = act(doc, { type: "dropDevice", sheetId: "B1", blockId: "block-acp", xIn: 20, yIn: 1 });
+    const second = doc.devices.at(-1)!;
+    const last = doc.devices.filter((d) => d.name.startsWith("CR")).at(-1)!;
+    doc = act(doc, { type: "editScheduleField", deviceId: last.id, field: "panel", value: second.name });
+    const job = panelJob(doc);
+    expect(job.types).toHaveLength(1);
+    expect(job.types[0]!.builds.map((b) => b.panel.tag)).toEqual(["ACP-1-01", second.name]);
+    const h = doc.sections.find((s) => s.letter === "H")!;
+    expect(h.sheets.map((s) => s.titleBlock.drawingTitle)).toEqual(["Access Control Board Schedule", "Panel Type A Layout Details"]);
+  });
+
+  it("drops Section H when the last ACP goes, and issues its pages in the PDF", async () => {
+    const { renderIssuePdf } = await import("../src/document/print.ts");
+    const { inspectIssuePdf } = await import("../src/document/pdf-write.ts");
+    let doc = panelJobDoc(3, BUILTIN_A1);
+    const bytes = await renderIssuePdf(doc);
+    const sheets = doc.sections.flatMap((s) => s.sheets).length;
+    expect(inspectIssuePdf(bytes).pageCount).toBe(sheets);
+    const acp = doc.devices.find((d) => d.name.startsWith("ACP"))!;
+    doc = act(doc, { type: "deleteDevice", deviceId: acp.id });
+    expect(doc.sections.find((s) => s.letter === "H")!.sheets).toEqual([]);
   });
 });

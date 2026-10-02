@@ -99,7 +99,8 @@ function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: Shee
   const rx = MARGIN + leftW + 0.6;
   const rw = w - rx - MARGIN;
   let ry = 1.15;
-  for (const table of [terminationTable(build, sheetOf), budgetTable(build)]) {
+  const tables = build.family === "lens" ? [] : [terminationTable(build, sheetOf), budgetTable(build)];
+  for (const table of tables) {
     ry = drawTable(ink, rx, ry, table, columnWidths(table)) + 0.35;
   }
   const seen = new Set<string>();

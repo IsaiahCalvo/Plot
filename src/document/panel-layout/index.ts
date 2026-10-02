@@ -62,7 +62,11 @@ export function panelJob(host: PanelHost): PanelJob {
     groups.set(sig, [...(groups.get(sig) ?? []), build]);
   }
   const types = [...groups.values()].map((list, index) => ({ letter: typeLetter(index), builds: list }));
-  const job: PanelJob = { builds, types, findings: builds.flatMap(checkPanel), doors };
+  // A Panel field that names no ACP lands the door nowhere: say so, never drop it quietly.
+  const lost: PanelFinding[] = doors
+    .filter((door) => door.panelText && !landed.has(door.id))
+    .map((door) => ({ panel: door.panelText, door: door.name, kind: "port", text: `No panel: ${door.name}'s Panel field says ${door.panelText}, and no ACP has that tag. Fix the tag, or clear the field to use the nearest ACP.` }));
+  const job: PanelJob = { builds, types, findings: [...lost, ...builds.flatMap(checkPanel)], doors };
   cache = { key, job };
   return job;
 }

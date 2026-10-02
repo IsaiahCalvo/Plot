@@ -37,8 +37,10 @@ export function panelSection(document: PlotDocument, device: Device): string {
   if (!doorRoleOf(document.stencil, device)) return "";
   const door = job.doors.find((item) => item.members.some((member) => member.id === device.id));
   const lands = door ? landingWords(job, door.id) : null;
+  const named = deviceField(device, "panel") || door?.panelText || "";
+  const short = lands ? lands.split(", ").filter((_, i, all) => i === 0 || i === all.length - 1 || all.length <= 2).join(", ") : named ? `No ACP is named ${named}` : "No ACP on this job yet";
   const rows = `
     ${row("Panel", input({ edit: "device-panel", value: deviceField(device, "panel"), label: "Panel", placeholder: "Blank: the nearest ACP", data: who }))}
-    ${row("Lands on", stat(lands ?? "No ACP on this job yet", "The board and port Plot gave this door"))}`;
+    ${row("Lands on", stat(short, lands ?? "The board and port Plot gave this door"))}`;
   return section("panel", "Panel", rows);
 }

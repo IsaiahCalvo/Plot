@@ -73,6 +73,13 @@ function landingFindings(landing: Landing, tag: string): PanelFinding[] {
   return [];
 }
 
+/** "motion sensor", "reader": the plain name of a part in a finding. */
+function shortName(part: PartSpec): string {
+  if (part.kind === "rex") return /motion/i.test(part.label) ? "motion sensor" : "REX";
+  if (part.kind === "cardReader") return "reader";
+  return part.label.toLowerCase();
+}
+
 const fixCase = (text: string, tag: string): string => text.replaceAll(tag.toLowerCase(), tag);
 
 /** Every finding for one panel. */
@@ -83,7 +90,7 @@ export function checkPanel(build: PanelBuild): PanelFinding[] {
   if (lost.length > 0) {
     const ports = build.boards.reduce((s, b) => s + b.product.doors, 0);
     const model = build.boards.map((b) => b.product.model).join(" and ");
-    out.push({ panel: tag, kind: "port", text: `No port: ${lost.length} door${lost.length === 1 ? "" : "s"} land on ${tag}, and its ${model} has ${ports} door port${ports === 1 ? "" : "s"}, all taken (${lost.map((l) => l.door.name).join(", ")}). Use a bigger controller, or land them on another panel.` });
+    out.push({ panel: tag, kind: "port", text: `No port: ${lost.length} door${lost.length === 1 ? " lands" : "s land"} on ${tag}, and its ${model} has ${ports} door port${ports === 1 ? "" : "s"}, all taken (${lost.map((l) => l.door.name).join(", ")}). Use a bigger controller, or land them on another panel.` });
   }
   const enc = build.enclosure;
   if (enc && build.boards.length > enc.slots + enc.doorSlots) {
@@ -116,7 +123,7 @@ export function checkPanel(build: PanelBuild): PanelFinding[] {
   for (const entry of shared.values()) {
     const total = entry.fed.reduce((s, f) => s + (f.part.drawMa ?? 0), 0);
     if (total <= entry.mA) continue;
-    const who = entry.fed.map((f) => `${f.door}'s ${f.part.label.toLowerCase()} (${f.part.drawMa} mA)`);
+    const who = entry.fed.map((f) => `${f.door}'s ${shortName(f.part)} (${f.part.drawMa} mA)`);
     out.push({ panel: tag, kind: "overload", text: `Overload: ${entry.words} feeds ${who.length} devices, ${mAText(total)} in all: ${who.join(", ")}. It gives ${mAText(entry.mA)} at most. Power some of them from an unused reader port or a separate supply.` });
   }
   for (const row of powerBudget(build)) {
