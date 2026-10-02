@@ -1,0 +1,159 @@
+import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { PATCHING_FIELDS, type PatchingField } from "../document/patching.ts";
+import { SCHEDULE_FIELDS, type ScheduleField } from "../document/schedule.ts";
+import { arg, flag, need, num, parsePairArg, readJson, type Args } from "./args.ts";
+import { cableTypeList, deviceList } from "./describe.ts";
+import { findBlockRef, findCableTypeRef, findDeviceRef, findSheetRef } from "./refs.ts";
+import { read, write, type Command } from "./command-types.ts";
+import { actionCatalog } from "./actions-catalog.ts";
+
+/** Devices after the first positional (the job): one or more tags. */
+function deviceRefs(args: Args): string[] {
+  const refs = args.positional.slice(1);
+  if (refs.length === 0) throw new Error("Name at least one Device by its tag, like C-1-01");
+  return refs;
+}
+
+/** The facts `device add` and `device set` can write, by flag, as the Schedule and Patching grids write them. */
+function fieldActions(deviceId: string, args: Args): PlotAction[] {
+  const out: PlotAction[] = [];
+  for (const field of SCHEDULE_FIELDS) {
+    const value = flag(args, field);
+    if (value !== undefined && field !== "type") out.push({ type: "editScheduleField", deviceId, field: field as ScheduleField, value });
+  }
+  for (const field of PATCHING_FIELDS) {
+    const value = flag(args, field);
+    if (value !== undefined && field !== "description") out.push({ type: "editPatchingField", deviceId, field: field as PatchingField, value });
+  }
+  const typical = flag(args, "typical");
+  if (typical !== undefined) out.push({ type: "setDeviceLinkText", deviceId, field: "typical", text: typical });
+  const cable = flag(args, "cable");
+  if (cable !== undefined) out.push({ type: "setDeviceLinkText", deviceId, field: "cable", text: cable });
+  const tag = flag(args, "tag");
+  if (tag !== undefined) out.push({ type: "editScheduleField", deviceId, field: "tag", value: tag });
+  return out;
+}
+
+const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --tag, --typical A1, --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
+
+export const DEVICE_COMMANDS: Command[] = [
+  { name: "device list", usage: "plot device list <job> [--sheet B01]", summary: "Every Device: tag, Block, Sheet and spot, Typical, cable, Schedule and Patching facts.", run: (ctx, args) => read(ctx, args, (doc) => deviceList(doc, flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined)) },
+  {
+    name: "device add",
+    usage: `plot device add <job> --block <name> [--sheet B01 --at x,y] [--floor 2] [${FIELD_HELP}]`,
+    summary: "Drop a Device of a Block on a Sheet at a spot (Viewport inches), or onto the Schedule only (no --sheet).",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const block = findBlockRef(doc, need(args, "block", "the Block to drop, see plot block list"));
+        const sheet = flag(args, "sheet");
+        const before = new Set(doc.devices.map((d) => d.id));
+        const first: PlotAction = sheet
+          ? { type: "dropDevice", sheetId: findSheetRef(doc, sheet).id, blockId: block.id, ...xy(parsePairArg(args, "at", "the spot, like 10,8")) }
+          : { type: "createUnplacedDevice", blockId: block.id, buildingFloor: num(args, "floor") };
+        return [first, (next: PlotDocument) => {
+          const made = next.devices.find((d) => !before.has(d.id));
+          return made ? fieldActions(made.id, args) : [];
+        }];
+      }),
+  },
+  {
+    name: "device set",
+    usage: `plot device set <job> <device...> [${FIELD_HELP}]`,
+    summary: "Change a Device's facts, Typical or cable: the same edits as the Schedule grid and the Device card.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const actions = deviceRefs(args).flatMap((ref) => fieldActions(findDeviceRef(doc, ref).id, args));
+        if (actions.length === 0) throw new Error(`Say what to change: ${FIELD_HELP}`);
+        return actions;
+      }),
+  },
+  {
+    name: "device move",
+    usage: "plot device move <job> <device...> (--by dx,dy | --to x,y) [--sheet B01 to place an unplaced Device]",
+    summary: "Move Devices by an offset, or one Device to a spot. Viewport inches; y grows down.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const devices = deviceRefs(args).map((ref) => findDeviceRef(doc, ref));
+        const to = flag(args, "to");
+        if (to !== undefined) {
+          if (devices.length !== 1) throw new Error("--to moves one Device; use --by for several");
+          const device = devices[0]!;
+          const at = parsePairArg(args, "to", "the spot");
+          if (device.placement.kind === "unplaced") {
+            const sheet = findSheetRef(doc, need(args, "sheet", "the Sheet to place it on"));
+            return [{ type: "placeUnplacedDevice", sheetId: sheet.id, deviceId: device.id, xIn: at.x, yIn: at.y }];
+          }
+          return [{ type: "moveDevices", sheetId: device.placement.sheetId, deviceIds: [device.id], dxIn: at.x - device.placement.xIn, dyIn: at.y - device.placement.yIn }];
+        }
+        const by = parsePairArg(args, "by", "the offset, like 2,0");
+        const placed = devices.filter((d) => d.placement.kind === "placed");
+        if (placed.length !== devices.length) throw new Error("A Device on the Schedule only has no spot to move from; place it with --to and --sheet");
+        const sheets = [...new Set(placed.map((d) => (d.placement.kind === "placed" ? d.placement.sheetId : "")))];
+        return sheets.map((sheetId) => ({ type: "moveDevices", sheetId, deviceIds: placed.filter((d) => d.placement.kind === "placed" && d.placement.sheetId === sheetId).map((d) => d.id), dxIn: by.x, dyIn: by.y }) as PlotAction);
+      }),
+  },
+  {
+    name: "device delete",
+    usage: "plot device delete <job> <device...> [--gap]",
+    summary: "Delete Devices. The rest renumber to close the gap unless --gap.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => deviceRefs(args).map((ref) => ({ type: "deleteDevice", deviceId: findDeviceRef(doc, ref).id, mode: flag(args, "gap") ? "gap" : "resequence" }) as PlotAction)),
+  },
+  {
+    name: "device renumber",
+    usage: "plot device renumber <job> <device...>",
+    summary: "Renumber these Devices in the order given, as Renumber does.",
+    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "renumberDevices", deviceIds: deviceRefs(args).map((ref) => findDeviceRef(doc, ref).id) }]),
+  },
+  { name: "cable list", usage: "plot cable list <job>", summary: "The job's Cable Types (codes printed in the bubbles and the Legend).", run: (ctx, args) => read(ctx, args, cableTypeList) },
+  {
+    name: "cable add",
+    usage: 'plot cable add <job> --code L6 --description "18AWG 2C" --application "Lock power" [--installation "Plenum, Indoor"] [--maker M] [--partNumber P]',
+    summary: "Add a Cable Type.",
+    run: (ctx, args) =>
+      write(ctx, args, [
+        { type: "addCableType", cableType: { code: need(args, "code", "the cable code"), description: flag(args, "description") ?? "", application: flag(args, "application") ?? "", installation: flag(args, "installation") ?? "", maker: flag(args, "maker") ?? "", partNumber: flag(args, "partNumber") ?? "" } },
+      ]),
+  },
+  {
+    name: "cable edit",
+    usage: "plot cable edit <job> <code> [--code --description --application --installation --maker --partNumber]",
+    summary: "Change a Cable Type.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const type = findCableTypeRef(doc, arg(args, 1, "the cable code"));
+        const patch = Object.fromEntries(["code", "description", "application", "installation", "maker", "partNumber"].flatMap((key) => (flag(args, key) === undefined ? [] : [[key, flag(args, key)!]])));
+        return [{ type: "editCableType", cableTypeId: type.id, patch }];
+      }),
+  },
+  { name: "cable delete", usage: "plot cable delete <job> <code>", summary: "Delete a Cable Type no Device or Typical uses.", run: (ctx, args) => write(ctx, args, (doc) => [{ type: "deleteCableType", cableTypeId: findCableTypeRef(doc, arg(args, 1, "the cable code")).id }]) },
+  {
+    name: "act",
+    usage: "plot act <job> --action '<json>' | --actions <file.json|-> [--label \"words\"] [--dry-run]",
+    summary: "Apply any desk action (see plot actions) as one undo step. Ids, not tags, inside the JSON.",
+    run: (ctx, args) => {
+      const raw = flag(args, "actions") ?? need(args, "action", "an action as JSON, or --actions with a file");
+      const parsed = readJson(raw, "The action");
+      const list = (Array.isArray(parsed) ? parsed : [parsed]) as PlotAction[];
+      const known = new Set(actionCatalog().map((entry) => entry.type));
+      for (const action of list) {
+        if (!action || typeof action !== "object" || !known.has(action.type)) throw new Error(`Plot has no action "${(action as { type?: string })?.type}". Run plot actions to see them.`);
+      }
+      return write(ctx, args, list);
+    },
+  },
+  {
+    name: "actions",
+    usage: "plot actions [type]",
+    summary: "Every action the desk can apply, with its fields and its name in History.",
+    run: (_ctx, args) => {
+      const want = args.positional[0];
+      const all = actionCatalog();
+      return want ? all.filter((entry) => entry.type.toLowerCase().includes(want.toLowerCase())) : all.map(({ type, fields, step }) => ({ type, fields, step }));
+    },
+  },
+];
+
+function xy(at: { x: number; y: number }): { xIn: number; yIn: number } {
+  return { xIn: at.x, yIn: at.y };
+}

@@ -13,6 +13,8 @@ import type { Device, Stencil } from "./device.ts";
 import { copyLibraryTypical } from "./typicals-library.ts";
 import { WiringError, type WiringEdit } from "./typical-wiring.ts";
 import { applyWiringEdit } from "./typical-wiring-edit.ts";
+import { parseWiring } from "./typical-wiring-parse.ts";
+import type { TypicalSpec } from "./typical-gen/types.ts";
 import {
   emptyOperation,
   nextTypicalNumber,
@@ -57,6 +59,8 @@ export type TypicalAction =
   | { readonly type: "editTypical"; readonly typicalId: string; readonly patch: TypicalPatch }
   /** One terminal or landing edit in the terminal editor: one undo step. */
   | { readonly type: "editTypicalWiring"; readonly typicalId: string; readonly edit: WiringEdit }
+  /** The whole wiring at once (parts, terminals, cables, landings), as the command line writes it: one undo step. */
+  | { readonly type: "setTypicalWiring"; readonly typicalId: string; readonly wiring: TypicalSpec }
   | { readonly type: "setTypicalCode"; readonly typicalId: string; readonly family: string; readonly number: number }
   | { readonly type: "renumberTypicals"; readonly family: string }
   | { readonly type: "deleteTypical"; readonly typicalId: string }
@@ -67,7 +71,7 @@ export type TypicalAction =
   | { readonly type: "setTagStyle"; readonly style: TagStyle };
 
 export const TYPICAL_ACTION_TYPES: readonly TypicalAction["type"][] = [
-  "addCableType", "editCableType", "deleteCableType", "addTypical", "copyLibraryTypical", "editTypical", "editTypicalWiring", "setTypicalCode",
+  "addCableType", "editCableType", "deleteCableType", "addTypical", "copyLibraryTypical", "editTypical", "editTypicalWiring", "setTypicalWiring", "setTypicalCode",
   "renumberTypicals", "deleteTypical", "setDeviceTypical", "setDeviceCable", "setDeviceLinkText", "setBlockDefaultTypical", "setTagStyle",
 ];
 
@@ -221,6 +225,14 @@ function applyTypicalCore(host: TypicalHost, action: TypicalAction): Partial<Typ
       const wiring = applyWiringEdit(current.wiring, action.edit);
       if (wiring === current.wiring) return {};
       return { typicals: host.typicals.map((item) => (item.id === current.id ? { ...item, wiring } : item)) };
+    }
+    case "setTypicalWiring": {
+      const current = requireTypical(host, action.typicalId);
+      const wiring = parseWiring(action.wiring);
+      if (!wiring) throw new TypicalActionError("That is not wiring: it needs a context, parts and cables");
+      // A Typical with no picture yet is drawn from its new wiring.
+      const drawing = current.drawing.kind === "none" ? { kind: "generated" as const, generator: "typical-gen", spec: null } : current.drawing;
+      return { typicals: host.typicals.map((item) => (item.id === current.id ? { ...item, wiring, drawing } : item)) };
     }
     case "setTypicalCode": {
       const current = requireTypical(host, action.typicalId);

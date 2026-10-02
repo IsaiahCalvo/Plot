@@ -1,0 +1,132 @@
+import { cableSpecText, typicalSlotText } from "../document/device-links.ts";
+import type { PlotDocument } from "../document/model.ts";
+import { allSheets, drawingNumber } from "../document/sheet.ts";
+import { frameOf } from "../document/frame-hold.ts";
+import { typicalHeading, typicalCode, type Typical } from "../document/typicals.ts";
+import { typicalWiring } from "../document/typical-gen-input.ts";
+import type { TypicalSpec } from "../document/typical-gen/types.ts";
+
+/**
+ * Plain JSON views of a job for an agent to read: what is there, named the
+ * way the drawing names it. Small on purpose: an agent asks for the part it
+ * needs (`plot device list`, `plot typical show A1`) instead of the whole PLT.
+ */
+
+const round = (n: number): number => Math.round(n * 1000) / 1000;
+
+export function jobSummary(document: PlotDocument) {
+  return {
+    project: document.project.name,
+    sheets: allSheets(document).length,
+    devices: document.devices.length,
+    placed: document.devices.filter((device) => device.placement.kind === "placed").length,
+    typicals: document.typicals.map(typicalCode),
+    cableTypes: document.cableTypes.map((type) => type.code),
+    blocks: document.stencil.blocks.map((block) => block.name),
+    updatedAt: document.project.updatedAt,
+  };
+}
+
+export function sheetList(document: PlotDocument) {
+  return allSheets(document).map((sheet) => {
+    const frame = frameOf(sheet);
+    return {
+      sheet: drawingNumber(sheet.id),
+      id: sheet.id,
+      title: sheet.titleBlock.drawingTitle || sheet.name,
+      kind: sheet.kind,
+      buildingFloor: sheet.buildingFloor,
+      devices: document.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id).length,
+      shapes: sheet.shapes.length,
+      underlay: sheet.viewport.underlay ? true : false,
+      // Device and Shape points are Viewport inches; this is the clear area inside the frame.
+      viewport: { x: round(frame.x), y: round(frame.y), w: round(frame.w), h: round(frame.h) },
+    };
+  });
+}
+
+export function blockList(document: PlotDocument) {
+  const categories = new Map(document.stencil.categories.map((category) => [category.id, category.name]));
+  return document.stencil.blocks.map((block) => ({
+    block: block.name,
+    id: block.id,
+    category: block.categoryId ? (categories.get(block.categoryId) ?? null) : null,
+    defaultTypical: block.defaultTypicalId ? (document.typicals.find((t) => t.id === block.defaultTypicalId) ? typicalCode(document.typicals.find((t) => t.id === block.defaultTypicalId)!) : null) : null,
+  }));
+}
+
+export function deviceList(document: PlotDocument, sheetId?: string) {
+  const blocks = new Map(document.stencil.blocks.map((block) => [block.id, block.name]));
+  return document.devices
+    .filter((device) => !sheetId || (device.placement.kind === "placed" && device.placement.sheetId === sheetId))
+    .map((device) => ({
+      device: device.name,
+      id: device.id,
+      block: blocks.get(device.blockId) ?? device.blockId,
+      floor: device.buildingFloor,
+      sheet: device.placement.kind === "placed" ? drawingNumber(device.placement.sheetId) : null,
+      at: device.placement.kind === "placed" ? [round(device.placement.xIn), round(device.placement.yIn)] : null,
+      description: device.description,
+      typical: typicalSlotText(device.typical, document.typicals) || null,
+      cable: cableSpecText(device.cable, document.cableTypes) || null,
+      fields: device.fields ?? {},
+      patch: Object.fromEntries(Object.entries(device.patch).filter(([, value]) => value)),
+    }));
+}
+
+/** A wiring spec read back as the terminal editor shows it: parts with terminals, cables with landings. */
+export function wiringView(spec: TypicalSpec) {
+  return {
+    context: spec.context.kind,
+    parts: spec.parts.map((part) => ({
+      id: part.id,
+      kind: part.kind,
+      label: part.label,
+      product: part.productId,
+      byOthers: part.byOthers ?? false,
+      ...(part.drawMa ? { drawMa: part.drawMa } : {}),
+      terminals: part.terminals.map((t) => `${t.name}${t.role ? ` [${t.role}${t.contact ? ` ${t.contact}` : ""}]` : " [no role]"}${t.lead ? ` (${t.lead} lead)` : ""}`),
+    })),
+    cables: spec.cables.map((cable) => ({
+      id: cable.id,
+      code: cable.code,
+      home: cable.home ?? null,
+      conductors: cable.conductors.map((c) => `${c.color} -> ${c.to.length ? c.to.map((r) => `${r.part}.${r.terminal}`).join(" + ") : c.spare ? "spare" : "nowhere"}`),
+      ...(cable.plugTo ? { plugTo: cable.plugTo } : {}),
+    })),
+    jumpers: (spec.jumpers ?? []).map((j) => `${j.a.part}.${j.a.terminal} = ${j.b.part}.${j.b.terminal}`),
+  };
+}
+
+export function typicalView(document: PlotDocument, typical: Typical) {
+  const wiring = typicalWiring(typical);
+  const users = document.devices.filter((device) => device.typical?.kind === "ref" && device.typical.typicalId === typical.id).map((device) => device.name);
+  return {
+    typical: typicalCode(typical),
+    id: typical.id,
+    heading: typicalHeading(typical),
+    kind: typical.kind,
+    drawing: typical.drawing.kind,
+    parts: typical.parts.map((part) => `${part.key}. ${[part.maker, part.description, part.partNumber].filter(Boolean).join(", ")}${part.byOthers ? " (by others)" : ""}`),
+    operation: typical.operation,
+    notes: typical.notes,
+    defaultCable: cableSpecText(typical.defaultCable, document.cableTypes) || null,
+    cableLabelRule: typical.cableLabelRule,
+    devices: users,
+    wiring: wiring ? wiringView(wiring) : null,
+  };
+}
+
+export function typicalList(document: PlotDocument) {
+  return document.typicals.map((typical) => ({
+    typical: typicalCode(typical),
+    id: typical.id,
+    heading: typicalHeading(typical),
+    drawing: typical.drawing.kind,
+    wired: typicalWiring(typical) ? true : false,
+  }));
+}
+
+export function cableTypeList(document: PlotDocument) {
+  return document.cableTypes.map((type) => ({ ...type }));
+}

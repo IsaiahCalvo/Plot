@@ -1,0 +1,65 @@
+import { ArgsError, parseArgs } from "./args.ts";
+import { AgentRefError } from "./refs.ts";
+import { AgentError } from "./session.ts";
+import { JOB_COMMANDS } from "./commands-job.ts";
+import { DEVICE_COMMANDS } from "./commands-device.ts";
+import { TYPICAL_COMMANDS } from "./commands-typical.ts";
+import { LIBRARY_COMMANDS } from "./commands-library.ts";
+import type { Command } from "./command-types.ts";
+
+/**
+ * The Plot command layer: one table of commands, run the same way from the
+ * `plot` CLI (bin/plot.mjs), from the local API (POST /api/agent/run) and
+ * from tests. Docs: docs/agents/plot-for-agents.md.
+ */
+
+export const COMMANDS: readonly Command[] = [...JOB_COMMANDS, ...DEVICE_COMMANDS, ...TYPICAL_COMMANDS, ...LIBRARY_COMMANDS];
+
+export type CommandReply = { ok: true; command: string; result: unknown } | { ok: false; command?: string; error: string; usage?: string };
+
+/** The command the words name: the longest name that starts them ("typical new" before "typical"). */
+export function findCommand(words: readonly string[]): { command: Command; rest: string[] } | null {
+  for (const size of [2, 1]) {
+    const name = words.slice(0, size).join(" ");
+    const command = COMMANDS.find((c) => c.name === name);
+    if (command) return { command, rest: words.slice(size) };
+  }
+  return null;
+}
+
+export function helpText(topic?: string): string {
+  const list = topic ? COMMANDS.filter((c) => c.name.startsWith(topic)) : COMMANDS;
+  const lines = list.map((c) => `  ${c.usage}\n      ${c.summary}`);
+  return [
+    "plot: Plot's command layer. Every edit is a desk action, saved as one undo step.",
+    "The jobs root is PLOT_JOBS_ROOT (or --root). With PLOT_URL set, commands run through the running app's local API.",
+    "Output is JSON. Errors are {\"ok\": false, \"error\": ...} with exit code 1.",
+    "",
+    ...lines,
+    "",
+    "Guide: docs/agents/plot-for-agents.md",
+  ].join("\n");
+}
+
+export async function runCommand(root: string, argv: readonly string[]): Promise<CommandReply> {
+  const words = argv.filter((word) => word !== "--root");
+  if (words.length === 0 || words[0] === "help" || words[0] === "--help") {
+    return { ok: true, command: "help", result: helpText(words[1]) };
+  }
+  const found = findCommand(words);
+  if (!found) {
+    const near = COMMANDS.filter((c) => c.name.split(" ")[0] === words[0]).map((c) => c.name);
+    return { ok: false, error: `Plot has no command "${words.slice(0, 2).join(" ")}".${near.length ? ` Try: ${near.join(", ")}.` : " Run plot help."}` };
+  }
+  const { command, rest } = found;
+  const args = parseArgs(rest);
+  if (args.flags.has("help")) return { ok: true, command: command.name, result: `${command.usage}\n${command.summary}` };
+  try {
+    const result = await command.run({ root }, args);
+    return { ok: true, command: command.name, result };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const usage = error instanceof ArgsError || error instanceof AgentRefError || error instanceof AgentError ? command.usage : undefined;
+    return { ok: false, command: command.name, error: message, ...(usage ? { usage } : {}) };
+  }
+}

@@ -332,6 +332,7 @@ const LABELS: Record<string, string | null> = {
   copyLibraryTypical: "Add Typical from the library",
   editTypical: "Edit Typical",
   editTypicalWiring: "Edit terminals",
+  setTypicalWiring: "Replace the wiring",
   setTypicalCode: "Renumber Typical",
   renumberTypicals: "Renumber Typicals",
   deleteTypical: "Delete Typical",

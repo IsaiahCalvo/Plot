@@ -4861,6 +4861,13 @@ configureSaveGuard({
     setStatus(message, kind);
     render();
   },
+  follow: (document, label) => {
+    if (!state.document) return;
+    state.document = document;
+    history.checkpoint({ document, label });
+    if (state.selectedSheetId && !findSheet(document, state.selectedSheetId)) state.selectedSheetId = sheetToOpen(document);
+    render();
+  },
 });
 bindGlobalKeys();
 installFind({

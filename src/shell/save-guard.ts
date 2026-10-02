@@ -31,6 +31,8 @@ type Deps = {
   adopt(path: string): void;
   current(): { document: PlotDocument; path: string; jobFolder: string } | null;
   toast(message: string, kind?: "ok" | "error"): void;
+  /** Take an edit made outside the desk (the `plot` command line) as one undo step here. */
+  follow?(document: PlotDocument, label: string): void;
 };
 
 type Mode = "editor" | "readonly" | "conflict";
@@ -381,8 +383,45 @@ function paintSaveState(): void {
   }
 }
 
+/** How often the desk looks for edits made outside it, while it shows the job with nothing unsaved. */
+const OUTSIDE_POLL_MS = 2000;
+let following = false;
+
+/**
+ * An agent's edit through the `plot` command line (docs/agents/plot-for-agents.md)
+ * lands in the file, not in this tab. When this tab has nothing of its own
+ * waiting to save, it takes the file's new document as one step, named the
+ * way the command line named it, so he sees the change and Ctrl+Z takes it
+ * back. With his own edits pending, the save's revision check still stops
+ * and asks him, as for any other window.
+ */
+async function followOutsideEdits(): Promise<void> {
+  if (following || !deps?.follow || !openPath || mode !== "editor" || document.hidden) return;
+  if (saveState.get() !== "saved" || pendingWrites > 0) return;
+  following = true;
+  try {
+    const path = openPath;
+    const head = await fetch(`/api/agent/revision?path=${encodeURIComponent(path)}`).then((r) => (r.ok ? (r.json() as Promise<{ revision: string | null; label: string | null }>) : null));
+    if (!head?.revision || head.revision === revision) return;
+    const opened = await post("/api/plots/open", { path });
+    if (opened.status !== 200 || typeof opened.body.revision !== "string") return;
+    // He may have started an edit while the file was read: his edit wins, the save check asks.
+    if (path !== openPath || mode !== "editor" || saveState.get() !== "saved" || pendingWrites > 0) return;
+    revision = opened.body.revision;
+    const label = head.label ?? "Changed outside this tab";
+    deps.follow(parsePlot(JSON.stringify(opened.body.document)), label);
+    // "Updated …" would be a quiet routine toast; an edit he did not make here must show.
+    deps.toast(`Outside edit: ${label}`);
+  } catch {
+    // The server is away; the next save says so.
+  } finally {
+    following = false;
+  }
+}
+
 export function configureSaveGuard(next: Deps): void {
   deps = next;
+  window.setInterval(() => void followOutsideEdits(), OUTSIDE_POLL_MS);
   saveState.onChange(paintSaveState);
   jobLock.onLost(async () => {
     await deps?.flush();

@@ -1,0 +1,128 @@
+import { writeFileSync } from "node:fs";
+import path from "node:path";
+import { builtinWirings } from "../document/circuit/index.ts";
+import { parseWiring } from "../document/typical-wiring-parse.ts";
+import { savePartToLibrary } from "../document/typicals-library.ts";
+import { typicalCode } from "../document/typicals.ts";
+import { typicalWiring } from "../document/typical-gen-input.ts";
+import type { PartSpec } from "../document/typical-gen/types.ts";
+import { arg, flag, need, readJson, type Args } from "./args.ts";
+import { checkTypicalSpec } from "./check.ts";
+import { wiringView } from "./describe.ts";
+import { lintPart, lintSpec } from "./lint.ts";
+import { readSavedLibrary, shownLibrary, writeSavedLibrary } from "./library.ts";
+import { findTypicalRef } from "./refs.ts";
+import { renderTypical } from "./render.ts";
+import { read, type Command } from "./command-types.ts";
+
+/** Write JSON to --out when given, else hand it back to print. */
+function emit(args: Args, value: unknown): unknown {
+  const out = flag(args, "out");
+  if (!out) return value;
+  writeFileSync(path.resolve(out), `${JSON.stringify(value, null, 2)}\n`);
+  return { wrote: path.resolve(out) };
+}
+
+function specFile(args: Args) {
+  const spec = parseWiring(readJson(arg(args, 0, "the wiring spec JSON file"), "The wiring"));
+  if (!spec) throw new Error("That is not wiring: it needs context, parts and cables");
+  return spec;
+}
+
+function partFile(args: Args): PartSpec {
+  const raw = readJson(arg(args, 0, "the part JSON file"), "The part");
+  const part = parseWiring({ context: {}, parts: [raw] })?.parts[0];
+  if (!part) throw new Error("That is not a part: it needs at least an id");
+  return part;
+}
+
+export const LIBRARY_COMMANDS: Command[] = [
+  { name: "spec presets", usage: "plot spec presets", summary: "Every wiring Plot ships, by name: start a new system from the closest one.", run: () => builtinWirings().map((w) => ({ name: w.name, context: w.spec.context.kind, parts: w.spec.parts.map((p) => p.label) })) },
+  {
+    name: "spec preset",
+    usage: 'plot spec preset "Door B4" [--out file.json]',
+    summary: "A shipped wiring as JSON, to copy and change.",
+    run: (_ctx, args) => {
+      const name = arg(args, 0, 'the preset name, like "Door B4" (see plot spec presets)');
+      const hit = builtinWirings().find((w) => w.name.toLowerCase() === name.toLowerCase());
+      if (!hit) throw new Error(`There is no preset "${name}". Run plot spec presets.`);
+      return emit(args, hit.spec);
+    },
+  },
+  {
+    name: "spec from",
+    usage: "plot spec from <job> <code> [--out file.json]",
+    summary: "A job Typical's wiring as JSON, to change and send back with plot typical wiring.",
+    run: (ctx, args) =>
+      emit(args, read(ctx, args, (doc) => {
+        const typical = findTypicalRef(doc, arg(args, 1, "the Typical code"));
+        const spec = typicalWiring(typical);
+        if (!spec) throw new Error(`${typicalCode(typical)} has no wiring yet`);
+        return spec;
+      })),
+  },
+  {
+    name: "spec check",
+    usage: "plot spec check <spec.json>",
+    summary: "Check a wiring file before it goes in a job: missing fields and roles, then the circuit checker and the drawing checks.",
+    run: (_ctx, args) => {
+      const spec = specFile(args);
+      const lint = lintSpec(spec);
+      const result = checkTypicalSpec(spec);
+      return { ...result, pass: result.pass && lint.errors.length === 0, lint: lint.errors, advice: lint.advice, parts: wiringView(spec) };
+    },
+  },
+  {
+    name: "spec render",
+    usage: "plot spec render <spec.json> --out file.svg [--png file.png]",
+    summary: "Draw a wiring file's detail to SVG and PNG without putting it in a job.",
+    run: (_ctx, args) => renderTypical(specFile(args), { svg: path.resolve(need(args, "out", "the SVG file")), png: flag(args, "png") ? path.resolve(flag(args, "png")!) : undefined }),
+  },
+  {
+    name: "library list",
+    usage: "plot library list",
+    summary: "The EDC library: built-in and saved Typicals, parts and Cable Types.",
+    run: (ctx) => {
+      const library = shownLibrary(ctx.root);
+      return {
+        typicals: library.typicals.map((t) => ({ typical: typicalCode(t), id: t.id, kind: t.kind, subtitle: t.subtitle, wired: Boolean(typicalWiring(t)) })),
+        parts: (library.parts ?? []).map((p) => ({ id: p.id, name: p.name, product: p.part.productId, version: p.version })),
+        cableTypes: library.cableTypes.map((c) => c.code),
+      };
+    },
+  },
+  {
+    name: "part show",
+    usage: "plot part show <library part id or name> [--out file.json]",
+    summary: "A library part's full definition (terminals with roles), to copy into a wiring.",
+    run: (ctx, args) => {
+      const want = arg(args, 0, "the part id or name").toLowerCase();
+      const hit = (shownLibrary(ctx.root).parts ?? []).find((p) => p.id === want || p.name.toLowerCase() === want);
+      if (!hit) throw new Error(`The library has no part "${want}". Run plot library list.`);
+      return emit(args, hit.part);
+    },
+  },
+  {
+    name: "part check",
+    usage: "plot part check <part.json>",
+    summary: "Check one part against the fidelity rules: real size, terminals with roles, contact sets, current draw.",
+    run: (_ctx, args) => {
+      const lint = lintPart(partFile(args));
+      return { pass: lint.errors.length === 0, problems: lint.errors, advice: lint.advice };
+    },
+  },
+  {
+    name: "part save",
+    usage: 'plot part save <part.json> --name "Altronix AL400ULACM"',
+    summary: "Save a part to the EDC library (as Save part to library does) after it passes part check.",
+    run: (ctx, args) => {
+      const part = partFile(args);
+      const problems = lintPart(part).errors;
+      if (problems.length && flag(args, "force") !== "true") throw new Error(`Fix the part first (or pass --force):\n- ${problems.join("\n- ")}`);
+      const library = savePartToLibrary(readSavedLibrary(ctx.root), need(args, "name", "the part's name in the library"), part);
+      writeSavedLibrary(ctx.root, library);
+      const saved = library.parts?.find((p) => p.name === flag(args, "name")!.trim());
+      return { saved: saved?.id, name: saved?.name, version: saved?.version };
+    },
+  },
+];
