@@ -7,6 +7,8 @@ import { specGaps } from "../src/document/spec-facts.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
 import { modelProblems } from "../src/document/links/document.ts";
 import { cableTag } from "../src/document/links/resolve.ts";
+import { checkCircuit } from "../src/document/circuit/check.ts";
+import { LENS_TYPICALS } from "../src/document/typical-gen/presets/lens-index.ts";
 import { systemChecks } from "../src/document/systems/index.ts";
 import { labeling, legendSymbolRows } from "../src/document/front-data.ts";
 import { withClosets } from "./riser-helpers.ts";
@@ -119,5 +121,13 @@ describe("LENS checks agree with the rest of Plot", () => {
   it("an overloaded output says its limit once, in plain words", () => {
     const text = systemChecks(lensSchool(9, 0)).map((f) => f.text).find((t) => /output 1/.test(t)) ?? "";
     expect(text).toMatch(/^LENS-1-01 output 1 carries [\d.]+ A of strobes, over its 3 A limit \(IP-1522LR relay and D-1384 fuse\)\. Spread the strobes or add an expansion\.$/);
+  });
+});
+
+describe("checker steps name an in-cabinet wire plainly", () => {
+  it("says (Red), never ( Red)", () => {
+    const steps = LENS_TYPICALS.flatMap((spec) => checkCircuit(spec).problems.flatMap((p) => p.steps));
+    expect(steps.length).toBeGreaterThan(0);
+    expect(steps.filter((s) => /\( /.test(s))).toEqual([]);
   });
 });

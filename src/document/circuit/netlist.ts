@@ -106,7 +106,7 @@ function splitAt(spec: TypicalSpec, cable: string, color: string): { stop: boole
 }
 
 function addConductor(b: NetBuilder, c: CableSpec, k: Conductor, i: number): void {
-  const words = `${c.code} ${k.color}`;
+  const words = `${c.code} ${k.color}`.trim(); // an in-cabinet wire has no code: "Red", not " Red"
   const net = `${c.id}#${i}`;
   const base = { cable: c.id, conductor: i };
   const top = b.node({ id: conductorId(c.id, i), kind: "wire", words: "", ...base });
