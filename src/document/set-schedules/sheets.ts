@@ -52,13 +52,15 @@ const layoutCache = new Map<SetScheduleKind, { key: readonly unknown[]; layout: 
 
 function cacheKey(host: SetScheduleHost): readonly unknown[] {
   const sheets = host.sections.map((section) => section.sheets.map((sheet) => `${sheet.id}:${sheet.kind}:${sheet.buildingFloor}`).join(",")).join("|");
-  return [host.devices, host.typicals, host.cableTypes, host.stencil, sheets, host.cableRuns, host.equipment];
+  // Closets and drawn Pathways move a row's closet, length and route.
+  const pathways = host.sections.flatMap((section) => section.sheets.map((sheet) => sheet.pathways));
+  return [host.devices, host.typicals, host.cableTypes, host.stencil, sheets, host.cableRuns, host.equipment, host.closets, host.closetFloorRules, host.riser, ...pathways];
 }
 
 export function setScheduleLayout(host: SetScheduleHost, kind: SetScheduleKind): ScheduleLayout {
   const key = cacheKey(host);
   const hit = layoutCache.get(kind);
-  if (hit && hit.key.every((part, index) => part === key[index])) return hit.layout;
+  if (hit && hit.key.length === key.length && hit.key.every((part, index) => part === key[index])) return hit.layout;
   const info = SET_SCHEDULE_INFO[kind];
   const layout = layoutSchedule(setScheduleOf(host, kind), pageBox(), `No ${info.unit}s yet.`);
   layoutCache.set(kind, { key, layout });

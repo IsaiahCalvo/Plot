@@ -11,7 +11,7 @@ export { accessSchedule, accessDoors } from "./access.ts";
 export { avSchedule, avDevices } from "./av.ts";
 export { bomSchedule } from "./bom.ts";
 export { cableSchedule, cableRunsOf, bubbleCodes, compositeParts, type CableRun } from "./cable.ts";
-export { cameraSchedule, cameraDevices, cameraView } from "./camera.ts";
+export { cameraSchedule, cameraDevices, cameraView, cameraMounting } from "./camera.ts";
 
 /**
  * The schedules the set prints beside the Patching Schedule. Each one has

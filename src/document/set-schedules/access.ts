@@ -1,6 +1,7 @@
-import type { Device } from "../device.ts";
+import { deviceField, type Device } from "../device.ts";
 import { emptyScheduleCopies, scheduleRowsOf } from "../schedule.ts";
 import type { CableSpec as WiringCable, PartKind, PartSpec } from "../typical-gen/types.ts";
+import { compareTypicals, type Typical } from "../typicals.ts";
 import {
   bubbleCableText,
   homeRuns,
@@ -9,10 +10,15 @@ import {
   panelFor,
   typicalDetailText,
   typicalOf,
+  type SetColumn,
   type SetRow,
   type SetScheduleHost,
   type SetTable,
 } from "./table.ts";
+import { closetText, homeClosetOf, panelClosetOf } from "./where.ts";
+import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
+import { panelTerminal } from "../panel-layout/terminals.ts";
+import { isLockCable } from "../typical-gen/lock-home.ts";
 
 /**
  * The Access Point Schedule (the door hardware and access schedule), Schneider's "Access Control System
@@ -25,21 +31,23 @@ import {
 
 const LOCK_KINDS: readonly PartKind[] = ["lock", "strike", "maglock", "exitDevice", "doorOperator", "turnstile"];
 
-const COLUMNS = [
-  { key: "where", header: "Termination Location", weight: 1.3 },
-  { key: "enclosure", header: "Termination Enclosure", weight: 1.1 },
-  { key: "point", header: "Point Name", weight: 1 },
-  { key: "floor", header: "Floor", weight: 0.5 },
-  { key: "description", header: "Point Description", weight: 1.5 },
+const COLUMNS: readonly SetColumn[] = [
+  { key: "where", header: "Termination Location", weight: 1.3, align: "center" },
+  { key: "enclosure", header: "Termination Enclosure", weight: 1.1, edit: { kind: "field", field: "panel" }, align: "center" },
+  { key: "point", header: "Point Name", weight: 1, edit: { kind: "field", field: "door" }, align: "center" },
+  { key: "floor", header: "Floor", weight: 0.5, align: "center" },
+  { key: "description", header: "Point Description", weight: 1.5, edit: { kind: "field", field: "location" } },
+  { key: "boardName", header: "Access Control Board", weight: 1, align: "center" },
   { key: "devices", header: "Device List", weight: 1.6 },
-  { key: "cables", header: "Cables", weight: 0.7 },
-  { key: "board", header: "Access Control Board Terminations", weight: 3 },
-  { key: "lockPower", header: "Lock Power Terminations", weight: 2 },
-  { key: "detail", header: "Typical Wiring Detail", weight: 1 },
-  { key: "lockType", header: "Lock Type (Fail Safe/Secure)", weight: 1 },
-  { key: "fire", header: "Unlock on FA", weight: 0.6 },
-  { key: "notes", header: "Notes", weight: 1.6 },
-] as const;
+  { key: "cables", header: "Cables", weight: 0.7, edit: { kind: "link", field: "cable" }, align: "center" },
+  { key: "board", header: "Access Control Board Terminations", weight: 3, stack: true },
+  { key: "lockPower", header: "Lock Power Terminations", weight: 2, stack: true },
+  { key: "devicePower", header: "Device Power Terminations", weight: 1.6, stack: true },
+  { key: "detail", header: "Typical Wiring Detail", weight: 1, edit: { kind: "link", field: "typical" }, align: "center" },
+  { key: "lockType", header: "Lock Type (Fail Safe/Secure)", weight: 1, align: "center" },
+  { key: "fire", header: "Unlock on FA", weight: 0.6, edit: { kind: "field", field: "fireRelease" }, align: "center" },
+  { key: "notes", header: "Notes", weight: 1.6, edit: { kind: "field", field: "description" } },
+];
 
 /** Leading columns the printed table merges down a group, as Schneider's merged cells do. */
 export const ACCESS_MERGED_COLUMNS = 2;
@@ -53,6 +61,17 @@ export type AccessDoor = {
   readonly door: string;
 };
 
+/**
+ * SE-011's point name: the door's own name when he gave it one (its Door
+ * field, or a drawn door's number), else D-<floor>-<number> off the lead
+ * Device, the same number its cable tags carry (CR-D-01-01 is D-1-01).
+ */
+function pointName(members: readonly Device[], rowDoor: string, lead: Device): string {
+  if (members.some((device) => deviceField(device, "door").trim())) return rowDoor;
+  if (rowDoor && !/ door$/.test(rowDoor)) return rowDoor;
+  return `D-${lead.buildingFloor}-${String(lead.sequence).padStart(2, "0")}`;
+}
+
 /** The Door Schedule's doors: each lead Device with the hardware the plan gives it. */
 export function accessDoors(host: SetScheduleHost): AccessDoor[] {
   const sheets = host.sections.flatMap((section) => section.sheets);
@@ -64,7 +83,7 @@ export function accessDoors(host: SetScheduleHost): AccessDoor[] {
     if (!lead) return [];
     const tags = [row.reader, row.contact, row.rex].flatMap((cell) => cell.split(",").map((tag) => tag.trim()).filter(Boolean));
     const members = [lead, ...tags.map((tag) => byName.get(tag)).filter((device): device is Device => Boolean(device) && device!.id !== lead.id)];
-    return [{ lead, members, reader: row.reader, contact: row.contact, rex: row.rex, door: row.door || lead.name }];
+    return [{ lead, members, reader: row.reader, contact: row.contact, rex: row.rex, door: pointName(members, row.door, lead) }];
   });
 }
 
@@ -92,7 +111,7 @@ function doorCables(host: SetScheduleHost, door: AccessDoor): WiringCable[] {
 }
 
 /** "CR(L1)-A/B" in Schneider's spelling: the cable's tag head, its code and colors, and where it lands. */
-function landing(cable: WiringCable): string {
+function landing_(cable: WiringCable): string {
   const head = (cable.label ?? "").split("-")[0] || cable.code;
   const map = cable.homeTerminals ?? {};
   const colors = Object.keys(map);
@@ -103,15 +122,93 @@ function landing(cable: WiringCable): string {
 
 const isLockPower = (cable: WiringCable): boolean => /power supply|lps/i.test(cable.home ?? "");
 
-function boardText(cables: readonly WiringCable[]): string {
-  return cables.filter((cable) => !isLockPower(cable)).map(landing).join(" / ");
+/** Where the panel layouts land this door (Section H): its board, port and lock output. */
+export function landingOf(host: SetScheduleHost, door: AccessDoor): Landing | null {
+  const job = panelJob(host as unknown as PanelHost);
+  for (const build of job.builds) {
+    const hit = build.landings.find((item) => item.door.members.some((member) => member.id === door.lead.id));
+    if (hit) return hit;
+  }
+  return null;
 }
 
-function lockPowerText(cables: readonly WiringCable[]): string {
+const READER_CODES = /^(L1|L5|G4)$/i;
+const RETURN = /RTN|GND|−|-$/;
+
+/**
+ * "CR(L1)-Reader 1 / DC(L3)-Reader 1 IN DC": each board cable's head and code,
+ * then the port and input it lands on, as Section H's terminations give
+ * them. SE-011 writes the reader by its port alone ("CR(L1)-READER").
+ */
+function landedBoardText(landing: Landing): string {
+  const spec = landing.door.wiring;
+  if (!spec) return "";
+  const port = landing.board ? `${landing.board.product.portWord} ${landing.port}` : "";
+  return spec.cables
+    .filter((cable) => cable.home && !cable.plugTo && !cable.inBox && !isLockCable(spec, cable))
+    .map((cable) => {
+      const head = (cable.label ?? "").split("-")[0] || cable.code;
+      const terms = [...new Set(cable.conductors.map((k) => panelTerminal(spec, landing, cable, k)).filter((t): t is string => Boolean(t)))];
+      const own = terms.filter((t) => !RETURN.test(t)).map((t) => (port && t.startsWith(`${port} `) ? t.slice(port.length + 1) : t));
+      const where = READER_CODES.test(cable.code) || own.length === 0 ? port : `${port} ${own.join("/")}`.trim();
+      return where ? `${head}(${cable.code})-${where}` : `${head}(${cable.code})`;
+    })
+    .join(" / ");
+}
+
+/** "A (MR52)": the board's position in the panel and its model, as Section H names it. */
+function boardName(landing: Landing | null): string {
+  const board = landing?.board;
+  return board ? `${board.position} (${board.product.model})` : landing ? "No free port" : "";
+}
+
+/**
+ * SE-011's Device Power Terminations: a field device powered from a supply,
+ * not its board port. On a Mercury panel that is the REX sensor's pair on the
+ * board supply ("REX(L2-RED/BLK)-DPS1 +12 VDC"); blank when nothing is.
+ */
+function devicePowerText(landing: Landing | null): string {
+  const spec = landing?.door.wiring;
+  if (!landing || !spec) return "";
+  const port = landing.board ? `${landing.board.product.portWord} ${landing.port}` : "\u0000";
+  return spec.cables
+    .filter((cable) => cable.home && !cable.plugTo && !cable.inBox && !isLockCable(spec, cable))
+    .flatMap((cable) => {
+      const fed = cable.conductors.filter((k) => {
+        const term = panelTerminal(spec, landing, cable, k);
+        return term && !term.startsWith(port) && /PS\d/.test(term);
+      });
+      if (fed.length === 0) return [];
+      const head = (cable.label ?? "").split("-")[0] || cable.code;
+      const colors = fed.map((k) => k.color.slice(0, 3).toUpperCase()).join("/");
+      const supply = panelTerminal(spec, landing, cable, fed[0]!)!.split(" ")[0];
+      return [`${head}(${cable.code}-${colors})-${supply}`];
+    })
+    .join(" / ");
+}
+
+/** "LPS1-ACP-1-01 / LU(L4)-Output 3": the lock supply, then the lock cable on its output. */
+function landedLockText(landing: Landing): string {
+  const spec = landing.door.wiring;
+  const out = landing.lockOutput;
+  if (!spec || !out) return "";
+  const lock = spec.cables.find((cable) => cable.home && isLockCable(spec, cable));
+  const head = (lock?.label ?? "").split("-")[0] || "LU";
+  return `${out.supply.tag} / ${head}(${lock?.code ?? "L4"})-${out.supply.product.outputWord} ${out.output}`;
+}
+
+function boardText(cables: readonly WiringCable[], landing: Landing | null): string {
+  const landed = landing ? landedBoardText(landing) : "";
+  return landed || cables.filter((cable) => !isLockPower(cable)).map(landing_).join(" / ");
+}
+
+function lockPowerText(cables: readonly WiringCable[], landing: Landing | null): string {
+  const landed = landing ? landedLockText(landing) : "";
+  if (landed) return landed;
   const power = cables.filter(isLockPower);
   if (power.length === 0) return "";
   const homes = [...new Set(power.map((cable) => homeText(cable.home)))];
-  return [...homes, ...power.map(landing)].join(" / ");
+  return [...homes, ...power.map(landing_)].join(" / ");
 }
 
 function lockTypeText(parts: readonly PartSpec[]): string {
@@ -123,16 +220,80 @@ function lockTypeText(parts: readonly PartSpec[]): string {
 
 /** SE-011's "Unlock on FA": the lock cable's power is cut on a fire alarm, by the cable, a maglock or the Typical's own operation. */
 function fireText(host: SetScheduleHost, door: AccessDoor, cables: readonly WiringCable[], parts: readonly PartSpec[]): string {
+  // Set per door (Isaiah, 2026-10-02): what he typed wins; blank follows the Typical.
+  const typed = firstOf(door, (device) => deviceField(device, "fireRelease").trim());
+  if (typed) return /^y/i.test(typed) ? "Yes" : /^n/i.test(typed) ? "No" : typed;
   if (cables.some((cable) => cable.fireRelease) || parts.some((part) => part.kind === "maglock")) return "Yes";
   const words = firstOf(door, (device) => typicalOf(host, device)?.operation.fireAlarm);
   if (/free ingress|unlock|release/i.test(words)) return "Yes";
   return parts.length > 0 ? "No" : "";
 }
 
-function deviceListText(host: SetScheduleHost, door: AccessDoor, parts: readonly PartSpec[]): string {
-  const tags = door.members.filter((device) => device.name !== door.door || door.members.length === 1).map((device) => device.name);
-  const locks = parts.map((part) => (part.byOthers ? `${part.label} (by others)` : part.label));
-  return [...tags, ...locks].join(", ");
+/** SE-011's hardware codes for what a door carries (SEC-A03): CR reader, DC contact, REX, LU lock, PB push button. */
+const HARDWARE_CODE: Partial<Record<PartKind, string>> = {
+  cardReader: "CR",
+  doorContact: "DC",
+  rex: "REX",
+  lock: "LU",
+  strike: "LU",
+  maglock: "LU",
+  exitDevice: "LU",
+  pushButton: "PB",
+  doorOperator: "DO",
+  turnstile: "TS",
+};
+
+/**
+ * The type number in "CR(T2)": each distinct product of one code, numbered
+ * across the job's door Typicals in Typical order, as SE-011 numbers its
+ * hardware types (CR(T1) the standard reader, CR(T2) the next).
+ */
+const typeCache = new WeakMap<readonly Typical[], Map<string, number>>();
+
+function typeNumber(host: SetScheduleHost, code: string, product: string): number {
+  let types = typeCache.get(host.typicals);
+  if (!types) {
+    types = new Map();
+    const counts = new Map<string, number>();
+    for (const typical of [...host.typicals].sort(compareTypicals)) {
+      for (const part of typical.wiring?.parts ?? []) {
+        const head = HARDWARE_CODE[part.kind];
+        const key = `${head}\u0000${part.productId}`;
+        if (!head || types.has(key)) continue;
+        counts.set(head, (counts.get(head) ?? 0) + 1);
+        types.set(key, counts.get(head)!);
+      }
+    }
+    typeCache.set(host.typicals, types);
+  }
+  return types.get(`${code}\u0000${product}`) ?? 1;
+}
+
+/** "CR(T1),DC(T1),REX(T1),LU(T1)": the door Typical's hardware, else the tags on the plan. */
+function deviceListText(host: SetScheduleHost, door: AccessDoor): string {
+  const wiring = firstOf(door, (device) => typicalOf(host, device)?.wiring ?? null) || null;
+  const codes = (wiring?.parts ?? []).flatMap((part) => {
+    const code = HARDWARE_CODE[part.kind];
+    if (!code) return [];
+    const own = `${code}(T${typeNumber(host, code, part.productId)})`;
+    // A lock with its own REX switch is a REX too, as its L2 cable shows.
+    return code === "LU" && /\bREX\b/.test(part.label) && !wiring!.parts.some((item: PartSpec) => item.kind === "rex") ? ["REX(T1)", own] : [own];
+  });
+  const order = ["CR", "DC", "REX", "LU", "PB", "DO", "TS"];
+  const rank = (code: string): number => order.indexOf(code.split("(")[0]!);
+  if (codes.length > 0) return [...new Set(codes)].sort((a, b) => rank(a) - rank(b)).join(",");
+  return door.members.map((device) => device.name).join(", ");
+}
+
+/**
+ * Schneider's Termination Location is the room the panel hangs in ("IT Room
+ * C-10"): the closet the panel's equipment record sits in, else the door's
+ * own closet, else the panel's Location, else its floor.
+ */
+function terminationText(host: SetScheduleHost, door: AccessDoor, panel: Device | null): string {
+  const closet = (panel ? panelClosetOf(host, panel) : null) ?? homeClosetOf(host, door.lead);
+  if (closet) return closetText(closet);
+  return panel ? locationOf(panel, host) || `Floor ${panel.buildingFloor}` : "";
 }
 
 /** The cells of one door's row; the first two name its panel. */
@@ -140,23 +301,25 @@ function doorRow(host: SetScheduleHost, door: AccessDoor): SetRow {
   const panel = panelFor(host, door.lead);
   const cables = doorCables(host, door);
   const parts = lockParts(host, door);
-  const room = firstOf(door, locationOf);
+  const room = firstOf(door, (device) => locationOf(device, host));
   return {
     deviceIds: door.members.map((device) => device.id),
     cells: [
-      panel ? locationOf(panel) || `Floor ${panel.buildingFloor}` : "",
+      terminationText(host, door, panel),
       panel?.name ?? "",
       door.door,
       String(door.lead.buildingFloor),
-      room || door.lead.description,
-      deviceListText(host, door, parts),
+      room,
+      boardName(landingOf(host, door)),
+      deviceListText(host, door),
       firstOf(door, (device) => bubbleCableText(host, device)),
-      boardText(cables),
-      lockPowerText(cables),
+      boardText(cables, landingOf(host, door)),
+      lockPowerText(cables, landingOf(host, door)),
+      devicePowerText(landingOf(host, door)),
       firstOf(door, (device) => (typicalOf(host, device) ? typicalDetailText(host, device) : "")),
       lockTypeText(parts),
       fireText(host, door, cables, parts),
-      room ? door.lead.description : "",
+      door.lead.description,
     ],
   };
 }

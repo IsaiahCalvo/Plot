@@ -32,7 +32,7 @@ type Target = { readonly value: string; readonly label: string };
 function targetsOf(doc: PlotDocument): Target[] {
   const equipment = equipmentOf(doc);
   const tied = new Set(equipment.map((item) => item.deviceId).filter(Boolean));
-  const words = { switch: "switch", patchPanel: "patch panel", panel: "panel", power: "power supply", other: "equipment" } as const;
+  const words = { switch: "switch", patchPanel: "patch panel", panel: "panel", power: "power supply", amplifier: "amplifier", other: "equipment" } as const;
   const own = equipment.map((item) => ({ value: `eq:${item.id}`, label: `${item.name || "Unnamed"} (${words[item.kind]})` }));
   const panels = doc.devices
     .filter((device) => !tied.has(device.id) && ["acp", "switch"].includes(findBlock(doc.stencil, device.blockId)?.figure ?? ""))

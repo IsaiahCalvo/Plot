@@ -1,0 +1,115 @@
+import { deviceHome, type HomeHost } from "../closet-homes.ts";
+import type { Device } from "../device.ts";
+import type { Closet, CableRun as LinkRun } from "../links/types.ts";
+import { closetsOf, equipmentOf } from "../links/types.ts";
+import { cableLengthText, deviceRuns, type DeviceRun } from "../pathways.ts";
+import type { SetScheduleHost } from "./table.ts";
+
+/**
+ * Where a schedule row terminates and how its cable gets there, read off the
+ * closet and panel model (links/types.ts, closet-homes.ts) and the Pathways
+ * drawn on the plan (pathways.ts). Nothing here is typed into a schedule:
+ * move the panel into another closet, or redraw the route, and every
+ * schedule follows.
+ */
+
+/** "MDF (1-10)": the closet's name, then its room in brackets, as SE-011 prints "IT Room (C-10)". */
+export function closetText(closet: Pick<Closet, "name" | "room">): string {
+  const room = closet.room.trim();
+  return room && room !== closet.name ? `${closet.name} (${room})` : closet.name;
+}
+
+function findCloset(host: SetScheduleHost, id: string | null | undefined): Closet | null {
+  return (id && closetsOf(host).find((closet) => closet.id === id)) || null;
+}
+
+/** The closet a Device's cable runs to: his choice, the floor's rule, then the nearest (riser decision 4). */
+export function homeClosetOf(host: SetScheduleHost, device: Device): Closet | null {
+  if (closetsOf(host).length === 0) return null;
+  const home = deviceHome(host as unknown as HomeHost, device);
+  return home ? findCloset(host, home.closet.id) : null;
+}
+
+/** The closet a panel Device sits in: the equipment record that is this Device, else its own home. */
+export function panelClosetOf(host: SetScheduleHost, panel: Device): Closet | null {
+  const record = equipmentOf(host).find((item) => item.deviceId === panel.id && item.closetId);
+  return findCloset(host, record?.closetId) ?? homeClosetOf(host, panel);
+}
+
+/** The closet a run lands in, when it lands on equipment that sits in one. */
+export function runClosetOf(host: SetScheduleHost, run: LinkRun): Closet | null {
+  const end = run.b;
+  if (end.kind !== "port" && end.kind !== "equipment") return null;
+  const record = equipmentOf(host).find((item) => item.id === end.equipmentId);
+  return findCloset(host, record?.closetId);
+}
+
+/** The panel Devices (ACPs) whose equipment record sits in this closet. */
+export function panelsInCloset(host: SetScheduleHost, closet: Closet, isPanel: (device: Device) => boolean): Device[] {
+  const ids = new Set(equipmentOf(host).filter((item) => item.closetId === closet.id && item.deviceId).map((item) => item.deviceId!));
+  return host.devices.filter((device) => ids.has(device.id) && isPanel(device));
+}
+
+/** Drawn routes by Device, built once per model state. */
+const routeCache = new WeakMap<readonly Device[], { sections: SetScheduleHost["sections"]; runs: Map<string, DeviceRun> }>();
+
+export function drawnRunOf(host: SetScheduleHost, device: Device): DeviceRun | null {
+  const hit = routeCache.get(host.devices);
+  if (hit && hit.sections === host.sections) return hit.runs.get(device.id) ?? null;
+  const runs = deviceRuns(host.sections.flatMap((section) => section.sheets), host.devices);
+  routeCache.set(host.devices, { sections: host.sections, runs });
+  return runs.get(device.id) ?? null;
+}
+
+export type RunRoute = {
+  /** "142 ft", or blank when nothing measures it. */
+  readonly length: string;
+  readonly feet: number | null;
+  /** "Home run to MDF, Conduit 3/4"", or blank. */
+  readonly pathway: string;
+};
+
+/**
+ * One cable's length and route. A length set on its own run wins (model-
+ * linking's record); else the drawn route that serves its Device, measured
+ * at the plan's scale with slack, as the Door and Camera Schedules measure it.
+ */
+export function runRoute(host: SetScheduleHost, device: Device, run?: LinkRun | null): RunRoute {
+  const drawn = drawnRunOf(host, device);
+  const feet = run?.lengthFt ?? drawn?.lengthFt ?? null;
+  const own = run?.lengthFt !== undefined;
+  return {
+    feet,
+    length: own ? `${run!.lengthFt} ft` : cableLengthText(drawn),
+    pathway: drawn?.label ?? (run?.pathway ? "Drawn route" : ""),
+  };
+}
+
+/**
+ * The switch an IP Device's cable lands on, and its port, when Plot knows
+ * them: the Patching Schedule's Switch and Switch port, else the one switch
+ * in the Device's closet (port not chosen yet). Null when neither says.
+ */
+export function switchOf(host: SetScheduleHost, device: Device): { board: string; port: string } | null {
+  const typed = device.patch.switch.trim();
+  if (typed) return { board: typed, port: device.patch.switchPort.trim() };
+  const closet = homeClosetOf(host, device);
+  const switches = closet ? equipmentOf(host).filter((item) => item.kind === "switch" && item.closetId === closet.id && item.name) : [];
+  return switches.length === 1 ? { board: switches[0]!.name, port: device.patch.switchPort.trim() } : null;
+}
+
+/** "SW1 port 12", or "SW1" while no port is chosen. */
+export function switchText(found: { board: string; port: string }): string {
+  return found.port ? `${found.board} port ${found.port}` : found.board;
+}
+
+/**
+ * The amplifier a speaker line goes home to (Isaiah, 2026-10-02: amplifiers
+ * are closet equipment): the one amplifier in the Device's closet. Null when
+ * the closet has none, or more than one to choose from.
+ */
+export function amplifierOf(host: SetScheduleHost, device: Device): string | null {
+  const closet = homeClosetOf(host, device);
+  const amps = closet ? equipmentOf(host).filter((item) => item.kind === "amplifier" && item.closetId === closet.id && item.name) : [];
+  return amps.length === 1 ? amps[0]!.name : null;
+}

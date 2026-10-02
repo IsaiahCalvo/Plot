@@ -13,6 +13,11 @@ import { viewportBoxInches, type Sheet } from "./sheet.ts";
 
 const INK = "#111111";
 
+/** The PDF fonts have no "−" (U+2212), which prints as "?": the hyphen stands in on paper. */
+function pdfSafe(text: string): string {
+  return text.replace(/\u2212/g, "-");
+}
+
 export function drawSetScheduleSheet(page: PdfPageBuilder, document: SetScheduleHost, sheet: Sheet): void {
   const kind = setScheduleKindOfSheet(sheet);
   if (!kind) return;
@@ -20,13 +25,13 @@ export function drawSetScheduleSheet(page: PdfPageBuilder, document: SetSchedule
   const layout = setScheduleLayout(document, kind);
   const index = Math.max(0, setSchedulePageOf(document.sections, sheet));
   page.fillRgb("#ffffff").rectIn(view.x, view.y, view.w, view.h, "f");
-  for (const item of schedulePageItems(layout, index, SET_SCHEDULE_INFO[kind].title)) {
+  for (const item of schedulePageItems(layout, index)) {
     if (item.kind === "fill") {
       page.fillRgb(item.color).rectIn(view.x + item.x, view.y + item.y, item.w, item.h, "f");
     } else if (item.kind === "rule") {
       page.strokeRgb(INK).lineWidthIn(item.heavy ? 0.016 : 0.008).lineIn(view.x + item.x1, view.y + item.y1, view.x + item.x2, view.y + item.y2);
     } else {
-      page.textIn({ xIn: view.x + item.x, yIn: view.y + item.y, text: item.text, sizePt: item.sizePt, font: item.bold ? "F2" : "ArialNarrow", color: INK });
+      page.textIn({ xIn: view.x + item.x, yIn: view.y + item.y, text: pdfSafe(item.text), sizePt: item.sizePt, font: item.bold ? "F2" : "ArialNarrow", color: INK });
     }
   }
 }

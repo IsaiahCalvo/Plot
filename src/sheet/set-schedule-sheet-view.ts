@@ -45,7 +45,7 @@ export function renderSetScheduleSheetSvg(input: { document: PlotDocument; sheet
   const box = viewportBoxInches(input.sheet);
   const layout = setScheduleLayout(input.document, kind);
   const page = Math.max(0, setSchedulePageOf(input.document.sections, input.sheet));
-  const items = schedulePageItems(layout, page, SET_SCHEDULE_INFO[kind].title);
+  const items = schedulePageItems(layout, page);
   const svg = `<svg class="detail-sheet schedule-sheet" data-schedule-sheet="${kind}" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
       ${items.map(itemSvg).join("")}
