@@ -163,7 +163,8 @@ describe("AV in the built-in Typicals library", () => {
     expect(TYPICAL_KIND_INFO.av.section).toBe("V");
     for (const t of av) {
       const spec = typicalGenInput(t)!;
-      expect(spec.title).toMatch(/^Paging Type V\d+ Detail$/);
+      // The render's title is the Typical's heading, subtitle and all ("Paging Type V1 Detail: Ceiling Speaker").
+      expect(spec.title).toMatch(/^Paging Type V\d+ Detail: \S/);
       expect(findCollisions(generateTypical(spec).drawing)).toEqual([]);
     }
   });
