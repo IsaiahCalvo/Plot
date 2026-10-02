@@ -61,7 +61,7 @@ const cache = new WeakMap<Sheet, { key: unknown[]; svg: string }>();
 
 export function renderDetailSheetSvg(input: { document: PlotDocument; sheet: Sheet }): string {
   if (!isDetailSheet(input.sheet)) return "";
-  const key = [input.document.typicals, input.document.devices, input.document.cableTypes, input.document.sections, vendorArtGeneration(), input.document.closets, input.document.closetFloorRules, input.document.closetSettings, input.document.stencil];
+  const key = [input.document.typicals, input.document.devices, input.document.cableTypes, input.document.sections, vendorArtGeneration(), input.document.closets, input.document.closetFloorRules, input.document.closetSettings, input.document.riser, input.document.stencil];
   const hit = cache.get(input.sheet);
   if (hit && hit.key.every((item, index) => item === key[index])) return hit.svg;
   const box = viewportBoxInches(input.sheet);

@@ -3,7 +3,7 @@ import { zoneRoomsOf } from "../auto-location.ts";
 import type { CableType } from "../cable-types.ts";
 import type { Typical } from "../typicals.ts";
 import { closetsOf as modelClosetsOf, type Closet as ModelCloset, type FloorRule } from "../links/types.ts";
-import { homeClosetOf } from "../links/closets.ts";
+import { deviceHome, type HomeHost } from "../closet-homes.ts";
 
 /**
  * Closets (riser decision 3): the rooms that hold head-end gear, found from
@@ -45,6 +45,7 @@ export type WallFieldHost = {
   readonly sections?: readonly { readonly sheets: readonly { readonly id: string; readonly shapes: readonly { readonly geom: { readonly kind: string } }[] }[] }[];
   readonly closets?: readonly ModelCloset[];
   readonly closetFloorRules?: readonly FloorRule[];
+  readonly riser?: import("../closets.ts").RiserData;
   readonly closetSettings?: readonly ClosetSetting[];
 };
 
@@ -120,7 +121,12 @@ function homeOf(device: Device, drafts: readonly Draft[]): Draft | undefined {
   return tied.slice().sort((a, b) => near(a) - near(b))[0];
 }
 
-/** The job's own closets (model-linking) as wall-field drafts, Devices homed by its rule. */
+/** The riser's home rule (closet-homes.ts), so the wall fields and the riser always agree, campus buildings included. */
+function homeOfDevice(host: WallFieldHost, device: Device) {
+  return deviceHome(host as unknown as HomeHost, device);
+}
+
+/** The job's own closets (model-linking) as wall-field drafts, Devices homed by the riser's rule. */
 function modelDrafts(host: WallFieldHost, zones: Readonly<Record<string, string>>): Draft[] | null {
   const model = modelClosetsOf(host);
   if (model.length === 0) return null;
@@ -130,12 +136,12 @@ function modelDrafts(host: WallFieldHost, zones: Readonly<Record<string, string>
     const room = closetKeyOf(roomOf(device, zones));
     const named = room ? model.find((c) => closetKeyOf(c.room) === room || closetKeyOf(c.name) === room) : undefined;
     const home = device.homeClosetId ? byId(device.homeClosetId) : undefined;
-    (home ?? byId(named?.id) ?? byId(homeClosetOf(host, device)?.closet.id))?.headEnds.push(device);
+    (home ?? byId(named?.id) ?? byId(homeOfDevice(host, device)?.closet.id))?.headEnds.push(device);
   }
   for (const device of host.devices.filter((d) => !isHeadEnd(host.stencil, d) && homeRunsOf(host, d).length > 0).sort(byTag)) {
-    const home = homeClosetOf(host, device);
+    const home = homeOfDevice(host, device);
     const sw = device.patch.switch.trim().toLowerCase();
-    const bySwitch = home?.why === "nearest" && sw ? drafts.find((d) => d.headEnds.some((h) => h.name.toLowerCase() === sw)) : undefined;
+    const bySwitch = (home?.reason === "nearest" || home?.reason === "main") && sw ? drafts.find((d) => d.headEnds.some((h) => h.name.toLowerCase() === sw)) : undefined;
     (bySwitch ?? byId(home?.closet.id))?.field.push(device);
   }
   return drafts;

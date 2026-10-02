@@ -1,0 +1,88 @@
+import type { CableType } from "../cable-types.ts";
+import { findCableType } from "../cable-types.ts";
+import type { CableItem, CableSpec } from "../device-links.ts";
+
+/** The riser's words: device kinds, tag ranges and cable counts, Schneider's way. */
+
+const PLURALS: Readonly<Record<string, string>> = {
+  C: "Cameras",
+  D: "Doors",
+  CR: "Card Readers",
+  DC: "Door Contacts",
+  MD: "Motion Detectors",
+  PB: "Push Buttons",
+  IC: "Intercoms",
+  WAP: "Wireless Access Points",
+  AP: "Wireless Access Points",
+  SP: "Speakers",
+  SPK: "Speakers",
+  HS: "Horn Speakers",
+  CS: "Call Switches",
+  ACP: "Access Control Panels",
+  SW: "Switches",
+  DO: "Data Outlets",
+  LPR: "Plate Readers",
+};
+
+/** "Cameras" for series C; else the Category's name, which is already plural. */
+export function groupWord(seriesPrefix: string, categoryName: string): string {
+  return PLURALS[seriesPrefix.toUpperCase()] ?? (categoryName.trim() || seriesPrefix || "Devices");
+}
+
+export type TaggedDevice = { readonly name: string; readonly sequence: number };
+
+/**
+ * "C-4-01 thru C-4-04, C-4-08" (decision 6): runs of three or more collapse
+ * to "thru"; gaps are listed.
+ */
+export function tagRange(devices: readonly TaggedDevice[]): string {
+  const sorted = [...devices].sort((a, b) => a.sequence - b.sequence || a.name.localeCompare(b.name));
+  const parts: string[] = [];
+  let start = 0;
+  for (let at = 1; at <= sorted.length; at += 1) {
+    const run = at < sorted.length && sorted[at]!.sequence === sorted[at - 1]!.sequence + 1;
+    if (run) continue;
+    const first = sorted[start]!;
+    const last = sorted[at - 1]!;
+    const length = at - start;
+    if (length >= 3) parts.push(`${first.name} thru ${last.name}`);
+    else parts.push(...sorted.slice(start, at).map((item) => item.name));
+    start = at;
+  }
+  return parts.join(", ");
+}
+
+/** A Device's own cable runs, one item per code. Empty for none, TBD and blank. */
+export function specItems(spec: CableSpec | null | undefined): readonly CableItem[] {
+  return spec?.kind === "list" ? spec.items : [];
+}
+
+/** "(4) A1", "(8) L, (8) D1": the runs on one branch line. */
+export function cableCountText(items: readonly CableItem[], types: readonly CableType[]): string {
+  return items.map((item) => `(${item.count}) ${findCableType(types, item.cableTypeId)?.code ?? "?"}`).join(", ");
+}
+
+/** What a branch says when its Devices have no cable code. */
+export function missingCableText(kind: CableSpec["kind"] | undefined): string {
+  if (kind === "none") return "No cable";
+  if (kind === "tbd") return "Cable TBD";
+  return "Cable not set";
+}
+
+/** Sum cable items by code, in first-seen order. */
+export function addCables(into: CableItem[], items: readonly CableItem[], times = 1): CableItem[] {
+  for (const item of items) {
+    const at = into.findIndex((one) => one.cableTypeId === item.cableTypeId);
+    if (at >= 0) into[at] = { cableTypeId: item.cableTypeId, count: into[at]!.count + item.count * times };
+    else into.push({ cableTypeId: item.cableTypeId, count: item.count * times });
+  }
+  return into;
+}
+
+/** "4th Floor", "1st Floor", "Building B, 2nd Floor". */
+export function floorName(floor: number, building = ""): string {
+  const tens = floor % 100;
+  const suffix = tens >= 11 && tens <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[floor % 10] ?? "th";
+  const name = `${floor}${suffix} Floor`;
+  return building ? `${building}, ${name}` : name;
+}

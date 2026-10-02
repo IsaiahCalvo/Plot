@@ -13,6 +13,8 @@ import { renderMarkupsListHtml } from "../sheet/markups-panel.ts";
 import { keyText } from "./keymap.ts";
 import { renderTypicalsPaneHtml } from "../sheet/typicals-pane.ts";
 import { rememberTypicalsDocument } from "../sheet/typicals-bind.ts";
+import { rememberClosetsDocument } from "../sheet/closets-bind.ts";
+import { renderClosetsPaneHtml } from "../sheet/closets-pane.ts";
 import { saveState } from "./contracts.ts";
 import { renderLinksListHtml } from "../sheet/links-panel.ts";
 
@@ -39,6 +41,7 @@ const RAIL: readonly (readonly { pane: LeftPane; label: string; glyph: IconName;
     { pane: "stencil", label: "Stencil", glyph: "block", key: keyText("panel-stencil") },
     { pane: "schedules", label: "Schedules", glyph: "table", key: keyText("panel-schedules") },
     { pane: "typicals", label: "Typicals", glyph: "typical" },
+    { pane: "closets", label: "Closets and riser", glyph: "network" },
     { pane: "links", label: "Links", glyph: "route" },
   ],
   [
@@ -102,6 +105,12 @@ function typicalsPane(input: LeftPanelInput): string {
   return renderTypicalsPaneHtml(input.document, !input.busy && saveState.get() !== "readonly");
 }
 
+/** The Closets pane: closets, backbones, floor rules and the riser filter. */
+function closetsPane(input: LeftPanelInput): string {
+  rememberClosetsDocument(input.document, input.sheet);
+  return renderClosetsPaneHtml(input.document, input.sheet, !input.busy && saveState.get() !== "readonly");
+}
+
 export function renderLeftSideHtml(input: LeftPanelInput): string {
   const open = chromeState().leftPanel;
   const noSheet = `<p class="empty-line">Open a Sheet to see what is on it.</p>`;
@@ -130,6 +139,10 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
     {
       name: "typicals",
       html: `${head("Typicals")}<div class="pane-body is-flush">${slot("typicals-pane", typicalsPane(input))}</div>`,
+    },
+    {
+      name: "closets",
+      html: `${head("Closets")}<div class="pane-body is-flush">${slot("closets-pane", closetsPane(input))}</div>`,
     },
     {
       name: "links",

@@ -1,0 +1,124 @@
+/* The Closets panel (closets-pane.ts): one card per closet, then the
+   selection, floor rules, riser filter and buildings. Rayon density: 12px
+   type, 28px fields, 8px gaps. */
+.clo-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+
+.clo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.clo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--hairline-mid);
+  border-radius: 6px;
+  background: var(--panel);
+}
+
+.clo-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.clo-row .pp-input,
+.clo-row .pp-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.clo-head .pp-input input {
+  font-weight: 600;
+}
+
+.clo-grid {
+  display: grid;
+  grid-template-columns: 1fr 56px 1fr;
+  column-gap: 6px;
+  row-gap: 2px;
+}
+
+.clo-cap {
+  font-size: 11px;
+  color: var(--ink-muted);
+  flex: 0 0 auto;
+}
+
+.clo-facts {
+  margin: 0;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.clo-main[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+.clo-bb {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.clo-bb-row {
+  display: grid;
+  grid-template-columns: auto 1fr 76px 28px;
+  align-items: center;
+  gap: 6px;
+}
+
+.clo-bb-to {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.clo-bb-add {
+  align-self: flex-start;
+}
+
+.clo-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.clo-floor-row {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  align-items: center;
+  gap: 6px;
+}
+
+.clo-floor-name {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clo-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.clo-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.clo-check {
+  white-space: nowrap;
+}

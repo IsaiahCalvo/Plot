@@ -10,6 +10,10 @@ export type Closet = {
   readonly buildingFloor: number;
   /** Room number or name, "Room 412". */
   readonly room: string;
+  /** Risers: blank or absent on a one-building job; "Gym", "Building B" on a campus. */
+  readonly building?: string;
+  /** Risers: what the riser prints inside the box, "PP (C6)". Absent: the riser's defaults. */
+  readonly contents?: readonly string[];
 };
 
 export const EQUIPMENT_KINDS = ["switch", "patchPanel", "panel", "power", "other"] as const;
@@ -64,7 +68,13 @@ export type CableRun = {
   readonly lengthFt?: number;
 };
 
-export type FloorRule = { readonly buildingFloor: number; readonly closetId: string };
+/** Risers add the building: a rule with no building is for the one-building job. */
+export type FloorRule = { readonly buildingFloor: number; readonly closetId: string; readonly building?: string };
+
+/** "Gym" and " gym " are one building; absent and blank are the one building. */
+export function sameBuildingName(a: string | undefined, b: string | undefined): boolean {
+  return (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+}
 
 /** What the links read and write on the Project. */
 export type LinkLists = {

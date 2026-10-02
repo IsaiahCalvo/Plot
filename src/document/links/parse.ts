@@ -44,7 +44,9 @@ function floor(value: unknown): number {
 }
 
 export function parseCloset(raw: Record<string, unknown>): Closet {
-  return { id: id(raw.id, "closet"), name: text(raw.name), buildingFloor: floor(raw.buildingFloor), room: text(raw.room) };
+  const building = text(raw.building).trim();
+  const contents = Array.isArray(raw.contents) ? raw.contents.filter((item): item is string => typeof item === "string" && item.trim() !== "").map((item) => item.trim()) : undefined;
+  return { id: id(raw.id, "closet"), name: text(raw.name), buildingFloor: floor(raw.buildingFloor), room: text(raw.room), ...(building ? { building } : {}), ...(contents ? { contents } : {}) };
 }
 
 function isEquipmentKind(value: unknown): value is EquipmentKind {
@@ -107,7 +109,8 @@ export function parseCableRun(raw: Record<string, unknown>): CableRun {
 }
 
 function parseFloorRule(raw: Record<string, unknown>): FloorRule {
-  return { buildingFloor: floor(raw.buildingFloor), closetId: text(raw.closetId) };
+  const building = text(raw.building).trim();
+  return { buildingFloor: floor(raw.buildingFloor), closetId: text(raw.closetId), ...(building ? { building } : {}) };
 }
 
 /** The four lists off a raw PLT; each one absent when the file has none. */

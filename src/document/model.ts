@@ -225,6 +225,10 @@ import { parseFrontMatter, parseSetIssues, type FrontMatter, type SetIssue } fro
 import { applyClosetSettingAction, isClosetSettingAction, parseClosetSettings, type ClosetSettingAction } from "./wall-fields/actions.ts";
 import type { ClosetSetting } from "./wall-fields/closets.ts";
 import { withWallFieldSheets } from "./wall-fields/sheets.ts";
+import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction, riserInStep, type ClosetAction } from "./closet-actions.ts";
+import type { RiserData } from "./closets.ts";
+import { parseRiserData } from "./closet-parse.ts";
+import { withRiserSheets } from "./riser/riser-sheets.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -398,6 +402,8 @@ export type PlotDocument = {
   readonly issues?: readonly SetIssue[];
   /** The wall fields' per-closet settings (wall-fields/closets.ts), keyed by closet id or room key. Absent: every closet on the defaults. */
   readonly closetSettings?: readonly ClosetSetting[];
+  /** The riser's own data: the main Closet, backbones, hidden systems (closets.ts). The Closets themselves are model-linking's. */
+  readonly riser?: RiserData;
 };
 
 /** The Project's Device symbol size in paper inches. */
@@ -559,7 +565,8 @@ export type PlotAction =
   | LayerAction
   | RenumberAction
   | SheetAction
-  | ManageAction;
+  | ManageAction
+  | ClosetAction;
 
 export class PlotDocumentError extends Error {
   readonly name = "PlotDocumentError";
@@ -1482,7 +1489,7 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  return wallsInStep(input.document, detailsInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held))))))));
+  return risersInStep(input.document, wallsInStep(input.document, detailsInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held)))))))));
 }
 
 /**
@@ -1499,8 +1506,21 @@ function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
 
 /** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
 function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.closetSettings === before.closetSettings && after.cableTypes === before.cableTypes)) return after;
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.closetSettings === before.closetSettings && after.riser === before.riser && after.cableTypes === before.cableTypes)) return after;
   const sections = withWallFieldSheets(after);
+  return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
+}
+
+/**
+ * The riser follows the Closets in the same step: a new IDF's backbone to the
+ * MDF, a deleted Closet's backbones (closet-apply.ts), then the riser Sheets
+ * (riser/riser-sheets.ts).
+ */
+function risersInStep(before: PlotDocument, input: PlotDocument): PlotDocument {
+  if (input === before) return input;
+  const after = riserInStep(before, input);
+  if (after.devices === before.devices && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.sections === before.sections && after.typicals === before.typicals && after.cableTypes === before.cableTypes) return after;
+  const sections = withRiserSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
 
@@ -1612,14 +1632,22 @@ function applyActionCore(input: {
   }
   if (isLinkAction(action)) {
     try {
-      const changed = applyLinkAction(document, action);
+      const changed = applyLinkAction(document, prepareClosetLinkAction(document, action));
       return Object.keys(changed).length === 0 ? document : { ...document, ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
     } catch (error) {
-      throw new PlotDocumentError(error instanceof LinkError ? error.message : "That link edit could not be made");
+      throw new PlotDocumentError(error instanceof LinkError || error instanceof ClosetError ? error.message : "That link edit could not be made");
     }
   }
   if (isClosetSettingAction(action)) {
     return { ...document, closetSettings: applyClosetSettingAction(document.closetSettings, action), project: { ...document.project, updatedAt: nowIso(input.now) } };
+  }
+  if (isClosetAction(action)) {
+    try {
+      const changed = applyClosetAction(document, action);
+      return { ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof ClosetError ? error.message : "That closet edit could not be made");
+    }
   }
   if (isTypicalAction(action)) {
     try {
@@ -2681,6 +2709,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     titleBlock: parseTitleBlock(value.titleBlock, { projectName, drawingTitle: value.name }),
     viewport: parseViewport(value.viewport),
     buildingFloor,
+    ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     notes: parseNotesFrame(value.notes),
     sheetTable: parseSheetTable(value.sheetTable),
     views: parseSheetViews(value.views),
@@ -2812,6 +2841,8 @@ export function parsePlot(text: string): PlotDocument {
     throw new PlotDocumentError(error instanceof Error ? error.message : "PLT cables are invalid");
   }
   Object.assign(parsed, links);
+  const riser = parseRiserData(raw.riser, new Set((links.closets ?? []).map((closet) => closet.id)), new Set(parsed.cableTypes.map((type) => type.id)));
+  if (riser) (parsed as { riser?: RiserData }).riser = riser;
   Object.assign(parsed, linksStep(parsed, links.cableRuns ? parsed.devices : null));
   const incoming = parseSelection(raw.selection);
   const selectedSheet = incoming.kind === "none" ? undefined : findSheet(parsed, incoming.sheetId);

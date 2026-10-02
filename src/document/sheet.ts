@@ -15,6 +15,7 @@ export const AUTHORED_SHEET_KINDS = [
   "typical",
   "detail",
   "schedule",
+  "riser",
 ] as const;
 
 export const EXCLUDED_SHEET_KINDS = ["transmittal", "cutSheet", "attachment"] as const;
@@ -62,6 +63,8 @@ export type Sheet = {
   readonly titleBlock: TitleBlock;
   readonly viewport: Viewport;
   readonly buildingFloor: number;
+  /** The building on a campus job ("Gym"). Absent on a one-building job. */
+  readonly building?: string;
   readonly notes: NotesFrame | null;
   readonly sheetTable: SheetTable | null;
   readonly views: readonly SheetView[];

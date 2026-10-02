@@ -280,6 +280,80 @@
   fill-opacity: 0.35;
 }
 
+/* A riser Sheet (riser-sheet-view.ts): the generated riser in paper ink.
+   Lines and labels that stand for cables take the pointer: hover lights the
+   whole run, a click selects its Devices. */
+.riser-sheet {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+
+/* No plan on a riser Sheet: the empty Underlay host must not take the pointer from its lines. */
+.viewport-hit.is-riser .underlay-host {
+  pointer-events: none;
+}
+
+.riser-sheet .ds-paper {
+  fill: var(--paper);
+}
+
+.riser-sheet .rs-line,
+.riser-sheet .rs-box {
+  fill: none;
+  stroke: var(--paper-ink);
+  stroke-width: 0.012;
+}
+
+.riser-sheet .rs-line.is-heavy {
+  stroke-width: 0.025;
+}
+
+.riser-sheet .rs-box {
+  fill: var(--paper);
+}
+
+.riser-sheet .rs-box.is-dashed {
+  stroke-dasharray: 0.08 0.06;
+}
+
+.riser-sheet .rs-tick {
+  fill: var(--paper);
+  stroke: var(--paper-ink);
+  stroke-width: 0.012;
+}
+
+.riser-sheet .rs-text {
+  fill: var(--paper-ink);
+  font-family: var(--font-paper);
+}
+
+.riser-sheet .rs-text.is-bold {
+  font-weight: 700;
+}
+
+.riser-sheet [data-riser-group],
+.riser-sheet [data-riser-backbone] {
+  pointer-events: visiblePainted;
+  cursor: pointer;
+}
+
+.riser-sheet line[data-riser-group],
+.riser-sheet line[data-riser-backbone] {
+  pointer-events: stroke;
+  stroke-linecap: round;
+}
+
+.riser-sheet .is-traced {
+  stroke: var(--accent);
+}
+
+.riser-sheet text.is-traced,
+.riser-sheet ellipse.is-traced {
+  fill: var(--accent);
+}
+
 .underlay-host {
   position: absolute;
   inset: 0;

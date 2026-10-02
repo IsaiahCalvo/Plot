@@ -42,6 +42,9 @@ import { drawDevices } from "./print-devices.ts";
 import { drawViewCones } from "./print-view-cones.ts";
 import type { Layer } from "./layers.ts";
 import { drawDetailSheet } from "./print-details.ts";
+import { drawRiserSheet } from "./riser/print-riser.ts";
+import { isRiserSheet } from "./riser/riser-sheets.ts";
+import type { ClosetSource } from "./closets.ts";
 import { isDetailSheet } from "./detail-sheets.ts";
 import { drawFrontSheet } from "./print-front.ts";
 import { isFrontSheet } from "./front-sheets.ts";
@@ -73,6 +76,10 @@ export type PrintDocument = {
   readonly typicals?: readonly Typical[];
   readonly cableTypes?: readonly CableType[];
   readonly tagStyle?: TagStyle;
+  /** For the riser Sheets (riser/print-riser.ts): model-linking's closets and rules, and the riser's own data. */
+  readonly closets?: ClosetSource["closets"];
+  readonly closetFloorRules?: ClosetSource["closetFloorRules"];
+  readonly riser?: ClosetSource["riser"];
   /** For the View cones Layer's color; the built-in color when absent. */
   readonly layers?: readonly Layer[];
   /** The cover's facts and the set's issue record, for the front Sheets. */
@@ -351,6 +358,10 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     drawShapes(page, sheet);
     drawViewportEdge(page, sheet);
     drawNotesFrame(page, sheet);
+  } else if (isRiserSheet(sheet)) {
+    drawRiserSheet(page, { ...document, typicals: document.typicals ?? [], cableTypes: document.cableTypes ?? [] }, sheet);
+    drawShapes(page, sheet);
+    drawViewportEdge(page, sheet);
   } else {
     // Everything in the Viewport is cut at the border's inner edge, as the
     // desk cuts it, and the border prints on top.
@@ -377,7 +388,7 @@ async function loadPdfUnderlays(sheets: readonly Sheet[]): Promise<Map<string, P
   const out = new Map<string, PdfUnderlaySource | null>();
   for (const sheet of sheets) {
     const underlay = sheet.viewport.underlay;
-    if (!underlay || underlay.source.kind !== "pdf" || isPatchingSheet(sheet) || isDetailSheet(sheet) || isLayerHidden(sheet.layerStates, underlay.layerId)) {
+    if (!underlay || underlay.source.kind !== "pdf" || isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isLayerHidden(sheet.layerStates, underlay.layerId)) {
       continue;
     }
     const key = `${underlay.source.page}:${underlay.source.bytesBase64}`;
@@ -397,7 +408,7 @@ export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope
   const sheets = sheetsForIssue(document, scope);
   const sources = await loadPdfUnderlays(sheets);
   // The plan's words, read as the desk reads them, so each Zone tag steps off the architect's label in the same spot.
-  const words = await Promise.all(sheets.map((sheet) => (isPatchingSheet(sheet) || isDetailSheet(sheet) ? Promise.resolve([]) : loadPlanText(sheet).catch(() => []))));
+  const words = await Promise.all(sheets.map((sheet) => (isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) ? Promise.resolve([]) : loadPlanText(sheet).catch(() => []))));
   const built = sheets.map((sheet, index) => renderSheetPage(document, sheet, sources.get(sheet.id) ?? null, words[index] ?? []));
   const bytes = await writeArchDPdf(built.map((item) => item.page));
   return attachPdfUnderlays(bytes, built.map((item) => item.use));

@@ -7,6 +7,7 @@ import {
   LinkError,
   OPEN_END,
   runsOf,
+  sameBuildingName,
   type CableRun,
   type Closet,
   type Equipment,
@@ -21,7 +22,7 @@ import {
  */
 
 export type LinkAction =
-  | { readonly type: "addCloset"; readonly closet: Omit<Closet, "id"> & { readonly id?: string } }
+  | { readonly type: "addCloset"; readonly closet: Omit<Closet, "id" | "name" | "room"> & { readonly id?: string; readonly name?: string; readonly room?: string } }
   | { readonly type: "editCloset"; readonly closetId: string; readonly patch: Partial<Omit<Closet, "id">> }
   | { readonly type: "deleteCloset"; readonly closetId: string }
   | { readonly type: "addEquipment"; readonly equipment: Omit<Equipment, "id" | "typed"> & { readonly id?: string } }
@@ -35,7 +36,7 @@ export type LinkAction =
   | { readonly type: "setRunPathway"; readonly runId: string; readonly pathway: Pathway | null }
   | { readonly type: "setRunLabel"; readonly runId: string; readonly label: string }
   | { readonly type: "setHomeCloset"; readonly deviceIds: readonly string[]; readonly closetId: string | null }
-  | { readonly type: "setFloorRule"; readonly buildingFloor: number; readonly closetId: string | null };
+  | { readonly type: "setFloorRule"; readonly buildingFloor: number; readonly closetId: string | null; readonly building?: string };
 
 export const LINK_ACTION_TYPES = [
   "addCloset", "editCloset", "deleteCloset", "addEquipment", "editEquipment", "deleteEquipment",
@@ -89,7 +90,7 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
   const equipment = equipmentOf(host);
   switch (action.type) {
     case "addCloset":
-      return { closets: [...closets, { ...action.closet, id: action.closet.id ?? newId("closet"), name: closetName(action.closet.name), room: action.closet.room.trim() }] };
+      return { closets: [...closets, { ...action.closet, id: action.closet.id ?? newId("closet"), name: closetName(action.closet.name ?? ""), room: (action.closet.room ?? "").trim() }] };
     case "editCloset": {
       need(closets, action.closetId, "closet");
       const name = action.patch.name === undefined ? undefined : closetName(action.patch.name);
@@ -172,8 +173,9 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
     }
     case "setFloorRule": {
       if (action.closetId) need(closets, action.closetId, "closet");
-      const others = floorRulesOf(host).filter((rule) => rule.buildingFloor !== action.buildingFloor);
-      return { closetFloorRules: action.closetId ? [...others, { buildingFloor: action.buildingFloor, closetId: action.closetId }] : others };
+      const building = (action.building ?? "").trim();
+      const others = floorRulesOf(host).filter((rule) => !(rule.buildingFloor === action.buildingFloor && sameBuildingName(rule.building, building)));
+      return { closetFloorRules: action.closetId ? [...others, { buildingFloor: action.buildingFloor, closetId: action.closetId, ...(building ? { building } : {}) }] : others };
     }
   }
 }

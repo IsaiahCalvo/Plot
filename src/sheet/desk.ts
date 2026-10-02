@@ -81,6 +81,8 @@ import { isFrontSheet } from "../document/front-sheets.ts";
 import { renderFrontSheetSvg } from "./front-sheet-view.ts";
 import { renderDetailSheetSvg } from "./detail-sheet-view.ts";
 import { openClosetCard } from "./closet-card.ts";
+import { isRiserSheet } from "../document/riser/riser-sheets.ts";
+import { renderRiserSheetSvg } from "./riser-sheet-view.ts";
 
 /**
  * Sheets whose Viewport Plot fills itself (the Patching Schedule's table, the
@@ -88,7 +90,7 @@ import { openClosetCard } from "./closet-card.ts";
  */
 function isPatchingSheet(sheet: Parameters<typeof isPatchingOnly>[0]): boolean {
   // Generated pages: the Viewport holds Plot's table or drawing, not a plan to work.
-  return isPatchingOnly(sheet) || isDetailSheet(sheet) || isFrontSheet(sheet);
+  return isPatchingOnly(sheet) || isDetailSheet(sheet) || isFrontSheet(sheet) || isRiserSheet(sheet);
 }
 import { paperSvg, titleBlockEditFields, titleStripHtml, viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
@@ -269,12 +271,13 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
         <div class="paper-slot" style="width:${paperW}px;height:${paperH}px">
           <div class="paper" data-paper="true" style="width:${paperW}px;height:${paperH}px">
             ${paperSvg({ sheet: input.sheet, document: input.document, focus: input.focus })}
-            <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(input.sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(input.sheet) ? "is-patching" : ""}" data-viewport="true" style="left:${view.x * PX_PER_IN}px;top:${view.y * PX_PER_IN}px;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px">
+            <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(input.sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(input.sheet) ? "is-patching" : ""} ${isRiserSheet(input.sheet) ? "is-riser" : ""}" data-viewport="true" style="left:${view.x * PX_PER_IN}px;top:${view.y * PX_PER_IN}px;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px">
               ${viewportEmptyHtml(input)}
               <div class="viewport-world" data-viewport-world style="transform:${viewportWorldTransform(viewportCamFor(input.sheet.id))};--plan-zoom:${viewportCamFor(input.sheet.id).zoom}">
               ${isPatchingOnly(input.sheet) ? renderPatchingTableSvg({ document: input.document, sheet: input.sheet }) : ""}
               ${isDetailSheet(input.sheet) ? renderDetailSheetSvg({ document: input.document, sheet: input.sheet }) : ""}
               ${isFrontSheet(input.sheet) ? renderFrontSheetSvg({ document: input.document, sheet: input.sheet }) : ""}
+              ${isRiserSheet(input.sheet) ? renderRiserSheetSvg({ document: input.document, sheet: input.sheet }) : ""}
               <div class="underlay-host" data-underlay-host="true"></div>
               ${slot("cones", renderViewConeLayerHtml({
                 document: input.document,
