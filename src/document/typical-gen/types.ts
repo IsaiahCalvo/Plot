@@ -749,7 +749,30 @@ export interface NetView {
   units?: number;
 }
 
-export type Context = DoorContext | CeilingContext | AvContext | NetContext;
+/**
+ * Ceiling sensors (vape and air quality, Plot's M family): the sensor on its
+ * mount plate under a lay-in tile (screwed through the tile) and on a box in a
+ * gypsum ceiling, side by side. Inches.
+ */
+export interface SensorContext {
+  kind: "sensor";
+  ceilingIn: number;
+  plenumIn: number;
+  views: SensorView[];
+  /** Callout on the horizontal cable, e.g. ["CAT6 Cable (A1)", "thru J-hooks to IDF"]. */
+  cableCallout?: string[];
+  /** Callout on the finished ceiling, e.g. the maker's highest mounting height. */
+  ceilingCallout?: string[];
+}
+
+export interface SensorView {
+  mount: "sensorGrid" | "sensorHardLid";
+  caption: string;
+  /** Parts drawn in this view, by id. Omitted: every part. */
+  parts?: string[];
+}
+
+export type Context = DoorContext | CeilingContext | AvContext | NetContext | SensorContext;
 
 /**
  * A line drawn the way paging lines are wired: a trunk cable with a parallel
