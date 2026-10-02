@@ -100,7 +100,7 @@ export function firstRowPerTag<Row extends { readonly tag: string }>(rows: reado
       continue;
     }
     if (seen.has(tag)) {
-      skipped.push({ tag, reason: "duplicate", why: "This tag is in the file twice. The first row was used." });
+      skipped.push({ tag, reason: "duplicate", why: "This tag is in the file twice. Plot used the first row." });
       continue;
     }
     seen.add(tag);

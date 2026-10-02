@@ -72,7 +72,7 @@ export function headerMenuItems(input: {
   if (column) {
     items.push(
       column.key === "tag"
-        ? { title: "Tag stays: it is how rows match", disabled: true }
+        ? { title: "Tag always shows. Plot matches rows by Tag.", disabled: true }
         : { title: `Hide ${column.title}`, onclick: () => input.onHide(column.key) },
     );
   }

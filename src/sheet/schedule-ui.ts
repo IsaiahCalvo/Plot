@@ -226,7 +226,7 @@ export function renderScheduleNavHtml(input: { scheduleView: OpenScheduleKind | 
  * still reads right before the grid mounts and in the node tests.
  */
 function gridSlotHtml(input: { kind: OpenScheduleKind; empty: string; rows: number }): string {
-  const doors = input.kind === "door" ? " A Door Block, readers, contacts and REX within 3 ft of each other or of a drawn door, or a lone reader and contact within 6 ft (a pair of doors), make one door." : "";
+  const doors = input.kind === "door" ? " Plot makes one door from a Door Block, readers, contacts and REX that sit within 3 ft of each other or of a drawn door. A lone reader and contact within 6 ft also make one door (a pair of doors)." : "";
   const hint = `<p class="sc-grid-hint" data-schedule-hint>Arrows, Tab and Enter move. Type to replace, F2 to edit. Paste a block from Excel. Click a header arrow to sort. Pick a row to find its Device on the plan.${doors}</p>`;
   return `
       <div class="schedule-table-wrap sc-wrap" data-schedule-grid-wrap>

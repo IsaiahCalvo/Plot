@@ -128,7 +128,7 @@ describe("Schedule grid undo wiring", () => {
     expect(() =>
       commitGridEdits({ document: renamed, history, actions: actionsForEdits(gridViewOf(renamed, "camera"), [{ deviceId, key: "tag", value: "C-1-02" }]) }),
     ).toThrow(/already a Device/);
-    expect(() => commitGridEdits({ document: renamed, history, actions: [{ type: "editScheduleField", deviceId, field: "tag", value: "" }] })).toThrow(/blank/);
+    expect(() => commitGridEdits({ document: renamed, history, actions: [{ type: "editScheduleField", deviceId, field: "tag", value: "" }] })).toThrow(/Type a Tag/);
     const back = history.undo();
     expect(back?.document.devices.find((device) => device.id === deviceId)?.name).toBe("C-1-01");
   });

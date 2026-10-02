@@ -52,9 +52,9 @@ describe("the printed Location is the room the Schedule shows (P1)", () => {
 
 describe("network cells that cannot be right are marked", () => {
   it("names an octet over 255, a bad mask and a bad MAC", () => {
-    expect(networkCellProblem("ip", "10.20.1.300")).toMatch(/IPv4/);
+    expect(networkCellProblem("ip", "10.20.1.300")).toMatch(/IP address/);
     expect(networkCellProblem("ip", "10.20.1.30")).toBeNull();
-    expect(networkCellProblem("gateway", "10.20.1")).toMatch(/IPv4/);
+    expect(networkCellProblem("gateway", "10.20.1")).toMatch(/IP address/);
     expect(networkCellProblem("subnetMask", "255.255.255.0")).toBeNull();
     expect(networkCellProblem("subnetMask", "255.255.255")).toMatch(/mask/);
     expect(networkCellProblem("mac", "00:40:8c:aa:bb:01")).toBeNull();
@@ -68,8 +68,8 @@ describe("network cells that cannot be right are marked", () => {
   it("lists the cell, its column and the reason", () => {
     const keys = ["tag", "ip", "mac"] as const;
     expect(invalidCells(keys, [["C-1-01", "10.0.0.1", ""], ["C-1-02", "10.0.0.256", "zz"]])).toEqual([
-      [1, 1, "Not an IPv4 address, such as 10.20.1.11"],
-      [1, 2, "Not a MAC address, such as 00:40:8C:AA:BB:01"],
+      [1, 1, "Type an IP address like 10.20.1.11"],
+      [1, 2, "Type a MAC address like 00:40:8C:AA:BB:01"],
     ]);
   });
 });

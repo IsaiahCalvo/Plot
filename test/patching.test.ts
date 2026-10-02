@@ -153,7 +153,7 @@ describe("Patching columns and Excel", () => {
     });
     expect(() =>
       parsePatchingTsv("Tag\tPassword\nC-2-01\tsecret"),
-    ).toThrow(/passwords, licenses, BACnet, or servers/);
+    ).toThrow(/passwords, licenses, BACnet or servers/);
   });
 
   it("saves a patching workbook next to the .plt in a temp job folder", async () => {

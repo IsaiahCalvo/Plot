@@ -58,7 +58,7 @@ export function renderImportReviewHtml(input: {
           <h2 id="import-review-title">Imported from ${escapeHtml(input.source)}</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-ir-done aria-label="Close">${CLOSE_SVG}</button>
         </div>
-        <p class="dialog-sub" data-ir-summary>${escapeHtml(importSummary(report))}. Everything else in the file was applied.</p>
+        <p class="dialog-sub" data-ir-summary>${escapeHtml(importSummary(report))}. Plot applied everything else in the file.</p>
         <div class="ir-list">${added}${skipped}</div>
         <div class="dialog-actions">
           ${canPick ? `<button type="button" class="secondary" data-ir-add disabled>Add picked rows</button>` : ""}
