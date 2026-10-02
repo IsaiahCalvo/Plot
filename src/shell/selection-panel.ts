@@ -734,6 +734,9 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
   } else if (field.dataset.linkSelect) {
     const edit = linkSelectAction(field);
     if (edit) send(edit.action, edit.done);
+  } else if (field.dataset.ppBlackSymbols !== undefined) {
+    const black = field.value === "black";
+    send({ type: "setSymbolStyle", blackSymbols: black }, black ? "Symbols print in black" : "Symbols print in color");
   } else if (field.dataset.tbpOwnSite !== undefined) {
     const edit = ownSiteSelectAction(field);
     if (edit) send(edit.action, edit.done);
@@ -888,7 +891,12 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
     ${row("Name", input({ edit: "project-name", value: document.project.name, label: "Project name" }))}
     ${row("Sheets", stat(String(sheets)))}
     ${row("Symbols", input({ edit: "project-symbol", value: num(projectSymbolSizeIn(document)), label: "Device symbol size on paper, every Sheet", unit: "in", numeric: true }))}
-    ${row("Tags", input({ edit: "project-tag", value: num(projectTagPt(document)), label: "Device tag size on paper, 6.75 pt or more", unit: "pt", numeric: true }))}`;
+    ${row("Tags", input({ edit: "project-tag", value: num(projectTagPt(document)), label: "Device tag size on paper, 6.75 pt or more", unit: "pt", numeric: true }))}
+    ${row("Symbol ink", selectBox(`data-pp-black-symbols ${canEdit() ? "" : "disabled"}`, [
+      { value: "color", label: "Color", on: !document.blackSymbols },
+      { value: "black", label: "Black", on: Boolean(document.blackSymbols) },
+    ], "Symbol ink on the PDF"))}
+    <p class="pp-note">Color reads best on an aerial. Pick Black for a black-and-white plan.</p>`;
   const project = section("project", "Project", projectRows + addFrontHtml(document));
   if (!sheet) {
     return `${project}<p class="pp-empty">Open a Sheet to see its settings.</p>`;

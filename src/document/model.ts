@@ -393,6 +393,12 @@ export type PlotDocument = {
   readonly symbolSizeIn?: number;
   /** Device tag type on paper, in points. Missing reads as the default. */
   readonly tagSizePt?: number;
+  /**
+   * True: the PDF prints Device symbols in black, for a black-and-white
+   * architectural plan. Missing: symbols keep their color, since EDC mostly
+   * draws on colored Google Earth images (Isaiah, 2026-10-02).
+   */
+  readonly blackSymbols?: true;
   /** Highest tag number ever given per Series and floor (tag-counters.ts). Missing is seeded from the Devices. */
   readonly tagCounters?: TagCounters;
   /** The Project's cable codes (A1, L, E2), seeded from the EDC list; the Legend prints them. */
@@ -429,7 +435,7 @@ export function projectTagPt(document: Pick<PlotDocument, "tagSizePt">): number 
 export type PlotAction =
   | LinkAction
   | { readonly type: "renameProject"; readonly name: string }
-  | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number }
+  | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number; readonly blackSymbols?: boolean }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
   | {
@@ -1764,8 +1770,10 @@ function applyActionCore(input: {
     case "setSymbolStyle": {
       const symbolSizeIn = action.symbolSizeIn === undefined ? projectSymbolSizeIn(document) : wrapDeviceError(() => requireSymbolSize(action.symbolSizeIn!));
       const tagSizePt = action.tagSizePt === undefined ? projectTagPt(document) : wrapDeviceError(() => requireTagSize(action.tagSizePt!));
+      const { blackSymbols: _was, ...rest } = document;
+      const black = action.blackSymbols ?? document.blackSymbols === true;
       return withDevices(
-        { ...document, symbolSizeIn, tagSizePt },
+        { ...rest, symbolSizeIn, tagSizePt, ...(black ? { blackSymbols: true as const } : {}) },
         withProjectSymbolSize(document.stencil, document.devices, symbolSizeIn),
         input.now,
       );
@@ -3018,7 +3026,7 @@ function parseSymbolStyle(
   raw: Record<string, unknown>,
   stencil: Stencil,
   devices: readonly Device[],
-): { symbolSizeIn: number; tagSizePt: number; devices: readonly Device[] } {
+): { symbolSizeIn: number; tagSizePt: number; devices: readonly Device[]; blackSymbols?: true } {
   const size = raw.symbolSizeIn;
   const tag = raw.tagSizePt;
   let symbolSizeIn = DEFAULT_SYMBOL_SIZE_IN;
@@ -3029,7 +3037,7 @@ function parseSymbolStyle(
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "PLT symbol size is invalid");
   }
-  return { symbolSizeIn, tagSizePt, devices: withProjectSymbolSize(stencil, devices, symbolSizeIn) };
+  return { symbolSizeIn, tagSizePt, devices: withProjectSymbolSize(stencil, devices, symbolSizeIn), ...(raw.blackSymbols === true ? { blackSymbols: true as const } : {}) };
 }
 
 function parseTypicalParts(raw: Record<string, unknown>): { cableTypes: CableType[]; typicals: Typical[]; tagStyle: TagStyle } {
