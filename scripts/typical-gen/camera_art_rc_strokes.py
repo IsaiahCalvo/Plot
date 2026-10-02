@@ -85,3 +85,84 @@ TP3201_LOWER = [
     (L, [("M", 35, 86.5), ("L", 95, 86.5)]),
     (0.45, [("M", 35.5, 88), ("L", 95, 88)]),
 ]
+
+# RC N2, N3, P1, P2, P3, P5, AXIS P3265-LV dome (one picture, 75 x 53 px: p95 xref 2080, p96 xref 2106,
+# p97 xref 2131, p99 xref 2213), base on top. A straight drum: the 2 px base band (rows 0 and 1) and its
+# cable tab, the 1 px band at row 10, the heavy band at rows 22 to 24 that runs 3 px deep at both ends
+# (his two feet) and 1 px between them, a short taper to the dome ring at row 27, then the pale dome
+# (a half circle, radius 23 px, about column 36.5). His drum sides, taper and dome are pale gray
+# pixels, so they keep his gray (4th field: stroke colour) at one pixel's width (0.57 pt as he set it).
+PX = 0.57
+P3265LV = [
+    (0, [("M", 0, 1), ("L", 4, 0), ("L", 69, 0), ("L", 73, 1), ("L", 73, 2), ("L", 0, 2), ("Z",)], BLACK),
+    (0, [("M", 17, 2), ("L", 21, 2), ("L", 21, 3), ("L", 17, 3), ("Z",)], BLACK),
+    # Upper drum, base band to the band at row 10: the lip on the left, the sides.
+    (PX, [("M", 0.5, 2), ("L", 0.5, 6)], None, "#c4c4c4"),
+    (PX, [("M", 1.5, 4), ("L", 1.5, 6)]),
+    (PX, [("M", 1.5, 6), ("L", 1.5, 10)], None, "#d9d9d9"),
+    (PX, [("M", 2.5, 2), ("L", 2.5, 10)], None, "#b4b4b4"),
+    (PX, [("M", 72.5, 2), ("L", 72.5, 10)], None, "#d4d4d4"),
+    (PX, [("M", 1, 10.5), ("L", 72, 10.5)]),
+    # Lower drum: straight sides down to the heavy band.
+    (PX, [("M", 1.5, 11), ("L", 1.5, 20)], None, "#d6d6d6"),
+    (PX, [("M", 3.5, 11), ("L", 3.5, 16)], None, "#b9b9b9"),
+    (PX, [("M", 2.5, 15), ("L", 2.5, 22)], None, "#a6a6a6"),
+    (PX, [("M", 71.5, 11), ("L", 71.5, 22)], None, "#d6d6d6"),
+    # Heavy band with its feet.
+    (0, [("M", 2, 22), ("L", 25, 22), ("L", 25, 23), ("L", 47, 23), ("L", 47, 22), ("L", 72, 22), ("L", 72, 23), ("L", 71, 23),
+         ("L", 71, 24), ("L", 69, 24), ("L", 69, 25), ("L", 47, 25), ("L", 47, 24), ("L", 24, 24), ("L", 24, 25), ("L", 3, 25),
+         ("L", 3, 24), ("L", 2, 24), ("Z",)], BLACK),
+    # Taper to the dome ring, the ring, the dome.
+    (PX, [("M", 5, 25.5), ("L", 8, 25.5), ("L", 11, 26.5)], None, "#c8c8c8"),
+    (PX, [("M", 68, 25.5), ("L", 65, 25.5), ("L", 62, 26.5)], None, "#c8c8c8"),
+    (PX, [("M", 11, 27.5), ("L", 63, 27.5)]),
+    (PX, [("M", 13.5, 27.5), _c(13.5, 40.2, 23.8, 50.5, 36.5, 50.5), _c(49.2, 50.5, 59.5, 40.2, 59.5, 27.5)], None, "#cfcfcf"),
+]
+
+
+def _flip_rows(strokes, s):
+    """His picture drawn upside down (the image matrix has a negative y scale): row y becomes s - y."""
+    out = []
+    for w, segs, *more in strokes:
+        segs2 = [seg if seg[0] == "Z" else (seg[0], *[v if i % 2 == 0 else s - v for i, v in enumerate(seg[1:])]) for seg in segs]
+        out.append((w, segs2, *more))
+    return out
+
+
+# RC P3, AXIS TQ3101-E pendant kit (p97 xref 2132, 200 x 74 px, 0.36 pt a pixel), traced in his picture's
+# rows (brim at row 3, socket at row 73) and turned over (_flip_rows) so the socket is on top, as he
+# places it. Brim (two black lines and its two sloped sides), the two drum bands, the drum, then the
+# sloped shoulder that rises from the drum to the arm's socket block, the set screw on it, and the
+# socket's pins. His 1 px lines are 0.36 pt; the gray ones keep his gray.
+B1 = 0.36
+_TQ3101E_ROWS = [
+    (B1, [("M", 2, 3.5), ("L", 197, 3.5)]),
+    (B1, [("M", 2, 5.5), ("L", 196, 5.5)]),
+    (B1, [("M", 2.5, 3), ("L", 2.5, 6)], None, "#858585"),
+    (B1, [("M", 195, 4.5), ("L", 197, 4.5)], None, "#cfcfcf"),
+    (B1, [("M", 8, 6), ("L", 32.5, 24)], None, "#999999"),
+    (B1, [("M", 189.5, 6), ("L", 165.5, 24)], None, "#939393"),
+    (B1, [("M", 32, 24.5), ("L", 166, 24.5)]),
+    (B1, [("M", 33.5, 25), ("L", 34.5, 28)], None, "#a0a0a0"),
+    (B1, [("M", 164.5, 25), ("L", 163.5, 28)], None, "#a0a0a0"),
+    (B1, [("M", 34, 28.5), ("L", 164, 28.5)]),
+    (B1, [("M", 35.5, 29), ("L", 35.5, 46.5), ("L", 36.5, 47), ("L", 36.5, 58)], None, "#adadad"),
+    (B1, [("M", 162.5, 29), ("L", 162.5, 56.5), ("L", 161.5, 57), ("L", 161.5, 58)], None, "#adadad"),
+    (B1, [("M", 36, 58.5), ("L", 162, 58.5)]),
+    (B1, [("M", 36.5, 59), ("L", 37.5, 60)], None, "#c4c4c4"),
+    (B1, [("M", 161.5, 59), ("L", 161.5, 60)], None, "#a1a1a1"),
+    (B1, [("M", 37, 60.5), ("L", 161, 60.5)]),
+    # Shoulder up to the socket block.
+    (B1, [("M", 38, 61), ("L", 62, 68)], None, "#a1a1a1"),
+    (B1, [("M", 160, 61), ("L", 135.5, 68)], None, "#a1a1a1"),
+    (0, [("M", 62, 68), ("L", 136, 68), ("L", 136, 69), ("L", 129, 69), ("L", 129, 71), ("L", 128, 71), ("L", 128, 72),
+         ("L", 70, 72), ("L", 70, 69), ("L", 62, 69), ("Z",)], BLACK),
+    (0, [("M", 97, 65), ("L", 102, 65), ("L", 103, 66), ("L", 102, 68), ("L", 96, 68), ("L", 96, 66), ("Z",)], BLACK),
+    # The socket's pins.
+    (0, [("M", 78, 72), ("L", 79, 72), ("L", 79, 74), ("L", 78, 74), ("Z",)], BLACK),
+    (0, [("M", 82, 72), ("L", 83, 72), ("L", 83, 74), ("L", 82, 74), ("Z",)], BLACK),
+    (0, [("M", 84, 72), ("L", 114, 72), ("L", 114, 73), ("L", 84, 73), ("Z",)], BLACK),
+    (0, [("M", 115, 72), ("L", 116, 72), ("L", 116, 74), ("L", 115, 74), ("Z",)], BLACK),
+    (0, [("M", 119, 72), ("L", 120, 72), ("L", 120, 74), ("L", 119, 74), ("Z",)], BLACK),
+]
+TQ3101E = _flip_rows(_TQ3101E_ROWS, 77)

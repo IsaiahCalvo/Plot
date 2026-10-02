@@ -6,7 +6,7 @@ export const SCENE_RC_N3: Scene = {
   source: "SE-011 Rev2 (Rock Center), page 96, column [58, 22, 360, 782] pt",
   size: [4.1944, 10.5556],
   title: [1.4421, 0.1738],
-  art: [{"part": "CAM", "box": [1.7414, 1.7503, 0.5755, 0.4021], "rot": 0, "hug": "top", "from": "raster"}],
+  art: [{"part": "CAM", "box": [1.7414, 1.7503, 0.5755, 0.4021], "rot": 0, "hug": "top", "from": "raster", "use": "axisP3265LVrc"}],
   items: [
     ["p", "M0.0694 10.4444L4.1944 10.4444M0.0694 -0.0556C0.0004 -0.0556 -0.0556 0.0032 -0.0556 0.0757M-0.0556 10.3132C-0.0556 10.3857 0.0004 10.4444 0.0694 10.4444", 1.2, "", {"tag": "frame"}],
     ["t", 1.4421, 0.1738, "Camera Type N3 Detail", 9.96, "arial|b", 0.0, 1.5045, {"tag": "title", "bind": ["title", 0]}],

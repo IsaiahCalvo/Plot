@@ -83,6 +83,12 @@ def trace(doc, xref, m, up=4, dark=150, tol=0.8, min_len=10, inner=True, filled=
         for line in walk(skeletonize(sharp < dark)):
             if len(line) >= min_len * up / 4:
                 out.append(to_page(approximate_polygon(np.array(line, dtype=float), tolerance=tol * up)))
+        if filled is not None:
+            # Areas wider than his strokes (a heavy band, its tabs) are filled too, so they keep their weight.
+            wide = binary_opening(sharp < dark, disk(int(up * 1.5)))
+            for c in find_contours(wide.astype(float), 0.5):
+                if len(c) >= min_len * up / 2:
+                    filled.append(to_page(approximate_polygon(c, tolerance=tol * up / 2)))
         return out
     rings = [c for c in find_contours(pad, 246) if len(c) >= min_len * up]
     if not inner:

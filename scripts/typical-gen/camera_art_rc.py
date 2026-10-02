@@ -11,6 +11,11 @@ Three mounts whose crisp art did not keep his outline (audit/cameras-rc-col-reau
   then MIRRORED, because he placed both pictures flipped left to right (the image matrix
   has a negative x scale), and the scene turns the art without flipping it. Q1's trim ring
   and the band under it are his, traced: Axis's ring sits lower and wider than his picture.
+- RC N2, N3, P1, P2, P3, P5, AXIS P3265-LV dome (one 75 x 53 px picture on p95, p96, p97 and
+  p99, always mirrored): Axis's front view tapers and has no trim bands where his drum is
+  straight with a heavy band and two feet (audit/cameras-final.md R1 to R3), so it is traced.
+- RC P3, AXIS TQ3101-E pendant kit (p97 xref 2132, 200 x 74 px, drawn upside down): Axis's
+  top is flat with a step where his shoulder slopes up to the arm's socket, so it is traced.
 
 Every asset carries a zero-width frame prim at his picture's ink box (the pixels under 235,
 as scene_lift_pdf.ink_box reads them), so placeArt maps his pixels onto his box one to one.
@@ -23,7 +28,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from camera_art_rc_strokes import TQ5001E, TP3201_LOWER  # noqa: E402
+from camera_art_rc_strokes import P3265LV, TQ3101E, TQ5001E, TP3201_LOWER  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 ART_TS = ROOT / "src/document/typical-gen/symbols/camera-art.ts"
@@ -36,6 +41,10 @@ RC = {
                      "AXIS TP3201 recessed mount on Schneider's picture (SE-011 p98, Camera Type Q1): Axis's clips and can, mirrored as he placed it; trim ring traced from his picture"),
     "axisTQ3201Erc": ("axisTQ3201E", (1, 1, 110, 68), True, None, [], None,
                       "AXIS TQ3201-E recessed mount on Schneider's picture (SE-011 p97, Camera Type P4): Axis's line work mirrored as he placed it"),
+    "axisP3265LVrc": (None, (0, 0, 73, 51), True, None, P3265LV, 5.86 / 73,
+                      "AXIS P3265-LV dome as Schneider pictures it (SE-011 N2, N3, P1, P2, P3, P5), traced to line work: straight drum, base band, trim bands and feet, pale dome"),
+    "axisTQ3101Erc": (None, (2, 3, 197, 74), False, None, TQ3101E, 12.87 / 195,
+                      "AXIS TQ3101-E pendant kit as Schneider pictures it (SE-011 p97, Camera Type P3), traced to line work: socket on top, sloped shoulder, drum, brim"),
 }
 
 
@@ -97,8 +106,9 @@ def build(sid, art):
                 segs = _clip(segs, cut)
             if segs:
                 prims.append({"t": "path", "segs": segs, "w": prim["w"], **({"fill": prim["fill"]} if prim.get("fill") else {})})
-    for w, segs, *fill in strokes:
-        prims.append({"t": "path", "segs": [list(s) for s in segs], "w": w, **({"fill": fill[0]} if fill else {})})
+    for w, segs, *more in strokes:  # (width, segs[, fill[, stroke colour]])
+        fill, stroke = (more + [None, None])[:2]
+        prims.append({"t": "path", "segs": [list(s) for s in segs], "w": w, **({"fill": fill} if fill else {}), **({"stroke": stroke} if stroke else {})})
     prims.append({"t": "path", "segs": [["M", x0, y0], ["M", x1, y0], ["M", x1, y1], ["M", x0, y1]], "w": 0})  # his ink box, all four corners (the box is turned)
     cx = (x0 + x1) / 2
     tx = (lambda x: (cx - x) * kx) if mirror else (lambda x: (x - cx) * kx)
