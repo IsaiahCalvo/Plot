@@ -8,6 +8,7 @@ import { allSheets, drawingSizeLabel, titleBlockScaleLabel } from "../document/s
 import { selectionItems } from "../document/select.ts";
 import { deviceField, isIpDevice, type Device } from "../document/device.ts";
 import { defaultStroke, geomBox, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
+import { canCloud } from "../document/cloud-border.ts";
 import { deskFocus, saveState, selection } from "./contracts.ts";
 import { ownSiteSelectAction, titleBlockPanelEdit, titleBlockPanelHtml } from "./title-block-panel.ts";
 import { addFrontHtml, frontClickAction, frontFieldAction, frontPanelHtml, frontSelectAction } from "./front-panel.ts";
@@ -178,6 +179,21 @@ function shapeStrokeRows(shapeIds: readonly string[], stroke: StrokeStyle): stri
   return `
     ${row("Stroke", selectBox(`data-pp-stroke="weight" data-pp-shapes="${ids}" ${off}`, [...blank, ...weights], "Stroke weight"))}
     ${row("Dash", selectBox(`data-pp-stroke="dash" data-pp-shapes="${ids}" ${off}`, [...blank, ...dashes], "Dash"))}`;
+}
+
+/** Border: Line or Cloud, on rectangles, closed shapes and circles (cloud-border.ts). */
+function borderRow(shapes: readonly Shape[]): string {
+  const able = shapes.filter(canCloud);
+  if (able.length === 0) return "";
+  const ids = esc(able.map((shape) => shape.id).join(","));
+  const clouds = able.filter((shape) => shape.border === "cloud").length;
+  const mixed = clouds > 0 && clouds < able.length;
+  const options = [
+    ...(mixed ? [{ value: "", label: "Mixed", on: true }] : []),
+    { value: "line", label: "Line", on: !mixed && clouds === 0 },
+    { value: "cloud", label: "Cloud", on: !mixed && clouds > 0 },
+  ];
+  return row("Border", selectBox(`data-pp-border data-pp-shapes="${ids}" ${canEdit() ? "" : "disabled"}`, options, "Border"));
 }
 
 /**
@@ -403,7 +419,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
     ))}
     ${row("W,H", sizePair(box, who, sheetScale(sheet)))}`;
   const arrow = shape.geom.kind === "arrow" ? shape.geom : null;
-  const styleRows = `${shapeStrokeRows([shape.id], shape.stroke)}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}`;
+  const styleRows = `${shapeStrokeRows([shape.id], shape.stroke)}${borderRow([shape])}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}`;
   const length = lengthOf(shape);
   const props = length === null ? "" : section("properties", "Properties", row("Length", stat(formatRunLength(length, sheetScale(sheet)))));
   return `
@@ -438,7 +454,7 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
     devices >= 2 ? row("Tags", `<button type="button" class="pp-btn" data-renumber-start title="Number these Devices again in walking order">${icon("renumber", 14)}Renumber…</button>`) : "",
   ].join("");
   const count = `<span class="pp-kind num">${items.length}</span>`;
-  const style = shapes.length > 0 ? section("style", "Style", shapeStrokeRows(shapeIds, shapes[0]!.stroke) + textBackgroundRowHtml(shapes)) : "";
+  const style = shapes.length > 0 ? section("style", "Style", shapeStrokeRows(shapeIds, shapes[0]!.stroke) + borderRow(shapes) + textBackgroundRowHtml(shapes)) : "";
   void document;
   // Rayon's multi-select Align row: the pick's own box is the reference.
   const movable = devices + shapeIds.length;
@@ -749,6 +765,11 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
     const stroke = field.dataset.ppStroke === "weight" ? { weightIn: Number(field.value) } : { dash: [...(dashPattern(field.value) ?? [])] };
     for (const shapeId of ids) {
       send({ type: "setShapeStroke", sheetId, shapeId, stroke }, "Stroke changed");
+    }
+  } else if (field.dataset.ppBorder !== undefined && sheetId && (field.value === "cloud" || field.value === "line")) {
+    const border = field.value;
+    for (const shapeId of (field.dataset.ppShapes ?? "").split(",").filter(Boolean)) {
+      send({ type: "setShapeStroke", sheetId, shapeId, border }, border === "cloud" ? "Cloud border on" : "Plain border");
     }
   } else if (field.dataset.frontStatus !== undefined) {
     const edit = frontSelectAction(field);

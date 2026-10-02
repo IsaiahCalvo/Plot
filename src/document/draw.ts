@@ -1,5 +1,6 @@
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { requireCloudSize } from "./cloud.ts";
+import { canCloud } from "./cloud-border.ts";
 import { fitTextGeom } from "./print-text.ts";
 import { carvePolyline, ERASE_RADIUS_IN, fitCubics, requireInkPoints } from "./ink.ts";
 import { isLayerLocked, LAYER_SHAPES } from "./layers.ts";
@@ -230,7 +231,7 @@ export function bendShapeOn(sheet: Sheet, input: { shapeId: string; mid: Point |
 
 export function setShapeStrokeOn(
   sheet: Sheet,
-  input: { shapeId: string; stroke?: DrawStrokeInput; heads?: Partial<Arrowheads> },
+  input: { shapeId: string; stroke?: DrawStrokeInput; heads?: Partial<Arrowheads>; border?: "cloud" | "line" },
 ): Sheet {
   refuseLocked(sheet, "restyle");
   const current = sheet.shapes.find((shape) => shape.id === input.shapeId);
@@ -242,9 +243,14 @@ export function setShapeStrokeOn(
   if (geom.kind === "arrow" && input.heads) {
     geom = { ...geom, heads: defaultHeads({ ...geom.heads, ...input.heads }) };
   }
+  if (input.border === "cloud" && !canCloud(current)) {
+    throw new Error("Only a rectangle, a closed shape or a circle takes a cloud border.");
+  }
+  const { border: _old, ...rest } = current;
+  const border = input.border === undefined ? current.border : input.border === "cloud" ? "cloud" : undefined;
   return {
     ...sheet,
-    shapes: sheet.shapes.map((shape) => (shape.id === current.id ? { ...shape, stroke, geom } : shape)),
+    shapes: sheet.shapes.map((shape) => (shape.id === current.id ? { ...rest, stroke, geom, ...(border ? { border } : {}) } : shape)),
   };
 }
 

@@ -221,7 +221,8 @@ export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; b
   const spec = vertexSpec(geom);
   // A Dimension has no box to scale: its ends are the only grips it has.
   if (spec && (input.boxMode !== true || geom.kind === "dimension")) {
-    const grips: Handle[] = spec.points.map((point, index) => ({
+    const gripped = spec.fixedLast ? spec.points.slice(0, -1) : spec.points;
+    const grips: Handle[] = gripped.map((point, index) => ({
       id: `v${index}` as HandleId,
       shape: "vertex" as HandleShape,
       xIn: point.xIn,
