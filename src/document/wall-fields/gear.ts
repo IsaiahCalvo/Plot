@@ -118,7 +118,8 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   // Network: the drops, and the gear's own.
   const own = wall.filter((g) => g.drops).map((g) => ({ tag: g.tag, ...(g.deviceId ? { deviceId: g.deviceId } : {}) }));
   if (nvr) own.push({ tag: "NVR-1" });
-  const net = rackFor({ closet, cat6, cat6a, own, switches, nvr, fiber: fiber || closetCount > 1, byOthers: closet.setting.network === "others" });
+  const net = rackFor({ closet, cat6, cat6a, own, switches, nvr, fiber: fiber || closetCount > 1, byOthers: closet.setting.network === "others", choice: closet.setting.rack ?? "auto" });
+  if (net?.warning) warnings.push(net.warning);
   if (net) wall.unshift(...(net.onWall ? [net.frame] : []));
   if (closet.implicit) warnings.unshift("No ACP or switch is on the plan, so Plot made one closet for the whole job. Put one in the closet's room to name it.");
   if (net && switches.length > 0 && switches.length < net.items.filter((i) => i.kind === "networkSwitch").length) warnings.push(`The drops need more switches than the ${switches.length} on the plan.`);

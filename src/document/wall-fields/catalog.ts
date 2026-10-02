@@ -52,8 +52,12 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   AC62: boardEquipment(VERKADA_AC62),
   AL600: { ...supplyEquipment(ALTRONIX_LOCK), id: "AL600" },
   BP52: { id: "BP52", kind: "alarmPanel", label: "BP52", maker: "Verkada", description: "Alarm Panel with Enclosure", partNumber: "BP52", size: { h: 21.9, w: 12.7, d: 4.6 }, amps: 1.46, drops: 1 },
-  RACK12: { id: "RACK12", kind: "rack", label: "Wall Rack, 12U", maker: "Chatsworth", description: "Standard Swing Gate Wall Rack, 12U", partNumber: "11790-712", size: { h: 29.1, w: 21.7, d: 12.2 }, units: 12 },
-  RACK20: { id: "RACK20", kind: "rack", label: "Wall Rack, 20U", maker: "Chatsworth", description: "Standard Swing Gate Wall Rack, 20U", partNumber: "11791-712", size: { h: 43.1, w: 21.7, d: 12.2 }, units: 20 },
+  // EDC's wall rack (Isaiah, 2026-10-02; edc-standard-parts.md section 6): Middle Atlantic EWR, closed and lockable.
+  // EWR-12-17SD: 28 x 23.4 x 17.3 in (Middle Atlantic EWR spec sheet). EWR comes in 8 to 16U, so the 6U and 18U
+  // picks name no part yet; their sizes follow the EWR's (U x 1.75 in plus 7 in).
+  RACK6: { id: "RACK6", kind: "rack", label: "Wall Rack, 6U", maker: "Middle Atlantic", description: "Closed Lockable Wall Rack, 6U", partNumber: "", size: { h: 17.5, w: 23.4, d: 17.3 }, units: 6 },
+  RACK12: { id: "RACK12", kind: "rack", label: "Wall Rack, 12U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 12U, 17 in Deep, Solid Door", partNumber: "EWR-12-17SD", size: { h: 28, w: 23.4, d: 17.3 }, units: 12 },
+  RACK18: { id: "RACK18", kind: "rack", label: "Wall Rack, 18U", maker: "Middle Atlantic", description: "Closed Lockable Wall Rack, 18U", partNumber: "", size: { h: 38.5, w: 23.4, d: 17.3 }, units: 18 },
   RACK40: { id: "RACK40", kind: "rack", label: "Wall Rack, 40U", maker: "Chatsworth", description: "Standard Swing Gate Wall Rack, 40U", partNumber: "11792-712", size: { h: 78.1, w: 21.7, d: 12.2 }, units: 40 },
   RACK45: { id: "RACK45", kind: "rack", label: "Two-Post Rack", maker: "Panduit", description: "Two-Post Rack 45RU, 19\" EIA", partNumber: "R2P", size: { h: 84, w: 20.3, d: 3 }, units: 45 },
   PP6: rackItem("PP6", "patchPanel", "Patch Panel, 24P, CAT6", "Panduit", "Mini-Com Patch Panel 24-Port with CAT6 Jacks", "CPP24FMWBLY + CJ688TGBL", 1, { art: "vendor:panduit/CPP24FMWBLY:front" }),
@@ -67,4 +71,9 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
 };
 
 /** Wall racks by size, then the floor rack. */
-export const RACKS = [GEAR.RACK12!, GEAR.RACK20!, GEAR.RACK40!, GEAR.RACK45!];
+export const RACKS = [GEAR.RACK12!, GEAR.RACK18!, GEAR.RACK40!, GEAR.RACK45!];
+
+/** The rack he picks for a closet: Plot sizes it (12U, else 18U), a set size, or the existing rack, by others. */
+export type RackChoice = "auto" | "6" | "12" | "18" | "existing";
+
+export const RACK_BY_CHOICE: Readonly<Record<"6" | "12" | "18", Equipment>> = { "6": GEAR.RACK6!, "12": GEAR.RACK12!, "18": GEAR.RACK18! };

@@ -1,5 +1,5 @@
 import type { Device } from "../device.ts";
-import { GEAR, PORTS_PER_PANEL, PORTS_PER_SWITCH, RACKS, type Equipment } from "./catalog.ts";
+import { GEAR, PORTS_PER_PANEL, PORTS_PER_SWITCH, RACK_BY_CHOICE, RACKS, type Equipment, type RackChoice } from "./catalog.ts";
 import type { Closet } from "./closets.ts";
 import { rackSpare, switchCount } from "../gear-model/rules.ts";
 import type { GearItem, Landing } from "./gear.ts";
@@ -9,8 +9,11 @@ import type { GearItem, Landing } from "./gear.ts";
  * fiber enclosure and a manager on top, each 48-port switch sandwiched
  * between two 24-port panels, a manager between sandwiches, then the
  * recorder, and the PDU and UPS at the bottom. The rack is
- * the smallest that holds it all with a quarter spare (two units at least):
- * a 12U, 20U or 40U wall rack on the plywood, else a 45U two-post floor rack.
+ * EDC's 12U Middle Atlantic EWR, closed and lockable (Isaiah, 2026-10-02),
+ * or the smallest that holds it all with a quarter spare (two units at
+ * least): an 18U or 40U wall rack on the plywood, else a 45U two-post floor
+ * rack. He can pick 6U, 12U or 18U, or the existing rack, by others, where
+ * EDC draws only what it adds.
  */
 
 export type Drop = { readonly deviceId?: string; readonly tag: string; readonly typedPanel?: string; readonly typedSwitch?: string; readonly typedSwitchName?: string };
@@ -26,9 +29,11 @@ export type RackInput = {
   readonly nvr: boolean;
   readonly fiber: boolean;
   readonly byOthers: boolean;
+  /** His rack pick for the closet; missing is auto. */
+  readonly choice?: RackChoice;
 };
 
-export type RackOut = { readonly frame: GearItem; readonly items: readonly GearItem[]; readonly onWall: boolean };
+export type RackOut = { readonly frame: GearItem; readonly items: readonly GearItem[]; readonly onWall: boolean; readonly warning?: string };
 
 const asDrop = (d: Device): Drop => ({ deviceId: d.id, tag: d.name, typedPanel: d.patch.patchPanelPort.trim() || undefined, typedSwitch: d.patch.switchPort.trim() || undefined, typedSwitchName: d.patch.switch.trim() || undefined });
 
@@ -76,13 +81,18 @@ export function rackFor(input: RackInput): RackOut | null {
   const bottom = switches.length ? [make(GEAR.PDU!, "pdu", "PDU-1", others), make(GEAR.UPS!, "ups", "UPS-1", others)] : [];
   const used = [...top, ...bottom].reduce((sum, i) => sum + (i.units ?? 0), 0);
   const spare = rackSpare(used);
-  const frameEq = RACKS.find((r) => (r.units ?? 0) >= used + spare) ?? RACKS[RACKS.length - 1]!;
-  const units = frameEq.units!;
+  const choice = input.choice ?? "auto";
+  const auto = RACKS.find((r) => (r.units ?? 0) >= used + spare) ?? RACKS[RACKS.length - 1]!;
+  const picked = choice === "6" || choice === "12" || choice === "18" ? RACK_BY_CHOICE[choice] : auto;
+  // The existing rack is the owner's: drawn at the size the gear needs, by others, with only EDC's gear new.
+  const frameEq = choice === "existing" ? { ...auto, label: "Existing Rack", maker: "", description: "Existing Rack (by others)", partNumber: "" } : picked;
+  const units = Math.max(frameEq.units!, used);
+  const warning = units > frameEq.units! ? `The gear takes ${used}U and the ${frameEq.units}U rack holds ${frameEq.units}U. Pick a bigger rack.` : undefined;
   const placed: GearItem[] = [];
   let at = units;
   for (const g of top) { at -= g.units!; placed.push({ ...g, rackU: { at: at + 1, units: g.units! } }); }
   let low = 1;
   for (const g of bottom.slice().reverse()) { placed.push({ ...g, rackU: { at: low, units: g.units! } }); low += g.units!; }
-  const frame = make(frameEq, "rack", `RACK-${input.closet.floor}-01`, others);
-  return { frame, items: placed.sort((a, b) => b.rackU!.at - a.rackU!.at), onWall: frameEq.id !== "RACK45" };
+  const frame = make(frameEq, "rack", `RACK-${input.closet.floor}-01`, others || choice === "existing");
+  return { frame, items: placed.sort((a, b) => b.rackU!.at - a.rackU!.at), onWall: frameEq.id !== "RACK45", ...(warning ? { warning } : {}) };
 }

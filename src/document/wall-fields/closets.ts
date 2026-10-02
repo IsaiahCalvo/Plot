@@ -27,6 +27,8 @@ export type ClosetSetting = {
   readonly wall?: WallKind;
   /** Who furnishes the rack, switches, UPS and PDU (decision 5). Patch panels stay EDC's. */
   readonly network?: NetworkBy;
+  /** The rack: Plot sizes it (missing or "auto": EDC's 12U, else 18U), a set size, or the existing rack, by others. */
+  readonly rack?: import("./catalog.ts").RackChoice;
 };
 
 /**
