@@ -1,23 +1,27 @@
 import type { Device } from "./device.ts";
 import type { Point } from "./geom.ts";
 import { HALO_COLOR } from "./halo.ts";
-import { layerColor, LAYER_PATHWAYS, type Layer } from "./layers.ts";
+import type { Layer } from "./layers.ts";
 import { pathwayScene } from "./pathway-scene.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 
+/** Pathways and their labels on paper. */
+export const PATHWAY_PRINT_COLOR = "#000000";
+
 /**
  * Cable pathways on the issued PDF, from the same scene the desk paints
- * (pathway-scene.ts), in the Pathways Layer's color. They print over the
- * plan and under the Devices, as the desk stacks them. The caller has
- * already clipped to the Viewport.
+ * (pathway-scene.ts), in black with regular black labels, as an issued CAD
+ * set prints them; the desk keeps the Pathways Layer's color. They print
+ * over the plan and under the Devices, as the desk stacks them. The caller
+ * has already clipped to the Viewport.
  */
 export function drawPathways(page: PdfPageBuilder, document: { readonly layers?: readonly Layer[]; readonly devices: readonly Device[] }, sheet: Sheet): void {
   const scene = pathwayScene(sheet, document.devices);
   if (scene.length === 0) return;
   const view = viewportBoxInches(sheet);
   const shift = (p: Point): Point => ({ xIn: view.x + p.xIn, yIn: view.y + p.yIn });
-  const color = layerColor(LAYER_PATHWAYS, document.layers);
+  const color = PATHWAY_PRINT_COLOR;
   page.save().strokeRgb(color).fillRgb(color);
   page.raw("0 J 1 j");
   for (const drawing of scene) {
@@ -33,7 +37,7 @@ export function drawPathways(page: PdfPageBuilder, document: { readonly layers?:
   for (const drawing of scene) {
     for (const label of drawing.labels) {
       const at = shift(label);
-      page.haloTextIn({ xIn: at.xIn, yIn: at.yIn, text: label.text, sizePt: label.sizePt, font: label.bold ? "F2" : "F1", color, halo: HALO_COLOR });
+      page.haloTextIn({ xIn: at.xIn, yIn: at.yIn, text: label.text, sizePt: label.sizePt, font: "F1", color, halo: HALO_COLOR });
     }
   }
   page.restore();
