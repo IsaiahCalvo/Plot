@@ -41,6 +41,11 @@ export const FIGURE_WORDS: Readonly<Record<FigureId, string>> = {
   clockDigital: "clock digital clock dw time display",
   clockMaster: "master clock mc bell controller sapling time server",
   repeater: "repeater clock repeater rpt wireless",
+  keypad: "keypad pin pad code reader",
+  rex: "rex request to exit exit sensor",
+  hub: "hub alarm hub base station",
+  gateway: "gateway cellular lock gateway antenna",
+  airSensor: "air quality vape sensor environmental",
 };
 
 export type SearchHit =

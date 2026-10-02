@@ -1,6 +1,7 @@
 import type { Abbreviation } from "./front-matter.ts";
 import { cablePartText, type CableType } from "./cable-types.ts";
 import type { Labeling, LegendSymbol, TypicalIndexRow } from "./front-data.ts";
+import type { SymbolStyle } from "./plan-symbols.ts";
 import { clip, heading, lineIn, rule, text, widthOf, wrap, type Column, type FrontItem } from "./front-layout-kit.ts";
 
 /**
@@ -13,6 +14,8 @@ import { clip, heading, lineIn, rule, text, widthOf, wrap, type Column, type Fro
 
 export type LegendInput = {
   readonly symbols: readonly LegendSymbol[];
+  /** The job's symbol set (plan-symbols.ts). */
+  readonly symbolStyle?: SymbolStyle;
   readonly abbreviations: readonly Abbreviation[];
   readonly labeling: Labeling | null;
   readonly cables: readonly CableType[];
@@ -26,7 +29,7 @@ const BODY_PT = 16;
 /** The bubble's and leaders' weight: SE-011's 0.75 pt, scaled. */
 const LEAD = 0.022;
 
-function symbolsColumn(out: FrontItem[], rows: readonly LegendSymbol[], x: number, w: number, h: number): void {
+function symbolsColumn(out: FrontItem[], rows: readonly LegendSymbol[], x: number, w: number, h: number, style: SymbolStyle = "edc"): void {
   let y = heading(out, x, 0.2, w, "Symbols", HEAD_PT);
   if (rows.length === 0) {
     out.push({ kind: "hint", x, y: y + 0.3, text: "Place Devices on a plan. Each kind you place gets a row here.", sizePt: 18 });
@@ -39,7 +42,7 @@ function symbolsColumn(out: FrontItem[], rows: readonly LegendSymbol[], x: numbe
   const body = Math.min(BODY_PT, Math.max(9, rowH * 36));
   for (const row of rows) {
     const mid = y + rowH / 2;
-    out.push({ kind: "figure", figure: row.figure, cx: x + 0.35, cy: mid, size });
+    out.push({ kind: "figure", figure: row.figure, style, cx: x + 0.35, cy: mid, size });
     // The name only: the codes live in Abbreviations, as on every Schneider Legend.
     out.push(text(x + 0.95, mid + (body / 72) * 0.35, clip(row.name, w - 1.05, body), body));
     y += rowH;
@@ -213,7 +216,7 @@ export function legendItems(input: LegendInput, x0: number, w: number, h: number
   const c1 = narrow ? w * 0.27 : w * 0.28;
   const c2 = narrow ? w * 0.3 : w * 0.28;
   const c3 = w - c1 - c2 - gap * 2;
-  symbolsColumn(out, input.symbols, x0, c1, h);
+  symbolsColumn(out, input.symbols, x0, c1, h, input.symbolStyle);
   const x2 = x0 + c1 + gap;
   const below = abbreviationsBlock(out, input.abbreviations, x2, 0.2, c2, input.labeling ? h * 0.6 : h - 0.2);
   if (input.labeling) labelingBlock(out, input.labeling, x2, Math.max(below, 0.2), c2);

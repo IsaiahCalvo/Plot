@@ -40,11 +40,26 @@ Plot now draws Verkada's own A&E art for the panel boards, the AD34 and AD64 rea
 - UPEND-1 (umbrella pendant cap, 6.77 x 2.65 in) and CJBOX-1 (circle junction box, 6.1 x 1.76 in) are new in the mounts catalog.
 - N4, N5, N6, N12 and N13 are redrawn.
 
+**More mounts** (same script)
+- MREC-1 (mini recessed, its CM42 dome left out), MPEND-1 (mini pendant cap), MJBOX-1 (mini junction box cover), LBRAC-1 (L-bracket), ANGLE-1 (angle mount) and CLIP-1 (tile clip) are new parts in the camera mounts catalog, each with its join point. See `after-mounts-all.png`.
+- MPEND-1 and MJBOX-1 come from Verkada's 2023 sheets, which draw at one stroke and print shrunk to fit A3. Plot fits them to the published size (Ø 125 mm, 128 mm square) and drops their short hatch strokes. MPEND-1 keeps its section hatching.
+
+**Intercom wall mount** (`typical-gen/intercom-mount.ts`)
+- A TD53 or TD63 mounts **semi-flush** in a double-gang back box (the default) or on its **surface box**. The terminal editor has a Wall mount choice for these two parts; the command line takes `setWallMount`.
+- The choice sets what sticks out from the wall (the ADA check reads it) and the key words, from the A&E drawings:
+  - **TD53 semi-flush:** 37.2 mm deep, 23.2 mm out from the wall (the drawing's side view; the old note here said 23.2 in the wall, which the drawing does not show).
+  - **TD63 semi-flush:** 34.4 mm deep. The drawing prints no out-from-the-wall figure, so Plot counts all of it as sticking out.
+  - **Both on the surface box:** 47.3 mm out from the wall.
+- A9's key now reads "Verkada TD53, semi-flush in a double-gang back box, 1.46 in deep, 0.91 in out from the wall". See `after-intercom-semi-flush.png`, `after-intercom-surface.png`.
+
+**Issue check: the spec's device facts** (`spec-facts.ts`)
+- Verkada's spec wants each device's legend or schedule row to show mounting height, back box, part number, voltage, cable, label and panel termination.
+- Issue lists, under **Device rows** (folded, with a count), every placed Device with no source for one of them, one line per fact ("No voltage: CR-1-01, K-1-01."). Furniture is left out. A Device's own Mount height, Model and Panel fields count.
+- See `after-issue-spec-facts.png`. Walk: `node scripts/verkada-leftovers-walk.mjs <out>`.
+
 ## Not done
-- MREC-1, MPEND-1, MJBOX-1, LBRAC-1, ANGLE-1 and CLIP-1.
-- The TD53 and TD63 surface or semi-flush option. The depths from the A&E drawings are ready:
-  - **TD53:** 37.2 mm overall semi-flush (23.2 mm in the wall), 47.3 mm surface.
-  - **TD63:** 34.4 mm semi-flush, 47.3 mm surface.
+- No Typical uses the six new mounts yet (a CM42 recessed or pendant typical would).
+- The intercom elevation is a front view, so the depth shows in the key and the ADA check, not in a drawn side view.
 
 ## How to redo it
 - **Boards:** `python3 scripts/typical-gen/extract-verkada-boards.py "<Access Control Panel PDFs>"`
@@ -61,4 +76,6 @@ Plot now draws Verkada's own A&E art for the panel boards, the AD34 and AD64 rea
 - **Readers:** `after-ad34-views.png`, `after-ad64-views.png`. The old stencils are in `before-stencils-verkada.png`.
 - **Cameras:** `after-ch53-views.png`, `after-cy53-views.png`, `after-cm42s-cf83-views.png`, `after-cp63-views.png`.
 - **S2 PTZ typical:** `before-s2-ptz-wall.png`, `after-s2-ptz-wall.png`.
-- **Mounts:** `after-mounts.png`, `before-n5-dome-corner.png`, `after-n5-dome-corner.png`.
+- **Mounts:** `after-mounts.png`, `after-mounts-all.png`, `before-n5-dome-corner.png`, `after-n5-dome-corner.png`.
+- **Intercom wall mount:** `after-intercom-semi-flush.png`, `after-intercom-surface.png`.
+- **Issue, spec facts:** `after-issue-spec-facts.png`.

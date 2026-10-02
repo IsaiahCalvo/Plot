@@ -54,6 +54,12 @@ export const CAMERA_SHAPES: Record<string, SymbolAsset> = {
   vkHRec: recessedCan(`${VK_MNT} (ACC-MNT-HREC-1)`, 10.6, 4.4, 12.8),
   vkHPend: pendantCap(`${VK_MNT} (ACC-MNT-HPEND-1)`, 10.3, 3.6),
   vkSJBox: mountArt("Verkada ACC-MNT-SJBOX-1 square junction box, A&E drawing (1:1): 128 mm square, 40 mm deep, four 3/4 in NPT entries", AE_MNT.sjbox),
+  vkMRec: mountArt("Verkada ACC-MNT-MREC-1 mini recessed mount, A&E drawing (1:2): Ø 149.3 mm trim, 150.3 mm with the CM42 dome, which Plot draws on its own", AE_MNT.mrec),
+  vkMPend: mountArt("Verkada ACC-MNT-MPEND-1 mini pendant cap, section from Verkada's 2023 drawing: Ø 125 mm, 30 mm tall, male 1.5 in NPT neck, female 3/4 in NPT", AE_MNT.mpend),
+  vkMJBox: mountArt("Verkada ACC-MNT-MJBOX-1 mini junction box, plastic cover side view from Verkada's 2023 drawing: 128 mm square, 8 mm deep over a 7 mm metal plate", AE_MNT.mjbox),
+  vkLBrac: mountArt("Verkada ACC-MNT-LBRAC-1 L-bracket, A&E drawing (1:2): 190.3 mm reach, 128 mm wall plate", AE_MNT.lbrac),
+  vkAngle: mountArt("Verkada ACC-MNT-ANGLE-1 angle mount, A&E drawing (1:2): Ø 155 mm base, 81.2 mm at its tall side, two 3/4 in NPT entries", AE_MNT.angle),
+  vkClip: mountArt("Verkada ACC-MNT-CLIP-1 ceiling tile clip, closed, A&E drawing (1:1): 103 mm long, 13.2 mm tall", AE_MNT.clip),
   vkCJBox: mountArt("Verkada ACC-MNT-CJBOX-1 circle junction box, A&E drawing (1:1): Ø 155 mm, 44.7 mm deep, four 3/4 in NPT entries", AE_MNT.cjbox),
   // i-PRO (EDC Sakura Elite Partner).
   iproS22500: dome(`${IPRO}: WV-S22500-V3L dome, Ø 129.5 x 102.5 mm`, 5.1, 4.04),

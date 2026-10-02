@@ -1,4 +1,4 @@
-import type { FigureId } from "./device.ts";
+import type { SymbolKey, SymbolStyle } from "./plan-symbols.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
 
 /**
@@ -15,7 +15,7 @@ export type FrontItem =
   | { readonly kind: "circle"; readonly cx: number; readonly cy: number; readonly r: number }
   /** A closed outline: a revision cloud's scallops or a delta's triangle. */
   | { readonly kind: "ring"; readonly points: readonly { readonly x: number; readonly y: number }[]; readonly weight: number }
-  | { readonly kind: "figure"; readonly figure: FigureId; readonly cx: number; readonly cy: number; readonly size: number }
+  | { readonly kind: "figure"; readonly figure: SymbolKey; readonly style?: SymbolStyle; readonly cx: number; readonly cy: number; readonly size: number }
   | { readonly kind: "logo"; readonly x: number; readonly y: number; readonly w: number; readonly h: number };
 
 export const THIN = 0.01;

@@ -35,6 +35,11 @@ const FIGURE_WORD: Readonly<Record<string, string>> = {
   clockDigital: "Digital clock",
   clockMaster: "Master clock",
   repeater: "Clock repeater",
+  keypad: "Keypad",
+  rex: "Request to exit",
+  hub: "Alarm hub",
+  gateway: "Gateway",
+  airSensor: "Air sensor",
 };
 
 /** Blocks that share a figure but not a job: the two paging boxes both draw as "equipment". */

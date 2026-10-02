@@ -58,6 +58,9 @@ function commit(field: HTMLInputElement | HTMLSelectElement): boolean {
     const [cable, index] = splitWire(field.dataset.teLand);
     return sendWiring({ op: "land", cable, conductor: index, to: landingFromKey(field.value) }, "Conductor landed");
   }
+  if (field.dataset.teWallMount !== undefined && (field.value === "semiFlush" || field.value === "surface")) {
+    return sendWiring({ op: "setWallMount", part, mount: field.value }, field.value === "surface" ? "Intercom on its surface box" : "Intercom semi-flush");
+  }
   if (field.dataset.teHome) return sendWiring({ op: "setHome", cable: field.dataset.teHome, home: field.value }, "Home run saved");
   if (field.dataset.teUsePart !== undefined && field.value) {
     const chosen = (currentLibrary().parts ?? []).find((p) => p.id === field.value);

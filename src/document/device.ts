@@ -40,6 +40,12 @@ export const FIGURE_IDS = [
   "clockDigital",
   "clockMaster",
   "repeater",
+  // Plan symbols after Verkada's Bluebeam set and NCS (docs/ui/build-v4/PLAN-SYMBOLS.md).
+  "keypad",
+  "rex",
+  "hub",
+  "gateway",
+  "airSensor",
 ] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
 

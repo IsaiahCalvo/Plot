@@ -1,0 +1,178 @@
+import { FIGURE_IDS, type Block, type Device, type FigureId } from "./device.ts";
+import type { Typical } from "./typicals.ts";
+import { deviceTypical, typicalCamera } from "./view-cone-resolve.ts";
+import { lensForProduct } from "./typical-gen/camera-lens.ts";
+import { CAMERAS, type CameraForm } from "./typical-gen/camera-catalog.ts";
+
+/**
+ * The plan symbol a Device draws (docs/ui/build-v4/PLAN-SYMBOLS.md). A Block's
+ * figure is the start; its Typical picks the camera kind (fixed, PTZ, dual,
+ * 180, 270, 360) and says inside or outside. Outlined is exterior, filled is
+ * interior, as on Verkada's Bluebeam set and NCS plans.
+ */
+
+export const CAMERA_SYMBOLS = ["cameraBullet", "cameraPtz", "cameraDual", "camera180", "camera270", "camera360"] as const;
+/** Kinds only a Typical's words pick: a wireless lock or reader, and a wireless panel interface. */
+export const WORD_SYMBOLS = ["wirelessLock", "pim"] as const;
+export const PLAN_SYMBOL_IDS = [...FIGURE_IDS, ...CAMERA_SYMBOLS, ...WORD_SYMBOLS] as const;
+export type PlanSymbolId = (typeof PLAN_SYMBOL_IDS)[number];
+/**
+ * A symbol, its side and its model: `camera`, `camera-ext`, `camera@CD53`,
+ * `camera-ext@CD43-E`. The Line set reads the side (filled inside, outlined
+ * outside); the EDC set colors by model, as EDC's Visio legends do.
+ */
+export type SymbolKey = PlanSymbolId | `${PlanSymbolId}-ext` | `${PlanSymbolId}@${string}` | `${PlanSymbolId}-ext@${string}`;
+
+/** The job's symbol set: EDC's colored Visio symbols (default, for aerials) or the Line set (for black-and-white plans). */
+export type SymbolStyle = "edc" | "line";
+
+export function symbolStyleOf(document: { readonly lineSymbols?: true }): SymbolStyle {
+  return document.lineSymbols ? "line" : "edc";
+}
+
+/** Symbols that draw filled inside and outlined outside. Furniture, doors and head-end boxes do not. */
+const TWO_FILL = new Set<PlanSymbolId>(["camera", ...CAMERA_SYMBOLS, "cardReader", "keypad", "contact", "rex", "motion", "button", "lockdown", "intercom", "strobe", "speaker", "clock", "hub", "wap", "airSensor", "wirelessLock"]);
+
+export function hasExterior(id: PlanSymbolId): boolean {
+  return TWO_FILL.has(id);
+}
+
+export function symbolKey(id: PlanSymbolId, exterior: boolean, model = ""): SymbolKey {
+  const side = exterior && TWO_FILL.has(id) ? `${id}-ext` : id;
+  const clean = model.replace(/[^A-Za-z0-9.-]/g, "");
+  return (clean ? `${side}@${clean}` : side) as SymbolKey;
+}
+
+export type SymbolParts = { readonly id: PlanSymbolId; readonly exterior: boolean; readonly model: string };
+
+export function parseSymbolKey(key: SymbolKey): SymbolParts {
+  const [head = "", model = ""] = key.split("@");
+  return head.endsWith("-ext") ? { id: head.slice(0, -4) as PlanSymbolId, exterior: true, model } : { id: head as PlanSymbolId, exterior: false, model };
+}
+
+/** The key a set tells apart: the Line set ignores the model. */
+export function styleKey(key: SymbolKey, style: SymbolStyle): SymbolKey {
+  return style === "line" ? (key.split("@")[0] as SymbolKey) : key;
+}
+
+/** The Legend's words for each symbol. */
+export const SYMBOL_WORDS: Readonly<Record<PlanSymbolId, string>> = {
+  camera: "Fixed camera", cameraBullet: "Bullet camera", wirelessLock: "Wireless lock", pim: "Wireless panel interface", cameraPtz: "PTZ camera", cameraDual: "Dual-head camera", camera180: "180° multisensor camera",
+  camera270: "270° multisensor camera", camera360: "360° camera", cardReader: "Card reader", door: "Door", contact: "Door contact",
+  motion: "Motion sensor", button: "Push button", acp: "Access control panel", intercom: "Intercom", switch: "Network switch",
+  wap: "Wireless access point", chair: "Chair", table: "Table", sofa: "Sofa", speaker: "Speaker", equipment: "Equipment",
+  keypad: "Keypad", rex: "Request-to-exit sensor", lockdown: "Lockdown button", strobe: "Strobe", clock: "Clock", hub: "Alarm hub",
+  buttonBox: "Button box", lensPanel: "LENS cabinet", sign: "Signboard", clockIp: "IP clock", clockWired: "Wired clock", clockTwo: "Two-sided clock",
+  clockGuard: "Gym clock", clockDigital: "Digital clock", clockMaster: "Master clock", repeater: "Clock repeater",
+  gateway: "Gateway", airSensor: "Air quality sensor",
+};
+
+export function symbolWords(key: SymbolKey): string {
+  const { id, exterior, model } = parseSymbolKey(key);
+  const words = TWO_FILL.has(id) ? `${SYMBOL_WORDS[id]}, ${exterior ? "exterior" : "interior"}` : SYMBOL_WORDS[id];
+  return model ? `${words} (${model})` : words;
+}
+
+/** The camera schedule's In/Out rule: the Typical's words, or an outdoor cable (A7). */
+const OUTDOOR = /outdoor|exterior|pole|parking|weather/i;
+
+export function typicalIsOutdoor(typical: Typical | null | undefined): boolean {
+  if (!typical) return false;
+  const spec = typical.wiring;
+  const words = `${typical.title ?? ""} ${typical.subtitle ?? ""} ${typical.cableLabelRule ?? ""} ${spec?.title ?? ""}`;
+  const exteriorView = spec?.context.kind === "ceiling" && (spec.context.views ?? []).some((view) => view.exterior);
+  return OUTDOOR.test(words) || exteriorView || (spec?.cables ?? []).some((cable) => cable.code === "A7");
+}
+
+const FORM_SYMBOL: Partial<Record<CameraForm, PlanSymbolId>> = { ptz: "cameraPtz", dualLens: "cameraDual", fisheye: "camera360", bullet: "cameraBullet" };
+
+function productForm(product: string): { form: CameraForm; what: string } | null {
+  const hit = Object.values(CAMERAS).find((item) => `${item.maker} ${item.model}` === product.trim());
+  return hit?.form ? { form: hit.form, what: hit.what } : null;
+}
+
+/** The camera kind from its product (catalog form, lens), else the Typical's words. */
+export function cameraSymbol(typical: Typical | null): PlanSymbolId {
+  const camera = typical ? typicalCamera(typical) : null;
+  const words = `${typical?.title ?? ""} ${typical?.subtitle ?? ""}`;
+  if (camera) {
+    const lens = lensForProduct(camera.product);
+    const known = productForm(camera.product);
+    const formSymbol = known ? FORM_SYMBOL[known.form] : undefined;
+    if (formSymbol) return formSymbol;
+    if (lens?.layout === "fisheye") return "camera360";
+    if (lens?.layout === "panorama") return lens.hfovDeg === 360 ? "camera360" : "camera180";
+    if (lens?.layout === "heads") return lens.sensors === 2 ? "cameraDual" : lens.sensors === 3 ? "camera270" : "camera360";
+    if (known?.form === "panoramic") return /360/.test(known.what) ? "camera360" : "camera180";
+  }
+  if (/\bptz\b|pan[- ]tilt/i.test(words)) return "cameraPtz";
+  if (/bullet/i.test(words)) return "cameraBullet";
+  if (/fish ?eye|360/i.test(words)) return "camera360";
+  if (/270/.test(words)) return "camera270";
+  if (/180|panoram/i.test(words)) return "camera180";
+  if (/dual|two[- ]head|2[- ]head/i.test(words)) return "cameraDual";
+  if (/multi/i.test(words)) return "camera360";
+  return "camera";
+}
+
+/** A generic figure narrowed by the words on its Block and Typical. */
+function refine(figure: FigureId, words: string): PlanSymbolId {
+  if (figure === "button" || figure === "motion") {
+    if (/panic|lockdown|duress|hold[- ]?up/i.test(words)) return "lockdown";
+    if (/\brex\b|request[- ]to[- ]exit/i.test(words) && !/card reader door/i.test(words)) return "rex";
+  }
+  if ((figure === "cardReader" || figure === "door") && /wireless (lock|reader)|wireless lockset|\bNDE|\bLE[BM]?\b/i.test(words)) return "wirelessLock";
+  if (figure === "cardReader" && /keypad|pin ?pad/i.test(words)) return "keypad";
+  if ((figure === "equipment" || figure === "wap") && /\bPIM|panel interface/i.test(words)) return "pim";
+  if (figure === "speaker" || figure === "equipment") {
+    if (/clock/i.test(words)) return "clock";
+    if (/strobe|beacon/i.test(words) && !/speaker|horn/i.test(words)) return "strobe";
+  }
+  if (figure === "equipment" || figure === "wap") {
+    if (/air quality|vape|environmental/i.test(words)) return "airSensor";
+    if (/gateway|cellular/i.test(words)) return "gateway";
+    if (/\bhub\b/i.test(words)) return "hub";
+  }
+  return figure;
+}
+
+type Doc = { readonly typicals?: readonly Typical[]; readonly stencil: { readonly blocks: readonly Block[] } };
+
+/** The model the EDC set colors by: the camera, the reader or the speaker in the Typical ("CD53"). */
+function modelOf(typical: Typical | null, id: PlanSymbolId): string {
+  if (!typical) return "";
+  const camera = id.startsWith("camera") ? typicalCamera(typical) : null;
+  if (camera) return camera.product.split(" ").slice(1).join(" ") || camera.product;
+  const kinds: Partial<Record<PlanSymbolId, readonly string[]>> = { cardReader: ["cardReader"], keypad: ["cardReader"], speaker: ["speaker", "horn"], airSensor: ["other"] };
+  const want = kinds[id];
+  const part = want ? typical.wiring?.parts.find((item) => want.includes(item.kind)) : undefined;
+  const product = part?.productId ?? "";
+  return product.split(" ").slice(1).join(" ") || product;
+}
+
+/** The symbol one Device draws on the plan and in the Legend. */
+export function deviceSymbol(document: Doc, device: Device, block: Block): SymbolKey {
+  const typical = deviceTypical(document, device);
+  const id = block.figure === "camera" ? cameraSymbol(typical) : refine(block.figure, `${block.name} ${typical?.subtitle ?? ""}`);
+  // A head-end box prints its Block's code in the EDC set ("AMP", "IDF").
+  const code = (id === "equipment" || id === "switch") && /^[A-Z]{2,4}$/.test(block.name.trim()) ? block.name.trim() : "";
+  return symbolKey(id, typicalIsOutdoor(typical), code || modelOf(typical, id));
+}
+
+/**
+ * How far the symbol turns, clockwise: his Rotation, else a camera's view
+ * heading, so the lens points where the cone does. The tag never turns.
+ */
+export function symbolTurnDeg(device: Device, block: Block | undefined): number {
+  if (device.rotationDeg !== undefined) return device.rotationDeg;
+  return block?.figure === "camera" ? Math.round(device.view?.headingDeg ?? 0) % 360 : 0;
+}
+
+export type SymbolHost = Doc & { readonly lineSymbols?: true };
+
+/** Everything a renderer needs for one Device's symbol: the key, its turn and the job's set. */
+export function drawnSymbol(host: SymbolHost, device: Device): { key: SymbolKey; turnDeg: number; style: SymbolStyle } | null {
+  const block = host.stencil.blocks.find((item) => item.id === device.blockId);
+  if (!block) return null;
+  return { key: deviceSymbol(host, device, block), turnDeg: symbolTurnDeg(device, block), style: symbolStyleOf(host) };
+}

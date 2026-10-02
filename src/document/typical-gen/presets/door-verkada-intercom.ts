@@ -1,3 +1,4 @@
+import { withWallMount } from "../intercom-mount.ts";
 import type { CableSpec, PartSpec, TypicalSpec } from "../types.ts";
 import { DOOR_A1, junctionBox, SUPPLY_PAIR } from "./door-a1.ts";
 import { DOOR_CTX } from "./door-separate.ts";
@@ -24,7 +25,7 @@ import { VERKADA_DOOR_CONTACT, verkadaDs160 } from "./door-verkada-parts.ts";
  */
 
 /** Verkada TD53 terminal block as printed on the datasheet (p.4): Relay 1 NC COM NO, Relay 2 NC COM NO, IN3 IN2 IN1 GND, RS-485 B+ A-. */
-export const VERKADA_TD53: PartSpec = {
+const TD53_BASE: PartSpec = {
   id: "IC",
   kind: "intercom",
   label: "Video Intercom",
@@ -62,6 +63,9 @@ export const VERKADA_TD53: PartSpec = {
     { name: "RS-485 A-", role: "signal" },
   ],
 };
+
+/** The TD53 as EDC sets it: semi-flush on a double-gang back box, at the A&E drawing's depth (intercom-mount.ts). */
+export const VERKADA_TD53: PartSpec = withWallMount(TD53_BASE, "semiFlush")!;
 
 /** A1 (CAT 6) home run from the IDF PoE switch, plugged straight into the intercom's PoE port. */
 export const IC_A1: CableSpec = {
