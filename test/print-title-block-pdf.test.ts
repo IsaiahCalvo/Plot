@@ -174,7 +174,7 @@ describe("Device tags, Notes and Markers print like the screen", () => {
     expect((boldWidthIn("C-1-02", 8.25) * 72 + 6 * spacing) / 72).toBeCloseTo(tagWidthIn("C-1-02", 8.25), 9);
   });
 
-  it("prints Notes in Times and a Marker as a filled triangle with its number", async () => {
+  it("prints Notes in plain Helvetica and a Marker as black SEE NOTE words", async () => {
     let doc = applyAction({
       document: createProject({ name: "Notes Print" }),
       action: { type: "createSheet", section: "B", name: "Level 1", buildingFloor: 1 },
@@ -185,10 +185,12 @@ describe("Device tags, Notes and Markers print like the screen", () => {
     const noteId = sheet.notes!.notes[0]!.id;
     doc = applyAction({ document: doc, action: { type: "addMarker", sheetId: "B1", noteId, xIn: 6, yIn: 5, puff: true } });
     const pdf = Array.from(await renderIssuePdf(doc), (b) => String.fromCharCode(b)).join("");
-    expect(pdf).toContain("/BaseFont /Times-Bold");
-    expect(pdf).toMatch(/\/F4 11\.52 Tf[\s\S]*?\(Note:\) Tj/);
-    expect(pdf).toMatch(/\/F3 9\.36 Tf[\s\S]*?\(Verify mounting height\.\) Tj/);
-    expect(pdf).toContain("0.086 0.196 0.31 rg");
+    // Schneider's sets: a "Note:" heading and the list in the sheet's sans face, no navy triangle.
+    expect(pdf).toMatch(/\/F2 13 Tf[\s\S]*?\(Note:\) Tj/);
+    expect(pdf).toMatch(/\/F1 12 Tf[\s\S]*?\(Verify mounting height\.\) Tj/);
+    expect(pdf).toMatch(/\/F1 10 Tf[\s\S]*?\(SEE NOTE 1\) Tj/);
+    expect(pdf).not.toContain("0.086 0.196 0.31 rg");
+    // The puff still prints, dashed.
     expect(pdf).toMatch(/\[[\d. ]+\] 0 d/);
   });
 });
