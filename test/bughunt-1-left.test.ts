@@ -44,7 +44,9 @@ describe("the reset sample jobs issue clean (finding 12)", () => {
       const prompt = printPromptFrom(make());
       expect(prompt.links?.map((finding) => finding.text)).toEqual([]);
       expect(prompt.panels?.map((finding) => finding.text)).toEqual([]);
-      expect(prompt.sets).toEqual([]);
+      // Spec-fact gaps (spec-facts.ts, Verkada A&E row facts) are the audit-2 check's own
+      // list of Devices with no Typical to read from; every other set warning is gone.
+      expect(prompt.sets?.filter((warning) => warning.kind !== "specFact")).toEqual([]);
       expect(prompt.tbd).toEqual([]);
       expect(prompt.network).toEqual([]);
     });
