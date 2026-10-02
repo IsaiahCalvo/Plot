@@ -3,6 +3,7 @@ import { closetPlanOf } from "../document/closets.ts";
 import { deviceHome, type HomeHost } from "../document/closet-homes.ts";
 import type { Closet } from "../document/links/types.ts";
 import type { NetworkBy, WallKind } from "../document/wall-fields/closets.ts";
+import { SWITCH_MAKERS, type SwitchMaker } from "../document/wall-fields/catalog.ts";
 import { ArgsError, arg, bool, flag, flags, need, num, type Args } from "./args.ts";
 import { closetName, findClosetRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -108,8 +109,8 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet wall",
-    usage: "plot closet wall <job> <closet> [--wall new|existing] [--network edc|others]",
-    summary: "For the wall field (Section G): a new plywood wall or an existing one, and who furnishes the network gear.",
+    usage: "plot closet wall <job> <closet> [--wall new|existing] [--network edc|others] [--switches aruba|meraki]",
+    summary: "For the wall field (Section G): a new plywood wall or an existing one, who furnishes the network gear, and who makes the switches (HPE Aruba or Cisco Meraki).",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const ref = arg(args, 1, "the closet");
@@ -117,10 +118,12 @@ export const CLOSET_COMMANDS: Command[] = [
         const closetKey = (doc.closets ?? []).length ? findClosetRef(doc, ref).id : ref;
         const wall = flag(args, "wall");
         const network = flag(args, "network");
-        if (wall === undefined && network === undefined) throw new ArgsError("Say what to change: --wall new|existing or --network edc|others");
+        const switches = flag(args, "switches")?.toLowerCase();
+        if (wall === undefined && network === undefined && switches === undefined) throw new ArgsError("Say what to change: --wall new|existing, --network edc|others or --switches aruba|meraki");
+        if (switches !== undefined && !SWITCH_MAKERS.includes(switches as SwitchMaker)) throw new ArgsError(`--switches is aruba or meraki, not "${switches}"`);
         if (wall !== undefined && !WALLS.includes(wall as WallKind)) throw new ArgsError(`--wall is new or existing, not "${wall}"`);
         if (network !== undefined && !NETWORKS.includes(network as NetworkBy)) throw new ArgsError(`--network is edc or others, not "${network}"`);
-        return [{ type: "setClosetSetting", closetKey, ...(wall ? { wall: wall as WallKind } : {}), ...(network ? { network: network as NetworkBy } : {}) }];
+        return [{ type: "setClosetSetting", closetKey, ...(wall ? { wall: wall as WallKind } : {}), ...(network ? { network: network as NetworkBy } : {}), ...(switches ? { switchMaker: switches as SwitchMaker } : {}) }];
       }),
   },
   {
