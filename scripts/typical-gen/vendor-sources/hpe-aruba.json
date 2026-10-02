@@ -1,0 +1,2062 @@
+{
+ "maker": "hpe-aruba",
+ "makerName": "HPE Aruba Networking",
+ "archive": "HPE-Aruba-Networking.zip",
+ "url": "https://www.visiocafe.com/hpe.htm",
+ "scale": 10,
+ "text": {
+  "wifi-ap": {
+   "spread": 0.06,
+   "glyph_h": 0.75
+  },
+  "*": {
+   "spread": 0.15
+  }
+ },
+ "looks": [
+  {
+   "id": "2930f-24g-4sfp",
+   "name": "Switch, 2930F 24G 4SFP+",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL253A Aruba 2930F 24G 4SFP+ switch"
+   },
+   "models": [
+    {
+     "model": "JL253A",
+     "name": "HPE Aruba Networking JL253A"
+    },
+    {
+     "model": "JL255A",
+     "name": "HPE Aruba Networking JL255A"
+    },
+    {
+     "model": "JL259A",
+     "name": "HPE Aruba Networking JL259A"
+    },
+    {
+     "model": "JL261A",
+     "name": "HPE Aruba Networking JL261A"
+    },
+    {
+     "model": "JL263A",
+     "name": "HPE Aruba Networking JL263A"
+    }
+   ]
+  },
+  {
+   "id": "2930f-48g-4sfp",
+   "name": "Switch, 2930F 48G 4SFP+",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL254A Aruba 2930F 48G 4SFP+ switch"
+   },
+   "models": [
+    {
+     "model": "JL254A",
+     "name": "HPE Aruba Networking JL254A"
+    },
+    {
+     "model": "JL256A",
+     "name": "HPE Aruba Networking JL256A"
+    },
+    {
+     "model": "JL260A",
+     "name": "HPE Aruba Networking JL260A"
+    },
+    {
+     "model": "JL262A",
+     "name": "HPE Aruba Networking JL262A"
+    },
+    {
+     "model": "JL264A",
+     "name": "HPE Aruba Networking JL264A"
+    }
+   ]
+  },
+  {
+   "id": "2930f-48g-poe-4sfp-740w",
+   "name": "Switch, 2930F 48G PoE+ 4SFP+ 740W",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL557A Aruba 2930F 48G PoE+ 4SFP 740W Switch",
+    "rear": "JL557A Aruba 2930F 48G PoE+ 4SFP+ 740W switch rear"
+   },
+   "models": [
+    {
+     "model": "JL557A",
+     "name": "HPE Aruba Networking JL557A"
+    }
+   ]
+  },
+  {
+   "id": "2930f-48g-poe-4sfp-740w-jl558a",
+   "name": "Switch, 2930F 48G PoE+ 4SFP+ 740W",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL558A Aruba 2930F 48G PoE+ 4SFP+ 740W Switch",
+    "rear": "JL558A Aruba 2930F 48G PoE+ 4SFP+ 740W switch rear"
+   },
+   "models": [
+    {
+     "model": "JL558A",
+     "name": "HPE Aruba Networking JL558A"
+    }
+   ]
+  },
+  {
+   "id": "2930f-48g-poe-4sfp-740w-jl559a",
+   "name": "Switch, 2930F 48G PoE+ 4SFP+ 740W",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL559A Aruba 2930F 48G PoE+ 4SFP+ 740W TAA switch",
+    "rear": "JL559A Aruba 2930F 48G PoE+ 4SFP+ 740W TAA switch rear"
+   },
+   "models": [
+    {
+     "model": "JL559A",
+     "name": "HPE Aruba Networking JL559A"
+    }
+   ]
+  },
+  {
+   "id": "6300m-24-port-sfp-and-4-port-sfp56",
+   "name": "Switch, 6300M 24-port SFP+ and 4-port SFP56",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL658A Aruba 6300M 24-port SFP+ and 4-port SFP56 Switch",
+    "rear": "JL658A Aruba 6300M 24-port SFP+ and 4-port SFP56 rear"
+   },
+   "models": [
+    {
+     "model": "JL658A",
+     "name": "HPE Aruba Networking JL658A"
+    }
+   ]
+  },
+  {
+   "id": "6300m-48-port-hpe-smart-rate-1-2-5-5gbe-",
+   "name": "Switch, 6300M 48-port HPE Smart Rate 1/2.5/5GbE Class 6 PoE and 4-port",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL659A Aruba 6300M 48-port HPE Smart Rate 1/2.5/5GbE Class 6 PoE and 4-port Switch",
+    "rear": "JL659A Aruba 6300M 48-port HPE Smart Rate 1/2.5/5GbE Class 6 PoE and 4-port rear"
+   },
+   "models": [
+    {
+     "model": "JL659A",
+     "name": "HPE Aruba Networking JL659A"
+    }
+   ]
+  },
+  {
+   "id": "6300m-24-port-hpe-smart-rate-1-2-5-5gbe-",
+   "name": "Switch, 6300M 24-port HPE Smart Rate 1/2.5/5GbE Class 6 PoE and 4-port",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL660A Aruba 6300M 24-port HPE Smart Rate 1/2.5/5GbE Class 6 PoE and 4-port switch",
+    "rear": "JL660A Aruba 6300M 24-port HPE Smart Rate 1/2.5/5GbE Class 6 PoE and 4-port rear"
+   },
+   "models": [
+    {
+     "model": "JL660A",
+     "name": "HPE Aruba Networking JL660A"
+    }
+   ]
+  },
+  {
+   "id": "6300m-48-port-1gbe-class-4-poe-and-4-por",
+   "name": "Switch, 6300M 48-port 1GbE Class 4 PoE and 4-port SFP56",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL661A Aruba 6300M 48-port 1GbE Class 4 PoE and 4-port SFP56 Switch",
+    "rear": "JL661A Aruba 6300M 48-port 1GbE Class 4 PoE and 4-port SFP56 rear"
+   },
+   "models": [
+    {
+     "model": "JL661A",
+     "name": "HPE Aruba Networking JL661A"
+    }
+   ]
+  },
+  {
+   "id": "6300m-24-port-1gbe-class-4-poe-and-4-por",
+   "name": "Switch, 6300M 24-port 1GbE Class 4 PoE and 4-port SFP56",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL662A Aruba 6300M 24-port 1GbE Class 4 PoE and 4-port SFP56 Switch",
+    "rear": "JL662A Aruba 6300M 24-port 1GbE Class 4 PoE and 4-port SFP56 rear"
+   },
+   "models": [
+    {
+     "model": "JL662A",
+     "name": "HPE Aruba Networking JL662A"
+    }
+   ]
+  },
+  {
+   "id": "6300m-48-port-1gbe-and-4-port-sfp56",
+   "name": "Switch, 6300M 48-port 1GbE and 4-port SFP56",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL663A Aruba 6300M 48-port 1GbE and 4-port SFP56 Switch",
+    "rear": "JL663A Aruba 6300M 48-port 1GbE and 4-port SFP56 rear"
+   },
+   "models": [
+    {
+     "model": "JL663A",
+     "name": "HPE Aruba Networking JL663A"
+    }
+   ]
+  },
+  {
+   "id": "6300m-24-port-1gbe-and-4-port-sfp56",
+   "name": "Switch, 6300M 24-port 1GbE and 4-port SFP56",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL664A Aruba 6300M 24-port 1GbE and 4-port SFP56 Switch",
+    "rear": "JL664A Aruba 6300M 24-port 1GbE and 4-port SFP56 rear"
+   },
+   "models": [
+    {
+     "model": "JL664A",
+     "name": "HPE Aruba Networking JL664A"
+    }
+   ]
+  },
+  {
+   "id": "6300f-48-port-1gbe-class-4-poe-and-4-por",
+   "name": "Switch, 6300F 48-port 1GbE Class 4 PoE and 4-port SFP56",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL665A Aruba 6300F 48-port 1GbE Class 4 PoE and 4-port SFP56 Switch",
+    "rear": "JL665A Aruba 6300F 48-port 1GbE Class 4 PoE and 4-port SFP56 rear"
+   },
+   "models": [
+    {
+     "model": "JL665A",
+     "name": "HPE Aruba Networking JL665A"
+    }
+   ]
+  },
+  {
+   "id": "6300f-24-port-1gbe-class-4-poe-and-4-por",
+   "name": "Switch, 6300F 24-port 1GbE Class 4 PoE and 4-port SFP56",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL666A Aruba 6300F 24-port 1GbE Class 4 PoE and 4-port SFP56 Switch",
+    "rear": "JL666A Aruba 6300F 24-port 1GbE Class 4 PoE and 4-port SFP56 rear"
+   },
+   "models": [
+    {
+     "model": "JL666A",
+     "name": "HPE Aruba Networking JL666A"
+    }
+   ]
+  },
+  {
+   "id": "6300f-48-port-1gbe-and-4-port-sfp56",
+   "name": "Switch, 6300F 48-port 1GbE and 4-port SFP56",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL667A Aruba 6300F 48-port 1GbE and 4-port SFP56 Switch",
+    "rear": "JL667A Aruba 6300F 48-port 1GbE and 4-port SFP56 rear"
+   },
+   "models": [
+    {
+     "model": "JL667A",
+     "name": "HPE Aruba Networking JL667A"
+    }
+   ]
+  },
+  {
+   "id": "6300f-24-port-1gbe-and-4-port-sfp56",
+   "name": "Switch, 6300F 24-port 1GbE and 4-port SFP56",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL668A Aruba 6300F 24-port 1GbE and 4-port SFP56 Switch",
+    "rear": "JL668A Aruba 6300F 24-port 1GbE and 4-port SFP56 rear"
+   },
+   "models": [
+    {
+     "model": "JL668A",
+     "name": "HPE Aruba Networking JL668A"
+    }
+   ]
+  },
+  {
+   "id": "6100-48g-class4-poe-4sfp-370w",
+   "name": "Switch, 6100 48G Class4 PoE 4SFP+ 370W",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL675A Aruba 6100 48G Class4 PoE 4SFP+ 370W Switch",
+    "rear": "JL675A Aruba 6100 48G Class4 PoE 4SFP+ 370W Switch Rear"
+   },
+   "models": [
+    {
+     "model": "JL675A",
+     "name": "HPE Aruba Networking JL675A"
+    },
+    {
+     "model": "JL676A",
+     "name": "HPE Aruba Networking JL676A"
+    },
+    {
+     "model": "R8N85A",
+     "name": "HPE Aruba Networking R8N85A"
+    },
+    {
+     "model": "R8N86A",
+     "name": "HPE Aruba Networking R8N86A"
+    },
+    {
+     "model": "R9Y03A",
+     "name": "HPE Aruba Networking R9Y03A"
+    },
+    {
+     "model": "R9Y04A",
+     "name": "HPE Aruba Networking R9Y04A"
+    }
+   ]
+  },
+  {
+   "id": "6100-24g-class4-poe-4sfp-370w",
+   "name": "Switch, 6100 24G Class4 PoE 4SFP+ 370W",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL677A Aruba 6100 24G Class4 PoE 4SFP+ 370W Switch",
+    "rear": "JL677A Aruba 6100 24G Class4 PoE 4SFP+ 370W Switch Rear"
+   },
+   "models": [
+    {
+     "model": "JL677A",
+     "name": "HPE Aruba Networking JL677A"
+    },
+    {
+     "model": "JL678A",
+     "name": "HPE Aruba Networking JL678A"
+    },
+    {
+     "model": "R8N87A",
+     "name": "HPE Aruba Networking R8N87A"
+    },
+    {
+     "model": "R8N88A",
+     "name": "HPE Aruba Networking R8N88A"
+    }
+   ]
+  },
+  {
+   "id": "6100-12g-class4-poe-2g-2sfp-139w",
+   "name": "Switch, 6100 12G Class4 PoE 2G/2SFP+ 139W",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL679A Aruba 6100 12G Class4 PoE 2G/2SFP+ 139W Switch",
+    "rear": "JL679A Aruba 6100 12G Class4 PoE 2G/2SFP+ 139W Switch Rear"
+   },
+   "models": [
+    {
+     "model": "JL679A",
+     "name": "HPE Aruba Networking JL679A"
+    },
+    {
+     "model": "R8N89A",
+     "name": "HPE Aruba Networking R8N89A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1930-8g-2sfp",
+   "name": "Switch, Instant On 1930 8G 2SFP",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL680A Aruba Instant On 1930 8G 2SFP Switch",
+    "rear": "JL680A Aruba Instant On 1930 8G 2SFP Switch Rear"
+   },
+   "models": [
+    {
+     "model": "JL680A",
+     "name": "HPE Aruba Networking JL680A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1930-8g-class4-poe-2sfp-124w",
+   "name": "Switch, Instant On 1930 8G Class4 PoE 2SFP 124W",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL681A Aruba Instant On 1930 8G Class4 PoE 2SFP 124W Switch",
+    "rear": "JL681A Aruba Instant On 1930 8G Class4 PoE 2SFP 124W Switch Rear"
+   },
+   "models": [
+    {
+     "model": "JL681A",
+     "name": "HPE Aruba Networking JL681A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1930-24g-4sfp-sfp",
+   "name": "Switch, Instant On 1930 24G 4SFP/SFP+",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL682A Aruba Instant On 1930 24G 4SFP/SFP+ Switch",
+    "rear": "JL682A Aruba Instant On 1930 24G 4SFP/SFP+ Switch Rear"
+   },
+   "models": [
+    {
+     "model": "JL682A",
+     "name": "HPE Aruba Networking JL682A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1930-24g-class4-poe-4sfp-sfp-",
+   "name": "Switch, Instant On 1930 24G Class4 PoE 4SFP/SFP+ 195W",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL683B Aruba Instant On 1930 24G Class4 PoE 4SFP/SFP+ 195W Switch",
+    "rear": "JL683B Aruba Instant On 1930 24G Class4 PoE 4SFP/SFP+ 195W Switch Rear"
+   },
+   "models": [
+    {
+     "model": "JL683B",
+     "name": "HPE Aruba Networking JL683B"
+    },
+    {
+     "model": "JL684B",
+     "name": "HPE Aruba Networking JL684B"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1930-48g-4sfp-sfp",
+   "name": "Switch, Instant On 1930 48G 4SFP/SFP+",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL685B Aruba Instant On 1930 48G 4SFP/SFP+ Switch",
+    "rear": "JL685B Aruba Instant On 1930 48G 4SFP/SFP+ Switch Rear"
+   },
+   "models": [
+    {
+     "model": "JL685B",
+     "name": "HPE Aruba Networking JL685B"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1930-48g-class4-poe-4sfp-sfp-",
+   "name": "Switch, Instant On 1930 48G Class4 PoE 4SFP/SFP+ 370W",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL686B Aruba Instant On 1930 48G Class4 PoE 4SFP/SFP+ 370W Switch",
+    "rear": "JL686B Aruba Instant On 1930 48G Class4 PoE 4SFP/SFP+ 370W Switch Rear"
+   },
+   "models": [
+    {
+     "model": "JL686B",
+     "name": "HPE Aruba Networking JL686B"
+    }
+   ]
+  },
+  {
+   "id": "2930f-8g-poe-2sfp",
+   "name": "Switch, 2930F 8G PoE+ 2SFP+",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL692A Aruba 2930F 8G PoE+ 2SFP+ TAA switch",
+    "rear": "JL692A Aruba 2930F 8G PoE+ 2SFP+ TAA rear"
+   },
+   "models": [
+    {
+     "model": "JL258A",
+     "name": "HPE Aruba Networking JL258A"
+    },
+    {
+     "model": "JL692A",
+     "name": "HPE Aruba Networking JL692A"
+    }
+   ]
+  },
+  {
+   "id": "8360-32y4c-v2",
+   "name": "Switch, 8360-32Y4C v2",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL700C Aruba 8360-32Y4C v2 Port to Power Switch",
+    "rear": "JL700C Aruba 8360-32Y4C v2 Port to Power Switch Rear"
+   },
+   "models": [
+    {
+     "model": "JL700C",
+     "name": "HPE Aruba Networking JL700C"
+    },
+    {
+     "model": "JL701C",
+     "name": "HPE Aruba Networking JL701C"
+    }
+   ]
+  },
+  {
+   "id": "8360-16y2c-v2",
+   "name": "Switch, 8360-16Y2C v2",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL702C Aruba 8360-16Y2C v2 Port to Power Switch",
+    "rear": "JL702C Aruba 8360-16Y2C v2 Port to Power Switch Rear"
+   },
+   "models": [
+    {
+     "model": "JL702C",
+     "name": "HPE Aruba Networking JL702C"
+    },
+    {
+     "model": "JL703C",
+     "name": "HPE Aruba Networking JL703C"
+    }
+   ]
+  },
+  {
+   "id": "8360-48y6c-v2",
+   "name": "Switch, 8360-48Y6C v2",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL704C Aruba 8360-48Y6C v2 Port to Power Switch",
+    "rear": "JL704C Aruba 8360-48Y6C v2 Port to Power Switch Rear"
+   },
+   "models": [
+    {
+     "model": "JL704C",
+     "name": "HPE Aruba Networking JL704C"
+    },
+    {
+     "model": "JL705C",
+     "name": "HPE Aruba Networking JL705C"
+    }
+   ]
+  },
+  {
+   "id": "8360-48xt4c-v2",
+   "name": "Switch, 8360-48XT4C v2",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL706C Aruba 8360-48XT4C v2 Port to Power Switch",
+    "rear": "JL706C Aruba 8360-48XT4C v2 Port to Power Switch Rear"
+   },
+   "models": [
+    {
+     "model": "JL706C",
+     "name": "HPE Aruba Networking JL706C"
+    },
+    {
+     "model": "JL707C",
+     "name": "HPE Aruba Networking JL707C"
+    }
+   ]
+  },
+  {
+   "id": "8360-12c-v2",
+   "name": "Switch, 8360-12C v2",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL708C Aruba 8360-12C v2 Port to Power Switch",
+    "rear": "JL708C Aruba 8360-12C v2 Port to Power Switch Rear"
+   },
+   "models": [
+    {
+     "model": "JL708C",
+     "name": "HPE Aruba Networking JL708C"
+    },
+    {
+     "model": "JL709C",
+     "name": "HPE Aruba Networking JL709C"
+    }
+   ]
+  },
+  {
+   "id": "8360-24xf2c-v2",
+   "name": "Switch, 8360-24XF2C v2",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL710C Aruba 8360-24XF2C v2 Port to Power Switch",
+    "rear": "JL710C Aruba 8360-24XF2C v2 Port to Power Switch Rear"
+   },
+   "models": [
+    {
+     "model": "JL710C",
+     "name": "HPE Aruba Networking JL710C"
+    },
+    {
+     "model": "JL711C",
+     "name": "HPE Aruba Networking JL711C"
+    },
+    {
+     "model": "R9W86A",
+     "name": "HPE Aruba Networking R9W86A"
+    },
+    {
+     "model": "R9W87A",
+     "name": "HPE Aruba Networking R9W87A"
+    }
+   ]
+  },
+  {
+   "id": "6200f-24g-4sfp",
+   "name": "Switch, 6200F 24G 4SFP+",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL724B Aruba 6200F 24G 4SFP+ Switch",
+    "rear": "JL724B Aruba 6200F 24G 4SFP+ Switch Rear"
+   },
+   "models": [
+    {
+     "model": "JL724B",
+     "name": "HPE Aruba Networking JL724B"
+    },
+    {
+     "model": "JL725B",
+     "name": "HPE Aruba Networking JL725B"
+    },
+    {
+     "model": "S0G13A",
+     "name": "HPE Aruba Networking S0G13A"
+    },
+    {
+     "model": "S0G14A",
+     "name": "HPE Aruba Networking S0G14A"
+    },
+    {
+     "model": "S0M81A",
+     "name": "HPE Aruba Networking S0M81A"
+    },
+    {
+     "model": "S0M82A",
+     "name": "HPE Aruba Networking S0M82A"
+    },
+    {
+     "model": "S0M86A",
+     "name": "HPE Aruba Networking S0M86A"
+    },
+    {
+     "model": "S0M87A",
+     "name": "HPE Aruba Networking S0M87A"
+    }
+   ]
+  },
+  {
+   "id": "6200f-48g-4sfp",
+   "name": "Switch, 6200F 48G 4SFP+",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL726B Aruba 6200F 48G 4SFP+ Switch",
+    "rear": "JL726B Aruba 6200F 48G 4SFP+ Switch Rear"
+   },
+   "models": [
+    {
+     "model": "JL726B",
+     "name": "HPE Aruba Networking JL726B"
+    },
+    {
+     "model": "JL727B",
+     "name": "HPE Aruba Networking JL727B"
+    },
+    {
+     "model": "JL728B",
+     "name": "HPE Aruba Networking JL728B"
+    },
+    {
+     "model": "S0G15A",
+     "name": "HPE Aruba Networking S0G15A"
+    },
+    {
+     "model": "S0G16A",
+     "name": "HPE Aruba Networking S0G16A"
+    },
+    {
+     "model": "S0G17A",
+     "name": "HPE Aruba Networking S0G17A"
+    },
+    {
+     "model": "S0M83A",
+     "name": "HPE Aruba Networking S0M83A"
+    },
+    {
+     "model": "S0M84A",
+     "name": "HPE Aruba Networking S0M84A"
+    },
+    {
+     "model": "S0M85A",
+     "name": "HPE Aruba Networking S0M85A"
+    },
+    {
+     "model": "S0M88A",
+     "name": "HPE Aruba Networking S0M88A"
+    },
+    {
+     "model": "S0M89A",
+     "name": "HPE Aruba Networking S0M89A"
+    },
+    {
+     "model": "S0M90A",
+     "name": "HPE Aruba Networking S0M90A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1960-12xgt-4sfp",
+   "name": "Switch, Instant On 1960 12XGT 4SFP+",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL805A Aruba Instant On 1960 12XGT 4SFP+ Switch",
+    "rear": "JL805A Aruba Instant On 1960 12XGT 4SFP+ Switch rear"
+   },
+   "models": [
+    {
+     "model": "JL805A",
+     "name": "HPE Aruba Networking JL805A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1960-24g-2xgt-2sfp",
+   "name": "Switch, Instant On 1960 24G 2XGT 2SFP+",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL806A Aruba Instant On 1960 24G 2XGT 2SFP+ Switch",
+    "rear": "JL806A Aruba Instant On 1960 24G 2XGT 2SFP+ Switch rear"
+   },
+   "models": [
+    {
+     "model": "JL806A",
+     "name": "HPE Aruba Networking JL806A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1960-24g-20p-class-4-4p-class",
+   "name": "Switch, Instant On 1960 24G 20p Class 4 4p Class 6 PoE 2XGT 2SFP+ 370W",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL807A Aruba Instant On 1960 24G 20p Class 4 4p Class 6 PoE 2XGT 2SFP+ 370W Switch",
+    "rear": "JL807A Aruba Instant On 1960 24G 20p Class 4 4p Class 6 PoE 2XGT 2SFP+ 370W Switch rear"
+   },
+   "models": [
+    {
+     "model": "JL807A",
+     "name": "HPE Aruba Networking JL807A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1960-48g-2xgt-2sfp-370w",
+   "name": "Switch, Instant On 1960 48G 2XGT 2SFP+ 370W",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL808A Aruba Instant On 1960 48G 2XGT 2SFP+ 370W Switch",
+    "rear": "JL808A Aruba Instant On 1960 48G 2XGT 2SFP+ 370W Switch rear"
+   },
+   "models": [
+    {
+     "model": "JL808A",
+     "name": "HPE Aruba Networking JL808A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1960-48g-40p-class-4-8p-class",
+   "name": "Switch, Instant On 1960 48G 40p Class 4 8p Class 6 2XGT 2SFP+ 600W",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL809A Aruba Instant On 1960 48G 40p Class 4 8p Class 6 2XGT 2SFP+ 600W Switch",
+    "rear": "JL809A Aruba Instant On 1960 48G 40p Class 4 8p Class 6 2XGT 2SFP+ 600W Switch rear"
+   },
+   "models": [
+    {
+     "model": "JL809A",
+     "name": "HPE Aruba Networking JL809A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1830-8g",
+   "name": "Switch, Instant On 1830 8G",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL810A Aruba Instant On 1830 8G Switch",
+    "rear": "JL810A Aruba Instant On 1830 8G Switch rear"
+   },
+   "models": [
+    {
+     "model": "JL810A",
+     "name": "HPE Aruba Networking JL810A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1830-8g-4p-class-4-poe-65w",
+   "name": "Switch, Instant On 1830 8G 4p Class 4 PoE 65W",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL811A Aruba Instant On 1830 8G 4p Class 4 PoE 65W Switch",
+    "rear": "JL811A Aruba Instant On 1830 8G 4p Class 4 PoE 65W Switch rear"
+   },
+   "models": [
+    {
+     "model": "JL811A",
+     "name": "HPE Aruba Networking JL811A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1830-24g-2sfp",
+   "name": "Switch, Instant On 1830 24G 2SFP",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL812A Aruba Instant On 1830 24G 2SFP Switch",
+    "rear": "JL812A Aruba Instant On 1830 24G 2SFP Switch rear"
+   },
+   "models": [
+    {
+     "model": "JL812A",
+     "name": "HPE Aruba Networking JL812A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1830-24g-12p-class-4-poe-2sfp",
+   "name": "Switch, Instant On 1830 24G 12p Class 4 PoE 2SFP 195W",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL813A Aruba Instant On 1830 24G 12p Class 4 PoE 2SFP 195W Switch",
+    "rear": "JL813A Aruba Instant On 1830 24G 12p Class 4 PoE 2SFP 195W Switch rear"
+   },
+   "models": [
+    {
+     "model": "JL813A",
+     "name": "HPE Aruba Networking JL813A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1830-48g-4sfp",
+   "name": "Switch, Instant On 1830 48G 4SFP",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL814A Aruba Instant On 1830 48G 4SFP Switch",
+    "rear": "JL814A Aruba Instant On 1830 48G 4SFP Switch rear"
+   },
+   "models": [
+    {
+     "model": "JL814A",
+     "name": "HPE Aruba Networking JL814A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1830-48g-24p-class-4-poe-4sfp",
+   "name": "Switch, Instant On 1830 48G 24p Class 4 PoE 4SFP 370W",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL815A Aruba Instant On 1830 48G 24p Class 4 PoE 4SFP 370W Switch",
+    "rear": "JL815A Aruba Instant On 1830 48G 24p Class 4 PoE 4SFP 370W Switch rear"
+   },
+   "models": [
+    {
+     "model": "JL815A",
+     "name": "HPE Aruba Networking JL815A"
+    }
+   ]
+  },
+  {
+   "id": "cx4100i-24-port-1gbe-20-port-class-4-poe",
+   "name": "Switch, CX4100i 24-port 1GbE (20-port Class 4 POE and 4-port Class 6 POE) 4-port SFP+",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "JL818A Aruba CX4100i 24-port 1GbE (20-port Class 4 POE and 4-port Class 6 POE) 4-port SFP+ Switch",
+    "rear": "JL818A Aruba CX4100i 24-port 1GbE (20-port Class 4 POE and 4-port Class 6 POE) 4-port SFP+ Switch rear"
+   },
+   "models": [
+    {
+     "model": "JL818A",
+     "name": "HPE Aruba Networking JL818A"
+    }
+   ]
+  },
+  {
+   "id": "6200m-24g-4sfp",
+   "name": "Switch, 6200M 24G 4SFP+",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "R8Q67A Aruba 6200M 24G 4SFP+ Switch",
+    "rear": "R8Q67A Aruba 6200M 24G 4SFP+ Switch rear"
+   },
+   "models": [
+    {
+     "model": "R8Q67A",
+     "name": "HPE Aruba Networking R8Q67A"
+    },
+    {
+     "model": "R8Q68A",
+     "name": "HPE Aruba Networking R8Q68A"
+    },
+    {
+     "model": "R8V08A",
+     "name": "HPE Aruba Networking R8V08A"
+    },
+    {
+     "model": "R8V09A",
+     "name": "HPE Aruba Networking R8V09A"
+    }
+   ]
+  },
+  {
+   "id": "6200m-48g-4sfp",
+   "name": "Switch, 6200M 48G 4SFP+",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "R8Q70A Aruba 6200M 48G Class4 PoE 4SFP+ Switch",
+    "rear": "R8Q70A Aruba 6200M 48G Class4 PoE 4SFP+ Switch rear"
+   },
+   "models": [
+    {
+     "model": "R8Q69A",
+     "name": "HPE Aruba Networking R8Q69A"
+    },
+    {
+     "model": "R8Q70A",
+     "name": "HPE Aruba Networking R8Q70A"
+    },
+    {
+     "model": "R8Q71A",
+     "name": "HPE Aruba Networking R8Q71A"
+    },
+    {
+     "model": "R8V10A",
+     "name": "HPE Aruba Networking R8V10A"
+    },
+    {
+     "model": "R8V11A",
+     "name": "HPE Aruba Networking R8V11A"
+    },
+    {
+     "model": "R8V12A",
+     "name": "HPE Aruba Networking R8V12A"
+    }
+   ]
+  },
+  {
+   "id": "6200f-12g-class4-poe-2g-2sfp-139w",
+   "name": "Switch, 6200F 12G Class4 PoE 2G/2SFP+ 139W",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "R8Q72A Aruba 6200F 12G Class4 PoE 2G/2SFP+ 139W Switch",
+    "rear": "R8Q72A Aruba 6200F 12G Class4 PoE 2G/2SFP+ 139W Switch rear"
+   },
+   "models": [
+    {
+     "model": "R8Q72A",
+     "name": "HPE Aruba Networking R8Q72A"
+    },
+    {
+     "model": "R8V13A",
+     "name": "HPE Aruba Networking R8V13A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1430-5g",
+   "name": "Switch, Instant On 1430 5G",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "R8R44A Aruba Instant On 1430 5G Switch",
+    "rear": "R8R44A Aruba Instant On 1430 5G Switch rear"
+   },
+   "models": [
+    {
+     "model": "R8R44A",
+     "name": "HPE Aruba Networking R8R44A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1430-8g",
+   "name": "Switch, Instant On 1430 8G",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "R8R45A Aruba Instant On 1430 8G Switch",
+    "rear": "R8R45A Aruba Instant On 1430 8G Switch rear"
+   },
+   "models": [
+    {
+     "model": "R8R45A",
+     "name": "HPE Aruba Networking R8R45A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1430-8g-class-4-poe-64w",
+   "name": "Switch, Instant On 1430 8G Class 4 PoE 64W",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "R8R46A Aruba Instant On 1430 8G Class 4 PoE 64W Switch",
+    "rear": "R8R46A Aruba Instant On 1430 8G Class 4 PoE 64W Switch rear"
+   },
+   "models": [
+    {
+     "model": "R8R46A",
+     "name": "HPE Aruba Networking R8R46A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1430-16g",
+   "name": "Switch, Instant On 1430 16G",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "R8R47A Aruba Instant On 1430 16G Switch",
+    "rear": "R8R47A Aruba Instant On 1430 16G Switch rear"
+   },
+   "models": [
+    {
+     "model": "R8R47A",
+     "name": "HPE Aruba Networking R8R47A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1430-16g-class-4-poe-124w",
+   "name": "Switch, Instant On 1430 16G Class 4 PoE 124W",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "R8R48A Aruba Instant On 1430 16G Class 4 PoE 124W Switch",
+    "rear": "R8R48A Aruba Instant On 1430 16G Class 4 PoE 124W Switch rear"
+   },
+   "models": [
+    {
+     "model": "R8R48A",
+     "name": "HPE Aruba Networking R8R48A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1430-24g",
+   "name": "Switch, Instant On 1430 24G",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "R8R49A Aruba Instant On 1430 24G Switch",
+    "rear": "R8R49A Aruba Instant On 1430 24G Switch rear"
+   },
+   "models": [
+    {
+     "model": "R8R49A",
+     "name": "HPE Aruba Networking R8R49A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1430-26g-2sfp",
+   "name": "Switch, Instant On 1430 26G 2SFP",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "R8R50A Aruba Instant On 1430 26G 2SFP Switch",
+    "rear": "R8R50A Aruba Instant On 1430 26G 2SFP Switch rear"
+   },
+   "models": [
+    {
+     "model": "R8R50A",
+     "name": "HPE Aruba Networking R8R50A"
+    }
+   ]
+  },
+  {
+   "id": "6300m-24-port-1g-2-5g-5g-10g-class-6-poe",
+   "name": "Switch, 6300M 24-port 1G/2.5G/5G/10G Class 6 PoE and 2-port 50G and 2-port 25G",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "R8S89A Aruba 6300M 24-port 1G/2.5G/5G/10G Class 6 PoE and 2-port 50G and 2-port 25G Switch",
+    "rear": "R8S89A Aruba 6300M 24-port 1G/2.5G/5G/10G Class 6 PoE and 2-port 50G and 2-port 25G Switch rear"
+   },
+   "models": [
+    {
+     "model": "R8S89A",
+     "name": "HPE Aruba Networking R8S89A"
+    },
+    {
+     "model": "S3L75A",
+     "name": "HPE Aruba Networking S3L75A"
+    }
+   ]
+  },
+  {
+   "id": "6300m-48-port-1g-2-5g-5g-class-8-poe-and",
+   "name": "Switch, 6300M 48-port 1G/2.5G/5G Class 8 PoE and 2-port 50G and 2-port 25G",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "R8S90A Aruba 6300M 48-port 1G/2.5G/5G Class 8 PoE and 2-port 50G and 2-port 25G Switch",
+    "rear": "R8S90A Aruba 6300M 48-port 1G/2.5G/5G Class 8 PoE and 2-port 50G and 2-port 25G Switch rear"
+   },
+   "models": [
+    {
+     "model": "R8S90A",
+     "name": "HPE Aruba Networking R8S90A"
+    },
+    {
+     "model": "R8S91A",
+     "name": "HPE Aruba Networking R8S91A"
+    },
+    {
+     "model": "S3L76A",
+     "name": "HPE Aruba Networking S3L76A"
+    },
+    {
+     "model": "S3L77A",
+     "name": "HPE Aruba Networking S3L77A"
+    }
+   ]
+  },
+  {
+   "id": "6300m-24-port-sfp-lrm-support-and-2-port",
+   "name": "Switch, 6300M 24-port SFP+ LRM support and 2-port 50G and 2-port 25G MACSec",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "R8S92A Aruba 6300M 24-port SFP+ LRM support and 2-port 50G and 2-port 25G MACSec Switch",
+    "rear": "R8S92A Aruba 6300M 24-port SFP+ LRM support and 2-port 50G and 2-port 25G MACSec Switch rear"
+   },
+   "models": [
+    {
+     "model": "R8S92A",
+     "name": "HPE Aruba Networking R8S92A"
+    }
+   ]
+  },
+  {
+   "id": "8100-24xt4xf4c",
+   "name": "Switch, 8100-24XT4XF4C",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "R9W88A Aruba 8100-24XT4XF4C Front to Back Switch",
+    "rear": "R9W88A Aruba 8100-24XT4XF4C Front to Back Switch Rear"
+   },
+   "models": [
+    {
+     "model": "R9W88A",
+     "name": "HPE Aruba Networking R9W88A"
+    },
+    {
+     "model": "R9W89A",
+     "name": "HPE Aruba Networking R9W89A"
+    }
+   ]
+  },
+  {
+   "id": "8100-48xf4c",
+   "name": "Switch, 8100-48XF4C",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "R9W90A Aruba 8100-48XF4C Front to Back Switch",
+    "rear": "R9W90A Aruba 8100-48XF4C Front to Back Switch Rear"
+   },
+   "models": [
+    {
+     "model": "R9W90A",
+     "name": "HPE Aruba Networking R9W90A"
+    },
+    {
+     "model": "R9W91A",
+     "name": "HPE Aruba Networking R9W91A"
+    }
+   ]
+  },
+  {
+   "id": "8100-40xt8xf4c",
+   "name": "Switch, 8100-40XT8XF4C",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "R9W92A Aruba 8100-40XT8XF4C Front to Back Switch",
+    "rear": "R9W92A Aruba 8100-40XT8XF4C Front to Back Switch Rear"
+   },
+   "models": [
+    {
+     "model": "R9W92A",
+     "name": "HPE Aruba Networking R9W92A"
+    },
+    {
+     "model": "R9W93A",
+     "name": "HPE Aruba Networking R9W93A"
+    }
+   ]
+  },
+  {
+   "id": "6300m-48sr10-cl8-poe-4p100g",
+   "name": "Switch, 6300M 48SR10 CL8 PoE 4p100G",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "S0E91A HPE ANW 6300M 48SR10 CL8 PoE 4p100G Switch",
+    "rear": "S0E91A HPE ANW 6300M 48SR10 CL8 PoE 4p100G Switch rear"
+   },
+   "models": [
+    {
+     "model": "S0E91A",
+     "name": "HPE Aruba Networking S0E91A"
+    },
+    {
+     "model": "S0X44A",
+     "name": "HPE Aruba Networking S0X44A"
+    }
+   ]
+  },
+  {
+   "id": "instant-on-1960-8p-1g-class4-4p-sr1g-2-5",
+   "name": "Switch, Instant On 1960 8p 1G Class4 4p SR1G/2.5G Class6 PoE 2p 10GBASE-T 2p SFP+ 480W",
+   "kind": "switch",
+   "stencil": "HPE-Aruba-Switches-small.vssx",
+   "views": {
+    "front": "S0F35A Aruba Instant On 1960 8p 1G Class4 4p SR1G/2.5G Class6 PoE 2p 10GBASE-T 2p SFP+ 480W Switch",
+    "rear": "S0F35A Aruba Instant On 1960 8p 1G Class4 4p SR1G/2.5G Class6 PoE 2p 10GBASE-T 2p SFP+ 480W Switch rear"
+   },
+   "models": [
+    {
+     "model": "S0F35A",
+     "name": "HPE Aruba Networking S0F35A"
+    }
+   ]
+  },
+  {
+   "id": "ap-503",
+   "name": "Wi-Fi access point AP-503",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-503 front",
+    "back": "Aruba AP-503 back"
+   },
+   "models": [
+    {
+     "model": "AP-503",
+     "name": "HPE Aruba Networking AP-503"
+    }
+   ]
+  },
+  {
+   "id": "ap-503h",
+   "name": "Wi-Fi access point AP-503H",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-503H front",
+    "back": "Aruba AP-503H back"
+   },
+   "models": [
+    {
+     "model": "AP-503H",
+     "name": "HPE Aruba Networking AP-503H"
+    }
+   ]
+  },
+  {
+   "id": "ap-503r",
+   "name": "Wi-Fi access point AP-503R",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-503R front",
+    "back": "Aruba AP-503R back"
+   },
+   "models": [
+    {
+     "model": "AP-503R",
+     "name": "HPE Aruba Networking AP-503R"
+    }
+   ]
+  },
+  {
+   "id": "ap-504",
+   "name": "Wi-Fi access point AP-504 / AP-505",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-504 front",
+    "back": "Aruba AP-504 back"
+   },
+   "models": [
+    {
+     "model": "AP-504",
+     "name": "HPE Aruba Networking AP-504"
+    },
+    {
+     "model": "AP-505",
+     "name": "HPE Aruba Networking AP-505"
+    }
+   ]
+  },
+  {
+   "id": "ap-505h",
+   "name": "Wi-Fi access point AP-505H",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-505H front",
+    "back": "Aruba AP-505H back"
+   },
+   "models": [
+    {
+     "model": "AP-505H",
+     "name": "HPE Aruba Networking AP-505H"
+    }
+   ]
+  },
+  {
+   "id": "ap-514",
+   "name": "Wi-Fi access point AP-514 / AP-515",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-514 front",
+    "back": "Aruba AP-514 back"
+   },
+   "models": [
+    {
+     "model": "AP-514",
+     "name": "HPE Aruba Networking AP-514"
+    },
+    {
+     "model": "AP-515",
+     "name": "HPE Aruba Networking AP-515"
+    }
+   ]
+  },
+  {
+   "id": "ap-518",
+   "name": "Wi-Fi access point AP-518",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-518 front",
+    "back": "Aruba AP-518 back"
+   },
+   "models": [
+    {
+     "model": "AP-518",
+     "name": "HPE Aruba Networking AP-518"
+    }
+   ]
+  },
+  {
+   "id": "ap-534",
+   "name": "Wi-Fi access point AP-534 / AP-535",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-534 front",
+    "back": "Aruba AP-534 back"
+   },
+   "models": [
+    {
+     "model": "AP-534",
+     "name": "HPE Aruba Networking AP-534"
+    },
+    {
+     "model": "AP-535",
+     "name": "HPE Aruba Networking AP-535"
+    }
+   ]
+  },
+  {
+   "id": "ap-555",
+   "name": "Wi-Fi access point AP-555",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-555 front",
+    "back": "Aruba AP-555 back"
+   },
+   "models": [
+    {
+     "model": "AP-555",
+     "name": "HPE Aruba Networking AP-555"
+    }
+   ]
+  },
+  {
+   "id": "ap-560",
+   "name": "Wi-Fi access point AP-560 / AP-565 / AP-565EX / AP-567 / AP-567EX",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-560 front",
+    "back": "Aruba AP-560 back"
+   },
+   "models": [
+    {
+     "model": "AP-560",
+     "name": "HPE Aruba Networking AP-560"
+    },
+    {
+     "model": "AP-565",
+     "name": "HPE Aruba Networking AP-565"
+    },
+    {
+     "model": "AP-565EX",
+     "name": "HPE Aruba Networking AP-565EX"
+    },
+    {
+     "model": "AP-567",
+     "name": "HPE Aruba Networking AP-567"
+    },
+    {
+     "model": "AP-567EX",
+     "name": "HPE Aruba Networking AP-567EX"
+    }
+   ]
+  },
+  {
+   "id": "ap-574",
+   "name": "Wi-Fi access point AP-574",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-574 front",
+    "back": "Aruba AP-574 back"
+   },
+   "models": [
+    {
+     "model": "AP-574",
+     "name": "HPE Aruba Networking AP-574"
+    }
+   ]
+  },
+  {
+   "id": "ap-575",
+   "name": "Wi-Fi access point AP-575 / AP-575EX",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-575 front",
+    "back": "Aruba AP-575 back"
+   },
+   "models": [
+    {
+     "model": "AP-575",
+     "name": "HPE Aruba Networking AP-575"
+    },
+    {
+     "model": "AP-575EX",
+     "name": "HPE Aruba Networking AP-575EX"
+    }
+   ]
+  },
+  {
+   "id": "ap-577",
+   "name": "Wi-Fi access point AP-577 / AP-577EX",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-577 front",
+    "back": "Aruba AP-577 back"
+   },
+   "models": [
+    {
+     "model": "AP-577",
+     "name": "HPE Aruba Networking AP-577"
+    },
+    {
+     "model": "AP-577EX",
+     "name": "HPE Aruba Networking AP-577EX"
+    }
+   ]
+  },
+  {
+   "id": "ap-584",
+   "name": "Wi-Fi access point AP-584",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-584 front",
+    "back": "Aruba AP-584 back"
+   },
+   "models": [
+    {
+     "model": "AP-584",
+     "name": "HPE Aruba Networking AP-584"
+    }
+   ]
+  },
+  {
+   "id": "ap-585",
+   "name": "Wi-Fi access point AP-585 / AP-585EX",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-585 front",
+    "back": "Aruba AP-585 back"
+   },
+   "models": [
+    {
+     "model": "AP-585",
+     "name": "HPE Aruba Networking AP-585"
+    },
+    {
+     "model": "AP-585EX",
+     "name": "HPE Aruba Networking AP-585EX"
+    }
+   ]
+  },
+  {
+   "id": "ap-587",
+   "name": "Wi-Fi access point AP-587 / AP-587EX",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-587 front",
+    "back": "Aruba AP-587 back"
+   },
+   "models": [
+    {
+     "model": "AP-587",
+     "name": "HPE Aruba Networking AP-587"
+    },
+    {
+     "model": "AP-587EX",
+     "name": "HPE Aruba Networking AP-587EX"
+    }
+   ]
+  },
+  {
+   "id": "ap-605h",
+   "name": "Wi-Fi access point AP-605H",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-605H front",
+    "back": "Aruba AP-605H back"
+   },
+   "models": [
+    {
+     "model": "AP-605H",
+     "name": "HPE Aruba Networking AP-605H"
+    }
+   ]
+  },
+  {
+   "id": "ap-605r",
+   "name": "Wi-Fi access point AP-605R",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-605R front",
+    "back": "Aruba AP-605R back"
+   },
+   "models": [
+    {
+     "model": "AP-605R",
+     "name": "HPE Aruba Networking AP-605R"
+    }
+   ]
+  },
+  {
+   "id": "ap-605r12",
+   "name": "Wi-Fi access point AP-605R12",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-605R12 front",
+    "back": "Aruba AP-605R12 back"
+   },
+   "models": [
+    {
+     "model": "AP-605R12",
+     "name": "HPE Aruba Networking AP-605R12"
+    }
+   ]
+  },
+  {
+   "id": "ap-615",
+   "name": "Wi-Fi access point AP-615",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-615 front",
+    "back": "Aruba AP-615 back"
+   },
+   "models": [
+    {
+     "model": "AP-615",
+     "name": "HPE Aruba Networking AP-615"
+    }
+   ]
+  },
+  {
+   "id": "ap-634",
+   "name": "Wi-Fi access point AP-634",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-634 front",
+    "back": "Aruba AP-634 back"
+   },
+   "models": [
+    {
+     "model": "AP-634",
+     "name": "HPE Aruba Networking AP-634"
+    }
+   ]
+  },
+  {
+   "id": "ap-635",
+   "name": "Wi-Fi access point AP-635",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-635 front",
+    "back": "Aruba AP-635 back"
+   },
+   "models": [
+    {
+     "model": "AP-635",
+     "name": "HPE Aruba Networking AP-635"
+    }
+   ]
+  },
+  {
+   "id": "ap-654",
+   "name": "Wi-Fi access point AP-654",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-654 front",
+    "back": "Aruba AP-654 back"
+   },
+   "models": [
+    {
+     "model": "AP-654",
+     "name": "HPE Aruba Networking AP-654"
+    }
+   ]
+  },
+  {
+   "id": "ap-655",
+   "name": "Wi-Fi access point AP-655",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-655 front",
+    "back": "Aruba AP-655 back"
+   },
+   "models": [
+    {
+     "model": "AP-655",
+     "name": "HPE Aruba Networking AP-655"
+    }
+   ]
+  },
+  {
+   "id": "ap-674",
+   "name": "Wi-Fi access point AP-674",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-674 front",
+    "back": "Aruba AP-674 back"
+   },
+   "models": [
+    {
+     "model": "AP-674",
+     "name": "HPE Aruba Networking AP-674"
+    }
+   ]
+  },
+  {
+   "id": "ap-675",
+   "name": "Wi-Fi access point AP-675 / AP-675EX",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-675 front",
+    "back": "Aruba AP-675 back"
+   },
+   "models": [
+    {
+     "model": "AP-675",
+     "name": "HPE Aruba Networking AP-675"
+    },
+    {
+     "model": "AP-675EX",
+     "name": "HPE Aruba Networking AP-675EX"
+    }
+   ]
+  },
+  {
+   "id": "ap-677",
+   "name": "Wi-Fi access point AP-677 / AP-677EX / AP-679 / AP-679EX",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-677 front",
+    "back": "Aruba AP-677 back"
+   },
+   "models": [
+    {
+     "model": "AP-677",
+     "name": "HPE Aruba Networking AP-677"
+    },
+    {
+     "model": "AP-677EX",
+     "name": "HPE Aruba Networking AP-677EX"
+    },
+    {
+     "model": "AP-679",
+     "name": "HPE Aruba Networking AP-679"
+    },
+    {
+     "model": "AP-679EX",
+     "name": "HPE Aruba Networking AP-679EX"
+    }
+   ]
+  },
+  {
+   "id": "ap-721h",
+   "name": "Wi-Fi access point AP-721H",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "AP-721H front",
+    "back": "AP-721H back"
+   },
+   "models": [
+    {
+     "model": "AP-721H",
+     "name": "HPE Aruba Networking AP-721H"
+    }
+   ]
+  },
+  {
+   "id": "ap-723h",
+   "name": "Wi-Fi access point AP-723H / AP-725H",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "AP-723H front",
+    "back": "AP-723H back"
+   },
+   "models": [
+    {
+     "model": "AP-723H",
+     "name": "HPE Aruba Networking AP-723H"
+    },
+    {
+     "model": "AP-725H",
+     "name": "HPE Aruba Networking AP-725H"
+    }
+   ]
+  },
+  {
+   "id": "ap-725",
+   "name": "Wi-Fi access point AP-725",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-725 front",
+    "back": "Aruba AP-725 back"
+   },
+   "models": [
+    {
+     "model": "AP-725",
+     "name": "HPE Aruba Networking AP-725"
+    }
+   ]
+  },
+  {
+   "id": "ap-734",
+   "name": "Wi-Fi access point AP-734",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-734 front",
+    "back": "Aruba AP-734 back"
+   },
+   "models": [
+    {
+     "model": "AP-734",
+     "name": "HPE Aruba Networking AP-734"
+    }
+   ]
+  },
+  {
+   "id": "ap-735",
+   "name": "Wi-Fi access point AP-735",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-735 front",
+    "back": "Aruba AP-735 back"
+   },
+   "models": [
+    {
+     "model": "AP-735",
+     "name": "HPE Aruba Networking AP-735"
+    }
+   ]
+  },
+  {
+   "id": "ap-745",
+   "name": "Wi-Fi access point AP-745",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-745 front",
+    "back": "Aruba AP-745 back"
+   },
+   "models": [
+    {
+     "model": "AP-745",
+     "name": "HPE Aruba Networking AP-745"
+    }
+   ]
+  },
+  {
+   "id": "ap-754",
+   "name": "Wi-Fi access point AP-754",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-754 front",
+    "back": "Aruba AP-754 back"
+   },
+   "models": [
+    {
+     "model": "AP-754",
+     "name": "HPE Aruba Networking AP-754"
+    }
+   ]
+  },
+  {
+   "id": "ap-755",
+   "name": "Wi-Fi access point AP-755",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-755 front",
+    "back": "Aruba AP-755 back"
+   },
+   "models": [
+    {
+     "model": "AP-755",
+     "name": "HPE Aruba Networking AP-755"
+    }
+   ]
+  },
+  {
+   "id": "ap-763",
+   "name": "Wi-Fi access point AP-763",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "top": "Aruba AP-763 top",
+    "side": "Aruba AP-763 side"
+   },
+   "models": [
+    {
+     "model": "AP-763",
+     "name": "HPE Aruba Networking AP-763"
+    }
+   ]
+  },
+  {
+   "id": "ap-764",
+   "name": "Wi-Fi access point AP-764",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-764 front",
+    "top": "Aruba AP-764 top",
+    "side": "Aruba AP-764 side"
+   },
+   "models": [
+    {
+     "model": "AP-764",
+     "name": "HPE Aruba Networking AP-764"
+    }
+   ]
+  },
+  {
+   "id": "ap-765",
+   "name": "Wi-Fi access point AP-765 / AP-765EX",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP-765 front",
+    "top": "Aruba AP-765 top",
+    "side": "Aruba AP-765 side"
+   },
+   "models": [
+    {
+     "model": "AP-765",
+     "name": "HPE Aruba Networking AP-765"
+    },
+    {
+     "model": "AP-765EX",
+     "name": "HPE Aruba Networking AP-765EX"
+    }
+   ]
+  },
+  {
+   "id": "ap21",
+   "name": "Wi-Fi access point AP21",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP21 front",
+    "back": "Aruba AP21 back"
+   },
+   "models": [
+    {
+     "model": "AP21",
+     "name": "HPE Aruba Networking AP21"
+    }
+   ]
+  },
+  {
+   "id": "ap22",
+   "name": "Wi-Fi access point AP22",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP22 front",
+    "back": "Aruba AP22 back"
+   },
+   "models": [
+    {
+     "model": "AP22",
+     "name": "HPE Aruba Networking AP22"
+    }
+   ]
+  },
+  {
+   "id": "ap22d",
+   "name": "Wi-Fi access point AP22D",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP22D front",
+    "back": "Aruba AP22D back"
+   },
+   "models": [
+    {
+     "model": "AP22D",
+     "name": "HPE Aruba Networking AP22D"
+    }
+   ]
+  },
+  {
+   "id": "ap25",
+   "name": "Wi-Fi access point AP25",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP25 front",
+    "back": "Aruba AP25 back"
+   },
+   "models": [
+    {
+     "model": "AP25",
+     "name": "HPE Aruba Networking AP25"
+    }
+   ]
+  },
+  {
+   "id": "ap27",
+   "name": "Wi-Fi access point AP27",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP27 front"
+   },
+   "models": [
+    {
+     "model": "AP27",
+     "name": "HPE Aruba Networking AP27"
+    }
+   ]
+  },
+  {
+   "id": "ap32",
+   "name": "Wi-Fi access point AP32",
+   "kind": "wifi-ap",
+   "stencil": "HPE-Aruba-Wireless.vssx",
+   "views": {
+    "front": "Aruba AP32 front",
+    "back": "Aruba AP32 back"
+   },
+   "models": [
+    {
+     "model": "AP32",
+     "name": "HPE Aruba Networking AP32"
+    }
+   ]
+  }
+ ],
+ "license": "VisioCafe / HPE: for diagrams that document, design or plan installations; no redistribution, no modification. Use in EDC drawings; never in Plot."
+}

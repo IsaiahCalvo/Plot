@@ -1,0 +1,1295 @@
+{
+ "maker": "fortinet",
+ "makerName": "Fortinet",
+ "archive": "Fortinet Visio Stencil.zip",
+ "url": "https://www.fortinet.com/resources/icon-library",
+ "scale": 10,
+ "text": {
+  "wifi-ap": {
+   "spread": 0.06,
+   "glyph_h": 0.75
+  },
+  "*": {
+   "spread": 0.15
+  }
+ },
+ "looks": [
+  {
+   "id": "fsw-108f",
+   "name": "FortiSwitch FSW-108F",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSW-108F (F)"
+   },
+   "models": [
+    {
+     "model": "FSW-108F",
+     "name": "Fortinet FSW-108F"
+    }
+   ]
+  },
+  {
+   "id": "fsw-108f-poe",
+   "name": "FortiSwitch FSW-108F-POE / FSW-108F-FPOE",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSW-108F-POE (F)"
+   },
+   "models": [
+    {
+     "model": "FSW-108F-POE",
+     "name": "Fortinet FSW-108F-POE"
+    },
+    {
+     "model": "FSW-108F-FPOE",
+     "name": "Fortinet FSW-108F-FPOE"
+    }
+   ]
+  },
+  {
+   "id": "fsw-124f",
+   "name": "FortiSwitch FSW-124F",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSW-124F (F)"
+   },
+   "models": [
+    {
+     "model": "FSW-124F",
+     "name": "Fortinet FSW-124F"
+    }
+   ]
+  },
+  {
+   "id": "fsw-124f-poe",
+   "name": "FortiSwitch FSW-124F-POE / FSW-124F-FPOE",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSW-124F-POE (F)"
+   },
+   "models": [
+    {
+     "model": "FSW-124F-POE",
+     "name": "Fortinet FSW-124F-POE"
+    },
+    {
+     "model": "FSW-124F-FPOE",
+     "name": "Fortinet FSW-124F-FPOE"
+    }
+   ]
+  },
+  {
+   "id": "fsw-148f",
+   "name": "FortiSwitch FSW-148F / FSW-148F-POE / FortiSwitch 448E / FSW-448E-POE / FSW-448E-FPOE",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSW-148F (F)"
+   },
+   "models": [
+    {
+     "model": "FSW-148F",
+     "name": "Fortinet FSW-148F"
+    },
+    {
+     "model": "FSW-148F-POE",
+     "name": "Fortinet FSW-148F-POE"
+    },
+    {
+     "model": "FSW-448E",
+     "name": "Fortinet FSW-448E"
+    },
+    {
+     "model": "FSW-448E-POE",
+     "name": "Fortinet FSW-448E-POE"
+    },
+    {
+     "model": "FSW-448E-FPOE",
+     "name": "Fortinet FSW-448E-FPOE"
+    }
+   ]
+  },
+  {
+   "id": "fortiswitch-148f-fpoe",
+   "name": "FortiSwitch FortiSwitch 148F-FPOE",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FortiSwitch 148F-FPOE (F)"
+   },
+   "models": [
+    {
+     "model": "FSW-148F-FPOE",
+     "name": "Fortinet FSW-148F-FPOE"
+    }
+   ]
+  },
+  {
+   "id": "fsw-124g",
+   "name": "FortiSwitch FSW-124G / FSW-124G-FPOE",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSW-124G"
+   },
+   "models": [
+    {
+     "model": "FSW-124G",
+     "name": "Fortinet FSW-124G"
+    },
+    {
+     "model": "FSW-124G-FPOE",
+     "name": "Fortinet FSW-124G-FPOE"
+    }
+   ]
+  },
+  {
+   "id": "fsw-110g-fpoe",
+   "name": "FortiSwitch FSW-110G-FPOE",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSW-110G-FPOE"
+   },
+   "models": [
+    {
+     "model": "FSW-110G-FPOE",
+     "name": "Fortinet FSW-110G-FPOE"
+    }
+   ]
+  },
+  {
+   "id": "fsw-m426e-fpoe",
+   "name": "FortiSwitch FSW-M426E-FPOE",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSW-M426E-FPOE"
+   },
+   "models": [
+    {
+     "model": "FSW-M426E-FPOE",
+     "name": "Fortinet FSW-M426E-FPOE"
+    }
+   ]
+  },
+  {
+   "id": "fsw-424e",
+   "name": "FortiSwitch FSW-424E / FSW-424E-PoE / FSW-424F-FPOE",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSW-424E (F)"
+   },
+   "models": [
+    {
+     "model": "FSW-424E",
+     "name": "Fortinet FSW-424E"
+    },
+    {
+     "model": "FSW-424E-PoE",
+     "name": "Fortinet FSW-424E-PoE"
+    },
+    {
+     "model": "FSW-424F-FPOE",
+     "name": "Fortinet FSW-424F-FPOE"
+    }
+   ]
+  },
+  {
+   "id": "fsw-424e-fiber",
+   "name": "FortiSwitch FSW-424E-Fiber",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSW-424E-Fiber"
+   },
+   "models": [
+    {
+     "model": "FSW-424E-Fiber",
+     "name": "Fortinet FSW-424E-Fiber"
+    }
+   ]
+  },
+  {
+   "id": "fsw-624f-fpoe",
+   "name": "FortiSwitch FSW-624F/-FPOE",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSW-624F/-FPOE (CF)"
+   },
+   "models": [
+    {
+     "model": "FSW-624F",
+     "name": "Fortinet FSW-624F"
+    },
+    {
+     "model": "FSW-624F-FPOE",
+     "name": "Fortinet FSW-624F-FPOE"
+    }
+   ]
+  },
+  {
+   "id": "fsw-648f-fpoe",
+   "name": "FortiSwitch FSW-648F/-FPOE",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSW-648F/-FPOE (CF)"
+   },
+   "models": [
+    {
+     "model": "FSW-648F",
+     "name": "Fortinet FSW-648F"
+    },
+    {
+     "model": "FSW-648F-FPOE",
+     "name": "Fortinet FSW-648F-FPOE"
+    }
+   ]
+  },
+  {
+   "id": "fsw-1024e",
+   "name": "FortiSwitch FSW-1024E",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSW-1024E (F)"
+   },
+   "models": [
+    {
+     "model": "FSW-1024E",
+     "name": "Fortinet FSW-1024E"
+    }
+   ]
+  },
+  {
+   "id": "fsw-t1024e",
+   "name": "FortiSwitch FSW-T1024E",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSW-T1024E (F)"
+   },
+   "models": [
+    {
+     "model": "FSW-T1024E",
+     "name": "Fortinet FSW-T1024E"
+    }
+   ]
+  },
+  {
+   "id": "fsw-1048e",
+   "name": "FortiSwitch FSW-1048E",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSW-1048E (F)"
+   },
+   "models": [
+    {
+     "model": "FSW-1048E",
+     "name": "Fortinet FSW-1048E"
+    }
+   ]
+  },
+  {
+   "id": "fsw-1048g",
+   "name": "FortiSwitch FSW-1048G",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSW-1048G"
+   },
+   "models": [
+    {
+     "model": "FSW-1048G",
+     "name": "Fortinet FSW-1048G"
+    }
+   ]
+  },
+  {
+   "id": "fs-2048f",
+   "name": "FortiSwitch FS-2048F",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FS-2048F (CF)"
+   },
+   "models": [
+    {
+     "model": "FS-2048F",
+     "name": "Fortinet FS-2048F"
+    }
+   ]
+  },
+  {
+   "id": "fsw-3032e",
+   "name": "FortiSwitch FSW-3032E",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSW-3032E"
+   },
+   "models": [
+    {
+     "model": "FSW-3032E",
+     "name": "Fortinet FSW-3032E"
+    }
+   ]
+  },
+  {
+   "id": "fsw-3032g",
+   "name": "FortiSwitch FSW-3032G",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSW-3032G"
+   },
+   "models": [
+    {
+     "model": "FSW-3032G",
+     "name": "Fortinet FSW-3032G"
+    }
+   ]
+  },
+  {
+   "id": "fsr-108f",
+   "name": "FortiSwitch FSR-108F",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSR-108F"
+   },
+   "models": [
+    {
+     "model": "FSR-108F",
+     "name": "Fortinet FSR-108F"
+    }
+   ]
+  },
+  {
+   "id": "fsr-112f-poe",
+   "name": "FortiSwitch FSR-112F-POE",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSR-112F-POE"
+   },
+   "models": [
+    {
+     "model": "FSR-112F-POE",
+     "name": "Fortinet FSR-112F-POE"
+    }
+   ]
+  },
+  {
+   "id": "fsr-216f-poe",
+   "name": "FortiSwitch FSR-216F-POE",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSR-216F-POE"
+   },
+   "models": [
+    {
+     "model": "FSR-216F-POE",
+     "name": "Fortinet FSR-216F-POE"
+    }
+   ]
+  },
+  {
+   "id": "fsr-424f-poe",
+   "name": "FortiSwitch FSR-424F-POE",
+   "kind": "switch",
+   "stencil": "FortiSwitch_Series_R15_2026Q2.vssx",
+   "views": {
+    "front": "FSR-424F-POE (CF)"
+   },
+   "models": [
+    {
+     "model": "FSR-424F-POE",
+     "name": "Fortinet FSR-424F-POE"
+    }
+   ]
+  },
+  {
+   "id": "fg-4400-4401f",
+   "name": "FortiGate FG-4400/4401F",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-4400/4401F"
+   },
+   "models": [
+    {
+     "model": "FG-4400F",
+     "name": "Fortinet FG-4400F"
+    },
+    {
+     "model": "FG-4401F",
+     "name": "Fortinet FG-4401F"
+    }
+   ]
+  },
+  {
+   "id": "fg-4800-4801f",
+   "name": "FortiGate FG-4800/4801F",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-4800/4801F"
+   },
+   "models": [
+    {
+     "model": "FG-4800F",
+     "name": "Fortinet FG-4800F"
+    },
+    {
+     "model": "FG-4801F",
+     "name": "Fortinet FG-4801F"
+    }
+   ]
+  },
+  {
+   "id": "fg-4200-4201f",
+   "name": "FortiGate FG-4200/4201F",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-4200/4201F"
+   },
+   "models": [
+    {
+     "model": "FG-4200F",
+     "name": "Fortinet FG-4200F"
+    },
+    {
+     "model": "FG-4201F",
+     "name": "Fortinet FG-4201F"
+    }
+   ]
+  },
+  {
+   "id": "fg-3800-3801g",
+   "name": "FortiGate FG-3800/3801G",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-3800/3801G"
+   },
+   "models": [
+    {
+     "model": "FG-3800G",
+     "name": "Fortinet FG-3800G"
+    },
+    {
+     "model": "FG-3801G",
+     "name": "Fortinet FG-3801G"
+    }
+   ]
+  },
+  {
+   "id": "fg-3700-3701f",
+   "name": "FortiGate FG-3700/3701F",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-3700/3701F"
+   },
+   "models": [
+    {
+     "model": "FG-3700F",
+     "name": "Fortinet FG-3700F"
+    },
+    {
+     "model": "FG-3701F",
+     "name": "Fortinet FG-3701F"
+    }
+   ]
+  },
+  {
+   "id": "fg-3500-3501f",
+   "name": "FortiGate FG-3500/3501F",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-3500/3501F"
+   },
+   "models": [
+    {
+     "model": "FG-3500F",
+     "name": "Fortinet FG-3500F"
+    },
+    {
+     "model": "FG-3501F",
+     "name": "Fortinet FG-3501F"
+    }
+   ]
+  },
+  {
+   "id": "fg-3500-3501g",
+   "name": "FortiGate FG-3500/3501G",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-3500/3501G"
+   },
+   "models": [
+    {
+     "model": "FG-3500G",
+     "name": "Fortinet FG-3500G"
+    },
+    {
+     "model": "FG-3501G",
+     "name": "Fortinet FG-3501G"
+    }
+   ]
+  },
+  {
+   "id": "fg-3000-3001f",
+   "name": "FortiGate FG-3000/3001F",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-3000/3001F"
+   },
+   "models": [
+    {
+     "model": "FG-3000F",
+     "name": "Fortinet FG-3000F"
+    },
+    {
+     "model": "FG-3001F",
+     "name": "Fortinet FG-3001F"
+    }
+   ]
+  },
+  {
+   "id": "fg-3000-3001g",
+   "name": "FortiGate FG-3000/3001G",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-3000/3001G"
+   },
+   "models": [
+    {
+     "model": "FG-3000G",
+     "name": "Fortinet FG-3000G"
+    },
+    {
+     "model": "FG-3001G",
+     "name": "Fortinet FG-3001G"
+    }
+   ]
+  },
+  {
+   "id": "fg-3200-3201f",
+   "name": "FortiGate FG-3200/3201F",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-3200/3201F"
+   },
+   "models": [
+    {
+     "model": "FG-3200F",
+     "name": "Fortinet FG-3200F"
+    },
+    {
+     "model": "FG-3201F",
+     "name": "Fortinet FG-3201F"
+    }
+   ]
+  },
+  {
+   "id": "fg-2600-2601f",
+   "name": "FortiGate FG-2600/2601F",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-2600/2601F"
+   },
+   "models": [
+    {
+     "model": "FG-2600F",
+     "name": "Fortinet FG-2600F"
+    },
+    {
+     "model": "FG-2601F",
+     "name": "Fortinet FG-2601F"
+    }
+   ]
+  },
+  {
+   "id": "fg-1800-1801f",
+   "name": "FortiGate FG-1800/1801F",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-1800/1801F"
+   },
+   "models": [
+    {
+     "model": "FG-1800F",
+     "name": "Fortinet FG-1800F"
+    },
+    {
+     "model": "FG-1801F",
+     "name": "Fortinet FG-1801F"
+    }
+   ]
+  },
+  {
+   "id": "fg-1000-1001f",
+   "name": "FortiGate FG-1000/1001F",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-1000/1001F"
+   },
+   "models": [
+    {
+     "model": "FG-1000F",
+     "name": "Fortinet FG-1000F"
+    },
+    {
+     "model": "FG-1001F",
+     "name": "Fortinet FG-1001F"
+    }
+   ]
+  },
+  {
+   "id": "fg-900-901g",
+   "name": "FortiGate fG-900/901G",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "fG-900/901G"
+   },
+   "models": [
+    {
+     "model": "FG-900G",
+     "name": "Fortinet FG-900G"
+    },
+    {
+     "model": "FG-901G",
+     "name": "Fortinet FG-901G"
+    }
+   ]
+  },
+  {
+   "id": "fg-700-701g",
+   "name": "FortiGate FG-700/701G / FG-400/401G",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-700/701G"
+   },
+   "models": [
+    {
+     "model": "FG-700G",
+     "name": "Fortinet FG-700G"
+    },
+    {
+     "model": "FG-701G",
+     "name": "Fortinet FG-701G"
+    },
+    {
+     "model": "FG-400G",
+     "name": "Fortinet FG-400G"
+    },
+    {
+     "model": "FG-401G",
+     "name": "Fortinet FG-401G"
+    }
+   ]
+  },
+  {
+   "id": "fg-600-601f",
+   "name": "FortiGate FG-600/601F",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-600/601F"
+   },
+   "models": [
+    {
+     "model": "FG-600F",
+     "name": "Fortinet FG-600F"
+    },
+    {
+     "model": "FG-601F",
+     "name": "Fortinet FG-601F"
+    }
+   ]
+  },
+  {
+   "id": "fg-400-401f",
+   "name": "FortiGate FG-400/401F",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-400/401F"
+   },
+   "models": [
+    {
+     "model": "FG-400F",
+     "name": "Fortinet FG-400F"
+    },
+    {
+     "model": "FG-401F",
+     "name": "Fortinet FG-401F"
+    }
+   ]
+  },
+  {
+   "id": "fg-200f",
+   "name": "FortiGate FG-200F",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-200F"
+   },
+   "models": [
+    {
+     "model": "FG-200F",
+     "name": "Fortinet FG-200F"
+    }
+   ]
+  },
+  {
+   "id": "fg-200-201g",
+   "name": "FortiGate FG-200/201G",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-200/201G"
+   },
+   "models": [
+    {
+     "model": "FG-200G",
+     "name": "Fortinet FG-200G"
+    },
+    {
+     "model": "FG-201G",
+     "name": "Fortinet FG-201G"
+    }
+   ]
+  },
+  {
+   "id": "fg-120-121f",
+   "name": "FortiGate FG-120/121F",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-120/121F"
+   },
+   "models": [
+    {
+     "model": "FG-120F",
+     "name": "Fortinet FG-120F"
+    },
+    {
+     "model": "FG-121F",
+     "name": "Fortinet FG-121F"
+    }
+   ]
+  },
+  {
+   "id": "fg-100f-101f",
+   "name": "FortiGate FG-100F/101F",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-100F/101F"
+   },
+   "models": [
+    {
+     "model": "FG-100F",
+     "name": "Fortinet FG-100F"
+    },
+    {
+     "model": "FG-101F",
+     "name": "Fortinet FG-101F"
+    }
+   ]
+  },
+  {
+   "id": "fg-90-91g",
+   "name": "FortiGate FG-90/91G",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-90/91G"
+   },
+   "models": [
+    {
+     "model": "FG-90G",
+     "name": "Fortinet FG-90G"
+    },
+    {
+     "model": "FG-91G",
+     "name": "Fortinet FG-91G"
+    }
+   ]
+  },
+  {
+   "id": "fg-80-81f",
+   "name": "FortiGate FG-80/81F",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-80/81F"
+   },
+   "models": [
+    {
+     "model": "FG-80F",
+     "name": "Fortinet FG-80F"
+    },
+    {
+     "model": "FG-81F",
+     "name": "Fortinet FG-81F"
+    }
+   ]
+  },
+  {
+   "id": "fg-80f-dsl",
+   "name": "FortiGate FG-80F-DSL",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-80F-DSL"
+   },
+   "models": [
+    {
+     "model": "FG-80F-DSL",
+     "name": "Fortinet FG-80F-DSL"
+    }
+   ]
+  },
+  {
+   "id": "fg-70g",
+   "name": "FortiGate FG-70G",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-70G"
+   },
+   "models": [
+    {
+     "model": "FG-70G",
+     "name": "Fortinet FG-70G"
+    }
+   ]
+  },
+  {
+   "id": "fg-70g-poe",
+   "name": "FortiGate FG-70G-POE",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-70G-POE"
+   },
+   "models": [
+    {
+     "model": "FG-70G-POE",
+     "name": "Fortinet FG-70G-POE"
+    }
+   ]
+  },
+  {
+   "id": "fg-fwf-60-61f",
+   "name": "FortiGate FG/FWF-60/61F",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG/FWF-60/61F"
+   },
+   "models": [
+    {
+     "model": "FG-60F",
+     "name": "Fortinet FG-60F"
+    },
+    {
+     "model": "FG-61F",
+     "name": "Fortinet FG-61F"
+    },
+    {
+     "model": "FWF-60F",
+     "name": "Fortinet FWF-60F"
+    },
+    {
+     "model": "FWF-61F",
+     "name": "Fortinet FWF-61F"
+    }
+   ]
+  },
+  {
+   "id": "fg-70-71f",
+   "name": "FortiGate FG-70/71F",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-70/71F"
+   },
+   "models": [
+    {
+     "model": "FG-70F",
+     "name": "Fortinet FG-70F"
+    },
+    {
+     "model": "FG-71F",
+     "name": "Fortinet FG-71F"
+    }
+   ]
+  },
+  {
+   "id": "fg-fwf-50g",
+   "name": "FortiGate FG/FWF-50G",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG/FWF-50G"
+   },
+   "models": [
+    {
+     "model": "FG-50G",
+     "name": "Fortinet FG-50G"
+    },
+    {
+     "model": "FWF-50G",
+     "name": "Fortinet FWF-50G"
+    }
+   ]
+  },
+  {
+   "id": "fg-50g-sfp",
+   "name": "FortiGate FG-50G-SFP",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-50G-SFP"
+   },
+   "models": [
+    {
+     "model": "FG-50G-SFP",
+     "name": "Fortinet FG-50G-SFP"
+    }
+   ]
+  },
+  {
+   "id": "fg-50g-sfp-poe",
+   "name": "FortiGate FG-50G-SFP-POE",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-50G-SFP-POE"
+   },
+   "models": [
+    {
+     "model": "FG-50G-SFP-POE",
+     "name": "Fortinet FG-50G-SFP-POE"
+    }
+   ]
+  },
+  {
+   "id": "fg-50g-dsl",
+   "name": "FortiGate FG-50G-DSL",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG-50G-DSL"
+   },
+   "models": [
+    {
+     "model": "FG-50G-DSL",
+     "name": "Fortinet FG-50G-DSL"
+    }
+   ]
+  },
+  {
+   "id": "fg-fwf-30g",
+   "name": "FortiGate FG/FWF-30G",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG/FWF-30G"
+   },
+   "models": [
+    {
+     "model": "FG-30G",
+     "name": "Fortinet FG-30G"
+    },
+    {
+     "model": "FWF-30G",
+     "name": "Fortinet FWF-30G"
+    }
+   ]
+  },
+  {
+   "id": "fgr-50g-5g",
+   "name": "FortiGate FGR-50G-5G",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FGR-50G-5G"
+   },
+   "models": [
+    {
+     "model": "FGR-50G-5G",
+     "name": "Fortinet FGR-50G-5G"
+    }
+   ]
+  },
+  {
+   "id": "fgr-60g",
+   "name": "FortiGate FGR-60G",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FGR-60G"
+   },
+   "models": [
+    {
+     "model": "FGR-60G",
+     "name": "Fortinet FGR-60G"
+    }
+   ]
+  },
+  {
+   "id": "fgr-60g-m12",
+   "name": "FortiGate FGR-60G-M12",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FGR-60G-M12"
+   },
+   "models": [
+    {
+     "model": "FGR-60G-M12",
+     "name": "Fortinet FGR-60G-M12"
+    }
+   ]
+  },
+  {
+   "id": "fgr-60f-3g4g",
+   "name": "FortiGate FGR-60F/-3G4G",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FGR-60F/-3G4G"
+   },
+   "models": [
+    {
+     "model": "FGR-60F",
+     "name": "Fortinet FGR-60F"
+    },
+    {
+     "model": "FGR-60F-3G4G",
+     "name": "Fortinet FGR-60F-3G4G"
+    }
+   ]
+  },
+  {
+   "id": "fgr-70f",
+   "name": "FortiGate FGR-70F",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FGR-70F"
+   },
+   "models": [
+    {
+     "model": "FGR-70F",
+     "name": "Fortinet FGR-70F"
+    }
+   ]
+  },
+  {
+   "id": "fgr-70g",
+   "name": "FortiGate FGR-70G",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FGR-70G"
+   },
+   "models": [
+    {
+     "model": "FGR-70G",
+     "name": "Fortinet FGR-70G"
+    }
+   ]
+  },
+  {
+   "id": "fgr-70f-3g4g",
+   "name": "FortiGate FGR-70F-3G4G",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FGR-70F-3G4G"
+   },
+   "models": [
+    {
+     "model": "FGR-70F-3G4G",
+     "name": "Fortinet FGR-70F-3G4G"
+    }
+   ]
+  },
+  {
+   "id": "fg-fwf-40-41f",
+   "name": "FortiGate FG/FWF-40/41F",
+   "kind": "firewall",
+   "stencil": "FortiGate_Series_R23_2026Q2.vssx",
+   "views": {
+    "front": "FG/FWF-40/41F"
+   },
+   "models": [
+    {
+     "model": "FG-40F",
+     "name": "Fortinet FG-40F"
+    },
+    {
+     "model": "FG-41F",
+     "name": "Fortinet FG-41F"
+    },
+    {
+     "model": "FWF-40F",
+     "name": "Fortinet FWF-40F"
+    },
+    {
+     "model": "FWF-41F",
+     "name": "Fortinet FWF-41F"
+    }
+   ]
+  },
+  {
+   "id": "fap-23jf",
+   "name": "FortiAP FAP-23JF",
+   "kind": "wifi-ap",
+   "stencil": "FortiAP Series_R8_2025Q2.vssx",
+   "views": {
+    "front": "FAP-23JF (F)"
+   },
+   "models": [
+    {
+     "model": "FAP-23JF",
+     "name": "Fortinet FAP-23JF"
+    }
+   ]
+  },
+  {
+   "id": "fap-231k",
+   "name": "FortiAP FAP-231K",
+   "kind": "wifi-ap",
+   "stencil": "FortiAP Series_R8_2025Q2.vssx",
+   "views": {
+    "front": "FAP-231K"
+   },
+   "models": [
+    {
+     "model": "FAP-231K",
+     "name": "Fortinet FAP-231K"
+    }
+   ]
+  },
+  {
+   "id": "fap-231f-233f-431f-433f",
+   "name": "FortiAP FAP-231F/233F/431F/433F",
+   "kind": "wifi-ap",
+   "stencil": "FortiAP Series_R8_2025Q2.vssx",
+   "views": {
+    "front": "FAP-231F/233F/431F/433F (F)"
+   },
+   "models": [
+    {
+     "model": "FAP-231F",
+     "name": "Fortinet FAP-231F"
+    },
+    {
+     "model": "FAP-233F",
+     "name": "Fortinet FAP-233F"
+    },
+    {
+     "model": "FAP-431F",
+     "name": "Fortinet FAP-431F"
+    },
+    {
+     "model": "FAP-433F",
+     "name": "Fortinet FAP-433F"
+    }
+   ]
+  },
+  {
+   "id": "fap-234g",
+   "name": "FortiAP FAP-234G",
+   "kind": "wifi-ap",
+   "stencil": "FortiAP Series_R8_2025Q2.vssx",
+   "views": {
+    "rear": "FAP-234G (R)"
+   },
+   "models": [
+    {
+     "model": "FAP-234G",
+     "name": "Fortinet FAP-234G"
+    }
+   ]
+  },
+  {
+   "id": "fap-243k",
+   "name": "FortiAP FAP-243K",
+   "kind": "wifi-ap",
+   "stencil": "FortiAP Series_R8_2025Q2.vssx",
+   "views": {
+    "front": "FAP-243K"
+   },
+   "models": [
+    {
+     "model": "FAP-243K",
+     "name": "Fortinet FAP-243K"
+    }
+   ]
+  },
+  {
+   "id": "fap-241k",
+   "name": "FortiAP FAP-241K",
+   "kind": "wifi-ap",
+   "stencil": "FortiAP Series_R8_2025Q2.vssx",
+   "views": {
+    "front": "FAP-241K"
+   },
+   "models": [
+    {
+     "model": "FAP-241K",
+     "name": "Fortinet FAP-241K"
+    }
+   ]
+  },
+  {
+   "id": "fap-432f-234f",
+   "name": "FortiAP FAP-432F/234F",
+   "kind": "wifi-ap",
+   "stencil": "FortiAP Series_R8_2025Q2.vssx",
+   "views": {
+    "front": "FAP-432F/234F (F)"
+   },
+   "models": [
+    {
+     "model": "FAP-432F",
+     "name": "Fortinet FAP-432F"
+    },
+    {
+     "model": "FAP-234F",
+     "name": "Fortinet FAP-234F"
+    }
+   ]
+  }
+ ],
+ "license": "Fortinet icon library Visio stencils (2026Q2), free download; no redistribution license found, so treated like HPE's: use in EDC drawings, never inside Plot."
+}
