@@ -65,13 +65,13 @@ export function frontOf(document: { readonly front?: FrontMatter }): FrontMatter
 
 /**
  * The job number line the title block prints (decision 7, ruled again
- * 2026-10-02): "Job Number: 24-117" when someone typed one, "" when not, so a
+ * 2026-10-02): "Project Number: 24-117" when someone typed one, "" when not, so a
  * job with no number shows no label and no blank line. The cover prints the
  * same words.
  */
 export function jobNumberLine(document: { readonly front?: FrontMatter }): string {
   const value = frontOf(document).jobNumber.trim();
-  return value ? `Job Number: ${value}` : "";
+  return value ? `Project Number: ${value}` : "";
 }
 
 /** The status word as it prints; "" for None. */

@@ -48,7 +48,7 @@ export type TitleBlockPrintValues = {
   readonly companyPhone: string;
   readonly companySite: string;
   readonly legalLine: string;
-  /** "Job Number: 24-117" under the address; absent or "" prints nothing (decision 7). */
+  /** "Project Number: 24-117" under the address; absent or "" prints nothing (decision 7). */
   readonly jobNumber?: string;
 };
 
