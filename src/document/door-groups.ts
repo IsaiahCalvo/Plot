@@ -18,7 +18,9 @@ import { symbolCorners } from "./symbols.ts";
  *    within 6 ft, the width of a pair of doors. The Demo's front door is a
  *    pair: its reader stands beside the frame and its contact sits over the
  *    meeting stiles, 5 ft apart, and read as two rows (critique 5, finding 8).
- * The group's row is its first Device's, named by the Door field or the room.
+ * The group's row is its first Device's, named by the Door field, the door
+ * number on the Opening it sits by (104A), or the room. Hardware whose Door
+ * field says 104A and hardware by the Opening numbered 104A are one door.
  */
 
 /** Real feet: hardware this close together is one door's. */
@@ -41,9 +43,11 @@ function reachOn(sheet: Sheet | undefined): number {
   return scale && scale > 0 ? DOOR_GROUP_FT * 12 * scale : UNSCALED_REACH_IN;
 }
 
-/** Door openings on a Sheet: Wall doors and Libraries doors, by their middles. */
-function doorSpots(sheet: Sheet): { id: string; p: Point }[] {
-  const out: { id: string; p: Point }[] = [];
+type DoorSpot = { id: string; p: Point; number?: string };
+
+/** Door openings on a Sheet: Wall doors and Libraries doors, by their middles, with a Wall door's number. */
+function doorSpots(sheet: Sheet): DoorSpot[] {
+  const out: DoorSpot[] = [];
   for (const shape of sheet.shapes) {
     const g = shape.geom;
     if (g.kind === "wall") {
@@ -51,7 +55,8 @@ function doorSpots(sheet: Sheet): { id: string; p: Point }[] {
       for (const o of g.openings) {
         if (o.kind === "window") continue;
         const t = o.offsetIn / len;
-        out.push({ id: `${shape.id}:${o.id}`, p: { xIn: g.a.xIn + (g.b.xIn - g.a.xIn) * t, yIn: g.a.yIn + (g.b.yIn - g.a.yIn) * t } });
+        const number = o.number?.trim();
+        out.push({ id: `${shape.id}:${o.id}`, p: { xIn: g.a.xIn + (g.b.xIn - g.a.xIn) * t, yIn: g.a.yIn + (g.b.yIn - g.a.yIn) * t }, ...(number ? { number } : {}) });
       }
     } else if (g.kind === "symbol" && /door/i.test(`${g.name} ${g.category} ${g.symbolId}`)) {
       const c = symbolCorners(g);
@@ -67,6 +72,8 @@ const dist = (a: Point, b: Point): number => Math.hypot(a.xIn - b.xIn, a.yIn - b
 export function doorGroups(loose: readonly Device[], sheets: readonly Sheet[], roleOf?: (device: Device) => string | null): DoorGroup[] {
   const sheetById = new Map(sheets.map((sheet) => [sheet.id, sheet]));
   const key = new Map<string, string>();
+  // The words a group key prints as, when its lead's Door field doesn't say them: a door number.
+  const said = new Map<string, string>();
   const places = new Map(loose.map((device) => [device.id, placeOf(device)]));
   // By the Door field first: he said which door it is.
   for (const device of loose) {
@@ -75,7 +82,7 @@ export function doorGroups(loose: readonly Device[], sheets: readonly Sheet[], r
   }
   // Then by an Opening he drew, when one is within reach. Each Sheet's
   // Openings are found once, not once per Device (500 Devices, finding 3).
-  const spotsBySheet = new Map<string, { id: string; p: Point }[]>();
+  const spotsBySheet = new Map<string, DoorSpot[]>();
   for (const device of loose) {
     const at = key.has(device.id) ? null : places.get(device.id);
     const sheet = at ? sheetById.get(at.sheetId) : undefined;
@@ -90,7 +97,10 @@ export function doorGroups(loose: readonly Device[], sheets: readonly Sheet[], r
       const d = dist(at.p, spot.p);
       if (d <= best) {
         best = d;
-        key.set(device.id, `opening:${spot.id}`);
+        // A numbered door joins hardware whose Door field names that number.
+        const k = spot.number ? `name:${spot.number.toLowerCase()}` : `opening:${spot.id}`;
+        key.set(device.id, k);
+        if (spot.number) said.set(k, spot.number);
       }
     }
   }
@@ -121,7 +131,7 @@ export function doorGroups(loose: readonly Device[], sheets: readonly Sheet[], r
     const k = key.get(device.id);
     if (k) groups.set(k, [...(groups.get(k) ?? []), device]);
   }
-  const named = [...groups.entries()].map(([k, members]) => ({ k, members, name: groupName(k, members) }));
+  const named = [...groups.entries()].map(([k, members]) => ({ k, members, name: groupName(k, members, said.get(k)) }));
   const seen = new Map<string, number>();
   named.forEach((g) => seen.set(g.name, (seen.get(g.name) ?? 0) + 1));
   const counters = new Map<string, number>();
@@ -166,9 +176,9 @@ function pairDoors(
   }
 }
 
-function groupName(k: string, members: readonly Device[]): string {
+function groupName(k: string, members: readonly Device[], number?: string): string {
   const lead = members[0]!;
-  if (k.startsWith("name:")) return deviceField(lead, "door").trim();
+  if (k.startsWith("name:")) return members.map((m) => deviceField(m, "door").trim()).find(Boolean) || number || k.slice(5);
   const room = members.map((m) => deviceField(m, "location").trim()).find(Boolean);
   const place = placeOf(lead);
   return `${room || (place ? drawingNumber(place.sheetId) : "Unplaced")} door`;

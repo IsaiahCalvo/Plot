@@ -1,5 +1,5 @@
 import { isLayerHidden } from "./layers.ts";
-import { openingMarks, type SymbolMark } from "./openings.ts";
+import { doorTag, openingMarks, type DoorTag, type SymbolMark } from "./openings.ts";
 import { pageScaleOf } from "./scale.ts";
 import type { Shape, StrokeStyle } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
@@ -20,14 +20,24 @@ export const WALL_FILL = "#ffffff";
 export const ZONE_NAME_PT = 10;
 export const ZONE_AREA_PT = 8;
 export const ZONE_LINE_IN = 0.17;
+/** The room number, on its own line under the name: bold, a step under the name. */
+export const ZONE_NUMBER_PT = 9;
 
-export type SceneOpening = { readonly wallId: string; readonly openingId: string; readonly marks: readonly SymbolMark[] };
+export type SceneOpening = {
+  readonly wallId: string;
+  readonly openingId: string;
+  readonly marks: readonly SymbolMark[];
+  /** The door number's tag, when the door has one (openings.ts `doorTag`). */
+  readonly tag: DoorTag | null;
+};
 export type SceneZone = {
   readonly shapeId: string;
   readonly points: readonly Point[];
   readonly color: string;
   readonly tint: string;
   readonly name: string;
+  /** The room number; "" when he set none. */
+  readonly number: string;
   readonly area: string;
   readonly at: Point;
   /** The plan's own label already names the room: the tag is not drawn (plan-text.ts). */
@@ -91,10 +101,31 @@ function zoneOf(shape: Shape & { readonly geom: ZoneGeom }, scale: number | null
     color: shape.stroke.color,
     tint: tintOf(shape.stroke.color),
     name: shape.geom.name,
+    number: shape.geom.number ?? "",
     area,
     at: spot.at,
     ...(spot.hidden ? { hidden: true as const } : {}),
   };
+}
+
+/** One line of a room tag: its words, type, and baseline below the tag's middle, paper inches. */
+export type ZoneTagLine = { readonly text: string; readonly pt: number; readonly bold: boolean; readonly dyIn: number; readonly role: "name" | "number" | "area" };
+
+/**
+ * A room tag's lines, Rayon's order: the name in bold, the room number on its
+ * own line under it, then the area. The lines stack ZONE_LINE_IN apart and the
+ * stack is centered on the tag's spot, so a two-line tag sits exactly where it
+ * always has. The screen and the PDF both lay the tag out from this.
+ */
+export function zoneTagLines(zone: Pick<SceneZone, "name" | "number" | "area">): ZoneTagLine[] {
+  const lines: Omit<ZoneTagLine, "dyIn">[] = [];
+  if (zone.name) lines.push({ text: zone.name, pt: ZONE_NAME_PT, bold: true, role: "name" });
+  if (zone.number) lines.push({ text: zone.number, pt: ZONE_NUMBER_PT, bold: true, role: "number" });
+  lines.push({ text: zone.area, pt: ZONE_AREA_PT, bold: false, role: "area" });
+  if (lines.length === 1) return [{ ...lines[0]!, dyIn: 0.04 }];
+  // Two lines: name at -0.055 and area at +0.115 below the spot, as before.
+  const first = -0.055 - ((lines.length - 2) * ZONE_LINE_IN) / 2;
+  return lines.map((line, index) => ({ ...line, dyIn: first + index * ZONE_LINE_IN }));
 }
 
 export function sheetScale(sheet: Sheet): number | null {
@@ -113,7 +144,7 @@ export function wallScene(sheet: Sheet, planText?: readonly PlanTextBox[]): Wall
   const openings = walls.flatMap((shape) =>
     shape.geom.openings
       .filter((opening) => !isLayerHidden(sheet.layerStates, opening.layerId))
-      .map((opening) => ({ wallId: shape.id, openingId: opening.id, marks: openingMarks(shape.geom, opening) })),
+      .map((opening) => ({ wallId: shape.id, openingId: opening.id, marks: openingMarks(shape.geom, opening), tag: doorTag(shape.geom, opening) })),
   );
   const scale = sheetScale(sheet);
   const zones = sheet.shapes

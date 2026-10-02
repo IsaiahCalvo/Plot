@@ -6,7 +6,8 @@ import { arcSegments } from "./print-shape-geometry.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { SymbolMark } from "./openings.ts";
-import { WALL_FILL, wallScene, ZONE_AREA_PT, ZONE_LINE_IN, ZONE_NAME_PT, ZONE_TINT_ALPHA, type WallScene } from "./wall-scene.ts";
+import { WALL_FILL, wallScene, ZONE_TINT_ALPHA, zoneTagLines, type WallScene } from "./wall-scene.ts";
+import { drawDoorTag } from "./print-door-tags.ts";
 
 /**
  * Walls, Openings and Zones on the issued PDF, from the same scene the screen
@@ -101,16 +102,17 @@ export function drawWallScene(page: PdfPageBuilder, sheet: Sheet, scene: WallSce
       paintMark(page, mark, scene.stroke.weightIn, o);
     }
   }
+  for (const opening of scene.openings) {
+    if (opening.tag) drawDoorTag(page, opening.tag, scene.stroke.color, o);
+  }
   for (const zone of scene.zones) {
     // The plan's own label already says the room's name (plan-text.ts).
     if (zone.hidden) continue;
     const at = shift(zone.at, o);
-    const nameW = boldWidthIn(zone.name, ZONE_NAME_PT);
-    const areaW = regularWidthIn(zone.area, ZONE_AREA_PT);
-    if (zone.name) {
-      page.haloTextIn({ xIn: at.xIn - nameW / 2, yIn: at.yIn - ZONE_LINE_IN / 2 + 0.03, text: zone.name, sizePt: ZONE_NAME_PT, font: "F2", color: zone.color, halo: HALO_COLOR });
+    for (const line of zoneTagLines(zone)) {
+      const w = line.bold ? boldWidthIn(line.text, line.pt) : regularWidthIn(line.text, line.pt);
+      page.haloTextIn({ xIn: at.xIn - w / 2, yIn: at.yIn + line.dyIn, text: line.text, sizePt: line.pt, font: line.bold ? "F2" : "F1", color: zone.color, halo: HALO_COLOR });
     }
-    page.haloTextIn({ xIn: at.xIn - areaW / 2, yIn: at.yIn + (zone.name ? ZONE_LINE_IN / 2 + 0.03 : 0.04), text: zone.area, sizePt: ZONE_AREA_PT, font: "F1", color: zone.color, halo: HALO_COLOR });
   }
   page.restore();
 }

@@ -95,8 +95,32 @@
   font-variant-numeric: tabular-nums;
 }
 
-.zone-name {
+.zone-name,
+.zone-number {
   font-weight: 700;
+}
+
+/* A door number's tag (openings.ts doorTag): paper ink, upright, the same
+   pill the PDF prints. The number is drawing content, not interface. */
+.door-tag text {
+  font-family: var(--font-paper);
+  font-variant-numeric: tabular-nums;
+  stroke: none;
+  pointer-events: none;
+}
+
+.door-tag path {
+  pointer-events: none;
+}
+
+.desk[data-tool="select"] .door-tag path {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.opening-mark.is-selected .door-tag path,
+.desk[data-tool="select"] .opening-mark:hover .door-tag path {
+  stroke: var(--select);
 }
 
 .wall-draft {
