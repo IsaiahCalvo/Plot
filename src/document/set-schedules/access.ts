@@ -32,8 +32,8 @@ import { isLockCable } from "../typical-gen/lock-home.ts";
 const LOCK_KINDS: readonly PartKind[] = ["lock", "strike", "maglock", "exitDevice", "doorOperator", "turnstile"];
 
 const COLUMNS: readonly SetColumn[] = [
-  { key: "where", header: "Termination Location", weight: 1.3 },
-  { key: "enclosure", header: "Termination Enclosure", weight: 1.1, edit: { kind: "field", field: "panel" } },
+  { key: "where", header: "Termination Location", weight: 1.3, align: "center" },
+  { key: "enclosure", header: "Termination Enclosure", weight: 1.1, edit: { kind: "field", field: "panel" }, align: "center" },
   { key: "point", header: "Point Name", weight: 1, edit: { kind: "field", field: "door" }, align: "center" },
   { key: "floor", header: "Floor", weight: 0.5, align: "center" },
   { key: "description", header: "Point Description", weight: 1.5, edit: { kind: "field", field: "location" } },

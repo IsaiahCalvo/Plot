@@ -21,7 +21,7 @@ import {
 } from "./table.ts";
 import { findCableType } from "../cable-types.ts";
 import type { CableRun as LinkRun } from "../links/types.ts";
-import { panelJob, type PanelHost } from "../panel-layout/index.ts";
+import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
 import { panelTerminal } from "../panel-layout/terminals.ts";
 import { closetText, homeClosetOf, panelClosetOf, runClosetOf, runRoute, switchOf, switchText } from "./where.ts";
 import { cableParts, cableTag as linkTag, deviceTypical, endText, runsOfDevice as linkRunsOf, wiringCablesOf, type ResolveHost } from "../links/resolve.ts";
@@ -115,7 +115,11 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
   if (!PANEL_HOME.test(words) && !POWER_HOME.test(words)) return words;
   const panel = panelFor(host, device);
   if (!panel) return words;
-  return PANEL_HOME.test(words) ? panel.name : `${words}, ${panel.name}`;
+  // Name the board and supply too, as Section H does, so two doors on
+  // "Reader 1" of two boards read apart (round 2 audit).
+  const landing = landingOfDevice(host, device);
+  if (POWER_HOME.test(words)) return landing?.lockOutput ? landing.lockOutput.supply.tag : `${words}, ${panel.name}`;
+  return landing?.board ? `${panel.name}, board ${landing.board.position}` : panel.name;
 }
 
 /** The closet a cable ends in: where its run lands, else its panel's closet, else the Device's home. */
@@ -172,8 +176,7 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
 function terminationsText(host: SetScheduleHost, device: Device, code: string, cable: WiringCable | undefined): string {
   const own = cable ? homeTerminalsText(cable) : "";
   if (own) return own;
-  const job = panelJob(host as unknown as PanelHost);
-  const landing = job.builds.flatMap((build) => build.landings).find((item) => item.door.members.some((member) => member.id === device.id));
+  const landing = landingOfDevice(host, device);
   const spec = landing?.door.wiring;
   const wired = spec?.cables.find((item) => item.home && !item.plugTo && item.code.toUpperCase() === code.toUpperCase());
   if (!landing || !spec || !wired) return "";
@@ -183,6 +186,12 @@ function terminationsText(host: SetScheduleHost, device: Device, code: string, c
       return term ? [`${k.color}: ${term}`] : [];
     })
     .join(", ");
+}
+
+/** Where Section H lands the door this Device is on: its board, port and lock output. */
+function landingOfDevice(host: SetScheduleHost, device: Device): Landing | null {
+  const job = panelJob(host as unknown as PanelHost);
+  return job.builds.flatMap((build) => build.landings).find((item) => item.door.members.some((member) => member.id === device.id)) ?? null;
 }
 
 /** Devices whose cable is still to choose get a row that says so: cameras, Wi-Fi points, intercoms, anything with a Typical. */
@@ -245,7 +254,7 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "type", header: "Cable Type", weight: 2.2 },
   { key: "from", header: "From", weight: 0.9 },
   { key: "location", header: "Location", weight: 1.2 },
-  { key: "closet", header: "Termination Location", weight: 1.2 },
+  { key: "closet", header: "Termination Location", weight: 1.2, align: "center" },
   { key: "to", header: "To", weight: 1.5 },
   { key: "terminations", header: "Terminations", weight: 2 },
   { key: "pathway", header: "Pathway", weight: 1.3 },

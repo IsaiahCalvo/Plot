@@ -2,6 +2,9 @@ import type { Device } from "../device.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf } from "./cable.ts";
 import { accessDoors } from "./access.ts";
+import { panelJob, type PanelHost } from "../panel-layout/index.ts";
+import type { Product } from "../panel-layout/catalog.ts";
+import { closetsOf, equipmentOf } from "../links/types.ts";
 import { blockOf, categoryNameOf, typicalOf, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -134,6 +137,43 @@ function runsText(entry: { runs: number; feet: number; measured: number }): stri
   return `${runs}, ${entry.measured} measured: ${entry.feet.toLocaleString("en-US")} ft`;
 }
 
+/**
+ * What the head end needs, read off Section H and the closets: each panel's
+ * enclosure, boards, supplies and batteries, and every switch or panel the
+ * closets hold that no plan Device stands for. Counted across the job.
+ */
+function headEndGroup(host: SetScheduleHost): SetGroup {
+  const items = new Map<string, { item: string; description: string; maker: string; part: string; qty: number; where: Set<string>; ids: Set<string> }>();
+  const add = (item: string, product: Pick<Product, "maker" | "model" | "description">, where: string, deviceId?: string): void => {
+    const key = `${product.maker}\u0000${product.model || product.description}`.toLowerCase();
+    const entry = items.get(key) ?? { item, description: product.description, maker: product.maker, part: product.model, qty: 0, where: new Set<string>(), ids: new Set<string>() };
+    entry.qty += 1;
+    entry.where.add(where);
+    if (deviceId) entry.ids.add(deviceId);
+    items.set(key, entry);
+  };
+  for (const build of panelJob(host as unknown as PanelHost).builds) {
+    const tag = build.panel.tag;
+    const id = build.panel.device.id;
+    if (build.enclosure) add("Enclosure", build.enclosure, tag, id);
+    for (const board of build.boards) add("Board", board.product, tag, id);
+    for (const supply of build.supplies) add("Supply", supply.product, tag, id);
+    for (const battery of build.batteries) add("Battery", battery, tag, id);
+    for (const other of build.others) add("Part", other, tag, id);
+  }
+  const words: Record<string, string> = { switch: "Network Switch", patchPanel: "Patch Panel", power: "Power Supply", other: "Equipment" };
+  for (const record of equipmentOf(host)) {
+    if (record.deviceId || record.kind === "panel" || record.typed) continue;
+    const ports = record.portCount ? `, ${record.portCount} ports` : "";
+    add(words[record.kind] ?? "Equipment", { maker: record.maker ?? "", model: record.model ?? "", description: `${words[record.kind] ?? "Equipment"}${ports}${record.byOthers ? " (by others)" : ""} ${record.name}`.trim() }, closetsOf(host).find((closet) => closet.id === record.closetId)?.name ?? record.name);
+  }
+  const rows = [...items.values()].map((entry): SetRow => ({
+    deviceIds: [...entry.ids],
+    cells: [entry.item, entry.description, entry.maker, entry.part, String(entry.qty), [...entry.where].join(", ")],
+  }));
+  return { heading: "Head End", rows };
+}
+
 export function bomDevices(host: SetScheduleHost): Device[] {
   return counted(host);
 }
@@ -142,7 +182,7 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
   const devices = counted(host);
   const riding = doorHardwareIds(host);
   const own = devices.filter((device) => !riding.has(device.id));
-  const groups = [deviceGroup(host, own), partGroup(host, devices), cableGroup(host, devices)].filter((group) => group.rows.length > 0);
+  const groups = [deviceGroup(host, own), partGroup(host, devices), headEndGroup(host), cableGroup(host, devices)].filter((group) => group.rows.length > 0);
   return {
     title: "Device Count and Bill of Materials",
     columns: COLUMNS,

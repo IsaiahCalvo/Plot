@@ -3,7 +3,8 @@ import path from "node:path";
 import { applyAction, parsePlot, serializePlot, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 import { defaultCableTypes } from "../src/document/cable-types.ts";
-import { renderIssuePdf } from "../src/document/print.ts";
+import { issuedSheets, renderIssuePdf } from "../src/document/print.ts";
+import { PDFDocument } from "pdf-lib";
 import { SET_SCHEDULE_KINDS } from "../src/document/set-schedules/index.ts";
 import { isSetScheduleSheet } from "../src/document/set-schedules/sheets.ts";
 
@@ -88,9 +89,14 @@ if (isMain) {
   console.log(file);
   const at = process.argv.indexOf("--pdf");
   if (at > 0) {
-    const only = { ...doc, sections: doc.sections.map((section) => ({ ...section, sheets: section.sheets.filter(isSetScheduleSheet) })) };
-    const bytes = await renderIssuePdf(only);
-    writeFileSync(process.argv[at + 1]!, bytes);
+    // Print the whole set, so the schedules read the plans' Pathways and the
+    // detail Sheets, then keep just the schedule pages.
+    const sheets = issuedSheets(doc);
+    const keep = sheets.flatMap((sheet, index) => (isSetScheduleSheet(sheet) ? [index] : []));
+    const whole = await PDFDocument.load(await renderIssuePdf(doc));
+    const out = await PDFDocument.create();
+    for (const page of await out.copyPages(whole, keep)) out.addPage(page);
+    writeFileSync(process.argv[at + 1]!, await out.save());
     console.log(process.argv[at + 1]);
   }
 }

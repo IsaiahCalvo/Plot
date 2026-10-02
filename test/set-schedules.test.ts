@@ -50,8 +50,9 @@ describe("the set's schedules, read off the demo job", () => {
   it("opens the door's composite L into L1 to L4, each with its tag and the panel it ends in", () => {
     const runs = cableRunsOf(demo()).filter((run) => run.device === "CR-1-01");
     expect(runs.map((run) => run.code).sort()).toEqual(["L1", "L2", "L3", "L4"]);
-    expect(runs.find((run) => run.code === "L1")).toMatchObject({ tag: "CR-D-01-01", composite: "L", to: "ACP-1-01" });
-    expect(runs.find((run) => run.code === "L4")?.to).toBe("Lock Power Supply, ACP-1-01");
+    expect(runs.find((run) => run.code === "L1")).toMatchObject({ tag: "CR-D-01-01", composite: "L" });
+    expect(runs.find((run) => run.code === "L1")?.to).toMatch(/^ACP-1-01, board [A-Z]$/);
+    expect(runs.find((run) => run.code === "L4")?.to).toBe("LPS1-ACP-1-01");
   });
 
   it("gives a second run of one cable its own tag", () => {
@@ -77,7 +78,7 @@ describe("the set's schedules, read off the demo job", () => {
 
   it("counts Devices, the parts their Typicals call for, and cable runs", () => {
     const table = setScheduleOf(demo(), "bom");
-    expect(table.groups.map((group) => group.heading)).toEqual(["Devices", "Parts", "Cables"]);
+    expect(table.groups.map((group) => group.heading)).toEqual(["Devices", "Parts", "Head End", "Cables"]);
     const camera = table.groups[1]!.rows.find((row) => row.cells[3] === "P3265-LV")!;
     expect(camera.cells[4]).toBe("11");
     // The two contacts on doors whose Typical lists a contact count once, as parts.
