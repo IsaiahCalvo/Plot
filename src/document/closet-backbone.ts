@@ -1,5 +1,5 @@
-import { ClosetError, cleanText, closetPlanOf, requireCables, requireCloset, type ClosetAction, type ClosetHost } from "./closet-actions.ts";
-import type { Backbone } from "./closets.ts";
+import { ClosetError, cleanText, closetPlanOf, defaultBackboneCables, requireCables, requireCloset, type ClosetAction, type ClosetHost } from "./closet-actions.ts";
+import { sameBuilding, type Backbone } from "./closets.ts";
 
 type BackboneAction = Extract<ClosetAction, { type: "addBackbone" | "editBackbone" | "deleteBackbone" | "setSheetBuilding" }>;
 
@@ -8,14 +8,16 @@ export function applyBackboneAction<H extends ClosetHost>(host: H, action: Backb
   const plan = closetPlanOf(host);
   switch (action.type) {
     case "addBackbone": {
-      requireCloset(plan, action.fromClosetId);
-      requireCloset(plan, action.toClosetId);
+      const from = requireCloset(plan, action.fromClosetId);
+      const to = requireCloset(plan, action.toClosetId);
       if (action.fromClosetId === action.toClosetId) throw new ClosetError("Pick two different closets");
+      // No cables named: the uplink rule (Isaiah, 2026-10-02), one CAT6 in a building, OM3 fiber (N1) between buildings.
+      const cables = action.cables ? requireCables(host.cableTypes, action.cables) : defaultBackboneCables(host.cableTypes, sameBuilding(from.building ?? "", to.building ?? ""));
       const backbone: Backbone = {
         id: action.id ?? `backbone-${crypto.randomUUID()}`,
         fromClosetId: action.fromClosetId,
         toClosetId: action.toClosetId,
-        cables: requireCables(host.cableTypes, action.cables ?? []),
+        cables,
       };
       return { ...host, riser: { ...host.riser, backbones: [...plan.backbones, backbone] } };
     }

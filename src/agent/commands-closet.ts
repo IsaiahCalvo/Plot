@@ -70,7 +70,7 @@ export const CLOSET_COMMANDS: Command[] = [
   {
     name: "closet add",
     usage: 'plot closet add <job> --floor 2 [--name "IDF 2"] [--room 2-14] [--building Gym] [--contents "PP (C6),SW (By Others)"]',
-    summary: "Add a closet. With no --name it takes the next: MDF first, then IDF 1, IDF 2. A new IDF gets a fiber backbone to the MDF.",
+    summary: "Add a closet. With no --name it takes the next: MDF first, then IDF 1, IDF 2. A new IDF gets a backbone to the MDF: one CAT6 (A1) in the same building, 6-strand OM3 fiber (N1) from another building.",
     run: (ctx, args) => {
       const patch = closetPatch(args);
       return write(ctx, args, [{ type: "addCloset", closet: { ...patch, buildingFloor: floorOf(args, true)! } }]);

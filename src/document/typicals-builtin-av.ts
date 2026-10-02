@@ -36,7 +36,7 @@ function avTypical(spec: TypicalSpec): Typical {
     number,
     title: titleOf(spec),
     subtitle: spec.parts.find((p) => keys.get(p.id) === 1)?.label ?? "",
-    drawing: { kind: "none" },
+    drawing: { kind: "generated", generator: "typical-gen", spec: null },
     parts: spec.parts.filter((p) => keys.has(p.id)).map((p) => keyedPart(keys.get(p.id)!, p)),
     operation: emptyOperation(),
     notes: spec.notes?.paragraphs ?? [],

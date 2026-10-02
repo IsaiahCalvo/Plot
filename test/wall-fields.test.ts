@@ -68,7 +68,8 @@ describe("closets and their gear come from the job", () => {
     expect(gear.rack!.frame.partNumber).toBe("R2P");
     expect(gear.rack!.onWall).toBe(false);
     expect(gear.rack!.items.filter((i) => i.kind === "networkSwitch")).toHaveLength(7);
-  });
+    // A 300-camera school takes about 5 s on a loaded one-worker run; 5 s was the default limit.
+  }, 30000);
 
   it("makes one closet for a job with no ACP or switch, says so, and waits to print it", () => {
     const doc = drop(act(createProject({ name: "Cameras only" }), { type: "createSheet", section: "B" }), "B1", "block-c", 4, 4);

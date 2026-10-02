@@ -84,7 +84,7 @@ export const RISER_COMMANDS: Command[] = [
   {
     name: "riser backbone add",
     usage: 'plot riser backbone add <job> --from "IDF 1" --to MDF [--cables "N1, (2)A4"]',
-    summary: "Add a backbone between two closets. With no --cables it is N1 fiber in a building, N2 between buildings.",
+    summary: "Add a backbone between two closets. With no --cables it is one CAT6 (A1) in a building and 6-strand OM3 fiber (N1) between buildings.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const from = findClosetRef(doc, need(args, "from", "the closet it leaves")).id;
