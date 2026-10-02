@@ -23,6 +23,12 @@ export interface Product {
   /** Real size, inches. */
   readonly h: number;
   readonly w: number;
+  /** Depth, inches, for the wall field and the enclosure schedule. */
+  readonly d?: number;
+  /** Most amps it takes at 120 VAC, from the maker's input rating. Absent: not on building power, or not published. */
+  readonly inputAmps?: number;
+  /** Words for the power column when there is no number ("PoE"). */
+  readonly inputWords?: string;
   /** True when a size or rating is not from a published sheet in the repo. */
   readonly check?: boolean;
 }
@@ -63,6 +69,8 @@ export interface Supply extends Product {
 }
 
 export interface Enclosure extends Product {
+  /** The part number ordered, when it is not the model (LifeSafety Power's built-up numbers). */
+  readonly partNumber?: string;
   /** Board slots on the main backplate; more boards go on the door backplate. */
   readonly slots: number;
   /** Door backplate slots (LifeSafety Power E8M2). 0: no door backplate. */
@@ -76,15 +84,15 @@ const VERKADA_PORT = ["A", "B", "+", "-", "D0", "D1", "LED", "BZR", "NC", "COM",
 const VERKADA_SHARED = ["12V+ (AUX)", "12V- (AUX)", "12V+ (AUX; AC12: 12V Out +)", "12V- (AUX; AC12: 12V Out -)", "AUX IN1", "AUX IN2", "FAI"];
 
 export const VERKADA_AC12: Board = {
-  maker: "Verkada", description: "1-Door Access Controller", model: "AC12", h: 6.9, w: 6.9,
+  maker: "Verkada", description: "1-Door Access Controller", model: "AC12", h: 6.9, w: 6.9, d: 2.2, inputWords: "PoE",
   doors: 1, portWord: "Door", port: VERKADA_PORT, shared: VERKADA_SHARED, readerMa: 250, auxMa: 100, sealed: true,
 };
 export const VERKADA_AC42: Board = {
-  maker: "Verkada", description: "4-Door Access Controller", model: "AC42", h: 16.4, w: 12.6,
+  maker: "Verkada", description: "4-Door Access Controller", model: "AC42", h: 16.4, w: 12.6, d: 4.6, inputAmps: 1.5,
   doors: 4, portWord: "Door", port: VERKADA_PORT, shared: VERKADA_SHARED, readerMa: 250, auxMa: 250, wetLockMa: 700, builtInWatts: 60, sealed: true,
 };
 export const VERKADA_AC62: Board = {
-  maker: "Verkada", description: "16-Door Access Controller", model: "AC62", h: 31, w: 20,
+  maker: "Verkada", description: "16-Door Access Controller", model: "AC62", h: 30, w: 20, d: 7, inputAmps: 2.92,
   doors: 16, portWord: "Door", port: VERKADA_PORT, shared: VERKADA_SHARED, readerMa: 250, auxMa: 1000, wetLockMa: 1000, builtInWatts: 350, sealed: true,
 };
 
@@ -103,9 +111,10 @@ export const MERCURY_MR52: Board = {
 export const IPRO_LP1502: Board = { ...MERCURY_LP1502, maker: "i-PRO", model: "MC-LP1502" };
 export const IPRO_MR52: Board = { ...MERCURY_MR52, maker: "i-PRO", model: "MC-MR52" };
 
+/** ACM Series install guide Rev. 050819 p. 2 and datasheet p. 1-2 (docs/reference/products/altronix.md). */
 export const ALTRONIX_LOCK: Supply = {
-  maker: "Altronix", description: "Lock Power Supply, 8 Fused Relay Outputs", model: "AL600ULACM", h: 15.5, w: 12,
-  amps: 6, outputs: 8, outputAmps: 2.5, outputWord: "Output", check: true,
+  maker: "Altronix", description: "Lock Power Supply, 8 Fused Relay Outputs, Fire Alarm Disconnect", model: "AL600ULACM", h: 15.5, w: 12.23, d: 4.5,
+  amps: 6, outputs: 8, outputAmps: 3.5, outputWord: "Output", inputAmps: 3.5,
 };
 export const ALTRONIX_BOARD: Supply = {
   maker: "Altronix", description: "Board Power Supply, 8 PTC Outputs", model: "AL400ULPD8", h: 13.5, w: 13, amps: 4, outputs: 8, outputAmps: 2, outputWord: "Output", check: true,

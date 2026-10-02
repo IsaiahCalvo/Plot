@@ -5,6 +5,7 @@ import {
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
 import type { JobDoor, JobPanel } from "./doors.ts";
+import { boardCount, lockSupplyCount, verkadaControllers } from "../gear-model/rules.ts";
 
 /**
  * What goes in one panel, from its doors: the boards (each at a lettered
@@ -25,6 +26,8 @@ export interface PlacedSupply {
   readonly tag: string;
   readonly product: Supply;
   readonly role: "lock" | "board";
+  /** Hangs in its own box beside the enclosure, not inside it. */
+  readonly outside?: boolean;
 }
 
 export interface Landing {
@@ -73,13 +76,13 @@ function verkadaBoards(model: string, count: number): { boards: Board[]; fixed: 
   const m = model.toUpperCase();
   const typed = /AC\s?12/.test(m) ? VERKADA_AC12 : /AC\s?42/.test(m) ? VERKADA_AC42 : /AC\s?62/.test(m) ? VERKADA_AC62 : null;
   if (typed) return { boards: [typed], fixed: true };
-  if (count <= 4) return { boards: [VERKADA_AC42], fixed: false };
-  return { boards: Array.from({ length: Math.ceil(count / 16) }, () => VERKADA_AC62), fixed: false };
+  const byModel = { AC12: VERKADA_AC12, AC42: VERKADA_AC42, AC62: VERKADA_AC62 };
+  return { boards: verkadaControllers(count).map((m) => byModel[m]), fixed: false };
 }
 
 function mercuryBoards(family: PanelFamily, count: number): Board[] {
   const [first, more] = family === "ipro" ? [IPRO_LP1502, IPRO_MR52] : [MERCURY_LP1502, MERCURY_MR52];
-  const n = Math.max(1, Math.ceil(count / 2));
+  const n = boardCount(count);
   return [first, ...Array.from({ length: n - 1 }, () => more)];
 }
 
@@ -94,12 +97,12 @@ function place(boards: readonly Board[], enclosure: Enclosure | null): PlacedBoa
 function supplies(family: PanelFamily, tag: string, dryLocks: number): PlacedSupply[] {
   if (family === "lens") return [];
   if (family === "verkada") {
-    const lock = Math.ceil(dryLocks / ALTRONIX_LOCK.outputs);
+    const lock = lockSupplyCount(dryLocks, ALTRONIX_LOCK.outputs);
     return Array.from({ length: lock }, (_, i) => ({ tag: `LPS${i + 1}-${tag}`, product: ALTRONIX_LOCK, role: "lock" as const }));
   }
   const lockProduct = family === "ipro" ? LSP_FPO250 : ALTRONIX_LOCK;
   const boardProduct = family === "ipro" ? LSP_FPO150 : ALTRONIX_BOARD;
-  const locks = Math.max(1, Math.ceil(dryLocks / lockProduct.outputs));
+  const locks = Math.max(1, lockSupplyCount(dryLocks, lockProduct.outputs));
   return [
     ...Array.from({ length: locks }, (_, i) => ({ tag: `LPS${i + 1}-${tag}`, product: lockProduct, role: "lock" as const })),
     { tag: `DPS1-${tag}`, product: boardProduct, role: "board" as const },

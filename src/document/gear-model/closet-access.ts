@@ -1,0 +1,61 @@
+import type { Device } from "../device.ts";
+import { buildPanel, familyOfDoors } from "../panel-layout/build.ts";
+import { type JobDoor, type JobPanel, type PanelHost } from "../panel-layout/doors.ts";
+import { panelJob } from "../panel-layout/index.ts";
+import type { Closet, WallFieldHost } from "../wall-fields/closets.ts";
+import { accessBoxes, type AccessBox } from "./access.ts";
+
+/**
+ * The access gear on one closet's wall, read from Section H's panel builds:
+ * every ACP in the closet as Section H built it, door for door. Doors homed
+ * here that land on no ACP at all (the job has none yet) get a stand-in
+ * panel built by the same rules, so the wall still shows what they need,
+ * with a warning to place the ACP.
+ */
+
+function panelHostOf(host: WallFieldHost): PanelHost {
+  return (host.sections ? host : { ...host, sections: [] }) as unknown as PanelHost;
+}
+
+function doorLabel(n: number): string {
+  return n === 1 ? "1 door" : `${n} doors`;
+}
+
+export function closetAccess(host: WallFieldHost, closet: Closet, doorDevices: readonly Device[], warnings: string[]): AccessBox[] {
+  const job = panelJob(panelHostOf(host));
+  const heads = new Set(closet.headEnds.map((d) => d.id));
+  const mine = job.builds.filter((b) => heads.has(b.panel.device.id));
+  const out: AccessBox[] = [];
+  for (const build of mine) {
+    out.push(...accessBoxes(build, false));
+    if (build.landings.length === 0 && build.family !== "lens") warnings.push(`${build.panel.tag} has no doors landing on it.`);
+  }
+  // Doors homed here: where do they land?
+  const here = new Set(doorDevices.map((d) => d.id));
+  const ofCloset = job.doors.filter((door) => door.members.some((m) => here.has(m.id)));
+  const landedOn = new Map<string, string>();
+  for (const build of job.builds) for (const l of build.landings) landedOn.set(l.door.id, build.panel.device.id);
+  const leftover: JobDoor[] = [];
+  for (const door of ofCloset) {
+    const at = landedOn.get(door.id);
+    if (at === undefined) leftover.push(door);
+    else if (!heads.has(at)) {
+      const tag = job.builds.find((b) => b.panel.device.id === at)!.panel.tag;
+      warnings.push(`${door.name} is homed to ${closet.name}, but it lands on ${tag}, which is not in this closet.`);
+    }
+  }
+  // Stand-ins: Verkada doors and the others apart, as two panels would be.
+  const groups = [leftover.filter((d) => familyOfDoors([d]) === "verkada"), leftover.filter((d) => familyOfDoors([d]) !== "verkada")];
+  let n = mine.length;
+  for (const doors of groups.filter((g) => g.length > 0)) {
+    n += 1;
+    const panel: JobPanel = { device: doors[0]!.lead, tag: `ACP ${n}`, model: "", family: null, room: closet.name };
+    const boxes = accessBoxes(buildPanel(panel, doors), true);
+    for (const box of boxes) {
+      if (box.equipment.kind === "lockPower") continue;
+      warnings.push(`${box.equipment.partNumber} for ${doorLabel(box.lands.length)} has no ACP on the plan. Put an ACP in ${closet.name} to give it a tag.`);
+    }
+    out.push(...boxes);
+  }
+  return out;
+}

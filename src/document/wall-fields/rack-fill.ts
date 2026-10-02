@@ -1,6 +1,7 @@
 import type { Device } from "../device.ts";
 import { GEAR, PORTS_PER_PANEL, PORTS_PER_SWITCH, RACKS, type Equipment } from "./catalog.ts";
 import type { Closet } from "./closets.ts";
+import { rackSpare, switchCount } from "../gear-model/rules.ts";
 import type { GearItem, Landing } from "./gear.ts";
 
 /**
@@ -53,9 +54,9 @@ export function rackFor(input: RackInput): RackOut | null {
   cut(six, GEAR.PP6!, "A1");
   cut(sixA, GEAR.PP6A!, "A4");
   const all = [...six, ...sixA];
-  const switchCount = Math.max(Math.ceil(total / PORTS_PER_SWITCH), input.switches.length);
+  const needed = switchCount(total, input.switches.length);
   const switches: GearItem[] = [];
-  for (let s = 0; s < switchCount; s += 1) {
+  for (let s = 0; s < needed; s += 1) {
     const plan = input.switches[s];
     const lands = all.slice(s * PORTS_PER_SWITCH, (s + 1) * PORTS_PER_SWITCH).map((d, k) => landing(d, "", d.typedSwitch ?? `Port ${k + 1}`));
     switches.push(make(GEAR.SW48!, `sw${s + 1}`, plan?.name ?? `SW-${s + 1}`, others, lands, plan?.id));
@@ -76,7 +77,7 @@ export function rackFor(input: RackInput): RackOut | null {
   if (input.paging.length) top.push(make(GEAR.PAGING!, "paging", "", false, input.paging.map((d) => landing(asDrop(d), "U1", "Head end"))));
   const bottom = switches.length ? [make(GEAR.PDU!, "pdu", "PDU-1", others), make(GEAR.UPS!, "ups", "UPS-1", others)] : [];
   const used = [...top, ...bottom].reduce((sum, i) => sum + (i.units ?? 0), 0);
-  const spare = Math.max(2, Math.ceil(used / 4));
+  const spare = rackSpare(used);
   const frameEq = RACKS.find((r) => (r.units ?? 0) >= used + spare) ?? RACKS[RACKS.length - 1]!;
   const units = frameEq.units!;
   const placed: GearItem[] = [];

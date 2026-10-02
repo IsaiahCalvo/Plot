@@ -23,8 +23,9 @@ describe("panel layouts come from the job's doors", () => {
     expect(texts.some((t) => /^Overload: .*12V AUX output feeds 4 devices, 260 mA in all/.test(t))).toBe(true);
   });
 
-  it("moves to an AC62 past four doors, and a typed AC42 runs out of ports", () => {
-    expect(panelJob(panelJobDoc(6)).builds[0]!.boards.map((b) => b.product.model)).toEqual(["AC62"]);
+  it("moves to two AC42s past four doors, an AC62 past eight, and a typed AC42 runs out of ports", () => {
+    expect(panelJob(panelJobDoc(6)).builds[0]!.boards.map((b) => `${b.product.model} ${b.position}`)).toEqual(["AC42 A", "AC42 B"]);
+    expect(panelJob(panelJobDoc(9)).builds[0]!.boards.map((b) => b.product.model)).toEqual(["AC62"]);
     const fixed = panelJob(panelJobDoc(6, BUILTIN_A6, "AC42"));
     expect(fixed.findings.some((f) => /^No port: 2 doors/.test(f.text))).toBe(true);
   });

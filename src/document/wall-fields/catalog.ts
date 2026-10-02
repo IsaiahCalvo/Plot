@@ -7,6 +7,10 @@
  * parts (presets/net-rack.ts) so the vendor art draws in their bars.
  */
 
+import { boardEquipment, supplyEquipment } from "../gear-model/access.ts";
+import { ALTRONIX_LOCK, VERKADA_AC12, VERKADA_AC42, VERKADA_AC62 } from "../panel-layout/catalog.ts";
+export { PORTS_PER_PANEL, PORTS_PER_SWITCH } from "../gear-model/rules.ts";
+
 export type GearKind =
   | "controller" | "lockPower" | "unified" | "alarmPanel"
   | "rack" | "patchPanel" | "networkSwitch" | "cableManager" | "fiberEnclosure" | "pdu" | "ups" | "nvr" | "reserved";
@@ -41,11 +45,11 @@ const rackItem = (id: string, kind: GearKind, label: string, maker: string, desc
 });
 
 export const GEAR: Readonly<Record<string, Equipment>> = {
-  AC12: { id: "AC12", kind: "controller", label: "AC12", maker: "Verkada", description: "One-Door Access Controller", partNumber: "AC12", size: { h: 6.9, w: 6.9, d: 2.2 }, power: "PoE", doors: 1, drops: 1 },
-  AC42: { id: "AC42", kind: "controller", label: "AC42", maker: "Verkada", description: "Four-Door Access Controller", partNumber: "AC42", size: { h: 16.4, w: 12.6, d: 4.6 }, amps: 1.5, doors: 4, drops: 1 },
-  AC62: { id: "AC62", kind: "controller", label: "AC62", maker: "Verkada", description: "Sixteen-Door Access Controller", partNumber: "AC62", size: { h: 30, w: 20, d: 7 }, amps: 2.92, doors: 16, drops: 1 },
-  AL600: { id: "AL600", kind: "lockPower", label: "Lock Power", maker: "Altronix", description: "Lock Power Supply, 8 Fused Outputs, Fire Alarm Release", partNumber: "AL600ULACM", size: { h: 15.5, w: 12, d: 4.5 }, amps: 1.9, doors: 8 },
-  LSP16: { id: "LSP16", kind: "unified", label: "ACP", maker: "LifeSafety Power", description: "Unified Enclosure, 16 Doors, Mercury Backplate", partNumber: "FPO150/250-2D8P2M8NL4E4M1", size: { h: 36, w: 30, d: 6.5 }, amps: 3.33, doors: 16, drops: 1 },
+  // Access gear is Section H's own products (panel-layout/catalog.ts): one record, two views.
+  AC12: boardEquipment(VERKADA_AC12),
+  AC42: boardEquipment(VERKADA_AC42),
+  AC62: boardEquipment(VERKADA_AC62),
+  AL600: { ...supplyEquipment(ALTRONIX_LOCK), id: "AL600" },
   BP52: { id: "BP52", kind: "alarmPanel", label: "BP52", maker: "Verkada", description: "Alarm Panel with Enclosure", partNumber: "BP52", size: { h: 21.9, w: 12.7, d: 4.6 }, amps: 1.46, drops: 1 },
   RACK12: { id: "RACK12", kind: "rack", label: "Wall Rack, 12U", maker: "Chatsworth", description: "Standard Swing Gate Wall Rack, 12U", partNumber: "11790-712", size: { h: 29.1, w: 21.7, d: 12.2 }, units: 12 },
   RACK20: { id: "RACK20", kind: "rack", label: "Wall Rack, 20U", maker: "Chatsworth", description: "Standard Swing Gate Wall Rack, 20U", partNumber: "11791-712", size: { h: 43.1, w: 21.7, d: 12.2 }, units: 20 },
@@ -64,5 +68,3 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
 
 /** Wall racks by size, then the floor rack. */
 export const RACKS = [GEAR.RACK12!, GEAR.RACK20!, GEAR.RACK40!, GEAR.RACK45!];
-export const PORTS_PER_PANEL = 24;
-export const PORTS_PER_SWITCH = 48;
