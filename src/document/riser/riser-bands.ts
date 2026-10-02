@@ -66,7 +66,7 @@ export function closetBoxSize(info: RiserClosetInfo, f: number): { w: number; h:
   const headW = Math.max(U.itemW, ...info.headEnd.map((item) => widthU(item.name) + 6));
   const inner = heads > 0 ? headOffset(stack, f) + headW + 12 : U.stackX * f + stackWidth(stack) + 20;
   const h = Math.max(top + stackH, heads > 0 ? U.headTop + (heads - 1) * U.headPitch + U.headH : 0) + U.closetPad;
-  return { w: Math.max(U.col.boxW, inner), h: Math.max(h, U.closetMinH), stack };
+  return { w: inner, h: Math.max(h, U.closetMinH), stack };
 }
 
 /** Each closet's column: on its floor, closets take columns in the job's order, the main closet first. */
@@ -129,7 +129,10 @@ export function buildingLayout(model: RiserModel, building: string, widthUnits: 
   let x = 0;
   const columns = spans.map((span, col) => {
     const colW = (span / total) * widthUnits;
-    const boxW = Math.max(U.col.boxW, ...inCol(col).map((info) => closetBoxSize(info, f).w));
+    // A column with no access side takes C01's narrower second closet (127 u), and always stops 40 u short of its edge.
+    const least = spans[col] === SPAN_NO_RIGHT ? 127 : U.col.boxW;
+    const room = colW - (columnGeom(x, colW, spans[col]!, f, 0).boxX - x) - 40;
+    const boxW = Math.min(Math.max(least, ...inCol(col).map((info) => closetBoxSize(info, f).w)), Math.max(room, least));
     const geom = columnGeom(x, colW, span, f, boxW);
     x += colW;
     return geom;

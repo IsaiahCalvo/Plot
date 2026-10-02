@@ -94,6 +94,8 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     const tx = box.x + box.w + LANE_GAP / 2;
     // One tick per run, at its far end from the main closet (the IDF), as Schneider ticks each run once.
     const sends = stub.backbones.some((backbone) => backbone.fromClosetId === closetId);
+    // Its count beside the lane, just over the stub, as every other tick has its words.
+    if (sends) out.push(text(u.x(lane.x + 4), u.x(y - 2.5), cables.length > 0 ? cableCountText(cables, input.cableTypes) : "Cable not set", { size: u.pt(U.textPt), trace, bold: cables.length === 0 }));
     if (sends) out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
     // The words take a second line under the closet's name, so the two never meet.
     out.push(text(u.x(box.x + 6), u.x(box.y + box.h + U.closetLabel + U.linePitch), `Backbone: ${words}`, { size: u.pt(U.textPt), trace, bold: cables.length === 0 }));
