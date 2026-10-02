@@ -12,8 +12,8 @@ import { ALTRONIX_LOCK, VERKADA_AC12, VERKADA_AC42, VERKADA_AC62 } from "../pane
 export { PORTS_PER_PANEL, PORTS_PER_SWITCH } from "../gear-model/rules.ts";
 
 export type GearKind =
-  | "controller" | "lockPower" | "unified" | "alarmPanel"
-  | "rack" | "patchPanel" | "networkSwitch" | "cableManager" | "fiberEnclosure" | "pdu" | "ups" | "nvr" | "reserved";
+  | "controller" | "lockPower" | "unified" | "alarmPanel" | "pagingHead" | "lensHead"
+  | "rack" | "patchPanel" | "networkSwitch" | "cableManager" | "fiberEnclosure" | "pdu" | "ups" | "nvr";
 
 export type Equipment = {
   readonly id: string;
@@ -63,7 +63,6 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   PDU: rackItem("PDU", "pdu", "PDU", "APC", "Basic Rack PDU 1U, 120V 15A, (10) 5-15R", "AP9562", 1),
   UPS: rackItem("UPS", "ups", "UPS", "APC", "Smart-UPS X 2000VA Rack/Tower LCD 120V", "SMX2000LVUS", 2, { amps: 16 }),
   NVR: rackItem("NVR", "nvr", "NVR", "", "Network Video Recorder for the non-Verkada cameras (model per the camera schedule)", "", 2, { drops: 1, power: "Per model" }),
-  PAGING: rackItem("PAGING", "reserved", "Reserved for Paging Head End", "", "Space for the paging head end, see Type V10", "", 2, { power: "See V10" }),
 };
 
 /** Wall racks by size, then the floor rack. */

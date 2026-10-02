@@ -1,0 +1,96 @@
+import type { Drawing } from "../typical-gen/geometry.ts";
+import { FACE, Ink, PT, W, widthOf } from "../panel-layout/draw-kit.ts";
+import type { ClosetGear, GearItem } from "../wall-fields/gear.ts";
+
+/**
+ * The Enclosure Schedule (Schneider SEC-G01): every enclosure on every
+ * closet wall, one row each, read from the same gear the wall layouts hang
+ * and the panel sheets build. Columns as Schneider prints them: Floor,
+ * Location (merged down a closet), Enclosure Name, Description, Enclosure
+ * Part Number, Panel Type, Panel Layout Drawing, Notes.
+ */
+
+export type EnclosureRow = {
+  readonly floor: string;
+  readonly location: string;
+  readonly name: string;
+  readonly description: string;
+  readonly partNumber: string;
+  readonly panelType: string;
+  readonly drawing: string;
+  readonly notes: string;
+};
+
+export const ENCLOSURE_HEAD: readonly (readonly string[])[] = [["Floor"], ["Location"], ["Enclosure", "Name"], ["Description"], ["Enclosure Part Number"], ["Panel", "Type"], ["Panel Layout", "Drawing"], ["Notes"]];
+
+const ACCESS = new Set(["controller", "unified", "lockPower", "alarmPanel", "lensHead"]);
+
+/** Schneider's words for the box, then the maker's. */
+function describe(g: GearItem): string {
+  if (g.kind === "lockPower") return "Lock Power Enclosure";
+  if (g.kind === "alarmPanel") return "Alarm Panel Enclosure";
+  if (g.kind === "lensHead") return "LENS Controller Enclosure";
+  if (g.kind === "unified") return /lifesafety/i.test(g.maker) ? "Unified Access Control Enclosure" : "Access Control Enclosure";
+  return `Access Control Enclosure (${g.maker} ${g.description})`;
+}
+
+/** Panel Type letter and its Sheet for a panel tag; empty when the panel has none. */
+export type TypeOf = (panelTag: string) => { letter: string; sheet: string } | null;
+
+export function enclosureRows(gear: readonly ClosetGear[], typeOf: TypeOf): EnclosureRow[] {
+  const rows: EnclosureRow[] = [];
+  for (const g of gear) {
+    const existing = g.closet.setting.wall === "existing";
+    for (const item of g.wall.filter((x) => ACCESS.has(x.kind))) {
+      const type = item.panelTag ? typeOf(item.panelTag) : null;
+      const notes = [item.panelTag === null ? "No ACP on the plan yet" : "", existing ? "Existing closet, field verify" : ""].filter(Boolean).join(". ");
+      rows.push({
+        floor: String(g.closet.floor), location: g.closet.name, name: item.tag, description: describe(item), partNumber: item.partNumber,
+        panelType: type?.letter ?? "", drawing: type?.sheet ?? "", notes,
+      });
+    }
+  }
+  return rows;
+}
+
+const ROW = 0.2;
+const HEAD = 0.36;
+const PAD = 0.12;
+
+/** The schedule as a drawing at the top left of a `w` x `h` Sheet, as SEC-G01. */
+export function enclosureScheduleDrawing(rows: readonly EnclosureRow[], w: number, h: number): Drawing {
+  const ink = new Ink();
+  const cells = (r: EnclosureRow) => [r.floor, r.location, r.name, r.description, r.partNumber, r.panelType, r.drawing, r.notes];
+  const widths = ENCLOSURE_HEAD.map((head, i) => Math.max(...head.map((s) => widthOf(s, PT.body, true)), ...rows.map((r) => widthOf(cells(r)[i]!, PT.body)), 0.4) + PAD);
+  const x0 = 0.4;
+  let y = 0.4;
+  ink.text(x0, y + 0.18, "Enclosure Schedule", PT.head, { bold: true });
+  y += 0.28;
+  const total = widths.reduce((s, v) => s + v, 0);
+  const xs = widths.reduce<number[]>((acc, v) => [...acc, acc.at(-1)! + v], [x0]);
+  ENCLOSURE_HEAD.forEach((head, i) => head.forEach((s, k) => ink.text(xs[i]! + widths[i]! / 2, y + HEAD / 2 + (k - (head.length - 1) / 2) * 0.13 + 0.04, s, PT.body, { anchor: "middle", bold: true })));
+  ink.rect(x0, y, total, HEAD, W.thin);
+  const top = y;
+  y += HEAD;
+  rows.forEach((r, n) => {
+    const c = cells(r);
+    const first = n === 0 || rows[n - 1]!.location !== r.location;
+    const span = first ? rows.slice(n).findIndex((o) => o.location !== r.location) : 0;
+    const count = span < 0 ? rows.length - n : span;
+    c.forEach((s, i) => {
+      if (i === 1) return;
+      const left = i === 3;
+      ink.text(left ? xs[i]! + 0.05 : xs[i]! + widths[i]! / 2, y + ROW * 0.72, s, PT.body, { anchor: left ? "start" : "middle" });
+      ink.line(xs[i]!, y + ROW, xs[i + 1]!, y + ROW, W.thin);
+    });
+    if (first) {
+      ink.text(xs[1]! + widths[1]! / 2, y + (ROW * count) / 2 + 0.04, r.location, PT.body, { anchor: "middle" });
+      ink.line(xs[1]!, y + ROW * count, xs[2]!, y + ROW * count, W.thin);
+    }
+    y += ROW;
+  });
+  for (const x of xs.slice(1, -1)) ink.line(x, top, x, y, W.thin);
+  ink.rect(x0, top, total, y - top, W.box);
+  if (rows.length === 0) ink.text(x0, y + 0.25, "No enclosures yet. Place an ACP on a floor plan.", PT.body);
+  return { width: w, height: h, prims: ink.prims, face: FACE };
+}

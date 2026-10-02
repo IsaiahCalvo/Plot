@@ -21,6 +21,8 @@ export type AccessBox = {
   /** The ACP Device it is, when it is one. */
   readonly deviceId?: string;
   readonly lands: readonly AccessLanding[];
+  /** The panel it belongs to (its Section H Panel Type), or null for a stand-in. */
+  readonly panelTag: string | null;
 };
 
 const size = (p: { h: number; w: number; d?: number }) => ({ h: p.h, w: p.w, d: p.d ?? 0 });
@@ -58,22 +60,23 @@ export function supplyOnWall(build: PanelBuild, supply: PlacedSupply): boolean {
 export function accessBoxes(build: PanelBuild, virtual: boolean): AccessBox[] {
   const tag = build.panel.tag;
   const deviceId = virtual ? undefined : build.panel.device.id;
+  const panelTag = virtual ? null : tag;
   const out: AccessBox[] = [];
   const doorAt = (l: PanelBuild["landings"][number]) => ({ deviceId: l.door.lead.id, tag: l.door.name });
   if (build.enclosure === null) {
     build.boards.forEach((b) => {
       const lands = build.landings.filter((l) => l.board === b).map((l) => ({ ...doorAt(l), at: `${b.product.portWord} ${l.port}` }));
       const own = build.boards.length > 1 ? `${tag}-${b.position}` : tag;
-      out.push({ equipment: boardEquipment(b.product), tag: own, ...(deviceId ? { deviceId } : {}), lands });
+      out.push({ equipment: boardEquipment(b.product), tag: own, ...(deviceId ? { deviceId } : {}), lands, panelTag });
     });
   } else {
     const inside = build.supplies.filter((s) => !supplyOnWall(build, s));
     const lands = build.landings.map((l) => ({ ...doorAt(l), at: l.board ? `${l.board.position} ${l.board.product.portWord} ${l.port}` : "No port" }));
-    out.push({ equipment: enclosureEquipment(build.enclosure, inside, build.landings.length), tag, ...(deviceId ? { deviceId } : {}), lands });
+    out.push({ equipment: enclosureEquipment(build.enclosure, inside, build.landings.length), tag, ...(deviceId ? { deviceId } : {}), lands, panelTag });
   }
   for (const s of build.supplies.filter((x) => supplyOnWall(build, x))) {
     const lands = build.landings.filter((l) => l.lockOutput?.supply === s).map((l) => ({ ...doorAt(l), at: `${s.product.outputWord} ${l.lockOutput!.output}` }));
-    out.push({ equipment: supplyEquipment(s.product), tag: s.tag, lands });
+    out.push({ equipment: supplyEquipment(s.product), tag: s.tag, lands, panelTag });
   }
   return out;
 }

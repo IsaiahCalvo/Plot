@@ -73,3 +73,28 @@ describe("one equipment model for Sections G and H", () => {
     ]);
   });
 });
+
+describe("paging and LENS head ends are real gear", () => {
+  function pagingJob(v3: number, v1: number): PlotDocument {
+    let doc = schoolJob({ doors: 0, cameras: 0, aps: 0 });
+    for (const [code, n] of [["V3", v3], ["V1", v1]] as const) {
+      const lib = copyLib(doc, code);
+      doc = lib.doc;
+      for (let k = 0; k < n; k += 1) {
+        doc = drop(doc, "B1", "block-pb", 4 + k * 0.5, 9);
+        doc = act(doc, { type: "setDeviceTypical", deviceIds: [doc.devices.at(-1)!.id], value: { kind: "ref", typicalId: lib.id } });
+      }
+    }
+    return doc;
+  }
+
+  it("hangs a UTI1 and enough TPU60B amplifiers for the speakers' taps", () => {
+    const doc = pagingJob(7, 2);
+    const gear = closetGear(doc, closetsOf(doc)[0]!, 1);
+    const heads = gear.wall.filter((g) => g.kind === "pagingHead");
+    expect(heads.map((g) => [g.tag, g.partNumber, g.lands.length])).toEqual([["UTI-1-01", "UTI1", 0], ["AMP-1-01", "TPU60B", 6], ["AMP-1-02", "TPU60B", 3]]);
+    expect(heads[1]!.lands[0]!.at).toBe("70 V (7.5 W)");
+    expect(gear.warnings).toContain("2 speakers have no tap in its Typical. Plot sized the paging amplifiers for 1 W each.");
+    expect(gear.rack?.items.some((i) => /Reserved/.test(i.label)) ?? false).toBe(false);
+  });
+});
