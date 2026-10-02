@@ -23,6 +23,7 @@ import { formatRunLength, formatSpan, parseSpan } from "../sheet/wall-units.ts";
 import { symbolPanelBody } from "../sheet/symbol-panel.ts";
 import { matchLinePanelBody, matchLineToolBody } from "../sheet/match-line-panel.ts";
 import { textBackgroundRowHtml, underlaySectionHtml } from "./underlay-panel.ts";
+import { fillRowHtml } from "./trace-panel.ts";
 import { panelSection } from "../sheet/panel-fields.ts";
 import { hasLatchRetraction } from "../document/panel-layout/budget.ts";
 import { deviceLinksSection, linkResetAction, linkSelectAction } from "../sheet/typical-fields.ts";
@@ -401,7 +402,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
     ))}
     ${row("W,H", sizePair(box, who, sheetScale(sheet)))}`;
   const arrow = shape.geom.kind === "arrow" ? shape.geom : null;
-  const styleRows = `${shapeStrokeRows([shape.id], shape.stroke)}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}`;
+  const styleRows = `${shapeStrokeRows([shape.id], shape.stroke)}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}${fillRowHtml([shape])}`;
   const length = lengthOf(shape);
   const props = length === null ? "" : section("properties", "Properties", row("Length", stat(formatRunLength(length, sheetScale(sheet)))));
   return `
@@ -436,7 +437,7 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
     devices >= 2 ? row("Tags", `<button type="button" class="pp-btn" data-renumber-start title="Number these Devices again in walking order">${icon("renumber", 14)}Renumber…</button>`) : "",
   ].join("");
   const count = `<span class="pp-kind num">${items.length}</span>`;
-  const style = shapes.length > 0 ? section("style", "Style", shapeStrokeRows(shapeIds, shapes[0]!.stroke) + textBackgroundRowHtml(shapes)) : "";
+  const style = shapes.length > 0 ? section("style", "Style", shapeStrokeRows(shapeIds, shapes[0]!.stroke) + textBackgroundRowHtml(shapes) + fillRowHtml(shapes)) : "";
   void document;
   // Rayon's multi-select Align row: the pick's own box is the reference.
   const movable = devices + shapeIds.length;

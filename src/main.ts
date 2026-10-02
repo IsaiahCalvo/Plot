@@ -108,7 +108,7 @@ import { commandById, registerCommand, runCommand } from "./shell/command-regist
 import { enlargedPlanApply } from "./sheet/enlarged-plan-bind.ts";
 import { installEnlargedPlanCommand } from "./sheet/enlarged-plan-command.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
-import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { commandPrompt, finishDraw, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
@@ -3724,7 +3724,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
     return { type: "drawPolyline", sheetId, points: commit.points, stroke: commit.stroke };
   }
   if (commit.type === "drawPolygon") {
-    return { type: "drawPolygon", sheetId, points: commit.points, stroke: commit.stroke };
+    return { type: "drawPolygon", sheetId, points: commit.points, stroke: commit.stroke, ...(commit.traceAxisDeg !== undefined ? { traceAxisDeg: commit.traceAxisDeg } : {}) };
   }
   if (commit.type === "drawRectangle") {
     return { type: "drawRectangle", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
@@ -3805,7 +3805,7 @@ function savedShapeStatus(commit: ShapeCommit): string {
     return "Drew a Polyline";
   }
   if (commit.type === "drawPolygon") {
-    return "Drew a Polygon";
+    return commit.traceAxisDeg !== undefined ? "Traced the outline. Plot squares your next lines to this building." : isTraceMode() ? "Traced the outline" : "Drew a Polygon";
   }
   if (commit.type === "drawRectangle") {
     return "Drew a Rectangle";

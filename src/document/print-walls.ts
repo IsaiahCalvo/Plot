@@ -94,7 +94,7 @@ export function drawWallScene(page: PdfPageBuilder, sheet: Sheet, scene: WallSce
   page.save();
   page.dashIn([]);
   page.roundStroke();
-  if (planNeedsCasing(sheet)) {
+  if (planNeedsCasing(sheet, true)) {
     paintSceneCasing(page, scene, o);
   }
   page.strokeRgb(ARCH_LINE_INK).lineWidthIn(ARCH_LINE_IN);

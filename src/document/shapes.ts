@@ -77,10 +77,22 @@ export type ArrowGeom = {
   readonly heads: Arrowheads;
 };
 
+/**
+ * A closed Polyline's fill (trace.ts): gray or hatch marks a traced building,
+ * white blanks a courtyard drawn over it. Missing means no fill, as before.
+ */
+export type PolylineFill = "gray" | "hatch" | "white";
+export const POLYLINE_FILLS: readonly PolylineFill[] = ["gray", "hatch", "white"];
+
+export function parsePolylineFill(value: unknown): PolylineFill | undefined {
+  return value === "gray" || value === "hatch" || value === "white" ? value : undefined;
+}
+
 export type PolylineGeom = {
   readonly kind: "polyline";
   readonly points: readonly Point[];
   readonly closed: boolean;
+  readonly fill?: PolylineFill;
 };
 
 export type RectGeom = {
@@ -1123,11 +1135,14 @@ function parseGeom(value: unknown): ShapeGeom {
     if (!Array.isArray(value.points) || value.points.length < 2) {
       throw new Error("A polyline is damaged.");
     }
+    const fill = value.closed === true ? parsePolylineFill(value.fill) : undefined;
     return {
       kind: "polyline",
       points: value.points.map((point, index) => requirePoint(point, `Polyline point ${index + 1}`)),
       closed: value.closed === true,
+      ...(fill ? { fill } : {}),
     };
+
   }
   if (value.kind === "rectangle") {
     return { kind: "rectangle", a: requirePoint(value.a, "Rectangle corner"), b: requirePoint(value.b, "Rectangle corner") };
