@@ -12,13 +12,14 @@ import { clip, cloud, delta, HEAVY, lineIn, rule, table, text, widthOf, wrap, ty
  */
 
 const NUMBER_W = 1.7;
-const ISSUE_W = 0.55;
-const GAP = 0.6;
-const TOP = 0.9;
-const HEAD_H = 0.82;
+const ISSUE_W = 0.45;
+/** Room between side by side tables for the delta off each one's corner. */
+const GAP = 1.1;
+const TOP = 0.75;
+const HEAD_H = 0.68;
 const PAD = 0.08;
 /** SE-011's list type, scaled; it never shrinks, so a long list runs on to another Sheet as Galaxy's does. */
-const SIZES: readonly { pt: number; rowH: number }[] = [{ pt: 17, rowH: 0.34 }];
+const SIZES: readonly { pt: number; rowH: number }[] = [{ pt: 18, rowH: 0.34 }];
 
 type Size = (typeof SIZES)[number];
 export type ListTable = { readonly x: number; readonly from: number; readonly to: number };
@@ -26,10 +27,10 @@ export type ListPage = { readonly tables: readonly ListTable[]; readonly log: { 
 export type ListPlan = { readonly size: Size; readonly pages: readonly ListPage[]; readonly unplaced: number; readonly logPlaced: boolean };
 
 const issueCols = (list: DrawingList): number => Math.max(1, list.issues.length);
-/** The Description column fits its longest title, as SE-011's does, between 4.6 and 7.4 inches. */
+/** The Description column fits its longest title, as SE-011's does, between 5.4 and 7.4 inches. */
 function descW(list: DrawingList): number {
   const longest = Math.max(0, ...list.rows.map((row) => widthOf(row.title, SIZES[0]!.pt, false)));
-  return Math.min(7.4, Math.max(4.6, longest + PAD * 2 + 0.05));
+  return Math.min(7.4, Math.max(5.4, longest + PAD * 2 + 0.05));
 }
 export const listTableWidth = (list: DrawingList): number => NUMBER_W + descW(list) + issueCols(list) * ISSUE_W;
 
@@ -114,8 +115,9 @@ function sectionRules(out: FrontItem[], list: DrawingList, table: ListTable, siz
 
 function tableItems(out: FrontItem[], list: DrawingList, part: ListTable, size: Size): number {
   const tw = listTableWidth(list);
-  out.push(text(part.x, 0.45, "Drawing List", size.pt, true));
-  if (list.issues.length > 0) out.push(text(part.x + tw, 0.45, "Revision Number", size.pt, true, "end"));
+  // The caption sits just over the table, as SE-011's does.
+  out.push(text(part.x, TOP - 0.12, "Drawing List", size.pt, true));
+  if (list.issues.length > 0) out.push(text(part.x + tw, TOP - 0.12, "Revision Number", size.pt, true, "end"));
   header(out, list, part.x, size);
   const rows = list.rows.slice(part.from, part.to).map((row) => [row.number, row.title, ...(list.issues.length === 0 ? [""] : row.marks.map((mark) => (mark ? "X" : "")))]);
   const columns = [{ label: "", w: NUMBER_W, align: "middle" as const }, { label: "", w: descW(list) }, ...Array.from({ length: issueCols(list) }, () => ({ label: "", w: ISSUE_W, align: "middle" as const }))];

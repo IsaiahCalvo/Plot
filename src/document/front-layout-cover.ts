@@ -32,7 +32,7 @@ export function longDate(value: string): string {
 export function coverLines(facts: CoverFacts): Line[] {
   const lines: Line[] = [
     { value: facts.projectName, sizePt: BIG },
-    { value: facts.site, sizePt: BODY, pitchIn: 2.54 },
+    { value: facts.site, sizePt: BODY, pitchIn: 2.3 },
     { value: facts.address, sizePt: BODY },
     { value: facts.submittal ? `Submittal Number: ${facts.submittal}` : "", sizePt: BODY },
     { value: facts.systems, sizePt: BODY, pitchIn: TIGHT },
@@ -69,7 +69,7 @@ export function coverItems(facts: CoverFacts, w: number, h: number, left = 0.28)
   const cx = SHEET_W * 0.42 - left;
   const stackW = 2 * Math.max(4, Math.min(cx - 0.6, companyX - cx - 0.4));
   // The title's caps top out where SE-011's do, 6.8 percent down the sheet.
-  let y = 2.4;
+  let y = 2.13;
   const lines = coverLines(facts);
   lines.forEach((line, index) => {
     // A long line wraps; a word too wide for the stack shrinks the line.

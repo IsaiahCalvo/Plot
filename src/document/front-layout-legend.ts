@@ -53,7 +53,7 @@ function abbreviationsBlock(out: FrontItem[], list: readonly Abbreviation[], x: 
     return y + 0.6;
   }
   // Two lists side by side when one would run past the room left.
-  const rowH = lineIn(BODY_PT, 1.45);
+  const rowH = lineIn(BODY_PT, 1.53);
   const fit = Math.max(1, Math.floor((maxY - y) / rowH));
   const twoUp = list.length > fit;
   const colW = twoUp ? w / 2 : w;
@@ -122,15 +122,14 @@ function labelingBlock(out: FrontItem[], labeling: Labeling, x: number, y0: numb
   if (labeling.floor) y = lead(out, tx, y + lineIn(BODY_PT, 1.4), tw, "YY", "refers to the floor number.");
   y = lead(out, tx, y + lineIn(BODY_PT, 1.3), tw, "ZZ", "refers to the device number, counted per type.");
   if (!labeling.bubble) return;
-  y += 0.15;
   leader(out, { x: cx + r * 0.45, y: cy + r * 0.89 }, sub("Device Typical Reference"), tx - 0.12);
   y = lead(out, tx, y + lineIn(BODY_PT, 1.5), tw, "BB", "refers to the wiring and installation detail for the device type.");
-  y += 0.15;
   leader(out, { x: cx - r * 0.45, y: cy + r * 0.89 }, sub("Cable Type Reference"), tx - 0.12);
   lead(out, tx, y + lineIn(BODY_PT, 1.5), tw, "AA", "refers to the cable the device takes.");
 }
 
-const CABLE_COLUMNS: readonly [string, number][] = [["Type", 0.07], ["Description", 0.17], ["Applications", 0.34], ["Installation", 0.15], ["Manufacturer", 0.13], ["Part No.", 0.14]];
+/** Shares of the section width, from SE-011's column starts. */
+const CABLE_COLUMNS: readonly [string, number][] = [["Type", 0.07], ["Description", 0.16], ["Applications", 0.313], ["Installation", 0.209], ["Manufacturer", 0.148], ["Part No.", 0.1]];
 
 /**
  * SE-011's open table: underlined plain headers, no rules, cells wrapped to
@@ -139,11 +138,15 @@ const CABLE_COLUMNS: readonly [string, number][] = [["Type", 0.07], ["Descriptio
  */
 function openTable(out: FrontItem[], at: { x: number; y: number; columns: readonly Column[]; rows: readonly (readonly string[])[]; sizePt: number; maxY: number }): { y: number; shown: number } {
   const { x, columns, sizePt } = at;
-  const step = lineIn(sizePt, 1.35);
+  // SE-011's row pitch: 1.5 percent of the sheet's height.
+  const step = lineIn(sizePt, 1.62);
+  const mid = (column: Column): boolean => column.align === "middle";
   let left = x;
   for (const column of columns) {
     const base = at.y + sizePt / 72;
-    out.push(text(left, base, column.label, sizePt), rule(left, base + 0.04, left + widthOf(column.label, sizePt, false), base + 0.04, 0.012));
+    const wide = widthOf(column.label, sizePt, false);
+    const start = mid(column) ? left + (column.w - wide) / 2 : left;
+    out.push(text(start, base, column.label, sizePt), rule(start, base + 0.04, start + wide, base + 0.04, 0.012));
     left += column.w;
   }
   let y = at.y + step * 1.6;
@@ -151,12 +154,16 @@ function openTable(out: FrontItem[], at: { x: number; y: number; columns: readon
   for (const [index, row] of at.rows.entries()) {
     const family = (row[0] ?? "").replace(/[^A-Z]/g, "");
     if (index > 0 && family !== (at.rows[index - 1]![0] ?? "").replace(/[^A-Z]/g, "")) y += step * 0.5;
-    const cells = columns.map((column, col) => wrap(row[col] ?? "", column.w - 0.12, sizePt));
+    // A wrapped line drops the comma it broke after ("22AWG – 1P," over "18AWG – 2C").
+    const cells = columns.map((column, col) => wrap(row[col] ?? "", column.w - 0.12, sizePt).map((line, at, all) => (at < all.length - 1 ? line.replace(/,$/, "") : line)));
     const lines = Math.max(1, ...cells.map((cell) => cell.length));
     if (y + lines * step > at.maxY) break;
     left = x;
     cells.forEach((cell, col) => {
-      cell.forEach((value, line) => out.push(text(left, y + (sizePt / 72) * 0.8 + line * step, value, sizePt)));
+      // A shorter cell sits in the middle of a taller row, as Schneider's do.
+      const top = y + ((lines - cell.length) * step) / 2 + (sizePt / 72) * 0.8;
+      const column = columns[col]!;
+      cell.forEach((value, line) => out.push(mid(column) ? text(left + column.w / 2, top + line * step, value, sizePt, false, "middle") : text(left, top + line * step, value, sizePt)));
       left += columns[col]!.w;
     });
     y += lines * step;
@@ -174,7 +181,8 @@ function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: r
     y += 0.9;
   } else {
     y = heading(out, x, y, w, "Cable Types", HEAD_PT);
-    const columns: Column[] = CABLE_COLUMNS.map(([label, share]) => ({ label, w: w * share }));
+    // Type and Description centered, the rest from the left, as SE-011 sets them.
+    const columns: Column[] = CABLE_COLUMNS.map(([label, share]) => ({ label, w: w * share, align: label === "Type" || label === "Description" ? "middle" : "start" }));
     const rows = cables.map((type) => [type.code, type.description, type.application, type.installation, type.maker, type.partNumber]);
     const done = openTable(out, { x, y, columns, rows, sizePt: size, maxY: h - 0.6 });
     y = done.y;
