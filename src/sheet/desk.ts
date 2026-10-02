@@ -232,7 +232,8 @@ export type DeskRenderInput = {
 };
 
 function viewportEmptyHtml(input: DeskRenderInput): string {
-  if (!input.sheet || input.sheet.viewport.underlay || isPatchingSheet(input.sheet)) {
+  // A Sheet he already draws on (a system diagram, a hand sketch) keeps its middle clear.
+  if (!input.sheet || input.sheet.viewport.underlay || isPatchingSheet(input.sheet) || input.sheet.shapes.length > 0) {
     return "";
   }
   return renderViewportEmptyHtml();

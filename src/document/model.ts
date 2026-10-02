@@ -10,6 +10,7 @@ import { pathwaysField, prunePathwayLinks } from "./pathways.ts";
 import { renumberDevicesOn, type RenumberAction } from "./renumber.ts";
 import { applySheetAction, nextFreeSheetId, type SheetAction } from "./sheet-actions.ts";
 import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from "./manage-actions.ts";
+import { SYSTEM_DIAGRAM_SECTION, SYSTEM_DIAGRAM_TITLE, withSystemDiagram } from "./system-diagram.ts";
 import { carryUnderlayScale } from "./underlay-carry.ts";
 import { relinkDimensions } from "./dimension-links.ts";
 import { movePlanContents } from "./move-plan.ts";
@@ -429,6 +430,8 @@ export type PlotAction =
   | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
+  /** A new Sheet seeded with a starter system diagram he arranges by hand (riser decision 9; system-diagram.ts). */
+  | { readonly type: "addSystemDiagram"; readonly section?: SectionLetter; readonly name?: string }
   | {
       readonly type: "duplicateSheet";
       readonly sheetId: string;
@@ -2433,6 +2436,11 @@ function applyActionCore(input: {
       const changed = wrapSelectError(() => applyLayerAction(document, action));
       const next = { ...document, ...changed } as PlotDocument;
       return changed.devices || changed.sections ? withDevices(next, next.devices, input.now) : { ...next, project: { ...next.project, updatedAt: nowIso(input.now) } };
+    }
+    case "addSystemDiagram": {
+      const section = action.section ?? SYSTEM_DIAGRAM_SECTION;
+      const id = nextSheetId(document, section);
+      return withSystemDiagram(createSheetOn({ document, section, name: action.name?.trim() || SYSTEM_DIAGRAM_TITLE, now: input.now }), id);
     }
     case "deleteSheet":
     case "moveSheet":

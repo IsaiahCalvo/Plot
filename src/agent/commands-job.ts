@@ -10,6 +10,7 @@ import { plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
 import { readFileSync } from "node:fs";
 import type { SectionLetter } from "../document/model.ts";
 import type { TitleBlockTextField } from "../document/sheet.ts";
+import { systemDiagramSteps } from "../document/system-diagram-steps.ts";
 import { arg, bool, flag, need, num, type Args } from "./args.ts";
 import { blockList, jobSummary, sheetList } from "./describe.ts";
 import { findBlockRef, findSheetRef } from "./refs.ts";
@@ -94,6 +95,13 @@ export const JOB_COMMANDS: Command[] = [
     summary: "Add a Sheet to a Section (B is floor plans).",
     run: (ctx, args) =>
       write(ctx, args, [{ type: "createSheet", section: need(args, "section", "a Section letter, like B").toUpperCase() as SectionLetter, name: flag(args, "name"), buildingFloor: num(args, "floor") }]),
+  },
+  {
+    name: "sheet diagram",
+    usage: 'plot sheet diagram <job> [--section C] [--name "System Diagram"]',
+    summary: "Add a system diagram Sheet: a network bar with one box per product in the job, as plain Shapes you arrange by hand. Plot does not update it later.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => systemDiagramSteps(doc, { section: flag(args, "section")?.toUpperCase() as SectionLetter | undefined, name: flag(args, "name") }).actions, "Add system diagram"),
   },
   {
     name: "sheet duplicate",

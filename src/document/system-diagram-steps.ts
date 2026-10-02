@@ -1,0 +1,22 @@
+import { nextSheetId, type PlotAction, type PlotDocument, type SectionLetter } from "./model.ts";
+import { isPatchingSheet } from "./patching.ts";
+import { SYSTEM_DIAGRAM_SECTION } from "./system-diagram.ts";
+
+/**
+ * The steps that add a system diagram Sheet, the same from the desk and the
+ * command line: add it seeded, then keep it ahead of any Patching Schedule
+ * Sheets in its Section. Also returns the new Sheet's id.
+ */
+export function systemDiagramSteps(document: PlotDocument, input: { section?: SectionLetter; name?: string } = {}): { id: string; actions: PlotAction[] } {
+  const section = input.section ?? SYSTEM_DIAGRAM_SECTION;
+  const id = nextSheetId(document, section);
+  const plain = document.sections.find((item) => item.letter === section)?.sheets.filter((sheet) => !isPatchingSheet(sheet)).length ?? 0;
+  const name = input.name?.trim();
+  return {
+    id,
+    actions: [
+      { type: "addSystemDiagram", section, ...(name ? { name } : {}) },
+      { type: "moveSheet", sheetId: id, section, index: plain },
+    ],
+  };
+}
