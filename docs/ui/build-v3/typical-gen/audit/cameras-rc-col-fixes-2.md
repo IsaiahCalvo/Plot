@@ -45,3 +45,37 @@ Share of inked pixels that differ (scene-check, 300 dpi, 1 px tolerance). What i
 - `extract-camera-art.py`: a `CUT` table keeps or drops parts of a view (the P4705-PLVE weathershield), and the traced pictures join `camera-art.ts`.
 - `lift-scene.py`: the art option `under`.
 - `review-cameras.mjs`: the RC and Columbia crop windows follow the same column rules.
+
+## Second pass (after merging the base)
+The work above was committed as WIP, then `claude/gallant-brahmagupta-12ilw6` was merged (new camera shapes and mounts, view-cone lens data). It merged clean; none of the base's camera files were overridden. The review set for the 16 RC and Columbia regions was rebuilt with `review.mjs` (`REVIEW_ONLY`, so the 550, Galaxy and AV entries stay as they were), and every region was checked again with `scene-check.mjs` at 400 dpi.
+
+What the 400 dpi pass found and fixed:
+- **cam-rc-q2, line weights of the traced P3265-LVE.** The outline matched, but every stroke was thin. His raster draws the base, its two blocks and the body's front edge two source pixels wide, the hood, dome and shield one pixel dark, and the inner lines one pixel gray. `camera_art_traced.py` now has three weights (0.6, 0.35, 0.22 pt) set stroke by stroke to match (`rc-q2-camera-400dpi.png`: Schneider | Plot | overlay).
+
+Shared file touched: `src/document/typical-gen/symbols/camera-art.ts`, the `axisP3265LVEwall` entry only (used by RC Q2 alone). It was spliced in from `camera_art_traced.py`; no other entry changed.
+
+Checked at 400 dpi and holding: the N3/P1 window edges, P1 surface camera, P2 recessed and concrete cameras, P3 camera under the pendant kit (same crisp-art departures from his raster as N1, which passed), P5, the R1 two-dome front view (bands within about 1 pt), and Columbia O2 with the whole delta gone.
+
+| Region | Mismatch at 400 dpi |
+|---|---|
+| rc-n1 | 7.7% |
+| rc-n2 | 9.1% |
+| rc-n3 | 8.5% |
+| rc-p1 | 8.1% |
+| rc-p2 | 9.1% |
+| rc-p3 | 15.9% (his wall mount and pendant kit are gray rasters with interior shading) |
+| rc-p4 | 10.9% |
+| rc-q1 | 10.8% |
+| rc-q2 | 7.0% |
+| rc-o1 | 6.2% |
+| rc-p5 | 8.3% |
+| rc-r1 | 7.5% |
+| col-n1 | 21.7% (revision cloud left off by ruling) |
+| col-n2 | 13.4% (cloud) |
+| col-n3 | 8.1% |
+| col-o1 | 8.7% |
+| col-o2 | 33.8% (cloud and delta left off by ruling) |
+
+Mismatch runs higher than the 300 dpi table above because thin raster lines cover more pixels at 400 dpi; the pass/fail reading is by eye.
+
+`npx tsc -p tsconfig.json --noEmit` is clean and `npx vitest run --maxWorkers=1 --exclude "**/*walk*"` passes 1485 of 1485.

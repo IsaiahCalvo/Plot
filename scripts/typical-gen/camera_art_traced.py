@@ -12,7 +12,9 @@ base (no notch through it) and a tilted shield, so his picture is traced.
 """
 import math
 
-DARK, LIGHT = 0.3, 0.18
+# His raster: the base and its blocks are drawn 2 source px wide (about 0.6 pt at his scale), the hood,
+# dome and shield 1 px dark, the inner lines 1 px gray.
+HEAVY, DARK, LIGHT = 0.6, 0.35, 0.22
 
 
 def arc(cx, cy, r, a0, a1, n=4):
@@ -36,10 +38,11 @@ def p3265lve_wall():
     dome = [("M", *arc(55, 45, 39, 14.7, 101.1)[0][0])] + [("C", *c1, *c2, *p3) for _, c1, c2, p3 in arc(55, 45, 39, 14.7, 101.1)]
     return [
         # Base: top plate, right block, left block, the notch between them.
-        (DARK, [("M", 12.5, 9), ("L", 12.5, 2), ("L", 107.5, 2), ("L", 107.5, 9), ("L", 73, 9), ("L", 73, 36.5), ("L", 104, 36.5), ("L", 105.5, 34.5), ("L", 105.5, 9)]),
-        (DARK, [("M", 12.5, 9), ("L", 46, 9), ("L", 46, 24)]),
-        (LIGHT, [("M", 13.5, 9), ("L", 13.5, 36.5), ("L", 41, 36.5)]),
-        (DARK, [("M", 47.5, 36.5), ("L", 73, 36.5)]),
+        (HEAVY, [("M", 12.5, 9), ("L", 12.5, 2), ("L", 107.5, 2), ("L", 107.5, 9), ("L", 73, 9), ("L", 73, 36.5), ("L", 104, 36.5), ("L", 105.5, 34.5), ("L", 105.5, 9)]),
+        (HEAVY, [("M", 12.5, 9), ("L", 46, 9), ("L", 46, 24)]),
+        (LIGHT, [("M", 13.5, 9), ("L", 13.5, 36.5)]),
+        (HEAVY, [("M", 13.5, 36.5), ("L", 41, 36.5)]),
+        (HEAVY, [("M", 47.5, 36.5), ("L", 73, 36.5)]),
         # Tab at the back of the base.
         (DARK, [("M", 12.5, 2), ("L", 1, 2), ("L", 1, 17), ("L", 3.5, 20), ("L", 6.5, 21.5), ("L", 13, 23.5)]),
         (DARK, [("M", 2, 10), ("L", 12.5, 10)]),
