@@ -8,6 +8,7 @@ import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import type { Point } from "../document/geom.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
 import { ENDPOINT_PX, handleSize, RING_PX } from "./handles.ts";
+import { paintLiveLengths, routeDragPillSvg } from "./cable-length-live.ts";
 
 /**
  * Cable pathways on the desk, from the same scene the PDF prints
@@ -74,7 +75,8 @@ function pickedHtml(document: PlotDocument, sheet: Sheet, pathway: Pathway, px: 
         .map((p, i) => `<circle class="handle handle-endpoint pathway-grip" data-pathway-grip="${esc(pathway.id)}" data-index="${i}" cx="${f(p.xIn * px)}" cy="${f(p.yIn * px)}" r="${f(r)}" stroke-width="${f(ring)}"><title>Drag to move this point. Shift snaps to 15°.</title></circle>`)
         .join("")
     : "";
-  return { under: under + rings, grips };
+  // While a point is dragged, its route's length rides beside it (cable-length-live.ts).
+  return { under: under + rings, grips: grips + routeDragPillSvg(pathway.id, pathway.points, sheet, px, zoom) };
 }
 
 export function renderPathwayLayerHtml(input: { document: PlotDocument; sheet: Sheet; pxPerIn: number; zoom?: number }): string {
@@ -113,6 +115,8 @@ export function repaintPathways(input: { document: PlotDocument; sheet: Sheet; p
   layer.remove();
   grips?.remove();
   markSlotDirty("pathways");
+  // The panel's lengths follow the drag, not just the release.
+  paintLiveLengths(document, input.sheet, input.document.devices);
 }
 
 /**

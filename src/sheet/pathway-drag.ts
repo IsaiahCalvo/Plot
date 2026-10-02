@@ -8,6 +8,7 @@ import { selectionItems, togglePick, type PickItem } from "../document/select.ts
 import type { Sheet } from "../document/sheet.ts";
 import { pickToleranceIn, topShapeUnderPointer } from "./hit.ts";
 import type { DeskTool } from "./draw-ui.ts";
+import { setRouteDrag } from "./cable-length-live.ts";
 
 /**
  * Picking and reshaping a Pathway on the desk. With Select armed, a press on
@@ -83,6 +84,7 @@ export function bindPathwayEditing(input: {
 
   const end = (): void => {
     live = null;
+    setRouteDrag(null);
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", end);
     window.removeEventListener("pointercancel", end);
@@ -101,6 +103,8 @@ export function bindPathwayEditing(input: {
         const from = pathway?.points[index];
         if (!pathway || !from) return;
         live = { pathway, index, grab: input.pointFrom(event), from, last: "" };
+        // The route's length rides beside the point while it moves (cable-length-live.ts).
+        setRouteDrag({ pathwayId: pathway.id, index });
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", end);
         window.addEventListener("pointercancel", end);

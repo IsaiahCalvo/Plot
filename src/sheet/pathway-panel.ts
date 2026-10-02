@@ -1,7 +1,6 @@
 import type { Device } from "../document/device.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import {
-  cableLengthText,
   deviceRunOn,
   PATHWAY_KINDS,
   PATHWAY_WORD,
@@ -14,6 +13,7 @@ import {
 } from "../document/pathways.ts";
 import { allSheets, type Sheet } from "../document/sheet.ts";
 import { ppKit } from "../shell/selection-panel.ts";
+import { deviceRunText, liveLengthAttr } from "./cable-length-live.ts";
 
 /**
  * The right panel for cable pathways: the picked Pathway (kind, size, closet,
@@ -29,11 +29,11 @@ function note(text: string): string {
 
 function deviceRow(sheet: Sheet, pathway: Pathway, device: Device): string {
   const { esc, row, stat, canEdit } = ppKit;
-  const length = cableLengthText(deviceRunOn(sheet, device));
+  const length = deviceRunText(sheet, device);
   const remove = canEdit()
     ? `<button type="button" class="pp-btn pp-btn-inline" data-pathway-unlink="${esc(device.id)}" data-pathway-id="${esc(pathway.id)}" data-pathway-keep="${esc(pathway.deviceIds.filter((id) => id !== device.id).join(","))}" title="This pathway stops serving ${esc(device.name)}">Remove</button>`
     : "";
-  return row(device.name, `<div class="pp-pair">${stat(length || "No length", `Cable to the closet end, with ${SLACK_FT} ft of slack`)}${remove}</div>`, `data-pathway-served="${esc(device.id)}"`);
+  return row(device.name, `<div class="pp-pair">${stat(length || "No length", `Cable to the closet end, with ${SLACK_FT} ft of slack`, liveLengthAttr("run", device.id))}${remove}</div>`, `data-pathway-served="${esc(device.id)}"`);
 }
 
 function kindValue(pathway: Pathway): string {
@@ -67,7 +67,7 @@ export function pathwayPanelBody(document: PlotDocument, sheet: Sheet, items: re
     ${row("Kind", kindValue(pathway))}
     ${detailRow(pathway)}
     ${row("Layer", layerValue(document, pathway.layerId))}
-    ${row("Length", stat(feet === null ? "No scale" : `${feet} ft`, "Along the route, end to end"))}
+    ${row("Length", stat(feet === null ? "No scale" : `${feet} ft`, "Along the route, end to end", liveLengthAttr("pathway", pathway.id)))}
     ${row("Points", stat(String(pathway.points.length)))}
     ${feet === null ? note(NO_SCALE) : ""}`;
   const served = pathway.deviceIds
@@ -93,7 +93,7 @@ export function deviceCableSection(document: PlotDocument, device: Device): stri
   const pick = `<button type="button" class="pp-btn pp-btn-inline" data-pathway-pick="${esc(run.pathwayId)}" title="Pick this pathway">${esc(run.label)}</button>`;
   const rows = `
     ${row("Pathway", pick)}
-    ${row("Length", stat(run.lengthFt === null ? "No scale" : `${run.lengthFt} ft`, `To the closet end, with ${SLACK_FT} ft of slack`))}
+    ${row("Length", stat(run.lengthFt === null ? "No scale" : `${run.lengthFt} ft`, `To the closet end, with ${SLACK_FT} ft of slack`, liveLengthAttr("run", device.id)))}
     ${run.lengthFt === null ? note(NO_SCALE) : ""}`;
   return section("cable-run", "Cable run", rows);
 }
