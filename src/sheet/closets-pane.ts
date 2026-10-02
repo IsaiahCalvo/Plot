@@ -1,0 +1,103 @@
+import "../styles/closets.css";
+import { deviceHome } from "../document/closet-homes.ts";
+import { closetLabel, closetPlanOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, type Closet } from "../document/closets.ts";
+import { cableSpecText } from "../document/device-links.ts";
+import type { PlotDocument, Sheet } from "../document/model.ts";
+import { buildRiserModel } from "../document/riser/riser-model.ts";
+import { buildingName } from "../document/riser/riser-pages.ts";
+import { isRiserSheet } from "../document/riser/riser-sheets.ts";
+import { floorName } from "../document/riser/riser-words.ts";
+import { selectedDeviceIds } from "../document/select.ts";
+import { drawingNumber } from "../document/sheet.ts";
+import { icon } from "../shell/icons.ts";
+import { esc } from "./typicals-pane.ts";
+import { floorsHtml, selectionHtml, sheetsHtml, systemsHtml } from "./closets-pane-parts.ts";
+
+/**
+ * The Closets panel (left rail): the job's closets, their backbone cables,
+ * which closet each floor runs to, the selected Devices' closet, the
+ * building each plan Sheet is in, and which systems the riser shows. Every
+ * write is one Plot action, so each is one undo step.
+ */
+
+export const CARET = `<svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>`;
+
+export function input(key: string, value: string, label: string, attrs: string, edit: boolean, type = "text"): string {
+  return `<label class="pp-input"><input type="${type}" ${type === "number" ? `min="1" max="200" step="1" inputmode="numeric"` : ""} ${attrs} data-cl-key="${esc(key)}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(label)}" spellcheck="false" autocomplete="off" ${edit ? "" : "readonly"} /></label>`;
+}
+
+export function closetOptions(closets: readonly Closet[], selected: string | null, first?: string): string {
+  const head = first === undefined ? "" : `<option value="" ${selected === null ? "selected" : ""}>${esc(first)}</option>`;
+  return head + closets.map((closet) => `<option value="${esc(closet.id)}" ${closet.id === selected ? "selected" : ""}>${esc(closetLabel(closet))}${closet.building ? `, ${esc(closet.building)}` : ""}</option>`).join("");
+}
+
+function statusHtml(document: PlotDocument): string {
+  const plan = closetPlanOf(document);
+  const risers = document.sections.flatMap((section) => section.sheets).filter(isRiserSheet).map((sheet) => drawingNumber(sheet.id));
+  if (plan.closets.length === 0) return `<p class="ty-hint">Add the main closet (MDF) first, then each IDF. With two or more closets, Plot draws the riser in Section C.</p>`;
+  if (risers.length === 0) return `<p class="ty-hint">One closet: no riser needed. Add a second closet and Plot draws one.</p>`;
+  return `<p class="ty-hint">Plot draws the riser on ${esc(risers.join(", "))} from the Devices. It changes when they do.</p>`;
+}
+
+function backboneRows(document: PlotDocument, closet: Closet, edit: boolean): string {
+  const plan = closetPlanOf(document);
+  const others = plan.closets.filter((item) => item.id !== closet.id);
+  const rows = plan.backbones.filter((item) => item.fromClosetId === closet.id).map((backbone) => {
+    const text = cableSpecText({ kind: "list", items: backbone.cables }, document.cableTypes);
+    return `<div class="cl-bb-row">
+        <span class="cl-bb-to">To</span>
+        <span class="pp-select"><select data-cl-bb="${esc(backbone.id)}" data-cl-bb-field="to" data-cl-key="bb-${esc(backbone.id)}-to" aria-label="${esc(`${closet.name} backbone runs to`)}" ${edit ? "" : "disabled"}>${closetOptions(others, backbone.toClosetId)}</select>${CARET}</span>
+        ${input(`bb-${backbone.id}-cables`, text, `${closet.name} backbone cables, like N1 or (2)N1, A4`, `data-cl-bb="${esc(backbone.id)}" data-cl-bb-field="cables" placeholder="N1"`, edit)}
+        <button type="button" class="p-btn is-icon" data-cl-bb-delete="${esc(backbone.id)}" aria-label="${esc(`Delete ${closet.name} backbone`)}" ${edit ? "" : "disabled"}>${icon("trash", 14)}</button>
+      </div>`;
+  });
+  const add = others.length > 0 ? `<button type="button" class="p-btn is-ghost cl-bb-add" data-cl-bb-add="${esc(closet.id)}" ${edit ? "" : "disabled"}>${icon("plus", 14)}Add backbone</button>` : "";
+  return `<div class="cl-bb">${rows.join("")}${add}</div>`;
+}
+
+function closetCard(document: PlotDocument, closet: Closet, edit: boolean, counts: Map<string, { all: number; hand: number }>): string {
+  const plan = closetPlanOf(document);
+  const main = plan.mainId === closet.id;
+  const who = `data-cl-closet="${esc(closet.id)}"`;
+  const count = counts.get(closet.id) ?? { all: 0, hand: 0 };
+  const facts = `${count.all} Device${count.all === 1 ? "" : "s"} run here${count.hand ? `, ${count.hand} sent by hand` : ""}`;
+  return `<div class="cl-card" role="group" aria-label="${esc(closetLabel(closet))}">
+      <div class="cl-row cl-head">
+        ${input(`${closet.id}-name`, closet.name, "Closet name", `${who} data-cl-field="name"`, edit)}
+        <button type="button" class="p-btn ${main ? "" : "is-ghost"} cl-main" data-cl-main="${esc(closet.id)}" aria-pressed="${main}" ${edit ? "" : "disabled"} title="${main ? "The main closet. Backbone cables run here." : "Make this the main closet"}">${main ? "Main" : "Make main"}</button>
+        <button type="button" class="p-btn is-icon" data-cl-delete="${esc(closet.id)}" aria-label="${esc(`Delete ${closet.name}`)}" ${edit ? "" : "disabled"}>${icon("trash", 14)}</button>
+      </div>
+      <div class="cl-row cl-grid">
+        <span class="cl-cap">Room</span><span class="cl-cap">Floor</span><span class="cl-cap">Building</span>
+        ${input(`${closet.id}-room`, closet.room, "Room number", `${who} data-cl-field="room" placeholder="1-03"`, edit)}
+        ${input(`${closet.id}-floor`, String(closet.buildingFloor), "Floor", `${who} data-cl-field="floor"`, edit, "number")}
+        ${input(`${closet.id}-building`, closet.building, "Building", `${who} data-cl-field="building" placeholder="Main"`, edit)}
+      </div>
+      <div class="cl-row"><span class="cl-cap">Inside</span>${input(`${closet.id}-contents`, closet.contents.join(", "), "What is inside, separated by commas", `${who} data-cl-field="contents"`, edit)}</div>
+      <p class="cl-facts">${esc(facts)} · ${esc(floorName(closet.buildingFloor, closet.building ? buildingName(closet.building) : ""))}</p>
+      ${backboneRows(document, closet, edit)}
+    </div>`;
+}
+
+export function renderClosetsPaneHtml(document: PlotDocument, sheet: Sheet | null, edit: boolean): string {
+  const plan = closetPlanOf(document);
+  const counts = new Map<string, { all: number; hand: number }>();
+  for (const device of document.devices) {
+    const home = deviceHome(document, device);
+    if (!home) continue;
+    const count = counts.get(home.closet.id) ?? { all: 0, hand: 0 };
+    counts.set(home.closet.id, { all: count.all + 1, hand: count.hand + (home.reason === "override" ? 1 : 0) });
+  }
+  const model = plan.closets.length > 0 ? buildRiserModel(document) : null;
+  return `<div class="cl-pane" data-closets-pane>
+      ${statusHtml(document)}
+      <div class="cl-list">${plan.closets.map((closet) => closetCard(document, closet, edit, counts)).join("")}</div>
+      <div class="pp-actions"><button type="button" class="p-btn" data-cl-add ${edit ? "" : "disabled"}>${icon("plus", 14)}Add closet${sheet ? ` on ${esc(floorName(sheet.buildingFloor))}` : ""}</button></div>
+      ${selectionHtml(document, edit, selectedDeviceIds(document.selection))}
+      ${model ? floorsHtml(document, model, edit) : ""}
+      ${plan.closets.length > 0 ? systemsHtml(document, edit) : ""}
+      ${sheetsHtml(document, edit)}
+    </div>`;
+}
+
+export { RISER_SYSTEMS, RISER_SYSTEM_LABELS };

@@ -135,6 +135,8 @@ import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
 import { showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
 import { bindTypicalsPanel } from "./sheet/typicals-bind.ts";
+import { bindClosetsPanel } from "./sheet/closets-bind.ts";
+import { bindRiserTrace } from "./sheet/riser-trace.ts";
 import { deleteToast, keepDeleteChoice } from "./document/delete-choice.ts";
 import { bindEditKeys } from "./sheet/edit-keys.ts";
 import { bindCanvasMenu } from "./sheet/context-menu-bind.ts";
@@ -4880,6 +4882,8 @@ onPlanTextRead(() => {
 });
 bindModalTraps();
 bindTypicalsPanel();
+bindClosetsPanel();
+bindRiserTrace();
 installReadOnlyFields();
 installTabStart();
 installRevisionList();

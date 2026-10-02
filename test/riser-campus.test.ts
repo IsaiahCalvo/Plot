@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { deviceHome } from "../src/document/closet-homes.ts";
+import { closetPlanOf } from "../src/document/closets.ts";
+import { inspectIssuePdf } from "../src/document/pdf-write.ts";
+import { renderIssuePdf } from "../src/document/print.ts";
+import { buildRiserModel } from "../src/document/riser/riser-model.ts";
+import { riserItemsForSheet } from "../src/document/riser/riser-sheets.ts";
+import { act, riserSheets, schoolJob, withClosets } from "./riser-helpers.ts";
+
+/** A campus: the main school on B1..B2, the gym on B3 (its own floor 1), linked by single-mode fiber. */
+function campus() {
+  let doc = schoolJob(3, { cameras: 3, doors: 1 });
+  doc = act(doc, { type: "setSheetBuildingFloor", sheetId: "B3", buildingFloor: 1 });
+  doc = act(doc, { type: "setSheetBuilding", sheetId: "B3", building: "Gym" });
+  return withClosets(doc, [
+    { id: "mdf", name: "MDF", floor: 1, room: "1-03" },
+    { id: "idf2", name: "IDF 2", floor: 2 },
+    { id: "gym", name: "IDF G", floor: 1, building: "Gym" },
+  ]);
+}
+
+describe("a campus linked by fiber", () => {
+  it("homes the gym's Devices to the gym closet and links it to the MDF by single-mode fiber", () => {
+    const doc = campus();
+    const gymCams = doc.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === "B3");
+    expect(gymCams.every((device) => deviceHome(doc, device)?.closet.id === "gym")).toBe(true);
+    const plan = closetPlanOf(doc);
+    const gymRun = plan.backbones.find((item) => item.fromClosetId === "gym")!;
+    expect(doc.cableTypes.find((type) => type.id === gymRun.cables[0]!.cableTypeId)?.code).toBe("N2");
+  });
+
+  it("draws a campus Sheet first, then one riser per building", () => {
+    const doc = campus();
+    const titles = riserSheets(doc).map((sheet) => sheet.titleBlock.drawingTitle);
+    expect(titles).toEqual(["Campus Backbone Riser", "Security System Riser, Main Building", "Security System Riser, Gym"]);
+    const campusItems = riserItemsForSheet(doc, riserSheets(doc)[0]!);
+    expect(campusItems.some((item) => item.kind === "text" && item.text === "Gym (See C03)")).toBe(true);
+    expect(campusItems.some((item) => item.kind === "text" && item.text === "(1) N2")).toBe(true);
+    const gymItems = riserItemsForSheet(doc, riserSheets(doc)[2]!);
+    expect(gymItems.some((item) => item.kind === "text" && item.text.startsWith("To MDF (1-03), 1st Floor, Main Building (See C02)"))).toBe(true);
+  });
+
+  it("follows a gym camera moved to the main building's plan", () => {
+    let doc = campus();
+    const cam = doc.devices.find((device) => device.placement.kind === "placed" && device.placement.sheetId === "B3")!;
+    doc = act(doc, { type: "setDeviceCloset", deviceIds: [cam.id], closetId: "mdf" });
+    const group = buildRiserModel(doc).groups.find((item) => item.deviceIds.includes(cam.id))!;
+    expect(group.closetId).toBe("mdf");
+    expect(group.building).toBe("Gym");
+  });
+
+  it("prints every riser Sheet with its words", async () => {
+    const doc = campus();
+    const bytes = await renderIssuePdf(doc);
+    const raw = Buffer.from(bytes).toString("latin1");
+    expect(inspectIssuePdf(bytes).pageCount).toBeGreaterThanOrEqual(5);
+    expect(raw).toContain("(To Cameras \\(Typ. of 3\\): C-1-01 thru C-1-03) Tj");
+    expect(raw).toContain("(Backbone cables between closets) Tj");
+  });
+});
+
+describe("a tall building splits bottom up", () => {
+  it("cuts twenty-four floors into Sheets, lowest floors first, with continuation notes", () => {
+    let doc = schoolJob(24, { cameras: 3, doors: 2 });
+    doc = withClosets(doc, [1, 4, 7, 10, 13, 16, 19, 22].map((floor, index) => ({ id: `c${floor}`, name: index === 0 ? "MDF" : `IDF ${floor}`, floor })));
+    const sheets = riserSheets(doc);
+    expect(sheets.length).toBeGreaterThan(1);
+    const first = riserItemsForSheet(doc, sheets[0]!);
+    const floors = first.filter((item) => item.kind === "text" && /^\d+\w\w Floor$/.test(item.text)).map((item) => (item as { text: string }).text);
+    expect(floors.at(-1)).toBe("1st Floor");
+    expect(first.some((item) => item.kind === "text" && /^To \d+\w\w Floor \(See C02 for Continuation\)$/.test(item.text))).toBe(true);
+  });
+});

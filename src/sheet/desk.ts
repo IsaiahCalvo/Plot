@@ -78,13 +78,15 @@ import { renderPatchingTableSvg } from "./patching-table.ts";
 import { isPatchingSheet as isPatchingOnly } from "../document/patching.ts";
 import { isDetailSheet } from "../document/detail-sheets.ts";
 import { renderDetailSheetSvg } from "./detail-sheet-view.ts";
+import { isRiserSheet } from "../document/riser/riser-sheets.ts";
+import { renderRiserSheetSvg } from "./riser-sheet-view.ts";
 
 /**
  * Sheets whose Viewport Plot fills itself (the Patching Schedule's table, the
  * Typicals' detail columns): no plan, no Viewport mode, no Devices dropped.
  */
 function isPatchingSheet(sheet: Parameters<typeof isPatchingOnly>[0]): boolean {
-  return isPatchingOnly(sheet) || isDetailSheet(sheet);
+  return isPatchingOnly(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet);
 }
 import { paperSvg, titleBlockEditFields, titleStripHtml, viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
@@ -270,6 +272,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
               <div class="viewport-world" data-viewport-world style="transform:${viewportWorldTransform(viewportCamFor(input.sheet.id))};--plan-zoom:${viewportCamFor(input.sheet.id).zoom}">
               ${isPatchingOnly(input.sheet) ? renderPatchingTableSvg({ document: input.document, sheet: input.sheet }) : ""}
               ${isDetailSheet(input.sheet) ? renderDetailSheetSvg({ document: input.document, sheet: input.sheet }) : ""}
+              ${isRiserSheet(input.sheet) ? renderRiserSheetSvg({ document: input.document, sheet: input.sheet }) : ""}
               <div class="underlay-host" data-underlay-host="true"></div>
               ${slot("cones", renderViewConeLayerHtml({
                 document: input.document,
