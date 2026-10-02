@@ -77,4 +77,19 @@ agent-native:
 - `npm run test:walk`: 97 steps, 0 failures (desktop and phone).
 - `npm run test:audit`: every step OK.
 
+## Catch-up merge before the push
+
+The target moved on while this ran (round-1 answers, `ANSWERS-ROUND-1.md`),
+so it was merged back in. Conflicts: `typicals-decisions.md` (both answer
+lists kept), the plot-new-system skill's step 0 (agent-native's
+no-shell-variables steps with the target's rule that bundles live in the
+repo's `vendor-art/`), and `src/demo/demo-api.ts` (the issue preview reuses
+the desk's bytes, and a fresh render honors the paper). Test follow-ups:
+the catalog lists `setSheetOwnSite`; the riser test expects the new A1
+(CAT6) uplink default; the own-site test looks at the B Sheets only, since
+`job new` now makes A01 to A03 too.
+
+After the catch-up: `tsc` clean; vitest 2301 passed, 3 skipped, 0 failed
+(189 files, 3 skipped).
+
 Questions from the two reports: `QUESTIONS-WAVE-2.md`, under "Wave 2b".

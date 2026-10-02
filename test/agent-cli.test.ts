@@ -107,7 +107,8 @@ describe("plot command layer: job, sheets and devices", () => {
     await ok("sheet", "title", JOB, "B01", "--field", "site", "--value", "Maple Street School");
     await ok("sheet", "own-site", JOB, "B02");
     await ok("sheet", "title", JOB, "B02", "--field", "site", "--value", "Oak Street School");
-    const sheets = readPlot(path.join(root, FILE)).document.sections.flatMap((section) => section.sheets);
+    // job new also makes the front Sheets A01 to A03; this test is about the plans.
+    const sheets = readPlot(path.join(root, FILE)).document.sections.flatMap((section) => section.sheets).filter((sheet) => sheet.id.startsWith("B"));
     expect(sheets.map((sheet) => [sheet.id, sheet.titleBlock.site, sheet.ownSite ?? false])).toEqual([
       ["B1", "Maple Street School", false],
       ["B2", "Oak Street School", true],

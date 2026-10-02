@@ -11,11 +11,11 @@ const { ok, fails, revision } = useJob(async (cli) => {
 });
 
 describe("plot riser", () => {
-  it("shows the riser Plot drew: C01, closets, the default N1 backbone and the camera group", async () => {
+  it("shows the riser Plot drew: C01, closets, the default A1 backbone and the camera group", async () => {
     const riser = await ok("riser", "show", JOB);
     expect(riser.main).toBe("MDF");
     expect(riser.sheets).toEqual([{ sheet: "C01", title: "Security System Riser" }]);
-    expect(riser.backbones.map((b: any) => [b.backbone, b.cables])).toEqual([["IDF 1 to MDF", "N1"]]);
+    expect(riser.backbones.map((b: any) => [b.backbone, b.cables])).toEqual([["IDF 1 to MDF", "A1"]]); // Round 1: an IDF uplinks by one CAT6 by default.
     expect(riser.groups).toHaveLength(1);
     expect(riser.groups[0]).toMatchObject({ closet: "IDF 1", floor: 2, system: "video", devices: ["C-2-01", "C-2-02"], cables: "(2) A1" });
   });
