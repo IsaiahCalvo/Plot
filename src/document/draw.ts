@@ -137,7 +137,7 @@ export function drawArrowOn(
 
 export function drawPolylineOn(
   sheet: Sheet,
-  input: { points: readonly Point[]; closed?: boolean; stroke?: DrawStrokeInput; fill?: PolylineFill },
+  input: { points: readonly Point[]; closed?: boolean; stroke?: DrawStrokeInput; fill?: PolylineFill; source?: "osm" },
 ): Sheet {
   refuseLocked(sheet, "draw");
   if (!Array.isArray(input.points) || input.points.length < 2) {
@@ -157,7 +157,14 @@ export function drawPolylineOn(
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
     stroke: strokeOf(input.stroke),
-    geom: { kind: "polyline", points, closed: input.closed === true, ...(input.closed && parsePolylineFill(input.fill) ? { fill: input.fill } : {}) },
+    geom: {
+      kind: "polyline",
+      points,
+      closed: input.closed === true,
+      ...(input.closed && parsePolylineFill(input.fill) ? { fill: input.fill } : {}),
+      ...(input.closed && input.source === "osm" ? { source: "osm" as const } : {}),
+    },
+
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }
@@ -168,9 +175,9 @@ export function drawPolylineOn(
  */
 export function drawPolygonOn(
   sheet: Sheet,
-  input: { points: readonly Point[]; stroke?: DrawStrokeInput; fill?: PolylineFill; traceAxisDeg?: number },
+  input: { points: readonly Point[]; stroke?: DrawStrokeInput; fill?: PolylineFill; source?: "osm"; traceAxisDeg?: number },
 ): Sheet {
-  const drawn = drawPolylineOn(sheet, { points: input.points, stroke: input.stroke, fill: input.fill, closed: true });
+  const drawn = drawPolylineOn(sheet, { points: input.points, stroke: input.stroke, fill: input.fill, source: input.source, closed: true });
   const underlay = drawn.viewport.underlay;
   if (input.traceAxisDeg === undefined || !underlay || traceOf(underlay).axisDeg !== undefined) {
     return drawn;

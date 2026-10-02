@@ -64,10 +64,10 @@ export function snapAlongAxis(input: { field: EdgeField; place: UnderlayPlacemen
   const dy = Math.sin(input.angleRad);
   const pxPerIn = field.width / place.widthIn;
   const reach = Math.max(1, Math.round(input.apertureIn * pxPerIn));
-  const centre = toField(field, place, input.point);
+  const middle = toField(field, place, input.point);
   const strength = (t: number): number => {
-    const x = Math.round(centre.x + dx * t);
-    const y = Math.round(centre.y + dy * t);
+    const x = Math.round(middle.x + dx * t);
+    const y = Math.round(middle.y + dy * t);
     if (x < 1 || y < 1 || x >= field.width - 1 || y >= field.height - 1) {
       return 0;
     }
@@ -90,5 +90,5 @@ export function snapAlongAxis(input: { field: EdgeField; place: UnderlayPlacemen
     return null;
   }
 
-  return fromField(field, place, { x: centre.x + dx * bestT, y: centre.y + dy * bestT });
+  return fromField(field, place, { x: middle.x + dx * bestT, y: middle.y + dy * bestT });
 }

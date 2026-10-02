@@ -8,7 +8,7 @@ import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { PathPointIn, PathSegmentIn, PdfPageBuilder } from "./pdf-write.ts";
 import { arcSegments, shapePrintPaths, type PrintPath } from "./print-shape-geometry.ts";
 import { drawDimensions } from "./print-dimensions.ts";
-import { paintShapeFill } from "./print-fill.ts";
+import { paintOsmCredit, paintShapeFill } from "./print-fill.ts";
 import {
   SHAPE_TEXT_COLOR,
   SHAPE_TEXT_FILL,
@@ -199,6 +199,7 @@ export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "st
       // A match line saved at the old 0.03 in weight prints at today's 1 pt, as Schneider's do.
       const weightIn = shape.geom.kind === "matchline" ? Math.min(shape.stroke.weightIn, MATCH_LINE_WEIGHT_IN) : shape.stroke.weightIn;
       paintShapeFill(page, shape, o.dx, o.dy);
+      paintOsmCredit(page, shape, o.dx, o.dy);
       page.strokeRgb(shape.stroke.color).lineWidthIn(weightIn);
       for (const path of inkPaths(shape)) {
         paintPath(page, path, shape, o);

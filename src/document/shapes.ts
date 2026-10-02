@@ -93,6 +93,8 @@ export type PolylineGeom = {
   readonly points: readonly Point[];
   readonly closed: boolean;
   readonly fill?: PolylineFill;
+  /** "osm": a starter outline from OpenStreetMap (map-sources.ts); it prints a credit beside it. */
+  readonly source?: "osm";
 };
 
 export type RectGeom = {
@@ -1141,7 +1143,9 @@ function parseGeom(value: unknown): ShapeGeom {
       points: value.points.map((point, index) => requirePoint(point, `Polyline point ${index + 1}`)),
       closed: value.closed === true,
       ...(fill ? { fill } : {}),
+      ...(value.source === "osm" ? { source: "osm" as const } : {}),
     };
+
 
   }
   if (value.kind === "rectangle") {

@@ -184,3 +184,6 @@ export const showScrollbars: Slot<() => void> = createSlot("showScrollbars");
 // at paint by `desk.ts`, so the swap asks `main.ts` for a full repaint.
 
 export const repaintApp: Slot<() => void> = createSlot("repaintApp");
+
+/** A message in the app's toast from outside main.ts (the Map background dialog). */
+export const showStatus: Slot<(message: string, kind?: "ok" | "error") => void> = createSlot("showStatus");

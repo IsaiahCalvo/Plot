@@ -68,6 +68,36 @@ export function paintShapeFill(page: PdfPageBuilder, shape: Shape, dx: number, d
   page.restore();
 }
 
+/** The credit an OpenStreetMap outline carries (ODbL). A hand-traced outline needs none. */
+export const OSM_CREDIT = "Outline from OpenStreetMap";
+export const OSM_CREDIT_PT = 6;
+
+/** Where the credit sits, Viewport inches. Null for any other Shape. */
+export function osmCreditAt(shape: Shape): Point | null {
+  const geom = shape.geom;
+  if (geom.kind !== "polyline" || geom.source !== "osm" || geom.points.length === 0) {
+    return null;
+  }
+  // Just under the lowest corner, so it sits by the building even when the building is turned.
+  const low = geom.points.reduce((a, b) => (b.yIn > a.yIn ? b : a));
+  return { xIn: low.xIn - 0.5, yIn: low.yIn + 0.04 + OSM_CREDIT_PT / 72 };
+}
+
+export function paintOsmCredit(page: PdfPageBuilder, shape: Shape, dx: number, dy: number): void {
+  const at = osmCreditAt(shape);
+  if (at) {
+    // A white halo keeps it readable over a printed photo.
+    page.haloTextIn({ xIn: at.xIn + dx, yIn: at.yIn + dy, text: OSM_CREDIT, sizePt: OSM_CREDIT_PT, color: "#333333", halo: "#ffffff" });
+  }
+}
+
+export function osmCreditSvg(shape: Shape, px: number): string {
+  const at = osmCreditAt(shape);
+  return at
+    ? `<text class="osm-credit" x="${at.xIn * px}" y="${at.yIn * px}" font-family="Arial, Helvetica, sans-serif" font-size="${(OSM_CREDIT_PT / 72) * px}" fill="#333" stroke="#fff" stroke-width="${0.02 * px}" paint-order="stroke" pointer-events="none">${OSM_CREDIT}</text>`
+    : "";
+}
+
 /** The same fill as SVG under the Shape's stroke on the desk, `px` per inch. */
 export function shapeFillSvg(shape: Shape, px: number): string {
   const found = shapeFill(shape);

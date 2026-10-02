@@ -550,7 +550,10 @@ export type PlotAction =
       readonly points: readonly DrawPoint[];
       readonly stroke?: Partial<StrokeStyle>;
       readonly fill?: PolylineFill;
-      /** A traced outline's first edge: the Underlay takes it as the building axis when it has none. */
+      /** "osm": a starter outline from OpenStreetMap; it prints a credit beside it. */
+      readonly source?: "osm";
+      /** A traced
+ outline's first edge: the Underlay takes it as the building axis when it has none. */
       readonly traceAxisDeg?: number;
     }
   /** Fill on closed Polylines (trace.ts): gray, hatch, white, or none. */
@@ -1713,7 +1716,7 @@ function patchingInStep(before: PlotDocument, after: PlotDocument): PlotDocument
   return shape(synced) === shape(after) ? after : synced;
 }
 
-const HELD_VERBS: ReadonlySet<string> = new Set(["move", "copy", "rotate", "scale", "mirror", "array", "polar", "paste", "align"]);
+const HELD_VERBS: ReadonlySet<string> = new Set(["move", "copy", "rotate", "scale", "mirror", "array", "polar", "paste", "align", "match"]);
 
 /**
  * The edits that put a Device, Shape or Marker somewhere, and how the frame

@@ -2,7 +2,9 @@ import type { PlotAction } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { POLYLINE_FILLS, type PolylineFill, type Shape } from "../document/shapes.ts";
 import { axisWords, sheetAxisDeg, traceOf } from "../document/trace.ts";
-import { setTraceMode } from "../sheet/draw-ui.ts";
+import { setMatchMode, setTraceMode } from "../sheet/draw-ui.ts";
+import type { PickItem } from "../document/select.ts";
+
 import { paintCommandPrompt } from "./command-bar.ts";
 
 import { panelAction, ppKit } from "./selection-panel.ts";
@@ -40,6 +42,7 @@ export function traceSectionHtml(sheet: Sheet): string {
       : "";
   const rows = `
     ${ppKit.row("Outline", start)}
+    ${ppKit.row("Map", `<button type="button" class="p-btn" data-map-open title="A map of the site to scale, and the building outline from OpenStreetMap" ${off}>${icon("map", 14)}<span>Map and outline…</span></button>`)}
     ${ppKit.row("Square to", square)}
     ${note}
     ${ppKit.row("PDF", print)}`;
@@ -64,6 +67,37 @@ export function fillRowHtml(shapes: readonly Shape[]): string {
   return ppKit.row("Fill", ppKit.selectBox(`data-shape-fill="${ids}" ${off}`, options, "Fill"));
 }
 
+/**
+ * Line up on picked outlines over a photo: two clicks on the outline, two on
+ * the photo, and the pick moves, turns and grows to match. "" otherwise.
+ */
+export function lineUpRowHtml(sheet: Sheet, items: readonly { kind: string; id: string }[]): string {
+  const picks = items.filter((item) => item.kind === "shape" || item.kind === "device");
+  const hasOutline = sheet.shapes.some((shape) => picks.some((item) => item.id === shape.id) && shape.geom.kind === "polyline" && shape.geom.closed);
+  if (!sheet.viewport.underlay || !hasOutline) {
+    return "";
+  }
+  const off = ppKit.canEdit() ? "" : "disabled";
+  const ids = ppKit.esc(picks.map((item) => `${item.kind}:${item.id}`).join(","));
+  installTracePanelListeners();
+  return ppKit.row(
+    "Line up",
+    `<button type="button" class="p-btn" data-line-up="${ids}" title="Click two corners of the outline, each followed by the same corner on the photo" ${off}>${icon("move", 14)}<span>Match 2 points</span></button>`,
+  );
+}
+
+/** Arms Polyline from the dock as Line up for these picks. */
+export function startLineUp(items: readonly PickItem[]): boolean {
+  const button = document.querySelector<HTMLButtonElement>('[data-desk-tool="polyline"]');
+  if (!button || button.disabled || items.length === 0) {
+    return false;
+  }
+  button.click();
+  setMatchMode(items);
+  paintCommandPrompt(document, "polyline", 0);
+  return true;
+}
+
 function sheetId(): string {
   return (document.querySelector("[data-desk]") as HTMLElement | null)?.dataset.sheetId ?? "";
 }
@@ -86,6 +120,16 @@ export function startTrace(sheetAxis: number | null): boolean {
 
 function onClick(event: MouseEvent): void {
   const from = event.target instanceof Element ? event.target : null;
+  const lineUp = from?.closest<HTMLElement>("[data-line-up]:not(:disabled)");
+  if (lineUp) {
+    const items = (lineUp.dataset.lineUp ?? "")
+      .split(",")
+      .map((pair) => pair.split(":"))
+      .filter((pair): pair is ["shape" | "device", string] => (pair[0] === "shape" || pair[0] === "device") && Boolean(pair[1]))
+      .map(([kind, id]) => ({ kind, id }));
+    startLineUp(items);
+    return;
+  }
   const start = from?.closest<HTMLElement>("[data-trace-start]:not(:disabled)");
   if (start) {
     const axis = start.dataset.traceStart ? Number(start.dataset.traceStart) : null;

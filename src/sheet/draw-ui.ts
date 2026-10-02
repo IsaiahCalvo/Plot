@@ -5,7 +5,8 @@ import type { Device } from "../document/device.ts";
 import { constrainSegmentTo15, distance, samePoint, MIN_SEGMENT_IN, type Point } from "../document/geom.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import type { PlotSelection, Sheet } from "../document/model.ts";
-import { selectionItems } from "../document/select.ts";
+import { selectionItems, type PickItem } from "../document/select.ts";
+
 import { viewportBoxInches } from "../document/sheet.ts";
 import { apertureInches, snapPoint, type SnapAxis, type SnapHit } from "../document/snap.ts";
 import { calloutAnchor, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom } from "../document/shapes.ts";
@@ -17,7 +18,7 @@ import { edgeSnap, warmEdgeField } from "./trace-edge-cache.ts";
 
 
 import { textBackgroundOf } from "../document/text-background.ts";
-import { shapeFillSvg } from "../document/print-fill.ts";
+import { osmCreditSvg, shapeFillSvg } from "../document/print-fill.ts";
 import {
   bodyInsetIn,
   dragOutPassesGate,
@@ -135,7 +136,9 @@ export type DrawCommit =
   | { readonly type: "drawText"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly text?: string }
   | { readonly type: "drawCallout"; readonly tip: Point; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly text?: string }
   | { readonly type: "drawView"; readonly a: Point; readonly b: Point }
-  | { readonly type: "drawPathway"; readonly points: readonly Point[] };
+  | { readonly type: "drawPathway"; readonly points: readonly Point[] }
+  /** Line up (two-point match): the pick's two points and where each lands. */
+  | { readonly type: "matchPoints"; readonly items: readonly PickItem[]; readonly from: readonly [Point, Point]; readonly to: readonly [Point, Point] };
 
 type DrawSession = {
   sheetId: string;
@@ -381,6 +384,9 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   if (tool === "polygon" && traceMode) {
     return traceHint(pending);
   }
+  if (tool === "polyline" && matchPick) {
+    return MATCH_PROMPTS[Math.min(pending, 3)]!;
+  }
   if (tool === "polygon" && pending > 0) {
     return pending < 3 ? "Set another point" : "Set another point, or the first point to close";
   }
@@ -620,7 +626,7 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     }
   } else if (geom.kind === "polyline") {
     const d = pathFromPoints(geom.points, px, geom.closed);
-    visible = `${shapeFillSvg(shape, px)}<path ${attrs} d="${d}" />`;
+    visible = `${shapeFillSvg(shape, px)}<path ${attrs} d="${d}" />${osmCreditSvg(shape, px)}`;
     extras = `<path ${hit} d="${d}" />`;
   } else if (geom.kind === "rectangle") {
     const x = Math.min(geom.a.xIn, geom.b.xIn) * px;
@@ -1034,6 +1040,9 @@ export function ensureDrawSession(input: {
   if (input.tool !== "polygon") {
     traceMode = false;
   }
+  if (input.tool !== "polyline") {
+    matchPick = null;
+  }
   if (!session || session.sheetId !== input.sheetId || session.tool !== input.tool) {
     session = {
 
@@ -1129,6 +1138,28 @@ export function isTraceMode(): boolean {
   return traceMode;
 }
 
+/**
+ * Line up (two-point match): Polyline's clicks read as a corner on the picked
+ * outline, the same corner on the photo, a second corner, and its spot. Four
+ * clicks make one `matchPoints` commit; nothing is drawn.
+ */
+let matchPick: readonly PickItem[] | null = null;
+
+export function setMatchMode(items: readonly PickItem[] | null): void {
+  matchPick = items && items.length > 0 ? items : null;
+}
+
+export function isMatchMode(): boolean {
+  return matchPick !== null;
+}
+
+const MATCH_PROMPTS = [
+  "Line up: set a corner of the outline",
+  "Set the same corner on the photo",
+  "Set a second corner of the outline, far from the first",
+  "Set that corner on the photo",
+];
+
 /** The axis the live session squares to: one its first edge just set, else the Sheet's. */
 function liveAxis(live: DrawSession | null, sheet: Sheet): number | null {
   return live?.traceAxisDeg ?? sheetAxisDeg(sheet);
@@ -1176,7 +1207,8 @@ export function resolveDrawPoint(input: {
   if (traceMode) {
     warmEdgeField(input.sheet);
   }
-  const axis = segmentTool && from && !freeFirstEdge ? segmentAxis(from, input.cursor, input.shift, axisDeg) : null;
+  // Line up's clicks hop between the outline and the photo: no squaring between them.
+  const axis = segmentTool && from && !freeFirstEdge && !matchPick ? segmentAxis(from, input.cursor, input.shift, axisDeg) : null;
   // A Pathway point pressed on a Device lands on its middle, and the route serves it.
   const device = live?.tool === "pathway" ? deviceUnder(input.sheet, input.devices, input.cursor) : null;
   if (live && device) {
@@ -1270,7 +1302,8 @@ export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-poly
     return null;
   }
   const last = session.points[session.points.length - 1];
-  if (last && samePoint(last, point)) {
+  // Line up may click the same spot twice: a corner already where it belongs.
+  if (last && samePoint(last, point) && !matchPick) {
     return "pending";
   }
   if (session.tool === "wall" && session.points.length >= 3 && samePoint(session.points[0]!, point, 1e-6)) {
@@ -1297,6 +1330,9 @@ export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-poly
   }
   session.points = [...session.points, point];
   session.cursor = point;
+  if (matchPick && session.tool === "polyline" && session.points.length >= 4) {
+    return finishDraw();
+  }
   if (traceMode && session.tool === "polygon" && session.points.length === 2 && session.sheetAxis == null && session.traceAxisDeg == null) {
     session.traceAxisDeg = axisFromEdge(session.points[0]!, point);
   }
@@ -1345,6 +1381,12 @@ export function finishDraw(): DrawCommit | null {
     const commit = { type: "drawPathway" as const, points: pathwayDraft.shape === "freehand" ? freehandRoute(pts) : pts };
     resetDrawSession();
     return commit;
+  }
+  if (tool === "polyline" && matchPick) {
+    const items = matchPick;
+    matchPick = null;
+    resetDrawSession();
+    return pts.length >= 4 ? { type: "matchPoints" as const, items, from: [pts[0]!, pts[2]!], to: [pts[1]!, pts[3]!] } : null;
   }
   if (tool === "polyline" && pts.length >= 2) {
     const commit = { type: "drawPolyline" as const, points: pts, stroke };

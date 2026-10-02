@@ -34,6 +34,7 @@ import {
   historyFacts,
   repaintApp,
   currentDocument,
+  showStatus,
   historyStep,
   saveState,
   selection,
@@ -100,6 +101,7 @@ import { planTextNow } from "./document/plan-text-read.ts";
 import { TAG_AT_MAX_IN } from "./document/device.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
 import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
+import "./shell/map-dialog.ts";
 import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
 import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawer } from "./shell/bind-chrome.ts";
 import { chromeState, openLeftPanel, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
@@ -3636,6 +3638,11 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
   }
+  if (commit.type === "matchPoints") {
+    await lineUpCommit(commit);
+    return;
+  }
+
   try {
     // A Pathway is not a Shape: it carries its own id, and is picked by it.
     const pathwayId = commit.type === "drawPathway" ? crypto.randomUUID() : null;
@@ -3697,7 +3704,30 @@ function focusZoneName(): void {
 }
 
 /** Every draw commit that makes a Shape: all but a Pathway. */
-type ShapeCommit = Exclude<DrawCommit, { readonly type: "drawPathway" }>;
+type ShapeCommit = Exclude<DrawCommit, { readonly type: "drawPathway" } | { readonly type: "matchPoints" }>;
+
+/** Line up (two-point match): the pick moves, turns and grows as one step, then stays picked. */
+async function lineUpCommit(commit: Extract<DrawCommit, { readonly type: "matchPoints" }>): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  const sheetId = state.selectedSheetId;
+  try {
+    state.document = applyTracked({ document: state.document, action: { type: "editVerb", sheetId, edit: { verb: "match", items: commit.items, from: commit.from, to: commit.to } } });
+    state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: [...commit.items] } });
+    state.tool = "select";
+    resetDrawSession();
+    await persistOpen("Saved Shape");
+    // The desk opened a fresh Polyline run after the commit; Line up is done.
+    resetDrawSession();
+    setStatus("Lined up. Check a third corner against the photo.");
+  } catch (error) {
+    state.tool = "select";
+    resetDrawSession();
+    setStatus(error instanceof Error ? error.message : "Plot can't line that up", "error");
+  }
+  render();
+}
 
 function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
   if (commit.type === "drawWalls") {
@@ -4807,6 +4837,10 @@ function provideSlots(): void {
     render();
   });
   currentDocument.provide(() => state.document);
+  showStatus.provide((message, kind = "ok") => {
+    setStatus(message, kind);
+    render();
+  });
   historyStep.provide((direction) => void (direction === "undo" ? undoStep() : redoStep()));
   // Enlarged closet plans (G14): the command, and each change as one undo step.
   installEnlargedPlanCommand();
