@@ -348,7 +348,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     drawShapes(page, sheet, "strokes", planText);
     drawShapes(page, sheet, "text");
     // Devices and their tags are the top annotation layer: no arrow or callout prints over a tag.
-    drawDevices(page, document, sheet);
+    drawDevices(page, document, sheet, planText);
     drawMarkers(page, sheet);
     page.restore();
     drawViewportEdge(page, sheet);

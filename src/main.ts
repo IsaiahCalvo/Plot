@@ -86,6 +86,7 @@ import { changedSlots, clearDirtySlots, onSlotPatched, patchSlots, splitSlots, t
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
 import { paperTagsFor } from "./document/print-devices.ts";
+import { planTextNow } from "./document/plan-text-read.ts";
 import { TAG_AT_MAX_IN } from "./document/device.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
 import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
@@ -748,7 +749,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   if (names.includes("devices")) {
     // New marks carry no tag layout yet; it is measured once, reads before writes.
     const desk = app.querySelector<HTMLElement>("[data-desk]");
-    if (desk) layoutDeviceTags(desk, paperTagsFor(state.document, sheet));
+    if (desk) layoutDeviceTags(desk, paperTagsFor(state.document, sheet, planTextNow(sheet)));
     syncDeviceTabStop(app);
   }
   refreshScheduleGrid(state.document);
@@ -3280,7 +3281,7 @@ async function moveDevices(deviceIds: readonly string[], dxIn: number, dyIn: num
 function moveTag(deviceId: string, dxIn: number, dyIn: number): void {
   if (!state.document || !state.selectedSheetId) return;
   const sheet = findSheet(state.document, state.selectedSheetId);
-  const box = sheet ? paperTagsFor(state.document, sheet).get(deviceId)?.box : undefined;
+  const box = sheet ? paperTagsFor(state.document, sheet, planTextNow(sheet)).get(deviceId)?.box : undefined;
   if (!box) return;
   const hold = (value: number): number => Math.round(Math.min(TAG_AT_MAX_IN, Math.max(-TAG_AT_MAX_IN, value)) * 1000) / 1000;
   const at = { dxIn: hold((box.left + box.right) / 2 + dxIn), dyIn: hold((box.top + box.bottom) / 2 + dyIn) };

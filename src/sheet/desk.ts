@@ -94,6 +94,7 @@ import { UNDERLAY_FADED_MATRIX } from "../document/underlay-display.ts";
 import { layoutDeviceTags } from "./device-tags.ts";
 import { refreshUnderlayDetail } from "./underlay-detail.ts";
 import { paperTagsFor } from "../document/print-devices.ts";
+import { planTextNow } from "../document/plan-text-read.ts";
 import { reattachTextEditor } from "./text-edit.ts";
 import { createDoubleTapTracker, DOUBLE_TAP_TOUCH_SLOP_PX } from "./double-tap.ts";
 export { underlayPaintKey } from "./underlay-paint-key.ts";
@@ -615,7 +616,7 @@ export function bindDesk(input: {
           );
         }
       }
-      if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet));
+      if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)));
     });
   };
 
@@ -1141,7 +1142,7 @@ export function bindDesk(input: {
   if (typeof document !== "undefined" && document.fonts) {
     void document.fonts.ready.then(() => {
       if (desk.isConnected) {
-        if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet));
+        if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)));
       }
     });
   }

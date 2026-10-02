@@ -54,6 +54,8 @@ const RING_COST = 30;
 const LINE_COST = 8;
 /** A bubble in a camera's view costs more than a ring out. */
 const IN_VIEW_COST = RING_COST * 1.5;
+/** A bubble on the architect's words (a room name) costs a bit more than on a line. */
+const TEXT_COST = 12;
 
 /** Does a bubble out along `degrees` (screen, y down) sit in the camera's view? */
 function inView(aim: BubbleInput["aim"], degrees: number): boolean {
@@ -115,7 +117,14 @@ function crowdOrder(items: readonly BubbleInput[], r: number): number[] {
  * plan's drawn lines (Walls, Shapes) in the same inches; `bounds` the
  * Viewport's clear box.
  */
-export function placeBubbles(items: readonly BubbleInput[], diameterIn: number, lines: readonly Segment[] = [], bounds?: Rect): BubblePlace[] {
+export function placeBubbles(
+  items: readonly BubbleInput[],
+  diameterIn: number,
+  lines: readonly Segment[] = [],
+  bounds?: Rect,
+  /** The plan's own words (plan-text.ts), same inches: a bubble keeps off room names when it can. */
+  texts: readonly Rect[] = [],
+): BubblePlace[] {
   const r = diameterIn / 2;
   const grow = (box: Rect, by: number): Rect => ({ left: box.left - by, top: box.top - by, right: box.right + by, bottom: box.bottom + by });
   const glyphs = new BoxGrid<number>(Math.max(diameterIn * 2, 0.25));
@@ -125,6 +134,8 @@ export function placeBubbles(items: readonly BubbleInput[], diameterIn: number, 
   const rects = items.map((item): Rect => ({ left: item.cx - item.w / 2, top: item.cy - item.h / 2, right: item.cx + item.w / 2, bottom: item.cy + item.h / 2 }));
   rects.forEach((rect, index) => glyphs.add(rect, index));
   for (const line of lines) walls.add(segmentBox(line), line);
+  const words = new BoxGrid<Rect>(Math.max(diameterIn * 2, 0.25));
+  for (const text of texts) words.add(text, text);
   const out: BubblePlace[] = items.map(() => ({ dx: 0, dy: 0 }));
   for (const index of crowdOrder(items, r)) {
     const item = items[index]!;
@@ -159,6 +170,9 @@ export function placeBubbles(items: readonly BubbleInput[], diameterIn: number, 
       }
       walls.near(disc, (line) => {
         if (segmentNear(line, x, y) < r) cost += LINE_COST;
+      });
+      words.near(disc, (text) => {
+        if (circleHitsRect(x, y, r, text)) cost += TEXT_COST;
       });
       if (!pick.best || cost < pick.best.cost) pick.best = { place, cost };
     };

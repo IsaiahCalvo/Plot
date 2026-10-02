@@ -4,6 +4,7 @@ import { roundedBoxPath } from "./print-shapes.ts";
 import { DEFAULT_TAG_PT, MIN_TAG_PT, findBlock, placedDevicesOnSheet, type Device, type Stencil } from "./device.ts";
 import { isLayerHidden, LAYER_VIEW_CONES } from "./layers.ts";
 import { deviceViewCone } from "./view-cone-resolve.ts";
+import type { PlanTextBox } from "./plan-text.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { figureOperators } from "./print-figures.ts";
@@ -106,6 +107,8 @@ export function printedTags(
   bubbleIn?: number,
   /** Cameras whose cones show (coneAims): their bubbles keep off the view. */
   aims?: ReadonlyMap<string, ConeAim>,
+  /** The plan's own words in the Viewport's inches (plan-text-read.ts). */
+  planText?: readonly PlanTextBox[],
 ): PrintedTag[] {
   const sizePt = tagSizePt(projectPt);
   const items = devices.map((device) => {
@@ -118,7 +121,7 @@ export function printedTags(
     return { device, cx, cy, sizePt, w, h, glyph };
   });
   items.sort((a, b) => a.glyph.top - b.glyph.top || a.glyph.left - b.glyph.left);
-  if (bubbleIn) return printedBubbles(items, obstacles, originX, originY, bubbleIn, bounds, aims);
+  if (bubbleIn) return printedBubbles(items, obstacles, originX, originY, bubbleIn, bounds, aims, planText);
   // The screen's 1-2 px gaps are in screen px; at 100% they are 1/96 in each,
   // which placeTags adds in its own units, so scale in and out of px.
   const px = PRINT_PX_PER_IN;
@@ -192,6 +195,7 @@ function printedBubbles(
   diameterIn: number,
   bounds?: { left: number; top: number; right: number; bottom: number },
   aims?: ReadonlyMap<string, ConeAim>,
+  planText: readonly PlanTextBox[] = [],
 ): PrintedTag[] {
   const r = diameterIn / 2;
   const places = placeBubbles(
@@ -199,6 +203,7 @@ function printedBubbles(
     diameterIn,
     obstacles.map((seg) => ({ a: { x: originX + seg.a.xIn, y: originY + seg.a.yIn }, b: { x: originX + seg.b.xIn, y: originY + seg.b.yIn } })),
     bounds,
+    planText.map((box) => ({ left: originX + box.x0, top: originY + box.y0, right: originX + box.x1, bottom: originY + box.y1 })),
   );
   return items.map((item, index) => {
     const place = places[index]!;
@@ -238,10 +243,11 @@ export function sheetBubbleIn(document: TagDocument, devices: readonly Device[])
  * Device id. Worked out once per change to the Sheet or the Devices, never per
  * zoom or selection, so a tag never jumps sides while he works.
  */
-export function paperTagsFor(document: TagDocument, sheet: Sheet): ReadonlyMap<string, PaperTag> {
+export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: readonly PlanTextBox[]): ReadonlyMap<string, PaperTag> {
   const pt = tagSizePt(document.tagSizePt);
   const cached = tagCache.get(sheet);
-  const key = [document.typicals, document.cableTypes, document.tagStyle];
+  // The plan's words land a moment after the Sheet opens; then the tags lay out again.
+  const key = [document.typicals, document.cableTypes, document.tagStyle, planText];
   if (cached && cached.devices === document.devices && cached.pt === pt && cached.key.every((item, index) => item === key[index])) {
     return cached.tags;
   }
@@ -250,7 +256,7 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet): ReadonlyMap<s
   );
   const bubbleIn = sheetBubbleIn(document, devices);
   const tags = new Map<string, PaperTag>();
-  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet))) {
+  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), planText)) {
     tags.set(tag.device.id, { box: tag.box, sizePt: tag.sizePt, ...(bubbleIn ? { bubbleIn } : {}), ...(tag.leader ? { leader: tag.leader } : {}) });
   }
   tagCache.set(sheet, { devices: document.devices, pt, key, tags });
@@ -258,7 +264,7 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet): ReadonlyMap<s
 }
 
 /** Every placed Device on a visible layer: its Block figure, then its tag. */
-export function drawDevices(page: PdfPageBuilder, document: TagDocument & { stencil: Stencil }, sheet: Sheet): void {
+export function drawDevices(page: PdfPageBuilder, document: TagDocument & { stencil: Stencil }, sheet: Sheet, planText?: readonly PlanTextBox[]): void {
   const view = viewportBoxInches(sheet);
   const devices = placedDevicesOnSheet(document.devices, sheet.id).filter(
     (device): device is Placed => device.placement.kind === "placed" && !isLayerHidden(sheet.layerStates, device.layerId),
@@ -281,7 +287,7 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
     }
   }
   const bubbleIn = sheetBubbleIn(document, devices);
-  const tags = printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet));
+  const tags = printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), planText);
   drawLeaders(page, tags, view.x, view.y);
   if (bubbleIn) {
     for (const tag of tags) drawBubble(page, document, tag, bubbleIn, view.y);
