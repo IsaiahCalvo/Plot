@@ -2,41 +2,34 @@
 
 ## Audit rounds
 
-Six rounds, each by a new auditor that rendered Plot and Schneider's pages at 400 dpi. Reports are in `audit/`.
+Six rounds, each a new auditor at 400 dpi. Reports: `audit/`.
 
-| Round | Must fix | Should fix |
-|---|---|---|
-| 1 | 7 | 16 |
-| 2 | 5 | 8 |
-| 3 | 0 | 6 |
-| 4 | 0 | 2 |
-| 5 | 0 | 2 |
-| 6 | 0 | 0, **pass** |
+Must fix by round: 7, 5, 0, 0, 0, 0. Should fix: 16, 8, 6, 2, 2, 0. Round 6 **passes**.
 
 Twelve items are left for you to decide.
 
 ## What I fixed
 
-- **Access:** door names now read D-1-01. Device List uses SE-011's codes, such as CR(T1),DC(T1). There are new Access Control Board and Device Power columns. Terminations name the board port, input and lock output from Section H, one per line.
+- **Access:** D-1-01 names, SE-011's Device List codes, Board and Device Power columns, and terminations from Section H, one per line.
 - **Camera:** Fixed and Mini-Dome Camera, Indoor, Recessed.
 - **AV:** new Termination Board and Port columns.
-- **Print:** the title is now small, headers and codes are centered, and merged cells sit in the middle. The "−" sign no longer prints as "?".
+- **Print:** small title, centered headers and codes, merged cells in the middle; "−" no longer prints as "?".
 - **Rooms:** a Zone you draw now fills a blank Location.
 
 ## What is left (the old list)
 
-- **Lengths and routes:** cable runs read them off the drawn pathways. The BOM adds up the feet for each cable.
-- **Panels and closets:** Termination Location is the closet, such as MDF (1-10). The panel comes from the cable you landed, the Panel field, the door's closet, then the floor. The BOM lists the head end.
-- **Typing:** the Access, Cable and AV schedules take typing in their white cells, with one undo step. The BOM stays read-only.
+- **Lengths and routes:** read off the drawn pathways; the BOM adds the feet.
+- **Panels and closets:** Termination Location is the closet, MDF (1-10). The panel comes from the landed cable, the Panel field, the door's closet, then the floor. The BOM lists the head end.
+- **Typing:** white cells in Access, Cable and AV take typing, one undo step each. The BOM stays read-only.
 - **No panel:** a door with no panel is out of step.
 
-Proof: type check clean, 161 test files pass, and `scripts/schedules-walk.mjs` passes 13 of 13 at 1440 and 390 wide.
+Proof: type check clean, all tests pass, `scripts/schedules-walk.mjs` 13 of 13 at 1440 and 390 wide.
 
 ## Still open
 
 - Amplifiers have no record, so AV says "Amplifier".
 - Some library parts lack a maker.
-- Wire colors, lock fail-safe or fail-secure, and switch ports are not in the model.
+- Wire colors, lock fail-safe or secure, and switch ports are not in the model.
 
 ## Questions for Isaiah
 
