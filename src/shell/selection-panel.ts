@@ -737,6 +737,9 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
   } else if (field.dataset.ppBlackSymbols !== undefined) {
     const black = field.value === "black";
     send({ type: "setSymbolStyle", blackSymbols: black }, black ? "Symbols print in black" : "Symbols print in color");
+  } else if (field.dataset.ppPaper !== undefined) {
+    const small = field.value === "ansiB";
+    send({ type: "setPrintPaper", paper: small ? "ansiB" : "archD" }, small ? "The set prints on 11 x 17" : "The set prints on Arch D");
   } else if (field.dataset.tbpOwnSite !== undefined) {
     const edit = ownSiteSelectAction(field);
     if (edit) send(edit.action, edit.done);
@@ -896,7 +899,12 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
       { value: "color", label: "Color", on: !document.blackSymbols },
       { value: "black", label: "Black", on: Boolean(document.blackSymbols) },
     ], "Symbol ink on the PDF"))}
-    <p class="pp-note">Color reads best on an aerial. Pick Black for a black-and-white plan.</p>`;
+    <p class="pp-note">Color reads best on an aerial. Pick Black for a black-and-white plan.</p>
+    ${row("Paper", selectBox(`data-pp-paper ${canEdit() ? "" : "disabled"}`, [
+      { value: "archD", label: "Arch D (36 x 24)", on: document.printPaper !== "ansiB" },
+      { value: "ansiB", label: "11 x 17", on: document.printPaper === "ansiB" },
+    ], "Paper size for the whole set"))}
+    <p class="pp-note">One size for the whole set. On 11 x 17 each Sheet shrinks to fit, so a printed scale no longer measures true.</p>`;
   const project = section("project", "Project", projectRows + addFrontHtml(document));
   if (!sheet) {
     return `${project}<p class="pp-empty">Open a Sheet to see its settings.</p>`;

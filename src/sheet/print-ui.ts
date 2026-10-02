@@ -11,6 +11,7 @@ import { setWarnings, setWarningText, type SetWarning } from "../document/issue-
 import { bindRecordToggle, readRecordFields, recordDefaults, recordHtml, type RecordFields } from "./print-issue-record.ts";
 import { panelJob, type PanelFinding } from "../document/panel-layout/index.ts";
 import { tbdTypicals, tbdTypicalText, tbdWarnings, tbdWarningText, type TbdTypical, type TbdWarning } from "../document/typical-issue.ts";
+import { paperName } from "../document/pdf-write.ts";
 
 /** main.ts fills this: close Issue, open the Device's Sheet with it picked. */
 export const showTbdDevice = createSlot<(deviceId: string) => void>("showTbdDevice");
@@ -70,6 +71,8 @@ export type PrintPrompt = Partial<RecordFields> & {
   readonly footerIn: string;
   readonly error: string;
   readonly pageCount: number;
+  /** The set's paper, in words: "Arch D" or "11 x 17". */
+  readonly paper?: string;
   /** Title block fields that will not fit their box even shrunk (critique 4, finding 3). */
   readonly overflows?: readonly TitleOverflow[];
   /** Network cells the Patching Sheets would print wrong (review 8). */
@@ -101,6 +104,7 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     footerIn: String(style.footerIn),
     error: "",
     pageCount: count,
+    paper: paperName(document.printPaper),
     overflows: titleBlockOverflows(issuedSheets(document)),
     network: networkWarnings(document),
     tbd: tbdWarnings(document),
@@ -235,7 +239,7 @@ function previewLine(prompt: PrintPrompt): string {
   if (count === 0) {
     return "That range has no Sheets in it.";
   }
-  return `${count} Arch D Sheet${count === 1 ? "" : "s"} in one PDF.`;
+  return `${count} ${prompt.paper ?? "Arch D"} Sheet${count === 1 ? "" : "s"} in one PDF.`;
 }
 
 /**
@@ -259,13 +263,13 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
     ? `<p class="field-error p-foot-note" data-print-error>${escapeAttr(prompt.error)}</p>`
     : `<p class="print-preview p-foot-note" data-print-preview>${escapeAttr(previewLine(prompt))}</p>`;
   return `
-    <div class="dialog-backdrop" data-print-dialog data-page-count="${prompt.pageCount}">
+    <div class="dialog-backdrop" data-print-dialog data-page-count="${prompt.pageCount}" data-paper="${escapeAttr(prompt.paper ?? "Arch D")}">
       <div class="dialog print-dialog" role="dialog" aria-modal="true" aria-labelledby="print-set-title" tabindex="-1">
         <div class="dialog-head">
           <h2 id="print-set-title">Issue</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-print-cancel aria-label="Close" ${disabled}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
-        <p class="dialog-sub">One PDF of this Project's Sheets. Every page is Arch D.</p>
+        <p class="dialog-sub">One PDF of this Project's Sheets. Every page is ${escapeAttr(prompt.paper ?? "Arch D")}.</p>
         <form id="print-set-form" novalidate>
           <div class="print-body">
             <div class="p-row"><span class="p-label" id="print-pages-label">Pages</span>
@@ -389,12 +393,12 @@ export function bindPrintDialog(input: {
     });
   });
   const preview = dialog.querySelector<HTMLElement>("[data-print-preview]");
-  const base = { pageCount: Number(dialog.getAttribute("data-page-count") ?? "0") };
+  const base = { pageCount: Number(dialog.getAttribute("data-page-count") ?? "0"), paper: dialog.getAttribute("data-paper") ?? "Arch D" };
   dialog.querySelectorAll<HTMLInputElement>("[data-print-from], [data-print-to]").forEach((field) => {
     field.addEventListener("input", () => {
       if (preview) {
         const patch = readFields(dialog);
-        preview.textContent = previewLine({ ...(patch as PrintPrompt), kind: kind(), pageCount: base.pageCount, error: "" });
+        preview.textContent = previewLine({ ...(patch as PrintPrompt), kind: kind(), pageCount: base.pageCount, paper: base.paper, error: "" });
       }
     });
   });

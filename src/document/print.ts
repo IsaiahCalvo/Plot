@@ -78,6 +78,8 @@ export type PrintDocument = {
   readonly devices: readonly Device[];
   readonly patchingTableStyle: PatchingTableStyle;
   readonly tagSizePt?: number;
+  /** The set's one paper size; Arch D when absent. */
+  readonly printPaper?: import("./pdf-write.ts").PrintPaper;
   /** For the split bubbles and the detail Sheets; a document from before Typicals has none. */
   readonly typicals?: readonly Typical[];
   readonly cableTypes?: readonly CableType[];
@@ -438,7 +440,7 @@ export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope
   // The plan's words, read as the desk reads them, so each Zone tag steps off the architect's label in the same spot.
   const words = await Promise.all(sheets.map((sheet) => (isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) ? Promise.resolve([]) : loadPlanText(sheet).catch(() => []))));
   const built = sheets.map((sheet, index) => renderSheetPage(document, sheet, sources.get(sheet.id) ?? null, words[index] ?? []));
-  const bytes = await writeArchDPdf(built.map((item) => item.page));
+  const bytes = await writeArchDPdf(built.map((item) => item.page), document.printPaper ?? "archD");
   return attachPdfUnderlays(bytes, built.map((item) => item.use));
 }
 

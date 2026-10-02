@@ -399,6 +399,8 @@ export type PlotDocument = {
    * draws on colored Google Earth images (Isaiah, 2026-10-02).
    */
   readonly blackSymbols?: true;
+  /** The set's one paper size (Isaiah, 2026-10-02): 11 x 17 for the whole set. Missing: Arch D. */
+  readonly printPaper?: "ansiB";
   /** Highest tag number ever given per Series and floor (tag-counters.ts). Missing is seeded from the Devices. */
   readonly tagCounters?: TagCounters;
   /** The Project's cable codes (A1, L, E2), seeded from the EDC list; the Legend prints them. */
@@ -436,6 +438,7 @@ export type PlotAction =
   | LinkAction
   | { readonly type: "renameProject"; readonly name: string }
   | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number; readonly blackSymbols?: boolean }
+  | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
   | {
@@ -1767,6 +1770,12 @@ function applyActionCore(input: {
     }
   }
   switch (action.type) {
+    case "setPrintPaper": {
+      if (action.paper !== "archD" && action.paper !== "ansiB") throw new PlotDocumentError("Pick Arch D or 11 x 17");
+      if ((document.printPaper ?? "archD") === action.paper) return document;
+      const { printPaper: _was, ...rest } = document;
+      return { ...rest, ...(action.paper === "ansiB" ? { printPaper: "ansiB" as const } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    }
     case "setSymbolStyle": {
       const symbolSizeIn = action.symbolSizeIn === undefined ? projectSymbolSizeIn(document) : wrapDeviceError(() => requireSymbolSize(action.symbolSizeIn!));
       const tagSizePt = action.tagSizePt === undefined ? projectTagPt(document) : wrapDeviceError(() => requireTagSize(action.tagSizePt!));
@@ -2986,6 +2995,7 @@ export function parsePlot(text: string): PlotDocument {
     })(),
     lastOpenSheetId: parseLastOpenSheetId(raw.lastOpenSheetId),
     ...parseSymbolStyle(raw, catalog.stencil, catalog.devices),
+    ...(raw.printPaper === "ansiB" ? { printPaper: "ansiB" as const } : {}),
     // A PLT from before the counter seeds it from its highest tag; a saved one is never lowered.
     tagCounters: raiseTagCounters(catalog.stencil, catalog.devices, parseTagCounters(raw.tagCounters)),
     // A PLT from before Typicals: the EDC cable list, no Typicals, tags in auto style.
