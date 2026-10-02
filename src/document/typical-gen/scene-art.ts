@@ -68,6 +68,7 @@ export function placeArt(artId: string, a: SceneArt, same: boolean, tag = "camer
     w: p.w,
     fill: p.fill,
     dash: p.dash,
+    ...(p.stroke ? { stroke: p.stroke } : {}),
     tag,
   }));
 }

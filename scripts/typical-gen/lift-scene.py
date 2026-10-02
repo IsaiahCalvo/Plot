@@ -13,6 +13,7 @@ See docs/ui/build-v3/typical-gen/COMPARE.md, "Scene lift".
 import glob
 import json
 import os
+import re
 import sys
 
 import pymupdf
@@ -334,6 +335,14 @@ def lift(name, cfg, pdf_dir, ox=0.0, raw_items=False):
         for li, line in enumerate(b["lines"]):
             if (k, li) not in report["used"]:
                 raise SystemExit(f"{name}: bind line not found: {line!r}")
+    for mv in cfg.get("keyMoves", []):
+        # A key circle moved onto a swapped part (the part is drawn where Schneider's was not): every path and word
+        # wholly inside `rect` (column inches) moves by `d`, so the circle points at the part it names, as his does.
+        hit = [it for _, it in items if it[0] in ("p", "t") and _inside(_bbox(it), mv["rect"])]
+        if not hit:
+            raise SystemExit(f"{name}: keyMoves rect {mv['rect']} holds nothing")
+        for it in hit:
+            _shift(it, *mv["d"])
     items.sort(key=lambda it: it[0])
     return {
         "id": name,
@@ -343,6 +352,28 @@ def lift(name, cfg, pdf_dir, ox=0.0, raw_items=False):
         "art": art,
         "items": [it for _, it in items],
     }, report
+
+
+_NUM = re.compile(r"-?\d+(?:\.\d+)?")
+
+
+def _bbox(it):
+    if it[0] == "t":
+        return (it[1], it[2], it[1], it[2])
+    v = [float(n) for n in _NUM.findall(it[1])]
+    return (min(v[0::2]), min(v[1::2]), max(v[0::2]), max(v[1::2]))
+
+
+def _inside(b, r):
+    return b[0] >= r[0] and b[1] >= r[1] and b[2] <= r[2] and b[3] <= r[3]
+
+
+def _shift(it, dx, dy):
+    if it[0] == "t":
+        it[1], it[2] = round(it[1] + dx, 4), round(it[2] + dy, 4)
+        return
+    k = iter(range(10**9))
+    it[1] = _NUM.sub(lambda m: fmt(float(m.group()) + (dx if next(k) % 2 == 0 else dy)), it[1])
 
 
 def write_ts(name, scene):
