@@ -64,11 +64,14 @@ export const CARD_READER_WIEGAND: PartSpec = {
 };
 
 /**
- * L1 for a Wiegand reader: six conductors, colours as HID and Verkada give
+ * The Wiegand reader cable: six conductors, colours as HID and Verkada give
  * them (Red +, Black GND, Green D0, White D1, Orange green LED, Brown red LED).
+ * Code L5, not L1: L1 is the four-conductor RS-485 (OSDP) reader cable, and
+ * the Legend must describe the cable the drawing shows (cable-codes.md). It
+ * keeps the net id "L1" so it takes the reader cable's place in the layout.
  */
-export const L1_WIEGAND: CableSpec = {
-  id: "L1", code: "L1", label: "CR-D-xx-yy", home: "To Access Control Panel",
+export const L5_WIEGAND: CableSpec = {
+  id: "L1", code: "L5", label: "CR-D-xx-yy", home: "To Access Control Panel",
   conductors: [
     { color: "Red", to: [{ part: "CR", terminal: "+VDC" }] },
     { color: "Black", to: [{ part: "CR", terminal: "Ground (RTN)" }] },
@@ -79,13 +82,13 @@ export const L1_WIEGAND: CableSpec = {
   ],
 };
 
-/** Door Type A1 with the Wiegand reader and its six-conductor L1. */
+/** Door Type A1 with the Wiegand reader and its six-conductor L5. */
 export function withWiegandReader(spec: TypicalSpec): TypicalSpec {
   return {
     ...spec,
     // Only the device swaps: the reader keeps the reproduction's place on the wall.
     parts: spec.parts.map((p) => (p.id === "CR" ? { ...CARD_READER_WIEGAND, elevation: p.elevation } : p)),
-    cables: spec.cables.map((c) => (c.id === "L1" ? L1_WIEGAND : c)),
+    cables: spec.cables.map((c) => (c.id === "L1" ? L5_WIEGAND : c)),
   };
 }
 

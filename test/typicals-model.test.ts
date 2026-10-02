@@ -4,6 +4,7 @@ import { createHistory, applyWithHistory } from "../src/document/history.ts";
 import { cableSpecText, parseCableText, typicalSlotText } from "../src/document/device-links.ts";
 import { typicalCode } from "../src/document/typicals.ts";
 import { BUILTIN_A1, builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
+import { defaultCableTypes } from "../src/document/cable-types.ts";
 
 const NOW = new Date("2026-09-30T12:00:00Z");
 
@@ -32,7 +33,7 @@ const bubble = (document: PlotDocument, index = -1) => {
 describe("Cable Types and Typicals on the Project", () => {
   it("seeds a new Project with the EDC cable list and no Typicals", () => {
     const doc = createProject({ name: "Job", now: NOW });
-    expect(doc.cableTypes.map((type) => type.code)).toEqual(["A1", "C1", "D1", "D2", "E1", "E2", "G1", "G4", "L", "L1", "L2", "L3", "L4", "U1", "U2", "U3", "U4"]);
+    expect(doc.cableTypes.map((type) => type.code)).toEqual(["A1", "A4", "C1", "D1", "D2", "D3", "E1", "E2", "F1", "G1", "G4", "J1", "L", "LW", "L1", "L2", "L3", "L4", "L5", "N1", "N2", "U1", "U2", "U3", "U4"]);
     expect(doc.typicals).toEqual([]);
     expect(doc.tagStyle).toBe("auto");
   });
@@ -168,7 +169,7 @@ describe("undo and the file", () => {
     (raw.devices as Record<string, unknown>[])[0]!.cable = null;
     (raw.devices as Record<string, unknown>[])[0]!.typical = null;
     doc = parsePlot(JSON.stringify(raw));
-    expect(doc.cableTypes).toHaveLength(17);
+    expect(doc.cableTypes).toHaveLength(defaultCableTypes().length);
     expect(doc.typicals).toEqual([]);
     expect(doc.tagStyle).toBe("auto");
     expect(bubble(doc)).toEqual({ cable: "", typical: "" });
