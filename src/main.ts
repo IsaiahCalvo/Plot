@@ -65,6 +65,7 @@ import {
   type PrintScope,
 } from "./document/model.ts";
 import { inspectIssuePdf, issueFileName, renderIssuePdf, sheetsForIssue as issuedSheetsInScope } from "./document/print.ts";
+import { sheetCountOnPaper } from "./document/print-paper.ts";
 import { loadVendorArt, vendorArtReady } from "./shell/vendor-art-boot.ts";
 import { issueRecordOf, type RecordFields } from "./sheet/print-issue-record.ts";
 import { isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
@@ -1688,7 +1689,7 @@ async function confirmPrint(): Promise<void> {
     // the plan names, not the Sheet number (round 7 review).
     const printed = withRoomsFilled(state.document, await roomsForBlankLocations(state.document).catch(() => []));
     await vendorArtReady();
-    const bytes = await renderIssuePdf(printed, scope);
+    const bytes = await renderIssuePdf(printed, scope, prompt.paper);
     const inspection = inspectIssuePdf(bytes);
     const fileName = issueFileName(state.document.project.name);
     downloadBytes(bytes, fileName, "application/pdf");
@@ -1707,21 +1708,22 @@ async function confirmPrint(): Promise<void> {
             fileName: fileNameFromRelativePath(state.openPath).replace(/\.plt$/i, ".pdf"),
             document: printed,
             scope,
+            paper: prompt.paper ?? "arch-d",
           }),
         });
         // The copy in the job folder is the one that counts: Open PDF shows that
         // file, and the toast stays long enough to press it (critique 6, finding 9).
         setStatus(
-          `Issued ${issued.pageCount} Arch D Sheet${issued.pageCount === 1 ? "" : "s"} · ${issued.path.split(/[\\/]/).pop() ?? issued.path}`,
+          `Issued ${sheetCountOnPaper(issued.pageCount, prompt.paper)} · ${issued.path.split(/[\\/]/).pop() ?? issued.path}`,
           "ok",
           null,
           { label: "Open PDF", run: () => window.open(`/api/plots/pdf?path=${encodeURIComponent(issued.path)}`, "_blank", "noopener") },
         );
       } catch {
-        setStatus(`Issued ${inspection.pageCount} Arch D Sheet${inspection.pageCount === 1 ? "" : "s"} (download)`);
+        setStatus(`Issued ${sheetCountOnPaper(inspection.pageCount, prompt.paper)} (download)`);
       }
     } else {
-      setStatus(`Issued ${inspection.pageCount} Arch D Sheet${inspection.pageCount === 1 ? "" : "s"} from the unsaved Project`);
+      setStatus(`Issued ${sheetCountOnPaper(inspection.pageCount, prompt.paper)} from the unsaved Project`);
     }
     state.printPrompt = null;
   } catch (error) {

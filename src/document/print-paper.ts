@@ -1,0 +1,107 @@
+import { decodePDFRawStream, PDFArray, PDFDocument, PDFName, PDFRawStream, PDFRef, type PDFObject } from "pdf-lib";
+import { ARCH_D_HEIGHT_PT, ARCH_D_WIDTH_PT, n, PT_PER_IN } from "./pdf-write.ts";
+
+/**
+ * One paper size per set (riser decision 11). Arch D (24x36) is the full
+ * size every Sheet is drawn on. Half size is 11x17 (ANSI B): the whole Arch D
+ * page shrunk uniformly to fit and centered. 36x24 and 17x11 are not the same
+ * shape, so the scale is not exactly one half and drawing scales no longer
+ * read true on the half-size print.
+ */
+export type PrintPaper = "arch-d" | "half";
+
+export const DEFAULT_PRINT_PAPER: PrintPaper = "arch-d";
+
+export const HALF_WIDTH_IN = 17;
+export const HALF_HEIGHT_IN = 11;
+export const HALF_WIDTH_PT = HALF_WIDTH_IN * PT_PER_IN;
+export const HALF_HEIGHT_PT = HALF_HEIGHT_IN * PT_PER_IN;
+
+/** What the dialog and the command line call each size. */
+export function printPaperLabel(paper: PrintPaper): string {
+  return paper === "half" ? "11x17" : "Arch D";
+}
+
+const HALF_NAMES = new Set(["half", "11x17", "17x11", "ansib", "tabloid", "ledger"]);
+const ARCH_D_NAMES = new Set(["arch-d", "archd", "full", "24x36", "36x24", "d"]);
+
+/** The paper a name means, or null when it names neither size. */
+export function readPrintPaper(value: string): PrintPaper | null {
+  const key = value.trim().toLowerCase().replace(/[\s_]+/g, "");
+  return HALF_NAMES.has(key) ? "half" : ARCH_D_NAMES.has(key) ? "arch-d" : null;
+}
+
+/** "4 Arch D Sheets", "1 Sheet at 11x17 half size": how the dialog and the status line count a set. */
+export function sheetCountOnPaper(count: number, paper: PrintPaper | undefined): string {
+  const sheets = `Sheet${count === 1 ? "" : "s"}`;
+  return paper === "half" ? `${count} ${sheets} at 11x17 half size` : `${count} Arch D ${sheets}`;
+}
+
+/** Reads a paper size from the dialog or the local API; anything else is Arch D. */
+export function parsePrintPaper(value: unknown): PrintPaper {
+  return (typeof value === "string" ? readPrintPaper(value) : null) ?? DEFAULT_PRINT_PAPER;
+}
+
+/** Uniform scale and offset (points) that fit the Arch D page on 11x17 landscape, centered. */
+export function halfSizeTransform(): { readonly scale: number; readonly tx: number; readonly ty: number } {
+  const scale = Math.min(HALF_WIDTH_PT / ARCH_D_WIDTH_PT, HALF_HEIGHT_PT / ARCH_D_HEIGHT_PT);
+  return {
+    scale,
+    tx: (HALF_WIDTH_PT - ARCH_D_WIDTH_PT * scale) / 2,
+    ty: (HALF_HEIGHT_PT - ARCH_D_HEIGHT_PT * scale) / 2,
+  };
+}
+
+function latin1(bytes: Uint8Array): string {
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return out;
+}
+
+function ascii(text: string): Uint8Array {
+  const bytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i += 1) bytes[i] = text.charCodeAt(i) & 0xff;
+  return bytes;
+}
+
+function streamText(doc: PDFDocument, ref: PDFObject | undefined): string {
+  const stream = ref instanceof PDFRef ? doc.context.lookup(ref) : ref;
+  if (!(stream instanceof PDFRawStream)) return "";
+  const filtered = stream.dict.get(PDFName.of("Filter")) !== undefined;
+  return latin1(filtered ? decodePDFRawStream(stream).decode() : stream.getContents());
+}
+
+/**
+ * The Issue PDF at half size: one transform per page at write time, so no
+ * drawer changes. Each page's content is wrapped in `q s 0 0 s tx ty cm … Q`
+ * and kept as a single uncompressed stream, so `inspectIssuePdf` still reads
+ * its words; the MediaBox becomes 11x17 landscape.
+ */
+export async function toHalfSize(bytes: Uint8Array): Promise<Uint8Array> {
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  const { scale, tx, ty } = halfSizeTransform();
+  const s = Number(scale.toFixed(6)).toString();
+  const head = `q ${s} 0 0 ${s} ${n(tx)} ${n(ty)} cm\n`;
+  for (const page of doc.getPages()) {
+    const contents = page.node.get(PDFName.of("Contents"));
+    const resolved = contents instanceof PDFRef ? doc.context.lookup(contents) : contents;
+    const parts = resolved instanceof PDFArray ? resolved.asArray().map((item) => streamText(doc, item)) : [streamText(doc, contents)];
+    const body = `${head}${parts.join("\n")}\nQ\n`;
+    const stream = doc.context.stream(ascii(body), {});
+    // Reuse the old stream's object number so the file does not carry the page twice.
+    const refs = resolved instanceof PDFArray ? resolved.asArray().filter((item): item is PDFRef => item instanceof PDFRef) : [];
+    if (contents instanceof PDFRef && !(resolved instanceof PDFArray)) doc.context.assign(contents, stream);
+    else {
+      page.node.set(PDFName.of("Contents"), doc.context.register(stream));
+      for (const ref of refs) doc.context.delete(ref);
+    }
+    page.setMediaBox(0, 0, HALF_WIDTH_PT, HALF_HEIGHT_PT);
+    if (page.node.get(PDFName.of("CropBox"))) page.node.delete(PDFName.of("CropBox"));
+  }
+  return doc.save({ useObjectStreams: false, addDefaultPage: false });
+}
+
+/** The set on the paper he picked. Arch D comes back untouched. */
+export function onPaper(bytes: Uint8Array, paper: PrintPaper | undefined): Promise<Uint8Array> {
+  return paper === "half" ? toHalfSize(bytes) : Promise.resolve(bytes);
+}
