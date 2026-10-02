@@ -19,6 +19,7 @@ const CLOSE_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path 
 
 /** The Blocks a new row on this Schedule can become. */
 export function reviewBlockOptions(document: PlotDocument, kind: OpenScheduleKind): { id: string; name: string }[] {
+  if (kind !== "patching" && kind !== "camera" && kind !== "door") return [];
   const blocks = kind === "patching"
     ? document.stencil.blocks.filter((block) => isIpBlock(document.stencil, block))
     : document.stencil.blocks.filter((block) => block.categoryId === scheduleCategoryId(kind));

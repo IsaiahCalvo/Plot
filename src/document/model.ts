@@ -179,6 +179,7 @@ import {
   editScheduleFieldOn,
   emptyScheduleCopies,
   isOpenScheduleKind,
+  isReadOnlyScheduleKind,
   isScheduleKind,
   markScheduleCopiedOn,
   parseScheduleCopies,
@@ -229,6 +230,8 @@ import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction
 import type { RiserData } from "./closets.ts";
 import { parseRiserData } from "./closet-parse.ts";
 import { withRiserSheets } from "./riser/riser-sheets.ts";
+import { isSetScheduleKind, type SetScheduleKind } from "./set-schedules/index.ts";
+import { isSetScheduleSheet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -548,6 +551,8 @@ export type PlotAction =
     }
   | { readonly type: "editScheduleField"; readonly deviceId: string; readonly field: ScheduleField | "tag"; readonly value: string }
   | { readonly type: "buildPatchingSchedule" }
+  /** Put a set schedule (access, camera, cable, AV, BOM) on its own Sheets; they keep in step after that. */
+  | { readonly type: "putScheduleOnSheets"; readonly kind: SetScheduleKind }
   | {
       readonly type: "applyPatchingExcel";
       readonly rows: readonly PatchingExcelRow[];
@@ -1264,8 +1269,8 @@ function duplicateSheetOn(input: {
   now?: Date;
 }): PlotDocument {
   const source = requireSheet(input.document, input.sheetId);
-  if (isPatchingSheet(source) || source.kind === "detail") {
-    throw new PlotDocumentError("You can duplicate a plan Sheet, not a Patching Schedule or detail Sheet");
+  if (isPatchingSheet(source) || source.kind === "detail" || isSetScheduleSheet(source)) {
+    throw new PlotDocumentError("You can duplicate a plan Sheet, not a schedule or detail Sheet");
   }
   const buildingFloor = wrapDeviceError(() => requireBuildingFloor(input.buildingFloor));
   const letter = sectionLetterOf(input.document, input.sheetId);
@@ -1489,7 +1494,7 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  return risersInStep(input.document, wallsInStep(input.document, detailsInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held)))))))));
+  return risersInStep(input.document, wallsInStep(input.document, detailsInStep(input.document, setSchedulesInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held))))))))));
 }
 
 /**
@@ -1521,6 +1526,17 @@ function risersInStep(before: PlotDocument, input: PlotDocument): PlotDocument {
   const after = riserInStep(before, input);
   if (after.devices === before.devices && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.sections === before.sections && after.typicals === before.typicals && after.cableTypes === before.cableTypes) return after;
   const sections = withRiserSheets(after);
+  return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
+}
+
+/**
+ * The set's schedule Sheets lay themselves out again whenever their rows may
+ * have changed, before the detail Sheets take the numbers left in a Section
+ * (set-schedules/sheets.ts).
+ */
+function setSchedulesInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && after.sections === before.sections && after.cableRuns === before.cableRuns && after.equipment === before.equipment)) return after;
+  const sections = withSetScheduleSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
 
@@ -2210,6 +2226,10 @@ function applyActionCore(input: {
       if (!isOpenScheduleKind(action.kind)) {
         throw new PlotDocumentError("Export a Camera Schedule, Door Schedule, or Patching Schedule");
       }
+      // A schedule read off the model keeps no Excel copy: Excel cannot change it.
+      if (isReadOnlyScheduleKind(action.kind)) {
+        return document;
+      }
       if (action.kind === "patching") {
         return {
           ...document,
@@ -2230,6 +2250,18 @@ function applyActionCore(input: {
         ...buildPatchingOn(document, input.now),
         scheduleView: "patching",
       };
+    case "putScheduleOnSheets": {
+      if (!isSetScheduleKind(action.kind)) {
+        throw new PlotDocumentError("Put the access, camera, cable, AV or materials schedule on Sheets");
+      }
+      const on = setSchedulesOnSheets(document.sections);
+      on.add(action.kind);
+      return {
+        ...document,
+        project: { ...document.project, updatedAt: nowIso(input.now) },
+        sections: withSetScheduleSheets(document, on) as PlotDocument["sections"],
+      };
+    }
     case "applyPatchingExcel": {
       try {
         const result = applyPatchingExcelOn({

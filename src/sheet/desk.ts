@@ -83,6 +83,8 @@ import { renderDetailSheetSvg } from "./detail-sheet-view.ts";
 import { openClosetCard } from "./closet-card.ts";
 import { isRiserSheet } from "../document/riser/riser-sheets.ts";
 import { renderRiserSheetSvg } from "./riser-sheet-view.ts";
+import { isSetScheduleSheet } from "../document/set-schedules/sheets.ts";
+import { renderSetScheduleSheetSvg } from "./set-schedule-sheet-view.ts";
 
 /**
  * Sheets whose Viewport Plot fills itself (the Patching Schedule's table, the
@@ -90,7 +92,7 @@ import { renderRiserSheetSvg } from "./riser-sheet-view.ts";
  */
 function isPatchingSheet(sheet: Parameters<typeof isPatchingOnly>[0]): boolean {
   // Generated pages: the Viewport holds Plot's table or drawing, not a plan to work.
-  return isPatchingOnly(sheet) || isDetailSheet(sheet) || isFrontSheet(sheet) || isRiserSheet(sheet);
+  return isPatchingOnly(sheet) || isDetailSheet(sheet) || isFrontSheet(sheet) || isRiserSheet(sheet) || isSetScheduleSheet(sheet);
 }
 import { paperSvg, titleBlockEditFields, titleStripHtml, viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
@@ -278,6 +280,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
               ${isDetailSheet(input.sheet) ? renderDetailSheetSvg({ document: input.document, sheet: input.sheet }) : ""}
               ${isFrontSheet(input.sheet) ? renderFrontSheetSvg({ document: input.document, sheet: input.sheet }) : ""}
               ${isRiserSheet(input.sheet) ? renderRiserSheetSvg({ document: input.document, sheet: input.sheet }) : ""}
+              ${isSetScheduleSheet(input.sheet) ? renderSetScheduleSheetSvg({ document: input.document, sheet: input.sheet }) : ""}
               <div class="underlay-host" data-underlay-host="true"></div>
               ${slot("cones", renderViewConeLayerHtml({
                 document: input.document,
@@ -333,7 +336,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
                 : ""
             }
             ${
-              input.sheet.sheetTable
+              input.sheet.sheetTable && !isSetScheduleSheet(input.sheet)
                 ? renderSheetTableHtml({
                     document: input.document,
                     table: input.sheet.sheetTable,

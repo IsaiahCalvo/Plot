@@ -1,0 +1,154 @@
+import type { Device } from "../device.ts";
+import { deviceField } from "../device.ts";
+import { lensRange } from "../typical-gen/camera-lens.ts";
+import { DEFAULT_HEADING_DEG, purposeOf, viewAngleDeg } from "../view-cone.ts";
+import { floorReachM } from "../view-cone-geometry.ts";
+import { cameraOptics } from "../view-cone-resolve.ts";
+import { bubbleCableText, byFloorThenTag, categoryIdOf, homeRuns, homeText, locationOf, typicalDetailText, typicalOf, type SetScheduleHost, type SetTable } from "./table.ts";
+
+/**
+ * The Camera Schedule as the set prints it: one row per camera, by floor.
+ * The camera model comes from its Typical (Device -> Typical -> camera part),
+ * the lens figures and reach from the same table the view cones use
+ * (docs/spec/v2/view-cones.md), and the switch, port and IP from the
+ * Patching Schedule's own fields, so the two never disagree.
+ */
+
+const FT_PER_M = 3.28084;
+
+/**
+ * SE-011 SEC-N01's columns, left to right, with the lens columns Isaiah asked
+ * for after them (view-cones.md). Surface, ceiling and wall type are left off:
+ * nothing in the model knows them yet.
+ */
+const COLUMNS = [
+  { key: "tag", header: "Device Name", weight: 0.9 },
+  { key: "floor", header: "Floor", weight: 0.45 },
+  { key: "location", header: "Location", weight: 1.3 },
+  { key: "type", header: "Camera Type", weight: 1.4 },
+  { key: "description", header: "Device Description", weight: 1.3 },
+  { key: "inOut", header: "In/Out", weight: 0.5 },
+  { key: "installation", header: "Installation", weight: 1.3 },
+  { key: "cables", header: "Cables", weight: 0.6 },
+  { key: "maker", header: "Manufacturer", weight: 0.9 },
+  { key: "part", header: "Camera Part Number", weight: 1.1 },
+  { key: "part1", header: "Part Number 1", weight: 0.9 },
+  { key: "part2", header: "Part Number 2", weight: 0.9 },
+  { key: "detail", header: "Installation Detail", weight: 0.9 },
+  { key: "termination", header: "Termination Location", weight: 1.4 },
+  { key: "mount", header: "Mount Height", weight: 0.7 },
+  { key: "lens", header: "Lens (H)", weight: 0.9 },
+  { key: "angle", header: "Set To", weight: 0.5 },
+  { key: "heading", header: "Heading", weight: 0.6 },
+  { key: "purpose", header: "Purpose", weight: 0.75 },
+  { key: "reach", header: "Reach", weight: 0.55 },
+  { key: "ip", header: "IP Address", weight: 1 },
+] as const;
+
+export function isCamera(host: SetScheduleHost, device: Device): boolean {
+  return categoryIdOf(host, device) === "cameras";
+}
+
+export function cameraDevices(host: SetScheduleHost): Device[] {
+  return host.devices.filter((device) => isCamera(host, device));
+}
+
+function num(value: number): string {
+  return String(Math.round(value * 10) / 10);
+}
+
+/** What the lens, angle, heading, purpose and reach cells say for one camera. */
+export function cameraView(host: SetScheduleHost, device: Device): { model: string; lens: string; angle: string; heading: string; purpose: string; reach: string; mount: string } {
+  const optics = cameraOptics(host, device);
+  const typed = deviceField(device, "model");
+  const mountTyped = deviceField(device, "mountHeight");
+  if (optics.kind !== "lens") {
+    const model = optics.kind === "noLens" ? optics.product : typed;
+    return { model, lens: optics.kind === "noLens" ? "No lens figures" : "", angle: "", heading: "", purpose: "", reach: "", mount: mountTyped };
+  }
+  const { wide, tele } = lensRange(optics.lens);
+  const lens = optics.lens.layout === "fisheye" ? "360° fisheye" : wide === tele ? `${num(wide)}°` : `${num(tele)}° to ${num(wide)}°`;
+  const heads = (optics.lens.sensors ?? 1) > 1 ? ` x ${optics.lens.sensors}` : "";
+  const angle = viewAngleDeg(optics.lens, device.view);
+  const purpose = purposeOf(device.view?.purpose);
+  const reachM = floorReachM(optics.lens, angle, purpose.pxPerM, optics.heightM);
+  const mount = mountTyped || (optics.heightM ? `${num(optics.heightM * FT_PER_M)} ft` : "");
+  return {
+    model: optics.product,
+    lens: `${lens}${heads}`,
+    angle: optics.lens.layout === "fisheye" ? "" : `${num(angle)}°`,
+    heading: `${num(device.view?.headingDeg ?? DEFAULT_HEADING_DEG)}°`,
+    purpose: purpose.label,
+    reach: reachM > 0 ? `${Math.round(reachM * FT_PER_M)} ft` : "Too high",
+    mount,
+  };
+}
+
+export function switchPortText(device: Device): string {
+  const { switch: name, switchPort } = device.patch;
+  if (name && switchPort) return `${name} / ${switchPort}`;
+  return name || (switchPort ? `Port ${switchPort}` : "");
+}
+
+const OUTDOOR = /outdoor|exterior|pole|parking|weather/i;
+
+/** Camera type, installation and the parts, from the Typical's key list and wiring. */
+function hardwareOf(host: SetScheduleHost, device: Device): { type: string; installation: string; maker: string; part: string; part1: string; part2: string; inOut: string; home: string } {
+  const typical = typicalOf(host, device);
+  const keyed = [...(typical?.parts ?? [])].sort((a, b) => a.key - b.key);
+  const [first, second, third] = keyed;
+  const mount = typical?.wiring?.parts.find((part) => part.kind === "mountKit");
+  const words = `${typical?.title ?? ""} ${typical?.subtitle ?? ""} ${typical?.cableLabelRule ?? ""}`;
+  const outdoor = OUTDOOR.test(words) || (typical?.wiring?.cables ?? []).some((cable) => cable.code === "A7");
+  const run = homeRuns(typical)[0];
+  return {
+    type: typical?.subtitle || first?.description || "",
+    installation: mount?.label || second?.description || "",
+    maker: first?.maker ?? "",
+    part: first?.partNumber ?? "",
+    part1: second?.partNumber ?? "",
+    part2: third?.partNumber ?? "",
+    inOut: typical ? (outdoor ? "Out" : "In") : "",
+    home: homeText(run?.home),
+  };
+}
+
+/** Where the camera lands: its switch and port when patched, else where its Typical sends the cable. */
+function terminationText(device: Device, home: string): string {
+  return switchPortText(device) || home;
+}
+
+export function cameraSchedule(host: SetScheduleHost): SetTable {
+  // Schneider's camera lists are flat: floor, then device number.
+  const rows = [...cameraDevices(host)].sort(byFloorThenTag).map((device) => {
+    const view = cameraView(host, device);
+    const gear = hardwareOf(host, device);
+    return {
+      deviceIds: [device.id],
+      cells: [
+        device.name,
+        String(device.buildingFloor),
+        locationOf(device),
+        gear.type,
+        device.description,
+        gear.inOut,
+        gear.installation,
+        bubbleCableText(host, device),
+        gear.maker || view.model.split(" ")[0] || "",
+        gear.part || view.model,
+        gear.part1,
+        gear.part2,
+        typicalDetailText(host, device),
+        terminationText(device, gear.home),
+        view.mount,
+        view.lens,
+        view.angle,
+        view.heading,
+        view.purpose,
+        view.reach,
+        device.patch.ip,
+      ],
+    };
+  });
+  return { title: "Camera Schedule", columns: COLUMNS, groups: [{ heading: "", rows }] };
+}
