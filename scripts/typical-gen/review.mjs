@@ -70,6 +70,8 @@ const jobs = {
   a7: gen.DOOR_VERKADA_MORTISE,
   a8: gen.DOOR_VERKADA_NO_REX,
   b5: gen.DOOR_VERKADA_MAGLOCK,
+  // The main-entrance intercom door (docs/ui/build-v3/typical-gen/intercom-door.md).
+  a9: gen.DOOR_VERKADA_INTERCOM,
 };
 // Camera typicals by job and code, the keys review-cameras.mjs uses.
 for (const [job, list] of [["rc", gen.ROCK_CENTER_CAMERAS], ["550", gen.MADISON_550_CAMERAS], ["col", gen.COLUMBIA_CAMERAS], ["gx", gen.GALAXY_CAMERAS]]) {

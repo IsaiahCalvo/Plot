@@ -188,6 +188,12 @@ function drawPlugged(plan: WiringPlan, b: Bands, pen: Pen, c: CableSpec) {
   const src = plan.inside.find((d) => d.part.id === c.from);
   const x = plan.columns.get(c.id)!;
   if (inside && c.home) pen.seg(c.id, x, b.cableTop, x, inside.box.y, WEIGHT.cable);
+  // A home run plugged straight into a device (an intercom's PoE port): down through the box to a plug on the device top.
+  if (device && c.home && !src) {
+    const low = b.devTop - pt(4.5) - PLUG.h;
+    pen.seg(c.id, x, b.cableTop, x, low, WEIGHT.cable);
+    pen.prims.push(...plug(x, low + PLUG.h / 2, true));
+  }
   if (device && src) {
     const top = src.box.y + src.box.h + pt(4.5);
     pen.prims.push(...plug(x, top + PLUG.h / 2, false));

@@ -1413,6 +1413,19 @@
       "justified": [
         "Five crossings where the splice rows run across the in-box cables, the same five B4 has as SE-011 draws it."
       ]
+    },
+    {
+      "region": "a9-verkada-intercom-whole",
+      "title": "Door Type A9 (Verkada main-entrance intercom door: TD53 with built-in reader, electric strike, door contact, REX motion sensor)",
+      "typical": "a9",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "a9-verkada-intercom-whole-plot.svg",
+      "plotPng": "a9-verkada-intercom-whole-plot.png",
+      "changed": "EDC library typical: A6 with a Verkada TD53 video intercom in place of the AD34. A1 home run plugged into the intercom (PoE). L1 White/Green from the intercom's RS-485 to the controller's reader block, Red/Black spare. E1 from the intercom's Relay 1 NO and COM to the controller's AUX input and GND (door release). Top of the intercom at 48 in AFF.",
+      "justified": [
+        "No Schneider counterpart: the intercom door is EDC's own (sources in intercom-door.md)."
+      ]
     }
   ]
 }
