@@ -290,6 +290,11 @@
   pointer-events: none;
 }
 
+/* No plan on a riser Sheet: the empty Underlay host must not take the pointer from its lines. */
+.viewport-hit.is-riser .underlay-host {
+  pointer-events: none;
+}
+
 .riser-sheet .ds-paper {
   fill: var(--paper);
 }

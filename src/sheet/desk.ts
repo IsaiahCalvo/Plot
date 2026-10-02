@@ -267,7 +267,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
         <div class="paper-slot" style="width:${paperW}px;height:${paperH}px">
           <div class="paper" data-paper="true" style="width:${paperW}px;height:${paperH}px">
             ${paperSvg({ sheet: input.sheet, document: input.document, focus: input.focus })}
-            <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(input.sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(input.sheet) ? "is-patching" : ""}" data-viewport="true" style="left:${view.x * PX_PER_IN}px;top:${view.y * PX_PER_IN}px;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px">
+            <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(input.sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(input.sheet) ? "is-patching" : ""} ${isRiserSheet(input.sheet) ? "is-riser" : ""}" data-viewport="true" style="left:${view.x * PX_PER_IN}px;top:${view.y * PX_PER_IN}px;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px">
               ${viewportEmptyHtml(input)}
               <div class="viewport-world" data-viewport-world style="transform:${viewportWorldTransform(viewportCamFor(input.sheet.id))};--plan-zoom:${viewportCamFor(input.sheet.id).zoom}">
               ${isPatchingOnly(input.sheet) ? renderPatchingTableSvg({ document: input.document, sheet: input.sheet }) : ""}

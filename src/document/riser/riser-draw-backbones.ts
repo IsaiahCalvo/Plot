@@ -51,7 +51,7 @@ export function drawBackbones(input: DrawInput, page: Extract<RiserPage, { kind:
     const end = (closet: Closet, spot: typeof spotA, inBuilding: boolean): End => {
       if (!spot) return { closet, y: edgeY(closet, inBuilding), here: false };
       const x = laneX > spot.x + spot.w / 2 ? spot.x + spot.w : spot.x;
-      return { closet, x, y: spot.y + spot.h - 0.2 - (k % 3) * 0.1, here: true };
+      return { closet, x, y: spot.y + spot.h - 0.1 - (k % 3) * 0.08, here: true };
     };
     const ea = end(a, spotA, inA);
     const eb = end(b, spotB, inB);

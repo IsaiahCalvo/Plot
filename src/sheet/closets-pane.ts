@@ -44,15 +44,15 @@ function backboneRows(document: PlotDocument, closet: Closet, edit: boolean): st
   const others = plan.closets.filter((item) => item.id !== closet.id);
   const rows = plan.backbones.filter((item) => item.fromClosetId === closet.id).map((backbone) => {
     const text = cableSpecText({ kind: "list", items: backbone.cables }, document.cableTypes);
-    return `<div class="cl-bb-row">
-        <span class="cl-bb-to">To</span>
+    return `<div class="clo-bb-row">
+        <span class="clo-bb-to">To</span>
         <span class="pp-select"><select data-cl-bb="${esc(backbone.id)}" data-cl-bb-field="to" data-cl-key="bb-${esc(backbone.id)}-to" aria-label="${esc(`${closet.name} backbone runs to`)}" ${edit ? "" : "disabled"}>${closetOptions(others, backbone.toClosetId)}</select>${CARET}</span>
         ${input(`bb-${backbone.id}-cables`, text, `${closet.name} backbone cables, like N1 or (2)N1, A4`, `data-cl-bb="${esc(backbone.id)}" data-cl-bb-field="cables" placeholder="N1"`, edit)}
         <button type="button" class="p-btn is-icon" data-cl-bb-delete="${esc(backbone.id)}" aria-label="${esc(`Delete ${closet.name} backbone`)}" ${edit ? "" : "disabled"}>${icon("trash", 14)}</button>
       </div>`;
   });
-  const add = others.length > 0 ? `<button type="button" class="p-btn is-ghost cl-bb-add" data-cl-bb-add="${esc(closet.id)}" ${edit ? "" : "disabled"}>${icon("plus", 14)}Add backbone</button>` : "";
-  return `<div class="cl-bb">${rows.join("")}${add}</div>`;
+  const add = others.length > 0 ? `<button type="button" class="p-btn is-ghost clo-bb-add" data-cl-bb-add="${esc(closet.id)}" ${edit ? "" : "disabled"}>${icon("plus", 14)}Add backbone</button>` : "";
+  return `<div class="clo-bb">${rows.join("")}${add}</div>`;
 }
 
 function closetCard(document: PlotDocument, closet: Closet, edit: boolean, counts: Map<string, { all: number; hand: number }>): string {
@@ -61,20 +61,20 @@ function closetCard(document: PlotDocument, closet: Closet, edit: boolean, count
   const who = `data-cl-closet="${esc(closet.id)}"`;
   const count = counts.get(closet.id) ?? { all: 0, hand: 0 };
   const facts = `${count.all} Device${count.all === 1 ? "" : "s"} run here${count.hand ? `, ${count.hand} sent by hand` : ""}`;
-  return `<div class="cl-card" role="group" aria-label="${esc(closetLabel(closet))}">
-      <div class="cl-row cl-head">
+  return `<div class="clo-card" role="group" aria-label="${esc(closetLabel(closet))}">
+      <div class="clo-row clo-head">
         ${input(`${closet.id}-name`, closet.name, "Closet name", `${who} data-cl-field="name"`, edit)}
-        <button type="button" class="p-btn ${main ? "" : "is-ghost"} cl-main" data-cl-main="${esc(closet.id)}" aria-pressed="${main}" ${edit ? "" : "disabled"} title="${main ? "The main closet. Backbone cables run here." : "Make this the main closet"}">${main ? "Main" : "Make main"}</button>
+        <button type="button" class="p-btn ${main ? "" : "is-ghost"} clo-main" data-cl-main="${esc(closet.id)}" aria-pressed="${main}" ${edit ? "" : "disabled"} title="${main ? "The main closet. Backbone cables run here." : "Make this the main closet"}">${main ? "Main" : "Make main"}</button>
         <button type="button" class="p-btn is-icon" data-cl-delete="${esc(closet.id)}" aria-label="${esc(`Delete ${closet.name}`)}" ${edit ? "" : "disabled"}>${icon("trash", 14)}</button>
       </div>
-      <div class="cl-row cl-grid">
-        <span class="cl-cap">Room</span><span class="cl-cap">Floor</span><span class="cl-cap">Building</span>
+      <div class="clo-row clo-grid">
+        <span class="clo-cap">Room</span><span class="clo-cap">Floor</span><span class="clo-cap">Building</span>
         ${input(`${closet.id}-room`, closet.room, "Room number", `${who} data-cl-field="room" placeholder="1-03"`, edit)}
         ${input(`${closet.id}-floor`, String(closet.buildingFloor), "Floor", `${who} data-cl-field="floor"`, edit, "number")}
         ${input(`${closet.id}-building`, closet.building, "Building", `${who} data-cl-field="building" placeholder="Main"`, edit)}
       </div>
-      <div class="cl-row"><span class="cl-cap">Inside</span>${input(`${closet.id}-contents`, closet.contents.join(", "), "What is inside, separated by commas", `${who} data-cl-field="contents"`, edit)}</div>
-      <p class="cl-facts">${esc(facts)} · ${esc(floorName(closet.buildingFloor, closet.building ? buildingName(closet.building) : ""))}</p>
+      <div class="clo-row"><span class="clo-cap">Inside</span>${input(`${closet.id}-contents`, closet.contents.join(", "), "What is inside, separated by commas", `${who} data-cl-field="contents"`, edit)}</div>
+      <p class="clo-facts">${esc(facts)} · ${esc(floorName(closet.buildingFloor, closet.building ? buildingName(closet.building) : ""))}</p>
       ${backboneRows(document, closet, edit)}
     </div>`;
 }
@@ -89,9 +89,9 @@ export function renderClosetsPaneHtml(document: PlotDocument, sheet: Sheet | nul
     counts.set(home.closet.id, { all: count.all + 1, hand: count.hand + (home.reason === "override" ? 1 : 0) });
   }
   const model = plan.closets.length > 0 ? buildRiserModel(document) : null;
-  return `<div class="cl-pane" data-closets-pane>
+  return `<div class="clo-pane" data-closets-pane>
       ${statusHtml(document)}
-      <div class="cl-list">${plan.closets.map((closet) => closetCard(document, closet, edit, counts)).join("")}</div>
+      <div class="clo-list">${plan.closets.map((closet) => closetCard(document, closet, edit, counts)).join("")}</div>
       <div class="pp-actions"><button type="button" class="p-btn" data-cl-add ${edit ? "" : "disabled"}>${icon("plus", 14)}Add closet${sheet ? ` on ${esc(floorName(sheet.buildingFloor))}` : ""}</button></div>
       ${selectionHtml(document, edit, selectedDeviceIds(document.selection))}
       ${model ? floorsHtml(document, model, edit) : ""}

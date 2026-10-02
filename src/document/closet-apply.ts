@@ -15,13 +15,21 @@ import {
   type ClosetHost,
 } from "./closet-actions.ts";
 import { sameBuilding, type Closet, type ClosetPlan } from "./closets.ts";
+import { cableTypeByCode, defaultCableTypes } from "./cable-types.ts";
 
 function withPlan<H extends ClosetHost>(host: H, plan: ClosetPlan): H {
   return { ...host, closets: plan };
 }
 
-function addCloset<H extends ClosetHost>(host: H, action: Extract<ClosetAction, { type: "addCloset" }>): H {
-  const plan = closetPlanOf(host);
+/** A job saved before the fiber codes gets N1 and N2 the first time it needs a backbone. */
+function withFiberCodes<H extends ClosetHost>(host: H): H {
+  const missing = defaultCableTypes().filter((type) => (type.code === "N1" || type.code === "N2") && !cableTypeByCode(host.cableTypes, type.code));
+  return missing.length === 0 ? host : { ...host, cableTypes: [...host.cableTypes, ...missing] };
+}
+
+function addCloset<H extends ClosetHost>(input: H, action: Extract<ClosetAction, { type: "addCloset" }>): H {
+  const plan = closetPlanOf(input);
+  const host = plan.closets.length > 0 ? withFiberCodes(input) : input;
   const building = cleanText(action.building ?? "", "building name", 40);
   const name = action.name === undefined ? nextName(plan, building) : requireClosetName(action.name);
   uniqueName(plan, name, building, null);

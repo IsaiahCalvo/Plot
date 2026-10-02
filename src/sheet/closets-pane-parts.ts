@@ -23,10 +23,10 @@ export function selectionHtml(document: PlotDocument, edit: boolean, ids: readon
   const hand = homes.filter((home) => home?.reason === "override").length;
   const now = same && homes[0] ? `${closetLabel(homes[0].closet)} (${HOME_WORDS[homes[0].reason]})` : "more than one closet";
   const label = devices.length === 1 ? devices[0]!.name : `${devices.length} Devices`;
-  return `<div class="ty-section cl-section" role="group" aria-label="Selected Devices">
+  return `<div class="ty-section clo-section" role="group" aria-label="Selected Devices">
       <p class="p-group">Selected: ${esc(label)}</p>
-      <p class="cl-facts">Runs to ${esc(now)}.</p>
-      <div class="cl-row">
+      <p class="clo-facts">Runs to ${esc(now)}.</p>
+      <div class="clo-row">
         <span class="pp-select"><select data-cl-send aria-label="Send the selected Devices to" ${edit ? "" : "disabled"}>${closetOptions(plan.closets, null, "Send to…")}</select>${CARET}</span>
         <button type="button" class="p-btn is-ghost" data-cl-clear ${edit && hand > 0 ? "" : "disabled"}>Use floor rule</button>
       </div>
@@ -43,13 +43,13 @@ export function floorsHtml(document: PlotDocument, model: RiserModel, edit: bool
       const auto = floorHome({ ...plan, floorRules: [] }, building.name, floor);
       const first = auto ? `Nearest (${closetLabel(auto.closet)})` : "Nearest";
       const key = `${building.name}|${floor}`;
-      return `<div class="cl-floor-row">
-          <span class="cl-floor-name">${esc(floorName(floor, campus ? buildingName(building.name) : ""))}</span>
+      return `<div class="clo-floor-row">
+          <span class="clo-floor-name">${esc(floorName(floor, campus ? buildingName(building.name) : ""))}</span>
           <span class="pp-select"><select data-cl-floor="${esc(key)}" data-cl-key="floor-${esc(key)}" aria-label="${esc(`${floorName(floor)} runs to`)}" ${edit ? "" : "disabled"}>${closetOptions(plan.closets, rule?.closetId ?? null, first)}</select>${CARET}</span>
         </div>`;
     }),
   );
-  return `<div class="ty-section cl-section" role="group" aria-label="Floors">
+  return `<div class="ty-section clo-section" role="group" aria-label="Floors">
       <p class="p-group">Floors run to</p>
       ${rows.join("")}
     </div>`;
@@ -57,10 +57,10 @@ export function floorsHtml(document: PlotDocument, model: RiserModel, edit: bool
 
 export function systemsHtml(document: PlotDocument, edit: boolean): string {
   const hidden = new Set(closetPlanOf(document).hiddenSystems);
-  const boxes = RISER_SYSTEMS.map((system) => `<label class="cl-check"><input type="checkbox" data-cl-system="${system}" ${hidden.has(system) ? "" : "checked"} ${edit ? "" : "disabled"} /> ${esc(RISER_SYSTEM_LABELS[system])}</label>`);
-  return `<div class="ty-section cl-section" role="group" aria-label="Riser shows">
+  const boxes = RISER_SYSTEMS.map((system) => `<label class="clo-check"><input type="checkbox" data-cl-system="${system}" ${hidden.has(system) ? "" : "checked"} ${edit ? "" : "disabled"} /> ${esc(RISER_SYSTEM_LABELS[system])}</label>`);
+  return `<div class="ty-section clo-section" role="group" aria-label="Riser shows">
       <p class="p-group">Riser shows</p>
-      <div class="cl-checks">${boxes.join("")}</div>
+      <div class="clo-checks">${boxes.join("")}</div>
     </div>`;
 }
 
@@ -68,11 +68,11 @@ export function systemsHtml(document: PlotDocument, edit: boolean): string {
 export function sheetsHtml(document: PlotDocument, edit: boolean): string {
   const plans = document.sections.flatMap((section) => section.sheets).filter((sheet) => sheet.kind === "plan" && document.devices.some((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id));
   if (plans.length === 0) return "";
-  const rows = plans.map((sheet) => `<div class="cl-floor-row">
-      <span class="cl-floor-name">${esc(drawingNumber(sheet.id))} · ${esc(floorName(sheet.buildingFloor))}</span>
+  const rows = plans.map((sheet) => `<div class="clo-floor-row">
+      <span class="clo-floor-name">${esc(drawingNumber(sheet.id))} · ${esc(floorName(sheet.buildingFloor))}</span>
       ${input(`sheet-${sheet.id}`, sheet.building ?? "", `Building for ${drawingNumber(sheet.id)}`, `data-cl-sheet="${esc(sheet.id)}" placeholder="Main"`, edit)}
     </div>`);
-  return `<details class="ty-section p-disclosure cl-section">
+  return `<details class="ty-section p-disclosure clo-section">
       <summary>Buildings on a campus</summary>
       <p class="ty-hint">Name the building each plan is in. Plot then draws one riser per building and a backbone sheet between them.</p>
       ${rows.join("")}

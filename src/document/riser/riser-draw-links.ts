@@ -54,7 +54,7 @@ export function drawLinks(input: DrawInput, page: Extract<RiserPage, { kind: "bu
       }
       const spot = placed.closets.get(info.closet.id);
       if (spot) {
-        const fy = spot.y + 0.62;
+        const fy = spot.y + 0.3;
         const edge = side === "left" ? spot.x : spot.x + spot.w;
         out.push(...cableRun([[edge, fy], [x, fy]], cableCountText(info.bundles[side], input.cableTypes), trace));
         ys.push(fy);

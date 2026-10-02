@@ -1,20 +1,20 @@
 /* The Closets panel (closets-pane.ts): one card per closet, then the
    selection, floor rules, riser filter and buildings. Rayon density: 12px
    type, 28px fields, 8px gaps. */
-.cl-pane {
+.clo-pane {
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 10px;
 }
 
-.cl-list {
+.clo-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.cl-card {
+.clo-card {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -24,97 +24,101 @@
   background: var(--panel);
 }
 
-.cl-row {
+.clo-row {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
 }
 
-.cl-row .pp-input,
-.cl-row .pp-select {
+.clo-row .pp-input,
+.clo-row .pp-select {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-.cl-head .pp-input input {
+.clo-head .pp-input input {
   font-weight: 600;
 }
 
-.cl-grid {
+.clo-grid {
   display: grid;
   grid-template-columns: 1fr 56px 1fr;
   column-gap: 6px;
   row-gap: 2px;
 }
 
-.cl-cap {
+.clo-cap {
   font-size: 11px;
   color: var(--ink-muted);
   flex: 0 0 auto;
 }
 
-.cl-facts {
+.clo-facts {
   margin: 0;
   font-size: 11px;
   color: var(--ink-muted);
 }
 
-.cl-main[aria-pressed="true"] {
+.clo-main[aria-pressed="true"] {
   color: var(--accent);
 }
 
-.cl-bb {
+.clo-bb {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.cl-bb-row {
+.clo-bb-row {
   display: grid;
   grid-template-columns: auto 1fr 76px 28px;
   align-items: center;
   gap: 6px;
 }
 
-.cl-bb-to {
+.clo-bb-to {
   font-size: 11px;
   color: var(--ink-muted);
 }
 
-.cl-bb-add {
+.clo-bb-add {
   align-self: flex-start;
 }
 
-.cl-section {
+.clo-section {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.cl-floor-row {
+.clo-floor-row {
   display: grid;
   grid-template-columns: 1fr 1.2fr;
   align-items: center;
   gap: 6px;
 }
 
-.cl-floor-name {
+.clo-floor-name {
   font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.cl-checks {
+.clo-checks {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
 }
 
-.cl-check {
+.clo-check {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: 12px;
+}
+
+.clo-check {
+  white-space: nowrap;
 }

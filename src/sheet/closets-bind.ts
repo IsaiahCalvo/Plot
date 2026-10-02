@@ -1,6 +1,7 @@
 import type { ClosetAction } from "../document/closet-actions.ts";
 import { closetPlanOf, RISER_SYSTEMS, type RiserSystem } from "../document/closets.ts";
 import { parseCableText } from "../document/device-links.ts";
+import { cableTypeByCode, defaultCableTypes } from "../document/cable-types.ts";
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { saveState } from "../shell/contracts.ts";
@@ -26,7 +27,7 @@ function send(action: ClosetAction, done: string): string | null {
 }
 
 function showError(field: HTMLElement, why: string): void {
-  const holder = field.closest(".cl-row, .cl-bb-row, .cl-floor-row") ?? field.parentElement;
+  const holder = field.closest(".clo-row, .clo-bb-row, .clo-floor-row") ?? field.parentElement;
   holder?.parentElement?.querySelectorAll(".pp-error[data-cl-error]").forEach((node) => node.remove());
   const note = document.createElement("p");
   note.className = "pp-error";
@@ -65,7 +66,18 @@ function fieldAction(field: HTMLInputElement | HTMLSelectElement): { action: Clo
   }
   if (data.clBb && data.clBbField === "to") return { action: { type: "editBackbone", backboneId: data.clBb, toClosetId: value }, done: "Backbone changed" };
   if (data.clBb && data.clBbField === "cables") {
-    const spec = parseCableText(value, doc.cableTypes);
+    // An older job may lack a standard EDC code (A4, N2): bring it in from the EDC list.
+    const known = [...doc.cableTypes, ...defaultCableTypes().filter((type) => !cableTypeByCode(doc.cableTypes, type.code))];
+    const spec = parseCableText(value, known);
+    if (spec.kind === "list") {
+      for (const item of spec.items) {
+        const type = known.find((one) => one.id === item.cableTypeId)!;
+        if (!doc.cableTypes.some((one) => one.id === type.id)) {
+          const { id: _id, ...rest } = type;
+          panelAction.peek()?.({ type: "addCableType", cableType: { ...rest, id: type.id } }, `Cable ${type.code} added`, true);
+        }
+      }
+    }
     if (spec.kind !== "list" && spec.kind !== "blank") throw new Error("Type the cable codes, like N1 or (2)N1, A4");
     return { action: { type: "editBackbone", backboneId: data.clBb, cables: spec.kind === "list" ? spec.items : [] }, done: "Backbone cables changed" };
   }
