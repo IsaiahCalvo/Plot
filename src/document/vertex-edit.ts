@@ -49,6 +49,7 @@ export function vertexSpec(geom: ShapeGeom): VertexSpec | null {
       return { points: geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b], closed: false, min: 2, canInsert: geom.mid === null };
     case "wall":
     case "divider":
+    case "matchline":
     case "dimension":
       return { points: [geom.a, geom.b], closed: false, min: 2, canInsert: false };
     case "callout":
@@ -147,6 +148,7 @@ function withPoints(geom: ShapeGeom, points: readonly Point[]): ShapeGeom {
       return { ...geom, a: points[0]!, b: points[points.length - 1]!, mid: points.length === 3 ? points[1]! : null };
     case "wall":
     case "divider":
+    case "matchline":
       return { ...geom, a: points[0]!, b: points[1]! };
     case "dimension": {
       // A dragged end is his point now, not a tie to what it measured.

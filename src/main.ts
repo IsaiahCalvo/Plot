@@ -95,6 +95,7 @@ import { openCommandLine } from "./shell/command-line.ts";
 import { commandById, registerCommand, runCommand } from "./shell/command-registry.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
 import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { focusNoteRow, installNotesList, keepNoteFocus, notesListActions } from "./sheet/notes-list-bind.ts";
@@ -3394,6 +3395,9 @@ function armDeskTool(tool: DeskTool): void {
 }
 
 function toolLabel(tool: DeskTool): string {
+  if (tool === "matchline") {
+    return "Match line · click two points where this plan stops";
+  }
   if (tool === "line") {
     return "Line · click two points · Shift locks 15°";
   }
@@ -3508,6 +3512,11 @@ function drawAction(commit: DrawCommit, sheetId: string): PlotAction {
   if (commit.type === "drawZoneDivider") {
     return { type: "drawZoneDivider", sheetId, a: commit.a, b: commit.b };
   }
+  if (commit.type === "drawMatchLine") {
+    // It points at the Sheet picked in the panel, else the next floor plan Sheet.
+    const targetSheetId = state.document ? nextMatchTarget(state.document, sheetId) : null;
+    return { type: "drawMatchLine", sheetId, a: commit.a, b: commit.b, targetSheetId };
+  }
   if (commit.type === "drawArrow") {
     return { type: "drawArrow", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
   }
@@ -3577,6 +3586,9 @@ function savedShapeStatus(commit: DrawCommit): string {
   }
   if (commit.type === "drawZoneDivider") {
     return "Drew a Zone divider";
+  }
+  if (commit.type === "drawMatchLine") {
+    return "Drew a match line";
   }
   if (commit.type === "drawArrow") {
     return "Drew an Arrow";

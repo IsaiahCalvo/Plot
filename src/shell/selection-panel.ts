@@ -18,6 +18,7 @@ import { dimensionBodyHtml, installDimensionPanel, nextDimensionHtml, rememberDi
 import { wallPanelBody, wallToolBody } from "../sheet/wall-panel.ts";
 import { formatRunLength, formatSpan, parseSpan } from "../sheet/wall-units.ts";
 import { symbolPanelBody } from "../sheet/symbol-panel.ts";
+import { matchLinePanelBody, matchLineToolBody } from "../sheet/match-line-panel.ts";
 import { textBackgroundRowHtml, underlaySectionHtml } from "./underlay-panel.ts";
 import { deviceLinksSection, linkResetAction, linkSelectAction } from "../sheet/typical-fields.ts";
 import { viewConeClickAction, viewConeFieldAction, viewConeSection, viewConeSelectAction } from "../sheet/view-cone-panel.ts";
@@ -906,11 +907,17 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
   } else if (items.length === 1 && items[0]!.kind === "device") {
     body = deviceBody(input.document, items[0]!.id);
   } else if (items.length === 1 && items[0]!.kind === "shape") {
-    body = symbolPanelBody(input.document, sheet, items) ?? wallPanelBody(input.document, sheet, items) ?? shapeBody(input.document, sheet, items[0]!.id);
+    body =
+      symbolPanelBody(input.document, sheet, items) ??
+      matchLinePanelBody(input.document, sheet, items) ??
+      wallPanelBody(input.document, sheet, items) ??
+      shapeBody(input.document, sheet, items[0]!.id);
   } else if (items.length > 1) {
     body = wallPanelBody(input.document, sheet, items) ?? multiBody(input.document, sheet, items);
   } else if (input.tool === "dimension") {
     body = nextDimensionHtml();
+  } else if (input.tool === "matchline") {
+    body = matchLineToolBody(input.document, sheet);
   } else if (input.tool === "measure") {
     body = sheetSettingsBody(input.document, sheet);
   } else if (input.tool !== "select" && input.tool !== "erase" && input.tool !== "trim" && input.tool !== "lasso") {

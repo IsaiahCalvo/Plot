@@ -32,6 +32,7 @@ const KINDS: Readonly<Record<string, Kind>> = {
   text: { word: "Text", glyph: "text", group: "text" },
   callout: { word: "Callout", glyph: "callout", group: "text" },
   dimension: { word: "Dimension", glyph: "dimension", group: "dimensions" },
+  matchline: { word: "Match line", glyph: "matchline", group: "text" },
   symbol: { word: "Symbol", glyph: "block", group: "symbols" },
   wall: { word: "Wall", glyph: "wall", group: "walls" },
   zone: { word: "Zone", glyph: "zone", group: "walls" },
