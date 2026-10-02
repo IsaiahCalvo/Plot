@@ -28,15 +28,15 @@
   pointer-events: none;
 }
 
-/* A Device sits on its center (left, top) at its paper size (--w, --h), held
-   at 11 screen px at any zoom so it never shrinks to a speck (critique 3). */
+/* A Device sits on its center (left, top) at its paper size (--w, --h). It
+   zooms with the paper, as a printed drawing does: no screen-size floor, so
+   the symbol and the plan always grow and shrink together (Isaiah, 2026-10-02). */
 .device-mark {
-  --floor: calc(11px / var(--desk-zoom, 1) / var(--plan-zoom, 1));
   position: absolute;
-  width: max(var(--w, 24px), var(--floor));
-  height: max(var(--h, 24px), var(--floor));
-  margin-left: calc(max(var(--w, 24px), var(--floor)) / -2);
-  margin-top: calc(max(var(--h, 24px), var(--floor)) / -2);
+  width: var(--w, 24px);
+  height: var(--h, 24px);
+  margin-left: calc(var(--w, 24px) / -2);
+  margin-top: calc(var(--h, 24px) / -2);
   pointer-events: auto;
   /* A finger on a Device takes no native pan: the paper under it already says
      touch-action none. A rule of its own gave each of 500 marks a touch
@@ -95,12 +95,11 @@
 }
 
 /* The Device tag. Regular weight, smaller than the glyph, with a white halo so
-   it reads over Underlay walls. Its screen size comes from --tag-px, which the
-   desk's tag layout sets from the glyph's own size on screen, and its side
-   (below, right, above, left) from data-tag-side, chosen so neighboring tags
-   do not print over each other. */
+   it reads over Underlay walls. Its paper size comes from --tag-px (layout px,
+   set by the desk's tag layout from the printed point size), so it zooms with
+   the paper like the glyph does. Its side comes from the paper layout. */
 .device-label {
-  --tag-scale: calc(var(--tag-px, 10) / 10 / var(--desk-zoom, 1) / var(--plan-zoom, 1));
+  --tag-scale: calc(var(--tag-px, 10) / 10);
   position: absolute;
   left: 50%;
   top: 100%;
@@ -150,17 +149,12 @@
   font-weight: 400;
 }
 
-/* Once the desk has laid the tags out, each one sits at its own screen-px
-   offset from the glyph's center (device-tags.ts), held there at every zoom. */
+/* Once the desk has laid the tags out, each one sits at its paper offset
+   from the glyph's center (device-tags.ts), in layout px, so it zooms with it. */
 .device-mark[data-tag-side] .device-label {
   left: 50%;
   top: 50%;
-  transform:
-    translate(
-      calc(var(--tag-dx, 0) * 1px / var(--desk-zoom, 1) / var(--plan-zoom, 1)),
-      calc(var(--tag-dy, 0) * 1px / var(--desk-zoom, 1) / var(--plan-zoom, 1))
-    )
-    scale(var(--tag-scale));
+  transform: translate(calc(var(--tag-dx, 0) * 1px), calc(var(--tag-dy, 0) * 1px)) scale(var(--tag-scale));
   transform-origin: 0 0;
 }
 
@@ -170,23 +164,18 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: calc(var(--lead-len, 0) * 1px / var(--desk-zoom, 1) / var(--plan-zoom, 1));
-  height: calc(0.75px / var(--desk-zoom, 1) / var(--plan-zoom, 1));
+  width: calc(var(--lead-len, 0) * 1px);
+  height: 0.75px;
   background: var(--paper-ink);
   opacity: 0.55;
   transform-origin: 0 50%;
-  transform:
-    translate(
-      calc(var(--lead-x, 0) * 1px / var(--desk-zoom, 1) / var(--plan-zoom, 1)),
-      calc(var(--lead-y, 0) * 1px / var(--desk-zoom, 1) / var(--plan-zoom, 1))
-    )
-    rotate(var(--lead-deg, 0deg));
+  transform: translate(calc(var(--lead-x, 0) * 1px), calc(var(--lead-y, 0) * 1px)) rotate(var(--lead-deg, 0deg));
   pointer-events: none;
 }
 
 /* Rayon moves what you press and drag: in Select, a tag takes the press and
    drags alone (device-drag.ts); a click on it still picks its Device. */
-.desk[data-tool="select"] .device-mark:not([data-tag-hidden]) .device-label {
+.desk[data-focus="viewport"][data-tool="select"] .device-mark .device-label {
   pointer-events: auto;
   cursor: move;
 }
@@ -195,21 +184,7 @@
   visibility: hidden;
 }
 
-/* A tag with no room at this zoom (device-tags.ts `hideCrowdedTags`) waits
-   until he zooms in, or until he points at or picks its Device. Screen only. */
-.device-mark[data-tag-hidden] .device-label,
-.device-mark[data-tag-hidden] .device-leader {
-  visibility: hidden;
-}
-
-.desk[data-tool="select"] .device-mark[data-tag-hidden]:hover .device-label,
-.desk[data-tool="select"] .device-mark[data-tag-hidden]:hover .device-leader,
-.device-mark.is-selected[data-tag-hidden] .device-label,
-.device-mark.is-selected[data-tag-hidden] .device-leader {
-  visibility: visible;
-}
-
-.desk[data-tool="select"] .device-mark:hover .device-leader,
+.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .device-leader,
 .device-mark.is-selected .device-leader,
 .device-mark.is-prehover .device-leader {
   background: var(--select);
@@ -218,19 +193,19 @@
 
 /* Hover and selection turn the glyph Rayon blue. The frame and the four
    corner handles of a picked Device are drawn by the resize layer. */
-.desk[data-tool="select"] .device-mark:hover .figure-svg [stroke="#1f4e79"],
+.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .figure-svg [stroke="#1f4e79"],
 .device-mark.is-selected .figure-svg [stroke="#1f4e79"],
 .device-mark.is-prehover .figure-svg [stroke="#1f4e79"] {
   stroke: var(--select);
 }
 
-.desk[data-tool="select"] .device-mark:hover .figure-svg [fill="#1f4e79"],
+.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .figure-svg [fill="#1f4e79"],
 .device-mark.is-selected .figure-svg [fill="#1f4e79"],
 .device-mark.is-prehover .figure-svg [fill="#1f4e79"] {
   fill: var(--select);
 }
 
-.desk[data-tool="select"] .device-mark:hover .device-label,
+.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .device-label,
 .device-mark.is-selected .device-label,
 .device-mark.is-prehover .device-label {
   color: var(--select);
@@ -1187,6 +1162,30 @@
   stroke-dasharray: 3 2;
 }
 
+/* A run too long for its cable (max-run.ts): the part past the limit in the
+   error red, a dot where the cable runs out, a wide clear stroke to hover. */
+.pathway-over path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pathway-over .pathway-over-hit {
+  stroke: transparent;
+  pointer-events: stroke;
+}
+
+.pathway-over .pathway-over-line {
+  stroke: var(--error);
+  stroke-opacity: 0.85;
+}
+
+.pathway-over .pathway-over-stop {
+  fill: var(--paper);
+  stroke: var(--error);
+  stroke-width: 1.5px;
+}
+
 .pathway-grips .pathway-grip {
   pointer-events: auto;
   cursor: grab;
@@ -1198,12 +1197,11 @@
 
 /* The armed Block riding the pointer (place-ghost.ts): the drop at its size, faded, never in the way. */
 .place-ghost {
-  --floor: calc(11px / var(--desk-zoom, 1) / var(--plan-zoom, 1));
   position: absolute;
-  width: max(var(--w, 24px), var(--floor));
-  height: max(var(--h, 24px), var(--floor));
-  margin-left: calc(max(var(--w, 24px), var(--floor)) / -2);
-  margin-top: calc(max(var(--h, 24px), var(--floor)) / -2);
+  width: var(--w, 24px);
+  height: var(--h, 24px);
+  margin-left: calc(var(--w, 24px) / -2);
+  margin-top: calc(var(--h, 24px) / -2);
   pointer-events: none;
   opacity: 0.5;
   color: var(--accent);

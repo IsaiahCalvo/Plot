@@ -1,30 +1,49 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { builtinWirings } from "../document/circuit/index.ts";
+import { SENSOR_PRESETS } from "../document/typical-gen/presets/sensor-vape.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { savePartToLibrary } from "../document/typicals-library.ts";
 import { typicalCode, typicalHeading } from "../document/typicals.ts";
 import { typicalWiring } from "../document/typical-gen-input.ts";
-import type { PartSpec } from "../document/typical-gen/types.ts";
+import type { PartSpec, TypicalSpec } from "../document/typical-gen/types.ts";
 import { arg, flag, need, readJson, type Args } from "./args.ts";
 import { checkTypicalSpec } from "./check.ts";
 import { wiringView } from "./describe.ts";
-import { lintPart, lintSpec } from "./lint.ts";
+import { lintPart, lintSpec, rejectUnknownJacks } from "./lint.ts";
 import { readSavedLibrary, shownLibrary, writeSavedLibrary } from "./library.ts";
 import { findTypicalRef } from "./refs.ts";
 import { renderTypical } from "./render.ts";
 import { read, type Command } from "./command-types.ts";
 import { readVendorArt, vendorArtDir } from "../node/vendor-art.ts";
 
-/** Shipped wirings with unique names: a second "Door A1" (A1 with a Wiegand reader) becomes "Door A1 #2". */
-function presets() {
-  const seen = new Map<string, number>();
-  return builtinWirings().map((w) => {
-    const n = (seen.get(w.name) ?? 0) + 1;
-    seen.set(w.name, n);
-    return { name: n === 1 ? w.name : `${w.name} #${n}`, spec: w.spec };
+/**
+ * Shipped wirings with unique names. A repeat (A1 again, with a Wiegand reader) is told
+ * apart by the first word of the part that differs from the first one's ("Door A1-Wiegand"),
+ * else by a number ("Door A1-2").
+ */
+export function presets(): { name: string; spec: TypicalSpec; use?: string }[] {
+  const all = builtinWirings();
+  const first = new Map<string, TypicalSpec>();
+  const taken = new Set(all.map((w) => w.name.toLowerCase()));
+  const shipped = all.map((w) => {
+    const base = first.get(w.name);
+    if (!base) {
+      first.set(w.name, w.spec);
+      return { name: w.name, spec: w.spec };
+    }
+    const changed = w.spec.parts.find((p) => p.productId !== base.parts.find((b) => b.id === p.id)?.productId);
+    const word = changed?.productId?.match(/^[A-Za-z0-9]+/)?.[0];
+    let name = word ? `${w.name}-${word}` : "";
+    for (let n = 2; !name || taken.has(name.toLowerCase()); n++) name = `${w.name}-${n}`;
+    taken.add(name.toLowerCase());
+    return { name, spec: w.spec };
   });
+  return [...shipped, ...SENSOR_PRESETS];
 }
+
+/** The `plot typical new --kind` each wiring context goes in: a ceiling sensor is a misc (M) Typical. */
+const TYPICAL_KIND_OF: Record<string, string> = { door: "door", ceiling: "camera", av: "av", net: "network", sensor: "misc", elev: "misc" };
 
 /** Write JSON to --out when given, else hand it back to print. */
 function emit(args: Args, value: unknown): unknown {
@@ -35,20 +54,33 @@ function emit(args: Args, value: unknown): unknown {
 }
 
 function specFile(args: Args) {
-  const spec = parseWiring(readJson(arg(args, 0, "the wiring spec JSON file"), "The wiring"));
+  const raw = readJson(arg(args, 0, "the wiring spec JSON file"), "The wiring");
+  rejectUnknownJacks((raw as { parts?: unknown } | null)?.parts ?? []);
+  const spec = parseWiring(raw);
   if (!spec) throw new Error("That is not wiring: it needs context, parts and cables");
   return spec;
 }
 
 function partFile(args: Args): PartSpec {
   const raw = readJson(arg(args, 0, "the part JSON file"), "The part");
+  rejectUnknownJacks(raw);
   const part = parseWiring({ context: {}, parts: [raw] })?.parts[0];
   if (!part) throw new Error("That is not a part: it needs at least an id");
   return part;
 }
 
 export const LIBRARY_COMMANDS: Command[] = [
-  { name: "spec presets", usage: "plot spec presets", summary: "Every wiring Plot ships, by name: start a new system from the closest one.", run: () => presets().map((w) => ({ name: w.name, context: w.spec.context.kind, parts: w.spec.parts.map((p) => p.label) })) },
+  {
+    name: "spec presets",
+    usage: "plot spec presets [word]",
+    summary: "Every wiring Plot ships, by name: start a new system from the closest one. A word (door, maglock, intercom) keeps only the wirings whose name, kind, use, parts or products (a maker: verkada, altronix) have it.",
+    run: (_ctx, args) => {
+      const word = args.positional[0]?.toLowerCase();
+      const all = presets().map((w) => ({ name: w.name, kind: TYPICAL_KIND_OF[w.spec.context.kind] ?? "misc", context: w.spec.context.kind, ...(w.use ? { use: w.use } : {}), parts: w.spec.parts.map((p) => p.label) }));
+      const products = new Map(presets().map((w) => [w.name, w.spec.parts.map((p) => p.productId ?? "")]));
+      return word ? all.filter((w) => [w.name, w.context, w.use ?? "", ...w.parts, ...products.get(w.name)!].some((s) => s.toLowerCase().includes(word))) : all;
+    },
+  },
   {
     name: "spec preset",
     usage: 'plot spec preset "Door B4" [--out file.json]',
@@ -69,8 +101,8 @@ export const LIBRARY_COMMANDS: Command[] = [
         const typical = findTypicalRef(doc, arg(args, 1, "the Typical code"));
         const spec = typicalWiring(typical);
         if (!spec) throw new Error(`${typicalCode(typical)} has no wiring yet`);
-        // The job's code, not the preset's it was copied from.
-        return { ...spec, code: typicalCode(typical), title: typicalHeading(typical) };
+        // The job's code and title, not the preset's it was copied from ("Door Type B4 ..." becomes "Door Type B1 ...").
+        return { ...spec, code: typicalCode(typical), title: typicalHeading({ ...typical, subtitle: "" }) };
       })),
   },
   {
@@ -106,7 +138,7 @@ export const LIBRARY_COMMANDS: Command[] = [
   {
     name: "part show",
     usage: "plot part show <library part id or name> [--out file.json]",
-    summary: "A library part's full definition (terminals with roles), to copy into a wiring.",
+    summary: "A library part's full definition (terminals with roles, factoryWiring inside the box), to copy into a wiring.",
     run: (ctx, args) => {
       const want = arg(args, 0, "the part id or name").toLowerCase();
       const hit = (shownLibrary(ctx.root).parts ?? []).find((p) => p.id === want || p.name.toLowerCase() === want);
@@ -119,8 +151,11 @@ export const LIBRARY_COMMANDS: Command[] = [
     usage: "plot part check <part.json>",
     summary: "Check one part against the fidelity rules: real size, terminals with roles, contact sets, current draw.",
     run: (_ctx, args) => {
-      const lint = lintPart(partFile(args));
-      return { pass: lint.errors.length === 0, problems: lint.errors, advice: lint.advice };
+      const part = partFile(args);
+      const lint = lintPart(part);
+      // The links the maker wires inside the part, as the checker will trace them.
+      const factory = (part.factoryWiring ?? []).map((f) => `${f.from} to ${f.to}${f.note ? ` (${f.note})` : ""}`);
+      return { pass: lint.errors.length === 0, problems: lint.errors, advice: lint.advice, ...(factory.length ? { factoryWiring: factory } : {}) };
     },
   },
   {
@@ -140,10 +175,10 @@ export const LIBRARY_COMMANDS: Command[] = [
   {
     name: "stencil list",
     usage: "plot stencil list [maker]",
-    summary: "The makers' art Plot has loaded from PLOT_VENDOR_ART (kept outside the repo): each look, its models and views with sizes.",
+    summary: "The makers' art Plot has loaded from its vendor-art folder (or PLOT_VENDOR_ART): each look, its models and views with sizes.",
     run: (_ctx, args) => {
       const dir = vendorArtDir();
-      if (!dir) return { dir: null, looks: [], note: "PLOT_VENDOR_ART is not set, or is not a folder: Plot uses its built-in looks only" };
+      if (!dir) return { dir: null, looks: [], note: "No makers' art folder: PLOT_VENDOR_ART is not a folder, or Plot's vendor-art folder is missing. Plot uses its built-in looks only" };
       const { bundles, errors } = readVendorArt(dir);
       const maker = args.positional[0];
       const looks = bundles

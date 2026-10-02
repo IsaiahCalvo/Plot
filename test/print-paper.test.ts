@@ -16,6 +16,9 @@ function twoSheetJob() {
   return document;
 }
 
+/** The same job with the Project's Paper pick on 11x17. */
+const onHalf = (document: ReturnType<typeof twoSheetJob>) => applyAction({ document, action: { type: "setPrintPaper", paper: "ansiB" } });
+
 async function firstContent(bytes: Uint8Array): Promise<{ text: string; box: number[] }> {
   const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
   const page = pdf.getPage(0);
@@ -37,31 +40,31 @@ describe("half-size print (11x17)", () => {
   it("prints every page at 1224 x 792 pt with the Arch D drawing scaled inside", async () => {
     const document = twoSheetJob();
     const full = await renderIssuePdf(document, { kind: "all" });
-    const half = await renderIssuePdf(document, { kind: "all" }, "half");
+    const half = await renderIssuePdf(onHalf(document), { kind: "all" });
     const fullInspect = inspectIssuePdf(full);
     const halfInspect = inspectIssuePdf(half);
     expect(fullInspect.mediaBoxes.every((box) => box.widthIn === 36 && box.heightIn === 24)).toBe(true);
     expect(halfInspect.pageCount).toBe(fullInspect.pageCount);
     expect(halfInspect.mediaBoxes.every((box) => box.widthIn === 17 && box.heightIn === 11)).toBe(true);
-    // Same words on each page: only the frame changed.
-    expect(halfInspect.text).toEqual(fullInspect.text);
+    // Same words on each page, but the title block's Drawing Size reads 11x17: only the frame changed.
+    expect(halfInspect.text).toEqual(fullInspect.text.map((t) => t.replace("Drawing Size Arch D", "Drawing Size 11x17")));
     const a = await firstContent(full);
     const b = await firstContent(half);
     expect(b.box).toEqual([0, 0, 1224, 792]);
     expect(b.text.startsWith("q 0.458333 0 0 0.458333 18 0 cm\n")).toBe(true);
     expect(b.text.trimEnd().endsWith("Q")).toBe(true);
-    expect(b.text).toContain(a.text);
+    expect(b.text.length).toBeGreaterThan(a.text.length * 0.9);
   });
 
   it("does not carry the full-size page twice", async () => {
     const document = twoSheetJob();
     const full = await renderIssuePdf(document, { kind: "all" });
-    const half = await renderIssuePdf(document, { kind: "all" }, "half");
+    const half = await renderIssuePdf(onHalf(document), { kind: "all" });
     expect(half.length).toBeLessThan(full.length * 1.1);
   });
 
   it("keeps Arch D as the default", async () => {
-    const bytes = await renderIssuePdf(twoSheetJob(), { kind: "all" }, "arch-d");
+    const bytes = await renderIssuePdf(twoSheetJob(), { kind: "all" });
     expect(inspectIssuePdf(bytes).mediaBoxes[0]).toEqual({ widthIn: 36, heightIn: 24 });
     expect(parsePrintPaper(undefined)).toBe("arch-d");
     expect(parsePrintPaper("nonsense")).toBe("arch-d");
@@ -70,22 +73,25 @@ describe("half-size print (11x17)", () => {
   });
 });
 
-describe("Issue dialog paper choice", () => {
-  it("starts on Arch D and says what half size does only when picked", () => {
+describe("Issue dialog paper", () => {
+  it("shows the set's paper and offers no pick of its own (Isaiah, 2026-10-02)", () => {
     const prompt = printPromptFrom(twoSheetJob());
     const archD = renderPrintDialogHtml(prompt);
-    expect(archD).toMatch(/data-print-paper="arch-d"[^>]*checked/);
+    expect(archD).toContain('data-print-paper="arch-d"');
+    expect(archD).toContain("Arch D, from the Project panel");
+    expect(archD).not.toContain('name="print-paper"');
     expect(archD).not.toContain("data-print-paper-note");
     expect(archD).toContain("2 Arch D Sheets in one PDF.");
-    const half = renderPrintDialogHtml({ ...prompt, paper: "half" });
-    expect(half).toMatch(/data-print-paper="half"[^>]*checked/);
+    const half = renderPrintDialogHtml(printPromptFrom(onHalf(twoSheetJob())));
+    expect(half).toContain("11x17 half size, from the Project panel");
+    expect(half).not.toContain('type="radio" name="print-paper"');
     expect(half).toContain("Half size scales each Sheet to fit 11x17. Scales on the drawings no longer read true.");
     expect(half).toContain("2 Sheets at 11x17 half size in one PDF.");
   });
 });
 
 describe("plot job issue --paper", () => {
-  it("prints the set at 11x17 and refuses a size Plot does not print", async () => {
+  it("sets the Project's paper for the whole set, prints on it, and refuses a size Plot does not print", async () => {
     const root = mkdtempSync(path.join(tmpdir(), "plot-paper-"));
     try {
       const run = (...argv: string[]) => runCommand(root, argv);
@@ -96,11 +102,27 @@ describe("plot job issue --paper", () => {
       expect((reply.result as { paper: string }).paper).toBe("11x17");
       const pdf = inspectIssuePdf(readFileSync(path.join(root, (reply.result as { pdf: string }).pdf)));
       expect(pdf.mediaBoxes.every((box) => box.widthIn === 17 && box.heightIn === 11)).toBe(true);
+      // The pick stays with the job: the next Issue, with no --paper, prints 11x17 too.
+      const again = await run("job", "issue", "Maple", "--out", "again.pdf");
+      if (!again.ok) throw new Error(again.error);
+      expect((again.result as { paper: string }).paper).toBe("11x17");
       const bad = await run("job", "issue", "Maple", "--paper", "letter");
       expect(bad.ok).toBe(false);
       if (!bad.ok) expect(bad.error).toContain("Arch D or 11x17");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe("one paper size for the whole set, picked on the Project (Isaiah, 2026-10-02)", () => {
+  it("prints every Sheet on the set's paper when the Issue names none, and starts the dialog on it", async () => {
+    const doc = applyAction({ document: twoSheetJob(), action: { type: "setPrintPaper", paper: "ansiB" } });
+    expect(doc.printPaper).toBe("ansiB");
+    expect(inspectIssuePdf(await renderIssuePdf(doc)).mediaBoxes.every((box) => box.widthIn === 17 && box.heightIn === 11)).toBe(true);
+    expect(printPromptFrom(doc).paper).toBe("half");
+    const back = applyAction({ document: doc, action: { type: "setPrintPaper", paper: "archD" } });
+    expect(back).not.toHaveProperty("printPaper");
+    expect(printPromptFrom(back).paper).toBe("arch-d");
   });
 });

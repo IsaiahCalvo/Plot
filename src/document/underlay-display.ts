@@ -104,12 +104,19 @@ export const DEVICE_PLATE_PAD_IN = 0.03;
  * True when the Sheet shows a visible Underlay in Color. Then drawn lines,
  * Devices and Markers put on a white casing, so they read over dark roofs and
  * asphalt as well as over paper.
+ *
+ * On the issued PDF (`forPrint`), a photo he hid for print (trace.ts) is not
+ * there, so the black lines print on white paper with no casing.
  */
-export function planNeedsCasing(sheet: Sheet): boolean {
+export function planNeedsCasing(sheet: Sheet, forPrint = false): boolean {
   const underlay = sheet.viewport.underlay;
   if (!underlay || isLayerHidden(sheet.layerStates, underlay.layerId)) {
     return false;
   }
+  if (forPrint && underlay.trace?.hideOnPrint === true) {
+    return false;
+  }
+
   return underlayDisplayOf(underlay).tone === "color";
 }
 

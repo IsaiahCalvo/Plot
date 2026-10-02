@@ -113,7 +113,8 @@ const CAMERA_COLUMNS: readonly GridColumn[] = [
   { key: "reach", title: "Reach", readOnly: true, width: 64 },
   { key: "switch", title: "Switch", readOnly: true, width: 88 },
   { key: "switchPort", title: "Switch port", readOnly: true, width: 92 },
-  { key: "ip", title: "IP", readOnly: true, width: 100 },
+  // No IP: EDC never assigns camera IPs (Isaiah, 2026-10-02). The Patching
+  // Schedule keeps the IP field.
   CABLE_LENGTH,
   PATHWAY,
 ];

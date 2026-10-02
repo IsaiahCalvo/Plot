@@ -18,6 +18,7 @@ Researched 2026-09-30.
 | NQ-E7020(-G2) | Nyquist digital call switch (capacitive button, LED ring) | 1.54 W × 4.2 H × 1.15 D in | **Single gang box**, decora plate supplied | 5 VDC, 15 mA, from the speaker's CAN bus | — |
 | S86T725PG8W | Analog ceiling speaker, 8 in, 13 in grille | 13 in dia × 3-1/4 in D | Ceiling (back box and tile bridge sold apart) | 25 V or 70 V line. Taps 4, 2, 1, 1/2, 1/4, 1/8 W | — |
 | S810T725PG8W | Same, 10 oz magnet | 13 in dia | Ceiling | Same taps | — |
+| TPU60B | Telephone paging amplifier, 60 W RMS (TPU35B 35 W, TPU100B 100 W, same box and manual) | 14-1/4 W × 8-3/8 H × 3-5/8 D in, 15 lb (TPU p. 11) | Wall (four #8 × 5/8 in screws supplied) or 19 in rack on the RPK82 kit. Nothing above it, or 12 in open; 2 in open below (TPU p. 5) | 120 VAC 60 Hz, 1.5 A; 1.6 A breaker; no power switch (TPU p. 6, p. 11) | Input strip: MUSIC MUTE, TEL BAL, and more; output strip 70V, COM, GND. See the TPU section |
 
 BR suffix models (e.g. S86T725PG8WBR) have a rear screw terminal strip for the taps. VR = recessed volume control, VK = volume knob.
 
@@ -42,6 +43,29 @@ BR suffix models (e.g. S86T725PG8WBR) have a rear screw terminal strip for the t
 - Two wire leads (or BR screw terminals): the common and the tap for the chosen watts. Parallel on a 25 V or 70 V line.
 - T725 primary: COM (Black) and nine taps. 25 V only: 4 W Brown, 2 W Red, 1 W Orange. Shared: Yellow 70 V 4 W / 25 V 1/2 W, Green 70 V 2 W / 25 V 1/4 W, Blue 70 V 1 W / 25 V 1/8 W. 70 V only: 1/2 W Violet, 1/4 W Gray, 1/8 W White. Bogen's NQ-S1810CT-T1 guide (Figure 5) prints "70V/4W yellow wire, 25V/4W brown wire, COM black wire" on the same transformer.
 - Cable: common practice is 18/2 or 16/2 speaker cable, not given by Bogen on the sheets read.
+
+### TPU60B telephone paging amplifier (TPU35B, TPU60B, TPU100B)
+
+Source: **TPU**, Bogen "Telephone Paging Amplifier Models TPU35B, TPU60B, TPU100B, TPU250, Installation and Use Manual", 54-5900-01E ([PDF](https://www.bogen.com/sites/default/files/2021-01/tpu250-100b-60b-35b_manual.pdf)). Page numbers are the manual's printed ones.
+
+Input strip, left to right, under the left access cover, as printed (TPU p. 6, Fig. 4):
+
+| Printed | Screws | What it does | Role in Plot |
+|---|---|---|---|
+| MUSIC MUTE | 2, **unmarked** under one bracket | Mutes the music while shorted. Needs a normally open dry contact (p. 6, p. 11) | signal (both), `text: ""` so the screws print nothing |
+| MIC BAL | – , + | Lo-Z balanced dynamic microphone (p. 6) | signal |
+| GND | 1 | Microphone shield (p. 6) | ground |
+| TEL BAL | T, R | 600-ohm, dry-loop, balanced, transformer-isolated telephone page input; a page here mutes the music by voice (VOX) (p. 6, p. 11) | signal |
+| MUSIC IN | 1 | Background music, Hi-Z, mono, unbalanced (p. 6, p. 11) | signal |
+| GND | 1 | Music ground | ground |
+| CONTACT RING | 1 | Night ringer from a dry contact closed across CONTACT RING and GND (p. 7) | signal |
+| TEL RING | T, R | Night ringer from a 90 V ring signal (p. 7) | signal |
+
+Output strip, under the right access cover (TPU p. 8): 16 Ω, 25V, 25VCT, 70V, COM, GND. 70 V speakers go between 70V and COM. A factory shorting clip joins COM and GND (unbalanced output); take it off for a balanced output.
+
+Other facts: TEL sensitivity −20 dBm (77 mV); the amplifier has no power switch, so unplug it to turn it off (p. 6, p. 11). Mounting height: **not published** (only the clearances above). Fig. 4 draws the TPU250's strip; the manual uses it for every model.
+
+Plot's part: `AMP` in `src/document/typical-gen/presets/av-head-parts.ts` (MUSIC MUTE 1, MUSIC MUTE 2, TEL T, TEL R, 70V, COM, GND, line cord).
 
 ## Mounting height and spacing
 

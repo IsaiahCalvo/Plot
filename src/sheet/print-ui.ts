@@ -1,5 +1,5 @@
 import type { PlotDocument, PatchingTableStyle, PrintScope } from "../document/model.ts";
-import { issuedSheets } from "../document/print.ts";
+import { issuedSheets, setPaper } from "../document/print.ts";
 import { titleBlockOverflows, type TitleOverflow } from "../document/title-block-fit.ts";
 import { createSlot } from "../shell/store.ts";
 import { modelProblems } from "../document/links/document.ts";
@@ -71,7 +71,7 @@ export type PrintPrompt = Partial<RecordFields> & {
   readonly footerIn: string;
   readonly error: string;
   readonly pageCount: number;
-  /** One paper size for the whole set: Arch D, or 11x17 half size (riser decision 11). */
+  /** The set's paper, from the Project panel's Paper pick: shown, not picked here (Isaiah, 2026-10-02). */
   readonly paper?: PrintPaper;
   /** Title block fields that will not fit their box even shrunk (critique 4, finding 3). */
   readonly overflows?: readonly TitleOverflow[];
@@ -104,6 +104,8 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     footerIn: String(style.footerIn),
     error: "",
     pageCount: count,
+    // Starts on the set's paper, the Project panel's Paper pick.
+    paper: setPaper(document),
     overflows: titleBlockOverflows(issuedSheets(document)),
     network: networkWarnings(document),
     tbd: tbdWarnings(document),
@@ -179,7 +181,7 @@ function setHtml(prompt: PrintPrompt): string {
   const list = prompt.sets ?? [];
   if (list.length === 0) return "";
   const show = (item: SetWarning): string =>
-    item.kind === "noScale" || item.kind === "sameSpot" || item.kind === "matchOverNotes"
+    item.kind === "noScale" || item.kind === "sameSpot" || item.kind === "matchOverNotes" || item.kind === "runTooLong"
       ? ` <button type="button" class="p-link" data-print-sheet="${escapeAttr(item.sheetId)}">Show me</button>`
       : item.kind === "noSystems"
         ? ` <button type="button" class="p-link" data-print-show="${escapeAttr(item.sheetId)}" data-print-field="systemsDescription">Show me</button>`
@@ -218,14 +220,12 @@ export function previewIssueCount(prompt: PrintPrompt): number {
   return Math.max(0, Math.min(to, prompt.pageCount) - from + 1);
 }
 
-/** Arch D or 11x17 for the whole set, with the one line that says what half size does. */
-function paperHtml(prompt: PrintPrompt, disabled: string): string {
+/** The set's paper, read only: every page prints on the Project panel's Paper pick. */
+function paperHtml(prompt: PrintPrompt): string {
   const paper = prompt.paper ?? "arch-d";
-  const seg = (value: PrintPaper, label: string): string =>
-    `<label class="p-seg-item"><input data-print-paper="${value}" type="radio" name="print-paper" ${paper === value ? "checked" : ""} ${disabled} /><span>${label}</span></label>`;
   const note = paper === "half" ? `<p class="print-paper-note" data-print-paper-note>Half size scales each Sheet to fit 11x17. Scales on the drawings no longer read true.</p>` : "";
-  return `<div class="p-row"><span class="p-label" id="print-paper-label">Paper</span>
-              <div class="p-seg" role="radiogroup" aria-labelledby="print-paper-label">${seg("arch-d", "Arch D")}${seg("half", "11x17 half size")}</div>
+  return `<div class="p-row"><span class="p-label">Paper</span>
+              <span class="pp-static" data-print-paper="${paper}" title="Change it in the Project panel">${paper === "half" ? "11x17 half size" : "Arch D"}, from the Project panel</span>
             </div>${note}`;
 }
 
@@ -285,7 +285,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
             <div class="p-row"><span class="p-label" id="print-pages-label">Pages</span>
               <div class="p-seg" role="radiogroup" aria-labelledby="print-pages-label">${seg("all", "Whole set")}${seg("range", "Page range")}</div>
             </div>
-            ${paperHtml(prompt, disabled)}
+            ${paperHtml(prompt)}
             <div class="p-row print-range" ${range ? "" : "hidden"}><span class="p-label">From, to</span>
               <span class="pp-pair">
                 <input class="p-input" data-print-from type="number" min="1" step="1" inputmode="numeric" aria-label="From page" value="${escapeAttr(prompt.from)}" ${disabled} />
@@ -351,11 +351,9 @@ export function bindPrintDialog(input: {
   }
   const kind = (): "all" | "range" =>
     dialog.querySelector<HTMLInputElement>('[data-print-kind="range"]')?.checked ? "range" : "all";
-  const paper = (): PrintPaper =>
-    dialog.querySelector<HTMLInputElement>('[data-print-paper="half"]')?.checked ? "half" : "arch-d";
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    input.onChange({ ...readFields(dialog), kind: kind(), paper: paper() });
+    input.onChange({ ...readFields(dialog), kind: kind() });
     input.onConfirm();
   });
   dialog.querySelectorAll("[data-print-cancel]").forEach((button) => button.addEventListener("click", () => input.onCancel()));
@@ -398,10 +396,11 @@ export function bindPrintDialog(input: {
   dialog.querySelector<HTMLDetailsElement>(".print-advanced")?.addEventListener("toggle", (event) => {
     advancedOpen = (event.currentTarget as HTMLDetailsElement).open;
   });
-  dialog.querySelectorAll<HTMLInputElement>("[data-print-kind], [data-print-paper]").forEach((radio) => {
+  const paper = (dialog.querySelector<HTMLElement>("[data-print-paper]")?.dataset.printPaper ?? "arch-d") as PrintPaper;
+  dialog.querySelectorAll<HTMLInputElement>("[data-print-kind]").forEach((radio) => {
     radio.addEventListener("change", () => {
       if (radio.checked) {
-        input.onChange({ ...readFields(dialog), kind: kind(), paper: paper() });
+        input.onChange({ ...readFields(dialog), kind: kind() });
       }
     });
   });
@@ -411,7 +410,7 @@ export function bindPrintDialog(input: {
     field.addEventListener("input", () => {
       if (preview) {
         const patch = readFields(dialog);
-        preview.textContent = previewLine({ ...(patch as PrintPrompt), kind: kind(), paper: paper(), pageCount: base.pageCount, error: "" });
+        preview.textContent = previewLine({ ...(patch as PrintPrompt), kind: kind(), paper, pageCount: base.pageCount, error: "" });
       }
     });
   });

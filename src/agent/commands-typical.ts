@@ -2,13 +2,14 @@ import path from "node:path";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { parseCableText } from "../document/device-links.ts";
 import { setWarnings, setWarningText } from "../document/issue-checks.ts";
-import { isTypicalKind, TYPICAL_KIND_INFO, TYPICAL_KINDS, typicalCode, type Typical, type TypicalPart } from "../document/typicals.ts";
+import { isTypicalKind, nextTypicalNumber, TYPICAL_KIND_INFO, TYPICAL_KINDS, typicalCode, type Typical, type TypicalPart } from "../document/typicals.ts";
 import { typicalGenInput } from "../document/typical-gen-input.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { keyNumbers } from "../document/typical-gen/parts.ts";
 import type { TypicalSpec } from "../document/typical-gen/types.ts";
 import type { TypicalPatch } from "../document/typical-actions.ts";
-import { saveTypicalToLibrary } from "../document/typicals-library.ts";
+import { libraryIdOf, saveTypicalToLibrary } from "../document/typicals-library.ts";
+import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
 import { arg, bool, flag, flags, need, readJson, type Args } from "./args.ts";
 import { checkTypicalSpec } from "./check.ts";
 import { typicalList, typicalView } from "./describe.ts";
@@ -26,6 +27,24 @@ export function wiringArg(args: Args, name = "wiring"): TypicalSpec {
   const problems = lintSpec(spec).errors;
   if (problems.length && !bool(args, "force")) throw new Error(`Fix the wiring first (or pass --force):\n- ${problems.join("\n- ")}`);
   return spec;
+}
+
+/** Door families by lock, as the EDC library numbers them: maglock doors are B (B4, B5), strike and lockset doors A. */
+const DOOR_LOCK_FAMILY: readonly (readonly [string, string])[] = [["maglock", "B"], ["strike", "A"], ["lock", "A"]];
+
+/**
+ * The family a new Typical joins when --family is not given: the wiring's own letter
+ * (a "B4" copy stays a B), else for a door the family of its lock (a maglock is B),
+ * else undefined (the kind's first family).
+ */
+export function wiringFamily(kind: Typical["kind"], wiring: TypicalSpec | null): string | undefined {
+  if (!wiring) return undefined;
+  const families = TYPICAL_KIND_INFO[kind].families;
+  const letter = /^[A-Z]/.exec(wiring.code ?? "")?.[0];
+  if (letter && families.includes(letter)) return letter;
+  if (kind !== "door") return undefined;
+  const hit = DOOR_LOCK_FAMILY.find(([lock, family]) => families.includes(family) && wiring.parts.some((p) => p.kind === lock));
+  return hit?.[1];
 }
 
 /** The keyed parts list (the Typicals panel's rows) from the wiring's keyed parts. */
@@ -51,6 +70,22 @@ function patchFrom(args: Args, document: PlotDocument): TypicalPatch {
   return patch as TypicalPatch;
 }
 
+/**
+ * What a wiring file says that the Typical keeps in its own fields: the notes
+ * (numbers and all), the default cable (its home runs' codes the job knows),
+ * and the cable label rule (the first home run's label). --note,
+ * --default-cable and --cable-rule still win.
+ */
+function wordsFromWiring(wiring: TypicalSpec, document: PlotDocument): Partial<TypicalPatch> {
+  const out: Record<string, unknown> = {};
+  if (wiring.notes?.paragraphs.length) out.notes = [...wiring.notes.paragraphs];
+  const known = wiring.cables.filter((c) => c.home).map((c) => c.code).filter((code) => document.cableTypes.some((t) => t.code === code));
+  if (known.length) out.defaultCable = parseCableText(known.join(", "), document.cableTypes);
+  const label = wiring.cables.find((c) => c.home && c.label)?.label;
+  if (label) out.cableLabelRule = label;
+  return out as Partial<TypicalPatch>;
+}
+
 function specOf(typical: Typical, document?: PlotDocument): TypicalSpec {
   const spec = typicalGenInput(typical, document?.mountingHeights);
   if (!spec) throw new Error(`${typicalCode(typical)} has no wiring yet. Give it one with: plot typical wiring <job> ${typicalCode(typical)} --wiring file.json`);
@@ -63,7 +98,7 @@ export const TYPICAL_COMMANDS: Command[] = [
   {
     name: "typical new",
     usage: `plot typical new <job> --kind ${TYPICAL_KINDS.join("|")} [--family A] [--wiring spec.json | --from-library <code or id>] [--title --subtitle --ingress --egress --fireAlarm --note --cable-rule --default-cable]`,
-    summary: "Add a Typical: blank, drawn from a wiring spec, or copied from the EDC library. The next free number in the family (default: the wiring's own letter).",
+    summary: "Add a Typical: blank, drawn from a wiring spec, or copied from the EDC library. The next free number in the family. With no --family: the wiring code's letter, else the lock's family (a maglock door is B). plot spec presets gives each wiring's kind: a ceiling PoE sensor (context sensor) is --kind misc.",
     run: (ctx, args) => {
       const from = flag(args, "from-library");
       if (from) {
@@ -76,14 +111,23 @@ export const TYPICAL_COMMANDS: Command[] = [
       if (!isTypicalKind(kind)) throw new Error(`A Typical kind is one of ${TYPICAL_KINDS.join(", ")}`);
       const wiring = flag(args, "wiring") ? wiringArg(args) : null;
       const id = `typical-${crypto.randomUUID()}`;
-      return write(ctx, args, (doc) => {
-        const patch: TypicalPatch = { ...(wiring ? { parts: keyedParts(wiring), drawing: { kind: "generated", generator: "typical-gen", spec: null } } : {}), ...patchFrom(args, doc) };
-        // No --family: the wiring's own letter (a "B4" maglock door stays a B), else the kind's first family.
-        const family = flag(args, "family") ?? (/^[A-Z]/.exec(wiring?.code ?? "")?.[0] && TYPICAL_KIND_INFO[kind].families.includes(wiring!.code[0]!) ? wiring!.code[0] : undefined);
+      let note: string | undefined;
+      const step = write(ctx, args, (doc) => {
+        const patch: TypicalPatch = { ...(wiring ? { parts: keyedParts(wiring), drawing: { kind: "generated", generator: "typical-gen", spec: null }, ...wordsFromWiring(wiring, doc) } : {}), ...patchFrom(args, doc) };
+        const family = flag(args, "family") ?? wiringFamily(kind, wiring) ?? TYPICAL_KIND_INFO[kind].families[0]!;
         const steps: PlotAction[] = [{ type: "addTypical", kind, family, id, patch }];
+        // Keep the wiring's own code (A10) when it is in this family and free in the job; else say it was renumbered.
+        const own = /^([A-Z])(\d+)$/.exec(wiring?.code ?? "");
+        if (own && own[1] === family && Number(own[2]) > 0) {
+          if (!doc.typicals.some((t) => t.family === family && t.number === Number(own[2]))) steps.push({ type: "setTypicalCode", typicalId: id, family, number: Number(own[2]) });
+          else note = `${wiring!.code} is already a Typical in this job, so the new one is ${family}${nextTypicalNumber(doc.typicals, family)}. Renumber with plot typical code.`;
+        } else if (wiring?.code) {
+          note = `The wiring's code ${wiring.code} is not a ${family} code, so the new one is ${family}${nextTypicalNumber(doc.typicals, family)}.`;
+        }
         if (wiring) steps.push({ type: "setTypicalWiring", typicalId: id, wiring });
         return steps;
       });
+      return note ? { ...step, note } : step;
     },
   },
   {
@@ -121,9 +165,19 @@ export const TYPICAL_COMMANDS: Command[] = [
   },
   {
     name: "typical code",
-    usage: "plot typical code <job> <code> --family A --number 3",
+    usage: "plot typical code <job> <code> (--to A10 | --family A --number 3)",
     summary: "Renumber one Typical. Devices keep pointing at it.",
-    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setTypicalCode", typicalId: findTypicalRef(doc, arg(args, 1, "the Typical code")).id, family: need(args, "family", "the family letter"), number: Number(need(args, "number", "the number")) }]),
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const typicalId = findTypicalRef(doc, arg(args, 1, "the Typical code")).id;
+        const to = flag(args, "to");
+        if (to !== undefined) {
+          const m = /^\s*([A-Za-z])\s*(\d+)\s*$/.exec(to);
+          if (!m) throw new Error(`--to takes a code like A10: a family letter, then a number. "${to}" is not one.`);
+          return [{ type: "setTypicalCode", typicalId, family: m[1]!.toUpperCase(), number: Number(m[2]) }];
+        }
+        return [{ type: "setTypicalCode", typicalId, family: need(args, "family", "the family letter (or --to A10)"), number: Number(need(args, "number", "the number (or --to A10)")) }];
+      }),
   },
   { name: "typical delete", usage: "plot typical delete <job> <code>", summary: "Delete a Typical no Device is pinned to.", run: (ctx, args) => write(ctx, args, (doc) => [{ type: "deleteTypical", typicalId: findTypicalRef(doc, arg(args, 1, "the Typical code")).id }]) },
   {
@@ -137,29 +191,44 @@ export const TYPICAL_COMMANDS: Command[] = [
   },
   {
     name: "typical save-to-library",
-    usage: "plot typical save-to-library <job> <code>",
-    summary: "Save the job's Typical back to the EDC library, one version up, so other jobs can copy it.",
+    usage: "plot typical save-to-library <job> <code> [--replace] [--dry-run]",
+    summary: "Save the job's Typical back to the EDC library, one version up, so other jobs can copy it. It will not take the code of a different shipped library Typical unless you pass --replace. --dry-run writes nothing.",
     run: (ctx, args) => {
       const job = openJob(ctx.root, arg(args, 0, "the job"));
       const typical = findTypicalRef(job.document, arg(args, 1, "the Typical code"));
+      const code = typicalCode(typical);
+      // A shipped Typical with this code but another library id would drop out of the library list.
+      const hidden = builtinTypicalsLibrary().typicals.find((t) => typicalCode(t) === code && libraryIdOf(t) !== libraryIdOf(typical));
+      if (hidden && !bool(args, "replace")) {
+        throw new Error(
+          `Saving ${code} would hide the shipped library Typical ${code} (${hidden.id}${hidden.subtitle ? `: ${hidden.subtitle}` : ""}). ` +
+            `Give yours a free code first (plot typical code <job> ${code} --to <new code>), or pass --replace to put yours in its place.`,
+        );
+      }
       const library = saveTypicalToLibrary(readSavedLibrary(ctx.root), typical, job.document.cableTypes);
+      const saved = library.typicals.find((t) => typicalCode(t) === code);
+      const reply = { libraryId: saved?.id, version: saved?.library?.version, ...(hidden ? { hides: hidden.id } : {}) };
+      if (bool(args, "dry-run")) return { dryRun: true, wouldSave: code, ...reply };
       writeSavedLibrary(ctx.root, library);
-      const saved = library.typicals.find((t) => typicalCode(t) === typicalCode(typical));
-      return { saved: typicalCode(typical), libraryId: saved?.id, version: saved?.library?.version };
+      return { saved: code, ...reply };
     },
   },
   {
     name: "check",
     usage: "plot check <job> [code...]",
-    summary: "Run the circuit checker and the drawing checks on every wired Typical (or the ones named). pass is true when nothing is open. notes lists Devices that sit on one spot; they never fail it.",
+    summary: "Run the circuit checker and the drawing checks on every wired Typical (or the ones named). pass is true when nothing is open. notes lists Devices that sit on one spot and cable runs past their limit; they never fail it.",
     run: (ctx, args) =>
       read(ctx, args, (doc) => {
         const wanted = flags(args, "typical").concat(args.positional.slice(1));
         const typicals = wanted.length ? wanted.map((ref) => findTypicalRef(doc, ref)) : doc.typicals.filter((t) => typicalGenInput(t));
         const results = typicals.map((t) => checkTypicalSpec(specOf(t, doc), typicalCode(t)));
         // Quiet notes on the plans: they never fail the check.
-        const notes = setWarnings(doc).filter((w) => w.kind === "sameSpot").map(setWarningText);
-        return { pass: results.every((r) => r.pass), failing: results.filter((r) => !r.pass).map((r) => r.typical), results, ...(notes.length ? { notes } : {}) };
+        const warnings = setWarnings(doc);
+        const notes = warnings.filter((w) => w.kind === "sameSpot" || w.kind === "runTooLong").map(setWarningText);
+        // LENS, paging and clock checks over the whole job (systems/): a "must fix" fails the check.
+        const systems = warnings.flatMap((w) => (w.kind === "system" ? [{ level: w.finding.level, text: setWarningText(w) }] : []));
+        const pass = results.every((r) => r.pass) && !systems.some((s) => s.level === "fail");
+        return { pass, failing: results.filter((r) => !r.pass).map((r) => r.typical), results, ...(systems.length ? { systems } : {}), ...(notes.length ? { notes } : {}) };
       }),
   },
 ];

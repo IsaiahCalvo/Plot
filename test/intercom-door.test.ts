@@ -14,9 +14,9 @@ const trace = (id: string, color: string) => {
 };
 
 describe("A9 main-entrance intercom door", () => {
-  it("passes the circuit checker with no exceptions", () => {
-    expect(A9.circuitExceptions).toBeUndefined();
-    expect(checkCircuit(A9).problems).toEqual([]);
+  it("passes the circuit checker, keeping only the ruled intercom relay", () => {
+    expect(A9.circuitExceptions?.map((x) => x.key)).toEqual(["exposed:IC"]);
+    expect(checkCircuit(A9).problems.filter((p) => !p.excepted)).toEqual([]);
   });
 
   it("draws with no height conflict and no wire crossing", () => {
@@ -38,21 +38,23 @@ describe("A9 main-entrance intercom door", () => {
     expect(net.edges.some((e) => e.kind === "plug" && e.b === "T:IC:PoE")).toBe(true);
   });
 
-  it("runs no release wire from the intercom: anyone outside could short it (audit/edc-library-audit.md, A9 item 1)", () => {
-    expect(cable("E1")).toBeUndefined();
-    expect(A9.notes!.paragraphs[0]).toContain("Paired to a Verkada door");
+  it("is the door's own controller: nothing runs to an access control panel (ruling 2026-10-02)", () => {
+    expect(A9.cables.some((c) => /Access Control Panel/.test(c.home ?? ""))).toBe(false);
+    expect(A9.cables.some((c) => c.conductors.some((k) => k.to.some((t) => /RS-485/.test(t.terminal))))).toBe(false);
+    expect(A9.notes!.paragraphs.join(" ")).toContain("door's own access controller");
   });
 
-  it("lands the built-in reader's RS-485 on the reader block, Red/Black spare", () => {
-    expect(trace("L1", "White")).toBe("Access Control Panel A → L1 White → Video Intercom RS-485 A-");
-    expect(trace("L1", "Green")).toBe("Access Control Panel B → L1 Green → Video Intercom RS-485 B+");
-    expect(cable("L1").conductors.filter((k) => k.spare).map((k) => k.color)).toEqual(["Red", "Black"]);
+  it("lands the door contact on IN 1 and the REX on IN 2, each with GND (TD53 install guide p.20)", () => {
+    expect(trace("L3", "Red")).toBe("Video Intercom IN1 → L3 Red → Door Contact C → NC contact, closed at rest → Door Contact NC → L3 Black → Video Intercom GND");
+    expect(trace("L2", "White")).toBe("Video Intercom IN2 → L2 White → Request-to-Exit Motion Detector Relay 1 Normal Open (NO)");
+    expect(trace("L2", "Green")).toMatch(/^Video Intercom GND → L2 Green → Request-to-Exit Motion Detector Relay 1 COMMON/);
+    expect(cable("L2").conductors.filter((k) => k.spare).map((k) => k.color)).toEqual(["Red", "Black"]);
   });
 
-  it("keeps A6's door: strike wet on NO and COM, contact on DPI, REX on REX1", () => {
-    expect(trace("L4", "Red")).toBe("Access Control Panel NO + → L4 Red → Electric Strike +");
-    expect(cable("L3").homeTerminals).toEqual({ Red: "DPI", Black: "GND (DPI)" });
-    expect(trace("L2", "White")).toMatch(/^Access Control Panel REX1 → L2 White → Request-to-Exit Motion Detector Relay 1/);
+  it("drives the strike through a lock power supply: relay 1 to its input, the strike on its output (TD53 install guide p.20)", () => {
+    expect(trace("E1", "Red")).toBe("Lock Power Supply IN → E1 Red → Video Intercom Relay 1 NO");
+    expect(trace("L4", "Red")).toBe("Lock Power Supply NO + → L4 Red → Electric Strike +");
+    expect(trace("E2", "Red")).toBe("Lock Power Supply AUX + → E2 Red → Request-to-Exit Motion Detector 12-30VAC/VDC (+)");
   });
 
   it("mounts the intercom with its top at 48 in AFF, inside ADA reach", () => {
@@ -65,7 +67,7 @@ describe("A9 main-entrance intercom door", () => {
     const t = builtinTypicalsLibrary().typicals.find((x) => x.id === "lib-door-a9")!;
     expect(`${t.family}${t.number}`).toBe("A9");
     expect(t.wiring).toBe(A9);
-    expect(t.defaultCable).toEqual({ kind: "list", items: ["L", "A1"].map((code) => ({ cableTypeId: cableTypeIdFor(code), count: 1 })) });
+    expect(t.defaultCable).toEqual({ kind: "list", items: ["A1", "L2", "L3", "L4", "E1", "E2"].map((code) => ({ cableTypeId: cableTypeIdFor(code), count: 1 })) });
     expect(t.parts.find((p) => p.partNumber === "TD53")).toMatchObject({ maker: "Verkada" });
   });
 });

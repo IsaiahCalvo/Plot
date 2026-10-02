@@ -25,6 +25,7 @@ def render(svg: Path, box, out: Path, px_w: int):
     """Inkscape's render of svg's area `box` (user units) at px_w pixels wide: [..., 0] the grey
     tone on white paper, [..., 1] the coverage (0 where nothing is drawn), both 0..255."""
     if not out.exists():
+        out.parent.mkdir(parents=True, exist_ok=True)  # Inkscape does not make the folder; a fresh cache has none
         a0, b0, a1, b1 = box
         subprocess.run(["inkscape", str(svg), f"--export-area={a0}:{b0}:{a1}:{b1}", f"--export-width={px_w}",
                         "--export-background-opacity=0", "--export-type=png",

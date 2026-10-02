@@ -2,15 +2,15 @@ import type { ProductStencil, StencilView } from "./types.ts";
 
 /**
  * Vendor art: makers' own Visio stencils (HPE Aruba, Panduit, Leviton, APC,
- * Fortinet), turned into line work by scripts/typical-gen/extract-vendor.py.
+ * Fortinet, Cisco Meraki), turned into line work by scripts/typical-gen/extract-vendor.py.
  *
- * Their licenses let EDC use the art in its own drawings but not ship it inside
- * Plot, so none of it is in this repo. The extractor writes one bundle per maker
- * (`<maker>.json`, format "plot-vendor-art/1") into a folder outside the repo;
- * the local server reads that folder (PLOT_VENDOR_ART, src/node/vendor-art.ts)
- * and the app registers the bundles here at start-up. Once registered, a vendor
- * look resolves through productStencil() / productModel() like a built-in one.
- * Without the folder, Plot runs as before with no vendor looks.
+ * The extractor writes one bundle per maker (`<maker>.json`, format
+ * "plot-vendor-art/1"). The bundles live in this private repo's `vendor-art/`
+ * folder (for EDC's own drawings; the repo is never published); PLOT_VENDOR_ART
+ * points the local server at another folder (src/node/vendor-art.ts). The app
+ * registers the bundles here at start-up. Once registered, a vendor look resolves
+ * through productStencil() / productModel() like a built-in one. Without any
+ * bundles, Plot runs with no vendor looks.
  */
 export const VENDOR_ART_FORMAT = "plot-vendor-art/1";
 
@@ -154,7 +154,7 @@ export async function fetchVendorArt(fetcher: typeof fetch = fetch): Promise<num
   status = {
     looks: n,
     why: n > 0 ? ""
-      : !body.dir ? "No makers' art folder is set, so racks and devices show plain faces. Set PLOT_VENDOR_ART to the art folder and restart Plot."
+      : !body.dir ? "Plot found no makers' art folder, so racks and devices show plain faces. Put the art in Plot's vendor-art folder, or set PLOT_VENDOR_ART to the art folder, and restart Plot."
       : bad.length ? `The makers' art in ${body.dir} did not load (${bad[0]}), so racks and devices show plain faces.`
       : `The makers' art folder ${body.dir} holds no art, so racks and devices show plain faces.`,
   };

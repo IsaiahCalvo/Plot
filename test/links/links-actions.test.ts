@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, type PlotAction, type PlotDocument } from "../../src/document/model.ts";
-import { equipmentOf, runsOfDevice } from "../../src/document/links/index.ts";
+import { cableTag, equipmentOf, runsOfDevice } from "../../src/document/links/index.ts";
 import { modelFindings } from "../../src/document/links/document.ts";
 
 const NOW = new Date("2026-10-02T12:00:00Z");
@@ -65,11 +65,13 @@ describe("ports and tags", () => {
     expect(texts(doc).filter((text) => text.startsWith("Port taken"))).toEqual(["Port taken: C-1-02 and a patch cord both land on SW1 port 1."]);
   });
 
-  it("gives a Device's second cable of one code its own tag", () => {
+  it("keeps one tag for a Device's two cables of one code, with no -2", () => {
     let doc = drop(job(), "block-c");
     doc = act(doc, { type: "setDeviceCable", deviceIds: [doc.devices[0]!.id], value: a1(doc, 2) });
     expect(texts(doc).some((text) => /cables are tagged/.test(text))).toBe(false);
-    expect(runsOfDevice(doc, doc.devices[0]!.id)).toHaveLength(2);
+    const runs = runsOfDevice(doc, doc.devices[0]!.id);
+    expect(runs).toHaveLength(2);
+    expect(runs.map((run) => cableTag(doc, run))).toEqual([doc.devices[0]!.name, doc.devices[0]!.name]);
   });
 
   it("moves the run when an Excel import changes a camera's switch port", () => {

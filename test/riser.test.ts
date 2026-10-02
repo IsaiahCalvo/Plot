@@ -53,16 +53,16 @@ describe("a K-12 school with one MDF and two IDFs", () => {
     expect(mdf.bundles.left.map((item) => [code(base, item.cableTypeId), item.count])).toEqual([["A1", 4]]);
   });
 
-  it("gives each IDF a fiber backbone to the MDF", () => {
+  it("gives each IDF a CAT6 uplink to the school's existing switch, not fiber (Isaiah, 2026-10-02)", () => {
     const plan = closetPlanOf(base);
     expect(plan.backbones.map((item) => [item.fromClosetId, item.toClosetId, code(base, item.cables[0]!.cableTypeId)])).toEqual([
-      ["idf2", "mdf", "N1"],
-      ["idf3", "mdf", "N1"],
+      ["idf2", "mdf", "A1"],
+      ["idf3", "mdf", "A1"],
     ]);
     const items = riserItemsForSheet(base, riserSheets(base)[0]!);
     const traced = items.filter((item) => item.trace?.kind === "backbone").map((item) => item.trace);
     expect(new Set(traced.map((trace) => (trace as { id: string }).id))).toEqual(new Set(plan.backbones.map((item) => item.id)));
-    expect(items.some((item) => item.kind === "text" && item.text === "Backbone: (1) N1")).toBe(true);
+    expect(items.some((item) => item.kind === "text" && item.text === "Backbone: (1) A1, port by owner IT")).toBe(true);
   });
 
   it("follows a floor rule, then a Device override, and clears the override", () => {

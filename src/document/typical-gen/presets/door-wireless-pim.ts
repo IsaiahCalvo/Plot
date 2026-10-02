@@ -12,8 +12,10 @@ import { PANEL, controllerTerminations } from "./door-verkada-parts.ts";
  * The lock carries its own reader, request-to-exit switch (inside lever) and
  * door position switch (AD-400 data sheet 104446 p.1), runs on four AA
  * batteries (user guide 104387 p.12) and talks to the PIM by 900 MHz radio.
- * No wire goes to the door. The PIM is the only wired part: one four-conductor
- * L1 home run, data on the PIM's TDA- and RDB+ and power on its POWER block.
+ * No wire goes to the door. The PIM is the only wired part: one L6 home run,
+ * a composite of a 22/2 shielded twisted pair (data, on the PIM's TDA- and
+ * RDB+) and an 18/2 (power, on its POWER block) in one jacket, with no part
+ * number (Isaiah, 2026-10-02: one cable, not two).
  */
 
 /** Schlage AD-400 cylindrical, multi-tech reader: the whole door kit in one lock. No wires: batteries and radio. */
@@ -84,13 +86,14 @@ export const PIM400: PartSpec = {
 const READER_PORT = { port: "reader port", mA: 250 };
 
 /**
- * L1 to the controller's Reader 1 (AC12) or Door 1 (AC42) RS-485 block, as
+ * L6 to the controller's Reader 1 (AC12) or Door 1 (AC42) RS-485 block, as
  * Verkada's "Schlage AD Series Wireless Lock Setup" page wires it: + to 12 VDC
  * +, - to 12 VDC -, A to TDA-, B to RDB+. The PIM's GND stays open, as on
  * that page and on Schlage's own 2-wire diagram (PIM400-485 guide p.10).
+ * One cable, one label per run: "18/2 + 22/2 twisted pair, shielded".
  */
-export const PIM_L1: CableSpec = {
-  id: "L1", code: "L1", label: "PIM-xx-yy", home: PANEL, homeRoles: SUPPLY_PAIR,
+export const PIM_L6: CableSpec = {
+  id: "L6", code: "L6", label: "PIM-xx-yy", home: PANEL, homeRoles: SUPPLY_PAIR,
   homeTerminals: { White: "A", Green: "B", Red: "+", Black: "-" },
   homeRatings: { Red: READER_PORT },
   conductors: [
@@ -101,7 +104,7 @@ export const PIM_L1: CableSpec = {
   ],
 };
 
-const CABLES = [PIM_L1];
+const CABLES = [PIM_L6];
 
 export const DOOR_WIRELESS_PIM: TypicalSpec = {
   code: "C2",

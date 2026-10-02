@@ -34,6 +34,7 @@ import {
   historyFacts,
   repaintApp,
   currentDocument,
+  showStatus,
   historyStep,
   saveState,
   selection,
@@ -100,6 +101,7 @@ import { planTextNow } from "./document/plan-text-read.ts";
 import { TAG_AT_MAX_IN } from "./document/device.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
 import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
+import "./shell/map-dialog.ts";
 import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
 import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawer } from "./shell/bind-chrome.ts";
 import { chromeState, openLeftPanel, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
@@ -108,7 +110,7 @@ import { commandById, registerCommand, runCommand } from "./shell/command-regist
 import { enlargedPlanApply } from "./sheet/enlarged-plan-bind.ts";
 import { installEnlargedPlanCommand } from "./sheet/enlarged-plan-command.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
-import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { commandPrompt, finishDraw, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
@@ -187,6 +189,9 @@ import {
   type ChromeOpen,
   type LandingPlot,
 } from "./sheet/chrome-ui.ts";
+import { isPaintTool, paintForTool, withToolPaint } from "./document/tool-settings.ts";
+import type { TextBackground } from "./document/text-background.ts";
+import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 
 type JobsRootResponse = { jobsRoot: string };
 type JobsResponse = { jobFolders: string[] };
@@ -472,6 +477,15 @@ function dragWrite(key: string, action: PlotAction, label: string, end: "release
   } else if (fresh) {
     window.addEventListener("pointerup", close, { once: true });
   }
+}
+/** Bring an open schedule grid up to date on the next frame: a drag writes many frames. */
+let scheduleGridFrame = 0;
+function scheduleGridSoon(): void {
+  if (scheduleGridFrame) return;
+  scheduleGridFrame = window.requestAnimationFrame(() => {
+    scheduleGridFrame = 0;
+    if (state.document) refreshScheduleGrid(state.document);
+  });
 }
 let statusClearTimer: number | undefined;
 let persistChain: Promise<unknown> = Promise.resolve();
@@ -1142,6 +1156,10 @@ function bind(): void {
       },
       onStroke: (stroke) => {
         state.stroke = stroke;
+        if (isPaintTool(state.tool)) {
+          const tool = state.tool;
+          setToolSettings(withToolPaint(toolSettings(), tool, { ...paintForTool(toolSettings(), tool), stroke }));
+        }
         render();
       },
       onDraw: (commit) => {
@@ -1247,6 +1265,8 @@ function bind(): void {
           saveSoon("Saved pathway");
           const now = findSheet(state.document, sheet.id);
           if (now) repaintPathways({ document: state.document, sheet: now, pxPerIn: PX_PER_IN, zoom: layerZoomFor(now.id) });
+          // An open schedule's Cable length cells follow the drag too, once a frame.
+          scheduleGridSoon();
         } catch (error) {
           setStatus(error instanceof Error ? error.message : "Plot can't move that point", "error");
         }
@@ -1696,7 +1716,7 @@ async function confirmPrint(): Promise<void> {
     // the plan names, not the Sheet number (round 7 review).
     const printed = withRoomsFilled(state.document, await roomsForBlankLocations(state.document).catch(() => []));
     await vendorArtReady();
-    const bytes = await renderIssuePdf(printed, scope, prompt.paper);
+    const bytes = await renderIssuePdf(printed, scope);
     const inspection = inspectIssuePdf(bytes);
     const revision = prompt.record ? (prompt.revNumber ?? "").trim() || null : null;
     const fileName = issuedPdfName(state.openPath ? fileNameFromRelativePath(state.openPath) : state.document.project.name, revision);
@@ -1716,7 +1736,6 @@ async function confirmPrint(): Promise<void> {
             fileName,
             document: printed,
             scope,
-            paper: prompt.paper ?? "arch-d",
           }),
         });
         // The copy in the job folder is the one that counts: Open PDF shows that
@@ -3546,6 +3565,10 @@ async function editShapeText(shapeId: string, text: string): Promise<void> {
 /** §4.2 — one place arms a tool, so the tool bar and the desk cannot disagree. */
 function armDeskTool(tool: DeskTool): void {
   state.tool = tool;
+  // Each drawing tool draws with the paint it used last (Survey's tools do).
+  if (isPaintTool(tool)) {
+    state.stroke = paintForTool(toolSettings(), tool).stroke;
+  }
   state.pendingBlockId = null;
   state.pendingMarkerNoteId = tool === "select" ? state.pendingMarkerNoteId : null;
   state.chrome = { ...state.chrome, draw: false };
@@ -3615,6 +3638,11 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
   }
+  if (commit.type === "matchPoints") {
+    await lineUpCommit(commit);
+    return;
+  }
+
   try {
     // A Pathway is not a Shape: it carries its own id, and is picked by it.
     const pathwayId = commit.type === "drawPathway" ? crypto.randomUUID() : null;
@@ -3676,7 +3704,30 @@ function focusZoneName(): void {
 }
 
 /** Every draw commit that makes a Shape: all but a Pathway. */
-type ShapeCommit = Exclude<DrawCommit, { readonly type: "drawPathway" }>;
+type ShapeCommit = Exclude<DrawCommit, { readonly type: "drawPathway" } | { readonly type: "matchPoints" }>;
+
+/** Line up (two-point match): the pick moves, turns and grows as one step, then stays picked. */
+async function lineUpCommit(commit: Extract<DrawCommit, { readonly type: "matchPoints" }>): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  const sheetId = state.selectedSheetId;
+  try {
+    state.document = applyTracked({ document: state.document, action: { type: "editVerb", sheetId, edit: { verb: "match", items: commit.items, from: commit.from, to: commit.to } } });
+    state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: [...commit.items] } });
+    state.tool = "select";
+    resetDrawSession();
+    await persistOpen("Saved Shape");
+    // The desk opened a fresh Polyline run after the commit; Line up is done.
+    resetDrawSession();
+    setStatus("Lined up. Check a third corner against the photo.");
+  } catch (error) {
+    state.tool = "select";
+    resetDrawSession();
+    setStatus(error instanceof Error ? error.message : "Plot can't line that up", "error");
+  }
+  render();
+}
 
 function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
   if (commit.type === "drawWalls") {
@@ -3703,7 +3754,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
     return { type: "drawPolyline", sheetId, points: commit.points, stroke: commit.stroke };
   }
   if (commit.type === "drawPolygon") {
-    return { type: "drawPolygon", sheetId, points: commit.points, stroke: commit.stroke };
+    return { type: "drawPolygon", sheetId, points: commit.points, stroke: commit.stroke, ...(commit.traceAxisDeg !== undefined ? { traceAxisDeg: commit.traceAxisDeg } : {}) };
   }
   if (commit.type === "drawRectangle") {
     return { type: "drawRectangle", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
@@ -3731,6 +3782,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
       heightIn: Math.abs(commit.b.yIn - commit.a.yIn),
       text: commit.text ?? "",
       stroke: commit.stroke,
+      ...nextBackground("text"),
     };
   }
   if (commit.type === "drawCallout") {
@@ -3745,12 +3797,19 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
       heightIn: Math.abs(commit.b.yIn - commit.a.yIn),
       text: commit.text ?? "",
       stroke: commit.stroke,
+      ...nextBackground("callout"),
     };
   }
   if (commit.type === "drawView") {
     return { type: "drawView", sheetId, a: commit.a, b: commit.b };
   }
   return { type: "drawArc", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke };
+}
+
+/** The background a new Text box or Callout gets: the one that tool last used, when not the default. */
+function nextBackground(tool: "text" | "callout"): { background?: TextBackground } {
+  const background = paintForTool(toolSettings(), tool).background;
+  return background && background !== "border" ? { background } : {};
 }
 
 function savedShapeStatus(commit: ShapeCommit): string {
@@ -3776,7 +3835,7 @@ function savedShapeStatus(commit: ShapeCommit): string {
     return "Drew a Polyline";
   }
   if (commit.type === "drawPolygon") {
-    return "Drew a Polygon";
+    return commit.traceAxisDeg !== undefined ? "Traced the outline. Plot squares your next lines to this building." : isTraceMode() ? "Traced the outline" : "Drew a Polygon";
   }
   if (commit.type === "drawRectangle") {
     return "Drew a Rectangle";
@@ -4778,6 +4837,10 @@ function provideSlots(): void {
     render();
   });
   currentDocument.provide(() => state.document);
+  showStatus.provide((message, kind = "ok") => {
+    setStatus(message, kind);
+    render();
+  });
   historyStep.provide((direction) => void (direction === "undo" ? undoStep() : redoStep()));
   // Enlarged closet plans (G14): the command, and each change as one undo step.
   installEnlargedPlanCommand();
@@ -4826,6 +4889,15 @@ function provideSlots(): void {
   armTool.provide((tool) => {
     armDeskTool(tool);
   });
+  // His paint per tool and Tool sets cross jobs: a user file, not the .plt.
+  onToolSettingsChange(() => {
+    setPolarLock(toolSettings().polarLock === true);
+    if (isPaintTool(state.tool)) {
+      state.stroke = paintForTool(toolSettings(), state.tool).stroke;
+    }
+    render();
+  });
+  void loadToolSettings();
   showPatchingRow.provide((deviceId) => {
     void openSchedule("patching").then(() => window.requestAnimationFrame(() => linkScheduleRow(deviceId)));
   });

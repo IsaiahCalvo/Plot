@@ -1,3 +1,5 @@
+import { zoneRoomsOf } from "../document/auto-location.ts";
+import { derivedRooms } from "../sheet/derived-rooms.ts";
 import { alignButtonsHtml } from "../sheet/edit-bar.ts";
 import { layerSelectHtml } from "../sheet/layer-move.ts";
 import { projectSymbolSizeIn, projectTagPt, type PlotAction, type PlotDocument } from "../document/model.ts";
@@ -7,7 +9,7 @@ import { selectionItems } from "../document/select.ts";
 import { deviceField, isIpDevice, type Device } from "../document/device.ts";
 import { defaultStroke, geomBox, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { deskFocus, saveState, selection } from "./contracts.ts";
-import { titleBlockPanelEdit, titleBlockPanelHtml } from "./title-block-panel.ts";
+import { ownSiteSelectAction, titleBlockPanelEdit, titleBlockPanelHtml } from "./title-block-panel.ts";
 import { addFrontHtml, frontClickAction, frontFieldAction, frontPanelHtml, frontSelectAction } from "./front-panel.ts";
 import { revisionFieldEdit } from "./revisions-panel.ts";
 import { readFieldLength } from "../document/field-math.ts";
@@ -21,9 +23,15 @@ import { formatRunLength, formatSpan, parseSpan } from "../sheet/wall-units.ts";
 import { symbolPanelBody } from "../sheet/symbol-panel.ts";
 import { matchLinePanelBody, matchLineToolBody } from "../sheet/match-line-panel.ts";
 import { textBackgroundRowHtml, underlaySectionHtml } from "./underlay-panel.ts";
+import { fillRowHtml, lineUpRowHtml } from "./trace-panel.ts";
+
 import { panelSection } from "../sheet/panel-fields.ts";
+import { hasLatchRetraction } from "../document/panel-layout/budget.ts";
 import { deviceLinksSection, linkResetAction, linkSelectAction } from "../sheet/typical-fields.ts";
 import { viewConeClickAction, viewConeFieldAction, viewConeSection, viewConeSelectAction } from "../sheet/view-cone-panel.ts";
+import { installToolPaintListeners, nextPaintRowsHtml } from "./tool-paint-panel.ts";
+import { toolSetsSectionHtml } from "./tool-sets-panel.ts";
+import { isPaintTool } from "../document/tool-settings.ts";
 import { deviceCableSection, pathwayClickAction, pathwayFieldAction, pathwayPanelBody, pathwaySelectAction } from "../sheet/pathway-panel.ts";
 
 /**
@@ -78,9 +86,9 @@ function row(label: string, value: string, attrs = ""): string {
 }
 
 /** A read-only value: same box as an input, no fill, so it never reads as editable. */
-function stat(value: string, why = ""): string {
+function stat(value: string, why = "", attrs = ""): string {
   const title = why ? ` title="${esc(why)}"` : "";
-  return `<span class="pp-static"${title}>${esc(value)}</span>`;
+  return `<span class="pp-static"${title}${attrs ? ` ${attrs}` : ""}>${esc(value)}</span>`;
 }
 
 type InputSpec = {
@@ -238,13 +246,18 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
       { edit: "device-w", value: num(placed.widthIn), label: "Width", unit: "in", numeric: true, data: who },
       { edit: "device-h", value: num(placed.heightIn), label: "Height", unit: "in", numeric: true, data: who },
     ))}
+    ${row("Rotation", input({ edit: "device-turn", value: String(device.rotationDeg ?? 0), label: "Rotation, degrees clockwise", unit: "°", numeric: true, data: who }))}
     ${device.sizeOverride ? row("Size", `<button type="button" class="pp-btn pp-btn-inline" data-pp-project-size ${who} title="Give this Device the Project symbol size again">Use Project size</button>`) : ""}`
     : row("Placement", `<button type="button" class="pp-btn pp-btn-inline" data-place-unplaced="${esc(device.id)}" title="Or drag it from the Unplaced list onto the plan">Place on this Sheet</button>`);
+  // Location fills itself from the room (Zone) the Device sits in, shown gray;
+  // what he types wins, and clearing it gives the room back (Isaiah, 2026-10-02).
   const room = deviceField(device, "location");
+  const auto = zoneRoomsOf(document)[device.id] ?? derivedRooms().get(device.id) ?? "";
   const propertyRows = `
     ${row("Category", stat(category?.name ?? "None"))}
     ${row("Series", stat(series?.name ?? "None"))}
-    ${room ? row("Location", stat(room, "The room, from the Schedule")) : ""}`;
+    ${row("Location", input({ edit: "device-location", value: room, label: "Location", placeholder: auto || "Type the room", data: who }))}
+    ${exitSupplyRow(document, device)}`;
   return `
     ${section("selection", "Selection", selectionRows, `<span class="pp-kind">Device</span>`)}
     ${section("modify", "Modify", modifyRows)}
@@ -262,6 +275,23 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
  * audit 3). The Patching Schedule is where it is typed; the jump opens it on
  * this Device's row.
  */
+/**
+ * A latch-retraction exit door's own supply (Von Duprin PS914), per door
+ * (Isaiah, 2026-10-02): drawn by default; Off when the main supply is big
+ * enough. Shown only on a Device whose door Typical has that exit device.
+ */
+function exitSupplyRow(document: PlotDocument, device: Device): string {
+  const link = device.typical;
+  const typical = link?.kind === "ref" ? document.typicals.find((t) => t.id === link.typicalId) : undefined;
+  if (!hasLatchRetraction(typical?.wiring)) return "";
+  const off = /^(off|no|none|main)/i.test(deviceField(device, "exitSupply").trim());
+  return `${row("Exit supply", selectBox(`data-pp-exit-supply data-device-id="${esc(device.id)}" ${canEdit() ? "" : "disabled"}`, [
+    { value: "", label: "Own supply at the door", on: !off },
+    { value: "Off", label: "Main lock supply", on: off },
+  ], "Exit device power supply"))}
+    <p class="pp-note">Pick the main lock supply when it has room for this exit device.</p>`;
+}
+
 function networkSection(document: PlotDocument, device: Device): string {
   if (!isIpDevice(document.stencil, device)) return "";
   const p = device.patch;
@@ -373,12 +403,12 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
     ))}
     ${row("W,H", sizePair(box, who, sheetScale(sheet)))}`;
   const arrow = shape.geom.kind === "arrow" ? shape.geom : null;
-  const styleRows = `${shapeStrokeRows([shape.id], shape.stroke)}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}`;
+  const styleRows = `${shapeStrokeRows([shape.id], shape.stroke)}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}${fillRowHtml([shape])}`;
   const length = lengthOf(shape);
   const props = length === null ? "" : section("properties", "Properties", row("Length", stat(formatRunLength(length, sheetScale(sheet)))));
   return `
     ${section("selection", "Selection", selectionRows, `<span class="pp-kind">${esc(shapeWord(shape))}</span>`)}
-    ${section("modify", "Modify", modifyRows)}
+    ${section("modify", "Modify", modifyRows + lineUpRowHtml(sheet, [{ kind: "shape", id: shape.id }]))}
     ${section("style", "Style", styleRows)}
     ${props}
     ${deleteRow()}`;
@@ -408,11 +438,11 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
     devices >= 2 ? row("Tags", `<button type="button" class="pp-btn" data-renumber-start title="Number these Devices again in walking order">${icon("renumber", 14)}Renumber…</button>`) : "",
   ].join("");
   const count = `<span class="pp-kind num">${items.length}</span>`;
-  const style = shapes.length > 0 ? section("style", "Style", shapeStrokeRows(shapeIds, shapes[0]!.stroke) + textBackgroundRowHtml(shapes)) : "";
+  const style = shapes.length > 0 ? section("style", "Style", shapeStrokeRows(shapeIds, shapes[0]!.stroke) + textBackgroundRowHtml(shapes) + fillRowHtml(shapes)) : "";
   void document;
   // Rayon's multi-select Align row: the pick's own box is the reference.
   const movable = devices + shapeIds.length;
-  const align = movable >= 2 ? section("modify", "Modify", alignRowsHtml(movable)) : "";
+  const align = movable >= 2 ? section("modify", "Modify", alignRowsHtml(movable) + lineUpRowHtml(sheet, items)) : "";
   return `${section("selection", "Selection", rows, count)}${align}${style}${deleteRow()}`;
 }
 
@@ -729,6 +759,18 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
   } else if (field.dataset.linkSelect) {
     const edit = linkSelectAction(field);
     if (edit) send(edit.action, edit.done);
+  } else if (field.dataset.ppBlackSymbols !== undefined) {
+    const black = field.value === "black";
+    send({ type: "setSymbolStyle", blackSymbols: black }, black ? "Symbols print in black" : "Symbols print in color");
+  } else if (field.dataset.ppExitSupply !== undefined && field.dataset.deviceId) {
+    const off = field.value === "Off";
+    send({ type: "editScheduleField", deviceId: field.dataset.deviceId, field: "exitSupply", value: off ? "Off" : "" }, off ? "The exit device runs on the main lock supply" : "The exit device has its own supply");
+  } else if (field.dataset.ppPaper !== undefined) {
+    const small = field.value === "ansiB";
+    send({ type: "setPrintPaper", paper: small ? "ansiB" : "archD" }, small ? "The set prints on 11x17" : "The set prints on Arch D");
+  } else if (field.dataset.tbpOwnSite !== undefined) {
+    const edit = ownSiteSelectAction(field);
+    if (edit) send(edit.action, edit.done);
   }
 }
 
@@ -769,6 +811,8 @@ function actionFor(field: PanelField): Edit | string | null {
     case "cone-heading":
     case "cone-zoom":
       return field instanceof HTMLInputElement ? viewConeFieldAction(field) : null;
+    case "device-location":
+      return { action: { type: "editScheduleField", deviceId, field: "location", value: field.value.trim() }, done: field.value.trim() ? "Location saved" : "Location follows the room" };
     case "device-model":
     case "device-panel": {
       const key = edit === "device-model" ? "model" : "panel";
@@ -827,6 +871,12 @@ function actionFor(field: PanelField): Edit | string | null {
       if (typeof heightIn === "string") return heightIn;
       return { action: { type: "resizeDevice", deviceId, widthIn, heightIn }, done: "Device resized" };
     }
+    case "device-turn": {
+      const value = finite(field);
+      if (typeof value === "string") return "Type the turn in degrees, like 90";
+      const rotationDeg = ((Math.round(value) % 360) + 360) % 360;
+      return { action: { type: "setDeviceRotation", deviceIds: [deviceId], rotationDeg }, done: rotationDeg ? `Device turned to ${rotationDeg}°` : "Device upright" };
+    }
     case "device-x":
     case "device-y": {
       const value = finite(field);
@@ -878,7 +928,17 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
     ${row("Name", input({ edit: "project-name", value: document.project.name, label: "Project name" }))}
     ${row("Sheets", stat(String(sheets)))}
     ${row("Symbols", input({ edit: "project-symbol", value: num(projectSymbolSizeIn(document)), label: "Device symbol size on paper, every Sheet", unit: "in", numeric: true }))}
-    ${row("Tags", input({ edit: "project-tag", value: num(projectTagPt(document)), label: "Device tag size on paper, 6.75 pt or more", unit: "pt", numeric: true }))}`;
+    ${row("Tags", input({ edit: "project-tag", value: num(projectTagPt(document)), label: "Device tag size on paper, 6.75 pt or more", unit: "pt", numeric: true }))}
+    ${row("Symbol ink", selectBox(`data-pp-black-symbols ${canEdit() ? "" : "disabled"}`, [
+      { value: "color", label: "Color", on: !document.blackSymbols },
+      { value: "black", label: "Black", on: Boolean(document.blackSymbols) },
+    ], "Symbol ink on the PDF"))}
+    <p class="pp-note">Color reads best on an aerial. Pick Black for a black-and-white plan.</p>
+    ${row("Paper", selectBox(`data-pp-paper ${canEdit() ? "" : "disabled"}`, [
+      { value: "archD", label: "Arch D (36 x 24)", on: document.printPaper !== "ansiB" },
+      { value: "ansiB", label: "11x17", on: document.printPaper === "ansiB" },
+    ], "Paper size for the whole set"))}
+    <p class="pp-note">One size for the whole set. On 11x17 each Sheet shrinks to fit, so a printed scale no longer measures true.</p>`;
   const project = section("project", "Project", projectRows + addFrontHtml(document));
   if (!sheet) {
     return `${project}<p class="pp-empty">Open a Sheet to see its settings.</p>`;
@@ -892,7 +952,7 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
   const sheetRows = `
     ${row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Sheet name", data: `data-sheet-id="${esc(sheet.id)}"` }))}
     ${row("Floor", input(floor))}
-    ${row("Paper", stat(drawingSizeLabel(sheet)))}
+    ${row("Paper", stat(drawingSizeLabel(sheet, document.printPaper), "Change it for the whole set with the Project's Paper pick"))}
     ${row("Scale", scale)}
     ${row("For Record", forRecordSeg(sheet))}
     ${underlay ? "" : row("Underlay", stat("None", "Place floor plan puts a PDF or a picture here"))}`;
@@ -958,9 +1018,13 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
   } else if (input.tool === "measure") {
     body = sheetSettingsBody(input.document, sheet);
   } else if (input.tool !== "select" && input.tool !== "erase" && input.tool !== "trim" && input.tool !== "lasso") {
-    body = wallToolBody(input.tool) ?? section("next", "Next shape", renderStrokeFieldsHtml(defaultStroke()));
+    installToolPaintListeners();
+    const next = isPaintTool(input.tool) ? nextPaintRowsHtml(input.tool) : renderStrokeFieldsHtml(defaultStroke());
+    body = wallToolBody(input.tool) ?? section("next", "Next shape", next);
+    if (isPaintTool(input.tool)) body += toolSetsSectionHtml(input.tool);
   } else {
     body = sheetSettingsBody(input.document, sheet);
+    if (input.tool === "select") body += toolSetsSectionHtml(input.tool);
   }
   return `<section class="rail-sect pp" data-selection-section aria-label="Properties">${body}</section>`;
 }

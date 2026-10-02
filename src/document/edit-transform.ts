@@ -41,6 +41,27 @@ export function scaling(ratio: number, origin: Point): Placement {
   };
 }
 
+/**
+ * Line up by two points, AutoCAD's ALIGN with scale: `from[0]` lands on
+ * `to[0]` and `from[1]` on `to[1]`, so the pick moves, turns and grows as one.
+ * It lines a starter outline up with the photo under it.
+ */
+export function twoPointMatch(from: readonly [Point, Point], to: readonly [Point, Point]): Placement {
+  const [a, b] = from;
+  const [c, d] = to;
+  const was = Math.hypot(b.xIn - a.xIn, b.yIn - a.yIn);
+  const now = Math.hypot(d.xIn - c.xIn, d.yIn - c.yIn);
+  if (!(was >= 0.01) || !(now >= 0.01)) {
+    throw new Error("Pick two points farther apart");
+  }
+  const deg = ((Math.atan2(d.yIn - c.yIn, d.xIn - c.xIn) - Math.atan2(b.yIn - a.yIn, b.xIn - a.xIn)) * 180) / Math.PI;
+  const steps = [scaling(now / was, a), rotation(deg, a), translation(c.xIn - a.xIn, c.yIn - a.yIn)];
+  return {
+    shape: (shape) => steps.reduce((s, step) => step.shape(s), shape),
+    point: (p) => steps.reduce((q, step) => step.point(q), p),
+  };
+}
+
 export function reflection(a: Point, b: Point): Placement {
   const dx = b.xIn - a.xIn;
   const dy = b.yIn - a.yIn;
@@ -94,6 +115,7 @@ function carriedFields(device: Device): Partial<Device> {
     ...(device.fields ? { fields: structuredClone(device.fields) } : {}),
     ...(device.view ? { view: structuredClone(device.view) } : {}),
     ...(device.homeClosetId ? { homeClosetId: device.homeClosetId } : {}),
+    ...(device.rotationDeg ? { rotationDeg: device.rotationDeg } : {}),
   };
 }
 

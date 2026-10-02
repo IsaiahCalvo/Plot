@@ -18,8 +18,21 @@ if ! curl -fsSL --retry 3 -A "Mozilla/5.0 (Plot document fetch)" -o "$out" "$url
   echo "{\"ok\": false, \"error\": \"The download failed. The maker's site may block scripts; download it by hand into $dir\"}"
   exit 1
 fi
-kind="$(file -b --mime-type "$out")"
-if [ "$kind" != "application/pdf" ]; then
+kind="$(file -b --mime-type "$out" 2>/dev/null || echo unknown)"
+fail() {  # not the document: say why, and do not leave it where it looks like one
+  rm -f "$out"
+  echo "{\"ok\": false, \"url\": \"$url\", \"type\": \"$kind\", \"error\": \"$1\"}"
+  exit 1
+}
+snippet="$(head -c 2048 "$out" | tr -d '\0')"
+if grep -qi "<html\|<!doctype html" <<<"$snippet"; then
+  fail "The link gave a web page, not the document (often a login or a robot check). Open it in a browser and download it by hand into $dir"
+fi
+if [ "$(head -c 5 "$out")" != "%PDF-" ]; then
+  case "$out" in
+    *.vsd|*.vsdx|*.vss|*.vssx|*.zip|*.dwg|*.dxf) ;;  # stencils and CAD files are not PDFs on purpose
+    *) fail "The file is not a PDF (it is $kind). Check the link, or download it by hand into $dir" ;;
+  esac
   echo "{\"ok\": true, \"file\": \"$out\", \"type\": \"$kind\"}"
   exit 0
 fi

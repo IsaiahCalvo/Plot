@@ -1,6 +1,9 @@
 import { applyLinkAction, isLinkAction, LinkError, linksStep, parseLinkLists, type CableRun, type Closet, type Equipment, type FloorRule, type LinkAction } from "./links/index.ts";
 import { applyEditVerb, type EditVerb } from "./edit-verbs.ts";
 import { parseUnderlayDisplay, withUnderlayDisplay, type UnderlayDisplay } from "./underlay-display.ts";
+import { parseUnderlayTrace, withShapeFill, withUnderlayTrace, type UnderlayTracePatch } from "./trace.ts";
+import type { PolylineFill } from "./shapes.ts";
+
 import { withTextBackground, type TextBackground } from "./text-background.ts";
 import { validatePlotName } from "./names.ts";
 import { applyDimensionAction, type DimensionAction } from "./dimension-actions.ts";
@@ -14,6 +17,7 @@ import { renumberDevicesOn, type RenumberAction } from "./renumber.ts";
 import { applySheetAction, nextFreeSheetId, type SheetAction } from "./sheet-actions.ts";
 import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from "./manage-actions.ts";
 import { SYSTEM_DIAGRAM_SECTION, SYSTEM_DIAGRAM_TITLE, withSystemDiagram } from "./system-diagram.ts";
+import { isRiserSystem, systemRiserOf, withSystemRiser } from "./systems/risers.ts";
 import { carryUnderlayScale } from "./underlay-carry.ts";
 import { relinkDimensions } from "./dimension-links.ts";
 import { movePlanContents } from "./move-plan.ts";
@@ -24,6 +28,7 @@ import {
   titleSourceSheet,
   withSetWideTitle,
   isSetWideField,
+  isSiteField,
   emptyViewport,
   findSheet,
   isSheetKind,
@@ -174,7 +179,7 @@ import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./re
 import { editShapeVertexOn, type VertexOp } from "./vertex-edit.ts";
 import { holdTouched, pullInsideFrame, type HoldMode } from "./frame-keep.ts";
 import { drawZoneDividerOn } from "./zone-divide.ts";
-import { drawMatchLineOn, setMatchLineTargetOn } from "./match-line-actions.ts";
+import { drawMatchLineOn, setMatchLineTargetOn, withMatchLinePartner } from "./match-line-actions.ts";
 import { packRevisions } from "./revisions.ts";
 import { applyWallEdit, drawWallsOn, drawZoneOn, refitZones, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
 import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.ts";
@@ -219,7 +224,7 @@ import { IssueError, validateIssueSet, type PrintScope } from "./print.ts";
 import { defaultCableTypes, parseCableTypes, type CableType } from "./cable-types.ts";
 import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
-import { parseTagAt } from "./device.ts";
+import { normalRotation, parseTagAt } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
 import {
@@ -398,6 +403,14 @@ export type PlotDocument = {
   readonly symbolSizeIn?: number;
   /** Device tag type on paper, in points. Missing reads as the default. */
   readonly tagSizePt?: number;
+  /**
+   * True: the PDF prints Device symbols in black, for a black-and-white
+   * architectural plan. Missing: symbols keep their color, since EDC mostly
+   * draws on colored Google Earth images (Isaiah, 2026-10-02).
+   */
+  readonly blackSymbols?: true;
+  /** The set's one paper size (Isaiah, 2026-10-02): 11x17 for the whole set. Missing: Arch D. */
+  readonly printPaper?: "ansiB";
   /** Highest tag number ever given per Series and floor (tag-counters.ts). Missing is seeded from the Devices. */
   readonly tagCounters?: TagCounters;
   /** The Project's cable codes (A1, L, E2), seeded from the EDC list; the Legend prints them. */
@@ -436,11 +449,12 @@ export function projectTagPt(document: Pick<PlotDocument, "tagSizePt">): number 
 export type PlotAction =
   | LinkAction
   | { readonly type: "renameProject"; readonly name: string }
-  | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number }
+  | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number; readonly blackSymbols?: boolean }
+  | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
   /** A new Sheet seeded with a starter system diagram he arranges by hand (riser decision 9; system-diagram.ts). */
-  | { readonly type: "addSystemDiagram"; readonly section?: SectionLetter; readonly name?: string }
+  | { readonly type: "addSystemDiagram"; readonly section?: SectionLetter; readonly name?: string; readonly system?: "lens" | "paging" | "clock" }
   | {
       readonly type: "duplicateSheet";
       readonly sheetId: string;
@@ -456,6 +470,8 @@ export type PlotAction =
   | { readonly type: "setSheetBuildingFloor"; readonly sheetId: string; readonly buildingFloor: number }
   | { readonly type: "setLastOpenSheet"; readonly sheetId: string | null }
   | { readonly type: "editTitleBlockField"; readonly sheetId: string; readonly edit: TitleBlockEdit }
+  /** Own: the Sheet keeps its site and address to itself. Off: it takes the set's again. */
+  | { readonly type: "setSheetOwnSite"; readonly sheetId: string; readonly own: boolean }
   | ({ readonly type: "placeUnderlay"; readonly sheetId: string } & PlaceUnderlayInput)
   | {
       readonly type: "nudgeUnderlay";
@@ -468,6 +484,8 @@ export type PlotAction =
   /** Pull everything the frame cuts back inside it (frame-keep.ts). */
   | { readonly type: "pullIntoViewport"; readonly sheetId: string }
   | { readonly type: "setUnderlayDisplay"; readonly sheetId: string; readonly display: Partial<UnderlayDisplay> }
+  /** Trace (trace.ts): the building's axis, and whether the photo prints. */
+  | { readonly type: "setUnderlayTrace"; readonly sheetId: string; readonly trace: UnderlayTracePatch }
   | { readonly type: "setTextBackground"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly background: TextBackground }
   | ({ readonly type: "calibrateDrawingScale"; readonly sheetId: string } & CalibrateDrawingScaleInput)
   | { readonly type: "dropDevice"; readonly sheetId: string; readonly blockId: string; readonly xIn: number; readonly yIn: number }
@@ -504,6 +522,7 @@ export type PlotAction =
   | { readonly type: "setDeviceView"; readonly deviceId: string; readonly view: DeviceViewPatch }
   /** Pin a Device's tag where he dragged it, or null to let Plot place it again. */
   | { readonly type: "setDeviceTag"; readonly deviceIds: readonly string[]; readonly at: { readonly dxIn: number; readonly dyIn: number } | null }
+  | { readonly type: "setDeviceRotation"; readonly deviceIds: readonly string[]; readonly rotationDeg: number }
   | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number; readonly pathwayIds?: readonly string[] }
   | { readonly type: "resizeBlockOnSheet"; readonly sheetId: string; readonly blockId: string; readonly widthIn: number; readonly heightIn: number }
   | { readonly type: "resizeSheetByRatio"; readonly sheetId: string; readonly ratio: number }
@@ -526,7 +545,20 @@ export type PlotAction =
   | { readonly type: "offsetLine"; readonly sheetId: string; readonly shapeId: string; readonly through: DrawPoint }
   | { readonly type: "drawArrow"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads>; readonly mid?: DrawPoint | null }
   | { readonly type: "drawPolyline"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
-  | { readonly type: "drawPolygon"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
+  | {
+      readonly type: "drawPolygon";
+      readonly sheetId: string;
+      readonly points: readonly DrawPoint[];
+      readonly stroke?: Partial<StrokeStyle>;
+      readonly fill?: PolylineFill;
+      /** "osm": a starter outline from OpenStreetMap; it prints a credit beside it. */
+      readonly source?: "osm";
+      /** A traced
+ outline's first edge: the Underlay takes it as the building axis when it has none. */
+      readonly traceAxisDeg?: number;
+    }
+  /** Fill on closed Polylines (trace.ts): gray, hatch, white, or none. */
+  | { readonly type: "setShapeFill"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly fill: PolylineFill | "none" }
   | { readonly type: "drawRectangle"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawCircle"; readonly sheetId: string; readonly construction: CircleConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawArc"; readonly sheetId: string; readonly construction: ArcConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
@@ -546,8 +578,8 @@ export type PlotAction =
   | { readonly type: "drawPen"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawFreehand"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawCloud"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle> }
-  | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle> }
-  | { readonly type: "drawCallout"; readonly sheetId: string; readonly tip: DrawPoint; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle> }
+  | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground }
+  | { readonly type: "drawCallout"; readonly sheetId: string; readonly tip: DrawPoint; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground }
   | { readonly type: "editShapeText"; readonly sheetId: string; readonly shapeId: string; readonly text: string }
   | { readonly type: "partialErase"; readonly sheetId: string; readonly path: readonly DrawPoint[] }
   | { readonly type: "trimAt"; readonly sheetId: string; readonly xIn: number; readonly yIn: number; readonly zoom?: number }
@@ -738,12 +770,14 @@ function editTitleBlockOn(input: {
   // Sheet takes the value, and every Sheet of the same building that read the
   // same as this one follows. A campus job's other building, or a Sheet he
   // typed differently, keeps its own.
+  // A Sheet with its own site and address keeps them to itself, and never
+  // takes the set's (Sheet.ownSite).
   const field = input.edit.field;
-  const wide = isSetWideField(field) ? field : null;
+  const wide = isSetWideField(field) && !(isSiteField(field) && current.ownSite) ? field : null;
   const was = wide ? current.titleBlock[wide] : "";
   const building = current.building ?? "";
   const follow = (sheet: Sheet): Sheet => {
-    if (!wide) return sheet;
+    if (!wide || (isSiteField(wide) && sheet.ownSite)) return sheet;
     const own = sheet.titleBlock[wide];
     const same = own === was && (sheet.building ?? "") === building;
     if (!same && own.trim() !== "") return sheet;
@@ -761,6 +795,21 @@ function editTitleBlockOn(input: {
   };
 }
 
+/**
+ * Turn a Sheet's own site and address on or off. On keeps what it prints now,
+ * ready to type over. Off takes the set's again, from the first Sheet that
+ * follows the set.
+ */
+function setSheetOwnSiteOn(document: PlotDocument, sheetId: string, own: boolean, now?: Date): PlotDocument {
+  const current = requireSheet(document, sheetId);
+  if (Boolean(current.ownSite) === own) return document;
+  const { ownSite: _was, ...rest } = current;
+  if (own) return updateSheet(document, sheetId, { ...rest, ownSite: true }, now);
+  const source = titleSourceSheet({ ...document, sections: document.sections.map((section) => ({ ...section, sheets: section.sheets.filter((sheet) => sheet.id !== sheetId) })) });
+  const titleBlock = source ? { ...current.titleBlock, site: source.titleBlock.site, address: source.titleBlock.address } : current.titleBlock;
+  return updateSheet(document, sheetId, { ...rest, titleBlock }, now);
+}
+
 function updateSheet(document: PlotDocument, sheetId: string, next: Sheet, now?: Date): PlotDocument {
   return {
     ...document,
@@ -770,6 +819,17 @@ function updateSheet(document: PlotDocument, sheetId: string, next: Sheet, now?:
       sheets: section.sheets.map((sheet) => (sheet.id === sheetId ? next : sheet)),
     })),
   };
+}
+
+/** A match line's partner on the Sheet it points to, in the same undo step (match-line-actions.ts). */
+function withPartnerOf(document: PlotDocument, sheetId: string, shapeId: string, now?: Date): PlotDocument {
+  const from = findSheet(document, sheetId);
+  const shape = from?.shapes.find((item) => item.id === shapeId);
+  const targetId = shape?.geom.kind === "matchline" ? shape.geom.targetSheetId : null;
+  const target = targetId ? findSheet(document, targetId) : undefined;
+  if (!from || !shape || !target) return document;
+  const next = withMatchLinePartner(from, shape, target);
+  return next === target ? document : updateSheet(document, target.id, next, now);
 }
 
 function requireSheet(document: PlotDocument, sheetId: string): Sheet {
@@ -1657,7 +1717,7 @@ function patchingInStep(before: PlotDocument, after: PlotDocument): PlotDocument
   return shape(synced) === shape(after) ? after : synced;
 }
 
-const HELD_VERBS: ReadonlySet<string> = new Set(["move", "copy", "rotate", "scale", "mirror", "array", "polar", "paste", "align"]);
+const HELD_VERBS: ReadonlySet<string> = new Set(["move", "copy", "rotate", "scale", "mirror", "array", "polar", "paste", "align", "match"]);
 
 /**
  * The edits that put a Device, Shape or Marker somewhere, and how the frame
@@ -1762,11 +1822,19 @@ function applyActionCore(input: {
     }
   }
   switch (action.type) {
+    case "setPrintPaper": {
+      if (action.paper !== "archD" && action.paper !== "ansiB") throw new PlotDocumentError("Pick Arch D or 11x17");
+      if ((document.printPaper ?? "archD") === action.paper) return document;
+      const { printPaper: _was, ...rest } = document;
+      return { ...rest, ...(action.paper === "ansiB" ? { printPaper: "ansiB" as const } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    }
     case "setSymbolStyle": {
       const symbolSizeIn = action.symbolSizeIn === undefined ? projectSymbolSizeIn(document) : wrapDeviceError(() => requireSymbolSize(action.symbolSizeIn!));
       const tagSizePt = action.tagSizePt === undefined ? projectTagPt(document) : wrapDeviceError(() => requireTagSize(action.tagSizePt!));
+      const { blackSymbols: _was, ...rest } = document;
+      const black = action.blackSymbols ?? document.blackSymbols === true;
       return withDevices(
-        { ...document, symbolSizeIn, tagSizePt },
+        { ...rest, symbolSizeIn, tagSizePt, ...(black ? { blackSymbols: true as const } : {}) },
         withProjectSymbolSize(document.stencil, document.devices, symbolSizeIn),
         input.now,
       );
@@ -1854,6 +1922,8 @@ function applyActionCore(input: {
         mode: action.mode,
         now: input.now,
       });
+    case "setSheetOwnSite":
+      return setSheetOwnSiteOn(document, action.sheetId, action.own, input.now);
     case "editTitleBlockField":
       return editTitleBlockOn({
         document,
@@ -1878,8 +1948,21 @@ function applyActionCore(input: {
       const underlay = withUnderlayDisplay(current.viewport.underlay, action.display);
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
     }
+    case "setShapeFill": {
+      const current = requireSheet(document, action.sheetId);
+      return updateSheet(document, action.sheetId, withShapeFill(current, action.shapeIds, action.fill), input.now);
+    }
+    case "setUnderlayTrace": {
+      const current = requireSheet(document, action.sheetId);
+      if (!current.viewport.underlay) {
+        throw new PlotDocumentError("Place a floor plan or photo first");
+      }
+      const underlay = withUnderlayTrace(current.viewport.underlay, action.trace);
+      return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
+    }
     case "setTextBackground": {
       const current = requireSheet(document, action.sheetId);
+
       return updateSheet(document, action.sheetId, withTextBackground(current, action.shapeIds, action.background), input.now);
     }
     case "nudgeUnderlay":
@@ -2077,6 +2160,19 @@ function applyActionCore(input: {
       const next: Device = view ? { ...rest, view } : rest;
       return withDevices(document, document.devices.map((item, i) => (i === at ? next : item)), input.now);
     }
+    case "setDeviceRotation": {
+      const deg = normalRotation(action.rotationDeg);
+      if (deg === null) throw new PlotDocumentError("Type the turn in degrees, like 90");
+      const ids = new Set(action.deviceIds);
+      let changed = false;
+      const devices = document.devices.map((device) => {
+        if (!ids.has(device.id) || (device.rotationDeg ?? 0) === deg) return device;
+        changed = true;
+        const { rotationDeg: _old, ...rest } = device;
+        return deg ? { ...rest, rotationDeg: deg } : rest;
+      });
+      return changed ? withDevices(document, devices, input.now) : document;
+    }
     case "setDeviceTag": {
       const ids = new Set(action.deviceIds);
       const at = action.at ? parseTagAt(action.at) : undefined;
@@ -2178,15 +2274,18 @@ function applyActionCore(input: {
       const next = updateSheet(document, action.sheetId, out.sheet, input.now);
       return out.devices === document.devices ? next : withDevices(next, out.devices, input.now);
     }
-    case "drawMatchLine":
-      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => drawMatchLineOn(sheet, action)) }));
+    case "drawMatchLine": {
+      const drawn = withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => drawMatchLineOn(sheet, action)) }));
+      return withPartnerOf(drawn, action.sheetId, requireSheet(drawn, action.sheetId).shapes.at(-1)?.id ?? "", input.now);
+    }
     case "setMatchLineTarget": {
       if (action.targetSheetId && !findSheet(document, action.targetSheetId)) {
         throw new PlotDocumentError("That Sheet is not in this Project");
       }
-      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+      const pointed = withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => setMatchLineTargetOn(sheet, action.shapeId, action.targetSheetId)),
       }));
+      return withPartnerOf(pointed, action.sheetId, action.shapeId, input.now);
     }
     case "placeSymbol":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => placeSymbolOn(sheet, action)) }));
@@ -2502,6 +2601,11 @@ function applyActionCore(input: {
     case "addSystemDiagram": {
       const section = action.section ?? SYSTEM_DIAGRAM_SECTION;
       const id = nextSheetId(document, section);
+      // A school system's riser (LENS, paging, clocks) seeds from that system's Devices instead (systems/risers.ts).
+      if (action.system && isRiserSystem(action.system)) {
+        const title = action.name?.trim() || systemRiserOf(document, action.system).title;
+        return withSystemRiser(createSheetOn({ document, section, name: title, now: input.now }), id, action.system);
+      }
       return withSystemDiagram(createSheetOn({ document, section, name: action.name?.trim() || SYSTEM_DIAGRAM_TITLE, now: input.now }), id);
     }
     case "deleteSheet":
@@ -2719,12 +2823,14 @@ function parseUnderlay(value: unknown): Underlay | null {
   }
   const pageScales = Array.isArray(value.pageScales) ? value.pageScales.map(parsePageScale) : [];
   const display = parseUnderlayDisplay(value.display);
+  const trace = parseUnderlayTrace(value.trace);
   return {
     source: parseUnderlaySource(value.source),
     placement: parseUnderlayPlacement(value.placement),
     pageScales,
     layerId: typeof value.layerId === "string" ? value.layerId : LAYER_UNDERLAY,
     ...(display ? { display } : {}),
+    ...(trace ? { trace } : {}),
   };
 }
 
@@ -2874,6 +2980,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     viewport: parseViewport(value.viewport),
     buildingFloor,
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
+    ...(value.ownSite === true ? { ownSite: true as const } : {}),
     notes: parseNotesFrame(value.notes),
     sheetTable: parseSheetTable(value.sheetTable),
     views: parseSheetViews(value.views),
@@ -2986,6 +3093,7 @@ export function parsePlot(text: string): PlotDocument {
     })(),
     lastOpenSheetId: parseLastOpenSheetId(raw.lastOpenSheetId),
     ...parseSymbolStyle(raw, catalog.stencil, catalog.devices),
+    ...(raw.printPaper === "ansiB" ? { printPaper: "ansiB" as const } : {}),
     // A PLT from before the counter seeds it from its highest tag; a saved one is never lowered.
     tagCounters: raiseTagCounters(catalog.stencil, catalog.devices, parseTagCounters(raw.tagCounters)),
     // A PLT from before Typicals: the EDC cable list, no Typicals, tags in auto style.
@@ -3034,7 +3142,7 @@ function parseSymbolStyle(
   raw: Record<string, unknown>,
   stencil: Stencil,
   devices: readonly Device[],
-): { symbolSizeIn: number; tagSizePt: number; devices: readonly Device[] } {
+): { symbolSizeIn: number; tagSizePt: number; devices: readonly Device[]; blackSymbols?: true } {
   const size = raw.symbolSizeIn;
   const tag = raw.tagSizePt;
   let symbolSizeIn = DEFAULT_SYMBOL_SIZE_IN;
@@ -3045,7 +3153,7 @@ function parseSymbolStyle(
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "The symbol size is damaged.");
   }
-  return { symbolSizeIn, tagSizePt, devices: withProjectSymbolSize(stencil, devices, symbolSizeIn) };
+  return { symbolSizeIn, tagSizePt, devices: withProjectSymbolSize(stencil, devices, symbolSizeIn), ...(raw.blackSymbols === true ? { blackSymbols: true as const } : {}) };
 }
 
 function parseTypicalParts(raw: Record<string, unknown>): { cableTypes: CableType[]; typicals: Typical[]; tagStyle: TagStyle } {

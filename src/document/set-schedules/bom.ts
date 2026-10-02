@@ -1,6 +1,7 @@
 import type { Device } from "../device.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf } from "./cable.ts";
+import { cablePartText } from "../cable-types.ts";
 import { accessDoors } from "./access.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import type { Product } from "../panel-layout/catalog.ts";
@@ -131,7 +132,10 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       const what = type ? `${type.application}, ${type.description}` : code === "TBD" ? "Cable not chosen yet" : "Not in this job's Cable Types";
       // Cable is bought by the foot: the Qty is feet once every run is measured.
       const qty = String(entry.runs);
-      return { deviceIds: [...entry.ids], cells: [code, what, type ? tbd(type.maker, false) : "", type ? tbd(type.partNumber, false) : "", qty, runsText(entry)] };
+      // No part number: print its gauge and conductors ("22/2 twisted pair, shielded") and leave the maker blank (Isaiah, 2026-10-02).
+      const part = type ? cablePartText(type) : "";
+      const maker = type ? (type.maker.trim() || (type.partNumber.trim() ? "TBD" : "")) : "";
+      return { deviceIds: [...entry.ids], cells: [code, what, maker, type ? tbd(part, false) : "", qty, runsText(entry)] };
     });
   return { heading: "Cables", rows };
 }

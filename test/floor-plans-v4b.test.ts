@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyAction } from "../src/document/index.ts";
-import { parsePlot, type PlotDocument } from "../src/document/model.ts";
+import { parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
 import { deviceRuns } from "../src/document/pathways.ts";
 import { pickByCrossing, pickByWindow } from "../src/document/select.ts";
 import { allSheets, viewportBoxInches } from "../src/document/sheet.ts";
@@ -165,7 +165,24 @@ describe("two Devices on one spot", () => {
   });
 });
 
-describe("issued symbols print black", () => {
+describe("symbol color on the PDF", () => {
+  it("keeps color by default; black is a per-job option, off until asked (Isaiah, 2026-10-02)", () => {
+    const own = figureOperators("camera" as never, 1, 1, 0.25, 0.25);
+    const colors = [...own.matchAll(/^([\d.]+) ([\d.]+) ([\d.]+) (rg|RG)$/gm)].map((m) => `${m[1]} ${m[2]} ${m[3]}`);
+    expect(colors.some((c) => c !== "0 0 0" && c !== "1 1 1")).toBe(true);
+    let document = demo();
+    expect(document.blackSymbols).toBeUndefined();
+    document = applyAction({ document, action: { type: "setSymbolStyle", blackSymbols: true } });
+    expect(document.blackSymbols).toBe(true);
+    // A size change leaves the choice alone, and it survives a save.
+    document = applyAction({ document, action: { type: "setSymbolStyle", tagSizePt: 9 } });
+    expect(parsePlot(serializePlot(document)).blackSymbols).toBe(true);
+    document = applyAction({ document, action: { type: "setSymbolStyle", blackSymbols: false } });
+    expect(document).not.toHaveProperty("blackSymbols");
+  });
+});
+
+describe("the black symbols option", () => {
   it("turns the blue ink black and the pale fill white", () => {
     const ops = figureOperators("camera" as never, 1, 1, 0.25, 0.25, "black");
     const colors = [...ops.matchAll(/^([\d.]+) ([\d.]+) ([\d.]+) (rg|RG)$/gm)].map((m) => `${m[1]} ${m[2]} ${m[3]}`);

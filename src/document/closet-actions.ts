@@ -92,9 +92,24 @@ function nextName(plan: ClosetPlan, building: string): string {
   }
 }
 
-/** A new IDF's backbone to the MDF: multimode fiber in the building, single mode between buildings. */
-export function defaultBackboneCables(types: readonly CableType[], sameBuildingRun: boolean): CableItem[] {
-  const type = cableTypeByCode(types, sameBuildingRun ? "N1" : "N2");
+/** Feet past which a copper uplink gives way to fiber: CAT6's 328 ft channel, less patch cords. */
+export const UPLINK_COPPER_MAX_FT = 300;
+
+/**
+ * A new IDF's uplink (Isaiah, 2026-10-02; edc-standard-parts.md section 7):
+ * one CAT6 (A1) to the owner's existing switch, port by owner IT, inside one
+ * building; one 6-strand OM3 armored multimode fiber (N1) between buildings
+ * or past 300 ft. Single mode (N2) stays a pick.
+ */
+export function defaultBackboneCables(types: readonly CableType[], sameBuildingRun = true, runFt?: number): CableItem[] {
+  const fiber = !sameBuildingRun || (runFt !== undefined && runFt > UPLINK_COPPER_MAX_FT);
+  const type = cableTypeByCode(types, fiber ? "N1" : "A1");
+  return type ? [{ cableTypeId: type.id, count: 1 }] : [];
+}
+
+/** The fiber backbone, when EDC installs or replaces it: N1 (OM3 multimode) by default, N2 single mode when asked. */
+export function fiberBackboneCables(types: readonly CableType[], singleMode = false): CableItem[] {
+  const type = cableTypeByCode(types, singleMode ? "N2" : "N1");
   return type ? [{ cableTypeId: type.id, count: 1 }] : [];
 }
 

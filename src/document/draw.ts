@@ -1,3 +1,4 @@
+import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { requireCloudSize } from "./cloud.ts";
 import { fitTextGeom } from "./print-text.ts";
 import { carvePolyline, ERASE_RADIUS_IN, fitCubics, requireInkPoints } from "./ink.ts";
@@ -29,9 +30,13 @@ import {
   type ArcConstruction,
   type Arrowheads,
   type CircleConstruction,
+  parsePolylineFill,
+  type PolylineFill,
   type Shape,
   type StrokeStyle,
 } from "./shapes.ts";
+import { traceOf, withUnderlayTrace } from "./trace.ts";
+
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import { trimShapeOn } from "./trim.ts";
 
@@ -132,7 +137,7 @@ export function drawArrowOn(
 
 export function drawPolylineOn(
   sheet: Sheet,
-  input: { points: readonly Point[]; closed?: boolean; stroke?: DrawStrokeInput },
+  input: { points: readonly Point[]; closed?: boolean; stroke?: DrawStrokeInput; fill?: PolylineFill; source?: "osm" },
 ): Sheet {
   refuseLocked(sheet, "draw");
   if (!Array.isArray(input.points) || input.points.length < 2) {
@@ -152,13 +157,32 @@ export function drawPolylineOn(
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
     stroke: strokeOf(input.stroke),
-    geom: { kind: "polyline", points, closed: input.closed === true },
+    geom: {
+      kind: "polyline",
+      points,
+      closed: input.closed === true,
+      ...(input.closed && parsePolylineFill(input.fill) ? { fill: input.fill } : {}),
+      ...(input.closed && input.source === "osm" ? { source: "osm" as const } : {}),
+    },
+
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }
 
-export function drawPolygonOn(sheet: Sheet, input: { points: readonly Point[]; stroke?: DrawStrokeInput }): Sheet {
-  return drawPolylineOn(sheet, { ...input, closed: true });
+/**
+ * A Polygon. A traced one (trace.ts) may carry the building axis its first
+ * edge set; the Underlay keeps it when it had none, in the same undo step.
+ */
+export function drawPolygonOn(
+  sheet: Sheet,
+  input: { points: readonly Point[]; stroke?: DrawStrokeInput; fill?: PolylineFill; source?: "osm"; traceAxisDeg?: number },
+): Sheet {
+  const drawn = drawPolylineOn(sheet, { points: input.points, stroke: input.stroke, fill: input.fill, source: input.source, closed: true });
+  const underlay = drawn.viewport.underlay;
+  if (input.traceAxisDeg === undefined || !underlay || traceOf(underlay).axisDeg !== undefined) {
+    return drawn;
+  }
+  return { ...drawn, viewport: { ...drawn.viewport, underlay: withUnderlayTrace(underlay, { axisDeg: input.traceAxisDeg }) } };
 }
 
 export function drawRectangleOn(sheet: Sheet, input: { a: Point; b: Point; stroke?: DrawStrokeInput }): Sheet {
@@ -318,9 +342,15 @@ export function drawCloudOn(sheet: Sheet, input: { a: Point; b: Point; stroke?: 
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }
 
+/** A new box keeps the default (White with border) unless a known other background is asked for. */
+function backgroundOf(value: unknown): { background?: TextBackground } {
+  const background = parseTextBackground(value);
+  return background && background !== "border" ? { background } : {};
+}
+
 export function drawTextOn(
   sheet: Sheet,
-  input: { origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput },
+  input: { origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput; background?: TextBackground },
 ): Sheet {
   refuseLocked(sheet, "draw");
   const origin = requireViewportDrop(sheet, input.origin.xIn, input.origin.yIn, "Text box");
@@ -329,14 +359,14 @@ export function drawTextOn(
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
     stroke: strokeOf(input.stroke),
-    geom: fitTextGeom({ kind: "text" as const, ...box, text: requireShapeText(input.text) }),
+    geom: fitTextGeom({ kind: "text" as const, ...box, text: requireShapeText(input.text), ...backgroundOf(input.background) }),
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }
 
 export function drawCalloutOn(
   sheet: Sheet,
-  input: { tip: Point; origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput },
+  input: { tip: Point; origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput; background?: TextBackground },
 ): Sheet {
   refuseLocked(sheet, "draw");
   const tip = requireViewportPoint(sheet, input.tip, "Callout");
@@ -346,7 +376,7 @@ export function drawCalloutOn(
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
     stroke: strokeOf(input.stroke),
-    geom: fitTextGeom({ kind: "callout" as const, tip, ...box, text: requireShapeText(input.text) }),
+    geom: fitTextGeom({ kind: "callout" as const, tip, ...box, text: requireShapeText(input.text), ...backgroundOf(input.background) }),
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }

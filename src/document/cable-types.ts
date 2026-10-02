@@ -19,6 +19,12 @@ export type CableType = {
   readonly installation: string;
   readonly maker: string;
   readonly partNumber: string;
+  /**
+   * The longest run this cable may make, in feet, set by hand. Absent follows
+   * the cable: Ethernet (CAT 5e, 6, 6A) warns past 295 ft, others never
+   * (max-run.ts). 0 means no limit.
+   */
+  readonly maxRunFt?: number;
 };
 
 export class CableTypeError extends Error {
@@ -63,16 +69,63 @@ const EDC_CABLES: readonly Seed[] = [
   ["L3", "22AWG – 2C", "Door Contact", "Remee", "725220"],
   ["L4", "18AWG – 2C", "Door Lock", "Belden", "6300FE"],
   ["L5", "22AWG – 3P", "Card Reader (Wiegand)", "Belden", "6542FE"],
-  ["N1", "6 Strand, Multimode", "Fiber Optic Backbone", "", "", "Indoor / Outdoor"],
+  // The wireless lock PIM's own cable, no part number (Isaiah, 2026-10-02): prints "18/2 + 22/2 twisted pair, shielded".
+  ["L6", "18AWG – 2C, 22AWG – 1P, Shielded", "Wireless Lock PIM", "", ""],
+  ["N1", "6 Strand, OM3 Multimode, Armored", "Fiber Optic Backbone", "", "", "Indoor / Outdoor"],
   ["N2", "6 Strand, Single Mode", "Fiber Optic Backbone", "", "", "Indoor / Outdoor"],
+  // LENS lockdown (docs/reference/lens-design.md 4). S is in no Schneider legend. Dry contacts
+  // from a LENS relay stay E1 (22/2), the ATS integrator contact E2 (18/2), IP buttons A1.
+  // EDC's rule: one 18/2 home run per strobe to the nearest LENS supply, never daisy-chained.
+  ["S1", "18AWG – 2C", "LENS Strobe Home Run", "", ""],
+  ["S2", "22AWG – 4C", "LENS Lockdown Station (Contact and LED)", "", ""],
+  ["S3", "22AWG – 6C", "LENS Button Box, Status Station", "", ""],
+  ["S4", "24AWG – 25P (CAT 3)", "LENS-2 Board to Punch Block (Factory)", "", ""],
   // Paging (AV typicals, family V): not on SE-011. U is in no cable legend or
   // typical family of the four Schneider jobs or Elyon's AV set, so the codes
   // read as paging cables only. Maker left for the job to fill.
-  ["U1", "16AWG – 2C", "Speaker Line, 25 V / 70 V", "", ""],
-  ["U2", "24AWG – 4P (Cat5e)", "Call Switch CAN Bus", "", ""],
+  // 18/2 by default, 16/2 (U1H) only where Bogen's wire loss chart says 18 is too long (paging-design.md 2a, 2026-10-02).
+  ["U1", "18AWG – 2C", "Speaker Line, 25 V / 70 V", "", ""],
+  ["U1H", "16AWG – 2C", "Speaker Line, 25 V / 70 V, Long or Heavy Run", "", ""],
+  // CAT6, not Cat5e (Isaiah, 2026-10-02).
+  ["U2", "23AWG – 4P (CAT 6)", "Call Switch CAN Bus", "", ""],
   ["U3", "18AWG – 2C", "Alert Contact Pair (Dry Contact)", "", ""],
-  ["U4", "22AWG – 1P", "Page Audio (Tip, Ring)", "", ""],
+  // Balanced line-level audio: shielded, the shield grounded at one end (Bogen design guide).
+  ["U4", "22AWG – 1P, Shielded", "Page Audio, Line Level (Tip, Ring)", "", ""],
+  // Classroom intercom station on an NQ-E7030: the speaker (talkback mic) on the shielded pair, the call switch on the plain pair (West Penn 25357B or equal).
+  ["U5", "22AWG – 2P, 1P Shielded", "Classroom Station (Speaker and Call Switch)", "West Penn", "25357B"],
+  // Clocks (clock-design.md 2c): Sapling's 2-wire runs on reused wire, stranded pairs, daisy-chained.
+  // Y is in no Schneider legend; W and Z read as typical families (Wi-Fi, clocks), so the clock wire takes Y.
+  ["Y1", "18AWG – 2C", "Clock 2-Wire Run (Power and Time)", "", ""],
+  ["Y2", "14AWG – 2C", "Clock 2-Wire Run, Long", "", ""],
 ];
+
+/**
+ * A cable's gauge and conductors the way an installer says them: "18AWG – 4C"
+ * is "18/4", "22AWG – 1P, Shielded" is "22/2 twisted pair, shielded", a CAT
+ * cable is "CAT 6A". Blank when the words name no gauge (fiber, coax, a
+ * composite's parts).
+ */
+export function gaugeText(type: Pick<CableType, "description" | "application">): string {
+  const cat = /\bCAT ?(5e|6A|6)\b/i.exec(`${type.description} ${type.application}`);
+  if (cat) return `CAT ${cat[1]!.toUpperCase().replace("E", "e")}`;
+  const parts: string[] = [];
+  for (const match of type.description.matchAll(/(\d+)\s*AWG\s*[–-]\s*(\d+)\s*([CP])/gi)) {
+    const [, gauge, count, kind] = match;
+    const n = Number(count);
+    if (kind!.toUpperCase() === "C") parts.push(`${gauge}/${n}`);
+    else parts.push(n === 1 ? `${gauge}/2 twisted pair` : `${gauge}/${n * 2}, ${n} twisted pairs`);
+  }
+  if (parts.length === 0) return "";
+  return `${parts.join(" + ")}${/shielded/i.test(type.description) ? ", shielded" : ""}`;
+}
+
+/**
+ * What a schedule prints for a cable's part number: the part, else its gauge
+ * and conductors (Isaiah, 2026-10-02: no blank part number), else blank.
+ */
+export function cablePartText(type: Pick<CableType, "description" | "application" | "partNumber">): string {
+  return type.partNumber.trim() || gaugeText(type);
+}
 
 /** Stable ids, so a seeded code renamed in one job still matches the library's. */
 export function cableTypeIdFor(code: string): string {
@@ -133,7 +186,13 @@ export function parseCableType(value: unknown): CableType {
     installation: text(raw.installation),
     maker: text(raw.maker),
     partNumber: text(raw.partNumber),
+    ...maxRunField(raw.maxRunFt),
   };
+}
+
+/** A hand-set run limit: a whole number of feet, 0 for none. Anything else is dropped. */
+export function maxRunField(value: unknown): { maxRunFt?: number } {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100_000 ? { maxRunFt: Math.round(value) } : {};
 }
 
 /** A PLT from before Cable Types is seeded from the EDC list. */

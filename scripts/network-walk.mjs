@@ -2,7 +2,7 @@
 // two-post rack from the library into a job, open each one's wiring and circuit
 // check, put them on Devices, and open the Network Details sheet they print on.
 // Desk and phone. Point it at a dev server whose PLOT_JOBS_ROOT is a fresh temp folder
-// (and PLOT_VENDOR_ART at the vendor art, to see the makers' looks):
+// (the makers' looks load from the repo's vendor-art/ folder, or PLOT_VENDOR_ART):
 //   node scripts/network-walk.mjs http://127.0.0.1:5911 <out dir>
 import { chromium } from "playwright";
 import { openJob, walkContext } from "./lib/oss-walk-kit.mjs";

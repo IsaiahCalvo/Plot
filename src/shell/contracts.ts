@@ -131,8 +131,6 @@ export function saveDotClass(value: SaveState): string {
 // §2.7. Every one of these is a fact, not a message. The strip never toasts.
 
 export type StatusFacts = {
-  /** Feet and inches, or `—` when the pointer is off the sheet. */
-  cursor: string | null;
   scaleLabel: string;
   snapOn: boolean;
   paperSize: string | null;
@@ -144,9 +142,8 @@ export type StatusFacts = {
 };
 
 export const statusFacts: Store<StatusFacts> = createStore<StatusFacts>(
-  { cursor: null, scaleLabel: "None", snapOn: true, paperSize: null, sheetInSet: null, warning: null },
+  { scaleLabel: "None", snapOn: true, paperSize: null, sheetInSet: null, warning: null },
   (a, b) =>
-    a.cursor === b.cursor &&
     a.scaleLabel === b.scaleLabel &&
     a.snapOn === b.snapOn &&
     a.paperSize === b.paperSize &&
@@ -187,3 +184,6 @@ export const showScrollbars: Slot<() => void> = createSlot("showScrollbars");
 // at paint by `desk.ts`, so the swap asks `main.ts` for a full repaint.
 
 export const repaintApp: Slot<() => void> = createSlot("repaintApp");
+
+/** A message in the app's toast from outside main.ts (the Map background dialog). */
+export const showStatus: Slot<(message: string, kind?: "ok" | "error") => void> = createSlot("showStatus");

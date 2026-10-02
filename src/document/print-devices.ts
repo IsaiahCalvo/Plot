@@ -377,10 +377,10 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: rea
 }
 
 /** Every placed Device on a visible layer: its Block figure, then its tag. */
-export function drawDevices(page: PdfPageBuilder, document: TagDocument & { stencil: Stencil }, sheet: Sheet, planText?: readonly PlanTextBox[]): void {
+export function drawDevices(page: PdfPageBuilder, document: TagDocument & { stencil: Stencil; blackSymbols?: true }, sheet: Sheet, planText?: readonly PlanTextBox[]): void {
   const view = viewportBoxInches(sheet);
   const devices = shownDevices(document, sheet);
-  if (planNeedsCasing(sheet)) {
+  if (planNeedsCasing(sheet, true)) {
     // `.device-layer.is-cased`: a white plate under each glyph over a Color Underlay.
     page.fillRgb("#ffffff");
     for (const device of devices) {
@@ -394,7 +394,8 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
     const block = findBlock(document.stencil, device.blockId);
     const p = device.placement;
     if (block) {
-      page.raw(figureOperators(block.figure, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, "black"));
+      // Color by default (EDC draws on colored aerials); black only when the job asks (Isaiah, 2026-10-02).
+      page.raw(figureOperators(block.figure, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, document.blackSymbols ? "black" : "own", device.rotationDeg ?? 0));
     }
   }
   const bubbleIn = sheetBubbleIn(document, devices);

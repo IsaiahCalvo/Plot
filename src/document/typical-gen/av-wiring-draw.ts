@@ -15,11 +15,14 @@ import type { CableSpec, PartSpec, Terminal } from "./types.ts";
  * a wire it passes, as Edwards 5530M Fig. 7 draws (av-wiring-ends.ts).
  */
 
-/** Plug of a cord at a jack: RJ45 as SE-011 draws it, a narrower RJ11, or a barrel power plug. */
+/** Width of a plain plug: RJ11, XLR, 3.5 mm, barrel or N, drawn as a plain box like the barrel plug. */
+const PLAIN_PLUG_W: Record<string, number> = { rj11: pt(10), xlr: pt(9), "3.5mm": pt(4), barrel: pt(6), n: pt(6) };
+
+/** Plug of a cord at a jack: RJ45 as SE-011 draws it, a narrower RJ11, or a plain box (barrel, XLR, 3.5 mm, N). */
 export function cordPlug(kind: Terminal["jack"], x: number, cy: number, facingDown: boolean): Prim[] {
   if (kind === "rj45") return plug(x, cy, facingDown);
   if (kind === "cord" || !kind) return [];
-  const w = kind === "rj11" ? pt(10) : pt(6);
+  const w = PLAIN_PLUG_W[kind] ?? pt(6);
   const h = PLUG.h;
   const out: Prim[] = [{ t: "rect", x: x - w / 2, y: cy - h / 2, w, h, sw: WEIGHT.thin, fill: "#fff", tag: `plug:${kind}` }];
   if (kind === "rj11") {

@@ -46,8 +46,9 @@ export function primToSvg(p: Prim): string {
       // Verdana's free stand-in (DejaVu Sans) is fitted to the width Schneider's Verdana set.
       const fit = p.len && (p.font ?? getBodyFace()) === "verdana" ? ` textLength="${r4(p.len)}" lengthAdjust="spacingAndGlyphs"` : "";
       // Schneider's double spaces after a full stop (550 Madison's notes) are kept, not collapsed.
-      const keep = p.s.includes("  ") ? ` xml:space="preserve"` : "";
-      return `<text x="${r4(p.x)}" y="${r4(p.y)}" font-family="${face}" font-size="${IN(p.size)}" text-anchor="${p.anchor ?? "start"}"${paint}${w}${it}${rot}${fit}${keep}>${esc(p.s)}</text>`;
+      const keep = p.s.includes("  ") || p.tail ? ` xml:space="preserve"` : "";
+      const tail = p.tail ? `<tspan font-family="${FAMILY[p.tail.font]}">${esc(p.tail.s)}</tspan>` : "";
+      return `<text x="${r4(p.x)}" y="${r4(p.y)}" font-family="${face}" font-size="${IN(p.size)}" text-anchor="${p.anchor ?? "start"}"${paint}${w}${it}${rot}${fit}${keep}>${esc(p.s)}${tail}</text>`;
     }
   }
 }

@@ -13,6 +13,7 @@ import {
   type Sheet,
 } from "./sheet.ts";
 import { isLayerHidden } from "./layers.ts";
+import { underlayPrints } from "./trace.ts";
 import type { Device, Stencil } from "./device.ts";
 import {
   DEFAULT_PATCHING_TABLE_STYLE,
@@ -80,6 +81,8 @@ export type PrintDocument = {
   readonly devices: readonly Device[];
   readonly patchingTableStyle: PatchingTableStyle;
   readonly tagSizePt?: number;
+  /** The set's one paper size (Project panel); Arch D when absent. An Issue with no paper of its own prints on it. */
+  readonly printPaper?: "archD" | "ansiB";
   /** For the split bubbles and the detail Sheets; a document from before Typicals has none. */
   readonly typicals?: readonly Typical[];
   readonly cableTypes?: readonly CableType[];
@@ -172,7 +175,7 @@ function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sh
   drawTitleBlockStrip(page, {
     systemsDescription: tb.systemsDescription,
     sheetInSet: formatSheetInSet(document, sheet.id),
-    drawingSize: drawingSizeLabel(sheet),
+    drawingSize: drawingSizeLabel(sheet, document.printPaper),
     drawingNumber: drawingNumber(sheet.id),
     drawingScale: titleBlockScaleLabel(sheet),
     projectName: tb.projectName,
@@ -214,7 +217,8 @@ function washUnderlay(page: PdfPageBuilder, box: { x: number; y: number; w: numb
 function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlaySource | null): PdfUnderlayUse | null {
   const underlay = sheet.viewport.underlay;
   // An empty Viewport prints blank paper: the word "Viewport" is a screen hint only.
-  if (!underlay || isLayerHidden(sheet.layerStates, underlay.layerId)) {
+  // A photo he traced and hid for print (trace.ts) leaves only his black lines.
+  if (!underlay || !underlayPrints(sheet)) {
     return null;
   }
   const place = underlay.placement;
@@ -437,7 +441,13 @@ async function loadPdfUnderlays(sheets: readonly Sheet[]): Promise<Map<string, P
  * The Issue PDF. Async because a PDF Underlay is read and copied into the page
  * by pdf-lib, which also writes the file (`writeArchDPdf`).
  */
-export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope, paper?: PrintPaper): Promise<Uint8Array> {
+/** The paper the whole set prints on, from the Project's Paper pick (Isaiah, 2026-10-02: one size per set). */
+export function setPaper(document: Pick<PrintDocument, "printPaper">): PrintPaper {
+  return document.printPaper === "ansiB" ? "half" : "arch-d";
+}
+
+/** Every page of a set prints on one paper, the Project's Paper pick: an Issue picks no paper of its own (Isaiah, 2026-10-02). */
+export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope): Promise<Uint8Array> {
   const sheets = sheetsForIssue(document, scope);
   const sources = await loadPdfUnderlays(sheets);
   // The plan's words, read as the desk reads them, so each Zone tag steps off the architect's label in the same spot.
@@ -445,7 +455,7 @@ export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope
   const built = sheets.map((sheet, index) => renderSheetPage(document, sheet, sources.get(sheet.id) ?? null, words[index] ?? []));
   const bytes = await writeArchDPdf(built.map((item) => item.page));
   // Half size (11x17) is one transform per page at write time (riser decision 11).
-  return onPaper(await attachPdfUnderlays(bytes, built.map((item) => item.use)), paper);
+  return onPaper(await attachPdfUnderlays(bytes, built.map((item) => item.use)), setPaper(document));
 }
 
 export function validateIssueSet(document: PrintDocument, scope?: PrintScope): PrintScope {

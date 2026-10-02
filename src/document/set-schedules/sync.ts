@@ -6,7 +6,7 @@ import { cameraOptics } from "../view-cone-resolve.ts";
 import { accessDoors } from "./access.ts";
 import { bubbleCodes } from "./cable.ts";
 import { devicesOnSetSchedule, type SetScheduleKind } from "./index.ts";
-import { cableTypeOf, homeRuns, panelFor, typicalOf, type SetScheduleHost } from "./table.ts";
+import { cableTypeOf, homeRuns, typicalOf, type SetScheduleHost } from "./table.ts";
 
 /**
  * The sync check: one plain line that says when a schedule disagrees with
@@ -14,7 +14,9 @@ import { cableTypeOf, homeRuns, panelFor, typicalOf, type SetScheduleHost } from
  * model, so what can disagree is the plan with itself (a bubble's cable and
  * its Typical's wiring, a typed Model and the Typical's camera, a tag's floor
  * and its Sheet's), a row with no place on any plan, and an Excel copy that
- * still lists a Device the plan no longer has. Survey's rule: say which cell
+ * still lists a Device the plan no longer has. A door with no panel on its
+ * floor is fine: doors often home-run to a panel on another floor (Isaiah,
+ * 2026-10-02). Survey's rule: say which cell
  * and both sides, never guess which one is right.
  */
 
@@ -129,12 +131,6 @@ function staleCopies(host: SyncHost, kind: SyncKind): SyncIssue[] {
     .map((row) => ({ deviceId: null, tag: row.tag, text: `Your last Excel export still lists ${row.tag}, which is gone from the plan.` }));
 }
 
-function noPanel(host: SetScheduleHost): SyncIssue[] {
-  return accessDoors(host)
-    .filter((door) => !panelFor(host, door.lead))
-    .map((door) => ({ deviceId: door.lead.id, tag: door.door, text: `${door.door} has no access control panel on floor ${door.lead.buildingFloor}. Land its cable on one, or name one in its Panel field.` }));
-}
-
 function looseHardware(host: SetScheduleHost): SyncIssue[] {
   return accessDoors(host)
     .filter((door) => door.members.length === 1 && door.lead.name === door.door && !host.stencil.blocks.some((block) => block.id === door.lead.blockId && block.figure === "door") && !(door.reader || door.contact || door.rex))
@@ -149,7 +145,7 @@ export function syncIssues(host: SyncHost, kind: SyncKind, patchingDevices?: rea
     if (kind === "cable" || kind === "access" || kind === "camera" || kind === "av") issues.push(...cableIssues(host, device));
     if (kind === "camera") issues.push(...modelIssues(host, device));
   }
-  if (kind === "access") issues.push(...looseHardware(host), ...noPanel(host));
+  if (kind === "access") issues.push(...looseHardware(host));
   if (kind === "patching" || kind === "camera" || kind === "av") issues.push(...patchingIssues(devices));
   issues.push(...staleCopies(host, kind));
   return issues;

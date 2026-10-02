@@ -1,3 +1,4 @@
+import type { RackChoice } from "../document/wall-fields/catalog.ts";
 import { closetsOf } from "../document/wall-fields/closets.ts";
 import { closetGear } from "../document/wall-fields/gear.ts";
 import { esc, sheetHost } from "./sheet-manage.ts";
@@ -28,6 +29,7 @@ function cardHtml(key: string): string | null {
   const gear = closetGear(doc, closet, closets.length);
   const wall = closet.setting.wall ?? "new";
   const net = closet.setting.network ?? "edc";
+  const rack = closet.setting.rack ?? "auto";
   const opt = (value: string, on: string, words: string) => `<option value="${value}" ${value === on ? "selected" : ""}>${esc(words)}</option>`;
   const count = closet.field.length;
   const checks = gear.warnings.length
@@ -37,6 +39,7 @@ function cardHtml(key: string): string | null {
     <p class="popover-head">${esc(closet.name)}</p>
     <p class="closet-card-sub">Floor ${closet.floor}. ${count === 1 ? "1 Device homes" : `${count} Devices home`} here.</p>
     <label class="menu-field"><span>Wall</span><select data-closet-wall aria-label="Wall">${opt("new", wall, "New plywood, Plot lays it out")}${opt("existing", wall, "Existing wall, field verify")}</select></label>
+    <label class="menu-field"><span>Rack</span><select data-closet-rack aria-label="Rack">${opt("auto", rack, "Plot picks: 12U, or 18U if it's full")}${opt("6", rack, "6U wall rack")}${opt("12", rack, "12U wall rack")}${opt("18", rack, "18U wall rack")}${opt("existing", rack, "Existing rack, by others")}</select></label>
     <label class="menu-field"><span>Rack, switches, UPS and PDU</span><select data-closet-network aria-label="Who furnishes the network gear">${opt("edc", net, "By EDC")}${opt("others", net, "By others")}</select></label>
     ${checks}
     <div class="sheet-add-actions"><button type="button" class="p-btn is-primary" data-closet-done>Done</button></div>`;
@@ -54,7 +57,7 @@ export function openClosetCard(key: string, at: { x: number; y: number }): void 
   card.innerHTML = html;
   document.body.append(card);
   floatBeside(card, at, { placement: "bottom-start", gap: 6 });
-  const send = (patch: { wall?: "new" | "existing"; network?: "edc" | "others" }, words: string): void => {
+  const send = (patch: { wall?: "new" | "existing"; network?: "edc" | "others"; rack?: RackChoice }, words: string): void => {
     host.run([{ type: "setClosetSetting", closetKey: key, ...patch }], "Closet setting", words);
     const next = cardHtml(key);
     if (next) card.innerHTML = next;
@@ -64,6 +67,10 @@ export function openClosetCard(key: string, at: { x: number; y: number }): void 
     card.querySelector<HTMLSelectElement>("[data-closet-wall]")?.addEventListener("change", (event) => {
       const value = (event.target as HTMLSelectElement).value === "existing" ? "existing" : "new";
       send({ wall: value }, value === "existing" ? "The wall prints as existing conditions" : "Plot lays out the wall");
+    });
+    card.querySelector<HTMLSelectElement>("[data-closet-rack]")?.addEventListener("change", (event) => {
+      const value = (event.target as HTMLSelectElement).value as RackChoice;
+      send({ rack: value }, value === "existing" ? "The rack is the existing one, by others" : value === "auto" ? "Plot sizes the rack" : `The rack is ${value}U`);
     });
     card.querySelector<HTMLSelectElement>("[data-closet-network]")?.addEventListener("change", (event) => {
       const value = (event.target as HTMLSelectElement).value === "others" ? "others" : "edc";

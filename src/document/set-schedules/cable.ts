@@ -238,11 +238,10 @@ function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
       continue;
     }
     // An extra run of a cable the wiring knows goes where that cable goes. A
-    // second run under one tag gets -2, -3 after it, so every cable keeps its own label.
+    // second run of one code keeps the same tag, with no "-2": the Device's
+    // bubble says "(2)A1", Schneider's way (Isaiah, 2026-10-02).
     const like = wiring.find((cable) => cable.code.toUpperCase() === item.code.toUpperCase());
-    const plain = like ? fromCable(like, item.composite).tag : item.code !== "TBD" && rule ? cableTag(rule, device) : device.name;
-    let tag = plain;
-    for (let n = 2; tag && runs.some((run) => run.tag === tag); n += 1) tag = `${plain}-${n}`;
+    const tag = like ? fromCable(like, item.composite).tag : item.code !== "TBD" && rule ? cableTag(rule, device) : device.name;
     runs.push(like ? { ...fromCable(like, item.composite), tag } : { ...base, code: item.code, composite: item.composite, tag, to: "", terminations: "", fromWiring: false });
   }
   // A bubble he set by hand says what runs; one that follows the Typical takes all its wiring.

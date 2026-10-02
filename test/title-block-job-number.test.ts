@@ -58,8 +58,8 @@ async function pdfText(doc: PlotDocument): Promise<string> {
 
 describe("job number on the title block", () => {
   it("reads the typed job number as one line, and nothing when it is empty or spaces", () => {
-    expect(jobNumberLine(job("EDC-2291"))).toBe("Project Number: EDC-2291");
-    expect(jobNumberLine(job("  EDC-2291 "))).toBe("Project Number: EDC-2291");
+    expect(jobNumberLine(job("EDC-2291"))).toBe("Job Number: EDC-2291");
+    expect(jobNumberLine(job("  EDC-2291 "))).toBe("Job Number: EDC-2291");
     expect(jobNumberLine(job())).toBe("");
     expect(jobNumberLine(job(""))).toBe("");
     expect(jobNumberLine(job("   "))).toBe("");
@@ -67,7 +67,7 @@ describe("job number on the title block", () => {
 
   it("shows the job number under the address on the desk title block when typed", () => {
     const html = strip(job("EDC-2291"));
-    expect(html).toContain('<div class="proj-job">Project Number: EDC-2291</div>');
+    expect(html).toContain('<div class="proj-job">Job Number: EDC-2291</div>');
     expect(html.indexOf("proj-addr")).toBeLessThan(html.indexOf("proj-job"));
   });
 
@@ -80,12 +80,12 @@ describe("job number on the title block", () => {
   });
 
   it("escapes the job number on the desk", () => {
-    expect(strip(job("<b>&1"))).toContain("Project Number: &lt;b&gt;&amp;1");
+    expect(strip(job("<b>&1"))).toContain("Job Number: &lt;b&gt;&amp;1");
   });
 
   it("prints the job number line in the project box when typed, in the site's type", () => {
-    const layout = titleBlockPrintLayout({ ...VALUES, jobNumber: "Project Number: EDC-2291" });
-    const line = layout.texts.find((t) => t.text === "Project Number: EDC-2291");
+    const layout = titleBlockPrintLayout({ ...VALUES, jobNumber: "Job Number: EDC-2291" });
+    const line = layout.texts.find((t) => t.text === "Job Number: EDC-2291");
     expect(line).toBeTruthy();
     expect(line!.sizePt).toBe(TB_CSS.projJob.sizePt);
     const address = layout.texts.find((t) => t.text === VALUES.address)!;
@@ -101,8 +101,8 @@ describe("job number on the title block", () => {
   });
 
   it("keeps the job number line inside the project box above the drawing title", () => {
-    const layout = titleBlockPrintLayout({ ...VALUES, jobNumber: "Project Number: EDC-2291" });
-    const line = layout.texts.find((t) => t.text === "Project Number: EDC-2291")!;
+    const layout = titleBlockPrintLayout({ ...VALUES, jobNumber: "Job Number: EDC-2291" });
+    const line = layout.texts.find((t) => t.text === "Job Number: EDC-2291")!;
     // The drawing title row starts PROJECT_TITLE_HEIGHT_IN above the strip's bottom.
     expect(line.baseline).toBeLessThan(STRIP_HEIGHT_IN - PROJECT_TITLE_HEIGHT_IN - 0.05);
     const name = layout.texts.find((t) => t.text === VALUES.projectName)!;
@@ -117,13 +117,14 @@ describe("job number on the title block", () => {
   });
 
   it("prints the job number in the issued PDF only when the job has one", async () => {
-    expect(await pdfText(job("EDC-2291"))).toContain("(Project Number: EDC-2291) Tj");
-    expect(await pdfText(job())).not.toContain("Project Number");
+    expect(await pdfText(job("EDC-2291"))).toContain("(Job Number: EDC-2291) Tj");
+    expect(await pdfText(job())).not.toContain("Job Number");
   });
 
   it("still hides the job number on the cover when it is empty", () => {
-    expect(coverLines(coverFacts(job())).map((l) => l.value).join(" ")).not.toContain("Project Number");
-    expect(coverLines(coverFacts(job("  "))).map((l) => l.value).join(" ")).not.toContain("Project Number");
+    expect(coverLines(coverFacts(job())).map((l) => l.value).join(" ")).not.toMatch(/(Job|Project) Number/);
+    expect(coverLines(coverFacts(job("  "))).map((l) => l.value).join(" ")).not.toMatch(/(Job|Project) Number/);
+    // The cover words are front-of-set's, after Schneider's covers: "Project Number".
     expect(coverLines(coverFacts(job("EDC-2291"))).map((l) => l.value)).toContain("Project Number: EDC-2291");
   });
 });

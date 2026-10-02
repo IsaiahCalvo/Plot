@@ -91,7 +91,7 @@ export function prepareClosetLinkAction(host: ClosetHost, action: LinkAction): L
 
 /**
  * After any edit that changes the Closets: the first Closet is the main one
- * (MDF) until he picks another; every new IDF gets its backbone to the MDF
+ * (MDF) until he picks another; every new IDF gets its uplink (one CAT6 to the existing switch) to the MDF
  * (fiber codes added when the job lacks them); a deleted Closet's backbones
  * go with it, and those that ran to it run to the main one.
  */

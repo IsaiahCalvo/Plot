@@ -4,6 +4,7 @@ import { keyList, notesBlock } from "./annotate.ts";
 import { keyNumbers } from "./parts.ts";
 import { wiringDiagram } from "./wiring.ts";
 import { findCrossings } from "./check.ts";
+import { findCollisions, leaderCrossings } from "./collisions.ts";
 import { sensorSection } from "./sensor-section.ts";
 import type { PartSpec, SensorContext, TypicalSpec } from "./types.ts";
 import type { TypicalOut } from "./detail.ts";
@@ -42,13 +43,19 @@ export function sensorTypical(spec: TypicalSpec, ctx: SensorContext): TypicalOut
   const titleLines = wrap(spec.title, TEXT.title, W - pt(16), { font: "arial", bold: true });
   const prims: Prim[] = titleLines.map((s, k) => ({ t: "text", x: W / 2, y: pt(12.58) + k * pt(11.95), s, size: TEXT.title, anchor: "middle", bold: true, font: "arial", tag: "title" }));
   const top = pt(24) + (titleLines.length - 1) * pt(11.95);
-  prims.push(...shift(views, Math.max(pt(20), (W - viewsW) / 2), top));
+  const placed = shift(views, Math.max(pt(20), (W - viewsW) / 2), top);
+  prims.push(...placed);
+  // A line through words, or words on words, in the sections is a conflict the checker reports.
+  const clash = findCollisions({ width: W, height: top + vh, prims: placed, face: spec.font ?? "arial" })
+    .filter((c) => c.kind === "text/line" || c.kind === "text/text")
+    .map((c) => ({ part: "drawing", reason: c.kind === "text/text" ? `the words ${c.a} and ${c.b} overlap` : `a line (${c.b}) runs through the words ${c.a}` }));
+  for (const reason of leaderCrossings(placed)) clash.push({ part: "drawing", reason });
   let y = top + vh + pt(16);
   const list = keyList(spec, pt(40), y, pt(300), pt(9.84));
   prims.push(...list.prims);
   y += list.height;
   if (spec.notes) {
-    const n = notesBlock(spec.notes.heading, spec.notes.paragraphs, pt(34.02), y + pt(18), Math.min(pt(420), W - pt(60)));
+    const n = notesBlock(spec.notes.heading, numbered(spec.notes.paragraphs), pt(34.02), y + pt(18), Math.min(pt(420), W - pt(60)));
     prims.push(...n.prims);
     y = n.lastBaseline;
   }
@@ -61,8 +68,14 @@ export function sensorTypical(spec: TypicalSpec, ctx: SensorContext): TypicalOut
   const all = bounds(prims);
   return {
     drawing: { width: Math.max(W, all.x + all.w + pt(4.5)), height: dy + wiring.height, prims },
-    report: { moves: heights.moves, conflicts: heights.conflicts, crossings: findCrossings(wiring.segments).length, undrawn: undrawnConductors(spec, wiring.segments) },
+    report: { moves: heights.moves, conflicts: [...heights.conflicts, ...clash], crossings: findCrossings(wiring.segments).length, undrawn: undrawnConductors(spec, wiring.segments) },
     wiring,
     aff: heights.aff,
   };
+}
+
+/** Two or more notes print numbered, as M5 and SE-011 number theirs; a note that already starts "1." keeps its own number. */
+export function numbered(paragraphs: readonly string[]): string[] {
+  if (paragraphs.length < 2) return [...paragraphs];
+  return paragraphs.map((p, i) => (/^\s*\d+[.)]\s/.test(p) ? p : `${i + 1}. ${p}`));
 }

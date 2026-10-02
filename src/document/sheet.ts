@@ -69,6 +69,12 @@ export type Sheet = {
   readonly buildingFloor: number;
   /** The building on a campus job ("Gym"). Absent on a one-building job. */
   readonly building?: string;
+  /**
+   * True: this Sheet prints its own site and address, not the set's. One set
+   * can cover several schools, page after page (Isaiah, 2026-10-02). Absent:
+   * the Sheet follows the set. Systems stays shared either way.
+   */
+  readonly ownSite?: true;
   readonly notes: NotesFrame | null;
   readonly sheetTable: SheetTable | null;
   readonly views: readonly SheetView[];
@@ -158,7 +164,7 @@ export const SET_WIDE_TITLE_FIELDS = [
  * address once: the first Sheet with any of them filled, else the first Sheet.
  */
 export function titleSourceSheet(document: PlotLike): Sheet | undefined {
-  const sheets = authoredSheets(document);
+  const sheets = authoredSheets(document).filter((sheet) => !sheet.ownSite);
   return sheets.find((sheet) => sheet.titleBlock.systemsDescription || sheet.titleBlock.site || sheet.titleBlock.address) ?? sheets[0];
 }
 
@@ -174,6 +180,11 @@ export function withSetWideTitle(fresh: TitleBlock, from: TitleBlock | undefined
 /** The status word the strip prints in red beside REVISION; "" when the stamp is off. */
 export function stampWord(titleBlock: Pick<TitleBlock, "forRecord" | "stamp">): string {
   return titleBlock.forRecord ? titleBlock.stamp?.trim() || "For Record" : "";
+}
+
+/** The title-block lines a Sheet can print its own of (`Sheet.ownSite`). */
+export function isSiteField(field: string): field is "site" | "address" {
+  return field === "site" || field === "address";
 }
 
 /** True for a title-block line he types once for the whole set (projectName rides along). */
@@ -235,9 +246,12 @@ export function titleBlockScaleLabel(sheet: Sheet): string {
   return label === "None" ? "NTS" : label;
 }
 
-export function drawingSizeLabel(sheet: Sheet): string {
-  return sheet.template.paper.name;
+/** The Drawing Size the title block prints: the set's paper (11x17 when the set prints on it), else the template's, Arch D. */
+export function drawingSizeLabel(sheet: Sheet, printPaper?: "archD" | "ansiB"): string {
+  return printPaper === "ansiB" ? "11x17" : sheet.template.paper.name;
 }
+
+
 
 export type PlotLike = {
   readonly sections: readonly { readonly sheets: readonly Sheet[] }[];

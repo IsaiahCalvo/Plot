@@ -35,12 +35,18 @@ describe("a Device prints its Block figure", () => {
     const scale = Math.min(p.widthIn, p.heightIn) / 24;
     const left = (view.x + p.xIn - 12 * scale) * PT_PER_IN;
     const top = (ARCH_D_HEIGHT_IN - (view.y + p.yIn - 12 * scale)) * PT_PER_IN;
-    const pdf = await content(doc);
     // The figure's 24-unit box is mapped onto the Device box, y flipped.
     const cm = `${n(scale * PT_PER_IN)} 0 0 ${n(-scale * PT_PER_IN)} ${n(left)} ${n(top)} cm`;
+    const figureOf = (text: string) => text.slice(text.indexOf(cm), text.indexOf("Q", text.indexOf(cm)));
+    // By default the symbol keeps its color: EDC draws on colored aerials (Isaiah, 2026-10-02).
+    const colored = await content(doc);
+    expect(colored).toContain(cm);
+    expect(figureOf(colored)).not.toMatch(/^0 0 0 RG$/m);
+    // The black option, for a black-and-white plan.
+    const pdf = await content(applyAction({ document: doc, action: { type: "setSymbolStyle", blackSymbols: true } }));
     expect(pdf).toContain(cm);
-    const figure = pdf.slice(pdf.indexOf(cm), pdf.indexOf("Q", pdf.indexOf(cm)));
-    // Ring: white fill, black 1.6 stroke, filled and stroked: issued sets print symbols black.
+    const figure = figureOf(pdf);
+    // Ring: white fill, black 1.6 stroke, filled and stroked.
     expect(figure).toMatch(/1 1 1 rg\n0 0 0 RG\n1\.6 w\n0 J\n0 j\n20\.2 12 m [\d. c]+ h B/);
     // Lens: solid black dot, radius 3.4.
     expect(figure).toMatch(/0 0 0 rg\n15\.4 12 m [\d. c]+ h f/);

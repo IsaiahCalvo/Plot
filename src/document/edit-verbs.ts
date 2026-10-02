@@ -17,7 +17,9 @@ import {
   scaling,
   transformPicks,
   translation,
+  twoPointMatch,
   type EditResult,
+
 } from "./edit-transform.ts";
 
 /**
@@ -35,6 +37,8 @@ export type EditVerb =
   | { readonly verb: "array"; readonly items: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number; readonly count: number }
   | { readonly verb: "polar"; readonly items: readonly PickItem[]; readonly center: Point; readonly count: number; readonly fillDeg: number; readonly turnItems: boolean }
   | { readonly verb: "align"; readonly items: readonly PickItem[]; readonly to: AlignTo }
+  /** Line up: two points on the pick land on two points on the Sheet (a starter outline onto the photo). */
+  | { readonly verb: "match"; readonly items: readonly PickItem[]; readonly from: readonly [Point, Point]; readonly to: readonly [Point, Point] }
   | { readonly verb: "arrange"; readonly items: readonly PickItem[]; readonly to: ArrangeTo }
   | { readonly verb: "extend"; readonly shapeId: string; readonly point: Point }
   | { readonly verb: "join"; readonly items: readonly PickItem[] }
@@ -51,7 +55,7 @@ type Context = { sheet: Sheet; devices: readonly Device[]; stencil: Stencil; lay
 
 const WORD: Readonly<Record<EditVerbName, string>> = {
   move: "move", copy: "copy", rotate: "rotate", scale: "scale", mirror: "mirror", array: "array", polar: "array",
-  align: "align", arrange: "arrange", extend: "extend", join: "join", explode: "explode", break: "break", divide: "divide", paste: "paste",
+  align: "align", match: "line up", arrange: "arrange", extend: "extend", join: "join", explode: "explode", break: "break", divide: "divide", paste: "paste",
 };
 
 function outcome(result: EditResult): EditOutcome {
@@ -118,6 +122,8 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
       return outcome(withOriginals(picks, copies(polarPlacements(edit.center, edit.count, edit.fillDeg, edit.turnItems))));
     case "align":
       return outcome(alignPicks(ctx.sheet, ctx.devices, picks, edit.to));
+    case "match":
+      return outcome(transformPicks({ ...base, placement: twoPointMatch(edit.from, edit.to) }));
     case "arrange":
       return { sheet: arrangeShapes(ctx.sheet, picks.shapes.map((s) => s.id), edit.to), devices: ctx.devices, items: pickItemsOf(picks.shapes, picks.devices) };
     case "join": {

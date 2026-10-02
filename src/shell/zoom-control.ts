@@ -1,4 +1,5 @@
 import { snapGlyphSvg } from "../sheet/canvas-feedback.ts";
+import { isPolarLock } from "../sheet/draw-ui.ts";
 import { slot } from "./paint-slots.ts";
 import type { SnapKind } from "../document/snap.ts";
 import { camera, cameraApi, historyFacts, statusFacts, ZOOM_CHOICES, type ZoomChoice } from "./contracts.ts";
@@ -81,6 +82,7 @@ function legendGlyph(kind: SnapKind): string {
 function snapHtml(): string {
   const on = statusFacts.get().snapOn;
   const open = chromeState().flyout === "snap";
+  const polar = isPolarLock();
   return `
     <span class="strip-anchor">
       <button type="button" class="strip-btn" data-snap-toggle aria-pressed="${on}" ${tipAttrs(on ? "Snap is on" : "Snap is off")}>${icon("magnet")}</button>
@@ -88,11 +90,12 @@ function snapHtml(): string {
       <div class="popover flyout strip-menu snap-menu" role="menu" aria-label="Snap" ${open ? "" : "hidden"}>
         <p class="menu-group">Snap to</p>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-snap-toggle aria-checked="${on}">${on ? icon("check", 14) : ""}<span>Snapping</span><kbd>${keyText("snap")}</kbd></button>
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-toggle aria-checked="${polar}">${polar ? icon("check", 14) : ""}<span>Lock to 45°</span></button>
         <div class="menu-rule"></div>
         <p class="menu-group">What the marks mean</p>
         ${SNAP_LEGEND.map(([kind, label]) => `<div class="menu-item snap-legend" role="presentation">${legendGlyph(kind)}<span>${label}</span></div>`).join("")}
         <div class="menu-rule"></div>
-        <p class="menu-note">Hold Shift while drawing to lock the angle to 15° steps.</p>
+        <p class="menu-note">Lock to 45° pulls a line onto the diagonals as well as square. Hold Shift to lock to 15° steps.</p>
       </div>
     </span>`;
 }

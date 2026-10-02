@@ -1,0 +1,133 @@
+import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { cableSpecText, parseCableText, type CableItem } from "../document/device-links.ts";
+import { closetPlanOf, isRiserSystem, RISER_SYSTEMS, type Backbone, type RiserSystem } from "../document/closets.ts";
+import { buildRiserModel, type RiserHost } from "../document/riser/riser-model.ts";
+import { isRiserSheet } from "../document/riser/riser-sheets.ts";
+import { allSheets, drawingNumber } from "../document/sheet.ts";
+import { ArgsError, arg, flag, flags, need, num, type Args } from "./args.ts";
+import { AgentRefError, closetName, findClosetRef } from "./refs.ts";
+import { read, write, type Command } from "./command-types.ts";
+
+/**
+ * The riser (Section C): which closet is the main one, the backbones between
+ * closets, and which systems the drawing leaves off. Plot draws the riser
+ * Sheets itself once a job has two closets.
+ */
+
+const cablesText = (document: PlotDocument, cables: readonly CableItem[]) => cableSpecText({ kind: "list", items: cables }, document.cableTypes);
+
+/** "IDF 1 to MDF", or "IDF 1 to MDF #2" for the second backbone between the same two closets. */
+function backboneName(document: PlotDocument, backbone: Backbone): string {
+  const name = (id: string) => {
+    const closet = (document.closets ?? []).find((item) => item.id === id);
+    return closet ? closetName(closet) : id;
+  };
+  const twins = closetPlanOf(document).backbones.filter((b) => b.fromClosetId === backbone.fromClosetId && b.toClosetId === backbone.toClosetId);
+  const number = twins.length > 1 ? ` #${twins.indexOf(backbone) + 1}` : "";
+  return `${name(backbone.fromClosetId)} to ${name(backbone.toClosetId)}${number}`;
+}
+
+export function riserView(document: PlotDocument) {
+  const plan = closetPlanOf(document);
+  const model = buildRiserModel(document as unknown as RiserHost);
+  const name = (id: string) => {
+    const closet = (document.closets ?? []).find((item) => item.id === id);
+    return closet ? closetName(closet) : id;
+  };
+  const tags = new Map(document.devices.map((device) => [device.id, device.name]));
+  return {
+    main: plan.mainId ? name(plan.mainId) : null,
+    sheets: allSheets(document).filter(isRiserSheet).map((sheet) => ({ sheet: drawingNumber(sheet.id), title: sheet.titleBlock.drawingTitle || sheet.name })),
+    hidden: plan.hiddenSystems,
+    systems: RISER_SYSTEMS,
+    buildings: model.buildings,
+    closets: model.closets.map((info) => ({ closet: name(info.closet.id), floor: info.closet.buildingFloor, main: info.main, headEnd: info.headEnd, left: cablesText(document, info.bundles.left), right: cablesText(document, info.bundles.right) })),
+    backbones: plan.backbones.map((backbone) => ({ backbone: backboneName(document, backbone), id: backbone.id, from: name(backbone.fromClosetId), to: name(backbone.toClosetId), cables: cablesText(document, backbone.cables) })),
+    groups: model.groups.map((group) => ({ label: group.label, closet: name(group.closetId), floor: group.floor, system: group.system, side: group.side, cables: group.cableText, devices: group.deviceIds.map((id) => tags.get(id) ?? id) })),
+  };
+}
+
+function cablesArg(document: PlotDocument, args: Args): CableItem[] | undefined {
+  const text = flag(args, "cables");
+  if (text === undefined) return undefined;
+  const spec = parseCableText(text, document.cableTypes);
+  return spec.kind === "list" ? [...spec.items] : [];
+}
+
+/** The backbone `--from` (and `--to`, when two leave one closet) name. */
+function findBackbone(document: PlotDocument, args: Args): Backbone {
+  const plan = closetPlanOf(document);
+  const from = findClosetRef(document, need(args, "from", "the closet the backbone leaves, like IDF 1")).id;
+  const toRef = flag(args, "to");
+  const to = toRef === undefined ? undefined : findClosetRef(document, toRef).id;
+  const hits = plan.backbones.filter((b) => (b.fromClosetId === from && (!to || b.toClosetId === to)) || (to !== undefined && b.fromClosetId === to && b.toClosetId === from));
+  const all = plan.backbones.map((b) => backboneName(document, b));
+  if (hits.length === 0) throw new AgentRefError(`There is no backbone like that. This job has: ${all.join("; ") || "none yet"}.`);
+  const number = num(args, "number");
+  if (number !== undefined) {
+    const hit = hits.find((b) => backboneName(document, b).endsWith(` #${number}`)) ?? (number === 1 && hits.length === 1 ? hits[0] : undefined);
+    if (!hit) throw new AgentRefError(`There is no backbone #${number} there. This job has: ${hits.map((b) => backboneName(document, b)).join("; ")}.`);
+    return hit;
+  }
+  if (hits.length > 1) throw new AgentRefError(`More than one backbone runs there. Add --to, or --number for the #: ${hits.map((b) => backboneName(document, b)).join("; ")}.`);
+  return hits[0]!;
+}
+
+export const RISER_COMMANDS: Command[] = [
+  { name: "riser show", usage: "plot riser show <job>", summary: "The riser: main closet, closets with their cable bundles, backbones, Device groups, hidden systems, and the C Sheets Plot drew.", run: (ctx, args) => read(ctx, args, riserView) },
+  {
+    name: "riser main",
+    usage: "plot riser main <job> <closet>",
+    summary: "Make a closet the main one (MDF): the riser draws it at the head and new IDFs run their backbone to it.",
+    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setMainCloset", closetId: findClosetRef(doc, arg(args, 1, "the closet")).id }]),
+  },
+  {
+    name: "riser backbone add",
+    usage: 'plot riser backbone add <job> --from "IDF 1" --to MDF [--cables "N1, (2)A4"]',
+    summary: "Add a backbone between two closets. With no --cables it is N1 fiber in a building, N2 between buildings.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const from = findClosetRef(doc, need(args, "from", "the closet it leaves")).id;
+        const to = findClosetRef(doc, need(args, "to", "the closet it runs to")).id;
+        if (from === to) throw new ArgsError("A backbone runs between two different closets");
+        const cables = cablesArg(doc, args);
+        return [{ type: "addBackbone", fromClosetId: from, toClosetId: to, ...(cables ? { cables } : {}) }];
+      }),
+  },
+  {
+    name: "riser backbone edit",
+    usage: 'plot riser backbone edit <job> --from "IDF 1" [--to MDF] [--number 2] [--cables "N1, (2)A4"] [--new-to "IDF 2"]',
+    summary: "Change a backbone's cables, or the closet it runs to.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const backbone = findBackbone(doc, args);
+        const cables = cablesArg(doc, args);
+        const newTo = flag(args, "new-to");
+        if (cables === undefined && newTo === undefined) throw new ArgsError("Say what to change: --cables or --new-to");
+        const action: PlotAction = { type: "editBackbone", backboneId: backbone.id, ...(cables ? { cables } : {}), ...(newTo ? { toClosetId: findClosetRef(doc, newTo).id } : {}) };
+        return [action];
+      }),
+  },
+  {
+    name: "riser backbone remove",
+    usage: 'plot riser backbone remove <job> --from "IDF 1" [--to MDF] [--number 2]',
+    summary: "Take a backbone off the riser.",
+    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "deleteBackbone", backboneId: findBackbone(doc, args).id }]),
+  },
+  {
+    name: "riser systems",
+    usage: "plot riser systems <job> (--hide access,paging | --show all)",
+    summary: `Leave systems off the riser drawing: ${RISER_SYSTEMS.join(", ")}. --show all brings every one back.`,
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const plan = closetPlanOf(doc);
+        const hide = flags(args, "hide");
+        const show = flags(args, "show");
+        if (!hide.length && !show.length) throw new ArgsError("Say --hide access,paging or --show all");
+        for (const word of [...hide, ...show]) if (word !== "all" && !isRiserSystem(word)) throw new ArgsError(`"${word}" is not a riser system. Use: ${RISER_SYSTEMS.join(", ")}`);
+        const shown = show.includes("all") ? new Set<string>(RISER_SYSTEMS) : new Set(show);
+        const hidden = new Set<RiserSystem>([...plan.hiddenSystems.filter((s) => !shown.has(s)), ...(hide as RiserSystem[])]);
+        return [{ type: "setRiserSystems", hidden: RISER_SYSTEMS.filter((s) => hidden.has(s)) }];
+      }),
+  },
+];

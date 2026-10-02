@@ -1,0 +1,61 @@
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { readPlot } from "../src/document/plot-store.ts";
+import { FILE, JOB, useJob } from "./agent-cli-kit.ts";
+
+/** `plot pathway ...`, `plot device tag` and `plot matchline ...`: the plan edits the floor-plan work added. */
+
+const { ok, fails, revision, root } = useJob(async (cli) => {
+  await cli.ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "5,5");
+  await cli.ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "8,5");
+  await cli.ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "12,9");
+});
+
+describe("plot pathway", () => {
+  it("draws a conduit through two cameras, reads it back as B01/1, and undoes it", async () => {
+    const step = await ok("pathway", "add", JOB, "--sheet", "B01", "--kind", "conduit", "--points", "5,5 8,5 8,2", "--size", '1"');
+    expect(step.label).toBe("Draw pathway");
+    expect(step.changes.changed).toEqual(["Sheet B01"]);
+    const list = await ok("pathway", "list", JOB);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ pathway: "B01/1", sheet: "B01", kind: "conduit", label: 'Conduit 1"', points: [[5, 5], [8, 5], [8, 2]], devices: ["C-1-01", "C-1-02"] });
+    await ok("undo", JOB);
+    expect(await ok("pathway", "list", JOB)).toEqual([]);
+  });
+
+  it("changes a pathway's kind, closet end and Devices, then deletes it", async () => {
+    await ok("pathway", "add", JOB, "--sheet", "B01", "--kind", "conduit", "--points", "5,5;8,5");
+    await ok("pathway", "edit", JOB, "B01/1", "--kind", "homeRun", "--to", "IDF-2", "--devices", "C-1-01,C-1-03");
+    expect((await ok("pathway", "list", JOB, "--sheet", "B01"))[0]).toMatchObject({ kind: "homeRun", label: "Home run to IDF-2", to: "IDF-2", devices: ["C-1-01", "C-1-03"] });
+    const gone = await ok("pathway", "delete", JOB, "B01/1");
+    expect(gone.changes.changed).toEqual(["Sheet B01"]);
+    expect(await ok("pathway", "list", JOB)).toEqual([]);
+  });
+
+  it("pins a tag bubble and puts it back", async () => {
+    const tagAt = () => readPlot(path.join(root(), FILE)).document.devices.find((d) => d.name === "C-1-01")?.tagAt;
+    const step = await ok("device", "tag", JOB, "C-1-01", "--at", "0.5,-0.4");
+    expect(step.changes.changed).toEqual(["Device C-1-01"]);
+    expect(tagAt()).toEqual({ dxIn: 0.5, dyIn: -0.4 });
+    await ok("device", "tag", JOB, "C-1-01", "--back");
+    expect(tagAt()).toBeUndefined();
+    expect((await fails("device", "tag", JOB, "C-1-01", "--at", "40,0")).error).toMatch(/within 6 in/);
+  });
+
+  it("draws a match line to B02 and points it elsewhere", async () => {
+    await ok("matchline", "add", JOB, "--sheet", "B01", "--from", "15,1", "--to", "15,10", "--target", "B02");
+    expect(await ok("matchline", "list", JOB)).toEqual([expect.objectContaining({ matchline: "B01/1", sheet: "B01", from: [15, 1], to: [15, 10], target: "B02" })]);
+    await ok("matchline", "target", JOB, "B01/1", "--target", "none");
+    expect((await ok("matchline", "list", JOB))[0].target).toBeNull();
+  });
+
+  it("says what exists when a pathway or kind is wrong, and writes nothing", async () => {
+    await ok("pathway", "add", JOB, "--sheet", "B01", "--kind", "tray", "--points", "1,1 9,1");
+    const before = revision();
+    expect((await fails("pathway", "edit", JOB, "B01/4", "--size", '6"')).error).toBe('There is no pathway "B01/4". This job has: B01/1.');
+    expect((await fails("pathway", "add", JOB, "--sheet", "B01", "--kind", "pipe", "--points", "1,1 2,2")).error).toBe('--kind is one of homeRun, conduit, jHooks, tray, not "pipe"');
+    expect((await fails("pathway", "add", JOB, "--sheet", "B01", "--kind", "conduit", "--points", "1,1")).error).toMatch(/A pathway needs two points apart/);
+    expect((await fails("matchline", "target", JOB, "B01/1", "--target", "B02")).error).toBe('There is no match line "B01/1". This job has: none yet.');
+    expect(revision()).toBe(before);
+  });
+});

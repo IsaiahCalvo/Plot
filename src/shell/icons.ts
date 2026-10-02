@@ -17,7 +17,8 @@ export type IconName =
   | "search" | "chev" | "chevs" | "plus" | "minus" | "more" | "ruler" | "file" | "sheet"
   | "save" | "warn" | "trash" | "folder" | "menu" | "x" | "check" | "enter" | "caret" | "keyboard" | "info" | "grip"
   | EditIconName
-  | "opening" | "zone" | "divider" | "matchline" | "flip" | "renumber" | "history" | "list" | "typical" | "route" | "network";
+  | "opening" | "zone" | "divider" | "matchline" | "flip" | "renumber" | "history" | "list" | "typical" | "route" | "network"
+  | "bookmarkPlus" | "pencil" | "arrowUp" | "arrowDown" | "map";
 
 const SYMBOLS: Readonly<Record<IconName, string>> = {
   plot: `<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 15h9V3"/>`,
@@ -55,6 +56,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   square: `<rect x="4" y="4" width="16" height="16" rx="1"/>`,
   circle: `<circle cx="12" cy="12" r="8"/>`,
   polygon: `<path d="M12 3l8 6-3 10H7L4 9z"/>`,
+  // Lucide "map".
+  map: `<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>`,
   cloud: `<path d="M6 16a3 3 0 0 1 .5-6 4 4 0 0 1 7.3-2A3.5 3.5 0 0 1 19 11a3 3 0 0 1-1 5.8"/><path d="M6 16h12"/>`,
   pen: `<path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.6 7.6"/>`,
   freehand: `<path d="M3 17c3-8 6 4 9-2s4 3 9-4"/>`,
@@ -107,6 +110,11 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   route: `<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>`,
   // Lucide network, for the Closets panel: the closets and the cables between them.
   network: `<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>`,
+  // Lucide bookmark-plus, pencil, arrow-up and arrow-down: Tool sets (src/shell/tool-sets-panel.ts).
+  bookmarkPlus: `<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/><path d="M12 7v6"/><path d="M15 10H9"/>`,
+  pencil: `<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>`,
+  arrowUp: `<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>`,
+  arrowDown: `<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>`,
   ...EDIT_SYMBOLS,
 };
 

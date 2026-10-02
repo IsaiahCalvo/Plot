@@ -70,7 +70,9 @@ function labelHtml(device: Placed, document: PlotDocument, bubble: BubbleOn): { 
 
 function markBody(device: Placed, block: Block | undefined, pxPerIn: number, document: PlotDocument, bubble: BubbleOn): Body {
   const label = labelHtml(device, document, bubble);
-  const hit = cachedBody(device, block, pxPerIn, label.key);
+  const turn = device.rotationDeg ?? 0;
+  const key = turn ? `${label.key}|r${turn}` : label.key;
+  const hit = cachedBody(device, block, pxPerIn, key);
   if (hit) {
     return hit;
   }
@@ -78,11 +80,11 @@ function markBody(device: Placed, block: Block | undefined, pxPerIn: number, doc
   const height = device.placement.heightIn * pxPerIn;
   const body: Body = {
     attrs: `data-device-id="${escapeAttr(device.id)}" data-block-id="${escapeAttr(device.blockId)}" data-width-in="${device.placement.widthIn}" data-height-in="${device.placement.heightIn}" aria-label="${escapeAttr(deviceMarkName(device, block, block ? tileWords(document, block).name : undefined))}"`,
-    inner: `${block ? figureSvg(block.figure) : ""}${label.html}`,
+    inner: `${block ? figureSvg(block.figure, turn ? `style="transform:rotate(${turn}deg)"` : "") : ""}${label.html}`,
     size: `--w:${width}px;--h:${height}px`,
   };
   const p = device.placement;
-  bodyCache.set(device.id, { name: device.name, blockId: device.blockId, w: p.widthIn, h: p.heightIn, location: device.fields?.location, block, px: pxPerIn, bubble: label.key, body });
+  bodyCache.set(device.id, { name: device.name, blockId: device.blockId, w: p.widthIn, h: p.heightIn, location: device.fields?.location, block, px: pxPerIn, bubble: key, body });
   return body;
 }
 

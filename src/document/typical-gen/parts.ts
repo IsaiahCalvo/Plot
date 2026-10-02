@@ -1,10 +1,13 @@
 import type { PartSpec, TypicalSpec } from "./types.ts";
+import { homePartIds } from "./home-part.ts";
 
 /** Key numbers for the parts that get a circled number, in list order. */
 export function keyNumbers(spec: TypicalSpec): Map<string, number> {
   const keys = new Map<string, number>();
   let n = 0;
-  for (const p of spec.parts) if (p.keyed !== false && !p.keyAs) keys.set(p.id, ++n);
+  // Head-end gear a home run lands on (a lock power supply) is not at the door: no key number.
+  const home = homePartIds(spec);
+  for (const p of spec.parts) if (p.keyed !== false && !p.keyAs && !home.has(p.id)) keys.set(p.id, ++n);
   return keys;
 }
 

@@ -99,23 +99,45 @@ export interface Enclosure extends Product {
   readonly doorSlots: number;
 }
 
-/** Verkada door port words, as the AC12, AC42 and AC62 guides print them (door-verkada-parts.ts). */
-const VERKADA_PORT = ["A", "B", "+", "-", "D0", "D1", "LED", "BZR", "NC", "COM", "NO", "REX1", "GND (REX1)", "REX2", "GND (REX2)", "DPI", "GND (DPI)"];
+/**
+ * Verkada door port words, as the AC12, AC42 and AC62 board fronts print them
+ * (Verkada's A&E "Access Control Panel" drawings, 2026-10-02; door-verkada-parts.ts).
+ * Wiegand is D0 D1 RLED GLED (no buzzer terminal); the AC62's Wiegand block
+ * adds its own + and −. RS-485 is + − A B. REX1, REX2 and DPI each pair with a GND.
+ */
+const VERKADA_PORT = ["A", "B", "+", "-", "D0", "D1", "RLED", "GLED", "NC", "COM", "NO", "REX1", "GND (REX1)", "REX2", "GND (REX2)", "DPI", "GND (DPI)"];
 // Integration: the base branch's EDC library re-audit (645e5b3) renamed the REX supply terminals to
 // name the AC12's 12V Out header too; both spellings land on the shared 12 V output.
-const VERKADA_SHARED = ["12V+ (AUX)", "12V- (AUX)", "12V+ (AUX; AC12: 12V Out +)", "12V- (AUX; AC12: 12V Out -)", "AUX IN1", "AUX IN2", "FAI"];
+const VERKADA_12V = ["12V+ (AUX)", "12V- (AUX)", "12V+ (AUX; AC12: 12V Out +)", "12V- (AUX; AC12: 12V Out -)"];
+/** AUX block relays and inputs (AC42: NC COM NO twice, 12V+ 12V− IN GND IN GND). */
+const VERKADA_AUX = ["AUX1 NC", "AUX1 COM", "AUX1 NO", "AUX2 NC", "AUX2 COM", "AUX2 NO", "AUX IN1", "GND (AUX IN1)", "AUX IN2", "GND (AUX IN2)"];
+/** AC42 fire alarm input: the relay (NC COM NO) and the loop L L FP F− F+. */
+const AC42_FAI = ["FAI", "FAI NC", "FAI COM", "FAI NO", "FAI L", "FAI FP", "FAI F-", "FAI F+"];
+/** AC62 fire alarm input: FAI+ FAI− FAI P L L, then NC COM NO. */
+const AC62_FAI = ["FAI", "FAI+", "FAI-", "FAI P", "FAI L", "FAI NC", "FAI COM", "FAI NO"];
+/** AC62: AUX1 and AUX2 each give 12V+ 12V− 24V+ 24V− IN GND, with relay Out1 and Out2 (NC COM NO). */
+const AC62_AUX = ["24V+ (AUX)", "24V- (AUX)", "AUX IN1", "GND (AUX IN1)", "AUX IN2", "GND (AUX IN2)", "Out1 NC", "Out1 COM", "Out1 NO", "Out2 NC", "Out2 COM", "Out2 NO"];
+/** AC12: the AUX block is NC COM NO REX2 AUX (no 12 V there); 12 V In and Out are the header at the top. */
+const AC12_SHARED = [...VERKADA_12V, "AUX NC", "AUX COM", "AUX NO", "AUX", "GND (AUX)", "12V In +", "12V In -", "12V Out +", "12V Out -"];
 
 export const VERKADA_AC12: Board = {
   maker: "Verkada", description: "1-Door Access Controller", model: "AC12", h: 6.9, w: 6.9, d: 2.2, inputWords: "PoE",
-  doors: 1, portWord: "Door", port: VERKADA_PORT, shared: VERKADA_SHARED, readerMa: 250, auxMa: 100, sealed: true,
+  doors: 1, portWord: "Door", port: VERKADA_PORT, shared: AC12_SHARED, readerMa: 250, auxMa: 100, sealed: true,
 };
 export const VERKADA_AC42: Board = {
   maker: "Verkada", description: "4-Door Access Controller", model: "AC42", h: 16.4, w: 12.6, d: 4.6, inputAmps: 1.5,
-  doors: 4, portWord: "Door", port: VERKADA_PORT, shared: VERKADA_SHARED, readerMa: 250, auxMa: 250, wetLockMa: 700, builtInWatts: 60, sealed: true, fai: true,
+  doors: 4, portWord: "Door", port: VERKADA_PORT, shared: [...VERKADA_12V, ...VERKADA_AUX, ...AC42_FAI], readerMa: 250, auxMa: 250, wetLockMa: 700, builtInWatts: 60, sealed: true, fai: true,
 };
+/**
+ * AC43, the AC42's successor (AC42 end of sale 2026-07-16; EDC's calculator uses the AC43 from September 2026).
+ * Size from the AC43 datasheet (stencil-library.md: 12.6 x 16.4 x 4.6 in). Ratings carried over from the AC42
+ * until the AC43 sheet is in the repo, so it carries `check`.
+ */
+export const VERKADA_AC43: Board = { ...VERKADA_AC42, model: "AC43", check: true };
+/** 30.45 in tall, as Verkada's AC62 A&E drawings give it (the panel-layout catalog said 31, wall fields 30); 19.65 x 7.32 in from the datasheet's 499 x 186 mm. */
 export const VERKADA_AC62: Board = {
-  maker: "Verkada", description: "16-Door Access Controller", model: "AC62", h: 30, w: 20, d: 7, inputAmps: 2.92,
-  doors: 16, portWord: "Door", port: VERKADA_PORT, shared: VERKADA_SHARED, readerMa: 250, auxMa: 1000, wetLockMa: 1000, builtInWatts: 350, sealed: true, fai: true,
+  maker: "Verkada", description: "16-Door Access Controller", model: "AC62", h: 30.45, w: 19.65, d: 7.32, inputAmps: 2.92,
+  doors: 16, portWord: "Door", port: VERKADA_PORT, shared: [...VERKADA_12V, ...AC62_AUX, ...AC62_FAI], readerMa: 250, auxMa: 1000, wetLockMa: 1000, builtInWatts: 350, sealed: true, fai: true,
 };
 
 /**

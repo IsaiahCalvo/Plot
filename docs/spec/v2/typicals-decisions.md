@@ -83,3 +83,59 @@ Isaiah's answers to the audit's open questions (2026-10-02, relayed by the coord
 - CD43 to CD63-E share one stencil, `dome-cd43`, without the CD63's vertical lens-bracket lines. This undoes the round-3 split of `dome-cd63`.
 - Verkada panel layouts keep the termination table (panel-layouts question 5 stands as built).
 - Typical floors (one plan for a group of floors, YY in tags) wait for a later grilling round.
+
+Isaiah's answers, round 1 (2026-10-02). What changed: `docs/ui/build-v4/ANSWERS-ROUND-1.md`.
+
+- 2026-10-02: A door with no access control panel on its floor is not flagged; doors often home-run to a panel on another floor.
+- 2026-10-02: The camera schedule prints no IP column (EDC never assigns IPs); the Patching Schedule keeps the IP field.
+- 2026-10-02: A second cable of one code gets no "-2" tag; the Device's tag shows the count, Schneider's way: "(2)A1", or "L,A1" for two codes.
+- 2026-10-02: Site and address are typed once and shared by every Sheet, and any Sheet can keep its own (one set, several schools); Systems stays shared.
+- 2026-10-02: The nurse call / call-switch bus cable (U2) is CAT 6, not Cat5e.
+- 2026-10-02: A Device's Location fills from the room (Zone) it sits in; typed text wins when present.
+- 2026-10-02: A cable with no part number prints its gauge and conductors ("18/4", "22/2 shielded"); the PIM data cable is any shielded twisted pair, "22/2 twisted pair, shielded" (G2), no part number.
+- 2026-10-02: Agents edit jobs headless through `plot`; no app needs to be open, and an open job shows each change live.
+- 2026-10-02: N13 draws no NEMA pole box round the Altronix NetWaySP4BTWPX, which is its own outdoor box; the surge protector stays inside it.
+- 2026-10-02: The lock cable label stays "To Lock Power Supply".
+- 2026-10-02: Plan symbols print in color by default (EDC draws on colored aerials); black symbols are an option, off by default, for black-and-white plans.
+- 2026-10-02: An IDF's uplink defaults to one CAT6 to the school's existing switch; fiber only when EDC installs or replaces the backbone.
+
+Isaiah's answers, round 2 (2026-10-02). What changed: `docs/ui/build-v4/ANSWERS-ROUND-2.md`.
+
+- 2026-10-02: One paper size for the whole set, Arch D by default; 11 x 17 is a set-wide pick and each Sheet shrinks to fit (never per sheet type).
+- 2026-10-02: A latch-retraction exit device's own supply (Von Duprin PS914) is a per-door choice, on by default as Schneider draws it; Off puts its load on the main lock supply.
+- 2026-10-02: A riser Sheet holds all of a building's floors up to eight; past that, or when they do not fit, the floors split as evenly as they can (7: one Sheet, else 4 and 3), never one floor alone.
+- 2026-10-02: A room's area never prints.
+- 2026-10-02: A match line draws its partner on the Sheet it points to, pointing back, when both Sheets show the same plan.
+- 2026-10-02: Accepted as recommended: white-filled bubbles, a dragged tag stays put, Devices rotate with a Rotation field, a cable with no far end only warns, the newest Drawing List column gets a cloud, no blank revision columns, the Legend keeps its Typicals table, the Revision Log keeps "Reflects Changes Up To", each check print replaces the last, one riser look (SE-011), a camera's Ceiling Type stays blank until typed, and a speaker line lands on a numbered amplifier zone once amplifiers have zones.
+- 2026-10-02: Non-Verkada lock power defaults to the Altronix AL600ULACM; the Trove2M2 (Mercury) and LifeSafety Power FPO are the alternates.
+- 2026-10-02: Verkada controllers by doors per closet: 1, AC12; 2 to 4, AC43; 5 to 8, two AC43s; 9 to 16, AC62; each TD53 intercom door is its own controller (an AC12).
+- 2026-10-02: An IDF's wall rack defaults to a 12U Middle Atlantic EWR, closed and lockable; 6U, 18U and an existing rack by others are the options; it fills fiber box, cable manager, patch panel and switch pairs, then UPS.
+- 2026-10-02: An IDF's uplink is one CAT6 to the existing switch, port by owner IT, inside one building; between buildings or past 300 ft it is 6-strand OM3 armored multimode fiber (N1).
+- 2026-10-02: The wireless lock hub (PIM) takes one cable, not two: L1, an 18/2 for power and a 22/2 shielded twisted pair for data in one jacket, no part number ("18/2 + 22/2 twisted pair, shielded"); the G2 and E2 split is undone.
+- 2026-10-02: In the parts list, a cable with no part number leaves the maker blank, not "Any".
+- 2026-10-02: Card readers keep L1 (22/1P + 18/2, Remee 725936). The wireless lock hub (PIM) gets its own code, L6: one "18/2 + 22/2 twisted pair, shielded" cable per hub run, no part number, the pair to the hub's RS-485 and the 18/2 to its power.
+- 2026-10-02: A TD53 intercom door needs no AC12: the TD53 is the door's own controller (EDC's ClickUp jobs, so the door is not licensed twice), and it takes no AC43 or AC62 port.
+- 2026-10-02: Every page of a set prints on one paper, the Project panel's Paper pick. The Issue dialog shows that paper and has no pick of its own; `plot job issue --paper` changes the set-wide pick.
+- 2026-10-02: A9 wires the TD53 as the door's own controller (TD53 install guide p.20, "Connect as an access controller"). A1 is its PoE home run. The door contact goes on IN 1 (L3) and the REX motion sensor's relay on IN 2 (L2), each with GND. Relay 1 NO and COM trigger a lock power supply's input on E1, because the TD53's relays are dry (30 VDC, 1 A). The strike runs on the supply's output on L4, fail secure on NO and COM. E2 powers the sensor from the supply's AUX output. No RS-485 goes to a panel. The circuit checker still flags the relay as an exposed release on the unsecured side; A9 keeps it as a written exception, because this is Verkada's own wiring.
+
+
+School systems: LENS lockdown, paging, clocks (2026-10-02). Isaiah did not rule on these; each default below is the research's own default (`docs/reference/lens-design.md`, `paging-design.md`, `clock-design.md`), recorded as a ruling until he changes it. What was built: `docs/ui/build-v4/SYSTEMS-LENS-PAGING-CLOCK.md`.
+
+- 2026-10-02: LENS typicals are a new kind, family X, section X ("LENS Lockdown Details"): X1 IP lockdown button, X2 wired Stopper on an IP-1522LR, X3 2-button box, X4 4-button box, X5 strobe on a head-end relay, X6 strobe on the expansion, X7 backup dialer, X8 ATS integrator, X9 power supervision, X10 Stopper on LENS-2, X11 strobe on LENS-2, X12 PA tie-in. These are the research's T1 to T12 in order; T is taken by the turnstile, and no Schneider set uses X.
+- 2026-10-02: Clock typicals are a new kind, family Z, section Z ("Clock System Details"): Z1 master head end, Z2 classroom clock, Z3 gym clock with guard, Z4 two-sided corridor clock, Z5 IP clock, Z6 repeater, Z7 2-wire run, Z8 bell tie-in to a PCM2000.
+- 2026-10-02: Paging adds V11 Nyquist amp zone, V12 Algo 8301 into a PCM2000, V13 Algo 8373 three zones, V14 E7030 classroom station, V15 LENS into Nyquist (NQ-E7010), V16 LENS-2 into a PCM2000, V17 Nyquist C4000 head end.
+- 2026-10-02: New jobs default to LENS IP: the LENS IP Block is the head end, and the field Blocks carry X1 (LDB), X2 (LDS), X3 and X4 (BB), X5 (ST-I) and X6 (ST-E). A LENS-2 job uses the LENS-2 Block.
+- 2026-10-02: LENS tags are EDC's: LDB, ST-E, ST-I, EXP, ATS, LENS, plus BB (button box) and RSS (remote status and reset station, the demo wall's "Drac" pairs; the word "Drac" never shows in the app). A wired Stopper is LDS, not LDB, so the PoE and the wired buttons never share one tag series; each tag carries its floor (ST-E-1-01), Plot's scheme.
+- 2026-10-02: LENS cable codes take S: S1 strobe home run 18/2, S2 22/4, S3 22/6, S4 the LENS-2 25-pair. Dry contacts stay E1 (22/2), the ATS integrator contact E2 (18/2), IP buttons A1.
+- 2026-10-02: Strobes are Tomar RECT-37 blue (RECT-16 for small halls), one 18/2 home run each, never daisy-chained, never clear. RECT-37 1.0 A steady is an estimate (Tomar's sheet is not in yet); RECT-16 0.8 A is Tomar's.
+- 2026-10-02: Estimates the checker states in its words: InformaCast Fusion server ~1 A; LENS-2 board 0.25 A; Stopper LED 0.03 A; TL-SG1016PE PoE budget 110 W; NQ-A4300-G2 600 W per channel; Sapling SAM 2-wire clock 0.05 A; wireless clock reach 150 ft indoors.
+- 2026-10-02: LENS supplies count strobes at steady current and stay at 80% or less: the LENS IP head end's AL400ULXB2 (4 A) carries its server, I/O modules and dialer (about 2 A) plus about one RECT-37; more strobes go on a LENS expansion (AL1012ULXB 10 A, ACM8 2.5 A per output). A strobe lands on the supply its Panel field names, else on the first with room (shown "auto" in the LENS schedule).
+- 2026-10-02: Battery: 4 hours standby plus 15 minutes of strobes, 80% usable, 9 Ah default. LENS is not a listed ECS, so not NFPA's 24 hours; the sheets say so.
+- 2026-10-02: LENS field wiring is not supervised (no end-of-line resistors); the checker notes it. Power supervision is the X9 AC-fail and battery-fail inputs.
+- 2026-10-02: Evacuate and Shelter in Place land on a third IP-1522LR, "Evacuate and Shelter" (X4). Every LENS job needs a police path; LENS IP has the InformaCast call and the dialer, LENS-2 the dialer only (a warning).
+- 2026-10-02: Paging default: a Nyquist C4000 head end (V17) on the school's existing 70 V wire; new speakers take V11. U1 is now 18/2 by default; U1H (16/2) where Bogen's wire loss chart says 18/2 is too long; U4 is shielded; U5 is the E7030 station cable (22 AWG, one shielded pair and one plain, West Penn 25357B). Old jobs keep their saved U1 row.
+- 2026-10-02: Paging zones are typed on the Devices: a speaker's Zone ("3 Halls"), an amplifier's Zone the zones its channels feed in order ("1, 2"). One bridged channel per 70 V zone at 80% or less. The phone page code is All Call. LENS lands on an emergency all-call input (V15, V16, V12 on OVERRIDE, or V17's NQ-E7010); the checker fails a job with LENS and paging and no such tie-in.
+- 2026-10-02: Clock default: Sapling SMA 3000 master (SMA-3S0-1004-1) with the 900 MHz transmitter, SAL 16 in battery clocks; PoE clocks (SAP, Class 1, 4 W) and the 2-wire converter (SCB-100-000-1A, 3 runs, 5.5 A) are the options. Clock wire takes Y: Y1 18/2, Y2 14/2.
+- 2026-10-02: Clock tags: CW, CP, CL, DW; -2 for two-sided (CW-2, CP-2); G for guarded (CWG); MC master, RPT repeater, CB converter box.
+- 2026-10-02: Clock heights: classroom 8'-0" to center, gym 10'-0" with a SAG-1200 guard, a two-sided pole clock's lowest edge 7'-0" (ADA 307.2 needs 6'-8"), the master's top 6'-0".
+- 2026-10-02: Bells: Nyquist runs the bell schedule; clocks and paging share the school's NTP server, and no relay cable is drawn. A PCM2000 that stays gets one 18/2 (U3) from master relay zone 1 to its EM/SC input (Z8).

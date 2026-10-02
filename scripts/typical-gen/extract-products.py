@@ -2,6 +2,10 @@
 
     python3 scripts/typical-gen/extract-products.py <downloads dir> [maker ...]
     python3 scripts/typical-gen/extract-products.py --propose <pdf> <page>
+    python3 scripts/typical-gen/extract-products.py <downloads dir> verkada --only AD34,AD64
+
+--only rebuilds just the named looks and rewrites only their files (the maker's other
+stencils and its index stay as they are), for when only some of the maker's PDFs are at hand.
 
 <downloads dir> holds one folder per maker (verkada/, schlage/, axis/, ...) with
 the PDFs named in scripts/typical-gen/product-sources/<maker>*.json (a maker's
@@ -163,10 +167,12 @@ def model_scales(entry):
     return out
 
 
-def write_maker(maker, entries, results):
+def write_maker(maker, entries, results, only=None):
     d = OUT / maker
     d.mkdir(parents=True, exist_ok=True)
-    for old in d.glob("*.ts"):
+    if only:
+        entries = [e for e in entries if e["id"] in only]
+    for old in ([] if only else d.glob("*.ts")):
         old.unlink()
     names = []
     for e in entries:
@@ -183,6 +189,9 @@ def write_maker(maker, entries, results):
         (d / f"{stem}.ts").write_text(HEADER + 'import type { ProductStencil } from "../types.ts";\n\n'
                                       f"const stencil: ProductStencil = {body};\nexport default stencil;\n")
         names.append(stem)
+    if only:
+        print(f"wrote {len(names)} stencils in {d.relative_to(ROOT)}/ (--only; index unchanged)")
+        return
     idx = HEADER + 'import type { ProductStencil } from "../types.ts";\n'
     idx += "".join(f'import s{i} from "./{n}.ts";\n' for i, n in enumerate(names))
     idx += f"\nexport const STENCILS: ProductStencil[] = [{', '.join(f's{i}' for i in range(len(names)))}];\n"
@@ -201,6 +210,11 @@ def main():
         i = args.index("--manifest")
         manifest = Path(args[i + 1])
         args = args[:i] + args[i + 2:]
+    only = None
+    if "--only" in args:
+        i = args.index("--only")
+        only = set(args[i + 1].split(","))
+        args = args[:i] + args[i + 2:]
     global SRC
     src = SRC = Path(args[0])
     wanted = set(args[1:])
@@ -212,8 +226,8 @@ def main():
             continue
         entries = [dict(e, _maker=maker) for c in cfgs for e in json.loads(c.read_text())]
         print(f"{maker}: {len(entries)} stencils")
-        results = {e["id"]: build(e, src / maker) for e in entries}
-        write_maker(maker, entries, results)
+        results = {e["id"]: build(e, src / maker) for e in entries if not only or e["id"] in only}
+        write_maker(maker, entries, results, only)
     if manifest:
         old = json.loads(manifest.read_text()) if manifest.exists() else {}
         manifest.write_text(json.dumps({**old, **MANIFEST}, indent=0))

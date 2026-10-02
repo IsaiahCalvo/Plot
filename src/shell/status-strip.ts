@@ -5,29 +5,13 @@ import { icon } from "./icons.ts";
 /**
  * Version 3 has no status strip; Rayon has none. What it said went to three
  * places: the last action is a Rayon toast at the top center of the canvas
- * (434 wide at most, radius 11, slides down 3px), the pointer and the mode are
- * a quiet readout at the canvas's bottom-left, and the Drawing Scale and zoom
+ * (434 wide at most, radius 11, slides down 3px), the mode is a quiet readout
+ * at the canvas's bottom-left (no pointer position: Isaiah, 2026-10-02), and the Drawing Scale and zoom
  * are the scale button in the bottom-right strip.
  */
 
 function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-}
-
-/**
- * Which units the cursor readout is in, said out loud. On an uncalibrated Sheet
- * the only true statement is paper inches; once a Drawing Scale exists the
- * readout can talk in feet and inches. Either way it names which.
- */
-export function cursorReadout(cursor: string | null, scaleLabel: string): string {
-  if (!cursor) {
-    return "—";
-  }
-  // The desk already names its units in some readings ("x 7.38" y 11.63" paper").
-  if (/\b(paper|plan)\b/i.test(cursor)) {
-    return cursor;
-  }
-  return scaleLabel === "None" ? `Paper ${cursor}` : `Plan ${cursor}`;
 }
 
 /** `main.ts` builds its message as a `.toast` paragraph; this reads the words back out. */
@@ -68,14 +52,13 @@ export function renderToastHtml(note: { text: string; kind: string; goSheet?: st
   return toast || warn ? `<div class="toast-stack">${warn}${toast}</div>` : "";
 }
 
-/** Bottom-left of the canvas: the mode when it is not Sheet, and where the pointer is. */
+/** Bottom-left of the canvas: the mode when it is not Sheet, and a stack pick's note. */
 export function renderCanvasReadoutHtml(): string {
   const facts = statusFacts.get();
   const mode = deskFocus.get();
   return `
     <div class="canvas-readout" data-canvas-readout>
       <span class="readout-mode" data-status-mode ${mode === "sheet" ? "hidden" : ""}>${escapeHtml(MODE_WORD[mode])}</span>
-      <span class="readout-cursor num" data-status-cursor ${facts.cursor ? "" : "hidden"}>${escapeHtml(cursorReadout(facts.cursor, facts.scaleLabel))}</span>
       <span class="readout-pick" data-status-pick ${facts.pickNote ? "" : "hidden"}>${escapeHtml(facts.pickNote ?? "")}</span>
     </div>`;
 }
@@ -150,11 +133,6 @@ export function refreshStatusStrip(root: ParentNode = document): void {
   if (pick) {
     setText(pick, facts.pickNote ?? "");
     setHidden(pick, !facts.pickNote);
-  }
-  const cursor = root.querySelector<HTMLElement>("[data-status-cursor]");
-  if (cursor) {
-    setText(cursor, cursorReadout(facts.cursor, facts.scaleLabel));
-    setHidden(cursor, !facts.cursor);
   }
   if (facts.scaleLabel !== "None") {
     root.querySelectorAll<HTMLElement>("[data-scale-word]").forEach((node) => {

@@ -10,6 +10,7 @@ import { renderPhoneToolsHtml } from "../src/shell/phone-bar.ts";
 import { gridViewOf } from "../src/sheet/schedule-grid-map.ts";
 import { nameTheStep } from "../src/document/history.ts";
 import { setDerivedRooms } from "../src/sheet/derived-rooms.ts";
+import { locationOf } from "../src/document/set-schedules/table.ts";
 
 /**
  * The eighth review's fixes that need no browser. The browser half is in
@@ -132,6 +133,16 @@ describe("smaller things", () => {
     expect(view.cells[0]).toContain("Library 103");
     expect(view.cells[1]).toContain("Server Room");
     setDerivedRooms(new Map());
+  });
+
+  it("fills Location from the room the Device sits in, and typed text wins (Isaiah, 2026-10-02)", () => {
+    let d = zoned();
+    const id = d.devices[0]!.id;
+    expect(locationOf(d.devices[0]!, d)).toBe("Library 103");
+    d = apply(d, { type: "editScheduleField", deviceId: id, field: "location", value: "Library, north wall" });
+    expect(locationOf(d.devices[0]!, d)).toBe("Library, north wall");
+    d = apply(d, { type: "editScheduleField", deviceId: id, field: "location", value: "" });
+    expect(locationOf(d.devices[0]!, d)).toBe("Library 103");
   });
 
   it("History names the Zone renamed and the Patching column edited", () => {

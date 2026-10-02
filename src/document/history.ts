@@ -227,6 +227,7 @@ const LABELS: Record<string, string | null> = {
   // Sheets and the Project.
   renameProject: "Rename Project",
   setSymbolStyle: "Change symbol size",
+  setPrintPaper: "Change paper size",
   useProjectSymbolSize: "Use Project symbol size",
   renameLayer: "Rename Layer",
   createSheet: "Add Sheet",
@@ -235,6 +236,7 @@ const LABELS: Record<string, string | null> = {
   renumberSheets: "Renumber Sheets",
   duplicateSheet: "Duplicate Sheet",
   setSheetBuildingFloor: "Change building floor",
+  setSheetOwnSite: "Change site and address",
   resizeSheetByRatio: "Resize everything by ratio",
   buildPatchingSchedule: "Build the Patching Schedule",
   createFrontSheets: "Add the front Sheets",
@@ -250,6 +252,7 @@ const LABELS: Record<string, string | null> = {
   resizeDevice: "Resize Device",
   setDeviceView: "Change camera view",
   setDeviceTag: "Move tag",
+  setDeviceRotation: "Turn Device",
   moveDevices: "Move Devices",
   resizeBlockOnSheet: "Resize Block on this Sheet",
 
@@ -322,6 +325,8 @@ const LABELS: Record<string, string | null> = {
   movePlan: "Move plan",
   pullIntoViewport: "Pull inside the Viewport",
   setUnderlayDisplay: "Change Underlay display",
+  setUnderlayTrace: "Change Trace",
+  setShapeFill: "Change Fill",
   setTextBackground: "Change text background",
   calibrateDrawingScale: "Set Drawing Scale",
 
@@ -352,13 +357,14 @@ const LABELS: Record<string, string | null> = {
   setDeviceCable: "Set Cable",
   setDeviceLinkText: "Set Typical or Cable",
   setBlockDefaultTypical: "Set Block default Typical",
+  addBlock: "Add Block",
   setTagStyle: "Change tag style",
 };
 
 /** The undo names of the edit verbs (`src/document/edit-verbs.ts`). */
 const EDIT_VERB_LABEL: Record<Extract<PlotAction, { type: "editVerb" }>["edit"]["verb"], string> = {
   move: "Move", copy: "Copy", rotate: "Rotate", scale: "Scale", mirror: "Mirror", array: "Array", polar: "Polar array",
-  align: "Align", arrange: "Arrange", extend: "Extend", join: "Join", explode: "Explode", break: "Break", divide: "Divide", paste: "Paste",
+  align: "Align", match: "Line up", arrange: "Arrange", extend: "Extend", join: "Join", explode: "Explode", break: "Break", divide: "Divide", paste: "Paste",
 };
 
 /** A plain-English name for the step, or `null` when it is not a step at all. */

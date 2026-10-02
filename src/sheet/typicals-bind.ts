@@ -123,6 +123,17 @@ function commitField(field: HTMLInputElement | HTMLTextAreaElement, step = 0): v
     commitHeight(field, was, step);
     return;
   }
+  if (field.dataset.tyCable && key === "maxRunFt") {
+    // Blank follows the cable; a number of feet sets it; 0 means no limit.
+    const feet = value.trim() === "" ? undefined : Number(value.replace(/\s*(ft|feet|')\s*$/i, ""));
+    if (feet !== undefined && !(Number.isFinite(feet) && feet >= 0)) {
+      showError(field, "Type the longest run in feet, like 295. Leave it blank to follow the cable.");
+      field.dataset.was = was;
+      return;
+    }
+    sendFrom(field, { type: "editCableType", cableTypeId: field.dataset.tyCable, patch: { maxRunFt: feet === undefined ? undefined : Math.round(feet) } }, "Cable Type saved", step);
+    return;
+  }
   if (field.dataset.tyCable && key) {
     sendFrom(field, { type: "editCableType", cableTypeId: field.dataset.tyCable, patch: { [key]: value } }, "Cable Type saved", step);
     return;

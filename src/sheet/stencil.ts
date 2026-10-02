@@ -115,6 +115,37 @@ const FIGURE_WORD: Readonly<Record<string, string>> = {
   chair: "Chair",
   table: "Table",
   sofa: "Sofa",
+  speaker: "Speaker",
+  equipment: "Equipment",
+  lockdown: "Lockdown button",
+  strobe: "Strobe",
+  buttonBox: "Button box",
+  lensPanel: "LENS cabinet",
+  sign: "Signboard",
+  clock: "Wireless clock",
+  clockIp: "IP clock",
+  clockWired: "Wired clock",
+  clockTwo: "Two-sided clock",
+  clockGuard: "Gym clock (guard)",
+  clockDigital: "Digital clock",
+  clockMaster: "Master clock",
+  repeater: "Clock repeater",
+};
+
+/** Blocks that share a figure but not a job: the two paging boxes both draw as "equipment". */
+const SERIES_WORD: Readonly<Record<string, string>> = {
+  AMP: "Amplifier",
+  PA: "Paging adapter",
+  // LENS: two strobes share one figure, so each reads by its job.
+  "ST-E": "Exterior strobe",
+  "ST-I": "Interior strobe",
+  EXP: "LENS expansion",
+  LDB: "Lockdown button",
+  LDS: "Lockdown station",
+  RSS: "Status station",
+  ATS: "ATS signboard",
+  "CP-2": "Two-sided IP clock",
+  CB: "Clock converter box",
 };
 
 /**
@@ -125,7 +156,7 @@ const FIGURE_WORD: Readonly<Record<string, string>> = {
 export function tileWords(document: PlotDocument, block: Block): { name: string; series: string } {
   const series = document.stencil.series.find((item) => item.id === block.seriesId)?.name ?? "";
   const byPrefix = block.name === series;
-  const name = byPrefix ? (FIGURE_WORD[block.figure] ?? block.name) : block.name;
+  const name = byPrefix ? (SERIES_WORD[series] ?? FIGURE_WORD[block.figure] ?? block.name) : block.name;
   return { name, series: series || block.name };
 }
 

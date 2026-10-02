@@ -12,10 +12,11 @@ import type { SectionLetter } from "../document/model.ts";
 import type { TitleBlockTextField } from "../document/sheet.ts";
 import { systemDiagramSteps } from "../document/system-diagram-steps.ts";
 import { arg, ArgsError, bool, flag, need, num, type Args } from "./args.ts";
-import { parsePrintPaper, printPaperLabel, readPrintPaper } from "../document/print-paper.ts";
+import { printPaperLabel, readPrintPaper } from "../document/print-paper.ts";
+import { setPaper } from "../document/print.ts";
 import { blockList, jobSummary, sheetList } from "./describe.ts";
 import { findBlockRef, findSheetRef } from "./refs.ts";
-import { newJob, openJob, redoStep, undoStep } from "./session.ts";
+import { applySteps, newJob, openJob, redoStep, undoStep } from "./session.ts";
 import { journalTimeline } from "./journal.ts";
 import { read, write, type Command, type Ctx } from "./command-types.ts";
 
@@ -69,7 +70,7 @@ export const JOB_COMMANDS: Command[] = [
   {
     name: "job issue",
     usage: "plot job issue <job> [--out name.pdf] [--from 1 --to 4] [--paper 11x17]",
-    summary: "Print the set (or a page range) to one PDF in the job folder, as Issue does. Arch D unless you say --paper 11x17 (half size, scaled to fit).",
+    summary: "Print the set (or a page range) to one PDF in the job folder, as Issue does. Every page prints on the set's paper (Arch D unless the Project picks 11x17). --paper 11x17 or --paper arch-d changes the Project's pick (one undo step), then prints.",
     run: async (ctx, args) => {
       const job = openJob(ctx.root, jobArg(args));
       const name = flag(args, "out") ?? plotFileName(job.document.project.name).replace(/\.plt$/i, ".pdf");
@@ -77,9 +78,13 @@ export const JOB_COMMANDS: Command[] = [
       const from = num(args, "from");
       const scope = from === undefined ? { kind: "all" as const } : { kind: "range" as const, from, to: num(args, "to") ?? from };
       const named = flag(args, "paper");
-      const paper = named === undefined ? parsePrintPaper(undefined) : readPrintPaper(named);
-      if (paper === null) throw new ArgsError(`Plot prints on Arch D or 11x17, not "${named}". Use --paper 11x17 for half size.`);
-      const issued = await issuePlot({ document: job.document, path: file, scope, paper });
+      if (named !== undefined) {
+        const pick = readPrintPaper(named);
+        if (pick === null) throw new ArgsError(`Plot prints on Arch D or 11x17, not "${named}". Use --paper 11x17 for half size.`);
+        applySteps(job, [{ type: "setPrintPaper", paper: pick === "half" ? "ansiB" : "archD" }]);
+      }
+      const paper = setPaper(job.document);
+      const issued = await issuePlot({ document: job.document, path: file, scope });
       const pdf = inspectIssuePdf(readFileSync(issued));
       return { pdf: path.relative(ctx.root, issued), pages: pdf.pageCount, paper: printPaperLabel(paper) };
     },
@@ -102,10 +107,13 @@ export const JOB_COMMANDS: Command[] = [
   },
   {
     name: "sheet diagram",
-    usage: 'plot sheet diagram <job> [--section C] [--name "System Diagram"]',
-    summary: "Add a system diagram Sheet: a network bar with one box per product in the job, as plain Shapes you arrange by hand. Plot does not update it later.",
-    run: (ctx, args) =>
-      write(ctx, args, (doc) => systemDiagramSteps(doc, { section: flag(args, "section")?.toUpperCase() as SectionLetter | undefined, name: flag(args, "name") }).actions, "Add system diagram"),
+    usage: 'plot sheet diagram <job> [--section C] [--name "System Diagram"] [--system lens|paging|clock]',
+    summary: "Add a system diagram Sheet: a network bar with one box per product in the job, as plain Shapes you arrange by hand. With --system, a LENS, paging or clock riser drawn from that system's Devices instead. Plot does not update it later.",
+    run: (ctx, args) => {
+      const system = flag(args, "system")?.toLowerCase();
+      if (system && system !== "lens" && system !== "paging" && system !== "clock") throw new Error("Use --system lens, paging or clock.");
+      return write(ctx, args, (doc) => systemDiagramSteps(doc, { section: flag(args, "section")?.toUpperCase() as SectionLetter | undefined, name: flag(args, "name"), ...(system ? { system: system as "lens" | "paging" | "clock" } : {}) }).actions, system ? `Add ${system} riser` : "Add system diagram");
+    },
   },
   {
     name: "sheet duplicate",
@@ -131,6 +139,12 @@ export const JOB_COMMANDS: Command[] = [
       write(ctx, args, (doc) => [
         { type: "editTitleBlockField", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, edit: { field: need(args, "field", "the title block field") as TitleBlockTextField, value: need(args, "value", "the words") } },
       ]),
+  },
+  {
+    name: "sheet own-site",
+    usage: "plot sheet own-site <job> <sheet> [--off]",
+    summary: "Give a Sheet its own site and address (one set, several schools). --off takes the set's again.",
+    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setSheetOwnSite", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, own: !bool(args, "off") }]),
   },
   {
     name: "sheet floor",

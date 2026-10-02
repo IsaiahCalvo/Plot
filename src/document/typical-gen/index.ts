@@ -11,7 +11,7 @@ export { ADA, adaProblem, mountToAff, resolveHeights, type Conflict, type Height
 export { generateTypical, type TypicalOut, type TypicalReport } from "./detail.ts";
 export { wiringDiagram, type Segment, type WiringOut } from "./wiring.ts";
 export { findCrossings, segmentEntersBox, segmentsCross } from "./check.ts";
-export { findCollisions, textBox, type Collision } from "./collisions.ts";
+export { findCollisions, leaderCrossings, textBox, type Collision } from "./collisions.ts";
 export { drawingToSvg } from "./svg.ts";
 export { CARD_READER, CARD_READER_OSDP, CARD_READER_SE011, CARD_READER_WIEGAND, DOOR_A1, DOOR_A1_OSDP, L5_WIEGAND, withDoorSize, withWiegandReader } from "./presets/door-a1.ts";
 export { DOOR_STRIKE } from "./presets/door-strike.ts";
@@ -43,4 +43,6 @@ export { AD400_LOCK, DOOR_WIRELESS_PIM, PIM400 } from "./presets/door-wireless-p
 export { SENSOR_VAPE_M5, VERKADA_SV23 } from "./presets/sensor-vape.ts";
 export { NET_TYPICALS, NET_J1, NET_J2, NET_J3, NET_W1, NET_W2, NET_W3, NET_W4, NET_U1, NET_U2 } from "./presets/net-index.ts";
 export { INTRUSION_M6 } from "./presets/intrusion.ts";
+export { LENS_TYPICALS } from "./presets/lens-index.ts";
+export { CLOCK_TYPICALS } from "./presets/clock.ts";
 export { CELLULAR_M7 } from "./presets/cellular.ts";

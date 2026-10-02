@@ -1,7 +1,7 @@
 // Rack faces probe: copy U1 and U2 into a job, put them on Devices, open the
 // Network Details sheets they print on, screenshot them, and issue the set.
-// Point it at a dev server with a throwaway PLOT_JOBS_ROOT (PLOT_VENDOR_ART set
-// or not):
+// Point it at a dev server with a throwaway PLOT_JOBS_ROOT (art from vendor-art/,
+// or PLOT_VENDOR_ART pointed at another folder, or an empty one for plain faces):
 //   node scripts/rack-faces-probe.mjs http://127.0.0.1:5931 <out dir> <label>
 import { chromium } from "playwright";
 import path from "node:path";
