@@ -50,6 +50,24 @@ function deviceAt(document: PlotDocument, sheet: Sheet, point: Point): { id: str
   return null;
 }
 
+/**
+ * Who a press on a route belongs to. While a Block or Marker waits to drop or
+ * a scale is being set, the press is theirs ("pass"). In Sheet mode the plan
+ * is one framed object, so its routes are picked only in Viewport mode, as its
+ * Devices are; the grips of a route already picked still drag ("grips").
+ * Bughunt 1: a Loop of Speakers along the corridor picked the home run under
+ * the second click and ended placing; in Sheet mode a click picked the route.
+ */
+export function routePress(state: {
+  pendingBlockId?: string | null;
+  pendingMarkerNoteId?: string | null;
+  calibrating?: boolean;
+  focus: string;
+}): "pass" | "grips" | "all" {
+  if (state.pendingBlockId || state.pendingMarkerNoteId || state.calibrating) return "pass";
+  return state.focus === "viewport" ? "all" : "grips";
+}
+
 export function bindPathwayEditing(input: {
   viewport: HTMLElement;
   readonly sheet: Sheet;
@@ -59,6 +77,8 @@ export function bindPathwayEditing(input: {
   pointFrom: (event: PointerEvent) => Point;
   onSelectItems?: (items: readonly PickItem[]) => void;
   onEdit?: (pathwayId: string, patch: PathwayPatch) => void;
+  /** Who a press belongs to now (routePress). Missing means "all". */
+  press?: () => "pass" | "grips" | "all";
 }): void {
   if (input.tool !== "select") return;
   let live: Live | null = null;
@@ -93,7 +113,8 @@ export function bindPathwayEditing(input: {
   input.viewport.addEventListener(
     "pointerdown",
     (event) => {
-      if (event.button !== 0 || !input.document) return;
+      const owner = input.press?.() ?? "all";
+      if (event.button !== 0 || !input.document || owner === "pass") return;
       const target = event.target instanceof Element ? event.target : null;
       const grip = target?.closest<SVGElement>("[data-pathway-grip]");
       const sheet = input.sheet;
@@ -112,6 +133,7 @@ export function bindPathwayEditing(input: {
         event.stopImmediatePropagation();
         return;
       }
+      if (owner === "grips") return;
       // A Device, a grip or a handle of something else keeps its own press.
       if (target?.closest("[data-device-id], .handle, [data-cone-handle], [data-text-shape], .notes-frame, .marker")) return;
       const point = input.pointFrom(event);

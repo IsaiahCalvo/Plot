@@ -90,7 +90,7 @@ import { bindEditCommand } from "./edit-pointer.ts";
 import { editShapeTextInPlace, isEditingText, openTextEditor } from "./text-edit.ts";
 import { textTypeStart } from "./text-type-start.ts";
 import { bindViewConeDrag } from "./view-cone-drag.ts";
-import { bindPathwayEditing } from "./pathway-drag.ts";
+import { bindPathwayEditing, routePress } from "./pathway-drag.ts";
 import type { PathwayPatch } from "../document/pathway-actions.ts";
 import { createDoubleTapTracker, DOUBLE_TAP_MAX_DELAY_MS, DOUBLE_TAP_MOUSE_SLOP_PX, DOUBLE_TAP_TOUCH_SLOP_PX, type DoubleTapTracker } from "./double-tap.ts";
 
@@ -443,6 +443,13 @@ export function bindUnderlay(input: {
     pointFrom: (event) => viewportInchesFromClient(viewport, input.zoom(), event.clientX, event.clientY),
     onSelectItems: input.onSelectItems,
     onEdit: (pathwayId, patch) => input.onEditPathway?.(pathwayId, patch),
+    press: () =>
+      routePress({
+        pendingBlockId: input.pendingBlockId,
+        pendingMarkerNoteId: input.pendingMarkerNoteId,
+        calibrating: Boolean(calibrate.session),
+        focus: input.focus,
+      }),
   });
   /** Sheet mode: a Device press picks the Viewport frame and drops any other pick (frame-pick.ts). */
   const pickFrameNotDevice = (): void => {
