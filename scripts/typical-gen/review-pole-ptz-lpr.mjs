@@ -10,17 +10,19 @@ export const POLE_JOBS = { "lib-n12": "N12", "lib-n13": "N13", "lib-q3": "Q3", "
 const SWAP = "EDC library typical: the Schneider page with only the devices swapped (Verkada CP63-E PTZ on its own pendant cap, ACC-MNT-XLARM-1 large arm";
 const SWAP_WHY = "Device art: the CP63-E, its cap and the large arm are drawn from Verkada's published sizes (no vector drawing), fitted to Schneider's device boxes, so the PTZ reads small in his dome's box.";
 
+const CP63_ART = "The CP63-E is Verkada's own front view from its A&E CP63E.dxf (docs/ui/build-v4/VERKADA-AE.md).";
+
 export const POLE_REVIEW = [
   {
     pdf: "columbia", page: 68, job: "lib-s1", name: "lib-s1-ptz-pole", title: "Camera Type S1 (Verkada PTZ on a pole) beside Columbia O2",
     rect: [58, 22, 363.4, 782], s: [201.04, 41.88], ours: { tag: "title", at: "anchor" },
-    changed: `${SWAP}, ACC-MNT-POLE-1 pole mount) on Columbia Site O SEC-O02's pole, box, surge protector and ground.`,
+    changed: `${SWAP}, ACC-MNT-POLE-1 pole mount) on Columbia Site O SEC-O02's pole, box, surge protector and ground. ${CP63_ART}`,
     justified: [SWAP_WHY],
   },
   {
     pdf: "se011", page: 97, job: "lib-s2", name: "lib-s2-ptz-wall", title: "Camera Type S2 (Verkada PTZ on a wall arm) beside Rock Center P3",
     rect: [477, 22, 828, 782], s: [652.49, 34.51], ours: { tag: "title", at: "anchor" },
-    changed: `${SWAP}) on SE-011 P3's stone wall, junction box and notes.`,
+    changed: `${SWAP}) on SE-011 P3's stone wall, junction box and notes. ${CP63_ART}`,
     justified: [SWAP_WHY],
   },
 ];

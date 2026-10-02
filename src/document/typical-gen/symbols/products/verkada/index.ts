@@ -31,5 +31,6 @@ import s27 from "./mini-cm41-e.ts";
 import s28 from "./bullet-cb53.ts";
 import s29 from "./remote-cr63.ts";
 import s30 from "./remote-cr63-te.ts";
+import s31 from "./ptz-cp63.ts";
 
-export const STENCILS: ProductStencil[] = [s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, s14, s15, s16, s17, s18, s19, s20, s21, s22, s23, s24, s25, s26, s27, s28, s29, s30];
+export const STENCILS: ProductStencil[] = [s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, s14, s15, s16, s17, s18, s19, s20, s21, s22, s23, s24, s25, s26, s27, s28, s29, s30, s31];
